@@ -22,3 +22,12 @@ Based on ESX Legacy by the ESX Framework team. It folds in esx_skin, skinchanger
 ## License
 
 GPL-3.0, inherited from ESX Legacy. See [LICENSE](LICENSE).
+
+```
+es_extended
+Copyright (C) 2015-2024 Jérémie N'gadi
+Copyright (C) 2022-2026 ESX Framework
+Modifications Copyright (C) 2026 Ekdanai Kummee
+```
+
+The resource folder carries the same notice in [`[core]/es_extended/LICENSE`](%5Bcore%5D/es_extended/LICENSE).

@@ -6,7 +6,7 @@ This core stands on other people's work. This page lists where each part came fr
 
 | Project | Authors | License | What this core uses |
 | --- | --- | --- | --- |
-| [ESX Legacy](https://github.com/esx-framework/esx_core), `[core]/es_extended` 1.16.4 | ESX Framework team and contributors | GPL-3.0 | The whole starting point: xPlayer and its functions, `ESX.*` server and client API, callbacks, commands, points, menus, locales, `es_extended.sql` and the event names. This core keeps that API compatible and is distributed under the same license. |
+| [ESX Legacy](https://github.com/esx-framework/esx_core), `[core]/es_extended` 1.16.4 | Jérémie N'gadi (original es_extended, 2015-2024), the ESX Framework team (2022-2026) and contributors | GPL-3.0 | The whole starting point: xPlayer and its functions, `ESX.*` server and client API, callbacks, commands, points, menus, locales, `es_extended.sql` and the event names. This core keeps that API compatible and is distributed under the same license. |
 
 ## ESX resources folded into the core
 
