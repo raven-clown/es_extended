@@ -2,6 +2,31 @@
 
 All notable changes to raven_trunk. Versions follow [semantic versioning](https://semver.org).
 
+## [1.1.0] - 2026-12-13
+
+### Added
+
+- `Config.Hooks.CanStore` decides who may use the linked trunk, so each server writes its own rule
+- `Config.Hooks.IsReal`: a job or unlocked trunk of an owned plate opens only through the vehicle raven_garage spawned, so a copy with a forged plate cannot open it
+- `usage` export: used space and capacity for many plates in one query
+
+### Changed
+
+- `Config.Link.item` defaults to nil
+- Model capacities match whether a model hash is signed or unsigned
+
+### Fixed
+
+- A link ends when the character logs out or no longer owns the vehicle
+- The garage's remote trunk uses the vehicle type for its capacity, like the trunk in the world
+- In weight mode a float rounding error no longer sends everything to the player
+- Items sent to a linked trunk update every open view of it
+- `movePlate` closes open views and moves links to the new plate
+
+### Removed
+
+- The `getVip` and `action` exports that only existed for one job script. Use `link` and `store`
+
 ## [1.0.0] - 2026-12-13
 
 First version as its own resource. The trunk used to be part of raven_garage.

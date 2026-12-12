@@ -1,5 +1,8 @@
 --@ price     fee to collect a vehicle that is out or impounded
---@ discount  cheaper fee while the player carries the item
+--@ repair    extra fee for "pound + repair". true = free, nil hides that choice
+--@ discount  cheaper collect fee while the player carries the item (not the repair)
+--@ send      pay to have the vehicle parked in one of these garages instead of spawning it here.
+--@           costs the collect fee plus send.price. Only garages of the same type are offered
 --@ spawns    vector4 spawn spots, the first free one is used
 
 AddPound({
@@ -7,7 +10,9 @@ AddPound({
     label = "Impound lot",
     type = "car",
     price = 3000,
+    repair = 1000,
     discount = { item = "card_vip", price = 2000 },
+    send = { price = 1500, garages = { "main" } },
     points = {
         { coords = vector3(409.25, -1623.08, 29.29), radius = 2.0 },
     },

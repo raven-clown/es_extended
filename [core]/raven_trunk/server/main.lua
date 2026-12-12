@@ -20,9 +20,20 @@ local users = {}
 local links = {}
 local owners = {}
 
+local function modelKey(model)
+    if type(model) == "string" then
+        model = joaat(model)
+    end
+    model = math.tointeger(model)
+    return model and model & 0xFFFFFFFF or nil
+end
+
 local modelCaps = {}
 for model, size in pairs(Cap.models or {}) do
-    modelCaps[type(model) == "number" and model or joaat(model)] = size
+    local key = modelKey(model)
+    if key then
+        modelCaps[key] = size
+    end
 end
 
 local plateCaps = {}
@@ -42,7 +53,8 @@ local function normalize(plate)
 end
 
 local function capacityOf(plate, model, vtype)
-    return plateCaps[plate] or (model and modelCaps[model]) or (vtype and Cap.types[vtype]) or Cap.default
+    local key = model and modelKey(model)
+    return plateCaps[plate] or (key and modelCaps[key]) or (vtype and Cap.types[vtype]) or Cap.default
 end
 
 local function rulesWith(capacity)
@@ -211,6 +223,10 @@ RegisterNetEvent("raven_trunk:open", function(netId)
     if not via then
         return notify(playerId, L.no_access)
     end
+    if via ~= "owner" and owner and Config.Hooks.IsReal(entity, plate) == false then
+        log("Trunk copy", ("%s [%d] tried to open trunk %s through a vehicle the garage did not spawn"):format(xPlayer.getName(), playerId, plate))
+        return notify(playerId, L.no_access)
+    end
 
     begin(playerId, xPlayer, {
         plate = plate,
@@ -275,6 +291,14 @@ RegisterNetEvent("esx:onPlayerDeath", function()
     close(source)
 end)
 
+AddEventHandler("esx:playerLogout", function(playerId)
+    playerId = tonumber(playerId)
+    if playerId then
+        close(playerId)
+        links[playerId] = nil
+    end
+end)
+
 local function recheck(playerId)
     local s = sessions[playerId]
     if not s then
@@ -311,15 +335,6 @@ CreateThread(function()
     end
 end)
 
-local function hasLinkItem(xPlayer)
-    local need = Config.Link and Config.Link.item
-    if not need then
-        return true
-    end
-    local item = xPlayer.getInventoryItem(need)
-    return item ~= nil and item.count > 0
-end
-
 local function fitOnPlayer(xPlayer, name, count)
     local item = ESX.Items[name]
     if not item then
@@ -345,7 +360,10 @@ local function storeLinked(playerId, name, count)
 
     local toTrunk = 0
     local link = links[playerId]
-    if link and hasLinkItem(xPlayer) and RavenStorage.allowed(baseRules, "items", name) then
+    if link and (link.identifier ~= xPlayer.identifier or ownerOf(link.plate) ~= xPlayer.identifier) then
+        links[playerId], link = nil, nil
+    end
+    if link and RavenStorage.allowed(baseRules, "items", name) and Config.Hooks.CanStore(xPlayer, link.plate, name, count) ~= false then
         local data = store:load(link.plate)
         if data then
             local free = link.rules.capacity - store:used(data, Cap.mode)
@@ -353,16 +371,16 @@ local function storeLinked(playerId, name, count)
             if Cap.mode == "weight" then
                 per = ESX.Items[name].weight or 0
             end
-            toTrunk = per > 0 and math.min(count, math.max(0, math.floor(free / per))) or count
+            toTrunk = per > 0 and math.min(count, math.max(0, math.floor(free / per + 1e-9))) or count
             if toTrunk > 0 and not store:fits(link.plate, name, toTrunk, link.rules) then
-                toTrunk = 0
+                toTrunk = toTrunk - 1
+                if toTrunk > 0 and not store:fits(link.plate, name, toTrunk, link.rules) then
+                    toTrunk = 0
+                end
             end
             if toTrunk > 0 then
                 store:add(link.plate, "items", name, toTrunk)
-                local viewer = users[link.plate]
-                if viewer and sessions[viewer] then
-                    store:broadcast(link.plate, title(sessions[viewer]))
-                end
+                store:broadcast(link.plate, title(link))
             end
         end
     end
@@ -384,11 +402,12 @@ local function link(playerId, plate, model, vtype)
     if not playerId or not plate then
         return false
     end
-    local capacity = capacityOf(plate, model and (type(model) == "number" and model or joaat(model)), vtype)
-    if not capacity or capacity <= 0 then
+    local xPlayer = ESX.GetPlayerFromId(playerId)
+    local capacity = capacityOf(plate, model, vtype)
+    if not xPlayer or not capacity or capacity <= 0 then
         return false
     end
-    links[playerId] = { plate = plate, rules = rulesWith(capacity) }
+    links[playerId] = { plate = plate, identifier = xPlayer.identifier, rules = rulesWith(capacity) }
     return true
 end
 
@@ -414,8 +433,7 @@ exports("openRemote", function(playerId, plate, opts)
         return false
     end
     close(playerId)
-    local model = opts.model and (type(opts.model) == "number" and opts.model or joaat(opts.model)) or nil
-    local capacity = capacityOf(plate, model, opts.type)
+    local capacity = capacityOf(plate, opts.model, opts.type)
     if not capacity or capacity <= 0 then
         notify(playerId, L.no_trunk)
         return false
@@ -427,6 +445,33 @@ exports("openRemote", function(playerId, plate, opts)
         radius = opts.radius or 5.0,
         rules = rulesWith(capacity),
     })
+end)
+
+exports("usage", function(list)
+    local out, plates, caps = {}, {}, {}
+    if type(list) ~= "table" then
+        return out
+    end
+    for _, v in ipairs(list) do
+        local plate = type(v) == "table" and normalize(v.plate)
+        if plate then
+            local capacity = capacityOf(plate, v.model, v.type) or 0
+            caps[plate] = capacity
+            if capacity > 0 then
+                plates[#plates + 1] = plate
+            end
+        end
+    end
+    local loaded = store:loadMany(plates)
+    for plate, capacity in pairs(caps) do
+        local data = loaded[plate]
+        out[plate] = {
+            capacity = capacity,
+            used = data and store:used(data, Cap.mode) or 0,
+            mode = Cap.mode,
+        }
+    end
+    return out
 end)
 
 exports("close", function(playerId)
@@ -469,6 +514,16 @@ exports("movePlate", function(oldPlate, newPlate)
         return false
     end
     owners[oldPlate], owners[newPlate] = nil, nil
+    for playerId, s in pairs(sessions) do
+        if s.plate == oldPlate or s.plate == newPlate then
+            close(playerId)
+        end
+    end
+    for _, l in pairs(links) do
+        if l.plate == oldPlate then
+            l.plate = newPlate
+        end
+    end
     return store:rename(oldPlate, newPlate)
 end)
 
@@ -485,15 +540,3 @@ end
 
 exports("flush", flush)
 exports("TrunkFlushAllNow", flush)
-
-exports("getVip", function(playerId)
-    return links[tonumber(playerId)] ~= nil
-end)
-
-exports("action", function(playerId, name, count, action)
-    if action ~= nil and action ~= "add_item" then
-        return false
-    end
-    local toTrunk, given = storeLinked(tonumber(playerId), name, count)
-    return toTrunk + given > 0
-end)

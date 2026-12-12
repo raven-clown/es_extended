@@ -2,6 +2,12 @@
 
 All notable changes to raven_inventory. Versions follow [semantic versioning](https://semver.org).
 
+## [1.2.0] - 2026-12-13
+
+### Added
+
+- `Store:loadMany(ids)` in `lib/storage.lua`: loads many storages in one query per 100 ids, for lists such as a garage reading every trunk at once
+
 ## [1.1.0] - 2026-12-13
 
 ### Added

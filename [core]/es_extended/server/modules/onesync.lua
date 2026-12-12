@@ -160,6 +160,9 @@ function ESX.OneSync.SpawnVehicle(vehicleModel, coords, heading, vehicleProperti
             Wait(200)
             tries = tries + 1
             if tries > 40 then
+                if createdVehicle and createdVehicle ~= 0 and DoesEntityExist(createdVehicle) then
+                    DeleteEntity(createdVehicle)
+                end
                 return reject(("Could not spawn vehicle - ^5%s^7!"):format(vehicleModel))
             end
         end

@@ -2,6 +2,42 @@
 
 All notable changes to raven_garage. Versions follow [semantic versioning](https://semver.org).
 
+## [2.1.0] - 2026-12-13
+
+### Added
+
+- Pound with repair: collect and repair in one step for the pound's `repair` price on top
+- Send to garage: pay to have an impounded vehicle parked in one of the pound's `send.garages`
+- `Config.ActionDelay` progress ring before an action, ESC cancels it
+- Each tyre is saved as OK, leaking (with its health), flat or destroyed, shown per wheel and put back on spawn
+- Trunk space used and left on every card, read in one query for the whole list (`raven_trunk` 1.1.0 `usage` export)
+- Favorites with a star, a favorites tab and a header with vehicle and ready counts
+- `register` and `isIssued` exports
+
+### Changed
+
+- The UI is back to the original raven_garage look, four cards per row with every detail: card grid, PLATE / MODEL / NAME / GARAGE rows, red cards for vehicles that cannot be used, right-click menu, double-click for the first choice
+- Pound collect no longer repairs for free; that is now the "pound + repair" choice
+- The pound discount item lowers only the collect price and never raises it
+- The pound only sends to garages the player's job may use
+- Cards show the short garage name, as before
+- Spawning another vehicle no longer drops the trunk link of a parked one
+
+### Fixed
+
+- A priced trunk option was never charged
+- Renaming refunds when the save fails and never cuts a Thai name in the middle of a letter
+- Double-clicking inside the rename box no longer spawns the vehicle
+- The `impound` export works when police impound is turned off
+
+### Security
+
+- The server keeps its own list of the vehicles it spawned instead of trusting state bags
+- Storing refuses impounded vehicles, vehicles already parked, a second copy of a plate, and a copy of a lost vehicle that has to go through the pound
+- Every copy of a plate is removed before a spawn, a send, `setGarage` and `impound`, and after storing
+- `setGarage` and `impound` wait for an action on the same plate to finish
+- A fee is refunded to the saved account when the player left before the spawn failed
+
 ## [2.0.0] - 2026-12-13
 
 Rewritten for this core.

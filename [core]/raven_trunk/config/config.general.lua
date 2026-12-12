@@ -37,9 +37,11 @@ Config.Rules = {
 }
 
 --@ Linked trunk: farm and job scripts call exports.raven_trunk:store(playerId, item, count)
---@ and the items go into the trunk linked to that player (see README). nil item means no item needed
+--@ and the items go into the trunk linked to that player (see README).
+--@ item: what the player must carry for it to work, for example "card_vip". nil means no item.
+--@ For other rules change Config.Hooks.CanStore in functions/config.functions.server.lua
 Config.Link = {
-    item = "card_vip",
+    item = nil,
 }
 
 --@ How often changed trunks are written to the database (ms). Writes are batched into one query

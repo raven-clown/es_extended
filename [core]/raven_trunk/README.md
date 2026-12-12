@@ -17,7 +17,7 @@ Vehicle trunks for this es_extended core, split out of the old raven_garage. The
 ## Requirements
 
 - This core (`es_extended`)
-- [raven_inventory](../raven_inventory/README.md) 1.1.0 or newer
+- [raven_inventory](../raven_inventory/README.md) 1.2.0 or newer
 - oxmysql
 - raven_garage is optional. Without it, owners are read from `owned_vehicles`
 
@@ -41,7 +41,7 @@ The `raven_trunk` table is created on start. It uses the same `plate`, `items`, 
 | `config.capacity.lua` | Capacity mode, default, per vehicle type, per model, per plate |
 | `config.locale.lua` | Every text shown in the game |
 | `functions/config.functions.client.lua` | Hooks: can a trunk open, opened, closed |
-| `functions/config.functions.server.lua` | Hooks: who owns a plate, last check before opening, every move |
+| `functions/config.functions.server.lua` | Hooks: who owns a plate, is a vehicle the real one, last check before opening, linked trunk rule, every move |
 
 Capacity is looked up in this order: plate, model spawn name, vehicle type, default. `0` means the vehicle has no trunk.
 
@@ -72,25 +72,30 @@ Server:
 | `link(playerId, plate, model, type)` | Link a player to a vehicle's trunk |
 | `unlink(playerId)`, `getLink(playerId)` | Remove or read the link |
 | `store(playerId, name, count)` | Put items into the linked trunk. What does not fit goes to the player, the rest fires `raven_trunk:overflow`. Returns `toTrunk, given` |
+| `usage({ { plate, model, type }, ... })` | Used space and capacity for many plates in one query: `{ [plate] = { used, capacity, mode } }` |
 | `flush()` | Write changed trunks now |
 
-Old export names still work: `TrunkFlushAllNow()`, `getVip(playerId)` and `action(playerId, name, count, "add_item")`. They used to live in raven_garage, so change `exports.raven_garage:getVip` and `exports.raven_garage:action` to `exports.raven_trunk:...`.
+`TrunkFlushAllNow()` is kept as another name for `flush()`.
 
 ### Linked trunk
 
-When raven_garage stores a vehicle at a store point with `link = true`, it calls `link` for the player. From then on a job script can do:
+A building block for job and farm scripts, nothing calls it out of the box. Link a player to a vehicle, then send items to it:
 
 ```lua
+exports.raven_trunk:link(source, plate, model, vehicleType)
 local toTrunk, given = exports.raven_trunk:store(source, "wood", 20)
 ```
 
-Items go into the trunk only while the player carries `Config.Link.item` and the item is allowed by the rules.
+raven_garage calls `link` for you when a vehicle is stored at a store point with `link = true`.
+
+Who may use it is decided by `Config.Hooks.CanStore(xPlayer, plate, name, count)` in `functions/config.functions.server.lua`. By default it only asks for `Config.Link.item` when one is set; write your own rule there (a VIP item, a job, a gang). Items also have to pass the trunk rules. A link ends when the character logs out or no longer owns the vehicle.
 
 ## Security
 
 - The server checks the vehicle entity, the distance, the routing bucket, that the player is on foot, the capacity and the access rules before opening
 - Distance and access are checked again on every move and every second; losing the job or admin closes the trunk
 - Moves are validated by raven_inventory's storage library
+- A job or unlocked trunk of an owned plate opens only through the vehicle raven_garage spawned (`Config.Hooks.IsReal`), so a client-made copy with a forged plate cannot reach someone else's trunk
 - Actions are rate limited and logged to the core's Discord log as `Trunk`
 
 ## Credits

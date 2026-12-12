@@ -29,6 +29,9 @@ Config.Images = {
     ext = ".png",
 }
 
+--@ Progress ring shown on a card before its action runs (ms). ESC cancels it. 0 runs at once
+Config.ActionDelay = 3000
+
 --@ Account used to pay garage and pound fees
 Config.Account = "money"
 

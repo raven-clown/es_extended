@@ -32,8 +32,44 @@ local function objectFor(def, point)
     }
 end
 
+local TYRE_LAYOUT = {
+    [2] = { 0, 4 },
+    [4] = { 0, 1, 4, 5 },
+    [6] = { 0, 1, 2, 3, 4, 5 },
+}
+
+local function tyreLayout(vehicle)
+    local wheels = GetVehicleNumberOfWheels(vehicle)
+    local layout = TYRE_LAYOUT[wheels]
+    if layout then
+        return layout
+    end
+    local order, out = { 0, 1, 4, 5, 2, 3 }, {}
+    for i = 1, math.min(wheels, #order) do
+        out[i] = order[i]
+    end
+    return out
+end
+
+local function tyreStates(vehicle)
+    local out = {}
+    for wheel, tyre in ipairs(tyreLayout(vehicle)) do
+        local health = GetTyreHealth(vehicle, wheel - 1)
+        local state = "ok"
+        if IsVehicleTyreBurst(vehicle, tyre, true) then
+            state = "rim"
+        elseif IsVehicleTyreBurst(vehicle, tyre, false) then
+            state = "flat"
+        elseif health < 999.0 then
+            state = "leak"
+        end
+        out[#out + 1] = { t = tyre, w = wheel - 1, s = state, h = math.floor(health) }
+    end
+    return out
+end
+
 local function condition(vehicle)
-    local doors, windows, tyres = {}, {}, {}
+    local doors, windows = {}, {}
     for i = 0, 5 do
         if IsVehicleDoorDamaged(vehicle, i) then
             doors[tostring(i)] = true
@@ -44,12 +80,19 @@ local function condition(vehicle)
             windows[tostring(i)] = true
         end
     end
-    for _, i in ipairs({ 0, 1, 2, 3, 4, 5, 45, 47 }) do
-        if IsVehicleTyreBurst(vehicle, i, false) then
-            tyres[tostring(i)] = true
+    return { fuel = Config.Hooks.GetFuel(vehicle), doors = doors, windows = windows, tyres = tyreStates(vehicle) }
+end
+
+local function applyTyres(vehicle, tyres)
+    for _, tyre in ipairs(tyres or {}) do
+        if tyre.s == "rim" then
+            SetVehicleTyreBurst(vehicle, tyre.t, true, 1000.0)
+        elseif tyre.s == "flat" then
+            SetVehicleTyreBurst(vehicle, tyre.t, false, 1000.0)
+        elseif tyre.s == "leak" then
+            SetTyreHealth(vehicle, tyre.w, tyre.h + 0.0)
         end
     end
-    return { fuel = Config.Hooks.GetFuel(vehicle), doors = doors, windows = windows, tyres = tyres }
 end
 
 local function store(p)
@@ -136,6 +179,32 @@ RavenPoints.input(Config.Interact.command, L.input, Config.Interact.key, functio
     TriggerServerEvent("raven_garage:open", p.kind, p.index, p.point)
 end)
 
+local favorites = {}
+do
+    local ok, list = pcall(json.decode, GetResourceKvpString("favorites") or "[]")
+    for _, plate in ipairs(ok and type(list) == "table" and list or {}) do
+        if type(plate) == "string" then
+            favorites[plate] = true
+        end
+    end
+end
+
+local function favoriteList()
+    local out = {}
+    for plate in pairs(favorites) do
+        out[#out + 1] = plate
+    end
+    return out
+end
+
+RegisterNUICallback("favorite", function(data, cb)
+    cb({ ok = true })
+    if type(data) == "table" and type(data.plate) == "string" and #data.plate <= 12 then
+        favorites[data.plate] = data.on == true or nil
+        SetResourceKvp("favorites", json.encode(favoriteList()))
+    end
+end)
+
 local function decorate(list)
     for i = 1, #list do
         local v = list[i]
@@ -162,7 +231,14 @@ end
 RegisterNetEvent("raven_garage:opened", function(data)
     data.vehicles = decorate(data.vehicles or {})
     uiOpen = true
-    SendNUIMessage({ action = "open", data = data, images = Config.Images, locale = L.UI })
+    SendNUIMessage({
+        action = "open",
+        data = data,
+        images = Config.Images,
+        locale = L.UI,
+        delay = Config.ActionDelay or 0,
+        favorites = favoriteList(),
+    })
     SetNuiFocus(true, true)
 end)
 
@@ -212,7 +288,7 @@ local function ghost(vehicle)
     end)
 end
 
-RegisterNetEvent("raven_garage:spawned", function(netId, fuel)
+RegisterNetEvent("raven_garage:spawned", function(netId, fuel, tyres)
     closeUi(false)
     local deadline = GetGameTimer() + 5000
     while not NetworkDoesEntityExistWithNetworkId(netId) do
@@ -225,6 +301,7 @@ RegisterNetEvent("raven_garage:spawned", function(netId, fuel)
     while NetworkGetEntityOwner(vehicle) ~= PlayerId() and GetGameTimer() < deadline do
         Wait(50)
     end
+    applyTyres(vehicle, tyres)
     Config.Hooks.OnSpawned(vehicle, fuel or 100.0)
     ghost(vehicle)
 end)

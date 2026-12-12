@@ -260,6 +260,48 @@ function Store:load(id)
     return data
 end
 
+function Store:loadMany(ids)
+    local missing = {}
+    for i = 1, #ids do
+        local id = ids[i]
+        if not self.cache[id] and not self.pending[id] then
+            missing[#missing + 1] = id
+        end
+    end
+
+    for first = 1, #missing, 100 do
+        local batch = { table.unpack(missing, first, math.min(first + 99, #missing)) }
+        local marks = ("?,"):rep(#batch):sub(1, -2)
+        local ok, rows = pcall(MySQL.query.await, ("SELECT `%s` AS `id`, `items`, `accounts`, `weapons` FROM `%s` WHERE `%s` IN (%s)"):format(self.key, self.tbl, self.key, marks), batch)
+        if not ok then
+            print(("^1[%s] could not load %d storages: %s^7"):format(GetCurrentResourceName(), #batch, tostring(rows)))
+            break
+        end
+        local found = {}
+        for _, row in ipairs(rows or {}) do
+            found[row.id] = row
+        end
+        local now = GetGameTimer()
+        for _, id in ipairs(batch) do
+            if not self.cache[id] then
+                local row = found[id]
+                self.cache[id] = {
+                    items = normalizeCounts(decode(row and row.items)),
+                    accounts = normalizeCounts(decode(row and row.accounts)),
+                    weapons = normalizeWeapons(decode(row and row.weapons)),
+                    touched = now,
+                }
+            end
+        end
+    end
+
+    local out = {}
+    for i = 1, #ids do
+        out[ids[i]] = self.cache[ids[i]]
+    end
+    return out
+end
+
 function Store:peek(id)
     return self.cache[id]
 end

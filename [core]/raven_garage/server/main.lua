@@ -1,11 +1,13 @@
 local L = Config.Locale
 local sessions = {}
-local busy = {}
+local busy = Vehicles.busy
 local buckets = {}
 
 local garageLabels = {}
+local garagesByName = {}
 for _, g in ipairs(Config.Garages) do
     garageLabels[g.name] = g.label
+    garagesByName[g.name] = g
 end
 
 local function limited(playerId, key, burst, refill)
@@ -81,9 +83,16 @@ local function charge(xPlayer, amount, reason)
 end
 
 local function refund(xPlayer, amount, reason)
-    if amount and amount > 0 then
-        xPlayer.addAccountMoney(Config.Account, amount, reason)
+    if not amount or amount <= 0 then
+        return
     end
+    if ESX.GetPlayerFromId(xPlayer.source) == xPlayer then
+        return xPlayer.addAccountMoney(Config.Account, amount, reason)
+    end
+    local ok, err = pcall(MySQL.update.await,
+        "UPDATE `users` SET `accounts` = JSON_SET(`accounts`, CONCAT('$.', ?), COALESCE(JSON_EXTRACT(`accounts`, CONCAT('$.', ?)), 0) + ?) WHERE `identifier` = ?",
+        { Config.Account, Config.Account, amount, xPlayer.identifier })
+    log("Offline refund", ("%s got $%d back after leaving: %s%s"):format(xPlayer.identifier, amount, reason, ok and "" or (" (failed: " .. tostring(err) .. ")")))
 end
 
 local function stateOf(row, def)
@@ -99,6 +108,38 @@ local function stateOf(row, def)
     return "elsewhere"
 end
 
+local TYRE_POS = { [0] = "fl", [1] = "fr", [2] = "ml", [3] = "mr", [4] = "rl", [5] = "rr" }
+local TYRE_STATES = { ok = true, leak = true, flat = true, rim = true }
+
+local function tyresOf(props)
+    if type(props.tyres) == "table" and #props.tyres > 0 then
+        return props.tyres
+    end
+    local burst = type(props.tyreBurst) == "table" and props.tyreBurst or {}
+    local out = {}
+    for _, t in ipairs({ 0, 1, 4, 5 }) do
+        local b = burst[tostring(t)] or burst[t]
+        out[#out + 1] = { t = t, w = #out, s = b and "rim" or "ok", h = b and 0 or 1000 }
+    end
+    return out
+end
+
+local function tyreView(props)
+    local list, out = tyresOf(props), {}
+    for i, tyre in ipairs(list) do
+        local pos = TYRE_POS[tyre.t] or tostring(tyre.t)
+        if #list == 2 then
+            pos = i == 1 and "f" or "r"
+        end
+        out[i] = { pos = pos, state = tyre.s, health = math.floor((tonumber(tyre.h) or 1000) / 10) }
+    end
+    return out
+end
+
+local function percent(value, base)
+    return math.max(0, math.min(100, math.floor((tonumber(value) or base) / base * 100)))
+end
+
 local function entryOf(row, def)
     local p = row.props
     return {
@@ -106,19 +147,35 @@ local function entryOf(row, def)
         model = p.model,
         name = row.name,
         state = stateOf(row, def),
+        garage = row.parking,
         parking = row.parking and (garageLabels[row.parking] or row.parking) or nil,
         free = row.pound ~= nil and Config.FreePounds[row.pound] == true,
-        fuel = math.floor(tonumber(p.fuelLevel) or 100),
-        engine = math.floor((tonumber(p.engineHealth) or 1000) / 10),
-        body = math.floor((tonumber(p.bodyHealth) or 1000) / 10),
+        fuel = percent(p.fuelLevel, 100),
+        engine = percent(p.engineHealth, 1000),
+        body = percent(p.bodyHealth, 1000),
+        tyres = tyreView(p),
     }
 end
 
 local function listFor(xPlayer, s)
-    local out = {}
+    local out, rows = {}, {}
     for _, row in pairs(Vehicles.list(xPlayer.identifier)) do
         if row.type == s.def.type then
             out[#out + 1] = entryOf(row, s.kind == "garage" and s.def or nil)
+            rows[#rows + 1] = { plate = row.plate, model = row.props.model, type = row.props.vtype }
+        end
+    end
+    if #rows > 0 and GetResourceState("raven_trunk") == "started" then
+        local ok, usage = pcall(function()
+            return exports.raven_trunk:usage(rows)
+        end)
+        if ok and type(usage) == "table" then
+            for _, entry in ipairs(out) do
+                local u = usage[entry.plate]
+                if u and u.capacity > 0 then
+                    entry.trunk = { used = u.used, capacity = u.capacity }
+                end
+            end
         end
     end
     return out
@@ -126,7 +183,20 @@ end
 
 local function optionsFor(xPlayer, s)
     if s.kind == "pound" then
-        return { retrieve = optionPrice(xPlayer, "pound", "retrieve", s.def.price or 0, s.def) }
+        local retrieve = optionPrice(xPlayer, "pound", "retrieve", s.def.price or 0, s.def)
+        local repair = optionPrice(xPlayer, "pound", "repair", s.def.repair, s.def)
+        local send
+        if retrieve and s.def.send then
+            local fee = optionPrice(xPlayer, "pound", "send", s.def.send.price or true, s.def)
+            for _, name in ipairs(s.def.send.garages or {}) do
+                local g = garagesByName[name]
+                if g and g.type == s.def.type and fee and gradeOk(xPlayer, g.jobs) then
+                    send = send or {}
+                    send[#send + 1] = { name = name, label = g.label or name, fee = fee }
+                end
+            end
+        end
+        return { retrieve = retrieve, retrieve_repair = repair and retrieve and repair or nil, send = send }
     end
     local o, out = s.def.options or {}, {}
     for _, key in ipairs({ "spawn", "repair", "refuel", "trunk", "rename", "transfer" }) do
@@ -217,6 +287,8 @@ local function spawnFor(playerId, xPlayer, row, spawns, kind, price, reason)
         return false
     end
 
+    Vehicles.despawn(row.plate)
+
     local wasStored, wasPound = row.stored, row.pound
     row.stored, row.pound = false, nil
 
@@ -230,17 +302,19 @@ local function spawnFor(playerId, xPlayer, row, spawns, kind, price, reason)
         return false
     end
 
-    Spawned[row.plate] = entity
+    Vehicles.issue(entity, row.plate)
     Entity(entity).state:set("owner", xPlayer.identifier, false)
     Entity(entity).state:set("plate", row.plate, false)
-    Vehicles.save(row, { "stored", "pound" })
+    row.props.vtype = GetVehicleType(entity)
+    row.props.issued = true
+    Vehicles.save(row, { "stored", "pound", "props" })
 
-    if GetResourceState("raven_trunk") == "started" then
+    if GetResourceState("raven_trunk") == "started" and exports.raven_trunk:getLink(playerId) == row.plate then
         exports.raven_trunk:unlink(playerId)
     end
 
     TaskWarpPedIntoVehicle(GetPlayerPed(playerId), entity, -1)
-    TriggerClientEvent("raven_garage:spawned", playerId, netId, tonumber(row.props.fuelLevel) or 100.0)
+    TriggerClientEvent("raven_garage:spawned", playerId, netId, tonumber(row.props.fuelLevel) or 100.0, type(row.props.tyres) == "table" and row.props.tyres or nil)
     Config.Hooks.OnSpawned(playerId, row.plate, entity, kind)
     return true
 end
@@ -248,6 +322,11 @@ end
 local function repairProps(props)
     props.bodyHealth, props.engineHealth, props.tankHealth, props.dirtLevel = 1000.0, 1000.0, 1000.0, 0.0
     props.doorsBroken, props.windowsBroken, props.tyreBurst = {}, {}, {}
+    local tyres = {}
+    for i, tyre in ipairs(tyresOf(props)) do
+        tyres[i] = { t = tyre.t, w = tyre.w, s = "ok", h = 1000 }
+    end
+    props.tyres = tyres
 end
 
 local function cleanName(value)
@@ -255,10 +334,14 @@ local function cleanName(value)
         return nil
     end
     value = value:gsub("[%c<>\"'`\\]", ""):gsub("^%s+", ""):gsub("%s+$", "")
-    if value == "" then
+    local length = utf8.len(value)
+    if value == "" or not length then
         return nil
     end
-    return value:sub(1, 24)
+    if length > 24 then
+        value = value:sub(1, utf8.offset(value, 25) - 1)
+    end
+    return value
 end
 
 local garageActions = {}
@@ -305,27 +388,43 @@ function garageActions.refuel(playerId, xPlayer, s, row, opts)
 end
 
 function garageActions.rename(playerId, xPlayer, s, row, opts, value)
+    local name = cleanName(value)
+    if name == row.name then
+        return
+    end
     if not charge(xPlayer, opts.rename, "Garage rename") then
         return
     end
-    row.name = cleanName(value)
-    Vehicles.save(row, { "name" })
+    local before = row.name
+    row.name = name
+    if not Vehicles.save(row, { "name" }) then
+        row.name = before
+        refund(xPlayer, opts.rename, "Refund: garage rename")
+        return notify(playerId, L.spawn_failed)
+    end
     notify(playerId, L.renamed, "success")
 end
 
-function garageActions.trunk(playerId, xPlayer, s, row)
+function garageActions.trunk(playerId, xPlayer, s, row, opts)
     if not row.stored or row.parking ~= s.def.name then
         return notify(playerId, L.not_here)
     end
+    if not charge(xPlayer, opts.trunk, "Garage trunk") then
+        return
+    end
     close(playerId, true)
-    exports.raven_trunk:openRemote(playerId, row.plate, {
+    local opened = exports.raven_trunk:openRemote(playerId, row.plate, {
         model = row.props.model,
+        type = row.props.vtype,
         coords = s.coords,
         radius = s.radius + Config.DistanceSlack + 3.0,
     })
+    if not opened then
+        refund(xPlayer, opts.trunk, "Refund: garage trunk")
+    end
 end
 
-local function retrieve(playerId, xPlayer, s, row, opts)
+local function retrieve(playerId, xPlayer, s, row, opts, withRepair)
     if row.stored and not row.pound then
         return notify(playerId, L.not_stored)
     end
@@ -338,9 +437,12 @@ local function retrieve(playerId, xPlayer, s, row, opts)
         end
     end
 
-    local price = opts.retrieve
+    local price = opts.retrieve or 0
     if row.pound and Config.FreePounds[row.pound] then
         price = 0
+    end
+    if withRepair then
+        price = price + opts.retrieve_repair
     end
 
     local acc = xPlayer.getAccount(Config.Account)
@@ -351,19 +453,71 @@ local function retrieve(playerId, xPlayer, s, row, opts)
         return notify(playerId, L.blocked)
     end
 
-    if entity and DoesEntityExist(entity) then
-        DeleteEntity(entity)
-        Spawned[row.plate] = nil
+    local before = withRepair and json.encode(row.props) or nil
+    if withRepair then
+        repairProps(row.props)
     end
-
-    repairProps(row.props)
-    Vehicles.save(row, { "props" })
 
     if spawnFor(playerId, xPlayer, row, s.def.spawns, "pound", price, "Pound " .. s.def.name) then
+        if withRepair then
+            Vehicles.save(row, { "props" })
+        end
         close(playerId, true)
-        log("Pound", ("%s [%d] collected %s from %s for $%d"):format(xPlayer.getName(), playerId, row.plate, s.def.name, price or 0))
+        log("Pound", ("%s [%d] collected %s from %s for $%d%s"):format(xPlayer.getName(), playerId, row.plate, s.def.name, price, withRepair and " with repair" or ""))
+    elseif before then
+        row.props = json.decode(before)
     end
 end
+
+local function sendTo(playerId, xPlayer, s, row, opts, value)
+    if row.stored and not row.pound then
+        return notify(playerId, L.not_stored)
+    end
+    local target
+    for _, g in ipairs(opts.send or {}) do
+        if g.name == value then
+            target = g
+        end
+    end
+    if not target then
+        return
+    end
+
+    local entity = Vehicles.entity(row.plate)
+    if entity and Config.BlockPoundWhenDriven then
+        local driver = GetPedInVehicleSeat(entity, -1)
+        if driver ~= 0 and IsPedAPlayer(driver) then
+            return notify(playerId, L.in_use)
+        end
+    end
+
+    local price = ((row.pound and Config.FreePounds[row.pound]) and 0 or (opts.retrieve or 0)) + target.fee
+    if not charge(xPlayer, price, "Pound send " .. s.def.name) then
+        return
+    end
+
+    local was = { row.stored, row.parking, row.pound }
+    row.stored, row.parking, row.pound = true, target.name, nil
+    if not Vehicles.save(row, { "stored", "parking", "pound" }) then
+        row.stored, row.parking, row.pound = was[1], was[2], was[3]
+        refund(xPlayer, price, "Refund: pound send")
+        return notify(playerId, L.spawn_failed)
+    end
+    Vehicles.despawn(row.plate)
+
+    notify(playerId, L.sent:format(target.label), "success")
+    log("Pound send", ("%s [%d] sent %s from %s to %s for $%d"):format(xPlayer.getName(), playerId, row.plate, s.def.name, target.name, price))
+end
+
+local poundActions = {
+    send = sendTo,
+    retrieve = function(playerId, xPlayer, s, row, opts)
+        return retrieve(playerId, xPlayer, s, row, opts, false)
+    end,
+    retrieve_repair = function(playerId, xPlayer, s, row, opts)
+        return retrieve(playerId, xPlayer, s, row, opts, true)
+    end,
+}
 
 RegisterNetEvent("raven_garage:action", function(action, plate, value)
     local playerId = source
@@ -397,10 +551,8 @@ RegisterNetEvent("raven_garage:action", function(action, plate, value)
 
     local opts = optionsFor(xPlayer, s)
     local handler
-    if s.kind == "pound" then
-        handler = action == "retrieve" and retrieve or nil
-    elseif opts[action] ~= nil then
-        handler = garageActions[action]
+    if opts[action] ~= nil then
+        handler = (s.kind == "pound" and poundActions or garageActions)[action]
     end
     if not handler then
         return
@@ -438,6 +590,24 @@ local function flags(t)
         end
     end
     return out
+end
+
+local function cleanTyres(list)
+    if type(list) ~= "table" then
+        return nil
+    end
+    local out, seen = {}, {}
+    for i = 1, math.min(#list, 8) do
+        local t = list[i]
+        if type(t) == "table" then
+            local tyre, wheel = math.tointeger(t.t), math.tointeger(t.w)
+            if tyre and TYRE_POS[tyre] and not seen[tyre] and wheel and wheel >= 0 and wheel <= 9 and TYRE_STATES[t.s] then
+                seen[tyre] = true
+                out[#out + 1] = { t = tyre, w = wheel, s = t.s, h = math.floor(num(t.h, 0, 1000) or 1000) }
+            end
+        end
+    end
+    return #out > 0 and out or nil
 end
 
 RegisterNetEvent("raven_garage:store", function(index, netId, condition)
@@ -491,6 +661,23 @@ RegisterNetEvent("raven_garage:store", function(index, netId, condition)
     if busy[plate] then
         return
     end
+    if row.pound then
+        return notify(playerId, L.in_pound)
+    end
+    if row.stored then
+        log("Garage copy", ("%s [%d] tried to store %s while it is already parked"):format(xPlayer.getName(), playerId, plate))
+        return notify(playerId, L.not_owner)
+    end
+    if not Vehicles.isIssued(entity, plate) then
+        if Vehicles.copyInWorld(plate, entity) then
+            log("Garage copy", ("%s [%d] tried to store a second copy of %s"):format(xPlayer.getName(), playerId, plate))
+            return notify(playerId, L.not_owner)
+        end
+        if row.props.issued then
+            log("Garage copy", ("%s [%d] tried to store %s with a vehicle the garage did not spawn"):format(xPlayer.getName(), playerId, plate))
+            return notify(playerId, L.use_pound)
+        end
+    end
     if not Vehicles.sameModel(GetEntityModel(entity), row.props.model) then
         log("Garage model mismatch", ("%s [%d] tried to store %s with a different model"):format(xPlayer.getName(), playerId, plate))
         return notify(playerId, L.not_owner)
@@ -505,9 +692,12 @@ RegisterNetEvent("raven_garage:store", function(index, netId, condition)
     p.fuelLevel = num(condition.fuel, 0, 100) or p.fuelLevel
     p.doorsBroken = flags(condition.doors)
     p.windowsBroken = flags(condition.windows)
-    p.tyreBurst = flags(condition.tyres)
+    p.tyres = cleanTyres(condition.tyres) or p.tyres
+    p.tyreBurst = {}
 
     local model, vtype = GetEntityModel(entity), GetVehicleType(entity)
+    p.vtype = vtype
+    local wasParking = row.parking
     row.stored, row.parking, row.pound = true, def.garage, nil
 
     busy[plate] = true
@@ -515,11 +705,12 @@ RegisterNetEvent("raven_garage:store", function(index, netId, condition)
     busy[plate] = nil
 
     if not saved then
-        row.stored = false
+        row.stored, row.parking = false, wasParking
         return notify(playerId, L.spawn_failed)
     end
 
     leave()
+    Vehicles.despawn(plate)
 
     if def.link and GetResourceState("raven_trunk") == "started" then
         exports.raven_trunk:link(playerId, plate, model, vtype)
@@ -555,6 +746,9 @@ RegisterNetEvent("raven_garage:impound", function(netId)
 
     local plate = Vehicles.plate(GetVehicleNumberPlateText(entity))
     local row = plate and Vehicles.find(plate)
+    if row and busy[row.plate] then
+        return
+    end
     if row then
         row.stored, row.pound = false, cfg.reason
         Vehicles.save(row, { "stored", "pound" })

@@ -1,7 +1,9 @@
 ESX = exports.es_extended:getSharedObject()
 
-Vehicles = {}
+Vehicles = { busy = {} }
 Spawned = {}
+
+local issued = {}
 
 local owned = {}
 local plateOwner = {}
@@ -178,6 +180,43 @@ function Vehicles.entity(plate)
     return nil
 end
 
+function Vehicles.copyInWorld(plate, except)
+    local spawned = Spawned[plate]
+    if spawned and spawned ~= except and DoesEntityExist(spawned) then
+        return spawned
+    end
+    local all = GetAllVehicles()
+    for i = 1, #all do
+        local e = all[i]
+        if e ~= except and Vehicles.plate(GetVehicleNumberPlateText(e)) == plate then
+            return e
+        end
+    end
+    return nil
+end
+
+function Vehicles.issue(entity, plate)
+    issued[entity] = plate
+    Spawned[plate] = entity
+end
+
+function Vehicles.isIssued(entity, plate)
+    return entity ~= nil and issued[entity] ~= nil and issued[entity] == plate and DoesEntityExist(entity)
+end
+
+function Vehicles.despawn(plate)
+    local e = Vehicles.copyInWorld(plate)
+    while e do
+        DeleteEntity(e)
+        if DoesEntityExist(e) then
+            break
+        end
+        issued[e] = nil
+        e = Vehicles.copyInWorld(plate)
+    end
+    Spawned[plate] = nil
+end
+
 local function copy(row, owner)
     return {
         owner = owner,
@@ -223,6 +262,7 @@ AddEventHandler("entityRemoved", function(entity)
     if GetEntityType(entity) ~= 2 then
         return
     end
+    issued[entity] = nil
     for plate, e in pairs(Spawned) do
         if e == entity then
             Spawned[plate] = nil
@@ -369,20 +409,39 @@ end)
 
 exports("setGarage", function(plate, garage)
     local row = Vehicles.find(plate)
-    if not row or type(garage) ~= "string" then
+    if not row or type(garage) ~= "string" or Vehicles.busy[row.plate] then
         return false
     end
+    Vehicles.despawn(row.plate)
     row.stored, row.parking, row.pound = true, garage, nil
     return Vehicles.save(row, { "stored", "parking", "pound" })
 end)
 
 exports("impound", function(plate, reason)
     local row = Vehicles.find(plate)
-    if not row then
+    if not row or Vehicles.busy[row.plate] then
         return false
     end
-    row.stored, row.pound = false, reason or Config.Impound.reason
+    reason = type(reason) == "string" and reason or (Config.Impound and Config.Impound.reason) or "impound"
+    Vehicles.despawn(row.plate)
+    row.stored, row.pound = false, reason
     return Vehicles.save(row, { "stored", "pound" })
+end)
+
+exports("register", function(entity, plate)
+    plate = Vehicles.plate(plate)
+    if not plate or type(entity) ~= "number" or not DoesEntityExist(entity) or GetEntityType(entity) ~= 2 then
+        return false
+    end
+    if Vehicles.plate(GetVehicleNumberPlateText(entity)) ~= plate then
+        return false
+    end
+    Vehicles.issue(entity, plate)
+    return true
+end)
+
+exports("isIssued", function(entity, plate)
+    return Vehicles.isIssued(entity, Vehicles.plate(plate))
 end)
 
 exports("getOwner", function(identifier, plate)

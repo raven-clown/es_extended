@@ -2,6 +2,12 @@
 
 All notable changes to this core. Versions follow [semantic versioning](https://semver.org).
 
+## [2.2.1] - 2026-12-13
+
+### Fixed
+
+- `ESX.OneSync.SpawnVehicle` deletes the vehicle it created when it gives up waiting for a network owner, so a failed spawn no longer leaves a free car in the world.
+
 ## [2.2.0] - 2026-12-12
 
 ### Added

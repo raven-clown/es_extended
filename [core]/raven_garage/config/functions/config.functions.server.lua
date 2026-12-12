@@ -7,10 +7,10 @@ end
 
 --@ Final price of a garage or pound action. Return 0 for free
 Config.Hooks.Price = function(xPlayer, kind, action, price, def)
-    if kind == "pound" and def.discount then
+    if kind == "pound" and action == "retrieve" and def.discount then
         local item = xPlayer.getInventoryItem(def.discount.item)
         if item and item.count > 0 then
-            return def.discount.price
+            return math.min(price, def.discount.price)
         end
     end
     return price

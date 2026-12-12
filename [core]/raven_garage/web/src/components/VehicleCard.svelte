@@ -1,105 +1,160 @@
 <script>
-  import { imageList, money } from "../lib/vehicles.js";
+  import { untrack } from "svelte";
+  import { imageList, garageText, stateText } from "../lib/vehicles.js";
 
-  let { v, t, images, selected, busy, actions, onselect, onaction, onrename } = $props();
+  let { v, t, images, ready, favorite, progress, renaming, onmenu, onquick, onrename, oncancelrename, onfavorite } = $props();
 
   let attempt = $state(0);
-  let renaming = $state(false);
   let draft = $state("");
+  let input = $state(null);
 
   const sources = $derived(imageList(images, v));
   const src = $derived(sources[Math.min(attempt, sources.length - 1)]);
-  const status = $derived(
-    v.state === "elsewhere" ? t.elsewhere.replace("%s", v.parking || t.garage) : t[v.state] || v.state
-  );
+  const circ = 2 * Math.PI * 16;
+  const trunkLeft = $derived(v.trunk ? Math.max(0, v.trunk.capacity - v.trunk.used) : 0);
+  const trunkPct = $derived(v.trunk ? Math.min(100, Math.round((v.trunk.used / v.trunk.capacity) * 100)) : 0);
+  const bars = $derived([
+    { key: "fuel", icon: "mdi:fuel", value: v.fuel },
+    { key: "engine", icon: "mdi:engine", value: v.engine },
+    { key: "body", icon: "mdi:car-wrench", value: v.body },
+  ]);
 
   $effect(() => {
-    if (!selected) renaming = false;
+    if (renaming) {
+      draft = untrack(() => v.name || "");
+      queueMicrotask(() => input?.focus());
+    }
   });
-
-  function startRename(e) {
-    e.stopPropagation();
-    draft = v.name || "";
-    renaming = true;
-  }
-
-  function save(e) {
-    e?.stopPropagation();
-    onrename(v, draft);
-    renaming = false;
-  }
 
   function key(e) {
     e.stopPropagation();
-    if (e.key === "Enter") save();
-    if (e.key === "Escape") renaming = false;
+    if (e.key === "Enter") onrename(v, draft);
+    else if (e.key === "Escape") oncancelrename();
   }
 
-  function act(e, a) {
-    e.stopPropagation();
-    if (a.id === "rename") return startRename(e);
-    onaction(v, a);
-  }
-
-  function priceOf(a) {
-    if (a.price == null) return "";
-    return a.price > 0 ? money(a.price) : t.free;
+  function level(value) {
+    return value <= 25 ? "low" : value <= 60 ? "mid" : "";
   }
 </script>
 
-<div class="card" class:selected class:busy class:dim={!actions.length} onclick={() => onselect(v)}>
-  <div class="row">
-    <div class="shot">
-      <img {src} alt="" onerror={() => attempt++} />
+<div
+  class="raven-item"
+  class:out={!ready}
+  class:busy={progress}
+  oncontextmenu={(e) => {
+    e.preventDefault();
+    if (ready && !progress) onmenu(e, v);
+  }}
+  ondblclick={(e) => {
+    e.preventDefault();
+    if (ready && !progress) onquick(v);
+  }}
+>
+  <div class="img">
+    <img {src} alt="" onerror={() => attempt++} />
+    <div class="state {v.state}">{stateText(v, t)}</div>
+    <button
+      class="star"
+      class:on={favorite}
+      onclick={(e) => {
+        e.stopPropagation();
+        onfavorite(v, !favorite);
+      }}
+      ondblclick={(e) => e.stopPropagation()}
+    >
+      <iconify-icon icon={favorite ? "mdi:star" : "mdi:star-outline"}></iconify-icon>
+    </button>
+  </div>
+
+  <div class="box information">
+    <div>
+      <div class="title">{t.plate}</div>
+      <div class="label plate">{v.plate}</div>
     </div>
-    <div class="info">
-      <div class="name">{v.name || v.label}</div>
-      {#if v.name}<div class="model">{v.label}</div>{/if}
-      <div class="meta">
-        <span class="plate">{v.plate}</span>
-        <span class="state {v.state}">{status}</span>
+    <div>
+      <div class="title">{t.model}</div>
+      <div class="label">{v.label}</div>
+    </div>
+    <div>
+      <div class="title">{t.name}</div>
+      <div class="label" class:dim={!v.name}>{v.name || "-"}</div>
+    </div>
+    <div>
+      <div class="title">{t.garage}</div>
+      <div class="label">{garageText(v, t)}</div>
+    </div>
+  </div>
+
+  <div class="box condition">
+    {#each bars as b (b.key)}
+      <div class="meter">
+        <div class="icon"><iconify-icon icon={b.icon}></iconify-icon></div>
+        <div class="name">{t[b.key]}</div>
+        <div class="bar"><div class="fill {level(b.value)}" style:width="{Math.max(0, Math.min(100, b.value))}%"></div></div>
+        <div class="value">{b.value}%</div>
+      </div>
+    {/each}
+  </div>
+
+  <div class="box tyres">
+    <div class="head">
+      <iconify-icon icon="mdi:tire"></iconify-icon>
+      <span>{t.tyres}</span>
+    </div>
+    <div class="grid" class:two={v.tyres?.length === 2}>
+      {#each v.tyres || [] as tyre (tyre.pos)}
+        <div class="tyre {tyre.state}">
+          <span class="pos">{t["pos_" + tyre.pos] || tyre.pos.toUpperCase()}</span>
+          <span class="dot"></span>
+          <span class="txt">{t["tyre_" + tyre.state]}{tyre.state === "leak" ? ` ${tyre.health}%` : ""}</span>
+        </div>
+      {/each}
+    </div>
+  </div>
+
+  <div class="box trunk" class:full={v.trunk && trunkLeft === 0} class:none={!v.trunk}>
+    <div class="head">
+      <iconify-icon icon="mdi:car-back"></iconify-icon>
+      <span>{t.trunk_space}</span>
+      <span class="nums">{v.trunk ? `${v.trunk.used} / ${v.trunk.capacity}` : "-"}</span>
+    </div>
+    <div class="bar"><div class="fill" style:width="{trunkPct}%"></div></div>
+    <div class="left">
+      {#if v.trunk}{trunkLeft === 0 ? t.trunk_full : t.trunk_left.replace("%s", trunkLeft)}{:else}&nbsp;{/if}
+    </div>
+  </div>
+
+  {#if progress}
+    <div class="progress-overlay">
+      <div class="ring">
+        <svg viewBox="0 0 36 36">
+          <circle class="bg" cx="18" cy="18" r="16"></circle>
+          <circle
+            class="fg {progress.action}"
+            cx="18"
+            cy="18"
+            r="16"
+            stroke-dasharray="{(circ * progress.value).toFixed(2)} {circ}"
+          ></circle>
+        </svg>
+        <div class="pct">{Math.round(progress.value * 100)}%</div>
+        <div class="act-label">{t[progress.action] || ""}</div>
       </div>
     </div>
-  </div>
+  {/if}
 
-  <div class="bars">
-    <div class="bar" title={t.fuel}>
-      <iconify-icon icon="mdi:gas-station"></iconify-icon>
-      <div class="track"><div class="fill fuel" style:width="{v.fuel}%"></div></div>
-    </div>
-    <div class="bar" title={t.engine}>
-      <iconify-icon icon="mdi:engine"></iconify-icon>
-      <div class="track"><div class="fill engine" style:width="{v.engine}%"></div></div>
-    </div>
-    <div class="bar" title={t.body}>
-      <iconify-icon icon="mdi:car-wrench"></iconify-icon>
-      <div class="track"><div class="fill body" style:width="{v.body}%"></div></div>
-    </div>
-  </div>
-
-  {#if selected && actions.length}
-    <div class="actions">
-      {#if renaming}
-        <input
-          class="rename"
-          maxlength="24"
-          bind:value={draft}
-          onkeydown={key}
-          onclick={(e) => e.stopPropagation()}
-          placeholder={v.label}
-          autofocus
-        />
-        <button class="btn primary" onclick={save}>{t.save}</button>
-        <button class="btn" onclick={(e) => { e.stopPropagation(); renaming = false; }}>{t.cancel}</button>
-      {:else}
-        {#each actions as a (a.id)}
-          <button class="btn" class:primary={a.primary} disabled={busy} onclick={(e) => act(e, a)}>
-            <iconify-icon icon={a.icon}></iconify-icon>
-            <span>{t[a.id]}</span>
-            {#if priceOf(a)}<small>{priceOf(a)}</small>{/if}
-          </button>
-        {/each}
-      {/if}
+  {#if renaming}
+    <div
+      class="rename"
+      onclick={(e) => e.stopPropagation()}
+      ondblclick={(e) => e.stopPropagation()}
+      oncontextmenu={(e) => {
+        e.stopPropagation();
+        e.preventDefault();
+      }}
+    >
+      <input bind:this={input} bind:value={draft} maxlength="24" placeholder={v.label} onkeydown={key} />
+      <div class="hint">{t.rename_hint}</div>
     </div>
   {/if}
 </div>
