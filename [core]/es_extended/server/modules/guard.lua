@@ -1,0 +1,295 @@
+local MAX_COUNT <const> = 2147483647
+local MAX_MONEY <const> = 1e15
+local floor <const> = math.floor
+
+Core.MaxCount = MAX_COUNT
+
+---@param value any
+---@param allowZero? boolean
+---@return integer? count nil when the value is not a usable whole number (NaN, inf, negative, too large)
+function Core.ToCount(value, allowZero)
+    value = tonumber(value)
+
+    if not value or value ~= value or value > MAX_COUNT then
+        return nil
+    end
+
+    value = floor(value + 0.5)
+
+    if value < (allowZero and 0 or 1) then
+        return nil
+    end
+
+    return value
+end
+
+---@param value any
+---@param round? boolean
+---@param allowZero? boolean
+---@return number?
+function Core.ToMoney(value, round, allowZero)
+    value = tonumber(value)
+
+    if not value or value ~= value or value > MAX_MONEY then
+        return nil
+    end
+
+    if round then
+        value = floor(value + 0.5)
+    end
+
+    if value < 0 or (value == 0 and not allowZero) then
+        return nil
+    end
+
+    return value
+end
+
+---@param value any
+---@return number? balance nil when the value is not a usable number, negative balances are valid
+function Core.ToBalance(value)
+    value = tonumber(value)
+
+    if not value or value ~= value or value > MAX_MONEY or value < -MAX_MONEY then
+        return nil
+    end
+
+    return value
+end
+
+local negativeAccounts = {}
+
+for i = 1, #Config.Accounts do
+    negativeAccounts[Config.Accounts[i].name] = Config.Accounts[i].negative ~= false
+end
+
+---@param accountName string
+---@return boolean
+function Core.AccountAllowsNegative(accountName)
+    return negativeAccounts[accountName] == true
+end
+
+---@param playerId number
+---@param bucket number
+function Core.MovePlayerToBucket(playerId, bucket)
+    if Core.SetDimension and Core.SetDimension(playerId, bucket, { force = true, vehicles = "leave" }) then
+        return
+    end
+
+    SetPlayerRoutingBucket(playerId, bucket)
+end
+
+local buckets = {}
+
+---@param playerId number
+---@param name string
+---@param capacity number burst size
+---@param msPerToken number refill time of one token
+---@return boolean allowed
+function Core.RateLimit(playerId, name, capacity, msPerToken)
+    local now = GetGameTimer()
+    local player = buckets[playerId]
+
+    if not player then
+        player = {}
+        buckets[playerId] = player
+    end
+
+    local bucket = player[name]
+
+    if not bucket then
+        player[name] = { capacity - 1, now }
+        return true
+    end
+
+    local tokens = bucket[1] + (now - bucket[2]) / msPerToken
+    if tokens > capacity then
+        tokens = capacity
+    end
+
+    bucket[2] = now
+
+    if tokens < 1 then
+        bucket[1] = tokens
+        return false
+    end
+
+    bucket[1] = tokens - 1
+    return true
+end
+
+---@param playerId number
+---@param name string key in Config.RateLimits
+---@param burst number fallback burst
+---@param refill number fallback refill in ms
+---@return boolean allowed
+function Core.Limit(playerId, name, burst, refill)
+    local limit = Config.RateLimits and Config.RateLimits[name]
+
+    if limit == false then
+        return true
+    end
+
+    if limit then
+        burst, refill = limit.burst or burst, limit.refill or refill
+    end
+
+    return Core.RateLimit(playerId, name, burst, refill)
+end
+
+local dirty = {}
+local scheduled = false
+local syncInterval <const> = math.max(0, tonumber(Config.InventorySyncInterval) or 50)
+
+local function flushInventory()
+    scheduled = false
+
+    local batch = dirty
+    dirty = {}
+
+    for xPlayer, changes in pairs(batch) do
+        if ESX.Players[xPlayer.source] == xPlayer then
+            local payload, n = {}, 0
+
+            for name, count in pairs(changes) do
+                payload[n + 1] = name
+                payload[n + 2] = count
+                n = n + 2
+            end
+
+            TriggerClientEvent("esx:inventorySync", xPlayer.source, payload)
+        end
+    end
+end
+
+---@param xPlayer table
+---@param itemName string
+---@param count number new total of the item
+function Core.QueueInventorySync(xPlayer, itemName, count)
+    local changes = dirty[xPlayer]
+
+    if not changes then
+        changes = {}
+        dirty[xPlayer] = changes
+    end
+
+    changes[itemName] = count
+
+    if not scheduled then
+        scheduled = true
+        SetTimeout(syncInterval, flushInventory)
+    end
+end
+
+---@param xPlayer table
+---@param require table? { jobs?, duty?, groups?, ranks?, items?, meta?, any? } every listed rule must pass, any = list of alternative rule sets
+---@return boolean allowed
+---@return string? reason 'job' | 'grade' | 'duty' | 'group' | 'rank' | 'item' | 'meta' | 'any'
+function Core.MeetsRequirement(xPlayer, require)
+    if type(require) ~= "table" then
+        return true
+    end
+
+    if require.jobs then
+        local need = require.jobs[xPlayer.job.name]
+
+        if need == nil or need == false then
+            return false, "job"
+        end
+
+        if type(need) == "number" and xPlayer.job.grade < need then
+            return false, "grade"
+        end
+
+        if type(need) == "table" then
+            local found = false
+
+            for i = 1, #need do
+                if need[i] == xPlayer.job.grade then
+                    found = true
+                    break
+                end
+            end
+
+            if not found then
+                return false, "grade"
+            end
+        end
+    end
+
+    if require.duty and xPlayer.job.onDuty == false then
+        return false, "duty"
+    end
+
+    if require.groups and not require.groups[xPlayer.group] then
+        return false, "group"
+    end
+
+    for rankName, level in pairs(require.ranks or {}) do
+        if not Core.GetRankLevel or Core.GetRankLevel(xPlayer, rankName) < (level == true and 1 or level) then
+            return false, "rank"
+        end
+    end
+
+    for itemName, count in pairs(require.items or {}) do
+        local item = xPlayer.inventory[itemName]
+
+        if (item and item.count or 0) < count then
+            return false, "item"
+        end
+    end
+
+    for key, value in pairs(require.meta or {}) do
+        local current = xPlayer.metadata[key]
+
+        if (value == true and not current) or (value ~= true and current ~= value) then
+            return false, "meta"
+        end
+    end
+
+    if require.any then
+        for i = 1, #require.any do
+            if Core.MeetsRequirement(xPlayer, require.any[i]) then
+                return true
+            end
+        end
+
+        return false, "any"
+    end
+
+    return true
+end
+
+local flagged = {}
+local flagCooldown <const> = Config.AntiCheat and Config.AntiCheat.FlagCooldown or 10000
+
+---@param playerId number
+---@param reason string
+---@param detail? string
+function Core.Flag(playerId, reason, detail)
+    if not playerId or not GetPlayerName(playerId) then
+        return
+    end
+
+    local now = GetGameTimer()
+    local player = flagged[playerId]
+
+    if not player then
+        player = {}
+        flagged[playerId] = player
+    end
+
+    if (player[reason] or 0) > now then
+        return
+    end
+
+    player[reason] = now + flagCooldown
+
+    print(("[^3es_extended^7] flag ^5%s^7 player ^5%s^7 (%s) %s"):format(reason, playerId, GetPlayerName(playerId), detail or ""))
+    TriggerEvent("esx:playerFlagged", playerId, reason, detail)
+end
+
+AddEventHandler("playerDropped", function()
+    buckets[source] = nil
+    flagged[source] = nil
+end)

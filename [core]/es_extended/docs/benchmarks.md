@@ -1,0 +1,70 @@
+# Benchmarks
+
+All numbers come from the tools in the repository's `tools/` folder, run on one desktop machine (Windows 11, MariaDB 12.1 with `innodb_flush_log_at_trx_commit = 1`, oxmysql-like pool of 10 connections). They are meant for comparing code paths before and after a change. A real server adds game sync, client scripts and network latency on top.
+
+## SQL
+
+Database seeded with 150,000 users and 225,000 owned vehicles. "Before" is the original ESX Legacy queries and schema, "after" is this core with migrations 001 to 005.
+
+| Scenario | Before | After |
+| --- | --- | --- |
+| 2,000 logins at once, mean | 153.5 ms (2 queries) | 66.8 ms (1 query) |
+| 2,000 logins at once, p95 | 196.8 ms | 105.6 ms |
+| Logins spread over 60 s, mean | 2.03 ms | 1.25 ms |
+| `WHERE job = ?` | 65.7 ms | 5.6 ms |
+| `COUNT(*) WHERE job = ?` | 48.8 ms | 0.54 ms |
+| Garage list per owner (225,000 vehicles) | 100.2 ms | 0.23 ms |
+| Save-all of 2,000 players, per save | 2.32 ms | 2.20 ms |
+| Logins during a save-all | 2.08 ms | 1.87 ms |
+
+The new indexes add no measurable cost to saves. Saving only changed columns and wrapping each batch in a transaction were also tried and gave no gain, so they were not adopted.
+
+Migrations: fresh, ESX Legacy and upstream schemas all migrate cleanly. A second run changes nothing. 150,000 rows migrate in about 0.3 s.
+
+## Load test, 10,000 players
+
+10,000 virtual players over 6.5 minutes, relogging constantly (16,902 logins, 7,282 logouts), farming, driving, shopping, banking, changing skins and outfits, dueling with deaths and respawns, and 1% cheaters across 18 cheat kinds. Save interval shortened to 2 minutes to stress saving.
+
+| Metric | Result |
+| --- | --- |
+| Server tick p50 / p95 / p99 | 3.3 / 6.4 / 9.4 ms |
+| Login handling p50 / p95 / p99 | 31 / 32 / 88 ms |
+| Lua errors | 0 |
+| Network out per player | 22 bytes/s, 10.3 messages/min |
+| Periodic save of about 9,700 players | about 21 s, spread in batches |
+| Forced save of 9,620 players | 3.9 s |
+| Relog consistency checks | 6,902, 0 mismatches |
+| Database rows compared after the run | 600, 0 different |
+| Legit players flagged by anti-cheat | 0 |
+| Cheaters detected | 5 of 5 for each of 18 kinds |
+| Money duplication attempts | 665, all refused |
+
+Fixes this test found, compared with the first run on the same load: login p95 2,832 ms to 32 ms, tick p99 26.9 ms to 9.4 ms, network per player 60 to 22 bytes/s, legitimate teleport flags 23 to 0.
+
+## Load test, 2,048 players, fight-heavy, power loss
+
+The scenario for the [power loss test](saving-and-data-safety.md#power-loss-test): 2,048 players (the FXServer slot limit), half of them fighting with 3 to 4 item uses every half second, the real 10 minute save interval, and the machine "losing power" at 360 s.
+
+Per run: about 2.14 million item uses (about 5,900 per second), 557,000 hits, 860 deaths, 29,700 items handed between players, 2,300 logins.
+
+| Metric | QuickSave off | QuickSave on |
+| --- | --- | --- |
+| Server tick p50 / p95 / p99 | 0.56 / 5.6 / 9.7 ms | 0.65 / 6.3 / 11.9 ms |
+| Login handling p50 / p95 / p99 | 31 / 32 / 33 ms | 31 / 32 / 48 ms |
+| Player saves per second | 0.8 | 208 |
+| Save query mean / p95 | 3.8 / 15.8 ms | 14.3 / 43.4 ms |
+| Network out per player | 52 bytes/s | 52 bytes/s |
+| Oldest unsaved change at the cut, max | 359 s | 5.2 s |
+| Money gained back after the cut | 8,095,756 | 88,631 |
+| Lua errors, false anti-cheat flags | 0, 0 | 0, 0 |
+
+Full table and explanation in [Saving and data safety](saving-and-data-safety.md#power-loss-test).
+
+## Rerunning
+
+See [tools/README.md](../../../tools/README.md). Example, from `tools/loadtest`:
+
+```sh
+node sim.js --db bench_base --players 2048 --fighters 50 --duration 360 --crash 360 --save 10 --quick 1 --label quick_on
+node sim.js --db bench_base --players 2048 --fighters 50 --duration 360 --crash 360 --save 10 --quick 0 --label quick_off
+```

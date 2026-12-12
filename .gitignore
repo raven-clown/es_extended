@@ -1,0 +1,4 @@
+node_modules/
+tools/**/report_*.json
+tools/**/result_*.json
+tools/**/*.log

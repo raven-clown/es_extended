@@ -1,0 +1,100 @@
+# Server API
+
+Everything from ESX Legacy is still there: `ESX.GetPlayerFromId`, `ESX.RegisterServerCallback`, `ESX.RegisterUsableItem`, `xPlayer.addInventoryItem`, `xPlayer.setJob` and the rest work as documented at [docs.esx-framework.org](https://docs.esx-framework.org). This page lists what this core adds or changes.
+
+Get the shared object as usual:
+
+```lua
+local ESX = exports.es_extended:getSharedObject()
+```
+
+or add `shared_script '@es_extended/imports.lua'` to your manifest.
+
+## Exports
+
+Server side, called as `exports.es_extended:name(...)`.
+
+| Export | Arguments | Notes |
+| --- | --- | --- |
+| `SavePlayer` | `playerId, cb?` | Forced save of one player |
+| `SavePlayers` | `cb?, force?` | Save everyone in batches of 25 every 50 ms |
+| `setAntiCheatExempt` | `playerId, ms, check?` | See [Anti-cheat](anticheat.md) |
+| `authorizeEntity` | `playerId, model, count?, ms?` | See [Anti-cheat](anticheat.md) |
+| `setDimension` | `playerId, target, options?` | `target` is a dimension name or bucket number |
+| `getDimension` | `playerId` | |
+| `getDimensionCount` / `getDimensionPlayers` | `name` | |
+| `getDimensions` / `getAvailableDimensions` | `playerId?` | |
+| `canEnterDimension` | `playerId, name` | |
+| `setRank` | `playerId, name, level, seconds?, extend?` | `level = 0` removes |
+| `getRank` / `hasRank` / `removeRank` / `getRanks` | `playerId, name, level?` | |
+| `meetsRequirement` | `playerId, require` | Same `require` tables as outfits and dimensions |
+| `getStatus` / `getStatuses` / `setStatus` / `addStatus` / `removeStatus` / `clearStatus` | `playerId, name, value?` | |
+| `getPlayerStats` | `playerId` | Playtime, first and previous login, login count |
+| `getOfflinePlayerStats` | `identifier, cb` | Same, read from the database |
+| `getPlayerSkin` / `getPlayerAppearance` | `playerId` | |
+| `setPlayerSkin` / `updatePlayerSkin` | `playerId, skin, save?` | |
+| `openSkinSession` / `closeSkinSession` / `isSkinSessionOpen` | `playerId, options?` | Lets the client submit a skin, see [Skin and outfits](skin-and-outfits.md) |
+| `setPlayerOutfit` / `removePlayerOutfit` / `hasPlayerOutfit` / `clearPlayerOutfits` | `playerId, name, data?` | Temporary clothes on top of the skin |
+| `wearOutfit` / `takeOffOutfit` / `canWearOutfit` / `getWornOutfits` / `getWearableOutfits` | `playerId, name?` | Ready-made outfits from `Config.Skin.Outfits` |
+| `RunStaticPlayerMethod` | `playerId, method, ...` | Call an xPlayer method from another resource |
+
+Client side: `getDimension`, `getStatus`, `getStatuses`, `getSkin`, `getSavedSkin`, `openSkinEditor`, `requestSkinSession`, `submitSkin`, `previewSkin`, `resetSkin`, `closeSkinSession`, `isSkinSessionOpen`, `GetItemInfo`.
+
+## New ESX functions (server)
+
+| Function | Notes |
+| --- | --- |
+| `ESX.Transaction(queries)` | Runs `{ { query = ..., values = {...} }, ... }` in one database transaction. Returns `true` only if every query succeeded |
+| `ESX.DiscordLog(name, title, color, message)` | Queued and batched per webhook, see `config/server/logs.lua` |
+| `ESX.DiscordLogFields(name, title, color, fields)` | Same, with embed fields |
+| `ESX.SetAntiCheatExempt`, `ESX.AuthorizeEntity` | Same as the exports |
+| `ESX.GetDimension`, `ESX.SetDimension`, `ESX.CanEnterDimension`, `ESX.GetDimensions`, `ESX.GetAvailableDimensions`, `ESX.GetDimensionCount`, `ESX.GetDimensionPlayers` | Same as the exports |
+
+## New xPlayer methods
+
+| Area | Methods |
+| --- | --- |
+| Skin and outfits | `getSkin`, `getAppearance`, `setSkin`, `updateSkin`, `setOutfit`, `removeOutfit`, `hasOutfit`, `clearOutfits`, `openSkinEditor`, `closeSkinEditor`, `canWearOutfit`, `wearOutfit`, `takeOffOutfit`, `getWornOutfits` |
+| Weapon skins | `addWeaponSkin`, `removeWeaponSkin`, `hasWeaponSkin`, `getWeaponSkin`, `getWeaponSkins`, `setWeaponSkin`, `getWeaponSkinLevel`, `setWeaponSkinLevel`, `addWeaponSkinLevel`, `unlockWeaponSkinVariant`, `setWeaponSkinVariant`, `getWeaponUpgrade`, `setWeaponUpgrade`, `getWeaponCosmetics`, `rollWeaponSkin` |
+| Ranks | `getRank`, `hasRank`, `getRanks`, `setRank`, `removeRank` |
+| Dimensions | `getDimension`, `setDimension`, `canEnterDimension` |
+| Status and stats | `getStatus`, `getStatuses`, `setStatus`, `addStatus`, `removeStatus`, `clearStatus`, `getStats`, `getLastLogin`, `getPlayTime` |
+| Duty | `setDuty`, `isOnDuty` |
+| Paycheck | `isPaycheckEnabled`, `togglePaycheck` |
+
+Changed behaviour:
+
+- `removeAccountMoney` and `setAccountMoney` may go below zero when the account has `negative = true`. With `negative = false` a removal that would go negative returns `false`.
+- Money, item, weapon, job and group changes queue the player for QuickSave. Nothing to call, see [Saving and data safety](saving-and-data-safety.md).
+- `setCoords` exempts the player from the teleport check for that move.
+
+## Events
+
+Server events the core fires (listen with `AddEventHandler`):
+
+| Event | Arguments |
+| --- | --- |
+| `esx:playerLoaded` | `playerId, xPlayer, isNew` |
+| `esx:playerDropped` | `playerId, reason` |
+| `esx:playerSaved` | `playerId, xPlayer` |
+| `esx:setJob` | `playerId, job, lastJob` |
+| `esx:setDuty` | `playerId, onDuty, job` |
+| `esx:setGroup` | `playerId, group, lastGroup` |
+| `esx:addAccountMoney` / `esx:removeAccountMoney` | `playerId, account, amount, reason` |
+| `esx:setAccountMoney` | `playerId, account, balance, reason` |
+| `esx:onAddInventoryItem` / `esx:onRemoveInventoryItem` | `playerId, item, countAfterChange` |
+| `esx:onGiveInventoryItem` / `esx:onDiscardInventoryItem` | giver, target and item details |
+| `esx:playerInventoryCleared` / `esx:playerLoadoutCleared` | `playerId` |
+| `esx:statusChanged` | `playerId, name, value` |
+| `esx:rankChanged` | `playerId, name, level` |
+| `esx:dimensionChanged` | `playerId, bucket, previousBucket, name` |
+| `esx:skin:changed` | `playerId, kind, outfitName?` (`kind` is `skin`, `outfit` or `clientOutfit`) |
+| `esx:onPaycheck` | `playerId, money, jobName, items` |
+| `esx:onWeaponCosmetics` / `esx:onRollWeaponSkin` | weapon skin details |
+| `esx:playerFlagged` | `playerId, reason, detail` |
+| `esx:massTeleport` | `coords, players` |
+| `esx:jobsRefreshed` / `esx:jobRefreshed` | |
+
+Check the source in `server/` for the exact payload of an event before depending on a field.
+
+Client events from the server worth knowing: `esx:dimensionChanged`, `esx:status:tick` (every status, for HUDs), `esx:inventorySync` (batched item changes), `esx:setAccountMoney`, `esx:setJob`.

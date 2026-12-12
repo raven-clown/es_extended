@@ -1,0 +1,353 @@
+local SAVE_QUERY <const> = "UPDATE `users` SET `accounts` = ?, `job` = ?, `job_grade` = ?, `group` = ?, `position` = ?, `inventory` = ?, `loadout` = ?, `metadata` = ? WHERE `identifier` = ?"
+local BATCH_SIZE <const> = 25
+local BATCH_INTERVAL <const> = 50
+
+local lastSaved = setmetatable({}, { __mode = "k" })
+local saving = setmetatable({}, { __mode = "k" })
+local savingAll = false
+
+local quick <const> = (Config.Database or {}).QuickSave or {}
+local quickEnabled <const> = quick.Enabled ~= false
+local quickDelay <const> = math.max(0, tonumber(quick.Delay) or 5) * 1000
+local quickRate <const> = math.max(1, math.floor(tonumber(quick.MaxPerSecond) or 400))
+local dirty = {}
+local queue, times, head, tail = {}, {}, 1, 0
+
+---@param playerId number
+function Core.MarkPlayerDirty(playerId)
+    if dirty[playerId] then
+        return
+    end
+
+    local now = GetGameTimer()
+
+    dirty[playerId] = now
+
+    if quickEnabled then
+        tail = tail + 1
+        queue[tail], times[tail] = playerId, now
+    end
+end
+
+---@param playerId number
+---@return number? since game timer of the oldest change not written to the database yet
+function Core.GetUnsavedSince(playerId)
+    return dirty[playerId]
+end
+
+---@return number pending players waiting in the quick save queue
+function Core.GetPendingSaves()
+    local count = 0
+
+    for i = head, tail do
+        if dirty[queue[i]] == times[i] then
+            count = count + 1
+        end
+    end
+
+    return count
+end
+
+local function isCurrent(xPlayer)
+    return ESX.Players[xPlayer.source] == xPlayer
+end
+
+local function buildParameters(xPlayer)
+    local metadata = xPlayer.metadata
+    local ped = isCurrent(xPlayer) and xPlayer.spawned and GetPlayerPed(xPlayer.source) or 0
+    local position
+
+    if ped ~= 0 and DoesEntityExist(ped) then
+        metadata.health = GetEntityHealth(ped)
+        metadata.armor = GetPedArmour(ped)
+        position = json.encode(xPlayer.getCoords(false, true))
+        xPlayer.lastPosition = position
+    else
+        position = xPlayer.lastPosition
+    end
+
+    if not position then
+        return nil
+    end
+
+    local playtime = metadata.lastPlaytime
+    metadata.lastPlaytime = nil
+    metadata.lastSeen = nil
+
+    local status = metadata.status
+
+    if type(status) == "table" and ESX.Status and ESX.Status.Enabled then
+        local coarse = {}
+
+        for name, value in pairs(status) do
+            coarse[name] = math.floor(ESX.Status.Percent(name, value) / 5)
+        end
+
+        metadata.status = coarse
+    end
+
+    local encodedMetadata = json.encode(metadata)
+    metadata.status = status
+    metadata.lastPlaytime = playtime
+    metadata.lastSeen = os.time()
+
+    local loadout = xPlayer.getLoadout(true)
+
+    if xPlayer.unknownLoadout then
+        for name, weapon in pairs(xPlayer.unknownLoadout) do
+            if loadout[name] == nil then
+                loadout[name] = weapon
+            end
+        end
+    end
+
+    local parameters = {
+        json.encode(xPlayer.getAccounts(true)),
+        xPlayer.job.name,
+        xPlayer.job.grade,
+        xPlayer.group,
+        position,
+        json.encode(xPlayer.getInventory(true)),
+        json.encode(loadout),
+        encodedMetadata,
+        xPlayer.identifier,
+    }
+
+    local fingerprint = table.concat(parameters, "\31", 1, 8)
+
+    if isCurrent(xPlayer) then
+        metadata.lastPlaytime = xPlayer.getPlayTime()
+    end
+    parameters[8] = json.encode(metadata)
+
+    return parameters, fingerprint
+end
+
+---@param xPlayer table
+---@param cb? fun(success: boolean)
+---@param force? boolean write even when nothing changed since the last save
+function Core.SavePlayer(xPlayer, cb, force)
+    if not xPlayer then
+        return cb and cb(true)
+    end
+
+    if saving[xPlayer] then
+        local waiting = saving[xPlayer]
+
+        if not cb and not force then
+            if waiting.plain then
+                return
+            end
+
+            waiting.plain = true
+        end
+
+        waiting[#waiting + 1] = { cb = cb, force = force }
+        return
+    end
+
+    if isCurrent(xPlayer) then
+        dirty[xPlayer.source] = nil
+    end
+
+    local parameters, fingerprint = buildParameters(xPlayer)
+
+    if not parameters then
+        return cb and cb(true)
+    end
+
+    if not force and lastSaved[xPlayer] == fingerprint then
+        return cb and cb(true)
+    end
+
+    saving[xPlayer] = {}
+
+    CreateThread(function()
+        local ok, affectedRows = pcall(MySQL.prepare.await, SAVE_QUERY, parameters)
+        local success = ok and type(affectedRows) == "number"
+
+        if success then
+            lastSaved[xPlayer] = fingerprint
+            TriggerEvent("esx:playerSaved", xPlayer.playerId, xPlayer)
+        else
+            ESX.Trace('error', ('Failed to save player "^5%s^7"'):format(xPlayer.identifier), true)
+
+            if isCurrent(xPlayer) then
+                Core.MarkPlayerDirty(xPlayer.source)
+            end
+        end
+
+        local waiting = saving[xPlayer]
+        saving[xPlayer] = nil
+
+        if cb then
+            cb(success)
+        end
+
+        for i = 1, #waiting do
+            Core.SavePlayer(xPlayer, waiting[i].cb, waiting[i].force)
+        end
+    end)
+end
+
+---@param cb? fun(success: boolean)
+---@param force? boolean
+function Core.SavePlayers(cb, force)
+    if savingAll then
+        return cb and cb(false)
+    end
+
+    local players = {}
+    for _, xPlayer in pairs(ESX.Players) do
+        players[#players + 1] = xPlayer
+    end
+
+    local total <const> = #players
+    if total == 0 then
+        return cb and cb(true)
+    end
+
+    savingAll = true
+
+    local startTime <const> = GetGameTimer()
+    local pending = total
+    local allSucceeded = true
+
+    local function onSaved(success)
+        if not success then
+            allSucceeded = false
+        end
+
+        pending -= 1
+        if pending > 0 then
+            return
+        end
+
+        savingAll = false
+        ESX.Trace('info', ("Saved ^5%s^7 %s over ^5%s^7 ms"):format(total, total > 1 and "players" or "player", GetGameTimer() - startTime), true)
+
+        if cb then
+            cb(allSucceeded)
+        end
+    end
+
+    local function saveBatch(first)
+        local last <const> = math.min(first + BATCH_SIZE - 1, total)
+
+        for i = first, last do
+            local ok, err = pcall(Core.SavePlayer, players[i], onSaved, force)
+            if not ok then
+                ESX.Trace('error', ("Save failed for ^5%s^7: %s"):format(players[i].identifier, err), true)
+                onSaved(false)
+            end
+        end
+
+        if last < total then
+            SetTimeout(force and 0 or BATCH_INTERVAL, function()
+                saveBatch(last + 1)
+            end)
+        end
+    end
+
+    saveBatch(1)
+end
+
+AddEventHandler("playerDropped", function()
+    local playerId = source
+
+    SetTimeout(60000, function()
+        if not ESX.Players[playerId] then
+            dirty[playerId] = nil
+        end
+    end)
+end)
+
+if quickEnabled then
+    local function compact()
+        local count = 0
+
+        for i = head, tail do
+            count = count + 1
+            queue[count], times[count] = queue[i], times[i]
+        end
+
+        for i = count + 1, tail do
+            queue[i], times[i] = nil, nil
+        end
+
+        head, tail = 1, count
+    end
+
+    CreateThread(function()
+        local budget <const> = math.max(1, math.ceil(quickRate / 4))
+
+        while true do
+            Wait(250)
+
+            local now = GetGameTimer()
+            local written = 0
+
+            while head <= tail and written < budget do
+                local playerId, markedAt = queue[head], times[head]
+
+                if dirty[playerId] ~= markedAt then
+                    head = head + 1
+                elseif now - markedAt < quickDelay then
+                    break
+                else
+                    head = head + 1
+
+                    local xPlayer = ESX.Players[playerId]
+
+                    if xPlayer and not xPlayer.dropping then
+                        Core.SavePlayer(xPlayer)
+                        written = written + 1
+                    else
+                        dirty[playerId] = nil
+                    end
+                end
+            end
+
+            if head > 1024 and head > tail / 2 then
+                compact()
+            end
+        end
+    end)
+end
+
+exports("SavePlayer", function(playerId, cb)
+    Core.SavePlayer(ESX.Players[tonumber(playerId)], cb, true)
+end)
+
+exports("SavePlayers", Core.SavePlayers)
+
+local function saveBeforeShutdown()
+    while savingAll do
+        Wait(50)
+    end
+
+    local p = promise.new()
+
+    Core.SavePlayers(function()
+        p:resolve()
+    end, true)
+
+    Citizen.Await(p)
+end
+
+AddEventHandler("txAdmin:events:scheduledRestart", function(eventData)
+    if eventData.secondsRemaining == 60 then
+        CreateThread(function()
+            Wait(50000)
+            saveBeforeShutdown()
+        end)
+    end
+end)
+
+AddEventHandler("txAdmin:events:serverShuttingDown", saveBeforeShutdown)
+
+AddEventHandler("onResourceStop", function(resourceName)
+    if resourceName == GetCurrentResourceName() then
+        Core.SavePlayers(nil, true)
+    end
+end)

@@ -1,0 +1,23 @@
+ALTER TABLE `users` MODIFY COLUMN `job` VARCHAR(50) NULL DEFAULT 'unemployed';
+
+ALTER TABLE `users` ADD COLUMN IF NOT EXISTS `firstname` VARCHAR(32) NULL DEFAULT NULL;
+
+ALTER TABLE `users` ADD COLUMN IF NOT EXISTS `lastname` VARCHAR(32) NULL DEFAULT NULL;
+
+ALTER TABLE `users` ADD COLUMN IF NOT EXISTS `dateofbirth` VARCHAR(10) NULL DEFAULT NULL;
+
+ALTER TABLE `users` ADD COLUMN IF NOT EXISTS `sex` VARCHAR(1) NULL DEFAULT NULL;
+
+ALTER TABLE `users` ADD COLUMN IF NOT EXISTS `height` INT NULL DEFAULT NULL;
+
+ALTER TABLE `users` ADD COLUMN IF NOT EXISTS `skin` LONGTEXT NULL DEFAULT NULL;
+
+ALTER TABLE `items` ADD COLUMN IF NOT EXISTS `limit` INT NOT NULL DEFAULT -1;
+
+ALTER TABLE `job_grades` ADD COLUMN IF NOT EXISTS `skin_male` LONGTEXT NULL DEFAULT NULL;
+
+ALTER TABLE `job_grades` ADD COLUMN IF NOT EXISTS `skin_female` LONGTEXT NULL DEFAULT NULL;
+
+INSERT INTO `job_grades` (`job_name`, `grade`, `name`, `label`, `salary`, `skin_male`, `skin_female`)
+SELECT 'unemployed', 0, 'unemployed', 'Unemployed', 200, '{}', '{}' FROM DUAL
+WHERE NOT EXISTS (SELECT 1 FROM `job_grades` WHERE `job_name` = 'unemployed' AND `grade` = 0);

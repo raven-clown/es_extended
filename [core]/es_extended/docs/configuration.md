@@ -1,0 +1,92 @@
+# Configuration
+
+Every file in `config/` is commented. This page maps the files and points out the settings most servers change. Comments starting with `--@` describe a setting and its default.
+
+Files in `config/server/` are server scripts only. Clients never download them, so thresholds and webhook names stay private.
+
+## Files
+
+| File | Side | Contents |
+| --- | --- | --- |
+| `general.lua` | shared | Debug, locale, identifier type, save interval, multicharacter, Discord rich presence |
+| `player.lua` | shared | Money accounts, starting money, non-transferable accounts, default spawns, max weight, admin groups |
+| `game.lua` | shared | Game toggles (regen, drops, dispatch, PVP, HUD components, densities) |
+| `inventory.lua` | shared | Custom inventory switch, give distance, ammo limits, inventory packet batching, client event rate limits |
+| `weapons.lua` | shared | Weapons the core knows |
+| `weaponskins.lua` | shared | Weapon skins, see [Weapon skins](weapon-skins.md) |
+| `skin.lua` | shared | Character skin and outfits, see [Skin and outfits](skin-and-outfits.md) |
+| `dimensions.lua` | shared | Dimensions, portals, spawn points and overflow, see [Dimensions and spawn](dimensions-and-spawn.md) |
+| `status.lua` | shared | Max health, statuses and consumable items, see [Status, paycheck, duty and ranks](status-paycheck-duty-ranks.md) |
+| `functions.lua` | shared | Turn individual `ESX.*` and `xPlayer.*` functions on or off |
+| `commands.lua` | shared | Disable core commands or change who may use them |
+| `server/anticheat.lua` | server | Anti-cheat, see [Anti-cheat](anticheat.md) |
+| `server/database.lua` | server | Auto migrations and QuickSave, see [Saving and data safety](saving-and-data-safety.md) |
+| `server/duty.lua` | server | Duty system |
+| `server/logs.lua` | server | Discord logs, batching, admin command logging |
+| `server/paycheck.lua` | server | Paychecks |
+| `server/ranks.lua` | server | Special ranks |
+
+## Settings most servers change
+
+### Identity and saving
+
+```lua
+Config.Identifier = 'steam'   -- 'steam' | 'license' | 'license2' | 'discord' | 'fivem'
+Config.SaveInterval = 10      -- minutes between full saves
+```
+
+Changing `Config.Identifier` on a live server makes every player look new, because characters are bound to that identifier.
+
+`Config.SaveInterval` only controls the full save of position, status and playtime. Money, items, weapons, job and group are saved within seconds by QuickSave:
+
+```lua
+Config.Database.QuickSave = {
+    Enabled = true,
+    Delay = 5,            -- seconds, changes inside this window become one write
+    MaxPerSecond = 400,   -- queue limit so the oxmysql pool never fills
+}
+```
+
+### Money accounts
+
+```lua
+Config.Accounts = {
+    { name = 'bank', label = TranslateCap("account_bank"), negative = true },
+    { name = 'money', label = TranslateCap("account_money"), negative = true },
+}
+```
+
+`negative = true` lets `removeAccountMoney` and `setAccountMoney` take a balance below zero, for fines and debt. Giving or dropping money between players always requires enough balance, whatever this setting says. Add `round = false` to allow decimals.
+
+### Rate limits for client events
+
+```lua
+Config.RateLimits = {
+    give = { burst = 3, refill = 333 },
+    remove = { burst = 3, refill = 333 },
+    use = { burst = 10, refill = 100 },
+    ammo = { burst = 10, refill = 100 },
+    weaponskin = { burst = 2, refill = 1000 },
+}
+```
+
+A token bucket per player and event. `burst` events may arrive in a row, then one more is allowed every `refill` ms. The `use` default allows about 10 item uses per second, enough for fights where players use 3 to 4 items every half second. Set an entry to `false` to remove the limit.
+
+### Function toggles
+
+`config/functions.lua` lists every `ESX.*` server function and every `xPlayer.*` function. Setting one to `false` stops it from loading. Functions marked `required` are used by the core itself and must stay on.
+
+### Commands
+
+```lua
+Config.Commands = {
+    ["tpm"] = { group = { "admin", "mod" } },
+    ["playtime"] = false,
+}
+```
+
+Works for core commands and for commands other resources register through `ESX.RegisterCommand`.
+
+## Language
+
+The core ships `locales/en.lua`. Copy it to a new file, for example `locales/th.lua`, translate the values and set `Config.Locale = 'th'`.

@@ -1,0 +1,13 @@
+CREATE TABLE IF NOT EXISTS `owned_vehicles` (
+	`owner` VARCHAR(60) DEFAULT NULL,
+	`plate` VARCHAR(12) NOT NULL,
+	`vehicle` LONGTEXT NULL DEFAULT NULL,
+	`type` VARCHAR(20) NOT NULL DEFAULT 'car',
+	`job` VARCHAR(20) NULL DEFAULT NULL,
+	`stored` TINYINT NOT NULL DEFAULT 0,
+	`parking` VARCHAR(60) NULL DEFAULT NULL,
+	`pound` VARCHAR(60) NULL DEFAULT NULL,
+
+	PRIMARY KEY (`plate`),
+	KEY `idx_owned_vehicles_owner` (`owner`)
+) ENGINE=InnoDB;

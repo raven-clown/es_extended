@@ -1,0 +1,67 @@
+# es_extended
+
+A FiveM roleplay framework core based on [ESX Legacy](https://github.com/esx-framework/esx_core), tuned for servers with 2,000 or more players on OneSync Infinity.
+
+It stays compatible with the ESX API (`ESX.GetPlayerFromId`, `xPlayer.addInventoryItem`, `esx:playerLoaded` and the rest), so existing ESX resources keep working. On top of that it adds the systems a large server would otherwise run as separate resources, and every hot path has been measured under simulated load.
+
+## Highlights
+
+- **Crash-safe saving.** Money, items, weapons, job and group changes reach the database within about 5 seconds (QuickSave), not only at the periodic save. A full server crash or power loss loses seconds, not minutes. See [Saving and data safety](docs/saving-and-data-safety.md).
+- **Built for player count.** One query per login, batched saves, spatial grid crowd checks, sliced anti-cheat scans, batched inventory packets and latent events for large payloads. Measured at 2,048 and 10,000 simulated players. See [Benchmarks](docs/benchmarks.md).
+- **Database migrations.** The schema updates itself at start from numbered `.sql` files, tracked in `esx_migrations`. See [Installation](docs/installation.md).
+- **Server-side anti-cheat.** Teleport, speed, fly, god mode, spawned weapons, explosions, particles, fires, entity spam, forged state bags and money dupes, all checked on the server. See [Anti-cheat](docs/anticheat.md).
+- **Built-in systems.** Character skin and outfits (replaces esx_skin and skinchanger), statuses (replaces esx_status and esx_basicneeds), playtime and last login, paychecks, duty, special ranks, dimensions with portals and spawn overflow, component weapon skins, Discord logs.
+- **Negative balances.** Accounts can go below zero for fines and debt, per account.
+
+## Requirements
+
+| Requirement | Version |
+| --- | --- |
+| FXServer artifact | 10188 or newer |
+| OneSync | Infinity (`set onesync on`) |
+| [oxmysql](https://github.com/overextended/oxmysql) | current release |
+| Database | MariaDB 10.6+ (recommended) or MySQL 8 |
+
+## Quick start
+
+1. Copy `[core]/es_extended` into your server's resources (keeping it inside a `[core]` category folder works the same) and make sure `oxmysql` starts first.
+2. Add to `server.cfg`:
+
+   ```cfg
+   set onesync on
+   set mysql_connection_string "mysql://user:password@localhost/es_extended?charset=utf8mb4"
+   ensure oxmysql
+   ensure es_extended
+   ```
+
+3. Start the server. With `Config.Database.AutoMigrate = true` the tables are created on first start.
+
+Full steps, upgrading from ESX Legacy and Discord webhook setup are in [Installation](docs/installation.md).
+
+## Documentation
+
+| Manual | Covers |
+| --- | --- |
+| [Installation](docs/installation.md) | Install, upgrade from ESX Legacy, migrations, convars |
+| [Configuration](docs/configuration.md) | Every config file and the settings that matter most |
+| [Saving and data safety](docs/saving-and-data-safety.md) | Save paths, QuickSave, crash and power loss, database durability |
+| [Server API](docs/api.md) | Exports, new xPlayer functions, events |
+| [Anti-cheat](docs/anticheat.md) | Checks, actions, exemptions for your own scripts |
+| [Dimensions and spawn](docs/dimensions-and-spawn.md) | Routing buckets, portals, crowd spreading |
+| [Skin and outfits](docs/skin-and-outfits.md) | Skin ownership, edit sessions, outfits, disguise checks |
+| [Status, paycheck, duty and ranks](docs/status-paycheck-duty-ranks.md) | Needs, playtime, salaries, duty, VIP style ranks |
+| [Weapon skins](docs/weapon-skins.md) | Component skins, levels, variants, upgrades, gacha pools |
+| [Benchmarks](docs/benchmarks.md) | SQL and load test results, how to rerun them |
+| [Changelog](CHANGELOG.md) | Release history |
+| [Credits](CREDITS.md) | Where every part came from |
+| [Security](../../SECURITY.md) | Reporting a vulnerability |
+
+## Credits and references
+
+This project is a derivative of [ESX Legacy](https://github.com/esx-framework/esx_core) by the ESX Framework team and keeps its license. It also folds in esx_skin, skinchanger, esx_status and esx_basicneeds, and draws on several other projects and documentation sites.
+
+[CREDITS.md](CREDITS.md) lists every source, part by part: what came from where, the authors and the license.
+
+## License
+
+GPL-3.0, inherited from ESX Legacy. See [LICENSE](LICENSE). If you distribute a modified version you must publish its source under the same license.

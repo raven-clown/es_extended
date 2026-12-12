@@ -1,0 +1,61 @@
+# Measurement tools
+
+Tools used to produce the numbers in [benchmarks.md](../%5Bcore%5D/es_extended/docs/benchmarks.md). They live outside the resource and are never loaded by FXServer.
+
+Both tools create, fill and drop databases. Point them only at a throwaway MariaDB instance, never at the server's real database. The default target is `127.0.0.1:3399`, user `root`, no password.
+
+## Throwaway database
+
+```sh
+mariadb-install-db --datadir=/path/to/scratch/data
+mariadbd --datadir=/path/to/scratch/data --port=3399 --bind-address=127.0.0.1 --innodb-flush-log-at-trx-commit=1
+```
+
+Override the target with `DB_HOST`, `DB_PORT` and `DB_USER`.
+
+## sqlbench
+
+Plain SQL benchmarks of the queries the core runs, with realistic rows.
+
+```sh
+cd sqlbench
+npm install
+node seed.js bench_base 150000 "../../[core]/es_extended/es_extended.sql"            # 150,000 users
+node seed_vehicles.js bench_base 150000                                                # 1.5 vehicles per user
+node run.js bench_base baseline                                                       # writes result_baseline.json
+node migrate.js t_legacy create schema_legacy.sql "../../[core]/es_extended/migrations"
+```
+
+`run.js <database> <label> [filter]` runs every scenario (logins at once and spread out, save-all, forced save, skin saves, job lookups, vehicle lookups, logins during a save) or only those whose name contains `filter`. Set `REPEAT` to repeat each scenario.
+
+`migrate.js <database> create <schema> <migrations...>` builds a database from an old schema and applies the migrations, to check that upgrades from ESX Legacy (`schema_legacy.sql`) and upstream (`schema_upstream.sql`) apply cleanly.
+
+## loadtest
+
+Runs the real server Lua of the core inside a Lua 5.4 VM (wasmoon) under Node, with a host layer that provides the FXServer natives, events, timers, state bags and an oxmysql compatible bridge to the database. Virtual players connect, play and leave in a loop.
+
+```sh
+cd loadtest
+npm install
+node compile_check.js                       # compiles every server, shared and config file
+node sim.js --db bench_base --players 2048 --fighters 50 --duration 360 --save 10 --label run1
+```
+
+| Option | Default | Meaning |
+| --- | --- | --- |
+| `--players` | 200 | Virtual players |
+| `--duration` | 60 | Seconds of play |
+| `--ramp` | 20 | Seconds over which players join |
+| `--session` | 300 | Average seconds before a player relogs |
+| `--save` | 2 | `Config.SaveInterval` override, minutes |
+| `--cheaters` | 1 | Percent of players running one of 21 cheat kinds |
+| `--fighters` | 0 | Percent of players in fights that use 3 to 4 items every 0.5 s |
+| `--fresh` | 2 | Percent of brand new characters |
+| `--quick` | config | `1` or `0` overrides `Config.Database.QuickSave.Enabled` |
+| `--crash` | 0 | Seconds after which the machine "loses power": every query after that point is dropped, then memory is compared with the database |
+| `--sample` | 0 | `1` turns on the Lua line sampler |
+| `--label` | run | Report name, written to `report_<label>.json` |
+
+The report holds tick timings, per-file Lua CPU, SQL timings per query shape, network bytes per event, state bag traffic, anti-cheat detections and false positives, relog consistency checks, a database comparison of saved rows, and with `--crash` the data lost at the cut.
+
+What it does not cover: client scripts, the game's own sync, network latency, and the real oxmysql and FXServer scheduler. Results show the relative cost of core code paths, not exact production numbers.
