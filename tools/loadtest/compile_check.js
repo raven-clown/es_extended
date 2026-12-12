@@ -12,7 +12,7 @@ function walk(folder, out) {
         const full = path.join(folder, name);
 
         if (fs.statSync(full).isDirectory()) {
-            walk(full, out);
+            if (name !== "node_modules") walk(full, out);
         } else if (name.endsWith(".lua")) {
             out.push(full);
         }
@@ -23,7 +23,10 @@ function walk(folder, out) {
 
 (async () => {
     const lua = await new LuaFactory().createEngine();
-    const files = [...walk(path.join(ROOT, "server"), []), ...walk(path.join(ROOT, "shared"), []), ...walk(path.join(ROOT, "config"), []), path.join(ROOT, "locale.lua"), path.join(__dirname, "host.lua"), path.join(__dirname, "driver.lua"), path.join(__dirname, "overrides.lua")];
+    const isCoreRoot = fs.existsSync(path.join(ROOT, "locale.lua")) && fs.existsSync(path.join(ROOT, "shared"));
+    const files = isCoreRoot
+        ? [...walk(path.join(ROOT, "server"), []), ...walk(path.join(ROOT, "shared"), []), ...walk(path.join(ROOT, "config"), []), path.join(ROOT, "locale.lua"), path.join(__dirname, "host.lua"), path.join(__dirname, "driver.lua"), path.join(__dirname, "overrides.lua")]
+        : walk(ROOT, []);
     let failed = 0;
 
     lua.global.set("__report", (file, message) => {
