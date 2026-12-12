@@ -1,0 +1,60 @@
+export const DEFAULT_LOCALE = {
+  title: "INVENTORY",
+  player: "PLAYER",
+  storage: "STORAGE",
+  search: "Search",
+  use: "USE",
+  give: "GIVE",
+  drop: "DROP",
+  favorite: "FAVORITE",
+  unfavorite: "UNFAVORITE",
+  put: "PUT",
+  take: "TAKE",
+  amount: "AMOUNT",
+  player_id: "ID",
+  max: "MAX",
+  confirm: "CONFIRM",
+  cancel: "CANCEL",
+  empty: "Nothing here",
+};
+
+export const ui = $state({
+  config: {
+    filters: [{ name: "all", label: "ALL", icon: "ion:grid-outline", default: true }],
+    resetFilter: true,
+    order: {},
+    actions: {},
+    noCount: {},
+    noAmmo: {},
+    dropCountdown: {},
+    imagePath: "img/items",
+    imageExt: {},
+    slots: 7,
+    locale: DEFAULT_LOCALE,
+  },
+  visible: false,
+  shown: false,
+  secondary: false,
+  title: "",
+  label: "",
+  icon: "",
+  items: [],
+  sec: [],
+  block: null,
+  favorites: [],
+  filter: "all",
+  search: "",
+  images: {},
+  shortcuts: [[], []],
+  row: 1,
+  flash: false,
+  menu: null,
+  dialog: null,
+  countdowns: {},
+  drag: null,
+});
+
+export function defaultFilter() {
+  const f = ui.config.filters.find((x) => x.default) || ui.config.filters[0];
+  return f ? f.name : "all";
+}

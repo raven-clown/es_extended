@@ -1,0 +1,75 @@
+export const keyOf = (it) => `${String(it.type || "items").toLowerCase()}::${String(it.name).toLowerCase()}`;
+
+const lower = (v) => String(v || "").toLowerCase();
+
+export function ruleAllows(rule, name) {
+  if (!rule) return true;
+  const listed = (rule.list || []).some((v) => lower(v) === lower(name));
+  if (lower(rule.type) === "blacklist") return !listed;
+  if (lower(rule.type) === "whitelist") return listed;
+  return true;
+}
+
+export function actionAllowed(config, action, item) {
+  const policy = config.actions?.[item.type || "items"];
+  return ruleAllows(policy?.[action], item.name);
+}
+
+export function isBlocked(block, item) {
+  if (!block) return false;
+  const group = item.type === "weapon" ? "weapons" : item.type === "accounts" ? "accounts" : "items";
+  const rule = block[group];
+  if (!rule) return false;
+  return !ruleAllows(rule, item.name);
+}
+
+export function hidesCount(config, item) {
+  if (item.type === "weapon") return !!config.noAmmo?.[String(item.name).toUpperCase()];
+  if (item.type === "items") return !!config.noCount?.[item.name];
+  return false;
+}
+
+export function imageOf(config, overrides, item) {
+  if (overrides[item.name]) return overrides[item.name];
+  const ext = config.imageExt?.[item.name] || "png";
+  return `${config.imagePath || "img/items"}/${item.name}.${ext}`;
+}
+
+export const FALLBACK_IMAGE = "img/items/unknow.svg";
+
+export function formatCount(v) {
+  const n = Number(v);
+  return Number.isFinite(n) ? n.toLocaleString("en-US") : "0";
+}
+
+function nameGroup(s) {
+  if (/^[A-Za-z]/.test(s)) return 0;
+  if (/^[0-9]/.test(s)) return 1;
+  return 2;
+}
+
+export function sortItems(list, config, favorites) {
+  const order = config.order || {};
+  const tier = (c) => (order[c] ?? 999);
+  return [...list].sort((a, b) => {
+    const fa = favorites.has(keyOf(a)) ? 1 : 0;
+    const fb = favorites.has(keyOf(b)) ? 1 : 0;
+    if (fa !== fb) return fb - fa;
+    const ta = tier(a.category), tb = tier(b.category);
+    if (ta !== tb) return ta - tb;
+    const na = String(a.label || a.name), nb = String(b.label || b.name);
+    const ga = nameGroup(na), gb = nameGroup(nb);
+    if (ga !== gb) return ga - gb;
+    return na.localeCompare(nb, "en", { sensitivity: "base", numeric: true });
+  });
+}
+
+export function matchesFilter(item, filter) {
+  return !filter || filter === "all" || item.category === filter;
+}
+
+export function formatTime(sec) {
+  const m = String(Math.floor(sec / 60)).padStart(2, "0");
+  const s = String(sec % 60).padStart(2, "0");
+  return `${m}:${s}`;
+}

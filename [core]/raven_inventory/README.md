@@ -1,0 +1,146 @@
+# raven_inventory
+
+Inventory UI, hotbar and player search for this es_extended core. The UI is Svelte, built with Vite.
+
+It is a UI layer. Every give, drop and use goes through the core's own server events (`esx:giveInventoryItem`, `esx:removeInventoryItem`, `esx:useItem`), so the core's distance checks, rate limits and canCarry checks apply. The only server code here is player search.
+
+## Features
+
+- Accounts, items and weapons in one grid, with filter tabs, search and favorites (stored per player on their own machine)
+- Right-click menu: use, give, drop, favorite. Which buttons each item gets is set in config
+- Drop countdown per item, cancellable
+- Hotbar: two rows of 7 slots. Drag items onto it, press 1-7 to use, tap TAB to see the row, double tap TAB to switch rows
+- Weapons from the inventory or hotbar play a draw or holster animation, per weapon if needed
+- Player search for jobs you choose, with per-job lists of what may be moved and an optional confiscate mode
+- Admin search from any distance with `/inv <id>`
+- Container API so other resources (trunks, stashes, lockers) can show their own items next to the player's
+- Item pictures from any folder or resource, with a fallback picture
+
+## Requirements
+
+- This core (`es_extended`) with `Config.CustomInventory = false` in `config/inventory.lua` (the default)
+- The ESX Legacy UI resources the core already needs (`esx_notify` for notifications)
+
+## Install
+
+1. Copy `raven_inventory` into your resources, next to `es_extended`.
+2. Add it to `server.cfg` after the core:
+
+   ```
+   ensure es_extended
+   ensure raven_inventory
+   ```
+
+3. Put item pictures in `html/img/items/<item name>.png`, or point `Config.ImagePath` at a folder in another resource. Pictures are not included. Missing pictures show `unknow.svg`.
+
+The built UI is in `html/`, so nothing needs building to run it.
+
+## Configuration
+
+Settings live in `config/`, one file per topic. Every setting has a comment above it.
+
+| File | What it sets |
+| --- | --- |
+| `config.general.lua` | Open key and command, hotbar, picture folder, give distance |
+| `config.filters.lua` | Filter tabs with their icons, sort order |
+| `config.items.lua` | Item categories, which buttons items get, drop countdowns, items that close the UI on use |
+| `config.accounts.lua` | Hidden accounts (bank by default), account buttons |
+| `config.weapons.lua` | Weapon categories, weapon buttons, draw and holster animations |
+| `config.search.lua` | Which jobs may search, from which grade, and what they may move |
+| `config.locale.lua` | Every text shown in the game and in the UI |
+| `functions/config.functions.client.lua` | Hooks: can the inventory open, opened, closed, custom item use |
+| `functions/config.functions.server.lua` | Hooks: can a search start, confiscated items, every search move |
+
+Button lists use one format everywhere:
+
+```lua
+give = { type = "blacklist", list = { "money" } }  -- everything except money
+give = { type = "whitelist", list = { "money" } }  -- only money
+```
+
+Icons are [Iconify](https://icon-sets.iconify.design/) names, for example `mdi:pistol`.
+
+## Exports
+
+Client:
+
+| Export | Use |
+| --- | --- |
+| `searchPlayer(serverId)` | Ask the server to search a player (same checks as the command) |
+| `openContainer({ id, items, block, title, label, icon })` | Open the inventory with your own items on the right. Returns false when it cannot open |
+| `refreshContainer(id, items, title)` | Replace the right side while your container is open |
+| `buildList({ accounts, inventory, loadout })` | Turn ESX player data into the item list `openContainer` takes |
+| `registerClientUse(name, fn)` | Handle an item's use on the client. Return true from `fn` to stop the core's use |
+| `close()`, `isOpen()` | Close the UI, check if it is open |
+| `block(state)` | Stop the inventory and hotbar from opening (true) or allow them again (false) |
+| `setImage(itemName, src)` | Change one item's picture at runtime |
+
+Server:
+
+| Export | Use |
+| --- | --- |
+| `searchPlayer(searcherId, targetId, asAdmin)` | Start a search from your own script (handcuff menus, interaction menus) |
+| `endSearch(searcherId)` | End a search |
+| `isSearched(targetId)` | Is someone searching this player right now |
+
+### Containers
+
+The inventory only shows container items. Your resource keeps them and decides what happens on a move:
+
+```lua
+exports.raven_inventory:openContainer({
+    id = "trunk:" .. plate,
+    items = exports.raven_inventory:buildList({ inventory = trunkItems }),
+    title = plate,
+    label = "TRUNK",
+    icon = "mdi:car-back",
+})
+
+AddEventHandler("raven_inventory:containerAction", function(id, act, kind, name, amount)
+    -- act is "put" or "take", kind is "items", "accounts" or "weapon"
+    TriggerServerEvent("my_trunk:move", id, act, kind, name, amount)
+end)
+
+AddEventHandler("raven_inventory:containerClosed", function(id) end)
+```
+
+Check every move again on your server: the player, the container, the distance and the amounts. Then call `refreshContainer` with the new list.
+
+### Events
+
+| Event | Side | When |
+| --- | --- | --- |
+| `raven_inventory:containerAction` | client | A player moved something into or out of your container |
+| `raven_inventory:containerClosed` | client | Your container was closed |
+| `searched` state bag on the player | both | `Player(id).state.searched` is true while someone searches them |
+
+## Search security
+
+The server decides everything in a search. The client only sends what to move.
+
+- A search needs an allowed job and grade, the target within `Config.Search.distance` in the same routing bucket, and the `CanSearch` hook to agree
+- One searcher per target. A player being searched cannot search
+- Every move checks the session, the distance, the job's lists, the amount (whole number, 1 to 2,147,483,647) and what the player really has
+- Hidden accounts can never be moved
+- A search ends when the searcher walks away, dies, closes the UI or either player leaves
+- Moves are rate limited and sent to the core's Discord log as `Inventory` (the default webhook unless you set one for that name)
+
+## Building the UI
+
+Only needed when you change files in `web/`.
+
+```
+cd web
+npm install
+npm run build
+```
+
+`npm run build` writes to `html/`. `npm run dev` opens the UI in a browser with sample items; add `?search` to the address to see the search view.
+
+## Credits
+
+See [CREDITS.md](CREDITS.md).
+
+## License
+
+GPL-3.0, the same as the core. See the repository's [LICENSE](../../LICENSE).

@@ -189,6 +189,10 @@ ensure esx_menu_default
 ensure esx_menu_dialog
 ensure esx_menu_list
 
+## Inventory UI, hotbar and player search from this repository. Optional, leave it out if you use
+## another inventory. Needs Config.CustomInventory = false in the core (the default).
+ensure raven_inventory
+
 ## Do NOT start these, the core already does their job and two copies fight over the same data:
 ##   esx_skin, skinchanger            built-in skin and outfits (Config.Skin)
 ##   esx_status, esx_basicneeds       built-in statuses (Config.Status)
