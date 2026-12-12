@@ -106,6 +106,40 @@ AddEventHandler("raven_inventory:containerClosed", function(id) end)
 
 Check every move again on your server: the player, the container, the distance and the amounts. Then call `refreshContainer` with the new list.
 
+### Shared libraries
+
+Two files other resources can load so they do not have to write the same code again. raven_vault, raven_trunk and raven_garage use them.
+
+`lib/storage.lua` (server) keeps storages in memory and writes changed ones to the database in one batched query every few seconds, on resource stop and before a txAdmin restart. It also validates every move: whole amounts, whitelist or blacklist rules, capacity by count or weight, slot limits, `canCarryItem`, weapons with ammo, tint and components.
+
+```lua
+server_scripts {
+    "@oxmysql/lib/MySQL.lua",
+    "@raven_inventory/lib/storage.lua",
+    "server/main.lua",
+}
+```
+
+```lua
+local store = RavenStorage.new({ table = "my_stash", key = "id", event = "my_stash:update" })
+local rules = RavenStorage.rules({ items = { type = "blacklist", list = { "weed" } } })
+rules.capacity, rules.mode = 100, "weight"
+
+local ok, err, moved = store:move(xPlayer, "stash:1", "put", "items", "bread", 5, rules)
+store:broadcast("stash:1")
+```
+
+The table is created on start with `items`, `accounts` and `weapons` columns.
+
+`lib/points.lua` (client) handles interaction points: markers drawn only when close, blips, props streamed in and out by distance, the nearest point in range, a text prompt and one key binding.
+
+```lua
+client_scripts { "@raven_inventory/lib/points.lua", "client/main.lua" }
+
+RavenPoints.add({ coords = vector3(0.0, 0.0, 70.0), radius = 1.5, text = "[E] Open", marker = { sprite = 27 } })
+RavenPoints.input("my_stash", "Open stash", "E", function(point) end)
+```
+
 ### Events
 
 | Event | Side | When |

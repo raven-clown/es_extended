@@ -4,7 +4,7 @@ A FiveM roleplay framework core based on [ESX Legacy](https://github.com/esx-fra
 
 The resource lives in [`[core]/es_extended`](%5Bcore%5D/es_extended), the same layout as ESX Legacy. Copy that folder into your server's resources.
 
-[`[core]/raven_inventory`](%5Bcore%5D/raven_inventory) is an optional inventory UI with a hotbar and player search, built on the core's own give, drop and use events.
+[`[core]/raven_inventory`](%5Bcore%5D/raven_inventory) is an optional inventory UI with a hotbar and player search, built on the core's own give, drop and use events. [`raven_vault`](%5Bcore%5D/raven_vault), [`raven_trunk`](%5Bcore%5D/raven_trunk) and [`raven_garage`](%5Bcore%5D/raven_garage) build on it.
 
 | | |
 | --- | --- |
@@ -16,6 +16,9 @@ The resource lives in [`[core]/es_extended`](%5Bcore%5D/es_extended), the same l
 | [Changelog](%5Bcore%5D/es_extended/CHANGELOG.md) | Release history |
 | [Credits](%5Bcore%5D/es_extended/CREDITS.md) | Where every part came from, authors and licenses |
 | [raven_inventory](%5Bcore%5D/raven_inventory/README.md) | Inventory UI, hotbar and player search: install, config, exports |
+| [raven_vault](%5Bcore%5D/raven_vault/README.md) | Personal and job vaults shown in the inventory |
+| [raven_trunk](%5Bcore%5D/raven_trunk/README.md) | Vehicle trunks shown in the inventory, linked trunks for job scripts |
+| [raven_garage](%5Bcore%5D/raven_garage/README.md) | Garages, impound lot and police impound on `owned_vehicles` |
 | [Security](SECURITY.md) | Reporting a vulnerability |
 | [tools](tools) | The load test and SQL benchmark used for the numbers, not part of the resource |
 

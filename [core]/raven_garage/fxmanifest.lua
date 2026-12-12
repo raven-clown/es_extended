@@ -1,0 +1,44 @@
+fx_version "cerulean"
+game "gta5"
+lua54 "yes"
+
+name "raven_garage"
+description "Garages, pounds and store points for es_extended owned_vehicles"
+author "Ekdanai Kummee"
+version "2.0.0"
+
+dependencies {
+    "es_extended",
+    "oxmysql",
+    "raven_inventory",
+}
+
+shared_scripts {
+    "config/config.general.lua",
+    "config/config.locale.lua",
+    "config/garages/*.lua",
+    "config/pounds/*.lua",
+    "config/stores/*.lua",
+}
+
+client_scripts {
+    "@raven_inventory/lib/points.lua",
+    "config/functions/config.functions.client.lua",
+    "client/main.lua",
+}
+
+server_scripts {
+    "@oxmysql/lib/MySQL.lua",
+    "config/functions/config.functions.server.lua",
+    "server/vehicles.lua",
+    "server/main.lua",
+}
+
+ui_page "html/index.html"
+
+files {
+    "html/index.html",
+    "html/assets/*.*",
+    "html/img/*.*",
+    "html/img/vehicles/*.*",
+}

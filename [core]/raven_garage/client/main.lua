@@ -1,0 +1,261 @@
+local ESX = exports.es_extended:getSharedObject()
+local L = Config.Locale
+
+local job = nil
+local uiOpen = false
+
+if Config.Hooks.ShowText then
+    RavenPoints.showText = Config.Hooks.ShowText
+end
+if Config.Hooks.HideText then
+    RavenPoints.hideText = Config.Hooks.HideText
+end
+
+local function canSee(def)
+    if not def.jobs then
+        return true
+    end
+    local min = job and def.jobs[job.name]
+    return min ~= nil and job.grade >= min
+end
+
+local function objectFor(def, point)
+    if not def.object or not def.object.model then
+        return nil
+    end
+    return {
+        model = def.object.model,
+        heading = point.heading or def.object.heading,
+        offset = def.object.offset,
+        ground = def.object.ground,
+        collision = def.object.collision,
+    }
+end
+
+local function condition(vehicle)
+    local doors, windows, tyres = {}, {}, {}
+    for i = 0, 5 do
+        if IsVehicleDoorDamaged(vehicle, i) then
+            doors[tostring(i)] = true
+        end
+    end
+    for i = 0, 7 do
+        if not IsVehicleWindowIntact(vehicle, i) then
+            windows[tostring(i)] = true
+        end
+    end
+    for _, i in ipairs({ 0, 1, 2, 3, 4, 5, 45, 47 }) do
+        if IsVehicleTyreBurst(vehicle, i, false) then
+            tyres[tostring(i)] = true
+        end
+    end
+    return { fuel = Config.Hooks.GetFuel(vehicle), doors = doors, windows = windows, tyres = tyres }
+end
+
+local function store(p)
+    local ped = PlayerPedId()
+    local vehicle = GetVehiclePedIsIn(ped, false)
+    if vehicle == 0 or GetPedInVehicleSeat(vehicle, -1) ~= ped or not NetworkGetEntityIsNetworked(vehicle) then
+        return
+    end
+    TriggerServerEvent("raven_garage:store", p.index, VehToNet(vehicle), condition(vehicle))
+end
+
+local function addPoints(list, kind, textKey)
+    for index, def in ipairs(list) do
+        for pointIndex, point in ipairs(def.points or {}) do
+            RavenPoints.add({
+                kind = kind,
+                index = index,
+                point = pointIndex,
+                coords = point.coords,
+                radius = point.radius or 2.0,
+                marker = def.marker,
+                blip = pointIndex == 1 and def.blip or nil,
+                object = objectFor(def, point),
+                vehicle = false,
+                text = L[textKey]:format(def.label),
+                canSee = function()
+                    return canSee(def)
+                end,
+            })
+        end
+    end
+end
+
+local function build()
+    RavenPoints.clear()
+    addPoints(Config.Garages, "garage", "open_garage")
+    addPoints(Config.Pounds, "pound", "open_pound")
+    for index, def in ipairs(Config.Stores) do
+        RavenPoints.add({
+            kind = "store",
+            index = index,
+            coords = def.coords,
+            radius = def.radius or 4.0,
+            marker = def.marker,
+            blip = def.blip,
+            vehicle = true,
+            text = not def.auto and L.store or nil,
+            onEnter = def.auto and store or nil,
+            canSee = function()
+                return canSee(def)
+            end,
+        })
+    end
+    RavenPoints.refreshBlips()
+end
+
+RegisterNetEvent("esx:playerLoaded", function(xPlayer)
+    job = xPlayer and xPlayer.job or ESX.GetPlayerData().job
+    build()
+end)
+
+RegisterNetEvent("esx:setJob", function(newJob)
+    job = newJob
+    RavenPoints.refreshBlips()
+end)
+
+AddEventHandler("onClientResourceStart", function(name)
+    if name == GetCurrentResourceName() and ESX.IsPlayerLoaded() then
+        job = ESX.GetPlayerData().job
+        build()
+    end
+end)
+
+RavenPoints.input(Config.Interact.command, L.input, Config.Interact.key, function(p)
+    if p.kind == "store" then
+        if not Config.Stores[p.index].auto then
+            store(p)
+        end
+        return
+    end
+    if uiOpen or exports.raven_inventory:isOpen() or Config.Hooks.CanOpen(p.kind) == false then
+        return
+    end
+    TriggerServerEvent("raven_garage:open", p.kind, p.index, p.point)
+end)
+
+local function decorate(list)
+    for i = 1, #list do
+        local v = list[i]
+        local display = GetDisplayNameFromVehicleModel(v.model)
+        local label = GetLabelText(display)
+        v.display = display
+        v.label = (label ~= "NULL" and label) or display
+    end
+    return list
+end
+
+local function closeUi(tellServer)
+    if not uiOpen then
+        return
+    end
+    uiOpen = false
+    SetNuiFocus(false, false)
+    SendNUIMessage({ action = "close" })
+    if tellServer then
+        TriggerServerEvent("raven_garage:close")
+    end
+end
+
+RegisterNetEvent("raven_garage:opened", function(data)
+    data.vehicles = decorate(data.vehicles or {})
+    uiOpen = true
+    SendNUIMessage({ action = "open", data = data, images = Config.Images, locale = L.UI })
+    SetNuiFocus(true, true)
+end)
+
+RegisterNetEvent("raven_garage:update", function(vehicles, options)
+    if uiOpen then
+        SendNUIMessage({ action = "update", vehicles = decorate(vehicles or {}), options = options })
+    end
+end)
+
+RegisterNetEvent("raven_garage:changed", function()
+    if uiOpen then
+        TriggerServerEvent("raven_garage:refresh")
+    end
+end)
+
+RegisterNetEvent("raven_garage:closed", function()
+    closeUi(false)
+end)
+
+RegisterNUICallback("close", function(_, cb)
+    cb({ ok = true })
+    if uiOpen then
+        uiOpen = false
+        SetNuiFocus(false, false)
+        TriggerServerEvent("raven_garage:close")
+    end
+end)
+
+RegisterNUICallback("action", function(data, cb)
+    cb({ ok = true })
+    if uiOpen and type(data) == "table" and type(data.action) == "string" and type(data.plate) == "string" then
+        TriggerServerEvent("raven_garage:action", data.action, data.plate, type(data.value) == "string" and data.value or nil)
+    end
+end)
+
+local function ghost(vehicle)
+    if Config.GhostTime <= 0 then
+        return
+    end
+    SetLocalPlayerAsGhost(true)
+    SetEntityAlpha(vehicle, 180, false)
+    SetTimeout(Config.GhostTime, function()
+        SetLocalPlayerAsGhost(false)
+        if DoesEntityExist(vehicle) then
+            ResetEntityAlpha(vehicle)
+        end
+    end)
+end
+
+RegisterNetEvent("raven_garage:spawned", function(netId, fuel)
+    closeUi(false)
+    local deadline = GetGameTimer() + 5000
+    while not NetworkDoesEntityExistWithNetworkId(netId) do
+        if GetGameTimer() > deadline then
+            return
+        end
+        Wait(50)
+    end
+    local vehicle = NetToVeh(netId)
+    while NetworkGetEntityOwner(vehicle) ~= PlayerId() and GetGameTimer() < deadline do
+        Wait(50)
+    end
+    Config.Hooks.OnSpawned(vehicle, fuel or 100.0)
+    ghost(vehicle)
+end)
+
+AddEventHandler("esx:onPlayerDeath", function()
+    closeUi(true)
+end)
+
+AddEventHandler("onResourceStop", function(name)
+    if name == GetCurrentResourceName() then
+        SetLocalPlayerAsGhost(false)
+        if uiOpen then
+            SetNuiFocus(false, false)
+        end
+    end
+end)
+
+local impound = Config.Impound
+if impound and impound.command and impound.command ~= "" then
+    RegisterCommand(impound.command, function()
+        if not canSee({ jobs = impound.jobs }) then
+            return
+        end
+        local ped = PlayerPedId()
+        if IsPedInAnyVehicle(ped, false) then
+            return
+        end
+        local vehicle, distance = ESX.Game.GetClosestVehicle(GetEntityCoords(ped))
+        if vehicle == -1 or not vehicle or distance > impound.distance or not NetworkGetEntityIsNetworked(vehicle) then
+            return ESX.ShowNotification(L.no_vehicle, "error")
+        end
+        TriggerServerEvent("raven_garage:impound", VehToNet(vehicle))
+    end, false)
+end

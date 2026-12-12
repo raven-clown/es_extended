@@ -2,6 +2,13 @@
 
 All notable changes to raven_inventory. Versions follow [semantic versioning](https://semver.org).
 
+## [1.1.0] - 2026-12-13
+
+### Added
+
+- `lib/storage.lua`: server storage engine for other resources, with batched saving and move validation
+- `lib/points.lua`: client interaction points with markers, blips, streamed props, a text prompt and one key binding
+
 ## [1.0.0] - 2026-12-13
 
 First public version, rewritten from the private server version for this core.

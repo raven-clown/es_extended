@@ -193,6 +193,12 @@ ensure esx_menu_list
 ## another inventory. Needs Config.CustomInventory = false in the core (the default).
 ensure raven_inventory
 
+## Vaults, trunks and garages from this repository. Each one needs raven_inventory and oxmysql,
+## start them after it. raven_garage also needs esx_textui (or your own text UI in its hooks).
+ensure raven_vault
+ensure raven_trunk
+ensure raven_garage
+
 ## Do NOT start these, the core already does their job and two copies fight over the same data:
 ##   esx_skin, skinchanger            built-in skin and outfits (Config.Skin)
 ##   esx_status, esx_basicneeds       built-in statuses (Config.Status)

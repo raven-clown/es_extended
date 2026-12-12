@@ -1,0 +1,25 @@
+Config.Hooks = Config.Hooks or {}
+
+--@ Return false to stop a player using a garage, pound or store point. kind is "garage", "pound" or "store"
+Config.Hooks.CanUse = function(playerId, kind, def)
+    return true
+end
+
+--@ Final price of a garage or pound action. Return 0 for free
+Config.Hooks.Price = function(xPlayer, kind, action, price, def)
+    if kind == "pound" and def.discount then
+        local item = xPlayer.getInventoryItem(def.discount.item)
+        if item and item.count > 0 then
+            return def.discount.price
+        end
+    end
+    return price
+end
+
+--@ Runs after a vehicle is spawned from a garage or pound
+Config.Hooks.OnSpawned = function(playerId, plate, entity, kind)
+end
+
+--@ Runs after a vehicle is stored
+Config.Hooks.OnStored = function(playerId, plate, garage)
+end

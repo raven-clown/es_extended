@@ -1,0 +1,105 @@
+# raven_vault
+
+Personal and shared vaults for this es_extended core. The vault opens inside [raven_inventory](../raven_inventory/README.md), next to the player's own items.
+
+## Features
+
+- Personal vaults (one per player) and shared vaults (one per job or group), any number of each
+- Who can open, from which grade, and from which grade they can take things out
+- Optional item needed to open, and optional routing bucket
+- Whitelist or blacklist of items, weapons and accounts per vault
+- Capacity by item count or by item weight, and an optional slot limit
+- Weapons keep their ammo, tint and components. Several copies of one weapon can be stored
+- Everyone looking at the same vault sees changes at once
+- Admin command to open any player's personal vault
+- Markers drawn only when close, props streamed by distance, one key binding players can change
+
+## Requirements
+
+- This core (`es_extended`)
+- [raven_inventory](../raven_inventory/README.md) 1.1.0 or newer
+- oxmysql
+
+## Install
+
+1. Copy `raven_vault` into your resources.
+2. Add it to `server.cfg` after raven_inventory:
+
+   ```
+   ensure raven_inventory
+   ensure raven_vault
+   ```
+
+The `raven_vault` table is created on start. `sql/raven_vault.sql` has the same statement if you prefer to run it yourself.
+
+### Moving from the old raven_vault
+
+`sql/migrate_from_raven_vaults.sql` copies `raven_vaults_owner` and `raven_vaults_inventory` into the new table. Personal vaults become `player:<identifier>`. The old shared ids `raven`, `nox`, `moor` and `admin` become `society:police`, `society:council`, `society:ambulance` and `society:admin`. Edit the mapping at the top of the file if yours differ. The old tables are not changed.
+
+## Configuration
+
+| File | What it sets |
+| --- | --- |
+| `config.general.lua` | Key, capacity mode, save interval, admin command, log name |
+| `config.vaults.lua` | Every vault: who can open it, rules, capacity, locations, marker, blip, prop |
+| `config.locale.lua` | Every text shown in the game |
+| `functions/config.functions.client.lua` | Hooks: can a vault open, your own text UI |
+| `functions/config.functions.server.lua` | Hooks: last check before opening, every move |
+
+A vault entry:
+
+```lua
+police = {
+    label = "Police armory",
+    shared = true,
+    id = "society:police",
+    jobs = { police = 0 },          -- job -> lowest grade that can open it
+    take = { police = 2 },          -- lowest grade that can take things out
+    item = "vault_police",          -- or a list, any one of them works
+    capacity = 500,
+    mode = "count",                 -- or "weight"
+    rules = {
+        items = { type = "blacklist", list = {} },
+        weapons = { type = "whitelist", list = { "WEAPON_STUNGUN" } },
+        accounts = { type = "whitelist", list = { "black_money" } },
+    },
+    locations = { { coords = vector3(451.83, -973.23, 30.69), radius = 1.5, heading = 160.0 } },
+    marker = { sprite = 27, size = 1.2, distance = 12.0 },
+    blip = { enable = true, name = "Armory", sprite = 587, color = 3 },
+    object = { model = `prop_ld_int_safe_01`, ground = true },
+}
+```
+
+## Exports
+
+Server:
+
+| Export | Use |
+| --- | --- |
+| `openVault(playerId, vaultName)` | Open a vault for a player without standing at a location (job and item checks still apply) |
+| `closeVault(playerId)` | Close it |
+| `getStorageId(playerId, vaultName)` | Storage id of that player's vault |
+| `personalId(identifier, vaultName)` | Storage id of a personal vault from an identifier |
+| `getVault(storageId)` | Copy of `{ items, accounts, weapons }` |
+| `addItem(storageId, kind, name, amount, extra)` | Add to a vault. kind is `items`, `accounts` or `weapon` (`extra` = `{ ammo, tint, components }`) |
+| `removeItem(storageId, kind, name, amount)` | Remove from a vault. Returns false when there is not enough |
+| `wipeVault(storageId)` | Empty a vault |
+| `moveVault(oldId, newId)` | Give a vault a new id, for example after an identifier change |
+| `flush()` | Write changed vaults now |
+
+Old export names: `addInventoryFormSerial(serial, name, amount, kind)` is now `addItem(storageId, kind, name, amount)`, `GetVault` is `getVault`, `changeVault` is `moveVault`, `RemoveVaultData` is `wipeVault`. The client `actionItems` and `closevault` exports are gone: raven_inventory sends moves itself.
+
+## Security
+
+- The server checks the location distance, routing bucket, job, grade, item and the `CanOpen` hook before opening, and checks them again on every move and every second
+- Moves are validated by raven_inventory's storage library: whole amounts only, the vault's rules, capacity, slots and what the player really has
+- Taking out needs the `take` grade on shared vaults
+- Actions are rate limited and logged to the core's Discord log as `Vault`
+
+## Credits
+
+See [CREDITS.md](CREDITS.md).
+
+## License
+
+GPL-3.0, the same as the core. See the repository's [LICENSE](../../LICENSE).
