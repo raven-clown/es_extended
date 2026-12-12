@@ -8,6 +8,7 @@ The resource lives in [`[core]/es_extended`](%5Bcore%5D/es_extended), the same l
 | --- | --- |
 | [Readme and quick start](%5Bcore%5D/es_extended/README.md) | Features, requirements, quick start |
 | [Installation](%5Bcore%5D/es_extended/docs/installation.md) | Install, upgrade from ESX Legacy, migrations, convars |
+| [server.cfg.example](server.cfg.example) | Full server.cfg with every setting explained |
 | [Manuals](%5Bcore%5D/es_extended/docs) | Configuration, saving, API, anti-cheat, skins, status, weapon skins |
 | [Benchmarks](%5Bcore%5D/es_extended/docs/benchmarks.md) | SQL and load test results at 2,048 and 10,000 simulated players |
 | [Changelog](%5Bcore%5D/es_extended/CHANGELOG.md) | Release history |

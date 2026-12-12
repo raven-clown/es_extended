@@ -25,13 +25,21 @@ It stays compatible with the ESX API (`ESX.GetPlayerFromId`, `xPlayer.addInvento
 ## Quick start
 
 1. Copy `[core]/es_extended` into your server's resources (keeping it inside a `[core]` category folder works the same) and make sure `oxmysql` starts first.
-2. Add to `server.cfg`:
+2. Start from [`server.cfg.example`](../../server.cfg.example), or add at least this to your `server.cfg`:
 
    ```cfg
    set onesync on
+   set steam_webApiKey "..."
    set mysql_connection_string "mysql://user:password@localhost/es_extended?charset=utf8mb4"
+
+   add_ace resource.es_extended command.add_ace allow
+   add_ace resource.es_extended command.add_principal allow
+   add_ace resource.es_extended command.remove_principal allow
+
    ensure oxmysql
    ensure es_extended
+   ensure esx_notify
+   ensure esx_context
    ```
 
 3. Start the server. With `Config.Database.AutoMigrate = true` the tables are created on first start.

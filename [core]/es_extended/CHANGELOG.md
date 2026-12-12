@@ -11,6 +11,7 @@ All notable changes to this core. Versions follow [semantic versioning](https://
 - `Core.GetUnsavedSince(playerId)` and `Core.GetPendingSaves()` for monitoring how much unsaved state is in memory.
 - Database migrations in `migrations/`, applied at start and tracked in `esx_migrations` (`Config.Database.AutoMigrate`).
 - English documentation in `docs/`, this changelog, security policy and the GPL-3.0 license text.
+- `server.cfg.example` at the repository root: every setting the core needs, with a comment on each line.
 - Measurement tools in the repository's `tools/` folder (SQL benchmark and server load test).
 
 ### Changed

@@ -1,0 +1,201 @@
+## es_extended server.cfg example
+## Copy this file to server.cfg next to your resources folder and fill in every value marked CHANGE.
+## Never commit the filled in copy: it holds your license key, database password and webhooks.
+## Lines starting with # are comments. `set` keeps a value on the server, `setr` also sends it to every
+## client, `sets` shows it in the server list. Secrets always use `set`.
+
+########################################################################################################
+## Network
+########################################################################################################
+
+## Address and port players connect to. Keep 0.0.0.0 unless the machine has several network cards.
+## Open this port for both TCP and UDP in the firewall.
+endpoint_add_tcp "0.0.0.0:30120"
+endpoint_add_udp "0.0.0.0:30120"
+
+## Hide player IP addresses from other players and from the /players.json endpoint.
+sv_endpointPrivacy true
+
+########################################################################################################
+## Identity and server list
+########################################################################################################
+
+sv_hostname "My Server | es_extended"                                   # CHANGE, name in the server list
+sets sv_projectName "My Server"                                         # CHANGE, shown on the loading screen and in Discord presence
+sets sv_projectDesc "Roleplay on es_extended"                           # CHANGE
+sets tags "roleplay, esx, es_extended"                                  # CHANGE
+sets locale "en-US"                                                     # CHANGE, for example th-TH
+# load_server_icon logo.png                                             # 96x96 PNG next to server.cfg
+# sets banner_detail "https://example.com/banner.png"
+# sets banner_connecting "https://example.com/banner.png"
+# sets Discord "https://discord.gg/invite"
+
+## Uncomment to hide the server from the public list (private or test servers).
+# sv_master1 ""
+
+########################################################################################################
+## Keys
+########################################################################################################
+
+## From https://portal.cfx.re. Required.
+sv_licenseKey "CHANGE_ME"
+
+## From https://steamcommunity.com/dev/apikey. Required while Config.Identifier = 'steam'
+## (config/general.lua), otherwise players have no steam identifier and cannot load.
+## Leave empty if you switch Config.Identifier to 'license'.
+set steam_webApiKey "CHANGE_ME"
+
+########################################################################################################
+## Slots, OneSync and game build
+########################################################################################################
+
+## Player slots. More than 48 needs a Cfx.re subscription tier that allows that many.
+## The core was load tested at 2,048.
+sv_maxclients 2048
+
+## OneSync Infinity. Required: es_extended refuses players when this is off or legacy.
+set onesync on
+
+## Ambient peds and traffic. Off saves a lot of bandwidth and entity slots on a full server.
+## Turn it on if your server needs ambient life.
+set onesync_population false
+
+## Game build every player runs. Raise it to the newest build your maps, clothes and vehicles need.
+## Every client downloads that build, so change it only on purpose.
+sv_enforceGameBuild 3095
+
+########################################################################################################
+## Client protection
+########################################################################################################
+
+## 1 blocks modified game files that give an advantage (for example see-through walls), 2 blocks all
+## modified game files. 1 is the usual choice, 2 also blocks harmless graphics mods.
+sv_pureLevel 1
+
+## Block ScriptHookV mods on clients.
+sv_scriptHookAllowed 0
+
+########################################################################################################
+## Network abuse
+## These are game level switches that stop common cheat menus before es_extended even sees them.
+## The core can also set them from config/server/anticheat.lua (Config.AntiCheat.Convars). Once they
+## are here, remove them from that list so there is one place to change them.
+########################################################################################################
+
+## Phone explosions are a classic cheat menu feature that blows up players server wide.
+set sv_enableNetworkedPhoneExplosions false
+
+## Stop clients playing sounds for everyone (cheaters spam noise). Turn off only if a script needs
+## networked sounds.
+set sv_enableNetworkedSounds false
+
+## Stop clients freezing or hiding entities they do not own.
+set sv_enableNetworkedScriptEntityStates false
+
+## Who may take control of an entity another player is using.
+## 0 = anyone, 2 = not vehicles that have a driver (stops pulling and punching cars away), 4 = never.
+set sv_filterRequestControl 2
+
+## Clients may only write state bags of entities they own. The core already rejects forged skin and
+## weapon skin bags, this closes the rest.
+set sv_stateBagStrictMode true
+
+## Client created entities. 'strict' blocks every entity a client creates, which stops object and
+## vehicle spam completely but breaks scripts that spawn things on the client. Test before turning on.
+# set sv_entityLockdown strict
+
+########################################################################################################
+## Database (oxmysql)
+########################################################################################################
+
+## CHANGE user, password, host and database name. utf8mb4 keeps Thai and emoji names intact.
+## The core's QuickSave limits (config/server/database.lua) are tuned for oxmysql's default pool of
+## 10 connections.
+set mysql_connection_string "mysql://user:password@127.0.0.1:3306/es_extended?charset=utf8mb4"
+
+## Print a warning for queries slower than this many ms.
+set mysql_slow_query_warning 200
+
+## In game query browser for admins (/mysql). Leave off on a live server unless you need it.
+set mysql_ui false
+
+########################################################################################################
+## es_extended
+########################################################################################################
+
+## Discord webhooks for the core's logs. Leave empty to turn a channel off.
+## Use `set` only: `setr` would send the URL to every client.
+set esx_webhook_default ""                                              # general logs
+set esx_webhook_anticheat ""                                            # anti-cheat flags and kicks
+set esx_webhook_paycheck ""                                             # salaries and playtime rewards
+set esx_webhook_admin ""                                                # admin commands and group changes
+
+## Everything else (language, identifier type, save interval, multicharacter, slots per player,
+## anti-cheat actions, QuickSave) lives in the config folder of the resource:
+##   config/general.lua            Config.Locale, Config.Identifier, Config.SaveInterval, Config.Multicharacter
+##   config/player.lua             Config.AdminGroups, starting money, weight
+##   config/server/database.lua    AutoMigrate, QuickSave
+##   config/server/anticheat.lua   checks and their actions
+##   config/server/logs.lua        which events go to which webhook
+
+########################################################################################################
+## Permissions
+########################################################################################################
+
+## Group inheritance: superadmin has everything admin has, admin has everything user has.
+## es_extended keeps each player's ESX group in sync with these principals on login and on setGroup.
+add_principal group.superadmin group.admin
+add_principal group.admin group.user
+
+## Admin commands.
+add_ace group.admin command allow
+add_ace group.admin command.quit deny
+
+## es_extended runs these commands itself to register command permissions and to add or remove a
+## player's group principal. Without them /setgroup and admin commands do not work.
+add_ace resource.es_extended command.add_ace allow
+add_ace resource.es_extended command.add_principal allow
+add_ace resource.es_extended command.remove_principal allow
+
+## Give yourself the group on first start (find your identifier with the `players` console command),
+## then manage groups in game with /setgroup.
+# add_principal identifier.license:CHANGE_ME group.superadmin
+
+########################################################################################################
+## Resources
+## Order matters: a resource can only use what has already started.
+########################################################################################################
+
+## Cfx.re defaults.
+ensure mapmanager
+ensure chat                 # es_extended sends command suggestions to it
+ensure spawnmanager         # es_extended turns its auto spawn off and spawns players itself
+ensure sessionmanager
+ensure hardcap              # enforces sv_maxclients
+
+## Database first, then the core.
+ensure oxmysql
+ensure es_extended
+
+## ESX Legacy UI resources the core calls: notifications, help text, progress bars, context menus
+## and menus. ESX.ShowNotification and the context menu functions raise an error when their resource
+## is missing, and the built-in character select opens esx_menu_default and esx_menu_dialog menus.
+## Take them from the [core] folder of ESX Legacy.
+ensure esx_notify
+ensure esx_textui
+ensure esx_progressbar
+ensure esx_context
+ensure esx_menu_default
+ensure esx_menu_dialog
+ensure esx_menu_list
+
+## Do NOT start these, the core already does their job and two copies fight over the same data:
+##   esx_skin, skinchanger            built-in skin and outfits (Config.Skin)
+##   esx_status, esx_basicneeds       built-in statuses (Config.Status)
+##   esx_multicharacter               built-in character select (Config.Multicharacter)
+##   any separate paycheck resource   built-in paycheck (config/server/paycheck.lua)
+
+## Your own resources go below, in folders or one by one.
+# ensure [esx_addons]
+# ensure [jobs]
+# ensure [maps]

@@ -11,15 +11,24 @@
 
 1. Copy the `[core]/es_extended` folder of this repository into your resources folder (a `[core]` category folder is fine). The folder name must stay `es_extended`, other resources call `exports.es_extended`.
 2. Create an empty database, for example `es_extended`, with the `utf8mb4` character set.
-3. Add to `server.cfg`:
+3. Copy [`server.cfg.example`](../../../server.cfg.example) from the root of this repository to `server.cfg` and fill in every value marked `CHANGE`. It covers network, keys, 2,048 slots with OneSync, client protection, network abuse convars, oxmysql, the core's webhooks, permissions and the resource start order, with a comment on every line. The minimum is:
 
    ```cfg
    set onesync on
+   set steam_webApiKey "..."
    set mysql_connection_string "mysql://user:password@localhost/es_extended?charset=utf8mb4"
+
+   add_ace resource.es_extended command.add_ace allow
+   add_ace resource.es_extended command.add_principal allow
+   add_ace resource.es_extended command.remove_principal allow
 
    ensure oxmysql
    ensure es_extended
+   ensure esx_notify
+   ensure esx_context
    ```
+
+   `steam_webApiKey` is needed while `Config.Identifier = 'steam'`. Do not start `esx_skin`, `skinchanger`, `esx_status`, `esx_basicneeds` or `esx_multicharacter`: the core has them built in.
 
 4. Start the server once. The console prints one line per applied migration:
 
