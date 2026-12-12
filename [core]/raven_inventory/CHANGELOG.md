@@ -28,7 +28,7 @@ First public version, rewritten from the private server version for this core.
 
 ### Security
 
-- Search now needs an allowed job and grade, distance and the same routing bucket, checked on the server for the whole session
+- Search now needs an allowed job and grade, distance and the same routing bucket, checked on the server for the whole session. Losing the job, the grade or admin ends the search at once
 - The search code is no longer shared through GlobalState, which every client can read
 - The server picks the search target from the session, not from the client
 - Amounts are checked as whole numbers from 1 to 2,147,483,647, so NaN and fractions are refused

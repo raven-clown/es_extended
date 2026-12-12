@@ -125,7 +125,21 @@ local function log(title, message)
     pcall(ESX.DiscordLog, "Inventory", title, "default", message)
 end
 
-local function startSession(searcher, targetId, isAdmin)
+local function stillAllowed(searcher, s)
+    local xPlayer = ESX.GetPlayerFromId(searcher)
+    if not xPlayer then
+        return false
+    end
+
+    if s.admin then
+        return not s.needsAdmin or xPlayer.isAdmin()
+    end
+
+    local job = Config.Search.jobs[s.job]
+    return job ~= nil and xPlayer.job.name == s.job and xPlayer.job.grade >= (job.minGrade or 0)
+end
+
+local function startSession(searcher, targetId, isAdmin, needsAdmin)
     local xPlayer, xTarget = ESX.GetPlayerFromId(searcher), ESX.GetPlayerFromId(targetId)
     if not xPlayer or not xTarget or searcher == targetId then
         return
@@ -160,6 +174,8 @@ local function startSession(searcher, targetId, isAdmin)
     sessions[searcher] = {
         target = targetId,
         admin = isAdmin,
+        needsAdmin = isAdmin and needsAdmin == true,
+        job = not isAdmin and xPlayer.job.name or nil,
         policy = policy,
         confiscate = not isAdmin and job and job.confiscate == true,
     }
@@ -271,6 +287,10 @@ RegisterNetEvent("raven_inventory:searchAction", function(act, kind, name, amoun
         return
     end
 
+    if not stillAllowed(searcher, s) then
+        return endSession(searcher, "search_refused")
+    end
+
     if not s.admin and not near(searcher, s.target) then
         return endSession(searcher, "search_too_far")
     end
@@ -363,11 +383,23 @@ RegisterNetEvent("esx:onPlayerDeath", function()
     end
 end)
 
+local function recheck(playerId)
+    local s = sessions[playerId]
+    if s and not stillAllowed(playerId, s) then
+        endSession(playerId, "search_refused")
+    end
+end
+
+AddEventHandler("esx:setJob", recheck)
+AddEventHandler("esx:setGroup", recheck)
+
 CreateThread(function()
     while true do
         Wait(1000)
         for searcher, s in pairs(sessions) do
-            if not s.admin and not near(searcher, s.target) then
+            if not stillAllowed(searcher, s) then
+                endSession(searcher, "search_refused")
+            elseif not s.admin and not near(searcher, s.target) then
                 endSession(searcher, "search_too_far")
             end
         end
@@ -377,7 +409,7 @@ end)
 if Config.Search.adminCommand and Config.Search.adminCommand ~= "" then
     ESX.RegisterCommand(Config.Search.adminCommand, "admin", function(xPlayer, args)
         if xPlayer then
-            startSession(xPlayer.source, args.playerId.source, true)
+            startSession(xPlayer.source, args.playerId.source, true, true)
         end
     end, false, {
         help = "Search a player's inventory",

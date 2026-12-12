@@ -122,7 +122,7 @@ The server decides everything in a search. The client only sends what to move.
 - One searcher per target. A player being searched cannot search
 - Every move checks the session, the distance, the job's lists, the amount (whole number, 1 to 2,147,483,647) and what the player really has
 - Hidden accounts can never be moved
-- A search ends when the searcher walks away, dies, closes the UI or either player leaves
+- A search ends when the searcher walks away, dies, closes the UI, loses the job or grade (or admin, for `/inv`) or either player leaves
 - Moves are rate limited and sent to the core's Discord log as `Inventory` (the default webhook unless you set one for that name)
 
 ## Building the UI
