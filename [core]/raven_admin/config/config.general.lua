@@ -38,6 +38,14 @@ Config.NoClipKey = "HOME"
 --@   vehicle.store    return a player's vehicles to the garage: one, picked or all lost ones (needs raven_garage)
 --@                    with everyone also: return every lost vehicle on the server, for after a restart
 --@   vehicle.remove   delete a player's owned vehicles (needs raven_garage)
+--@   vehicle.owner    move a player's vehicles to another character, online by server ID or offline by identifier
+--@   vehicle.impound  send a player's vehicles to the impound (needs raven_garage). Returning them uses vehicle.store
+--@   vehicle.sweep    clear empty vehicles around you: owned ones go back to their garage, the rest are deleted
+--@   players.history  see a player's past names and the other accounts that share an identifier or hardware ID
+--@   reports          see, claim and close reports players send with /report
+--@   anticheat        see the live anticheat feed and act on it
+--@   audit            search everything staff did in the panel
+--@   restart          schedule or cancel a server restart
 --@ Group actions (bring, send back, heal, revive, freeze, dimension) on picked players or everyone within a radius
 --@ use the same permissions as the single action. Everyone online at once also needs everyone
 --@   world            weather and time       announce send an announcement to everyone
@@ -52,6 +60,7 @@ Config.Roles = {
             "panel", "players.offline", "items.give", "weapons.give", "items.remove", "money.edit", "everyone", "purge",
             "kick", "warn", "note", "ban", "ban.permanent", "unban", "teleport", "heal", "freeze", "kill", "spectate",
             "job.set", "bucket", "storage", "storage.edit", "self.tools", "vehicle", "vehicle.give", "vehicle.store", "vehicle.remove",
+            "vehicle.owner", "vehicle.impound", "vehicle.sweep", "players.history", "reports", "anticheat", "audit", "restart",
             "world", "announce", "staff.manage", "screenshot",
         },
     },
@@ -61,16 +70,20 @@ Config.Roles = {
             "panel", "players.offline", "items.give", "weapons.give", "items.remove", "money.edit",
             "kick", "warn", "note", "ban", "unban", "teleport", "heal", "freeze", "spectate",
             "job.set", "bucket", "storage", "storage.edit", "self.tools", "vehicle", "vehicle.give", "vehicle.store", "vehicle.remove",
+            "vehicle.owner", "vehicle.impound", "vehicle.sweep", "players.history", "reports", "anticheat", "audit",
             "world", "announce", "screenshot",
         },
     },
     mod = {
         label = "Moderator", rank = 40,
-        perms = { "panel", "players.offline", "kick", "warn", "note", "ban", "teleport", "heal", "freeze", "spectate", "bucket", "storage", "vehicle.store", "self.tools", "announce", "screenshot" },
+        perms = {
+            "panel", "players.offline", "kick", "warn", "note", "ban", "teleport", "heal", "freeze", "spectate", "bucket", "storage",
+            "vehicle.store", "vehicle.impound", "vehicle.sweep", "players.history", "reports", "anticheat", "self.tools", "announce", "screenshot",
+        },
     },
     helper = {
         label = "Helper", rank = 20,
-        perms = { "panel", "warn", "note", "teleport", "heal", "spectate", "self.tools" },
+        perms = { "panel", "warn", "note", "teleport", "heal", "spectate", "reports", "self.tools" },
     },
 }
 
@@ -102,6 +115,37 @@ Config.Bans = {
     Permanent = "permanent",
 }
 
+--@ /report for players. Staff with the reports permission are told at once and see the list in the panel
+Config.Reports = {
+    Enabled = true,
+    Command = "report",
+    --@ Seconds between two reports from one player
+    Cooldown = 60,
+    --@ Open reports one player may have at a time
+    MaxOpen = 2,
+    MinLength = 5,
+    MaxLength = 300,
+}
+
+--@ Server restarts. At the time everyone is saved, kicked with Locale.RestartKick and the server quits, so it needs
+--@ txAdmin or another process manager to start it again. Times use the server's clock, "HH:MM". Leave Times empty
+--@ when txAdmin already schedules restarts; staff with the restart permission can still plan one from the panel
+Config.Restarts = {
+    Times = {},
+    --@ Minutes before the restart when everyone gets a warning
+    Warn = { 30, 15, 10, 5, 1 },
+    --@ Name shown on the warning banner
+    By = "Server",
+}
+
+--@ Live anticheat feed from es_extended flags. Repeats of one flag by one player inside Window seconds fold into one row
+Config.Feed = {
+    Keep = 200,
+    Window = 60,
+    --@ Short in-game notice for staff with the anticheat permission: "duty" (only on duty), "all" or false
+    Notify = "duty",
+}
+
 --@ Ready-made reasons shown as one-click choices in the ban, kick and warn forms
 Config.Reasons = { "Cheating", "Random deathmatch", "Vehicle deathmatch", "Exploiting a bug", "Toxic behavior", "Breaking roleplay" }
 
@@ -119,6 +163,8 @@ Config.Limits = {
     --@ Most copies of one vehicle in one give, and the longest timed vehicle in days
     Vehicles = 5,
     VehicleDays = 365,
+    --@ Widest radius in metres for clearing abandoned vehicles
+    SweepRadius = 300,
     --@ Actions per staff member: burst, then one more every refill ms
     Burst = 20,
     Refill = 500,

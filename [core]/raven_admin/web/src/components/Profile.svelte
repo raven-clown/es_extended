@@ -6,12 +6,14 @@
   import Hold from "./Hold.svelte";
   import Storage from "./Storage.svelte";
   import CharEdit from "./CharEdit.svelte";
+  import History from "./History.svelte";
+  import Photos from "./Photos.svelte";
   import { call, copyText } from "../lib/nui.js";
   import { t, ago, date, duration, num, errorText } from "../lib/i18n.js";
   import { tip } from "../lib/tip.js";
   import { live as shared } from "../lib/state.svelte.js";
 
-  let { data, ctx, onaction, onchar, onrefresh, onchardata, ongive, say } = $props();
+  let { data, ctx, onaction, onchar, onrefresh, onchardata, ongive, onpick, say } = $props();
 
   let tab = $state("overview");
   let copied = $state(null);
@@ -25,6 +27,7 @@
     ...(ctx.can("storage") && (ctx.boxes?.vault || ctx.boxes?.trunk) ? [{ value: "storage", label: t("storage") }] : []),
     { value: "vehicles", label: t("vehicles") },
     { value: "record", label: t("record") },
+    ...(ctx.can("players.history") ? [{ value: "history", label: t("history") }] : []),
   ]);
 
   const p = $derived(data.player);
@@ -75,12 +78,41 @@
 
   const canStore = $derived(can("vehicle.store") && selfOk && ctx.boxes?.garage !== false);
   const canDrop = $derived(can("vehicle.remove") && selfOk && ctx.boxes?.garage !== false);
+  const canImpound = $derived(can("vehicle.impound") && selfOk && ctx.boxes?.garage !== false);
+  const canMove = $derived(can("vehicle.owner") && selfOk && ctx.boxes?.garage !== false);
+  const canPick = $derived(canStore || canDrop || canImpound || canMove);
   const lost = $derived((c?.vehicles ?? []).filter((v) => !v.stored && !v.pound).length);
+  let moveTo = $state("");
+  let moveFound = $state(null);
 
   $effect(() => {
     c?.identifier;
     picks = [];
+    moveTo = "";
+    moveFound = null;
   });
+
+  $effect(() => {
+    moveTo;
+    picks.length;
+    moveFound = null;
+  });
+
+  async function move(confirm) {
+    if (vbusy || !c || !picks.length || !moveTo.trim()) return;
+    vbusy = true;
+    const res = await call("vehicleMove", { license: p.license, identifier: c.identifier, plates: picks, to: moveTo.trim(), confirm });
+    vbusy = false;
+    if (!res || !res.ok) return say(errorText(res?.error), true);
+    if (!confirm) {
+      moveFound = res.to;
+      return;
+    }
+    say(res.failed > 0 ? t("vehPartly", res.done, res.failed) : t("vehMoved", res.done), res.failed > 0);
+    picks = [];
+    moveTo = "";
+    onrefresh();
+  }
 
   function togglePick(plate) {
     picks = picks.includes(plate) ? picks.filter((x) => x !== plate) : [...picks, plate];
@@ -92,7 +124,7 @@
     const res = await call("vehicles", { license: p.license, identifier: c.identifier, op, ...(all ? { all: true } : { plates: picks }) });
     vbusy = false;
     if (!res || !res.ok) return say(errorText(res?.error), true);
-    say(res.failed > 0 ? t("vehPartly", res.done, res.failed) : t(op === "store" ? "vehStored" : "vehRemoved", res.done), res.failed > 0);
+    say(res.failed > 0 ? t("vehPartly", res.done, res.failed) : t(op === "store" ? "vehStored" : op === "impound" ? "vehImpounded" : "vehRemoved", res.done), res.failed > 0);
     picks = [];
     onrefresh();
   }
@@ -262,6 +294,11 @@
       </div>
     </div>
     <div class="note-line" class:warn={!p.hwid}><Icon name="key" size={14} />{p.hwid > 0 ? t("hwid", p.hwid) : t("noHwid")}</div>
+    {#if can("screenshot")}
+      {#key p.license}
+        <Photos license={p.license} {say} />
+      {/key}
+    {/if}
   {:else if tab === "inventory"}
     {#if c}
       {#key c.identifier}
@@ -282,22 +319,36 @@
     {#if !c || c.vehicles.length === 0}
       <p class="hint">{t("noVehicles")}</p>
     {:else}
-      {#if canStore || canDrop}
+      {#if canPick}
         <div class="vbar">
           <span class="cap grow">{picks.length ? t("picked", picks.length) : t("vehPickHint")}</span>
           {#if canStore}
             <button class="btn" disabled={vbusy || lost === 0} onclick={() => vehicles("store", true)} use:tip={t("vehLostHint")}><Icon name="garage" size={13} />{t("vehStoreLost", lost)}</button>
             <button class="btn primary" disabled={vbusy || picks.length === 0} onclick={() => vehicles("store")}><Icon name="garage" size={13} />{t("vehStorePicked")}</button>
           {/if}
+          {#if canImpound}
+            <Hold label={t("vehImpound", picks.length)} ms={900} disabled={vbusy || picks.length === 0} ondone={() => vehicles("impound")} />
+          {/if}
           {#if canDrop}
             <Hold label={t("vehDelete", picks.length)} danger ms={1200} disabled={vbusy || picks.length === 0} ondone={() => vehicles("remove")} />
           {/if}
         </div>
+        {#if canMove && picks.length > 0}
+          <div class="vbar">
+            <input class="input grow" bind:value={moveTo} maxlength="80" placeholder={t("vehMoveTo")} spellcheck="false" onkeydown={(e) => e.key === "Enter" && move(false)} />
+            {#if moveFound}
+              <span class="cap">{moveFound.id ? `${moveFound.name} [${moveFound.id}]` : moveFound.name || moveFound.identifier}</span>
+              <Hold label={t("vehMove", picks.length)} ms={900} disabled={vbusy} ondone={() => move(true)} />
+            {:else}
+              <button class="btn" disabled={vbusy || !moveTo.trim()} onclick={() => move(false)}><Icon name="search" size={13} />{t("vehFind")}</button>
+            {/if}
+          </div>
+        {/if}
       {/if}
       <div class="rows">
         {#each c.vehicles as v (v.plate)}
           {@const e = expiry(v)}
-          {#if canStore || canDrop}
+          {#if canPick}
             <button class="vrow pick" class:on={picks.includes(v.plate)} onclick={() => togglePick(v.plate)}>
               <span class="box"><Icon name="check" size={11} /></span>
               <span class="plate">{v.plate}</span>
@@ -315,6 +366,10 @@
         {/each}
       </div>
     {/if}
+  {:else if tab === "history"}
+    {#key p.license}
+      <History license={p.license} {onpick} {say} />
+    {/key}
   {:else}
     <div class="cols2">
       <div>

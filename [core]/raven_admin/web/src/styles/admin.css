@@ -153,6 +153,7 @@ button:disabled {
   letter-spacing: calc(0.4 * var(--u));
   color: var(--muted);
   white-space: nowrap;
+  overflow: hidden;
 }
 
 .dotsep {
@@ -164,6 +165,49 @@ button:disabled {
 
 .raven-header > .stats .hi {
   color: var(--accent);
+}
+
+.duty {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: calc(6 * var(--u));
+  height: calc(22 * var(--u));
+  padding: 0 calc(9 * var(--u));
+  border-radius: calc(11 * var(--u));
+  border: calc(1 * var(--u)) solid var(--line);
+  font-family: var(--head);
+  font-size: calc(9.5 * var(--u));
+  font-weight: 700;
+  letter-spacing: calc(0.4 * var(--u));
+  color: var(--muted);
+  transition:
+    border-color var(--dur) var(--ease),
+    color var(--dur) var(--ease),
+    background var(--dur) var(--ease);
+}
+
+.duty > i {
+  width: calc(6 * var(--u));
+  height: calc(6 * var(--u));
+  border-radius: 50%;
+  background: var(--muted);
+  transition: background var(--dur) var(--ease);
+}
+
+.duty:hover {
+  border-color: rgba(var(--accent-rgb), 0.5);
+  color: #fff;
+}
+
+.duty.on {
+  border-color: rgba(var(--accent-rgb), 0.55);
+  background: rgba(var(--accent-rgb), 0.08);
+  color: #fff;
+}
+
+.duty.on > i {
+  background: var(--accent);
 }
 
 .tabs {
@@ -182,7 +226,7 @@ button:disabled {
   align-items: center;
   gap: calc(5 * var(--u));
   height: calc(24 * var(--u));
-  padding: 0 calc(11 * var(--u));
+  padding: 0 calc(9 * var(--u));
   border-radius: calc(4 * var(--u));
   font-size: calc(10 * var(--u));
   font-weight: 700;
@@ -2685,8 +2729,7 @@ textarea.input {
 /* staff */
 
 .srow {
-  display: grid;
-  grid-template-columns: auto 1fr auto auto auto;
+  display: flex;
   align-items: center;
   gap: calc(12 * var(--u));
   padding: calc(8 * var(--u)) calc(12 * var(--u));
