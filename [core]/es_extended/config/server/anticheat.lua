@@ -10,6 +10,7 @@ Config.AntiCheat = {
     --@ superjump noclip damageModifier pedmodel skin skinSubmit skinReport weaponskin weaponskin_self weaponskinReport statebag
     --@ weaponEvent clearTasks explosion explosiveMelee particle particleAttach particleSpam fire fireAttach fireSpam
     --@ projectile projectileSpam damage entity entitySpam entityLimit entityUnauthorized pedClone vehicle portal
+    --@ fastMelee meleeReach clearTasksPlayer honeypot farmEarly farmFar farmUnstarted
     --@ From raven_logs: logsStopped (the client stopped the log script), captureStopped (the client stopped the screen capture script),
     --@ captureBlocked (screen capture tests time out while the connection is fine)
     --@ Every check punishes the player who sent the event, never the player something was attached to, so victims are not punished
@@ -95,6 +96,11 @@ Config.AntiCheat = {
     Events = {
         BlockGiveWeapon = true, --@ giveWeaponEvent / removeWeaponEvent / removeAllWeaponsEvent
         BlockClearTasks = true, --@ clearPedTasksEvent with immediately (pulling people out of vehicles)
+        --@ Soft clearPedTasksEvent aimed at another player's ped (cancelling what they do), reason clearTasksPlayer
+        ClearTasks = {
+            Enabled = true,
+            Block = false, --@ Also cancel them (the immediately ones follow BlockClearTasks and stay reason clearTasks)
+        },
         Explosions = {
             Enabled = true,
             MaxDamageScale = 1.0, --@ Highest damage scale allowed
@@ -159,6 +165,60 @@ Config.AntiCheat = {
             Enabled = true,
             MaxDamage = 1000, --@ Highest damage per hit allowed (0 = off)
             MaxMeleeDamage = 200, --@ Highest unarmed damage per hit (0 = off)
+        },
+    },
+
+    --@ Melee hits, read from the game's damage events on the server
+    Melee = {
+        Enabled = true,
+        --@ Weapons counted as melee
+        Weapons = {
+            'WEAPON_UNARMED', 'WEAPON_KNUCKLE', 'WEAPON_KNIFE', 'WEAPON_DAGGER', 'WEAPON_SWITCHBLADE', 'WEAPON_MACHETE',
+            'WEAPON_HATCHET', 'WEAPON_STONE_HATCHET', 'WEAPON_BATTLEAXE', 'WEAPON_BAT', 'WEAPON_GOLFCLUB', 'WEAPON_CROWBAR',
+            'WEAPON_HAMMER', 'WEAPON_NIGHTSTICK', 'WEAPON_FLASHLIGHT', 'WEAPON_BOTTLE', 'WEAPON_POOLCUE', 'WEAPON_WRENCH',
+        },
+        --@ fastMelee: more than MaxHits melee hits within Window ms (a real fast combo lands about 4 in 2 seconds)
+        Rate = {
+            Enabled = true,
+            MaxHits = 5,
+            Window = 2000,
+            Block = false, --@ Cancel the hits over the limit
+        },
+        --@ meleeReach: hits from further than a punch can reach (big head, stretched hitbox)
+        --@ Allowed distance = MaxDistance + (attacker speed + target speed) * LagSeconds, hits from a vehicle are skipped
+        Reach = {
+            Enabled = true,
+            MaxDistance = 6.0,
+            LagSeconds = 0.25,
+            Strikes = 3, --@ Hits over the distance within Window ms before a flag
+            Window = 30000,
+            Block = false, --@ Cancel hits over the distance
+        },
+    },
+
+    --@ Net events no real resource uses. Cheat menus fire them looking for old money exploits, so whoever sends one is cheating
+    --@ A name is skipped when a resource with the name before ':' is installed. Never list an event a resource of yours handles
+    --@ Other resources add more with exports.es_extended:addHoneypot('name:event')
+    Honeypot = {
+        Enabled = true,
+        Events = {
+            'esx_truckerjob:pay', 'esx_garbagejob:pay', 'esx_pizza:pay', 'esx_godirtyjob:pay', 'esx_banksecurity:pay',
+            'esx_gopostaljob:pay', 'esx_carthief:pay', 'esx_ranger:pay', 'esx_fueldelivery:pay', 'esx_dmvschool:pay',
+            'esx_slotmachine:sv:2', 'esx_vehicleshop:setVehicleOwned', 'esx_blanchisseur:washMoney', 'esx_moneywash:washMoney',
+        },
+    },
+
+    --@ Farm timing API (exports.es_extended:startFarm / claimFarm). The server starts the clock and refuses early or remote claims
+    Farm = {
+        Slack = 300, --@ ms a claim may come before the round ends (network jitter)
+        Radius = 5.0, --@ Default distance from the farm spot, meters
+        MaxWait = 60000, --@ A round left unclaimed this many ms after it ended runs out
+        OneAtATime = true, --@ Starting a round cancels the player's other rounds
+        --@ Which refusals raise a flag
+        Log = {
+            farmEarly = true, --@ Claimed before the round ended
+            farmFar = true, --@ Started or claimed away from the spot
+            farmUnstarted = true, --@ Claimed without a start
         },
     },
 

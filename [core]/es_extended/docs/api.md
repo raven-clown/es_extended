@@ -20,6 +20,12 @@ Server side, called as `exports.es_extended:name(...)`.
 | `SavePlayers` | `cb?, force?` | Save everyone in batches of 25 every 50 ms |
 | `setAntiCheatExempt` | `playerId, ms, check?` | See [Anti-cheat](anticheat.md) |
 | `authorizeEntity` | `playerId, model, count?, ms?` | See [Anti-cheat](anticheat.md) |
+| `flag` | `playerId, reason, detail?` | Raise an anti-cheat flag through the same cooldown, log and `Actions` as the core checks |
+| `addHoneypot` | `eventName` | Arm one more fake net event. Returns `false` when the name is taken or anti-cheat is off |
+| `registerFarm` | `name, { duration, points?, coords?, radius?, maxAge?, bucket? }` | A farm spot for the timing API, see [Anti-cheat](anticheat.md#farm-timing) |
+| `startFarm` | `playerId, name, spec?` | Starts the round's clock on the server. Returns `true`, or `false` and `"bad"`, `"unknown"`, `"offline"`, `"far"`, `"bucket"` |
+| `claimFarm` | `playerId, name` | `true` when the round is done and the player is still at the spot. Otherwise `false` and `"none"`, `"early"` (plus ms left), `"expired"`, `"offline"`, `"far"`, `"bucket"` |
+| `cancelFarm` / `getFarmRemaining` | `playerId, name?` | Drop a round (every round without `name`), or the ms left until it can be claimed |
 | `setDimension` | `playerId, target, options?` | `target` is a dimension name or bucket number |
 | `getDimension` | `playerId` | |
 | `getDimensionCount` / `getDimensionPlayers` | `name` | |

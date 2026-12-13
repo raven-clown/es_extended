@@ -68,8 +68,13 @@ sv_enforceGameBuild 3095
 ## Client protection
 ########################################################################################################
 
-## 1 blocks modified game files that give an advantage (for example see-through walls), 2 blocks all
-## modified game files. 1 is the usual choice, 2 also blocks harmless graphics mods.
+## Recommended: sv_pureLevel 1 or 2 together with sv_enforceGameBuild above.
+## Edited game files are how most paid "CMD" mods work: bigger hitboxes and heads, faster animations,
+## stronger weapon meta. With pure mode the client refuses those files, so a player with them cannot
+## join at all. This replaces scanning the game folder, which a cheat can always hide from.
+## 1 blocks modified game files that give an advantage, 2 blocks every modified game file (also
+## graphics and lighting mods). Pure mode only checks the files of the enforced build, so keep both
+## lines. Ask players to remove their mods before you switch it on, they will be refused otherwise.
 sv_pureLevel 1
 
 ## Block ScriptHookV mods on clients.
