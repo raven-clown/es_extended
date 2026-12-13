@@ -7,6 +7,9 @@ local issued = {}
 
 local owned = {}
 local plateOwner = {}
+local rented = {}
+local plateRenter = {}
+Timers = {}
 local lookups = {}
 local LOOKUP_TTL <const> = 60000
 local ready = false
@@ -49,49 +52,130 @@ local function rowFrom(db)
     return {
         plate = Vehicles.plate(db.plate) or db.plate,
         dbPlate = db.plate,
+        owner = db.owner,
         props = decodeProps(db.vehicle),
         type = db.type or "car",
         stored = db.stored == 1 or db.stored == true,
         parking = db.parking,
         pound = db.pound,
         name = db.name,
+        expires = tonumber(db.expires_at),
+        renter = db.renter,
+        rentUntil = tonumber(db.rent_until),
+        rentGarage = db.rent_garage,
+        locks = math.tointeger(tonumber(db.locks)) or 0,
     }
 end
 
-local SELECT <const> = "SELECT `owner`, `plate`, `vehicle`, `type`, `stored`, `parking`, `pound`, `name` FROM `owned_vehicles`"
+local SELECT <const> = "SELECT `owner`, `plate`, `vehicle`, `type`, `stored`, `parking`, `pound`, `name`, `expires_at`, `renter`, `rent_until`, `rent_garage`, `locks` FROM `owned_vehicles`"
+
+Vehicles.LOCK_GIVE = 1
+Vehicles.LOCK_RENT = 2
+
+function Vehicles.lockBits(locks)
+    if math.type(locks) == "integer" then
+        return locks & 3
+    end
+    if type(locks) ~= "table" then
+        return 0
+    end
+    return (locks.give and Vehicles.LOCK_GIVE or 0) | (locks.rent and Vehicles.LOCK_RENT or 0)
+end
+
+function Vehicles.cached(plate)
+    local owner = plateOwner[plate]
+    if owner and owned[owner] and owned[owner][plate] then
+        return owned[owner][plate]
+    end
+    local renter = plateRenter[plate]
+    if renter and rented[renter] and rented[renter][plate] then
+        return rented[renter][plate]
+    end
+    return nil
+end
+
+function Vehicles.track(row)
+    if row.expires or row.rentUntil then
+        Timers[row.plate] = { expires = row.expires, rentUntil = row.rentUntil }
+    else
+        Timers[row.plate] = nil
+    end
+end
 
 function Vehicles.load(identifier)
-    local rows = MySQL.query.await(SELECT .. " WHERE `owner` = ?", { identifier }) or {}
-    local list = {}
+    local rows = MySQL.query.await(SELECT .. " WHERE `owner` = ? OR `renter` = ?", { identifier, identifier }) or {}
+    local list, borrowed = {}, {}
     for i = 1, #rows do
-        local row = rowFrom(rows[i])
-        list[row.plate] = row
-        plateOwner[row.plate] = identifier
+        local fresh = rowFrom(rows[i])
+        local row = Vehicles.cached(fresh.plate) or fresh
+        if row.owner == identifier then
+            list[row.plate] = row
+            plateOwner[row.plate] = identifier
+        elseif row.renter == identifier then
+            borrowed[row.plate] = row
+            plateRenter[row.plate] = identifier
+        end
     end
     owned[identifier] = list
+    rented[identifier] = borrowed
     return list
 end
 
 function Vehicles.unload(identifier)
-    local list = owned[identifier]
-    if not list then
-        return
-    end
-    for plate in pairs(list) do
+    for plate in pairs(owned[identifier] or {}) do
         if plateOwner[plate] == identifier then
             plateOwner[plate] = nil
         end
     end
+    for plate in pairs(rented[identifier] or {}) do
+        if plateRenter[plate] == identifier then
+            plateRenter[plate] = nil
+        end
+    end
     owned[identifier] = nil
+    rented[identifier] = nil
+end
+
+function Vehicles.isLoaded(identifier)
+    return owned[identifier] ~= nil
 end
 
 function Vehicles.list(identifier)
-    return owned[identifier] or {}
+    local out = {}
+    for plate, row in pairs(owned[identifier] or {}) do
+        out[plate] = row
+    end
+    for plate, row in pairs(rented[identifier] or {}) do
+        out[plate] = row
+    end
+    return out
 end
 
 function Vehicles.mine(identifier, plate)
     local list = owned[identifier]
-    return list and list[plate] or nil
+    if list and list[plate] then
+        return list[plate], "owner"
+    end
+    list = rented[identifier]
+    if list and list[plate] then
+        return list[plate], "renter"
+    end
+    return nil
+end
+
+function Vehicles.setRenter(row, renter)
+    local old = row.renter
+    if old and rented[old] then
+        rented[old][row.plate] = nil
+    end
+    if plateRenter[row.plate] == old then
+        plateRenter[row.plate] = nil
+    end
+    row.renter = renter
+    if renter and rented[renter] then
+        rented[renter][row.plate] = row
+        plateRenter[row.plate] = renter
+    end
 end
 
 function Vehicles.find(plate)
@@ -99,9 +183,9 @@ function Vehicles.find(plate)
     if not plate then
         return nil
     end
-    local owner = plateOwner[plate]
-    if owner and owned[owner] and owned[owner][plate] then
-        return owned[owner][plate], owner
+    local row = Vehicles.cached(plate)
+    if row then
+        return row, row.owner
     end
     local db = MySQL.single.await(SELECT .. " WHERE `plate` = ? LIMIT 1", { plate })
     if not db then
@@ -135,21 +219,28 @@ function Vehicles.forget(plate)
     end
 end
 
-local COLUMNS <const> = { stored = "stored", parking = "parking", pound = "pound", name = "name", props = "vehicle", owner = "owner" }
+local COLUMNS <const> = {
+    stored = "stored", parking = "parking", pound = "pound", name = "name", props = "vehicle", owner = "owner",
+    expires = "expires_at", renter = "renter", rentUntil = "rent_until", rentGarage = "rent_garage", locks = "locks",
+}
 
 function Vehicles.save(row, fields)
     local sets, params = {}, {}
     for _, key in ipairs(fields) do
         local column = COLUMNS[key]
         if column then
-            sets[#sets + 1] = ("`%s` = ?"):format(column)
             local value = row[key]
             if key == "props" then
                 value = json.encode(row.props)
             elseif key == "stored" then
                 value = row.stored and 1 or 0
             end
-            params[#params + 1] = value
+            if value == nil then
+                sets[#sets + 1] = ("`%s` = NULL"):format(column)
+            else
+                sets[#sets + 1] = ("`%s` = ?"):format(column)
+                params[#params + 1] = value
+            end
         end
     end
     if #sets == 0 then
@@ -227,6 +318,11 @@ local function copy(row, owner)
         parking = row.parking,
         pound = row.pound,
         name = row.name,
+        expires = row.expires,
+        renter = row.renter,
+        rentUntil = row.rentUntil,
+        rentGarage = row.rentGarage,
+        locks = row.locks,
     }
 end
 
@@ -237,8 +333,52 @@ local function notifyOwner(owner, event, ...)
     end
 end
 
+Vehicles.tell = notifyOwner
+
+function ExpireDate(unix)
+    return os.date("%d/%m/%Y %H:%M", math.floor(unix))
+end
+
 MySQL.ready(function()
     pcall(MySQL.query.await, "ALTER TABLE `owned_vehicles` ADD COLUMN IF NOT EXISTS `name` VARCHAR(50) NULL DEFAULT NULL")
+    pcall(MySQL.query.await, [[
+        ALTER TABLE `owned_vehicles`
+            ADD COLUMN IF NOT EXISTS `expires_at` INT NULL DEFAULT NULL,
+            ADD COLUMN IF NOT EXISTS `renter` VARCHAR(60) NULL DEFAULT NULL,
+            ADD COLUMN IF NOT EXISTS `rent_until` INT NULL DEFAULT NULL,
+            ADD COLUMN IF NOT EXISTS `rent_garage` VARCHAR(60) NULL DEFAULT NULL,
+            ADD COLUMN IF NOT EXISTS `locks` TINYINT NOT NULL DEFAULT 0,
+            ADD INDEX IF NOT EXISTS `renter` (`renter`)
+    ]])
+    pcall(MySQL.query.await, [[
+        CREATE TABLE IF NOT EXISTS `raven_garage_rentals` (
+            `id` INT NOT NULL AUTO_INCREMENT,
+            `plate` VARCHAR(12) NOT NULL,
+            `model` BIGINT NULL DEFAULT NULL,
+            `owner` VARCHAR(60) NOT NULL,
+            `owner_name` VARCHAR(100) NULL DEFAULT NULL,
+            `renter` VARCHAR(60) NOT NULL,
+            `renter_name` VARCHAR(100) NULL DEFAULT NULL,
+            `hours` INT NOT NULL DEFAULT 0,
+            `price` INT NOT NULL DEFAULT 0,
+            `fee` INT NOT NULL DEFAULT 0,
+            `started_at` INT NOT NULL,
+            `ends_at` INT NOT NULL,
+            `ended_at` INT NULL DEFAULT NULL,
+            `end_reason` VARCHAR(60) NULL DEFAULT NULL,
+            PRIMARY KEY (`id`),
+            KEY `plate` (`plate`),
+            KEY `owner` (`owner`),
+            KEY `renter` (`renter`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+    ]])
+    local timed = MySQL.query.await("SELECT `plate`, `expires_at`, `rent_until` FROM `owned_vehicles` WHERE `expires_at` IS NOT NULL OR `rent_until` IS NOT NULL") or {}
+    for i = 1, #timed do
+        local plate = Vehicles.plate(timed[i].plate)
+        if plate then
+            Timers[plate] = { expires = tonumber(timed[i].expires_at), rentUntil = tonumber(timed[i].rent_until) }
+        end
+    end
     ready = true
     for _, xPlayer in pairs(ESX.GetExtendedPlayers()) do
         Vehicles.load(xPlayer.identifier)
@@ -302,11 +442,12 @@ exports("getVehicles", function(identifier)
     return out
 end)
 
-local function addVehicle(owner, plate, props, vtype, garage)
+local function addVehicle(owner, plate, props, vtype, garage, opts)
     plate = Vehicles.plate(plate)
     if type(owner) ~= "string" or not plate then
         return false
     end
+    local expires = type(opts) == "table" and math.tointeger(opts.expires) or nil
     if type(props) ~= "table" then
         props = { model = props }
     end
@@ -321,17 +462,34 @@ local function addVehicle(owner, plate, props, vtype, garage)
     local stored = garage ~= nil and garage ~= ""
 
     local ok = pcall(MySQL.insert.await,
-        "INSERT INTO `owned_vehicles` (`owner`, `plate`, `vehicle`, `type`, `stored`, `parking`) VALUES (?, ?, ?, ?, ?, ?)",
-        { owner, plate, json.encode(props), vtype, stored and 1 or 0, stored and garage or nil })
+        ("INSERT INTO `owned_vehicles` (`owner`, `plate`, `vehicle`, `type`, `stored`, `parking`, `expires_at`) VALUES (?, ?, ?, ?, ?, %s, %s)")
+            :format(stored and "?" or "NULL", expires and "?" or "NULL"),
+        (function()
+            local params = { owner, plate, json.encode(props), vtype, stored and 1 or 0 }
+            if stored then
+                params[#params + 1] = garage
+            end
+            if expires then
+                params[#params + 1] = expires
+            end
+            return params
+        end)())
     if not ok then
         return false
     end
 
     Vehicles.forget(plate)
+    local row = { plate = plate, dbPlate = plate, owner = owner, props = props, type = vtype, stored = stored, parking = stored and garage or nil, expires = expires, locks = 0 }
+    local locks = type(opts) == "table" and Vehicles.lockBits(opts.locks) or 0
+    if locks ~= 0 then
+        row.locks = locks
+        Vehicles.save(row, { "locks" })
+    end
+    Vehicles.track(row)
     if owned[owner] then
-        local row = { plate = plate, dbPlate = plate, props = props, type = vtype, stored = stored, parking = stored and garage or nil }
         owned[owner][plate] = row
         plateOwner[plate] = owner
+        notifyOwner(owner, "raven_garage:changed")
     end
     return true
 end
@@ -342,7 +500,7 @@ exports("AddVehicle", function(owner, plate, vtype, garage, props)
     return addVehicle(owner, plate, props, vtype, garage)
 end)
 
-exports("removeVehicle", function(plate)
+function Vehicles.remove(plate)
     local row, owner = Vehicles.find(plate)
     if not row then
         return false
@@ -351,22 +509,65 @@ exports("removeVehicle", function(plate)
     if owner and owned[owner] then
         owned[owner][row.plate] = nil
     end
+    local renter = row.renter
+    Vehicles.setRenter(row, nil)
     plateOwner[row.plate] = nil
+    Timers[row.plate] = nil
     Vehicles.forget(row.plate)
     notifyOwner(owner, "raven_garage:changed")
-    return true
-end)
+    notifyOwner(renter, "raven_garage:changed")
+    return true, owner, row
+end
 
-exports("changeOwner", function(plate, newOwner)
-    local row, owner = Vehicles.find(plate)
-    if not row or type(newOwner) ~= "string" then
+function Vehicles.guarded(plate, fn)
+    local row = Vehicles.find(plate)
+    if not row or Vehicles.busy[row.plate] then
         return false
     end
-    MySQL.update.await("UPDATE `owned_vehicles` SET `owner` = ? WHERE `plate` = ?", { newOwner, row.dbPlate or row.plate })
+    local key = row.plate
+    Vehicles.busy[key] = true
+    local ok, result = pcall(fn, row)
+    Vehicles.busy[key] = nil
+    if not ok then
+        print(("^1[raven_garage] %s: %s^7"):format(key, tostring(result)))
+        return false
+    end
+    return result
+end
+
+exports("removeVehicle", function(a, b)
+    return Vehicles.guarded(b or a, function(row)
+        return (Vehicles.remove(row.plate))
+    end)
+end)
+
+function Vehicles.locked(row)
+    return row ~= nil and (row.expires ~= nil or row.renter ~= nil)
+end
+
+exports("changeOwner", function(plate, newOwner, expectedOwner)
+    return Vehicles.guarded(plate, function(row)
+        if expectedOwner ~= nil and row.owner ~= expectedOwner then
+            return false
+        end
+        return Vehicles.changeOwner(row.plate, newOwner)
+    end)
+end)
+
+function Vehicles.changeOwner(plate, newOwner)
+    local row, owner = Vehicles.find(plate)
+    if not row or type(newOwner) ~= "string" or Vehicles.locked(row) then
+        return false
+    end
+    local ok, changed = pcall(MySQL.update.await, "UPDATE `owned_vehicles` SET `owner` = ? WHERE `plate` = ? AND `owner` = ?", { newOwner, row.dbPlate or row.plate, row.owner })
+    if not ok or not changed or changed < 1 then
+        return false
+    end
     if owner and owned[owner] then
         owned[owner][row.plate] = nil
     end
     plateOwner[row.plate] = nil
+    row.owner = newOwner
     if owned[newOwner] then
         owned[newOwner][row.plate] = row
         plateOwner[row.plate] = newOwner
@@ -375,6 +576,82 @@ exports("changeOwner", function(plate, newOwner)
     notifyOwner(owner, "raven_garage:changed")
     notifyOwner(newOwner, "raven_garage:changed")
     return true
+end
+
+exports("isLocked", function(plate)
+    plate = Vehicles.plate(plate)
+    local t = plate and Timers[plate]
+    return t ~= nil and t.rentUntil ~= nil
+end)
+
+exports("expiryOf", function(plate)
+    plate = Vehicles.plate(plate)
+    local t = plate and Timers[plate]
+    if not t then
+        return nil
+    end
+    local row = Vehicles.cached(plate)
+    return { expires = t.expires, rentUntil = t.rentUntil, renter = row and row.renter or (t.rentUntil and true or nil) }
+end)
+
+exports("setExpiry", function(plate, unix)
+    if unix ~= nil and not math.tointeger(unix) then
+        return false
+    end
+    return Vehicles.guarded(plate, function(row)
+        local before = row.expires
+        row.expires = unix
+        if not Vehicles.save(row, { "expires" }) then
+            row.expires = before
+            return false
+        end
+        Vehicles.track(row)
+        notifyOwner(row.owner, "raven_garage:changed")
+        return true
+    end)
+end)
+
+exports("setLocks", function(plate, locks)
+    return Vehicles.guarded(plate, function(row)
+        local before = row.locks
+        row.locks = Vehicles.lockBits(locks)
+        if not Vehicles.save(row, { "locks" }) then
+            row.locks = before
+            return false
+        end
+        notifyOwner(row.owner, "raven_garage:changed")
+        return true
+    end)
+end)
+
+exports("getLocks", function(plate)
+    local row = Vehicles.find(plate)
+    if not row then
+        return nil
+    end
+    return { give = (row.locks or 0) & Vehicles.LOCK_GIVE ~= 0, rent = (row.locks or 0) & Vehicles.LOCK_RENT ~= 0 }
+end)
+
+local PLATE_LETTERS <const> = "ABCDEFGHJKLMNPRSTUVWXYZ"
+
+exports("newPlate", function(prefix)
+    prefix = type(prefix) == "string" and prefix:upper():gsub("[^A-Z0-9]", ""):sub(1, 4) or nil
+    for _ = 1, 50 do
+        local head = prefix
+        if not head or head == "" then
+            head = ""
+            for _ = 1, 3 do
+                local i = math.random(1, #PLATE_LETTERS)
+                head = head .. PLATE_LETTERS:sub(i, i)
+            end
+        end
+        local digits = 8 - #head - 1
+        local plate = ("%s %0" .. digits .. "d"):format(head, math.random(0, 10 ^ digits - 1))
+        if not Vehicles.cached(plate) and not MySQL.scalar.await("SELECT 1 FROM `owned_vehicles` WHERE `plate` = ? LIMIT 1", { plate }) then
+            return plate
+        end
+    end
+    return nil
 end)
 
 exports("changeVehicleAll", function(oldOwner, newOwner)
@@ -408,24 +685,23 @@ exports("setProps", function(plate, props)
 end)
 
 exports("setGarage", function(plate, garage)
-    local row = Vehicles.find(plate)
-    if not row or type(garage) ~= "string" or Vehicles.busy[row.plate] then
+    if type(garage) ~= "string" then
         return false
     end
-    Vehicles.despawn(row.plate)
-    row.stored, row.parking, row.pound = true, garage, nil
-    return Vehicles.save(row, { "stored", "parking", "pound" })
+    return Vehicles.guarded(plate, function(row)
+        Vehicles.despawn(row.plate)
+        row.stored, row.parking, row.pound = true, garage, nil
+        return Vehicles.save(row, { "stored", "parking", "pound" })
+    end)
 end)
 
 exports("impound", function(plate, reason)
-    local row = Vehicles.find(plate)
-    if not row or Vehicles.busy[row.plate] then
-        return false
-    end
     reason = type(reason) == "string" and reason or (Config.Impound and Config.Impound.reason) or "impound"
-    Vehicles.despawn(row.plate)
-    row.stored, row.pound = false, reason
-    return Vehicles.save(row, { "stored", "pound" })
+    return Vehicles.guarded(plate, function(row)
+        Vehicles.despawn(row.plate)
+        row.stored, row.pound = false, reason
+        return Vehicles.save(row, { "stored", "pound" })
+    end)
 end)
 
 exports("register", function(entity, plate)

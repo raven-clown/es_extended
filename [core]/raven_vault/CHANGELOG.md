@@ -2,6 +2,13 @@
 
 All notable changes to raven_vault. Versions follow [semantic versioning](https://semver.org).
 
+## [2.1.0] - 2026-12-13
+
+### Added
+
+- `personalIds` and `fits` exports
+- Personal vaults take bound items whose rule allows it, shared vaults never do
+
 ## [2.0.0] - 2026-12-13
 
 Rewritten for this core. Vaults now show in raven_inventory.

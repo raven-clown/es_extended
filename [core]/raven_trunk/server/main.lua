@@ -272,6 +272,7 @@ RegisterNetEvent("raven_trunk:action", function(act, kind, name, amount)
 
     Config.Hooks.OnMove(playerId, s.plate, act, kind, name, moved)
     store:broadcast(s.plate, title(s))
+    TriggerEvent("raven_trunk:moved", playerId, s.plate, act, kind, name, moved)
 
     log("Trunk " .. act, ("%s [%d] %s %s x%s %s trunk %s"):format(
         xPlayer.getName(), playerId, act == "put" and "put" or "took", name, tostring(moved),
@@ -438,12 +439,17 @@ exports("openRemote", function(playerId, plate, opts)
         notify(playerId, L.no_trunk)
         return false
     end
+    local rules = rulesWith(capacity)
+    if opts.takeOnly then
+        rules = setmetatable({ canPut = false }, { __index = rules })
+    end
     return begin(playerId, xPlayer, {
         plate = plate,
         via = "remote",
         coords = opts.coords,
         radius = opts.radius or 5.0,
-        rules = rulesWith(capacity),
+        rules = rules,
+        takeOnly = opts.takeOnly == true,
     })
 end)
 
@@ -503,9 +509,49 @@ exports("removeItem", function(plate, kind, name, amount)
     return store:remove(plate, kind, name, amount)
 end)
 
+exports("isEmpty", function(plate)
+    plate = normalize(plate)
+    local data = plate and store:load(plate)
+    if not data then
+        return nil
+    end
+    return next(data.items) == nil and next(data.accounts) == nil and next(data.weapons) == nil
+end)
+
+local function detach(plate)
+    for playerId, s in pairs(sessions) do
+        if s.plate == plate then
+            close(playerId)
+        end
+    end
+    for playerId, l in pairs(links) do
+        if l.plate == plate then
+            links[playerId] = nil
+        end
+    end
+end
+
+exports("takeAll", function(plate)
+    plate = normalize(plate)
+    local data = plate and store:load(plate)
+    if not data then
+        return nil
+    end
+    detach(plate)
+    local out = json.decode(json.encode({ items = data.items, accounts = data.accounts, weapons = data.weapons }))
+    if store:wipe(plate) == false then
+        return nil
+    end
+    return out
+end)
+
 exports("wipe", function(plate)
     plate = normalize(plate)
-    return plate ~= nil and store:wipe(plate) ~= false
+    if not plate then
+        return false
+    end
+    detach(plate)
+    return store:wipe(plate) ~= false
 end)
 
 exports("movePlate", function(oldPlate, newPlate)

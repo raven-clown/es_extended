@@ -1,8 +1,10 @@
 <script>
   import { untrack } from "svelte";
-  import { imageList, garageText, stateText } from "../lib/vehicles.js";
+  import { imageList, garageText, stateText, badgeOf } from "../lib/vehicles.js";
 
-  let { v, t, images, ready, favorite, progress, renaming, onmenu, onquick, onrename, oncancelrename, onfavorite } = $props();
+  let { v, t, images, ready, favorite, progress, renaming, now, warn, onmenu, onquick, onrename, oncancelrename, onfavorite } = $props();
+
+  const badge = $derived(badgeOf(v, t, now, warn));
 
   let attempt = $state(0);
   let draft = $state("");
@@ -40,6 +42,7 @@
 <div
   class="raven-item"
   class:out={!ready}
+  class:shell={v.shell}
   class:busy={progress}
   oncontextmenu={(e) => {
     e.preventDefault();
@@ -53,6 +56,15 @@
   <div class="img">
     <img {src} alt="" onerror={() => attempt++} />
     <div class="state {v.state}">{stateText(v, t)}</div>
+    {#if badge}
+      <div class="badge {badge.kind}" class:soon={badge.soon}>
+        <iconify-icon icon={badge.kind === "rent" ? "mdi:key-chain-variant" : badge.kind === "expired" ? "mdi:timer-off-outline" : "mdi:timer-sand"}></iconify-icon>
+        <div class="badge-text">
+          <span>{badge.text}</span>
+          <small>{badge.sub}</small>
+        </div>
+      </div>
+    {/if}
     <button
       class="star"
       class:on={favorite}

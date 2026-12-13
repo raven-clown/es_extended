@@ -80,6 +80,8 @@ Server:
 | `closeVault(playerId)` | Close it |
 | `getStorageId(playerId, vaultName)` | Storage id of that player's vault |
 | `personalId(identifier, vaultName)` | Storage id of a personal vault from an identifier |
+| `personalIds(identifier)` | Storage ids of every personal vault a player has |
+| `fits(storageId, kind, name, amount, vaultName)` | True when the vault would take it (rules, slots, capacity) |
 | `getVault(storageId)` | Copy of `{ items, accounts, weapons }` |
 | `addItem(storageId, kind, name, amount, extra)` | Add to a vault. kind is `items`, `accounts` or `weapon` (`extra` = `{ ammo, tint, components }`) |
 | `removeItem(storageId, kind, name, amount)` | Remove from a vault. Returns false when there is not enough |

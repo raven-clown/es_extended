@@ -42,7 +42,34 @@ export const mockLocale = {
   pos_rr: "RR",
   pos_f: "F",
   pos_r: "R",
+  expires: "EXPIRES",
+  rented_out: "RENTED OUT UNTIL",
+  rented: "RENTED UNTIL",
+  rented_to: "RENTED TO %s",
+  rented_from: "RENTED FROM %s",
+  rent_out: "RENT OUT",
+  rent_title: "RENT OUT %s",
+  rent_target: "PLAYER ID",
+  rent_hours: "HOURS",
+  rent_price: "PRICE",
+  rent_fee: "FEE",
+  rent_get: "YOU GET",
+  rent_send: "SEND OFFER",
+  rent_offer: "RENTAL OFFER",
+  rent_from: "FROM %s",
+  rent_until: "UNTIL",
+  accept: "ACCEPT",
+  decline: "DECLINE",
+  cancel: "CANCEL",
+  expired: "EXPIRED",
+  expired_hint: "EMPTY THE TRUNK TO REMOVE",
+  days: "%dd %dh",
+  hours: "%dh %dm",
+  minutes: "%dm",
+  under_minute: "<1m",
 };
+
+const NOW = Math.floor(Date.now() / 1000);
 
 const four = (fl, fr, rl, rr) =>
   [
@@ -61,7 +88,25 @@ const vehicles = [
   { plate: "RVN 509", model: 5, display: "RIATA", label: "Riata", state: "here", garage: "main", parking: "Legion garage", fuel: 100, engine: 100, body: 100, tyres: four("ok", "ok", "ok", "ok"), trunk: { used: 120, capacity: 150 } },
   { plate: "RVN 610", model: 7, display: "SANDKING", label: "Sandking XL", state: "here", garage: "main", parking: "Legion garage", fuel: 55, engine: 88, body: 80, tyres: four("ok", "ok", "leak", "leak"), trunk: { used: 260, capacity: 500 } },
   { plate: "RVN 733", model: 8, display: "JESTER4", label: "Jester RR", state: "here", garage: "main", parking: "Legion garage", fuel: 9, engine: 35, body: 22, tyres: four("flat", "flat", "ok", "ok"), trunk: { used: 12, capacity: 60 } },
+  { plate: "EVT 120", model: 9, display: "SHABUPIGUP", label: "Event Car", role: "owner", expires: NOW + 5 * 3600, state: "here", garage: "main", parking: "Legion garage", fuel: 100, engine: 100, body: 100, tyres: four("ok", "ok", "ok", "ok"), trunk: { used: 0, capacity: 40 } },
+  { plate: "EVT 121", model: 10, display: "COMET2", label: "Comet", role: "owner", expires: NOW - 60, shell: true, state: "here", garage: "main", parking: "Legion garage", fuel: 70, engine: 90, body: 90, tyres: four("ok", "ok", "ok", "ok"), trunk: { used: 6, capacity: 40 } },
+  { plate: "RNT 300", model: 11, display: "ZENTORNO", label: "Zentorno", role: "renter", rentUntil: NOW + 3 * 86400, other: "Prasert Wongsa", state: "here", garage: "main", parking: "Legion garage", fuel: 80, engine: 100, body: 95, tyres: four("ok", "ok", "ok", "ok"), trunk: { used: 3, capacity: 30 } },
+  { plate: "RVN 812", model: 12, display: "ADDER", label: "Adder", role: "owner", rentUntil: NOW + 20 * 3600, other: "Malee Srisuk", state: "out", fuel: 60, engine: 100, body: 100, tyres: four("ok", "ok", "ok", "ok"), trunk: { used: 0, capacity: 30 } },
 ];
+
+export const mockOffer = {
+  id: 1,
+  plate: "RVN 509",
+  display: "RIATA",
+  label: "Riata",
+  name: "Weekend truck",
+  hours: 24,
+  price: 25000,
+  now: NOW,
+  untilUnix: NOW + 24 * 3600,
+  from: "John Doe",
+  timeout: 30,
+};
 
 export function mockOpen() {
   const params = new URLSearchParams(location.search);
@@ -72,6 +117,7 @@ export function mockOpen() {
     favorites: ["RVN 509"],
     images: { path: "img/vehicles/", ext: ".png" },
     locale: mockLocale,
+    meta: { now: NOW, warn: 86400, rent: { enabled: true, maxHours: 168, maxPrice: 10000000, fee: 15000, feePercent: 0 } },
     data: pound
       ? {
           kind: "pound",
@@ -83,7 +129,7 @@ export function mockOpen() {
           kind: "garage",
           title: "Legion garage",
           vehicles,
-          options: { spawn: 0, refuel: 200, repair: 500, trunk: 0, rename: 0, transfer: 1000 },
+          options: { spawn: 0, refuel: 200, repair: 500, trunk: 0, rename: 0, transfer: 1000, rent: 0 },
         },
   };
 }

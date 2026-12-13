@@ -216,12 +216,14 @@ local function decorate(list)
     return list
 end
 
+local offerOpen = nil
+
 local function closeUi(tellServer)
     if not uiOpen then
         return
     end
     uiOpen = false
-    SetNuiFocus(false, false)
+    SetNuiFocus(offerOpen ~= nil, offerOpen ~= nil)
     SendNUIMessage({ action = "close" })
     if tellServer then
         TriggerServerEvent("raven_garage:close")
@@ -242,9 +244,42 @@ RegisterNetEvent("raven_garage:opened", function(data)
     SetNuiFocus(true, true)
 end)
 
-RegisterNetEvent("raven_garage:update", function(vehicles, options)
+RegisterNetEvent("raven_garage:update", function(vehicles, options, meta)
     if uiOpen then
-        SendNUIMessage({ action = "update", vehicles = decorate(vehicles or {}), options = options })
+        SendNUIMessage({ action = "update", vehicles = decorate(vehicles or {}), options = options, meta = meta })
+    end
+end)
+
+RegisterNetEvent("raven_garage:rentOffered", function(offer)
+    if type(offer) ~= "table" then
+        return
+    end
+    decorate({ offer })
+    offerOpen = offer.id
+    SendNUIMessage({ action = "offer", offer = offer, images = Config.Images, locale = L.UI })
+    SetNuiFocus(true, true)
+end)
+
+RegisterNetEvent("raven_garage:rentClosed", function(id)
+    if offerOpen ~= id then
+        return
+    end
+    offerOpen = nil
+    SendNUIMessage({ action = "offerClosed", id = id })
+    if not uiOpen then
+        SetNuiFocus(false, false)
+    end
+end)
+
+RegisterNUICallback("rentAnswer", function(data, cb)
+    cb({ ok = true })
+    if type(data) ~= "table" or not offerOpen or data.id ~= offerOpen then
+        return
+    end
+    offerOpen = nil
+    TriggerServerEvent("raven_garage:rentAnswer", data.id, data.accept == true)
+    if not uiOpen then
+        SetNuiFocus(false, false)
     end
 end)
 
@@ -262,7 +297,7 @@ RegisterNUICallback("close", function(_, cb)
     cb({ ok = true })
     if uiOpen then
         uiOpen = false
-        SetNuiFocus(false, false)
+        SetNuiFocus(offerOpen ~= nil, offerOpen ~= nil)
         TriggerServerEvent("raven_garage:close")
     end
 end)
@@ -270,7 +305,13 @@ end)
 RegisterNUICallback("action", function(data, cb)
     cb({ ok = true })
     if uiOpen and type(data) == "table" and type(data.action) == "string" and type(data.plate) == "string" then
-        TriggerServerEvent("raven_garage:action", data.action, data.plate, type(data.value) == "string" and data.value or nil)
+        local value = data.value
+        if type(value) == "table" then
+            value = { target = tonumber(value.target), hours = tonumber(value.hours), price = tonumber(value.price) }
+        elseif type(value) ~= "string" then
+            value = nil
+        end
+        TriggerServerEvent("raven_garage:action", data.action, data.plate, value)
     end
 end)
 
@@ -313,7 +354,7 @@ end)
 AddEventHandler("onResourceStop", function(name)
     if name == GetCurrentResourceName() then
         SetLocalPlayerAsGhost(false)
-        if uiOpen then
+        if uiOpen or offerOpen then
             SetNuiFocus(false, false)
         end
     end

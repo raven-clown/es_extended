@@ -11,5 +11,6 @@ Config.Locale = {
     player_full = "You cannot carry that much",
     has_weapon = "You already carry this weapon",
     not_allowed = "This cannot go in or out of a trunk",
+    bound = "This is bound to you and cannot be stored in a trunk",
     unavailable = "The trunk is not available right now, try again",
 }

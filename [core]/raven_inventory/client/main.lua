@@ -137,6 +137,16 @@ local function canOpen(kind)
     return Config.Hooks.CanOpen(kind) ~= false
 end
 
+local function garageUp()
+    return Config.Keys.enabled and GetResourceState(Config.Keys.resource) == "started"
+end
+
+local function askKeys()
+    if garageUp() then
+        TriggerServerEvent(Config.Keys.resource .. ":keys")
+    end
+end
+
 local function show(kind, payload)
     payload.items = Inv.Mine()
     payload.favorites = favorites()
@@ -144,8 +154,61 @@ local function show(kind, payload)
     SetNuiFocus(true, true)
     Inv.kind = kind
     Inv.open = true
+    askKeys()
     Config.Hooks.Opened(kind)
 end
+
+RegisterNetEvent("raven_inventory:keys", function(data)
+    if type(data) ~= "table" or type(data.keys) ~= "table" then
+        return
+    end
+    for _, k in ipairs(data.keys) do
+        local model = tonumber(k.model)
+        if model then
+            k.display = GetDisplayNameFromVehicleModel(model)
+            local label = k.display and GetLabelText(k.display)
+            k.label = (label and label ~= "NULL") and label or k.display
+        end
+    end
+    SendNUIMessage({ action = "keys", data = data })
+end)
+
+RegisterNetEvent("raven_inventory:keyInfo", function(data)
+    if type(data) == "table" and Inv.open then
+        SendNUIMessage({ action = "keyInfo", data = data })
+    end
+end)
+
+RegisterNetEvent("raven_garage:changed", function()
+    if Inv.open then
+        askKeys()
+    end
+end)
+
+local targetInRange
+
+RegisterNUICallback("keyAction", function(data, cb)
+    cb({ ok = true })
+    local action, plate = tostring(data.action or ""), data.plate
+    if Inv.blocked or not garageUp() or type(plate) ~= "string" then
+        return
+    end
+    if action ~= "give" and action ~= "rent" and action ~= "info" then
+        return
+    end
+    local value = nil
+    if type(data.value) == "table" then
+        value = {
+            target = tonumber(data.value.target),
+            hours = tonumber(data.value.hours),
+            price = tonumber(data.value.price),
+        }
+        if value.target and GetPlayerFromServerId(value.target) == -1 then
+            return ESX.ShowNotification(GAME.no_player_id, "error")
+        end
+    end
+    TriggerServerEvent(Config.Keys.resource .. ":keyAction", action, plate, value)
+end)
 
 local function openSecondary(kind, items, block, title, label, icon)
     show(kind, {
@@ -164,8 +227,47 @@ ESX.RegisterInput(Config.Open.command, GAME.open_inventory, "keyboard", Config.O
     end
 end)
 
+local function bound()
+    local rules = GlobalState["esx:itemRules"] or {}
+    local out = { items = {}, weapon = {} }
+    for name, r in pairs(rules.item or {}) do
+        if r.give ~= "any" or r.drop ~= "any" then
+            out.items[name] = { give = r.give == "any", drop = r.drop == "any" }
+        end
+    end
+    for name, r in pairs(rules.weapon or {}) do
+        if r.give ~= "any" or r.drop ~= "any" then
+            out.weapon[name] = { give = r.give == "any", drop = r.drop == "any" }
+        end
+    end
+    return out
+end
+
+local function sendBound()
+    SendNUIMessage({ action = "bound", data = bound() })
+end
+
+AddStateBagChangeHandler("esx:itemRules", "global", function()
+    SetTimeout(0, sendBound)
+end)
+
+RegisterNetEvent("raven_inventory:expiry", function(data)
+    if type(data) ~= "table" or not data.now then
+        return
+    end
+    SendNUIMessage({
+        action = "expiry",
+        now = data.now,
+        warn = data.warn,
+        items = data.item or {},
+        weapon = data.weapon or {},
+    })
+end)
+
 local function init()
     SendNUIMessage({ action = "init", config = uiConfig(), favorites = favorites(), items = Inv.Mine() })
+    sendBound()
+    TriggerServerEvent("raven_expire:request")
     Inv.LoadShortcuts()
 end
 
@@ -191,7 +293,7 @@ AddEventHandler("esx:onPlayerDeath", function()
     end
 end)
 
-local function targetInRange(targetId)
+function targetInRange(targetId)
     local players = ESX.Game.GetPlayersInArea(GetEntityCoords(PlayerPedId()), Config.GiveDistance)
     local me = PlayerId()
 

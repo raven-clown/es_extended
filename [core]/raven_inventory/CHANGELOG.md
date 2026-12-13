@@ -2,6 +2,20 @@
 
 All notable changes to raven_inventory. Versions follow [semantic versioning](https://semver.org).
 
+## [1.3.0] - 2026-12-13
+
+### Added
+
+- Expiry badge on item and weapon cards with the date in the tooltip, red near the end (from raven_expire)
+- Bound items show a lock and have no GIVE or DROP, and storages refuse them (es_extended item rules)
+- KEYS tab listing owned and rented vehicles from raven_garage, with give, rent out and details (owner, renter, end time, rental history). `Config.Keys`
+- `RavenStorage.storable` for storage rules
+
+### Changed
+
+- Blue accent to match the garage, red only for warnings
+- Cards redesigned: the count sits in a chip inside the card, the name bar is pinned to the bottom, filter icons turn blue when active
+
 ## [1.2.0] - 2026-12-13
 
 ### Added

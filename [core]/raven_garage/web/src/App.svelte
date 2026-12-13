@@ -1,9 +1,11 @@
 <script>
   import { onMount } from "svelte";
   import VehicleCard from "./components/VehicleCard.svelte";
+  import RentDialog from "./components/RentDialog.svelte";
+  import RentOffer from "./components/RentOffer.svelte";
   import { fetchNui, onNuiMessage, inGame } from "./lib/nui.js";
   import { sortVehicles, actionsFor, money } from "./lib/vehicles.js";
-  import { mockOpen, mockLocale } from "./lib/mock.js";
+  import { mockOpen, mockLocale, mockOffer } from "./lib/mock.js";
 
   let shown = $state(false);
   let kind = $state("garage");
@@ -21,6 +23,21 @@
   let pending = $state(null);
   let favorites = $state(new Set());
   let filter = $state("all");
+  let meta = $state({ warn: 86400, rent: null });
+  let offset = $state(0);
+  let clock = $state(Math.floor(Date.now() / 1000));
+  let renting = $state(null);
+  let offer = $state(null);
+  let offerT = $state(mockLocale);
+  let offerImages = $state({});
+  const now = $derived(clock + offset);
+
+  function setMeta(m) {
+    if (!m) return;
+    meta = m;
+    clock = Math.floor(Date.now() / 1000);
+    if (m.now) offset = m.now - clock;
+  }
   let frame = 0;
   let pendingTimer = 0;
 
@@ -37,7 +54,9 @@
   }
 
   function labelOf(a) {
-    return a.id === "send" ? t.send.replace("%s", String(a.target).toUpperCase()) : t[a.id];
+    if (a.id === "send") return t.send.replace("%s", String(a.target).toUpperCase());
+    if (a.id === "rent") return t.rent_out;
+    return t[a.id];
   }
 
   function priceOf(a) {
@@ -54,6 +73,7 @@
     clearTimeout(pendingTimer);
     menu = null;
     renaming = null;
+    renting = null;
     pending = null;
   }
 
@@ -66,6 +86,7 @@
     title = msg.data.title;
     vehicles = msg.data.vehicles || [];
     options = msg.data.options || {};
+    setMeta(msg.data.meta || msg.meta);
     favorites = new Set(Array.isArray(msg.favorites) ? msg.favorites : []);
     if (filter === "fav" && !vehicles.some((v) => favorites.has(v.plate))) filter = "all";
     shown = true;
@@ -87,9 +108,13 @@
 
   function run(v, a) {
     menu = null;
-    if (progress || pending || renaming) return;
+    if (progress || pending || renaming || renting) return;
     if (a.id === "rename") {
       renaming = v.plate;
+      return;
+    }
+    if (a.id === "rent") {
+      renting = v;
       return;
     }
     if (!delay || delay <= 0) return send(v.plate, a);
@@ -138,26 +163,53 @@
     if (a) send(v.plate, a, name);
   }
 
+  function sendRent(v, value) {
+    renting = null;
+    if (progress || pending) return;
+    const a = actionsFor(v, kind, options).find((x) => x.id === "rent");
+    if (a) send(v.plate, a, value);
+  }
+
+  function answer(accept) {
+    if (!offer) return;
+    fetchNui("rentAnswer", { id: offer.id, accept });
+    offer = null;
+  }
+
   onMount(() => {
     const off = onNuiMessage((msg) => {
       if (msg.action === "open") open(msg);
       else if (msg.action === "update") {
         vehicles = msg.vehicles || [];
         if (msg.options) options = msg.options;
+        setMeta(msg.meta);
         pending = null;
         menu = null;
       } else if (msg.action === "close") close(false);
+      else if (msg.action === "offer") {
+        offerT = msg.locale || offerT;
+        offerImages = msg.images || offerImages;
+        offer = msg.offer;
+      } else if (msg.action === "offerClosed" && offer?.id === msg.id) offer = null;
     });
     if (!inGame) {
       document.body.style.background = "radial-gradient(circle at 30% 20%, #4b5a6e, #1d232c)";
       open(mockOpen());
+      if (new URLSearchParams(location.search).has("offer")) offer = mockOffer;
     }
-    return off;
+    const tick = setInterval(() => (clock = Math.floor(Date.now() / 1000)), 15000);
+    return () => {
+      off();
+      clearInterval(tick);
+    };
   });
 
   function keydown(e) {
-    if (e.key !== "Escape" || !shown) return;
-    if (renaming) renaming = null;
+    if (e.key !== "Escape") return;
+    if (offer && !shown) return answer(false);
+    if (!shown) return;
+    if (renting) renting = null;
+    else if (renaming) renaming = null;
     else if (progress) cancelProgress();
     else if (menu) menu = null;
     else close();
@@ -199,6 +251,8 @@
           ready={actionsFor(v, kind, options).length > 0}
           progress={progress?.plate === v.plate ? progress : pending === v.plate ? { action: "wait", value: 1 } : null}
           renaming={renaming === v.plate}
+          {now}
+          warn={meta.warn || 86400}
           onmenu={openMenu}
           onquick={quick}
           onrename={rename}
@@ -222,8 +276,16 @@
     {#each menu.actions as a (a.id + (a.value ?? ""))}
       <div class="input-items" onclick={() => run(menu.v, a)}>
         <span>{labelOf(a)}</span>
-        {#if a.id !== "rename" || a.price > 0}<small>{priceOf(a)}</small>{/if}
+        {#if (a.id !== "rename" && a.id !== "rent") || a.price > 0}<small>{priceOf(a)}</small>{/if}
       </div>
     {/each}
   </div>
+{/if}
+
+{#if renting && shown}
+  <RentDialog v={renting} {t} rent={meta.rent} onsend={sendRent} oncancel={() => (renting = null)} />
+{/if}
+
+{#if offer}
+  <RentOffer {offer} t={offerT} images={offerImages} onanswer={answer} />
 {/if}

@@ -8,6 +8,9 @@
   import Hotbar from "./components/Hotbar.svelte";
   import ContextMenu from "./components/ContextMenu.svelte";
   import AmountDialog from "./components/AmountDialog.svelte";
+  import KeyCard from "./components/KeyCard.svelte";
+  import KeyMenu from "./components/KeyMenu.svelte";
+  import KeyDialog from "./components/KeyDialog.svelte";
 
   const timers = {};
   let pending = null;
@@ -27,6 +30,44 @@
   const primary = $derived(view(ui.items));
   const second = $derived(view(ui.sec));
 
+  const KEYS = "keys";
+  const showKeys = $derived(ui.keys !== null && !ui.secondary);
+  const filters = $derived(
+    showKeys ? [...ui.config.filters, { name: KEYS, label: ui.config.locale.keys, icon: "mdi:car-key" }] : ui.config.filters,
+  );
+  const onKeys = $derived(showKeys && ui.filter === KEYS);
+  const keyList = $derived.by(() => {
+    if (!ui.keys) return [];
+    const q = ui.search.trim().toLowerCase();
+    return ui.keys.list.filter(
+      (k) => !q || [k.plate, k.label, k.display].some((s) => String(s || "").toLowerCase().includes(q)),
+    );
+  });
+
+  $effect(() => {
+    if (ui.filter === KEYS && !showKeys) ui.filter = defaultFilter();
+  });
+
+  function openKeyMenu(e, k) {
+    ui.menu = null;
+    ui.keyMenu = { x: e.clientX, y: e.clientY, k };
+  }
+
+  function keyAction(id, k) {
+    ui.keyMenu = null;
+    if (id === "info") {
+      ui.keyDialog = { mode: "info", k, info: null };
+      fetchNui("keyAction", { action: "info", plate: k.plate });
+      return;
+    }
+    ui.keyDialog = { mode: id, k };
+  }
+
+  function sendKey(mode, k, value) {
+    ui.keyDialog = null;
+    fetchNui("keyAction", { action: mode, plate: k.plate, value });
+  }
+
   function action(name, item) {
     fetchNui("action", { action: name, item });
   }
@@ -42,6 +83,8 @@
     closing = true;
     ui.menu = null;
     ui.dialog = null;
+    ui.keyMenu = null;
+    ui.keyDialog = null;
     ui.drag = null;
     ui.visible = false;
     setTimeout(() => {
@@ -116,6 +159,32 @@
     image(d) {
       if (d.src) ui.images[d.name] = d.src;
       else delete ui.images[d.name];
+    },
+    expiry(d) {
+      ui.expiry = { offset: d.now ? Number(d.now) - Math.floor(Date.now() / 1000) : Number(d.offset) || 0, warn: Number(d.warn) || 86400, items: d.items || {}, weapon: d.weapon || {} };
+      ui.now = Math.floor(Date.now() / 1000);
+    },
+    bound(d) {
+      ui.bound = { items: d.data?.items || {}, weapon: d.data?.weapon || {} };
+    },
+    keys(d) {
+      const k = d.data || {};
+      ui.now = Math.floor(Date.now() / 1000);
+      ui.keys = {
+        list: Array.isArray(k.keys) ? k.keys : [],
+        offset: (Number(k.now) || ui.now) - ui.now,
+        images: k.images || {},
+        rent: k.rent || {},
+        transferFee: Number(k.transferFee) || 0,
+      };
+      if (ui.keyDialog) {
+        const fresh = ui.keys.list.find((x) => x.plate === ui.keyDialog.k.plate);
+        if (!fresh) ui.keyDialog = null;
+        else ui.keyDialog.k = fresh;
+      }
+    },
+    keyInfo(d) {
+      if (ui.keyDialog?.mode === "info" && ui.keyDialog.k.plate === d.data?.plate) ui.keyDialog.info = d.data;
     },
   };
 
@@ -231,18 +300,25 @@
   function keydown(e) {
     if (e.key !== "Escape" || !ui.shown) return;
     if (ui.menu) return (ui.menu = null);
+    if (ui.keyMenu) return (ui.keyMenu = null);
     if (ui.dialog) return (ui.dialog = null);
+    if (ui.keyDialog) return (ui.keyDialog = null);
     close();
   }
 
   function outside(e) {
     if (ui.menu && !e.target.closest(".context-menu")) ui.menu = null;
+    if (ui.keyMenu && !e.target.closest(".context-menu") && !e.target.closest(".key-card")) ui.keyMenu = null;
   }
 
   onMount(() => {
     const off = onNuiMessage((d) => handlers[d.action]?.(d));
     if (!inGame) mockMessages().forEach((m) => handlers[m.action]?.(m));
-    return off;
+    const clock = setInterval(() => (ui.now = Math.floor(Date.now() / 1000)), 15000);
+    return () => {
+      off();
+      clearInterval(clock);
+    };
   });
 </script>
 
@@ -267,7 +343,7 @@
             <div class="des"><span id="des-inventory">{ui.title}</span></div>
           </div>
           <div id="raven-filter" class="middle">
-            {#each ui.config.filters as f (f.name)}
+            {#each filters as f (f.name)}
               <div class="filter" class:active={ui.filter === f.name} role="button" tabindex="-1" onclick={() => (ui.filter = f.name)}>
                 {#if f.icon}<iconify-icon icon={f.icon}></iconify-icon>{/if}
                 <div class="fonted">{f.label}</div>
@@ -282,11 +358,21 @@
           </div>
         </div>
         <div id="raven-inventory-content">
-          <div class="raven-primary" data-drop="primary">
-            {#each primary as item (keyOf(item))}
-              <ItemCard {item} from="primary" onpick={pick} onmenu={openMenu} oncancel={cancelCountdown} />
-            {/each}
-          </div>
+          {#if onKeys}
+            <div class="raven-primary">
+              {#each keyList as k (k.plate)}
+                <KeyCard {k} onmenu={openKeyMenu} />
+              {:else}
+                <div class="keys-empty">{ui.config.locale.keys_empty}</div>
+              {/each}
+            </div>
+          {:else}
+            <div class="raven-primary" data-drop="primary">
+              {#each primary as item (keyOf(item))}
+                <ItemCard {item} from="primary" onpick={pick} onmenu={openMenu} oncancel={cancelCountdown} />
+              {/each}
+            </div>
+          {/if}
           {#if ui.secondary}
             <div class="raven-second" data-drop="second">
               {#each second as item (keyOf(item))}
@@ -302,6 +388,8 @@
 
 <ContextMenu onaction={menuAction} />
 <AmountDialog onconfirm={confirmDialog} />
+<KeyMenu onaction={keyAction} />
+<KeyDialog onsend={sendKey} onretry={(k) => keyAction("info", k)} onclose={() => (ui.keyDialog = null)} />
 
 {#if ui.drag}
   <div class="drag-ghost" style="left:{ui.drag.x}px;top:{ui.drag.y}px">
@@ -319,10 +407,18 @@
     transform: translate(-50%, -50%);
     border-radius: calc(12 * var(--px-to-vh));
     background: rgba(11, 12, 26, 0.75);
-    outline: calc(1 * var(--px-to-vh)) solid #fb0a0a60;
+    outline: calc(1 * var(--px-to-vh)) solid rgba(10, 175, 251, 0.45);
     display: flex;
     align-items: center;
     justify-content: center;
+  }
+  .keys-empty {
+    width: 100%;
+    padding-top: calc(40 * var(--px-to-vh));
+    text-align: center;
+    font-family: "Noto Sans Thai";
+    font-size: calc(11 * var(--px-to-vh));
+    color: rgba(255, 255, 255, 0.4);
   }
   .drag-ghost img {
     width: 80%;

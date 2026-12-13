@@ -4,6 +4,7 @@ local busy = Vehicles.busy
 local buckets = {}
 
 local garageLabels = {}
+GarageLabels = garageLabels
 local garagesByName = {}
 for _, g in ipairs(Config.Garages) do
     garageLabels[g.name] = g.label
@@ -140,9 +141,18 @@ local function percent(value, base)
     return math.max(0, math.min(100, math.floor((tonumber(value) or base) / base * 100)))
 end
 
-local function entryOf(row, def)
+local function entryOf(row, def, identifier)
     local p = row.props
+    local shell = Expiry.isShell(row)
+    local role = row.owner == identifier and "owner" or "renter"
+    local renting = row.renter ~= nil and row.rentUntil ~= nil
     return {
+        role = role,
+        expires = row.expires,
+        shell = shell or nil,
+        rentUntil = renting and row.rentUntil or nil,
+        other = renting and Rentals.nameOf(role == "owner" and row.renter or row.owner) or nil,
+        noRent = (row.locks or 0) & Vehicles.LOCK_RENT ~= 0 or nil,
         plate = row.plate,
         model = p.model,
         name = row.name,
@@ -161,7 +171,7 @@ local function listFor(xPlayer, s)
     local out, rows = {}, {}
     for _, row in pairs(Vehicles.list(xPlayer.identifier)) do
         if row.type == s.def.type then
-            out[#out + 1] = entryOf(row, s.kind == "garage" and s.def or nil)
+            out[#out + 1] = entryOf(row, s.kind == "garage" and s.def or nil, xPlayer.identifier)
             rows[#rows + 1] = { plate = row.plate, model = row.props.model, type = row.props.vtype }
         end
     end
@@ -205,14 +215,26 @@ local function optionsFor(xPlayer, s)
     if out.trunk and GetResourceState("raven_trunk") ~= "started" then
         out.trunk = nil
     end
+    if Config.Rent.enabled then
+        out.rent = 0
+    end
     return out
+end
+
+local function meta()
+    local r = Config.Rent
+    return {
+        now = os.time(),
+        warn = Config.Warn,
+        rent = { enabled = r.enabled, maxHours = r.maxHours, maxPrice = r.maxPrice, fee = r.fee, feePercent = r.feePercent },
+    }
 end
 
 local function push(playerId)
     local s = sessions[playerId]
     local xPlayer = s and ESX.GetPlayerFromId(playerId)
     if xPlayer then
-        TriggerClientEvent("raven_garage:update", playerId, listFor(xPlayer, s), optionsFor(xPlayer, s))
+        TriggerClientEvent("raven_garage:update", playerId, listFor(xPlayer, s), optionsFor(xPlayer, s), meta())
     end
 end
 
@@ -253,6 +275,7 @@ RegisterNetEvent("raven_garage:open", function(kind, index, pointIndex)
         title = def.label,
         vehicles = listFor(xPlayer, s),
         options = optionsFor(xPlayer, s),
+        meta = meta(),
     })
 end)
 
@@ -409,7 +432,9 @@ function garageActions.trunk(playerId, xPlayer, s, row, opts)
     if not row.stored or row.parking ~= s.def.name then
         return notify(playerId, L.not_here)
     end
-    if not charge(xPlayer, opts.trunk, "Garage trunk") then
+    local shell = Expiry.isShell(row)
+    local price = shell and 0 or opts.trunk
+    if not charge(xPlayer, price, "Garage trunk") then
         return
     end
     close(playerId, true)
@@ -418,10 +443,30 @@ function garageActions.trunk(playerId, xPlayer, s, row, opts)
         type = row.props.vtype,
         coords = s.coords,
         radius = s.radius + Config.DistanceSlack + 3.0,
+        takeOnly = shell,
     })
     if not opened then
-        refund(xPlayer, opts.trunk, "Refund: garage trunk")
+        refund(xPlayer, price, "Refund: garage trunk")
     end
+end
+
+function garageActions.rent(playerId, xPlayer, s, row, opts, value)
+    Rentals.offer(playerId, xPlayer, s.def.name, row, value)
+end
+
+local RENTER_ACTIONS <const> = { spawn = true, repair = true, refuel = true, retrieve = true, retrieve_repair = true, send = true }
+
+local function refusal(row, role, action)
+    if Expiry.isShell(row) then
+        return action ~= "trunk" and L.expired_cannot or nil
+    end
+    if role == "owner" and row.renter then
+        return L.rented_out:format(ExpireDate(row.rentUntil or os.time()))
+    end
+    if role == "renter" and not RENTER_ACTIONS[action] then
+        return L.renter_cannot
+    end
+    return nil
 end
 
 local function retrieve(playerId, xPlayer, s, row, opts, withRepair)
@@ -541,17 +586,22 @@ RegisterNetEvent("raven_garage:action", function(action, plate, value)
         return notify(playerId, L.no_access)
     end
 
-    local row = Vehicles.mine(xPlayer.identifier, plate)
+    local row, role = Vehicles.mine(xPlayer.identifier, plate)
     if not row or row.type ~= s.def.type then
         return notify(playerId, L.not_owner)
     end
     if busy[plate] then
         return
     end
+    local refused = refusal(row, role, action)
+    if refused then
+        return notify(playerId, refused)
+    end
 
     local opts = optionsFor(xPlayer, s)
     local handler
-    if opts[action] ~= nil then
+    local shellTrunk = action == "trunk" and s.kind == "garage" and Expiry.isShell(row) and GetResourceState("raven_trunk") == "started"
+    if opts[action] ~= nil or shellTrunk then
         handler = (s.kind == "pound" and poundActions or garageActions)[action]
     end
     if not handler then
@@ -635,7 +685,13 @@ RegisterNetEvent("raven_garage:store", function(index, netId, condition)
     end
 
     local plate = Vehicles.plate(GetVehicleNumberPlateText(entity))
-    local row = plate and Vehicles.mine(xPlayer.identifier, plate)
+    local row, role
+    if plate then
+        row, role = Vehicles.mine(xPlayer.identifier, plate)
+    end
+    if row and role == "owner" and row.renter then
+        return notify(playerId, L.rented_out:format(ExpireDate(row.rentUntil or os.time())))
+    end
 
     local function leave()
         DeleteEntity(entity)

@@ -1,0 +1,15 @@
+Config.Locale = {
+    received_item = "Received %s, expires %s",
+    extended_item = "%s extended, now expires %s",
+    received_weapon = "Received %s, expires %s",
+    received_vehicle = "Received %s, parked at the garage, expires %s",
+    expired_item = "%sx %s expired",
+    expired_weapon = "%s expired",
+    box_failed = "You cannot open this right now, make room and try again",
+    box_unknown = "This box has nothing set up",
+    usage_give = "Usage: expiregive <id> <item|weapon> <name> <count> <30m|3h|7d>",
+    gave = "Gave %s to %s",
+    give_failed = "Could not give that",
+    none = "Nothing that expires",
+    left = "left",
+}

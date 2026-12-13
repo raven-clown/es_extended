@@ -8,6 +8,7 @@ Config.Locale = {
     player_full = "You cannot carry that much",
     has_weapon = "You already carry this weapon",
     not_allowed = "This cannot go in or out of this vault",
+    bound = "This is bound to you and cannot be stored here",
     unavailable = "The vault is not available right now, try again",
     busy = "Someone else is using this vault",
 }

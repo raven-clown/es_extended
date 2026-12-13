@@ -16,6 +16,11 @@ Garages, an impound lot and police impound for this es_extended core, on the sta
 - Vehicles spawn on the server through OneSync, with the first free spot and a few seconds of ghost mode
 - Owners are kept in memory while they are online, so opening a garage does not query the database
 - Players can name their vehicles
+- Timed vehicles: the card shows the end date and time left, red near the end. When the time runs out the vehicle stays where it was parked as a shell that cannot be taken out; its trunk can still be emptied and the vehicle is removed when it is empty (`Config.ExpiredTrunk`)
+- Player rentals: an owner rents a parked vehicle to a nearby player for a number of hours and a price. The renter can use it like their own, the owner cannot touch it until it comes back, and it returns to its garage when the time is up. The renter can hand the rest of the time to someone else (`Config.Transfer.passRental`)
+- Rental history per vehicle: who rented it, for how long, at what price and how it ended. The owner sees every rental, a renter sees their own and the owner's name
+- Car keys in the raven_inventory KEYS tab: give a vehicle away, rent it out and see its details without going to a garage
+- Block renting or giving by model (`Config.Rent.blacklist`, `Config.Transfer.blacklist`) or for one vehicle (`setLocks`)
 
 ## Requirements
 
@@ -38,7 +43,7 @@ Garages, an impound lot and police impound for this es_extended core, on the sta
 
 3. Put vehicle pictures in `html/img/vehicles/<display name>.png`, or point `Config.Images.path` at a folder in another resource. Pictures are not included. Missing pictures show `html/img/vehicle.svg`.
 
-On start a `name` column is added to `owned_vehicles` if it is missing. Nothing else in the table changes.
+On start the columns `name`, `expires_at`, `renter`, `rent_until`, `rent_garage` and `locks` are added to `owned_vehicles` if they are missing, and the `raven_garage_rentals` history table is created. Nothing else in the table changes.
 
 ### Moving from the old raven_garage
 
@@ -50,7 +55,7 @@ Trunks moved to [raven_trunk](../raven_trunk/README.md). Capacity per model now 
 
 | File | What it sets |
 | --- | --- |
-| `config.general.lua` | Key, pictures, payment account, ghost time, free pound reasons, police impound, log name |
+| `config.general.lua` | Key, pictures, payment account, ghost time, free pound reasons, police impound, expiry (`ExpirySweep`, `Warn`, `ExpiredTrunk`, `DefaultGarage`), rentals (`Rent`), giving (`Transfer`), log name |
 | `garages/*.lua` | `AddGarage({...})`: name, type, jobs, options and prices, points, spawn spots, marker, blip |
 | `pounds/*.lua` | `AddPound({...})`: collect price, repair price, garages it can send to, discount item, points, spawn spots |
 | `stores/*.lua` | `AddStore({...})`: garage, type, zone, auto store, unowned vehicles, trunk link, exit spot |
@@ -82,9 +87,14 @@ Server:
 
 | Export | Use |
 | --- | --- |
-| `addVehicle(owner, plate, props, type, garage)` | Give a vehicle to a player. `props` can be a full property table or just a model. Without a garage the vehicle starts in the pound |
+| `addVehicle(owner, plate, props, type, garage, opts)` | Give a vehicle to a player. `props` can be a full property table or just a model. Without a garage the vehicle starts in the pound. `opts.expires` (unix time) makes it a timed vehicle, `opts.locks = { give = true, rent = true }` blocks giving or renting |
 | `removeVehicle(plate)` | Delete a vehicle |
-| `changeOwner(plate, newOwner)` | Give a vehicle to someone else |
+| `changeOwner(plate, newOwner, expectedOwner?)` | Give a vehicle to someone else. Refused for timed and rented vehicles, while the car is busy, or when `expectedOwner` is given and no longer owns it |
+| `setLocks(plate, { give, rent })`, `getLocks(plate)` | Block giving or renting one vehicle |
+| `expiryOf(plate)`, `setExpiry(plate, unix)` | Read or change a vehicle's end time (nil to make it permanent) |
+| `isLocked(plate)` | True while the vehicle is rented out |
+| `endRental(plate)` | End a rental now and send the vehicle back |
+| `newPlate(prefix)` | A free plate |
 | `changeVehicleAll(oldOwner, newOwner)` | Move every vehicle from one identifier to another |
 | `setProps(plate, props)` | Save new vehicle properties (after a tuning shop) |
 | `setGarage(plate, garage)` | Park a vehicle in a garage |
@@ -98,6 +108,10 @@ Server:
 Old export names still work: `AddVehicle(owner, plate, type, garage, model)`, `getOwner(identifier, plate)` and `GarageFlushAllNow()`. The old trunk exports `getVip` and `action` are gone; use raven_trunk's `link` and `store`.
 
 The event `raven_garage:changed` is sent to an owner's client when their vehicles change.
+
+Server events for other resources: `raven_garage:rentStarted(plate, owner, renter, untilUnix)`, `raven_garage:rentEnded(plate, owner, renter)`, `raven_garage:rentPassed(plate, owner, from, to)`, `raven_garage:given(plate, from, to)` and `raven_garage:expired(plate, owner)`.
+
+Admin command `/rentend <id>` ends every rental the player holds as a renter (`Config.Rent.endCommand`).
 
 ## Security
 

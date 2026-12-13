@@ -15,6 +15,9 @@ It is a UI layer. Every give, drop and use goes through the core's own server ev
 - Admin search from any distance with `/inv <id>`
 - Container API so other resources (trunks, stashes, lockers) can show their own items next to the player's
 - Item pictures from any folder or resource, with a fallback picture
+- Expiry badge with time left on timed items and weapons, red near the end (raven_expire)
+- Bound items from the core's item rules show a lock, have no give or drop, and cannot go into storages that refuse them
+- KEYS tab with every vehicle the player owns or rents (raven_garage): give a vehicle, rent it out, see the owner, renter, end time and rental history (`Config.Keys`)
 
 ## Requirements
 
@@ -41,7 +44,7 @@ Settings live in `config/`, one file per topic. Every setting has a comment abov
 
 | File | What it sets |
 | --- | --- |
-| `config.general.lua` | Open key and command, hotbar, picture folder, give distance |
+| `config.general.lua` | Open key and command, hotbar, picture folder, give distance, vehicle keys tab |
 | `config.filters.lua` | Filter tabs with their icons, sort order |
 | `config.items.lua` | Item categories, which buttons items get, drop countdowns, items that close the UI on use |
 | `config.accounts.lua` | Hidden accounts (bank by default), account buttons |

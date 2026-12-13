@@ -161,6 +161,11 @@ function RavenStorage.block(rules)
     }
 end
 
+function RavenStorage.storable(kind, name, personal)
+    local ok, allowed = pcall(exports.es_extended.itemAllowed, exports.es_extended, kind == "weapon" and "weapon" or "item", name, "store", personal == true)
+    return not ok or allowed ~= false
+end
+
 function RavenStorage.log(name, title, message)
     pcall(ESX.DiscordLog, name, title, "default", message)
 end
@@ -566,6 +571,9 @@ function Store:move(xPlayer, id, act, kind, name, amount, rules, reason)
     end
     if (act == "put" and rules.canPut == false) or (act == "take" and rules.canTake == false) then
         return false, "not_allowed"
+    end
+    if act == "put" and kind ~= "accounts" and not rules.admin and not RavenStorage.storable(kind, name, rules.personal) then
+        return false, "bound"
     end
 
     local data = self:load(id)

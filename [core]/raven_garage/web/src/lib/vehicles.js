@@ -28,6 +28,13 @@ export function actionsFor(v, kind, options) {
     if (price != null) out.push({ id, price, value, target });
   };
 
+  const renter = v.role === "renter";
+  if (v.shell) {
+    if (kind === "garage" && v.state === "here" && v.trunk) add("trunk", 0);
+    return out;
+  }
+  if (!renter && v.rentUntil) return out;
+
   if (kind === "pound") {
     if (v.state !== "out" && v.state !== "impounded") return out;
     const retrieve = options.retrieve == null ? null : v.free ? 0 : options.retrieve;
@@ -42,13 +49,39 @@ export function actionsFor(v, kind, options) {
     add("spawn", options.spawn);
     add("refuel", options.refuel);
     add("repair", options.repair);
+    if (renter) return out;
     if (v.trunk) add("trunk", options.trunk);
     add("rename", options.rename);
+    if (!v.expires && !v.noRent) add("rent", options.rent);
   } else if (v.state === "elsewhere" && options.spawn != null && options.transfer != null) {
     add("spawn", options.spawn + options.transfer);
-    add("rename", options.rename);
+    if (!renter) add("rename", options.rename);
   }
   return out;
+}
+
+export function timeLeft(sec, t) {
+  if (sec < 60) return t.under_minute;
+  const d = Math.floor(sec / 86400), h = Math.floor((sec % 86400) / 3600), m = Math.floor((sec % 3600) / 60);
+  if (d > 0) return t.days.replace("%d", d).replace("%d", h);
+  if (h > 0) return t.hours.replace("%d", h).replace("%d", m);
+  return t.minutes.replace("%d", m);
+}
+
+export function formatDate(unix) {
+  const d = new Date(unix * 1000);
+  const p = (n) => String(n).padStart(2, "0");
+  return `${p(d.getDate())}/${p(d.getMonth() + 1)}/${d.getFullYear()} ${p(d.getHours())}:${p(d.getMinutes())}`;
+}
+
+export function badgeOf(v, t, now, warn) {
+  if (v.shell) return { kind: "expired", text: t.expired, sub: t.expired_hint, soon: true };
+  const at = v.rentUntil || v.expires;
+  if (!at) return null;
+  const left = Math.max(0, at - now);
+  let label = v.rentUntil ? (v.role === "renter" ? t.rented : t.rented_out) : t.expires;
+  if (v.rentUntil && v.other) label = (v.role === "renter" ? t.rented_from : t.rented_to).replace("%s", v.other);
+  return { kind: v.rentUntil ? "rent" : "expires", text: label, sub: `${formatDate(at)} · ${timeLeft(left, t)}`, soon: left < warn };
 }
 
 export function sortVehicles(list, kind, options, favorites) {

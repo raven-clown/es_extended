@@ -65,5 +65,49 @@ Config.SpawnTypes = {
     heli = "heli",
 }
 
+--@ Vehicles with an end date (event or reward vehicles, see addVehicle) and rentals are checked this often (ms)
+Config.ExpirySweep = 30000
+
+--@ Seconds before an end date when garage cards turn red
+Config.Warn = 86400
+
+--@ What happens when a vehicle with an end date expires
+--@ "shell":  it stays in the garage it was last parked in but cannot be taken out. The owner can only
+--@           empty its trunk from the garage menu; once the trunk is empty the vehicle is deleted
+--@ "vault":  the trunk goes into the owner's personal vault (raven_vault), what does not fit stays in the shell
+--@ "delete": the vehicle and its trunk are deleted at once
+--@ A vehicle with an empty trunk is always deleted at once
+Config.ExpiredTrunk = "shell"
+
+--@ Garage used for expired shells and rental returns when a vehicle has no last garage
+Config.DefaultGarage = "main"
+
+--@ Player to player rentals. The owner keeps the vehicle; the renter can use it until the time runs out.
+--@ fee and feePercent are paid by the owner when the renter accepts (fee + price * feePercent / 100).
+--@ The renter pays price to the owner. Models in blacklist cannot be rented out
+Config.Rent = {
+    enabled = true,
+    account = "bank",
+    fee = 15000,
+    feePercent = 0,
+    maxHours = 168,
+    maxPrice = 10000000,
+    distance = 10.0,
+    timeout = 30,
+    blacklist = {},
+    endCommand = "rentend",
+}
+
+--@ Giving a vehicle to another player from its key in the inventory. The giver pays fee (Config.Account).
+--@ Models in blacklist cannot be given. A single vehicle can also be locked with exports.raven_garage:setLocks(plate, { give = true, rent = true })
+--@ passRental lets a renter hand a rented vehicle to someone else for the rest of the time; it still goes back to the owner at the end
+Config.Transfer = {
+    enabled = true,
+    fee = 0,
+    distance = 5.0,
+    blacklist = {},
+    passRental = true,
+}
+
 --@ Log garage actions to the es_extended Discord log under this name (see Config.DiscordLogs in the core)
 Config.LogName = "Garage"

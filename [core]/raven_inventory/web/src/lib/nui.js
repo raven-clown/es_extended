@@ -2,7 +2,13 @@ export const inGame = typeof window.GetParentResourceName === "function";
 const resource = inGame ? window.GetParentResourceName() : "raven_inventory";
 
 export async function fetchNui(name, body = {}) {
-  if (!inGame) return { ok: true };
+  if (!inGame) {
+    if (name === "keyAction" && body.action === "info") {
+      const { mockKeyInfo } = await import("./mock.js");
+      setTimeout(() => window.postMessage({ action: "keyInfo", data: mockKeyInfo(body.plate) }, "*"), 150);
+    }
+    return { ok: true };
+  }
   try {
     const res = await fetch(`https://${resource}/${name}`, {
       method: "POST",

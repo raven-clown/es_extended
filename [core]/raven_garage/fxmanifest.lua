@@ -5,7 +5,7 @@ lua54 "yes"
 name "raven_garage"
 description "Garages, pounds and store points for es_extended owned_vehicles"
 author "Ekdanai Kummee"
-version "2.1.0"
+version "2.2.0"
 
 dependencies {
     "es_extended",
@@ -31,7 +31,12 @@ server_scripts {
     "@oxmysql/lib/MySQL.lua",
     "config/functions/config.functions.server.lua",
     "server/vehicles.lua",
+    "server/vault_route.lua",
+    "server/rent_rules.lua",
+    "server/expiry.lua",
+    "server/rentals.lua",
     "server/main.lua",
+    "server/keys.lua",
 }
 
 ui_page "html/index.html"

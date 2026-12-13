@@ -1,6 +1,6 @@
 <script>
   import { ui } from "../lib/state.svelte.js";
-  import { actionAllowed, keyOf } from "../lib/items.js";
+  import { actionAllowed, keyOf, boundOf } from "../lib/items.js";
 
   let { onaction } = $props();
 
@@ -9,10 +9,11 @@
     if (!item) return [];
     const t = ui.config.locale;
     const fav = ui.favorites.includes(keyOf(item));
+    const bound = boundOf(ui.bound, item);
     return [
       { id: "use", label: t.use, ok: actionAllowed(ui.config, "use", item) },
-      { id: "give", label: t.give, ok: actionAllowed(ui.config, "give", item) },
-      { id: "drop", label: t.drop, ok: actionAllowed(ui.config, "drop", item) },
+      { id: "give", label: t.give, ok: actionAllowed(ui.config, "give", item) && (!bound || bound.give) },
+      { id: "drop", label: t.drop, ok: actionAllowed(ui.config, "drop", item) && (!bound || bound.drop) },
       { id: "favorite", label: fav ? t.unfavorite : t.favorite, ok: true },
     ].filter((b) => b.ok);
   });

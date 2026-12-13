@@ -24,6 +24,8 @@ return {
     ["threw_standard"] = "Discarded %sx %s",
     ["threw_account"] = "Discarded %s (%s)",
     ["threw_weapon"] = "Discarded %s",
+    ["bound_give"] = "%s is bound to you and cannot be given away",
+    ["bound_drop"] = "%s is bound to you and cannot be dropped",
 
     ["weaponskin_noweapon"] = "Hold a weapon that has skins first",
     ["weaponskin_none"] = "You own no skins for %s",

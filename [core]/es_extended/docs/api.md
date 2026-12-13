@@ -37,6 +37,9 @@ Server side, called as `exports.es_extended:name(...)`.
 | `setPlayerOutfit` / `removePlayerOutfit` / `hasPlayerOutfit` / `clearPlayerOutfits` | `playerId, name, data?` | Temporary clothes on top of the skin |
 | `wearOutfit` / `takeOffOutfit` / `canWearOutfit` / `getWornOutfits` / `getWearableOutfits` | `playerId, name?` | Ready-made outfits from `Config.Skin.Outfits` |
 | `RunStaticPlayerMethod` | `playerId, method, ...` | Call an xPlayer method from another resource |
+| `setItemRules` | `kind, name, { give?, drop?, store? }` | `kind` is `item` or `weapon`, `store` is `none`, `personal` or `any`. `nil` clears the rule. Shared to clients in `GlobalState["esx:itemRules"]` |
+| `getItemRules` | `kind, name` | The rule or nil |
+| `itemAllowed` | `kind, name, action, personal?` | `action` is `give`, `drop` or `store`. Giving and dropping in the core check this |
 
 Client side: `getDimension`, `getStatus`, `getStatuses`, `getSkin`, `getSavedSkin`, `openSkinEditor`, `requestSkinSession`, `submitSkin`, `previewSkin`, `resetSkin`, `closeSkinSession`, `isSkinSessionOpen`, `GetItemInfo`.
 
@@ -48,6 +51,7 @@ Client side: `getDimension`, `getStatus`, `getStatuses`, `getSkin`, `getSavedSki
 | `ESX.DiscordLog(name, title, color, message)` | Queued and batched per webhook, see `config/server/logs.lua` |
 | `ESX.DiscordLogFields(name, title, color, fields)` | Same, with embed fields |
 | `ESX.SetAntiCheatExempt`, `ESX.AuthorizeEntity` | Same as the exports |
+| `ESX.SetItemRules`, `ESX.GetItemRules`, `ESX.ItemAllowed` | Same as the exports |
 | `ESX.GetDimension`, `ESX.SetDimension`, `ESX.CanEnterDimension`, `ESX.GetDimensions`, `ESX.GetAvailableDimensions`, `ESX.GetDimensionCount`, `ESX.GetDimensionPlayers` | Same as the exports |
 
 ## New xPlayer methods

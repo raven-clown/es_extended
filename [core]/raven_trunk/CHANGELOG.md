@@ -2,6 +2,19 @@
 
 All notable changes to raven_trunk. Versions follow [semantic versioning](https://semver.org).
 
+## [1.2.0] - 2026-12-13
+
+### Added
+
+- `takeAll` and `isEmpty` exports
+- `openRemote` option `takeOnly` (used for expired vehicles)
+- Server event `raven_trunk:moved(playerId, plate, act, kind, name, count)` after every move
+
+### Changed
+
+- Bound items cannot be put in a trunk
+- A rented vehicle's trunk cannot be opened by its owner (`raven_garage:isLocked`)
+
 ## [1.1.0] - 2026-12-13
 
 ### Added

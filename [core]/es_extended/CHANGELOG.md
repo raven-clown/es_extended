@@ -2,6 +2,13 @@
 
 All notable changes to this core. Versions follow [semantic versioning](https://semver.org).
 
+## [2.3.0] - 2026-12-13
+
+### Added
+
+- Item rules: per item or weapon, whether it may be given or dropped and where it may be stored (`none`, `personal` or `any`). Set with `ESX.SetItemRules` or `exports.es_extended:setItemRules`, read with `getItemRules` and `itemAllowed`, shared to clients in `GlobalState["esx:itemRules"]`
+- Giving and dropping in the core check the rules
+
 ## [2.2.1] - 2026-12-13
 
 ### Fixed

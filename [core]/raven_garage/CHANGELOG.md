@@ -2,6 +2,30 @@
 
 All notable changes to raven_garage. Versions follow [semantic versioning](https://semver.org).
 
+## [2.2.0] - 2026-12-13
+
+### Added
+
+- Timed vehicles (`expires_at`): end date and time left on the card, red near the end. An expired vehicle becomes a shell in its last garage whose trunk can only be emptied, and it is removed once empty. `Config.ExpiredTrunk` can move the trunk to the personal vault or delete at once instead
+- Player rentals: offer a parked vehicle to a nearby player for hours and a price, the renter accepts in a popup, money and fee are taken on accept, and the vehicle comes back to its garage at the end. Owners cannot use a rented vehicle, renters get spawn, repair, refuel, pound and send
+- Rental history in `raven_garage_rentals`, shown to the owner (every rental) and the renter (their own)
+- Rented cards say who the vehicle is rented to or from
+- Car keys in the raven_inventory KEYS tab: give, rent out and details
+- Giving a vehicle (`Config.Transfer`) with a fee, a model blacklist, and a renter handing the rest of a rental to someone else
+- Per vehicle locks for giving and renting (`locks` column, `setLocks` and `getLocks` exports)
+- Exports `expiryOf`, `setExpiry`, `isLocked`, `endRental`, `newPlate`, and `opts` on `addVehicle`
+- Admin command `/rentend`
+- Server events `rentStarted`, `rentEnded`, `rentPassed`, `given`, `expired`
+
+### Changed
+
+- `changeOwner` refuses timed and rented vehicles
+- `removeVehicle` also clears rentals and timers and tells both players
+
+### Fixed
+
+- Saving a field as empty writes NULL instead of skipping it
+
 ## [2.1.0] - 2026-12-13
 
 ### Added

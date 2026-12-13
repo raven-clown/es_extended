@@ -320,6 +320,12 @@ RegisterNetEvent("raven_inventory:searchAction", function(act, kind, name, amoun
     end
 
     local confiscate = act == "take" and s.confiscate
+    local bound = kind ~= "accounts" and not exports.es_extended:itemAllowed(kind == "weapon" and "weapon" or "item", name, "give")
+
+    if bound and not s.admin and not confiscate then
+        return notify(searcher, "bound")
+    end
+
     local ok, extra
 
     if kind == "items" then
@@ -347,13 +353,14 @@ RegisterNetEvent("raven_inventory:searchAction", function(act, kind, name, amoun
     Config.Hooks.OnSearchMove(searcher, s.target, act, kind, name, amount)
     TriggerClientEvent("raven_inventory:searchUpdate", searcher, snapshot(xTarget))
 
-    log("Search move", ("%s [%d] %s %s x%d %s %s [%d]%s"):format(
+    log("Search move", ("%s [%d] %s %s x%d %s %s [%d]%s%s"):format(
         xPlayer.getName(), searcher,
         act == "take" and (confiscate and "confiscated" or "took") or "put",
         name, amount,
         act == "take" and "from" or "on",
         xTarget.getName(), s.target,
-        s.admin and " (admin)" or ""
+        s.admin and " (admin)" or "",
+        bound and " [bound]" or ""
     ))
 end)
 

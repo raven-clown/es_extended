@@ -61,12 +61,14 @@ Server:
 
 | Export | Use |
 | --- | --- |
-| `openRemote(playerId, plate, { model, type, coords, radius })` | Open a trunk without standing at the vehicle. The player must stay within `radius` of `coords` |
+| `openRemote(playerId, plate, { model, type, coords, radius, takeOnly })` | Open a trunk without standing at the vehicle. The player must stay within `radius` of `coords`. `takeOnly` lets them take but not put |
+| `takeAll(plate)` | Empty a trunk and return what was in it (closes it for anyone looking) |
+| `isEmpty(plate)` | True when the trunk holds nothing |
 | `close(playerId)` | Close it |
 | `getTrunk(plate)` | Copy of `{ items, accounts, weapons }` |
 | `addItem(plate, kind, name, amount, extra)` | Add to a trunk. kind is `items`, `accounts` or `weapon` |
 | `removeItem(plate, kind, name, amount)` | Remove from a trunk. Returns false when there is not enough |
-| `wipe(plate)` | Empty a trunk |
+| `wipe(plate)` | Empty a trunk and close anyone who has it open |
 | `movePlate(oldPlate, newPlate)` | Move a trunk after a plate change |
 | `forgetOwner(plate)` | Drop the cached owner after a sale or transfer |
 | `link(playerId, plate, model, type)` | Link a player to a vehicle's trunk |
@@ -76,6 +78,8 @@ Server:
 | `flush()` | Write changed trunks now |
 
 `TrunkFlushAllNow()` is kept as another name for `flush()`.
+
+After every move the server event `raven_trunk:moved(playerId, plate, act, kind, name, count)` fires.
 
 ### Linked trunk
 

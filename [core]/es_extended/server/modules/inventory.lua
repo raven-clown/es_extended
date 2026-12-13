@@ -120,6 +120,10 @@ RegisterNetEvent("esx:giveInventoryItem", function(target, itemType, itemName, i
             return sourceXPlayer.showNotification(TranslateCap("imp_invalid_quantity"))
         end
 
+        if not ESX.ItemAllowed("item", itemName, "give") then
+            return sourceXPlayer.showNotification(TranslateCap("bound_give", owned.label))
+        end
+
         if not targetXPlayer.canCarryItem(itemName, count) then
             return sourceXPlayer.showNotification(TranslateCap("ex_inv_lim", targetXPlayer.name))
         end
@@ -166,6 +170,10 @@ RegisterNetEvent("esx:giveInventoryItem", function(target, itemType, itemName, i
 
         local label = weapon.label
 
+        if not ESX.ItemAllowed("weapon", itemName, "give") then
+            return sourceXPlayer.showNotification(TranslateCap("bound_give", label))
+        end
+
         if targetXPlayer.hasWeapon(itemName) then
             return sourceXPlayer.showNotification(TranslateCap("gave_weapon_hasalready", targetXPlayer.name, label))
         end
@@ -195,6 +203,10 @@ RegisterNetEvent("esx:giveInventoryItem", function(target, itemType, itemName, i
 
         if not count or not sourceWeapon or not targetWeapon or sourceWeapon.ammo < count then
             return sourceXPlayer.showNotification(TranslateCap("imp_invalid_quantity"))
+        end
+
+        if not ESX.ItemAllowed("weapon", itemName, "give") then
+            return sourceXPlayer.showNotification(TranslateCap("bound_give", sourceWeapon.label))
         end
 
         local _, weaponConfig = ESX.GetWeapon(itemName)
@@ -233,6 +245,10 @@ RegisterNetEvent("esx:removeInventoryItem", function(itemType, itemName, itemCou
 
         local label = owned.label
 
+        if not ESX.ItemAllowed("item", itemName, "drop") then
+            return xPlayer.showNotification(TranslateCap("bound_drop", label))
+        end
+
         if xPlayer.removeInventoryItem(itemName, count) then
             xPlayer.showNotification(TranslateCap("threw_standard", count, label))
             TriggerEvent("esx:onDiscardInventoryItem", playerId, itemType, itemName, count)
@@ -262,6 +278,10 @@ RegisterNetEvent("esx:removeInventoryItem", function(itemType, itemName, itemCou
         end
 
         local label, ammo = weapon.label, weapon.ammo
+
+        if not ESX.ItemAllowed("weapon", itemName, "drop") then
+            return xPlayer.showNotification(TranslateCap("bound_drop", label))
+        end
 
         xPlayer.removeWeapon(itemName)
         xPlayer.showNotification(TranslateCap("threw_weapon", label))

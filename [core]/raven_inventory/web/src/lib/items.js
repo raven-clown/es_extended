@@ -68,6 +68,37 @@ export function matchesFilter(item, filter) {
   return !filter || filter === "all" || item.category === filter;
 }
 
+const group = (item) => (item.type === "weapon" ? "weapon" : item.type === "accounts" ? null : "items");
+
+export function expiryOf(expiry, item) {
+  const g = group(item);
+  if (!g) return null;
+  const name = g === "weapon" ? String(item.name).toUpperCase() : item.name;
+  const at = expiry[g]?.[name];
+  return typeof at === "number" ? at : null;
+}
+
+export function boundOf(bound, item) {
+  const g = group(item);
+  if (!g) return null;
+  const name = g === "weapon" ? String(item.name).toUpperCase() : item.name;
+  return bound[g]?.[name] || null;
+}
+
+export function timeLeft(sec) {
+  if (sec < 60) return "<1m";
+  const d = Math.floor(sec / 86400), h = Math.floor((sec % 86400) / 3600), m = Math.floor((sec % 3600) / 60);
+  if (d > 0) return `${d}d ${h}h`;
+  if (h > 0) return `${h}h ${m}m`;
+  return `${m}m`;
+}
+
+export function formatDate(unix) {
+  const t = new Date(unix * 1000);
+  const p = (n) => String(n).padStart(2, "0");
+  return `${p(t.getDate())}/${p(t.getMonth() + 1)}/${t.getFullYear()} ${p(t.getHours())}:${p(t.getMinutes())}`;
+}
+
 export function formatTime(sec) {
   const m = String(Math.floor(sec / 60)).padStart(2, "0");
   const s = String(sec % 60).padStart(2, "0");

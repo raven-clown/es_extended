@@ -28,3 +28,9 @@ Config.ImageExtension = {
 
 --@ Longest distance to the target player when giving from the UI, meters. The core checks its own Config.DistanceGive
 Config.GiveDistance = 3.0
+
+--@ Vehicle keys tab: lists owned and rented vehicles from the garage resource, give, rent out and see rental history from the inventory
+Config.Keys = {
+    enabled = true,
+    resource = "raven_garage",
+}

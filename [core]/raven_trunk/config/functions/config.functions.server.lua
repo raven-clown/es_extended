@@ -18,8 +18,13 @@ Config.Hooks.IsReal = function(entity, plate)
     return true
 end
 
---@ Last check before a trunk opens. Return false to refuse
+--@ Last check before a trunk opens. Return false to refuse.
+--@ The default keeps rented vehicles closed to everyone but admins
 Config.Hooks.CanOpen = function(playerId, plate, owner)
+    if GetResourceState("raven_garage") == "started" and exports.raven_garage:isLocked(plate) then
+        local xPlayer = exports.es_extended:getSharedObject().GetPlayerFromId(playerId)
+        return xPlayer ~= nil and xPlayer.isAdmin()
+    end
     return true
 end
 

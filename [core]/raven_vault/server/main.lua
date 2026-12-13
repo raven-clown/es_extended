@@ -16,12 +16,14 @@ local OPEN_RULES = RavenStorage.rules({
     weapons = { type = "blacklist", list = {} },
     accounts = { type = "whitelist", list = { "money", "black_money" } },
 })
+OPEN_RULES.admin = true
 
 for key, cfg in pairs(Config.Vaults) do
     local rules = RavenStorage.rules(cfg.rules)
     rules.capacity = cfg.capacity
     rules.mode = cfg.mode or Config.Mode
     rules.slots = cfg.slots
+    rules.personal = not cfg.shared
 
     local noTake = setmetatable({ canTake = false }, { __index = rules })
     local items = cfg.item
@@ -311,6 +313,38 @@ end)
 exports("personalId", function(identifier, key)
     local v = vaults[key or "personal"]
     return ((v and v.cfg.id) or "player") .. ":" .. tostring(identifier)
+end)
+
+exports("personalIds", function(identifier)
+    local ids, seen = {}, {}
+    for _, v in pairs(vaults) do
+        local id = (v.cfg.id or "player") .. ":" .. tostring(identifier)
+        if not v.cfg.shared and not seen[id] then
+            seen[id] = true
+            ids[#ids + 1] = id
+        end
+    end
+    table.sort(ids)
+    return ids
+end)
+
+exports("fits", function(id, kind, name, amount, key)
+    local v = vaults[key or "personal"]
+    if not v or not RavenStorage.validName(name) or not RavenStorage.allowed(v.rules, kind, name) then
+        return false
+    end
+    if kind == "weapon" then
+        local data = store:load(id)
+        if not data then
+            return false
+        end
+        local slots = v.rules.slots
+        return not slots or slots <= 0 or data.weapons[string.upper(name)] ~= nil or store:slotsUsed(data) < slots
+    end
+    if kind ~= "items" then
+        return store:load(id) ~= nil
+    end
+    return store:fits(id, name, amount, v.rules)
 end)
 
 exports("getVault", function(id)
