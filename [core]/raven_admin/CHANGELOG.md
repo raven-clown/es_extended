@@ -2,6 +2,10 @@
 
 All notable changes to raven_admin. Versions follow [semantic versioning](https://semver.org).
 
+## [Unreleased]
+
+- When raven_weather is started, the World tab, `setWeather`, `setTime` and `getWorld` go through raven_weather's exports and raven_admin stops syncing weather and time itself; it takes over again if raven_weather stops
+
 ## [1.0.1] - 2026-12-13
 
 ### Fixed
