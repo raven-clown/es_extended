@@ -231,6 +231,9 @@ ensure raven_garage
 ## accounts, player search and profiles. Start it early so the ban check runs before players join.
 ensure raven_admin
 
+## Props worn through items (rings, wings, bags), checked by the server. Replaces r5x_fashions.
+ensure raven_fashions
+
 ## Do NOT start these, the core already does their job and two copies fight over the same data:
 ##   esx_skin, skinchanger            built-in skin and outfits (Config.Skin)
 ##   esx_status, esx_basicneeds       built-in statuses (Config.Status)

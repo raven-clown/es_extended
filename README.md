@@ -21,6 +21,7 @@ The resource lives in [`[core]/es_extended`](%5Bcore%5D/es_extended), the same l
 | [raven_garage](%5Bcore%5D/raven_garage/README.md) | Garages, impound lot and police impound on `owned_vehicles` |
 | [raven_logs](%5Bcore%5D/raven_logs/README.md) | Central logs: SQL first, Discord copy, screenshots, search page |
 | [raven_admin](%5Bcore%5D/raven_admin/README.md) | Staff panel: roles by rank, bans with hardware IDs, player search and profiles |
+| [raven_fashions](%5Bcore%5D/raven_fashions/README.md) | Props worn through items, with job, grade, slot and cap checks on the server |
 | [Security](SECURITY.md) | Reporting a vulnerability |
 | [tools](tools) | The load test and SQL benchmark used for the numbers, not part of the resource |
 
