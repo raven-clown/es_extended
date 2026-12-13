@@ -13,7 +13,14 @@ end
 
 local state
 
+local function owner()
+    return GetResourceState("raven_weather") == "started"
+end
+
 local function publish()
+    if owner() then
+        return
+    end
     GlobalState.raven_world = {
         weather = state.weather,
         minutes = state.clock.minutes,
@@ -46,8 +53,36 @@ local function load()
     }
 end
 
+local function external()
+    local ok, w = pcall(function()
+        return exports.raven_weather:getState()
+    end)
+    if not ok or type(w) ~= "table" then
+        return nil
+    end
+    return { weather = w.weather, hour = w.hour, minute = w.minute, freeze = w.freeze, blackout = w.blackout, types = w.types or W.Types }
+end
+
+local remote = {
+    setWeather = function(name) return exports.raven_weather:setWeather(name) end,
+    setTime = function(hour, minute) return exports.raven_weather:setTime(hour, minute) end,
+    setFreeze = function(value) return exports.raven_weather:setFreeze(value) end,
+    setBlackout = function(value) return exports.raven_weather:setBlackout(value) end,
+}
+
+local function call(name, a, b)
+    local ok, result = pcall(remote[name], a, b)
+    return ok and result == true
+end
+
 function World.public()
-    if not W.Enabled or not state then
+    if not W.Enabled then
+        return nil
+    end
+    if owner() then
+        return external()
+    end
+    if not state then
         return nil
     end
     local h, m = Clock.at(state.clock, os.time())
@@ -55,6 +90,9 @@ function World.public()
 end
 
 function World.setWeather(name)
+    if owner() then
+        return call("setWeather", name)
+    end
     if not state or type(name) ~= "string" or not types[name:upper()] then
         return false
     end
@@ -64,6 +102,9 @@ function World.setWeather(name)
 end
 
 function World.setTime(hour, minute)
+    if owner() then
+        return call("setTime", hour, minute)
+    end
     local clock = state and Clock.set(state.clock, os.time(), hour, minute)
     if not clock then
         return false
@@ -73,7 +114,40 @@ function World.setTime(hour, minute)
     return true
 end
 
+local function viaWeather(ctx, p)
+    local changes = {}
+    if p.hour ~= nil and not Clock.set({ minutes = 0, at = 0, rate = 2000 }, 0, p.hour, p.minute or 0) then
+        return fail("bad")
+    end
+    if p.weather ~= nil then
+        if type(p.weather) ~= "string" or not call("setWeather", p.weather) then
+            return fail("bad")
+        end
+        changes[#changes + 1] = "weather " .. p.weather:upper()
+    end
+    if p.hour ~= nil then
+        if not call("setTime", p.hour, p.minute or 0) then
+            return fail("bad")
+        end
+        changes[#changes + 1] = ("time %02d:%02d"):format(p.hour, p.minute or 0)
+    end
+    if type(p.freeze) == "boolean" and call("setFreeze", p.freeze) then
+        changes[#changes + 1] = p.freeze and "time frozen" or "time running"
+    end
+    if type(p.blackout) == "boolean" and call("setBlackout", p.blackout) then
+        changes[#changes + 1] = p.blackout and "blackout on" or "blackout off"
+    end
+    if #changes == 0 then
+        return fail("bad")
+    end
+    Core.log(ctx, "world", "World", table.concat(changes, ", "))
+    return { ok = true, world = World.public() }
+end
+
 A.world = { perm = "world", run = function(ctx, p)
+    if W.Enabled and owner() then
+        return viaWeather(ctx, p)
+    end
     if not W.Enabled or not state then
         return fail("world_off")
     end
@@ -145,7 +219,20 @@ A.reviveAll = everyone("revive", function(src) Core.revive(src) end)
 
 if W.Enabled then
     load()
+    if owner() then
+        GlobalState.raven_world = nil
+    end
     publish()
+    AddEventHandler("onResourceStart", function(name)
+        if name == "raven_weather" then
+            GlobalState.raven_world = nil
+        end
+    end)
+    AddEventHandler("onResourceStop", function(name)
+        if name == "raven_weather" then
+            publish()
+        end
+    end)
     exports("setWeather", World.setWeather)
     exports("setTime", World.setTime)
     exports("getWorld", World.public)

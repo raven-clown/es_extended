@@ -5,7 +5,7 @@ lua54 "yes"
 name "raven_logs"
 description "Central logs: SQL first, rate limited Discord copy, screenshots, video and a search page"
 author "raven-clown"
-version "1.0.1"
+version "1.0.2"
 
 dependencies {
     "oxmysql",

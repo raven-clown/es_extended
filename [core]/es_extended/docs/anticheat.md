@@ -70,7 +70,7 @@ Respawns: after the server saw a player dead for at least `RespawnMinDead` ms (d
 
 When `MassCount` or more players are teleported to one spot at the same time (a cheater pulling people), they are treated as victims. Nobody is flagged, one combined log is written and `esx:massTeleport` fires with the coordinates and the player list.
 
-`setAntiCheatExempt(playerId, ms, check)` takes one of `'movement'`, `'invisible'`, `'godmode'`, `'vitals'`, `'weapon'`, `'abilities'`, `'pedmodel'`, or nothing for every scan check. `ms = -1` keeps the exemption until cleared, `ms = 0` clears it, the default is 5000.
+`setAntiCheatExempt(playerId, ms, check)` takes one of `'movement'`, `'invisible'`, `'godmode'`, `'vitals'`, `'weapon'`, `'abilities'`, `'pedmodel'`, `'melee'` (fastMelee and meleeReach, for duel or event scripts), or nothing for every check. `ms = -1` keeps the exemption until cleared, `ms = 0` clears it, the default is 5000.
 
 ## Entities your own scripts spawn
 
@@ -88,7 +88,7 @@ exports.es_extended:authorizeEntity(playerId, `prop_box`, 3, 30000) -- three wit
 Read from the game's `weaponDamageEvent` on the server. Only the weapons in `Melee.Weapons` count, gunfire is never looked at.
 
 - `fastMelee`: more than `Rate.MaxHits` melee hits within `Rate.Window` ms (5 in 2 seconds by default). A real fast combo lands about 4.
-- `meleeReach`: a hit on a ped further away than a punch can reach, which is what a big head or a stretched hitbox gives. The allowed distance is `Reach.MaxDistance` plus both peds' speed times `Reach.LagSeconds`, because the server sees both a little late. `Reach.Strikes` far hits within `Reach.Window` ms raise the flag. Hits from a vehicle are skipped.
+- `meleeReach`: a hit on a ped further away than a punch can reach, which is what a big head or a stretched hitbox gives. The allowed distance is `Reach.MaxDistance` plus both peds' speed times `Reach.LagSeconds`, because the server sees both a little late. `Reach.Strikes` far hits within `Reach.Window` ms raise the flag. An attacker on a vehicle or attached to something gets `Reach.MountedExtra` more meters, and the speed of what they ride counts instead of their own. Admins and players exempted with `'melee'` are not checked, and a group change refreshes the admin answer at once.
 
 Both start as log only. The detail shows the distance and the allowed distance, so you can tune the numbers on your own server. `Block = true` also cancels the hits over the limit. Admins are skipped when `ExemptAdmins` is on.
 

@@ -855,6 +855,18 @@ exports("getOwner", function(identifier, plate)
     return Vehicles.ownerOf(plate) == identifier
 end)
 
+exports("keyOf", function(identifier, plate)
+    plate = Vehicles.plate(plate)
+    if type(identifier) ~= "string" or not plate then
+        return nil
+    end
+    local row, role = Vehicles.mine(identifier, plate)
+    if not row then
+        return nil
+    end
+    return { role = role, owner = row.owner, renter = row.renter, rentUntil = row.rentUntil, expires = row.expires }
+end)
+
 exports("reload", function(identifier)
     if ESX.GetPlayerFromIdentifier(identifier) then
         Vehicles.load(identifier)
