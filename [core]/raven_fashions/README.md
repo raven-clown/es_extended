@@ -11,7 +11,7 @@ Props worn on the body (rings, wings, bags, badges) for this es_extended core. I
   - using a worn item again takes it off
 - A worn prop comes off by itself when the item leaves the inventory (given, dropped, stored, sold or removed by a script), or when the job or grade no longer allows it
 - What a player wears is kept in the character metadata (`fashions`) and put back on at the next login, after the same checks
-- The worn list travels in one small player state bag (`fsh`, a sorted list of item numbers). Only the server writes it. A client that changes it gets the server value back at once, every time, and is flagged as `statebag` through the es_extended anti-cheat, which lands in raven_logs. Keep `sv_stateBagStrictMode true` (as in `server.cfg.example`) so client writes are refused before they reach other players
+- The worn list travels in one small player state bag (`fsh`, a sorted list of item numbers). Only the server writes it. A client that changes it gets the server value back and is flagged as `statebag` through the es_extended anti-cheat, which lands in raven_logs. The first 5 changes in 10 seconds are reverted at once, later ones at most once a second, so a client that keeps writing cannot make the server broadcast faster than that. Set `statebag = "kick"` in `Config.AntiCheat.Actions` of es_extended to drop such a client. Keep `sv_stateBagStrictMode true` (as in `server.cfg.example`) so client writes are refused before they reach other players
 - Client side:
   - one queue for all rendering, and at most one pending job per player, so a burst of changes renders once
   - every model an item needs is requested at once and released when the props exist
