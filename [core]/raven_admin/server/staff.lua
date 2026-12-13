@@ -96,6 +96,15 @@ function Staff.outranks(actor, target)
     return Perms.outranks(Staff.roles, actor, target)
 end
 
+function Staff.rank(role)
+    return Perms.rank(Staff.roles, role)
+end
+
+function Staff.banHolds(target, ban)
+    local byRoleNow = ban.by_rank == nil and Staff.roleOfLicense(ban.by_license) or nil
+    return Perms.banHolds(Staff.roles, target, Config.OwnerRole, ban.by_rank, byRoleNow)
+end
+
 function Staff.canAssign(actor, role)
     return Perms.canAssign(Staff.roles, actor, role)
 end

@@ -92,7 +92,8 @@ A.unban = { perm = "unban", run = function(ctx, p)
     if not ban.expires_at and not AdminStaff.can(ctx.role, "ban.permanent") then
         return fail("denied")
     end
-    if ban.by_license and ban.by_license ~= ctx.license and not AdminStaff.outranks(ctx.role, AdminStaff.roleOfLicense(ban.by_license)) then
+    local bannerRank = tonumber(ban.by_rank) or AdminStaff.rank(AdminStaff.roleOfLicense(ban.by_license))
+    if ban.by_license and ban.by_license ~= ctx.license and AdminStaff.rank(ctx.role) <= bannerRank then
         return fail("rank")
     end
     if (Bans.revoke(id, ctx, reason) or 0) < 1 then
