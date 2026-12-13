@@ -13,6 +13,7 @@ All notable changes to this core. Versions follow [semantic versioning](https://
 
 ### Changed
 - The `clearPedTasksEvent` handler moved from `anticheat.lua` to `combat.lua`.
+- `Config.AntiCheat.Actions` lists the raven_guard reasons as `'log'`, so its client reports never kick even when `Action` is `'kick'`.
 
 ## [2.6.0] - 2026-12-13
 

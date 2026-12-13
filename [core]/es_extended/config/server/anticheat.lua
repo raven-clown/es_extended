@@ -13,11 +13,21 @@ Config.AntiCheat = {
     --@ fastMelee meleeReach clearTasksPlayer honeypot farmEarly farmFar farmUnstarted
     --@ From raven_logs: logsStopped (the client stopped the log script), captureStopped (the client stopped the screen capture script),
     --@ captureBlocked (screen capture tests time out while the connection is fine)
+    --@ From raven_guard: guardDecoy guardModifier guardAnim guardWeapon guardBones guardResource guardSilent guardMissing,
+    --@ client reports that stay 'log' even when Action is 'kick'
     --@ Every check punishes the player who sent the event, never the player something was attached to, so victims are not punished
     --@ Do not set 'kick' for speed, fly or skin, they rely on estimates (standing on someone else's boat or train, or two colluding witnesses). Read the logs first
     Actions = {
         logsStopped = 'kick',
         captureStopped = 'kick',
+        guardDecoy = 'log',
+        guardModifier = 'log',
+        guardAnim = 'log',
+        guardWeapon = 'log',
+        guardBones = 'log',
+        guardResource = 'log',
+        guardSilent = 'log',
+        guardMissing = 'log',
         -- teleport = 'kick',
         -- weaponEvent = 'kick',
     },
