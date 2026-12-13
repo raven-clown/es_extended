@@ -1,5 +1,5 @@
 local CATALOG_BPS <const> = 100000
-local REQUEST_GAP <const> = 10000
+local REQUEST_GAP <const> = 8000
 
 local lastRequest = {}
 

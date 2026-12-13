@@ -79,7 +79,7 @@ function ESX.RelabelInventory(inventory, catalog)
         local entry = inventory[i]
         local def = catalog[entry.name]
 
-        if def and (entry.label ~= def[1] or entry.weight ~= def[2]) then
+        if def and (entry.label ~= def[1] or entry.weight ~= def[2] or entry.limit ~= def[3]) then
             entry.label, entry.weight, entry.limit = def[1], def[2], def[3]
             changed = true
         end

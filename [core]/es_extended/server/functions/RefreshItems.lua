@@ -18,6 +18,7 @@ return function()
     Core.ItemCatalog = catalog
     Core.ItemCatalogVersion = ESX.CatalogVersion(catalog)
     GlobalState["esx:items"] = Core.ItemCatalogVersion
+    GlobalState.Items = nil
 
     return #rows
 end

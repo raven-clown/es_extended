@@ -42,3 +42,13 @@ test("relabel_updates_entries_once_the_catalog_arrives", function()
     eq(inv[1], { name = "bread", count = 1, label = "Bread", weight = 1, limit = 10 })
     eq(ESX.RelabelInventory(inv, ESX.CompactCatalog(items)), false)
 end)
+
+test("relabel_picks_up_a_limit_change_alone", function()
+    local inv = ESX.ExpandInventory({ bread = 1 }, ESX.CompactCatalog(items))
+    eq(ESX.RelabelInventory(inv, { bread = { "Bread", 1, 20 } }), true)
+    eq(inv[1].limit, 20)
+end)
+
+test("version_of_a_malformed_catalog_errors_instead_of_passing", function()
+    eq(pcall(ESX.CatalogVersion, { bread = 5 }), false)
+end)

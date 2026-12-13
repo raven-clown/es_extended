@@ -7,6 +7,8 @@ function GetInvokingResource() return "raven_vault" end
 function CreateThread() end
 function AddEventHandler() end
 function Wait() end
+promise = { new = function() local p = {} function p:resolve(v) self.value = v end return p end }
+Citizen = { Await = function(p) return p.value end }
 function TriggerClientEvent(name, target, id, payload, title)
     sent[#sent + 1] = { name = name, target = target, id = id, payload = payload, title = title }
 end
@@ -78,6 +80,26 @@ test("a_wipe_or_an_untracked_broadcast_sends_the_full_store", function()
     store.changes.V = nil
     store:broadcast("V")
     eq(sent[2].payload, { i = { bread = 1 }, a = {}, w = {} })
+end)
+
+test("a_rename_makes_open_viewers_get_the_full_store_next", function()
+    local store = fresh()
+    store:watch("V", 7)
+    store:rename("V", "W")
+    eq(store.changes.V, true)
+    store:add("V", "items", "bread", 1)
+    store:broadcast("V")
+    eq(sent[1].payload, { i = { bread = 1 }, a = {}, w = {} })
+end)
+
+test("a_move_that_errors_halfway_sends_the_full_store_next", function()
+    local store = fresh()
+    store:watch("V", 7)
+    local broken = setmetatable({ addInventoryItem = function() error("boom") end }, { __index = player })
+    eq(pcall(store.move, store, broken, "V", "take", "items", "bread", 1, RavenStorage.rules({})), false)
+    eq(store.changes.V, true)
+    store:broadcast("V")
+    eq(sent[1].payload, { i = { bread = 2, water = 2 }, a = { money = 10 }, w = { WEAPON_PISTOL = 1 } })
 end)
 
 test("changes_are_not_kept_without_viewers", function()

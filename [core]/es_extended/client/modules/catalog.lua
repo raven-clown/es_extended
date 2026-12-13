@@ -16,7 +16,13 @@ local function fromCache(target)
 
     local ok, data = pcall(json.decode, GetResourceKvpString(KVP_DATA) or "")
 
-    if not ok or type(data) ~= "table" or ESX.CatalogVersion(data) ~= target then
+    if not ok or type(data) ~= "table" then
+        return false
+    end
+
+    local hashed, version = pcall(ESX.CatalogVersion, data)
+
+    if not hashed or version ~= target then
         return false
     end
 

@@ -769,10 +769,11 @@ local function move(self, xPlayer, id, act, kind, name, amount, rules, reason)
     return true, nil, amount
 end
 
-function Store:move(...)
-    local ok, done, why, amount = pcall(move, self, ...)
+function Store:move(xPlayer, id, ...)
+    local ok, done, why, amount = pcall(move, self, xPlayer, id, ...)
     pcall(exports.es_extended.ledgerContext, exports.es_extended, {})
     if not ok then
+        self:changed(id)
         error(done, 0)
     end
     return done, why, amount
@@ -901,6 +902,8 @@ function Store:rename(oldId, newId)
     self.cache[newId] = nil
     self.changes[oldId] = nil
     self.changes[newId] = nil
+    self:changed(oldId)
+    self:changed(newId)
     local changed = MySQL.update.await(("UPDATE `%s` SET `%s` = ? WHERE `%s` = ?"):format(self.tbl, self.key, self.key), { newId, oldId })
     if data and changed and changed > 0 then
         for kind, list in pairs({ items = data.items, accounts = data.accounts, weapon = data.weapons }) do
