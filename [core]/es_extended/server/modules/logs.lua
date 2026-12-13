@@ -62,7 +62,8 @@ local function push(name, embed, actor)
         local xPlayer = ESX.Players[actor]
         local fields = embed.fields or {}
 
-        table.insert(fields, 1, { name = "Player", value = ("%s [%s]"):format(GetPlayerName(actor), actor), inline = true })
+        local name = GetPlayerName(actor):gsub("[\r\n]+", " "):gsub("([\\%*_~`|>#%[%]%(%)<:])", "\\%1")
+        table.insert(fields, 1, { name = "Player", value = ("%s [%s]"):format(name, actor), inline = true })
         table.insert(fields, 2, { name = "Identifier", value = xPlayer and xPlayer.identifier or "?", inline = true })
         embed.fields = fields
     end

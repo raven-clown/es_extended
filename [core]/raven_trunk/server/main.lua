@@ -143,6 +143,14 @@ local function title(s)
     return cap and (text .. "  " .. cap) or text
 end
 
+local function refresh(plate)
+    for _, s in pairs(sessions) do
+        if s.plate == plate then
+            return store:broadcast(plate, title(s))
+        end
+    end
+end
+
 local function release(playerId, s)
     sessions[playerId] = nil
     if users[s.plate] == playerId then
@@ -505,18 +513,28 @@ end)
 
 exports("addItem", function(plate, kind, name, amount, extra)
     plate, amount = normalize(plate), RavenStorage.toAmount(amount)
-    if not plate or not amount or not RavenStorage.validName(name) then
+    if not plate or not amount or not RavenStorage.validName(name) or not store:add(plate, kind, name, amount, extra) then
         return false
     end
-    return store:add(plate, kind, name, amount, extra)
+    refresh(plate)
+    return true
 end)
 
 exports("removeItem", function(plate, kind, name, amount)
     plate, amount = normalize(plate), RavenStorage.toAmount(amount)
-    if not plate or not amount or not RavenStorage.validName(name) then
+    if not plate or not amount or not RavenStorage.validName(name) or not store:remove(plate, kind, name, amount) then
         return false
     end
-    return store:remove(plate, kind, name, amount)
+    refresh(plate)
+    return true
+end)
+
+exports("purge", function(kind, name, dry)
+    local res = store:purge(kind, name, dry == true, refresh)
+    if res and not dry and res.stores > 0 then
+        log("Trunk purge", ("%s x%d taken out of %d trunks by %s"):format(tostring(name), res.total, res.stores, GetInvokingResource() or "?"))
+    end
+    return res
 end)
 
 exports("isEmpty", function(plate)

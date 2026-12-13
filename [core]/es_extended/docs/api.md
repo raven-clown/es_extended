@@ -36,6 +36,9 @@ Server side, called as `exports.es_extended:name(...)`.
 | `openSkinSession` / `closeSkinSession` / `isSkinSessionOpen` | `playerId, options?` | Lets the client submit a skin, see [Skin and outfits](skin-and-outfits.md) |
 | `setPlayerOutfit` / `removePlayerOutfit` / `hasPlayerOutfit` / `clearPlayerOutfits` | `playerId, name, data?` | Temporary clothes on top of the skin |
 | `wearOutfit` / `takeOffOutfit` / `canWearOutfit` / `getWornOutfits` / `getWearableOutfits` | `playerId, name?` | Ready-made outfits from `Config.Skin.Outfits` |
+| `holdCharacter` | `identifier, ms?` | Before editing the saved row of a character that is not in game. Returns a number token, or `"online"`, `"loading"`, `"busy"`, `"bad"`. A login of that character waits until `releaseCharacter` or the hold runs out (60 s at most) |
+| `renewCharacter` | `identifier, token, ms?` | Call right before writing. Returns `false` when the hold ran out or is someone else's; do not write then |
+| `releaseCharacter` | `identifier, token` | Ends your hold. Returns `false` for a token that no longer owns it |
 | `RunStaticPlayerMethod` | `playerId, method, ...` | Call an xPlayer method from another resource |
 | `setItemRules` | `kind, name, { give?, drop?, store? }` | `kind` is `item` or `weapon`, `store` is `none`, `personal` or `any`. `nil` clears the rule. Shared to clients in `GlobalState["esx:itemRules"]` |
 | `clearItemRules` | | Removes every rule the calling resource set and returns how many. Rules are kept when that resource stops, so restarting it never lets bound items slip out |

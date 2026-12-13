@@ -18,6 +18,7 @@ Config.Categories = {
     default = { webhook = "esx_webhook_default", color = "default" },
     anticheat = { webhook = "esx_webhook_anticheat", color = "red", screenshot = true, video = 10, coalesce = 60 },
     useractions = { webhook = "esx_webhook_admin", color = "pink", keep = 365 },
+    admin = { webhook = "raven_logs_admin", color = "pink", keep = 365 },
     paycheck = { webhook = "esx_webhook_paycheck", color = "green", keep = 30 },
     death = { webhook = "raven_logs_death", color = "black", screenshot = true },
     connection = { webhook = "raven_logs_connection", color = "blue" },

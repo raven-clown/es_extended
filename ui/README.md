@@ -5,6 +5,7 @@
 Copies:
 
 - `[core]/raven_logs/web/tokens.css`
+- `[core]/raven_admin/web/src/styles/tokens.css`
 
 ## Motion
 

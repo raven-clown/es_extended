@@ -4,8 +4,8 @@ lua54 "yes"
 
 name "raven_inventory"
 description "Inventory UI, hotbar and player search for es_extended"
-author "Ekdanai Kummee"
-version "1.4.0"
+author "raven-clown"
+version "1.5.0"
 
 dependencies {
     "es_extended",

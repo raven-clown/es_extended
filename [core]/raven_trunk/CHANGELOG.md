@@ -2,6 +2,14 @@
 
 All notable changes to raven_trunk. Versions follow [semantic versioning](https://semver.org).
 
+## [1.3.0] - 2026-12-13
+
+### Added
+- `purge(kind, name, dry?)` takes one item or weapon out of every trunk, saved or loaded, and returns `{ stores, total }`. With `dry` it only counts.
+
+### Fixed
+- A trunk that is open on screen now updates at once when another script puts something in or takes it out through `addItem` or `removeItem`. Before, the player saw the old contents until they opened it again.
+
 ## [1.2.2] - 2026-12-13
 
 ### Changed

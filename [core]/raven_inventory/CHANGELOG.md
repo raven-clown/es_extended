@@ -2,6 +2,11 @@
 
 All notable changes to raven_inventory. Versions follow [semantic versioning](https://semver.org).
 
+## [1.5.0] - 2026-12-13
+
+### Added
+- `Store:purge(kind, name, dry, touched)` in the shared storage library finds one item or weapon in every storage of a table, both in memory and in the database, a page at a time, and takes it all out, with an item history row for each storage.
+
 ## [1.4.0] - 2026-12-13
 
 ### Added

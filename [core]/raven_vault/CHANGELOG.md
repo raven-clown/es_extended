@@ -2,6 +2,11 @@
 
 All notable changes to raven_vault. Versions follow [semantic versioning](https://semver.org).
 
+## [2.2.0] - 2026-12-13
+
+### Added
+- `purge(kind, name, dry?)` takes one item or weapon out of every vault, saved or loaded, and returns `{ stores, total }`. With `dry` it only counts. Anyone who has a vault open sees the change at once.
+
 ## [2.1.1] - 2026-12-13
 
 ### Changed

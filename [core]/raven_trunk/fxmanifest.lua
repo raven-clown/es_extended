@@ -4,8 +4,8 @@ lua54 "yes"
 
 name "raven_trunk"
 description "Vehicle trunk storage for es_extended, shown in raven_inventory"
-author "Ekdanai Kummee"
-version "1.2.2"
+author "raven-clown"
+version "1.3.0"
 
 dependencies {
     "es_extended",

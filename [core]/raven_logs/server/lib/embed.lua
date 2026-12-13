@@ -28,6 +28,14 @@ local function code(s)
     return "`" .. s .. "`"
 end
 
+---Player-chosen text shown as plain text in a field: one line, no links, no formatting.
+local function plain(s)
+    s = tostring(s):gsub("[\r\n]+", " ")
+    return (s:gsub("([\\%*_~`|>#%[%]%(%)<:])", "\\%1"))
+end
+
+Embed.plain = plain
+
 local function strip(id, prefix)
     if type(id) ~= "string" then
         return nil
@@ -53,10 +61,11 @@ function Embed.block(p, L)
             lines[#lines + 1] = ("**%s:** %s"):format(label, value)
         end
     end
-    add(L.character, Embed.who(p))
+    local who = Embed.who(p)
+    add(L.character, who and plain(who))
     if p.steam or p.name then
         local steam = p.steam and code(p.steam) or ""
-        add(L.steam, p.name and (p.name .. (steam ~= "" and " " .. steam or "")) or steam)
+        add(L.steam, p.name and (plain(p.name) .. (steam ~= "" and " " .. steam or "")) or steam)
     end
     local discord = strip(p.discord, "discord")
     if discord then

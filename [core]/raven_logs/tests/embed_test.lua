@@ -29,6 +29,20 @@ test("build_full_embed_like_the_example", function()
     eq(size <= 6000, true)
 end)
 
+test("player_names_cannot_add_links_formatting_or_fake_lines_to_the_block", function()
+    local p = actor()
+    p.char = "[free money](http://evil.example) **x**"
+    p.name = "a\n**License:** `license:fake`"
+    local e = Embed.build({ id = ID, event = "x", actor = p }, OPTS)
+    local block = e.fields[1].value
+    eq(block:find("](http", 1, true), nil)
+    eq(block:find("\\[free money\\]\\(http\\://evil.example\\) \\*\\*x\\*\\*", 1, true) ~= nil, true)
+    eq(block:find("http://", 1, true), nil)
+    eq(select(2, block:gsub("\n", "")), 6)
+    eq(block:find("a \\*\\*License\\:\\*\\* \\`license\\:fake\\`", 1, true) ~= nil, true)
+    eq(e.author.name, "[free money](http://evil.example) **x** [12]")
+end)
+
 test("no_fields_key_when_empty", function()
     local e = Embed.build({ id = ID, event = "x", title = "t" }, OPTS)
     eq(e.fields, nil)

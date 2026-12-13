@@ -1,0 +1,33 @@
+local Tools = load_module("[core]/raven_admin/server/lib/tools.lua")
+
+test("each_tool_maps_to_the_anticheat_checks_it_would_trip", function()
+    eq(Tools.checks({ noclip = true }), { "abilities", "movement" })
+    eq(Tools.checks({ god = true, invisible = true }), { "godmode", "invisible" })
+    eq(Tools.checks({ names = true, stamina = true }), {})
+end)
+
+test("turning_one_tool_off_keeps_checks_another_tool_still_needs", function()
+    local change = Tools.diff({ noclip = true, fastrun = true }, { fastrun = true })
+    eq(change.set, {})
+    eq(change.clear, { "abilities" })
+end)
+
+test("turning_a_tool_on_only_sets_new_checks", function()
+    local change = Tools.diff({ fastrun = true }, { fastrun = true, superjump = true })
+    eq(change.set, { "abilities" })
+    eq(change.clear, {})
+end)
+
+test("watching_only_adds_checks_the_active_tools_do_not_already_hold", function()
+    eq(Tools.extra({}, "spectate"), { "abilities", "invisible", "movement" })
+    eq(Tools.extra({ noclip = true }, "spectate"), { "invisible" })
+    eq(Tools.extra({ noclip = true, invisible = true }, "spectate"), {})
+    eq(Tools.extra(nil, "spectate"), { "abilities", "invisible", "movement" })
+    eq(Tools.extra({}, "nothing"), {})
+end)
+
+test("unknown_tool_names_are_not_tools", function()
+    eq(Tools.valid("noclip"), true)
+    eq(Tools.valid("spectate"), false)
+    eq(Tools.valid("explode"), false)
+end)

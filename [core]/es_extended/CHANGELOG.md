@@ -2,6 +2,15 @@
 
 All notable changes to this core. Versions follow [semantic versioning](https://semver.org).
 
+## [2.6.0] - 2026-12-13
+
+### Added
+- `holdCharacter(identifier, ms?)`, `renewCharacter(identifier, token, ms?)` and `releaseCharacter(identifier, token)` let another resource edit the saved row of a character that is not in game. While the hold lasts, a login of that character waits, so the edit cannot be read too early and then overwritten by the next save. A hold returns a token, or `"online"`, `"loading"`, `"busy"` or `"bad"`. Only the token's owner can renew or release it, and a forgotten hold runs out after 60 seconds at most
+- The first login of a new player no longer keeps its loading mark for a minute when creating the `users` row fails
+
+### Fixed
+- When raven_logs is not running, the player name sent straight to Discord could carry a link or formatting. It is now shown as plain text on one line
+
 ## [2.5.0] - 2026-12-13
 
 ### Added

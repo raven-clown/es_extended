@@ -739,6 +739,87 @@ function Store:wipe(id)
     self:markDirty(id)
 end
 
+local PURGE_PAGE <const> = 500
+
+local function likeKey(name)
+    return '%"' .. name:gsub("[\\%%_]", "\\%0") .. '"%'
+end
+
+function Store:purge(kind, name, dry, touched)
+    if (kind ~= "items" and kind ~= "weapon") or type(name) ~= "string" or #name > MAX_NAME or not name:match("^[%w_%-%.]+$") then
+        return nil
+    end
+    if kind == "weapon" then
+        name = string.upper(name)
+    end
+    if not dry then
+        self:flush()
+    end
+
+    local ids, seen = {}, {}
+    for id, data in pairs(self.cache) do
+        if held(data, kind, name) > 0 then
+            seen[id] = true
+            ids[#ids + 1] = id
+        end
+    end
+
+    local sql = ("SELECT `%s` AS `id` FROM `%s` WHERE `%s` > ? AND `%s` LIKE ? ORDER BY `%s` LIMIT %d")
+        :format(self.key, self.tbl, self.key, kind == "weapon" and "weapons" or "items", self.key, PURGE_PAGE)
+    local last, pattern = "", likeKey(name)
+    while true do
+        local ok, rows = pcall(MySQL.query.await, sql, { last, pattern })
+        if not ok then
+            print(("^1[%s] purge scan failed: %s^7"):format(GetCurrentResourceName(), tostring(rows)))
+            return nil
+        end
+        rows = rows or {}
+        for _, row in ipairs(rows) do
+            last = row.id
+            if not seen[row.id] then
+                seen[row.id] = true
+                ids[#ids + 1] = row.id
+            end
+        end
+        if #rows < PURGE_PAGE then
+            break
+        end
+        Wait(0)
+    end
+
+    local stores, total = 0, 0
+    for first = 1, #ids, BATCH do
+        local batch = { table.unpack(ids, first, math.min(first + BATCH - 1, #ids)) }
+        local loaded = self:loadMany(batch)
+        for _, id in ipairs(batch) do
+            local data = loaded[id]
+            local n = data and held(data, kind, name) or 0
+            if n > 0 then
+                stores, total = stores + 1, total + n
+                if not dry then
+                    if kind == "weapon" then
+                        data.weapons[name] = nil
+                    else
+                        data.items[name] = nil
+                    end
+                    data.touched = GetGameTimer()
+                    self:markDirty(id)
+                    self:ledger(id, kind, name, -n, 0)
+                    if touched then
+                        touched(id)
+                    end
+                end
+            end
+        end
+        Wait(0)
+    end
+
+    if not dry and stores > 0 then
+        self:flush()
+    end
+    return { stores = stores, total = total }
+end
+
 function Store:rename(oldId, newId)
     self:flush()
     local data = self:load(oldId)

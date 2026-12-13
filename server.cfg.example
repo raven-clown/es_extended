@@ -136,6 +136,7 @@ set raven_logs_death ""                                                 # deaths
 set raven_logs_connection ""                                            # joins and leaves
 set raven_logs_garage ""                                                # raven_garage
 set raven_logs_expire ""                                                # raven_expire
+set raven_logs_admin ""                                                 # raven_admin: bans, kicks, items, money, roles
 ## Key for the log page at http://<server>:30120/raven_logs/ (24 characters or more, empty keeps it closed).
 set raven_logs_token ""
 ## Public address of the log page, so Discord can show screenshots and link videos.
@@ -176,6 +177,12 @@ add_ace resource.es_extended command.remove_principal allow
 ## Give yourself the group on first start (find your identifier with the `players` console command),
 ## then manage groups in game with /setgroup.
 # add_principal identifier.license:CHANGE_ME group.superadmin
+
+## raven_admin: the first owner of the staff panel. Add the rest of the staff from the panel.
+# add_ace identifier.license:CHANGE_ME raven_admin.owner allow
+## raven_admin profile pictures (optional, server only). Without a Steam key public Steam profiles are read instead.
+set raven_admin_steam_key ""
+set raven_admin_discord_token ""
 
 ########################################################################################################
 ## Resources
@@ -219,6 +226,10 @@ ensure raven_inventory
 ensure raven_vault
 ensure raven_trunk
 ensure raven_garage
+
+## Staff panel (F10 or /admin): roles by rank, bans that cover hardware IDs and follow players to new
+## accounts, player search and profiles. Start it early so the ban check runs before players join.
+ensure raven_admin
 
 ## Do NOT start these, the core already does their job and two copies fight over the same data:
 ##   esx_skin, skinchanger            built-in skin and outfits (Config.Skin)

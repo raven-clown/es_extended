@@ -157,13 +157,7 @@ local function getSpawnCoords(position)
     return { x = coords.x, y = coords.y, z = coords.z, heading = coords.heading or coords.w or 0.0 }, saved
 end
 
----@param identifier string character identifier, with the "charN:" prefix when multicharacter is on
----@param owner string identifier of the connected player without any prefix
----@param playerId number
----@param isNew boolean
----@param token table
----@param row? table the users row when the caller already read it
-local function loadESXPlayer(identifier, owner, playerId, isNew, token, row)
+local function loadCharacter(identifier, owner, playerId, isNew, token, row)
     local result = row or MySQL.prepare.await(LOAD_QUERY, { identifier })
 
     if not isLoadActive(playerId, token) then
@@ -350,6 +344,21 @@ local function loadESXPlayer(identifier, owner, playerId, isNew, token, row)
     ESX.Trace('info', ("Player '%s' has connected. ID: %s"):format(xPlayer.name, playerId), true)
 end
 
+---@param identifier string character identifier, with the "charN:" prefix when multicharacter is on
+---@param owner string identifier of the connected player without any prefix
+---@param playerId number
+---@param isNew boolean
+---@param token table
+---@param row? table the users row when the caller already read it
+local function loadESXPlayer(identifier, owner, playerId, isNew, token, row)
+    Core.BeginCharacterLoad(identifier)
+    local ok, err = pcall(loadCharacter, identifier, owner, playerId, isNew, token, row)
+    Core.EndCharacterLoad(identifier)
+    if not ok then
+        error(err, 0)
+    end
+end
+
 ---@param playerId number
 ---@param action fun(owner: string, token: table)
 local function withPlayerLoad(playerId, action)
@@ -429,11 +438,20 @@ RegisterNetEvent("esx:onPlayerJoined", function()
     end
 
     withPlayerLoad(playerId, function(owner, token)
-        local row = MySQL.prepare.await(LOAD_QUERY, { owner })
+        Core.BeginCharacterLoad(owner)
+        local ok, row = pcall(MySQL.prepare.await, LOAD_QUERY, { owner })
+        if not ok then
+            Core.EndCharacterLoad(owner)
+            error(row, 0)
+        end
         local isNew = type(row) ~= "table"
 
         if isNew then
-            MySQL.insert.await("INSERT IGNORE INTO users (identifier) VALUES (?)", { owner })
+            local inserted, err = pcall(MySQL.insert.await, "INSERT IGNORE INTO users (identifier) VALUES (?)", { owner })
+            if not inserted then
+                Core.EndCharacterLoad(owner)
+                error(err, 0)
+            end
             row = nil
         end
 

@@ -68,6 +68,7 @@ Server:
 | `getTrunk(plate)` | Copy of `{ items, accounts, weapons }` |
 | `addItem(plate, kind, name, amount, extra)` | Add to a trunk. kind is `items`, `accounts` or `weapon` |
 | `removeItem(plate, kind, name, amount)` | Remove from a trunk. Returns false when there is not enough |
+| `purge(kind, name, dry)` | Take one item (`items`) or weapon (`weapon`) out of every trunk. Returns `{ stores, total }`; with `dry` it only counts |
 | `wipe(plate)` | Empty a trunk and close anyone who has it open |
 | `movePlate(oldPlate, newPlate)` | Move a trunk after a plate change |
 | `forgetOwner(plate)` | Drop the cached owner after a sale or transfer |

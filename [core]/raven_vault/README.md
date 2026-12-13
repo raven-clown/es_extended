@@ -85,6 +85,7 @@ Server:
 | `getVault(storageId)` | Copy of `{ items, accounts, weapons }` |
 | `addItem(storageId, kind, name, amount, extra)` | Add to a vault. kind is `items`, `accounts` or `weapon` (`extra` = `{ ammo, tint, components }`) |
 | `removeItem(storageId, kind, name, amount)` | Remove from a vault. Returns false when there is not enough |
+| `purge(kind, name, dry)` | Take one item (`items`) or weapon (`weapon`) out of every vault. Returns `{ stores, total }`; with `dry` it only counts |
 | `wipeVault(storageId)` | Empty a vault |
 | `moveVault(oldId, newId)` | Give a vault a new id, for example after an identifier change |
 | `flush()` | Write changed vaults now |

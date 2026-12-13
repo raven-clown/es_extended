@@ -19,6 +19,8 @@ The resource lives in [`[core]/es_extended`](%5Bcore%5D/es_extended), the same l
 | [raven_vault](%5Bcore%5D/raven_vault/README.md) | Personal and job vaults shown in the inventory |
 | [raven_trunk](%5Bcore%5D/raven_trunk/README.md) | Vehicle trunks shown in the inventory, linked trunks for job scripts |
 | [raven_garage](%5Bcore%5D/raven_garage/README.md) | Garages, impound lot and police impound on `owned_vehicles` |
+| [raven_logs](%5Bcore%5D/raven_logs/README.md) | Central logs: SQL first, Discord copy, screenshots, search page |
+| [raven_admin](%5Bcore%5D/raven_admin/README.md) | Staff panel: roles by rank, bans with hardware IDs, player search and profiles |
 | [Security](SECURITY.md) | Reporting a vulnerability |
 | [tools](tools) | The load test and SQL benchmark used for the numbers, not part of the resource |
 

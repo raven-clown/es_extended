@@ -383,6 +383,14 @@ exports("wipeVault", function(id)
     return true
 end)
 
+exports("purge", function(kind, name, dry)
+    local res = store:purge(kind, name, dry == true, rebroadcast)
+    if res and not dry and res.stores > 0 then
+        log("Vault purge", ("%s x%d taken out of %d vaults by %s"):format(tostring(name), res.total, res.stores, GetInvokingResource() or "?"))
+    end
+    return res
+end)
+
 exports("moveVault", function(oldId, newId)
     return store:rename(oldId, newId)
 end)

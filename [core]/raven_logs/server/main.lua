@@ -91,6 +91,7 @@ local function normalize(input)
         data = data(input.data),
         color = type(input.color) == "string" and input.color or cat.color or "default",
         screenshot = input.screenshot,
+        shot = type(input.shot) == "string" and input.shot:match("^%x+%.%a+$") or nil,
         video = input.video,
         coalesce = input.coalesce,
     }, cat

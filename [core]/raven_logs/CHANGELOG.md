@@ -2,6 +2,14 @@
 
 All notable changes to raven_logs. Versions follow [semantic versioning](https://semver.org).
 
+## [1.0.1] - 2026-12-13
+
+### Added
+- `shot` on a log entry attaches a screenshot that was already taken with `capture`, so a screenshot of one player can sit on a log made by another (an admin)
+
+### Fixed
+- A player's character or Steam name could put a link, formatting or fake extra lines into the player block of a Discord log. Names are now shown as plain text on one line
+
 ## [1.0.0] - 2026-12-13
 
 ### Added
