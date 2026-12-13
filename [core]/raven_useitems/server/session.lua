@@ -18,9 +18,28 @@ function Session.limited(store, src, now, gap)
     return false
 end
 
-function Session.open(store, src, name, def, token, now, extra, late)
+function Session.busy(store, src, now, late)
     local old = store[src]
-    if old and not (late and now - old.at > old.duration + late) then
+    return old ~= nil and not (late and now - old.at > old.duration + late)
+end
+
+function Session.ids(list, max)
+    if type(list) ~= "table" then
+        return {}
+    end
+    local out, seen = {}, {}
+    for i = 1, math.min(#list, max) do
+        local id = math.tointeger(list[i])
+        if id and id > 0 and not seen[id] then
+            seen[id] = true
+            out[#out + 1] = id
+        end
+    end
+    return out
+end
+
+function Session.open(store, src, name, def, token, now, extra, late)
+    if Session.busy(store, src, now, late) then
         return nil, "busy"
     end
     local s = {
@@ -68,13 +87,13 @@ function Session.sweep(store, now, late)
     end
 end
 
-function Session.ammo(current, amount, max)
+function Session.ammo(current, amount, max, cap)
     current = tonumber(current) or 0
     amount = math.floor(tonumber(amount) or 0)
     if amount <= 0 then
         return nil
     end
-    max = tonumber(max)
+    max = tonumber(max) or tonumber(cap)
     if max then
         if current >= max then
             return nil

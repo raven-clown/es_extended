@@ -2,7 +2,7 @@ local L = Config.Locale
 local REPLY_WAIT <const> = 5000
 
 local current
-local seq = 0
+local seq = GetGameTimer() % 1000000000
 
 local function notify(text, kind)
     TriggerEvent("esx:showNotification", text, kind or "error")
@@ -62,19 +62,28 @@ local function deadPlayerNear(distance)
     return best and GetPlayerServerId(best) or nil
 end
 
-local function deadPedsNear(radius)
+local function deadNear(radius, max)
     local me = PlayerId()
     local from = GetEntityCoords(PlayerPedId())
-    local out = {}
+    local found = {}
     for _, player in ipairs(GetActivePlayers()) do
         if player ~= me then
             local ped = GetPlayerPed(player)
-            if downed(ped) and #(GetEntityCoords(ped) - from) <= radius then
-                out[#out + 1] = ped
+            local d = #(GetEntityCoords(ped) - from)
+            if d <= radius and downed(ped) then
+                found[#found + 1] = { ped = ped, id = GetPlayerServerId(player), d = d }
             end
         end
     end
-    return out
+    table.sort(found, function(a, b)
+        return a.d < b.d
+    end)
+    local peds, ids = {}, {}
+    for i = 1, math.min(#found, max) do
+        peds[i] = found[i].ped
+        ids[i] = found[i].id
+    end
+    return peds, ids
 end
 
 local function stop(use)
@@ -132,13 +141,15 @@ local function run(use)
     local anim = def.anim
     local replay = anim and anim.every
     local nextPlay = replay and GetGameTimer() + replay or nil
-    local markers = def.effect and def.effect.type == "revive_near" and deadPedsNear(tonumber(def.effect.radius) or 10.0) or nil
+    local markers = use.markers
 
     if def.hood and use.vehicle then
         SetVehicleDoorOpen(use.vehicle, 4, false, false)
     end
     use.progress = pcall(Config.Progress.start, use.name, def)
-    play(use)
+    CreateThread(function()
+        play(use)
+    end)
 
     while current == use and not use.sent do
         local now = GetGameTimer()
@@ -209,8 +220,14 @@ local function start(name)
             return true
         end
     end
-    local target, vehicle
-    if def.target == "vehicle" then
+    local target, vehicle, markers
+    if def.effect and def.effect.type == "revive_near" then
+        markers, target = deadNear(tonumber(def.effect.radius) or 10.0, Config.ReviveMax or 8)
+        if #target == 0 then
+            notify(L.no_target)
+            return true
+        end
+    elseif def.target == "vehicle" then
         vehicle = vehicleInFront(ped, def.distance or 4.0)
         if not vehicle or not NetworkGetEntityIsNetworked(vehicle) then
             notify(L.no_target)
@@ -230,7 +247,7 @@ local function start(name)
     end
 
     seq = seq + 1
-    local use = { token = seq, name = name, def = def, at = GetGameTimer(), target = target, vehicle = vehicle }
+    local use = { token = seq, name = name, def = def, at = GetGameTimer(), target = target, vehicle = vehicle, markers = markers }
     current = use
     TriggerServerEvent("raven_useitems:begin", name, seq, target)
     if (def.duration or 0) > 0 then

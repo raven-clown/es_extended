@@ -74,6 +74,9 @@ RegisterNetEvent("raven_useitems:begin", function(name, token, target)
     if Session.limited(recent, src, GetGameTimer(), GAP) then
         return refuse(src, token, "slow")
     end
+    if Session.busy(sessions, src, GetGameTimer(), LATE) then
+        return refuse(src, token, "busy")
+    end
     local xPlayer = ESX.GetPlayerFromId(src)
     if not xPlayer then
         return refuse(src, token, "failed")
@@ -82,7 +85,7 @@ RegisterNetEvent("raven_useitems:begin", function(name, token, target)
     if reason then
         return refuse(src, token, reason)
     end
-    local s, why = Session.open(sessions, src, name, def, token, GetGameTimer(), { target = ctx.target, from = ctx.coords }, LATE)
+    local s, why = Session.open(sessions, src, name, def, token, GetGameTimer(), { target = ctx.target or ctx.revive, from = ctx.coords }, LATE)
     if not s then
         return refuse(src, token, why)
     end

@@ -138,10 +138,11 @@ end)
 
 exports("removeKey", function(who, plate)
     local identifier = identifierOf(who)
-    if not identifier then
+    local clean = plate ~= nil and Rights.plate(plate) or nil
+    if not identifier or (plate ~= nil and not clean) then
         return false
     end
-    Rights.revoke(granted, identifier, plate and Rights.plate(plate) or nil)
+    Rights.revoke(granted, identifier, clean)
     return true
 end)
 

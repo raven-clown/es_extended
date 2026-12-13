@@ -9,11 +9,11 @@ local function isDead(id)
     return ok and dead == true
 end
 
-local function deadAround(ctx, radius)
+local function deadAround(ctx, radius, ids)
     local players = {}
-    for _, raw in ipairs(GetPlayers()) do
-        local id = tonumber(raw)
-        if id ~= ctx.src and GetPlayerRoutingBucket(id) == ctx.bucket then
+    for i = 1, #ids do
+        local id = ids[i]
+        if id ~= ctx.src and GetPlayerName(id) and GetPlayerRoutingBucket(id) == ctx.bucket then
             local ped = GetPlayerPed(id)
             if ped ~= 0 then
                 local c = GetEntityCoords(ped)
@@ -87,7 +87,7 @@ kinds.ammo = {
         if not weapon then
             return "no_weapon"
         end
-        ctx.amount = Session.ammo(weapon.ammo, ctx.effect.amount, ctx.effect.max)
+        ctx.amount = Session.ammo(weapon.ammo, ctx.effect.amount, ctx.effect.max, Config.MaxAmmo)
         if not ctx.amount then
             return "full"
         end
@@ -137,7 +137,7 @@ kinds.revive = {
 
 kinds.revive_near = {
     check = function(ctx)
-        ctx.revive = deadAround(ctx, tonumber(ctx.effect.radius) or 10.0)
+        ctx.revive = deadAround(ctx, (tonumber(ctx.effect.radius) or 10.0) + Config.Slack, Session.ids(ctx.raw, Config.ReviveMax or 8))
         if #ctx.revive == 0 then
             return "no_target"
         end
@@ -185,6 +185,7 @@ function Effects.check(xPlayer, src, name, def, target, from)
         bucket = GetPlayerRoutingBucket(src),
         def = def,
         effect = def.effect or {},
+        raw = target,
     }
     if from and def.block and def.block.move and not Session.within(ctx.coords, from, Config.Drift) then
         return "moved"

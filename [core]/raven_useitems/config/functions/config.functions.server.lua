@@ -1,12 +1,13 @@
 Config.Hooks = Config.Hooks or {}
 
---@ True when this player is down and waiting for a revive
+--@ True when this player is down and waiting for a revive. The default matches esx_ambulancejob,
+--@ which leaves a downed player dead at 0 health. Point it at your own state if your script differs
 Config.Hooks.IsDead = function(playerId)
     if Player(playerId).state.isDead == true then
         return true
     end
     local ped = GetPlayerPed(playerId)
-    return ped ~= 0 and GetEntityHealth(ped) <= 0
+    return ped ~= 0 and GetEntityHealth(ped) <= (Config.DeadHealth or 0)
 end
 
 --@ Revive one player. by is who used the item

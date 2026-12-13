@@ -29,6 +29,28 @@ test("an_abandoned_use_does_not_block_the_next_one", function()
     eq(Session.open(store, 1, "card", items.card, 2, 20001, nil, 10000).token, 2)
 end)
 
+test("busy_is_known_before_any_expensive_check", function()
+    local store = {}
+    eq(Session.busy(store, 1, 0, 10000), false)
+    Session.open(store, 1, "i_repair", items.i_repair, 1, 0)
+    eq(Session.busy(store, 1, 5000, 10000), true)
+    eq(Session.busy(store, 1, 20001, 10000), false)
+    eq(Session.busy(store, 2, 5000, 10000), false)
+end)
+
+test("ids_keeps_positive_unique_integers_up_to_max", function()
+    eq(Session.ids({ 4, 4, 2, -1, "x", 1.5, 9 }, 8), { 4, 2, 9 })
+    eq(Session.ids({ 1, 2, 3 }, 2), { 1, 2 })
+    eq(Session.ids("1,2", 8), {})
+    eq(Session.ids(nil, 8), {})
+end)
+
+test("ammo_cap_falls_back_to_the_core_limit", function()
+    eq(Session.ammo(9990, 100, nil, 9999), 9)
+    eq(Session.ammo(9999, 100, nil, 9999), nil)
+    eq(Session.ammo(10, 6, 48, 9999), 6)
+end)
+
 test("finish_before_the_time_is_refused_and_ends_the_use", function()
     local store = {}
     Session.open(store, 1, "i_repair", items.i_repair, 4, 1000)

@@ -151,10 +151,40 @@ end)
 test("revive_near_needs_someone_down", function()
     reset()
     local def = { effect = { type = "revive_near", radius = 10.0 } }
-    local _, ctx = Effects.check(player(1), 1, "x", def)
+    local _, ctx = Effects.check(player(1), 1, "x", def, { 2 })
     eq(ctx.revive, { 2 })
     world.dead[2] = false
-    eq(Effects.check(player(1), 1, "x", def), "no_target")
+    eq(Effects.check(player(1), 1, "x", def, { 2 }), "no_target")
+end)
+
+test("revive_near_checks_only_the_named_players_and_never_scans_everyone", function()
+    reset()
+    local scanned = false
+    GetPlayers = function()
+        scanned = true
+        return { "1", "2", "3" }
+    end
+    world.peds[3] = 103
+    world.coords[103] = { x = 50, y = 0, z = 0 }
+    world.dead[3] = true
+    local def = { effect = { type = "revive_near", radius = 10.0 } }
+    eq(Effects.check(player(1), 1, "x", def, nil), "no_target")
+    eq(Effects.check(player(1), 1, "x", def, { 1, 3, 99, "x" }), "no_target")
+    local _, ctx = Effects.check(player(1), 1, "x", def, { 3, 2, 2 })
+    eq(ctx.revive, { 2 })
+    eq(scanned, false)
+end)
+
+test("ammo_without_a_max_uses_the_core_cap", function()
+    reset()
+    Config.MaxAmmo = 250
+    local def = { effect = { type = "ammo", weapon = "WEAPON_PUMPSHOTGUN", amount = 100 } }
+    eq(Effects.check(player(1, { ammo = 250 }), 1, "x", def), "full")
+    local p = player(1, { ammo = 200 })
+    local _, ctx = Effects.check(p, 1, "x", def)
+    Effects.apply(ctx)
+    eq(p.added, { 50 })
+    Config.MaxAmmo = nil
 end)
 
 test("armour_is_set_on_the_server_and_clamped", function()
