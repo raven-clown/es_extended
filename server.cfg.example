@@ -137,6 +137,7 @@ set raven_logs_connection ""                                            # joins 
 set raven_logs_garage ""                                                # raven_garage
 set raven_logs_expire ""                                                # raven_expire
 set raven_logs_admin ""                                                 # raven_admin: bans, kicks, items, money, roles
+set raven_logs_useitems ""                                              # raven_useitems, SQL only unless discord = true in raven_logs
 ## Key for the log page at http://<server>:30120/raven_logs/ (24 characters or more, empty keeps it closed).
 set raven_logs_token ""
 ## Public address of the log page, so Discord can show screenshots and link videos.
@@ -177,6 +178,9 @@ add_ace resource.es_extended command.remove_principal allow
 ## Give yourself the group on first start (find your identifier with the `players` console command),
 ## then manage groups in game with /setgroup.
 # add_principal identifier.license:CHANGE_ME group.superadmin
+
+## raven_weather: weather, time, blackout and weather cycle commands.
+add_ace group.admin raven_weather.admin allow
 
 ## raven_admin: the first owner of the staff panel. Add the rest of the staff from the panel.
 # add_ace identifier.license:CHANGE_ME raven_admin.owner allow
@@ -226,6 +230,17 @@ ensure raven_inventory
 ensure raven_vault
 ensure raven_trunk
 ensure raven_garage
+
+## Vehicle locks on U for owners, renters and given keys (replaces nc_vehiclekey). Needs raven_garage.
+ensure raven_keys
+
+## Usable items: instant animation, the server checks and takes the item when the time is up.
+## Start it after raven_inventory.
+ensure raven_useitems
+
+## Weather, blackout and the day and night clock (replaces raven_syns). Start it before raven_admin
+## so the staff panel's World tab drives it.
+ensure raven_weather
 
 ## Staff panel (F10 or /admin): roles by rank, bans that cover hardware IDs and follow players to new
 ## accounts, player search and profiles. Start it early so the ban check runs before players join.

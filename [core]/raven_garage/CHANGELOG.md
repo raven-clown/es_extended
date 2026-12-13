@@ -2,6 +2,11 @@
 
 All notable changes to raven_garage. Versions follow [semantic versioning](https://semver.org).
 
+## [2.4.0] - 2026-12-13
+
+### Added
+- `keyOf(identifier, plate)` export: the role (owner or renter) and rental times of a vehicle an online player holds, read from memory. raven_keys uses it to decide who may lock a car
+
 ## [2.3.0] - 2026-12-13
 
 ### Added

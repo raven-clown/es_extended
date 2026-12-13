@@ -1,0 +1,16 @@
+Config.Locale = {
+    no_permission = "You cannot use this command",
+    bad_weather = "Unknown weather. Use one of: %s",
+    bad_time = "Use: time <hour 0-23> [minute 0-59]",
+    weather_set = "Weather set to %s",
+    time_set = "Time set to %02d:%02d",
+    frozen = "Time frozen",
+    running = "Time running",
+    blackout_on = "Blackout on",
+    blackout_off = "Blackout off",
+    cycle_on = "Weather cycle on",
+    cycle_off = "Weather cycle off",
+    personal_set = "Your weather is now %s, only you see it",
+    personal_off = "You see the server weather again",
+    personal_bad = "You can pick: %s",
+}

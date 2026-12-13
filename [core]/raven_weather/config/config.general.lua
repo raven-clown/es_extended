@@ -1,0 +1,73 @@
+Config = Config or {}
+
+--@ Weather when nothing has been saved yet
+Config.Weather = "EXTRASUNNY"
+
+--@ Weather types the server accepts
+Config.Types = { "EXTRASUNNY", "CLEAR", "NEUTRAL", "SMOG", "FOGGY", "OVERCAST", "CLOUDS", "CLEARING", "RAIN", "THUNDER", "SNOW", "BLIZZARD", "SNOWLIGHT", "XMAS", "HALLOWEEN" }
+
+--@ Seconds a weather change takes to blend in on every client
+Config.Blend = 15
+
+--@ Game clock. Times of day are minutes after midnight (360 = 06:00)
+--@ DayMs and NightMs are real milliseconds per game minute (the game's own speed is 2000)
+Config.Clock = {
+    Hour = 12,
+    Minute = 0,
+    DayStart = 360,
+    NightStart = 1080,
+    DayMs = 5000,
+    NightMs = 1000,
+    Freeze = false,
+}
+
+--@ Blackout when nothing has been saved yet
+Config.Blackout = false
+
+--@ Automatic weather cycle on the server. Each weather stays for a random number of minutes
+--@ between the two values, then the next one is drawn from its weights
+--@ A weather missing from Weathers uses Default
+Config.Cycle = {
+    Enabled = false,
+    Default = { minutes = { 30, 60 }, next = { EXTRASUNNY = 1 } },
+    Weathers = {
+        EXTRASUNNY = { minutes = { 120, 180 }, next = { EXTRASUNNY = 6, CLEAR = 2, CLOUDS = 2 } },
+        CLEAR = { minutes = { 30, 60 }, next = { EXTRASUNNY = 5, CLOUDS = 3, OVERCAST = 1 } },
+        CLOUDS = { minutes = { 20, 40 }, next = { EXTRASUNNY = 3, CLEAR = 2, OVERCAST = 2 } },
+        OVERCAST = { minutes = { 15, 30 }, next = { CLOUDS = 3, RAIN = 2, CLEARING = 1 } },
+        RAIN = { minutes = { 5, 10 }, next = { CLEARING = 3, THUNDER = 1 } },
+        THUNDER = { minutes = { 5, 8 }, next = { RAIN = 2, CLEARING = 2 } },
+        CLEARING = { minutes = { 10, 20 }, next = { CLEAR = 3, EXTRASUNNY = 3 } },
+        XMAS = { minutes = 3, next = { EXTRASUNNY = 1 } },
+    },
+}
+
+--@ Areas that always show one time, for example interiors or event maps far from the city
+--@ coords and radius in metres, hour and minute shown inside
+Config.FixedTime = {
+    { coords = vector3(3476.32, -1625.24, 649.18), radius = 300.0, hour = 12, minute = 0 },
+    { coords = vector3(-3982.07, 2592.11, 5.00), radius = 200.0, hour = 12, minute = 0 },
+    { coords = vector3(-3967.56, 7582.74, 5.01), radius = 200.0, hour = 12, minute = 0 },
+    { coords = vector3(-8787.00, -8039.15, 2189.29), radius = 200.0, hour = 12, minute = 0 },
+}
+
+--@ A player may pick a weather for their own screen only. Empty command turns it off
+--@ /myweather XMAS, /myweather off
+Config.Personal = {
+    Command = "myweather",
+    Allowed = { "EXTRASUNNY", "XMAS", "SNOW" },
+}
+
+--@ Admin commands. A player needs the ACE below, the server console always may
+--@ weather <type>, time <hour> [minute], freezetime [on|off], blackout [on|off], weathercycle [on|off]
+Config.Ace = "raven_weather.admin"
+Config.Commands = {
+    weather = "weather",
+    time = "time",
+    freeze = "freezetime",
+    blackout = "blackout",
+    cycle = "weathercycle",
+}
+
+--@ raven_logs category for admin changes
+Config.LogCategory = "admin"

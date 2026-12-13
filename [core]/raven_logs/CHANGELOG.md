@@ -2,6 +2,11 @@
 
 All notable changes to raven_logs. Versions follow [semantic versioning](https://semver.org).
 
+## [1.0.2] - 2026-12-13
+
+### Added
+- `useitems` category for raven_useitems. It stays in SQL for 30 days and is not sent to Discord, since item uses are frequent. Set `discord = true` and `raven_logs_useitems` to copy it
+
 ## [1.0.1] - 2026-12-13
 
 ### Added

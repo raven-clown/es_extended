@@ -1,0 +1,14 @@
+# Changelog
+
+All notable changes to raven_keys. Versions follow [semantic versioning](https://semver.org).
+
+## [1.0.0] - 2026-12-13
+
+First version. Replaces `nc_vehiclekey`.
+
+### Added
+- U locks or unlocks the nearest vehicle the player holds a key for, within 8 m
+- Keys from raven_garage owners and renters, keys given by export, and a hook for job vehicles
+- The server locks through the `raven_lock` vehicle state bag and the door lock native
+- Remote sound and light flash for players nearby, key fob animation for the player
+- Exports `giveKey`, `removeKey`, `hasKey`, `setLocked`, `isLocked`, and client `block` and `toggle`

@@ -1,0 +1,62 @@
+# raven_keys
+
+Vehicle locks. Press U near your vehicle to lock or unlock it. It replaces `nc_vehiclekey`.
+
+## Features
+
+- U (players can rebind it in the FiveM key bindings) locks or unlocks the nearest vehicle you hold a key for, within `Config.Distance` (8 m). The client sends the few vehicles closest to you and the server takes the first one you may use, so a crowded car park still finds your car
+- Inside a vehicle the key works on that vehicle first
+- Who holds a key:
+  - the owner, unless the vehicle is rented out right now
+  - the renter, until the rental ends
+  - anyone given a key with the `giveKey` export, for example a job or a rental shop
+  - anyone `Config.Hooks.CanUse` allows, for example police on police cars
+  - nobody, once a timed vehicle has expired
+- Owners and renters come from raven_garage, read from memory, so a press costs no database query
+- The server locks the vehicle. It writes the `raven_lock` state bag on the vehicle and sets the door lock itself. Clients only send a request
+- Every player near the car hears the remote and sees the lights flash. The player who pressed plays the key fob animation
+- One press per `Config.Cooldown` ms, checked on both sides
+
+## Requirements
+
+- OneSync, this core (`es_extended`)
+- [raven_garage](../raven_garage/README.md) 2.4.0 for owner and renter keys
+
+## Install
+
+1. Stop `nc_vehiclekey`.
+2. Add it to `server.cfg` after raven_garage:
+
+   ```
+   ensure raven_garage
+   ensure raven_keys
+   ```
+
+## Configuration
+
+| File | What it sets |
+| --- | --- |
+| `config.general.lua` | Key, distance, candidates per press, cooldown, sound, flash and animation |
+| `config.locale.lua` | Messages |
+| `functions/config.functions.server.lua` | `CanUse` hook for extra keys |
+
+## Exports
+
+Server:
+
+| Export | Use |
+| --- | --- |
+| `giveKey(playerOrIdentifier, plate, seconds?)` | Give a key. Without seconds it lasts until removed or the server restarts |
+| `removeKey(playerOrIdentifier, plate?)` | Take one key back, or every given key without a plate |
+| `hasKey(playerOrIdentifier, plate)` | True for a given key, an owner or a renter |
+| `setLocked(entity, locked)` | Lock or unlock a vehicle from a script, with sound and flash |
+| `isLocked(entity)` | Lock state |
+
+Client:
+
+| Export | Use |
+| --- | --- |
+| `block(on)` | Turn the key off, for example while handcuffed |
+| `toggle()` | Same as pressing the key |
+
+The state bag `raven_lock` on a vehicle is `{ l = locked, s = sequence }`. Other resources may read it; only the server writes it.
