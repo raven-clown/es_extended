@@ -371,3 +371,62 @@ A.screenshot = { perm = "screenshot", run = function(ctx, p)
     end
     return { ok = true, pending = true }
 end }
+
+local function savedShots(license)
+    local ok, rows = pcall(function()
+        return exports.raven_logs:search({ category = Config.LogCategory, event = "admin:screenshot", player = license, limit = 50 })
+    end)
+    local out = {}
+    if not ok or type(rows) ~= "table" then
+        return out
+    end
+    for _, e in ipairs(rows) do
+        if e.shot and e.target and e.target.license == license then
+            out[#out + 1] = { name = e.shot, time = (math.tointeger(tonumber(e.id)) or 0) // 100000, by = e.actor and e.actor.name or nil }
+            if #out >= 12 then
+                break
+            end
+        end
+    end
+    return out
+end
+
+A.shots = { perm = "screenshot", run = function(ctx, p)
+    local license, _, err = Core.reach(ctx, p.license, true)
+    if not license then
+        return fail(err)
+    end
+    if GetResourceState("raven_logs") ~= "started" then
+        return fail("logs")
+    end
+    return { ok = true, rows = savedShots(license) }
+end }
+
+A.shotView = { perm = "screenshot", run = function(ctx, p)
+    if type(p.name) ~= "string" or not p.name:match("^%x+%.%a+$") then
+        return fail("bad")
+    end
+    local license, _, err = Core.reach(ctx, p.license, true)
+    if not license then
+        return fail(err)
+    end
+    if GetResourceState("raven_logs") ~= "started" then
+        return fail("logs")
+    end
+    local known = false
+    for _, s in ipairs(savedShots(license)) do
+        if s.name == p.name then
+            known = true
+            break
+        end
+    end
+    if not known then
+        return fail("bad")
+    end
+    local data = LoadResourceFile("raven_logs", "media/" .. p.name)
+    if not data then
+        return fail("gone_file")
+    end
+    TriggerLatentClientEvent("raven_admin:shot", ctx.src, 250000, license, mimeOf(p.name), data)
+    return { ok = true, pending = true }
+end }

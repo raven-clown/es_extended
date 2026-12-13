@@ -33,7 +33,8 @@ local SCHEMA <const> = {
             KEY `discord` (`discord`),
             KEY `fivem` (`fivem`),
             KEY `xbl` (`xbl`),
-            KEY `live` (`live`)
+            KEY `live` (`live`),
+            KEY `ip` (`ip`)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
     ]],
     [[
@@ -105,10 +106,55 @@ local SCHEMA <const> = {
             PRIMARY KEY (`license`)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
     ]],
+    [[
+        CREATE TABLE IF NOT EXISTS `raven_admin_names` (
+            `license` VARCHAR(64) NOT NULL,
+            `kind` VARCHAR(8) NOT NULL,
+            `name` VARCHAR(64) NOT NULL,
+            `first_seen` INT NOT NULL,
+            `last_seen` INT NOT NULL,
+            PRIMARY KEY (`license`, `kind`, `name`),
+            KEY `name` (`name`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+    ]],
+    [[
+        CREATE TABLE IF NOT EXISTS `raven_admin_reports` (
+            `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+            `license` VARCHAR(64) NOT NULL,
+            `name` VARCHAR(64) NULL,
+            `text` VARCHAR(512) NOT NULL,
+            `created_at` INT NOT NULL,
+            `claimed_by` VARCHAR(64) NULL,
+            `claimed_name` VARCHAR(64) NULL,
+            `closed_at` INT NULL,
+            `closed_name` VARCHAR(64) NULL,
+            `answer` VARCHAR(256) NULL,
+            PRIMARY KEY (`id`),
+            KEY `license` (`license`),
+            KEY `closed_at` (`closed_at`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+    ]],
+    [[
+        CREATE TABLE IF NOT EXISTS `raven_admin_duty` (
+            `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+            `license` VARCHAR(64) NOT NULL,
+            `name` VARCHAR(64) NULL,
+            `started_at` INT NOT NULL,
+            `ended_at` INT NULL,
+            `seen_at` INT NULL,
+            PRIMARY KEY (`id`),
+            KEY `license` (`license`),
+            KEY `started_at` (`started_at`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+    ]],
 }
 
 local COLUMNS <const> = {
     { "raven_admin_bans", "by_rank", "INT NULL AFTER `by_name`" },
+}
+
+local INDEXES <const> = {
+    { "raven_admin_players", "ip" },
 }
 
 Store.ready = false
@@ -129,6 +175,16 @@ function Store.init()
             if not added then
                 failed = failed + 1
                 print(("^1[raven_admin] could not add %s.%s: %s^7"):format(c[1], c[2], tostring(err)))
+            end
+        end
+    end
+    for _, k in ipairs(INDEXES) do
+        local ok, rows = pcall(MySQL.query.await, ("SHOW INDEX FROM `%s` WHERE `Key_name` = '%s'"):format(k[1], k[2]))
+        if ok and rows and #rows == 0 then
+            local added, err = pcall(MySQL.query.await, ("ALTER TABLE `%s` ADD KEY `%s` (`%s`)"):format(k[1], k[2], k[2]))
+            if not added then
+                failed = failed + 1
+                print(("^1[raven_admin] could not index %s.%s: %s^7"):format(k[1], k[2], tostring(err)))
             end
         end
     end
