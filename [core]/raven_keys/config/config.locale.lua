@@ -6,4 +6,5 @@ Config.Locale = {
     rented_out = "This vehicle is rented out",
     rent_over = "Your rental of this vehicle is over",
     expired = "This vehicle expired",
+    not_issued = "Your key does not fit this vehicle",
 }

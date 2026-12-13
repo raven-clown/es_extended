@@ -13,6 +13,7 @@ Vehicle locks. Press U near your vehicle to lock or unlock it. It replaces `nc_v
   - anyone `Config.Hooks.CanUse` allows, for example police on police cars
   - nobody, once a timed vehicle has expired
 - Owners and renters come from raven_garage, read from memory, so a press costs no database query
+- An owner or renter key only fits the vehicle raven_garage spawned for that plate (or one a script passed to raven_garage's `register`). A copy with the same plate, or a car whose plate text was changed on a client, does not open. Keys from `giveKey` go by plate, so give them for plates your script controls
 - The server locks the vehicle. It writes the `raven_lock` state bag on the vehicle and sets the door lock itself. Clients only send a request
 - Every player near the car hears the remote and sees the lights flash. The player who pressed plays the key fob animation
 - One press per `Config.Cooldown` ms, checked on both sides

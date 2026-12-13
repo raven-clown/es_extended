@@ -32,13 +32,23 @@ local function garageKey(identifier, plate)
     return ok and key or nil
 end
 
+local function issued(entity, plate)
+    local ok, real = pcall(function()
+        return exports.raven_garage:isIssued(entity, plate)
+    end)
+    return ok and real == true
+end
+
 local function allowed(src, identifier, entity, plate, now)
     if Rights.granted(granted, identifier, plate, now) then
         return true
     end
     local role, why = Rights.role(garageKey(identifier, plate), now)
     if role then
-        return true
+        if issued(entity, plate) then
+            return true
+        end
+        why = "not_issued"
     end
     local ok, extra = pcall(Config.Hooks.CanUse, src, entity, plate)
     if ok and extra == true then
