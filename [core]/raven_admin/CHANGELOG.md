@@ -2,6 +2,12 @@
 
 All notable changes to raven_admin. Versions follow [semantic versioning](https://semver.org).
 
+## [1.0.1] - 2026-12-13
+
+### Fixed
+- A ban on a staff member no longer stops working when the person who gave it is removed or demoted. The banner's rank is stored on the ban (`by_rank`, added to existing tables on start) and checked instead of their current role. Lifting a ban compares against the same stored rank
+- A player who connects while the database is not ready, or while the ban check fails, is checked again after joining and dropped if banned, instead of staying in unchecked
+
 ## [1.0.0] - 2026-12-13
 
 ### Added
