@@ -108,6 +108,9 @@ function Vehicles.load(identifier)
     for i = 1, #rows do
         local fresh = rowFrom(rows[i])
         local row = Vehicles.cached(fresh.plate) or fresh
+        if (row.expires or row.rentUntil) and not Timers[row.plate] then
+            Vehicles.track(row)
+        end
         if row.owner == identifier then
             list[row.plate] = row
             plateOwner[row.plate] = identifier

@@ -165,7 +165,7 @@ local function begin(playerId, xPlayer, s)
         notify(playerId, L.busy)
         return false
     end
-    if Config.Hooks.CanOpen(playerId, s.plate, s.owner) == false then
+    if Config.Hooks.CanOpen(playerId, s.plate, s.owner, s.via) == false then
         notify(playerId, L.no_access)
         return false
     end
@@ -314,6 +314,10 @@ local function recheck(playerId)
         return close(playerId, why)
     end
     if not stillAllowed(xPlayer, s) then
+        return close(playerId, "no_access")
+    end
+    local ok, allowed = pcall(Config.Hooks.CanOpen, playerId, s.plate, s.owner, s.via)
+    if not ok or allowed == false then
         close(playerId, "no_access")
     end
 end
@@ -324,8 +328,12 @@ AddEventHandler("esx:setGroup", recheck)
 CreateThread(function()
     while true do
         Wait(1000)
+        local ids = {}
         for playerId in pairs(sessions) do
-            recheck(playerId)
+            ids[#ids + 1] = playerId
+        end
+        for i = 1, #ids do
+            recheck(ids[i])
         end
         local now = GetGameTimer()
         for plate, hit in pairs(owners) do
@@ -575,8 +583,19 @@ end)
 
 exports("forgetOwner", function(plate)
     plate = normalize(plate)
-    if plate then
-        owners[plate] = nil
+    if not plate then
+        return
+    end
+    owners[plate] = nil
+    for playerId, s in pairs(sessions) do
+        if s.plate == plate and s.via ~= "admin" then
+            close(playerId, "no_access")
+        end
+    end
+    for playerId, l in pairs(links) do
+        if l.plate == plate then
+            links[playerId] = nil
+        end
     end
 end)
 

@@ -85,6 +85,7 @@ Config.DefaultGarage = "main"
 --@ Player to player rentals. The owner keeps the vehicle; the renter can use it until the time runs out.
 --@ fee and feePercent are paid by the owner when the renter accepts (fee + price * feePercent / 100).
 --@ The renter pays price to the owner. Models in blacklist cannot be rented out
+--@ historyDays: finished rentals older than this are removed from the history (0 keeps them forever)
 Config.Rent = {
     enabled = true,
     account = "bank",
@@ -96,17 +97,20 @@ Config.Rent = {
     timeout = 30,
     blacklist = {},
     endCommand = "rentend",
+    historyDays = 90,
 }
 
 --@ Giving a vehicle to another player from its key in the inventory. The giver pays fee (Config.Account).
 --@ Models in blacklist cannot be given. A single vehicle can also be locked with exports.raven_garage:setLocks(plate, { give = true, rent = true })
 --@ passRental lets a renter hand a rented vehicle to someone else for the rest of the time; it still goes back to the owner at the end
+--@ cooldown: seconds before the same vehicle can be given or passed on again
 Config.Transfer = {
     enabled = true,
     fee = 0,
     distance = 5.0,
     blacklist = {},
     passRental = true,
+    cooldown = 60,
 }
 
 --@ Log garage actions to the es_extended Discord log under this name (see Config.DiscordLogs in the core)

@@ -50,15 +50,19 @@ local function payTo(identifier, account, amount, reason)
     if not amount or amount <= 0 then
         return
     end
-    local xPlayer = ESX.GetPlayerFromIdentifier(identifier)
-    if xPlayer and not xPlayer.dropping then
-        return xPlayer.addAccountMoney(account, amount, reason)
-    end
-    if xPlayer then
-        local giveUp = GetGameTimer() + 30000
-        while ESX.GetPlayerFromIdentifier(identifier) == xPlayer and GetGameTimer() < giveUp do
-            Wait(100)
+    local giveUp = GetGameTimer() + 30000
+    while true do
+        local xPlayer = ESX.GetPlayerFromIdentifier(identifier)
+        if not xPlayer then
+            break
         end
+        if not xPlayer.dropping then
+            return xPlayer.addAccountMoney(account, amount, reason)
+        end
+        if GetGameTimer() > giveUp then
+            break
+        end
+        Wait(100)
     end
     local ok, err = pcall(MySQL.update.await,
         "UPDATE `users` SET `accounts` = JSON_SET(`accounts`, CONCAT('$.', ?), COALESCE(JSON_EXTRACT(`accounts`, CONCAT('$.', ?)), 0) + ?) WHERE `identifier` = ?",
@@ -122,6 +126,20 @@ local function openHistory(row, owner, ownerName, renter, renterName, hours, pri
         "INSERT INTO `raven_garage_rentals` (`plate`, `model`, `owner`, `owner_name`, `renter`, `renter_name`, `hours`, `price`, `fee`, `started_at`, `ends_at`) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
         { row.plate, row.props and row.props.model, owner, ownerName, renter, renterName, hours, price, fee, now(), untilUnix })
 end
+
+CreateThread(function()
+    Wait(60000)
+    while true do
+        local days = math.tointeger(tonumber(Config.Rent.historyDays)) or 0
+        if days > 0 then
+            local ok, removed = pcall(MySQL.update.await, "DELETE FROM `raven_garage_rentals` WHERE `ended_at` IS NOT NULL AND `ended_at` < ?", { now() - days * 86400 })
+            if ok and (tonumber(removed) or 0) > 0 then
+                print(("[raven_garage] removed %d old rental history rows"):format(removed))
+            end
+        end
+        Wait(6 * 3600000)
+    end
+end)
 
 function Rentals.history(plate, identifier, limit)
     local row = Vehicles.find(plate)
@@ -242,6 +260,7 @@ local function accept(o, xTarget)
     end
     payTo(o.owner, cfg.account, o.price, "Rent income " .. o.plate)
     Vehicles.track(row)
+    Vehicles.forget(row.plate)
     closeHistory(row.plate, "replaced")
     openHistory(row, o.owner, ownerName, o.renter, renterName, o.hours, o.price, o.fee, untilUnix)
 

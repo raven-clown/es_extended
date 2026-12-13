@@ -112,8 +112,35 @@ RegisterNetEvent("raven_garage:keys", function()
     end
 end)
 
+local moved = {}
+
+local function settled(plate, cooldown)
+    local t = GetGameTimer()
+    local last = moved[plate]
+    if last and t - last < cooldown then
+        return false, math.ceil((cooldown - (t - last)) / 1000)
+    end
+    return true
+end
+
+CreateThread(function()
+    while true do
+        Wait(300000)
+        local t = GetGameTimer()
+        for plate, at in pairs(moved) do
+            if t - at > 3600000 then
+                moved[plate] = nil
+            end
+        end
+    end
+end)
+
 local function give(playerId, xPlayer, row, value)
     local cfg = Config.Transfer
+    local fresh, wait = settled(row.plate, (tonumber(cfg.cooldown) or 60) * 1000)
+    if not fresh then
+        return notify(playerId, L.key_cooldown:format(wait))
+    end
     local target = math.tointeger(tonumber(type(value) == "table" and value.target or value))
     local ok, role = Rules.canGive(row, xPlayer.identifier, cfg, now())
     if not ok then
@@ -132,6 +159,7 @@ local function give(playerId, xPlayer, row, value)
             return notify(playerId, L.rent_self)
         end
         if Rentals.pass(row, xPlayer, xTarget) then
+            moved[row.plate] = GetGameTimer()
             notify(playerId, L.key_passed:format(row.name or row.plate, xTarget.getName()), "success")
             notify(target, L.key_received_rent:format(row.name or row.plate, Rentals.nameOf(row.owner) or "-", ExpireDate(row.rentUntil)), "success")
         end
@@ -152,6 +180,7 @@ local function give(playerId, xPlayer, row, value)
         end
         return notify(playerId, L.key_failed)
     end
+    moved[row.plate] = GetGameTimer()
     notify(playerId, L.key_given:format(row.name or row.plate, xTarget.getName()), "success")
     notify(target, L.key_received:format(row.name or row.plate, xPlayer.getName(), row.parking and (GarageLabels[row.parking] or row.parking) or "-"), "success")
     TriggerEvent("raven_garage:given", row.plate, xPlayer.identifier, xTarget.identifier)

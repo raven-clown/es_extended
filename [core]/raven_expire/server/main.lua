@@ -33,6 +33,9 @@ local function started(resource)
 end
 
 local function applyRules()
+    pcall(function()
+        exports.es_extended:clearItemRules()
+    end)
     for name, cfg in pairs(items) do
         exports.es_extended:setItemRules("item", name, { give = false, drop = false, store = cfg.vault and "personal" or "none" })
     end
@@ -187,13 +190,17 @@ local function labelOf(kind, name)
     return ESX.GetItemLabel and ESX.GetItemLabel(name) or name
 end
 
+local function live(playerId, p)
+    return not p.dead and players[playerId] == p
+end
+
 local function process(playerId, p, xPlayer, kind, name, t)
     local before = p[kind][name]
     if not before or not Ledger.tracked(items, weapons, kind, name) then
         return false
     end
     local held = have(xPlayer, kind, name)
-    if held == nil then
+    if held == nil or not live(playerId, p) then
         return false
     end
     local list = Ledger.trim(before, held)
@@ -225,9 +232,13 @@ local function process(playerId, p, xPlayer, kind, name, t)
 end
 
 function Expire.sweep(playerId, force)
-    local p, xPlayer = players[playerId], ESX.GetPlayerFromId(playerId)
-    if not p or not xPlayer or not lock(p) then
+    local p = players[playerId]
+    if not p or not lock(p) then
         return
+    end
+    local xPlayer = ESX.GetPlayerFromId(playerId)
+    if not xPlayer or not live(playerId, p) then
+        return unlock(p)
     end
     local t, changed = now(), force == true
     local ok, err = pcall(function()
@@ -295,7 +306,7 @@ function Expire.giveItem(playerId, name, count, time)
     local ok, result = pcall(function()
         local before = p.item[name] or {}
         local held = have(xPlayer, "item", name)
-        if held == nil then
+        if held == nil or not live(playerId, p) then
             return false
         end
         local base = Ledger.trim(before, held)
@@ -340,6 +351,9 @@ function Expire.giveWeapon(playerId, name, ammo, time)
         return false
     end
     local ok, result = pcall(function()
+        if not live(playerId, p) then
+            return false
+        end
         local before = p.weapon[name] or {}
         local held = xPlayer.hasWeapon(name)
         local after = Ledger.grant(Ledger.trim(before, held and 1 or 0), "pass", 1, seconds, now())
@@ -447,6 +461,9 @@ AddEventHandler("esx:playerLoaded", function(playerId, xPlayer)
 end)
 
 AddEventHandler("esx:playerDropped", function(playerId)
+    if players[playerId] then
+        players[playerId].dead = true
+    end
     players[playerId] = nil
     pending[playerId] = nil
 end)
@@ -467,11 +484,12 @@ AddEventHandler("playerDropped", function()
     asked[source] = nil
 end)
 
+applyRules()
+
 CreateThread(function()
     while not ExpireDB.ready() do
         Wait(100)
     end
-    applyRules()
     checkNames()
     for _, xPlayer in pairs(ESX.GetExtendedPlayers()) do
         attach(xPlayer.source, xPlayer)

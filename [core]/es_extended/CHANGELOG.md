@@ -2,6 +2,13 @@
 
 All notable changes to this core. Versions follow [semantic versioning](https://semver.org).
 
+## [2.3.1] - 2026-12-13
+
+### Fixed
+
+- Item rules are no longer dropped when the resource that set them stops, so restarting raven_expire never opens a window to give bound items away
+- `clearItemRules` export removes the calling resource's rules on purpose
+
 ## [2.3.0] - 2026-12-13
 
 ### Added

@@ -64,24 +64,30 @@ function ESX.ItemAllowed(kind, name, action, personal)
     return r[action] ~= false
 end
 
-AddEventHandler("onResourceStop", function(resource)
-    local changed = false
+---Removes every rule set by the calling resource. Rules stay when that resource stops,
+---so a restart never opens a window where bound items can be given away.
+---@return integer removed
+function ESX.ClearItemRules()
+    local resource = GetInvokingResource() or "es_extended"
+    local removed = 0
     for kind, list in pairs(owners) do
         for k, owner in pairs(list) do
             if owner == resource then
                 list[k] = nil
                 rules[kind][k] = nil
-                changed = true
+                removed = removed + 1
             end
         end
     end
-    if changed then
+    if removed > 0 then
         publish()
     end
-end)
+    return removed
+end
 
 publish()
 
 exports("setItemRules", ESX.SetItemRules)
+exports("clearItemRules", ESX.ClearItemRules)
 exports("getItemRules", ESX.GetItemRules)
 exports("itemAllowed", ESX.ItemAllowed)

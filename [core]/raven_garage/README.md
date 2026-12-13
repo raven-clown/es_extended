@@ -55,7 +55,7 @@ Trunks moved to [raven_trunk](../raven_trunk/README.md). Capacity per model now 
 
 | File | What it sets |
 | --- | --- |
-| `config.general.lua` | Key, pictures, payment account, ghost time, free pound reasons, police impound, expiry (`ExpirySweep`, `Warn`, `ExpiredTrunk`, `DefaultGarage`), rentals (`Rent`), giving (`Transfer`), log name |
+| `config.general.lua` | Key, pictures, payment account, ghost time, free pound reasons, police impound, expiry (`ExpirySweep`, `Warn`, `ExpiredTrunk`, `DefaultGarage`), rentals (`Rent`, with `historyDays` to prune old history), giving (`Transfer`, with a per-vehicle `cooldown`), log name |
 | `garages/*.lua` | `AddGarage({...})`: name, type, jobs, options and prices, points, spawn spots, marker, blip |
 | `pounds/*.lua` | `AddPound({...})`: collect price, repair price, garages it can send to, discount item, points, spawn spots |
 | `stores/*.lua` | `AddStore({...})`: garage, type, zone, auto store, unowned vehicles, trunk link, exit spot |
@@ -93,6 +93,7 @@ Server:
 | `setLocks(plate, { give, rent })`, `getLocks(plate)` | Block giving or renting one vehicle |
 | `expiryOf(plate)`, `setExpiry(plate, unix)` | Read or change a vehicle's end time (nil to make it permanent) |
 | `isLocked(plate)` | True while the vehicle is rented out |
+| `isShell(plate)` | True while the vehicle is an expired shell waiting for its trunk to be emptied |
 | `endRental(plate)` | End a rental now and send the vehicle back |
 | `newPlate(prefix)` | A free plate |
 | `changeVehicleAll(oldOwner, newOwner)` | Move every vehicle from one identifier to another |

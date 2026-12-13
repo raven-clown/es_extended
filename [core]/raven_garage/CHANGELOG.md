@@ -2,6 +2,23 @@
 
 All notable changes to raven_garage. Versions follow [semantic versioning](https://semver.org).
 
+## [2.2.1] - 2026-12-13
+
+### Fixed
+
+- Giving, renting out or expiring a vehicle now closes every trunk the old holder still had open, so they can no longer take from or lock the new owner's trunk
+- An expired shell's trunk can only be emptied from the garage menu; a forged copy of the plate can no longer open it to put items in
+- Police impounding a forged copy of a parked or expired vehicle no longer moves the real one to the pound
+- A renter whose time ran out can no longer store or take out the car before the sweep returns it; rows loaded at login are tracked again
+- Shells are rescanned every 30 minutes instead of 10, and no longer scan every vehicle in the world each time
+- Garage refunds to a player who is online now go to their account in memory, not through the database (the next save used to overwrite them); a player who is leaving gets it after their last save
+
+### Added
+
+- `Config.Transfer.cooldown` (60 s): a vehicle cannot be given or passed on again right away
+- `Config.Rent.historyDays` (90): old finished rentals are removed from the history
+- Export `isShell(plate)`
+
 ## [2.2.0] - 2026-12-13
 
 ### Added

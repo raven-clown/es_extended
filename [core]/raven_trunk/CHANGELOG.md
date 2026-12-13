@@ -2,6 +2,13 @@
 
 All notable changes to raven_trunk. Versions follow [semantic versioning](https://semver.org).
 
+## [1.2.1] - 2026-12-13
+
+### Fixed
+
+- `forgetOwner(plate)` closes every open session and link on the plate except admin ones, so a trunk does not stay open for someone who gave the vehicle away
+- `Config.Hooks.CanOpen` gets `via` and runs again every second while a trunk is open. The default refuses expired shells unless opened from the garage menu
+
 ## [1.2.0] - 2026-12-13
 
 ### Added

@@ -100,6 +100,8 @@ Who may use it is decided by `Config.Hooks.CanStore(xPlayer, plate, name, count)
 - Distance and access are checked again on every move and every second; losing the job or admin closes the trunk
 - Moves are validated by raven_inventory's storage library
 - A job or unlocked trunk of an owned plate opens only through the vehicle raven_garage spawned (`Config.Hooks.IsReal`), so a client-made copy with a forged plate cannot reach someone else's trunk
+- `Config.Hooks.CanOpen(playerId, plate, owner, via)` runs on open and again every second while the trunk is open. By default rented vehicles stay closed and an expired shell can only be emptied from the garage menu
+- When a vehicle changes hands, is rented out or expires, raven_garage calls `forgetOwner(plate)`, which closes every open session and link on that plate except admin ones
 - Actions are rate limited and logged to the core's Discord log as `Trunk`
 
 ## Credits

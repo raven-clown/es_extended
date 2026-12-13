@@ -143,7 +143,10 @@ function Expiry.expire(plate)
         end
         local t = Timers[plate] or {}
         local first = not t.shell
-        Vehicles.despawn(row.plate)
+        if first then
+            Vehicles.despawn(row.plate)
+            Vehicles.forget(row.plate)
+        end
 
         if first and Config.ExpiredTrunk == "vault" and toVault(row) then
             message(row.owner, L.shell_vault:format(title(row)), "success")
@@ -190,12 +193,20 @@ AddEventHandler("onResourceStart", function(resource)
     end
 end)
 
+exports("isShell", function(plate)
+    plate = Vehicles.plate(plate)
+    local t = plate and Timers[plate]
+    return t ~= nil and t.expires ~= nil and t.expires <= now()
+end)
+
 CreateThread(function()
-    local round = 0
+    local lastShells = GetGameTimer()
     while true do
         Wait(Config.ExpirySweep)
-        round = round + 1
-        local shells = recheck or round % 20 == 0
+        local shells = recheck or GetGameTimer() - lastShells > 1800000
+        if shells then
+            lastShells = GetGameTimer()
+        end
         recheck = false
         local t, due = now(), {}
         for plate, timer in pairs(Timers) do

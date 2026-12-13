@@ -87,8 +87,19 @@ local function refund(xPlayer, amount, reason)
     if not amount or amount <= 0 then
         return
     end
-    if ESX.GetPlayerFromId(xPlayer.source) == xPlayer then
-        return xPlayer.addAccountMoney(Config.Account, amount, reason)
+    local giveUp = GetGameTimer() + 30000
+    while true do
+        local current = ESX.GetPlayerFromIdentifier(xPlayer.identifier)
+        if not current then
+            break
+        end
+        if not current.dropping then
+            return current.addAccountMoney(Config.Account, amount, reason)
+        end
+        if GetGameTimer() > giveUp then
+            break
+        end
+        Wait(100)
     end
     local ok, err = pcall(MySQL.update.await,
         "UPDATE `users` SET `accounts` = JSON_SET(`accounts`, CONCAT('$.', ?), COALESCE(JSON_EXTRACT(`accounts`, CONCAT('$.', ?)), 0) + ?) WHERE `identifier` = ?",
@@ -466,6 +477,9 @@ local function refusal(row, role, action)
     if role == "renter" and not RENTER_ACTIONS[action] then
         return L.renter_cannot
     end
+    if role == "renter" and not (row.rentUntil and row.rentUntil > os.time()) then
+        return L.renter_cannot
+    end
     return nil
 end
 
@@ -692,6 +706,10 @@ RegisterNetEvent("raven_garage:store", function(index, netId, condition)
     if row and role == "owner" and row.renter then
         return notify(playerId, L.rented_out:format(ExpireDate(row.rentUntil or os.time())))
     end
+    if row and role == "renter" and not (row.rentUntil and row.rentUntil > os.time()) then
+        Rentals.finish(row.plate, "time")
+        return notify(playerId, L.not_owner)
+    end
 
     local function leave()
         DeleteEntity(entity)
@@ -805,9 +823,14 @@ RegisterNetEvent("raven_garage:impound", function(netId)
     if row and busy[row.plate] then
         return
     end
-    if row then
+    local copy = row and (row.stored or Expiry.isShell(row) or (row.props.issued and not Vehicles.isIssued(entity, plate)))
+    if copy then
+        log("Impound copy", ("%s [%d] impounded a copy of %s, the owner's car was left alone"):format(xPlayer.getName(), playerId, plate))
+    elseif row then
+        busy[row.plate] = true
         row.stored, row.pound = false, cfg.reason
         Vehicles.save(row, { "stored", "pound" })
+        busy[row.plate] = nil
     end
 
     DeleteEntity(entity)

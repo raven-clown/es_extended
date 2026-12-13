@@ -50,13 +50,25 @@ test("state_mirrors_globalstate", function()
     eq(GlobalState["esx:itemRules"].item.card_x2.give, false)
 end)
 
-test("resource_stop_clears_its_rules", function()
+test("resource_stop_keeps_rules", function()
+    invoking = "raven_expire"
+    ESX.SetItemRules("item", "card_x2", { give = false })
+    if handlers.onResourceStop then
+        handlers.onResourceStop("raven_expire")
+    end
+    eq(ESX.GetItemRules("item", "card_x2").give, false)
+    eq(ESX.ItemAllowed("item", "card_x2", "give"), false)
+end)
+
+test("clear_removes_only_callers_rules", function()
     invoking = "other_res"
     ESX.SetItemRules("item", "token", { drop = false })
     invoking = "raven_expire"
-    handlers.onResourceStop("raven_expire")
+    ESX.SetItemRules("item", "card_x2", { give = false })
+    eq(ESX.ClearItemRules() >= 1, true)
     eq(ESX.GetItemRules("item", "card_x2"), nil)
     eq(ESX.GetItemRules("item", "token").drop, false)
+    eq(GlobalState["esx:itemRules"].item.card_x2, nil)
 end)
 
 test("bad_input_rejected", function()

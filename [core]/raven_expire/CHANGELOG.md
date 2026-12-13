@@ -2,6 +2,13 @@
 
 All notable changes to raven_expire. Versions follow [semantic versioning](https://semver.org).
 
+## [1.0.1] - 2026-12-13
+
+### Fixed
+
+- A player who leaves in the middle of a sweep no longer keeps an expired item; it is taken on the next login
+- Item rules are applied as soon as the resource starts and old ones are cleared first
+
 ## [1.0.0] - 2026-12-13
 
 First version. Replaces `Undg_itemexpired` and `raven_rented`.
