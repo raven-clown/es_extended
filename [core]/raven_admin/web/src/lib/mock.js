@@ -29,6 +29,13 @@ const world = {
 };
 
 let tools = [];
+const mockNow = Math.floor(Date.now() / 1000);
+let mockRestart = { at: mockNow + 3 * 3600 + 125, kind: "auto", now: mockNow };
+const reports = [
+  { id: 41, license: "license:a1", name: "Somchai", text: "Stuck under the map near the hospital, cannot move at all.", created: mockNow - 240, online: 12 },
+  { id: 42, license: "license:a2", name: "Mali", text: "Someone is shooting everyone at Legion Square for no reason, black car no plate.", created: mockNow - 90, online: 33, claimedBy: "Anon", mine: false },
+  { id: 39, license: "license:a3", name: "Krit", text: "Lost my car after the restart.", created: mockNow - 7200, closed: mockNow - 6000, closedBy: "Anon", answer: "Returned it to the main garage." },
+];
 const frozen = new Set();
 const buckets = {};
 let garage = [
@@ -114,7 +121,7 @@ export function mockOpen() {
     ],
     reasons: ["Cheating", "Random deathmatch", "Vehicle deathmatch", "Exploiting a bug", "Toxic behavior", "Breaking roleplay"],
     maxDays: 30,
-    limits: { items: 1000, money: 10000000, ammo: 250, players: 64, vehicles: 5, days: 365, radius: 250 },
+    limits: { items: 1000, money: 10000000, ammo: 250, players: 64, vehicles: 5, days: 365, radius: 250, sweep: 300 },
     dimensions: [
       { name: "main", label: "Main", bucket: 0, count: 180 },
       { name: "event", label: "Event", bucket: 10, count: 4 },
@@ -127,7 +134,7 @@ export function mockOpen() {
     tools: [...tools],
     noclipKey: "HOME",
     announceSeconds: 10,
-    counts: { online: 186, staff: 4 },
+    counts: { online: 186, staff: 4, reports: 2 },
   };
 }
 
@@ -376,9 +383,82 @@ export async function mockCall(name, payload) {
     const hit = payload.all ? garage.filter((v) => !v.stored && !v.pound) : garage.filter((v) => payload.plates.includes(v.plate));
     if (payload.all && hit.length === 0) return { ok: false, error: "nothing_lost" };
     if (payload.op === "store") hit.forEach((v) => Object.assign(v, { stored: 1, pound: null, parking: v.parking ?? "main" }));
+    else if (payload.op === "impound") hit.forEach((v) => Object.assign(v, { stored: 0, pound: "admin" }));
     else garage = garage.filter((v) => !hit.includes(v));
     return { ok: true, done: hit.length, failed: 0 };
   }
+  if (name === "vehicleMove") {
+    if (payload.to === "0") return { ok: false, error: "no_recipient" };
+    if (!payload.confirm) return { ok: true, to: /^\d+$/.test(payload.to) ? { name: "Mali Srisuk", id: Number(payload.to), identifier: "char1:9f2" } : { name: "Somchai Dee", identifier: payload.to }, count: payload.plates.length };
+    garage = garage.filter((v) => !payload.plates.includes(v.plate));
+    return { ok: true, done: payload.plates.length, failed: 0 };
+  }
+  if (name === "shots") {
+    const now = Math.floor(Date.now() / 1000);
+    return { ok: true, rows: [{ name: "a1.webp", time: now - 3600, by: "Anon" }, { name: "b2.webp", time: now - 86400 * 2, by: "Helper Joe" }] };
+  }
+  if (name === "shotView") return { ok: false, error: "gone_file" };
+  if (name === "flags") {
+    const now = Math.floor(Date.now() / 1000);
+    return {
+      ok: true,
+      rows: [
+        { id: 3, license: "license:a2", name: "Mali", online: 33, reason: "speed", detail: "38.4 m/s on foot", count: 4, first: now - 200, time: now - 40 },
+        { id: 2, license: "license:a1", name: "Somchai", online: 12, reason: "explosion", detail: "type 7 scale 1, not allowed", count: 1, first: now - 900, time: now - 900 },
+        { id: 1, license: "license:a3", name: "Krit", reason: "godmode", count: 1, first: now - 4000, time: now - 4000, handled: "Anon" },
+      ],
+      now,
+    };
+  }
+  if (name === "flagHandled") return { ok: true };
+  if (name === "restart") {
+    const now = Math.floor(Date.now() / 1000);
+    if (payload.op === "plan") mockRestart = { at: now + payload.minutes * 60, kind: "manual", by: "You", now };
+    if (payload.op === "cancel") mockRestart = null;
+    return { ok: true, plan: mockRestart ? { ...mockRestart, now } : null, times: ["06:00"] };
+  }
+  if (name === "duty") return { ok: true, since: payload.on ? Math.floor(Date.now() / 1000) : null, now: Math.floor(Date.now() / 1000) };
+  if (name === "dutyHours") return { ok: true, days: payload.days, totals: { [people[0].license]: 3600 * 9 + 1200 }, on: { [people[0].license]: Math.floor(Date.now() / 1000) - 1800 } };
+  if (name === "audit") {
+    const base = Math.floor(Date.now() / 1000);
+    const all = [
+      { id: (base - 60) * 100000, time: base - 60, event: "ban", title: "Ban", message: "Cheating", by: { name: "Anon", license: people[0].license }, target: { name: "Krit", char: "Krit Wong", license: "license:a3" }, fields: [{ name: "Until", value: "permanent" }, { name: "Hardware IDs", value: "5" }] },
+      { id: (base - 600) * 100000, time: base - 600, event: "vehicle_impound", title: "Impound vehicles", message: "2 done, 0 failed", by: { name: "Anon", license: people[0].license }, target: { name: "Mali", license: "license:a2" }, fields: [{ name: "Plates", value: "AB 123, CD 456" }] },
+      { id: (base - 3600) * 100000, time: base - 3600, event: "money", title: "Money", message: "bank +5000", by: { name: "Helper Joe", license: "license:h1" }, target: { name: "Somchai", license: "license:a1" } },
+    ];
+    const q = (payload.q || "").toLowerCase();
+    return { ok: true, rows: all.filter((r) => !q || r.title.toLowerCase().includes(q) || (r.message || "").toLowerCase().includes(q)), more: false };
+  }
+  if (name === "reports") {
+    const now = Math.floor(Date.now() / 1000);
+    const open = reports.filter((r) => !r.closed);
+    return { ok: true, rows: payload.closed ? reports.filter((r) => r.closed) : open, open: open.length, now };
+  }
+  if (name === "reportClaim") {
+    const r = reports.find((x) => x.id === payload.id);
+    Object.assign(r, { claimedBy: "You", mine: true });
+    return { ok: true };
+  }
+  if (name === "reportClose") {
+    const r = reports.find((x) => x.id === payload.id);
+    Object.assign(r, { closed: Math.floor(Date.now() / 1000), closedBy: "You", answer: payload.answer || null });
+    return { ok: true };
+  }
+  if (name === "history") {
+    const now = Math.floor(Date.now() / 1000);
+    return {
+      ok: true,
+      names: {
+        name: [{ name: "Somchai", first: now - 86400 * 40, last: now - 600 }, { name: "xX_Som_Xx", first: now - 86400 * 120, last: now - 86400 * 41 }],
+        char: [{ name: "Somchai Dee", first: now - 86400 * 120, last: now - 600 }],
+      },
+      links: [
+        { license: "license:alt1", name: "SomAlt", last: now - 7200, shared: ["discord", "hwid"], hwid: 3, banned: true },
+        { license: "license:alt2", name: "Friend PC", last: now - 86400 * 3, shared: ["hwid"], hwid: 1, online: 42 },
+      ],
+    };
+  }
+  if (name === "sweep") return payload.run ? { ok: true, store: 6, delete: 11, failed: 0, busy: 2 } : { ok: true, store: 6, delete: 11, busy: 2 };
   if (name === "lostVehicles") return { ok: true, done: 37, failed: 0 };
   if (name === "ban" && !payload.reason) return { ok: false, error: "reason" };
   if (name === "ban") return { ok: true, id: 40, hwid: 5 };

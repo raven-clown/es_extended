@@ -59,6 +59,66 @@
     });
   }
 
+  let radius = $state(50);
+  let swept = $state(null);
+
+  $effect(() => {
+    radius;
+    swept = null;
+  });
+
+  function sweep(go) {
+    const r = Math.max(1, Math.min(ctx.limits?.sweep ?? 300, Math.floor(Number(radius) || 0)));
+    run("sweep", { radius: r, run: go }, (res) => {
+      if (!go) return (swept = res);
+      swept = null;
+      say(res.failed > 0 ? t("vehPartly", res.store + res.delete, res.failed) : t("sweepDone", res.store, res.delete), res.failed > 0);
+    });
+  }
+
+  let restart = $state(null);
+  let minutes = $state(10);
+  let restartNow = $state(Math.floor(Date.now() / 1000));
+  let restartSkew = 0;
+
+  function showRestart(res) {
+    restart = res.plan ?? null;
+    restartNow = Math.floor(Date.now() / 1000);
+    if (typeof res.plan?.now === "number") restartSkew = res.plan.now - restartNow;
+  }
+
+  $effect(() => {
+    if (!ctx.can("restart")) return;
+    call("restart", { op: "status" }).then((res) => res && res.ok && showRestart(res));
+    const tick = setInterval(() => (restartNow = Math.floor(Date.now() / 1000)), 1000);
+    return () => clearInterval(tick);
+  });
+
+  const restartLeft = $derived(restart ? Math.max(0, restart.at - (restartNow + restartSkew)) : 0);
+
+  function clockText(s) {
+    const m = Math.floor(s / 60);
+    const h = Math.floor(m / 60);
+    const ss = String(s % 60).padStart(2, "0");
+    return h > 0 ? `${h}:${String(m % 60).padStart(2, "0")}:${ss}` : `${m}:${ss}`;
+  }
+
+  function planRestart() {
+    const m = Math.floor(Number(minutes) || 0);
+    if (m < 1 || m > 240) return say(errorText("bad"), true);
+    run("restart", { op: "plan", minutes: m }, (res) => {
+      showRestart(res);
+      say(t("restartPlanned", m));
+    });
+  }
+
+  function cancelRestart() {
+    run("restart", { op: "cancel" }, (res) => {
+      showRestart(res);
+      say(t("restartCancelled"));
+    });
+  }
+
   function everyone(name) {
     run(name, { confirm: true }, (res) => say(t("healedAll", res.given ?? 0)));
   }
@@ -117,6 +177,39 @@
           </div>
           <div style="margin-top: calc(8 * var(--u))">
             <Hold danger ms={700} disabled={!!busy} ondone={() => vehicle("delete")}><Icon name="trash" size={13} />{t("v_holdDelete")}</Hold>
+          </div>
+        </div>
+      {/if}
+
+      {#if ctx.can("vehicle.sweep")}
+        <div class="field">
+          <div class="sec" style="margin: 0"><span class="cap">{t("sweep")}</span><span class="rule"></span></div>
+          <p class="hint">{t("sweepHint")}</p>
+          <div style="display: flex; gap: calc(8 * var(--u))">
+            <input class="input" type="number" min="1" max={ctx.limits?.sweep ?? 300} bind:value={radius} />
+            <button class="btn" disabled={!!busy} onclick={() => sweep(false)}><Icon name="search" size={13} />{t("sweepCheck", Math.floor(Number(radius) || 0))}</button>
+          </div>
+          {#if swept}
+            <p class="hint">{t("sweepFound", swept.store, swept.delete, swept.busy)}</p>
+            <Hold danger ms={1200} disabled={!!busy || swept.store + swept.delete === 0} ondone={() => sweep(true)}>
+              <Icon name="car" size={13} />{t("sweepRun", Math.floor(Number(radius) || 0))}
+            </Hold>
+          {/if}
+        </div>
+      {/if}
+
+      {#if ctx.can("restart")}
+        <div class="field">
+          <div class="sec" style="margin: 0"><span class="cap">{t("restart")}</span><span class="rule"></span></div>
+          {#if restart}
+            <p class="hint">{t(restart.kind === "auto" ? "restartAuto" : "restartManual", clockText(restartLeft), restart.by ?? "")}</p>
+            <Hold ms={1000} disabled={!!busy} ondone={cancelRestart}><Icon name="x" size={13} />{t("restartCancel")}</Hold>
+          {:else}
+            <p class="hint">{t("restartNone")}</p>
+          {/if}
+          <div style="display: flex; gap: calc(8 * var(--u))">
+            <input class="input" type="number" min="1" max="240" bind:value={minutes} />
+            <button class="btn" disabled={!!busy} onclick={planRestart}><Icon name="clock" size={13} />{t("restartPlan", Math.floor(Number(minutes) || 0))}</button>
           </div>
         </div>
       {/if}

@@ -55,5 +55,6 @@ CreateThread(function()
         print("^1[raven_admin] some tables could not be created, see the errors above^7")
     end
     Staff.load()
+    AdminDuty.boot()
     Players.boot()
 end)

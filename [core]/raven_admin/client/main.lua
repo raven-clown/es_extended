@@ -190,6 +190,28 @@ RegisterNetEvent("raven_admin:warned", function(text)
     ESX.ShowNotification(Locale.Warned .. tostring(text))
 end)
 
+RegisterNetEvent("raven_admin:notify", function(text)
+    if type(text) == "string" then
+        ESX.ShowNotification(text)
+    end
+end)
+
+RegisterNetEvent("raven_admin:report", function(data)
+    if type(data) ~= "table" then
+        return
+    end
+    if data.kind == "new" then
+        ESX.ShowNotification(Locale.ReportNew:format(tostring(data.id), tostring(data.name), tostring(data.player)))
+    end
+    SendNUIMessage({ action = "report", kind = tostring(data.kind), id = tonumber(data.id) })
+end)
+
+RegisterNetEvent("raven_admin:flag", function(row)
+    if type(row) == "table" then
+        SendNUIMessage({ action = "flag", row = row })
+    end
+end)
+
 RegisterNetEvent("raven_admin:received", function()
     ESX.ShowNotification(Locale.Received)
 end)
