@@ -12,6 +12,7 @@ local RESTORE_DELAY <const> = 1000
 
 local catalog = Rules.catalog(Config.Items)
 local players = {}
+local guards = {}
 
 local function notify(playerId, text, kind)
     pcall(Config.Hooks.Notify, playerId, text, kind)
@@ -106,7 +107,7 @@ local function attach(playerId, job, metadata)
     end
     local saved, hidden = Rules.fromMeta(type(metadata) == "table" and metadata[META] or nil)
     local bag = Player(playerId).state[KEY]
-    local entry = players[playerId] or { next = 0, restores = 0, window = 0 }
+    local entry = players[playerId] or { next = 0 }
     entry.job, entry.grade, entry.hidden = job.name, job.grade, hidden
     entry.worn = saved
     entry.sig = Rules.signature(bag) or (bag == nil and "" or nil)
@@ -225,6 +226,7 @@ end)
 
 AddEventHandler("playerDropped", function()
     players[source] = nil
+    guards[source] = nil
 end)
 
 AddEventHandler("esx:setJob", function(playerId, job)
@@ -257,35 +259,53 @@ AddEventHandler("esx:onRemoveInventoryItem", function(playerId, name, left)
     end
 end)
 
+local EMPTY <const> = {}
+
+local function expected(playerId)
+    local entry = players[playerId]
+    if entry then
+        return entry.sig, entry.list
+    end
+    return "", EMPTY
+end
+
+local function restore(playerId)
+    local sig, list = expected(playerId)
+    if GetPlayerName(playerId) and Rules.signature(Player(playerId).state[KEY]) ~= sig then
+        Player(playerId).state:set(KEY, list, true)
+    end
+end
+
 AddStateBagChangeHandler(KEY, nil, function(bagName, _, value)
     local playerId = GetPlayerFromStateBagName(bagName)
-    local entry = playerId ~= 0 and players[playerId]
-    if not entry or Rules.signature(value) == entry.sig then
+    if playerId == 0 then
         return
     end
-    local expected = entry.sig
+    local sig = expected(playerId)
+    if Rules.signature(value) == sig then
+        return
+    end
     SetTimeout(0, function()
-        local current = players[playerId]
-        if current ~= entry or current.sig ~= expected then
+        if expected(playerId) ~= sig or not GetPlayerName(playerId) then
             return
         end
         local now = GetGameTimer()
-        if now > entry.window then
-            entry.window, entry.restores = now + RESTORE_WINDOW, 0
+        local guard = guards[playerId]
+        if not guard or now > guard.window then
+            guard = { window = now + RESTORE_WINDOW, restores = 0 }
+            guards[playerId] = guard
         end
-        entry.restores = entry.restores + 1
-        if entry.restores <= RESTORE_LIMIT then
-            Player(playerId).state:set(KEY, entry.list, true)
-        elseif not entry.pending then
-            entry.pending = true
+        guard.restores = guard.restores + 1
+        if guard.restores <= RESTORE_LIMIT then
+            restore(playerId)
+        elseif not guard.pending then
+            guard.pending = true
             SetTimeout(RESTORE_DELAY, function()
-                entry.pending = nil
-                if players[playerId] == entry and Rules.signature(Player(playerId).state[KEY]) ~= entry.sig then
-                    Player(playerId).state:set(KEY, entry.list, true)
-                end
+                guard.pending = nil
+                restore(playerId)
             end)
         end
-        if entry.restores == 1 then
+        if guard.restores == 1 then
             flag(playerId, KEY)
         end
     end)
