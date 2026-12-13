@@ -31,6 +31,10 @@ function Core.AddHoneypot(eventName)
 
     local resource = resourceOf(eventName)
 
+    if resource == "esx" or resource == "es_extended" then
+        return false
+    end
+
     if resource and GetResourceState(resource) ~= "missing" then
         armed[eventName] = false
         print(("[^3es_extended^7] honeypot ^5%s^7 skipped, resource ^5%s^7 is installed"):format(eventName, resource))

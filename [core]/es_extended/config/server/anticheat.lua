@@ -17,6 +17,7 @@ Config.AntiCheat = {
     --@ client reports that stay 'log' even when Action is 'kick'
     --@ Every check punishes the player who sent the event, never the player something was attached to, so victims are not punished
     --@ Do not set 'kick' for speed, fly or skin, they rely on estimates (standing on someone else's boat or train, or two colluding witnesses). Read the logs first
+    --@ The same goes for fastMelee, meleeReach, farmEarly and farmFar, which follow Action when it is 'kick'
     Actions = {
         logsStopped = 'kick',
         captureStopped = 'kick',
@@ -208,6 +209,7 @@ Config.AntiCheat = {
 
     --@ Net events no real resource uses. Cheat menus fire them looking for old money exploits, so whoever sends one is cheating
     --@ A name is skipped when a resource with the name before ':' is installed. Never list an event a resource of yours handles
+    --@ A resource installed under another folder name (esx_vehicleshop-main) is not matched, remove its events here
     --@ Other resources add more with exports.es_extended:addHoneypot('name:event')
     Honeypot = {
         Enabled = true,

@@ -134,7 +134,7 @@ end)
 
 Keep `source` in a local before the first export call, an export can reset it.
 
-`startFarm` checks that the player stands within `radius` of one of the points and notes which one. `claimFarm` gives `true` only once per round, only after `duration` ms (less `Farm.Slack` for network jitter), only at the same point and in the same routing bucket. A round left unclaimed for `Farm.MaxWait` ms after it ended runs out. With `OneAtATime` a player runs one round at a time. Without `points` or `coords` only the time is checked. A one-off round needs no `registerFarm`: pass the same table as the third argument of `startFarm`.
+`startFarm` checks that the player stands within `radius` of one of the points and notes which one. `claimFarm` gives `true` only once per round, only after `duration` ms (less `Farm.Slack` for network jitter), only at the same point and in the same routing bucket. A round left unclaimed for `Farm.MaxWait` ms after it ended runs out. With `OneAtATime` a player runs one round at a time per resource, so a round started by another resource is never dropped. A name registered by a running resource cannot be taken by another one. A second claim within 10 seconds of a paid round, and claims in the first `2 x Farm.MaxWait` ms after es_extended starts, are refused without a `farmUnstarted` flag. Without `points` or `coords` only the time is checked. A one-off round needs no `registerFarm`: pass the same table as the third argument of `startFarm`.
 
 Refusals are always refusals. `Farm.Log` only decides which of them raise a flag (`farmEarly`, `farmFar`, `farmUnstarted`). Farms registered by a resource are removed when it stops, so name them `resource:spot`.
 

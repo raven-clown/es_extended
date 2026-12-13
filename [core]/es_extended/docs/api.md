@@ -25,7 +25,7 @@ Server side, called as `exports.es_extended:name(...)`.
 | `registerFarm` | `name, { duration, points?, coords?, radius?, maxAge?, bucket? }` | A farm spot for the timing API, see [Anti-cheat](anticheat.md#farm-timing) |
 | `startFarm` | `playerId, name, spec?` | Starts the round's clock on the server. Returns `true`, or `false` and `"bad"`, `"unknown"`, `"offline"`, `"far"`, `"bucket"` |
 | `claimFarm` | `playerId, name` | `true` when the round is done and the player is still at the spot. Otherwise `false` and `"none"`, `"early"` (plus ms left), `"expired"`, `"offline"`, `"far"`, `"bucket"` |
-| `cancelFarm` / `getFarmRemaining` | `playerId, name?` | Drop a round (every round without `name`), or the ms left until it can be claimed |
+| `cancelFarm` / `getFarmRemaining` | `playerId, name?` | Drop a round (without `name`, every round the calling resource started), or the ms left until it can be claimed |
 | `setDimension` | `playerId, target, options?` | `target` is a dimension name or bucket number |
 | `getDimension` | `playerId` | |
 | `getDimensionCount` / `getDimensionPlayers` | `name` | |

@@ -16,6 +16,8 @@ GetPlayerPed = function(playerId) return positions[playerId] and playerId or 0 e
 GetEntityCoords = function(playerId) return positions[playerId] end
 GetPlayerRoutingBucket = function(playerId) return buckets[playerId] or 0 end
 GetInvokingResource = function() return invoking end
+local states = {}
+GetResourceState = function(name) return states[name] or "missing" end
 exports = function(name, fn) exported[name] = fn end
 AddEventHandler = function(name, fn) handlers[name] = fn end
 
@@ -23,9 +25,9 @@ local function at(playerId, x, y, z)
     positions[playerId] = { x = x, y = y or 0.0, z = z or 0.0 }
 end
 
-local function boot(farmSettings)
+local function boot(farmSettings, enabled)
     flags, exported, handlers = {}, {}, {}
-    Config = { AntiCheat = { Farm = farmSettings } }
+    Config = { AntiCheat = { Enabled = enabled, Farm = farmSettings } }
     load_module("[core]/es_extended/server/modules/farm.lua")
 end
 
@@ -41,6 +43,29 @@ test("a_round_claimed_on_time_at_the_spot_pays_once", function()
     eq(exported.claimFarm(1, "wood"), true)
     local ok, reason = exported.claimFarm(1, "wood")
     eq({ ok, reason }, { false, "none" })
+    eq(#flags, 0, "a repeat right after a claim is not flagged")
+end)
+
+test("claims_without_a_start_are_flagged_only_after_the_boot_grace", function()
+    flags = {}
+    eq({ exported.claimFarm(3, "wood") }, { false, "none" })
+    eq(#flags, 0, "rounds lost to a restart")
+    now = now + 120001
+    eq({ exported.claimFarm(3, "wood") }, { false, "none" })
+    eq(flags[1].reason, "farmUnstarted")
+end)
+
+test("a_repeat_claim_is_flagged_once_the_window_is_over", function()
+    flags = {}
+    at(1, 1.0)
+    exported.startFarm(1, "wood")
+    now = now + 5000
+    eq(exported.claimFarm(1, "wood"), true)
+    now = now + 9000
+    exported.claimFarm(1, "wood")
+    eq(#flags, 0)
+    now = now + 2000
+    exported.claimFarm(1, "wood")
     eq(flags[1].reason, "farmUnstarted")
 end)
 
@@ -148,6 +173,55 @@ test("farms_of_a_stopped_resource_are_removed", function()
     eq(exported.startFarm(1, "lumber:oak"), true)
     handlers.onResourceStop("lumber")
     eq({ exported.startFarm(1, "lumber:oak") }, { false, "unknown" })
+end)
+
+test("a_resource_only_replaces_and_cancels_its_own_rounds", function()
+    invoking = "lumber"
+    exported.registerFarm("lumber:pine", { duration = 1000 })
+    invoking = "mining"
+    exported.registerFarm("mining:rock", { duration = 1000 })
+    at(4, 0.0)
+    invoking = "lumber"
+    exported.startFarm(4, "lumber:pine")
+    invoking = "mining"
+    exported.startFarm(4, "mining:rock")
+    exported.cancelFarm(4)
+    invoking = "lumber"
+    now = now + 1000
+    eq(exported.claimFarm(4, "lumber:pine"), true)
+    eq({ exported.claimFarm(4, "mining:rock") }, { false, "none" })
+    invoking = nil
+end)
+
+test("a_name_owned_by_a_running_resource_cannot_be_taken", function()
+    states.lumber = "started"
+    invoking = "lumber"
+    eq(exported.registerFarm("shared", { duration = 1000 }), true)
+    eq(exported.registerFarm("shared", { duration = 2000 }), true, "the owner may update it")
+    invoking = "thief"
+    eq(exported.registerFarm("shared", { duration = 1 }), false)
+    states.lumber = "stopped"
+    eq(exported.registerFarm("shared", { duration = 1 }), true)
+    invoking = nil
+    states.lumber = nil
+end)
+
+test("a_stopped_resource_leaves_no_rounds_behind", function()
+    invoking = "quarry"
+    exported.registerFarm("quarry:a", { duration = 1000 })
+    at(5, 0.0)
+    exported.startFarm(5, "quarry:a")
+    handlers.onResourceStop("quarry")
+    invoking = nil
+    eq(exported.getFarmRemaining(5, "quarry:a"), nil)
+end)
+
+test("anti_cheat_off_refuses_without_flags", function()
+    boot(nil, false)
+    exported.registerFarm("wood", { duration = 5000, coords = { x = 0.0, y = 0.0, z = 0.0 } })
+    at(1, 50.0)
+    eq({ exported.startFarm(1, "wood") }, { false, "far" })
+    eq(#flags, 0)
 end)
 
 test("log_switches_silence_refusals_but_still_refuse", function()

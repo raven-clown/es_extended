@@ -3,9 +3,18 @@ local logged = settings.Log or {}
 local slack <const> = settings.Slack or 300
 local defaultRadius <const> = settings.Radius or 5.0
 local oneAtATime <const> = settings.OneAtATime ~= false
+local enabled <const> = (Config.AntiCheat or {}).Enabled ~= false
+local repeatWindow <const> = 10000
+local bootGrace <const> = (settings.MaxWait or 60000) * 2
+local bootedAt <const> = GetGameTimer()
 
 local farms = {}
 local sessions = {}
+local claimed = {}
+
+local function caller()
+    return GetInvokingResource and GetInvokingResource() or ""
+end
 
 local function toPoint(value)
     if type(value) ~= "table" and type(value) ~= "vector3" then
@@ -93,7 +102,7 @@ local function nearestPoint(farm, coords)
 end
 
 local function flag(check, playerId, detail)
-    if logged[check] ~= false then
+    if enabled and logged[check] ~= false then
         Core.Flag(playerId, check, detail)
     end
 end
@@ -106,9 +115,15 @@ function Core.RegisterFarm(name, spec)
         return false
     end
 
-    local farm = normalize(spec, GetInvokingResource and GetInvokingResource() or nil)
+    local farm = normalize(spec, caller())
 
     if not farm then
+        return false
+    end
+
+    local current = farms[name]
+
+    if current and current.owner ~= farm.owner and current.owner ~= "" and GetResourceState(current.owner) == "started" then
         return false
     end
 
@@ -168,14 +183,21 @@ function Core.StartFarm(playerId, name, spec)
         end
     end
 
+    local owner = caller()
     local list = sessions[playerId]
 
-    if not list or oneAtATime then
+    if not list then
         list = {}
         sessions[playerId] = list
+    elseif oneAtATime then
+        for other, session in pairs(list) do
+            if session.owner == owner then
+                list[other] = nil
+            end
+        end
     end
 
-    list[name] = { started = GetGameTimer(), farm = farm, point = point, bucket = bucket }
+    list[name] = { started = GetGameTimer(), farm = farm, point = point, bucket = bucket, owner = owner }
     return true
 end
 
@@ -195,7 +217,13 @@ function Core.ClaimFarm(playerId, name)
     local session = list and list[name]
 
     if not session then
-        flag("farmUnstarted", playerId, ("%s claimed without a start"):format(name))
+        local now = GetGameTimer()
+        local last = claimed[playerId] and claimed[playerId][name]
+
+        if (not last or now - last > repeatWindow) and now - bootedAt > bootGrace then
+            flag("farmUnstarted", playerId, ("%s claimed without a start"):format(name))
+        end
+
         return false, "none"
     end
 
@@ -208,6 +236,15 @@ function Core.ClaimFarm(playerId, name)
     end
 
     list[name] = nil
+
+    local done = claimed[playerId]
+
+    if not done then
+        done = {}
+        claimed[playerId] = done
+    end
+
+    done[name] = GetGameTimer()
 
     if elapsed > farm.maxAge then
         return false, "expired"
@@ -236,7 +273,7 @@ function Core.ClaimFarm(playerId, name)
 end
 
 ---@param playerId number
----@param name? string nil cancels every round of the player
+---@param name? string nil cancels every round the calling resource started for the player
 function Core.CancelFarm(playerId, name)
     playerId = tonumber(playerId)
     local list = playerId and sessions[playerId]
@@ -247,8 +284,15 @@ function Core.CancelFarm(playerId, name)
 
     if name then
         list[name] = nil
-    else
-        sessions[playerId] = nil
+        return
+    end
+
+    local owner = caller()
+
+    for other, session in pairs(list) do
+        if session.owner == owner then
+            list[other] = nil
+        end
     end
 end
 
@@ -274,12 +318,21 @@ exports("getFarmRemaining", Core.GetFarmRemaining)
 
 AddEventHandler("playerDropped", function()
     sessions[source] = nil
+    claimed[source] = nil
 end)
 
 AddEventHandler("onResourceStop", function(resource)
     for name, farm in pairs(farms) do
         if farm.owner == resource then
             farms[name] = nil
+        end
+    end
+
+    for _, list in pairs(sessions) do
+        for name, session in pairs(list) do
+            if session.owner == resource then
+                list[name] = nil
+            end
         end
     end
 end)

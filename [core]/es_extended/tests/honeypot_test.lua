@@ -71,6 +71,13 @@ test("other_resources_add_names_once", function()
     eq(flags[1].detail, "mybank:giveAll with 1 arguments")
 end)
 
+test("core_event_names_are_never_armed", function()
+    boot({ Honeypot = { Events = {} } })
+    eq(exported.addHoneypot("esx:getSharedObject"), false)
+    eq(exported.addHoneypot("es_extended:anything"), false)
+    eq(netEvents["esx:getSharedObject"], nil)
+end)
+
 test("switched_off_arms_nothing", function()
     boot({ Honeypot = { Enabled = false, Events = { "esx_ranger:pay" } } })
     eq(netEvents["esx_ranger:pay"], nil)
