@@ -6,7 +6,6 @@ local KEY <const> = Config.StateKey
 local META <const> = Config.MetaKey
 local CAP <const> = math.max(1, math.tointeger(Config.MaxWorn) or 6)
 local COOLDOWN <const> = Config.UseCooldown or 750
-local RESTORE_LIMIT <const> = 5
 local RESTORE_WINDOW <const> = 10000
 
 local catalog = Rules.catalog(Config.Items)
@@ -273,15 +272,7 @@ AddStateBagChangeHandler(KEY, nil, function(bagName, _, value)
             entry.window, entry.restores = now + RESTORE_WINDOW, 0
         end
         entry.restores = entry.restores + 1
-        if entry.restores <= RESTORE_LIMIT then
-            Player(playerId).state:set(KEY, entry.list, true)
-        elseif entry.restores == RESTORE_LIMIT + 1 then
-            SetTimeout(entry.window - now, function()
-                if players[playerId] == entry then
-                    Player(playerId).state:set(KEY, entry.list, true)
-                end
-            end)
-        end
+        Player(playerId).state:set(KEY, entry.list, true)
         if entry.restores == 1 then
             flag(playerId, KEY)
         end
