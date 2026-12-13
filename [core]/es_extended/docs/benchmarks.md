@@ -60,6 +60,23 @@ Per run: about 2.14 million item uses (about 5,900 per second), 557,000 hits, 86
 
 Full table and explanation in [Saving and data safety](saving-and-data-safety.md#power-loss-test).
 
+## Payload sizes
+
+From `tools/bench/payload.lua`, msgpack bytes as FXServer sends them, 600 item catalog with Thai and English labels.
+
+| Payload | Before | After |
+| --- | --- | --- |
+| Login inventory, 50 items | 3.50 KB | 0.81 KB |
+| Login inventory, 100 items | 7.06 KB | 1.67 KB |
+| Login inventory, 200 items | 14.33 KB | 3.46 KB |
+| Item catalog per joining player | 47.29 KB (`GlobalState.Items`) | 9 bytes cached, 24.25 KB latent on a miss |
+| Job state bag per set | 148 bytes | 31 bytes |
+| Vault open, 200 item kinds | 11.23 KB | 3.52 KB |
+| Vault move, 200 item kinds | 11.25 KB | 0.04 KB |
+| Server Lua per vault move and broadcast | 833 us | 29 us |
+
+A 300 player load test (60 s, 10% fighters) showed no change in tick times and no relog mismatches; state bag traffic went from 168 KB to 99 KB.
+
 ## Rerunning
 
 See [tools/README.md](../../../tools/README.md). Example, from `tools/loadtest`:

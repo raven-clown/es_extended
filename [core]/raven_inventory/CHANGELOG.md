@@ -2,6 +2,17 @@
 
 All notable changes to raven_inventory. Versions follow [semantic versioning](https://semver.org).
 
+## [1.6.0] - 2026-12-13
+
+### Changed
+- Vaults and trunks send only what changed. The shared storage library records which entries a move, `add`, `remove`, `wipe` or `purge` touched while someone has the storage open, and `broadcast` sends `{ d = true, i?, a?, w? }` with their new counts instead of the whole store. Opening sends counts only (`Store:compact`), labels come from the client's item catalog. In a vault with 200 item kinds: 11.25 KB to 0.04 KB per move, 11.23 KB to 3.52 KB per open, and 833 us to 29 us of server Lua per move and broadcast
+- The UI gets patches. The client compares each list with what the page already shows and sends `{ set, del }` for the entries that changed; the page updates those entries in place, so cards that did not change are not rendered again. Full lists on open are merged the same way
+- Motion uses the shared tokens: `--ease: cubic-bezier(0.22, 1, 0.36, 1)`, `--dur-press` 150 ms, `--dur-fast` 180 ms, `--dur` 250 ms, `--dur-slow` 400 ms. The global `* { transition: 0.5s all }` and the other `0.5s all` rules are gone; show and hide animate opacity only, hover fades use explicit properties, closing is faster than opening, and `prefers-reduced-motion` turns motion off
+
+### Added
+- `patchContainer(id, payload, title)` export and `openContainer({ store = payload })` for the compact store format. `openContainer({ items })` and `refreshContainer` still work
+- `lib/storeview.lua`, the client side of the store format
+
 ## [1.5.0] - 2026-12-13
 
 ### Added

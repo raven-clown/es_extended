@@ -318,14 +318,14 @@ local function loadCharacter(identifier, owner, playerId, isNew, token, row)
 
     TriggerEvent("esx:playerLoaded", playerId, xPlayer, isNew)
 
-    xPlayer.triggerEvent("esx:playerLoaded", {
+    xPlayer.triggerEvent("esx:playerLoad", {
         identifier = identifier,
         name = xPlayer.name,
         group = xPlayer.group,
         job = xPlayer.job,
         accounts = xPlayer.accounts,
         money = xPlayer.getMoney(),
-        inventory = xPlayer.getInventory(),
+        inventory = xPlayer.getInventory(true),
         loadout = xPlayer.loadout,
         weight = xPlayer.weight,
         maxWeight = xPlayer.maxWeight,

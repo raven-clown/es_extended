@@ -2,6 +2,11 @@
 
 All notable changes to raven_vault. Versions follow [semantic versioning](https://semver.org).
 
+## [2.3.0] - 2026-12-13
+
+### Changed
+- Opening a vault sends counts only and every move sends only the entries that changed (raven_inventory 1.6.0). With 200 item kinds: 11.23 KB to 3.52 KB per open, 11.25 KB to 0.04 KB per move. Needs raven_inventory 1.6.0 and es_extended 2.7.0
+
 ## [2.2.0] - 2026-12-13
 
 ### Added

@@ -68,7 +68,7 @@ RegisterNetEvent("raven_trunk:opened", function(plate, snapshot, block, title, n
 
     local ok = Inventory:openContainer({
         id = "trunk:" .. plate,
-        items = Inventory:buildList(snapshot),
+        store = snapshot,
         block = block,
         title = title,
         label = L.open,
@@ -86,7 +86,7 @@ end)
 
 RegisterNetEvent("raven_trunk:update", function(plate, snapshot, title)
     if openPlate == plate then
-        Inventory:refreshContainer("trunk:" .. plate, Inventory:buildList(snapshot), title)
+        Inventory:patchContainer("trunk:" .. plate, snapshot, title)
     end
 end)
 

@@ -187,6 +187,7 @@ function RavenStorage.new(opts)
         dirty = {},
         viewers = {},
         pending = {},
+        changes = {},
     }, Store)
 
     local interval = opts.flushInterval or 5000
@@ -448,8 +449,73 @@ function Store:unwatch(id, playerId)
         set[playerId] = nil
         if next(set) == nil then
             self.viewers[id] = nil
+            self.changes[id] = nil
         end
     end
+end
+
+local BUCKET <const> = { items = "items", accounts = "accounts", weapon = "weapons" }
+
+function Store:changed(id, kind, name)
+    if not self.viewers[id] then
+        return
+    end
+    local c = self.changes[id]
+    if c == true then
+        return
+    end
+    local bucket = kind and BUCKET[kind]
+    if not bucket or name == nil then
+        self.changes[id] = true
+        return
+    end
+    if not c then
+        c = { items = {}, accounts = {}, weapons = {} }
+        self.changes[id] = c
+    end
+    c[bucket][name] = true
+end
+
+local function weaponCounts(weapons)
+    local out = {}
+    for name, list in pairs(weapons) do
+        out[name] = #list
+    end
+    return out
+end
+
+function Store:compact(id)
+    local data = self:load(id)
+    if not data then
+        return { i = {}, a = {}, w = {} }
+    end
+    return { i = data.items, a = data.accounts, w = weaponCounts(data.weapons) }
+end
+
+local function delta(data, change)
+    local out = { d = true }
+    if next(change.items) then
+        local i = {}
+        for name in pairs(change.items) do
+            i[name] = data.items[name] or 0
+        end
+        out.i = i
+    end
+    if next(change.accounts) then
+        local a = {}
+        for name in pairs(change.accounts) do
+            a[name] = data.accounts[name] or 0
+        end
+        out.a = a
+    end
+    if next(change.weapons) then
+        local w = {}
+        for name in pairs(change.weapons) do
+            w[name] = #(data.weapons[name] or {})
+        end
+        out.w = w
+    end
+    return out
 end
 
 function Store:viewerCount(id)
@@ -461,13 +527,16 @@ function Store:viewerCount(id)
 end
 
 function Store:broadcast(id, ...)
+    local change = self.changes[id]
+    self.changes[id] = nil
     local set = self.viewers[id]
     if not set or not self.event then
         return
     end
-    local snap = self:snapshot(id)
+    local data = type(change) == "table" and self.cache[id]
+    local payload = data and delta(data, change) or self:compact(id)
     for playerId in pairs(set) do
-        TriggerClientEvent(self.event, playerId, id, snap, ...)
+        TriggerClientEvent(self.event, playerId, id, payload, ...)
     end
 end
 
@@ -526,6 +595,7 @@ function Store:add(id, kind, name, amount, extra)
         return false
     end
     self:markDirty(id)
+    self:changed(id, kind, name)
     self:ledger(id, kind, name, amount, held(data, kind, name))
     return true
 end
@@ -558,6 +628,7 @@ function Store:remove(id, kind, name, amount)
         return false
     end
     self:markDirty(id)
+    self:changed(id, kind, name)
     self:ledger(id, kind, name, -amount, held(data, kind, name))
     return true
 end
@@ -694,6 +765,7 @@ local function move(self, xPlayer, id, act, kind, name, amount, rules, reason)
 
     data.touched = GetGameTimer()
     self:markDirty(id)
+    self:changed(id, kind, name)
     return true, nil, amount
 end
 
@@ -737,6 +809,7 @@ function Store:wipe(id)
     end
     data.items, data.accounts, data.weapons = {}, {}, {}
     self:markDirty(id)
+    self:changed(id)
 end
 
 local PURGE_PAGE <const> = 500
@@ -804,6 +877,7 @@ function Store:purge(kind, name, dry, touched)
                     end
                     data.touched = GetGameTimer()
                     self:markDirty(id)
+                    self:changed(id, kind, name)
                     self:ledger(id, kind, name, -n, 0)
                     if touched then
                         touched(id)
@@ -825,6 +899,8 @@ function Store:rename(oldId, newId)
     local data = self:load(oldId)
     self.cache[oldId] = nil
     self.cache[newId] = nil
+    self.changes[oldId] = nil
+    self.changes[newId] = nil
     local changed = MySQL.update.await(("UPDATE `%s` SET `%s` = ? WHERE `%s` = ?"):format(self.tbl, self.key, self.key), { newId, oldId })
     if data and changed and changed > 0 then
         for kind, list in pairs({ items = data.items, accounts = data.accounts, weapon = data.weapons }) do

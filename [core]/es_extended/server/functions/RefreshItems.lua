@@ -13,7 +13,11 @@ return function()
     end
 
     ESX.Items = items
-    GlobalState.Items = items
+
+    local catalog = ESX.CompactCatalog(items)
+    Core.ItemCatalog = catalog
+    Core.ItemCatalogVersion = ESX.CatalogVersion(catalog)
+    GlobalState["esx:items"] = Core.ItemCatalogVersion
 
     return #rows
 end

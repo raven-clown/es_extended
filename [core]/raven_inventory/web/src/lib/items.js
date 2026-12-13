@@ -1,5 +1,37 @@
 export const keyOf = (it) => `${String(it.type || "items").toLowerCase()}::${String(it.name).toLowerCase()}`;
 
+export function patchList(list, set, del) {
+  if (!Array.isArray(set)) set = [];
+  if (!Array.isArray(del)) del = [];
+  if (del.length) {
+    const gone = new Set(del);
+    for (let i = list.length - 1; i >= 0; i--) {
+      if (gone.has(keyOf(list[i]))) list.splice(i, 1);
+    }
+  }
+  if (!set.length) return;
+  const at = new Map();
+  list.forEach((it, i) => at.set(keyOf(it), i));
+  for (const fresh of set) {
+    const i = at.get(keyOf(fresh));
+    if (i === undefined) {
+      list.push(fresh);
+      at.set(keyOf(fresh), list.length - 1);
+      continue;
+    }
+    const current = list[i];
+    for (const field in fresh) {
+      if (current[field] !== fresh[field]) current[field] = fresh[field];
+    }
+  }
+}
+
+export function replaceList(list, fresh) {
+  if (!Array.isArray(fresh)) fresh = [];
+  const keep = new Set(fresh.map(keyOf));
+  patchList(list, fresh, list.filter((it) => !keep.has(keyOf(it))).map(keyOf));
+}
+
 const lower = (v) => String(v || "").toLowerCase();
 
 export function ruleAllows(rule, name) {

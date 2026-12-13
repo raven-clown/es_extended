@@ -4,7 +4,7 @@
   import RentDialog from "./components/RentDialog.svelte";
   import RentOffer from "./components/RentOffer.svelte";
   import { fetchNui, onNuiMessage, inGame } from "./lib/nui.js";
-  import { sortVehicles, actionsFor, money } from "./lib/vehicles.js";
+  import { sortVehicles, actionsFor, money, reconcile } from "./lib/vehicles.js";
   import { mockOpen, mockLocale, mockOffer } from "./lib/mock.js";
 
   let shown = $state(false);
@@ -180,7 +180,7 @@
     const off = onNuiMessage((msg) => {
       if (msg.action === "open") open(msg);
       else if (msg.action === "update") {
-        vehicles = msg.vehicles || [];
+        vehicles = reconcile(vehicles, msg.vehicles || [], (v) => v.plate);
         if (msg.options) options = msg.options;
         setMeta(msg.meta);
         pending = null;

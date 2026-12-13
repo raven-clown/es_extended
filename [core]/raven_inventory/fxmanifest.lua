@@ -5,7 +5,7 @@ lua54 "yes"
 name "raven_inventory"
 description "Inventory UI, hotbar and player search for es_extended"
 author "raven-clown"
-version "1.5.0"
+version "1.6.0"
 
 dependencies {
     "es_extended",
@@ -23,6 +23,7 @@ shared_scripts {
 
 client_scripts {
     "config/functions/config.functions.client.lua",
+    "lib/storeview.lua",
     "client/main.lua",
     "client/shortcuts.lua",
     "client/weapons.lua",

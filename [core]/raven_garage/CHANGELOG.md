@@ -2,6 +2,12 @@
 
 All notable changes to raven_garage. Versions follow [semantic versioning](https://semver.org).
 
+## [2.4.0] - 2026-12-13
+
+### Changed
+- The garage page keeps the cards of cars that did not change when an update arrives, so only changed cards render again
+- Motion uses the shared tokens (`--ease: cubic-bezier(0.22, 1, 0.36, 1)`, 150, 180, 250 and 400 ms). Condition and trunk bars animate `transform` instead of `width`, and `prefers-reduced-motion` turns motion off
+
 ## [2.3.0] - 2026-12-13
 
 ### Added

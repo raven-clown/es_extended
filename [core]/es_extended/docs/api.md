@@ -45,7 +45,9 @@ Server side, called as `exports.es_extended:name(...)`.
 | `getItemRules` | `kind, name` | The rule or nil |
 | `itemAllowed` | `kind, name, action, personal?` | `action` is `give`, `drop` or `store`. Giving and dropping in the core check this |
 
-Client side: `getDimension`, `getStatus`, `getStatuses`, `getSkin`, `getSavedSkin`, `openSkinEditor`, `requestSkinSession`, `submitSkin`, `previewSkin`, `resetSkin`, `closeSkinSession`, `isSkinSessionOpen`, `GetItemInfo`.
+Client side: `getDimension`, `getStatus`, `getStatuses`, `getSkin`, `getSavedSkin`, `openSkinEditor`, `requestSkinSession`, `submitSkin`, `previewSkin`, `resetSkin`, `closeSkinSession`, `isSkinSessionOpen`, `GetItemInfo`, `GetItemCatalog`.
+
+`GetItemInfo(name)` returns `label, weight` from the client's cached item catalog. `GetItemCatalog(knownVersion)` returns `catalog, version` with `catalog[name] = { label, weight, limit }`, or `nil, version` when `knownVersion` is already current. The catalog version is in `GlobalState["esx:items"]`; see [Network and desync](network-and-desync.md).
 
 ## New ESX functions (server)
 

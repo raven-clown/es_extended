@@ -230,7 +230,7 @@
     font-size: calc(14 * var(--px-to-vh));
     color: rgba(255, 255, 255, 0.5);
     cursor: pointer;
-    transition: color 260ms cubic-bezier(0.22, 0.61, 0.36, 1);
+    transition: color var(--dur-fast) var(--ease);
   }
   .x:hover {
     color: #0aaffb;
@@ -267,7 +267,7 @@
     font-size: calc(11 * var(--px-to-vh));
     font-weight: 600;
     outline: none;
-    transition: border-color 260ms cubic-bezier(0.22, 0.61, 0.36, 1);
+    transition: border-color var(--dur-fast) var(--ease);
   }
   .field input:focus {
     border-color: rgba(10, 175, 251, 0.6);
@@ -316,7 +316,7 @@
     font-weight: 700;
     letter-spacing: 0.06em;
     cursor: pointer;
-    transition: filter 260ms cubic-bezier(0.22, 0.61, 0.36, 1);
+    transition: filter var(--dur-fast) var(--ease);
   }
   .confirm:hover {
     filter: brightness(1.1);
@@ -372,7 +372,7 @@
     background: none;
     cursor: pointer;
     color: #0aaffb;
-    transition: opacity 260ms cubic-bezier(0.22, 0.61, 0.36, 1);
+    transition: opacity var(--dur) var(--ease);
   }
   .retry:hover {
     opacity: 0.75;

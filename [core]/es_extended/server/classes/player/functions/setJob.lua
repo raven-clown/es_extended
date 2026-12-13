@@ -46,7 +46,9 @@ return function(self, newJob, grade, onDuty)
     Core.MarkPlayerDirty(self.source)
     TriggerEvent("esx:setJob", self.source, self.job, lastJob)
     self.triggerEvent("esx:setJob", self.job, lastJob)
-    Player(self.source).state:set("job", self.job, true)
+    if lastJob.name ~= self.job.name or lastJob.grade ~= self.job.grade then
+        Player(self.source).state:set("job", { name = self.job.name, grade = self.job.grade }, true)
+    end
 
     if lastJob.name ~= self.job.name or (lastJob.onDuty ~= false) ~= onDuty then
         TriggerEvent("esx:setDuty", self.source, onDuty, self.job)

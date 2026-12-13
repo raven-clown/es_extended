@@ -169,7 +169,7 @@ local function open(playerId, key, locIndex, opts)
     sessions[playerId] = s
     store:watch(s.id, playerId)
 
-    TriggerClientEvent("raven_vault:opened", playerId, s.id, store:snapshot(s.id), RavenStorage.block(rulesFor(xPlayer, v, s)), title(v, s.id, s), v.cfg.label, v.cfg.icon)
+    TriggerClientEvent("raven_vault:opened", playerId, s.id, store:compact(s.id), RavenStorage.block(rulesFor(xPlayer, v, s)), title(v, s.id, s), v.cfg.label, v.cfg.icon)
     return true
 end
 

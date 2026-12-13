@@ -1,5 +1,24 @@
 export const FALLBACK = "img/vehicle.svg";
 
+function same(a, b) {
+  if (a === b) return true;
+  if (!a || !b || typeof a !== "object" || typeof b !== "object") return false;
+  const ka = Object.keys(a);
+  if (ka.length !== Object.keys(b).length) return false;
+  return ka.every((k) => same(a[k], b[k]));
+}
+
+export function reconcile(current, fresh, keyOf) {
+  const old = new Map(current.map((v) => [keyOf(v), v]));
+  return fresh.map((v) => {
+    const prev = old.get(keyOf(v));
+    if (!prev) return v;
+    for (const k of Object.keys(prev)) if (!(k in v)) delete prev[k];
+    for (const k of Object.keys(v)) if (!same(prev[k], v[k])) prev[k] = v[k];
+    return prev;
+  });
+}
+
 export function imageList(images, v) {
   const path = images?.path ?? "img/vehicles/";
   const ext = images?.ext ?? ".png";

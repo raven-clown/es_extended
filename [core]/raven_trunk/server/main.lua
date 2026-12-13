@@ -186,7 +186,7 @@ local function begin(playerId, xPlayer, s)
     users[s.plate] = playerId
     store:watch(s.plate, playerId)
 
-    TriggerClientEvent("raven_trunk:opened", playerId, s.plate, store:snapshot(s.plate), block, title(s), s.netId)
+    TriggerClientEvent("raven_trunk:opened", playerId, s.plate, store:compact(s.plate), block, title(s), s.netId)
     log("Trunk open", ("%s [%d] opened trunk %s (%s)"):format(xPlayer.getName(), playerId, s.plate, s.via))
     return true
 end
