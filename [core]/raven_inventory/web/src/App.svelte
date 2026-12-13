@@ -2,7 +2,7 @@
   import { onMount } from "svelte";
   import { ui, defaultFilter, DEFAULT_LOCALE } from "./lib/state.svelte.js";
   import { fetchNui, onNuiMessage, inGame } from "./lib/nui.js";
-  import { keyOf, sortItems, matchesFilter, actionAllowed, isBlocked, imageOf, FALLBACK_IMAGE } from "./lib/items.js";
+  import { keyOf, patchList, replaceList, sortItems, matchesFilter, actionAllowed, isBlocked, imageOf, FALLBACK_IMAGE } from "./lib/items.js";
   import { mockMessages } from "./lib/mock.js";
   import ItemCard from "./components/ItemCard.svelte";
   import Hotbar from "./components/Hotbar.svelte";
@@ -96,7 +96,7 @@
       if (ui.config.resetFilter) ui.filter = defaultFilter();
       closing = false;
       fetchNui("close");
-    }, 260);
+    }, 200);
   }
 
   function flashHotbar(ms) {
@@ -118,10 +118,10 @@
       ui.config = { ...ui.config, ...d.config, locale: { ...DEFAULT_LOCALE, ...(d.config?.locale || {}) } };
       ui.filter = defaultFilter();
       if (d.favorites) ui.favorites = d.favorites;
-      if (d.items) ui.items = d.items;
+      if (d.items) replaceList(ui.items, d.items);
     },
     open(d) {
-      ui.items = d.items || [];
+      replaceList(ui.items, d.items);
       if (d.favorites) ui.favorites = d.favorites;
       ui.secondary = false;
       ui.block = null;
@@ -129,8 +129,8 @@
       show();
     },
     secondary(d) {
-      ui.items = d.items || [];
-      ui.sec = d.sec || [];
+      replaceList(ui.items, d.items);
+      replaceList(ui.sec, d.sec);
       ui.block = d.block || null;
       ui.title = d.title || "";
       ui.label = d.label || ui.config.locale.player;
@@ -140,10 +140,16 @@
       show();
     },
     update(d) {
-      ui.items = d.items || [];
+      replaceList(ui.items, d.items);
     },
     updateSecondary(d) {
-      ui.sec = d.sec || [];
+      replaceList(ui.sec, d.sec);
+      if (d.title) ui.title = d.title;
+    },
+    patch(d) {
+      patchList(d.list === "sec" ? ui.sec : ui.items, d.set, d.del);
+    },
+    title(d) {
       if (d.title) ui.title = d.title;
     },
     close() {
@@ -327,7 +333,7 @@
 <Hotbar fake onpick={pick} onswitch={switchRow} />
 
 {#if ui.shown}
-  <div id="raven-wrapper" class:active={ui.secondary} style="opacity:{ui.visible ? 1 : 0};transition:opacity 260ms cubic-bezier(.2,.8,.2,1)">
+  <div id="raven-wrapper" class:active={ui.secondary} style="opacity:{ui.visible ? 1 : 0};transition-duration:{ui.visible ? 'var(--dur)' : 'var(--dur-fast)'}">
     {#if ui.config.slots > 0}
       <Hotbar onpick={pick} onswitch={switchRow} />
     {/if}

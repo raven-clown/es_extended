@@ -123,10 +123,54 @@ local function uiConfig()
 end
 
 local refreshQueued, stale, hotbarUntil = false, false, 0
+local sent = { items = {}, sec = {} }
+local shownTitle = nil
+
+local function fullList(target, list)
+    sent[target] = StoreView.index(list)
+    return list
+end
+
+local function patchList(target, list)
+    local now, set, del = StoreView.diff(sent[target], list)
+    sent[target] = now
+    if #set > 0 or #del > 0 then
+        SendNUIMessage({ action = "patch", list = target, set = set, del = del })
+    end
+end
 
 local function pushItems()
     stale = false
-    SendNUIMessage({ action = "update", items = Inv.Mine() })
+    patchList("items", Inv.Mine())
+end
+
+local catalog, catalogVersion = nil, nil
+
+local function refreshCatalog()
+    if catalogVersion ~= GlobalState["esx:items"] then
+        local ok, fresh, version = pcall(exports.es_extended.GetItemCatalog, exports.es_extended, catalogVersion)
+        if ok and fresh then
+            catalog, catalogVersion = fresh, version
+        end
+    end
+end
+
+local function itemLabel(name)
+    local def = catalog and catalog[name]
+    return def and def[1]
+end
+
+local function accountLabel(name)
+    for _, v in ipairs(playerData().accounts or {}) do
+        if v.name == name then
+            return v.label
+        end
+    end
+end
+
+local function storeList(state)
+    refreshCatalog()
+    return Inv.BuildList(StoreView.source(state, itemLabel, accountLabel))
 end
 
 function Inv.Refresh()
@@ -176,7 +220,7 @@ local function askKeys()
 end
 
 local function show(kind, payload)
-    payload.items = Inv.Mine()
+    payload.items = fullList("items", Inv.Mine())
     stale = false
     payload.favorites = favorites()
     SendNUIMessage(payload)
@@ -240,11 +284,12 @@ RegisterNUICallback("keyAction", function(data, cb)
 end)
 
 local function openSecondary(kind, items, block, title, label, icon)
+    shownTitle = title and string.upper(title) or ""
     show(kind, {
         action = "secondary",
-        sec = items or {},
+        sec = fullList("sec", items or {}),
         block = block or {},
-        title = title and string.upper(title) or "",
+        title = shownTitle,
         label = label,
         icon = icon,
     })
@@ -295,7 +340,7 @@ end)
 
 local function init()
     stale = false
-    SendNUIMessage({ action = "init", config = uiConfig(), favorites = favorites(), items = Inv.Mine() })
+    SendNUIMessage({ action = "init", config = uiConfig(), favorites = favorites(), items = fullList("items", Inv.Mine()) })
     sendBound()
     TriggerServerEvent("raven_expire:request")
     Inv.LoadShortcuts()
@@ -451,6 +496,7 @@ RegisterNUICallback("close", function(_, cb)
     elseif kind == "container" then
         local id = Inv.container
         Inv.container = nil
+        Inv.store = nil
         TriggerEvent("raven_inventory:containerClosed", id)
     end
 
@@ -467,7 +513,7 @@ end)
 
 RegisterNetEvent("raven_inventory:searchUpdate", function(snapshot)
     if Inv.kind == "search" and Inv.open then
-        SendNUIMessage({ action = "updateSecondary", sec = Inv.BuildList(snapshot or {}) })
+        patchList("sec", Inv.BuildList(snapshot or {}))
     end
 end)
 
@@ -509,14 +555,37 @@ exports("openContainer", function(data)
     end
 
     Inv.container = data.id
-    openSecondary("container", data.items, data.block, data.title, data.label or Config.Locale.UI.storage, data.icon or "lucide:vault")
+    Inv.store = data.store and StoreView.apply(nil, data.store) or nil
+    local items = Inv.store and storeList(Inv.store) or data.items
+    openSecondary("container", items, data.block, data.title, data.label or Config.Locale.UI.storage, data.icon or "lucide:vault")
 
     return true
 end)
 
+local function containerShown(id)
+    return Inv.kind == "container" and Inv.container == id and Inv.open
+end
+
+local function setTitle(title)
+    title = title and string.upper(title)
+    if title and title ~= shownTitle then
+        shownTitle = title
+        SendNUIMessage({ action = "title", title = title })
+    end
+end
+
 exports("refreshContainer", function(id, items, title)
-    if Inv.kind == "container" and Inv.container == id and Inv.open then
-        SendNUIMessage({ action = "updateSecondary", sec = items or {}, title = title and string.upper(title) or nil })
+    if containerShown(id) then
+        patchList("sec", items or {})
+        setTitle(title)
+    end
+end)
+
+exports("patchContainer", function(id, payload, title)
+    if containerShown(id) and type(payload) == "table" and (Inv.store or not payload.d) then
+        Inv.store = StoreView.apply(Inv.store, payload)
+        patchList("sec", storeList(Inv.store))
+        setTitle(title)
     end
 end)
 

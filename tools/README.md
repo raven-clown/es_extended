@@ -30,6 +30,15 @@ node migrate.js t_legacy create schema_legacy.sql "../../[core]/es_extended/migr
 
 `migrate.js <database> create <schema> <migrations...>` builds a database from an old schema and applies the migrations, to check that upgrades from ESX Legacy (`schema_legacy.sql`) and upstream (`schema_upstream.sql`) apply cleanly.
 
+## bench
+
+`bench/payload.lua` measures the bytes of the login inventory, the item catalog, the job state bag and vault opens and moves, and the Lua time of a vault move, with no database. It loads the repository files, so running it on two checkouts gives a before and after.
+
+```sh
+cd loadtest && npm install
+node ../unit/run.js ../bench/payload.lua
+```
+
 ## loadtest
 
 Runs the real server Lua of the core inside a Lua 5.4 VM (wasmoon) under Node, with a host layer that provides the FXServer natives, events, timers, state bags and an oxmysql compatible bridge to the database. Virtual players connect, play and leave in a loop.

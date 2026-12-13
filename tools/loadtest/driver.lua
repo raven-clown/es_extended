@@ -162,10 +162,11 @@ Host.client["esx:skin:session"] = function(target, open)
     end
 end
 
-Host.client["esx:playerLoaded"] = function(target, data, isNew, skin)
+Host.client["esx:playerLoad"] = function(target, data, isNew, skin)
     local slot = Sim.byId[target]
 
     if slot then
+        data.inventory = ESX.ExpandInventory(data.inventory, ESX.CompactCatalog(ESX.Items))
         slot.loaded = { data = data, isNew = isNew, skin = skin }
     end
 end

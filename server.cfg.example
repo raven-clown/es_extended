@@ -105,9 +105,16 @@ set sv_filterRequestControl 2
 ## weapon skin bags, this closes the rest.
 set sv_stateBagStrictMode true
 
-## Client created entities. 'strict' blocks every entity a client creates, which stops object and
-## vehicle spam completely but breaks scripts that spawn things on the client. Test before turning on.
-# set sv_entityLockdown strict
+## Client created entities. 'relaxed' blocks entities that client scripts create and still lets the
+## game itself spawn things. Turn it on once every resource spawns vehicles on the server
+## (CreateVehicleServerSetter or ESX.OneSync.SpawnVehicle): a client side spawn simply fails.
+## 'strict' also blocks the game's own entities and breaks too much for a roleplay server.
+# set sv_entityLockdown relaxed
+
+## Not needed on current builds, leave it out:
+##   onesync_workaround763185
+## Do not call SetPlayerCullingRadius from scripts to "fix" desync. Cfx.re marks it as deprecated and
+## it breaks entity ownership. See docs/network-and-desync.md in es_extended.
 
 ########################################################################################################
 ## Database (oxmysql)

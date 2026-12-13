@@ -53,7 +53,7 @@
     border: calc(1 * var(--px-to-vh)) solid rgba(255, 255, 255, 0.07);
     background: rgba(11, 12, 26, 0.25);
     cursor: pointer;
-    transition: border-color 260ms cubic-bezier(0.22, 0.61, 0.36, 1);
+    transition: border-color var(--dur-fast) var(--ease);
   }
   .key-card:hover {
     border-color: rgba(10, 175, 251, 0.45);
@@ -71,7 +71,7 @@
     box-shadow:
       inset 0 calc(1 * var(--px-to-vh)) 0 rgba(255, 255, 255, 0.06),
       0 calc(4 * var(--px-to-vh)) calc(12 * var(--px-to-vh)) rgba(0, 0, 0, 0.45);
-    transition: background 260ms cubic-bezier(0.22, 0.61, 0.36, 1);
+    transition: background var(--dur-fast) var(--ease);
   }
   .key-card:hover .box {
     background:

@@ -102,7 +102,7 @@
       <div class="meter">
         <div class="icon"><iconify-icon icon={b.icon}></iconify-icon></div>
         <div class="name">{t[b.key]}</div>
-        <div class="bar"><div class="fill {level(b.value)}" style:width="{Math.max(0, Math.min(100, b.value))}%"></div></div>
+        <div class="bar"><div class="fill {level(b.value)}" style:transform="scaleX({Math.max(0, Math.min(100, b.value)) / 100})"></div></div>
         <div class="value">{b.value}%</div>
       </div>
     {/each}
@@ -130,7 +130,7 @@
       <span>{t.trunk_space}</span>
       <span class="nums">{v.trunk ? `${v.trunk.used} / ${v.trunk.capacity}` : "-"}</span>
     </div>
-    <div class="bar"><div class="fill" style:width="{trunkPct}%"></div></div>
+    <div class="bar"><div class="fill" style:transform="scaleX({trunkPct / 100})"></div></div>
     <div class="left">
       {#if v.trunk}{trunkLeft === 0 ? t.trunk_full : t.trunk_left.replace("%s", trunkLeft)}{:else}&nbsp;{/if}
     </div>

@@ -61,6 +61,7 @@ Full steps, upgrading from ESX Legacy and Discord webhook setup are in [Installa
 | [Status, paycheck, duty and ranks](docs/status-paycheck-duty-ranks.md) | Needs, playtime, salaries, duty, VIP style ranks |
 | [Weapon skins](docs/weapon-skins.md) | Component skins, levels, variants, upgrades, gacha pools |
 | [Benchmarks](docs/benchmarks.md) | SQL and load test results, how to rerun them |
+| [Network and desync](docs/network-and-desync.md) | Payload sizes, item catalog cache, recommended network settings, desync |
 | [Changelog](CHANGELOG.md) | Release history |
 | [Credits](CREDITS.md) | Where every part came from |
 | [Security](../../SECURITY.md) | Reporting a vulnerability |

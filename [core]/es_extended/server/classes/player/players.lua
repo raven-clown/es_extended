@@ -65,7 +65,7 @@ function CreateExtendedPlayer(data)
 
     local stateBag = Player(self.source).state
     stateBag:set("identifier", self.identifier, false)
-    stateBag:set("job", self.job, true)
+    stateBag:set("job", { name = self.job.name, grade = self.job.grade }, true)
     stateBag:set("group", self.group, true)
     stateBag:set("name", self.name, true)
 

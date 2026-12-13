@@ -20,6 +20,12 @@ body {
     --base-screen-height: 1080;
     --px-to-vh: calc(1vh / var(--base-screen-height) * 100 * var(--scale));
 
+    --ease: cubic-bezier(0.22, 1, 0.36, 1);
+    --dur-press: 150ms;
+    --dur-fast: 180ms;
+    --dur: 250ms;
+    --dur-slow: 400ms;
+
 
     --blue-50: rgba(232, 243, 253, 1.0);
     --blue-100: rgba(182, 217, 249, 1.0);
@@ -71,9 +77,6 @@ body {
   transition: ease 0.15s;
 } */
 
-* {
-  transition: 0.5s all;
-}
 #raven-wrapper {
   position: absolute;
   transform: translate(-50%, -50%);
@@ -84,7 +87,7 @@ body {
   gap: calc(12 * var(--px-to-vh));
   display: inline-flex;
   opacity: 0;
-  transition: 0.5s all;
+  transition: opacity var(--dur) var(--ease);
 }
 
 #raven-wrapper > #raven-inventory {
@@ -318,7 +321,7 @@ body {
   display: flex;
   align-items: center;
   justify-content: center;
-  transition: .5s all;
+  transition: background-color var(--dur-fast) var(--ease), border-color var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
   z-index: 9999;
 }
 
@@ -335,7 +338,7 @@ body {
   border-radius: calc(9 * var(--px-to-vh));
   border: calc(1 * var(--px-to-vh)) solid #3b3b42;
   background: rgba(11, 12, 26, 0.25);
-  transition: 0.5s border, 0.5s background;
+  transition: border-color var(--dur-fast) var(--ease), background-color var(--dur-fast) var(--ease);
   display: flex;
   align-items: center;
   justify-content: space-evenly;
@@ -613,13 +616,13 @@ body {
 
 #raven-filter > .filter {
   cursor: pointer;
-  transition: background 260ms cubic-bezier(0.22, 0.61, 0.36, 1), box-shadow 260ms cubic-bezier(0.22, 0.61, 0.36, 1);
+  transition: background var(--dur-fast) var(--ease);
 }
 
 #raven-filter > .filter > iconify-icon {
   color: rgba(255, 255, 255, 0.55);
   font-size: calc(13 * var(--px-to-vh));
-  transition: color 260ms cubic-bezier(0.22, 0.61, 0.36, 1), filter 260ms cubic-bezier(0.22, 0.61, 0.36, 1);
+  transition: color var(--dur-fast) var(--ease);
 }
 
 #raven-filter > .filter:hover > iconify-icon,
@@ -634,7 +637,7 @@ body {
 }
 
 #raven-filter > .filter > .fonted {
-  transition: 0.5s color;
+  transition: color var(--dur-fast) var(--ease);
   text-align: center;
   color: #fff;
   font-size: calc(10 * var(--px-to-vh));
@@ -785,7 +788,7 @@ body {
   border-radius: calc(9 * var(--px-to-vh));
   border: calc(1 * var(--px-to-vh)) solid rgba(255, 255, 255, 0.07);
   background: rgba(11, 12, 26, 0.25);
-  transition: border-color 260ms cubic-bezier(0.22, 0.61, 0.36, 1), background 260ms cubic-bezier(0.22, 0.61, 0.36, 1);
+  transition: border-color var(--dur-fast) var(--ease), background-color var(--dur-fast) var(--ease);
 }
 
 
@@ -805,7 +808,7 @@ body {
   font-size: calc(70 * var(--px-to-vh));
   z-index: 1;
   color: rgba(251, 10, 10, 0.75);
-  transition: 0.5s all;
+  transition: opacity var(--dur) var(--ease);
 }
 .raven-items.cooldown > .cooldown > .time {
   position: absolute;
@@ -828,7 +831,7 @@ body {
   background: radial-gradient(circle, rgba(251, 10, 10, 0.2) 0%, rgba(251, 10, 10, 0.11) 30%, rgba(251, 10, 10, 0.1) 65%, rgba(251, 10, 10, 0.2) 100%);
   bottom: calc(5 * var(--px-to-vh));
   border-radius: calc(4 * var(--px-to-vh));
-  transition: 0.5s;
+  transition: background var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
 }
 .raven-items.cooldown:hover > .cooldown > .button-cancel {
   opacity: 1;
@@ -871,7 +874,7 @@ body {
   color: #0aaffb;
   font-size: calc(12 * var(--px-to-vh));
   filter: drop-shadow(0 0 calc(4 * var(--px-to-vh)) rgba(10, 175, 251, 0.6));
-  transition: opacity 260ms cubic-bezier(0.22, 0.61, 0.36, 1);
+  transition: opacity var(--dur-fast) var(--ease);
 }
 
 .raven-items.favorite > .box > .star {
@@ -907,7 +910,7 @@ body {
   box-shadow:
     inset 0 calc(1 * var(--px-to-vh)) 0 rgba(255, 255, 255, 0.06),
     0 calc(4 * var(--px-to-vh)) calc(12 * var(--px-to-vh)) rgba(0, 0, 0, 0.45);
-  transition: background 260ms cubic-bezier(0.22, 0.61, 0.36, 1);
+  transition: background var(--dur-fast) var(--ease);
 }
 
 .raven-items > .box > .info-expiry {
@@ -926,7 +929,7 @@ body {
   font-weight: 600;
   line-height: 1;
   pointer-events: none;
-  transition: background 260ms cubic-bezier(0.25, 0.1, 0.25, 1), color 260ms cubic-bezier(0.25, 0.1, 0.25, 1);
+  transition: background var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
 }
 
 .raven-items > .box > .info-expiry.soon {
@@ -1298,7 +1301,7 @@ body > .background > .info-count {
   background: rgba(11, 12, 26, 0.25);
   border: calc(1 * var(--px-to-vh)) solid #2A2A32;
   border-radius: calc(9 * var(--px-to-vh));
-  transition: 0.5s all;
+  transition: opacity var(--dur-fast) var(--ease);
 }
 
 .context-menu > .input-items {
@@ -1321,7 +1324,7 @@ body > .background > .info-count {
   flex: none;
   align-self: stretch;
   flex-grow: 0;
-  transition: 0.5s all;
+  transition: background var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
 
 }
 
@@ -1467,7 +1470,7 @@ body > .background > .info-count {
   justify-content: center;
   align-items: center;
   display: flex;
-  transition: 0.5s;
+  transition: background var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
 }
 #input-menu-frame > .input-menu > .amount-input > .input-amout > .button-max:hover {
   background: #0aaffb38;
@@ -1619,7 +1622,7 @@ input[type="number"] {
   justify-content: center;
   align-items: center;
   display: flex;
-  transition: 0.5s;
+  transition: background var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
 }
 
 #input-menu-frame.drop > .input-menu > .button-action > .body-action > .give {
@@ -1688,7 +1691,7 @@ input[type="number"] {
   border: calc(1 * var(--px-to-vh)) solid #2A2A32;
   border-radius: calc(14 * var(--px-to-vh));
   opacity: 0;
-  transition: opacity .2s ease;
+  transition: opacity var(--dur) var(--ease);
   pointer-events: none;
   will-change: opacity;
   backface-visibility: hidden;
@@ -1759,4 +1762,13 @@ body.dragging .context-menu .input-items:hover {
   background: inherit !important;
   color: inherit !important;
   box-shadow: none !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  #raven-wrapper,
+  #raven-wrapper *,
+  #raven-shortcuts-frame,
+  #raven-shortcuts-frame * {
+    transition-duration: 1ms !important;
+    animation: none !important;
+  }
 }

@@ -4,8 +4,11 @@
   --scale: 1;
   --base-screen-height: 1080;
   --u: calc(1vh / var(--base-screen-height) * 100 * var(--scale));
-  --ease: cubic-bezier(0.22, 0.61, 0.36, 1);
-  --dur: 260ms;
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --dur-press: 150ms;
+  --dur-fast: 180ms;
+  --dur: 250ms;
+  --dur-slow: 400ms;
   --accent: #0aaffb;
   --line: #2a2a32;
   --panel: rgba(11, 12, 26, 0.6);
@@ -677,10 +680,12 @@ button {
 }
 
 .bar > .fill {
+  width: 100%;
   height: 100%;
   border-radius: calc(3 * var(--u));
   background: var(--accent);
-  transition: width var(--dur) var(--ease);
+  transform-origin: left center;
+  transition: transform var(--dur-slow) var(--ease);
 }
 
 .bar > .fill.mid {
@@ -964,4 +969,13 @@ button {
     linear-gradient(0deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.08)),
     #12142b;
   color: #0aaefb;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 1ms !important;
+    animation: none !important;
+  }
 }

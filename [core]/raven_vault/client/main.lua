@@ -85,7 +85,7 @@ RegisterNetEvent("raven_vault:opened", function(id, snapshot, block, title, labe
     openId = id
     local ok = Inventory:openContainer({
         id = "vault:" .. id,
-        items = Inventory:buildList(snapshot),
+        store = snapshot,
         block = block,
         title = title,
         label = label,
@@ -99,7 +99,7 @@ end)
 
 RegisterNetEvent("raven_vault:update", function(id, snapshot, title)
     if openId == id then
-        Inventory:refreshContainer("vault:" .. id, Inventory:buildList(snapshot), title)
+        Inventory:patchContainer("vault:" .. id, snapshot, title)
     end
 end)
 

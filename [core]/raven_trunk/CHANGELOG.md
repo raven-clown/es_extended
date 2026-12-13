@@ -2,6 +2,11 @@
 
 All notable changes to raven_trunk. Versions follow [semantic versioning](https://semver.org).
 
+## [1.4.0] - 2026-12-13
+
+### Changed
+- Opening a trunk sends counts only and every move, `store` or live refresh sends only the entries that changed (raven_inventory 1.6.0). With 200 item kinds: 11.23 KB to 3.52 KB per open, 11.25 KB to 0.04 KB per move. Needs raven_inventory 1.6.0 and es_extended 2.8.0
+
 ## [1.3.0] - 2026-12-13
 
 ### Added

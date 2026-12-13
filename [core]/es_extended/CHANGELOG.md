@@ -2,6 +2,21 @@
 
 All notable changes to this core. Versions follow [semantic versioning](https://semver.org).
 
+## [2.8.0] - 2026-12-13
+
+### Changed
+- The login payload sends items as `{ name = count }` and the client fills label, weight and limit from the item catalog. The server event is now `esx:playerLoad`; the client still fires `esx:playerLoaded` with the full item list, so client scripts see no change. Inventory part of the payload: 3.50 KB to 0.81 KB at 50 items, 7.06 to 1.67 KB at 100, 14.33 to 3.46 KB at 200 (76 to 77% smaller). Filling the list on the client takes 25 to 88 us
+- The item catalog is no longer replicated in `GlobalState.Items` (47.29 KB for 600 items, sent to every joining player). `GlobalState["esx:items"]` holds an 8 digit version; a client with no copy or an old one asks once and gets the catalog as a latent event (24.25 KB for 600 items), then keeps it in its resource KVP. Joining with a current copy costs 9 bytes. The client checks the cached copy against the version before using it (2 ms for 600 items, once per join)
+- The `job` state bag holds only `{ name, grade }` and is set only when one of them changes: 148 to 31 bytes per set. In a 300 player load test, state bag traffic went from 168 KB to 99 KB. Read the full job from `ESX.GetPlayerData().job` or `xPlayer.job`
+
+### Added
+- `exports.es_extended:GetItemCatalog(knownVersion)` on the client returns `catalog, version`, or `nil, version` when the caller's copy is current
+- `ESX.CompactCatalog`, `ESX.CatalogVersion`, `ESX.ExpandInventory` and `ESX.RelabelInventory` in the shared script
+- [Network and desync](docs/network-and-desync.md): payload sizes, recommended network convars and what helps against desync
+
+### Removed
+- `GlobalState.Items`. Use `GetItemInfo` or `GetItemCatalog`
+
 ## [2.7.0] - 2026-12-13
 
 ### Added

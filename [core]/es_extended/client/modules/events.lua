@@ -2,6 +2,23 @@ RegisterNetEvent("esx:requestModel", function(model)
     ESX.Streaming.RequestModel(model)
 end)
 
+local CATALOG_WAIT <const> = 5000
+
+ESX.SecureNetEvent("esx:playerLoad", function(data, isNew, skin)
+    if type(data) ~= "table" then
+        return
+    end
+
+    data.inventory = ESX.ExpandInventory(data.inventory, Core.ItemCatalog())
+    ESX.PlayerData = data
+
+    if Core.AwaitItemCatalog(CATALOG_WAIT) then
+        ESX.RelabelInventory(ESX.PlayerData.inventory, Core.ItemCatalog())
+    end
+
+    TriggerEvent("esx:playerLoaded", ESX.PlayerData, isNew, skin)
+end)
+
 RegisterNetEvent("esx:playerLoaded", function(xPlayer, _, skin)
     ESX.PlayerData = xPlayer
 
@@ -190,27 +207,10 @@ ESX.SecureNetEvent("esx:setAccountMoney", function(account)
     ESX.SetPlayerData("accounts", ESX.PlayerData.accounts)
 end)
 
-local itemDefs
-
-AddStateBagChangeHandler("Items", "global", function(_, _, value)
-    itemDefs = value
-end)
-
 local function getItemDef(name)
-    if not itemDefs then
-        itemDefs = GlobalState.Items or {}
-    end
-
-    return itemDefs[name]
+    local catalog = Core.ItemCatalog()
+    return catalog and catalog[name]
 end
-
-exports("GetItemInfo", function(name)
-    local def = getItemDef(name)
-
-    if def then
-        return def.label, def.weight
-    end
-end)
 
 ESX.SecureNetEvent("esx:inventorySync", function(changes)
     local inventory = ESX.PlayerData.inventory
@@ -238,8 +238,8 @@ ESX.SecureNetEvent("esx:inventorySync", function(changes)
                 entry.count = count
             else
                 local def = getItemDef(name)
-                label = def and def.label or name
-                inventory[#inventory + 1] = { name = name, count = count, label = label, weight = def and def.weight or 0 }
+                label = def and def[1] or name
+                inventory[#inventory + 1] = { name = name, count = count, label = label, weight = def and def[2] or 0, limit = def and def[3] or nil }
                 index[name] = #inventory
             end
         elseif entry then
