@@ -178,9 +178,11 @@ On every connection the server reads the player's identifiers and hardware IDs a
 - One matching identifier blocks the player. The new account's identifiers and hardware IDs are added to that ban, and a `ban_linked` log is written. Other online accounts that hold the newly added identifiers are dropped
 - `TokenMatch` matching hardware IDs block the machine. They do not add the new account to the ban, so a shared PC in a net cafe does not spread the ban to everyone who sits at it
 - IP matches only when `Bans.Ip` is on, and never adds anything to the ban
-- Owners, and staff ranked at or above the staff member who gave the ban, are let in and a `ban_skipped` log is written
+- Owners, and staff ranked at or above the rank the banning staff member had when they gave the ban, are let in and a `ban_skipped` log is written. The rank is stored on the ban, so removing or demoting the staff member later does not free anyone they banned. Lifting a ban also needs a rank above that stored rank, unless you gave it yourself
 
 The ban message shows the ban number for appeals.
+
+If the database is not ready or does not answer while a player connects, they are let in rather than locking the whole server out. Their license is kept on a list and checked again every 15 seconds once the database answers; a banned player is then dropped and a `ban_late` log is written.
 
 The hardware IDs are recorded every time a player joins. A player who has never joined since raven_admin was installed has none on record, and the profile says so. Banning them still bans the account, and their hardware IDs are added the first time they try to join.
 

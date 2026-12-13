@@ -64,6 +64,7 @@ local SCHEMA <const> = {
             `reason` VARCHAR(256) NOT NULL,
             `by_license` VARCHAR(64) NULL,
             `by_name` VARCHAR(64) NULL,
+            `by_rank` INT NULL,
             `created_at` INT NOT NULL,
             `expires_at` INT NULL,
             `revoked_at` INT NULL,
@@ -106,6 +107,10 @@ local SCHEMA <const> = {
     ]],
 }
 
+local COLUMNS <const> = {
+    { "raven_admin_bans", "by_rank", "INT NULL AFTER `by_name`" },
+}
+
 Store.ready = false
 
 function Store.init()
@@ -115,6 +120,16 @@ function Store.init()
         if not ok then
             failed = failed + 1
             print(("^1[raven_admin] could not create a table: %s^7"):format(tostring(err)))
+        end
+    end
+    for _, c in ipairs(COLUMNS) do
+        local ok, rows = pcall(MySQL.query.await, ("SHOW COLUMNS FROM `%s` LIKE '%s'"):format(c[1], c[2]))
+        if ok and rows and #rows == 0 then
+            local added, err = pcall(MySQL.query.await, ("ALTER TABLE `%s` ADD COLUMN `%s` %s"):format(c[1], c[2], c[3]))
+            if not added then
+                failed = failed + 1
+                print(("^1[raven_admin] could not add %s.%s: %s^7"):format(c[1], c[2], tostring(err)))
+            end
         end
     end
     Store.ready = true

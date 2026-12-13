@@ -42,6 +42,23 @@ function Perms.outranks(roles, actor, target)
     return Perms.rank(roles, actor) > Perms.rank(roles, target)
 end
 
+function Perms.banHolds(roles, target, ownerRole, byRank, byRoleNow)
+    if target == nil or not roles[target] then
+        return true
+    end
+    if target == ownerRole then
+        return false
+    end
+    local banner = tonumber(byRank)
+    if not banner and byRoleNow and roles[byRoleNow] then
+        banner = roles[byRoleNow].rank
+    end
+    if not banner then
+        return true
+    end
+    return roles[target].rank < banner
+end
+
 function Perms.canAssign(roles, actor, role)
     if role == nil then
         return true
