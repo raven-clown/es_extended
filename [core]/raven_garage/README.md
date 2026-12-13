@@ -104,6 +104,7 @@ Server:
 | `setGarage(plate, garage)` | Park a vehicle in a garage |
 | `impound(plate, reason)` | Send a vehicle to the pound |
 | `ownerOf(plate)` | Owner identifier or nil |
+| `keyOf(identifier, plate)` | `{ role, owner, renter, rentUntil, expires }` when this online player owns or rents the vehicle, otherwise nil. Read from memory, no database query. raven_keys uses it |
 | `getVehicle(plate)`, `getVehicles(identifier)` | Read vehicles |
 | `reload(identifier)` | Reload a player's vehicles from the database |
 | `register(entity, plate)` | Tell the garage that your script spawned the real vehicle for this plate (a vehicle shop, a mechanic job that replaces the car). Without it the garage refuses to store a vehicle it spawned before but did not spawn this time |

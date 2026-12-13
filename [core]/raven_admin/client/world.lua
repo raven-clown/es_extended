@@ -7,11 +7,22 @@ local paused = false
 local weather
 local blackout
 
+local function owned()
+    return GetResourceState("raven_weather") == "started"
+end
+
 exports("pauseWorld", function(value)
     paused = value == true
+    if owned() then
+        exports.raven_weather:pause(paused)
+    end
 end)
 
 local function current()
+    if owned() then
+        weather, blackout = nil, nil
+        return nil
+    end
     local w = GlobalState.raven_world
     return type(w) == "table" and w or nil
 end
