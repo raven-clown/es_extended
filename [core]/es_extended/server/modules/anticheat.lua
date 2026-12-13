@@ -4,7 +4,7 @@ local rebase = {}
 
 ---@param playerId number
 ---@param duration? number ms, -1 keeps the exemption until cleared, 0 clears it (default 5000)
----@param check? string 'movement' | 'invisible' | 'godmode' | 'vitals' | 'weapon' | 'abilities' | 'pedmodel', nil exempts every scan check
+---@param check? string 'movement' | 'invisible' | 'godmode' | 'vitals' | 'weapon' | 'abilities' | 'pedmodel' | 'melee', nil exempts every check
 function Core.SetAntiCheatExempt(playerId, duration, check)
     playerId = tonumber(playerId)
 
@@ -113,6 +113,10 @@ local function isExempt(playerId, check, now)
     local entry = exempt[playerId]
 
     return entry ~= nil and ((entry.all or 0) > now or (entry[check] or 0) > now)
+end
+
+function Core.IsAntiCheatExempt(playerId, check, now)
+    return isExempt(playerId, check, now or GetGameTimer())
 end
 
 local function strike(state, key, hit, needed)

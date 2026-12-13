@@ -129,20 +129,27 @@ if melee.Enabled ~= false and (rate.Enabled ~= false or reach.Enabled ~= false) 
     local reachNeeded <const> = math.max(1, reach.Strikes or 3)
     local maxReach <const> = reach.MaxDistance or 6.0
     local lag <const> = reach.LagSeconds or 0.25
+    local mountedExtra <const> = reach.MountedExtra or 3.0
 
     local function checkReach(sender, ped, data, now)
-        if GetVehiclePedIsIn(ped, false) ~= 0 or GetEntityAttachedTo(ped) ~= 0 then
-            return false
-        end
-
         local target = hitEntity(data)
 
         if target == 0 or not DoesEntityExist(target) or GetEntityType(target) ~= 1 then
             return false
         end
 
+        local mount = GetVehiclePedIsIn(ped, false)
+
+        if mount == 0 then
+            mount = GetEntityAttachedTo(ped)
+        end
+
         local gap = distance(GetEntityCoords(ped), GetEntityCoords(target))
-        local allowed = maxReach + (speedOf(ped) + speedOf(target)) * lag
+        local allowed = maxReach + (speedOf(mount ~= 0 and mount or ped) + speedOf(target)) * lag
+
+        if mount ~= 0 then
+            allowed = allowed + mountedExtra
+        end
 
         if gap <= allowed then
             return false
@@ -170,7 +177,7 @@ if melee.Enabled ~= false and (rate.Enabled ~= false or reach.Enabled ~= false) 
 
         local now = GetGameTimer()
 
-        if isAdmin(sender, now) then
+        if isAdmin(sender, now) or (Core.IsAntiCheatExempt and Core.IsAntiCheatExempt(sender, "melee", now)) then
             return
         end
 
@@ -229,4 +236,12 @@ end
 
 AddEventHandler("playerDropped", function()
     adminCache[source] = nil
+end)
+
+AddEventHandler("esx:setGroup", function(playerId)
+    playerId = tonumber(playerId)
+
+    if playerId then
+        adminCache[playerId] = nil
+    end
 end)

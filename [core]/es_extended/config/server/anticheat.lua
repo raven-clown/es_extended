@@ -201,6 +201,7 @@ Config.AntiCheat = {
             Enabled = true,
             MaxDistance = 6.0,
             LagSeconds = 0.25,
+            MountedExtra = 3.0, --@ Extra meters when the attacker sits on a vehicle or is attached, speed comes from what they ride
             Strikes = 3, --@ Hits over the distance within Window ms before a flag
             Window = 30000,
             Block = false, --@ Cancel hits over the distance
