@@ -214,7 +214,7 @@ local function process(playerId, p, xPlayer, kind, name, t)
             Expire.notify(playerId, L.expired_item:format(due, label), "error")
         end
         pcall(Config.Hooks.OnExpired, p.identifier, kind, name, due)
-        Expire.log("Expired", ("%s [%d] lost %sx %s (expired)"):format(xPlayer.getName(), playerId, due, name))
+        Expire.log("Expired", ("%s [%d] lost %s x%d (expired)"):format(xPlayer.getName(), playerId, name, due))
     end
     local changed = #keep ~= #before
     if not changed then
@@ -231,29 +231,39 @@ local function process(playerId, p, xPlayer, kind, name, t)
     return changed
 end
 
+local SWEEP_FIELDS <const> = { "identifier", "getName", "hasWeapon", "removeWeapon", "getInventoryItem", "removeInventoryItem" }
+
 function Expire.sweep(playerId, force)
     local p = players[playerId]
     if not p or not lock(p) then
         return
     end
-    local xPlayer = ESX.GetPlayerFromId(playerId)
+
+    local t, changed = now(), force == true
+    local kinds, names, n = {}, {}, 0
+    for name, list in pairs(p.item) do
+        if p.dirty[name] or changed or (Ledger.soonest(list) or math.huge) <= t then
+            n = n + 1
+            kinds[n], names[n] = "item", name
+        end
+    end
+    for name in pairs(p.weapon) do
+        n = n + 1
+        kinds[n], names[n] = "weapon", name
+    end
+    if n == 0 and not changed then
+        return unlock(p)
+    end
+
+    local xPlayer = ESX.GetPlayerFromId(playerId, SWEEP_FIELDS)
     if not xPlayer or not live(playerId, p) then
         return unlock(p)
     end
-    local t, changed = now(), force == true
     local ok, err = pcall(function()
-        for _, kind in ipairs({ "item", "weapon" }) do
-            local names = {}
-            for name, list in pairs(p[kind]) do
-                if kind == "weapon" or p.dirty[name] or force or (Ledger.soonest(list) or math.huge) <= t then
-                    names[#names + 1] = name
-                end
-            end
-            for _, name in ipairs(names) do
-                p.dirty[name] = nil
-                if process(playerId, p, xPlayer, kind, name, t) then
-                    changed = true
-                end
+        for i = 1, n do
+            p.dirty[names[i]] = nil
+            if process(playerId, p, xPlayer, kinds[i], names[i], t) then
+                changed = true
             end
         end
     end)
@@ -491,8 +501,8 @@ CreateThread(function()
         Wait(100)
     end
     checkNames()
-    for _, xPlayer in pairs(ESX.GetExtendedPlayers()) do
-        attach(xPlayer.source, xPlayer)
+    for _, playerId in ipairs(ESX.GetExtendedPlayers(nil, nil, true)) do
+        attach(playerId, ESX.GetPlayerFromId(playerId, "identifier"))
     end
     while true do
         local list = {}

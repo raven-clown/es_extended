@@ -2,6 +2,11 @@
 
 All notable changes to raven_vault. Versions follow [semantic versioning](https://semver.org).
 
+## [2.1.1] - 2026-12-13
+
+### Changed
+- The once a second access check and every item move fetch only the player fields they use from es_extended instead of the whole player.
+
 ## [2.1.0] - 2026-12-13
 
 ### Added

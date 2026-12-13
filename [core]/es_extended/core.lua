@@ -24,6 +24,19 @@ local function TrackPedCoordsOnce()
 end
 
 if not IsDuplicityVersion() then -- Only register this event for the client
+    local remoteIsLoaded, remoteGetPlayerData = ESX.IsPlayerLoaded, ESX.GetPlayerData
+
+    function ESX.IsPlayerLoaded()
+        return ESX.PlayerLoaded == true or remoteIsLoaded()
+    end
+
+    function ESX.GetPlayerData()
+        if ESX.PlayerLoaded then
+            return ESX.PlayerData
+        end
+        return remoteGetPlayerData()
+    end
+
     AddEventHandler("esx:setPlayerData", function(key, val, last)
         if GetInvokingResource() == "es_extended" then
             ESX.PlayerData[key] = val

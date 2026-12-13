@@ -2,6 +2,13 @@
 
 All notable changes to raven_inventory. Versions follow [semantic versioning](https://semver.org).
 
+## [1.3.1] - 2026-12-13
+
+### Changed
+- Item changes while the inventory is closed no longer rebuild and send the item list to the UI. The list is sent when the inventory opens or the hotbar shows.
+- The dead check behind the open key and the hotbar keys reads a flag kept in sync by es_extended's events instead of copying the whole PlayerData each press. Loading the hotbar copies PlayerData once instead of once per slot.
+- `RavenStorage.MOVE_FIELDS` lists the player fields `Store:move` uses, so vault and trunk can fetch only those.
+
 ## [1.3.0] - 2026-12-13
 
 ### Added

@@ -1,3 +1,4 @@
+local ESX = exports.es_extended:getSharedObject()
 local SLOTS <const> = math.min(math.max(Config.Shortcuts.slots or 7, 1), 7)
 local KEY <const> = "raven_inventory:shortcut:%d:%d"
 
@@ -28,9 +29,8 @@ local function pack(it)
     }
 end
 
-local function withCount(it)
-    local count = Inv.Find(it.name, it.type)
-    it.count = count
+local function withCount(it, data)
+    it.count = Inv.Find(it.name, it.type, data)
     return it
 end
 
@@ -41,6 +41,7 @@ function Inv.LoadShortcuts()
 
     tabs = { {}, {} }
     local out = {}
+    local data = ESX.GetPlayerData() or {}
 
     for tab = 1, 2 do
         for slot = 1, SLOTS do
@@ -50,7 +51,7 @@ function Inv.LoadShortcuts()
                 it = ok and pack(it)
                 if it then
                     tabs[tab][slot] = it
-                    out[#out + 1] = { row = tab, slot = slot, item = withCount(it) }
+                    out[#out + 1] = { row = tab, slot = slot, item = withCount(it, data) }
                 end
             end
         end
@@ -97,12 +98,13 @@ RegisterNUICallback("shortcutRow", function(data, cb)
 end)
 
 local function flash()
+    Inv.HotbarShown(1500)
     SendNUIMessage({ action = "hotbar", mode = "show", row = current })
 end
 
 local function useSlot(slot)
     local now = GetGameTimer()
-    if now < nextUse or Inv.open or Inv.blocked or not ESX.IsPlayerLoaded() or ESX.GetPlayerData().dead then
+    if now < nextUse or Inv.open or Inv.blocked or not ESX.IsPlayerLoaded() or Inv.IsDead() then
         return
     end
     nextUse = now + (Config.Shortcuts.delay or 500)
@@ -152,6 +154,7 @@ ESX.RegisterInput("raven_shortcut_toggle", Config.Locale.GAME.hotbar_row, "keybo
     if tap.count >= 2 then
         tap.count = 0
         current = current == 1 and 2 or 1
+        Inv.HotbarShown(1000)
         SendNUIMessage({ action = "hotbar", mode = "switch", row = current })
     end
 end)

@@ -1,4 +1,5 @@
 Config.Hooks = Config.Hooks or {}
+local ESX = exports.es_extended:getSharedObject()
 
 --@ Returns the identifier that owns a plate, or nil. Uses raven_garage when it runs,
 --@ otherwise reads owned_vehicles. Results are cached for Config.OwnerCache ms
@@ -22,14 +23,12 @@ end
 --@ via is "owner", "admin", "job", "unlocked" or "remote" (opened from a garage menu).
 --@ The default keeps rented vehicles closed to everyone but admins, and expired vehicles
 --@ can only be emptied from the garage menu
-local Core = exports.es_extended:getSharedObject()
-
 Config.Hooks.CanOpen = function(playerId, plate, owner, via)
     if GetResourceState("raven_garage") ~= "started" then
         return true
     end
     if exports.raven_garage:isLocked(plate) or (via ~= "remote" and exports.raven_garage:isShell(plate)) then
-        local xPlayer = Core.GetPlayerFromId(playerId)
+        local xPlayer = ESX.GetPlayerFromId(playerId, "isAdmin")
         return xPlayer ~= nil and xPlayer.isAdmin()
     end
     return true

@@ -2,6 +2,13 @@
 
 All notable changes to raven_expire. Versions follow [semantic versioning](https://semver.org).
 
+## [1.0.2] - 2026-12-13
+
+### Changed
+- A sweep returns before touching es_extended when the player has nothing due, which is most players most of the time. When something is due it fetches only the six fields it uses instead of the whole player.
+- A restart of raven_expire with players online attaches them by server id instead of copying every player out of es_extended at once.
+- Expiry log lines read `name [id] lost item xN (expired)` like the other logs.
+
 ## [1.0.1] - 2026-12-13
 
 ### Fixed

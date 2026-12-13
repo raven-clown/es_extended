@@ -10,6 +10,7 @@ local quick <const> = (Config.Database or {}).QuickSave or {}
 local quickEnabled <const> = quick.Enabled ~= false
 local quickDelay <const> = math.max(0, tonumber(quick.Delay) or 5) * 1000
 local quickRate <const> = math.max(1, math.floor(tonumber(quick.MaxPerSecond) or 400))
+local firePlayerSaved <const> = GetConvarInt("esx_playerSavedEvent", 1) == 1
 local dirty = {}
 local queue, times, head, tail = {}, {}, 1, 0
 
@@ -118,7 +119,6 @@ local function buildParameters(xPlayer)
     if isCurrent(xPlayer) then
         metadata.lastPlaytime = xPlayer.getPlayTime()
     end
-    parameters[8] = json.encode(metadata)
 
     return parameters, fingerprint
 end
@@ -160,6 +160,7 @@ function Core.SavePlayer(xPlayer, cb, force)
         return cb and cb(true)
     end
 
+    parameters[8] = json.encode(xPlayer.metadata)
     saving[xPlayer] = {}
 
     CreateThread(function()
@@ -168,9 +169,11 @@ function Core.SavePlayer(xPlayer, cb, force)
 
         if success then
             lastSaved[xPlayer] = fingerprint
-            TriggerEvent("esx:playerSaved", xPlayer.playerId, xPlayer)
+            if firePlayerSaved then
+                TriggerEvent("esx:playerSaved", xPlayer.playerId, xPlayer)
+            end
         else
-            ESX.Trace('error', ('Failed to save player "^5%s^7"'):format(xPlayer.identifier), true)
+            ESX.Trace("error", ("Failed to save player \"^5%s^7\""):format(xPlayer.identifier), true)
 
             if isCurrent(xPlayer) then
                 Core.MarkPlayerDirty(xPlayer.source)

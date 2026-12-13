@@ -2,6 +2,12 @@
 
 All notable changes to raven_trunk. Versions follow [semantic versioning](https://semver.org).
 
+## [1.2.2] - 2026-12-13
+
+### Changed
+- The once a second access check and every item move fetch only the player fields they use from es_extended instead of the whole player.
+- The default `CanOpen` hook names the core object `ESX` like every other file and only fetches `isAdmin`.
+
 ## [1.2.1] - 2026-12-13
 
 ### Fixed

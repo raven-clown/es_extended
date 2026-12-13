@@ -2,6 +2,16 @@
 
 All notable changes to raven_garage. Versions follow [semantic versioning](https://semver.org).
 
+## [2.2.2] - 2026-12-13
+
+### Changed
+- Finding a free spawn spot reads every vehicle's position once, instead of once per blocked spot. A pound collect no longer runs the search twice. With 5,000 vehicles and 3 blocked spots that is 5,000 position reads instead of 20,000.
+- Plate matching trims plates inside raven_garage instead of calling into es_extended for every vehicle in the world, and skips vehicles whose plate cannot match before trimming. A world scan of 5,000 vehicles went from 2.9 ms to 0.8 ms of Lua time in the bench, before counting the calls it no longer makes.
+- Despawning a plate scans the world once instead of once per copy found.
+- A vehicle being removed from the world is looked up directly instead of searched for in every spawned garage vehicle.
+- Indexes on `owned_vehicles.expires_at`, `owned_vehicles.rent_until` and `raven_garage_rentals.ended_at`, so loading timers at start and clearing old rental history do not scan the whole table.
+- Loading players on a restart and unloading them on drop only fetch the identifier from es_extended.
+
 ## [2.2.1] - 2026-12-13
 
 ### Fixed

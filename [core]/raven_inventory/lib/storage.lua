@@ -547,6 +547,12 @@ function Store:fits(id, name, amount, rules)
     return data ~= nil and fits(self, data, rules, name, amount)
 end
 
+RavenStorage.MOVE_FIELDS = {
+    "identifier", "job", "isAdmin", "getName", "getInventoryItem", "removeInventoryItem", "addInventoryItem",
+    "canCarryItem", "getAccount", "removeAccountMoney", "addAccountMoney", "getWeapon", "removeWeapon",
+    "hasWeapon", "addWeapon", "setWeaponTint", "addWeaponComponent",
+}
+
 function Store:move(xPlayer, id, act, kind, name, amount, rules, reason)
     if act ~= "put" and act ~= "take" then
         return false

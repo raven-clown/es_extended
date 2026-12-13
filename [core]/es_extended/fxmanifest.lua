@@ -3,7 +3,7 @@ fx_version 'cerulean'
 game 'gta5'
 description 'es_extended, a framework core based on ESX Legacy'
 lua54 'yes'
-version '2.3.1'
+version '2.4.0'
 
 shared_scripts {
     'locale.lua',

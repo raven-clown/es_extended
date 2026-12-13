@@ -2,6 +2,17 @@
 
 All notable changes to this core. Versions follow [semantic versioning](https://semver.org).
 
+## [2.4.0] - 2026-12-13
+
+### Added
+- `esx_playerSavedEvent` convar. Set it to 0 to stop firing `esx:playerSaved` with the whole xPlayer after every save when no resource listens to it. The default stays 1.
+
+### Changed
+- `ESX.Streaming.Request*` checks every frame instead of every 500 ms, so a model or animation that loads in 50 ms is used 50 ms later, not 500 ms later.
+- Resources that load `@es_extended/imports.lua` read `ESX.GetPlayerData()` and `ESX.IsPlayerLoaded()` from their own synced copy once the player is loaded, instead of copying the whole PlayerData out of es_extended on every call.
+- `ESX.OneSync.SpawnVehicle` stops at the first player in range when it checks for a nearby owner, instead of building a list of every player.
+- A save that is skipped because nothing changed no longer encodes the metadata JSON a second time.
+
 ## [2.3.1] - 2026-12-13
 
 ### Fixed

@@ -1,4 +1,4 @@
-ESX = exports.es_extended:getSharedObject()
+local ESX = exports.es_extended:getSharedObject()
 
 Inv = {
     open = false,
@@ -14,6 +14,18 @@ local FAV_PREFIX <const> = "raven_inventory:fav:"
 
 local function playerData()
     return ESX.GetPlayerData() or {}
+end
+
+local dead = ESX.IsPlayerLoaded() and playerData().dead == true
+
+AddEventHandler("esx:setPlayerData", function(key, val)
+    if key == "dead" and GetInvokingResource() == "es_extended" then
+        dead = val == true
+    end
+end)
+
+function Inv.IsDead()
+    return dead
 end
 
 function Inv.BuildList(source)
@@ -51,8 +63,8 @@ function Inv.Mine()
     return Inv.BuildList(playerData())
 end
 
-function Inv.Find(name, kind)
-    local data = playerData()
+function Inv.Find(name, kind, data)
+    data = data or playerData()
 
     if kind == "accounts" then
         for _, v in ipairs(data.accounts or {}) do
@@ -110,7 +122,12 @@ local function uiConfig()
     }
 end
 
-local refreshQueued = false
+local refreshQueued, stale, hotbarUntil = false, false, 0
+
+local function pushItems()
+    stale = false
+    SendNUIMessage({ action = "update", items = Inv.Mine() })
+end
 
 function Inv.Refresh()
     if refreshQueued then
@@ -121,8 +138,19 @@ function Inv.Refresh()
 
     SetTimeout(50, function()
         refreshQueued = false
-        SendNUIMessage({ action = "update", items = Inv.Mine() })
+        if Inv.open or GetGameTimer() < hotbarUntil then
+            pushItems()
+        else
+            stale = true
+        end
     end)
+end
+
+function Inv.HotbarShown(ms)
+    hotbarUntil = math.max(hotbarUntil, GetGameTimer() + ms + 600)
+    if stale then
+        pushItems()
+    end
 end
 
 function Inv.Close()
@@ -130,7 +158,7 @@ function Inv.Close()
 end
 
 local function canOpen(kind)
-    if not ESX.IsPlayerLoaded() or Inv.open or Inv.blocked or playerData().dead then
+    if not ESX.IsPlayerLoaded() or Inv.open or Inv.blocked or dead then
         return false
     end
 
@@ -149,6 +177,7 @@ end
 
 local function show(kind, payload)
     payload.items = Inv.Mine()
+    stale = false
     payload.favorites = favorites()
     SendNUIMessage(payload)
     SetNuiFocus(true, true)
@@ -265,13 +294,15 @@ RegisterNetEvent("raven_inventory:expiry", function(data)
 end)
 
 local function init()
+    stale = false
     SendNUIMessage({ action = "init", config = uiConfig(), favorites = favorites(), items = Inv.Mine() })
     sendBound()
     TriggerServerEvent("raven_expire:request")
     Inv.LoadShortcuts()
 end
 
-RegisterNetEvent("esx:playerLoaded", function()
+RegisterNetEvent("esx:playerLoaded", function(xPlayer)
+    dead = type(xPlayer) == "table" and xPlayer.dead == true
     SetTimeout(1000, init)
 end)
 

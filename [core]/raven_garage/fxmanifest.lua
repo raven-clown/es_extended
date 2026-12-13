@@ -5,7 +5,7 @@ lua54 "yes"
 name "raven_garage"
 description "Garages, pounds and store points for es_extended owned_vehicles"
 author "Ekdanai Kummee"
-version "2.2.1"
+version "2.2.2"
 
 dependencies {
     "es_extended",

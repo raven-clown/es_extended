@@ -249,7 +249,7 @@ RegisterNetEvent("raven_trunk:action", function(act, kind, name, amount)
         return
     end
 
-    local xPlayer = ESX.GetPlayerFromId(playerId)
+    local xPlayer = ESX.GetPlayerFromId(playerId, RavenStorage.MOVE_FIELDS)
     if not xPlayer then
         return close(playerId)
     end
@@ -300,12 +300,14 @@ AddEventHandler("esx:playerLogout", function(playerId)
     end
 end)
 
+local CHECK_FIELDS <const> = { "job", "isAdmin" }
+
 local function recheck(playerId)
     local s = sessions[playerId]
     if not s then
         return
     end
-    local xPlayer = ESX.GetPlayerFromId(playerId)
+    local xPlayer = ESX.GetPlayerFromId(playerId, CHECK_FIELDS)
     if not xPlayer then
         return close(playerId)
     end

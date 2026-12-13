@@ -130,6 +130,11 @@ set esx_webhook_anticheat ""                                            # anti-c
 set esx_webhook_paycheck ""                                             # salaries and playtime rewards
 set esx_webhook_admin ""                                                # admin commands and group changes
 
+## 1 fires the server event esx:playerSaved with the whole xPlayer after every save. Packing xPlayer
+## for every save costs time on a full server, so set 0 when no resource listens to it
+## (search your resources for "esx:playerSaved"). Needs an es_extended restart to change.
+set esx_playerSavedEvent 1
+
 ## Everything else (language, identifier type, save interval, multicharacter, slots per player,
 ## anti-cheat actions, QuickSave) lives in the config folder of the resource:
 ##   config/general.lua            Config.Locale, Config.Identifier, Config.SaveInterval, Config.Multicharacter

@@ -1,3 +1,4 @@
+local ESX = exports.es_extended:getSharedObject()
 local L = Config.Locale
 local sessions = {}
 local busy = Vehicles.busy
@@ -302,17 +303,33 @@ RegisterNetEvent("raven_garage:refresh", function()
 end)
 
 local function freeSpot(spawns)
-    for i = 1, #(spawns or {}) do
-        local sp = spawns[i]
-        if #ESX.OneSync.GetVehiclesInArea(sp.xyz, 3.0) == 0 then
-            return sp
+    local count = spawns and #spawns or 0
+    if count == 0 then
+        return nil
+    end
+    local all = GetAllVehicles()
+    local total = #all
+    local coords = {}
+    for i = 1, total do
+        coords[i] = GetEntityCoords(all[i])
+    end
+    for j = 1, count do
+        local point, free = spawns[j].xyz, true
+        for i = 1, total do
+            if #(coords[i] - point) <= 3.0 then
+                free = false
+                break
+            end
+        end
+        if free then
+            return spawns[j]
         end
     end
     return nil
 end
 
-local function spawnFor(playerId, xPlayer, row, spawns, kind, price, reason)
-    local spot = freeSpot(spawns)
+local function spawnFor(playerId, xPlayer, row, spawns, kind, price, reason, spot)
+    spot = spot or freeSpot(spawns)
     if not spot then
         notify(playerId, L.blocked)
         return false
@@ -508,7 +525,8 @@ local function retrieve(playerId, xPlayer, s, row, opts, withRepair)
     if price and price > 0 and (not acc or acc.money < price) then
         return notify(playerId, L.no_money:format(ESX.Math.GroupDigits(price)))
     end
-    if not freeSpot(s.def.spawns) then
+    local spot = freeSpot(s.def.spawns)
+    if not spot then
         return notify(playerId, L.blocked)
     end
 
@@ -517,7 +535,7 @@ local function retrieve(playerId, xPlayer, s, row, opts, withRepair)
         repairProps(row.props)
     end
 
-    if spawnFor(playerId, xPlayer, row, s.def.spawns, "pound", price, "Pound " .. s.def.name) then
+    if spawnFor(playerId, xPlayer, row, s.def.spawns, "pound", price, "Pound " .. s.def.name, spot) then
         if withRepair then
             Vehicles.save(row, { "props" })
         end

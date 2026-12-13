@@ -1,3 +1,4 @@
+local ESX = exports.es_extended:getSharedObject()
 local L = Config.Locale
 local busy = Vehicles.busy
 local Route = VaultRoute

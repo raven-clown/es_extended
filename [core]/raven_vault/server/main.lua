@@ -195,7 +195,7 @@ RegisterNetEvent("raven_vault:action", function(act, kind, name, amount)
         return
     end
 
-    local xPlayer, v = ESX.GetPlayerFromId(playerId), vaults[s.key]
+    local xPlayer, v = ESX.GetPlayerFromId(playerId, RavenStorage.MOVE_FIELDS), vaults[s.key]
     if not xPlayer or not v then
         return close(playerId)
     end
@@ -234,12 +234,14 @@ RegisterNetEvent("esx:onPlayerDeath", function()
     close(source)
 end)
 
+local CHECK_FIELDS <const> = { "job", "isAdmin", "getInventoryItem" }
+
 local function recheck(playerId)
     local s = sessions[playerId]
-    local xPlayer = s and ESX.GetPlayerFromId(playerId)
     if not s then
         return
     end
+    local xPlayer = ESX.GetPlayerFromId(playerId, CHECK_FIELDS)
     if not xPlayer then
         return close(playerId)
     end

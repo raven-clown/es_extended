@@ -104,6 +104,17 @@ function ESX.OneSync.GetClosestPlayer(source, maxDistance, ignore, routingBucket
     return getNearbyPlayers(source, true, maxDistance, ignore, routingBucket)
 end
 
+local function anyPlayerNear(coords, distance, routingBucket)
+    coords = vector3(coords.x, coords.y, coords.z)
+    for playerId in pairs(ESX.Players) do
+        local ped = GetPlayerPed(playerId)
+        if ped ~= 0 and #(coords - GetEntityCoords(ped)) <= distance and GetPlayerRoutingBucket(playerId) == routingBucket then
+            return true
+        end
+    end
+    return false
+end
+
 ---@param vehicleModel number|string
 ---@param coords vector3|table
 ---@param heading number
@@ -152,7 +163,7 @@ function ESX.OneSync.SpawnVehicle(vehicleModel, coords, heading, vehicleProperti
         local createdVehicle = CreateVehicleServerSetter(vehicleModel, vehicleType, coords.x, coords.y, coords.z, heading)
         local tries = 0
 
-        local hasNetOwner = next(ESX.OneSync.GetClosestPlayer(coords, 300, nil, 0) or {}) ~= nil
+        local hasNetOwner = anyPlayerNear(coords, 300.0, 0)
 
         while not createdVehicle or createdVehicle == 0
             or (hasNetOwner and NetworkGetEntityOwner(createdVehicle) == -1)

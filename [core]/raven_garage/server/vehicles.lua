@@ -1,9 +1,11 @@
-ESX = exports.es_extended:getSharedObject()
+local ESX = exports.es_extended:getSharedObject()
 
 Vehicles = { busy = {} }
 Spawned = {}
 
 local issued = {}
+local found = {}
+local upper, match, find = string.upper, string.match, string.find
 
 local owned = {}
 local plateOwner = {}
@@ -22,11 +24,16 @@ function Vehicles.plate(p)
     if type(p) ~= "string" then
         return nil
     end
-    p = string.upper(ESX.Math.Trim(p))
+    p = upper(match(p, "^%s*(.-)%s*$"))
     if p == "" or #p > 12 then
         return nil
     end
     return p
+end
+
+local function plateMatches(e, plate)
+    local text = GetVehicleNumberPlateText(e)
+    return text ~= nil and find(upper(text), plate, 1, true) ~= nil and Vehicles.plate(text) == plate
 end
 
 function Vehicles.sameModel(a, b)
@@ -266,8 +273,9 @@ function Vehicles.entity(plate)
     local all = GetAllVehicles()
     for i = 1, #all do
         local e = all[i]
-        if Vehicles.plate(GetVehicleNumberPlateText(e)) == plate then
+        if plateMatches(e, plate) then
             Spawned[plate] = e
+            found[e] = plate
             return e
         end
     end
@@ -282,7 +290,7 @@ function Vehicles.copyInWorld(plate, except)
     local all = GetAllVehicles()
     for i = 1, #all do
         local e = all[i]
-        if e ~= except and Vehicles.plate(GetVehicleNumberPlateText(e)) == plate then
+        if e ~= except and plateMatches(e, plate) then
             return e
         end
     end
@@ -299,14 +307,26 @@ function Vehicles.isIssued(entity, plate)
 end
 
 function Vehicles.despawn(plate)
-    local e = Vehicles.copyInWorld(plate)
-    while e do
+    local list = {}
+    local spawned = Spawned[plate]
+    if spawned and DoesEntityExist(spawned) then
+        list[1] = spawned
+    end
+    local all = GetAllVehicles()
+    for i = 1, #all do
+        local e = all[i]
+        if e ~= spawned and plateMatches(e, plate) then
+            list[#list + 1] = e
+        end
+    end
+    for i = 1, #list do
+        local e = list[i]
         DeleteEntity(e)
         if DoesEntityExist(e) then
             break
         end
         issued[e] = nil
-        e = Vehicles.copyInWorld(plate)
+        found[e] = nil
     end
     Spawned[plate] = nil
 end
@@ -372,9 +392,13 @@ MySQL.ready(function()
             PRIMARY KEY (`id`),
             KEY `plate` (`plate`),
             KEY `owner` (`owner`),
-            KEY `renter` (`renter`)
+            KEY `renter` (`renter`),
+            KEY `ended_at` (`ended_at`)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
     ]])
+    pcall(MySQL.query.await, "ALTER TABLE `owned_vehicles` ADD INDEX IF NOT EXISTS `expires_at` (`expires_at`)")
+    pcall(MySQL.query.await, "ALTER TABLE `owned_vehicles` ADD INDEX IF NOT EXISTS `rent_until` (`rent_until`)")
+    pcall(MySQL.query.await, "ALTER TABLE `raven_garage_rentals` ADD INDEX IF NOT EXISTS `ended_at` (`ended_at`)")
     local timed = MySQL.query.await("SELECT `plate`, `expires_at`, `rent_until` FROM `owned_vehicles` WHERE `expires_at` IS NOT NULL OR `rent_until` IS NOT NULL") or {}
     for i = 1, #timed do
         local plate = Vehicles.plate(timed[i].plate)
@@ -383,8 +407,11 @@ MySQL.ready(function()
         end
     end
     ready = true
-    for _, xPlayer in pairs(ESX.GetExtendedPlayers()) do
-        Vehicles.load(xPlayer.identifier)
+    for _, playerId in ipairs(ESX.GetExtendedPlayers(nil, nil, true)) do
+        local xPlayer = ESX.GetPlayerFromId(playerId, "identifier")
+        if xPlayer then
+            Vehicles.load(xPlayer.identifier)
+        end
     end
 end)
 
@@ -395,22 +422,25 @@ AddEventHandler("esx:playerLoaded", function(_, xPlayer)
 end)
 
 AddEventHandler("esx:playerDropped", function(playerId)
-    local xPlayer = ESX.GetPlayerFromId(playerId)
+    local xPlayer = ESX.GetPlayerFromId(playerId, "identifier")
     if xPlayer then
         Vehicles.unload(xPlayer.identifier)
     end
 end)
 
 AddEventHandler("entityRemoved", function(entity)
+    local a, b = issued[entity], found[entity]
+    if not a and not b then
+        return
+    end
     if GetEntityType(entity) ~= 2 then
         return
     end
-    issued[entity] = nil
-    for plate, e in pairs(Spawned) do
-        if e == entity then
-            Spawned[plate] = nil
-            return
-        end
+    issued[entity], found[entity] = nil, nil
+    if a and Spawned[a] == entity then
+        Spawned[a] = nil
+    elseif b and Spawned[b] == entity then
+        Spawned[b] = nil
     end
 end)
 
