@@ -130,6 +130,17 @@ set esx_webhook_anticheat ""                                            # anti-c
 set esx_webhook_paycheck ""                                             # salaries and playtime rewards
 set esx_webhook_admin ""                                                # admin commands and group changes
 
+## raven_logs (optional, recommended): every log goes to SQL first, Discord gets a rate limited copy.
+## It reads the four webhooks above and these extra channels.
+set raven_logs_death ""                                                 # deaths with killer, weapon and screenshot
+set raven_logs_connection ""                                            # joins and leaves
+set raven_logs_garage ""                                                # raven_garage
+set raven_logs_expire ""                                                # raven_expire
+## Key for the log page at http://<server>:30120/raven_logs/ (24 characters or more, empty keeps it closed).
+set raven_logs_token ""
+## Public address of the log page, so Discord can show screenshots and link videos.
+set raven_logs_url ""                                                   # e.g. http://1.2.3.4:30120/raven_logs
+
 ## 1 fires the server event esx:playerSaved with the whole xPlayer after every save. Packing xPlayer
 ## for every save costs time on a full server, so set 0 when no resource listens to it
 ## (search your resources for "esx:playerSaved"). Needs an es_extended restart to change.
@@ -181,6 +192,11 @@ ensure hardcap              # enforces sv_maxclients
 ## Database first, then the core.
 ensure oxmysql
 ensure es_extended
+
+## Screen capture for log screenshots and videos (screencapture, or screenshot-basic for pictures only),
+## then the central log. The core sends its logs to raven_logs when it is running.
+ensure screencapture
+ensure raven_logs
 
 ## ESX Legacy UI resources the core calls: notifications, help text, progress bars, context menus
 ## and menus. ESX.ShowNotification and the context menu functions raise an error when their resource

@@ -2,6 +2,23 @@
 
 All notable changes to this core. Versions follow [semantic versioning](https://semver.org).
 
+## [2.5.0] - 2026-12-13
+
+### Added
+- `exports.es_extended:flag(playerId, reason, detail)` so other resources can raise an anti-cheat flag through the same cooldown, log and `Actions` setting as the core checks.
+- Anti-cheat checks `logsStopped`, `captureStopped` and `captureBlocked`, raised by raven_logs. `logsStopped` and `captureStopped` kick by default.
+- `ESX.DiscordLog` and `ESX.DiscordLogFields` take an optional player id as the last argument and add that player's details to the log.
+- Item ledger. Every item, account and weapon change on a player is recorded with the resource that made it, the net event and the player who sent it, the file and line when es_extended itself made it, a reason and a place. A removal and an add of the same amount on two players in the same tick are linked as one hand-over. The records go to raven_logs, which stores them and traces an item from where it came from to where it went. Nothing is kept when raven_logs is not running.
+- `xPlayer.addInventoryItem` and `xPlayer.removeInventoryItem` take an optional `reason` as the last argument, stored with the ledger record.
+- `exports.es_extended:ledgerContext({ place = "trunk:ABC 123", reason = "store" })` tags the next changes made by the calling resource in the same tick, so items that pass through a trunk, a vault or a stash can be followed.
+- Money moved between a player's own accounts in the same tick, such as cash deposited to the bank, is linked as one transfer. It is never linked across two players, and two changes sent by different players are never linked as a hand-over.
+- `exports.es_extended:ledgerHolder({ holder = "society:police", kind = "account", name = "money", delta = 5000, after = 125000 })` records a change on something that is not a player, such as a trunk, a vault or a society account.
+- `ESX.GetPlayerFromId(source, filter, event, by)` takes the event and the player behind the call. Resources that load `@es_extended/imports.lua` pass them on their own.
+
+### Changed
+- When raven_logs is running, `ESX.DiscordLog` and `ESX.DiscordLogFields` hand every log to it (SQL first, rate limited Discord copy, screenshots). Without it they post to Discord as before, and `Enabled = false` in the Discord log config no longer stops them from reaching raven_logs.
+- Resources that load `@es_extended/imports.lua` wrap `RegisterNetEvent` and `AddEventHandler` to note which event is running, for the ledger. The handlers run unchanged.
+
 ## [2.4.0] - 2026-12-13
 
 ### Added

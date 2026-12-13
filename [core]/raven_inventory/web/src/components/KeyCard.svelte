@@ -49,7 +49,7 @@
   .key-card {
     display: flex;
     padding: calc(5 * var(--px-to-vh));
-    border-radius: calc(12 * var(--px-to-vh));
+    border-radius: calc(9 * var(--px-to-vh));
     border: calc(1 * var(--px-to-vh)) solid rgba(255, 255, 255, 0.07);
     background: rgba(11, 12, 26, 0.25);
     cursor: pointer;
@@ -64,7 +64,7 @@
     height: calc(106 * var(--px-to-vh));
     box-sizing: border-box;
     overflow: hidden;
-    border-radius: calc(8 * var(--px-to-vh));
+    border-radius: calc(6 * var(--px-to-vh));
     background:
       linear-gradient(180deg, rgba(255, 255, 255, 0.06) 0%, rgba(255, 255, 255, 0.02) 100%),
       rgba(18, 20, 43, 0.92);
@@ -99,7 +99,7 @@
     align-items: center;
     gap: calc(3 * var(--px-to-vh));
     padding: calc(2 * var(--px-to-vh)) calc(5 * var(--px-to-vh));
-    border-radius: calc(4 * var(--px-to-vh));
+    border-radius: calc(3 * var(--px-to-vh));
     font-family: Bai Jamjuree;
     font-size: calc(8 * var(--px-to-vh));
     font-weight: 700;

@@ -2,6 +2,18 @@
 
 All notable changes to raven_garage. Versions follow [semantic versioning](https://semver.org).
 
+## [2.3.0] - 2026-12-13
+
+### Added
+- Vehicle history for raven_logs. Each car gets a lasting `vid` column in `owned_vehicles`, and every creation, change of owner, rental (with its terms), plate, model or name change, impound, release, pound send, take-out, store, refused store, expiry change, expiry and removal is handed to raven_logs once a second. Records wait in memory while raven_logs is not running (`Config.History`)
+- Garage, rental and key logs name the player who did it, so the Logs view links them to that player. Rental offers that were sent, declined or not answered are logged too
+- `vehicleContext` export so shops and gacha boxes can say where a new car came from and what it cost. `addVehicle` also takes `opts.reason`, `opts.price` and `opts.modelName`
+- Drive check (`Config.Watch`). Every 10 seconds the server looks at each driver, and a car with an owned plate that the garage did not spawn is written to the car's history and the Garage log: a copy, a different model, or a car that is parked, in the pound or expired. Nobody is kicked; the server event `raven_garage:suspect` lets other resources decide. Cars on the road when the resource starts are skipped
+- `changePlate(oldPlate, newPlate)` export. It moves the trunk with raven_trunk and keeps the car's history
+
+### Changed
+- Corners in the UI are a little less round
+
 ## [2.2.2] - 2026-12-13
 
 ### Changed

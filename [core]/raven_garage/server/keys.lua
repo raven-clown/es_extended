@@ -13,8 +13,8 @@ local function notify(playerId, text, kind)
     TriggerClientEvent("esx:showNotification", playerId, text, kind or "error")
 end
 
-local function log(title, message)
-    pcall(ESX.DiscordLog, Config.LogName, title, "default", message)
+local function log(title, message, actor)
+    pcall(ESX.DiscordLog, Config.LogName, title, "default", message, actor)
 end
 
 local function limited(playerId, bucket, ms)
@@ -175,7 +175,7 @@ local function give(playerId, xPlayer, row, value)
         end
         xPlayer.removeAccountMoney(Config.Account, fee, "Vehicle transfer " .. row.plate)
     end
-    if not Vehicles.changeOwner(row.plate, xTarget.identifier) then
+    if not Vehicles.changeOwner(row.plate, xTarget.identifier, { by = playerId, reason = "given", price = fee > 0 and fee or nil }) then
         if fee > 0 then
             xPlayer.addAccountMoney(Config.Account, fee, "Refund: vehicle transfer " .. row.plate)
         end
@@ -185,7 +185,7 @@ local function give(playerId, xPlayer, row, value)
     notify(playerId, L.key_given:format(row.name or row.plate, xTarget.getName()), "success")
     notify(target, L.key_received:format(row.name or row.plate, xPlayer.getName(), row.parking and (GarageLabels[row.parking] or row.parking) or "-"), "success")
     TriggerEvent("raven_garage:given", row.plate, xPlayer.identifier, xTarget.identifier)
-    log("Give", ("%s gave %s to %s"):format(xPlayer.identifier, row.plate, xTarget.identifier))
+    log("Give", ("%s gave %s to %s"):format(xPlayer.identifier, row.plate, xTarget.identifier), playerId)
 end
 
 local function info(playerId, xPlayer, row)

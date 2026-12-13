@@ -10,9 +10,13 @@ Config.AntiCheat = {
     --@ superjump noclip damageModifier pedmodel skin skinSubmit skinReport weaponskin weaponskin_self weaponskinReport statebag
     --@ weaponEvent clearTasks explosion explosiveMelee particle particleAttach particleSpam fire fireAttach fireSpam
     --@ projectile projectileSpam damage entity entitySpam entityLimit entityUnauthorized pedClone vehicle portal
+    --@ From raven_logs: logsStopped (the client stopped the log script), captureStopped (the client stopped the screen capture script),
+    --@ captureBlocked (screen capture tests time out while the connection is fine)
     --@ Every check punishes the player who sent the event, never the player something was attached to, so victims are not punished
     --@ Do not set 'kick' for speed, fly or skin, they rely on estimates (standing on someone else's boat or train, or two colluding witnesses). Read the logs first
     Actions = {
+        logsStopped = 'kick',
+        captureStopped = 'kick',
         -- teleport = 'kick',
         -- weaponEvent = 'kick',
     },

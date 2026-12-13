@@ -293,3 +293,13 @@ AddEventHandler("playerDropped", function()
     buckets[source] = nil
     flagged[source] = nil
 end)
+
+exports("flag", function(playerId, reason, detail)
+    playerId = tonumber(playerId)
+
+    if not playerId or type(reason) ~= "string" or reason == "" then
+        return
+    end
+
+    Core.Flag(playerId, reason:sub(1, 32), detail and tostring(detail):sub(1, 500) or nil)
+end)

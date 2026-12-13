@@ -30,9 +30,41 @@ local function flush()
     end
 end
 
-local function push(name, embed)
+local function forward(name, embed, actor)
+    if GetResourceState("raven_logs") ~= "started" then
+        return false
+    end
+
+    local ok = pcall(function()
+        exports.raven_logs:log({
+            category = name,
+            title = embed.title,
+            message = embed.description,
+            fields = embed.fields,
+            color = embed.color,
+            actor = actor,
+        })
+    end)
+
+    return ok
+end
+
+local function push(name, embed, actor)
+    if forward(name, embed, actor) then
+        return
+    end
+
     if settings.Enabled == false then
         return
+    end
+
+    if actor and GetPlayerName(actor) then
+        local xPlayer = ESX.Players[actor]
+        local fields = embed.fields or {}
+
+        table.insert(fields, 1, { name = "Player", value = ("%s [%s]"):format(GetPlayerName(actor), actor), inline = true })
+        table.insert(fields, 2, { name = "Identifier", value = xPlayer and xPlayer.identifier or "?", inline = true })
+        embed.fields = fields
     end
 
     local webhook = hooks[name]
@@ -79,8 +111,9 @@ if enabledFunctions.DiscordLog ~= false then
     ---@param title string
     ---@param color string key in Config.DiscordLogs.Colors
     ---@param message string
-    function ESX.DiscordLog(name, title, color, message)
-        push(name, { title = title, color = color, description = message })
+    ---@param actor? number player the log is about, adds their details (and a screenshot with raven_logs)
+    function ESX.DiscordLog(name, title, color, message, actor)
+        push(name, { title = title, color = color, description = message }, tonumber(actor))
     end
 end
 
@@ -89,11 +122,12 @@ if enabledFunctions.DiscordLogFields ~= false then
     ---@param title string
     ---@param color string
     ---@param fields { name: string, value: any, inline?: boolean }[]
-    function ESX.DiscordLogFields(name, title, color, fields)
+    ---@param actor? number player the log is about, adds their details (and a screenshot with raven_logs)
+    function ESX.DiscordLogFields(name, title, color, fields, actor)
         for i = 1, #fields do
             fields[i].value = tostring(fields[i].value)
         end
 
-        push(name, { title = title, color = color, fields = fields })
+        push(name, { title = title, color = color, fields = fields }, tonumber(actor))
     end
 end

@@ -24,6 +24,7 @@ return function(self, accountName, money, reason)
             self.accounts[account.index].money = currentMoney - amount
 
             Core.MarkPlayerDirty(self.source)
+            Core.Ledger(self, "account", account.name, -amount, currentMoney - amount, reason)
             self.triggerEvent("esx:setAccountMoney", account)
             TriggerEvent("esx:removeAccountMoney", self.source, accountName, amount, reason)
 

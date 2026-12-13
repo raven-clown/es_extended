@@ -53,15 +53,10 @@ exports("authorizeEntity", function(...)
 end)
 
 AddEventHandler("esx:playerFlagged", function(playerId, reason, detail)
-    local xPlayer = ESX.Players[playerId]
-
     if ESX.DiscordLogFields then
         ESX.DiscordLogFields("AntiCheat", ("Flag: %s"):format(reason), "red", {
-            { name = "Player", value = GetPlayerName(playerId) or "?", inline = true },
-            { name = "ID", value = playerId, inline = true },
-            { name = "Identifier", value = xPlayer and xPlayer.identifier or "?", inline = true },
             { name = "Detail", value = detail or "-" },
-        })
+        }, playerId)
     end
 
     if settings.Enabled == false then

@@ -193,6 +193,38 @@ if not IsDuplicityVersion() then -- Only register this event for the client
         end
     end
 else
+    local current = { at = -1 }
+    local register, addHandler, timer = RegisterNetEvent, AddEventHandler, GetGameTimer
+
+    local function wrap(name, fn)
+        return function(...)
+            current.at, current.event, current.by = timer(), name, source
+            return fn(...)
+        end
+    end
+
+    RegisterNetEvent = function(name, fn, ...)
+        if type(fn) == "function" then
+            fn = wrap(name, fn)
+        end
+        return register(name, fn, ...)
+    end
+
+    AddEventHandler = function(name, fn, ...)
+        if type(fn) == "function" then
+            fn = wrap(name, fn)
+        end
+        return addHandler(name, fn, ...)
+    end
+
+    local getPlayer = ESX.GetPlayerFromId
+    function ESX.GetPlayerFromId(id, filter)
+        if current.at == timer() then
+            return getPlayer(id, filter, current.event, current.by)
+        end
+        return getPlayer(id, filter)
+    end
+
     ---@param src number
     ---@return StaticPlayer
     local function createStaticPlayer(src)

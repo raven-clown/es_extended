@@ -405,7 +405,7 @@
     width: calc(72 * var(--px-to-vh));
     height: calc(72 * var(--px-to-vh));
     transform: translate(-50%, -50%);
-    border-radius: calc(12 * var(--px-to-vh));
+    border-radius: calc(9 * var(--px-to-vh));
     background: rgba(11, 12, 26, 0.75);
     outline: calc(1 * var(--px-to-vh)) solid rgba(10, 175, 251, 0.45);
     display: flex;

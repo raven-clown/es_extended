@@ -1,0 +1,146 @@
+# raven_logs
+
+One place for every log on the server. Logs are written to SQL first, so none are lost when Discord is slow or down. Discord gets a rate limited copy, screenshots and video clips are attached where they help, and a search page is served by the resource itself.
+
+## Features
+
+- SQL is the record. Logs are buffered and written in batches of up to 250 rows every `Config.FlushInterval` ms. If the database is down they wait in memory, then on disk
+- Crash safe. Every log is appended to `journal/` the moment it is written. After a crash, a power cut or a hard stop, the next start writes whatever SQL did not get. Discord delivery marks are journaled too, so a restart does not post a log twice
+- Every log has a time sortable id, shown in the Discord footer and on the page, so a Discord message can always be found in SQL
+- Discord delivery you can check:
+  - Only logs that are already in SQL go to Discord
+  - Each log row has a `sent` status: 0 waiting, 1 sent, 2 SQL only (no webhook), 3 refused by Discord, 4 folded into a repeat count
+  - One request at a time per webhook, up to 10 embeds and 6000 characters per message, paced by Discord's rate limit headers (or `MinInterval`)
+  - 429 waits for `retry_after`, 5xx and timeouts back off up to 60 s, and the same batch is sent again
+  - A deleted or wrong webhook (401, 403, 404) is paused for `DeadRetry` and tried again, its logs wait in SQL
+  - A message Discord refuses (400) is split until only the bad log is left, which is marked 3 and the rest go through
+  - Past `MaxQueue` logs per webhook, the rest stay in SQL and are read back when the queue drains
+  - On start, every log still marked 0 is sent again, oldest first (`ResendHours`)
+- Embeds in one layout: character, Steam, Discord mention, license, identifier, FiveM, `vector4` coordinates, dimension, cause, screenshot and a footer with server, log id, event and UTC time. Mentions never ping
+- Screenshots through [screencapture](https://github.com/itschip/screencapture) (webp) or screenshot-basic, taken by the server, saved in `media/` and removed with their log
+- Video clips through screencapture for the categories that set `video`, linked in a second Discord message
+- Repeated events from one player are folded into one Discord line with a count (`coalesce`), and a flood limit protects Discord from one player. Every folded log is still stored in SQL
+- Item history. es_extended records every item, money and weapon change: who, how much, what they hold after, which resource, which net event and which player sent it, the file and line inside es_extended, a reason and a place such as `trunk:ABC 123`. A give between two players is linked as one hand-over
+- Item trace. Pick any change on the page and press Trace: it walks back to where the item first appeared (made by a script, bought, mined) and forward to where it went (handed over, put in a trunk and taken out by someone else, used or sold), as one chain
+- Network. Press Network on a record, or on a player or place, to see every flow around it as a web: who split a stack to whom, which trunk or vault many people fed or emptied, which script made it and which took it out. Money shows cash, bank and black money as separate wallets of one person, with deposits and withdrawals between them, and a shared vault or society account as one place many players touch. Thicker lines carry more, a dot marks where Expand reaches further, and any line opens its records
+- Vehicle history. raven_garage gives every car a lasting id, so its story holds even when the plate, the model or the name changes, or when a plate is used again by another car. The story shows where the car came from (a shop, a gacha box or any script that tags it), every owner and renter in order with what was paid, the rental terms (hours, end time, owner fee and the garage it returns to), plate, model and name changes, impounds, releases and pound sends, refused stores, expiry changes, the expiry itself with what happened to the trunk, and when it was removed. A model changed outside the garage, a store refused because the car was a different model or a copy, a car spawned as a different model than the saved one, and a car that failed raven_garage's drive check (a copy, a different model, or driven while parked, in the pound or expired) are flagged, and other cars that carried the same plate are listed. Garage take-outs and stores (who, which garage, fuel, engine, body and position) are kept in their own table for `Config.Vehicles.MoveKeepDays` and shown on the story with a toggle
+- Deaths are checked on the server: killer, weapon and distance
+- Joins and leaves, txAdmin warns, bans, kicks, revokes and announcements
+- Tamper guard: a client that stops raven_logs or the capture resource is flagged through the es_extended anti-cheat (`logsStopped`, `captureStopped`, `captureBlocked`)
+- Search page at `http://<server>:30120/raven_logs/` behind a key: text, category, player (server id, license, Steam, Discord, character name), event, Discord status and time range, live updates, screenshots and clips inline. The Items view searches by item, player, kind, script, place and time. The Vehicles view searches by plate, owner or renter, model (name or hash), car name and time
+
+## Requirements
+
+- oxmysql
+- es_extended 2.5.0 or newer for the anti-cheat flags and core log forwarding (optional, raven_logs runs without it)
+- screencapture for webp screenshots, video and the hidden capture test, or screenshot-basic for screenshots only (optional)
+
+## Install
+
+1. Add it to `server.cfg` after oxmysql, es_extended and the capture resource:
+
+   ```
+   ensure oxmysql
+   ensure es_extended
+   ensure screencapture
+   ensure raven_logs
+   ```
+
+2. Set the webhooks and the page key with `set` (never `setr`, which sends them to every client):
+
+   ```
+   set esx_webhook_default "..."
+   set esx_webhook_anticheat "..."
+   set raven_logs_death "..."
+   set raven_logs_token "a long random key, 24 characters or more"
+   set raven_logs_url "http://your.ip:30120/raven_logs"
+   ```
+
+The tables `raven_logs`, `raven_logs_people`, `raven_logs_chars`, `raven_logs_items`, `raven_logs_vehicles` and `raven_logs_vehicle_moves` are created on start. `raven_logs_chars` keeps every character a license has played, so a search by an old character name still finds that character's history. The resource folder must be writable for `journal/` and `media/`.
+
+## Configuration
+
+Everything is in `config/config.general.lua`.
+
+| Setting | What it sets |
+| --- | --- |
+| `Config.Categories` | Webhook convar, color, screenshot, video seconds, coalesce window and keep days per category |
+| `Config.Discord` | Name, avatar, pacing, queue size, resend on start, paused webhook retry |
+| `Config.Screenshots`, `Config.Video` | Encoding, size, cooldowns, timeouts |
+| `Config.Guard` | Check interval, deadline, misses before a flag, hidden capture test |
+| `Config.KeepDays` | Days to keep logs (and their files) when the category sets no `keep` |
+| `Config.Journal` | Crash journal on disk |
+| `Config.Items` | Item history on or off, days kept, trace depth, memory buffer, money accounts and network limits |
+| `Config.Vehicles` | Vehicle history on or off, days kept (0 keeps it forever), days take-outs and stores are kept (`MoveKeepDays`, 30) and memory buffer |
+| `Config.Labels` | Every text shown in Discord |
+
+## Exports
+
+```lua
+local id = exports.raven_logs:log({
+    category = "garage",
+    event = "store",
+    title = "Vehicle stored",
+    message = "ABC 123 in Legion",
+    actor = source,
+    target = "license:...",
+    fields = { { name = "Plate", value = "ABC 123", inline = true } },
+    data = { plate = "ABC 123" },
+    color = "green",
+    screenshot = true,
+    video = 10,
+})
+
+exports.raven_logs:player(source, "garage", "store", "ABC 123 in Legion", { plate = "ABC 123" })
+exports.raven_logs:capture(source, "image", nil, function(name) end)
+exports.raven_logs:capture(source, "video", 10, function(name) end)
+local rows = exports.raven_logs:search({ player = "steam:...", category = "anticheat", limit = 50 })
+local snapshot = exports.raven_logs:snapshot(source)
+```
+
+`actor` and `target` take a server id, a license, an identifier or a table. A log returns its id, or nil when it was folded.
+
+es_extended's `ESX.DiscordLog` and `ESX.DiscordLogFields` forward to raven_logs on their own, so existing callers need no change.
+
+```lua
+local rows = exports.raven_logs:searchItems({ item = "diamond", player = "license:...", limit = 50 })
+local chain = exports.raven_logs:traceItem(recordId)
+local web = exports.raven_logs:itemGraph({ player = "license:...", asset = "money", depth = 2, days = 7 })
+```
+
+`itemGraph` takes `id` (a record), `player` or `place` to start from, `asset` (an item name, or `money` for every account in `Config.Items.MoneyNames`), `depth`, `days` and `min`. It returns `nodes` and `edges`, each edge with its total, count and up to 25 record ids. Large webs stop at `GraphMaxNodes` and `GraphMaxRows` and say so in `truncated`.
+
+To make items that pass through your own storage traceable, tag the change right before you make it:
+
+```lua
+exports.es_extended:ledgerContext({ place = ("stash:%s"):format(stashId), reason = "store" })
+xPlayer.removeInventoryItem("diamond", 5)
+```
+
+A trace follows a hand-over by its link, a storage by its `place` (the last item of that name put in before it was taken out) and a player by their earlier gain or later loss of that item. Items that pass through storage without a `place` end the chain at that point.
+
+Storage that is not a player can write its own rows with `ledgerHolder`, so a trunk or society account shows what it holds and which script filled it. raven_inventory does this for every trunk, vault and stash:
+
+```lua
+exports.es_extended:ledgerHolder({ holder = "society:police", kind = "account", name = "money", delta = 5000, after = 125000, reason = "fine" })
+```
+
+Vehicle history comes from raven_garage through `vehicles(rows)`. To read it:
+
+```lua
+local found = exports.raven_logs:vehicleHistory({ plate = "ABC 123" })
+```
+
+`vehicleHistory` takes `vid`, `plate`, `player`, `model` (a name, a decimal hash or `0x` hex), `name`, `from` and `to`, and returns up to 50 cars, newest first, each with its owners, plates, models, origin and flags.
+
+## Security
+
+- Webhook links are read from `set` convars on the server and never reach a client
+- The page is closed until `raven_logs_token` is set. Wrong keys are counted per address and blocked after `Config.Http.MaxFails`
+- The page uses only text bindings for log content and sends a strict Content Security Policy
+- Screenshot and clip files have random 32 character names. Anyone with a link can open that one file, as with a Discord attachment
+- The client script only answers the server's random number. It holds no webhook and cannot write logs
+
+## License
+
+GPL-3.0, see the repository's LICENSE. screencapture is a separate resource under its own license and is only called through its exports.

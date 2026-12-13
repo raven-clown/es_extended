@@ -71,10 +71,11 @@ local function rowFrom(db)
         rentUntil = tonumber(db.rent_until),
         rentGarage = db.rent_garage,
         locks = math.tointeger(tonumber(db.locks)) or 0,
+        vid = math.tointeger(tonumber(db.vid)),
     }
 end
 
-local SELECT <const> = "SELECT `owner`, `plate`, `vehicle`, `type`, `stored`, `parking`, `pound`, `name`, `expires_at`, `renter`, `rent_until`, `rent_garage`, `locks` FROM `owned_vehicles`"
+local SELECT <const> = "SELECT `owner`, `plate`, `vehicle`, `type`, `stored`, `parking`, `pound`, `name`, `expires_at`, `renter`, `rent_until`, `rent_garage`, `locks`, `vid` FROM `owned_vehicles`"
 
 Vehicles.LOCK_GIVE = 1
 Vehicles.LOCK_RENT = 2
@@ -346,6 +347,7 @@ local function copy(row, owner)
         rentUntil = row.rentUntil,
         rentGarage = row.rentGarage,
         locks = row.locks,
+        vid = row.vid,
     }
 end
 
@@ -399,6 +401,11 @@ MySQL.ready(function()
     pcall(MySQL.query.await, "ALTER TABLE `owned_vehicles` ADD INDEX IF NOT EXISTS `expires_at` (`expires_at`)")
     pcall(MySQL.query.await, "ALTER TABLE `owned_vehicles` ADD INDEX IF NOT EXISTS `rent_until` (`rent_until`)")
     pcall(MySQL.query.await, "ALTER TABLE `raven_garage_rentals` ADD INDEX IF NOT EXISTS `ended_at` (`ended_at`)")
+    pcall(MySQL.query.await, "ALTER TABLE `owned_vehicles` ADD COLUMN IF NOT EXISTS `vid` BIGINT UNSIGNED NULL DEFAULT NULL, ADD UNIQUE INDEX IF NOT EXISTS `vid` (`vid`)")
+    local okVid, maxVid = pcall(MySQL.scalar.await, "SELECT MAX(`vid`) FROM `owned_vehicles`")
+    if okVid then
+        History.seed(maxVid)
+    end
     local timed = MySQL.query.await("SELECT `plate`, `expires_at`, `rent_until` FROM `owned_vehicles` WHERE `expires_at` IS NOT NULL OR `rent_until` IS NOT NULL") or {}
     for i = 1, #timed do
         local plate = Vehicles.plate(timed[i].plate)
@@ -480,11 +487,14 @@ local function addVehicle(owner, plate, props, vtype, garage, opts)
     if type(owner) ~= "string" or not plate then
         return false
     end
-    local expires = type(opts) == "table" and math.tointeger(opts.expires) or nil
+    opts = type(opts) == "table" and opts or {}
+    local expires = math.tointeger(opts.expires)
     if type(props) ~= "table" then
         props = { model = props }
     end
+    local modelName = type(opts.modelName) == "string" and opts.modelName:lower() or nil
     if type(props.model) == "string" then
+        modelName = modelName or props.model:lower()
         props.model = joaat(props.model)
     end
     if type(props.model) ~= "number" then
@@ -493,9 +503,10 @@ local function addVehicle(owner, plate, props, vtype, garage, opts)
     props.plate = plate
     vtype = vtype or "car"
     local stored = garage ~= nil and garage ~= ""
+    local vid = History.nextVid(os.time())
 
     local ok = pcall(MySQL.insert.await,
-        ("INSERT INTO `owned_vehicles` (`owner`, `plate`, `vehicle`, `type`, `stored`, `parking`, `expires_at`) VALUES (?, ?, ?, ?, ?, %s, %s)")
+        ("INSERT INTO `owned_vehicles` (`owner`, `plate`, `vehicle`, `type`, `stored`, `parking`, `expires_at`, `vid`) VALUES (?, ?, ?, ?, ?, %s, %s, ?)")
             :format(stored and "?" or "NULL", expires and "?" or "NULL"),
         (function()
             local params = { owner, plate, json.encode(props), vtype, stored and 1 or 0 }
@@ -505,6 +516,7 @@ local function addVehicle(owner, plate, props, vtype, garage, opts)
             if expires then
                 params[#params + 1] = expires
             end
+            params[#params + 1] = vid
             return params
         end)())
     if not ok then
@@ -512,8 +524,9 @@ local function addVehicle(owner, plate, props, vtype, garage, opts)
     end
 
     Vehicles.forget(plate)
-    local row = { plate = plate, dbPlate = plate, owner = owner, props = props, type = vtype, stored = stored, parking = stored and garage or nil, expires = expires, locks = 0 }
-    local locks = type(opts) == "table" and Vehicles.lockBits(opts.locks) or 0
+    local row = { plate = plate, dbPlate = plate, owner = owner, props = props, type = vtype, stored = stored, parking = stored and garage or nil, expires = expires, locks = 0, vid = vid }
+    History.add(row, "created", { modelName = modelName, reason = opts.reason, price = opts.price, detail = expires and ("expires " .. expires) or nil })
+    local locks = Vehicles.lockBits(opts.locks)
     if locks ~= 0 then
         row.locks = locks
         Vehicles.save(row, { "locks" })
@@ -533,12 +546,14 @@ exports("AddVehicle", function(owner, plate, vtype, garage, props)
     return addVehicle(owner, plate, props, vtype, garage)
 end)
 
-function Vehicles.remove(plate)
+function Vehicles.remove(plate, why)
     local row, owner = Vehicles.find(plate)
     if not row then
         return false
     end
+    History.ensure(row)
     MySQL.update.await("DELETE FROM `owned_vehicles` WHERE `plate` = ?", { row.dbPlate or row.plate })
+    History.add(row, "removed", type(why) == "table" and why or { reason = why })
     if owner and owned[owner] then
         owned[owner][row.plate] = nil
     end
@@ -587,11 +602,12 @@ exports("changeOwner", function(plate, newOwner, expectedOwner)
     end)
 end)
 
-function Vehicles.changeOwner(plate, newOwner)
+function Vehicles.changeOwner(plate, newOwner, extra)
     local row, owner = Vehicles.find(plate)
     if not row or type(newOwner) ~= "string" or Vehicles.locked(row) then
         return false
     end
+    History.ensure(row)
     local ok, changed = pcall(MySQL.update.await, "UPDATE `owned_vehicles` SET `owner` = ? WHERE `plate` = ? AND `owner` = ?", { newOwner, row.dbPlate or row.plate, row.owner })
     if not ok or not changed or changed < 1 then
         return false
@@ -600,7 +616,11 @@ function Vehicles.changeOwner(plate, newOwner)
         owned[owner][row.plate] = nil
     end
     plateOwner[row.plate] = nil
+    local before = row.owner
     row.owner = newOwner
+    extra = type(extra) == "table" and extra or {}
+    extra.other = before
+    History.add(row, "owner", extra)
     if owned[newOwner] then
         owned[newOwner][row.plate] = row
         plateOwner[row.plate] = newOwner
@@ -637,6 +657,9 @@ exports("setExpiry", function(plate, unix)
         if not Vehicles.save(row, { "expires" }) then
             row.expires = before
             return false
+        end
+        if before ~= unix then
+            History.add(row, "expiry", { prev = before and tostring(before) or "none", detail = unix and ("until=" .. unix) or "permanent" })
         end
         Vehicles.track(row)
         notifyOwner(row.owner, "raven_garage:changed")
@@ -691,7 +714,19 @@ exports("changeVehicleAll", function(oldOwner, newOwner)
     if type(oldOwner) ~= "string" or type(newOwner) ~= "string" or oldOwner == newOwner then
         return 0
     end
+    local moving = {}
+    for _, db in ipairs(MySQL.query.await(SELECT .. " WHERE `owner` = ?", { oldOwner }) or {}) do
+        local row = rowFrom(db)
+        History.ensure(row)
+        moving[#moving + 1] = row
+    end
     local changed = MySQL.update.await("UPDATE `owned_vehicles` SET `owner` = ? WHERE `owner` = ?", { newOwner, oldOwner }) or 0
+    if changed > 0 then
+        for _, row in ipairs(moving) do
+            row.owner = newOwner
+            History.add(row, "owner", { other = oldOwner, reason = "all vehicles moved" })
+        end
+    end
     Vehicles.unload(oldOwner)
     if owned[newOwner] then
         Vehicles.load(newOwner)
@@ -707,14 +742,24 @@ exports("setProps", function(plate, props)
     if not row or type(props) ~= "table" then
         return false
     end
+    History.ensure(row)
     local model = row.props.model
+    local before = row.props
+    local modelName = type(props.model) == "string" and props.model:lower() or nil
     row.props = json.decode(json.encode(props))
     row.props.model = type(row.props.model) == "string" and joaat(row.props.model) or (row.props.model or model)
     row.props.plate = row.plate
+    if not Vehicles.save(row, { "props" }) then
+        row.props = before
+        return false
+    end
     if owner and owned[owner] then
         owned[owner][row.plate] = row
     end
-    return Vehicles.save(row, { "props" })
+    if not Vehicles.sameModel(model, row.props.model) then
+        History.add(row, "model", { prev = model and math.tointeger(model) or nil, modelName = modelName })
+    end
+    return true
 end)
 
 exports("setGarage", function(plate, garage)
@@ -723,8 +768,13 @@ exports("setGarage", function(plate, garage)
     end
     return Vehicles.guarded(plate, function(row)
         Vehicles.despawn(row.plate)
+        local pound = row.pound
         row.stored, row.parking, row.pound = true, garage, nil
-        return Vehicles.save(row, { "stored", "parking", "pound" })
+        local saved = Vehicles.save(row, { "stored", "parking", "pound" })
+        if saved and pound then
+            History.add(row, "release", { prev = pound, reason = "script", detail = History.place(garage, nil, nil) })
+        end
+        return saved
     end)
 end)
 
@@ -733,7 +783,55 @@ exports("impound", function(plate, reason)
     return Vehicles.guarded(plate, function(row)
         Vehicles.despawn(row.plate)
         row.stored, row.pound = false, reason
-        return Vehicles.save(row, { "stored", "pound" })
+        local saved = Vehicles.save(row, { "stored", "pound" })
+        if saved then
+            History.add(row, "impound", { reason = reason })
+        end
+        return saved
+    end)
+end)
+
+function Vehicles.changePlate(oldPlate, newPlate, extra)
+    newPlate = Vehicles.plate(newPlate)
+    local row, owner = Vehicles.find(oldPlate)
+    if not row or not newPlate or newPlate == row.plate or Vehicles.locked(row) then
+        return false
+    end
+    if Vehicles.cached(newPlate) or MySQL.scalar.await("SELECT 1 FROM `owned_vehicles` WHERE `plate` = ? LIMIT 1", { newPlate }) then
+        return false
+    end
+    History.ensure(row)
+    local old = row.plate
+    local props = json.decode(json.encode(row.props))
+    props.plate = newPlate
+    local ok, changed = pcall(MySQL.update.await, "UPDATE `owned_vehicles` SET `plate` = ?, `vehicle` = ? WHERE `plate` = ?", { newPlate, json.encode(props), row.dbPlate or old })
+    if not ok or not changed or changed < 1 then
+        return false
+    end
+    Vehicles.despawn(old)
+    if owner and owned[owner] then
+        owned[owner][old] = nil
+        owned[owner][newPlate] = row
+        plateOwner[newPlate] = owner
+    end
+    plateOwner[old] = nil
+    row.plate, row.dbPlate, row.props = newPlate, newPlate, props
+    Timers[newPlate], Timers[old] = Timers[old], nil
+    Vehicles.forget(old)
+    Vehicles.forget(newPlate)
+    if GetResourceState("raven_trunk") == "started" then
+        pcall(exports.raven_trunk.movePlate, exports.raven_trunk, old, newPlate)
+    end
+    extra = type(extra) == "table" and extra or {}
+    extra.prev = old
+    History.add(row, "plate", extra)
+    notifyOwner(owner, "raven_garage:changed")
+    return true
+end
+
+exports("changePlate", function(oldPlate, newPlate)
+    return Vehicles.guarded(oldPlate, function(row)
+        return Vehicles.changePlate(row.plate, newPlate)
     end)
 end)
 

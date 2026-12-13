@@ -115,3 +115,23 @@ Config.Transfer = {
 
 --@ Log garage actions to the es_extended Discord log under this name (see Config.DiscordLogs in the core)
 Config.LogName = "Garage"
+
+--@ Send each vehicle's story to raven_logs: where it came from, owners, renters, plate, model and name changes, impounds and removal
+--@ Shops and gacha scripts can tag a new car right before addVehicle:
+--@ exports.raven_garage:vehicleContext({ reason = "gacha: gold box", price = 50000 })
+Config.History = {
+    Enabled = true, --@ false stops sending vehicle history. Default | true @boolean
+    MaxBuffer = 20000, --@ records held while raven_logs is not taking them. Default | 20000 @number
+}
+
+--@ Check owned cars on the road from the server. A driver in a car with an owned plate that the garage did not spawn is written to the car's history and the Garage log: a copy, a different model, a car that is parked, in the pound or expired. Nobody is kicked
+--@ Cars spawned by other scripts with an owned plate are reported too, unless that script calls exports.raven_garage:register(entity, plate)
+--@ Other resources can act on it: AddEventHandler("raven_garage:suspect", function(playerId, plate, reason, entity) end)
+Config.Watch = {
+    Enabled = true, --@ false turns the check off. Default | true @boolean
+    Interval = 10000, --@ ms between checks of every driver. Default | 10000 @number
+    Batch = 100, --@ drivers checked per frame before yielding. Default | 100 @number
+    MaxLookups = 20, --@ database reads per check for cars whose owner is offline, the rest wait for the next check. Default | 20 @number
+    Recheck = 300, --@ seconds before a car that looked fine is checked again. Default | 300 @number
+    Cooldown = 600, --@ seconds before the same plate and reason is written again. Default | 600 @number
+}

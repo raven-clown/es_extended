@@ -21,6 +21,7 @@ Garages, an impound lot and police impound for this es_extended core, on the sta
 - Rental history per vehicle: who rented it, for how long, at what price and how it ended. The owner sees every rental, a renter sees their own and the owner's name
 - Car keys in the raven_inventory KEYS tab: give a vehicle away, rent it out and see its details without going to a garage
 - Block renting or giving by model (`Config.Rent.blacklist`, `Config.Transfer.blacklist`) or for one vehicle (`setLocks`)
+- Vehicle history: every car gets a lasting id (`vid`) and each change is handed to raven_logs: created (with the shop or gacha that made it and the price), given, rented (hours, end time, owner fee, return garage), rental ended or passed on, plate, model and name changes, impounded, released, sent from the pound, taken out and stored (garage, fuel, engine, body, position), a store refused for a different model or a copy, a spawn that came out as a different model, expiry changed, expired (with the trunk moved to the vault or lost), failed the drive check, and removed. A car that existed before the history began is recorded as found the first time it changes
 
 ## Requirements
 
@@ -43,7 +44,7 @@ Garages, an impound lot and police impound for this es_extended core, on the sta
 
 3. Put vehicle pictures in `html/img/vehicles/<display name>.png`, or point `Config.Images.path` at a folder in another resource. Pictures are not included. Missing pictures show `html/img/vehicle.svg`.
 
-On start the columns `name`, `expires_at`, `renter`, `rent_until`, `rent_garage` and `locks` are added to `owned_vehicles` if they are missing, and the `raven_garage_rentals` history table is created. Nothing else in the table changes.
+On start the columns `name`, `expires_at`, `renter`, `rent_until`, `rent_garage`, `locks` and `vid` (with a unique index) are added to `owned_vehicles` if they are missing, and the `raven_garage_rentals` history table is created. Nothing else in the table changes.
 
 ### Moving from the old raven_garage
 
@@ -55,7 +56,7 @@ Trunks moved to [raven_trunk](../raven_trunk/README.md). Capacity per model now 
 
 | File | What it sets |
 | --- | --- |
-| `config.general.lua` | Key, pictures, payment account, ghost time, free pound reasons, police impound, expiry (`ExpirySweep`, `Warn`, `ExpiredTrunk`, `DefaultGarage`), rentals (`Rent`, with `historyDays` to prune old history), giving (`Transfer`, with a per-vehicle `cooldown`), log name |
+| `config.general.lua` | Key, pictures, payment account, ghost time, free pound reasons, police impound, expiry (`ExpirySweep`, `Warn`, `ExpiredTrunk`, `DefaultGarage`), rentals (`Rent`, with `historyDays` to prune old history), giving (`Transfer`, with a per-vehicle `cooldown`), vehicle history (`History`), drive check (`Watch`), log name |
 | `garages/*.lua` | `AddGarage({...})`: name, type, jobs, options and prices, points, spawn spots, marker, blip |
 | `pounds/*.lua` | `AddPound({...})`: collect price, repair price, garages it can send to, discount item, points, spawn spots |
 | `stores/*.lua` | `AddStore({...})`: garage, type, zone, auto store, unowned vehicles, trunk link, exit spot |
@@ -87,7 +88,9 @@ Server:
 
 | Export | Use |
 | --- | --- |
-| `addVehicle(owner, plate, props, type, garage, opts)` | Give a vehicle to a player. `props` can be a full property table or just a model. Without a garage the vehicle starts in the pound. `opts.expires` (unix time) makes it a timed vehicle, `opts.locks = { give = true, rent = true }` blocks giving or renting |
+| `addVehicle(owner, plate, props, type, garage, opts)` | Give a vehicle to a player. `props` can be a full property table or just a model. Without a garage the vehicle starts in the pound. `opts.expires` (unix time) makes it a timed vehicle, `opts.locks = { give = true, rent = true }` blocks giving or renting. `opts.reason`, `opts.price` and `opts.modelName` go into the vehicle history |
+| `vehicleContext({ reason, price, by, event, modelName })` | Tag the next vehicle your resource creates in the same tick, so its history says where it came from. Call it right before `addVehicle`, for example `{ reason = "gacha: gold box", price = 0, by = source }` |
+| `changePlate(oldPlate, newPlate)` | Change a plate. Moves the trunk with raven_trunk and keeps the history. Refused while rented out or when the new plate is taken |
 | `removeVehicle(plate)` | Delete a vehicle |
 | `changeOwner(plate, newOwner, expectedOwner?)` | Give a vehicle to someone else. Refused for timed and rented vehicles, while the car is busy, or when `expectedOwner` is given and no longer owns it |
 | `setLocks(plate, { give, rent })`, `getLocks(plate)` | Block giving or renting one vehicle |
@@ -110,7 +113,7 @@ Old export names still work: `AddVehicle(owner, plate, type, garage, model)`, `g
 
 The event `raven_garage:changed` is sent to an owner's client when their vehicles change.
 
-Server events for other resources: `raven_garage:rentStarted(plate, owner, renter, untilUnix)`, `raven_garage:rentEnded(plate, owner, renter)`, `raven_garage:rentPassed(plate, owner, from, to)`, `raven_garage:given(plate, from, to)` and `raven_garage:expired(plate, owner)`.
+Server events for other resources: `raven_garage:rentStarted(plate, owner, renter, untilUnix)`, `raven_garage:rentEnded(plate, owner, renter)`, `raven_garage:rentPassed(plate, owner, from, to)`, `raven_garage:given(plate, from, to)`, `raven_garage:expired(plate, owner)` and `raven_garage:suspect(playerId, plate, reason, entity)`, fired by the drive check with `reason` one of `copy`, `model`, `parked`, `pound` or `shell`. Listen with `AddEventHandler`; clients cannot trigger these.
 
 Admin command `/rentend <id>` ends every rental the player holds as a renter (`Config.Rent.endCommand`).
 
@@ -124,6 +127,7 @@ Admin command `/rentend <id>` ends every rental the player holds as a renter (`C
 - Storing checks that the player drives the vehicle, owns it and that the model matches the saved one. It refuses impounded vehicles, vehicles already parked, a second copy of a plate, and a copy of a vehicle the garage spawned before that was lost (wrecked, removed or gone after a restart): that one has to be collected at the pound. A vehicle that was never taken out of a garage, such as a new car from a shop, can be stored the first time. Every other copy of the plate is removed after storing. Health and dirt are read on the server
 - If a player leaves while the vehicle is spawning and the spawn fails, the fee goes back to their saved account
 - Renaming counts characters, so Thai names are never cut in the middle of a letter
+- The drive check (`Config.Watch`) looks at every driver from the server every 10 seconds with server natives, so a client cannot fake it. A car with an owned plate that the garage did not spawn is written to the car's history and the log: a copy, a different model, or a car that is parked, in the pound or expired. Nobody is kicked; other resources can act on `raven_garage:suspect`. Cars already in the world when raven_garage starts are skipped, so a restart of the resource does not flag every car on the road, and a refused store of such a car is not written to its history. The same driver, plate and reason is written once per `Cooldown`; a second driver of the same plate is always written. Scripts that spawn owned cars themselves should call `register(entity, plate)`, or their cars are reported as copies. With 2,000 players it costs about two native calls per player per sweep and at most 20 database reads per sweep for owners who are offline
 - For the strongest protection against client-spawned copies, turn on `sv_entityLockdown` (see `server.cfg.example`) once your other scripts spawn vehicles on the server
 - Actions are rate limited and logged to the core's Discord log as `Garage`
 

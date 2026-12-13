@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>raven_logs</title>
+  <link rel="stylesheet" href="tokens.css">
+  <link rel="stylesheet" href="app.css">
+</head>
+<body>
+  <section class="gate" id="gate" hidden>
+    <form class="gate-card" id="gate-form" autocomplete="off">
+      <div class="brand"><span class="brand-dot"></span><span id="gate-title">raven_logs</span></div>
+      <p class="muted">Enter the log key from <code>raven_logs_token</code> in server.cfg.</p>
+      <input class="field" id="gate-key" type="password" placeholder="Log key" required>
+      <p class="error" id="gate-error" hidden></p>
+      <button class="btn btn-accent" type="submit">Open logs</button>
+    </form>
+  </section>
+
+  <main class="app" id="app" hidden>
+    <header class="top">
+      <div class="top-left">
+        <div class="brand"><span class="brand-dot"></span><span id="server-name">raven_logs</span></div>
+        <div class="switch" role="tablist" aria-label="View">
+          <span class="switch-pill" aria-hidden="true"></span>
+          <button class="switch-btn" type="button" role="tab" data-view="logs" aria-selected="true">Logs</button>
+          <button class="switch-btn" type="button" role="tab" data-view="items" aria-selected="false">Items</button>
+          <button class="switch-btn" type="button" role="tab" data-view="vehicles" aria-selected="false">Vehicles</button>
+        </div>
+      </div>
+      <div class="top-right">
+        <span class="chip" id="stat-discord" title="Logs waiting for Discord">Discord 0</span>
+        <span class="chip" id="stat-buffer" title="Logs waiting for SQL">SQL 0</span>
+        <button class="btn btn-ghost" id="live" type="button" aria-pressed="false">Live</button>
+        <button class="btn btn-ghost" id="theme" type="button">Light</button>
+        <button class="btn btn-ghost" id="logout" type="button">Lock</button>
+      </div>
+    </header>
+
+    <div id="logs-view">
+    <form class="filters" id="filters" autocomplete="off">
+      <div class="search">
+        <input class="field" id="f-q" placeholder="Search title, message or event">
+        <button class="clear" id="f-clear" type="button" aria-label="Clear search">&times;</button>
+      </div>
+      <select class="field" id="f-category"><option value="">All categories</option></select>
+      <input class="field" id="f-player" placeholder="Player: id, license, steam, discord, name">
+      <input class="field" id="f-event" placeholder="Event">
+      <select class="field" id="f-sent" title="Discord status">
+        <option value="">Discord: any</option>
+        <option value="0">Waiting</option>
+        <option value="1">Sent</option>
+        <option value="3">Refused</option>
+        <option value="2">SQL only</option>
+        <option value="4">Folded (repeats)</option>
+      </select>
+      <input class="field" id="f-from" type="datetime-local" title="From">
+      <input class="field" id="f-to" type="datetime-local" title="To">
+      <button class="btn btn-accent" type="submit">Search</button>
+    </form>
+
+    <div class="tabs" id="tabs" role="tablist"><span class="tabs-pill" aria-hidden="true"></span></div>
+
+    <section class="list" id="list" aria-live="polite"></section>
+    <p class="empty muted" id="empty" hidden>No logs match.</p>
+    <div class="more"><button class="btn" id="more" type="button" hidden>Load older</button></div>
+    </div>
+
+    <div id="items-view" hidden>
+      <form class="filters filters-items" id="i-filters" autocomplete="off">
+        <input class="field" id="i-item" placeholder="Item, account or weapon name">
+        <input class="field" id="i-player" placeholder="Player: id, license, steam, discord, name">
+        <select class="field" id="i-kind">
+          <option value="">All kinds</option>
+          <option value="item">Items</option>
+          <option value="account">Money</option>
+          <option value="weapon">Weapons</option>
+        </select>
+        <input class="field" id="i-resource" placeholder="Script">
+        <input class="field" id="i-place" placeholder="Place, e.g. trunk:ABC 123">
+        <input class="field" id="i-from" type="datetime-local" title="From">
+        <input class="field" id="i-to" type="datetime-local" title="To">
+        <button class="btn btn-accent" type="submit">Search</button>
+        <button class="btn" id="i-network" type="button" title="Network of the player or place above, for the item above or for money">Network</button>
+      </form>
+      <p class="hint muted">Open a row and press Trace to follow one item, or Network to see every flow around it. Network with a player or place above and no item shows their money.</p>
+      <section class="list" id="i-list" aria-live="polite"></section>
+      <p class="empty muted" id="i-empty" hidden>No item history matches.</p>
+      <div class="more"><button class="btn" id="i-more" type="button" hidden>Load older</button></div>
+    </div>
+
+    <div id="vehicles-view" hidden>
+      <form class="filters filters-cars" id="v-filters" autocomplete="off">
+        <input class="field" id="v-plate" placeholder="Plate">
+        <input class="field" id="v-player" placeholder="Owner or renter: id, license, steam, discord, name">
+        <input class="field" id="v-model" placeholder="Model name or hash">
+        <input class="field" id="v-name" placeholder="Car name">
+        <input class="field" id="v-from" type="datetime-local" title="From">
+        <input class="field" id="v-to" type="datetime-local" title="To">
+        <button class="btn btn-accent" type="submit">Search</button>
+      </form>
+      <p class="hint muted">Each car keeps one story under its own ID, even when its plate, model or name changes. Open a car to see where it came from and every hand it passed through.</p>
+      <section class="list" id="v-list" aria-live="polite"></section>
+      <p class="empty muted" id="v-empty" hidden>No vehicle history matches.</p>
+    </div>
+  </main>
+
+  <div class="sheet" id="story" hidden>
+    <div class="sheet-backdrop" id="story-close-bg"></div>
+    <section class="sheet-card" role="dialog" aria-modal="true" aria-labelledby="story-title">
+      <header class="sheet-head">
+        <div>
+          <h3 id="story-title">Vehicle</h3>
+          <p class="muted" id="story-sub"></p>
+        </div>
+        <button class="btn btn-ghost" id="story-close" type="button">Close</button>
+      </header>
+      <div class="story-facts" id="story-facts"></div>
+      <div class="story-bar" id="story-bar" hidden>
+        <button class="btn btn-ghost story-moves" id="story-moves" type="button" aria-pressed="false">Show take-outs and stores</button>
+        <span class="muted" id="story-moves-note"></span>
+      </div>
+      <ol class="pipe" id="story-pipe"></ol>
+      <div class="story-shared" id="story-shared" hidden></div>
+    </section>
+  </div>
+
+  <div class="sheet" id="trace" hidden>
+    <div class="sheet-backdrop" id="trace-close-bg"></div>
+    <section class="sheet-card" role="dialog" aria-modal="true" aria-labelledby="trace-title">
+      <header class="sheet-head">
+        <div>
+          <h3 id="trace-title">Trace</h3>
+          <p class="muted" id="trace-sub"></p>
+        </div>
+        <button class="btn btn-ghost" id="trace-close" type="button">Close</button>
+      </header>
+      <ol class="pipe" id="trace-pipe"></ol>
+    </section>
+  </div>
+
+  <div class="sheet" id="graph" hidden>
+    <div class="sheet-backdrop" id="graph-close-bg"></div>
+    <section class="sheet-card graph-card" role="dialog" aria-modal="true" aria-labelledby="graph-title">
+      <header class="sheet-head">
+        <div>
+          <h3 id="graph-title">Network</h3>
+          <p class="muted" id="graph-sub"></p>
+        </div>
+        <button class="btn btn-ghost" id="graph-close" type="button">Close</button>
+      </header>
+      <div class="graph-tools">
+        <label class="tool">Hops
+          <select class="field" id="g-depth">
+            <option value="1">1</option>
+            <option value="2" selected>2</option>
+            <option value="3">3</option>
+            <option value="4">4</option>
+          </select>
+        </label>
+        <label class="tool">Days
+          <select class="field" id="g-days">
+            <option value="1">1</option>
+            <option value="3">3</option>
+            <option value="7" selected>7</option>
+            <option value="30">30</option>
+            <option value="90">90</option>
+          </select>
+        </label>
+        <label class="tool">At least
+          <input class="field" id="g-min" type="number" min="0" step="1" placeholder="0">
+        </label>
+        <button class="btn btn-accent" id="g-apply" type="button">Apply</button>
+        <button class="btn btn-ghost" id="g-fit" type="button">Fit</button>
+        <div class="legend" id="g-legend"></div>
+      </div>
+      <div class="graph-stage" id="g-stage">
+        <canvas id="g-canvas" aria-label="Network of item and money flows"></canvas>
+        <p class="graph-note muted" id="g-note" hidden></p>
+        <aside class="graph-panel" id="g-panel" aria-live="polite"></aside>
+      </div>
+    </section>
+  </div>
+
+  <div class="toast" id="toast" role="status"></div>
+  <script src="app.js"></script>
+</body>
+</html>

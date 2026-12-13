@@ -1,0 +1,3 @@
+fallback.jsonl
+journal/*
+!journal/.gitkeep

@@ -77,8 +77,27 @@ end
     let failed = 0;
 
     for (const file of files) {
-        const lua = await new LuaFactory().createEngine();
+        const factory = new LuaFactory();
+        const lua = await factory.createEngine();
+        const luaModule = await factory.getLuaModule();
         lua.global.set("print", (s) => console.log(s));
+        lua.global.set("__mkdir", (dir) => {
+            const FS = luaModule.module.FS;
+            let current = "";
+            for (const part of String(dir).split("/").filter(Boolean)) {
+                current += "/" + part;
+                try {
+                    FS.mkdir(current);
+                } catch (e) {
+                    try {
+                        FS.stat(current);
+                    } catch (missing) {
+                        return false;
+                    }
+                }
+            }
+            return true;
+        });
         lua.global.set("__read", (rel) => fs.readFileSync(path.join(REPO, rel), "utf8"));
         await lua.doString(PRELUDE);
         console.log("# " + path.relative(REPO, file));

@@ -219,9 +219,9 @@ local function moveItem(from, to, name, amount, confiscate)
         return false, "search_full"
     end
 
-    from.removeInventoryItem(name, amount)
+    from.removeInventoryItem(name, amount, confiscate and "confiscated" or "searched")
     if not confiscate then
-        to.addInventoryItem(name, amount)
+        to.addInventoryItem(name, amount, "searched")
     end
 
     return true

@@ -30,8 +30,12 @@ local function tell(identifier, text, kind)
     Vehicles.tell(identifier, "esx:showNotification", text, kind or "info")
 end
 
-local function log(title, message)
-    pcall(ESX.DiscordLog, Config.LogName, title, "default", message)
+local function log(title, message, actor)
+    pcall(ESX.DiscordLog, Config.LogName, title, "default", message, actor)
+end
+
+local function terms(hours, untilUnix, fee, garage)
+    return ("h=%d;until=%d;fee=%d;g=%s"):format(hours or 0, untilUnix or 0, fee or 0, tostring(garage or "-"):gsub("[;=]", " "):sub(1, 32))
 end
 
 local function money(n)
@@ -206,6 +210,7 @@ function Rentals.offer(playerId, xPlayer, garage, row, value)
         timeout = cfg.timeout,
     })
     notify(playerId, L.rent_offer_sent:format(xTarget.getName()), "success")
+    log("Rent offer", ("%s offered %s to %s for %dh at $%d (fee $%d)"):format(xPlayer.identifier, row.plate, xTarget.identifier, hours, price, quote.fee), playerId)
 
     SetTimeout(cfg.timeout * 1000, function()
         local o = drop(id)
@@ -213,6 +218,7 @@ function Rentals.offer(playerId, xPlayer, garage, row, value)
             cool(o)
             TriggerClientEvent("raven_garage:rentClosed", o.target, id)
             notify(o.ownerSrc, L.rent_expired_offer)
+            log("Rent offer", ("%s did not answer the offer of %s from %s in time"):format(o.renter, o.plate, o.owner), o.ownerSrc)
         end
     end)
 end
@@ -260,6 +266,7 @@ local function accept(o, xTarget)
         return false
     end
     payTo(o.owner, cfg.account, o.price, "Rent income " .. o.plate)
+    History.add(row, "rent", { other = o.renter, by = xTarget.source, price = o.price, detail = terms(o.hours, untilUnix, o.fee, row.rentGarage) })
     Vehicles.track(row)
     Vehicles.forget(row.plate)
     closeHistory(row.plate, "replaced")
@@ -271,7 +278,7 @@ local function accept(o, xTarget)
     Vehicles.tell(o.owner, "raven_garage:changed")
     Vehicles.tell(o.renter, "raven_garage:changed")
     TriggerEvent("raven_garage:rentStarted", o.plate, o.owner, o.renter, untilUnix)
-    log("Rent", ("%s rented %s from %s for %dh at $%d (fee $%d) until %s"):format(o.renter, o.plate, o.owner, o.hours, o.price, o.fee, date))
+    log("Rent", ("%s rented %s from %s for %dh at $%d (fee $%d) until %s"):format(o.renter, o.plate, o.owner, o.hours, o.price, o.fee, date), xTarget.source)
     return true
 end
 
@@ -290,6 +297,7 @@ RegisterNetEvent("raven_garage:rentAnswer", function(id, yes)
 
     if yes ~= true then
         cool(o)
+        log("Rent offer", ("%s declined the offer of %s from %s"):format(o.renter, o.plate, o.owner), playerId)
         return notify(o.ownerSrc, L.rent_declined:format(xTarget.getName()))
     end
     if busy[o.plate] then
@@ -347,6 +355,7 @@ function Rentals.finish(plate, why)
         Vehicles.track(row)
         Vehicles.forget(row.plate)
         closeHistory(row.plate, why or "time")
+        History.add(row, "rent_end", { other = renter, reason = why or "time", detail = History.place(row.pound and ("pound " .. row.pound) or garage, nil, nil) })
 
         local label = row.name or row.plate
         tell(row.owner, L.rent_ended_owner:format(label, garage or "-"), "info")
@@ -371,6 +380,7 @@ function Rentals.pass(row, xFrom, xTo)
         return false
     end
     Vehicles.forget(row.plate)
+    History.add(row, "rent_move", { other = xTo.identifier, prev = before, by = xFrom.source })
     local left = math.max(0, (row.rentUntil or now()) - now())
     closeHistory(row.plate, "passed")
     openHistory(row, row.owner, Rentals.nameOf(row.owner), xTo.identifier, xTo.getName(), math.ceil(left / 3600), 0, 0, row.rentUntil or now())
@@ -380,7 +390,7 @@ function Rentals.pass(row, xFrom, xTo)
     TriggerClientEvent("raven_garage:changed", xFrom.source)
     TriggerClientEvent("raven_garage:changed", xTo.source)
     TriggerEvent("raven_garage:rentPassed", row.plate, row.owner, before, xTo.identifier)
-    log("Rent pass", ("%s passed the rental of %s (owner %s) to %s"):format(before, row.plate, tostring(row.owner), xTo.identifier))
+    log("Rent pass", ("%s passed the rental of %s (owner %s) to %s"):format(before, row.plate, tostring(row.owner), xTo.identifier), xFrom.source)
     return true
 end
 

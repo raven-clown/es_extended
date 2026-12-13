@@ -1,0 +1,291 @@
+Logs = {}
+
+local L = Config.Labels
+local fold = LogFold.new()
+local routes = {}
+local MAX_MESSAGE <const> = 8000
+local MAX_DATA <const> = 16384
+
+local function category(name)
+    name = type(name) == "string" and name:lower():gsub("[^%w_%-]", ""):sub(1, 32) or ""
+    return name ~= "" and name or "default"
+end
+
+function Logs.route(name)
+    local cached = routes[name]
+    if cached ~= nil then
+        return cached or nil
+    end
+    local cat = Config.Categories[name] or Config.Categories.default
+    local url = false
+    if cat and cat.discord ~= false then
+        url = cat.webhook and GetConvar(cat.webhook, "") or ""
+        if url == "" and Config.Categories.default and Config.Categories.default.webhook then
+            url = GetConvar(Config.Categories.default.webhook, "")
+        end
+        if url == "" or not url:find("^https://") then
+            url = false
+        end
+    end
+    routes[name] = url
+    return url or nil
+end
+
+local function fields(input)
+    if type(input) ~= "table" then
+        return nil
+    end
+    local out = {}
+    if #input > 0 then
+        for i = 1, math.min(#input, 25) do
+            local f = input[i]
+            if type(f) == "table" then
+                out[#out + 1] = { name = tostring(f.name or "-"):sub(1, 256), value = tostring(f.value == nil and "-" or f.value):sub(1, 1024), inline = f.inline == true or nil }
+            end
+        end
+    else
+        local keys = {}
+        for k in pairs(input) do
+            keys[#keys + 1] = tostring(k)
+        end
+        table.sort(keys)
+        for i = 1, math.min(#keys, 25) do
+            local v = input[keys[i]]
+            out[#out + 1] = { name = keys[i]:sub(1, 256), value = tostring(v == nil and "-" or v):sub(1, 1024), inline = true }
+        end
+    end
+    return #out > 0 and out or nil
+end
+
+local function data(input)
+    if type(input) ~= "table" then
+        return nil
+    end
+    local ok, encoded = pcall(json.encode, input)
+    if not ok then
+        return nil
+    end
+    if #encoded > MAX_DATA then
+        return { truncated = true, size = #encoded }
+    end
+    return input
+end
+
+local function normalize(input)
+    if type(input) ~= "table" then
+        return nil
+    end
+    local name = category(input.category)
+    local cat = Config.Categories[name] or Config.Categories.default or {}
+    local title = input.title ~= nil and tostring(input.title):sub(1, 256) or nil
+    local event = tostring(input.event or title or name):lower():gsub(":%s+", ":"):gsub("[^%w_:%.%-]+", "_"):sub(1, 64)
+    local message = input.message ~= nil and tostring(input.message):sub(1, MAX_MESSAGE) or nil
+    return {
+        category = name,
+        event = event,
+        title = title or event,
+        message = message,
+        actor = People.resolve(input.actor),
+        target = People.resolve(input.target),
+        fields = fields(input.fields),
+        data = data(input.data),
+        color = type(input.color) == "string" and input.color or cat.color or "default",
+        screenshot = input.screenshot,
+        video = input.video,
+        coalesce = input.coalesce,
+    }, cat
+end
+
+local function commit(entry)
+    Store.add(entry)
+end
+
+local function clipReady(entry, name)
+    entry.clip = name
+    if entry.stored then
+        Store.setClip(entry.id, name)
+    end
+    local url = Logs.route(entry.category)
+    local base = Discord.baseUrl
+    if url and base and base ~= "" and entry.sent ~= 2 and entry.sent ~= 4 then
+        Discord.push(url, {
+            id = entry.id,
+            transient = true,
+            category = entry.category,
+            event = entry.event,
+            title = entry.title,
+            message = base .. "/media/" .. name,
+            actor = entry.actor,
+            color = entry.color,
+        })
+    end
+end
+
+local function media(entry, cat)
+    local src = entry.actor and entry.actor.src
+    local wantShot = entry.screenshot
+    if wantShot == nil then
+        wantShot = cat.screenshot
+    end
+    local seconds = tonumber(entry.video) or (entry.video ~= false and tonumber(cat.video)) or nil
+    entry.screenshot, entry.video = nil, nil
+
+    if src and seconds and seconds > 0 then
+        Media.video(src, seconds, function(name)
+            if name then
+                clipReady(entry, name)
+            end
+        end)
+    end
+
+    if src and wantShot then
+        Media.image(src, function(name)
+            entry.shot = name
+            commit(entry)
+        end)
+        return
+    end
+    commit(entry)
+end
+
+local function floodKey(entry)
+    local a = entry.actor
+    return a and (a.license or a.identifier or a.src) or nil
+end
+
+function Logs.write(input)
+    local entry, cat = normalize(input)
+    if not entry then
+        return nil
+    end
+    local now = os.time()
+
+    local folded = false
+    local window = tonumber(entry.coalesce) or tonumber(cat.coalesce)
+    local who = floodKey(entry)
+    if window and window > 0 and entry.coalesce ~= false then
+        local key = ("c|%s|%s|%s"):format(entry.category, entry.event, who or "-")
+        folded = not LogFold.hit(fold, key, now, window, 1, entry)
+    end
+    local limit = tonumber(Config.FloodLimit) or 0
+    if not folded and who and limit > 0 then
+        folded = not LogFold.hit(fold, "f|" .. who, now, 60, limit, entry)
+    end
+
+    entry.id = LogId.next(now)
+    if folded then
+        entry.sent = 4
+        entry.screenshot, entry.video = nil, nil
+        Journal.append(entry)
+        commit(entry)
+        return entry.id
+    end
+    entry.sent = Logs.route(entry.category) and 0 or 2
+    Journal.append(entry)
+    media(entry, cat)
+    return entry.id
+end
+
+local function summarize(k)
+    local sample = k.sample
+    if not sample then
+        return
+    end
+    local entry = {
+        category = sample.category,
+        event = sample.event,
+        title = sample.title,
+        message = L.repeated:format(k.folded, k.window, LogFold.summary(k)) .. L.repeatedNote,
+        actor = sample.actor,
+        target = sample.target,
+        fields = sample.fields,
+        data = { folded = k.folded, events = k.events, last = sample.data },
+        color = sample.color,
+    }
+    entry.id = LogId.next(os.time())
+    entry.sent = Logs.route(entry.category) and 0 or 2
+    Journal.append(entry)
+    commit(entry)
+end
+
+CreateThread(function()
+    while true do
+        Wait(1000)
+        local due = LogFold.due(fold, os.time())
+        for i = 1, #due do
+            summarize(due[i])
+        end
+    end
+end)
+
+AddEventHandler("raven_logs:ready", function()
+    Discord.resend()
+end)
+
+AddEventHandler("raven_logs:log", function(input)
+    if type(source) == "number" and source > 0 then
+        return
+    end
+    Logs.write(input)
+end)
+
+exports("log", Logs.write)
+
+exports("player", function(src, categoryName, event, message, extra)
+    return Logs.write({ category = categoryName, event = event, message = message, actor = src, data = extra })
+end)
+
+exports("search", function(filters)
+    return Store.search(filters)
+end)
+
+exports("snapshot", function(src)
+    return People.snapshot(tonumber(src))
+end)
+
+exports("capture", function(src, kind, seconds, cb)
+    src = tonumber(src)
+    if not src or not GetPlayerName(src) then
+        return false
+    end
+    local done = type(cb) == "function" and cb or function() end
+    if kind == "video" then
+        Media.video(src, tonumber(seconds) or 10, done)
+    else
+        Media.image(src, done, true)
+    end
+    return true
+end)
+
+AddEventHandler("playerJoining", function()
+    local src = source
+    People.save(src)
+    if Config.Connections then
+        Logs.write({ category = "connection", event = "join", title = L.joined, actor = src })
+    end
+end)
+
+AddEventHandler("esx:playerLoaded", function(playerId, xPlayer)
+    if type(source) == "number" and source > 0 then
+        return
+    end
+    if type(xPlayer) == "table" then
+        People.loaded(playerId, xPlayer.identifier, xPlayer.name)
+    end
+end)
+
+AddEventHandler("playerDropped", function(reason)
+    local src = source
+    if Config.Connections then
+        Logs.write({ category = "connection", event = "leave", title = L.left:format(tostring(reason or "-")), actor = src })
+    end
+    People.forget(src)
+    Media.forget(src)
+end)
+
+CreateThread(function()
+    Wait(2000)
+    for _, id in ipairs(GetPlayers()) do
+        People.save(tonumber(id))
+    end
+end)

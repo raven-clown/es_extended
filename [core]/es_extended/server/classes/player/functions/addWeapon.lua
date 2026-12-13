@@ -13,6 +13,7 @@ return function(self, weaponName, ammo)
         })
 
         Core.MarkPlayerDirty(self.source)
+        Core.Ledger(self, "weapon", weaponName, 1, 1, nil)
         GiveWeaponToPed(GetPlayerPed(self.source), joaat(weaponName), ammo, false, false)
         self.triggerEvent("esx:addInventoryItem", weaponLabel, false, true)
         self.triggerEvent("esx:addLoadoutItem", weaponName, weaponLabel, ammo)

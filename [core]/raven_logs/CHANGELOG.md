@@ -1,0 +1,18 @@
+# Changelog
+
+All notable changes to raven_logs. Versions follow [semantic versioning](https://semver.org).
+
+## [1.0.0] - 2026-12-13
+
+### Added
+- SQL first log store with batched inserts and a file fallback
+- Crash journal: every log, item record and Discord delivery mark is written to disk first and replayed on the next start, so a crash or power cut loses nothing
+- Discord copy per webhook with rate limit handling, delivery status per log and resend of anything not sent. Only logs already in SQL are sent
+- Screenshots and video clips through screencapture or screenshot-basic
+- Deaths, connections and txAdmin actions
+- Tamper guard that flags clients who stop the log or capture resources
+- Item history from the es_extended ledger in `raven_logs_items`, with a trace that follows an item through hand-overs, trunks and stashes
+- Network view of item and money flows: stack splits, shared storage, cash, bank and black money as wallets of one person, expandable hop by hop, export `itemGraph`
+- Every character a license has played is kept in `raven_logs_chars`, so old character names stay searchable
+- Vehicle history in `raven_logs_vehicles`, fed by raven_garage: origin, owners, rentals with their terms, payments, plate, model and name changes, impounds, releases and pound sends, refused stores, failed drive checks, expiry changes, expiry and removal, kept per car id so a changed or reused plate does not mix two cars. Garage take-outs and stores go to `raven_logs_vehicle_moves`, kept 30 days by default, and the story page shows them with a toggle. Exports `vehicles` and `vehicleHistory`, `Config.Vehicles`
+- Search page served by the resource, with a Logs view, an Items view and a Vehicles view. Flow lines in the network and timelines are dotted, with bracket marks on the selected node, and corners are square

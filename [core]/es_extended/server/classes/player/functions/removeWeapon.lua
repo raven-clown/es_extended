@@ -24,6 +24,7 @@ return function(self, weaponName)
 
     if weaponLabel then
         Core.MarkPlayerDirty(self.source)
+        Core.Ledger(self, "weapon", weaponName, -1, 0, nil)
         self.triggerEvent("esx:removeInventoryItem", weaponLabel, false, true)
         self.triggerEvent("esx:removeLoadoutItem", weaponName, weaponLabel)
     end

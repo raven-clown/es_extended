@@ -2,6 +2,17 @@
 
 All notable changes to raven_inventory. Versions follow [semantic versioning](https://semver.org).
 
+## [1.4.0] - 2026-12-13
+
+### Added
+- Trunks, vaults and stashes write their own item history through es_extended's `ledgerHolder`: what came in, what went out, what is left and which script did it. Clearing a storage records every item it held.
+- Renaming a storage (a plate change) records its contents as handed from the old name to the new one, so traces and the network carry on across the change.
+- Searching a player passes `confiscated` or `searched` as the reason of each item taken or given.
+
+### Changed
+- A storage move that is refused or fails clears its ledger tag, so the next change by the same resource is not filed under that storage.
+- Corners in the UI are a little less round.
+
 ## [1.3.1] - 2026-12-13
 
 ### Changed

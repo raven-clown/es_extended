@@ -1,4 +1,4 @@
-return function(self, itemName, count)
+return function(self, itemName, count, reason)
     local owned = self.inventory[itemName]
     count = Core.ToCount(count)
 
@@ -19,6 +19,7 @@ return function(self, itemName, count)
     end
 
     Core.MarkPlayerDirty(self.source)
+    Core.Ledger(self, "item", itemName, -count, newCount, type(reason) == "string" and reason or nil)
     TriggerEvent("esx:onRemoveInventoryItem", self.source, itemName, newCount)
     Core.QueueInventorySync(self, itemName, newCount)
 

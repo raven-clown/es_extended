@@ -96,7 +96,7 @@ body {
 #raven-wrapper > #raven-inventory-frame {
   padding: calc(8 * var(--px-to-vh));
   background: rgba(18, 20, 43, 0.25);
-  border-radius: calc(20 * var(--px-to-vh));
+  border-radius: calc(14 * var(--px-to-vh));
   outline: calc(1 * var(--px-to-vh)) #2A2A32 solid;
   outline-offset: calc(-1 * var(--px-to-vh));
   justify-content: flex-start;
@@ -111,7 +111,7 @@ body {
   display: none;
   padding: calc(8 * var(--px-to-vh));
   background: rgba(18, 20, 43, 0.25);
-  border-radius: calc(20 * var(--px-to-vh));
+  border-radius: calc(14 * var(--px-to-vh));
   outline: calc(1 * var(--px-to-vh)) #2A2A32 solid;
   outline-offset: calc(-1 * var(--px-to-vh));
   justify-content: flex-start;
@@ -123,7 +123,7 @@ body {
   padding: calc(16 * var(--px-to-vh));
   background: rgba(11, 12, 26, 0.60);
   box-shadow: 0px 0px calc(1 * var(--px-to-vh)) rgba(0, 0, 0, 0.50);
-  border-radius: calc(16 * var(--px-to-vh));
+  border-radius: calc(12 * var(--px-to-vh));
   flex-direction: column;
   justify-content: flex-start;
   align-items: flex-start;
@@ -149,7 +149,7 @@ body {
   flex-shrink: 0;
   flex-wrap: wrap;
 
-  border-radius: calc(12 * var(--px-to-vh));
+  border-radius: calc(9 * var(--px-to-vh));
 }
 
 #raven-rented-body > .input-from > .from-register,
@@ -195,7 +195,7 @@ body {
   display: flex;
   align-items: center;
   justify-content: center;
-  border-radius: calc(20 * var(--px-to-vh));
+  border-radius: calc(14 * var(--px-to-vh));
   font-size: calc(12 * var(--px-to-vh));
   font-weight: 500;
 }
@@ -206,11 +206,11 @@ body {
   left: 50%;
   top: 30%;
   transform: translate(-50%, -50%);
-  border-radius: calc(18 * var(--px-to-vh));
+  border-radius: calc(13 * var(--px-to-vh));
   width: calc(180 * var(--px-to-vh));
   height: calc(180 * var(--px-to-vh));
   background: rgba(11, 12, 26, 0.25);
-  border-radius: calc(20 * var(--px-to-vh));
+  border-radius: calc(14 * var(--px-to-vh));
   outline: calc(1 * var(--px-to-vh)) #2A2A32 solid;
   outline-offset: calc(-1 * var(--px-to-vh));
 
@@ -233,10 +233,10 @@ body {
   width: calc(180 * var(--px-to-vh));
   height: calc(30 * var(--px-to-vh));
   background: rgba(11, 12, 26, 0.25);
-  border-radius: calc(20 * var(--px-to-vh));
+  border-radius: calc(14 * var(--px-to-vh));
   outline: calc(1 * var(--px-to-vh)) #2A2A32 solid;
   outline-offset: calc(-1 * var(--px-to-vh));
-  border-radius: calc(24 * var(--px-to-vh));
+  border-radius: calc(17 * var(--px-to-vh));
   display: flex;
   align-items: center;
   justify-content: center;
@@ -271,7 +271,7 @@ body {
   gap: calc(4 * var(--px-to-vh));
   flex: 1 1 0;
   padding: calc(4 * var(--px-to-vh));
-  border-radius: calc(6 * var(--px-to-vh));
+  border-radius: calc(5 * var(--px-to-vh));
   border: calc(1 * var(--px-to-vh)) #424246 solid;
   justify-content: flex-start;
   align-items: center;
@@ -314,7 +314,7 @@ body {
   height: calc(35 * var(--px-to-vh));
   background: rgba(11, 12, 26, 0.25);
   box-shadow: 0px 0px calc(10 * var(--px-to-vh)) rgba(0, 0, 0, 0.50);
-  border-radius: calc(24 * var(--px-to-vh));
+  border-radius: calc(17 * var(--px-to-vh));
   display: flex;
   align-items: center;
   justify-content: center;
@@ -332,7 +332,7 @@ body {
   min-height: calc(100 * var(--px-to-vh));
   max-height: calc(100 * var(--px-to-vh));
   height: calc(100 * var(--px-to-vh));
-  border-radius: calc(12 * var(--px-to-vh));
+  border-radius: calc(9 * var(--px-to-vh));
   border: calc(1 * var(--px-to-vh)) solid #3b3b42;
   background: rgba(11, 12, 26, 0.25);
   transition: 0.5s border, 0.5s background;
@@ -346,7 +346,7 @@ body {
   height: calc(85 * var(--px-to-vh));
   border: calc(1 * var(--px-to-vh)) solid #3b3b42;
   background: rgba(11, 12, 26, 0.25);
-  border-radius: calc(5 * var(--px-to-vh));
+  border-radius: calc(4 * var(--px-to-vh));
 }
 
 #raven-rented-body > .input-from > .owner-from > .items > .img > img,
@@ -381,7 +381,7 @@ body {
   width: calc(60 * var(--px-to-vh));
   padding-left: calc(8 * var(--px-to-vh));
   padding-right: calc(8 * var(--px-to-vh));
-  border-radius: calc(16 * var(--px-to-vh));
+  border-radius: calc(12 * var(--px-to-vh));
 
   display: flex;
   align-items: center;
@@ -410,7 +410,7 @@ body {
 #raven-rented-body > #raven-filter {
   padding: calc(5 * var(--px-to-vh));
   background: rgba(11, 12, 26, 0.25);
-  border-radius: calc(20 * var(--px-to-vh));
+  border-radius: calc(14 * var(--px-to-vh));
   outline: calc(1 * var(--px-to-vh)) #2A2A32 solid;
   outline-offset: calc(-1 * var(--px-to-vh));
   justify-content: space-evenly;
@@ -427,7 +427,7 @@ body {
   padding-bottom: calc(4 * var(--px-to-vh));
   background: linear-gradient(0deg, rgba(255, 255, 255, 0.08) 0%, rgba(255, 255, 255, 0.08) 100%), rgba(18, 20, 43, 0.90);
   box-shadow: 0px 0px calc(10 * var(--px-to-vh)) rgba(0, 0, 0, 0.50);
-  border-radius: calc(16 * var(--px-to-vh));
+  border-radius: calc(12 * var(--px-to-vh));
   justify-content: center;
   align-items: center;
   gap: calc(11 * var(--px-to-vh));
@@ -447,7 +447,7 @@ body {
   padding: calc(16 * var(--px-to-vh));
   background: rgba(11, 12, 26, 0.60);
   box-shadow: 0px 0px calc(1 * var(--px-to-vh)) rgba(0, 0, 0, 0.50);
-  border-radius: calc(16 * var(--px-to-vh));
+  border-radius: calc(12 * var(--px-to-vh));
   flex-direction: column;
   justify-content: flex-start;
   align-items: flex-start;
@@ -483,7 +483,7 @@ body {
 #raven-title > #raven-filter {
   padding: calc(5 * var(--px-to-vh));
   background: rgba(11, 12, 26, 0.25);
-  border-radius: calc(20 * var(--px-to-vh));
+  border-radius: calc(14 * var(--px-to-vh));
   outline: calc(1 * var(--px-to-vh)) #2A2A32 solid;
   outline-offset: calc(-1 * var(--px-to-vh));
   justify-content: flex-start;
@@ -523,7 +523,7 @@ body {
   padding: calc(2 * var(--px-to-vh));
   background: rgba(10, 175, 251, 0.10);
   overflow: hidden;
-  border-radius: calc(6 * var(--px-to-vh));
+  border-radius: calc(5 * var(--px-to-vh));
   flex-direction: column;
   justify-content: center;
   align-items: center;
@@ -589,7 +589,7 @@ body {
   padding-bottom: calc(4 * var(--px-to-vh));
   background: linear-gradient(0deg, rgba(255, 255, 255, 0.08) 0%, rgba(255, 255, 255, 0.08) 100%), rgba(18, 20, 43, 0.90);
   box-shadow: 0px 0px calc(10 * var(--px-to-vh)) rgba(0, 0, 0, 0.50);
-  border-radius: calc(16 * var(--px-to-vh));
+  border-radius: calc(12 * var(--px-to-vh));
   justify-content: center;
   align-items: center;
   gap: calc(11 * var(--px-to-vh));
@@ -649,7 +649,7 @@ body {
   width: calc(200 * var(--px-to-vh));
   padding: calc(4 * var(--px-to-vh));
   background: rgba(11, 12, 26, 0.25);
-  border-radius: calc(20 * var(--px-to-vh));
+  border-radius: calc(14 * var(--px-to-vh));
   outline: calc(1 * var(--px-to-vh)) #2A2A32 solid;
   outline-offset: calc(-1 * var(--px-to-vh));
   justify-content: flex-start;
@@ -667,7 +667,7 @@ body {
   padding-bottom: calc(4 * var(--px-to-vh));
   background: linear-gradient(0deg, rgba(255, 255, 255, 0.08) 0%, rgba(255, 255, 255, 0.08) 100%), rgba(18, 20, 43, 0.90);
   box-shadow: 0px 0px calc(10 * var(--px-to-vh)) rgba(0, 0, 0, 0.50);
-  border-radius: calc(16 * var(--px-to-vh));
+  border-radius: calc(12 * var(--px-to-vh));
   justify-content: center;
   align-items: center;
   gap: calc(5 * var(--px-to-vh));
@@ -701,7 +701,7 @@ body {
   display: flex;
   align-items: center;
   gap: calc(6 * var(--px-to-vh));
-  border-radius: calc(20 * var(--px-to-vh));
+  border-radius: calc(14 * var(--px-to-vh));
   justify-content: center;
 }
 
@@ -717,7 +717,7 @@ body {
   flex-shrink: 0;
   flex-wrap: wrap;
 
-  border-radius: calc(12 * var(--px-to-vh));
+  border-radius: calc(9 * var(--px-to-vh));
   overflow: hidden;
   overflow-y: auto;
 }
@@ -733,7 +733,7 @@ body {
   gap: calc(5.25 * var(--px-to-vh));
   flex-shrink: 0;
   flex-wrap: wrap;
-  border-radius: calc(12 * var(--px-to-vh));
+  border-radius: calc(9 * var(--px-to-vh));
   overflow: hidden;
   overflow-y: auto;
 }
@@ -782,7 +782,7 @@ body {
   padding: calc(5 * var(--px-to-vh));
   align-items: center;
   gap: calc(8 * var(--px-to-vh));
-  border-radius: calc(12 * var(--px-to-vh));
+  border-radius: calc(9 * var(--px-to-vh));
   border: calc(1 * var(--px-to-vh)) solid rgba(255, 255, 255, 0.07);
   background: rgba(11, 12, 26, 0.25);
   transition: border-color 260ms cubic-bezier(0.22, 0.61, 0.36, 1), background 260ms cubic-bezier(0.22, 0.61, 0.36, 1);
@@ -827,7 +827,7 @@ body {
   height: calc(20 * var(--px-to-vh));
   background: radial-gradient(circle, rgba(251, 10, 10, 0.2) 0%, rgba(251, 10, 10, 0.11) 30%, rgba(251, 10, 10, 0.1) 65%, rgba(251, 10, 10, 0.2) 100%);
   bottom: calc(5 * var(--px-to-vh));
-  border-radius: calc(5 * var(--px-to-vh));
+  border-radius: calc(4 * var(--px-to-vh));
   transition: 0.5s;
 }
 .raven-items.cooldown:hover > .cooldown > .button-cancel {
@@ -842,7 +842,7 @@ body {
 }
 
 .raven-items.favorite {
-  border-radius: calc(12 * var(--px-to-vh));
+  border-radius: calc(9 * var(--px-to-vh));
   border: calc(1 * var(--px-to-vh)) solid rgba(10, 175, 251, 0.75);
 }
 
@@ -900,7 +900,7 @@ body {
   justify-content: center;
   align-items: center;
   overflow: hidden;
-  border-radius: calc(8 * var(--px-to-vh));
+  border-radius: calc(6 * var(--px-to-vh));
   background:
     linear-gradient(180deg, rgba(255, 255, 255, 0.06) 0%, rgba(255, 255, 255, 0.02) 100%),
     rgba(18, 20, 43, 0.92);
@@ -918,7 +918,7 @@ body {
   align-items: center;
   gap: calc(2 * var(--px-to-vh));
   padding: calc(2 * var(--px-to-vh)) calc(4 * var(--px-to-vh));
-  border-radius: calc(4 * var(--px-to-vh));
+  border-radius: calc(3 * var(--px-to-vh));
   background: rgba(255, 255, 255, 0.10);
   color: rgba(255, 255, 255, 0.75);
   font-family: Bai Jamjuree;
@@ -945,7 +945,7 @@ body {
   display: flex;
   align-items: center;
   padding: calc(2 * var(--px-to-vh)) calc(5 * var(--px-to-vh));
-  border-radius: calc(4 * var(--px-to-vh));
+  border-radius: calc(3 * var(--px-to-vh));
   background: rgba(10, 175, 251, 0.14);
   pointer-events: none;
 }
@@ -1034,7 +1034,7 @@ body {
 
   background: rgba(18, 20, 43, 0.25);
   border: calc(1 * var(--px-to-vh)) solid #2A2A32;
-  border-radius: calc(20 * var(--px-to-vh));
+  border-radius: calc(14 * var(--px-to-vh));
 
   flex: none;
   order: 0;
@@ -1053,7 +1053,7 @@ body {
   height: calc(750 * var(--px-to-vh));
   background: rgba(11, 12, 26, 0.6);
   box-shadow: 0px 0px calc(10 * var(--px-to-vh)) rgba(0, 0, 0, 0.5);
-  border-radius: calc(16 * var(--px-to-vh));
+  border-radius: calc(12 * var(--px-to-vh));
 
   flex: none;
   order: 0;
@@ -1066,7 +1066,7 @@ body {
   padding: calc(5 * var(--px-to-vh));
   position: relative;
   background: rgba(11, 12, 26, 0.25);
-  border-radius: calc(12 * var(--px-to-vh));
+  border-radius: calc(9 * var(--px-to-vh));
   outline: calc(1 * var(--px-to-vh)) #2A2A32 solid;
   outline-offset: calc(-1 * var(--px-to-vh));
   flex-direction: column;
@@ -1108,7 +1108,7 @@ body {
   width: calc(80 * var(--px-to-vh));
   height: calc(20 * var(--px-to-vh));
   gap: calc(8 * var(--px-to-vh));
-  border-radius: 0 0 calc(6 * var(--px-to-vh)) calc(6 * var(--px-to-vh));
+  border-radius: 0 0 calc(5 * var(--px-to-vh)) calc(5 * var(--px-to-vh));
   background: rgba(10, 175, 251, 0.25);
   display: flex;
   align-items: center;
@@ -1198,7 +1198,7 @@ body > .background > .info-count {
   height: calc(80 * var(--px-to-vh));
   background: linear-gradient(0deg, rgba(255, 255, 255, 0.08) 0%, rgba(255, 255, 255, 0.08) 100%), rgba(18, 20, 43, 0.39);
   box-shadow: 0px 0px calc(10 * var(--px-to-vh)) rgba(0, 0, 0, 0.50);
-  border-radius: calc(8 * var(--px-to-vh));
+  border-radius: calc(6 * var(--px-to-vh));
 }
 
 .raven-tab > .slot > .number {
@@ -1209,9 +1209,9 @@ body > .background > .info-count {
   position: absolute;
   background: linear-gradient(0deg, rgba(255, 255, 255, 0.15) 0%, rgba(255, 255, 255, 0.15) 100%), rgba(18, 20, 43, 0.39);
   box-shadow: 0px 0px calc(8 * var(--px-to-vh)) rgba(0, 0, 0, 0.25);
-  border-top-left-radius: calc(12 * var(--px-to-vh));
+  border-top-left-radius: calc(9 * var(--px-to-vh));
   border-top-right-radius: calc(0 * var(--px-to-vh));
-  border-bottom-right-radius: calc(8 * var(--px-to-vh));
+  border-bottom-right-radius: calc(6 * var(--px-to-vh));
   border-bottom-left-radius: calc(0 * var(--px-to-vh));
   flex-direction: column;
   justify-content: center;
@@ -1242,7 +1242,7 @@ body > .background > .info-count {
   padding-right: calc(5 * var(--px-to-vh));
   height: calc(60 * var(--px-to-vh));
   background: rgba(11, 12, 26, 0.25);
-  border-radius: calc(12 * var(--px-to-vh));
+  border-radius: calc(9 * var(--px-to-vh));
   outline: calc(1 * var(--px-to-vh)) #2A2A32 solid;
   outline-offset: calc(-1 * var(--px-to-vh));
   justify-content: flex-start;
@@ -1257,7 +1257,7 @@ body > .background > .info-count {
   height: calc(20 * var(--px-to-vh));
   background: radial-gradient(ellipse 100.00% 100.00% at 50.00% 100.00%, rgba(10, 175, 251, 0.20) 0%, rgba(10, 175, 251, 0) 50%), rgba(10, 175, 251, 0.10), rgba(11, 12, 26, 0.90);
   box-shadow: 0px 0px calc(10 * var(--px-to-vh)) rgba(0, 0, 0, 0.50);
-  border-radius: calc(6 * var(--px-to-vh));
+  border-radius: calc(5 * var(--px-to-vh));
   justify-content: center;
   align-items: center;
   display: inline-flex;
@@ -1268,7 +1268,7 @@ body > .background > .info-count {
   height: calc(20 * var(--px-to-vh));
   background: linear-gradient(0deg, rgba(255, 255, 255, 0.08) 0%, rgba(255, 255, 255, 0.08) 100%), rgba(18, 20, 43, 0.90);
   box-shadow: 0px 0px calc(10 * var(--px-to-vh)) rgba(0, 0, 0, 0.50);
-  border-radius: calc(6 * var(--px-to-vh));
+  border-radius: calc(5 * var(--px-to-vh));
   justify-content: center;
   color: #fff;
   font-size: calc(12 * var(--px-to-vh));
@@ -1281,7 +1281,7 @@ body > .background > .info-count {
   height: calc(20 * var(--px-to-vh));
   background: radial-gradient(ellipse 100.00% 100.00% at 50.00% 100.00%, rgba(10, 175, 251, 0.20) 0%, rgba(10, 175, 251, 0) 50%), rgba(10, 175, 251, 0.10), rgba(11, 12, 26, 0.90);
   box-shadow: 0px 0px calc(10 * var(--px-to-vh)) rgba(0, 0, 0, 0.50);
-  border-radius: calc(6 * var(--px-to-vh));
+  border-radius: calc(5 * var(--px-to-vh));
   justify-content: center;
   align-items: center;
   display: inline-flex;
@@ -1297,7 +1297,7 @@ body > .background > .info-count {
   gap: calc(4 * var(--px-to-vh));
   background: rgba(11, 12, 26, 0.25);
   border: calc(1 * var(--px-to-vh)) solid #2A2A32;
-  border-radius: calc(12 * var(--px-to-vh));
+  border-radius: calc(9 * var(--px-to-vh));
   transition: 0.5s all;
 }
 
@@ -1315,7 +1315,7 @@ body > .background > .info-count {
   font-weight: 400;
   background: linear-gradient(0deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.08)), #12142B;
   box-shadow: 0px 0px calc(10 * var(--px-to-vh)) rgba(0, 0, 0, 0.5);
-  border-radius: calc(8 * var(--px-to-vh));
+  border-radius: calc(6 * var(--px-to-vh));
   font-family: "Noto Sans Thai";
   color: #fff;
   flex: none;
@@ -1346,7 +1346,7 @@ body > .background > .info-count {
   left: 50%;
   padding: calc(8 * var(--px-to-vh));
   background: rgba(11, 12, 26, 0.25);
-  border-radius: calc(20 * var(--px-to-vh));
+  border-radius: calc(14 * var(--px-to-vh));
   border: calc(1 * var(--px-to-vh)) #2A2A32 solid;
   justify-content: flex-start;
   align-items: center;
@@ -1360,7 +1360,7 @@ body > .background > .info-count {
   padding: calc(12 * var(--px-to-vh));
   background: rgba(18, 20, 43, 0.90);
   box-shadow: 0px 0px calc(10 * var(--px-to-vh)) rgba(0, 0, 0, 0.50);
-  border-radius: calc(16 * var(--px-to-vh));
+  border-radius: calc(12 * var(--px-to-vh));
   flex-direction: column;
   justify-content: flex-start;
   align-items: center;
@@ -1449,7 +1449,7 @@ body > .background > .info-count {
 #input-menu-frame > .input-menu > .amount-input > .input-amout {
   flex: 1 1 0;
   padding: calc(4 * var(--px-to-vh));
-  border-radius: calc(6 * var(--px-to-vh));
+  border-radius: calc(5 * var(--px-to-vh));
   border: calc(1 * var(--px-to-vh)) #2A2A32 solid;
   justify-content: flex-start;
   align-items: center;
@@ -1463,7 +1463,7 @@ body > .background > .info-count {
   padding-right: calc(8 * var(--px-to-vh));
   background: radial-gradient(circle,#0aaffb33 0%, #0aaffb1c 30%, #0aaffb1a 65%, #0aaffb33 100%);
   box-shadow: 0px 0px calc(10 * var(--px-to-vh)) rgba(0, 0, 0, 0.50);
-  border-radius: calc(6 * var(--px-to-vh));
+  border-radius: calc(5 * var(--px-to-vh));
   justify-content: center;
   align-items: center;
   display: flex;
@@ -1496,7 +1496,7 @@ body > .background > .info-count {
 #input-menu-frame > .input-menu > .amount-input > .input-amout > .box-amout {
   flex: 1 1 0;
   height: calc(24 * var(--px-to-vh));
-  border-radius: calc(4 * var(--px-to-vh));
+  border-radius: calc(3 * var(--px-to-vh));
   justify-content: center;
   align-items: center;
   gap: calc(7 * var(--px-to-vh));
@@ -1520,7 +1520,7 @@ body > .background > .info-count {
 #input-menu-frame.drop > .input-menu > .amount-input > .input-id {
   width: calc(64 * var(--px-to-vh));
   padding: calc(4 * var(--px-to-vh));
-  border-radius: calc(6 * var(--px-to-vh));
+  border-radius: calc(5 * var(--px-to-vh));
   border: calc(1 * var(--px-to-vh)) #2A2A32 solid;
   justify-content: flex-start;
   align-items: center;
@@ -1531,7 +1531,7 @@ body > .background > .info-count {
 #input-menu-frame.give > .input-menu > .amount-input > .input-id {
   width: calc(64 * var(--px-to-vh));
   padding: calc(4 * var(--px-to-vh));
-  border-radius: calc(6 * var(--px-to-vh));
+  border-radius: calc(5 * var(--px-to-vh));
   border: calc(1 * var(--px-to-vh)) #2A2A32 solid;
   justify-content: flex-start;
   align-items: center;
@@ -1546,7 +1546,7 @@ body > .background > .info-count {
 #input-menu-frame > .input-menu > .amount-input > .input-id > .box-id {
   flex: 1 1 0;
   height: calc(24 * var(--px-to-vh));
-  border-radius: calc(4 * var(--px-to-vh));
+  border-radius: calc(3 * var(--px-to-vh));
   justify-content: center;
   align-items: center;
   gap: calc(8 * var(--px-to-vh));
@@ -1604,7 +1604,7 @@ input[type="number"] {
   outline: calc(1 * var(--px-to-vh)) #2A2A32 solid;
   outline-offset: calc(-1 * var(--px-to-vh));
   padding: calc(5 * var(--px-to-vh));
-  border-radius: calc(6 * var(--px-to-vh));
+  border-radius: calc(5 * var(--px-to-vh));
 
 }
 
@@ -1615,7 +1615,7 @@ input[type="number"] {
   padding-right: calc(10 * var(--px-to-vh));
   background: radial-gradient(ellipse 100.00% 100.00% at 50.00% 100.00%, rgba(10, 175, 251, 0.384) 0%, rgba(10, 175, 251, 0) 50%), rgba(10, 175, 251, 0.384), rgba(18, 20, 43, 0.90);
   box-shadow: 0px 0px calc(10 * var(--px-to-vh)) rgba(0, 0, 0, 0.50);
-  border-radius: calc(8 * var(--px-to-vh));
+  border-radius: calc(6 * var(--px-to-vh));
   justify-content: center;
   align-items: center;
   display: flex;
@@ -1686,7 +1686,7 @@ input[type="number"] {
   height: calc(122 * var(--px-to-vh));
   background: rgba(18, 20, 43, 0.25);
   border: calc(1 * var(--px-to-vh)) solid #2A2A32;
-  border-radius: calc(20 * var(--px-to-vh));
+  border-radius: calc(14 * var(--px-to-vh));
   opacity: 0;
   transition: opacity .2s ease;
   pointer-events: none;
@@ -1708,7 +1708,7 @@ input[type="number"] {
   height: calc(122 * var(--px-to-vh));
   background: rgba(11, 12, 26, 0.6);
   box-shadow: 0px 0px calc(10 * var(--px-to-vh)) rgba(0, 0, 0, 0.5);
-  border-radius: calc(16 * var(--px-to-vh));
+  border-radius: calc(12 * var(--px-to-vh));
 
   flex: none;
   order: 0;
@@ -1721,7 +1721,7 @@ input[type="number"] {
   padding: calc(5 * var(--px-to-vh));
   position: relative;
   background: rgba(11, 12, 26, 0.25);
-  border-radius: calc(12 * var(--px-to-vh));
+  border-radius: calc(9 * var(--px-to-vh));
   outline: calc(1 * var(--px-to-vh)) #2A2A32 solid;
   outline-offset: calc(-1 * var(--px-to-vh));
   display: flex;

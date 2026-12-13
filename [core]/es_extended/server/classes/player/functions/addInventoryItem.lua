@@ -1,4 +1,4 @@
-return function(self, itemName, count)
+return function(self, itemName, count, reason)
     local item = ESX.Items[itemName]
     count = Core.ToCount(count)
 
@@ -27,6 +27,7 @@ return function(self, itemName, count)
     self.weight = self.weight + item.weight * count
 
     Core.MarkPlayerDirty(self.source)
+    Core.Ledger(self, "item", itemName, count, owned.count, type(reason) == "string" and reason or nil)
     TriggerEvent("esx:onAddInventoryItem", self.source, itemName, owned.count)
     Core.QueueInventorySync(self, itemName, owned.count)
 

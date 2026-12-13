@@ -174,7 +174,7 @@
     display: flex;
     flex-direction: column;
     gap: calc(12 * var(--px-to-vh));
-    border-radius: calc(16 * var(--px-to-vh));
+    border-radius: calc(12 * var(--px-to-vh));
     border: calc(1 * var(--px-to-vh)) solid rgba(255, 255, 255, 0.08);
     background:
       linear-gradient(180deg, rgba(255, 255, 255, 0.05) 0%, rgba(255, 255, 255, 0.01) 100%),
@@ -195,7 +195,7 @@
     width: calc(84 * var(--px-to-vh));
     height: calc(48 * var(--px-to-vh));
     object-fit: contain;
-    border-radius: calc(8 * var(--px-to-vh));
+    border-radius: calc(6 * var(--px-to-vh));
     background: radial-gradient(60% 60% at 50% 55%, rgba(10, 175, 251, 0.18), rgba(10, 175, 251, 0));
   }
   .title {
@@ -259,7 +259,7 @@
   .field input {
     height: calc(28 * var(--px-to-vh));
     padding: 0 calc(10 * var(--px-to-vh));
-    border-radius: calc(8 * var(--px-to-vh));
+    border-radius: calc(6 * var(--px-to-vh));
     border: calc(1 * var(--px-to-vh)) solid rgba(255, 255, 255, 0.08);
     background: rgba(255, 255, 255, 0.05);
     color: #fff;
@@ -280,7 +280,7 @@
     flex-direction: column;
     gap: calc(4 * var(--px-to-vh));
     padding: calc(8 * var(--px-to-vh)) calc(10 * var(--px-to-vh));
-    border-radius: calc(8 * var(--px-to-vh));
+    border-radius: calc(6 * var(--px-to-vh));
     background: rgba(10, 175, 251, 0.06);
     font-size: calc(9 * var(--px-to-vh));
   }
@@ -308,7 +308,7 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    border-radius: calc(8 * var(--px-to-vh));
+    border-radius: calc(6 * var(--px-to-vh));
     background: linear-gradient(180deg, #23bbff 0%, #0aaffb 100%);
     box-shadow: 0 calc(6 * var(--px-to-vh)) calc(16 * var(--px-to-vh)) rgba(10, 175, 251, 0.3);
     color: #06131f;
@@ -331,7 +331,7 @@
     flex-direction: column;
     gap: calc(3 * var(--px-to-vh));
     padding: calc(7 * var(--px-to-vh)) calc(9 * var(--px-to-vh));
-    border-radius: calc(8 * var(--px-to-vh));
+    border-radius: calc(6 * var(--px-to-vh));
     background: rgba(255, 255, 255, 0.04);
   }
   .cell span {
@@ -390,7 +390,7 @@
     align-items: center;
     gap: calc(8 * var(--px-to-vh));
     padding: calc(6 * var(--px-to-vh)) calc(9 * var(--px-to-vh));
-    border-radius: calc(8 * var(--px-to-vh));
+    border-radius: calc(6 * var(--px-to-vh));
     background: rgba(255, 255, 255, 0.03);
     border: calc(1 * var(--px-to-vh)) solid transparent;
   }
@@ -426,7 +426,7 @@
   }
   .tag {
     padding: calc(2 * var(--px-to-vh)) calc(5 * var(--px-to-vh));
-    border-radius: calc(4 * var(--px-to-vh));
+    border-radius: calc(3 * var(--px-to-vh));
     background: rgba(255, 255, 255, 0.08);
     font-size: calc(8 * var(--px-to-vh));
   }

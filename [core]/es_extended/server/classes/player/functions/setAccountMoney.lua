@@ -21,9 +21,11 @@ return function(self, accountName, money, reason)
     end
 
     balance = account.round and ESX.Math.Round(balance) or balance
+    local before = self.accounts[account.index].money
     self.accounts[account.index].money = balance
 
     Core.MarkPlayerDirty(self.source)
+    Core.Ledger(self, "account", account.name, balance - before, balance, reason)
     self.triggerEvent("esx:setAccountMoney", account)
     TriggerEvent("esx:setAccountMoney", self.source, accountName, balance, reason)
 

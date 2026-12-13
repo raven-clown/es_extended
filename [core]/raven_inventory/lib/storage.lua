@@ -488,6 +488,24 @@ local function fits(self, data, rules, name, amount)
     return true
 end
 
+local function held(data, kind, name)
+    if kind == "weapon" then
+        return #(data.weapons[name] or {})
+    end
+    return data[kind][name] or 0
+end
+
+function Store:ledger(id, kind, name, delta, after)
+    pcall(exports.es_extended.ledgerHolder, exports.es_extended, {
+        holder = ("%s:%s"):format(self.tbl, id),
+        origin = GetInvokingResource() or GetCurrentResourceName(),
+        kind = kind,
+        name = name,
+        delta = delta,
+        after = after,
+    })
+end
+
 function Store:add(id, kind, name, amount, extra)
     local data = self:load(id)
     if not data then
@@ -508,6 +526,7 @@ function Store:add(id, kind, name, amount, extra)
         return false
     end
     self:markDirty(id)
+    self:ledger(id, kind, name, amount, held(data, kind, name))
     return true
 end
 
@@ -539,6 +558,7 @@ function Store:remove(id, kind, name, amount)
         return false
     end
     self:markDirty(id)
+    self:ledger(id, kind, name, -amount, held(data, kind, name))
     return true
 end
 
@@ -553,7 +573,7 @@ RavenStorage.MOVE_FIELDS = {
     "hasWeapon", "addWeapon", "setWeaponTint", "addWeaponComponent",
 }
 
-function Store:move(xPlayer, id, act, kind, name, amount, rules, reason)
+local function move(self, xPlayer, id, act, kind, name, amount, rules, reason)
     if act ~= "put" and act ~= "take" then
         return false
     end
@@ -587,6 +607,7 @@ function Store:move(xPlayer, id, act, kind, name, amount, rules, reason)
         return false
     end
     reason = reason or "Storage"
+    pcall(exports.es_extended.ledgerContext, exports.es_extended, { place = ("%s:%s"):format(self.tbl, id), reason = act })
 
     if kind == "items" then
         if not ESX.Items[name] then
@@ -676,6 +697,15 @@ function Store:move(xPlayer, id, act, kind, name, amount, rules, reason)
     return true, nil, amount
 end
 
+function Store:move(...)
+    local ok, done, why, amount = pcall(move, self, ...)
+    pcall(exports.es_extended.ledgerContext, exports.es_extended, {})
+    if not ok then
+        error(done, 0)
+    end
+    return done, why, amount
+end
+
 function Store:capacityText(id, rules)
     if not rules.capacity or rules.capacity <= 0 then
         return nil
@@ -696,13 +726,35 @@ function Store:wipe(id)
     if not data then
         return false
     end
+    for name, count in pairs(data.items) do
+        self:ledger(id, "items", name, -count, 0)
+    end
+    for name, money in pairs(data.accounts) do
+        self:ledger(id, "accounts", name, -money, 0)
+    end
+    for name, list in pairs(data.weapons) do
+        self:ledger(id, "weapon", name, -#list, 0)
+    end
     data.items, data.accounts, data.weapons = {}, {}, {}
     self:markDirty(id)
 end
 
 function Store:rename(oldId, newId)
     self:flush()
+    local data = self:load(oldId)
     self.cache[oldId] = nil
     self.cache[newId] = nil
-    return MySQL.update.await(("UPDATE `%s` SET `%s` = ? WHERE `%s` = ?"):format(self.tbl, self.key, self.key), { newId, oldId })
+    local changed = MySQL.update.await(("UPDATE `%s` SET `%s` = ? WHERE `%s` = ?"):format(self.tbl, self.key, self.key), { newId, oldId })
+    if data and changed and changed > 0 then
+        for kind, list in pairs({ items = data.items, accounts = data.accounts, weapon = data.weapons }) do
+            for name, value in pairs(list) do
+                local count = kind == "weapon" and #value or value
+                if count > 0 then
+                    self:ledger(oldId, kind, name, -count, 0)
+                    self:ledger(newId, kind, name, count, count)
+                end
+            end
+        end
+    end
+    return changed
 end

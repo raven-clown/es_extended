@@ -74,23 +74,24 @@ local function putBack(plate, left)
         print(("^1[raven_garage] could not put back trunk items of %s: %s^7"):format(plate, json.encode(lost)))
         log("Expired trunk lost", ("%s: %s"):format(plate, json.encode(lost)))
     end
+    return #lost
 end
 
 local function toVault(row)
     if not started("raven_vault") or not started("raven_trunk") then
-        return false
+        return 0, 0
     end
     local okId, id = pcall(exports.raven_vault.personalId, exports.raven_vault, row.owner, "personal")
     if not okId or type(id) ~= "string" then
-        return false
+        return 0, 0
     end
     local okVault, vault = pcall(exports.raven_vault.getVault, exports.raven_vault, id)
     if not okVault or type(vault) ~= "table" then
-        return false
+        return 0, 0
     end
     local contents = exports.raven_trunk:takeAll(row.plate)
     if not contents then
-        return false
+        return 0, 0
     end
     local okRoute, left = pcall(Route.route, contents, function(kind, name, amount, extra)
         local ok, done = pcall(function()
@@ -105,12 +106,12 @@ local function toVault(row)
         print(("^1[raven_garage] routing trunk of %s failed: %s^7"):format(row.plate, tostring(left)))
         left = contents
     end
-    putBack(row.plate, left)
+    local lost = putBack(row.plate, left)
     local moved = Route.count(contents) - Route.count(left)
     if moved > 0 then
         log("Expired trunk", ("%s: %d entries moved to vault %s"):format(row.plate, moved, id))
     end
-    return moved > 0
+    return moved, lost
 end
 
 local function delete(row, reason)
@@ -121,7 +122,7 @@ local function delete(row, reason)
         end
     end
     local owner = row.owner
-    Vehicles.remove(row.plate)
+    Vehicles.remove(row.plate, { reason = "expired", detail = Config.ExpiredTrunk == "delete" and "trunk=wiped" or nil })
     message(owner, reason:format(title(row), row.plate), "error")
     TriggerEvent("raven_garage:expired", row.plate, owner)
     log("Expired", ("%s owned by %s was removed"):format(row.plate, tostring(owner)))
@@ -149,8 +150,22 @@ function Expiry.expire(plate)
             Vehicles.forget(row.plate)
         end
 
-        if first and Config.ExpiredTrunk == "vault" and toVault(row) then
-            message(row.owner, L.shell_vault:format(title(row)), "success")
+        local moved, lost = 0, 0
+        if first and Config.ExpiredTrunk == "vault" then
+            moved, lost = toVault(row)
+            if moved > 0 then
+                message(row.owner, L.shell_vault:format(title(row)), "success")
+            end
+        end
+        if first and History.once("expired|" .. row.plate .. "|" .. tostring(row.expires)) then
+            local detail = History.place(row.pound and ("pound " .. row.pound) or row.parking or Config.DefaultGarage, nil, nil)
+            if moved > 0 then
+                detail = detail .. ";vault=" .. moved
+            end
+            if lost > 0 then
+                detail = detail .. ";lost=" .. lost
+            end
+            History.add(row, "expired", { reason = "time", detail = detail, prev = row.expires and tostring(row.expires) or nil })
         end
         if (Config.ExpiredTrunk == "delete" and trunkState() ~= "down") or trunkEmpty(row.plate) then
             return delete(row, first and L.vehicle_expired or L.shell_cleared)

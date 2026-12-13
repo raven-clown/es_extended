@@ -33,9 +33,36 @@ local function notify(playerId, text, kind)
     TriggerClientEvent("esx:showNotification", playerId, text, kind or "error")
 end
 
-local function log(title, message)
-    pcall(ESX.DiscordLog, Config.LogName, title, "default", message)
+local function log(title, message, actor)
+    pcall(ESX.DiscordLog, Config.LogName, title, "default", message, actor)
 end
+
+local refusedAt = {}
+
+local function noteRefused(row, playerId, xPlayer, why, tried)
+    local key = row.plate .. "|" .. why
+    local t = GetGameTimer()
+    if (refusedAt[key] or 0) > t then
+        return
+    end
+    refusedAt[key] = t + 60000
+    History.add(row, "refused", {
+        by = playerId, other = xPlayer and xPlayer.identifier or nil, reason = why,
+        prev = math.tointeger(tried) and tostring(math.tointeger(tried) & 0xFFFFFFFF) or nil,
+    })
+end
+
+CreateThread(function()
+    while true do
+        Wait(300000)
+        local t = GetGameTimer()
+        for k, v in pairs(refusedAt) do
+            if v <= t then
+                refusedAt[k] = nil
+            end
+        end
+    end
+end)
 
 local function gradeOk(xPlayer, jobs)
     if not jobs then
@@ -328,7 +355,7 @@ local function freeSpot(spawns)
     return nil
 end
 
-local function spawnFor(playerId, xPlayer, row, spawns, kind, price, reason, spot)
+local function spawnFor(playerId, xPlayer, row, spawns, kind, price, reason, spot, place)
     spot = spot or freeSpot(spawns)
     if not spot then
         notify(playerId, L.blocked)
@@ -359,6 +386,20 @@ local function spawnFor(playerId, xPlayer, row, spawns, kind, price, reason, spo
     row.props.vtype = GetVehicleType(entity)
     row.props.issued = true
     Vehicles.save(row, { "stored", "pound", "props" })
+    local spawnedModel = GetEntityModel(entity)
+    if not Vehicles.sameModel(spawnedModel, row.props.model) then
+        noteRefused(row, playerId, xPlayer, "spawn_model", spawnedModel)
+    end
+    local renter = row.renter == xPlayer.identifier and row.renter or nil
+    local where = History.place(place, row.props, spot.xyz)
+    if wasPound then
+        History.add(row, "release", { prev = wasPound, by = playerId, other = renter, price = price, reason = kind, detail = where })
+    else
+        History.add(row, "out", {
+            by = playerId, other = renter, price = price, reason = kind, detail = where,
+            prev = row.parking ~= place and row.parking or nil,
+        })
+    end
 
     if GetResourceState("raven_trunk") == "started" and exports.raven_trunk:getLink(playerId) == row.plate then
         exports.raven_trunk:unlink(playerId)
@@ -408,9 +449,11 @@ function garageActions.spawn(playerId, xPlayer, s, row, opts)
         end
         price = (price or 0) + opts.transfer
     end
-    if spawnFor(playerId, xPlayer, row, s.def.spawns, "garage", price, "Garage " .. s.def.name) then
+    local from = row.parking
+    if spawnFor(playerId, xPlayer, row, s.def.spawns, "garage", price, "Garage " .. s.def.name, nil, s.def.name) then
         close(playerId, true)
-        log("Garage spawn", ("%s [%d] took %s out of %s"):format(xPlayer.getName(), playerId, row.plate, s.def.name))
+        log("Garage spawn", ("%s [%d] took %s out of %s%s"):format(xPlayer.getName(), playerId, row.plate, s.def.name,
+            from ~= s.def.name and (" (parked in " .. tostring(from) .. ")") or ""), playerId)
     end
 end
 
@@ -453,6 +496,7 @@ function garageActions.rename(playerId, xPlayer, s, row, opts, value)
         refund(xPlayer, opts.rename, "Refund: garage rename")
         return notify(playerId, L.spawn_failed)
     end
+    History.add(row, "name", { prev = before, by = playerId, price = opts.rename })
     notify(playerId, L.renamed, "success")
 end
 
@@ -535,12 +579,12 @@ local function retrieve(playerId, xPlayer, s, row, opts, withRepair)
         repairProps(row.props)
     end
 
-    if spawnFor(playerId, xPlayer, row, s.def.spawns, "pound", price, "Pound " .. s.def.name, spot) then
+    if spawnFor(playerId, xPlayer, row, s.def.spawns, "pound", price, "Pound " .. s.def.name, spot, s.def.name) then
         if withRepair then
             Vehicles.save(row, { "props" })
         end
         close(playerId, true)
-        log("Pound", ("%s [%d] collected %s from %s for $%d%s"):format(xPlayer.getName(), playerId, row.plate, s.def.name, price, withRepair and " with repair" or ""))
+        log("Pound", ("%s [%d] collected %s from %s for $%d%s"):format(xPlayer.getName(), playerId, row.plate, s.def.name, price, withRepair and " with repair" or ""), playerId)
     elseif before then
         row.props = json.decode(before)
     end
@@ -581,9 +625,13 @@ local function sendTo(playerId, xPlayer, s, row, opts, value)
         return notify(playerId, L.spawn_failed)
     end
     Vehicles.despawn(row.plate)
+    History.add(row, "pound_send", {
+        by = playerId, other = row.renter == xPlayer.identifier and row.renter or nil, price = price,
+        prev = was[3] or s.def.name, detail = History.place(target.name, row.props, nil),
+    })
 
     notify(playerId, L.sent:format(target.label), "success")
-    log("Pound send", ("%s [%d] sent %s from %s to %s for $%d"):format(xPlayer.getName(), playerId, row.plate, s.def.name, target.name, price))
+    log("Pound send", ("%s [%d] sent %s from %s to %s for $%d"):format(xPlayer.getName(), playerId, row.plate, s.def.name, target.name, price), playerId)
 end
 
 local poundActions = {
@@ -757,21 +805,27 @@ RegisterNetEvent("raven_garage:store", function(index, netId, condition)
         return notify(playerId, L.in_pound)
     end
     if row.stored then
-        log("Garage copy", ("%s [%d] tried to store %s while it is already parked"):format(xPlayer.getName(), playerId, plate))
+        log("Garage copy", ("%s [%d] tried to store %s while it is already parked"):format(xPlayer.getName(), playerId, plate), playerId)
+        noteRefused(row, playerId, xPlayer, "parked", GetEntityModel(entity))
         return notify(playerId, L.not_owner)
     end
     if not Vehicles.isIssued(entity, plate) then
         if Vehicles.copyInWorld(plate, entity) then
-            log("Garage copy", ("%s [%d] tried to store a second copy of %s"):format(xPlayer.getName(), playerId, plate))
+            log("Garage copy", ("%s [%d] tried to store a second copy of %s"):format(xPlayer.getName(), playerId, plate), playerId)
+            noteRefused(row, playerId, xPlayer, "copy", GetEntityModel(entity))
             return notify(playerId, L.not_owner)
         end
         if row.props.issued then
-            log("Garage copy", ("%s [%d] tried to store %s with a vehicle the garage did not spawn"):format(xPlayer.getName(), playerId, plate))
+            log("Garage copy", ("%s [%d] tried to store %s with a vehicle the garage did not spawn"):format(xPlayer.getName(), playerId, plate), playerId)
+            if not (Watch and Watch.preexisting(entity)) then
+                noteRefused(row, playerId, xPlayer, "not_issued", GetEntityModel(entity))
+            end
             return notify(playerId, L.use_pound)
         end
     end
     if not Vehicles.sameModel(GetEntityModel(entity), row.props.model) then
-        log("Garage model mismatch", ("%s [%d] tried to store %s with a different model"):format(xPlayer.getName(), playerId, plate))
+        log("Garage model mismatch", ("%s [%d] tried to store %s with a different model"):format(xPlayer.getName(), playerId, plate), playerId)
+        noteRefused(row, playerId, xPlayer, "model", GetEntityModel(entity))
         return notify(playerId, L.not_owner)
     end
 
@@ -801,6 +855,11 @@ RegisterNetEvent("raven_garage:store", function(index, netId, condition)
         return notify(playerId, L.spawn_failed)
     end
 
+    History.add(row, "in", {
+        by = playerId, other = role == "renter" and xPlayer.identifier or nil, reason = def.auto and "auto" or "store",
+        detail = History.place(def.garage, p, GetEntityCoords(entity)),
+        prev = wasParking ~= def.garage and wasParking or nil,
+    })
     leave()
     Vehicles.despawn(plate)
 
@@ -810,7 +869,7 @@ RegisterNetEvent("raven_garage:store", function(index, netId, condition)
 
     notify(playerId, L.stored, "success")
     Config.Hooks.OnStored(playerId, plate, def.garage)
-    log("Garage store", ("%s [%d] stored %s in %s"):format(xPlayer.getName(), playerId, plate, def.garage))
+    log("Garage store", ("%s [%d] stored %s in %s"):format(xPlayer.getName(), playerId, plate, def.garage), playerId)
 end)
 
 RegisterNetEvent("raven_garage:impound", function(netId)
@@ -843,11 +902,13 @@ RegisterNetEvent("raven_garage:impound", function(netId)
     end
     local copy = row and (row.stored or Expiry.isShell(row) or (row.props.issued and not Vehicles.isIssued(entity, plate)))
     if copy then
-        log("Impound copy", ("%s [%d] impounded a copy of %s, the owner's car was left alone"):format(xPlayer.getName(), playerId, plate))
+        log("Impound copy", ("%s [%d] impounded a copy of %s, the owner's car was left alone"):format(xPlayer.getName(), playerId, plate), playerId)
     elseif row then
         busy[row.plate] = true
         row.stored, row.pound = false, cfg.reason
-        Vehicles.save(row, { "stored", "pound" })
+        if Vehicles.save(row, { "stored", "pound" }) then
+            History.add(row, "impound", { by = playerId, reason = cfg.reason })
+        end
         busy[row.plate] = nil
     end
 
@@ -857,7 +918,7 @@ RegisterNetEvent("raven_garage:impound", function(netId)
     end
 
     notify(playerId, L.impounded, "success")
-    log("Impound", ("%s [%d] impounded %s"):format(xPlayer.getName(), playerId, plate or "?"))
+    log("Impound", ("%s [%d] impounded %s"):format(xPlayer.getName(), playerId, plate or "?"), playerId)
 end)
 
 AddEventHandler("playerDropped", function()
