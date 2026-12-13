@@ -197,7 +197,7 @@ A.open = { perm = "panel", run = function(ctx)
         jobs = c.jobs,
         reasons = Config.Reasons,
         maxDays = Config.Bans.MaxDays,
-        limits = { items = L.Items, money = L.Money, ammo = L.Ammo, players = L.Players, vehicles = L.Vehicles, days = L.VehicleDays, radius = L.Radius },
+        limits = { items = L.Items, money = L.Money, ammo = L.Ammo, players = L.Players, vehicles = L.Vehicles, days = L.VehicleDays, radius = L.Radius, sweep = L.SweepRadius or 300 },
         dimensions = Core.dimensions(),
         myBucket = Core.bucketOf(ctx.src),
         boxes = { vault = GetResourceState("raven_vault") == "started", trunk = GetResourceState("raven_trunk") == "started", garage = GetResourceState("raven_garage") == "started" },
@@ -206,7 +206,9 @@ A.open = { perm = "panel", run = function(ctx)
         tools = AdminSelf.active(ctx.src),
         noclipKey = Config.NoClipKey,
         announceSeconds = Config.AnnounceSeconds,
-        counts = { online = Players.count(), staff = Staff.count() },
+        duty = AdminDuty.since(ctx.license),
+        now = os.time(),
+        counts = { online = Players.count(), staff = Staff.count(), reports = Staff.can(ctx.role, "reports") and AdminReports.openCount() or 0 },
     }
 end }
 
@@ -393,4 +395,68 @@ A.staff = { perm = "staff.manage", run = function(ctx, p)
     end
     Core.log(ctx, "staff", "Staff role", ("%s -> %s"):format(previous or "none", role or "none"), online(license) or license)
     return { ok = true }
+end }
+
+local LINK_KINDS <const> = { "license2", "steam", "discord", "fivem", "xbl", "live" }
+
+A.history = { perm = "players.history", run = function(ctx, p)
+    local license = Input.license(p.license)
+    if not license then
+        return fail("bad")
+    end
+    local me = Store.single("SELECT * FROM `raven_admin_players` WHERE `license` = ?", { license })
+    if not me then
+        return fail("missing")
+    end
+    if not online(license) and not Staff.can(ctx.role, "players.offline") then
+        return fail("denied")
+    end
+    local withIp = Staff.can(ctx.role, "ip")
+    local ors, params = {}, { license }
+    for _, kind in ipairs(LINK_KINDS) do
+        if me[kind] then
+            ors[#ors + 1] = ("`%s` = ?"):format(kind)
+            params[#params + 1] = me[kind]
+        end
+    end
+    if withIp and me.ip then
+        ors[#ors + 1] = "`ip` = ?"
+        params[#params + 1] = me.ip
+    end
+    local peers = {}
+    if #ors > 0 then
+        peers = Store.query("SELECT `license`, `name`, `license2`, `steam`, `discord`, `fivem`, `xbl`, `live`, `ip`, `last_seen` FROM `raven_admin_players` WHERE `license` <> ? AND (" .. table.concat(ors, " OR ") .. ") LIMIT 50", params) or {}
+    end
+    local hw = Store.query([[
+        SELECT o.`license`, COUNT(*) AS `n` FROM `raven_admin_tokens` m
+        JOIN `raven_admin_tokens` o ON o.`token` = m.`token` AND o.`license` <> m.`license`
+        WHERE m.`license` = ? GROUP BY o.`license` ORDER BY `n` DESC LIMIT 50
+    ]], { license }) or {}
+    local names = {}
+    local missing = {}
+    for _, row in ipairs(hw) do
+        missing[#missing + 1] = row.license
+    end
+    if #missing > 0 then
+        for _, row in ipairs(Store.query("SELECT `license`, `name`, `last_seen` FROM `raven_admin_players` WHERE `license` IN (?)", { missing }) or {}) do
+            names[row.license] = row
+        end
+    end
+    local links = AdminLinks.collect(me, peers, hw, names, withIp)
+    if #links > 0 then
+        local list, index = {}, {}
+        for i, l in ipairs(links) do
+            list[i] = l.license
+            index[l.license] = l
+        end
+        local now = os.time()
+        for _, row in ipairs(Store.query("SELECT DISTINCT `license` FROM `raven_admin_bans` WHERE `license` IN (?) AND `revoked_at` IS NULL AND (`expires_at` IS NULL OR `expires_at` > ?)", { list, now }) or {}) do
+            index[row.license].banned = true
+        end
+        for _, l in ipairs(links) do
+            l.online = online(l.license)
+        end
+    end
+    local rows = Store.query("SELECT `kind`, `name`, `first_seen`, `last_seen` FROM `raven_admin_names` WHERE `license` = ? ORDER BY `last_seen` DESC LIMIT 60", { license }) or {}
+    return { ok = true, names = AdminLinks.names(rows), links = links }
 end }

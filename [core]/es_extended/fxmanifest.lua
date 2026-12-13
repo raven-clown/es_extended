@@ -3,7 +3,7 @@ fx_version 'cerulean'
 game 'gta5'
 description 'es_extended, a framework core based on ESX Legacy'
 lua54 'yes'
-version '2.6.0'
+version '2.7.0'
 
 shared_scripts {
     'locale.lua',
@@ -56,6 +56,9 @@ server_scripts {
     'server/modules/duty.lua',
     'server/modules/paycheck.lua',
     'server/modules/anticheat.lua',
+    'server/modules/combat.lua',
+    'server/modules/honeypot.lua',
+    'server/modules/farm.lua',
 }
 
 client_scripts {

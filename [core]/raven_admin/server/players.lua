@@ -49,7 +49,19 @@ function Players.char(src)
     return p and p.char or nil
 end
 
+local function seen(license, kind, name, now)
+    name = AdminInput.text(name, 1, 64)
+    if not name then
+        return
+    end
+    AdminStore.query([[
+        INSERT INTO `raven_admin_names` (`license`, `kind`, `name`, `first_seen`, `last_seen`) VALUES (?, ?, ?, ?, ?)
+        ON DUPLICATE KEY UPDATE `last_seen` = VALUES(`last_seen`)
+    ]], { license, kind, name, now, now })
+end
+
 local function save(src, ids, tokens, name, now)
+    seen(ids.license, "name", name, now)
     AdminStore.query([[
         INSERT INTO `raven_admin_players` (`license`, `name`, `license2`, `steam`, `discord`, `fivem`, `xbl`, `live`, `ip`, `first_seen`, `last_seen`)
         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
@@ -77,7 +89,7 @@ function Players.remember(src)
     if not ids.license then
         return
     end
-    local name = (GetPlayerName(src) or "?"):sub(1, 64)
+    local name = AdminInput.text(GetPlayerName(src), 1, 64) or "?"
     local now = os.time()
     local online = math.floor(tonumber(GetPlayerTimeOnline(tostring(src))) or 0)
     local joined = now - math.max(0, online)
@@ -112,7 +124,8 @@ function Players.loaded(src, xPlayer)
     AdminStore.query([[
         INSERT INTO `raven_admin_chars` (`identifier`, `license`, `char_name`, `last_seen`) VALUES (?, ?, ?, ?)
         ON DUPLICATE KEY UPDATE `license` = VALUES(`license`), `char_name` = VALUES(`char_name`), `last_seen` = VALUES(`last_seen`)
-    ]], { xPlayer.identifier, p.license, name and tostring(name):sub(1, 64) or nil, os.time() })
+    ]], { xPlayer.identifier, p.license, name and AdminInput.text(tostring(name), 1, 64) or nil, os.time() })
+    seen(p.license, "char", name and tostring(name) or nil, os.time())
 end
 
 function Players.identifier(src)

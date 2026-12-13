@@ -1,0 +1,39 @@
+Config = Config or {}
+
+--@ Every wearable item, filled by the files in config/items
+Config.Items = Config.Items or {}
+
+--@ Old r5x_fashions config files write to Config.LIST and drop into config/items unchanged
+Config.LIST = Config.Items
+
+--@ Most items worn at once
+Config.MaxWorn = 6
+
+--@ Props are made only for players within this many meters
+Config.Distance = 60.0
+
+--@ Extra meters before props of a player walking away are removed, so they do not flicker at the edge
+Config.Margin = 10.0
+
+--@ How often the client checks distance, ped changes and lost props (ms)
+Config.ScanInterval = 1000
+
+--@ How long the client waits for models to load before giving up on them (ms)
+Config.LoadTimeout = 5000
+
+--@ Shortest time between two fashion item uses of one player (ms)
+Config.UseCooldown = 750
+
+--@ State bag key, keep it short, it is sent with every player
+Config.StateKey = "fsh"
+
+--@ Character metadata key where worn items are remembered
+Config.MetaKey = "fashions"
+
+--@ Commands for players. Leave a name empty to disable it
+--@ hide: hide or show what you wear for everyone, without taking it off
+--@ clear: take everything off
+Config.Commands = {
+    hide = "hidefashion",
+    clear = "clearfashion",
+}
