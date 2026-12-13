@@ -2,6 +2,21 @@
 
 All notable changes to this core. Versions follow [semantic versioning](https://semver.org).
 
+## [2.7.0] - 2026-12-13
+
+### Added
+- Anti-cheat checks `fastMelee` (more melee hits in a short time than a person can land) and `meleeReach` (melee hits from further than a punch reaches, as with a big head or a stretched hitbox). Both read the game's damage events on the server, count only melee weapons, allow for the speed of both peds, and only log until `Block` is set.
+- `clearTasksPlayer`: soft task clears aimed at another player's ped are logged with the target, and blocked only with `ClearTasks.Block`. Immediate clears stay under `clearTasks` and `BlockClearTasks`, and their detail now names the target player.
+- Honeypot net events (`Config.AntiCheat.Honeypot`). Old money exploit events that no installed resource uses flag whoever sends them. A name is never armed while a resource of that name is installed. `exports.es_extended:addHoneypot(name)` adds more.
+- Farm timing API: `registerFarm`, `startFarm`, `claimFarm`, `cancelFarm`, `getFarmRemaining`. The server starts the clock, refuses a claim that comes early, from away from the farm spot, from another dimension or without a start, and can flag `farmEarly`, `farmFar` and `farmUnstarted`.
+- `server.cfg.example`, the readme and the anti-cheat manual explain `sv_pureLevel 1` or `2` with `sv_enforceGameBuild` against modified game files.
+
+### Changed
+- The `clearPedTasksEvent` handler moved from `anticheat.lua` to `combat.lua`.
+- Farm rounds belong to the resource that started them: `OneAtATime` and `cancelFarm` without a name only touch that resource's rounds, a running resource keeps its farm names, and a stopped resource leaves no rounds behind. Repeat claims and claims right after a restart are refused without a `farmUnstarted` flag, and farm flags respect `Config.AntiCheat.Enabled`.
+- `addHoneypot` refuses `esx:` and `es_extended:` names.
+- `Config.AntiCheat.Actions` lists the raven_guard reasons as `'log'`, so its client reports never kick even when `Action` is `'kick'`.
+
 ## [2.6.0] - 2026-12-13
 
 ### Added

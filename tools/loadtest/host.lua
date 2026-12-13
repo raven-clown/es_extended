@@ -1205,6 +1205,13 @@ function GetEntityCoords(id)
     return vec(entity.x, entity.y, entity.z)
 end
 
+function GetEntityVelocity(id)
+    local entity = entities[id]
+    local v = entity and entity.velocity
+
+    return v and vec(v.x, v.y, v.z) or vec(0.0, 0.0, 0.0)
+end
+
 function SetEntityCoords(id, x, y, z)
     local entity = entities[id]
 

@@ -535,15 +535,6 @@ if events.BlockGiveWeapon ~= false then
     end
 end
 
-if events.BlockClearTasks ~= false then
-    AddEventHandler("clearPedTasksEvent", function(sender, data)
-        if type(data) == "table" and data.immediately then
-            CancelEvent()
-            Core.Flag(tonumber(sender), "clearTasks")
-        end
-    end)
-end
-
 local explosions = events.Explosions or {}
 
 if explosions.Enabled ~= false then
