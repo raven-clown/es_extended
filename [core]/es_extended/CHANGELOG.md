@@ -15,6 +15,7 @@ All notable changes to this core. Versions follow [semantic versioning](https://
 - The `clearPedTasksEvent` handler moved from `anticheat.lua` to `combat.lua`.
 - Farm rounds belong to the resource that started them: `OneAtATime` and `cancelFarm` without a name only touch that resource's rounds, a running resource keeps its farm names, and a stopped resource leaves no rounds behind. Repeat claims and claims right after a restart are refused without a `farmUnstarted` flag, and farm flags respect `Config.AntiCheat.Enabled`.
 - `addHoneypot` refuses `esx:` and `es_extended:` names.
+- `meleeReach` also checks attackers on a vehicle or attached to something, with `Reach.MountedExtra` more meters and the speed of what they ride. `setAntiCheatExempt(id, ms, 'melee')` exempts a player from `fastMelee` and `meleeReach`, and the cached admin answer is refreshed on `esx:setGroup`.
 - `Config.AntiCheat.Actions` lists the raven_guard reasons as `'log'`, so its client reports never kick even when `Action` is `'kick'`.
 
 ## [2.6.0] - 2026-12-13

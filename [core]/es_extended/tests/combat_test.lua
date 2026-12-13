@@ -4,6 +4,7 @@ local handlers = {}
 local cancelled = 0
 local entities = {}
 local admins = {}
+local exempted = {}
 
 local HASHES = { WEAPON_UNARMED = -1569615261, WEAPON_BAT = -1786099057, WEAPON_PISTOL = 453432689 }
 local UNARMED <const> = -1569615261 & 0xFFFFFFFF
@@ -17,6 +18,9 @@ Core = {
     IsPlayerAdmin = function(playerId)
         return admins[playerId] == true
     end,
+    IsAntiCheatExempt = function(playerId, check)
+        return exempted[playerId] == check
+    end,
 }
 GetGameTimer = function() return now end
 GetHashKey = function(name) return HASHES[name] end
@@ -27,14 +31,14 @@ end
 CancelEvent = function() cancelled = cancelled + 1 end
 GetPlayerPed = function(playerId) return playerId * 100 end
 GetEntityCoords = function(entity) return entities[entity].coords end
-GetEntityVelocity = function(entity) return entities[entity].velocity or { x = 0.0, y = 0.0, z = 0.0 } end
+GetEntityVelocity = function(entity) return (entities[entity] or {}).velocity or { x = 0.0, y = 0.0, z = 0.0 } end
 DoesEntityExist = function(entity) return entities[entity] ~= nil end
-GetEntityType = function(entity) return entities[entity] and 1 or 0 end
+GetEntityType = function(entity) return entities[entity] and (entities[entity].type or 1) or 0 end
 IsPedAPlayer = function(entity) return entities[entity].player ~= nil end
 NetworkGetEntityOwner = function(entity) return entities[entity].player or 99 end
 NetworkGetEntityFromNetworkId = function(netId) return netId end
 GetVehiclePedIsIn = function(entity) return entities[entity].vehicle or 0 end
-GetEntityAttachedTo = function() return 0 end
+GetEntityAttachedTo = function(entity) return entities[entity].attached or 0 end
 
 local function boot(settings)
     handlers = {}
@@ -54,6 +58,7 @@ local function reset()
     now = now + 100000
     entities = {}
     admins = {}
+    exempted = {}
 end
 
 local function player(playerId, x, extra)
@@ -178,15 +183,98 @@ test("close_hits_and_hits_on_moving_targets_are_allowed", function()
     eq(#flags, 0, "9 m is inside 6 + 20 * 0.25")
 end)
 
-test("reach_is_skipped_in_a_vehicle_and_for_npcs_it_names_a_ped", function()
+test("reach_on_a_vehicle_gets_extra_room_and_the_vehicle_speed", function()
     reset()
     player(1, 0.0, { vehicle = 77 })
-    player(2, 9.0)
+    entities[77] = { coords = { x = 0.0, y = 0.0, z = 0.0 }, velocity = { x = 8.0, y = 0.0, z = 0.0 }, type = 2 }
+    player(2, 10.5)
     for _ = 1, 4 do
         punch(1, 200)
         now = now + 700
     end
+    eq(#flags, 0, "10.5 m is inside 6 + 3 + 8 * 0.25")
+    player(2, 14.0)
+    for _ = 1, 3 do
+        punch(1, 200)
+        now = now + 700
+    end
+    eq(reasons(), { "meleeReach" })
+    eq(flags[1].detail, "14.0 m, allowed 11.0 m, on player 2")
+end)
+
+test("reach_while_attached_is_checked_too", function()
+    reset()
+    player(1, 0.0, { attached = 88 })
+    entities[88] = { coords = { x = 0.0, y = 0.0, z = 0.0 }, type = 3 }
+    player(2, 20.0)
+    for _ = 1, 3 do
+        punch(1, 200)
+        now = now + 700
+    end
+    eq(flags[1].detail, "20.0 m, allowed 9.0 m, on player 2")
+end)
+
+test("hits_on_vehicles_and_objects_are_not_measured", function()
+    reset()
+    player(1, 0.0)
+    entities[600] = { coords = { x = 30.0, y = 0.0, z = 0.0 }, type = 2 }
+    entities[601] = { coords = { x = 30.0, y = 0.0, z = 0.0 }, type = 3 }
+    for _ = 1, 3 do
+        punch(1, 600)
+        punch(1, 601)
+        now = now + 1000
+    end
     eq(#flags, 0)
+end)
+
+test("melee_exempt_players_are_not_checked", function()
+    reset()
+    exempted[1] = "melee"
+    player(1, 0.0)
+    player(2, 9.0)
+    for _ = 1, 10 do
+        punch(1, 200)
+        now = now + 50
+    end
+    eq(#flags, 0)
+    exempted[1] = "movement"
+    player(2, 1.0)
+    now = now + 3000
+    for _ = 1, 6 do
+        punch(1, 200)
+        now = now + 50
+    end
+    eq(reasons()[1], "fastMelee", "another exemption does not cover melee")
+end)
+
+test("a_group_change_refreshes_the_admin_answer", function()
+    reset()
+    player(1, 0.0)
+    player(2, 1.0)
+    punch(1, 200)
+    admins[1] = true
+    fire("esx:setGroup", 1, "admin", "user")
+    for _ = 1, 10 do
+        punch(1, 200)
+        now = now + 50
+    end
+    eq(#flags, 0)
+end)
+
+test("admins_soft_clearing_a_player_are_not_logged_but_immediate_clears_still_are", function()
+    reset()
+    admins[1] = true
+    player(1, 0.0)
+    player(2, 3.0)
+    fire("clearPedTasksEvent", "1", { pedId = 200, immediately = false })
+    eq(#flags, 0)
+    fire("clearPedTasksEvent", "1", { pedId = 200, immediately = true })
+    eq(reasons(), { "clearTasks" })
+    eq(cancelled, 1)
+end)
+
+test("reach_names_a_ped_when_the_target_is_an_npc", function()
+    reset()
     player(1, 0.0)
     npc(500, 12.0)
     for _ = 1, 3 do
