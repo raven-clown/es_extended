@@ -153,16 +153,20 @@ local function wear(playerId, name, reason)
     return true, result
 end
 
-local function use(playerId, name)
-    local entry = players[playerId]
-    if not entry then
-        return
-    end
+local function ready(entry)
     local now = GetGameTimer()
     if now < entry.next then
-        return
+        return false
     end
     entry.next = now + COOLDOWN
+    return true
+end
+
+local function use(playerId, name)
+    local entry = players[playerId]
+    if not entry or not ready(entry) then
+        return
+    end
     local ok, result = wear(playerId, name, "use")
     if not ok then
         local text = REASONS[result]
@@ -202,6 +206,9 @@ local function setHidden(playerId, hidden)
     local entry = players[playerId]
     if not entry then
         return false
+    end
+    if entry.hidden == (hidden == true) then
+        return true
     end
     entry.hidden = hidden == true
     commit(playerId, entry, entry.worn, "hide")
@@ -313,22 +320,23 @@ end)
 
 local function command(name, fn)
     if type(name) == "string" and name ~= "" then
-        ESX.RegisterCommand(name, "user", function(xPlayer)
-            fn(xPlayer.source)
+        RegisterCommand(name, function(playerId)
+            local entry = playerId ~= 0 and players[playerId]
+            if entry and ready(entry) then
+                fn(playerId, entry)
+            end
         end, false)
     end
 end
 
-command(Config.Commands.hide, function(playerId)
-    local entry = players[playerId]
-    if entry and setHidden(playerId, not entry.hidden) then
+command(Config.Commands.hide, function(playerId, entry)
+    if setHidden(playerId, not entry.hidden) then
         notify(playerId, entry.hidden and L.hidden or L.shown, "info")
     end
 end)
 
-command(Config.Commands.clear, function(playerId)
-    local entry = players[playerId]
-    if entry and #entry.worn > 0 and clear(playerId, "clear") then
+command(Config.Commands.clear, function(playerId, entry)
+    if #entry.worn > 0 and clear(playerId, "clear") then
         notify(playerId, L.cleared, "info")
     end
 end)
@@ -352,6 +360,11 @@ CreateThread(function()
             local xPlayer = ESX.GetPlayerFromId(playerId, { "job", "metadata" })
             if xPlayer and xPlayer.job then
                 attach(playerId, xPlayer.job, xPlayer.metadata)
+            else
+                local bag = Player(playerId).state[KEY]
+                if bag ~= nil and Rules.signature(bag) ~= "" then
+                    Player(playerId).state:set(KEY, {}, true)
+                end
             end
         end
         n = n + 1

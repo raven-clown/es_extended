@@ -19,7 +19,7 @@ Props worn on the body (rings, wings, bags, badges) for this es_extended core. I
   - only players in the local scope are tracked, checked once every `Config.ScanInterval` ms, never every frame
   - when a ped changes (model change, respawn), the same props are attached to the new ped instead of being taken off
   - props follow the ped's visibility
-- `/hidefashion` hides what a player wears from everyone without taking it off, `/clearfashion` takes everything off
+- `/hidefashion` hides what a player wears from everyone without taking it off, `/clearfashion` takes everything off. Both share the `Config.UseCooldown` of item use
 
 ## Requirements
 
@@ -115,4 +115,7 @@ Client:
 ```sh
 cd tools/unit
 node run.js "../../[core]/raven_fashions/tests/rules_test.lua"
+node run.js "../../[core]/raven_fashions/tests/server_test.lua"
 ```
+
+`rules_test.lua` covers the wear, prune and state bag rules. `server_test.lua` runs `server/main.lua` against stubbed natives: item use, job change, item loss, login, logout, restart, the command cooldown and forged state bags.
