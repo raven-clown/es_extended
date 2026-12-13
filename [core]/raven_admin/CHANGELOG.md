@@ -2,6 +2,27 @@
 
 All notable changes to raven_admin. Versions follow [semantic versioning](https://semver.org).
 
+## [1.1.0] - 2026-12-13
+
+### Added
+- Impound for picked vehicles (`vehicle.impound`)
+- Moving picked vehicles to another owner by server ID or character identifier, with a check of who gets them before the hold (`vehicle.owner`)
+- Clearing abandoned vehicles within a radius: owned ones go back to their garage, the rest are deleted, and occupied, attached or hitched ones are skipped (`vehicle.sweep`, `Limits.SweepRadius`)
+- Name and character name history, and linked accounts by shared identifier or hardware ID (`players.history`, table `raven_admin_names`)
+- Player reports with `/report`, a staff notice, claim, go to, bring and an answer on close (`reports`, `Config.Reports`, table `raven_admin_reports`)
+- Duty clock in the panel header and time on duty per staff member over a day, week or month (table `raven_admin_duty`)
+- Audit list of staff actions from raven_logs, with search by text, staff or player (`audit`)
+- Scheduled restarts from `Config.Restarts.Times` or planned from the panel, with warnings, a save of every player and a clean shutdown (`restart`)
+- Live anticheat feed from es_extended's `esx:playerFlagged`, with folded repeats, actions per row and a handled mark shared by staff (`anticheat`, `Config.Feed`)
+- Saved screenshots of a player from raven_logs can be opened again from the profile
+- Index on `raven_admin_players.ip`, added to existing tables on start
+
+## [1.0.1] - 2026-12-13
+
+### Fixed
+- A ban on a staff member no longer stops working when the person who gave it is removed or demoted. The banner's rank is stored on the ban (`by_rank`, added to existing tables on start) and checked instead of their current role. Lifting a ban compares against the same stored rank
+- A player who connects while the database is not ready, or while the ban check fails, is checked again after joining and dropped if banned, instead of staying in unchecked
+
 ## [1.0.0] - 2026-12-13
 
 ### Added

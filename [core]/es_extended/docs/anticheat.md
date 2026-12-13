@@ -34,6 +34,10 @@ The same player and check are not logged again within `FlagCooldown` ms (10 seco
 | Vitals | `godmode`, `invisible`, `armour`, `health` | `MaxArmour`, `MaxHealth` |
 | Weapons | `weapon`, `ammo` | Weapon in hand must be in the server loadout. `Whitelist` for weapons other resources hand out |
 | Network events | `weaponEvent`, `clearTasks`, `explosion`, `explosiveMelee`, `particle*`, `fire*`, `projectile*`, `damage` | Blocked before other players receive them |
+| Melee | `fastMelee`, `meleeReach` | Log only by default, see [Melee](#melee) |
+| Other players | `clearTasksPlayer` | Soft task clears aimed at another player's ped. Log only by default |
+| Honeypot | `honeypot` | Fake net events only a cheat menu sends, see [Honeypot](#honeypot) |
+| Farming | `farmEarly`, `farmFar`, `farmUnstarted` | Raised by the [farm timing](#farm-timing) API |
 | Entities | `entity`, `entitySpam`, `entityLimit`, `entityUnauthorized`, `pedClone`, `vehicle` | Per type modes `allow`, `authorize`, `block` |
 | Appearance | `pedmodel`, `skin`, `skinSubmit`, `skinReport`, `weaponskin`, `weaponskin_self`, `weaponskinReport` | See [Skin and outfits](skin-and-outfits.md) and [Weapon skins](weapon-skins.md) |
 | State bags | `statebag` | Client writes to the skin and weapon skin signature state bags are reverted |
@@ -78,6 +82,72 @@ exports.es_extended:authorizeEntity(playerId, `prop_box`, 3, 30000) -- three wit
 ```
 
 `Lockdown = 'relaxed'` goes further and stops clients from creating any script entity in the listed routing buckets. Turn it on only after every garage and shop spawns vehicles on the server with `ESX.OneSync.SpawnVehicle`.
+
+## Melee
+
+Read from the game's `weaponDamageEvent` on the server. Only the weapons in `Melee.Weapons` count, gunfire is never looked at.
+
+- `fastMelee`: more than `Rate.MaxHits` melee hits within `Rate.Window` ms (5 in 2 seconds by default). A real fast combo lands about 4.
+- `meleeReach`: a hit on a ped further away than a punch can reach, which is what a big head or a stretched hitbox gives. The allowed distance is `Reach.MaxDistance` plus both peds' speed times `Reach.LagSeconds`, because the server sees both a little late. `Reach.Strikes` far hits within `Reach.Window` ms raise the flag. Hits from a vehicle are skipped.
+
+Both start as log only. The detail shows the distance and the allowed distance, so you can tune the numbers on your own server. `Block = true` also cancels the hits over the limit. Admins are skipped when `ExemptAdmins` is on.
+
+## Task clears on other players
+
+A cheat menu clears another player's tasks to freeze them, pull them out of a vehicle or stop what they are doing. Immediate clears stay under the old `clearTasks` check: blocked by `BlockClearTasks`, and the detail now names the target player. The softer clears aimed at another player's ped are logged as `clearTasksPlayer` with the target's id, and blocked only with `ClearTasks.Block = true`. Soft clears on peds that are not players are normal and ignored.
+
+## Honeypot
+
+`Honeypot.Events` lists net events no real resource uses, taken from old money exploits that cheat menus still try (`esx_truckerjob:pay` and the like). Anyone who sends one is flagged as `honeypot`, with the event name and the number of arguments.
+
+A name is never armed when a resource with the part before `:` is installed, and stops counting if such a resource starts later. Never list an event that one of your resources handles under another name. Other resources can add their own decoys:
+
+```lua
+exports.es_extended:addHoneypot("mybank:giveAll")
+```
+
+## Farm timing
+
+Fast farm cheats (IVM) send the "done" event right after "start", or from anywhere on the map. The core keeps the clock on the server instead:
+
+```lua
+exports.es_extended:registerFarm("lumber:oak", {
+    duration = 8000,                                   -- ms one round takes
+    points = { vector3(-552.0, 5348.0, 74.7), vector3(-560.0, 5340.0, 74.5) },
+    radius = 3.0,                                      -- default Farm.Radius (5.0)
+})
+
+RegisterNetEvent("lumber:start", function()
+    local playerId = source
+    if exports.es_extended:startFarm(playerId, "lumber:oak") then
+        TriggerClientEvent("lumber:play", playerId, 8000)
+    end
+end)
+
+RegisterNetEvent("lumber:done", function()
+    local playerId = source
+    if exports.es_extended:claimFarm(playerId, "lumber:oak") then
+        ESX.GetPlayerFromId(playerId).addInventoryItem("wood", 1)
+    end
+end)
+```
+
+Keep `source` in a local before the first export call, an export can reset it.
+
+`startFarm` checks that the player stands within `radius` of one of the points and notes which one. `claimFarm` gives `true` only once per round, only after `duration` ms (less `Farm.Slack` for network jitter), only at the same point and in the same routing bucket. A round left unclaimed for `Farm.MaxWait` ms after it ended runs out. With `OneAtATime` a player runs one round at a time per resource, so a round started by another resource is never dropped. A name registered by a running resource cannot be taken by another one. A second claim within 10 seconds of a paid round, and claims in the first `2 x Farm.MaxWait` ms after es_extended starts, are refused without a `farmUnstarted` flag. Without `points` or `coords` only the time is checked. A one-off round needs no `registerFarm`: pass the same table as the third argument of `startFarm`.
+
+Refusals are always refusals. `Farm.Log` only decides which of them raise a flag (`farmEarly`, `farmFar`, `farmUnstarted`). Farms registered by a resource are removed when it stops, so name them `resource:spot`.
+
+## Modified game files
+
+Paid "CMD" mods change game files: bigger heads and hitboxes, faster animations, stronger weapon meta. Scanning the game folder from a client script never works, because the cheat hides from it. FiveM's pure mode does it properly. Put both lines in `server.cfg`:
+
+```cfg
+sv_enforceGameBuild 3095
+sv_pureLevel 1
+```
+
+`1` refuses modified game files that give an advantage, `2` refuses every modified game file (graphics and lighting too). A client with such files cannot join. Pure mode checks against the enforced build, so keep `sv_enforceGameBuild`. The melee checks above catch what pure mode cannot, such as an injected menu that stretches reach while running.
 
 ## Convars set by the core
 

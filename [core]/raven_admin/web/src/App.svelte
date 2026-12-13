@@ -10,12 +10,15 @@
   import Tools from "./components/Tools.svelte";
   import World from "./components/World.svelte";
   import Overlay from "./components/Overlay.svelte";
+  import Reports from "./components/Reports.svelte";
+  import Audit from "./components/Audit.svelte";
+  import Feed from "./components/Feed.svelte";
   import { call, close as closeNui, onNuiMessage, inGame } from "./lib/nui.js";
   import { mockOpen } from "./lib/mock.js";
-  import { t, setLocale, errorText, ago } from "./lib/i18n.js";
+  import { t, setLocale, errorText, ago, duration } from "./lib/i18n.js";
   import { closeTopLayer } from "./lib/layers.js";
   import { tip } from "./lib/tip.js";
-  import { give, aim, live as shared } from "./lib/state.svelte.js";
+  import { give, aim, live as shared, takeFlag } from "./lib/state.svelte.js";
 
   let visible = $state(false);
   let shown = $state(false);
@@ -35,6 +38,22 @@
   let toast = $state(null);
   let banner = $state(null);
   let staffVersion = $state(0);
+  let reportsVersion = $state(0);
+  let clock = $state(Math.floor(Date.now() / 1000));
+  let dutyBusy = $state(false);
+  let skew = 0;
+
+  async function toggleDuty() {
+    if (dutyBusy || !session) return;
+    dutyBusy = true;
+    const res = await call("duty", { on: !session.duty });
+    dutyBusy = false;
+    if (!res || !res.ok) return say(errorText(res?.error), true);
+    session.duty = res.since ?? null;
+    clock = Math.floor(Date.now() / 1000);
+    if (typeof res.now === "number") skew = res.now - clock;
+    say(t(res.since ? "dutyStarted" : "dutyEnded"));
+  }
   let toastTimer;
   let searchTimer;
   let hideTimer;
@@ -55,8 +74,11 @@
           { key: "players", icon: "user", show: true },
           { key: "give", icon: "gift", show: ctx.can("items.give") || ctx.can("weapons.give") || ctx.can("money.edit") || ctx.can("vehicle.give") },
           { key: "group", icon: "users", show: ctx.can("teleport") || ctx.can("heal") || ctx.can("freeze") || ctx.can("bucket") },
-          { key: "tools", icon: "tools", show: ctx.can("self.tools") || ctx.can("vehicle") || ctx.can("announce") || ctx.can("everyone") },
+          { key: "tools", icon: "tools", show: ctx.can("self.tools") || ctx.can("vehicle") || ctx.can("announce") || ctx.can("everyone") || ctx.can("vehicle.sweep") || ctx.can("restart") },
           { key: "world", icon: "globe", show: ctx.can("world") },
+          { key: "reports", icon: "note", show: ctx.can("reports") },
+          { key: "feed", icon: "radar", show: ctx.can("anticheat") },
+          { key: "audit", icon: "clock", show: ctx.can("audit") },
           { key: "staff", icon: "crown", show: ctx.can("staff.manage") },
         ].filter((v) => v.show)
       : [],
@@ -72,6 +94,8 @@
     setLocale(locale);
     clearTimeout(hideTimer);
     session = data;
+    clock = Math.floor(Date.now() / 1000);
+    skew = typeof data.now === "number" ? data.now - clock : 0;
     if (Array.isArray(data.tools)) shared.tools = data.tools;
     if (!views.some((v) => v.key === view)) view = "players";
     visible = true;
@@ -223,6 +247,12 @@
       } else if (msg.action === "hud") {
         shared.tools = Array.isArray(msg.tools) ? msg.tools : [];
         if (typeof msg.speed === "number") shared.speed = msg.speed;
+      } else if (msg.action === "flag" && msg.row && typeof msg.row.id === "number") {
+        if (takeFlag(msg.row) && view !== "feed") shared.unseen = Math.min(99, shared.unseen + 1);
+      } else if (msg.action === "report") {
+        if (session && msg.kind === "new") session.counts = { ...session.counts, reports: (session.counts?.reports ?? 0) + 1 };
+        if (session && msg.kind === "close") session.counts = { ...session.counts, reports: Math.max(0, (session.counts?.reports ?? 0) - 1) };
+        reportsVersion++;
       } else if (msg.action === "spectate") {
         shared.spectating = typeof msg.id === "number" ? msg.id : null;
       } else if (msg.action === "announce" && typeof msg.text === "string") {
@@ -233,7 +263,13 @@
       document.body.classList.add("preview");
       open(mockOpen(), {});
     }
-    return off;
+    const tick = setInterval(() => {
+      if (visible) clock = Math.floor(Date.now() / 1000);
+    }, 30000);
+    return () => {
+      off();
+      clearInterval(tick);
+    };
   });
 
   const listTitle = $derived(mode === "online" ? `${t("online")} ${total}` : `${t("results")} ${list.length}`);
@@ -256,11 +292,16 @@
           <i class="dotsep"></i>
           <span>{t("staffOnline")} {ctx.counts.staff}</span>
         </span>
+        <button class="duty" class:on={Boolean(session.duty)} disabled={dutyBusy} onclick={toggleDuty} use:tip={t(session.duty ? "dutyOffHint" : "dutyOnHint")}>
+          <i></i>{session.duty ? t("dutyOn", duration(Math.max(0, clock + skew - session.duty))) : t("dutyOff")}
+        </button>
         <nav class="tabs">
           {#each views as v (v.key)}
             <button class:active={view === v.key} onclick={() => (view = v.key)}>
               <Icon name={v.icon} size={13} />{t(v.key)}
               {#if v.key === "give" && give.lines.length}<span class="count">{give.lines.length}</span>{/if}
+              {#if v.key === "reports" && ctx.counts.reports}<span class="count">{ctx.counts.reports}</span>{/if}
+              {#if v.key === "feed" && shared.unseen && view !== "feed"}<span class="count">{shared.unseen}</span>{/if}
             </button>
           {/each}
         </nav>
@@ -312,6 +353,7 @@
                 onrefresh={refresh}
                 onchardata={(next) => profile && (profile.char = next)}
                 ongive={startGive}
+                onpick={(l) => pick(l)}
                 {say}
               />
             {:else if profileLoading}
@@ -328,6 +370,12 @@
           <Tools {ctx} {say} onwatchend={stopWatch} />
         {:else if view === "world"}
           <World {ctx} {say} onworld={(w) => (session.world = w)} />
+        {:else if view === "reports"}
+          <Reports {ctx} version={reportsVersion} onpick={(l) => pick(l)} onaction={action} oncount={(n) => session && (session.counts = { ...session.counts, reports: n })} {say} />
+        {:else if view === "feed"}
+          <Feed {ctx} onpick={(l) => pick(l)} onaction={action} {say} />
+        {:else if view === "audit"}
+          <Audit onpick={(l) => pick(l)} {say} />
         {:else if view === "staff"}
           <Staff {ctx} version={staffVersion} onpick={(l) => pick(l)} />
         {/if}

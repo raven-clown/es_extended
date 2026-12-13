@@ -18,7 +18,21 @@ export const live = $state({
   spectating: null,
   avatars: {},
   shots: {},
+  flags: [],
+  unseen: 0,
 });
+
+export function takeFlag(row) {
+  const at = live.flags.findIndex((f) => f.id === row.id);
+  if (at >= 0) {
+    live.flags[at] = { ...live.flags[at], ...row };
+    if (row.reason && at > 0) live.flags = [live.flags[at], ...live.flags.filter((_, i) => i !== at)];
+    return false;
+  }
+  if (!row.reason) return false;
+  live.flags = [row, ...live.flags].slice(0, 200);
+  return true;
+}
 
 export function lineKey(kind, name, extra) {
   return extra === undefined ? `${kind}:${name}` : `${kind}:${name}:${extra}`;

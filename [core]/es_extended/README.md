@@ -9,7 +9,8 @@ It stays compatible with the ESX API (`ESX.GetPlayerFromId`, `xPlayer.addInvento
 - **Crash-safe saving.** Money, items, weapons, job and group changes reach the database within about 5 seconds (QuickSave), not only at the periodic save. A full server crash or power loss loses seconds, not minutes. See [Saving and data safety](docs/saving-and-data-safety.md).
 - **Built for player count.** One query per login, batched saves, spatial grid crowd checks, sliced anti-cheat scans, batched inventory packets and latent events for large payloads. Measured at 2,048 and 10,000 simulated players. See [Benchmarks](docs/benchmarks.md).
 - **Database migrations.** The schema updates itself at start from numbered `.sql` files, tracked in `esx_migrations`. See [Installation](docs/installation.md).
-- **Server-side anti-cheat.** Teleport, speed, fly, god mode, spawned weapons, explosions, particles, fires, entity spam, forged state bags and money dupes, all checked on the server. See [Anti-cheat](docs/anticheat.md).
+- **Server-side anti-cheat.** Teleport, speed, fly, god mode, spawned weapons, explosions, particles, fires, entity spam, forged state bags, money dupes, fast melee, melee reach, task clears on other players and honeypot events, all checked on the server. A farm timing API keeps the clock for farming jobs, so fast farm cheats get nothing. See [Anti-cheat](docs/anticheat.md).
+- **Modified game files.** Run `sv_pureLevel 1` (or `2`) with `sv_enforceGameBuild`, as in [`server.cfg.example`](../../server.cfg.example). Clients with edited hitboxes, animations or weapon meta cannot join.
 - **Built-in systems.** Character skin and outfits (replaces esx_skin and skinchanger), statuses (replaces esx_status and esx_basicneeds), playtime and last login, paychecks, duty, special ranks, dimensions with portals and spawn overflow, component weapon skins, Discord logs.
 - **Negative balances.** Accounts can go below zero for fines and debt, per account.
 

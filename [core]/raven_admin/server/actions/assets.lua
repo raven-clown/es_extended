@@ -202,10 +202,17 @@ local function removeVehicle(row)
     return ok and done == true
 end
 
+local function impoundVehicle(row)
+    local ok, done = pcall(function()
+        return exports.raven_garage:impound(row.plate, "admin")
+    end)
+    return ok and done == true
+end
+
 local MAX_PLATES <const> = 200
 
 A.vehicles = { perm = "panel", run = function(ctx, p)
-    local perm = p.op == "store" and "vehicle.store" or p.op == "remove" and "vehicle.remove" or nil
+    local perm = p.op == "store" and "vehicle.store" or p.op == "remove" and "vehicle.remove" or p.op == "impound" and "vehicle.impound" or nil
     if not perm then
         return fail("bad")
     end
@@ -257,7 +264,7 @@ A.vehicles = { perm = "panel", run = function(ctx, p)
     end
     local done, failed = 0, 0
     for _, row in ipairs(list) do
-        if (p.op == "store" and storeVehicle(row)) or (p.op == "remove" and removeVehicle(row)) then
+        if (p.op == "store" and storeVehicle(row)) or (p.op == "remove" and removeVehicle(row)) or (p.op == "impound" and impoundVehicle(row)) then
             done = done + 1
         else
             failed = failed + 1
@@ -271,7 +278,8 @@ A.vehicles = { perm = "panel", run = function(ctx, p)
         end
         plates[#plates + 1] = row.plate
     end
-    Core.log(ctx, p.op == "store" and "vehicle_store" or "vehicle_remove", p.op == "store" and "Return vehicles to garage" or "Remove vehicles",
+    local titles = { store = "Return vehicles to garage", remove = "Remove vehicles", impound = "Impound vehicles" }
+    Core.log(ctx, "vehicle_" .. p.op, titles[p.op],
         ("%d done, %d failed"):format(done, failed), Core.online(license) or license, {
             { name = "Owner", value = p.identifier, inline = true },
             { name = "Plates", value = table.concat(plates, ", "):sub(1, 1000) },

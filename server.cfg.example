@@ -68,8 +68,13 @@ sv_enforceGameBuild 3095
 ## Client protection
 ########################################################################################################
 
-## 1 blocks modified game files that give an advantage (for example see-through walls), 2 blocks all
-## modified game files. Use 1 or 2: 1 is the usual choice, 2 also blocks harmless graphics mods.
+## Recommended: sv_pureLevel 1 or 2 together with sv_enforceGameBuild above.
+## Edited game files are how most paid "CMD" mods work: bigger hitboxes and heads, faster animations,
+## stronger weapon meta. With pure mode the client refuses those files, so a player with them cannot
+## join at all. This replaces scanning the game folder, which a cheat can always hide from.
+## 1 blocks modified game files that give an advantage, 2 blocks every modified game file (also
+## graphics and lighting mods). Pure mode only checks the files of the enforced build, so keep both
+## lines. Ask players to remove their mods before you switch it on, they will be refused otherwise.
 sv_pureLevel 1
 
 ## Block ScriptHookV mods on clients.
@@ -237,6 +242,9 @@ ensure raven_garage
 ## Staff panel (F10 or /admin): roles by rank, bans that cover hardware IDs and follow players to new
 ## accounts, player search and profiles. Start it early so the ban check runs before players join.
 ensure raven_admin
+
+## Props worn through items (rings, wings, bags), checked by the server. Replaces r5x_fashions.
+ensure raven_fashions
 
 ## Do NOT start these, the core already does their job and two copies fight over the same data:
 ##   esx_skin, skinchanger            built-in skin and outfits (Config.Skin)

@@ -40,6 +40,18 @@ The panel uses the same look as raven_inventory and raven_garage: glass panels, 
   - each vehicle shows if it is parked, out or impounded, and how many days a timed one has left
   - return picked vehicles to the garage, return every lost one at once, or delete picked vehicles
   - one button returns every lost vehicle on the server, for after a quick restart when players did not park in time. A vehicle counts as lost when it is marked out, not impounded and not in the world
+  - send picked vehicles to the impound
+  - move picked vehicles to another owner, found by server ID or character identifier. The panel shows who will get them before the hold
+  - clear abandoned vehicles within a radius around you, in your dimension: owned ones go back to their own garage, the rest are deleted. Vehicles with someone inside, anything attached to a vehicle, and vehicles within 12 metres of an occupied one (a hitched trailer, a car on a flatbed) are left alone. Count first, then hold
+- History on the profile: every name the player has joined with and every character name, with first and last seen, and linked accounts that share an identifier or hardware ID, marked banned or online. IP only counts with the `ip` permission
+- Player reports:
+  - players send `/report <text>`, with a cooldown, a minimum length and a cap on open reports per player
+  - staff with `reports` get a notice and a count on the Reports tab, claim a report, go to or bring the player, then close it with an answer the player sees
+- Duty clock: staff switch on and off duty in the panel header. Staff managers see the time each staff member spent on duty over the last day, week or month
+- Audit: every staff action from raven_logs in one list, searchable by text and by staff or player, with the details of each action
+- Scheduled restarts at fixed times from config, or planned from the panel in minutes. Players get warnings at the times in `Config.Restarts.Warn`, everyone is saved, then the server shuts down for your restarter to bring it back. A planned restart can be cancelled
+- Live anticheat feed: flags from es_extended appear in the Flags tab as they happen, with repeats of the same flag folded into one row. From each row, open the profile, watch, warn, kick or ban, or mark it handled for the other staff
+- Saved screenshots: earlier screenshots of a player, kept by raven_logs, can be opened again from the profile
 - Cart giving:
   - items, weapons with ammo, money and vehicles in one go, up to 25 lines
   - vehicles are permanent or for a number of days, with up to 5 copies per player, each with its own plate
@@ -135,6 +147,12 @@ Tables are created on start.
 | `VehiclePlate` | `STAFF` | Plate on vehicles staff spawn |
 | `GiveGarage` | `main` for every type | raven_garage garage per vehicle type for given vehicles and returned ones with no last garage |
 | `AnnounceSeconds` | 10 | Seconds an announcement stays on screen |
+| `Limits.SweepRadius` | 300 | Widest radius in metres for clearing abandoned vehicles |
+| `Reports` | on, `report`, 60 s | Command, cooldown, open reports per player, shortest and longest text |
+| `Restarts.Times` | none | Daily restart times as `"HH:MM"` in server time, for example `{"06:00", "18:00"}` |
+| `Restarts.Warn` | 30, 15, 10, 5, 1 | Minutes before a restart when players are warned |
+| `Feed.Keep`, `Feed.Window` | 200, 60 | Flags kept in memory, seconds in which repeats fold into one row |
+| `Feed.Notify` | `duty` | In-game notice for new flags: `duty` (only staff on duty), `all` or `false` |
 
 `config/config.locale.lua` holds the notification text and `Locale.UI`, which replaces any panel text listed in `web/src/lib/i18n.js`.
 
@@ -164,7 +182,15 @@ Tables are created on start.
 | `vehicle.remove` | Delete a player's owned vehicles |
 | `world`, `announce` | Weather and time, announcements |
 | `staff.manage` | Add, remove or change staff below your rank |
-| `screenshot` | Take a screenshot of a player |
+| `screenshot` | Take a screenshot of a player and open saved ones |
+| `vehicle.impound` | Send a player's vehicles to the impound |
+| `vehicle.owner` | Move a player's vehicles to another owner |
+| `vehicle.sweep` | Clear abandoned vehicles around you |
+| `players.history` | Name history and linked accounts |
+| `reports` | Read, claim and close player reports |
+| `anticheat` | The live anticheat feed |
+| `audit` | The audit list of staff actions |
+| `restart` | Plan or cancel a server restart |
 | `ip` | See IP addresses |
 
 Group actions use the permission of the single action. Doing them to everyone online also needs `everyone`.
@@ -178,9 +204,11 @@ On every connection the server reads the player's identifiers and hardware IDs a
 - One matching identifier blocks the player. The new account's identifiers and hardware IDs are added to that ban, and a `ban_linked` log is written. Other online accounts that hold the newly added identifiers are dropped
 - `TokenMatch` matching hardware IDs block the machine. They do not add the new account to the ban, so a shared PC in a net cafe does not spread the ban to everyone who sits at it
 - IP matches only when `Bans.Ip` is on, and never adds anything to the ban
-- Owners, and staff ranked at or above the staff member who gave the ban, are let in and a `ban_skipped` log is written
+- Owners, and staff ranked at or above the rank the banning staff member had when they gave the ban, are let in and a `ban_skipped` log is written. The rank is stored on the ban, so removing or demoting the staff member later does not free anyone they banned. Lifting a ban also needs a rank above that stored rank, unless you gave it yourself
 
 The ban message shows the ban number for appeals.
+
+If the database is not ready or does not answer while a player connects, they are let in rather than locking the whole server out. Their license is kept on a list and checked again every 15 seconds once the database answers; a banned player is then dropped and a `ban_late` log is written.
 
 The hardware IDs are recorded every time a player joins. A player who has never joined since raven_admin was installed has none on record, and the profile says so. Banning them still bans the account, and their hardware IDs are added the first time they try to join.
 
@@ -196,6 +224,9 @@ The hardware IDs are recorded every time a player joins. A player who has never 
 | `raven_admin_ban_ids` | Every identifier and hardware ID on each ban |
 | `raven_admin_notes` | Warnings and notes |
 | `raven_admin_avatars` | Profile picture links per license |
+| `raven_admin_names` | Player and character names per license with first and last seen |
+| `raven_admin_reports` | Player reports, who claimed them and the answer |
+| `raven_admin_duty` | Duty shifts per staff member |
 
 ## Performance
 

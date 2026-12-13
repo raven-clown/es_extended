@@ -87,7 +87,7 @@ function Bans.check(src)
         return nil
     end
     local role = AdminStaff.roleOfIds(list)
-    if role and (role == Config.OwnerRole or not AdminStaff.outranks(AdminStaff.roleOfLicense(ban.by_license), role)) then
+    if role and not AdminStaff.banHolds(role, ban) then
         log("admin:ban_skipped", "Ban skipped for staff", ("Ban #%d matched %s, who is staff ranked at or above the person who gave it"):format(id, tostring(GetPlayerName(src) or "?")), ids.license,
             { { name = "Ban", value = "#" .. id, inline = true } })
         return nil
@@ -111,6 +111,68 @@ function Bans.check(src)
     return ban
 end
 
+local RECHECK_MS <const> = 15000
+local FORGET_AFTER <const> = 300
+local unchecked = {}
+local rechecking = false
+
+function Bans.pending()
+    local n = 0
+    for _ in pairs(unchecked) do
+        n = n + 1
+    end
+    return n
+end
+
+function Bans.recheck()
+    if not AdminStore.ready then
+        return
+    end
+    local now = os.time()
+    local list = {}
+    for license, since in pairs(unchecked) do
+        list[#list + 1] = { license, since }
+    end
+    for _, entry in ipairs(list) do
+        local license, since = entry[1], entry[2]
+        local src = AdminPlayers.src(license)
+        if not src then
+            if now - since > FORGET_AFTER then
+                unchecked[license] = nil
+            end
+        else
+            local ok, ban = pcall(Bans.check, src)
+            if ok then
+                unchecked[license] = nil
+                if ban then
+                    DropPlayer(tostring(src), Bans.message(ban))
+                    log("admin:ban_late", "Ban caught after join", ("Ban #%d matched %s, who joined while the ban check could not run"):format(ban.id, tostring(GetPlayerName(src) or "?")), license,
+                        { { name = "Ban", value = "#" .. ban.id, inline = true } })
+                end
+            end
+        end
+    end
+end
+
+function Bans.remember(src)
+    local license = GetPlayerIdentifierByType(src, "license")
+    if not license then
+        return
+    end
+    unchecked[license] = os.time()
+    if rechecking then
+        return
+    end
+    rechecking = true
+    CreateThread(function()
+        while next(unchecked) do
+            Wait(RECHECK_MS)
+            Bans.recheck()
+        end
+        rechecking = false
+    end)
+end
+
 AddEventHandler("playerConnecting", function(_, _, deferrals)
     local src = source
     deferrals.defer()
@@ -122,12 +184,14 @@ AddEventHandler("playerConnecting", function(_, _, deferrals)
         waited = waited + 250
     end
     if not AdminStore.ready then
-        print("^3[raven_admin] database not ready, a player joined without a ban check^7")
+        print("^3[raven_admin] database not ready, a player joined and will be ban checked once it is^7")
+        Bans.remember(src)
         return deferrals.done()
     end
     local ok, ban = pcall(Bans.check, src)
     if not ok then
-        print(("^1[raven_admin] ban check skipped for %s, the database did not answer: %s^7"):format(tostring(GetPlayerName(src) or src), tostring(ban)))
+        print(("^1[raven_admin] ban check failed for %s, checking again after join: %s^7"):format(tostring(GetPlayerName(src) or src), tostring(ban)))
+        Bans.remember(src)
         return deferrals.done()
     end
     if ban then
@@ -169,8 +233,8 @@ function Bans.create(license, reason, seconds, by)
     local values, p = Bans.valuesFor(license)
     local now = os.time()
     local id = AdminStore.insert(
-        "INSERT INTO `raven_admin_bans` (`license`, `name`, `reason`, `by_license`, `by_name`, `created_at`, `expires_at`) VALUES (?, ?, ?, ?, ?, ?, ?)",
-        { license, p and p.name or nil, reason, by.license, by.name, now, seconds and now + seconds or nil })
+        "INSERT INTO `raven_admin_bans` (`license`, `name`, `reason`, `by_license`, `by_name`, `by_rank`, `created_at`, `expires_at`) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+        { license, p and p.name or nil, reason, by.license, by.name, by.role and AdminStaff.rank(by.role) or nil, now, seconds and now + seconds or nil })
     if not id then
         return nil
     end
