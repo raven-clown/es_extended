@@ -7,7 +7,7 @@ local HEIGHT <const> = tonumber(Config.Height) or 25.0
 local GRACE <const> = tonumber(Config.Grace) or 300
 local LATE <const> = tonumber(Config.Late) or 8000
 local GAP <const> = tonumber(Config.Gap) or 300
-local FIELDS <const> = { "source", "identifier", "getName", "getInventoryItem", "addInventoryItem", "getWeight", "getMaxWeight", "job" }
+local FIELDS <const> = { "source", "identifier", "getName", "getInventoryItem", "addInventoryItem", "removeInventoryItem", "getWeight", "getMaxWeight", "job" }
 
 local jobs = {}
 local tracks = {}
@@ -59,7 +59,13 @@ local function perksOf(job, level)
     return Logic.perks(ladderOf(job), level)
 end
 
+local LEVELS <const> = Logic.levelsOn(Config.Levels)
+local TRUNK <const> = Config.Trunk.enabled ~= false
+
 local function levels(data)
+    if not LEVELS then
+        return false
+    end
     local out = {}
     for id in pairs(tracks) do
         local row = data[id]
@@ -73,6 +79,17 @@ local function hasVip(xPlayer)
     return ok and vip == true
 end
 
+local function holds(xPlayer)
+    return function(name)
+        local item = xPlayer.getInventoryItem(name)
+        return item ~= nil and (item.count or 0) > 0
+    end
+end
+
+local function gateCtx(xPlayer, data, vip)
+    return { vip = vip, levels = levels(data), has = holds(xPlayer) }
+end
+
 local function trackLabel(id)
     local t = tracks[id]
     return t and t.label or id
@@ -83,9 +100,25 @@ local function reasonsFor(reasons)
         local r = reasons[i]
         if r.kind == "level" then
             r.label = trackLabel(r.job)
+        elseif r.kind == "item" then
+            r.label = Items.label(r.item)
         end
     end
     return reasons
+end
+
+local USES = { vip = false, locks = false, trunk = false }
+for i = 1, #Config.Jobs do
+    local job = Config.Jobs[i]
+    if job.vip then
+        USES.vip = true
+    end
+    if job.vip or (type(job.needs) == "table" and #job.needs > 0) or (LEVELS and type(job.requires) == "table" and next(job.requires)) then
+        USES.locks = true
+    end
+    if TRUNK and job.trunk ~= false then
+        USES.trunk = true
+    end
 end
 
 local function progress(row)
@@ -159,8 +192,8 @@ local function suspicious(src, what)
     log("Suspicious", ("%s [%d] %s"):format(GetPlayerName(src) or "?", src, what), src)
 end
 
-local function boardRow(job, data, vip, lv)
-    local open, reasons = Logic.gate(job, { vip = vip, levels = lv })
+local function boardRow(job, data, ctx)
+    local open, reasons = Logic.gate(job, ctx)
     if not open and job.secret then
         return nil
     end
@@ -209,13 +242,22 @@ ESX.RegisterServerCallback("raven_alljob:board", function(src, cb)
         return cb(nil)
     end
     local vip = hasVip(xPlayer)
-    local lv = levels(data)
+    local ctx = gateCtx(xPlayer, data, vip)
     local rows = {}
     for i = 1, #Config.Jobs do
-        rows[#rows + 1] = boardRow(Config.Jobs[i], data, vip, lv)
+        rows[#rows + 1] = boardRow(Config.Jobs[i], data, ctx)
     end
     local s = players[src]
-    cb({ jobs = rows, vip = vip, maxLevel = Config.Levels.max, current = s and s.job or nil })
+    cb({
+        jobs = rows,
+        vip = vip,
+        maxLevel = Config.Levels.max,
+        levels = LEVELS,
+        trunkOn = USES.trunk,
+        usesVip = USES.vip,
+        usesLocks = USES.locks,
+        current = s and s.job or nil,
+    })
 end)
 
 local function pointsFor(s, job, level, from)
@@ -246,7 +288,7 @@ ESX.RegisterServerCallback("raven_alljob:enter", function(src, cb, id)
         endSession(src, "moved")
     end
     local vip = hasVip(xPlayer)
-    local open, reasons = Logic.gate(job, { vip = vip, levels = levels(data) })
+    local open, reasons = Logic.gate(job, gateCtx(xPlayer, data, vip))
     if not open then
         s.job = nil
         return cb({ locked = true, reasons = reasonsFor(reasons), label = job.label })
@@ -270,6 +312,8 @@ ESX.RegisterServerCallback("raven_alljob:enter", function(src, cb, id)
         duration = durationOf(job, p.level),
         points = pointsFor(s, job, p.level),
         trunk = (trunkStatus(src, xPlayer, s, job, vip, p.level)),
+        levels = LEVELS,
+        trunkOn = TRUNK and job.trunk ~= false,
     })
 end)
 
@@ -315,7 +359,7 @@ ESX.RegisterServerCallback("raven_alljob:start", function(src, cb, id, index)
     if not data then
         return cb({ err = "failed" })
     end
-    local open, reasons = Logic.gate(job, { vip = hasVip(xPlayer), levels = levels(data) })
+    local open, reasons = Logic.gate(job, gateCtx(xPlayer, data, hasVip(xPlayer)))
     if not open then
         endSession(src, "locked")
         return cb({ err = "locked", locked = true, reasons = reasonsFor(reasons), label = job.label })
@@ -361,13 +405,6 @@ RegisterNetEvent("raven_alljob:cancel", function(token)
     end
 end)
 
-local function holds(xPlayer)
-    return function(name)
-        local item = xPlayer.getInventoryItem(name)
-        return item ~= nil and (item.count or 0) > 0
-    end
-end
-
 ESX.RegisterServerCallback("raven_alljob:finish", function(src, cb, token)
     local now = GetGameTimer()
     local p, why, early = Logic.finish(pending, src, math.tointeger(token), now, GRACE, LATE)
@@ -400,7 +437,14 @@ ESX.RegisterServerCallback("raven_alljob:finish", function(src, cb, token)
     end
     local level = (levelOf(row.xp))
     local perks = perksOf(job, level)
-    local multiplier = job.boost == false and 1 or Logic.boost(Config.Boosters, holds(xPlayer))
+    local has = holds(xPlayer)
+    local needs = Logic.needList(job.needs)
+    for i = 1, #needs do
+        if not has(needs[i].item) then
+            return cb({ err = "tool" })
+        end
+    end
+    local multiplier = job.boost == false and 1 or Logic.boost(Config.Boosters, has)
     local amount = Logic.amount(job, point, perks, multiplier, math.random)
     local list = { { item = job.item, count = amount } }
     local extra = Logic.bonus(job.bonus, math.random)
@@ -416,6 +460,14 @@ ESX.RegisterServerCallback("raven_alljob:finish", function(src, cb, token)
 
     local given = Trunk.apply(src, xPlayer, plans)
     local main = given[job.item]
+    local broke = {}
+    local worn = Logic.wear(job.needs, math.random)
+    for i = 1, #worn do
+        local name = worn[i]
+        xPlayer.removeInventoryItem(name, 1)
+        broke[#broke + 1] = { item = name, label = Items.label(name) }
+        log("Broke", ("%s [%d] broke 1x %s at %s"):format(xPlayer.getName(), src, name, job.label), src)
+    end
     local readyAt = Logic.use(s.cool[p.job], p.point, now, job.respawn or Config.Respawn)
     local xp, before, after, gained = Logic.addXp(row.xp, job.xp or Config.Xp, Config.Levels)
     row.xp = xp
@@ -463,6 +515,7 @@ ESX.RegisterServerCallback("raven_alljob:finish", function(src, cb, token)
         duration = durationOf(job, after),
         unlocked = after > before and pointsFor(s, job, after, before) or nil,
         trunk = status,
+        broke = #broke > 0 and broke or nil,
     })
 end)
 

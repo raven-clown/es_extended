@@ -2,9 +2,9 @@
   import Icon from "./Icon.svelte";
   import Bar from "./Bar.svelte";
   import { app } from "../lib/state.svelte.js";
-  import { tpl, needText } from "../lib/format.js";
+  import { tpl, seconds, needText, needIcon } from "../lib/format.js";
 
-  let { job, selected = false, current = false, onselect } = $props();
+  let { job, selected = false, current = false, levels = true, onselect } = $props();
   let t = $derived(app.t);
   let pct = $derived(job.max ? 100 : job.need > 0 ? Math.min(100, Math.floor((job.into / job.need) * 100)) : 0);
 </script>
@@ -19,14 +19,16 @@
       <span class="label">{job.label}</span>
       <span class="sub">{job.shared ? `${job.trackLabel} · ${job.itemLabel}` : job.itemLabel}</span>
     </div>
-    <span class="lv" class:max={job.max}>{job.max ? t.max : tpl(t.level, job.level)}</span>
+    {#if levels}<span class="lv" class:max={job.max}>{job.max ? t.max : tpl(t.level, job.level)}</span>{/if}
   </div>
 
   <div class="foot">
     {#if job.locked}
       {#each job.reasons as r}
-        <span class="need"><Icon name={r.kind === "vip" ? "card" : "lock"} size={11} /><span class="nt">{needText(t, r)}</span></span>
+        <span class="need"><Icon name={needIcon(r)} size={11} /><span class="nt">{needText(t, r)}</span></span>
       {/each}
+    {:else if !levels}
+      <span class="gathered">{tpl(t.seconds, seconds(job.duration))} {t.per_gather}</span>
     {:else}
       <div class="track"><Bar value={job.max ? 1 : job.into} max={job.max ? 1 : job.need} tone={job.max ? "ok" : "accent"} /></div>
       <span class="pct">{pct}%</span>
@@ -172,6 +174,14 @@
     font-weight: 600;
     color: var(--muted);
     font-variant-numeric: tabular-nums;
+  }
+  .gathered {
+    font-size: calc(10.5 * var(--u));
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
   .need {
     flex: 0 1 auto;

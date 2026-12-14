@@ -4,10 +4,10 @@
   import SubtleNumber from "./SubtleNumber.svelte";
   import ItemImg from "./ItemImg.svelte";
   import { app } from "../lib/state.svelte.js";
-  import { tpl, num, seconds, perkLadder, needText } from "../lib/format.js";
+  import { tpl, num, seconds, perkLadder, needText, needIcon } from "../lib/format.js";
   import { EASE, reduced } from "../lib/motion.js";
 
-  let { job, current = false, levels = true, onwaypoint } = $props();
+  let { job, current = false, levels = true, trunkOn = true, onwaypoint } = $props();
   let t = $derived(app.t);
   let ladder = $derived(perkLadder(t, job.ladder, job.spots));
   let nextLevel = $derived(ladder.find((r) => r.level > job.level)?.level);
@@ -34,12 +34,17 @@
     <div class="titles">
       <span class="label">{job.label}</span>
       <span class="lvl">
-        <span class="tag">{tpl(t.level_long, job.level)}</span>
-        {#if job.shared}<span class="shared">{tpl(t.shared, job.trackLabel)}</span>{/if}
+        {#if levels}
+          <span class="tag">{tpl(t.level_long, job.level)}</span>
+          {#if job.shared}<span class="shared">{tpl(t.shared, job.trackLabel)}</span>{/if}
+        {:else}
+          <span class="small">{job.itemLabel}</span>
+        {/if}
       </span>
     </div>
   </div>
 
+  {#if levels}
   <div class="xp">
     <div class="xprow">
       <span class="xpv">
@@ -49,6 +54,7 @@
     </div>
     <Bar value={job.max ? 1 : job.into} max={job.max ? 1 : job.need} tone={job.max ? "ok" : "accent"} />
   </div>
+  {/if}
 
   <div class="stats">
     <div class="stat">
@@ -59,10 +65,15 @@
       </div>
     </div>
     <div class="stat">
-      <span class="s-ic"><Icon name={job.trunk ? "truck" : "bag"} size={15} /></span>
+      <span class="s-ic"><Icon name={job.trunk && trunkOn ? "truck" : "bag"} size={15} /></span>
       <div class="s-txt">
-        <span class="v">{job.trunk ? t.trunk_ok : t.trunk_no}</span>
-        <span class="k">{job.itemLabel}{#if job.bonusLabel} · {job.bonusLabel}{/if}</span>
+        {#if job.trunk && trunkOn}
+          <span class="v">{t.trunk_ok}</span>
+          <span class="k">{job.itemLabel}{#if job.bonusLabel} · {job.bonusLabel}{/if}</span>
+        {:else}
+          <span class="v">{job.itemLabel}</span>
+          {#if job.bonusLabel}<span class="k">{job.bonusLabel}</span>{/if}
+        {/if}
       </div>
     </div>
   </div>
@@ -72,7 +83,7 @@
       <span class="head">{t.needs}</span>
       {#each job.reasons as r}
         <div class="req">
-          <span class="x"><Icon name={r.kind === "vip" ? "card" : "lock"} size={14} /></span>
+          <span class="x"><Icon name={needIcon(r)} size={14} /></span>
           <span>{needText(t, r)}</span>
           {#if r.kind === "level"}<span class="small right">{tpl(t.have_level, r.have)}</span>{/if}
         </div>
@@ -80,6 +91,7 @@
     </div>
   {/if}
 
+  {#if levels}
   <div class="block t-acc" data-open={open}>
     <button type="button" class="head toggle" onclick={() => (open = !open)}>
       <span>{t.perks}</span>
@@ -104,6 +116,7 @@
       </div>
     </div>
   </div>
+  {/if}
 
   {#if !job.secret}
     <div class="dock">

@@ -4,7 +4,7 @@
   import SubtleNumber from "./SubtleNumber.svelte";
   import ItemImg from "./ItemImg.svelte";
   import { app } from "../lib/state.svelte.js";
-  import { tpl, num, needText } from "../lib/format.js";
+  import { tpl, num, needText, needIcon } from "../lib/format.js";
   import Stack from "./Stack.svelte";
   import { shuffle, tileIn, tileOut, toast, remember, cssMs } from "../lib/motion.js";
 
@@ -85,6 +85,9 @@
             {#if it.lost > 0}<span class="chip lost">{tpl(t.lost, it.lost)}</span>{/if}
           </div>
         {/each}
+        {#each g.broke || [] as b}
+          <div class="gline"><span class="chip broke"><Icon name="close" size={11} />{tpl(t.broke, b.label)}</span></div>
+        {/each}
         {#if g.xp > 0}<span class="gxp">+{g.xp} XP</span>{/if}
       </div>
       {/snippet}
@@ -107,7 +110,7 @@
               </div>
               <div class="needs">
                 {#each lk.reasons as r}
-                  <span class="need"><Icon name={r.kind === "vip" ? "card" : "lock"} size={11} /><span class="nt">{needText(t, r)}</span></span>
+                  <span class="need"><Icon name={needIcon(r)} size={11} /><span class="nt">{needText(t, r)}</span></span>
                 {/each}
               </div>
             </div>
@@ -493,6 +496,10 @@
   .chip.lost {
     background: rgba(255, 93, 93, 0.14);
     color: var(--red);
+  }
+  .chip.broke {
+    background: rgba(245, 181, 69, 0.12);
+    color: var(--warn);
   }
   .gxp {
     align-self: flex-end;

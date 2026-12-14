@@ -16,9 +16,9 @@
   let locked = $state(null);
   let gainId = 0;
 
-  function addGain(items, xp) {
+  function addGain(items, xp, broke) {
     const id = ++gainId;
-    gains = [...gains.slice(-2), { id, items, xp }];
+    gains = [...gains.slice(-2), { id, items, xp, broke: broke || [] }];
     setTimeout(() => (gains = gains.filter((g) => g.id !== id)), 2800);
   }
 
@@ -34,7 +34,7 @@
     hud: (d) => (hud = d.show ? d : null),
     hint: (d) => (hint = d.show ? { rich: !!d.rich } : null),
     progress: (d) => (work = d.stop ? null : { duration: d.duration, at: Date.now() }),
-    gain: (d) => addGain(d.items || [], d.xp || 0),
+    gain: (d) => addGain(d.items || [], d.xp || 0, d.broke),
     levelup: (d) => showLevel(d.level, d.label),
     locked: (d) => (locked = d.show ? { label: d.label, reasons: d.reasons || [] } : null),
     board: (d) => {
@@ -80,7 +80,7 @@
         }
         const items = [{ item: hud.job.item, label: hud.job.itemLabel, trunk: toTrunk, player: amount - toTrunk, lost: 0 }];
         if (Math.random() < 0.4) items.push({ item: "coin_exp", label: "EXP Coin", trunk: 0, player: 1, lost: 0 });
-        addGain(items, 12);
+        addGain(items, hud.levels === false ? 0 : 12, Math.random() < 0.3 ? [{ item: "blowtorch", label: "Blowtorch" }] : []);
         hud.count += amount;
         const p = hud.progress;
         p.into += 12 * 40;
@@ -105,6 +105,24 @@
     hud() {
       hud = hud ? null : structuredClone(mockHud);
       hint = hud ? { rich: false } : null;
+    },
+    levels() {
+      const on = board?.levels === false;
+      if (board) board.levels = on;
+      if (hud) hud.levels = on;
+    },
+    trunkSwitch() {
+      if (hud) hud.trunkOn = hud.trunkOn === false;
+      if (board) board.trunkOn = board.trunkOn === false;
+    },
+    bare() {
+      if (!board) return;
+      const off = board.usesLocks !== false;
+      board.usesLocks = !off;
+      board.usesVip = !off;
+      for (const j of board.jobs) {
+        j.locked = off ? false : j.reasons.length > 0;
+      }
     },
   };
 
@@ -150,6 +168,9 @@
     <button onclick={() => dev.trunk("none")}>No car</button>
     <button onclick={() => dev.trunk("off")}>Off</button>
     <button onclick={dev.locked}>Locked</button>
+    <button onclick={dev.levels}>Levels</button>
+    <button onclick={dev.trunkSwitch}>Trunk switch</button>
+    <button onclick={dev.bare}>No locks</button>
   </div>
 {/if}
 

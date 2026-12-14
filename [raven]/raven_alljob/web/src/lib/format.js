@@ -81,7 +81,12 @@ export function perkLadder(t, ladder = [], spots = []) {
   return [...rows.entries()].sort((a, b) => a[0] - b[0]).map(([level, lines]) => ({ level, lines }));
 }
 
+export function needIcon(reason) {
+  return reason.kind === "vip" ? "card" : reason.kind === "item" ? "bag" : "lock";
+}
+
 export function needText(t, reason) {
   if (reason.kind === "vip") return t.need_vip;
+  if (reason.kind === "item") return tpl(t.need_item, reason.label || reason.item);
   return tpl(t.need_level, reason.label || reason.job, reason.level);
 }

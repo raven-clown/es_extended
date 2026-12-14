@@ -38,6 +38,49 @@ test("level_of_returns_level_progress_and_need", function()
     eq({ Logic.levelOf("x", curve) }, { 1, 0, 100 })
 end)
 
+test("levels_switched_off_keep_everyone_at_level_one", function()
+    local off = { enabled = false, max = 30, base = 100, growth = 1.5 }
+    eq(Logic.levelsOn(curve), true)
+    eq(Logic.levelsOn(off), false)
+    eq({ Logic.levelOf(0, off) }, { 1, 0, 0 })
+    eq({ Logic.levelOf(99999, off) }, { 1, 0, 0 })
+    eq({ Logic.addXp(40, 50, off) }, { 40, 1, 1, 0 })
+    local job = { vip = true, requires = { sea = 10 } }
+    eq({ Logic.gate(job, { vip = true, levels = false }) }, { true, {} })
+    eq({ Logic.gate(job, { vip = false, levels = false }) }, { false, { { kind = "vip" } } })
+end)
+
+test("gate_asks_for_every_needed_item", function()
+    local job = { needs = { "rod", "bait" } }
+    local held = function(set)
+        return function(name)
+            return set[name] == true
+        end
+    end
+    eq({ Logic.gate(job, { has = held({ rod = true, bait = true }) }) }, { true, {} })
+    eq({ Logic.gate(job, { has = held({ rod = true }) }) }, { false, { { kind = "item", item = "bait" } } })
+    eq({ Logic.gate(job, {}) }, { false, { { kind = "item", item = "rod" }, { kind = "item", item = "bait" } } })
+    eq({ Logic.gate({ needs = {} }, {}) }, { true, {} })
+    eq({ Logic.gate({ needs = { { item = "torch", breaks = 5 } } }, { has = held({ torch = true }) }) }, { true, {} })
+end)
+
+test("need_list_reads_names_and_break_chances", function()
+    eq(Logic.needList({ "rod", { item = "torch", breaks = 5 }, { item = "saw", breaks = 250 }, { breaks = 3 }, 7 }), {
+        { item = "rod", breaks = 0 },
+        { item = "torch", breaks = 5 },
+        { item = "saw", breaks = 100 },
+    })
+    eq(Logic.needList(nil), {})
+end)
+
+test("wear_breaks_items_by_their_chance", function()
+    local needs = { "rod", { item = "torch", breaks = 5 }, { item = "saw", breaks = 50 } }
+    eq(Logic.wear(needs, fixed({ 5, 51 })), { "torch" })
+    eq(Logic.wear(needs, fixed({ 6, 50 })), { "saw" })
+    eq(Logic.wear(needs, fixed({ 100, 100 })), {})
+    eq(Logic.wear({ "rod" }, fixed({})), {})
+end)
+
 test("level_of_stops_at_max", function()
     local top = Logic.totalFor(30, curve)
     eq({ Logic.levelOf(top, curve) }, { 30, 0, 0 })

@@ -38,7 +38,10 @@ Config.Respawn = 15000
 Config.DeadHealth = 0
 
 --@ Level curve. XP to go from level L to L + 1 is base * L ^ growth, rounded
-Config.Levels = { max = 30, base = 100, growth = 1.5 }
+--@ enabled = false turns levels off: no XP, everyone works with the level 1 perks and spots,
+--@ level requirements in config.jobs.lua are ignored and the board and HUD hide levels.
+--@ Saved XP stays in the database and counts again when levels are turned back on
+Config.Levels = { enabled = true, max = 30, base = 100, growth = 1.5 }
 
 --@ XP for one gather when a job sets none
 Config.Xp = 10
@@ -91,7 +94,8 @@ Config.Boosters = {
 
 --@ Trunk of the player's own vehicle. When Config.Hooks.CanUseTrunk allows it, gathered items go
 --@ straight into the trunk of an owned vehicle parked within radius metres, and what does not fit
---@ goes to the player. Needs raven_trunk
+--@ goes to the player. Needs raven_trunk. enabled = false turns trunk delivery off: everything goes
+--@ to the player and the HUD hides the trunk section. A job can turn it off alone with trunk = false
 Config.Trunk = {
     enabled = true,
     radius = 40.0,

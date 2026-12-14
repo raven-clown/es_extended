@@ -20,6 +20,9 @@ local kneel = { dict = "anim@amb@clubhouse@tutorial@bkr_tut_ig3@", clip = "machi
 --@   xp                   XP per gather
 --@   vip                  needs Config.Vip.item
 --@   requires             levels needed in tracks (a job id when the job has no track), { sea = 10 }
+--@   needs                items the player must hold to work the job. A name, or { item, breaks } where
+--@                        breaks is the percent chance one of them breaks on each gather:
+--@                        needs = { "gloves", { item = "blowtorch", breaks = 5 } }
 --@   secret               left off the board, the map and waypoints until the player can work it
 --@   boost, trunk         false turns Config.Boosters or the trunk off for this job
 --@   anim, tool, blip     animation, props held while gathering, map blip

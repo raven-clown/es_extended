@@ -2,6 +2,16 @@
 
 All notable changes to raven_alljob. Versions follow [semantic versioning](https://semver.org).
 
+## [1.1.0] - 2026-12-14
+
+### Added
+- `Config.Levels.enabled = false` turns levels off: no XP, level 1 perks and spots, `requires` ignored, and no database reads or writes at all
+- `needs` on a job: items the player must hold, each with an optional percent chance to break on every gather
+- The board and HUD hide whatever is not in use: levels, trunk, the VIP pill, and the job tabs when no job has a gate
+
+### Changed
+- Motion follows the transitions.dev recipes throughout the board and the HUD
+
 ## [1.0.0] - 2026-12-14
 
 First version. Replaces `r5x_alljob`.

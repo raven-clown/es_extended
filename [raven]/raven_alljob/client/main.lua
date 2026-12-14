@@ -160,6 +160,8 @@ local function hud()
         duration = session.data.duration,
         trunk = session.trunk,
         count = session.count,
+        levels = session.data.levels ~= false,
+        trunkOn = session.data.trunkOn ~= false,
     })
 end
 
@@ -348,7 +350,7 @@ local function gather(index)
     table.sort(gains, function(a, b)
         return a.item == job.item or (b.item ~= job.item and a.item < b.item)
     end)
-    send("gain", { items = gains, xp = out.xp })
+    send("gain", { items = gains, xp = out.xp, broke = out.broke })
     if out.levelUp then
         send("levelup", { level = out.progress.level, label = s.data.trackLabel })
         PlaySoundFrontend(-1, "RANK_UP", "HUD_AWARDS", true)

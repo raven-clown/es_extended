@@ -24,7 +24,14 @@ function Logic.totalFor(level, curve)
     return total
 end
 
+function Logic.levelsOn(curve)
+    return not (type(curve) == "table" and curve.enabled == false)
+end
+
 function Logic.levelOf(xp, curve)
+    if not Logic.levelsOn(curve) then
+        return 1, 0, 0
+    end
     local max = curveOf(curve)
     xp = math.max(0, math.floor(tonumber(xp) or 0))
     local level = 1
@@ -40,8 +47,11 @@ function Logic.levelOf(xp, curve)
 end
 
 function Logic.addXp(xp, gain, curve)
-    local max = curveOf(curve)
     xp = math.max(0, math.floor(tonumber(xp) or 0))
+    if not Logic.levelsOn(curve) then
+        return xp, 1, 1, 0
+    end
+    local max = curveOf(curve)
     gain = math.max(0, math.floor(tonumber(gain) or 0))
     local cap = Logic.totalFor(max, curve)
     local before = Logic.levelOf(xp, curve)
@@ -107,12 +117,47 @@ function Logic.duration(base, perks, floor)
     return math.max(math.floor(tonumber(floor) or 0), math.floor(base * speed + 0.5))
 end
 
+function Logic.needList(needs)
+    local out = {}
+    if type(needs) ~= "table" then
+        return out
+    end
+    for i = 1, #needs do
+        local n = needs[i]
+        if type(n) == "string" then
+            out[#out + 1] = { item = n, breaks = 0 }
+        elseif type(n) == "table" and type(n.item) == "string" then
+            out[#out + 1] = { item = n.item, breaks = math.max(0, math.min(100, tonumber(n.breaks) or 0)) }
+        end
+    end
+    return out
+end
+
+function Logic.wear(needs, rand)
+    local out = {}
+    local list = Logic.needList(needs)
+    for i = 1, #list do
+        local n = list[i]
+        if n.breaks > 0 and rand(1, 100) <= n.breaks then
+            out[#out + 1] = n.item
+        end
+    end
+    return out
+end
+
 function Logic.gate(job, ctx)
     local reasons = {}
     if job.vip and not ctx.vip then
         reasons[#reasons + 1] = { kind = "vip" }
     end
-    if type(job.requires) == "table" then
+    local needs = Logic.needList(job.needs)
+    for i = 1, #needs do
+        local name = needs[i].item
+        if not (ctx.has and ctx.has(name)) then
+            reasons[#reasons + 1] = { kind = "item", item = name }
+        end
+    end
+    if type(job.requires) == "table" and ctx.levels ~= false then
         local names = {}
         for name in pairs(job.requires) do
             names[#names + 1] = name

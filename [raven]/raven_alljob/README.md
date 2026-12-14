@@ -82,6 +82,22 @@ Config.Tracks = { sea = { label = "Sea" } }
 
 Jobs with the same `track` earn and spend the same level. A job without a track has a level of its own named by its id. `requires = { sea = 10 }` asks for level 10 in the Sea track.
 
+### Turning parts off
+
+Anything a server does not use is hidden from the board and the HUD.
+
+- `Config.Levels.enabled = false` turns levels off. No XP is given, everyone works with the level 1 perks and spots, `requires` is ignored, and levels, XP bars and the rewards list are hidden. The resource then never touches the database: nothing is loaded when a player joins and nothing is saved. XP already saved stays in the table and counts again when levels are turned back on
+- `Config.Trunk.enabled = false` turns trunk delivery off. Everything goes to the player and the trunk section and trunk wording are hidden. `trunk = false` on a job does the same for that job only
+- When no job uses `vip`, the VIP card pill is hidden. When no job has a gate (`vip`, `needs`, or `requires` with levels on), the All, Open and Locked tabs are hidden
+
+### Items a job needs
+
+```lua
+needs = { "gloves", { item = "blowtorch", breaks = 5 } },
+```
+
+The player must hold every listed item to work the job. Missing ones show on the board and the HUD like the other gates. An entry with `breaks` has that percent chance of losing one on each gather, shown in the gain banner. If a needed item is gone when a gather finishes, the gather gives nothing and the next one shows the job as locked.
+
 ### Trunk delivery
 
 When a player works a job the client sends the few closest networked vehicles (the one they last drove first). The server takes the first one the player owns, within `Config.Trunk.radius` metres and in the same routing bucket, and links it with raven_trunk's `link` export. Every gather then asks `Config.Hooks.CanUseTrunk(xPlayer, job, info)`:
@@ -125,7 +141,7 @@ Client:
 - Spots are laid out from the job id the same way on the server and every client, so the server knows where each one is without sending it
 - A gather starts only inside the job area, within `Config.Reach` (+ `Config.Slack`) of the spot, on foot and alive, on a spot the player's level shows and that has grown back for that player. One gather at a time, one request per `Config.Gap` ms
 - It finishes only after the gather time (minus `Config.Grace`) and before `Config.Late`, with the player still at the spot. Early finishes, far starts and locked spots are logged as suspicious
-- Gates (VIP card, levels) are checked when a player enters a job and again on every gather. Dropping the VIP card mid-shift ends the shift on the next gather
+- Gates (VIP card, levels, needed items) are checked when a player enters a job and again on every gather. Dropping the VIP card or a needed item mid-shift ends the shift on the next gather, and needed items are checked once more before a gather pays out
 - The trunk is only one the player owns, close by, in the same routing bucket, checked again on every gather
 - Item weights, limits and labels are read live from the core, not from a copy taken when the resource started
 

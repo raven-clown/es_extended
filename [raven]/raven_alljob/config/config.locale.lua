@@ -16,12 +16,14 @@ Config.Locale = {
     err_full_both = "Your trunk and your inventory are full",
     err_early = "Gathering was interrupted",
     err_late = "Gathering took too long, try again",
+    err_tool = "You no longer have what this job needs",
 }
 
 --@ Text in the job board and the work HUD. %s and %d are filled in by the UI
 Config.UiLocale = {
     title = "Jobs",
     subtitle = "Gather by hand, level up, unlock more",
+    subtitle_plain = "Gather by hand",
     all = "All",
     open = "Open",
     locked = "Locked",
@@ -39,6 +41,7 @@ Config.UiLocale = {
     needs = "Needs",
     need_vip = "VIP card",
     need_level = "%s level %d",
+    need_item = "%s",
     have_level = "you are %d",
     waypoint = "Set waypoint",
     working = "You are here",
@@ -71,5 +74,6 @@ Config.UiLocale = {
     to_trunk = "trunk",
     to_bag = "bag",
     lost = "%d did not fit",
+    broke = "%s broke",
     locked_here = "Locked job",
 }

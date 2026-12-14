@@ -1,6 +1,7 @@
 export const mockLocale = {
   title: "Jobs",
   subtitle: "Gather by hand, level up, unlock more",
+  subtitle_plain: "Gather by hand",
   all: "All",
   open: "Open",
   locked: "Locked",
@@ -18,6 +19,7 @@ export const mockLocale = {
   needs: "Needs",
   need_vip: "VIP card",
   need_level: "%s level %d",
+  need_item: "%s",
   have_level: "you are %d",
   waypoint: "Set waypoint",
   working: "You are here",
@@ -50,6 +52,7 @@ export const mockLocale = {
   to_trunk: "trunk",
   to_bag: "bag",
   lost: "%d did not fit",
+  broke: "%s broke",
   locked_here: "Locked job",
 };
 
@@ -112,7 +115,10 @@ export const mockBoard = {
     job("shrimp", "Shrimp", "fish", "work_shrimp", "Shrimp", 7, 1200, 1852, { track: "sea", trackLabel: "Sea" }),
     job("crab", "Crab", "crab", "work_crab", "Crab", 7, 1200, 1852, { track: "sea", trackLabel: "Sea" }),
     job("steel", "Scrap steel", "gear", "work_scr_steel", "Scrap steel", 1, 0, 100, {
-      reasons: [{ kind: "level", job: "mine", label: "Mine", level: 15, have: 12 }],
+      reasons: [
+        { kind: "level", job: "mine", label: "Mine", level: 15, have: 12 },
+        { kind: "item", item: "blowtorch", label: "Blowtorch" },
+      ],
       gathered: 0,
     }),
     job("squid", "Squid", "squid", "work_squid", "Squid", 7, 1200, 1852, {

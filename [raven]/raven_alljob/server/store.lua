@@ -5,8 +5,15 @@ local ready = false
 local rows = {}
 local dirty = {}
 local loading = {}
+local OFFLINE <const> = type(Config.Levels) == "table" and Config.Levels.enabled == false
+
+Store.offline = OFFLINE
 
 function Store.init()
+    if OFFLINE then
+        ready = true
+        return
+    end
     MySQL.query.await([[
         CREATE TABLE IF NOT EXISTS `raven_alljob` (
             `identifier` VARCHAR(64) NOT NULL,
@@ -24,6 +31,10 @@ function Store.get(identifier)
     local hit = rows[identifier]
     if hit then
         return hit
+    end
+    if OFFLINE then
+        rows[identifier] = {}
+        return rows[identifier]
     end
     if loading[identifier] then
         local p = loading[identifier]
@@ -71,6 +82,9 @@ function Store.row(identifier, track)
 end
 
 function Store.touch(identifier, track)
+    if OFFLINE then
+        return
+    end
     local set = dirty[identifier]
     if not set then
         set = {}

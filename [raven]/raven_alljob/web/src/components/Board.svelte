@@ -52,6 +52,13 @@
     }
   });
 
+  let uses = $state({ vip: true, locks: true, levels: true, trunk: true });
+  $effect.pre(() => {
+    if (!data) return;
+    uses = { vip: data.usesVip !== false, locks: data.usesLocks !== false, levels: data.levels !== false, trunk: data.trunkOn !== false };
+    if (!uses.locks) tab = 0;
+  });
+
   let grid = $state(null);
   let detailScroll = $state(null);
 
@@ -80,10 +87,11 @@
       <span class="head-icon"><Icon name="pick" size={22} /></span>
       <div class="head-titles">
         <span class="head-title">{t.title}</span>
-        <span class="head-sub">{t.subtitle}</span>
+        <span class="head-sub">{uses.levels ? t.subtitle : t.subtitle_plain}</span>
       </div>
       <div class="head-tools">
-        <div class="t-tabs seg" role="tablist" use:tabsPill={tab}>
+        {#if uses.locks}
+        <div class="t-tabs seg" role="tablist" use:tabsPill={tab} transition:fadeBlur>
           <span class="t-tabs-pill"></span>
           {#each tabs as item, i}
             <button type="button" class="t-tab" role="tab" aria-selected={tab === i ? "true" : "false"} onclick={() => tab !== i && pickTab(i)}>
@@ -96,7 +104,9 @@
             </button>
           {/each}
         </div>
-        <span class="vip t-skel" class:on={data?.vip} class:is-revealed={!!data} class:is-resetting={resetting}>
+        {/if}
+        {#if uses.vip}
+        <span class="vip t-skel" class:on={data?.vip} class:is-revealed={!!data} class:is-resetting={resetting} transition:fadeBlur>
           <span class="vip-size xfade" aria-hidden="true"><span>{t.vip_on}</span><span>{t.vip_off}</span></span>
           <span class="t-skel-skeleton is-pulsing" aria-hidden="true"><i></i></span>
           <span class="t-skel-content vip-in">
@@ -104,6 +114,7 @@
             <span class="xfade"><span class:is-on={data?.vip}>{t.vip_on}</span><span class:is-on={!data?.vip}>{t.vip_off}</span></span>
           </span>
         </span>
+        {/if}
         <button type="button" class="close-btn" onclick={() => onclose?.()}>
           <kbd>{t.close}</kbd><Icon name="close" size={16} />
         </button>
@@ -126,7 +137,7 @@
               {#each shown as job (job.id)}
                 <div class="cell" animate:shuffle out:tileOut>
                   <div class="enter" in:tileIn>
-                    <JobCard {job} selected={picked?.id === job.id} current={data.current === job.id} levels={data.levels !== false} onselect={(id) => (selected = id)} />
+                    <JobCard {job} selected={picked?.id === job.id} current={data.current === job.id} levels={uses.levels} onselect={(id) => (selected = id)} />
                   </div>
                 </div>
               {/each}
@@ -151,7 +162,7 @@
         <div class="t-skel-content scroller detail-scroll" bind:this={detailScroll}>
           {#if data && picked}
             <div class="page">
-              <JobDetail job={picked} current={data.current === picked.id} levels={data.levels !== false} {onwaypoint} />
+              <JobDetail job={picked} current={data.current === picked.id} levels={uses.levels} trunkOn={uses.trunk} {onwaypoint} />
             </div>
           {/if}
         </div>
