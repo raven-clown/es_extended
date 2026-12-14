@@ -69,5 +69,6 @@ Config.Locale = {
         kind_trade = "Exchange",
         kind_mission = "Mission",
         traded = "Done",
+        working = "Working",
     },
 }

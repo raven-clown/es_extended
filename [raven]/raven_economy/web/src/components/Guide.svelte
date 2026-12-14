@@ -4,7 +4,7 @@
   import { ui, t } from "../lib/state.svelte.js";
   import { toneOf } from "../lib/offers.js";
   import { money, moneyFull, sc } from "../lib/format.js";
-  import { fadeBlur } from "../lib/motion.js";
+  import { fadeBlur, shuffle, tileIn, tileOut, remember } from "../lib/motion.js";
 
   let { query = "", onwaypoint } = $props();
   let openId = $state(null);
@@ -19,15 +19,30 @@
       .filter((s) => s.label.toLowerCase().includes(q) || s.offers.length > 0);
   });
 
+  let list;
+  const rowLists = {};
+
+  $effect.pre(() => {
+    shops.length;
+    for (const s of shops) {
+      s.id;
+      s.offers.length;
+      for (const o of s.offers) o.id;
+    }
+    remember(list);
+    for (const el of Object.values(rowLists)) remember(el);
+  });
+
   $effect(() => {
     if (openId == null && shops.length > 0) openId = shops[0].id;
   });
 </script>
 
-<div class="guide">
+<div class="guide" bind:this={list}>
   {#each shops as s (s.id)}
     {@const open = openId === s.id || searching}
-    <div class="shop" class:open>
+    <div class="shop-cell" animate:shuffle out:tileOut>
+    <div class="shop t-acc" class:open data-open={open ? "true" : "false"} in:tileIn>
       <div class="bar">
         <button type="button" class="toggle" aria-expanded={open} onclick={() => (openId = openId === s.id ? "" : s.id)}>
           <span class="ic"><Icon name={s.icon ?? "cart"} size={16} /></span>
@@ -36,15 +51,15 @@
             {#if s.description}<span class="desc">{s.description}</span>{/if}
           </span>
           <span class="n">{s.offers.length}</span>
-          <span class="chev"><Icon name="chev-down" size={14} /></span>
+          <span class="chev t-acc-chevron"><Icon name="chev-down" size={14} /></span>
         </button>
         <button type="button" class="go" onclick={() => onwaypoint(s.coords)}><Icon name="pin" size={13} /><span>{t("go")}</span></button>
       </div>
-      <div class="drawer">
-        <div class="inner">
-          <div class="rows">
+      <div class="drawer t-acc-panel">
+        <div class="inner t-acc-panel-inner">
+          <div class="rows" bind:this={rowLists[s.id]}>
             {#each s.offers as o (o.id)}
-              <div class="row">
+              <div class="row" animate:shuffle in:tileIn out:tileOut>
                 <span class="well"><Art e={{ t: "item", name: o.item, count: o.count }} /></span>
                 <span class="label">{o.label}{#if o.count > 1}<span class="x"> x{o.count}</span>{/if}</span>
                 <span class="cap">{o.trade === "sell" ? t("sells_for") : t("costs")}</span>
@@ -62,6 +77,7 @@
           </div>
         </div>
       </div>
+    </div>
     </div>
   {/each}
   {#if shops.length === 0}
@@ -161,10 +177,6 @@
   .chev {
     display: flex;
     color: var(--muted);
-    transition: transform var(--dur) var(--ease);
-  }
-  .open .chev {
-    transform: rotate(180deg);
   }
   .go,
   .find {
@@ -199,32 +211,15 @@
   .find-space {
     width: calc(58 * var(--u));
   }
-  .drawer {
-    display: grid;
-    grid-template-rows: 0fr;
-    transition: grid-template-rows var(--dur) var(--ease);
-  }
-  .open .drawer {
-    grid-template-rows: 1fr;
-  }
-  .inner {
-    min-height: 0;
-    overflow: hidden;
+  .shop-cell {
+    flex-shrink: 0;
   }
   .rows {
+    position: relative;
     display: flex;
     flex-direction: column;
     gap: calc(4 * var(--u));
     padding: 0 calc(10 * var(--u)) calc(10 * var(--u));
-    opacity: 0;
-    transform: translateY(calc(-4 * var(--u)));
-    transition:
-      opacity var(--dur-fast) var(--ease),
-      transform var(--dur) var(--ease);
-  }
-  .open .rows {
-    opacity: 1;
-    transform: none;
   }
   .row {
     display: flex;
@@ -323,9 +318,7 @@
     color: var(--text-2);
   }
   @media (prefers-reduced-motion: reduce) {
-    .drawer,
-    .rows,
-    .chev {
+    .shop {
       transition: none;
     }
   }

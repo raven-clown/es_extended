@@ -9,7 +9,9 @@
   import { ui, t, serverNow } from "../lib/state.svelte.js";
   import { primary, held, maxTimes, stateOf, entryLabel, toneOf } from "../lib/offers.js";
   import { fill, num, short, money, moneyFull, span } from "../lib/format.js";
-  import { fadeIn, fadeOut, fadeBlur } from "../lib/motion.js";
+  import { pageIn, fadeBlur } from "../lib/motion.js";
+  import Fill from "./Fill.svelte";
+  import TextSwap from "./TextSwap.svelte";
 
   let { offer, ontrade } = $props();
 
@@ -25,19 +27,18 @@
   const state = $derived(offer ? stateOf(offer, view) : "ok");
   const main = $derived(offer ? primary(offer) : null);
   const canTrade = $derived(!!offer && state === "ok" && max >= 1 && !busy);
-  const confirmText = $derived.by(() => {
-    if (!offer) return "";
-    if (state === "done") return t("done");
-    if (state === "sold_out") return t("sold_out");
-    if (state === "missing" || max < 1) return t("not_ready");
-    return offer.max > 1 ? `${t("confirm_" + offer.kind)} x${num(times)}` : t("confirm_" + offer.kind);
+  const faceKey = $derived.by(() => {
+    if (!offer) return "text|";
+    if (busy) return "busy";
+    if (flash) return "flash";
+    if (state === "locked") return "lock|" + (offer.locked ?? t("locked"));
+    if (state === "done") return "text|" + t("done");
+    if (state === "sold_out") return "text|" + t("sold_out");
+    if (state === "missing" || max < 1) return "text|" + t("not_ready");
+    return offer.max > 1 ? "count|" + t("confirm_" + offer.kind) : "text|" + t("confirm_" + offer.kind);
   });
   const countdown = $derived(offer?.reset ? fill(t("resets"), span(offer.reset - clock)) : "");
-  const leftText = $derived.by(() => {
-    if (!offer || offer.left == null) return "";
-    const key = offer.period === "weekly" ? "left_week" : offer.period === "never" ? "left" : "left_today";
-    return fill(t(key), num(offer.left));
-  });
+  const leftKey = $derived(offer?.period === "weekly" ? "left_week" : offer?.period === "never" ? "left" : "left_today");
 
   const fmt = (e) => (n) => (e.t === "item" ? num(n) : money(n));
 
@@ -91,56 +92,63 @@
   {:else}
     <div class="body" transition:fadeBlur>
       <PaneHead icon={KIND_ICONS[offer.kind] ?? "tag"} title={t("kind_" + offer.kind)}>
-        {#if countdown}<span class="reset"><Icon name="clock" size={12} /><span>{countdown}</span></span>{/if}
+        {#if countdown}<span class="reset" transition:fadeBlur><Icon name="clock" size={12} /><span>{countdown}</span></span>{/if}
       </PaneHead>
-      <div class="swap">
-      {#key offer.id}
-      <div class="content" in:fadeIn out:fadeOut>
-        <div class="head">
-          <span class="pic"><Art e={main} /></span>
-          <div class="info">
-            <span class="name">{offer.label}</span>
-            {#if offer.description}<span class="desc">{offer.description}</span>{/if}
-          </div>
-        </div>
-
-        <div class="lists">
-          <section>
-            <h3>{t("you_give")}</h3>
-            {#each offer.give as e (e.t + e.name)}
-              {@const need = e.count * times}
-              {@const have = held(view, e)}
-              <div class="row" class:short={have < need}>
-                <span class="well"><Art {e} /></span>
-                <span class="text">
-                  <span class="rl">{entryLabel(e, view, ui.accounts)}</span>
-                  <span class="rh" title={e.t === "item" ? undefined : moneyFull(have)}>{fill(t("have"), e.t === "item" ? num(have) : money(have))}</span>
-                </span>
-                <span class="need" title={e.t === "item" ? undefined : moneyFull(need)}><SubtleNumber value={need} format={fmt(e)} /></span>
+      <div class="offer-swap">
+        {#key offer.id}
+          <div class="content" in:pageIn out:pageIn={{ from: -1 }}>
+            <div class="head">
+              <span class="pic"><Art e={main} /></span>
+              <div class="info">
+                <span class="name">{offer.label}</span>
+                {#if offer.description}<span class="desc">{offer.description}</span>{/if}
               </div>
-            {/each}
-          </section>
-          <div class="arrow"><Icon name="arrow" size={13} /></div>
-          <section>
-            <h3>{t("you_get")}</h3>
-            {#each offer.get as e (e.t + e.name)}
-              <div class="row get tone-{toneOf(e)}">
-                <span class="well"><Art {e} /></span>
-                <span class="text"><span class="rl">{entryLabel(e, view, ui.accounts)}</span></span>
-                <span class="need" title={e.t === "item" ? undefined : moneyFull(e.count * times)}>+<SubtleNumber value={e.count * times} format={fmt(e)} /></span>
-              </div>
-            {/each}
-          </section>
-        </div>
+            </div>
 
-        {#if leftText || offer.stock != null}
-          <div class="meta">
-            {#if leftText}<span class="chip warn"><Icon name="user" size={11} />{leftText}</span>{/if}
-            {#if offer.stock != null}<span class="chip" class:red={offer.stock === 0} class:warn={offer.stock > 0}><Icon name="stack" size={11} />{offer.stock === 0 ? t("sold_out") : fill(t("stock"), short(offer.stock))}</span>{/if}
+            <div class="lists">
+              <section>
+                <h3>{t("you_give")}</h3>
+                {#each offer.give as e (e.t + e.name)}
+                  {@const need = e.count * times}
+                  {@const have = held(view, e)}
+                  <div class="row" class:short={have < need}>
+                    <span class="well"><Art {e} /></span>
+                    <span class="text">
+                      <span class="rl">{entryLabel(e, view, ui.accounts)}</span>
+                      <span class="rh" title={e.t === "item" ? undefined : moneyFull(have)}><Fill tpl={t("have")} value={have} format={fmt(e)} /></span>
+                    </span>
+                    <span class="need" title={e.t === "item" ? undefined : moneyFull(need)}><SubtleNumber value={need} format={fmt(e)} /></span>
+                  </div>
+                {/each}
+              </section>
+              <div class="arrow"><Icon name="arrow" size={13} /></div>
+              <section>
+                <h3>{t("you_get")}</h3>
+                {#each offer.get as e (e.t + e.name)}
+                  <div class="row get tone-{toneOf(e)}">
+                    <span class="well"><Art {e} /></span>
+                    <span class="text"><span class="rl">{entryLabel(e, view, ui.accounts)}</span></span>
+                    <span class="need" title={e.t === "item" ? undefined : moneyFull(e.count * times)}>+<SubtleNumber value={e.count * times} format={fmt(e)} /></span>
+                  </div>
+                {/each}
+              </section>
+            </div>
+
+            {#if offer.left != null || offer.stock != null}
+              <div class="meta">
+                {#if offer.left != null}<span class="chip warn"><Icon name="user" size={11} /><Fill tpl={t(leftKey)} value={offer.left} format={num} /></span>{/if}
+                {#if offer.stock != null}
+                  <span class="chip" class:red={offer.stock === 0} class:warn={offer.stock > 0}>
+                    <Icon name="stack" size={11} />
+                    <TextSwap value={offer.stock === 0}>
+                      {#snippet children(out)}{#if out}{t("sold_out")}{:else}<Fill tpl={t("stock")} value={offer.stock} format={short} />{/if}{/snippet}
+                    </TextSwap>
+                  </span>
+                {/if}
+              </div>
+            {/if}
           </div>
-        {/if}
-      </div>
-      {/key}
+        {/key}
       </div>
 
       <div class="action">
@@ -148,20 +156,29 @@
           <Stepper bind:value={times} min={1} max={Math.max(1, max)} disabled={max < 1 || busy} maxLabel={t("max")} />
         </div>
         <button type="button" class="confirm" disabled={!canTrade && !flash} onclick={confirm}>
-          <span class="face" class:gone={busy || flash}>
-            <span class="label-swap">
-              {#key state === "locked" ? "locked:" + offer.locked : offer.kind + ":" + state}
-                <span class="txt" in:fadeIn out:fadeOut>
-                  {#if state === "locked"}<Icon name="lock" size={14} />{/if}
-                  <span class="ell">{state === "locked" ? offer.locked : confirmText}</span>
-                </span>
-              {/key}
-            </span>
+          <span class="face">
+            <TextSwap value={faceKey}>
+              {#snippet children(k)}
+                {#if k === "busy"}
+                  <span class="t-shimmer" data-text={t("working")}>{t("working")}</span>
+                {:else if k === "flash"}
+                  <Icon name="check" size={15} /><span>{t("traded")}</span>
+                {:else if k.startsWith("lock|")}
+                  <Icon name="lock" size={14} /><span class="ell">{k.slice(5)}</span>
+                {:else if k.startsWith("count|")}
+                  <span class="ell">{k.slice(6)} x<SubtleNumber value={times} format={num} /></span>
+                {:else}
+                  <span class="ell">{k.slice(5)}</span>
+                {/if}
+              {/snippet}
+            </TextSwap>
           </span>
-          <span class="face alt" class:gone={!busy}><span class="spinner"></span></span>
-          <span class="face alt" class:gone={!flash}><Icon name="check" size={15} />{t("traded")}</span>
         </button>
-        <div class="error" class:show={!!error}>{error}</div>
+        <div class="error">
+          <TextSwap value={error}>
+            {#snippet children(msg)}{msg}{/snippet}
+          </TextSwap>
+        </div>
       </div>
     </div>
   {/if}
@@ -207,10 +224,11 @@
     flex-direction: column;
     gap: calc(12 * var(--u));
   }
-  .swap {
+  .offer-swap {
     flex: 1;
     min-height: 0;
     display: grid;
+    grid-template-rows: minmax(0, 1fr);
   }
   .content {
     grid-area: 1 / 1;
@@ -220,24 +238,14 @@
     gap: calc(12 * var(--u));
   }
   .step-slot {
-    transition: opacity var(--dur) var(--ease);
+    transition:
+      opacity var(--dur-fast) var(--ease),
+      filter var(--dur-fast) var(--ease);
   }
   .step-slot.off {
     opacity: 0;
+    filter: blur(2px);
     pointer-events: none;
-  }
-  .label-swap {
-    min-width: 0;
-    display: grid;
-    justify-items: center;
-  }
-  .txt {
-    grid-area: 1 / 1;
-    min-width: 0;
-    max-width: 100%;
-    display: inline-flex;
-    align-items: center;
-    gap: calc(6 * var(--u));
   }
   .ell {
     min-width: 0;
@@ -367,6 +375,7 @@
     font-variant-numeric: tabular-nums;
     color: var(--muted);
     white-space: nowrap;
+    transition: color var(--dur-fast) var(--ease);
   }
   .need {
     flex-shrink: 0;
@@ -415,6 +424,10 @@
     font-weight: 500;
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
+    transition:
+      background-color var(--dur-fast) var(--ease),
+      box-shadow var(--dur-fast) var(--ease),
+      color var(--dur-fast) var(--ease);
   }
   .chip.warn {
     background: rgba(245, 181, 69, 0.12);
@@ -461,51 +474,32 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: calc(6 * var(--u));
     padding: 0 calc(12 * var(--u));
-    transition:
-      opacity var(--dur) var(--ease),
-      transform var(--dur) var(--ease);
   }
-  .face.gone {
-    opacity: 0;
-    transform: translateY(calc(6 * var(--u)));
+  .face :global(.t-text-swap) {
+    min-width: 0;
+    max-width: 100%;
+    display: inline-flex;
+    align-items: center;
+    gap: calc(6 * var(--u));
   }
-  .spinner {
-    width: calc(16 * var(--u));
-    height: calc(16 * var(--u));
-    border-radius: 50%;
-    border: calc(2 * var(--u)) solid rgba(6, 20, 32, 0.25);
-    border-top-color: #061420;
-    animation: spin 700ms linear infinite;
-  }
-  .face.gone .spinner {
-    animation: none;
-  }
-  @keyframes spin {
-    to {
-      transform: rotate(360deg);
-    }
+  .t-shimmer {
+    --shimmer-base: rgba(6, 20, 32, 0.55);
+    --shimmer-highlight: #061420;
   }
   .error {
     min-height: calc(16 * var(--u));
     font-family: var(--font-body);
     font-size: calc(11.5 * var(--u));
     color: var(--red);
-    opacity: 0;
-    transition: opacity var(--dur) var(--ease);
-  }
-  .error.show {
-    opacity: 1;
   }
   @media (prefers-reduced-motion: reduce) {
-    .face,
     .confirm,
-    .error {
+    .rh,
+    .need,
+    .chip,
+    .step-slot {
       transition: none;
-    }
-    .spinner {
-      animation-duration: 2s;
     }
   }
 </style>

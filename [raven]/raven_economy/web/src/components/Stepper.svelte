@@ -1,8 +1,10 @@
 <script>
   import Icon from "./Icon.svelte";
-  import SubtleNumber from "./SubtleNumber.svelte";
 
-  let { value = $bindable(1), min = 1, max = 1, disabled = false, maxLabel = "Max" } = $props();
+  let { value = $bindable(1), min = 1, max = 1, disabled = false, maxLabel = "Max", format = (n) => String(n) } = $props();
+
+  let group;
+  let current = null;
 
   function clamp(n) {
     n = Math.floor(Number(n));
@@ -13,13 +15,59 @@
   function bump(dir, e) {
     value = clamp(value + dir * (e.shiftKey ? 10 : 1));
   }
+
+  function setDigits(str) {
+    let same = 0;
+    while (same < current.length && same < str.length && current[same] === str[same]) same++;
+    group.classList.remove("is-animating");
+    group.replaceChildren();
+    [...str].forEach((ch, i) => {
+      const fresh = document.createElement("span");
+      fresh.className = "t-digit";
+      fresh.textContent = ch;
+      if (i < same || !/\d/.test(ch)) {
+        fresh.dataset.same = "";
+        group.appendChild(fresh);
+        return;
+      }
+      const slot = document.createElement("span");
+      slot.className = "t-digit-slot";
+      const fromEnd = str.length - 1 - i;
+      if (fromEnd === 1) slot.dataset.stagger = "1";
+      else if (fromEnd === 0) slot.dataset.stagger = "2";
+      const oldCh = current[current.length - (str.length - i)];
+      if (oldCh && /\d/.test(oldCh)) {
+        const old = document.createElement("span");
+        old.className = "t-digit-old";
+        old.setAttribute("aria-hidden", "true");
+        old.textContent = oldCh;
+        slot.appendChild(old);
+      }
+      slot.appendChild(fresh);
+      group.appendChild(slot);
+    });
+    current = str;
+    void group.offsetHeight;
+    group.classList.add("is-animating");
+  }
+
+  $effect(() => {
+    const str = format(value);
+    if (!group) return;
+    if (current === null) {
+      group.textContent = str;
+      current = str;
+      return;
+    }
+    if (str !== current) setDigits(str);
+  });
 </script>
 
 <div class="stepper" class:off={disabled}>
   <button type="button" class="step" class:dim={disabled || value <= min} disabled={disabled || value <= min} onclick={(e) => bump(-1, e)} aria-label="Less">
     <Icon name="minus" size={15} />
   </button>
-  <div class="digits"><SubtleNumber {value} /></div>
+  <div class="digits"><span class="t-digit-group" bind:this={group}></span></div>
   <button type="button" class="step" class:dim={disabled || value >= max} disabled={disabled || value >= max} onclick={(e) => bump(1, e)} aria-label="More">
     <Icon name="plus" size={15} />
   </button>

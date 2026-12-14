@@ -3,7 +3,10 @@
   import Art from "./Art.svelte";
   import { ui, t } from "../lib/state.svelte.js";
   import { primary, held, stateOf, maxTimes, toneOf } from "../lib/offers.js";
-  import { fill, num, short, money, moneyFull } from "../lib/format.js";
+  import { num, short, money, moneyFull } from "../lib/format.js";
+  import { fadeBlur } from "../lib/motion.js";
+  import Fill from "./Fill.svelte";
+  import TextSwap from "./TextSwap.svelte";
 
   let { offer, selected = false, onpick } = $props();
 
@@ -20,15 +23,15 @@
     if (state === "locked") return { icon: "lock", text: t("locked"), tone: "mute" };
     if (state === "done") return { icon: "check", text: t("done"), tone: "mute" };
     if (state === "sold_out") return { icon: "stack", text: t("sold_out"), tone: "red" };
-    if (offer.left != null) return { icon: "user", text: fill(t("left"), num(offer.left)), tone: "warn" };
-    if (offer.stock != null) return { icon: "stack", text: short(offer.stock), tone: "warn" };
+    if (offer.left != null) return { icon: "user", tpl: t("left"), value: offer.left, format: num, tone: "warn" };
+    if (offer.stock != null) return { icon: "stack", tpl: "%s", value: offer.stock, format: short, tone: "warn" };
     return null;
   });
 
   const sub = $derived.by(() => {
-    if (simple) return have != null ? { text: fill(t("have"), num(have)), dim: have === 0 } : null;
-    if (state === "ok") return { text: fill(t("ready"), num(ready)), dim: false };
-    if (state === "missing") return { text: t("not_ready"), dim: true };
+    if (simple) return have != null ? { kind: "have", tpl: t("have"), value: have, dim: have === 0 } : null;
+    if (state === "ok") return { kind: "ready", tpl: t("ready"), value: ready, dim: false };
+    if (state === "missing") return { kind: "missing", text: t("not_ready"), dim: true };
     return null;
   });
 
@@ -37,25 +40,33 @@
   }
 </script>
 
+{#snippet subText()}
+  <TextSwap value={sub?.kind ?? ""}>
+    {#snippet children(k)}{#if k && sub?.tpl}<Fill tpl={sub.tpl} value={sub.value} format={num} />{:else if k}{sub?.text ?? ""}{/if}{/snippet}
+  </TextSwap>
+{/snippet}
+
 <button type="button" class="tile {state}" class:selected onclick={() => onpick?.(offer.id)} title={offer.description || undefined}>
   <div class="top">
-    {#if badge}
-      <span class="chip {badge.tone}"><Icon name={badge.icon} size={10} /><span>{badge.text}</span></span>
-    {:else}
-      <span></span>
-    {/if}
+    <span class="badge-cell">
+      {#key badge ? badge.icon + badge.tone : ""}
+        {#if badge}
+          <span class="chip {badge.tone}" transition:fadeBlur><Icon name={badge.icon} size={10} /><span>{#if badge.tpl != null}<Fill tpl={badge.tpl} value={badge.value} format={badge.format} />{:else}{badge.text}{/if}</span></span>
+        {/if}
+      {/key}
+    </span>
     {#if main.t === "item" && main.count > 1}<span class="count">x{short(main.count)}</span>{/if}
   </div>
   <div class="art"><Art e={main} /></div>
   <div class="label">{offer.label}</div>
   {#if simple}
-    <div class="sub" class:dim={sub?.dim}>{sub?.text ?? ""}</div>
+    <div class="sub" class:dim={sub?.dim}>{@render subText()}</div>
     <div class="price tone-{toneOf(price)}" title={price.t === "item" ? undefined : moneyFull(price.count)}>
       {#if price.t === "item"}<span class="mini"><Art e={price} /></span>{/if}
       <span class="amt">{amount(price)}</span>
     </div>
   {:else}
-    <div class="sub stack" title={sub?.text}>
+    <div class="sub stack" title={sub ? (sub.tpl ? sub.tpl.replace(/%[sd]/, num(sub.value)) : sub.text) : undefined}>
       {#each offer.give.slice(0, 5) as e (e.t + e.name)}
         <span class="mini" class:short={held(view, e) < e.count}><Art {e} /></span>
       {/each}
@@ -129,8 +140,18 @@
     gap: calc(4 * var(--u));
     pointer-events: none;
   }
+  .badge-cell {
+    min-width: 0;
+    display: grid;
+  }
+  .badge-cell > * {
+    grid-area: 1 / 1;
+  }
   .chip {
     min-width: 0;
+    transition:
+      background-color var(--dur-fast) var(--ease),
+      color var(--dur-fast) var(--ease);
     display: inline-flex;
     align-items: center;
     gap: calc(3 * var(--u));
@@ -183,6 +204,7 @@
     height: calc(58 * var(--u));
     margin-top: calc(22 * var(--u));
     pointer-events: none;
+    transition: filter var(--dur-fast) var(--ease);
   }
   .label {
     width: 100%;
@@ -212,6 +234,7 @@
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
+    transition: color var(--dur-fast) var(--ease);
   }
   .sub.dim {
     color: var(--faint);
@@ -264,6 +287,7 @@
     height: calc(16 * var(--u));
     flex-shrink: 0;
     display: block;
+    transition: opacity var(--dur-fast) var(--ease);
   }
   .stack .mini + .mini {
     margin-left: calc(-3 * var(--u));
@@ -287,5 +311,14 @@
   .to {
     display: flex;
     color: var(--faint);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .tile,
+    .chip,
+    .art,
+    .sub,
+    .mini {
+      transition: none;
+    }
   }
 </style>

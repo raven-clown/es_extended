@@ -40,6 +40,7 @@ export const mockLocale = {
   kind_trade: "Exchange",
   kind_mission: "Mission",
   traded: "Done",
+  working: "Working",
 };
 
 export const mockSetup = {

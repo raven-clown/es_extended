@@ -42,7 +42,7 @@ export function tileIn() {
   return {
     duration: reduced() ? 0 : 250,
     easing: smooth,
-    css: (t, u) => `opacity:${t};transform:scale(${1 - 0.04 * u})`,
+    css: (t, u) => `opacity:${t};transform:scale(${1 - 0.04 * u});filter:blur(${2 * u}px)`,
   };
 }
 
@@ -57,35 +57,43 @@ export function remember(container) {
   }
 }
 
-export function tileOut(node) {
+function pin(node) {
   const s = spots.get(node) || { left: node.offsetLeft, top: node.offsetTop, width: node.offsetWidth, height: node.offsetHeight };
-  Object.assign(node.style, { position: "absolute", left: `${s.left}px`, top: `${s.top}px`, width: `${s.width}px`, height: `${s.height}px`, transform: "", pointerEvents: "none" });
+  Object.assign(node.style, {
+    position: "absolute",
+    left: `${s.left}px`,
+    top: `${s.top}px`,
+    width: `${s.width}px`,
+    height: `${s.height}px`,
+    transform: "",
+    pointerEvents: "none",
+  });
+}
+
+export function tileOut(node) {
+  pin(node);
+  const pinned = true;
   let left = false;
+  const base = "";
   return {
     duration: reduced() ? 0 : 150,
     easing: smooth,
     tick: (t) => {
       if (t < 1) left = true;
-      else if (left) Object.assign(node.style, PIN);
+      else if (left && pinned) Object.assign(node.style, PIN);
     },
-    css: (t, u) => `opacity:${t};transform:scale(${1 - 0.04 * u})`,
+    css: (t, u) => `opacity:${t};transform:${base}scale(${1 - 0.04 * u});filter:blur(${2 * u}px)`,
   };
 }
 
-export function swapIn(node, { y = 6 } = {}) {
+export function pageIn(node, { from = 1 } = {}) {
+  const dist = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--page-slide-distance")) || 8;
+  const blur = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--page-blur")) || 3;
   return {
-    duration: reduced() ? 0 : 250,
+    duration: reduced() ? 0 : cssMs("--page-slide-dur", 250),
     easing: smooth,
-    css: (t, u) => `opacity:${t};transform:translateY(${y * u}px)`,
+    css: (t, u) => `opacity:${t};transform:translateX(${from * dist * u}px);filter:blur(${blur * u}px)`,
   };
-}
-
-export function fadeIn() {
-  return { duration: reduced() ? 0 : 250, easing: smooth, css: (t) => `opacity:${t}` };
-}
-
-export function fadeOut() {
-  return { duration: reduced() ? 0 : 150, easing: smooth, css: (t) => `opacity:${t};pointer-events:none` };
 }
 
 export function fadeBlur() {

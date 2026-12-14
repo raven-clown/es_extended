@@ -1,5 +1,6 @@
 <script>
   import Icon from "./Icon.svelte";
+  import SubtleNumber from "./SubtleNumber.svelte";
 
   let { items = [], value, onchange } = $props();
 
@@ -33,7 +34,7 @@
 
   $effect(() => {
     if (!bar) return;
-    const ro = new ResizeObserver(() => moveTo(false));
+    const ro = new ResizeObserver(() => moveTo(painted));
     ro.observe(bar);
     document.fonts?.ready.then(() => moveTo(false));
     return () => ro.disconnect();
@@ -46,7 +47,7 @@
     <button type="button" class="t-tab" role="tab" aria-selected={value === f.name ? "true" : "false"} onclick={() => value !== f.name && onchange(f.name)}>
       <Icon name={f.icon} size={14} />
       <span>{f.label}</span>
-      {#if f.count != null}<span class="count">{f.count}</span>{/if}
+      {#if f.count != null}<span class="count"><SubtleNumber value={f.count} format={(n) => String(n)} /></span>{/if}
     </button>
   {/each}
 </div>

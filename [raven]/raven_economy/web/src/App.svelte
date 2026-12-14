@@ -23,6 +23,7 @@
   let selectedId = $state(null);
   let clock = $state(serverNow());
   let closeTimer = 0;
+  let resetting = $state(false);
 
   const offers = $derived(ui.view?.offers ?? []);
   const kinds = $derived(kindsIn(offers));
@@ -87,7 +88,9 @@
     }, cssMs("--modal-close-dur", 150));
   }
 
-  function open(shop) {
+  async function open(shop) {
+    const replay = ui.shown && !ui.closing && !ui.loading;
+    if (replay) resetting = true;
     ui.mode = "shop";
     ui.shop = shop;
     ui.view = null;
@@ -96,6 +99,10 @@
     query.shop = "";
     selectedId = null;
     show();
+    if (!replay) return;
+    await tick();
+    void frame?.offsetWidth;
+    resetting = false;
   }
 
   function openGuide(data) {
@@ -164,11 +171,18 @@
   <div class="stage">
     <div class="frame t-modal" class:is-open={ui.visible} class:is-closing={ui.closing} bind:this={frame}>
       <div class="toolbar">
-        <div class="lead">
-          <div class="swap" class:gone={guide} aria-hidden={guide}>
-            <Segmented items={tabs} value={tab} onchange={(v) => (tab = v)} />
+        <div class="lead t-page-slide" data-page={guide ? 2 : 1}>
+          <div class="t-page lead-page" data-page-id="1" inert={guide}>
+            <div class="t-skel tabs-skel" class:is-revealed={!ui.loading} class:is-resetting={resetting}>
+              <div class="t-skel-skeleton is-pulsing">
+                <div class="sk-tabs"><span class="sk sk-tab"></span><span class="sk sk-tab"></span><span class="sk sk-tab"></span></div>
+              </div>
+              <div class="t-skel-content">
+                <Segmented items={tabs} value={tab} onchange={(v) => (tab = v)} />
+              </div>
+            </div>
           </div>
-          <div class="swap hint" class:gone={!guide} aria-hidden={!guide}>
+          <div class="t-page lead-page hint" data-page-id="2" inert={!guide}>
             <Icon name="info" size={14} /><span>{t("guide_hint")}</span>
           </div>
         </div>
@@ -190,15 +204,23 @@
           <div class="body">
             <section class="pane offers">
               <PaneHead icon={headIcon} title={title} name={subtitle}>
-                {#each balances as [name, value] (name)}
-                  <span class="money tone-{toneOf({ t: 'account', name })}" title="{ui.accounts[name]?.label ?? name}: {moneyFull(value)}" transition:fadeBlur>
-                    <Icon name={accountIcon(name, ui.accounts)} size={14} />
-                    <SubtleNumber {value} format={money} />
-                  </span>
-                {/each}
+                <div class="t-skel money-skel" class:is-revealed={!ui.loading} class:is-resetting={resetting}>
+                  <div class="t-skel-skeleton is-pulsing">
+                    <span class="sk sk-money"></span>
+                    <span class="sk sk-money"></span>
+                  </div>
+                  <div class="t-skel-content">
+                    {#each balances as [name, value] (name)}
+                      <span class="money tone-{toneOf({ t: 'account', name })}" title="{ui.accounts[name]?.label ?? name}: {moneyFull(value)}" transition:fadeBlur>
+                        <Icon name={accountIcon(name, ui.accounts)} size={14} />
+                        <SubtleNumber {value} format={money} />
+                      </span>
+                    {/each}
+                  </div>
+                </div>
               </PaneHead>
-              <div class="t-skel skel-wrap" class:is-revealed={!ui.loading}>
-                <div class="t-skel-skeleton">
+              <div class="t-skel skel-wrap" class:is-revealed={!ui.loading} class:is-resetting={resetting}>
+                <div class="t-skel-skeleton is-pulsing">
                   <div class="grid">
                     {#each Array(10) as _, i (i)}
                       <div class="sk-tile"><span class="sk sk-chip"></span><span class="sk sk-art"></span><span class="sk sk-line"></span><span class="sk sk-price"></span></div>
@@ -228,8 +250,8 @@
             </section>
 
             <section class="pane side">
-              <div class="t-skel skel-wrap" class:is-revealed={!ui.loading}>
-                <div class="t-skel-skeleton">
+              <div class="t-skel skel-wrap" class:is-revealed={!ui.loading} class:is-resetting={resetting}>
+                <div class="t-skel-skeleton is-pulsing">
                   <div class="sk-detail">
                     <span class="sk sk-bar"></span>
                     <div class="sk-head"><span class="sk sk-pic"></span><span class="sk-lines"><span class="sk sk-line w40"></span><span class="sk sk-line w70"></span></span></div>

@@ -22,7 +22,7 @@ Shops, sell points, item exchanges and daily missions for this es_extended core,
 
 ## UI
 
-Svelte 5 in `web/`, built into `html/`. It uses the same glass look and tokens as raven_inventory and raven_garage (`web/src/styles/raven.css` and `motion.css` are copies of the inventory files): a see-through frame, panels at about 72%, lightly tinted cards, solid controls.
+Svelte 5 in `web/`, built into `html/`. It uses the same glass look and tokens as raven_inventory and raven_garage (`web/src/styles/raven.css` and `motion.css` are copies of the inventory files; `recipes.css` adds the text swap, accordion and shimmer recipes from transitions.dev that the inventory does not use yet): a see-through frame, panels at about 72%, lightly tinted cards, solid controls.
 
 - Tabs for All, Sell, Buy, Exchange and Missions, shown only when the shop has them, with a sliding pill
 - Search; the grid reorders smoothly when it filters
