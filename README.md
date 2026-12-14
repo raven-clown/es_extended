@@ -25,6 +25,7 @@ The resource lives in [`[core]/es_extended`](%5Bcore%5D/es_extended), the same l
 | [raven_keys](%5Bcore%5D/raven_keys/README.md) | Vehicle locks on U for owners, renters and given keys, locked by the server |
 | [raven_useitems](%5Bcore%5D/raven_useitems/README.md) | Usable items: instant animation, the server checks and applies the effect when the time is up |
 | [raven_fashions](%5Bcore%5D/raven_fashions/README.md) | Props worn through items, with job, grade, slot and cap checks on the server |
+| [raven_alljob](%5Braven%5D/raven_alljob/README.md) | Gathering jobs by hand with levels, perks, VIP and level gates and trunk delivery |
 | [raven_economy](%5Braven%5D/raven_economy/README.md) | Shops, sell points, item exchanges and daily missions per shop point, with limits and shared stock |
 | [Security](SECURITY.md) | Reporting a vulnerability |
 | [tools](tools) | The load test and SQL benchmark used for the numbers, not part of the resource |

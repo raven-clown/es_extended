@@ -29,7 +29,7 @@ function walk(folder, out) {
         : walk(ROOT, []);
     const RAVEN = path.join(__dirname, "..", "..", "[raven]");
     if (isCoreRoot && !process.env.ESX_ROOT && fs.existsSync(RAVEN)) {
-        files.push(...walk(RAVEN, []));
+        files.push(...walk(RAVEN, []).filter((file) => !/[\\/](web|html)[\\/]/.test(path.relative(RAVEN, file))));
     }
     let failed = 0;
 
