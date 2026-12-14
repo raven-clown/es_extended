@@ -80,6 +80,14 @@ export function swapIn(node, { y = 6 } = {}) {
   };
 }
 
+export function fadeIn() {
+  return { duration: reduced() ? 0 : 250, easing: smooth, css: (t) => `opacity:${t}` };
+}
+
+export function fadeOut() {
+  return { duration: reduced() ? 0 : 150, easing: smooth, css: (t) => `opacity:${t};pointer-events:none` };
+}
+
 export function fadeBlur() {
   return {
     duration: reduced() ? 0 : 150,

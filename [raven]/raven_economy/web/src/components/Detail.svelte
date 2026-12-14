@@ -9,7 +9,7 @@
   import { ui, t, serverNow } from "../lib/state.svelte.js";
   import { primary, held, maxTimes, stateOf, entryLabel, toneOf } from "../lib/offers.js";
   import { fill, num, short, money, moneyFull, span } from "../lib/format.js";
-  import { swapIn, fadeBlur } from "../lib/motion.js";
+  import { fadeIn, fadeOut, fadeBlur } from "../lib/motion.js";
 
   let { offer, ontrade } = $props();
 
@@ -89,11 +89,13 @@
       <b>{t("pick")}</b>
     </div>
   {:else}
-    {#key offer.id}
-      <div class="body" in:swapIn>
-        <PaneHead icon={KIND_ICONS[offer.kind] ?? "tag"} title={t("kind_" + offer.kind)}>
-          {#if countdown}<span class="reset"><Icon name="clock" size={12} /><span>{countdown}</span></span>{/if}
-        </PaneHead>
+    <div class="body" transition:fadeBlur>
+      <PaneHead icon={KIND_ICONS[offer.kind] ?? "tag"} title={t("kind_" + offer.kind)}>
+        {#if countdown}<span class="reset"><Icon name="clock" size={12} /><span>{countdown}</span></span>{/if}
+      </PaneHead>
+      <div class="swap">
+      {#key offer.id}
+      <div class="content" in:fadeIn out:fadeOut>
         <div class="head">
           <span class="pic"><Art e={main} /></span>
           <div class="info">
@@ -137,24 +139,31 @@
             {#if offer.stock != null}<span class="chip" class:red={offer.stock === 0} class:warn={offer.stock > 0}><Icon name="stack" size={11} />{offer.stock === 0 ? t("sold_out") : fill(t("stock"), short(offer.stock))}</span>{/if}
           </div>
         {/if}
-
-        <div class="action">
-          {#if state === "locked"}
-            <div class="notice"><Icon name="lock" size={14} /><span>{offer.locked}</span></div>
-          {:else}
-            {#if offer.max > 1}
-              <Stepper bind:value={times} min={1} max={Math.max(1, max)} disabled={max < 1 || busy} maxLabel={t("max")} />
-            {/if}
-            <button type="button" class="confirm" class:flash disabled={!canTrade && !flash} onclick={confirm}>
-              <span class="face" class:gone={busy || flash}>{confirmText}</span>
-              <span class="face alt" class:gone={!busy}><span class="spinner"></span></span>
-              <span class="face alt" class:gone={!flash}><Icon name="check" size={15} />{t("traded")}</span>
-            </button>
-          {/if}
-          <div class="error" class:show={!!error}>{error}</div>
-        </div>
       </div>
-    {/key}
+      {/key}
+      </div>
+
+      <div class="action">
+        <div class="step-slot" class:off={state === "locked" || offer.max <= 1} inert={state === "locked" || offer.max <= 1}>
+          <Stepper bind:value={times} min={1} max={Math.max(1, max)} disabled={max < 1 || busy} maxLabel={t("max")} />
+        </div>
+        <button type="button" class="confirm" disabled={!canTrade && !flash} onclick={confirm}>
+          <span class="face" class:gone={busy || flash}>
+            <span class="label-swap">
+              {#key state === "locked" ? "locked:" + offer.locked : offer.kind + ":" + state}
+                <span class="txt" in:fadeIn out:fadeOut>
+                  {#if state === "locked"}<Icon name="lock" size={14} />{/if}
+                  <span class="ell">{state === "locked" ? offer.locked : confirmText}</span>
+                </span>
+              {/key}
+            </span>
+          </span>
+          <span class="face alt" class:gone={!busy}><span class="spinner"></span></span>
+          <span class="face alt" class:gone={!flash}><Icon name="check" size={15} />{t("traded")}</span>
+        </button>
+        <div class="error" class:show={!!error}>{error}</div>
+      </div>
+    </div>
   {/if}
 </div>
 
@@ -197,6 +206,44 @@
     display: flex;
     flex-direction: column;
     gap: calc(12 * var(--u));
+  }
+  .swap {
+    flex: 1;
+    min-height: 0;
+    display: grid;
+  }
+  .content {
+    grid-area: 1 / 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    gap: calc(12 * var(--u));
+  }
+  .step-slot {
+    transition: opacity var(--dur) var(--ease);
+  }
+  .step-slot.off {
+    opacity: 0;
+    pointer-events: none;
+  }
+  .label-swap {
+    min-width: 0;
+    display: grid;
+    justify-items: center;
+  }
+  .txt {
+    grid-area: 1 / 1;
+    min-width: 0;
+    max-width: 100%;
+    display: inline-flex;
+    align-items: center;
+    gap: calc(6 * var(--u));
+  }
+  .ell {
+    min-width: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
   .head {
     display: flex;
@@ -384,19 +431,6 @@
     flex-direction: column;
     gap: calc(8 * var(--u));
   }
-  .notice {
-    display: flex;
-    align-items: center;
-    gap: calc(8 * var(--u));
-    min-height: calc(38 * var(--u));
-    padding: calc(8 * var(--u)) calc(12 * var(--u));
-    border-radius: calc(8 * var(--u));
-    background: var(--surface-2);
-    box-shadow: var(--hi), inset 0 0 0 calc(1 * var(--u)) var(--line);
-    color: var(--text-2);
-    font-family: var(--font-body);
-    font-size: calc(12 * var(--u));
-  }
   .confirm {
     position: relative;
     height: calc(40 * var(--u));
@@ -428,6 +462,7 @@
     align-items: center;
     justify-content: center;
     gap: calc(6 * var(--u));
+    padding: 0 calc(12 * var(--u));
     transition:
       opacity var(--dur) var(--ease),
       transform var(--dur) var(--ease);
