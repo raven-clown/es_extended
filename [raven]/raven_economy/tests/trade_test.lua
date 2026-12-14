@@ -1,0 +1,187 @@
+local Trade = load_module("[raven]/raven_economy/server/trade.lua")
+
+local ITEMS = {
+    fish = { label = "Fish", weight = 1 },
+    crab = { label = "Crab", weight = 2 },
+    gem = { label = "Gem", weight = 5, limit = 3 },
+    bread = { label = "Bread", weight = 1 },
+}
+
+local function player(inv, acc, opts)
+    opts = opts or {}
+    local p = { inv = inv, acc = acc, calls = 0 }
+    local function weight()
+        local w = 0
+        for name, n in pairs(p.inv) do
+            w = w + ITEMS[name].weight * n
+        end
+        return w
+    end
+    p.getInventoryItem = function(name)
+        return { name = name, count = p.inv[name] or 0 }
+    end
+    p.removeInventoryItem = function(name, n)
+        p.calls = p.calls + 1
+        if (opts.failRemove or {})[name] or (p.inv[name] or 0) < n then
+            return false
+        end
+        p.inv[name] = p.inv[name] - n
+        return true
+    end
+    p.addInventoryItem = function(name, n)
+        p.calls = p.calls + 1
+        if (opts.failAdd or {})[name] then
+            return false
+        end
+        if (opts.throwAdd or {})[name] then
+            error("boom")
+        end
+        p.inv[name] = (p.inv[name] or 0) + n
+        return true
+    end
+    p.getAccount = function(name)
+        local m = p.acc[name]
+        return m and { name = name, money = m } or nil
+    end
+    p.removeAccountMoney = function(name, n)
+        if (opts.failMoney or {})[name] then
+            return nil
+        end
+        p.acc[name] = p.acc[name] - n
+    end
+    p.addAccountMoney = function(name, n)
+        if (opts.failMoney or {})[name] then
+            return nil
+        end
+        if (opts.halfMoney or {})[name] then
+            p.acc[name] = p.acc[name] + n // 2
+            return true
+        end
+        p.acc[name] = p.acc[name] + n
+    end
+    p.getWeight = weight
+    p.getMaxWeight = function()
+        return opts.max or 100
+    end
+    return p
+end
+
+local SELL = { { t = "item", name = "fish", count = 1 } }
+local PAY = { { t = "account", name = "money", count = 25 } }
+
+test("totals_multiply_by_times_and_merge_the_same_name", function()
+    local side = { { t = "item", name = "fish", count = 3 }, { t = "account", name = "money", count = 10 }, { t = "item", name = "fish", count = 2 } }
+    eq(Trade.totals(side, 4), { { t = "item", name = "fish", count = 20 }, { t = "account", name = "money", count = 40 } })
+end)
+
+test("totals_refuse_overflow", function()
+    eq(Trade.totals({ { t = "account", name = "money", count = 600000000 } }, 2), nil)
+    eq(Trade.totals({ { t = "item", name = "fish", count = 600000000 }, { t = "item", name = "fish", count = 600000000 } }, 1), nil)
+end)
+
+test("sell_takes_items_and_pays_money", function()
+    local p = player({ fish = 10 }, { money = 0 })
+    eq(Trade.run(p, Trade.totals(SELL, 4), Trade.totals(PAY, 4), ITEMS), true)
+    eq(p.inv.fish, 6)
+    eq(p.acc.money, 100)
+end)
+
+test("three_items_for_one_with_money", function()
+    local give = { { t = "item", name = "fish", count = 3 }, { t = "item", name = "crab", count = 2 }, { t = "account", name = "money", count = 150 } }
+    local get = { { t = "item", name = "bread", count = 1 } }
+    local p = player({ fish = 7, crab = 4 }, { money = 400 })
+    eq(Trade.run(p, Trade.totals(give, 2), Trade.totals(get, 2), ITEMS), true)
+    eq(p.inv, { fish = 1, crab = 0, bread = 2 })
+    eq(p.acc.money, 100)
+end)
+
+test("missing_input_changes_nothing", function()
+    local p = player({ fish = 3 }, { money = 0 })
+    eq({ Trade.run(p, Trade.totals(SELL, 4), Trade.totals(PAY, 4), ITEMS) }, { false, "missing", "fish" })
+    eq(p.inv.fish, 3)
+    eq(p.acc.money, 0)
+    eq(p.calls, 0)
+end)
+
+test("not_enough_money_changes_nothing", function()
+    local p = player({}, { money = 20 })
+    eq({ Trade.run(p, Trade.totals(PAY, 1), Trade.totals(SELL, 1), ITEMS) }, { false, "missing", "money" })
+    eq(p.acc.money, 20)
+end)
+
+test("unknown_account_or_item_fails_before_any_change", function()
+    local p = player({ fish = 5 }, { money = 0 })
+    eq({ Trade.run(p, Trade.totals(SELL, 1), { { t = "account", name = "black_money", count = 5 } }, ITEMS) }, { false, "failed", "black_money" })
+    eq({ Trade.run(p, Trade.totals(SELL, 1), { { t = "item", name = "nope", count = 1 } }, ITEMS) }, { false, "failed", "nope" })
+    eq(p.calls, 0)
+end)
+
+test("weight_counts_what_is_taken_first", function()
+    local p = player({ fish = 98 }, { money = 0 }, { max = 100 })
+    local give = { { t = "item", name = "fish", count = 10 } }
+    local get = { { t = "item", name = "crab", count = 5 } }
+    eq(Trade.run(p, Trade.totals(give, 1), Trade.totals(get, 1), ITEMS), true)
+    eq(p.inv, { fish = 88, crab = 5 })
+    eq({ Trade.run(p, Trade.totals({ { t = "item", name = "fish", count = 1 } }, 1), Trade.totals({ { t = "item", name = "crab", count = 2 } }, 1), ITEMS) }, { false, "full" })
+end)
+
+test("item_limit_is_respected", function()
+    local p = player({ gem = 2, fish = 5 }, { money = 0 })
+    eq({ Trade.run(p, Trade.totals(SELL, 2), Trade.totals({ { t = "item", name = "gem", count = 1 } }, 2), ITEMS) }, { false, "full", "gem" })
+    eq(Trade.run(p, Trade.totals(SELL, 1), Trade.totals({ { t = "item", name = "gem", count = 1 } }, 1), ITEMS), true)
+    eq(p.inv.gem, 3)
+end)
+
+test("failed_give_refunds_every_input", function()
+    local give = { { t = "item", name = "fish", count = 2 }, { t = "account", name = "money", count = 50 } }
+    local get = { { t = "item", name = "crab", count = 1 }, { t = "item", name = "bread", count = 1 } }
+    local p = player({ fish = 4 }, { money = 100 }, { failAdd = { bread = true } })
+    local ok, why, name, broken = Trade.run(p, Trade.totals(give, 1), Trade.totals(get, 1), ITEMS)
+    eq({ ok, why, name }, { false, "failed", "bread" })
+    eq(broken, {})
+    eq(p.inv, { fish = 4, crab = 0 })
+    eq(p.acc.money, 100)
+end)
+
+test("error_while_giving_still_refunds", function()
+    local p = player({ fish = 4 }, { money = 0 }, { throwAdd = { bread = true } })
+    local ok, why = Trade.run(p, Trade.totals(SELL, 1), Trade.totals({ { t = "item", name = "bread", count = 1 } }, 1), ITEMS)
+    eq({ ok, why }, { false, "failed" })
+    eq(p.inv.fish, 4)
+    eq(p.inv.bread, nil)
+end)
+
+test("failed_take_puts_back_what_was_taken", function()
+    local give = { { t = "item", name = "fish", count = 2 }, { t = "item", name = "crab", count = 1 } }
+    local p = player({ fish = 4, crab = 3 }, { money = 0 }, { failRemove = { crab = true } })
+    eq({ Trade.run(p, Trade.totals(give, 1), Trade.totals(PAY, 1), ITEMS) }, { false, "failed", "crab", {} })
+    eq(p.inv, { fish = 4, crab = 3 })
+    eq(p.acc.money, 0)
+end)
+
+test("money_is_checked_by_balance_not_return_value", function()
+    local p = player({ fish = 1 }, { money = 0 }, { halfMoney = { money = true } })
+    local ok, why = Trade.run(p, Trade.totals(SELL, 1), Trade.totals({ { t = "account", name = "money", count = 10 } }, 1), ITEMS)
+    eq({ ok, why }, { false, "failed" })
+    eq(p.inv.fish, 1)
+    eq(p.acc.money, 0)
+end)
+
+test("decimal_balance_does_not_fail_a_good_trade", function()
+    local p = player({ fish = 1 }, { money = 0.1 }, {})
+    local ok = Trade.run(p, Trade.totals(SELL, 1), Trade.totals({ { t = "account", name = "money", count = 10 } }, 1), ITEMS)
+    eq(ok, true)
+    eq(p.inv.fish, 0)
+end)
+
+test("refund_that_cannot_complete_is_reported", function()
+    local give = { { t = "account", name = "black_money", count = 10 } }
+    local get = { { t = "item", name = "bread", count = 1 } }
+    local p = player({}, { black_money = 10 }, { failAdd = { bread = true } })
+    p.addAccountMoney = function()
+        return false
+    end
+    local ok, why, name, broken = Trade.run(p, Trade.totals(give, 1), Trade.totals(get, 1), ITEMS)
+    eq({ ok, why, name }, { false, "failed", "bread" })
+    eq(broken, { { t = "account", name = "black_money", count = 10, sign = 1 } })
+end)

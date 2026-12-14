@@ -28,7 +28,7 @@ function walk(folder, out) {
         ? [...walk(path.join(ROOT, "server"), []), ...walk(path.join(ROOT, "shared"), []), ...walk(path.join(ROOT, "config"), []), path.join(ROOT, "locale.lua"), path.join(__dirname, "host.lua"), path.join(__dirname, "driver.lua"), path.join(__dirname, "overrides.lua")]
         : walk(ROOT, []);
     const RAVEN = path.join(__dirname, "..", "..", "[raven]");
-    if (!process.env.ESX_ROOT && fs.existsSync(RAVEN)) {
+    if (isCoreRoot && !process.env.ESX_ROOT && fs.existsSync(RAVEN)) {
         files.push(...walk(RAVEN, []).filter((file) => !/[\\/](web|html)[\\/]/.test(path.relative(RAVEN, file))));
     }
     let failed = 0;

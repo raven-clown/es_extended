@@ -150,6 +150,7 @@ set raven_logs_garage ""                                                # raven_
 set raven_logs_expire ""                                                # raven_expire
 set raven_logs_admin ""                                                 # raven_admin: bans, kicks, items, money, roles
 set raven_logs_useitems ""                                              # raven_useitems, SQL only unless discord = true in raven_logs
+set raven_logs_economy ""                                               # raven_economy trades
 ## Key for the log page at http://<server>:30120/raven_logs/ (24 characters or more, empty keeps it closed).
 set raven_logs_token ""
 ## Public address of the log page, so Discord can show screenshots and link videos.
@@ -264,6 +265,12 @@ ensure raven_admin
 
 ## Props worn through items (rings, wings, bags), checked by the server. Replaces r5x_fashions.
 ensure raven_fashions
+
+## Shops, sell points, item exchanges and daily missions, one config per shop point. Replaces
+## r5x_economy and r5x_economyfish (stop both). Needs oxmysql and raven_inventory, start it after them.
+## Item pictures come from raven_inventory unless you point this replicated convar elsewhere:
+# setr raven_item_images "nui://my_images/items"
+ensure raven_economy
 
 ## Do NOT start these, the core already does their job and two copies fight over the same data:
 ##   esx_skin, skinchanger            built-in skin and outfits (Config.Skin)
