@@ -6,6 +6,7 @@
 
   let { job, selected = false, current = false, onselect } = $props();
   let t = $derived(app.t);
+  let pct = $derived(job.max ? 100 : job.need > 0 ? Math.min(100, Math.floor((job.into / job.need) * 100)) : 0);
 </script>
 
 <button type="button" class="card" class:selected class:locked={job.locked} onclick={() => onselect?.(job.id)}>
@@ -21,15 +22,16 @@
     <span class="lv" class:max={job.max}>{job.max ? t.max : tpl(t.level, job.level)}</span>
   </div>
 
-  {#if job.locked}
-    <div class="needs">
+  <div class="foot">
+    {#if job.locked}
       {#each job.reasons as r}
         <span class="need"><Icon name={r.kind === "vip" ? "card" : "lock"} size={11} /><span class="nt">{needText(t, r)}</span></span>
       {/each}
-    </div>
-  {:else}
-    <Bar value={job.max ? 1 : job.into} max={job.max ? 1 : job.need} tone={job.max ? "ok" : "accent"} />
-  {/if}
+    {:else}
+      <div class="track"><Bar value={job.max ? 1 : job.into} max={job.max ? 1 : job.need} tone={job.max ? "ok" : "accent"} /></div>
+      <span class="pct">{pct}%</span>
+    {/if}
+  </div>
 
   {#if current}<span class="here">{t.working}</span>{/if}
 </button>
@@ -149,13 +151,31 @@
     background: rgba(255, 255, 255, 0.07);
     color: var(--muted);
   }
-  .needs {
+  .foot {
+    height: calc(20 * var(--u));
     display: flex;
-    flex-wrap: wrap;
-    gap: calc(5 * var(--u));
-    min-height: calc(4 * var(--u));
+    align-items: center;
+    gap: calc(8 * var(--u));
+    min-width: 0;
+    overflow: hidden;
+  }
+  .track {
+    flex: 1;
+    min-width: 0;
+  }
+  .pct {
+    flex: none;
+    min-width: calc(30 * var(--u));
+    text-align: right;
+    font-family: var(--font-head);
+    font-size: calc(10.5 * var(--u));
+    font-weight: 600;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
   }
   .need {
+    flex: 0 1 auto;
+    min-width: 0;
     height: calc(20 * var(--u));
     display: inline-flex;
     align-items: center;

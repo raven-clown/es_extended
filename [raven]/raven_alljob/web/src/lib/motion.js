@@ -51,6 +51,41 @@ export function page(node, { x = 8, blur = 3, duration = 250 } = {}) {
   };
 }
 
+const spots = new WeakMap();
+
+export function remember(container) {
+  if (!container) return;
+  for (const el of container.children) {
+    if (el.style.position === "absolute") continue;
+    spots.set(el, { left: el.offsetLeft, top: el.offsetTop, width: el.offsetWidth, height: el.offsetHeight });
+  }
+}
+
+export function cardIn() {
+  return {
+    duration: time(250),
+    easing: ease,
+    css: (t, u) => `opacity: ${t}; transform: scale(${1 - 0.04 * u}); filter: blur(${2 * u}px);`,
+  };
+}
+
+export function cardOut(node) {
+  const s = spots.get(node) || { left: node.offsetLeft, top: node.offsetTop, width: node.offsetWidth, height: node.offsetHeight };
+  Object.assign(node.style, {
+    position: "absolute",
+    left: `${s.left}px`,
+    top: `${s.top}px`,
+    width: `${s.width}px`,
+    height: `${s.height}px`,
+    pointerEvents: "none",
+  });
+  return {
+    duration: time(150),
+    easing: ease,
+    css: (t, u) => `opacity: ${t}; transform: scale(${1 - 0.04 * u}); filter: blur(${2 * u}px);`,
+  };
+}
+
 export function slide(node, { x = 16, duration = 250 } = {}) {
   return {
     duration: time(duration),

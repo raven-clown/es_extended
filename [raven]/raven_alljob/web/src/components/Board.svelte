@@ -4,7 +4,7 @@
   import JobCard from "./JobCard.svelte";
   import JobDetail from "./JobDetail.svelte";
   import { app } from "../lib/state.svelte.js";
-  import { page, fade, flipMotion, tabsPill } from "../lib/motion.js";
+  import { page, fade, flipMotion, tabsPill, remember, cardIn, cardOut } from "../lib/motion.js";
 
   let { open = false, data = null, onclose, onwaypoint } = $props();
   let t = $derived(app.t);
@@ -48,7 +48,10 @@
     if (!open) tab = 0;
   });
 
+  let grid = $state(null);
+
   function pickTab(i) {
+    remember(grid);
     tab = i;
     const list = jobs.filter((j) => inTab(j, i));
     if (list.length && !list.some((j) => j.id === selected)) selected = list[0].id;
@@ -96,9 +99,9 @@
         </div>
         <div class="t-skel-content scroller">
           {#if data}
-            <div class="grid">
+            <div class="grid" bind:this={grid}>
               {#each shown as job (job.id)}
-                <div class="cell" animate:flip={flipMotion} in:fade={{ duration: 250, blur: 2 }}>
+                <div class="cell" animate:flip={flipMotion} in:cardIn out:cardOut>
                   <JobCard {job} selected={picked?.id === job.id} current={data.current === job.id} onselect={(id) => (selected = id)} />
                 </div>
               {/each}
