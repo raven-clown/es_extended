@@ -5,15 +5,29 @@
   import ItemImg from "./ItemImg.svelte";
   import { app } from "../lib/state.svelte.js";
   import { tpl, num, seconds, perkLadder, needText } from "../lib/format.js";
+  import { EASE, reduced } from "../lib/motion.js";
 
   let { job, current = false, onwaypoint } = $props();
   let t = $derived(app.t);
   let ladder = $derived(perkLadder(t, job.ladder, job.spots));
   let nextLevel = $derived(ladder.find((r) => r.level > job.level)?.level);
   let open = $state(true);
+  let root = $state(null);
+  let shownId = null;
+
+  $effect(() => {
+    const id = job.id;
+    if (!root) return;
+    if (shownId !== null && shownId !== id && !reduced) {
+      for (const el of root.querySelectorAll(":scope > :not(.dock)")) {
+        el.animate([{ opacity: 0.35, transform: "translateX(4px)" }, { opacity: 1, transform: "none" }], { duration: 250, easing: EASE });
+      }
+    }
+    shownId = id;
+  });
 </script>
 
-<div class="detail">
+<div class="detail" bind:this={root}>
   <div class="hero">
     <div class="pic"><ItemImg item={job.item} icon={job.icon} size={52} /></div>
     <div class="titles">

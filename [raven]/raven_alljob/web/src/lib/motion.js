@@ -21,6 +21,7 @@ function bezier(x1, y1, x2, y2) {
   };
 }
 
+export const EASE = "cubic-bezier(0.22, 1, 0.36, 1)";
 export const ease = bezier(0.22, 1, 0.36, 1);
 export const reduced = typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 export const flipMotion = { duration: reduced ? 0 : 250, easing: ease };
@@ -40,14 +41,6 @@ export function fade(node, { duration = 200, blur = 4 } = {}) {
     duration: time(duration),
     easing: ease,
     css: (t) => `opacity: ${t}; filter: blur(${(1 - t) * blur}px);`,
-  };
-}
-
-export function page(node, { x = 8, blur = 3, duration = 250 } = {}) {
-  return {
-    duration: time(duration),
-    easing: ease,
-    css: (t) => `opacity: ${t}; transform: translateX(${(1 - t) * x}px); filter: blur(${(1 - t) * blur}px);`,
   };
 }
 

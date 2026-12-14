@@ -4,7 +4,7 @@
   import JobCard from "./JobCard.svelte";
   import JobDetail from "./JobDetail.svelte";
   import { app } from "../lib/state.svelte.js";
-  import { page, fade, flipMotion, tabsPill, remember, cardIn, cardOut } from "../lib/motion.js";
+  import { fade, flipMotion, tabsPill, remember, cardIn, cardOut } from "../lib/motion.js";
 
   let { open = false, data = null, onclose, onwaypoint } = $props();
   let t = $derived(app.t);
@@ -49,6 +49,12 @@
   });
 
   let grid = $state(null);
+  let detailScroll = $state(null);
+
+  $effect(() => {
+    picked?.id;
+    if (detailScroll) detailScroll.scrollTop = 0;
+  });
 
   function pickTab(i) {
     remember(grid);
@@ -123,13 +129,11 @@
           <span class="sk sk-block"></span>
           <span class="sk sk-block tall"></span>
         </div>
-        <div class="t-skel-content scroller detail-scroll">
+        <div class="t-skel-content scroller detail-scroll" bind:this={detailScroll}>
           {#if data && picked}
-            {#key picked.id}
-              <div class="page" in:page out:fade={{ duration: 150, blur: 2 }}>
-                <JobDetail job={picked} current={data.current === picked.id} {onwaypoint} />
-              </div>
-            {/key}
+            <div class="page">
+              <JobDetail job={picked} current={data.current === picked.id} {onwaypoint} />
+            </div>
           {/if}
         </div>
       </aside>

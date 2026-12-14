@@ -1,26 +1,36 @@
+<script module>
+  const good = new Set();
+  const bad = new Set();
+</script>
+
 <script>
   import Icon from "./Icon.svelte";
   import { app } from "../lib/state.svelte.js";
 
   let { item, icon = "bag", size = 40 } = $props();
-  let failed = $state(false);
-  let loaded = $state(false);
   let src = $derived(app.images && item ? `${app.images}/${item}.png` : "");
+  let status = $state("loading");
 
-  $effect(() => {
-    src;
-    failed = false;
-    loaded = false;
+  $effect.pre(() => {
+    status = !src || bad.has(src) ? "fail" : good.has(src) ? "ok" : "loading";
   });
+
+  function loaded() {
+    good.add(src);
+    status = "ok";
+  }
+
+  function failed() {
+    bad.add(src);
+    status = "fail";
+  }
 </script>
 
 <div class="img" style:--s={size}>
-  {#if src && !failed}
-    <img {src} alt="" class:loaded draggable="false" onload={() => (loaded = true)} onerror={() => (failed = true)} />
+  {#if src && status !== "fail"}
+    <img {src} alt="" class:on={status === "ok"} draggable="false" onload={loaded} onerror={failed} />
   {/if}
-  {#if !src || failed || !loaded}
-    <span class="fallback"><Icon name={icon} /></span>
-  {/if}
+  <span class="fallback" class:on={status === "fail"}><Icon name={icon} /></span>
 </div>
 
 <style>
@@ -37,12 +47,10 @@
     height: 100%;
     object-fit: contain;
     opacity: 0;
-    filter: blur(3px);
-    transition: opacity var(--dur) var(--ease), filter var(--dur) var(--ease);
+    transition: opacity var(--dur) var(--ease);
   }
-  img.loaded {
+  img.on {
     opacity: 1;
-    filter: none;
   }
   .fallback {
     position: absolute;
@@ -51,5 +59,10 @@
     place-items: center;
     font-size: calc(var(--s) * 0.5 * var(--u));
     color: var(--accent);
+    opacity: 0;
+    transition: opacity var(--dur) var(--ease);
+  }
+  .fallback.on {
+    opacity: 1;
   }
 </style>
