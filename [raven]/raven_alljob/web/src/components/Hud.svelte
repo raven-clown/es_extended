@@ -1,15 +1,28 @@
 <script>
   import Icon from "./Icon.svelte";
   import Bar from "./Bar.svelte";
-  import Num from "./Num.svelte";
+  import SubtleNumber from "./SubtleNumber.svelte";
   import ItemImg from "./ItemImg.svelte";
   import { app } from "../lib/state.svelte.js";
   import { tpl, num, needText } from "../lib/format.js";
-  import { rise, fade, slide } from "../lib/motion.js";
+  import Stack from "./Stack.svelte";
+  import { shuffle, tileIn, tileOut, toast, remember, cssMs } from "../lib/motion.js";
 
   let { hud = null, hint = null, work = null, gains = [], levelUp = null, locked = null } = $props();
   let t = $derived(app.t);
 
+  let richOpen = $derived(!!hint?.rich);
+  let levelUps = $derived(levelUp ? [{ id: levelUp.at, ...levelUp }] : []);
+
+  let cards = $derived([...(locked ? [{ id: "locked", locked }] : []), ...(hud?.show ? [{ id: "hud", hud }] : [])]);
+  let dock = $state(null);
+  $effect.pre(() => {
+    cards.length;
+    remember(dock);
+  });
+
+  let levels = $derived(hud?.levels !== false);
+  let trunkOn = $derived(hud?.trunkOn !== false);
   let trunk = $derived(hud?.trunk || { state: "off" });
   let ratio = $derived(trunk.state === "linked" && trunk.capacity > 0 ? trunk.used / trunk.capacity : 0);
   let tone = $derived(trunk.full || ratio >= 0.85 ? "warn" : "accent");
@@ -17,8 +30,8 @@
   let elapsed = $state(0);
   $effect(() => {
     if (!work) {
-      elapsed = 0;
-      return;
+      const id = setTimeout(() => (elapsed = 0), cssMs("--acc-collapse", 250));
+      return () => clearTimeout(id);
     }
     const start = performance.now();
     let frame;
@@ -33,30 +46,35 @@
   const amount = (v) => (Number.isInteger(v) ? num(v) : Number(v).toFixed(1));
 </script>
 
-{#if levelUp}
-  {#key levelUp.at}
-    <div class="glass levelup" in:rise={{ y: -8, duration: 250 }} out:fade={{ duration: 150, blur: 2 }}>
-      <span class="head-icon"><Icon name="up" size={20} /></span>
-      <div class="lu-txt">
-        <span class="lu-title">{t.level_up}</span>
-        <span class="lu-sub">{tpl(t.level_up_sub, levelUp.label, levelUp.level)}</span>
+<div class="lu-dock">
+  <Stack items={levelUps} max={2}>
+    {#snippet banner(lu)}
+      <div class="glass levelup">
+        <span class="head-icon"><Icon name="up" size={20} /></span>
+        <div class="lu-txt">
+          <span class="lu-title">{t.level_up}</span>
+          <span class="lu-sub">{tpl(t.level_up_sub, lu.label, lu.level)}</span>
+        </div>
       </div>
-    </div>
-  {/key}
-{/if}
+    {/snippet}
+  </Stack>
+</div>
 
 {#if hint}
-  <div class="glass hint" in:rise={{ y: 8, blur: 2 }} out:fade={{ duration: 150, blur: 2 }}>
+  <div class="glass hint" in:toast out:toast={{ out: true }}>
     <kbd class="key">{app.key}</kbd>
     <span>{t.hint}</span>
-    {#if hint.rich}<span class="rich"><Icon name="star" size={12} />{t.hint_rich}</span>{/if}
+    <span class="t-acc-x" data-open={richOpen}>
+      <span class="t-acc-panel-inner"><span class="rich"><Icon name="star" size={12} />{t.hint_rich}</span></span>
+    </span>
   </div>
 {/if}
 
-<div class="dock">
+<div class="dock" bind:this={dock}>
   <div class="gains">
-    {#each gains as g (g.id)}
-      <div class="glass gain" in:slide={{ x: 12 }} out:fade={{ duration: 150, blur: 2 }}>
+    <Stack items={gains} max={3}>
+      {#snippet banner(g)}
+      <div class="glass gain">
         {#each g.items as it}
           <div class="gline">
             <ItemImg item={it.item} size={26} />
@@ -69,85 +87,105 @@
         {/each}
         {#if g.xp > 0}<span class="gxp">+{g.xp} XP</span>{/if}
       </div>
-    {/each}
+      {/snippet}
+    </Stack>
   </div>
 
-  {#if locked}
-    <div class="glass card" in:rise={{ blur: 2 }} out:fade={{ duration: 150, blur: 2 }}>
-      <div class="pane">
-      <div class="row">
-        <span class="tile dim"><Icon name="lock" size={16} /></span>
-        <div class="names">
-          <span class="small">{t.locked_here}</span>
-          <span class="label">{locked.label}</span>
-        </div>
-      </div>
-      <div class="needs">
-        {#each locked.reasons as r}
-          <span class="need"><Icon name={r.kind === "vip" ? "card" : "lock"} size={11} /><span class="nt">{needText(t, r)}</span></span>
-        {/each}
-      </div>
-      </div>
-    </div>
-  {/if}
-
-  {#if hud?.show}
-    <div class="glass card" in:rise={{ blur: 2 }} out:fade={{ duration: 150, blur: 2 }}>
-      <div class="pane">
-      <div class="row">
-        <span class="tile"><Icon name={hud.job.icon || "pick"} size={16} /></span>
-        <div class="names">
-          <span class="label">{hud.job.label}</span>
-          <span class="small">{hud.job.itemLabel}</span>
-        </div>
-        <span class="lv" class:max={hud.progress.max}>
-          {#if hud.progress.max}{t.max}{:else}<Num value={hud.progress.level} format={(n) => tpl(t.level, n)} />{/if}
-        </span>
-      </div>
-
-      <div class="xp">
-        <div class="xprow">
-          {#if hud.progress.max}
-            <span class="xpv">{t.xp_max}</span>
-          {:else}
-            <span class="xpv"><Num value={hud.progress.into} format={num} /><span class="of">/ {num(hud.progress.need)} XP</span></span>
-          {/if}
-          <span class="small">{t.session} <b><Num value={hud.count} format={num} /></b></span>
-        </div>
-        <Bar value={hud.progress.max ? 1 : hud.progress.into} max={hud.progress.max ? 1 : hud.progress.need} tone={hud.progress.max ? "ok" : "accent"} />
-      </div>
-
-      <div class="work" class:open={!!work}>
-        <div class="inner">
-          <div class="wbar"><span class="wfill" style:transform={`scaleX(${elapsed})`}></span></div>
-          <span class="small whint">{t.cancel}</span>
-        </div>
-      </div>
-
-      <div class="trunk" data-state={trunk.state} class:full={trunk.full}>
-        <div class="thead">
-          <span class="ticon"><Icon name="truck" size={14} /></span>
-          <span class="tname">{t.trunk}</span>
-          {#if trunk.state === "linked"}
-            <span class="plate">{trunk.plate}</span>
-            <span class="tval">
-              {#if trunk.full}
-                <span class="fulltag">{t.trunk_full}</span>
-              {:else}
-                <Num value={trunk.used} format={amount} /><span class="of">/ {amount(trunk.capacity)}</span>
-              {/if}
-            </span>
-          {/if}
-        </div>
-        {#if trunk.state === "linked"}
-          <Bar value={trunk.used} max={trunk.capacity} {tone} />
+  {#each cards as c (c.id)}
+    <div class="slot" animate:shuffle out:tileOut>
+      <div class="enter" in:tileIn>
+        {#if c.locked}
+          {@const lk = c.locked}
+          <div class="glass card">
+            <div class="pane">
+              <div class="row">
+                <span class="tile dim"><Icon name="lock" size={16} /></span>
+                <div class="names">
+                  <span class="small">{t.locked_here}</span>
+                  <span class="label">{lk.label}</span>
+                </div>
+              </div>
+              <div class="needs">
+                {#each lk.reasons as r}
+                  <span class="need"><Icon name={r.kind === "vip" ? "card" : "lock"} size={11} /><span class="nt">{needText(t, r)}</span></span>
+                {/each}
+              </div>
+            </div>
+          </div>
         {:else}
-          <span class="small">{trunk.state === "none" ? t.trunk_none : t.trunk_off}</span>
+          {@const h = c.hud}
+          {@const max = !!h.progress.max}
+          <div class="glass card">
+            <div class="pane">
+              <div class="row">
+                <span class="tile"><Icon name={h.job.icon || "pick"} size={16} /></span>
+                <div class="names">
+                  <span class="label">{h.job.label}</span>
+                  <span class="small">{h.job.itemLabel}</span>
+                </div>
+                {#if levels}
+                  <span class="lv xfade" class:max>
+                    <span class:is-on={max}>{t.max}</span>
+                    <span class:is-on={!max}><SubtleNumber value={h.progress.level} format={(n) => tpl(t.level, n)} /></span>
+                  </span>
+                {/if}
+              </div>
+
+              {#if levels}
+                <div class="xp">
+                  <div class="xprow">
+                    <span class="xpv xfade">
+                      <span class:is-on={max}>{t.xp_max}</span>
+                      <span class:is-on={!max}><SubtleNumber value={h.progress.into || 0} format={num} /><span class="of">/ {num(h.progress.need || 0)} XP</span></span>
+                    </span>
+                    <span class="small">{t.session} <b><SubtleNumber value={h.count} format={num} /></b></span>
+                  </div>
+                  <Bar value={max ? 1 : h.progress.into} max={max ? 1 : h.progress.need} tone={max ? "ok" : "accent"} />
+                </div>
+              {:else}
+                <div class="xprow">
+                  <span class="small">{t.session} <b><SubtleNumber value={h.count} format={num} /></b></span>
+                </div>
+              {/if}
+
+              <div class="work t-acc" data-open={!!work}>
+                <div class="t-acc-panel">
+                  <div class="t-acc-panel-inner">
+                    <div class="wbody">
+                      <div class="wbar"><span class="wfill" style:transform={`scaleX(${elapsed})`}></span></div>
+                      <span class="small whint">{t.cancel}</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {#if trunkOn}
+                {@const tr = h.trunk || { state: "off" }}
+                {@const on = tr.state === "linked"}
+                <div class="trunk" data-state={tr.state} class:full={on && tr.full}>
+                  <div class="thead">
+                    <span class="ticon"><Icon name="truck" size={14} /></span>
+                    <span class="tname">{t.trunk}</span>
+                    <span class="tlink" class:is-on={on}>
+                      <span class="plate">{tr.plate || ""}</span>
+                      <span class="tval xfade">
+                        <span class:is-on={tr.full}><span class="fulltag">{t.trunk_full}</span></span>
+                        <span class:is-on={!tr.full}><SubtleNumber value={tr.used || 0} format={amount} /><span class="of">/ {amount(tr.capacity || 0)}</span></span>
+                      </span>
+                    </span>
+                  </div>
+                  <div class="tbody xfade">
+                    <span class="tbar" class:is-on={on}><Bar value={tr.used || 0} max={tr.capacity || 1} {tone} /></span>
+                    <span class="small" class:is-on={!on}>{tr.state === "none" ? t.trunk_none : t.trunk_off}</span>
+                  </div>
+                </div>
+              {/if}
+            </div>
+          </div>
         {/if}
       </div>
-      </div>
     </div>
-  {/if}
+  {/each}
 </div>
 
 <style>
@@ -238,8 +276,9 @@
   .lv {
     flex: none;
     height: calc(20 * var(--u));
-    display: inline-flex;
+    display: inline-grid;
     align-items: center;
+    justify-items: end;
     padding: 0 calc(7 * var(--u));
     border-radius: calc(5 * var(--u));
     background: var(--accent-soft);
@@ -248,6 +287,9 @@
     font-size: calc(11 * var(--u));
     font-weight: 600;
     font-variant-numeric: tabular-nums;
+    transition:
+      background-color var(--dur) var(--ease),
+      color var(--dur) var(--ease);
   }
   .lv.max {
     background: rgba(62, 207, 142, 0.14);
@@ -264,10 +306,17 @@
     justify-content: space-between;
     gap: calc(8 * var(--u));
   }
-  .xpv {
+  .xpv > span,
+  .tval > span {
     display: inline-flex;
     align-items: baseline;
     gap: calc(4 * var(--u));
+  }
+  .tval > span {
+    justify-self: end;
+  }
+  .xpv {
+    align-items: baseline;
     font-family: var(--font-head);
     font-size: calc(12 * var(--u));
     font-weight: 600;
@@ -282,25 +331,13 @@
     color: var(--muted);
   }
   .work {
-    display: grid;
-    grid-template-rows: 0fr;
-    opacity: 0;
     margin-top: calc(-10 * var(--u));
-    transition:
-      grid-template-rows var(--dur) var(--ease),
-      opacity var(--dur) var(--ease),
-      margin var(--dur) var(--ease);
   }
-  .work.open {
-    grid-template-rows: 1fr;
-    opacity: 1;
-    margin-top: 0;
-  }
-  .work .inner {
-    overflow: hidden;
+  .wbody {
     display: flex;
     flex-direction: column;
     gap: calc(5 * var(--u));
+    padding-top: calc(10 * var(--u));
   }
   .wbar {
     height: calc(4 * var(--u));
@@ -368,9 +405,27 @@
     font-size: calc(10 * var(--u));
     font-weight: 700;
   }
+  .tlink {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: calc(7 * var(--u));
+    opacity: 0;
+    filter: blur(2px);
+    transition:
+      opacity var(--toast-close) var(--acc-ease),
+      filter var(--toast-close) var(--acc-ease);
+  }
+  .tlink.is-on {
+    opacity: 1;
+    filter: blur(0);
+    transition:
+      opacity var(--acc-expand) var(--acc-ease),
+      filter var(--acc-expand) var(--acc-ease);
+  }
   .tval {
     margin-left: auto;
-    display: inline-flex;
     align-items: baseline;
     font-family: var(--font-head);
     font-size: calc(11.5 * var(--u));
@@ -381,11 +436,20 @@
   .fulltag {
     color: var(--warn);
   }
+  .tbody {
+    display: grid;
+    align-items: center;
+    min-height: calc(14 * var(--u));
+  }
+  .tbar {
+    display: block;
+  }
+  .slot,
+  .enter {
+    width: 100%;
+  }
   .gains {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-end;
-    gap: calc(6 * var(--u));
+    width: 100%;
   }
   .gain {
     display: flex;
@@ -499,19 +563,39 @@
     font-size: calc(12 * var(--u));
     font-weight: 700;
   }
+  .hint .t-acc-x {
+    margin-left: calc(-9 * var(--u));
+  }
   .rich {
     display: inline-flex;
     align-items: center;
     gap: calc(4 * var(--u));
+    padding-left: calc(9 * var(--u));
     font-size: calc(11 * var(--u));
     font-weight: 500;
+    white-space: nowrap;
     color: var(--accent);
   }
-  .levelup {
+  .lu-dock {
     position: fixed;
     left: 50%;
     top: calc(90 * var(--u));
     translate: -50% 0;
+    width: calc(460 * var(--u));
+    pointer-events: none;
+  }
+  .lu-dock :global(.t-stack .t-stack-banner) {
+    top: 0;
+    bottom: auto;
+    left: 50%;
+    right: auto;
+    translate: -50% 0;
+  }
+  .gains :global(.t-stack .t-stack-banner) {
+    max-width: 100%;
+  }
+  .levelup {
+    white-space: nowrap;
     display: flex;
     align-items: center;
     gap: calc(12 * var(--u));

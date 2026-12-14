@@ -26,11 +26,11 @@
   }
 </script>
 
-<div class="img" style:--s={size}>
+<div class="img" class:is-revealed={status === "ok"} style:--s={size}>
+  <span class="fallback"><Icon name={icon} /></span>
   {#if src && status !== "fail"}
-    <img {src} alt="" class:on={status === "ok"} draggable="false" onload={loaded} onerror={failed} />
+    <img {src} alt="" draggable="false" onload={loaded} onerror={failed} />
   {/if}
-  <span class="fallback" class:on={status === "fail"}><Icon name={icon} /></span>
 </div>
 
 <style>
@@ -39,30 +39,43 @@
     width: calc(var(--s) * var(--u));
     height: calc(var(--s) * var(--u));
     flex: none;
+  }
+  .fallback,
+  img {
+    position: absolute;
+    inset: 0;
+    transition:
+      opacity var(--reveal-dur) var(--reveal-ease),
+      filter var(--reveal-dur) var(--reveal-ease);
+  }
+  .fallback {
     display: grid;
     place-items: center;
+    font-size: calc(var(--s) * 0.5 * var(--u));
+    color: var(--accent);
+    opacity: 1;
+    filter: blur(0);
   }
   img {
     width: 100%;
     height: 100%;
     object-fit: contain;
     opacity: 0;
-    transition: opacity var(--dur) var(--ease);
+    filter: blur(var(--reveal-blur));
   }
-  img.on {
-    opacity: 1;
-  }
-  .fallback {
-    position: absolute;
-    inset: 0;
-    display: grid;
-    place-items: center;
-    font-size: calc(var(--s) * 0.5 * var(--u));
-    color: var(--accent);
+  .is-revealed .fallback {
     opacity: 0;
-    transition: opacity var(--dur) var(--ease);
+    filter: blur(var(--reveal-blur));
   }
-  .fallback.on {
+  .is-revealed img {
     opacity: 1;
+    filter: blur(0);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .fallback,
+    img {
+      transition: none;
+    }
   }
 </style>

@@ -1,13 +1,13 @@
 <script>
   import Icon from "./Icon.svelte";
   import Bar from "./Bar.svelte";
-  import Num from "./Num.svelte";
+  import SubtleNumber from "./SubtleNumber.svelte";
   import ItemImg from "./ItemImg.svelte";
   import { app } from "../lib/state.svelte.js";
   import { tpl, num, seconds, perkLadder, needText } from "../lib/format.js";
   import { EASE, reduced } from "../lib/motion.js";
 
-  let { job, current = false, onwaypoint } = $props();
+  let { job, current = false, levels = true, onwaypoint } = $props();
   let t = $derived(app.t);
   let ladder = $derived(perkLadder(t, job.ladder, job.spots));
   let nextLevel = $derived(ladder.find((r) => r.level > job.level)?.level);
@@ -18,9 +18,10 @@
   $effect(() => {
     const id = job.id;
     if (!root) return;
-    if (shownId !== null && shownId !== id && !reduced) {
+    if (shownId !== null && shownId !== id && !reduced()) {
       for (const el of root.querySelectorAll(":scope > :not(.dock)")) {
-        el.animate([{ opacity: 0.35, transform: "translateX(4px)" }, { opacity: 1, transform: "none" }], { duration: 250, easing: EASE });
+        if (el.getAnimations().some((a) => a.playState === "running")) continue;
+        el.animate([{ opacity: 0.75, filter: "blur(2px)" }, { opacity: 1, filter: "blur(0)" }], { duration: 250, easing: EASE });
       }
     }
     shownId = id;
@@ -42,7 +43,7 @@
   <div class="xp">
     <div class="xprow">
       <span class="xpv">
-        {#if job.max}{t.xp_max}{:else}<Num value={job.into} format={num} /><span class="of">/ {num(job.need)} XP</span>{/if}
+        {#if job.max}{t.xp_max}{:else}<SubtleNumber value={job.into} format={num} /><span class="of">/ {num(job.need)} XP</span>{/if}
       </span>
       <span class="small">{tpl(t.gathered, num(job.gathered))}</span>
     </div>
@@ -79,13 +80,13 @@
     </div>
   {/if}
 
-  <div class="block">
+  <div class="block t-acc" data-open={open}>
     <button type="button" class="head toggle" onclick={() => (open = !open)}>
       <span>{t.perks}</span>
-      <span class="chev" class:open><Icon name="chevron" size={14} /></span>
+      <span class="chev t-acc-chevron"><Icon name="chevron-down" size={14} /></span>
     </button>
-    <div class="acc" class:open>
-      <div class="inner">
+    <div class="t-acc-panel">
+      <div class="t-acc-panel-inner inner">
         {#each ladder as row}
           {@const reached = job.level >= row.level}
           <div class="rung" class:reached class:next={row.level === nextLevel}>
@@ -269,28 +270,12 @@
     text-align: left;
   }
   .chev {
-    display: flex;
     color: var(--muted);
-    transform: rotate(90deg);
-    transition: transform var(--dur) var(--ease);
   }
-  .chev:not(.open) {
-    transform: rotate(0deg);
-  }
-  .acc {
-    display: grid;
-    grid-template-rows: 0fr;
-    opacity: 0;
-    transition:
-      grid-template-rows var(--dur) var(--ease),
-      opacity var(--dur) var(--ease);
-  }
-  .acc.open {
-    grid-template-rows: 1fr;
-    opacity: 1;
+  .chev :global(path) {
+    vector-effect: non-scaling-stroke;
   }
   .inner {
-    overflow: hidden;
     display: flex;
     flex-direction: column;
     gap: calc(6 * var(--u));

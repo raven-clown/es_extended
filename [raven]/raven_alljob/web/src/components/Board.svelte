@@ -1,10 +1,10 @@
 <script>
-  import { flip } from "svelte/animate";
   import Icon from "./Icon.svelte";
   import JobCard from "./JobCard.svelte";
   import JobDetail from "./JobDetail.svelte";
+  import SubtleNumber from "./SubtleNumber.svelte";
   import { app } from "../lib/state.svelte.js";
-  import { fade, flipMotion, tabsPill, remember, cardIn, cardOut } from "../lib/motion.js";
+  import { shuffle, tileIn, tileOut, fadeBlur, tabsPill, remember, cssMs } from "../lib/motion.js";
 
   let { open = false, data = null, onclose, onwaypoint } = $props();
   let t = $derived(app.t);
@@ -17,6 +17,7 @@
   let tab = $state(0);
   let selected = $state(null);
   let closing = $state(false);
+  let resetting = $state(false);
   let timer = 0;
   let was = false;
 
@@ -24,10 +25,17 @@
     if (open) {
       clearTimeout(timer);
       closing = false;
+      if (!was && !data) {
+        resetting = true;
+        requestAnimationFrame(() => (resetting = false));
+      }
     } else if (was) {
       closing = true;
       clearTimeout(timer);
-      timer = setTimeout(() => (closing = false), 150);
+      timer = setTimeout(() => {
+        closing = false;
+        tab = 0;
+      }, cssMs("--modal-close-dur", 150));
     }
     was = open;
   });
@@ -44,12 +52,14 @@
     }
   });
 
-  $effect(() => {
-    if (!open) tab = 0;
-  });
-
   let grid = $state(null);
   let detailScroll = $state(null);
+
+  $effect.pre(() => {
+    shown.length;
+    for (const j of shown) j.id;
+    remember(grid);
+  });
 
   $effect(() => {
     picked?.id;
@@ -57,7 +67,6 @@
   });
 
   function pickTab(i) {
-    remember(grid);
     tab = i;
     const list = jobs.filter((j) => inTab(j, i));
     if (list.length && !list.some((j) => j.id === selected)) selected = list[0].id;
@@ -80,12 +89,20 @@
             <button type="button" class="t-tab" role="tab" aria-selected={tab === i ? "true" : "false"} onclick={() => tab !== i && pickTab(i)}>
               <Icon name={item.icon} size={14} />
               <span>{t[item.name]}</span>
-              <span class="tab-count">{data ? jobs.filter((j) => inTab(j, i)).length : "-"}</span>
+              <span class="tab-count t-skel" class:is-revealed={!!data} class:is-resetting={resetting}>
+                <span class="t-skel-skeleton is-pulsing" aria-hidden="true"><i></i></span>
+                <span class="t-skel-content"><SubtleNumber value={jobs.filter((j) => inTab(j, i)).length} /></span>
+              </span>
             </button>
           {/each}
         </div>
-        <span class="vip" class:on={data?.vip} class:ready={!!data}>
-          <Icon name="card" size={14} />{data?.vip ? t.vip_on : t.vip_off}
+        <span class="vip t-skel" class:on={data?.vip} class:is-revealed={!!data} class:is-resetting={resetting}>
+          <span class="vip-size xfade" aria-hidden="true"><span>{t.vip_on}</span><span>{t.vip_off}</span></span>
+          <span class="t-skel-skeleton is-pulsing" aria-hidden="true"><i></i></span>
+          <span class="t-skel-content vip-in">
+            <Icon name="card" size={14} />
+            <span class="xfade"><span class:is-on={data?.vip}>{t.vip_on}</span><span class:is-on={!data?.vip}>{t.vip_off}</span></span>
+          </span>
         </span>
         <button type="button" class="close-btn" onclick={() => onclose?.()}>
           <kbd>{t.close}</kbd><Icon name="close" size={16} />
@@ -94,7 +111,7 @@
     </header>
 
     <div class="body">
-      <div class="pane list t-skel" class:is-revealed={!!data}>
+      <div class="pane list t-skel" class:is-revealed={!!data} class:is-resetting={resetting}>
         <div class="t-skel-skeleton is-pulsing" aria-hidden="true">
           {#each Array(9) as _}
             <div class="sk-card">
@@ -107,13 +124,15 @@
           {#if data}
             <div class="grid" bind:this={grid}>
               {#each shown as job (job.id)}
-                <div class="cell" animate:flip={flipMotion} in:cardIn out:cardOut>
-                  <JobCard {job} selected={picked?.id === job.id} current={data.current === job.id} onselect={(id) => (selected = id)} />
+                <div class="cell" animate:shuffle out:tileOut>
+                  <div class="enter" in:tileIn>
+                    <JobCard {job} selected={picked?.id === job.id} current={data.current === job.id} levels={data.levels !== false} onselect={(id) => (selected = id)} />
+                  </div>
                 </div>
               {/each}
             </div>
             {#if shown.length === 0}
-              <div class="empty" in:fade={{ duration: 250, blur: 2 }}>
+              <div class="empty" transition:fadeBlur>
                 <span class="empty-ic"><Icon name="grid" size={20} /></span>
                 <b>{t.empty}</b>
               </div>
@@ -122,7 +141,7 @@
         </div>
       </div>
 
-      <aside class="pane side t-skel" class:is-revealed={!!(data && picked)}>
+      <aside class="pane side t-skel" class:is-revealed={!!(data && picked)} class:is-resetting={resetting}>
         <div class="t-skel-skeleton is-pulsing" aria-hidden="true">
           <div class="sk-row"><span class="sk sk-pic"></span><span class="sk sk-line wide"></span></div>
           <span class="sk sk-bar"></span>
@@ -132,7 +151,7 @@
         <div class="t-skel-content scroller detail-scroll" bind:this={detailScroll}>
           {#if data && picked}
             <div class="page">
-              <JobDetail job={picked} current={data.current === picked.id} {onwaypoint} />
+              <JobDetail job={picked} current={data.current === picked.id} levels={data.levels !== false} {onwaypoint} />
             </div>
           {/if}
         </div>
@@ -251,12 +270,8 @@
     color: var(--accent);
   }
   .tab-count {
-    min-width: calc(18 * var(--u));
+    width: calc(22 * var(--u));
     height: calc(16 * var(--u));
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    padding: 0 calc(4 * var(--u));
     border-radius: calc(5 * var(--u));
     background: rgba(255, 255, 255, 0.07);
     color: var(--muted);
@@ -265,6 +280,20 @@
     transition:
       color var(--tabs-dur) var(--tabs-ease),
       background-color var(--tabs-dur) var(--tabs-ease);
+  }
+  .tab-count .t-skel-content,
+  .tab-count .t-skel-skeleton {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .tab-count .t-skel-skeleton i,
+  .vip .t-skel-skeleton i {
+    display: block;
+    width: 60%;
+    height: calc(6 * var(--u));
+    border-radius: 999px;
+    background: var(--surface-3);
   }
   .seg .t-tab[aria-selected="true"] .tab-count {
     background: var(--accent-soft);
@@ -289,13 +318,25 @@
     font-family: var(--font-head);
     font-size: calc(12 * var(--u));
     font-weight: 600;
-    opacity: 0;
-    transition:
-      opacity var(--dur) var(--ease),
-      color var(--dur) var(--ease);
+    transition: color var(--dur) var(--ease);
   }
-  .vip.ready {
+  .vip-size {
+    visibility: hidden;
+    padding-left: calc(21 * var(--u));
+  }
+  .vip-size > * {
     opacity: 1;
+    filter: none;
+  }
+  .vip .t-skel-skeleton,
+  .vip-in {
+    display: flex;
+    align-items: center;
+    gap: calc(7 * var(--u));
+    padding: 0 calc(12 * var(--u));
+  }
+  .vip .t-skel-skeleton i {
+    width: 100%;
   }
   .vip.on {
     color: var(--text);
