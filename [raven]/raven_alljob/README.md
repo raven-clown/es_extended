@@ -125,7 +125,7 @@ Client:
 - Spots are laid out from the job id the same way on the server and every client, so the server knows where each one is without sending it
 - A gather starts only inside the job area, within `Config.Reach` (+ `Config.Slack`) of the spot, on foot and alive, on a spot the player's level shows and that has grown back for that player. One gather at a time, one request per `Config.Gap` ms
 - It finishes only after the gather time (minus `Config.Grace`) and before `Config.Late`, with the player still at the spot. Early finishes, far starts and locked spots are logged as suspicious
-- Gates (VIP card, levels) are checked when a job starts and its spots only open for players who pass
+- Gates (VIP card, levels) are checked when a player enters a job and again on every gather. Dropping the VIP card mid-shift ends the shift on the next gather
 - The trunk is only one the player owns, close by, in the same routing bucket, checked again on every gather
 - Item weights, limits and labels are read live from the core, not from a copy taken when the resource started
 

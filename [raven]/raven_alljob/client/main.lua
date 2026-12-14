@@ -252,6 +252,11 @@ local function gather(index)
         wait:resolve(res)
     end, job.id, index)
     local res = Citizen.Await(wait)
+    if res and res.locked then
+        leave()
+        send("locked", { show = true, label = res.label, reasons = res.reasons })
+        return
+    end
     if not res or not res.ok then
         busy = false
         if res and res.err ~= "slow" then

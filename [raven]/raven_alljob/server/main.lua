@@ -310,6 +310,16 @@ ESX.RegisterServerCallback("raven_alljob:start", function(src, cb, id, index)
     if Logic.limited(recent, "s" .. src, now, GAP) then
         return cb({ err = "slow" })
     end
+    local xPlayer = ESX.GetPlayerFromId(src, FIELDS)
+    local data = xPlayer and xPlayer.identifier == s.identifier and Store.peek(s.identifier)
+    if not data then
+        return cb({ err = "failed" })
+    end
+    local open, reasons = Logic.gate(job, { vip = hasVip(xPlayer), levels = levels(data) })
+    if not open then
+        endSession(src, "locked")
+        return cb({ err = "locked", locked = true, reasons = reasonsFor(reasons), label = job.label })
+    end
     local point = job.points[index]
     local row = Store.row(s.identifier, job.track)
     if not point or not row then
