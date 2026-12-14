@@ -15,6 +15,7 @@
   import { mockSetup, mockViews, mockGuide, mockTrade } from "./lib/mock.js";
 
   const TAB_ICONS = { all: "grid", sell: "sell", buy: "cart", trade: "swap", mission: "mission" };
+  const REFRESH_RETRY = [2000, 4000, 8000];
 
   let frame = $state();
   let grid = $state();
@@ -63,6 +64,30 @@
     clock = serverNow();
     const id = setInterval(() => (clock = serverNow()), 1000);
     return () => clearInterval(id);
+  });
+
+  $effect(() => {
+    const v = ui.view;
+    if (!ui.shown || ui.mode !== "shop" || !v) return;
+    const now = serverNow();
+    let next = Infinity;
+    for (const at of [v.shop?.rotates, ...(v.offers ?? []).map((o) => o.reset)]) {
+      if (at && at > now && at < next) next = at;
+    }
+    if (next === Infinity) return;
+    let alive = true;
+    let id = 0;
+    const attempt = async (n) => {
+      const res = await fetchNui("refresh");
+      if (!alive) return;
+      if (res?.ok && res.view) return setView(res.view);
+      if (n < REFRESH_RETRY.length) id = setTimeout(() => attempt(n + 1), REFRESH_RETRY[n]);
+    };
+    id = setTimeout(() => attempt(0), Math.min((next - now) * 1000 + 1000, 2147483647));
+    return () => {
+      alive = false;
+      clearTimeout(id);
+    };
   });
 
   async function show() {

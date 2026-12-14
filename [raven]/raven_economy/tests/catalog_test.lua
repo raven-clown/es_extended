@@ -1,3 +1,7 @@
+function vector3(x, y, z)
+    return { x = x, y = y, z = z }
+end
+
 local Catalog = load_module("[raven]/raven_economy/shared/catalog.lua")
 
 local function shop(offers, extra)
@@ -113,7 +117,73 @@ test("shops_need_an_id_points_and_a_unique_id", function()
     eq(#problems, 3)
     eq(c.byId.off, nil)
     local _, more = Catalog.build({ { id = "b", points = { {} } } })
-    eq(more, { "shop b point 1: needs coords" })
+    eq(more, { "shop b point 1: needs coords", "shop b: no point has coords, skipped" })
+end)
+
+test("points_without_coords_are_dropped", function()
+    local c, problems = Catalog.build({
+        { id = "a", points = { vector3(1, 2, 3), { coords = vector3(4, 5, 6), radius = 3.0 }, { radius = 2.0 } } },
+        { id = "b", points = { vector3(1, 2, 3) } },
+    })
+    eq(#c.list, 1)
+    eq(c.byId.b, nil)
+    eq(c.list[1].points, { { coords = vector3(4, 5, 6), radius = 3.0 } })
+    eq(problems, {
+        "shop a point 1: needs coords",
+        "shop a point 3: needs coords",
+        "shop b point 1: needs coords",
+        "shop b: no point has coords, skipped",
+    })
+end)
+
+test("vector4_and_xyz_coords_become_vector3", function()
+    local realType = type
+    local tagged = {}
+    type = function(v)
+        return tagged[v] or realType(v)
+    end
+    local function vector4(x, y, z, w)
+        local v = { x = x, y = y, z = z, w = w }
+        tagged[v] = "vector4"
+        return v
+    end
+    local ok, err = pcall(function()
+        local c, problems = Catalog.build({
+            { id = "a", points = { { coords = vector4(1, 2, 3, 90.0) }, { coords = vector4(4, 5, 6, 10.0), heading = 45.0 }, { coords = { x = 7, y = 8, z = 9, w = 1 } } } },
+        })
+        eq(problems, {})
+        eq(c.list[1].points, {
+            { coords = vector3(1, 2, 3), heading = 90.0 },
+            { coords = vector3(4, 5, 6), heading = 45.0 },
+            { coords = vector3(7, 8, 9), heading = 1 },
+        })
+        local _, bad = Catalog.build({ { id = "b", points = { { coords = 5 }, { coords = { x = 1, y = 2 } }, { coords = "x" } } } })
+        eq(#bad, 4)
+    end)
+    type = realType
+    if not ok then
+        error(err, 0)
+    end
+end)
+
+test("guide_lists_plain_prices_and_counts_the_rest", function()
+    local c = Catalog.build({ shop({
+        { sell = "fish", price = 25 },
+        { id = "pack", buy = "water", price = 45, count = 5, label = "Water x5" },
+        { id = "set", give = { { item = "a" }, { item = "b" } }, get = { { account = "money", count = 625 } } },
+        { id = "rot", sell = "gem", price = 9, rotate = true },
+        { id = "vip", sell = "card", price = 9, require = { items = { vip = 1 } } },
+        { id = "m", mission = true, sell = "box", price = 50 },
+        { id = "x", give = { { item = "a" } }, get = { { item = "b" } } },
+        { id = "secret", sell = "gold", price = 9, require = { jobs = { police = 0 } }, hideLocked = true },
+        { id = "lvl", sell = "ore", price = 9, level = 5, hideLocked = true },
+    }) })
+    local prices, more = Catalog.guide(c.list[1].offers)
+    eq(prices, {
+        { id = "sell:fish:>:money", trade = "sell", item = "fish", count = 1, account = "money", price = 25 },
+        { id = "pack", trade = "buy", item = "water", count = 5, account = "money", price = 45, label = "Water x5" },
+    })
+    eq(more, 5)
 end)
 
 test("rotation_settings_are_read", function()

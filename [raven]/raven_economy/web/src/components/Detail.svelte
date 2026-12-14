@@ -16,7 +16,7 @@
   let { offer, ontrade } = $props();
 
   let times = $state(1);
-  let busy = $state(false);
+  let working = $state(null);
   let flash = $state(false);
   let error = $state("");
   let clock = $state(serverNow());
@@ -26,7 +26,8 @@
   const max = $derived(offer ? maxTimes(offer, view) : 0);
   const state = $derived(offer ? stateOf(offer, view) : "ok");
   const main = $derived(offer ? primary(offer) : null);
-  const canTrade = $derived(!!offer && state === "ok" && max >= 1 && !busy);
+  const busy = $derived(working !== null && working === offer?.id);
+  const canTrade = $derived(!!offer && state === "ok" && max >= 1 && working === null);
   const faceKey = $derived.by(() => {
     if (!offer) return "text|";
     if (busy) return "busy";
@@ -65,15 +66,17 @@
 
   async function confirm() {
     if (!canTrade) return;
-    busy = true;
+    const id = offer.id;
+    working = id;
     error = "";
     let res;
     try {
-      res = await ontrade(offer.id, times);
+      res = await ontrade(id, times);
     } catch {
       res = { ok: false };
     }
-    busy = false;
+    working = null;
+    if (offer?.id !== id) return;
     if (res?.ok) {
       flash = true;
       setTimeout(() => (flash = false), 1200);

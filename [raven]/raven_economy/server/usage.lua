@@ -24,6 +24,15 @@ function EconomyUsage.used(rows, scope, period)
     return (r and r.p == period) and r.n or 0
 end
 
+--@ Total used in a period as it should be stored, nil once the row is gone or has moved on
+function EconomyUsage.current(rows, scope, period)
+    local r = rows and rows[scope]
+    if r and r.p == period then
+        return r.n
+    end
+    return nil
+end
+
 function EconomyUsage.add(rows, scope, period, n)
     local r = rows[scope]
     if r and r.p == period then

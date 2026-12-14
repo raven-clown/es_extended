@@ -213,12 +213,14 @@ CreateThread(function()
     end
 end)
 
+local CLOSE <const> = math.min(tonumber(Config.CloseDistance) or 2.0, tonumber(Config.Slack) or 2.0)
+
 CreateThread(function()
     while true do
         if open and open.mode == "shop" then
             local point = open.shop.points[open.point]
             local d = #(GetEntityCoords(PlayerPedId()) - point.coords)
-            if d > (point.radius or 2.0) + (Config.CloseDistance or 3.0) or IsEntityDead(PlayerPedId()) then
+            if d > (point.radius or 2.0) + CLOSE or IsEntityDead(PlayerPedId()) then
                 close()
             end
             Wait(250)
@@ -279,23 +281,9 @@ local function guideData()
     local shops = {}
     for _, shop in ipairs(catalog.list) do
         if not shop.hidden and canSee(shop) then
-            local offers = {}
-            for _, o in ipairs(shop.offers) do
-                if not o.rotate and (o.trade == "sell" or o.trade == "buy") and not o.require then
-                    local item = o.trade == "sell" and o.give[1] or o.get[1]
-                    local money = o.trade == "sell" and o.get[1] or o.give[1]
-                    if #o.give == 1 and #o.get == 1 then
-                        offers[#offers + 1] = {
-                            id = o.id,
-                            trade = o.trade,
-                            item = item.name,
-                            label = o.label or itemLabel(item.name),
-                            count = item.count,
-                            account = money.name,
-                            price = money.count,
-                        }
-                    end
-                end
+            local offers, exchanges = EconomyCatalog.guide(shop.offers)
+            for _, row in ipairs(offers) do
+                row.label = row.label or itemLabel(row.item)
             end
             local c = shop.points[1].coords
             shops[#shops + 1] = {
@@ -305,7 +293,7 @@ local function guideData()
                 icon = shop.icon,
                 coords = { x = c.x, y = c.y },
                 offers = offers,
-                exchanges = #shop.offers - #offers,
+                exchanges = exchanges,
             }
         end
     end
@@ -350,6 +338,24 @@ RegisterNUICallback("trade", function(data, cb)
         end
         cb(res)
     end, shop.id, point, tostring(data.offer), math.tointeger(tonumber(data.times)) or 0)
+end)
+
+RegisterNUICallback("refresh", function(_, cb)
+    local session = open
+    if not session or session.mode ~= "shop" or pending or (session.refreshing and GetGameTimer() - session.refreshing < 10000) then
+        return cb({ ok = false })
+    end
+    local started = GetGameTimer()
+    session.refreshing = started
+    ESX.TriggerServerCallback("raven_economy:refresh", function(res)
+        if session.refreshing == started then
+            session.refreshing = nil
+        end
+        if open == session and res and res.ok and res.view then
+            return cb({ ok = true, view = res.view })
+        end
+        cb({ ok = false })
+    end, session.shop.id, session.point)
 end)
 
 RegisterNUICallback("waypoint", function(data, cb)

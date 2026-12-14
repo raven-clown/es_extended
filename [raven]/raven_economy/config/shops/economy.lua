@@ -9,7 +9,7 @@
 --@ description  line under the title
 --@ icon         UI icon: cart, fish, swap, mission, dirty, box
 --@ account      account used by sell and buy shorthand offers. "black_money" pays dirty money. Default | "money"
---@ points       { { coords = vector3(...), heading = 0.0, radius = 2.0 } }, one or more places with the same offers
+--@ points       { { coords = vector3(...), heading = 0.0, radius = 2.0 } }, one or more places with the same offers. coords also takes vector4, its w is the heading when the point has none
 --@ blip         { enable = true, sprite, color, scale, name }, on the first point only
 --@ marker       { sprite, size, height, distance, offset, idle = { r, g, b, a }, active = { r, g, b, a } }
 --@ object       { model, ground = true, collision = true }, a prop on every point

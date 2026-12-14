@@ -5,6 +5,7 @@ local L = Config.Locale
 local SLACK <const> = tonumber(Config.Slack) or 2.0
 local BURST <const> = Config.RateLimit and tonumber(Config.RateLimit.burst) or 4
 local REFILL <const> = Config.RateLimit and tonumber(Config.RateLimit.refill) or 600
+local REFRESH_GAP <const> = 1000
 local TABLE <const> = "raven_economy_usage"
 
 local catalog, problems = Catalog.build(Config.Shops, { max = Config.MaxTimes, resetAt = Catalog.parseAt(Config.Reset and Config.Reset.at) or 0 })
@@ -15,7 +16,9 @@ local players = {}
 local loading = {}
 local busy = {}
 local buckets = {}
+local refreshed = {}
 local owners = {}
+local writing = {}
 local ready = false
 
 local function utcOffset()
@@ -101,9 +104,50 @@ local function loadPlayer(identifier)
     return players[identifier]
 end
 
-local function save(scope, owner, period, n)
-    MySQL.prepare(("INSERT INTO %s (scope, owner, period, used) VALUES (?, ?, ?, ?) ON DUPLICATE KEY UPDATE used = IF(period = VALUES(period), used + VALUES(used), VALUES(used)), period = VALUES(period)"):format(TABLE),
-        { scope, owner, period, n })
+local NEWER <const> = "(LEFT(period, 1) <> LEFT(VALUES(period), 1) OR CAST(CONCAT('0', SUBSTRING(VALUES(period), 2)) AS UNSIGNED) > CAST(CONCAT('0', SUBSTRING(period, 2)) AS UNSIGNED))"
+local SAVE <const> =("INSERT INTO %s (scope, owner, period, used) VALUES (?, ?, ?, ?) ON DUPLICATE KEY UPDATE used = IF(period = VALUES(period), GREATEST(used, VALUES(used)), IF(" .. NEWER .. ", VALUES(used), used)), period = IF(" .. NEWER .. ", VALUES(period), period)"):format(TABLE)
+local RETRY <const> = 3000
+
+local function release(identifier)
+    if writing[identifier] then
+        return
+    end
+    for _, id in pairs(owners) do
+        if id == identifier then
+            return
+        end
+    end
+    players[identifier] = nil
+end
+
+local function save(rows, scope, owner, period)
+    local used = Usage.current(rows, scope, period)
+    if not used then
+        return
+    end
+    writing[owner] = (writing[owner] or 0) + 1
+    CreateThread(function()
+        local ok, err = pcall(MySQL.prepare.await, SAVE, { scope, owner, period, used })
+        if not ok then
+            print(("^3[raven_economy] usage write failed for %s %s (used %d), retrying: %s^7"):format(scope, owner, used, tostring(err)))
+            Wait(RETRY)
+            used = Usage.current(rows, scope, period)
+            if used then
+                ok, err = pcall(MySQL.prepare.await, SAVE, { scope, owner, period, used })
+            else
+                ok = true
+            end
+        end
+        if not ok then
+            print(("^1[raven_economy] usage write lost for %s %s (used %d): %s^7"):format(scope, owner, used, tostring(err)))
+            pcall(ESX.DiscordLog, "default", "Economy usage not saved", "red", ("%s %s used %d"):format(scope, owner, used))
+        end
+        writing[owner] = writing[owner] - 1
+        if writing[owner] <= 0 then
+            writing[owner] = nil
+            release(owner)
+        end
+    end)
 end
 
 local function nearShop(src, shop, pointIndex)
@@ -250,8 +294,22 @@ local function stillHere(src, xPlayer)
     return now ~= nil and now.identifier == xPlayer.identifier
 end
 
-local function refuse(cb, reason)
-    cb({ ok = false, reason = reason, message = L[reason] or reason })
+local function claim(src, xPlayer)
+    local identifier = xPlayer.identifier
+    if not stillHere(src, xPlayer) then
+        release(identifier)
+        return false
+    end
+    local before = owners[src]
+    owners[src] = identifier
+    if before and before ~= identifier then
+        release(before)
+    end
+    return true
+end
+
+local function refuse(cb, reason, view)
+    cb({ ok = false, reason = reason, message = L[reason] or reason, view = view })
 end
 
 local function playerShop(src, shopId, pointIndex)
@@ -277,20 +335,37 @@ local function playerShop(src, shopId, pointIndex)
     return shop, xPlayer
 end
 
-ESX.RegisterServerCallback("raven_economy:open", function(src, cb, shopId, pointIndex)
-    if limited(src) then
-        return refuse(cb, "slow")
-    end
+local function openView(src, cb, shopId, pointIndex)
     local shop, xPlayer, why = playerShop(src, shopId, pointIndex)
     if not shop then
         return refuse(cb, why)
     end
     local rows = loadPlayer(xPlayer.identifier)
-    if not rows then
+    if not rows or not claim(src, xPlayer) then
         return refuse(cb, "failed")
     end
-    owners[src] = xPlayer.identifier
-    cb({ ok = true, view = buildView(src, xPlayer, shop, rows) })
+    local ok, view = pcall(buildView, src, xPlayer, shop, rows)
+    if not ok then
+        print(("^1[raven_economy] view error: %s^7"):format(tostring(view)))
+        return refuse(cb, "failed")
+    end
+    cb({ ok = true, view = view })
+end
+
+ESX.RegisterServerCallback("raven_economy:open", function(src, cb, shopId, pointIndex)
+    if limited(src) then
+        return refuse(cb, "slow")
+    end
+    openView(src, cb, shopId, pointIndex)
+end)
+
+ESX.RegisterServerCallback("raven_economy:refresh", function(src, cb, shopId, pointIndex)
+    local now = GetGameTimer()
+    if refreshed[src] and now - refreshed[src] < REFRESH_GAP then
+        return refuse(cb, "slow")
+    end
+    refreshed[src] = now
+    openView(src, cb, shopId, pointIndex)
 end)
 
 local function trade(src, cb, shopId, pointIndex, offerId, times)
@@ -298,17 +373,21 @@ local function trade(src, cb, shopId, pointIndex, offerId, times)
     if not shop then
         return refuse(cb, why)
     end
-    times = Catalog.toCount(times)
-    local offer = type(offerId) == "string" and shop.byId[offerId]
-    if not offer or not times or times > offer.max then
+    local rows = loadPlayer(xPlayer.identifier)
+    if not rows or not claim(src, xPlayer) then
         return refuse(cb, "failed")
     end
 
-    local rows = loadPlayer(xPlayer.identifier)
-    if not rows or not stillHere(src, xPlayer) then
-        return refuse(cb, "failed")
+    local function deny(reason)
+        local viewOk, view = pcall(buildView, src, xPlayer, shop, rows)
+        return refuse(cb, reason, viewOk and view or nil)
     end
-    owners[src] = xPlayer.identifier
+
+    times = Catalog.toCount(times)
+    local offer = type(offerId) == "string" and shop.byId[offerId]
+    if not offer or not times or times > offer.max then
+        return deny("failed")
+    end
 
     local now, tz = os.time(), utcOffset()
     local active = Period.active(shop, now, tz)
@@ -320,17 +399,17 @@ local function trade(src, cb, shopId, pointIndex, offerId, times)
         end
     end
     if not on then
-        return refuse(cb, "unavailable")
+        return deny("unavailable")
     end
 
     local lockedWhy = locked(src, offer)
     if lockedWhy then
-        return refuse(cb, lockedWhy)
+        return deny(lockedWhy)
     end
 
     local hookOk, hookWhy = Config.Hooks.CanTrade(src, shop, offer, times)
     if hookOk == false then
-        return refuse(cb, hookWhy or "failed")
+        return deny(hookWhy or "failed")
     end
     if not stillHere(src, xPlayer) then
         return refuse(cb, "failed")
@@ -340,12 +419,12 @@ local function trade(src, cb, shopId, pointIndex, offerId, times)
     local status = Usage.status(offer, scope, rows, global, now, tz)
     local allowed, limitWhy = Usage.allowed(status, times)
     if not allowed then
-        return refuse(cb, limitWhy)
+        return deny(limitWhy)
     end
 
     local give, get = Trade.totals(offer.give, times), Trade.totals(offer.get, times)
     if not give or not get then
-        return refuse(cb, "failed")
+        return deny("failed")
     end
 
     pcall(exports.es_extended.ledgerContext, exports.es_extended, { place = "economy:" .. shop.id, reason = offer.id })
@@ -367,11 +446,11 @@ local function trade(src, cb, shopId, pointIndex, offerId, times)
 
     if offer.limit then
         Usage.add(rows, scope, status.period, times)
-        save(scope, xPlayer.identifier, status.period, times)
+        save(rows, scope, xPlayer.identifier, status.period)
     end
     if offer.stock then
         Usage.add(global, scope, status.period, times)
-        save(scope, "*", status.period, times)
+        save(global, scope, "*", status.period)
     end
 
     pcall(log, src, xPlayer, shop, offer, times, give, get)
@@ -407,13 +486,14 @@ local function forget(src)
     local identifier = owners[src]
     owners[src] = nil
     if identifier then
-        players[identifier] = nil
+        release(identifier)
     end
 end
 
 AddEventHandler("playerDropped", function()
     local src = source
     buckets[src] = nil
+    refreshed[src] = nil
     busy[src] = nil
     forget(src)
 end)
@@ -469,7 +549,7 @@ exports("getRemaining", function(playerId, shopId, offerId)
         return nil
     end
     local rows = loadPlayer(xPlayer.identifier) or {}
-    owners[xPlayer.source or tonumber(playerId)] = xPlayer.identifier
+    claim(xPlayer.source or tonumber(playerId), xPlayer)
     return Usage.status(offer, Usage.scope(shopId, offerId), rows, global, os.time(), utcOffset())
 end)
 

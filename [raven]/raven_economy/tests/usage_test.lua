@@ -58,6 +58,17 @@ test("no_limits_means_no_reset_shown", function()
     eq(Usage.allowed(s, 999), true)
 end)
 
+test("current_is_the_total_to_store_or_nil_after_a_reset", function()
+    local rows = {}
+    eq(Usage.current(rows, "a/b", "d3"), nil)
+    eq(Usage.add(rows, "a/b", "d3", 2), 2)
+    eq(Usage.add(rows, "a/b", "d3", 3), 5)
+    eq(Usage.current(rows, "a/b", "d3"), 5)
+    eq(Usage.current(rows, "a/b", "d4"), nil)
+    rows["a/b"] = nil
+    eq(Usage.current(rows, "a/b", "d3"), nil)
+end)
+
 test("rows_from_sql_keep_their_period", function()
     local rows = Usage.fromRows({ { scope = "a/b", period = "d3", used = "4" }, { scope = 5 } })
     eq(rows, { ["a/b"] = { p = "d3", n = 4 } })

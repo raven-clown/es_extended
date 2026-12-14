@@ -2,6 +2,20 @@
 
 All notable changes to raven_economy. Versions follow [semantic versioning](https://semver.org).
 
+## [1.0.1] - 2026-12-14
+
+### Fixed
+
+- Usage writes now report failures, retry once after 3 seconds, and keep the player's cached usage until every write has finished
+- Shop points without coords that have numeric x, y and z are skipped with a problem message, and a shop with no valid point left is skipped
+- The UI closes at the same distance the server stops taking trades. `Config.CloseDistance` defaults to 2.0 and never goes past `Config.Slack`
+- The price guide never lists missions as prices and counts every offer that is not a plain one item for money sell or buy (bundles like the seafood set, rotating offers, offers with a require, exchanges and missions) as an extra trade. Offers hidden while locked are left out
+- Refused trades (unavailable, locked, limit, stock, done, sold out) send back a fresh view, and the UI asks for a new view when an offer reset or the shop rotation passes
+- A trade result no longer shows on another offer picked while it was running, and the working state stays on the offer that started it
+- The refresh after a reset uses its own limit of one per second instead of the trade rate limit, and retries after 2, 4 and 8 seconds when it gets no view
+- Usage writes store the full count with `GREATEST` instead of adding to it, so a write that committed but reported an error is not counted twice on retry, and a late write from an older period cannot roll a row back
+- Shop points accept `vector4` coords and any value with numeric x, y and z again. They are turned into `vector3`, and `w` becomes the heading when the point has none
+
 ## [1.0.0] - 2026-12-14
 
 ### Added

@@ -63,6 +63,45 @@ local function entries(list)
     return out
 end
 
+local function xyzw(c)
+    local t = type(c)
+    if t ~= "table" and t ~= "userdata" and t:sub(1, 6) ~= "vector" then
+        return nil
+    end
+    local ok, x, y, z, w = pcall(function()
+        return c.x, c.y, c.z, c.w
+    end)
+    if not ok or type(x) ~= "number" or type(y) ~= "number" or type(z) ~= "number" then
+        return nil
+    end
+    return x, y, z, type(w) == "number" and w or nil
+end
+
+local function point(raw)
+    if type(raw) ~= "table" then
+        return nil
+    end
+    local c = raw.coords
+    local w
+    if type(c) ~= "vector3" then
+        local x, y, z
+        x, y, z, w = xyzw(c)
+        if not x then
+            return nil
+        end
+        c = type(vector3) == "function" and vector3(x, y, z) or { x = x, y = y, z = z }
+    end
+    local out = {}
+    for k, v in pairs(raw) do
+        out[k] = v
+    end
+    out.coords = c
+    if out.heading == nil and w then
+        out.heading = w
+    end
+    return out
+end
+
 local function only(list, t)
     for i = 1, #list do
         if list[i].t ~= t then
@@ -164,7 +203,7 @@ local function offer(raw, shop, index, problems, defaults)
     return o
 end
 
---@ Turns AddShop definitions into one checked list. Bad offers are skipped and listed in problems.
+--@ Turns AddShop definitions into one checked list. Bad points and offers are skipped and listed in problems.
 function EconomyCatalog.build(list, defaults)
     defaults = defaults or {}
     defaults.max = toCount(defaults.max) or 100
@@ -173,6 +212,7 @@ function EconomyCatalog.build(list, defaults)
 
     for i = 1, #(list or {}) do
         local raw = list[i]
+        local points
         if type(raw) == "table" and raw.enabled == false then
             raw = nil
         elseif type(raw) ~= "table" or not validName(raw.id) then
@@ -182,13 +222,28 @@ function EconomyCatalog.build(list, defaults)
         elseif type(raw.points) ~= "table" or #raw.points == 0 then
             problems[#problems + 1] = ("shop %s: needs points"):format(raw.id)
         else
+            points = {}
+            for j = 1, #raw.points do
+                local p = point(raw.points[j])
+                if p then
+                    points[#points + 1] = p
+                else
+                    problems[#problems + 1] = ("shop %s point %d: needs coords"):format(raw.id, j)
+                end
+            end
+            if #points == 0 then
+                problems[#problems + 1] = ("shop %s: no point has coords, skipped"):format(raw.id)
+                points = nil
+            end
+        end
+        if points then
             local shop = {
                 id = raw.id,
                 label = raw.label or raw.id,
                 description = raw.description,
                 icon = raw.icon,
                 account = validName(raw.account) and raw.account or "money",
-                points = raw.points,
+                points = points,
                 blip = raw.blip,
                 marker = raw.marker,
                 ped = raw.ped,
@@ -199,12 +254,6 @@ function EconomyCatalog.build(list, defaults)
                 offers = {},
                 byId = {},
             }
-            for j = 1, #raw.points do
-                local p = raw.points[j]
-                if type(p) ~= "table" or p.coords == nil then
-                    problems[#problems + 1] = ("shop %s point %d: needs coords"):format(shop.id, j)
-                end
-            end
             if type(raw.rotation) == "table" then
                 shop.rotation = {
                     pick = toCount(raw.rotation.pick) or 1,
@@ -248,6 +297,32 @@ function EconomyCatalog.names(offers)
         end
     end
     return items, accounts
+end
+
+--@ Price guide rows: plain one-for-one sells and buys open to everyone become prices, every other offer counts as one more trade
+function EconomyCatalog.guide(offers)
+    local prices, more = {}, 0
+    for i = 1, #offers do
+        local o = offers[i]
+        local shown = not (o.hideLocked and (o.require or o.level))
+        local plain = o.kind ~= "mission" and (o.trade == "sell" or o.trade == "buy") and not o.rotate and not o.require and #o.give == 1 and #o.get == 1
+        if shown and plain then
+            local item = o.trade == "sell" and o.give[1] or o.get[1]
+            local money = o.trade == "sell" and o.get[1] or o.give[1]
+            prices[#prices + 1] = {
+                id = o.id,
+                trade = o.trade,
+                item = item.name,
+                label = o.label,
+                count = item.count,
+                account = money.name,
+                price = money.count,
+            }
+        elseif shown then
+            more = more + 1
+        end
+    end
+    return prices, more
 end
 
 return EconomyCatalog

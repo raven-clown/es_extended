@@ -42,14 +42,16 @@ Config.Reset = {
 --@ Extra metres the server allows on top of a point radius, for lag. Default | 2.0 @number
 Config.Slack = 2.0
 
---@ Trades per player: burst at once, then one more every refill ms
+--@ Trades and shop opens per player: burst at once, then one more every refill ms
+--@ The automatic refresh after a reset has its own limit of one per second and does not use these
 Config.RateLimit = {
     burst = 4,
     refill = 600,
 }
 
---@ The UI closes when the player is this many metres past the point radius. Default | 3.0 @number
-Config.CloseDistance = 3.0
+--@ The UI closes when the player is this many metres past the point radius. Capped at Slack so the UI
+--@ never stays open where the server refuses trades. Default | 2.0 @number
+Config.CloseDistance = 2.0
 
 --@ Item pictures, <name>.png. The replicated convar raven_item_images overrides it
 --@   setr raven_item_images "nui://my_images/items"
