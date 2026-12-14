@@ -306,7 +306,7 @@
     padding: calc(8 * var(--u)) calc(10 * var(--u));
     border-radius: calc(10 * var(--u));
     background: var(--glass-card);
-    box-shadow: var(--hi), 0 0 0 calc(1 * var(--u)) var(--line);
+    box-shadow: var(--hi), inset 0 0 0 calc(1 * var(--u)) var(--line);
     font-size: calc(12 * var(--u));
     color: var(--muted);
     transition: box-shadow var(--dur) var(--ease);
@@ -316,7 +316,7 @@
   }
   .rung.next {
     color: var(--text);
-    box-shadow: var(--hi), 0 0 0 calc(1 * var(--u)) var(--accent-line);
+    box-shadow: var(--hi), inset 0 0 0 calc(1 * var(--u)) var(--accent-line);
   }
   .badge {
     flex: none;
