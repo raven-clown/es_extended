@@ -304,11 +304,14 @@
     overflow: hidden;
   }
   .lists {
+    --bleed: calc(4 * var(--u));
     flex: 1;
     min-height: 0;
     display: flex;
     flex-direction: column;
     gap: calc(6 * var(--u));
+    margin: calc(var(--bleed) * -1);
+    padding: var(--bleed);
     overflow-y: auto;
   }
   section {

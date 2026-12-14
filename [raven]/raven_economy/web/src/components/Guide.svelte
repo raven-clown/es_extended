@@ -90,12 +90,15 @@
 
 <style>
   .guide {
+    --bleed: calc(4 * var(--u));
     position: relative;
     flex: 1;
     min-height: 0;
     display: flex;
     flex-direction: column;
     gap: calc(8 * var(--u));
+    margin: calc(var(--bleed) * -1);
+    padding: var(--bleed);
     overflow-y: auto;
   }
   .shop {
