@@ -1,5 +1,5 @@
-local Id = load_module("[core]/raven_logs/server/lib/id.lua")
-local Embed = load_module("[core]/raven_logs/server/lib/embed.lua")
+local Id = load_module("raven_logs/server/lib/id.lua")
+local Embed = load_module("raven_logs/server/lib/embed.lua")
 
 local L = {
     player = "PLAYER INFORMATION", target = "TARGET INFORMATION", character = "Character", steam = "Steam",

@@ -41,8 +41,8 @@ function TriggerClientEvent(name, target, ...) world.sent[#world.sent + 1] = { n
 function SetPedArmour(ped, v) world.sent[#world.sent + 1] = { "armour", ped, v } end
 exports = { es_extended = { meetsRequirement = function() return world.jobOk end } }
 
-load_module("[core]/raven_useitems/server/session.lua")
-local Effects = load_module("[core]/raven_useitems/server/effects.lua")
+load_module("raven_useitems/server/session.lua")
+local Effects = load_module("raven_useitems/server/effects.lua")
 
 local function player(count, weapon)
     local p = { added = {}, removed = 0 }

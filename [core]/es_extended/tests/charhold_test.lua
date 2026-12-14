@@ -9,7 +9,7 @@ end
 local exported = {}
 exports = function(name, fn) exported[name] = fn end
 
-load_module("[core]/es_extended/server/modules/charhold.lua")
+load_module("es_extended/server/modules/charhold.lua")
 
 test("a_character_that_is_not_in_game_can_be_held_once", function()
     local token = Core.HoldCharacter("char1:abc", 5000)

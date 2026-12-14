@@ -1,4 +1,4 @@
-local Box = load_module("[core]/raven_admin/server/lib/box.lua")
+local Box = load_module("raven_admin/server/lib/box.lua")
 
 local CATALOG = {
     items = { bread = true },

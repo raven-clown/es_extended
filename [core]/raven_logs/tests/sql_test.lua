@@ -1,5 +1,5 @@
-local Id = load_module("[core]/raven_logs/server/lib/id.lua")
-local Sql = load_module("[core]/raven_logs/server/lib/sql.lua")
+local Id = load_module("raven_logs/server/lib/id.lua")
+local Sql = load_module("raven_logs/server/lib/sql.lua")
 
 local function encode(t)
     return "J"

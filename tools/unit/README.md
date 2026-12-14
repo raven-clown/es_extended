@@ -4,8 +4,10 @@ Pure Lua logic (no natives, no database) is tested with wasmoon, the same Lua 5.
 
 ```sh
 cd ../loadtest && npm install
-node ../unit/run.js                         # every [core]/*/tests/*_test.lua and [raven]/*/tests/*_test.lua
+node ../unit/run.js                         # every tests/*_test.lua of every resource in the repo
 node ../unit/run.js "../../[core]/raven_expire/tests/ledger_test.lua"
 ```
 
-A test file calls `test(name, fn)`, `eq(actual, expected, msg)` (deep compare) and `load_module("[core]/<resource>/<file>.lua")` (or `[raven]/...`), which runs a repo file and returns what it returns. Stub any global a module reads before loading it.
+Resources are found by their `fxmanifest.lua`, wherever they sit in the repo, so a resource can move to another folder without touching its tests. A resource name may only appear once.
+
+A test file calls `test(name, fn)`, `eq(actual, expected, msg)` (deep compare) and `load_module("<resource>/<file>.lua")`, which runs a file of that resource and returns what it returns. Stub any global a module reads before loading it.

@@ -1,4 +1,4 @@
-local Trade = load_module("[raven]/raven_economy/server/trade.lua")
+local Trade = load_module("raven_economy/server/trade.lua")
 
 local ITEMS = {
     fish = { label = "Fish", weight = 1 },

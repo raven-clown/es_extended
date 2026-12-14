@@ -22,7 +22,7 @@ exports = setmetatable({
     },
 }, { __call = function(_, name, fn) exported[name] = fn end })
 
-local History = load_module("[core]/raven_garage/server/history.lua")
+local History = load_module("raven_garage/server/history.lua")
 
 local function reset()
     History.take()

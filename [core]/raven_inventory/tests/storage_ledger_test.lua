@@ -34,7 +34,7 @@ exports = {
 }
 contexts = {}
 
-load_module("[core]/raven_inventory/lib/storage.lua")
+load_module("raven_inventory/lib/storage.lua")
 
 local function byKey()
     local out = {}

@@ -5,7 +5,9 @@ const { performance } = require("perf_hooks");
 const mysql = require("mysql2/promise");
 const { LuaFactory } = require("wasmoon");
 
-const ROOT = path.resolve(process.env.ESX_ROOT || path.join(__dirname, "..", "..", "[core]", "es_extended"));
+const { resources } = require(path.join(__dirname, "..", "resources.js"));
+
+const ROOT = path.resolve(process.env.ESX_ROOT || resources(path.join(__dirname, "..", "..")).get("es_extended"));
 const PORT = Number(process.env.DB_PORT || 3399);
 const HERE = __dirname;
 

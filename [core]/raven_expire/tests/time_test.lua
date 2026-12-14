@@ -1,4 +1,4 @@
-load_module("[core]/raven_expire/shared/time.lua")
+load_module("raven_expire/shared/time.lua")
 
 test("seconds_min_hour_day", function()
     eq(ExpireTime.seconds({ "min", 0.2 }), 12)

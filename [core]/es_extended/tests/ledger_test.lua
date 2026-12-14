@@ -15,7 +15,7 @@ exports = setmetatable({
     raven_logs = { items = function(_, batch) sent[#sent + 1] = batch end },
 }, { __call = function() end })
 
-load_module("[core]/es_extended/server/modules/ledger.lua")
+load_module("es_extended/server/modules/ledger.lua")
 
 local function flush()
     local waits = 0

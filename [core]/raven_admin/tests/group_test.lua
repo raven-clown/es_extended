@@ -1,4 +1,4 @@
-local Group = load_module("[core]/raven_admin/server/lib/group.lua")
+local Group = load_module("raven_admin/server/lib/group.lua")
 
 test("each_group_action_needs_its_own_permission", function()
     eq(Group.perm("bring"), "teleport")

@@ -1,5 +1,5 @@
-load_module("[raven]/raven_economy/shared/catalog.lua")
-local Period = load_module("[raven]/raven_economy/server/period.lua")
+load_module("raven_economy/shared/catalog.lua")
+local Period = load_module("raven_economy/server/period.lua")
 
 local DAY = 86400
 local MONDAY = 4 * DAY

@@ -41,7 +41,7 @@ MySQL = {
     }),
 }
 
-local Store = load_module("[raven]/raven_alljob/server/store.lua")
+local Store = load_module("raven_alljob/server/store.lua")
 Store.init()
 
 local function reset()

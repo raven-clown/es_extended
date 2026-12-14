@@ -4,7 +4,7 @@ joaat = function(s)
     return h
 end
 
-local Rent = load_module("[core]/raven_garage/server/rent_rules.lua")
+local Rent = load_module("raven_garage/server/rent_rules.lua")
 local NOW = 1000000
 local cfg = { enabled = true, fee = 15000, feePercent = 0, maxHours = 168, maxPrice = 1000000, blacklist = { "rhino" } }
 

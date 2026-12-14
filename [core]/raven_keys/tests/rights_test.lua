@@ -1,4 +1,4 @@
-local Rights = load_module("[core]/raven_keys/server/rights.lua")
+local Rights = load_module("raven_keys/server/rights.lua")
 local NOW = 1000000
 
 test("plate_is_trimmed_and_upper_cased", function()

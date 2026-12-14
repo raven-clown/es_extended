@@ -18,7 +18,7 @@ local online = {}
 AdminPlayers = { src = function(license) return online[license] end }
 AdminStaff = {}
 
-load_module("[core]/raven_admin/server/bans.lua")
+load_module("raven_admin/server/bans.lua")
 local Bans = AdminBans
 
 local results = {}

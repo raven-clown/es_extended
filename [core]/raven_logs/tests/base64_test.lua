@@ -1,4 +1,4 @@
-local B = load_module("[core]/raven_logs/server/lib/base64.lua")
+local B = load_module("raven_logs/server/lib/base64.lua")
 
 test("decode_known_vectors", function()
     eq(B.decode("TWFu"), "Man")

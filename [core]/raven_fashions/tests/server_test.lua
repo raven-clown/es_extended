@@ -3,12 +3,12 @@ local function setup()
 
     Config, FashionRules = nil, nil
     vec3 = function(x, y, z) return { x = x, y = y, z = z } end
-    load_module("[core]/raven_fashions/config/config.general.lua")
+    load_module("raven_fashions/config/config.general.lua")
     Config.Items.fas_ring = { Model = "ring", Bone = 0 }
     Config.Items.fas_badge = { Model = "badge", Bone = 0, Jobs = { police = 2 } }
-    load_module("[core]/raven_fashions/shared/rules.lua")
-    load_module("[core]/raven_fashions/config/config.locale.lua")
-    load_module("[core]/raven_fashions/config/functions/config.functions.server.lua")
+    load_module("raven_fashions/shared/rules.lua")
+    load_module("raven_fashions/config/config.locale.lua")
+    load_module("raven_fashions/config/functions/config.functions.server.lua")
 
     GetGameTimer = function() return w.time end
     SetTimeout = function(ms, fn) w.timeouts[#w.timeouts + 1] = { at = w.time + ms, fn = fn } end
@@ -76,7 +76,7 @@ local function setup()
     }
     exports = setmetatable({ es_extended = core }, { __call = function(_, name, fn) w.exported[name] = fn end })
 
-    load_module("[core]/raven_fashions/server/main.lua")
+    load_module("raven_fashions/server/main.lua")
 
     function w.fire(name, ...)
         for _, fn in ipairs(w.events[name] or {}) do

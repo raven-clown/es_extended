@@ -22,7 +22,7 @@ end
 local function boot(settings)
     flags, netEvents, exported = {}, {}, {}
     Config = { AntiCheat = settings }
-    load_module("[core]/es_extended/server/modules/honeypot.lua")
+    load_module("es_extended/server/modules/honeypot.lua")
 end
 
 test("a_listed_event_flags_whoever_sends_it", function()

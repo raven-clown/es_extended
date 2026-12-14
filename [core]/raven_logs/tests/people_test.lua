@@ -23,7 +23,7 @@ MySQL = {
     },
 }
 
-load_module("[core]/raven_logs/server/people.lua")
+load_module("raven_logs/server/people.lua")
 
 test("switching_character_drops_the_old_link", function()
     People.snapshot(7)

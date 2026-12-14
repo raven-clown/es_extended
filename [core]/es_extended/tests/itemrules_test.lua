@@ -6,7 +6,7 @@ AddEventHandler = function(name, fn) handlers[name] = fn end
 local invoking = "raven_expire"
 GetInvokingResource = function() return invoking end
 
-load_module("[core]/es_extended/server/modules/itemrules.lua")
+load_module("es_extended/server/modules/itemrules.lua")
 
 test("unset_allows_all", function()
     eq(ESX.ItemAllowed("item", "bread", "give"), true)

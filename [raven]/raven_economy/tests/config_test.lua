@@ -6,12 +6,12 @@ function GetConvar(_, default)
 end
 
 Config = nil
-load_module("[raven]/raven_economy/config/config.general.lua")
-load_module("[raven]/raven_economy/config/config.locale.lua")
-load_module("[raven]/raven_economy/config/shops/economy.lua")
-load_module("[raven]/raven_economy/config/shops/fish.lua")
-load_module("[raven]/raven_economy/config/shops/examples.lua")
-local Catalog = load_module("[raven]/raven_economy/shared/catalog.lua")
+load_module("raven_economy/config/config.general.lua")
+load_module("raven_economy/config/config.locale.lua")
+load_module("raven_economy/config/shops/economy.lua")
+load_module("raven_economy/config/shops/fish.lua")
+load_module("raven_economy/config/shops/examples.lua")
+local Catalog = load_module("raven_economy/shared/catalog.lua")
 
 local catalog, problems = Catalog.build(Config.Shops, { max = Config.MaxTimes, resetAt = Catalog.parseAt(Config.Reset.at) })
 

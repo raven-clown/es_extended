@@ -1,4 +1,4 @@
-local Sql = load_module("[core]/raven_admin/server/lib/sql.lua")
+local Sql = load_module("raven_admin/server/lib/sql.lua")
 
 test("search_text_is_read_as_an_identifier_when_it_looks_like_one", function()
     eq(Sql.classify("license:abc"), { column = "license", value = "license:abc" })

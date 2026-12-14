@@ -1,5 +1,5 @@
-load_module("[raven]/raven_economy/server/period.lua")
-local Usage = load_module("[raven]/raven_economy/server/usage.lua")
+load_module("raven_economy/server/period.lua")
+local Usage = load_module("raven_economy/server/usage.lua")
 
 local DAY = 86400
 local daily = { reset = "daily", resetAt = 0, limit = 5 }

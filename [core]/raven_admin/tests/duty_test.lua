@@ -1,4 +1,4 @@
-local Duty = load_module("[core]/raven_admin/server/lib/duty.lua")
+local Duty = load_module("raven_admin/server/lib/duty.lua")
 
 test("time_on_duty_is_counted_inside_the_window_only", function()
     local rows = {
