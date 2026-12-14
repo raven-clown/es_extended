@@ -1,5 +1,5 @@
 <script>
-  let { name = "pick", size = "1em" } = $props();
+  let { name = "pick", size = null } = $props();
 
   const paths = {
     pick: ["M15 9 4.5 19.5", "M9.5 4.5c3.8-.9 7.6.5 9.4 3.1 1.1 1.6 1.6 3.6 1.4 6", "M17.2 6.8l-1.4-1.4"],
@@ -24,20 +24,24 @@
     star: ["M12 3.5 14.6 9l5.9.6-4.4 4 1.3 5.9L12 16.5l-5.4 3 1.3-5.9-4.4-4L9.4 9 12 3.5Z"],
     chevron: ["M9 6l6 6-6 6"],
     up: ["M12 19V5", "M6 11l6-6 6 6"],
+    grid: ["M5.6 4h3.3A1.6 1.6 0 0 1 10.5 5.6v3.3a1.6 1.6 0 0 1-1.6 1.6H5.6A1.6 1.6 0 0 1 4 8.9V5.6A1.6 1.6 0 0 1 5.6 4Z", "M15.1 4h3.3A1.6 1.6 0 0 1 20 5.6v3.3a1.6 1.6 0 0 1-1.6 1.6h-3.3a1.6 1.6 0 0 1-1.6-1.6V5.6A1.6 1.6 0 0 1 15.1 4Z", "M5.6 13.5h3.3a1.6 1.6 0 0 1 1.6 1.6v3.3A1.6 1.6 0 0 1 8.9 20H5.6A1.6 1.6 0 0 1 4 18.4v-3.3a1.6 1.6 0 0 1 1.6-1.6Z", "M15.1 13.5h3.3a1.6 1.6 0 0 1 1.6 1.6v3.3a1.6 1.6 0 0 1-1.6 1.6h-3.3a1.6 1.6 0 0 1-1.6-1.6v-3.3a1.6 1.6 0 0 1 1.6-1.6Z"],
   };
 
   let list = $derived(paths[name] || paths.pick);
 </script>
 
-<svg class="icon" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+<svg
+  class="icon"
+  style={size ? `width:calc(${size} * var(--u));height:calc(${size} * var(--u))` : ""}
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="1.8"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+  aria-hidden="true"
+>
   {#each list as d}
     <path {d} />
   {/each}
 </svg>
-
-<style>
-  .icon {
-    display: block;
-    flex: none;
-  }
-</style>

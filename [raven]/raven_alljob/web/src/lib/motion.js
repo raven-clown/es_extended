@@ -27,14 +27,6 @@ export const flipMotion = { duration: reduced ? 0 : 250, easing: ease };
 
 const time = (ms) => (reduced ? 0 : ms);
 
-export function modal(node, { out = false } = {}) {
-  return {
-    duration: time(out ? 150 : 250),
-    easing: ease,
-    css: (t) => `opacity: ${t}; transform: translate(-50%, -50%) scale(${0.96 + 0.04 * t});`,
-  };
-}
-
 export function rise(node, { y = 8, blur = 3, duration = 250 } = {}) {
   return {
     duration: time(duration),
@@ -70,8 +62,8 @@ export function slide(node, { x = 16, duration = 250 } = {}) {
 export function tabsPill(bar, index) {
   let current = index;
   const move = (animate) => {
-    const pill = bar.querySelector(":scope > .pill");
-    const tab = bar.querySelectorAll(":scope > .tab")[current];
+    const pill = bar.querySelector(":scope > .t-tabs-pill");
+    const tab = bar.querySelectorAll(":scope > .t-tab")[current];
     if (!pill || !tab) return;
     if (!animate) pill.style.transition = "none";
     pill.style.transform = `translateX(${tab.offsetLeft}px)`;

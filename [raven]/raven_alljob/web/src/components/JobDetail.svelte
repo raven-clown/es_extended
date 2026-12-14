@@ -15,58 +15,60 @@
 
 <div class="detail">
   <div class="hero">
-    <div class="pic"><ItemImg item={job.item} icon={job.icon} size={64} /></div>
+    <div class="pic"><ItemImg item={job.item} icon={job.icon} size={52} /></div>
     <div class="titles">
-      <div class="label">{job.label}</div>
-      <div class="lvl">
-        {tpl(t.level_long, job.level)}
+      <span class="label">{job.label}</span>
+      <span class="lvl">
+        <span class="tag">{tpl(t.level_long, job.level)}</span>
         {#if job.shared}<span class="shared">{tpl(t.shared, job.trackLabel)}</span>{/if}
-      </div>
+      </span>
     </div>
   </div>
 
   <div class="xp">
-    <Bar value={job.max ? 1 : job.into} max={job.max ? 1 : job.need} tone={job.max ? "ok" : "accent"} />
     <div class="xprow">
-      <span>{job.max ? t.xp_max : ""}{#if !job.max}<Num value={job.into} format={num} /> / {num(job.need)} XP{/if}</span>
-      <span class="muted">{tpl(t.gathered, num(job.gathered))}</span>
+      <span class="xpv">
+        {#if job.max}{t.xp_max}{:else}<Num value={job.into} format={num} /><span class="of">/ {num(job.need)} XP</span>{/if}
+      </span>
+      <span class="small">{tpl(t.gathered, num(job.gathered))}</span>
     </div>
+    <Bar value={job.max ? 1 : job.into} max={job.max ? 1 : job.need} tone={job.max ? "ok" : "accent"} />
   </div>
 
   <div class="stats">
     <div class="stat">
-      <Icon name="clock" />
-      <div>
-        <div class="v">{tpl(t.seconds, seconds(job.duration))}</div>
-        <div class="k">{t.per_gather}</div>
+      <span class="s-ic"><Icon name="clock" size={15} /></span>
+      <div class="s-txt">
+        <span class="v">{tpl(t.seconds, seconds(job.duration))}</span>
+        <span class="k">{t.per_gather}</span>
       </div>
     </div>
     <div class="stat">
-      <Icon name={job.trunk ? "truck" : "bag"} />
-      <div>
-        <div class="v">{job.trunk ? t.trunk_ok : t.trunk_no}</div>
-        <div class="k">{job.itemLabel}{#if job.bonusLabel} · {job.bonusLabel}{/if}</div>
+      <span class="s-ic"><Icon name={job.trunk ? "truck" : "bag"} size={15} /></span>
+      <div class="s-txt">
+        <span class="v">{job.trunk ? t.trunk_ok : t.trunk_no}</span>
+        <span class="k">{job.itemLabel}{#if job.bonusLabel} · {job.bonusLabel}{/if}</span>
       </div>
     </div>
   </div>
 
   {#if job.locked}
     <div class="block">
-      <div class="head">{t.needs}</div>
+      <span class="head">{t.needs}</span>
       {#each job.reasons as r}
         <div class="req">
-          <span class="x"><Icon name="lock" /></span>
+          <span class="x"><Icon name={r.kind === "vip" ? "card" : "lock"} size={14} /></span>
           <span>{needText(t, r)}</span>
-          {#if r.kind === "level"}<span class="muted">{tpl(t.have_level, r.have)}</span>{/if}
+          {#if r.kind === "level"}<span class="small right">{tpl(t.have_level, r.have)}</span>{/if}
         </div>
       {/each}
     </div>
   {/if}
 
   <div class="block">
-    <button class="head toggle" onclick={() => (open = !open)}>
-      {t.perks}
-      <span class="chev" class:open><Icon name="chevron" /></span>
+    <button type="button" class="head toggle" onclick={() => (open = !open)}>
+      <span>{t.perks}</span>
+      <span class="chev" class:open><Icon name="chevron" size={14} /></span>
     </button>
     <div class="acc" class:open>
       <div class="inner">
@@ -75,12 +77,12 @@
           <div class="rung" class:reached class:next={row.level === nextLevel}>
             <span class="badge">{row.level}</span>
             <div class="lines">
-              {#each row.lines as line}<div>{line}</div>{/each}
+              {#each row.lines as line}<span>{line}</span>{/each}
             </div>
             {#if reached}
-              <span class="mark"><Icon name="check" /></span>
+              <span class="mark"><Icon name="check" size={14} /></span>
             {:else if row.level === nextLevel}
-              <span class="tag">{t.next}</span>
+              <span class="nexttag">{t.next}</span>
             {/if}
           </div>
         {/each}
@@ -90,8 +92,8 @@
 
   {#if !job.secret}
     <div class="dock">
-      <button class="go" disabled={current} onclick={() => onwaypoint?.(job.id)}>
-        <Icon name="pin" />{current ? t.working : t.waypoint}
+      <button type="button" class="go" disabled={current} onclick={() => onwaypoint?.(job.id)}>
+        <Icon name="pin" size={15} />{current ? t.working : t.waypoint}
       </button>
     </div>
   {/if}
@@ -101,59 +103,89 @@
   .detail {
     display: flex;
     flex-direction: column;
-    gap: calc(16 * var(--u));
+    gap: calc(14 * var(--u));
     min-height: 100%;
   }
   .hero {
     display: flex;
     align-items: center;
-    gap: calc(14 * var(--u));
+    gap: calc(12 * var(--u));
   }
   .pic {
-    display: grid;
-    place-items: center;
-    width: calc(84 * var(--u));
-    height: calc(84 * var(--u));
-    border-radius: calc(16 * var(--u));
-    background: radial-gradient(circle at 35% 30%, rgba(var(--accent-rgb), 0.2), rgba(255, 255, 255, 0.02) 70%), var(--well);
-    box-shadow: inset 0 0 0 calc(1 * var(--u)) var(--line-strong), var(--highlight);
+    flex: none;
+    width: calc(72 * var(--u));
+    height: calc(72 * var(--u));
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: calc(12 * var(--u));
+    background: var(--glass-card);
+    box-shadow:
+      var(--hi),
+      0 0 0 calc(1 * var(--u)) var(--line),
+      0 calc(6 * var(--u)) calc(14 * var(--u)) calc(-10 * var(--u)) rgba(0, 0, 0, 0.55);
+  }
+  .titles {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: calc(6 * var(--u));
   }
   .label {
-    font-family: var(--head);
-    font-weight: 700;
-    font-size: calc(24 * var(--u));
-    letter-spacing: calc(0.4 * var(--u));
+    font-family: var(--font-head);
+    font-size: calc(20 * var(--u));
+    font-weight: 600;
+    line-height: 1.15;
+    color: var(--text);
   }
   .lvl {
     display: flex;
     align-items: center;
     flex-wrap: wrap;
     gap: calc(8 * var(--u));
-    margin-top: calc(4 * var(--u));
-    font-family: var(--head);
-    font-weight: 700;
-    font-size: calc(12 * var(--u));
-    letter-spacing: calc(1 * var(--u));
-    color: var(--accent);
   }
-  .shared {
-    font-family: var(--body);
-    font-weight: 500;
-    letter-spacing: 0;
+  .tag {
+    height: calc(20 * var(--u));
+    display: inline-flex;
+    align-items: center;
+    padding: 0 calc(7 * var(--u));
+    border-radius: calc(5 * var(--u));
+    background: var(--accent-soft);
+    color: var(--accent);
+    font-family: var(--font-head);
+    font-size: calc(11 * var(--u));
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .shared,
+  .small {
+    font-size: calc(11 * var(--u));
     color: var(--muted);
   }
   .xp {
     display: flex;
     flex-direction: column;
-    gap: calc(8 * var(--u));
+    gap: calc(6 * var(--u));
   }
   .xprow {
     display: flex;
+    align-items: baseline;
     justify-content: space-between;
-    font-size: calc(12 * var(--u));
-    color: var(--text-2);
+    gap: calc(8 * var(--u));
   }
-  .muted {
+  .xpv {
+    display: inline-flex;
+    align-items: baseline;
+    gap: calc(4 * var(--u));
+    font-family: var(--font-head);
+    font-size: calc(13 * var(--u));
+    font-weight: 600;
+    color: var(--text);
+    font-variant-numeric: tabular-nums;
+  }
+  .of {
+    font-size: calc(11 * var(--u));
+    font-weight: 500;
     color: var(--muted);
   }
   .stats {
@@ -162,22 +194,35 @@
     gap: calc(8 * var(--u));
   }
   .stat {
+    min-width: 0;
     display: flex;
     align-items: center;
     gap: calc(10 * var(--u));
-    padding: calc(10 * var(--u)) calc(12 * var(--u));
-    border-radius: var(--r-control);
-    background: var(--well);
-    box-shadow: inset 0 0 0 calc(1 * var(--u)) var(--line);
-    font-size: calc(18 * var(--u));
-    color: var(--accent);
-    min-width: 0;
+    padding: calc(10 * var(--u));
+    border-radius: calc(10 * var(--u));
+    background: var(--glass-card);
+    box-shadow: var(--hi), 0 0 0 calc(1 * var(--u)) var(--line);
   }
-  .stat > div {
+  .s-ic {
+    flex: none;
+    width: calc(28 * var(--u));
+    height: calc(28 * var(--u));
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: calc(8 * var(--u));
+    background: var(--accent-soft);
+    color: var(--accent);
+  }
+  .s-txt {
     min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: calc(1 * var(--u));
   }
   .v {
-    font-size: calc(13 * var(--u));
+    font-family: var(--font-head);
+    font-size: calc(12.5 * var(--u));
     font-weight: 600;
     color: var(--text);
     white-space: nowrap;
@@ -185,7 +230,7 @@
     text-overflow: ellipsis;
   }
   .k {
-    font-size: calc(11 * var(--u));
+    font-size: calc(10.5 * var(--u));
     color: var(--muted);
     white-space: nowrap;
     overflow: hidden;
@@ -200,18 +245,18 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    font-family: var(--head);
-    font-weight: 700;
-    font-size: calc(11 * var(--u));
-    letter-spacing: calc(1.4 * var(--u));
-    color: var(--muted);
+    font-family: var(--font-head);
+    font-size: calc(12 * var(--u));
+    font-weight: 600;
+    color: var(--text-2);
   }
   .toggle {
     width: 100%;
     text-align: left;
   }
   .chev {
-    font-size: calc(14 * var(--u));
+    display: flex;
+    color: var(--muted);
     transform: rotate(90deg);
     transition: transform var(--dur) var(--ease);
   }
@@ -222,7 +267,9 @@
     display: grid;
     grid-template-rows: 0fr;
     opacity: 0;
-    transition: grid-template-rows var(--dur) var(--ease), opacity var(--dur) var(--ease);
+    transition:
+      grid-template-rows var(--dur) var(--ease),
+      opacity var(--dur) var(--ease);
   }
   .acc.open {
     grid-template-rows: 1fr;
@@ -239,116 +286,109 @@
     align-items: center;
     gap: calc(10 * var(--u));
     padding: calc(9 * var(--u)) calc(12 * var(--u));
-    border-radius: var(--r-control);
-    font-size: calc(13 * var(--u));
-    background: var(--warn-soft);
+    border-radius: calc(10 * var(--u));
+    background: rgba(245, 181, 69, 0.08);
     box-shadow: inset 0 0 0 calc(1 * var(--u)) rgba(245, 181, 69, 0.22);
+    font-size: calc(12.5 * var(--u));
+    color: var(--text);
   }
   .req .x {
-    font-size: calc(14 * var(--u));
+    display: flex;
     color: var(--warn);
   }
-  .req .muted {
+  .right {
     margin-left: auto;
-    font-size: calc(11.5 * var(--u));
   }
   .rung {
     display: flex;
     align-items: center;
-    gap: calc(12 * var(--u));
+    gap: calc(10 * var(--u));
     padding: calc(8 * var(--u)) calc(10 * var(--u));
-    border-radius: var(--r-control);
-    background: var(--well);
-    box-shadow: inset 0 0 0 calc(1 * var(--u)) var(--line);
-    font-size: calc(12.5 * var(--u));
+    border-radius: calc(10 * var(--u));
+    background: var(--glass-card);
+    box-shadow: var(--hi), 0 0 0 calc(1 * var(--u)) var(--line);
+    font-size: calc(12 * var(--u));
     color: var(--muted);
-    transition: background var(--dur) var(--ease), color var(--dur) var(--ease);
+    transition: box-shadow var(--dur) var(--ease);
   }
   .rung.reached {
     color: var(--text-2);
   }
   .rung.next {
     color: var(--text);
-    background: var(--accent-soft);
-    box-shadow: inset 0 0 0 calc(1 * var(--u)) var(--accent-line);
+    box-shadow: var(--hi), 0 0 0 calc(1 * var(--u)) var(--accent-line);
   }
   .badge {
-    display: grid;
-    place-items: center;
     flex: none;
-    width: calc(30 * var(--u));
-    height: calc(30 * var(--u));
+    width: calc(28 * var(--u));
+    height: calc(28 * var(--u));
+    display: flex;
+    align-items: center;
+    justify-content: center;
     border-radius: calc(8 * var(--u));
-    font-family: var(--head);
-    font-weight: 700;
-    font-size: calc(12 * var(--u));
-    color: var(--muted);
     background: var(--surface-2);
+    color: var(--muted);
+    font-family: var(--font-head);
+    font-size: calc(12 * var(--u));
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
   }
-  .reached .badge {
-    color: var(--accent);
-    background: rgba(var(--accent-rgb), 0.12);
-  }
+  .reached .badge,
   .next .badge {
-    color: #fff;
-    background: var(--accent);
+    background: var(--accent-soft);
+    color: var(--accent);
   }
   .lines {
     flex: 1;
+    min-width: 0;
     display: flex;
     flex-direction: column;
     gap: calc(2 * var(--u));
   }
   .mark {
-    font-size: calc(14 * var(--u));
+    display: flex;
     color: var(--accent);
   }
-  .tag {
-    font-family: var(--head);
-    font-weight: 700;
-    font-size: calc(9.5 * var(--u));
-    letter-spacing: calc(1 * var(--u));
+  .nexttag {
+    font-family: var(--font-head);
+    font-size: calc(11 * var(--u));
+    font-weight: 600;
     color: var(--accent);
   }
   .dock {
     position: sticky;
-    bottom: calc(-22 * var(--u));
-    margin: auto calc(-22 * var(--u)) calc(-22 * var(--u));
-    padding: calc(14 * var(--u)) calc(22 * var(--u)) calc(22 * var(--u));
-    background: linear-gradient(180deg, rgba(17, 20, 28, 0), var(--surface-1) 35%);
+    bottom: calc(-16 * var(--u));
+    margin: auto calc(-16 * var(--u)) calc(-16 * var(--u));
+    padding: calc(12 * var(--u)) calc(16 * var(--u)) calc(16 * var(--u));
+    background: linear-gradient(180deg, rgba(10, 12, 18, 0), rgba(10, 12, 18, 0.96) 40%);
   }
   .go {
     width: 100%;
+    height: calc(38 * var(--u));
     display: flex;
     align-items: center;
     justify-content: center;
     gap: calc(8 * var(--u));
-    height: calc(44 * var(--u));
-    border-radius: var(--r-control);
-    font-family: var(--head);
-    font-weight: 700;
-    font-size: calc(13 * var(--u));
-    letter-spacing: calc(1 * var(--u));
-    color: #fff;
-    background: linear-gradient(180deg, #2bbcff, var(--accent));
-    box-shadow: 0 calc(10 * var(--u)) calc(24 * var(--u)) calc(-12 * var(--u)) rgba(var(--accent-rgb), 0.8), inset 0 calc(1 * var(--u)) 0 rgba(255, 255, 255, 0.25);
-    transition: transform var(--dur-fast) var(--ease), filter var(--dur) var(--ease), opacity var(--dur) var(--ease);
+    border-radius: calc(8 * var(--u));
+    background: var(--accent-soft);
+    box-shadow: inset 0 0 0 1px var(--accent-line);
+    color: var(--text);
+    font-family: var(--font-head);
+    font-size: calc(12.5 * var(--u));
+    font-weight: 600;
+    transition:
+      background-color var(--dur-fast) var(--ease),
+      opacity var(--dur-fast) var(--ease);
+  }
+  .go :global(.icon) {
+    color: var(--accent);
   }
   .go:hover {
-    filter: brightness(1.08);
-  }
-  .go:active {
-    transform: scale(0.98);
+    background: rgba(10, 175, 251, 0.22);
   }
   .go:disabled {
     cursor: default;
-    color: var(--accent);
+    opacity: 0.55;
     background: var(--accent-soft);
-    box-shadow: inset 0 0 0 calc(1 * var(--u)) var(--accent-line);
-    filter: none;
-    transform: none;
-  }
-  .go :global(.icon) {
-    font-size: calc(16 * var(--u));
   }
 </style>

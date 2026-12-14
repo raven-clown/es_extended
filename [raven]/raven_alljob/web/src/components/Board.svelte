@@ -4,20 +4,39 @@
   import JobCard from "./JobCard.svelte";
   import JobDetail from "./JobDetail.svelte";
   import { app } from "../lib/state.svelte.js";
-  import { modal, page, fade, flipMotion, tabsPill } from "../lib/motion.js";
+  import { page, fade, flipMotion, tabsPill } from "../lib/motion.js";
 
   let { open = false, data = null, onclose, onwaypoint } = $props();
   let t = $derived(app.t);
 
-  const tabs = ["all", "open", "locked"];
+  const tabs = [
+    { name: "all", icon: "grid" },
+    { name: "open", icon: "check" },
+    { name: "locked", icon: "lock" },
+  ];
   let tab = $state(0);
   let selected = $state(null);
+  let closing = $state(false);
+  let timer = 0;
+  let was = false;
 
+  $effect(() => {
+    if (open) {
+      clearTimeout(timer);
+      closing = false;
+    } else if (was) {
+      closing = true;
+      clearTimeout(timer);
+      timer = setTimeout(() => (closing = false), 150);
+    }
+    was = open;
+  });
+
+  const inTab = (j, i) => (i === 0 ? true : i === 1 ? !j.locked : j.locked);
   let jobs = $derived(data?.jobs || []);
-  let shown = $derived(
-    jobs.filter((j) => (tab === 0 ? true : tab === 1 ? !j.locked : j.locked)),
-  );
+  let shown = $derived(jobs.filter((j) => inTab(j, tab)));
   let picked = $derived(jobs.find((j) => j.id === selected) || shown[0] || jobs[0]);
+  let openCount = $derived(jobs.filter((j) => !j.locked).length);
 
   $effect(() => {
     if (data && (!selected || !jobs.some((j) => j.id === selected))) {
@@ -31,285 +50,347 @@
 
   function pickTab(i) {
     tab = i;
-    const list = jobs.filter((j) => (i === 0 ? true : i === 1 ? !j.locked : j.locked));
+    const list = jobs.filter((j) => inTab(j, i));
     if (list.length && !list.some((j) => j.id === selected)) selected = list[0].id;
   }
 </script>
 
-{#if open}
-  <div class="scrim" transition:fade={{ duration: 250, blur: 0 }}></div>
-  <section class="board" in:modal out:modal={{ out: true }}>
-    <header>
-      <div class="brand">
-        <div class="mark"><Icon name="pick" /></div>
-        <div>
-          <div class="title">{t.title}</div>
-          <div class="subtitle">{t.subtitle}</div>
+<div class="scrim t-scrim" class:is-open={open} class:is-closing={closing} class:gone={!open && !closing}></div>
+<div class="stage" class:gone={!open && !closing}>
+  <section class="frame t-modal" class:is-open={open} class:is-closing={closing}>
+    <header class="head">
+      <span class="head-icon"><Icon name="pick" size={22} /></span>
+      <div class="head-titles">
+        <span class="head-title">{t.title}</span>
+        <span class="head-sub">{t.subtitle}</span>
+      </div>
+      <div class="head-tools">
+        <div class="t-tabs seg" role="tablist" use:tabsPill={tab}>
+          <span class="t-tabs-pill"></span>
+          {#each tabs as item, i}
+            <button type="button" class="t-tab" role="tab" aria-selected={tab === i ? "true" : "false"} onclick={() => tab !== i && pickTab(i)}>
+              <Icon name={item.icon} size={14} />
+              <span>{t[item.name]}</span>
+              <span class="tab-count">{data ? jobs.filter((j) => inTab(j, i)).length : "-"}</span>
+            </button>
+          {/each}
         </div>
-      </div>
-
-      <div class="tabs" use:tabsPill={tab}>
-        <span class="pill"></span>
-        {#each tabs as name, i}
-          <button class="tab" class:active={tab === i} onclick={() => pickTab(i)}>
-            {t[name]}
-            <span class="count">{jobs.filter((j) => (i === 0 ? true : i === 1 ? !j.locked : j.locked)).length}</span>
-          </button>
-        {/each}
-      </div>
-
-      <div class="right">
-        {#if data}
-          <span class="vip" class:on={data.vip} in:fade>
-            <Icon name="card" />{data.vip ? t.vip_on : t.vip_off}
-          </span>
-        {/if}
-        <button class="close" onclick={() => onclose?.()}>
-          <span class="esc">{t.close}</span><Icon name="close" />
+        <span class="vip" class:on={data?.vip} class:ready={!!data}>
+          <Icon name="card" size={14} />{data?.vip ? t.vip_on : t.vip_off}
+        </span>
+        <button type="button" class="close-btn" onclick={() => onclose?.()}>
+          <kbd>{t.close}</kbd><Icon name="close" size={16} />
         </button>
       </div>
     </header>
 
     <div class="body">
-      <div class="list">
-        {#if data}
-          <div class="grid" in:fade={{ duration: 300, blur: 6 }}>
-            {#each shown as job (job.id)}
-              <div class="cell" animate:flip={flipMotion} in:fade={{ duration: 250 }}>
-                <JobCard {job} selected={picked?.id === job.id} current={data.current === job.id} onselect={(id) => (selected = id)} />
+      <div class="pane list t-skel" class:is-revealed={!!data}>
+        <div class="t-skel-skeleton is-pulsing" aria-hidden="true">
+          {#each Array(9) as _}
+            <div class="sk-card">
+              <div class="sk-row"><span class="sk sk-tile"></span><span class="sk sk-line"></span></div>
+              <span class="sk sk-bar"></span>
+            </div>
+          {/each}
+        </div>
+        <div class="t-skel-content scroller">
+          {#if data}
+            <div class="grid">
+              {#each shown as job (job.id)}
+                <div class="cell" animate:flip={flipMotion} in:fade={{ duration: 250, blur: 2 }}>
+                  <JobCard {job} selected={picked?.id === job.id} current={data.current === job.id} onselect={(id) => (selected = id)} />
+                </div>
+              {/each}
+            </div>
+            {#if shown.length === 0}
+              <div class="empty" in:fade={{ duration: 250, blur: 2 }}>
+                <span class="empty-ic"><Icon name="grid" size={20} /></span>
+                <b>{t.empty}</b>
               </div>
-            {/each}
-          </div>
-          {#if shown.length === 0}
-            <div class="empty" in:fade>{t.empty}</div>
+            {/if}
           {/if}
-        {:else}
-          <div class="grid skeleton" out:fade={{ duration: 200, blur: 0 }}>
-            {#each Array(9) as _}
-              <div class="sk-card">
-                <div class="sk-row"><span class="sk sk-tile"></span><span class="sk sk-line"></span></div>
-                <span class="sk sk-bar"></span>
-              </div>
-            {/each}
-          </div>
-        {/if}
+        </div>
       </div>
 
-      <aside class="side">
-        {#if data && picked}
-          {#key picked.id}
-            <div class="page" in:page>
-              <JobDetail job={picked} current={data.current === picked.id} {onwaypoint} />
-            </div>
-          {/key}
-        {:else}
-          <div class="sk-side">
-            <div class="sk-row"><span class="sk sk-pic"></span><span class="sk sk-line wide"></span></div>
-            <span class="sk sk-bar"></span>
-            <span class="sk sk-block"></span>
-            <span class="sk sk-block tall"></span>
-          </div>
-        {/if}
+      <aside class="pane side t-skel" class:is-revealed={!!(data && picked)}>
+        <div class="t-skel-skeleton is-pulsing" aria-hidden="true">
+          <div class="sk-row"><span class="sk sk-pic"></span><span class="sk sk-line wide"></span></div>
+          <span class="sk sk-bar"></span>
+          <span class="sk sk-block"></span>
+          <span class="sk sk-block tall"></span>
+        </div>
+        <div class="t-skel-content scroller detail-scroll">
+          {#if data && picked}
+            {#key picked.id}
+              <div class="page" in:page out:fade={{ duration: 150, blur: 2 }}>
+                <JobDetail job={picked} current={data.current === picked.id} {onwaypoint} />
+              </div>
+            {/key}
+          {/if}
+        </div>
       </aside>
     </div>
   </section>
-{/if}
+</div>
 
 <style>
   .scrim {
     position: fixed;
     inset: 0;
-    background: radial-gradient(ellipse at center, rgba(5, 7, 12, 0.35), var(--scrim));
+    z-index: 10;
+    background: var(--scrim);
   }
-  .board {
+  .stage {
     position: fixed;
-    left: 50%;
-    top: 50%;
-    transform: translate(-50%, -50%);
-    width: calc(1180 * var(--u));
-    height: calc(760 * var(--u));
+    inset: 0;
+    z-index: 11;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    pointer-events: none;
+  }
+  .gone {
+    visibility: hidden;
+  }
+  .frame {
+    width: calc(1120 * var(--u));
+    height: calc(740 * var(--u));
     display: flex;
     flex-direction: column;
-    border-radius: var(--r-frame);
-    background: linear-gradient(180deg, rgba(20, 23, 32, 0.98), var(--frame));
-    box-shadow: var(--shadow-frame);
-    overflow: hidden;
+    gap: calc(14 * var(--u));
+    padding: calc(16 * var(--u));
+    border-radius: calc(16 * var(--u));
+    background: var(--frame);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.08),
+      0 0 0 calc(1 * var(--u)) var(--frame-ring),
+      var(--shadow-panel);
+    backdrop-filter: blur(14px) saturate(1.15);
   }
-  header {
+  .head {
     flex: none;
     display: flex;
     align-items: center;
-    gap: calc(20 * var(--u));
-    height: calc(76 * var(--u));
-    padding: 0 calc(20 * var(--u)) 0 calc(22 * var(--u));
-    border-bottom: calc(1 * var(--u)) solid var(--line);
-  }
-  .brand {
-    display: flex;
-    align-items: center;
     gap: calc(12 * var(--u));
-    min-width: calc(300 * var(--u));
+    height: calc(48 * var(--u));
+    padding: 0 calc(2 * var(--u));
   }
-  .mark {
-    display: grid;
-    place-items: center;
-    width: calc(40 * var(--u));
-    height: calc(40 * var(--u));
-    border-radius: calc(11 * var(--u));
-    font-size: calc(20 * var(--u));
-    color: #fff;
-    background: linear-gradient(160deg, #3cc3ff, var(--accent) 55%, #0688c9);
-    box-shadow: 0 calc(8 * var(--u)) calc(18 * var(--u)) calc(-8 * var(--u)) rgba(var(--accent-rgb), 0.8), inset 0 calc(1 * var(--u)) 0 rgba(255, 255, 255, 0.3);
-  }
-  .title {
-    font-family: var(--head);
-    font-weight: 700;
-    font-size: calc(18 * var(--u));
-    letter-spacing: calc(2 * var(--u));
-  }
-  .subtitle {
-    font-size: calc(11.5 * var(--u));
-    color: var(--muted);
-  }
-  .tabs {
-    position: relative;
-    display: flex;
-    padding: calc(4 * var(--u));
-    border-radius: var(--r-pill);
-    background: var(--well);
-    box-shadow: inset 0 0 0 calc(1 * var(--u)) var(--line);
-  }
-  .pill {
-    position: absolute;
-    top: calc(4 * var(--u));
-    bottom: calc(4 * var(--u));
-    left: 0;
-    border-radius: var(--r-pill);
-    background: linear-gradient(180deg, var(--surface-3), var(--surface-2));
-    box-shadow: 0 calc(4 * var(--u)) calc(10 * var(--u)) calc(-4 * var(--u)) rgba(0, 0, 0, 0.6), inset 0 0 0 calc(1 * var(--u)) var(--line-strong), 0 0 calc(14 * var(--u)) rgba(var(--accent-rgb), 0.12);
-    transition: transform var(--dur) var(--ease), width var(--dur) var(--ease);
-  }
-  .tab {
-    position: relative;
+  .head-icon {
+    flex: none;
+    width: calc(44 * var(--u));
+    height: calc(44 * var(--u));
     display: flex;
     align-items: center;
-    gap: calc(7 * var(--u));
-    height: calc(32 * var(--u));
-    padding: 0 calc(16 * var(--u));
-    border-radius: var(--r-pill);
-    font-family: var(--head);
-    font-weight: 700;
-    font-size: calc(11.5 * var(--u));
-    letter-spacing: calc(1 * var(--u));
-    color: var(--muted);
-    transition: color var(--dur) var(--ease);
+    justify-content: center;
+    border-radius: calc(10 * var(--u));
+    background: linear-gradient(180deg, #1b2233, #141926);
+    box-shadow:
+      0 0 0 1px var(--accent-line),
+      inset 0 1px 0 rgba(255, 255, 255, 0.06);
+    color: var(--accent);
   }
-  .tab.active {
+  .head-titles {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: calc(3 * var(--u));
+  }
+  .head-title {
+    font-family: var(--font-head);
+    font-size: calc(18 * var(--u));
+    font-weight: 600;
+    line-height: 1.15;
     color: var(--text);
   }
-  .count {
-    min-width: calc(18 * var(--u));
-    padding: calc(1 * var(--u)) calc(5 * var(--u));
-    border-radius: var(--r-pill);
-    font-size: calc(10 * var(--u));
-    letter-spacing: 0;
-    text-align: center;
-    color: var(--muted);
-    background: rgba(255, 255, 255, 0.05);
-    transition: color var(--dur) var(--ease), background var(--dur) var(--ease);
+  .head-sub {
+    font-size: calc(12 * var(--u));
+    font-weight: 500;
+    color: var(--text-2);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
-  .tab.active .count {
-    color: var(--accent);
-    background: var(--accent-soft);
-  }
-  .right {
-    margin-left: auto;
+  .head-tools {
+    flex: none;
     display: flex;
     align-items: center;
     gap: calc(10 * var(--u));
   }
+  .seg {
+    box-shadow: var(--hi), 0 0 0 calc(1 * var(--u)) var(--line);
+  }
+  .seg .t-tab {
+    display: inline-flex;
+    align-items: center;
+    gap: calc(6 * var(--u));
+    font-family: var(--font-head);
+    font-size: calc(12 * var(--u));
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  .seg .t-tab :global(.icon) {
+    opacity: 0.75;
+    transition:
+      opacity var(--tabs-dur) var(--tabs-ease),
+      color var(--tabs-dur) var(--tabs-ease);
+  }
+  .seg .t-tab[aria-selected="true"] :global(.icon) {
+    opacity: 1;
+    color: var(--accent);
+  }
+  .tab-count {
+    min-width: calc(18 * var(--u));
+    height: calc(16 * var(--u));
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0 calc(4 * var(--u));
+    border-radius: calc(5 * var(--u));
+    background: rgba(255, 255, 255, 0.07);
+    color: var(--muted);
+    font-size: calc(10.5 * var(--u));
+    font-variant-numeric: tabular-nums;
+    transition:
+      color var(--tabs-dur) var(--tabs-ease),
+      background-color var(--tabs-dur) var(--tabs-ease);
+  }
+  .seg .t-tab[aria-selected="true"] .tab-count {
+    background: var(--accent-soft);
+    color: var(--accent);
+  }
+  .seg :global(.t-tabs-pill) {
+    box-shadow:
+      var(--hi),
+      0 0 0 calc(1 * var(--u)) var(--line-strong),
+      0 0 calc(14 * var(--u)) calc(-6 * var(--u)) rgba(10, 175, 251, 0.45);
+  }
   .vip {
+    height: calc(36 * var(--u));
     display: inline-flex;
     align-items: center;
     gap: calc(7 * var(--u));
-    height: calc(30 * var(--u));
     padding: 0 calc(12 * var(--u));
-    border-radius: var(--r-pill);
-    font-family: var(--head);
-    font-weight: 700;
-    font-size: calc(10.5 * var(--u));
-    letter-spacing: calc(1 * var(--u));
-    color: var(--warn);
-    background: var(--warn-soft);
+    border-radius: 999px;
+    background: var(--surface-2);
+    box-shadow: var(--hi), inset 0 0 0 calc(1 * var(--u)) var(--line);
+    color: var(--muted);
+    font-family: var(--font-head);
+    font-size: calc(12 * var(--u));
+    font-weight: 600;
+    opacity: 0;
+    transition:
+      opacity var(--dur) var(--ease),
+      color var(--dur) var(--ease);
   }
-  .vip :global(.icon),
-  .close :global(.icon) {
-    font-size: calc(15 * var(--u));
+  .vip.ready {
+    opacity: 1;
   }
   .vip.on {
-    color: var(--accent);
-    background: var(--accent-soft);
+    color: var(--text);
   }
-  .close {
-    display: inline-flex;
+  .vip.on :global(.icon) {
+    color: var(--accent);
+  }
+  .close-btn {
+    height: calc(36 * var(--u));
+    display: flex;
     align-items: center;
     gap: calc(8 * var(--u));
-    height: calc(30 * var(--u));
-    padding: 0 calc(8 * var(--u)) 0 calc(12 * var(--u));
-    border-radius: var(--r-pill);
-    color: var(--text-2);
+    padding: 0 calc(10 * var(--u)) 0 calc(8 * var(--u));
+    border-radius: 999px;
     background: var(--surface-2);
-    box-shadow: inset 0 0 0 calc(1 * var(--u)) var(--line);
-    transition: background var(--dur) var(--ease), color var(--dur) var(--ease), transform var(--dur-fast) var(--ease);
+    box-shadow: inset 0 0 0 1px var(--line-strong);
+    color: var(--text-2);
+    transition:
+      background-color var(--dur-fast) var(--ease),
+      color var(--dur-fast) var(--ease);
   }
-  .close:hover {
-    color: var(--text);
+  .close-btn:hover {
     background: var(--surface-3);
+    color: var(--text);
   }
-  .close:active {
-    transform: scale(0.96);
-  }
-  .esc {
-    font-family: var(--head);
-    font-weight: 700;
-    font-size: calc(10 * var(--u));
-    letter-spacing: calc(1 * var(--u));
+  kbd {
+    height: calc(18 * var(--u));
+    display: inline-flex;
+    align-items: center;
+    padding: 0 calc(5 * var(--u));
+    border-radius: calc(4 * var(--u));
+    background: var(--surface-1);
+    box-shadow: 0 0 0 1px var(--line-strong);
     color: var(--muted);
+    font-family: var(--font-head);
+    font-size: calc(10.5 * var(--u));
+    font-weight: 600;
   }
   .body {
     flex: 1;
     min-height: 0;
-    display: grid;
-    grid-template-columns: 1fr calc(400 * var(--u));
+    display: flex;
+    gap: calc(12 * var(--u));
+  }
+  .pane {
+    min-width: 0;
+    border-radius: calc(12 * var(--u));
+    background: var(--glass-panel);
+    box-shadow: var(--hi), 0 0 0 calc(1 * var(--u)) var(--line);
+    overflow: hidden;
   }
   .list {
-    position: relative;
-    display: grid;
-    min-height: 0;
+    flex: 1;
+  }
+  .side {
+    flex: none;
+    width: calc(380 * var(--u));
+  }
+  .scroller {
+    overflow-x: hidden;
     overflow-y: auto;
-    padding: calc(22 * var(--u));
+  }
+  .list .scroller {
+    padding: calc(14 * var(--u));
   }
   .grid {
-    grid-area: 1 / 1;
+    position: relative;
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
     align-content: start;
-    gap: calc(14 * var(--u));
+    gap: calc(10 * var(--u));
+  }
+  .cell {
+    min-width: 0;
   }
   .empty {
-    grid-area: 1 / 1;
-    align-self: center;
-    justify-self: center;
-    font-size: calc(13 * var(--u));
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: calc(10 * var(--u));
     color: var(--muted);
+    pointer-events: none;
   }
-  .side {
-    min-height: 0;
-    overflow-y: auto;
-    padding: calc(22 * var(--u));
-    background: linear-gradient(180deg, rgba(255, 255, 255, 0.025), transparent 40%), var(--surface-1);
-    box-shadow: inset calc(1 * var(--u)) 0 0 var(--line);
+  .empty-ic {
+    width: calc(46 * var(--u));
+    height: calc(46 * var(--u));
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: calc(12 * var(--u));
+    background: var(--surface-2);
+    box-shadow: var(--hi), 0 0 0 calc(1 * var(--u)) var(--line);
+  }
+  .empty b {
+    font-family: var(--font-head);
+    font-size: calc(13 * var(--u));
+    font-weight: 600;
+    color: var(--text-2);
+  }
+  .detail-scroll {
     display: grid;
+    padding: calc(16 * var(--u));
   }
   .page {
     grid-area: 1 / 1;
@@ -320,14 +401,27 @@
   .page > :global(.detail) {
     flex: 1;
   }
+  .list .t-skel-skeleton {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    align-content: start;
+    gap: calc(10 * var(--u));
+    padding: calc(14 * var(--u));
+  }
+  .side .t-skel-skeleton {
+    display: flex;
+    flex-direction: column;
+    gap: calc(16 * var(--u));
+    padding: calc(16 * var(--u));
+  }
   .sk-card {
     display: flex;
     flex-direction: column;
     gap: calc(16 * var(--u));
-    padding: calc(14 * var(--u));
-    border-radius: var(--r-card);
-    background: var(--surface-1);
-    box-shadow: var(--shadow-card);
+    padding: calc(12 * var(--u));
+    border-radius: calc(10 * var(--u));
+    background: var(--glass-card);
+    box-shadow: var(--hi), 0 0 0 calc(1 * var(--u)) var(--line);
   }
   .sk-row {
     display: flex;
@@ -336,15 +430,13 @@
   }
   .sk {
     display: block;
-    border-radius: calc(8 * var(--u));
-    background: linear-gradient(90deg, var(--surface-2) 0%, var(--surface-3) 50%, var(--surface-2) 100%);
-    background-size: 200% 100%;
-    animation: shimmer 1.4s var(--ease) infinite;
+    border-radius: calc(6 * var(--u));
+    background: var(--surface-3);
   }
   .sk-tile {
-    width: calc(40 * var(--u));
-    height: calc(40 * var(--u));
-    border-radius: calc(10 * var(--u));
+    width: calc(34 * var(--u));
+    height: calc(34 * var(--u));
+    border-radius: calc(9 * var(--u));
   }
   .sk-line {
     flex: 1;
@@ -355,30 +447,18 @@
   }
   .sk-bar {
     height: calc(4 * var(--u));
-    border-radius: var(--r-pill);
-  }
-  .sk-side {
-    display: flex;
-    flex-direction: column;
-    gap: calc(18 * var(--u));
+    border-radius: 999px;
   }
   .sk-pic {
-    width: calc(84 * var(--u));
-    height: calc(84 * var(--u));
-    border-radius: calc(16 * var(--u));
+    width: calc(72 * var(--u));
+    height: calc(72 * var(--u));
+    border-radius: calc(12 * var(--u));
   }
   .sk-block {
-    height: calc(60 * var(--u));
+    height: calc(56 * var(--u));
+    border-radius: calc(10 * var(--u));
   }
   .sk-block.tall {
-    height: calc(260 * var(--u));
-  }
-  @keyframes shimmer {
-    from {
-      background-position: 100% 0;
-    }
-    to {
-      background-position: -100% 0;
-    }
+    height: calc(240 * var(--u));
   }
 </style>

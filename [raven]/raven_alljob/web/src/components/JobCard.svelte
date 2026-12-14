@@ -8,110 +8,110 @@
   let t = $derived(app.t);
 </script>
 
-<button class="card" class:selected class:locked={job.locked} onclick={() => onselect?.(job.id)}>
+<button type="button" class="card" class:selected class:locked={job.locked} onclick={() => onselect?.(job.id)}>
   <div class="top">
-    <div class="tile">
-      <Icon name={job.icon} />
-      {#if job.locked}
-        <span class="lockmark"><Icon name="lock" /></span>
-      {/if}
-    </div>
+    <span class="tile">
+      <Icon name={job.icon} size={18} />
+      {#if job.locked}<span class="lockmark"><Icon name="lock" size={10} /></span>{/if}
+    </span>
     <div class="names">
-      <div class="label">{job.label}</div>
-      <div class="sub">
-        {job.shared ? `${job.trackLabel} · ${job.itemLabel}` : job.itemLabel}
-      </div>
+      <span class="label">{job.label}</span>
+      <span class="sub">{job.shared ? `${job.trackLabel} · ${job.itemLabel}` : job.itemLabel}</span>
     </div>
-    <div class="lv" class:max={job.max}>
-      {job.max ? t.max : tpl(t.level, job.level)}
-    </div>
+    <span class="lv" class:max={job.max}>{job.max ? t.max : tpl(t.level, job.level)}</span>
   </div>
 
   {#if job.locked}
     <div class="needs">
       {#each job.reasons as r}
-        <span class="need"><Icon name={r.kind === "vip" ? "card" : "lock"} size="1em" />{needText(t, r)}</span>
+        <span class="need"><Icon name={r.kind === "vip" ? "card" : "lock"} size={11} />{needText(t, r)}</span>
       {/each}
     </div>
   {:else}
-    <Bar value={job.max ? 1 : job.into} max={job.max ? 1 : job.need} thin tone={job.max ? "ok" : "accent"} />
+    <Bar value={job.max ? 1 : job.into} max={job.max ? 1 : job.need} tone={job.max ? "ok" : "accent"} />
   {/if}
 
-  {#if current}
-    <span class="here">{t.working}</span>
-  {/if}
+  {#if current}<span class="here">{t.working}</span>{/if}
 </button>
 
 <style>
   .card {
     position: relative;
+    width: 100%;
     display: flex;
     flex-direction: column;
     gap: calc(12 * var(--u));
-    width: 100%;
-    padding: calc(14 * var(--u));
+    padding: calc(12 * var(--u));
     text-align: left;
-    border-radius: var(--r-card);
-    background: linear-gradient(180deg, var(--surface-2), var(--surface-1));
-    box-shadow: var(--shadow-card);
-    transition: box-shadow var(--dur) var(--ease), transform var(--dur-fast) var(--ease), background var(--dur) var(--ease);
+    border-radius: calc(10 * var(--u));
+    background: var(--glass-card);
+    box-shadow:
+      var(--hi),
+      0 0 0 calc(1 * var(--u)) var(--line),
+      0 calc(6 * var(--u)) calc(14 * var(--u)) calc(-10 * var(--u)) rgba(0, 0, 0, 0.55);
+    transition: box-shadow var(--dur-fast) var(--ease);
   }
   .card:hover {
-    background: linear-gradient(180deg, var(--surface-3), var(--surface-2));
-  }
-  .card:active {
-    transform: scale(0.985);
+    box-shadow:
+      var(--hi),
+      0 0 0 calc(1 * var(--u)) var(--line-strong),
+      0 calc(12 * var(--u)) calc(24 * var(--u)) calc(-12 * var(--u)) rgba(0, 0, 0, 0.75);
   }
   .card.selected {
-    box-shadow: 0 0 0 calc(1 * var(--u)) var(--accent-line), 0 calc(10 * var(--u)) calc(24 * var(--u)) calc(-14 * var(--u)) rgba(var(--accent-rgb), 0.55), var(--highlight);
+    box-shadow:
+      var(--hi),
+      0 0 0 calc(1 * var(--u)) var(--accent-line),
+      0 calc(12 * var(--u)) calc(24 * var(--u)) calc(-12 * var(--u)) rgba(0, 0, 0, 0.75);
   }
   .top {
     display: flex;
     align-items: center;
-    gap: calc(12 * var(--u));
+    gap: calc(10 * var(--u));
+    min-width: 0;
   }
   .tile {
     position: relative;
-    display: grid;
-    place-items: center;
-    width: calc(40 * var(--u));
-    height: calc(40 * var(--u));
-    flex: none;
-    border-radius: calc(10 * var(--u));
-    font-size: calc(20 * var(--u));
+    flex-shrink: 0;
+    width: calc(34 * var(--u));
+    height: calc(34 * var(--u));
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: calc(9 * var(--u));
+    background: var(--accent-soft);
+    box-shadow: inset 0 0 0 calc(1 * var(--u)) rgba(10, 175, 251, 0.2);
     color: var(--accent);
-    background: radial-gradient(circle at 30% 25%, rgba(var(--accent-rgb), 0.22), rgba(var(--accent-rgb), 0.06) 70%);
-    box-shadow: inset 0 0 0 calc(1 * var(--u)) rgba(var(--accent-rgb), 0.22);
-    transition: color var(--dur) var(--ease), background var(--dur) var(--ease);
   }
   .locked .tile {
+    background: var(--surface-2);
+    box-shadow: var(--hi), inset 0 0 0 calc(1 * var(--u)) var(--line);
     color: var(--muted);
-    background: var(--well);
-    box-shadow: inset 0 0 0 calc(1 * var(--u)) var(--line);
   }
   .lockmark {
     position: absolute;
-    right: calc(-5 * var(--u));
-    bottom: calc(-5 * var(--u));
-    display: grid;
-    place-items: center;
-    width: calc(18 * var(--u));
-    height: calc(18 * var(--u));
+    right: calc(-4 * var(--u));
+    bottom: calc(-4 * var(--u));
+    width: calc(16 * var(--u));
+    height: calc(16 * var(--u));
+    display: flex;
+    align-items: center;
+    justify-content: center;
     border-radius: 50%;
-    font-size: calc(10 * var(--u));
-    color: var(--text-2);
     background: var(--surface-3);
     box-shadow: 0 0 0 calc(2 * var(--u)) var(--surface-1);
+    color: var(--text-2);
   }
   .names {
     flex: 1;
     min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: calc(2 * var(--u));
   }
   .label {
-    font-family: var(--head);
-    font-weight: 700;
-    font-size: calc(15 * var(--u));
-    letter-spacing: calc(0.3 * var(--u));
+    font-family: var(--font-head);
+    font-size: calc(14 * var(--u));
+    font-weight: 600;
     color: var(--text);
     white-space: nowrap;
     overflow: hidden;
@@ -121,60 +121,66 @@
     color: var(--text-2);
   }
   .sub {
-    margin-top: calc(2 * var(--u));
-    font-size: calc(11.5 * var(--u));
+    font-size: calc(11 * var(--u));
     color: var(--muted);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
   }
   .lv {
-    flex: none;
-    padding: calc(4 * var(--u)) calc(9 * var(--u));
-    border-radius: var(--r-pill);
-    font-family: var(--head);
-    font-weight: 700;
-    font-size: calc(11 * var(--u));
-    letter-spacing: calc(0.6 * var(--u));
-    color: var(--accent);
+    flex-shrink: 0;
+    height: calc(20 * var(--u));
+    display: inline-flex;
+    align-items: center;
+    padding: 0 calc(7 * var(--u));
+    border-radius: calc(5 * var(--u));
     background: var(--accent-soft);
+    color: var(--accent);
+    font-family: var(--font-head);
+    font-size: calc(11 * var(--u));
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
   }
   .lv.max {
+    background: rgba(62, 207, 142, 0.14);
     color: var(--ok);
-    background: var(--ok-soft);
   }
   .locked .lv {
+    background: rgba(255, 255, 255, 0.07);
     color: var(--muted);
-    background: var(--well);
   }
   .needs {
     display: flex;
     flex-wrap: wrap;
-    gap: calc(6 * var(--u));
+    gap: calc(5 * var(--u));
     min-height: calc(4 * var(--u));
   }
   .need {
+    height: calc(20 * var(--u));
     display: inline-flex;
     align-items: center;
-    gap: calc(5 * var(--u));
-    padding: calc(3 * var(--u)) calc(8 * var(--u));
-    border-radius: var(--r-pill);
-    font-size: calc(11 * var(--u));
+    gap: calc(4 * var(--u));
+    padding: 0 calc(7 * var(--u));
+    border-radius: calc(5 * var(--u));
+    background: rgba(245, 181, 69, 0.12);
     color: var(--warn);
-    background: var(--warn-soft);
+    font-size: calc(10.5 * var(--u));
+    font-weight: 500;
   }
   .here {
     position: absolute;
-    top: calc(-8 * var(--u));
-    right: calc(12 * var(--u));
-    padding: calc(2 * var(--u)) calc(8 * var(--u));
-    border-radius: var(--r-pill);
-    font-family: var(--head);
-    font-size: calc(9.5 * var(--u));
-    font-weight: 700;
-    letter-spacing: calc(0.8 * var(--u));
-    color: #fff;
-    background: var(--accent);
-    box-shadow: 0 0 calc(12 * var(--u)) rgba(var(--accent-rgb), 0.5);
+    top: calc(-7 * var(--u));
+    right: calc(10 * var(--u));
+    height: calc(16 * var(--u));
+    display: inline-flex;
+    align-items: center;
+    padding: 0 calc(6 * var(--u));
+    border-radius: calc(5 * var(--u));
+    background: var(--surface-1);
+    box-shadow: 0 0 0 calc(1 * var(--u)) var(--accent-line);
+    color: var(--accent);
+    font-family: var(--font-head);
+    font-size: calc(10 * var(--u));
+    font-weight: 600;
   }
 </style>
