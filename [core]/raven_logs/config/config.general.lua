@@ -25,6 +25,7 @@ Config.Categories = {
     garage = { webhook = "raven_logs_garage", color = "blue" },
     expire = { webhook = "raven_logs_expire", color = "orange" },
     useitems = { webhook = "raven_logs_useitems", color = "green", discord = false, keep = 30 },
+    economy = { webhook = "raven_logs_economy", color = "lightgreen", keep = 90 },
 }
 
 Config.Colors = {

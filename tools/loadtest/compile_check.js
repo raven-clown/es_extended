@@ -27,6 +27,10 @@ function walk(folder, out) {
     const files = isCoreRoot
         ? [...walk(path.join(ROOT, "server"), []), ...walk(path.join(ROOT, "shared"), []), ...walk(path.join(ROOT, "config"), []), path.join(ROOT, "locale.lua"), path.join(__dirname, "host.lua"), path.join(__dirname, "driver.lua"), path.join(__dirname, "overrides.lua")]
         : walk(ROOT, []);
+    const RAVEN = path.join(__dirname, "..", "..", "[raven]");
+    if (isCoreRoot && !process.env.ESX_ROOT && fs.existsSync(RAVEN)) {
+        files.push(...walk(RAVEN, []));
+    }
     let failed = 0;
 
     lua.global.set("__report", (file, message) => {

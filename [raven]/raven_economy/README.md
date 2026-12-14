@@ -1,0 +1,138 @@
+# raven_economy
+
+Shops, sell points, item exchanges and daily missions for this es_extended core, all from one resource and configured per shop point. It replaces `r5x_economy` and `r5x_economyfish`.
+
+## Features
+
+- One shape for every kind of point: a shop is a list of offers, and an offer turns what the player gives into what the player gets. Each side is any mix of items and accounts
+  - a normal shop: buy and sell items for money
+  - an exchange: "3 stone and 2 scrap steel and 150 cash give 1 steel part"
+  - a daily mission, once per player per day, or a handful of missions that take turns each day
+  - each player their own limit, a shared stock for the whole server, or both
+  - any account per shop or per offer: `black_money` pays dirty money
+- Limits per player and shared stock reset daily, weekly or never, at a time you choose (per offer if needed). Usage is stored in SQL (`raven_economy_usage`, created on start), so a restart does not reset anything
+- Who may open a shop or use an offer uses the core requirement format: jobs and grades, duty, groups, ranks (VIP), items (a VIP card), plus `level` through a hook
+- The server decides everything: the offer, the amount (whole numbers up to `max`), the distance to the shop point, the requirement, the limit and stock, and that the player has every input and can carry every output. The client only sends the shop, the point, the offer and the amount
+- A trade is one unit. Inputs are taken, outputs are given, and every step is checked by reading the count or balance before and after it, not by trusting return values. When a step fails, everything already moved goes back. A refund that cannot complete is printed and logged
+- Rate limit per player, one trade at a time per player, and the in-memory counters for limits and stock are checked and updated without any wait in between, so a burst of requests (from one player or many) cannot go past a limit or the stock
+- Item history: trades carry `economy:<shop>` as the place in the core ledger, so raven_logs can trace items through a shop
+- Logs every trade to raven_logs (`economy` category) or to `ESX.DiscordLog` when raven_logs is not running
+- Price guide (`/economy`, `=` by default): every shop that is not hidden with its sell and buy prices, a waypoint to each shop and a Find button for where an item is gathered
+- Peds, props, markers and blips per shop point, drawn only near the player
+
+## UI
+
+Svelte 5 in `web/`, built into `html/`. Dark, opaque panels with depth, so the shop stays readable over any scene.
+
+- Tabs for All, Sell, Buy, Exchange and Missions, shown only when the shop has them, with a sliding pill
+- Search; the grid reorders smoothly when it filters
+- A detail pane: what you give (with what you have), what you get, limits and the reset countdown, an amount stepper with Max, and the confirm button that shows progress and then Done
+- Balances in the header change with a short number animation after a trade
+- Skeleton cards while the server answers, then a blur cross-fade into the content
+- Item pictures from the replicated convar `raven_item_images` (default `nui://raven_inventory/html/img/items`), with initials when a picture is missing
+- Local fonts only, no network requests, `prefers-reduced-motion` turns motion off
+
+Build it after changing anything in `web/`:
+
+```sh
+cd web
+npm install
+npm run build     # writes ../html
+npm run dev       # browser preview with mock shops (buttons at the bottom left)
+```
+
+In the browser preview `?fit=1` shows the panel at full size.
+
+## Requirements
+
+- This core (`es_extended`)
+- oxmysql
+- raven_inventory (shop points and item pictures)
+- raven_logs (optional) for trade logs
+
+## Install
+
+1. Stop `r5x_economy` and `r5x_economyfish`.
+2. Add to `server.cfg` after oxmysql and raven_inventory:
+
+   ```
+   ensure raven_economy
+   ```
+
+3. Optional: `set raven_logs_economy "<webhook>"` for a Discord copy of trades.
+
+The two old resources are already set up in `config/shops/economy.lua` and `config/shops/fish.lua` with the same places, props and prices. `config/shops/examples.lua` has one shop of each other kind, disabled; change the items and places and set `enabled = true`.
+
+## Configuration
+
+| File | What it sets |
+| --- | --- |
+| `config/config.general.lua` | Key, price guide and gathering spots, default max per trade, reset time and time zone, distance slack, rate limit, item picture path, account labels, logs |
+| `config/shops/*.lua` | Shops, one `AddShop({...})` each. Every field is listed at the top of `economy.lua` |
+| `config/config.locale.lua` | Messages and UI text |
+| `config/functions/config.functions.server.lua` | `CanTrade`, `OnTrade`, `GetLevel` hooks |
+| `config/functions/config.functions.client.lua` | `CanOpen`, `Notify`, text UI hooks |
+
+### Offers
+
+```lua
+offers = {
+    -- sell one item for 25 in the shop account
+    { sell = "work_shellfish", price = 25 },
+
+    -- buy a pack of 5
+    { buy = "water", price = 45, count = 5, id = "water_pack", label = "Water x5" },
+
+    -- exchange, 10 per player per day and 300 for the whole server, resetting at 06:00
+    {
+        id = "steel_parts",
+        give = { { item = "work_stone", count = 3 }, { item = "scr_steel", count = 2 }, { account = "money", count = 150 } },
+        get = { { item = "steel_parts", count = 1 } },
+        limit = 10,
+        stock = 300,
+        resetAt = "06:00",
+    },
+
+    -- a daily mission for VIP rank holders or anyone carrying a vip_card
+    {
+        id = "deliver_vip",
+        mission = true,
+        require = { any = { { ranks = { vip = 1 } }, { items = { vip_card = 1 } } } },
+        give = { { item = "work_salmon", count = 10 } },
+        get = { { account = "money", count = 12000 } },
+    },
+}
+```
+
+Give every offer that has `limit` or `stock` an `id`. Without one the id is built from the offer's items, so changing the items starts its count again.
+
+Daily missions that change every day: give the shop `rotation = { pick = 2, resetAt = "06:00" }` and the missions `rotate = true`. The same two are picked for everyone in a day, and the pick is worked out from the date, so nothing is stored for it.
+
+The `require` of a shop hides the shop's blip from players whose job does not match, and refuses to open it on the server. The `require` of an offer shows the offer locked with the reason, or hides it with `hideLocked = true`.
+
+## Server exports
+
+| Export | Arguments | Returns |
+| --- | --- | --- |
+| `getRemaining` | `playerId, shopId, offerId` | `{ left?, stock?, reset? }` for that player now |
+| `resetUsage` | `shopId, offerId, identifier?` | Clears one player's count, or every count and the stock when `identifier` is nil |
+
+`economy_reset <shop> <offer> [playerId]` does the same from the console or for admins (`command.economy_reset` ace, which `group.admin` has through `command allow` in `server.cfg.example`).
+
+Client export `isOpen()`.
+
+## Choices made
+
+- **One offer model instead of separate shop, exchange and mission code.** Selling, buying, exchanging and missions are all "give these, get those", so limits, logs, checks and the UI work the same everywhere. `sell` and `buy` are short forms of it.
+- **The old set bonus is an exchange offer.** r5x_economy added 400% on full sets based on numbers sent by the client. Here the full set (one of each seafood) is its own offer that pays 625, the same as 5 x 25 plus 400%, and the server never takes a total or bonus from the client.
+- **Limits are counted in memory and written to SQL after each trade.** The count is checked and raised with no wait in between, which is what keeps concurrent trades inside the limit. Each write adds to the stored count (`used + n`), so writes that arrive out of order still add up. A crash can lose at most the writes that were still in flight.
+- **Every give and take is checked by its result.** The trade reads the count or balance before and after each step, so a script that overrides an xPlayer method and returns nothing cannot fool it.
+- **Weekly resets are on Monday.** Times follow the server clock unless `Config.Reset.utcOffset` is set.
+- **Example shops start disabled** so that installing the resource only brings back the two old points.
+- **Limits belong to the xPlayer identifier.** With `Config.Multicharacter = false` (this server) that is the license, so a player has one count. With multicharacter on, each character has its own count.
+- **The item list comes from the core after it loads.** The resource waits for the core to finish reading the `items` table and reloads when the core publishes a new item list, so offers are not dropped on a cold start. Offers that name an item missing from the table are skipped with a warning.
+- **Balances are compared with a small tolerance (0.005)** when a step is checked, so an account that keeps decimals does not fail a correct trade.
+
+## Not verified in game
+
+The logic is covered by unit tests (`cd tools/unit && node run.js`) and the UI was checked in the browser with mock data. Not yet run on a live server: the SQL table and queries, the shop props and peds, the key binding, NUI focus, and item pictures through `nui://`.
