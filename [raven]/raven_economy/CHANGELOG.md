@@ -14,5 +14,5 @@ All notable changes to raven_economy. Versions follow [semantic versioning](http
 - Trades move everything or nothing: each step is checked by its result and undone on failure
 - Trade logs to raven_logs (`economy`) or `ESX.DiscordLog`, and the core item ledger place `economy:<shop>`
 - Price guide with waypoints to shops and gathering spots
-- New Svelte 5 UI with tabs, search, detail pane, amount stepper, skeleton loading and browser mock data
+- New Svelte 5 UI in the raven glass style shared with raven_inventory and raven_garage: tabs, search, offer cards, detail pane, amount stepper, skeleton loading and browser mock data
 - `getRemaining` and `resetUsage` exports, `economy_reset` command

@@ -1,38 +1,44 @@
 <script>
-  import { flip } from "svelte/animate";
+  import { tick } from "svelte";
   import Icon from "./components/Icon.svelte";
-  import Num from "./components/Num.svelte";
-  import Tabs from "./components/Tabs.svelte";
+  import SubtleNumber from "./components/SubtleNumber.svelte";
+  import Segmented from "./components/Segmented.svelte";
   import OfferCard from "./components/OfferCard.svelte";
   import Detail from "./components/Detail.svelte";
   import Guide from "./components/Guide.svelte";
+  import PaneHead from "./components/PaneHead.svelte";
   import { ui, t, setView, serverNow } from "./lib/state.svelte.js";
   import { fetchNui, onNuiMessage, inGame } from "./lib/nui.js";
-  import { kindsIn, matches, stateOf, accountIcon } from "./lib/offers.js";
-  import { fill, span } from "./lib/format.js";
-  import { ease, ms, rise, fade, DUR } from "./lib/motion.js";
+  import { kindsIn, matches, stateOf, accountIcon, toneOf } from "./lib/offers.js";
+  import { fill, span, sc, money, moneyFull } from "./lib/format.js";
+  import { shuffle, tileIn, tileOut, fadeBlur, remember, cssMs } from "./lib/motion.js";
   import { mockSetup, mockViews, mockGuide, mockTrade } from "./lib/mock.js";
 
-  const TAB_ICONS = { all: "grid", sell: "tag", buy: "cart", trade: "swap", mission: "mission" };
+  const TAB_ICONS = { all: "grid", sell: "sell", buy: "cart", trade: "swap", mission: "mission" };
 
+  let frame = $state();
+  let grid = $state();
   let tab = $state("all");
-  let query = $state("");
+  let query = $state({ shop: "", guide: "" });
   let selectedId = $state(null);
   let clock = $state(serverNow());
+  let closeTimer = 0;
 
   const offers = $derived(ui.view?.offers ?? []);
   const kinds = $derived(kindsIn(offers));
   const tabs = $derived([
-    { value: "all", label: t("all"), icon: TAB_ICONS.all, count: offers.length },
-    ...kinds.map((k) => ({ value: k, label: t(k), icon: TAB_ICONS[k], count: offers.filter((o) => o.kind === k).length })),
+    { name: "all", label: t("all"), icon: TAB_ICONS.all, count: offers.length },
+    ...kinds.map((k) => ({ name: k, label: t(k), icon: TAB_ICONS[k], count: offers.filter((o) => o.kind === k).length })),
   ]);
-  const visible = $derived(offers.filter((o) => (tab === "all" || o.kind === tab) && matches(o, query, ui.view)));
+  const visible = $derived(offers.filter((o) => (tab === "all" || o.kind === tab) && matches(o, query.shop, ui.view)));
   const selected = $derived(offers.find((o) => o.id === selectedId) ?? null);
   const balances = $derived(Object.entries(ui.view?.accounts ?? {}));
   const rotates = $derived(ui.shop?.rotates ? fill(t("resets"), span(ui.shop.rotates - clock)) : "");
-  const title = $derived(ui.mode === "guide" ? t("guide") : ui.shop?.label ?? "");
-  const subtitle = $derived(ui.mode === "guide" ? t("guide_hint") : ui.shop?.description ?? "");
-  const headIcon = $derived(ui.mode === "guide" ? "map" : ui.shop?.icon ?? "cart");
+  const guide = $derived(ui.mode === "guide");
+  const title = $derived(sc(ui.shop?.label ?? ""));
+  const subtitle = $derived(ui.shop?.description ?? "");
+  const headIcon = $derived(ui.shop?.icon ?? "cart");
+  const searching = $derived(query[ui.mode].trim().length > 0);
 
   $effect(() => {
     if (tab !== "all" && !kinds.includes(tab)) tab = "all";
@@ -45,6 +51,12 @@
     selectedId = first ? first.id : null;
   });
 
+  $effect.pre(() => {
+    visible.length;
+    for (const o of visible) o.id;
+    remember(grid);
+  });
+
   $effect(() => {
     if (!ui.shown || !ui.shop?.rotates) return;
     clock = serverNow();
@@ -52,21 +64,45 @@
     return () => clearInterval(id);
   });
 
+  async function show() {
+    clearTimeout(closeTimer);
+    const fresh = !ui.shown || ui.closing;
+    ui.closing = false;
+    if (!fresh) return;
+    ui.visible = false;
+    ui.shown = true;
+    await tick();
+    void frame?.offsetWidth;
+    ui.visible = true;
+  }
+
+  function close(tell = true) {
+    if (ui.closing || !ui.shown) return;
+    ui.closing = true;
+    ui.visible = false;
+    closeTimer = setTimeout(() => {
+      ui.shown = false;
+      ui.closing = false;
+      if (tell) fetchNui("close");
+    }, cssMs("--modal-close-dur", 150));
+  }
+
   function open(shop) {
     ui.mode = "shop";
     ui.shop = shop;
     ui.view = null;
     ui.loading = true;
     tab = "all";
-    query = "";
+    query.shop = "";
     selectedId = null;
-    ui.shown = true;
+    show();
   }
 
-  function close(tell = true) {
-    if (!ui.shown) return;
-    ui.shown = false;
-    if (tell) fetchNui("close");
+  function openGuide(data) {
+    ui.guide = data;
+    ui.mode = "guide";
+    query.guide = "";
+    show();
   }
 
   async function trade(offerId, times) {
@@ -96,9 +132,7 @@
       } else if (msg.action === "view") {
         setView(msg.view);
       } else if (msg.action === "guide") {
-        ui.guide = msg.guide;
-        ui.mode = "guide";
-        ui.shown = true;
+        openGuide(msg.guide);
       } else if (msg.action === "close") {
         close(false);
       }
@@ -110,12 +144,7 @@
   }
 
   function mock(name) {
-    if (name === "guide") {
-      ui.guide = mockGuide;
-      ui.mode = "guide";
-      ui.shown = true;
-      return;
-    }
+    if (name === "guide") return openGuide(mockGuide);
     const v = mockViews[name];
     open(v.shop);
     setTimeout(() => setView(JSON.parse(JSON.stringify(v))), 700);
@@ -124,89 +153,116 @@
   if (!inGame) {
     ui.accounts = mockSetup.accounts;
     ui.images = mockSetup.images;
-    mock("seafood");
+    mock(new URLSearchParams(location.search).get("shop") || "seafood");
   }
 </script>
 
 <svelte:window onkeydown={onkey} />
 
-<div class="wrap" class:shown={ui.shown}>
+{#if ui.shown}
+  <div class="scrim t-scrim" class:is-open={ui.visible} class:is-closing={ui.closing}></div>
   <div class="stage">
-    <div class="panel">
-      <header class="head">
-        <span class="logo"><Icon name={headIcon} size={22} /></span>
-        <div class="title">
-          {#key title}
-            <h1 in:rise={{ y: 4, blur: 2, duration: DUR.base }}>{title}</h1>
-          {/key}
-          <p class:hide={!subtitle}>{subtitle}</p>
-        </div>
-        <div class="balances" class:hide={ui.mode !== "shop"}>
-          {#each balances as [name, value] (name)}
-            <span class="balance" class:dirty={name === "black_money"} in:rise={{ y: 4, blur: 2 }}>
-              <Icon name={accountIcon(name, ui.accounts)} size={15} />
-              <span class="balance-label">{ui.accounts[name]?.label ?? name}</span>
-              <strong><Num {value} /></strong>
-            </span>
-          {/each}
-        </div>
-        <button type="button" class="close" onclick={() => close()} aria-label={t("close")}><Icon name="x" size={16} stroke={2.2} /></button>
-      </header>
-
-      <div class="pages">
-        <section class="page" class:active={ui.mode === "shop"} aria-hidden={ui.mode !== "shop"}>
-          <div class="toolbar">
-            <Tabs options={tabs} bind:value={tab} />
-            {#if rotates}
-              <span class="rotates"><Icon name="clock" size={13} />{rotates}</span>
-            {/if}
-            <label class="search">
-              <Icon name="search" size={14} />
-              <input placeholder={t("search")} bind:value={query} />
-            </label>
+    <div class="frame t-modal" class:is-open={ui.visible} class:is-closing={ui.closing} bind:this={frame}>
+      <div class="toolbar">
+        <div class="lead">
+          <div class="swap" class:gone={guide} aria-hidden={guide}>
+            <Segmented items={tabs} value={tab} onchange={(v) => (tab = v)} />
           </div>
+          <div class="swap hint" class:gone={!guide} aria-hidden={!guide}>
+            <Icon name="info" size={14} /><span>{t("guide_hint")}</span>
+          </div>
+        </div>
+        {#if rotates && !guide}
+          <span class="rotates" transition:fadeBlur><Icon name="clock" size={12} /><span>{rotates}</span></span>
+        {/if}
+        <label class="search" class:filled={searching}>
+          <Icon name="search" size={15} />
+          <input type="text" placeholder={t("search")} bind:value={query[ui.mode]} spellcheck="false" />
+          {#if searching}
+            <button type="button" class="clear" transition:fadeBlur onclick={() => (query[ui.mode] = "")} aria-label="Clear"><Icon name="x" size={12} /></button>
+          {/if}
+        </label>
+        <button type="button" class="close" onclick={() => close()} aria-label={t("close")}><Icon name="x" size={16} /></button>
+      </div>
+
+      <div class="pages t-page-slide" data-page={guide ? 2 : 1}>
+        <div class="t-page" data-page-id="1" inert={guide}>
           <div class="body">
-            <div class="grid-wrap">
-              {#if ui.loading}
-                <div class="grid skeleton" out:fade={{ duration: DUR.base }}>
-                  {#each Array(6) as _, i (i)}
-                    <div class="card ghost-card"><span class="sk sk-img"></span><span class="sk sk-line"></span><span class="sk sk-line short"></span></div>
-                  {/each}
+            <section class="pane offers">
+              <PaneHead icon={headIcon} title={title} name={subtitle}>
+                {#each balances as [name, value] (name)}
+                  <span class="money tone-{toneOf({ t: 'account', name })}" title="{ui.accounts[name]?.label ?? name}: {moneyFull(value)}" transition:fadeBlur>
+                    <Icon name={accountIcon(name, ui.accounts)} size={14} />
+                    <SubtleNumber {value} format={money} />
+                  </span>
+                {/each}
+              </PaneHead>
+              <div class="t-skel skel-wrap" class:is-revealed={!ui.loading}>
+                <div class="t-skel-skeleton">
+                  <div class="grid">
+                    {#each Array(10) as _, i (i)}
+                      <div class="sk-tile"><span class="sk sk-chip"></span><span class="sk sk-art"></span><span class="sk sk-line"></span><span class="sk sk-price"></span></div>
+                    {/each}
+                  </div>
                 </div>
-              {:else}
-                <div class="grid">
-                  {#each visible as offer, i (offer.id)}
-                    <div class="cell" animate:flip={{ duration: ms(DUR.slow), easing: ease }} in:rise={{ y: 6, blur: 3, scale: 0.98, delay: Math.min(i, 8) * 25 }} out:fade={{ duration: DUR.press }}>
-                      <OfferCard {offer} selected={offer.id === selectedId} onpick={(id) => (selectedId = id)} />
+                <div class="t-skel-content">
+                  <div class="scroll">
+                    <div class="grid" bind:this={grid}>
+                      {#each visible as offer (offer.id)}
+                        <div class="cell" animate:shuffle out:tileOut>
+                          <div class="enter" in:tileIn>
+                            <OfferCard {offer} selected={offer.id === selectedId} onpick={(id) => (selectedId = id)} />
+                          </div>
+                        </div>
+                      {/each}
                     </div>
-                  {/each}
+                    {#if !ui.loading && visible.length === 0}
+                      <div class="empty" transition:fadeBlur>
+                        <span class="ic"><Icon name="search" size={22} /></span>
+                        <b>{t("empty")}</b>
+                      </div>
+                    {/if}
+                  </div>
                 </div>
-                {#if visible.length === 0}
-                  <div class="empty" in:fade>{t("empty")}</div>
-                {/if}
-              {/if}
-            </div>
-            {#if ui.loading}
-              <aside class="detail"><div class="detail-skeleton"><span class="sk sk-hero"></span><span class="sk sk-line"></span><span class="sk sk-block"></span><span class="sk sk-block"></span></div></aside>
-            {:else}
-              <Detail offer={selected} ontrade={trade} />
-            {/if}
-          </div>
-        </section>
+              </div>
+            </section>
 
-        <section class="page" class:active={ui.mode === "guide"} aria-hidden={ui.mode !== "guide"}>
-          <Guide onwaypoint={waypoint} />
-        </section>
+            <section class="pane side">
+              <div class="t-skel skel-wrap" class:is-revealed={!ui.loading}>
+                <div class="t-skel-skeleton">
+                  <div class="sk-detail">
+                    <span class="sk sk-bar"></span>
+                    <div class="sk-head"><span class="sk sk-pic"></span><span class="sk-lines"><span class="sk sk-line w40"></span><span class="sk sk-line w70"></span></span></div>
+                    <span class="sk sk-row"></span>
+                    <span class="sk sk-row"></span>
+                    <span class="sk sk-row"></span>
+                    <span class="sk sk-btn"></span>
+                  </div>
+                </div>
+                <div class="t-skel-content">
+                  <Detail offer={selected} ontrade={trade} />
+                </div>
+              </div>
+            </section>
+          </div>
+        </div>
+
+        <div class="t-page" data-page-id="2" inert={!guide}>
+          <section class="pane guide-pane">
+            <PaneHead icon="map" title={t("guide")} />
+            <Guide query={query.guide} onwaypoint={waypoint} />
+          </section>
+        </div>
       </div>
     </div>
   </div>
-</div>
+{/if}
 
 {#if !inGame}
   <div class="devbar">
     {#each ["seafood", "corner", "harbor", "fence", "guide"] as name (name)}
       <button type="button" onclick={() => mock(name)}>{name}</button>
     {/each}
-    <button type="button" onclick={() => (ui.shown = !ui.shown)}>toggle</button>
+    <button type="button" onclick={() => (ui.shown && !ui.closing ? close(false) : mock("seafood"))}>toggle</button>
   </div>
 {/if}

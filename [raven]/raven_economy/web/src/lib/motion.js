@@ -1,54 +1,89 @@
+import { flip } from "svelte/animate";
+
+export const EASE = "cubic-bezier(0.22, 1, 0.36, 1)";
+
 function bezier(x1, y1, x2, y2) {
-  const cx = 3 * x1;
-  const bx = 3 * (x2 - x1) - cx;
-  const ax = 1 - cx - bx;
-  const cy = 3 * y1;
-  const by = 3 * (y2 - y1) - cy;
-  const ay = 1 - cy - by;
-  const sx = (t) => ((ax * t + bx) * t + cx) * t;
-  const sy = (t) => ((ay * t + by) * t + cy) * t;
-  const dx = (t) => (3 * ax * t + 2 * bx) * t + cx;
+  const a = (p1, p2) => 1 - 3 * p2 + 3 * p1;
+  const b = (p1, p2) => 3 * p2 - 6 * p1;
+  const c = (p1) => 3 * p1;
+  const at = (t, p1, p2) => ((a(p1, p2) * t + b(p1, p2)) * t + c(p1)) * t;
+  const slope = (t, p1, p2) => 3 * a(p1, p2) * t * t + 2 * b(p1, p2) * t + c(p1);
   return (x) => {
     if (x <= 0) return 0;
     if (x >= 1) return 1;
     let t = x;
-    for (let i = 0; i < 6; i++) {
-      const err = sx(t) - x;
-      const d = dx(t);
-      if (Math.abs(err) < 1e-5 || Math.abs(d) < 1e-6) break;
+    for (let i = 0; i < 8; i++) {
+      const err = at(t, x1, x2) - x;
+      if (Math.abs(err) < 1e-5) break;
+      const d = slope(t, x1, x2);
+      if (Math.abs(d) < 1e-6) break;
       t -= err / d;
     }
-    return sy(Math.min(1, Math.max(0, t)));
+    t = Math.min(1, Math.max(0, t));
+    return at(t, y1, y2);
   };
 }
 
-export const ease = bezier(0.22, 1, 0.36, 1);
+export const smooth = bezier(0.22, 1, 0.36, 1);
 
-const query = typeof window !== "undefined" && window.matchMedia ? window.matchMedia("(prefers-reduced-motion: reduce)") : null;
+export const reduced = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-export function ms(n) {
-  return query && query.matches ? 0 : n;
+export function cssMs(name, fallback) {
+  if (typeof document === "undefined") return fallback;
+  const v = parseFloat(getComputedStyle(document.documentElement).getPropertyValue(name));
+  return Number.isFinite(v) ? v : fallback;
 }
 
-export const DUR = { press: 150, fast: 180, base: 250, slow: 400 };
+export function shuffle(node, rects) {
+  return flip(node, rects, { duration: reduced() ? 0 : 250, easing: smooth });
+}
 
-export function rise(node, { y = 6, blur = 3, scale = 1, duration = DUR.base, delay = 0 } = {}) {
+export function tileIn() {
   return {
-    duration: ms(duration),
-    delay: ms(delay),
-    easing: ease,
-    css: (t, u) => `opacity:${t};transform:translateY(${u * y}px) scale(${scale + (1 - scale) * t});filter:blur(${u * blur}px)`,
+    duration: reduced() ? 0 : 250,
+    easing: smooth,
+    css: (t, u) => `opacity:${t};transform:scale(${1 - 0.04 * u})`,
   };
 }
 
-export function fade(node, { duration = DUR.fast } = {}) {
-  return { duration: ms(duration), easing: ease, css: (t) => `opacity:${t}` };
+const PIN = { position: "", left: "", top: "", width: "", height: "", transform: "", pointerEvents: "" };
+const spots = new WeakMap();
+
+export function remember(container) {
+  if (!container) return;
+  for (const el of container.children) {
+    if (el.style.position === "absolute") continue;
+    spots.set(el, { left: el.offsetLeft, top: el.offsetTop, width: el.offsetWidth, height: el.offsetHeight });
+  }
 }
 
-export function pop(node, { duration = DUR.base } = {}) {
+export function tileOut(node) {
+  const s = spots.get(node) || { left: node.offsetLeft, top: node.offsetTop, width: node.offsetWidth, height: node.offsetHeight };
+  Object.assign(node.style, { position: "absolute", left: `${s.left}px`, top: `${s.top}px`, width: `${s.width}px`, height: `${s.height}px`, transform: "", pointerEvents: "none" });
+  let left = false;
   return {
-    duration: ms(duration),
-    easing: ease,
-    css: (t, u) => `opacity:${t};transform:scale(${0.96 + 0.04 * t})`,
+    duration: reduced() ? 0 : 150,
+    easing: smooth,
+    tick: (t) => {
+      if (t < 1) left = true;
+      else if (left) Object.assign(node.style, PIN);
+    },
+    css: (t, u) => `opacity:${t};transform:scale(${1 - 0.04 * u})`,
+  };
+}
+
+export function swapIn(node, { y = 6 } = {}) {
+  return {
+    duration: reduced() ? 0 : 250,
+    easing: smooth,
+    css: (t, u) => `opacity:${t};transform:translateY(${y * u}px)`,
+  };
+}
+
+export function fadeBlur() {
+  return {
+    duration: reduced() ? 0 : 150,
+    easing: smooth,
+    css: (t, u) => `opacity:${t};filter:blur(${2 * u}px)`,
   };
 }

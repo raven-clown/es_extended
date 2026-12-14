@@ -2,6 +2,8 @@ import { mockLocale } from "./mock.js";
 
 export const ui = $state({
   shown: false,
+  visible: false,
+  closing: false,
   mode: "shop",
   loading: false,
   shop: null,

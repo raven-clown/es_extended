@@ -1,5 +1,6 @@
 <script>
   import Icon from "./Icon.svelte";
+  import SubtleNumber from "./SubtleNumber.svelte";
 
   let { value = $bindable(1), min = 1, max = 1, disabled = false, maxLabel = "Max" } = $props();
 
@@ -12,16 +13,105 @@
   function bump(dir, e) {
     value = clamp(value + dir * (e.shiftKey ? 10 : 1));
   }
-
-  function commit(e) {
-    value = clamp(String(e.currentTarget.value).replace(/[^\d]/g, ""));
-    e.currentTarget.value = value;
-  }
 </script>
 
-<div class="stepper" class:disabled>
-  <button type="button" disabled={disabled || value <= min} onclick={(e) => bump(-1, e)}><Icon name="minus" size={14} /></button>
-  <input inputmode="numeric" {disabled} value={value} onchange={commit} onkeydown={(e) => e.key === "Enter" && commit(e)} />
-  <button type="button" disabled={disabled || value >= max} onclick={(e) => bump(1, e)}><Icon name="plus" size={14} /></button>
-  <button type="button" class="max" disabled={disabled || value >= max} onclick={() => (value = clamp(max))}>{maxLabel}</button>
+<div class="stepper" class:off={disabled}>
+  <button type="button" class="step" class:dim={disabled || value <= min} disabled={disabled || value <= min} onclick={(e) => bump(-1, e)} aria-label="Less">
+    <Icon name="minus" size={15} />
+  </button>
+  <div class="digits"><SubtleNumber {value} /></div>
+  <button type="button" class="step" class:dim={disabled || value >= max} disabled={disabled || value >= max} onclick={(e) => bump(1, e)} aria-label="More">
+    <Icon name="plus" size={15} />
+  </button>
+  <button type="button" class="max" class:on={!disabled && value >= max && max > min} disabled={disabled || max <= min} onclick={() => (value = clamp(max))}>{maxLabel}</button>
 </div>
+
+<style>
+  .stepper {
+    display: flex;
+    align-items: center;
+    gap: calc(8 * var(--u));
+    padding: calc(5 * var(--u));
+    border-radius: calc(10 * var(--u));
+    background: var(--surface-2);
+    box-shadow: var(--hi), 0 0 0 calc(1 * var(--u)) var(--line);
+    transition: opacity var(--dur-fast) var(--ease);
+  }
+  .stepper.off {
+    opacity: 0.5;
+  }
+  .step {
+    width: calc(32 * var(--u));
+    height: calc(32 * var(--u));
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 0;
+    border-radius: calc(8 * var(--u));
+    background: var(--surface-3);
+    color: var(--text);
+    cursor: pointer;
+    box-shadow: var(--hi), 0 0 0 calc(1 * var(--u)) var(--line);
+    transition:
+      transform var(--dur-fast) var(--ease),
+      opacity var(--dur-fast) var(--ease);
+  }
+  .step:active:not(:disabled) {
+    transform: scale(0.95);
+  }
+  .step.dim {
+    opacity: 0.35;
+    cursor: default;
+  }
+  .digits {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    justify-content: center;
+    overflow: hidden;
+    font-family: var(--font-head);
+    font-weight: 600;
+    font-size: calc(20 * var(--u));
+    line-height: 1.2;
+    font-variant-numeric: tabular-nums;
+    color: var(--text);
+  }
+  .max {
+    height: calc(32 * var(--u));
+    padding: 0 calc(12 * var(--u));
+    border: 0;
+    border-radius: 999px;
+    background: var(--surface-3);
+    box-shadow: var(--hi), inset 0 0 0 calc(1 * var(--u)) var(--line);
+    color: var(--text-2);
+    font-family: var(--font-head);
+    font-size: calc(12 * var(--u));
+    font-weight: 600;
+    cursor: pointer;
+    transition:
+      opacity var(--dur-fast) var(--ease),
+      color var(--dur-fast) var(--ease),
+      box-shadow var(--dur-fast) var(--ease);
+  }
+  .max:hover:not(:disabled) {
+    color: var(--text);
+  }
+  .max.on {
+    box-shadow: inset 0 0 0 calc(1 * var(--u)) var(--accent-line);
+    color: var(--accent);
+  }
+  .max:disabled {
+    opacity: 0.35;
+    cursor: default;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .step,
+    .max {
+      transition: none;
+    }
+    .step:active:not(:disabled) {
+      transform: none;
+    }
+  }
+</style>

@@ -22,14 +22,16 @@ Shops, sell points, item exchanges and daily missions for this es_extended core,
 
 ## UI
 
-Svelte 5 in `web/`, built into `html/`. Dark, opaque panels with depth, so the shop stays readable over any scene.
+Svelte 5 in `web/`, built into `html/`. It uses the same glass look and tokens as raven_inventory and raven_garage (`web/src/styles/raven.css` and `motion.css` are copies of the inventory files): a see-through frame, panels at about 72%, lightly tinted cards, solid controls.
 
 - Tabs for All, Sell, Buy, Exchange and Missions, shown only when the shop has them, with a sliding pill
 - Search; the grid reorders smoothly when it filters
+- Offer cards laid out like inventory items: status chip, item picture in a fixed square, name, what you hold, and the price. Exchanges show their inputs as small pictures and the reward
 - A detail pane: what you give (with what you have), what you get, limits and the reset countdown, an amount stepper with Max, and the confirm button that shows progress and then Done
-- Balances in the header change with a short number animation after a trade
-- Skeleton cards while the server answers, then a blur cross-fade into the content
+- Balances next to the shop name change with a short number animation after a trade. Money of a million or more is shortened ($1.25M) with the full amount in the tooltip
+- Skeleton cards while the server answers, then a cross-fade into the content
 - Item pictures from the replicated convar `raven_item_images` (default `nui://raven_inventory/html/img/items`), with initials when a picture is missing
+- Accent blue only for the selected card and the confirm button; amber for limits and dirty money, green for cash, red for sold out and missing inputs
 - Local fonts only, no network requests, `prefers-reduced-motion` turns motion off
 
 Build it after changing anything in `web/`:
@@ -38,10 +40,10 @@ Build it after changing anything in `web/`:
 cd web
 npm install
 npm run build     # writes ../html
-npm run dev       # browser preview with mock shops (buttons at the bottom left)
+npm run dev       # browser preview with mock shops (buttons at the top left)
 ```
 
-In the browser preview `?fit=1` shows the panel at full size.
+In the browser preview `?shop=corner` (or `harbor`, `fence`, `guide`) opens that mock first.
 
 ## Requirements
 

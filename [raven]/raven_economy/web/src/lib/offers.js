@@ -40,6 +40,13 @@ export function accountIcon(name, accounts) {
   return accounts?.[name]?.icon ?? "cash";
 }
 
+export function toneOf(e) {
+  if (e.t === "item") return "item";
+  if (e.name === "money") return "ok";
+  if (e.name === "black_money") return "warn";
+  return "text";
+}
+
 export function matches(offer, query, view) {
   if (!query) return true;
   const q = query.trim().toLowerCase();

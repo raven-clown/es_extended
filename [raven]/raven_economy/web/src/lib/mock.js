@@ -90,11 +90,12 @@ const corner = {
   now,
   have: { bread: 2, water: 0, phone: 1 },
   labels: { bread: "Bread", water: "Water", phone: "Phone" },
-  accounts: { money: 340, bank: 88000 },
+  accounts: { money: 340, bank: 12540300 },
   offers: [
     { id: "buy:bread:>:money", kind: "buy", trade: "buy", label: "Bread", give: [acc("money", 15)], get: [item("bread")], max: 100 },
     { id: "buy:water:>:money", kind: "buy", trade: "buy", label: "Water", give: [acc("money", 10)], get: [item("water")], max: 100 },
     { id: "water_pack", kind: "buy", trade: "buy", label: "Water x5", give: [acc("money", 45)], get: [item("water", 5)], max: 100 },
+    { id: "buy:gold:>:bank", kind: "buy", trade: "buy", label: "Gold bar", give: [acc("bank", 2500000)], get: [item("gold")], max: 5 },
     { id: "sell:bread:>:money", kind: "sell", trade: "sell", label: "Bread", give: [item("bread")], get: [acc("money", 5)], max: 100 },
     { id: "steel_parts", kind: "trade", trade: "trade", label: "Steel parts", give: [item("work_stone", 3), item("scr_steel", 2), acc("money", 150)], get: [item("steel_parts")], max: 10, left: 7, stock: 214, reset: tomorrow, period: "daily" },
   ],
@@ -104,6 +105,7 @@ corner.have.scr_steel = 5;
 corner.labels.work_stone = "Stone";
 corner.labels.scr_steel = "Scrap steel";
 corner.labels.steel_parts = "Steel parts";
+corner.labels.gold = "Gold bar";
 
 const harbor = {
   shop: { id: "harbor_missions", label: "Harbor Contracts", description: "Daily deliveries, new contracts every morning", icon: "mission", rotates: tomorrow },
