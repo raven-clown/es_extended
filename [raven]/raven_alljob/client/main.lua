@@ -450,7 +450,7 @@ CreateThread(function()
     local lastSent, lastAt = nil, 0
     while true do
         Wait(3000)
-        if session and Config.Trunk.enabled ~= false and session.job.trunk ~= false and session.trunk and session.trunk.state ~= "off" then
+        if session and session.data.nearby and session.trunk and session.trunk.state ~= "off" then
             local ids = vehicles()
             local key = table.concat(ids, ",")
             if key ~= lastSent or GetGameTimer() - lastAt > 15000 then
@@ -468,6 +468,35 @@ RegisterNetEvent("raven_alljob:trunk", function(status)
         session.trunk = status
         hud()
     end
+end)
+
+local function nameCars(cars)
+    if type(cars) ~= "table" then
+        return cars
+    end
+    for i = 1, #cars do
+        local car = cars[i]
+        local label
+        if car.model then
+            local display = GetDisplayNameFromVehicleModel(car.model)
+            local text = display and GetLabelText(display)
+            label = text and text ~= "NULL" and text or display
+        end
+        car.label = car.name or label or car.plate
+    end
+    return cars
+end
+
+RegisterNUICallback("pick", function(data, cb)
+    if type(data) ~= "table" or type(data.id) ~= "string" then
+        return cb({})
+    end
+    ESX.TriggerServerCallback("raven_alljob:pick", function(res)
+        if type(res) == "table" then
+            nameCars(res.cars)
+        end
+        cb(res or {})
+    end, data.id, data.plate or false)
 end)
 
 local function closeBoard()
@@ -492,6 +521,9 @@ local function openBoard()
         end
         if not data then
             return closeBoard()
+        end
+        for i = 1, #(data.jobs or {}) do
+            nameCars(data.jobs[i].cars)
         end
         send("boardData", { data = data })
     end)

@@ -2,6 +2,21 @@
 
 All notable changes to raven_alljob. Versions follow [semantic versioning](https://semver.org).
 
+## [1.2.0] - 2026-12-14
+
+### Added
+- Trunk modes in `Config.Trunk.mode` and per job: `"nearby"` (a vehicle parked close by), `"garage"` (a vehicle parked in a garage, picked in the job board), `"both"`, or `false`
+- Vehicle rules, one function each in `config/functions/config.vehicles.server.lua`: `car`, `bike`, `boat`, `air`, `types`, `models`, `block`, `garages`, `from_garage`, `vip`, `level`, `no_rental`, `plate`, `item`. Turn them on in `Config.Trunk.rules` or a job's `trunk = { rules = { ... } }`, edit them, or add your own
+- "Delivery vehicle" in the job board lists the player's parked vehicles that fit the job, with their trunk space
+- `Config.Hooks.GarageOf` and `Config.Hooks.VehiclesOf` read garage data (raven_garage by default)
+- The HUD says why no vehicle counts (`trunk_<reason>` in the locale) and marks a parked delivery vehicle "In garage"
+
+### Changed
+- A job's `trunk` can be a table with its own `mode` and `rules`. `trunk = false` still turns it off
+
+### Fixed
+- Opening the job board no longer throws a Svelte update loop error
+
 ## [1.1.0] - 2026-12-14
 
 ### Added

@@ -342,6 +342,106 @@ function Logic.canTrunk(hook, ...)
     return ok and allowed == true
 end
 
+local MODES <const> = {
+    nearby = { nearby = true, garage = false },
+    garage = { nearby = false, garage = true },
+    both = { nearby = true, garage = true },
+}
+
+function Logic.trunkSetup(job, trunk)
+    if job.trunk == false or type(trunk) ~= "table" then
+        return nil
+    end
+    local own = type(job.trunk) == "table" and job.trunk or {}
+    local mode = own.mode
+    if mode == nil then
+        mode = trunk.mode
+    end
+    if mode == nil then
+        mode = "nearby"
+    end
+    local m = MODES[mode]
+    if not m then
+        return nil
+    end
+    local rules = {}
+    for k, v in pairs(type(trunk.rules) == "table" and trunk.rules or {}) do
+        rules[k] = v
+    end
+    for k, v in pairs(type(own.rules) == "table" and own.rules or {}) do
+        rules[k] = v
+    end
+    for k, v in pairs(rules) do
+        if v == false then
+            rules[k] = nil
+        end
+    end
+    return { mode = mode, nearby = m.nearby, garage = m.garage, rules = rules }
+end
+
+function Logic.checkVehicle(rules, fns, vehicle, ctx)
+    if not vehicle then
+        return false, "none"
+    end
+    local keys = {}
+    for k in pairs(rules) do
+        keys[#keys + 1] = k
+    end
+    table.sort(keys)
+    for i = 1, #keys do
+        local key = keys[i]
+        local fn = fns[key]
+        if type(fn) ~= "function" then
+            return false, key
+        end
+        local ok, pass, why = pcall(fn, vehicle, rules[key], ctx)
+        if not ok or pass ~= true then
+            return false, ok and type(why) == "string" and why or key
+        end
+    end
+    return true
+end
+
+local modelSets = {}
+
+function Logic.modelIn(list, model, hash)
+    if list == nil or model == nil then
+        return false
+    end
+    local set = modelSets[list]
+    if not set then
+        set = {}
+        local items = type(list) == "table" and list or { list }
+        for i = 1, #items do
+            local v = items[i]
+            set[type(v) == "number" and v or hash(v)] = true
+        end
+        modelSets[list] = set
+    end
+    return set[model] == true
+end
+
+function Logic.listHas(list, value)
+    if value == nil then
+        return false
+    end
+    if type(list) ~= "table" then
+        return list == value
+    end
+    for i = 1, #list do
+        if list[i] == value then
+            return true
+        end
+    end
+    return false
+end
+
+local STORED_TYPES <const> = { boat = "boat", aircraft = "plane", plane = "plane", heli = "heli" }
+
+function Logic.storedType(kind, learned)
+    return learned or STORED_TYPES[kind] or "automobile"
+end
+
 function Logic.within2d(a, b, limit)
     local dx, dy = a.x - b.x, a.y - b.y
     return dx * dx + dy * dy <= limit * limit

@@ -5,7 +5,7 @@ lua54 "yes"
 name "raven_alljob"
 description "Gathering jobs with levels, perks, VIP and level gates and trunk delivery, gathered by hand"
 author "raven-clown"
-version "1.1.0"
+version "1.2.0"
 
 dependencies {
     "es_extended",
@@ -30,6 +30,7 @@ shared_scripts {
 server_scripts {
     "@oxmysql/lib/MySQL.lua",
     "config/functions/config.functions.server.lua",
+    "config/functions/config.vehicles.server.lua",
     "server/items.lua",
     "server/store.lua",
     "server/trunk.lua",

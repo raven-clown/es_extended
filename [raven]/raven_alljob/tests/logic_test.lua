@@ -338,3 +338,85 @@ test("within2d_ignores_height", function()
     eq(Logic.within2d({ x = 0, y = 0, z = 0 }, { x = 3, y = 4, z = 90 }, 5), true)
     eq(Logic.within2d({ x = 0, y = 0 }, { x = 3, y = 4.1 }, 5), false)
 end)
+
+local function hash(name)
+    return "h:" .. string.lower(name)
+end
+
+test("trunk_setup_modes", function()
+    eq(Logic.trunkSetup({}, { mode = "nearby" }), { mode = "nearby", nearby = true, garage = false, rules = {} })
+    eq(Logic.trunkSetup({}, { mode = "garage" }).garage, true)
+    eq(Logic.trunkSetup({}, { mode = "garage" }).nearby, false)
+    local both = Logic.trunkSetup({}, { mode = "both" })
+    eq(both.nearby and both.garage, true)
+    eq(Logic.trunkSetup({}, {}).mode, "nearby")
+    eq(Logic.trunkSetup({}, { mode = false }), nil)
+    eq(Logic.trunkSetup({}, { mode = "nope" }), nil)
+    eq(Logic.trunkSetup({ trunk = false }, { mode = "both" }), nil)
+end)
+
+test("trunk_setup_job_overrides_mode_and_rules", function()
+    local cfg = { mode = "nearby", rules = { vip = true, car = true } }
+    local s = Logic.trunkSetup({ trunk = { mode = "garage", rules = { car = false, boat = true } } }, cfg)
+    eq(s.mode, "garage")
+    eq(s.rules, { vip = true, boat = true })
+    eq(Logic.trunkSetup({ trunk = { mode = false } }, cfg), nil)
+    eq(Logic.trunkSetup({ trunk = { rules = { level = 5 } } }, cfg).rules, { vip = true, car = true, level = 5 })
+    eq(cfg.rules, { vip = true, car = true })
+end)
+
+test("check_vehicle_runs_every_rule", function()
+    local seen = {}
+    local fns = {
+        boat = function(v) return v.type == "boat" end,
+        level = function(_, min, ctx)
+            seen.arg = min
+            return ctx.level >= min
+        end,
+    }
+    local boat = { type = "boat" }
+    eq(Logic.checkVehicle({ boat = true, level = 5 }, fns, boat, { level = 6 }), true)
+    eq(seen.arg, 5)
+    eq(select(2, Logic.checkVehicle({ boat = true, level = 5 }, fns, boat, { level = 2 })), "level")
+    eq(select(2, Logic.checkVehicle({ boat = true }, fns, { type = "automobile" }, {})), "boat")
+    eq(Logic.checkVehicle({}, fns, boat, {}), true)
+    eq(select(2, Logic.checkVehicle({}, fns, nil, {})), "none")
+end)
+
+test("check_vehicle_reasons_and_errors", function()
+    local fns = {
+        own = function() return false, "custom" end,
+        broken = function() error("boom") end,
+        yes = function() return 1 end,
+    }
+    eq(select(2, Logic.checkVehicle({ own = true }, fns, {}, {})), "custom")
+    eq(select(2, Logic.checkVehicle({ broken = true }, fns, {}, {})), "broken")
+    eq(select(2, Logic.checkVehicle({ yes = true }, fns, {}, {})), "yes")
+    eq(select(2, Logic.checkVehicle({ missing = true }, fns, {}, {})), "missing")
+end)
+
+test("model_in_hashes_names_once", function()
+    local calls = 0
+    local function counted(name)
+        calls = calls + 1
+        return hash(name)
+    end
+    local list = { "Rebel", "bison", 77 }
+    eq(Logic.modelIn(list, "h:rebel", counted), true)
+    eq(Logic.modelIn(list, 77, counted), true)
+    eq(Logic.modelIn(list, "h:adder", counted), false)
+    eq(calls, 2)
+    eq(Logic.modelIn("adder", "h:adder", hash), true)
+    eq(Logic.modelIn(nil, "h:adder", hash), false)
+end)
+
+test("list_has_and_stored_type", function()
+    eq(Logic.listHas({ "a", "b" }, "b"), true)
+    eq(Logic.listHas("a", "a"), true)
+    eq(Logic.listHas({ "a" }, nil), false)
+    eq(Logic.storedType("boat", nil), "boat")
+    eq(Logic.storedType("aircraft", nil), "plane")
+    eq(Logic.storedType("car", nil), "automobile")
+    eq(Logic.storedType("car", "bike"), "bike")
+    eq(Logic.storedType(nil, nil), "automobile")
+end)

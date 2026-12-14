@@ -55,8 +55,9 @@
   let uses = $state({ vip: true, locks: true, levels: true, trunk: true });
   $effect.pre(() => {
     if (!data) return;
-    uses = { vip: data.usesVip !== false, locks: data.usesLocks !== false, levels: data.levels !== false, trunk: data.trunkOn !== false };
-    if (!uses.locks) tab = 0;
+    const next = { vip: data.usesVip !== false, locks: data.usesLocks !== false, levels: data.levels !== false, trunk: data.trunkOn !== false };
+    uses = next;
+    if (!next.locks) tab = 0;
   });
 
   let grid = $state(null);

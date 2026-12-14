@@ -1,5 +1,8 @@
-Config = { Trunk = { enabled = true, radius = 40.0, candidates = 4 }, Slack = 1.5, Hooks = {} }
+Config = { Trunk = { enabled = true, radius = 40.0, candidates = 4 }, Slack = 1.5, Hooks = {}, VehicleRules = {} }
 local Logic = load_module("[raven]/raven_alljob/shared/logic.lua")
+json = { decode = function() return {} end, encode = function() return "{}" end }
+GetResourceKvpString = function() return nil end
+CreateThread = function() end
 
 local catalog = {
     work_stone = { label = "Stone", weight = 1, limit = 40 },
@@ -120,4 +123,62 @@ test("the_trunk_condition_is_off_when_raven_trunk_is_stopped", function()
     Config.Trunk.enabled = false
     eq(Trunk.available({ id = "mine" }), false)
     Config.Trunk.enabled = true
+end)
+
+local kvp = {}
+SetResourceKvp = function(k, v) kvp[k] = v end
+DeleteResourceKvp = function(k) kvp[k] = nil end
+local garage = {
+    BOAT1 = { garage = "pier", stored = true, kind = "boat", model = 11 },
+    BOAT2 = { garage = "pier", stored = false, kind = "boat", model = 11 },
+    CAR1 = { garage = "legion", stored = true, kind = "car", model = 22 },
+}
+Config.Hooks.OwnerOf = function(plate) return garage[plate] and "char1:me" or nil end
+Config.Hooks.GarageOf = function(plate) return garage[plate] end
+Config.VehicleRules.boat = function(v) return v.type == "boat" end
+local me = { identifier = "char1:me" }
+
+test("garage_mode_needs_a_picked_vehicle_still_in_the_garage", function()
+    local job = { id = "fish_g", trunk = { mode = "garage" } }
+    eq(select(2, Trunk.stored(me, job, {})), "pick")
+    Trunk.setPick(me.identifier, job.id, "BOAT1")
+    local v = Trunk.stored(me, job, {})
+    eq(v.where, "garage")
+    eq(v.type, "boat")
+    eq(v.garage, "pier")
+    Trunk.setPick(me.identifier, job.id, "BOAT2")
+    eq(select(2, Trunk.stored(me, job, {})), "out")
+    Trunk.setPick(me.identifier, job.id, "NOPE")
+    eq(select(2, Trunk.stored(me, job, {})), "pick")
+end)
+
+test("garage_vehicle_must_pass_the_rules", function()
+    local job = { id = "fish_r", trunk = { mode = "garage", rules = { boat = true } } }
+    Trunk.setPick(me.identifier, job.id, "CAR1")
+    eq(select(2, Trunk.stored(me, job, {})), "boat")
+    local cars = Trunk.garageCars(job, {
+        { plate = "BOAT1", stored = true, kind = "boat", model = 11, garage = "pier" },
+        { plate = "BOAT2", stored = false, kind = "boat", model = 11, garage = "pier" },
+        { plate = "CAR1", stored = true, kind = "car", model = 22, garage = "legion" },
+    }, {})
+    eq(#cars, 1)
+    eq(cars[1].plate, "BOAT1")
+end)
+
+test("current_falls_back_from_nearby_to_garage", function()
+    local both = { id = "fish_b", trunk = { mode = "both" } }
+    eq(select(2, Trunk.current(1, me, both, {}, {})), "park_or_pick")
+    Trunk.setPick(me.identifier, both.id, "BOAT1")
+    eq(Trunk.current(1, me, both, {}, {}).plate, "BOAT1")
+    local nearbyOnly = { id = "fish_n", trunk = { mode = "nearby" } }
+    Trunk.setPick(me.identifier, nearbyOnly.id, "BOAT1")
+    eq(Trunk.current(1, me, nearbyOnly, { vehicleWhy = "boat" }, {}), nil)
+    eq(select(2, Trunk.current(1, me, nearbyOnly, { vehicleWhy = "boat" }, {})), "boat")
+end)
+
+test("picks_are_saved_and_cleared", function()
+    Trunk.setPick("char9:x", "mine", "AAA1")
+    eq(kvp["pick:char9:x"] ~= nil, true)
+    Trunk.setPick("char9:x", "mine", nil)
+    eq(kvp["pick:char9:x"], nil)
 end)

@@ -97,6 +97,8 @@
       if (!hud) return;
       if (state === "linked") hud.trunk = { state: "linked", plate: "RVN 042", used: 38, capacity: 50, mode: "count", full: false };
       else if (state === "full") hud.trunk = { state: "linked", plate: "RVN 042", used: 50, capacity: 50, mode: "count", full: true };
+      else if (state === "wrong") hud.trunk = { state: "wrong", why: "boat" };
+      else if (state === "garage") hud.trunk = { state: "linked", plate: "RVN 042", where: "garage", used: 12, capacity: 100, mode: "count", full: false };
       else hud.trunk = { state };
     },
     locked() {
@@ -166,6 +168,8 @@
     <button onclick={() => dev.trunk("linked")}>Trunk</button>
     <button onclick={() => dev.trunk("full")}>Full</button>
     <button onclick={() => dev.trunk("none")}>No car</button>
+    <button onclick={() => dev.trunk("wrong")}>Wrong car</button>
+    <button onclick={() => dev.trunk("garage")}>In garage</button>
     <button onclick={() => dev.trunk("off")}>Off</button>
     <button onclick={dev.locked}>Locked</button>
     <button onclick={dev.levels}>Levels</button>

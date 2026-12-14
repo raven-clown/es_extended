@@ -24,7 +24,13 @@ local kneel = { dict = "anim@amb@clubhouse@tutorial@bkr_tut_ig3@", clip = "machi
 --@                        breaks is the percent chance one of them breaks on each gather:
 --@                        needs = { "gloves", { item = "blowtorch", breaks = 5 } }
 --@   secret               left off the board, the map and waypoints until the player can work it
---@   boost, trunk         false turns Config.Boosters or the trunk off for this job
+--@   boost                false turns Config.Boosters off for this job
+--@   trunk                false turns the trunk off for this job. A table sets this job's own
+--@                        mode and rules on top of Config.Trunk (rules are added, false removes one):
+--@                        trunk = { mode = "garage", rules = { garages = { "mine_lot" }, car = true } }
+--@                        trunk = { mode = "both", rules = { boat = true } }
+--@                        trunk = { rules = { models = { "rebel", "bison" }, vip = false } }
+--@                        The rules are in config/functions/config.vehicles.server.lua
 --@   anim, tool, blip     animation, props held while gathering, map blip
 Config.Jobs = {
     {

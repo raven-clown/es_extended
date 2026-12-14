@@ -170,7 +170,7 @@
                     <span class="ticon"><Icon name="truck" size={14} /></span>
                     <span class="tname">{t.trunk}</span>
                     <span class="tlink" class:is-on={on}>
-                      <span class="plate">{tr.plate || ""}</span>
+                      <span class="plate">{tr.plate || ""}{#if tr.where === "garage"} · {t.trunk_in_garage}{/if}</span>
                       <span class="tval xfade">
                         <span class:is-on={tr.full}><span class="fulltag">{t.trunk_full}</span></span>
                         <span class:is-on={!tr.full}><SubtleNumber value={tr.used || 0} format={amount} /><span class="of">/ {amount(tr.capacity || 0)}</span></span>
@@ -179,7 +179,7 @@
                   </div>
                   <div class="tbody xfade">
                     <span class="tbar" class:is-on={on}><Bar value={tr.used || 0} max={tr.capacity || 1} {tone} /></span>
-                    <span class="small" class:is-on={!on}>{tr.state === "none" ? t.trunk_none : t.trunk_off}</span>
+                    <span class="small" class:is-on={!on}>{tr.state === "wrong" ? t["trunk_" + tr.why] || t.trunk_wrong : tr.state === "none" ? t.trunk_none : t.trunk_off}</span>
                   </div>
                 </div>
               {/if}
@@ -384,7 +384,8 @@
     transition: color var(--dur) var(--ease);
   }
   [data-state="off"] .ticon,
-  [data-state="none"] .ticon {
+  [data-state="none"] .ticon,
+  [data-state="wrong"] .ticon {
     color: var(--muted);
   }
   .full .ticon {

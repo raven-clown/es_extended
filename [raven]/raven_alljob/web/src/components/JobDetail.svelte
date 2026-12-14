@@ -6,8 +6,23 @@
   import { app } from "../lib/state.svelte.js";
   import { tpl, num, seconds, perkLadder, needText, needIcon } from "../lib/format.js";
   import { EASE, reduced } from "../lib/motion.js";
+  import { fetchNui, inGame } from "../lib/nui.js";
 
   let { job, current = false, levels = true, trunkOn = true, onwaypoint } = $props();
+  let picks = $state({});
+  let busy = $state(false);
+  let garageMode = $derived(trunkOn && job.trunk && (job.trunkMode === "garage" || job.trunkMode === "both"));
+  let carView = $derived(picks[job.id] || { cars: job.cars || [], picked: job.picked || null });
+
+  async function pick(plate) {
+    if (busy) return;
+    const id = job.id;
+    const next = carView.picked === plate ? null : plate;
+    busy = true;
+    const res = inGame ? await fetchNui("pick", { id, plate: next }) : { cars: carView.cars, picked: next };
+    busy = false;
+    if (res && Array.isArray(res.cars)) picks[id] = { cars: res.cars, picked: res.picked ?? null };
+  }
   let t = $derived(app.t);
   let ladder = $derived(perkLadder(t, job.ladder, job.spots));
   let nextLevel = $derived(ladder.find((r) => r.level > job.level)?.level);
@@ -77,6 +92,32 @@
       </div>
     </div>
   </div>
+
+  {#if garageMode}
+    <div class="block">
+      <span class="head">{t.car_head}</span>
+      <span class="small">{t.car_hint}</span>
+      {#if carView.cars.length === 0}
+        <div class="car none"><span class="small">{t.car_none}</span></div>
+      {:else}
+        {#each carView.cars as car (car.plate)}
+          {@const on = carView.picked === car.plate}
+          <button type="button" class="car" class:on disabled={busy} onclick={() => pick(car.plate)}>
+            <span class="c-ic"><Icon name="truck" size={14} /></span>
+            <span class="s-txt">
+              <span class="v">{car.label || car.plate}</span>
+              <span class="k">{car.plate}{#if car.garage} · {car.garage}{/if}</span>
+            </span>
+            <span class="c-cap">{num(car.used)}<span class="of">/ {num(car.capacity)}</span></span>
+            <span class="c-act xfade">
+              <span class:is-on={on}><Icon name="check" size={13} />{t.car_using}</span>
+              <span class:is-on={!on}>{t.car_use}</span>
+            </span>
+          </button>
+        {/each}
+      {/if}
+    </div>
+  {/if}
 
   {#if job.locked}
     <div class="block">
@@ -310,6 +351,77 @@
   }
   .right {
     margin-left: auto;
+  }
+  .car {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    gap: calc(10 * var(--u));
+    padding: calc(8 * var(--u)) calc(10 * var(--u));
+    border-radius: calc(10 * var(--u));
+    background: var(--glass-card);
+    box-shadow: var(--hi), inset 0 0 0 calc(1 * var(--u)) var(--line);
+    text-align: left;
+    transition:
+      box-shadow var(--dur) var(--ease),
+      background-color var(--dur-fast) var(--ease);
+  }
+  .car:not(.none):hover {
+    background: rgba(255, 255, 255, 0.05);
+  }
+  .car.on {
+    box-shadow: var(--hi), inset 0 0 0 calc(1 * var(--u)) var(--accent-line);
+  }
+  .car:disabled {
+    cursor: default;
+  }
+  .c-ic {
+    flex: none;
+    width: calc(28 * var(--u));
+    height: calc(28 * var(--u));
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: calc(8 * var(--u));
+    background: var(--surface-2);
+    color: var(--muted);
+    transition:
+      background-color var(--dur) var(--ease),
+      color var(--dur) var(--ease);
+  }
+  .on .c-ic {
+    background: var(--accent-soft);
+    color: var(--accent);
+  }
+  .car .s-txt {
+    flex: 1;
+  }
+  .c-cap {
+    display: inline-flex;
+    align-items: baseline;
+    gap: calc(3 * var(--u));
+    font-family: var(--font-head);
+    font-size: calc(12 * var(--u));
+    font-weight: 600;
+    color: var(--text-2);
+    font-variant-numeric: tabular-nums;
+  }
+  .c-act {
+    flex: none;
+    min-width: calc(58 * var(--u));
+    justify-items: end;
+    font-family: var(--font-head);
+    font-size: calc(11 * var(--u));
+    font-weight: 600;
+    color: var(--muted);
+  }
+  .c-act > span {
+    display: inline-flex;
+    align-items: center;
+    gap: calc(4 * var(--u));
+  }
+  .on .c-act {
+    color: var(--accent);
   }
   .rung {
     display: flex;

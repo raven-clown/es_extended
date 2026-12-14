@@ -96,10 +96,26 @@ Config.Boosters = {
 --@ straight into the trunk of an owned vehicle parked within radius metres, and what does not fit
 --@ goes to the player. Needs raven_trunk. enabled = false turns trunk delivery off: everything goes
 --@ to the player and the HUD hides the trunk section. A job can turn it off alone with trunk = false
+--@ mode, which vehicle takes the items:
+--@   "nearby"  an owned vehicle parked within radius metres
+--@   "garage"  an owned vehicle parked in a garage, picked by the player in the job board (/jobs).
+--@             It does not need to be anywhere near: the items wait in its trunk until it comes out
+--@   "both"    the nearby vehicle when there is one, otherwise the one picked in the garage
+--@   false     no trunk, everything goes to the player
+--@ rules: which vehicles count, for every job. Each key is a function in
+--@ config/functions/config.vehicles.server.lua, where you can edit them or add your own:
+--@   rules = { boat = true }                    only boats
+--@   rules = { bike = true }                    only motorbikes
+--@   rules = { models = { "rebel" } }           only these models
+--@   rules = { block = { "adder" } }            every model but these
+--@   rules = { vip = true, level = 5 }          VIP card holders from job level 5
+--@ A job can set its own mode and rules with trunk = { mode = "garage", rules = { ... } } (config.jobs.lua)
 Config.Trunk = {
     enabled = true,
     radius = 40.0,
     candidates = 4,
+    mode = "nearby",
+    rules = {},
 }
 
 --@ How often changed XP is written to the database (ms)

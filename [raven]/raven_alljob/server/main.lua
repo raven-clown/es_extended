@@ -116,7 +116,7 @@ for i = 1, #Config.Jobs do
     if job.vip or (type(job.needs) == "table" and #job.needs > 0) or (LEVELS and type(job.requires) == "table" and next(job.requires)) then
         USES.locks = true
     end
-    if TRUNK and job.trunk ~= false then
+    if TRUNK and Trunk.setup(job) then
         USES.trunk = true
     end
 end
@@ -139,27 +139,56 @@ local function stateOf(src)
     return s
 end
 
+local function vehicleCtx(xPlayer, job, vip, level)
+    return { xPlayer = xPlayer, job = job.id, vip = vip, level = level }
+end
+
 local function trunkStatus(src, xPlayer, s, job, vip, level)
+    s.trunkVehicle = nil
     if not Trunk.available(job) then
         return { state = "off" }
     end
-    local v = s.vehicle
-    if v and not Trunk.near(src, v) then
-        s.vehicle, v = nil, nil
-    end
-    local info = { vip = vip, level = level, plate = v and v.plate, model = v and v.model }
+    local v, why = Trunk.current(src, xPlayer, job, s, vehicleCtx(xPlayer, job, vip, level))
+    local info = { vip = vip, level = level, plate = v and v.plate, model = v and v.model, where = v and v.where }
     if not Logic.canTrunk(Config.Hooks.CanUseTrunk, xPlayer, job.id, info) then
         return { state = "off" }
     end
     if not v or not Trunk.link(src, v) then
-        return { state = "none" }
+        if s.linked then
+            Trunk.unlink(src, s.linked)
+            s.linked = nil
+        end
+        return why and { state = "wrong", why = tostring(why) } or { state = "none" }
     end
     s.linked = v.plate
     local usage = Trunk.usage(v)
     if not usage or (usage.capacity or 0) <= 0 then
         return { state = "none" }
     end
-    return Logic.trunkStatus("linked", usage, v.plate), usage
+    s.trunkVehicle = v
+    local status = Logic.trunkStatus("linked", usage, v.plate)
+    status.where = v.where
+    return status, usage
+end
+
+local function garageCars(xPlayer, job, owned, ctx)
+    local cars = Trunk.garageCars(job, owned, ctx)
+    local usage = Trunk.usageMany(cars)
+    local out = {}
+    for i = 1, #cars do
+        local v = cars[i]
+        local u = usage[v.plate]
+        out[i] = {
+            plate = v.plate,
+            name = v.name,
+            model = v.model,
+            garage = v.garage,
+            used = u and u.used or 0,
+            capacity = u and u.capacity or 0,
+            mode = u and u.mode or "count",
+        }
+    end
+    return out
 end
 
 local function endSession(src, reason)
@@ -176,7 +205,7 @@ local function endSession(src, reason)
             trackLabel(jobs[s.job].track), stats.from, stats.to, reason and (" (" .. reason .. ")") or ""), src)
     end
     Trunk.unlink(src, s.linked)
-    s.job, s.stats, s.linked, s.vehicle = nil, nil, nil, nil
+    s.job, s.stats, s.linked, s.vehicle, s.vehicleWhy, s.trunkVehicle = nil, nil, nil, nil, nil, nil
 end
 
 local function inArea(src, job)
@@ -224,6 +253,7 @@ local function boardRow(job, data, ctx)
         reasons = reasonsFor(reasons),
         vip = job.vip == true,
         trunk = Trunk.available(job),
+        trunkMode = Trunk.available(job) and Trunk.setup(job).mode or nil,
         secret = job.secret == true,
         duration = durationOf(job, p.level),
         perks = perksOf(job, p.level),
@@ -246,6 +276,16 @@ ESX.RegisterServerCallback("raven_alljob:board", function(src, cb)
     local rows = {}
     for i = 1, #Config.Jobs do
         rows[#rows + 1] = boardRow(Config.Jobs[i], data, ctx)
+    end
+    local owned
+    for i = 1, #rows do
+        local r = rows[i]
+        local job = jobs[r.id]
+        if r.trunk and Trunk.setup(job).garage then
+            owned = owned or Trunk.owned(xPlayer.identifier)
+            r.cars = garageCars(xPlayer, job, owned, vehicleCtx(xPlayer, job, vip, r.level))
+            r.picked = Trunk.picked(xPlayer.identifier, job.id)
+        end
     end
     local s = players[src]
     cb({
@@ -313,7 +353,8 @@ ESX.RegisterServerCallback("raven_alljob:enter", function(src, cb, id)
         points = pointsFor(s, job, p.level),
         trunk = (trunkStatus(src, xPlayer, s, job, vip, p.level)),
         levels = LEVELS,
-        trunkOn = TRUNK and job.trunk ~= false,
+        trunkOn = TRUNK and Trunk.setup(job) ~= nil,
+        nearby = TRUNK and (Trunk.setup(job) or {}).nearby == true,
     })
 end)
 
@@ -332,15 +373,54 @@ RegisterNetEvent("raven_alljob:vehicle", function(netIds)
     if not job or not xPlayer or xPlayer.identifier ~= s.identifier then
         return
     end
-    local v = Trunk.available(job) and Trunk.pick(src, xPlayer.identifier, netIds) or nil
-    if s.linked and (not v or v.plate ~= s.linked) then
-        Trunk.unlink(src, s.linked)
-        s.linked = nil
+    local row = Store.row(xPlayer.identifier, job.track)
+    local level = (levelOf(row and row.xp or 0))
+    local vip = hasVip(xPlayer)
+    local v, why
+    if Trunk.available(job) then
+        v, why = Trunk.pick(src, xPlayer, job, netIds, vehicleCtx(xPlayer, job, vip, level))
     end
-    s.vehicle = v
+    s.vehicle, s.vehicleWhy = v, not v and why or nil
+    TriggerClientEvent("raven_alljob:trunk", src, (trunkStatus(src, xPlayer, s, job, vip, level)))
+end)
+
+local function sendTrunk(src, xPlayer, s, job)
     local row = Store.row(xPlayer.identifier, job.track)
     local level = (levelOf(row and row.xp or 0))
     TriggerClientEvent("raven_alljob:trunk", src, (trunkStatus(src, xPlayer, s, job, hasVip(xPlayer), level)))
+end
+
+ESX.RegisterServerCallback("raven_alljob:pick", function(src, cb, id, plate)
+    local job = type(id) == "string" and jobs[id]
+    if not job or Logic.limited(recent, "k" .. src, GetGameTimer(), 500) then
+        return cb(nil)
+    end
+    local setup = Trunk.setup(job)
+    local xPlayer = ESX.GetPlayerFromId(src, FIELDS)
+    local data = xPlayer and Store.get(xPlayer.identifier)
+    if not setup or not setup.garage or not Trunk.running() or not data then
+        return cb(nil)
+    end
+    local p = progress(data[job.track])
+    local cars = garageCars(xPlayer, job, Trunk.owned(xPlayer.identifier), vehicleCtx(xPlayer, job, hasVip(xPlayer), p.level))
+    local picked = nil
+    plate = Trunk.normalize(plate)
+    if plate then
+        for i = 1, #cars do
+            if cars[i].plate == plate then
+                picked = plate
+            end
+        end
+        if not picked then
+            return cb({ cars = cars, picked = Trunk.picked(xPlayer.identifier, job.id), err = true })
+        end
+    end
+    Trunk.setPick(xPlayer.identifier, job.id, picked)
+    local s = players[src]
+    if s and s.job == job.id then
+        sendTrunk(src, xPlayer, s, job)
+    end
+    cb({ cars = cars, picked = picked })
 end)
 
 ESX.RegisterServerCallback("raven_alljob:start", function(src, cb, id, index)
@@ -493,9 +573,11 @@ ESX.RegisterServerCallback("raven_alljob:finish", function(src, cb, token)
     end
     pcall(Config.Hooks.OnGather, src, p.job, given, gained, after)
 
-    if status.state == "linked" and s.vehicle then
-        local fresh = Trunk.usage(s.vehicle)
-        status = fresh and Logic.trunkStatus("linked", fresh, s.vehicle.plate) or { state = "none" }
+    local tv = s.trunkVehicle
+    if status.state == "linked" and tv then
+        local fresh = Trunk.usage(tv)
+        status = fresh and Logic.trunkStatus("linked", fresh, tv.plate) or { state = "none" }
+        status.where = tv.where
     end
 
     local labels = {}
@@ -524,10 +606,11 @@ local function forget(src)
     local s = players[src]
     if s and s.identifier then
         Store.forget(s.identifier)
+        Trunk.dropPicks(s.identifier)
     end
     players[src] = nil
     pending[src] = nil
-    for _, key in ipairs({ "b", "e", "v", "s" }) do
+    for _, key in ipairs({ "b", "e", "v", "s", "k" }) do
         recent[key .. src] = nil
     end
 end

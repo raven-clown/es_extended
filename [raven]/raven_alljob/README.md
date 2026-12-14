@@ -100,7 +100,45 @@ The player must hold every listed item to work the job. Missing ones show on the
 
 ### Trunk delivery
 
-When a player works a job the client sends the few closest networked vehicles (the one they last drove first). The server takes the first one the player owns, within `Config.Trunk.radius` metres and in the same routing bucket, and links it with raven_trunk's `link` export. Every gather then asks `Config.Hooks.CanUseTrunk(xPlayer, job, info)`:
+`Config.Trunk.mode` picks which vehicle takes the items:
+
+| Mode | Vehicle |
+| --- | --- |
+| `"nearby"` | an owned vehicle parked within `Config.Trunk.radius` metres, in the same routing bucket. The client sends the few closest networked vehicles (the one last driven first) and the server takes the first that passes the rules |
+| `"garage"` | an owned vehicle parked in a garage, picked by the player under "Delivery vehicle" in the job board. It can be anywhere: the items wait in its trunk until it comes out. Taking it out stops the delivery |
+| `"both"` | the nearby vehicle when one passes the rules, otherwise the one picked in the garage |
+| `false` | no trunk |
+
+Rules narrow down which vehicles count. Each rule is a function in `config/functions/config.vehicles.server.lua`, turned on by its name in `Config.Trunk.rules` (every job) or in a job's own `trunk` table:
+
+```lua
+Config.Trunk = { mode = "nearby", rules = { block = { "adder" } } }
+
+-- config.jobs.lua
+trunk = { mode = "garage", rules = { boat = true, garages = { "pier" } } },   -- boats parked at the pier
+trunk = { mode = "both", rules = { bike = true, level = 10 } },                -- motorbikes from level 10
+trunk = { rules = { models = { "rebel", "bison" }, block = false } },          -- these models, drop the global block
+```
+
+| Rule | Passes when |
+| --- | --- |
+| `car`, `bike`, `boat`, `air` | the vehicle is a car, a motorbike or bicycle, a boat, a helicopter or plane |
+| `types = { ... }` | its type is in the list (`automobile`, `bike`, `boat`, `heli`, `plane`, ...) |
+| `models = { ... }` | its model is in the list |
+| `block = { ... }` | its model is not in the list |
+| `garages = { ... }` | it came out of, or is parked in, one of these garages |
+| `from_garage = true` | a nearby vehicle was taken out of a garage, not spawned some other way |
+| `vip = true` | the player holds the VIP card |
+| `level = n` | the player's job level is n or more |
+| `no_rental = true` | it is not rented |
+| `plate = "JOB"` | its plate starts with this text |
+| `item = "name"` | the player holds this item |
+
+Every rule that is on must pass, and `rule = false` in a job turns off one set in `Config.Trunk.rules`. Add your own by writing `Config.VehicleRules.name = function(vehicle, value, ctx)` in the same file and using `name` in `rules`. A rule returns true to pass, or false and a reason. The HUD shows the locale text `trunk_<reason>`, and the rule name is the reason when none is given. `vehicle` is `{ plate, model, type, garage, stored, renter, where }`, where `where` is `"nearby"` or `"garage"`. `ctx` is `{ xPlayer, job, vip, level }`.
+
+Garage data comes from `Config.Hooks.GarageOf(plate)` and `Config.Hooks.VehiclesOf(identifier)`, which read raven_garage by default. Point them at another garage script to use that instead. raven_garage does not keep a parked vehicle's type, so for a parked vehicle the type comes from the garage kind (car, boat, aircraft, heli). Motorbikes are told apart once the server has seen that model spawned. A player's pick is kept per job in the resource KVP, so it survives restarts.
+
+Every gather then asks `Config.Hooks.CanUseTrunk(xPlayer, job, info)`:
 
 ```lua
 Config.Hooks.CanUseTrunk = function(xPlayer, job, info)
@@ -113,7 +151,9 @@ Return true and the items go into the trunk through raven_trunk's `store` export
 The HUD shows the trunk as:
 
 - a gauge with used and total space, amber from 85% and FULL when nothing fits
+- the plate, with "In garage" when the items go to a parked vehicle
 - "Park your vehicle nearby" when the player may use a trunk but no owned vehicle is close
+- why no vehicle counts: a rule that failed ("Use a boat"), no vehicle picked for a garage job, or the picked vehicle is out of the garage
 - "Goes to your inventory" when the hook says no, the job has `trunk = false` or raven_trunk is not running
 
 ## Exports
