@@ -1,0 +1,593 @@
+local ESX = exports.es_extended:getSharedObject()
+local Logic, Points, Items, Store, Trunk = AllJobLogic, AllJobPoints, AllJobItems, AllJobStore, AllJobTrunk
+
+local REACH <const> = (tonumber(Config.Reach) or 2.0) + (tonumber(Config.Slack) or 1.5)
+local SLACK <const> = tonumber(Config.Slack) or 1.5
+local HEIGHT <const> = tonumber(Config.Height) or 25.0
+local GRACE <const> = tonumber(Config.Grace) or 300
+local LATE <const> = tonumber(Config.Late) or 8000
+local GAP <const> = tonumber(Config.Gap) or 300
+local FIELDS <const> = { "source", "identifier", "getName", "getInventoryItem", "addInventoryItem", "getWeight", "getMaxWeight", "job" }
+
+local jobs = {}
+local tracks = {}
+for i = 1, #Config.Jobs do
+    local job = Config.Jobs[i]
+    job.order = i
+    job.track = Logic.trackOf(job)
+    job.points = Points.build(job, Config.Spots, Config.PointMargin)
+    jobs[job.id] = job
+    local t = tracks[job.track]
+    if not t then
+        local def = Config.Tracks and Config.Tracks[job.track] or {}
+        t = { id = job.track, label = def.label or job.label, perks = def.perks, jobs = {} }
+        tracks[job.track] = t
+    end
+    t.jobs[#t.jobs + 1] = job.id
+end
+
+local players = {}
+local pending = {}
+local recent = {}
+local seq = 0
+
+local function log(title, message, src)
+    local category = Config.LogCategory
+    if type(category) ~= "string" or category == "" then
+        return
+    end
+    if GetResourceState("raven_logs") == "started" then
+        local ok = pcall(function()
+            exports.raven_logs:log({ category = category, event = "alljob:" .. title:lower():gsub("%s+", "_"), title = title, message = message, actor = src })
+        end)
+        if ok then
+            return
+        end
+    end
+    pcall(ESX.DiscordLog, category, title, "default", message, src)
+end
+
+local function levelOf(xp)
+    return Logic.levelOf(xp, Config.Levels)
+end
+
+local function ladderOf(job)
+    return job.perks or tracks[job.track].perks or Config.Perks
+end
+
+local function perksOf(job, level)
+    return Logic.perks(ladderOf(job), level)
+end
+
+local function levels(data)
+    local out = {}
+    for id in pairs(tracks) do
+        local row = data[id]
+        out[id] = (levelOf(row and row.xp or 0))
+    end
+    return out
+end
+
+local function hasVip(xPlayer)
+    local ok, vip = pcall(Config.Hooks.HasVip, xPlayer)
+    return ok and vip == true
+end
+
+local function trackLabel(id)
+    local t = tracks[id]
+    return t and t.label or id
+end
+
+local function reasonsFor(reasons)
+    for i = 1, #reasons do
+        local r = reasons[i]
+        if r.kind == "level" then
+            r.label = trackLabel(r.job)
+        end
+    end
+    return reasons
+end
+
+local function progress(row)
+    local level, into, need = levelOf(row and row.xp or 0)
+    return { level = level, into = into, need = need, max = need == 0, gathered = row and row.gathered or 0 }
+end
+
+local function durationOf(job, level)
+    return Logic.duration(job.duration, perksOf(job, level), Config.MinDuration)
+end
+
+local function stateOf(src)
+    local s = players[src]
+    if not s then
+        s = { cool = {} }
+        players[src] = s
+    end
+    return s
+end
+
+local function trunkStatus(src, xPlayer, s, job, vip, level)
+    if not Trunk.available(job) then
+        return { state = "off" }
+    end
+    local v = s.vehicle
+    if v and not Trunk.near(src, v) then
+        s.vehicle, v = nil, nil
+    end
+    local info = { vip = vip, level = level, plate = v and v.plate, model = v and v.model }
+    if not Logic.canTrunk(Config.Hooks.CanUseTrunk, xPlayer, job.id, info) then
+        return { state = "off" }
+    end
+    if not v or not Trunk.link(src, v) then
+        return { state = "none" }
+    end
+    s.linked = v.plate
+    local usage = Trunk.usage(v)
+    if not usage or (usage.capacity or 0) <= 0 then
+        return { state = "none" }
+    end
+    return Logic.trunkStatus("linked", usage, v.plate), usage
+end
+
+local function endSession(src, reason)
+    local s = players[src]
+    if not s or not s.job then
+        return
+    end
+    pending[src] = nil
+    local stats = s.stats
+    if stats and stats.count > 0 then
+        local minutes = math.floor((GetGameTimer() - stats.since) / 60000)
+        log("Gathered", ("%s [%d] gathered %dx %s (%d into a trunk) and %d XP at %s in %d min, %s level %d to %d%s"):format(
+            stats.name, src, stats.items, stats.item, stats.trunk, stats.xp, jobs[s.job].label, minutes,
+            trackLabel(jobs[s.job].track), stats.from, stats.to, reason and (" (" .. reason .. ")") or ""), src)
+    end
+    Trunk.unlink(src, s.linked)
+    s.job, s.stats, s.linked, s.vehicle = nil, nil, nil, nil
+end
+
+local function inArea(src, job)
+    local ped = GetPlayerPed(src)
+    if ped == 0 then
+        return false
+    end
+    local pos = GetEntityCoords(ped)
+    return Logic.within2d(pos, job.coords, job.radius + SLACK) and math.abs(pos.z - job.coords.z) <= HEIGHT, pos, ped
+end
+
+local function suspicious(src, what)
+    log("Suspicious", ("%s [%d] %s"):format(GetPlayerName(src) or "?", src, what), src)
+end
+
+local function boardRow(job, data, vip, lv)
+    local open, reasons = Logic.gate(job, { vip = vip, levels = lv })
+    if not open and job.secret then
+        return nil
+    end
+    local p = progress(data[job.track])
+    local ladder = {}
+    local source = ladderOf(job)
+    for i = 1, #source do
+        ladder[i] = source[i]
+    end
+    local spots = Points.spots(job, Config.Spots)
+    return {
+        id = job.id,
+        label = job.label,
+        icon = job.icon,
+        track = job.track,
+        trackLabel = trackLabel(job.track),
+        shared = #tracks[job.track].jobs > 1,
+        item = job.item,
+        itemLabel = Items.label(job.item),
+        bonus = job.bonus and #job.bonus > 0 and job.bonus[1].item or nil,
+        bonusLabel = job.bonus and #job.bonus > 0 and Items.label(job.bonus[1].item) or nil,
+        level = p.level,
+        into = p.into,
+        need = p.need,
+        max = p.max,
+        gathered = p.gathered,
+        locked = not open,
+        reasons = reasonsFor(reasons),
+        vip = job.vip == true,
+        trunk = Trunk.available(job),
+        secret = job.secret == true,
+        duration = durationOf(job, p.level),
+        perks = perksOf(job, p.level),
+        ladder = ladder,
+        spots = spots,
+    }
+end
+
+ESX.RegisterServerCallback("raven_alljob:board", function(src, cb)
+    if Logic.limited(recent, "b" .. src, GetGameTimer(), 800) then
+        return cb(nil)
+    end
+    local xPlayer = ESX.GetPlayerFromId(src, FIELDS)
+    local data = xPlayer and Store.get(xPlayer.identifier)
+    if not data then
+        return cb(nil)
+    end
+    local vip = hasVip(xPlayer)
+    local lv = levels(data)
+    local rows = {}
+    for i = 1, #Config.Jobs do
+        rows[#rows + 1] = boardRow(Config.Jobs[i], data, vip, lv)
+    end
+    local s = players[src]
+    cb({ jobs = rows, vip = vip, maxLevel = Config.Levels.max, current = s and s.job or nil })
+end)
+
+local function pointsFor(s, job, level, from)
+    local now = GetGameTimer()
+    local out = {}
+    for i = 1, #job.points do
+        local pt = job.points[i]
+        if Logic.unlockedPoint(pt, level) and (not from or pt.level > from) then
+            local at = s.cool[job.id][i]
+            out[#out + 1] = { i, at and math.max(0, at - now) or 0 }
+        end
+    end
+    return out
+end
+
+ESX.RegisterServerCallback("raven_alljob:enter", function(src, cb, id)
+    local job = type(id) == "string" and jobs[id]
+    if not job or Logic.limited(recent, "e" .. src, GetGameTimer(), 1000) or not inArea(src, job) then
+        return cb(nil)
+    end
+    local xPlayer = ESX.GetPlayerFromId(src, FIELDS)
+    local data = xPlayer and Store.get(xPlayer.identifier)
+    if not data then
+        return cb(nil)
+    end
+    local s = stateOf(src)
+    if s.job and s.job ~= id then
+        endSession(src, "moved")
+    end
+    local vip = hasVip(xPlayer)
+    local open, reasons = Logic.gate(job, { vip = vip, levels = levels(data) })
+    if not open then
+        s.job = nil
+        return cb({ locked = true, reasons = reasonsFor(reasons), label = job.label })
+    end
+    local row = Store.row(xPlayer.identifier, job.track)
+    local p = progress(row)
+    if s.job ~= id then
+        s.job = id
+        s.identifier = xPlayer.identifier
+        s.stats = { name = xPlayer.getName(), item = job.item, count = 0, items = 0, trunk = 0, xp = 0, from = p.level, to = p.level, since = GetGameTimer() }
+    end
+    s.cool[id] = s.cool[id] or {}
+    cb({
+        id = id,
+        label = job.label,
+        trackLabel = trackLabel(job.track),
+        item = job.item,
+        itemLabel = Items.label(job.item),
+        progress = p,
+        perks = perksOf(job, p.level),
+        duration = durationOf(job, p.level),
+        points = pointsFor(s, job, p.level),
+        trunk = (trunkStatus(src, xPlayer, s, job, vip, p.level)),
+    })
+end)
+
+RegisterNetEvent("raven_alljob:leave", function()
+    endSession(source)
+end)
+
+RegisterNetEvent("raven_alljob:vehicle", function(netIds)
+    local src = source
+    local s = players[src]
+    if not s or not s.job or Logic.limited(recent, "v" .. src, GetGameTimer(), 1500) then
+        return
+    end
+    local job = jobs[s.job]
+    local xPlayer = ESX.GetPlayerFromId(src, FIELDS)
+    if not job or not xPlayer or xPlayer.identifier ~= s.identifier then
+        return
+    end
+    local v = Trunk.available(job) and Trunk.pick(src, xPlayer.identifier, netIds) or nil
+    if s.linked and (not v or v.plate ~= s.linked) then
+        Trunk.unlink(src, s.linked)
+        s.linked = nil
+    end
+    s.vehicle = v
+    local row = Store.row(xPlayer.identifier, job.track)
+    local level = (levelOf(row and row.xp or 0))
+    TriggerClientEvent("raven_alljob:trunk", src, (trunkStatus(src, xPlayer, s, job, hasVip(xPlayer), level)))
+end)
+
+ESX.RegisterServerCallback("raven_alljob:start", function(src, cb, id, index)
+    local now = GetGameTimer()
+    local s = players[src]
+    index = math.tointeger(index)
+    local job = type(id) == "string" and jobs[id]
+    if not s or not job or s.job ~= id or not index then
+        return cb({ err = "failed" })
+    end
+    if Logic.limited(recent, "s" .. src, now, GAP) then
+        return cb({ err = "slow" })
+    end
+    local point = job.points[index]
+    local row = Store.row(s.identifier, job.track)
+    if not point or not row then
+        return cb({ err = "failed" })
+    end
+    local level = (levelOf(row.xp))
+    if not Logic.unlockedPoint(point, level) then
+        suspicious(src, ("asked for locked point %d at %s"):format(index, job.label))
+        return cb({ err = "failed" })
+    end
+    if not Logic.ready(s.cool[id], index, now) then
+        return cb({ err = "growing" })
+    end
+    local inside, pos, ped = inArea(src, job)
+    if not inside then
+        return cb({ err = "far" })
+    end
+    if GetVehiclePedIsIn(ped, false) ~= 0 or GetEntityHealth(ped) <= (Config.DeadHealth or 0) then
+        return cb({ err = "failed" })
+    end
+    if not Logic.within2d(pos, point, REACH) then
+        suspicious(src, ("started point %d at %s from %.1f m"):format(index, job.label, math.sqrt((pos.x - point.x) ^ 2 + (pos.y - point.y) ^ 2)))
+        return cb({ err = "far" })
+    end
+    seq = seq + 1
+    local duration = durationOf(job, level)
+    local p, why = Logic.begin(pending, src, { token = seq, job = id, point = index, duration = duration }, now, LATE)
+    if not p then
+        return cb({ err = why })
+    end
+    cb({ ok = true, token = p.token, duration = duration })
+end)
+
+RegisterNetEvent("raven_alljob:cancel", function(token)
+    local src = source
+    local p = pending[src]
+    if p and p.token == token then
+        pending[src] = nil
+    end
+end)
+
+local function holds(xPlayer)
+    return function(name)
+        local item = xPlayer.getInventoryItem(name)
+        return item ~= nil and (item.count or 0) > 0
+    end
+end
+
+ESX.RegisterServerCallback("raven_alljob:finish", function(src, cb, token)
+    local now = GetGameTimer()
+    local p, why, early = Logic.finish(pending, src, math.tointeger(token), now, GRACE, LATE)
+    local s = players[src]
+    if not p then
+        if why == "early" and early then
+            suspicious(src, ("finished a gather %d ms early"):format(early.duration - (now - early.at)))
+        end
+        return cb({ err = why == "none" and "failed" or why })
+    end
+    local job = jobs[p.job]
+    if not s or s.job ~= p.job or not job then
+        return cb({ err = "failed" })
+    end
+    local point = job.points[p.point]
+    local inside, pos, ped = inArea(src, job)
+    if not inside or not Logic.within2d(pos, point, REACH + 1.0) then
+        return cb({ err = "far" })
+    end
+    if GetVehiclePedIsIn(ped, false) ~= 0 or GetEntityHealth(ped) <= (Config.DeadHealth or 0) then
+        return cb({ err = "failed" })
+    end
+    local xPlayer = ESX.GetPlayerFromId(src, FIELDS)
+    if not xPlayer or xPlayer.identifier ~= s.identifier then
+        return cb({ err = "failed" })
+    end
+    local row = Store.row(xPlayer.identifier, job.track)
+    if not row then
+        return cb({ err = "failed" })
+    end
+    local level = (levelOf(row.xp))
+    local perks = perksOf(job, level)
+    local multiplier = job.boost == false and 1 or Logic.boost(Config.Boosters, holds(xPlayer))
+    local amount = Logic.amount(job, point, perks, multiplier, math.random)
+    local list = { { item = job.item, count = amount } }
+    local extra = Logic.bonus(job.bonus, math.random)
+    for i = 1, #extra do
+        list[#list + 1] = extra[i]
+    end
+
+    local status, usage = trunkStatus(src, xPlayer, s, job, hasVip(xPlayer), level)
+    local plans = Trunk.plan(xPlayer, list, status.state == "linked" and usage or nil, perks)
+    if amount <= 0 or plans[1].trunk + plans[1].player <= 0 then
+        return cb({ err = status.state == "linked" and "full_both" or "full", trunk = status })
+    end
+
+    local given = Trunk.apply(src, xPlayer, plans)
+    local main = given[job.item]
+    local readyAt = Logic.use(s.cool[p.job], p.point, now, job.respawn or Config.Respawn)
+    local xp, before, after, gained = Logic.addXp(row.xp, job.xp or Config.Xp, Config.Levels)
+    row.xp = xp
+    row.gathered = row.gathered + main.trunk + main.player
+    Store.touch(xPlayer.identifier, job.track)
+
+    local stats = s.stats
+    if stats then
+        stats.count = stats.count + 1
+        stats.items = stats.items + main.trunk + main.player
+        stats.trunk = stats.trunk + main.trunk
+        stats.xp = stats.xp + gained
+        stats.to = after
+    end
+    for name, g in pairs(given) do
+        if g.lost > 0 then
+            log("Lost", ("%s [%d] lost %dx %s at %s, no room in the trunk or the inventory"):format(xPlayer.getName(), src, g.lost, name, job.label), src)
+        end
+    end
+    if after > before then
+        log("Level up", ("%s [%d] reached %s level %d"):format(xPlayer.getName(), src, trackLabel(job.track), after), src)
+        pcall(Config.Hooks.OnLevel, src, job.track, after)
+    end
+    pcall(Config.Hooks.OnGather, src, p.job, given, gained, after)
+
+    if status.state == "linked" and s.vehicle then
+        local fresh = Trunk.usage(s.vehicle)
+        status = fresh and Logic.trunkStatus("linked", fresh, s.vehicle.plate) or { state = "none" }
+    end
+
+    local labels = {}
+    for name in pairs(given) do
+        labels[name] = Items.label(name)
+    end
+    cb({
+        ok = true,
+        point = p.point,
+        respawn = readyAt - now,
+        given = given,
+        labels = labels,
+        xp = gained,
+        progress = progress(row),
+        levelUp = after > before,
+        perks = perksOf(job, after),
+        duration = durationOf(job, after),
+        unlocked = after > before and pointsFor(s, job, after, before) or nil,
+        trunk = status,
+    })
+end)
+
+local function forget(src)
+    endSession(src, "left")
+    local s = players[src]
+    if s and s.identifier then
+        Store.forget(s.identifier)
+    end
+    players[src] = nil
+    pending[src] = nil
+    for _, key in ipairs({ "b", "e", "v", "s" }) do
+        recent[key .. src] = nil
+    end
+end
+
+AddEventHandler("playerDropped", function()
+    forget(source)
+end)
+
+AddEventHandler("esx:playerLogout", function(playerId)
+    playerId = tonumber(playerId)
+    if playerId then
+        forget(playerId)
+    end
+end)
+
+AddEventHandler("esx:playerLoaded", function(playerId, xPlayer)
+    local identifier = type(xPlayer) == "table" and xPlayer.identifier
+    if identifier then
+        stateOf(playerId).identifier = identifier
+        Store.get(identifier)
+    end
+end)
+
+AddEventHandler("onResourceStop", function(name)
+    if name ~= GetCurrentResourceName() then
+        return
+    end
+    for src in pairs(players) do
+        endSession(src, "stopped")
+    end
+    Store.flush()
+end)
+
+CreateThread(function()
+    Store.init()
+    local interval = math.max(5000, tonumber(Config.SaveInterval) or 60000)
+    local last = GetGameTimer()
+    while true do
+        Wait(1000)
+        local now = GetGameTimer()
+        for src, p in pairs(pending) do
+            if now - p.at > p.duration + LATE then
+                pending[src] = nil
+            end
+        end
+        if now - last >= interval then
+            last = now
+            Store.flush()
+        end
+    end
+end)
+
+local function trackFor(name)
+    if tracks[name] then
+        return tracks[name]
+    end
+    local job = jobs[name]
+    return job and tracks[job.track] or nil
+end
+
+local function dataOf(playerId)
+    playerId = tonumber(playerId)
+    local s = playerId and players[playerId]
+    local identifier = s and s.identifier
+    if not identifier then
+        local xPlayer = playerId and ESX.GetPlayerFromId(playerId, "identifier")
+        identifier = xPlayer and xPlayer.identifier
+    end
+    return identifier and Store.get(identifier), identifier
+end
+
+exports("getLevel", function(playerId, name)
+    local t = trackFor(name)
+    local data = t and dataOf(playerId)
+    if not data then
+        return nil
+    end
+    return levelOf(data[t.id] and data[t.id].xp or 0)
+end)
+
+exports("getPerks", function(playerId, name)
+    local t = trackFor(name)
+    local data = t and dataOf(playerId)
+    if not data then
+        return nil
+    end
+    local job = jobs[name] or jobs[t.jobs[1]]
+    local level = levelOf(data[t.id] and data[t.id].xp or 0)
+    return perksOf(job, level), level
+end)
+
+exports("getPerk", function(playerId, name, key, fallback)
+    local t = trackFor(name)
+    local data = t and dataOf(playerId)
+    if not data then
+        return fallback
+    end
+    local job = jobs[name] or jobs[t.jobs[1]]
+    local value = perksOf(job, (levelOf(data[t.id] and data[t.id].xp or 0)))[key]
+    if value == nil then
+        return fallback
+    end
+    return value
+end)
+
+exports("addXp", function(playerId, name, amount)
+    local t = trackFor(name)
+    local data, identifier = dataOf(playerId)
+    if not t or not data then
+        return false
+    end
+    local row = Store.row(identifier, t.id)
+    local xp, before, after = Logic.addXp(row.xp, amount, Config.Levels)
+    row.xp = xp
+    Store.touch(identifier, t.id)
+    if after > before then
+        log("Level up", ("%s reached %s level %d through %s"):format(identifier, t.label, after, GetInvokingResource() or "?"), tonumber(playerId))
+        pcall(Config.Hooks.OnLevel, tonumber(playerId), t.id, after)
+    end
+    return true, after
+end)
+
+exports("current", function(playerId)
+    local s = players[tonumber(playerId)]
+    return s and s.job or nil
+end)

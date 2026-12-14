@@ -1,0 +1,100 @@
+:root {
+  --u: calc(1vh / 1080 * 100);
+
+  --scrim: rgba(5, 7, 12, 0.55);
+  --frame: rgba(12, 14, 20, 0.97);
+  --surface-1: #11141c;
+  --surface-2: #171b26;
+  --surface-3: #1f2432;
+  --well: #0c0f16;
+
+  --line: rgba(255, 255, 255, 0.06);
+  --line-strong: rgba(255, 255, 255, 0.11);
+
+  --text: #eceef3;
+  --text-2: #b4b9c6;
+  --muted: #858b9c;
+  --faint: #5a6072;
+
+  --accent: #0aaffb;
+  --accent-rgb: 10, 175, 251;
+  --accent-soft: rgba(10, 175, 251, 0.14);
+  --accent-line: rgba(10, 175, 251, 0.42);
+  --ok: #3ecf8e;
+  --ok-soft: rgba(62, 207, 142, 0.12);
+  --warn: #f5b545;
+  --warn-soft: rgba(245, 181, 69, 0.13);
+  --dead: #ff5d5d;
+  --dead-soft: rgba(255, 93, 93, 0.12);
+
+  --highlight: inset 0 calc(1 * var(--u)) 0 rgba(255, 255, 255, 0.045);
+  --shadow-frame: 0 calc(28 * var(--u)) calc(70 * var(--u)) calc(-24 * var(--u)) rgba(0, 0, 0, 0.75), 0 0 0 calc(1 * var(--u)) var(--line-strong), var(--highlight);
+  --shadow-panel: 0 calc(16 * var(--u)) calc(40 * var(--u)) calc(-20 * var(--u)) rgba(0, 0, 0, 0.6), 0 0 0 calc(1 * var(--u)) var(--line), var(--highlight);
+  --shadow-card: 0 calc(8 * var(--u)) calc(18 * var(--u)) calc(-12 * var(--u)) rgba(0, 0, 0, 0.6), 0 0 0 calc(1 * var(--u)) var(--line), var(--highlight);
+
+  --r-frame: calc(18 * var(--u));
+  --r-panel: calc(14 * var(--u));
+  --r-card: calc(12 * var(--u));
+  --r-control: calc(9 * var(--u));
+  --r-pill: 999px;
+
+  --head: "Bai Jamjuree", "Noto Sans Thai", sans-serif;
+  --body: "Noto Sans Thai", "Bai Jamjuree", sans-serif;
+
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --dur: 250ms;
+  --dur-fast: 150ms;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: transparent;
+  color: var(--text);
+  font-family: var(--body);
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+}
+
+body.dev {
+  background:
+    radial-gradient(1200px 700px at 20% 10%, rgba(64, 98, 140, 0.55), transparent 60%),
+    radial-gradient(900px 600px at 85% 85%, rgba(140, 110, 70, 0.45), transparent 60%),
+    linear-gradient(160deg, #2c3a4a, #4a5a4e 55%, #6b6a55);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+* {
+  scrollbar-width: none;
+}
+
+*::-webkit-scrollbar {
+  display: none;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  border: 0;
+  padding: 0;
+  background: none;
+  cursor: pointer;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0ms !important;
+    animation-duration: 0ms !important;
+  }
+}

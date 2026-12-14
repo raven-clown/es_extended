@@ -1,0 +1,123 @@
+Config = { Trunk = { enabled = true, radius = 40.0, candidates = 4 }, Slack = 1.5, Hooks = {} }
+local Logic = load_module("[raven]/raven_alljob/shared/logic.lua")
+
+local catalog = {
+    work_stone = { label = "Stone", weight = 1, limit = 40 },
+    coin_exp = { label = "Coin", weight = 0, limit = -1 },
+}
+AllJobItems = { info = function(name) return catalog[name] end }
+GetGameTimer = function() return 0 end
+GetResourceState = function() return "started" end
+
+local stored, trunkRoom
+exports = {
+    raven_trunk = {
+        store = function(_, src, name, count)
+            local put = math.min(count, trunkRoom)
+            trunkRoom = trunkRoom - put
+            stored[#stored + 1] = { src, name, put }
+            return put, 0
+        end,
+    },
+}
+
+local Trunk = load_module("[raven]/raven_alljob/server/trunk.lua")
+
+local function player(weight, maxWeight, owned)
+    local p = { inv = {}, w = weight }
+    for k, v in pairs(owned or {}) do
+        p.inv[k] = v
+    end
+    p.getWeight = function() return p.w end
+    p.getMaxWeight = function() return maxWeight end
+    p.getInventoryItem = function(name) return { name = name, count = p.inv[name] or 0 } end
+    p.addInventoryItem = function(name, n)
+        p.inv[name] = (p.inv[name] or 0) + n
+        p.w = p.w + (catalog[name].weight or 0) * n
+    end
+    return p
+end
+
+local perks = Logic.perks(nil, 1)
+
+test("items_go_to_the_trunk_when_it_has_room", function()
+    stored, trunkRoom = {}, 50
+    local xp = player(0, 24)
+    local plans = Trunk.plan(xp, { { item = "work_stone", count = 2 } }, { used = 0, capacity = 50, mode = "count" }, perks)
+    local given = Trunk.apply(7, xp, plans)
+    eq(given.work_stone, { trunk = 2, player = 0, lost = 0 })
+    eq(stored, { { 7, "work_stone", 2 } })
+    eq(xp.inv.work_stone, nil)
+end)
+
+test("a_full_trunk_falls_back_to_the_player_inventory", function()
+    stored, trunkRoom = {}, 0
+    local xp = player(0, 24)
+    local plans = Trunk.plan(xp, { { item = "work_stone", count = 3 } }, { used = 50, capacity = 50, mode = "count" }, perks)
+    local given = Trunk.apply(7, xp, plans)
+    eq(given.work_stone, { trunk = 0, player = 3, lost = 0 })
+    eq(stored, {})
+    eq(xp.inv.work_stone, 3)
+end)
+
+test("a_nearly_full_trunk_splits_with_the_player", function()
+    stored, trunkRoom = {}, 1
+    local xp = player(0, 24)
+    local plans = Trunk.plan(xp, { { item = "work_stone", count = 3 } }, { used = 49, capacity = 50, mode = "count" }, perks)
+    local given = Trunk.apply(7, xp, plans)
+    eq(given.work_stone, { trunk = 1, player = 2, lost = 0 })
+    eq(xp.inv.work_stone, 2)
+end)
+
+test("without_a_trunk_everything_goes_to_the_player", function()
+    stored, trunkRoom = {}, 99
+    local xp = player(0, 24)
+    local given = Trunk.apply(7, xp, Trunk.plan(xp, { { item = "work_stone", count = 2 }, { item = "coin_exp", count = 1 } }, nil, perks))
+    eq(given.work_stone, { trunk = 0, player = 2, lost = 0 })
+    eq(given.coin_exp, { trunk = 0, player = 1, lost = 0 })
+    eq(stored, {})
+end)
+
+test("trunk_and_inventory_full_gives_nothing_for_the_main_item", function()
+    stored, trunkRoom = {}, 0
+    local xp = player(24, 24)
+    local plans = Trunk.plan(xp, { { item = "work_stone", count = 2 } }, { used = 50, capacity = 50, mode = "count" }, perks)
+    eq(plans[1].trunk + plans[1].player, 0)
+    eq(plans[1].lost, 2)
+end)
+
+test("the_limit_perk_lets_the_player_carry_more", function()
+    stored, trunkRoom = {}, 0
+    local xp = player(0, 100, { work_stone = 40 })
+    eq(Trunk.plan(xp, { { item = "work_stone", count = 3 } }, nil, perks)[1].player, 0)
+    local plans = Trunk.plan(xp, { { item = "work_stone", count = 3 } }, nil, Logic.perks({ { level = 1, limit = 5 } }, 1))
+    eq(plans[1].player, 3)
+end)
+
+test("weight_counts_across_items_of_one_gather", function()
+    stored, trunkRoom = {}, 0
+    local xp = player(20, 24)
+    local plans = Trunk.plan(xp, { { item = "work_stone", count = 3 }, { item = "work_stone", count = 3 } }, nil, perks)
+    eq(plans[1].player, 3)
+    eq(plans[2].player, 1)
+end)
+
+test("trunk_room_by_weight_is_tracked_across_items", function()
+    stored, trunkRoom = {}, 99
+    local xp = player(0, 0)
+    local plans = Trunk.plan(xp, { { item = "work_stone", count = 3 }, { item = "work_stone", count = 3 } }, { used = 45, capacity = 50, mode = "weight" }, perks)
+    eq(plans[1].trunk, 3)
+    eq(plans[2].trunk, 2)
+    eq(plans[2].lost, 1)
+end)
+
+test("the_trunk_condition_is_off_when_raven_trunk_is_stopped", function()
+    GetResourceState = function() return "stopped" end
+    eq(Trunk.available({ id = "mine" }), false)
+    GetResourceState = function() return "started" end
+    eq(Trunk.available({ id = "mine" }), true)
+    eq(Trunk.available({ id = "cocaine", trunk = false }), false)
+    Config.Trunk.enabled = false
+    eq(Trunk.available({ id = "mine" }), false)
+    Config.Trunk.enabled = true
+end)

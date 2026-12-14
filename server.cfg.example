@@ -254,6 +254,10 @@ ensure raven_useitems
 ## so the staff panel's World tab drives it.
 ensure raven_weather
 
+## Gathering jobs with levels and trunk delivery (replaces r5x_alljob). Start it after raven_trunk
+## and raven_garage so gathered items can go into the player's parked vehicle.
+ensure raven_alljob
+
 ## Staff panel (F10 or /admin): roles by rank, bans that cover hardware IDs and follow players to new
 ## accounts, player search and profiles. Start it early so the ban check runs before players join.
 ensure raven_admin

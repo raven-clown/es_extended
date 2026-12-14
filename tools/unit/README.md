@@ -4,7 +4,7 @@ Pure Lua logic (no natives, no database) is tested with wasmoon, the same Lua 5.
 
 ```sh
 cd ../loadtest && npm install
-node ../unit/run.js                         # every [core]/*/tests/*_test.lua
+node ../unit/run.js                         # every [core]/*/tests/*_test.lua and [raven]/*/tests/*_test.lua
 node ../unit/run.js "../../[core]/raven_expire/tests/ledger_test.lua"
 ```
 
