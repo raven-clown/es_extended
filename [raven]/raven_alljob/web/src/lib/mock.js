@@ -36,6 +36,7 @@ export const mockLocale = {
   perk_sprint: "Sprint %d%% faster here",
   perk_sell: "Sell price x%s",
   perk_spot: "%d rich spots (+%d)",
+  perk_spot_plain: "%d more spots",
   empty: "No jobs match",
   close: "Esc",
   hint: "Gather",

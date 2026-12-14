@@ -442,6 +442,61 @@ function Logic.storedType(kind, learned)
     return learned or STORED_TYPES[kind] or "automobile"
 end
 
+local function statusMatches(rule, value)
+    if rule.below and value >= rule.below then
+        return false
+    end
+    if rule.above and value <= rule.above then
+        return false
+    end
+    return true
+end
+
+function Logic.statusSpeed(list, values)
+    if type(list) ~= "table" or type(values) ~= "table" then
+        return nil
+    end
+    local speed
+    for name, def in pairs(list) do
+        local value = tonumber(values[name])
+        local effects = type(def) == "table" and def.effects
+        if value and type(effects) == "table" then
+            for i = 1, #effects do
+                local rule = effects[i]
+                local s = tonumber(rule.speed)
+                if s and (not speed or s < speed) and statusMatches(rule, value) then
+                    speed = s
+                end
+            end
+        end
+    end
+    return speed
+end
+
+function Logic.moveRate(move, statusSpeed)
+    move = tonumber(move) or 1.0
+    if statusSpeed then
+        return move * statusSpeed
+    end
+    return move
+end
+
+function Logic.vehicleSend(trunk, ids, lastKey, lastAt, now, every)
+    if type(trunk) == "table" and trunk.final then
+        return nil
+    end
+    local list = ids
+    if type(trunk) == "table" and trunk.state == "off" then
+        list = table.move(ids, 1, #ids, 1, {})
+        table.sort(list)
+    end
+    local key = table.concat(list, ",")
+    if key ~= lastKey or now - lastAt >= every then
+        return key
+    end
+    return nil
+end
+
 function Logic.within2d(a, b, limit)
     local dx, dy = a.x - b.x, a.y - b.y
     return dx * dx + dy * dy <= limit * limit

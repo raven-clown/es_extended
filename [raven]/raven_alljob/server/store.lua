@@ -5,6 +5,8 @@ local ready = false
 local rows = {}
 local dirty = {}
 local loading = {}
+local leaving = {}
+local inflight = {}
 local OFFLINE <const> = type(Config.Levels) == "table" and Config.Levels.enabled == false
 
 Store.offline = OFFLINE
@@ -30,6 +32,7 @@ end
 function Store.get(identifier)
     local hit = rows[identifier]
     if hit then
+        leaving[identifier] = nil
         return hit
     end
     if OFFLINE then
@@ -47,7 +50,8 @@ function Store.get(identifier)
     end
     local data = {}
     local ok, result = pcall(MySQL.query.await, "SELECT `track`, `xp`, `gathered` FROM `raven_alljob` WHERE `identifier` = ?", { identifier })
-    if ok and type(result) == "table" then
+    ok = ok and type(result) == "table"
+    if ok then
         for i = 1, #result do
             local r = result[i]
             data[r.track] = { xp = tonumber(r.xp) or 0, gathered = tonumber(r.gathered) or 0 }
@@ -59,6 +63,7 @@ function Store.get(identifier)
         return nil
     end
     rows[identifier] = rows[identifier] or data
+    leaving[identifier] = nil
     loading[identifier] = nil
     p:resolve(rows[identifier])
     return rows[identifier]
@@ -93,52 +98,128 @@ function Store.touch(identifier, track)
     set[track] = true
 end
 
-local function collect(only)
-    local params, values = {}, {}
+local function evict(identifier)
+    if leaving[identifier] and not dirty[identifier] and not inflight[identifier] then
+        leaving[identifier] = nil
+        rows[identifier] = nil
+    end
+end
+
+local function collect(only, all)
+    local entries = {}
     for identifier, set in pairs(dirty) do
-        if not only or only == identifier then
+        if (not only or only == identifier) and (all or not inflight[identifier]) then
             local data = rows[identifier]
             for track in pairs(set) do
                 local row = data and data[track]
                 if row then
-                    values[#values + 1] = "(?, ?, ?, ?)"
-                    params[#params + 1] = identifier
-                    params[#params + 1] = track
-                    params[#params + 1] = row.xp
-                    params[#params + 1] = row.gathered
+                    entries[#entries + 1] = { identifier = identifier, track = track, xp = row.xp, gathered = row.gathered }
                 end
             end
             dirty[identifier] = nil
         end
     end
-    return values, params
+    return entries
+end
+
+local function settle(part, ok)
+    for i = 1, #part do
+        local e = part[i]
+        local left = inflight[e.identifier] - 1
+        inflight[e.identifier] = left > 0 and left or nil
+        if not ok then
+            Store.touch(e.identifier, e.track)
+        end
+    end
+    for i = 1, #part do
+        evict(part[i].identifier)
+    end
+end
+
+local function upsert(part)
+    local values, params = {}, {}
+    for i = 1, #part do
+        local e = part[i]
+        values[i] = "(?, ?, ?, ?)"
+        params[#params + 1] = e.identifier
+        params[#params + 1] = e.track
+        params[#params + 1] = e.xp
+        params[#params + 1] = e.gathered
+    end
+    local query = "INSERT INTO `raven_alljob` (`identifier`, `track`, `xp`, `gathered`) VALUES "
+        .. table.concat(values, ", ")
+        .. " ON DUPLICATE KEY UPDATE `xp` = VALUES(`xp`), `gathered` = VALUES(`gathered`)"
+    return query, params
+end
+
+local function failed(part, err)
+    print(("^1[raven_alljob] could not save %d rows, they are kept for the next save: %s^7"):format(#part, tostring(err)))
+end
+
+local function write(part)
+    local query, params = upsert(part)
+    local ok, result = pcall(MySQL.query.await, query, params)
+    if ok and result == nil then
+        ok, result = false, "no result"
+    end
+    if not ok then
+        failed(part, result)
+    end
+    settle(part, ok)
+end
+
+local function send(part)
+    local query, params = upsert(part)
+    local ok, err = pcall(MySQL.query, query, params, function(result)
+        if result == nil then
+            failed(part, "no result")
+        end
+        settle(part, result ~= nil)
+    end)
+    if not ok then
+        failed(part, err)
+        settle(part, false)
+    end
 end
 
 local BATCH <const> = 400
 
-function Store.flush(only, sync)
-    local values, params = collect(only)
-    for first = 1, #values, BATCH do
-        local last = math.min(#values, first + BATCH - 1)
+function Store.flush(only, stopping)
+    local entries = collect(only, stopping)
+    for first = 1, #entries, BATCH do
         local part = {}
-        for i = (first - 1) * 4 + 1, last * 4 do
-            part[#part + 1] = params[i]
+        for i = first, math.min(#entries, first + BATCH - 1) do
+            local e = entries[i]
+            part[#part + 1] = e
+            inflight[e.identifier] = (inflight[e.identifier] or 0) + 1
         end
-        local query = "INSERT INTO `raven_alljob` (`identifier`, `track`, `xp`, `gathered`) VALUES "
-            .. table.concat(values, ", ", first, last)
-            .. " ON DUPLICATE KEY UPDATE `xp` = VALUES(`xp`), `gathered` = VALUES(`gathered`)"
-        if sync then
-            MySQL.query.await(query, part)
+        if stopping then
+            send(part)
         else
-            MySQL.query(query, part)
+            CreateThread(function()
+                write(part)
+            end)
         end
     end
-    return #values
+    return #entries
+end
+
+function Store.keep(identifier, data)
+    local live = rows[identifier]
+    if live then
+        return live
+    end
+    rows[identifier] = data
+    leaving[identifier] = true
+    return data
 end
 
 function Store.forget(identifier)
-    Store.flush(identifier)
-    rows[identifier] = nil
+    leaving[identifier] = true
+    if dirty[identifier] then
+        Store.flush(identifier)
+    end
+    evict(identifier)
 end
 
 return Store

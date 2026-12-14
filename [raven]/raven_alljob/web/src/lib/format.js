@@ -76,7 +76,8 @@ export function perkLadder(t, ladder = [], spots = []) {
     }
   }
   for (const spot of spots) {
-    if ((spot.level || 1) > 1 || spot.yield > 0) add(spot.level || 1, tpl(t.perk_spot, spot.count, spot.yield || 0));
+    if (spot.yield > 0) add(spot.level || 1, tpl(t.perk_spot, spot.count, spot.yield));
+    else if ((spot.level || 1) > 1) add(spot.level || 1, tpl(t.perk_spot_plain, spot.count));
   }
   return [...rows.entries()].sort((a, b) => a[0] - b[0]).map(([level, lines]) => ({ level, lines }));
 }

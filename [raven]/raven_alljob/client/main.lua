@@ -17,8 +17,15 @@ for i = 1, #Config.Jobs do
     jobs[job.id] = job
 end
 
+local RETRY <const> = 1500
+local SLOW_RETRY <const> = 10000
+local BOARD_RETRY <const> = 900
+local VEHICLE_REFRESH <const> = 15000
+
 local session
 local inside
+local retryAt = 0
+local statusSpeed
 local busy = false
 local blips = {}
 local tools = {}
@@ -217,12 +224,14 @@ local function enter(job)
     end, job.id)
     local res = Citizen.Await(p)
     if inside ~= job then
-        if res and not res.locked then
+        if res and not res.locked and not res.retry then
             TriggerServerEvent("raven_alljob:leave")
         end
         return
     end
-    if not res then
+    if not res or res.retry then
+        inside = nil
+        retryAt = GetGameTimer() + (res and res.slow and SLOW_RETRY or RETRY)
         return
     end
     if res.locked then
@@ -319,6 +328,13 @@ local function gather(index)
     send("progress", { stop = true, done = out and out.ok })
     busy = false
 
+    if out and out.locked then
+        if session == s then
+            leave()
+            send("locked", { show = true, label = out.label, reasons = out.reasons })
+        end
+        return
+    end
     if not out or not out.ok then
         if out and out.trunk and session == s then
             s.trunk = out.trunk
@@ -391,12 +407,12 @@ CreateThread(function()
             local pos = GetEntityCoords(ped)
             if session.data.perks and session.data.perks.move > 1.0 then
                 sleep = 0
-                SetPedMoveRateOverride(ped, session.data.perks.move)
+                SetPedMoveRateOverride(ped, Logic.moveRate(session.data.perks.move, statusSpeed))
             end
             local far = closestDistance(pos)
             if far < 8.0 then
                 sleep = 0
-                local index = not IsPedInAnyVehicle(ped, false) and nearest(pos)
+                local index = (not IsPedInAnyVehicle(ped, false) and nearest(pos)) or nil
                 if index ~= session.hint then
                     session.hint = index
                     local def = index and session.job.points[index]
@@ -420,6 +436,25 @@ CreateThread(function()
 end)
 
 CreateThread(function()
+    local ok, status = pcall(ESX.GetConfig, "Status")
+    local list = ok and type(status) == "table" and status.Enabled ~= false and status.List
+    if type(list) ~= "table" then
+        return
+    end
+    while true do
+        Wait(1000)
+        if session and session.data.perks and session.data.perks.move > 1.0 then
+            local read, values = pcall(function()
+                return exports.es_extended:getStatuses()
+            end)
+            statusSpeed = read and Logic.statusSpeed(list, values) or nil
+        else
+            statusSpeed = nil
+        end
+    end
+end)
+
+CreateThread(function()
     while true do
         Wait(500)
         if ESX.IsPlayerLoaded() then
@@ -432,7 +467,7 @@ CreateThread(function()
                     break
                 end
             end
-            if found ~= inside then
+            if found ~= inside and not (inside == nil and GetGameTimer() < retryAt) then
                 if inside then
                     leave()
                     send("locked", { show = false })
@@ -447,14 +482,18 @@ CreateThread(function()
 end)
 
 CreateThread(function()
-    local lastSent, lastAt = nil, 0
+    local lastSent, lastAt, lastSession = nil, 0, nil
     while true do
         Wait(3000)
-        if session and session.data.nearby and session.trunk and session.trunk.state ~= "off" then
+        if session ~= lastSession then
+            lastSession, lastSent = session, nil
+        end
+        if session and session.data.nearby and not (session.trunk and session.trunk.final) then
             local ids = vehicles()
-            local key = table.concat(ids, ",")
-            if key ~= lastSent or GetGameTimer() - lastAt > 15000 then
-                lastSent, lastAt = key, GetGameTimer()
+            local now = GetGameTimer()
+            local key = Logic.vehicleSend(session.trunk, ids, lastSent, lastAt, now, VEHICLE_REFRESH)
+            if key then
+                lastSent, lastAt = key, now
                 TriggerServerEvent("raven_alljob:vehicle", ids)
             end
         else
@@ -508,15 +547,19 @@ local function closeBoard()
     send("board", { open = false })
 end
 
-local function openBoard()
-    if boardOpen or not ESX.IsPlayerLoaded() then
-        return
-    end
-    boardOpen = true
-    SetNuiFocus(true, true)
-    send("board", { open = true })
+local boardSeq = 0
+
+local function loadBoard(seq)
     ESX.TriggerServerCallback("raven_alljob:board", function(data)
-        if not boardOpen then
+        if not boardOpen or seq ~= boardSeq then
+            return
+        end
+        if type(data) == "table" and data.limited then
+            SetTimeout(BOARD_RETRY, function()
+                if boardOpen and seq == boardSeq then
+                    loadBoard(seq)
+                end
+            end)
             return
         end
         if not data then
@@ -527,6 +570,17 @@ local function openBoard()
         end
         send("boardData", { data = data })
     end)
+end
+
+local function openBoard()
+    if boardOpen or not ESX.IsPlayerLoaded() then
+        return
+    end
+    boardOpen = true
+    boardSeq = boardSeq + 1
+    SetNuiFocus(true, true)
+    send("board", { open = true })
+    loadBoard(boardSeq)
 end
 
 RegisterCommand(Config.Board.command, openBoard, false)
@@ -590,6 +644,9 @@ end
 RegisterNetEvent("esx:onPlayerLogout", function()
     leave()
     inside = nil
+    retryAt = 0
+    send("locked", { show = false })
+    closeBoard()
 end)
 
 AddEventHandler("onResourceStop", function(name)

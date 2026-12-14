@@ -420,3 +420,44 @@ test("list_has_and_stored_type", function()
     eq(Logic.storedType("car", "bike"), "bike")
     eq(Logic.storedType(nil, nil), "automobile")
 end)
+
+test("status_speed_takes_the_slowest_matching_rule", function()
+    local list = {
+        hunger = { effects = { { below = 20, notify = "x" }, { below = 1, noSprint = true } } },
+        sick = { effects = { { above = 30, speed = 0.85 }, { above = 70, speed = 0.7 } } },
+        cold = { effects = { { below = 10, speed = 0.9 } } },
+    }
+    eq(Logic.statusSpeed(list, { hunger = 50, sick = 0, cold = 50 }), nil)
+    eq(Logic.statusSpeed(list, { hunger = 0, sick = 40, cold = 50 }), 0.85)
+    eq(Logic.statusSpeed(list, { hunger = 0, sick = 80, cold = 5 }), 0.7)
+    eq(Logic.statusSpeed(list, { sick = 30 }), nil)
+    eq(Logic.statusSpeed(nil, { sick = 80 }), nil)
+    eq(Logic.statusSpeed(list, nil), nil)
+end)
+
+test("vehicle_send_skips_a_final_off", function()
+    eq(Logic.vehicleSend({ state = "off", final = true }, { 3, 1 }, nil, 0, 100000, 15000), nil)
+end)
+
+test("vehicle_send_resends_on_change_or_after_the_interval", function()
+    local linked = { state = "linked" }
+    eq(Logic.vehicleSend(linked, { 3, 1 }, nil, 0, 1000, 15000), "3,1")
+    eq(Logic.vehicleSend(linked, { 3, 1 }, "3,1", 1000, 4000, 15000), nil)
+    eq(Logic.vehicleSend(linked, { 1, 3 }, "3,1", 1000, 4000, 15000), "1,3")
+    eq(Logic.vehicleSend(linked, { 3, 1 }, "3,1", 1000, 16000, 15000), "3,1")
+end)
+
+test("vehicle_send_while_off_ignores_a_new_order", function()
+    local off = { state = "off" }
+    eq(Logic.vehicleSend(off, { 3, 1 }, nil, 0, 1000, 15000), "1,3")
+    eq(Logic.vehicleSend(off, { 1, 3 }, "1,3", 1000, 4000, 15000), nil)
+    eq(Logic.vehicleSend(off, { 3, 1, 2 }, "1,3", 1000, 4000, 15000), "1,2,3")
+    eq(Logic.vehicleSend(off, { 3, 1 }, "1,3", 1000, 16000, 15000), "1,3")
+end)
+
+test("move_rate_multiplies_the_perk_with_a_status_slow_down", function()
+    eq(Logic.moveRate(1.1, nil), 1.1)
+    eq(Logic.moveRate(1.1, 0.5), 0.55)
+    eq(Logic.moveRate(nil, 0.7), 0.7)
+    eq(Logic.moveRate(1.0, nil), 1.0)
+end)

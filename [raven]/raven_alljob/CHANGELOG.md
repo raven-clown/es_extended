@@ -16,6 +16,21 @@ All notable changes to raven_alljob. Versions follow [semantic versioning](https
 
 ### Fixed
 - Opening the job board no longer throws a Svelte update loop error
+- Driving or teleporting into a job area no longer leaves the player without a session: the client tries again while it is inside, every 10 seconds while the database is down
+- XP is no longer lost when a save fails: failed rows stay marked for the next save, and a leaving player's rows are kept until they are written. A save or load that gets an empty answer from oxmysql counts as failed, and a newer save of a row waits for the older one to finish so they cannot land out of order
+- Stopping the resource saves every pending row before it stops, in every batch
+- VIP, item and level gates are checked again when a gather finishes, so one VIP card cannot be passed around mid-gather
+- A spot is marked as used before the gather waits on the trunk, so it cannot be gathered twice in that moment
+- A gather that ends while the player drops still saves its XP, logs a level up and runs `OnLevel` and `OnGather`
+- A gather that ends after its session closed no longer leaves the vehicle linked in raven_trunk
+- Rows loaded by the job board or the exports are dropped when the player leaves, also after a live restart. After a character switch the exports read the new character straight away
+- The gather hint no longer shows or sticks while sitting in a vehicle
+- A new session right after the last one sends nearby vehicles again straight away
+- Nearby vehicles are sent even when `CanUseTrunk` needs a plate or a model, so such rules can link a vehicle. While `CanUseTrunk` says no they are sent at most every 15 seconds unless the vehicles around change, and not at all while the trunk is off for the job
+- Reopening the job board quickly no longer closes it on its own
+- The walk speed perk now multiplies with a status slow-down from the core instead of overriding it
+- Logging out hides the locked job card and closes the job board
+- Spots unlocked at a level without extra yield show as "more spots" in the rewards list, not as rich spots
 
 ## [1.1.0] - 2026-12-14
 
