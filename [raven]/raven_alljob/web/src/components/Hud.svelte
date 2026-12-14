@@ -84,7 +84,7 @@
       </div>
       <div class="needs">
         {#each locked.reasons as r}
-          <span class="need"><Icon name={r.kind === "vip" ? "card" : "lock"} size={11} />{needText(t, r)}</span>
+          <span class="need"><Icon name={r.kind === "vip" ? "card" : "lock"} size={11} /><span class="nt">{needText(t, r)}</span></span>
         {/each}
       </div>
       </div>
@@ -454,6 +454,18 @@
     color: var(--warn);
     font-size: calc(10.5 * var(--u));
     font-weight: 500;
+    max-width: 100%;
+    white-space: nowrap;
+  }
+  .nt {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .lv,
+  .tname,
+  .tval {
+    white-space: nowrap;
   }
   .hint {
     position: fixed;

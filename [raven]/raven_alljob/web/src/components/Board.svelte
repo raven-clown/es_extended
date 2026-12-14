@@ -154,8 +154,11 @@
     visibility: hidden;
   }
   .frame {
+    flex-shrink: 0;
     width: calc(1120 * var(--u));
     height: calc(740 * var(--u));
+    max-width: calc(100vw - 32px);
+    max-height: calc(100vh - 32px);
     display: flex;
     flex-direction: column;
     gap: calc(14 * var(--u));

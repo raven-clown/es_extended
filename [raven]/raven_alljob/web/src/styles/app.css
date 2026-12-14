@@ -1,3 +1,7 @@
+:root {
+  --u: min(var(--px-to-vh), calc(100vw / 1280));
+}
+
 body.dev {
   background:
     radial-gradient(1200px 700px at 18% 12%, #9fc7e8, transparent 60%),
