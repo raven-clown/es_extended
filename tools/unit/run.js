@@ -3,7 +3,7 @@ const path = require("path");
 const { LuaFactory } = require(path.join(__dirname, "..", "loadtest", "node_modules", "wasmoon"));
 
 const REPO = path.resolve(__dirname, "..", "..");
-const CORE = path.join(REPO, "[core]");
+const ROOTS = ["[core]", "[raven]"].map((name) => path.join(REPO, name)).filter((dir) => fs.existsSync(dir));
 
 function findTests(folder, out) {
     for (const name of fs.readdirSync(folder)) {
@@ -72,7 +72,7 @@ end
 `;
 
 (async () => {
-    const files = process.argv.length > 2 ? process.argv.slice(2).map((f) => path.resolve(f)) : findTests(CORE, []);
+    const files = process.argv.length > 2 ? process.argv.slice(2).map((f) => path.resolve(f)) : ROOTS.reduce((out, dir) => findTests(dir, out), []);
     let passed = 0;
     let failed = 0;
 

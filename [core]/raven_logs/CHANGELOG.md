@@ -2,6 +2,11 @@
 
 All notable changes to raven_logs. Versions follow [semantic versioning](https://semver.org).
 
+## [1.0.3] - 2026-12-14
+
+### Added
+- `economy` category for raven_economy trades, kept 90 days. Its Discord copy goes to `raven_logs_economy`, or to the default webhook when that is empty
+
 ## [1.0.2] - 2026-12-13
 
 ### Added
