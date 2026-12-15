@@ -22,6 +22,7 @@ Files in `config/server/` are server scripts only. Clients never download them, 
 | `server/anticheat.lua` | server | Anti-cheat, see [Anti-cheat](anticheat.md) |
 | `server/database.lua` | server | Auto migrations and QuickSave, see [Saving and data safety](saving-and-data-safety.md) |
 | `server/duty.lua` | server | Duty system |
+| `server/inventory.lua` | server | Item guards, resources that can block use, give and drop |
 | `server/logs.lua` | server | Discord logs, batching, admin command logging |
 | `server/paycheck.lua` | server | Paychecks |
 | `server/ranks.lua` | server | Special ranks |
@@ -71,6 +72,16 @@ Config.RateLimits = {
 ```
 
 A token bucket per player and event. `burst` events may arrive in a row, then one more is allowed every `refill` ms. The `use` default allows about 10 item uses per second, enough for fights where players use 3 to 4 items every half second. Set an entry to `false` to remove the limit.
+
+### Item guards
+
+```lua
+Config.ItemGuards = {
+    { resource = 'raven_inventory', export = 'isLocked' },
+}
+```
+
+Before `esx:useItem`, `esx:giveInventoryItem` (checked for the giver) and `esx:removeInventoryItem` do anything, the core calls `exports[resource][export](playerId)` on every listed resource that is started. If one returns `true`, the action is refused with the `inventory_locked` notice. This covers items, money, weapons and ammo. A stopped resource is skipped and a guard that throws an error never blocks. With raven_inventory, players with their hands up or being searched or robbed cannot use, hand over or drop anything. Set it to `{}` to turn guards off. Other resources ask the same guards through the `isItemGuarded` export.
 
 ### Function toggles
 

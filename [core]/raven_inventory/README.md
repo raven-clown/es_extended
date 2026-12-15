@@ -13,6 +13,9 @@ It is a UI layer. Every give, drop and use goes through the core's own server ev
 - Weapons from the inventory or hotbar play a draw or holster animation, per weapon if needed
 - Player search for jobs you choose, with per-job lists of what may be moved and an optional confiscate mode
 - Admin search from any distance with `/inv <id>`
+- Robbing: hold an allowed weapon, press G next to a player who is down or has their hands up, wait out the bar, then take what the rob list allows
+- Hands up on Y, which makes a player robbable and keeps them still
+- Items a searcher or robber may not take get a red ring and a cross, with the reason in the tooltip
 - Container API so other resources (trunks, stashes, lockers) can show their own items next to the player's
 - Item pictures from any folder or resource, with a fallback picture
 - Expiry badge with time left on timed items and weapons, red near the end (raven_expire)
@@ -50,9 +53,10 @@ Settings live in `config/`, one file per topic. Every setting has a comment abov
 | `config.accounts.lua` | Hidden accounts (bank by default), account buttons |
 | `config.weapons.lua` | Weapon categories, weapon buttons, draw and holster animations |
 | `config.search.lua` | Which jobs may search, from which grade, and what they may move |
+| `config.rob.lua` | Robbing on or off, who may rob, the weapons a robber needs, safe zones, how long before the same player can be robbed again (`cooldown`), what may be taken, hands up |
 | `config.locale.lua` | Every text shown in the game and in the UI |
 | `functions/config.functions.client.lua` | Hooks: can the inventory open, opened, closed, custom item use |
-| `functions/config.functions.server.lua` | Hooks: can a search start, confiscated items, every search move |
+| `functions/config.functions.server.lua` | Hooks: can a search start, confiscated items, every search move, who counts as dead or robbable, can a robbery start or go on (`CanBeRobbed` and `CanRob` run again every second of a robbery), a robbery opened |
 
 Button lists use one format everywhere:
 
@@ -85,6 +89,7 @@ Server:
 | `searchPlayer(searcherId, targetId, asAdmin)` | Start a search from your own script (handcuff menus, interaction menus) |
 | `endSearch(searcherId)` | End a search |
 | `isSearched(targetId)` | Is someone searching this player right now |
+| `isLocked(playerId)` | True while the player has their hands up or is being searched by police or robbed, a pending robbery included. An admin inspecting the player does not lock them. Reads the server's own tables, never state bags. A second value carries the notice text. Vaults and trunks refuse every move from a locked player; if the call itself fails they let the move through |
 
 ### Containers
 
@@ -149,7 +154,8 @@ RavenPoints.input("my_stash", "Open stash", "E", function(point) end)
 | --- | --- | --- |
 | `raven_inventory:containerAction` | client | A player moved something into or out of your container |
 | `raven_inventory:containerClosed` | client | Your container was closed |
-| `searched` state bag on the player | both | `Player(id).state.searched` is true while someone searches them |
+| `searched` state bag on the player | both | `Player(id).state.searched` is true while someone searches or robs them |
+| `handsUp` state bag on the player | both | `Player(id).state.handsUp` is true while their hands are up. Only the server sets it |
 
 ## Search security
 
@@ -161,6 +167,11 @@ The server decides everything in a search. The client only sends what to move.
 - Hidden accounts can never be moved
 - A search ends when the searcher walks away, dies, closes the UI, loses the job or grade (or admin, for `/inv`) or either player leaves
 - Moves are rate limited and sent to the core's Discord log as `Inventory` (the default webhook unless you set one for that name)
+- A robbery checks on the server, at the start and again when the bar ends: robbing is on, the robber's job, the weapon in the robber's hands, both players on foot, the robber outside every safe zone, the distance, the target dead or hands up (`CanBeRobbed`), nobody else searching them, and `CanRob`. A bar that ends early is refused
+- A robber can only take, never put, unless `Config.Rob.put` is true. Bound items stay with their owner. The session ends after `Config.Rob.maxTime` seconds or as soon as any start rule fails: the robber dies, walks away, puts the weapon away, gets in a vehicle, enters a safe zone or loses an allowed job, the target is no longer dead or hands up, or `CanRob` says no
+- When a robbery ends for any reason, or a progress bar is cancelled, the target's hands go down unless they are dead, and nobody can rob them for `Config.Rob.cooldown` seconds
+- A player with hands up or being searched by police or robbed cannot rob, start a police search, move items in a search, or move items in a vault or trunk. An admin inspection does not lock the player being inspected, and a locked admin can still open and use an admin search
+- `IsDead`, `CanBeRobbed` and `CanRob` run inside a protected call. An error is printed and counts as false, so a robbery is refused or ends instead of hanging. The server's one second check handles each session on its own, so one failure cannot stop the others
 
 ## Building the UI
 

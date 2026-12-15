@@ -10,8 +10,22 @@ end
 
 local function merge(into, changes)
     for name, value in pairs(changes or {}) do
-        into[name] = value > 0 and value or nil
+        if type(value) == "table" then
+            into[name] = #value > 0 and copy(value) or nil
+        else
+            into[name] = value > 0 and value or nil
+        end
     end
+end
+
+local function copyWeapons(src)
+    local out = {}
+    for name, list in pairs(src or {}) do
+        if type(list) == "table" and #list > 0 then
+            out[name] = copy(list)
+        end
+    end
+    return out
 end
 
 ---@param state table? the store as the client last saw it
@@ -22,7 +36,7 @@ function StoreView.apply(state, payload)
         return state or { i = {}, a = {}, w = {} }
     end
     if not payload.d or not state then
-        return { i = copy(payload.i), a = copy(payload.a), w = copy(payload.w) }
+        return { i = copy(payload.i), a = copy(payload.a), w = copyWeapons(payload.w) }
     end
     merge(state.i, payload.i)
     merge(state.a, payload.a)
@@ -42,14 +56,17 @@ function StoreView.source(state, itemLabel, accountLabel)
     for name, count in pairs(state.i) do
         inventory[#inventory + 1] = { name = name, label = itemLabel(name) or name, count = count }
     end
-    for name, n in pairs(state.w) do
-        loadout[#loadout + 1] = { name = name, ammo = n }
+    for name, list in pairs(state.w) do
+        for slot = 1, #list do
+            loadout[#loadout + 1] = { name = name, ammo = list[slot], slot = slot }
+        end
     end
     return { accounts = accounts, inventory = inventory, loadout = loadout }
 end
 
 local function keyOf(entry)
-    return string.lower(entry.type or "items") .. "::" .. string.lower(entry.name)
+    local key = string.lower(entry.type or "items") .. "::" .. string.lower(entry.name)
+    return entry.slot and (key .. "#" .. entry.slot) or key
 end
 
 StoreView.keyOf = keyOf

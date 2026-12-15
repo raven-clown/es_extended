@@ -137,6 +137,9 @@ CreateThread(function()
 end)
 
 local function give(playerId, xPlayer, row, value)
+    if Config.Hooks.ItemGuarded(playerId) then
+        return notify(playerId, L.guarded)
+    end
     local cfg = Config.Transfer
     local fresh, wait = settled(row.plate, (tonumber(cfg.cooldown) or 60) * 1000)
     if not fresh then

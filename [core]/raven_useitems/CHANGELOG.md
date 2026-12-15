@@ -2,6 +2,11 @@
 
 All notable changes to raven_useitems. Versions follow [semantic versioning](https://semver.org).
 
+## [2.0.1] - 2026-12-15
+
+### Fixed
+- A player es_extended's item guards block (hands up, being searched or robbed) can no longer use items through `raven_useitems:begin` and `raven_useitems:finish`, which skipped `esx:useItem`. Both refuse with the new `guarded` locale key; a refused finish keeps the item and leaves no use open. The check is the new `Config.Hooks.ItemGuarded` and a stopped core or an error never blocks
+
 ## [2.0.0] - 2026-12-13
 
 Rewritten.

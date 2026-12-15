@@ -15,6 +15,15 @@ Config.Hooks.Revive = function(playerId, by)
     TriggerClientEvent("esx_ambulancejob:revive", playerId)
 end
 
+--@ True when the player may not use items right now, for example with hands up or while being robbed.
+--@ The default asks es_extended's item guards. A stopped core or an error never blocks
+Config.Hooks.ItemGuarded = function(playerId)
+    local ok, guarded = pcall(function()
+        return exports.es_extended:isItemGuarded(playerId)
+    end)
+    return ok and guarded == true
+end
+
 --@ True when the player stands in the named area from Config.Areas
 Config.Hooks.InArea = function(playerId, name, coords)
     local list = Config.Areas[name]

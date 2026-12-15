@@ -1,48 +1,70 @@
 <script>
-  import { onMount } from "svelte";
+  import { onMount, tick } from "svelte";
   import { ui, defaultFilter, DEFAULT_LOCALE } from "./lib/state.svelte.js";
   import { fetchNui, onNuiMessage, inGame } from "./lib/nui.js";
-  import { keyOf, patchList, replaceList, sortItems, matchesFilter, actionAllowed, isBlocked, imageOf, FALLBACK_IMAGE } from "./lib/items.js";
+  import { keyOf, patchList, replaceList, sortItems, matchesFilter, imageOf, sc, parseTitle, carried } from "./lib/items.js";
+  import { accepts, zoneKey } from "./lib/drag.js";
+  import { shuffle, tileIn, tileOut, fadeBlur, pageIn, fly } from "./lib/motion.js";
+  import { glyphOf } from "./lib/icons.js";
+  import { cssMs } from "./lib/presence.svelte.js";
   import { mockMessages } from "./lib/mock.js";
-  import ItemCard from "./components/ItemCard.svelte";
+  import ItemGrid from "./components/ItemGrid.svelte";
   import Hotbar from "./components/Hotbar.svelte";
+  import PaneHead from "./components/PaneHead.svelte";
+  import Segmented from "./components/Segmented.svelte";
   import ContextMenu from "./components/ContextMenu.svelte";
   import AmountDialog from "./components/AmountDialog.svelte";
   import KeyCard from "./components/KeyCard.svelte";
   import KeyMenu from "./components/KeyMenu.svelte";
   import KeyDialog from "./components/KeyDialog.svelte";
+  import Picture from "./components/Picture.svelte";
+  import Icon from "./components/Icon.svelte";
+  import Tooltip from "./components/Tooltip.svelte";
+  import { tip } from "./lib/tip.svelte.js";
 
+  const KEYS = "keys";
   const timers = {};
   let pending = null;
-  let closing = false;
   let flashTimer = null;
+  let frame = $state();
+  let ghostCard = $state();
+  let itemFilter = $state("all");
 
-  function view(list) {
+  const t = $derived(ui.config.locale);
+
+  $effect.pre(() => {
+    if (ui.filter !== KEYS) itemFilter = ui.filter;
+  });
+
+  function view(list, filter) {
     const q = ui.search.trim().toLowerCase();
     const favs = new Set(ui.favorites);
     return sortItems(
-      list.filter((it) => matchesFilter(it, ui.filter) && (!q || String(it.label || it.name).toLowerCase().includes(q))),
+      list.filter((it) => matchesFilter(it, filter) && (!q || String(it.label || it.name).toLowerCase().includes(q))),
       ui.config,
       favs,
     );
   }
 
-  const primary = $derived(view(ui.items));
-  const second = $derived(view(ui.sec));
+  const primary = $derived(view(ui.items, itemFilter));
+  const second = $derived(view(ui.sec, itemFilter));
 
-  const KEYS = "keys";
   const showKeys = $derived(ui.keys !== null && !ui.secondary);
   const filters = $derived(
-    showKeys ? [...ui.config.filters, { name: KEYS, label: ui.config.locale.keys, icon: "mdi:car-key" }] : ui.config.filters,
+    (showKeys ? [...ui.config.filters, { name: KEYS, label: t.keys, icon: "key" }] : ui.config.filters).map((f) => ({
+      ...f,
+      label: sc(f.label),
+    })),
   );
   const onKeys = $derived(showKeys && ui.filter === KEYS);
   const keyList = $derived.by(() => {
     if (!ui.keys) return [];
     const q = ui.search.trim().toLowerCase();
-    return ui.keys.list.filter(
-      (k) => !q || [k.plate, k.label, k.display].some((s) => String(s || "").toLowerCase().includes(q)),
-    );
+    return ui.keys.list.filter((k) => !q || [k.plate, k.label, k.display].some((s) => String(s || "").toLowerCase().includes(q)));
   });
+  const store = $derived(parseTitle(ui.title));
+  const carriedWeight = $derived(carried(ui.items));
+  const searching = $derived(ui.search.trim().length > 0);
 
   $effect(() => {
     if (ui.filter === KEYS && !showKeys) ui.filter = defaultFilter();
@@ -72,31 +94,38 @@
     fetchNui("action", { action: name, item });
   }
 
-  function show() {
-    closing = false;
+  async function show() {
+    ui.closing = false;
+    ui.visible = false;
     ui.shown = true;
-    requestAnimationFrame(() => (ui.visible = true));
+    await tick();
+    void frame?.offsetWidth;
+    ui.visible = true;
   }
 
   function close() {
-    if (closing || !ui.shown) return;
-    closing = true;
+    if (ui.closing || !ui.shown) return;
+    ui.closing = true;
     ui.menu = null;
     ui.dialog = null;
     ui.keyMenu = null;
     ui.keyDialog = null;
     ui.drag = null;
+    ui.over = null;
+    pending = null;
+    tip.open = false;
     ui.visible = false;
     setTimeout(() => {
       ui.shown = false;
       ui.secondary = false;
       ui.sec = [];
       ui.block = null;
+      ui.access = null;
       ui.search = "";
       if (ui.config.resetFilter) ui.filter = defaultFilter();
-      closing = false;
+      ui.closing = false;
       fetchNui("close");
-    }, 200);
+    }, cssMs("--modal-close-dur", 150));
   }
 
   function flashHotbar(ms) {
@@ -120,18 +149,25 @@
       if (d.favorites) ui.favorites = d.favorites;
       if (d.items) replaceList(ui.items, d.items);
     },
+    me(d) {
+      if (d.me) ui.me = d.me;
+    },
     open(d) {
       replaceList(ui.items, d.items);
+      if (d.me) ui.me = d.me;
       if (d.favorites) ui.favorites = d.favorites;
       ui.secondary = false;
       ui.block = null;
+      ui.access = null;
       ui.title = "";
       show();
     },
     secondary(d) {
       replaceList(ui.items, d.items);
+      if (d.me) ui.me = d.me;
       replaceList(ui.sec, d.sec);
       ui.block = d.block || null;
+      ui.access = d.access || null;
       ui.title = d.title || "";
       ui.label = d.label || ui.config.locale.player;
       ui.icon = d.icon || "material-symbols:personal-bag";
@@ -194,80 +230,134 @@
     },
   };
 
-  function pick(e, payload) {
-    if (e.button !== 0) return;
-    ui.menu = null;
-    pending = { payload, x: e.clientX, y: e.clientY };
-  }
-
-  function move(e) {
-    if (ui.drag) {
-      ui.drag.x = e.clientX;
-      ui.drag.y = e.clientY;
-      return;
-    }
-    if (pending && Math.hypot(e.clientX - pending.x, e.clientY - pending.y) > 4) {
-      ui.drag = { ...pending.payload, x: e.clientX, y: e.clientY };
-    }
-  }
-
   function pack(item) {
     return { name: item.name, type: item.type || "items", label: item.label || item.name, category: item.category || "items" };
   }
 
-  function drop(e) {
-    const drag = ui.drag;
-    pending = null;
-    ui.drag = null;
-    if (!drag) return;
+  function pick(e, payload) {
+    if (e.button !== 0 || ui.drag) return;
+    ui.menu = null;
+    pending = { payload, x: e.clientX, y: e.clientY };
+  }
 
-    const target = document.elementFromPoint(e.clientX, e.clientY)?.closest("[data-drop]");
+  function zoneAt(e) {
+    return document.elementFromPoint(e.clientX, e.clientY)?.closest("[data-drop]") || null;
+  }
+
+  function move(e) {
+    const drag = ui.drag;
+    if (drag) {
+      if (drag.phase !== "drag") return;
+      drag.x = e.clientX;
+      drag.y = e.clientY;
+      const k = zoneKey(zoneAt(e));
+      if (k !== ui.over) ui.over = k;
+      return;
+    }
+    if (pending && Math.hypot(e.clientX - pending.x, e.clientY - pending.y) > 4) {
+      ui.drag = { ...pending.payload, x: e.clientX, y: e.clientY, phase: "drag" };
+      pending = null;
+    }
+  }
+
+  function sourceOf(drag) {
+    if (drag.from === "slot") return document.querySelector(`.hotbar:not(.fake) [data-drop="slot"][data-row="${drag.row}"][data-slot="${drag.slot}"]`);
+    if (drag.from === "key") return document.querySelector(`.key-card[data-plate="${CSS.escape(drag.item.name)}"]`);
+    return document.querySelector(`.tile[data-from="${drag.from}"][data-key="${CSS.escape(keyOf(drag.item))}"]`);
+  }
+
+  async function settle(drag, el) {
+    drag.phase = "land";
+    const from = ghostCard?.getBoundingClientRect();
+    const to = el?.getBoundingClientRect();
+    if (from && to && to.width && from.width) {
+      const dx = to.left + to.width / 2 - (from.left + from.width / 2);
+      const dy = to.top + to.height / 2 - (from.top + from.height / 2);
+      const s = 1.04 * Math.min(to.width / from.width, to.height / from.height);
+      const end = `translate(${dx}px, ${dy}px) scale(${s})`;
+      await fly(
+        ghostCard,
+        [
+          { transform: "scale(1.04)", opacity: 1 },
+          { transform: end, opacity: 1, offset: 0.75 },
+          { transform: end, opacity: 0 },
+        ],
+        250,
+      );
+    } else {
+      await fly(
+        ghostCard,
+        [
+          { transform: "scale(1.04)", opacity: 1, filter: "blur(0px)" },
+          { transform: "scale(0.96)", opacity: 0, filter: "blur(2px)" },
+        ],
+        150,
+      );
+    }
+    if (ui.drag === drag) ui.drag = null;
+  }
+
+  function drop(e) {
+    pending = null;
+    const drag = ui.drag;
+    if (!drag || drag.phase !== "drag") return;
+    ui.over = null;
+
+    const target = zoneAt(e);
     const zone = target?.dataset.drop;
 
     if (drag.from === "slot") {
       if (zone === "slot") {
         const row = Number(target.dataset.row), slot = Number(target.dataset.slot);
-        if (row === drag.row && slot === drag.slot) return;
-        ui.shortcuts[drag.row - 1][drag.slot - 1] = undefined;
-        ui.shortcuts[row - 1][slot - 1] = drag.item;
-        action("shortcut_move", { from: { row: drag.row, slot: drag.slot }, to: { row, slot }, item: pack(drag.item) });
-      } else {
-        ui.shortcuts[drag.row - 1][drag.slot - 1] = undefined;
-        action("shortcut_remove", { row: drag.row, slot: drag.slot });
+        if (row !== drag.row || slot !== drag.slot) {
+          ui.shortcuts[drag.row - 1][drag.slot - 1] = undefined;
+          ui.shortcuts[row - 1][slot - 1] = drag.item;
+          action("shortcut_move", { from: { row: drag.row, slot: drag.slot }, to: { row, slot }, item: pack(drag.item) });
+        }
+        return settle(drag, target);
       }
-      return;
+      ui.shortcuts[drag.row - 1][drag.slot - 1] = undefined;
+      action("shortcut_remove", { row: drag.row, slot: drag.slot });
+      return settle(drag, null);
     }
 
-    if (ui.secondary && isBlocked(ui.block, drag.item)) return;
+    if (!accepts(drag, zone)) return settle(drag, sourceOf(drag));
 
-    if (zone === "slot" && drag.from === "primary") {
-      if (!actionAllowed(ui.config, "shortcut", drag.item)) return;
+    if (zone === "slot") {
       const row = Number(target.dataset.row), slot = Number(target.dataset.slot);
       ui.shortcuts[row - 1][slot - 1] = pack(drag.item);
       action("shortcut", { row, slot, item: pack(drag.item) });
-    } else if (zone === "primary" && drag.from === "second") {
-      ui.dialog = { mode: "take", item: drag.item };
-    } else if (zone === "second" && drag.from === "primary") {
-      ui.dialog = { mode: "put", item: drag.item };
+      return settle(drag, target);
     }
+    if (zone === "primary") ui.dialog = { mode: "take", item: drag.item };
+    else if (zone === "second") ui.dialog = { mode: "put", item: drag.item };
+    settle(drag, null);
   }
 
   function openMenu(e, item) {
+    ui.keyMenu = null;
     ui.menu = { x: e.clientX, y: e.clientY, item };
   }
 
   async function toggleFavorite(item) {
     const key = keyOf(item);
-    ui.favorites = ui.favorites.includes(key) ? ui.favorites.filter((k) => k !== key) : [...ui.favorites, key];
+    const before = ui.favorites;
+    ui.favorites = before.includes(key) ? before.filter((k) => k !== key) : [...before, key];
     const res = await fetchNui("favorite", { key });
     if (res && Array.isArray(res.favorites)) ui.favorites = res.favorites;
+    else if (res && res.ok === false) ui.favorites = before;
   }
 
-  function menuAction(id, item) {
+  function menuAction(id, item, value) {
     ui.menu = null;
     if (id === "favorite") return toggleFavorite(item);
     if (id === "use") return action("use", item);
-    ui.dialog = { mode: id, item };
+    if (value === undefined || value === "custom") {
+      ui.dialog = { mode: id, item };
+      return;
+    }
+    if (id === "drop") return confirmDialog("drop", item, Number(value));
+    ui.dialog = { mode: id, item, amount: Number(value) };
   }
 
   function cancelCountdown(key) {
@@ -304,7 +394,13 @@
   }
 
   function keydown(e) {
-    if (e.key !== "Escape" || !ui.shown) return;
+    if (e.key === "Tab" && ui.shown && !ui.closing) {
+      if (ui.dialog || ui.keyDialog || e.target.closest?.("input")) return;
+      e.preventDefault();
+      if (ui.config.slots > 0 && !ui.secondary && !ui.drag) switchRow();
+      return;
+    }
+    if (e.key !== "Escape" || !ui.shown || ui.drag) return;
     if (ui.menu) return (ui.menu = null);
     if (ui.keyMenu) return (ui.keyMenu = null);
     if (ui.dialog) return (ui.dialog = null);
@@ -330,105 +426,355 @@
 
 <svelte:window onpointermove={move} onpointerup={drop} onkeydown={keydown} onpointerdown={outside} />
 
-<Hotbar fake onpick={pick} onswitch={switchRow} />
+{#if ui.config.slots > 0}
+  <Hotbar fake onpick={pick} onswitch={switchRow} />
+{/if}
 
 {#if ui.shown}
-  <div id="raven-wrapper" class:active={ui.secondary} style="opacity:{ui.visible ? 1 : 0};transition-duration:{ui.visible ? 'var(--dur)' : 'var(--dur-fast)'}">
-    {#if ui.config.slots > 0}
-      <Hotbar onpick={pick} onswitch={switchRow} />
-    {/if}
-    <div id="raven-inventory-frame">
-      <div id="raven-inventory-body">
-        <div id="raven-title">
-          <div id="raven-templar">
-            <div class="box"><div class="icon"><iconify-icon id="icon-inventory" icon={ui.icon}></iconify-icon></div></div>
-            <div class="name">
-              <span class="inventory_span">{ui.config.locale.title}</span>
-              <span class="carstorage_span">{ui.label}</span>
+  <div class="scrim t-scrim" class:is-open={ui.visible} class:is-closing={ui.closing}></div>
+  <div class="stage">
+    <div class="frame t-modal" class:is-open={ui.visible} class:is-closing={ui.closing} class:dual={ui.secondary} bind:this={frame}>
+      <div class="toolbar">
+        <Segmented items={filters} value={ui.filter} onchange={(v) => (ui.filter = v)} />
+        <label class="search" class:filled={searching}>
+          <Icon name="search" size={15} />
+          <input type="text" placeholder={sc(t.search)} bind:value={ui.search} spellcheck="false" />
+          {#if searching}
+            <button type="button" class="clear" transition:fadeBlur onclick={() => (ui.search = "")} aria-label="Clear"><Icon name="x" size={12} /></button>
+          {/if}
+        </label>
+      </div>
+
+      <div class="body">
+        {#if ui.config.slots > 0 && !ui.secondary}
+          <Hotbar onpick={pick} onswitch={switchRow} />
+        {/if}
+
+        <section class="pane">
+          <PaneHead
+            icon="bag"
+            title={sc(t.title)}
+            tag={ui.me?.id != null ? `#${ui.me.id}` : ""}
+            name={ui.me?.name || ""}
+            cap={!onKeys && ui.me?.max ? { used: carriedWeight, max: ui.me.max, decimals: 1, unit: t.weight_unit } : null}
+            stat={onKeys
+              ? { value: keyList.length, unit: keyList.length === 1 ? "vehicle" : "vehicles" }
+              : { value: primary.length, unit: primary.length === 1 ? "item" : "items" }}
+          />
+          <div class="pages t-page-slide" data-page={onKeys ? 2 : 1}>
+            <div class="t-page" data-page-id="1">
+              <ItemGrid
+                list={primary}
+                from="primary"
+                zone="primary"
+                empty={searching ? "No matches" : t.empty}
+                hint={searching ? "Try another name" : ui.secondary ? "Drag items here to take them" : ""}
+                onpick={pick}
+                onmenu={openMenu}
+                oncancel={cancelCountdown}
+              />
             </div>
-            <div class="des"><span id="des-inventory">{ui.title}</span></div>
-          </div>
-          <div id="raven-filter" class="middle">
-            {#each filters as f (f.name)}
-              <div class="filter" class:active={ui.filter === f.name} role="button" tabindex="-1" onclick={() => (ui.filter = f.name)}>
-                {#if f.icon}<iconify-icon icon={f.icon}></iconify-icon>{/if}
-                <div class="fonted">{f.label}</div>
+            {#if showKeys}
+              <div class="t-page" data-page-id="2">
+                <div class="keys-scroll">
+                  <div class="keys">
+                    {#each keyList as k (k.plate)}
+                      <div animate:shuffle in:tileIn out:tileOut>
+                        <KeyCard {k} onmenu={openKeyMenu} onpick={pick} />
+                      </div>
+                    {/each}
+                  </div>
+                  {#if !keyList.length}
+                    <div class="keys-empty" transition:fadeBlur>
+                      <span class="ic"><Icon name="car" size={22} /></span>
+                      <b>{searching ? "No matches" : t.keys_empty}</b>
+                    </div>
+                  {/if}
+                </div>
               </div>
-            {/each}
+            {/if}
           </div>
-          <div id="raven-search-frame">
-            <div id="raven-search-content">
-              <input id="raven-search-text" type="text" placeholder={ui.config.locale.search} bind:value={ui.search} />
-              <div id="raven-icon"><iconify-icon icon="f7:search"></iconify-icon></div>
+        </section>
+
+        {#if ui.secondary}
+          <section class="pane" in:pageIn|global>
+            <PaneHead
+              icon={ui.icon}
+              title={sc(ui.label)}
+              tag={ui.access?.id != null ? `#${ui.access.id}` : ""}
+              name={store.name}
+              cap={store.cap}
+              stat={store.cap ? null : { value: second.length, unit: second.length === 1 ? "item" : "items" }}
+            />
+            <div class="pages">
+              <ItemGrid
+                list={second}
+                from="second"
+                zone="second"
+                empty={searching ? "No matches" : "Empty"}
+                hint={searching ? "Try another name" : ui.access ? (ui.access.put ? "Drag items here to hand them over" : "Nothing left to take") : "Drag items here to store them"}
+                onpick={pick}
+                onmenu={openMenu}
+                oncancel={cancelCountdown}
+              />
             </div>
-          </div>
-        </div>
-        <div id="raven-inventory-content">
-          {#if onKeys}
-            <div class="raven-primary">
-              {#each keyList as k (k.plate)}
-                <KeyCard {k} onmenu={openKeyMenu} />
-              {:else}
-                <div class="keys-empty">{ui.config.locale.keys_empty}</div>
-              {/each}
-            </div>
-          {:else}
-            <div class="raven-primary" data-drop="primary">
-              {#each primary as item (keyOf(item))}
-                <ItemCard {item} from="primary" onpick={pick} onmenu={openMenu} oncancel={cancelCountdown} />
-              {/each}
-            </div>
-          {/if}
-          {#if ui.secondary}
-            <div class="raven-second" data-drop="second">
-              {#each second as item (keyOf(item))}
-                <ItemCard {item} from="second" onpick={pick} onmenu={openMenu} oncancel={cancelCountdown} />
-              {/each}
-            </div>
-          {/if}
-        </div>
+          </section>
+        {/if}
       </div>
     </div>
   </div>
 {/if}
 
 <ContextMenu onaction={menuAction} />
+<Tooltip />
 <AmountDialog onconfirm={confirmDialog} />
 <KeyMenu onaction={keyAction} />
 <KeyDialog onsend={sendKey} onretry={(k) => keyAction("info", k)} onclose={() => (ui.keyDialog = null)} />
 
 {#if ui.drag}
-  <div class="drag-ghost" style="left:{ui.drag.x}px;top:{ui.drag.y}px">
-    <img src={imageOf(ui.config, ui.images, ui.drag.item)} alt="" onerror={(e) => (e.currentTarget.src = FALLBACK_IMAGE)} />
+  {@const item = ui.drag.item}
+  <div class="ghost" style="transform:translate3d({ui.drag.x}px,{ui.drag.y}px,0)">
+    <div class="ghost-card" class:key={item.type === "key"} bind:this={ghostCard}>
+      {#if item.type === "key"}
+        <span class="ghost-key"><Icon name="key" /></span>
+        <span class="ghost-plate">{item.name}</span>
+      {:else}
+        <div class="ghost-art"><Picture src={imageOf(ui.config, ui.images, item)} label={item.label || item.name} glyph={glyphOf(item)} /></div>
+        <span class="ghost-label">{item.label || item.name}</span>
+      {/if}
+    </div>
   </div>
 {/if}
 
 <style>
-  .drag-ghost {
+  .scrim {
     position: fixed;
-    z-index: 10000;
-    pointer-events: none;
-    width: calc(72 * var(--px-to-vh));
-    height: calc(72 * var(--px-to-vh));
-    transform: translate(-50%, -50%);
-    border-radius: calc(9 * var(--px-to-vh));
-    background: rgba(11, 12, 26, 0.75);
-    outline: calc(1 * var(--px-to-vh)) solid rgba(10, 175, 251, 0.45);
+    inset: 0;
+    z-index: 10;
+    background: var(--scrim);
+  }
+  .stage {
+    position: fixed;
+    inset: 0;
+    z-index: 11;
     display: flex;
     align-items: center;
     justify-content: center;
+    pointer-events: none;
+  }
+  .frame {
+    --cols: 6;
+    --gap: calc(8 * var(--u));
+    pointer-events: auto;
+    display: flex;
+    flex-direction: column;
+    gap: calc(14 * var(--u));
+    padding: calc(16 * var(--u));
+    border-radius: calc(16 * var(--u));
+    background: var(--frame);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.08),
+      0 0 0 calc(1 * var(--u)) var(--frame-ring),
+      var(--shadow-panel);
+    backdrop-filter: blur(14px) saturate(1.15);
+  }
+  .frame.dual {
+    --cols: 5;
+  }
+  .toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: calc(12 * var(--u));
+    min-width: 0;
+  }
+  .search {
+    flex: 0 1 calc(220 * var(--u));
+    min-width: calc(140 * var(--u));
+    height: calc(36 * var(--u));
+    display: flex;
+    align-items: center;
+    gap: calc(8 * var(--u));
+    padding: 0 calc(8 * var(--u)) 0 calc(12 * var(--u));
+    border-radius: 999px;
+    background: var(--surface-2);
+    box-shadow: var(--hi), inset 0 0 0 calc(1 * var(--u)) var(--line);
+    color: var(--muted);
+    transition:
+      box-shadow var(--dur-fast) var(--ease),
+      color var(--dur-fast) var(--ease);
+  }
+  .search:focus-within {
+    box-shadow: var(--hi), inset 0 0 0 calc(1 * var(--u)) var(--accent-line);
+    color: var(--accent);
+  }
+  .search input {
+    flex: 1;
+    min-width: 0;
+    height: 100%;
+    border: 0;
+    outline: none;
+    background: transparent;
+    color: var(--text);
+    font-family: var(--font-body);
+    font-size: calc(12.5 * var(--u));
+  }
+  .search input::placeholder {
+    color: var(--faint);
+  }
+  .clear {
+    width: calc(22 * var(--u));
+    height: calc(22 * var(--u));
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 0;
+    border-radius: 999px;
+    background: var(--surface-3);
+    color: var(--text-2);
+    cursor: pointer;
+    transition: background-color var(--dur-fast) var(--ease);
+  }
+  .clear:hover {
+    background: #2a3042;
+  }
+  .body {
+    display: flex;
+    align-items: stretch;
+    gap: calc(12 * var(--u));
+  }
+  .pane {
+    display: flex;
+    flex-direction: column;
+    gap: calc(10 * var(--u));
+    padding: calc(10 * var(--u)) calc(14 * var(--u)) calc(14 * var(--u));
+    border-radius: calc(12 * var(--u));
+    background: var(--glass-panel);
+    box-shadow: var(--hi), 0 0 0 calc(1 * var(--u)) var(--line);
+    min-width: 0;
+  }
+  .pages {
+    position: relative;
+    width: calc(var(--cols) * var(--tile) + (var(--cols) - 1) * var(--gap));
+    height: calc(var(--grid-rows) * var(--tile) + (var(--grid-rows) - 1) * var(--gap));
+  }
+  .keys-scroll {
+    --bleed: calc(6 * var(--u));
+    position: relative;
+    height: calc(100% + 2 * var(--bleed));
+    margin: calc(var(--bleed) * -1);
+    padding: var(--bleed);
+    overflow-x: hidden;
+    overflow-y: auto;
+  }
+  .keys {
+    position: relative;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--gap);
+    align-content: start;
   }
   .keys-empty {
-    width: 100%;
-    padding-top: calc(40 * var(--px-to-vh));
-    text-align: center;
-    font-family: "Noto Sans Thai";
-    font-size: calc(11 * var(--px-to-vh));
-    color: rgba(255, 255, 255, 0.4);
+    position: absolute;
+    inset: var(--bleed);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: calc(10 * var(--u));
+    color: var(--muted);
   }
-  .drag-ghost img {
-    width: 80%;
-    height: 80%;
-    object-fit: contain;
+  .keys-empty .ic {
+    width: calc(46 * var(--u));
+    height: calc(46 * var(--u));
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: calc(12 * var(--u));
+    background: var(--surface-2);
+    box-shadow: var(--hi), 0 0 0 calc(1 * var(--u)) var(--line);
+  }
+  .keys-empty b {
+    font-family: var(--font-head);
+    font-size: calc(13 * var(--u));
+    font-weight: 600;
+    color: var(--text-2);
+  }
+  .ghost {
+    position: fixed;
+    left: 0;
+    top: 0;
+    z-index: 10000;
+    pointer-events: none;
+  }
+  .ghost-card {
+    width: var(--tile);
+    height: var(--tile);
+    margin: calc(var(--tile) / -2) 0 0 calc(var(--tile) / -2);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: calc(8 * var(--u)) calc(6 * var(--u)) calc(7 * var(--u));
+    border-radius: calc(10 * var(--u));
+    background: linear-gradient(180deg, #222838 0%, var(--surface-3) 100%);
+    transform: scale(1.04);
+    box-shadow:
+      var(--hi),
+      0 0 0 calc(1 * var(--u)) var(--accent-line),
+      0 calc(22 * var(--u)) calc(40 * var(--u)) calc(-14 * var(--u)) rgba(0, 0, 0, 0.85);
+    animation: lift var(--duration-quick) var(--ease) both;
+  }
+  .ghost-art {
+    width: 58%;
+    height: 58%;
+    margin-top: calc(8 * var(--u));
+  }
+  .ghost-label {
+    width: 100%;
+    margin-top: auto;
+    text-align: center;
+    font-family: var(--font-body);
+    font-size: calc(10.5 * var(--u));
+    font-weight: 500;
+    color: var(--text);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .ghost-key {
+    width: 40%;
+    height: 40%;
+    margin-top: calc(14 * var(--u));
+    color: var(--accent);
+  }
+  .ghost-key :global(.icon) {
+    width: 100%;
+    height: 100%;
+  }
+  .ghost-plate {
+    margin-top: auto;
+    padding: 0 calc(5 * var(--u));
+    border-radius: calc(4 * var(--u));
+    background: #e9ecf2;
+    color: #11141c;
+    font-family: var(--font-head);
+    font-size: calc(10 * var(--u));
+    font-weight: 700;
+    letter-spacing: 0.05em;
+  }
+  @keyframes lift {
+    from {
+      transform: scale(1);
+      box-shadow:
+        var(--hi),
+        0 0 0 calc(1 * var(--u)) var(--line-strong),
+        0 calc(6 * var(--u)) calc(14 * var(--u)) calc(-10 * var(--u)) rgba(0, 0, 0, 0.55);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .ghost-card {
+      animation: none;
+    }
   }
 </style>

@@ -2,6 +2,41 @@
 
 All notable changes to raven_inventory. Versions follow [semantic versioning](https://semver.org).
 
+## [1.8.0] - 2026-12-14
+
+### Added
+- Robbing players. A robber holding one of `Config.Rob.weapons`, with a job in `Config.Rob.jobs`, presses G next to a player who is dead or has their hands up, waits out a 7 second progress bar and then gets the target's inventory. The server checks the job, the weapon in hand, distance, vehicles, safe zones and the target's state on start and again when the bar ends, so a modified client cannot skip a rule. The robber can only take what `Config.Rob.take` allows and cannot plant items unless `put = true`. The session ends after `maxTime` seconds
+- Hands up on Y (`Config.HandsUp`). The player kneels with hands behind the head, cannot move, use items or open the inventory, and cannot lower them while being robbed. The state lives in the `handsUp` player state bag, set only by the server
+- Hooks `IsDead`, `CanBeRobbed`, `CanRob` and `OnRob`, and exports `isRobbing` and `setHandsUp`
+- `Config.Header` turns the id, the character name and the weight bar in the inventory header on or off
+- Export `isLocked(playerId)`: true while the player has hands up or is being searched by police or robbed, a pending robbery included. An admin inspecting a player does not lock them. It reads server tables only, never state bags. The shared storage library asks it before every vault or trunk move and refuses a locked player before anything changes; if the export call fails, the player counts as not locked, the same as es_extended and raven_economy. `RavenStorage.MOVE_FIELDS` now carries `source`
+- `Config.Rob.cooldown` (60 seconds): after a robbery ends, or a progress bar is dropped, nobody can rob that player again until it runs out
+
+### Changed
+- The second pane of a search says what kind it is: Search for police, Inspect for admins, Rob for robbers, with the target's server id next to it
+- Items that cannot be taken get a red ring, a grey picture and a red cross, and the tooltip says why. Dragging an item the other side refuses greys that side out
+- `searchOpen` gets a fourth argument `{ mode, put, takeBound, putBound, id }`
+- A robbery runs every start rule again each second while the inventory is open: the weapon in hand, safe zones, the robber on foot, distance, the target still dead or hands up (`CanBeRobbed`) and `CanRob`. Before, only the time, the robber's death and job were checked. The session closes with the reason that failed
+- A player with hands up or being searched by police or robbed cannot rob, start a police search or move items in someone else's search. An admin search (`/inv` or `searchPlayer` with `asAdmin`) still opens and works for a locked admin
+- A hook that throws in `IsDead`, `CanBeRobbed` or `CanRob` no longer breaks robbing: the error is printed, `IsDead` counts as false, and `CanBeRobbed` or `CanRob` count as no, so the robbery is refused or ends
+
+### Fixed
+- The client read the core's item rules as strings while the core sends booleans, so every item with any rule showed a lock and lost give and drop. Only items with `give = false` or `drop = false` count as bound now
+- A robbed player kept their hands up forever after the robbery ended. Their hands now go down when the session ends for any reason, or when a pending robbery is dropped or finishes without opening, unless they are dead
+- A pending robbery that finished without opening could leave the target marked as searched
+- An error in one session, pending robbery or hands up check stopped the server's one second loop for good, leaving robbed players held forever. Each entry is now checked on its own; a session or pending robbery whose check fails is ended
+
+## [1.7.0] - 2026-12-14
+
+### Changed
+- Stored weapons show one card each in vaults and trunks, with that weapon's own ammo, instead of one card per weapon kind with a count. The store format sends `w = { NAME = { ammo, ammo, ... } }` in storage order, and stored weapon entries carry `slot`, so their keys are `weapon::name#slot`
+- Taking a stored weapon takes the one the player picked. The client sends `{ slot, ammo }` as the amount; if another player took a weapon first and the slots moved, the server looks for the same ammo, and takes nothing if it is gone. A plain number still takes the last stored, as before
+- In `count` mode each stored weapon counts as 1 toward capacity, and a full storage refuses more weapons
+
+### Fixed
+- The shared storage library read the item list from the core snapshot taken when the resource loaded, which is empty after a cold start. It now refreshes it on `esx:ready` and through `RavenStorage.item(name)`. Needs es_extended 2.9.0
+- A key placed on the hotbar locks or unlocks its own car through raven_keys `togglePlate`
+
 ## [1.6.0] - 2026-12-13
 
 ### Changed

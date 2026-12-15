@@ -4,6 +4,8 @@ Inv = {
     open = false,
     kind = "self",
     blocked = false,
+    handsUp = false,
+    robbing = false,
     container = nil,
     clientUse = {},
 }
@@ -41,7 +43,15 @@ function Inv.BuildList(source)
     for _, v in pairs(source.inventory or {}) do
         if (v.count or 0) > 0 then
             n = n + 1
-            list[n] = { name = v.name, label = v.label or v.name, count = v.count, type = "items", category = Config.ItemCategory[v.name] or "items" }
+            list[n] = {
+                name = v.name,
+                label = v.label or v.name,
+                count = v.count,
+                weight = tonumber(v.weight),
+                limit = tonumber(v.limit),
+                type = "items",
+                category = Config.ItemCategory[v.name] or "items",
+            }
         end
     end
 
@@ -51,6 +61,7 @@ function Inv.BuildList(source)
             name = v.name,
             label = v.label or ESX.GetWeaponLabel(v.name) or v.name,
             count = v.ammo or 0,
+            slot = v.slot,
             type = "weapon",
             category = Config.WeaponCategory[v.name] or "combat",
         }
@@ -170,7 +181,31 @@ end
 
 local function storeList(state)
     refreshCatalog()
-    return Inv.BuildList(StoreView.source(state, itemLabel, accountLabel))
+    local src = StoreView.source(state, itemLabel, accountLabel)
+    for _, v in ipairs(src.inventory) do
+        local def = catalog and catalog[v.name]
+        if def then
+            v.weight = def[2]
+        end
+    end
+    return Inv.BuildList(src)
+end
+
+local BIG_WEIGHT <const> = 2 ^ 31
+
+local function whoAmI()
+    local pd = playerData()
+    local name = pd.firstName and pd.lastName and (pd.firstName .. " " .. pd.lastName) or pd.name
+    local header = Config.Header or {}
+    local max = header.weight ~= false and tonumber(pd.maxWeight) or nil
+    if not max or max <= 0 or max >= BIG_WEIGHT then
+        max = nil
+    end
+    return {
+        id = header.id ~= false and GetPlayerServerId(PlayerId()) or nil,
+        name = header.name ~= false and name or nil,
+        max = max,
+    }
 end
 
 function Inv.Refresh()
@@ -202,7 +237,7 @@ function Inv.Close()
 end
 
 local function canOpen(kind)
-    if not ESX.IsPlayerLoaded() or Inv.open or Inv.blocked or dead then
+    if not ESX.IsPlayerLoaded() or Inv.open or Inv.blocked or Inv.handsUp or (Inv.robbing and kind ~= "search") or dead then
         return false
     end
 
@@ -223,6 +258,7 @@ local function show(kind, payload)
     payload.items = fullList("items", Inv.Mine())
     stale = false
     payload.favorites = favorites()
+    payload.me = whoAmI()
     SendNUIMessage(payload)
     SetNuiFocus(true, true)
     Inv.kind = kind
@@ -283,7 +319,7 @@ RegisterNUICallback("keyAction", function(data, cb)
     TriggerServerEvent(Config.Keys.resource .. ":keyAction", action, plate, value)
 end)
 
-local function openSecondary(kind, items, block, title, label, icon)
+local function openSecondary(kind, items, block, title, label, icon, access)
     shownTitle = title and string.upper(title) or ""
     show(kind, {
         action = "secondary",
@@ -292,8 +328,15 @@ local function openSecondary(kind, items, block, title, label, icon)
         title = shownTitle,
         label = label,
         icon = icon,
+        access = access,
     })
 end
+
+local SEARCH_LOOK <const> = {
+    job = { label = "search_job", icon = "mdi:police-badge" },
+    admin = { label = "search_admin", icon = "material-symbols:person-search" },
+    rob = { label = "rob", icon = "mdi:skull-outline" },
+}
 
 ESX.RegisterInput(Config.Open.command, GAME.open_inventory, "keyboard", Config.Open.key, function()
     if canOpen("self") then
@@ -305,13 +348,13 @@ local function bound()
     local rules = GlobalState["esx:itemRules"] or {}
     local out = { items = {}, weapon = {} }
     for name, r in pairs(rules.item or {}) do
-        if r.give ~= "any" or r.drop ~= "any" then
-            out.items[name] = { give = r.give == "any", drop = r.drop == "any" }
+        if r.give == false or r.drop == false then
+            out.items[name] = { give = r.give ~= false, drop = r.drop ~= false }
         end
     end
     for name, r in pairs(rules.weapon or {}) do
-        if r.give ~= "any" or r.drop ~= "any" then
-            out.weapon[name] = { give = r.give == "any", drop = r.drop == "any" }
+        if r.give == false or r.drop == false then
+            out.weapon[name] = { give = r.give ~= false, drop = r.drop ~= false }
         end
     end
     return out
@@ -369,6 +412,26 @@ AddEventHandler("esx:onPlayerDeath", function()
     end
 end)
 
+RegisterNetEvent("esx:setMaxWeight", function()
+    if Inv.open then
+        SendNUIMessage({ action = "me", me = whoAmI() })
+    end
+end)
+
+RegisterNUICallback("nearby", function(_, cb)
+    local mine = GetEntityCoords(PlayerPedId())
+    local players = ESX.Game.GetPlayersInArea(mine, Config.GiveDistance)
+    local me, out = PlayerId(), {}
+    for i = 1, #players do
+        if players[i] ~= me then
+            local ped = GetPlayerPed(players[i])
+            out[#out + 1] = { id = GetPlayerServerId(players[i]), dist = math.floor(#(GetEntityCoords(ped) - mine) * 10 + 0.5) / 10 }
+        end
+    end
+    table.sort(out, function(a, b) return a.dist < b.dist end)
+    cb(out)
+end)
+
 function targetInRange(targetId)
     local players = ESX.Game.GetPlayersInArea(GetEntityCoords(PlayerPedId()), Config.GiveDistance)
     local me = PlayerId()
@@ -383,12 +446,19 @@ function targetInRange(targetId)
 end
 
 function Inv.UseEntry(item)
-    if Inv.blocked or type(item) ~= "table" or type(item.name) ~= "string" then
+    if Inv.blocked or Inv.handsUp or type(item) ~= "table" or type(item.name) ~= "string" then
         return
     end
 
     if item.type == "weapon" then
         return Inv.UseWeapon(item.name)
+    end
+
+    if item.type == "key" then
+        if GetResourceState("raven_keys") == "started" then
+            exports.raven_keys:togglePlate(item.name)
+        end
+        return
     end
 
     if (item.type or "items") ~= "items" then
@@ -460,6 +530,9 @@ RegisterNUICallback("action", function(data, cb)
             TriggerServerEvent("esx:giveInventoryItem", target, coreType, item.name, amount or 0)
         end
     elseif (action == "put" or action == "take") and amount then
+        if action == "take" and Inv.kind == "container" and item.type == "weapon" and tonumber(item.slot) then
+            amount = { slot = math.floor(tonumber(item.slot)), ammo = tonumber(item.count) }
+        end
         if Inv.kind == "search" then
             TriggerServerEvent("raven_inventory:searchAction", action, item.type, item.name, amount)
         elseif Inv.kind == "container" and Inv.container ~= nil then
@@ -503,12 +576,20 @@ RegisterNUICallback("close", function(_, cb)
     Config.Hooks.Closed(kind)
 end)
 
-RegisterNetEvent("raven_inventory:searchOpen", function(snapshot, block, title)
+RegisterNetEvent("raven_inventory:searchOpen", function(snapshot, block, title, info)
     if not canOpen("search") then
         return TriggerServerEvent("raven_inventory:searchClose")
     end
 
-    openSecondary("search", Inv.BuildList(snapshot or {}), block, title, Config.Locale.UI.player, "material-symbols:person-search")
+    info = type(info) == "table" and info or {}
+    local look = SEARCH_LOOK[info.mode] or SEARCH_LOOK.job
+    openSecondary("search", Inv.BuildList(snapshot or {}), block, title, Config.Locale.UI[look.label] or Config.Locale.UI.player, look.icon, {
+        mode = info.mode or "job",
+        put = info.put ~= false,
+        takeBound = info.takeBound == true,
+        putBound = info.putBound == true,
+        id = tonumber(info.id),
+    })
 end)
 
 RegisterNetEvent("raven_inventory:searchUpdate", function(snapshot)

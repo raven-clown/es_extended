@@ -2,6 +2,11 @@
 
 All notable changes to raven_garage. Versions follow [semantic versioning](https://semver.org).
 
+## [2.5.1] - 2026-12-15
+
+### Fixed
+- A player es_extended's item guards block (hands up, being searched or robbed) can no longer move cash or items through the garage: giving or passing a key, any paid garage or pound action (spawn, repair, refuel, rename, retrieve, send), opening a trunk from the garage, and accepting a rental (the owner is checked too when a fee is due). Free actions still work. Refusals use the new `guarded` locale key. The check is the new `Config.Hooks.ItemGuarded` and a stopped core or an error never blocks
+
 ## [2.5.0] - 2026-12-13
 
 ### Changed

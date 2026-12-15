@@ -44,7 +44,7 @@ Pressing X, dying or the server saying no cancels a use, and the item is kept. I
 | `config.general.lua` | Agency jobs, timing tolerance, gap between uses, cancel key, areas, log category |
 | `config.items.lua` | Every usable item: time, animation, blocked controls, target, distance, job, area and effect |
 | `config.locale.lua` | Messages |
-| `functions/config.functions.server.lua` | Who counts as down, how to revive, area check |
+| `functions/config.functions.server.lua` | Who counts as down, how to revive, area check, item guard (players being robbed cannot use items) |
 | `functions/config.functions.client.lua` | Client checks, client effects (unjail, skin menu, ped menu, oxygen, body bag) and the progress bar |
 
 Effects: `give`, `ammo`, `heal`, `armour`, `repair`, `revive`, `revive_near` and `client`. The header of `config.items.lua` lists every field.

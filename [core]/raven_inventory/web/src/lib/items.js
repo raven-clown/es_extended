@@ -1,4 +1,25 @@
-export const keyOf = (it) => `${String(it.type || "items").toLowerCase()}::${String(it.name).toLowerCase()}`;
+export const keyOf = (it) => {
+  const base = `${String(it.type || "items").toLowerCase()}::${String(it.name).toLowerCase()}`;
+  return it.slot != null ? `${base}#${it.slot}` : base;
+};
+
+export const weightOf = (it) => (it?.type === "items" ? Number(it.weight) || 0 : 0);
+
+export const limitOf = (it) => {
+  const n = Number(it?.limit);
+  return it?.type === "items" && Number.isFinite(n) && n > 0 ? n : 0;
+};
+
+export function formatWeight(v) {
+  const n = Math.round((Number(v) || 0) * 100) / 100;
+  return n.toLocaleString("en-US", { maximumFractionDigits: 2 });
+}
+
+export function carried(list) {
+  let total = 0;
+  for (const it of list) total += weightOf(it) * (Number(it.count) || 0);
+  return Math.round(total * 100) / 100;
+}
 
 export function patchList(list, set, del) {
   if (!Array.isArray(set)) set = [];
@@ -67,11 +88,55 @@ export function imageOf(config, overrides, item) {
   return `${config.imagePath || "img/items"}/${item.name}.${ext}`;
 }
 
-export const FALLBACK_IMAGE = "img/items/unknow.svg";
+export function showsCount(config, item) {
+  if (!item || item.type === "key") return false;
+  if (hidesCount(config, item)) return false;
+  return (Number(item.count) || 0) > 0;
+}
 
 export function formatCount(v) {
   const n = Number(v);
   return Number.isFinite(n) ? n.toLocaleString("en-US") : "0";
+}
+
+export function formatAmount(item, v) {
+  const s = formatCount(Math.floor(Number(v) || 0));
+  return item?.type === "accounts" ? "$" + s : s;
+}
+
+const UNITS = [
+  [1e12, "T"],
+  [1e9, "B"],
+  [1e6, "M"],
+];
+
+export function formatShort(item, v) {
+  const n = Math.floor(Number(v) || 0);
+  const unit = UNITS.find(([d]) => Math.abs(n) >= d);
+  if (!unit) return formatAmount(item, n);
+  const x = n / unit[0];
+  const places = Math.abs(x) >= 100 ? 0 : Math.abs(x) >= 10 ? 1 : 2;
+  const cut = Math.trunc(x * 10 ** places) / 10 ** places;
+  const fixed = cut.toFixed(places);
+  const s = (places ? fixed.replace(/0+$/, "").replace(/\.$/, "") : fixed) + unit[1];
+  return item?.type === "accounts" ? "$" + s : s;
+}
+
+export function isShortened(v) {
+  return Math.abs(Math.floor(Number(v) || 0)) >= 1e6;
+}
+
+export function sc(s) {
+  s = String(s ?? "");
+  if (s.length <= 2 || /[a-z]/.test(s) || !/[A-Z]/.test(s)) return s;
+  return s.charAt(0) + s.slice(1).toLowerCase();
+}
+
+export function parseTitle(title) {
+  const m = String(title || "").match(/^(.*?)\s+(\d+(?:\.\d+)?)\s*\/\s*(\d+(?:\.\d+)?)\s*$/);
+  if (!m) return { name: String(title || "").trim(), cap: null };
+  const decimals = (m[3].split(".")[1] || "").length;
+  return { name: m[1].trim(), cap: { used: Number(m[2]), max: Number(m[3]), decimals } };
 }
 
 function nameGroup(s) {
@@ -108,6 +173,19 @@ export function expiryOf(expiry, item) {
   const name = g === "weapon" ? String(item.name).toUpperCase() : item.name;
   const at = expiry[g]?.[name];
   return typeof at === "number" ? at : null;
+}
+
+export function refusal(access, block, bound, item, from) {
+  const locked = access && boundOf(bound, item)?.give === false;
+  if (from === "second") {
+    if (isBlocked(block, item)) return "take";
+    if (locked && !access.takeBound) return "bound";
+    return null;
+  }
+  if (access && access.put === false) return null;
+  if (isBlocked(block, item)) return "put";
+  if (locked && !access.putBound) return "bound";
+  return null;
 }
 
 export function boundOf(bound, item) {

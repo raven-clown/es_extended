@@ -1,28 +1,43 @@
 <script>
   import { ui } from "../lib/state.svelte.js";
-  import { keyOf, imageOf, hidesCount, formatCount, formatTime, isBlocked, expiryOf, boundOf, timeLeft, formatDate, FALLBACK_IMAGE } from "../lib/items.js";
+  import { keyOf, imageOf, showsCount, formatAmount, formatShort, isShortened, formatTime, refusal, expiryOf, boundOf, timeLeft, formatDate, sc, weightOf, limitOf, formatWeight } from "../lib/items.js";
+  import { glyphOf } from "../lib/icons.js";
+  import { fadeBlur } from "../lib/motion.js";
+  import Icon from "./Icon.svelte";
+  import Picture from "./Picture.svelte";
+  import SubtleNumber from "./SubtleNumber.svelte";
+  import { tooltip } from "../lib/tip.svelte.js";
 
   let { item, from, onpick, onmenu, oncancel } = $props();
 
   const key = $derived(keyOf(item));
-  const blocked = $derived(ui.secondary && isBlocked(ui.block, item));
+  const refused = $derived(ui.secondary && (from === "second" || !ui.access) ? refusal(ui.access, ui.block, ui.bound, item, from) : null);
+  const blocked = $derived(refused != null);
   const favorite = $derived(ui.favorites.includes(key));
   const countdown = $derived(ui.countdowns[key]);
-  const noCount = $derived(hidesCount(ui.config, item));
+  const count = $derived(showsCount(ui.config, item));
   const src = $derived(imageOf(ui.config, ui.images, item));
   const expires = $derived(expiryOf(ui.expiry, item));
   const left = $derived(expires == null ? null : Math.max(0, expires - (ui.now + ui.expiry.offset)));
   const soon = $derived(left != null && left < ui.expiry.warn);
   const bound = $derived(boundOf(ui.bound, item));
-  const hint = $derived(
-    [expires != null ? ui.config.locale.expires.replace("%s", formatDate(expires)) : null, bound ? ui.config.locale.bound : null]
-      .filter(Boolean)
-      .join("\n") || undefined
-  );
-
-  function fallback(e) {
-    if (!e.currentTarget.src.endsWith(FALLBACK_IMAGE)) e.currentTarget.src = FALLBACK_IMAGE;
-  }
+  const dragging = $derived(!!ui.drag && ui.drag.from === from && ui.drag.item && keyOf(ui.drag.item) === key);
+  const weight = $derived(weightOf(item));
+  const limit = $derived(from === "primary" ? limitOf(item) : 0);
+  const full = $derived(limit > 0 && (Number(item.count) || 0) >= limit);
+  const ammo = $derived(item.type === "weapon");
+  const qty = $derived(count && (item.type !== "items" || limit > 0 || (Number(item.count) || 0) !== 1));
+  const t = $derived(ui.config.locale);
+  const hint = $derived({
+    title: item.label || item.name,
+    lines: [
+      refused ? { text: t[refused === "take" ? "cannot_take" : refused === "put" ? "cannot_put" : "bound_take"], warn: true } : null,
+      count && isShortened(item.count) ? formatAmount(item, item.count) : null,
+      expires != null ? t.expires.replace("%s", formatDate(expires)) : null,
+      bound ? t.bound : null,
+      weight > 0 ? t.weight_hint.replace("%s", `${formatWeight(weight)} ${t.weight_unit}`).replace("%s", `${formatWeight(weight * (Number(item.count) || 0))} ${t.weight_unit}`) : null,
+    ].filter(Boolean),
+  });
 
   function down(e) {
     if (blocked || countdown != null) return;
@@ -31,45 +46,254 @@
 
   function context(e) {
     e.preventDefault();
-    if (blocked || countdown != null || from !== "primary") return;
+    if (blocked || countdown != null || from !== "primary" || ui.drag) return;
     onmenu(e, item);
   }
 </script>
 
 <div
-  class="raven-items"
-  class:favorite
-  class:block={blocked}
-  class:cooldown={countdown != null}
-  class:dragging={ui.drag && ui.drag.from === from && keyOf(ui.drag.item) === key}
-  data-itemname={item.name}
-  title={hint}
+  class="tile"
+  class:fav={favorite}
+  class:blocked
+  class:dragging
+  class:cooling={countdown != null}
+  data-key={key}
+  data-from={from}
+  use:tooltip={hint}
   role="button"
   tabindex="-1"
   onpointerdown={down}
   oncontextmenu={context}
 >
+  <div class="top">
+    <div class="meta" class:soon>
+      {#if favorite}<span class="star"><Icon name="star-fill" size={11} /></span>{/if}
+      {#if bound}<Icon name="lock" size={10} />{/if}
+      {#if left != null}
+        <span>{timeLeft(left)}</span>
+      {:else if weight > 0}
+        <span><SubtleNumber value={weight * (Number(item.count) || 0)} format={formatWeight} /> {t.weight_unit}</span>
+      {/if}
+    </div>
+    {#if qty}
+      <span class="qty" class:money={item.type === "accounts"} class:full>
+        {#if ammo}<span class="bullet"><Icon name="ammo" size={11} /></span>{/if}
+        <SubtleNumber value={item.count} format={(n) => formatShort(item, n)} />
+        {#if limit > 0}<span class="cap">/ {limit}</span>{/if}
+      </span>
+    {/if}
+  </div>
+  <div class="art"><Picture {src} label={item.label || item.name} glyph={glyphOf(item)} /></div>
+  <div class="label">{item.label || item.name}</div>
+  {#if blocked}
+    <div class="deny" transition:fadeBlur><Icon name="x" size={13} /></div>
+  {/if}
+
   {#if countdown != null}
-    <div class="cooldown">
-      <div class="time">{formatTime(countdown)}</div>
-      <iconify-icon icon="line-md:trash"></iconify-icon>
-      <div class="button-cancel" role="button" tabindex="-1" onpointerdown={(e) => e.stopPropagation()} onclick={() => oncancel(key)}>
-        {ui.config.locale.cancel}
-      </div>
+    <div class="cool" transition:fadeBlur>
+      <span class="time">{formatTime(countdown)}</span>
+      <button type="button" class="cancel" onpointerdown={(e) => e.stopPropagation()} onclick={() => oncancel(key)}>
+        {sc(ui.config.locale.cancel)}
+      </button>
     </div>
   {/if}
-  <div class="box">
-    {#if !noCount}
-      <div class="info-count"><div class="amount">{formatCount(item.count)}</div></div>
-    {/if}
-    {#if left != null || bound}
-      <div class="info-expiry" class:soon>
-        {#if bound}<iconify-icon class="lock" icon="material-symbols:lock-outline"></iconify-icon>{/if}
-        {#if left != null}<span>{timeLeft(left)}</span>{/if}
-      </div>
-    {/if}
-    <img {src} alt="" draggable="false" onerror={fallback} />
-    <div class="name"><div class="label">{item.label || item.name}</div></div>
-    <iconify-icon class="star" icon="material-symbols:star-rounded"></iconify-icon>
-  </div>
 </div>
+
+<style>
+  .tile {
+    position: relative;
+    width: var(--tile);
+    height: var(--tile);
+    display: grid;
+    grid-template-rows: calc(13 * var(--u)) minmax(0, 1fr) auto;
+    justify-items: center;
+    row-gap: calc(2 * var(--u));
+    padding: calc(6 * var(--u)) calc(7 * var(--u)) calc(7 * var(--u));
+    border-radius: calc(10 * var(--u));
+    background: var(--glass-card);
+    box-shadow:
+      var(--hi),
+      0 0 0 calc(1 * var(--u)) var(--line),
+      0 calc(6 * var(--u)) calc(14 * var(--u)) calc(-10 * var(--u)) rgba(0, 0, 0, 0.55);
+    cursor: grab;
+    transition:
+      box-shadow var(--dur-fast) var(--ease),
+      background-color var(--dur-fast) var(--ease),
+      opacity var(--dur-fast) var(--ease);
+  }
+  .tile:hover {
+    box-shadow:
+      var(--hi),
+      0 0 0 calc(1 * var(--u)) var(--line-strong),
+      0 calc(12 * var(--u)) calc(24 * var(--u)) calc(-12 * var(--u)) rgba(0, 0, 0, 0.75);
+  }
+  .tile.fav {
+    box-shadow:
+      var(--hi),
+      0 0 0 calc(1 * var(--u)) rgba(245, 181, 69, 0.22),
+      0 calc(6 * var(--u)) calc(14 * var(--u)) calc(-10 * var(--u)) rgba(0, 0, 0, 0.55);
+  }
+  .tile.fav:hover {
+    box-shadow:
+      var(--hi),
+      0 0 0 calc(1 * var(--u)) rgba(245, 181, 69, 0.4),
+      0 calc(12 * var(--u)) calc(24 * var(--u)) calc(-12 * var(--u)) rgba(0, 0, 0, 0.75);
+  }
+  .tile.dragging {
+    opacity: 0.32;
+  }
+  .tile.blocked {
+    cursor: not-allowed;
+    box-shadow:
+      var(--hi),
+      0 0 0 calc(1 * var(--u)) rgba(255, 93, 93, 0.42),
+      0 calc(6 * var(--u)) calc(14 * var(--u)) calc(-10 * var(--u)) rgba(0, 0, 0, 0.55);
+  }
+  .top,
+  .art,
+  .label {
+    transition:
+      opacity var(--dur) var(--ease),
+      filter var(--dur) var(--ease);
+  }
+  .tile.blocked .top,
+  .tile.blocked .art,
+  .tile.blocked .label {
+    opacity: 0.34;
+    filter: grayscale(1);
+  }
+  .deny {
+    position: absolute;
+    left: 50%;
+    top: 46%;
+    width: calc(26 * var(--u));
+    height: calc(26 * var(--u));
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    background: rgba(42, 16, 20, 0.88);
+    box-shadow:
+      0 0 0 calc(1 * var(--u)) rgba(255, 93, 93, 0.6),
+      0 calc(4 * var(--u)) calc(10 * var(--u)) rgba(0, 0, 0, 0.5);
+    color: var(--red);
+    transform: translate(-50%, -50%);
+    pointer-events: none;
+  }
+  .tile.cooling {
+    cursor: default;
+  }
+  .top {
+    width: 100%;
+    height: calc(13 * var(--u));
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: calc(4 * var(--u));
+    min-width: 0;
+    font-family: var(--font-head);
+    font-variant-numeric: tabular-nums;
+    line-height: 1;
+    white-space: nowrap;
+    pointer-events: none;
+  }
+  .meta {
+    display: flex;
+    align-items: center;
+    gap: calc(3 * var(--u));
+    min-width: 0;
+    overflow: hidden;
+    font-size: calc(9.5 * var(--u));
+    font-weight: 500;
+    color: var(--muted);
+    transition: color var(--dur) var(--ease);
+  }
+  .meta.soon {
+    color: var(--red);
+  }
+  .star {
+    display: flex;
+    color: var(--warn);
+  }
+  .qty {
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    gap: calc(3 * var(--u));
+    font-size: calc(11 * var(--u));
+    font-weight: 600;
+    color: var(--text);
+    transition: color var(--dur) var(--ease);
+  }
+  .qty.money {
+    color: #8fe6bb;
+  }
+  .cap {
+    font-size: calc(10 * var(--u));
+    font-weight: 500;
+    color: var(--muted);
+  }
+  .qty.full,
+  .qty.full .cap {
+    color: var(--warn);
+  }
+  .bullet {
+    display: flex;
+    color: var(--muted);
+  }
+  .art {
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+    pointer-events: none;
+  }
+  .label {
+    width: 100%;
+    text-align: center;
+    font-family: var(--font-body);
+    font-size: calc(10.5 * var(--u));
+    font-weight: 500;
+    line-height: 1.25;
+    color: var(--text-2);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .tile:hover .label {
+    color: var(--text);
+  }
+  .cool {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: calc(6 * var(--u));
+    border-radius: inherit;
+    background: rgba(11, 13, 19, 0.92);
+  }
+  .time {
+    font-family: var(--font-head);
+    font-size: calc(17 * var(--u));
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    color: var(--red);
+  }
+  .cancel {
+    height: calc(22 * var(--u));
+    padding: 0 calc(10 * var(--u));
+    border: 0;
+    border-radius: 999px;
+    background: var(--surface-3);
+    color: var(--text);
+    font-family: var(--font-head);
+    font-size: calc(10.5 * var(--u));
+    font-weight: 600;
+    cursor: pointer;
+    transition: background-color var(--dur-fast) var(--ease);
+  }
+  .cancel:hover {
+    background: #2a3042;
+  }
+</style>

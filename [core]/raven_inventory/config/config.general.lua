@@ -17,9 +17,19 @@ Config.Shortcuts = {
     blockWeaponWheel = true,
 }
 
+--@ What the inventory header shows next to the title
+--@ id: the player's server id, name: the character name
+--@ weight: carried weight against the limit. Players without a limit never see it; with it off the header shows the item count
+Config.Header = {
+    id = true,
+    name = true,
+    weight = true,
+}
+
 --@ Where item pictures are loaded from, <name>.png
 --@ Point it at another resource to share one picture folder, for example "nui://my_images/items"
-Config.ImagePath = "img/items"
+--@ The replicated convar raven_item_images overrides it (setr raven_item_images "nui://my_images/items")
+Config.ImagePath = GetConvar("raven_item_images", "img/items")
 
 --@ Pictures that are not png
 Config.ImageExtension = {

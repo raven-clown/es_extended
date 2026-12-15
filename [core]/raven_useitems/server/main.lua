@@ -38,6 +38,9 @@ local function finish(src, token)
     if not s then
         return refuse(src, token, why == "none" and "failed" or why)
     end
+    if Config.Hooks.ItemGuarded(src) then
+        return refuse(src, token, "guarded")
+    end
     local def = Config.Items[s.name]
     local xPlayer = ESX.GetPlayerFromId(src)
     if not def or not xPlayer then
@@ -67,6 +70,9 @@ RegisterNetEvent("raven_useitems:begin", function(name, token, target)
     def, token = Session.request(Config.Items, name, token)
     if not token then
         return
+    end
+    if Config.Hooks.ItemGuarded(src) then
+        return refuse(src, token, "guarded")
     end
     if not def then
         return refuse(src, token, "failed")

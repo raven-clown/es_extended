@@ -20,4 +20,5 @@ Config.Locale = {
     not_in_water = "You are not in the water",
     oxygen_on = "You already wear a diving tank",
     unjail_failed = "You cannot be released now",
+    guarded = "You cannot use items right now",
 }

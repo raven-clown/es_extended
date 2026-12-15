@@ -14,6 +14,7 @@ Shops, sell points, item exchanges and daily missions for this es_extended core,
 - Who may open a shop or use an offer uses the core requirement format: jobs and grades, duty, groups, ranks (VIP), items (a VIP card), plus `level` through a hook
 - The server decides everything: the offer, the amount (whole numbers up to `max`), the distance to the shop point, the requirement, the limit and stock, and that the player has every input and can carry every output. The client only sends the shop, the point, the offer and the amount
 - A trade is one unit. Inputs are taken, outputs are given, and every step is checked by reading the count or balance before and after it, not by trusting return values. When a step fails, everything already moved goes back. A refund that cannot complete is printed and logged
+- No trades while raven_inventory holds the player (hands up, being searched or robbed). Checked on the server through `exports.raven_inventory:isLocked`, skipped when raven_inventory is not running
 - Rate limit per player, one trade at a time per player, and the in-memory counters for limits and stock are checked and updated without any wait in between, so a burst of requests (from one player or many) cannot go past a limit or the stock
 - Item history: trades carry `economy:<shop>` as the place in the core ledger, so raven_logs can trace items through a shop
 - Logs every trade to raven_logs (`economy` category) or to `ESX.DiscordLog` when raven_logs is not running

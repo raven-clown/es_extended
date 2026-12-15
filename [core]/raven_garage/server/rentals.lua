@@ -245,6 +245,10 @@ local function accept(o, xTarget)
         notify(xOwner.source, L.no_money:format(money(o.fee)))
         return nil
     end
+    if o.fee > 0 and Config.Hooks.ItemGuarded(xOwner.source) then
+        notify(xOwner.source, L.guarded)
+        return false
+    end
 
     if xTarget.removeAccountMoney(cfg.account, o.price, "Rent " .. o.plate) == false then
         return false
@@ -302,6 +306,10 @@ RegisterNetEvent("raven_garage:rentAnswer", function(id, yes)
     end
     if busy[o.plate] then
         return notify(playerId, L.rent_offer_void)
+    end
+    if Config.Hooks.ItemGuarded(playerId) then
+        notify(o.ownerSrc, L.rent_offer_void)
+        return notify(playerId, L.guarded)
     end
 
     busy[o.plate] = true

@@ -11,6 +11,22 @@ for _, acc in ipairs(ESX.GetConfig("Accounts") or {}) do
     accountLabels[acc.name] = acc.label
 end
 
+local function syncItems()
+    local ok, items = pcall(ESX.GetItems)
+    if ok and type(items) == "table" and next(items) ~= nil then
+        ESX.Items = items
+    end
+end
+
+AddEventHandler("esx:ready", syncItems)
+if next(ESX.Items or {}) == nil then
+    syncItems()
+end
+
+function RavenStorage.item(name)
+    return ESX.Items[name]
+end
+
 local function decode(raw)
     if type(raw) ~= "string" or raw == "" then
         return {}
@@ -396,6 +412,9 @@ function Store:used(data, mode)
         for _, count in pairs(data.items) do
             total = total + count
         end
+        for _, list in pairs(data.weapons) do
+            total = total + #list
+        end
     end
     return total
 end
@@ -476,10 +495,18 @@ function Store:changed(id, kind, name)
     c[bucket][name] = true
 end
 
+local function ammoList(list)
+    local out = {}
+    for i = 1, #(list or {}) do
+        out[i] = list[i].ammo or 0
+    end
+    return out
+end
+
 local function weaponCounts(weapons)
     local out = {}
     for name, list in pairs(weapons) do
-        out[name] = #list
+        out[name] = ammoList(list)
     end
     return out
 end
@@ -511,7 +538,7 @@ local function delta(data, change)
     if next(change.weapons) then
         local w = {}
         for name in pairs(change.weapons) do
-            w[name] = #(data.weapons[name] or {})
+            w[name] = ammoList(data.weapons[name])
         end
         out.w = w
     end
@@ -638,13 +665,32 @@ function Store:fits(id, name, amount, rules)
     return data ~= nil and fits(self, data, rules, name, amount)
 end
 
+local function askLocked(playerId)
+    return exports.raven_inventory:isLocked(playerId)
+end
+
+function RavenStorage.locked(playerId)
+    if not playerId then
+        return false
+    end
+    local ok, locked, notice = pcall(askLocked, playerId)
+    if ok and locked == true then
+        return true, notice
+    end
+    return false
+end
+
 RavenStorage.MOVE_FIELDS = {
-    "identifier", "job", "isAdmin", "getName", "getInventoryItem", "removeInventoryItem", "addInventoryItem",
+    "source", "identifier", "job", "isAdmin", "getName", "getInventoryItem", "removeInventoryItem", "addInventoryItem",
     "canCarryItem", "getAccount", "removeAccountMoney", "addAccountMoney", "getWeapon", "removeWeapon",
     "hasWeapon", "addWeapon", "setWeaponTint", "addWeaponComponent",
 }
 
 local function move(self, xPlayer, id, act, kind, name, amount, rules, reason)
+    local locked, notice = RavenStorage.locked(xPlayer.source)
+    if locked then
+        return false, notice
+    end
     if act ~= "put" and act ~= "take" then
         return false
     end
@@ -654,8 +700,12 @@ local function move(self, xPlayer, id, act, kind, name, amount, rules, reason)
     if not RavenStorage.validName(name) then
         return false
     end
+    local pick
     if kind == "weapon" then
         name = string.upper(name)
+        if type(amount) == "table" then
+            pick = { slot = RavenStorage.toAmount(amount.slot), ammo = tonumber(amount.ammo) }
+        end
         amount = 1
     else
         amount = RavenStorage.toAmount(amount)
@@ -736,6 +786,9 @@ local function move(self, xPlayer, id, act, kind, name, amount, rules, reason)
             if rules.slots and rules.slots > 0 and #list == 0 and self:slotsUsed(data) >= rules.slots then
                 return false, "storage_full"
             end
+            if rules.mode ~= "weight" and rules.capacity and rules.capacity > 0 and self:used(data, rules.mode) + 1 > rules.capacity then
+                return false, "storage_full"
+            end
             list[#list + 1] = { ammo = weapon.ammo or 0, tint = weapon.tintIndex or 0, components = copyList(weapon.components) }
             data.weapons[name] = list
             xPlayer.removeWeapon(name)
@@ -745,10 +798,28 @@ local function move(self, xPlayer, id, act, kind, name, amount, rules, reason)
             if not list or #list == 0 then
                 return false
             end
+            local at = #list
+            if pick then
+                at = nil
+                local s = pick.slot and list[pick.slot]
+                if s and (pick.ammo == nil or (s.ammo or 0) == pick.ammo) then
+                    at = pick.slot
+                elseif pick.ammo then
+                    for i = 1, #list do
+                        if (list[i].ammo or 0) == pick.ammo then
+                            at = i
+                            break
+                        end
+                    end
+                end
+                if not at then
+                    return false
+                end
+            end
             if xPlayer.hasWeapon(name) then
                 return false, "has_weapon"
             end
-            local w = table.remove(list)
+            local w = table.remove(list, at)
             if #list == 0 then
                 data.weapons[name] = nil
             end

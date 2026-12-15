@@ -95,6 +95,10 @@ RegisterNetEvent("esx:useItem", function(itemName)
         return
     end
 
+    if Core.ItemGuarded(playerId) then
+        return xPlayer.showNotification(TranslateCap("inventory_locked"))
+    end
+
     ESX.UseItem(playerId, itemName)
 end)
 
@@ -110,6 +114,10 @@ RegisterNetEvent("esx:giveInventoryItem", function(target, itemType, itemName, i
 
     if not targetXPlayer then
         return
+    end
+
+    if Core.ItemGuarded(playerId) then
+        return sourceXPlayer.showNotification(TranslateCap("inventory_locked"))
     end
 
     if itemType == "item_standard" then
@@ -233,6 +241,10 @@ RegisterNetEvent("esx:removeInventoryItem", function(itemType, itemName, itemCou
     local xPlayer = ESX.Players[playerId]
     if not xPlayer then
         return
+    end
+
+    if Core.ItemGuarded(playerId) then
+        return xPlayer.showNotification(TranslateCap("inventory_locked"))
     end
 
     if itemType == "item_standard" then

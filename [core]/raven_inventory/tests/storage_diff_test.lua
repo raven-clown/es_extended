@@ -33,7 +33,7 @@ load_module("raven_inventory/lib/storage.lua")
 local function fresh()
     sent = {}
     local store = RavenStorage.new({ table = "raven_vault", key = "id", event = "raven_vault:update" })
-    store.cache.V = { items = { bread = 3, water = 2 }, accounts = { money = 10 }, weapons = { WEAPON_PISTOL = { { ammo = 1 } } }, touched = 1 }
+    store.cache.V = { items = { bread = 3, water = 2 }, accounts = { money = 10 }, weapons = { WEAPON_PISTOL = { { ammo = 23 } } }, touched = 1 }
     return store
 end
 
@@ -46,7 +46,13 @@ local player = {
 
 test("compact_sends_counts_without_labels", function()
     local store = fresh()
-    eq(store:compact("V"), { i = { bread = 3, water = 2 }, a = { money = 10 }, w = { WEAPON_PISTOL = 1 } })
+    eq(store:compact("V"), { i = { bread = 3, water = 2 }, a = { money = 10 }, w = { WEAPON_PISTOL = { 23 } } })
+end)
+
+test("compact_sends_the_ammo_of_every_stored_weapon_in_order", function()
+    local store = fresh()
+    store.cache.V.weapons.WEAPON_PISTOL[2] = { ammo = 40 }
+    eq(store:compact("V").w, { WEAPON_PISTOL = { 23, 40 } })
 end)
 
 test("a_move_broadcasts_only_the_changed_item", function()
@@ -67,7 +73,7 @@ test("add_and_remove_are_tracked_for_viewers", function()
     store:add("V", "accounts", "money", 5)
     store:remove("V", "weapon", "weapon_pistol", 1)
     store:broadcast("V")
-    eq(sent[1].payload, { d = true, a = { money = 15 }, w = { WEAPON_PISTOL = 0 } })
+    eq(sent[1].payload, { d = true, a = { money = 15 }, w = { WEAPON_PISTOL = {} } })
 end)
 
 test("a_wipe_or_an_untracked_broadcast_sends_the_full_store", function()
@@ -99,7 +105,7 @@ test("a_move_that_errors_halfway_sends_the_full_store_next", function()
     eq(pcall(store.move, store, broken, "V", "take", "items", "bread", 1, RavenStorage.rules({})), false)
     eq(store.changes.V, true)
     store:broadcast("V")
-    eq(sent[1].payload, { i = { bread = 2, water = 2 }, a = { money = 10 }, w = { WEAPON_PISTOL = 1 } })
+    eq(sent[1].payload, { i = { bread = 2, water = 2 }, a = { money = 10 }, w = { WEAPON_PISTOL = { 23 } } })
 end)
 
 test("changes_are_not_kept_without_viewers", function()

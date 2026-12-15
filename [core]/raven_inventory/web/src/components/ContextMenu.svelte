@@ -1,28 +1,42 @@
 <script>
   import { ui } from "../lib/state.svelte.js";
-  import { actionAllowed, keyOf, boundOf } from "../lib/items.js";
+  import { actionAllowed, keyOf, boundOf, formatAmount, sc } from "../lib/items.js";
+  import Menu from "./Menu.svelte";
 
   let { onaction } = $props();
 
   const item = $derived(ui.menu?.item);
-  const buttons = $derived.by(() => {
+  const at = $derived(ui.menu ? { x: ui.menu.x, y: ui.menu.y } : null);
+
+  function amounts(it) {
+    if (it.type === "weapon") return null;
+    const n = Math.floor(Number(it.count) || 0);
+    if (n <= 1) return null;
+    const steps = it.type === "accounts" ? [100, 1000, 10000] : [1, 10, 100];
+    const list = steps.filter((v) => v < n).map((v) => ({ value: v, label: formatAmount(it, v) }));
+    list.push({ value: n, label: "All", hint: formatAmount(it, n) });
+    list.push({ value: "custom", label: "Other amount" });
+    return list;
+  }
+
+  const rows = $derived.by(() => {
     if (!item) return [];
     const t = ui.config.locale;
     const fav = ui.favorites.includes(keyOf(item));
     const bound = boundOf(ui.bound, item);
+    const steps = amounts(item);
     return [
-      { id: "use", label: t.use, ok: actionAllowed(ui.config, "use", item) },
-      { id: "give", label: t.give, ok: actionAllowed(ui.config, "give", item) && (!bound || bound.give) },
-      { id: "drop", label: t.drop, ok: actionAllowed(ui.config, "drop", item) && (!bound || bound.drop) },
-      { id: "favorite", label: fav ? t.unfavorite : t.favorite, ok: true },
+      { id: "use", icon: "use", label: sc(t.use), ok: actionAllowed(ui.config, "use", item) },
+      { id: "give", icon: "send", label: sc(t.give), children: steps, ok: actionAllowed(ui.config, "give", item) && (!bound || bound.give) },
+      { id: "drop", icon: "drop", label: sc(t.drop), children: steps, ok: actionAllowed(ui.config, "drop", item) && (!bound || bound.drop) },
+      { id: "favorite", icon: fav ? "star-fill" : "star", label: sc(fav ? t.unfavorite : t.favorite), ok: true },
     ].filter((b) => b.ok);
+  });
+
+  let held = null;
+  $effect(() => {
+    if (item) held = item;
   });
 </script>
 
-{#if ui.menu}
-  <div class="context-menu" style="display:flex;position:fixed;left:{ui.menu.x}px;top:{ui.menu.y}px">
-    {#each buttons as b (b.id)}
-      <div class="input-items" id={b.id} role="button" tabindex="-1" onclick={() => onaction(b.id, item)}>{b.label}</div>
-    {/each}
-  </div>
-{/if}
+<Menu {at} {rows} onselect={(id, value) => held && onaction(id, held, value)} />

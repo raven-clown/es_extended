@@ -22,6 +22,13 @@ end
 local OPEN <const> = { type = "blacklist", list = {} }
 local adminPolicy = { items = lookup(OPEN), weapons = lookup(OPEN), accounts = lookup(OPEN) }
 
+local Rob = Config.Rob or { enabled = false }
+local robTake = Rob.take or {}
+local robPolicy = { items = lookup(robTake.items), weapons = lookup(robTake.weapons), accounts = lookup(robTake.accounts) }
+local robJobs = Rob.jobs and RobRules.set(Rob.jobs) or false
+local robWeapons = RobRules.hashes(Rob.weapons, GetHashKey)
+local pending = {}
+
 local function allowed(policy, kind, name)
     local rule = policy[kind == "weapon" and "weapons" or kind]
     if not rule then
@@ -70,12 +77,16 @@ local function validName(name)
     return type(name) == "string" and name ~= "" and #name <= MAX_NAME
 end
 
-local function near(a, b)
+local function gap(a, b)
     local pedA, pedB = GetPlayerPed(a), GetPlayerPed(b)
     if pedA == 0 or pedB == 0 or GetPlayerRoutingBucket(a) ~= GetPlayerRoutingBucket(b) then
-        return false
+        return math.huge
     end
-    return #(GetEntityCoords(pedA) - GetEntityCoords(pedB)) <= Config.Search.distance
+    return #(GetEntityCoords(pedA) - GetEntityCoords(pedB))
+end
+
+local function near(a, b)
+    return gap(a, b) <= Config.Search.distance
 end
 
 local function snapshot(xTarget)
@@ -105,6 +116,103 @@ local function notify(playerId, key)
     TriggerClientEvent("esx:showNotification", playerId, Config.Locale.GAME[key] or key, "error")
 end
 
+local raised = {}
+local robbedAt = {}
+
+local function handsUp(playerId)
+    return raised[playerId] == true
+end
+
+function IsHandsUp(playerId)
+    return raised[tonumber(playerId)] == true
+end
+
+local function isLocked(playerId)
+    local by = searchedBy[playerId]
+    return RobRules.locked(raised[playerId] == true, by, by and sessions[by], playerId)
+end
+
+local function hook(name, fallback, ...)
+    local value, err = RobRules.call(Config.Hooks[name], fallback, ...)
+    if err ~= nil then
+        print(("^1[raven_inventory] Config.Hooks.%s failed: %s^7"):format(name, tostring(err)))
+    end
+    return value
+end
+
+local function dead(playerId)
+    return hook("IsDead", false, playerId) and true or false
+end
+
+local function setHandsUp(playerId, up)
+    if GetPlayerPed(playerId) == 0 then
+        raised[playerId] = nil
+        return
+    end
+    raised[playerId] = up or nil
+    if Player(playerId).state.handsUp ~= up then
+        Player(playerId).state:set("handsUp", up, true)
+    end
+end
+
+AddStateBagChangeHandler("handsUp", nil, function(bagName, _, value)
+    local playerId = GetPlayerFromStateBagName(bagName)
+    if not playerId or playerId == 0 then
+        return
+    end
+    local want = raised[playerId] == true
+    if (value == true) ~= want then
+        SetTimeout(0, function()
+            if GetPlayerPed(playerId) ~= 0 and (Player(playerId).state.handsUp == true) ~= (raised[playerId] == true) then
+                Player(playerId).state:set("handsUp", raised[playerId] == true, true)
+            end
+        end)
+    end
+end)
+
+local function robEnded(target)
+    robbedAt[target] = GetGameTimer()
+    if GetPlayerPed(target) ~= 0 and not dead(target) then
+        setHandsUp(target, false)
+    end
+end
+
+local function robCheck(robber, targetId, ongoing)
+    local ped, tped = GetPlayerPed(robber), GetPlayerPed(targetId)
+    if ped == 0 or tped == 0 then
+        return false, "no_player_near"
+    end
+
+    local xPlayer = ESX.GetPlayerFromId(robber, "job")
+    if not xPlayer or not xPlayer.job or not ESX.GetPlayerFromId(targetId, "source") then
+        return false, "no_player_near"
+    end
+
+    local busy = searchedBy[targetId]
+    local ok, reason = RobRules.canStart({
+        enabled = Rob.enabled == true,
+        job = xPlayer.job.name,
+        jobs = robJobs,
+        weapon = GetSelectedPedWeapon(ped),
+        weapons = robWeapons,
+        robberDown = dead(robber) or isLocked(robber),
+        robberInVehicle = GetVehiclePedIsIn(ped, false) ~= 0,
+        targetInVehicle = GetVehiclePedIsIn(tped, false) ~= 0,
+        distance = gap(robber, targetId),
+        maxDistance = ongoing and math.max((tonumber(Rob.distance) or 1.5) + 0.5, tonumber(Config.Search.distance) or 3.0) or (tonumber(Rob.distance) or 1.5) + 0.5,
+        cooling = not ongoing and RobRules.cooling(robbedAt[targetId], GetGameTimer(), tonumber(Rob.cooldown) or 0),
+        targetHelpless = hook("CanBeRobbed", false, targetId) == true,
+        targetBusy = busy ~= nil and busy ~= robber,
+        inZone = RobRules.inZone(Rob.zones, GetEntityCoords(ped)),
+    })
+
+    if ok and hook("CanRob", false, robber, targetId) == false then
+        return false, "rob_refused"
+    end
+
+    return ok, reason
+end
+
 local function endSession(searcher, reason)
     local s = sessions[searcher]
     if not s then
@@ -118,6 +226,10 @@ local function endSession(searcher, reason)
         Player(s.target).state:set("searched", false, true)
     end
 
+    if s.mode == "rob" then
+        robEnded(s.target)
+    end
+
     TriggerClientEvent("raven_inventory:searchClosed", searcher, reason)
 end
 
@@ -126,6 +238,13 @@ local function log(title, message)
 end
 
 local function stillAllowed(searcher, s)
+    if s.mode == "rob" then
+        if GetGameTimer() >= s.untilAt then
+            return false, "rob_over"
+        end
+        return robCheck(searcher, s.target, true)
+    end
+
     local xPlayer = ESX.GetPlayerFromId(searcher)
     if not xPlayer then
         return false
@@ -139,10 +258,16 @@ local function stillAllowed(searcher, s)
     return job ~= nil and xPlayer.job.name == s.job and xPlayer.job.grade >= (job.minGrade or 0)
 end
 
-local function startSession(searcher, targetId, isAdmin, needsAdmin)
+local function startSession(searcher, targetId, mode, needsAdmin)
     local xPlayer, xTarget = ESX.GetPlayerFromId(searcher), ESX.GetPlayerFromId(targetId)
     if not xPlayer or not xTarget or searcher == targetId then
         return
+    end
+
+    local isAdmin = mode == "admin"
+
+    if pending[searcher] then
+        return notify(searcher, "search_refused")
     end
 
     if sessions[searcher] then
@@ -153,32 +278,39 @@ local function startSession(searcher, targetId, isAdmin, needsAdmin)
         return notify(searcher, "search_busy")
     end
 
-    if searchedBy[searcher] then
-        return notify(searcher, "search_refused")
+    if not isAdmin and isLocked(searcher) then
+        return notify(searcher, "locked")
     end
 
     local policy = adminPolicy
-    local job = Config.Search.jobs[xPlayer.job.name]
+    local job = mode == "job" and Config.Search.jobs[xPlayer.job.name] or nil
 
-    if not isAdmin then
+    if mode == "job" then
         if not job or xPlayer.job.grade < (job.minGrade or 0) or not near(searcher, targetId) then
             return notify(searcher, "search_refused")
         end
         policy = policies[xPlayer.job.name]
-    end
-
-    if Config.Hooks.CanSearch(searcher, targetId, isAdmin) == false then
+        if Config.Hooks.CanSearch(searcher, targetId, false) == false then
+            return notify(searcher, "search_refused")
+        end
+    elseif mode == "rob" then
+        policy = robPolicy
+    elseif Config.Hooks.CanSearch(searcher, targetId, true) == false then
         return notify(searcher, "search_refused")
     end
 
-    sessions[searcher] = {
+    local s = {
         target = targetId,
+        mode = mode,
         admin = isAdmin,
         needsAdmin = isAdmin and needsAdmin == true,
-        job = not isAdmin and xPlayer.job.name or nil,
+        job = mode == "job" and xPlayer.job.name or nil,
         policy = policy,
-        confiscate = not isAdmin and job and job.confiscate == true,
+        confiscate = job ~= nil and job.confiscate == true,
+        put = mode ~= "rob" or Rob.put == true,
+        untilAt = GetGameTimer() + (tonumber(Rob.maxTime) or 60) * 1000,
     }
+    sessions[searcher] = s
     searchedBy[targetId] = searcher
     Player(targetId).state:set("searched", true, true)
 
@@ -186,9 +318,20 @@ local function startSession(searcher, targetId, isAdmin, needsAdmin)
         items = { type = policy.items.type, list = policy.items.list },
         weapons = { type = policy.weapons.type, list = policy.weapons.list },
         accounts = { type = policy.accounts.type, list = policy.accounts.list },
-    }, xTarget.getName())
+    }, xTarget.getName(), {
+        mode = mode,
+        put = s.put,
+        takeBound = isAdmin or s.confiscate,
+        putBound = isAdmin,
+        id = targetId,
+    })
 
-    log("Search", ("%s [%d] searched %s [%d]%s"):format(xPlayer.getName(), searcher, xTarget.getName(), targetId, isAdmin and " as admin" or ""))
+    if mode == "rob" then
+        Config.Hooks.OnRob(searcher, targetId)
+    end
+
+    log(mode == "rob" and "Rob" or "Search", ("%s [%d] %s %s [%d]%s"):format(
+        xPlayer.getName(), searcher, mode == "rob" and "robbed" or "searched", xTarget.getName(), targetId, isAdmin and " as admin" or ""))
 end
 
 RegisterNetEvent("raven_inventory:search", function(targetId)
@@ -202,11 +345,122 @@ RegisterNetEvent("raven_inventory:search", function(targetId)
         return
     end
 
-    startSession(searcher, targetId, false)
+    startSession(searcher, targetId, "job")
 end)
 
 RegisterNetEvent("raven_inventory:searchClose", function()
     endSession(source)
+end)
+
+local function dropPending(robber, reason)
+    local p = pending[robber]
+    if not p then
+        return
+    end
+
+    pending[robber] = nil
+    if searchedBy[p.target] == robber and not (sessions[robber] and sessions[robber].target == p.target) then
+        searchedBy[p.target] = nil
+        if GetPlayerPed(p.target) ~= 0 then
+            Player(p.target).state:set("searched", false, true)
+        end
+        robEnded(p.target)
+    end
+
+    TriggerClientEvent("raven_inventory:robStopped", robber, reason)
+end
+
+RegisterNetEvent("raven_inventory:robStart", function(targetId)
+    local robber = source
+    if not Rob.enabled or limited(robber, "rob", 2, 3000) then
+        return
+    end
+
+    targetId = tonumber(targetId)
+    if not targetId or targetId ~= math.floor(targetId) or targetId == robber or pending[robber] or sessions[robber] then
+        return
+    end
+
+    local ok, reason = robCheck(robber, targetId)
+    if not ok then
+        return notify(robber, reason)
+    end
+
+    pending[robber] = { target = targetId, at = GetGameTimer() }
+    searchedBy[targetId] = robber
+    Player(targetId).state:set("searched", true, true)
+
+    TriggerClientEvent("raven_inventory:robProgress", robber, targetId, tonumber(Rob.duration) or 7000)
+    TriggerClientEvent("esx:showNotification", targetId, Config.Locale.GAME.rob_target, "error")
+end)
+
+RegisterNetEvent("raven_inventory:robFinish", function()
+    local robber = source
+    local p = pending[robber]
+    if not p then
+        return
+    end
+
+    if not RobRules.finished(p.at, GetGameTimer(), tonumber(Rob.duration) or 7000) then
+        return dropPending(robber)
+    end
+
+    local ok, reason = robCheck(robber, p.target, true)
+    pending[robber] = nil
+    local held = searchedBy[p.target] == robber
+    if held then
+        searchedBy[p.target] = nil
+    end
+
+    if ok then
+        startSession(robber, p.target, "rob")
+        if sessions[robber] then
+            return
+        end
+    end
+
+    if held then
+        if GetPlayerPed(p.target) ~= 0 then
+            Player(p.target).state:set("searched", false, true)
+        end
+        robEnded(p.target)
+    end
+    TriggerClientEvent("raven_inventory:robStopped", robber)
+    if not ok then
+        notify(robber, reason)
+    end
+end)
+
+RegisterNetEvent("raven_inventory:robCancel", function()
+    dropPending(source)
+end)
+
+local function heldByRobber(playerId)
+    local by = searchedBy[playerId]
+    return by ~= nil and (pending[by] ~= nil or (sessions[by] ~= nil and sessions[by].mode == "rob"))
+end
+
+RegisterNetEvent("raven_inventory:handsUp", function(up)
+    local playerId = source
+    if not Config.HandsUp or not Config.HandsUp.enabled or limited(playerId, "handsUp", 3, 1500) then
+        return
+    end
+
+    up = up == true
+    if up == handsUp(playerId) then
+        return
+    end
+
+    if up then
+        local ped = GetPlayerPed(playerId)
+        if ped == 0 or GetVehiclePedIsIn(ped, false) ~= 0 or dead(playerId) or sessions[playerId] or pending[playerId] then
+            return
+        end
+    elseif heldByRobber(playerId) then
+        return notify(playerId, "hands_held")
+    end
+
+    setHandsUp(playerId, up)
 end)
 
 local function moveItem(from, to, name, amount, confiscate)
@@ -287,8 +541,17 @@ RegisterNetEvent("raven_inventory:searchAction", function(act, kind, name, amoun
         return
     end
 
-    if not stillAllowed(searcher, s) then
-        return endSession(searcher, "search_refused")
+    if act == "put" and not s.put then
+        return
+    end
+
+    if not s.admin and isLocked(searcher) then
+        return notify(searcher, "locked")
+    end
+
+    local still, why = stillAllowed(searcher, s)
+    if not still then
+        return endSession(searcher, why or "search_refused")
     end
 
     if not s.admin and not near(searcher, s.target) then
@@ -353,7 +616,7 @@ RegisterNetEvent("raven_inventory:searchAction", function(act, kind, name, amoun
     Config.Hooks.OnSearchMove(searcher, s.target, act, kind, name, amount)
     TriggerClientEvent("raven_inventory:searchUpdate", searcher, snapshot(xTarget))
 
-    log("Search move", ("%s [%d] %s %s x%d %s %s [%d]%s%s"):format(
+    log(s.mode == "rob" and "Rob move" or "Search move", ("%s [%d] %s %s x%d %s %s [%d]%s%s"):format(
         xPlayer.getName(), searcher,
         act == "take" and (confiscate and "confiscated" or "took") or "put",
         name, amount,
@@ -371,14 +634,39 @@ AddEventHandler("playerDropped", function()
         endSession(playerId)
     end
 
+    dropPending(playerId)
+
     local searcher = searchedBy[playerId]
     if searcher then
-        endSession(searcher)
+        if pending[searcher] then
+            dropPending(searcher)
+        else
+            endSession(searcher)
+        end
     end
+
+    raised[playerId] = nil
+    robbedAt[playerId] = nil
 
     for id in pairs(buckets) do
         if id:find("^" .. playerId .. ":") then
             buckets[id] = nil
+        end
+    end
+end)
+
+AddEventHandler("onResourceStop", function(name)
+    if name ~= GetCurrentResourceName() then
+        return
+    end
+    for playerId in pairs(raised) do
+        if GetPlayerPed(playerId) ~= 0 then
+            Player(playerId).state:set("handsUp", false, true)
+        end
+    end
+    for target in pairs(searchedBy) do
+        if GetPlayerPed(target) ~= 0 then
+            Player(target).state:set("searched", false, true)
         end
     end
 end)
@@ -388,35 +676,69 @@ RegisterNetEvent("esx:onPlayerDeath", function()
     if sessions[playerId] then
         endSession(playerId)
     end
+    dropPending(playerId)
+    if not heldByRobber(playerId) or dead(playerId) then
+        setHandsUp(playerId, false)
+    end
 end)
 
 local function recheck(playerId)
     local s = sessions[playerId]
-    if s and not stillAllowed(playerId, s) then
-        endSession(playerId, "search_refused")
+    if not s then
+        return
+    end
+    local ok, why = stillAllowed(playerId, s)
+    if not ok then
+        endSession(playerId, why or "search_refused")
     end
 end
 
 AddEventHandler("esx:setJob", recheck)
 AddEventHandler("esx:setGroup", recheck)
 
+local function sweepFailed(what, playerId, err)
+    print(("^1[raven_inventory] %s check for %s failed: %s^7"):format(what, tostring(playerId), tostring(err)))
+end
+
 CreateThread(function()
     while true do
         Wait(1000)
-        for searcher, s in pairs(sessions) do
-            if not stillAllowed(searcher, s) then
-                endSession(searcher, "search_refused")
+        RobRules.sweep(sessions, function(searcher, s)
+            local still, why = stillAllowed(searcher, s)
+            if not still then
+                endSession(searcher, why or (s.mode == "rob" and "rob_over" or "search_refused"))
             elseif not s.admin and not near(searcher, s.target) then
                 endSession(searcher, "search_too_far")
             end
-        end
+        end, function(searcher, s, err)
+            sweepFailed("session", searcher, err)
+            endSession(searcher, s.mode == "rob" and "rob_over" or "search_refused")
+        end)
+
+        local late = GetGameTimer() - (tonumber(Rob.duration) or 7000) - 5000
+        RobRules.sweep(pending, function(robber, p)
+            if p.at < late or dead(robber) or gap(robber, p.target) > (tonumber(Rob.distance) or 1.5) + 1.5 then
+                dropPending(robber, "rob_stopped")
+            end
+        end, function(robber, _, err)
+            sweepFailed("pending robbery", robber, err)
+            dropPending(robber, "rob_stopped")
+        end)
+
+        RobRules.sweep(raised, function(playerId)
+            if not heldByRobber(playerId) and dead(playerId) then
+                setHandsUp(playerId, false)
+            end
+        end, function(playerId, _, err)
+            sweepFailed("hands up", playerId, err)
+        end)
     end
 end)
 
 if Config.Search.adminCommand and Config.Search.adminCommand ~= "" then
     ESX.RegisterCommand(Config.Search.adminCommand, "admin", function(xPlayer, args)
         if xPlayer then
-            startSession(xPlayer.source, args.playerId.source, true, true)
+            startSession(xPlayer.source, args.playerId.source, "admin", true)
         end
     end, false, {
         help = "Search a player's inventory",
@@ -428,7 +750,26 @@ if Config.Search.adminCommand and Config.Search.adminCommand ~= "" then
 end
 
 exports("searchPlayer", function(searcher, targetId, asAdmin)
-    startSession(tonumber(searcher), tonumber(targetId), asAdmin == true)
+    startSession(tonumber(searcher), tonumber(targetId), asAdmin == true and "admin" or "job")
+end)
+
+exports("isRobbing", function(robber)
+    robber = tonumber(robber)
+    return pending[robber] ~= nil or (sessions[robber] ~= nil and sessions[robber].mode == "rob")
+end)
+
+exports("isHandsUp", IsHandsUp)
+
+exports("isLocked", function(playerId)
+    playerId = tonumber(playerId)
+    return playerId ~= nil and isLocked(playerId), Config.Locale.GAME.locked
+end)
+
+exports("setHandsUp", function(playerId, up)
+    playerId = tonumber(playerId)
+    if playerId and (up == true or not heldByRobber(playerId)) then
+        setHandsUp(playerId, up == true)
+    end
 end)
 
 exports("endSearch", function(searcher)

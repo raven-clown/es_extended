@@ -103,6 +103,10 @@ local function charge(xPlayer, amount, reason)
     if not amount or amount <= 0 then
         return true
     end
+    if Config.Hooks.ItemGuarded(xPlayer.source) then
+        notify(xPlayer.source, L.guarded)
+        return false
+    end
     local acc = xPlayer.getAccount(Config.Account)
     if not acc or acc.money < amount then
         notify(xPlayer.source, L.no_money:format(ESX.Math.GroupDigits(amount)))
@@ -503,6 +507,9 @@ end
 function garageActions.trunk(playerId, xPlayer, s, row, opts)
     if not row.stored or row.parking ~= s.def.name then
         return notify(playerId, L.not_here)
+    end
+    if Config.Hooks.ItemGuarded(playerId) then
+        return notify(playerId, L.guarded)
     end
     local shell = Expiry.isShell(row)
     local price = shell and 0 or opts.trunk

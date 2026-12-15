@@ -421,6 +421,9 @@ local function trade(src, cb, shopId, pointIndex, offerId, times)
     if not allowed then
         return deny(limitWhy)
     end
+    if Trade.inventoryLocked(src) then
+        return deny("inventory_locked")
+    end
 
     local give, get = Trade.totals(offer.give, times), Trade.totals(offer.get, times)
     if not give or not get then
