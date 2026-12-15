@@ -11,7 +11,9 @@ function locate(rel) {
     const name = String(rel).replace(/\\/g, "/").split("/")[0];
     if (RESOURCES.has(name)) return resolve(RESOURCES, rel);
     if (name.startsWith("[")) throw new Error(`load by resource name, not folder: ${rel}`);
-    return path.join(REPO, rel);
+    const full = path.join(REPO, rel);
+    if (!fs.existsSync(full)) throw new Error(`unknown resource "${name}" and no repo file ${rel}`);
+    return full;
 }
 
 function findTests(folder, out) {

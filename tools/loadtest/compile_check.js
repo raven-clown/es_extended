@@ -33,7 +33,7 @@ function walk(folder, out) {
     if (isCoreRoot && !process.env.ESX_ROOT) {
         for (const [name, dir] of RESOURCES) {
             if (path.resolve(dir) === ROOT) continue;
-            files.push(...walk(dir, []).filter((file) => !/[\\/](web|html)[\\/]/.test(path.relative(dir, file))));
+            files.push(...walk(dir, []).filter((file) => !/(^|[\\/])(web|html)[\\/]/.test(path.relative(dir, file))));
         }
     }
     let failed = 0;

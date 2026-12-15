@@ -40,7 +40,12 @@ function preprocess(source) {
         .split("\n")
         .map((line) => {
             line = line.replace(/^(\s*)([A-Za-z_][\w.\[\]"']*)\s*(\+|-|\*|\/|\.\.)=\s*(.+?)\s*$/, (match, indent, target, operator, value) => `${indent}${target} = ${target} ${operator} (${value})`);
-            line = line.replace(/([A-Za-z_][\w.]*(?:\[[^\]]*\]|\([^()]*\))?)\?\.([A-Za-z_]\w*)/g, (match, object, field) => `__safe(${object}, "${field}")`);
+            if (line.includes("?.")) {
+                line = line
+                    .split(/("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')/)
+                    .map((part, i) => (i % 2 ? part : part.replace(/([A-Za-z_][\w.]*(?:\[[^\]]*\]|\([^()]*\))?)\?\.([A-Za-z_]\w*)/g, (match, object, field) => `__safe(${object}, "${field}")`)))
+                    .join("");
+            }
 
             if (line.includes("`")) {
                 let output = "";
