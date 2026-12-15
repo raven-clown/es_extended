@@ -2,6 +2,12 @@
 
 All notable changes to raven_economy. Versions follow [semantic versioning](https://semver.org).
 
+## [1.0.2] - 2026-12-15
+
+### Fixed
+
+- Trades are refused with `inventory_locked` and a fresh view while raven_inventory holds the player (hands up, being searched or robbed), so a robbery victim cannot sell or exchange items away mid-robbery. The check goes through `exports.raven_inventory:isLocked`, which reads only server tables, and is skipped when raven_inventory is not started
+
 ## [1.0.1] - 2026-12-14
 
 ### Fixed

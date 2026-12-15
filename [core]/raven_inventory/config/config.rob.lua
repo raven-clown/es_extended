@@ -6,6 +6,10 @@
 --@ weapons: the robber must hold one of these, by weapon name
 --@ zones: places where nobody can be robbed, { coords = vector3(x, y, z), radius = 50.0 }
 --@ maxTime: seconds the target's inventory stays open to the robber
+--@ The robber has to keep meeting every rule while the inventory is open, or it closes
+--@ cooldown: seconds after a robbery ends, or a progress bar is cancelled, before anyone can rob that player again. 0 or false turns it off
+--@ Once a robbery is open the robber may step back to Config.Search.distance before it closes
+--@ When a robbery ends the target's hands go down, unless they are dead
 --@ put: false means the robber can only take, never plant items on the target
 --@ items, weapons, accounts below the rules say what may be taken, same list format as Config.ItemActions
 Config.Rob = {
@@ -15,6 +19,7 @@ Config.Rob = {
     distance = 1.5,
     duration = 7000,
     maxTime = 60,
+    cooldown = 60,
     put = false,
     jobs = { "unemployed", "offpolice", "offambulance", "offcouncil", "offnightclub" },
     weapons = { "WEAPON_POOLCUE_LV3", "WEAPON_BOTTLE_LV3", "WEAPON_MACHETE_LV3", "WEAPON_KNUCKLE_LV3" },

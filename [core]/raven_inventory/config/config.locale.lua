@@ -22,6 +22,8 @@ Config.Locale = {
         rob_target = "Someone is robbing you",
         rob_stopped = "The robbery stopped",
         rob_over = "The robbery is over",
+        rob_cooldown = "This player was robbed moments ago, give them a break",
+        locked = "You cannot move items with your hands up or while someone searches you",
         handsup_input = "Raise or lower your hands",
         hands_held = "Keep your hands up, you are being robbed",
     },

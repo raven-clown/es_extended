@@ -57,6 +57,7 @@ Config.Locale = {
     key_received_rent = "You now rent %s from %s until %s",
     key_failed = "The vehicle could not be given, try again",
     key_cooldown = "This vehicle just changed hands, wait %s seconds",
+    guarded = "You cannot do this right now",
 
     UI = {
         empty = "NO VEHICLES",

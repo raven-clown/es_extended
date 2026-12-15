@@ -47,6 +47,7 @@ server_scripts {
     'server/classes/vehicle.lua',
     'server/modules/commands.lua',
     'server/modules/itemrules.lua',
+    'server/modules/itemguards.lua',
     'server/modules/inventory.lua',
     'server/modules/catalog.lua',
     'server/modules/weaponskins.lua',

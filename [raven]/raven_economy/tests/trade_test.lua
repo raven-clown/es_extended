@@ -185,3 +185,50 @@ test("refund_that_cannot_complete_is_reported", function()
     eq({ ok, why, name }, { false, "failed", "bread" })
     eq(broken, { { t = "account", name = "black_money", count = 10, sign = 1 } })
 end)
+
+local function inventory(state, answer)
+    local asked = 0
+    GetResourceState = function(name)
+        return name == "raven_inventory" and state or "missing"
+    end
+    exports = setmetatable({}, {
+        __index = function(_, name)
+            if name ~= "raven_inventory" then
+                return {}
+            end
+            return {
+                isLocked = function(_, src)
+                    asked = asked + 1
+                    return answer(src)
+                end,
+            }
+        end,
+    })
+    return function()
+        return asked
+    end
+end
+
+test("locked_inventory_refuses_trade", function()
+    local asked = inventory("started", function(src) return src == 4 end)
+    eq(Trade.inventoryLocked(4), true)
+    eq(Trade.inventoryLocked(5), false)
+    eq(asked(), 2)
+end)
+
+test("stopped_inventory_is_not_asked", function()
+    local asked = inventory("stopped", function() return true end)
+    eq(Trade.inventoryLocked(4), false)
+    eq(asked(), 0)
+end)
+
+test("inventory_error_does_not_block", function()
+    local asked = inventory("started", function() error("boom") end)
+    eq(Trade.inventoryLocked(4), false)
+    eq(asked(), 1)
+end)
+
+test("only_true_locks", function()
+    inventory("started", function() return 1 end)
+    eq(Trade.inventoryLocked(4), false)
+end)

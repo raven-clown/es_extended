@@ -53,10 +53,10 @@ Settings live in `config/`, one file per topic. Every setting has a comment abov
 | `config.accounts.lua` | Hidden accounts (bank by default), account buttons |
 | `config.weapons.lua` | Weapon categories, weapon buttons, draw and holster animations |
 | `config.search.lua` | Which jobs may search, from which grade, and what they may move |
-| `config.rob.lua` | Robbing on or off, who may rob, the weapons a robber needs, safe zones, what may be taken, hands up |
+| `config.rob.lua` | Robbing on or off, who may rob, the weapons a robber needs, safe zones, how long before the same player can be robbed again (`cooldown`), what may be taken, hands up |
 | `config.locale.lua` | Every text shown in the game and in the UI |
 | `functions/config.functions.client.lua` | Hooks: can the inventory open, opened, closed, custom item use |
-| `functions/config.functions.server.lua` | Hooks: can a search start, confiscated items, every search move, who counts as dead or robbable, can a robbery start, a robbery opened |
+| `functions/config.functions.server.lua` | Hooks: can a search start, confiscated items, every search move, who counts as dead or robbable, can a robbery start or go on (`CanBeRobbed` and `CanRob` run again every second of a robbery), a robbery opened |
 
 Button lists use one format everywhere:
 
@@ -89,6 +89,7 @@ Server:
 | `searchPlayer(searcherId, targetId, asAdmin)` | Start a search from your own script (handcuff menus, interaction menus) |
 | `endSearch(searcherId)` | End a search |
 | `isSearched(targetId)` | Is someone searching this player right now |
+| `isLocked(playerId)` | True while the player has their hands up or is being searched by police or robbed, a pending robbery included. An admin inspecting the player does not lock them. Reads the server's own tables, never state bags. A second value carries the notice text. Vaults and trunks refuse every move from a locked player; if the call itself fails they let the move through |
 
 ### Containers
 
@@ -167,7 +168,10 @@ The server decides everything in a search. The client only sends what to move.
 - A search ends when the searcher walks away, dies, closes the UI, loses the job or grade (or admin, for `/inv`) or either player leaves
 - Moves are rate limited and sent to the core's Discord log as `Inventory` (the default webhook unless you set one for that name)
 - A robbery checks on the server, at the start and again when the bar ends: robbing is on, the robber's job, the weapon in the robber's hands, both players on foot, the robber outside every safe zone, the distance, the target dead or hands up (`CanBeRobbed`), nobody else searching them, and `CanRob`. A bar that ends early is refused
-- A robber can only take, never put, unless `Config.Rob.put` is true. Bound items stay with their owner. The session ends after `Config.Rob.maxTime` seconds or when the robber dies, walks away or loses an allowed job
+- A robber can only take, never put, unless `Config.Rob.put` is true. Bound items stay with their owner. The session ends after `Config.Rob.maxTime` seconds or as soon as any start rule fails: the robber dies, walks away, puts the weapon away, gets in a vehicle, enters a safe zone or loses an allowed job, the target is no longer dead or hands up, or `CanRob` says no
+- When a robbery ends for any reason, or a progress bar is cancelled, the target's hands go down unless they are dead, and nobody can rob them for `Config.Rob.cooldown` seconds
+- A player with hands up or being searched by police or robbed cannot rob, start a police search, move items in a search, or move items in a vault or trunk. An admin inspection does not lock the player being inspected, and a locked admin can still open and use an admin search
+- `IsDead`, `CanBeRobbed` and `CanRob` run inside a protected call. An error is printed and counts as false, so a robbery is refused or ends instead of hanging. The server's one second check handles each session on its own, so one failure cannot stop the others
 
 ## Building the UI
 

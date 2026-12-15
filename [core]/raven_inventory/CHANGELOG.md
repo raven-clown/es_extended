@@ -9,14 +9,22 @@ All notable changes to raven_inventory. Versions follow [semantic versioning](ht
 - Hands up on Y (`Config.HandsUp`). The player kneels with hands behind the head, cannot move, use items or open the inventory, and cannot lower them while being robbed. The state lives in the `handsUp` player state bag, set only by the server
 - Hooks `IsDead`, `CanBeRobbed`, `CanRob` and `OnRob`, and exports `isRobbing` and `setHandsUp`
 - `Config.Header` turns the id, the character name and the weight bar in the inventory header on or off
+- Export `isLocked(playerId)`: true while the player has hands up or is being searched by police or robbed, a pending robbery included. An admin inspecting a player does not lock them. It reads server tables only, never state bags. The shared storage library asks it before every vault or trunk move and refuses a locked player before anything changes; if the export call fails, the player counts as not locked, the same as es_extended and raven_economy. `RavenStorage.MOVE_FIELDS` now carries `source`
+- `Config.Rob.cooldown` (60 seconds): after a robbery ends, or a progress bar is dropped, nobody can rob that player again until it runs out
 
 ### Changed
 - The second pane of a search says what kind it is: Search for police, Inspect for admins, Rob for robbers, with the target's server id next to it
 - Items that cannot be taken get a red ring, a grey picture and a red cross, and the tooltip says why. Dragging an item the other side refuses greys that side out
 - `searchOpen` gets a fourth argument `{ mode, put, takeBound, putBound, id }`
+- A robbery runs every start rule again each second while the inventory is open: the weapon in hand, safe zones, the robber on foot, distance, the target still dead or hands up (`CanBeRobbed`) and `CanRob`. Before, only the time, the robber's death and job were checked. The session closes with the reason that failed
+- A player with hands up or being searched by police or robbed cannot rob, start a police search or move items in someone else's search. An admin search (`/inv` or `searchPlayer` with `asAdmin`) still opens and works for a locked admin
+- A hook that throws in `IsDead`, `CanBeRobbed` or `CanRob` no longer breaks robbing: the error is printed, `IsDead` counts as false, and `CanBeRobbed` or `CanRob` count as no, so the robbery is refused or ends
 
 ### Fixed
 - The client read the core's item rules as strings while the core sends booleans, so every item with any rule showed a lock and lost give and drop. Only items with `give = false` or `drop = false` count as bound now
+- A robbed player kept their hands up forever after the robbery ended. Their hands now go down when the session ends for any reason, or when a pending robbery is dropped or finishes without opening, unless they are dead
+- A pending robbery that finished without opening could leave the target marked as searched
+- An error in one session, pending robbery or hands up check stopped the server's one second loop for good, leaving robbed players held forever. Each entry is now checked on its own; a session or pending robbery whose check fails is ended
 
 ## [1.7.0] - 2026-12-14
 

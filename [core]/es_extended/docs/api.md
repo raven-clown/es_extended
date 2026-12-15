@@ -50,6 +50,7 @@ Server side, called as `exports.es_extended:name(...)`.
 | `clearItemRules` | | Removes every rule the calling resource set and returns how many. Rules are kept when that resource stops, so restarting it never lets bound items slip out |
 | `getItemRules` | `kind, name` | The rule or nil |
 | `itemAllowed` | `kind, name, action, personal?` | `action` is `give`, `drop` or `store`. Giving and dropping in the core check this |
+| `isItemGuarded` | `playerId` | `true` when a guard in `Config.ItemGuards` blocks this player from using, giving or dropping right now, see [Item guards](configuration.md#item-guards). Resources that spend or move items outside `esx:useItem` call it to refuse the same way. Wrap it in `pcall` so a stopped core never blocks |
 
 Client side: `getDimension`, `getStatus`, `getStatuses`, `getSkin`, `getSavedSkin`, `openSkinEditor`, `requestSkinSession`, `submitSkin`, `previewSkin`, `resetSkin`, `closeSkinSession`, `isSkinSessionOpen`, `GetItemInfo`, `GetItemCatalog`.
 

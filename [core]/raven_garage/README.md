@@ -62,7 +62,7 @@ Trunks moved to [raven_trunk](../raven_trunk/README.md). Capacity per model now 
 | `stores/*.lua` | `AddStore({...})`: garage, type, zone, auto store, unowned vehicles, trunk link, exit spot |
 | `config.locale.lua` | Every text shown in the game and in the UI |
 | `functions/config.functions.client.lua` | Hooks: can a menu open, read fuel, set fuel after spawning, your own text UI |
-| `functions/config.functions.server.lua` | Hooks: can a player use a point, prices, spawned, stored |
+| `functions/config.functions.server.lua` | Hooks: can a player use a point, prices, spawned, stored, item guard |
 
 Garage options:
 

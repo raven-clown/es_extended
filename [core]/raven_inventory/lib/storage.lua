@@ -665,13 +665,32 @@ function Store:fits(id, name, amount, rules)
     return data ~= nil and fits(self, data, rules, name, amount)
 end
 
+local function askLocked(playerId)
+    return exports.raven_inventory:isLocked(playerId)
+end
+
+function RavenStorage.locked(playerId)
+    if not playerId then
+        return false
+    end
+    local ok, locked, notice = pcall(askLocked, playerId)
+    if ok and locked == true then
+        return true, notice
+    end
+    return false
+end
+
 RavenStorage.MOVE_FIELDS = {
-    "identifier", "job", "isAdmin", "getName", "getInventoryItem", "removeInventoryItem", "addInventoryItem",
+    "source", "identifier", "job", "isAdmin", "getName", "getInventoryItem", "removeInventoryItem", "addInventoryItem",
     "canCarryItem", "getAccount", "removeAccountMoney", "addAccountMoney", "getWeapon", "removeWeapon",
     "hasWeapon", "addWeapon", "setWeaponTint", "addWeaponComponent",
 }
 
 local function move(self, xPlayer, id, act, kind, name, amount, rules, reason)
+    local locked, notice = RavenStorage.locked(xPlayer.source)
+    if locked then
+        return false, notice
+    end
     if act ~= "put" and act ~= "take" then
         return false
     end

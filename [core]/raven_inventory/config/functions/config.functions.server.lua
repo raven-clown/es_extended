@@ -27,11 +27,13 @@ end
 
 --@ True when this player can be robbed. By default that is dead or hands up
 --@ Add your own states here, handcuffed or tied up
+--@ Checked again every second while the robbery lasts, so keep it cheap
 Config.Hooks.CanBeRobbed = function(targetId)
     return Config.Hooks.IsDead(targetId) or IsHandsUp(targetId)
 end
 
 --@ Runs before a robbery starts, after every rule in Config.Rob passed. Return false to refuse
+--@ Checked again every second while the robbery lasts, false ends it
 Config.Hooks.CanRob = function(robberId, targetId)
     return true
 end

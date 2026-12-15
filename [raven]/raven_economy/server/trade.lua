@@ -164,4 +164,17 @@ function EconomyTrade.run(xPlayer, give, get, items, reason)
     return true
 end
 
+local function askInventory(src)
+    return exports.raven_inventory:isLocked(src)
+end
+
+--@ True while raven_inventory holds the player (hands up, searched or robbed). Stopped or erroring never blocks
+function EconomyTrade.inventoryLocked(src)
+    if GetResourceState("raven_inventory") ~= "started" then
+        return false
+    end
+    local ok, locked = pcall(askInventory, src)
+    return ok and locked == true
+end
+
 return EconomyTrade

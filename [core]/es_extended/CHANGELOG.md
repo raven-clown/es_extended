@@ -2,6 +2,12 @@
 
 All notable changes to this core. Versions follow [semantic versioning](https://semver.org).
 
+## [Unreleased]
+
+### Added
+- `Config.ItemGuards` in `config/server/inventory.lua`: resources asked before a player uses, gives or drops anything through `esx:useItem`, `esx:giveInventoryItem` (the giver) and `esx:removeInventoryItem`. The default asks `raven_inventory`'s `isLocked` export, so a player with hands up or being searched or robbed cannot pass items, money, weapons or ammo away mid-robbery. Only started resources are asked and a guard that errors never blocks. The refusal uses the new `inventory_locked` locale key
+- Server export `isItemGuarded(playerId)`, a boolean from the same guards, so resources that take items or cash outside `esx:useItem` can refuse a player who is being robbed
+
 ## [2.8.0] - 2026-12-13
 
 ### Changed

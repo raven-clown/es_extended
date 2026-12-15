@@ -51,6 +51,9 @@ function RobRules.canStart(c)
     if c.distance > c.maxDistance then
         return false, "no_player_near"
     end
+    if c.cooling then
+        return false, "rob_cooldown"
+    end
     if not c.targetHelpless then
         return false, "rob_not_helpless"
     end
@@ -60,6 +63,38 @@ function RobRules.canStart(c)
     return true
 end
 
+function RobRules.cooling(endedAt, now, seconds)
+    seconds = tonumber(seconds) or 0
+    return endedAt ~= nil and seconds > 0 and now - endedAt < seconds * 1000
+end
+
 function RobRules.finished(startedAt, now, duration)
     return now - startedAt >= duration - SLACK
+end
+
+function RobRules.call(fn, fallback, ...)
+    local ok, value = pcall(fn, ...)
+    if ok then
+        return value
+    end
+    return fallback, value
+end
+
+function RobRules.sweep(list, step, failed)
+    for key, value in pairs(list) do
+        local ok, err = pcall(step, key, value)
+        if not ok and failed then
+            pcall(failed, key, value, err)
+        end
+    end
+end
+
+function RobRules.locked(handsUp, searcher, session, playerId)
+    if handsUp then
+        return true
+    end
+    if searcher == nil then
+        return false
+    end
+    return not (session and session.admin and session.target == playerId)
 end

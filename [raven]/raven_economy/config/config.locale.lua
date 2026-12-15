@@ -26,6 +26,7 @@ Config.Locale = {
     meta = "You cannot use this",
     any = "You cannot use this",
     dead = "You cannot do this now",
+    inventory_locked = "You cannot trade with your hands up or while being searched",
 
     ui = {
         all = "All",
