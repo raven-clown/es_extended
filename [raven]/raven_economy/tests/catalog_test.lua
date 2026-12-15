@@ -2,7 +2,7 @@ function vector3(x, y, z)
     return { x = x, y = y, z = z }
 end
 
-local Catalog = load_module("[raven]/raven_economy/shared/catalog.lua")
+local Catalog = load_module("raven_economy/shared/catalog.lua")
 
 local function shop(offers, extra)
     local s = { id = "s", points = { { coords = { x = 0, y = 0, z = 0 } } }, offers = offers }

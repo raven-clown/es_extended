@@ -1,5 +1,5 @@
 Config = { Trunk = { enabled = true, radius = 40.0, candidates = 4 }, Slack = 1.5, Hooks = {}, VehicleRules = {} }
-local Logic = load_module("[raven]/raven_alljob/shared/logic.lua")
+local Logic = load_module("raven_alljob/shared/logic.lua")
 json = { decode = function() return {} end, encode = function() return "{}" end }
 GetResourceKvpString = function() return nil end
 CreateThread = function() end
@@ -24,7 +24,7 @@ exports = {
     },
 }
 
-local Trunk = load_module("[raven]/raven_alljob/server/trunk.lua")
+local Trunk = load_module("raven_alljob/server/trunk.lua")
 
 local function player(weight, maxWeight, owned)
     local p = { inv = {}, w = weight }

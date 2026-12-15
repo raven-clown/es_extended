@@ -1,4 +1,4 @@
-local Reports = load_module("[core]/raven_admin/server/lib/reports.lua")
+local Reports = load_module("raven_admin/server/lib/reports.lua")
 
 local cfg = { Cooldown = 60, MaxOpen = 2, MinLength = 5, MaxLength = 300 }
 

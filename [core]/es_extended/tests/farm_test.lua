@@ -28,7 +28,7 @@ end
 local function boot(farmSettings, enabled)
     flags, exported, handlers = {}, {}, {}
     Config = { AntiCheat = { Enabled = enabled, Farm = farmSettings } }
-    load_module("[core]/es_extended/server/modules/farm.lua")
+    load_module("es_extended/server/modules/farm.lua")
 end
 
 boot()

@@ -1,4 +1,4 @@
-local Tools = load_module("[core]/raven_admin/server/lib/tools.lua")
+local Tools = load_module("raven_admin/server/lib/tools.lua")
 
 test("each_tool_maps_to_the_anticheat_checks_it_would_trip", function()
     eq(Tools.checks({ noclip = true }), { "abilities", "movement" })

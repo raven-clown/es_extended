@@ -1,4 +1,4 @@
-local Restart = load_module("[core]/raven_admin/server/lib/restart.lua")
+local Restart = load_module("raven_admin/server/lib/restart.lua")
 
 test("times_are_parsed_sorted_and_bad_ones_dropped", function()
     eq(Restart.parse({ "18:00", "6:30", "25:00", "x", "06:30", "00:00" }), { 0, 390, 1080 })

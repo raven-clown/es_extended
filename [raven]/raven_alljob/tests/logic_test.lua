@@ -1,4 +1,4 @@
-local Logic = load_module("[raven]/raven_alljob/shared/logic.lua")
+local Logic = load_module("raven_alljob/shared/logic.lua")
 
 local curve = { max = 30, base = 100, growth = 1.5 }
 

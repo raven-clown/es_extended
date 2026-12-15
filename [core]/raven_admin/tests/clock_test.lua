@@ -1,4 +1,4 @@
-local Clock = load_module("[core]/raven_admin/shared/clock.lua")
+local Clock = load_module("raven_admin/shared/clock.lua")
 
 test("game_time_runs_from_the_base_at_the_configured_rate", function()
     local s = { minutes = 12 * 60, at = 1000, rate = 2000, freeze = false }

@@ -4,7 +4,9 @@ const mysql = require("mysql2/promise");
 const { SERVER } = require("./lib");
 
 const DB = "expiry_migrate_test";
-const FILE = path.join(__dirname, "..", "..", "[core]", "raven_expire", "sql", "migrate_from_undg_and_rented.sql");
+const { resources, resolve } = require(path.join(__dirname, "..", "resources.js"));
+
+const FILE = resolve(resources(path.join(__dirname, "..", "..")), "raven_expire/sql/migrate_from_undg_and_rented.sql");
 
 function split(sql) {
     const out = [];

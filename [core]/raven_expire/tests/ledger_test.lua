@@ -1,4 +1,4 @@
-local Ledger = load_module("[core]/raven_expire/server/ledger.lua")
+local Ledger = load_module("raven_expire/server/ledger.lua")
 local NOW = 1000000
 
 test("grant_pass_new", function()

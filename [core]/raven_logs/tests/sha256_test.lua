@@ -1,4 +1,4 @@
-local Sha = load_module("[core]/raven_logs/server/lib/sha256.lua")
+local Sha = load_module("raven_logs/server/lib/sha256.lua")
 
 test("sha256_known_vectors", function()
     eq(Sha.hex(""), "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855")

@@ -1,4 +1,4 @@
-local Char = load_module("[core]/raven_admin/server/lib/char.lua")
+local Char = load_module("raven_admin/server/lib/char.lua")
 
 local CATALOG = {
     items = { bread = true, water = true },

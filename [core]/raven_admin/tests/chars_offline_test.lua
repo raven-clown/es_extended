@@ -6,7 +6,7 @@ Wait = function(ms) now = now + ms end
 Core = { playersByIdentifier = {} }
 local hold = {}
 exports = function(name, fn) hold[name] = fn end
-load_module("[core]/es_extended/server/modules/charhold.lua")
+load_module("es_extended/server/modules/charhold.lua")
 
 local released = {}
 exports = {
@@ -43,8 +43,8 @@ AdminStore = {
 AdminCore = { ESX = { GetConfig = function() return 9999 end } }
 AdminPlayers = {}
 AdminInput = {}
-load_module("[core]/raven_admin/server/lib/char.lua")
-local Chars = load_module("[core]/raven_admin/server/chars.lua") or AdminChars
+load_module("raven_admin/server/lib/char.lua")
+local Chars = load_module("raven_admin/server/chars.lua") or AdminChars
 
 local function fresh(id)
     rows[id] = { accounts = "", inventory = "", loadout = "" }

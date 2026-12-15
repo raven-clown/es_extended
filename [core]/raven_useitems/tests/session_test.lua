@@ -1,4 +1,4 @@
-local Session = load_module("[core]/raven_useitems/server/session.lua")
+local Session = load_module("raven_useitems/server/session.lua")
 
 local items = { i_repair = { duration = 10000 }, card = { duration = 0 } }
 

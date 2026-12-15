@@ -1,4 +1,4 @@
-local Rules = load_module("[core]/raven_fashions/shared/rules.lua")
+local Rules = load_module("raven_fashions/shared/rules.lua")
 
 local function v3(x, y, z)
     return { x = x, y = y, z = z }

@@ -1,4 +1,4 @@
-local B64 = load_module("[core]/raven_admin/client/base64.lua")
+local B64 = load_module("raven_admin/client/base64.lua")
 
 test("encodes_like_the_standard_alphabet_with_padding", function()
     eq(B64.encode(""), "")

@@ -1,5 +1,5 @@
-local Id = load_module("[core]/raven_logs/server/lib/id.lua")
-local Sql = load_module("[core]/raven_logs/server/lib/cars_sql.lua")
+local Id = load_module("raven_logs/server/lib/id.lua")
+local Sql = load_module("raven_logs/server/lib/cars_sql.lua")
 
 test("insert_has_no_nil_params", function()
     local sql, params = Sql.insert({

@@ -1,4 +1,4 @@
-local Cart = load_module("[core]/raven_admin/server/lib/cart.lua")
+local Cart = load_module("raven_admin/server/lib/cart.lua")
 
 local CATALOG = {
     items = { bread = true, water = true },

@@ -1,4 +1,4 @@
-local Clock = load_module("[core]/raven_weather/shared/clock.lua")
+local Clock = load_module("raven_weather/shared/clock.lua")
 
 local flat = Clock.normalize({ DayMs = 2000, NightMs = 2000, DayStart = 360, NightStart = 1080 })
 local split = Clock.normalize({ DayMs = 5000, NightMs = 1000, DayStart = 360, NightStart = 1080 })

@@ -1,4 +1,4 @@
-local Points = load_module("[raven]/raven_alljob/shared/points.lua")
+local Points = load_module("raven_alljob/shared/points.lua")
 
 local job = { id = "mine", coords = { x = 100.0, y = -200.0, z = 40.0 }, radius = 25.0 }
 local spots = { { level = 1, count = 8 }, { level = 10, count = 3, yield = 1 } }

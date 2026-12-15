@@ -1,4 +1,4 @@
-local Claims = load_module("[core]/raven_garage/server/vault_route.lua")
+local Claims = load_module("raven_garage/server/vault_route.lua")
 
 local function vault(capacity, weaponSlots)
     local v = { items = {}, weapons = {}, accounts = {}, used = 0, wslots = weaponSlots or 99 }

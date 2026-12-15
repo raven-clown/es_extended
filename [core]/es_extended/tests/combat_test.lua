@@ -43,7 +43,7 @@ GetEntityAttachedTo = function(entity) return entities[entity].attached or 0 end
 local function boot(settings)
     handlers = {}
     Config = { AntiCheat = settings or { Melee = { Weapons = { "WEAPON_UNARMED", "WEAPON_BAT" } } } }
-    load_module("[core]/es_extended/server/modules/combat.lua")
+    load_module("es_extended/server/modules/combat.lua")
 end
 
 local function fire(name, ...)

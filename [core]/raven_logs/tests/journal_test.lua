@@ -31,8 +31,8 @@ local function setup()
             return 1
         end },
     }
-    load_module("[core]/raven_logs/server/lib/sql.lua")
-    load_module("[core]/raven_logs/server/journal.lua")
+    load_module("raven_logs/server/lib/sql.lua")
+    load_module("raven_logs/server/journal.lua")
     return inserted, store
 end
 
@@ -113,7 +113,7 @@ end)
 
 test("replay_writes_logs_then_items_then_delivery_marks", function()
     local _, store = setup()
-    load_module("[core]/raven_logs/server/lib/items_sql.lua")
+    load_module("raven_logs/server/lib/items_sql.lua")
     local function itemKind()
         Journal.kind("item", {
             record = function(r) return { id = r.id, kind = r.kind, name = r.name, delta = r.delta, resource = r.resource } end,

@@ -1,4 +1,4 @@
-local Input = load_module("[core]/raven_admin/server/lib/input.lua")
+local Input = load_module("raven_admin/server/lib/input.lua")
 
 test("text_is_trimmed_kept_on_one_line_and_bounded", function()
     eq(Input.text("  hello \n world\0 ", 3, 64), "hello world")

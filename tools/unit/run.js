@@ -2,8 +2,19 @@ const fs = require("fs");
 const path = require("path");
 const { LuaFactory } = require(path.join(__dirname, "..", "loadtest", "node_modules", "wasmoon"));
 
+const { resources, resolve } = require(path.join(__dirname, "..", "resources.js"));
+
 const REPO = path.resolve(__dirname, "..", "..");
-const ROOTS = ["[core]", "[raven]"].map((name) => path.join(REPO, name)).filter((dir) => fs.existsSync(dir));
+const RESOURCES = resources(REPO);
+
+function locate(rel) {
+    const name = String(rel).replace(/\\/g, "/").split("/")[0];
+    if (RESOURCES.has(name)) return resolve(RESOURCES, rel);
+    if (name.startsWith("[")) throw new Error(`load by resource name, not folder: ${rel}`);
+    const full = path.join(REPO, rel);
+    if (!fs.existsSync(full)) throw new Error(`unknown resource "${name}" and no repo file ${rel}`);
+    return full;
+}
 
 function findTests(folder, out) {
     for (const name of fs.readdirSync(folder)) {
@@ -72,7 +83,7 @@ end
 `;
 
 (async () => {
-    const files = process.argv.length > 2 ? process.argv.slice(2).map((f) => path.resolve(f)) : ROOTS.reduce((out, dir) => findTests(dir, out), []);
+    const files = process.argv.length > 2 ? process.argv.slice(2).map((f) => path.resolve(f)) : [...RESOURCES.values()].reduce((out, dir) => findTests(dir, out), []);
     let passed = 0;
     let failed = 0;
 
@@ -98,7 +109,7 @@ end
             }
             return true;
         });
-        lua.global.set("__read", (rel) => fs.readFileSync(path.join(REPO, rel), "utf8"));
+        lua.global.set("__read", (rel) => fs.readFileSync(locate(rel), "utf8"));
         await lua.doString(PRELUDE);
         console.log("# " + path.relative(REPO, file));
         try {

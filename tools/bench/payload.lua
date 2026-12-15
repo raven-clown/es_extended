@@ -107,11 +107,11 @@ local function load_cfx(rel)
     return assert(load(table.concat(lines, "\n"), "@" .. rel))()
 end
 
-local getInventory = load_cfx("[core]/es_extended/server/classes/player/functions/getInventory.lua")
+local getInventory = load_cfx("es_extended/server/classes/player/functions/getInventory.lua")
 
 ESX = { Items = catalog, GetConfig = function() return { { name = "money", label = "Cash" }, { name = "black_money", label = "Dirty money" } } end, DiscordLog = function() end }
 Core = {}
-pcall(load_module, "[core]/es_extended/shared/modules/catalog.lua")
+pcall(load_module, "es_extended/shared/modules/catalog.lua")
 
 print("")
 print("== login inventory payload (msgpack bytes, inventory field only) ==")
@@ -159,7 +159,7 @@ function TriggerClientEvent(_, _, ...)
     sent = args(...)
 end
 
-load_module("[core]/raven_inventory/lib/storage.lua")
+load_module("raven_inventory/lib/storage.lua")
 local store = RavenStorage.new({ table = "raven_vault", key = "id", event = "raven_vault:update" })
 local items = {}
 for i = 1, 200 do

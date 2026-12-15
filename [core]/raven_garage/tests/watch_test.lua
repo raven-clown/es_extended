@@ -56,7 +56,7 @@ History = {
     place = function(g, p, c) return ("at=%d,%d,%d"):format(math.floor(c.x + 0.5), math.floor(c.y + 0.5), math.floor(c.z + 0.5)) end,
 }
 
-local Watch = load_module("[core]/raven_garage/server/watch.lua")
+local Watch = load_module("raven_garage/server/watch.lua")
 
 local function reset()
     timer = timer + 10000000

@@ -1,6 +1,6 @@
-load_module("[core]/raven_weather/shared/clock.lua")
-local State = load_module("[core]/raven_weather/server/state.lua")
-local Cycle = load_module("[core]/raven_weather/server/cycle.lua")
+load_module("raven_weather/shared/clock.lua")
+local State = load_module("raven_weather/server/state.lua")
+local Cycle = load_module("raven_weather/server/cycle.lua")
 
 local cfg = {
     Weather = "extrasunny",

@@ -1,4 +1,4 @@
-local Feed = load_module("[core]/raven_admin/server/lib/feed.lua")
+local Feed = load_module("raven_admin/server/lib/feed.lua")
 
 local function flag(license, reason, detail)
     return { license = license, src = 1, name = "P", reason = reason, detail = detail }

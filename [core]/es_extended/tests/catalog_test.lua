@@ -1,5 +1,5 @@
 ESX = {}
-load_module("[core]/es_extended/shared/modules/catalog.lua")
+load_module("es_extended/shared/modules/catalog.lua")
 
 local items = {
     bread = { name = "bread", label = "Bread", weight = 1, limit = 10 },

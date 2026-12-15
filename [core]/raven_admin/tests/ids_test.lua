@@ -1,4 +1,4 @@
-local Ids = load_module("[core]/raven_admin/server/lib/ids.lua")
+local Ids = load_module("raven_admin/server/lib/ids.lua")
 
 local OPTS = { TokenMatch = 2, BanIp = false }
 

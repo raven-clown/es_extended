@@ -1,5 +1,5 @@
-load_module("[core]/raven_admin/server/lib/ids.lua")
-local Links = load_module("[core]/raven_admin/server/lib/links.lua")
+load_module("raven_admin/server/lib/ids.lua")
+local Links = load_module("raven_admin/server/lib/links.lua")
 
 local me = { license = "license:me", steam = "steam:1", discord = "discord:2", fivem = nil, ip = "ip:1.2.3.4" }
 

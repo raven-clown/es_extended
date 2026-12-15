@@ -46,7 +46,7 @@ Runs the real server Lua of the core inside a Lua 5.4 VM (wasmoon) under Node, w
 ```sh
 cd loadtest
 npm install
-node compile_check.js                       # compiles every server, shared and config file, and every Lua file under [raven]
+node compile_check.js                       # compiles every server, shared and config file of the core, and every Lua file of the other resources
 node sim.js --db bench_base --players 2048 --fighters 50 --duration 360 --save 10 --label run1
 ```
 

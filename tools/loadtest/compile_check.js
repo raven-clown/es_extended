@@ -2,7 +2,10 @@ const fs = require("fs");
 const path = require("path");
 const { LuaFactory } = require("wasmoon");
 
-const ROOT = path.resolve(process.env.ESX_ROOT || path.join(__dirname, "..", "..", "[core]", "es_extended"));
+const { resources } = require(path.join(__dirname, "..", "resources.js"));
+
+const RESOURCES = resources(path.join(__dirname, "..", ".."));
+const ROOT = path.resolve(process.env.ESX_ROOT || RESOURCES.get("es_extended"));
 const source = fs.readFileSync(path.join(__dirname, "sim.js"), "utf8").replace(/\r\n/g, "\n");
 const joaat = new Function(source.match(/function joaat[\s\S]*?\n}\n/)[0] + "; return joaat;")();
 const preprocess = new Function("joaat", source.match(/function preprocess[\s\S]*?\n}\n/)[0] + "; return preprocess;")(joaat);
@@ -27,9 +30,11 @@ function walk(folder, out) {
     const files = isCoreRoot
         ? [...walk(path.join(ROOT, "server"), []), ...walk(path.join(ROOT, "shared"), []), ...walk(path.join(ROOT, "config"), []), path.join(ROOT, "locale.lua"), path.join(__dirname, "host.lua"), path.join(__dirname, "driver.lua"), path.join(__dirname, "overrides.lua")]
         : walk(ROOT, []);
-    const RAVEN = path.join(__dirname, "..", "..", "[raven]");
-    if (isCoreRoot && !process.env.ESX_ROOT && fs.existsSync(RAVEN)) {
-        files.push(...walk(RAVEN, []).filter((file) => !/[\\/](web|html)[\\/]/.test(path.relative(RAVEN, file))));
+    if (isCoreRoot && !process.env.ESX_ROOT) {
+        for (const [name, dir] of RESOURCES) {
+            if (path.resolve(dir) === ROOT) continue;
+            files.push(...walk(dir, []).filter((file) => !/(^|[\\/])(web|html)[\\/]/.test(path.relative(dir, file))));
+        }
     }
     let failed = 0;
 
@@ -41,10 +46,10 @@ function walk(folder, out) {
     for (const file of files) {
         const text = fs.readFileSync(file, "utf8").replace(/^\uFEFF/, "");
 
-        const isCore = path.resolve(file).startsWith(path.resolve(ROOT)) && !path.resolve(file).startsWith(path.resolve(__dirname));
+        const isResource = !path.resolve(file).startsWith(path.resolve(__dirname));
 
-        lua.global.set("__source", isCore ? preprocess(text) : text);
-        lua.global.set("__name", path.relative(ROOT, file));
+        lua.global.set("__source", isResource ? preprocess(text) : text);
+        lua.global.set("__name", path.relative(path.join(__dirname, "..", ".."), file));
         await lua.doString('local chunk, err = load(__source, "@" .. __name) if not chunk then __report(__name, err) end');
     }
 

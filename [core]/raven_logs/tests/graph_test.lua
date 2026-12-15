@@ -1,4 +1,4 @@
-local Graph = load_module("[core]/raven_logs/server/lib/graph.lua")
+local Graph = load_module("raven_logs/server/lib/graph.lua")
 
 local function P(id) return "char1:" .. id end
 

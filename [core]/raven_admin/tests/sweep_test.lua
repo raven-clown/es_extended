@@ -1,4 +1,4 @@
-local Sweep = load_module("[core]/raven_admin/server/lib/sweep.lua")
+local Sweep = load_module("raven_admin/server/lib/sweep.lua")
 
 local function veh(id, x, y, plate, occupied)
     return { id = id, x = x, y = y, z = 0, plate = plate, occupied = occupied == true }
