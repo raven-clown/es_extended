@@ -14,3 +14,28 @@ end
 --@ Runs after every search move, for logs of your own. act is "put" or "take"
 Config.Hooks.OnSearchMove = function(searcherId, targetId, act, kind, name, amount)
 end
+
+--@ True when this player is down and waiting for a revive. The default matches esx_ambulancejob,
+--@ which leaves a downed player at 0 health. Point it at your own state if your script differs
+Config.Hooks.IsDead = function(playerId)
+    if Player(playerId).state.isDead == true then
+        return true
+    end
+    local ped = GetPlayerPed(playerId)
+    return ped ~= 0 and GetEntityHealth(ped) <= 0
+end
+
+--@ True when this player can be robbed. By default that is dead or hands up
+--@ Add your own states here, handcuffed or tied up
+Config.Hooks.CanBeRobbed = function(targetId)
+    return Config.Hooks.IsDead(targetId) or IsHandsUp(targetId)
+end
+
+--@ Runs before a robbery starts, after every rule in Config.Rob passed. Return false to refuse
+Config.Hooks.CanRob = function(robberId, targetId)
+    return true
+end
+
+--@ Runs when the progress bar ends and the target's inventory opens. Send your police alert here
+Config.Hooks.OnRob = function(robberId, targetId)
+end

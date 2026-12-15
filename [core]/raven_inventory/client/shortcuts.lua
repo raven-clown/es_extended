@@ -104,7 +104,7 @@ end
 
 local function useSlot(slot)
     local now = GetGameTimer()
-    if now < nextUse or Inv.open or Inv.blocked or not ESX.IsPlayerLoaded() or Inv.IsDead() then
+    if now < nextUse or Inv.open or Inv.blocked or Inv.handsUp or not ESX.IsPlayerLoaded() or Inv.IsDead() then
         return
     end
     nextUse = now + (Config.Shortcuts.delay or 500)

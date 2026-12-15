@@ -1,15 +1,19 @@
 const items = [
-  { name: "money", label: "Cash", count: 15200, type: "accounts", category: "accounts" },
+  { name: "money", label: "Cash", count: 1284500, type: "accounts", category: "accounts" },
   { name: "black_money", label: "Dirty money", count: 3200, type: "accounts", category: "accounts" },
-  { name: "bread", label: "Bread", count: 6, type: "items", category: "default" },
-  { name: "water", label: "Water", count: 4, type: "items", category: "default" },
+  { name: "bread", label: "Bread", count: 6, weight: 0.25, type: "items", category: "default" },
+  { name: "water", label: "Water", count: 4, weight: 0.5, limit: 10, type: "items", category: "default" },
   { name: "phone", label: "Phone", count: 1, type: "items", category: "items" },
-  { name: "lockpick", label: "Lockpick", count: 3, type: "items", category: "illegal" },
+  { name: "lockpick", label: "Lockpick", count: 3, limit: 3, type: "items", category: "illegal" },
   { name: "WEAPON_PISTOL", label: "Pistol", count: 48, type: "weapon", category: "combat" },
   { name: "WEAPON_KNIFE", label: "Knife", count: 0, type: "weapon", category: "combat" },
   { name: "card_vip", label: "VIP Card", count: 1, type: "items", category: "items" },
   { name: "card_x2", label: "x2 Card", count: 1, type: "items", category: "items" },
   { name: "WEAPON_BOTTLE_LV1", label: "Bottle LV1", count: 0, type: "weapon", category: "combat" },
+  { name: "WEAPON_BAT", label: "Bat", count: 0, type: "weapon", category: "combat" },
+  { name: "WEAPON_BATTLEAXE", label: "Battle axe", count: 0, type: "weapon", category: "combat" },
+  { name: "toolkit", label: "Toolkit", count: 2, type: "items", category: "work" },
+  { name: "shirt_black", label: "Black shirt", count: 1, type: "items", category: "fashion" },
 ];
 
 const now = Math.floor(Date.now() / 1000);
@@ -32,11 +36,25 @@ export function mockKeyInfo(plate) {
 }
 
 export function mockMessages() {
-  const secondary = new URLSearchParams(location.search).has("search");
+  const params = new URLSearchParams(location.search);
+  const secondary = params.has("search");
+  if (params.has("vault") || params.has("empty")) {
+    setTimeout(() => {
+      window.postMessage({ action: "title", title: "PERSONAL VAULT  4 / 500" }, "*");
+      window.postMessage({ action: "patch", list: "sec", set: params.has("empty") ? [] : [{ name: "toolkit", label: "Toolkit", count: 2, type: "items", category: "work" }], del: [] }, "*");
+    }, 2500);
+  }
+  const img = params.get("img");
+  const pictures = img
+    ? Object.entries({ phone: "box_card_new", bread: "box_gift", water: "b_dose_a", lockpick: "b_lockpick", toolkit: "b_pliers", shirt_black: "box_armor", WEAPON_PISTOL: "WEAPON_REVOLVER_RT", WEAPON_KNIFE: "WEAPON_MACHETE_LV1", WEAPON_BAT: "WEAPON_POOLCUE_LV1", WEAPON_BATTLEAXE: "WEAPON_KNUCKLE_LV2" }).map(([name, file]) => ({ action: "image", name, src: `${img}/${file}.png` }))
+    : [];
   return [
+    ...pictures,
+    { action: "me", me: { id: params.has("noid") ? null : 12, name: params.has("noname") ? null : "Somchai Jaidee", max: params.has("noweight") ? null : 30 } },
     {
       action: "init",
       config: {
+        imagePath: params.get("img") || undefined,
         filters: [
           { name: "all", label: "ALL", icon: "ion:grid-outline", default: true },
           { name: "combat", label: "COMBAT", icon: "mdi:pistol" },
@@ -82,16 +100,67 @@ export function mockMessages() {
       action: "bound",
       data: { items: { card_vip: { give: false, drop: false }, card_x2: { give: false, drop: false } }, weapon: { WEAPON_BOTTLE_LV1: { give: false, drop: false } } },
     },
-    { action: "shortcuts", data: [{ row: 1, slot: 1, item: items[6] }, { row: 1, slot: 2, item: items[2] }] },
-    secondary
+    {
+      action: "shortcuts",
+      data: [
+        { row: 1, slot: 1, item: items[6] },
+        { row: 1, slot: 2, item: items[2] },
+        { row: 1, slot: 3, item: { name: "ABC 1234", type: "key", label: "Sultan", category: "keys" } },
+        { row: 2, slot: 1, item: items[3] },
+      ],
+    },
+    params.has("trunk")
       ? {
           action: "secondary",
           items,
-          sec: items.slice(0, 5),
+          sec: [items[1], items[2], items[5], items[12], items[13]],
           block: { items: { type: "blacklist", list: [] }, weapons: { type: "blacklist", list: [] }, accounts: { type: "whitelist", list: ["black_money"] } },
-          title: "JOHN DOE",
-          label: "PLAYER",
+          title: "ABC 1234  18.5 / 60",
+          label: "Trunk",
+          icon: "mdi:car-back",
+        }
+      : params.has("vault") || params.has("empty")
+      ? {
+          action: "secondary",
+          items,
+          sec: params.has("empty") ? [] : items.slice(2, 6),
+          block: { items: { type: "blacklist", list: [] }, weapons: { type: "blacklist", list: [] }, accounts: { type: "whitelist", list: [] } },
+          title: params.has("empty") ? "PERSONAL VAULT  0 / 500" : "PERSONAL VAULT  12 / 500",
+          label: "Personal vault",
+          icon: "lucide:vault",
+        }
+      : secondary
+      ? {
+          action: "secondary",
+          items,
+          sec: [items[0], items[1], items[2], items[5], items[6], items[8], items[13]],
+          block: { items: { type: "blacklist", list: [] }, weapons: { type: "blacklist", list: [] }, accounts: { type: "whitelist", list: ["black_money"] } },
+          title: "John Doe",
+          label: "Search",
+          icon: "mdi:police-badge",
+          access: { mode: "job", put: true, takeBound: false, id: 34 },
+        }
+      : params.has("rob")
+      ? {
+          action: "secondary",
+          items,
+          sec: [items[0], items[1], items[2], items[5], items[6], items[8], items[13]],
+          block: { items: { type: "whitelist", list: ["lockpick", "toolkit"] }, weapons: { type: "whitelist", list: [] }, accounts: { type: "whitelist", list: ["money", "black_money"] } },
+          title: "John Doe",
+          label: "Rob",
+          icon: "mdi:skull-outline",
+          access: { mode: "rob", put: false, takeBound: false, id: 34 },
+        }
+      : params.has("admin")
+      ? {
+          action: "secondary",
+          items,
+          sec: [items[0], items[1], items[2], items[5], items[6], items[8], items[13]],
+          block: { items: { type: "blacklist", list: [] }, weapons: { type: "blacklist", list: [] }, accounts: { type: "blacklist", list: [] } },
+          title: "John Doe",
+          label: "Inspect",
           icon: "material-symbols:person-search",
+          access: { mode: "admin", put: true, takeBound: true, putBound: true, id: 34 },
         }
       : { action: "open", items },
   ];

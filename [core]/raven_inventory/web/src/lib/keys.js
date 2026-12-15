@@ -1,9 +1,3 @@
-export const CAR_FALLBACK =
-  "data:image/svg+xml;utf8," +
-  encodeURIComponent(
-    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path fill="#0aaffb" opacity=".55" d="M5 11l1.5-4.5A2 2 0 0 1 8.4 5h7.2a2 2 0 0 1 1.9 1.5L19 11a2 2 0 0 1 2 2v4a1 1 0 0 1-1 1h-1a2 2 0 0 1-4 0H9a2 2 0 0 1-4 0H4a1 1 0 0 1-1-1v-4a2 2 0 0 1 2-2m2.2 0h9.6l-1.1-3.4a.9.9 0 0 0-.8-.6H9.1a.9.9 0 0 0-.8.6zM7 16.5a1.5 1.5 0 1 0 0-3a1.5 1.5 0 0 0 0 3m10 0a1.5 1.5 0 1 0 0-3a1.5 1.5 0 0 0 0 3"/></svg>',
-  );
-
 export function carImages(images, k) {
   const path = images?.path ?? "";
   const ext = images?.ext ?? ".png";
@@ -16,15 +10,11 @@ export function carImages(images, k) {
       if (!list.includes(file)) list.push(file);
     }
   }
-  list.push(CAR_FALLBACK);
   return list;
 }
 
-export function nextImage(e, list) {
-  const img = e.currentTarget;
-  const i = Number(img.dataset.i || 0) + 1;
-  img.dataset.i = String(i);
-  img.src = list[Math.min(i, list.length - 1)];
+export function keyItem(k) {
+  return { name: k.plate, type: "key", label: k.label || k.display || k.plate, category: "keys" };
 }
 
 export function timeLeft(sec, t) {

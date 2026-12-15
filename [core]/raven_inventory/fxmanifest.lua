@@ -3,9 +3,9 @@ game "gta5"
 lua54 "yes"
 
 name "raven_inventory"
-description "Inventory UI, hotbar and player search for es_extended"
+description "Inventory UI, hotbar, player search and robbing for es_extended"
 author "raven-clown"
-version "1.6.0"
+version "1.8.0"
 
 dependencies {
     "es_extended",
@@ -18,7 +18,9 @@ shared_scripts {
     "config/config.accounts.lua",
     "config/config.weapons.lua",
     "config/config.search.lua",
+    "config/config.rob.lua",
     "config/config.locale.lua",
+    "lib/robrules.lua",
 }
 
 client_scripts {
@@ -27,6 +29,7 @@ client_scripts {
     "client/main.lua",
     "client/shortcuts.lua",
     "client/weapons.lua",
+    "client/rob.lua",
 }
 
 server_scripts {

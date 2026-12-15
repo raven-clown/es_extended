@@ -56,6 +56,13 @@ export const DEFAULT_LOCALE = {
   hours: "%dh %dm",
   minutes: "%dm",
   under_minute: "<1m",
+  weight_unit: "kg",
+  weight_hint: "Weight %s each, %s in all",
+  cannot_take: "Cannot be taken",
+  cannot_put: "Cannot go in here",
+  bound_take: "Bound to its owner",
+  nearby: "Nearby",
+  nearby_none: "Nobody close enough",
 };
 
 export const ui = $state({
@@ -81,6 +88,7 @@ export const ui = $state({
   items: [],
   sec: [],
   block: null,
+  access: null,
   favorites: [],
   filter: "all",
   search: "",
@@ -92,12 +100,15 @@ export const ui = $state({
   dialog: null,
   countdowns: {},
   drag: null,
+  over: null,
+  closing: false,
   expiry: { offset: 0, warn: 86400, items: {}, weapon: {} },
   bound: { items: {}, weapon: {} },
   now: Math.floor(Date.now() / 1000),
   keys: null,
   keyMenu: null,
   keyDialog: null,
+  me: null,
 });
 
 export function defaultFilter() {
