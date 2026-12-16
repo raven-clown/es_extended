@@ -1,11 +1,12 @@
 local Core, A = AdminCore, AdminActions
 local ESX = Core.ESX
-local Tools, Staff = AdminTools, AdminStaff
+local Tools, Staff, Plate = AdminTools, AdminStaff, AdminPlate
 local fail = Core.fail
 
 AdminSelf = {}
 local Self = AdminSelf
 local active = {}
+local issued = {}
 
 local function copy(t)
     local out = {}
@@ -127,6 +128,15 @@ A.waypoint = { perm = "teleport", run = function(ctx)
     return { ok = true }
 end }
 
+local function plateTaken(plate)
+    if issued[plate] then
+        return true
+    end
+    issued[plate] = true
+    local ok, hit = pcall(MySQL.scalar.await, "SELECT 1 FROM `owned_vehicles` WHERE `plate` = ? LIMIT 1", { plate })
+    return not ok or hit ~= nil
+end
+
 local function spawn(ctx, model)
     if type(model) ~= "string" or #model > 32 or not model:match("^[%w_]+$") then
         return fail("model")
@@ -135,10 +145,15 @@ local function spawn(ctx, model)
     if not ped or ped == 0 then
         return fail("offline")
     end
+    local plate = Plate.make(Config.VehiclePlate, plateTaken)
+    if not plate then
+        print("^3[raven_admin]^7 no free plate for a staff vehicle, check owned_vehicles and the database connection")
+        return fail("failed")
+    end
     local c = GetEntityCoords(ped)
     local heading = GetEntityHeading(ped)
     local p = promise.new()
-    local ok = pcall(ESX.OneSync.SpawnVehicle, model:lower(), vector3(c.x, c.y, c.z), heading, { plate = Config.VehiclePlate }, function(netId)
+    local ok = pcall(ESX.OneSync.SpawnVehicle, model:lower(), vector3(c.x, c.y, c.z), heading, { plate = plate }, function(netId)
         p:resolve(netId)
     end)
     if not ok then
@@ -153,11 +168,11 @@ local function spawn(ctx, model)
     end
     if GetResourceState("raven_keys") == "started" then
         pcall(function()
-            exports.raven_keys:giveKey(ctx.src, Config.VehiclePlate, 21600)
+            exports.raven_keys:giveKey(ctx.src, plate, 21600)
         end)
     end
     TriggerClientEvent("raven_admin:intoVehicle", ctx.src, netId)
-    Core.log(ctx, "vehicle_spawn", "Spawn vehicle", model:lower())
+    Core.log(ctx, "vehicle_spawn", "Spawn vehicle", model:lower() .. " " .. plate)
     return { ok = true }
 end
 

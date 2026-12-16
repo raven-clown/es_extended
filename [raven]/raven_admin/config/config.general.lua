@@ -209,7 +209,8 @@ end
 --@ Without a Steam key the panel reads the public Steam profile. Without a Discord token Discord pictures are skipped
 Config.Avatars = { Days = 3 }
 
---@ Plate on vehicles staff spawn
+--@ Plate start on vehicles staff spawn, up to 5 letters or digits. Random characters fill the rest of the 8,
+--@ so every spawn gets its own plate, one no owned vehicle uses, and the raven_keys key opens only that vehicle
 Config.VehiclePlate = "STAFF"
 
 --@ raven_garage garage per vehicle type for given vehicles, and for returned vehicles that have no last garage
