@@ -59,5 +59,6 @@ Client:
 | --- | --- |
 | `block(on)` | Turn the key off, for example while handcuffed |
 | `toggle()` | Same as pressing the key |
+| `togglePlate(plate)` | Lock or unlock one vehicle by plate if it is close enough. raven_inventory calls it when a key sits on a hotbar slot |
 
 The state bag `raven_lock` on a vehicle is `{ l = locked, s = sequence }`. Other resources may read it; only the server writes it.

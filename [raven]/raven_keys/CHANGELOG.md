@@ -2,6 +2,12 @@
 
 All notable changes to raven_keys. Versions follow [semantic versioning](https://semver.org).
 
+## [1.1.0] - 2026-12-13
+
+### Added
+- Client export `togglePlate(plate)` locks or unlocks one vehicle by plate when it is within reach, and says `<plate> is not close enough` otherwise. raven_inventory uses it for keys placed on the hotbar
+- Locale key `far`
+
 ## [1.0.0] - 2026-12-13
 
 First version. Replaces `nc_vehiclekey`.

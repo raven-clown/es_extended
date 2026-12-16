@@ -10,13 +10,18 @@ local function notify(text, kind)
     TriggerEvent("esx:showNotification", text, kind or "error")
 end
 
-local function candidates()
+local function plateOf(v)
+    local p = GetVehicleNumberPlateText(v)
+    return type(p) == "string" and p:match("^%s*(.-)%s*$"):upper() or ""
+end
+
+local function candidates(only)
     local ped = PlayerPedId()
     local out, skip = {}, nil
     local max = Config.Candidates or 6
     if Config.Inside then
         local inside = GetVehiclePedIsIn(ped, false)
-        if inside ~= 0 and NetworkGetEntityIsNetworked(inside) then
+        if inside ~= 0 and NetworkGetEntityIsNetworked(inside) and (not only or plateOf(inside) == only) then
             out[1] = VehToNet(inside)
             skip = inside
         end
@@ -28,7 +33,7 @@ local function candidates()
         local v = pool[i]
         if v ~= skip then
             local d = #(GetEntityCoords(v) - from)
-            if d <= Config.Distance and NetworkGetEntityIsNetworked(v) then
+            if d <= Config.Distance and NetworkGetEntityIsNetworked(v) and (not only or plateOf(v) == only) then
                 near[#near + 1] = { v = v, d = d }
             end
         end
@@ -45,7 +50,7 @@ local function candidates()
     return out
 end
 
-local function press()
+local function press(only)
     if blocked or IsPauseMenuActive() or IsEntityDead(PlayerPedId()) then
         return
     end
@@ -54,14 +59,16 @@ local function press()
         return
     end
     nextPress = t + (Config.Cooldown or 1200)
-    local list = candidates()
+    local list = candidates(only)
     if #list == 0 then
-        return notify(L.none)
+        return notify(only and L.far:format(only) or L.none)
     end
     TriggerServerEvent("raven_keys:toggle", list)
 end
 
-RegisterCommand("ravenkeys", press, false)
+RegisterCommand("ravenkeys", function()
+    press()
+end, false)
 RegisterKeyMapping("ravenkeys", L.key_hint, "keyboard", Config.Key or "U")
 
 local function loadDict(dict)
@@ -145,4 +152,14 @@ exports("block", function(value)
     blocked = value == true
 end)
 
-exports("toggle", press)
+exports("toggle", function()
+    press()
+end)
+
+exports("togglePlate", function(plate)
+    plate = type(plate) == "string" and plate:match("^%s*(.-)%s*$"):upper() or ""
+    if plate == "" or #plate > 12 then
+        return
+    end
+    press(plate)
+end)
