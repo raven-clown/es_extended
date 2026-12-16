@@ -201,6 +201,7 @@ function Rentals.offer(playerId, xPlayer, garage, row, value)
         id = id,
         plate = row.plate,
         model = row.props.model,
+        type = row.type,
         name = row.name,
         hours = hours,
         price = price,

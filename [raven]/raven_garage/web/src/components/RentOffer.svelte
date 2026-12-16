@@ -4,6 +4,7 @@
   import SubtleNumber from "./SubtleNumber.svelte";
   import Icon from "./Icon.svelte";
   import { money, imageList, formatDate, sc } from "../lib/vehicles.js";
+  import { kindOf } from "../lib/art.js";
 
   let { open, offer, t, images, onanswer } = $props();
 
@@ -32,7 +33,7 @@
       <div class="offer-timer" class:low={left <= 10}><SubtleNumber value={left} />s</div>
     </div>
     <div class="offer-car">
-      <div class="offer-pic"><CarImage {sources} initial={String(offer.label || offer.display || "").trim().charAt(0).toUpperCase()} /></div>
+      <div class="offer-pic"><CarImage {sources} kind={kindOf(offer)} /></div>
       <div class="offer-info">
         <div class="offer-name">{offer.name || offer.label}</div>
         <div class="offer-model">{offer.label}</div>

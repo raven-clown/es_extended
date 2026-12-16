@@ -198,6 +198,7 @@ local function entryOf(row, def, identifier)
         noRent = (row.locks or 0) & Vehicles.LOCK_RENT ~= 0 or nil,
         plate = row.plate,
         model = p.model,
+        type = row.type,
         name = row.name,
         state = stateOf(row, def),
         garage = row.parking,

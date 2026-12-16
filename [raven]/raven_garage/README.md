@@ -42,7 +42,7 @@ Garages, an impound lot and police impound for this es_extended core, on the sta
    ensure raven_garage
    ```
 
-3. Put vehicle pictures in `html/img/vehicles/<display name>.png`, or point `Config.Images.path` (or the replicated convar `raven_vehicle_images`) at a folder in another resource. Pictures are not included. Missing pictures show `html/img/vehicle.svg`.
+3. Put vehicle pictures in `html/img/vehicles/<display name>.png`, or point `Config.Images.path` (or the replicated convar `raven_vehicle_images`) at a folder in another resource. Pictures are not included. A vehicle with no picture shows a drawing of its kind (car classes, motorcycle, bicycle, boat, jet ski, submarine, helicopter, plane, bus, truck, train and more), picked from its GTA class.
 
 On start the columns `name`, `expires_at`, `renter`, `rent_until`, `rent_garage`, `locks` and `vid` (with a unique index) are added to `owned_vehicles` if they are missing, and the `raven_garage_rentals` history table is created. Nothing else in the table changes.
 

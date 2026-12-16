@@ -205,6 +205,18 @@ RegisterNUICallback("favorite", function(data, cb)
     end
 end)
 
+local SPECIAL_KINDS <const> = {
+    jetski = { "seashark", "seashark2", "seashark3" },
+    sub = { "submersible", "submersible2", "kosatka", "avisa" },
+}
+
+local kindByModel = {}
+for kind, models in pairs(SPECIAL_KINDS) do
+    for _, name in ipairs(models) do
+        kindByModel[GetHashKey(name) & 0xFFFFFFFF] = kind
+    end
+end
+
 local function decorate(list)
     for i = 1, #list do
         local v = list[i]
@@ -212,6 +224,11 @@ local function decorate(list)
         local label = GetLabelText(display)
         v.display = display
         v.label = (label ~= "NULL" and label) or display
+        local model = math.tointeger(tonumber(v.model))
+        if model and IsModelInCdimage(model) then
+            v.vclass = GetVehicleClassFromName(model)
+            v.vkind = kindByModel[model & 0xFFFFFFFF]
+        end
     end
     return list
 end

@@ -1,8 +1,8 @@
 <script>
   import { untrack } from "svelte";
-  import Icon from "./Icon.svelte";
+  import VehicleArt from "./VehicleArt.svelte";
 
-  let { sources, initial = "", onsettle } = $props();
+  let { sources, kind = "sedan", onsettle } = $props();
 
   let attempt = $state(0);
   let loaded = $state(false);
@@ -39,8 +39,7 @@
 
 <div class="car-img" class:failed>
   <div class="car-ph" class:hide={loaded && !failed}>
-    <div class="ph-glyph"><Icon name="car" /></div>
-    {#if initial}<span class="ph-initial">{initial}</span>{/if}
+    <VehicleArt {kind} />
   </div>
   {#if src}
     {#key src}

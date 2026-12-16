@@ -47,7 +47,7 @@ export function tileOut() {
   return {
     duration: reduced() ? 0 : 150,
     easing: smooth,
-    css: (t, u) => `opacity:${t};transform:scale(${1 - 0.04 * u});filter:blur(${2 * u}px)`,
+    css: (t, u) => `opacity:${t};filter:blur(${2 * u}px)`,
   };
 }
 
