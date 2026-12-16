@@ -145,7 +145,7 @@ local function open(playerId, key, locIndex, opts)
     local err = accessError(playerId, xPlayer, v, s)
     if err then
         if err == "need_item" then
-            local item = ESX.Items[v.items[1]]
+            local item = RavenStorage.item(v.items[1])
             notify(playerId, L.need_item:format(item and item.label or v.items[1]))
         else
             notify(playerId, L[err])

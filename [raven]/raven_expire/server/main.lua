@@ -496,11 +496,19 @@ end)
 
 applyRules()
 
+AddEventHandler("esx:ready", checkNames)
+
+local coreOk, coreReady = pcall(function()
+    return exports.es_extended:isReady()
+end)
+if coreOk and coreReady then
+    checkNames()
+end
+
 CreateThread(function()
     while not ExpireDB.ready() do
         Wait(100)
     end
-    checkNames()
     for _, playerId in ipairs(ESX.GetExtendedPlayers(nil, nil, true)) do
         attach(playerId, ESX.GetPlayerFromId(playerId, "identifier"))
     end

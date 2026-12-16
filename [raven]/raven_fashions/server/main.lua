@@ -341,10 +341,7 @@ command(Config.Commands.clear, function(playerId, entry)
     end
 end)
 
-CreateThread(function()
-    for _, name in ipairs(catalog.skipped) do
-        print(("^3[raven_fashions] %s has no model and is skipped^7"):format(name))
-    end
+local function checkNames()
     local ok, known = pcall(ESX.GetItems)
     if ok and type(known) == "table" then
         for _, name in ipairs(catalog.names) do
@@ -352,6 +349,21 @@ CreateThread(function()
                 print(("^3[raven_fashions] item %s is not in the items table^7"):format(name))
             end
         end
+    end
+end
+
+AddEventHandler("esx:ready", checkNames)
+
+local coreOk, coreReady = pcall(function()
+    return exports.es_extended:isReady()
+end)
+if coreOk and coreReady then
+    checkNames()
+end
+
+CreateThread(function()
+    for _, name in ipairs(catalog.skipped) do
+        print(("^3[raven_fashions] %s has no model and is skipped^7"):format(name))
     end
     local n = 0
     for _, id in ipairs(GetPlayers()) do

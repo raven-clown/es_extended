@@ -2,6 +2,13 @@
 
 All notable changes to raven_vault. Versions follow [semantic versioning](https://semver.org).
 
+## [2.3.1] - 2026-12-13
+
+### Fixed
+- After a cold start the vault showed `0 / 500` and weighed every item as 0, and the "needs an item" message showed the raw item name, because the item list was read before the core loaded it. Items now come from the shared storage library, which refreshes them on `esx:ready`. Needs raven_inventory 1.7.0 and es_extended 2.9.0
+- In `count` mode stored weapons did not count toward capacity: a vault holding only weapons showed `0 / 500` and took any number of them. Each stored weapon now counts as 1 and a full vault refuses more. Vaults already over capacity keep what they hold but take nothing new until they drop below it. In `weight` mode weapons still weigh nothing
+- Stored weapons show one card each with their own ammo, and players pick which one to take (raven_inventory 1.7.0)
+
 ## [2.3.0] - 2026-12-13
 
 ### Changed

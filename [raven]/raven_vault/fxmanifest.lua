@@ -5,7 +5,7 @@ lua54 "yes"
 name "raven_vault"
 description "Personal and shared vaults for es_extended, shown in raven_inventory"
 author "raven-clown"
-version "2.3.0"
+version "2.3.1"
 
 dependencies {
     "es_extended",

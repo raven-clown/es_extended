@@ -1,6 +1,7 @@
 Config.Locale = {
     open = "Open trunk",
-    title = "Trunk %s",
+    label = "Trunk",
+    title = "%s",
     no_vehicle = "There is no trunk behind you",
     no_trunk = "This vehicle has no trunk",
     no_access = "You cannot open this trunk",

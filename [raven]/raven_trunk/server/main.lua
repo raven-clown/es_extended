@@ -355,7 +355,7 @@ CreateThread(function()
 end)
 
 local function fitOnPlayer(xPlayer, name, count)
-    local item = ESX.Items[name]
+    local item = RavenStorage.item(name)
     if not item then
         return 0
     end
@@ -373,7 +373,7 @@ end
 local function storeLinked(playerId, name, count)
     local xPlayer = ESX.GetPlayerFromId(playerId)
     count = RavenStorage.toAmount(count)
-    if not xPlayer or not count or not RavenStorage.validName(name) or not ESX.Items[name] then
+    if not xPlayer or not count or not RavenStorage.validName(name) or not RavenStorage.item(name) then
         return 0, 0
     end
 
@@ -388,7 +388,7 @@ local function storeLinked(playerId, name, count)
             local free = link.rules.capacity - store:used(data, Cap.mode)
             local per = 1
             if Cap.mode == "weight" then
-                per = ESX.Items[name].weight or 0
+                per = RavenStorage.item(name).weight or 0
             end
             toTrunk = per > 0 and math.min(count, math.max(0, math.floor(free / per + 1e-9))) or count
             if toTrunk > 0 and not store:fits(link.plate, name, toTrunk, link.rules) then

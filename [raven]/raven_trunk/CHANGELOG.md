@@ -2,6 +2,12 @@
 
 All notable changes to raven_trunk. Versions follow [semantic versioning](https://semver.org).
 
+## [1.4.1] - 2026-12-13
+
+### Fixed
+- After a cold start the trunk read item weights and labels from the core's item list as it was when the trunk loaded, which is empty until the core finishes its migrations. Weights counted as 0, linked storing refused every item and labels showed raw names until the trunk restarted. Items now come from the shared storage library, which refreshes them on `esx:ready`. Needs raven_inventory 1.7.0 and es_extended 2.9.0
+- Stored weapons show one card each with their own ammo, players pick which one to take, and in `count` mode each counts as 1 toward capacity (raven_inventory 1.7.0)
+
 ## [1.4.0] - 2026-12-13
 
 ### Changed

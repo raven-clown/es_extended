@@ -2,6 +2,12 @@
 
 All notable changes to raven_fashions. Versions follow [semantic versioning](https://semver.org).
 
+## [1.0.1] - 2026-12-13
+
+### Fixed
+
+- On a cold boot every fashion item was reported as missing from the items table, because the check ran before es_extended had loaded items. It now runs when es_extended fires `esx:ready`, or right away when the core is already up. Needs es_extended 2.9.0
+
 ## [1.0.0] - 2026-12-13
 
 ### Added

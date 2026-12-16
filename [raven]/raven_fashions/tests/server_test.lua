@@ -1,5 +1,5 @@
-local function setup()
-    local w = { time = 0, timeouts = {}, events = {}, commands = {}, bags = {}, handlers = {}, usable = {}, exported = {}, notes = {}, flags = {}, names = {}, loaded = {}, threads = {}, sets = 0, metaWrites = 0 }
+local function setup(before)
+    local w = { coreReady = true, items = { fas_ring = {}, fas_badge = {} }, printed = {}, time = 0, timeouts = {}, events = {}, commands = {}, bags = {}, handlers = {}, usable = {}, exported = {}, notes = {}, flags = {}, names = {}, loaded = {}, threads = {}, sets = 0, metaWrites = 0 }
 
     Config, FashionRules = nil, nil
     vec3 = function(x, y, z) return { x = x, y = y, z = z } end
@@ -49,7 +49,7 @@ local function setup()
     local ESX = {
         RegisterUsableItem = function(name, cb) w.usable[name] = cb end,
         GetItemLabel = function(name) return name end,
-        GetItems = function() return { fas_ring = {}, fas_badge = {} } end,
+        GetItems = function() return w.items end,
         GetPlayerFromId = function(id)
             local p = w.loaded[id]
             return p and { job = p.job, metadata = p.metadata } or nil
@@ -73,10 +73,37 @@ local function setup()
             error("unexpected method " .. method)
         end,
         flag = function(_, id, reason, detail) w.flags[#w.flags + 1] = { id = id, reason = reason, detail = detail } end,
+        isReady = function() return w.coreReady end,
     }
     exports = setmetatable({ es_extended = core }, { __call = function(_, name, fn) w.exported[name] = fn end })
 
-    load_module("raven_fashions/server/main.lua")
+    if before then
+        before(w)
+    end
+    local print0 = print
+    print = function(line) w.printed[#w.printed + 1] = line end
+    local ok, err = pcall(load_module, "raven_fashions/server/main.lua")
+    print = print0
+    assert(ok, err)
+
+    function w.quiet(fn, ...)
+        print = function(line) w.printed[#w.printed + 1] = line end
+        local done, why = pcall(fn, ...)
+        print = print0
+        assert(done, why)
+    end
+
+    function w.missing()
+        local out = {}
+        for _, line in ipairs(w.printed) do
+            local name = line:match("item (%S+) is not in the items table")
+            if name then
+                out[#out + 1] = name
+            end
+        end
+        table.sort(out)
+        return out
+    end
 
     function w.fire(name, ...)
         for _, fn in ipairs(w.events[name] or {}) do
@@ -283,4 +310,35 @@ test("restart_attaches_loaded_players", function()
     w.loaded[1] = { job = { name = "unemployed", grade = 0 }, metadata = { fashions = { worn = { "fas_ring" } } }, inv = { fas_ring = 1 } }
     w.threads[1]()
     eq(w.bag(1), { RING })
+end)
+
+test("item_names_wait_for_the_core_on_a_cold_start", function()
+    local w = setup(function(w)
+        w.coreReady = false
+        w.items = {}
+    end)
+    w.quiet(w.threads[1])
+    eq(w.missing(), {}, "nothing is reported while the core is still loading items")
+    w.coreReady = true
+    w.items = { fas_ring = {} }
+    w.quiet(w.fire, "esx:ready")
+    eq(w.missing(), { "fas_badge" })
+end)
+
+test("item_names_are_checked_once_when_the_core_is_already_up", function()
+    local w = setup(function(w)
+        w.items = { fas_ring = {} }
+    end)
+    eq(w.missing(), { "fas_badge" }, "checked while the resource loads")
+    w.quiet(w.threads[1])
+    eq(w.missing(), { "fas_badge" }, "the start thread does not check again")
+end)
+
+test("a_core_restart_checks_the_names_again", function()
+    local w = setup()
+    w.quiet(w.threads[1])
+    eq(w.missing(), {})
+    w.items = {}
+    w.quiet(w.fire, "esx:ready")
+    eq(w.missing(), { "fas_badge", "fas_ring" })
 end)

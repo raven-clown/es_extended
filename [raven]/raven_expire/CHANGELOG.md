@@ -2,6 +2,11 @@
 
 All notable changes to raven_expire. Versions follow [semantic versioning](https://semver.org).
 
+## [1.0.3] - 2026-12-13
+
+### Fixed
+- The item and weapon name check at start ran before es_extended had loaded items, so a cold boot reported every item as missing. It now runs on `esx:ready`, or right away when the core is already up. Needs es_extended 2.9.0.
+
 ## [1.0.2] - 2026-12-13
 
 ### Changed

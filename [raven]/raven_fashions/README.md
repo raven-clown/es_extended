@@ -23,7 +23,7 @@ Props worn on the body (rings, wings, bags, badges) for this es_extended core. I
 
 ## Requirements
 
-- This core (`es_extended`), for item use, metadata and the anti-cheat flag
+- This core (`es_extended`) 2.9.0 or newer, for item use, metadata, the anti-cheat flag and the `esx:ready` event
 - raven_logs (optional) to keep the flags
 
 ## Install

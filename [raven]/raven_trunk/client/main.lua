@@ -71,7 +71,7 @@ RegisterNetEvent("raven_trunk:opened", function(plate, snapshot, block, title, n
         store = snapshot,
         block = block,
         title = title,
-        label = L.open,
+        label = L.label,
         icon = "mdi:car-back",
     })
 
