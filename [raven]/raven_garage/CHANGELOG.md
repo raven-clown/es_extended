@@ -2,6 +2,11 @@
 
 All notable changes to raven_garage. Versions follow [semantic versioning](https://semver.org).
 
+## [2.7.0] - 2026-12-16
+
+### Changed
+- The `newPlate(letters)` export asks es_extended's `generatePlate`, so every script on the server draws from one generator and plates look like `ABC 123`, `ABC 1234` or `ABCD 123`. It also skips plates on vehicles in the world and plates any other script was handed. `letters` takes 3 or 4 of A-Z; the old prefix with digits is no longer used. Needs es_extended 2.10.0, and returns nil with an older core
+
 ## [2.6.1] - 2026-12-16
 
 ### Fixed

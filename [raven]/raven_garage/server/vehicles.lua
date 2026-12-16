@@ -688,22 +688,15 @@ exports("getLocks", function(plate)
     return { give = (row.locks or 0) & Vehicles.LOCK_GIVE ~= 0, rent = (row.locks or 0) & Vehicles.LOCK_RENT ~= 0 }
 end)
 
-local PLATE_LETTERS <const> = "ABCDEFGHJKLMNPRSTUVWXYZ"
-
-exports("newPlate", function(prefix)
-    prefix = type(prefix) == "string" and prefix:upper():gsub("[^A-Z0-9]", ""):sub(1, 4) or nil
-    for _ = 1, 50 do
-        local head = prefix
-        if not head or head == "" then
-            head = ""
-            for _ = 1, 3 do
-                local i = math.random(1, #PLATE_LETTERS)
-                head = head .. PLATE_LETTERS:sub(i, i)
-            end
+exports("newPlate", function(letters)
+    for _ = 1, 5 do
+        local ok, plate = pcall(function()
+            return exports.es_extended:generatePlate(letters)
+        end)
+        if not ok or type(plate) ~= "string" then
+            return nil
         end
-        local digits = 8 - #head - 1
-        local plate = ("%s %0" .. digits .. "d"):format(head, math.random(0, 10 ^ digits - 1))
-        if not Vehicles.cached(plate) and not MySQL.scalar.await("SELECT 1 FROM `owned_vehicles` WHERE `plate` = ? LIMIT 1", { plate }) then
+        if not Vehicles.cached(plate) then
             return plate
         end
     end
