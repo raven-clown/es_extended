@@ -2,11 +2,15 @@
 
 All notable changes to this core. Versions follow [semantic versioning](https://semver.org).
 
-## [Unreleased]
+## [2.9.0] - 2026-12-16
 
 ### Added
+- `exports.es_extended:isReady()` and the server event `esx:ready`. The core fires it once migrations ran and items and jobs are loaded, so a resource that reads `ESX.GetItems()` at start can wait for it instead of reading an empty table on a cold boot.
 - `Config.ItemGuards` in `config/server/inventory.lua`: resources asked before a player uses, gives or drops anything through `esx:useItem`, `esx:giveInventoryItem` (the giver) and `esx:removeInventoryItem`. The default asks `raven_inventory`'s `isLocked` export, so a player with hands up or being searched or robbed cannot pass items, money, weapons or ammo away mid-robbery. Only started resources are asked and a guard that errors never blocks. The refusal uses the new `inventory_locked` locale key
 - Server export `isItemGuarded(playerId)`, a boolean from the same guards, so resources that take items or cash outside `esx:useItem` can refuse a player who is being robbed
+
+### Changed
+- `server.cfg.example` matches current FXServer builds: no `sv_endpointPrivacy` (removed by Cfx.re), no `set onesync on` (an internal convar now, on by default), no `mapmanager` (the core stops it), no `sessionmanager` or `hardcap` (no longer resources), and `esx_lib` before the ESX UI resources that load it. Server list details now live in the Cfx.re portal.
 
 ## [2.8.0] - 2026-12-13
 

@@ -24,8 +24,9 @@ The login stays a normal event on purpose: inventory packets that follow it must
 
 Keep:
 
+OneSync is on by default in current FXServer builds (`set onesync` in server.cfg is ignored; use `+set onesync on` on the command line if it is off).
+
 ```cfg
-set onesync on
 set onesync_population false
 set sv_filterRequestControl 2
 set sv_stateBagStrictMode true

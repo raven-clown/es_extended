@@ -14,7 +14,6 @@
 3. Copy [`server.cfg.example`](../../../server.cfg.example) from the root of this repository to `server.cfg` and fill in every value marked `CHANGE`. It covers network, keys, 2,048 slots with OneSync, client protection, network abuse convars, oxmysql, the core's webhooks, permissions and the resource start order, with a comment on every line. The minimum is:
 
    ```cfg
-   set onesync on
    set steam_webApiKey "..."
    set mysql_connection_string "mysql://user:password@localhost/es_extended?charset=utf8mb4"
 

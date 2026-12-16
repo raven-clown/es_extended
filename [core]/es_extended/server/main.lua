@@ -25,7 +25,12 @@ MySQL.ready(function()
     ESX.RefreshJobs()
 
     Core.DatabaseConnected = true
+    TriggerEvent("esx:ready")
 
     ESX.Trace('info', ("^5es_extended %s^0 initialized!"):format(GetResourceMetadata(GetCurrentResourceName(), "version", 0)), true)
     StartDBSync()
+end)
+
+exports("isReady", function()
+    return Core.DatabaseConnected == true
 end)
