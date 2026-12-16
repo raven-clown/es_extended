@@ -2,6 +2,18 @@
 
 All notable changes to raven_garage. Versions follow [semantic versioning](https://semver.org).
 
+## [2.8.0] - 2026-12-16
+
+### Added
+- A vehicle with no picture shows a drawing of its kind instead of one small car icon: compact, sedan, SUV, coupe, muscle, classic, sports, super, motorcycle, off-road, industrial, utility, van, bicycle, boat, jet ski, submarine, helicopter, plane, bus, emergency, military, truck, train and open wheel. The client sends each vehicle's GTA class with the list; jet skis and submarines are told apart from other boats by model. The rental offer uses the same drawings
+
+### Changed
+- `html/img/vehicle.svg` is gone. Nothing loaded it any more, and the README no longer points to it
+
+### Fixed
+- Switching from All to Ready or Favorites piled the cards that were leaving onto the first slot while they faded out, so the first card flickered under them. Leaving cards now fade where they stand
+- Cards in one row could end at different heights, for example a bicycle next to a car, because two-wheelers had one row of tyres. Cards now fill the row, the bottom line sits at the same height, and front and rear tyres of a two-wheeler stack like the rows of a car
+
 ## [2.7.0] - 2026-12-16
 
 ### Changed

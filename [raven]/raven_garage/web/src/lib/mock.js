@@ -1,3 +1,5 @@
+import { ART } from "./art.js";
+
 export const mockLocale = {
   empty: "NO VEHICLES",
   plate: "PLATE",
@@ -108,9 +110,23 @@ export const mockOffer = {
   timeout: 30,
 };
 
+function kindVehicles() {
+  const base = vehicles.find((v) => v.plate === "RVN 001");
+  return Object.keys(ART).map((kind, i) => ({
+    ...base,
+    plate: `KND ${String(i + 1).padStart(3, "0")}`,
+    model: 100 + i,
+    display: kind.toUpperCase(),
+    label: kind,
+    name: undefined,
+    vkind: kind,
+  }));
+}
+
 export function mockOpen() {
   const params = new URLSearchParams(location.search);
   const pound = params.has("pound");
+  const list = params.has("kinds") ? kindVehicles() : vehicles;
   return {
     action: "open",
     delay: params.has("fast") ? 0 : 3000,
@@ -122,13 +138,13 @@ export function mockOpen() {
       ? {
           kind: "pound",
           title: "Impound lot",
-          vehicles,
+          vehicles: list,
           options: { retrieve: 3000, retrieve_repair: 1000, send: [{ name: "main", label: "Legion garage", fee: 1500 }] },
         }
       : {
           kind: "garage",
           title: "Legion garage",
-          vehicles,
+          vehicles: list,
           options: { spawn: 0, refuel: 200, repair: 500, trunk: 0, rename: 0, transfer: 1000, rent: 0 },
         },
   };

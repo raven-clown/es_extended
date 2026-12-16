@@ -3,6 +3,7 @@
   import Icon from "./Icon.svelte";
   import CarImage from "./CarImage.svelte";
   import { imageList, garageText, chipOf, badgeOf, actionLabel, actionPrice, showPrice, sc } from "../lib/vehicles.js";
+  import { kindOf } from "../lib/art.js";
   import { fade } from "../lib/motion.js";
 
   let {
@@ -28,7 +29,7 @@
   const ready = $derived(actions.length > 0);
   const primary = $derived(actions.find((a) => a.id !== "rename") || null);
   const sources = $derived(imageList(images, v));
-  const initial = $derived(String(v.label || v.display || v.plate || "").trim().charAt(0).toUpperCase());
+  const kind = $derived(kindOf(v));
 
   let draft = $state("");
   let input = $state(null);
@@ -82,7 +83,7 @@
   }}
 >
   <div class="card-media">
-    <CarImage {sources} {initial} onsettle={() => onsettle?.(v.plate)} />
+    <CarImage {sources} {kind} onsettle={() => onsettle?.(v.plate)} />
     <span class="chip {chip.kind}"><span class="chip-dot"></span>{chip.text}</span>
     <button
       class="star t-icon-swap"
