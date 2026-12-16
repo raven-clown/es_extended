@@ -2,6 +2,11 @@
 
 All notable changes to raven_admin. Versions follow [semantic versioning](https://semver.org).
 
+## [1.2.1] - 2026-12-16
+
+### Fixed
+- Every staff-spawned vehicle had the plate `STAFF`, so the raven_keys key from one spawn opened every other staff vehicle, and any vehicle that carried that plate. `Config.VehiclePlate` is now the start of the plate and random characters fill it to 8, skipping plates already handed out and plates in `owned_vehicles`. The log line shows the plate. When no free plate turns up the spawn is refused and the console says why
+
 ## [1.2.0] - 2026-12-16
 
 ### Added

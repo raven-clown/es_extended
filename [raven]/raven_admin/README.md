@@ -144,7 +144,7 @@ Tables are created on start.
 | `Revive` | esx_ambulancejob if running | How a revive is done. Return true when you handled it |
 | `ItemImages` | raven_inventory's folder | Where item and weapon pictures come from. The convar `raven_item_images` overrides it with a `nui://` or `https://` path |
 | `Avatars.Days` | 3 | Days before a profile picture is fetched again |
-| `VehiclePlate` | `STAFF` | Plate on vehicles staff spawn |
+| `VehiclePlate` | `STAFF` | Plate start on vehicles staff spawn, up to 5 characters. Random characters fill the rest, so each spawn gets its own plate that no owned vehicle uses |
 | `GiveGarage` | `main` for every type | raven_garage garage per vehicle type for given vehicles and returned ones with no last garage |
 | `AnnounceSeconds` | 10 | Seconds an announcement stays on screen |
 | `Limits.SweepRadius` | 300 | Widest radius in metres for clearing abandoned vehicles |
