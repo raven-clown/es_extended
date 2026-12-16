@@ -17,7 +17,7 @@
     attempt = 0;
     loaded = false;
     settled = false;
-    if (sources.length === 0) untrack(settle);
+    if (key === "") untrack(settle);
   });
 
   function settle() {

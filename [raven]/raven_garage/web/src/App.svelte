@@ -123,7 +123,7 @@
     revealed = false;
     skelPulse = true;
     settledPlates.clear();
-    settleNeed = Math.min(8, vehicles.length);
+    settleNeed = Math.min(8, list.length);
     revealStart = performance.now();
     clearTimeout(revealTimer);
     revealTimer = setTimeout(finishReveal, 900);
