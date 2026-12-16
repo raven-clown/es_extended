@@ -2,6 +2,12 @@
 
 All notable changes to raven_garage. Versions follow [semantic versioning](https://semver.org).
 
+## [2.6.1] - 2026-12-16
+
+### Fixed
+- A vehicle picture whose list of paths changed never reported back as done, and a card with no path at all never did either, so the list waited for its 900 ms fallback before showing. Each card now reports once per picture list, a card with no path reports at once, and the list counts cards by plate so one card cannot count twice
+- With the Ready or Favorites tab or a search active, the first open counted cards that were not shown and always waited for the fallback. It now counts the cards on screen. Reopening the same garage keeps its pictures
+
 ## [2.6.0] - 2026-12-16
 
 ### Added

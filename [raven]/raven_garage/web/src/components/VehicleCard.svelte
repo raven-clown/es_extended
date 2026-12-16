@@ -82,7 +82,7 @@
   }}
 >
   <div class="card-media">
-    <CarImage {sources} {initial} {onsettle} />
+    <CarImage {sources} {initial} onsettle={() => onsettle?.(v.plate)} />
     <span class="chip {chip.kind}"><span class="chip-dot"></span>{chip.text}</span>
     <button
       class="star t-icon-swap"
