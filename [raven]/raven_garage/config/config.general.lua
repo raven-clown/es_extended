@@ -24,8 +24,9 @@ Config.Interact = {
 
 --@ Vehicle pictures. Files are looked up by the vehicle display name, as typed and in lower case.
 --@ To use pictures from another resource: "nui://my_vehicle_images/html/"
+--@ The replicated convar raven_vehicle_images overrides path (setr raven_vehicle_images "nui://my_vehicle_images/html/")
 Config.Images = {
-    path = "img/vehicles/",
+    path = GetConvar("raven_vehicle_images", "img/vehicles/"),
     ext = ".png",
 }
 

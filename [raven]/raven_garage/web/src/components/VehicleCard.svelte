@@ -1,25 +1,47 @@
 <script>
   import { untrack } from "svelte";
-  import { imageList, garageText, stateText, badgeOf } from "../lib/vehicles.js";
+  import Icon from "./Icon.svelte";
+  import CarImage from "./CarImage.svelte";
+  import { imageList, garageText, chipOf, badgeOf, actionLabel, actionPrice, showPrice, sc } from "../lib/vehicles.js";
+  import { fade } from "../lib/motion.js";
 
-  let { v, t, images, ready, favorite, progress, renaming, now, warn, onmenu, onquick, onrename, oncancelrename, onfavorite } = $props();
+  let {
+    v,
+    t,
+    images,
+    actions,
+    favorite,
+    progress,
+    renaming,
+    now,
+    warn,
+    onmenu,
+    onrun,
+    onrename,
+    oncancelrename,
+    onfavorite,
+    onsettle,
+  } = $props();
 
   const badge = $derived(badgeOf(v, t, now, warn));
+  const chip = $derived(chipOf(v, t));
+  const ready = $derived(actions.length > 0);
+  const primary = $derived(actions.find((a) => a.id !== "rename") || null);
+  const sources = $derived(imageList(images, v));
+  const initial = $derived(String(v.label || v.display || v.plate || "").trim().charAt(0).toUpperCase());
 
-  let attempt = $state(0);
   let draft = $state("");
   let input = $state(null);
+  let moreBtn = $state(null);
 
-  const sources = $derived(imageList(images, v));
-  const src = $derived(sources[Math.min(attempt, sources.length - 1)]);
-  const circ = 2 * Math.PI * 16;
   const trunkLeft = $derived(v.trunk ? Math.max(0, v.trunk.capacity - v.trunk.used) : 0);
-  const trunkPct = $derived(v.trunk ? Math.min(100, Math.round((v.trunk.used / v.trunk.capacity) * 100)) : 0);
+  const trunkPct = $derived(v.trunk && v.trunk.capacity > 0 ? Math.min(100, Math.round((v.trunk.used / v.trunk.capacity) * 100)) : 0);
   const bars = $derived([
-    { key: "fuel", icon: "mdi:fuel", value: v.fuel },
-    { key: "engine", icon: "mdi:engine", value: v.engine },
-    { key: "body", icon: "mdi:car-wrench", value: v.body },
+    { key: "fuel", icon: "fuel", value: v.fuel },
+    { key: "engine", icon: "engine", value: v.engine },
+    { key: "body", icon: "body", value: v.body },
   ]);
+  const ringOffset = $derived(progress ? 100 - Math.max(0, Math.min(1, progress.value)) * 100 : 100);
 
   $effect(() => {
     if (renaming) {
@@ -37,127 +59,136 @@
   function level(value) {
     return value <= 25 ? "low" : value <= 60 ? "mid" : "";
   }
+
+  function more(e) {
+    e.stopPropagation();
+    const r = moreBtn.getBoundingClientRect();
+    onmenu({ x: r.right, y: r.bottom + 6, align: "right" }, v);
+  }
 </script>
 
-<div
-  class="raven-item"
-  class:out={!ready}
+<article
+  class="card"
+  class:idle={!ready}
   class:shell={v.shell}
   class:busy={progress}
   oncontextmenu={(e) => {
     e.preventDefault();
-    if (ready && !progress) onmenu(e, v);
+    if (ready && !progress) onmenu({ x: e.clientX, y: e.clientY }, v);
   }}
   ondblclick={(e) => {
     e.preventDefault();
-    if (ready && !progress) onquick(v);
+    if (primary && !progress) onrun(v, primary);
   }}
 >
-  <div class="img">
-    <img {src} alt="" onerror={() => attempt++} />
-    <div class="state {v.state}">{stateText(v, t)}</div>
-    {#if badge}
-      <div class="badge {badge.kind}" class:soon={badge.soon}>
-        <iconify-icon icon={badge.kind === "rent" ? "mdi:key-chain-variant" : badge.kind === "expired" ? "mdi:timer-off-outline" : "mdi:timer-sand"}></iconify-icon>
-        <div class="badge-text">
-          <span>{badge.text}</span>
-          <small>{badge.sub}</small>
-        </div>
-      </div>
-    {/if}
+  <div class="card-media">
+    <CarImage {sources} {initial} {onsettle} />
+    <span class="chip {chip.kind}"><span class="chip-dot"></span>{chip.text}</span>
     <button
-      class="star"
+      class="star t-icon-swap"
       class:on={favorite}
+      data-state={favorite ? "b" : "a"}
+      aria-label="Favorite"
       onclick={(e) => {
         e.stopPropagation();
         onfavorite(v, !favorite);
       }}
       ondblclick={(e) => e.stopPropagation()}
     >
-      <iconify-icon icon={favorite ? "mdi:star" : "mdi:star-outline"}></iconify-icon>
+      <span class="t-icon" data-icon="a"><Icon name="star" /></span>
+      <span class="t-icon" data-icon="b"><Icon name="star-fill" /></span>
     </button>
+    {#if badge}
+      <div class="badge {badge.kind}" class:soon={badge.soon}>
+        <span class="badge-icon"><Icon name={badge.kind === "rent" ? "key" : badge.kind === "expired" ? "timer-off" : "timer"} /></span>
+        <div class="badge-text">
+          <span>{badge.text}</span>
+          <small>{badge.sub}</small>
+        </div>
+      </div>
+    {/if}
   </div>
 
-  <div class="box information">
-    <div>
-      <div class="title">{t.plate}</div>
-      <div class="label plate">{v.plate}</div>
+  <div class="card-id">
+    <div class="card-names">
+      <div class="card-title">{v.name || v.label}</div>
+      <div class="card-sub">{v.name ? v.label : v.display || v.label}</div>
     </div>
-    <div>
-      <div class="title">{t.model}</div>
-      <div class="label">{v.label}</div>
-    </div>
-    <div>
-      <div class="title">{t.name}</div>
-      <div class="label" class:dim={!v.name}>{v.name || "-"}</div>
-    </div>
-    <div>
-      <div class="title">{t.garage}</div>
-      <div class="label">{garageText(v, t)}</div>
-    </div>
+    <span class="plate-tag">{v.plate}</span>
   </div>
 
-  <div class="box condition">
+  <div class="well meters">
     {#each bars as b (b.key)}
       <div class="meter">
-        <div class="icon"><iconify-icon icon={b.icon}></iconify-icon></div>
-        <div class="name">{t[b.key]}</div>
+        <span class="m-icon"><Icon name={b.icon} /></span>
+        <span class="m-name">{sc(t[b.key])}</span>
         <div class="bar"><div class="fill {level(b.value)}" style:transform="scaleX({Math.max(0, Math.min(100, b.value)) / 100})"></div></div>
-        <div class="value">{b.value}%</div>
+        <span class="m-value">{b.value}%</span>
       </div>
     {/each}
   </div>
 
-  <div class="box tyres">
-    <div class="head">
-      <iconify-icon icon="mdi:tire"></iconify-icon>
-      <span>{t.tyres}</span>
+  <div class="well tyres">
+    <div class="well-head">
+      <span class="m-icon"><Icon name="tire" /></span>
+      <span>{sc(t.tyres)}</span>
     </div>
-    <div class="grid" class:two={v.tyres?.length === 2}>
+    <div class="tyre-grid" class:two={v.tyres?.length === 2}>
       {#each v.tyres || [] as tyre (tyre.pos)}
         <div class="tyre {tyre.state}">
           <span class="pos">{t["pos_" + tyre.pos] || tyre.pos.toUpperCase()}</span>
           <span class="dot"></span>
-          <span class="txt">{t["tyre_" + tyre.state]}{tyre.state === "leak" ? ` ${tyre.health}%` : ""}</span>
+          <span class="txt">{sc(t["tyre_" + tyre.state])}{tyre.state === "leak" ? ` ${tyre.health}%` : ""}</span>
         </div>
       {/each}
     </div>
   </div>
 
-  <div class="box trunk" class:full={v.trunk && trunkLeft === 0} class:none={!v.trunk}>
-    <div class="head">
-      <iconify-icon icon="mdi:car-back"></iconify-icon>
-      <span>{t.trunk_space}</span>
+  <div class="well trunk" class:full={v.trunk && trunkLeft === 0} class:none={!v.trunk}>
+    <div class="well-head">
+      <span class="m-icon"><Icon name="trunk" /></span>
+      <span>{sc(t.trunk_space)}</span>
       <span class="nums">{v.trunk ? `${v.trunk.used} / ${v.trunk.capacity}` : "-"}</span>
     </div>
     <div class="bar"><div class="fill" style:transform="scaleX({trunkPct / 100})"></div></div>
     <div class="left">
-      {#if v.trunk}{trunkLeft === 0 ? t.trunk_full : t.trunk_left.replace("%s", trunkLeft)}{:else}&nbsp;{/if}
+      {#if v.trunk}{trunkLeft === 0 ? sc(t.trunk_full) : sc(t.trunk_left).replace("%s", trunkLeft)}{:else}&nbsp;{/if}
     </div>
   </div>
 
+  <div class="card-foot">
+    <div class="where"><Icon name="pin" /><span>{garageText(v, t)}</span></div>
+    {#if primary}
+      <button class="act go" disabled={!!progress} onclick={(e) => { e.stopPropagation(); onrun(v, primary); }} ondblclick={(e) => e.stopPropagation()}>
+        <span>{actionLabel(primary, t)}</span>
+        {#if showPrice(primary)}<small>{actionPrice(primary, t)}</small>{/if}
+      </button>
+    {/if}
+    {#if ready}
+      <button class="act more" bind:this={moreBtn} aria-label="More" disabled={!!progress} onclick={more} ondblclick={(e) => e.stopPropagation()}>
+        <Icon name="dots" />
+      </button>
+    {/if}
+  </div>
+
   {#if progress}
-    <div class="progress-overlay">
+    <div class="progress-overlay" transition:fade={{ duration: 150 }}>
       <div class="ring">
         <svg viewBox="0 0 36 36">
           <circle class="bg" cx="18" cy="18" r="16"></circle>
-          <circle
-            class="fg {progress.action}"
-            cx="18"
-            cy="18"
-            r="16"
-            stroke-dasharray="{(circ * progress.value).toFixed(2)} {circ}"
-          ></circle>
+          <circle class="fg {progress.action}" cx="18" cy="18" r="16" pathLength="100" stroke-dasharray="100" stroke-dashoffset={ringOffset}></circle>
         </svg>
         <div class="pct">{Math.round(progress.value * 100)}%</div>
-        <div class="act-label">{t[progress.action] || ""}</div>
       </div>
+      <div class="act-label">{progress.action === "wait" ? sc(t.wait) : actionLabel({ id: progress.action, target: progress.target }, t)}</div>
+      {#if progress.action !== "wait"}<div class="esc-hint"><kbd>ESC</kbd> {sc(t.cancel)}</div>{/if}
     </div>
   {/if}
 
   {#if renaming}
     <div
       class="rename"
+      transition:fade={{ duration: 150 }}
       onclick={(e) => e.stopPropagation()}
       ondblclick={(e) => e.stopPropagation()}
       oncontextmenu={(e) => {
@@ -165,8 +196,9 @@
         e.preventDefault();
       }}
     >
-      <input bind:this={input} bind:value={draft} maxlength="24" placeholder={v.label} onkeydown={key} />
+      <div class="rename-title">{sc(t.rename)}</div>
+      <input class="text-input" bind:this={input} bind:value={draft} maxlength="24" placeholder={v.label} onkeydown={key} />
       <div class="hint">{t.rename_hint}</div>
     </div>
   {/if}
-</div>
+</article>

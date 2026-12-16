@@ -1,4 +1,10 @@
-export const FALLBACK = "img/vehicle.svg";
+export function sc(s) {
+  s = String(s ?? "");
+  const bare = s.replace(/%[sd]/g, "");
+  if (bare.length < 3 || bare !== bare.toUpperCase() || bare === bare.toLowerCase()) return s;
+  const low = s.toLowerCase();
+  return low.charAt(0).toUpperCase() + low.slice(1);
+}
 
 function same(a, b) {
   if (a === b) return true;
@@ -29,15 +35,28 @@ export function imageList(images, v) {
   };
   for (const raw of [v.display, v.label]) {
     const name = String(raw || "").trim().replace(/\s+/g, "_");
-    add(name);
     add(name.toLowerCase());
+    add(name);
   }
-  list.push(FALLBACK);
   return list;
 }
 
 export function money(n) {
   return "$" + Number(n || 0).toLocaleString("en-US");
+}
+
+export function actionLabel(a, t) {
+  if (a.id === "send") return sc(t.send).replace("%s", String(a.target));
+  if (a.id === "rent") return sc(t.rent_out);
+  return sc(t[a.id]);
+}
+
+export function actionPrice(a, t) {
+  return a.price > 0 ? money(a.price) : sc(t.free);
+}
+
+export function showPrice(a) {
+  return (a.id !== "rename" && a.id !== "rent") || a.price > 0;
 }
 
 export function actionsFor(v, kind, options) {
@@ -94,13 +113,24 @@ export function formatDate(unix) {
 }
 
 export function badgeOf(v, t, now, warn) {
-  if (v.shell) return { kind: "expired", text: t.expired, sub: t.expired_hint, soon: true };
+  if (v.shell) return { kind: "expired", text: sc(t.expired), sub: sc(t.expired_hint), soon: true };
   const at = v.rentUntil || v.expires;
   if (!at) return null;
   const left = Math.max(0, at - now);
-  let label = v.rentUntil ? (v.role === "renter" ? t.rented : t.rented_out) : t.expires;
-  if (v.rentUntil && v.other) label = (v.role === "renter" ? t.rented_from : t.rented_to).replace("%s", v.other);
-  return { kind: v.rentUntil ? "rent" : "expires", text: label, sub: `${formatDate(at)} · ${timeLeft(left, t)}`, soon: left < warn };
+  let label = sc(v.rentUntil ? (v.role === "renter" ? t.rented : t.rented_out) : t.expires);
+  if (v.rentUntil && v.other) label = sc(v.role === "renter" ? t.rented_from : t.rented_to).replace("%s", v.other);
+  return { kind: v.rentUntil ? "rent" : "expires", text: label, sub: `${formatDate(at)}, ${timeLeft(left, t)} left`, left: timeLeft(left, t), soon: left < warn };
+}
+
+export function chipOf(v, t) {
+  if (v.shell) return { kind: "expired", text: sc(t.expired) };
+  if (v.rentUntil) return { kind: "rented", text: sc(v.role === "renter" ? t.rented : t.rented_out).replace(/\s+until$/i, "") };
+  if (v.expires) return { kind: "expires", text: sc(t.expires) };
+  if (v.state === "here") return { kind: "stored", text: sc(t.here) };
+  if (v.state === "elsewhere") return { kind: "elsewhere", text: sc(t.elsewhere) };
+  if (v.state === "out") return { kind: "out", text: sc(t.out) };
+  if (v.state === "impounded") return { kind: "impounded", text: sc(t.impounded) };
+  return { kind: "other", text: sc(t[v.state] || v.state) };
 }
 
 export function sortVehicles(list, kind, options, favorites) {
@@ -114,13 +144,18 @@ export function sortVehicles(list, kind, options, favorites) {
     .map((x) => x.v);
 }
 
-export function stateText(v, t) {
-  if (v.state === "elsewhere") return t.elsewhere;
-  return t[v.state] || v.state;
+export function garageText(v, t) {
+  if (v.state === "out") return sc(t.out);
+  if (v.state === "impounded") return sc(t.impounded);
+  return String(v.parking || v.garage || sc(t.garage));
 }
 
-export function garageText(v, t) {
-  if (v.state === "out") return t.out;
-  if (v.state === "impounded") return t.impounded;
-  return String(v.garage || v.parking || t.garage).toUpperCase();
+export function matches(v, q) {
+  if (!q) return true;
+  const hay = `${v.plate} ${v.name || ""} ${v.label || ""} ${v.display || ""}`.toLowerCase();
+  return q
+    .toLowerCase()
+    .split(/\s+/)
+    .filter(Boolean)
+    .every((w) => hay.includes(w));
 }

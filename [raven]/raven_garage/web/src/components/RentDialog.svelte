@@ -1,26 +1,33 @@
 <script>
-  import { money } from "../lib/vehicles.js";
+  import { tick } from "svelte";
+  import Modal from "./Modal.svelte";
+  import Stepper from "./Stepper.svelte";
+  import SubtleNumber from "./SubtleNumber.svelte";
+  import Icon from "./Icon.svelte";
+  import { sc } from "../lib/vehicles.js";
 
-  let { v, t, rent, onsend, oncancel } = $props();
+  let { open, v, t, rent, onsend, oncancel } = $props();
 
   let target = $state("");
   let hours = $state(24);
-  let price = $state("");
+  let price = $state(1000);
   let first = $state(null);
 
-  const priceNum = $derived(Math.floor(Number(price) || 0));
-  const hoursNum = $derived(Math.floor(Number(hours) || 0));
-  const fee = $derived(Math.max(0, Math.floor((rent?.fee || 0) + (priceNum * (rent?.feePercent || 0)) / 100)));
-  const valid = $derived(
-    Number(target) > 0 && hoursNum >= 1 && hoursNum <= (rent?.maxHours || 168) && priceNum >= 1 && priceNum <= (rent?.maxPrice || 10000000)
-  );
+  const maxHours = $derived(rent?.maxHours || 168);
+  const maxPrice = $derived(rent?.maxPrice || 10000000);
+  const fee = $derived(Math.max(0, Math.floor((rent?.fee || 0) + (price * (rent?.feePercent || 0)) / 100)));
+  const valid = $derived(Number(target) > 0 && hours >= 1 && hours <= maxHours && price >= 1 && price <= maxPrice);
 
   $effect(() => {
-    queueMicrotask(() => first?.focus());
+    if (!open) return;
+    target = "";
+    hours = Math.min(24, maxHours);
+    price = Math.min(1000, maxPrice);
+    tick().then(() => setTimeout(() => first?.focus(), 30));
   });
 
   function submit() {
-    if (valid) onsend(v, { target: Number(target), hours: hoursNum, price: priceNum });
+    if (valid && v) onsend(v, { target: Number(target), hours, price });
   }
 
   function key(e) {
@@ -28,31 +35,44 @@
     if (e.key === "Enter") submit();
     else if (e.key === "Escape") oncancel();
   }
+
+  function stepKey(e) {
+    e.stopPropagation();
+    if (e.key === "Escape") oncancel();
+  }
 </script>
 
-<div class="modal-back" onclick={oncancel} oncontextmenu={(e) => e.preventDefault()}>
-  <div class="modal" onclick={(e) => e.stopPropagation()}>
-    <div class="modal-title">{t.rent_title.replace("%s", v.name || v.label)}</div>
-    <div class="modal-sub">{v.plate}</div>
-    <label>
-      <span>{t.rent_target}</span>
-      <input bind:this={first} bind:value={target} type="number" min="1" onkeydown={key} />
-    </label>
-    <label>
-      <span>{t.rent_hours}</span>
-      <input bind:value={hours} type="number" min="1" max={rent?.maxHours} onkeydown={key} />
-    </label>
-    <label>
-      <span>{t.rent_price}</span>
-      <input bind:value={price} type="number" min="1" max={rent?.maxPrice} onkeydown={key} />
-    </label>
-    <div class="modal-rows">
-      <div><span>{t.rent_fee}</span><b class="cost">{fee > 0 ? "-" + money(fee) : t.free}</b></div>
-      <div><span>{t.rent_get}</span><b class="gain">{money(priceNum)}</b></div>
+<Modal {open} kind="rent" onscrim={oncancel}>
+  {#if v}
+    <div class="dlg-head">
+      <div class="dlg-icon"><Icon name="key" /></div>
+      <div class="dlg-titles">
+        <div class="dlg-title">{sc(t.rent_title).replace("%s", v.name || v.label)}</div>
+        <div class="dlg-sub"><span class="plate-tag">{v.plate}</span></div>
+      </div>
     </div>
-    <div class="modal-actions">
-      <button class="ghost" onclick={oncancel}>{t.cancel}</button>
-      <button class="primary" disabled={!valid} onclick={submit}>{t.rent_send}</button>
+    <label class="field">
+      <span>{sc(t.rent_target)}</span>
+      <input class="text-input" bind:this={first} bind:value={target} type="number" min="1" placeholder="0" onkeydown={key} />
+    </label>
+    <div class="field">
+      <span>{sc(t.rent_hours)}</span>
+      <Stepper bind:value={hours} min={1} max={maxHours} step={1} big={24} onkey={stepKey} />
     </div>
-  </div>
-</div>
+    <div class="field">
+      <span>{sc(t.rent_price)}</span>
+      <Stepper bind:value={price} min={1} max={maxPrice} step={1000} big={10000} prefix="$" onkey={stepKey} />
+    </div>
+    <div class="dlg-rows">
+      <div>
+        <span>{sc(t.rent_fee)}</span>
+        {#if fee > 0}<b class="cost">-$<SubtleNumber value={fee} /></b>{:else}<b>{sc(t.free)}</b>{/if}
+      </div>
+      <div><span>{sc(t.rent_get)}</span><b class="gain">$<SubtleNumber value={price} /></b></div>
+    </div>
+    <div class="dlg-actions">
+      <button class="btn ghost" onclick={oncancel}>{sc(t.cancel)}</button>
+      <button class="btn primary" class:off={!valid} onclick={submit}>{sc(t.rent_send)}</button>
+    </div>
+  {/if}
+</Modal>

@@ -2,6 +2,15 @@
 
 All notable changes to raven_garage. Versions follow [semantic versioning](https://semver.org).
 
+## [2.6.0] - 2026-12-16
+
+### Added
+- The replicated convar `raven_vehicle_images` overrides `Config.Images.path`, for example `setr raven_vehicle_images "nui://my_vehicle_images/html/"`
+
+### Changed
+- The UI moved to the dark glass look of raven_inventory and raven_admin, with tabs, steppers and dialogs on the shared motion curve
+- Fonts ship inside the resource and icons are drawn locally, so the UI loads nothing from the internet. `iconify-icon` is no longer a dependency
+
 ## [2.5.1] - 2026-12-15
 
 ### Fixed
