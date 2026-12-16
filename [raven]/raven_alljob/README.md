@@ -18,9 +18,9 @@ Gathering jobs for this es_extended core. Walk up to a spot, press E, gather it 
 ## Requirements
 
 - This core (`es_extended`), oxmysql
-- [raven_trunk](../../%5Bcore%5D/raven_trunk/README.md) 1.1.0 or newer for trunk delivery (optional)
-- [raven_garage](../../%5Bcore%5D/raven_garage/README.md) to know who owns a plate (optional, `owned_vehicles` is read without it)
-- [raven_logs](../../%5Bcore%5D/raven_logs/README.md) (optional)
+- [raven_trunk](../raven_trunk/README.md) 1.1.0 or newer for trunk delivery (optional)
+- [raven_garage](../raven_garage/README.md) to know who owns a plate (optional, `owned_vehicles` is read without it)
+- [raven_logs](../raven_logs/README.md) (optional)
 - Item pictures from the replicated convar `raven_item_images`, or `nui://raven_inventory/html/img/items`
 
 ## Install

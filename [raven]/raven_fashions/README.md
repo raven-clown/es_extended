@@ -114,8 +114,8 @@ Client:
 
 ```sh
 cd tools/unit
-node run.js "../../[core]/raven_fashions/tests/rules_test.lua"
-node run.js "../../[core]/raven_fashions/tests/server_test.lua"
+node run.js "../../[raven]/raven_fashions/tests/rules_test.lua"
+node run.js "../../[raven]/raven_fashions/tests/server_test.lua"
 ```
 
 `rules_test.lua` covers the wear, prune and state bag rules. `server_test.lua` runs `server/main.lua` against stubbed natives: item use, job change, item loss, login, logout, restart, the command cooldown and forged state bags.

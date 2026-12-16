@@ -4,7 +4,7 @@ A FiveM roleplay framework core based on [ESX Legacy](https://github.com/esx-fra
 
 The resource lives in [`[core]/es_extended`](%5Bcore%5D/es_extended), the same layout as ESX Legacy. Copy that folder into your server's resources.
 
-[`[core]/raven_inventory`](%5Bcore%5D/raven_inventory) is an optional inventory UI with a hotbar and player search, built on the core's own give, drop and use events. [`raven_vault`](%5Bcore%5D/raven_vault), [`raven_trunk`](%5Bcore%5D/raven_trunk) and [`raven_garage`](%5Bcore%5D/raven_garage) build on it.
+The optional raven resources live in [`[raven]`](%5Braven%5D). Put that folder next to `[core]` in your server's resources. [`[raven]/raven_inventory`](%5Braven%5D/raven_inventory) is an inventory UI with a hotbar and player search, built on the core's own give, drop and use events. [`raven_vault`](%5Braven%5D/raven_vault), [`raven_trunk`](%5Braven%5D/raven_trunk) and [`raven_garage`](%5Braven%5D/raven_garage) build on it.
 
 | | |
 | --- | --- |
@@ -15,16 +15,16 @@ The resource lives in [`[core]/es_extended`](%5Bcore%5D/es_extended), the same l
 | [Benchmarks](%5Bcore%5D/es_extended/docs/benchmarks.md) | SQL and load test results at 2,048 and 10,000 simulated players |
 | [Changelog](%5Bcore%5D/es_extended/CHANGELOG.md) | Release history |
 | [Credits](%5Bcore%5D/es_extended/CREDITS.md) | Where every part came from, authors and licenses |
-| [raven_inventory](%5Bcore%5D/raven_inventory/README.md) | Inventory UI, hotbar and player search: install, config, exports |
-| [raven_vault](%5Bcore%5D/raven_vault/README.md) | Personal and job vaults shown in the inventory |
-| [raven_trunk](%5Bcore%5D/raven_trunk/README.md) | Vehicle trunks shown in the inventory, linked trunks for job scripts |
-| [raven_garage](%5Bcore%5D/raven_garage/README.md) | Garages, impound lot and police impound on `owned_vehicles` |
-| [raven_logs](%5Bcore%5D/raven_logs/README.md) | Central logs: SQL first, Discord copy, screenshots, search page |
-| [raven_admin](%5Bcore%5D/raven_admin/README.md) | Staff panel: roles by rank, bans with hardware IDs, player search and profiles |
-| [raven_weather](%5Bcore%5D/raven_weather/README.md) | Weather, blackout and a day and night clock in GlobalState, automatic weather cycle |
-| [raven_keys](%5Bcore%5D/raven_keys/README.md) | Vehicle locks on U for owners, renters and given keys, locked by the server |
-| [raven_useitems](%5Bcore%5D/raven_useitems/README.md) | Usable items: instant animation, the server checks and applies the effect when the time is up |
-| [raven_fashions](%5Bcore%5D/raven_fashions/README.md) | Props worn through items, with job, grade, slot and cap checks on the server |
+| [raven_inventory](%5Braven%5D/raven_inventory/README.md) | Inventory UI, hotbar and player search: install, config, exports |
+| [raven_vault](%5Braven%5D/raven_vault/README.md) | Personal and job vaults shown in the inventory |
+| [raven_trunk](%5Braven%5D/raven_trunk/README.md) | Vehicle trunks shown in the inventory, linked trunks for job scripts |
+| [raven_garage](%5Braven%5D/raven_garage/README.md) | Garages, impound lot and police impound on `owned_vehicles` |
+| [raven_logs](%5Braven%5D/raven_logs/README.md) | Central logs: SQL first, Discord copy, screenshots, search page |
+| [raven_admin](%5Braven%5D/raven_admin/README.md) | Staff panel: roles by rank, bans with hardware IDs, player search and profiles |
+| [raven_weather](%5Braven%5D/raven_weather/README.md) | Weather, blackout and a day and night clock in GlobalState, automatic weather cycle |
+| [raven_keys](%5Braven%5D/raven_keys/README.md) | Vehicle locks on U for owners, renters and given keys, locked by the server |
+| [raven_useitems](%5Braven%5D/raven_useitems/README.md) | Usable items: instant animation, the server checks and applies the effect when the time is up |
+| [raven_fashions](%5Braven%5D/raven_fashions/README.md) | Props worn through items, with job, grade, slot and cap checks on the server |
 | [raven_alljob](%5Braven%5D/raven_alljob/README.md) | Gathering jobs by hand with levels, perks, VIP and level gates and trunk delivery |
 | [raven_economy](%5Braven%5D/raven_economy/README.md) | Shops, sell points, item exchanges and daily missions per shop point, with limits and shared stock |
 | [Security](SECURITY.md) | Reporting a vulnerability |
