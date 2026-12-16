@@ -132,6 +132,7 @@ local function plateTaken(plate)
     if issued[plate] then
         return true
     end
+    issued[plate] = true
     local ok, hit = pcall(MySQL.scalar.await, "SELECT 1 FROM `owned_vehicles` WHERE `plate` = ? LIMIT 1", { plate })
     return not ok or hit ~= nil
 end
@@ -149,7 +150,6 @@ local function spawn(ctx, model)
         print("^3[raven_admin]^7 no free plate for a staff vehicle, check owned_vehicles and the database connection")
         return fail("failed")
     end
-    issued[plate] = true
     local c = GetEntityCoords(ped)
     local heading = GetEntityHeading(ped)
     local p = promise.new()
