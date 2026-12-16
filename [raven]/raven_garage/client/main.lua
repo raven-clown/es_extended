@@ -225,7 +225,7 @@ local function decorate(list)
         v.display = display
         v.label = (label ~= "NULL" and label) or display
         local model = math.tointeger(tonumber(v.model))
-        if model then
+        if model and IsModelInCdimage(model) then
             v.vclass = GetVehicleClassFromName(model)
             v.vkind = kindByModel[model & 0xFFFFFFFF]
         end

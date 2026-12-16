@@ -391,6 +391,7 @@ kbd {
 
 .grid {
   position: relative;
+  grid-auto-rows: 1fr;
 }
 
 .skel-grid {
