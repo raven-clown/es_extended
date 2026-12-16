@@ -1,12 +1,11 @@
 local Core, A = AdminCore, AdminActions
 local ESX = Core.ESX
-local Tools, Staff, Plate = AdminTools, AdminStaff, AdminPlate
+local Tools, Staff = AdminTools, AdminStaff
 local fail = Core.fail
 
 AdminSelf = {}
 local Self = AdminSelf
 local active = {}
-local issued = {}
 
 local function copy(t)
     local out = {}
@@ -128,15 +127,6 @@ A.waypoint = { perm = "teleport", run = function(ctx)
     return { ok = true }
 end }
 
-local function plateTaken(plate)
-    if issued[plate] then
-        return true
-    end
-    issued[plate] = true
-    local ok, hit = pcall(MySQL.scalar.await, "SELECT 1 FROM `owned_vehicles` WHERE `plate` = ? LIMIT 1", { plate })
-    return not ok or hit ~= nil
-end
-
 local function spawn(ctx, model)
     if type(model) ~= "string" or #model > 32 or not model:match("^[%w_]+$") then
         return fail("model")
@@ -145,8 +135,13 @@ local function spawn(ctx, model)
     if not ped or ped == 0 then
         return fail("offline")
     end
-    local plate = Plate.make(Config.VehiclePlate, plateTaken)
-    if not plate then
+    local found, plate = pcall(function()
+        return exports.es_extended:generatePlate(Config.VehiclePlate)
+    end)
+    if not found then
+        return fail("core")
+    end
+    if type(plate) ~= "string" then
         print("^3[raven_admin]^7 no free plate for a staff vehicle, check owned_vehicles and the database connection")
         return fail("failed")
     end

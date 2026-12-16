@@ -2,6 +2,12 @@
 
 All notable changes to raven_admin. Versions follow [semantic versioning](https://semver.org).
 
+## [1.3.0] - 2026-12-16
+
+### Changed
+- Staff vehicle plates come from es_extended's new `generatePlate` export, so they look like real plates (`STF 123`, `STF 1234`) and never match a plate another script handed out, an owned vehicle or a vehicle in the world. `Config.VehiclePlate` now holds 3 or 4 letters and defaults to `STF`. Needs es_extended 2.10.0; with an older core the spawn is refused with "This needs the latest es_extended"
+- The plate code of 1.2.1 (`server/lib/plate.lua`) is gone
+
 ## [1.2.1] - 2026-12-16
 
 ### Fixed
