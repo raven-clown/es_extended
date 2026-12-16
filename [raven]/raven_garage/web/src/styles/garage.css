@@ -400,11 +400,13 @@ kbd {
 }
 
 .cell {
+  display: flex;
   min-width: 0;
 }
 
 .card {
   position: relative;
+  flex: 1;
   display: flex;
   flex-direction: column;
   gap: calc(8 * var(--u));
@@ -777,6 +779,10 @@ kbd {
   gap: calc(4 * var(--u));
 }
 
+.tyre-grid.two {
+  grid-template-columns: 1fr;
+}
+
 .tyre {
   display: flex;
   align-items: center;
@@ -862,6 +868,7 @@ kbd {
 }
 
 .card-foot {
+  margin-top: auto;
   display: flex;
   align-items: center;
   gap: calc(6 * var(--u));
