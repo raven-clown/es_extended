@@ -1,75 +1,69 @@
 :root {
+  --u: calc(1vh / 1080 * 100);
+
+  --scrim: rgba(5, 7, 12, 0.55);
+  --frame: rgba(14, 17, 27, 0.5);
+  --frame-ring: rgba(255, 255, 255, 0.13);
+  --glass-panel: rgba(10, 12, 18, 0.72);
+  --glass-card: linear-gradient(180deg, rgba(255, 255, 255, 0.06) 0%, rgba(255, 255, 255, 0.028) 100%);
+  --surface-1: #11141c;
+  --surface-2: #171b26;
+  --surface-3: #1f2432;
+  --panel: var(--surface-1);
+  --card: var(--surface-2);
+  --field: var(--surface-2);
+  --well: #0d1017;
+
+  --line: rgba(255, 255, 255, 0.06);
+  --line-strong: rgba(255, 255, 255, 0.11);
+  --line-soft: rgba(255, 255, 255, 0.04);
+
+  --text: #eceef3;
+  --text-2: #b4b9c6;
+  --muted: #858b9c;
+  --faint: #5a6072;
+
   --accent: #0aaffb;
-  --accent-strong: #0896d8;
+  --accent-rgb: 10, 175, 251;
   --accent-soft: rgba(10, 175, 251, 0.14);
+  --accent-line: rgba(10, 175, 251, 0.42);
+  --selected: #152f44;
   --on-accent: #ffffff;
-  --ok: #34c779;
-  --warn: #ffb547;
-  --danger: #ff5a5f;
+  --dead: #ff5d5d;
+  --dead-soft: rgba(255, 93, 93, 0.12);
+  --dead-line: rgba(255, 93, 93, 0.42);
+  --ok: #3ecf8e;
+  --ok-soft: rgba(62, 207, 142, 0.12);
+  --ok-line: rgba(62, 207, 142, 0.4);
+  --warn: #f5b545;
+  --warn-soft: rgba(245, 181, 69, 0.12);
+  --warn-line: rgba(245, 181, 69, 0.4);
 
-  --bg: #0b0d12;
-  --surface: #13161d;
-  --surface-2: #1a1e27;
-  --surface-3: #232835;
-  --fg: #eef1f6;
-  --muted: #8b93a4;
-  --faint: #5d6475;
-  --line: rgba(255, 255, 255, 0.07);
-  --line-strong: rgba(255, 255, 255, 0.13);
-  --chip: rgba(255, 255, 255, 0.06);
-  --chip-hover: rgba(255, 255, 255, 0.1);
+  --highlight: inset 0 calc(1 * var(--u)) 0 rgba(255, 255, 255, 0.04);
+  --ring: 0 0 0 calc(1 * var(--u)) var(--line);
+  --shadow-frame: 0 calc(24 * var(--u)) calc(60 * var(--u)) calc(-20 * var(--u)) rgba(0, 0, 0, 0.7), 0 0 0 calc(1 * var(--u)) var(--frame-ring), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  --shadow-panel: 0 calc(16 * var(--u)) calc(40 * var(--u)) calc(-20 * var(--u)) rgba(0, 0, 0, 0.6), var(--ring), var(--highlight);
+  --shadow-card: 0 calc(6 * var(--u)) calc(16 * var(--u)) calc(-10 * var(--u)) rgba(0, 0, 0, 0.55), var(--highlight);
+  --shadow-pop: 0 calc(18 * var(--u)) calc(44 * var(--u)) calc(-12 * var(--u)) rgba(0, 0, 0, 0.75), 0 0 0 calc(1 * var(--u)) var(--line-strong), var(--highlight);
+  --glow-pill: 0 0 calc(14 * var(--u)) rgba(10, 175, 251, 0.18);
 
-  --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.35), 0 0 0 1px var(--line);
-  --shadow-2: 0 10px 32px -8px rgba(0, 0, 0, 0.6), 0 1px 3px rgba(0, 0, 0, 0.3), 0 0 0 1px var(--line);
-  --inset: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  --r-frame: calc(16 * var(--u));
+  --r-panel: calc(12 * var(--u));
+  --r-card: calc(10 * var(--u));
+  --r-control: calc(8 * var(--u));
+  --r-small: calc(6 * var(--u));
+  --r-pill: 999px;
 
-  --radius-xs: 2px;
-  --radius-s: 3px;
-  --radius: 4px;
-  --radius-l: 6px;
-  --gap: 12px;
-
-  --font: "Noto Sans Thai", "Leelawadee UI", "Segoe UI", system-ui, sans-serif;
-  --mono: "JetBrains Mono", "Cascadia Mono", Consolas, monospace;
+  --head: "Bai Jamjuree", "Noto Sans Thai", sans-serif;
+  --body: "Noto Sans Thai", "Bai Jamjuree", sans-serif;
 
   --ease: cubic-bezier(0.22, 1, 0.36, 1);
-  --dur-press: 150ms;
-  --dur-fast: 180ms;
   --dur: 250ms;
-  --dur-slow: 400ms;
-  --press-scale: 0.97;
-  --lift: 6px;
-}
 
-[data-theme="light"] {
-  --accent: #0a9be0;
-  --accent-strong: #0884c0;
-  --accent-soft: rgba(10, 155, 224, 0.12);
+  --tabs-text-muted: var(--muted);
+  --tabs-text-active: var(--text);
+  --tabs-bar-bg: var(--well);
+  --tabs-pill-bg: var(--surface-3);
 
-  --bg: #f3f5f9;
-  --surface: #ffffff;
-  --surface-2: #f6f7fa;
-  --surface-3: #eceff4;
-  --fg: #12151c;
-  --muted: #5f6778;
-  --faint: #9aa1b0;
-  --line: rgba(15, 20, 30, 0.08);
-  --line-strong: rgba(15, 20, 30, 0.14);
-  --chip: rgba(15, 20, 30, 0.04);
-  --chip-hover: rgba(15, 20, 30, 0.07);
-
-  --shadow-1: 0 1px 2px rgba(15, 20, 30, 0.06), 0 0 0 1px var(--line);
-  --shadow-2: 0 10px 32px -8px rgba(15, 20, 30, 0.16), 0 1px 3px rgba(15, 20, 30, 0.06), 0 0 0 1px var(--line);
-  --inset: inset 0 1px 0 rgba(255, 255, 255, 0.7);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  :root {
-    --dur-press: 0ms;
-    --dur-fast: 0ms;
-    --dur: 0ms;
-    --dur-slow: 0ms;
-    --press-scale: 1;
-    --lift: 0px;
-  }
+  --pulse-count: infinite;
 }

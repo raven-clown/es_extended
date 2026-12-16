@@ -1,5 +1,6 @@
 <script>
   import { untrack } from "svelte";
+  import { flip } from "svelte/animate";
   import Seg from "./Seg.svelte";
   import Icon from "./Icon.svelte";
   import ItemImg from "./ItemImg.svelte";
@@ -9,9 +10,10 @@
   import { call } from "../lib/nui.js";
   import { t, num, errorText } from "../lib/i18n.js";
   import { tip } from "../lib/tip.js";
+  import { flipMotion, cardIn, cardOut, subtle } from "../lib/motion.js";
   import { give, aim, lineKey, targetCount, targetPayload, offlineCount } from "../lib/state.svelte.js";
 
-  let { ctx, say } = $props();
+  let { ctx, say, active = true } = $props();
 
   const MAX_LINES = 25;
   const RECENT_KEY = "raven_admin_models";
@@ -49,12 +51,24 @@
 
   const counts = $derived(Object.fromEntries(give.lines.map((l) => [l.key, l.kind === "money" ? l.amount : l.kind === "weapon" ? 1 : l.count])));
 
-  const shown = $derived.by(() => {
+  function listFor(s) {
     const q = query.trim().toLowerCase();
-    const list = shelf === "items" ? ctx.items : shelf === "weapons" ? ctx.weapons : shelf === "money" ? ctx.accounts : [];
+    const list = s === "items" ? ctx.items : s === "weapons" ? ctx.weapons : s === "money" ? ctx.accounts : [];
     if (!q) return list;
     return list.filter((x) => x.label.toLowerCase().includes(q) || x.name.toLowerCase().includes(q));
+  }
+
+  let seenShelves = $state({ [untrack(() => shelf)]: true });
+  const shelfIndex = $derived(shelves.findIndex((s) => s.value === shelf));
+
+  $effect(() => {
+    seenShelves[shelf] = true;
   });
+
+  function slideFrom(i) {
+    if (i === shelfIndex) return "0px";
+    return i < shelfIndex ? "calc(var(--page-slide-distance) * -1)" : "var(--page-slide-distance)";
+  }
 
   let dest = $state("person");
   const dests = $derived([
@@ -180,22 +194,24 @@
   <div class="panel give-catalog">
     <div class="bar">
       <div style="width: calc(440 * var(--u))"><Seg options={shelves} bind:value={shelf} /></div>
-      {#if shelf !== "vehicles"}
-        <div class="search">
-          <span class="lead"><Icon name="search" size={14} /></span>
-          <input class="input" bind:value={query} placeholder={t("catalogSearch")} spellcheck="false" />
-          <button class="clear" class:gone={!query} onclick={() => (query = "")}><Icon name="x" size={13} /></button>
-        </div>
-      {/if}
+      <div class="search" class:off={shelf === "vehicles"} inert={shelf === "vehicles"}>
+        <span class="lead"><Icon name="search" size={14} /></span>
+        <input class="input" bind:value={query} placeholder={t("catalogSearch")} spellcheck="false" />
+        <button class="clear" class:gone={!query} onclick={() => (query = "")}><Icon name="x" size={13} /></button>
+      </div>
     </div>
-    <div class="scroll">
-      {#if shelf === "vehicles"}
+    <div class="shelves t-page-slide">
+      {#each shelves as sh, i (sh.value)}
+      {#if seenShelves[sh.value]}
+      {@const here = shelf === sh.value}
+      <div class="t-page" class:is-active={here} style="--t-page-from-x: {slideFrom(i)}" inert={!here}>
+      {#if sh.value === "vehicles"}
         <div class="vform">
           <div class="field">
             <span class="cap">{t("vehicleModel")}</span>
             <div style="display: flex; gap: calc(8 * var(--u))">
               <input class="input" bind:value={model} maxlength="32" placeholder={t("model")} spellcheck="false" oninput={() => (checked = null)} onkeydown={(e) => e.key === "Enter" && check()} />
-              <button class="btn" disabled={!model.trim() || checking} onclick={() => check()}><Icon name="search" size={13} />{t("checkModel")}</button>
+              <button class="btn" class:pending={checking} disabled={!model.trim()} onclick={() => check()}><Icon name="search" size={13} />{t("checkModel")}</button>
             </div>
             {#if recent.length}
               <div class="chiprow">
@@ -212,7 +228,7 @@
               <span class="n">{checked ? checked.label : t("vehicleNone")}</span>
               <span class="c">{checked ? checked.name : t("vehicleNoneHint")}</span>
             </span>
-            {#if checked}<span class="pill ok">{t("modelOk")}</span>{/if}
+            <span class="pill ok">{t("modelOk")}</span><span class="mark"><Icon name="check" size={13} /></span>
           </div>
 
           <div class="field">
@@ -237,45 +253,51 @@
           <button class="btn primary" disabled={!checked} onclick={addVehicle}><Icon name="plus" size={14} />{t("addToCart")}</button>
           <p class="hint">{t("vehicleHint")}</p>
         </div>
-      {:else if shelf === "money"}
+      {:else if sh.value === "money"}
         <div class="grid g4">
-          {#each shown as a (a.name)}
+          {#each listFor("money") as a (a.name)}
             {@const n = counts[lineKey("money", a.name)]}
-            <button class="item" class:on={n} onclick={() => add(a)}>
+            <button class="item" class:on={n} onclick={() => add(a)} animate:flip={flipMotion} in:cardIn out:cardOut>
               <div class="img"><span class="ph" style="color: var(--accent)"><Icon name="cash" size={30} /></span>{#if n}<span class="qty accent">{num(n)}</span>{/if}</div>
               <div class="label">{a.label}</div>
             </button>
           {/each}
         </div>
       {:else}
+        {@const kind = sh.value === "items" ? "item" : "weapon"}
+        {@const rows = listFor(sh.value)}
         <div class="grid g6">
-          {#each shown as x (x.name)}
-            {@const n = counts[lineKey(shelf === "items" ? "item" : "weapon", x.name)]}
-            <button class="item" class:on={n} onclick={() => add(x)} use:tip={x.name}>
-              <div class="img"><ItemImg base={ctx.images} name={x.name} kind={shelf === "items" ? "item" : "weapon"} size={26} />{#if n}<span class="qty accent">x{num(n)}</span>{/if}</div>
+          {#each rows as x (x.name)}
+            {@const n = counts[lineKey(kind, x.name)]}
+            <button class="item" class:on={n} onclick={() => add(x)} use:tip={x.name} animate:flip={flipMotion} in:cardIn out:cardOut>
+              <div class="img"><ItemImg base={ctx.images} name={x.name} label={x.label} {kind} size={26} />{#if n}<span class="qty accent">x{num(n)}</span>{/if}</div>
               <div class="label">{x.label}</div>
             </button>
-          {:else}
-            <p class="hint">{t("noMatch")}</p>
           {/each}
         </div>
+        {#if rows.length === 0}
+          <div class="empty small"><span class="ring"><Icon name="search" size={20} /></span>{t("noMatch")}</div>
+        {/if}
       {/if}
+      </div>
+      {/if}
+      {/each}
     </div>
   </div>
 
   <div class="panel cart">
     <div class="targets-wrap">
       <div class="sec"><span class="cap">{t("recipients")}</span><span class="rule"></span></div>
-      <Targets {ctx} {say} allowOffline={ctx.can("players.offline")} />
+      <Targets {ctx} {say} {active} allowOffline={ctx.can("players.offline")} />
     </div>
 
-    <div class="sec" style="margin: 0"><span class="cap">{t("cart")} ({give.lines.length})</span><span class="rule"></span>
+    <div class="sec" style="margin: 0"><span class="cap">{t("cart")} <b class="num t-subtle-number" use:subtle={give.lines.length}></b></span><span class="rule"></span>
       <button class="btn small" disabled={!give.lines.length} onclick={() => (give.lines = [])}>{t("clearCart")}</button>
     </div>
     <div class="lines scroll">
       {#each give.lines as l (l.key)}
-        <div class="line">
-          <span class="thumb">{#if l.kind === "money"}<Icon name="cash" size={20} />{:else if l.kind === "vehicle"}<Icon name="car" size={20} />{:else}<ItemImg base={ctx.images} name={l.name} kind={l.kind} size={18} />{/if}</span>
+        <div class="line" animate:flip={flipMotion} in:cardIn out:cardOut>
+          <span class="thumb">{#if l.kind === "money"}<Icon name="cash" size={20} />{:else if l.kind === "vehicle"}<Icon name="car" size={20} />{:else}<ItemImg base={ctx.images} name={l.name} label={l.label} kind={l.kind} size={18} />{/if}</span>
           <span class="who"><span class="n">{l.label}</span><span class="c">{l.kind === "weapon" ? (l.hasAmmo ? t("ammo", l.ammo) : l.name) : l.kind === "vehicle" ? lengthText(l.days) : l.name}</span></span>
           {#if l.kind === "item"}
             <Stepper bind:value={l.count} min={1} max={ctx.limits.items} />
@@ -288,9 +310,10 @@
           {/if}
           <button class="x" onclick={() => drop(l.key)} use:tip={t("removeLine")}><Icon name="trash" size={13} /></button>
         </div>
-      {:else}
-        <div class="empty"><span class="ring"><Icon name="gift" size={22} /></span>{t("cartEmpty")}</div>
       {/each}
+      {#if give.lines.length === 0}
+        <div class="empty small" in:cardIn><span class="ring"><Icon name="gift" size={22} /></span>{t("cartEmpty")}</div>
+      {/if}
     </div>
 
     <div class="field">

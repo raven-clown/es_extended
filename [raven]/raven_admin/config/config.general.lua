@@ -194,7 +194,14 @@ Config.Revive = function(playerId)
 end
 
 --@ Pictures of items and weapons, the same folder raven_inventory uses. File name is the item name plus .png
+--@ The convar raven_item_images overrides it when it holds a nui:// or https:// path
 Config.ItemImages = "nui://raven_inventory/html/img/items"
+do
+    local path = GetConvar("raven_item_images", "")
+    if path:find("^nui://") or path:find("^https?://") then
+        Config.ItemImages = path
+    end
+end
 
 --@ Profile pictures. Steam needs a Web API key and Discord a bot token, both set in server.cfg only:
 --@   set raven_admin_steam_key "..."

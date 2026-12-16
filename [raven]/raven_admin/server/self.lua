@@ -151,6 +151,11 @@ local function spawn(ctx, model)
     if not netId then
         return fail("model")
     end
+    if GetResourceState("raven_keys") == "started" then
+        pcall(function()
+            exports.raven_keys:giveKey(ctx.src, Config.VehiclePlate, 21600)
+        end)
+    end
     TriggerClientEvent("raven_admin:intoVehicle", ctx.src, netId)
     Core.log(ctx, "vehicle_spawn", "Spawn vehicle", model:lower())
     return { ok = true }

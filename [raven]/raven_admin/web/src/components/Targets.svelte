@@ -1,5 +1,7 @@
 <script>
   import { onMount, untrack } from "svelte";
+  import { flip } from "svelte/animate";
+  import { flipMotion, cardIn, cardOut } from "../lib/motion.js";
   import Seg from "./Seg.svelte";
   import Icon from "./Icon.svelte";
   import Avatar from "./Avatar.svelte";
@@ -8,7 +10,7 @@
   import { tip } from "../lib/tip.js";
   import { aim, pickKey, live as shared } from "../lib/state.svelte.js";
 
-  let { ctx, say, allowOne = true, allowOffline = false } = $props();
+  let { ctx, say, allowOne = true, allowOffline = false, active = true } = $props();
 
   let who = $state("");
   let people = $state([]);
@@ -34,12 +36,18 @@
     ...(ctx.can("everyone") ? [{ value: "all", label: t("toAll") }] : []),
   ]);
 
-  untrack(() => {
+  function settle() {
     if (!allowOne && aim.mode === "one") {
       if (aim.one?.id && !aim.picked.some((x) => x.id === aim.one.id)) aim.picked.push({ id: aim.one.id, license: aim.one.license, name: aim.one.name });
       aim.mode = "list";
     }
     if (aim.mode === "all" && !ctx.can("everyone")) aim.mode = "list";
+  }
+
+  untrack(settle);
+
+  $effect(() => {
+    if (active) untrack(settle);
   });
 
   async function find() {
@@ -122,7 +130,7 @@
   }
 
   $effect(() => {
-    if (aim.mode === "near") untrack(scan);
+    if (active && aim.mode === "near") untrack(scan);
   });
 
   onMount(find);
@@ -175,7 +183,7 @@
       </div>
       <div class="scroll tlist">
         {#each aim.near as r (r.id)}
-          <div class="check on static">
+          <div class="check on static near" animate:flip={flipMotion} in:cardIn out:cardOut>
             <span class="box"><Icon name="check" size={11} /></span>
             <span class="who"><span class="n">{r.name}</span></span>
             <span class="dist">{r.dist} m</span>
@@ -201,7 +209,7 @@
       </div>
       <div class="scroll tlist">
         {#each people as r (r.license)}
-          <button class="check" class:on={isOn(r)} onclick={() => (aim.mode === "one" ? pickOne(r) : toggle(r))}>
+          <button class="check" class:on={isOn(r)} onclick={() => (aim.mode === "one" ? pickOne(r) : toggle(r))} animate:flip={flipMotion} in:cardIn out:cardOut>
             <span class="box"><Icon name="check" size={11} /></span>
             <Avatar url={shared.avatars[r.license] ?? r.avatar} name={r.name} size={22} />
             <span class="who"><span class="n">{r.name}</span></span>

@@ -1,15 +1,19 @@
 <script>
+  import { tabsPill } from "../lib/motion.js";
+
   let { options = [], value = $bindable(), onchange } = $props();
 
-  const index = $derived(Math.max(0, options.findIndex((o) => o.value === value)));
+  const index = $derived(options.findIndex((o) => o.value === value));
 </script>
 
-<div class="seg" style="grid-template-columns: repeat({options.length}, minmax(0, 1fr));">
-  <span class="thumb" style="width: calc((100% - 6 * var(--u)) / {options.length}); transform: translateX({index * 100}%);"></span>
+<div class="seg t-tabs" role="tablist" use:tabsPill={index}>
+  <span class="t-tabs-pill" aria-hidden="true"></span>
   {#each options as o (o.value)}
     <button
       type="button"
-      class:on={o.value === value}
+      class="t-tab"
+      role="tab"
+      aria-selected={o.value === value ? "true" : "false"}
       disabled={o.disabled}
       onclick={() => {
         value = o.value;

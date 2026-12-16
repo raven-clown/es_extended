@@ -8,6 +8,8 @@
   import { call } from "../lib/nui.js";
   import { t, num, errorText } from "../lib/i18n.js";
   import { tip } from "../lib/tip.js";
+  import { flip } from "svelte/animate";
+  import { flipMotion, cardIn, cardOut } from "../lib/motion.js";
 
   let { ctx, license, char, editable, live, say, onupdated } = $props();
 
@@ -182,8 +184,8 @@
     {:else}
       <div class="grid g6">
         {#each char.items as it (it.name)}
-          <button class="item" class:on={isSel("item", it.name)} disabled={!itemOk} onclick={() => choose("item", it)} use:tip={it.name}>
-            <div class="img"><ItemImg base={ctx.images} name={it.name} size={26} /><span class="qty">x{num(it.count)}</span></div>
+          <button class="item" class:on={isSel("item", it.name)} disabled={!itemOk} onclick={() => choose("item", it)} use:tip={it.name} animate:flip={flipMotion} in:cardIn out:cardOut>
+            <div class="img"><ItemImg base={ctx.images} name={it.name} label={it.label} size={26} /><span class="qty">x{num(it.count)}</span></div>
             <div class="label">{it.label}</div>
           </button>
         {/each}
@@ -197,8 +199,8 @@
     {:else}
       <div class="grid g6">
         {#each char.weapons as w (w.name)}
-          <button class="item" class:on={isSel("weapon", w.name)} disabled={!weaponOk} onclick={() => choose("weapon", w)} use:tip={w.name}>
-            <div class="img"><ItemImg base={ctx.images} name={w.name} kind="weapon" size={26} /><span class="qty accent">{w.ammo ?? 0}</span></div>
+          <button class="item" class:on={isSel("weapon", w.name)} disabled={!weaponOk} onclick={() => choose("weapon", w)} use:tip={w.name} animate:flip={flipMotion} in:cardIn out:cardOut>
+            <div class="img"><ItemImg base={ctx.images} name={w.name} label={w.label} kind="weapon" size={26} /><span class="qty accent">{w.ammo ?? 0}</span></div>
             <div class="label">{w.label}</div>
           </button>
         {/each}

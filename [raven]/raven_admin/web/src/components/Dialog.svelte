@@ -8,6 +8,7 @@
   import { t, errorText, num } from "../lib/i18n.js";
   import { call } from "../lib/nui.js";
   import { pushLayer } from "../lib/layers.js";
+  import { ms } from "../lib/motion.js";
 
   let { dialog, ctx, onclose, ondone } = $props();
 
@@ -25,6 +26,11 @@
   let to = $state("here");
   let busy = $state(false);
   let error = $state("");
+  let lastError = $state("");
+
+  $effect(() => {
+    if (error) lastError = error;
+  });
 
   const TITLES = { ban: "ban", kick: "door", warn: "alert", note: "note", money: "cash", unban: "check", role: "crown", job: "briefcase", kill: "skull", bucket: "layers", place: "bring" };
   const placeOpts = $derived([
@@ -106,15 +112,34 @@
     const [name, payload] = request();
     const res = await call(name, payload);
     busy = false;
-    if (res && res.ok) ondone(kind, res, d);
+    if (res && res.ok) dismiss(() => ondone(kind, res, d));
     else error = errorText(res?.error);
   }
 
-  onMount(() => pushLayer(onclose));
+  let phase = $state("");
+  let closing = false;
+  let closeTimer;
+
+  function dismiss(after = onclose) {
+    if (closing) return;
+    closing = true;
+    phase = "is-closing";
+    closeTimer = setTimeout(after, ms("--modal-close-dur", 150));
+  }
+
+  onMount(() => {
+    const pop = pushLayer(() => dismiss());
+    void document.body.offsetWidth;
+    phase = "is-open";
+    return () => {
+      pop();
+      clearTimeout(closeTimer);
+    };
+  });
 </script>
 
-<div class="modal-back" role="presentation" onpointerdown={(e) => e.target === e.currentTarget && onclose()}>
-  <div class="modal">
+<div class="modal-back {phase}" role="presentation" onpointerdown={(e) => e.target === e.currentTarget && dismiss()}>
+  <div class="modal t-modal {phase}">
     <div class="head">
       <span class="glyph" class:red><Icon name={TITLES[kind]} size={17} /></span>
       <div style="min-width: 0">
@@ -213,10 +238,16 @@
       <div class="note-line" class:warn={!d.hwid}><Icon name="key" size={14} />{d.hwid > 0 ? t("hwid", d.hwid) : t("noHwid")}</div>
     {/if}
 
-    {#if error}<div class="err">{error}</div>{/if}
+    <div class="t-acc errbox" data-open={error ? "true" : "false"}>
+      <div class="t-acc-panel">
+        <div class="t-acc-panel-inner">
+          <div class="errpad"><div class="err">{error || lastError}</div></div>
+        </div>
+      </div>
+    </div>
 
     <div class="foot">
-      <button type="button" class="btn" onclick={onclose}>{t("cancel")}</button>
+      <button type="button" class="btn" onclick={() => dismiss()}>{t("cancel")}</button>
       {#if kind === "ban"}
         <Hold label={t("holdBan")} danger ms={1200} disabled={!valid || busy} ondone={submit} />
       {:else if kind === "kick"}
@@ -237,6 +268,14 @@
 </div>
 
 <style>
+  .errbox {
+    margin-top: calc(-12 * var(--u));
+  }
+
+  .errpad {
+    padding-top: calc(12 * var(--u));
+  }
+
   .foot :global(.hold) {
     width: auto;
     min-width: calc(150 * var(--u));

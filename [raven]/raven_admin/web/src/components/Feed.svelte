@@ -1,28 +1,41 @@
 <script>
-  import { onMount } from "svelte";
+  import { onMount, untrack } from "svelte";
+  import { flip } from "svelte/animate";
   import Icon from "./Icon.svelte";
+  import Skel from "./Skel.svelte";
+  import { flipMotion, cardIn, cardOut } from "../lib/motion.js";
   import { call } from "../lib/nui.js";
   import { t, ago, errorText } from "../lib/i18n.js";
   import { live as shared } from "../lib/state.svelte.js";
 
-  let { ctx, onpick, onaction, say } = $props();
+  let { ctx, onpick, onaction, say, active = true } = $props();
 
   let loading = $state(true);
+  let ready = $state(false);
   let hideHandled = $state(false);
 
   const rows = $derived(hideHandled ? shared.flags.filter((r) => !r.handled) : shared.flags);
 
-  onMount(async () => {
-    shared.unseen = 0;
+  async function load() {
+    loading = true;
     const res = await call("flags");
     loading = false;
+    ready = true;
     if (!res || !res.ok) return say(errorText(res?.error), true);
     shared.flags = res.rows;
+  }
+
+  onMount(load);
+
+  let wasActive = untrack(() => active);
+  $effect(() => {
+    if (active && !wasActive && ready) untrack(load);
+    wasActive = active;
   });
 
   $effect(() => {
     shared.flags.length;
-    shared.unseen = 0;
+    if (active) shared.unseen = 0;
   });
 
   function subject(r) {
@@ -40,20 +53,21 @@
 </script>
 
 <div class="view">
-  <div class="panel pad scroll" style="flex: 1">
+  <div class="panel pad col" style="flex: 1">
     <div class="sec">
-      <span class="cap">{t("feedTitle")}</span><span class="rule"></span>
-      <button class="btn small" class:primary={hideHandled} onclick={() => (hideHandled = !hideHandled)}>{t("feedHideHandled")}</button>
+      <span class="cap title">{t("feedTitle")}</span>
+      <span class="updating" class:on={loading && ready}><i class="pulse"></i>{t("updating")}</span>
+      <span class="rule"></span>
+      <button class="chip" class:on={hideHandled} onclick={() => (hideHandled = !hideHandled)}>{t("feedHideHandled")}</button>
     </div>
     <p class="hint" style="margin-bottom: calc(10 * var(--u))">{t("feedHint")}</p>
-    {#if loading}
-      <p class="hint">{t("loading")}</p>
-    {:else if rows.length === 0}
+    <Skel {ready} count={7} height={78}>
+    {#if rows.length === 0}
       <div class="empty small"><span class="ring"><Icon name="radar" size={20} /></span>{t("feedNone")}</div>
     {:else}
-      <div class="rows">
+      <div class="rows" style="padding: calc(1 * var(--u))">
         {#each rows as r (r.id)}
-          <div class="rec frow" class:done={r.handled}>
+          <div class="rec frow" class:done={r.handled} animate:flip={flipMotion} in:cardIn out:cardOut>
             <span class="top">
               <span class="pill warn">{r.reason}</span>
               {#if r.count > 1}<span class="cap">{t("feedTimes", r.count)}</span>{/if}
@@ -75,6 +89,7 @@
         {/each}
       </div>
     {/if}
+    </Skel>
   </div>
 </div>
 

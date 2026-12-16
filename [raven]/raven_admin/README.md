@@ -142,7 +142,7 @@ Tables are created on start.
 | `Limits.Burst`, `Limits.Refill` | 20, 500 | Actions per staff member before they are slowed down |
 | `World` | on, sunny, 12:00 | Starting weather and time, game minute length, blend time, weather list |
 | `Revive` | esx_ambulancejob if running | How a revive is done. Return true when you handled it |
-| `ItemImages` | raven_inventory's folder | Where item and weapon pictures come from |
+| `ItemImages` | raven_inventory's folder | Where item and weapon pictures come from. The convar `raven_item_images` overrides it with a `nui://` or `https://` path |
 | `Avatars.Days` | 3 | Days before a profile picture is fetched again |
 | `VehiclePlate` | `STAFF` | Plate on vehicles staff spawn |
 | `GiveGarage` | `main` for every type | raven_garage garage per vehicle type for given vehicles and returned ones with no last garage |

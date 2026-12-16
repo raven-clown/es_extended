@@ -2,6 +2,16 @@
 
 All notable changes to raven_admin. Versions follow [semantic versioning](https://semver.org).
 
+## [1.2.0] - 2026-12-16
+
+### Added
+- The convar `raven_item_images` overrides `Config.ItemImages` when it holds a `nui://` or `https://` path, the same convar raven_inventory reads
+- A vehicle spawned from the self tools comes with a raven_keys key for 6 hours when raven_keys is started
+
+### Changed
+- The panel uses its own dark glass token set: a see-through outer ring, panels at about 72% and lightly tinted cards, with menus and dialogs kept solid. It no longer copies `ui/tokens.css`
+- The player list and profiles show skeleton rows while they load, and views open and close on the shared curve. Reduced motion is respected
+
 ## [1.1.1] - 2026-12-13
 
 ### Changed

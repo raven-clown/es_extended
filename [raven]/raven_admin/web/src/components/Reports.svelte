@@ -1,28 +1,47 @@
 <script>
+  import { untrack } from "svelte";
+  import { flip } from "svelte/animate";
   import Icon from "./Icon.svelte";
   import Seg from "./Seg.svelte";
+  import Skel from "./Skel.svelte";
+  import { flipMotion, cardIn, cardOut } from "../lib/motion.js";
   import { call } from "../lib/nui.js";
   import { t, ago, errorText } from "../lib/i18n.js";
 
-  let { ctx, version, onpick, onaction, oncount, say } = $props();
+  let { ctx, version, onpick, onaction, oncount, say, active = true } = $props();
 
   let which = $state("open");
   let rows = $state(null);
   let current = $state(null);
   let answer = $state("");
-  let busy = $state(false);
+  let busy = $state(null);
+  let loading = $state(false);
+  let seq = 0;
 
   const sel = $derived(rows?.find((r) => r.id === current) ?? null);
 
   $effect(() => {
     version;
     which;
-    load();
+    untrack(load);
+  });
+
+  let wasActive = untrack(() => active);
+  $effect(() => {
+    if (active && !wasActive && rows) untrack(load);
+    wasActive = active;
   });
 
   async function load() {
+    loading = true;
+    const id = ++seq;
     const res = await call("reports", { closed: which === "closed" });
-    if (!res || !res.ok) return say(errorText(res?.error), true);
+    if (id !== seq) return;
+    loading = false;
+    if (!res || !res.ok) {
+      if (rows === null) rows = [];
+      return say(errorText(res?.error), true);
+    }
     rows = res.rows;
     oncount(res.open);
     if (current && !rows.some((r) => r.id === current)) current = null;
@@ -30,9 +49,9 @@
 
   async function act(name, payload, after) {
     if (busy) return;
-    busy = true;
+    busy = name;
     const res = await call(name, payload);
-    busy = false;
+    busy = null;
     if (!res || !res.ok) return say(errorText(res?.error), true);
     after?.();
     load();
@@ -56,20 +75,20 @@
 </script>
 
 <div class="view">
-  <div class="panel pad scroll" style="flex: none; width: calc(420 * var(--u))">
+  <div class="panel pad col" style="flex: none; width: calc(420 * var(--u))">
     <div class="sec">
-      <Seg options={[{ value: "open", label: t("reportsOpen") }, { value: "closed", label: t("reportsClosed") }]} bind:value={which} />
+      <div style="width: calc(220 * var(--u))"><Seg options={[{ value: "open", label: t("reportsOpen") }, { value: "closed", label: t("reportsClosed") }]} bind:value={which} /></div>
+      <span class="updating" class:on={loading && rows !== null}><i class="pulse"></i>{t("updating")}</span>
       <span class="rule"></span>
-      {#if rows}<span class="cap">{rows.length}</span>{/if}
+      {#if rows}<span class="cap num">{rows.length}</span>{/if}
     </div>
-    {#if rows === null}
-      <p class="hint">{t("loading")}</p>
-    {:else if rows.length === 0}
+    <Skel ready={rows !== null} count={7} height={66}>
+    {#if rows && rows.length === 0}
       <div class="empty small"><span class="ring"><Icon name="note" size={20} /></span>{which === "open" ? t("reportsNone") : t("reportsNoneClosed")}</div>
-    {:else}
-      <div class="rows">
+    {:else if rows}
+      <div class="rows" style="padding: calc(1 * var(--u))">
         {#each rows as r (r.id)}
-          <button class="rec pickrec" class:on={current === r.id} onclick={() => (current = r.id)}>
+          <button class="rec pickrec" class:on={current === r.id} onclick={() => (current = r.id)} animate:flip={flipMotion} in:cardIn out:cardOut>
             <span class="top">
               <span class="cap">#{r.id}</span>
               <span class="n">{r.name}</span>
@@ -82,6 +101,7 @@
         {/each}
       </div>
     {/if}
+    </Skel>
   </div>
 
   <div class="panel pad scroll" style="flex: 1">
@@ -98,22 +118,22 @@
         <div class="chiprow" style="gap: calc(8 * var(--u))">
           <button class="btn" onclick={() => onpick(sel.license)}><Icon name="user" size={13} />{t("a_profile")}</button>
           {#if sel.online && ctx.can("teleport")}
-            <button class="btn" disabled={busy} onclick={() => go("goto")}><Icon name="pin" size={13} />{t("a_goto")}</button>
-            <button class="btn" disabled={busy} onclick={() => go("bring")}><Icon name="bring" size={13} />{t("a_bring")}</button>
+            <button class="btn" onclick={() => go("goto")}><Icon name="pin" size={13} />{t("a_goto")}</button>
+            <button class="btn" onclick={() => go("bring")}><Icon name="bring" size={13} />{t("a_bring")}</button>
           {/if}
           {#if sel.online && ctx.can("spectate")}
-            <button class="btn" disabled={busy} onclick={() => go("spectate")}><Icon name="eye" size={13} />{t("a_spectate")}</button>
+            <button class="btn" onclick={() => go("spectate")}><Icon name="eye" size={13} />{t("a_spectate")}</button>
           {/if}
         </div>
         {#if !sel.closed}
           <div class="field">
             {#if !sel.claimedBy}
-              <button class="btn primary" disabled={busy} onclick={() => claim(false)}><Icon name="check" size={13} />{t("reportClaim")}</button>
+              <button class="btn primary" class:pending={busy === "reportClaim"} onclick={() => claim(false)}><Icon name="check" size={13} />{t("reportClaim")}</button>
             {:else if !sel.mine}
-              <button class="btn" disabled={busy} onclick={() => claim(true)}>{t("reportTake", sel.claimedBy)}</button>
+              <button class="btn" class:pending={busy === "reportClaim"} onclick={() => claim(true)}>{t("reportTake", sel.claimedBy)}</button>
             {/if}
             <textarea class="input" bind:value={answer} maxlength="256" placeholder={t("reportAnswerHint")}></textarea>
-            <button class="btn" class:primary={answer.trim().length > 0} disabled={busy} onclick={close}><Icon name="send" size={13} />{answer.trim() ? t("reportReply") : t("reportCloseOnly")}</button>
+            <button class="btn" class:primary={answer.trim().length > 0} class:pending={busy === "reportClose"} onclick={close}><Icon name="send" size={13} />{answer.trim() ? t("reportReply") : t("reportCloseOnly")}</button>
           </div>
         {/if}
       </div>
@@ -127,12 +147,16 @@
   .pickrec {
     text-align: left;
     cursor: pointer;
-    transition: border-color var(--dur) var(--ease), background var(--dur) var(--ease);
+    transition: box-shadow var(--dur) var(--ease), background var(--dur) var(--ease);
+  }
+
+  .pickrec:hover {
+    background: var(--surface-3);
   }
 
   .pickrec.on {
-    border-color: rgba(var(--accent-rgb), 0.6);
-    background: rgba(var(--accent-rgb), 0.06);
+    background: var(--selected);
+    box-shadow: 0 0 0 calc(1 * var(--u)) var(--accent-line), var(--highlight);
   }
 
   .n {

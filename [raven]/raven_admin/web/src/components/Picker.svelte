@@ -1,18 +1,25 @@
 <script>
+  import { tick } from "svelte";
   import Icon from "./Icon.svelte";
   import { pushLayer } from "../lib/layers.js";
+  import { ms } from "../lib/motion.js";
   import { t } from "../lib/i18n.js";
 
   let { options = [], value = $bindable(), placeholder = "", searchable = false, up = false, custom = null, onchange } = $props();
 
   let open = $state(false);
+  let mounted = $state(false);
+  let phase = $state("");
   let query = $state("");
   let hot = $state(0);
   let root;
+  let menu = $state();
   let pop;
+  let closeTimer;
 
   const current = $derived(options.find((o) => o.value === value) ?? (custom && value ? { value, label: value } : undefined));
   const shown = $derived.by(() => {
+    if (!mounted) return [];
     const q = query.trim().toLowerCase();
     if (!q) return options;
     const list = options.filter((o) => String(o.label).toLowerCase().includes(q) || String(o.value).toLowerCase().includes(q));
@@ -23,18 +30,33 @@
     return list;
   });
 
-  function toggle() {
+  async function toggle() {
     if (open) return hide();
+    clearTimeout(closeTimer);
     open = true;
     query = "";
     hot = Math.max(0, options.findIndex((o) => o.value === value));
     pop = pushLayer(hide);
+    phase = "";
+    mounted = true;
+    await tick();
+    if (!menu || !open) return;
+    void menu.offsetWidth;
+    phase = "is-open";
   }
 
   function hide() {
+    if (!open) return;
     open = false;
     pop?.();
     pop = null;
+    phase = "is-closing";
+    clearTimeout(closeTimer);
+    closeTimer = setTimeout(() => {
+      if (open) return;
+      phase = "";
+      mounted = false;
+    }, ms("--dropdown-close-dur", 150));
   }
 
   function choose(o) {
@@ -81,18 +103,21 @@
     };
   }
 
-  $effect(() => () => pop?.());
+  $effect(() => () => {
+    pop?.();
+    clearTimeout(closeTimer);
+  });
 </script>
 
 <svelte:window onpointerdown={outside} />
 
-<div class="picker" class:open bind:this={root}>
+<div class="picker t-acc" class:open data-open={open ? "true" : "false"} bind:this={root}>
   <button type="button" class="face" onclick={toggle} onkeydown={key}>
     <span class:muted={!current}>{current ? current.label : placeholder}</span>
-    <span class="chev"><Icon name="chev" size={14} /></span>
+    <span class="t-acc-chevron"><Icon name="chev" size={14} /></span>
   </button>
-  {#if open}
-    <div class="menu" class:up>
+  {#if mounted}
+    <div class="menu t-dropdown {phase}" class:up data-origin={up ? "bottom-center" : "top-center"} bind:this={menu}>
       {#if searchable}
         <input class="input" bind:value={query} oninput={() => (hot = 0)} onkeydown={key} placeholder={t("filter")} spellcheck="false" use:focusSearch />
       {/if}

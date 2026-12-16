@@ -1,23 +1,26 @@
 <script>
+  import { untrack } from "svelte";
   import Seg from "./Seg.svelte";
   import Icon from "./Icon.svelte";
   import Avatar from "./Avatar.svelte";
-  import ItemImg from "./ItemImg.svelte";
   import Hold from "./Hold.svelte";
   import Storage from "./Storage.svelte";
   import CharEdit from "./CharEdit.svelte";
   import History from "./History.svelte";
   import Photos from "./Photos.svelte";
   import { call, copyText } from "../lib/nui.js";
-  import { t, ago, date, duration, num, errorText } from "../lib/i18n.js";
+  import { t, ago, date, duration, errorText } from "../lib/i18n.js";
   import { tip } from "../lib/tip.js";
+  import { subtle } from "../lib/motion.js";
   import { live as shared } from "../lib/state.svelte.js";
 
-  let { data, ctx, onaction, onchar, onrefresh, onchardata, ongive, onpick, say } = $props();
+  let { data, ctx, busy = false, onaction, onchar, onrefresh, onchardata, ongive, onpick, say } = $props();
 
   let tab = $state("overview");
+  let seenTabs = $state({ overview: true });
   let copied = $state(null);
   let picks = $state([]);
+  let lastPicked = $state(1);
   let vbusy = $state(false);
   let copyTimer;
 
@@ -29,6 +32,7 @@
     { value: "record", label: t("record") },
     ...(ctx.can("players.history") ? [{ value: "history", label: t("history") }] : []),
   ]);
+  const tabIndex = $derived(tabs.findIndex((x) => x.value === tab));
 
   const p = $derived(data.player);
   const c = $derived(data.char);
@@ -41,6 +45,11 @@
   const now = Math.floor(Date.now() / 1000);
   const avatar = $derived(shared.avatars[p.license] ?? p.avatar);
   const shot = $derived(shared.shots[p.license]);
+  let lastShot = $state(null);
+
+  $effect(() => {
+    if (shot) lastShot = shot;
+  });
 
   const quick = $derived([
     { key: "goto", icon: "pin", show: can("teleport"), ok: on && !p.self },
@@ -59,6 +68,15 @@
     { key: "kill", icon: "skull", show: can("kill"), ok: on && acts, red: true },
     { key: "ban", icon: "ban", show: can("ban"), ok: acts, red: true },
   ].filter((a) => a.show));
+
+  function showTab(v) {
+    seenTabs[v] = true;
+  }
+
+  function slideFrom(i) {
+    if (i === tabIndex) return "0px";
+    return i < tabIndex ? "calc(var(--page-slide-distance) * -1)" : "var(--page-slide-distance)";
+  }
 
   function subject() {
     return p.online ? `${p.name} [${p.online}]` : p.name;
@@ -90,12 +108,22 @@
     picks = [];
     moveTo = "";
     moveFound = null;
+    seenTabs = { [untrack(() => tab)]: true };
+  });
+
+  $effect(() => {
+    if (!tabs.some((x) => x.value === tab)) tab = "overview";
+    seenTabs[tab] = true;
   });
 
   $effect(() => {
     moveTo;
     picks.length;
     moveFound = null;
+  });
+
+  $effect(() => {
+    if (picks.length) lastPicked = picks.length;
   });
 
   async function move(confirm) {
@@ -194,7 +222,7 @@
       {#if p.ping != null}<div class="fact"><span class="v">{p.ping} ms</span><span class="cap">{t("ping")}</span></div>{/if}
     </div>
   </div>
-  <button class="btn icon" onclick={onrefresh} use:tip={t("refresh")}><Icon name="refresh" size={15} /></button>
+  <button class="btn icon" class:pending={busy} onclick={onrefresh} use:tip={t("refresh")}><Icon name="refresh" size={15} /></button>
 </div>
 
 {#if quick.length}
@@ -217,205 +245,226 @@
 {/if}
 
 <div class="ptabs">
-  <div style="width: calc({tabs.length * 110} * var(--u))"><Seg options={tabs} bind:value={tab} /></div>
+  <div style="width: calc({tabs.length * 104} * var(--u))"><Seg options={tabs} bind:value={tab} onchange={showTab} /></div>
   {#if data.chars.length > 1}
     <div class="chars">
       {#each data.chars as ch (ch.identifier)}
         <button class="char" class:on={c && c.identifier === ch.identifier} onclick={() => onchar(ch.identifier)}>
           {ch.char_name ?? ch.identifier}
-          {#if data.current === ch.identifier}<span class="pill ok">{t("current")}</span>{/if}
+          {#if data.current === ch.identifier}<span class="pill ok tiny">{t("current")}</span>{/if}
         </button>
       {/each}
     </div>
   {/if}
 </div>
 
-<div class="pbody scroll">
-  {#if shot}
-    <div class="shot">
-      {#if shot.src}
-        <img src={shot.src} alt="" />
-      {:else if shot.error}
-        <div class="wait"><Icon name="alert" size={14} />{t("shotFailed", shot.error)}</div>
-      {:else}
-        <div class="wait"><i class="pulse"></i>{t("shotWaiting")}</div>
-      {/if}
-      <div class="bar">
-        <span class="cap">{t("screenshot")}</span>
-        <button class="btn small" onclick={() => delete shared.shots[p.license]}>{t("dismiss")}</button>
-      </div>
-    </div>
-  {/if}
-
-  {#if tab === "overview"}
-    {#if c}
-      <div class="tiles">
-        {#each c.accounts as a (a.name)}
-          <div class="tile">
-            <span class="cap">{a.label}</span>
-            {#key a.money}<span class="big num">{num(a.money)}</span>{/key}
-            {#if can("money.edit") && editable}
-              <span class="edit"><button class="btn small icon" use:tip={t("editMoney")} onclick={() => open("money", { accounts: c.accounts, account: a.name, identifier: c.identifier, offline: !inGameChar, label: inGameChar ? null : charName(c.identifier) })}><Icon name="pencil" size={13} /></button></span>
-            {/if}
-          </div>
-        {/each}
-        <div class="tile">
-          <span class="cap">{t("job")}</span>
-          <span class="big small">{c.job ?? "-"}</span>
-          {#if can("job.set") && editable}
-            <span class="edit"><button class="btn small icon" use:tip={t("setJob")} onclick={() => open("job", { job: c.jobName, grade: c.jobGrade, identifier: c.identifier, offline: !inGameChar, label: inGameChar ? null : charName(c.identifier) })}><Icon name="briefcase" size={13} /></button></span>
-          {/if}
-        </div>
-        <div class="tile">
-          <span class="cap">{t("role")}</span>
-          <span class="big small">{p.roleLabel ?? t("noRole")}</span>
-          {#if can("staff.manage") && acts}
-            <span class="edit"><button class="btn small icon" use:tip={t("setRole")} onclick={() => open("role", { role: p.role ?? "" })}><Icon name="crown" size={13} /></button></span>
-          {/if}
-        </div>
-      </div>
-    {/if}
-
-    <div>
-      <div class="sec"><span class="cap">{t("identifiers")}</span><span class="rule"></span></div>
-      <div class="idgrid">
-        {#each p.ids as id (id.kind)}
-          <button class="idrow" disabled={!id.value} onclick={() => copy(id.value)} use:tip={id.value ? (copied === id.value ? t("copied") : t("copy")) : ""}>
-            <span class="pill {kindOf(id)}">{id.kind}</span>
-            <span class="v" class:none={!id.value}>{id.value ?? "-"}</span>
-            {#if id.value}
-              <span class="swap" class:done={copied === id.value}>
-                <span class="a"><Icon name="copy" size={13} /></span>
-                <span class="b"><Icon name="check" size={13} /></span>
-              </span>
-            {:else}<span></span>{/if}
-          </button>
-        {/each}
-      </div>
-    </div>
-    <div class="note-line" class:warn={!p.hwid}><Icon name="key" size={14} />{p.hwid > 0 ? t("hwid", p.hwid) : t("noHwid")}</div>
-    {#if can("screenshot")}
-      {#key p.license}
-        <Photos license={p.license} {say} />
-      {/key}
-    {/if}
-  {:else if tab === "inventory"}
-    {#if c}
-      {#key c.identifier}
-        <CharEdit {ctx} license={p.license} char={c} {editable} live={inGameChar} {say} onupdated={updated} />
-      {/key}
-    {:else}
-      <p class="hint">{t("noChar")}</p>
-    {/if}
-  {:else if tab === "storage"}
-    {#if c}
-      {#key c.identifier}
-        <Storage {ctx} license={p.license} char={c} canEdit={can("storage.edit") && selfOk} {say} />
-      {/key}
-    {:else}
-      <p class="hint">{t("noChar")}</p>
-    {/if}
-  {:else if tab === "vehicles"}
-    {#if !c || c.vehicles.length === 0}
-      <p class="hint">{t("noVehicles")}</p>
-    {:else}
-      {#if canPick}
-        <div class="vbar">
-          <span class="cap grow">{picks.length ? t("picked", picks.length) : t("vehPickHint")}</span>
-          {#if canStore}
-            <button class="btn" disabled={vbusy || lost === 0} onclick={() => vehicles("store", true)} use:tip={t("vehLostHint")}><Icon name="garage" size={13} />{t("vehStoreLost", lost)}</button>
-            <button class="btn primary" disabled={vbusy || picks.length === 0} onclick={() => vehicles("store")}><Icon name="garage" size={13} />{t("vehStorePicked")}</button>
-          {/if}
-          {#if canImpound}
-            <Hold label={t("vehImpound", picks.length)} ms={900} disabled={vbusy || picks.length === 0} ondone={() => vehicles("impound")} />
-          {/if}
-          {#if canDrop}
-            <Hold label={t("vehDelete", picks.length)} danger ms={1200} disabled={vbusy || picks.length === 0} ondone={() => vehicles("remove")} />
-          {/if}
-        </div>
-        {#if canMove && picks.length > 0}
-          <div class="vbar">
-            <input class="input grow" bind:value={moveTo} maxlength="80" placeholder={t("vehMoveTo")} spellcheck="false" onkeydown={(e) => e.key === "Enter" && move(false)} />
-            {#if moveFound}
-              <span class="cap">{moveFound.id ? `${moveFound.name} [${moveFound.id}]` : moveFound.name || moveFound.identifier}</span>
-              <Hold label={t("vehMove", picks.length)} ms={900} disabled={vbusy} ondone={() => move(true)} />
-            {:else}
-              <button class="btn" disabled={vbusy || !moveTo.trim()} onclick={() => move(false)}><Icon name="search" size={13} />{t("vehFind")}</button>
-            {/if}
-          </div>
-        {/if}
-      {/if}
-      <div class="rows">
-        {#each c.vehicles as v (v.plate)}
-          {@const e = expiry(v)}
-          {#if canPick}
-            <button class="vrow pick" class:on={picks.includes(v.plate)} onclick={() => togglePick(v.plate)}>
-              <span class="box"><Icon name="check" size={11} /></span>
-              <span class="plate">{v.plate}</span>
-              <span class="who"><span class="n">{v.label ?? v.model ?? "-"}</span><span class="c">{v.parking ?? v.type ?? ""}</span></span>
-              {#if e}<span class="pill {e.cls}">{e.text}</span>{:else}<span></span>{/if}
-              {#if v.pound}<span class="pill dead">{t("pound")}</span>{:else if v.stored}<span class="pill ok">{t("stored")}</span>{:else}<span class="pill warn">{t("out")}</span>{/if}
-            </button>
-          {:else}
-            <div class="vrow">
-              <span class="plate">{v.plate}</span>
-              <span class="who"><span class="n">{v.label ?? v.model ?? "-"}</span><span class="c">{v.parking ?? v.type ?? ""}{e ? `, ${e.text}` : ""}</span></span>
-              {#if v.pound}<span class="pill dead">{t("pound")}</span>{:else if v.stored}<span class="pill ok">{t("stored")}</span>{:else}<span class="pill warn">{t("out")}</span>{/if}
-            </div>
-          {/if}
-        {/each}
-      </div>
-    {/if}
-  {:else if tab === "history"}
-    {#key p.license}
-      <History license={p.license} {onpick} {say} />
-    {/key}
-  {:else}
-    <div class="cols2">
-      <div>
-        <div class="sec"><span class="cap">{t("bans")}</span><span class="rule"></span></div>
-        {#if data.bans.length === 0}
-          <p class="hint">{t("noBans")}</p>
-        {:else}
-          <div class="rows">
-            {#each data.bans as b (b.id)}
-              {@const s = banState(b)}
-              <div class="rec">
-                <div class="top">
-                  <span class="pill {s.cls}">#{b.id} {s.text}</span>
-                  <span class="when">{date(b.created_at)}</span>
-                </div>
-                <div class="text">{b.reason}</div>
-                <div class="top">
-                  <span class="meta">{b.expires_at ? t("until", date(b.expires_at)) : t("permanent")} · {t("by", b.by_name ?? "-")}</span>
-                  {#if banActive(b) && can("unban")}
-                    <button class="btn small" style="margin-left:auto" onclick={() => open("unban", { id: b.id, subject: `#${b.id} ${b.reason}` })}>{t("confirmUnban")}</button>
+<div class="pstage t-page-slide">
+  {#each tabs as tb, i (tb.value)}
+    {#if seenTabs[tb.value]}
+      {@const here = tab === tb.value}
+      <div class="t-page scroll" class:is-active={here} style="--t-page-from-x: {slideFrom(i)}" inert={!here}>
+        {#if tb.value === "overview"}
+          {#if c}
+            <div class="tiles">
+              {#each c.accounts as a (a.name)}
+                <div class="tile">
+                  <span class="cap">{a.label}</span>
+                  <span class="big t-subtle-number" use:subtle={a.money}></span>
+                  {#if can("money.edit") && editable}
+                    <span class="edit"><button class="btn small icon" use:tip={t("editMoney")} onclick={() => open("money", { accounts: c.accounts, account: a.name, identifier: c.identifier, offline: !inGameChar, label: inGameChar ? null : charName(c.identifier) })}><Icon name="pencil" size={13} /></button></span>
                   {/if}
                 </div>
+              {/each}
+              <div class="tile">
+                <span class="cap">{t("job")}</span>
+                <span class="big small">{c.job ?? "-"}</span>
+                {#if can("job.set") && editable}
+                  <span class="edit"><button class="btn small icon" use:tip={t("setJob")} onclick={() => open("job", { job: c.jobName, grade: c.jobGrade, identifier: c.identifier, offline: !inGameChar, label: inGameChar ? null : charName(c.identifier) })}><Icon name="briefcase" size={13} /></button></span>
+                {/if}
               </div>
-            {/each}
+              <div class="tile">
+                <span class="cap">{t("role")}</span>
+                <span class="big small">{p.roleLabel ?? t("noRole")}</span>
+                {#if can("staff.manage") && acts}
+                  <span class="edit"><button class="btn small icon" use:tip={t("setRole")} onclick={() => open("role", { role: p.role ?? "" })}><Icon name="crown" size={13} /></button></span>
+                {/if}
+              </div>
+            </div>
+          {/if}
+
+          <div>
+            <div class="sec"><span class="cap">{t("identifiers")}</span><span class="rule"></span></div>
+            <div class="idgrid">
+              {#each p.ids as id (id.kind)}
+                <button class="idrow" disabled={!id.value} onclick={() => copy(id.value)} use:tip={id.value ? (copied === id.value ? t("copied") : t("copy")) : ""}>
+                  <span class="pill tiny {kindOf(id)}">{id.kind}</span>
+                  <span class="v" class:none={!id.value}>{id.value ?? "-"}</span>
+                  {#if id.value}
+                    <span class="t-icon-swap" data-state={copied === id.value ? "b" : "a"}>
+                      <span class="t-icon" data-icon="a"><Icon name="copy" size={13} /></span>
+                      <span class="t-icon" data-icon="b"><Icon name="check" size={13} /></span>
+                    </span>
+                  {:else}<span></span>{/if}
+                </button>
+              {/each}
+            </div>
           </div>
-        {/if}
-      </div>
-      <div>
-        <div class="sec"><span class="cap">{t("warnings")}</span><span class="rule"></span></div>
-        {#if data.notes.length === 0}
-          <p class="hint">{t("noNotes")}</p>
-        {:else}
-          <div class="rows">
-            {#each data.notes as n (n.id)}
-              <div class="rec">
-                <div class="top">
-                  <span class="pill {n.kind === 'warn' ? 'warn' : 'mute'}">{n.kind === "warn" ? t("a_warn") : t("a_note")}</span>
-                  <span class="when">{date(n.created_at)}</span>
+          <div class="note-line" class:warn={!p.hwid}><Icon name="key" size={14} />{p.hwid > 0 ? t("hwid", p.hwid) : t("noHwid")}</div>
+          {#if can("screenshot")}
+            {#key p.license}
+              <Photos license={p.license} {say} />
+            {/key}
+          {/if}
+        {:else if tb.value === "inventory"}
+          {#if c}
+            {#key c.identifier}
+              <CharEdit {ctx} license={p.license} char={c} {editable} live={inGameChar} {say} onupdated={updated} />
+            {/key}
+          {:else}
+            <p class="hint">{t("noChar")}</p>
+          {/if}
+        {:else if tb.value === "storage"}
+          {#if c}
+            {#key c.identifier}
+              <Storage {ctx} license={p.license} char={c} canEdit={can("storage.edit") && selfOk} {say} />
+            {/key}
+          {:else}
+            <p class="hint">{t("noChar")}</p>
+          {/if}
+        {:else if tb.value === "vehicles"}
+          {#if !c || c.vehicles.length === 0}
+            <div class="empty small"><span class="ring"><Icon name="car" size={20} /></span>{t("noVehicles")}</div>
+          {:else}
+            <div class="vlist" class:picking={canPick}>
+              {#if canPick}
+                <div class="vhead">
+                  <span class="cap grow">{t("vehPickHint")}</span>
+                  {#if canStore}
+                    <button class="btn small" class:pending={vbusy} disabled={lost === 0} onclick={() => vehicles("store", true)} use:tip={t("vehLostHint")}><Icon name="garage" size={13} />{t("vehStoreLost", lost)}</button>
+                  {/if}
                 </div>
-                <div class="text">{n.text}</div>
-                <div class="meta">{t("by", n.by_name ?? "-")}</div>
+              {/if}
+              <div class="rows">
+                {#each c.vehicles as v (v.plate)}
+                  {@const e = expiry(v)}
+                  {#if canPick}
+                    <button class="vrow pick" class:on={picks.includes(v.plate)} onclick={() => togglePick(v.plate)}>
+                      <span class="box"><Icon name="check" size={11} /></span>
+                      <span class="plate">{v.plate}</span>
+                      <span class="who"><span class="n">{v.label ?? v.model ?? "-"}</span><span class="c">{v.parking ?? v.type ?? ""}</span></span>
+                      {#if e}<span class="pill {e.cls}">{e.text}</span>{:else}<span></span>{/if}
+                      {#if v.pound}<span class="pill dead">{t("pound")}</span>{:else if v.stored}<span class="pill ok">{t("stored")}</span>{:else}<span class="pill warn">{t("out")}</span>{/if}
+                    </button>
+                  {:else}
+                    <div class="vrow">
+                      <span class="plate">{v.plate}</span>
+                      <span class="who"><span class="n">{v.label ?? v.model ?? "-"}</span><span class="c">{v.parking ?? v.type ?? ""}{e ? `, ${e.text}` : ""}</span></span>
+                      {#if v.pound}<span class="pill dead">{t("pound")}</span>{:else if v.stored}<span class="pill ok">{t("stored")}</span>{:else}<span class="pill warn">{t("out")}</span>{/if}
+                    </div>
+                  {/if}
+                {/each}
               </div>
-            {/each}
+              {#if canPick}
+                <div class="vdock">
+                  <div class="vbar t-panel-slide" data-open={picks.length > 0 ? "true" : "false"} inert={picks.length === 0}>
+                    <div class="vrowbar">
+                      <span class="count grow"><b>{lastPicked}</b> {t("pickedWord")}</span>
+                      {#if canStore}
+                        <button class="btn primary small" class:pending={vbusy} onclick={() => vehicles("store")}><Icon name="garage" size={13} />{t("vehStorePicked")}</button>
+                      {/if}
+                      {#if canImpound}
+                        <Hold label={t("vehImpound", lastPicked)} ms={900} ondone={() => vehicles("impound")} />
+                      {/if}
+                      {#if canDrop}
+                        <Hold label={t("vehDelete", lastPicked)} danger ms={1200} ondone={() => vehicles("remove")} />
+                      {/if}
+                      <button class="x" onclick={() => (picks = [])} use:tip={t("clearPicks")}><Icon name="x" size={13} /></button>
+                    </div>
+                    {#if canMove}
+                      <div class="vrowbar">
+                        <input class="input grow" bind:value={moveTo} maxlength="80" placeholder={t("vehMoveTo")} spellcheck="false" onkeydown={(e) => e.key === "Enter" && move(false)} />
+                        {#if moveFound}
+                          <span class="cap">{moveFound.id ? `${moveFound.name} [${moveFound.id}]` : moveFound.name || moveFound.identifier}</span>
+                          <Hold label={t("vehMove", lastPicked)} ms={900} ondone={() => move(true)} />
+                        {:else}
+                          <button class="btn small" class:pending={vbusy} disabled={!moveTo.trim()} onclick={() => move(false)}><Icon name="search" size={13} />{t("vehFind")}</button>
+                        {/if}
+                      </div>
+                    {/if}
+                  </div>
+                </div>
+              {/if}
+            </div>
+          {/if}
+        {:else if tb.value === "history"}
+          {#key p.license}
+            <History license={p.license} {onpick} {say} />
+          {/key}
+        {:else}
+          <div class="cols2">
+            <div>
+              <div class="sec"><span class="cap">{t("bans")}</span><span class="rule"></span></div>
+              {#if data.bans.length === 0}
+                <p class="hint">{t("noBans")}</p>
+              {:else}
+                <div class="rows">
+                  {#each data.bans as b (b.id)}
+                    {@const s = banState(b)}
+                    <div class="rec">
+                      <div class="top">
+                        <span class="pill {s.cls}">#{b.id} {s.text}</span>
+                        <span class="when">{date(b.created_at)}</span>
+                      </div>
+                      <div class="text">{b.reason}</div>
+                      <div class="top">
+                        <span class="meta">{b.expires_at ? t("until", date(b.expires_at)) : t("permanent")} · {t("by", b.by_name ?? "-")}</span>
+                        {#if banActive(b) && can("unban")}
+                          <button class="btn small" style="margin-left:auto" onclick={() => open("unban", { id: b.id, subject: `#${b.id} ${b.reason}` })}>{t("confirmUnban")}</button>
+                        {/if}
+                      </div>
+                    </div>
+                  {/each}
+                </div>
+              {/if}
+            </div>
+            <div>
+              <div class="sec"><span class="cap">{t("warnings")}</span><span class="rule"></span></div>
+              {#if data.notes.length === 0}
+                <p class="hint">{t("noNotes")}</p>
+              {:else}
+                <div class="rows">
+                  {#each data.notes as n (n.id)}
+                    <div class="rec">
+                      <div class="top">
+                        <span class="pill {n.kind === 'warn' ? 'warn' : 'mute'}">{n.kind === "warn" ? t("a_warn") : t("a_note")}</span>
+                        <span class="when">{date(n.created_at)}</span>
+                      </div>
+                      <div class="text">{n.text}</div>
+                      <div class="meta">{t("by", n.by_name ?? "-")}</div>
+                    </div>
+                  {/each}
+                </div>
+              {/if}
+            </div>
           </div>
         {/if}
       </div>
+    {/if}
+  {/each}
+</div>
+
+<div class="shot t-panel-slide" data-open={shot ? "true" : "false"} inert={!shot}>
+  {#if lastShot}
+    {#if lastShot.src}
+      <img src={lastShot.src} alt="" decoding="async" />
+    {:else if lastShot.error}
+      <div class="wait"><Icon name="alert" size={14} />{t("shotFailed", lastShot.error)}</div>
+    {:else}
+      <div class="wait"><i class="pulse"></i>{t("shotWaiting")}</div>
+    {/if}
+    <div class="bar">
+      <span class="cap">{t("screenshot")}</span>
+      <button class="btn small" onclick={() => delete shared.shots[p.license]}>{t("dismiss")}</button>
     </div>
   {/if}
 </div>

@@ -1,4 +1,5 @@
 <script>
+  import { untrack } from "svelte";
   import Icon from "./Icon.svelte";
   import Seg from "./Seg.svelte";
   import Picker from "./Picker.svelte";
@@ -10,7 +11,7 @@
 
   let kind = $state("item");
   let name = $state("");
-  let places = $state({ players: true, vaults: Boolean(ctx.boxes?.vault), trunks: Boolean(ctx.boxes?.trunk) });
+  let places = $state(untrack(() => ({ players: true, vaults: Boolean(ctx.boxes?.vault), trunks: Boolean(ctx.boxes?.trunk) })));
   let counted = $state(null);
   let busy = $state(false);
 

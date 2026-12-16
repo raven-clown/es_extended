@@ -7,7 +7,7 @@
   import { t, errorText } from "../lib/i18n.js";
   import { aim, targetCount, targetPayload } from "../lib/state.svelte.js";
 
-  let { ctx, say, ongive } = $props();
+  let { ctx, say, ongive, active = true } = $props();
 
   let busy = $state(null);
   let bucket = $state(0);
@@ -40,7 +40,7 @@
 <div class="view">
   <div class="panel pad group-pick">
     <div class="sec"><span class="cap">{t("groupWho")}</span><span class="rule"></span><span class="cap">{aim.mode === "near" ? t("aboutN", count) : count}</span></div>
-    <Targets {ctx} {say} allowOne={false} />
+    <Targets {ctx} {say} {active} allowOne={false} />
   </div>
 
   <div class="panel pad scroll" style="flex: 1">
@@ -54,7 +54,7 @@
             <div class="gcard">
               <div class="top"><span class="glyph"><Icon name={a.icon} size={18} /></span><span class="t">{t(`g_${a.op}`)}</span></div>
               <span class="d">{t(`g_${a.op}_d`)}</span>
-              <Hold label={t("holdGroup", count)} danger={risky} ms={risky ? 1400 : 800} disabled={count === 0 || !!busy} ondone={() => run(a.op)} />
+              <Hold label={t("holdGroup", count)} danger={risky} ms={risky ? 1400 : 800} disabled={count === 0} ondone={() => run(a.op)} />
             </div>
           {/each}
         </div>
@@ -76,7 +76,7 @@
             <Stepper bind:value={bucket} min={0} max={65535} />
             <div style="flex: 1"></div>
             <div style="width: calc(220 * var(--u))">
-              <Hold label={t("holdDimension", count)} danger={risky} ms={risky ? 1400 : 900} disabled={count === 0 || !!busy} ondone={() => run("bucket", { bucket })} />
+              <Hold label={t("holdDimension", count)} danger={risky} ms={risky ? 1400 : 900} disabled={count === 0} ondone={() => run("bucket", { bucket })} />
             </div>
           </div>
         </div>

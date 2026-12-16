@@ -1,6 +1,9 @@
 <script>
   import { onMount } from "svelte";
+  import { flip } from "svelte/animate";
   import Icon from "./Icon.svelte";
+  import Skel from "./Skel.svelte";
+  import { flipMotion, cardIn, cardOut } from "../lib/motion.js";
   import Seg from "./Seg.svelte";
   import Picker from "./Picker.svelte";
   import Stepper from "./Stepper.svelte";
@@ -38,6 +41,7 @@
 
   const contents = $derived(picked?.type === "vault" ? vaults.find((v) => v.id === picked.id) : picked?.type === "trunk" ? trunk : null);
   const empty = $derived(contents && !contents.items.length && !contents.weapons.length && !contents.accounts.length);
+  const things = $derived(contents ? [...contents.items.map((row) => ({ key: `item:${row.name}`, kind: "item", row })), ...contents.weapons.map((row) => ({ key: `weapon:${row.name}`, kind: "weapon", row }))] : []);
 
   const options = $derived.by(() => {
     const list = (kind === "item" ? ctx.items : kind === "weapon" ? ctx.weapons : ctx.accounts).map((x) => ({ value: x.name, label: x.label, hint: x.name }));
@@ -128,9 +132,7 @@
 
 <div class="storage">
   <div class="boxlist scroll">
-    {#if loading}
-      <div class="empty small"><i class="pulse"></i>{t("loading")}</div>
-    {:else}
+    <Skel ready={!loading} count={4} height={44} scroll={false}>
       {#each vaults as v (v.id)}
         <button class="boxrow" class:on={picked?.id === v.id} onclick={() => (picked = { type: "vault", id: v.id })}>
           <span class="glyph"><Icon name="vault" size={15} /></span>
@@ -148,7 +150,7 @@
           </button>
         {/each}
       {/if}
-    {/if}
+    </Skel>
   </div>
 
   <div class="boxbody">
@@ -177,13 +179,15 @@
       </div>
     {/if}
 
-    <div class="scroll contents">
+    <div class="contents">
+      {#key picked?.type === "trunk" ? `trunk:${picked.id}` : "vault"}
+      <Skel ready={!loading && (!picked || Boolean(contents))} kind="tiles" count={12} scroll={false}>
       {#if !picked}
-        <div class="empty"><span class="ring"><Icon name="vault" size={22} /></span>{t("pickBox")}</div>
+        <div class="empty small"><span class="ring"><Icon name="vault" size={22} /></span>{t("pickBox")}</div>
       {:else if !contents}
-        <div class="empty"><i class="pulse"></i>{t("loading")}</div>
+        <span></span>
       {:else if empty}
-        <div class="empty"><span class="ring"><Icon name="box" size={22} /></span>{t("boxEmpty")}</div>
+        <div class="empty small"><span class="ring"><Icon name="box" size={22} /></span>{t("boxEmpty")}</div>
       {:else}
         {#if contents.accounts.length}
           <div class="tiles" style="margin-bottom: calc(10 * var(--u))">
@@ -196,20 +200,16 @@
           </div>
         {/if}
         <div class="grid g6">
-          {#each contents.items as it (it.name)}
-            <button class="item" class:on={isSel("item", it.name)} disabled={!canEdit} onclick={() => choose("item", it)} use:tip={it.name}>
-              <div class="img"><ItemImg base={ctx.images} name={it.name} size={26} /><span class="qty">x{num(it.count)}</span></div>
-              <div class="label">{it.label}</div>
-            </button>
-          {/each}
-          {#each contents.weapons as w (w.name)}
-            <button class="item" class:on={isSel("weapon", w.name)} disabled={!canEdit} onclick={() => choose("weapon", w)} use:tip={w.name}>
-              <div class="img"><ItemImg base={ctx.images} name={w.name} kind="weapon" size={26} /><span class="qty accent">x{w.count}</span></div>
-              <div class="label">{w.label}</div>
+          {#each things as it (it.key)}
+            <button class="item" class:on={isSel(it.kind, it.row.name)} disabled={!canEdit} onclick={() => choose(it.kind, it.row)} use:tip={it.row.name} animate:flip={flipMotion} in:cardIn out:cardOut>
+              <div class="img"><ItemImg base={ctx.images} name={it.row.name} label={it.row.label} kind={it.kind} size={26} /><span class="qty" class:accent={it.kind === "weapon"}>x{num(it.row.count)}</span></div>
+              <div class="label">{it.row.label}</div>
             </button>
           {/each}
         </div>
       {/if}
+      </Skel>
+      {/key}
     </div>
   </div>
 </div>

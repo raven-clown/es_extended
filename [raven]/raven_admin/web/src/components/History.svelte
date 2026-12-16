@@ -1,5 +1,6 @@
 <script>
   import { onMount } from "svelte";
+  import Skel from "./Skel.svelte";
   import { call } from "../lib/nui.js";
   import { t, ago, date, errorText } from "../lib/i18n.js";
 
@@ -20,9 +21,8 @@
   }
 </script>
 
-{#if loading}
-  <div class="empty small"><i class="pulse"></i>{t("loading")}</div>
-{:else if data}
+<Skel ready={!loading} count={4} height={54} scroll={false}>
+{#if data}
   <div class="cols2">
     <div>
       <div class="sec"><span class="cap">{t("linked")}</span><span class="rule"></span></div>
@@ -68,16 +68,17 @@
     </div>
   </div>
 {/if}
+</Skel>
 
 <style>
   .link {
     text-align: left;
     cursor: pointer;
-    transition: border-color var(--dur) var(--ease);
+    transition: background var(--dur) var(--ease);
   }
 
   .link:hover {
-    border-color: rgba(var(--accent-rgb), 0.5);
+    background: var(--surface-3);
   }
 
   .n {
