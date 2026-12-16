@@ -1,4 +1,5 @@
 <script>
+  import { untrack } from "svelte";
   import Icon from "./Icon.svelte";
 
   let { sources, initial = "", onsettle } = $props();
@@ -15,6 +16,8 @@
     key;
     attempt = 0;
     loaded = false;
+    settled = false;
+    if (sources.length === 0) untrack(settle);
   });
 
   function settle() {

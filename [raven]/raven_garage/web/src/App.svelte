@@ -64,7 +64,7 @@
   let menuTimer = 0;
   let revealTimer = 0;
   let firstOpen = true;
-  let settledCount = 0;
+  const settledPlates = new Set();
   let settleNeed = 0;
   let revealStart = 0;
 
@@ -122,7 +122,7 @@
     firstOpen = false;
     revealed = false;
     skelPulse = true;
-    settledCount = 0;
+    settledPlates.clear();
     settleNeed = Math.min(8, vehicles.length);
     revealStart = performance.now();
     clearTimeout(revealTimer);
@@ -137,10 +137,10 @@
     revealTimer = setTimeout(() => (revealed = true), wait);
   }
 
-  function onsettle() {
+  function onsettle(plate) {
     if (revealed) return;
-    settledCount++;
-    if (settledCount >= settleNeed) finishReveal();
+    settledPlates.add(plate);
+    if (settledPlates.size >= settleNeed) finishReveal();
   }
 
   function setShown(on) {
