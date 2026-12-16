@@ -3,7 +3,7 @@ fx_version 'cerulean'
 game 'gta5'
 description 'es_extended, a framework core based on ESX Legacy'
 lua54 'yes'
-version '2.9.0'
+version '2.10.0'
 
 shared_scripts {
     'locale.lua',
@@ -48,6 +48,7 @@ server_scripts {
     'server/modules/commands.lua',
     'server/modules/itemrules.lua',
     'server/modules/itemguards.lua',
+    'server/modules/plates.lua',
     'server/modules/inventory.lua',
     'server/modules/catalog.lua',
     'server/modules/weaponskins.lua',

@@ -2,6 +2,11 @@
 
 All notable changes to this core. Versions follow [semantic versioning](https://semver.org).
 
+## [2.10.0] - 2026-12-16
+
+### Added
+- Server export `generatePlate(letters?)` for any script that spawns or sells vehicles. It returns a plate like `ABC 123`, `ABC 1234` or `ABCD 123` (3 letters with 3 or 4 digits, or 4 letters with 3 digits, always 8 characters or fewer) that no owned vehicle, no vehicle in the world and no earlier call uses. Pass 3 or 4 letters to fix the start. It waits on the database, and returns nil when 50 draws found nothing free or the database is down
+
 ## [2.9.0] - 2026-12-16
 
 ### Added
