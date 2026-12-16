@@ -3,7 +3,7 @@
   import Icon from "./Icon.svelte";
   import CarImage from "./CarImage.svelte";
   import { imageList, garageText, chipOf, badgeOf, actionLabel, actionPrice, showPrice, sc } from "../lib/vehicles.js";
-  import { kindOf } from "../lib/art.js";
+  import { kindOf, showsTyres } from "../lib/art.js";
   import { fade } from "../lib/motion.js";
 
   let {
@@ -30,6 +30,7 @@
   const primary = $derived(actions.find((a) => a.id !== "rename") || null);
   const sources = $derived(imageList(images, v));
   const kind = $derived(kindOf(v));
+  const tyres = $derived(showsTyres(v, kind));
 
   let draft = $state("");
   let input = $state(null);
@@ -129,21 +130,23 @@
     {/each}
   </div>
 
-  <div class="well tyres">
-    <div class="well-head">
-      <span class="m-icon"><Icon name="tire" /></span>
-      <span>{sc(t.tyres)}</span>
+  {#if tyres}
+    <div class="well tyres">
+      <div class="well-head">
+        <span class="m-icon"><Icon name="tire" /></span>
+        <span>{sc(t.tyres)}</span>
+      </div>
+      <div class="tyre-grid" class:two={v.tyres.length === 2}>
+        {#each v.tyres as tyre (tyre.pos)}
+          <div class="tyre {tyre.state}">
+            <span class="pos">{t["pos_" + tyre.pos] || tyre.pos.toUpperCase()}</span>
+            <span class="dot"></span>
+            <span class="txt">{sc(t["tyre_" + tyre.state])}{tyre.state === "leak" ? ` ${tyre.health}%` : ""}</span>
+          </div>
+        {/each}
+      </div>
     </div>
-    <div class="tyre-grid" class:two={v.tyres?.length === 2}>
-      {#each v.tyres || [] as tyre (tyre.pos)}
-        <div class="tyre {tyre.state}">
-          <span class="pos">{t["pos_" + tyre.pos] || tyre.pos.toUpperCase()}</span>
-          <span class="dot"></span>
-          <span class="txt">{sc(t["tyre_" + tyre.state])}{tyre.state === "leak" ? ` ${tyre.health}%` : ""}</span>
-        </div>
-      {/each}
-    </div>
-  </div>
+  {/if}
 
   <div class="well trunk" class:full={v.trunk && trunkLeft === 0} class:none={!v.trunk}>
     <div class="well-head">

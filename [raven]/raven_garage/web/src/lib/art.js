@@ -224,6 +224,12 @@ const CLASS_KIND = [
 
 const TYPE_KIND = { boat: "boat", aircraft: "plane", heli: "heli" };
 
+const NO_TYRES = new Set(["boat", "jetski", "sub", "heli", "plane"]);
+
+export function showsTyres(v, kind) {
+  return !NO_TYRES.has(kind) && (v?.tyres?.length ?? 0) > 0;
+}
+
 export function kindOf(v) {
   if (v?.vkind && ART[v.vkind]) return v.vkind;
   const byClass = Number.isInteger(v?.vclass) ? CLASS_KIND[v.vclass] : undefined;

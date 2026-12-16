@@ -2,6 +2,11 @@
 
 All notable changes to raven_garage. Versions follow [semantic versioning](https://semver.org).
 
+## [2.8.1] - 2026-12-16
+
+### Fixed
+- Boats, jet skis, submarines, helicopters and planes no longer show a tyre box. They have no tyres, but the card listed four that were always OK because the server fills in four when a vehicle has no saved tyre data. A car with no tyre data at all also hides the box instead of showing an empty one
+
 ## [2.8.0] - 2026-12-16
 
 ### Added
