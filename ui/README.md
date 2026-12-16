@@ -1,11 +1,12 @@
 # UI tokens
 
-`tokens.css` is the one design source for every raven UI: colors (dark and light), radii, shadows, fonts and motion. Each resource keeps a copy next to its own styles, and `node tools/unit/run.js` fails when a copy drifts from this file.
+`tokens.css` is the design source for the raven web pages that run in a normal browser: colors (dark and light), radii, shadows, fonts and motion. Each of them keeps a copy next to its own styles, and `node tools/unit/run.js` fails when a copy drifts from this file.
 
 Copies:
 
-- `[core]/raven_logs/web/tokens.css`
-- `[core]/raven_admin/web/src/styles/tokens.css`
+- `[raven]/raven_logs/web/tokens.css`
+
+The in-game pages (raven_admin, raven_inventory, raven_garage) have their own dark glass token set in their `web/src/styles` folders: a see-through outer ring (`--frame`, `--frame-ring`), panels at about 72% (`--glass-panel`) and lightly tinted cards (`--glass-card`), with menus and dialogs kept solid. They share the accent, the curve and the motion rules below.
 
 ## Motion
 

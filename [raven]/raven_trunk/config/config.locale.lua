@@ -1,0 +1,17 @@
+Config.Locale = {
+    open = "Open trunk",
+    label = "Trunk",
+    title = "%s",
+    no_vehicle = "There is no trunk behind you",
+    no_trunk = "This vehicle has no trunk",
+    no_access = "You cannot open this trunk",
+    too_far = "You moved away from the vehicle",
+    gone = "The vehicle is gone",
+    busy = "Someone else is using this trunk",
+    storage_full = "The trunk is full",
+    player_full = "You cannot carry that much",
+    has_weapon = "You already carry this weapon",
+    not_allowed = "This cannot go in or out of a trunk",
+    bound = "This is bound to you and cannot be stored in a trunk",
+    unavailable = "The trunk is not available right now, try again",
+}

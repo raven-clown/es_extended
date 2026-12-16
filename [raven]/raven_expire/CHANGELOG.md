@@ -1,0 +1,36 @@
+# Changelog
+
+All notable changes to raven_expire. Versions follow [semantic versioning](https://semver.org).
+
+## [1.0.3] - 2026-12-13
+
+### Fixed
+- The item and weapon name check at start ran before es_extended had loaded items, so a cold boot reported every item as missing. It now runs on `esx:ready`, or right away when the core is already up. Needs es_extended 2.9.0.
+
+## [1.0.2] - 2026-12-13
+
+### Changed
+- A sweep returns before touching es_extended when the player has nothing due, which is most players most of the time. When something is due it fetches only the six fields it uses instead of the whole player.
+- A restart of raven_expire with players online attaches them by server id instead of copying every player out of es_extended at once.
+- Expiry log lines read `name [id] lost item xN (expired)` like the other logs.
+
+## [1.0.1] - 2026-12-13
+
+### Fixed
+
+- A player who leaves in the middle of a sweep no longer keeps an expired item; it is taken on the next login
+- Item rules are applied as soon as the resource starts and old ones are cleared first
+
+## [1.0.0] - 2026-12-13
+
+First version. Replaces `Undg_itemexpired` and `raven_rented`.
+
+### Added
+
+- Timed items in `pass` and `stack` modes, and timed weapons, all bound to their owner
+- Expiry date and time left in the inventory, red near the end
+- Box items that give items, weapons and vehicles
+- Timed vehicles through raven_garage
+- Admin commands `expiregive` and `expirelist`
+- Exports for other resources, plus the old `Undg_itemexpired` ones
+- `sql/migrate_from_undg_and_rented.sql` to move existing data

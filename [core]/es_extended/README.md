@@ -19,7 +19,7 @@ It stays compatible with the ESX API (`ESX.GetPlayerFromId`, `xPlayer.addInvento
 | Requirement | Version |
 | --- | --- |
 | FXServer artifact | 10188 or newer |
-| OneSync | Infinity (`set onesync on`) |
+| OneSync | Infinity (on by default in current builds, otherwise `+set onesync on` on the command line) |
 | [oxmysql](https://github.com/overextended/oxmysql) | current release |
 | Database | MariaDB 10.6+ (recommended) or MySQL 8 |
 
@@ -29,7 +29,6 @@ It stays compatible with the ESX API (`ESX.GetPlayerFromId`, `xPlayer.addInvento
 2. Start from [`server.cfg.example`](../../server.cfg.example), or add at least this to your `server.cfg`:
 
    ```cfg
-   set onesync on
    set steam_webApiKey "..."
    set mysql_connection_string "mysql://user:password@localhost/es_extended?charset=utf8mb4"
 

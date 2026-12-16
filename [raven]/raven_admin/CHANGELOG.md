@@ -1,0 +1,65 @@
+# Changelog
+
+All notable changes to raven_admin. Versions follow [semantic versioning](https://semver.org).
+
+## [1.2.0] - 2026-12-16
+
+### Added
+- The convar `raven_item_images` overrides `Config.ItemImages` when it holds a `nui://` or `https://` path, the same convar raven_inventory reads
+- A vehicle spawned from the self tools comes with a raven_keys key for 6 hours when raven_keys is started
+
+### Changed
+- The panel uses its own dark glass token set: a see-through outer ring, panels at about 72% and lightly tinted cards, with menus and dialogs kept solid. It no longer copies `ui/tokens.css`
+- The player list and profiles show skeleton rows while they load, and views open and close on the shared curve. Reduced motion is respected
+
+## [1.1.1] - 2026-12-13
+
+### Changed
+- When raven_weather is started, the World tab, `setWeather`, `setTime` and `getWorld` go through raven_weather's exports and raven_admin stops syncing weather and time itself; it takes over again if raven_weather stops
+
+## [1.1.0] - 2026-12-13
+
+### Added
+- Impound for picked vehicles (`vehicle.impound`)
+- Moving picked vehicles to another owner by server ID or character identifier, with a check of who gets them before the hold (`vehicle.owner`)
+- Clearing abandoned vehicles within a radius: owned ones go back to their garage, the rest are deleted, and occupied, attached or hitched ones are skipped (`vehicle.sweep`, `Limits.SweepRadius`)
+- Name and character name history, and linked accounts by shared identifier or hardware ID (`players.history`, table `raven_admin_names`)
+- Player reports with `/report`, a staff notice, claim, go to, bring and an answer on close (`reports`, `Config.Reports`, table `raven_admin_reports`)
+- Duty clock in the panel header and time on duty per staff member over a day, week or month (table `raven_admin_duty`)
+- Audit list of staff actions from raven_logs, with search by text, staff or player (`audit`)
+- Scheduled restarts from `Config.Restarts.Times` or planned from the panel, with warnings, a save of every player and a clean shutdown (`restart`)
+- Live anticheat feed from es_extended's `esx:playerFlagged`, with folded repeats, actions per row and a handled mark shared by staff (`anticheat`, `Config.Feed`)
+- Saved screenshots of a player from raven_logs can be opened again from the profile
+- Index on `raven_admin_players.ip`, added to existing tables on start
+
+## [1.0.1] - 2026-12-13
+
+### Fixed
+- A ban on a staff member no longer stops working when the person who gave it is removed or demoted. The banner's rank is stored on the ban (`by_rank`, added to existing tables on start) and checked instead of their current role. Lifting a ban compares against the same stored rank
+- A player who connects while the database is not ready, or while the ban check fails, is checked again after joining and dropped if banned, instead of staying in unchecked
+
+## [1.0.0] - 2026-12-13
+
+### Added
+- Staff roles with a rank and permissions, managed from the panel. The first owner comes from an ACE
+- `Config.StaffGroups`: admin groups held without a matching role are reset to `user`
+- Bans that hold every identifier and hardware ID of the account, checked on connect. A returning player caught by an old identifier is added to the same ban. Hardware IDs block the machine without linking the new account
+- Temporary and permanent bans, offline bans and lifting a ban with a reason, with one-click reasons and lengths
+- Player search online and offline by name, character, server id, license, Steam, Discord, FiveM id, plate or ban number
+- Player profile with Steam or Discord picture, identifiers, hardware ID count, characters, play time, money, job, items and weapons with pictures, vehicles, warnings, notes and bans
+- Player actions: go to, bring, send back, watch, freeze, heal, revive, kill, set job, screenshot, warn, note, kick, ban
+- Cart giving of items, weapons, money and permanent or timed vehicles to one player, picked players, everyone within a radius or everyone online, with hold to confirm
+- Group actions on picked players, a radius or everyone: bring, send back, heal, revive, freeze, unfreeze, move dimension
+- Moving a player to another dimension, with the dimension shown on the profile
+- Vault and trunk contents for online and offline players, with put in, take out and set to an exact amount
+- Money, job, items, weapons (give with ammo, set ammo, take away) and the saved spot of characters that are not in game, written under es_extended's character hold so a login cannot load over them
+- Giving to players who are not online, and giving into each player's personal vault
+- Removing one item or weapon from every player online and offline, every vault and every trunk, with a count before the hold (`purge` permission)
+- Returning picked or lost vehicles to the garage, deleting vehicles, and returning every lost vehicle on the server after a restart
+- Themed tooltips, and no movement on click anywhere in the panel
+- Self tools: noclip with its own key, god mode, invisible, super jump, fast run, fast swim, endless stamina, names over heads, with anticheat exemptions
+- Teleport to marker, copy coordinates, vehicle spawn, repair, tune, clean and delete (hold to delete)
+- Announcements, heal everyone, revive everyone
+- Weather and time control with blending, frozen time and blackout, kept across restarts
+- Panel in the raven_inventory and raven_garage style, with bundled fonts and themed dropdowns
+- Every action logged to raven_logs under `admin`

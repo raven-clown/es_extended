@@ -16,6 +16,7 @@ Server side, called as `exports.es_extended:name(...)`.
 
 | Export | Arguments | Notes |
 | --- | --- | --- |
+| `isReady` | | `true` once migrations ran and items and jobs are loaded. Check it at start, and listen to `esx:ready` for the moment it turns `true` |
 | `SavePlayer` | `playerId, cb?` | Forced save of one player |
 | `SavePlayers` | `cb?, force?` | Save everyone in batches of 25 every 50 ms |
 | `setAntiCheatExempt` | `playerId, ms, check?` | See [Anti-cheat](anticheat.md) |
@@ -91,6 +92,7 @@ Server events the core fires (listen with `AddEventHandler`):
 
 | Event | Arguments |
 | --- | --- |
+| `esx:ready` | none. Fired once the database is migrated and `ESX.GetItems()` and `ESX.GetJobs()` are filled, again after every core restart |
 | `esx:playerLoaded` | `playerId, xPlayer, isNew` |
 | `esx:playerDropped` | `playerId, reason` |
 | `esx:playerSaved` | `playerId, xPlayer` |

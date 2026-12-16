@@ -2,7 +2,7 @@
 ## Copy this file to server.cfg next to your resources folder and fill in every value marked CHANGE.
 ## Never commit the filled in copy: it holds your license key, database password and webhooks.
 ## Lines starting with # are comments. `set` keeps a value on the server, `setr` also sends it to every
-## client, `sets` shows it in the server list. Secrets always use `set`.
+## client, `sets` also sends it to clients and server queries. Secrets always use `set`.
 
 ########################################################################################################
 ## Network
@@ -13,22 +13,17 @@
 endpoint_add_tcp "0.0.0.0:30120"
 endpoint_add_udp "0.0.0.0:30120"
 
-## Hide player IP addresses from other players and from the /players.json endpoint.
-sv_endpointPrivacy true
+## Player IP addresses are hidden on every HTTP endpoint by FXServer itself. The old sv_endpointPrivacy
+## convar is removed, leave it out.
 
 ########################################################################################################
 ## Identity and server list
 ########################################################################################################
 
-sv_hostname "My Server | es_extended"                                   # CHANGE, name in the server list
-sets sv_projectName "My Server"                                         # CHANGE, shown on the loading screen and in Discord presence
-sets sv_projectDesc "Roleplay on es_extended"                           # CHANGE
-sets tags "roleplay, esx, es_extended"                                  # CHANGE
-sets locale "en-US"                                                     # CHANGE, for example th-TH
-# load_server_icon logo.png                                             # 96x96 PNG next to server.cfg
-# sets banner_detail "https://example.com/banner.png"
-# sets banner_connecting "https://example.com/banner.png"
-# sets Discord "https://discord.gg/invite"
+## The server list no longer reads its name, description, tags, language, banners or Discord link from
+## this file. Set them for your key at https://portal.cfx.re, or the list shows "Missing server data".
+sv_hostname "My Server | es_extended"                                   # CHANGE
+sets sv_projectName "My Server"                                         # CHANGE, es_extended shows it in Discord presence
 
 ## Uncomment to hide the server from the public list (private or test servers).
 # sv_master1 ""
@@ -54,7 +49,9 @@ set steam_webApiKey "CHANGE_ME"
 sv_maxclients 2048
 
 ## OneSync Infinity. Required: es_extended refuses players when this is off or legacy.
-set onesync on
+## Current FXServer builds turn it on by default and ignore `set onesync` in this file (it is an internal
+## convar now). If yours reports it off, start FXServer with `+set onesync on` on the command line, or
+## choose OneSync in txAdmin's settings.
 
 ## Ambient peds and traffic. Off saves a lot of bandwidth and entity slots on a full server.
 ## Turn it on if your server needs ambient life.
@@ -206,12 +203,11 @@ set raven_admin_discord_token ""
 ## Order matters: a resource can only use what has already started.
 ########################################################################################################
 
-## Cfx.re defaults.
-ensure mapmanager
+## Cfx.re defaults. chat ships with FXServer, spawnmanager comes from cfx-server-data.
+## Leave out mapmanager: es_extended stops it at start because it breaks the core.
+## sessionmanager and hardcap are built into current FXServer builds and no longer exist as resources.
 ensure chat                 # es_extended sends command suggestions to it
 ensure spawnmanager         # es_extended turns its auto spawn off and spawns players itself
-ensure sessionmanager
-ensure hardcap              # enforces sv_maxclients
 
 ## Database first, then the core.
 ensure oxmysql
@@ -225,7 +221,9 @@ ensure raven_logs
 ## ESX Legacy UI resources the core calls: notifications, help text, progress bars, context menus
 ## and menus. ESX.ShowNotification and the context menu functions raise an error when their resource
 ## is missing, and the built-in character select opens esx_menu_default and esx_menu_dialog menus.
-## Take them from the [core] folder of ESX Legacy.
+## Take them from the [core] folder of ESX Legacy. esx_progressbar, esx_menu_default and esx_menu_dialog
+## load esx_lib, so it comes first.
+ensure esx_lib
 ensure esx_notify
 ensure esx_textui
 ensure esx_progressbar

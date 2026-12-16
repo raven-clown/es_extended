@@ -1,0 +1,69 @@
+:root {
+  --u: calc(1vh / 1080 * 100);
+
+  --scrim: rgba(5, 7, 12, 0.55);
+  --frame: rgba(14, 17, 27, 0.5);
+  --frame-ring: rgba(255, 255, 255, 0.13);
+  --glass-panel: rgba(10, 12, 18, 0.72);
+  --glass-card: linear-gradient(180deg, rgba(255, 255, 255, 0.06) 0%, rgba(255, 255, 255, 0.028) 100%);
+  --surface-1: #11141c;
+  --surface-2: #171b26;
+  --surface-3: #1f2432;
+  --panel: var(--surface-1);
+  --card: var(--surface-2);
+  --field: var(--surface-2);
+  --well: #0d1017;
+
+  --line: rgba(255, 255, 255, 0.06);
+  --line-strong: rgba(255, 255, 255, 0.11);
+  --line-soft: rgba(255, 255, 255, 0.04);
+
+  --text: #eceef3;
+  --text-2: #b4b9c6;
+  --muted: #858b9c;
+  --faint: #5a6072;
+
+  --accent: #0aaffb;
+  --accent-rgb: 10, 175, 251;
+  --accent-soft: rgba(10, 175, 251, 0.14);
+  --accent-line: rgba(10, 175, 251, 0.42);
+  --selected: #152f44;
+  --on-accent: #ffffff;
+  --dead: #ff5d5d;
+  --dead-soft: rgba(255, 93, 93, 0.12);
+  --dead-line: rgba(255, 93, 93, 0.42);
+  --ok: #3ecf8e;
+  --ok-soft: rgba(62, 207, 142, 0.12);
+  --ok-line: rgba(62, 207, 142, 0.4);
+  --warn: #f5b545;
+  --warn-soft: rgba(245, 181, 69, 0.12);
+  --warn-line: rgba(245, 181, 69, 0.4);
+
+  --highlight: inset 0 calc(1 * var(--u)) 0 rgba(255, 255, 255, 0.04);
+  --ring: 0 0 0 calc(1 * var(--u)) var(--line);
+  --shadow-frame: 0 calc(24 * var(--u)) calc(60 * var(--u)) calc(-20 * var(--u)) rgba(0, 0, 0, 0.7), 0 0 0 calc(1 * var(--u)) var(--frame-ring), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  --shadow-panel: 0 calc(16 * var(--u)) calc(40 * var(--u)) calc(-20 * var(--u)) rgba(0, 0, 0, 0.6), var(--ring), var(--highlight);
+  --shadow-card: 0 calc(6 * var(--u)) calc(16 * var(--u)) calc(-10 * var(--u)) rgba(0, 0, 0, 0.55), var(--highlight);
+  --shadow-pop: 0 calc(18 * var(--u)) calc(44 * var(--u)) calc(-12 * var(--u)) rgba(0, 0, 0, 0.75), 0 0 0 calc(1 * var(--u)) var(--line-strong), var(--highlight);
+  --glow-pill: 0 0 calc(14 * var(--u)) rgba(10, 175, 251, 0.18);
+
+  --r-frame: calc(16 * var(--u));
+  --r-panel: calc(12 * var(--u));
+  --r-card: calc(10 * var(--u));
+  --r-control: calc(8 * var(--u));
+  --r-small: calc(6 * var(--u));
+  --r-pill: 999px;
+
+  --head: "Bai Jamjuree", "Noto Sans Thai", sans-serif;
+  --body: "Noto Sans Thai", "Bai Jamjuree", sans-serif;
+
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --dur: 250ms;
+
+  --tabs-text-muted: var(--muted);
+  --tabs-text-active: var(--text);
+  --tabs-bar-bg: var(--well);
+  --tabs-pill-bg: var(--surface-3);
+
+  --pulse-count: infinite;
+}
