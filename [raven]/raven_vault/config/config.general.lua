@@ -7,7 +7,7 @@ Config.Interact = {
 }
 
 --@ How vault capacity is counted when a vault does not set its own mode
---@ "count": every item counts as 1 | "weight": uses the item weight from the es_extended items table
+--@ "count": every item counts as 1 | "weight": uses the item weight from the raven_core items table
 Config.Mode = "count"
 
 --@ How often changed vaults are written to the database (ms). Writes are batched into one query
@@ -22,5 +22,5 @@ Config.DistanceSlack = 1.5
 --@ Admin command that opens another player's personal vault. Leave empty to disable
 Config.AdminCommand = "vaultinspect"
 
---@ Log moves to the es_extended Discord log under this name (see Config.DiscordLogs in the core)
+--@ Log moves to the raven_core Discord log under this name (see Config.DiscordLogs in the core)
 Config.LogName = "Vault"

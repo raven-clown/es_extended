@@ -1,4 +1,4 @@
-local ESX = exports.es_extended:getSharedObject()
+local ESX = exports.raven_core:getSharedObject()
 local SLOTS <const> = math.min(math.max(Config.Shortcuts.slots or 7, 1), 7)
 local KEY <const> = "raven_inventory:shortcut:%d:%d"
 

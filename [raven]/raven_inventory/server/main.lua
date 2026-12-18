@@ -1,4 +1,4 @@
-local ESX = exports.es_extended:getSharedObject()
+local ESX = exports.raven_core:getSharedObject()
 
 local MAX_NAME <const> = 64
 local MAX_AMOUNT <const> = 2147483647
@@ -583,7 +583,7 @@ RegisterNetEvent("raven_inventory:searchAction", function(act, kind, name, amoun
     end
 
     local confiscate = act == "take" and s.confiscate
-    local bound = kind ~= "accounts" and not exports.es_extended:itemAllowed(kind == "weapon" and "weapon" or "item", name, "give")
+    local bound = kind ~= "accounts" and not exports.raven_core:itemAllowed(kind == "weapon" and "weapon" or "item", name, "give")
 
     if bound and not s.admin and not confiscate then
         return notify(searcher, "bound")

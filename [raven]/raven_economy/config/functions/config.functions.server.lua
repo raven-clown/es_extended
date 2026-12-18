@@ -16,6 +16,6 @@ end
 --@ Level used by offers with level = n. The default reads the core rank named "level".
 --@ Point it at your own level script, for example exports.my_levels:get(playerId)
 Config.Hooks.GetLevel = function(playerId)
-    local ok, level = pcall(exports.es_extended.getRank, exports.es_extended, playerId, "level")
+    local ok, level = pcall(exports.raven_core.getRank, exports.raven_core, playerId, "level")
     return ok and tonumber(level) or 0
 end

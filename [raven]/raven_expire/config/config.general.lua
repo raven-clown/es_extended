@@ -17,5 +17,5 @@ Config.Commands = {
 --@ Garage that box vehicles are parked in when an entry sets no garage
 Config.DefaultGarage = "main"
 
---@ Log to the es_extended Discord log under this name (see Config.DiscordLogs in the core)
+--@ Log to the raven_core Discord log under this name (see Config.DiscordLogs in the core)
 Config.LogName = "Expire"

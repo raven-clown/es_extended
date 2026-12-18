@@ -3,12 +3,12 @@ game "gta5"
 lua54 "yes"
 
 name "raven_vault"
-description "Personal and shared vaults for es_extended, shown in raven_inventory"
+description "Personal and shared vaults for raven_core, shown in raven_inventory"
 author "raven-clown"
-version "2.3.1"
+version "2.4.0"
 
 dependencies {
-    "es_extended",
+    "raven_core",
     "oxmysql",
     "raven_inventory",
 }

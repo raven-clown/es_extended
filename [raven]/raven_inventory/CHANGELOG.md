@@ -2,6 +2,11 @@
 
 All notable changes to raven_inventory. Versions follow [semantic versioning](https://semver.org).
 
+## [1.9.0] - 2026-12-18
+
+### Changed
+- Needs raven_core 3.0.0, the core's new name. Every core export, the manifest dependency and the dead flag check now use `raven_core`. Storage history calls `ledgerHolder` and `ledgerContext` on raven_core directly, since the `es_extended` compat resource does not forward them
+
 ## [1.8.0] - 2026-12-14
 
 ### Added

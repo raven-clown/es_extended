@@ -25,7 +25,7 @@ ESX = {
 }
 
 exports = {
-    es_extended = {
+    raven_core = {
         getSharedObject = function() return ESX end,
         itemAllowed = function(_, kind, name, action, personal)
             local s = bound[kind][kind == "weapon" and string.upper(name) or name]

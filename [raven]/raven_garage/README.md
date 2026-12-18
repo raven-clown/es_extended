@@ -1,6 +1,6 @@
 # raven_garage
 
-Garages, an impound lot and police impound for this es_extended core, on the standard `owned_vehicles` table. The UI is Svelte, built with Vite.
+Garages, an impound lot and police impound for raven_core, on the standard `owned_vehicles` table. The UI is Svelte, built with Vite.
 
 ## Features
 
@@ -25,7 +25,7 @@ Garages, an impound lot and police impound for this es_extended core, on the sta
 
 ## Requirements
 
-- This core (`es_extended`) 2.10.0 or newer, on OneSync
+- raven_core 3.0.0 or newer, on OneSync
 - [raven_inventory](../raven_inventory/README.md) 1.1.0 or newer (for the shared points library)
 - oxmysql
 - esx_textui for the prompts, or your own text UI through the client hooks
@@ -98,7 +98,7 @@ Server:
 | `isLocked(plate)` | True while the vehicle is rented out |
 | `isShell(plate)` | True while the vehicle is an expired shell waiting for its trunk to be emptied |
 | `endRental(plate)` | End a rental now and send the vehicle back |
-| `newPlate(letters)` | A free plate from es_extended's `generatePlate`, like `ABC 123`, `ABC 1234` or `ABCD 123`, that the garage cache does not hold either. `letters` (3 or 4 of A-Z) fixes the start. nil when none was found |
+| `newPlate(letters)` | A free plate from raven_core's `generatePlate`, like `ABC 123`, `ABC 1234` or `ABCD 123`, that the garage cache does not hold either. `letters` (3 or 4 of A-Z) fixes the start. nil when none was found |
 | `changeVehicleAll(oldOwner, newOwner)` | Move every vehicle from one identifier to another |
 | `setProps(plate, props)` | Save new vehicle properties (after a tuning shop) |
 | `setGarage(plate, garage)` | Park a vehicle in a garage |

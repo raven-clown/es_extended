@@ -64,8 +64,8 @@ end
 
 local function fillStatuses(src)
     pcall(function()
-        for name in pairs(exports.es_extended:getStatuses(src) or {}) do
-            exports.es_extended:setStatus(src, name, 1e12)
+        for name in pairs(exports.raven_core:getStatuses(src) or {}) do
+            exports.raven_core:setStatus(src, name, 1e12)
         end
     end)
 end

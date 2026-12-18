@@ -136,7 +136,7 @@ local function spawn(ctx, model)
         return fail("offline")
     end
     local found, plate = pcall(function()
-        return exports.es_extended:generatePlate(Config.VehiclePlate)
+        return exports.raven_core:generatePlate(Config.VehiclePlate)
     end)
     if not found then
         return fail("core")

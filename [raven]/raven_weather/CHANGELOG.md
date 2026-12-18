@@ -2,6 +2,11 @@
 
 All notable changes to raven_weather. Versions follow [semantic versioning](https://semver.org).
 
+## [1.1.0] - 2026-12-18
+
+### Changed
+- Needs raven_core 3.0.0, the core's new name, for notifications. Only the README changed. The `esx:showNotification` event it uses keeps its name
+
 ## [1.0.0] - 2026-12-13
 
 First version. Replaces `raven_syns`.

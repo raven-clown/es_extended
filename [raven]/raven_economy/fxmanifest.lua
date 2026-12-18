@@ -5,10 +5,10 @@ lua54 "yes"
 name "raven_economy"
 description "Shops, sell points, item exchanges and daily missions configured per shop point, checked by the server"
 author "raven-clown"
-version "1.0.2"
+version "1.1.0"
 
 dependencies {
-    "es_extended",
+    "raven_core",
     "oxmysql",
     "raven_inventory",
 }

@@ -1,1 +1,0 @@
-assert(load(LoadResourceFile("es_extended", "core.lua"), "@@es_extended/core.lua"))()

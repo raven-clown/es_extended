@@ -1,6 +1,6 @@
 # raven_vault
 
-Personal and shared vaults for this es_extended core. The vault opens inside [raven_inventory](../raven_inventory/README.md), next to the player's own items.
+Personal and shared vaults for raven_core. The vault opens inside [raven_inventory](../raven_inventory/README.md), next to the player's own items.
 
 ## Features
 
@@ -16,8 +16,8 @@ Personal and shared vaults for this es_extended core. The vault opens inside [ra
 
 ## Requirements
 
-- This core (`es_extended`)
-- [raven_inventory](../raven_inventory/README.md) 1.1.0 or newer
+- This core (`raven_core` 3.0.0 or newer)
+- [raven_inventory](../raven_inventory/README.md) 1.9.0 or newer
 - oxmysql
 
 ## Install

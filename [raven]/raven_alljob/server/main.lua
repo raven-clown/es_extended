@@ -1,4 +1,4 @@
-local ESX = exports.es_extended:getSharedObject()
+local ESX = exports.raven_core:getSharedObject()
 local Logic, Points, Items, Store, Trunk = AllJobLogic, AllJobPoints, AllJobItems, AllJobStore, AllJobTrunk
 
 local REACH <const> = (tonumber(Config.Reach) or 2.0) + (tonumber(Config.Slack) or 1.5)

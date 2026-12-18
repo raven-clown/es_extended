@@ -2,6 +2,11 @@
 
 All notable changes to raven_fashions. Versions follow [semantic versioning](https://semver.org).
 
+## [1.1.0] - 2026-12-18
+
+### Changed
+- Needs raven_core 3.0.0, the core's new name. It calls `exports.raven_core` for metadata, anticheat flags and the ready check, and depends on raven_core
+
 ## [1.0.1] - 2026-12-13
 
 ### Fixed

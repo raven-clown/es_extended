@@ -1,5 +1,5 @@
 Config.Hooks = Config.Hooks or {}
-local ESX = exports.es_extended:getSharedObject()
+local ESX = exports.raven_core:getSharedObject()
 
 --@ Returns the identifier that owns a plate, or nil. Uses raven_garage when it runs,
 --@ otherwise reads owned_vehicles. Results are cached for Config.OwnerCache ms

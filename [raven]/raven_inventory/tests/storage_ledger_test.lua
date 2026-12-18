@@ -26,7 +26,7 @@ MySQL = {
 }
 ESX = { Items = {}, GetConfig = function() return {} end, DiscordLog = function() end }
 exports = {
-    es_extended = {
+    raven_core = {
         getSharedObject = function() return ESX end,
         ledgerHolder = function(_, info) rows[#rows + 1] = info end,
         ledgerContext = function(_, info) contexts[#contexts + 1] = info end,

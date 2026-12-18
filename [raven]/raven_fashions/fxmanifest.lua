@@ -5,12 +5,12 @@ lua54 "yes"
 name "raven_fashions"
 description "Attached fashion props worn through items, checked by the server"
 author "raven-clown"
-version "1.0.1"
+version "1.1.0"
 
 provide "r5x_fashions"
 
 dependencies {
-    "es_extended",
+    "raven_core",
 }
 
 shared_scripts {

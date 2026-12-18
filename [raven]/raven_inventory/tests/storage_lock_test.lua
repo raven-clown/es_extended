@@ -23,7 +23,7 @@ local inventory = {
 local broken = setmetatable({}, { __index = function() error("No such export isLocked in resource raven_inventory") end })
 
 exports = {
-    es_extended = {
+    raven_core = {
         getSharedObject = function() return ESX end,
         ledgerHolder = function() end,
         ledgerContext = function() contexts = contexts + 1 end,

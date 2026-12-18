@@ -1,6 +1,6 @@
 # raven_economy
 
-Shops, sell points, item exchanges and daily missions for this es_extended core, all from one resource and configured per shop point. It replaces `r5x_economy` and `r5x_economyfish`.
+Shops, sell points, item exchanges and daily missions for raven_core, all from one resource and configured per shop point. It replaces `r5x_economy` and `r5x_economyfish`.
 
 ## Features
 
@@ -48,7 +48,7 @@ In the browser preview `?shop=corner` (or `harbor`, `fence`, `guide`) opens that
 
 ## Requirements
 
-- This core (`es_extended`)
+- raven_core 3.0.0 or newer
 - oxmysql
 - raven_inventory (shop points and item pictures)
 - raven_logs (optional) for trade logs

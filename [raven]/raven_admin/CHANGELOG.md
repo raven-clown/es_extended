@@ -2,6 +2,12 @@
 
 All notable changes to raven_admin. Versions follow [semantic versioning](https://semver.org).
 
+## [1.4.0] - 2026-12-18
+
+### Changed
+- Needs raven_core 3.0.0, the core's new name. It calls `exports.raven_core`, checks that raven_core is started before it sets anticheat exempts, and depends on raven_core
+- The panel names raven_core in the anticheat feed hint and in the error for an old core
+
 ## [1.3.0] - 2026-12-16
 
 ### Changed

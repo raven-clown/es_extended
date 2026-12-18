@@ -31,7 +31,7 @@ end
 local function saveOnce()
     local p = promise.new()
     local ok = pcall(function()
-        exports.es_extended:SavePlayers(function(success)
+        exports.raven_core:SavePlayers(function(success)
             p:resolve(success == true)
         end, true)
     end)
@@ -46,7 +46,7 @@ end
 
 local function loaded()
     local ok, list = pcall(function()
-        return exports.es_extended:getSharedObject().GetExtendedPlayers(nil, nil, true)
+        return exports.raven_core:getSharedObject().GetExtendedPlayers(nil, nil, true)
     end)
     return ok and type(list) == "table" and #list or 0
 end

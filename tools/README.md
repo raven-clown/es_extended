@@ -1,6 +1,6 @@
 # Measurement tools
 
-Tools used to produce the numbers in [benchmarks.md](../%5Bcore%5D/es_extended/docs/benchmarks.md). They live outside the resource and are never loaded by FXServer.
+Tools used to produce the numbers in [benchmarks.md](../%5Bcore%5D/raven_core/docs/benchmarks.md). They live outside the resource and are never loaded by FXServer.
 
 Both tools create, fill and drop databases. Point them only at a throwaway MariaDB instance, never at the server's real database. The default target is `127.0.0.1:3399`, user `root`, no password.
 
@@ -20,10 +20,10 @@ Plain SQL benchmarks of the queries the core runs, with realistic rows.
 ```sh
 cd sqlbench
 npm install
-node seed.js bench_base 150000 "../../[core]/es_extended/es_extended.sql"            # 150,000 users
+node seed.js bench_base 150000 "../../[core]/raven_core/es_extended.sql"             # 150,000 users
 node seed_vehicles.js bench_base 150000                                                # 1.5 vehicles per user
 node run.js bench_base baseline                                                       # writes result_baseline.json
-node migrate.js t_legacy create schema_legacy.sql "../../[core]/es_extended/migrations"
+node migrate.js t_legacy create schema_legacy.sql "../../[core]/raven_core/migrations"
 ```
 
 `run.js <database> <label> [filter]` runs every scenario (logins at once and spread out, save-all, forced save, skin saves, job lookups, vehicle lookups, logins during a save) or only those whose name contains `filter`. Set `REPEAT` to repeat each scenario.

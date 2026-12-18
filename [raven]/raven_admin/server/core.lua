@@ -1,4 +1,4 @@
-local ESX = exports.es_extended:getSharedObject()
+local ESX = exports.raven_core:getSharedObject()
 
 AdminCore = { ESX = ESX }
 AdminActions = {}
@@ -79,11 +79,11 @@ function Core.sameWorld(a, b)
 end
 
 function Core.exempt(src, ms, check)
-    if GetResourceState("es_extended") ~= "started" then
+    if GetResourceState("raven_core") ~= "started" then
         return
     end
     pcall(function()
-        exports.es_extended:setAntiCheatExempt(src, ms, check)
+        exports.raven_core:setAntiCheatExempt(src, ms, check)
     end)
 end
 
@@ -93,7 +93,7 @@ end
 
 function Core.setBucket(src, bucket, coords)
     local ok, moved = pcall(function()
-        return exports.es_extended:setDimension(src, bucket, { force = true, vehicles = "leave", coords = coords })
+        return exports.raven_core:setDimension(src, bucket, { force = true, vehicles = "leave", coords = coords })
     end)
     if ok and moved then
         return true
@@ -112,7 +112,7 @@ end
 
 function Core.dimensions()
     local ok, list = pcall(function()
-        return exports.es_extended:getDimensions()
+        return exports.raven_core:getDimensions()
     end)
     local out = {}
     for _, d in ipairs(ok and type(list) == "table" and list or {}) do

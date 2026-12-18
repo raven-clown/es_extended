@@ -17,7 +17,7 @@ Weather, blackout and the game clock for every player, kept in one `GlobalState`
 
 ## Requirements
 
-- OneSync, this core (`es_extended`) for notifications
+- OneSync, this core (`raven_core` 3.0.0 or newer) for notifications
 - [raven_logs](../raven_logs/README.md) is optional, admin commands are logged to it when it runs
 
 ## Install

@@ -3,12 +3,12 @@ game "gta5"
 lua54 "yes"
 
 name "raven_garage"
-description "Garages, pounds and store points for es_extended owned_vehicles"
+description "Garages, pounds and store points for raven_core owned_vehicles"
 author "raven-clown"
-version "2.8.1"
+version "2.9.0"
 
 dependencies {
-    "es_extended",
+    "raven_core",
     "oxmysql",
     "raven_inventory",
 }

@@ -2,6 +2,11 @@
 
 All notable changes to raven_keys. Versions follow [semantic versioning](https://semver.org).
 
+## [1.2.0] - 2026-12-18
+
+### Changed
+- Needs raven_core 3.0.0, the core's new name. The core export, the manifest dependency and the `Config.Hooks.CanUse` example now use `raven_core`
+
 ## [1.1.0] - 2026-12-13
 
 ### Added

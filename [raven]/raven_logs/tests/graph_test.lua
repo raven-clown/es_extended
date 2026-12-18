@@ -4,10 +4,10 @@ local function P(id) return "char1:" .. id end
 
 local DATA = {
     { id = 1, identifier = P"a", char = "A", kind = "item", name = "diamond", delta = 5, resource = "mining" },
-    { id = 2, identifier = P"a", char = "A", kind = "item", name = "diamond", delta = -2, resource = "es_extended", move = "m1" },
-    { id = 3, identifier = P"b", char = "B", kind = "item", name = "diamond", delta = 2, resource = "es_extended", move = "m1" },
-    { id = 4, identifier = P"a", char = "A", kind = "item", name = "diamond", delta = -3, resource = "es_extended", move = "m2" },
-    { id = 5, identifier = P"c", char = "C", kind = "item", name = "diamond", delta = 3, resource = "es_extended", move = "m2" },
+    { id = 2, identifier = P"a", char = "A", kind = "item", name = "diamond", delta = -2, resource = "raven_core", move = "m1" },
+    { id = 3, identifier = P"b", char = "B", kind = "item", name = "diamond", delta = 2, resource = "raven_core", move = "m1" },
+    { id = 4, identifier = P"a", char = "A", kind = "item", name = "diamond", delta = -3, resource = "raven_core", move = "m2" },
+    { id = 5, identifier = P"c", char = "C", kind = "item", name = "diamond", delta = 3, resource = "raven_core", move = "m2" },
     { id = 6, identifier = P"c", char = "C", kind = "item", name = "diamond", delta = -3, resource = "raven_trunk", place = "trunk:X" },
     { id = 7, identifier = P"d", char = "D", kind = "item", name = "diamond", delta = 1, resource = "raven_trunk", place = "trunk:X" },
     { id = 8, identifier = P"e", char = "E", kind = "item", name = "diamond", delta = 2, resource = "raven_trunk", place = "trunk:X" },

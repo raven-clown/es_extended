@@ -121,7 +121,7 @@ Config.Trunk = {
 --@ How often changed XP is written to the database (ms)
 Config.SaveInterval = 60000
 
---@ raven_logs category when raven_logs runs, otherwise the es_extended Discord log name
+--@ raven_logs category when raven_logs runs, otherwise the raven_core Discord log name
 Config.LogCategory = "alljob"
 
 --@ Draw the job areas and points (for setting up coordinates)

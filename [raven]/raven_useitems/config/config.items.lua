@@ -8,7 +8,7 @@
 --@ distance   metres to the target, checked on the server
 --@ driverFree the vehicle's driver seat must be empty
 --@ hood       open the bonnet while the use runs
---@ require    es_extended requirement, for example Config.Agency or { jobs = { mechanic = 0 } }
+--@ require    raven_core requirement, for example Config.Agency or { jobs = { mechanic = 0 } }
 --@ area       name from Config.Areas the player must stand in
 --@ check      name from Config.ClientChecks run before the use starts
 --@ consume    false keeps the item

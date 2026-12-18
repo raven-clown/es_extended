@@ -1,0 +1,293 @@
+--@ Server-only file, players never see these values
+--@ Every check runs on the server from the state the game syncs, nothing relies on client scripts
+--@ Everything starts as 'log'. Watch the logs for a while before switching anything to 'kick'
+Config.AntiCheat = {
+    Enabled = true,
+
+    --@ What to do on detection, 'log' | 'kick', used by every check not listed in Actions
+    Action = 'log',
+    --@ Per check override. Check names: teleport speed fly invisible godmode armour health weapon ammo
+    --@ superjump noclip damageModifier pedmodel skin skinSubmit skinReport weaponskin weaponskin_self weaponskinReport statebag
+    --@ weaponEvent clearTasks explosion explosiveMelee particle particleAttach particleSpam fire fireAttach fireSpam
+    --@ projectile projectileSpam damage entity entitySpam entityLimit entityUnauthorized pedClone vehicle portal
+    --@ fastMelee meleeReach clearTasksPlayer honeypot farmEarly farmFar farmUnstarted
+    --@ From raven_logs: logsStopped (the client stopped the log script), captureStopped (the client stopped the screen capture script),
+    --@ captureBlocked (screen capture tests time out while the connection is fine)
+    --@ From raven_guard: guardDecoy guardModifier guardAnim guardWeapon guardBones guardResource guardSilent guardMissing,
+    --@ client reports that stay 'log' even when Action is 'kick'
+    --@ Every check punishes the player who sent the event, never the player something was attached to, so victims are not punished
+    --@ Do not set 'kick' for speed, fly or skin, they rely on estimates (standing on someone else's boat or train, or two colluding witnesses). Read the logs first
+    --@ The same goes for fastMelee, meleeReach, farmEarly and farmFar, which follow Action when it is 'kick'
+    Actions = {
+        logsStopped = 'kick',
+        captureStopped = 'kick',
+        guardDecoy = 'log',
+        guardModifier = 'log',
+        guardAnim = 'log',
+        guardWeapon = 'log',
+        guardBones = 'log',
+        guardResource = 'log',
+        guardSilent = 'log',
+        guardMissing = 'log',
+        -- teleport = 'kick',
+        -- weaponEvent = 'kick',
+    },
+    KickMessage = "Disconnected by the server protection system",
+
+    --@ Skip checks for groups in Config.AdminGroups. Default | true @boolean
+    ExemptAdmins = true,
+    --@ Do not log the same check for the same player again within this many ms. Default | 10000 @number
+    FlagCooldown = 10000,
+
+    --@ Scan round over every player on the server
+    Scan = {
+        Interval = 3000, --@ Time for one full round over all players, ms
+        Slice = 64, --@ Players checked per frame (spreads the work so no single frame gets heavy)
+    },
+
+    --@ Teleport / fly / speed: compares positions between scan rounds
+    Movement = {
+        Enabled = true,
+        TeleportDistance = 400.0, --@ Moving more than this many meters in one round counts as a teleport
+        MaxFootSpeed = 14.0, --@ Highest horizontal speed on foot, m/s (normal running is about 7)
+        MaxFallSpeed = 5.0, --@ Not counted while falling or rising faster than this (falling off buildings, parachuting)
+        Strikes = 3, --@ Consecutive rounds over the limit before a flag
+        SpawnGrace = 15000, --@ After loading in: no movement checks for this many ms. After a respawn: one long jump (to the hospital) is allowed within this many ms, other checks keep running
+        SpawnTimeout = 60000, --@ If the client never reports a spawn within this many ms, checks start anyway
+        DeadHealth = 0, --@ Health at or below this counts as dead (read by the server itself)
+        RespawnMinDead = 10000, --@ The respawn jump is allowed only if the server saw the player dead for at least this many ms, so faking a death for a moment gives no free teleport
+        MaxClimbSpeed = 8.0, --@ Rising vertically on foot faster than this for several rounds counts as flying (0 = off)
+        --@ Teleports that are never flagged: xPlayer.setCoords, setDimension, every dimension move (teleport plus bucket change), admins
+        --@ For scripts that teleport players on the client inside the same dimension (events, elevators, entering houses), pick one:
+        --@   1) Call this on the server before the teleport  exports.raven_core:setAntiCheatExempt(playerId, 10000, 'movement')
+        --@   2) Add the destination here. Teleports into or out of these zones are never flagged
+        TeleportZones = {
+            -- { coords = vector3(-1266.0, -3013.0, -48.5), radius = 150.0 },
+        },
+        --@ Cheaters pulling people together: if MassCount or more players are teleported to one spot within MassRadius at the same time
+        --@ they are treated as victims, nobody is flagged, one combined log is written and the event 'esx:massTeleport' fires (0 = off)
+        MassCount = 5,
+        MassRadius = 40.0,
+    },
+
+    --@ Abnormal abilities that the game syncs to the server
+    Abilities = {
+        Enabled = true,
+        Strikes = 3,
+        SuperJump = true, --@ Super jump
+        NoClip = true, --@ Ped collision disabled continuously
+        NoClipStrikes = 5,
+        MaxWeaponDamage = 1.0, --@ Highest weapon damage modifier (adjust if your own scripts change it)
+        MaxMeleeDamage = 1.0, --@ Highest melee damage modifier (abnormally strong punches)
+        MinDefense = 1.0, --@ Lowest damage taken modifier (below this means taking abnormally little damage)
+    },
+
+    --@ Ped model must match the skin stored on the server (needs Config.Skin). Default | true @boolean
+    PedModel = true,
+
+    --@ Invisible: ped kept hidden
+    Invisible = { Enabled = true, Strikes = 5 },
+    --@ God mode: player kept invincible
+    GodMode = { Enabled = true, Strikes = 5 },
+    --@ Armour and health above the set values
+    Vitals = { Enabled = true, MaxArmour = 100, MaxHealth = 200 },
+
+    --@ Spawned weapons: the weapon in hand is not in the server loadout
+    Weapons = {
+        Enabled = true,
+        Strikes = 2,
+        Remove = false, --@ Take the weapon away on detection
+        --@ Weapons that other resources hand out without xPlayer.addWeapon
+        Whitelist = {
+            -- [`WEAPON_PETROLCAN`] = true,
+        },
+    },
+
+    --@ Game network events cheaters use against other players
+    Events = {
+        BlockGiveWeapon = true, --@ giveWeaponEvent / removeWeaponEvent / removeAllWeaponsEvent
+        BlockClearTasks = true, --@ clearPedTasksEvent with immediately (pulling people out of vehicles)
+        --@ Soft clearPedTasksEvent aimed at another player's ped (cancelling what they do), reason clearTasksPlayer
+        ClearTasks = {
+            Enabled = true,
+            Block = false, --@ Also cancel them (the immediately ones follow BlockClearTasks and stay reason clearTasks)
+        },
+        Explosions = {
+            Enabled = true,
+            MaxDamageScale = 1.0, --@ Highest damage scale allowed
+            BlockInvisible = true, --@ Block invisible explosions
+            Burst = 8, --@ Explosions allowed in a burst
+            Refill = 2000, --@ One explosion of quota back every this many ms
+            Blocked = {
+                -- [29] = true, -- explosion type number to block
+            },
+            --@ If filled, only the explosion types in this list are allowed (strictest, read the type numbers from the logs first)
+            Allowed = {
+                -- [7] = true,
+            },
+            MaxDistance = 400.0, --@ Block explosions further than this many meters from the sender (0 = off)
+            BlockForeignOwner = true, --@ Block explosions that claim another player's ped as owner (framing)
+            --@ Explosive punches or bullets: explosions on an unarmed player on foot, more than this many counts as cheating (0 = off)
+            --@ Explosion types whose owner is not checked, because the vehicle or tank owner's machine reports them instead of the shooter (cars, boats, planes, pumps, gas tanks and so on)
+            --@ Left out = the default set 6-17, 23, 26-31, 34, 37. If you set it, list every type you want exempt
+            -- ForeignOwnerExempt = { [7] = true, [8] = true },
+            UnarmedBurst = 2,
+            UnarmedRefill = 10000,
+            --@ Explosion types that need a weapon in the loadout first
+            RequireWeapon = {
+                -- [0] = { 'WEAPON_GRENADE' },
+            },
+        },
+
+        --@ Particles synced to other players (spamming particles until others freeze, or attaching them to other players)
+        Particles = {
+            Enabled = true,
+            Burst = 12, --@ Allowed in a burst
+            Refill = 400, --@ One of quota back every this many ms
+            MaxScale = 5.0, --@ Largest scale
+            MaxDistance = 150.0, --@ Block when further than this many meters from the sender (0 = off)
+            BlockOnOtherPlayers = true, --@ No particles attached to other players
+            --@ Effect or asset hashes to block / to allow (if Allowed is filled, only those are allowed)
+            Blocked = {
+                -- [`scr_rcbarry2`] = true,
+            },
+            Allowed = {},
+        },
+
+        --@ Fires synced to other players (fire deals damage)
+        Fires = {
+            Enabled = true,
+            Burst = 6,
+            Refill = 1500,
+            MaxDistance = 100.0,
+            BlockOnOtherPlayers = true, --@ No fires on other players
+        },
+
+        --@ Projectiles (rockets, thrown explosives)
+        Projectiles = {
+            Enabled = true,
+            Burst = 15,
+            Refill = 300,
+            CheckWeapon = false, --@ Require the weapon in the loadout (turn on once config/weapons.lua lists every weapon)
+        },
+
+        --@ Client-set damage above reality (one-punch kills)
+        Damage = {
+            Enabled = true,
+            MaxDamage = 1000, --@ Highest damage per hit allowed (0 = off)
+            MaxMeleeDamage = 200, --@ Highest unarmed damage per hit (0 = off)
+        },
+    },
+
+    --@ Melee hits, read from the game's damage events on the server
+    Melee = {
+        Enabled = true,
+        --@ Weapons counted as melee
+        Weapons = {
+            'WEAPON_UNARMED', 'WEAPON_KNUCKLE', 'WEAPON_KNIFE', 'WEAPON_DAGGER', 'WEAPON_SWITCHBLADE', 'WEAPON_MACHETE',
+            'WEAPON_HATCHET', 'WEAPON_STONE_HATCHET', 'WEAPON_BATTLEAXE', 'WEAPON_BAT', 'WEAPON_GOLFCLUB', 'WEAPON_CROWBAR',
+            'WEAPON_HAMMER', 'WEAPON_NIGHTSTICK', 'WEAPON_FLASHLIGHT', 'WEAPON_BOTTLE', 'WEAPON_POOLCUE', 'WEAPON_WRENCH',
+        },
+        --@ fastMelee: more than MaxHits melee hits within Window ms (a real fast combo lands about 4 in 2 seconds)
+        Rate = {
+            Enabled = true,
+            MaxHits = 5,
+            Window = 2000,
+            Block = false, --@ Cancel the hits over the limit
+        },
+        --@ meleeReach: hits from further than a punch can reach (big head, stretched hitbox)
+        --@ Allowed distance = MaxDistance + (attacker speed + target speed) * LagSeconds, hits from a vehicle are skipped
+        Reach = {
+            Enabled = true,
+            MaxDistance = 6.0,
+            LagSeconds = 0.25,
+            MountedExtra = 3.0, --@ Extra meters when the attacker sits on a vehicle or is attached, speed comes from what they ride
+            Strikes = 3, --@ Hits over the distance within Window ms before a flag
+            Window = 30000,
+            Block = false, --@ Cancel hits over the distance
+        },
+    },
+
+    --@ Net events no real resource uses. Cheat menus fire them looking for old money exploits, so whoever sends one is cheating
+    --@ A name is skipped when a resource with the name before ':' is installed. Never list an event a resource of yours handles
+    --@ A resource installed under another folder name (esx_vehicleshop-main) is not matched, remove its events here
+    --@ Other resources add more with exports.raven_core:addHoneypot('name:event')
+    Honeypot = {
+        Enabled = true,
+        Events = {
+            'esx_truckerjob:pay', 'esx_garbagejob:pay', 'esx_pizza:pay', 'esx_godirtyjob:pay', 'esx_banksecurity:pay',
+            'esx_gopostaljob:pay', 'esx_carthief:pay', 'esx_ranger:pay', 'esx_fueldelivery:pay', 'esx_dmvschool:pay',
+            'esx_slotmachine:sv:2', 'esx_vehicleshop:setVehicleOwned', 'esx_blanchisseur:washMoney', 'esx_moneywash:washMoney',
+        },
+    },
+
+    --@ Farm timing API (exports.raven_core:startFarm / claimFarm). The server starts the clock and refuses early or remote claims
+    Farm = {
+        Slack = 300, --@ ms a claim may come before the round ends (network jitter)
+        Radius = 5.0, --@ Default distance from the farm spot, meters
+        MaxWait = 60000, --@ A round left unclaimed this many ms after it ended runs out
+        OneAtATime = true, --@ Starting a round cancels the player's other rounds
+        --@ Which refusals raise a flag
+        Log = {
+            farmEarly = true, --@ Claimed before the round ended
+            farmFar = true, --@ Started or claimed away from the spot
+            farmUnstarted = true, --@ Claimed without a start
+        },
+    },
+
+    --@ Spawned vehicles / objects / peds
+    Entities = {
+        Enabled = true,
+        --@ Models that may never be created
+        BlockedModels = {
+            -- [`cargoplane`] = true,
+        },
+        --@ How many script entities one player may create in a burst
+        Burst = 20,
+        Refill = 1000,
+        --@ Lock client entity creation per routing bucket
+        --@ 'inactive' no lock | 'relaxed' clients may only create non-script entities (stops spawned cars and props) | 'strict' clients may create nothing
+        --@ Only turn on relaxed once every garage and shop creates vehicles on the server (ESX.OneSync.SpawnVehicle)
+        Lockdown = 'inactive',
+        LockdownBuckets = { 0 },
+
+        --@ Rules per type, applied to entities that a client script creates for everyone to see (CreatePed / CreateVehicle / CreateObject)
+        --@   Mode  'allow' allowed | 'authorize' needs server permission first | 'block' never allowed
+        --@   Legit scripts ask for permission on the server before telling the client to create:
+        --@       exports.raven_core:authorizeEntity(playerId, 'adder')          -- 1 vehicle within 15 seconds
+        --@       exports.raven_core:authorizeEntity(playerId, model, 3, 30000)  -- 3 entities within 30 seconds
+        --@   Authorized entities skip every rule below
+        --@   MaxPerPlayer  how many one player may have alive in the world
+        Peds = {
+            Mode = 'allow',
+            MaxPerPlayer = 10,
+            --@ Clients may not create peds with a player character model (used to pose as someone else). Default | true @boolean
+            BlockFreemode = true,
+        },
+        Vehicles = {
+            Mode = 'allow',
+            MaxPerPlayer = 6,
+            --@ Vehicle types clients may not create: automobile bike boat heli plane submarine trailer train
+            BlockedTypes = {
+                -- boat = true,
+                -- plane = true,
+                -- heli = true,
+            },
+        },
+        --@ Objects cannot be told apart from map props a player knocked loose into synced entities, so all of them are counted
+        --@ Keep entityLimit / entitySpam / entityUnauthorized on 'log' until you have seen real numbers on your server, and do not use 'authorize' for objects before testing
+        Objects = {
+            Mode = 'allow',
+            MaxPerPlayer = 60,
+        },
+    },
+
+    --@ Server convars the core sets at start (move them into server.cfg once tested)
+    Convars = {
+        sv_enableNetworkedPhoneExplosions = 'false', --@ Disable phone explosions (cheaters use them server-wide)
+        -- sv_enableNetworkedSounds = 'false', --@ Stop clients playing sounds for everyone (cheaters spam noise)
+        -- sv_enableNetworkedScriptEntityStates = 'false', --@ Stop clients freezing or hiding other players' entities
+        -- sv_filterRequestControl = 2, --@ Stop clients taking control of vehicles with a driver (punching cars away, pulling cars). 4 = never allow
+        -- sv_stateBagStrictMode = 'true', --@ Clients cannot write state bags of entities they do not own
+    },
+}

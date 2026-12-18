@@ -16,9 +16,9 @@ AddEventHandler("onResourceStart", function(name)
 end)
 
 local function flag(src, reason, detail)
-    if GetResourceState("es_extended") == "started" then
+    if GetResourceState("raven_core") == "started" then
         local ok = pcall(function()
-            exports.es_extended:flag(src, reason, detail)
+            exports.raven_core:flag(src, reason, detail)
         end)
         if ok then
             return

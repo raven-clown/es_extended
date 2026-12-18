@@ -107,11 +107,11 @@ local function load_cfx(rel)
     return assert(load(table.concat(lines, "\n"), "@" .. rel))()
 end
 
-local getInventory = load_cfx("es_extended/server/classes/player/functions/getInventory.lua")
+local getInventory = load_cfx("raven_core/server/classes/player/functions/getInventory.lua")
 
 ESX = { Items = catalog, GetConfig = function() return { { name = "money", label = "Cash" }, { name = "black_money", label = "Dirty money" } } end, DiscordLog = function() end }
 Core = {}
-pcall(load_module, "es_extended/shared/modules/catalog.lua")
+pcall(load_module, "raven_core/shared/modules/catalog.lua")
 
 print("")
 print("== login inventory payload (msgpack bytes, inventory field only) ==")
@@ -151,7 +151,7 @@ function CreateThread() end
 function AddEventHandler() end
 function Wait() end
 MySQL = { ready = function() end, query = { await = function() return {} end }, single = { await = function() return nil end }, update = { await = function() return 1 end } }
-exports = { es_extended = { getSharedObject = function() return ESX end, ledgerHolder = function() end, ledgerContext = function() end, itemAllowed = function() return true end } }
+exports = { raven_core = { getSharedObject = function() return ESX end, ledgerHolder = function() end, ledgerContext = function() end, itemAllowed = function() return true end } }
 ESX.GetWeaponLabel = function(name) return name end
 
 local sent = 0

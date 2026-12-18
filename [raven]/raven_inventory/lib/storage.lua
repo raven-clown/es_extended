@@ -1,4 +1,4 @@
-local ESX = exports.es_extended:getSharedObject()
+local ESX = exports.raven_core:getSharedObject()
 
 RavenStorage = {}
 
@@ -178,7 +178,7 @@ function RavenStorage.block(rules)
 end
 
 function RavenStorage.storable(kind, name, personal)
-    local ok, allowed = pcall(exports.es_extended.itemAllowed, exports.es_extended, kind == "weapon" and "weapon" or "item", name, "store", personal == true)
+    local ok, allowed = pcall(exports.raven_core.itemAllowed, exports.raven_core, kind == "weapon" and "weapon" or "item", name, "store", personal == true)
     return not ok or allowed ~= false
 end
 
@@ -592,7 +592,7 @@ local function held(data, kind, name)
 end
 
 function Store:ledger(id, kind, name, delta, after)
-    pcall(exports.es_extended.ledgerHolder, exports.es_extended, {
+    pcall(exports.raven_core.ledgerHolder, exports.raven_core, {
         holder = ("%s:%s"):format(self.tbl, id),
         origin = GetInvokingResource() or GetCurrentResourceName(),
         kind = kind,
@@ -728,7 +728,7 @@ local function move(self, xPlayer, id, act, kind, name, amount, rules, reason)
         return false
     end
     reason = reason or "Storage"
-    pcall(exports.es_extended.ledgerContext, exports.es_extended, { place = ("%s:%s"):format(self.tbl, id), reason = act })
+    pcall(exports.raven_core.ledgerContext, exports.raven_core, { place = ("%s:%s"):format(self.tbl, id), reason = act })
 
     if kind == "items" then
         if not ESX.Items[name] then
@@ -842,7 +842,7 @@ end
 
 function Store:move(xPlayer, id, ...)
     local ok, done, why, amount = pcall(move, self, xPlayer, id, ...)
-    pcall(exports.es_extended.ledgerContext, exports.es_extended, {})
+    pcall(exports.raven_core.ledgerContext, exports.raven_core, {})
     if not ok then
         self:changed(id)
         error(done, 0)

@@ -1,6 +1,6 @@
 # raven_trunk
 
-Vehicle trunks for this es_extended core, split out of the old raven_garage. The trunk opens inside [raven_inventory](../raven_inventory/README.md), next to the player's own items.
+Vehicle trunks for raven_core, split out of the old raven_garage. The trunk opens inside [raven_inventory](../raven_inventory/README.md), next to the player's own items.
 
 ## Features
 
@@ -16,8 +16,8 @@ Vehicle trunks for this es_extended core, split out of the old raven_garage. The
 
 ## Requirements
 
-- This core (`es_extended`)
-- [raven_inventory](../raven_inventory/README.md) 1.2.0 or newer
+- This core (`raven_core` 3.0.0 or newer)
+- [raven_inventory](../raven_inventory/README.md) 1.9.0 or newer
 - oxmysql
 - raven_garage is optional. Without it, owners are read from `owned_vehicles`
 

@@ -2,6 +2,11 @@
 
 All notable changes to raven_alljob. Versions follow [semantic versioning](https://semver.org).
 
+## [1.3.0] - 2026-12-18
+
+### Changed
+- Needs raven_core 3.0.0, the core's new name. It calls `exports.raven_core` and depends on raven_core
+
 ## [1.2.0] - 2026-12-14
 
 ### Added

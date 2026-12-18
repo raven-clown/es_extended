@@ -556,7 +556,7 @@ function activities.callback(slot, id)
     end
 
     slot.request = (slot.request or 0) + 1
-    Host.net(id, "esx:triggerServerCallback", rand() < 0.5 and "esx:getPlayerData" or "esx:skin:get", slot.request, "es_extended")
+    Host.net(id, "esx:triggerServerCallback", rand() < 0.5 and "esx:getPlayerData" or "esx:skin:get", slot.request, "raven_core")
     act("serverCallback")
 end
 
@@ -920,7 +920,7 @@ end
 function cheats.spam(slot, id)
     for _ = 1, 150 do
         Host.net(id, "esx:useItem", "bread")
-        Host.net(id, "esx:triggerServerCallback", "nope:callback", 1, "es_extended")
+        Host.net(id, "esx:triggerServerCallback", "nope:callback", 1, "raven_core")
         Host.net(id, "esx:updateWeaponAmmo", "WEAPON_PISTOL", 999999)
     end
 

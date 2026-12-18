@@ -1,4 +1,4 @@
-## es_extended server.cfg example
+## raven_core server.cfg example
 ## Copy this file to server.cfg next to your resources folder and fill in every value marked CHANGE.
 ## Never commit the filled in copy: it holds your license key, database password and webhooks.
 ## Lines starting with # are comments. `set` keeps a value on the server, `setr` also sends it to every
@@ -22,8 +22,8 @@ endpoint_add_udp "0.0.0.0:30120"
 
 ## The server list no longer reads its name, description, tags, language, banners or Discord link from
 ## this file. Set them for your key at https://portal.cfx.re, or the list shows "Missing server data".
-sv_hostname "My Server | es_extended"                                   # CHANGE
-sets sv_projectName "My Server"                                         # CHANGE, es_extended shows it in Discord presence
+sv_hostname "My Server | raven_core"                                    # CHANGE
+sets sv_projectName "My Server"                                         # CHANGE, raven_core shows it in Discord presence
 
 ## Uncomment to hide the server from the public list (private or test servers).
 # sv_master1 ""
@@ -48,7 +48,7 @@ set steam_webApiKey "CHANGE_ME"
 ## The core was load tested at 2,048.
 sv_maxclients 2048
 
-## OneSync Infinity. Required: es_extended refuses players when this is off or legacy.
+## OneSync Infinity. Required: raven_core refuses players when this is off or legacy.
 ## Current FXServer builds turn it on by default and ignore `set onesync` in this file (it is an internal
 ## convar now). If yours reports it off, start FXServer with `+set onesync on` on the command line, or
 ## choose OneSync in txAdmin's settings.
@@ -79,7 +79,7 @@ sv_scriptHookAllowed 0
 
 ########################################################################################################
 ## Network abuse
-## These are game level switches that stop common cheat menus before es_extended even sees them.
+## These are game level switches that stop common cheat menus before raven_core even sees them.
 ## The core can also set them from config/server/anticheat.lua (Config.AntiCheat.Convars). Once they
 ## are here, remove them from that list so there is one place to change them.
 ########################################################################################################
@@ -111,7 +111,7 @@ set sv_stateBagStrictMode true
 ## Not needed on current builds, leave it out:
 ##   onesync_workaround763185
 ## Do not call SetPlayerCullingRadius from scripts to "fix" desync. Cfx.re marks it as deprecated and
-## it breaks entity ownership. See docs/network-and-desync.md in es_extended.
+## it breaks entity ownership. See docs/network-and-desync.md in raven_core.
 
 ########################################################################################################
 ## Database (oxmysql)
@@ -129,7 +129,7 @@ set mysql_slow_query_warning 200
 set mysql_ui false
 
 ########################################################################################################
-## es_extended
+## raven_core
 ########################################################################################################
 
 ## Discord webhooks for the core's logs. Leave empty to turn a channel off.
@@ -155,7 +155,7 @@ set raven_logs_url ""                                                   # e.g. h
 
 ## 1 fires the server event esx:playerSaved with the whole xPlayer after every save. Packing xPlayer
 ## for every save costs time on a full server, so set 0 when no resource listens to it
-## (search your resources for "esx:playerSaved"). Needs an es_extended restart to change.
+## (search your resources for "esx:playerSaved"). Needs a raven_core restart to change.
 set esx_playerSavedEvent 1
 
 ## Everything else (language, identifier type, save interval, multicharacter, slots per player,
@@ -171,7 +171,7 @@ set esx_playerSavedEvent 1
 ########################################################################################################
 
 ## Group inheritance: superadmin has everything admin has, admin has everything user has.
-## es_extended keeps each player's ESX group in sync with these principals on login and on setGroup.
+## raven_core keeps each player's ESX group in sync with these principals on login and on setGroup.
 add_principal group.superadmin group.admin
 add_principal group.admin group.user
 
@@ -179,11 +179,11 @@ add_principal group.admin group.user
 add_ace group.admin command allow
 add_ace group.admin command.quit deny
 
-## es_extended runs these commands itself to register command permissions and to add or remove a
+## raven_core runs these commands itself to register command permissions and to add or remove a
 ## player's group principal. Without them /setgroup and admin commands do not work.
-add_ace resource.es_extended command.add_ace allow
-add_ace resource.es_extended command.add_principal allow
-add_ace resource.es_extended command.remove_principal allow
+add_ace resource.raven_core command.add_ace allow
+add_ace resource.raven_core command.add_principal allow
+add_ace resource.raven_core command.remove_principal allow
 
 ## Give yourself the group on first start (find your identifier with the `players` console command),
 ## then manage groups in game with /setgroup.
@@ -204,13 +204,17 @@ set raven_admin_discord_token ""
 ########################################################################################################
 
 ## Cfx.re defaults. chat ships with FXServer, spawnmanager comes from cfx-server-data.
-## Leave out mapmanager: es_extended stops it at start because it breaks the core.
+## Leave out mapmanager: raven_core stops it at start because it breaks the core.
 ## sessionmanager and hardcap are built into current FXServer builds and no longer exist as resources.
-ensure chat                 # es_extended sends command suggestions to it
-ensure spawnmanager         # es_extended turns its auto spawn off and spawns players itself
+ensure chat                 # raven_core sends command suggestions to it
+ensure spawnmanager         # raven_core turns its auto spawn off and spawns players itself
 
 ## Database first, then the core.
 ensure oxmysql
+ensure raven_core
+
+## es_extended from [compat] serves the @es_extended/ files that ESX scripts load, the esx_menu_*,
+## esx_notify and other ESX Legacy resources below included. Start it right after the core.
 ensure es_extended
 
 ## Screen capture for log screenshots and videos (screencapture, or screenshot-basic for pictures only),

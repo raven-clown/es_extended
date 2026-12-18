@@ -3,12 +3,12 @@ game "gta5"
 lua54 "yes"
 
 name "raven_inventory"
-description "Inventory UI, hotbar, player search and robbing for es_extended"
+description "Inventory UI, hotbar, player search and robbing for raven_core"
 author "raven-clown"
-version "1.8.0"
+version "1.9.0"
 
 dependencies {
-    "es_extended",
+    "raven_core",
 }
 
 shared_scripts {
