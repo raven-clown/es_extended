@@ -9,7 +9,7 @@ Config.NoClipKey = "HOME"
 --@ Staff roles. rank decides who can act on whom
 --@   a staff member can only act on people ranked below them, and only give roles below their own
 --@ all = true grants every permission
---@ group sets the es_extended group while the person holds the role. Only give it to roles you trust with the core's
+--@ group sets the raven_core group while the person holds the role. Only give it to roles you trust with the core's
 --@   own admin commands (/setgroup, /giveitem and so on), which do not check ranks
 --@ Permissions
 --@   panel            open the panel, search and view players
@@ -93,7 +93,7 @@ Config.Roles = {
 Config.OwnerAce = "raven_admin.owner"
 Config.OwnerRole = "owner"
 
---@ es_extended groups that only staff may hold. A player who holds one of these without a role that gives it is
+--@ raven_core groups that only staff may hold. A player who holds one of these without a role that gives it is
 --@ set back to "user" when they load, so a group given by hand or with /setgroup cannot outlive the staff list.
 --@ Set it to {} to manage groups yourself
 Config.StaffGroups = { "admin", "superadmin" }
@@ -138,7 +138,7 @@ Config.Restarts = {
     By = "Server",
 }
 
---@ Live anticheat feed from es_extended flags. Repeats of one flag by one player inside Window seconds fold into one row
+--@ Live anticheat feed from raven_core flags. Repeats of one flag by one player inside Window seconds fold into one row
 Config.Feed = {
     Keep = 200,
     Window = 60,
@@ -209,7 +209,7 @@ end
 --@ Without a Steam key the panel reads the public Steam profile. Without a Discord token Discord pictures are skipped
 Config.Avatars = { Days = 3 }
 
---@ Letters at the start of plates on vehicles staff spawn, 3 or 4 of A-Z. es_extended's generatePlate adds
+--@ Letters at the start of plates on vehicles staff spawn, 3 or 4 of A-Z. raven_core's generatePlate adds
 --@ the digits (STF 123 or STF 1234), so every spawn gets a plate nothing else uses and the raven_keys key opens
 --@ only that vehicle. Any other value gives random letters
 Config.VehiclePlate = "STF"

@@ -1,6 +1,6 @@
 # raven_inventory
 
-Inventory UI, hotbar and player search for this es_extended core. The UI is Svelte, built with Vite.
+Inventory UI, hotbar and player search for raven_core. The UI is Svelte, built with Vite.
 
 It is a UI layer. Every give, drop and use goes through the core's own server events (`esx:giveInventoryItem`, `esx:removeInventoryItem`, `esx:useItem`), so the core's distance checks, rate limits and canCarry checks apply. The only server code here is player search.
 
@@ -24,16 +24,16 @@ It is a UI layer. Every give, drop and use goes through the core's own server ev
 
 ## Requirements
 
-- This core (`es_extended`) with `Config.CustomInventory = false` in `config/inventory.lua` (the default)
+- This core (`raven_core` 3.0.0 or newer) with `Config.CustomInventory = false` in `config/inventory.lua` (the default)
 - The ESX Legacy UI resources the core already needs (`esx_notify` for notifications)
 
 ## Install
 
-1. Copy `raven_inventory` into your resources, next to `es_extended`.
+1. Copy `raven_inventory` into your resources, next to `raven_core`.
 2. Add it to `server.cfg` after the core:
 
    ```
-   ensure es_extended
+   ensure raven_core
    ensure raven_inventory
    ```
 

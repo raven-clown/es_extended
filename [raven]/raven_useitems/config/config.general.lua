@@ -21,10 +21,10 @@ Config.Slack = 1.5
 --@ Most downed players one revive_near use may reach. The client names them, the server checks each
 Config.ReviveMax = 8
 
---@ Ammo cap when an ammo item sets no max, keep it equal to Config.MaxAmmo in es_extended
+--@ Ammo cap when an ammo item sets no max, keep it equal to Config.MaxAmmo in raven_core
 Config.MaxAmmo = 9999
 
---@ Health at or below which a player counts as down, as Config.AntiCheat.Movement.DeadHealth in es_extended.
+--@ Health at or below which a player counts as down, as Config.AntiCheat.Movement.DeadHealth in raven_core.
 --@ Raise it if your ambulance script keeps downed players alive at low health
 Config.DeadHealth = 0
 

@@ -1,4 +1,4 @@
-local ESX = exports.es_extended:getSharedObject()
+local ESX = exports.raven_core:getSharedObject()
 
 Vehicles = { busy = {} }
 Spawned = {}
@@ -691,7 +691,7 @@ end)
 exports("newPlate", function(letters)
     for _ = 1, 5 do
         local ok, plate = pcall(function()
-            return exports.es_extended:generatePlate(letters)
+            return exports.raven_core:generatePlate(letters)
         end)
         if not ok or type(plate) ~= "string" then
             return nil

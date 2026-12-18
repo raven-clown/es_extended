@@ -1,4 +1,4 @@
-local ESX = exports.es_extended:getSharedObject()
+local ESX = exports.raven_core:getSharedObject()
 local Rules = FashionRules
 local L = Config.Locale
 
@@ -19,7 +19,7 @@ local function notify(playerId, text, kind)
 end
 
 local function call(playerId, method, ...)
-    local ok, result = pcall(exports.es_extended.RunStaticPlayerMethod, exports.es_extended, playerId, method, ...)
+    local ok, result = pcall(exports.raven_core.RunStaticPlayerMethod, exports.raven_core, playerId, method, ...)
     if ok then
         return result
     end
@@ -66,7 +66,7 @@ local function same(a, b)
 end
 
 local function flag(playerId, detail)
-    pcall(exports.es_extended.flag, exports.es_extended, playerId, "statebag", detail)
+    pcall(exports.raven_core.flag, exports.raven_core, playerId, "statebag", detail)
 end
 
 local function publish(playerId, entry)
@@ -355,7 +355,7 @@ end
 AddEventHandler("esx:ready", checkNames)
 
 local coreOk, coreReady = pcall(function()
-    return exports.es_extended:isReady()
+    return exports.raven_core:isReady()
 end)
 if coreOk and coreReady then
     checkNames()

@@ -1,4 +1,4 @@
-local ESX = exports.es_extended:getSharedObject()
+local ESX = exports.raven_core:getSharedObject()
 local Rights = KeyRights
 local L = Config.Locale
 local BAG <const> = "raven_lock"

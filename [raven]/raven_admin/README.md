@@ -1,6 +1,6 @@
 # raven_admin
 
-Staff panel for es_extended. Opens with F10 or `/admin`. The server checks every action. The panel only sends requests.
+Staff panel for raven_core. Opens with F10 or `/admin`. The server checks every action. The panel only sends requests.
 
 The panel uses the same look as raven_inventory and raven_garage: glass panels, item pictures and themed controls. It has five tabs:
 
@@ -50,7 +50,7 @@ The panel uses the same look as raven_inventory and raven_garage: glass panels, 
 - Duty clock: staff switch on and off duty in the panel header. Staff managers see the time each staff member spent on duty over the last day, week or month
 - Audit: every staff action from raven_logs in one list, searchable by text and by staff or player, with the details of each action
 - Scheduled restarts at fixed times from config, or planned from the panel in minutes. Players get warnings at the times in `Config.Restarts.Warn`, everyone is saved, then the server shuts down for your restarter to bring it back. A planned restart can be cancelled
-- Live anticheat feed: flags from es_extended appear in the Flags tab as they happen, with repeats of the same flag folded into one row. From each row, open the profile, watch, warn, kick or ban, or mark it handled for the other staff
+- Live anticheat feed: flags from raven_core appear in the Flags tab as they happen, with repeats of the same flag folded into one row. From each row, open the profile, watch, warn, kick or ban, or mark it handled for the other staff
 - Saved screenshots: earlier screenshots of a player, kept by raven_logs, can be opened again from the profile
 - Cart giving:
   - items, weapons with ammo, money and vehicles in one go, up to 25 lines
@@ -61,7 +61,7 @@ The panel uses the same look as raven_inventory and raven_garage: glass panels, 
   - a reason is required and written to the logs
   - hold to confirm. Giving to everyone or a large amount takes a longer hold and shows a warning
 - Group actions on picked players, everyone within a radius (with a live list of who is in range) or everyone online: bring in a ring around you, send back, heal, revive, freeze, unfreeze, move to a dimension. Players at or above your rank are skipped, except for heal and revive
-- Self tools: noclip (with its own key, HOME by default), god mode, invisible, super jump, fast run, fast swim, endless stamina, names over heads. Active tools show at the top right of the screen. The anticheat in es_extended is told about each tool, so staff are not flagged
+- Self tools: noclip (with its own key, HOME by default), god mode, invisible, super jump, fast run, fast swim, endless stamina, names over heads. Active tools show at the top right of the screen. The anticheat in raven_core is told about each tool, so staff are not flagged
 - Teleport to the map marker, copy coordinates as `vector4`
 - Vehicles: spawn by model name, repair, max tune, clean, delete
 - Announcements shown at the top of every screen
@@ -75,14 +75,14 @@ The panel uses the same look as raven_inventory and raven_garage: glass panels, 
 
 ## Requirements
 
-- es_extended 2.10.0 or newer (staff vehicle plates come from its `generatePlate` export)
+- raven_core 3.0.0 or newer (staff vehicle plates come from its `generatePlate` export)
 - oxmysql
 - raven_logs (optional): logs and screenshots. Without it the panel works and actions are printed to the console
 - raven_inventory (optional): item pictures. Without it items show a plain icon
 
 ## Install
 
-1. Put `raven_admin` in your resources and start it after es_extended and raven_logs:
+1. Put `raven_admin` in your resources and start it after raven_core and raven_logs:
 
    ```
    ensure raven_logs
@@ -116,7 +116,7 @@ Tables are created on start.
 
 ## Upgrading from an older admin setup
 
-`Config.StaffGroups` lists the es_extended groups only staff may hold (`admin` and `superadmin` by default). A player who holds one of these groups without a role that gives it is set back to `user` when they load. Before you start raven_admin, give every current admin a role in the panel, or set `Config.StaffGroups = {}` and manage groups yourself.
+`Config.StaffGroups` lists the raven_core groups only staff may hold (`admin` and `superadmin` by default). A player who holds one of these groups without a role that gives it is set back to `user` when they load. Before you start raven_admin, give every current admin a role in the panel, or set `Config.StaffGroups = {}` and manage groups yourself.
 
 ## Configuration
 
@@ -126,7 +126,7 @@ Tables are created on start.
 | --- | --- | --- |
 | `Command`, `Key` | `admin`, `F10` | Command and default key |
 | `NoClipKey` | `HOME` | Key for noclip. `""` leaves it unbound |
-| `Roles` | owner, head, admin, mod, helper | Rank, permissions and optional es_extended group per role |
+| `Roles` | owner, head, admin, mod, helper | Rank, permissions and optional raven_core group per role |
 | `OwnerAce` | `raven_admin.owner` | ACE that makes someone owner without a database row |
 | `StaffGroups` | admin, superadmin | Groups that only staff may hold |
 | `Bans.TokenMatch` | 2 | Hardware IDs that must match one ban to block the machine |
@@ -144,7 +144,7 @@ Tables are created on start.
 | `Revive` | esx_ambulancejob if running | How a revive is done. Return true when you handled it |
 | `ItemImages` | raven_inventory's folder | Where item and weapon pictures come from. The convar `raven_item_images` overrides it with a `nui://` or `https://` path |
 | `Avatars.Days` | 3 | Days before a profile picture is fetched again |
-| `VehiclePlate` | `STF` | 3 or 4 letters at the start of plates on vehicles staff spawn. es_extended's `generatePlate` adds the digits (`STF 123`, `STF 1234`), so each spawn gets a plate nothing else uses |
+| `VehiclePlate` | `STF` | 3 or 4 letters at the start of plates on vehicles staff spawn. raven_core's `generatePlate` adds the digits (`STF 123`, `STF 1234`), so each spawn gets a plate nothing else uses |
 | `GiveGarage` | `main` for every type | raven_garage garage per vehicle type for given vehicles and returned ones with no last garage |
 | `AnnounceSeconds` | 10 | Seconds an announcement stays on screen |
 | `Limits.SweepRadius` | 300 | Widest radius in metres for clearing abandoned vehicles |
@@ -195,7 +195,7 @@ Tables are created on start.
 
 Group actions use the permission of the single action. Doing them to everyone online also needs `everyone`.
 
-Money, job, items, weapons and the saved spot work on characters that are not in game as well, with `players.offline` and the permission of the action. While the change is written, es_extended holds the character (`holdCharacter`), so a login at that moment waits until the save is done and never loads old data over it. If the hold runs out before the write, nothing is written and the panel says the character is busy. A player who is leaving the server is treated the same way until their last save is done. Offline edits keep the same caps as the game: item counts and ammo (`Config.MaxAmmo`) never go past them, and taking money away never raises a balance or clears a debt.
+Money, job, items, weapons and the saved spot work on characters that are not in game as well, with `players.offline` and the permission of the action. While the change is written, raven_core holds the character (`holdCharacter`), so a login at that moment waits until the save is done and never loads old data over it. If the hold runs out before the write, nothing is written and the panel says the character is busy. A player who is leaving the server is treated the same way until their last save is done. Offline edits keep the same caps as the game: item counts and ammo (`Config.MaxAmmo`) never go past them, and taking money away never raises a balance or clears a debt.
 
 ## How a ban matches
 

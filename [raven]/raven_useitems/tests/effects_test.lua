@@ -39,7 +39,7 @@ function GetPedInVehicleSeat(e) return world.driver[e] or 0 end
 function NetworkGetEntityOwner() return 2 end
 function TriggerClientEvent(name, target, ...) world.sent[#world.sent + 1] = { name, target, ... } end
 function SetPedArmour(ped, v) world.sent[#world.sent + 1] = { "armour", ped, v } end
-exports = { es_extended = { meetsRequirement = function() return world.jobOk end } }
+exports = { raven_core = { meetsRequirement = function() return world.jobOk end } }
 
 load_module("raven_useitems/server/session.lua")
 local Effects = load_module("raven_useitems/server/effects.lua")

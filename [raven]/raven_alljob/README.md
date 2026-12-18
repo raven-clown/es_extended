@@ -1,6 +1,6 @@
 # raven_alljob
 
-Gathering jobs for this es_extended core. Walk up to a spot, press E, gather it by hand. Every job has levels that make you faster and luckier, jobs open with a VIP card and with levels in other jobs, and what you gather can go straight into the trunk of your own car parked nearby. It replaces `r5x_alljob`.
+Gathering jobs for raven_core. Walk up to a spot, press E, gather it by hand. Every job has levels that make you faster and luckier, jobs open with a VIP card and with levels in other jobs, and what you gather can go straight into the trunk of your own car parked nearby. It replaces `r5x_alljob`.
 
 ## Features
 
@@ -17,7 +17,7 @@ Gathering jobs for this es_extended core. Walk up to a spot, press E, gather it 
 
 ## Requirements
 
-- This core (`es_extended`), oxmysql
+- raven_core 3.0.0 or newer, oxmysql
 - [raven_trunk](../raven_trunk/README.md) 1.1.0 or newer for trunk delivery (optional)
 - [raven_garage](../raven_garage/README.md) to know who owns a plate (optional, `owned_vehicles` is read without it)
 - [raven_logs](../raven_logs/README.md) (optional)

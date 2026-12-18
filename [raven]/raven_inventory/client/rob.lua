@@ -1,4 +1,4 @@
-local ESX = exports.es_extended:getSharedObject()
+local ESX = exports.raven_core:getSharedObject()
 
 local GAME <const> = Config.Locale.GAME
 local Rob = Config.Rob or { enabled = false }

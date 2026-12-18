@@ -2,6 +2,11 @@
 
 All notable changes to raven_expire. Versions follow [semantic versioning](https://semver.org).
 
+## [1.1.0] - 2026-12-18
+
+### Changed
+- Needs raven_core 3.0.0, the core's new name. It calls `exports.raven_core` and depends on raven_core, so the item rules it sets stay owned by raven_expire
+
 ## [1.0.3] - 2026-12-13
 
 ### Fixed

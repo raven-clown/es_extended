@@ -79,7 +79,7 @@ local HOLD_ERRORS <const> = { online = "held", loading = "held", busy = "held", 
 
 function Chars.offline(identifier, fn)
     local ok, token = pcall(function()
-        return exports.es_extended:holdCharacter(identifier, HOLD_MS)
+        return exports.raven_core:holdCharacter(identifier, HOLD_MS)
     end)
     if not ok or token == nil or token == true then
         return nil, "core"
@@ -89,13 +89,13 @@ function Chars.offline(identifier, fn)
     end
     local function renew()
         local fine, still = pcall(function()
-            return exports.es_extended:renewCharacter(identifier, token, WRITE_MS)
+            return exports.raven_core:renewCharacter(identifier, token, WRITE_MS)
         end)
         return fine and still == true
     end
     local done, a, b = pcall(fn, renew)
     pcall(function()
-        exports.es_extended:releaseCharacter(identifier, token)
+        exports.raven_core:releaseCharacter(identifier, token)
     end)
     if not done then
         print(("^1[raven_admin] offline edit of %s failed: %s^7"):format(identifier, tostring(a)))
@@ -137,7 +137,7 @@ end
 function Chars.ledger(identifier, rows, reason)
     for _, r in ipairs(rows) do
         pcall(function()
-            exports.es_extended:ledgerHolder({ holder = identifier, kind = r.kind, name = r.name, delta = r.delta, after = r.after, reason = reason })
+            exports.raven_core:ledgerHolder({ holder = identifier, kind = r.kind, name = r.name, delta = r.delta, after = r.after, reason = reason })
         end)
     end
 end

@@ -2,6 +2,11 @@
 
 All notable changes to raven_garage. Versions follow [semantic versioning](https://semver.org).
 
+## [2.9.0] - 2026-12-18
+
+### Changed
+- Needs raven_core 3.0.0, the core's new name. It calls `exports.raven_core` for the shared object, plates and item guards, and depends on raven_core
+
 ## [2.8.1] - 2026-12-16
 
 ### Fixed

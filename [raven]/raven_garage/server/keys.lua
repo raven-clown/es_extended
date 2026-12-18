@@ -1,4 +1,4 @@
-local ESX = exports.es_extended:getSharedObject()
+local ESX = exports.raven_core:getSharedObject()
 local L = Config.Locale
 local Rules = RentRules
 local busy = Vehicles.busy

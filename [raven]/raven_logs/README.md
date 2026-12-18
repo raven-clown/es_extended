@@ -20,28 +20,28 @@ One place for every log on the server. Logs are written to SQL first, so none ar
 - Screenshots through [screencapture](https://github.com/itschip/screencapture) (webp) or screenshot-basic, taken by the server, saved in `media/` and removed with their log
 - Video clips through screencapture for the categories that set `video`, linked in a second Discord message
 - Repeated events from one player are folded into one Discord line with a count (`coalesce`), and a flood limit protects Discord from one player. Every folded log is still stored in SQL
-- Item history. es_extended records every item, money and weapon change: who, how much, what they hold after, which resource, which net event and which player sent it, the file and line inside es_extended, a reason and a place such as `trunk:ABC 123`. A give between two players is linked as one hand-over
+- Item history. raven_core records every item, money and weapon change: who, how much, what they hold after, which resource, which net event and which player sent it, the file and line inside raven_core, a reason and a place such as `trunk:ABC 123`. A give between two players is linked as one hand-over
 - Item trace. Pick any change on the page and press Trace: it walks back to where the item first appeared (made by a script, bought, mined) and forward to where it went (handed over, put in a trunk and taken out by someone else, used or sold), as one chain
 - Network. Press Network on a record, or on a player or place, to see every flow around it as a web: who split a stack to whom, which trunk or vault many people fed or emptied, which script made it and which took it out. Money shows cash, bank and black money as separate wallets of one person, with deposits and withdrawals between them, and a shared vault or society account as one place many players touch. Thicker lines carry more, a dot marks where Expand reaches further, and any line opens its records
 - Vehicle history. raven_garage gives every car a lasting id, so its story holds even when the plate, the model or the name changes, or when a plate is used again by another car. The story shows where the car came from (a shop, a gacha box or any script that tags it), every owner and renter in order with what was paid, the rental terms (hours, end time, owner fee and the garage it returns to), plate, model and name changes, impounds, releases and pound sends, refused stores, expiry changes, the expiry itself with what happened to the trunk, and when it was removed. A model changed outside the garage, a store refused because the car was a different model or a copy, a car spawned as a different model than the saved one, and a car that failed raven_garage's drive check (a copy, a different model, or driven while parked, in the pound or expired) are flagged, and other cars that carried the same plate are listed. Garage take-outs and stores (who, which garage, fuel, engine, body and position) are kept in their own table for `Config.Vehicles.MoveKeepDays` and shown on the story with a toggle
 - Deaths are checked on the server: killer, weapon and distance
 - Joins and leaves, txAdmin warns, bans, kicks, revokes and announcements
-- Tamper guard: a client that stops raven_logs or the capture resource is flagged through the es_extended anti-cheat (`logsStopped`, `captureStopped`, `captureBlocked`)
+- Tamper guard: a client that stops raven_logs or the capture resource is flagged through the raven_core anti-cheat (`logsStopped`, `captureStopped`, `captureBlocked`)
 - Search page at `http://<server>:30120/raven_logs/` behind a key: text, category, player (server id, license, Steam, Discord, character name), event, Discord status and time range, live updates, screenshots and clips inline. The Items view searches by item, player, kind, script, place and time. The Vehicles view searches by plate, owner or renter, model (name or hash), car name and time
 
 ## Requirements
 
 - oxmysql
-- es_extended 2.5.0 or newer for the anti-cheat flags and core log forwarding (optional, raven_logs runs without it)
+- raven_core 3.0.0 or newer for the anti-cheat flags and core log forwarding (optional, raven_logs runs without it)
 - screencapture for webp screenshots, video and the hidden capture test, or screenshot-basic for screenshots only (optional)
 
 ## Install
 
-1. Add it to `server.cfg` after oxmysql, es_extended and the capture resource:
+1. Add it to `server.cfg` after oxmysql, raven_core and the capture resource:
 
    ```
    ensure oxmysql
-   ensure es_extended
+   ensure raven_core
    ensure screencapture
    ensure raven_logs
    ```
@@ -100,7 +100,7 @@ local snapshot = exports.raven_logs:snapshot(source)
 
 `actor` and `target` take a server id, a license, an identifier or a table. A log returns its id, or nil when it was folded.
 
-es_extended's `ESX.DiscordLog` and `ESX.DiscordLogFields` forward to raven_logs on their own, so existing callers need no change.
+raven_core's `ESX.DiscordLog` and `ESX.DiscordLogFields` forward to raven_logs on their own, so existing callers need no change.
 
 ```lua
 local rows = exports.raven_logs:searchItems({ item = "diamond", player = "license:...", limit = 50 })
@@ -113,7 +113,7 @@ local web = exports.raven_logs:itemGraph({ player = "license:...", asset = "mone
 To make items that pass through your own storage traceable, tag the change right before you make it:
 
 ```lua
-exports.es_extended:ledgerContext({ place = ("stash:%s"):format(stashId), reason = "store" })
+exports.raven_core:ledgerContext({ place = ("stash:%s"):format(stashId), reason = "store" })
 xPlayer.removeInventoryItem("diamond", 5)
 ```
 
@@ -122,7 +122,7 @@ A trace follows a hand-over by its link, a storage by its `place` (the last item
 Storage that is not a player can write its own rows with `ledgerHolder`, so a trunk or society account shows what it holds and which script filled it. raven_inventory does this for every trunk, vault and stash:
 
 ```lua
-exports.es_extended:ledgerHolder({ holder = "society:police", kind = "account", name = "money", delta = 5000, after = 125000, reason = "fine" })
+exports.raven_core:ledgerHolder({ holder = "society:police", kind = "account", name = "money", delta = 5000, after = 125000, reason = "fine" })
 ```
 
 Vehicle history comes from raven_garage through `vehicles(rows)`. To read it:

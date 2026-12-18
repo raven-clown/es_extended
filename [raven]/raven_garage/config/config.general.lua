@@ -114,7 +114,7 @@ Config.Transfer = {
     cooldown = 60,
 }
 
---@ Log garage actions to the es_extended Discord log under this name (see Config.DiscordLogs in the core)
+--@ Log garage actions to the raven_core Discord log under this name (see Config.DiscordLogs in the core)
 Config.LogName = "Garage"
 
 --@ Send each vehicle's story to raven_logs: where it came from, owners, renters, plate, model and name changes, impounds and removal

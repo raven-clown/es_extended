@@ -2,6 +2,11 @@
 
 All notable changes to raven_vault. Versions follow [semantic versioning](https://semver.org).
 
+## [2.4.0] - 2026-12-18
+
+### Changed
+- Needs raven_core 3.0.0, the core's new name, and raven_inventory 1.9.0, whose shared storage library calls the core by that name. The core export and the manifest dependency now use `raven_core`
+
 ## [2.3.1] - 2026-12-13
 
 ### Fixed

@@ -1,4 +1,4 @@
-local ESX = exports.es_extended:getSharedObject()
+local ESX = exports.raven_core:getSharedObject()
 local L = Config.Locale
 local Ledger = ExpireLedger
 
@@ -34,13 +34,13 @@ end
 
 local function applyRules()
     pcall(function()
-        exports.es_extended:clearItemRules()
+        exports.raven_core:clearItemRules()
     end)
     for name, cfg in pairs(items) do
-        exports.es_extended:setItemRules("item", name, { give = false, drop = false, store = cfg.vault and "personal" or "none" })
+        exports.raven_core:setItemRules("item", name, { give = false, drop = false, store = cfg.vault and "personal" or "none" })
     end
     for name in pairs(weapons) do
-        exports.es_extended:setItemRules("weapon", name, { give = false, drop = false, store = "none" })
+        exports.raven_core:setItemRules("weapon", name, { give = false, drop = false, store = "none" })
     end
 end
 
@@ -53,7 +53,7 @@ local function checkNames()
     end
     for name in pairs(weapons) do
         if not ESX.GetWeapon(name) then
-            print(("^3[raven_expire] weapon %s is not in Config.Weapons of es_extended^7"):format(name))
+            print(("^3[raven_expire] weapon %s is not in Config.Weapons of raven_core^7"):format(name))
         end
     end
 end
@@ -499,7 +499,7 @@ applyRules()
 AddEventHandler("esx:ready", checkNames)
 
 local coreOk, coreReady = pcall(function()
-    return exports.es_extended:isReady()
+    return exports.raven_core:isReady()
 end)
 if coreOk and coreReady then
     checkNames()

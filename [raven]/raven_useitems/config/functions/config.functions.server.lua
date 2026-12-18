@@ -16,10 +16,10 @@ Config.Hooks.Revive = function(playerId, by)
 end
 
 --@ True when the player may not use items right now, for example with hands up or while being robbed.
---@ The default asks es_extended's item guards. A stopped core or an error never blocks
+--@ The default asks raven_core's item guards. A stopped core or an error never blocks
 Config.Hooks.ItemGuarded = function(playerId)
     local ok, guarded = pcall(function()
-        return exports.es_extended:isItemGuarded(playerId)
+        return exports.raven_core:isItemGuarded(playerId)
     end)
     return ok and guarded == true
 end

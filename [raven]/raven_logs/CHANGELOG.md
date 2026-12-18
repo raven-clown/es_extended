@@ -2,6 +2,11 @@
 
 All notable changes to raven_logs. Versions follow [semantic versioning](https://semver.org).
 
+## [1.1.0] - 2026-12-18
+
+### Changed
+- Needs raven_core 3.0.0, the core's new name, for anti-cheat flags and player lookups. The guard and the player lookup check that `raven_core` is started and call it directly. The README shows `exports.raven_core` for `ledgerContext` and `ledgerHolder`, which the `es_extended` compat resource does not forward
+
 ## [1.0.3] - 2026-12-14
 
 ### Added

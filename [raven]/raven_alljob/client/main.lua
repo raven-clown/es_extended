@@ -1,4 +1,4 @@
-local ESX = exports.es_extended:getSharedObject()
+local ESX = exports.raven_core:getSharedObject()
 local Logic, Points = AllJobLogic, AllJobPoints
 local L = Config.Locale
 
@@ -445,7 +445,7 @@ CreateThread(function()
         Wait(1000)
         if session and session.data.perks and session.data.perks.move > 1.0 then
             local read, values = pcall(function()
-                return exports.es_extended:getStatuses()
+                return exports.raven_core:getStatuses()
             end)
             statusSpeed = read and Logic.statusSpeed(list, values) or nil
         else

@@ -1,4 +1,4 @@
-local ESX = exports.es_extended:getSharedObject()
+local ESX = exports.raven_core:getSharedObject()
 local Catalog, Period, Usage, Trade = EconomyCatalog, EconomyPeriod, EconomyUsage, EconomyTrade
 local L = Config.Locale
 
@@ -174,7 +174,7 @@ local function requirement(src, req)
     if not req then
         return true
     end
-    local ok, allowed, why = pcall(exports.es_extended.meetsRequirement, exports.es_extended, src, req)
+    local ok, allowed, why = pcall(exports.raven_core.meetsRequirement, exports.raven_core, src, req)
     if not ok then
         return false, "failed"
     end
@@ -430,9 +430,9 @@ local function trade(src, cb, shopId, pointIndex, offerId, times)
         return deny("failed")
     end
 
-    pcall(exports.es_extended.ledgerContext, exports.es_extended, { place = "economy:" .. shop.id, reason = offer.id })
+    pcall(exports.raven_core.ledgerContext, exports.raven_core, { place = "economy:" .. shop.id, reason = offer.id })
     local ok, reason, name, broken = Trade.run(xPlayer, give, get, ESX.Items, ("Economy %s/%s"):format(shop.id, offer.id))
-    pcall(exports.es_extended.ledgerContext, exports.es_extended, {})
+    pcall(exports.raven_core.ledgerContext, exports.raven_core, {})
 
     if broken and #broken > 0 then
         print(("^1[raven_economy] refund incomplete for %s (%s) at %s/%s: %s^7"):format(xPlayer.getName(), xPlayer.identifier, shop.id, offer.id, json.encode(broken)))
@@ -521,7 +521,7 @@ MySQL.ready(function()
     MySQL.query.await(("DELETE FROM `%s` WHERE period <> 'n' AND updated < NOW() - INTERVAL 14 DAY"):format(TABLE))
     global = Usage.fromRows(MySQL.query.await(("SELECT scope, period, used FROM `%s` WHERE owner = '*'"):format(TABLE)))
     if not loadItems(60000) then
-        print("^1[raven_economy] item list from es_extended is still empty after 60s, shops stay closed until it loads^7")
+        print("^1[raven_economy] item list from raven_core is still empty after 60s, shops stay closed until it loads^7")
         loadItems()
     end
     checkItems()

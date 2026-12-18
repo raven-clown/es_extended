@@ -1,4 +1,4 @@
-local ESX = exports.es_extended:getSharedObject()
+local ESX = exports.raven_core:getSharedObject()
 
 Inv = {
     open = false,
@@ -21,7 +21,7 @@ end
 local dead = ESX.IsPlayerLoaded() and playerData().dead == true
 
 AddEventHandler("esx:setPlayerData", function(key, val)
-    if key == "dead" and GetInvokingResource() == "es_extended" then
+    if key == "dead" and GetInvokingResource() == "raven_core" then
         dead = val == true
     end
 end)
@@ -159,7 +159,7 @@ local catalog, catalogVersion = nil, nil
 
 local function refreshCatalog()
     if catalogVersion ~= GlobalState["esx:items"] then
-        local ok, fresh, version = pcall(exports.es_extended.GetItemCatalog, exports.es_extended, catalogVersion)
+        local ok, fresh, version = pcall(exports.raven_core.GetItemCatalog, exports.raven_core, catalogVersion)
         if ok and fresh then
             catalog, catalogVersion = fresh, version
         end

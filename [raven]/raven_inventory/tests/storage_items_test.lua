@@ -21,7 +21,7 @@ ESX = {
     GetWeaponLabel = function(n) return n end,
     GetConfig = function() return {} end,
 }
-exports = { es_extended = { getSharedObject = function() return ESX end } }
+exports = { raven_core = { getSharedObject = function() return ESX end } }
 
 load_module("raven_inventory/lib/storage.lua")
 local store = RavenStorage.new({ table = "t_items", key = "id" })

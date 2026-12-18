@@ -2,6 +2,11 @@
 
 All notable changes to raven_economy. Versions follow [semantic versioning](https://semver.org).
 
+## [1.1.0] - 2026-12-18
+
+### Changed
+- Needs raven_core 3.0.0, the core's new name. It calls `exports.raven_core` and depends on raven_core, so the ledger keeps the shop as the place of each trade
+
 ## [1.0.2] - 2026-12-15
 
 ### Fixed

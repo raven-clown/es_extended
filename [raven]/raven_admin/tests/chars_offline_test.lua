@@ -6,11 +6,11 @@ Wait = function(ms) now = now + ms end
 Core = { playersByIdentifier = {} }
 local hold = {}
 exports = function(name, fn) hold[name] = fn end
-load_module("es_extended/server/modules/charhold.lua")
+load_module("raven_core/server/modules/charhold.lua")
 
 local released = {}
 exports = {
-    es_extended = {
+    raven_core = {
         holdCharacter = function(_, id, ms) return hold.holdCharacter(id, ms) end,
         renewCharacter = function(_, id, token, ms) return hold.renewCharacter(id, token, ms) end,
         releaseCharacter = function(_, id, token)

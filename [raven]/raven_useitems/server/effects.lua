@@ -172,7 +172,7 @@ function Effects.check(xPlayer, src, name, def, target, from)
         return "in_vehicle"
     end
     if def.require then
-        local ok = exports.es_extended:meetsRequirement(src, def.require)
+        local ok = exports.raven_core:meetsRequirement(src, def.require)
         if not ok then
             return "job"
         end

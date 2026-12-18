@@ -1470,7 +1470,7 @@ end
 SetConvarReplicated = SetConvar
 
 function GetCurrentResourceName()
-    return "es_extended"
+    return "raven_core"
 end
 
 function GetInvokingResource()
@@ -1478,7 +1478,7 @@ function GetInvokingResource()
 end
 
 function GetResourceState(name)
-    return (name == "oxmysql" or name == "es_extended") and "started" or "missing"
+    return (name == "oxmysql" or name == "raven_core" or name == "es_extended") and "started" or "missing"
 end
 
 function GetResourceMetadata(_, key)
@@ -1552,7 +1552,7 @@ exports = setmetatable({}, {
         return setmetatable({}, {
             __index = function(_, name)
                 return function(_, ...)
-                    local fn = resource == "es_extended" and Host.exports[name]
+                    local fn = (resource == "raven_core" or (resource == "es_extended" and name == "getSharedObject")) and Host.exports[name]
 
                     if fn then
                         return fn(...)

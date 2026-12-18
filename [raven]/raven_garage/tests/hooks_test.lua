@@ -2,7 +2,7 @@ Config = {}
 
 local answer
 local resources = {
-    es_extended = {
+    raven_core = {
         isItemGuarded = function(_, playerId)
             return answer(playerId)
         end,
@@ -29,10 +29,10 @@ test("erroring_core_does_not_block", function()
 end)
 
 test("missing_core_does_not_block", function()
-    local saved = resources.es_extended
-    resources.es_extended = nil
+    local saved = resources.raven_core
+    resources.raven_core = nil
     eq(Config.Hooks.ItemGuarded(1), false)
-    resources.es_extended = {}
+    resources.raven_core = {}
     eq(Config.Hooks.ItemGuarded(1), false)
-    resources.es_extended = saved
+    resources.raven_core = saved
 end)

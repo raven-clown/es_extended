@@ -4,7 +4,7 @@ local Sql = load_module("raven_logs/server/lib/items_sql.lua")
 test("insert_has_no_nil_params", function()
     local sql, params, n = Sql.insert({
         { id = 1, kind = "item", name = "bread", delta = 5, after = 5, resource = "shop" },
-        { id = 2, identifier = "char1:a", license = "license:a", char = "A", kind = "account", name = "money", delta = -10, after = 90, resource = "es_extended", event = "esx:giveInventoryItem", by = 7, where = "server/modules/inventory.lua:133", reason = "Gift", place = "trunk:ABC", move = "1.1", peer = "char1:b", peerChar = "B" },
+        { id = 2, identifier = "char1:a", license = "license:a", char = "A", kind = "account", name = "money", delta = -10, after = 90, resource = "raven_core", event = "esx:giveInventoryItem", by = 7, where = "server/modules/inventory.lua:133", reason = "Gift", place = "trunk:ABC", move = "1.1", peer = "char1:b", peerChar = "B" },
     })
     eq(n, 34)
     for i = 1, n do

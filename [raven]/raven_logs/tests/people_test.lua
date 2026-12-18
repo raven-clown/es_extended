@@ -7,7 +7,7 @@ function GetPlayerIdentifierByType(_, kind) return kind == "license" and "licens
 function GetPlayerRoutingBucket() return 0 end
 function GetPlayerPed() return 0 end
 function GetPlayerEndpoint() return "1.2.3.4:30120" end
-exports = { es_extended = { getSharedObject = function() return { GetPlayerFromId = function() return xPlayer end } end } }
+exports = { raven_core = { getSharedObject = function() return { GetPlayerFromId = function() return xPlayer end } end } }
 Store = { ready = function() return true end }
 Config = {}
 MySQL = {

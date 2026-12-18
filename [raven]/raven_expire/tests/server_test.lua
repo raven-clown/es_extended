@@ -31,7 +31,7 @@ local function setup(before)
         setItemRules = function() end,
         isReady = function() return w.coreReady end,
     }
-    exports = setmetatable({ es_extended = core }, { __call = function() end })
+    exports = setmetatable({ raven_core = core }, { __call = function() end })
 
     if before then
         before(w)

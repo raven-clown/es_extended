@@ -21,5 +21,5 @@ Out of scope: other resources, FXServer itself, and cheats that only change what
 ## Running it safely
 
 - Keep Discord webhooks in `server.cfg` convars set with `set`, never in files and never with `setr`.
-- Keep anti-cheat checks on `log` until you have read real flags, then move trusted checks to `kick`. See [Anti-cheat](%5Bcore%5D/es_extended/docs/anticheat.md).
+- Keep anti-cheat checks on `log` until you have read real flags, then move trusted checks to `kick`. See [Anti-cheat](%5Bcore%5D/raven_core/docs/anticheat.md).
 - Do not give the `admin` group to anyone who should not be able to change money, items and jobs.

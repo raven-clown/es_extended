@@ -53,5 +53,5 @@ Config.IdleUnload = 600000
 --@ Owner lookups are cached for this long (ms)
 Config.OwnerCache = 60000
 
---@ Log moves to the es_extended Discord log under this name (see Config.DiscordLogs in the core)
+--@ Log moves to the raven_core Discord log under this name (see Config.DiscordLogs in the core)
 Config.LogName = "Trunk"

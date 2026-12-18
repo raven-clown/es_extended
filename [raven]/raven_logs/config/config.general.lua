@@ -64,7 +64,7 @@ Config.FlushInterval = 1000
 --@ Turn off only if the resource folder is read only. Default | true @boolean
 Config.Journal = true
 
---@ Item, money and weapon history sent by es_extended (every add and remove, with resource, event, file:line, place and the other player)
+--@ Item, money and weapon history sent by raven_core (every add and remove, with resource, event, file:line, place and the other player)
 --@ Stored in raven_logs_items and shown on the log page under Items, with a trace that follows one item from where it came from to where it went
 Config.Items = {
     Enabled = true, --@ false stops storing item history. Default | true @boolean
@@ -127,7 +127,7 @@ Config.Video = {
 --@ Catches players who stop the log or capture scripts on their own client
 --@ The server sends a random number and the client must send it back. A client that stops raven_logs cannot answer
 --@ Misses only count while the player's connection is fine, so lag and loading screens are not flagged
---@ Flags go through the es_extended anti-cheat (checks logsStopped, captureStopped, captureBlocked), set their action in its config
+--@ Flags go through the raven_core anti-cheat (checks logsStopped, captureStopped, captureBlocked), set their action in its config
 Config.Guard = {
     Enabled = true,
     --@ Wait after the player loads before the first check (ms). Default | 60000 @number
@@ -147,7 +147,7 @@ Config.Guard = {
 
 --@ Log every player death to the death category, checked on the server. Default | true @boolean
 Config.Deaths = true
---@ Health at or below which a player counts as dead (match DeadHealth in the es_extended anti-cheat). Default | 0 @number
+--@ Health at or below which a player counts as dead (match DeadHealth in the raven_core anti-cheat). Default | 0 @number
 Config.DeadHealth = 0
 
 --@ Log joins and leaves to the connection category. Default | true @boolean

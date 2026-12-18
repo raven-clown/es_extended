@@ -1,4 +1,4 @@
-local ESX = exports.es_extended:getSharedObject()
+local ESX = exports.raven_core:getSharedObject()
 local L = Config.Locale
 local catalog = EconomyCatalog.build(Config.Shops, { max = Config.MaxTimes })
 
@@ -273,7 +273,7 @@ RavenPoints.input(Config.Interact.command, L.input, Config.Interact.key, functio
 end)
 
 local function itemLabel(name)
-    local ok, label = pcall(exports.es_extended.GetItemInfo, exports.es_extended, name)
+    local ok, label = pcall(exports.raven_core.GetItemInfo, exports.raven_core, name)
     return ok and label or name
 end
 

@@ -1,7 +1,7 @@
 --@ Trunk size. The first match wins: plate, then model, then vehicle type, then default.
 --@ 0 means the vehicle has no trunk.
 Config.Capacity = {
-    --@ "count": every item counts as 1 | "weight": uses the item weight from the es_extended items table
+    --@ "count": every item counts as 1 | "weight": uses the item weight from the raven_core items table
     mode = "count",
 
     default = 50,

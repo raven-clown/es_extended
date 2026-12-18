@@ -75,7 +75,7 @@ local function setup(before)
         flag = function(_, id, reason, detail) w.flags[#w.flags + 1] = { id = id, reason = reason, detail = detail } end,
         isReady = function() return w.coreReady end,
     }
-    exports = setmetatable({ es_extended = core }, { __call = function(_, name, fn) w.exported[name] = fn end })
+    exports = setmetatable({ raven_core = core }, { __call = function(_, name, fn) w.exported[name] = fn end })
 
     if before then
         before(w)

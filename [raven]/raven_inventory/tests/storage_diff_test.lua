@@ -20,7 +20,7 @@ MySQL = {
 }
 ESX = { Items = { bread = { weight = 1 }, water = { weight = 1 } }, GetConfig = function() return {} end, DiscordLog = function() end }
 exports = {
-    es_extended = {
+    raven_core = {
         getSharedObject = function() return ESX end,
         ledgerHolder = function() end,
         ledgerContext = function() end,

@@ -1,6 +1,6 @@
 # raven_expire
 
-Items, weapons and vehicles that expire, for this es_extended core. It replaces `Undg_itemexpired` and `raven_rented`, and answers the old `Undg_itemexpired` exports so resources that call them keep working.
+Items, weapons and vehicles that expire, for raven_core. It replaces `Undg_itemexpired` and `raven_rented`, and answers the old `Undg_itemexpired` exports so resources that call them keep working.
 
 ## Features
 
@@ -15,7 +15,7 @@ Items, weapons and vehicles that expire, for this es_extended core. It replaces 
 
 ## Requirements
 
-- This core (`es_extended`) 2.9.0 or newer, for item rules and the `esx:ready` event
+- raven_core 3.0.0 or newer, for item rules and the `esx:ready` event
 - oxmysql
 - [raven_inventory](../raven_inventory/README.md) 1.3.0, [raven_vault](../raven_vault/README.md) 2.1.0, [raven_trunk](../raven_trunk/README.md) 1.2.0 and [raven_garage](../raven_garage/README.md) 2.2.0 for the parts that touch them
 

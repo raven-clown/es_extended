@@ -1,0 +1,162 @@
+# Changelog
+
+All notable changes to this core. Versions follow [semantic versioning](https://semver.org).
+
+## [3.0.0] - 2026-12-18
+
+### Changed
+- The core is now the resource `raven_core`. Its folder moved from `[core]/es_extended` to `[core]/raven_core`. Call `exports.raven_core`, use `@raven_core/imports.lua` and depend on `raven_core`
+- `server.cfg` must grant the core's ACE as `resource.raven_core` (`command.add_ace`, `command.add_principal`, `command.remove_principal`), or groups stop syncing
+- Console and Discord log lines say `raven_core` instead of `es_extended`
+- Item ledger rows for changes the core makes itself now carry the resource `raven_core`. Older rows keep `es_extended`, so filters on the core's own rows should accept both
+- Clients download the item catalog once more after the update, because the cached copy is stored per resource name
+
+### Added
+- `[compat]/es_extended`, a small resource with no code of its own that keeps scripts written for es_extended working: `exports.es_extended:getSharedObject()`, `@es_extended/imports.lua`, `@es_extended/locale.lua`, `@es_extended/client/modules/wrapper.lua` and `dependency 'es_extended'`. raven_core answers `getSharedObject` under the old name itself, so the core still sees the real calling resource
+- `addHoneypot` also refuses event names under `raven_core:`
+
+### Fixed
+- Callbacks, secure net events, interactions and item rules the core registers for itself are labelled with the core's own name. Before, they carried `es_extended`, so restarting a resource of that name would have removed them
+- `ESX.require` and `ESX.load` without an `@resource/` prefix, used when ox_lib is not installed, now resolve to the calling resource instead of the core
+
+## [2.10.0] - 2026-12-16
+
+### Added
+- Server export `generatePlate(letters?)` for any script that spawns or sells vehicles. It returns a plate like `ABC 123`, `ABC 1234` or `ABCD 123` (3 letters with 3 or 4 digits, or 4 letters with 3 digits, always 8 characters or fewer) that no owned vehicle, no vehicle in the world and no earlier call uses. Pass 3 or 4 letters to fix the start. It waits on the database, and returns nil when 50 draws found nothing free or the database is down
+
+## [2.9.0] - 2026-12-16
+
+### Added
+- `exports.es_extended:isReady()` and the server event `esx:ready`. The core fires it once migrations ran and items and jobs are loaded, so a resource that reads `ESX.GetItems()` at start can wait for it instead of reading an empty table on a cold boot.
+- `Config.ItemGuards` in `config/server/inventory.lua`: resources asked before a player uses, gives or drops anything through `esx:useItem`, `esx:giveInventoryItem` (the giver) and `esx:removeInventoryItem`. The default asks `raven_inventory`'s `isLocked` export, so a player with hands up or being searched or robbed cannot pass items, money, weapons or ammo away mid-robbery. Only started resources are asked and a guard that errors never blocks. The refusal uses the new `inventory_locked` locale key
+- Server export `isItemGuarded(playerId)`, a boolean from the same guards, so resources that take items or cash outside `esx:useItem` can refuse a player who is being robbed
+
+### Changed
+- `server.cfg.example` matches current FXServer builds: no `sv_endpointPrivacy` (removed by Cfx.re), no `set onesync on` (an internal convar now, on by default), no `mapmanager` (the core stops it), no `sessionmanager` or `hardcap` (no longer resources), and `esx_lib` before the ESX UI resources that load it. Server list details now live in the Cfx.re portal.
+
+## [2.8.0] - 2026-12-13
+
+### Changed
+- The login payload sends items as `{ name = count }` and the client fills label, weight and limit from the item catalog. The server event is now `esx:playerLoad`; the client still fires `esx:playerLoaded` with the full item list, so client scripts see no change. Inventory part of the payload: 3.50 KB to 0.81 KB at 50 items, 7.06 to 1.67 KB at 100, 14.33 to 3.46 KB at 200 (76 to 77% smaller). Filling the list on the client takes 25 to 88 us
+- The item catalog is no longer replicated in `GlobalState.Items` (47.29 KB for 600 items, sent to every joining player). `GlobalState["esx:items"]` holds an 8 digit version; a client with no copy or an old one asks once and gets the catalog as a latent event (24.25 KB for 600 items), then keeps it in its resource KVP. Joining with a current copy costs 9 bytes. The client checks the cached copy against the version before using it (2 ms for 600 items, once per join)
+- The `job` state bag holds only `{ name, grade }` and is set only when one of them changes: 148 to 31 bytes per set. In a 300 player load test, state bag traffic went from 168 KB to 99 KB. Read the full job from `ESX.GetPlayerData().job` or `xPlayer.job`
+
+### Added
+- `exports.es_extended:GetItemCatalog(knownVersion)` on the client returns `catalog, version`, or `nil, version` when the caller's copy is current
+- `ESX.CompactCatalog`, `ESX.CatalogVersion`, `ESX.ExpandInventory` and `ESX.RelabelInventory` in the shared script
+- [Network and desync](docs/network-and-desync.md): payload sizes, recommended network convars and what helps against desync
+
+### Removed
+- `GlobalState.Items`. Use `GetItemInfo` or `GetItemCatalog`
+
+## [2.7.0] - 2026-12-13
+
+### Added
+- Anti-cheat checks `fastMelee` (more melee hits in a short time than a person can land) and `meleeReach` (melee hits from further than a punch reaches, as with a big head or a stretched hitbox). Both read the game's damage events on the server, count only melee weapons, allow for the speed of both peds, and only log until `Block` is set.
+- `clearTasksPlayer`: soft task clears aimed at another player's ped are logged with the target, and blocked only with `ClearTasks.Block`. Immediate clears stay under `clearTasks` and `BlockClearTasks`, and their detail now names the target player.
+- Honeypot net events (`Config.AntiCheat.Honeypot`). Old money exploit events that no installed resource uses flag whoever sends them. A name is never armed while a resource of that name is installed. `exports.es_extended:addHoneypot(name)` adds more.
+- Farm timing API: `registerFarm`, `startFarm`, `claimFarm`, `cancelFarm`, `getFarmRemaining`. The server starts the clock, refuses a claim that comes early, from away from the farm spot, from another dimension or without a start, and can flag `farmEarly`, `farmFar` and `farmUnstarted`.
+- `server.cfg.example`, the readme and the anti-cheat manual explain `sv_pureLevel 1` or `2` with `sv_enforceGameBuild` against modified game files.
+
+### Changed
+- The `clearPedTasksEvent` handler moved from `anticheat.lua` to `combat.lua`.
+- Farm rounds belong to the resource that started them: `OneAtATime` and `cancelFarm` without a name only touch that resource's rounds, a running resource keeps its farm names, and a stopped resource leaves no rounds behind. Repeat claims and claims right after a restart are refused without a `farmUnstarted` flag, and farm flags respect `Config.AntiCheat.Enabled`.
+- `addHoneypot` refuses `esx:` and `es_extended:` names.
+- `meleeReach` also checks attackers on a vehicle or attached to something, with `Reach.MountedExtra` more meters and the speed of what they ride. `setAntiCheatExempt(id, ms, 'melee')` exempts a player from `fastMelee` and `meleeReach`, and the cached admin answer is refreshed on `esx:setGroup`.
+- `Config.AntiCheat.Actions` lists the raven_guard reasons as `'log'`, so its client reports never kick even when `Action` is `'kick'`.
+
+## [2.6.0] - 2026-12-13
+
+### Added
+- `holdCharacter(identifier, ms?)`, `renewCharacter(identifier, token, ms?)` and `releaseCharacter(identifier, token)` let another resource edit the saved row of a character that is not in game. While the hold lasts, a login of that character waits, so the edit cannot be read too early and then overwritten by the next save. A hold returns a token, or `"online"`, `"loading"`, `"busy"` or `"bad"`. Only the token's owner can renew or release it, and a forgotten hold runs out after 60 seconds at most
+- The first login of a new player no longer keeps its loading mark for a minute when creating the `users` row fails
+
+### Fixed
+- When raven_logs is not running, the player name sent straight to Discord could carry a link or formatting. It is now shown as plain text on one line
+
+## [2.5.0] - 2026-12-13
+
+### Added
+- `exports.es_extended:flag(playerId, reason, detail)` so other resources can raise an anti-cheat flag through the same cooldown, log and `Actions` setting as the core checks.
+- Anti-cheat checks `logsStopped`, `captureStopped` and `captureBlocked`, raised by raven_logs. `logsStopped` and `captureStopped` kick by default.
+- `ESX.DiscordLog` and `ESX.DiscordLogFields` take an optional player id as the last argument and add that player's details to the log.
+- Item ledger. Every item, account and weapon change on a player is recorded with the resource that made it, the net event and the player who sent it, the file and line when es_extended itself made it, a reason and a place. A removal and an add of the same amount on two players in the same tick are linked as one hand-over. The records go to raven_logs, which stores them and traces an item from where it came from to where it went. Nothing is kept when raven_logs is not running.
+- `xPlayer.addInventoryItem` and `xPlayer.removeInventoryItem` take an optional `reason` as the last argument, stored with the ledger record.
+- `exports.es_extended:ledgerContext({ place = "trunk:ABC 123", reason = "store" })` tags the next changes made by the calling resource in the same tick, so items that pass through a trunk, a vault or a stash can be followed.
+- Money moved between a player's own accounts in the same tick, such as cash deposited to the bank, is linked as one transfer. It is never linked across two players, and two changes sent by different players are never linked as a hand-over.
+- `exports.es_extended:ledgerHolder({ holder = "society:police", kind = "account", name = "money", delta = 5000, after = 125000 })` records a change on something that is not a player, such as a trunk, a vault or a society account.
+- `ESX.GetPlayerFromId(source, filter, event, by)` takes the event and the player behind the call. Resources that load `@es_extended/imports.lua` pass them on their own.
+
+### Changed
+- When raven_logs is running, `ESX.DiscordLog` and `ESX.DiscordLogFields` hand every log to it (SQL first, rate limited Discord copy, screenshots). Without it they post to Discord as before, and `Enabled = false` in the Discord log config no longer stops them from reaching raven_logs.
+- Resources that load `@es_extended/imports.lua` wrap `RegisterNetEvent` and `AddEventHandler` to note which event is running, for the ledger. The handlers run unchanged.
+
+## [2.4.0] - 2026-12-13
+
+### Added
+- `esx_playerSavedEvent` convar. Set it to 0 to stop firing `esx:playerSaved` with the whole xPlayer after every save when no resource listens to it. The default stays 1.
+
+### Changed
+- `ESX.Streaming.Request*` checks every frame instead of every 500 ms, so a model or animation that loads in 50 ms is used 50 ms later, not 500 ms later.
+- Resources that load `@es_extended/imports.lua` read `ESX.GetPlayerData()` and `ESX.IsPlayerLoaded()` from their own synced copy once the player is loaded, instead of copying the whole PlayerData out of es_extended on every call.
+- `ESX.OneSync.SpawnVehicle` stops at the first player in range when it checks for a nearby owner, instead of building a list of every player.
+- A save that is skipped because nothing changed no longer encodes the metadata JSON a second time.
+
+## [2.3.1] - 2026-12-13
+
+### Fixed
+
+- Item rules are no longer dropped when the resource that set them stops, so restarting raven_expire never opens a window to give bound items away
+- `clearItemRules` export removes the calling resource's rules on purpose
+
+## [2.3.0] - 2026-12-13
+
+### Added
+
+- Item rules: per item or weapon, whether it may be given or dropped and where it may be stored (`none`, `personal` or `any`). Set with `ESX.SetItemRules` or `exports.es_extended:setItemRules`, read with `getItemRules` and `itemAllowed`, shared to clients in `GlobalState["esx:itemRules"]`
+- Giving and dropping in the core check the rules
+
+## [2.2.1] - 2026-12-13
+
+### Fixed
+
+- `ESX.OneSync.SpawnVehicle` deletes the vehicle it created when it gives up waiting for a network owner, so a failed spawn no longer leaves a free car in the world.
+
+## [2.2.0] - 2026-12-12
+
+### Added
+
+- QuickSave: players whose money, items, weapons, job or group change are written to the database within about 5 seconds, batched and rate limited (`Config.Database.QuickSave`). In a simulated power loss at 2,048 fight-heavy players, the most any player lost dropped from 359 seconds of play to 5.2 seconds, and money that would have rolled back to players dropped from 8.1 million to 89 thousand.
+- A failed player save is queued again for QuickSave instead of waiting for the next periodic save.
+- `Core.GetUnsavedSince(playerId)` and `Core.GetPendingSaves()` for monitoring how much unsaved state is in memory.
+- Database migrations in `migrations/`, applied at start and tracked in `esx_migrations` (`Config.Database.AutoMigrate`).
+- English documentation in `docs/`, this changelog, security policy and the GPL-3.0 license text.
+- `server.cfg.example` at the repository root: every setting the core needs, with a comment on each line.
+- Measurement tools in the repository's `tools/` folder (SQL benchmark and server load test).
+
+### Changed
+
+- Project name strings are now `es_extended` everywhere (manifest, startup line, connection messages, Discord footer).
+- Config comments are in English.
+- The `use` rate limit default is now 10 in a burst, one more every 100 ms, so fights that use 3 to 4 items every half second are not throttled.
+- Login loads the user row with one query instead of two.
+- Spawn crowd checks use a 64 meter grid instead of scanning every online player per login.
+- Command suggestions sent to regular players contain only the commands they can use (6.3 KB down to 0.7 KB per login).
+
+### Fixed
+
+- Server-authorized `setCoords` could be flagged as a teleport when a scan round took longer than the exemption.
+- Death followed by a respawn could be flagged as a teleport when the death notice and the health sync arrived in different scan rounds.
+- Unknown server callback names flooded the console. Each name is now printed once.
+- Weapons missing from `config/weapons.lua` were dropped at login and erased by the next save. They are now kept in the database and a warning is printed.
+
+### Security
+
+- A client could fake a death by setting its own health to zero, then revive to get 15 seconds without movement checks. A respawn now allows a single long jump, only after the server saw the player dead for `RespawnMinDead` ms (default 10 seconds), and every other check keeps running. In the load test the fake death teleport went from undetected to flagged, with no flags on normal players. Servers that respawn players far away sooner than that should lower `RespawnMinDead` or move them with `xPlayer.setCoords`, which is always exempt.
+- Weapon skin reports now use the same protections as appearance reports: witnesses are counted by identifier, one witness can report at most `MaxTargets` players in 10 minutes (more flags the witness with `weaponskinReport`), and the first confirmed round only resyncs the target before `Action` can run.
+- `/playtime` was registered twice.
+- `xVehicle.setProps` passed its query parameters in the wrong form.
+
+## [2.1.0]
+
+Base of this fork: ESX Legacy with the skin system, special ranks, dimensions with portals and spawn overflow, status system, playtime and last login, server-side anti-cheat, negative balances, duty, paychecks, Discord logs and weapon skins.

@@ -1,4 +1,4 @@
-local ESX = exports.es_extended:getSharedObject()
+local ESX = exports.raven_core:getSharedObject()
 local Session, Effects = UseSession, UseEffects
 
 local GRACE <const> = tonumber(Config.Grace) or 400

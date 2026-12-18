@@ -20,7 +20,7 @@ Vehicle locks. Press U near your vehicle to lock or unlock it. It replaces `nc_v
 
 ## Requirements
 
-- OneSync, this core (`es_extended`)
+- OneSync, this core (`raven_core` 3.0.0 or newer)
 - [raven_garage](../raven_garage/README.md) 2.4.0 for owner and renter keys
 
 ## Install

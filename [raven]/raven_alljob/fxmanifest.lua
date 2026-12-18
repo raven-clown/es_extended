@@ -5,10 +5,10 @@ lua54 "yes"
 name "raven_alljob"
 description "Gathering jobs with levels, perks, VIP and level gates and trunk delivery, gathered by hand"
 author "raven-clown"
-version "1.2.0"
+version "1.3.0"
 
 dependencies {
-    "es_extended",
+    "raven_core",
     "oxmysql",
 }
 

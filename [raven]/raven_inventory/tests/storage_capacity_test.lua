@@ -18,7 +18,7 @@ ESX = {
     GetConfig = function() return {} end,
     DiscordLog = function() end,
 }
-exports = { es_extended = { getSharedObject = function() return ESX end, itemAllowed = function() return true end } }
+exports = { raven_core = { getSharedObject = function() return ESX end, itemAllowed = function() return true end } }
 
 local function player()
     local p = { inv = { bread = 5 }, weapons = { WEAPON_BAT = { ammo = 0, tintIndex = 0, components = {} }, WEAPON_DAGGER = { ammo = 0, tintIndex = 0, components = {} } } }

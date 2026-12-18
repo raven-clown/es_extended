@@ -1,20 +1,20 @@
-# es_extended
+# raven_core
 
 A FiveM roleplay framework core based on [ESX Legacy](https://github.com/esx-framework/esx_core), tuned for servers with 2,000 or more players on OneSync Infinity. It keeps the ESX API, so existing ESX resources keep working.
 
-The resource lives in [`[core]/es_extended`](%5Bcore%5D/es_extended), the same layout as ESX Legacy. Copy that folder into your server's resources.
+The resource lives in [`[core]/raven_core`](%5Bcore%5D/raven_core), the same layout as ESX Legacy. Copy that folder into your server's resources. raven_core also answers `exports.es_extended:getSharedObject()`. Old scripts that load files from `@es_extended/` need the small [`[compat]/es_extended`](%5Bcompat%5D/es_extended) resource as well, started right after the core.
 
 The optional raven resources live in [`[raven]`](%5Braven%5D). Put that folder next to `[core]` in your server's resources. [`[raven]/raven_inventory`](%5Braven%5D/raven_inventory) is an inventory UI with a hotbar and player search, built on the core's own give, drop and use events. [`raven_vault`](%5Braven%5D/raven_vault), [`raven_trunk`](%5Braven%5D/raven_trunk) and [`raven_garage`](%5Braven%5D/raven_garage) build on it.
 
 | | |
 | --- | --- |
-| [Readme and quick start](%5Bcore%5D/es_extended/README.md) | Features, requirements, quick start |
-| [Installation](%5Bcore%5D/es_extended/docs/installation.md) | Install, upgrade from ESX Legacy, migrations, convars |
+| [Readme and quick start](%5Bcore%5D/raven_core/README.md) | Features, requirements, quick start |
+| [Installation](%5Bcore%5D/raven_core/docs/installation.md) | Install, upgrade from ESX Legacy, migrations, convars |
 | [server.cfg.example](server.cfg.example) | Full server.cfg with every setting explained |
-| [Manuals](%5Bcore%5D/es_extended/docs) | Configuration, saving, API, anti-cheat, skins, status, weapon skins |
-| [Benchmarks](%5Bcore%5D/es_extended/docs/benchmarks.md) | SQL and load test results at 2,048 and 10,000 simulated players |
-| [Changelog](%5Bcore%5D/es_extended/CHANGELOG.md) | Release history |
-| [Credits](%5Bcore%5D/es_extended/CREDITS.md) | Where every part came from, authors and licenses |
+| [Manuals](%5Bcore%5D/raven_core/docs) | Configuration, saving, API, anti-cheat, skins, status, weapon skins |
+| [Benchmarks](%5Bcore%5D/raven_core/docs/benchmarks.md) | SQL and load test results at 2,048 and 10,000 simulated players |
+| [Changelog](%5Bcore%5D/raven_core/CHANGELOG.md) | Release history |
+| [Credits](%5Bcore%5D/raven_core/CREDITS.md) | Where every part came from, authors and licenses |
 | [raven_inventory](%5Braven%5D/raven_inventory/README.md) | Inventory UI, hotbar and player search: install, config, exports |
 | [raven_vault](%5Braven%5D/raven_vault/README.md) | Personal and job vaults shown in the inventory |
 | [raven_trunk](%5Braven%5D/raven_trunk/README.md) | Vehicle trunks shown in the inventory, linked trunks for job scripts |
@@ -32,7 +32,7 @@ The optional raven resources live in [`[raven]`](%5Braven%5D). Put that folder n
 
 ## Credits
 
-Based on ESX Legacy by the ESX Framework team. It folds in esx_skin, skinchanger, esx_status and esx_basicneeds, and draws on NCCore, msc.change-weapons, ox_lib, txAdmin, oxmysql and the Cfx.re documentation. The full list with authors and licenses is in [CREDITS.md](%5Bcore%5D/es_extended/CREDITS.md).
+Based on ESX Legacy by the ESX Framework team. It folds in esx_skin, skinchanger, esx_status and esx_basicneeds, and draws on NCCore, msc.change-weapons, ox_lib, txAdmin, oxmysql and the Cfx.re documentation. The full list with authors and licenses is in [CREDITS.md](%5Bcore%5D/raven_core/CREDITS.md).
 
 ## License
 
@@ -45,4 +45,4 @@ Copyright (C) 2022-2026 ESX Framework
 Modifications Copyright (C) 2026 Ekdanai Kummee
 ```
 
-The resource folder carries the same notice in [`[core]/es_extended/LICENSE`](%5Bcore%5D/es_extended/LICENSE).
+The resource folder carries the same notice in [`[core]/raven_core/LICENSE`](%5Bcore%5D/raven_core/LICENSE).

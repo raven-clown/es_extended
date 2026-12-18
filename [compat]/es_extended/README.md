@@ -1,0 +1,26 @@
+# es_extended
+
+A small resource that keeps scripts written for es_extended working on raven_core. It has no code of its own.
+
+## What still works
+
+| Old script does | What happens |
+| --- | --- |
+| `exports.es_extended:getSharedObject()` | raven_core answers it directly, so the core sees the real calling resource |
+| `shared_script '@es_extended/imports.lua'` | loads raven_core's `core.lua` |
+| `shared_script '@es_extended/locale.lua'` | loads raven_core's `locale.lua` |
+| `client_script '@es_extended/client/modules/wrapper.lua'` | loads raven_core's NUI chunk wrapper |
+| `dependency 'es_extended'` | satisfied by this resource |
+| `TriggerEvent('esx:getSharedObject', cb)` | raven_core answers it, this resource is not involved |
+
+Other `exports.es_extended:*` calls are not forwarded. Scripts that need them should call `exports.raven_core` instead. Exports that decide ownership by the calling resource (item rules, farms, the item ledger, callbacks) would see every old script as one caller through a forwarder, so they are left out on purpose.
+
+## Install
+
+```cfg
+ensure raven_core
+ensure es_extended
+# scripts written for es_extended after this line
+```
+
+Restarting raven_core stops es_extended and every script that depends on either of them, and they do not start again on their own. Ensure them again once the core is back, or restart the server.

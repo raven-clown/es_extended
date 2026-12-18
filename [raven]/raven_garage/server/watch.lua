@@ -1,4 +1,4 @@
-local ESX = ESX or exports.es_extended:getSharedObject()
+local ESX = ESX or exports.raven_core:getSharedObject()
 
 Watch = {}
 

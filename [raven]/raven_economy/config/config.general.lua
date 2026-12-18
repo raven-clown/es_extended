@@ -67,6 +67,6 @@ Config.Accounts = {
 --@ raven_logs category for trades. Empty turns raven_logs logging off
 Config.LogCategory = "economy"
 
---@ Webhook name (config/server/logs.lua in es_extended) used for ESX.DiscordLog when raven_logs is not running.
+--@ Webhook name (config/server/logs.lua in raven_core) used for ESX.DiscordLog when raven_logs is not running.
 --@ false turns it off
 Config.DiscordLog = "default"

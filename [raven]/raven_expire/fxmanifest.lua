@@ -3,14 +3,14 @@ game "gta5"
 lua54 "yes"
 
 name "raven_expire"
-description "Expiring and bound items, weapons and box rewards for es_extended"
+description "Expiring and bound items, weapons and box rewards for raven_core"
 author "raven-clown"
-version "1.0.3"
+version "1.1.0"
 
 provide "Undg_itemexpired"
 
 dependencies {
-    "es_extended",
+    "raven_core",
     "oxmysql",
 }
 

@@ -7,8 +7,8 @@ local TYPES <const> = { "license", "steam", "discord", "fivem" }
 local SNAPSHOT_KEYS <const> = { "name", "char", "license", "identifier", "steam", "discord", "fivem" }
 
 local function esx()
-    if not ESX and GetResourceState("es_extended") == "started" then
-        ESX = exports.es_extended:getSharedObject()
+    if not ESX and GetResourceState("raven_core") == "started" then
+        ESX = exports.raven_core:getSharedObject()
     end
     return ESX
 end
