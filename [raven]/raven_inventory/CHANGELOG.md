@@ -2,6 +2,15 @@
 
 All notable changes to raven_inventory. Versions follow [semantic versioning](https://semver.org).
 
+## [1.10.0] - 2026-12-18
+
+### Changed
+- Needs raven_core 3.1.0, which enforces item limits in `addInventoryItem`. Taking from a vault or trunk that the core refuses leaves the item in storage and answers `player_full`
+- A police search or robbery move the core refuses gives the item back to its owner (with `force`) and says "Not enough space"
+- Vault, trunk and search moves send the player's inventory before the storage or search view updates (`flushInventory`), so the item never shows in both places or in neither. `RavenStorage.MOVE_FIELDS` carries `flushInventory`
+- The inventory already shows count and limit (for example 32 / 50) for items with a limit; with 3.1.0 that limit includes `Config.ItemLimits`
+- The shared storage library resyncs its item list when the core reloads items (`esx:itemsRefreshed`), so vaults and trunks use a changed limit, weight or label without a restart. `esx:ready` still resyncs too
+
 ## [1.9.1] - 2026-12-18
 
 ### Changed

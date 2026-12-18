@@ -75,7 +75,7 @@ The panel uses the same look as raven_inventory and raven_garage: glass panels, 
 
 ## Requirements
 
-- raven_core 3.0.0 or newer (staff vehicle plates come from its `generatePlate` export)
+- raven_core 3.1.0 or newer (staff vehicle plates come from its `generatePlate` export)
 - oxmysql
 - raven_logs (optional): logs and screenshots. Without it the panel works and actions are printed to the console
 - raven_inventory (optional): item pictures. Without it items show a plain icon

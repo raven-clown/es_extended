@@ -528,6 +528,12 @@ MySQL.ready(function()
     ready = true
 end)
 
+AddEventHandler("esx:itemsRefreshed", function()
+    if ready and loadItems(0) then
+        checkItems()
+    end
+end)
+
 AddStateBagChangeHandler("esx:items", "global", function()
     if not ready then
         return

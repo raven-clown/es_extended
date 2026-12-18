@@ -2,6 +2,35 @@
 
 All notable changes to this core. Versions follow [semantic versioning](https://semver.org).
 
+## [3.1.0] - 2026-12-18
+
+### Added
+- `config/itemlimits.lua` with `Config.ItemLimits = { [itemName] = number }`. A value there replaces `items.limit`, items left out keep the database value. `ESX.Items`, the client item catalog and its version carry the result
+- `ESX.GetItemLimit(name)` and the server export `getItemLimit(name)`: the limit as a whole number, or `nil` when the item has none (missing, `nil` or negative) or does not exist
+- `/refreshitems` (admin, console too) is back: it reads `config/itemlimits.lua` and the items table again while the server runs. A file with an error keeps the limits already loaded and says why. Online players' items get the new label, weight and limit, clients get the new catalog
+- `xPlayer.flushInventory()` and the server export `flushInventory(playerId)` send a player's waiting item changes right away
+- `Config.InventorySyncPerTick` (default 300): most players whose waiting item changes go out in one server tick, the rest follow on the next tick, oldest first
+- `esx:inventorySync` packets carry a running number per player. A client that sees a gap or an older number asks for the whole inventory (`esx:inventoryResync`, at most once per 3 s, and `Config.RateLimits.resync` on the server) and gets `esx:inventoryFull` with `rev, { name = count }`. A request held back by the 3 s gap is sent once the gap has passed. While an answer is on its way the client does not ask again, after 10 s without one it may. On the answer the client sets `ESX.PlayerData.inventory` first, then fires `esx:addInventoryItem` and `esx:removeInventoryItem` for each count that changed, so listeners read the new inventory
+- Server event `esx:itemsRefreshed`, fired after every `ESX.RefreshItems()` (boot and `/refreshitems`) once `ESX.Items`, online players' items and the client catalog version are updated. Resources that cache item definitions resync on it
+- `Config.CatalogRefreshSpread` (default 15000) in `config/inventory.lua`: after `/refreshitems` each client that already has the item catalog waits a random time below this many ms before it downloads the new one, so a full server does not ask at once. More refreshes during the wait end in one download of the newest. The first download at join is never delayed, `0` downloads at once
+- `GetItemInfo(name)` on the client returns `label, weight, limit`
+- `bench/inventory_sync.lua` in the repository tools measures queueing and sending of item changes for 2,000 players
+
+### Changed
+- `xPlayer.addInventoryItem(name, count, reason, force)` now refuses an add that would pass the item's limit and returns `false, "limit"`. Before, only `canCarryItem` looked at the limit and the add always went through. Pass `force = true` to skip the limit, for refunds, rollbacks and admin tools. Other failures return `false, "invalid"` (unknown item or bad count) or `false, "overflow"` (the total would pass 2,147,483,647). Weight is still not checked here. Scripts that take money or items first and then add should check the result or call `canCarryItem` before
+- `xPlayer.canSwapItem` also refuses when the new item would pass its limit, counting what leaves first when both are the same item
+- `xPlayer.setInventoryItem` sets the exact count even above the limit
+- `/giveitem` respects the limit and tells the admin when it refused
+- Giving an item to another player refunds the giver when the receiver can not take it
+- Item changes: the first change for a player who got nothing in the last `Config.InventorySyncInterval` ms is sent at once, the ones right after it leave together when that time is up. `Config.InventorySyncInterval = 0` sends every change at once. The `esx:inventorySync` payload is now `{ rev, name, count, ... }`
+- Missing or negative item limits are stored as `-1` in `ESX.Items` and the catalog
+
+### Fixed
+- Item entries created on the client by `esx:inventorySync` in `@raven_core/imports.lua` and by `esx:addInventoryItem` had no `limit`
+- `xPlayer.triggerEvent` could reach the client before item changes made just before it, so a script that gave an item and then opened a menu saw the old count. Waiting changes are sent first now
+- `/clearinventory` did nothing, it looped over the inventory as a list while items are keyed by name
+- The item catalog version wrote numbers with 6 significant digits, so catalogs that differed only in a large number (a limit of 1000000 or 1000001) or a close fraction got the same version and clients kept the old copy. Whole numbers are now written exactly and others with 14 digits, the precision the cached copy keeps. A catalog with fractional weights gets a new version, so clients download it once more after the update
+
 ## [3.0.1] - 2026-12-18
 
 ### Changed

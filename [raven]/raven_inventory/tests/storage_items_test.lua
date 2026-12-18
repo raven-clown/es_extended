@@ -39,3 +39,11 @@ test("an_empty_refresh_keeps_the_known_items", function()
     handlers["esx:ready"]()
     eq(store:used(data, "weight"), 8)
 end)
+
+test("a_core_item_refresh_resyncs_the_items", function()
+    live = { bread = { name = "bread", label = "Fresh Bread", weight = 3, limit = 10 } }
+    handlers["esx:itemsRefreshed"]()
+    eq(store:used(data, "weight"), 12)
+    eq(RavenStorage.item("bread").label, "Fresh Bread")
+    eq(RavenStorage.item("bread").limit, 10)
+end)

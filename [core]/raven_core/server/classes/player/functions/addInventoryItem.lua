@@ -1,18 +1,25 @@
-return function(self, itemName, count, reason)
+return function(self, itemName, count, reason, force)
     local item = ESX.Items[itemName]
     count = Core.ToCount(count)
 
     if not item or not count then
-        return false
+        return false, "invalid"
     end
 
     local owned = self.inventory[itemName]
-    if owned then
-        if owned.count + count > Core.MaxCount then
-            return false
-        end
+    local total = (owned and owned.count or 0) + count
+    local limit = item.limit
 
-        owned.count = owned.count + count
+    if force ~= true and limit and limit >= 0 and total > limit then
+        return false, "limit"
+    end
+
+    if total > Core.MaxCount then
+        return false, "overflow"
+    end
+
+    if owned then
+        owned.count = total
     else
         owned = {
             name = itemName,

@@ -50,7 +50,24 @@ local function player(count, weapon)
     p.canCarryItem = function(_, n) return n <= 20 end
     p.getWeapon = function() return 1, weapon end
     p.addWeaponAmmo = function(_, n) p.added[#p.added + 1] = n return true end
-    p.addInventoryItem = function(name, n) p.added[#p.added + 1] = { name, n } end
+    p.addInventoryItem = function(name, n)
+        if p.refuse == name then
+            return false, "limit"
+        end
+        p.added[#p.added + 1] = { name, n }
+        return true
+    end
+    p.removeInventoryItem = function(name, n)
+        p.removed = p.removed + 1
+        for i = #p.added, 1, -1 do
+            local a = p.added[i]
+            if type(a) == "table" and a[1] == name and a[2] == n then
+                table.remove(p.added, i)
+                break
+            end
+        end
+        return true
+    end
     return p
 end
 
@@ -146,6 +163,16 @@ test("give_checks_carry_weight", function()
     local _, ctx = Effects.check(p, 1, "box", { effect = { type = "give", items = { i_aed = 20 } } })
     Effects.apply(ctx)
     eq(p.added, { { "i_aed", 20 } })
+end)
+
+test("give_takes_back_what_it_gave_when_the_core_refuses_one_item", function()
+    reset()
+    local p = player(1)
+    p.refuse = "i_b"
+    local _, ctx = Effects.check(p, 1, "box", { effect = { type = "give", items = { i_a = 2, i_b = 3, i_c = 1 } } })
+    eq(Effects.apply(ctx), false)
+    eq(ctx.why, "cant_carry")
+    eq(p.added, {})
 end)
 
 test("revive_near_needs_someone_down", function()

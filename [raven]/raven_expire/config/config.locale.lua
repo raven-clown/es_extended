@@ -7,6 +7,7 @@ Config.Locale = {
     expired_weapon = "%s expired",
     box_failed = "You cannot open this right now, make room and try again",
     box_unknown = "This box has nothing set up",
+    box_partly = "Part of this box could not be given, it is in the log for staff",
     usage_give = "Usage: expiregive <id> <item|weapon> <name> <count> <30m|3h|7d>",
     gave = "Gave %s to %s",
     give_failed = "Could not give that",

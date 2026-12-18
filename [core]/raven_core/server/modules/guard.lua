@@ -137,49 +137,221 @@ function Core.Limit(playerId, name, burst, refill)
     return Core.RateLimit(playerId, name, burst, refill)
 end
 
-local dirty = {}
-local scheduled = false
 local syncInterval <const> = math.max(0, tonumber(Config.InventorySyncInterval) or 50)
+local syncPerTick <const> = math.max(1, floor(tonumber(Config.InventorySyncPerTick) or 300))
+local COMPACT_AT <const> = 4096
 
-local function flushInventory()
-    scheduled = false
+local syncStates = setmetatable({}, { __mode = "k" })
+local queueState, queueSeq, queueDue = {}, {}, {}
+local queueHead, queueTail = 1, 0
+local pumping = false
 
-    local batch = dirty
-    dirty = {}
+local function syncState(xPlayer)
+    local state = syncStates[xPlayer]
 
-    for xPlayer, changes in pairs(batch) do
-        if ESX.Players[xPlayer.source] == xPlayer then
-            local payload, n = {}, 0
+    if not state then
+        state = { owner = xPlayer, rev = 0, seq = 0 }
+        syncStates[xPlayer] = state
+    end
 
-            for name, count in pairs(changes) do
-                payload[n + 1] = name
-                payload[n + 2] = count
-                n = n + 2
-            end
+    return state
+end
 
-            TriggerClientEvent("esx:inventorySync", xPlayer.source, payload)
+local function forget(xPlayer)
+    local state = xPlayer and syncStates[xPlayer]
+
+    if state then
+        state.pending = nil
+        syncStates[xPlayer] = nil
+    end
+end
+
+local function online(state)
+    local xPlayer = state.owner
+
+    if ESX.Players[xPlayer.source] == xPlayer then
+        return true
+    end
+
+    forget(xPlayer)
+    return false
+end
+
+local function send(state, payload, now)
+    local rev = state.rev + 1
+    state.rev, state.sentAt = rev, now
+    payload[1] = rev
+    TriggerClientEvent("esx:inventorySync", state.owner.source, payload)
+end
+
+local function sendPending(state, now)
+    local pending = state.pending
+
+    if not pending or not online(state) then
+        return false
+    end
+
+    state.pending = nil
+
+    local payload, n = { 0 }, 1
+
+    for name, count in pairs(pending) do
+        payload[n + 1] = name
+        payload[n + 2] = count
+        n = n + 2
+    end
+
+    send(state, payload, now)
+    return true
+end
+
+local function compact()
+    local states, seqs, dues, n = {}, {}, {}, 0
+
+    for i = queueHead, queueTail do
+        local state, seq = queueState[i], queueSeq[i]
+
+        if state.pending and state.seq == seq then
+            n = n + 1
+            states[n], seqs[n], dues[n] = state, seq, queueDue[i]
         end
     end
+
+    queueState, queueSeq, queueDue, queueHead, queueTail = states, seqs, dues, 1, n
+end
+
+local pump
+
+local function schedule(now)
+    if pumping or queueHead > queueTail then
+        return
+    end
+
+    pumping = true
+
+    local wait = queueDue[queueHead] - now
+    SetTimeout(wait > 0 and wait or 0, pump)
+end
+
+pump = function()
+    pumping = false
+
+    local now = GetGameTimer()
+    local sent = 0
+
+    while queueHead <= queueTail do
+        local state = queueState[queueHead]
+
+        if state.pending and state.seq == queueSeq[queueHead] then
+            if queueDue[queueHead] > now or sent >= syncPerTick then
+                break
+            end
+
+            if sendPending(state, now) then
+                sent = sent + 1
+            end
+        end
+
+        queueState[queueHead], queueSeq[queueHead], queueDue[queueHead] = nil, nil, nil
+        queueHead = queueHead + 1
+    end
+
+    if queueHead > queueTail then
+        queueHead, queueTail = 1, 0
+        return
+    end
+
+    if queueHead > COMPACT_AT then
+        compact()
+    end
+
+    schedule(now)
 end
 
 ---@param xPlayer table
 ---@param itemName string
 ---@param count number new total of the item
 function Core.QueueInventorySync(xPlayer, itemName, count)
-    local changes = dirty[xPlayer]
+    local state = syncStates[xPlayer]
 
-    if not changes then
-        changes = {}
-        dirty[xPlayer] = changes
+    if state then
+        local pending = state.pending
+
+        if pending then
+            pending[itemName] = count
+            return
+        end
+    else
+        state = syncState(xPlayer)
     end
 
-    changes[itemName] = count
+    local now = GetGameTimer()
+    local sentAt = state.sentAt
 
-    if not scheduled then
-        scheduled = true
-        SetTimeout(syncInterval, flushInventory)
+    if syncInterval == 0 or not sentAt or now - sentAt >= syncInterval then
+        if online(state) then
+            send(state, { 0, itemName, count }, now)
+        end
+
+        return
+    end
+
+    local seq = state.seq + 1
+    state.pending, state.seq = { [itemName] = count }, seq
+
+    local tail = queueTail + 1
+    queueTail = tail
+    queueState[tail], queueSeq[tail], queueDue[tail] = state, seq, sentAt + syncInterval
+
+    if not pumping then
+        schedule(now)
     end
 end
+
+---@param xPlayer table
+function Core.FlushInventory(xPlayer)
+    local state = xPlayer and syncStates[xPlayer]
+
+    if state and state.pending then
+        sendPending(state, GetGameTimer())
+    end
+end
+
+exports("flushInventory", function(playerId)
+    local xPlayer = playerId ~= nil and ESX.Players[tonumber(playerId)]
+
+    if xPlayer then
+        Core.FlushInventory(xPlayer)
+    end
+end)
+
+RegisterNetEvent("esx:inventoryResync", function()
+    local playerId = source
+
+    if not Core.Limit(playerId, "resync", 2, 3000) then
+        return
+    end
+
+    local xPlayer = ESX.Players[playerId]
+
+    if not xPlayer then
+        return
+    end
+
+    local counts = {}
+
+    for name, item in pairs(xPlayer.inventory) do
+        if item.count > 0 then
+            counts[name] = item.count
+        end
+    end
+
+    local state = syncState(xPlayer)
+    state.pending = nil
+    state.rev = state.rev + 1
+    state.sentAt = GetGameTimer()
+    TriggerClientEvent("esx:inventoryFull", playerId, state.rev, counts)
+end)
 
 ---@param xPlayer table
 ---@param require table? { jobs?, duty?, groups?, ranks?, items?, meta?, any? } every listed rule must pass, any = list of alternative rule sets
@@ -292,6 +464,7 @@ end
 AddEventHandler("playerDropped", function()
     buckets[source] = nil
     flagged[source] = nil
+    forget(ESX.Players[source])
 end)
 
 exports("flag", function(playerId, reason, detail)

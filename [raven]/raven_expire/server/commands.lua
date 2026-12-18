@@ -18,7 +18,7 @@ if Config.Commands.give and Config.Commands.give ~= "" then
         end
         local ok
         if kind == "item" then
-            ok = Expire.giveItem(target.source, name, count, time)
+            ok = Expire.giveItem(target.source, name, count, time, true)
         else
             ok = Expire.giveWeapon(target.source, name, 0, time)
         end

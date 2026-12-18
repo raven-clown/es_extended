@@ -2,6 +2,11 @@
 
 All notable changes to raven_useitems. Versions follow [semantic versioning](https://semver.org).
 
+## [2.2.0] - 2026-12-18
+
+### Changed
+- Needs raven_core 3.1.0, which enforces item limits in `addInventoryItem`. A `give` effect the core refuses takes back what it already gave, the used item comes back (with `force`) and the player sees "You cannot carry that much"
+
 ## [2.1.0] - 2026-12-18
 
 ### Changed

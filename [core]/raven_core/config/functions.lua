@@ -18,6 +18,7 @@ Config.Functions.Server = {
     RefreshItems = true, -- required
     GetItems = true,
     GetItemLabel = true,
+    GetItemLimit = true,
     RegisterUsableItem = true, -- required
     GetUsableItems = true,
     UseItem = true, -- required
@@ -80,6 +81,7 @@ Config.Functions.Player = {
     getWeight = true,
     getMaxWeight = true,
     setMaxWeight = true,
+    flushInventory = true,
 
     -- Weapons
     getLoadout = true, -- required

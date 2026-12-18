@@ -46,6 +46,7 @@ Config.Commands = {
     -- ["save"] = { group = "admin" },
     -- ["saveall"] = { group = "admin" },
     -- ["refreshjobs"] = { group = "admin" },
+    -- ["refreshitems"] = { group = "admin" },
     -- ["clear"] = { group = "user" },
     -- ["cls"] = { group = "user" },
     -- ["clearall"] = { group = "admin" },

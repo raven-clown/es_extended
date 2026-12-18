@@ -40,7 +40,7 @@ local function player()
     local p = { inv = { bread = 5, card_vip = 1, food_event = 3 }, weapons = { WEAPON_BOTTLE_LV1 = { ammo = 0, tintIndex = 0, components = {} } } }
     function p.getInventoryItem(n) return { name = n, count = p.inv[n] or 0 } end
     function p.removeInventoryItem(n, c) p.inv[n] = (p.inv[n] or 0) - c end
-    function p.addInventoryItem(n, c) p.inv[n] = (p.inv[n] or 0) + c end
+    function p.addInventoryItem(n, c) p.inv[n] = (p.inv[n] or 0) + c return true end
     function p.canCarryItem() return true end
     function p.getWeapon(n) local w = p.weapons[n] if w then return 1, w end end
     function p.hasWeapon(n) return p.weapons[n] ~= nil end

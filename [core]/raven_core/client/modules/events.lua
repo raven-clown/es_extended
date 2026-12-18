@@ -3,11 +3,20 @@ RegisterNetEvent("esx:requestModel", function(model)
 end)
 
 local CATALOG_WAIT <const> = 5000
+local RESYNC_GAP <const> = 3000
+local RESYNC_ANSWER_WAIT <const> = 10000
+
+local inventoryRev = nil
+local resyncAt = nil
+local resyncAwaiting, resyncWanted, resyncTimer = false, false, false
 
 ESX.SecureNetEvent("esx:playerLoad", function(data, isNew, skin)
     if type(data) ~= "table" then
         return
     end
+
+    inventoryRev = nil
+    resyncAwaiting, resyncWanted = false, false
 
     data.inventory = ESX.ExpandInventory(data.inventory, Core.ItemCatalog())
     ESX.PlayerData = data
@@ -212,12 +221,53 @@ local function getItemDef(name)
     return catalog and catalog[name]
 end
 
+local function requestResync()
+    local now = GetGameTimer()
+    local readyAt = resyncAt and resyncAt + (resyncAwaiting and RESYNC_ANSWER_WAIT or RESYNC_GAP)
+
+    if readyAt and now < readyAt then
+        resyncWanted = true
+
+        if not resyncTimer then
+            resyncTimer = true
+            SetTimeout(math.min(readyAt - now, RESYNC_GAP), function()
+                resyncTimer = false
+
+                if resyncWanted then
+                    requestResync()
+                end
+            end)
+        end
+
+        return
+    end
+
+    resyncAt, resyncAwaiting, resyncWanted = now, true, false
+    TriggerServerEvent("esx:inventoryResync")
+end
+
 ESX.SecureNetEvent("esx:inventorySync", function(changes)
     local inventory = ESX.PlayerData.inventory
 
     if type(changes) ~= "table" or not inventory then
         return
     end
+
+    local rev = changes[1]
+
+    if math.type(rev) ~= "integer" then
+        return
+    end
+
+    if inventoryRev and rev ~= inventoryRev + 1 then
+        requestResync()
+
+        if rev <= inventoryRev then
+            return
+        end
+    end
+
+    inventoryRev = rev
 
     local index = {}
     for i = 1, #inventory do
@@ -227,7 +277,7 @@ ESX.SecureNetEvent("esx:inventorySync", function(changes)
     local notified = 0
     local removed = false
 
-    for i = 1, #changes, 2 do
+    for i = 2, #changes, 2 do
         local name, count = changes[i], changes[i + 1]
         local entry = index[name] and inventory[index[name]]
         local previous = entry and entry.count or 0
@@ -276,6 +326,39 @@ ESX.SecureNetEvent("esx:inventorySync", function(changes)
     end
 end)
 
+ESX.SecureNetEvent("esx:inventoryFull", function(rev, counts)
+    local inventory = ESX.PlayerData.inventory
+
+    if math.type(rev) ~= "integer" or type(counts) ~= "table" or not inventory then
+        return
+    end
+
+    inventoryRev = rev
+    resyncAwaiting, resyncWanted = false, false
+
+    local before = {}
+    for i = 1, #inventory do
+        before[inventory[i].name] = inventory[i].count
+    end
+
+    local fresh = ESX.ExpandInventory(counts, Core.ItemCatalog())
+    ESX.SetPlayerData("inventory", fresh)
+
+    for i = 1, #fresh do
+        local name, count = fresh[i].name, fresh[i].count
+
+        if count ~= (before[name] or 0) then
+            TriggerEvent(count > (before[name] or 0) and "esx:addInventoryItem" or "esx:removeInventoryItem", name, count)
+        end
+
+        before[name] = nil
+    end
+
+    for name in pairs(before) do
+        TriggerEvent("esx:removeInventoryItem", name, 0)
+    end
+end)
+
 ESX.SecureNetEvent("esx:addInventoryItem", function(item, count, showNotification, label, weight)
     if showNotification then
         return ESX.UI.ShowInventoryItemNotification(true, item, count)
@@ -292,7 +375,8 @@ ESX.SecureNetEvent("esx:addInventoryItem", function(item, count, showNotificatio
         end
     end
 
-    inventory[#inventory + 1] = { name = item, count = count, label = label or item, weight = weight or 0 }
+    local def = getItemDef(item)
+    inventory[#inventory + 1] = { name = item, count = count, label = label or (def and def[1]) or item, weight = weight or (def and def[2]) or 0, limit = def and def[3] or nil }
     ESX.UI.ShowInventoryItemNotification(true, label or item, count)
 end)
 

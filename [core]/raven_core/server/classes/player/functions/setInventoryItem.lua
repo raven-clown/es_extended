@@ -9,7 +9,7 @@ return function(self, itemName, count)
     local current = owned and owned.count or 0
 
     if count > current then
-        return self.addInventoryItem(itemName, count - current)
+        return self.addInventoryItem(itemName, count - current, nil, true)
     elseif count < current then
         return self.removeInventoryItem(itemName, current - count)
     end

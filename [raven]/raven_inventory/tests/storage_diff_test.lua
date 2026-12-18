@@ -40,7 +40,7 @@ end
 local player = {
     getInventoryItem = function() return { count = 100 } end,
     canCarryItem = function() return true end,
-    addInventoryItem = function() end,
+    addInventoryItem = function() return true end,
     removeInventoryItem = function() end,
 }
 

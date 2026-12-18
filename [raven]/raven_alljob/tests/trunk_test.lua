@@ -34,9 +34,14 @@ local function player(weight, maxWeight, owned)
     p.getWeight = function() return p.w end
     p.getMaxWeight = function() return maxWeight end
     p.getInventoryItem = function(name) return { name = name, count = p.inv[name] or 0 } end
-    p.addInventoryItem = function(name, n)
+    p.addInventoryItem = function(name, n, _, force)
+        local limit = catalog[name].limit
+        if p.refuse or (not force and limit >= 0 and (p.inv[name] or 0) + n > limit) then
+            return false, "limit"
+        end
         p.inv[name] = (p.inv[name] or 0) + n
         p.w = p.w + (catalog[name].weight or 0) * n
+        return true
     end
     return p
 end
@@ -95,6 +100,105 @@ test("the_limit_perk_lets_the_player_carry_more", function()
     eq(Trunk.plan(xp, { { item = "work_stone", count = 3 } }, nil, perks)[1].player, 0)
     local plans = Trunk.plan(xp, { { item = "work_stone", count = 3 } }, nil, Logic.perks({ { level = 1, limit = 5 } }, 1))
     eq(plans[1].player, 3)
+    eq(Trunk.apply(7, xp, plans).work_stone, { trunk = 0, player = 3, lost = 0 })
+    eq(xp.inv.work_stone, 43)
+end)
+
+test("without_a_limit_perk_the_core_limit_holds", function()
+    stored, trunkRoom = {}, 0
+    local xp = player(0, 100, { work_stone = 39 })
+    local plans = { { item = "work_stone", trunk = 0, player = 3, lost = 0 } }
+    eq(Trunk.apply(7, xp, plans).work_stone, { trunk = 0, player = 1, lost = 2 })
+    eq(xp.inv.work_stone, 40)
+end)
+
+test("a_refused_add_counts_as_lost_not_given", function()
+    stored, trunkRoom = {}, 0
+    local xp = player(0, 100)
+    local plans = Trunk.plan(xp, { { item = "work_stone", count = 2 } }, nil, perks)
+    xp.refuse = true
+    eq(Trunk.apply(7, xp, plans).work_stone, { trunk = 0, player = 0, lost = 2 })
+    eq(xp.inv.work_stone, nil)
+end)
+
+test("a_broken_trunk_gives_to_the_player_only_what_the_core_accepts", function()
+    stored, trunkRoom = {}, 99
+    local store = exports.raven_trunk.store
+    exports.raven_trunk.store = function() error("down") end
+    local xp = player(0, 100, { work_stone = 38 })
+    local plans = { { item = "work_stone", trunk = 4, player = 0, lost = 0 } }
+    eq(Trunk.apply(7, xp, plans).work_stone, { trunk = 0, player = 2, lost = 2 })
+    eq(xp.inv.work_stone, 40)
+    exports.raven_trunk.store = store
+end)
+
+test("a_broken_trunk_fallback_stops_at_the_weight_the_player_has_left", function()
+    stored, trunkRoom = {}, 99
+    local store = exports.raven_trunk.store
+    exports.raven_trunk.store = function() error("down") end
+    local xp = player(97, 100)
+    local plans = { { item = "work_stone", trunk = 5, player = 0, lost = 0 } }
+    eq(Trunk.apply(7, xp, plans).work_stone, { trunk = 0, player = 3, lost = 2 })
+    eq(xp.inv.work_stone, 3)
+    exports.raven_trunk.store = store
+end)
+
+test("a_broken_trunk_fallback_keeps_the_limit_perk", function()
+    stored, trunkRoom = {}, 99
+    local store = exports.raven_trunk.store
+    exports.raven_trunk.store = function() error("down") end
+    local xp = player(0, 100, { work_stone = 40 })
+    local plans = Trunk.plan(xp, { { item = "work_stone", count = 5 } }, { used = 0, capacity = 50, mode = "count" }, Logic.perks({ { level = 1, limit = 3 } }, 1))
+    eq(plans[1].trunk, 5)
+    eq(Trunk.apply(7, xp, plans).work_stone, { trunk = 0, player = 3, lost = 2 })
+    eq(xp.inv.work_stone, 43)
+    exports.raven_trunk.store = store
+end)
+
+test("a_fallback_before_a_forced_bonus_never_passes_the_limit_plus_the_perk", function()
+    stored, trunkRoom = {}, 99
+    local store = exports.raven_trunk.store
+    exports.raven_trunk.store = function() error("down") end
+    local xp = player(0, 100, { work_stone = 30 })
+    local list = { { item = "work_stone", count = 15 }, { item = "work_stone", count = 15 } }
+    local plans = Trunk.plan(xp, list, { used = 0, capacity = 15, mode = "count" }, Logic.perks({ { level = 1, limit = 5 } }, 1))
+    eq(Trunk.apply(7, xp, plans).work_stone, { trunk = 0, player = 15, lost = 15 })
+    eq(xp.inv.work_stone, 45)
+    exports.raven_trunk.store = store
+end)
+
+test("a_player_share_is_fitted_to_the_live_inventory", function()
+    stored, trunkRoom = {}, 0
+    local xp = player(0, 100, { work_stone = 30 })
+    local plans = Trunk.plan(xp, { { item = "work_stone", count = 8 } }, nil, perks)
+    eq(plans[1].player, 8)
+    xp.inv.work_stone = 35
+    eq(Trunk.apply(7, xp, plans).work_stone, { trunk = 0, player = 5, lost = 3 })
+    eq(xp.inv.work_stone, 40)
+end)
+
+test("a_bonus_of_the_main_item_never_plans_past_the_limit", function()
+    stored, trunkRoom = {}, 0
+    local xp = player(0, 100, { work_stone = 38 })
+    local list = { { item = "work_stone", count = 3 }, { item = "work_stone", count = 3 } }
+    local plans = Trunk.plan(xp, list, nil, perks)
+    eq(plans[1].player, 2)
+    eq(plans[2].player, 0)
+    eq(plans[2].lost, 3)
+    eq(Trunk.apply(7, xp, plans).work_stone, { trunk = 0, player = 2, lost = 4 })
+    eq(xp.inv.work_stone, 40)
+end)
+
+test("a_bonus_of_the_main_item_stops_at_the_limit_plus_the_perk", function()
+    stored, trunkRoom = {}, 0
+    local xp = player(0, 100, { work_stone = 38 })
+    local list = { { item = "work_stone", count = 3 }, { item = "work_stone", count = 3 } }
+    local plans = Trunk.plan(xp, list, nil, Logic.perks({ { level = 1, limit = 2 } }, 1))
+    eq(plans[1].player, 3)
+    eq(plans[2].player, 1)
+    eq(plans[2].lost, 2)
+    eq(Trunk.apply(7, xp, plans).work_stone, { trunk = 0, player = 4, lost = 2 })
+    eq(xp.inv.work_stone, 42)
 end)
 
 test("weight_counts_across_items_of_one_gather", function()

@@ -50,8 +50,7 @@ local function give(playerId, xPlayer, r)
         if not xPlayer.canCarryItem(r.name, count) then
             return false
         end
-        xPlayer.addInventoryItem(r.name, count)
-        return true
+        return xPlayer.addInventoryItem(r.name, count) == true
     end
     if r.type == "weapon" then
         local ammo = math.max(0, math.floor(tonumber(r.ammo) or 0))
@@ -103,8 +102,10 @@ local function open(playerId, box)
     end
 
     if given == 0 then
-        xPlayer.addInventoryItem(box, 1)
+        xPlayer.addInventoryItem(box, 1, "Refund: box failed", true)
         Expire.notify(playerId, L.box_failed, "error")
+    elseif #failed > 0 then
+        Expire.notify(playerId, L.box_partly, "error")
     end
 
     pcall(Config.Hooks.OnBoxOpened, playerId, box, rewards)

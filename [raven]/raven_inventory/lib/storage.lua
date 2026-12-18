@@ -19,6 +19,7 @@ local function syncItems()
 end
 
 AddEventHandler("esx:ready", syncItems)
+AddEventHandler("esx:itemsRefreshed", syncItems)
 if next(ESX.Items or {}) == nil then
     syncItems()
 end
@@ -683,7 +684,7 @@ end
 RavenStorage.MOVE_FIELDS = {
     "source", "identifier", "job", "isAdmin", "getName", "getInventoryItem", "removeInventoryItem", "addInventoryItem",
     "canCarryItem", "getAccount", "removeAccountMoney", "addAccountMoney", "getWeapon", "removeWeapon",
-    "hasWeapon", "addWeapon", "setWeaponTint", "addWeaponComponent",
+    "hasWeapon", "addWeapon", "setWeaponTint", "addWeaponComponent", "flushInventory",
 }
 
 local function move(self, xPlayer, id, act, kind, name, amount, rules, reason)
@@ -753,7 +754,13 @@ local function move(self, xPlayer, id, act, kind, name, amount, rules, reason)
                 return false, "player_full"
             end
             data.items[name] = have > amount and have - amount or nil
-            xPlayer.addInventoryItem(name, amount)
+            if not xPlayer.addInventoryItem(name, amount) then
+                data.items[name] = have
+                return false, "player_full"
+            end
+        end
+        if xPlayer.flushInventory then
+            xPlayer.flushInventory()
         end
     elseif kind == "accounts" then
         if act == "put" then

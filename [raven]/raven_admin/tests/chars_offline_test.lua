@@ -97,3 +97,27 @@ test("a_player_who_is_leaving_is_not_edited_live", function()
     eq(plan, nil)
     eq(err, "held")
 end)
+
+local function livePlayer()
+    local p = { calls = {} }
+    p.getInventory = function() return {} end
+    p.getAccounts = function() return {} end
+    p.getLoadout = function() return {} end
+    p.addInventoryItem = function(name, count, reason, force)
+        p.calls[#p.calls + 1] = { name, count, reason, force }
+        if not force then
+            return false, "limit"
+        end
+        return true
+    end
+    return p
+end
+
+test("staff_setting_a_count_on_a_live_player_skips_the_item_limit", function()
+    local p = livePlayer()
+    local plan = { kind = "item", name = "aed", before = 0, after = 60 }
+    local got, err = Chars.edit({ identifier = "char6:a", xPlayer = p }, function() return plan end, "admin: test")
+    eq(err, nil)
+    eq(got, plan)
+    eq(p.calls, { { "aed", 60, "admin: test", true } })
+end)

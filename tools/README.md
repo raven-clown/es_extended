@@ -39,6 +39,13 @@ cd loadtest && npm install
 node ../unit/run.js ../bench/payload.lua
 ```
 
+`bench/inventory_sync.lua` loads the real `server/modules/guard.lua` with stubbed `TriggerClientEvent`, `SetTimeout` (a manual clock in 16 ms ticks), `GetGameTimer` and `ESX.Players`, and runs four cases: 2,000 players getting one item, 2,000 players getting 20 items in one tick, 2,000 players getting one item per tick for 20 ticks, and one player getting 500 items in a loop. It prints Lua CPU for queueing and sending (average of 20 rounds, the stub's own cost included), the worst single tick, packets, packets sent at once, the most packets one flush tick sent, bytes as JSON and when the last packet left.
+
+```sh
+cd loadtest
+node ../unit/run.js ../bench/inventory_sync.lua
+```
+
 ## loadtest
 
 Runs the real server Lua of the core inside a Lua 5.4 VM (wasmoon) under Node, with a host layer that provides the FXServer natives, events, timers, state bags and an oxmysql compatible bridge to the database. Virtual players connect, play and leave in a loop.

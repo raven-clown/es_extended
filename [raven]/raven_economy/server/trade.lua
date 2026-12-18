@@ -100,20 +100,22 @@ function EconomyTrade.check(xPlayer, give, get, items)
     return nil
 end
 
-local function apply(xPlayer, e, sign, reason)
+local function apply(xPlayer, e, sign, reason, force)
     local before = current(xPlayer, e)
+    local why
     if e.t == "item" then
         if sign < 0 then
             xPlayer.removeInventoryItem(e.name, e.count, reason)
         else
-            xPlayer.addInventoryItem(e.name, e.count, reason)
+            local _
+            _, why = xPlayer.addInventoryItem(e.name, e.count, reason, force)
         end
     elseif sign < 0 then
         xPlayer.removeAccountMoney(e.name, e.count, reason)
     else
         xPlayer.addAccountMoney(e.name, e.count, reason)
     end
-    return (current(xPlayer, e) - before) * sign
+    return (current(xPlayer, e) - before) * sign, why
 end
 
 local function undo(xPlayer, done, reason)
@@ -122,7 +124,7 @@ local function undo(xPlayer, done, reason)
         local step = done[i]
         if step.moved > 0 then
             local back = { t = step.e.t, name = step.e.name, count = step.moved }
-            local ok, moved = pcall(apply, xPlayer, back, -step.sign, reason)
+            local ok, moved = pcall(apply, xPlayer, back, -step.sign, reason, true)
             moved = ok and moved or 0
             if not same(moved, step.moved) then
                 broken[#broken + 1] = { t = back.t, name = back.name, count = step.moved - moved, sign = -step.sign }
@@ -132,8 +134,9 @@ local function undo(xPlayer, done, reason)
     return broken
 end
 
---@ Takes give and hands out get as one unit. On any failure everything already moved is put back.
+--@ Takes give and hands out get as one unit. On any failure everything already moved is put back, past the item limit if needed.
 --@ Every step is checked by reading the count or balance before and after, not by return values.
+--@ A give the core refuses for the item limit fails as "full".
 --@ Returns true, or false, a reason, the name it failed on and the steps that could not be put back
 function EconomyTrade.run(xPlayer, give, get, items, reason)
     local why, name = EconomyTrade.check(xPlayer, give, get, items)
@@ -152,13 +155,13 @@ function EconomyTrade.run(xPlayer, give, get, items, reason)
 
     for i = 1, #steps do
         local step = steps[i]
-        local ok, moved = pcall(apply, xPlayer, step.e, step.sign, reason)
+        local ok, moved, why = pcall(apply, xPlayer, step.e, step.sign, reason)
         moved = ok and moved or 0
         step.moved = moved
         done[#done + 1] = step
         if not ok or not same(moved, step.e.count) then
             local broken = undo(xPlayer, done, (reason or "Trade") .. " (refund)")
-            return false, "failed", step.e.name, broken
+            return false, ok and why == "limit" and "full" or "failed", step.e.name, broken
         end
     end
     return true

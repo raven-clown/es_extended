@@ -139,7 +139,12 @@ RegisterNetEvent("esx:giveInventoryItem", function(target, itemType, itemName, i
         local label = owned.label
 
         if sourceXPlayer.removeInventoryItem(itemName, count) then
-            targetXPlayer.addInventoryItem(itemName, count)
+            if not targetXPlayer.addInventoryItem(itemName, count) then
+                sourceXPlayer.addInventoryItem(itemName, count, "Refund of a failed give", true)
+
+                return sourceXPlayer.showNotification(TranslateCap("ex_inv_lim", targetXPlayer.name))
+            end
+
             sourceXPlayer.showNotification(TranslateCap("gave_item", count, label, targetXPlayer.name))
             targetXPlayer.showNotification(TranslateCap("received_item", count, label, sourceXPlayer.name))
             TriggerEvent("esx:onGiveInventoryItem", playerId, target, itemType, itemName, count)

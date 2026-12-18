@@ -474,8 +474,9 @@ local function moveItem(from, to, name, amount, confiscate)
     end
 
     from.removeInventoryItem(name, amount, confiscate and "confiscated" or "searched")
-    if not confiscate then
-        to.addInventoryItem(name, amount, "searched")
+    if not confiscate and not to.addInventoryItem(name, amount, "searched") then
+        from.addInventoryItem(name, amount, "Refund of a failed search move", true)
+        return false, "search_full"
     end
 
     return true
@@ -614,6 +615,10 @@ RegisterNetEvent("raven_inventory:searchAction", function(act, kind, name, amoun
     end
 
     Config.Hooks.OnSearchMove(searcher, s.target, act, kind, name, amount)
+    if kind == "items" and xPlayer.flushInventory then
+        xPlayer.flushInventory()
+        xTarget.flushInventory()
+    end
     TriggerClientEvent("raven_inventory:searchUpdate", searcher, snapshot(xTarget))
 
     log(s.mode == "rob" and "Rob move" or "Search move", ("%s [%d] %s %s x%d %s %s [%d]%s%s"):format(

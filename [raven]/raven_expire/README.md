@@ -15,7 +15,7 @@ Items, weapons and vehicles that expire, for raven_core. It replaces the old ite
 
 ## Requirements
 
-- raven_core 3.0.0 or newer, for item rules and the `esx:ready` event
+- raven_core 3.1.0 or newer, for item rules, the `esx:ready` event and the item limit
 - oxmysql
 - [raven_inventory](../raven_inventory/README.md) 1.3.0, [raven_vault](../raven_vault/README.md) 2.1.0, [raven_trunk](../raven_trunk/README.md) 1.2.0 and [raven_garage](../raven_garage/README.md) 2.2.0 for the parts that touch them
 
@@ -55,7 +55,7 @@ Server:
 
 | Export | Use |
 | --- | --- |
-| `give(playerId, name, count, time)` | Give a timed item |
+| `give(playerId, name, count, time, force)` | Give a timed item. `force = true` skips the carry check and the item limit, for staff tools |
 | `giveWeapon(playerId, name, ammo, time)` | Give a timed weapon |
 | `giveVehicle(playerId, model, type, time, garage)` | Give a timed vehicle |
 | `list(identifier)` | Everything a player holds that expires |

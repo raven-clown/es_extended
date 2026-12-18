@@ -16,8 +16,8 @@ Vehicle trunks for raven_core, split out of the old raven_garage. The trunk open
 
 ## Requirements
 
-- This core (`raven_core` 3.0.0 or newer)
-- [raven_inventory](../raven_inventory/README.md) 1.9.0 or newer
+- This core (`raven_core` 3.1.0 or newer)
+- [raven_inventory](../raven_inventory/README.md) 1.10.0 or newer
 - oxmysql
 - raven_garage is optional. Without it, owners are read from `owned_vehicles`
 

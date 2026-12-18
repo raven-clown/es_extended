@@ -885,6 +885,37 @@ function TriggerClientEventInternal(name, target, payload, length)
     deliver(name, target, length or payload.size, unpack(payload.args, 1, payload.args.n))
 end
 
+local inventoryRevs = {}
+
+Host.client["esx:inventorySync"] = function(target, payload)
+    local rev = rawtype(payload) == "table" and payload[1]
+
+    if math.type(rev) ~= "integer" or #payload % 2 ~= 1 then
+        Host.count("inventoryBadPackets")
+        return
+    end
+
+    local last = inventoryRevs[target]
+
+    if last and rev ~= last + 1 then
+        Host.count("inventoryRevGaps")
+        SetTimeout(50, function()
+            Host.net(target, "esx:inventoryResync")
+        end)
+    end
+
+    inventoryRevs[target] = rev
+end
+
+Host.client["esx:inventoryFull"] = function(target, rev)
+    Host.count("inventoryResyncs")
+    inventoryRevs[target] = rev
+end
+
+function Host.forgetInventoryRev(id)
+    inventoryRevs[id] = nil
+end
+
 local bagHandlers = {}
 
 function AddStateBagChangeHandler(key, _, fn)
@@ -1012,6 +1043,7 @@ function World.disconnect(id, reason)
 
     player.leaving = true
     trigger("playerDropped", id, reason or "Exiting")
+    Host.forgetInventoryRev(id)
 
     for vehicleId in pairs(player.vehicles) do
         World.removeEntity(vehicleId)

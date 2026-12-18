@@ -28,10 +28,13 @@ local function player(inv, acc, opts)
         p.inv[name] = p.inv[name] - n
         return true
     end
-    p.addInventoryItem = function(name, n)
+    p.addInventoryItem = function(name, n, _, force)
         p.calls = p.calls + 1
         if (opts.failAdd or {})[name] then
             return false
+        end
+        if not force and (opts.limitAdd or {})[name] then
+            return false, "limit"
         end
         if (opts.throwAdd or {})[name] then
             error("boom")
@@ -140,6 +143,17 @@ test("failed_give_refunds_every_input", function()
     eq({ ok, why, name }, { false, "failed", "bread" })
     eq(broken, {})
     eq(p.inv, { fish = 4, crab = 0 })
+    eq(p.acc.money, 100)
+end)
+
+test("core_limit_on_give_refunds_and_says_full", function()
+    local give = { { t = "item", name = "fish", count = 2 }, { t = "account", name = "money", count = 50 } }
+    local get = { { t = "item", name = "bread", count = 1 } }
+    local p = player({ fish = 4 }, { money = 100 }, { limitAdd = { bread = true, fish = true } })
+    local ok, why, name, broken = Trade.run(p, Trade.totals(give, 1), Trade.totals(get, 1), ITEMS)
+    eq({ ok, why, name }, { false, "full", "bread" })
+    eq(broken, {})
+    eq(p.inv, { fish = 4 })
     eq(p.acc.money, 100)
 end)
 

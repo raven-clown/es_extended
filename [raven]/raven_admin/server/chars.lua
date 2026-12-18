@@ -157,7 +157,7 @@ local function liveApply(xPlayer, plan, note)
     if plan.kind == "item" then
         local d = plan.after - plan.before
         if d > 0 then
-            return xPlayer.addInventoryItem(plan.name, d, note) ~= false
+            return xPlayer.addInventoryItem(plan.name, d, note, true) ~= false
         end
         return xPlayer.removeInventoryItem(plan.name, -d, note) ~= false
     elseif plan.kind == "money" then

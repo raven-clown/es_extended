@@ -74,7 +74,7 @@ if not IsDuplicityVersion() then -- Only register this event for the client
 
         local removed = false
 
-        for i = 1, #changes, 2 do
+        for i = 2, #changes, 2 do
             local name, count = changes[i], changes[i + 1]
             local entry = index[name] and inventory[index[name]]
 
@@ -82,8 +82,8 @@ if not IsDuplicityVersion() then -- Only register this event for the client
                 entry.count = count
                 removed = removed or count <= 0
             elseif count > 0 then
-                local label, weight = exports.raven_core:GetItemInfo(name)
-                inventory[#inventory + 1] = { name = name, count = count, label = label or name, weight = weight or 0 }
+                local label, weight, limit = exports.raven_core:GetItemInfo(name)
+                inventory[#inventory + 1] = { name = name, count = count, label = label or name, weight = weight or 0, limit = limit }
                 index[name] = #inventory
             end
         end
@@ -120,7 +120,25 @@ if not IsDuplicityVersion() then -- Only register this event for the client
             end
         end
 
-        inventory[#inventory + 1] = { name = item, count = count, label = label or item, weight = weight or 0 }
+        local infoLabel, infoWeight, limit = exports.raven_core:GetItemInfo(item)
+        inventory[#inventory + 1] = { name = item, count = count, label = label or infoLabel or item, weight = weight or infoWeight or 0, limit = limit }
+    end)
+
+    ESX.SecureNetEvent("esx:inventoryFull", function(_, counts)
+        if type(counts) ~= "table" or not ESX.PlayerData.inventory then
+            return
+        end
+
+        local inventory = {}
+
+        for name, count in pairs(counts) do
+            if type(name) == "string" and type(count) == "number" and count > 0 then
+                local label, weight, limit = exports.raven_core:GetItemInfo(name)
+                inventory[#inventory + 1] = { name = name, count = count, label = label or name, weight = weight or 0, limit = limit }
+            end
+        end
+
+        ESX.PlayerData.inventory = inventory
     end)
 
     ESX.SecureNetEvent("esx:removeInventoryItem", function(item, count, showNotification)
