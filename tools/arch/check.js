@@ -7,6 +7,7 @@ const { checkResource } = require(path.join(__dirname, "rules.js"));
 const REPO = path.resolve(__dirname, "..", "..");
 const ALLOWLIST = path.join(__dirname, "allowlist.json");
 const write = process.argv.includes("--write");
+const init = process.argv.includes("--init");
 const verbose = process.argv.includes("--verbose");
 
 const allow = fs.existsSync(ALLOWLIST) ? JSON.parse(fs.readFileSync(ALLOWLIST, "utf8")) : {};
@@ -44,13 +45,19 @@ for (const [name, dir] of [...RESOURCES].sort(([a], [b]) => a.localeCompare(b)))
 
 for (const name of Object.keys(allow)) {
     if (!RESOURCES.has(name)) problems.push(`allowlist names ${name}, which is not a resource`);
+    else if (CORE_NAMES.includes(name) || isCoreRoot(RESOURCES.get(name))) problems.push(`allowlist names ${name}, which is the core or its forwarder and is never checked`);
 }
 
-if (write) {
-    for (const name of Object.keys(next)) next[name].sort();
-    fs.writeFileSync(ALLOWLIST, JSON.stringify(next, null, 4) + "\n");
-    console.log(`wrote ${Object.values(next).flat().length} entries to tools/arch/allowlist.json`);
-    process.exit(0);
+if (write || init) {
+    const out = {};
+    for (const [name, keys] of Object.entries(next)) {
+        const kept = init ? keys : keys.filter((key) => (allow[name] || []).includes(key));
+        if (kept.length) out[name] = kept.sort();
+    }
+    fs.writeFileSync(ALLOWLIST, JSON.stringify(out, null, 4) + "\n");
+    const added = problems.filter((p) => !p.includes("allowlist")).length;
+    console.log(`wrote ${Object.values(out).flat().length} entries to tools/arch/allowlist.json${!init && added ? `, ${added} new violations were not added, fix them` : ""}`);
+    process.exit(!init && added ? 1 : 0);
 }
 
 for (const line of problems) console.log(line);

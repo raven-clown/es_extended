@@ -40,7 +40,10 @@ function resolve(map, rel) {
     const cut = clean.indexOf("/");
     const name = cut < 0 ? clean : clean.slice(0, cut);
     let dir = map.get(name);
-    if (CORE_NAMES.includes(name) && !(dir && isCoreRoot(dir))) dir = coreDir(map);
+    if (CORE_NAMES.includes(name) && !(dir && isCoreRoot(dir))) {
+        const own = dir && (cut < 0 || fs.existsSync(path.join(dir, clean.slice(cut + 1))));
+        if (!own) dir = coreDir(map);
+    }
     if (!dir) throw new Error(`unknown resource "${name}" in ${rel}`);
     return cut < 0 ? dir : path.join(dir, clean.slice(cut + 1));
 }

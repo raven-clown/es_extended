@@ -27,16 +27,16 @@ function quoted(text) {
 
 function answersExport(source, name) {
     const [res, exp] = name.split(":");
-    const viaHelper = new RegExp(`alias\\s*\\(\\s*${quoted(res)}\\s*,\\s*${quoted(exp)}`);
-    const viaEvent = new RegExp(quoted(`__cfx_export_${res}_${exp}`));
+    const viaHelper = new RegExp(`(?:^|[^\\w.:])alias\\s*\\(\\s*${quoted(res)}\\s*,\\s*${quoted(exp)}\\s*,`);
+    const viaEvent = new RegExp(`AddEventHandler\\s*\\(\\s*${quoted(`__cfx_export_${res}_${exp}`)}\\s*,`);
     return viaHelper.test(source) || viaEvent.test(source);
 }
 
 function answersEvent(source, entry) {
     const name = quoted(entry.name);
     const re = entry.direction === "fire"
-        ? new RegExp(`Trigger(?:Client)?Event\\s*\\(\\s*${name}`)
-        : new RegExp(`(?:RegisterNetEvent|AddEventHandler|RegisterServerEvent)\\s*\\(\\s*${name}`);
+        ? new RegExp(`Trigger(?:Latent)?(?:Client)?Event\\s*\\(\\s*${name}`)
+        : new RegExp(`(?:RegisterNetEvent|AddEventHandler|RegisterServerEvent)\\s*\\(\\s*${name}\\s*,`);
     return re.test(source);
 }
 

@@ -63,12 +63,32 @@ test("an export name counts as answered through the alias helper or the raw expo
     assert.strictEqual(answersExport("AddEventHandler('__cfx_export_errorism.status_pause', function(cb) cb(pause) end)", "errorism.status:pause"), true);
     assert.strictEqual(answersExport('alias("nc_vehiclekey", "ToggleLockVehicle", t)', "nc_vehiclekey:ReloadVehicleKey"), false);
     assert.strictEqual(answersExport("AddEventHandler('__cfx_export_errorismXstatus_pause', f)", "errorism.status:pause"), false);
+    assert.strictEqual(answersExport('myalias("nc_garage", "AddVehicle", f)', "nc_garage:AddVehicle"), false);
+    assert.strictEqual(answersExport("TriggerEvent('__cfx_export_nc_garage_AddVehicle')", "nc_garage:AddVehicle"), false);
 });
 
 test("events are answered by a handler or, for fired names, by a trigger", () => {
     assert.strictEqual(answersEvent("RegisterNetEvent('bt_parking:changeOwner', f)", { name: "bt_parking:changeOwner", direction: "handle" }), true);
     assert.strictEqual(answersEvent("TriggerEvent('bt_parking:changeOwner')", { name: "bt_parking:changeOwner", direction: "handle" }), false);
     assert.strictEqual(answersEvent('TriggerClientEvent("nc:setPlayerName", -1, n)', { name: "nc:setPlayerName", direction: "fire" }), true);
+    assert.strictEqual(answersEvent("RegisterNetEvent('bt_parking:changeOwner')", { name: "bt_parking:changeOwner", direction: "handle" }), false);
+});
+
+test("strings and comments are read the way Lua reads them", () => {
+    const dir = fixture({
+        "server/a.lua": "print(\"--\") MySQL.query('x')\nq([[SELECT 1 -- x]], MySQL.query)\n---[[ one line comment\nESX.GetPlayerFromId(1)\n--]]",
+        "server/b.lua": "local r = exports.oxmysql:execute('select 1')\nlocal s = exports['oxmysql']:query('x')",
+    });
+    const found = checkResource(dir);
+    assert.deepStrictEqual(rules(found, "server/a.lua").sort(), ["ESX", "MySQL", "MySQL"].sort());
+    assert.deepStrictEqual(rules(found, "server/b.lua"), ["MySQL", "MySQL"]);
+});
+
+test("domain names defined in the file, parameters and strings are not natives, Citizen calls are", () => {
+    const dir = fixture({
+        "shared/domain/x.lua": "local Helper\nHelper = function(x) return x end\nlocal M = {}\nfunction M.map(t, Fn) return Fn(Helper(t)) end\nlocal s = \"Call Support(now)\"\nfunction M.bad() Citizen.Wait(0) return Citizen.InvokeNative(1) end\nreturn M",
+    });
+    assert.deepStrictEqual(rules(checkResource(dir), "shared/domain/x.lua"), ["Citizen", "Citizen"]);
 });
 
 let failed = 0;

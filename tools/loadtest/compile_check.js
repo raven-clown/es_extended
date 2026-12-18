@@ -26,7 +26,7 @@ function walk(folder, out) {
 
 (async () => {
     const lua = await new LuaFactory().createEngine();
-    const isCoreRoot = coreLayout(ROOT);
+    const isCoreRoot = process.env.ESX_ROOT ? fs.existsSync(path.join(ROOT, "locale.lua")) && fs.existsSync(path.join(ROOT, "shared")) : coreLayout(ROOT);
     const files = isCoreRoot
         ? [...walk(path.join(ROOT, "server"), []), ...walk(path.join(ROOT, "shared"), []), ...walk(path.join(ROOT, "config"), []), path.join(ROOT, "locale.lua"), path.join(__dirname, "host.lua"), path.join(__dirname, "driver.lua"), path.join(__dirname, "overrides.lua")]
         : walk(ROOT, []);
