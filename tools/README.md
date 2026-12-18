@@ -68,3 +68,32 @@ node sim.js --db bench_base --players 2048 --fighters 50 --duration 360 --save 1
 The report holds tick timings, per-file Lua CPU, SQL timings per query shape, network bytes per event, state bag traffic, anti-cheat detections and false positives, relog consistency checks, a database comparison of saved rows, and with `--crash` the data lost at the cut.
 
 What it does not cover: client scripts, the game's own sync, network latency, and the real oxmysql and FXServer scheduler. Results show the relative cost of core code paths, not exact production numbers.
+
+## Finding the core
+
+Every tool finds the core by its resource name, `raven_core` or `es_extended`, and only accepts a folder that has `core.lua`, `locale.lua` and `shared/`. A thin `es_extended` resource that only forwards to the core is skipped. `ESX_ROOT` still overrides the folder for the load test and the compile check, and with it set the compile check treats any folder with `locale.lua` and `shared/` as a core, as before. Unit tests may load core files as `es_extended/...` or `raven_core/...`; a path that exists in the forwarder itself loads the forwarder's file.
+
+## arch
+
+Checks that resources keep framework and database code in their config files. No database and no `npm install` needed.
+
+```sh
+node arch/check.js            # layer rules, fails on new violations and on stale allowlist entries
+node arch/check.js --write    # drop allowlist entries that are clean now, never adds new ones
+node arch/check.js --init     # build allowlist.json from scratch, only when the check is first added
+node arch/compat.js           # how many names in compat-names.json any resource answers (--all adds documented ones)
+node arch/self_test.js        # tests for the two checks
+```
+
+Rules for every resource except the core:
+
+| Folder | May not use |
+| --- | --- |
+| `server/`, `client/`, `lib/` | `ESX`, `xPlayer`, `MySQL`, `exports.oxmysql`, `exports.es_extended`, `exports.raven_core`, the `esx:getSharedObject` event |
+| `shared/domain/` | the above, any `exports`, `Citizen.*`, and any native (a capitalised global call that the file does not define as a function, local, global or parameter) |
+
+`config/` (including `config/functions/`) and `bridge/` are where those calls belong. `tests`, `web` and `html` folders are not checked. Comments are skipped the way Lua reads them, and in `shared/domain/` text inside strings is skipped too.
+
+`allowlist.json` lists the files that broke the rules when the check was added. A resource leaves the list file by file as it is converted. An entry whose file is now clean makes the check fail, and `--write` only removes entries, so the list only shrinks. The list works per file: a listed file can still gain new hits, so keep converted code out of listed files. Entries for the core or its forwarder are an error, since those are never checked.
+
+`compat-names.json` lists export and event names that other scripts call and that raven resources are meant to answer. `use: "called"` means a script really calls it, `"documented"` means it is only documented. `compat.js --list` prints the ones nobody answers yet and `--strict` fails on them. An export counts as answered when a resource registers it with `alias("<resource>", "<export>", fn)` or an `AddEventHandler` on the `__cfx_export_<resource>_<export>` event. An event with `direction: "handle"` needs a handler function, one with `"fire"` needs a trigger. The check reads every resource together and does not look at `side`, so it says a name is answered somewhere, not on which side. `provide` in a manifest does not answer exports.

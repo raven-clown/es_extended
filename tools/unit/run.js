@@ -2,14 +2,14 @@ const fs = require("fs");
 const path = require("path");
 const { LuaFactory } = require(path.join(__dirname, "..", "loadtest", "node_modules", "wasmoon"));
 
-const { resources, resolve } = require(path.join(__dirname, "..", "resources.js"));
+const { resources, resolve, CORE_NAMES } = require(path.join(__dirname, "..", "resources.js"));
 
 const REPO = path.resolve(__dirname, "..", "..");
 const RESOURCES = resources(REPO);
 
 function locate(rel) {
     const name = String(rel).replace(/\\/g, "/").split("/")[0];
-    if (RESOURCES.has(name)) return resolve(RESOURCES, rel);
+    if (RESOURCES.has(name) || CORE_NAMES.includes(name)) return resolve(RESOURCES, rel);
     if (name.startsWith("[")) throw new Error(`load by resource name, not folder: ${rel}`);
     const full = path.join(REPO, rel);
     if (!fs.existsSync(full)) throw new Error(`unknown resource "${name}" and no repo file ${rel}`);
