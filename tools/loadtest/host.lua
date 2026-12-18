@@ -1482,7 +1482,7 @@ function GetResourceState(name)
 end
 
 function GetResourceMetadata(_, key)
-    return key == "version" and "2.1.0" or nil
+    return key == "version" and "3.0.0" or nil
 end
 
 function GetNumResourceMetadata()

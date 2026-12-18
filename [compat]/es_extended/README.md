@@ -10,6 +10,7 @@ A small resource that keeps scripts written for es_extended working on raven_cor
 | `shared_script '@es_extended/imports.lua'` | loads raven_core's `core.lua` |
 | `shared_script '@es_extended/locale.lua'` | loads raven_core's `locale.lua` |
 | `client_script '@es_extended/client/modules/wrapper.lua'` | loads raven_core's NUI chunk wrapper |
+| `nui://es_extended/html/js/wrapper.js` and `nui://es_extended/locale.js` in a NUI page | served from copies of raven_core's files, kept identical by a unit test |
 | `dependency 'es_extended'` | satisfied by this resource |
 | `TriggerEvent('esx:getSharedObject', cb)` | raven_core answers it, this resource is not involved |
 

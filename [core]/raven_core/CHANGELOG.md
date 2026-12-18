@@ -12,12 +12,13 @@ All notable changes to this core. Versions follow [semantic versioning](https://
 - Clients download the item catalog once more after the update, because the cached copy is stored per resource name
 
 ### Added
-- `[compat]/es_extended`, a small resource with no code of its own that keeps scripts written for es_extended working: `exports.es_extended:getSharedObject()`, `@es_extended/imports.lua`, `@es_extended/locale.lua`, `@es_extended/client/modules/wrapper.lua` and `dependency 'es_extended'`. raven_core answers `getSharedObject` under the old name itself, so the core still sees the real calling resource
+- raven_core answers `exports.es_extended:getSharedObject()` itself, so old scripts get the shared object and the core still sees the real calling resource
+- `[compat]/es_extended`, a small resource with no code of its own for old scripts that load files from es_extended: `@es_extended/imports.lua`, `@es_extended/locale.lua`, `@es_extended/client/modules/wrapper.lua`, `nui://es_extended/html/js/wrapper.js`, `nui://es_extended/locale.js` and `dependency 'es_extended'`
 - `addHoneypot` also refuses event names under `raven_core:`
+- Callbacks, secure net events, interactions and item rules the core registers for itself are labelled with the core's own name, so restarting the compat `es_extended` never removes them
 
 ### Fixed
-- Callbacks, secure net events, interactions and item rules the core registers for itself are labelled with the core's own name. Before, they carried `es_extended`, so restarting a resource of that name would have removed them
-- `ESX.require` and `ESX.load` without an `@resource/` prefix, used when ox_lib is not installed, now resolve to the calling resource instead of the core
+- `ESX.require`, `ESX.load` and `ESX.loadJson` without an `@resource/` prefix, used when ox_lib is not installed, resolve to the calling resource instead of the core, also when called from inside an `ESX.Point` callback
 
 ## [2.10.0] - 2026-12-16
 

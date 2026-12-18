@@ -8,7 +8,7 @@ Get the shared object as usual:
 local ESX = exports.raven_core:getSharedObject()
 ```
 
-or add `shared_script '@raven_core/imports.lua'` to your manifest. Older scripts that still use `exports.es_extended:getSharedObject()` or `@es_extended/imports.lua` keep working through the `[compat]/es_extended` resource.
+or add `shared_script '@raven_core/imports.lua'` to your manifest. Older scripts keep working: raven_core answers `exports.es_extended:getSharedObject()` itself, and the `[compat]/es_extended` resource serves `@es_extended/imports.lua` and the other old file paths.
 
 ## Exports
 

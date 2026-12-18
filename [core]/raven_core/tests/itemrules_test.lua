@@ -71,6 +71,19 @@ test("clear_removes_only_callers_rules", function()
     eq(GlobalState["esx:itemRules"].item.card_x2, nil)
 end)
 
+test("core_rules_belong_to_the_core_not_es_extended", function()
+    GetCurrentResourceName = function() return "raven_core" end
+    invoking = nil
+    ESX.SetItemRules("item", "core_badge", { give = false })
+    invoking = "es_extended"
+    eq(ESX.ClearItemRules(), 0)
+    eq(ESX.GetItemRules("item", "core_badge").give, false)
+    invoking = nil
+    eq(ESX.ClearItemRules(), 1)
+    eq(ESX.GetItemRules("item", "core_badge"), nil)
+    invoking = "raven_expire"
+end)
+
 test("bad_input_rejected", function()
     eq(ESX.SetItemRules("thing", "x", {}), false)
     eq(ESX.SetItemRules("item", "", {}), false)

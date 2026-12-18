@@ -1,6 +1,6 @@
 # raven_core
 
-raven_core 3.0.0 is a FiveM roleplay framework core based on [ESX Legacy](https://github.com/esx-framework/esx_core), tuned for servers with 2,000 or more players on OneSync Infinity.
+raven_core is a FiveM roleplay framework core based on [ESX Legacy](https://github.com/esx-framework/esx_core), tuned for servers with 2,000 or more players on OneSync Infinity.
 
 It stays compatible with the ESX API (`ESX.GetPlayerFromId`, `xPlayer.addInventoryItem`, `esx:playerLoaded` and the rest), so existing ESX resources keep working. On top of that it adds the systems a large server would otherwise run as separate resources, and every hot path has been measured under simulated load.
 
@@ -43,7 +43,7 @@ It stays compatible with the ESX API (`ESX.GetPlayerFromId`, `xPlayer.addInvento
    ensure esx_context
    ```
 
-   The core resource is `raven_core`. Older scripts that still use `exports.es_extended:getSharedObject()`, `@es_extended/imports.lua` or `dependency 'es_extended'` keep working through the small `[compat]/es_extended` resource. Start it right after `raven_core` and before every other script. The database can keep its `es_extended` name.
+   The core resource is `raven_core`. raven_core answers `exports.es_extended:getSharedObject()` itself. Older scripts that load `@es_extended/` files or declare `dependency 'es_extended'`, including the ESX Legacy menus and notify resources, need the small `[compat]/es_extended` resource. Start it right after `raven_core` and before every other script. The database can keep its `es_extended` name.
 
 3. Start the server. With `Config.Database.AutoMigrate = true` the tables are created on first start.
 

@@ -314,7 +314,7 @@ if GetResourceState("ox_lib") == "missing" then
 
             resource = src:match('^@@([^/]+)/.+')
 
-            if resource and not src:find('^@@raven_core/core%.lua') then
+            if resource and not src:find('^@@raven_core/') then
                 return resource, modName
             end
 

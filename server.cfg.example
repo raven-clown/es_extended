@@ -213,8 +213,8 @@ ensure spawnmanager         # raven_core turns its auto spawn off and spawns pla
 ensure oxmysql
 ensure raven_core
 
-## es_extended from [compat] only keeps old ESX scripts working (their @es_extended/ files).
-## Start it right after the core and before any of those scripts.
+## es_extended from [compat] serves the @es_extended/ files that ESX scripts load, the esx_menu_*,
+## esx_notify and other ESX Legacy resources below included. Start it right after the core.
 ensure es_extended
 
 ## Screen capture for log screenshots and videos (screencapture, or screenshot-basic for pictures only),

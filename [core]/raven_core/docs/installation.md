@@ -2,7 +2,7 @@
 
 ## Requirements
 
-These are the requirements for raven_core 3.0.0.
+These are the requirements for raven_core.
 
 - FXServer artifact 10188 or newer. The core refuses connections on older artifacts.
 - OneSync Infinity. Players are refused when OneSync is `off` or `legacy`.
@@ -11,7 +11,7 @@ These are the requirements for raven_core 3.0.0.
 
 ## Fresh install
 
-1. Copy the `[core]/raven_core` and `[compat]/es_extended` folders of this repository into your resources folder (`[core]` and `[compat]` category folders are fine). The core folder name must stay `raven_core`, other resources call `exports.raven_core`. Older scripts that still use `exports.es_extended:getSharedObject()`, `@es_extended/imports.lua` or `dependency 'es_extended'` keep working through the small `[compat]/es_extended` resource, so keep that folder name as `es_extended`.
+1. Copy the `[core]/raven_core` and `[compat]/es_extended` folders of this repository into your resources folder (`[core]` and `[compat]` category folders are fine). The core folder name must stay `raven_core`, other resources call `exports.raven_core`. raven_core answers `exports.es_extended:getSharedObject()` itself. Older scripts that load `@es_extended/` files or declare `dependency 'es_extended'`, including the ESX Legacy menus and notify resources, need the small `[compat]/es_extended` resource, so keep that folder name as `es_extended`.
 2. Create an empty database, for example `es_extended`, with the `utf8mb4` character set. The database name does not have to match the resource name.
 3. Copy [`server.cfg.example`](../../../server.cfg.example) from the root of this repository to `server.cfg` and fill in every value marked `CHANGE`. It covers network, keys, 2,048 slots with OneSync, client protection, network abuse convars, oxmysql, the core's webhooks, permissions and the resource start order, with a comment on every line. The minimum is:
 

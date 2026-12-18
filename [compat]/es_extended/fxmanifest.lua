@@ -9,6 +9,8 @@ files {
     'imports.lua',
     'locale.lua',
     'client/modules/wrapper.lua',
+    'html/js/wrapper.js',
+    'locale.js',
 }
 
 dependency 'raven_core'
