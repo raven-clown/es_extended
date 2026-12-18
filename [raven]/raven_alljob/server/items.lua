@@ -15,6 +15,7 @@ local function sync()
 end
 
 AddEventHandler("esx:ready", sync)
+AddEventHandler("esx:itemsRefreshed", sync)
 
 if next(cache) == nil then
     sync()

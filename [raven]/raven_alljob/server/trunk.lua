@@ -342,16 +342,25 @@ end
 function Trunk.plan(xPlayer, list, usage, perks)
     local weight, maxWeight = xPlayer.getWeight(), xPlayer.getMaxWeight()
     local plans = {}
+    local counts = {}
     for i = 1, #list do
         local entry = list[i]
         local info = Items.info(entry.item)
-        local owned = xPlayer.getInventoryItem(entry.item)
-        local playerRoom = Logic.fit(entry.count, Logic.limitWith(info, perks), owned and owned.count or 0, weight, maxWeight)
+        local owned = counts[entry.item]
+        if not owned then
+            local item = xPlayer.getInventoryItem(entry.item)
+            owned = item and tonumber(item.count) or 0
+        end
+        local limited = Logic.limitWith(info, perks)
+        local playerRoom = Logic.fit(entry.count, limited, owned, weight, maxWeight)
         local trunkRoom = usage and Logic.trunkRoom(usage, info) or 0
         local plan = Logic.split(entry.count, trunkRoom, playerRoom)
         plan.item = entry.item
         plan.info = info
+        plan.limited = limited
+        plan.perk = limited ~= info
         plans[i] = plan
+        counts[entry.item] = owned + plan.player
         local per = info and tonumber(info.weight) or 0
         weight = weight + plan.player * per
         if usage and plan.trunk > 0 then
@@ -361,6 +370,12 @@ function Trunk.plan(xPlayer, list, usage, perks)
     return plans
 end
 
+local function room(xPlayer, plan, count)
+    local info = plan.limited or Items.info(plan.item)
+    local owned = xPlayer.getInventoryItem(plan.item)
+    return Logic.fit(count, info, owned and tonumber(owned.count) or 0, xPlayer.getWeight(), xPlayer.getMaxWeight())
+end
+
 function Trunk.apply(src, xPlayer, plans)
     local given = {}
     for i = 1, #plans do
@@ -368,8 +383,13 @@ function Trunk.apply(src, xPlayer, plans)
         local out = given[plan.item] or { trunk = 0, player = 0, lost = 0 }
         given[plan.item] = out
         if plan.player > 0 then
-            xPlayer.addInventoryItem(plan.item, plan.player)
-            out.player = out.player + plan.player
+            local fit = room(xPlayer, plan, plan.player)
+            if fit > 0 and xPlayer.addInventoryItem(plan.item, fit, nil, plan.perk == true) then
+                out.player = out.player + fit
+                out.lost = out.lost + plan.player - fit
+            else
+                out.lost = out.lost + plan.player
+            end
         end
         if plan.trunk > 0 then
             local ok, toTrunk, toPlayer = pcall(function()
@@ -378,8 +398,10 @@ function Trunk.apply(src, xPlayer, plans)
             toTrunk = ok and tonumber(toTrunk) or 0
             toPlayer = ok and tonumber(toPlayer) or 0
             if not ok then
-                xPlayer.addInventoryItem(plan.item, plan.trunk)
-                toPlayer = plan.trunk
+                local fit = room(xPlayer, plan, plan.trunk)
+                if fit > 0 and xPlayer.addInventoryItem(plan.item, fit, nil, plan.perk == true) then
+                    toPlayer = fit
+                end
             end
             out.trunk = out.trunk + toTrunk
             out.player = out.player + toPlayer

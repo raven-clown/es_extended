@@ -293,8 +293,17 @@ ESX.RegisterCommand(
 ESX.RegisterCommand(
     "giveitem",
     "admin",
-    function(xPlayer, args)
-        args.playerId.addInventoryItem(args.item, args.count)
+    function(xPlayer, args, showError)
+        local ok, why = args.playerId.addInventoryItem(args.item, args.count)
+
+        if not ok then
+            if why == "limit" then
+                local item = ESX.Items[args.item]
+                return showError(TranslateCap("command_giveitem_limit", args.playerId.name, item.limit, item.label))
+            end
+
+            return showError(TranslateCap("command_giveitem_failed"))
+        end
         -- if Config.AdminLogging then
         --     ESX.DiscordLogFields("UserActions", "Give Item /giveitem Triggered!", "pink", {
         --         { name = "Player", value = xPlayer and xPlayer.name or "Server Console", inline = true },
@@ -439,19 +448,31 @@ ESX.RegisterCommand("refreshjobs", "admin", function()
     ESX.RefreshJobs()
 end, true, { help = TranslateCap("command_clearall") })
 
-    -- ESX.RegisterCommand("refreshitems", "admin", function(xPlayer)
-    --     local itemCount = ESX.RefreshItems()
+ESX.RegisterCommand("refreshitems", "admin", function(xPlayer)
+    local function report(msg)
+        if xPlayer then
+            xPlayer.showNotification(msg)
+        else
+            print(("[^2raven_core^7] %s"):format(msg))
+        end
+    end
 
-    --     xPlayer.showNotification(Translate("command_refreshitems_success", itemCount), true, false, 140)
-    -- end, true, { help = TranslateCap("command_refreshitems") })
+    local ok, err = Core.ReloadItemLimits()
+
+    if not ok then
+        report(TranslateCap("command_refreshitems_config", err))
+    end
+
+    report(TranslateCap("command_refreshitems_success", ESX.RefreshItems()))
+end, true, { help = TranslateCap("command_refreshitems") })
 
 ESX.RegisterCommand(
     "clearinventory",
     "admin",
     function(xPlayer, args)
-        for _, v in ipairs(args.playerId.inventory) do
+        for name, v in pairs(args.playerId.inventory) do
             if v.count > 0 then
-                args.playerId.setInventoryItem(v.name, 0)
+                args.playerId.setInventoryItem(name, 0)
             end
         end
         TriggerEvent("esx:playerInventoryCleared", args.playerId)

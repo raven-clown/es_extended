@@ -48,7 +48,7 @@ In the browser preview `?shop=corner` (or `harbor`, `fence`, `guide`) opens that
 
 ## Requirements
 
-- raven_core 3.0.0 or newer
+- raven_core 3.1.0 or newer
 - oxmysql
 - raven_inventory (shop points and item pictures)
 - raven_logs (optional) for trade logs

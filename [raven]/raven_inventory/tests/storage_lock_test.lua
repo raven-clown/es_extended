@@ -45,7 +45,7 @@ local function player(id, count)
     p.getInventoryItem = function() return { count = p.bag } end
     p.canCarryItem = function() return true end
     p.removeInventoryItem = function(_, n) p.calls = p.calls + 1 p.bag = p.bag - n end
-    p.addInventoryItem = function(_, n) p.calls = p.calls + 1 p.bag = p.bag + n end
+    p.addInventoryItem = function(_, n) p.calls = p.calls + 1 p.bag = p.bag + n return true end
     return p
 end
 

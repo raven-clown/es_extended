@@ -56,9 +56,9 @@ local function finish(src, token)
     end
     if not Effects.apply(ctx) then
         if consume then
-            xPlayer.addInventoryItem(s.name, 1, "Refund: use failed")
+            xPlayer.addInventoryItem(s.name, 1, "Refund: use failed", true)
         end
-        return refuse(src, token, "failed")
+        return refuse(src, token, ctx.why or "failed")
     end
     TriggerClientEvent("raven_useitems:done", src, token)
     log(ctx, s.name)

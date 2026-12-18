@@ -24,7 +24,7 @@ It is a UI layer. Every give, drop and use goes through the core's own server ev
 
 ## Requirements
 
-- This core (`raven_core` 3.0.0 or newer) with `Config.CustomInventory = false` in `config/inventory.lua` (the default)
+- This core (`raven_core` 3.1.0 or newer) with `Config.CustomInventory = false` in `config/inventory.lua` (the default)
 - The ESX Legacy UI resources the core already needs (`esx_notify` for notifications)
 
 ## Install

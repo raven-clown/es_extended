@@ -74,8 +74,16 @@ kinds.give = {
         end
     end,
     apply = function(ctx)
+        local xPlayer, given = ctx.xPlayer, {}
         for name, count in pairs(ctx.effect.items or {}) do
-            ctx.xPlayer.addInventoryItem(name, count)
+            if not xPlayer.addInventoryItem(name, count) then
+                for i = 1, #given do
+                    xPlayer.removeInventoryItem(given[i][1], given[i][2], "Refund: use failed")
+                end
+                ctx.why = "cant_carry"
+                return false
+            end
+            given[#given + 1] = { name, count }
         end
         return true
     end,

@@ -2,6 +2,12 @@
 
 All notable changes to raven_trunk. Versions follow [semantic versioning](https://semver.org).
 
+## [1.6.0] - 2026-12-18
+
+### Changed
+- Needs raven_core 3.1.0, which enforces item limits in `addInventoryItem`. When `store` sends overflow to a player and the core refuses it, the amount goes to `raven_trunk:overflow` and is not reported as given
+- Needs raven_inventory 1.10.0, whose storage library carries `flushInventory` and resyncs items when the core reloads them (`esx:itemsRefreshed`)
+
 ## [1.5.1] - 2026-12-18
 
 ### Changed

@@ -2,6 +2,13 @@
 
 All notable changes to raven_admin. Versions follow [semantic versioning](https://semver.org).
 
+## [1.5.0] - 2026-12-18
+
+### Changed
+- Needs raven_core 3.1.0, which enforces item limits in `addInventoryItem`. Giving items from the panel and setting an item count on a player in game pass `force`, so staff can go past an item limit
+- A player given items from the panel gets them in the inventory before the received notice (`flushInventory`)
+- The item catalog of the panel is rebuilt when the core reloads items (`esx:itemsRefreshed`) instead of up to a minute later
+
 ## [1.4.0] - 2026-12-18
 
 ### Changed

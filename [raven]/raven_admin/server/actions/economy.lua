@@ -69,7 +69,7 @@ local function give(xPlayer, cart, note, reason)
         ok = false
     end
     for _, it in ipairs(cart.items) do
-        if not xPlayer.addInventoryItem(it.name, it.count, note) then
+        if not xPlayer.addInventoryItem(it.name, it.count, note, true) then
             ok = false
         end
     end
@@ -86,6 +86,9 @@ local function give(xPlayer, cart, note, reason)
         if xPlayer.addAccountMoney(m.name, m.amount, note) == false then
             ok = false
         end
+    end
+    if xPlayer.flushInventory then
+        xPlayer.flushInventory()
     end
     TriggerClientEvent("raven_admin:received", xPlayer.source)
     return ok

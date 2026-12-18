@@ -187,7 +187,7 @@ for itemName, definition in pairs(settings.Items or {}) do
         end
 
         if not Core.SetRank(playerId, definition.rank, math.max(level, current), definition.days and definition.days * 86400 or nil, current >= level) then
-            xPlayer.addInventoryItem(itemName, 1)
+            xPlayer.addInventoryItem(itemName, 1, "Refund of a failed rank item", true)
 
             return xPlayer.showNotification(TranslateCap("rank_command_failed"))
         end

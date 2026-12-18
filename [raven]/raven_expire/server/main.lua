@@ -301,7 +301,8 @@ local function target(playerId)
     return players[playerId], xPlayer, playerId
 end
 
-function Expire.giveItem(playerId, name, count, time)
+function Expire.giveItem(playerId, name, count, time, force)
+    force = force == true
     local cfg = items[name]
     local seconds = ExpireTime.seconds(time)
     count = math.floor(tonumber(count) or 1)
@@ -322,10 +323,15 @@ function Expire.giveItem(playerId, name, count, time)
         local base = Ledger.trim(before, held)
         local after, added = Ledger.grant(base, cfg.mode, count, seconds, now())
         if added > 0 then
-            if not xPlayer.canCarryItem(name, added) then
+            if not force and not xPlayer.canCarryItem(name, added) then
                 return false
             end
-            xPlayer.addInventoryItem(name, added)
+            if not xPlayer.addInventoryItem(name, added, nil, force) then
+                return false
+            end
+            if xPlayer.flushInventory then
+                xPlayer.flushInventory()
+            end
         end
         store(p, "item", name, before, after)
         local label = labelOf("item", name)

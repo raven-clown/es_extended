@@ -38,6 +38,8 @@ Server side, called as `exports.raven_core:name(...)`. The compat resource does 
 | `getStatus` / `getStatuses` / `setStatus` / `addStatus` / `removeStatus` / `clearStatus` | `playerId, name, value?` | |
 | `getPlayerStats` | `playerId` | Playtime, first and previous login, login count |
 | `getOfflinePlayerStats` | `identifier, cb` | Same, read from the database |
+| `getItemLimit` | `name` | Most of the item one player may hold, a whole number, or `nil` when the item has no limit or does not exist. `Config.ItemLimits` already applied |
+| `flushInventory` | `playerId` | Sends the player's waiting item changes now. Call it after giving items when your next client event needs the client to see them, see [Inventory sync](#inventory-sync) |
 | `getPlayerSkin` / `getPlayerAppearance` | `playerId` | |
 | `setPlayerSkin` / `updatePlayerSkin` | `playerId, skin, save?` | |
 | `openSkinSession` / `closeSkinSession` / `isSkinSessionOpen` | `playerId, options?` | Lets the client submit a skin, see [Skin and outfits](skin-and-outfits.md) |
@@ -56,12 +58,13 @@ Server side, called as `exports.raven_core:name(...)`. The compat resource does 
 
 Client side: `getDimension`, `getStatus`, `getStatuses`, `getSkin`, `getSavedSkin`, `openSkinEditor`, `requestSkinSession`, `submitSkin`, `previewSkin`, `resetSkin`, `closeSkinSession`, `isSkinSessionOpen`, `GetItemInfo`, `GetItemCatalog`.
 
-`GetItemInfo(name)` returns `label, weight` from the client's cached item catalog. `GetItemCatalog(knownVersion)` returns `catalog, version` with `catalog[name] = { label, weight, limit }`, or `nil, version` when `knownVersion` is already current. The catalog version is in `GlobalState["esx:items"]`; see [Network and desync](network-and-desync.md).
+`GetItemInfo(name)` returns `label, weight, limit` from the client's cached item catalog (`limit` is `-1` or missing for no limit). `GetItemCatalog(knownVersion)` returns `catalog, version` with `catalog[name] = { label, weight, limit }`, or `nil, version` when `knownVersion` is already current. The catalog version is in `GlobalState["esx:items"]`; see [Network and desync](network-and-desync.md).
 
 ## New ESX functions (server)
 
 | Function | Notes |
 | --- | --- |
+| `ESX.GetItemLimit(name)` | Same as the `getItemLimit` export |
 | `ESX.Transaction(queries)` | Runs `{ { query = ..., values = {...} }, ... }` in one database transaction. Returns `true` only if every query succeeded |
 | `ESX.DiscordLog(name, title, color, message)` | Queued and batched per webhook, see `config/server/logs.lua` |
 | `ESX.DiscordLogFields(name, title, color, fields)` | Same, with embed fields |
@@ -80,8 +83,22 @@ Client side: `getDimension`, `getStatus`, `getStatuses`, `getSkin`, `getSavedSki
 | Status and stats | `getStatus`, `getStatuses`, `setStatus`, `addStatus`, `removeStatus`, `clearStatus`, `getStats`, `getLastLogin`, `getPlayTime` |
 | Duty | `setDuty`, `isOnDuty` |
 | Paycheck | `isPaycheckEnabled`, `togglePaycheck` |
+| Inventory | `flushInventory` |
 
 Changed behaviour:
+
+- `addInventoryItem(name, count, reason?, force?)` refuses an add that would take the player over the item's limit. It returns `true`, or `false` and a reason:
+
+  | Reason | When |
+  | --- | --- |
+  | `"limit"` | The player would hold more than the item's limit (`items.limit`, or `Config.ItemLimits` in `config/itemlimits.lua`). `force = true` skips this check only, for refunds, rollbacks and admin tools |
+  | `"invalid"` | Unknown item, or a count that is not a whole number of 1 or more |
+  | `"overflow"` | The total would pass 2,147,483,647 |
+
+  Weight is not checked here, call `canCarryItem` first as before. Check the return value wherever the item was paid for or taken from somewhere else, so nothing is lost when the add is refused.
+- `canSwapItem(first, firstCount, test, testCount)` also refuses when `test` would pass its limit. When both are the same item, the `firstCount` that leaves is counted first.
+- `setInventoryItem` sets the exact count even above the limit.
+- `triggerEvent` sends the player's waiting item changes before the event, so the client sees the items first.
 
 - `removeAccountMoney` and `setAccountMoney` may go below zero when the account has `negative = true`. With `negative = false` a removal that would go negative returns `false`.
 - Money, item, weapon, job and group changes queue the player for QuickSave. Nothing to call, see [Saving and data safety](saving-and-data-safety.md).
@@ -94,6 +111,7 @@ Server events the core fires (listen with `AddEventHandler`):
 | Event | Arguments |
 | --- | --- |
 | `esx:ready` | none. Fired once the database is migrated and `ESX.GetItems()` and `ESX.GetJobs()` are filled, again after every core restart |
+| `esx:itemsRefreshed` | none. Fired after every `ESX.RefreshItems()`, at boot and on `/refreshitems`, once `ESX.Items`, online players' items and the client catalog version hold the new values. A resource that caches item definitions reads them again here |
 | `esx:playerLoaded` | `playerId, xPlayer, isNew` |
 | `esx:playerDropped` | `playerId, reason` |
 | `esx:playerSaved` | `playerId, xPlayer` |
@@ -117,4 +135,25 @@ Server events the core fires (listen with `AddEventHandler`):
 
 Check the source in `server/` for the exact payload of an event before depending on a field.
 
-Client events from the server worth knowing: `esx:dimensionChanged`, `esx:status:tick` (every status, for HUDs), `esx:inventorySync` (batched item changes), `esx:setAccountMoney`, `esx:setJob`.
+Client events from the server worth knowing: `esx:dimensionChanged`, `esx:status:tick` (every status, for HUDs), `esx:inventorySync` (item totals, see below), `esx:inventoryFull`, `esx:setAccountMoney`, `esx:setJob`.
+
+## Inventory sync
+
+The server sends item changes to the owning client as totals, never as plus or minus, so a late packet can not leave a wrong count behind.
+
+- A player who got nothing in the last `Config.InventorySyncInterval` ms (default 50) gets the change at once. Changes right after it wait until that time is up and leave as one packet. `0` sends every change at once.
+- `esx:inventorySync` carries `{ rev, name, count, name, count, ... }`. `rev` goes up by one per packet for that player. The client applies `rev = last + 1` as usual, applies a newer packet after a gap but asks for the whole inventory, and drops an older one and asks too. Requests are limited to one per 3 s on the client and by `Config.RateLimits.resync` on the server. A request held back by the 3 s gap is sent once the gap has passed, one at a time. While an answer is on its way the client does not ask again; after 10 s without one it may.
+- The answer is `esx:inventoryFull` with `rev, { name = count }`. The client rebuilds `ESX.PlayerData.inventory` and fires `esx:setPlayerData` for `inventory` first, then `esx:addInventoryItem` or `esx:removeInventoryItem` for each count that changed, so a listener that reads `ESX.PlayerData.inventory` sees the new counts.
+- Waiting changes go out for at most `Config.InventorySyncPerTick` players per server tick (default 300), oldest first, the rest on the next tick. A timer that fires late sends everything that is due, nothing is dropped. A player who leaves is forgotten.
+- `xPlayer.triggerEvent`, `xPlayer.flushInventory()` and the `flushInventory` export send the waiting changes right away. A script that gives items and then calls `TriggerClientEvent` itself should call `flushInventory(playerId)` between the two.
+- Every new entry built on the client, in the core and through `@raven_core/imports.lua`, carries `limit` from the item catalog. `GetItemInfo(name)` returns `label, weight, limit`.
+
+## Item limits
+
+`config/itemlimits.lua` holds `Config.ItemLimits = { [itemName] = number }`. A value there replaces the `limit` column of the `items` table, items left out keep it, `-1` means no limit. `ESX.Items`, the item catalog sent to clients and its version carry the result.
+
+`/refreshitems` (admin, also from the server console) reads `config/itemlimits.lua` and the `items` table again while the server runs. A file with an error keeps the limits already loaded and says why. Clients pick up the new catalog on their own, entries already on their screen get the new label, weight and limit. Items held by online players get them too, and their weight is counted again. The server then fires `esx:itemsRefreshed`.
+
+Clients do not all download the new catalog at the same moment. Each one that already has a catalog waits a random time below `Config.CatalogRefreshSpread` ms (default 15000, in `config/inventory.lua`) before it asks, so a full server spreads the downloads over that window. A second `/refreshitems` during the wait ends in one download of the newest catalog. The first download at join is never delayed, and `0` turns the wait off. Until a client has the new copy, `GetItemInfo` answers from the old one.
+
+`/giveitem` respects the limit and tells the admin when it refused.

@@ -2,6 +2,19 @@
 
 All notable changes to raven_alljob. Versions follow [semantic versioning](https://semver.org).
 
+## [1.4.0] - 2026-12-18
+
+### Changed
+- Needs raven_core 3.1.0, which enforces item limits in `addInventoryItem`. The limit perk still lets a player carry past the item limit: that part of a gather is added with `force`
+- A gather the core refuses to add counts as lost in the result and the log instead of as given
+- When the trunk call fails, the player gets only what fits their weight and item limit (with the limit perk), and the rest counts as lost
+- The item list resyncs when the core reloads items (`esx:itemsRefreshed`), so a changed limit or weight applies without a restart. `esx:ready` still resyncs too
+- Trunk delivery needs raven_trunk 1.6.0
+
+### Fixed
+- A bonus that names the main item counts what the first part of the gather already planned for the player, so the two never go past the item limit (plus the perk) together
+- The player's share is fitted to the inventory as it is when the gather is handed out, so a share given earlier in the same gather (for example after a failed trunk call) can not push a forced add past the limit plus the perk
+
 ## [1.3.1] - 2026-12-18
 
 ### Changed

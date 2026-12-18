@@ -2,6 +2,13 @@
 
 All notable changes to raven_economy. Versions follow [semantic versioning](https://semver.org).
 
+## [1.2.0] - 2026-12-18
+
+### Changed
+- Needs raven_core 3.1.0, which enforces item limits in `addInventoryItem`. When the core refuses a trade's item for its limit, everything already taken is put back and the player sees the "cannot carry" message instead of "did not go through"
+- Items put back during a refund pass `force`, so a refund never stops at the item limit
+- The item list and the offers it allows resync as soon as the core reloads items (`esx:itemsRefreshed`). The `esx:items` state bag check stays as a fallback
+
 ## [1.1.1] - 2026-12-18
 
 ### Changed

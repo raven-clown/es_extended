@@ -72,6 +72,7 @@ function CreateExtendedPlayer(data)
     ExecuteCommand(("add_principal identifier.%s group.%s"):format(self.license, self.group))
 
     function self.triggerEvent(eventName, ...)
+        Core.FlushInventory(self)
         TriggerClientEvent(eventName, self.source, ...)
     end
 

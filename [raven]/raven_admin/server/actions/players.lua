@@ -7,6 +7,10 @@ local L = Config.Limits
 
 local catalog = { at = -math.huge }
 
+AddEventHandler("esx:itemsRefreshed", function()
+    catalog.at = -math.huge
+end)
+
 function Core.catalog()
     local now = GetGameTimer()
     if now - catalog.at < 60000 then

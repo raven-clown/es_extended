@@ -12,7 +12,8 @@ end
 
 local function text(v)
     if type(v) == "number" then
-        return ("%.6g"):format(v)
+        local whole = math.tointeger(v)
+        return whole and ("%d"):format(whole) or ("%.14g"):format(v)
     end
 
     return tostring(v)

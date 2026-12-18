@@ -32,6 +32,7 @@ local function setup(before)
         isReady = function() return w.coreReady end,
     }
     exports = setmetatable({ raven_core = core }, { __call = function() end })
+    w.esx = ESX
 
     if before then
         before(w)
@@ -91,4 +92,49 @@ test("names_are_checked_once_when_the_core_is_already_up", function()
     eq(w.missing(), { "WEAPON_POOLCUE_LV1", "card_x2" }, "checked while the resource loads")
     startThread(w)
     eq(w.missing(), { "WEAPON_POOLCUE_LV1", "card_x2" }, "the start thread does not check again")
+end)
+
+local function giving(opts)
+    load_module("raven_expire/shared/time.lua")
+    local w = setup()
+    local seen, synced, inv = {}, {}, {}
+    local xp = { source = 1, identifier = "char1:a" }
+    xp.getName = function() return "A" end
+    xp.getInventoryItem = function(name) return { name = name, count = inv[name] or 0 } end
+    xp.canCarryItem = function() return opts.carry ~= false end
+    xp.addInventoryItem = function(name, n, _, force)
+        seen[#seen + 1] = { "add", name, n, force }
+        if opts.limit and not force then
+            return false, "limit"
+        end
+        inv[name] = (inv[name] or 0) + n
+        return true
+    end
+    xp.flushInventory = function() seen[#seen + 1] = { "flush" } end
+    w.esx.GetPlayerFromId = function(id) return id == 1 and xp or nil end
+    ExpireDB.load = function() return { item = {}, weapon = {} } end
+    ExpireDB.sync = function(_, kind, name, _, after) synced[#synced + 1] = { kind, name, #after } end
+    TriggerClientEvent = function(name) seen[#seen + 1] = { name } end
+    Config.Hooks.Notify = function() end
+    w.quiet(w.fire, "esx:playerLoaded", 1, xp)
+    for i = #seen, 1, -1 do
+        seen[i] = nil
+    end
+    return w, seen, synced, inv
+end
+
+test("a_gift_the_core_refuses_is_not_recorded", function()
+    local _, seen, synced, inv = giving({ limit = true })
+    eq(Expire.giveItem(1, "card_x2", 1, "1d"), false)
+    eq(synced, {})
+    eq(inv.card_x2, nil)
+    eq(seen, { { "add", "card_x2", 1, false } })
+end)
+
+test("a_forced_gift_skips_the_carry_check_and_flushes_before_the_expiry_list", function()
+    local _, seen, synced, inv = giving({ limit = true, carry = false })
+    eq(Expire.giveItem(1, "card_x2", 1, "1d", true), true)
+    eq(inv.card_x2, 1)
+    eq(synced, { { "item", "card_x2", 1 } })
+    eq(seen, { { "add", "card_x2", 1, true }, { "flush" }, { "raven_inventory:expiry" } })
 end)

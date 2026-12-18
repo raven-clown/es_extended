@@ -405,8 +405,8 @@ local function storeLinked(playerId, name, count)
     end
 
     local given = fitOnPlayer(xPlayer, name, count - toTrunk)
-    if given > 0 then
-        xPlayer.addInventoryItem(name, given)
+    if given > 0 and not xPlayer.addInventoryItem(name, given) then
+        given = 0
     end
 
     if count - toTrunk - given > 0 then

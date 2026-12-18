@@ -2,6 +2,16 @@
 
 All notable changes to raven_expire. Versions follow [semantic versioning](https://semver.org).
 
+## [1.2.0] - 2026-12-18
+
+### Added
+- `give` takes a fifth argument `force`. With `true` it skips the carry check and the item limit. The `expiregive` command uses it
+- Locale `box_partly`, shown when a box gave some rewards but not all
+
+### Changed
+- Needs raven_core 3.1.0, which enforces item limits in `addInventoryItem`. A timed item the core refuses is not recorded, so nothing expires that was never given, and the box is handed back when nothing in it could be given (with `force`)
+- A timed item lands in the inventory before the expiry list reaches the client (`flushInventory`)
+
 ## [1.1.1] - 2026-12-18
 
 ### Changed
