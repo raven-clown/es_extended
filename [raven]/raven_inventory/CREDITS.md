@@ -8,15 +8,11 @@ Where each part of raven_inventory came from. If something of yours is used here
 | --- | --- | --- |
 | raven_inventory (private server version) | Ekdanai Kummee | The look (`web/src/styles/raven.css`, `img/assets`), the hotbar, the drop countdown, favorites and the search feature. The Lua was rewritten for this core and the UI was moved from jQuery to Svelte |
 
-## Projects used as references
+## Framework
 
-Studied for layout. No code was copied.
-
-| Project | Authors | What it shaped |
+| Project | Authors | What it uses |
 | --- | --- | --- |
-| NC Inventory | NC | Config split into `config/` with one file per topic, hook functions in `config/functions/`, filter tabs with Iconify icons, separate game and UI locale tables |
 | [ESX Legacy](https://github.com/esx-framework/esx_core) | ESX Framework | The give, drop and use events this UI calls, and the player data it reads |
-| [Cfx.re documentation](https://docs.fivem.net) | Cfx.re | NUI messages and callbacks, key mappings, resource KVP, state bags |
 
 ## UI packages
 

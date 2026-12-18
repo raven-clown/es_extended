@@ -2,6 +2,13 @@
 
 All notable changes to this core. Versions follow [semantic versioning](https://semver.org).
 
+## [3.0.1] - 2026-12-18
+
+### Changed
+- The module loader (`ESX.require`, `ESX.load`, `ESX.loadJson`), the vehicle type overrides, `ESX.Table.TableContains`, `ESX.Table.Sort`, `ESX.Math.GroupDigits` and `String.prototype.format` in `locale.js` were rewritten. Behaviour is the same, now covered by tests
+- The default Discord button of `Config.DiscordActivity` is a placeholder to replace with your own invite
+- Credits and notes no longer name outside projects
+
 ## [3.0.0] - 2026-12-18
 
 ### Changed
@@ -18,7 +25,7 @@ All notable changes to this core. Versions follow [semantic versioning](https://
 - Callbacks, secure net events, interactions and item rules the core registers for itself are labelled with the core's own name, so restarting the compat `es_extended` never removes them
 
 ### Fixed
-- `ESX.require`, `ESX.load` and `ESX.loadJson` without an `@resource/` prefix, used when ox_lib is not installed, resolve to the calling resource instead of the core, also when called from inside an `ESX.Point` callback
+- `ESX.require`, `ESX.load` and `ESX.loadJson` without an `@resource/` prefix, used when the ox_lib resource is not started, resolve to the calling resource instead of the core, also when called from inside an `ESX.Point` callback
 
 ## [2.10.0] - 2026-12-16
 

@@ -1,4 +1,4 @@
---@ Replaces r5x_economyfish: fish and wood sold for cash. Field list in economy.lua
+--@ Replaces the old fish shop: fish and wood sold for cash. Field list in economy.lua
 
 AddShop({
     id = "economy_fish",

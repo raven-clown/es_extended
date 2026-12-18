@@ -26,7 +26,7 @@ Config.DiscordActivity = {
     assetText = "{server_name}", --@ Text on the icon
     buttons = {
         { label = "Join Server", url = "fivem://connect/{server_endpoint}" },
-        { label = "Discord", url = "https://discord.esx-framework.org" },
+        { label = "Discord", url = "https://discord.gg/CHANGE" }, --@ Placeholder, set your own invite link
     },
     presence = "{player_name} [{player_id}] | {server_players}/{server_maxplayers}",
     refresh = 1 * 60 * 1000, --@ Refresh interval, ms

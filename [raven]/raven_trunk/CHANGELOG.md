@@ -2,6 +2,11 @@
 
 All notable changes to raven_trunk. Versions follow [semantic versioning](https://semver.org).
 
+## [1.5.1] - 2026-12-18
+
+### Changed
+- Credits and notes no longer name outside projects
+
 ## [1.5.0] - 2026-12-18
 
 ### Changed

@@ -53,13 +53,14 @@ function capitalize(string) {
 	return string[0].toUpperCase() + string.slice(1);
 }
 
-// https://stackoverflow.com/a/35359503
 String.prototype.format = function () {
-	var args = arguments;
-	return this.replace(/{(\d+)}/g, function (match, number) {
-		return typeof args[number] != 'undefined'
-			? args[number]
-			: match
-			;
-	});
+	var values = arguments;
+	var pieces = String(this).split(/\{(\d+)\}/);
+
+	for (var i = 1; i < pieces.length; i += 2) {
+		var value = values[pieces[i]];
+		pieces[i] = value === undefined ? '{' + pieces[i] + '}' : ''.concat(value);
+	}
+
+	return pieces.join('');
 };

@@ -1,4 +1,4 @@
---@ Replaces r5x_economy: seafood sold for cash, and a full set of all five sold together for more.
+--@ Replaces the old seafood shop: seafood sold for cash, and a full set of all five sold together for more.
 --@ The old resource paid a 400% bonus on complete sets: 5 x 25 = 125, plus 400% = 625 for one of each.
 --@ Here that bonus is an exchange offer, so the server never trusts a bonus number from the client.
 --@

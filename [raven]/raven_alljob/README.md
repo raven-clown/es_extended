@@ -1,10 +1,10 @@
 # raven_alljob
 
-Gathering jobs for raven_core. Walk up to a spot, press E, gather it by hand. Every job has levels that make you faster and luckier, jobs open with a VIP card and with levels in other jobs, and what you gather can go straight into the trunk of your own car parked nearby. It replaces `r5x_alljob`.
+Gathering jobs for raven_core. Walk up to a spot, press E, gather it by hand. Every job has levels that make you faster and luckier, jobs open with a VIP card and with levels in other jobs, and what you gather can go straight into the trunk of your own car parked nearby. It replaces the old gathering jobs script.
 
 ## Features
 
-- Ten jobs out of the box, the same places and items as `r5x_alljob`: mine, rice, shoyu, shellfish, seaweed, shrimp, crab, scrap steel, squid and a secret coca field
+- Ten jobs out of the box, the same places and items as the old gathering jobs script: mine, rice, shoyu, shellfish, seaweed, shrimp, crab, scrap steel, squid and a secret coca field
 - Gathering by hand: walk to a spot, press E (players can rebind it), play the animation, X cancels. No helper ped walks for you
 - Levels from XP. Each job has its own level, or several jobs share one through a track (shrimp, crab and squid share the Sea level)
 - Perks by level: gather faster, more items per gather, a chance of extra items, a higher carry limit for what the job gives, faster walking and sprinting inside the job area, and any value of your own for other scripts (a sell price multiplier, for example)
@@ -25,7 +25,7 @@ Gathering jobs for raven_core. Walk up to a spot, press E, gather it by hand. Ev
 
 ## Install
 
-1. Stop `r5x_alljob`.
+1. Stop the old gathering jobs script.
 2. Copy `raven_alljob` into your resources and add it to `server.cfg` after raven_trunk and raven_garage:
 
    ```
@@ -199,7 +199,7 @@ A log per gather would be thousands a minute on a full server, so single gathers
 ## Design notes
 
 - Each player has their own spots and grow back timers, so players do not fight over spots and nothing needs to be synced between them
-- `r5x_alljob` moved players to routing bucket 1 while farming through `r5x_dimensions`. raven_alljob leaves buckets alone. Put that in your own script if you still want it
+- The old gathering jobs script moved players to routing bucket 1 while farming. raven_alljob leaves buckets alone. Put that in your own script if you still want it
 - Every job is VIP only out of the box, as the owner asked. Set `vip = false` on a job to open it to everyone
 - The secret coca field needs Rice level 10, has no blip and does not use the trunk, close to the old hidden farm
 - The trunk link is dropped when the player leaves the area, unless another script linked a different plate in the meantime

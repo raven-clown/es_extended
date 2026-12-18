@@ -2,6 +2,11 @@
 
 All notable changes to raven_expire. Versions follow [semantic versioning](https://semver.org).
 
+## [1.1.1] - 2026-12-18
+
+### Changed
+- Docs and notes no longer name outside projects
+
 ## [1.1.0] - 2026-12-18
 
 ### Changed
@@ -28,7 +33,7 @@ All notable changes to raven_expire. Versions follow [semantic versioning](https
 
 ## [1.0.0] - 2026-12-13
 
-First version. Replaces `Undg_itemexpired` and `raven_rented`.
+First version. Replaces the old item expiry script and `raven_rented`.
 
 ### Added
 
@@ -37,5 +42,5 @@ First version. Replaces `Undg_itemexpired` and `raven_rented`.
 - Box items that give items, weapons and vehicles
 - Timed vehicles through raven_garage
 - Admin commands `expiregive` and `expirelist`
-- Exports for other resources, plus the old `Undg_itemexpired` ones
+- Exports for other resources, plus the exports of the old item expiry script
 - `sql/migrate_from_undg_and_rented.sql` to move existing data

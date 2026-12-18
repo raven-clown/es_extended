@@ -278,187 +278,211 @@ else
 end
 
 if GetResourceState("ox_lib") == "missing" then
-    ---@Credits: https://github.com/overextended/ox_lib/blob/master/imports/require/shared.lua - Licensed under the GNU Lesser General Public License v3.0
-    local loaded = {}
-    local _require = require
+    local LOADING = "__loading"
+    local nativeRequire = require
+    local modules = {}
+    local hit = {}
 
     package = {
-        path = './?.lua;./?/init.lua',
+        path = "./?.lua;./?/init.lua",
         preload = {},
         loaded = setmetatable({}, {
-            __index = loaded,
+            __index = modules,
             __newindex = function() end,
             __metatable = false,
-        })
+        }),
     }
 
-    ---@param modName string
+    ---@param level integer
     ---@return string
-    ---@return string
-    local function getModuleInfo(modName)
-        local resource = modName:match('^@(.-)/.+') --[[@as string?]]
+    local function callingResource(level)
+        local frame = level + 1
+        local info = debug.getinfo(frame, "S")
 
-        if resource then
-            return resource, modName:sub(#resource + 3)
-        end
+        while info and info.source do
+            local source = info.source
+            local owner = source:match("^@@([^/]+)/.+")
 
-        local idx = 4 -- call stack depth (kept slightly lower than expected depth "just in case")
-
-        while true do
-            local dbgInfo = debug.getinfo(idx, 'S')
-            local src = dbgInfo and dbgInfo.source
-
-            if not src then
-                return ESX.currentResourceName, modName
+            if owner and not source:find("^@@raven_core/") then
+                return owner
             end
 
-            resource = src:match('^@@([^/]+)/.+')
-
-            if resource and not src:find('^@@raven_core/') then
-                return resource, modName
-            end
-
-            idx = idx + 1
+            frame = frame + 1
+            info = debug.getinfo(frame, "S")
         end
+
+        return ESX.currentResourceName
     end
 
-    local tempData = {}
+    ---@param target string
+    ---@param level integer
+    ---@return string resource
+    ---@return string path
+    local function splitTarget(target, level)
+        local owner, rest = target:match("^@(.-)/(.+)$")
+
+        if owner then
+            return owner, rest
+        end
+
+        return callingResource(level + 1), target
+    end
 
     ---@param name string
     ---@param path string
-    ---@return string? filename
+    ---@return string? fileName
     ---@return string? errmsg
     ---@diagnostic disable-next-line: duplicate-set-field
     function package.searchpath(name, path)
-        local resource, modName = getModuleInfo(name:gsub('%.', '/'))
-        local tried = {}
+        local owner, modPath = splitTarget(name:gsub("%.", "/"), 3)
+        local missed = {}
 
-        for template in path:gmatch('[^;]+') do
-            local fileName = template:gsub('^%./', ''):gsub('?', modName:gsub('%.', '/') or modName)
-            local file = LoadResourceFile(resource, fileName)
+        for template in path:gmatch("[^;]+") do
+            local fileName = template:gsub("^%./", ""):gsub("%?", modPath)
+            local text = LoadResourceFile(owner, fileName)
 
-            if file then
-                tempData[1] = file
-                tempData[2] = resource
+            if text then
+                hit.text, hit.owner = text, owner
                 return fileName
             end
 
-            tried[#tried + 1] = ("no file '@%s/%s'"):format(resource, fileName)
+            missed[#missed + 1] = ("no file '@%s/%s'"):format(owner, fileName)
         end
 
-        return nil, table.concat(tried, "\n\t")
+        return nil, table.concat(missed, "\n\t")
     end
 
-    ---Attempts to load a module at the given path relative to the resource root directory.\
-    ---Returns a function to load the module chunk, or a string containing all tested paths.
-    ---@param modName string
+    ---@param name string
     ---@param env? table
-    local function loadModule(modName, env)
-        local fileName, err = package.searchpath(modName, package.path)
+    ---@return function? chunk
+    ---@return string? errmsg
+    local function compile(name, env)
+        local fileName, err = package.searchpath(name, package.path)
 
-        if fileName then
-            local file = tempData[1]
-            local resource = tempData[2]
-
-            ESX.Table.Wipe(tempData)
-            return assert(load(file, ('@@%s/%s'):format(resource, fileName), 't', env or _ENV))
+        if not fileName then
+            return nil, err or "unknown error"
         end
 
-        return nil, err or 'unknown error'
+        local text, owner = hit.text, hit.owner
+        hit.text, hit.owner = nil, nil
+
+        return assert(load(text, ("@@%s/%s"):format(owner, fileName), "t", env or _ENV))
     end
 
-    ---@diagnostic disable-next-line: duplicate-doc-alias
-    ---@alias PackageSearcher
-    ---| fun(modName: string): function loader
-    ---| fun(modName: string): nil|false, string errmsg
+    local function fromNative(name)
+        local ok, value = pcall(nativeRequire, name)
 
-    ---@type PackageSearcher[]
-    package.searchers = {
-        function(modName)
-            local ok, result = pcall(_require, modName)
+        if ok then
+            return value
+        end
 
-            if ok then return result end
+        return false, value
+    end
 
-            return ok, result
-        end,
-        function(modName)
-            if package.preload[modName] ~= nil then
-                return package.preload[modName]
+    local function fromPreload(name)
+        local entry = package.preload[name]
+
+        if entry ~= nil then
+            return entry
+        end
+
+        return nil, ("no field package.preload['%s']"):format(name)
+    end
+
+    local function fromFile(name)
+        return compile(name)
+    end
+
+    package.searchers = { fromNative, fromPreload, fromFile }
+
+    ---@param name string
+    ---@return boolean found
+    ---@return unknown resultOrMisses
+    local function search(name)
+        local misses = {}
+
+        for i = 1, #package.searchers do
+            local result, reason = package.searchers[i](name)
+
+            if result then
+                return true, result
             end
 
-            return nil, ("no field package.preload['%s']"):format(modName)
-        end,
-        function(modName) return loadModule(modName) end,
-    }
+            misses[#misses + 1] = reason
+        end
+
+        return false, table.concat(misses, "\n\t")
+    end
 
     ---@param filePath string
     ---@param env? table
     ---@return unknown
-    ---Loads and runs a Lua file at the given path. Unlike require, the chunk is not cached for future use.
     function ESX.load(filePath, env)
-        if type(filePath) ~= 'string' then
-            ESX.Trace('error', ("file path must be a string (received '%s')"):format(filePath), true)
+        if type(filePath) ~= "string" then
+            ESX.Trace("error", ("file path must be a string (received '%s')"):format(filePath), true)
         end
 
-        local result, err = loadModule(filePath, env)
+        local chunk, err = compile(filePath, env)
 
-        if result then return result() end
+        if not chunk then
+            ESX.Trace("error", ("file '%s' not found\n\t%s"):format(filePath, err), true)
+            return
+        end
 
-        ESX.Trace('error', ("file '%s' not found\n\t%s"):format(filePath, err), true)
+        return chunk()
     end
 
     ---@param filePath string
     ---@return table
-    ---Loads and decodes a json file at the given path.
     function ESX.loadJson(filePath)
-        if type(filePath) ~= 'string' then
-            ESX.Trace('error', ("file path must be a string (received '%s')"):format(filePath), true)
+        if type(filePath) ~= "string" then
+            ESX.Trace("error", ("file path must be a string (received '%s')"):format(filePath), true)
         end
 
-        local resourceSrc, modPath = getModuleInfo(filePath:gsub('%.', '/'))
-        local resourceFile = LoadResourceFile(resourceSrc, ('%s.json'):format(modPath))
+        local owner, path = splitTarget(filePath:gsub("%.", "/"), 3)
+        local text = LoadResourceFile(owner, ("%s.json"):format(path))
 
-        if resourceFile then
-            return json.decode(resourceFile)
+        if not text then
+            ESX.Trace("error", ("json file '%s' not found\n\tno file '@%s/%s.json'"):format(filePath, owner, path), true)
+            return
         end
 
-        ESX.Trace('error', ("json file '%s' not found\n\tno file '@%s/%s.json'"):format(filePath, resourceSrc, modPath), true)
+        return json.decode(text)
     end
 
-    ---Loads the given module, returns any value returned by the seacher (`true` when `nil`).\
-    ---Passing `@resourceName.modName` loads a module from a remote resource.
     ---@param modName string
     ---@return unknown
     function ESX.require(modName)
-        if type(modName) ~= 'string' then
-            ESX.Trace('error', ("module name must be a string (received '%s')"):format(modName), true)
+        if type(modName) ~= "string" then
+            ESX.Trace("error", ("module name must be a string (received '%s')"):format(modName), true)
         end
 
-        local module = loaded[modName]
+        local cached = modules[modName]
 
-        if module == '__loading' then
-            ESX.Trace('error', ("^1circular-dependency occurred when loading module '%s'^0"):format(modName), true)
+        if cached == LOADING then
+            ESX.Trace("error", ("^1circular-dependency occurred when loading module '%s'^0"):format(modName), true)
         end
 
-        if module ~= nil then return module end
-
-        loaded[modName] = '__loading'
-
-        local err = {}
-
-        for i = 1, #package.searchers do
-            local result, errMsg = package.searchers[i](modName)
-            if result then
-                if type(result) == 'function' then result = result() end
-                loaded[modName] = result or result == nil
-
-                return loaded[modName]
-            end
-
-            err[#err + 1] = errMsg
+        if cached ~= nil then
+            return cached
         end
 
-        ESX.Trace('error', ("Failed to require module '%s':\n\t%s"):format(modName, table.concat(err, "\n\t")), true)
+        modules[modName] = LOADING
+
+        local found, result = search(modName)
+
+        if not found then
+            ESX.Trace("error", ("Failed to require module '%s':\n\t%s"):format(modName, result), true)
+            return
+        end
+
+        if type(result) == "function" then
+            result = result()
+        end
+
+        modules[modName] = result or result == nil
+
+        return modules[modName]
     end
 
     require = ESX.require

@@ -591,7 +591,7 @@ function ESX.Game.SpawnVehicle(vehicleModel, coords, heading, cb, networked)
     end
 
     local dist = #(playerCoords - vector)
-    if dist > 424 then -- Onesync infinity Range (https://docs.fivem.net/docs/scripting-reference/onesync/)
+    if dist > 424 then
         local executingResource = GetInvokingResource() or "Unknown"
         return error(("Resource ^5%s^1 Tried to spawn vehicle on the client but the position is too far away (Out of onesync range)."):format(executingResource))
     end
@@ -1329,71 +1329,46 @@ AddEventHandler("onResourceStop", function(resourceName)
         end
     end
 end)
--- Credits to txAdmin for the list.
-local mismatchedTypes = {
-    [`airtug`] = "automobile", -- trailer
-    [`avisa`] = "submarine", -- boat
-    [`blimp`] = "heli", -- plane
-    [`blimp2`] = "heli", -- plane
-    [`blimp3`] = "heli", -- plane
-    [`caddy`] = "automobile", -- trailer
-    [`caddy2`] = "automobile", -- trailer
-    [`caddy3`] = "automobile", -- trailer
-    [`chimera`] = "automobile", -- bike
-    [`docktug`] = "automobile", -- trailer
-    [`forklift`] = "automobile", -- trailer
-    [`kosatka`] = "submarine", -- boat
-    [`mower`] = "automobile", -- trailer
-    [`policeb`] = "bike", -- automobile
-    [`ripley`] = "automobile", -- trailer
-    [`rrocket`] = "automobile", -- bike
-    [`sadler`] = "automobile", -- trailer
-    [`sadler2`] = "automobile", -- trailer
-    [`scrap`] = "automobile", -- trailer
-    [`slamtruck`] = "automobile", -- trailer
-    [`Stryder`] = "automobile", -- bike
-    [`submersible`] = "submarine", -- boat
-    [`submersible2`] = "submarine", -- boat
-    [`thruster`] = "heli", -- automobile
-    [`towtruck`] = "automobile", -- trailer
-    [`towtruck2`] = "automobile", -- trailer
-    [`tractor`] = "automobile", -- trailer
-    [`tractor2`] = "automobile", -- trailer
-    [`tractor3`] = "automobile", -- trailer
-    [`trailersmall2`] = "trailer", -- automobile
-    [`utillitruck`] = "automobile", -- trailer
-    [`utillitruck2`] = "automobile", -- trailer
-    [`utillitruck3`] = "automobile", -- trailer
+local spawnTypeModels = {
+    automobile = {
+        "airtug", "caddy", "caddy2", "caddy3", "chimera", "docktug", "forklift", "mower",
+        "ripley", "rrocket", "sadler", "sadler2", "scrap", "slamtruck", "stryder",
+        "towtruck", "towtruck2", "tractor", "tractor2", "tractor3",
+        "utillitruck", "utillitruck2", "utillitruck3",
+    },
+    bike = { "policeb" },
+    heli = { "blimp", "blimp2", "blimp3", "thruster" },
+    submarine = { "avisa", "kosatka", "submersible", "submersible2" },
+    trailer = { "trailersmall2" },
+}
+
+local spawnTypeByHash = {}
+for spawnType, models in pairs(spawnTypeModels) do
+    for i = 1, #models do
+        spawnTypeByHash[joaat(models[i])] = spawnType
+    end
+end
+
+local spawnTypeByClass = {
+    [8] = "bike",
+    [11] = "trailer",
+    [13] = "bike",
+    [14] = "boat",
+    [15] = "heli",
+    [16] = "plane",
+    [21] = "train",
 }
 
 ---@param model number|string
 ---@return string | boolean
 function ESX.GetVehicleTypeClient(model)
-    model = type(model) == "string" and joaat(model) or model
-    if not IsModelInCdimage(model) then
+    local hash = type(model) == "string" and joaat(model) or model
+
+    if not IsModelInCdimage(hash) or not IsModelAVehicle(hash) then
         return false
     end
 
-    if not IsModelAVehicle(model) then
-        return false
-    end
-
-    if mismatchedTypes[model] then
-        return mismatchedTypes[model]
-    end
-
-    local vehicleType = GetVehicleClassFromName(model)
-    local types = {
-        [8] = "bike",
-        [11] = "trailer",
-        [13] = "bike",
-        [14] = "boat",
-        [15] = "heli",
-        [16] = "plane",
-        [21] = "train",
-    }
-
-    return types[vehicleType] or "automobile"
+    return spawnTypeByHash[hash] or spawnTypeByClass[GetVehicleClassFromName(hash)] or "automobile"
 end
 
 ESX.GetVehicleType = ESX.GetVehicleTypeClient
