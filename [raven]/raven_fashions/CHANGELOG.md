@@ -2,6 +2,11 @@
 
 All notable changes to raven_fashions. Versions follow [semantic versioning](https://semver.org).
 
+## [1.1.1] - 2026-12-18
+
+### Changed
+- Docs and notes no longer name outside projects
+
 ## [1.1.0] - 2026-12-18
 
 ### Changed
@@ -17,7 +22,7 @@ All notable changes to raven_fashions. Versions follow [semantic versioning](htt
 
 ### Added
 
-- Attached fashion props worn through server side item use, replacing `r5x_fashions`
+- Attached fashion props worn through server side item use, replacing the old fashion props script
 - Job and grade limits, one item per slot and a total cap
 - Props come off when the item is lost or the job or grade changes
 - Worn items kept in the character metadata and checked again at login

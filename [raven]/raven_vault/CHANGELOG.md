@@ -2,6 +2,11 @@
 
 All notable changes to raven_vault. Versions follow [semantic versioning](https://semver.org).
 
+## [2.4.1] - 2026-12-18
+
+### Changed
+- Credits and notes no longer name outside projects
+
 ## [2.4.0] - 2026-12-18
 
 ### Changed
@@ -60,7 +65,7 @@ Rewritten for this core. Vaults now show in raven_inventory.
 ### Removed
 
 - Random vault serials and the owner table
-- Server-specific code: the fightclub key, raven_core search calls, r5x notifications, nc_discordlogs
+- Server-specific code: the fightclub key, raven_core search calls, old notification calls, the old Discord log calls
 - The client `actionItems` and `closevault` exports
 
 ### Security

@@ -1,4 +1,4 @@
--- Moves data from Undg_itemexpired (table undgitemexpired) and raven_rented (table raven_rented).
+-- Moves data from the old item expiry table (undgitemexpired) and raven_rented (table raven_rented).
 -- Run raven_garage/sql/migrate_from_raven_vehicles.sql first, then this file, with both old resources stopped.
 -- Safe to run more than once. The old tables are read only and left as they are.
 --

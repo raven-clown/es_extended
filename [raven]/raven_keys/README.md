@@ -1,6 +1,6 @@
 # raven_keys
 
-Vehicle locks. Press U near your vehicle to lock or unlock it. It replaces `nc_vehiclekey`.
+Vehicle locks. Press U near your vehicle to lock or unlock it. It replaces the old vehicle key script.
 
 ## Features
 
@@ -25,7 +25,7 @@ Vehicle locks. Press U near your vehicle to lock or unlock it. It replaces `nc_v
 
 ## Install
 
-1. Stop `nc_vehiclekey`.
+1. Stop the old vehicle key script.
 2. Add it to `server.cfg` after raven_garage:
 
    ```

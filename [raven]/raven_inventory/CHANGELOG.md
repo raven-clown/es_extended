@@ -2,6 +2,11 @@
 
 All notable changes to raven_inventory. Versions follow [semantic versioning](https://semver.org).
 
+## [1.9.1] - 2026-12-18
+
+### Changed
+- Credits and notes no longer name outside projects
+
 ## [1.9.0] - 2026-12-18
 
 ### Changed

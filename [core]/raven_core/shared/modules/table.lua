@@ -168,58 +168,47 @@ function ESX.Table.Join(t, sep)
     return str
 end
 
--- Credits: https://github.com/JonasDev99/qb-garages/blob/b0335d67cb72a6b9ac60f62a87fb3946f5c2f33d/server/main.lua#L5
 ---@param tab table
 ---@param val any
 ---@return boolean
 function ESX.Table.TableContains(tab, val)
-    if type(val) == "table" then
-        for _, value in pairs(tab) do
-            if ESX.Table.TableContains(val, value) then
+    local matchAny = type(val) == "table"
+
+    for _, item in pairs(tab) do
+        if matchAny then
+            if ESX.Table.TableContains(val, item) then
                 return true
             end
-        end
-        return false
-    else
-        for _, value in pairs(tab) do
-            if value == val then
-                return true
-            end
+        elseif item == val then
+            return true
         end
     end
+
     return false
 end
 
--- Credit: https://stackoverflow.com/a/15706820
--- Description: sort function for pairs
 ---@param t table
 ---@param order function
 ---@return function
 function ESX.Table.Sort(t, order)
-    -- collect the keys
     local keys = {}
 
-    for k, _ in pairs(t) do
-        keys[#keys + 1] = k
+    for key in pairs(t) do
+        keys[#keys + 1] = key
     end
 
-    -- if order function given, sort by it by passing the table and keys a, b,
-    -- otherwise just sort the keys
-    if order then
-        table.sort(keys, function(a, b)
-            return order(t, a, b)
-        end)
-    else
-        table.sort(keys)
-    end
+    table.sort(keys, order and function(a, b)
+        return order(t, a, b)
+    end or nil)
 
-    -- return the iterator function
-    local i = 0
+    local cursor = 0
 
     return function()
-        i = i + 1
-        if keys[i] then
-            return keys[i], t[keys[i]]
+        cursor = cursor + 1
+        local key = keys[cursor]
+
+        if key then
+            return key, t[key]
         end
     end
 end

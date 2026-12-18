@@ -119,7 +119,7 @@ Config.WeaponSkins = {
                 vagos = { label = "The Vagos", rarity = "common", component = `COMPONENT_KNUCKLE_VARMOD_VAGOS` },
             },
 
-            --@ Example upgrade tracks, using components from seven_weapons/components/knuckle.meta
+            --@ Example upgrade tracks, using components from an add-on weapon pack (knuckle.meta)
             -- upgrades = {
             --     power = {
             --         label = "Power",
@@ -140,7 +140,7 @@ Config.WeaponSkins = {
             -- },
         },
 
-        --@ Example skin with variants and a look per level (enable once seven_weapons is streamed)
+        --@ Example skin with variants and a look per level (enable once the add-on components are streamed)
         -- ["WEAPON_DAGGER"] = {
         --     skins = {
         --         crybaby = {

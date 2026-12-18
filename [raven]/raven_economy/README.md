@@ -1,6 +1,6 @@
 # raven_economy
 
-Shops, sell points, item exchanges and daily missions for raven_core, all from one resource and configured per shop point. It replaces `r5x_economy` and `r5x_economyfish`.
+Shops, sell points, item exchanges and daily missions for raven_core, all from one resource and configured per shop point. It replaces the old seafood and fish shop scripts.
 
 ## Features
 
@@ -55,7 +55,7 @@ In the browser preview `?shop=corner` (or `harbor`, `fence`, `guide`) opens that
 
 ## Install
 
-1. Stop `r5x_economy` and `r5x_economyfish`.
+1. Stop the old seafood and fish shop scripts.
 2. Add to `server.cfg` after oxmysql and raven_inventory:
 
    ```
@@ -127,7 +127,7 @@ Client export `isOpen()`.
 ## Choices made
 
 - **One offer model instead of separate shop, exchange and mission code.** Selling, buying, exchanging and missions are all "give these, get those", so limits, logs, checks and the UI work the same everywhere. `sell` and `buy` are short forms of it.
-- **The old set bonus is an exchange offer.** r5x_economy added 400% on full sets based on numbers sent by the client. Here the full set (one of each seafood) is its own offer that pays 625, the same as 5 x 25 plus 400%, and the server never takes a total or bonus from the client.
+- **The old set bonus is an exchange offer.** The old seafood shop added 400% on full sets based on numbers sent by the client. Here the full set (one of each seafood) is its own offer that pays 625, the same as 5 x 25 plus 400%, and the server never takes a total or bonus from the client.
 - **Limits are counted in memory and written to SQL after each trade.** The count is checked and raised with no wait in between, which is what keeps concurrent trades inside the limit. Each write stores the full count from memory and keeps the higher of the stored and written count in the same period (`GREATEST(used, n)`), so a retried write never counts twice and a write that arrives late never lowers the count. Memory is the source for a player's rows because they are read once when the player first opens a shop and kept until the player leaves and every write has finished. The shared stock rows (`owner = '*'`) are read once at start, so two servers on one database do not share stock live; with `GREATEST` the stored stock is never lowered by either of them. A crash can lose at most the writes that were still in flight.
 - **Every give and take is checked by its result.** The trade reads the count or balance before and after each step, so a script that overrides an xPlayer method and returns nothing cannot fool it.
 - **Weekly resets are on Monday.** Times follow the server clock unless `Config.Reset.utcOffset` is set.

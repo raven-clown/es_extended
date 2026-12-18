@@ -70,9 +70,9 @@ Full steps, upgrading from ESX Legacy and Discord webhook setup are in [Installa
 
 ## Credits and references
 
-This project is a derivative of [ESX Legacy](https://github.com/esx-framework/esx_core) by the ESX Framework team and keeps its license. It also folds in esx_skin, skinchanger, esx_status and esx_basicneeds, and draws on several other projects and documentation sites.
+This project is a derivative of [ESX Legacy](https://github.com/esx-framework/esx_core) by the ESX Framework team and keeps its license. It also folds in esx_skin, skinchanger, esx_status and esx_basicneeds.
 
-[CREDITS.md](CREDITS.md) lists every source, part by part: what came from where, the authors and the license.
+[CREDITS.md](CREDITS.md) lists what came from where, the authors and the license.
 
 ## License
 

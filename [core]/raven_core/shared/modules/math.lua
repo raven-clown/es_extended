@@ -12,13 +12,18 @@ function ESX.Math.Round(value, numDecimalPlaces)
     end
 end
 
--- credit http://richard.warburton.it
 ---@param value number
 ---@return string
 function ESX.Math.GroupDigits(value)
-    local left, num, right = string.match(value, "^([^%d]*%d)(%d*)(.-)$")
+    local lead, digits, tail = string.match(value, "^(%D*%d)(%d*)(.-)$")
+    local headLength = #digits % 3
+    local groups = { lead .. digits:sub(1, headLength) }
 
-    return left .. (num:reverse():gsub("(%d%d%d)", "%1" .. TranslateCap("locale_digit_grouping_symbol")):reverse()) .. right
+    for start = headLength + 1, #digits, 3 do
+        groups[#groups + 1] = digits:sub(start, start + 2)
+    end
+
+    return table.concat(groups, TranslateCap("locale_digit_grouping_symbol")) .. tail
 end
 
 ---@param value string | number

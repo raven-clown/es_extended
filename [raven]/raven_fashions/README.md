@@ -1,6 +1,6 @@
 # raven_fashions
 
-Props worn on the body (rings, wings, bags, badges) for raven_core. It replaces `r5x_fashions`. Clothes and hats stay on the core skin system; this resource only handles props attached to the ped.
+Props worn on the body (rings, wings, bags, badges) for raven_core. It replaces the old fashion props script. Clothes and hats stay on the core skin system; this resource only handles props attached to the ped.
 
 ## Features
 
@@ -28,7 +28,7 @@ Props worn on the body (rings, wings, bags, badges) for raven_core. It replaces 
 
 ## Install
 
-1. Stop `r5x_fashions` and `r5x_fashion`.
+1. Stop the old fashion props scripts.
 2. Copy the old `configs` folders into `config/items`. Files that write `Config.LIST['name'] = {...}` work unchanged.
 3. Add it to `server.cfg` after the core:
 

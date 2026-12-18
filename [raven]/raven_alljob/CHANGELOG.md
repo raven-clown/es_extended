@@ -2,6 +2,11 @@
 
 All notable changes to raven_alljob. Versions follow [semantic versioning](https://semver.org).
 
+## [1.3.1] - 2026-12-18
+
+### Changed
+- Docs and notes no longer name outside projects
+
 ## [1.3.0] - 2026-12-18
 
 ### Changed
@@ -49,10 +54,10 @@ All notable changes to raven_alljob. Versions follow [semantic versioning](https
 
 ## [1.0.0] - 2026-12-14
 
-First version. Replaces `r5x_alljob`.
+First version. Replaces the old gathering jobs script.
 
 ### Added
-- Ten gathering jobs with the places, props and items of `r5x_alljob`, gathered by hand with E. No helper ped
+- Ten gathering jobs with the places, props and items of the old gathering jobs script, gathered by hand with E. No helper ped
 - Levels per job, or shared by several jobs through tracks, saved in the `raven_alljob` table (created on start)
 - Perk ladder by level: gather time, items per gather, chance of extra items, carry limit, walk and sprint speed in the job area, and free values for other scripts
 - Rich spots that open at a level and give more

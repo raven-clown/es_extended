@@ -59,19 +59,19 @@ test("tests, web and html folders are skipped", () => {
 const { answersExport, answersEvent } = require(path.join(__dirname, "compat.js"));
 
 test("an export name counts as answered through the alias helper or the raw export event", () => {
-    assert.strictEqual(answersExport('alias("nc_vehiclekey", "ReloadVehicleKey", reload)', "nc_vehiclekey:ReloadVehicleKey"), true);
-    assert.strictEqual(answersExport("AddEventHandler('__cfx_export_errorism.status_pause', function(cb) cb(pause) end)", "errorism.status:pause"), true);
-    assert.strictEqual(answersExport('alias("nc_vehiclekey", "ToggleLockVehicle", t)', "nc_vehiclekey:ReloadVehicleKey"), false);
-    assert.strictEqual(answersExport("AddEventHandler('__cfx_export_errorismXstatus_pause', f)", "errorism.status:pause"), false);
-    assert.strictEqual(answersExport('myalias("nc_garage", "AddVehicle", f)', "nc_garage:AddVehicle"), false);
-    assert.strictEqual(answersExport("TriggerEvent('__cfx_export_nc_garage_AddVehicle')", "nc_garage:AddVehicle"), false);
+    assert.strictEqual(answersExport('alias("old_keys", "ReloadVehicleKey", reload)', "old_keys:ReloadVehicleKey"), true);
+    assert.strictEqual(answersExport("AddEventHandler('__cfx_export_old.status_pause', function(cb) cb(pause) end)", "old.status:pause"), true);
+    assert.strictEqual(answersExport('alias("old_keys", "ToggleLockVehicle", t)', "old_keys:ReloadVehicleKey"), false);
+    assert.strictEqual(answersExport("AddEventHandler('__cfx_export_oldXstatus_pause', f)", "old.status:pause"), false);
+    assert.strictEqual(answersExport('myalias("old_garage", "AddVehicle", f)', "old_garage:AddVehicle"), false);
+    assert.strictEqual(answersExport("TriggerEvent('__cfx_export_old_garage_AddVehicle')", "old_garage:AddVehicle"), false);
 });
 
 test("events are answered by a handler or, for fired names, by a trigger", () => {
-    assert.strictEqual(answersEvent("RegisterNetEvent('bt_parking:changeOwner', f)", { name: "bt_parking:changeOwner", direction: "handle" }), true);
-    assert.strictEqual(answersEvent("TriggerEvent('bt_parking:changeOwner')", { name: "bt_parking:changeOwner", direction: "handle" }), false);
-    assert.strictEqual(answersEvent('TriggerClientEvent("nc:setPlayerName", -1, n)', { name: "nc:setPlayerName", direction: "fire" }), true);
-    assert.strictEqual(answersEvent("RegisterNetEvent('bt_parking:changeOwner')", { name: "bt_parking:changeOwner", direction: "handle" }), false);
+    assert.strictEqual(answersEvent("RegisterNetEvent('old_parking:changeOwner', f)", { name: "old_parking:changeOwner", direction: "handle" }), true);
+    assert.strictEqual(answersEvent("TriggerEvent('old_parking:changeOwner')", { name: "old_parking:changeOwner", direction: "handle" }), false);
+    assert.strictEqual(answersEvent('TriggerClientEvent("old:setPlayerName", -1, n)', { name: "old:setPlayerName", direction: "fire" }), true);
+    assert.strictEqual(answersEvent("RegisterNetEvent('old_parking:changeOwner')", { name: "old_parking:changeOwner", direction: "handle" }), false);
 });
 
 test("strings and comments are read the way Lua reads them", () => {

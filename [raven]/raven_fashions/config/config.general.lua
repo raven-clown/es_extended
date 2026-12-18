@@ -3,7 +3,7 @@ Config = Config or {}
 --@ Every wearable item, filled by the files in config/items
 Config.Items = Config.Items or {}
 
---@ Old r5x_fashions config files write to Config.LIST and drop into config/items unchanged
+--@ Config files from the old fashion props script write to Config.LIST and drop into config/items unchanged
 Config.LIST = Config.Items
 
 --@ Most items worn at once

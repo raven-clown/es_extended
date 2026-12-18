@@ -2,6 +2,11 @@
 
 All notable changes to raven_keys. Versions follow [semantic versioning](https://semver.org).
 
+## [1.2.1] - 2026-12-18
+
+### Changed
+- Credits and notes no longer name outside projects
+
 ## [1.2.0] - 2026-12-18
 
 ### Changed
@@ -15,7 +20,7 @@ All notable changes to raven_keys. Versions follow [semantic versioning](https:/
 
 ## [1.0.0] - 2026-12-13
 
-First version. Replaces `nc_vehiclekey`.
+First version. Replaces the old vehicle key script.
 
 ### Added
 - U locks or unlocks the nearest vehicle the player holds a key for, within 8 m

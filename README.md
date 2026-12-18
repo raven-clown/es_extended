@@ -32,7 +32,7 @@ The optional raven resources live in [`[raven]`](%5Braven%5D). Put that folder n
 
 ## Credits
 
-Based on ESX Legacy by the ESX Framework team. It folds in esx_skin, skinchanger, esx_status and esx_basicneeds, and draws on NCCore, msc.change-weapons, ox_lib, txAdmin, oxmysql and the Cfx.re documentation. The full list with authors and licenses is in [CREDITS.md](%5Bcore%5D/raven_core/CREDITS.md).
+Based on ESX Legacy by the ESX Framework team. It folds in esx_skin, skinchanger, esx_status and esx_basicneeds, and runs on oxmysql. The full list with authors and licenses is in [CREDITS.md](%5Bcore%5D/raven_core/CREDITS.md).
 
 ## License
 

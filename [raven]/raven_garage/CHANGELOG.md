@@ -2,6 +2,11 @@
 
 All notable changes to raven_garage. Versions follow [semantic versioning](https://semver.org).
 
+## [2.9.1] - 2026-12-18
+
+### Changed
+- Credits and notes no longer name outside projects
+
 ## [2.9.0] - 2026-12-18
 
 ### Changed
@@ -184,7 +189,7 @@ Rewritten for this core.
 ### Removed
 
 - The `raven_vehicles` table, jQuery and the old UI
-- Server-specific code: gcphone, r5x notifications, nc_discordlogs, ban calls
+- Server-specific code: phone calls, old notification calls, the old Discord log calls, ban calls
 
 ### Security
 

@@ -8,15 +8,11 @@ Where each part of raven_garage came from. If something of yours is used here an
 | --- | --- | --- |
 | raven_garage (private server version) | Ekdanai Kummee | Garage, pound and store points, the card layout with fuel and engine bars, the VIP pound discount, event vehicles and the old exports. Rewritten for this core and moved from jQuery to Svelte |
 
-## Projects used as references
+## Framework
 
-Studied for layout. No code was copied.
-
-| Project | Authors | What it shaped |
+| Project | Authors | What it uses |
 | --- | --- | --- |
-| NC Garage | NC | Garage, impound and store point definitions in separate files, per garage options and prices, transfer between garages, vehicle naming |
 | [ESX Legacy](https://github.com/esx-framework/esx_core) | ESX Framework | `owned_vehicles`, vehicle properties and OneSync vehicle spawning in the core |
-| [Cfx.re documentation](https://docs.fivem.net) | Cfx.re | Server-side vehicle creation, entity ownership, NUI messages and callbacks |
 
 ## UI packages
 
