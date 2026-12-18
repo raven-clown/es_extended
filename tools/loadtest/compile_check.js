@@ -2,10 +2,10 @@ const fs = require("fs");
 const path = require("path");
 const { LuaFactory } = require("wasmoon");
 
-const { resources } = require(path.join(__dirname, "..", "resources.js"));
+const { resources, coreDir, isCoreRoot: coreLayout } = require(path.join(__dirname, "..", "resources.js"));
 
 const RESOURCES = resources(path.join(__dirname, "..", ".."));
-const ROOT = path.resolve(process.env.ESX_ROOT || RESOURCES.get("es_extended"));
+const ROOT = path.resolve(process.env.ESX_ROOT || coreDir(RESOURCES));
 const source = fs.readFileSync(path.join(__dirname, "sim.js"), "utf8").replace(/\r\n/g, "\n");
 const joaat = new Function(source.match(/function joaat[\s\S]*?\n}\n/)[0] + "; return joaat;")();
 const preprocess = new Function("joaat", source.match(/function preprocess[\s\S]*?\n}\n/)[0] + "; return preprocess;")(joaat);
@@ -26,7 +26,7 @@ function walk(folder, out) {
 
 (async () => {
     const lua = await new LuaFactory().createEngine();
-    const isCoreRoot = fs.existsSync(path.join(ROOT, "locale.lua")) && fs.existsSync(path.join(ROOT, "shared"));
+    const isCoreRoot = coreLayout(ROOT);
     const files = isCoreRoot
         ? [...walk(path.join(ROOT, "server"), []), ...walk(path.join(ROOT, "shared"), []), ...walk(path.join(ROOT, "config"), []), path.join(ROOT, "locale.lua"), path.join(__dirname, "host.lua"), path.join(__dirname, "driver.lua"), path.join(__dirname, "overrides.lua")]
         : walk(ROOT, []);

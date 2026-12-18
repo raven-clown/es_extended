@@ -68,3 +68,31 @@ node sim.js --db bench_base --players 2048 --fighters 50 --duration 360 --save 1
 The report holds tick timings, per-file Lua CPU, SQL timings per query shape, network bytes per event, state bag traffic, anti-cheat detections and false positives, relog consistency checks, a database comparison of saved rows, and with `--crash` the data lost at the cut.
 
 What it does not cover: client scripts, the game's own sync, network latency, and the real oxmysql and FXServer scheduler. Results show the relative cost of core code paths, not exact production numbers.
+
+## Finding the core
+
+Every tool finds the core by its resource name, `raven_core` or `es_extended`, and only accepts a folder that has `core.lua`, `locale.lua` and `shared/`. A thin `es_extended` resource that only forwards to the core is skipped. `ESX_ROOT` still overrides the folder for the load test and the compile check. Unit tests may load core files as `es_extended/...` or `raven_core/...`.
+
+## arch
+
+Checks that resources keep framework and database code in their config files. No database and no `npm install` needed.
+
+```sh
+node arch/check.js            # layer rules, fails on new violations and on stale allowlist entries
+node arch/check.js --write    # rewrite allowlist.json from what is found now
+node arch/compat.js           # how many of the names in compat-names.json a resource answers
+node arch/self_test.js        # tests for the two checks
+```
+
+Rules for every resource except the core:
+
+| Folder | May not use |
+| --- | --- |
+| `server/`, `client/`, `lib/` | `ESX`, `xPlayer`, `MySQL`, `exports.es_extended`, `exports.raven_core`, the `esx:getSharedObject` event |
+| `shared/domain/` | the above, any `exports`, and any native (a capitalised global call that the file does not define) |
+
+`config/` (including `config/functions/`) and `bridge/` are where those calls belong. `tests`, `web` and `html` folders are not checked.
+
+`allowlist.json` lists the files that broke the rules when the check was added. A resource leaves the list file by file as it is converted. An entry whose file is now clean makes the check fail, so the list only shrinks.
+
+`compat-names.json` lists export and event names that other scripts call and that raven resources are meant to answer. `use: "called"` means a script really calls it, `"documented"` means it is only documented. `compat.js --list` prints the ones nobody answers yet and `--strict` fails on them. An export counts as answered when a resource registers it with `alias("<resource>", "<export>", fn)` or the `__cfx_export_<resource>_<export>` event. An event with `direction: "handle"` needs a handler, one with `"fire"` needs a trigger.
