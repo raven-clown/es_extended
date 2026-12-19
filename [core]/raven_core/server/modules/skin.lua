@@ -456,6 +456,9 @@ RegisterNetEvent("esx:skin:request", function(menu)
     Core.OpenSkinSession(playerId, { keys = zone.keys, menu = menu == true })
 end)
 
+local legacySkinSave <const> = Config.Compat and Config.Compat.LegacySkinSave == true
+local clothesKeys <const> = ESX.Skin.ResolveKeys("clothes")
+
 ---@param playerId number
 ---@param skin table
 ---@param legacy boolean sent by a resource written for esx_skin
@@ -471,8 +474,13 @@ local function submit(playerId, skin, legacy)
 
     if not session then
         local zone = legacy and inEditZone(playerId)
+        local allowed
 
-        if not zone then
+        if zone then
+            allowed = ESX.Skin.ResolveKeys(zone.keys)
+        elseif legacy and legacySkinSave then
+            allowed = clothesKeys
+        else
             if GetGameTimer() - (closedAt[playerId] or -100000) > 60000 then
                 Core.Flag(playerId, "skinSubmit", "skin sent without an open edit session")
             end
@@ -482,7 +490,7 @@ local function submit(playerId, skin, legacy)
             return push(playerId, true)
         end
 
-        session = { allowed = ESX.Skin.ResolveKeys(zone.keys), baseline = effective(playerId, true), save = true }
+        session = { allowed = allowed, baseline = effective(playerId, true), save = true }
         single = true
     end
 

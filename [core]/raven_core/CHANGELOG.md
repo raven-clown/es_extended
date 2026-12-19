@@ -2,6 +2,26 @@
 
 All notable changes to this core. Versions follow [semantic versioning](https://semver.org).
 
+## [3.2.0] - 2026-12-19
+
+### Added
+- `config/compat.lua` with `Config.Compat`, one switch per piece of old behaviour that scripts written for other ESX based cores expect. Switches that only add something are on by default, switches that change behaviour are off. See [Compatibility switches](docs/api.md#compatibility-switches)
+- `xPlayer.getBank()`, `xPlayer.addBank(amount, reason)` and `xPlayer.removeBank(amount, reason)` (`BankMethods`, on). They use the `bank` account through `addAccountMoney` and `removeAccountMoney`, so checks, ledger rows and events are the same, and they return what those return. They work through `ESX.Player` and `RunStaticPlayerMethod` and are listed in `config/functions.lua`
+- Server events `nc:setPlayerName` (`playerId, name`) and `nc:setPlayerGroup` (`playerId, group, lastGroup`), fired when a player loads (before `esx:playerLoaded`, `lastGroup` is `nil`) and on `setName` and `setGroup` (`NameGroupEvents`, on)
+- `LegacySkinSave` (off): `esx_skin:save` with no edit session and outside every edit zone saves the clothes and accessories keys only, drops the rest and never flags the player
+- `InventoryOwnsAmmo` (off): the client stops sending `esx:updateWeaponAmmo` and the server ignores that event, for inventories that write ammo on the server through `xPlayer.updateWeaponAmmo` themselves
+- `ItemNetEvents` (off): every item change is also sent to the owning client as the net event `esx:addInventoryItem` or `esx:removeInventoryItem` with `name, countAfterChange`, for scripts that listen through `ESX.SecureNetEvent`. While on, the client does not fire those two as local events after `esx:inventorySync`, so each listener hears a change once
+- `ClientOnAddItem` (off): the client fires a local `esx:onAddInventoryItem` with `playerId, name, countAfterChange` when an item count goes up
+- Client export `Notify(notifyType, length, message, title, position)`, the same arguments as `exports.esx_notify:Notify`
+- `Config.Compat.Notify = { resource, export, alias }`: notifications go to the configured resource when it is started, else `esx_notify` when it is started, else the game's own feed. With `alias = true` (default) and `esx_notify` not installed, the core answers `exports.esx_notify:Notify` itself
+
+### Changed
+- `ESX.ShowNotification` and `xPlayer.showNotification` go through the new notification routing instead of calling `esx_notify` directly
+- Nothing else changes with every switch at its default: item events on the client, ammo reports, skin saves and flags work as in 3.1.0
+
+### Fixed
+- `ESX.ShowNotification` raised a "Resource is Missing" error and showed nothing when `esx_notify` was not installed
+
 ## [3.1.0] - 2026-12-18
 
 ### Added

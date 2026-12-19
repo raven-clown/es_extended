@@ -22,6 +22,8 @@ Sessions open in three ways:
 
 Sessions expire after `Edit.Time` seconds.
 
+Some inventories put accessories on and off by sending `esx_skin:save` from the client with no session. Those saves are refused, and flagged `skinSubmit` unless a session closed in the last minute. With `Config.Compat.LegacySkinSave = true` in `config/compat.lua` the core saves the clothes and accessories keys from such an `esx_skin:save` instead, drops face, hair, sex and model without a word, and never flags it. See [Compatibility switches](api.md#compatibility-switches).
+
 ## Outfits
 
 Ready-made outfits are worn on top of the skin without changing it. Taking one off restores the clothes underneath.

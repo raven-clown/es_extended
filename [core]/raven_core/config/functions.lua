@@ -55,6 +55,7 @@ Config.Functions.Server = {
 }
 
 --@ xPlayer.<name> (files in server/classes/player/functions/ and the weapon skin module)
+--@ getBank, addBank and removeBank also need Config.Compat.BankMethods in config/compat.lua
 Config.Functions.Player = {
     -- Money
     getAccount = true, -- required
@@ -66,6 +67,9 @@ Config.Functions.Player = {
     setAccountMoney = true,
     addAccountMoney = true,
     removeAccountMoney = true,
+    getBank = true,
+    addBank = true,
+    removeBank = true,
 
     -- Items
     getInventory = true, -- required

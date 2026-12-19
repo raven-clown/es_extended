@@ -5,6 +5,7 @@
         { "name": "errorism.status:heal", "side": "client", "use": "called" },
         { "name": "errorism.status:pause", "side": "client", "use": "called" },
         { "name": "errorism.status:resume", "side": "client", "use": "called" },
+        { "name": "esx_notify:Notify", "side": "client", "use": "documented" },
         { "name": "nc_discordlogs:Discord", "side": "server", "use": "called" },
         { "name": "nc_economy:BlockKey", "side": "client", "use": "documented" },
         { "name": "nc_economy:DisableSellAll", "side": "client", "use": "documented" },
@@ -51,6 +52,7 @@
     "events": [
         { "name": "bt_parking:changeOwner", "side": "server", "direction": "handle" },
         { "name": "nc:onChangeStatus", "side": "server", "direction": "fire" },
+        { "name": "nc:setPlayerGroup", "side": "server", "direction": "fire" },
         { "name": "nc:setPlayerName", "side": "server", "direction": "fire" }
     ]
 }

@@ -15,4 +15,5 @@ return function(self, newGroup)
     end
 
     ExecuteCommand(("add_principal identifier.%s group.%s"):format(self.license, self.group))
+    Core.AnnouncePlayerGroup(self, lastGroup)
 end
