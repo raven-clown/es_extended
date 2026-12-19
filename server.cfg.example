@@ -236,12 +236,15 @@ ensure esx_menu_default
 ensure esx_menu_dialog
 ensure esx_menu_list
 
+## Shared libraries the raven resources below load (storage, points, rob rules). Start it before all of them.
+ensure raven_lib
+
 ## Inventory UI, hotbar and player search from this repository. Optional, leave it out if you use
 ## another inventory. Needs Config.CustomInventory = false in the core (the default).
 ensure raven_inventory
 
-## Vaults, trunks and garages from this repository. Each one needs raven_inventory and oxmysql,
-## start them after it. raven_garage also needs esx_textui (or your own text UI in its hooks).
+## Vaults, trunks and garages from this repository. Each one needs raven_lib, raven_inventory and oxmysql,
+## start them after those. raven_garage also needs esx_textui (or your own text UI in its hooks).
 ensure raven_vault
 ensure raven_trunk
 ensure raven_garage
@@ -269,7 +272,7 @@ ensure raven_admin
 ensure raven_fashions
 
 ## Shops, sell points, item exchanges and daily missions, one config per shop point. Replaces
-## the old seafood and fish shop scripts (stop both). Needs oxmysql and raven_inventory, start it after them.
+## the old seafood and fish shop scripts (stop both). Needs oxmysql, raven_lib and raven_inventory, start it after them.
 ## Item pictures come from raven_inventory unless you point this replicated convar elsewhere:
 # setr raven_item_images "nui://my_images/items"
 ensure raven_economy

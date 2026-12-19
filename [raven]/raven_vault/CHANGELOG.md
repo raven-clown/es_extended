@@ -2,6 +2,11 @@
 
 All notable changes to raven_vault. Versions follow [semantic versioning](https://semver.org).
 
+## [2.5.0] - 2026-12-19
+
+### Changed
+- Needs [raven_lib](../raven_lib/README.md) 1.0.0. The storage and points libraries now load from `@raven_lib/` instead of `@raven_inventory/lib/`, and the manifest depends on raven_lib. The SQL, the `raven_vault` table and the stored data are the same, nothing to migrate. Start raven_lib before raven_vault
+
 ## [2.4.1] - 2026-12-18
 
 ### Changed

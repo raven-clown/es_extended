@@ -50,13 +50,14 @@ In the browser preview `?shop=corner` (or `harbor`, `fence`, `guide`) opens that
 
 - raven_core 3.1.0 or newer
 - oxmysql
-- raven_inventory (shop points and item pictures)
+- [raven_lib](../raven_lib/README.md) 1.0.0 or newer (shop points)
+- raven_inventory (item pictures and the hands up and search lock)
 - raven_logs (optional) for trade logs
 
 ## Install
 
 1. Stop the old seafood and fish shop scripts.
-2. Add to `server.cfg` after oxmysql and raven_inventory:
+2. Add to `server.cfg` after oxmysql, raven_lib and raven_inventory:
 
    ```
    ensure raven_economy

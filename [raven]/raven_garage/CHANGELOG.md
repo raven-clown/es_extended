@@ -2,6 +2,11 @@
 
 All notable changes to raven_garage. Versions follow [semantic versioning](https://semver.org).
 
+## [2.10.0] - 2026-12-19
+
+### Changed
+- Needs [raven_lib](../raven_lib/README.md) 1.0.0. The points library for garages, pounds and store points now loads from `@raven_lib/` instead of `@raven_inventory/lib/points.lua`, and the manifest depends on raven_lib. Start raven_lib before raven_garage
+
 ## [2.9.1] - 2026-12-18
 
 ### Changed

@@ -2,6 +2,11 @@
 
 All notable changes to raven_trunk. Versions follow [semantic versioning](https://semver.org).
 
+## [1.7.0] - 2026-12-19
+
+### Changed
+- Needs [raven_lib](../raven_lib/README.md) 1.0.0. The storage library now loads from `@raven_lib/` (domain, default adapter, engine) instead of `@raven_inventory/lib/storage.lua`, and the manifest depends on raven_lib. The SQL, the `raven_trunk` table and the stored data are the same, nothing to migrate. Start raven_lib before raven_trunk
+
 ## [1.6.0] - 2026-12-18
 
 ### Changed
