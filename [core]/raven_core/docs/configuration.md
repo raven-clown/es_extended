@@ -12,6 +12,7 @@ Files in `config/server/` are server scripts only. Clients never download them, 
 | `player.lua` | shared | Money accounts, starting money, non-transferable accounts, default spawns, max weight, admin groups |
 | `game.lua` | shared | Game toggles (regen, drops, dispatch, PVP, HUD components, densities) |
 | `inventory.lua` | shared | Custom inventory switch, give distance, ammo limits, inventory sync timing (`InventorySyncInterval`, `InventorySyncPerTick`), item catalog download spread after `/refreshitems` (`CatalogRefreshSpread`), client event rate limits |
+| `compat.lua` | shared | Switches for scripts written for older ESX based cores: bank methods, `nc:setPlayerName` / `nc:setPlayerGroup`, old `esx_skin:save`, ammo owned by the inventory, per item net events, client `esx:onAddInventoryItem`, where notifications go. See [Compatibility switches](api.md#compatibility-switches) |
 | `itemlimits.lua` | shared | Per item limits that replace `items.limit`, see [Item limits](api.md#item-limits) |
 | `weapons.lua` | shared | Weapons the core knows |
 | `weaponskins.lua` | shared | Weapon skins, see [Weapon skins](weapon-skins.md) |

@@ -45,10 +45,12 @@ local function copyList(list)
     return copy
 end
 
+local inventoryOwnsAmmo <const> = Config.Compat and Config.Compat.InventoryOwnsAmmo == true
+
 RegisterNetEvent("esx:updateWeaponAmmo", function(weaponName, ammoCount)
     local playerId = source
 
-    if not validName(weaponName) or not Core.Limit(playerId, "ammo", 10, 100) then
+    if inventoryOwnsAmmo or not validName(weaponName) or not Core.Limit(playerId, "ammo", 10, 100) then
         return
     end
 

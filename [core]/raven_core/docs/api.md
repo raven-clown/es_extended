@@ -56,7 +56,9 @@ Server side, called as `exports.raven_core:name(...)`. The compat resource does 
 | `isItemGuarded` | `playerId` | `true` when a guard in `Config.ItemGuards` blocks this player from using, giving or dropping right now, see [Item guards](configuration.md#item-guards). Resources that spend or move items outside `esx:useItem` call it to refuse the same way. Wrap it in `pcall` so a stopped core never blocks |
 | `generatePlate` | `letters?` | A free plate like `ABC 123`, `ABC 1234` or `ABCD 123`: 3 letters with 3 or 4 digits, or 4 letters with 3 digits. `letters` (3 or 4 of A-Z) fixes the start, anything else draws random letters. No owned vehicle, no vehicle in the world and no earlier call has it. It waits on the database, so call it from a thread. Returns nil when 50 draws found nothing free or the database is down |
 
-Client side: `getDimension`, `getStatus`, `getStatuses`, `getSkin`, `getSavedSkin`, `openSkinEditor`, `requestSkinSession`, `submitSkin`, `previewSkin`, `resetSkin`, `closeSkinSession`, `isSkinSessionOpen`, `GetItemInfo`, `GetItemCatalog`.
+Client side: `getDimension`, `getStatus`, `getStatuses`, `getSkin`, `getSavedSkin`, `openSkinEditor`, `requestSkinSession`, `submitSkin`, `previewSkin`, `resetSkin`, `closeSkinSession`, `isSkinSessionOpen`, `GetItemInfo`, `GetItemCatalog`, `Notify`.
+
+`Notify(notifyType, length, message, title, position)` takes the same arguments as `exports.esx_notify:Notify` and shows the notification the way `ESX.ShowNotification` does, see [Notifications](#notifications).
 
 `GetItemInfo(name)` returns `label, weight, limit` from the client's cached item catalog (`limit` is `-1` or missing for no limit). `GetItemCatalog(knownVersion)` returns `catalog, version` with `catalog[name] = { label, weight, limit }`, or `nil, version` when `knownVersion` is already current. The catalog version is in `GlobalState["esx:items"]`; see [Network and desync](network-and-desync.md).
 
@@ -84,6 +86,9 @@ Client side: `getDimension`, `getStatus`, `getStatuses`, `getSkin`, `getSavedSki
 | Duty | `setDuty`, `isOnDuty` |
 | Paycheck | `isPaycheckEnabled`, `togglePaycheck` |
 | Inventory | `flushInventory` |
+| Bank | `getBank`, `addBank`, `removeBank` (with `Config.Compat.BankMethods`, on by default) |
+
+`getBank()` returns the `bank` balance as a number (`0` when the account does not exist). `addBank(amount, reason?)` and `removeBank(amount, reason?)` are `addAccountMoney("bank", ...)` and `removeAccountMoney("bank", ...)`: same checks, ledger rows and events, and they return what those return (`true` when done, `false` or `nil` when refused). They work through `ESX.Player(playerId)` and `RunStaticPlayerMethod` like every other method, and each can be turned off in `config/functions.lua`.
 
 Changed behaviour:
 
@@ -118,6 +123,8 @@ Server events the core fires (listen with `AddEventHandler`):
 | `esx:setJob` | `playerId, job, lastJob` |
 | `esx:setDuty` | `playerId, onDuty, job` |
 | `esx:setGroup` | `playerId, group, lastGroup` |
+| `nc:setPlayerName` | `playerId, name`. When a player loads (after `ESX.GetPlayerFromId` can find them, before `esx:playerLoaded`) and on `setName`. Needs `Config.Compat.NameGroupEvents`, on by default |
+| `nc:setPlayerGroup` | `playerId, group, lastGroup`. When a player loads (`lastGroup` is `nil`, fired right after `nc:setPlayerName`) and on `setGroup` after `esx:setGroup`. Same switch |
 | `esx:addAccountMoney` / `esx:removeAccountMoney` | `playerId, account, amount, reason` |
 | `esx:setAccountMoney` | `playerId, account, balance, reason` |
 | `esx:onAddInventoryItem` / `esx:onRemoveInventoryItem` | `playerId, item, countAfterChange` |
@@ -157,3 +164,33 @@ The server sends item changes to the owning client as totals, never as plus or m
 Clients do not all download the new catalog at the same moment. Each one that already has a catalog waits a random time below `Config.CatalogRefreshSpread` ms (default 15000, in `config/inventory.lua`) before it asks, so a full server spreads the downloads over that window. A second `/refreshitems` during the wait ends in one download of the newest catalog. The first download at join is never delayed, and `0` turns the wait off. Until a client has the new copy, `GetItemInfo` answers from the old one.
 
 `/giveitem` respects the limit and tells the admin when it refused.
+
+## Compatibility switches
+
+`config/compat.lua` holds `Config.Compat`, one switch per piece of old behaviour that scripts written for other ESX based cores expect. Switches that only add something are on by default, switches that change how the core behaves are off.
+
+| Switch | Default | What it does |
+| --- | --- | --- |
+| `BankMethods` | `true` | Adds `xPlayer.getBank()`, `addBank(amount, reason)`, `removeBank(amount, reason)`, see [New xPlayer methods](#new-xplayer-methods) |
+| `NameGroupEvents` | `true` | Fires the server events `nc:setPlayerName` and `nc:setPlayerGroup`, see [Events](#events) |
+| `LegacySkinSave` | `false` | `esx_skin:save` from a client with no edit session and outside every edit zone is saved for clothes and accessories only, the rest is dropped, and the player is not flagged. Off, such a save is refused and flagged `skinSubmit` as before. An open session or an edit zone keeps its own key rules either way, and `esx:skin:submit` without a session is always refused and flagged |
+| `InventoryOwnsAmmo` | `false` | The core's client stops sending `esx:updateWeaponAmmo` (weapon in hand and parachute), and the server ignores `esx:updateWeaponAmmo`. The inventory writes ammo on the server with `xPlayer.updateWeaponAmmo`. Turn it on only with an inventory that does that |
+| `ItemNetEvents` | `false` | Every item change is also sent to the owning client as the net event `esx:addInventoryItem` or `esx:removeInventoryItem` with `name, countAfterChange`, see below |
+| `ClientOnAddItem` | `false` | The client fires a local `esx:onAddInventoryItem` with `playerId, name, countAfterChange` (the arguments of the server event, `playerId` is the player's own server id) whenever an item count goes up, from `esx:inventorySync`, `esx:inventoryFull` or a net `esx:addInventoryItem` |
+| `Notify` | `{ resource = nil, export = 'Notify', alias = true }` | Where notifications go, see [Notifications](#notifications) |
+
+### Item events on the client
+
+The client always gets item changes through `esx:inventorySync` (see [Inventory sync](#inventory-sync)). After applying a packet it fires `esx:addInventoryItem` or `esx:removeInventoryItem` with `name, countAfterChange` as local events, the same arguments older cores sent as net events per change: the count is the new total, not the difference. Listeners added with `AddEventHandler`, or `RegisterNetEvent` with a handler, get them without any switch.
+
+`ESX.SecureNetEvent` handlers ignore local events, so a script that listens to these two through `ESX.SecureNetEvent` hears nothing. For such scripts turn on `ItemNetEvents`: the server then sends every change as the net event as well, right when it happens and before the `esx:inventorySync` packet that carries it. The client applies whichever arrives first, notifies once, and stops firing the local copies after `esx:inventorySync`, so every listener hears each change once. `esx:inventoryFull` still fires local events, it has no net copy. The cost is one more packet per item change.
+
+### Notifications
+
+`ESX.ShowNotification(message, notifyType, length, title, position)`, `xPlayer.showNotification` and the client export `Notify(notifyType, length, message, title, position)` pick the first of these:
+
+1. `Config.Compat.Notify.resource` when it is set, started and is not the core itself, through its export `Config.Compat.Notify.export` with the same arguments
+2. `esx_notify` when it is started
+3. The game's own feed, with the title on the line above the message
+
+Before, notifications were lost with an error when `esx_notify` was not installed. With `alias = true` and `esx_notify` not installed, the core also answers `exports.esx_notify:Notify(...)`, so old scripts that call it directly still show their notifications. The choice is made per notification, no thread runs for it.

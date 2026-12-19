@@ -221,6 +221,24 @@ local function getItemDef(name)
     return catalog and catalog[name]
 end
 
+local compat <const> = Config.Compat or {}
+local syncFiresItemEvents <const> = not compat.ItemNetEvents
+local clientOnAddItem <const> = compat.ClientOnAddItem == true
+
+---@param name string
+---@param count number total after the change
+---@param previous number total before the change
+---@param fireLocal boolean fire esx:addInventoryItem / esx:removeInventoryItem as local events
+local function itemChanged(name, count, previous, fireLocal)
+    if fireLocal then
+        TriggerEvent(count > previous and "esx:addInventoryItem" or "esx:removeInventoryItem", name, count)
+    end
+
+    if clientOnAddItem and count > previous then
+        TriggerEvent("esx:onAddInventoryItem", ESX.serverId, name, count)
+    end
+end
+
 local function requestResync()
     local now = GetGameTimer()
     local readyAt = resyncAt and resyncAt + (resyncAwaiting and RESYNC_ANSWER_WAIT or RESYNC_GAP)
@@ -303,7 +321,7 @@ ESX.SecureNetEvent("esx:inventorySync", function(changes)
                 ESX.UI.ShowInventoryItemNotification(count > previous, label or name, math.abs(count - previous))
             end
 
-            TriggerEvent(count > previous and "esx:addInventoryItem" or "esx:removeInventoryItem", name, count)
+            itemChanged(name, count, previous, syncFiresItemEvents)
         end
     end
 
@@ -348,7 +366,7 @@ ESX.SecureNetEvent("esx:inventoryFull", function(rev, counts)
         local name, count = fresh[i].name, fresh[i].count
 
         if count ~= (before[name] or 0) then
-            TriggerEvent(count > (before[name] or 0) and "esx:addInventoryItem" or "esx:removeInventoryItem", name, count)
+            itemChanged(name, count, before[name] or 0, true)
         end
 
         before[name] = nil
@@ -366,18 +384,24 @@ ESX.SecureNetEvent("esx:addInventoryItem", function(item, count, showNotificatio
 
     local inventory = ESX.PlayerData.inventory
 
+    if not inventory then
+        return
+    end
+
     for i = 1, #inventory do
         local entry = inventory[i]
         if entry.name == item then
-            ESX.UI.ShowInventoryItemNotification(true, entry.label, count - entry.count)
+            local previous = entry.count
+            ESX.UI.ShowInventoryItemNotification(true, entry.label, count - previous)
             entry.count = count
-            return
+            return itemChanged(item, count, previous, false)
         end
     end
 
     local def = getItemDef(item)
     inventory[#inventory + 1] = { name = item, count = count, label = label or (def and def[1]) or item, weight = weight or (def and def[2]) or 0, limit = def and def[3] or nil }
     ESX.UI.ShowInventoryItemNotification(true, label or item, count)
+    itemChanged(item, count, 0, false)
 end)
 
 ESX.SecureNetEvent("esx:removeInventoryItem", function(item, count, showNotification)
@@ -386,6 +410,10 @@ ESX.SecureNetEvent("esx:removeInventoryItem", function(item, count, showNotifica
     end
 
     local inventory = ESX.PlayerData.inventory
+
+    if not inventory then
+        return
+    end
 
     for i = 1, #inventory do
         local entry = inventory[i]
@@ -474,7 +502,13 @@ function StartServerSyncLoops()
         ammo = 0,
     }
 
+    local reportAmmo <const> = not compat.InventoryOwnsAmmo
+
     local function updateCurrentWeaponAmmo(weaponName)
+        if not reportAmmo then
+            return
+        end
+
         local newAmmo = GetAmmoInPedWeapon(ESX.PlayerData.ped, currentWeapon.hash)
 
         if newAmmo ~= currentWeapon.ammo then
@@ -512,6 +546,10 @@ function StartServerSyncLoops()
             Wait(250)
         end
     end)
+
+    if not reportAmmo then
+        return
+    end
 
     CreateThread(function()
         local PARACHUTE_OPENING <const> = 1

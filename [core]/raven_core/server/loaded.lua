@@ -316,6 +316,7 @@ local function loadCharacter(identifier, owner, playerId, isNew, token, row)
         skin = Core.InitPlayerSkin(xPlayer, skin)
     end
 
+    Core.AnnouncePlayerLoaded(xPlayer)
     TriggerEvent("esx:playerLoaded", playerId, xPlayer, isNew)
 
     xPlayer.triggerEvent("esx:playerLoad", {
