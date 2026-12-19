@@ -1,0 +1,11 @@
+# Changelog
+
+All notable changes to raven_lib. Versions follow [semantic versioning](https://semver.org).
+
+## [1.0.0] - 2026-12-19
+
+### Added
+- New resource for the libraries raven resources share. The storage, points, store view and rob rules libraries move here from raven_inventory, with their history and tests
+- Storage: every database and ledger call goes through an adapter. `RavenStorage.new({ adapter = { db = {...}, ledger = {...} } })` replaces any of them for one store and keeps the default for the rest. The default (`adapters/storage.lua`) runs the same SQL as before, so tables, columns and stored data do not change
+- Storage and points: the pure rules live in `shared/domain/` with no natives, framework, exports or MySQL, and are tested on their own. Framework calls (items, labels, item rules, lock, logs, the player object, the text UI and key mapping) live in `adapters/`
+- `fxmanifest.lua` serves the client and shared files. The storage files stay on the server

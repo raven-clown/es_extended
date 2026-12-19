@@ -125,13 +125,18 @@ function nativeCalls(text) {
     return hits;
 }
 
+function rootFiles(dir) {
+    return fs.readdirSync(dir, { withFileTypes: true })
+        .filter((e) => e.isFile() && e.name.endsWith(".lua") && e.name !== "fxmanifest.lua")
+        .map((e) => path.join(dir, e.name));
+}
+
 function checkResource(dir) {
     const out = [];
-    for (const sub of LAYER_DIRS) {
-        for (const file of walk(path.join(dir, sub), [])) {
-            const hits = scan(lex(fs.readFileSync(file, "utf8")).code, FRAMEWORK);
-            if (hits.length) out.push({ kind: "layers", file: path.relative(dir, file).replace(/\\/g, "/"), hits });
-        }
+    const layerFiles = [...rootFiles(dir), ...LAYER_DIRS.flatMap((sub) => walk(path.join(dir, sub), []))];
+    for (const file of layerFiles) {
+        const hits = scan(lex(fs.readFileSync(file, "utf8")).code, FRAMEWORK);
+        if (hits.length) out.push({ kind: "layers", file: path.relative(dir, file).replace(/\\/g, "/"), hits });
     }
     for (const file of walk(path.join(dir, DOMAIN_DIR), [])) {
         const { bare } = lex(fs.readFileSync(file, "utf8"));

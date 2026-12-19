@@ -1,0 +1,142 @@
+# raven_lib
+
+Shared Lua libraries for the raven resources. Nothing runs inside raven_lib itself: each resource loads the files it needs into its own scripts with `@raven_lib/...` in its `fxmanifest.lua`, the same way `@oxmysql/lib/MySQL.lua` is loaded.
+
+| Library | Side | Used by |
+| --- | --- | --- |
+| Storage | server | raven_vault, raven_trunk |
+| Points | client | raven_vault, raven_garage, raven_economy |
+| Store view | client | raven_inventory |
+| Rob rules | shared | raven_inventory |
+
+## Requirements
+
+- raven_core 3.1.0 or newer (the default adapters read items, labels, item rules and the ledger from it)
+- oxmysql, for the storage library's default database adapter
+- raven_inventory is optional. The storage library asks `exports.raven_inventory:isLocked` before every move and treats a missing or failing export as "not locked"
+
+## Install
+
+Start it after raven_core and before every resource that loads it:
+
+```
+ensure raven_core
+ensure raven_lib
+ensure raven_inventory
+ensure raven_vault
+ensure raven_trunk
+```
+
+## Layout
+
+| Folder | What lives there | Rules |
+| --- | --- | --- |
+| `shared/domain/` | Pure rules: amounts, names, whitelist and blacklist, capacity, slots, rate limit, move checks, weapon picks, the client store view, rob checks, point selection | No natives, no `ESX`, `exports`, `MySQL` or `xPlayer`. Tested in `tests/` |
+| `adapters/` | The default adapters: every call to MySQL, raven_core, raven_inventory and the player object | Replace them to run on another core or database |
+| root (`storage.lua`, `points.lua`) | The engines: cache, batching, events, threads, markers | Natives are fine, the framework only through an adapter |
+
+`tools/arch/check.js` enforces these rules on every pull request.
+
+## Storage (server)
+
+Keeps storages in memory and writes changed ones to the database in one batched query every few seconds, on resource stop and before a txAdmin restart. It validates every move: whole amounts, whitelist or blacklist rules, capacity by count or weight, slot limits, `canCarryItem`, weapons with ammo, tint and components, bound items and the player's lock in raven_inventory. Every change is written to the core's item ledger.
+
+Load the three files in this order, after oxmysql:
+
+```lua
+server_scripts {
+    "@oxmysql/lib/MySQL.lua",
+    "@raven_lib/shared/domain/storage.lua",
+    "@raven_lib/adapters/storage.lua",
+    "@raven_lib/storage.lua",
+    "server/main.lua",
+}
+```
+
+```lua
+local store = RavenStorage.new({ table = "my_stash", key = "id", event = "my_stash:update" })
+local rules = RavenStorage.rules({ items = { type = "blacklist", list = { "weed" } } })
+rules.capacity, rules.mode = 100, "weight"
+
+local xPlayer = ESX.GetPlayerFromId(source, RavenStorage.MOVE_FIELDS)
+local ok, err, moved = store:move(xPlayer, "stash:1", "put", "items", "bread", 5, rules)
+store:broadcast("stash:1")
+```
+
+The table is created on start with the key column (`VARCHAR(keySize)`, 100 by default) and `items`, `accounts` and `weapons` columns, each JSON text.
+
+### Options of `RavenStorage.new`
+
+| Option | Default | Meaning |
+| --- | --- | --- |
+| `table`, `key` | required | Table and key column, letters, digits and `_` only |
+| `keySize` | `100` | Length of the key column when the table is created |
+| `event` | none | Client event `broadcast` sends to everyone watching a storage |
+| `idle` | `600000` | Milliseconds a storage nobody watches stays in memory |
+| `dropEmpty` | `false` | Delete the row of a storage that became empty instead of saving it |
+| `flushInterval` | `5000` | Milliseconds between batched saves |
+| `adapter` | default | `{ db = {...}, ledger = {...} }`, see below |
+
+### Adapters
+
+Each store talks to the database and the ledger only through its adapter. `RavenStorage.new` takes every function you pass in `adapter.db` and `adapter.ledger` and fills the rest from `RavenStorageAdapter` (the default, in `adapters/storage.lua`). A function that is neither given nor in the default stops `new` with an error. Stores without an `adapter` use the default as it is, so they share the same SQL and no resource needs a copy of it.
+
+| `db` function | Called with | Returns |
+| --- | --- | --- |
+| `ready(cb)` | a function to run once the database is up | |
+| `prepare(table, key, keySize)` | on `ready`, to create or upgrade the table | |
+| `fetch(table, key, id)` | one storage | the row `{ items, accounts, weapons }` (JSON text) or nil |
+| `fetchMany(table, key, ids)` | up to 100 ids | rows `{ id, items, accounts, weapons }` |
+| `save(table, key, rows)` | up to 100 rows `{ id, itemsJson, accountsJson, weaponsJson }` | anything; an error keeps the rows for the next save |
+| `delete(table, key, ids)` | up to 100 ids, with `dropEmpty` | anything; an error keeps them for the next save |
+| `find(table, key, column, name, after, limit)` | `column` is `items` or `weapons`; ids greater than `after` that hold `name` | rows `{ id }`, ordered by id |
+| `rename(table, key, oldId, newId)` | moving a storage to a new id | the number of rows changed |
+
+| `ledger` function | Called with |
+| --- | --- |
+| `holder(entry)` | `{ holder = "table:id", origin, kind, name, delta, after }` for every add, remove, wipe, purge and rename |
+| `context(ctx)` | `{ place = "table:id", reason = "put" or "take" }` around a player move, then `{}` |
+
+Errors in `fetch`, `fetchMany`, `save`, `delete`, `find` and both ledger functions are caught.
+
+The default adapter also has two parts shared by every store in the resource:
+
+- `core`: `item(name)`, `weaponLabel(name)`, `accountLabel(name)`, `allowed(kind, name, action, personal)`, `locked(playerId)` and `log(name, title, message)`
+- `player`: how a move reads and changes the player object passed to `store:move` (`count`, `canCarry`, `addItem`, `money`, `weapon`, `giveWeapon` and so on). `RavenStorageAdapter.fields` (also `RavenStorage.MOVE_FIELDS`) lists the player fields these need
+
+To run the storage on something else than raven_core and oxmysql, load your own file that sets `RavenStorageAdapter` with the same parts in place of `adapters/storage.lua`.
+
+## Points (client)
+
+Interaction points: markers drawn only when close, blips, props streamed in and out by distance, the nearest point in range, a text prompt and one key binding.
+
+```lua
+client_scripts {
+    "@raven_lib/shared/domain/points.lua",
+    "@raven_lib/adapters/points.lua",
+    "@raven_lib/points.lua",
+    "client/main.lua",
+}
+```
+
+```lua
+RavenPoints.add({ coords = vector3(0.0, 0.0, 70.0), radius = 1.5, text = "[E] Open", marker = { sprite = 27 } })
+RavenPoints.input("my_stash", "Open stash", "E", function(point) end)
+```
+
+The default adapter shows the prompt with the core's text UI and registers the key with the core's key mapping. Set `RavenPoints.showText` and `RavenPoints.hideText` to use your own prompt.
+
+## Store view (client)
+
+`StoreView.apply`, `source`, `diff` and `index` keep a client copy of a storage from the full and partial payloads the storage library sends. Load `@raven_lib/shared/domain/storeview.lua` in `client_scripts`.
+
+## Rob rules (shared)
+
+`RobRules` holds the rob and search checks raven_inventory runs on both sides. Load `@raven_lib/shared/domain/robrules.lua` in `shared_scripts`.
+
+## Tests
+
+```sh
+cd ../../tools/loadtest && npm install
+node ../unit/run.js
+```

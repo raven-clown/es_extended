@@ -159,7 +159,9 @@ function TriggerClientEvent(_, _, ...)
     sent = args(...)
 end
 
-load_module("raven_inventory/lib/storage.lua")
+load_module("raven_lib/shared/domain/storage.lua")
+load_module("raven_lib/adapters/storage.lua")
+load_module("raven_lib/storage.lua")
 local store = RavenStorage.new({ table = "raven_vault", key = "id", event = "raven_vault:update" })
 local items = {}
 for i = 1, 200 do
@@ -175,7 +177,7 @@ print(("open payload  before %s  after %s"):format(kb(openBefore), kb(size(openP
 local xPlayer = {
     getInventoryItem = function() return { count = 1000 } end,
     canCarryItem = function() return true end,
-    addInventoryItem = function() end,
+    addInventoryItem = function() return true end,
     removeInventoryItem = function() end,
 }
 local rules = RavenStorage.rules({})

@@ -1,31 +1,37 @@
-local ESX = exports.raven_core:getSharedObject()
+assert(RavenStorageRules, "load @raven_lib/shared/domain/storage.lua before @raven_lib/storage.lua")
+assert(RavenStorageAdapter, "load @raven_lib/adapters/storage.lua (or define RavenStorageAdapter) before @raven_lib/storage.lua")
+
+local Rules = RavenStorageRules
+local Adapter = RavenStorageAdapter
 
 RavenStorage = {}
 
-local MAX_AMOUNT <const> = 2147483647
-local MAX_NAME <const> = 64
+RavenStorage.MOVE_FIELDS = Adapter.fields
+
 local BATCH <const> = 100
+local PURGE_PAGE <const> = 500
+local DB_NEEDS <const> = { "ready", "prepare", "fetch", "fetchMany", "save", "delete", "find", "rename" }
+local LEDGER_NEEDS <const> = { "holder", "context" }
 
-local accountLabels = {}
-for _, acc in ipairs(ESX.GetConfig("Accounts") or {}) do
-    accountLabels[acc.name] = acc.label
-end
-
-local function syncItems()
-    local ok, items = pcall(ESX.GetItems)
-    if ok and type(items) == "table" and next(items) ~= nil then
-        ESX.Items = items
-    end
-end
-
-AddEventHandler("esx:ready", syncItems)
-AddEventHandler("esx:itemsRefreshed", syncItems)
-if next(ESX.Items or {}) == nil then
-    syncItems()
-end
+RavenStorage.toAmount = Rules.toAmount
+RavenStorage.validName = Rules.validName
+RavenStorage.rule = Rules.rule
+RavenStorage.rules = Rules.rules
+RavenStorage.allowed = Rules.allowed
+RavenStorage.block = Rules.block
 
 function RavenStorage.item(name)
-    return ESX.Items[name]
+    return Adapter.core.item(name)
+end
+
+local function weightOf(name)
+    local item = Adapter.core.item(name)
+    return item and item.weight or 0
+end
+
+local function itemLabel(name)
+    local item = Adapter.core.item(name)
+    return item and item.label
 end
 
 local function decode(raw)
@@ -36,100 +42,17 @@ local function decode(raw)
     return ok and type(value) == "table" and value or {}
 end
 
-local function copyList(list)
-    local out = {}
-    for i = 1, #(list or {}) do
-        out[i] = list[i]
-    end
-    return out
-end
-
-local function components(raw)
-    local out = {}
-    if type(raw) ~= "table" then
-        return out
-    end
-    for k, v in pairs(raw) do
-        if type(k) == "number" and type(v) == "string" then
-            out[#out + 1] = v
-        elseif type(k) == "string" and v == true then
-            out[#out + 1] = k
-        end
-    end
-    return out
-end
-
-local function weaponEntry(w)
-    return { ammo = tonumber(w.ammo) or 0, tint = tonumber(w.tint or w.tintIndex) or 0, components = components(w.components) }
-end
-
-local function normalizeWeapons(raw)
-    local out = {}
-    for name, value in pairs(raw) do
-        if type(name) == "string" and type(value) == "table" then
-            name = string.upper(name)
-            if value[1] ~= nil then
-                local list = {}
-                for i = 1, #value do
-                    if type(value[i]) == "table" then
-                        list[#list + 1] = weaponEntry(value[i])
-                    end
-                end
-                if #list > 0 then
-                    out[name] = list
-                end
-            elseif next(value) ~= nil then
-                out[name] = { weaponEntry(value) }
-            end
-        end
-    end
-    return out
-end
-
-local function normalizeCounts(raw)
-    local out = {}
-    for name, count in pairs(raw) do
-        count = tonumber(count)
-        if type(name) == "string" and count and count >= 1 then
-            out[name] = math.floor(count)
-        end
-    end
-    return out
-end
-
-function RavenStorage.toAmount(v)
-    v = tonumber(v)
-    if not v or v ~= v or v < 1 or v > MAX_AMOUNT or v ~= math.floor(v) then
-        return nil
-    end
-    return v
-end
-
-function RavenStorage.validName(name)
-    return type(name) == "string" and name ~= "" and #name <= MAX_NAME
+local function fromRow(row)
+    return Rules.fromRows(decode(row and row.items), decode(row and row.accounts), decode(row and row.weapons))
 end
 
 local buckets = {}
 
 function RavenStorage.limited(playerId, key, burst, refill)
-    local now = GetGameTimer()
     local id = playerId .. ":" .. key
-    local b = buckets[id]
-
-    if not b then
-        buckets[id] = { tokens = burst - 1, at = now }
-        return false
-    end
-
-    b.tokens = math.min(burst, b.tokens + (now - b.at) / refill)
-    b.at = now
-
-    if b.tokens < 1 then
-        return true
-    end
-
-    b.tokens = b.tokens - 1
-    return false
+    local bucket, limited = Rules.spend(buckets[id], GetGameTimer(), burst, refill)
+    buckets[id] = bucket
+    return limited
 end
 
 AddEventHandler("playerDropped", function()
@@ -141,58 +64,55 @@ AddEventHandler("playerDropped", function()
     end
 end)
 
-function RavenStorage.rule(rule)
-    local set, list = {}, rule and rule.list or {}
-    for i = 1, #list do
-        set[string.lower(list[i])] = true
-    end
-    return { type = rule and rule.type or "blacklist", set = set, list = list }
-end
-
-function RavenStorage.rules(cfg)
-    cfg = cfg or {}
-    return {
-        items = RavenStorage.rule(cfg.items),
-        weapons = RavenStorage.rule(cfg.weapons),
-        accounts = RavenStorage.rule(cfg.accounts or { type = "whitelist", list = { "money", "black_money" } }),
-    }
-end
-
-function RavenStorage.allowed(rules, kind, name)
-    local rule = rules[kind == "weapon" and "weapons" or kind]
-    if not rule then
-        return false
-    end
-    local listed = rule.set[string.lower(name)] == true
-    if rule.type == "whitelist" then
-        return listed
-    end
-    return not listed
-end
-
-function RavenStorage.block(rules)
-    return {
-        items = { type = rules.items.type, list = rules.items.list },
-        weapons = { type = rules.weapons.type, list = rules.weapons.list },
-        accounts = { type = rules.accounts.type, list = rules.accounts.list },
-    }
-end
-
 function RavenStorage.storable(kind, name, personal)
-    local ok, allowed = pcall(exports.raven_core.itemAllowed, exports.raven_core, kind == "weapon" and "weapon" or "item", name, "store", personal == true)
+    local ok, allowed = pcall(Adapter.core.allowed, kind == "weapon" and "weapon" or "item", name, "store", personal == true)
     return not ok or allowed ~= false
 end
 
 function RavenStorage.log(name, title, message)
-    pcall(ESX.DiscordLog, name, title, "default", message)
+    pcall(Adapter.core.log, name, title, message)
+end
+
+function RavenStorage.locked(playerId)
+    if not playerId then
+        return false
+    end
+    local ok, locked, notice = pcall(Adapter.core.locked, playerId)
+    if ok and locked == true then
+        return true, notice
+    end
+    return false
+end
+
+local function part(given, default, needs, label)
+    local out = {}
+    for i = 1, #needs do
+        local name = needs[i]
+        local fn = given and given[name]
+        if fn == nil then
+            fn = default and default[name]
+        end
+        if type(fn) ~= "function" then
+            error(("storage adapter %s.%s must be a function"):format(label, name), 3)
+        end
+        out[name] = fn
+    end
+    return out
 end
 
 local Store = {}
 Store.__index = Store
 
+---@param opts table { table, key, keySize?, event?, idle?, dropEmpty?, flushInterval?, adapter? = { db?, ledger? } }
 function RavenStorage.new(opts)
     assert(type(opts.table) == "string" and opts.table:match("^[%w_]+$"), "storage table name must be alphanumeric")
     assert(type(opts.key) == "string" and opts.key:match("^[%w_]+$"), "storage key column must be alphanumeric")
+
+    local given = opts.adapter or {}
+    local adapter = {
+        db = part(given.db, Adapter.db, DB_NEEDS, "db"),
+        ledger = part(given.ledger, Adapter.ledger, LEDGER_NEEDS, "ledger"),
+    }
 
     local self = setmetatable({
         tbl = opts.table,
@@ -200,6 +120,7 @@ function RavenStorage.new(opts)
         event = opts.event,
         idle = opts.idle or 600000,
         dropEmpty = opts.dropEmpty == true,
+        adapter = adapter,
         cache = {},
         dirty = {},
         viewers = {},
@@ -208,11 +129,10 @@ function RavenStorage.new(opts)
     }, Store)
 
     local interval = opts.flushInterval or 5000
+    local keySize = opts.keySize or 100
 
-    MySQL.ready(function()
-        pcall(MySQL.query.await, ("CREATE TABLE IF NOT EXISTS `%s` (`%s` VARCHAR(%d) NOT NULL, `items` LONGTEXT NULL, `accounts` LONGTEXT NULL, `weapons` LONGTEXT NULL, PRIMARY KEY (`%s`)) ENGINE=InnoDB")
-            :format(self.tbl, self.key, opts.keySize or 100, self.key))
-        pcall(MySQL.query.await, ("ALTER TABLE `%s` ADD COLUMN IF NOT EXISTS `weapons` LONGTEXT NULL"):format(self.tbl))
+    adapter.db.ready(function()
+        pcall(self.adapter.db.prepare, self.tbl, self.key, keySize)
     end)
 
     CreateThread(function()
@@ -257,7 +177,7 @@ function Store:load(id)
     local p = promise.new()
     self.pending[id] = p
 
-    local ok, row = pcall(MySQL.single.await, ("SELECT `items`, `accounts`, `weapons` FROM `%s` WHERE `%s` = ? LIMIT 1"):format(self.tbl, self.key), { id })
+    local ok, row = pcall(self.adapter.db.fetch, self.tbl, self.key, id)
 
     if not ok then
         self.pending[id] = nil
@@ -268,11 +188,7 @@ function Store:load(id)
 
     data = self.cache[id]
     if not data then
-        data = {
-            items = normalizeCounts(decode(row and row.items)),
-            accounts = normalizeCounts(decode(row and row.accounts)),
-            weapons = normalizeWeapons(decode(row and row.weapons)),
-        }
+        data = fromRow(row)
         self.cache[id] = data
     end
 
@@ -292,10 +208,9 @@ function Store:loadMany(ids)
         end
     end
 
-    for first = 1, #missing, 100 do
-        local batch = { table.unpack(missing, first, math.min(first + 99, #missing)) }
-        local marks = ("?,"):rep(#batch):sub(1, -2)
-        local ok, rows = pcall(MySQL.query.await, ("SELECT `%s` AS `id`, `items`, `accounts`, `weapons` FROM `%s` WHERE `%s` IN (%s)"):format(self.key, self.tbl, self.key, marks), batch)
+    for first = 1, #missing, BATCH do
+        local batch = { table.unpack(missing, first, math.min(first + BATCH - 1, #missing)) }
+        local ok, rows = pcall(self.adapter.db.fetchMany, self.tbl, self.key, batch)
         if not ok then
             print(("^1[%s] could not load %d storages: %s^7"):format(GetCurrentResourceName(), #batch, tostring(rows)))
             break
@@ -307,13 +222,9 @@ function Store:loadMany(ids)
         local now = GetGameTimer()
         for _, id in ipairs(batch) do
             if not self.cache[id] then
-                local row = found[id]
-                self.cache[id] = {
-                    items = normalizeCounts(decode(row and row.items)),
-                    accounts = normalizeCounts(decode(row and row.accounts)),
-                    weapons = normalizeWeapons(decode(row and row.weapons)),
-                    touched = now,
-                }
+                local data = fromRow(found[id])
+                data.touched = now
+                self.cache[id] = data
             end
         end
     end
@@ -333,10 +244,6 @@ function Store:markDirty(id)
     self.dirty[id] = true
 end
 
-local function isEmpty(data)
-    return next(data.items) == nil and next(data.accounts) == nil and next(data.weapons) == nil
-end
-
 function Store:flush()
     if next(self.dirty) == nil then
         return 0
@@ -346,7 +253,7 @@ function Store:flush()
     for id in pairs(self.dirty) do
         local data = self.cache[id]
         if data then
-            if self.dropEmpty and isEmpty(data) then
+            if self.dropEmpty and Rules.isEmpty(data) then
                 drops[#drops + 1] = id
             else
                 rows[#rows + 1] = { id, json.encode(data.items), json.encode(data.accounts), json.encode(data.weapons) }
@@ -355,36 +262,23 @@ function Store:flush()
     end
     self.dirty = {}
 
-    local upsert = ("INSERT INTO `%s` (`%s`, `items`, `accounts`, `weapons`) VALUES %%s ON DUPLICATE KEY UPDATE `items` = VALUES(`items`), `accounts` = VALUES(`accounts`), `weapons` = VALUES(`weapons`)"):format(self.tbl, self.key)
+    local db = self.adapter.db
 
     for i = 1, #rows, BATCH do
-        local values, params = {}, {}
-        for j = i, math.min(i + BATCH - 1, #rows) do
-            values[#values + 1] = "(?, ?, ?, ?)"
-            local r = rows[j]
-            params[#params + 1] = r[1]
-            params[#params + 1] = r[2]
-            params[#params + 1] = r[3]
-            params[#params + 1] = r[4]
-        end
-
-        local ok = pcall(MySQL.update.await, upsert:format(table.concat(values, ", ")), params)
+        local last = math.min(i + BATCH - 1, #rows)
+        local ok = pcall(db.save, self.tbl, self.key, { table.unpack(rows, i, last) })
         if not ok then
-            for j = i, math.min(i + BATCH - 1, #rows) do
+            for j = i, last do
                 self.dirty[rows[j][1]] = true
             end
         end
     end
 
     for i = 1, #drops, BATCH do
-        local marks, params = {}, {}
-        for j = i, math.min(i + BATCH - 1, #drops) do
-            marks[#marks + 1] = "?"
-            params[#params + 1] = drops[j]
-        end
-        local ok = pcall(MySQL.update.await, ("DELETE FROM `%s` WHERE `%s` IN (%s)"):format(self.tbl, self.key, table.concat(marks, ", ")), params)
+        local last = math.min(i + BATCH - 1, #drops)
+        local ok = pcall(db.delete, self.tbl, self.key, { table.unpack(drops, i, last) })
         if not ok then
-            for j = i, math.min(i + BATCH - 1, #drops) do
+            for j = i, last do
                 self.dirty[drops[j]] = true
             end
         end
@@ -403,55 +297,19 @@ function Store:evict()
 end
 
 function Store:used(data, mode)
-    local total = 0
-    if mode == "weight" then
-        for name, count in pairs(data.items) do
-            local item = ESX.Items[name]
-            total = total + (item and item.weight or 0) * count
-        end
-    else
-        for _, count in pairs(data.items) do
-            total = total + count
-        end
-        for _, list in pairs(data.weapons) do
-            total = total + #list
-        end
-    end
-    return total
+    return Rules.used(data, mode, weightOf)
 end
 
 function Store:slotsUsed(data)
-    local n = 0
-    for _ in pairs(data.items) do
-        n = n + 1
-    end
-    for _ in pairs(data.weapons) do
-        n = n + 1
-    end
-    return n
+    return Rules.slotsUsed(data)
 end
 
 function Store:snapshot(id)
     local data = self:load(id)
-    local accounts, inventory, loadout = {}, {}, {}
     if not data then
-        return { accounts = accounts, inventory = inventory, loadout = loadout }
+        return { accounts = {}, inventory = {}, loadout = {} }
     end
-
-    for name, money in pairs(data.accounts) do
-        accounts[#accounts + 1] = { name = name, label = accountLabels[name] or name, money = money }
-    end
-
-    for name, count in pairs(data.items) do
-        local item = ESX.Items[name]
-        inventory[#inventory + 1] = { name = name, label = item and item.label or name, count = count }
-    end
-
-    for name, list in pairs(data.weapons) do
-        loadout[#loadout + 1] = { name = name, label = ESX.GetWeaponLabel(name) or name, ammo = #list }
-    end
-
-    return { accounts = accounts, inventory = inventory, loadout = loadout }
+    return Rules.snapshot(data, itemLabel, Adapter.core.weaponLabel, Adapter.core.accountLabel)
 end
 
 function Store:watch(id, playerId)
@@ -474,8 +332,6 @@ function Store:unwatch(id, playerId)
     end
 end
 
-local BUCKET <const> = { items = "items", accounts = "accounts", weapon = "weapons" }
-
 function Store:changed(id, kind, name)
     if not self.viewers[id] then
         return
@@ -484,7 +340,7 @@ function Store:changed(id, kind, name)
     if c == true then
         return
     end
-    local bucket = kind and BUCKET[kind]
+    local bucket = kind and Rules.BUCKET[kind]
     if not bucket or name == nil then
         self.changes[id] = true
         return
@@ -496,54 +352,12 @@ function Store:changed(id, kind, name)
     c[bucket][name] = true
 end
 
-local function ammoList(list)
-    local out = {}
-    for i = 1, #(list or {}) do
-        out[i] = list[i].ammo or 0
-    end
-    return out
-end
-
-local function weaponCounts(weapons)
-    local out = {}
-    for name, list in pairs(weapons) do
-        out[name] = ammoList(list)
-    end
-    return out
-end
-
 function Store:compact(id)
     local data = self:load(id)
     if not data then
         return { i = {}, a = {}, w = {} }
     end
-    return { i = data.items, a = data.accounts, w = weaponCounts(data.weapons) }
-end
-
-local function delta(data, change)
-    local out = { d = true }
-    if next(change.items) then
-        local i = {}
-        for name in pairs(change.items) do
-            i[name] = data.items[name] or 0
-        end
-        out.i = i
-    end
-    if next(change.accounts) then
-        local a = {}
-        for name in pairs(change.accounts) do
-            a[name] = data.accounts[name] or 0
-        end
-        out.a = a
-    end
-    if next(change.weapons) then
-        local w = {}
-        for name in pairs(change.weapons) do
-            w[name] = ammoList(data.weapons[name])
-        end
-        out.w = w
-    end
-    return out
+    return Rules.compact(data)
 end
 
 function Store:viewerCount(id)
@@ -562,38 +376,14 @@ function Store:broadcast(id, ...)
         return
     end
     local data = type(change) == "table" and self.cache[id]
-    local payload = data and delta(data, change) or self:compact(id)
+    local payload = data and Rules.delta(data, change) or self:compact(id)
     for playerId in pairs(set) do
         TriggerClientEvent(self.event, playerId, id, payload, ...)
     end
 end
 
-local function fits(self, data, rules, name, amount)
-    if rules.capacity and rules.capacity > 0 then
-        local cost = amount
-        if rules.mode == "weight" then
-            local item = ESX.Items[name]
-            cost = (item and item.weight or 0) * amount
-        end
-        if self:used(data, rules.mode) + cost > rules.capacity then
-            return false
-        end
-    end
-    if rules.slots and rules.slots > 0 and data.items[name] == nil and self:slotsUsed(data) >= rules.slots then
-        return false
-    end
-    return true
-end
-
-local function held(data, kind, name)
-    if kind == "weapon" then
-        return #(data.weapons[name] or {})
-    end
-    return data[kind][name] or 0
-end
-
 function Store:ledger(id, kind, name, delta, after)
-    pcall(exports.raven_core.ledgerHolder, exports.raven_core, {
+    pcall(self.adapter.ledger.holder, {
         holder = ("%s:%s"):format(self.tbl, id),
         origin = GetInvokingResource() or GetCurrentResourceName(),
         kind = kind,
@@ -616,7 +406,7 @@ function Store:add(id, kind, name, amount, extra)
         name = string.upper(name)
         local list = data.weapons[name] or {}
         for _ = 1, amount do
-            list[#list + 1] = { ammo = extra and extra.ammo or 0, tint = extra and extra.tint or 0, components = copyList(extra and extra.components) }
+            list[#list + 1] = Rules.storedWeapon(extra)
         end
         data.weapons[name] = list
     else
@@ -624,7 +414,7 @@ function Store:add(id, kind, name, amount, extra)
     end
     self:markDirty(id)
     self:changed(id, kind, name)
-    self:ledger(id, kind, name, amount, held(data, kind, name))
+    self:ledger(id, kind, name, amount, Rules.held(data, kind, name))
     return true
 end
 
@@ -657,62 +447,121 @@ function Store:remove(id, kind, name, amount)
     end
     self:markDirty(id)
     self:changed(id, kind, name)
-    self:ledger(id, kind, name, -amount, held(data, kind, name))
+    self:ledger(id, kind, name, -amount, Rules.held(data, kind, name))
     return true
 end
 
 function Store:fits(id, name, amount, rules)
     local data = self:load(id)
-    return data ~= nil and fits(self, data, rules, name, amount)
+    return data ~= nil and Rules.fits(data, rules, name, amount, weightOf)
 end
 
-local function askLocked(playerId)
-    return exports.raven_inventory:isLocked(playerId)
-end
-
-function RavenStorage.locked(playerId)
-    if not playerId then
+local function moveItem(self, player, data, act, name, amount, rules)
+    local P = Adapter.player
+    if not Adapter.core.item(name) then
         return false
     end
-    local ok, locked, notice = pcall(askLocked, playerId)
-    if ok and locked == true then
-        return true, notice
+    if act == "put" then
+        local owned = P.count(player, name)
+        if not owned or owned < amount then
+            return false
+        end
+        if not Rules.fits(data, rules, name, amount, weightOf) then
+            return false, "storage_full"
+        end
+        P.removeItem(player, name, amount)
+        data.items[name] = (data.items[name] or 0) + amount
+    else
+        local have = data.items[name] or 0
+        if have < amount then
+            return false
+        end
+        if not P.canCarry(player, name, amount) then
+            return false, "player_full"
+        end
+        data.items[name] = have > amount and have - amount or nil
+        if not P.addItem(player, name, amount) then
+            data.items[name] = have
+            return false, "player_full"
+        end
     end
-    return false
+    P.flush(player)
+    return true, nil, amount
 end
 
-RavenStorage.MOVE_FIELDS = {
-    "source", "identifier", "job", "isAdmin", "getName", "getInventoryItem", "removeInventoryItem", "addInventoryItem",
-    "canCarryItem", "getAccount", "removeAccountMoney", "addAccountMoney", "getWeapon", "removeWeapon",
-    "hasWeapon", "addWeapon", "setWeaponTint", "addWeaponComponent", "flushInventory",
-}
+local function moveMoney(player, data, act, name, amount, reason)
+    local P = Adapter.player
+    if act == "put" then
+        local money = P.money(player, name)
+        if not money or money < amount then
+            return false
+        end
+        if P.removeMoney(player, name, amount, reason) == false then
+            return false
+        end
+        data.accounts[name] = (data.accounts[name] or 0) + amount
+    else
+        local have = data.accounts[name] or 0
+        if have < amount or P.money(player, name) == nil then
+            return false
+        end
+        data.accounts[name] = have > amount and have - amount or nil
+        if P.addMoney(player, name, amount, reason) == false then
+            data.accounts[name] = have
+            return false
+        end
+    end
+    return true, nil, amount
+end
 
-local function move(self, xPlayer, id, act, kind, name, amount, rules, reason)
-    local locked, notice = RavenStorage.locked(xPlayer.source)
+local function moveWeapon(self, player, data, act, name, pick, rules)
+    local P = Adapter.player
+    if act == "put" then
+        local weapon = P.weapon(player, name)
+        if not weapon then
+            return false
+        end
+        local list = data.weapons[name] or {}
+        if rules.slots and rules.slots > 0 and #list == 0 and Rules.slotsUsed(data) >= rules.slots then
+            return false, "storage_full"
+        end
+        if rules.mode ~= "weight" and rules.capacity and rules.capacity > 0 and Rules.used(data, rules.mode, weightOf) + 1 > rules.capacity then
+            return false, "storage_full"
+        end
+        local stored = Rules.storedWeapon(weapon)
+        list[#list + 1] = stored
+        data.weapons[name] = list
+        P.removeWeapon(player, name)
+        return true, nil, stored.ammo
+    end
+    local list = data.weapons[name]
+    if not list or #list == 0 then
+        return false
+    end
+    local at = Rules.pickWeapon(list, pick)
+    if not at then
+        return false
+    end
+    if P.hasWeapon(player, name) then
+        return false, "has_weapon"
+    end
+    local w = table.remove(list, at)
+    if #list == 0 then
+        data.weapons[name] = nil
+    end
+    P.giveWeapon(player, name, w)
+    return true, nil, w.ammo or 0
+end
+
+local function move(self, player, id, act, kind, name, amount, rules, reason)
+    local locked, notice = RavenStorage.locked(Adapter.player.id(player))
     if locked then
         return false, notice
     end
-    if act ~= "put" and act ~= "take" then
-        return false
-    end
-    if kind ~= "items" and kind ~= "accounts" and kind ~= "weapon" then
-        return false
-    end
-    if not RavenStorage.validName(name) then
-        return false
-    end
     local pick
-    if kind == "weapon" then
-        name = string.upper(name)
-        if type(amount) == "table" then
-            pick = { slot = RavenStorage.toAmount(amount.slot), ammo = tonumber(amount.ammo) }
-        end
-        amount = 1
-    else
-        amount = RavenStorage.toAmount(amount)
-        if not amount then
-            return false
-        end
+    name, amount, pick = Rules.parseMove(act, kind, name, amount)
+    if not name then
+        return false
     end
     if not RavenStorage.allowed(rules, kind, name) then
         return false, "not_allowed"
@@ -728,128 +577,29 @@ local function move(self, xPlayer, id, act, kind, name, amount, rules, reason)
     if not data then
         return false
     end
-    reason = reason or "Storage"
-    pcall(exports.raven_core.ledgerContext, exports.raven_core, { place = ("%s:%s"):format(self.tbl, id), reason = act })
+    pcall(self.adapter.ledger.context, { place = ("%s:%s"):format(self.tbl, id), reason = act })
 
+    local ok, why, moved
     if kind == "items" then
-        if not ESX.Items[name] then
-            return false
-        end
-        if act == "put" then
-            local owned = xPlayer.getInventoryItem(name)
-            if not owned or owned.count < amount then
-                return false
-            end
-            if not fits(self, data, rules, name, amount) then
-                return false, "storage_full"
-            end
-            xPlayer.removeInventoryItem(name, amount)
-            data.items[name] = (data.items[name] or 0) + amount
-        else
-            local have = data.items[name] or 0
-            if have < amount then
-                return false
-            end
-            if not xPlayer.canCarryItem(name, amount) then
-                return false, "player_full"
-            end
-            data.items[name] = have > amount and have - amount or nil
-            if not xPlayer.addInventoryItem(name, amount) then
-                data.items[name] = have
-                return false, "player_full"
-            end
-        end
-        if xPlayer.flushInventory then
-            xPlayer.flushInventory()
-        end
+        ok, why, moved = moveItem(self, player, data, act, name, amount, rules)
     elseif kind == "accounts" then
-        if act == "put" then
-            local acc = xPlayer.getAccount(name)
-            if not acc or acc.money < amount then
-                return false
-            end
-            if xPlayer.removeAccountMoney(name, amount, reason) == false then
-                return false
-            end
-            data.accounts[name] = (data.accounts[name] or 0) + amount
-        else
-            local have = data.accounts[name] or 0
-            if have < amount or not xPlayer.getAccount(name) then
-                return false
-            end
-            data.accounts[name] = have > amount and have - amount or nil
-            if xPlayer.addAccountMoney(name, amount, reason) == false then
-                data.accounts[name] = have
-                return false
-            end
-        end
+        ok, why, moved = moveMoney(player, data, act, name, amount, reason or "Storage")
     else
-        if act == "put" then
-            local _, weapon = xPlayer.getWeapon(name)
-            if not weapon then
-                return false
-            end
-            local list = data.weapons[name] or {}
-            if rules.slots and rules.slots > 0 and #list == 0 and self:slotsUsed(data) >= rules.slots then
-                return false, "storage_full"
-            end
-            if rules.mode ~= "weight" and rules.capacity and rules.capacity > 0 and self:used(data, rules.mode) + 1 > rules.capacity then
-                return false, "storage_full"
-            end
-            list[#list + 1] = { ammo = weapon.ammo or 0, tint = weapon.tintIndex or 0, components = copyList(weapon.components) }
-            data.weapons[name] = list
-            xPlayer.removeWeapon(name)
-            amount = weapon.ammo or 0
-        else
-            local list = data.weapons[name]
-            if not list or #list == 0 then
-                return false
-            end
-            local at = #list
-            if pick then
-                at = nil
-                local s = pick.slot and list[pick.slot]
-                if s and (pick.ammo == nil or (s.ammo or 0) == pick.ammo) then
-                    at = pick.slot
-                elseif pick.ammo then
-                    for i = 1, #list do
-                        if (list[i].ammo or 0) == pick.ammo then
-                            at = i
-                            break
-                        end
-                    end
-                end
-                if not at then
-                    return false
-                end
-            end
-            if xPlayer.hasWeapon(name) then
-                return false, "has_weapon"
-            end
-            local w = table.remove(list, at)
-            if #list == 0 then
-                data.weapons[name] = nil
-            end
-            xPlayer.addWeapon(name, w.ammo or 0)
-            if w.tint and w.tint > 0 then
-                xPlayer.setWeaponTint(name, w.tint)
-            end
-            for i = 1, #(w.components or {}) do
-                xPlayer.addWeaponComponent(name, w.components[i])
-            end
-            amount = w.ammo or 0
-        end
+        ok, why, moved = moveWeapon(self, player, data, act, name, pick, rules)
+    end
+    if not ok then
+        return false, why
     end
 
     data.touched = GetGameTimer()
     self:markDirty(id)
     self:changed(id, kind, name)
-    return true, nil, amount
+    return true, nil, moved
 end
 
-function Store:move(xPlayer, id, ...)
-    local ok, done, why, amount = pcall(move, self, xPlayer, id, ...)
-    pcall(exports.raven_core.ledgerContext, exports.raven_core, {})
+function Store:move(player, id, ...)
+    local ok, done, why, amount = pcall(move, self, player, id, ...)
+    pcall(self.adapter.ledger.context, {})
     if not ok then
         self:changed(id)
         error(done, 0)
@@ -865,11 +615,7 @@ function Store:capacityText(id, rules)
     if not data then
         return nil
     end
-    local used = self:used(data, rules.mode)
-    if rules.mode == "weight" then
-        return ("%.1f / %.1f"):format(used, rules.capacity)
-    end
-    return ("%d / %d"):format(math.floor(used), math.floor(rules.capacity))
+    return Rules.capacityText(self:used(data, rules.mode), rules)
 end
 
 function Store:wipe(id)
@@ -891,18 +637,10 @@ function Store:wipe(id)
     self:changed(id)
 end
 
-local PURGE_PAGE <const> = 500
-
-local function likeKey(name)
-    return '%"' .. name:gsub("[\\%%_]", "\\%0") .. '"%'
-end
-
 function Store:purge(kind, name, dry, touched)
-    if (kind ~= "items" and kind ~= "weapon") or type(name) ~= "string" or #name > MAX_NAME or not name:match("^[%w_%-%.]+$") then
+    name = Rules.purgeName(kind, name)
+    if not name then
         return nil
-    end
-    if kind == "weapon" then
-        name = string.upper(name)
     end
     if not dry then
         self:flush()
@@ -910,17 +648,16 @@ function Store:purge(kind, name, dry, touched)
 
     local ids, seen = {}, {}
     for id, data in pairs(self.cache) do
-        if held(data, kind, name) > 0 then
+        if Rules.held(data, kind, name) > 0 then
             seen[id] = true
             ids[#ids + 1] = id
         end
     end
 
-    local sql = ("SELECT `%s` AS `id` FROM `%s` WHERE `%s` > ? AND `%s` LIKE ? ORDER BY `%s` LIMIT %d")
-        :format(self.key, self.tbl, self.key, kind == "weapon" and "weapons" or "items", self.key, PURGE_PAGE)
-    local last, pattern = "", likeKey(name)
+    local column = kind == "weapon" and "weapons" or "items"
+    local last = ""
     while true do
-        local ok, rows = pcall(MySQL.query.await, sql, { last, pattern })
+        local ok, rows = pcall(self.adapter.db.find, self.tbl, self.key, column, name, last, PURGE_PAGE)
         if not ok then
             print(("^1[%s] purge scan failed: %s^7"):format(GetCurrentResourceName(), tostring(rows)))
             return nil
@@ -945,7 +682,7 @@ function Store:purge(kind, name, dry, touched)
         local loaded = self:loadMany(batch)
         for _, id in ipairs(batch) do
             local data = loaded[id]
-            local n = data and held(data, kind, name) or 0
+            local n = data and Rules.held(data, kind, name) or 0
             if n > 0 then
                 stores, total = stores + 1, total + n
                 if not dry then
@@ -982,7 +719,7 @@ function Store:rename(oldId, newId)
     self.changes[newId] = nil
     self:changed(oldId)
     self:changed(newId)
-    local changed = MySQL.update.await(("UPDATE `%s` SET `%s` = ? WHERE `%s` = ?"):format(self.tbl, self.key, self.key), { newId, oldId })
+    local changed = self.adapter.db.rename(self.tbl, self.key, oldId, newId)
     if data and changed and changed > 0 then
         for kind, list in pairs({ items = data.items, accounts = data.accounts, weapon = data.weapons }) do
             for name, value in pairs(list) do

@@ -61,7 +61,9 @@ exports = {
     },
 }
 
-load_module("raven_inventory/lib/storage.lua")
+load_module("raven_lib/shared/domain/storage.lua")
+load_module("raven_lib/adapters/storage.lua")
+load_module("raven_lib/storage.lua")
 
 local function fresh()
     ledger, writes, scans = {}, {}, {}
