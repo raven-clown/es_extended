@@ -137,6 +137,13 @@ function Core.Limit(playerId, name, burst, refill)
     return Core.RateLimit(playerId, name, burst, refill)
 end
 
+---@param name string a rate limit name, dropped for every player
+function Core.ClearRateLimit(name)
+    for _, player in pairs(buckets) do
+        player[name] = nil
+    end
+end
+
 local syncInterval <const> = math.max(0, tonumber(Config.InventorySyncInterval) or 50)
 local syncPerTick <const> = math.max(1, floor(tonumber(Config.InventorySyncPerTick) or 300))
 local COMPACT_AT <const> = 4096
@@ -397,25 +404,31 @@ function Core.MeetsRequirement(xPlayer, require)
         return false, "group"
     end
 
-    for rankName, level in pairs(require.ranks or {}) do
-        if not Core.GetRankLevel or Core.GetRankLevel(xPlayer, rankName) < (level == true and 1 or level) then
-            return false, "rank"
+    if require.ranks then
+        for rankName, level in pairs(require.ranks) do
+            if not Core.GetRankLevel or Core.GetRankLevel(xPlayer, rankName) < (level == true and 1 or level) then
+                return false, "rank"
+            end
         end
     end
 
-    for itemName, count in pairs(require.items or {}) do
-        local item = xPlayer.inventory[itemName]
+    if require.items then
+        for itemName, count in pairs(require.items) do
+            local item = xPlayer.inventory[itemName]
 
-        if (item and item.count or 0) < count then
-            return false, "item"
+            if (item and item.count or 0) < count then
+                return false, "item"
+            end
         end
     end
 
-    for key, value in pairs(require.meta or {}) do
-        local current = xPlayer.metadata[key]
+    if require.meta then
+        for key, value in pairs(require.meta) do
+            local current = xPlayer.metadata[key]
 
-        if (value == true and not current) or (value ~= true and current ~= value) then
-            return false, "meta"
+            if (value == true and not current) or (value ~= true and current ~= value) then
+                return false, "meta"
+            end
         end
     end
 
@@ -438,7 +451,8 @@ local flagCooldown <const> = Config.AntiCheat and Config.AntiCheat.FlagCooldown 
 ---@param playerId number
 ---@param reason string
 ---@param detail? string
-function Core.Flag(playerId, reason, detail)
+---@param action? 'log' | 'kick' | 'ban' overrides Config.AntiCheat.Actions for this flag, kick and ban skip the log cooldown
+function Core.Flag(playerId, reason, detail, action)
     if not playerId or not GetPlayerName(playerId) then
         return
     end
@@ -451,14 +465,14 @@ function Core.Flag(playerId, reason, detail)
         flagged[playerId] = player
     end
 
-    if (player[reason] or 0) > now then
+    if (player[reason] or 0) > now and action ~= "kick" and action ~= "ban" then
         return
     end
 
     player[reason] = now + flagCooldown
 
     print(("[^3raven_core^7] flag ^5%s^7 player ^5%s^7 (%s) %s"):format(reason, playerId, GetPlayerName(playerId), detail or ""))
-    TriggerEvent("esx:playerFlagged", playerId, reason, detail)
+    TriggerEvent("esx:playerFlagged", playerId, reason, detail, action)
 end
 
 AddEventHandler("playerDropped", function()

@@ -77,6 +77,22 @@ From `tools/bench/payload.lua`, msgpack bytes as FXServer sends them, 600 item c
 
 A 300 player load test (60 s, 10% fighters) showed no change in tick times and no relog mismatches; state bag traffic went from 168 KB to 99 KB.
 
+## Secured net events
+
+From `tools/bench/secure_event.lua`: the real `guard.lua` and `secure.lua` with stubbed natives, 2,000 players taking turns, 400,000 calls per case, best of 5 rounds. The handler only counts. wasmoon runs Lua compiled to WebAssembly, slower than the server's own Lua, so read the cases against each other.
+
+| Case | ns per call | Over a plain `RegisterNetEvent` |
+| --- | --- | --- |
+| Plain `RegisterNetEvent`, 3 small arguments | 90 | |
+| Secured, default options, 3 small arguments | 792 | 702 |
+| Secured, default options, 2 tables of 3 fields and a string | 1755 | 1665 |
+| Secured, job requirement | 1067 | 977 |
+| Secured, distance to a point | 1042 | 952 |
+| Secured, requirement and distance | 1398 | 1308 |
+| Refused by the rate limit (one player spamming) | 582 | 492 |
+
+The default options make 3 native calls per call (`GetGameTimer`, `GetPlayerPed`, `GetEntityHealth`), a distance to a point one more. At 10 secured calls per second from each of 2,000 players (20,000 calls), the slowest case with small arguments comes to about 28 ms of Lua per second in wasmoon, under 3% of one core. A handler that lives in another resource is called across resources like an export, which this bench does not include. The requirement case got cheaper for every caller of `meetsRequirement`: parts of a `require` table that are left out no longer build an empty table per call.
+
 ## Rerunning
 
 See [tools/README.md](../../../tools/README.md). Example, from `tools/loadtest`:

@@ -22,6 +22,7 @@ The panel uses the same look as raven_inventory and raven_garage: glass panels, 
   - a banned player who comes back on a new account with an old identifier is blocked, and the new identifiers and hardware IDs are added to the same ban
   - a machine with enough matching hardware IDs is blocked, whatever account it uses
   - temporary or permanent, online or offline, lifted with a reason
+  - raven_core 3.4.0 or newer can ban through the `autoBan` export when an anti-cheat check or a secured event is set to `'ban'`, see [Automatic bans](#automatic-bans)
 - Search by name, character name, server id, license, Steam, Discord, FiveM id, plate or ban number (`#31`)
 - Player profile:
   - Steam or Discord profile picture
@@ -134,6 +135,11 @@ Tables are created on start.
 | `Bans.Link` | true | Add the new identifiers of a player caught by an old identifier to the same ban |
 | `Bans.MaxDays` | 30 | Longest ban without `ban.permanent` |
 | `Bans.Message` | | Text the banned player sees, with `{id}`, `{reason}`, `{until}`, `{by}` |
+| `AutoBan.Enabled` | true | Take bans the core asks for. `false` makes the core kick and log instead |
+| `AutoBan.Hours` | 0 | Length of an automatic ban, 0 = permanent |
+| `AutoBan.By` | `Anticheat` | Shown as who gave the ban and at the start of its reason |
+| `AutoBan.Resources` | `raven_core` | Resources allowed to call `autoBan` |
+| `AutoBan.KickMessage` | | Shown when the ban can not be written and the player is kicked instead |
 | `Reasons` | six common reasons | One-click reasons in the ban and kick forms |
 | `Limits.Items`, `Limits.Ammo`, `Limits.Money` | 1000, 250, 10000000 | Most of one item, ammo or money in one line |
 | `Limits.Players` | 64 | Most players picked by hand for one give or group action |
@@ -211,6 +217,12 @@ The ban message shows the ban number for appeals.
 If the database is not ready or does not answer while a player connects, they are let in rather than locking the whole server out. Their license is kept on a list and checked again every 15 seconds once the database answers; a banned player is then dropped and a `ban_late` log is written.
 
 The hardware IDs are recorded every time a player joins. A player who has never joined since raven_admin was installed has none on record, and the profile says so. Banning them still bans the account, and their hardware IDs are added the first time they try to join.
+
+### Automatic bans
+
+raven_core calls `exports.raven_admin:autoBan(playerId, reason, detail)` when one of its anti-cheat checks, or a secured event of another resource, is set to `'ban'`. The ban is written like a panel ban, with every identifier and hardware ID, `AutoBan.By` as who gave it and a reason such as `Anticheat: explosion (type 4 scale 1.0, too many of this type)`, then the player is dropped and an `autoban` log is written. Only resources in `AutoBan.Resources` may call it.
+
+Staff are never banned this way, an `autoban_skipped` log is written instead. When the database is not ready or the ban can not be written, the player is kicked with `AutoBan.KickMessage` and an `autoban_failed` log is written. Automatic bans carry no staff rank, so any staff member with the `unban` permission can lift them (`ban.permanent` too for permanent ones).
 
 ## Tables
 

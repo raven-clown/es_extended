@@ -18,12 +18,20 @@ Keep `speed`, `fly` and `skin` on `log`. They rely on estimates (standing on a m
 Flags go to the console, to the `AntiCheat` Discord log, and to the server event `esx:playerFlagged`:
 
 ```lua
-AddEventHandler("esx:playerFlagged", function(playerId, reason, detail)
-    -- your own ban system here
+AddEventHandler("esx:playerFlagged", function(playerId, reason, detail, action)
+    -- your own handling here
 end)
 ```
 
-The same player and check are not logged again within `FlagCooldown` ms (10 seconds by default).
+The same player and check are not logged again within `FlagCooldown` ms (10 seconds by default). A flag whose action is `kick` or `ban` is never held back by it.
+
+## Bans
+
+`'ban'` is the third action next to `'log'` and `'kick'`, for `Action`, for `Actions` and for [secured net events](api.md#secured-net-events). The core hands the player to the `autoBan` export of `BanResource` (default `raven_admin`), which stores the ban with its other bans, by license, identifiers and hardware IDs, and drops the player. Length, the name shown as who gave it, and the resources allowed to ask are in `Config.AutoBan` of raven_admin. raven_admin never bans its own staff this way, it logs a skipped ban instead.
+
+When `BanResource` is not started, or refuses or fails, the player is kicked with `KickMessage` and the console says why the ban became a kick. Another ban system can take the place of raven_admin by exporting `autoBan(playerId, reason, detail)`, returning `true` once it took the ban, and being named in `BanResource`.
+
+Roll bans out like kicks: only for checks you have watched in the logs, never for `speed`, `fly`, `skin`, `fastMelee`, `meleeReach`, `farmEarly` or `farmFar`.
 
 ## Checks
 
@@ -37,6 +45,7 @@ The same player and check are not logged again within `FlagCooldown` ms (10 seco
 | Melee | `fastMelee`, `meleeReach` | Log only by default, see [Melee](#melee) |
 | Other players | `clearTasksPlayer` | Soft task clears aimed at another player's ped. Log only by default |
 | Honeypot | `honeypot` | Fake net events only a cheat menu sends, see [Honeypot](#honeypot) |
+| Secured events | `secureEvent` | Raised by events other resources registered with `secureEvent`, each picks its own action, see [Secured net events](api.md#secured-net-events) |
 | Farming | `farmEarly`, `farmFar`, `farmUnstarted` | Raised by the [farm timing](#farm-timing) API |
 | Entities | `entity`, `entitySpam`, `entityLimit`, `entityUnauthorized`, `pedClone`, `vehicle` | Per type modes `allow`, `authorize`, `block` |
 | Appearance | `pedmodel`, `skin`, `skinSubmit`, `skinReport`, `weaponskin`, `weaponskin_self`, `weaponskinReport` | See [Skin and outfits](skin-and-outfits.md) and [Weapon skins](weapon-skins.md) |
@@ -95,6 +104,12 @@ Both start as log only. The detail shows the distance and the allowed distance, 
 ## Task clears on other players
 
 A cheat menu clears another player's tasks to freeze them, pull them out of a vehicle or stop what they are doing. Immediate clears stay under the old `clearTasks` check: blocked by `BlockClearTasks`, and the detail now names the target player. The softer clears aimed at another player's ped are logged as `clearTasksPlayer` with the target's id, and blocked only with `ClearTasks.Block = true`. Soft clears on peds that are not players are normal and ignored.
+
+## Explosions per type
+
+`Events.Explosions.Burst` and `Refill` cap every explosion a player causes. `TypeLimits` adds a quota per explosion type on top, so weapons that only fire a few times a minute in normal play get a tight cap of their own while cars, pumps and barrels keep the shared one. The default set covers grenades, the grenade launcher, sticky and pipe bombs, rockets, tank shells, the explosive bullet type, plane rockets, the railgun and fireworks. An explosion over its type's quota is cancelled and flagged as `explosion` with `too many of this type`.
+
+Leave `TypeLimits` out to use the default set, set it to `false` to turn it off, or list your own `[type] = { Burst, Refill }`. A listed table replaces the default set, so copy the entries you want to keep. Servers with custom weapons that fire faster than these need a higher `Burst` or a shorter `Refill` for their type. The type number is in the detail of every explosion flag.
 
 ## Honeypot
 

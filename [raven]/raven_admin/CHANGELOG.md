@@ -2,6 +2,14 @@
 
 All notable changes to raven_admin. Versions follow [semantic versioning](https://semver.org).
 
+## [1.6.0] - 2026-12-19
+
+### Added
+- Server export `autoBan(playerId, reason, detail?)` for raven_core 3.4.0, which calls it for anti-cheat checks and secured events set to `'ban'`. The ban is stored like a panel ban, by license, identifiers and hardware IDs, with `Config.AutoBan.By` as who gave it, and the player is dropped. It returns `true` once it took the ban, or `false` and `"denied"`, `"off"`, `"offline"` or `"license"`, and the core kicks instead
+- `Config.AutoBan`: `Enabled`, `Hours` (0 = permanent), `By`, `Resources` (who may ask, default `raven_core`) and `KickMessage` for when the ban can not be written
+- Staff are never banned this way, the log shows a skipped auto ban. Several requests for one player while the ban is written make one ban
+- The core counts a player frozen from the panel as frozen, so secured events of other resources refuse them
+
 ## [1.5.0] - 2026-12-18
 
 ### Changed

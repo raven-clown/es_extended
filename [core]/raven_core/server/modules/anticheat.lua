@@ -52,24 +52,6 @@ exports("authorizeEntity", function(...)
     return Core.AuthorizeEntity(...)
 end)
 
-AddEventHandler("esx:playerFlagged", function(playerId, reason, detail)
-    if ESX.DiscordLogFields then
-        ESX.DiscordLogFields("AntiCheat", ("Flag: %s"):format(reason), "red", {
-            { name = "Detail", value = detail or "-" },
-        }, playerId)
-    end
-
-    if settings.Enabled == false then
-        return
-    end
-
-    local action = settings.Actions and settings.Actions[reason] or settings.Action
-
-    if action == "kick" then
-        DropPlayer(tostring(playerId), settings.KickMessage or "Disconnected by the server protection system")
-    end
-end)
-
 AddEventHandler("playerDropped", function()
     exempt[source] = nil
     rebase[source] = nil
@@ -537,109 +519,6 @@ if events.BlockGiveWeapon ~= false then
             Core.Flag(tonumber(sender), "weaponEvent", eventName)
         end)
     end
-end
-
-local explosions = events.Explosions or {}
-
-if explosions.Enabled ~= false then
-    local blocked = explosions.Blocked or {}
-
-    local allowed = explosions.Allowed or {}
-    local onlyAllowed <const> = next(allowed) ~= nil
-    local requireWeapon = explosions.RequireWeapon or {}
-    local maxDistance <const> = explosions.MaxDistance or 0
-    local unarmedBurst <const> = explosions.UnarmedBurst or 0
-    local foreignExempt = explosions.ForeignOwnerExempt
-
-    if not foreignExempt then
-        foreignExempt = {}
-
-        for _, kind in ipairs({ 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 23, 26, 27, 28, 29, 30, 31, 34, 37 }) do
-            foreignExempt[kind] = true
-        end
-    end
-
-    local function explosionVerdict(sender, data)
-        local kind = data.explosionType
-
-        if blocked[kind] or (onlyAllowed and not allowed[kind]) then
-            return "explosion", "type"
-        end
-
-        if (data.damageScale or 0) > (explosions.MaxDamageScale or 1.0) then
-            return "explosion", "scale"
-        end
-
-        if explosions.BlockInvisible ~= false and data.isInvisible then
-            return "explosion", "invisible"
-        end
-
-        if not Core.RateLimit(sender, "explosion", explosions.Burst or 8, explosions.Refill or 2000) then
-            return "explosion", "spam"
-        end
-
-        if explosions.BlockForeignOwner ~= false and (data.ownerNetId or 0) ~= 0 and not foreignExempt[kind] then
-            local owner = NetworkGetEntityFromNetworkId(data.ownerNetId)
-
-            if owner ~= 0 and DoesEntityExist(owner) and GetEntityType(owner) == 1 and IsPedAPlayer(owner)
-                and NetworkGetEntityOwner(owner) ~= sender then
-                return "explosion", "owned by another player"
-            end
-        end
-
-        local ped = GetPlayerPed(sender)
-
-        if ped == 0 or not data.posX then
-            return nil
-        end
-
-        local distance = #(GetEntityCoords(ped) - vector3(data.posX, data.posY, data.posZ))
-
-        if maxDistance > 0 and distance > maxDistance then
-            return "explosion", ("%.0f m away"):format(distance)
-        end
-
-        local xPlayer = ESX.Players[sender]
-        local needed = requireWeapon[kind]
-
-        if needed and xPlayer and not Config.CustomInventory then
-            local found = false
-
-            for i = 1, #needed do
-                if xPlayer.hasWeapon(needed[i]) then
-                    found = true
-                    break
-                end
-            end
-
-            if not found then
-                return "explosion", "weapon not owned"
-            end
-        end
-
-        if unarmedBurst > 0 and distance < 8.0 and GetVehiclePedIsIn(ped, false) == 0
-            and (GetSelectedPedWeapon(ped) & 0xFFFFFFFF) == (`WEAPON_UNARMED` & 0xFFFFFFFF)
-            and not Core.RateLimit(sender, "unarmedExplosion", unarmedBurst, explosions.UnarmedRefill or 10000) then
-            return "explosiveMelee", "explosions next to an unarmed player"
-        end
-
-        return nil
-    end
-
-    AddEventHandler("explosionEvent", function(sender, data)
-        sender = tonumber(sender)
-
-        if not sender or type(data) ~= "table" then
-            return
-        end
-
-        local reason, detail = explosionVerdict(sender, data)
-
-        if reason then
-            CancelEvent()
-            Core.Flag(sender, reason, ("type %s scale %s, %s"):format(tostring(data.explosionType), tostring(data.damageScale), detail))
-        end
-    end)
 end
 
 local function isForeignPlayerPed(netId, sender)

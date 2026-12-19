@@ -49,6 +49,7 @@ Config.Functions.Server = {
     Transaction = true,
     SetAntiCheatExempt = true,
     AuthorizeEntity = true,
+    SecureEvent = true,
 
     -- Dimensions (ESX.GetDimension, SetDimension, CanEnterDimension, GetDimensions, GetAvailableDimensions, GetDimensionCount, GetDimensionPlayers)
     GetDimension = true,
