@@ -1,4 +1,4 @@
-local invoking, created, dropped, logged, roles, online, threads
+local invoking, created, dropped, logged, roles, online, threads, leave
 
 local function boot(autoBan)
     invoking, created, dropped, logged, roles, threads = "raven_core", {}, {}, {}, {}, {}
@@ -29,6 +29,12 @@ local function boot(autoBan)
             logged[#logged + 1] = { by = ctx.name, event = event, title = title, message = message, target = target }
         end,
     }
+    leave = {}
+    AddEventHandler = function(name, fn)
+        if name == "playerDropped" then
+            leave[#leave + 1] = fn
+        end
+    end
     exports = setmetatable({}, { __call = function() end })
     load_module("raven_admin/server/autoban.lua")
 end
@@ -128,4 +134,38 @@ test("long_reasons_are_cut_to_fit_the_column", function()
     AdminAutoBan.request(7, "explosion", string.rep("x", 400))
     run()
     eq(#created[1].reason, 250)
+end)
+
+local function drop(src)
+    source = src
+    for _, fn in ipairs(leave) do
+        fn("left")
+    end
+end
+
+test("staff_are_skipped_once_until_they_leave", function()
+    boot({})
+    roles["license:aa"] = "moderator"
+    AdminAutoBan.request(7, "explosion")
+    run()
+    eq(AdminAutoBan.request(7, "particle"), true)
+    run()
+    eq(#logged, 1)
+    drop(7)
+    AdminAutoBan.request(7, "explosion")
+    run()
+    eq(#logged, 2)
+end)
+
+test("a_ban_is_written_once_until_the_player_leaves", function()
+    boot({})
+    AdminAutoBan.request(7, "explosion")
+    run()
+    AdminAutoBan.request(7, "explosion")
+    run()
+    eq(#created, 1)
+    drop(7)
+    AdminAutoBan.request(7, "explosion")
+    run()
+    eq(#created, 2)
 end)

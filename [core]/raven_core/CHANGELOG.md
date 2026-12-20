@@ -2,17 +2,17 @@
 
 All notable changes to this core. Versions follow [semantic versioning](https://semver.org).
 
-## [3.4.0] - 2026-12-19
+## [3.4.0] - 2026-12-20
 
 ### Added
 - Server export `secureEvent(name, options?, handler?)` and `ESX.SecureEvent`: a resource registers its own net event and the core runs checks on the server before the handler gets `(playerId, ...)`: a rate limit per player and event (burst and refill), a payload limit (argument count, string length, table depth and entries), a loaded character, a living ped, no staff freeze, an optional distance to points or to an entity named by an argument, and an optional `require` table in the core's usual format (jobs, grades, groups and the rest). Each check has an action, `ignore`, `log`, `kick` or `ban`. The event belongs to the calling resource, is removed when it stops, and its name can not be taken by another resource. `removeSecureEvent(name)` removes one early. Defaults in `Config.AntiCheat.SecureEvents`, `Config.Functions.Server.SecureEvent = false` leaves `ESX.SecureEvent` out
-- Server export `setFrozen(playerId, on)`. The core's `/freeze` and `/unfreeze` and the state bags in `SecureEvents.FreezeStates` (default `raven_admin_frozen`) set it too
+- Server export `setFrozen(playerId, on)`, also used by the core's `/freeze` and `/unfreeze` and by raven_admin 1.6.0. Each resource lifts only its own freeze
 - `'ban'` as an anti-cheat action next to `'log'` and `'kick'`. It goes to the `autoBan` export of `Config.AntiCheat.BanResource` (default `raven_admin`). When that resource is not started, refuses or fails, the player is kicked and the console says why
 - `Config.AntiCheat.Events.Explosions.TypeLimits`: a quota per explosion type on top of the shared explosion quota, with defaults for grenades, the grenade launcher, sticky and pipe bombs, rockets, tank shells, the explosive bullet type, plane rockets, the railgun and fireworks. `false` turns it off
 - `bench/secure_event.lua` in the repository tools measures a secured event against a plain one for 2,000 players
 
 ### Changed
-- `esx:playerFlagged` has a fourth argument, the action the flag carries when it brings its own (secured events). A flag with action `kick` or `ban` is never held back by `FlagCooldown`
+- `esx:playerFlagged` has a fourth argument, the action the flag carries when it brings its own (secured events). A flag with action `kick` or `ban` is never held back by `FlagCooldown`, secured events apply those once per player and event
 - The flag handler and the explosion checks moved to `server/modules/punish.lua` and `server/modules/explosions.lua`, the explosion checks work as before
 - `meetsRequirement` no longer builds empty tables for the parts of a `require` table that are left out, so every caller gets a little faster
 

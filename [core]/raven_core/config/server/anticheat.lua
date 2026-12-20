@@ -125,16 +125,16 @@ Config.AntiCheat = {
             --@ Extra quota per explosion type, on top of Burst and Refill above. Left out = the set below, false = off
             --@ Weapons that fire faster than these on your server (custom launchers) need a higher Burst or a shorter Refill
             TypeLimits = {
-                [0] = { Burst = 3, Refill = 4000 }, -- grenade
-                [1] = { Burst = 4, Refill = 3000 }, -- grenade launcher
-                [2] = { Burst = 3, Refill = 4000 }, -- sticky bomb
-                [4] = { Burst = 3, Refill = 5000 }, -- rocket
-                [5] = { Burst = 3, Refill = 3000 }, -- tank shell
-                [18] = { Burst = 2, Refill = 10000 }, -- bullet
-                [32] = { Burst = 8, Refill = 1000 }, -- plane rocket
-                [36] = { Burst = 2, Refill = 3000 }, -- railgun
-                [38] = { Burst = 4, Refill = 3000 }, -- firework
-                [43] = { Burst = 3, Refill = 4000 }, -- pipe bomb
+                [0] = { Burst = 3, Refill = 4000 }, --@ Grenade
+                [1] = { Burst = 4, Refill = 3000 }, --@ Grenade launcher
+                [2] = { Burst = 3, Refill = 4000 }, --@ Sticky bomb
+                [4] = { Burst = 3, Refill = 5000 }, --@ Rocket
+                [5] = { Burst = 3, Refill = 3000 }, --@ Tank shell
+                [18] = { Burst = 2, Refill = 10000 }, --@ Explosive bullet
+                [32] = { Burst = 8, Refill = 1000 }, --@ Plane rocket
+                [36] = { Burst = 2, Refill = 3000 }, --@ Railgun
+                [38] = { Burst = 4, Refill = 3000 }, --@ Firework
+                [43] = { Burst = 3, Refill = 4000 }, --@ Pipe bomb
             },
             Blocked = {
                 -- [29] = true, -- explosion type number to block
@@ -256,8 +256,6 @@ Config.AntiCheat = {
             distance = 'log',
             require = 'log',
         },
-        --@ Player state bags that mean staff froze the player. The core's /freeze and exports.raven_core:setFrozen count too
-        FreezeStates = { 'raven_admin_frozen' },
     },
 
     --@ Farm timing API (exports.raven_core:startFarm / claimFarm). The server starts the clock and refuses early or remote claims

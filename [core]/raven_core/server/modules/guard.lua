@@ -452,7 +452,8 @@ local flagCooldown <const> = Config.AntiCheat and Config.AntiCheat.FlagCooldown 
 ---@param reason string
 ---@param detail? string
 ---@param action? 'log' | 'kick' | 'ban' overrides Config.AntiCheat.Actions for this flag, kick and ban skip the log cooldown
-function Core.Flag(playerId, reason, detail, action)
+---@param key? string log cooldown key, the reason when left out
+function Core.Flag(playerId, reason, detail, action, key)
     if not playerId or not GetPlayerName(playerId) then
         return
     end
@@ -465,11 +466,13 @@ function Core.Flag(playerId, reason, detail, action)
         flagged[playerId] = player
     end
 
-    if (player[reason] or 0) > now and action ~= "kick" and action ~= "ban" then
+    key = key or reason
+
+    if (player[key] or 0) > now and action ~= "kick" and action ~= "ban" then
         return
     end
 
-    player[reason] = now + flagCooldown
+    player[key] = now + flagCooldown
 
     print(("[^3raven_core^7] flag ^5%s^7 player ^5%s^7 (%s) %s"):format(reason, playerId, GetPlayerName(playerId), detail or ""))
     TriggerEvent("esx:playerFlagged", playerId, reason, detail, action)

@@ -1,4 +1,5 @@
 local now, netHandlers, handlers, removed, exported, flags, bagHandlers
+local realPrint = print
 local invoking, health, peds, entities
 
 local function vec(x, y, z)
@@ -350,35 +351,64 @@ test("a_player_frozen_by_staff_is_refused", function()
     local calls, fn = recorder()
     exported.secureEvent("x:go", {}, fn)
     exported.secureEvent("x:cold", { notFrozen = false }, fn)
-    bagHandlers.raven_admin_frozen("player:7", "raven_admin_frozen", true)
+    Core.SetFrozen(7, true)
     send("x:go", 7)
     eq(#calls, 0)
     send("x:cold", 7)
     eq(#calls, 1)
-    bagHandlers.raven_admin_frozen("player:7", "raven_admin_frozen", false)
+    Core.SetFrozen(7, false)
     send("x:go", 7)
     eq(#calls, 2)
 end)
 
-test("the_core_freeze_and_the_export_count_as_frozen", function()
-    boot({ FreezeStates = {} })
+test("player_state_bags_never_change_a_freeze", function()
+    boot()
     join(7)
     local calls, fn = recorder()
     exported.secureEvent("x:go", {}, fn)
-    eq(bagHandlers.raven_admin_frozen, nil)
-    Core.SetFrozen(7, true)
+    eq(next(bagHandlers), nil, "a client can write its own state bag, so none is read")
+    invoking = "raven_admin"
+    exported.setFrozen(7, true)
     send("x:go", 7)
     eq(#calls, 0)
+end)
+
+test("each_resource_lifts_only_its_own_freeze", function()
+    boot()
+    join(7)
+    local calls, fn = recorder()
+    exported.secureEvent("x:go", {}, fn)
+    invoking = "raven_admin"
+    exported.setFrozen(7, true)
+    Core.SetFrozen(7, true)
+    Core.SetFrozen(7, false)
+    send("x:go", 7)
+    eq(#calls, 0, "the panel freeze still holds")
+    invoking = "otherResource"
+    exported.setFrozen(7, false)
+    send("x:go", 7)
+    eq(#calls, 0, "another resource can not lift it")
+    stop("raven_admin")
+    send("x:go", 7)
+    eq(#calls, 0, "a restart of the freezing resource opens no window")
+    invoking = "raven_admin"
     exported.setFrozen(7, false)
     send("x:go", 7)
     eq(#calls, 1)
+end)
+
+test("a_freeze_ends_when_the_player_leaves", function()
+    boot()
+    join(7)
+    local calls, fn = recorder()
+    exported.secureEvent("x:go", {}, fn)
     exported.setFrozen(7, true)
     for _, handler in ipairs(handlers.playerDropped or {}) do
         source = 7
         handler()
     end
     send("x:go", 7)
-    eq(#calls, 2, "a new player on the same id is not frozen")
+    eq(#calls, 1, "a new player on the same id is not frozen")
 end)
 
 test("distance_to_fixed_coords_is_checked_on_the_server", function()
@@ -487,4 +517,116 @@ test("a_failed_check_never_runs_the_handler", function()
     exported.secureEvent("x:go", { require = { jobs = { police = 0 } }, distance = { coords = vec(0.0), max = 1.0 } }, fn)
     send("x:go", 7)
     eq(#calls, 0)
+end)
+
+test("event_names_need_a_resource_and_an_action", function()
+    boot()
+    local _, fn = recorder()
+    for _, name in ipairs({ "onResourceStop", "playerDropped", "buy", "a:", ":b" }) do
+        eq({ exported.secureEvent(name, {}, fn) }, { false, "name" }, name)
+        eq(netHandlers[name], nil, name)
+    end
+end)
+
+test("a_handler_must_be_callable", function()
+    boot()
+    join(7)
+    eq({ exported.secureEvent("x:go", {}, {}) }, { false, "handler" })
+    eq({ exported.secureEvent("x:go", {}, setmetatable({}, {})) }, { false, "handler" })
+    eq({ exported.secureEvent("x:go", { handler = 5 }) }, { false, "handler" })
+    local calls = 0
+    local reference = setmetatable({ __cfx_functionReference = "ref" }, { __call = function() calls = calls + 1 end })
+    eq(exported.secureEvent("x:go", {}, reference), true)
+    send("x:go", 7)
+    eq(calls, 1, "a function reference from another resource is accepted")
+end)
+
+test("a_network_id_that_is_not_a_whole_number_fails_the_distance_check", function()
+    boot()
+    join(7)
+    local calls, fn = recorder()
+    NetworkGetEntityFromNetworkId = function(netId)
+        if math.type(netId) ~= "integer" then
+            error("number has no integer representation")
+        end
+        return netId + 5000
+    end
+    exported.secureEvent("x:go", { rate = false, distance = { netId = 1, max = 3.0 }, action = { distance = "kick" } }, fn)
+    entities[5001] = vec(1.0)
+    for _, bad in ipairs({ 1.5, 0 / 0, 1 / 0, -1 / 0, -1, 0, 1 << 40, 2.0 ^ 70 }) do
+        send("x:go", 7, bad)
+    end
+    eq(#calls, 0)
+    eq(flags[1].detail, "x:go distance")
+    eq(flags[1].action, "kick", "the action still runs")
+    send("x:go", 7, 1.0)
+    send("x:go", 7, 1)
+    eq(#calls, 2, "a whole number sent as a float is fine")
+end)
+
+test("each_event_and_check_has_its_own_log_cooldown", function()
+    local realFlag
+    boot()
+    load_module("raven_core/server/modules/guard.lua")
+    load_module("raven_core/server/modules/secure.lua")
+    realFlag = Core.Flag
+    local logged = {}
+    TriggerEvent = function(name, playerId, reason, detail)
+        if name == "esx:playerFlagged" then
+            logged[#logged + 1] = detail
+        end
+    end
+    print = function() end
+    join(7)
+    local _, fn = recorder()
+    exported.secureEvent("x:a", { rate = false, payload = { args = 0 }, distance = { coords = vec(100.0), max = 1.0 } }, fn)
+    exported.secureEvent("x:b", { rate = false, distance = { coords = vec(100.0), max = 1.0 } }, fn)
+    send("x:a", 7)
+    send("x:b", 7)
+    send("x:a", 7)
+    send("x:a", 7, 1)
+    print = realPrint
+    eq(logged, { "x:a distance", "x:b distance", "x:a payload arguments" })
+    eq(type(realFlag), "function")
+end)
+
+test("kick_and_ban_act_once_per_player_and_event_until_they_leave", function()
+    boot()
+    join(7)
+    join(8)
+    local _, fn = recorder()
+    exported.secureEvent("x:kick", { rate = { burst = 1, refill = 600000 }, payload = { args = 0 }, action = { rate = "kick", payload = "ban" } }, fn)
+    exported.secureEvent("x:other", { rate = { burst = 1, refill = 600000 }, action = "ban" }, fn)
+    for _ = 1, 5 do
+        send("x:kick", 7)
+    end
+    eq(#flags, 1)
+    eq(flags[1].action, "kick")
+    send("x:other", 7)
+    send("x:other", 7)
+    send("x:other", 7)
+    eq(#flags, 2, "another event acts on its own")
+    send("x:kick", 8)
+    send("x:kick", 8)
+    eq(#flags, 3, "another player acts on its own")
+    send("x:kick", 7, 1)
+    eq(#flags, 3, "a second check of the same event does not act again")
+    for _, handler in ipairs(handlers.playerDropped or {}) do
+        source = 7
+        handler()
+    end
+    send("x:kick", 7)
+    send("x:kick", 7)
+    eq(#flags, 4, "acts again for a new session")
+end)
+
+test("log_and_ignore_actions_are_not_limited_to_once", function()
+    boot()
+    join(7)
+    local _, fn = recorder()
+    exported.secureEvent("x:go", { rate = { burst = 1, refill = 600000 } }, fn)
+    send("x:go", 7)
+    send("x:go", 7)
+    send("x:go", 7)
+    eq(#flags, 2, "Core.Flag holds the log cooldown itself")
 end)

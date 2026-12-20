@@ -70,7 +70,6 @@ function AutoBan.request(src, reason, detail)
     text = text:sub(1, 250)
     CreateThread(function()
         local ok, err = pcall(write, src, license, text)
-        pending[src] = nil
         if not ok then
             print(("^1[raven_admin] auto ban of %s failed: %s^7"):format(src, tostring(err)))
             kick(src)
@@ -78,5 +77,9 @@ function AutoBan.request(src, reason, detail)
     end)
     return true
 end
+
+AddEventHandler("playerDropped", function()
+    pending[source] = nil
+end)
 
 exports("autoBan", AutoBan.request)

@@ -222,7 +222,7 @@ The hardware IDs are recorded every time a player joins. A player who has never 
 
 raven_core calls `exports.raven_admin:autoBan(playerId, reason, detail)` when one of its anti-cheat checks, or a secured event of another resource, is set to `'ban'`. The ban is written like a panel ban, with every identifier and hardware ID, `AutoBan.By` as who gave it and a reason such as `Anticheat: explosion (type 4 scale 1.0, too many of this type)`, then the player is dropped and an `autoban` log is written. Only resources in `AutoBan.Resources` may call it.
 
-Staff are never banned this way, an `autoban_skipped` log is written instead. When the database is not ready or the ban can not be written, the player is kicked with `AutoBan.KickMessage` and an `autoban_failed` log is written. Automatic bans carry no staff rank, so any staff member with the `unban` permission can lift them (`ban.permanent` too for permanent ones).
+Each player is acted on once until they leave. Staff are never banned this way, an `autoban_skipped` log is written instead. When the database is not ready or the ban can not be written, the player is kicked with `AutoBan.KickMessage` and an `autoban_failed` log is written. Automatic bans carry no staff rank, so any staff member with the `unban` permission can lift them (`ban.permanent` too for permanent ones).
 
 ## Tables
 

@@ -15,6 +15,7 @@ local DEFAULT_ACTIONS <const> = {
 }
 local ACTIONS <const> = { ignore = true, log = true, kick = true, ban = true }
 local RESERVED <const> = { esx = true, es_extended = true, raven_core = true }
+local MAX_NET_ID <const> = 0x7FFFFFFF
 
 local RateLimit <const> = Core.RateLimit
 local MeetsRequirement <const> = Core.MeetsRequirement
@@ -22,6 +23,7 @@ local select, type, next = select, type, next
 
 local events = {}
 local frozen = {}
+local acted = {}
 
 local function caller()
     local resource = GetInvokingResource()
@@ -36,9 +38,26 @@ end
 local function violate(entry, playerId, check, detail)
     local action = entry.actions[check]
 
-    if action ~= "ignore" then
-        Core.Flag(playerId, "secureEvent", detail and ("%s %s %s"):format(entry.name, check, detail) or ("%s %s"):format(entry.name, check), action)
+    if action == "ignore" then
+        return
     end
+
+    if action == "kick" or action == "ban" then
+        local done = acted[playerId]
+
+        if not done then
+            done = {}
+            acted[playerId] = done
+        end
+
+        if done[entry.name] then
+            return
+        end
+
+        done[entry.name] = true
+    end
+
+    Core.Flag(playerId, "secureEvent", detail and ("%s %s %s"):format(entry.name, check, detail) or ("%s %s"):format(entry.name, check), action, ("%s:%s"):format(entry.key, check))
 end
 
 local function tableFits(t, depth, budget, maxString, maxDepth)
@@ -113,9 +132,10 @@ local function within(entry, ped, ...)
     local targets = entry.coords
 
     if entry.netIdArg then
-        local netId = select(entry.netIdArg, ...)
+        local value = select(entry.netIdArg, ...)
+        local netId = type(value) == "number" and math.tointeger(value)
 
-        if type(netId) ~= "number" then
+        if not netId or netId < 1 or netId > MAX_NET_ID then
             return false
         end
 
@@ -295,6 +315,16 @@ local function readActions(entry, action)
     return true
 end
 
+local function callable(value)
+    if type(value) == "function" then
+        return true
+    end
+
+    local meta = type(value) == "table" and getmetatable(value)
+
+    return meta and type(meta.__call) == "function" or false
+end
+
 local function build(name, opts, handler, owner)
     local entry = {
         name = name,
@@ -351,6 +381,10 @@ local function remove(name)
     events[name] = nil
     RemoveEventHandler(entry.handle)
     Core.ClearRateLimit(entry.key)
+
+    for _, done in pairs(acted) do
+        done[name] = nil
+    end
 end
 
 ---@param name string net event name, 'resource:action'
@@ -364,9 +398,13 @@ function Core.SecureEvent(name, opts, handler, owner)
         return false, "name"
     end
 
-    local prefix = name:match("^([^:]+):")
+    local prefix = name:match("^([^:]+):.")
 
-    if (prefix and RESERVED[prefix]) or name:sub(1, 6) == "__cfx_" then
+    if not prefix then
+        return false, "name"
+    end
+
+    if RESERVED[prefix] or name:sub(1, 6) == "__cfx_" then
         return false, "reserved"
     end
 
@@ -378,7 +416,7 @@ function Core.SecureEvent(name, opts, handler, owner)
 
     handler = handler or opts.handler
 
-    if type(handler) ~= "function" and type(handler) ~= "table" then
+    if not callable(handler) then
         return false, "handler"
     end
 
@@ -422,11 +460,29 @@ end
 
 ---@param playerId number
 ---@param on boolean
-function Core.SetFrozen(playerId, on)
+---@param owner? string each owner lifts only its own freeze, 'raven_core' when left out
+function Core.SetFrozen(playerId, on, owner)
     playerId = tonumber(playerId)
 
-    if playerId then
-        frozen[playerId] = on and true or nil
+    if not playerId then
+        return
+    end
+
+    local holders = frozen[playerId]
+
+    if on then
+        if not holders then
+            holders = {}
+            frozen[playerId] = holders
+        end
+
+        holders[owner or "raven_core"] = true
+    elseif holders then
+        holders[owner or "raven_core"] = nil
+
+        if next(holders) == nil then
+            frozen[playerId] = nil
+        end
     end
 end
 
@@ -444,20 +500,13 @@ exports("removeSecureEvent", function(name)
     return Core.RemoveSecureEvent(name, caller())
 end)
 
-exports("setFrozen", Core.SetFrozen)
-
-for _, key in ipairs(settings.FreezeStates or { "raven_admin_frozen" }) do
-    AddStateBagChangeHandler(key, nil, function(bagName, _, value)
-        local playerId = GetPlayerFromStateBagName(bagName)
-
-        if playerId and playerId > 0 then
-            Core.SetFrozen(playerId, value == true)
-        end
-    end)
-end
+exports("setFrozen", function(playerId, on)
+    Core.SetFrozen(playerId, on, caller())
+end)
 
 AddEventHandler("playerDropped", function()
     frozen[source] = nil
+    acted[source] = nil
 end)
 
 AddEventHandler("onResourceStop", function(resource)

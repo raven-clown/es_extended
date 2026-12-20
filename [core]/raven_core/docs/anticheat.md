@@ -23,7 +23,7 @@ AddEventHandler("esx:playerFlagged", function(playerId, reason, detail, action)
 end)
 ```
 
-The same player and check are not logged again within `FlagCooldown` ms (10 seconds by default). A flag whose action is `kick` or `ban` is never held back by it.
+The same player and check are not logged again within `FlagCooldown` ms (10 seconds by default), for secured events per event and check. A flag that carries its own `kick` or `ban` is not held back by it, secured events apply those once per player and event until the player leaves.
 
 ## Bans
 
