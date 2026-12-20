@@ -93,6 +93,30 @@ From `tools/bench/secure_event.lua`: the real `guard.lua` and `secure.lua` with 
 
 The default options make 3 native calls per call (`GetGameTimer`, `GetPlayerPed`, `GetEntityHealth`), a distance to a point one more. At 10 secured calls per second from each of 2,000 players (20,000 calls), the slowest case with small arguments comes to about 28 ms of Lua per second in wasmoon, under 3% of one core. A handler that lives in another resource is called across resources like an export, which this bench does not include. The requirement case got cheaper for every caller of `meetsRequirement`: parts of a `require` table that are left out no longer build an empty table per call.
 
+## Player reads
+
+From `tools/bench/player_reads.lua`: 2,000 players built with the real `CreateExtendedPlayer` (3 accounts, 25 items, 3 weapons), read from another resource. The boundary between resources is modelled by a msgpack codec written in Lua that turns functions into function references, like FXServer does. Crossings and bytes carry over to a real server. The times do not: the codec runs as Lua under wasm, which weighs serialization heavier against a table lookup than FXServer's native msgpack and leaves out the fixed cost of a real export call, so read them as a comparison between the columns only. Time per read, with crossings of the resource boundary, bytes sent both ways and function references created:
+
+| Read | `ESX.GetPlayerFromId` | Same, with a field filter | `ESX.Player(src)` | Exports | `lib/player.lua`, filled |
+| --- | --- | --- | --- | --- | --- |
+| identifier | 420 us, 1 x, 4438 B, 63 fn | 6.0 us, 1 x, 78 B | 8.8 us, 2 x, 76 B | 3.8 us, 1 x, 55 B | 0.14 us |
+| job name | 432 us, 1 x, 4474 B, 63 fn | 14.8 us, 1 x, 122 B | 16.8 us, 2 x, 128 B | 12.6 us, 1 x, 113 B | 0.18 us |
+| cash | 451 us, 2 x, 4530 B, 63 fn | 24.1 us, 1 x, 179 B | 8.7 us, 2 x, 28 B | 3.8 us, 1 x, 12 B | 0.19 us |
+| one item count | 427 us, 2 x, 4532 B, 63 fn | 157 us, 1 x, 1482 B | 16.0 us, 2 x, 87 B | 4.3 us, 1 x, 14 B | 0.22 us |
+| job grade and one item count | 436 us, 2 x, 4532 B, 63 fn | 29.4 us, 2 x, 236 B, 1 fn | 28.4 us, 3 x, 208 B | 17.5 us, 2 x, 127 B | 0.41 us |
+
+The lib column is a copy that is already filled. Its first read of a player is one `getFields` call (44 us, 489 B), 88 ms for all 2,000 players, and the copy takes about 1.4 KB per player in each resource that loads it.
+
+Keeping it current. Right after a money, item, job or group write the core fires `esx:playerDataChanged`, which only the lib listens to; resources without the lib do not receive it:
+
+| Change | Core: packing the event | Handling it in a resource with the lib | Next read of the changed value |
+| --- | --- | --- | --- |
+| money | 1.5 us, 16 B | 1.0 us | 8.7 us, 42 B |
+| item | 1.7 us, 18 B | 1.3 us | 5.0 us, 14 B |
+| job | 1.5 us, 11 B | 1.0 us | 12.3 us, 113 B |
+
+The first column is what each write adds to the core whether or not anything listens. The other two are paid by each resource that loads the lib.
+
 ## Rerunning
 
 See [tools/README.md](../../../tools/README.md). Example, from `tools/loadtest`:

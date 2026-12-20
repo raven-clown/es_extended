@@ -110,6 +110,7 @@ end
             return true;
         });
         lua.global.set("__read", (rel) => fs.readFileSync(locate(rel), "utf8"));
+        lua.global.set("__list", (rel) => fs.readdirSync(locate(rel)).filter((name) => name.endsWith(".lua")).sort().join("\n"));
         await lua.doString(PRELUDE);
         console.log("# " + path.relative(REPO, file));
         try {

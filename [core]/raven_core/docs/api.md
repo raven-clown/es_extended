@@ -51,6 +51,14 @@ Server side, called as `exports.raven_core:name(...)`. The compat resource does 
 | `holdCharacter` | `identifier, ms?` | Before editing the saved row of a character that is not in game. Returns a number token, or `"online"`, `"loading"`, `"busy"`, `"bad"`. A login of that character waits until `releaseCharacter` or the hold runs out (60 s at most) |
 | `renewCharacter` | `identifier, token, ms?` | Call right before writing. Returns `false` when the hold ran out or is someone else's; do not write then |
 | `releaseCharacter` | `identifier, token` | Ends your hold. Returns `false` for a token that no longer owns it |
+| `getIdentifier` / `getName` / `getGroup` | `playerId` | Plain values, see [Reading player data](#reading-player-data) |
+| `getJob` | `playerId` | A copy of the job: `id, name, label, grade, grade_name, grade_label, grade_salary, onDuty` |
+| `getMoney` | `playerId, account?` | Balance of one account, `"money"` when left out. `nil` for an account that does not exist |
+| `getAccounts` | `playerId` | `{ [account] = balance }` |
+| `getItemCount` | `playerId, name` | Count held, `0` when the player has none |
+| `getItemCounts` | `playerId, names?` | `{ [name] = count }` for the names given (`0` for none held), or every item held |
+| `isAdmin` | `playerId` | Same answer as `xPlayer.isAdmin()` |
+| `getFields` | `playerId, fields` | Several reads in one call. `fields` is a name or a list of `identifier`, `name`, `group`, `job`, `accounts`, `items`, `weight`, `maxWeight`, `isAdmin`, `dropping` (`true` while the player is leaving); other names are skipped |
 | `RunStaticPlayerMethod` | `playerId, method, ...` | Call an xPlayer method from another resource |
 | `setItemRules` | `kind, name, { give?, drop?, store? }` | `kind` is `item` or `weapon`, `store` is `none`, `personal` or `any`. `nil` clears the rule. Shared to clients in `GlobalState["esx:itemRules"]` |
 | `clearItemRules` | | Removes every rule the calling resource set and returns how many. Rules are kept when that resource stops, so restarting it never lets bound items slip out |
@@ -124,6 +132,7 @@ Server events the core fires (listen with `AddEventHandler`):
 | `esx:playerLoaded` | `playerId, xPlayer, isNew` |
 | `esx:playerDropped` | `playerId, reason` |
 | `esx:playerSaved` | `playerId, xPlayer` |
+| `esx:playerDataChanged` | `playerId, part, item`. `part` is `accounts`, `items`, `job` or `group`, `item` only with `items`. Fired right after a write, before the other events of that write, so a copy of player data can drop what it holds before a handler of those events reads it |
 | `esx:setJob` | `playerId, job, lastJob` |
 | `esx:setDuty` | `playerId, onDuty, job` |
 | `esx:setGroup` | `playerId, group, lastGroup` |
@@ -181,6 +190,48 @@ Checks run in the order of the table, cheapest first, and stop at the first fail
 A handler registered from another resource is called across resources, like an export, so it gets plain values: the player id first, then the arguments as sent.
 
 `tools/bench/secure_event.lua` measures the overhead against a plain `RegisterNetEvent`, see [Benchmarks](benchmarks.md#secured-net-events).
+
+## Reading player data
+
+`ESX.GetPlayerFromId(playerId)` called from another resource copies the whole xPlayer into that resource, every method included, just to read one value. Two lighter ways read the same data.
+
+**Exports.** `getIdentifier`, `getName`, `getGroup`, `getJob`, `getMoney`, `getAccounts`, `getItemCount`, `getItemCounts`, `isAdmin` and `getFields` (see [Exports](#exports)) read straight from the core's own player and return plain values or small tables. They return `nil` for a player who is not loaded, and never hand out the core's own tables. A player who is leaving is still answered until their final save finishes, like `ESX.GetPlayerFromId`.
+
+```lua
+local cash = exports.raven_core:getMoney(playerId)
+local bank = exports.raven_core:getMoney(playerId, "bank")
+local bread = exports.raven_core:getItemCount(playerId, "bread")
+local data = exports.raven_core:getFields(playerId, { "identifier", "job", "isAdmin" })
+```
+
+**`@raven_core/lib/player.lua`.** For a resource that reads the same players often, such as a check that runs every second. Load it on the server:
+
+```lua
+server_scripts {
+    '@raven_core/lib/player.lua',
+    'server/main.lua',
+}
+```
+
+It keeps a copy of each player's identifier, group, job, account balances and item counts inside your resource, so a read is a table lookup. The first read of a player fetches the copy with one `getFields` call. Right after a write, before `esx:setJob`, the money and item events and the others, the core fires `esx:playerDataChanged`. The lib only marks that part as stale and the next read of it asks the core again, so a read made from inside any of those events, in your resource or in one it calls, already sees the change. The copy of a player is dropped on `esx:playerDropped`, which also covers a relog, and every copy whenever raven_core stops or starts. Events sent by any other resource are ignored. The file does nothing on the client.
+
+A player function override inside raven_core that writes a value itself, without calling the original method, must fire `esx:playerDataChanged`, or the lib does not see the change. Overrides registered by other resources write through the core's methods, which fire it. When the resource also loads `@raven_core/imports.lua`, list `imports.lua` in `shared_scripts` as usual: the lib's handlers then stay out of the event name recorded in the item ledger.
+
+| Function | Returns |
+| --- | --- |
+| `RavenPlayer.isLoaded(playerId)` | `true` when the core has the player |
+| `RavenPlayer.getIdentifier(playerId)` / `getGroup` / `getJobName` / `getJobGrade` | Plain values |
+| `RavenPlayer.getJob(playerId)` | A copy of the job |
+| `RavenPlayer.getMoney(playerId, account?)` | Balance, `"money"` when left out |
+| `RavenPlayer.getAccounts(playerId)` | A copy, `{ [account] = balance }` |
+| `RavenPlayer.getItemCount(playerId, name)` | Count, `0` when none held |
+| `RavenPlayer.hasItem(playerId, name, count?)` | `true` when the player holds at least `count` (default 1) |
+| `RavenPlayer.getItemCounts(playerId, names?)` | A copy, like the export |
+| `RavenPlayer.call(playerId, method, ...)` | Runs an xPlayer method in the core through `RunStaticPlayerMethod`, for writes |
+
+Reads return `nil` (`false` for `hasItem`) for a player the core does not have, and also while raven_core is stopped. A leaving player can still be read, also inside your own `esx:playerDropped` handler, until their final save finishes; those reads ask the core each time. Every write still goes through the core's methods, with their checks, saving and item ledger: `RavenPlayer.call(playerId, "addAccountMoney", "bank", 500, "salary")`, `ESX.Player(playerId)` or `xPlayer`. A read after the method returns sees the change. A write through `RavenPlayer.call`, like one through `ESX.Player`, records the calling resource in the item ledger but not the event it was handling. `isAdmin` is not in the copy, because admin rights can change through ACE without an event; use the export.
+
+Measured with `tools/bench/player_reads.lua` (2,000 players, the boundary between resources modelled by a Lua msgpack codec under wasm, so treat the times as a comparison and not as server timings): reading the cash of every player once took 901 ms through `ESX.GetPlayerFromId`, 17 ms through `ESX.Player(playerId).getMoney()`, 7.5 ms through the `getMoney` export and 0.38 ms from a lib copy that is already filled. Filling an empty copy for all 2,000 players takes 88 ms once, more than the export, so the lib pays off where the same players are read again and again. Each money, item, job or group write costs the core one small extra event (about 1.5 us to pack in the bench). In a resource that loads the lib a change then costs about 1 us to handle plus one export call on the next read of that value. See [Benchmarks](benchmarks.md#player-reads).
 
 ## Inventory sync
 

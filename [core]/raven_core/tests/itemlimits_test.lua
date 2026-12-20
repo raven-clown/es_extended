@@ -56,7 +56,7 @@ test("add_under_the_limit_works_and_syncs", function()
     eq(p.inventory.aed.count, 5)
     eq(queued, { { "aed", 5 } })
     eq(ledger, { { "aed", 3, 5, "shop" } })
-    eq(fired, { { "esx:onAddInventoryItem", "aed", 5 } })
+    eq(fired, { { "esx:playerDataChanged", "items", "aed" }, { "esx:onAddInventoryItem", "aed", 5 } })
 end)
 
 test("add_over_the_limit_is_refused_with_limit", function()

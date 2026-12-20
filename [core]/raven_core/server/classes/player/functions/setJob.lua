@@ -33,6 +33,7 @@ return function(self, newJob, grade, onDuty)
         grade_salary = gradeObject.salary,
         onDuty = onDuty,
     }
+    TriggerEvent("esx:playerDataChanged", self.source, "job")
 
     if lastJob.name ~= self.job.name then
         Core.RemovePlayerFromJob(lastJob.name, self)

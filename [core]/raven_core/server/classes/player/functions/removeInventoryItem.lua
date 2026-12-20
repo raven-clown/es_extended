@@ -20,6 +20,7 @@ return function(self, itemName, count, reason)
 
     Core.MarkPlayerDirty(self.source)
     Core.Ledger(self, "item", itemName, -count, newCount, type(reason) == "string" and reason or nil)
+    TriggerEvent("esx:playerDataChanged", self.source, "items", itemName)
     TriggerEvent("esx:onRemoveInventoryItem", self.source, itemName, newCount)
     Core.QueueInventorySync(self, itemName, newCount)
 
