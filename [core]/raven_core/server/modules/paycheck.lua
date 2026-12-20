@@ -202,9 +202,11 @@ CreateThread(function()
             local xPlayer = ESX.Players[ids[i]]
 
             if xPlayer then
-                local money = tick(xPlayer, os.time(), hour, day)
+                local ok, money = xpcall(tick, debug.traceback, xPlayer, os.time(), hour, day)
 
-                if money > 0 then
+                if not ok then
+                    print(("[^1ERROR^7] Paycheck failed for player %s: %s"):format(ids[i], money))
+                elseif money > 0 then
                     paid, total = paid + 1, total + money
                 end
             end
