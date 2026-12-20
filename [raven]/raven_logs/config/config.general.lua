@@ -13,14 +13,15 @@ Config.ServerName = "raven"
 --@ screenshot  attach a screenshot of the player (needs screencapture or screenshot-basic, and raven_logs_url for Discord)
 --@ video       seconds of video recorded from the moment of the log (needs screencapture). Sent as a second message with a link
 --@ coalesce    seconds. The same event from the same player is written once per window, then one line with the count
+--@ flood       false never folds this category into the FloodLimit summary
 --@ keep        days to keep this category, overrides Config.KeepDays
 Config.Categories = {
     default = { webhook = "esx_webhook_default", color = "default" },
-    anticheat = { webhook = "esx_webhook_anticheat", color = "red", screenshot = true, video = 10, coalesce = 60 },
-    useractions = { webhook = "esx_webhook_admin", color = "pink", keep = 365 },
-    admin = { webhook = "raven_logs_admin", color = "pink", keep = 365 },
+    anticheat = { webhook = "esx_webhook_anticheat", color = "red", screenshot = true, video = 10, coalesce = 60, flood = false },
+    useractions = { webhook = "esx_webhook_admin", color = "pink", keep = 365, flood = false },
+    admin = { webhook = "raven_logs_admin", color = "pink", keep = 365, flood = false },
     paycheck = { webhook = "esx_webhook_paycheck", color = "green", keep = 30 },
-    death = { webhook = "raven_logs_death", color = "black", screenshot = true },
+    death = { webhook = "raven_logs_death", color = "black", screenshot = true, flood = false },
     connection = { webhook = "raven_logs_connection", color = "blue" },
     garage = { webhook = "raven_logs_garage", color = "blue" },
     expire = { webhook = "raven_logs_expire", color = "orange" },
@@ -87,7 +88,7 @@ Config.Vehicles = {
     MaxBuffer = 20000, --@ records held in memory while SQL is down, the rest go to the journal on disk. Default | 20000 @number
 }
 
---@ Most logs one player can cause per minute. The rest fold into one line with counts. Default | 120 @number
+--@ Most logs one player can cause per minute in one category. The rest fold into one line with counts. Default | 120 @number
 Config.FloodLimit = 120
 
 --@ Days to keep logs. 0 keeps them forever. Default | 90 @number

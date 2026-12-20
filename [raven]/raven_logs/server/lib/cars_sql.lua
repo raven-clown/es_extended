@@ -33,7 +33,7 @@ local function text(v, n)
     if v == nil then
         return ""
     end
-    return tostring(v):sub(1, n)
+    return LogText.cut(v, n)
 end
 
 local function u32(v)

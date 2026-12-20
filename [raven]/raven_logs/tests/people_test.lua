@@ -1,5 +1,7 @@
 local inserts, queries = {}, {}
 local xPlayer = { identifier = "char1:aaa", name = "Somchai Jaidee" }
+local clock = 0
+function GetGameTimer() return clock end
 
 function GetResourceState() return "started" end
 function GetPlayerName(src) return src == 7 and "somchai" or nil end
@@ -23,6 +25,7 @@ MySQL = {
     },
 }
 
+load_module("raven_logs/server/lib/text.lua")
 load_module("raven_logs/server/people.lua")
 
 test("switching_character_drops_the_old_link", function()
@@ -58,4 +61,22 @@ test("old_character_name_still_finds_its_identifier", function()
         if id == "char1:aaa" then found = true end
     end
     eq(found, true)
+end)
+
+test("a_player_who_just_left_is_still_identified", function()
+    People.snapshot(7)
+    local online = GetPlayerName
+    People.forget(7)
+    GetPlayerName = function() return nil end
+    local gone = People.resolve(7)
+    eq(gone.license, "license:abc")
+    eq(gone.name, "somchai")
+    clock = clock + 120000
+    eq(People.resolve(7), { src = 7 })
+    GetPlayerName = online
+end)
+
+test("an_unknown_player_keeps_at_least_the_server_id", function()
+    eq(People.resolve(99), { src = 99 })
+    eq(People.resolve(0), nil)
 end)

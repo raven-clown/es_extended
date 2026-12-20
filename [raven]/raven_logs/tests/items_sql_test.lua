@@ -1,3 +1,4 @@
+load_module("raven_logs/server/lib/text.lua")
 local Id = load_module("raven_logs/server/lib/id.lua")
 local Sql = load_module("raven_logs/server/lib/items_sql.lua")
 

@@ -2,6 +2,23 @@
 
 All notable changes to raven_logs. Versions follow [semantic versioning](https://semver.org).
 
+## [1.2.0] - 2026-12-20
+
+### Fixed
+- The flood limit is counted per player and category, so a burst in one category no longer folds anti-cheat, death or admin logs. Those categories are now set to `flood = false`
+- A row the database refuses no longer holds back everything behind it. It is written to `deadletter.jsonl` with the reason
+- A commit whose reply is lost is recognised on the retry instead of being stored a second time, for logs and item records
+- Thai and other non-Latin titles keep their own event names, and long text is cut between characters
+- The summary of a flood is capped, with the ten most frequent events
+- Logs written back from disk after a database outage are sent to Discord without waiting for a restart. `fallback.jsonl` is read back even with the journal off
+- A webhook that refuses its own settings (username, avatar, channel type) pauses with its logs kept, instead of marking every log refused. A request that gets no reply is given up after a minute
+- A player who has just left is still identified on a log, and a death right before a disconnect is logged
+- A webhook pasted with quotes or spaces works. One that is not an https link keeps its logs waiting and says so on start
+
+### Added
+- A recorded clip is linked from the log's own Discord message as well as the follow-up
+- Warnings when the database, the disk or the queue cannot keep a record, with how many
+
 ## [1.1.0] - 2026-12-18
 
 ### Changed

@@ -13,13 +13,15 @@ One place for every log on the server. Logs are written to SQL first, so none ar
   - One request at a time per webhook, up to 10 embeds and 6000 characters per message, paced by Discord's rate limit headers (or `MinInterval`)
   - 429 waits for `retry_after`, 5xx and timeouts back off up to 60 s, and the same batch is sent again
   - A deleted or wrong webhook (401, 403, 404) is paused for `DeadRetry` and tried again, its logs wait in SQL
-  - A message Discord refuses (400) is split until only the bad log is left, which is marked 3 and the rest go through
+  - A message Discord refuses (400) is split until only the bad log is left, which is marked 3 and the rest go through. When the refusal is about the webhook itself (username, avatar, channel type), or gives no reason several times in a row, the webhook is paused and nothing more is marked
+  - Delivery is at least once: if Discord takes a message and the reply is lost, the same log can be posted again
   - Past `MaxQueue` logs per webhook, the rest stay in SQL and are read back when the queue drains
   - On start, every log still marked 0 is sent again, oldest first (`ResendHours`)
+- When SQL refuses a single row, the row is written to `deadletter.jsonl` with the reason and the rest carry on. When SQL is down nothing is set aside: logs wait in memory, then in the journal or `fallback.jsonl`, and are written back once it works
 - Embeds in one layout: character, Steam, Discord mention, license, identifier, FiveM, `vector4` coordinates, dimension, cause, screenshot and a footer with server, log id, event and UTC time. Mentions never ping
 - Screenshots through [screencapture](https://github.com/itschip/screencapture) (webp) or screenshot-basic, taken by the server, saved in `media/` and removed with their log
 - Video clips through screencapture for the categories that set `video`, linked in a second Discord message
-- Repeated events from one player are folded into one Discord line with a count (`coalesce`), and a flood limit protects Discord from one player. Every folded log is still stored in SQL
+- Repeated events from one player are folded into one Discord line with a count (`coalesce`), and a flood limit per category (`FloodLimit`, off for categories with `flood = false`) protects Discord from one player. Every folded log is still stored in SQL
 - Item history. raven_core records every item, money and weapon change: who, how much, what they hold after, which resource, which net event and which player sent it, the file and line inside raven_core, a reason and a place such as `trunk:ABC 123`. A give between two players is linked as one hand-over
 - Item trace. Pick any change on the page and press Trace: it walks back to where the item first appeared (made by a script, bought, mined) and forward to where it went (handed over, put in a trunk and taken out by someone else, used or sold), as one chain
 - Network. Press Network on a record, or on a player or place, to see every flow around it as a web: who split a stack to whom, which trunk or vault many people fed or emptied, which script made it and which took it out. Money shows cash, bank and black money as separate wallets of one person, with deposits and withdrawals between them, and a shared vault or society account as one place many players touch. Thicker lines carry more, a dot marks where Expand reaches further, and any line opens its records

@@ -5,6 +5,7 @@ end
 local L = Config.Labels
 local weapons
 local last = {}
+local pending = {}
 
 local function weaponName(hash)
     if not weapons then
@@ -57,11 +58,16 @@ local function check(src, tries)
     if GetEntityHealth(ped) > (Config.DeadHealth or 0) then
         if tries > 0 then
             SetTimeout(750, function()
-                check(src, tries - 1)
+                if pending[src] then
+                    check(src, tries - 1)
+                end
             end)
+        else
+            pending[src] = nil
         end
         return
     end
+    pending[src] = nil
     local killer, entity = killerOf(ped)
     local cause = weaponName(GetPedCauseOfDeath(ped))
     if killer then
@@ -95,11 +101,19 @@ RegisterNetEvent("esx:onPlayerDeath", function()
         return
     end
     last[src] = now + 5000
+    pending[src] = true
     SetTimeout(250, function()
-        check(src, 2)
+        if pending[src] then
+            check(src, 2)
+        end
     end)
 end)
 
 AddEventHandler("playerDropped", function()
+    local src = source
+    if pending[src] then
+        check(src, 0)
+        pending[src] = nil
+    end
     last[source] = nil
 end)

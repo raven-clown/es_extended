@@ -7,6 +7,8 @@ local MAX_CHARS <const> = 6000
 local TICK <const> = 250
 local PAGE <const> = 500
 local MAX_EXTRA <const> = 1000
+local STUCK_MS <const> = 60000
+local UNEXPLAINED <const> = 3
 
 local function cfg()
     return Config.Discord
@@ -63,6 +65,11 @@ function Discord.push(url, entry)
             enqueue(h, entry)
         elseif #h.extra < MAX_EXTRA then
             h.extra[#h.extra + 1] = entry
+        else
+            h.lost = (h.lost or 0) + 1
+            if h.lost % 100 == 1 then
+                print(("^3[raven_logs] the Discord queue is full, %d video links were not sent, the clips are still on the log page^7"):format(h.lost))
+            end
         end
         return
     end
@@ -103,7 +110,20 @@ local function finish(h, count, status)
     drop(h, count)
 end
 
-local function onResponse(h, count, status, body, headers)
+local function pause(h, now, why)
+    for i = h.head, h.tail do
+        local entry = h.queue[i]
+        if not entry.transient then
+            behind(h, entry.id)
+        end
+    end
+    h.queue, h.head, h.tail = {}, 1, 0
+    h.isolate, h.refused = nil, 0
+    h.deadUntil = now + (cfg().DeadRetry or 900000)
+    print(("^1[raven_logs] %s. Its logs wait in SQL and it is tried again in %d minutes^7"):format(why, (cfg().DeadRetry or 900000) // 60000))
+end
+
+local function onResponse(h, count, status, body, headers, errorData)
     h.busy = false
     local now = GetGameTimer()
     local hdr = headerMap(headers)
@@ -112,6 +132,7 @@ local function onResponse(h, count, status, body, headers)
         finish(h, count, 1)
         h.fails = 0
         h.isolate = nil
+        h.refused = 0
         local remaining = tonumber(hdr["x-ratelimit-remaining"])
         local reset = tonumber(hdr["x-ratelimit-reset-after"])
         if remaining and remaining <= 0 and reset then
@@ -136,15 +157,7 @@ local function onResponse(h, count, status, body, headers)
     end
 
     if status == 401 or status == 403 or status == 404 then
-        for i = h.head, h.tail do
-            local entry = h.queue[i]
-            if not entry.transient then
-                behind(h, entry.id)
-            end
-        end
-        h.queue, h.head, h.tail = {}, 1, 0
-        h.deadUntil = now + (cfg().DeadRetry or 900000)
-        print(("^1[raven_logs] a Discord webhook answered %d (deleted or wrong link). Its logs wait in SQL and it is tried again in %d minutes^7"):format(status, (cfg().DeadRetry or 900000) // 60000))
+        pause(h, now, ("a Discord webhook answered %d (deleted or wrong link)"):format(status))
         return
     end
 
@@ -154,8 +167,19 @@ local function onResponse(h, count, status, body, headers)
             h.nextAt = now + 500
             return
         end
+        local reason = tostring(body or "") .. tostring(errorData or "")
+        if reason == "" then
+            h.refused = (h.refused or 0) + 1
+            if h.refused > UNEXPLAINED then
+                pause(h, now, "a Discord webhook refused several logs in a row, check its username, avatar and channel type")
+                return
+            end
+        elseif not reason:find('"embeds"', 1, true) then
+            pause(h, now, "a Discord webhook refused the message: " .. LogText.cut(reason, 200))
+            return
+        end
         local entry = h.queue[h.head]
-        print(("^1[raven_logs] Discord refused log #%s: %s^7"):format(tostring(entry.id), tostring(body):sub(1, 200)))
+        print(("^1[raven_logs] Discord refused log #%s: %s^7"):format(tostring(entry.id), LogText.cut(reason, 200)))
         finish(h, 1, 3)
         h.nextAt = now + 500
         return
@@ -175,9 +199,14 @@ local function send(h)
         embeds[i] = Discord.render(h.queue[h.head + i - 1])
     end
     h.busy = true
+    h.busySince = GetGameTimer()
+    h.request = (h.request or 0) + 1
+    local request = h.request
     local body = LogEmbed.payload(embeds, cfg().Username or "raven_logs", cfg().Avatar)
-    PerformHttpRequest(h.url, function(status, response, headers)
-        onResponse(h, count, tonumber(status) or 0, response, headers)
+    PerformHttpRequest(h.url, function(status, response, headers, errorData)
+        if request == h.request then
+            onResponse(h, count, tonumber(status) or 0, response, headers, errorData)
+        end
     end, "POST", body, { ["Content-Type"] = "application/json" })
 end
 
@@ -239,7 +268,11 @@ function Discord.resend()
         return
     end
     hours = tonumber(hours) or 0
-    local from = hours > 0 and LogId.floor(os.time() - hours * 3600) or 0
+    Discord.catchUp(hours > 0 and LogId.floor(os.time() - hours * 3600) or 0)
+end
+
+---Sends the unsent logs from this id on, once what is already queued has gone.
+function Discord.catchUp(from)
     local seen = {}
     for name in pairs(Config.Categories) do
         local url = Logs.route(name)
@@ -265,6 +298,10 @@ CreateThread(function()
             local now = GetGameTimer()
             if now >= globalUntil then
                 for _, h in pairs(hooks) do
+                    if h.busy and h.busySince and now - h.busySince > STUCK_MS then
+                        h.busy, h.busySince = false, nil
+                        h.request = h.request + 1
+                    end
                     if not h.busy and now >= h.deadUntil and now >= h.nextAt then
                         if h.head > h.tail and #h.extra > 0 then
                             local extra = h.extra
@@ -277,6 +314,7 @@ CreateThread(function()
                             send(h)
                         elseif h.behind then
                             h.busy = true
+                            h.busySince = nil
                             CreateThread(function()
                                 local ok, err = pcall(refill, h)
                                 h.busy = false

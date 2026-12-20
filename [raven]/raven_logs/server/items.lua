@@ -4,6 +4,7 @@ local cfg = Config.Items or {}
 local buffer, head, tail = {}, 1, 0
 local fails = 0
 local CHUNK <const> = 500
+local batch = LogBatch.new(CHUNK)
 local MAX_BUFFER <const> = cfg.MaxBuffer or 100000
 local MAX_DEPTH <const> = cfg.TraceDepth or 12
 
@@ -43,8 +44,61 @@ function Items.add(rows)
     end
 end
 
+local function advance(to)
+    head = to
+    if head > tail then
+        buffer, head, tail = {}, 1, 0
+    end
+end
+
+---A Duplicate error can mean the last commit worked and only its reply was lost.
+local function settle(last)
+    local ids = {}
+    for i = head, last do
+        ids[#ids + 1] = buffer[i].id
+    end
+    local ok, rows = pcall(MySQL.query.await, "SELECT `id`, `identifier`, `name`, `delta` FROM `raven_logs_items` WHERE `id` IN (?)", { ids })
+    if not ok or not rows then
+        return false
+    end
+    local found = {}
+    for i = 1, #rows do
+        found[math.tointeger(tonumber(rows[i].id))] = rows[i]
+    end
+    local got, value = pcall(MySQL.scalar.await, "SELECT GREATEST(COALESCE((SELECT MAX(`id`) FROM `raven_logs`), 0), COALESCE((SELECT MAX(`id`) FROM `raven_logs_items`), 0))")
+    LogId.seed(got and tonumber(value) or LogId.last())
+    local kept, done, clashed = {}, {}, false
+    for i = head, last do
+        local r = buffer[i]
+        local row = found[r.id]
+        if row and (row.identifier or "") == LogText.cut(r.identifier or "", 64) and row.name == LogText.cut(r.name, 64) and tonumber(row.delta) == (tonumber(r.delta) or 0) then
+            done[#done + 1] = r
+        else
+            if row then
+                Journal.done(r)
+                r.id = LogId.next(os.time())
+                Journal.append(r, "item")
+                clashed = true
+            end
+            kept[#kept + 1] = r
+        end
+    end
+    local start = last - #kept + 1
+    for i = head, start - 1 do
+        buffer[i] = nil
+    end
+    for j = 1, #kept do
+        buffer[start + j - 1] = kept[j]
+    end
+    advance(start)
+    for i = 1, #done do
+        Journal.done(done[i])
+    end
+    return clashed or #done > 0
+end
+
 local function insert()
-    local last = math.min(tail, head + CHUNK - 1)
+    local last = math.min(tail, head + batch.size - 1)
     local chunk = table.move(buffer, head, last, 1, {})
     local sql, params = LogItemSql.insert(chunk, false)
     local ok, err = pcall(MySQL.query.await, sql, params)
@@ -54,38 +108,37 @@ local function insert()
             print(("^1[raven_logs] item insert failed (%d in a row): %s^7"):format(fails, tostring(err)))
         end
         if tostring(err):find("Duplicate", 1, true) then
-            local got, value = pcall(MySQL.scalar.await, "SELECT GREATEST(COALESCE((SELECT MAX(`id`) FROM `raven_logs`), 0), COALESCE((SELECT MAX(`id`) FROM `raven_logs_items`), 0))")
-            local maxId = got and tonumber(value) or LogId.last()
-            LogId.seed(maxId)
-            for i = head, tail do
-                local r = buffer[i]
-                if r.id <= maxId then
-                    Journal.done(r)
-                    r.id = LogId.next(os.time())
-                    Journal.append(r, "item")
-                end
+            if settle(last) then
+                return true
             end
+        elseif LogBatch.failed(batch, err, #chunk) then
+            LogBatch.shelve("item", chunk[1], err)
+            Journal.done(chunk[1])
+            buffer[head] = nil
+            advance(head + 1)
+            return true
         end
         local over = Items.backlog() - MAX_BUFFER
         if over > 0 then
+            local lost = 0
             for i = head, head + over - 1 do
-                Journal.orphan(buffer[i])
+                if not Journal.orphan(buffer[i]) then
+                    lost = lost + 1
+                end
                 buffer[i] = nil
             end
-            head = head + over
-            print(("^1[raven_logs] SQL is failing, %d item records were moved out of memory to disk^7"):format(over))
+            advance(head + over)
+            print(("^1[raven_logs] SQL is failing, %d item records were moved out of memory to disk and %d were lost^7"):format(over - lost, lost))
         end
         return false
     end
     fails = 0
+    LogBatch.ok(batch)
     for i = head, last do
         Journal.done(buffer[i])
         buffer[i] = nil
     end
-    head = last + 1
-    if head > tail then
-        buffer, head, tail = {}, 1, 0
-    end
+    advance(last + 1)
     return true
 end
 

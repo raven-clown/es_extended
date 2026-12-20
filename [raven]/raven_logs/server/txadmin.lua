@@ -95,6 +95,7 @@ end)
 
 AddEventHandler("onResourceStop", function(name)
     if name == GetCurrentResourceName() then
+        Store.lastWrite()
         Journal.close()
     end
 end)

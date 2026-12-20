@@ -3,11 +3,13 @@ Store = {}
 local ready = false
 local buffer, head, tail = {}, 1, 0
 local marks = {}
+local clips = {}
 local fails = 0
 local CHUNK <const> = 250
 local MAX_BUFFER <const> = 50000
 local MARK_CHUNK <const> = 500
 local RESOURCE <const> = GetCurrentResourceName()
+local batch = LogBatch.new(CHUNK)
 
 local SCHEMA <const> = {
     [[
@@ -188,28 +190,36 @@ end
 
 local MAX_ID_SQL <const> = "SELECT GREATEST(COALESCE((SELECT MAX(`id`) FROM `raven_logs`), 0), COALESCE((SELECT MAX(`id`) FROM `raven_logs_items`), 0), COALESCE((SELECT MAX(`id`) FROM `raven_logs_vehicles`), 0), COALESCE((SELECT MAX(`id`) FROM `raven_logs_vehicle_moves`), 0))"
 
+local function renumber(e, now)
+    e.id = LogId.next(now)
+    e.embed = nil
+    Journal.done(e)
+    Journal.append(e)
+end
+
 local function reid(maxId)
     local now = os.time()
     for i = head, tail do
-        local e = buffer[i]
-        if e.id <= maxId then
-            e.id = LogId.next(now)
-            e.embed = nil
-            Journal.done(e)
-            Journal.append(e)
+        if buffer[i].id <= maxId then
+            renumber(buffer[i], now)
         end
     end
+end
+
+local function record(e)
+    return { id = e.id, category = e.category, event = e.event, title = e.title, message = e.message, actor = e.actor, target = e.target, fields = e.fields, data = e.data, color = e.color, shot = e.shot, clip = e.clip, sent = e.sent == 4 and 4 or nil }
 end
 
 local function spill(count)
     local path = GetResourcePath(RESOURCE) .. "/fallback.jsonl"
     local file
+    local lost = 0
     for i = head, head + count - 1 do
         local e = buffer[i]
         if not Journal.orphan(e) then
             file = file or (io and io.open and io.open(path, "a"))
-            if file then
-                file:write(json.encode({ id = e.id, category = e.category, event = e.event, title = e.title, message = e.message, actor = e.actor, target = e.target, fields = e.fields, data = e.data, color = e.color, shot = e.shot, clip = e.clip }), "\n")
+            if not (file and file:write(json.encode(record(e)), "\n")) then
+                lost = lost + 1
             end
         end
         buffer[i] = nil
@@ -218,11 +228,89 @@ local function spill(count)
         file:close()
     end
     head = head + count
-    print(("^1[raven_logs] SQL is failing, %d logs were moved out of memory to disk and are written to SQL once it works again^7"):format(count))
+    if count > lost then
+        print(("^1[raven_logs] SQL is failing, %d logs were moved out of memory to disk and are written to SQL once it works again^7"):format(count - lost))
+    end
+    if lost > 0 then
+        print(("^1[raven_logs] SQL is failing and the resource folder cannot be written, %d logs were lost^7"):format(lost))
+    end
+end
+
+local function advance(to)
+    head = to
+    if head > tail then
+        buffer, head, tail = {}, 1, 0
+    end
+end
+
+local function stored(e)
+    e.stored = true
+    Journal.done(e)
+end
+
+local function deliver(e)
+    if e.sent == 0 then
+        local url = Logs.route(e.category)
+        if url then
+            Discord.push(url, e)
+        end
+    end
+end
+
+---A Duplicate error can mean the last commit worked and only its reply was lost.
+---Rows already there with the same content count as stored, only real id clashes get a new id.
+local function settle(last)
+    local ids = {}
+    for i = head, last do
+        ids[#ids + 1] = buffer[i].id
+    end
+    local ok, rows = pcall(MySQL.query.await, "SELECT `id`, `category`, `event`, `title` FROM `raven_logs` WHERE `id` IN (?)", { ids })
+    if not ok or not rows then
+        return false
+    end
+    local found = {}
+    for i = 1, #rows do
+        found[math.tointeger(tonumber(rows[i].id))] = rows[i]
+    end
+    local maxId = tonumber(scalar(MAX_ID_SQL))
+    if maxId then
+        LogId.seed(maxId)
+    end
+    local now = os.time()
+    local kept, done, clashed = {}, {}, false
+    for i = head, last do
+        local e = buffer[i]
+        local row = found[e.id]
+        if row and row.category == e.category and row.event == e.event and row.title == (e.title or "") then
+            done[#done + 1] = e
+        else
+            if row then
+                renumber(e, now)
+                clashed = true
+            end
+            kept[#kept + 1] = e
+        end
+    end
+    local start = last - #kept + 1
+    for i = head, start - 1 do
+        buffer[i] = nil
+    end
+    for j = 1, #kept do
+        buffer[start + j - 1] = kept[j]
+    end
+    advance(start)
+    for i = 1, #done do
+        stored(done[i])
+        if done[i].clip then
+            Store.setClip(done[i].id, done[i].clip)
+        end
+        deliver(done[i])
+    end
+    return clashed or #done > 0
 end
 
 local function insert()
-    local last = math.min(tail, head + CHUNK - 1)
+    local last = math.min(tail, head + batch.size - 1)
     local chunk, clipAt = {}, {}
     for i = head, last do
         local e = buffer[i]
@@ -237,11 +325,15 @@ local function insert()
             print(("^1[raven_logs] insert failed (%d in a row): %s^7"):format(fails, tostring(result)))
         end
         if tostring(result):find("Duplicate", 1, true) then
-            local maxId = tonumber(scalar(MAX_ID_SQL))
-            if maxId then
-                LogId.seed(maxId)
-                reid(maxId)
+            if settle(last) then
+                return true
             end
+        elseif LogBatch.failed(batch, result, #chunk) then
+            LogBatch.shelve("log", record(chunk[1]), result)
+            Journal.done(chunk[1])
+            buffer[head] = nil
+            advance(head + 1)
+            return true
         end
         local over = Store.backlog() - MAX_BUFFER
         if over > 0 then
@@ -250,29 +342,38 @@ local function insert()
         return false
     end
     fails = 0
+    LogBatch.ok(batch)
     for i = 1, #chunk do
         local e = chunk[i]
-        e.stored = true
+        stored(e)
         if (e.clip or false) ~= clipAt[i] then
             Store.setClip(e.id, e.clip)
         end
-        Journal.done(e)
         buffer[head + i - 1] = nil
     end
-    head = last + 1
-    if head > tail then
-        buffer, head, tail = {}, 1, 0
-    end
+    advance(last + 1)
     for i = 1, #chunk do
-        local e = chunk[i]
-        if e.sent == 0 then
-            local url = Logs.route(e.category)
-            if url then
-                Discord.push(url, e)
-            end
-        end
+        deliver(chunk[i])
     end
     return true
+end
+
+local function flushClips()
+    if #clips == 0 then
+        return
+    end
+    local list = clips
+    clips = {}
+    local failed
+    for i = 1, #list do
+        local c = list[i]
+        if not failed and pcall(MySQL.update.await, "UPDATE `raven_logs` SET `clip` = ? WHERE `id` = ?", { c.name, c.id }) then
+            Journal.done(c)
+        else
+            failed = true
+            clips[#clips + 1] = c
+        end
+    end
 end
 
 local function flushMarks()
@@ -328,6 +429,7 @@ local function cycle(maxRounds)
         while Store.backlog() > 0 and rounds < maxRounds and insert() do
             rounds = rounds + 1
         end
+        flushClips()
         flushMarks()
     end)
     busy = false
@@ -360,7 +462,20 @@ function Store.pending(fromId, limit, op, cats)
 end
 
 function Store.setClip(id, name)
-    MySQL.update("UPDATE `raven_logs` SET `clip` = ? WHERE `id` = ?", { name, id })
+    local c = { id = id, name = name }
+    Journal.append(c, "clip")
+    clips[#clips + 1] = c
+end
+
+---With the journal off nothing else survives a stop, so send what is still in memory without waiting.
+function Store.lastWrite()
+    if not ready or Journal.enabled() then
+        return
+    end
+    for i = head, tail, CHUNK do
+        local sql, params = LogSql.insert(table.move(buffer, i, math.min(tail, i + CHUNK - 1), 1, {}), json.encode, true)
+        MySQL.query(sql, params)
+    end
 end
 
 function Store.search(filters)
@@ -392,14 +507,18 @@ end
 Store.mediaPath = mediaPath
 
 local function purgeWhere(where, params)
+    local unsent = 0
     while true do
-        local rows = MySQL.query.await("SELECT `id`, `shot`, `clip` FROM `raven_logs` WHERE " .. where .. " ORDER BY `id` LIMIT 2000", params) or {}
+        local rows = MySQL.query.await("SELECT `id`, `shot`, `clip`, `sent` FROM `raven_logs` WHERE " .. where .. " ORDER BY `id` LIMIT 2000", params) or {}
         if #rows == 0 then
-            return
+            break
         end
         local ids = {}
         for i = 1, #rows do
             ids[i] = rows[i].id
+            if rows[i].sent == 0 then
+                unsent = unsent + 1
+            end
             if os and os.remove then
                 if rows[i].shot then
                     pcall(os.remove, mediaPath(rows[i].shot))
@@ -411,9 +530,12 @@ local function purgeWhere(where, params)
         end
         MySQL.update.await("DELETE FROM `raven_logs` WHERE `id` IN (?)", { ids })
         if #rows < 2000 then
-            return
+            break
         end
         Wait(250)
+    end
+    if unsent > 0 then
+        print(("^3[raven_logs] %d logs reached their keep days without ever reaching Discord and were removed^7"):format(unsent))
     end
 end
 
@@ -463,8 +585,15 @@ MySQL.ready(function()
                 cycle(8)
                 local itemFails = Items.flush()
                 local carFails = Cars.flush()
-                if fails == 0 and itemFails == 0 and carFails == 0 and Store.backlog() == 0 and Items.backlog() == 0 and Cars.backlog() == 0 and Journal.orphans() then
-                    Journal.retryOrphans()
+                if fails == 0 and itemFails == 0 and carFails == 0 then
+                    local from = Journal.orphans() and Journal.retryOrphans() or nil
+                    local older = Journal.retryFallback()
+                    if older and (not from or older < from) then
+                        from = older
+                    end
+                    if from then
+                        Discord.catchUp(from)
+                    end
                 end
             end)
             if not ok then

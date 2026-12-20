@@ -19,7 +19,10 @@ local function setup()
     Config = { Categories = {} }
     GetCurrentResourceName = function() return "raven_logs" end
     GetResourcePath = function() return root end
-    Logs = { route = function(c) return c == "hooked" and "https://x" or nil end }
+    Logs = {
+        route = function(c) return c == "hooked" and "https://x" or nil end,
+        status = function(c) return c == "hooked" and 0 or 2 end,
+    }
     local inserted = {}
     MySQL = {
         query = { await = function(sql, params)
@@ -31,7 +34,9 @@ local function setup()
             return 1
         end },
     }
+    load_module("raven_logs/server/lib/text.lua")
     load_module("raven_logs/server/lib/sql.lua")
+    load_module("raven_logs/server/lib/batch.lua")
     load_module("raven_logs/server/journal.lua")
     return inserted, store
 end
