@@ -126,7 +126,8 @@ end
     }
 
     console.log(`${passed} passed, ${failed} failed`);
-    process.exit(failed > 0 ? 1 : 0);
+    const nothingFound = process.argv.length === 2 && passed + failed === 0;
+    process.exit(failed > 0 || nothingFound ? 1 : 0);
 })().catch((e) => {
     console.error(e);
     process.exit(1);

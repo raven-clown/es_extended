@@ -15,7 +15,7 @@ For anything bigger than a small fix, open an issue first so the approach can be
 1. Fork the repository and create a branch from `main`.
 2. Write a test that fails without your change, then make it pass.
 3. Run the checks below.
-4. For every resource you changed, bump `version` in its `fxmanifest.lua` and add an entry to its `CHANGELOG.md`.
+4. For every resource you changed, bump `version` in its `fxmanifest.lua` and add an entry to its `CHANGELOG.md` if it has one.
 5. Update the docs when you add or change a config key, export or event.
 6. Keep one topic per pull request.
 
@@ -43,7 +43,7 @@ Tests live in a `tests` folder inside each resource, in files named `*_test.lua`
 - Few comments. Config options and public functions use `--@` and `---@` annotations.
 - The server decides. Never trust a value, an event or a state bag that comes from a client.
 - Think about 2,000 players: no per-frame loops where an event will do, and no work that grows with the player count inside an event.
-- In `[raven]` resources, `client`, `server`, `lib` and root Lua files do not call ESX, xPlayer, MySQL or the core exports directly. Put those calls in the resource's config or adapter files. `shared/domain` is plain Lua with no ESX, exports or natives from `Citizen`. `tools/arch/check.js` enforces this.
+- In `[raven]` resources, `client`, `server`, `lib` and root Lua files do not call ESX, xPlayer, MySQL or the core exports directly. Put those calls in the resource's config or adapter files. `shared/domain` is plain Lua: no ESX, xPlayer, MySQL, exports, `Citizen` calls or game natives. `tools/arch/check.js` enforces this.
 - The admin panel UI is built. After editing `[raven]/raven_admin/web`, run `npm ci` and `npm run build` there and commit the `html` folder.
 
 ## License
