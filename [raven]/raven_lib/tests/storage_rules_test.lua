@@ -2,7 +2,7 @@ load_module("raven_lib/shared/domain/storage.lua")
 
 local R = RavenStorageRules
 
-test("the_domain_loads_without_any_game_or_framework_global", function()
+test("the_domain_loads_with_no_game_or_framework_stubs", function()
     eq(type(R), "table")
     eq(RavenStorage, nil)
     eq(RavenStorageAdapter, nil)

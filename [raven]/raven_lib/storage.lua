@@ -4,6 +4,19 @@ assert(RavenStorageAdapter, "load @raven_lib/adapters/storage.lua (or define Rav
 local Rules = RavenStorageRules
 local Adapter = RavenStorageAdapter
 
+local ADAPTER_NEEDS <const> = {
+    core = { "item", "weaponLabel", "accountLabel", "allowed", "locked", "log" },
+    player = { "id", "count", "canCarry", "removeItem", "addItem", "flush", "money", "removeMoney", "addMoney", "weapon", "hasWeapon", "removeWeapon", "giveWeapon" },
+}
+
+assert(type(Adapter.fields) == "table", "storage adapter fields must list the player fields a move needs")
+for label, names in pairs(ADAPTER_NEEDS) do
+    for i = 1, #names do
+        assert(type(Adapter[label]) == "table" and type(Adapter[label][names[i]]) == "function",
+            ("storage adapter %s.%s must be a function"):format(label, names[i]))
+    end
+end
+
 RavenStorage = {}
 
 RavenStorage.MOVE_FIELDS = Adapter.fields
@@ -456,7 +469,7 @@ function Store:fits(id, name, amount, rules)
     return data ~= nil and Rules.fits(data, rules, name, amount, weightOf)
 end
 
-local function moveItem(self, player, data, act, name, amount, rules)
+local function moveItem(player, data, act, name, amount, rules)
     local P = Adapter.player
     if not Adapter.core.item(name) then
         return false
@@ -514,7 +527,7 @@ local function moveMoney(player, data, act, name, amount, reason)
     return true, nil, amount
 end
 
-local function moveWeapon(self, player, data, act, name, pick, rules)
+local function moveWeapon(player, data, act, name, pick, rules)
     local P = Adapter.player
     if act == "put" then
         local weapon = P.weapon(player, name)
@@ -581,11 +594,11 @@ local function move(self, player, id, act, kind, name, amount, rules, reason)
 
     local ok, why, moved
     if kind == "items" then
-        ok, why, moved = moveItem(self, player, data, act, name, amount, rules)
+        ok, why, moved = moveItem(player, data, act, name, amount, rules)
     elseif kind == "accounts" then
         ok, why, moved = moveMoney(player, data, act, name, amount, reason or "Storage")
     else
-        ok, why, moved = moveWeapon(self, player, data, act, name, pick, rules)
+        ok, why, moved = moveWeapon(player, data, act, name, pick, rules)
     end
     if not ok then
         return false, why

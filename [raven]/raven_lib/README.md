@@ -11,7 +11,7 @@ Shared Lua libraries for the raven resources. Nothing runs inside raven_lib itse
 
 ## Requirements
 
-- raven_core 3.1.0 or newer (the default adapters read items, labels, item rules and the ledger from it)
+- raven_core: 3.1.0 or newer for the storage library (it relies on `flushInventory` and `esx:itemsRefreshed`). Points, store view and rob rules also work on 3.0.0
 - oxmysql, for the storage library's default database adapter
 - raven_inventory is optional. The storage library asks `exports.raven_inventory:isLocked` before every move and treats a missing or failing export as "not locked"
 
@@ -35,7 +35,7 @@ ensure raven_trunk
 | `adapters/` | The default adapters: every call to MySQL, raven_core, raven_inventory and the player object | Replace them to run on another core or database |
 | root (`storage.lua`, `points.lua`) | The engines: cache, batching, events, threads, markers | Natives are fine, the framework only through an adapter |
 
-`tools/arch/check.js` enforces these rules on every pull request.
+`tools/arch/check.js` checks the domain rules, and checks the engines for direct use of `ESX`, `xPlayer`, `MySQL` and the core and oxmysql exports. Other exports, such as the lock in raven_inventory, are kept in the adapters by review.
 
 ## Storage (server)
 
@@ -97,14 +97,14 @@ Each store talks to the database and the ledger only through its adapter. `Raven
 | `holder(entry)` | `{ holder = "table:id", origin, kind, name, delta, after }` for every add, remove, wipe, purge and rename |
 | `context(ctx)` | `{ place = "table:id", reason = "put" or "take" }` around a player move, then `{}` |
 
-Errors in `fetch`, `fetchMany`, `save`, `delete`, `find` and both ledger functions are caught.
+Errors in `prepare`, `fetch`, `fetchMany`, `save`, `delete`, `find` and both ledger functions are caught. Errors in `ready` and `rename` are passed to the caller.
 
 The default adapter also has two parts shared by every store in the resource:
 
 - `core`: `item(name)`, `weaponLabel(name)`, `accountLabel(name)`, `allowed(kind, name, action, personal)`, `locked(playerId)` and `log(name, title, message)`
 - `player`: how a move reads and changes the player object passed to `store:move` (`count`, `canCarry`, `addItem`, `money`, `weapon`, `giveWeapon` and so on). `RavenStorageAdapter.fields` (also `RavenStorage.MOVE_FIELDS`) lists the player fields these need
 
-To run the storage on something else than raven_core and oxmysql, load your own file that sets `RavenStorageAdapter` with the same parts in place of `adapters/storage.lua`.
+To run the storage on something else than raven_core and oxmysql, load your own file that sets `RavenStorageAdapter` with the same parts in place of `adapters/storage.lua`. `storage.lua` stops with an error when it loads if `fields` or any `core` or `player` function is missing, so an incomplete replacement never leaves bound items storable or locked players able to move things. `db` and `ledger` are checked at `new`.
 
 ## Points (client)
 

@@ -2,7 +2,7 @@
 
 All notable changes to raven_economy. Versions follow [semantic versioning](https://semver.org).
 
-## [1.3.0] - 2026-12-19
+## [1.3.0] - 2026-12-20
 
 ### Changed
 - Needs [raven_lib](../raven_lib/README.md) 1.0.0. The points library for shop points now loads from `@raven_lib/` instead of `@raven_inventory/lib/points.lua`, and the manifest depends on raven_lib. Start raven_lib before raven_economy
