@@ -12,7 +12,7 @@ Vehicle locks. Press U near your vehicle to lock or unlock it. It replaces the o
   - anyone given a key with the `giveKey` export, for example a job or a rental shop
   - anyone `Config.Hooks.CanUse` allows, for example police on police cars
   - nobody, once a timed vehicle has expired
-- Owners and renters come from raven_garage, read from memory, so a press costs no database query
+- Owners and renters come from raven_garage, read from memory, so a press costs no database query. Another garage script can be used instead, see [Other garage scripts](#other-garage-scripts)
 - An owner or renter key only fits the vehicle raven_garage spawned for that plate (or one a script passed to raven_garage's `register`). A copy with the same plate, or a car whose plate text was changed on a client, does not open. Keys from `giveKey` go by plate, so give them for plates your script controls
 - The server locks the vehicle. It writes the `raven_lock` state bag on the vehicle and sets the door lock itself. Clients only send a request
 - Every player near the car hears the remote and sees the lights flash. The player who pressed plays the key fob animation
@@ -21,7 +21,7 @@ Vehicle locks. Press U near your vehicle to lock or unlock it. It replaces the o
 ## Requirements
 
 - OneSync, this core (`raven_core` 3.0.0 or newer)
-- [raven_garage](../raven_garage/README.md) 2.4.0 for owner and renter keys
+- [raven_garage](../raven_garage/README.md) 2.4.0 for owner and renter keys, or any garage that fills the `owned_vehicles` table
 
 ## Install
 
@@ -37,9 +37,24 @@ Vehicle locks. Press U near your vehicle to lock or unlock it. It replaces the o
 
 | File | What it sets |
 | --- | --- |
-| `config.general.lua` | Key, distance, candidates per press, cooldown, sound, flash and animation |
-| `config.locale.lua` | Messages |
-| `functions/config.functions.server.lua` | `CanUse` hook for extra keys |
+| `config/config.general.lua` | Framework, key, distance, candidates per press, cooldown, sound, flash and animation |
+| `config/config.locale.lua` | Messages |
+| `config/config.events.lua` | Framework event names |
+| `config/config.extensions.lua` | Which garage owns the vehicles |
+| `config/config.database.lua` | The query used with `owned_vehicles` |
+| `config/functions/config.framework.server.lua` | How the player and notifications are read from the framework |
+| `config/functions/config.framework.client.lua` | Client notifications |
+| `config/functions/config.functions.server.lua` | `CanUse` hook for extra keys |
+
+## Other garage scripts
+
+Set `Config.Extensions.garage = "owned_vehicles"` to take owners from the `owned_vehicles` table, for example with nc_garage. There are no renter keys in this mode. A row is kept for `Config.Extensions.garageCache` seconds, so a sold or given vehicle changes hands after at most that long.
+
+The server cannot see which vehicle the other garage spawned. It checks the owner and that the model matches the saved one, and it keeps to one vehicle per plate. A copy with the same model and plate is only refused while the first vehicle it saw for that plate still exists.
+
+## ESX Legacy
+
+Set `Config.Framework = "esx"` and change `raven_core` under `dependencies` in `fxmanifest.lua` to `es_extended`.
 
 ## Exports
 

@@ -1,4 +1,5 @@
 local L = Config.Locale
+local Rights = KeyRights
 local BAG <const> = "raven_lock"
 local FX_RANGE <const> = 60.0
 
@@ -7,12 +8,11 @@ local nextPress = 0
 local last = {}
 
 local function notify(text, kind)
-    TriggerEvent("esx:showNotification", text, kind or "error")
+    Config.FrameworkNotify(text, kind or "error")
 end
 
 local function plateOf(v)
-    local p = GetVehicleNumberPlateText(v)
-    return type(p) == "string" and p:match("^%s*(.-)%s*$"):upper() or ""
+    return Rights.plate(GetVehicleNumberPlateText(v))
 end
 
 local function candidates(only)
@@ -157,8 +157,8 @@ exports("toggle", function()
 end)
 
 exports("togglePlate", function(plate)
-    plate = type(plate) == "string" and plate:match("^%s*(.-)%s*$"):upper() or ""
-    if plate == "" or #plate > 12 then
+    plate = Rights.plate(plate)
+    if not plate then
         return
     end
     press(plate)

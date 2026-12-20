@@ -12,6 +12,14 @@ function Rights.plate(p)
     return p
 end
 
+function Rights.sameModel(expected, actual)
+    local a, b = math.tointeger(expected), math.tointeger(actual)
+    if not a or not b then
+        return false
+    end
+    return (a & 0xFFFFFFFF) == (b & 0xFFFFFFFF)
+end
+
 function Rights.role(key, now)
     if type(key) ~= "table" then
         return nil, "not_owner"

@@ -1,5 +1,8 @@
 Config = Config or {}
 
+--@ "raven_core", or "esx" for ESX Legacy (change the dependency in fxmanifest.lua too)
+Config.Framework = "raven_core"
+
 --@ Default key, players can change it in Settings > Key Bindings > FiveM
 Config.Key = "U"
 
