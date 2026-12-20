@@ -31,9 +31,7 @@ Weather, blackout and the game clock for every player, kept in one `GlobalState`
    ensure raven_admin
    ```
 
-3. If a script calls `exports.raven_syns:weatherUpdate` or lists `raven_syns` under `dependencies`, also put [`[compat]/raven_syns`](../../[compat]/raven_syns/README.md) in place of the old resource and `ensure raven_syns` after raven_weather.
-
-4. Give staff the ACE for the commands:
+3. Give staff the ACE for the commands:
 
    ```
    add_ace group.admin raven_weather.admin allow
@@ -75,7 +73,7 @@ Server:
 | `setFreeze(on)` | Stop or run the clock |
 | `setBlackout(on)` | City lights off or on |
 | `setCycle(on)` | Automatic weather cycle |
-| `weatherUpdate(name)` | Old name for `setWeather`, also answered as raven_syns by the shim |
+| `weatherUpdate(name)` | Old name for `setWeather` |
 
 Client:
 
