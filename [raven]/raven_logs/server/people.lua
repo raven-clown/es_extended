@@ -4,18 +4,8 @@ local cache = {}
 local byKey = {}
 local gone = {}
 local GONE_MS <const> = 60000
-local ESX
 local TYPES <const> = { "license", "steam", "discord", "fivem" }
 local SNAPSHOT_KEYS <const> = { "name", "char", "license", "identifier", "steam", "discord", "fivem" }
-
-local function esx()
-    if not ESX and GetResourceState("raven_core") == "started" then
-        ESX = exports.raven_core:getSharedObject()
-    end
-    return ESX
-end
-
-People.esx = esx
 
 local function round(n)
     return math.floor(n * 100 + 0.5) / 100
@@ -42,14 +32,7 @@ local function base(src)
     for i = 1, #TYPES do
         b[TYPES[i]] = GetPlayerIdentifierByType(src, TYPES[i])
     end
-    local core = esx()
-    if core then
-        local ok, xPlayer = pcall(core.GetPlayerFromId, src, { "identifier", "name" })
-        if ok and xPlayer then
-            b.identifier = xPlayer.identifier
-            b.char = xPlayer.name
-        end
-    end
+    b.identifier, b.char = Config.FrameworkPlayer(src)
     cache[src] = b
     remember(src, b)
     return b
@@ -167,29 +150,6 @@ function People.resolve(value)
     return nil
 end
 
-local UPSERT <const> = [[
-    INSERT INTO `raven_logs_people` (`license`, `name`, `char_name`, `identifier`, `steam`, `discord`, `fivem`, `ip`, `first_seen`, `last_seen`)
-    VALUES (?, NULLIF(?, ''), NULLIF(?, ''), NULLIF(?, ''), NULLIF(?, ''), NULLIF(?, ''), NULLIF(?, ''), NULLIF(?, ''), ?, ?)
-    ON DUPLICATE KEY UPDATE
-        `name` = COALESCE(VALUES(`name`), `name`),
-        `char_name` = COALESCE(VALUES(`char_name`), `char_name`),
-        `identifier` = COALESCE(VALUES(`identifier`), `identifier`),
-        `steam` = COALESCE(VALUES(`steam`), `steam`),
-        `discord` = COALESCE(VALUES(`discord`), `discord`),
-        `fivem` = COALESCE(VALUES(`fivem`), `fivem`),
-        `ip` = COALESCE(VALUES(`ip`), `ip`),
-        `last_seen` = VALUES(`last_seen`)
-]]
-
-local CHAR <const> = [[
-    INSERT INTO `raven_logs_chars` (`identifier`, `license`, `char_name`, `first_seen`, `last_seen`)
-    VALUES (?, ?, NULLIF(?, ''), ?, ?)
-    ON DUPLICATE KEY UPDATE
-        `license` = VALUES(`license`),
-        `char_name` = COALESCE(VALUES(`char_name`), `char_name`),
-        `last_seen` = VALUES(`last_seen`)
-]]
-
 function People.save(src)
     gone[src] = nil
     local b = base(src)
@@ -201,7 +161,7 @@ function People.save(src)
     if Config.StoreIp then
         ip = (GetPlayerEndpoint(src) or ""):gsub(":%d+$", "")
     end
-    MySQL.insert(UPSERT, {
+    Config.DatabasePlayerSeen({
         b.license,
         LogText.cut(GetPlayerName(src) or "", 64),
         LogText.cut(b.char or "", 64),
@@ -214,7 +174,7 @@ function People.save(src)
         now,
     })
     if b.identifier and b.identifier ~= "" then
-        MySQL.insert(CHAR, { LogText.cut(b.identifier, 64), b.license, LogText.cut(b.char or "", 64), now, now })
+        Config.DatabaseCharSeen({ LogText.cut(b.identifier, 64), b.license, LogText.cut(b.char or "", 64), now, now })
     end
 end
 
@@ -256,16 +216,6 @@ function People.forget(src)
     cache[src] = nil
 end
 
-local FIND <const> = [[
-    SELECT `license`, `identifier` FROM `raven_logs_people`
-    WHERE `license` = ? OR `identifier` = ? OR `steam` = ? OR `discord` = ? OR `fivem` = ? OR `name` = ? OR `char_name` = ?
-    LIMIT 50
-]]
-
-local FIND_CHARS <const> = [[
-    SELECT `identifier` FROM `raven_logs_chars` WHERE `char_name` = ? OR `identifier` = ? LIMIT 50
-]]
-
 function People.find(value)
     value = tostring(value):sub(1, 64)
     local licenses, identifiers = {}, { value }
@@ -277,14 +227,14 @@ function People.find(value)
     end
     local steam = value
     local discord = value:match("^%d+$") and ("discord:" .. value) or value
-    local rows = MySQL.query.await(FIND, { value, value, steam, discord, value, value, value }) or {}
+    local rows = Config.DatabaseFindPlayers({ value, value, steam, discord, value, value, value }) or {}
     for i = 1, #rows do
         licenses[#licenses + 1] = rows[i].license
         if rows[i].identifier then
             identifiers[#identifiers + 1] = rows[i].identifier
         end
     end
-    local chars = MySQL.query.await(FIND_CHARS, { value, value }) or {}
+    local chars = Config.DatabaseFindChars(value) or {}
     for i = 1, #chars do
         identifiers[#identifiers + 1] = chars[i].identifier
     end

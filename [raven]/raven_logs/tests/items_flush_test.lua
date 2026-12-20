@@ -52,8 +52,9 @@ local function setup()
         },
         scalar = { await = function() return 0 end },
     }
+    load_module("raven_logs/config/config.database.lua")
     load_module("raven_logs/server/lib/id.lua")
-    load_module("raven_logs/server/lib/text.lua")
+    load_module("raven_logs/shared/domain/text.lua")
     load_module("raven_logs/server/lib/batch.lua")
     load_module("raven_logs/server/lib/items_sql.lua")
     load_module("raven_logs/server/journal.lua")

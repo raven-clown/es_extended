@@ -21,7 +21,7 @@ Journal.kind("item", {
     end,
     write = function(part)
         local sql, params = LogItemSql.insert(part, true)
-        return LogDb.bounded(MySQL.query.await, sql, params)
+        return LogDb.bounded(Config.DatabaseQuery, sql, params)
     end,
 })
 
@@ -57,7 +57,7 @@ local function settle(last)
     for i = head, last do
         ids[#ids + 1] = buffer[i].id
     end
-    local ok, rows = LogDb.bounded(MySQL.query.await, "SELECT `id`, `identifier`, `name`, `delta` FROM `raven_logs_items` WHERE `id` IN (?)", { ids })
+    local ok, rows = LogDb.bounded(Config.DatabaseItemsById, ids)
     if not ok or not rows then
         return false
     end
@@ -65,7 +65,7 @@ local function settle(last)
     for i = 1, #rows do
         found[math.tointeger(tonumber(rows[i].id))] = rows[i]
     end
-    local got, value = LogDb.bounded(MySQL.scalar.await, "SELECT GREATEST(COALESCE((SELECT MAX(`id`) FROM `raven_logs`), 0), COALESCE((SELECT MAX(`id`) FROM `raven_logs_items`), 0))")
+    local got, value = LogDb.bounded(Config.DatabaseMaxItemId)
     LogId.seed(got and tonumber(value) or LogId.last())
     local kept, done, clashed = {}, {}, false
     for i = head, last do
@@ -101,7 +101,7 @@ local function insert()
     local last = math.min(tail, head + batch.size - 1)
     local chunk = table.move(buffer, head, last, 1, {})
     local sql, params = LogItemSql.insert(chunk, false)
-    local ok, err = LogDb.bounded(MySQL.query.await, sql, params)
+    local ok, err = LogDb.bounded(Config.DatabaseQuery, sql, params)
     if not ok then
         fails = fails + 1
         if fails == 1 or fails % 30 == 0 then
@@ -177,7 +177,7 @@ function Items.search(filters)
         f.player = nil
     end
     local sql, params = LogItemSql.search(f, os.time(), LogId.floor)
-    local rows = MySQL.query.await(sql, params) or {}
+    local rows = Config.DatabaseQuery(sql, params) or {}
     for i = 1, #rows do
         rows[i] = LogItemSql.entry(rows[i])
     end
@@ -185,7 +185,7 @@ function Items.search(filters)
 end
 
 local function one(sql, params)
-    local rows = MySQL.query.await(sql, params) or {}
+    local rows = Config.DatabaseQuery(sql, params) or {}
     return rows[1] and LogItemSql.entry(rows[1]) or nil
 end
 
@@ -271,7 +271,7 @@ function Items.graph(f)
 
         local recordId = math.tointeger(tonumber(f.id))
         if recordId then
-            local rows = entries(MySQL.query.await(LogItemSql.byIds({ recordId })))
+            local rows = entries(Config.DatabaseQuery(LogItemSql.byIds({ recordId })))
             local r = rows[1]
             if not r then
                 return nil, "not_found"
@@ -301,8 +301,7 @@ function Items.graph(f)
 
         if type(f.player) == "string" and f.player ~= "" then
             local licenses, identifiers = People.find(f.player)
-            local found = MySQL.query.await("SELECT DISTINCT `identifier` FROM `raven_logs_items` WHERE (`identifier` IN (?) OR `license` IN (?)) AND `name` IN (?) LIMIT 10",
-                { #identifiers > 0 and identifiers or { "" }, #licenses > 0 and licenses or { "" }, names }) or {}
+            local found = Config.DatabaseItemHolders(#identifiers > 0 and identifiers or { "" }, #licenses > 0 and licenses or { "" }, names) or {}
             for i = 1, #found do
                 if #seeds < 10 then
                     seeds[#seeds + 1] = { holder = "p:" .. found[i].identifier, kind = "player", id = found[i].identifier }
@@ -328,16 +327,16 @@ function Items.graph(f)
 
         local q = {
             player = function(id)
-                return entries(MySQL.query.await(LogItemSql.byHolder(id, names, fromId, toId, perNode)))
+                return entries(Config.DatabaseQuery(LogItemSql.byHolder(id, names, fromId, toId, perNode)))
             end,
             storage = function(place)
-                return entries(MySQL.query.await(LogItemSql.byPlace(place, names, fromId, toId, perNode)))
+                return entries(Config.DatabaseQuery(LogItemSql.byPlace(place, names, fromId, toId, perNode)))
             end,
             moves = function(moves)
                 local out = {}
                 for i = 1, #moves, 500 do
                     local part = table.move(moves, i, math.min(#moves, i + 499), 1, {})
-                    local rows = entries(MySQL.query.await(LogItemSql.byMoves(part)))
+                    local rows = entries(Config.DatabaseQuery(LogItemSql.byMoves(part)))
                     table.move(rows, 1, #rows, #out + 1, out)
                 end
                 return out
@@ -391,7 +390,7 @@ function Items.rows(ids)
     if #list == 0 or not Store.ready() then
         return {}
     end
-    return entries(MySQL.query.await(LogItemSql.byIds(list)))
+    return entries(Config.DatabaseQuery(LogItemSql.byIds(list)))
 end
 
 function Items.purge()
@@ -401,7 +400,7 @@ function Items.purge()
     end
     local floor = LogId.floor(os.time() - days * 86400)
     while true do
-        local ok, affected = LogDb.bounded(MySQL.update.await, "DELETE FROM `raven_logs_items` WHERE `id` < ? ORDER BY `id` LIMIT 5000", { floor })
+        local ok, affected = LogDb.bounded(Config.DatabaseDeleteItems, floor)
         if not ok then
             error(affected, 0)
         end
@@ -418,7 +417,7 @@ function Items.lastWrite()
         return
     end
     for i = head, tail, CHUNK do
-        MySQL.query(LogItemSql.insert(table.move(buffer, i, math.min(tail, i + CHUNK - 1), 1, {}), true))
+        Config.DatabaseSend(LogItemSql.insert(table.move(buffer, i, math.min(tail, i + CHUNK - 1), 1, {}), true))
     end
 end
 

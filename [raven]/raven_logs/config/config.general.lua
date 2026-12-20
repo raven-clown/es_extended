@@ -1,5 +1,9 @@
 Config = Config or {}
 
+--@ Framework used for the character name and identifier, weapon names and anti-cheat flags
+--@ 'raven_core' | 'esx'. Default | 'raven_core' @string
+Config.Framework = "raven_core"
+
 --@ Server name in the embed footer and on the log page
 Config.ServerName = "raven"
 

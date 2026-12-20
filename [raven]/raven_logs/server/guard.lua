@@ -24,13 +24,8 @@ AddEventHandler("onResourceStart", function(name)
 end)
 
 local function flag(src, reason, detail)
-    if GetResourceState("raven_core") == "started" then
-        local ok = pcall(function()
-            exports.raven_core:flag(src, reason, detail)
-        end)
-        if ok then
-            return
-        end
+    if Config.FrameworkFlag(src, reason, detail) then
+        return
     end
     Logs.write({ category = "anticheat", event = reason, title = reason, message = detail, actor = src, coalesce = 300 })
 end
@@ -144,7 +139,7 @@ CreateThread(function()
     end
 end)
 
-AddEventHandler("esx:playerLoaded", function(playerId)
+AddEventHandler(Config.EventRoute.playerLoaded, function(playerId)
     if type(source) == "number" and source > 0 then
         return
     end
@@ -167,7 +162,7 @@ end)
 
 AddEventHandler("playerJoining", function()
     local src = source
-    if not People.esx() then
+    if not Config.FrameworkStarted() then
         SetTimeout(120000, function()
             if GetPlayerName(src) and not states[src] then
                 start(src)

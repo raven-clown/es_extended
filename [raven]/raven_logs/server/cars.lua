@@ -24,7 +24,7 @@ Journal.kind("vehicle", {
 
 function Cars.write(rows)
     for _, w in ipairs(LogCarSql.writes(rows)) do
-        local ok, err = LogDb.bounded(MySQL.query.await, w[1], w[2])
+        local ok, err = LogDb.bounded(Config.DatabaseQuery, w[1], w[2])
         if not ok then
             return false, err
         end
@@ -141,7 +141,7 @@ local function names(list)
     if #ids == 0 then
         return out
     end
-    local rows = MySQL.query.await("SELECT `identifier`, `char_name` FROM `raven_logs_chars` WHERE `identifier` IN (?)", { ids }) or {}
+    local rows = Config.DatabaseCharNames(ids) or {}
     for _, r in ipairs(rows) do
         out[r.identifier] = r.char_name
     end
@@ -179,7 +179,7 @@ function Cars.search(f)
         return {}
     end
     local sql, params = LogCarSql.find(lookup(f), LogId.floor)
-    local hits = MySQL.query.await(sql, params) or {}
+    local hits = Config.DatabaseQuery(sql, params) or {}
     if #hits == 0 then
         return { vehicles = {}, names = {} }
     end
@@ -187,7 +187,7 @@ function Cars.search(f)
     for i = 1, #hits do
         vids[i] = hits[i].vid
     end
-    local rows = LogCarSql.fold(entries(MySQL.query.await(LogCarSql.history(vids))))
+    local rows = LogCarSql.fold(entries(Config.DatabaseQuery(LogCarSql.history(vids))))
     local byVid = {}
     for _, e in ipairs(rows) do
         local list = byVid[e.vid]
@@ -214,12 +214,12 @@ function Cars.detail(vid)
     if not vid or not Store.ready() then
         return nil
     end
-    local list = LogCarSql.fold(entries(MySQL.query.await(LogCarSql.history({ vid }))))
+    local list = LogCarSql.fold(entries(Config.DatabaseQuery(LogCarSql.history({ vid }))))
     if #list == 0 then
         return nil
     end
     local summary = summarize(vid, list)
-    local moves = entries(MySQL.query.await(LogCarSql.moves(vid, MOVES_SHOWN)))
+    local moves = entries(Config.DatabaseQuery(LogCarSql.moves(vid, MOVES_SHOWN)))
     table.sort(moves, function(a, b) return a.id < b.id end)
     summary.moves = #moves
     summary.movesCut = #moves >= MOVES_SHOWN
@@ -228,14 +228,14 @@ function Cars.detail(vid)
         summary.lastMove = { action = lastMove.action, time = lastMove.time, detail = lastMove.detail }
     end
     local shared = {}
-    local rows = MySQL.query.await(LogCarSql.platesShared(summary.plates, vid)) or {}
+    local rows = Config.DatabaseQuery(LogCarSql.platesShared(summary.plates, vid)) or {}
     for _, r in ipairs(rows) do
         shared[#shared + 1] = { plate = r.plate, vid = r.vid, first = LogId.time(r.first), last = LogId.time(r.last) }
     end
     local payments = {}
     local sql, params = LogCarSql.payments(list, LogId.floor, LogId.time)
     if sql then
-        for _, r in ipairs(MySQL.query.await(sql, params) or {}) do
+        for _, r in ipairs(Config.DatabaseQuery(sql, params) or {}) do
             payments[#payments + 1] = {
                 id = tostring(r.id), time = LogId.time(r.id), identifier = r.identifier, char = r.char_name,
                 name = r.name, delta = r.delta, resource = r.resource, move = r.move, peer = r.peer,
@@ -246,9 +246,9 @@ function Cars.detail(vid)
     return { summary = summary, events = list, moves = moves, shared = shared, payments = payments, names = names(everyone) }
 end
 
-local function purge(sql, params)
+local function purge(statement, ...)
     while true do
-        local ok, changed = LogDb.bounded(MySQL.update.await, sql, params)
+        local ok, changed = LogDb.bounded(statement, ...)
         if not ok then
             error(changed, 0)
         end
@@ -262,14 +262,14 @@ end
 function Cars.purge()
     local days = tonumber(cfg.KeepDays) or 0
     if days > 0 then
-        purge("DELETE FROM `raven_logs_vehicles` WHERE `id` < ? LIMIT 5000", { LogId.floor(os.time() - days * 86400) })
+        purge(Config.DatabaseDeleteVehicles, LogId.floor(os.time() - days * 86400))
     end
     local moveDays = tonumber(cfg.MoveKeepDays) or 30
     if days > 0 and (moveDays <= 0 or moveDays > days) then
         moveDays = days
     end
     if moveDays > 0 then
-        purge(LogCarSql.purgeMoves(LogId.floor(os.time() - moveDays * 86400)))
+        purge(Config.DatabaseUpdate, LogCarSql.purgeMoves(LogId.floor(os.time() - moveDays * 86400)))
     end
 end
 
@@ -279,7 +279,7 @@ function Cars.lastWrite()
     end
     for i = head, tail, CHUNK do
         for _, w in ipairs(LogCarSql.writes(table.move(buffer, i, math.min(tail, i + CHUNK - 1), 1, {}))) do
-            MySQL.query(w[1], w[2])
+            Config.DatabaseSend(w[1], w[2])
         end
     end
 end

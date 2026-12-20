@@ -1,4 +1,4 @@
-local Fold = load_module("raven_logs/server/lib/fold.lua")
+local Fold = load_module("raven_logs/shared/domain/fold.lua")
 
 test("first_hit_passes_then_folds_inside_window", function()
     local s = Fold.new()

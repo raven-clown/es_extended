@@ -52,7 +52,7 @@ exports = {
     },
 }
 
-load_module("raven_logs/server/lib/image.lua")
+load_module("raven_logs/shared/domain/image.lua")
 load_module("raven_logs/server/media.lua")
 
 local URI = "data:image/webp;base64,QUJD"
