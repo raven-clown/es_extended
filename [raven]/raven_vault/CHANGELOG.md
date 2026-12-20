@@ -2,6 +2,17 @@
 
 All notable changes to raven_vault. Versions follow [semantic versioning](https://semver.org).
 
+## [2.6.0] - 2026-12-20
+
+### Fixed
+- The admin command to open a player's personal vault always answered that you have no access. An admin can take anything out of it and can only put in what that vault's lists allow
+- The count on an open personal vault now updates when another script changes its contents
+- With two people looking at one vault, a move no longer changes the other one's header
+
+### Changed
+- Every framework and inventory call moved into `config`: `config.events.lua` and `config/functions/config.framework.*.lua`, `config.inventory.client.lua`. Copy these new files together with the code; your own config files need no change
+- Vault rules moved to `shared/domain/vault.lua`, with tests for them and for the server and client behaviour
+
 ## [2.5.0] - 2026-12-20
 
 ### Changed

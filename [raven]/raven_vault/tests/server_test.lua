@@ -1,0 +1,323 @@
+local V = {}
+V.__index = V
+V.__sub = function(a, b)
+    return setmetatable({ x = a.x - b.x, y = a.y - b.y, z = a.z - b.z }, V)
+end
+V.__len = function(a)
+    return math.sqrt(a.x * a.x + a.y * a.y + a.z * a.z)
+end
+
+function vector3(x, y, z)
+    return setmetatable({ x = x, y = y, z = z }, V)
+end
+
+local world
+
+function GetGameTimer() return world.time end
+function GetCurrentResourceName() return "raven_vault" end
+function GetInvokingResource() return "raven_admin" end
+function CreateThread() end
+function Wait() end
+function AddEventHandler(name, fn) world.handlers[name] = fn end
+function RegisterNetEvent(name, fn) world.handlers[name] = fn or world.handlers[name] end
+function TriggerEvent() end
+function TriggerClientEvent(name, target, ...) world.sent[#world.sent + 1] = { name, target, ... } end
+function GetPlayerPed(id) return world.players[id] and id + 100 or 0 end
+function GetEntityCoords(ped) return world.coords[ped - 100] end
+function GetPlayerRoutingBucket(id) return world.bucket[id] or 0 end
+
+promise = { new = function() local p = {} function p:resolve(v) self.value = v end return p end }
+Citizen = { Await = function(p) return p.value end }
+json = {
+    encode = function() return "{}" end,
+    decode = function() return {} end,
+}
+
+MySQL = {
+    ready = function(cb) cb() end,
+    query = { await = function() return {} end },
+    single = { await = function() return nil end },
+    update = { await = function() return 1 end },
+}
+
+local ARMORY = { 451.83, -973.23, 30.69 }
+local HOME = { -1082.07, -247.79, 37.76 }
+
+local function player(id, identifier)
+    local p = { source = id, identifier = identifier, job = { name = "unemployed", grade = 0 }, items = { bread = 5 }, admin = false }
+    p.isAdmin = function() return p.admin end
+    p.getName = function() return "Player" .. id end
+    p.getInventoryItem = function(name) return { name = name, count = p.items[name] or 0 } end
+    p.canCarryItem = function() return true end
+    p.addInventoryItem = function(name, n) p.items[name] = (p.items[name] or 0) + n return true end
+    p.removeInventoryItem = function(name, n) p.items[name] = (p.items[name] or 0) - n return true end
+    p.money = {}
+    p.getAccount = function(name) return { money = p.money[name] or 0 } end
+    p.addAccountMoney = function(name, n) p.money[name] = (p.money[name] or 0) + n return true end
+    p.removeAccountMoney = function(name, n) p.money[name] = (p.money[name] or 0) - n return true end
+    p.flushInventory = function() end
+    return p
+end
+
+local ESX = {
+    Items = { bread = { name = "bread", label = "Bread", weight = 1 }, key = { name = "key", label = "Vault key", weight = 0 } },
+    GetConfig = function() return {} end,
+    GetItems = function() return {} end,
+    GetWeaponLabel = function(name) return name end,
+    DiscordLog = function(_, title, _, message) world.logs[#world.logs + 1] = { title, message } end,
+    GetPlayerFromId = function(id) return world.players[id] end,
+    RegisterCommand = function(name, group, fn) world.command = { name, group, fn } end,
+}
+
+exports = setmetatable({
+    raven_core = {
+        getSharedObject = function() return ESX end,
+        ledgerHolder = function() end,
+        ledgerContext = function() end,
+        itemAllowed = function() return true end,
+    },
+    raven_inventory = { isLocked = function() return false end },
+}, { __call = function(_, name, fn) world.api[name] = fn end })
+
+local function scripts(manifest, block)
+    local list = {}
+    for path in manifest:match(block .. "%s*(%b{})"):gmatch('"([^"]+)"') do
+        list[#list + 1] = path
+    end
+    return list
+end
+
+local function run(manifest, block)
+    for _, path in ipairs(scripts(manifest, block)) do
+        if path ~= "@oxmysql/lib/MySQL.lua" then
+            load_module(path:sub(1, 1) == "@" and path:sub(2) or "raven_vault/" .. path)
+        end
+    end
+end
+
+local function load(tweak)
+    world = {
+        time = 100000, handlers = {}, sent = {}, logs = {}, api = {}, bucket = {},
+        players = { [1] = player(1, "char:one"), [2] = player(2, "char:two") },
+        coords = { [1] = vector3(table.unpack(HOME)), [2] = vector3(table.unpack(HOME)) },
+    }
+    Config, RavenStorage, RavenStorageRules, RavenStorageAdapter = nil, nil, nil, nil
+    local manifest = __read("raven_vault/fxmanifest.lua")
+    run(manifest, "shared_scripts")
+    if tweak then
+        tweak()
+    end
+    run(manifest, "server_scripts")
+end
+
+local function fire(id, name, ...)
+    source = id
+    world.time = world.time + 2000
+    world.handlers[name](...)
+end
+
+local function last(name)
+    for i = #world.sent, 1, -1 do
+        if world.sent[i][1] == name then
+            return world.sent[i]
+        end
+    end
+end
+
+local function notices()
+    local out = {}
+    for _, s in ipairs(world.sent) do
+        if s[1] == "esx:showNotification" then
+            out[#out + 1] = s[3]
+        end
+    end
+    return out
+end
+
+local function police(id, grade)
+    world.players[id].job = { name = "police", grade = grade }
+    world.coords[id] = vector3(table.unpack(ARMORY))
+end
+
+test("a_personal_vault_opens_at_its_place_and_moves_items", function()
+    load()
+    fire(1, "raven_vault:open", "personal", 1)
+    eq({ last("raven_vault:opened")[2], last("raven_vault:opened")[3] }, { 1, "player:char:one" })
+    fire(1, "raven_vault:action", "put", "items", "bread", 3)
+    eq(world.players[1].items.bread, 2)
+    eq(last("raven_vault:update")[3], "player:char:one")
+    fire(1, "raven_vault:action", "take", "items", "bread", 1)
+    eq(world.players[1].items.bread, 3)
+    eq(world.logs[#world.logs], { "Vault take", "Player1 [1] took bread x1 from player:char:one" })
+end)
+
+test("standing_somewhere_else_is_refused", function()
+    load()
+    world.coords[1] = vector3(0.0, 0.0, 0.0)
+    fire(1, "raven_vault:open", "personal", 1)
+    eq(last("raven_vault:opened"), nil)
+    eq(notices(), { Config.Locale.too_far })
+end)
+
+test("a_job_vault_needs_the_job_and_a_grade_to_take", function()
+    load()
+    world.coords[1] = vector3(table.unpack(ARMORY))
+    fire(1, "raven_vault:open", "police", 1)
+    eq(notices(), { Config.Locale.no_access })
+    police(1, 0)
+    fire(1, "raven_vault:open", "police", 1)
+    eq(last("raven_vault:opened")[3], "society:police")
+    fire(1, "raven_vault:action", "put", "items", "bread", 2)
+    fire(1, "raven_vault:action", "take", "items", "bread", 1)
+    eq(world.players[1].items.bread, 3)
+    eq(notices()[#notices()], Config.Locale.not_allowed)
+    police(2, 2)
+    fire(2, "raven_vault:open", "police", 1)
+    fire(2, "raven_vault:action", "take", "items", "bread", 1)
+    eq(world.players[2].items.bread, 6)
+end)
+
+test("a_vault_may_ask_for_an_item_and_a_routing_bucket", function()
+    load(function()
+        Config.Vaults.personal.item = "key"
+        Config.Vaults.personal.bucket = 4
+    end)
+    world.bucket[1] = 4
+    fire(1, "raven_vault:open", "personal", 1)
+    eq(notices(), { Config.Locale.need_item:format("Vault key") })
+    world.players[1].items.key = 1
+    world.bucket[1] = 0
+    fire(1, "raven_vault:open", "personal", 1)
+    eq(notices()[#notices()], Config.Locale.too_far)
+    world.bucket[1] = 4
+    fire(1, "raven_vault:open", "personal", 1)
+    eq(last("raven_vault:opened")[2], 1)
+end)
+
+test("losing_the_job_or_dying_closes_it", function()
+    load()
+    police(1, 0)
+    fire(1, "raven_vault:open", "police", 1)
+    world.players[1].job = { name = "unemployed", grade = 0 }
+    fire(1, "esx:setJob", 1)
+    eq(last("raven_vault:closed"), { "raven_vault:closed", 1, Config.Locale.no_access })
+    police(1, 0)
+    fire(1, "raven_vault:open", "police", 1)
+    world.sent = {}
+    fire(1, "esx:onPlayerDeath")
+    eq(last("raven_vault:closed")[2], 1)
+end)
+
+test("walking_away_closes_on_the_next_move", function()
+    load()
+    fire(1, "raven_vault:open", "personal", 1)
+    world.coords[1] = vector3(0.0, 0.0, 0.0)
+    fire(1, "raven_vault:action", "put", "items", "bread", 1)
+    eq(last("raven_vault:closed"), { "raven_vault:closed", 1, Config.Locale.too_far })
+    eq(world.players[1].items.bread, 5)
+end)
+
+test("the_hook_can_refuse", function()
+    load()
+    Config.Hooks.CanOpen = function(_, key, id)
+        eq({ key, id }, { "personal", "player:char:one" })
+        return false
+    end
+    fire(1, "raven_vault:open", "personal", 1)
+    eq(last("raven_vault:opened"), nil)
+    eq(notices(), { Config.Locale.no_access })
+end)
+
+test("a_script_opens_a_vault_from_anywhere", function()
+    load()
+    world.coords[1] = vector3(0.0, 0.0, 0.0)
+    eq(world.api.openVault(1, "personal"), true)
+    eq(world.api.openVault(1, "nothing"), false)
+    eq(world.api.getStorageId(1, "police"), "society:police")
+    eq(world.api.getStorageId(1), "player:char:one")
+    eq(world.api.personalId("char:x"), "player:char:x")
+    eq(world.api.personalIds("char:x"), { "player:char:x" })
+end)
+
+test("contents_are_read_and_changed_by_exports", function()
+    load()
+    local id = "player:char:one"
+    eq(world.api.fits(id, "items", "bread", 500), true)
+    eq(world.api.fits(id, "items", "bread", 501), false)
+    eq(world.api.addItem(id, "items", "bread", 4), true)
+    eq(world.api.removeItem(id, "items", "bread", 9), false)
+    eq(world.api.removeItem(id, "items", "bread", 1), true)
+    eq(world.api.moveVault(id, "player:char:new"), 1)
+    eq(world.api.wipeVault("player:char:new"), true)
+end)
+
+test("an_admin_looks_into_another_players_vault", function()
+    load()
+    eq({ world.command[1], world.command[2] }, { "vaultinspect", "admin" })
+    world.players[1].admin = true
+    world.coords[1] = vector3(0.0, 0.0, 0.0)
+    world.command[3](world.players[1], { playerId = world.players[2] })
+    local opened = last("raven_vault:opened")
+    eq({ opened[2], opened[3], opened[6] }, { 1, "player:char:two", "Personal vault - Player2  0 / 500" })
+    eq(world.logs[#world.logs], { "Vault inspect", "Player1 [1] opened the personal vault of Player2 [2]" })
+    world.command[3](world.players[1], { playerId = world.players[2], vault = "police" })
+    eq(notices(), { Config.Locale.no_access })
+    world.command[3](false, {})
+    world.players[1].admin = false
+    fire(1, "raven_vault:action", "put", "items", "bread", 1)
+    eq(last("raven_vault:closed")[3], Config.Locale.no_access)
+end)
+
+local function inspect()
+    world.players[1].admin = true
+    world.command[3](world.players[1], { playerId = world.players[2] })
+end
+
+test("an_admin_puts_only_what_the_vault_takes_and_takes_out_anything", function()
+    load(function()
+        Config.Vaults.personal.rules.items = { type = "blacklist", list = { "bread" } }
+    end)
+    eq(world.api.addItem("player:char:two", "items", "bread", 2), true)
+    inspect()
+    fire(1, "raven_vault:action", "put", "accounts", "money", 100)
+    fire(1, "raven_vault:action", "put", "items", "bread", 1)
+    eq(notices(), { Config.Locale.not_allowed, Config.Locale.not_allowed })
+    eq(world.players[1].items.bread, 5)
+    fire(1, "raven_vault:action", "take", "items", "bread", 2)
+    eq(world.players[1].items.bread, 7)
+end)
+
+test("each_viewer_keeps_their_own_header_and_gets_the_new_count", function()
+    load()
+    inspect()
+    eq(last("raven_vault:opened")[9], "Personal vault - Player2")
+    fire(2, "raven_vault:open", "personal", 1)
+    eq(last("raven_vault:opened")[9], "Personal vault")
+    world.sent = {}
+    fire(2, "raven_vault:action", "put", "items", "bread", 3)
+    local headers = {}
+    for _, s in ipairs(world.sent) do
+        if s[1] == "raven_vault:update" then
+            headers[s[2]] = s[5]
+        end
+    end
+    eq(headers, { "3 / 500", "3 / 500" })
+end)
+
+test("an_admin_takes_out_an_account_only_this_vault_has", function()
+    load(function()
+        Config.Vaults.personal.rules.accounts = { type = "whitelist", list = { "black_money", "bank" } }
+    end)
+    eq(world.api.addItem("player:char:two", "accounts", "bank", 100), true)
+    inspect()
+    fire(1, "raven_vault:action", "take", "accounts", "bank", 100)
+    eq(notices(), {})
+    eq(world.players[1].money.bank, 100)
+end)
+
+test("a_change_made_by_a_script_updates_the_count_on_an_open_personal_vault", function()
+    load()
+    fire(1, "raven_vault:open", "personal", 1)
+    eq(world.api.addItem("player:char:one", "items", "bread", 5), true)
+    eq(last("raven_vault:update")[5], "5 / 500")
+end)
