@@ -1,5 +1,5 @@
 local events, registered, sent, bags, locks, gone = {}, {}, {}, {}, {}, {}
-local timer = 0
+local timer, firstOwner = 0, 1
 
 local vector = {}
 vector.__sub = function()
@@ -43,6 +43,10 @@ end
 
 function NetworkGetEntityFromNetworkId(id)
     return id
+end
+
+function NetworkGetFirstEntityOwner()
+    return firstOwner
 end
 
 function DoesEntityExist(e)
@@ -142,6 +146,14 @@ local function press(as)
     source = 1
     events["raven_keys:toggle"]({ 11 })
 end
+
+test("a_copied_plate_on_another_players_vehicle_stays_shut", function()
+    firstOwner = 9
+    press("a")
+    eq(locks[11], nil)
+    eq(sent, { { "esx:showNotification", Config.Locale.not_issued, "error" } })
+    firstOwner = 1
+end)
 
 test("the_owner_locks_their_vehicle", function()
     press("a")

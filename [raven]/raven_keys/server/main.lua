@@ -26,7 +26,7 @@ local function allowed(src, identifier, entity, plate, now)
     end
     local role, why = Rights.role(Garage.key(identifier, plate), now)
     if role then
-        if Garage.fits(entity, plate) then
+        if Garage.fits(entity, plate, src) then
             return true
         end
         why = "not_issued"

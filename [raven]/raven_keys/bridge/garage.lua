@@ -23,11 +23,11 @@ providers.raven_garage = {
 local rows = {}
 local bound = {}
 
-local function row(plate)
+local function row(plate, fresh)
     local t = GetGameTimer()
     local hit = rows[plate]
-    if hit and t < hit.stale then
-        return hit
+    if not fresh and hit and t < hit.stale then
+        return hit, true
     end
     local found = Config.DatabaseVehicle(plate)
     hit = { stale = t + (tonumber(Config.Extensions.garageCache) or 30) * 1000 }
@@ -41,7 +41,12 @@ local function row(plate)
         hit.model = model
     end
     rows[plate] = hit
-    return hit
+    return hit, false
+end
+
+local function spawnedFor(entity, playerId)
+    local first = NetworkGetFirstEntityOwner(entity)
+    return first == playerId or first <= 0 or first == 65535
 end
 
 local function holds(entity, plate)
@@ -50,17 +55,24 @@ end
 
 providers.owned_vehicles = {
     key = function(identifier, plate)
-        if row(plate).owner ~= identifier then
+        local found, cached = row(plate)
+        if cached and found.owner == identifier then
+            found = row(plate, true)
+        end
+        if found.owner ~= identifier then
             return nil
         end
         return { role = "owner", owner = identifier }
     end,
-    fits = function(entity, plate)
+    fits = function(entity, plate, playerId)
         if not Rights.sameModel(row(plate).model, GetEntityModel(entity)) then
             return false
         end
-        local other = bound[plate]
-        if other and other ~= entity and holds(other, plate) then
+        local known = bound[plate]
+        if known and holds(known, plate) then
+            return known == entity
+        end
+        if not spawnedFor(entity, playerId) then
             return false
         end
         bound[plate] = entity

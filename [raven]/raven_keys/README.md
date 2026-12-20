@@ -48,13 +48,15 @@ Vehicle locks. Press U near your vehicle to lock or unlock it. It replaces the o
 
 ## Other garage scripts
 
-Set `Config.Extensions.garage = "owned_vehicles"` to take owners from the `owned_vehicles` table, for example with nc_garage. There are no renter keys in this mode. A row is kept for `Config.Extensions.garageCache` seconds, so a sold or given vehicle changes hands after at most that long.
+Set `Config.Extensions.garage = "owned_vehicles"` to take owners from the `owned_vehicles` table, for example with nc_garage. There are no renter keys in this mode. The row is read again before a key is given, so a sold vehicle stops opening for the old owner at once. A new owner may wait up to `Config.Extensions.garageCache` seconds. `hasKey` can query the database in this mode, so call it from a thread or an event handler.
 
-The server cannot see which vehicle the other garage spawned. It checks the owner and that the model matches the saved one, and it keeps to one vehicle per plate. A copy with the same model and plate is only refused while the first vehicle it saw for that plate still exists.
+The server cannot see which vehicle the other garage spawned. It opens a vehicle only when the model matches the saved one and the vehicle was spawned by the owner's own game or by the server, and it keeps to one vehicle per plate. If the owner reconnects, or gets a vehicle that is already out, before the key was ever used on it, it has to go back into the garage once. A copy that the server spawned with the same model and plate is only refused while the first vehicle it saw for that plate still exists.
 
 ## ESX Legacy
 
-Set `Config.Framework = "esx"` and change `raven_core` under `dependencies` in `fxmanifest.lua` to `es_extended`.
+1. Set `Config.Framework = "esx"`.
+2. Set `Config.Extensions.garage = "owned_vehicles"`. raven_garage needs raven_core.
+3. Change `raven_core` under `dependencies` in `fxmanifest.lua` to `es_extended`.
 
 ## Exports
 

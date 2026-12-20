@@ -5,7 +5,7 @@ All notable changes to raven_keys. Versions follow [semantic versioning](https:/
 ## [1.3.0] - 2026-12-20
 
 ### Added
-- `Config.Extensions.garage`: `owned_vehicles` takes owners from the `owned_vehicles` table, so the key works with another garage script
+- `Config.Extensions.garage`: `owned_vehicles` takes owners from the `owned_vehicles` table, so the key works with another garage script. In this mode a key opens only a vehicle of the saved model that the owner's game or the server spawned, and the owner is read again before the key is given
 - `Config.Framework`: `esx` runs on ESX Legacy
 
 ### Changed

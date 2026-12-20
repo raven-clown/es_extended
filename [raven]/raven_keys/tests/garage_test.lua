@@ -1,4 +1,4 @@
-local timer, queries, plates, models = 0, {}, {}, {}
+local timer, queries, plates, models, first = 0, {}, {}, {}, {}
 local rows = {}
 
 function GetGameTimer()
@@ -11,6 +11,10 @@ end
 
 function GetHashKey(name)
     return name == "adder" and -1216765807 or 0
+end
+
+function NetworkGetFirstEntityOwner(e)
+    return first[e] or 1
 end
 
 function DoesEntityExist(e)
@@ -41,7 +45,7 @@ json = {
 load_module("raven_keys/shared/domain/rights.lua")
 
 local function garage(name)
-    timer, queries, plates, models, rows = 0, {}, {}, {}, {}
+    timer, queries, plates, models, rows, first = 0, {}, {}, {}, {}, {}
     Config = { Extensions = { garage = name, garageCache = 30 } }
     function Config.DatabaseVehicle(plate)
         queries[#queries + 1] = plate
@@ -68,8 +72,8 @@ test("raven_garage_is_asked_through_its_exports", function()
     }
     garage("raven_garage")
     eq(Garage.key("a", "AB1"), { role = "owner", owner = "a", plate = "AB1" })
-    eq(Garage.fits(5, "AB1"), true)
-    eq(Garage.fits(6, "AB1"), false)
+    eq(Garage.fits(5, "AB1", 1), true)
+    eq(Garage.fits(6, "AB1", 1), false)
     eq(queries, {})
 end)
 
@@ -96,8 +100,8 @@ test("owned_vehicles_refuses_another_model_with_the_same_plate", function()
     rows.AB1 = { owner = "a", vehicle = "adder" }
     plates[1], models[1] = "AB1", 42
     plates[2], models[2] = "AB1", -1216765807
-    eq(Garage.fits(1, "AB1"), false)
-    eq(Garage.fits(2, "AB1"), true)
+    eq(Garage.fits(1, "AB1", 1), false)
+    eq(Garage.fits(2, "AB1", 1), true)
 end)
 
 test("owned_vehicles_keeps_to_one_vehicle_per_plate", function()
@@ -105,27 +109,60 @@ test("owned_vehicles_keeps_to_one_vehicle_per_plate", function()
     rows.AB1 = { owner = "a", vehicle = "7" }
     plates[1], models[1] = "AB1", 7
     plates[2], models[2] = "AB1", 7
-    eq(Garage.fits(1, "AB1"), true)
-    eq(Garage.fits(2, "AB1"), false)
+    eq(Garage.fits(1, "AB1", 1), true)
+    eq(Garage.fits(2, "AB1", 1), false)
     plates[1] = nil
-    eq(Garage.fits(2, "AB1"), true)
+    eq(Garage.fits(2, "AB1", 1), true)
 end)
 
 test("a_row_without_a_readable_model_fits_nothing", function()
     garage("owned_vehicles")
     rows.AB1 = { owner = "a", vehicle = "not json" }
     plates[1], models[1] = "AB1", 7
-    eq(Garage.fits(1, "AB1"), false)
+    eq(Garage.fits(1, "AB1", 1), false)
 end)
 
-test("sweep_drops_stale_rows_and_gone_vehicles", function()
+test("a_cached_owner_is_read_again_before_getting_a_key", function()
     garage("owned_vehicles")
     rows.AB1 = { owner = "a", vehicle = "7" }
-    plates[1], models[1] = "AB1", 7
-    Garage.fits(1, "AB1")
-    timer = 30001
+    eq(Garage.key("a", "AB1"), { role = "owner", owner = "a" })
+    rows.AB1 = { owner = "b", vehicle = "7" }
+    eq(Garage.key("a", "AB1"), nil)
+    eq(#queries, 2)
+    eq(Garage.key("b", "AB1"), { role = "owner", owner = "b" })
+end)
+
+test("a_vehicle_another_player_spawned_is_refused", function()
+    garage("owned_vehicles")
+    rows.AB1 = { owner = "a", vehicle = "7" }
+    plates[1], models[1], first[1] = "AB1", 7, 9
+    eq(Garage.fits(1, "AB1", 1), false)
+end)
+
+test("vehicles_the_server_spawned_are_accepted", function()
+    for _, server in ipairs({ -1, 0, 65535 }) do
+        garage("owned_vehicles")
+        rows.AB1 = { owner = "a", vehicle = "7" }
+        plates[1], models[1], first[1] = "AB1", 7, server
+        eq(Garage.fits(1, "AB1", 4), true)
+    end
+end)
+
+test("a_known_vehicle_stays_open_after_the_owner_reconnects", function()
+    garage("owned_vehicles")
+    rows.AB1 = { owner = "a", vehicle = "7" }
+    plates[1], models[1], first[1] = "AB1", 7, 1
+    eq(Garage.fits(1, "AB1", 1), true)
+    eq(Garage.fits(1, "AB1", 5), true)
+end)
+
+test("sweep_forgets_a_vehicle_that_is_gone", function()
+    garage("owned_vehicles")
+    rows.AB1 = { owner = "a", vehicle = "7" }
+    plates[1], models[1], first[1] = "AB1", 7, 1
+    eq(Garage.fits(1, "AB1", 1), true)
     plates[1] = nil
     Garage.sweep()
-    Garage.key("a", "AB1")
-    eq(#queries, 2)
+    plates[1], first[1] = "AB1", 9
+    eq(Garage.fits(1, "AB1", 1), false)
 end)
