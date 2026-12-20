@@ -5,7 +5,8 @@ All notable changes to raven_vault. Versions follow [semantic versioning](https:
 ## [2.6.0] - 2026-12-20
 
 ### Fixed
-- The admin command to open a player's personal vault always answered that you have no access. An admin can take anything out of it and can put in only what that vault accepts, so nothing gets stuck in it
+- The admin command to open a player's personal vault always answered that you have no access. An admin can take anything out of it and can only put in what that vault's lists allow
+- The count on an open personal vault now updates when another script changes its contents
 - With two people looking at one vault, a move no longer changes the other one's header
 
 ### Changed

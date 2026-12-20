@@ -15,7 +15,7 @@ local configs = {}
 local OPEN_RULES = RavenStorage.rules({
     items = { type = "blacklist", list = {} },
     weapons = { type = "blacklist", list = {} },
-    accounts = { type = "whitelist", list = { "money", "black_money" } },
+    accounts = { type = "blacklist", list = {} },
 })
 OPEN_RULES.admin = true
 
@@ -259,12 +259,14 @@ if Config.AdminCommand and Config.AdminCommand ~= "" then
 end
 
 local function rebroadcast(id)
-    for _, v in pairs(vaults) do
-        if v.cfg.shared and Rules.storageId(v.cfg, v.key) == id then
-            return store:broadcast(id, store:capacityText(id, v.rules))
+    local count
+    for _, s in pairs(sessions) do
+        if s.id == id then
+            count = store:capacityText(id, vaults[s.key].rules)
+            break
         end
     end
-    store:broadcast(id, nil)
+    store:broadcast(id, count)
 end
 
 exports("openVault", function(playerId, key)

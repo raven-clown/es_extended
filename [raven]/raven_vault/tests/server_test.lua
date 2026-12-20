@@ -51,7 +51,10 @@ local function player(id, identifier)
     p.canCarryItem = function() return true end
     p.addInventoryItem = function(name, n) p.items[name] = (p.items[name] or 0) + n return true end
     p.removeInventoryItem = function(name, n) p.items[name] = (p.items[name] or 0) - n return true end
-    p.getAccount = function() return { money = 0 } end
+    p.money = {}
+    p.getAccount = function(name) return { money = p.money[name] or 0 } end
+    p.addAccountMoney = function(name, n) p.money[name] = (p.money[name] or 0) + n return true end
+    p.removeAccountMoney = function(name, n) p.money[name] = (p.money[name] or 0) - n return true end
     p.flushInventory = function() end
     return p
 end
@@ -299,4 +302,22 @@ test("each_viewer_keeps_their_own_header_and_gets_the_new_count", function()
         end
     end
     eq(headers, { "3 / 500", "3 / 500" })
+end)
+
+test("an_admin_takes_out_an_account_only_this_vault_has", function()
+    load(function()
+        Config.Vaults.personal.rules.accounts = { type = "whitelist", list = { "black_money", "bank" } }
+    end)
+    eq(world.api.addItem("player:char:two", "accounts", "bank", 100), true)
+    inspect()
+    fire(1, "raven_vault:action", "take", "accounts", "bank", 100)
+    eq(notices(), {})
+    eq(world.players[1].money.bank, 100)
+end)
+
+test("a_change_made_by_a_script_updates_the_count_on_an_open_personal_vault", function()
+    load()
+    fire(1, "raven_vault:open", "personal", 1)
+    eq(world.api.addItem("player:char:one", "items", "bread", 5), true)
+    eq(last("raven_vault:update")[5], "5 / 500")
 end)
