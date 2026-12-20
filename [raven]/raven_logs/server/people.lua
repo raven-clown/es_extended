@@ -55,12 +55,21 @@ local function base(src)
     return b
 end
 
+local function place(src)
+    local ped = GetPlayerPed(src)
+    if not ped or ped == 0 then
+        return nil
+    end
+    local c = GetEntityCoords(ped)
+    return { x = round(c.x), y = round(c.y), z = round(c.z), w = round(GetEntityHeading(ped)) }
+end
+
 local function left(src)
     local g = gone[src]
     if not g or GetGameTimer() > g.expires then
         return nil
     end
-    local snap = { src = src, name = g.name }
+    local snap = { src = src, name = g.name, coords = g.coords, bucket = g.bucket }
     for k, v in pairs(g.base) do
         snap[k] = v
     end
@@ -86,12 +95,8 @@ function People.snapshot(src)
         discord = b.discord,
         fivem = b.fivem,
         bucket = GetPlayerRoutingBucket(src),
+        coords = place(src),
     }
-    local ped = GetPlayerPed(src)
-    if ped and ped ~= 0 then
-        local c = GetEntityCoords(ped)
-        snap.coords = { x = round(c.x), y = round(c.y), z = round(c.z), w = round(GetEntityHeading(ped)) }
-    end
     return snap
 end
 
@@ -147,7 +152,10 @@ function People.resolve(value)
             return People.snapshot(src)
         end
         local out = clean(value)
-        if departed and out and (out.license or departed.license) == departed.license and (out.identifier or departed.identifier) == departed.identifier then
+        if departed then
+            out = out or {}
+        end
+        if departed and (out.license or departed.license) == departed.license and (out.identifier or departed.identifier) == departed.identifier then
             for k, v in pairs(departed) do
                 if out[k] == nil then
                     out[k] = v
@@ -238,7 +246,7 @@ function People.forget(src)
             gone[id] = nil
         end
     end
-    gone[src] = { base = b, name = GetPlayerName(src), expires = now + GONE_MS }
+    gone[src] = { base = b, name = GetPlayerName(src), coords = place(src), bucket = GetPlayerRoutingBucket(src), expires = now + GONE_MS }
     if b.license and byKey[b.license] == src then
         byKey[b.license] = nil
     end

@@ -401,11 +401,24 @@ function Items.purge()
     end
     local floor = LogId.floor(os.time() - days * 86400)
     while true do
-        local affected = MySQL.update.await("DELETE FROM `raven_logs_items` WHERE `id` < ? ORDER BY `id` LIMIT 5000", { floor }) or 0
-        if affected < 5000 then
+        local ok, affected = LogDb.bounded(MySQL.update.await, "DELETE FROM `raven_logs_items` WHERE `id` < ? ORDER BY `id` LIMIT 5000", { floor })
+        if not ok then
+            error(affected, 0)
+        end
+        if (affected or 0) < 5000 then
             return
         end
         Wait(250)
+    end
+end
+
+---With the journal off a stop would drop what is still in memory, so send it without waiting.
+function Items.lastWrite()
+    if Journal.enabled() then
+        return
+    end
+    for i = head, tail, CHUNK do
+        MySQL.query(LogItemSql.insert(table.move(buffer, i, math.min(tail, i + CHUNK - 1), 1, {}), true))
     end
 end
 

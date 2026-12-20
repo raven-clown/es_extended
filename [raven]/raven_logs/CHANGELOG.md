@@ -12,7 +12,8 @@ All notable changes to raven_logs. Versions follow [semantic versioning](https:/
 - The summary of a flood is capped, with the ten most frequent events
 - Logs written back from disk after a database outage are sent to Discord without waiting for a restart. `fallback.jsonl` is read back even with the journal off
 - A webhook that refuses its own settings (username, avatar, channel type) pauses with its logs kept, instead of marking every log refused. A request that gets no reply is given up after a minute
-- A player who has just left is still identified on a log, and a death right before a disconnect is logged
+- A player who has just left is still identified on a log, with where they left, and a death right before a disconnect is logged
+- With the journal off, item and vehicle records still in memory are sent when the resource stops
 - A webhook pasted with quotes or spaces works. One that is not an https link keeps its logs waiting and says so on start
 
 ### Added

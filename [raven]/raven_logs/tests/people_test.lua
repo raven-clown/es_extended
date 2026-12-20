@@ -99,3 +99,27 @@ test("a_table_from_the_caller_keeps_its_position_after_they_leave", function()
     eq(other.name, nil)
     clock = clock + 120000
 end)
+
+test("source_alone_still_names_someone_who_just_left", function()
+    People.snapshot(7)
+    People.forget(7)
+    local out = People.resolve({ source = 7 })
+    eq(out.name, "somchai")
+    eq(out.license, "license:abc")
+    eq(out.src, 7)
+    clock = clock + 120000
+end)
+
+test("where_they_left_is_kept", function()
+    local ped, coords, heading = GetPlayerPed, GetEntityCoords, GetEntityHeading
+    GetPlayerPed = function() return 1 end
+    GetEntityCoords = function() return { x = 10.5, y = 2, z = 3 } end
+    GetEntityHeading = function() return 90 end
+    People.snapshot(7)
+    People.forget(7)
+    local out = People.resolve(7)
+    eq(out.coords.x, 10.5)
+    eq(out.bucket, 0)
+    GetPlayerPed, GetEntityCoords, GetEntityHeading = ped, coords, heading
+    clock = clock + 120000
+end)

@@ -92,3 +92,17 @@ test("thai_names_are_cut_between_characters", function()
     local row = LogItemSql.row(item(string.rep("ก", 100)))
     eq(utf8.len(row[6]), 64)
 end)
+
+test("a_stop_without_the_journal_still_sends_item_records", function()
+    setup()
+    local sent = {}
+    setmetatable(MySQL.query, { __call = function(_, sql, params) sent[#sent + 1] = { sql, params } end })
+    Items.add({ item("bread"), item("water") })
+    Items.lastWrite()
+    eq(#sent, 0)
+    Journal.enabled = function() return false end
+    Items.lastWrite()
+    eq(#sent, 1)
+    eq(sent[1][1]:find("INSERT IGNORE", 1, true), 1)
+    eq(#sent[1][2], 2 * #LogItemSql.COLUMNS)
+end)

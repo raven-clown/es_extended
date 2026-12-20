@@ -248,8 +248,11 @@ end
 
 local function purge(sql, params)
     while true do
-        local changed = MySQL.update.await(sql, params) or 0
-        if changed < 5000 then
+        local ok, changed = LogDb.bounded(MySQL.update.await, sql, params)
+        if not ok then
+            error(changed, 0)
+        end
+        if (changed or 0) < 5000 then
             return
         end
         Wait(250)
@@ -267,6 +270,17 @@ function Cars.purge()
     end
     if moveDays > 0 then
         purge(LogCarSql.purgeMoves(LogId.floor(os.time() - moveDays * 86400)))
+    end
+end
+
+function Cars.lastWrite()
+    if Journal.enabled() then
+        return
+    end
+    for i = head, tail, CHUNK do
+        for _, w in ipairs(LogCarSql.writes(table.move(buffer, i, math.min(tail, i + CHUNK - 1), 1, {}))) do
+            MySQL.query(w[1], w[2])
+        end
     end
 end
 

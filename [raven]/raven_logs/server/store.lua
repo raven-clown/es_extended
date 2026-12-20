@@ -213,19 +213,21 @@ end
 local function spill(count)
     local path = GetResourcePath(RESOURCE) .. "/fallback.jsonl"
     local file
-    local lost = 0
+    local lost, written = 0, 0
     for i = head, head + count - 1 do
         local e = buffer[i]
         if not Journal.orphan(e) then
             file = file or (io and io.open and io.open(path, "a"))
-            if not (file and file:write(json.encode(record(e)), "\n")) then
+            if file and file:write(json.encode(record(e)), "\n") then
+                written = written + 1
+            else
                 lost = lost + 1
             end
         end
         buffer[i] = nil
     end
     if file and not file:close() then
-        lost = count
+        lost = lost + written
     end
     head = head + count
     if count > lost then
@@ -520,13 +522,23 @@ Store.mediaPath = mediaPath
 local function purgeWhere(where, params)
     local unsent = 0
     while true do
-        local rows = MySQL.query.await("SELECT `id`, `shot`, `clip`, `sent` FROM `raven_logs` WHERE " .. where .. " ORDER BY `id` LIMIT 2000", params) or {}
+        local ok, rows = LogDb.bounded(MySQL.query.await, "SELECT `id`, `shot`, `clip`, `sent` FROM `raven_logs` WHERE " .. where .. " ORDER BY `id` LIMIT 2000", params)
+        if not ok then
+            error(rows, 0)
+        end
+        rows = rows or {}
         if #rows == 0 then
             break
         end
         local ids = {}
         for i = 1, #rows do
             ids[i] = rows[i].id
+        end
+        local deleted, err = LogDb.bounded(MySQL.update.await, "DELETE FROM `raven_logs` WHERE `id` IN (?)", { ids })
+        if not deleted then
+            error(err, 0)
+        end
+        for i = 1, #rows do
             if rows[i].sent == 0 then
                 unsent = unsent + 1
             end
@@ -539,7 +551,6 @@ local function purgeWhere(where, params)
                 end
             end
         end
-        MySQL.update.await("DELETE FROM `raven_logs` WHERE `id` IN (?)", { ids })
         if #rows < 2000 then
             break
         end
