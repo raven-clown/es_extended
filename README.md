@@ -31,6 +31,10 @@ The optional raven resources live in [`[raven]`](%5Braven%5D). Put that folder n
 | [Security](SECURITY.md) | Reporting a vulnerability |
 | [tools](tools) | The load test and SQL benchmark used for the numbers, not part of the resource |
 
+## Contributing
+
+Found a bug? [Open an issue](https://github.com/raven-clown/es_extended/issues/new/choose) or send a pull request. [CONTRIBUTING.md](CONTRIBUTING.md) has the checks a change has to pass.
+
 ## Credits
 
 Based on ESX Legacy by the ESX Framework team. It folds in esx_skin, skinchanger, esx_status and esx_basicneeds, and runs on oxmysql. The full list with authors and licenses is in [CREDITS.md](%5Bcore%5D/raven_core/CREDITS.md).

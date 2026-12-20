@@ -1,0 +1,63 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lua:
+    name: Lua checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: tools/loadtest/package-lock.json
+      - run: npm ci --no-audit --no-fund
+        working-directory: tools/loadtest
+      - name: Unit tests
+        run: node tools/unit/run.js
+      - name: Compile check
+        if: ${{ !cancelled() }}
+        run: node tools/loadtest/compile_check.js
+      - name: Architecture check
+        if: ${{ !cancelled() }}
+        run: node tools/arch/check.js
+      - name: Architecture check self test
+        if: ${{ !cancelled() }}
+        run: node tools/arch/self_test.js
+
+  admin-ui:
+    name: Admin UI build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: '[[]raven]/raven_admin/web/package-lock.json'
+      - run: npm ci --no-audit --no-fund
+        working-directory: '[raven]/raven_admin/web'
+      - run: npm run build
+        working-directory: '[raven]/raven_admin/web'
+      - name: Built files match the sources
+        run: |
+          changed=$(git status --porcelain -- ':(literal)[raven]/raven_admin/html')
+          if [ -n "$changed" ]; then
+            echo "Run 'npm run build' in [raven]/raven_admin/web and commit the html folder."
+            echo "$changed"
+            exit 1
+          fi
