@@ -117,13 +117,29 @@ local function remember(src)
     return { name = name, license = GetPlayerIdentifierByType(src, "license") }
 end
 
+--@ Fields come as a list or by name, and raven_logs takes 25, so one place is kept for the time
 local function stamp(input)
-    local fields = {}
-    for i, field in ipairs(input.fields or {}) do
-        fields[i] = field
+    local given, out = type(input.fields) == "table" and input.fields or {}, {}
+    if #given > 0 then
+        for i = 1, #given do
+            if type(given[i]) == "table" and #out < 24 then
+                out[#out + 1] = given[i]
+            end
+        end
+    else
+        local keys = {}
+        for key in pairs(given) do
+            keys[#keys + 1] = key
+        end
+        table.sort(keys, function(a, b)
+            return tostring(a) < tostring(b)
+        end)
+        for i = 1, math.min(#keys, 24) do
+            out[i] = { name = tostring(keys[i]), value = given[keys[i]], inline = true }
+        end
     end
-    fields[#fields + 1] = { name = "Happened", value = os.date("!%Y-%m-%d %H:%M:%S UTC") }
-    input.fields = fields
+    out[#out + 1] = { name = "Happened", value = os.date("!%Y-%m-%d %H:%M:%S UTC") }
+    input.fields = out
 end
 
 function Forward.flush()

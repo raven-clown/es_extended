@@ -55,13 +55,21 @@ function Convert.setup(config)
     local shots = pictured(config)
     local avatar = link(discord.Avatar and discord.Avatar.URL)
     local routes, builtins = {}, {}
-    local names = {}
+    local names, empty = {}, {}
     for name, value in pairs(discord.Webhooks or {}) do
-        if type(name) == "string" and link(value) then
-            names[#names + 1] = name
+        if type(name) == "string" then
+            if link(value) then
+                names[#names + 1] = name
+            elseif type(value) == "string" and value:match("^%s*$") then
+                empty[#empty + 1] = name
+            end
         end
     end
     LogForward.claim(PREFIX, names)
+    --@ An emptied webhook tells raven_logs to stop waiting for it
+    for _, name in ipairs(empty) do
+        routes[#routes + 1] = { name = LogForward.category(PREFIX, name), def = { url = "" } }
+    end
     for _, name in ipairs(names) do
         local url = link(discord.Webhooks[name])
         local category = LogForward.category(PREFIX, name)

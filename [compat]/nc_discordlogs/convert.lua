@@ -20,6 +20,10 @@ local function link(value)
     return type(value) == "string" and value:match("^%s*(https://%S+)") or nil
 end
 
+local function blank(value)
+    return type(value) == "string" and value:match("^%s*$") ~= nil
+end
+
 local function player(value, id)
     if type(value) == "table" then
         value = value.source
@@ -51,19 +55,40 @@ function Convert.setup(config)
     local function route(name, url, color)
         routes[#routes + 1] = { name = name, def = { url = url, color = text(color), username = text(look.username), avatar = link(look.avatar) } }
     end
-    local names, reserved = {}, {}
+    local names, empty, reserved, emptied = {}, {}, {}, {}
     for name, value in pairs(config.Webhooks or {}) do
-        if type(name) == "string" and link(value) then
-            names[#names + 1] = name
+        if type(name) == "string" then
+            if link(value) then
+                names[#names + 1] = name
+            elseif blank(value) then
+                empty[#empty + 1] = name
+            end
         end
     end
     for key in pairs(GENERAL) do
         local entry = (config.GeneralWebhooks or {})[key]
-        if type(entry) == "table" and link(entry.webhook) then
-            reserved[PREFIX .. key] = true
+        if type(entry) == "table" then
+            if link(entry.webhook) then
+                reserved[PREFIX .. key] = true
+            elseif blank(entry.webhook) then
+                emptied[PREFIX .. key] = true
+            end
         end
     end
     LogForward.claim(PREFIX, names, reserved)
+    local taken = {}
+    for _, name in ipairs(names) do
+        taken[LogForward.category(PREFIX, name)] = true
+    end
+    for _, name in ipairs(empty) do
+        emptied[LogForward.category(PREFIX, name)] = true
+    end
+    --@ Emptied ones go first, so raven_logs stops waiting for a webhook that was taken out
+    for category in pairs(emptied) do
+        if not taken[category] and not reserved[category] then
+            routes[#routes + 1] = { name = category, def = { url = "" } }
+        end
+    end
     for _, name in ipairs(names) do
         route(LogForward.category(PREFIX, name), link(config.Webhooks[name]), look.color)
     end

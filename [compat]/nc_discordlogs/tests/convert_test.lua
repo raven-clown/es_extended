@@ -31,9 +31,9 @@ test("every_webhook_in_the_old_config_gets_its_own_channel", function()
     eq(routes.nc_bankdeposit.url, "https://d/bank")
     eq(routes.nc_bankdeposit.username, "City Bot")
     eq(routes.nc_police_invite.url, "https://d/police")
-    eq(routes.nc_empty, nil)
+    eq(routes.nc_empty.url, "")
     eq(routes.nc_login.url, "https://d/login")
-    eq(routes.nc_logout, nil)
+    eq(routes.nc_logout.url, "")
 end)
 
 test("join_death_and_chat_settings_apply_to_the_built_in_logs", function()
@@ -152,4 +152,19 @@ test("names_that_would_share_a_category_are_kept_apart", function()
     eq(Convert.input({ webhook = "death" }, mine).category, byUrl["https://d/c"])
     local other = Convert.input({ webhook = "Police_Put" }, mine).category
     eq(other ~= byUrl["https://d/a"] and other ~= byUrl["https://d/b"], true)
+end)
+
+test("an_empty_webhook_never_releases_a_channel_another_entry_sets", function()
+    local mine = config()
+    mine.Webhooks = { login = "https://d/custom", death = "", typo = "htps://d/x" }
+    mine.GeneralWebhooks.login.webhook = ""
+    local order = {}
+    for _, route in ipairs(Convert.setup(mine).routes) do
+        order[#order + 1] = route.name .. " " .. route.def.url
+        eq(route.name == "nc_typo", false)
+    end
+    local text = table.concat(order, "|")
+    eq(text:find("nc_login |", 1, true), nil)
+    eq(text:find("nc_login https://d/custom", 1, true) ~= nil, true)
+    eq(text:find("nc_death |", 1, true), nil)
 end)

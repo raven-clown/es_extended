@@ -551,3 +551,62 @@ test("channels_added_while_old_logs_are_purged_do_not_skip_a_category", function
         eq(listed["kept" .. i], true)
     end
 end)
+
+test("an_existing_category_stops_waiting_when_nobody_gives_it_again", function()
+    local saved = {}
+    restarted(saved)
+    Config.Categories.economy = { color = "default" }
+    world.exports.route("economy", { url = "https://d/shop" })
+    setup()
+    Config.Categories.economy = { color = "default" }
+    external(saved, "stopped")
+    eq(Logs.route("economy"), nil)
+    world.later()
+    eq(Logs.route("economy"), "https://d/1")
+end)
+
+test("a_private_channel_keeps_waiting_while_its_owner_says_nothing", function()
+    local saved = {}
+    restarted(saved)
+    world.exports.route("nc_police", { url = "https://d/private" })
+    restarted(saved, "stopped")
+    world.later()
+    eq(Logs.route("nc_police"), nil)
+    eq(Logs.status("nc_police"), 0)
+end)
+
+test("an_owner_that_gives_an_empty_webhook_releases_the_category", function()
+    local saved = {}
+    restarted(saved)
+    world.exports.route("nc_police", { url = "https://d/private" })
+    restarted(saved)
+    eq(world.exports.route("nc_police", { url = "" }), true)
+    eq(Logs.route("nc_police"), "https://d/1")
+    restarted(saved)
+    eq(Logs.route("nc_police"), "https://d/1")
+    eq(world.exports.route("nc_none", { url = "" }), true)
+    eq(Config.Categories.nc_none, nil)
+    eq(world.exports.route("nc_typo", { url = "htps://d/x" }), false)
+end)
+
+test("a_waiting_category_keeps_its_color", function()
+    local saved = {}
+    restarted(saved)
+    world.exports.route("shop", { url = "https://d/shop", color = "green" })
+    restarted(saved)
+    eq(Config.Categories.shop.color, "green")
+end)
+
+test("logs_that_waited_are_sent_even_with_resend_off", function()
+    local saved = {}
+    restarted(saved)
+    world.exports.route("nc_police", { url = "https://d/private" })
+    restarted(saved)
+    Config.Discord = { ResendHours = false }
+    local from
+    Discord.catchUp = function(id) from = id end
+    Store.ready = function() return true end
+    world.exports.route("nc_police", { url = "https://d/private" })
+    world.later()
+    eq(from, LogId.floor(world.now))
+end)

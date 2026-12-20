@@ -166,3 +166,27 @@ test("a_name_from_a_players_game_is_printed_clean_and_only_a_few_times", functio
     eq(Forward.unlisted(3, "d"), nil)
     eq(Forward.unlisted(4, "d"), "d")
 end)
+
+test("a_held_log_keeps_fields_given_by_name_or_with_gaps", function()
+    local Forward = setup()
+    state = "stopped"
+    Forward.send({ title = "a", fields = { Item = "bread", Count = 2 } }, 10)
+    Forward.send({ title = "b", fields = { nil, { name = "Item", value = "x" } } }, 10)
+    started()
+    eq({ sent[1].fields[1].name, sent[1].fields[2].name, sent[1].fields[3].name }, { "Count", "Item", "Happened" })
+    eq(sent[1].fields[2].value, "bread")
+    eq({ sent[2].fields[1].name, sent[2].fields[2].name }, { "Item", "Happened" })
+end)
+
+test("a_held_log_with_many_fields_still_says_when", function()
+    local Forward = setup()
+    state = "stopped"
+    local many = {}
+    for i = 1, 30 do
+        many[i] = { name = "f" .. i, value = i }
+    end
+    Forward.send({ title = "a", fields = many }, 10)
+    started()
+    eq(#sent[1].fields, 25)
+    eq(sent[1].fields[25].name, "Happened")
+end)
