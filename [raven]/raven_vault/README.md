@@ -11,7 +11,7 @@ Personal and shared vaults for raven_core. The vault opens inside [raven_invento
 - Capacity by item count or by item weight, and an optional slot limit
 - Weapons keep their ammo, tint and components. Several copies of one weapon can be stored
 - Everyone looking at the same vault sees changes at once
-- Admin command to open any player's personal vault
+- Admin command to open any player's personal vault: admins can take anything out, and can put in only what that vault accepts
 - Markers drawn only when close, props streamed by distance, one key binding players can change
 
 ## Requirements

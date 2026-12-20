@@ -4,9 +4,9 @@ function Config.FrameworkLoaded()
     return ESX.IsPlayerLoaded()
 end
 
---@ { name, grade } of the character, as raven_vault reads it
-function Config.FrameworkJob()
-    return ESX.GetPlayerData().job
+--@ { name, grade } of the character, as raven_vault reads it. job is what a job event sent, when there is one
+function Config.FrameworkJob(job)
+    return job or ESX.GetPlayerData().job
 end
 
 function Config.FrameworkNotify(text, kind)

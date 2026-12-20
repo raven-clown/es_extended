@@ -264,3 +264,39 @@ test("an_admin_looks_into_another_players_vault", function()
     fire(1, "raven_vault:action", "put", "items", "bread", 1)
     eq(last("raven_vault:closed")[3], Config.Locale.no_access)
 end)
+
+local function inspect()
+    world.players[1].admin = true
+    world.command[3](world.players[1], { playerId = world.players[2] })
+end
+
+test("an_admin_puts_only_what_the_vault_takes_and_takes_out_anything", function()
+    load(function()
+        Config.Vaults.personal.rules.items = { type = "blacklist", list = { "bread" } }
+    end)
+    eq(world.api.addItem("player:char:two", "items", "bread", 2), true)
+    inspect()
+    fire(1, "raven_vault:action", "put", "accounts", "money", 100)
+    fire(1, "raven_vault:action", "put", "items", "bread", 1)
+    eq(notices(), { Config.Locale.not_allowed, Config.Locale.not_allowed })
+    eq(world.players[1].items.bread, 5)
+    fire(1, "raven_vault:action", "take", "items", "bread", 2)
+    eq(world.players[1].items.bread, 7)
+end)
+
+test("each_viewer_keeps_their_own_header_and_gets_the_new_count", function()
+    load()
+    inspect()
+    eq(last("raven_vault:opened")[9], "Personal vault - Player2")
+    fire(2, "raven_vault:open", "personal", 1)
+    eq(last("raven_vault:opened")[9], "Personal vault")
+    world.sent = {}
+    fire(2, "raven_vault:action", "put", "items", "bread", 3)
+    local headers = {}
+    for _, s in ipairs(world.sent) do
+        if s[1] == "raven_vault:update" then
+            headers[s[2]] = s[5]
+        end
+    end
+    eq(headers, { "3 / 500", "3 / 500" })
+end)

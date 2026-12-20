@@ -2,6 +2,7 @@ local Inventory = Config.Inventory
 local L = Config.Locale
 
 local openId = nil
+local openHeader = nil
 local job = nil
 
 if Config.Hooks.ShowText then
@@ -54,12 +55,12 @@ local function start()
 end
 
 RegisterNetEvent(Config.EventRoute.playerLoaded, function(data)
-    job = data and data.job or Config.FrameworkJob()
+    job = Config.FrameworkJob(data and data.job)
     build()
 end)
 
 RegisterNetEvent(Config.EventRoute.setJob, function(newJob)
-    job = newJob
+    job = Config.FrameworkJob(newJob)
     RavenPoints.refreshBlips()
 end)
 
@@ -76,8 +77,9 @@ RavenPoints.input(Config.Interact.command, L.open, Config.Interact.key, function
     TriggerServerEvent("raven_vault:open", p.key, p.index)
 end)
 
-RegisterNetEvent("raven_vault:opened", function(id, snapshot, block, title, label, icon)
+RegisterNetEvent("raven_vault:opened", function(id, snapshot, block, title, label, icon, header)
     openId = id
+    openHeader = header or label
     local ok = Inventory.open({
         id = "vault:" .. id,
         store = snapshot,
@@ -92,9 +94,9 @@ RegisterNetEvent("raven_vault:opened", function(id, snapshot, block, title, labe
     end
 end)
 
-RegisterNetEvent("raven_vault:update", function(id, snapshot, title)
+RegisterNetEvent("raven_vault:update", function(id, snapshot, count)
     if openId == id then
-        Inventory.update("vault:" .. id, snapshot, title)
+        Inventory.update("vault:" .. id, snapshot, count and (openHeader .. "  " .. count) or nil)
     end
 end)
 

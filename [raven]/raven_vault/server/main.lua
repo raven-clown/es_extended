@@ -32,7 +32,10 @@ for key, cfg in pairs(Config.Vaults) do
         items = { items }
     end
 
-    vaults[key] = { key = key, cfg = cfg, rules = rules, noTake = noTake, items = items }
+    --@ What an admin may put in: only what the owner can take out again, with no capacity limit
+    local adminPut = { items = rules.items, weapons = rules.weapons, accounts = rules.accounts, admin = true }
+
+    vaults[key] = { key = key, cfg = cfg, rules = rules, noTake = noTake, adminPut = adminPut, items = items }
     configs[key] = cfg
 end
 
@@ -65,10 +68,13 @@ local function within(playerId, coords, radius, bucket)
     return #(GetEntityCoords(ped) - coords) <= radius + Config.DistanceSlack
 end
 
+local function header(v, s)
+    return s and s.title or v.cfg.label
+end
+
 local function title(v, id, s)
-    local text = s and s.title or v.cfg.label
     local cap = store:capacityText(id, v.rules)
-    return cap and (text .. "  " .. cap) or text
+    return cap and (header(v, s) .. "  " .. cap) or header(v, s)
 end
 
 local function close(playerId, reason)
@@ -137,7 +143,7 @@ local function open(playerId, key, locIndex, opts)
     sessions[playerId] = s
     store:watch(s.id, playerId)
 
-    TriggerClientEvent("raven_vault:opened", playerId, s.id, store:compact(s.id), RavenStorage.block(rulesFor(player, v, s)), title(v, s.id, s), v.cfg.label, v.cfg.icon)
+    TriggerClientEvent("raven_vault:opened", playerId, s.id, store:compact(s.id), RavenStorage.block(rulesFor(player, v, s)), title(v, s.id, s), v.cfg.label, v.cfg.icon, header(v, s))
     return true
 end
 
@@ -173,7 +179,11 @@ RegisterNetEvent("raven_vault:action", function(act, kind, name, amount)
         return close(playerId, err)
     end
 
-    local ok, why, moved = store:move(player.raw, s.id, act, kind, name, amount, rulesFor(player, v, s), "Vault " .. s.key)
+    local rules = rulesFor(player, v, s)
+    if s.admin and act == "put" then
+        rules = v.adminPut
+    end
+    local ok, why, moved = store:move(player.raw, s.id, act, kind, name, amount, rules, "Vault " .. s.key)
     if not ok then
         if why then
             notify(playerId, L[why] or why)
@@ -182,7 +192,8 @@ RegisterNetEvent("raven_vault:action", function(act, kind, name, amount)
     end
 
     Config.Hooks.OnMove(playerId, s.key, s.id, act, kind, name, moved)
-    store:broadcast(s.id, title(v, s.id, s))
+    --@ Only the count: every viewer keeps the header they opened with
+    store:broadcast(s.id, store:capacityText(s.id, v.rules))
 
     log("Vault " .. act, ("%s [%d] %s %s x%s %s %s%s"):format(
         player.name(), playerId, act == "put" and "put" or "took", name, tostring(moved),
@@ -250,7 +261,7 @@ end
 local function rebroadcast(id)
     for _, v in pairs(vaults) do
         if v.cfg.shared and Rules.storageId(v.cfg, v.key) == id then
-            return store:broadcast(id, title(v, id))
+            return store:broadcast(id, store:capacityText(id, v.rules))
         end
     end
     store:broadcast(id, nil)
