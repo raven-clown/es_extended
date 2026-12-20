@@ -27,22 +27,6 @@ local function schedule()
     nextChange = now() + Cycle.seconds(entryOf(s.weather), 30, math.random)
 end
 
-local function log(src, event, message)
-    if GetResourceState("raven_logs") ~= "started" then
-        print(("[raven_weather] %s: %s"):format(src > 0 and GetPlayerName(src) or "console", message))
-        return
-    end
-    pcall(function()
-        exports.raven_logs:log({
-            category = Config.LogCategory,
-            event = "weather:" .. event,
-            title = "World",
-            message = message,
-            actor = src > 0 and src or nil,
-        })
-    end)
-end
-
 local Weather = {}
 
 function Weather.setWeather(name)
@@ -156,7 +140,7 @@ local function reply(src, text)
     if src == 0 then
         print("[raven_weather] " .. text)
     else
-        TriggerClientEvent("esx:showNotification", src, text)
+        TriggerClientEvent("raven_weather:notify", src, text)
     end
 end
 
@@ -179,7 +163,7 @@ command("weather", function(src, args)
         return reply(src, L.bad_weather:format(table.concat(ordered, " ")))
     end
     Weather.setWeather(name)
-    log(src, "weather", "weather " .. name)
+    Config.Log(src, "weather", "weather " .. name)
     reply(src, L.weather_set:format(name))
 end)
 
@@ -188,7 +172,7 @@ command("time", function(src, args)
     if not Weather.setTime(h, m) then
         return reply(src, L.bad_time)
     end
-    log(src, "time", ("time %02d:%02d"):format(h, m))
+    Config.Log(src, "time", ("time %02d:%02d"):format(h, m))
     reply(src, L.time_set:format(h, m))
 end)
 
@@ -198,7 +182,7 @@ command("freeze", function(src, args)
         return
     end
     Weather.setFreeze(value)
-    log(src, "freeze", value and "time frozen" or "time running")
+    Config.Log(src, "freeze", value and "time frozen" or "time running")
     reply(src, value and L.frozen or L.running)
 end)
 
@@ -208,7 +192,7 @@ command("blackout", function(src, args)
         return
     end
     Weather.setBlackout(value)
-    log(src, "blackout", value and "blackout on" or "blackout off")
+    Config.Log(src, "blackout", value and "blackout on" or "blackout off")
     reply(src, value and L.blackout_on or L.blackout_off)
 end)
 
@@ -218,7 +202,7 @@ command("cycle", function(src, args)
         return
     end
     Weather.setCycle(value)
-    log(src, "cycle", value and "weather cycle on" or "weather cycle off")
+    Config.Log(src, "cycle", value and "weather cycle on" or "weather cycle off")
     reply(src, value and L.cycle_on or L.cycle_off)
 end)
 

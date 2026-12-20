@@ -1,6 +1,6 @@
 # raven_weather
 
-Weather, blackout and the game clock for every player, kept in one `GlobalState` value. It replaces `raven_syns` and answers its `weatherUpdate` export.
+Weather, blackout and the game clock for every player, kept in one `GlobalState` value. It runs on its own, with any framework or none, and replaces `raven_syns`.
 
 ## Features
 
@@ -17,8 +17,9 @@ Weather, blackout and the game clock for every player, kept in one `GlobalState`
 
 ## Requirements
 
-- OneSync, this core (`raven_core` 3.0.0 or newer) for notifications
+- OneSync
 - [raven_logs](../raven_logs/README.md) is optional, admin commands are logged to it when it runs
+- `raven_core` and `es_extended` are optional, messages show as their notifications when one of them runs
 
 ## Install
 
@@ -30,7 +31,9 @@ Weather, blackout and the game clock for every player, kept in one `GlobalState`
    ensure raven_admin
    ```
 
-3. Give staff the ACE for the commands:
+3. If a script calls `exports.raven_syns:weatherUpdate`, also put [`[compat]/raven_syns`](../../[compat]/raven_syns/README.md) in place of the old resource and `ensure raven_syns` after raven_weather.
+
+4. Give staff the ACE for the commands:
 
    ```
    add_ace group.admin raven_weather.admin allow
@@ -42,6 +45,8 @@ Weather, blackout and the game clock for every player, kept in one `GlobalState`
 | --- | --- |
 | `config.general.lua` | Weather types, blend time, clock start and speeds, blackout, cycle, fixed time areas, personal weather, commands, ACE, log category |
 | `config.locale.lua` | Messages |
+| `functions/config.functions.client.lua` | `Config.Notify`, how a player sees a message |
+| `functions/config.functions.server.lua` | `Config.Log`, where admin changes are recorded |
 
 `Config.Clock.DayMs` and `NightMs` are real milliseconds per game minute. The defaults (5000 by day from 06:00, 1000 by night from 18:00) match raven_syns: a day lasts 60 real minutes, a night 12.
 
@@ -70,7 +75,7 @@ Server:
 | `setFreeze(on)` | Stop or run the clock |
 | `setBlackout(on)` | City lights off or on |
 | `setCycle(on)` | Automatic weather cycle |
-| `weatherUpdate(name)` | Old raven_syns name for `setWeather` |
+| `weatherUpdate(name)` | Old name for `setWeather`, also answered as raven_syns by the shim |
 
 Client:
 

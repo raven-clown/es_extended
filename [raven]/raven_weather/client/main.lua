@@ -179,9 +179,11 @@ for _, name in ipairs(Config.Personal and Config.Personal.Allowed or {}) do
     allowed[name:upper()] = true
 end
 
-local function notify(text)
-    TriggerEvent("esx:showNotification", text)
-end
+RegisterNetEvent("raven_weather:notify", function(text)
+    if type(text) == "string" then
+        Config.Notify(text)
+    end
+end)
 
 if Config.Personal and type(Config.Personal.Command) == "string" and Config.Personal.Command ~= "" then
     local saved = GetResourceKvpString("personal")
@@ -194,14 +196,14 @@ if Config.Personal and type(Config.Personal.Command) == "string" and Config.Pers
             personal = nil
             DeleteResourceKvp("personal")
             applyWeather(false)
-            return notify(L.personal_off)
+            return Config.Notify(L.personal_off)
         end
         if not allowed[value] then
-            return notify(L.personal_bad:format(table.concat(Config.Personal.Allowed, " ")))
+            return Config.Notify(L.personal_bad:format(table.concat(Config.Personal.Allowed, " ")))
         end
         personal = value
         SetResourceKvp("personal", value)
         applyWeather(false)
-        notify(L.personal_set:format(value))
+        Config.Notify(L.personal_set:format(value))
     end, false)
 end

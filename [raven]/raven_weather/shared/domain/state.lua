@@ -1,4 +1,4 @@
-local Clock = WeatherClock or load_module("raven_weather/shared/clock.lua")
+local Clock = WeatherClock or load_module("raven_weather/shared/domain/clock.lua")
 
 local State = {}
 WeatherState = State
