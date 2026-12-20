@@ -1,8 +1,9 @@
 local world
 
-local function run(loops, works)
+local function run(loops, proven, opts)
+    opts = opts or {}
     world = { clock = 0, loops = 0, flags = {}, handlers = {}, threads = {} }
-    Config = { Guard = { Enabled = true, Grace = 1000, Interval = 1000000000, ProbeEvery = 1000, ProbeMisses = 2 } }
+    Config = { Guard = { Enabled = true, Grace = 1000, Interval = 1000000000, ProbeEvery = opts.every or 1000, ProbeMisses = 2 } }
     GetGameTimer = function() return world.clock end
     GetPlayerLastMsg = function() return 0 end
     GetResourceState = function() return "missing" end
@@ -17,13 +18,22 @@ local function run(loops, works)
     Media = {
         provider = function() return "custom" end,
         clientResource = function() return nil end,
-        uses = function() return false end,
+        uses = function() return opts.changeAt ~= nil end,
         probe = function(_, cb) cb(nil, "timeout") end,
-        worksElsewhere = function() return works end,
+        worksElsewhere = function(_, since)
+            if type(proven) == "number" then
+                return proven <= world.clock and proven >= since
+            end
+            return proven
+        end,
     }
     Wait = function(ms)
         world.clock = world.clock + ms
         world.loops = world.loops + 1
+        if world.loops == opts.changeAt then
+            world.handlers.onResourceStart("cam")
+            world.before = #world.flags
+        end
         if world.loops > loops then
             error("stop")
         end
@@ -48,6 +58,16 @@ test("a_client_that_alone_does_not_answer_is_flagged", function()
     eq(run(400, true) > 0, true)
 end)
 
-test("nobody_is_flagged_right_after_the_capture_resource_changes", function()
+test("nobody_is_flagged_right_after_the_server_starts", function()
     eq(run(100, true), 0)
+end)
+
+test("a_picture_from_long_before_the_missed_tests_proves_nothing", function()
+    eq(run(2000, 150000, { every = 1000000 }), 0)
+end)
+
+test("nobody_is_flagged_right_after_the_capture_resource_changes", function()
+    eq(run(400, true, { changeAt = 200 }) > 0, true)
+    run(300, true, { changeAt = 200 })
+    eq(#world.flags, world.before)
 end)

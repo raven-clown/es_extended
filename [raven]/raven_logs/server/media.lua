@@ -11,6 +11,7 @@ local WARN_MS <const> = 600000
 local QUIET <const> = { off = true, cooldown = true, left = true }
 local imageCooldown, videoCooldown = {}, {}
 local waiting, warned = {}, {}
+local seen = false
 local last, previous = {}, {}
 
 Media.TYPES = EXT
@@ -21,6 +22,13 @@ end
 
 local function started(name)
     return GetResourceState(name) == "started"
+end
+
+---True once a capture resource has worked here, so losing it is worth a warning.
+local function available()
+    local provider = Media.provider()
+    seen = seen or provider ~= nil
+    return provider ~= nil
 end
 
 local function own(kind)
@@ -58,7 +66,7 @@ function Media.clientResource()
         return provider
     end
     local name = (setup().Custom or {}).ClientResource
-    return name ~= "" and name or nil
+    return name ~= nil and name ~= "" and started(name) and name or nil
 end
 
 function Media.uses(name)
@@ -168,6 +176,16 @@ local function move(from, name)
     return true
 end
 
+local function recorded(path)
+    local file = io and io.open and io.open(path, "rb")
+    if not file then
+        return true
+    end
+    local head = file:read(4)
+    file:close()
+    return LogImage.kind(head) == "webm"
+end
+
 local function once(cb, timeout)
     local done, generation = false, 0
     local job = {}
@@ -238,6 +256,7 @@ local function download(job, url, limit, video)
     if not LogImage.allowed(url, setup().ImageHosts) then
         return job.finish(nil, "link not allowed")
     end
+    job.arrived = true
     job.expire(SAVE_MS)
     PerformHttpRequest(url, function(status, body)
         if job.late() then
@@ -267,9 +286,14 @@ local function receive(job, result, reason, video)
     if #result > limit // 3 * 4 + 256 then
         return job.finish(nil, "too big")
     end
-    job.expire(SAVE_MS)
+    local marker = result:find(";base64,", 1, true)
+    if not marker then
+        return job.finish(nil, video and "not a video" or "not a picture")
+    end
+    job.arrived = true
+    job.expire(SAVE_MS + #result // CHUNK * 100)
     CreateThread(function()
-        local start = LogBase64.payload(result)
+        local start = marker + 8
         local parts = {}
         for p = start, #result, CHUNK do
             if job.late() then
@@ -327,20 +351,42 @@ local function take(src, options, done)
         order[2] = "screenshot-basic"
     end
     local reason = "none"
-    for i = 1, #order do
-        local ok, err = pcall(PROVIDERS[order[i]], src, options, done)
-        if ok then
-            return
+    local function try(i)
+        local name = order[i]
+        if not name then
+            return done(nil, reason)
         end
-        reason = "error: " .. tostring(err)
+        local answered = false
+        local function answer(result, why)
+            if answered then
+                return
+            end
+            answered = true
+            if result == nil and order[i + 1] then
+                reason = why
+                return try(i + 1)
+            end
+            done(result, why)
+        end
+        local ok, err = pcall(PROVIDERS[name], src, options, answer)
+        if not ok then
+            answer(nil, "error: " .. tostring(err))
+        end
     end
-    done(nil, reason)
+    try(1)
 end
 
 function Media.image(src, cb, force)
     local cfg = Config.Screenshots
-    if not cfg.Enabled or not Media.provider() then
+    if not cfg.Enabled then
         return cb(nil, "off")
+    end
+    if not available() then
+        if not seen and (setup().Provider or "auto") == "auto" then
+            return cb(nil, "off")
+        end
+        warn("unavailable")
+        return cb(nil, "unavailable")
     end
     local now = os.time()
     if not force and (imageCooldown[src] or 0) > now then
@@ -409,8 +455,12 @@ function Media.video(src, seconds, cb)
     end, seconds * 1000 + (cfg.UploadTimeout or 60000))
     local width, height = cfg.MaxWidth or 1280, cfg.MaxHeight or 720
     if provider == "custom" then
+        local answered = false
         return call(own("Video"), src, { seconds = seconds, width = width, height = height }, function(result, reason)
-            receive(job, result, reason, true)
+            if not answered then
+                answered = true
+                receive(job, result, reason, true)
+            end
         end)
     end
     local ok, err = pcall(function()
@@ -426,6 +476,10 @@ function Media.video(src, seconds, cb)
             end
             if (tonumber(result.bytesReceived) or 1) <= 0 then
                 return job.finish(nil, "empty")
+            end
+            if not recorded(result.filePath) then
+                pcall(os.remove, result.filePath)
+                return job.finish(nil, "not a video")
             end
             local name = newName("webm")
             if move(result.filePath, name) then
@@ -447,7 +501,9 @@ function Media.forget(src)
     waiting[src] = nil
     if jobs then
         for job in pairs(jobs) do
-            job.finish(nil, "left")
+            if not job.arrived then
+                job.finish(nil, "left")
+            end
         end
     end
 end

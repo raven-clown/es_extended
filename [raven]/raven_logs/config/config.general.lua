@@ -143,7 +143,7 @@ Config.Guard = {
     ProbeEvery = 900000,
     ProbeTimeout = 20000,
     --@ Capture tests in a row that get no answer before a flag. Default | 2 @number
-    --@ A miss only counts while other players' captures are answering, so a broken capture resource flags nobody
+    --@ A flag also needs another player's capture to have come through since the previous miss, so a broken capture resource flags nobody
     ProbeMisses = 2,
 }
 

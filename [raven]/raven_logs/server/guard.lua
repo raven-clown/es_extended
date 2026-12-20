@@ -72,25 +72,31 @@ end)
 
 local function probe(src, s)
     s.probing = true
+    local sent = GetGameTimer()
     Media.probe(src, function(ok, err)
         s.probing = false
         if states[src] ~= s then
             return
         end
         if ok then
-            s.probeMisses = 0
+            s.probeMisses, s.missSent = 0, nil
             return
         end
+        if err ~= "timeout" or not alive(src) then
+            return
+        end
+        local needed = cfg.ProbeMisses or 2
+        local since = s.missSent or sent
+        s.missSent = sent
+        s.probeMisses = s.probeMisses + 1
         local now = GetGameTimer()
-        local provable = now - providerSince >= SETTLE_MS and Media.worksElsewhere(src, now - 2 * (cfg.ProbeEvery or 900000))
-        if err == "timeout" and provable and alive(src) then
-            s.probeMisses = s.probeMisses + 1
-            if s.probeMisses >= (cfg.ProbeMisses or 2) then
-                s.probeMisses = 0
-                flag(src, "captureBlocked", "screen capture did not answer while the connection was fine")
-            else
-                s.nextProbe = GetGameTimer() + 60000
-            end
+        if s.probeMisses >= needed and now - providerSince >= SETTLE_MS and Media.worksElsewhere(src, since) then
+            s.probeMisses, s.missSent = 0, nil
+            flag(src, "captureBlocked", "screen capture did not answer while the connection was fine")
+        elseif s.probeMisses >= needed + 3 then
+            s.probeMisses, s.missSent = 0, nil
+        else
+            s.nextProbe = now + 60000
         end
     end)
 end

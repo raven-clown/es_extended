@@ -24,7 +24,8 @@ function GetResourcePath() return "res" end
 function GetConvar() return "" end
 function GetGameTimer() return clock end
 function GetResourceState(name) return name == "screencapture" and "started" or "missing" end
-function SetTimeout(_, fn) timers[#timers + 1] = fn end
+local delays = {}
+function SetTimeout(ms, fn) timers[#timers + 1] = fn delays[#timers] = ms end
 function CreateThread(fn) fn() end
 function Wait() end
 function PerformHttpRequest(url, cb, _, _, _, options)
@@ -227,4 +228,100 @@ test("a_custom_clip_link_is_saved", function()
     downloads[1].cb(200, "\x1A\x45\xDF\xA3rest")
     eq(got:match("%.webm$") ~= nil, true)
     eq(#videos, 0)
+end)
+
+test("a_client_resource_that_is_not_running_is_not_asked_for", function()
+    reset()
+    Config.Capture = { Provider = "custom", Custom = { ClientResource = "cam_client", Image = function() end } }
+    eq(Media.clientResource(), nil)
+    Config.Capture.Custom.ClientResource = "screencapture"
+    eq(Media.clientResource(), "screencapture")
+end)
+
+test("a_picture_that_already_arrived_is_kept_when_the_player_leaves", function()
+    reset()
+    Config.Capture = { Provider = "custom", ImageHosts = { "img.example.com" }, Custom = { Image = function(_, _, done) done("https://img.example.com/a.png") end } }
+    local got
+    Media.image(41, function(name, err) got = { name = name, err = err } end, true)
+    Media.forget(41)
+    eq(got, nil)
+    downloads[1].cb(200, "\x89PNG\r\n\x1a\nrest")
+    eq(got.name:match("%.png$") ~= nil, true)
+end)
+
+test("only_the_first_answer_counts", function()
+    reset()
+    Config.Capture = { Provider = "custom", ImageHosts = { "img.example.com" }, Custom = { Image = function(_, _, done) done("https://img.example.com/a.png") error("later") end } }
+    local calls = {}
+    Media.image(42, function(name, err) calls[#calls + 1] = { name = name, err = err } end, true)
+    eq(#calls, 0)
+    downloads[1].cb(200, "\x89PNG\r\n\x1a\nrest")
+    eq(#calls, 1)
+    eq(calls[1].name ~= nil, true)
+end)
+
+test("commas_in_the_data_uri_type_do_not_shift_the_data", function()
+    reset()
+    local from
+    local decode = LogBase64.decode
+    LogBase64.decode = function(s, i, j) from = from or s:sub(i, j) return decode() end
+    Media.image(43, function() end, true)
+    captures[1]("data:image/webp;codecs=a,b;base64,QUJD")
+    eq(from, "QUJD")
+    LogBase64.decode = decode
+end)
+
+test("a_large_answer_gets_longer_to_be_saved", function()
+    reset()
+    Media.image(44, function() end, true)
+    captures[1](URI .. ("A"):rep(6000000))
+    eq(delays[#timers] > 36000, true)
+end)
+
+test("auto_tries_the_next_resource_when_the_first_answers_without_a_picture", function()
+    reset()
+    local state = GetResourceState
+    GetResourceState = function() return "started" end
+    local answer
+    exports["screenshot-basic"] = { requestClientScreenshot = function(_, _, _, cb) answer = cb end }
+    local got
+    Media.image(45, function(name) got = name end, true)
+    captures[1](nil)
+    answer(false, URI)
+    eq(got ~= nil, true)
+    GetResourceState = state
+    exports["screenshot-basic"] = nil
+end)
+
+test("a_capture_resource_that_goes_away_is_reported", function()
+    reset()
+    local state = GetResourceState
+    Media.image(46, function() end, true)
+    GetResourceState = function() return "stopped" end
+    local err
+    Media.image(47, function(_, e) err = e end, true)
+    eq(err, "unavailable")
+    Config.Screenshots.Enabled = false
+    Media.image(48, function(_, e) err = e end, true)
+    eq(err, "off")
+    Config.Screenshots.Enabled = true
+    GetResourceState = state
+end)
+
+test("a_recording_that_is_not_webm_is_thrown_away", function()
+    reset()
+    local open = io.open
+    io.open = function(path, mode)
+        if mode == "rb" then
+            return { read = function() return "MZ\0\0" end, close = function() return true end }
+        end
+        return open(path, mode)
+    end
+    local err
+    Media.video(49, 5, function(_, e) err = e end)
+    videos[1]({ status = "success", filePath = "cache/clip.webm", bytesReceived = 10 })
+    eq(err, "not a video")
+    eq(#renames, 0)
+    eq(removes, { "cache/clip.webm" })
+    io.open = open
 end)
