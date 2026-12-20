@@ -187,8 +187,16 @@ local function media(entry, cat)
     end
 
     if src and wantShot then
-        Media.image(src, function(name)
+        Media.image(src, function(name, why)
             entry.shot = name
+            if not name and why and why ~= "off" then
+                local noted = {}
+                for k, v in pairs(entry.data or {}) do
+                    noted[k] = v
+                end
+                noted.noPicture = why
+                entry.data = noted
+            end
             commit(entry)
         end)
         return

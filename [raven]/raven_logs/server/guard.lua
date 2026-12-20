@@ -9,9 +9,17 @@ local SETTLE_MS <const> = 120000
 local lastProvider = Media.provider()
 local providerSince = GetGameTimer()
 
+---Misses from before a capture resource came up say nothing about the player.
+local function unsettle()
+    providerSince = GetGameTimer()
+    for _, s in pairs(states) do
+        s.probeMisses, s.missSent = 0, nil
+    end
+end
+
 AddEventHandler("onResourceStart", function(name)
-    if name == "screencapture" or name == "screenshot-basic" then
-        providerSince = GetGameTimer()
+    if Media.uses(name) then
+        unsettle()
     end
 end)
 
@@ -55,7 +63,7 @@ RegisterNetEvent("raven_logs:pong", function(nonce, captureState)
     s.nonce = nil
     s.misses = 0
     local provider = s.pingProvider
-    if not provider or provider ~= Media.provider() or GetGameTimer() - providerSince < SETTLE_MS then
+    if not provider or provider ~= Media.clientResource() or GetGameTimer() - providerSince < SETTLE_MS then
         s.captureMisses = 0
         return
     end
@@ -72,23 +80,31 @@ end)
 
 local function probe(src, s)
     s.probing = true
+    local sent = GetGameTimer()
     Media.probe(src, function(ok, err)
         s.probing = false
         if states[src] ~= s then
             return
         end
         if ok then
-            s.probeMisses = 0
+            s.probeMisses, s.missSent = 0, nil
             return
         end
-        if err == "timeout" and alive(src) then
-            s.probeMisses = s.probeMisses + 1
-            if s.probeMisses >= (cfg.ProbeMisses or 2) then
-                s.probeMisses = 0
-                flag(src, "captureBlocked", "screen capture did not answer while the connection was fine")
-            else
-                s.nextProbe = GetGameTimer() + 60000
-            end
+        if err ~= "timeout" or sent < providerSince + SETTLE_MS or not alive(src) then
+            return
+        end
+        local needed = cfg.ProbeMisses or 2
+        local since = s.missSent or sent
+        s.missSent = sent
+        s.probeMisses = s.probeMisses + 1
+        local now = GetGameTimer()
+        if s.probeMisses >= needed and Media.worksElsewhere(src, since) then
+            s.probeMisses, s.missSent = 0, nil
+            flag(src, "captureBlocked", "screen capture did not answer while the connection was fine")
+        elseif s.probeMisses >= needed + 3 then
+            s.probeMisses, s.missSent = 0, nil
+        else
+            s.nextProbe = now + 60000
         end
     end)
 end
@@ -100,7 +116,7 @@ CreateThread(function()
         local current = Media.provider()
         if current ~= lastProvider then
             lastProvider = current
-            providerSince = now
+            unsettle()
         end
         for src, s in pairs(states) do
             if s.nonce and now >= s.deadline then
@@ -117,8 +133,8 @@ CreateThread(function()
                 s.nonce = math.random(1, 0x7FFFFFFF)
                 s.deadline = now + (cfg.Deadline or 20000)
                 s.nextPing = now + jitter(cfg.Interval or 45000)
-                s.pingProvider = current
-                TriggerClientEvent("raven_logs:ping", src, s.nonce, current)
+                s.pingProvider = Media.clientResource()
+                TriggerClientEvent("raven_logs:ping", src, s.nonce, s.pingProvider)
             end
             if Media.provider() and not s.probing and now >= s.nextProbe then
                 s.nextProbe = now + jitter(cfg.ProbeEvery or 900000)

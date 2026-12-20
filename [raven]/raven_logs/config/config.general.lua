@@ -10,8 +10,8 @@ Config.ServerName = "raven"
 --@ webhook     convar name. An empty convar sends the category to the default webhook
 --@ discord     false keeps the category in SQL only
 --@ color       key in Config.Colors
---@ screenshot  attach a screenshot of the player (needs screencapture or screenshot-basic, and raven_logs_url for Discord)
---@ video       seconds of video recorded from the moment of the log (needs screencapture). Sent as a second message with a link
+--@ screenshot  attach a screenshot of the player (needs a capture resource, see config.capture.lua, and raven_logs_url for Discord)
+--@ video       seconds of video recorded from the moment of the log (needs screencapture or a custom Video function). Sent as a second message with a link
 --@ coalesce    seconds. The same event from the same player is written once per window, then one line with the count
 --@ flood       false never folds this category into the FloodLimit summary
 --@ keep        days to keep this category, overrides Config.KeepDays
@@ -97,11 +97,11 @@ Config.KeepDays = 90
 --@ Store player IP addresses in raven_logs_people (shown only on the log page, never on Discord). Default | false @boolean
 Config.StoreIp = false
 
---@ Pictures and videos are taken on the server's request through screencapture (preferred) or screenshot-basic
+--@ Pictures and videos are taken on the server's request. Which resource takes them is set in config.capture.lua
 --@ Files are kept in raven_logs/media and removed with their log
 Config.Screenshots = {
     Enabled = true,
-    --@ 'webp' | 'jpg' | 'png' (screencapture only, screenshot-basic always saves jpg). Default | 'webp' @string
+    --@ 'webp' | 'jpg' | 'png' (screencapture and custom only, screenshot-basic always saves jpg at the game's resolution). Default | 'webp' @string
     Encoding = "webp",
     --@ Quality from 0.1 to 1.0. Default | 0.6 @number
     Quality = 0.6,
@@ -143,6 +143,7 @@ Config.Guard = {
     ProbeEvery = 900000,
     ProbeTimeout = 20000,
     --@ Capture tests in a row that get no answer before a flag. Default | 2 @number
+    --@ A flag also needs another player's capture to have come through since the previous miss, so a broken capture resource flags nobody
     ProbeMisses = 2,
 }
 
