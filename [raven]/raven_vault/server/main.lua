@@ -1,4 +1,4 @@
-local ESX = exports.raven_core:getSharedObject()
+local Rules = VaultRules
 local L = Config.Locale
 
 local store = RavenStorage.new({
@@ -11,6 +11,7 @@ local store = RavenStorage.new({
 
 local vaults = {}
 local sessions = {}
+local configs = {}
 local OPEN_RULES = RavenStorage.rules({
     items = { type = "blacklist", list = {} },
     weapons = { type = "blacklist", list = {} },
@@ -32,45 +33,22 @@ for key, cfg in pairs(Config.Vaults) do
     end
 
     vaults[key] = { key = key, cfg = cfg, rules = rules, noTake = noTake, items = items }
+    configs[key] = cfg
 end
 
 local function notify(playerId, text)
-    TriggerClientEvent("esx:showNotification", playerId, text, "error")
+    Config.FrameworkNotify(playerId, text, "error")
 end
 
-local function gradeOk(xPlayer, map)
-    if not map then
-        return true
-    end
-    local min = map[xPlayer.job.name]
-    return min ~= nil and xPlayer.job.grade >= min
+local function storageId(player, v)
+    return Rules.storageId(v.cfg, v.key, player.identifier)
 end
 
-local function hasItem(xPlayer, v)
-    if not v.items then
-        return true
-    end
-    for i = 1, #v.items do
-        local item = xPlayer.getInventoryItem(v.items[i])
-        if item and item.count > 0 then
-            return true
-        end
-    end
-    return false
-end
-
-local function storageId(xPlayer, v)
-    if v.cfg.shared then
-        return v.cfg.id or ("shared:" .. v.key)
-    end
-    return (v.cfg.id or "player") .. ":" .. xPlayer.identifier
-end
-
-local function rulesFor(xPlayer, v, s)
+local function rulesFor(player, v, s)
     if s and s.admin then
         return OPEN_RULES
     end
-    if not gradeOk(xPlayer, v.cfg.take) then
+    if not Rules.gradeOk(v.cfg.take, player.job, player.grade) then
         return v.noTake
     end
     return v.rules
@@ -103,20 +81,10 @@ local function close(playerId, reason)
     TriggerClientEvent("raven_vault:closed", playerId, reason and L[reason] or nil)
 end
 
-local function accessError(playerId, xPlayer, v, s)
-    if s.admin then
-        return xPlayer.isAdmin() and nil or "no_access"
-    end
-    if not gradeOk(xPlayer, v.cfg.jobs) then
-        return "no_access"
-    end
-    if not hasItem(xPlayer, v) then
-        return "need_item"
-    end
-    if s.coords and not within(playerId, s.coords, s.radius, v.cfg.bucket) then
-        return "too_far"
-    end
-    return nil
+local function accessError(playerId, player, v, s)
+    return Rules.accessError(player, v, s, function()
+        return within(playerId, s.coords, s.radius, v.cfg.bucket)
+    end)
 end
 
 local function log(title, message)
@@ -125,8 +93,8 @@ end
 
 local function open(playerId, key, locIndex, opts)
     opts = opts or {}
-    local v, xPlayer = vaults[key], ESX.GetPlayerFromId(playerId)
-    if not v or not xPlayer then
+    local v, player = vaults[key], Config.FrameworkPlayer(playerId)
+    if not v or not player then
         return false
     end
 
@@ -142,7 +110,7 @@ local function open(playerId, key, locIndex, opts)
         s.coords, s.radius = loc.coords, loc.radius or 1.5
     end
 
-    local err = accessError(playerId, xPlayer, v, s)
+    local err = accessError(playerId, player, v, s)
     if err then
         if err == "need_item" then
             local item = RavenStorage.item(v.items[1])
@@ -153,7 +121,7 @@ local function open(playerId, key, locIndex, opts)
         return false
     end
 
-    s.id = opts.id or storageId(xPlayer, v)
+    s.id = opts.id or storageId(player, v)
     s.title = opts.title
 
     if Config.Hooks.CanOpen(playerId, key, s.id) == false then
@@ -169,7 +137,7 @@ local function open(playerId, key, locIndex, opts)
     sessions[playerId] = s
     store:watch(s.id, playerId)
 
-    TriggerClientEvent("raven_vault:opened", playerId, s.id, store:compact(s.id), RavenStorage.block(rulesFor(xPlayer, v, s)), title(v, s.id, s), v.cfg.label, v.cfg.icon)
+    TriggerClientEvent("raven_vault:opened", playerId, s.id, store:compact(s.id), RavenStorage.block(rulesFor(player, v, s)), title(v, s.id, s), v.cfg.label, v.cfg.icon)
     return true
 end
 
@@ -195,17 +163,17 @@ RegisterNetEvent("raven_vault:action", function(act, kind, name, amount)
         return
     end
 
-    local xPlayer, v = ESX.GetPlayerFromId(playerId, RavenStorage.MOVE_FIELDS), vaults[s.key]
-    if not xPlayer or not v then
+    local player, v = Config.FrameworkPlayer(playerId, RavenStorage.MOVE_FIELDS), vaults[s.key]
+    if not player or not v then
         return close(playerId)
     end
 
-    local err = accessError(playerId, xPlayer, v, s)
+    local err = accessError(playerId, player, v, s)
     if err then
         return close(playerId, err)
     end
 
-    local ok, why, moved = store:move(xPlayer, s.id, act, kind, name, amount, rulesFor(xPlayer, v, s), "Vault " .. s.key)
+    local ok, why, moved = store:move(player.raw, s.id, act, kind, name, amount, rulesFor(player, v, s), "Vault " .. s.key)
     if not ok then
         if why then
             notify(playerId, L[why] or why)
@@ -217,7 +185,7 @@ RegisterNetEvent("raven_vault:action", function(act, kind, name, amount)
     store:broadcast(s.id, title(v, s.id, s))
 
     log("Vault " .. act, ("%s [%d] %s %s x%s %s %s%s"):format(
-        xPlayer.getName(), playerId, act == "put" and "put" or "took", name, tostring(moved),
+        player.name(), playerId, act == "put" and "put" or "took", name, tostring(moved),
         act == "put" and "into" or "from", s.id, s.admin and " (admin)" or ""))
 end)
 
@@ -230,7 +198,7 @@ AddEventHandler("playerDropped", function()
     end
 end)
 
-RegisterNetEvent("esx:onPlayerDeath", function()
+RegisterNetEvent(Config.EventRoute.playerDeath, function()
     close(source)
 end)
 
@@ -241,18 +209,18 @@ local function recheck(playerId)
     if not s then
         return
     end
-    local xPlayer = ESX.GetPlayerFromId(playerId, CHECK_FIELDS)
-    if not xPlayer then
+    local player = Config.FrameworkPlayer(playerId, CHECK_FIELDS)
+    if not player then
         return close(playerId)
     end
-    local err = accessError(playerId, xPlayer, vaults[s.key], s)
+    local err = accessError(playerId, player, vaults[s.key], s)
     if err then
         close(playerId, err)
     end
 end
 
-AddEventHandler("esx:setJob", recheck)
-AddEventHandler("esx:setGroup", recheck)
+AddEventHandler(Config.EventRoute.setJob, recheck)
+AddEventHandler(Config.EventRoute.setGroup, recheck)
 
 CreateThread(function()
     while true do
@@ -264,35 +232,24 @@ CreateThread(function()
 end)
 
 if Config.AdminCommand and Config.AdminCommand ~= "" then
-    ESX.RegisterCommand(Config.AdminCommand, "admin", function(xPlayer, args)
-        if not xPlayer then
-            return
-        end
-        local target = args.playerId
-        local key = args.vault or "personal"
+    Config.FrameworkAdminCommand(Config.AdminCommand, function(admin, target, key)
+        key = key or "personal"
         local v = vaults[key]
         if not target or not v or v.cfg.shared then
-            return notify(xPlayer.source, L.no_access)
+            return notify(admin.source, L.no_access)
         end
-        open(xPlayer.source, key, nil, {
+        open(admin.source, key, nil, {
             admin = true,
             id = storageId(target, v),
-            title = ("%s - %s"):format(v.cfg.label, target.getName()),
+            title = ("%s - %s"):format(v.cfg.label, target.name()),
         })
-        log("Vault inspect", ("%s [%d] opened the %s vault of %s [%d]"):format(xPlayer.getName(), xPlayer.source, key, target.getName(), target.source))
-    end, false, {
-        help = "Open a player's personal vault",
-        validate = false,
-        arguments = {
-            { name = "playerId", help = "Player id", type = "player" },
-            { name = "vault", help = "Vault name (default personal)", type = "string" },
-        },
-    })
+        log("Vault inspect", ("%s [%d] opened the %s vault of %s [%d]"):format(admin.name(), admin.source, key, target.name(), target.source))
+    end)
 end
 
 local function rebroadcast(id)
     for _, v in pairs(vaults) do
-        if v.cfg.shared and (v.cfg.id or ("shared:" .. v.key)) == id then
+        if v.cfg.shared and Rules.storageId(v.cfg, v.key) == id then
             return store:broadcast(id, title(v, id))
         end
     end
@@ -308,26 +265,17 @@ exports("closeVault", function(playerId)
 end)
 
 exports("getStorageId", function(playerId, key)
-    local xPlayer, v = ESX.GetPlayerFromId(tonumber(playerId)), vaults[key or "personal"]
-    return xPlayer and v and storageId(xPlayer, v) or nil
+    local player, v = Config.FrameworkPlayer(tonumber(playerId)), vaults[key or "personal"]
+    return player and v and storageId(player, v) or nil
 end)
 
 exports("personalId", function(identifier, key)
     local v = vaults[key or "personal"]
-    return ((v and v.cfg.id) or "player") .. ":" .. tostring(identifier)
+    return Rules.personalId(v and v.cfg, identifier)
 end)
 
 exports("personalIds", function(identifier)
-    local ids, seen = {}, {}
-    for _, v in pairs(vaults) do
-        local id = (v.cfg.id or "player") .. ":" .. tostring(identifier)
-        if not v.cfg.shared and not seen[id] then
-            seen[id] = true
-            ids[#ids + 1] = id
-        end
-    end
-    table.sort(ids)
-    return ids
+    return Rules.personalIds(configs, identifier)
 end)
 
 exports("fits", function(id, kind, name, amount, key)

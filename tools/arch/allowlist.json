@@ -62,9 +62,5 @@
     "raven_useitems": [
         "layers:server/effects.lua",
         "layers:server/main.lua"
-    ],
-    "raven_vault": [
-        "layers:client/main.lua",
-        "layers:server/main.lua"
     ]
 }

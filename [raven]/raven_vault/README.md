@@ -45,6 +45,10 @@ The `raven_vault` table is created on start. `sql/raven_vault.sql` has the same 
 | `config.general.lua` | Key, capacity mode, save interval, admin command, log name |
 | `config.vaults.lua` | Every vault: who can open it, rules, capacity, locations, marker, blip, prop |
 | `config.locale.lua` | Every text shown in the game |
+| `config.events.lua` | Event names of the framework |
+| `functions/config.framework.server.lua` | How the player is read from the framework, notifications and the admin command |
+| `functions/config.framework.client.lua` | The character's job, loaded state and notifications |
+| `functions/config.inventory.client.lua` | The inventory screen a vault opens in |
 | `functions/config.functions.client.lua` | Hooks: can a vault open, your own text UI |
 | `functions/config.functions.server.lua` | Hooks: last check before opening, every move |
 
@@ -71,6 +75,10 @@ police = {
     object = { model = `prop_ld_int_safe_01`, ground = true },
 }
 ```
+
+## Another framework or inventory
+
+The resource's own code calls no framework and no inventory: those calls are in the `functions/config.framework.*` and `config.inventory.client.lua` files. Out of the box they use raven_core and raven_inventory. The storage, the key binding and the text on screen come from raven_lib, whose [adapters](../raven_lib/README.md#adapters) are the place to change them. `fxmanifest.lua` lists what must be running under `dependencies`.
 
 ## Exports
 

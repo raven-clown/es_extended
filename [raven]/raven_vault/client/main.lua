@@ -1,5 +1,4 @@
-local ESX = exports.raven_core:getSharedObject()
-local Inventory = exports.raven_inventory
+local Inventory = Config.Inventory
 local L = Config.Locale
 
 local openId = nil
@@ -13,11 +12,7 @@ if Config.Hooks.HideText then
 end
 
 local function canSee(cfg)
-    if not cfg.jobs then
-        return true
-    end
-    local min = job and cfg.jobs[job.name]
-    return min ~= nil and job.grade >= min
+    return VaultRules.gradeOk(cfg.jobs, job and job.name, job and job.grade)
 end
 
 local function build()
@@ -54,28 +49,28 @@ local function build()
 end
 
 local function start()
-    job = ESX.GetPlayerData().job
+    job = Config.FrameworkJob()
     build()
 end
 
-RegisterNetEvent("esx:playerLoaded", function(xPlayer)
-    job = xPlayer and xPlayer.job or ESX.GetPlayerData().job
+RegisterNetEvent(Config.EventRoute.playerLoaded, function(data)
+    job = data and data.job or Config.FrameworkJob()
     build()
 end)
 
-RegisterNetEvent("esx:setJob", function(newJob)
+RegisterNetEvent(Config.EventRoute.setJob, function(newJob)
     job = newJob
     RavenPoints.refreshBlips()
 end)
 
 AddEventHandler("onClientResourceStart", function(name)
-    if name == GetCurrentResourceName() and ESX.IsPlayerLoaded() then
+    if name == GetCurrentResourceName() and Config.FrameworkLoaded() then
         start()
     end
 end)
 
 RavenPoints.input(Config.Interact.command, L.open, Config.Interact.key, function(p)
-    if openId or Inventory:isOpen() or Config.Hooks.CanOpen(p.key) == false then
+    if openId or Inventory.isOpen() or Config.Hooks.CanOpen(p.key) == false then
         return
     end
     TriggerServerEvent("raven_vault:open", p.key, p.index)
@@ -83,7 +78,7 @@ end)
 
 RegisterNetEvent("raven_vault:opened", function(id, snapshot, block, title, label, icon)
     openId = id
-    local ok = Inventory:openContainer({
+    local ok = Inventory.open({
         id = "vault:" .. id,
         store = snapshot,
         block = block,
@@ -99,27 +94,27 @@ end)
 
 RegisterNetEvent("raven_vault:update", function(id, snapshot, title)
     if openId == id then
-        Inventory:patchContainer("vault:" .. id, snapshot, title)
+        Inventory.update("vault:" .. id, snapshot, title)
     end
 end)
 
 RegisterNetEvent("raven_vault:closed", function(reason)
     if openId then
         openId = nil
-        Inventory:close()
+        Inventory.close()
     end
     if reason then
-        ESX.ShowNotification(reason, "error")
+        Config.FrameworkNotify(reason, "error")
     end
 end)
 
-AddEventHandler("raven_inventory:containerAction", function(cid, act, kind, name, amount)
+AddEventHandler(Inventory.events.action, function(cid, act, kind, name, amount)
     if openId and cid == "vault:" .. openId then
         TriggerServerEvent("raven_vault:action", act, kind, name, amount)
     end
 end)
 
-AddEventHandler("raven_inventory:containerClosed", function(cid)
+AddEventHandler(Inventory.events.closed, function(cid)
     if openId and cid == "vault:" .. openId then
         openId = nil
         TriggerServerEvent("raven_vault:close")
