@@ -25,7 +25,7 @@ Server side, called as `exports.raven_core:name(...)`. The compat resource does 
 | `addHoneypot` | `eventName` | Arm one more fake net event. Returns `false` when the name is taken or anti-cheat is off |
 | `secureEvent` | `name, options?, handler?` | Registers a net event of the calling resource with server checks, see [Secured net events](#secured-net-events). Returns `true`, or `false` and a reason |
 | `removeSecureEvent` | `name` | Removes one of the calling resource's secured events. Returns `false` for an event it does not own |
-| `setFrozen` | `playerId, on` | Marks a player as frozen by staff, so secured events refuse them. Each resource lifts only its own freeze, and a freeze stays when that resource stops, until it lifts it or the player leaves. The core's `/freeze` and the raven_admin panel use it. Player state bags are not read, a client can write its own |
+| `setFrozen` | `playerId, on` | Marks a player as frozen by staff, so secured events refuse them. Each resource lifts only its own freeze, and a freeze stays when that resource stops, until it lifts it or the player leaves. The core's `/freeze` and the raven_admin panel use it. Player state bags are not read |
 | `registerFarm` | `name, { duration, points?, coords?, radius?, maxAge?, bucket? }` | A farm spot for the timing API, see [Anti-cheat](anticheat.md#farm-timing) |
 | `startFarm` | `playerId, name, spec?` | Starts the round's clock on the server. Returns `true`, or `false` and `"bad"`, `"unknown"`, `"offline"`, `"far"`, `"bucket"` |
 | `claimFarm` | `playerId, name` | `true` when the round is done and the player is still at the spot. Otherwise `false` and `"none"`, `"early"` (plus ms left), `"expired"`, `"offline"`, `"far"`, `"bucket"` |

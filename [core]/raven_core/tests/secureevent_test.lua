@@ -366,7 +366,7 @@ test("player_state_bags_never_change_a_freeze", function()
     join(7)
     local calls, fn = recorder()
     exported.secureEvent("x:go", {}, fn)
-    eq(next(bagHandlers), nil, "a client can write its own state bag, so none is read")
+    eq(next(bagHandlers), nil, "no state bag handler is registered")
     invoking = "raven_admin"
     exported.setFrozen(7, true)
     send("x:go", 7)
