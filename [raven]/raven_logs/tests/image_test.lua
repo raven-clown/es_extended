@@ -1,4 +1,4 @@
-load_module("raven_logs/server/lib/image.lua")
+load_module("raven_logs/shared/domain/image.lua")
 
 test("a_picture_is_known_by_its_first_bytes", function()
     eq(LogImage.kind("\xFF\xD8\xFF\xE0rest"), "jpg")

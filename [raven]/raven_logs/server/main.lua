@@ -332,12 +332,12 @@ AddEventHandler("playerJoining", function()
     end
 end)
 
-AddEventHandler("esx:playerLoaded", function(playerId, xPlayer)
+AddEventHandler(Config.EventRoute.playerLoaded, function(playerId, player)
     if type(source) == "number" and source > 0 then
         return
     end
-    if type(xPlayer) == "table" then
-        People.loaded(playerId, xPlayer.identifier, xPlayer.name)
+    if type(player) == "table" then
+        People.loaded(playerId, Config.FrameworkLoadedPlayer(player))
     end
 end)
 

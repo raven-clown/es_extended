@@ -55,15 +55,6 @@
         "layers:client/shortcuts.lua",
         "layers:server/main.lua"
     ],
-    "raven_logs": [
-        "layers:server/cars.lua",
-        "layers:server/guard.lua",
-        "layers:server/items.lua",
-        "layers:server/journal.lua",
-        "layers:server/main.lua",
-        "layers:server/people.lua",
-        "layers:server/store.lua"
-    ],
     "raven_trunk": [
         "layers:client/main.lua",
         "layers:server/main.lua"

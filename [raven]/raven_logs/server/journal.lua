@@ -85,7 +85,7 @@ local kinds = {
                 end
             end
             local sql, params = LogSql.insert(part, json.encode, true)
-            return LogDb.bounded(MySQL.query.await, sql, params)
+            return LogDb.bounded(Config.DatabaseQuery, sql, params)
         end,
     },
     mark = {
@@ -103,7 +103,7 @@ local kinds = {
                 table.insert(byStatus[s], part[j].id)
             end
             for s, ids in pairs(byStatus) do
-                local ok, err = LogDb.bounded(MySQL.update.await, "UPDATE `raven_logs` SET `sent` = ? WHERE `id` IN (?)", { s, ids })
+                local ok, err = LogDb.bounded(Config.DatabaseSetSent, s, ids)
                 if not ok then
                     return false, err
                 end
@@ -121,7 +121,7 @@ kinds.clip = {
     end,
     write = function(part)
         for j = 1, #part do
-            local ok, err = LogDb.bounded(MySQL.update.await, "UPDATE `raven_logs` SET `clip` = ? WHERE `id` = ?", { part[j].c, part[j].id })
+            local ok, err = LogDb.bounded(Config.DatabaseSetClip, part[j].c, part[j].id)
             if not ok then
                 return false, err
             end

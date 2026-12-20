@@ -25,7 +25,10 @@ MySQL = {
     },
 }
 
-load_module("raven_logs/server/lib/text.lua")
+function AddEventHandler() end
+load_module("raven_logs/config/config.database.lua")
+load_module("raven_logs/config/functions/config.framework.server.lua")
+load_module("raven_logs/shared/domain/text.lua")
 load_module("raven_logs/server/people.lua")
 
 test("switching_character_drops_the_old_link", function()

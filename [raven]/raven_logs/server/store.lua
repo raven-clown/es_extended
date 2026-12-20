@@ -11,148 +11,6 @@ local MARK_CHUNK <const> = 500
 local RESOURCE <const> = GetCurrentResourceName()
 local batch = LogBatch.new(CHUNK)
 
-local SCHEMA <const> = {
-    [[
-        CREATE TABLE IF NOT EXISTS `raven_logs` (
-            `id` BIGINT UNSIGNED NOT NULL,
-            `category` VARCHAR(32) NOT NULL,
-            `event` VARCHAR(64) NOT NULL,
-            `title` VARCHAR(256) NOT NULL DEFAULT '',
-            `message` TEXT NULL,
-            `actor_license` VARCHAR(64) NULL,
-            `actor_identifier` VARCHAR(64) NULL,
-            `target_license` VARCHAR(64) NULL,
-            `target_identifier` VARCHAR(64) NULL,
-            `actor` TEXT NULL,
-            `target` TEXT NULL,
-            `data` MEDIUMTEXT NULL,
-            `shot` VARCHAR(40) NULL,
-            `clip` VARCHAR(40) NULL,
-            `sent` TINYINT NOT NULL DEFAULT 0,
-            PRIMARY KEY (`id`),
-            KEY `category` (`category`),
-            KEY `event` (`event`),
-            KEY `actor_license` (`actor_license`),
-            KEY `actor_identifier` (`actor_identifier`),
-            KEY `target_license` (`target_license`),
-            KEY `target_identifier` (`target_identifier`),
-            KEY `sent` (`sent`)
-        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
-    ]],
-    [[
-        CREATE TABLE IF NOT EXISTS `raven_logs_people` (
-            `license` VARCHAR(64) NOT NULL,
-            `name` VARCHAR(64) NULL,
-            `char_name` VARCHAR(64) NULL,
-            `identifier` VARCHAR(64) NULL,
-            `steam` VARCHAR(64) NULL,
-            `discord` VARCHAR(64) NULL,
-            `fivem` VARCHAR(64) NULL,
-            `ip` VARCHAR(64) NULL,
-            `first_seen` INT NOT NULL,
-            `last_seen` INT NOT NULL,
-            PRIMARY KEY (`license`),
-            KEY `name` (`name`),
-            KEY `char_name` (`char_name`),
-            KEY `identifier` (`identifier`),
-            KEY `steam` (`steam`),
-            KEY `discord` (`discord`),
-            KEY `fivem` (`fivem`)
-        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
-    ]],
-    [[
-        CREATE TABLE IF NOT EXISTS `raven_logs_items` (
-            `id` BIGINT UNSIGNED NOT NULL,
-            `identifier` VARCHAR(64) NULL,
-            `license` VARCHAR(64) NULL,
-            `char_name` VARCHAR(64) NULL,
-            `kind` VARCHAR(16) NOT NULL,
-            `name` VARCHAR(64) NOT NULL,
-            `delta` DOUBLE NOT NULL,
-            `after` DOUBLE NOT NULL,
-            `resource` VARCHAR(64) NOT NULL,
-            `event` VARCHAR(64) NULL,
-            `by_src` INT NOT NULL DEFAULT 0,
-            `location` VARCHAR(128) NULL,
-            `reason` VARCHAR(128) NULL,
-            `place` VARCHAR(64) NULL,
-            `move` VARCHAR(32) NULL,
-            `peer` VARCHAR(64) NULL,
-            `peer_char` VARCHAR(64) NULL,
-            PRIMARY KEY (`id`),
-            KEY `player` (`identifier`, `name`, `id`),
-            KEY `license` (`license`),
-            KEY `peer` (`peer`),
-            KEY `item` (`name`, `id`),
-            KEY `place` (`place`, `name`, `id`),
-            KEY `move` (`move`),
-            KEY `resource` (`resource`, `id`)
-        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
-    ]],
-    [[
-        CREATE TABLE IF NOT EXISTS `raven_logs_chars` (
-            `identifier` VARCHAR(64) NOT NULL,
-            `license` VARCHAR(64) NOT NULL,
-            `char_name` VARCHAR(64) NULL,
-            `first_seen` INT NOT NULL,
-            `last_seen` INT NOT NULL,
-            PRIMARY KEY (`identifier`),
-            KEY `license` (`license`),
-            KEY `char_name` (`char_name`)
-        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
-    ]],
-    [[
-        CREATE TABLE IF NOT EXISTS `raven_logs_vehicles` (
-            `id` BIGINT UNSIGNED NOT NULL,
-            `vid` BIGINT UNSIGNED NOT NULL,
-            `plate` VARCHAR(12) NOT NULL,
-            `model` INT UNSIGNED NOT NULL DEFAULT 0,
-            `model_name` VARCHAR(32) NULL,
-            `car_name` VARCHAR(50) NULL,
-            `action` VARCHAR(16) NOT NULL,
-            `owner` VARCHAR(64) NULL,
-            `other` VARCHAR(64) NULL,
-            `prev` VARCHAR(64) NULL,
-            `by_src` INT NOT NULL DEFAULT 0,
-            `resource` VARCHAR(64) NOT NULL,
-            `event` VARCHAR(64) NULL,
-            `reason` VARCHAR(128) NULL,
-            `price` BIGINT NOT NULL DEFAULT 0,
-            `detail` VARCHAR(128) NULL,
-            PRIMARY KEY (`id`),
-            KEY `vid` (`vid`, `id`),
-            KEY `plate` (`plate`, `id`),
-            KEY `owner` (`owner`, `id`),
-            KEY `other` (`other`, `id`),
-            KEY `model` (`model`, `id`),
-            KEY `model_name` (`model_name`, `id`),
-            KEY `car_name` (`car_name`, `id`)
-        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
-    ]],
-    [[
-        CREATE TABLE IF NOT EXISTS `raven_logs_vehicle_moves` (
-            `id` BIGINT UNSIGNED NOT NULL,
-            `vid` BIGINT UNSIGNED NOT NULL,
-            `plate` VARCHAR(12) NOT NULL,
-            `model` INT UNSIGNED NOT NULL DEFAULT 0,
-            `model_name` VARCHAR(32) NULL,
-            `car_name` VARCHAR(50) NULL,
-            `action` VARCHAR(16) NOT NULL,
-            `owner` VARCHAR(64) NULL,
-            `other` VARCHAR(64) NULL,
-            `prev` VARCHAR(64) NULL,
-            `by_src` INT NOT NULL DEFAULT 0,
-            `resource` VARCHAR(64) NOT NULL,
-            `event` VARCHAR(64) NULL,
-            `reason` VARCHAR(128) NULL,
-            `price` BIGINT NOT NULL DEFAULT 0,
-            `detail` VARCHAR(128) NULL,
-            PRIMARY KEY (`id`),
-            KEY `vid` (`vid`, `id`)
-        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
-    ]],
-}
-
 function Store.ready()
     return ready
 end
@@ -178,17 +36,6 @@ end
 function Store.marked(id)
     return marked[id] ~= nil
 end
-
-local function scalar(sql)
-    local ok, value = LogDb.bounded(MySQL.scalar.await, sql)
-    if not ok then
-        print(("^1[raven_logs] query failed: %s^7"):format(tostring(value)))
-        return nil
-    end
-    return value
-end
-
-local MAX_ID_SQL <const> = "SELECT GREATEST(COALESCE((SELECT MAX(`id`) FROM `raven_logs`), 0), COALESCE((SELECT MAX(`id`) FROM `raven_logs_items`), 0), COALESCE((SELECT MAX(`id`) FROM `raven_logs_vehicles`), 0), COALESCE((SELECT MAX(`id`) FROM `raven_logs_vehicle_moves`), 0))"
 
 local function renumber(e, now)
     e.id = LogId.next(now)
@@ -259,6 +106,15 @@ local function deliver(e)
     end
 end
 
+local function maxId()
+    local ok, value = LogDb.bounded(Config.DatabaseMaxId)
+    if not ok then
+        print(("^1[raven_logs] query failed: %s^7"):format(tostring(value)))
+        return nil
+    end
+    return value
+end
+
 ---A Duplicate error can mean the last commit worked and only its reply was lost.
 ---Rows already there with the same content count as stored, only real id clashes get a new id.
 local function settle(last)
@@ -266,7 +122,7 @@ local function settle(last)
     for i = head, last do
         ids[#ids + 1] = buffer[i].id
     end
-    local ok, rows = LogDb.bounded(MySQL.query.await, "SELECT `id`, `category`, `event`, `title` FROM `raven_logs` WHERE `id` IN (?)", { ids })
+    local ok, rows = LogDb.bounded(Config.DatabaseLogsById, ids)
     if not ok or not rows then
         return false
     end
@@ -274,9 +130,9 @@ local function settle(last)
     for i = 1, #rows do
         found[math.tointeger(tonumber(rows[i].id))] = rows[i]
     end
-    local maxId = tonumber(scalar(MAX_ID_SQL))
-    if maxId then
-        LogId.seed(maxId)
+    local highest = tonumber(maxId())
+    if highest then
+        LogId.seed(highest)
     end
     local now = os.time()
     local kept, done, clashed = {}, {}, false
@@ -320,7 +176,7 @@ local function insert()
         clipAt[#clipAt + 1] = e.clip or false
     end
     local sql, params = LogSql.insert(chunk, json.encode)
-    local ok, result = LogDb.bounded(MySQL.query.await, sql, params)
+    local ok, result = LogDb.bounded(Config.DatabaseQuery, sql, params)
     if not ok or not result then
         fails = fails + 1
         if fails == 1 or fails % 30 == 0 then
@@ -370,7 +226,7 @@ local function flushClips()
     local failed
     for i = 1, #list do
         local c = list[i]
-        if not failed and LogDb.bounded(MySQL.update.await, "UPDATE `raven_logs` SET `clip` = ? WHERE `id` = ?", { c.name, c.id }) then
+        if not failed and LogDb.bounded(Config.DatabaseSetClip, c.name, c.id) then
             Journal.done(c)
         else
             failed = true
@@ -403,7 +259,7 @@ local function flushMarks()
             for j = i, last do
                 ids[#ids + 1] = group[j].id
             end
-            local ok = not failed and LogDb.bounded(MySQL.update.await, "UPDATE `raven_logs` SET `sent` = ? WHERE `id` IN (?)", { status, ids })
+            local ok = not failed and LogDb.bounded(Config.DatabaseSetSent, status, ids)
             for j = i, last do
                 local m = group[j]
                 if ok then
@@ -461,7 +317,7 @@ function Store.pending(fromId, limit, op, cats)
         params[2] = cats
     end
     params[#params + 1] = limit
-    local ok, rows = LogDb.bounded(MySQL.query.await, sql .. " ORDER BY `id` LIMIT ?", params)
+    local ok, rows = LogDb.bounded(Config.DatabaseQuery, sql .. " ORDER BY `id` LIMIT ?", params)
     if not ok then
         error(rows, 0)
     end
@@ -481,13 +337,13 @@ function Store.lastWrite()
     end
     for i = head, tail, CHUNK do
         local sql, params = LogSql.insert(table.move(buffer, i, math.min(tail, i + CHUNK - 1), 1, {}), json.encode, true)
-        MySQL.query(sql, params)
+        Config.DatabaseSend(sql, params)
     end
     for i = 1, #clips do
-        MySQL.update("UPDATE `raven_logs` SET `clip` = ? WHERE `id` = ?", { clips[i].name, clips[i].id })
+        Config.DatabaseSetClip(clips[i].name, clips[i].id, true)
     end
     for i = 1, #marks do
-        MySQL.update("UPDATE `raven_logs` SET `sent` = ? WHERE `id` = ?", { marks[i].status, marks[i].id })
+        Config.DatabaseSetSent(marks[i].status, { marks[i].id }, true)
     end
 end
 
@@ -505,7 +361,7 @@ function Store.search(filters)
         f.player = nil
     end
     local sql, params = LogSql.search(f, os.time(), LogId.floor)
-    local rows = MySQL.query.await(sql, params) or {}
+    local rows = Config.DatabaseQuery(sql, params) or {}
     local out = {}
     for i = 1, #rows do
         out[i] = LogSql.entry(rows[i], json.decode)
@@ -522,7 +378,7 @@ Store.mediaPath = mediaPath
 local function purgeWhere(where, params)
     local unsent = 0
     while true do
-        local ok, rows = LogDb.bounded(MySQL.query.await, "SELECT `id`, `shot`, `clip`, `sent` FROM `raven_logs` WHERE " .. where .. " ORDER BY `id` LIMIT 2000", params)
+        local ok, rows = LogDb.bounded(Config.DatabaseExpiredLogs, where, params)
         if not ok then
             error(rows, 0)
         end
@@ -545,7 +401,7 @@ local function purgeWhere(where, params)
                 end
             end
         end
-        local deleted, err = LogDb.bounded(MySQL.update.await, "DELETE FROM `raven_logs` WHERE `id` IN (?)", { ids })
+        local deleted, err = LogDb.bounded(Config.DatabaseDeleteLogs, ids)
         if not deleted then
             error(err, 0)
         end
@@ -582,21 +438,16 @@ function Store.purge()
     end
 end
 
-MySQL.ready(function()
-    for i = 1, #SCHEMA do
-        local ok, err = pcall(MySQL.query.await, SCHEMA[i])
-        if not ok then
-            print(("^1[raven_logs] could not create tables: %s^7"):format(tostring(err)))
-        end
-    end
+Config.DatabaseReady(function()
+    Config.DatabaseCreate()
     Journal.recover()
-    local maxId = tonumber(scalar(MAX_ID_SQL))
-    while not maxId do
+    local highest = tonumber(maxId())
+    while not highest do
         Wait(5000)
-        maxId = tonumber(scalar(MAX_ID_SQL))
+        highest = tonumber(maxId())
     end
-    LogId.seed(maxId)
-    reid(maxId)
+    LogId.seed(highest)
+    reid(highest)
     ready = true
 
     CreateThread(function()

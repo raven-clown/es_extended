@@ -33,7 +33,7 @@ local function setup(reply)
         cb(table.unpack(reply))
     end
     load_module("raven_logs/server/lib/id.lua")
-    load_module("raven_logs/server/lib/text.lua")
+    load_module("raven_logs/shared/domain/text.lua")
     load_module("raven_logs/server/lib/embed.lua")
     LogDb = { bounded = function(fn, ...) return pcall(fn, ...) end }
     load_module("raven_logs/server/discord.lua")

@@ -150,10 +150,12 @@ local function setup(opts)
         catchUp = function() end,
     }
     Journal = nil
+    Config.EventRoute = { playerLoaded = "esx:playerLoaded", playerDeath = "esx:onPlayerDeath" }
+    load_module("raven_logs/config/config.database.lua")
     load_module("raven_logs/server/lib/id.lua")
-    load_module("raven_logs/server/lib/text.lua")
+    load_module("raven_logs/shared/domain/text.lua")
     load_module("raven_logs/server/lib/embed.lua")
-    load_module("raven_logs/server/lib/fold.lua")
+    load_module("raven_logs/shared/domain/fold.lua")
     load_module("raven_logs/server/lib/sql.lua")
     load_module("raven_logs/server/lib/batch.lua")
     load_module("raven_logs/server/journal.lua")

@@ -34,7 +34,8 @@ One place for every log on the server. Logs are written to SQL first, so none ar
 ## Requirements
 
 - oxmysql
-- raven_core 3.0.0 or newer for the anti-cheat flags and core log forwarding (optional, raven_logs runs without it)
+- raven_core 3.0.0 or newer for the anti-cheat flags, item history and core log forwarding (optional, raven_logs runs without it)
+- Or ESX Legacy, with `Config.Framework = "esx"`
 - A capture resource for pictures (optional): screencapture for webp screenshots, video and the hidden capture test, screenshot-basic for screenshots, or your own
 
 ## Install
@@ -62,10 +63,19 @@ The tables `raven_logs`, `raven_logs_people`, `raven_logs_chars`, `raven_logs_it
 
 ## Configuration
 
-The settings are in `config/config.general.lua`, the capture resource in `config/config.capture.lua`.
+| File | What is in it |
+| --- | --- |
+| `config/config.general.lua` | Framework, categories, Discord, pictures, guard, days kept and labels |
+| `config/config.capture.lua` | The resource that takes pictures and clips |
+| `config/config.events.lua` | Framework event names |
+| `config/config.database.lua` | The tables and every query. Change this file to use other table names or another database library |
+| `config/functions/config.framework.server.lua` | How the character, weapon names and anti-cheat flags are read from the framework |
+
+With `Config.Framework = "esx"` the character name, identifier and weapon names come from es_extended, guard findings are written as `anticheat` logs, and item and money history stays empty because only raven_core reports it.
 
 | Setting | What it sets |
 | --- | --- |
+| `Config.Framework` | `raven_core` (default) or `esx` |
 | `Config.Categories` | Webhook convar, color, screenshot, video seconds, coalesce window and keep days per category |
 | `Config.Discord` | Name, avatar, pacing, queue size, resend on start, paused webhook retry |
 | `Config.Screenshots`, `Config.Video` | Encoding, size, cooldowns, timeouts |

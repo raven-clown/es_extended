@@ -11,16 +11,10 @@ Deaths = {}
 local function weaponName(hash)
     if not weapons then
         weapons = {}
-        local core = People.esx()
-        if core then
-            local ok, list = pcall(core.GetWeaponList, true)
-            if ok and type(list) == "table" then
-                for h, w in pairs(list) do
-                    local key = tonumber(h)
-                    if key and type(w) == "table" then
-                        weapons[key & 0xFFFFFFFF] = w.label or w.name
-                    end
-                end
+        for h, w in pairs(Config.FrameworkWeapons() or {}) do
+            local key = tonumber(h)
+            if key and type(w) == "table" then
+                weapons[key & 0xFFFFFFFF] = w.label or w.name
             end
         end
     end
@@ -100,7 +94,7 @@ function Deaths.leaving(src)
     end
 end
 
-RegisterNetEvent("esx:onPlayerDeath", function()
+RegisterNetEvent(Config.EventRoute.playerDeath, function()
     local src = source
     if type(src) ~= "number" or src <= 0 then
         return

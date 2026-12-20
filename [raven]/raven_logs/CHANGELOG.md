@@ -2,6 +2,15 @@
 
 All notable changes to raven_logs. Versions follow [semantic versioning](https://semver.org).
 
+## [1.4.0] - 2026-12-20
+
+### Added
+- `Config.Framework`: run with raven_core or ESX Legacy, or with neither
+- `config/config.events.lua`, `config/config.database.lua` and `config/functions/config.framework.server.lua`, so framework events, queries and framework calls can be changed without touching the resource
+
+### Fixed
+- Character names are read from the new core after raven_core restarts
+
 ## [1.3.0] - 2026-12-20
 
 ### Added

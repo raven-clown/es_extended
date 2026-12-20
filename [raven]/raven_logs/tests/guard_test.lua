@@ -3,7 +3,9 @@ local world
 local function run(loops, proven, opts)
     opts = opts or {}
     world = { clock = 0, loops = 0, flags = {}, handlers = {}, threads = {} }
-    Config = { Guard = { Enabled = true, Grace = 1000, Interval = 1000000000, ProbeEvery = opts.every or 1000, ProbeMisses = 2 } }
+    Config = { Guard = { Enabled = true, Grace = 1000, Interval = 1000000000, ProbeEvery = opts.every or 1000, ProbeMisses = 2 }, EventRoute = { playerLoaded = "esx:playerLoaded" } }
+    Config.FrameworkStarted = function() return true end
+    Config.FrameworkFlag = function() return false end
     GetGameTimer = function() return world.clock end
     GetPlayerLastMsg = function() return 0 end
     GetResourceState = function() return "missing" end
