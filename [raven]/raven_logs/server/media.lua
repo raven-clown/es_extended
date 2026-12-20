@@ -24,11 +24,10 @@ local function started(name)
     return GetResourceState(name) == "started"
 end
 
----True once a capture resource has worked here, so losing it is worth a warning.
-local function available()
-    local provider = Media.provider()
+function Media.provider()
+    local provider = detect()
     seen = seen or provider ~= nil
-    return provider ~= nil
+    return provider
 end
 
 local function own(kind)
@@ -42,7 +41,7 @@ local function own(kind)
     return c[kind]
 end
 
-function Media.provider()
+local function detect()
     local want = setup().Provider or "auto"
     if want == "custom" then
         return own("Image") and "custom" or nil
@@ -381,7 +380,7 @@ function Media.image(src, cb, force)
     if not cfg.Enabled then
         return cb(nil, "off")
     end
-    if not available() then
+    if not Media.provider() then
         if not seen and (setup().Provider or "auto") == "auto" then
             return cb(nil, "off")
         end

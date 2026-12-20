@@ -9,9 +9,17 @@ local SETTLE_MS <const> = 120000
 local lastProvider = Media.provider()
 local providerSince = GetGameTimer()
 
+---Misses from before a capture resource came up say nothing about the player.
+local function unsettle()
+    providerSince = GetGameTimer()
+    for _, s in pairs(states) do
+        s.probeMisses, s.missSent = 0, nil
+    end
+end
+
 AddEventHandler("onResourceStart", function(name)
     if Media.uses(name) then
-        providerSince = GetGameTimer()
+        unsettle()
     end
 end)
 
@@ -82,7 +90,7 @@ local function probe(src, s)
             s.probeMisses, s.missSent = 0, nil
             return
         end
-        if err ~= "timeout" or not alive(src) then
+        if err ~= "timeout" or sent < providerSince + SETTLE_MS or not alive(src) then
             return
         end
         local needed = cfg.ProbeMisses or 2
@@ -90,7 +98,7 @@ local function probe(src, s)
         s.missSent = sent
         s.probeMisses = s.probeMisses + 1
         local now = GetGameTimer()
-        if s.probeMisses >= needed and now - providerSince >= SETTLE_MS and Media.worksElsewhere(src, since) then
+        if s.probeMisses >= needed and Media.worksElsewhere(src, since) then
             s.probeMisses, s.missSent = 0, nil
             flag(src, "captureBlocked", "screen capture did not answer while the connection was fine")
         elseif s.probeMisses >= needed + 3 then
@@ -108,7 +116,7 @@ CreateThread(function()
         local current = Media.provider()
         if current ~= lastProvider then
             lastProvider = current
-            providerSince = now
+            unsettle()
         end
         for src, s in pairs(states) do
             if s.nonce and now >= s.deadline then

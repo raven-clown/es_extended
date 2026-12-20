@@ -325,3 +325,15 @@ test("a_recording_that_is_not_webm_is_thrown_away", function()
     eq(removes, { "cache/clip.webm" })
     io.open = open
 end)
+
+test("a_capture_resource_seen_only_by_the_guard_is_still_missed", function()
+    reset()
+    load_module("raven_logs/server/media.lua")
+    local state = GetResourceState
+    eq(Media.provider(), "screencapture")
+    GetResourceState = function() return "stopped" end
+    local err
+    Media.image(51, function(_, e) err = e end, true)
+    eq(err, "unavailable")
+    GetResourceState = state
+end)

@@ -19,7 +19,12 @@ local function run(loops, proven, opts)
         provider = function() return "custom" end,
         clientResource = function() return nil end,
         uses = function() return opts.changeAt ~= nil end,
-        probe = function(_, cb) cb(nil, "timeout") end,
+        probe = function(_, cb)
+            if opts.answersFrom and world.clock >= opts.answersFrom then
+                return cb(true)
+            end
+            cb(nil, "timeout")
+        end,
         worksElsewhere = function(_, since)
             if type(proven) == "number" then
                 return proven <= world.clock and proven >= since
@@ -70,4 +75,8 @@ test("nobody_is_flagged_right_after_the_capture_resource_changes", function()
     eq(run(400, true, { changeAt = 200 }) > 0, true)
     run(300, true, { changeAt = 200 })
     eq(#world.flags, world.before)
+end)
+
+test("tests_missed_while_the_resource_settles_are_not_counted", function()
+    eq(run(400, true, { answersFrom = 150000 }), 0)
 end)
