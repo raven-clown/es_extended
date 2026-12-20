@@ -1,6 +1,6 @@
 # raven_syns
 
-Keeps scripts that call `exports.raven_syns:weatherUpdate(name)` working. It passes the call to [raven_weather](../../[raven]/raven_weather/README.md), which has all the weather and time features.
+Keeps scripts that call `exports.raven_syns:weatherUpdate(name)` or depend on `raven_syns` working. It passes the call to [raven_weather](../../[raven]/raven_weather/README.md), which has all the weather and time features.
 
 ## Install
 

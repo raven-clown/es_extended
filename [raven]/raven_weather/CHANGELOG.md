@@ -10,7 +10,7 @@ All notable changes to raven_weather. Versions follow [semantic versioning](http
 - The weather rules moved to `shared/domain`
 
 ### Fixed
-- `exports.raven_syns:weatherUpdate` did not work, `provide` does not answer exports. It now works through the small `[compat]/raven_syns` resource, and `provide "raven_syns"` is gone so that resource can start
+- `exports.raven_syns:weatherUpdate` did not work, `provide` does not answer exports. It now works through the small `[compat]/raven_syns` resource, and `provide "raven_syns"` is gone so that resource can start. A script that lists `raven_syns` under `dependencies` needs it too
 
 ## [1.1.0] - 2026-12-18
 

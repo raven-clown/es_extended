@@ -31,7 +31,7 @@ Weather, blackout and the game clock for every player, kept in one `GlobalState`
    ensure raven_admin
    ```
 
-3. If a script calls `exports.raven_syns:weatherUpdate`, also put [`[compat]/raven_syns`](../../[compat]/raven_syns/README.md) in place of the old resource and `ensure raven_syns` after raven_weather.
+3. If a script calls `exports.raven_syns:weatherUpdate` or lists `raven_syns` under `dependencies`, also put [`[compat]/raven_syns`](../../[compat]/raven_syns/README.md) in place of the old resource and `ensure raven_syns` after raven_weather.
 
 4. Give staff the ACE for the commands:
 
