@@ -63,7 +63,7 @@ Config.Capacity = {
 
 ## Another framework or inventory
 
-The resource's own code calls no framework and no inventory: those calls are in the three `functions/config.framework.*` and `config.inventory.client.lua` files. Out of the box they use raven_core and raven_inventory. The storage itself and its database queries come from raven_lib, whose [adapters](../raven_lib/README.md#adapters) are the place to change them.
+The resource's own code calls no framework and no inventory: those calls are in `functions/config.framework.*`, `config.inventory.client.lua` and the default hooks in `functions/config.functions.server.lua` (who owns a plate, rented and expired vehicles, the item a linked trunk asks for). Out of the box they use raven_core and raven_inventory, and `fxmanifest.lua` lists them under `dependencies`. The storage itself and its database queries come from raven_lib, whose [adapters](../raven_lib/README.md#adapters) are the place to change them.
 
 ## Exports
 

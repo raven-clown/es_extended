@@ -68,3 +68,8 @@ test("a_player_takes_what_weight_and_limit_allow", function()
     eq(TrunkRules.fits(8, { limit = 2 }, free, owned), 0)
     eq(TrunkRules.fits(8, nil, free, owned), 0)
 end)
+
+test("a_plate_written_as_a_number_still_has_its_capacity", function()
+    local numbered = TrunkRules.caps({ default = 50, plates = { [12345678] = 100 } }, hash)
+    eq(TrunkRules.capacityOf(numbered, "12345678"), 100)
+end)

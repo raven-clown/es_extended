@@ -3,7 +3,7 @@ TrunkRules = {}
 local PLATE_MAX <const> = 12
 
 local function trim(text)
-    return (text:gsub("^%s*(.-)%s*$", "%1"))
+    return (tostring(text):gsub("^%s*(.-)%s*$", "%1"))
 end
 
 ---@return string|nil the plate the way trunks are stored
