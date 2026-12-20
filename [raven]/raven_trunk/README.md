@@ -42,6 +42,10 @@ The `raven_trunk` table is created on start. It uses the same `plate`, `items`, 
 | `config.general.lua` | Key, distances, who can open, rules, linked trunk item, save interval, log name |
 | `config.capacity.lua` | Capacity mode, default, per vehicle type, per model, per plate |
 | `config.locale.lua` | Every text shown in the game |
+| `config.events.lua` | Event names of the framework |
+| `functions/config.framework.server.lua` | How the player is read from the framework, and notifications |
+| `functions/config.framework.client.lua` | Notifications and the key binding |
+| `functions/config.inventory.client.lua` | The inventory screen a trunk opens in |
 | `functions/config.functions.client.lua` | Hooks: can a trunk open, opened, closed |
 | `functions/config.functions.server.lua` | Hooks: who owns a plate, is a vehicle the real one, last check before opening, linked trunk rule, every move |
 
@@ -56,6 +60,10 @@ Config.Capacity = {
     plates = { ["ADMIN 01"] = 1000 },
 }
 ```
+
+## Another framework or inventory
+
+The resource's own code calls no framework and no inventory: those calls are in `functions/config.framework.*`, `config.inventory.client.lua` and the default hooks in `functions/config.functions.server.lua` (who owns a plate, rented and expired vehicles, the item a linked trunk asks for). Out of the box they use raven_core and raven_inventory, and `fxmanifest.lua` lists them under `dependencies`. The storage itself and its database queries come from raven_lib, whose [adapters](../raven_lib/README.md#adapters) are the place to change them.
 
 ## Exports
 
