@@ -54,5 +54,6 @@ function walk(folder, out) {
     }
 
     console.log(`${files.length} files compiled, ${failed} failed`);
+    process.exitCode = failed ? 1 : 0;
     lua.global.close();
 })();

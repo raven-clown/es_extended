@@ -1,0 +1,50 @@
+name: Bug report
+description: Something in raven_core or a raven resource does not work
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        For security problems do not open an issue, follow SECURITY.md instead.
+        Remove webhooks, license keys, tokens and IP addresses from anything you paste.
+  - type: input
+    id: resource
+    attributes:
+      label: Resource and version
+      description: The version line in its fxmanifest.lua.
+      placeholder: raven_core 3.5.1
+    validations:
+      required: true
+  - type: input
+    id: server
+    attributes:
+      label: FXServer artifact and database
+      placeholder: artifact 12345, MariaDB 11.4
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. ...
+        2. ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected and what happened
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Server console and F8 log
+      description: The full error with its stack trace.
+      render: text
+  - type: textarea
+    id: other
+    attributes:
+      label: Other resources involved
+      description: Scripts that call into the core, changes you made to config files.
