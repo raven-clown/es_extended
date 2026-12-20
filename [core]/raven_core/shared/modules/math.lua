@@ -23,7 +23,9 @@ function ESX.Math.GroupDigits(value)
         groups[#groups + 1] = digits:sub(start, start + 2)
     end
 
-    return table.concat(groups, TranslateCap("locale_digit_grouping_symbol")) .. tail
+    local symbol = TranslateCap("locale_digit_grouping_symbol")
+
+    return table.concat(groups, symbol) .. tail
 end
 
 ---@param value string | number

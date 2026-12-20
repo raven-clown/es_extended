@@ -2,6 +2,11 @@
 
 All notable changes to this core. Versions follow [semantic versioning](https://semver.org).
 
+## [3.4.1] - 2026-12-20
+
+### Fixed
+- `ESX.Math.GroupDigits` raised an error for every value since 3.0.1. Giving or throwing away account money, paycheck notifications and the garage money messages went through it, and an error during a paycheck stopped all later paychecks until a restart
+
 ## [3.4.0] - 2026-12-20
 
 ### Added

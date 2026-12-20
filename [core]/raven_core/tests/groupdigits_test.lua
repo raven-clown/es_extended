@@ -1,10 +1,10 @@
 ESX = {}
+Config = { Locale = "en" }
 
-TranslateCap = function(key)
-    if key == "locale_digit_grouping_symbol" then return "," end
-    return key
-end
+GetCurrentResourceName = function() return "raven_core" end
+LoadResourceFile = function(_, path) return __read("raven_core/" .. path) end
 
+load_module("raven_core/locale.lua")
 load_module("raven_core/shared/modules/math.lua")
 
 local group = ESX.Math.GroupDigits
@@ -43,7 +43,7 @@ end)
 
 test("groupdigits: uses the locale symbol", function()
     local saved = TranslateCap
-    TranslateCap = function() return "." end
+    TranslateCap = function() return ".", 0 end
     local ok, out = pcall(group, 1234567)
     TranslateCap = saved
     eq(ok, true)
