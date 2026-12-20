@@ -1,4 +1,4 @@
-load_module("raven_inventory/lib/robrules.lua")
+load_module("raven_lib/shared/domain/robrules.lua")
 
 local function hash(name)
     return "h:" .. string.upper(name)

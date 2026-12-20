@@ -5,10 +5,11 @@ lua54 "yes"
 name "raven_inventory"
 description "Inventory UI, hotbar, player search and robbing for raven_core"
 author "raven-clown"
-version "1.10.0"
+version "1.11.0"
 
 dependencies {
     "raven_core",
+    "raven_lib",
 }
 
 shared_scripts {
@@ -20,12 +21,12 @@ shared_scripts {
     "config/config.search.lua",
     "config/config.rob.lua",
     "config/config.locale.lua",
-    "lib/robrules.lua",
+    "@raven_lib/shared/domain/robrules.lua",
 }
 
 client_scripts {
     "config/functions/config.functions.client.lua",
-    "lib/storeview.lua",
+    "@raven_lib/shared/domain/storeview.lua",
     "client/main.lua",
     "client/shortcuts.lua",
     "client/weapons.lua",
@@ -44,5 +45,4 @@ files {
     "html/assets/*.*",
     "html/img/assets/*.*",
     "html/img/items/*.*",
-    "lib/points.lua",
 }

@@ -1,4 +1,8 @@
-local ESX = exports.raven_core:getSharedObject()
+assert(RavenPointsRules, "load @raven_lib/shared/domain/points.lua before @raven_lib/points.lua")
+assert(RavenPointsAdapter, "load @raven_lib/adapters/points.lua (or define RavenPointsAdapter) before @raven_lib/points.lua")
+
+local Rules = RavenPointsRules
+local Adapter = RavenPointsAdapter
 
 RavenPoints = {}
 
@@ -7,15 +11,13 @@ local drawn = {}
 local active = nil
 local blips = {}
 local textShown = false
-local STREAM_IN <const> = 60.0
-local STREAM_OUT <const> = 70.0
 
 RavenPoints.showText = function(text)
-    ESX.TextUI(text)
+    Adapter.showText(text)
 end
 
 RavenPoints.hideText = function()
-    ESX.HideUI()
+    Adapter.hideText()
 end
 
 local function loadModel(model)
@@ -62,15 +64,16 @@ local function despawnObject(p)
     p.entity = nil
 end
 
-local function visible(p)
-    return p.canSee == nil or p.canSee(p) == true
+local function stream(p, what)
+    if what == "spawn" then
+        spawnObject(p)
+    else
+        despawnObject(p)
+    end
 end
 
 function RavenPoints.add(p)
-    p.alive = true
-    p.radius = p.radius or 1.5
-    p.drawDistance = p.marker and p.marker.distance or 15.0
-    points[#points + 1] = p
+    points[#points + 1] = Rules.prepare(p)
     return p
 end
 
@@ -97,7 +100,7 @@ function RavenPoints.refreshBlips()
     for i = 1, #points do
         local p = points[i]
         local b = p.blip
-        if b and b.enable and visible(p) then
+        if b and b.enable and Rules.visible(p) then
             local blip = AddBlipForCoord(p.coords.x, p.coords.y, p.coords.z)
             SetBlipSprite(blip, b.sprite or 357)
             SetBlipColour(blip, b.color or 0)
@@ -139,37 +142,13 @@ CreateThread(function()
     while true do
         local ped = PlayerPedId()
         local pos = GetEntityCoords(ped)
-        local inVehicle = IsPedInAnyVehicle(ped, false)
-        local dead = IsEntityDead(ped)
-        local best, bestDist = nil, nil
-        local near, n = {}, 0
-
-        for i = 1, #points do
-            local p = points[i]
-            local d = #(pos - p.coords)
-
-            if p.object then
-                if d <= STREAM_IN and not p.entity and not p.spawning then
-                    spawnObject(p)
-                elseif d > STREAM_OUT and p.entity then
-                    despawnObject(p)
-                end
-            end
-
-            if d <= p.drawDistance and not dead and (p.vehicle == nil or p.vehicle == inVehicle) and visible(p) then
-                if p.marker and p.marker.enable ~= false then
-                    n = n + 1
-                    near[n] = p
-                end
-                if d <= p.radius and (not bestDist or d < bestDist) then
-                    best, bestDist = p, d
-                end
-            end
-        end
+        local near, best = Rules.scan(points, function(p)
+            return #(pos - p.coords)
+        end, IsEntityDead(ped), IsPedInAnyVehicle(ped, false), stream)
 
         drawn = near
         setActive(best)
-        Wait((n > 0 or best) and 250 or 750)
+        Wait(Rules.nextWait(#near, best))
     end
 end)
 
@@ -181,8 +160,8 @@ CreateThread(function()
             for i = 1, #drawn do
                 local p = drawn[i]
                 local m = p.marker
-                local col = p == active and (m.active or { 62, 199, 88, 150 }) or (m.idle or { 103, 177, 186, 150 })
-                local size = m.size or p.radius * 2.0
+                local col = Rules.markerColor(p, active)
+                local size = Rules.markerSize(p)
                 DrawMarker(m.sprite or 27, p.coords.x, p.coords.y, p.coords.z + (m.offset or -0.95), 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,
                     size, size, m.height or 1.0, col[1], col[2], col[3], col[4], false, false, 2, m.rotate == true, nil, nil, false)
             end
@@ -192,7 +171,7 @@ CreateThread(function()
 end)
 
 function RavenPoints.input(name, label, key, onPress)
-    ESX.RegisterInput(name, label, "keyboard", key, function()
+    Adapter.registerInput(name, label, key, function()
         local p = active
         if p and p.alive and not IsPauseMenuActive() then
             onPress(p)

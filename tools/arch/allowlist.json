@@ -53,8 +53,6 @@
         "layers:client/main.lua",
         "layers:client/rob.lua",
         "layers:client/shortcuts.lua",
-        "layers:lib/points.lua",
-        "layers:lib/storage.lua",
         "layers:server/main.lua"
     ],
     "raven_keys": [

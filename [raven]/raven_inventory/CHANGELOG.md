@@ -2,6 +2,14 @@
 
 All notable changes to raven_inventory. Versions follow [semantic versioning](https://semver.org).
 
+## [1.11.0] - 2026-12-20
+
+### Changed
+- Needs [raven_lib](../raven_lib/README.md) 1.0.0. The shared libraries `lib/storage.lua`, `lib/points.lua`, `lib/storeview.lua` and `lib/robrules.lua` moved there with their tests. raven_inventory loads the rob rules and the store view from `@raven_lib/shared/domain/`. Start raven_lib before raven_inventory
+
+### Removed
+- The `@raven_inventory/lib/...` files. Resources that loaded them now load `@raven_lib/...` instead
+
 ## [1.10.0] - 2026-12-18
 
 ### Changed

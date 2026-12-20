@@ -1,4 +1,4 @@
-load_module("raven_inventory/lib/storeview.lua")
+load_module("raven_lib/shared/domain/storeview.lua")
 
 test("a_full_payload_replaces_the_state_with_a_copy", function()
     local payload = { i = { bread = 2 }, a = { money = 5 }, w = { WEAPON_PISTOL = { 23 } } }

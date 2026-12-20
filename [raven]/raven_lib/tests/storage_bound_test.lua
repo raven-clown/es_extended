@@ -49,7 +49,9 @@ local function player()
     return p
 end
 
-load_module("raven_inventory/lib/storage.lua")
+load_module("raven_lib/shared/domain/storage.lua")
+load_module("raven_lib/adapters/storage.lua")
+load_module("raven_lib/storage.lua")
 local store = RavenStorage.new({ table = "t_store", key = "id" })
 
 local function rules(extra)

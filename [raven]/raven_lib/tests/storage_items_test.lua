@@ -23,7 +23,9 @@ ESX = {
 }
 exports = { raven_core = { getSharedObject = function() return ESX end } }
 
-load_module("raven_inventory/lib/storage.lua")
+load_module("raven_lib/shared/domain/storage.lua")
+load_module("raven_lib/adapters/storage.lua")
+load_module("raven_lib/storage.lua")
 local store = RavenStorage.new({ table = "t_items", key = "id" })
 local data = { items = { bread = 4 }, weapons = {}, accounts = {} }
 

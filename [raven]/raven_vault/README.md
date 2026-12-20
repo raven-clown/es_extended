@@ -16,16 +16,18 @@ Personal and shared vaults for raven_core. The vault opens inside [raven_invento
 
 ## Requirements
 
-- This core (`raven_core` 3.0.0 or newer)
-- [raven_inventory](../raven_inventory/README.md) 1.9.0 or newer
+- This core (`raven_core` 3.1.0 or newer)
+- [raven_lib](../raven_lib/README.md) 1.0.0 or newer (the storage and points libraries)
+- [raven_inventory](../raven_inventory/README.md) 1.11.0 or newer
 - oxmysql
 
 ## Install
 
 1. Copy `raven_vault` into your resources.
-2. Add it to `server.cfg` after raven_inventory:
+2. Add it to `server.cfg` after raven_lib and raven_inventory:
 
    ```
+   ensure raven_lib
    ensure raven_inventory
    ensure raven_vault
    ```
@@ -95,7 +97,7 @@ Old export names: `addInventoryFormSerial(serial, name, amount, kind)` is now `a
 ## Security
 
 - The server checks the location distance, routing bucket, job, grade, item and the `CanOpen` hook before opening, and checks them again on every move and every second
-- Moves are validated by raven_inventory's storage library: whole amounts only, the vault's rules, capacity, slots and what the player really has
+- Moves are validated by the raven_lib storage library: whole amounts only, the vault's rules, capacity, slots and what the player really has
 - Taking out needs the `take` grade on shared vaults
 - Actions are rate limited and logged to the core's Discord log as `Vault`
 

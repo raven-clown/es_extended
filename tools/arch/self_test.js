@@ -91,6 +91,19 @@ test("domain names defined in the file, parameters and strings are not natives, 
     assert.deepStrictEqual(rules(checkResource(dir), "shared/domain/x.lua"), ["Citizen", "Citizen"]);
 });
 
+test("lua files at the resource root are layer code, the manifest and adapters folder are not", () => {
+    const dir = fixture({
+        "fxmanifest.lua": "-- ESX.GetPlayerFromId\nfx_version 'cerulean'",
+        "storage.lua": "local ESX = exports.raven_core:getSharedObject()\nMySQL.query('x')",
+        "points.lua": "CreateThread(function() Wait(0) end)",
+        "adapters/storage.lua": "local ESX = exports.raven_core:getSharedObject()\nMySQL.query('x')",
+        "shared/domain/storage.lua": "local R = {}\nfunction R.ok(n) return math.floor(n) end\nreturn R",
+    });
+    const found = checkResource(dir);
+    assert.deepStrictEqual(rules(found, "storage.lua").sort(), ["MySQL", "core export"].sort());
+    assert.deepStrictEqual(found.map((e) => e.file), ["storage.lua"]);
+});
+
 let failed = 0;
 for (const [name, fn] of cases) {
     try { fn(); console.log(`ok   ${name}`); } catch (e) { failed++; console.log(`FAIL ${name}\n     ${e.message.split("\n").join("\n     ")}`); }

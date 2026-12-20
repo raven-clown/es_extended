@@ -35,7 +35,9 @@ function GetResourceState(name)
     return name == "raven_inventory" and state or "missing"
 end
 
-load_module("raven_inventory/lib/storage.lua")
+load_module("raven_lib/shared/domain/storage.lua")
+load_module("raven_lib/adapters/storage.lua")
+load_module("raven_lib/storage.lua")
 
 local store = RavenStorage.new({ table = "vault", key = "id" })
 local rules = RavenStorage.rules({})
