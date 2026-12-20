@@ -530,17 +530,11 @@ local function purgeWhere(where, params)
         if #rows == 0 then
             break
         end
-        local ids = {}
+        local ids, waiting = {}, 0
         for i = 1, #rows do
             ids[i] = rows[i].id
-        end
-        local deleted, err = LogDb.bounded(MySQL.update.await, "DELETE FROM `raven_logs` WHERE `id` IN (?)", { ids })
-        if not deleted then
-            error(err, 0)
-        end
-        for i = 1, #rows do
             if rows[i].sent == 0 then
-                unsent = unsent + 1
+                waiting = waiting + 1
             end
             if os and os.remove then
                 if rows[i].shot then
@@ -551,6 +545,11 @@ local function purgeWhere(where, params)
                 end
             end
         end
+        local deleted, err = LogDb.bounded(MySQL.update.await, "DELETE FROM `raven_logs` WHERE `id` IN (?)", { ids })
+        if not deleted then
+            error(err, 0)
+        end
+        unsent = unsent + waiting
         if #rows < 2000 then
             break
         end
