@@ -12,7 +12,7 @@ local function setup()
         raven_logs = {
             log = function(_, input)
                 if broken then
-                    error("bad input")
+                    error(type(broken) == "string" and broken or "bad input")
                 end
                 sent[#sent + 1] = input
                 return #sent
@@ -132,4 +132,37 @@ end)
 
 test("both_compat_resources_carry_the_same_forwarder", function()
     eq(__read("azael_dc-serverlogs/forward.lua"), __read("nc_discordlogs/forward.lua"))
+end)
+
+test("logs_are_kept_when_raven_logs_has_no_export", function()
+    local Forward = setup()
+    broken = "No such export log in resource raven_logs"
+    for i = 1, 5 do
+        eq(Forward.send({ title = i }, 10), nil)
+    end
+    broken = false
+    started()
+    eq(#sent, 5)
+end)
+
+test("a_log_that_waited_says_when_it_happened", function()
+    local Forward = setup()
+    state = "stopped"
+    local fields = { { name = "Item", value = "bread" } }
+    Forward.send({ title = "a", fields = fields }, 10)
+    started()
+    eq(sent[1].fields[1].name, "Item")
+    eq(sent[1].fields[2].name, "Happened")
+    eq(sent[1].fields[2].value:match("^%d+%-%d+%-%d+ %d+:%d+:%d+ UTC$") ~= nil, true)
+    eq(#fields, 1)
+end)
+
+test("a_name_from_a_players_game_is_printed_clean_and_only_a_few_times", function()
+    local Forward = setup()
+    eq(Forward.unlisted(3, "x\n^^11fake"), "x 11fake")
+    eq(Forward.unlisted(3, "x\n^^11fake"), nil)
+    eq(Forward.unlisted(3, "b"), "b")
+    eq(Forward.unlisted(3, "c"), "c")
+    eq(Forward.unlisted(3, "d"), nil)
+    eq(Forward.unlisted(4, "d"), "d")
 end)

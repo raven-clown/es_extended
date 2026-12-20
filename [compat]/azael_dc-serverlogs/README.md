@@ -21,14 +21,14 @@ The webhook links are only read on the server. They now sit in files, so do not 
 
 | Old setting | What happens |
 | --- | --- |
-| `Discord.Webhooks` | Each event gets the category `az_<event>` with that webhook. A name Discord cannot use as a category gets a short code |
+| `Discord.Webhooks` | Each event gets the category `az_<event>` with that webhook. A short code is added when a name cannot be written as one, or two names would share it |
 | `Login`, `Logout`, `Chat`, `Dead` | Used for the raven_logs join, leave, chat and death logs |
 | `Discord.Avatar.URL` | Avatar of the messages |
-| `General.Color` | The color numbers your scripts send |
+| `General.Color` | The color numbers your scripts send, also as chat codes such as `^2` |
 | `General.Screenshot` | Which events take a picture. Pictures are taken and kept by raven_logs, the old upload links are not used |
-| `General.EventHandler.Enable` | Turns the old server events on or off |
+| `General.EventHandler` | The server event names listed there, and whether they are on |
 
-Not carried over: the custom API mode (`Type = 'CUS'`), the chat word filter and role mentions.
+Not carried over: the custom API mode (`Type = 'CUSTOM'`), the chat word filter, role mentions and `CONFIG.Bridge`. For scripts that call nc_discordlogs through the bridge, use [`[compat]/nc_discordlogs`](../nc_discordlogs/README.md).
 
 ## Logs from a player's game
 

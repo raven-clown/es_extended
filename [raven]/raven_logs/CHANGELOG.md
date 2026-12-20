@@ -5,7 +5,7 @@ All notable changes to raven_logs. Versions follow [semantic versioning](https:/
 ## [1.5.0] - 2026-12-20
 
 ### Added
-- `route` export: give a category its own webhook from another resource, when its convar is not set
+- `route` export: give a category its own webhook from another resource, when its convar is not set. After a restart those logs wait for the webhook instead of going to the default channel
 - `builtin` export: change the channel, title, color, picture and quiet zones of join, leave, death and chat logs, or keep one off Discord
 - `log` takes a six digit hex color, `public` (the Discord message names no player), `image` (an https picture) and `discord = false`
 - Chat logs with `Config.Chat`, off by default, and a `chat` category

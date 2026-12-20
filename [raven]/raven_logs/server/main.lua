@@ -30,7 +30,9 @@ local function resolve(name)
             value = cat.url or ""
         end
         local fallback = Config.Categories.default
-        if value == "" and fallback then
+        if value == "" and cat.waits then
+            out.status = 0
+        elseif value == "" and fallback then
             value = webhook(fallback.webhook)
             if value == "" then
                 value = fallback.url or ""
@@ -62,7 +64,7 @@ end
 local function warnWebhooks()
     local silent, broken = {}, {}
     for name, cat in pairs(Config.Categories) do
-        if cat.discord ~= false and not Logs.route(name) then
+        if cat.discord ~= false and not cat.waits and not Logs.route(name) then
             local list = Logs.status(name) == 0 and broken or silent
             list[#list + 1] = name
         end

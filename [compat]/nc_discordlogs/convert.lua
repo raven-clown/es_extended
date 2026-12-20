@@ -51,11 +51,21 @@ function Convert.setup(config)
     local function route(name, url, color)
         routes[#routes + 1] = { name = name, def = { url = url, color = text(color), username = text(look.username), avatar = link(look.avatar) } }
     end
+    local names, reserved = {}, {}
     for name, value in pairs(config.Webhooks or {}) do
-        local url = link(value)
-        if type(name) == "string" and url then
-            route(LogForward.category(PREFIX, name), url, look.color)
+        if type(name) == "string" and link(value) then
+            names[#names + 1] = name
         end
+    end
+    for key in pairs(GENERAL) do
+        local entry = (config.GeneralWebhooks or {})[key]
+        if type(entry) == "table" and link(entry.webhook) then
+            reserved[PREFIX .. key] = true
+        end
+    end
+    LogForward.claim(PREFIX, names, reserved)
+    for _, name in ipairs(names) do
+        route(LogForward.category(PREFIX, name), link(config.Webhooks[name]), look.color)
     end
     for key, event in pairs(GENERAL) do
         local entry = (config.GeneralWebhooks or {})[key]

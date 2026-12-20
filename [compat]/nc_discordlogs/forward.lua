@@ -6,6 +6,8 @@ local TARGET <const> = "raven_logs"
 local held, head, tail, lost = {}, 1, 0, 0
 local wanted, registered = nil, false
 local minutes = {}
+local claimed, taken = {}, {}
+local warned, warnedBy, warnings = {}, {}, 0
 
 local function hash(text)
     local h = 2166136261
@@ -15,8 +17,7 @@ local function hash(text)
     return ("%08x"):format(h)
 end
 
----A category name raven_logs keeps as it is, different for every old name
-function Forward.category(prefix, name)
+local function plain(prefix, name)
     local safe = (name:lower():gsub("[^a-z0-9_%-]+", "_"))
     if name:find("[\128-\255]") or not safe:find("[a-z0-9]") then
         return prefix .. hash(name)
@@ -25,6 +26,37 @@ function Forward.category(prefix, name)
         return prefix .. safe:sub(1, 32 - #prefix - 9) .. "_" .. hash(name)
     end
     return prefix .. safe
+end
+
+local function marked(category, name)
+    return category:sub(1, 23) .. "_" .. hash(name)
+end
+
+---Keeps configured names apart when they would share a category, or take one of the reserved ones
+function Forward.claim(prefix, names, reserved)
+    local groups = {}
+    for _, name in ipairs(names) do
+        local category = plain(prefix, name)
+        groups[category] = groups[category] or {}
+        table.insert(groups[category], name)
+    end
+    claimed, taken = {}, {}
+    for category, group in pairs(groups) do
+        local shared = #group > 1 or (reserved and reserved[category])
+        for _, name in ipairs(group) do
+            claimed[name] = shared and marked(category, name) or category
+            taken[claimed[name]] = true
+        end
+    end
+end
+
+---A category name raven_logs keeps as it is
+function Forward.category(prefix, name)
+    if claimed[name] then
+        return claimed[name]
+    end
+    local category = plain(prefix, name)
+    return taken[category] and marked(category, name) or category
 end
 
 ---The channels and built in log settings to ask raven_logs for, again after each of its restarts
@@ -63,6 +95,10 @@ local function deliver(input)
         return exports.raven_logs:log(input)
     end)
     if not ok then
+        --@ raven_logs is up but its scripts did not load, keep the log until it does
+        if tostring(id):find("No such export", 1, true) then
+            return false
+        end
         print(("^1[%s] raven_logs refused a log: %s^7"):format(GetCurrentResourceName(), tostring(id)))
         return true
     end
@@ -79,6 +115,15 @@ local function remember(src)
         return nil
     end
     return { name = name, license = GetPlayerIdentifierByType(src, "license") }
+end
+
+local function stamp(input)
+    local fields = {}
+    for i, field in ipairs(input.fields or {}) do
+        fields[i] = field
+    end
+    fields[#fields + 1] = { name = "Happened", value = os.date("!%Y-%m-%d %H:%M:%S UTC") }
+    input.fields = fields
 end
 
 function Forward.flush()
@@ -119,6 +164,7 @@ function Forward.send(input, limit)
         end
     end
     input.actor, input.target = remember(input.actor), remember(input.target)
+    stamp(input)
     tail = tail + 1
     held[tail] = input
     if tail - head + 1 > (tonumber(limit) or 500) then
@@ -139,8 +185,21 @@ function Forward.allow(src, perMinute, now)
     return used.count <= perMinute
 end
 
+---A name from a player's game that is not allowed, cleaned for the console. Each is returned once, a few per player
+function Forward.unlisted(src, name)
+    local clean = (name:gsub("%c", " ")):gsub("%^", ""):sub(1, 64)
+    if warned[clean] or warnings >= 100 or (warnedBy[src] or 0) >= 3 then
+        return nil
+    end
+    warned[clean] = true
+    warnedBy[src] = (warnedBy[src] or 0) + 1
+    warnings = warnings + 1
+    return clean
+end
+
 function Forward.forget(src)
     minutes[src] = nil
+    warnedBy[src] = nil
 end
 
 AddEventHandler("onResourceStop", function(name)

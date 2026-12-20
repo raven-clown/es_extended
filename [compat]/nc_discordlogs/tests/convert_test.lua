@@ -136,3 +136,20 @@ test("a_players_game_speaks_only_for_itself", function()
     eq(out.fields[2].name, "Plate")
     eq(out.data.from, "nc_discordlogs client")
 end)
+
+test("names_that_would_share_a_category_are_kept_apart", function()
+    local mine = config()
+    mine.Webhooks = { ["police:put"] = "https://d/a", police_put = "https://d/b", death = "https://d/c" }
+    local byUrl = {}
+    for _, route in ipairs(Convert.setup(mine).routes) do
+        byUrl[route.def.url] = route.name
+    end
+    eq(byUrl["https://d/a"] ~= byUrl["https://d/b"], true)
+    eq(byUrl["https://d/death"], "nc_death")
+    eq(byUrl["https://d/c"] ~= "nc_death", true)
+    eq(Convert.input({ webhook = "police:put" }, mine).category, byUrl["https://d/a"])
+    eq(Convert.input({ webhook = "police_put" }, mine).category, byUrl["https://d/b"])
+    eq(Convert.input({ webhook = "death" }, mine).category, byUrl["https://d/c"])
+    local other = Convert.input({ webhook = "Police_Put" }, mine).category
+    eq(other ~= byUrl["https://d/a"] and other ~= byUrl["https://d/b"], true)
+end)

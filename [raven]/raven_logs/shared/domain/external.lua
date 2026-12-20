@@ -39,7 +39,14 @@ end
 ---@param who { name: string|nil, killer: string|nil, weapon: string|nil, coords: table|nil, message: string|nil }
 function External.apply(log, def, who)
     log.category = def.category or log.category
-    log.title = External.format(def.title, who.name) or log.title
+    local title = External.format(def.title, who.name)
+    if title then
+        --@ The usual title of a leave log is where the reason is written
+        if log.event == "leave" then
+            log.message = log.message or log.title
+        end
+        log.title = title
+    end
     if log.event == "killed" then
         log.message = External.format(def.target, who.killer, who.weapon) or log.message
     elseif log.event == "died" then

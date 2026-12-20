@@ -91,3 +91,31 @@ test("an_event_listed_for_pictures_takes_one", function()
     mine.General.Screenshot.Enable = false
     eq(Convert.input({ event = "Jail", content = "x", source = 3 }, mine).screenshot, nil)
 end)
+
+test("an_old_chat_color_code_uses_that_color_number", function()
+    eq(Convert.input(Convert.legacy("Admin", "c", 3, "^2"), config()).color, "#99CC00")
+end)
+
+test("the_custom_api_mode_is_reported", function()
+    eq(Convert.unsupported({ General = { Option = { Type = "CUSTOM" } } }), "CUSTOM")
+    eq(Convert.unsupported({ General = { Option = { Type = "DISCORD" } } }), nil)
+    eq(Convert.unsupported({}), nil)
+end)
+
+test("the_old_list_of_server_events_is_used", function()
+    eq(#Convert.events({}), 3)
+    eq(Convert.events({ General = { EventHandler = { Enable = true, Events = { "mine:log", 5, "" } } } }), { "mine:log" })
+    eq(Convert.events({ General = { EventHandler = { Enable = false, Events = { "mine:log" } } } }), {})
+end)
+
+test("names_that_differ_only_in_case_are_kept_apart", function()
+    local mine = config()
+    mine.Discord.Webhooks = { VaultPut = "https://d/a", vaultput = "https://d/b" }
+    local byUrl = {}
+    for _, route in ipairs(Convert.setup(mine).routes) do
+        byUrl[route.def.url] = route.name
+    end
+    eq(byUrl["https://d/a"] ~= byUrl["https://d/b"], true)
+    eq(Convert.input({ event = "VaultPut" }, mine).category, byUrl["https://d/a"])
+    eq(Convert.input({ event = "vaultput" }, mine).category, byUrl["https://d/b"])
+end)

@@ -385,10 +385,22 @@ test("a_death_right_before_a_disconnect_is_logged_while_the_player_is_known", fu
     eq(order, { "death", "forget" })
 end)
 
-local function external()
+local function external(saved, owner)
     world.exports = {}
     exports = setmetatable({}, { __call = function(_, name, fn) world.exports[name] = fn end })
-    SetTimeout = function(_, fn) fn() end
+    local timers = {}
+    SetTimeout = function(_, fn) timers[#timers + 1] = fn end
+    world.later = function()
+        local due = timers
+        timers = {}
+        for i = 1, #due do
+            due[i]()
+        end
+    end
+    saved = saved or {}
+    GetResourceKvpString = function(key) return saved[key] end
+    SetResourceKvp = function(key, value) saved[key] = value end
+    GetResourceState = function() return owner or "started" end
     GetInvokingResource = function() return "nc_discordlogs" end
     GetPlayerName = function() return "Somchai" end
     Discord.identity = function() end
@@ -466,4 +478,76 @@ test("a_log_asked_off_discord_is_only_stored", function()
     drain()
     eq(world.rows[id].sent, 2)
     eq(#world.pushed, 0)
+end)
+
+local function restarted(saved, owner)
+    setup()
+    external(saved, owner)
+end
+
+test("a_private_channel_waits_for_its_webhook_after_a_restart", function()
+    local saved = {}
+    restarted(saved)
+    world.exports.route("nc_police", { url = "https://d/private" })
+    world.later()
+    restarted(saved)
+    eq(Logs.route("nc_police"), nil)
+    eq(Logs.status("nc_police"), 0)
+    world.exports.route("nc_police", { url = "https://d/private" })
+    eq(Logs.route("nc_police"), "https://d/private")
+end)
+
+test("a_channel_its_owner_no_longer_sets_falls_back", function()
+    local saved = {}
+    restarted(saved)
+    world.exports.route("nc_kept", { url = "https://d/a" })
+    world.exports.route("nc_gone", { url = "https://d/b" })
+    world.later()
+    restarted(saved)
+    world.exports.route("nc_kept", { url = "https://d/a" })
+    eq(Logs.route("nc_gone"), nil)
+    world.later()
+    eq(Logs.route("nc_gone"), "https://d/1")
+    eq(Logs.route("nc_kept"), "https://d/a")
+    restarted(saved)
+    eq(Logs.route("nc_gone"), "https://d/1")
+end)
+
+test("a_channel_of_a_removed_resource_is_forgotten", function()
+    local saved = {}
+    restarted(saved)
+    world.exports.route("nc_police", { url = "https://d/private" })
+    restarted(saved, "missing")
+    eq(Logs.route("nc_police"), "https://d/1")
+end)
+
+test("channels_added_while_old_logs_are_purged_do_not_skip_a_category", function()
+    setup()
+    local asked = {}
+    Config.KeepDays = 90
+    for i = 1, 8 do
+        Config.Categories["kept" .. i] = { keep = 365 }
+    end
+    local added = 0
+    LogDb.bounded = function(fn, a, b)
+        if fn == Config.DatabaseExpiredLogs then
+            asked[#asked + 1] = { where = a, params = b }
+            for _ = 1, 40 do
+                added = added + 1
+                Config.Categories["new" .. added] = {}
+            end
+            return true, {}
+        end
+        return pcall(fn, a, b)
+    end
+    Store.purge()
+    local last = asked[#asked]
+    eq(last.where:find("NOT IN") ~= nil, true)
+    local listed = {}
+    for _, name in ipairs(last.params[1]) do
+        listed[name] = true
+    end
+    for i = 1, 8 do
+        eq(listed["kept" .. i], true)
+    end
 end)

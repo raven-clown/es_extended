@@ -19,7 +19,7 @@ The webhook links are only read on the server. They now sit in files, so do not 
 
 | Old setting | What happens |
 | --- | --- |
-| `Config.Webhooks` | Each name gets the category `nc_<name>` with that webhook. A name Discord cannot use as a category gets a short code |
+| `Config.Webhooks` | Each name gets the category `nc_<name>` with that webhook. A short code is added when a name cannot be written as one, or two names would share it |
 | `Config.GeneralWebhooks` | Join, leave, death and chat use their webhook, title, text, color, screenshot and blocked zones |
 | `Config.DefaultMessageData` | Name, avatar and color of the messages |
 | `Config.ServerWillSendToDiscord` | Still asked. Returning false keeps the log off Discord, it is still stored |

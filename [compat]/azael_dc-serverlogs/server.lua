@@ -1,11 +1,8 @@
-local EVENTS <const> = { "azael_discordlogs:sendToDiscord", "azael_dc-serverlogs:sendToDiscord", "azael_dc-serverlogs:insertData" }
-local general = CONFIG.General or {}
-local warned, warnings = {}, 0
-
 LogForward.wants(ServerLogsConvert.setup(CONFIG))
 
-if general.Option and general.Option.Type == "CUS" then
-    print("^3[azael_dc-serverlogs] the custom API mode is not supported, logs go to raven_logs^7")
+local mode = ServerLogsConvert.unsupported(CONFIG)
+if mode then
+    print(("^3[azael_dc-serverlogs] the '%s' mode is not supported, logs go to raven_logs^7"):format(mode))
 end
 
 local function send(data)
@@ -14,16 +11,14 @@ end
 
 exports("insertData", send)
 
-if not general.EventHandler or general.EventHandler.Enable ~= false then
-    for i = 1, #EVENTS do
-        AddEventHandler(EVENTS[i], function(first, ...)
-            local from = source
-            if type(from) == "number" and from > 0 then
-                return
-            end
-            send(type(first) == "table" and first or ServerLogsConvert.legacy(first, ...))
-        end)
-    end
+for _, event in ipairs(ServerLogsConvert.events(CONFIG)) do
+    AddEventHandler(event, function(first, ...)
+        local from = source
+        if type(from) == "number" and from > 0 then
+            return
+        end
+        send(type(first) == "table" and first or ServerLogsConvert.legacy(first, ...))
+    end)
 end
 
 RegisterNetEvent("azael_dc-serverlogs:client", function(data)
@@ -37,10 +32,11 @@ RegisterNetEvent("azael_dc-serverlogs:client", function(data)
     local log, blocked = ServerLogsConvert.client(data, CONFIG, Compat, src)
     if log then
         LogForward.send(log, Compat.Hold)
-    elseif blocked and not warned[blocked] and warnings < 20 then
-        warned[blocked] = true
-        warnings = warnings + 1
-        print(("^3[azael_dc-serverlogs] ignored a log from a player's game for '%s'. Add it to ClientLogs in compat.lua to accept it^7"):format((blocked:gsub("%^%d", ""):sub(1, 64))))
+    elseif blocked then
+        local name = LogForward.unlisted(src, blocked)
+        if name then
+            print(("^3[azael_dc-serverlogs] ignored a log from a player's game for '%s'. Add it to ClientLogs in compat.lua to accept it^7"):format(name))
+        end
     end
 end)
 

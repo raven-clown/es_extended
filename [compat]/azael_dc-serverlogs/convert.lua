@@ -5,6 +5,7 @@ ServerLogsConvert = Convert
 local FROM <const> = "azael_dc-serverlogs"
 local PREFIX <const> = "az_"
 local BUILTIN <const> = { Login = "join", Logout = "leave", Chat = "chat", Dead = "death" }
+local EVENTS <const> = { "azael_discordlogs:sendToDiscord", "azael_dc-serverlogs:sendToDiscord", "azael_dc-serverlogs:insertData" }
 
 local function text(value)
     if type(value) == "number" then
@@ -54,14 +55,19 @@ function Convert.setup(config)
     local shots = pictured(config)
     local avatar = link(discord.Avatar and discord.Avatar.URL)
     local routes, builtins = {}, {}
+    local names = {}
     for name, value in pairs(discord.Webhooks or {}) do
-        local url = link(value)
-        if type(name) == "string" and url then
-            local category = LogForward.category(PREFIX, name)
-            routes[#routes + 1] = { name = category, def = { url = url, avatar = avatar } }
-            if BUILTIN[name] then
-                builtins[#builtins + 1] = { event = BUILTIN[name], def = { category = category, screenshot = shots[name] ~= nil or nil } }
-            end
+        if type(name) == "string" and link(value) then
+            names[#names + 1] = name
+        end
+    end
+    LogForward.claim(PREFIX, names)
+    for _, name in ipairs(names) do
+        local url = link(discord.Webhooks[name])
+        local category = LogForward.category(PREFIX, name)
+        routes[#routes + 1] = { name = category, def = { url = url, avatar = avatar } }
+        if BUILTIN[name] then
+            builtins[#builtins + 1] = { event = BUILTIN[name], def = { category = category, screenshot = shots[name] ~= nil or nil } }
         end
     end
     return { routes = routes, builtins = builtins }
@@ -79,6 +85,8 @@ function Convert.input(data, config, resource)
     local options = type(data.options) == "table" and data.options or {}
     local colors = config.General and config.General.Color or {}
     local src = tonumber(data.source)
+    --@ The old server events also send chat color codes such as ^2
+    local code = tonumber(data.color) or tonumber(type(data.color) == "string" and data.color:match("^%^(%d)$") or nil)
     local fields = list(data.fields)
     local at = point(data.coords)
     if at then
@@ -91,12 +99,36 @@ function Convert.input(data, config, resource)
         message = text(data.content),
         actor = src and src > 0 and src or nil,
         fields = #fields > 0 and fields or nil,
-        color = colors[tonumber(data.color)],
+        color = colors[code],
         image = link(data.image),
         public = options.public == true or nil,
         screenshot = pictured(config)[event] ~= nil or nil,
         data = { from = FROM, webhook = event, resource = resource },
     }
+end
+
+---@return string|nil mode the old sending mode when it is one that is not supported
+function Convert.unsupported(config)
+    local kind = config.General and config.General.Option and config.General.Option.Type
+    return kind and kind ~= "DISCORD" and tostring(kind) or nil
+end
+
+---The server events older scripts trigger, as listed in the old config
+function Convert.events(config)
+    local handler = config.General and config.General.EventHandler
+    if handler and handler.Enable == false then
+        return {}
+    end
+    if not handler or type(handler.Events) ~= "table" then
+        return { table.unpack(EVENTS) }
+    end
+    local out = {}
+    for _, name in ipairs(handler.Events) do
+        if type(name) == "string" and name ~= "" then
+            out[#out + 1] = name
+        end
+    end
+    return out
 end
 
 ---The arguments of the old server events, in their order

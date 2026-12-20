@@ -139,7 +139,7 @@ local snapshot = exports.raven_logs:snapshot(source)
 
 `color` is a name from `Config.Colors` or a six digit hex value. `public = true` stores the players but leaves them out of the Discord message, `image` adds an https picture and `discord = false` keeps the log in SQL only.
 
-Another resource can give a category its own webhook. The category's convar still wins when it is set:
+Another resource can give a category its own webhook. The category's convar still wins when it is set. raven_logs remembers which categories were given one: after a restart their logs wait until `route` is called again, so call it again when raven_logs starts. A category your resource no longer sets falls back ten seconds after its first call.
 
 ```lua
 exports.raven_logs:route("shop", { url = "https://discord.com/api/webhooks/...", color = "green", username = "Shop" })
