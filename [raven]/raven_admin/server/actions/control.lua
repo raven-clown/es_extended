@@ -176,7 +176,7 @@ local function groupRun(ctx, op, src, i, n, extra)
     elseif op == "revive" then
         Core.revive(src)
     elseif op == "freeze" or op == "unfreeze" then
-        Player(src).state:set("raven_admin_frozen", op == "freeze", true)
+        Core.freeze(src, op == "freeze")
     elseif op == "bucket" then
         if Core.bucketOf(src) ~= extra.bucket then
             remember(src)
@@ -264,7 +264,7 @@ A.freeze = { perm = "freeze", run = function(ctx, p)
         return fail(err)
     end
     local on = p.on == true
-    Player(src).state:set("raven_admin_frozen", on, true)
+    Core.freeze(src, on)
     Core.log(ctx, "freeze", on and "Freeze" or "Unfreeze", nil, src)
     return { ok = true, frozen = on }
 end }

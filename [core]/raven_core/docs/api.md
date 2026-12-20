@@ -23,6 +23,9 @@ Server side, called as `exports.raven_core:name(...)`. The compat resource does 
 | `authorizeEntity` | `playerId, model, count?, ms?` | See [Anti-cheat](anticheat.md) |
 | `flag` | `playerId, reason, detail?` | Raise an anti-cheat flag through the same cooldown, log and `Actions` as the core checks |
 | `addHoneypot` | `eventName` | Arm one more fake net event. Returns `false` when the name is taken or anti-cheat is off |
+| `secureEvent` | `name, options?, handler?` | Registers a net event of the calling resource with server checks, see [Secured net events](#secured-net-events). Returns `true`, or `false` and a reason |
+| `removeSecureEvent` | `name` | Removes one of the calling resource's secured events. Returns `false` for an event it does not own |
+| `setFrozen` | `playerId, on` | Marks a player as frozen by staff, so secured events refuse them. Each resource lifts only its own freeze, and a freeze stays when that resource stops, until it lifts it or the player leaves. The core's `/freeze` and the raven_admin panel use it. Player state bags are not read |
 | `registerFarm` | `name, { duration, points?, coords?, radius?, maxAge?, bucket? }` | A farm spot for the timing API, see [Anti-cheat](anticheat.md#farm-timing) |
 | `startFarm` | `playerId, name, spec?` | Starts the round's clock on the server. Returns `true`, or `false` and `"bad"`, `"unknown"`, `"offline"`, `"far"`, `"bucket"` |
 | `claimFarm` | `playerId, name` | `true` when the round is done and the player is still at the spot. Otherwise `false` and `"none"`, `"early"` (plus ms left), `"expired"`, `"offline"`, `"far"`, `"bucket"` |
@@ -71,6 +74,7 @@ Client side: `getDimension`, `getStatus`, `getStatuses`, `getSkin`, `getSavedSki
 | `ESX.DiscordLog(name, title, color, message)` | Queued and batched per webhook, see `config/server/logs.lua` |
 | `ESX.DiscordLogFields(name, title, color, fields)` | Same, with embed fields |
 | `ESX.SetAntiCheatExempt`, `ESX.AuthorizeEntity` | Same as the exports |
+| `ESX.SecureEvent(name, options?, handler?)` | Same as the `secureEvent` export. `Config.Functions.Server.SecureEvent = false` leaves it out |
 | `ESX.SetItemRules`, `ESX.GetItemRules`, `ESX.ItemAllowed` | Same as the exports |
 | `ESX.GetDimension`, `ESX.SetDimension`, `ESX.CanEnterDimension`, `ESX.GetDimensions`, `ESX.GetAvailableDimensions`, `ESX.GetDimensionCount`, `ESX.GetDimensionPlayers` | Same as the exports |
 
@@ -136,13 +140,47 @@ Server events the core fires (listen with `AddEventHandler`):
 | `esx:skin:changed` | `playerId, kind, outfitName?` (`kind` is `skin`, `outfit` or `clientOutfit`) |
 | `esx:onPaycheck` | `playerId, money, jobName, items` |
 | `esx:onWeaponCosmetics` / `esx:onRollWeaponSkin` | weapon skin details |
-| `esx:playerFlagged` | `playerId, reason, detail` |
+| `esx:playerFlagged` | `playerId, reason, detail, action?` (`action` is set when the flag carries its own, as secured events do) |
 | `esx:massTeleport` | `coords, players` |
 | `esx:jobsRefreshed` / `esx:jobRefreshed` | |
 
 Check the source in `server/` for the exact payload of an event before depending on a field.
 
 Client events from the server worth knowing: `esx:dimensionChanged`, `esx:status:tick` (every status, for HUDs), `esx:inventorySync` (item totals, see below), `esx:inventoryFull`, `esx:setAccountMoney`, `esx:setJob`.
+
+## Secured net events
+
+`exports.raven_core:secureEvent(name, options, handler)` (or `ESX.SecureEvent`) registers a net event of your resource. The core runs the checks below on the server for every call, and calls `handler(playerId, ...)` only when all of them pass. The event belongs to the calling resource: it is removed when that resource stops, another resource can not take the name, and the owner can register it again to change the options. A name has the form `resource:action`; names without a colon, and names starting with `esx:`, `es_extended:`, `raven_core:`, `txAdmin:` or `__cfx_`, are refused. The handler is a function, or a function reference passed from another resource.
+
+```lua
+exports.raven_core:secureEvent("myshop:buy", {
+    rate = { burst = 3, refill = 1000 },
+    payload = { args = 2, string = 32 },
+    distance = { coords = vector3(25.7, -1347.3, 29.5), max = 5.0 },
+    require = { jobs = { shop = 0 } },
+    action = { payload = "kick" },
+}, function(playerId, itemName, count)
+    -- every check passed
+end)
+```
+
+| Option | Default | Check |
+| --- | --- | --- |
+| `rate` | `SecureEvents.Rate` (5 calls, one back every 1000 ms) | `{ burst, refill }` per player per event, `false` = off |
+| `payload` | `SecureEvents.Payload` (8 arguments, strings up to 1024, tables 3 deep with 64 entries over all arguments) | `{ args, string, depth, entries }`, `false` = off. `string` also applies to table keys, keys other than strings and numbers are refused |
+| `loaded` | `true` | The player has a loaded character |
+| `notFrozen` | `true` | No staff freeze (`/freeze`, the raven_admin panel or the `setFrozen` export) |
+| `alive` | `true` | The player's health, as the server sees it, is above `Movement.DeadHealth` |
+| `require` | none | The same `require` table as `meetsRequirement`, outfits and dimensions (`jobs`, `duty`, `groups`, `ranks`, `items`, `meta`, `any`) |
+| `distance` | none | `{ coords = vector3 or a list of them, max }` (any point within `max` meters), or `{ netId = n, max }` where argument `n` is the network id of an entity that must exist and be within `max` meters (anything that is not a whole positive number fails the check). The player's ped position is read on the server |
+| `action` | `SecureEvents.Actions` | `'ignore'`, `'log'`, `'kick'` or `'ban'` for every check, or a table per check (`rate`, `payload`, `loaded`, `alive`, `frozen`, `distance`, `require`). Checks left out keep the config default |
+| `handler` | | The handler, when it is not passed as the third argument |
+
+Checks run in the order of the table, cheapest first, and stop at the first failure. A failure raises the flag `secureEvent` with the event name and the check (`myshop:buy distance`) and then applies the action. The log cooldown (`FlagCooldown`) counts per player, event and check. A `kick` or `ban` acts once per player and event, until the player leaves. The handler never runs after a failure, whatever the action. Calls the server makes itself (`TriggerEvent` with no player) are ignored.
+
+A handler registered from another resource is called across resources, like an export, so it gets plain values: the player id first, then the arguments as sent.
+
+`tools/bench/secure_event.lua` measures the overhead against a plain `RegisterNetEvent`, see [Benchmarks](benchmarks.md#secured-net-events).
 
 ## Inventory sync
 

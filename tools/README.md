@@ -46,6 +46,13 @@ cd loadtest
 node ../unit/run.js ../bench/inventory_sync.lua
 ```
 
+`bench/secure_event.lua` loads the real `server/modules/guard.lua` and `server/modules/secure.lua` with stubbed natives and 2,000 loaded players, and times a plain `RegisterNetEvent` handler against secured events with the default options, table arguments, a job requirement, a distance to a point, both, and calls refused by the rate limit. It prints ns per call (best of 5 rounds of 400,000 calls) and how many calls reached the handler.
+
+```sh
+cd loadtest
+node ../unit/run.js ../bench/secure_event.lua
+```
+
 ## loadtest
 
 Runs the real server Lua of the core inside a Lua 5.4 VM (wasmoon) under Node, with a host layer that provides the FXServer natives, events, timers, state bags and an oxmysql compatible bridge to the database. Virtual players connect, play and leave in a loop.

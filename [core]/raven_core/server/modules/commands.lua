@@ -700,6 +700,7 @@ ESX.RegisterCommand(
         Core.SetAntiCheatExempt(args.playerId.source, -1, "godmode")
         Core.SetAntiCheatExempt(args.playerId.source, -1, "abilities")
         args.playerId.triggerEvent("esx:freezePlayer", "freeze")
+        Core.SetFrozen(args.playerId.source, true)
         -- if Config.AdminLogging then
         --     ESX.DiscordLogFields("UserActions", "Admin Freeze /freeze Triggered!", "pink", {
         --         { name = "Player", value = xPlayer and xPlayer.name or "Server Console", inline = true },
@@ -723,6 +724,7 @@ ESX.RegisterCommand(
     "admin",
     function(xPlayer, args)
         args.playerId.triggerEvent("esx:freezePlayer", "unfreeze")
+        Core.SetFrozen(args.playerId.source, false)
         Core.SetAntiCheatExempt(args.playerId.source, 0, "godmode")
         Core.SetAntiCheatExempt(args.playerId.source, 0, "abilities")
         Core.SetAntiCheatExempt(args.playerId.source, 5000, "godmode")

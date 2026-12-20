@@ -5,7 +5,7 @@ lua54 "yes"
 name "raven_admin"
 author "raven-clown"
 description "Staff panel: roles by rank, bans with hardware IDs, player search, profiles, giving, self tools, weather and time"
-version "1.5.0"
+version "1.6.0"
 
 dependencies {
     "raven_core",
@@ -39,6 +39,7 @@ server_scripts {
     "server/players.lua",
     "server/staff.lua",
     "server/bans.lua",
+    "server/autoban.lua",
     "server/avatars.lua",
     "server/core.lua",
     "server/chars.lua",

@@ -4,20 +4,22 @@
 Config.AntiCheat = {
     Enabled = true,
 
-    --@ What to do on detection, 'log' | 'kick', used by every check not listed in Actions
+    --@ What to do on detection, 'log' | 'kick' | 'ban', used by every check not listed in Actions
+    --@ 'ban' hands the player to BanResource. When that resource is not started or refuses, the player is kicked and the console says why
     Action = 'log',
     --@ Per check override. Check names: teleport speed fly invisible godmode armour health weapon ammo
     --@ superjump noclip damageModifier pedmodel skin skinSubmit skinReport weaponskin weaponskin_self weaponskinReport statebag
     --@ weaponEvent clearTasks explosion explosiveMelee particle particleAttach particleSpam fire fireAttach fireSpam
     --@ projectile projectileSpam damage entity entitySpam entityLimit entityUnauthorized pedClone vehicle portal
     --@ fastMelee meleeReach clearTasksPlayer honeypot farmEarly farmFar farmUnstarted
+    --@ secureEvent is not listed here, each secured event picks its own action (SecureEvents below)
     --@ From raven_logs: logsStopped (the client stopped the log script), captureStopped (the client stopped the screen capture script),
     --@ captureBlocked (screen capture tests time out while the connection is fine)
     --@ From raven_guard: guardDecoy guardModifier guardAnim guardWeapon guardBones guardResource guardSilent guardMissing,
     --@ client reports that stay 'log' even when Action is 'kick'
     --@ Every check punishes the player who sent the event, never the player something was attached to, so victims are not punished
-    --@ Do not set 'kick' for speed, fly or skin, they rely on estimates (standing on someone else's boat or train, or two colluding witnesses). Read the logs first
-    --@ The same goes for fastMelee, meleeReach, farmEarly and farmFar, which follow Action when it is 'kick'
+    --@ Do not set 'kick' or 'ban' for speed, fly or skin, they rely on estimates (standing on someone else's boat or train, or two colluding witnesses). Read the logs first
+    --@ The same goes for fastMelee, meleeReach, farmEarly and farmFar, which follow Action when it is 'kick' or 'ban'
     Actions = {
         logsStopped = 'kick',
         captureStopped = 'kick',
@@ -33,6 +35,8 @@ Config.AntiCheat = {
         -- weaponEvent = 'kick',
     },
     KickMessage = "Disconnected by the server protection system",
+    --@ Resource whose autoBan export takes 'ban' actions. raven_admin stores them with the rest of its bans. Default | 'raven_admin' @string
+    BanResource = 'raven_admin',
 
     --@ Skip checks for groups in Config.AdminGroups. Default | true @boolean
     ExemptAdmins = true,
@@ -118,6 +122,20 @@ Config.AntiCheat = {
             BlockInvisible = true, --@ Block invisible explosions
             Burst = 8, --@ Explosions allowed in a burst
             Refill = 2000, --@ One explosion of quota back every this many ms
+            --@ Extra quota per explosion type, on top of Burst and Refill above. Left out = the set below, false = off
+            --@ Weapons that fire faster than these on your server (custom launchers) need a higher Burst or a shorter Refill
+            TypeLimits = {
+                [0] = { Burst = 3, Refill = 4000 }, --@ Grenade
+                [1] = { Burst = 4, Refill = 3000 }, --@ Grenade launcher
+                [2] = { Burst = 3, Refill = 4000 }, --@ Sticky bomb
+                [4] = { Burst = 3, Refill = 5000 }, --@ Rocket
+                [5] = { Burst = 3, Refill = 3000 }, --@ Tank shell
+                [18] = { Burst = 2, Refill = 10000 }, --@ Explosive bullet
+                [32] = { Burst = 8, Refill = 1000 }, --@ Plane rocket
+                [36] = { Burst = 2, Refill = 3000 }, --@ Railgun
+                [38] = { Burst = 4, Refill = 3000 }, --@ Firework
+                [43] = { Burst = 3, Refill = 4000 }, --@ Pipe bomb
+            },
             Blocked = {
                 -- [29] = true, -- explosion type number to block
             },
@@ -218,6 +236,25 @@ Config.AntiCheat = {
             'esx_truckerjob:pay', 'esx_garbagejob:pay', 'esx_pizza:pay', 'esx_godirtyjob:pay', 'esx_banksecurity:pay',
             'esx_gopostaljob:pay', 'esx_carthief:pay', 'esx_ranger:pay', 'esx_fueldelivery:pay', 'esx_dmvschool:pay',
             'esx_slotmachine:sv:2', 'esx_vehicleshop:setVehicleOwned', 'esx_blanchisseur:washMoney', 'esx_moneywash:washMoney',
+        },
+    },
+
+    --@ Net events other resources register with exports.raven_core:secureEvent(name, options, handler) or ESX.SecureEvent
+    --@ These are the defaults, each event can set its own in options. See docs/api.md
+    SecureEvents = {
+        Rate = { Burst = 5, Refill = 1000 }, --@ Calls per player per event in a burst, one call back every Refill ms
+        --@ Most arguments, longest string (also table keys), deepest table and most table entries counted over all arguments
+        Payload = { Args = 8, String = 1024, Depth = 3, Entries = 64 },
+        --@ What a failed check does: 'ignore' | 'log' | 'kick' | 'ban'. The handler never runs either way
+        --@ loaded, alive and frozen happen to normal players (lag right after death or a freeze), so they are ignored by default
+        Actions = {
+            rate = 'log',
+            payload = 'log',
+            loaded = 'ignore',
+            alive = 'ignore',
+            frozen = 'ignore',
+            distance = 'log',
+            require = 'log',
         },
     },
 

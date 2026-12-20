@@ -87,6 +87,31 @@ function Core.exempt(src, ms, check)
     end)
 end
 
+local function tellFrozen(src, on)
+    if GetResourceState("raven_core") ~= "started" then
+        return
+    end
+    pcall(function()
+        exports.raven_core:setFrozen(src, on)
+    end)
+end
+
+function Core.freeze(src, on)
+    Player(src).state:set("raven_admin_frozen", on, true)
+    tellFrozen(src, on)
+end
+
+function Core.restoreFreezes()
+    for _, id in ipairs(GetPlayers()) do
+        local src = tonumber(id)
+        if Player(src).state.raven_admin_frozen == true then
+            tellFrozen(src, true)
+        end
+    end
+end
+
+Core.restoreFreezes()
+
 function Core.bucketOf(src)
     return GetPlayerRoutingBucket(tostring(src))
 end

@@ -1,0 +1,137 @@
+local now, handlers, dropped, banned, printed, states, adminExport
+local realPrint = print
+
+local function boot(anticheat)
+    now, handlers, dropped, banned, printed, states = 1000, {}, {}, {}, {}, {}
+    adminExport = function(playerId, reason, detail)
+        banned[#banned + 1] = { id = playerId, reason = reason, detail = detail }
+        return true
+    end
+    Config = { Accounts = {}, RateLimits = {}, AntiCheat = anticheat or {} }
+    Core = {}
+    ESX = { Players = {} }
+    GetGameTimer = function() return now end
+    SetTimeout = function() end
+    AddEventHandler = function(name, fn)
+        handlers[name] = handlers[name] or {}
+        handlers[name][#handlers[name] + 1] = fn
+    end
+    TriggerEvent = function(name, ...)
+        for _, fn in ipairs(handlers[name] or {}) do
+            fn(...)
+        end
+    end
+    RegisterNetEvent = function() end
+    TriggerClientEvent = function() end
+    GetPlayerName = function(id) return "p" .. id end
+    GetResourceState = function(name) return states[name] or "missing" end
+    DropPlayer = function(id, message) dropped[#dropped + 1] = { id = id, message = message } end
+    print = function(line)
+        printed[#printed + 1] = line
+        if line:sub(1, 3) == "ok " or line:sub(1, 5) == "FAIL " then
+            realPrint(line)
+        end
+    end
+    exports = setmetatable({
+        raven_admin = setmetatable({}, {
+            __index = function(_, key)
+                if key == "autoBan" then
+                    return function(_, ...) return adminExport(...) end
+                end
+            end,
+        }),
+    }, { __call = function() end })
+    load_module("raven_core/server/modules/guard.lua")
+    load_module("raven_core/server/modules/punish.lua")
+end
+
+test("log_is_the_default_and_never_drops_anyone", function()
+    boot({})
+    Core.Flag(7, "teleport", "500 m")
+    eq(#dropped, 0)
+    eq(#banned, 0)
+end)
+
+test("kick_drops_with_the_kick_message", function()
+    boot({ Actions = { teleport = "kick" }, KickMessage = "bye" })
+    Core.Flag(7, "teleport", "500 m")
+    eq(dropped, { { id = "7", message = "bye" } })
+end)
+
+test("ban_goes_to_raven_admin_when_it_is_started", function()
+    boot({ Actions = { explosion = "ban" } })
+    states.raven_admin = "started"
+    Core.Flag(7, "explosion", "type 4 spam")
+    eq(banned, { { id = 7, reason = "explosion", detail = "type 4 spam" } })
+    eq(#dropped, 0)
+end)
+
+test("ban_falls_back_to_kick_and_log_without_raven_admin", function()
+    boot({ Action = "ban", KickMessage = "bye" })
+    Core.Flag(7, "explosion", "type 4 spam")
+    eq(#banned, 0)
+    eq(dropped, { { id = "7", message = "bye" } })
+    local found = false
+    for _, line in ipairs(printed) do
+        if line:find("not started", 1, true) then
+            found = true
+        end
+    end
+    eq(found, true, "the console says why the ban became a kick")
+end)
+
+test("ban_falls_back_to_kick_when_raven_admin_refuses_or_fails", function()
+    boot({ Action = "ban", KickMessage = "bye" })
+    states.raven_admin = "started"
+    adminExport = function() return false, "off" end
+    Core.Flag(7, "explosion")
+    eq(#dropped, 1)
+    adminExport = function() error("broken") end
+    Core.Flag(8, "explosion")
+    eq(#dropped, 2)
+end)
+
+test("another_ban_resource_can_be_set", function()
+    boot({ Action = "ban", BanResource = "mybans" })
+    states.raven_admin = "started"
+    Core.Flag(7, "explosion")
+    eq(#banned, 0, "raven_admin is not asked")
+    eq(#dropped, 1)
+end)
+
+test("an_action_passed_with_the_flag_wins_over_the_config", function()
+    boot({ Action = "ban" })
+    states.raven_admin = "started"
+    Core.Flag(7, "secureEvent", "x:go rate", "log")
+    eq(#banned, 0)
+    eq(#dropped, 0)
+    Core.Flag(8, "secureEvent", "x:go payload", "ban")
+    eq(#banned, 1)
+end)
+
+test("kick_and_ban_are_not_held_back_by_the_log_cooldown", function()
+    boot({})
+    states.raven_admin = "started"
+    Core.Flag(7, "secureEvent", "x:go rate", "log")
+    Core.Flag(7, "secureEvent", "x:go payload", "ban")
+    eq(#banned, 1)
+    Core.Flag(7, "secureEvent", "x:go rate", "log")
+    eq(#printed, 2, "the second log line is held back")
+end)
+
+test("switched_off_anticheat_only_logs", function()
+    boot({ Enabled = false, Action = "ban" })
+    states.raven_admin = "started"
+    Core.Flag(7, "explosion", nil, "ban")
+    eq(#banned, 0)
+    eq(#dropped, 0)
+end)
+
+test("core_ban_is_callable_on_its_own", function()
+    boot({})
+    states.raven_admin = "started"
+    eq(Core.Ban(7, "secureEvent", "x:go"), true)
+    states.raven_admin = nil
+    eq(Core.Ban(8, "secureEvent", "x:go"), false)
+    eq(dropped[1].id, "8")
+end)

@@ -115,6 +115,16 @@ Config.Bans = {
     Permanent = "permanent",
 }
 
+--@ Bans the core asks for when a check in raven_core's anticheat config is set to 'ban'
+--@ Staff are never banned this way, the panel logs a skipped ban instead
+Config.AutoBan = {
+    Enabled = true, --@ false = refuse, the core kicks and logs instead
+    Hours = 0, --@ Length of each ban, 0 = permanent
+    By = "Anticheat", --@ Name shown as who gave the ban and at the start of the reason
+    Resources = { "raven_core" }, --@ Resources allowed to ask for a ban
+    KickMessage = "Disconnected by the server protection system", --@ Shown when the ban cannot be written
+}
+
 --@ /report for players. Staff with the reports permission are told at once and see the list in the panel
 Config.Reports = {
     Enabled = true,
