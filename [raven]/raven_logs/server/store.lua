@@ -54,7 +54,7 @@ local function reid(maxId)
 end
 
 local function record(e)
-    return { id = e.id, category = e.category, event = e.event, title = e.title, message = e.message, actor = e.actor, target = e.target, fields = e.fields, data = e.data, color = e.color, shot = e.shot, clip = e.clip, sent = e.sent == 4 and 4 or nil }
+    return { id = e.id, category = e.category, event = e.event, title = e.title, message = e.message, actor = e.actor, target = e.target, fields = e.fields, data = e.data, color = e.color, shot = e.shot, clip = e.clip, sent = (e.sent == 4 and 4) or (e.quiet and 2) or nil, public = e.public, image = e.image, quiet = e.quiet }
 end
 
 local function spill(count)
@@ -418,14 +418,18 @@ end
 
 function Store.purge()
     local now = os.time()
-    local own = {}
+    local own, keeps = {}, {}
+    --@ Read in one go: categories can be added while a delete is waiting on the database
     for name, cat in pairs(Config.Categories) do
         local keep = tonumber(cat.keep)
         if keep then
             own[#own + 1] = name
-            if keep > 0 then
-                purgeWhere("`category` = ? AND `id` < ?", { name, LogId.floor(now - keep * 86400) })
-            end
+            keeps[#own] = keep
+        end
+    end
+    for i = 1, #own do
+        if keeps[i] > 0 then
+            purgeWhere("`category` = ? AND `id` < ?", { own[i], LogId.floor(now - keeps[i] * 86400) })
         end
     end
     local days = tonumber(Config.KeepDays) or 0

@@ -84,3 +84,17 @@ test("search_ignores_non_numeric_cursors", function()
     local _, params = Sql.search({ before = "1 OR 1=1" }, 1, Id.floor)
     eq(#params, 0)
 end)
+
+test("how_a_log_is_shown_survives_the_database", function()
+    local kept
+    local params = select(2, Sql.insert({ { id = 1, category = "a", event = "e", public = true, image = "https://x/a.png", sent = 0 } }, function(t)
+        kept = t
+        return "J"
+    end))
+    eq(params[12], "J")
+    local entry = Sql.entry({ id = 1, category = "a", event = "e", data = "J" }, function()
+        return kept
+    end)
+    eq(entry.public, true)
+    eq(entry.image, "https://x/a.png")
+end)

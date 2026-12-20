@@ -31,6 +31,7 @@ Config.Categories = {
     expire = { webhook = "raven_logs_expire", color = "orange" },
     useitems = { webhook = "raven_logs_useitems", color = "green", discord = false, keep = 30 },
     economy = { webhook = "raven_logs_economy", color = "lightgreen", keep = 90 },
+    chat = { webhook = "raven_logs_chat", color = "white", keep = 30 },
 }
 
 Config.Colors = {
@@ -159,6 +160,10 @@ Config.DeadHealth = 0
 --@ Log joins and leaves to the connection category. Default | true @boolean
 Config.Connections = true
 
+--@ Log chat messages, commands are left out
+--@ true | false. Default | false @boolean
+Config.Chat = false
+
 --@ Log page and API at http://<server>:30120/raven_logs/
 --@ Set the key in server.cfg, at least 24 characters, or the page stays closed
 --@   set raven_logs_token "a-long-random-string"
@@ -171,8 +176,9 @@ Config.Http = {
 }
 
 Config.Labels = {
-    player = "PLAYER INFORMATION",
-    target = "TARGET INFORMATION",
+    player = "Player",
+    target = "Target",
+    chat = "%s said",
     character = "Character",
     steam = "Steam",
     discord = "Discord",

@@ -40,8 +40,8 @@ end
 function Sql.row(entry, encode)
     local actor, target = entry.actor, entry.target
     local extra
-    if entry.fields or entry.data or entry.color then
-        extra = { f = entry.fields, d = entry.data, c = entry.color }
+    if entry.fields or entry.data or entry.color or entry.public or entry.image then
+        extra = { f = entry.fields, d = entry.data, c = entry.color, p = entry.public, i = entry.image }
     end
     return {
         entry.id,
@@ -89,6 +89,8 @@ function Sql.entry(row, decode)
         fields = extra.f,
         data = extra.d,
         color = extra.c,
+        public = extra.p,
+        image = extra.i,
         shot = row.shot,
         clip = row.clip,
         sent = row.sent,

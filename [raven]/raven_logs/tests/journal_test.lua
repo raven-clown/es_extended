@@ -216,3 +216,18 @@ test("spilled_entries_are_written_once_sql_works", function()
     eq(exists(seg), false)
     eq(inserted[#inserted].sql:find("^INSERT IGNORE") ~= nil, true)
 end)
+
+test("a_log_kept_off_discord_stays_off_after_a_replay", function()
+    local _, store = setup()
+    Journal.append({ id = 90, category = "hooked", event = "e", quiet = true, sent = 2 })
+    local inserted = carry(store, function() return Journal.recover() end)
+    local last = inserted[#inserted]
+    eq(last.params[15], 2)
+end)
+
+test("the_journal_keeps_how_a_log_is_shown", function()
+    local _, store = setup()
+    Journal.append({ id = 91, category = "hooked", event = "e", public = true, image = "https://x/a.png" })
+    eq(store[#store].public, true)
+    eq(store[#store].image, "https://x/a.png")
+end)

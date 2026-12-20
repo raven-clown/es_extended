@@ -1,6 +1,8 @@
 Discord = {}
 
 local hooks = {}
+local order = {}
+local cursor, refills = 0, 0
 local globalUntil = 0
 local MAX_EMBEDS <const> = 10
 local MAX_CHARS <const> = 6000
@@ -9,6 +11,8 @@ local PAGE <const> = 500
 local MAX_EXTRA <const> = 1000
 local STUCK_MS <const> = 60000
 local UNEXPLAINED <const> = 3
+local MAX_STARTS <const> = 10
+local MAX_REFILLS <const> = 4
 
 local function cfg()
     return Config.Discord
@@ -19,6 +23,7 @@ local function hookFor(url)
     if not h then
         h = { url = url, queue = {}, head = 1, tail = 0, extra = {}, busy = false, nextAt = 0, fails = 0, deadUntil = 0, behind = nil }
         hooks[url] = h
+        order[#order + 1] = h
     end
     return h
 end
@@ -34,6 +39,13 @@ local embedOpts = {
         return base .. "/media/" .. name
     end or nil,
 }
+
+---The name and picture a webhook posts under, instead of Config.Discord
+function Discord.identity(url, username, avatar)
+    local h = hookFor(url)
+    h.username = type(username) == "string" and #username > 0 and #username <= 80 and username or nil
+    h.avatar = type(avatar) == "string" and avatar:find("^https://") and avatar or nil
+end
 
 ---The entry changed after it was rendered, so a message still in the queue picks that up.
 function Discord.redo(entry)
@@ -211,7 +223,7 @@ local function send(h)
     h.busySince = GetGameTimer()
     h.request = (h.request or 0) + 1
     local request = h.request
-    local body = LogEmbed.payload(embeds, cfg().Username or "raven_logs", cfg().Avatar)
+    local body = LogEmbed.payload(embeds, h.username or cfg().Username or "raven_logs", h.avatar or cfg().Avatar)
     PerformHttpRequest(h.url, function(status, response, headers, errorData)
         if request == h.request then
             onResponse(h, count, tonumber(status) or 0, response, headers, errorData)
@@ -300,41 +312,61 @@ function Discord.backlog()
     return n
 end
 
+local function readPending(h)
+    h.busy = true
+    h.busySince = nil
+    refills = refills + 1
+    CreateThread(function()
+        local ok, err = pcall(refill, h)
+        refills = refills - 1
+        h.busy = false
+        if not ok then
+            print(("^1[raven_logs] could not read pending logs: %s^7"):format(tostring(err)))
+            h.nextAt = GetGameTimer() + 10000
+        end
+    end)
+end
+
+--@ Hundreds of webhooks can be set up, so each tick starts a few and the next one carries on from there
+local function step(now)
+    local total, starts, last = #order, 0, cursor
+    for n = 1, total do
+        local i = (cursor + n - 1) % total + 1
+        local h = order[i]
+        if h.busy and h.busySince and now - h.busySince > STUCK_MS then
+            h.busy, h.busySince = false, nil
+            h.request = h.request + 1
+        end
+        if not h.busy and now >= h.deadUntil and now >= h.nextAt then
+            if h.head > h.tail and #h.extra > 0 then
+                local extra = h.extra
+                h.extra = {}
+                for j = 1, #extra do
+                    enqueue(h, extra[j])
+                end
+            end
+            if h.head <= h.tail then
+                if starts >= MAX_STARTS then
+                    break
+                end
+                send(h)
+                starts, last = starts + 1, i
+            elseif h.behind and refills < MAX_REFILLS then
+                readPending(h)
+                last = i
+            end
+        end
+    end
+    cursor = last
+end
+
 CreateThread(function()
     while true do
         Wait(TICK)
         if Store.ready() then
             local now = GetGameTimer()
             if now >= globalUntil then
-                for _, h in pairs(hooks) do
-                    if h.busy and h.busySince and now - h.busySince > STUCK_MS then
-                        h.busy, h.busySince = false, nil
-                        h.request = h.request + 1
-                    end
-                    if not h.busy and now >= h.deadUntil and now >= h.nextAt then
-                        if h.head > h.tail and #h.extra > 0 then
-                            local extra = h.extra
-                            h.extra = {}
-                            for i = 1, #extra do
-                                enqueue(h, extra[i])
-                            end
-                        end
-                        if h.head <= h.tail then
-                            send(h)
-                        elseif h.behind then
-                            h.busy = true
-                            h.busySince = nil
-                            CreateThread(function()
-                                local ok, err = pcall(refill, h)
-                                h.busy = false
-                                if not ok then
-                                    print(("^1[raven_logs] could not read pending logs: %s^7"):format(tostring(err)))
-                                    h.nextAt = GetGameTimer() + 10000
-                                end
-                            end)
-                        end
-                    end
-                end
+                step(now)
             end
         end
     end

@@ -150,7 +150,7 @@ local function setup(opts)
         catchUp = function() end,
     }
     Journal = nil
-    Config.EventRoute = { playerLoaded = "esx:playerLoaded", playerDeath = "esx:onPlayerDeath" }
+    Config.EventRoute = { playerLoaded = "esx:playerLoaded", playerDeath = "esx:onPlayerDeath", chat = "chatMessage" }
     load_module("raven_logs/config/config.database.lua")
     load_module("raven_logs/server/lib/id.lua")
     load_module("raven_logs/shared/domain/text.lua")
@@ -160,6 +160,7 @@ local function setup(opts)
     load_module("raven_logs/server/lib/batch.lua")
     load_module("raven_logs/server/journal.lua")
     load_module("raven_logs/server/store.lua")
+    load_module("raven_logs/shared/domain/external.lua")
     load_module("raven_logs/server/main.lua")
     world.boot()
 end
@@ -382,4 +383,230 @@ test("a_death_right_before_a_disconnect_is_logged_while_the_player_is_known", fu
     source = nil
     Deaths = nil
     eq(order, { "death", "forget" })
+end)
+
+local function external(saved, owner)
+    world.exports = {}
+    exports = setmetatable({}, { __call = function(_, name, fn) world.exports[name] = fn end })
+    local timers = {}
+    SetTimeout = function(_, fn) timers[#timers + 1] = fn end
+    world.later = function()
+        local due = timers
+        timers = {}
+        for i = 1, #due do
+            due[i]()
+        end
+    end
+    saved = saved or {}
+    GetResourceKvpString = function(key) return saved[key] end
+    SetResourceKvp = function(key, value) saved[key] = value end
+    GetResourceState = function() return owner or "started" end
+    GetInvokingResource = function() return "nc_discordlogs" end
+    GetPlayerName = function() return "Somchai" end
+    Discord.identity = function() end
+    load_module("raven_logs/server/external.lua")
+end
+
+test("a_channel_added_at_runtime_gets_its_own_webhook", function()
+    setup()
+    external()
+    eq(Logs.route("nc_bank"), "https://d/1")
+    eq(world.exports.route("nc_bank", { url = "https://d/bank" }), true)
+    eq(Logs.route("nc_bank"), "https://d/bank")
+    eq(Logs.route("nc_other"), "https://d/1")
+    eq(world.exports.route("nc_plain", { url = "http://d/plain" }), false)
+end)
+
+test("the_server_convar_wins_over_an_added_channel", function()
+    setup()
+    external()
+    world.exports.route("anticheat", { url = "https://d/old" })
+    eq(Logs.route("anticheat"), "https://d/2")
+end)
+
+test("a_join_takes_the_asked_channel_and_title", function()
+    setup()
+    external()
+    world.exports.builtin("join", { category = "nc_login", title = "%s came" })
+    local seen
+    Config.Connections = true
+    source = 1
+    for _, fn in ipairs(world.handlers.playerJoining) do
+        fn()
+    end
+    source = nil
+    drain()
+    for _, row in pairs(world.rows) do
+        seen = row
+    end
+    eq(seen.category, "nc_login")
+    eq(seen.title, "Somchai came")
+end)
+
+test("the_owner_can_keep_a_built_in_log_off_discord", function()
+    setup()
+    external()
+    world.exports.builtin("join", { allow = function(info) return info.action ~= "login" end })
+    Config.Connections = true
+    source = 1
+    for _, fn in ipairs(world.handlers.playerJoining) do
+        fn()
+    end
+    source = nil
+    drain()
+    local seen
+    for _, row in pairs(world.rows) do
+        seen = row
+    end
+    eq(seen.sent, 2)
+    eq(#world.pushed, 0)
+end)
+
+test("an_owner_who_stops_takes_its_settings_along", function()
+    setup()
+    external()
+    world.exports.builtin("join", { category = "nc_login" })
+    for _, fn in ipairs(world.handlers.onResourceStop) do
+        fn("nc_discordlogs")
+    end
+    eq(LogExternal.builtin("join", { category = "connection" }, {}).category, "connection")
+end)
+
+test("a_log_asked_off_discord_is_only_stored", function()
+    setup()
+    local id = Logs.write({ event = "e", discord = false })
+    drain()
+    eq(world.rows[id].sent, 2)
+    eq(#world.pushed, 0)
+end)
+
+local function restarted(saved, owner)
+    setup()
+    external(saved, owner)
+end
+
+test("a_private_channel_waits_for_its_webhook_after_a_restart", function()
+    local saved = {}
+    restarted(saved)
+    world.exports.route("nc_police", { url = "https://d/private" })
+    world.later()
+    restarted(saved)
+    eq(Logs.route("nc_police"), nil)
+    eq(Logs.status("nc_police"), 0)
+    world.exports.route("nc_police", { url = "https://d/private" })
+    eq(Logs.route("nc_police"), "https://d/private")
+end)
+
+test("a_channel_its_owner_no_longer_sets_falls_back", function()
+    local saved = {}
+    restarted(saved)
+    world.exports.route("nc_kept", { url = "https://d/a" })
+    world.exports.route("nc_gone", { url = "https://d/b" })
+    world.later()
+    restarted(saved)
+    world.exports.route("nc_kept", { url = "https://d/a" })
+    eq(Logs.route("nc_gone"), nil)
+    world.later()
+    eq(Logs.route("nc_gone"), "https://d/1")
+    eq(Logs.route("nc_kept"), "https://d/a")
+    restarted(saved)
+    eq(Logs.route("nc_gone"), "https://d/1")
+end)
+
+test("a_channel_of_a_removed_resource_is_forgotten", function()
+    local saved = {}
+    restarted(saved)
+    world.exports.route("nc_police", { url = "https://d/private" })
+    restarted(saved, "missing")
+    eq(Logs.route("nc_police"), "https://d/1")
+end)
+
+test("channels_added_while_old_logs_are_purged_do_not_skip_a_category", function()
+    setup()
+    local asked = {}
+    Config.KeepDays = 90
+    for i = 1, 8 do
+        Config.Categories["kept" .. i] = { keep = 365 }
+    end
+    local added = 0
+    LogDb.bounded = function(fn, a, b)
+        if fn == Config.DatabaseExpiredLogs then
+            asked[#asked + 1] = { where = a, params = b }
+            for _ = 1, 40 do
+                added = added + 1
+                Config.Categories["new" .. added] = {}
+            end
+            return true, {}
+        end
+        return pcall(fn, a, b)
+    end
+    Store.purge()
+    local last = asked[#asked]
+    eq(last.where:find("NOT IN") ~= nil, true)
+    local listed = {}
+    for _, name in ipairs(last.params[1]) do
+        listed[name] = true
+    end
+    for i = 1, 8 do
+        eq(listed["kept" .. i], true)
+    end
+end)
+
+test("an_existing_category_stops_waiting_when_nobody_gives_it_again", function()
+    local saved = {}
+    restarted(saved)
+    Config.Categories.economy = { color = "default" }
+    world.exports.route("economy", { url = "https://d/shop" })
+    setup()
+    Config.Categories.economy = { color = "default" }
+    external(saved, "stopped")
+    eq(Logs.route("economy"), nil)
+    world.later()
+    eq(Logs.route("economy"), "https://d/1")
+end)
+
+test("a_private_channel_keeps_waiting_while_its_owner_says_nothing", function()
+    local saved = {}
+    restarted(saved)
+    world.exports.route("nc_police", { url = "https://d/private" })
+    restarted(saved, "stopped")
+    world.later()
+    eq(Logs.route("nc_police"), nil)
+    eq(Logs.status("nc_police"), 0)
+end)
+
+test("an_owner_that_gives_an_empty_webhook_releases_the_category", function()
+    local saved = {}
+    restarted(saved)
+    world.exports.route("nc_police", { url = "https://d/private" })
+    restarted(saved)
+    eq(world.exports.route("nc_police", { url = "" }), true)
+    eq(Logs.route("nc_police"), "https://d/1")
+    restarted(saved)
+    eq(Logs.route("nc_police"), "https://d/1")
+    eq(world.exports.route("nc_none", { url = "" }), true)
+    eq(Config.Categories.nc_none, nil)
+    eq(world.exports.route("nc_typo", { url = "htps://d/x" }), false)
+end)
+
+test("a_waiting_category_keeps_its_color", function()
+    local saved = {}
+    restarted(saved)
+    world.exports.route("shop", { url = "https://d/shop", color = "green" })
+    restarted(saved)
+    eq(Config.Categories.shop.color, "green")
+end)
+
+test("logs_that_waited_are_sent_even_with_resend_off", function()
+    local saved = {}
+    restarted(saved)
+    world.exports.route("nc_police", { url = "https://d/private" })
+    restarted(saved)
+    Config.Discord = { ResendHours = false }
+    local from
+    Discord.catchUp = function(id) from = id end
+    Store.ready = function() return true end
+    world.exports.route("nc_police", { url = "https://d/private" })
+    world.later()
+    eq(from, LogId.floor(world.now))
 end)

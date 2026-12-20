@@ -65,24 +65,27 @@ local function check(src, tries)
     pending[src] = nil
     local killer, entity = killerOf(ped)
     local cause = weaponName(GetPedCauseOfDeath(ped))
+    local at = GetEntityCoords(ped)
+    local who = { src = src, name = GetPlayerName(src), weapon = cause, coords = at }
     if killer then
-        local a, b = GetEntityCoords(ped), GetEntityCoords(entity)
-        Logs.write({
+        local from = GetEntityCoords(entity)
+        who.killer = GetPlayerName(killer) or tostring(killer)
+        Logs.write(LogExternal.builtin("death", {
             category = "death",
             event = "killed",
-            title = L.killedBy:format(GetPlayerName(killer) or killer, cause, #(a - b)),
+            title = L.killedBy:format(who.killer, cause, #(at - from)),
             actor = src,
             target = killer,
-            data = { weapon = cause, distance = math.floor(#(a - b) * 10 + 0.5) / 10 },
-        })
+            data = { weapon = cause, distance = math.floor(#(at - from) * 10 + 0.5) / 10 },
+        }, who))
     else
-        Logs.write({
+        Logs.write(LogExternal.builtin("death", {
             category = "death",
             event = "died",
             title = L.died:format(cause),
             actor = src,
             data = { weapon = cause },
-        })
+        }, who))
     end
 end
 

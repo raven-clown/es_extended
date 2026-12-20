@@ -2,6 +2,19 @@
 
 All notable changes to raven_logs. Versions follow [semantic versioning](https://semver.org).
 
+## [1.5.0] - 2026-12-20
+
+### Added
+- `route` export: give a category its own webhook from another resource, when its convar is not set. After a restart those logs wait for the webhook instead of going to the default channel
+- `builtin` export: change the channel, title, color, picture and quiet zones of join, leave, death and chat logs, or keep one off Discord
+- `log` takes a six digit hex color, `public` (the Discord message names no player), `image` (an https picture) and `discord = false`
+- Chat logs with `Config.Chat`, off by default, and a `chat` category
+- [`[compat]/nc_discordlogs`](../../%5Bcompat%5D/nc_discordlogs/README.md) and [`[compat]/azael_dc-serverlogs`](../../%5Bcompat%5D/azael_dc-serverlogs/README.md) keep older scripts logging here with their old config
+
+### Changed
+- Player and target sit side by side in Discord, under shorter headings
+- With many webhooks, at most 10 messages are started and 4 backlogs are read at a time
+
 ## [1.4.0] - 2026-12-20
 
 ### Added
