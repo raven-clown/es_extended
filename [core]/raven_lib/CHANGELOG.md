@@ -2,6 +2,11 @@
 
 All notable changes to raven_lib. Versions follow [semantic versioning](https://semver.org).
 
+## [1.0.1] - 2026-12-20
+
+### Changed
+- Lives in `[core]` in the repository instead of `[raven]`. The name and the files are the same, so `ensure raven_lib` and every `@raven_lib/` path keep working. If you copy whole folders, delete the old copy in `[raven]`, a server cannot run two resources with the same name
+
 ## [1.0.0] - 2026-12-20
 
 ### Added

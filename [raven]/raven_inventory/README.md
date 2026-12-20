@@ -26,7 +26,7 @@ It is a UI layer. Every give, drop and use goes through the core's own server ev
 
 - This core (`raven_core` 3.1.0 or newer) with `Config.CustomInventory = false` in `config/inventory.lua` (the default)
 - The ESX Legacy UI resources the core already needs (`esx_notify` for notifications)
-- [raven_lib](../raven_lib/README.md) 1.0.0 or newer (rob rules and the store view)
+- [raven_lib](../../[core]/raven_lib/README.md) 1.0.0 or newer (rob rules and the store view)
 
 ## Install
 
@@ -118,7 +118,7 @@ Check every move again on your server: the player, the container, the distance a
 
 ### Shared libraries
 
-The storage library (server storages with batched saving and move checks) and the points library (markers, blips, props and one key binding) moved to [raven_lib](../raven_lib/README.md) in raven_inventory 1.11.0. Load them from `@raven_lib/...` as its README shows. The old `@raven_inventory/lib/...` paths are gone.
+The storage library (server storages with batched saving and move checks) and the points library (markers, blips, props and one key binding) moved to [raven_lib](../../[core]/raven_lib/README.md) in raven_inventory 1.11.0. Load them from `@raven_lib/...` as its README shows. The old `@raven_inventory/lib/...` paths are gone.
 
 ### Events
 

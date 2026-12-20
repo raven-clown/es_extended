@@ -2,9 +2,9 @@
 
 A FiveM roleplay framework core based on [ESX Legacy](https://github.com/esx-framework/esx_core), tuned for servers with 2,000 or more players on OneSync Infinity. It keeps the ESX API, so existing ESX resources keep working.
 
-The resource lives in [`[core]/raven_core`](%5Bcore%5D/raven_core), the same layout as ESX Legacy. Copy that folder into your server's resources. raven_core also answers `exports.es_extended:getSharedObject()`. Old scripts that load files from `@es_extended/` need the small [`[compat]/es_extended`](%5Bcompat%5D/es_extended) resource as well, started right after the core. The same folder holds [`nc_discordlogs`](%5Bcompat%5D/nc_discordlogs/README.md) and [`azael_dc-serverlogs`](%5Bcompat%5D/azael_dc-serverlogs/README.md), which send logs from older scripts to raven_logs.
+The core lives in [`[core]/raven_core`](%5Bcore%5D/raven_core), the same layout as ESX Legacy, next to [`[core]/raven_lib`](%5Bcore%5D/raven_lib), the libraries the raven resources share. Copy the `[core]` folder into your server's resources. raven_core also answers `exports.es_extended:getSharedObject()`. Old scripts that load files from `@es_extended/` need the small [`[compat]/es_extended`](%5Bcompat%5D/es_extended) resource as well, started right after the core. The same folder holds [`nc_discordlogs`](%5Bcompat%5D/nc_discordlogs/README.md) and [`azael_dc-serverlogs`](%5Bcompat%5D/azael_dc-serverlogs/README.md), which send logs from older scripts to raven_logs.
 
-The optional raven resources live in [`[raven]`](%5Braven%5D). Put that folder next to `[core]` in your server's resources. [`[raven]/raven_inventory`](%5Braven%5D/raven_inventory) is an inventory UI with a hotbar and player search, built on the core's own give, drop and use events. [`raven_vault`](%5Braven%5D/raven_vault), [`raven_trunk`](%5Braven%5D/raven_trunk) and [`raven_garage`](%5Braven%5D/raven_garage) build on it. [`raven_lib`](%5Braven%5D/raven_lib) holds the libraries they share and starts before all of them.
+The optional raven resources live in [`[raven]`](%5Braven%5D). Put that folder next to `[core]` in your server's resources. [`[raven]/raven_inventory`](%5Braven%5D/raven_inventory) is an inventory UI with a hotbar and player search, built on the core's own give, drop and use events. [`raven_vault`](%5Braven%5D/raven_vault), [`raven_trunk`](%5Braven%5D/raven_trunk) and [`raven_garage`](%5Braven%5D/raven_garage) build on it. They load their shared libraries from `raven_lib`, which starts before all of them.
 
 | | |
 | --- | --- |
@@ -15,7 +15,7 @@ The optional raven resources live in [`[raven]`](%5Braven%5D). Put that folder n
 | [Benchmarks](%5Bcore%5D/raven_core/docs/benchmarks.md) | SQL and load test results at 2,048 and 10,000 simulated players |
 | [Changelog](%5Bcore%5D/raven_core/CHANGELOG.md) | Release history |
 | [Credits](%5Bcore%5D/raven_core/CREDITS.md) | Where every part came from, authors and licenses |
-| [raven_lib](%5Braven%5D/raven_lib/README.md) | Shared storage, points, store view and rob rules libraries, with swappable database and ledger adapters |
+| [raven_lib](%5Bcore%5D/raven_lib/README.md) | Shared storage, points, store view and rob rules libraries, with swappable database and ledger adapters |
 | [raven_inventory](%5Braven%5D/raven_inventory/README.md) | Inventory UI, hotbar and player search: install, config, exports |
 | [raven_vault](%5Braven%5D/raven_vault/README.md) | Personal and job vaults shown in the inventory |
 | [raven_trunk](%5Braven%5D/raven_trunk/README.md) | Vehicle trunks shown in the inventory, linked trunks for job scripts |

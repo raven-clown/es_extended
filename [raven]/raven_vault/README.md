@@ -17,7 +17,7 @@ Personal and shared vaults for raven_core. The vault opens inside [raven_invento
 ## Requirements
 
 - This core (`raven_core` 3.1.0 or newer)
-- [raven_lib](../raven_lib/README.md) 1.0.0 or newer (the storage and points libraries)
+- [raven_lib](../../[core]/raven_lib/README.md) 1.0.0 or newer (the storage and points libraries)
 - [raven_inventory](../raven_inventory/README.md) 1.11.0 or newer
 - oxmysql
 
@@ -78,7 +78,7 @@ police = {
 
 ## Another framework or inventory
 
-The resource's own code calls no framework and no inventory: those calls are in the `functions/config.framework.*` and `config.inventory.client.lua` files. Out of the box they use raven_core and raven_inventory. The storage, the key binding and the text on screen come from raven_lib, whose [adapters](../raven_lib/README.md#adapters) are the place to change them. `fxmanifest.lua` lists what must be running under `dependencies`.
+The resource's own code calls no framework and no inventory: those calls are in the `functions/config.framework.*` and `config.inventory.client.lua` files. Out of the box they use raven_core and raven_inventory. The storage, the key binding and the text on screen come from raven_lib, whose [adapters](../../[core]/raven_lib/README.md#adapters) are the place to change them. `fxmanifest.lua` lists what must be running under `dependencies`.
 
 ## Exports
 

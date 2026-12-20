@@ -236,7 +236,8 @@ ensure esx_menu_default
 ensure esx_menu_dialog
 ensure esx_menu_list
 
-## Shared libraries the raven resources below load (storage, points, rob rules). Start it before all of them.
+## Shared libraries the raven resources below load (storage, points, rob rules), in [core] of this repository.
+## Start it before all of them.
 ensure raven_lib
 
 ## Inventory UI, hotbar and player search from this repository. Optional, leave it out if you use

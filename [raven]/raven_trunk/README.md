@@ -17,7 +17,7 @@ Vehicle trunks for raven_core, split out of the old raven_garage. The trunk open
 ## Requirements
 
 - This core (`raven_core` 3.1.0 or newer)
-- [raven_lib](../raven_lib/README.md) 1.0.0 or newer (the storage library)
+- [raven_lib](../../[core]/raven_lib/README.md) 1.0.0 or newer (the storage library)
 - [raven_inventory](../raven_inventory/README.md) 1.11.0 or newer
 - oxmysql
 - raven_garage is optional. Without it, owners are read from `owned_vehicles`
@@ -63,7 +63,7 @@ Config.Capacity = {
 
 ## Another framework or inventory
 
-The resource's own code calls no framework and no inventory: those calls are in `functions/config.framework.*`, `config.inventory.client.lua` and the default hooks in `functions/config.functions.server.lua` (who owns a plate, rented and expired vehicles, the item a linked trunk asks for). Out of the box they use raven_core and raven_inventory, and `fxmanifest.lua` lists them under `dependencies`. The storage itself and its database queries come from raven_lib, whose [adapters](../raven_lib/README.md#adapters) are the place to change them.
+The resource's own code calls no framework and no inventory: those calls are in `functions/config.framework.*`, `config.inventory.client.lua` and the default hooks in `functions/config.functions.server.lua` (who owns a plate, rented and expired vehicles, the item a linked trunk asks for). Out of the box they use raven_core and raven_inventory, and `fxmanifest.lua` lists them under `dependencies`. The storage itself and its database queries come from raven_lib, whose [adapters](../../[core]/raven_lib/README.md#adapters) are the place to change them.
 
 ## Exports
 
