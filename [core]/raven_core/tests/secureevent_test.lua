@@ -125,6 +125,8 @@ test("core_event_names_are_refused", function()
     eq({ exported.secureEvent("raven_core:anything", {}, fn) }, { false, "reserved" })
     eq({ exported.secureEvent("es_extended:anything", {}, fn) }, { false, "reserved" })
     eq({ exported.secureEvent("__cfx_internal:x", {}, fn) }, { false, "reserved" })
+    eq({ exported.secureEvent("txAdmin:events:serverShuttingDown", {}, fn) }, { false, "reserved" })
+    eq(netHandlers["txAdmin:events:serverShuttingDown"], nil)
     eq(netHandlers["esx:giveInventoryItem"], nil)
 end)
 

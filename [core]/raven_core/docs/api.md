@@ -150,7 +150,7 @@ Client events from the server worth knowing: `esx:dimensionChanged`, `esx:status
 
 ## Secured net events
 
-`exports.raven_core:secureEvent(name, options, handler)` (or `ESX.SecureEvent`) registers a net event of your resource. The core runs the checks below on the server for every call, and calls `handler(playerId, ...)` only when all of them pass. The event belongs to the calling resource: it is removed when that resource stops, another resource can not take the name, and the owner can register it again to change the options. A name has the form `resource:action`; names without a colon, and names starting with `esx:`, `es_extended:`, `raven_core:` or `__cfx_`, are refused. The handler is a function, or a function reference passed from another resource.
+`exports.raven_core:secureEvent(name, options, handler)` (or `ESX.SecureEvent`) registers a net event of your resource. The core runs the checks below on the server for every call, and calls `handler(playerId, ...)` only when all of them pass. The event belongs to the calling resource: it is removed when that resource stops, another resource can not take the name, and the owner can register it again to change the options. A name has the form `resource:action`; names without a colon, and names starting with `esx:`, `es_extended:`, `raven_core:`, `txAdmin:` or `__cfx_`, are refused. The handler is a function, or a function reference passed from another resource.
 
 ```lua
 exports.raven_core:secureEvent("myshop:buy", {

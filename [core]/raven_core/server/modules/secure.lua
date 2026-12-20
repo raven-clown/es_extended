@@ -14,7 +14,7 @@ local DEFAULT_ACTIONS <const> = {
     require = "log",
 }
 local ACTIONS <const> = { ignore = true, log = true, kick = true, ban = true }
-local RESERVED <const> = { esx = true, es_extended = true, raven_core = true }
+local RESERVED <const> = { esx = true, es_extended = true, raven_core = true, txAdmin = true }
 local MAX_NET_ID <const> = 0x7FFFFFFF
 
 local RateLimit <const> = Core.RateLimit
