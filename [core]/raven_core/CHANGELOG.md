@@ -2,6 +2,11 @@
 
 All notable changes to this core. Versions follow [semantic versioning](https://semver.org).
 
+## [3.5.1] - 2026-12-20
+
+### Fixed
+- An error while paying one player stopped the paycheck loop for everyone until a restart. The error is now printed with the player id and the loop carries on
+
 ## [3.5.0] - 2026-12-20
 
 ### Added
