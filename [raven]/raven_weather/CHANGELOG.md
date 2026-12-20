@@ -2,6 +2,16 @@
 
 All notable changes to raven_weather. Versions follow [semantic versioning](https://semver.org).
 
+## [1.2.0] - 2026-12-20
+
+### Changed
+- Runs without raven_core. Messages use the core's notification when `raven_core` or `es_extended` runs, and the game's own otherwise
+- `Config.Notify` and `Config.Log` in `config/functions` replace the built in notification and raven_logs calls
+- The weather rules moved to `shared/domain`
+
+### Fixed
+- `exports.raven_syns:weatherUpdate` did not work, `provide` does not answer exports. It now works through the small `[compat]/raven_syns` resource, and `provide "raven_syns"` is gone so that resource can start. A script that lists `raven_syns` under `dependencies` needs it too
+
 ## [1.1.0] - 2026-12-18
 
 ### Changed
