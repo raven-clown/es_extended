@@ -24,12 +24,6 @@ local function started(name)
     return GetResourceState(name) == "started"
 end
 
-function Media.provider()
-    local provider = detect()
-    seen = seen or provider ~= nil
-    return provider
-end
-
 local function own(kind)
     local c = setup().Custom or {}
     if type(c[kind]) ~= "function" then
@@ -56,6 +50,12 @@ local function detect()
         return "screenshot-basic"
     end
     return nil
+end
+
+function Media.provider()
+    local provider = detect()
+    seen = seen or provider ~= nil
+    return provider
 end
 
 ---The resource the player's game has to be running, for the guard to check.
