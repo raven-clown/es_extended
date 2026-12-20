@@ -2,6 +2,11 @@
 
 All notable changes to raven_weather. Versions follow [semantic versioning](https://semver.org).
 
+## [1.2.1] - 2026-12-20
+
+### Removed
+- The `[compat]/raven_syns` resource. A script that calls `exports.raven_syns:weatherUpdate` should call `exports.raven_weather:weatherUpdate` or `setWeather` instead. If you copied that folder in, delete it and its `ensure` line
+
 ## [1.2.0] - 2026-12-20
 
 ### Changed
