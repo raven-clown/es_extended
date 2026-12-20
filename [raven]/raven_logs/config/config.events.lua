@@ -2,4 +2,5 @@
 Config.EventRoute = {
     playerLoaded = "esx:playerLoaded",
     playerDeath = "esx:onPlayerDeath",
+    chat = "chatMessage",
 }

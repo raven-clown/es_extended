@@ -26,8 +26,15 @@ local function resolve(name)
     local out = { url = nil, status = 2 }
     if cat and cat.discord ~= false then
         local value = webhook(cat.webhook)
-        if value == "" and Config.Categories.default then
-            value = webhook(Config.Categories.default.webhook)
+        if value == "" then
+            value = cat.url or ""
+        end
+        local fallback = Config.Categories.default
+        if value == "" and fallback then
+            value = webhook(fallback.webhook)
+            if value == "" then
+                value = fallback.url or ""
+            end
         end
         if value:find("^https://") then
             out.url, out.status = value, 0
@@ -41,6 +48,10 @@ end
 
 function Logs.route(name)
     return resolve(name).url
+end
+
+function Logs.forgetRoutes()
+    routes = {}
 end
 
 ---0 when the log is still owed to Discord, 2 when it stays in SQL only.
@@ -140,6 +151,9 @@ local function normalize(input)
         shot = type(input.shot) == "string" and input.shot:match("^%x+%.%a+$") or nil,
         video = input.video,
         coalesce = input.coalesce,
+        public = input.public == true or nil,
+        image = type(input.image) == "string" and #input.image <= 1024 and input.image:match("^https://%S+$") or nil,
+        quiet = input.discord == false or nil,
     }, cat
 end
 
@@ -165,6 +179,7 @@ local function clipReady(entry, name)
             message = base .. "/media/" .. name,
             actor = entry.actor,
             color = entry.color,
+            public = entry.public,
         })
     end
 end
@@ -236,7 +251,7 @@ function Logs.write(input)
         commit(entry)
         return entry.id
     end
-    entry.sent = Logs.status(entry.category)
+    entry.sent = entry.quiet and 2 or Logs.status(entry.category)
     Journal.append(entry)
     media(entry, cat)
     return entry.id
@@ -257,9 +272,11 @@ local function summarize(k)
         fields = sample.fields,
         data = data({ folded = k.folded, events = k.events, last = sample.data }),
         color = sample.color,
+        public = sample.public,
+        quiet = sample.quiet,
     }
     entry.id = LogId.next(os.time())
-    entry.sent = Logs.status(entry.category)
+    entry.sent = entry.quiet and 2 or Logs.status(entry.category)
     Journal.append(entry)
     commit(entry)
 end
@@ -328,7 +345,7 @@ AddEventHandler("playerJoining", function()
     local src = source
     People.save(src)
     if Config.Connections then
-        Logs.write({ category = "connection", event = "join", title = L.joined, actor = src })
+        Logs.write(LogExternal.builtin("join", { category = "connection", event = "join", title = L.joined, actor = src }, { src = src, name = GetPlayerName(src) }))
     end
 end)
 
@@ -344,7 +361,7 @@ end)
 AddEventHandler("playerDropped", function(reason)
     local src = source
     if Config.Connections then
-        Logs.write({ category = "connection", event = "leave", title = L.left:format(tostring(reason or "-")), actor = src })
+        Logs.write(LogExternal.builtin("leave", { category = "connection", event = "leave", title = L.left:format(tostring(reason or "-")), actor = src }, { src = src, name = GetPlayerName(src) }))
     end
     if Deaths then
         Deaths.leaving(src)

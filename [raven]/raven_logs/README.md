@@ -28,6 +28,7 @@ One place for every log on the server. Logs are written to SQL first, so none ar
 - Vehicle history. raven_garage gives every car a lasting id, so its story holds even when the plate, the model or the name changes, or when a plate is used again by another car. The story shows where the car came from (a shop, a gacha box or any script that tags it), every owner and renter in order with what was paid, the rental terms (hours, end time, owner fee and the garage it returns to), plate, model and name changes, impounds, releases and pound sends, refused stores, expiry changes, the expiry itself with what happened to the trunk, and when it was removed. A model changed outside the garage, a store refused because the car was a different model or a copy, a car spawned as a different model than the saved one, and a car that failed raven_garage's drive check (a copy, a different model, or driven while parked, in the pound or expired) are flagged, and other cars that carried the same plate are listed. Garage take-outs and stores (who, which garage, fuel, engine, body and position) are kept in their own table for `Config.Vehicles.MoveKeepDays` and shown on the story with a toggle
 - Deaths are checked on the server: killer, weapon and distance
 - Joins and leaves, txAdmin warns, bans, kicks, revokes and announcements
+- Chat messages when `Config.Chat` is on. Commands are left out
 - Tamper guard: a client that stops raven_logs or the capture resource is flagged through the raven_core anti-cheat (`logsStopped`, `captureStopped`, `captureBlocked`)
 - Search page at `http://<server>:30120/raven_logs/` behind a key: text, category, player (server id, license, Steam, Discord, character name), event, Discord status and time range, live updates, screenshots and clips inline. The Items view searches by item, player, kind, script, place and time. The Vehicles view searches by plate, owner or renter, model (name or hash), car name and time
 
@@ -77,6 +78,7 @@ With `Config.Framework = "esx"` the character name, identifier and weapon names 
 | --- | --- |
 | `Config.Framework` | `raven_core` (default) or `esx` |
 | `Config.Categories` | Webhook convar, color, screenshot, video seconds, coalesce window and keep days per category |
+| `Config.Chat` | Log chat messages |
 | `Config.Discord` | Name, avatar, pacing, queue size, resend on start, paused webhook retry |
 | `Config.Screenshots`, `Config.Video` | Encoding, size, cooldowns, timeouts |
 | `Config.Capture` | Capture resource: `auto`, `screencapture`, `screenshot-basic` or `custom`, and the hosts a custom link may point to |
@@ -135,6 +137,30 @@ local snapshot = exports.raven_logs:snapshot(source)
 
 `actor` and `target` take a server id, a license, an identifier or a table. A log returns its id, or nil when it was folded.
 
+`color` is a name from `Config.Colors` or a six digit hex value. `public = true` stores the players but leaves them out of the Discord message, `image` adds an https picture and `discord = false` keeps the log in SQL only.
+
+Another resource can give a category its own webhook. The category's convar still wins when it is set:
+
+```lua
+exports.raven_logs:route("shop", { url = "https://discord.com/api/webhooks/...", color = "green", username = "Shop" })
+```
+
+The join, leave, death and chat logs raven_logs writes itself can be changed with `builtin`:
+
+```lua
+exports.raven_logs:builtin("death", {
+    category = "hospital",
+    title = "%s died",
+    target = "Killed by %s with %s",
+    noTarget = "Died of %s",
+    screenshot = true,
+    zones = { { coords = vector3(0.0, 0.0, 0.0), radius = 50.0 } },
+    allow = function(info) return true end,
+})
+```
+
+`zones` and an `allow` that returns false keep the log off Discord, it is still stored. The settings last until the resource that set them stops.
+
 raven_core's `ESX.DiscordLog` and `ESX.DiscordLogFields` forward to raven_logs on their own, so existing callers need no change.
 
 ```lua
@@ -167,6 +193,10 @@ local found = exports.raven_logs:vehicleHistory({ plate = "ABC 123" })
 ```
 
 `vehicleHistory` takes `vid`, `plate`, `player`, `model` (a name, a decimal hash or `0x` hex), `name`, `from` and `to`, and returns up to 50 cars, newest first, each with its owners, plates, models, origin and flags.
+
+## Older log scripts
+
+Scripts written for nc_discordlogs or azael_dc-serverlogs keep working with [`[compat]/nc_discordlogs`](../../%5Bcompat%5D/nc_discordlogs/README.md) and [`[compat]/azael_dc-serverlogs`](../../%5Bcompat%5D/azael_dc-serverlogs/README.md). Copy the old `config` folder over and the webhooks carry over.
 
 ## Security
 

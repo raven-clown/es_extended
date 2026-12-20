@@ -72,7 +72,8 @@ local kinds = {
             return {
                 id = e.id, category = e.category, event = e.event, title = e.title, message = e.message,
                 actor = e.actor, target = e.target, fields = e.fields, data = e.data, color = e.color,
-                shot = e.shot, clip = e.clip, sent = e.sent == 4 and 4 or nil,
+                shot = e.shot, clip = e.clip, sent = (e.sent == 4 and 4) or (e.quiet and 2) or nil,
+                public = e.public, image = e.image, quiet = e.quiet,
             }
         end,
         valid = function(e)
@@ -80,7 +81,7 @@ local kinds = {
         end,
         write = function(part)
             for j = 1, #part do
-                if part[j].sent ~= 4 then
+                if part[j].sent ~= 4 and not part[j].quiet then
                     part[j].sent = Logs.status(part[j].category)
                 end
             end

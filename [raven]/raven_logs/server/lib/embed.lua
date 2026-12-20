@@ -106,19 +106,31 @@ end
 Embed.size = size
 Embed.clip = clip
 
+local function color(value, named)
+    if named[value] then
+        return named[value]
+    end
+    local hex = type(value) == "string" and value:match("^#?(%x%x%x%x%x%x)$")
+    return hex and tonumber(hex, 16) or named.default
+end
+
 function Embed.build(entry, opts)
     local L = opts.labels
     local time = entry.time or LogId.time(entry.id)
     local e = {
         title = clip(entry.title or entry.event or "-", 256),
-        color = opts.colors[entry.color] or opts.colors.default,
+        color = color(entry.color, opts.colors),
         timestamp = os.date("!%Y-%m-%dT%H:%M:%SZ", time),
         footer = {
             text = clip(("%s | #%s | %s | %s UTC"):format(opts.server, entry.id, entry.event, os.date("!%Y-%m-%d %H:%M:%S", time)), 2048),
         },
     }
 
-    local who = Embed.who(entry.actor)
+    local actor, target = entry.actor, entry.target
+    if entry.public then
+        actor, target = nil, nil
+    end
+    local who = Embed.who(actor)
     if who then
         e.author = { name = clip(who, 256) }
     end
@@ -129,11 +141,12 @@ function Embed.build(entry, opts)
     end
 
     local fields = {}
-    if entry.actor then
-        fields[#fields + 1] = { name = L.player, value = Embed.block(entry.actor, L) }
+    local beside = actor and target and true or nil
+    if actor then
+        fields[#fields + 1] = { name = L.player, value = Embed.block(actor, L), inline = beside }
     end
-    if entry.target then
-        fields[#fields + 1] = { name = L.target, value = Embed.block(entry.target, L) }
+    if target then
+        fields[#fields + 1] = { name = L.target, value = Embed.block(target, L), inline = beside }
     end
     if entry.clip and opts.shotUrl then
         fields[#fields + 1] = { name = L.video or "Video", value = opts.shotUrl(entry.clip) }
@@ -156,11 +169,9 @@ function Embed.build(entry, opts)
         e.fields = fields
     end
 
-    if entry.shot and opts.shotUrl then
-        local url = opts.shotUrl(entry.shot)
-        if url then
-            e.image = { url = url }
-        end
+    local picture = entry.shot and opts.shotUrl and opts.shotUrl(entry.shot) or entry.image
+    if picture then
+        e.image = { url = picture }
     end
 
     local total = size(e)
