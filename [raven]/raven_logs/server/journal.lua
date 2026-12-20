@@ -3,6 +3,7 @@ Journal = {}
 local RESOURCE <const> = GetCurrentResourceName()
 local DIR <const> = GetResourcePath(RESOURCE) .. "/journal/"
 local INDEX <const> = DIR .. "index"
+local FALLBACK <const> = GetResourcePath(RESOURCE) .. "/fallback.jsonl"
 local REPLAY_CHUNK <const> = 250
 
 local enabled = Config.Journal ~= false and io ~= nil and io.open ~= nil
@@ -15,7 +16,7 @@ local function path(n)
 end
 
 local function readIndex()
-    local file = io.open(INDEX, "r")
+    local file = io.open(INDEX, "r") or io.open(INDEX .. ".tmp", "r")
     if not file then
         return
     end
@@ -33,10 +34,12 @@ end
 local bootLast = last
 
 local function writeIndex()
-    local file = io.open(INDEX, "w")
+    local file = io.open(INDEX .. ".tmp", "w")
     if file then
         file:write(("%d %d\n"):format(first, last))
         file:close()
+        os.remove(INDEX)
+        os.rename(INDEX .. ".tmp", INDEX)
     end
 end
 
@@ -78,11 +81,11 @@ local kinds = {
         write = function(part)
             for j = 1, #part do
                 if part[j].sent ~= 4 then
-                    part[j].sent = Logs.route(part[j].category) and 0 or 2
+                    part[j].sent = Logs.status(part[j].category)
                 end
             end
             local sql, params = LogSql.insert(part, json.encode, true)
-            return pcall(MySQL.query.await, sql, params)
+            return LogDb.bounded(MySQL.query.await, sql, params)
         end,
     },
     mark = {
@@ -100,7 +103,7 @@ local kinds = {
                 table.insert(byStatus[s], part[j].id)
             end
             for s, ids in pairs(byStatus) do
-                local ok, err = pcall(MySQL.update.await, "UPDATE `raven_logs` SET `sent` = ? WHERE `id` IN (?)", { s, ids })
+                local ok, err = LogDb.bounded(MySQL.update.await, "UPDATE `raven_logs` SET `sent` = ? WHERE `id` IN (?)", { s, ids })
                 if not ok then
                     return false, err
                 end
@@ -109,7 +112,24 @@ local kinds = {
         end,
     },
 }
-local ORDER <const> = { "log", "item", "mark" }
+kinds.clip = {
+    record = function(c)
+        return { id = c.id, c = c.name }
+    end,
+    valid = function(c)
+        return type(c.c) == "string"
+    end,
+    write = function(part)
+        for j = 1, #part do
+            local ok, err = LogDb.bounded(MySQL.update.await, "UPDATE `raven_logs` SET `clip` = ? WHERE `id` = ?", { part[j].c, part[j].id })
+            if not ok then
+                return false, err
+            end
+        end
+        return true
+    end,
+}
+local ORDER <const> = { "log", "item", "clip", "mark" }
 
 function Journal.kind(name, def)
     kinds[name] = def
@@ -139,8 +159,9 @@ function Journal.append(entry, kind)
     if not ok then
         return
     end
-    seg.file:write(line, "\n")
-    seg.file:flush()
+    if not (seg.file:write(line, "\n") and seg.file:flush()) then
+        return
+    end
     seg.count = seg.count + 1
     seg.outstanding = seg.outstanding + 1
     entry.seg = seg.n
@@ -219,15 +240,42 @@ local function decodeFile(p)
     return groups, total
 end
 
-local function insertAll(list, def)
+local function writePart(part, def, name)
+    local ok, err = def.write(part)
+    if ok then
+        return true
+    end
+    if not LogBatch.refused(err) then
+        return false, err
+    end
+    if #part == 1 then
+        LogBatch.shelve(name, part[1], err)
+        return true
+    end
+    local mid = #part // 2
+    local done, why = writePart(table.move(part, 1, mid, 1, {}), def, name)
+    if not done then
+        return false, why
+    end
+    return writePart(table.move(part, mid + 1, #part, 1, {}), def, name)
+end
+
+local function insertAll(list, def, name)
     for i = 1, #list, REPLAY_CHUNK do
         local part = table.move(list, i, math.min(#list, i + REPLAY_CHUNK - 1), 1, {})
-        local ok, err = def.write(part)
+        local ok, err = writePart(part, def, name)
         if not ok then
             return false, err
         end
     end
     return true
+end
+
+local function lower(a, b)
+    if a and b then
+        return math.min(a, b)
+    end
+    return a or b
 end
 
 local function replayFile(p)
@@ -251,22 +299,43 @@ local function replayFile(p)
     for i = 1, #order do
         local list = groups[order[i]]
         if list then
-            local ok, err = insertAll(list, kinds[order[i]])
+            local ok, err = insertAll(list, kinds[order[i]], order[i])
             if not ok then
                 return false, err
             end
         end
     end
     os.remove(p)
-    return true, total - (groups.mark and #groups.mark or 0)
+    local lowest
+    for i = 1, groups.log and #groups.log or 0 do
+        lowest = lower(lowest, groups.log[i].id)
+    end
+    return true, total - (groups.mark and #groups.mark or 0), lowest
+end
+
+---Writes fallback.jsonl to SQL. It is renamed first so logs spilled meanwhile start a new file.
+local function replayFallback()
+    if not io or not io.open then
+        return true, 0
+    end
+    local claimed = FALLBACK .. ".replay"
+    local file = io.open(claimed, "r")
+    if file then
+        file:close()
+    elseif not os.rename(FALLBACK, claimed) then
+        return true, 0
+    end
+    return replayFile(claimed)
+end
+
+function Journal.retryFallback()
+    local ok, _, lowest = replayFallback()
+    return ok and lowest or nil
 end
 
 function Journal.recover()
-    if not enabled then
-        return 0
-    end
     local total = 0
-    for n = first, bootLast do
+    for n = first, enabled and bootLast or first - 1 do
         local ok, count = replayFile(path(n))
         if not ok then
             print(("^1[raven_logs] could not replay the journal, it is kept for the next start: %s^7"):format(tostring(count)))
@@ -274,32 +343,38 @@ function Journal.recover()
         end
         total = total + count
     end
-    local ok, count = replayFile(GetResourcePath(RESOURCE) .. "/fallback.jsonl")
+    local ok, count = replayFallback()
     if ok then
         total = total + count
     end
-    first = bootLast + 1
-    writeIndex()
+    if enabled then
+        first = bootLast + 1
+        writeIndex()
+    end
     if total > 0 then
         print(("^3[raven_logs] %d logs written before the last stop or crash were saved to SQL^7"):format(total))
     end
     return total
 end
 
+---Returns the oldest log id it wrote, so Discord can catch up from there.
 function Journal.retryOrphans()
+    local lowest
     for n, seg in pairs(segments) do
         if seg.orphan and seg ~= current and seg.outstanding <= (seg.spilled or 0) then
             if seg.file then
                 seg.file:close()
                 seg.file = nil
             end
-            local ok = replayFile(path(n))
+            local ok, _, oldest = replayFile(path(n))
             if not ok then
-                return
+                break
             end
+            lowest = lower(lowest, oldest)
             segments[n] = nil
         end
     end
+    return lowest
 end
 
 function Journal.orphans()

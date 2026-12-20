@@ -4,6 +4,7 @@ local L = Config.Labels
 local fold = LogFold.new()
 local routes = {}
 local MAX_MESSAGE <const> = 8000
+local MAX_SUMMARY <const> = 2000
 local MAX_DATA <const> = 16384
 
 local function category(name)
@@ -11,24 +12,68 @@ local function category(name)
     return name ~= "" and name or "default"
 end
 
-function Logs.route(name)
+local function webhook(convar)
+    local value = convar and GetConvar(convar, "") or ""
+    return (value:gsub("^[%s\"']+", ""):gsub("[%s\"']+$", ""))
+end
+
+local function resolve(name)
     local cached = routes[name]
-    if cached ~= nil then
-        return cached or nil
+    if cached then
+        return cached
     end
     local cat = Config.Categories[name] or Config.Categories.default
-    local url = false
+    local out = { url = nil, status = 2 }
     if cat and cat.discord ~= false then
-        url = cat.webhook and GetConvar(cat.webhook, "") or ""
-        if url == "" and Config.Categories.default and Config.Categories.default.webhook then
-            url = GetConvar(Config.Categories.default.webhook, "")
+        local value = webhook(cat.webhook)
+        if value == "" and Config.Categories.default then
+            value = webhook(Config.Categories.default.webhook)
         end
-        if url == "" or not url:find("^https://") then
-            url = false
+        if value:find("^https://") then
+            out.url, out.status = value, 0
+        elseif value ~= "" then
+            out.status = 0
         end
     end
-    routes[name] = url
-    return url or nil
+    routes[name] = out
+    return out
+end
+
+function Logs.route(name)
+    return resolve(name).url
+end
+
+---0 when the log is still owed to Discord, 2 when it stays in SQL only.
+function Logs.status(name)
+    return resolve(name).status
+end
+
+local function warnWebhooks()
+    local silent, broken = {}, {}
+    for name, cat in pairs(Config.Categories) do
+        if cat.discord ~= false and not Logs.route(name) then
+            local list = Logs.status(name) == 0 and broken or silent
+            list[#list + 1] = name
+        end
+    end
+    table.sort(silent)
+    table.sort(broken)
+    if #silent > 0 then
+        print(("^3[raven_logs] no webhook set, kept in SQL only: %s^7"):format(table.concat(silent, ", ")))
+    end
+    if #broken > 0 then
+        print(("^1[raven_logs] the webhook is not an https link, logs wait in SQL until it is fixed: %s^7"):format(table.concat(broken, ", ")))
+    end
+end
+
+local function label(value)
+    local out = LogText.cut(value == nil and "-" or value, 256)
+    return out:find("%S") and out or "-"
+end
+
+local function content(value)
+    local out = LogText.cut(value == nil and "-" or value, 1024)
+    return out:find("%S") and out or "-"
 end
 
 local function fields(input)
@@ -40,7 +85,7 @@ local function fields(input)
         for i = 1, math.min(#input, 25) do
             local f = input[i]
             if type(f) == "table" then
-                out[#out + 1] = { name = tostring(f.name or "-"):sub(1, 256), value = tostring(f.value == nil and "-" or f.value):sub(1, 1024), inline = f.inline == true or nil }
+                out[#out + 1] = { name = label(f.name), value = content(f.value), inline = f.inline == true or nil }
             end
         end
     else
@@ -51,7 +96,7 @@ local function fields(input)
         table.sort(keys)
         for i = 1, math.min(#keys, 25) do
             local v = input[keys[i]]
-            out[#out + 1] = { name = keys[i]:sub(1, 256), value = tostring(v == nil and "-" or v):sub(1, 1024), inline = true }
+            out[#out + 1] = { name = label(keys[i]), value = content(v), inline = true }
         end
     end
     return #out > 0 and out or nil
@@ -66,7 +111,7 @@ local function data(input)
         return nil
     end
     if #encoded > MAX_DATA then
-        return { truncated = true, size = #encoded }
+        return { truncated = true, size = #encoded, head = LogText.cut(encoded, 4000) }
     end
     return input
 end
@@ -77,9 +122,10 @@ local function normalize(input)
     end
     local name = category(input.category)
     local cat = Config.Categories[name] or Config.Categories.default or {}
-    local title = input.title ~= nil and tostring(input.title):sub(1, 256) or nil
-    local event = tostring(input.event or title or name):lower():gsub(":%s+", ":"):gsub("[^%w_:%.%-]+", "_"):sub(1, 64)
-    local message = input.message ~= nil and tostring(input.message):sub(1, MAX_MESSAGE) or nil
+    local title = input.title ~= nil and LogText.cut(input.title, 256) or nil
+    local slug = tostring(input.event or title or name):lower():gsub(":%s+", ":"):gsub("[^%w_:%.%-\128-\255]+", "_")
+    local event = LogText.cut(slug, 64)
+    local message = input.message ~= nil and LogText.cut(input.message, MAX_MESSAGE) or nil
     return {
         category = name,
         event = event,
@@ -103,6 +149,7 @@ end
 
 local function clipReady(entry, name)
     entry.clip = name
+    Discord.redo(entry)
     if entry.stored then
         Store.setClip(entry.id, name)
     end
@@ -169,8 +216,8 @@ function Logs.write(input)
         folded = not LogFold.hit(fold, key, now, window, 1, entry)
     end
     local limit = tonumber(Config.FloodLimit) or 0
-    if not folded and who and limit > 0 then
-        folded = not LogFold.hit(fold, "f|" .. who, now, 60, limit, entry)
+    if not folded and who and limit > 0 and cat.flood ~= false then
+        folded = not LogFold.hit(fold, ("f|%s|%s"):format(entry.category, who), now, 60, limit, entry)
     end
 
     entry.id = LogId.next(now)
@@ -181,7 +228,7 @@ function Logs.write(input)
         commit(entry)
         return entry.id
     end
-    entry.sent = Logs.route(entry.category) and 0 or 2
+    entry.sent = Logs.status(entry.category)
     Journal.append(entry)
     media(entry, cat)
     return entry.id
@@ -196,31 +243,42 @@ local function summarize(k)
         category = sample.category,
         event = sample.event,
         title = sample.title,
-        message = L.repeated:format(k.folded, k.window, LogFold.summary(k)) .. L.repeatedNote,
+        message = LogText.cut(L.repeated:format(k.folded, k.window, LogFold.summary(k)) .. L.repeatedNote, MAX_SUMMARY),
         actor = sample.actor,
         target = sample.target,
         fields = sample.fields,
-        data = { folded = k.folded, events = k.events, last = sample.data },
+        data = data({ folded = k.folded, events = k.events, last = sample.data }),
         color = sample.color,
     }
     entry.id = LogId.next(os.time())
-    entry.sent = Logs.route(entry.category) and 0 or 2
+    entry.sent = Logs.status(entry.category)
     Journal.append(entry)
     commit(entry)
+end
+
+local function flushFolds(now)
+    local due = LogFold.due(fold, now)
+    for i = 1, #due do
+        summarize(due[i])
+    end
 end
 
 CreateThread(function()
     while true do
         Wait(1000)
-        local due = LogFold.due(fold, os.time())
-        for i = 1, #due do
-            summarize(due[i])
-        end
+        flushFolds(os.time())
     end
 end)
 
 AddEventHandler("raven_logs:ready", function()
+    warnWebhooks()
     Discord.resend()
+end)
+
+AddEventHandler("onResourceStop", function(name)
+    if name == GetCurrentResourceName() then
+        flushFolds(math.huge)
+    end
 end)
 
 AddEventHandler("raven_logs:log", function(input)
@@ -279,6 +337,9 @@ AddEventHandler("playerDropped", function(reason)
     local src = source
     if Config.Connections then
         Logs.write({ category = "connection", event = "leave", title = L.left:format(tostring(reason or "-")), actor = src })
+    end
+    if Deaths then
+        Deaths.leaving(src)
     end
     People.forget(src)
     Media.forget(src)

@@ -4,6 +4,7 @@ local cfg = Config.Vehicles or {}
 local buffer, head, tail = {}, 1, 0
 local fails = 0
 local CHUNK <const> = 200
+local batch = LogBatch.new(CHUNK)
 local MAX_BUFFER <const> = cfg.MaxBuffer or 20000
 local MOVES_SHOWN <const> = 300
 
@@ -23,7 +24,7 @@ Journal.kind("vehicle", {
 
 function Cars.write(rows)
     for _, w in ipairs(LogCarSql.writes(rows)) do
-        local ok, err = pcall(MySQL.query.await, w[1], w[2])
+        local ok, err = LogDb.bounded(MySQL.query.await, w[1], w[2])
         if not ok then
             return false, err
         end
@@ -51,7 +52,7 @@ function Cars.add(rows)
 end
 
 local function insert()
-    local last = math.min(tail, head + CHUNK - 1)
+    local last = math.min(tail, head + batch.size - 1)
     local chunk = table.move(buffer, head, last, 1, {})
     local ok, err = Cars.write(chunk)
     if not ok then
@@ -59,17 +60,33 @@ local function insert()
         if fails == 1 or fails % 30 == 0 then
             print(("^1[raven_logs] vehicle insert failed (%d in a row): %s^7"):format(fails, tostring(err)))
         end
+        if LogBatch.failed(batch, err, #chunk) then
+            LogBatch.shelve("vehicle", chunk[1], err)
+            Journal.done(chunk[1])
+            buffer[head] = nil
+            head = head + 1
+            if head > tail then
+                buffer, head, tail = {}, 1, 0
+            end
+            fails = 0
+            return true
+        end
         local over = Cars.backlog() - MAX_BUFFER
         if over > 0 then
+            local lost = 0
             for i = head, head + over - 1 do
-                Journal.orphan(buffer[i])
+                if not Journal.orphan(buffer[i]) then
+                    lost = lost + 1
+                end
                 buffer[i] = nil
             end
             head = head + over
+            print(("^1[raven_logs] SQL is failing, %d vehicle records were moved out of memory to disk and %d were lost^7"):format(over - lost, lost))
         end
         return false
     end
     fails = 0
+    LogBatch.ok(batch)
     for i = head, last do
         Journal.done(buffer[i])
         buffer[i] = nil
@@ -231,8 +248,11 @@ end
 
 local function purge(sql, params)
     while true do
-        local changed = MySQL.update.await(sql, params) or 0
-        if changed < 5000 then
+        local ok, changed = LogDb.bounded(MySQL.update.await, sql, params)
+        if not ok then
+            error(changed, 0)
+        end
+        if (changed or 0) < 5000 then
             return
         end
         Wait(250)
@@ -250,6 +270,17 @@ function Cars.purge()
     end
     if moveDays > 0 then
         purge(LogCarSql.purgeMoves(LogId.floor(os.time() - moveDays * 86400)))
+    end
+end
+
+function Cars.lastWrite()
+    if Journal.enabled() then
+        return
+    end
+    for i = head, tail, CHUNK do
+        for _, w in ipairs(LogCarSql.writes(table.move(buffer, i, math.min(tail, i + CHUNK - 1), 1, {}))) do
+            MySQL.query(w[1], w[2])
+        end
     end
 end
 

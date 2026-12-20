@@ -95,6 +95,9 @@ end)
 
 AddEventHandler("onResourceStop", function(name)
     if name == GetCurrentResourceName() then
+        Store.lastWrite()
+        Items.lastWrite()
+        Cars.lastWrite()
         Journal.close()
     end
 end)

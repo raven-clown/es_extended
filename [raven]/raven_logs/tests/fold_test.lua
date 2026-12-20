@@ -42,3 +42,19 @@ test("new_window_after_expiry_keeps_old_summary", function()
     eq(#due, 1)
     eq(due[1].folded, 1)
 end)
+
+test("only_so_many_event_names_are_remembered", function()
+    local s = Fold.new()
+    Fold.hit(s, "k", 0, 10, 1, { event = "first" })
+    for i = 1, 200 do
+        Fold.hit(s, "k", 1, 10, 1, { event = "e" .. i })
+    end
+    local due = Fold.due(s, 10)
+    local names = 0
+    for _ in pairs(due[1].events) do
+        names = names + 1
+    end
+    eq(names <= 51, true)
+    eq(due[1].folded, 200)
+    eq(#Fold.summary(due[1]) < 700, true)
+end)

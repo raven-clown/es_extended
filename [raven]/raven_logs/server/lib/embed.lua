@@ -135,6 +135,9 @@ function Embed.build(entry, opts)
     if entry.target then
         fields[#fields + 1] = { name = L.target, value = Embed.block(entry.target, L) }
     end
+    if entry.clip and opts.shotUrl then
+        fields[#fields + 1] = { name = L.video or "Video", value = opts.shotUrl(entry.clip) }
+    end
     local extra = entry.fields
     if extra then
         for i = 1, #extra do
@@ -161,6 +164,11 @@ function Embed.build(entry, opts)
     end
 
     local total = size(e)
+    if total > MAX_TOTAL and e.description and len(e.description) > 1000 then
+        local keep = math.max(1000, len(e.description) - (total - MAX_TOTAL) - 8)
+        e.description = "```\n" .. clip(e.description:sub(5, -5), keep) .. "\n```"
+        total = size(e)
+    end
     while total > MAX_TOTAL and e.fields and #e.fields > 0 do
         local last = e.fields[#e.fields]
         e.fields[#e.fields] = nil

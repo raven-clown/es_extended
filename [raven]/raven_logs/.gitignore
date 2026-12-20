@@ -1,3 +1,4 @@
-fallback.jsonl
+fallback.jsonl*
+deadletter.jsonl
 journal/*
 !journal/.gitkeep

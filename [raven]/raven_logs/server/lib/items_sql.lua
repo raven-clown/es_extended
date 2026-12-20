@@ -23,7 +23,7 @@ local function text(v, n)
     if v == nil then
         return ""
     end
-    return tostring(v):sub(1, n)
+    return LogText.cut(v, n)
 end
 
 function Sql.row(r)

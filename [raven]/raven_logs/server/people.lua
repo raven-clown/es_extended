@@ -2,6 +2,8 @@ People = {}
 
 local cache = {}
 local byKey = {}
+local gone = {}
+local GONE_MS <const> = 60000
 local ESX
 local TYPES <const> = { "license", "steam", "discord", "fivem" }
 local SNAPSHOT_KEYS <const> = { "name", "char", "license", "identifier", "steam", "discord", "fivem" }
@@ -53,7 +55,32 @@ local function base(src)
     return b
 end
 
+local function place(src)
+    local ped = GetPlayerPed(src)
+    if not ped or ped == 0 then
+        return nil
+    end
+    local c = GetEntityCoords(ped)
+    return { x = round(c.x), y = round(c.y), z = round(c.z), w = round(GetEntityHeading(ped)) }
+end
+
+local function left(src)
+    local g = gone[src]
+    if not g or GetGameTimer() > g.expires then
+        return nil
+    end
+    local snap = { src = src, name = g.name, coords = g.coords, bucket = g.bucket }
+    for k, v in pairs(g.base) do
+        snap[k] = v
+    end
+    return snap
+end
+
 function People.snapshot(src)
+    local departed = left(src)
+    if departed then
+        return departed
+    end
     local b = base(src)
     if not b then
         return nil
@@ -68,12 +95,8 @@ function People.snapshot(src)
         discord = b.discord,
         fivem = b.fivem,
         bucket = GetPlayerRoutingBucket(src),
+        coords = place(src),
     }
-    local ped = GetPlayerPed(src)
-    if ped and ped ~= 0 then
-        local c = GetEntityCoords(ped)
-        snap.coords = { x = round(c.x), y = round(c.y), z = round(c.z), w = round(GetEntityHeading(ped)) }
-    end
     return snap
 end
 
@@ -82,7 +105,7 @@ local function clean(t)
     for i = 1, #SNAPSHOT_KEYS do
         local k = SNAPSHOT_KEYS[i]
         if type(t[k]) == "string" and t[k] ~= "" then
-            out[k] = t[k]:sub(1, 64)
+            out[k] = LogText.cut(t[k], 64)
         end
     end
     local src = math.tointeger(tonumber(t.src))
@@ -106,24 +129,40 @@ function People.resolve(value)
     local kind = type(value)
     if kind == "number" or (kind == "string" and value:match("^%d+$")) then
         local src = math.tointeger(tonumber(value))
-        return src and src > 0 and People.snapshot(src) or nil
+        if not src or src <= 0 then
+            return nil
+        end
+        return People.snapshot(src) or { src = src }
     end
     if kind == "string" and value ~= "" then
         local src = byKey[value]
-        if src and cache[src] then
-            return People.snapshot(src)
+        local snap = src and cache[src] and People.snapshot(src)
+        if snap then
+            return snap
         end
         if value:find("^license:") then
-            return { license = value:sub(1, 64) }
+            return { license = LogText.cut(value, 64) }
         end
-        return { identifier = value:sub(1, 64) }
+        return { identifier = LogText.cut(value, 64) }
     end
     if kind == "table" then
         local src = math.tointeger(tonumber(value.src or value.source))
-        if src and GetPlayerName(src) then
+        local departed = src and left(src)
+        if src and not departed and GetPlayerName(src) then
             return People.snapshot(src)
         end
-        return clean(value)
+        local out = clean(value)
+        if departed then
+            out = out or {}
+        end
+        if departed and (out.license or departed.license) == departed.license and (out.identifier or departed.identifier) == departed.identifier then
+            for k, v in pairs(departed) do
+                if out[k] == nil then
+                    out[k] = v
+                end
+            end
+        end
+        return out
     end
     return nil
 end
@@ -152,6 +191,7 @@ local CHAR <const> = [[
 ]]
 
 function People.save(src)
+    gone[src] = nil
     local b = base(src)
     if not b or not b.license or not Store.ready() then
         return
@@ -163,8 +203,8 @@ function People.save(src)
     end
     MySQL.insert(UPSERT, {
         b.license,
-        (GetPlayerName(src) or ""):sub(1, 64),
-        (b.char or ""):sub(1, 64),
+        LogText.cut(GetPlayerName(src) or "", 64),
+        LogText.cut(b.char or "", 64),
         b.identifier or "",
         b.steam or "",
         b.discord or "",
@@ -174,7 +214,7 @@ function People.save(src)
         now,
     })
     if b.identifier and b.identifier ~= "" then
-        MySQL.insert(CHAR, { b.identifier:sub(1, 64), b.license, (b.char or ""):sub(1, 64), now, now })
+        MySQL.insert(CHAR, { LogText.cut(b.identifier, 64), b.license, LogText.cut(b.char or "", 64), now, now })
     end
 end
 
@@ -200,6 +240,13 @@ function People.forget(src)
     if not b then
         return
     end
+    local now = GetGameTimer()
+    for id, g in pairs(gone) do
+        if now > g.expires then
+            gone[id] = nil
+        end
+    end
+    gone[src] = { base = b, name = GetPlayerName(src), coords = place(src), bucket = GetPlayerRoutingBucket(src), expires = now + GONE_MS }
     if b.license and byKey[b.license] == src then
         byKey[b.license] = nil
     end

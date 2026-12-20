@@ -5,6 +5,8 @@ end
 local L = Config.Labels
 local weapons
 local last = {}
+local pending = {}
+Deaths = {}
 
 local function weaponName(hash)
     if not weapons then
@@ -57,11 +59,16 @@ local function check(src, tries)
     if GetEntityHealth(ped) > (Config.DeadHealth or 0) then
         if tries > 0 then
             SetTimeout(750, function()
-                check(src, tries - 1)
+                if pending[src] then
+                    check(src, tries - 1)
+                end
             end)
+        else
+            pending[src] = nil
         end
         return
     end
+    pending[src] = nil
     local killer, entity = killerOf(ped)
     local cause = weaponName(GetPedCauseOfDeath(ped))
     if killer then
@@ -85,6 +92,14 @@ local function check(src, tries)
     end
 end
 
+---Called by main.lua before it forgets a player who is leaving, while the death can still be read.
+function Deaths.leaving(src)
+    if pending[src] then
+        pending[src] = nil
+        check(src, 0)
+    end
+end
+
 RegisterNetEvent("esx:onPlayerDeath", function()
     local src = source
     if type(src) ~= "number" or src <= 0 then
@@ -95,8 +110,11 @@ RegisterNetEvent("esx:onPlayerDeath", function()
         return
     end
     last[src] = now + 5000
+    pending[src] = true
     SetTimeout(250, function()
-        check(src, 2)
+        if pending[src] then
+            check(src, 2)
+        end
     end)
 end)
 

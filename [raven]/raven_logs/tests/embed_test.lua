@@ -113,3 +113,8 @@ test("id_is_time_based_and_unique", function()
     eq(Id.next(1000), 5000 * 100000 + 4)
     eq(Id.next(6000), 6000 * 100000)
 end)
+
+test("a_recorded_clip_is_linked_from_the_embed", function()
+    local e = Embed.build({ id = ID, event = "e", title = "t", clip = "ab12.webm" }, OPTS)
+    eq(e.fields[1].value, "http://x/media/ab12.webm")
+end)
