@@ -19,8 +19,8 @@ One place for every log on the server. Logs are written to SQL first, so none ar
   - On start, every log still marked 0 is sent again, oldest first (`ResendHours`)
 - When SQL refuses a single row, the row is written to `deadletter.jsonl` with the reason and the rest carry on. When SQL is down nothing is set aside: logs wait in memory, then in the journal or `fallback.jsonl`, and are written back once it works
 - Embeds in one layout: character, Steam, Discord mention, license, identifier, FiveM, `vector4` coordinates, dimension, cause, screenshot and a footer with server, log id, event and UTC time. Mentions never ping
-- Screenshots through [screencapture](https://github.com/itschip/screencapture) (webp) or screenshot-basic, taken by the server, saved in `media/` and removed with their log
-- Video clips through screencapture for the categories that set `video`, linked in a second Discord message
+- Screenshots through [screencapture](https://github.com/itschip/screencapture) (webp), screenshot-basic or [your own function](#your-own-capture-resource), asked for by the server, saved in `media/` and removed with their log. A log that should have had a picture and has none says why in its data (`noPicture`)
+- Video clips through screencapture or your own function for the categories that set `video`, linked in a second Discord message
 - Repeated events from one player are folded into one Discord line with a count (`coalesce`), and a flood limit per category (`FloodLimit`, off for categories with `flood = false`) protects Discord from one player. Every folded log is still stored in SQL
 - Item history. raven_core records every item, money and weapon change: who, how much, what they hold after, which resource, which net event and which player sent it, the file and line inside raven_core, a reason and a place such as `trunk:ABC 123`. A give between two players is linked as one hand-over
 - Item trace. Pick any change on the page and press Trace: it walks back to where the item first appeared (made by a script, bought, mined) and forward to where it went (handed over, put in a trunk and taken out by someone else, used or sold), as one chain
@@ -35,7 +35,7 @@ One place for every log on the server. Logs are written to SQL first, so none ar
 
 - oxmysql
 - raven_core 3.0.0 or newer for the anti-cheat flags and core log forwarding (optional, raven_logs runs without it)
-- screencapture for webp screenshots, video and the hidden capture test, or screenshot-basic for screenshots only (optional)
+- A capture resource for pictures (optional): screencapture for webp screenshots, video and the hidden capture test, screenshot-basic for screenshots, or your own
 
 ## Install
 
@@ -62,19 +62,42 @@ The tables `raven_logs`, `raven_logs_people`, `raven_logs_chars`, `raven_logs_it
 
 ## Configuration
 
-Everything is in `config/config.general.lua`.
+The settings are in `config/config.general.lua`, the capture resource in `config/config.capture.lua`.
 
 | Setting | What it sets |
 | --- | --- |
 | `Config.Categories` | Webhook convar, color, screenshot, video seconds, coalesce window and keep days per category |
 | `Config.Discord` | Name, avatar, pacing, queue size, resend on start, paused webhook retry |
 | `Config.Screenshots`, `Config.Video` | Encoding, size, cooldowns, timeouts |
+| `Config.Capture` | Capture resource: `auto`, `screencapture`, `screenshot-basic` or `custom`, and the hosts a custom link may point to |
 | `Config.Guard` | Check interval, deadline, misses before a flag, hidden capture test |
 | `Config.KeepDays` | Days to keep logs (and their files) when the category sets no `keep` |
 | `Config.Journal` | Crash journal on disk |
 | `Config.Items` | Item history on or off, days kept, trace depth, memory buffer, money accounts and network limits |
 | `Config.Vehicles` | Vehicle history on or off, days kept (0 keeps it forever), days take-outs and stores are kept (`MoveKeepDays`, 30) and memory buffer |
 | `Config.Labels` | Every text shown in Discord |
+
+## Your own capture resource
+
+Set `Config.Capture.Provider = "custom"` and give it a function. It runs on the server and answers once, with a `data:` URI or with an https link on one of `ImageHosts`. A link is downloaded and kept in `media/`, redirects are not followed, and only jpg, png, webp (pictures) and webm (clips) are accepted.
+
+```lua
+Config.Capture = {
+    Provider = "custom",
+    ImageHosts = { "cdn.example.com" },
+    Custom = {
+        Resource = "my_camera",
+        ClientResource = "my_camera",
+        Image = function(src, options, done)
+            exports.my_camera:take(src, options.width, options.height, function(link)
+                done(link, "my_camera gave no picture")
+            end)
+        end,
+    },
+}
+```
+
+The answer of a picture that comes from a player's game can be forged by that player, so keep the upload on your own side and put only hosts you control in `ImageHosts`.
 
 ## Exports
 

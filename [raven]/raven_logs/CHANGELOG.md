@@ -2,6 +2,19 @@
 
 All notable changes to raven_logs. Versions follow [semantic versioning](https://semver.org).
 
+## [1.3.0] - 2026-12-20
+
+### Added
+- `config/config.capture.lua`: choose screencapture, screenshot-basic or your own function for pictures and clips. A link from your function is downloaded from the hosts you list and kept like any other file
+- A log that should have had a picture and has none says why in its data, and the console warns once every ten minutes per reason
+- In `auto`, screenshot-basic is tried when screencapture cannot take the picture
+
+### Fixed
+- Large pictures no longer run out of time while they are being saved
+- The guard flags a client that does not answer a capture test only while other players' captures are answering, and not right after the capture resource restarts
+- A player who leaves ends a waiting screenshot at once, so the log is written without delay
+- Only real picture and clip files are kept, and a half written file is removed
+
 ## [1.2.0] - 2026-12-20
 
 ### Fixed
