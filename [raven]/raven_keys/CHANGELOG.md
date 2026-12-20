@@ -2,6 +2,18 @@
 
 All notable changes to raven_keys. Versions follow [semantic versioning](https://semver.org).
 
+## [1.3.0] - 2026-12-20
+
+### Added
+- `Config.Extensions.garage`: `owned_vehicles` takes owners from the `owned_vehicles` table, so the key works with another garage script. In this mode a key opens only a vehicle of the saved model that the owner's game or the server spawned, and the owner is read again before the key is given
+- `Config.Framework`: `esx` runs on ESX Legacy
+
+### Changed
+- Framework, notification and database calls moved into `config/`, pure rules into `shared/domain/`, the garage link into `bridge/`. If you edited `server/rights.lua`, it is now `shared/domain/rights.lua`
+
+### Fixed
+- A vehicle deleted while its key is being checked is no longer locked
+
 ## [1.2.1] - 2026-12-18
 
 ### Changed

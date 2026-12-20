@@ -1,4 +1,4 @@
-local Rights = load_module("raven_keys/server/rights.lua")
+local Rights = load_module("raven_keys/shared/domain/rights.lua")
 local NOW = 1000000
 
 test("plate_is_trimmed_and_upper_cased", function()
@@ -82,4 +82,12 @@ test("limit_blocks_presses_inside_the_window", function()
     eq(Rights.limited(store, 1, 1500, 1000), true)
     eq(Rights.limited(store, 1, 2000, 1000), false)
     eq(Rights.limited(store, 2, 1500, 1000), false)
+end)
+
+test("models_match_across_signed_and_unsigned_hashes", function()
+    eq(Rights.sameModel(3078201489, -1216765807), true)
+    eq(Rights.sameModel(-1216765807, -1216765807), true)
+    eq(Rights.sameModel(1, 2), false)
+    eq(Rights.sameModel(nil, 2), false)
+    eq(Rights.sameModel("adder", 2), false)
 end)

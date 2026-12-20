@@ -55,9 +55,6 @@
         "layers:client/shortcuts.lua",
         "layers:server/main.lua"
     ],
-    "raven_keys": [
-        "layers:server/main.lua"
-    ],
     "raven_logs": [
         "layers:server/cars.lua",
         "layers:server/guard.lua",

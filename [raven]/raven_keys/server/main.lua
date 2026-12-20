@@ -1,4 +1,3 @@
-local ESX = exports.raven_core:getSharedObject()
 local Rights = KeyRights
 local L = Config.Locale
 local BAG <const> = "raven_lock"
@@ -10,7 +9,7 @@ local pressed = {}
 local seq = 0
 
 local function notify(src, text, kind)
-    TriggerClientEvent("esx:showNotification", src, text, kind or "error")
+    Config.FrameworkNotify(src, text, kind or "error")
 end
 
 local function identifierOf(who)
@@ -18,34 +17,16 @@ local function identifierOf(who)
         return who
     end
     local id = math.tointeger(tonumber(who))
-    local xPlayer = id and ESX.GetPlayerFromId(id, "identifier")
-    return xPlayer and xPlayer.identifier or nil
-end
-
-local function garageKey(identifier, plate)
-    if GetResourceState("raven_garage") ~= "started" then
-        return nil
-    end
-    local ok, key = pcall(function()
-        return exports.raven_garage:keyOf(identifier, plate)
-    end)
-    return ok and key or nil
-end
-
-local function issued(entity, plate)
-    local ok, real = pcall(function()
-        return exports.raven_garage:isIssued(entity, plate)
-    end)
-    return ok and real == true
+    return id and Config.FrameworkIdentifier(id) or nil
 end
 
 local function allowed(src, identifier, entity, plate, now)
     if Rights.granted(granted, identifier, plate, now) then
         return true
     end
-    local role, why = Rights.role(garageKey(identifier, plate), now)
+    local role, why = Rights.role(Garage.key(identifier, plate), now)
     if role then
-        if issued(entity, plate) then
+        if Garage.fits(entity, plate, src) then
             return true
         end
         why = "not_issued"
@@ -99,7 +80,7 @@ RegisterNetEvent("raven_keys:toggle", function(list)
             local plate = Rights.plate(GetVehicleNumberPlateText(entity))
             if plate then
                 local ok, why = allowed(src, identifier, entity, plate, now)
-                if ok then
+                if ok and vehicle(entity) then
                     local locked = not isLocked(entity)
                     setLocked(entity, locked)
                     TriggerClientEvent("raven_keys:done", src, ids[i], locked)
@@ -122,6 +103,7 @@ CreateThread(function()
     while true do
         Wait(300000)
         Rights.sweep(granted, os.time())
+        Garage.sweep()
     end
 end)
 
@@ -153,7 +135,7 @@ exports("hasKey", function(who, plate)
         return false
     end
     local now = os.time()
-    return Rights.granted(granted, identifier, plate, now) or Rights.role(garageKey(identifier, plate), now) ~= nil
+    return Rights.granted(granted, identifier, plate, now) or Rights.role(Garage.key(identifier, plate), now) ~= nil
 end)
 
 exports("setLocked", function(entity, locked)
