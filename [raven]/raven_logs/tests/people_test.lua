@@ -80,3 +80,22 @@ test("an_unknown_player_keeps_at_least_the_server_id", function()
     eq(People.resolve(99), { src = 99 })
     eq(People.resolve(0), nil)
 end)
+
+test("a_lookup_while_leaving_does_not_bring_the_player_back", function()
+    People.snapshot(7)
+    People.forget(7)
+    eq(People.resolve(7).name, "somchai")
+    clock = clock + 120000
+    eq(People.resolve("license:abc"), { license = "license:abc" })
+end)
+
+test("a_table_from_the_caller_keeps_its_position_after_they_leave", function()
+    local snap = People.snapshot(7)
+    People.forget(7)
+    local out = People.resolve({ src = 7, license = snap.license, coords = { x = 1, y = 2, z = 3 } })
+    eq(out.coords.x, 1)
+    eq(out.name, "somchai")
+    local other = People.resolve({ src = 7, license = "license:other" })
+    eq(other.name, nil)
+    clock = clock + 120000
+end)

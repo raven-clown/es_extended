@@ -21,7 +21,7 @@ Journal.kind("item", {
     end,
     write = function(part)
         local sql, params = LogItemSql.insert(part, true)
-        return pcall(MySQL.query.await, sql, params)
+        return LogDb.bounded(MySQL.query.await, sql, params)
     end,
 })
 
@@ -57,7 +57,7 @@ local function settle(last)
     for i = head, last do
         ids[#ids + 1] = buffer[i].id
     end
-    local ok, rows = pcall(MySQL.query.await, "SELECT `id`, `identifier`, `name`, `delta` FROM `raven_logs_items` WHERE `id` IN (?)", { ids })
+    local ok, rows = LogDb.bounded(MySQL.query.await, "SELECT `id`, `identifier`, `name`, `delta` FROM `raven_logs_items` WHERE `id` IN (?)", { ids })
     if not ok or not rows then
         return false
     end
@@ -65,7 +65,7 @@ local function settle(last)
     for i = 1, #rows do
         found[math.tointeger(tonumber(rows[i].id))] = rows[i]
     end
-    local got, value = pcall(MySQL.scalar.await, "SELECT GREATEST(COALESCE((SELECT MAX(`id`) FROM `raven_logs`), 0), COALESCE((SELECT MAX(`id`) FROM `raven_logs_items`), 0))")
+    local got, value = LogDb.bounded(MySQL.scalar.await, "SELECT GREATEST(COALESCE((SELECT MAX(`id`) FROM `raven_logs`), 0), COALESCE((SELECT MAX(`id`) FROM `raven_logs_items`), 0))")
     LogId.seed(got and tonumber(value) or LogId.last())
     local kept, done, clashed = {}, {}, false
     for i = head, last do
@@ -101,21 +101,22 @@ local function insert()
     local last = math.min(tail, head + batch.size - 1)
     local chunk = table.move(buffer, head, last, 1, {})
     local sql, params = LogItemSql.insert(chunk, false)
-    local ok, err = pcall(MySQL.query.await, sql, params)
+    local ok, err = LogDb.bounded(MySQL.query.await, sql, params)
     if not ok then
         fails = fails + 1
         if fails == 1 or fails % 30 == 0 then
             print(("^1[raven_logs] item insert failed (%d in a row): %s^7"):format(fails, tostring(err)))
         end
-        if tostring(err):find("Duplicate", 1, true) then
-            if settle(last) then
-                return true
-            end
-        elseif LogBatch.failed(batch, err, #chunk) then
+        if LogBatch.message(err):find("Duplicate entry", 1, true) and settle(last) then
+            fails = 0
+            return true
+        end
+        if LogBatch.failed(batch, err, #chunk) then
             LogBatch.shelve("item", chunk[1], err)
             Journal.done(chunk[1])
             buffer[head] = nil
             advance(head + 1)
+            fails = 0
             return true
         end
         local over = Items.backlog() - MAX_BUFFER

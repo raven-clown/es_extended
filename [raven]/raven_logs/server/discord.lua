@@ -35,6 +35,14 @@ local embedOpts = {
     end or nil,
 }
 
+---The entry changed after it was rendered, so a message still in the queue picks that up.
+function Discord.redo(entry)
+    if entry.embed then
+        entry.embed = nil
+        Discord.render(entry)
+    end
+end
+
 function Discord.render(entry)
     if not entry.embed then
         entry.embed, entry.size = LogEmbed.build(entry, embedOpts)
@@ -145,7 +153,7 @@ local function onResponse(h, count, status, body, headers, errorData)
 
     if status == 429 then
         local retry = tonumber(hdr["retry-after"])
-        local ok, decoded = pcall(json.decode, body or "")
+        local ok, decoded = pcall(json.decode, body or (errorData and errorData:match("{.*}")) or "")
         if ok and type(decoded) == "table" then
             retry = tonumber(decoded.retry_after) or retry
             if decoded.global then
@@ -168,15 +176,16 @@ local function onResponse(h, count, status, body, headers, errorData)
             return
         end
         local reason = tostring(body or "") .. tostring(errorData or "")
-        if reason == "" then
+        if reason:find('"username"', 1, true) or reason:find('"avatar_url"', 1, true) or reason:find('"code"%s*:%s*22000%d') then
+            pause(h, now, "a Discord webhook refused its settings: " .. LogText.cut(reason, 200))
+            return
+        end
+        if not reason:find('"embeds"', 1, true) then
             h.refused = (h.refused or 0) + 1
             if h.refused > UNEXPLAINED then
                 pause(h, now, "a Discord webhook refused several logs in a row, check its username, avatar and channel type")
                 return
             end
-        elseif not reason:find('"embeds"', 1, true) then
-            pause(h, now, "a Discord webhook refused the message: " .. LogText.cut(reason, 200))
-            return
         end
         local entry = h.queue[h.head]
         print(("^1[raven_logs] Discord refused log #%s: %s^7"):format(tostring(entry.id), LogText.cut(reason, 200)))

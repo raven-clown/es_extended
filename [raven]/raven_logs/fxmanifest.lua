@@ -17,6 +17,7 @@ server_scripts {
     "server/lib/id.lua",
     "server/lib/text.lua",
     "server/lib/batch.lua",
+    "server/lib/db.lua",
     "server/lib/embed.lua",
     "server/lib/fold.lua",
     "server/lib/sql.lua",

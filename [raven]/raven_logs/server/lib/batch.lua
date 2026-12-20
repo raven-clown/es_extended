@@ -12,9 +12,14 @@ local REFUSED <const> = {
     "Illegal mix of collations",
 }
 
+---The database's own words. oxmysql puts the query and its values above them, which hold log text.
+function Batch.message(err)
+    return (tostring(err):match("[^\n]*$"))
+end
+
 ---True when the database will refuse this row however often it is sent. Outages never match.
 function Batch.refused(err)
-    local text = tostring(err)
+    local text = Batch.message(err)
     for i = 1, #REFUSED do
         if text:find(REFUSED[i]) then
             return true

@@ -85,7 +85,7 @@ local kinds = {
                 end
             end
             local sql, params = LogSql.insert(part, json.encode, true)
-            return pcall(MySQL.query.await, sql, params)
+            return LogDb.bounded(MySQL.query.await, sql, params)
         end,
     },
     mark = {
@@ -103,7 +103,7 @@ local kinds = {
                 table.insert(byStatus[s], part[j].id)
             end
             for s, ids in pairs(byStatus) do
-                local ok, err = pcall(MySQL.update.await, "UPDATE `raven_logs` SET `sent` = ? WHERE `id` IN (?)", { s, ids })
+                local ok, err = LogDb.bounded(MySQL.update.await, "UPDATE `raven_logs` SET `sent` = ? WHERE `id` IN (?)", { s, ids })
                 if not ok then
                     return false, err
                 end
@@ -121,7 +121,7 @@ kinds.clip = {
     end,
     write = function(part)
         for j = 1, #part do
-            local ok, err = pcall(MySQL.update.await, "UPDATE `raven_logs` SET `clip` = ? WHERE `id` = ?", { part[j].c, part[j].id })
+            local ok, err = LogDb.bounded(MySQL.update.await, "UPDATE `raven_logs` SET `clip` = ? WHERE `id` = ?", { part[j].c, part[j].id })
             if not ok then
                 return false, err
             end
@@ -159,8 +159,9 @@ function Journal.append(entry, kind)
     if not ok then
         return
     end
-    seg.file:write(line, "\n")
-    seg.file:flush()
+    if not (seg.file:write(line, "\n") and seg.file:flush()) then
+        return
+    end
     seg.count = seg.count + 1
     seg.outstanding = seg.outstanding + 1
     entry.seg = seg.n

@@ -10,6 +10,7 @@ local function setup()
     GetCurrentResourceName = function() return "raven_logs" end
     exports = setmetatable({}, { __call = function() end })
     AddEventHandler = function() end
+    LogDb = { bounded = function(fn, ...) return pcall(fn, ...) end }
     CreateThread = function() end
     Wait = function() end
     GetResourcePath = function() return root end

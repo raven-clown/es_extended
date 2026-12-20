@@ -6,6 +6,7 @@ local L = Config.Labels
 local weapons
 local last = {}
 local pending = {}
+Deaths = {}
 
 local function weaponName(hash)
     if not weapons then
@@ -91,6 +92,14 @@ local function check(src, tries)
     end
 end
 
+---Called by main.lua before it forgets a player who is leaving, while the death can still be read.
+function Deaths.leaving(src)
+    if pending[src] then
+        pending[src] = nil
+        check(src, 0)
+    end
+end
+
 RegisterNetEvent("esx:onPlayerDeath", function()
     local src = source
     if type(src) ~= "number" or src <= 0 then
@@ -110,10 +119,5 @@ RegisterNetEvent("esx:onPlayerDeath", function()
 end)
 
 AddEventHandler("playerDropped", function()
-    local src = source
-    if pending[src] then
-        check(src, 0)
-        pending[src] = nil
-    end
     last[source] = nil
 end)

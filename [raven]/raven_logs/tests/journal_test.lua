@@ -34,6 +34,7 @@ local function setup()
             return 1
         end },
     }
+    LogDb = { bounded = function(fn, ...) return pcall(fn, ...) end }
     load_module("raven_logs/server/lib/text.lua")
     load_module("raven_logs/server/lib/sql.lua")
     load_module("raven_logs/server/lib/batch.lua")

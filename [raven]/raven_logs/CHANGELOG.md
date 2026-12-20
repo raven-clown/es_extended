@@ -16,7 +16,7 @@ All notable changes to raven_logs. Versions follow [semantic versioning](https:/
 - A webhook pasted with quotes or spaces works. One that is not an https link keeps its logs waiting and says so on start
 
 ### Added
-- A recorded clip is linked from the log's own Discord message as well as the follow-up
+- A recorded clip is linked from the log's own Discord message too when that message has not gone out yet, or is sent again from SQL
 - Warnings when the database, the disk or the queue cannot keep a record, with how many
 
 ## [1.1.0] - 2026-12-18

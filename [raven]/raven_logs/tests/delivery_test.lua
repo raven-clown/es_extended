@@ -79,8 +79,13 @@ local function setup(opts)
         world.threads[#world.threads + 1] = fn
     end
     Wait = function() end
-    AddEventHandler = function() end
+    world.handlers = {}
+    AddEventHandler = function(name, fn)
+        world.handlers[name] = world.handlers[name] or {}
+        table.insert(world.handlers[name], fn)
+    end
     RegisterNetEvent = function() end
+    LogDb = { bounded = function(fn, ...) return pcall(fn, ...) end }
     TriggerEvent = function() end
     exports = setmetatable({}, { __call = function() end })
     MySQL = {
@@ -324,3 +329,55 @@ test("a_category_kept_in_sql_only_is_marked_so", function()
 end)
 
 os.time = realTime
+
+local function oxmysql(message, params)
+    return "raven_logs was unable to execute a query!\nQuery: INSERT INTO `raven_logs`\n" .. params .. "\n" .. message
+end
+
+test("text_inside_a_log_does_not_pass_for_a_duplicate", function()
+    setup()
+    world.reject = function(r)
+        if r.title == "bad" then
+            return oxmysql("Data too long for column 'shot' at row 1", "[\"Duplicate entry attempt\"]")
+        end
+    end
+    local a = Logs.write({ title = "Duplicate entry attempt" })
+    Logs.write({ title = "bad" })
+    local b = Logs.write({ title = "fine" })
+    drain(12)
+    eq(world.rows[a] ~= nil, true)
+    eq(world.rows[b] ~= nil, true)
+    eq(Store.backlog(), 0)
+    os.remove(root .. "/deadletter.jsonl")
+end)
+
+test("text_inside_a_log_does_not_make_an_outage_look_permanent", function()
+    setup()
+    local fail = 3
+    world.reject = function()
+        if fail > 0 then
+            fail = fail - 1
+            return oxmysql("Lock wait timeout exceeded", "[\"Out of range\"]")
+        end
+    end
+    local id = Logs.write({ title = "Out of range" })
+    drain(6)
+    eq(world.rows[id] ~= nil, true)
+    eq(io.open(root .. "/deadletter.jsonl", "r"), nil)
+end)
+
+test("a_death_right_before_a_disconnect_is_logged_while_the_player_is_known", function()
+    local order = {}
+    setup()
+    People.forget = function()
+        order[#order + 1] = "forget"
+    end
+    Deaths = { leaving = function() order[#order + 1] = "death" end }
+    source = 5
+    for _, fn in ipairs(world.handlers.playerDropped or {}) do
+        fn("quit")
+    end
+    source = nil
+    Deaths = nil
+    eq(order, { "death", "forget" })
+end)

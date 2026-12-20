@@ -24,7 +24,7 @@ Journal.kind("vehicle", {
 
 function Cars.write(rows)
     for _, w in ipairs(LogCarSql.writes(rows)) do
-        local ok, err = pcall(MySQL.query.await, w[1], w[2])
+        local ok, err = LogDb.bounded(MySQL.query.await, w[1], w[2])
         if not ok then
             return false, err
         end
@@ -68,6 +68,7 @@ local function insert()
             if head > tail then
                 buffer, head, tail = {}, 1, 0
             end
+            fails = 0
             return true
         end
         local over = Cars.backlog() - MAX_BUFFER

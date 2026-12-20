@@ -180,7 +180,7 @@ function Store.marked(id)
 end
 
 local function scalar(sql)
-    local ok, value = pcall(MySQL.scalar.await, sql)
+    local ok, value = LogDb.bounded(MySQL.scalar.await, sql)
     if not ok then
         print(("^1[raven_logs] query failed: %s^7"):format(tostring(value)))
         return nil
@@ -224,8 +224,8 @@ local function spill(count)
         end
         buffer[i] = nil
     end
-    if file then
-        file:close()
+    if file and not file:close() then
+        lost = count
     end
     head = head + count
     if count > lost then
@@ -264,7 +264,7 @@ local function settle(last)
     for i = head, last do
         ids[#ids + 1] = buffer[i].id
     end
-    local ok, rows = pcall(MySQL.query.await, "SELECT `id`, `category`, `event`, `title` FROM `raven_logs` WHERE `id` IN (?)", { ids })
+    local ok, rows = LogDb.bounded(MySQL.query.await, "SELECT `id`, `category`, `event`, `title` FROM `raven_logs` WHERE `id` IN (?)", { ids })
     if not ok or not rows then
         return false
     end
@@ -318,21 +318,22 @@ local function insert()
         clipAt[#clipAt + 1] = e.clip or false
     end
     local sql, params = LogSql.insert(chunk, json.encode)
-    local ok, result = pcall(MySQL.query.await, sql, params)
+    local ok, result = LogDb.bounded(MySQL.query.await, sql, params)
     if not ok or not result then
         fails = fails + 1
         if fails == 1 or fails % 30 == 0 then
             print(("^1[raven_logs] insert failed (%d in a row): %s^7"):format(fails, tostring(result)))
         end
-        if tostring(result):find("Duplicate", 1, true) then
-            if settle(last) then
-                return true
-            end
-        elseif LogBatch.failed(batch, result, #chunk) then
+        if LogBatch.message(result):find("Duplicate entry", 1, true) and settle(last) then
+            fails = 0
+            return true
+        end
+        if LogBatch.failed(batch, result, #chunk) then
             LogBatch.shelve("log", record(chunk[1]), result)
             Journal.done(chunk[1])
             buffer[head] = nil
             advance(head + 1)
+            fails = 0
             return true
         end
         local over = Store.backlog() - MAX_BUFFER
@@ -367,7 +368,7 @@ local function flushClips()
     local failed
     for i = 1, #list do
         local c = list[i]
-        if not failed and pcall(MySQL.update.await, "UPDATE `raven_logs` SET `clip` = ? WHERE `id` = ?", { c.name, c.id }) then
+        if not failed and LogDb.bounded(MySQL.update.await, "UPDATE `raven_logs` SET `clip` = ? WHERE `id` = ?", { c.name, c.id }) then
             Journal.done(c)
         else
             failed = true
@@ -400,7 +401,7 @@ local function flushMarks()
             for j = i, last do
                 ids[#ids + 1] = group[j].id
             end
-            local ok = not failed and pcall(MySQL.update.await, "UPDATE `raven_logs` SET `sent` = ? WHERE `id` IN (?)", { status, ids })
+            local ok = not failed and LogDb.bounded(MySQL.update.await, "UPDATE `raven_logs` SET `sent` = ? WHERE `id` IN (?)", { status, ids })
             for j = i, last do
                 local m = group[j]
                 if ok then
@@ -458,7 +459,11 @@ function Store.pending(fromId, limit, op, cats)
         params[2] = cats
     end
     params[#params + 1] = limit
-    return MySQL.query.await(sql .. " ORDER BY `id` LIMIT ?", params) or {}
+    local ok, rows = LogDb.bounded(MySQL.query.await, sql .. " ORDER BY `id` LIMIT ?", params)
+    if not ok then
+        error(rows, 0)
+    end
+    return rows or {}
 end
 
 function Store.setClip(id, name)
@@ -475,6 +480,12 @@ function Store.lastWrite()
     for i = head, tail, CHUNK do
         local sql, params = LogSql.insert(table.move(buffer, i, math.min(tail, i + CHUNK - 1), 1, {}), json.encode, true)
         MySQL.query(sql, params)
+    end
+    for i = 1, #clips do
+        MySQL.update("UPDATE `raven_logs` SET `clip` = ? WHERE `id` = ?", { clips[i].name, clips[i].id })
+    end
+    for i = 1, #marks do
+        MySQL.update("UPDATE `raven_logs` SET `sent` = ? WHERE `id` = ?", { marks[i].status, marks[i].id })
     end
 end
 

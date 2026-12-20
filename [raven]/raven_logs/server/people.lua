@@ -68,8 +68,9 @@ local function left(src)
 end
 
 function People.snapshot(src)
-    if not GetPlayerName(src) then
-        return left(src)
+    local departed = left(src)
+    if departed then
+        return departed
     end
     local b = base(src)
     if not b then
@@ -130,8 +131,9 @@ function People.resolve(value)
     end
     if kind == "string" and value ~= "" then
         local src = byKey[value]
-        if src and cache[src] then
-            return People.snapshot(src)
+        local snap = src and cache[src] and People.snapshot(src)
+        if snap then
+            return snap
         end
         if value:find("^license:") then
             return { license = LogText.cut(value, 64) }
@@ -140,10 +142,19 @@ function People.resolve(value)
     end
     if kind == "table" then
         local src = math.tointeger(tonumber(value.src or value.source))
-        if src and GetPlayerName(src) then
+        local departed = src and left(src)
+        if src and not departed and GetPlayerName(src) then
             return People.snapshot(src)
         end
-        return src and left(src) or clean(value)
+        local out = clean(value)
+        if departed and out and (out.license or departed.license) == departed.license and (out.identifier or departed.identifier) == departed.identifier then
+            for k, v in pairs(departed) do
+                if out[k] == nil then
+                    out[k] = v
+                end
+            end
+        end
+        return out
     end
     return nil
 end
@@ -172,6 +183,7 @@ local CHAR <const> = [[
 ]]
 
 function People.save(src)
+    gone[src] = nil
     local b = base(src)
     if not b or not b.license or not Store.ready() then
         return

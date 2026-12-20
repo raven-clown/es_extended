@@ -149,6 +149,7 @@ end
 
 local function clipReady(entry, name)
     entry.clip = name
+    Discord.redo(entry)
     if entry.stored then
         Store.setClip(entry.id, name)
     end
@@ -336,6 +337,9 @@ AddEventHandler("playerDropped", function(reason)
     local src = source
     if Config.Connections then
         Logs.write({ category = "connection", event = "leave", title = L.left:format(tostring(reason or "-")), actor = src })
+    end
+    if Deaths then
+        Deaths.leaving(src)
     end
     People.forget(src)
     Media.forget(src)
