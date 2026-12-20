@@ -22,6 +22,7 @@ providers.raven_garage = {
 
 local rows = {}
 local bound = {}
+local spawner = {}
 
 local function row(plate, fresh)
     local t = GetGameTimer()
@@ -45,7 +46,7 @@ local function row(plate, fresh)
 end
 
 local function spawnedFor(entity, playerId)
-    local first = NetworkGetFirstEntityOwner(entity)
+    local first = spawner[entity] or NetworkGetFirstEntityOwner(entity)
     return first == playerId or first <= 0 or first == 65535
 end
 
@@ -54,6 +55,16 @@ local function holds(entity, plate)
 end
 
 providers.owned_vehicles = {
+    start = function()
+        AddEventHandler("entityCreated", function(entity)
+            if DoesEntityExist(entity) and GetEntityType(entity) == 2 then
+                spawner[entity] = NetworkGetFirstEntityOwner(entity)
+            end
+        end)
+        AddEventHandler("entityRemoved", function(entity)
+            spawner[entity] = nil
+        end)
+    end,
     key = function(identifier, plate)
         local found, cached = row(plate)
         if cached and found.owner == identifier then
@@ -95,3 +106,6 @@ providers.owned_vehicles = {
 
 local name = Config.Extensions.garage
 Garage = providers[name] or error(("Config.Extensions.garage %q is not known"):format(tostring(name)))
+if Garage.start then
+    Garage.start()
+end

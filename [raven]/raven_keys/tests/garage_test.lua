@@ -1,5 +1,13 @@
 local timer, queries, plates, models, first = 0, {}, {}, {}, {}
-local rows = {}
+local rows, handlers = {}, {}
+
+function AddEventHandler(name, fn)
+    handlers[name] = fn
+end
+
+function GetEntityType()
+    return 2
+end
 
 function GetGameTimer()
     return timer
@@ -45,7 +53,7 @@ json = {
 load_module("raven_keys/shared/domain/rights.lua")
 
 local function garage(name)
-    timer, queries, plates, models, rows, first = 0, {}, {}, {}, {}, {}
+    timer, queries, plates, models, rows, first, handlers = 0, {}, {}, {}, {}, {}, {}
     Config = { Extensions = { garage = name, garageCache = 30 } }
     function Config.DatabaseVehicle(plate)
         queries[#queries + 1] = plate
@@ -165,4 +173,28 @@ test("sweep_forgets_a_vehicle_that_is_gone", function()
     Garage.sweep()
     plates[1], first[1] = "AB1", 9
     eq(Garage.fits(1, "AB1", 1), false)
+end)
+
+test("a_spawner_who_left_is_still_remembered", function()
+    garage("owned_vehicles")
+    rows.AB1 = { owner = "a", vehicle = "7" }
+    plates[1], models[1], first[1] = "AB1", 7, 9
+    handlers.entityCreated(1)
+    first[1] = -1
+    eq(Garage.fits(1, "AB1", 1), false)
+end)
+
+test("a_removed_vehicle_is_forgotten", function()
+    garage("owned_vehicles")
+    rows.AB1 = { owner = "a", vehicle = "7" }
+    plates[1], models[1], first[1] = "AB1", 7, 9
+    handlers.entityCreated(1)
+    handlers.entityRemoved(1)
+    first[1] = 1
+    eq(Garage.fits(1, "AB1", 1), true)
+end)
+
+test("raven_garage_does_not_watch_spawns", function()
+    garage("raven_garage")
+    eq(handlers, {})
 end)
