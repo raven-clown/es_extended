@@ -52,7 +52,7 @@ test("set_group_fires_the_group_event_after_the_core_event", function()
     local p = player()
     setGroup(p, "admin")
     eq(named("nc:setPlayerGroup"), { { "nc:setPlayerGroup", 4, "admin", "user" } })
-    eq(fired[1][1], "esx:setGroup")
+    eq({ fired[1][1], fired[2][1] }, { "esx:playerDataChanged", "esx:setGroup" })
     eq(fired[#fired][1], "nc:setPlayerGroup")
 end)
 

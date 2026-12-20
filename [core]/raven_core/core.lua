@@ -213,6 +213,7 @@ if not IsDuplicityVersion() then -- Only register this event for the client
 else
     local current = { at = -1 }
     local register, addHandler, timer = RegisterNetEvent, AddEventHandler, GetGameTimer
+    ESX.RawAddEventHandler = addHandler
 
     local function wrap(name, fn)
         return function(...)

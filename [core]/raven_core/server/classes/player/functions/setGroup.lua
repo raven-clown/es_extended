@@ -4,6 +4,7 @@ return function(self, newGroup)
     ExecuteCommand(("remove_principal identifier.%s group.%s"):format(self.license, self.group))
 
     self.group = newGroup
+    TriggerEvent("esx:playerDataChanged", self.source, "group")
     Core.MarkPlayerDirty(self.source)
 
     TriggerEvent("esx:setGroup", self.source, self.group, lastGroup)

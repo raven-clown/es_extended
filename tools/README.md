@@ -53,6 +53,13 @@ cd loadtest
 node ../unit/run.js ../bench/secure_event.lua
 ```
 
+`bench/player_reads.lua` builds 2,000 players with the real `CreateExtendedPlayer` and reads them from a second resource five ways: `ESX.GetPlayerFromId`, the same with a field filter, `ESX.Player(src)` methods, the core's read exports and `@raven_core/lib/player.lua`. The resource boundary is modelled by a msgpack codec written in Lua that turns functions into function references, so it prints Lua time per read (copies' garbage collection included), crossings, bytes and function references per read. It also prints the lib's first read and memory per player, what each write adds to the core, and what a change costs a resource that loads the lib: handling the event and the next read of the changed value. The codec runs as Lua under wasm, so the times compare the ways of reading with each other and are not server timings; crossings and bytes carry over.
+
+```sh
+cd loadtest
+node ../unit/run.js ../bench/player_reads.lua
+```
+
 ## loadtest
 
 Runs the real server Lua of the core inside a Lua 5.4 VM (wasmoon) under Node, with a host layer that provides the FXServer natives, events, timers, state bags and an oxmysql compatible bridge to the database. Virtual players connect, play and leave in a loop.
@@ -60,7 +67,7 @@ Runs the real server Lua of the core inside a Lua 5.4 VM (wasmoon) under Node, w
 ```sh
 cd loadtest
 npm install
-node compile_check.js                       # compiles every server, shared and config file of the core, and every Lua file of the other resources
+node compile_check.js                       # compiles every server, shared, config and lib file of the core, and every Lua file of the other resources
 node sim.js --db bench_base --players 2048 --fighters 50 --duration 360 --save 10 --label run1
 ```
 

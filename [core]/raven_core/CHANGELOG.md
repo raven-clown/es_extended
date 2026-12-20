@@ -2,6 +2,15 @@
 
 All notable changes to this core. Versions follow [semantic versioning](https://semver.org).
 
+## [3.5.0] - 2026-12-20
+
+### Added
+- Server exports that read one player without copying the whole xPlayer into the calling resource: `getIdentifier`, `getName`, `getGroup`, `getJob`, `getMoney(playerId, account?)`, `getAccounts`, `getItemCount(playerId, name)`, `getItemCounts(playerId, names?)`, `isAdmin` and `getFields(playerId, fields)`. They return plain values or small tables built for the caller, and `nil` for a player who is not loaded. A player who is leaving is still answered until their final save finishes
+- `@raven_core/lib/player.lua`, a server file any resource can load. It keeps the identifier, group, job, account balances and item counts of the players that resource reads as a local copy, so a read is a table lookup. The first read of a player fetches the copy with one `getFields` call. After a write the core says which part changed, the lib marks it stale and the next read asks the core again, so reads made from inside other events already see the change. The copy is dropped when the player leaves or relogs and whenever raven_core stops or starts, and events from other resources are ignored. Writes still go through the core's methods, `RavenPlayer.call(playerId, method, ...)` runs one through `RunStaticPlayerMethod`
+- Server event `esx:playerDataChanged` (`playerId, part, item`), fired right after a money, item, job or group write and before the other events of that write
+- `ESX.RawAddEventHandler` in resources that load `@raven_core/imports.lua` on the server: `AddEventHandler` without the wrapper that records the event name for the item ledger, for library handlers that must not replace it
+- `bench/player_reads.lua` in the repository tools compares reads through `ESX.GetPlayerFromId`, a field filter, `ESX.Player`, the new exports and the lib copy for 2,000 players, and what keeping the copy current costs. Reading the cash of every player once: 901 ms, 48 ms, 17 ms, 7.5 ms and 0.38 ms from a filled copy in the bench (filling it the first time takes 88 ms), see `docs/benchmarks.md`
+
 ## [3.4.1] - 2026-12-20
 
 ### Fixed

@@ -22,6 +22,7 @@ return function(self, accountName, money, reason)
 
             Core.MarkPlayerDirty(self.source)
             Core.Ledger(self, "account", account.name, amount, total, reason)
+            TriggerEvent("esx:playerDataChanged", self.source, "accounts")
             self.triggerEvent("esx:setAccountMoney", account)
             TriggerEvent("esx:addAccountMoney", self.source, accountName, amount, reason)
 
