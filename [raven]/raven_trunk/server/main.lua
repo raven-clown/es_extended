@@ -1,4 +1,4 @@
-local ESX = exports.raven_core:getSharedObject()
+local Rules = TrunkRules
 local L = Config.Locale
 local Access = Config.Access
 local Cap = Config.Capacity
@@ -20,41 +20,11 @@ local users = {}
 local links = {}
 local owners = {}
 
-local function modelKey(model)
-    if type(model) == "string" then
-        model = joaat(model)
-    end
-    model = math.tointeger(model)
-    return model and model & 0xFFFFFFFF or nil
-end
-
-local modelCaps = {}
-for model, size in pairs(Cap.models or {}) do
-    local key = modelKey(model)
-    if key then
-        modelCaps[key] = size
-    end
-end
-
-local plateCaps = {}
-for plate, size in pairs(Cap.plates or {}) do
-    plateCaps[string.upper(ESX.Math.Trim(plate))] = size
-end
-
-local function normalize(plate)
-    if type(plate) ~= "string" then
-        return nil
-    end
-    plate = string.upper(ESX.Math.Trim(plate))
-    if plate == "" or #plate > 12 then
-        return nil
-    end
-    return plate
-end
+local caps = Rules.caps(Cap, joaat)
+local normalize = Rules.plate
 
 local function capacityOf(plate, model, vtype)
-    local key = model and modelKey(model)
-    return plateCaps[plate] or (key and modelCaps[key]) or (vtype and Cap.types[vtype]) or Cap.default
+    return Rules.capacityOf(caps, plate, model, vtype)
 end
 
 local function rulesWith(capacity)
@@ -74,7 +44,7 @@ local function ownerOf(plate)
 end
 
 local function notify(playerId, text)
-    TriggerClientEvent("esx:showNotification", playerId, text, "error")
+    Config.FrameworkNotify(playerId, text, "error")
 end
 
 local function log(title, message)
@@ -85,39 +55,18 @@ local function locked(entity)
     return GetVehicleDoorLockStatus(entity) >= 2
 end
 
-local function accessVia(xPlayer, entity, plate)
+local function accessVia(player, entity, plate)
     local owner = ownerOf(plate)
-    if Access.owner and owner and owner == xPlayer.identifier then
-        return "owner", owner
-    end
-    if Access.admin and xPlayer.isAdmin() then
-        return "admin", owner
-    end
-    if not owner and not Access.unowned then
-        return nil, owner
-    end
-    local rule = Access.jobs and Access.jobs[xPlayer.job.name]
-    if rule == "locked" then
-        return "job", owner
-    end
-    if not locked(entity) and (Access.unlocked or rule == "unlocked") then
-        return "unlocked", owner
-    end
-    return nil, owner
+    local via = Rules.via(Access, player, owner, function()
+        return locked(entity)
+    end)
+    return via, owner
 end
 
-local function stillAllowed(xPlayer, s)
-    if s.via == "owner" or s.via == "remote" then
-        return true
-    end
-    if s.via == "admin" then
-        return xPlayer.isAdmin()
-    end
-    if s.via == "job" then
-        return Access.jobs and Access.jobs[xPlayer.job.name] == "locked"
-    end
-    local rule = Access.jobs and Access.jobs[xPlayer.job.name]
-    return not locked(s.entity) and (Access.unlocked or rule == "unlocked")
+local function stillAllowed(player, s)
+    return Rules.still(Access, player, s.via, function()
+        return locked(s.entity)
+    end)
 end
 
 local function nearEnough(playerId, s)
@@ -168,7 +117,7 @@ local function close(playerId, reason)
     TriggerClientEvent("raven_trunk:closed", playerId, reason and L[reason] or nil)
 end
 
-local function begin(playerId, xPlayer, s)
+local function begin(playerId, player, s)
     if Config.OneUser and users[s.plate] and users[s.plate] ~= playerId then
         notify(playerId, L.busy)
         return false
@@ -187,7 +136,7 @@ local function begin(playerId, xPlayer, s)
     store:watch(s.plate, playerId)
 
     TriggerClientEvent("raven_trunk:opened", playerId, s.plate, store:compact(s.plate), block, title(s), s.netId)
-    log("Trunk open", ("%s [%d] opened trunk %s (%s)"):format(xPlayer.getName(), playerId, s.plate, s.via))
+    log("Trunk open", ("%s [%d] opened trunk %s (%s)"):format(player.name(), playerId, s.plate, s.via))
     return true
 end
 
@@ -197,8 +146,8 @@ RegisterNetEvent("raven_trunk:open", function(netId)
         return
     end
 
-    local xPlayer = ESX.GetPlayerFromId(playerId)
-    if not xPlayer then
+    local player = Config.FrameworkPlayer(playerId)
+    if not player then
         return
     end
 
@@ -227,16 +176,16 @@ RegisterNetEvent("raven_trunk:open", function(netId)
         return notify(playerId, L.no_trunk)
     end
 
-    local via, owner = accessVia(xPlayer, entity, plate)
+    local via, owner = accessVia(player, entity, plate)
     if not via then
         return notify(playerId, L.no_access)
     end
     if via ~= "owner" and owner and Config.Hooks.IsReal(entity, plate) == false then
-        log("Trunk copy", ("%s [%d] tried to open trunk %s through a vehicle the garage did not spawn"):format(xPlayer.getName(), playerId, plate))
+        log("Trunk copy", ("%s [%d] tried to open trunk %s through a vehicle the garage did not spawn"):format(player.name(), playerId, plate))
         return notify(playerId, L.no_access)
     end
 
-    begin(playerId, xPlayer, {
+    begin(playerId, player, {
         plate = plate,
         entity = entity,
         netId = netId,
@@ -257,8 +206,8 @@ RegisterNetEvent("raven_trunk:action", function(act, kind, name, amount)
         return
     end
 
-    local xPlayer = ESX.GetPlayerFromId(playerId, RavenStorage.MOVE_FIELDS)
-    if not xPlayer then
+    local player = Config.FrameworkPlayer(playerId, RavenStorage.MOVE_FIELDS)
+    if not player then
         return close(playerId)
     end
 
@@ -266,11 +215,11 @@ RegisterNetEvent("raven_trunk:action", function(act, kind, name, amount)
     if not near then
         return close(playerId, why)
     end
-    if not stillAllowed(xPlayer, s) then
+    if not stillAllowed(player, s) then
         return close(playerId, "no_access")
     end
 
-    local ok, err, moved = store:move(xPlayer, s.plate, act, kind, name, amount, s.rules, "Trunk " .. s.plate)
+    local ok, err, moved = store:move(player.raw, s.plate, act, kind, name, amount, s.rules, "Trunk " .. s.plate)
     if not ok then
         if err then
             notify(playerId, L[err] or err)
@@ -283,7 +232,7 @@ RegisterNetEvent("raven_trunk:action", function(act, kind, name, amount)
     TriggerEvent("raven_trunk:moved", playerId, s.plate, act, kind, name, moved)
 
     log("Trunk " .. act, ("%s [%d] %s %s x%s %s trunk %s"):format(
-        xPlayer.getName(), playerId, act == "put" and "put" or "took", name, tostring(moved),
+        player.name(), playerId, act == "put" and "put" or "took", name, tostring(moved),
         act == "put" and "into" or "from", s.plate))
 end)
 
@@ -296,11 +245,11 @@ AddEventHandler("playerDropped", function()
     links[playerId] = nil
 end)
 
-RegisterNetEvent("esx:onPlayerDeath", function()
+RegisterNetEvent(Config.EventRoute.playerDeath, function()
     close(source)
 end)
 
-AddEventHandler("esx:playerLogout", function(playerId)
+AddEventHandler(Config.EventRoute.playerLogout, function(playerId)
     playerId = tonumber(playerId)
     if playerId then
         close(playerId)
@@ -315,15 +264,15 @@ local function recheck(playerId)
     if not s then
         return
     end
-    local xPlayer = ESX.GetPlayerFromId(playerId, CHECK_FIELDS)
-    if not xPlayer then
+    local player = Config.FrameworkPlayer(playerId, CHECK_FIELDS)
+    if not player then
         return close(playerId)
     end
     local near, why = nearEnough(playerId, s)
     if not near then
         return close(playerId, why)
     end
-    if not stillAllowed(xPlayer, s) then
+    if not stillAllowed(player, s) then
         return close(playerId, "no_access")
     end
     local ok, allowed = pcall(Config.Hooks.CanOpen, playerId, s.plate, s.owner, s.via)
@@ -332,8 +281,8 @@ local function recheck(playerId)
     end
 end
 
-AddEventHandler("esx:setJob", recheck)
-AddEventHandler("esx:setGroup", recheck)
+AddEventHandler(Config.EventRoute.setJob, recheck)
+AddEventHandler(Config.EventRoute.setGroup, recheck)
 
 CreateThread(function()
     while true do
@@ -354,35 +303,19 @@ CreateThread(function()
     end
 end)
 
-local function fitOnPlayer(xPlayer, name, count)
-    local item = RavenStorage.item(name)
-    if not item then
-        return 0
-    end
-    local fit = count
-    if item.weight and item.weight > 0 then
-        fit = math.min(fit, math.floor((xPlayer.getMaxWeight() - xPlayer.getWeight()) / item.weight))
-    end
-    if item.limit and item.limit >= 0 then
-        local owned = xPlayer.getInventoryItem(name)
-        fit = math.min(fit, item.limit - (owned and owned.count or 0))
-    end
-    return math.max(0, fit)
-end
-
 local function storeLinked(playerId, name, count)
-    local xPlayer = ESX.GetPlayerFromId(playerId)
+    local player = Config.FrameworkPlayer(playerId)
     count = RavenStorage.toAmount(count)
-    if not xPlayer or not count or not RavenStorage.validName(name) or not RavenStorage.item(name) then
+    if not player or not count or not RavenStorage.validName(name) or not RavenStorage.item(name) then
         return 0, 0
     end
 
     local toTrunk = 0
     local link = links[playerId]
-    if link and (link.identifier ~= xPlayer.identifier or ownerOf(link.plate) ~= xPlayer.identifier) then
+    if link and (link.identifier ~= player.identifier or ownerOf(link.plate) ~= player.identifier) then
         links[playerId], link = nil, nil
     end
-    if link and RavenStorage.allowed(baseRules, "items", name) and Config.Hooks.CanStore(xPlayer, link.plate, name, count) ~= false then
+    if link and RavenStorage.allowed(baseRules, "items", name) and Config.Hooks.CanStore(player.raw, link.plate, name, count) ~= false then
         local data = store:load(link.plate)
         if data then
             local free = link.rules.capacity - store:used(data, Cap.mode)
@@ -390,7 +323,7 @@ local function storeLinked(playerId, name, count)
             if Cap.mode == "weight" then
                 per = RavenStorage.item(name).weight or 0
             end
-            toTrunk = per > 0 and math.min(count, math.max(0, math.floor(free / per + 1e-9))) or count
+            toTrunk = Rules.room(count, free, per)
             if toTrunk > 0 and not store:fits(link.plate, name, toTrunk, link.rules) then
                 toTrunk = toTrunk - 1
                 if toTrunk > 0 and not store:fits(link.plate, name, toTrunk, link.rules) then
@@ -404,8 +337,10 @@ local function storeLinked(playerId, name, count)
         end
     end
 
-    local given = fitOnPlayer(xPlayer, name, count - toTrunk)
-    if given > 0 and not xPlayer.addInventoryItem(name, given) then
+    local given = Rules.fits(count - toTrunk, RavenStorage.item(name), player.freeWeight, function()
+        return player.count(name)
+    end)
+    if given > 0 and not player.give(name, given) then
         given = 0
     end
 
@@ -421,12 +356,12 @@ local function link(playerId, plate, model, vtype)
     if not playerId or not plate then
         return false
     end
-    local xPlayer = ESX.GetPlayerFromId(playerId)
+    local player = Config.FrameworkPlayer(playerId)
     local capacity = capacityOf(plate, model, vtype)
-    if not xPlayer or not capacity or capacity <= 0 then
+    if not player or not capacity or capacity <= 0 then
         return false
     end
-    links[playerId] = { plate = plate, identifier = xPlayer.identifier, rules = rulesWith(capacity) }
+    links[playerId] = { plate = plate, identifier = player.identifier, rules = rulesWith(capacity) }
     return true
 end
 
@@ -447,8 +382,8 @@ end)
 
 exports("openRemote", function(playerId, plate, opts)
     playerId, plate, opts = tonumber(playerId), normalize(plate), opts or {}
-    local xPlayer = playerId and ESX.GetPlayerFromId(playerId)
-    if not xPlayer or not plate then
+    local player = playerId and Config.FrameworkPlayer(playerId)
+    if not player or not plate then
         return false
     end
     close(playerId)
@@ -461,7 +396,7 @@ exports("openRemote", function(playerId, plate, opts)
     if opts.takeOnly then
         rules = setmetatable({ canPut = false }, { __index = rules })
     end
-    return begin(playerId, xPlayer, {
+    return begin(playerId, player, {
         plate = plate,
         via = "remote",
         coords = opts.coords,

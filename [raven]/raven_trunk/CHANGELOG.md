@@ -2,6 +2,13 @@
 
 All notable changes to raven_trunk. Versions follow [semantic versioning](https://semver.org).
 
+## [1.8.0] - 2026-12-20
+
+### Changed
+- Every framework and inventory call moved into `config`: `config.events.lua` and `config/functions/config.framework.*.lua`, `config.inventory.client.lua`. Copy these new files together with the code; your own config files need no change
+- Trunk rules moved to `shared/domain/trunk.lua`, with tests for them and for the server and client behaviour
+- Vehicles behind the player are found with the game's own vehicle list
+
 ## [1.7.0] - 2026-12-20
 
 ### Changed
