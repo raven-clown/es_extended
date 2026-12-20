@@ -1,5 +1,4 @@
-local ESX = exports.raven_core:getSharedObject()
-local Inventory = exports.raven_inventory
+local Inventory = Config.Inventory
 local L = Config.Locale
 
 local openPlate = nil
@@ -17,12 +16,15 @@ end
 local function trunkBehind(ped)
     local pos = GetEntityCoords(ped)
     local best, bestDist = nil, Config.Distance
-    local vehicles = ESX.Game.GetVehiclesInArea(pos, 8.0)
+    local vehicles = GetGamePool("CVehicle")
     for i = 1, #vehicles do
         local vehicle = vehicles[i]
-        local d = #(pos - bootPosition(vehicle))
-        if d <= bestDist then
-            best, bestDist = vehicle, d
+        --@ The boot is only worked out for vehicles close by
+        if #(pos - GetEntityCoords(vehicle)) <= 8.0 then
+            local d = #(pos - bootPosition(vehicle))
+            if d <= bestDist then
+                best, bestDist = vehicle, d
+            end
         end
     end
     return best
@@ -45,8 +47,8 @@ local function finish()
     openPlate, openVehicle = nil, 0
 end
 
-ESX.RegisterInput(Config.Open.command, L.open, "keyboard", Config.Open.key, function()
-    if openPlate or Inventory:isOpen() or IsPauseMenuActive() or Config.Hooks.CanOpen() == false then
+Config.FrameworkKey(Config.Open.command, L.open, Config.Open.key, function()
+    if openPlate or Inventory.isOpen() or IsPauseMenuActive() or Config.Hooks.CanOpen() == false then
         return
     end
 
@@ -57,7 +59,7 @@ ESX.RegisterInput(Config.Open.command, L.open, "keyboard", Config.Open.key, func
 
     local vehicle = trunkBehind(ped)
     if not vehicle or not NetworkGetEntityIsNetworked(vehicle) then
-        return ESX.ShowNotification(L.no_vehicle, "error")
+        return Config.FrameworkNotify(L.no_vehicle, "error")
     end
 
     TriggerServerEvent("raven_trunk:open", VehToNet(vehicle))
@@ -66,7 +68,7 @@ end)
 RegisterNetEvent("raven_trunk:opened", function(plate, snapshot, block, title, netId)
     local vehicle = netId and NetworkDoesEntityExistWithNetworkId(netId) and NetToVeh(netId) or 0
 
-    local ok = Inventory:openContainer({
+    local ok = Inventory.open({
         id = "trunk:" .. plate,
         store = snapshot,
         block = block,
@@ -86,27 +88,27 @@ end)
 
 RegisterNetEvent("raven_trunk:update", function(plate, snapshot, title)
     if openPlate == plate then
-        Inventory:patchContainer("trunk:" .. plate, snapshot, title)
+        Inventory.update("trunk:" .. plate, snapshot, title)
     end
 end)
 
 RegisterNetEvent("raven_trunk:closed", function(reason)
     if openPlate then
         finish()
-        Inventory:close()
+        Inventory.close()
     end
     if reason then
-        ESX.ShowNotification(reason, "error")
+        Config.FrameworkNotify(reason, "error")
     end
 end)
 
-AddEventHandler("raven_inventory:containerAction", function(cid, act, kind, name, amount)
+AddEventHandler(Inventory.events.action, function(cid, act, kind, name, amount)
     if openPlate and cid == "trunk:" .. openPlate then
         TriggerServerEvent("raven_trunk:action", act, kind, name, amount)
     end
 end)
 
-AddEventHandler("raven_inventory:containerClosed", function(cid)
+AddEventHandler(Inventory.events.closed, function(cid)
     if openPlate and cid == "trunk:" .. openPlate then
         finish()
         TriggerServerEvent("raven_trunk:close")
