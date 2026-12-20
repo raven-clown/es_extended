@@ -50,7 +50,7 @@ In the browser preview `?shop=corner` (or `harbor`, `fence`, `guide`) opens that
 
 - raven_core 3.1.0 or newer
 - oxmysql
-- [raven_lib](../raven_lib/README.md) 1.0.0 or newer (shop points)
+- [raven_lib](../../[core]/raven_lib/README.md) 1.0.0 or newer (shop points)
 - raven_inventory (item pictures and the hands up and search lock)
 - raven_logs (optional) for trade logs
 
