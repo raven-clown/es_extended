@@ -2,7 +2,8 @@
 --@ (config.presets.lua) and in the options of a script. In all of them:
 --@   rounds      how many times it has to work
 --@   misses      mistakes that are forgiven. 0 loses with the first one
---@   time        ms for the whole game, false for no limit
+--@   time        ms for the whole game, false for no limit but the 10 minutes after which every game ends. A script that asks for
+--@               more rounds, length or hold without a time gets more time by itself
 --@   speed       1.0 is the normal speed, 2.0 twice as fast
 --@   faster      the speed is multiplied by this after every round. 1.0 keeps it
 --@   keys        "A" to "Z", "0" to "9", "SPACE", "ENTER", "TAB", "SHIFT", "UP", "DOWN", "LEFT", "RIGHT"
@@ -156,7 +157,7 @@ Config.Games = {
         faster = 1.1,
         --@ Beats in a round
         length = 8,
-        --@ Width of the mark in percent of the line
+        --@ Width of the mark in percent of the line, 36 at most
         zone = 11,
     },
 
@@ -265,7 +266,7 @@ Config.Games = {
         length = 5,
     },
 
-    --@ Click every target before it is gone. A click next to it is a mistake. Only with the mouse
+    --@ Click every target before it is gone. A click next to it is a mistake. Always with the mouse
     targets = {
         label = "Clear the targets",
         hint = "Click every target before it closes",

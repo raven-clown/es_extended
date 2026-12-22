@@ -57,7 +57,8 @@ end)
 test("values_are_kept_in_their_limits", function()
     boot()
     local note = games.read("keys", { rounds = 1000, misses = -4, length = "7", grow = 0 / 0, time = math.huge, speed = "fast" })
-    eq({ note.rounds, note.misses, note.length, note.grow, note.time, note.speed }, { 20, 0, 7, 1, 12000, 1.0 })
+    eq({ note.rounds, note.misses, note.length, note.grow, note.time, note.speed }, { 20, 0, 7, 1, note.time, 1.0 })
+    eq(note.time >= 12000, true)
     eq(games.read("bar", { time = false }).time, 0)
     eq(games.read("bar", { label = false }).label, nil)
     eq(#games.read("bar", { label = ("ก"):rep(200) }).label, 180, "cut between letters")
@@ -88,6 +89,7 @@ test("the_arguments_of_older_scripts", function()
     local note = games.read("bar", old)
     eq({ note.label, note.speed, note.rounds, note.misses, note.position }, { "Steal", 2, 4, 2, "middle-center" })
     eq(games.old({ position = "random" }).position, "random")
+    eq({ games.old({ position = "left" }).position, games.old({ position = "top" }).position }, { "middle-left", "top-center" })
     eq(games.old(nil), {})
 end)
 
@@ -95,6 +97,64 @@ test("random_is_another_place_of_the_list", function()
     boot(function(config) config.RandomPositions = { "top-left" } end)
     eq(games.read("bar", { position = "random" }).position, "top-left")
     eq(games.read("bar", { position = "somewhere" }).position, "bottom-center")
+end)
+
+test("more_to_do_gets_more_time_and_there_is_always_enough", function()
+    boot()
+    eq(games.read("pressure").time, 40000)
+    eq(games.read("pressure", { rounds = 3 }).time, 120000)
+    eq(games.read("bar", { rounds = 1 }).time, 20000)
+    eq(games.read("bar", { rounds = 6, time = 25000 }).time, 25000)
+    for name in pairs(Config.Games) do
+        for _, difficulty in ipairs({ "easy", "normal", "hard", "extreme" }) do
+            for _, options in ipairs({ { rounds = 5 }, { rounds = 20 }, { hold = 60000 }, { time = 1000 } }) do
+                options.difficulty = difficulty
+                local note = games.read(name, options)
+                eq(note.time > (games.fastest(note) - note.delay) * 1.3, true, name)
+                eq(games.longest(note) > games.fastest(note), true, name)
+            end
+        end
+    end
+end)
+
+test("a_line_missing_in_the_config_does_not_break_a_game", function()
+    boot(function(config)
+        for _, game in pairs(config.Games) do
+            for field in pairs(game) do
+                game[field] = nil
+            end
+        end
+    end)
+    for name in pairs(Config.Games) do
+        local note = games.read(name)
+        eq({ note.rounds, note.speed }, { 1, 1.0 })
+        eq(games.fastest(note) > 0, true)
+        eq(name == "targets" or #note.keys > 0, true)
+    end
+    eq(games.problems()[1], "align: faster is missing")
+end)
+
+test("what_a_script_lets_the_player_do_takes_the_place_of_the_preset", function()
+    boot()
+    local _, act = games.read("repair", { anim = { dict = "a", clip = "b" } })
+    eq({ act.scenario, act.anim.dict }, { nil, "a" })
+    _, act = games.read("lockpick", { scenario = "S", freeze = false })
+    eq({ act.scenario, act.anim, act.freeze }, { "S", nil, false })
+end)
+
+test("the_key_to_give_up_is_a_known_one", function()
+    boot(function(config) config.CancelKey = "backspace" end)
+    eq({ games.cancelKey() }, { "BACK", true })
+    boot(function(config) config.CancelKey = "F13" end)
+    eq({ games.cancelKey() }, { "ESCAPE", false })
+    eq(games.problems(), { "Config.CancelKey: F13 can not be used, it is ESCAPE now" })
+end)
+
+test("targets_always_has_the_mouse_and_the_mark_of_pulse_stays_on_the_line", function()
+    boot()
+    eq(games.read("targets", { mouse = false }).mouse, true)
+    eq(games.read("wires", { mouse = false }).mouse, false)
+    eq(games.read("pulse", { zone = 60 }).zone, 36)
 end)
 
 test("mistakes_in_the_config_are_named", function()

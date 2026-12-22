@@ -22,18 +22,22 @@ export function weld(note, play) {
   let at = 0.5;
   let done = 0;
   let off = 0;
+  // It is not done by itself
+  let touched = false;
 
   const seam = (x) => 0.5 + waves.reduce((sum, [size, pace, shift]) => sum + size * (Math.sin(x * pace + shift) - Math.sin(shift)), 0);
   const inside = () => Math.abs(at - clamp(seam(way))) <= half;
   const clamp = (value) => Math.min(0.92, Math.max(0.08, value));
 
   const loop = steps((ms) => {
-    const speed = note.speed * play.speed();
+    // Half of it, faster than a hand can follow is no game
+    const speed = (1 + note.speed * play.speed()) / 2;
     way += (ms / 1000) * speed;
     at = Math.min(1, Math.max(0, at + ((play.held(down) ? 1 : 0) - (play.held(up) ? 1 : 0)) * 0.62 * speed * (ms / 1000)));
     if (inside()) {
       off = 0;
-      done += ms / note.hold;
+      touched ||= play.held(up) || play.held(down);
+      if (touched) done += ms / note.hold;
       if (done >= 1) {
         play.hit();
         return true;
@@ -52,6 +56,7 @@ export function weld(note, play) {
       if (fresh) {
         done = 0;
         way = 0;
+        touched = false;
         waves = [
           [0.24, 1.3 + play.random() * 0.5, play.random() * 6.28],
           [0.12, 2.4 + play.random() * 0.8, play.random() * 6.28],
@@ -86,14 +91,18 @@ export function align(note, play) {
   let goal = 90;
   let drift = 0;
   let done = 0;
+  // ms since the last push. A sector that only passes by does not lock
+  let idle = Infinity;
 
   const loop = steps((ms) => {
-    const s = (ms / 1000) * note.speed * play.speed();
+    // The speed is that of the sector, the needle always turns the same
+    const s = ms / 1000;
     const push = (play.held(right) ? 1 : 0) - (play.held(left) ? 1 : 0);
-    pace += (push * 620 - pace * 3.6) * s;
+    idle = push ? 0 : idle + ms;
+    pace += (push * 430 - pace * 5) * s;
     at = turn(at + pace * s);
-    goal = turn(goal + drift * s);
-    done = Math.abs(turn(at - goal)) <= half ? done + ms / note.hold : Math.max(0, done - (2 * ms) / note.hold);
+    goal = turn(goal + drift * s * note.speed * play.speed());
+    done = Math.abs(turn(at - goal)) <= half && idle < note.hold + 1000 ? done + ms / note.hold : Math.max(0, done - (2 * ms) / note.hold);
     if (done < 1) return false;
     play.hit(Math.abs(turn(at - goal)) <= half * (note.perfect / 100));
     return true;
@@ -106,6 +115,7 @@ export function align(note, play) {
       drift = (play.random() < 0.5 ? -1 : 1) * note.pull * (8 + play.random() * 10);
       pace = 0;
       done = 0;
+      idle = Infinity;
       loop.clear();
     },
     tick: loop.run,

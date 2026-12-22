@@ -11,7 +11,7 @@ end
 Config.Hooks.OnOver = function(playerId, note, won, stats)
 end
 
---@ The answer came sooner than the game can be won and counts as lost. ms is how long it took, fastest the least it takes.
+--@ The answer came sooner than the game can be won, or with more mistakes than it allows, and counts as lost. ms is how long it took, fastest the least it takes.
 --@ The console has a line about it already
 Config.Hooks.OnRefused = function(playerId, note, ms, fastest)
 end

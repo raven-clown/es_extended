@@ -1,7 +1,7 @@
 local world
 
 local function boot(side)
-    world = { exported = {}, events = {}, nui = {}, page = {}, sent = {}, timers = {}, now = 0, threads = {}, focus = {}, sounds = {}, health = 200, told = {} }
+    world = { exported = {}, events = {}, nui = {}, page = {}, sent = {}, timers = {}, now = 0, threads = {}, focus = {}, off = {}, sounds = {}, health = 200, told = {} }
     GetCurrentResourceName = function() return "raven_minigames" end
     GetInvokingResource = function() return world.invoking end
     GetResourceState = function() return "missing" end
@@ -31,10 +31,11 @@ local function boot(side)
     IsEntityDead = function() return world.dead and 1 or false end
     IsPedRagdoll = function() return false end
     GetEntityHealth = function() return world.health end
+    GetPedArmour = function() return world.armor or 0 end
     FreezeEntityPosition = function(_, on) world.frozen = on end
     ClearPedTasks = function() world.cleared = true end
     TaskStartScenarioInPlace = function(_, name) world.scenario = name end
-    DisableControlAction = function(_, control) world.off = control end
+    DisableControlAction = function(_, control) world.off[control] = true end
     PlaySoundFrontend = function(_, name) world.sounds[#world.sounds + 1] = name end
     promise = { new = function() return { resolve = function(self, value) self.value = value end } end }
     Citizen = { Await = function(p) while p.value == nil do coroutine.yield() end return p.value end, CreateThreadNow = function(fn) fn() end }
@@ -134,7 +135,7 @@ test("damage_and_walking_are_settings", function()
     boot("client")
     Config.StopWhen.damage = true
     local result = run(function() return world.exported.start("bar", { move = true }) end)
-    eq({ world.keep, world.off }, { true, 264 })
+    eq({ world.keep, world.off[264], world.off[200], world.off[1] }, { true, true, true }, "the pause menu stays shut")
     world.health = 150
     pass(10)
     pass(10)
@@ -169,6 +170,35 @@ test("the_server_starts_one_and_gets_the_answer", function()
     fire("raven_minigames:stop", nil, 41)
 end)
 
+test("the_server_gives_up_while_the_hook_waits", function()
+    boot("client")
+    Config.Hooks.WillStart = function()
+        Wait(0)
+        return true
+    end
+    local place = RavenGames.new(Config).pack("bar")
+    CreateThread(function() fire("raven_minigames:start", nil, 41, place) end)
+    fire("raven_minigames:stop", nil, 41)
+    pass(10)
+    eq({ #world.page, world.exported.isPlaying(), world.sent }, { 0, false, { { "raven_minigames:over", 41 } } })
+end)
+
+test("a_game_belongs_to_the_script_that_asked_even_when_the_hook_waits", function()
+    boot("server")
+    Config.Hooks.WillStart = function()
+        Wait(0)
+        return true
+    end
+    world.invoking = "robbery"
+    local result = run(function() return world.exported.start(4, "bar") end)
+    world.invoking = nil
+    pass(10)
+    eq(world.exported.isPlaying(4), true)
+    fire("onResourceStop", nil, "robbery")
+    pass(10)
+    eq(result.won, false)
+end)
+
 test("server_waits_for_the_player_and_checks_the_answer", function()
     boot("server")
     eq(world.told, {})
@@ -197,6 +227,25 @@ test("an_answer_that_comes_too_soon_is_lost_and_told", function()
     pass(10)
     eq({ result.won, result.stats.reason, refused[1], refused[3], refused[4] }, { false, "refused", 4, 2000, 6200 })
     eq(world.told, { "games: p4 (id 4) won balance in 2000 ms, it takes at least 6200 ms and counts as lost" })
+end)
+
+test("an_answer_that_can_not_be_is_lost", function()
+    boot("server")
+    local over = 0
+    Config.Hooks.OnOver = function() over = over + 1 end
+    local function answer(ms, ...)
+        local result = run(function() return world.exported.start(4, "bar") end)
+        pass(ms)
+        fire("raven_minigames:over", 4, world.sent[#world.sent][3], ...)
+        pass(10)
+        return { result.won, result.stats and result.stats.reason }
+    end
+    eq(answer(9000, 1, 0, 50), { false, "refused" }, "too many mistakes")
+    eq(answer(9000), { false, "stopped" }, "could not start, after a while")
+    eq(answer(100, 77), { false, "stopped" }, "a reason that is not there")
+    eq(over, 3)
+    eq(answer(100), {})
+    eq(over, 3)
 end)
 
 test("nobody_waits_forever", function()

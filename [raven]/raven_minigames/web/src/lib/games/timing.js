@@ -22,9 +22,11 @@ export function pulse(note, play) {
     tick(ms) {
       const way = (ms * play.speed()) / note.pass;
       for (const beat of beats) beat.at -= way;
-      beats = beats.filter((beat) => beat.at > -0.1);
       const late = beats.find((beat) => !beat.good && !beat.gone && beat.at < MARK - half);
-      if (!late) return;
+      if (!late) {
+        beats = beats.filter((beat) => beat.at > -0.1);
+        return;
+      }
       late.gone = true;
       lastGood = false;
       // Another one takes its place
@@ -81,10 +83,10 @@ export function stack(note, play) {
       const below = top();
       let from = Math.max(at, below.from);
       let size = Math.min(at + wide, below.from + below.size) - from;
-      if (size < 0.015) return play.miss();
       // Nearly exact loses nothing
       const exact = Math.abs(at - below.from) <= EDGE;
       if (exact) [from, size] = [below.from, below.size];
+      else if (size < 0.015) return play.miss();
       wide = size;
       tower.push({ from, size, exact });
       if (tower.length > note.length) return play.hit(tower.slice(1).every((block) => block.exact));

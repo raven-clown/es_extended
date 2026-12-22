@@ -26,7 +26,8 @@ Config.Difficulties = {
     extreme = { speed = 1.5, zone = 0.65, time = 0.7 },
 }
 
---@ The player can give up with this key, which counts as lost. A script can turn that off for its own game
+--@ The player can give up with this key, which counts as lost: "ESCAPE", "BACK" or a key from config.games.lua. A script can turn
+--@ that off for its own game
 Config.Cancel = true
 Config.CancelKey = "ESCAPE"
 
@@ -36,7 +37,7 @@ Config.Delay = 800
 --@ ms the result stays on the screen. The script gets its answer before that
 Config.ResultTime = 800
 
---@ The game is lost when this happens to the player
+--@ The game is lost when this happens to the player. damage counts health and armor
 Config.StopWhen = {
     dead = true,
     ragdoll = true,

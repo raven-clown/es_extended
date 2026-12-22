@@ -6,6 +6,8 @@ local GRACE_MS <const> = 5000
 
 local current = nil
 local serial = 0
+--@ What the server asked for and still waits for
+local asked = {}
 local ready = false
 
 local function truthy(value)
@@ -69,12 +71,12 @@ local function stop()
 end
 
 local function watch(mine)
-    local when, off = Config.StopWhen or {}, mine.note.move and Config.MoveOff or nil
-    local health = GetEntityHealth(PlayerPedId())
+    local when, off = Config.StopWhen or {}, mine.note.move and (Config.MoveOff or {}) or nil
+    local health = GetEntityHealth(PlayerPedId()) + GetPedArmour(PlayerPedId())
     CreateThread(function()
         while current == mine do
             local ped = PlayerPedId()
-            local now = GetEntityHealth(ped)
+            local now = GetEntityHealth(ped) + GetPedArmour(ped)
             if when.dead and truthy(IsEntityDead(ped)) or when.ragdoll and truthy(IsPedRagdoll(ped)) or when.damage and now < health
                 or GetGameTimer() > mine.ends then
                 stop()
@@ -82,6 +84,9 @@ local function watch(mine)
                 for i = 1, #off do
                     DisableControlAction(0, off[i], true)
                 end
+                --@ The key that gives up would open the pause menu as well
+                DisableControlAction(0, 199, true)
+                DisableControlAction(0, 200, true)
                 if mine.note.mouse then
                     --@ The mouse aims at the game, not the camera
                     DisableControlAction(0, 1, true)
@@ -96,10 +101,14 @@ local function watch(mine)
     end)
 end
 
-local function start(name, options, owner)
+local function start(name, options, owner, id)
     local note, act = games.read(name, options)
     --@ Asked twice, another game may start while the hook waits for something
     if current or not ready or not note or not RavenHooks.allow("WillStart", note) or current then
+        return nil
+    end
+    --@ The server gave up while the hook waited
+    if id and not asked[id] then
         return nil
     end
     if (Config.StopWhen or {}).dead and truthy(IsEntityDead(PlayerPedId())) then
@@ -108,7 +117,7 @@ local function start(name, options, owner)
     serial = serial + 1
     local now = GetGameTimer()
     local mine = {
-        note = note, serial = serial, owner = owner, began = now, ends = now + games.longest(note) + GRACE_MS,
+        id = id, note = note, serial = serial, owner = owner, began = now, ends = now + games.longest(note) + GRACE_MS,
         act = RavenAct.start(act, -1), result = promise.new(),
     }
     current = mine
@@ -132,7 +141,7 @@ end
 
 RegisterNUICallback("ready", function(_, cb)
     ready = true
-    cb({ look = Config.Look, margin = Config.Margin, texts = Config.Texts, cancelKey = Config.CancelKey, resultTime = Config.ResultTime })
+    cb({ look = Config.Look, margin = Config.Margin, texts = Config.Texts, cancelKey = (games.cancelKey()), resultTime = Config.ResultTime })
 end)
 
 RegisterNUICallback("sound", function(data, cb)
@@ -176,10 +185,9 @@ end
 --@ A script on the server started it and waits for the answer
 RegisterNetEvent("raven_minigames:start", function(id, place, packed)
     local name, options = games.unpack(place, packed)
-    local mine = start(name, options)
-    if mine then
-        mine.id = id
-    end
+    asked[id] = true
+    local mine = start(name, options, nil, id)
+    asked[id] = nil
     local _, stats = wait(mine)
     if stats then
         TriggerServerEvent("raven_minigames:over", id, places[stats.reason], stats.perfect, stats.misses)
@@ -189,6 +197,7 @@ RegisterNetEvent("raven_minigames:start", function(id, place, packed)
 end)
 
 RegisterNetEvent("raven_minigames:stop", function(id)
+    asked[id] = nil
     if current and current.id == id then
         stop()
     end

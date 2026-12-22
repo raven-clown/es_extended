@@ -184,6 +184,29 @@ test("balance: falls by itself and can be held by hand", () => {
   }
 });
 
+test("nobody wins by doing nothing, however easy it is", () => {
+  const easy = {
+    balance: { keys: ["A", "D"], zone: 47.6, hold: 6000, pull: 1, speed: 0.75, time: 42000 },
+    weld: { keys: ["W", "S"], zone: 30.8, hold: 8000, slack: 1800, speed: 0.75, time: 56000 },
+    align: { keys: ["A", "D"], zone: 36.4, perfect: 30, hold: 900, pull: 1, speed: 0.75, time: 0 },
+  };
+  for (const [game, note] of Object.entries(easy)) {
+    for (let seed = 1; seed <= 150; seed += 1) {
+      const world = play({ ...note, game, misses: 3 }, seed);
+      world.run(60000);
+      assert.notEqual(world.over?.reason, "won", `${game} seed ${seed}`);
+    }
+  }
+});
+
+test("pulse: no beat is lost without a mistake", () => {
+  for (const zone of [11, 36]) {
+    const world = play({ game: "pulse", pass: 500, length: 6, zone, gap: 0.22, misses: 5, time: 0 });
+    for (let i = 0; i < 400 && !world.over; i += 1) world.match.tick((world.now += 100));
+    assert.equal(world.over?.reason, "lost", `zone ${zone}`);
+  }
+});
+
 test("pulse: every beat on the mark, one that passes is a mistake and comes again", () => {
   const world = play({ game: "pulse", pass: 2600, length: 5, zone: 12, gap: 0.22, misses: 1 });
   world.run(9000, (view) => view.misses === 1);
@@ -205,6 +228,20 @@ test("stack: what hangs over is cut off, next to the tower is a mistake", () => 
   cut.run(9000, (view) => view.tower[0].from - view.at > 0.08 && view.tower[0].from - view.at < 0.12);
   cut.tap();
   assert.ok(cut.view().wide < 0.35 && cut.view().wide > 0.28);
+
+  const thin = play({ game: "stack", pass: 1500, length: 20 });
+  for (let i = 0; i < 40 && thin.view().wide > 0.032 && !thin.over; i += 1) {
+    thin.run(9000, (view) => {
+      const way = Math.abs(view.at - view.tower.at(-1).from);
+      return way > 0.021 && way < Math.min(0.06, Math.max(0.03, view.wide - 0.02));
+    });
+    thin.tap();
+  }
+  assert.ok(!thin.over);
+  const { wide } = thin.view();
+  thin.run(9000, (view) => Math.abs(view.at - view.tower.at(-1).from) > 0.012 && Math.abs(view.at - view.tower.at(-1).from) < 0.02);
+  thin.tap();
+  assert.equal(thin.view().wide, wide, "nearly exact is exact on a thin tower too");
 
   const off = play({ game: "stack", pass: 1500, length: 9, misses: 0 });
   for (let i = 0; i < 9 && !off.over; i += 1) {

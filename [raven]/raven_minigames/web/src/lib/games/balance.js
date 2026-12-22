@@ -15,30 +15,36 @@ export function balance(note, play) {
   let turns = 0;
   let done = 0;
   let rest = 0;
+  // Standing still is not balancing
+  let touched = false;
 
   function step() {
     const s = STEP / 1000;
     turns -= STEP;
     if (turns <= 0) {
       turns = 400 + play.random() * 700;
-      aim = (play.random() < 0.5 ? -1 : 1) * (0.35 + play.random() * 0.65);
+      // Away from the middle, or to either side close to it
+      const side = Math.abs(at) > 0.1 ? Math.sign(at) : play.random() < 0.5 ? -1 : 1;
+      aim = side * (0.35 + play.random() * 0.65);
     }
     wind += (aim - wind) * s * 4;
     const push = (play.held(right) ? 1 : 0) - (play.held(left) ? 1 : 0);
+    if (push) touched = true;
     const speed = note.speed * play.speed();
     pace += (at * FALL * note.pull + wind * WIND + push * PUSH - pace * BRAKE) * s * speed;
     at += pace * s * speed;
-    done = Math.max(0, done + (Math.abs(at) <= zone ? STEP : -STEP / 2) / note.hold);
+    if (touched) done = Math.max(0, done + (Math.abs(at) <= zone ? STEP : -STEP / 2) / note.hold);
   }
 
   return {
     next(fresh) {
-      at = 0;
+      at = (play.random() < 0.5 ? -1 : 1) * zone * 0.4;
       pace = 0;
       wind = 0;
       turns = 0;
       rest = 0;
-      if (fresh) done = 0;
+      touched = false;
+      done = fresh ? 0 : done / 2;
     },
     tick(ms) {
       for (rest += ms; rest >= STEP; rest -= STEP) {

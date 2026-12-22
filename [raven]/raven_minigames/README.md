@@ -16,7 +16,7 @@ end
 - The answer has more than won or lost: why it ended, how many hits were perfect, how many mistakes, how long it took
 - Animation, scenario, prop and freezing the player while the game runs, given back when it ends
 - The player can give up, and a game ends when the player dies, falls or takes damage. All of that can be switched
-- From the server only numbers travel, texts stay on the client. The server refuses an answer that comes sooner than the game can be won
+- From the server only numbers travel, texts stay on the client. The server refuses an answer that comes sooner than the game can be won or with too many mistakes
 - Nothing hangs: a game ends when the script that started it stops, the player leaves or the page does not answer
 - Sounds from the game or from [raven_notify](../raven_notify/README.md)
 - No thread runs and the page draws nothing while no game is on
@@ -66,7 +66,7 @@ To try the games set `Config.TestCommand = "minigame"` and use `/minigame ring h
 local won, stats = exports.raven_minigames:start("ring", { rounds = 3, difficulty = "hard" })
 ```
 
-`won` is `true`, `false`, or `nil` when the game could not start: another one is on, the player is dead, the name is not in the config or a hook refused it. The call waits, so use it in a thread or an event.
+`won` is `true`, `false`, or `nil` when the game could not start: another one is on, the player is dead, the name is not in the config, a hook refused it, or the page of the player is not loaded yet. The call waits, so use it in a thread or an event.
 
 | Export | What it does |
 | --- | --- |
@@ -107,7 +107,8 @@ Every value of a game in `config.games.lua` can be an option, and so can these:
 | `keys` | from the game | `"E"` or a list. Letters, digits, `SPACE`, `ENTER`, `UP`, `DOWN`, `LEFT`, `RIGHT` and more |
 | `rounds` | from the game | Rounds to win |
 | `misses` | from the game | Mistakes that are forgiven. 0 means the first one loses |
-| `time` | from the game | ms for the whole game, `false` for no limit |
+| `time` | from the game | ms for the whole game. `false` for no limit, it still ends after 10 minutes. Without it, more `rounds`, `length` or `hold` than usual bring more time, and a game never gets less than it takes to win |
+| `delay` | `Config.Delay` | ms to look at the game before it begins |
 | `cancel` | `Config.Cancel` | `false` takes giving up away |
 | `move` | `Config.Move` | The player can walk meanwhile |
 | `sound` | `true` | `false` for silence |
@@ -119,7 +120,7 @@ Numbers are kept inside sensible limits, and a mistake in the config is named in
 
 | File | What is in it |
 | --- | --- |
-| `config/config.general.lua` | Position, difficulties, giving up, what ends a game, walking, sounds, colours, texts |
+| `config/config.general.lua` | Position, delay, difficulties, giving up, what ends a game, walking, sounds, colours, texts |
 | `config/config.games.lua` | The defaults of every game |
 | `config/config.presets.lua` | Games under your own names |
 | `config/functions/config.functions.client.lua` | `WillStart`, `OnOver`, `PlaySound` |
@@ -144,5 +145,5 @@ npm run build
 
 ```
 node tools/unit/run.js "[raven]/raven_minigames/tests/games_test.lua" "[raven]/raven_minigames/tests/main_test.lua"
-node --test "[raven]/raven_minigames/web/tests/games.test.mjs"
+node --test "[[]raven]/raven_minigames/web/tests/*.test.mjs"
 ```

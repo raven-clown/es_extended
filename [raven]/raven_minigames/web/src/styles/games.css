@@ -125,6 +125,7 @@ footer {
   align-items: center;
   gap: calc(4 * var(--u));
 }
+.pips { flex-wrap: wrap; }
 .pips i {
   width: calc(18 * var(--u));
   height: calc(4 * var(--u));
@@ -239,6 +240,7 @@ footer {
 /* what the games are made of */
 .stage {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: calc(9 * var(--u));
   min-width: 0;
 }
@@ -377,9 +379,10 @@ footer {
 .tanks {
   display: flex;
   justify-content: center;
-  gap: calc(20 * var(--u));
+  gap: calc(10 * var(--u));
 }
-.tanks .tube { width: calc(54 * var(--u)); height: calc(104 * var(--u)); }
+.tanks .column { flex: 0 1 calc(64 * var(--u)); min-width: 0; }
+.tanks .tube { width: calc(100% - 6 * var(--u)); max-width: calc(54 * var(--u)); height: calc(104 * var(--u)); }
 .tube.warm .fill { background: var(--warn); }
 .tube.high .fill { background: var(--red); opacity: 0.8; }
 .tube.bad { box-shadow: inset 0 0 0 calc(2 * var(--u)) var(--red); }
@@ -432,8 +435,12 @@ footer {
 }
 
 /* code */
-.digits { display: flex; gap: calc(7 * var(--u)); }
+.digits { display: flex; min-width: 0; gap: calc(6 * var(--u)); }
 .digit {
+  flex: 0 1 auto;
+  grid-template-columns: minmax(0, 1fr);
+  width: calc(42 * var(--u));
+  min-width: 0;
   display: grid;
   justify-items: center;
   gap: calc(4 * var(--u));
@@ -444,7 +451,7 @@ footer {
 .digit b {
   display: grid;
   place-items: center;
-  width: calc(42 * var(--u));
+  width: 100%;
   height: calc(52 * var(--u));
   border-radius: calc(5 * var(--u));
   background: linear-gradient(180deg, #0a0d14, #161b27 50%, #0a0d14);

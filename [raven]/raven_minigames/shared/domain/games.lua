@@ -17,8 +17,12 @@ local GAP <const> = 0.22
 --@ ms between two rounds
 local PAUSE <const> = 380
 
---@ A key press can not follow another one sooner
+--@ A key press can not follow another one sooner, and what has to be found first takes longer
 local PRESS_MS <const> = 20
+local FIND_MS <const> = { wires = 100, targets = 120 }
+
+--@ A wider mark would reach over the end of the line
+local PULSE_ZONE <const> = 36
 
 local NO_LIMIT_MS <const> = 600000
 
@@ -33,7 +37,32 @@ local WHOLE <const> = { rounds = true, misses = true, time = true, delay = true,
 local MOST_LETTERS <const> = 10
 
 local FLAGS <const> = { "restart", "reverse", "mouse" }
-local ACT <const> = { "anim", "animation", "scenario", "prop", "freeze" }
+--@ One of these takes the place of the others
+local POSES <const> = { "anim", "animation", "scenario" }
+
+--@ What every game needs, for a line that is missing in the config
+local ALL_NEED <const> = { rounds = 1, misses = 0, time = 30000, speed = 1.0, faster = 1.0 }
+local NEEDS <const> = {
+    bar = { zone = 18, perfect = 0, keys = { "E" } },
+    ring = { zone = 14, perfect = 0, keys = { "E" } },
+    twobuttons = { power = 5, drain = 12, keys = { "A", "D" } },
+    keys = { length = 6, keys = { "W", "A", "S", "D" } },
+    hold = { zone = 16, perfect = 0, keys = { "SPACE" } },
+    balance = { zone = 34, hold = 6000, pull = 1.0, keys = { "A", "D" } },
+    memory = { length = 4, show = 550, keys = { "UP", "LEFT", "DOWN", "RIGHT" } },
+    code = { length = 4, keys = { "E" } },
+    pulse = { length = 8, zone = 11, keys = { "SPACE" } },
+    stack = { length = 6, keys = { "SPACE" } },
+    weld = { zone = 22, hold = 8000, slack = 1800, keys = { "W", "S" } },
+    align = { zone = 26, perfect = 0, hold = 900, pull = 1.0, keys = { "A", "D" } },
+    pressure = { length = 4, power = 55, hold = 14000, keys = { "1", "2", "3", "4" } },
+    route = { grid = 4, keys = { "W", "A", "S", "D", "SPACE" } },
+    wires = { length = 5, keys = { "1", "2", "3", "4", "5", "6" } },
+    targets = { length = 10, show = 1300, zone = 20, keys = {} },
+}
+
+--@ More of these needs more time
+local LONGER <const> = { "rounds", "length", "hold" }
 
 --@ What travels from the server. Only add new ones at the end
 local FIELDS <const> = {
@@ -55,7 +84,8 @@ end
 for _, name in ipairs({ "SPACE", "ENTER", "TAB", "SHIFT", "UP", "DOWN", "LEFT", "RIGHT" }) do
     KEYS[name] = true
 end
-local OTHER_NAMES <const> = { SPACEBAR = "SPACE", RETURN = "ENTER", LSHIFT = "SHIFT" }
+local CANCEL_KEYS <const> = { ESCAPE = true, BACK = true }
+local OTHER_NAMES <const> = { SPACEBAR = "SPACE", RETURN = "ENTER", LSHIFT = "SHIFT", ESC = "ESCAPE", BACKSPACE = "BACK" }
 
 local POSITIONS <const> = {}
 for _, y in ipairs({ "top", "middle", "bottom" }) do
@@ -154,8 +184,8 @@ function RavenGames.new(config)
         end
         local preset = not defaults[name] and presets[name] or {}
         local game = defaults[name] and name or preset.game
-        local base = defaults[game]
-        if type(base) ~= "table" then
+        local base, needs = defaults[game], NEEDS[game]
+        if type(base) ~= "table" or not needs then
             return nil
         end
         options = type(options) == "table" and options or {}
@@ -187,12 +217,13 @@ function RavenGames.new(config)
         }
 
         for field in pairs(LIMITS) do
-            if base[field] ~= nil or field == "delay" then
+            local least = needs[field] or ALL_NEED[field]
+            if base[field] ~= nil or least or field == "delay" then
                 local value = ask(field)
                 if field == "time" and (value == false or value == 0) then
                     note.time = 0
                 else
-                    value = number(value) or number(base[field]) or field == "delay" and number(config.Delay) or LIMITS[field][1]
+                    value = number(value) or number(base[field]) or least or field == "delay" and number(config.Delay) or LIMITS[field][1]
                     note[field] = clamp(field, value * (number(level[field]) or 1))
                 end
             end
@@ -207,6 +238,12 @@ function RavenGames.new(config)
         if #note.keys < (LEAST_KEYS[game] or 1) then
             note.keys = keysOf(base.keys)
         end
+        if #note.keys < (LEAST_KEYS[game] or 1) then
+            note.keys = keysOf(needs.keys)
+        end
+        if game == "targets" then
+            note.mouse = true
+        end
         if note.length then
             note.length = math.min(note.length, ONE_KEY_EACH[game] and #note.keys or MOST_LETTERS)
         end
@@ -219,6 +256,7 @@ function RavenGames.new(config)
         end
         if game == "pulse" then
             note.gap = GAP
+            note.zone = math.min(note.zone, PULSE_ZONE)
         end
         if note.show then
             note.show = math.max(100, math.floor(note.show / note.speed + 0.5))
@@ -227,9 +265,31 @@ function RavenGames.new(config)
             note.drain = note.drain * note.speed
         end
 
-        local act = {}
-        for i = 1, #ACT do
-            act[ACT[i]] = ask(ACT[i])
+        if note.time > 0 then
+            --@ A script that asks for more and says nothing about the time gets more of it
+            if options.time == nil then
+                for i = 1, #LONGER do
+                    local field = LONGER[i]
+                    local usual = number(preset[field]) or number(base[field])
+                    if note[field] and usual and usual > 0 and note[field] > usual then
+                        note.time = note.time * note[field] / usual
+                    end
+                end
+            end
+            --@ Never less than it takes to win
+            note.time = math.floor(math.max(note.time, (self.fastest(note) - note.delay) * 1.4))
+        end
+
+        local act = { prop = ask("prop"), freeze = ask("freeze") }
+        for _, from in ipairs({ options, preset, base }) do
+            local found = false
+            for i = 1, #POSES do
+                act[POSES[i]] = from[POSES[i]]
+                found = found or from[POSES[i]] ~= nil
+            end
+            if found then
+                break
+            end
         end
         return note, act
     end
@@ -249,8 +309,13 @@ function RavenGames.new(config)
                 ms = ms + note.pass / faster * (0.8 + GAP * (letters - 1) - note.zone / 200)
             elseif note.game == "memory" then
                 ms = ms + letters * (note.show / faster + PRESS_MS)
+            elseif note.game == "code" then
+                --@ A digit begins at least two away from the right one
+                ms = ms + letters * 2 * note.pass / faster
+            elseif note.game == "stack" then
+                ms = ms + letters * 0.1 * note.pass / faster
             else
-                ms = ms + letters * PRESS_MS
+                ms = ms + letters * (FIND_MS[note.game] or PRESS_MS)
             end
             faster = faster * note.faster
         end
@@ -259,7 +324,17 @@ function RavenGames.new(config)
 
     --@ ms after which it is over for certain
     function self.longest(note)
-        return note.delay + (note.time > 0 and note.time or NO_LIMIT_MS)
+        return note.delay + (note.time > 0 and note.time or math.max(NO_LIMIT_MS, self.fastest(note) * 2))
+    end
+
+    ---@return string key, boolean known
+    function self.cancelKey()
+        local key = tostring(config.CancelKey):upper()
+        key = OTHER_NAMES[key] or key
+        if KEYS[key] or CANCEL_KEYS[key] then
+            return key, true
+        end
+        return "ESCAPE", false
     end
 
     --@ Server: the name as a number and the options as a short list, without anything a client can not read
@@ -292,7 +367,8 @@ function RavenGames.new(config)
             own.misses = number(own.failed) - 1
         end
         if type(own.position) == "string" and not own.position:find("-", 1, true) and own.position ~= "random" then
-            own.position = (own.position == "center" and "middle" or own.position) .. "-center"
+            local side = own.position == "left" or own.position == "right"
+            own.position = side and "middle-" .. own.position or (own.position == "center" and "middle" or own.position) .. "-center"
         end
         return own
     end
@@ -327,6 +403,17 @@ function RavenGames.new(config)
 
         for name, entry in pairs(defaults) do
             check(tostring(name), entry)
+            if not NEEDS[name] then
+                lines[#lines + 1] = ("%s: there is no such game, use config.presets.lua for your own names"):format(tostring(name))
+            else
+                for _, needs in ipairs({ ALL_NEED, NEEDS[name] }) do
+                    for field in pairs(needs) do
+                        if entry[field] == nil then
+                            lines[#lines + 1] = ("%s: %s is missing"):format(name, field)
+                        end
+                    end
+                end
+            end
         end
         for name, entry in pairs(presets) do
             if defaults[name] then
@@ -335,6 +422,9 @@ function RavenGames.new(config)
                 lines[#lines + 1] = ("preset %s: there is no game %s"):format(name, tostring(entry.game))
             end
             check(("preset %s"):format(name), entry)
+        end
+        if not select(2, self.cancelKey()) then
+            lines[#lines + 1] = ("Config.CancelKey: %s can not be used, it is ESCAPE now"):format(tostring(config.CancelKey))
         end
         if not levels[config.Difficulty] then
             lines[#lines + 1] = ("Config.Difficulty: %s is not in Config.Difficulties"):format(tostring(config.Difficulty))

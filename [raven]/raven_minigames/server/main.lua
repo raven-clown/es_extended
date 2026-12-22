@@ -2,6 +2,8 @@ local games = RavenGames.new(Config)
 local OWN <const> = GetCurrentResourceName()
 --@ For a slow connection, on top of the time the game may take
 local GRACE_MS <const> = 10000
+--@ A game that could not start is told at once. Later than this it counts as lost
+local START_MS <const> = 5000
 
 local serial = 0
 local playing = {}
@@ -31,6 +33,8 @@ end
 --@ Waits until the game is over. true when it was won, false when it was lost, nil when it could not start.
 --@ The second value is { reason, perfect, misses, time }. The player's game answers, but never sooner than it can be won
 local function start(player, name, options)
+    --@ Only known until something waits
+    local owner = GetInvokingResource()
     player = math.tointeger(tonumber(player))
     if not player or player < 1 or not GetPlayerName(player) then
         return nil
@@ -38,7 +42,7 @@ local function start(player, name, options)
     local picked = games.pick(name)
     local note = picked and games.read(picked, options)
     if not note then
-        Console.warning("games", "%s asked for the game %s, which is not in the config", GetInvokingResource() or OWN, type(name) == "table" and json.encode(name) or tostring(name))
+        Console.warning("games", "%s asked for the game %s, which is not in the config", owner or OWN, type(name) == "table" and json.encode(name) or tostring(name))
         return nil
     end
     if playing[player] or not RavenHooks.allow("WillStart", player, note) or playing[player] or not GetPlayerName(player) then
@@ -47,7 +51,7 @@ local function start(player, name, options)
 
     serial = serial + 1
     local id = serial
-    local mine = { id = id, note = note, owner = GetInvokingResource(), began = GetGameTimer(), result = promise.new() }
+    local mine = { id = id, note = note, owner = owner, began = GetGameTimer(), result = promise.new() }
     playing[player] = mine
     TriggerClientEvent("raven_minigames:start", player, id, games.pack(picked, options))
     SetTimeout(games.longest(note) + GRACE_MS, function()
@@ -88,18 +92,24 @@ RegisterNetEvent("raven_minigames:over", function(id, place, perfect, misses)
     if not mine or mine.id ~= id then
         return
     end
-    local reason = games.reasons[place]
-    if not reason then
+    local ms = GetGameTimer() - mine.began
+    if place == nil and ms <= START_MS then
         return finish(player, nil)
     end
+    local reason = games.reasons[place] or "stopped"
     local note = mine.note
     local stats = { reason = reason, perfect = whole(perfect, note.rounds), misses = whole(misses, note.misses + 1) }
     if reason == "won" then
-        local ms, fastest = GetGameTimer() - mine.began, games.fastest(note)
-        if ms < fastest then
+        local fastest = games.fastest(note)
+        if stats.misses > note.misses then
+            stats.reason = "refused"
+            Console.cheat("games", "%s (id %s) won %s with more mistakes than it allows and counts as lost", GetPlayerName(player), player, note.name)
+        elseif ms < fastest then
             stats.reason = "refused"
             Console.cheat("games", "%s (id %s) won %s in %s, it takes at least %s and counts as lost", GetPlayerName(player), player, note.name,
                 Console.time(ms), Console.time(fastest))
+        end
+        if stats.reason == "refused" then
             RavenHooks.run("OnRefused", player, note, ms, fastest)
         end
     end
