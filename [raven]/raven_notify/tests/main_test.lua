@@ -12,7 +12,7 @@ local function base()
     TriggerClientEvent = function(...) world.sent[#world.sent + 1] = { ... } end
     CreateThread = function(fn) world.threads = world.threads + 1 world.loop = coroutine.create(fn) end
     Wait = function() coroutine.yield() end
-    IsPauseMenuActive = function() return world.paused == true end
+    IsPauseMenuActive = function() return world.paused and 1 or false end
     PlaySoundFrontend = function(_, name) world.sound = name end
     exports = setmetatable({}, { __call = function(_, name, fn) world.exported[name] = fn end })
     Config = nil
@@ -191,4 +191,46 @@ test("what_the_server_sends_arrives_whole", function()
     local first, second = world.page[1].note, world.page[2].note
     eq({ first.id, first.position, first.duration, first.items[1].label }, { "x", "bottom-center", false, "bread" })
     eq({ second.text, second.title, world.page[4].serial }, { "b", "T", 2 })
+end)
+
+test("a_hook_that_leaves_an_item_out_is_not_a_no", function()
+    client()
+    Config.Hooks.WillShow = function(note) return note.item == nil end
+    eq(world.exported.item("bread", "Bread", 1), nil, "false would make the core write it")
+end)
+
+test("a_full_buffer_never_loses_a_message_it_holds", function()
+    client(true)
+    world.exported.push({ id = "job", text = "a", duration = false })
+    for i = 1, 60 do
+        world.exported.push("m" .. i)
+    end
+    eq(world.exported.update("job", { text = "b" }), true)
+    eq({ world.exported.remove("n2"), world.exported.remove("n2") }, { true, false })
+    world.nui.ready({}, function() end)
+    local jobs = {}
+    for _, message in ipairs(world.page) do
+        jobs[#jobs + 1] = message.note.id == "job" and message.note.text or nil
+        eq(message.note.id ~= "n2", true)
+    end
+    eq(jobs, { "b" })
+    eq(world.exported.remove("job"), true)
+end)
+
+test("what_a_stopped_server_resource_left_on_screen_closes", function()
+    server()
+    world.invoking = "jobs"
+    world.exported.push(1, { text = "stay", duration = false })
+    world.exported.push(1, { text = "goes" })
+    eq({ world.sent[1][4], world.sent[2][4] }, { "jobs" })
+    world.events.onResourceStop("other")
+    world.events.onResourceStop("jobs")
+    world.events.onResourceStop("jobs")
+    eq({ #world.sent, world.sent[3] }, { 3, { "raven_notify:stopped", -1, "jobs" } })
+    local sent = world.sent
+    client()
+    for _, event in ipairs(sent) do
+        world.events[event[1]](table.unpack(event, 3))
+    end
+    eq({ actions(), world.page[3].serial }, { { "show", "show", "remove" }, 1 })
 end)

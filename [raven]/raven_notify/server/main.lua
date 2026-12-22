@@ -1,6 +1,9 @@
 local notes = RavenNote.new(Config)
 local texts = RavenNotice.new(RavenNote.texts(Config.Templates))
 
+--@ Resources that sent a message that stays, their messages close with them
+local stayers = {}
+
 --@ target is a player id, a list of ids or -1 for everyone
 local function each(target, event, ...)
     if type(target) == "table" then
@@ -27,7 +30,11 @@ exports("push", function(target, options)
     if not notes.read(options) or not RavenHooks.allow("WillSend", target, options) then
         return false
     end
-    each(target, "raven_notify:show", pack(options))
+    local owner = type(options) == "table" and options.duration == false and GetInvokingResource() or nil
+    if owner then
+        stayers[owner] = true
+    end
+    each(target, "raven_notify:show", pack(options), owner)
     RavenHooks.run("OnSent", target, options)
     return true
 end)
@@ -63,4 +70,11 @@ exports("template", function(target, name, ...)
     each(target, "raven_notify:template", id, ...)
     RavenHooks.run("OnSent", target, options)
     return true
+end)
+
+AddEventHandler("onResourceStop", function(resource)
+    if stayers[resource] then
+        stayers[resource] = nil
+        TriggerClientEvent("raven_notify:stopped", -1, resource)
+    end
 end)

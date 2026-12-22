@@ -113,9 +113,20 @@ test("the_alias_stays_quiet_once_esx_notify_is_started_later", function()
     eq(fn, nil)
 end)
 
-test("no_alias_when_esx_notify_is_installed_or_the_alias_is_off", function()
+test("the_alias_answers_for_an_installed_esx_notify_that_is_stopped", function()
     boot(nil, { esx_notify = "stopped" })
-    eq(handlers["__cfx_export_esx_notify_Notify"], nil)
+    local got
+    handlers["__cfx_export_esx_notify_Notify"](function(fn) got = fn end)
+    eq(got, Core.Notify)
+end)
+
+test("raven_notify_gets_what_was_left_out_as_it_is", function()
+    boot(nil, { raven_notify = "started" })
+    Core.Notify(nil, nil, "hello")
+    eq(calls, { { "raven_notify", "Notify", nil, nil, "hello" } })
+end)
+
+test("no_alias_when_it_is_off", function()
     boot({ alias = false })
     eq(handlers["__cfx_export_esx_notify_Notify"], nil)
 end)

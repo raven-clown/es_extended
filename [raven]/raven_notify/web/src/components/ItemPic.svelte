@@ -10,12 +10,13 @@
   });
   const initial = $derived((Array.from(item.label.trim())[0] || "?").toUpperCase());
 
-  let failed = $state(0);
+  let missing = $state.raw([]);
+  const src = $derived(list.find((address) => !missing.includes(address)));
 </script>
 
 <span class="pic">
-  {#if list[failed]}
-    <img src={list[failed]} alt="" onerror={() => (failed += 1)} />
+  {#if src}
+    <img {src} alt="" onerror={() => (missing = [...missing, src])} />
   {:else}
     {initial}
   {/if}

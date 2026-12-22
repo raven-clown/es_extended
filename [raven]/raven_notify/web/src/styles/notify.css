@@ -23,9 +23,13 @@ body {
   animation-play-state: paused;
 }
 
+.zone {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+}
 /* The clip of a row cuts at its edge, so every lane is wider than its cards by the room their shadow needs */
 .lane {
-  position: absolute;
   display: flex;
   flex-direction: column;
   width: calc(330 * var(--u) + 2 * var(--room));
@@ -33,20 +37,21 @@ body {
 .lane.items {
   width: calc(250 * var(--u) + 2 * var(--room));
 }
-.lane.up {
+.zone.up,
+.zone.up .lane {
   flex-direction: column-reverse;
 }
-.lane[data-y="top"] { top: calc(var(--my) * var(--u) - var(--room) / 2); }
-.lane[data-y="bottom"] { bottom: calc(var(--my) * var(--u) - var(--room) / 2); }
-.lane[data-y="middle"] { top: 50%; transform: translateY(-50%); }
-.lane[data-x="left"] { left: calc(var(--mx) * var(--u) - var(--room)); }
-.lane[data-x="right"] { right: calc(var(--mx) * var(--u) - var(--room)); }
-.lane[data-x="center"] { left: 50%; transform: translateX(-50%); }
+.zone[data-y="top"] { top: calc(var(--my) * var(--u) - var(--room) / 2); }
+.zone[data-y="bottom"] { bottom: calc(var(--my) * var(--u) - var(--room) / 2); }
+.zone[data-y="middle"] { top: 50%; transform: translateY(-50%); }
+.zone[data-x="left"] { left: calc(var(--mx) * var(--u) - var(--room)); align-items: flex-start; }
+.zone[data-x="right"] { right: calc(var(--mx) * var(--u) - var(--room)); align-items: flex-end; }
+.zone[data-x="center"] { left: 50%; transform: translateX(-50%); align-items: center; }
 
 .slot {
   padding: calc(var(--room) / 2) var(--room);
 }
-.lane[data-y="top"] .slot {
+.zone[data-y="top"] .slot {
   --toast-distance: -16px;
 }
 

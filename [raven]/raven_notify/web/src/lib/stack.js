@@ -2,6 +2,8 @@
 
 const same = (a, b) => a.kind === b.kind && a.title === b.title && a.text === b.text && a.icon === b.icon && !a.items && !b.items;
 const stays = (note) => !note.duration;
+// Of one card that counts up, only this many messages can still be removed on their own
+const KEEP = 20;
 
 export function createStack(options) {
   const { changed = () => {}, gone = () => {}, exitTime = 390 } = options;
@@ -33,8 +35,7 @@ export function createStack(options) {
     run(entry);
   }
 
-  function place({ note, serials, ids, own }) {
-    const count = note.item ? 1 : serials.length;
+  function place({ note, serials, ids, own, count }) {
     const entry = { key: nextKey++, note, serials, ids, own, count, open: true, run: 0, left: 0, until: 0, timer: null };
     shown.push(entry);
     restart(entry);
@@ -67,6 +68,10 @@ export function createStack(options) {
   function add(entry, note, serial) {
     entry.serials.push(serial);
     entry.ids.push(note.id);
+    if (entry.serials.length > KEEP) {
+      gone([entry.serials.shift()]);
+      entry.ids.shift();
+    }
     if (note.item) {
       const count = entry.note.item.count + note.item.count;
       entry.note = { ...note, item: { ...note.item, count } };
@@ -92,15 +97,14 @@ export function createStack(options) {
     const showing = shown.find((e) => e.open && byId(e));
     if (showing) {
       gone(showing.serials);
-      Object.assign(showing, { serials: [serial], ids: [note.id], note, own });
-      showing.count = 1;
+      Object.assign(showing, { serials: [serial], ids: [note.id], note, own, count: 1 });
       restart(showing);
       return changed();
     }
     const queued = waiting.find(byId);
     if (queued) {
       gone(queued.serials);
-      Object.assign(queued, { serials: [serial], ids: [note.id], note, own });
+      Object.assign(queued, { serials: [serial], ids: [note.id], note, own, count: 1 });
       return;
     }
 
@@ -113,18 +117,18 @@ export function createStack(options) {
     }
 
     const line = open(note);
-    if (line.length >= limitOf(note)) {
-      if (stays(note) || rules.whenFull === "replace") {
+    const replace = stays(note) || rules.whenFull === "replace";
+    // Room that is already free belongs to the ones that wait
+    const others = !replace && waiting.some((e) => lane(e.note) === lane(note));
+    if (line.length >= limitOf(note) || others) {
+      if (replace) {
         close(line[0], true);
       } else {
         const there = waiting.find((e) => twin(e));
         if (there) {
-          there.serials.push(serial);
-          there.ids.push(note.id);
-          if (note.item) there.note.item.count += note.item.count;
-          return;
+          return add(there, note, serial);
         }
-        waiting.push({ note, serials: [serial], ids: [note.id], own });
+        waiting.push({ note, serials: [serial], ids: [note.id], own, count: 1 });
         const mine = waiting.filter((e) => lane(e.note) === lane(note));
         if (mine.length > Math.max(0, Number(rules.maxWaiting) || 0)) {
           const dropped = waiting.splice(waiting.indexOf(mine[0]), 1)[0];
@@ -133,7 +137,7 @@ export function createStack(options) {
         return;
       }
     }
-    place({ note, serials: [serial], ids: [note.id], own });
+    place({ note, serials: [serial], ids: [note.id], own, count: 1 });
     changed();
   }
 
@@ -142,6 +146,7 @@ export function createStack(options) {
     if (queued >= 0) {
       const entry = waiting[queued];
       entry.serials = entry.serials.filter((s) => s !== serial);
+      entry.count -= 1;
       if (!entry.serials.length) waiting.splice(queued, 1);
       return gone([serial]);
     }

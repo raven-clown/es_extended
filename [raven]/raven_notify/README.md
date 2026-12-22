@@ -119,5 +119,5 @@ In the browser preview `?position=bottom-left`, `?scale=1.2`, `?accent=%23b48cff
 
 ```sh
 node tools/unit/run.js
-node --test "[raven]/raven_notify/web/tests/stack.test.mjs" "[raven]/raven_notify/web/tests/text.test.mjs"
+node --test "[[]raven]/raven_notify/web/tests/*.test.mjs"
 ```

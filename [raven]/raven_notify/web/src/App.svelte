@@ -22,16 +22,15 @@
     return `${x === null ? "" : `--mx:${x};`}${y === null ? "" : `--my:${y}`}`;
   }
 
-  const lanes = $derived.by(() => {
+  const zones = $derived.by(() => {
     const map = new Map();
     for (const entry of entries) {
       const { position, item } = entry.note;
-      const id = `${position}|${item ? "item" : "text"}`;
-      if (!map.has(id)) {
+      if (!map.has(position)) {
         const [y, x] = position.split("-");
-        map.set(id, { id, x, y, room: room(position), items: !!item, list: [] });
+        map.set(position, { position, x, y, room: room(position), text: [], items: [] });
       }
-      map.get(id).list.push(entry);
+      map.get(position)[item ? "items" : "text"].push(entry);
     }
     return [...map.values()];
   });
@@ -61,10 +60,16 @@
 </script>
 
 <div class="screen" class:is-hidden={hidden}>
-  {#each lanes as lane (lane.id)}
-    <div class="lane" class:items={lane.items} class:up={(lane.y === "bottom") !== !!setup.newestAtEdge} data-x={lane.x} data-y={lane.y} style={lane.room}>
-      {#each lane.list as entry (entry.key)}
-        <Note {entry} {setup} />
+  {#each zones as zone (zone.position)}
+    <div class="zone" class:up={(zone.y === "bottom") !== !!setup.newestAtEdge} data-x={zone.x} data-y={zone.y} style={zone.room}>
+      {#each ["text", "items"] as part (part)}
+        {#if zone[part].length}
+          <div class="lane" class:items={part === "items"}>
+            {#each zone[part] as entry (entry.key)}
+              <Note {entry} {setup} />
+            {/each}
+          </div>
+        {/if}
       {/each}
     </div>
   {/each}

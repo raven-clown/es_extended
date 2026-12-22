@@ -9,15 +9,16 @@ local exportName <const> = settings.export or "Notify"
 ---@param title? string
 ---@param position? string
 function Core.Notify(notifyType, length, message, title, position)
+    --@ raven_notify has times and looks of its own for what is left out
+    if not (target and GetResourceState(target) == "started") and GetResourceState("raven_notify") == "started" then
+        return exports.raven_notify:Notify(notifyType, length, message, title, position)
+    end
+
     notifyType, length = notifyType or "info", length or 5000
 
     if target and GetResourceState(target) == "started" then
         local resource = exports[target]
         return resource[exportName](resource, notifyType, length, message, title, position)
-    end
-
-    if GetResourceState("raven_notify") == "started" then
-        return exports.raven_notify:Notify(notifyType, length, message, title, position)
     end
 
     if GetResourceState("esx_notify") == "started" then
@@ -49,7 +50,8 @@ function Core.NotifyItem(name, label, count)
     return exports.raven_notify:item(name, label, count) ~= false
 end
 
-if settings.alias ~= false and GetResourceState("esx_notify") == "missing" then
+--@ Answers only while esx_notify is not running, also when it is installed and stopped
+if settings.alias ~= false then
     AddEventHandler("__cfx_export_esx_notify_Notify", function(setCallback)
         if GetResourceState("esx_notify") ~= "started" then
             setCallback(Core.Notify)

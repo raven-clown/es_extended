@@ -228,7 +228,7 @@ ensure raven_logs
 ## Take them from the [core] folder of ESX Legacy. esx_progressbar, esx_menu_default and esx_menu_dialog
 ## load esx_lib, so it comes first.
 ensure esx_lib
-ensure esx_notify
+# ensure esx_notify      # not needed with raven_notify below
 ensure esx_textui
 ensure esx_progressbar
 ensure esx_context

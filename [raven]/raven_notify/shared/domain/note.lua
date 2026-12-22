@@ -34,7 +34,7 @@ end
 
 --@ Counts letters, not bytes, so a Thai text is never cut in the middle of one
 local function cut(value, letters)
-    if type(value) == "number" or type(value) == "boolean" then
+    if type(value) == "number" or value == true then
         value = tostring(value)
     end
     if type(value) ~= "string" or value == "" then
@@ -181,8 +181,21 @@ function RavenNote.new(config)
         for key, value in pairs(note) do
             out[key] = value
         end
-        if options.kind ~= nil and options.icon == nil then
+        if options.kind ~= nil then
+            --@ What came from the old kind goes with it
+            local look = kinds[note.kind] or {}
             out.icon = nil
+            if out.title == look.title then
+                out.title = nil
+            end
+            if look.duration and out.duration == self.duration(look.duration, 0) then
+                out.duration = nil
+            end
+        end
+        if options.item ~= nil then
+            out.item = options.item
+        elseif options.text or options.title or options.items then
+            out.item = nil
         end
         for i = 1, #FIELDS do
             local key = FIELDS[i]

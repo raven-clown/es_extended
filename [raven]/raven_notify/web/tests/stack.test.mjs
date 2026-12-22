@@ -192,3 +192,21 @@ test("a thousand messages at once leave nothing behind", () => {
   world.wait(60000);
   assert.deepEqual([stack.view().length, stack.waiting(), new Set(world.gone).size, world.gone.length], [0, 0, 1000, 1000]);
 });
+
+test("new messages do not take the room of the ones that wait", () => {
+  const { stack, world } = setup();
+  for (const text of ["a", "b", "c"]) world.push(text);
+  world.wait(1000);
+  world.push("d");
+  assert.equal(stack.waiting(), 2);
+  world.wait(100);
+  assert.deepEqual(world.texts(), ["c", "d"]);
+});
+
+test("a message sent all the time does not pile up", () => {
+  const { stack, world } = setup();
+  for (let i = 0; i < 500; i++) world.push("a");
+  assert.deepEqual([stack.view()[0].count, world.gone.length], [500, 480]);
+  world.wait(1000);
+  assert.deepEqual([new Set(world.gone).size, world.gone.length], [500, 500]);
+});
