@@ -206,3 +206,23 @@ test("a_trunk_status_keeps_its_words_and_a_rule_of_your_own", function()
     eq(W.trunk.pack({ state = "wrong", why = "boat" }), { 4 - 1, 7 })
     eq(W.readTrunk(W.trunk.pack({ state = "linked", plate = "A 1", used = 5, capacity = 5, mode = "weight", where = "garage" })), { state = "linked", plate = "A 1", used = 5, capacity = 5, mode = "weight", where = "garage", full = true })
 end)
+
+test("a_spot_is_used_before_a_hook_that_waits_can_hold_it_open", function()
+    load(function()
+        Config.Jobs[1].needs = { "gloves" }
+        Config.Jobs[1].respawn = 60000
+    end)
+    ask("enter", "mine")
+    stand(1)
+    local again
+    Config.Hooks.GatherItems = function()
+        again = said(ask("start", "mine", 1))
+        return {}
+    end
+    local started = ask("start", "mine", 1)
+    world.time = world.time + 600
+    eq(said(ask("finish", started.token)), "err_failed")
+    eq(again, "err_growing")
+    Config.Hooks.GatherItems = nil
+    eq(type(ask("start", "mine", 1)), "table", "a gather that gave nothing leaves the spot free")
+end)

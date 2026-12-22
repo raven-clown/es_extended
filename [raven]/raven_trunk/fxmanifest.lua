@@ -16,7 +16,7 @@ dependencies {
 
 shared_scripts {
     "@raven_lib/shared/domain/notice.lua",
-    "@raven_lib/shared/domain/hooks.lua",
+    "@raven_lib/adapters/hooks.lua",
     "config/config.general.lua",
     "config/config.capacity.lua",
     "config/config.locale.lua",

@@ -206,6 +206,14 @@ local function robCheck(robber, targetId, ongoing)
     return ok, reason
 end
 
+local function tellEnd(event, playerId, reason)
+    if reason then
+        TriggerClientEvent(event, playerId, Config.FrameworkMessage(reason, "error"))
+    else
+        TriggerClientEvent(event, playerId)
+    end
+end
+
 local function endSession(searcher, reason)
     local s = sessions[searcher]
     if not s then
@@ -223,7 +231,7 @@ local function endSession(searcher, reason)
         robEnded(s.target)
     end
 
-    TriggerClientEvent("raven_inventory:searchClosed", searcher, reason and Config.FrameworkMessage(reason, "error") or nil)
+    tellEnd("raven_inventory:searchClosed", searcher, reason)
     RavenHooks.run("OnSearchEnded", searcher, s.target, s.mode)
 end
 
@@ -365,7 +373,7 @@ local function dropPending(robber, reason)
         robEnded(p.target)
     end
 
-    TriggerClientEvent("raven_inventory:robStopped", robber, reason and Config.FrameworkMessage(reason, "error") or nil)
+    tellEnd("raven_inventory:robStopped", robber, reason)
 end
 
 RegisterNetEvent("raven_inventory:robStart", function(targetId)

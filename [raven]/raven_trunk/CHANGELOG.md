@@ -16,7 +16,7 @@ All notable changes to raven_trunk. Versions follow [semantic versioning](https:
 
 ### Changed
 - Needs [raven_lib](../../[core]/raven_lib/README.md) 1.1.0
-- Copy the new config files together with the code: `config.database.lua` and the new `functions/*.lua`
+- Copy the new config files together with the code: `config.database.lua` and the new `functions/*.lua`, and add the texts `wrecked`, `occupied` and `moving` to your `config.locale.lua`
 - Messages from the server travel as a number and the client reads the text from its own `config.locale.lua`, so far fewer bytes are sent. Texts you wrote yourself in a hook still arrive as they are
 
 ## [1.8.0] - 2026-12-20

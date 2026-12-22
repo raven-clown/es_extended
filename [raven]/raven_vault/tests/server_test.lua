@@ -325,3 +325,31 @@ test("a_change_made_by_a_script_updates_the_count_on_an_open_personal_vault", fu
     eq(world.api.addItem("player:char:one", "items", "bread", 5), true)
     eq(last("raven_vault:update")[5], "5 / 500")
 end)
+
+test("pressing_twice_takes_the_cost_once", function()
+    load(function() Config.Vaults.personal.cost = { item = "bread", count = 1 } end)
+    source = 1
+    world.handlers["raven_vault:open"]("personal", 1)
+    world.time = world.time + 60
+    world.handlers["raven_vault:open"]("personal", 1)
+    eq(world.players[1].items.bread, 4)
+    fire(1, "raven_vault:close")
+    fire(1, "raven_vault:open", "personal", 1)
+    eq(world.players[1].items.bread, 3, "a new visit is paid again")
+end)
+
+test("a_press_while_the_hook_waits_does_nothing_and_walking_off_costs_nothing", function()
+    load(function() Config.Vaults.personal.cost = { item = "bread", count = 1 } end)
+    local asked = 0
+    Config.Hooks.CanOpen = function()
+        asked = asked + 1
+        if asked == 1 then
+            world.handlers["raven_vault:open"]("personal", 1)
+            world.coords[1] = vector3(0.0, 0.0, 0.0)
+        end
+        return true
+    end
+    fire(1, "raven_vault:open", "personal", 1)
+    eq({ asked, world.players[1].items.bread, last("raven_vault:opened") }, { 1, 5, nil })
+    eq(notices(), { Config.Locale.too_far })
+end)

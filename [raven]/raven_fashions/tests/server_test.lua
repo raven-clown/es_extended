@@ -9,7 +9,7 @@ local function setup(before)
     load_module("raven_fashions/shared/rules.lua")
     load_module("raven_fashions/config/config.locale.lua")
     load_module("raven_lib/shared/domain/notice.lua")
-    load_module("raven_lib/shared/domain/hooks.lua")
+    load_module("raven_lib/adapters/hooks.lua")
     load_module("raven_fashions/config/config.events.lua")
     load_module("raven_fashions/config/functions/config.functions.server.lua")
 

@@ -7,7 +7,7 @@ All notable changes to raven_inventory. Versions follow [semantic versioning](ht
 ### Added
 - Hooks before and after use, drop and give, before every move, when the player gets overweight and when they no longer are. The server has `OnSearchStarted`, `OnSearchEnded` and `WillSearchMove`
 - `Config.Hooks.Notify`, `Progress` and `ProgressStop`: every message and the robbery bar go through `config.functions.client.lua`, so other scripts go in one place
-- Double click on an item uses it, or moves it when a vault, trunk or search is open (`Config.DoubleClick`)
+- Double click on an item uses it, or moves it when a vault, trunk or search is open. It is on, set `Config.DoubleClick` to `{ use = false, move = false }` to keep the old way
 - `Config.SearchBox`, `Config.ActionCooldown`, `Config.Sounds`, `Config.Animations` and `Config.UseWhileDead`. Sounds and animations are off until you turn them on
 - `Config.ItemDescription`, `Config.Rarity` and `Config.CustomItems` (entries of your own that are not server items)
 - `adminGroup` in `config.search.lua`, and `Config.LogName`

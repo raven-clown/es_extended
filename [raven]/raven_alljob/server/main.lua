@@ -408,6 +408,9 @@ Config.FrameworkAnswer("raven_alljob:start", function(src, cb, id, index)
     if players[src] ~= s or s.job ~= id then
         return cb(refusal("failed"))
     end
+    if not Logic.ready(s.cool[id], index, GetGameTimer()) then
+        return cb(refusal("growing"))
+    end
     seq = seq + 1
     local duration = durationOf(job, level)
     local p, why = Logic.begin(pending, src, { token = seq, job = id, point = index, duration = duration }, GetGameTimer(), LATE)
@@ -479,6 +482,17 @@ Config.FrameworkAnswer("raven_alljob:finish", function(src, cb, token)
     for i = 1, #extra do
         list[#list + 1] = extra[i]
     end
+
+    --@ The spot is used before anything that can wait
+    local cool = s.cool[p.job]
+    local was = cool[p.point]
+    local readyAt = Logic.use(cool, p.point, now, job.respawn or Config.Respawn)
+    local function undo()
+        if cool[p.point] == readyAt then
+            cool[p.point] = was
+        end
+    end
+
     local changed = RavenHooks.ask("GatherItems", nil, src, p.job, list, level)
     if type(changed) == "table" then
         list = {}
@@ -490,18 +504,10 @@ Config.FrameworkAnswer("raven_alljob:finish", function(src, cb, token)
             end
         end
         if #list == 0 then
+            undo()
             return cb(refusal("failed"))
         end
         amount = list[1].count
-    end
-
-    local cool = s.cool[p.job]
-    local was = cool[p.point]
-    local readyAt = Logic.use(cool, p.point, now, job.respawn or Config.Respawn)
-    local function undo()
-        if cool[p.point] == readyAt then
-            cool[p.point] = was
-        end
     end
 
     local status, usage = trunkStatus(src, player, s, job, vip, level)

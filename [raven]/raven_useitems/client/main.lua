@@ -277,13 +277,13 @@ local function start(name)
     return true
 end
 
-RegisterNetEvent("raven_useitems:refused", function(token, reason)
+RegisterNetEvent("raven_useitems:refused", function(token, ...)
     local use = current
     if not use or use.token ~= token then
         return
     end
     stop(use)
-    Config.Hooks.Notify(notice.read(reason))
+    Config.Hooks.Notify(notice.read(...))
 end)
 
 RegisterNetEvent("raven_useitems:done", function(token)

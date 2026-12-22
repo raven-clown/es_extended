@@ -8,7 +8,7 @@ All notable changes to raven_expire. Versions follow [semantic versioning](https
 - `Config.Hooks.Notify` moved from the server to `config/functions/config.functions.client.lua` and gets `(text, kind, code)`. If you changed it, move your change there
 - Needs [raven_lib](../../[core]/raven_lib/README.md) 1.1.0, start it before raven_expire
 - Every framework call moved into `config/functions/config.framework.*.lua`, every event name into `config.events.lua` and every query into `config.database.lua`
-- Copy the new config files together with the code: `config.database.lua`, `config.events.lua`, `functions/config.framework.*.lua` and `functions/config.functions.client.lua`
+- Copy the new config files together with the code: `config.database.lua`, `config.events.lua`, `functions/config.framework.*.lua` and `functions/config.functions.client.lua`, and add the text `received_items` to your `config.locale.lua`
 - Messages from the server travel as a number and the client reads the text from its own `config.locale.lua`, so far fewer bytes are sent. Texts you wrote yourself in a hook still arrive as they are
 
 ### Added

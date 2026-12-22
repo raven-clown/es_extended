@@ -39,7 +39,7 @@ function Bans.get(id)
 end
 
 local function log(event, title, message, target, fields)
-    Config.FrameworkLog({ event = event, title = title, message = message, target = target, fields = fields })
+    Config.FrameworkLog({ event = event, title = title, message = message, target = target, fields = fields }, "system")
 end
 
 local function dropHolders(id, add, except)
@@ -233,12 +233,12 @@ function Bans.create(license, reason, seconds, by)
     local sql, params = Sql.banIds(id, values)
     AdminStore.update(sql, params)
     local ban = Bans.get(id)
-    if ban then
-        RavenHooks.run("OnBan", ban)
-    end
     local src = AdminPlayers.src(license)
     if src and ban then
         DropPlayer(tostring(src), Bans.message(ban))
+    end
+    if ban then
+        RavenHooks.run("OnBan", ban)
     end
     local hwid = 0
     for _, v in ipairs(values) do

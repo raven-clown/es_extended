@@ -9,7 +9,7 @@ All notable changes to raven_lib. Versions follow [semantic versioning](https://
 - Points: `showText` and `hideText` also get the point
 - `shared/domain/notice.lua`: a message from the server travels as one number and the client looks the text up in the same locale file
 - `shared/domain/row.lua`: a table from the server travels without its field names
-- `shared/domain/hooks.lua`: runs the functions in `Config.Hooks`. A mistake in one is printed with its name, and a `Will` or `Can` hook that fails stops the action
+- `adapters/hooks.lua`: runs the functions in `Config.Hooks`. A mistake in one is printed with its name, a `Will` or `Can` hook that fails stops the action, and a hook that runs afterwards gets its own thread, so waiting in it holds nothing up
 - Points: a point can have a `ped` with an animation or scenario and a `title`, a text floating over it
 - Points: `RavenPoints.spawned(kind, entity, p)` and `removed` run for every prop and ped, and `RavenPoints.whileDead` lets a dead player use the points
 

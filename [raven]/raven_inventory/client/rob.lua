@@ -110,9 +110,9 @@ RegisterNetEvent("raven_inventory:robProgress", function(target, duration)
     end)
 end)
 
-RegisterNetEvent("raven_inventory:robStopped", function(reason)
+RegisterNetEvent("raven_inventory:robStopped", function(reason, kind)
     stopRobbing(false)
-    Inv.NotifyReason(reason)
+    Inv.NotifyReason(reason, kind)
 end)
 
 local function keepHandsUp()

@@ -59,17 +59,18 @@ function GarageRules.percent(value, base)
     return math.max(0, math.min(100, math.floor((tonumber(value) or base) / base * 100)))
 end
 
---@ Lifts a vehicle that leaves a pound to at least this many percent. A vehicle in a better state stays as it is
+--@ Lifts a vehicle that leaves a pound to at least this many percent. A vehicle in a better state stays as it is,
+--@ and so does a value that was never saved: that vehicle is new
 ---@param condition table|nil { engine = 0-100, body = 0-100, fuel = 0-100 }
 function GarageRules.atLeast(props, condition)
     if type(condition) ~= "table" then
         return
     end
     for field, key in pairs({ engineHealth = "engine", bodyHealth = "body", fuelLevel = "fuel" }) do
-        local percent = tonumber(condition[key])
-        if percent then
+        local percent, now = tonumber(condition[key]), tonumber(props[field])
+        if percent and now then
             local want = math.max(0, math.min(100, percent)) * (key == "fuel" and 1.0 or 10.0)
-            props[field] = math.max(tonumber(props[field]) or want, want)
+            props[field] = math.max(now, want)
         end
     end
 end

@@ -174,7 +174,8 @@ Runs the functions in `Config.Hooks`, so a mistake in one never stops the resour
 | Function | Use |
 | --- | --- |
 | `RavenHooks.allow(name, ...)` | `Will` and `Can` hooks. Returns `true`, or `false` and the reason. A hook that fails stops the action, a missing one allows it |
-| `RavenHooks.run(name, ...)` | Hooks that run after something happened |
+| `RavenHooks.run(name, ...)` | Hooks that run after something happened. They start at once in a thread of their own, so a hook that waits holds nothing up |
+| `RavenHooks.blocks(name, ...)` | Hooks that answer `true` to hold something back. A hook that fails counts as `true`, a missing one as `false` |
 | `RavenHooks.ask(name, fallback, ...)` | Hooks that answer with a value. `fallback` is used when the hook is missing, fails or returns nil |
 
 ## Store view (client)

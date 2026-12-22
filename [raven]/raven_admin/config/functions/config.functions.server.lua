@@ -49,6 +49,7 @@ end
 Config.Hooks.OnDuty = function(license, on)
 end
 
---@ Runs when everyone is saved and kicked for a restart, right before the server stops. It waits until this returns
+--@ Runs when everyone is saved and kicked for a restart, right before the server stops. It waits until this returns,
+--@ 30 seconds at most
 Config.Hooks.OnRestart = function()
 end

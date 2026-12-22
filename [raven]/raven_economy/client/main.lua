@@ -5,8 +5,8 @@ local job = nil
 local open = nil
 local pending = false
 
-RavenPoints.showText = Config.Hooks.ShowText
-RavenPoints.hideText = Config.Hooks.HideText
+RavenPoints.showText = Config.Hooks.ShowText or RavenPoints.showText
+RavenPoints.hideText = Config.Hooks.HideText or RavenPoints.hideText
 RavenPoints.entered = Config.Hooks.EnteredPoint
 RavenPoints.exited = Config.Hooks.ExitedPoint
 

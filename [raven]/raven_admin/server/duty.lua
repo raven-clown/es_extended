@@ -53,8 +53,8 @@ function Duty.stop(license, src)
         s.stopped = os.time()
         return true
     end
-    RavenHooks.run("OnDuty", license, false)
     Store.update("UPDATE `raven_admin_duty` SET `ended_at` = ? WHERE `id` = ?", { os.time(), s.id })
+    RavenHooks.run("OnDuty", license, false)
     return true
 end
 

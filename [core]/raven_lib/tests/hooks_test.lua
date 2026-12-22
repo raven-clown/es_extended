@@ -1,4 +1,4 @@
-load_module("raven_lib/shared/domain/hooks.lua")
+load_module("raven_lib/adapters/hooks.lua")
 
 local function with(hooks)
     Config = { Hooks = hooks }
@@ -39,4 +39,26 @@ test("ask_uses_the_fallback_for_missing_failing_and_nil", function()
     eq(RavenHooks.ask("C", 5), 5)
     eq(RavenHooks.ask("X", 5), 5)
     eq(RavenHooks.ask("D", true), false)
+end)
+
+test("a_hook_that_guards_something_holds_it_back_when_it_fails", function()
+    with({ A = function() return true end, B = function() end, C = function() error("boom") end })
+    eq({ RavenHooks.blocks("A"), RavenHooks.blocks("B"), RavenHooks.blocks("C"), RavenHooks.blocks("X") }, { true, false, true, false })
+end)
+
+test("a_hook_that_runs_afterwards_gets_its_own_thread_in_the_game", function()
+    local before, threads = Citizen, 0
+    Citizen = { CreateThreadNow = function(fn) threads = threads + 1 coroutine.wrap(fn)() end }
+    load_module("raven_lib/adapters/hooks.lua")
+    Citizen = before
+    local reached
+    with({ A = function(a, b, c)
+        reached = { a, b, c }
+        coroutine.yield()
+        reached = "never"
+    end })
+    RavenHooks.run("A", 1, nil, 3)
+    RavenHooks.run("Missing")
+    eq({ threads, reached[1], reached[2], reached[3] }, { 1, 1, nil, 3 })
+    load_module("raven_lib/adapters/hooks.lua")
 end)

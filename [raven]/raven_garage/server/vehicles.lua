@@ -617,7 +617,7 @@ exports("newPlate", function(letters)
         if not ok or type(plate) ~= "string" then
             return nil
         end
-        if not Vehicles.cached(plate) then
+        if not Vehicles.cached(plate) and not Config.DatabasePlateTaken(plate) then
             return plate
         end
     end

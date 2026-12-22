@@ -7,7 +7,7 @@ local function setup(before)
     load_module("raven_expire/config/config.locale.lua")
     load_module("raven_expire/config/config.events.lua")
     load_module("raven_lib/shared/domain/notice.lua")
-    load_module("raven_lib/shared/domain/hooks.lua")
+    load_module("raven_lib/adapters/hooks.lua")
     Config.Items = { card_vip = { mode = "pass", vault = true }, card_x2 = { mode = "pass" } }
     Config.Weapons = { WEAPON_BOTTLE_LV1 = {}, WEAPON_POOLCUE_LV1 = {} }
     Config.Hooks = Config.Hooks or {}

@@ -6,6 +6,7 @@ local GAP <const> = tonumber(Config.Gap) or 500
 
 local sessions = {}
 local recent = {}
+local waiting = {}
 
 local function refuse(src, token, reason)
     TriggerClientEvent("raven_useitems:refused", src, token, Config.FrameworkMessage(reason, "error"))
@@ -37,7 +38,7 @@ local function finish(src, token)
     if not s then
         return refuse(src, token, why == "none" and "failed" or why)
     end
-    if RavenHooks.ask("ItemGuarded", false, src) then
+    if RavenHooks.blocks("ItemGuarded", src) then
         return refuse(src, token, "guarded")
     end
     local def = Config.Items[s.name]
@@ -71,7 +72,7 @@ RegisterNetEvent("raven_useitems:begin", function(name, token, target)
     if not token then
         return
     end
-    if RavenHooks.ask("ItemGuarded", false, src) then
+    if RavenHooks.blocks("ItemGuarded", src) then
         return refuse(src, token, "guarded")
     end
     if not def then
@@ -91,12 +92,15 @@ RegisterNetEvent("raven_useitems:begin", function(name, token, target)
     if reason then
         return refuse(src, token, reason)
     end
+    waiting[src] = token
     local may, refusal = RavenHooks.allow("WillUse", src, name, def, ctx.target or ctx.revive)
+    --@ The hook may have waited: cancelled, replaced by another use, or the player left
+    if waiting[src] ~= token then
+        return
+    end
+    waiting[src] = nil
     if not may then
         return refuse(src, token, refusal or "failed")
-    end
-    if not GetPlayerName(src) then
-        return
     end
     local s, why = Session.open(sessions, src, name, def, token, GetGameTimer(), { target = ctx.target or ctx.revive, from = ctx.coords }, LATE)
     if not s then
@@ -116,9 +120,13 @@ RegisterNetEvent("raven_useitems:finish", function(token)
 end)
 
 RegisterNetEvent("raven_useitems:cancel", function(token)
+    local src = source
     token = math.tointeger(token)
     if token then
-        Session.cancel(sessions, source, token)
+        if waiting[src] == token then
+            waiting[src] = nil
+        end
+        Session.cancel(sessions, src, token)
     end
 end)
 
@@ -126,6 +134,7 @@ AddEventHandler("playerDropped", function()
     local src = source
     sessions[src] = nil
     recent[src] = nil
+    waiting[src] = nil
 end)
 
 CreateThread(function()
@@ -149,6 +158,12 @@ end)
 exports("cancel", function(playerId)
     playerId = tonumber(playerId)
     local s = playerId and sessions[playerId]
+    if not s and playerId and waiting[playerId] then
+        local token = waiting[playerId]
+        waiting[playerId] = nil
+        refuse(playerId, token, "cancelled")
+        return true
+    end
     if not s then
         return false
     end

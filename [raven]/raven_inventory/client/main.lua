@@ -68,9 +68,9 @@ RegisterNetEvent("raven_inventory:notify", function(...)
 end)
 
 --@ A reason the server sent with another event
-function Inv.NotifyReason(reason)
+function Inv.NotifyReason(reason, kind)
     if reason then
-        Inv.Notify(notice.read(reason))
+        Inv.Notify(notice.read(reason, kind))
     end
 end
 
@@ -747,12 +747,12 @@ RegisterNetEvent("raven_inventory:searchUpdate", function(snapshot)
     end
 end)
 
-RegisterNetEvent("raven_inventory:searchClosed", function(reason)
+RegisterNetEvent("raven_inventory:searchClosed", function(reason, kind)
     if Inv.kind == "search" and Inv.open then
         Inv.Close()
     end
 
-    Inv.NotifyReason(reason)
+    Inv.NotifyReason(reason, kind)
 end)
 
 if Config.Search.enabled and Config.Search.command and Config.Search.command ~= "" then

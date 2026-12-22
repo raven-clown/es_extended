@@ -223,7 +223,7 @@ local function accept(o, targetPlayer)
         notify(ownerPlayer.source, "no_money", "error", money(o.fee))
         return nil
     end
-    if o.fee > 0 and RavenHooks.ask("ItemGuarded", false, ownerPlayer.source) then
+    if o.fee > 0 and RavenHooks.blocks("ItemGuarded", ownerPlayer.source) then
         notify(ownerPlayer.source, "guarded")
         return false
     end
@@ -285,7 +285,7 @@ RegisterNetEvent("raven_garage:rentAnswer", function(id, yes)
     if busy[o.plate] then
         return notify(playerId, "rent_offer_void")
     end
-    if RavenHooks.ask("ItemGuarded", false, playerId) then
+    if RavenHooks.blocks("ItemGuarded", playerId) then
         notify(o.ownerSrc, "rent_offer_void")
         return notify(playerId, "guarded")
     end

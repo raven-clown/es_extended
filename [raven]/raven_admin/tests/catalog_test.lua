@@ -38,3 +38,13 @@ test("the_core_item_refresh_rebuilds_the_catalog", function()
     eq(AdminCore.catalog().sets.items.fish, true)
     eq(AdminCore.catalog().version ~= before, true, "the panel gets the new list")
 end)
+
+test("a_label_that_only_changed_its_case_counts_as_new", function()
+    local before = AdminCore.catalog().version
+    live = { bread = { label = "LOAF" }, fish = { label = "Fish" } }
+    handlers.items()
+    local after = AdminCore.catalog().version
+    eq(after ~= before, true)
+    handlers.items()
+    eq(AdminCore.catalog().version, after, "the same lists keep their number")
+end)

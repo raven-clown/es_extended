@@ -9,7 +9,7 @@ end
 --@ Last check before a trade runs, after distance, job and limits. Return false and a locale key or text to refuse
 --@ shop and offer are the checked config entries, times is how many times the offer runs
 Config.Hooks.CanTrade = function(playerId, shop, offer, times)
-    if Player(playerId).state.isDead == true then
+    if not Config.UseWhileDead and Player(playerId).state.isDead == true then
         return false, "dead"
     end
     return true

@@ -21,6 +21,8 @@ All notable changes to raven_admin. Versions follow [semantic versioning](https:
 - `Locale.Warned` holds `%s` where the words of the staff member go. An old text without it gets them at the end
 - The client builds roles, permissions, limits and reasons from its own config, and keeps the item, weapon, account and job lists between openings. The server sends them again only when they changed
 - Messages from the server travel as a number and the client reads the text from its own `config.locale.lua`, so far fewer bytes are sent. Texts you wrote yourself in a hook still arrive as they are
+- Notifications now have a type: warnings and refused reports are `error`, received items and a sent report are `success`. They were all `info`
+- Without raven_logs, skipped bans of staff and caught ban evasions are printed to the server console too
 
 ### Fixed
 - On a database where `users` or `owned_vehicles` has another collation than the tables of raven_admin (MariaDB 11.5 and newer by default), taking a role away left the group on the characters and the search by plate found nothing

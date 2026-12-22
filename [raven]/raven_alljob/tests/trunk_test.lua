@@ -1,5 +1,5 @@
 Config = { Trunk = { enabled = true, radius = 40.0, candidates = 4 }, Slack = 1.5, Hooks = {}, VehicleRules = {} }
-load_module("raven_lib/shared/domain/hooks.lua")
+load_module("raven_lib/adapters/hooks.lua")
 local Logic = load_module("raven_alljob/shared/logic.lua")
 json = { decode = function() return {} end, encode = function() return "{}" end }
 GetResourceKvpString = function() return nil end

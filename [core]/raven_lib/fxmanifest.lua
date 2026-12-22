@@ -12,7 +12,7 @@ dependencies {
 }
 
 files {
-    "shared/domain/hooks.lua",
+    "adapters/hooks.lua",
     "shared/domain/notice.lua",
     "shared/domain/row.lua",
     "shared/domain/points.lua",

@@ -62,6 +62,15 @@ A.ban = { perm = "ban", run = function(ctx, p)
     if not go then
         return fail(type(no) == "string" and no or "denied")
     end
+    --@ The hook may have waited: the role, the rank of the player or where they are can be different by now
+    ctx.role = Staff.roleOf(ctx.src)
+    if not ctx.role or not Staff.can(ctx.role, "ban") or (not seconds and not Staff.can(ctx.role, "ban.permanent")) then
+        return fail("denied")
+    end
+    license, src, err = Core.reach(ctx, p.license)
+    if not license then
+        return fail(err)
+    end
     local target = src or license
     local id, count, hwid = Bans.create(license, reason, seconds, ctx)
     if not id then
@@ -103,7 +112,7 @@ A.unban = { perm = "unban", run = function(ctx, p)
     if (Bans.revoke(id, ctx, reason) or 0) < 1 then
         return fail("missing")
     end
-    RavenHooks.run("OnUnban", ban, ctx.name, reason)
     Core.log(ctx, "unban", "Unban", reason, license, { { name = "Ban", value = "#" .. id, inline = true }, { name = "Was", value = tostring(ban.reason):sub(1, 1000) } })
+    RavenHooks.run("OnUnban", ban, ctx.name, reason)
     return { ok = true }
 end }

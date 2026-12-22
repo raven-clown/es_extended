@@ -181,6 +181,14 @@ local function begin(playerId, player, s)
         notify(playerId, "unavailable")
         return false
     end
+    --@ The hook or the database may have taken a while
+    if sessions[playerId] then
+        return false
+    end
+    if Config.OneUser and users[s.plate] and users[s.plate] ~= playerId then
+        notify(playerId, "busy")
+        return false
+    end
 
     sessions[playerId] = s
     users[s.plate] = playerId

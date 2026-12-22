@@ -106,14 +106,11 @@ local function play(def, entity)
     end
 end
 
-local function effects(entity, locked, own)
-    if #(GetEntityCoords(entity) - GetEntityCoords(PlayerPedId())) > FX_RANGE then
-        return
-    end
-    RavenHooks.run("OnEffects", entity, locked, own)
-    if Fx.OwnerOnly and not own then
-        return
-    end
+local function inRange(entity)
+    return DoesEntityExist(entity) and #(GetEntityCoords(entity) - GetEntityCoords(PlayerPedId())) <= FX_RANGE
+end
+
+local function effects(entity, locked)
     local sound = Fx.Sound == true and {
         lock = { name = "Remote_Control_Close", set = "PI_Menu_Sounds" },
         unlock = { name = "Remote_Control_Open", set = "PI_Menu_Sounds" },
@@ -176,14 +173,22 @@ AddStateBagChangeHandler(BAG, nil, function(bagName, _, value)
     if changed then
         --@ The state bag and the answer to the press arrive in either order
         CreateThread(function()
-            if Fx.OwnerOnly and not mine[entity] then
+            local locked = value.l == true
+            if not Fx.OwnerOnly and inRange(entity) then
+                effects(entity, locked)
+            end
+            if not mine[entity] then
                 Wait(250)
             end
             local own = mine[entity] and GetGameTimer() - mine[entity] < 3000 or false
             mine[entity] = nil
-            if DoesEntityExist(entity) then
-                effects(entity, value.l == true, own)
+            if not inRange(entity) then
+                return
             end
+            if Fx.OwnerOnly and own then
+                effects(entity, locked)
+            end
+            RavenHooks.run("OnEffects", entity, locked, own)
         end)
     end
 end)

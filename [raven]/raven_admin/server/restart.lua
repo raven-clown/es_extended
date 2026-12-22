@@ -67,7 +67,15 @@ local function shutdown()
     while GetGameTimer() < deadline and loaded() > 0 do
         Wait(500)
     end
-    RavenHooks.run("OnRestart")
+    local finished = false
+    CreateThread(function()
+        RavenHooks.ask("OnRestart")
+        finished = true
+    end)
+    deadline = GetGameTimer() + 30000
+    while GetGameTimer() < deadline and not finished do
+        Wait(100)
+    end
     Wait(1000)
     ExecuteCommand("quit \"raven_admin restart\"")
 end

@@ -57,13 +57,28 @@ local function answer(sql)
     return {}
 end
 
+local function flat(v)
+    if type(v) ~= "table" then
+        return tostring(v)
+    end
+    local keys, out = {}, {}
+    for k in pairs(v) do
+        keys[#keys + 1] = k
+    end
+    table.sort(keys, function(a, b) return tostring(a) < tostring(b) end)
+    for i, k in ipairs(keys) do
+        out[i] = tostring(k) .. "=" .. flat(v[k])
+    end
+    return "{" .. table.concat(out, ",") .. "}"
+end
+
 local function load()
     world = {
         time = 100000, handlers = {}, sent = {}, logs = {}, rows = {}, sql = {}, commands = {}, dropped = {}, bags = {},
         players = { [1] = xplayer(1), [2] = xplayer(2) }, started = {}, calls = {},
     }
     Config, Locale = nil, nil
-    json = { encode = function(v) return v end, decode = function(v) return world.saved and world.saved[v] or {} end }
+    json = { encode = flat, decode = function(v) return world.saved and world.saved[v] or {} end }
     os.time = function() return 1700000000 end
     joaat = function(name) return type(name) == "string" and #name or 77 end
     vector3 = function(x, y, z) return { x = x, y = y, z = z } end
@@ -263,13 +278,63 @@ end)
 test("a_ban_runs_its_hooks_and_a_refusal_writes_nothing", function()
     load()
     world.rows = { { "FROM `raven_admin_bans` WHERE `id`", { { id = 9, license = license(2), reason = "cheating" } } } }
-    local banned
-    Config.Hooks.OnBan = function(ban) banned = ban.id end
+    local banned, gone
+    Config.Hooks.OnBan = function(ban) banned, gone = ban.id, #world.dropped end
     Config.Hooks.WillBan = function(_, _, _, seconds) return seconds ~= nil end
     eq(ask("ban", { license = license(2), reason = "cheating" }).ok, false)
     eq({ banned, #world.dropped }, { nil, 0 })
     eq(ask("ban", { license = license(2), reason = "cheating", hours = 2 }).ok, true)
-    eq({ banned, #world.dropped }, { 9, 1 })
+    eq({ banned, gone, #world.dropped }, { 9, 1, 1 }, "the player is out before the hook runs")
+end)
+
+test("a_ban_needs_the_role_again_after_the_hook", function()
+    load()
+    world.rows = { { "FROM `raven_admin_bans` WHERE `id`", { { id = 9, license = license(2), reason = "cheating" } } } }
+    Config.Hooks.WillBan = function()
+        IsPlayerAceAllowed = function() return false end
+        return true
+    end
+    eq(ask("ban", { license = license(2), reason = "cheating", hours = 2 }), { ok = false, error = "denied" })
+    eq(#world.dropped, 0)
+end)
+
+test("a_second_report_while_the_hook_waits_is_refused", function()
+    load()
+    world.rows = { { "COUNT(*) AS `n`", { { n = 0 } } } }
+    local asked = 0
+    Config.Hooks.WillReport = function()
+        asked = asked + 1
+        if asked == 1 then
+            world.commands.report(2, {}, "report the second one")
+        end
+        return true
+    end
+    world.commands.report(2, {}, "report someone is stuck here")
+    eq(asked, 1)
+    eq(said(table.unpack(world.sent[1], 3))[1], "ReportCooldown")
+    eq(said(table.unpack(world.sent[2], 3))[1], "ReportSent")
+end)
+
+test("a_report_the_hook_refused_does_not_start_the_wait", function()
+    load()
+    world.rows = { { "COUNT(*) AS `n`", { { n = 0 } } } }
+    Config.Hooks.WillReport = function() return false, "ReportShort" end
+    world.commands.report(2, {}, "report someone is stuck here")
+    Config.Hooks.WillReport = nil
+    world.commands.report(2, {}, "report someone is stuck here")
+    eq(said(table.unpack(world.sent[1], 3))[1], "ReportShort")
+    eq(said(table.unpack(world.sent[2], 3))[1], "ReportSent")
+end)
+
+test("the_end_of_a_shift_is_saved_before_the_hook", function()
+    load()
+    AdminDuty.start(license(1), "Player1", 1)
+    local saved
+    Config.Hooks.OnDuty = function()
+        saved = world.sql[#world.sql][1]:find("SET `ended_at`", 1, true) ~= nil
+    end
+    eq(AdminDuty.stop(license(1), 1), true)
+    eq(saved, true)
 end)
 
 test("a_warning_carries_the_words_of_the_staff_member", function()

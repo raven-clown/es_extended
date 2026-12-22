@@ -5,6 +5,12 @@ RavenHooks = {}
 
 local Hooks = RavenHooks
 
+--@ In the game a hook that runs afterwards gets a thread of its own: it starts at once, and a Wait or a database call
+--@ in it holds nothing up
+local detach = Citizen and Citizen.CreateThreadNow or function(fn)
+    fn()
+end
+
 local function failed(name, err)
     print(("^1Config.Hooks.%s: %s^7"):format(name, tostring(err)))
 end
@@ -39,10 +45,28 @@ function Hooks.run(name, ...)
     if not fn then
         return
     end
-    local ok, err = pcall(fn, ...)
-    if not ok then
-        failed(name, err)
+    local args = table.pack(...)
+    detach(function()
+        local ok, err = pcall(fn, table.unpack(args, 1, args.n))
+        if not ok then
+            failed(name, err)
+        end
+    end)
+end
+
+--@ For hooks that answer true to hold something back. A hook that fails holds it back too
+---@return boolean
+function Hooks.blocks(name, ...)
+    local fn = find(name)
+    if not fn then
+        return false
     end
+    local ok, answer = pcall(fn, ...)
+    if not ok then
+        failed(name, answer)
+        return true
+    end
+    return answer == true
 end
 
 --@ For hooks that answer with a value. fallback is used when the hook is missing, fails or returns nil

@@ -126,7 +126,8 @@ end)
 test("a_vehicle_leaves_a_pound_in_at_least_the_set_condition", function()
     local props = { engineHealth = 120.0, bodyHealth = 900.0 }
     Rules.atLeast(props, { engine = 50, body = 50, fuel = 30 })
-    eq(props, { engineHealth = 500.0, bodyHealth = 900.0, fuelLevel = 30.0 })
+    eq(props, { engineHealth = 500.0, bodyHealth = 900.0 }, "a value that was never saved is a full one")
+    props.fuelLevel = 4.0
     Rules.atLeast(props, { fuel = 400, engine = "x" })
     eq(props, { engineHealth = 500.0, bodyHealth = 900.0, fuelLevel = 100.0 })
     Rules.atLeast(props, nil)

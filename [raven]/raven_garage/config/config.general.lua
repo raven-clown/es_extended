@@ -181,7 +181,9 @@ Config.Watch = {
     Cooldown = 600, --@ seconds before the same plate and reason is written again. Default | 600 @number
 }
 
---@ The table that holds the vehicles. It is created when it is missing and gets the columns raven_garage needs
+--@ The table that holds the vehicles. It is created when it is missing and gets the columns raven_garage needs.
+--@ raven_core and raven_admin read owned_vehicles too, so another name here needs the same change in their queries:
+--@ raven_core/server/modules/plates.lua, raven_core/server/classes/vehicle.lua and raven_admin/config/config.database.lua
 Config.VehicleTable = "owned_vehicles"
 
 --@ How the messages look. default is for all of them; a key of config.locale.lua sets one message on its own, false hides it.

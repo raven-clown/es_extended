@@ -118,13 +118,13 @@ local function log(title, message)
     end
 end
 
-local function open(playerId, key, locIndex, opts)
-    opts = opts or {}
+local function begin(playerId, key, locIndex, opts)
     local v, player = vaults[key], Config.FrameworkPlayer(playerId)
     if not v or not player then
         return false
     end
 
+    local before = sessions[playerId]
     close(playerId)
 
     local s = { key = key, admin = opts.admin == true, remote = opts.remote == true }
@@ -137,13 +137,17 @@ local function open(playerId, key, locIndex, opts)
         s.coords, s.radius = loc.coords, loc.radius or 1.5
     end
 
-    local err = accessError(playerId, player, v, s)
-    if err then
+    local function refused()
+        local err = accessError(playerId, player, v, s)
         if err == "need_item" then
             notify(playerId, err, v.items[1])
-        else
+        elseif err then
             notify(playerId, err)
         end
+        return err ~= nil
+    end
+
+    if refused() then
         return false
     end
 
@@ -160,8 +164,14 @@ local function open(playerId, key, locIndex, opts)
         notify(playerId, "unavailable")
         return false
     end
+    --@ The hook or the database may have taken a while, and the player may have walked off
+    if refused() then
+        return false
+    end
 
-    local cost = not s.admin and v.cfg.cost
+    --@ Opening the vault that is still open again is paid already
+    local paid = before ~= nil and not before.admin and before.id == s.id
+    local cost = not s.admin and not paid and v.cfg.cost
     if cost then
         local count = cost.count or 1
         if player.count(cost.item) < count or not player.removeItem(cost.item, count) then
@@ -176,6 +186,23 @@ local function open(playerId, key, locIndex, opts)
     TriggerClientEvent("raven_vault:opened", playerId, s.id, key, store:compact(s.id), store:capacityText(s.id, v.rules), s.admin or nil, s.title)
     RavenHooks.run("OnOpened", playerId, key, s.id)
     return true
+end
+
+local opening = {}
+
+--@ One at a time for each player, a second press while the first still waits does nothing
+local function open(playerId, key, locIndex, opts)
+    if opening[playerId] then
+        return false
+    end
+    opening[playerId] = true
+    local ok, result = pcall(begin, playerId, key, locIndex, opts or {})
+    opening[playerId] = nil
+    if not ok then
+        print(("^1[raven_vault] open %s failed: %s^7"):format(tostring(key), tostring(result)))
+        return false
+    end
+    return result
 end
 
 RegisterNetEvent("raven_vault:open", function(key, locIndex)

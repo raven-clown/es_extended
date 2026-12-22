@@ -4,6 +4,7 @@ local Staff, Players, Bans, Store = AdminStaff, AdminPlayers, AdminBans, AdminSt
 local fail, online = Core.fail, Core.online
 
 local catalog = { at = -math.huge }
+local listed, version = nil, os.time()
 
 AddEventHandler(Config.EventRoute.itemsRefreshed, function()
     catalog.at = -math.huge
@@ -57,13 +58,17 @@ function Core.catalog()
     for _, a in ipairs(accounts) do
         accountLabels[a.name] = a.label
     end
+    local encoded = json.encode({ items, weapons, accounts, jobs })
+    if encoded ~= listed then
+        listed, version = encoded, version + 1
+    end
     catalog = {
         at = now,
         items = items, weapons = weapons, accounts = accounts, jobs = jobs,
         sets = { items = itemSet, weapons = weaponSet, accounts = accountSet },
         labels = { items = itemLabels, accounts = accountLabels },
         --@ The panel keeps the lists, they are only sent again when this number changed
-        version = joaat(json.encode({ items, weapons, accounts, jobs })),
+        version = version,
     }
     return catalog
 end

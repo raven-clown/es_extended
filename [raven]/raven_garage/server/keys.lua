@@ -120,7 +120,7 @@ CreateThread(function()
 end)
 
 local function give(playerId, player, row, value)
-    if RavenHooks.ask("ItemGuarded", false, playerId) then
+    if RavenHooks.blocks("ItemGuarded", playerId) then
         return notify(playerId, "guarded")
     end
     local cfg = Config.Transfer

@@ -6,10 +6,10 @@ All notable changes to raven_garage. Versions follow [semantic versioning](https
 
 ### Changed
 - The `Config.Hooks.Price` hook gets the player table of `config.framework.server.lua` instead of xPlayer. If you changed that hook: `xPlayer.getInventoryItem("card").count` is now `player.count("card")`
-- Every framework call moved into `config/functions/config.framework.*.lua`, every event name into `config.events.lua` and every query into `config.database.lua`. The table `owned_vehicles` is created when it is missing, and `Config.VehicleTable` can name another one
+- Every framework call moved into `config/functions/config.framework.*.lua`, every event name into `config.events.lua` and every query into `config.database.lua`. The table `owned_vehicles` is created when it is missing, and `Config.VehicleTable` can name another one (raven_core and raven_admin read `owned_vehicles` in their own queries, change those too)
 - Needs [raven_lib](../../[core]/raven_lib/README.md) 1.1.0
 - Copy the new config files together with the code: `config.database.lua`, `config.events.lua`, `functions/config.framework.client.lua` and `functions/config.framework.server.lua`, and take the new `functions/config.functions.*.lua` too, `ShowText`, `HideText` and `Notify` are written out in it now
-- Messages from the server travel as a number and the client reads the text from its own `config.locale.lua`, so far fewer bytes are sent. Texts you wrote yourself in a hook still arrive as they are. Garage labels and prices are no longer sent either
+- Messages from the server travel as a number and the client reads the text from its own `config.locale.lua`, so far fewer bytes are sent. Texts you wrote yourself in a hook still arrive as they are. Garage labels and the rent terms are no longer sent either, the prices still are because a hook can change them for each player
 
 ### Added
 - Hooks on both sides before and after everything a garage does: spawn, store, send, repair, refuel, rename, trunk and impound. A `Will` hook returns `false` and a reason to stop it
@@ -19,6 +19,10 @@ All notable changes to raven_garage. Versions follow [semantic versioning](https
 - `Config.Notify`: how long each message shows, its title, or `false` to hide it
 - `Config.Look`: size and colours of the window
 - `Config.Logs`: turn one kind of log off, or give it a colour
+
+### Fixed
+- A `Price` hook that waits no longer lets a second action start on the same vehicle meanwhile
+- `newPlate` also skips a plate that is only in the vehicle table
 
 ## [2.10.0] - 2026-12-20
 

@@ -49,11 +49,13 @@ local function report(src, raw)
         end
         return tell(src, "ReportShort", "error")
     end
+    --@ Held before anything that can wait, so a second report in that time is refused
+    local prev = Rules.hold(state, license, now)
     local go, why = RavenHooks.allow("WillReport", src, text)
     if not go then
+        Rules.undo(state, license, prev)
         return tell(src, why or "ReportFailed", "error")
     end
-    local prev = Rules.hold(state, license, now)
     local open = Store.single("SELECT COUNT(*) AS `n` FROM `raven_admin_reports` WHERE `license` = ? AND `closed_at` IS NULL", { license })
     if not open then
         Rules.undo(state, license, prev)

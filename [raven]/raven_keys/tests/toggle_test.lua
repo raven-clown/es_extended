@@ -124,7 +124,7 @@ MySQL = {
 }
 
 load_module("raven_lib/shared/domain/notice.lua")
-load_module("raven_lib/shared/domain/hooks.lua")
+load_module("raven_lib/adapters/hooks.lua")
 for _, file in ipairs({
     "config/config.general.lua",
     "config/config.locale.lua",
