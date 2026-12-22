@@ -26,10 +26,10 @@ end
 local function animate(self, ped, options, duration)
     local anim = type(options.anim) == "table" and options.anim or type(options.animation) == "table" and options.animation or nil
     local scenario = options.scenario or anim and (anim.scenario or anim.Scenario)
-    if scenario then
+    if type(scenario) == "string" then
         self.moved = true
         TaskStartScenarioInPlace(ped, scenario, 0, true)
-    elseif anim and anim.dict then
+    elseif anim and type(anim.dict) == "string" then
         CreateThread(function()
             if loadUp(RequestAnimDict, HasAnimDictLoaded, anim.dict) and self.on then
                 self.moved = true
