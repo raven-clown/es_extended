@@ -3,32 +3,21 @@ local Input, Box, Store = AdminInput, AdminBox, AdminStore
 local fail = Core.fail
 local L = Config.Limits
 
-local function started(name)
-    return GetResourceState(name) == "started"
-end
-
-local function owns(license, identifier)
-    if type(identifier) ~= "string" or #identifier > 80 then
-        return false
-    end
-    return Store.single("SELECT 1 AS `ok` FROM `raven_admin_chars` WHERE `license` = ? AND `identifier` = ? LIMIT 1", { license, identifier }) ~= nil
-end
+local owns = Store.owns
 
 local function plateOf(identifier, plate)
     if type(plate) ~= "string" or #plate > 12 then
         return nil
     end
-    local row = Store.single("SELECT `plate` FROM `owned_vehicles` WHERE `owner` = ? AND `plate` = ? LIMIT 1", { identifier, plate })
-    return row and row.plate or nil
+    local list = Store.run(Config.DatabaseVehiclesOf, identifier, { plate })
+    return list and list[1] and list[1].plate or nil
 end
 
 local function vaultIds(identifier)
-    if not started("raven_vault") then
+    if not Config.Vault.running() then
         return {}
     end
-    local ok, ids = pcall(function()
-        return exports.raven_vault:personalIds(identifier)
-    end)
+    local ok, ids = pcall(Config.Vault.list, identifier)
     return ok and type(ids) == "table" and ids or {}
 end
 
@@ -37,24 +26,15 @@ local function rows(data)
     return Box.rows(data, c.labels.items, c.labels.accounts, Core.weaponLabel)
 end
 
-local function readVault(id)
-    local ok, data = pcall(function()
-        return exports.raven_vault:getVault(id)
-    end)
-    return ok and data or nil
-end
-
-local function readTrunk(plate)
-    local ok, data = pcall(function()
-        return exports.raven_trunk:getTrunk(plate)
-    end)
+local function read(box, id)
+    local ok, data = pcall(box.read, id)
     return ok and data or nil
 end
 
 local function vaults(identifier)
     local out = {}
     for _, id in ipairs(vaultIds(identifier)) do
-        local r = rows(readVault(id))
+        local r = rows(read(Config.Vault, id))
         r.id = id
         r.key = id:match("^([^:]+):") or id
         out[#out + 1] = r
@@ -81,7 +61,7 @@ A.storage = { perm = "storage", run = function(ctx, p)
     if not license then
         return fail(err)
     end
-    return { ok = true, vaults = vaults(p.identifier), trunk = started("raven_trunk") }
+    return { ok = true, vaults = vaults(p.identifier), trunk = Config.Trunk.running() }
 end }
 
 A.trunk = { perm = "storage", run = function(ctx, p)
@@ -89,14 +69,14 @@ A.trunk = { perm = "storage", run = function(ctx, p)
     if not license then
         return fail(err)
     end
-    if not started("raven_trunk") then
+    if not Config.Trunk.running() then
         return fail("missing")
     end
     local plate = plateOf(p.identifier, p.plate)
     if not plate then
         return fail("bad")
     end
-    local r = rows(readTrunk(plate))
+    local r = rows(read(Config.Trunk, plate))
     r.plate = plate
     return { ok = true, trunk = r }
 end }
@@ -109,17 +89,17 @@ A.storageEdit = { perm = "storage.edit", run = function(ctx, p)
     if not owns(license, p.identifier) then
         return fail("bad")
     end
-    local resource, key, where
+    local box, key, where
     if p.box == "vault" then
         for _, v in ipairs(vaultIds(p.identifier)) do
             if v == p.id then
                 key = v
             end
         end
-        resource, where = "raven_vault", key
-    elseif p.box == "trunk" and started("raven_trunk") then
+        box, where = Config.Vault, key
+    elseif p.box == "trunk" and Config.Trunk.running() then
         key = plateOf(p.identifier, p.id)
-        resource, where = "raven_trunk", key and ("trunk " .. key)
+        box, where = Config.Trunk, key and ("trunk " .. key)
     end
     if not key then
         return fail("bad")
@@ -129,7 +109,7 @@ A.storageEdit = { perm = "storage.edit", run = function(ctx, p)
     if not probe then
         return fail(perr)
     end
-    local current = Box.amount(resource == "raven_vault" and readVault(key) or readTrunk(key), probe.kind, probe.name)
+    local current = Box.amount(read(box, key), probe.kind, probe.name)
     local line, lerr = Box.change({ op = p.op, kind = p.kind, name = p.name, amount = p.amount }, catalog, limits, current)
     if not line then
         return fail(lerr)
@@ -138,9 +118,9 @@ A.storageEdit = { perm = "storage.edit", run = function(ctx, p)
     local extra = line.kind == "weapon" and { ammo = 0 } or nil
     local called, result = pcall(function()
         if add then
-            return exports[resource]:addItem(key, line.kind, line.name, line.amount, extra)
+            return box.add(key, line.kind, line.name, line.amount, extra)
         end
-        return exports[resource]:removeItem(key, line.kind, line.name, line.amount)
+        return box.remove(key, line.kind, line.name, line.amount)
     end)
     local ok = called and result
     if not ok then
@@ -157,7 +137,7 @@ A.storageEdit = { perm = "storage.edit", run = function(ctx, p)
     if p.box == "vault" then
         return { ok = true, vaults = vaults(p.identifier) }
     end
-    local r = rows(readTrunk(key))
+    local r = rows(read(Config.Trunk, key))
     r.plate = key
     return { ok = true, trunk = r }
 end }
@@ -188,24 +168,20 @@ local function worldPlates()
     return set
 end
 
-local function storeVehicle(row)
-    local ok, done = pcall(function()
-        return exports.raven_garage:setGarage(row.plate, Core.garageFor(row.type, row.parking))
-    end)
-    return ok and done == true
-end
+local VEHICLE <const> = {
+    store = function(row)
+        return Config.Garage.store(row.plate, Core.garageFor(row.type, row.parking))
+    end,
+    remove = function(row)
+        return Config.Garage.remove(row.plate)
+    end,
+    impound = function(row)
+        return Config.Garage.impound(row.plate)
+    end,
+}
 
-local function removeVehicle(row)
-    local ok, done = pcall(function()
-        return exports.raven_garage:removeVehicle(row.plate)
-    end)
-    return ok and done == true
-end
-
-local function impoundVehicle(row)
-    local ok, done = pcall(function()
-        return exports.raven_garage:impound(row.plate, "admin")
-    end)
+local function apply(op, row)
+    local ok, done = pcall(VEHICLE[op], row)
     return ok and done == true
 end
 
@@ -226,14 +202,14 @@ A.vehicles = { perm = "panel", run = function(ctx, p)
     if not owns(license, p.identifier) then
         return fail("bad")
     end
-    if not started("raven_garage") then
+    if not Config.Garage.running() then
         return fail("garage")
     end
     local list
     if p.all == true and p.op == "store" then
         local inWorld = worldPlates()
         list = {}
-        for _, row in ipairs(Store.query("SELECT `plate`, `type`, `parking` FROM `owned_vehicles` WHERE `owner` = ? AND `stored` = 0 AND `pound` IS NULL LIMIT 200", { p.identifier }) or {}) do
+        for _, row in ipairs(Store.run(Config.DatabaseVehiclesOut, p.identifier) or {}) do
             if not inWorld[trim(row.plate)] then
                 list[#list + 1] = row
             end
@@ -245,26 +221,21 @@ A.vehicles = { perm = "panel", run = function(ctx, p)
         if type(p.plates) ~= "table" or #p.plates == 0 or #p.plates > MAX_PLATES then
             return fail("bad")
         end
-        local plates, marks = {}, {}
+        local plates = {}
         for _, plate in ipairs(p.plates) do
             if type(plate) ~= "string" or #plate > 12 then
                 return fail("bad")
             end
             plates[#plates + 1] = plate
-            marks[#marks + 1] = "?"
         end
-        local params = { p.identifier }
-        for _, plate in ipairs(plates) do
-            params[#params + 1] = plate
-        end
-        list = Store.query(("SELECT `plate`, `type`, `parking` FROM `owned_vehicles` WHERE `owner` = ? AND `plate` IN (%s)"):format(table.concat(marks, ",")), params) or {}
+        list = Store.run(Config.DatabaseVehiclesOf, p.identifier, plates) or {}
         if #list == 0 then
             return fail("bad")
         end
     end
     local done, failed = 0, 0
     for _, row in ipairs(list) do
-        if (p.op == "store" and storeVehicle(row)) or (p.op == "remove" and removeVehicle(row)) or (p.op == "impound" and impoundVehicle(row)) then
+        if apply(p.op, row) then
             done = done + 1
         else
             failed = failed + 1
@@ -294,16 +265,16 @@ A.lostVehicles = { perm = "vehicle.store", run = function(ctx, p)
     if p.confirm ~= true then
         return fail("bad")
     end
-    if not started("raven_garage") then
+    if not Config.Garage.running() then
         return fail("garage")
     end
     local inWorld = worldPlates()
-    local rows = Store.query("SELECT `plate`, `type`, `parking` FROM `owned_vehicles` WHERE `stored` = 0 AND `pound` IS NULL AND `renter` IS NULL LIMIT 20000") or {}
+    local rows = Store.run(Config.DatabaseVehiclesLost) or {}
     local done, failed, scanned = 0, 0, 0
     for _, row in ipairs(rows) do
         if not inWorld[trim(row.plate)] then
             scanned = scanned + 1
-            if storeVehicle(row) then
+            if apply("store", row) then
                 done = done + 1
             else
                 failed = failed + 1

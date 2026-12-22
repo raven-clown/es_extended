@@ -5,17 +5,6 @@ local L = Config.Limits
 
 local MAX_PLATES <const> = 50
 
-local function started(name)
-    return GetResourceState(name) == "started"
-end
-
-local function owns(license, identifier)
-    if type(identifier) ~= "string" or #identifier > 80 then
-        return false
-    end
-    return Store.single("SELECT 1 AS `ok` FROM `raven_admin_chars` WHERE `license` = ? AND `identifier` = ? LIMIT 1", { license, identifier }) ~= nil
-end
-
 local function plates(list)
     if type(list) ~= "table" or #list == 0 or #list > MAX_PLATES then
         return nil
@@ -30,28 +19,19 @@ local function plates(list)
     return out
 end
 
-local function ownedBy(identifier, list)
-    local marks, params = {}, { identifier }
-    for _, plate in ipairs(list) do
-        marks[#marks + 1] = "?"
-        params[#params + 1] = plate
-    end
-    return Store.query(("SELECT `plate` FROM `owned_vehicles` WHERE `owner` = ? AND `plate` IN (%s)"):format(table.concat(marks, ",")), params) or {}
-end
-
 local function recipient(to)
     local id = tonumber(to)
     if id then
-        local xPlayer = Core.ESX.GetPlayerFromId(math.floor(id))
-        if not xPlayer then
+        local player = Config.FrameworkPlayer(math.floor(id))
+        if not player then
             return nil
         end
-        return { identifier = xPlayer.identifier, name = xPlayer.getName(), id = xPlayer.source }
+        return { identifier = player.identifier, name = player.name(), id = player.source }
     end
     if type(to) ~= "string" or #to > 80 or not to:match("^[%w:_%-]+$") then
         return nil
     end
-    local row = Store.single("SELECT `identifier`, `firstname`, `lastname` FROM `users` WHERE `identifier` = ? LIMIT 1", { to })
+    local row = Store.run(Config.DatabaseCharacterName, to)
     if not row then
         return nil
     end
@@ -75,10 +55,10 @@ A.vehicleMove = { perm = "vehicle.owner", run = function(ctx, p)
     if not license then
         return fail(err)
     end
-    if not owns(license, p.identifier) then
+    if not Store.owns(license, p.identifier) then
         return fail("bad")
     end
-    if not started("raven_garage") then
+    if not Config.Garage.running() then
         return fail("garage")
     end
     local wanted = plates(p.plates)
@@ -92,7 +72,7 @@ A.vehicleMove = { perm = "vehicle.owner", run = function(ctx, p)
     if to.identifier == p.identifier then
         return fail("same_owner")
     end
-    local rows = ownedBy(p.identifier, wanted)
+    local rows = Store.run(Config.DatabaseVehiclesOf, p.identifier, wanted) or {}
     if #rows == 0 then
         return fail("bad")
     end
@@ -101,9 +81,7 @@ A.vehicleMove = { perm = "vehicle.owner", run = function(ctx, p)
     end
     local moved, failed = {}, 0
     for _, row in ipairs(rows) do
-        local ok, done = pcall(function()
-            return exports.raven_garage:changeOwner(row.plate, to.identifier, p.identifier)
-        end)
+        local ok, done = pcall(Config.Garage.move, row.plate, to.identifier, p.identifier)
         if ok and done == true then
             moved[#moved + 1] = row.plate
         else
@@ -150,19 +128,18 @@ local function worldVehicles(bucket)
 end
 
 local function ownedPlates(list)
-    local set, marks, params = {}, {}, {}
+    local set, params = {}, {}
     for _, v in ipairs(list) do
         local plate = Sweep.plate(v.plate)
         if plate and not set[plate] then
             set[plate] = false
-            marks[#marks + 1] = "?"
             params[#params + 1] = plate
         end
     end
     if #params == 0 then
         return set
     end
-    for _, row in ipairs(Store.query(("SELECT `plate`, `type`, `parking` FROM `owned_vehicles` WHERE `plate` IN (%s)"):format(table.concat(marks, ",")), params) or {}) do
+    for _, row in ipairs(Store.run(Config.DatabaseVehiclesByPlate, params) or {}) do
         local plate = Sweep.plate(row.plate)
         if plate then
             set[plate] = row
@@ -188,15 +165,13 @@ A.sweep = { perm = "vehicle.sweep", run = function(ctx, p)
     if p.run ~= true then
         return { ok = true, store = #plan.store, delete = #plan.delete, busy = plan.busy }
     end
-    local garage = started("raven_garage")
+    local garage = Config.Garage.running()
     local stored, deleted, failed = 0, 0, 0
     for i, v in ipairs(plan.store) do
         local ok, done = false, false
         local row = owned[v.plate]
         if garage then
-            ok, done = pcall(function()
-                return exports.raven_garage:setGarage(row.plate, Core.garageFor(row.type, row.parking))
-            end)
+            ok, done = pcall(Config.Garage.store, row.plate, Core.garageFor(row.type, row.parking))
         end
         if ok and done == true then
             stored = stored + 1

@@ -5,22 +5,32 @@ lua54 "yes"
 name "raven_admin"
 author "raven-clown"
 description "Staff panel: roles by rank, bans with hardware IDs, player search, profiles, giving, self tools, weather and time"
-version "1.6.0"
+version "1.7.0"
 
 dependencies {
     "raven_core",
+    "raven_lib",
     "oxmysql",
 }
 
 shared_scripts {
+    "@raven_lib/shared/domain/notice.lua",
+    "@raven_lib/shared/domain/hooks.lua",
+    "@raven_lib/shared/domain/row.lua",
     "config/config.general.lua",
     "config/config.locale.lua",
+    "config/config.events.lua",
     "shared/clock.lua",
+    "shared/perms.lua",
+    "shared/wire.lua",
 }
 
 server_scripts {
     "@oxmysql/lib/MySQL.lua",
-    "server/lib/perms.lua",
+    "config/config.database.lua",
+    "config/functions/config.framework.server.lua",
+    "config/functions/config.resources.server.lua",
+    "config/functions/config.functions.server.lua",
     "server/lib/ids.lua",
     "server/lib/sql.lua",
     "server/lib/input.lua",
@@ -60,6 +70,9 @@ server_scripts {
 }
 
 client_scripts {
+    "config/functions/config.framework.client.lua",
+    "config/functions/config.functions.client.lua",
+    "client/view.lua",
     "client/base64.lua",
     "client/main.lua",
     "client/tools.lua",

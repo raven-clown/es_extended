@@ -8,8 +8,9 @@ local marks = cfg.Warn or { 30, 15, 10, 5, 1 }
 local plan
 local running = false
 
-local function announce(text)
-    TriggerClientEvent("raven_admin:announce", -1, { text = text, by = cfg.By or "Server", seconds = Config.AnnounceSeconds })
+--@ false = from the server itself, the client writes Config.Restarts.By
+local function announce(key, ...)
+    TriggerClientEvent("raven_admin:announce", -1, false, Config.FrameworkMessage(key, "info", ...))
 end
 
 local function schedule()
@@ -30,10 +31,8 @@ end
 
 local function saveOnce()
     local p = promise.new()
-    local ok = pcall(function()
-        exports.raven_core:SavePlayers(function(success)
-            p:resolve(success == true)
-        end, true)
+    local ok = pcall(Config.FrameworkSaveAll, function(success)
+        p:resolve(success == true)
     end)
     if not ok then
         return nil
@@ -45,15 +44,13 @@ local function saveOnce()
 end
 
 local function loaded()
-    local ok, list = pcall(function()
-        return exports.raven_core:getSharedObject().GetExtendedPlayers(nil, nil, true)
-    end)
+    local ok, list = pcall(Config.FrameworkOnline)
     return ok and type(list) == "table" and #list or 0
 end
 
 local function shutdown()
     running = true
-    announce(Locale.RestartNow)
+    announce("RestartNow")
     print("^3[raven_admin] restarting the server: saving players^7")
     local deadline = GetGameTimer() + 90000
     while GetGameTimer() < deadline do
@@ -70,6 +67,7 @@ local function shutdown()
     while GetGameTimer() < deadline and loaded() > 0 do
         Wait(500)
     end
+    RavenHooks.run("OnRestart")
     Wait(1000)
     ExecuteCommand("quit \"raven_admin restart\"")
 end
@@ -87,7 +85,7 @@ CreateThread(function()
             local mark = Math.warn(left, marks, plan.done)
             if mark then
                 local minutes = math.max(1, math.ceil(left / 60))
-                announce(Locale.RestartWarn:format(minutes))
+                announce("RestartWarn", minutes)
             end
         end
     end
@@ -129,7 +127,7 @@ A.restart = { perm = "restart", run = function(ctx, p)
             break
         end
         if warned then
-            announce(Locale.RestartCancelled)
+            announce("RestartCancelled")
         end
         Core.log(ctx, "restart_cancel", "Restart cancelled", os.date("%H:%M", was.at))
         return { ok = true, plan = public() }

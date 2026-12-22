@@ -1,5 +1,6 @@
 local Core, A = AdminCore, AdminActions
 local Feed, Players, Reports, Duty, Input = AdminFeed, AdminPlayers, AdminReports, AdminDuty, AdminInput
+local Row = AdminWire.flag
 local fail = Core.fail
 local cfg = Config.Feed or {}
 local feed = Feed.new(cfg.Keep or 200, cfg.Window or 60)
@@ -13,7 +14,7 @@ local function view(row)
     return out
 end
 
-AddEventHandler("esx:playerFlagged", function(playerId, reason, detail)
+AddEventHandler(Config.EventRoute.playerFlagged, function(playerId, reason, detail)
     if type(source) == "number" and source > 0 then
         return
     end
@@ -35,11 +36,12 @@ AddEventHandler("esx:playerFlagged", function(playerId, reason, detail)
     }, os.time())
     local out = view(row)
     out.online = name and src or out.online
-    local notify = cfg.Notify or "duty"
+    local notify = cfg.Notify == nil and "duty" or cfg.Notify
+    local packed = Row.pack(out)
     for _, staff in ipairs(Reports.staff("anticheat")) do
-        TriggerClientEvent("raven_admin:flag", staff, out)
+        TriggerClientEvent("raven_admin:flag", staff, packed)
         if row.count == 1 and (notify == "all" or (notify == "duty" and Duty.since(Players.license(staff)))) then
-            TriggerClientEvent("raven_admin:notify", staff, Locale.FlagNew:format(row.name, src, row.reason))
+            Config.FrameworkNotify(staff, "FlagNew", "info", row.name, src, row.reason)
         end
     end
 end)
@@ -57,8 +59,9 @@ A.flagHandled = { perm = "anticheat", run = function(ctx, p)
     if not id or not Feed.handle(feed, id, ctx.name or "?") then
         return fail("gone")
     end
+    local packed = Row.pack({ id = id, handled = ctx.name })
     for _, staff in ipairs(Reports.staff("anticheat")) do
-        TriggerClientEvent("raven_admin:flag", staff, { id = id, handled = ctx.name })
+        TriggerClientEvent("raven_admin:flag", staff, packed)
     end
     return { ok = true }
 end }

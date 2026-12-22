@@ -1,5 +1,4 @@
 local Core, A = AdminCore, AdminActions
-local ESX = Core.ESX
 local Tools, Staff = AdminTools, AdminStaff
 local fail = Core.fail
 
@@ -135,9 +134,7 @@ local function spawn(ctx, model)
     if not ped or ped == 0 then
         return fail("offline")
     end
-    local found, plate = pcall(function()
-        return exports.raven_core:generatePlate(Config.VehiclePlate)
-    end)
+    local found, plate = pcall(Config.FrameworkPlate, Config.VehiclePlate)
     if not found then
         return fail("core")
     end
@@ -148,7 +145,7 @@ local function spawn(ctx, model)
     local c = GetEntityCoords(ped)
     local heading = GetEntityHeading(ped)
     local p = promise.new()
-    local ok = pcall(ESX.OneSync.SpawnVehicle, model:lower(), vector3(c.x, c.y, c.z), heading, { plate = plate }, function(netId)
+    local ok = pcall(Config.FrameworkSpawnVehicle, model:lower(), vector3(c.x, c.y, c.z), heading, plate, function(netId)
         p:resolve(netId)
     end)
     if not ok then
@@ -161,11 +158,7 @@ local function spawn(ctx, model)
     if not netId then
         return fail("model")
     end
-    if GetResourceState("raven_keys") == "started" then
-        pcall(function()
-            exports.raven_keys:giveKey(ctx.src, plate, 21600)
-        end)
-    end
+    pcall(Config.GiveVehicleKey, ctx.src, plate, Config.VehicleKeyHours or 6)
     TriggerClientEvent("raven_admin:intoVehicle", ctx.src, netId)
     Core.log(ctx, "vehicle_spawn", "Spawn vehicle", model:lower() .. " " .. plate)
     return { ok = true }

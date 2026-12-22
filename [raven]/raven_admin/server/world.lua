@@ -196,7 +196,7 @@ A.announce = { perm = "announce", run = function(ctx, p)
         return fail("slow")
     end
     lastAnnounce[ctx.src] = now
-    TriggerClientEvent("raven_admin:announce", -1, { text = text, by = ctx.name, seconds = Config.AnnounceSeconds })
+    TriggerClientEvent("raven_admin:announce", -1, ctx.name, text)
     Core.log(ctx, "announce", "Announcement", text)
     return { ok = true }
 end }
@@ -206,9 +206,7 @@ local function everyone(kind, fn)
         if p.confirm ~= true then
             return fail("bad")
         end
-        local n = Core.each(function(xPlayer)
-            fn(xPlayer.source)
-        end)
+        local n = Core.each(fn)
         Core.log(ctx, kind .. "_all", kind == "heal" and "Heal everyone" or "Revive everyone", ("%d players"):format(n))
         return { ok = true, given = n }
     end }

@@ -1,5 +1,4 @@
 local Core, A = AdminCore, AdminActions
-local ESX = Core.ESX
 local Input, Group, Cart, Staff = AdminInput, AdminGroup, AdminCart, AdminStaff
 local fail = Core.fail
 local L = Config.Limits
@@ -34,11 +33,11 @@ local function moveTo(src, coords, bucket)
     if bucket ~= Core.bucketOf(src) then
         return Core.setBucket(src, bucket, coords)
     end
-    local xPlayer = ESX.GetPlayerFromId(src)
-    if not xPlayer then
+    local player = Config.FrameworkPlayer(src)
+    if not player then
         return false
     end
-    xPlayer.setCoords(coords)
+    player.setCoords(coords)
     return true
 end
 
@@ -62,25 +61,24 @@ local function target(ctx, p, self)
     return src
 end
 
-local function fillStatuses(src)
-    pcall(function()
-        for name in pairs(exports.raven_core:getStatuses(src) or {}) do
-            exports.raven_core:setStatus(src, name, 1e12)
-        end
-    end)
-end
-
 function Core.heal(src)
     TriggerClientEvent("raven_admin:heal", src)
-    fillStatuses(src)
+    Config.FrameworkFillStatuses(src)
 end
 
 function Core.revive(src)
-    local ok, handled = pcall(Config.Revive, src)
-    if not ok or not handled then
+    --@ Config.Revive is where this hook was before 1.7.0, a kept config.general.lua still has it
+    local handled
+    if Config.Revive then
+        local ok, answer = pcall(Config.Revive, src)
+        handled = ok and answer
+    else
+        handled = RavenHooks.ask("Revive", false, src)
+    end
+    if not handled then
         TriggerClientEvent("raven_admin:revive", src)
     end
-    fillStatuses(src)
+    Config.FrameworkFillStatuses(src)
 end
 
 A["goto"] = { perm = "teleport", run = function(ctx, p)

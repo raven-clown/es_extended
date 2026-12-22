@@ -9,38 +9,35 @@ exports = function(name, fn) hold[name] = fn end
 load_module("raven_core/server/modules/charhold.lua")
 
 local released = {}
-exports = {
-    raven_core = {
-        holdCharacter = function(_, id, ms) return hold.holdCharacter(id, ms) end,
-        renewCharacter = function(_, id, token, ms) return hold.renewCharacter(id, token, ms) end,
-        releaseCharacter = function(_, id, token)
-            released[#released + 1] = token
-            return hold.releaseCharacter(id, token)
-        end,
-        ledgerHolder = function() end,
-    },
-}
+Config.FrameworkHold = function(id, ms) return hold.holdCharacter(id, ms) end
+Config.FrameworkRenew = function(id, token, ms) return hold.renewCharacter(id, token, ms) end
+Config.FrameworkRelease = function(id, token)
+    released[#released + 1] = token
+    return hold.releaseCharacter(id, token)
+end
+Config.FrameworkLedger = function() end
+Config.FrameworkMaxAmmo = function() return 9999 end
 json = { encode = function(v) return v end, decode = function(v) return v end }
 
 local rows, writes, readHook = {}, 0, nil
-AdminStore = {
-    single = function(_, params)
-        if readHook then readHook() end
-        local r = rows[params[1]]
-        return r and { accounts = r.accounts, inventory = r.inventory, loadout = r.loadout } or nil
-    end,
-    update = function(sql, params)
-        writes = writes + 1
-        if sql:find("`job`") then
-            return 1
-        end
-        local r = rows[params[4]]
-        if not r then return 0 end
-        r.accounts, r.inventory, r.loadout = params[1], params[2], params[3]
-        return 1
-    end,
-}
-AdminCore = { ESX = { GetConfig = function() return 9999 end } }
+Config.DatabaseCharacter = function(identifier)
+    if readHook then readHook() end
+    local r = rows[identifier]
+    return r and { accounts = r.accounts, inventory = r.inventory, loadout = r.loadout } or nil
+end
+Config.DatabaseSaveCharacter = function(identifier, accounts, inventory, loadout)
+    writes = writes + 1
+    local r = rows[identifier]
+    if not r then return 0 end
+    r.accounts, r.inventory, r.loadout = accounts, inventory, loadout
+    return 1
+end
+Config.DatabaseSetPosition = function()
+    writes = writes + 1
+    return 1
+end
+AdminStore = { run = function(fn, ...) return fn(...) end }
+AdminCore = {}
 AdminPlayers = {}
 AdminInput = {}
 load_module("raven_admin/server/lib/char.lua")
@@ -93,31 +90,30 @@ test("a_character_in_game_is_never_written_offline", function()
 end)
 
 test("a_player_who_is_leaving_is_not_edited_live", function()
-    local plan, err = Chars.edit({ identifier = "char5:a", xPlayer = { dropping = true } }, function() return {} end, "test")
+    local plan, err = Chars.edit({ identifier = "char5:a", player = { leaving = true } }, function() return {} end, "test")
     eq(plan, nil)
     eq(err, "held")
 end)
 
 local function livePlayer()
     local p = { calls = {} }
-    p.getInventory = function() return {} end
-    p.getAccounts = function() return {} end
-    p.getLoadout = function() return {} end
-    p.addInventoryItem = function(name, count, reason, force)
-        p.calls[#p.calls + 1] = { name, count, reason, force }
-        if not force then
-            return false, "limit"
-        end
+    p.items = function() return { { name = "aed", label = "AED", count = 3 } } end
+    p.accounts = function() return { { name = "bank", money = 50 } } end
+    p.weapons = function() return { { name = "WEAPON_BAT" } } end
+    p.addItem = function(name, count, reason)
+        p.calls[#p.calls + 1] = { name, count, reason }
         return true
     end
     return p
 end
 
-test("staff_setting_a_count_on_a_live_player_skips_the_item_limit", function()
+test("staff_setting_a_count_on_a_live_player_adds_the_difference", function()
     local p = livePlayer()
-    local plan = { kind = "item", name = "aed", before = 0, after = 60 }
-    local got, err = Chars.edit({ identifier = "char6:a", xPlayer = p }, function() return plan end, "admin: test")
+    local plan = { kind = "item", name = "aed", before = 3, after = 60 }
+    local seen
+    local got, err = Chars.edit({ identifier = "char6:a", player = p }, function(have) seen = have return plan end, "admin: test")
     eq(err, nil)
     eq(got, plan)
-    eq(p.calls, { { "aed", 60, "admin: test", true } })
+    eq(p.calls, { { "aed", 57, "admin: test" } })
+    eq(seen, { items = { aed = 3 }, accounts = { bank = 50 }, weapons = { WEAPON_BAT = { ammo = 0 } } })
 end)

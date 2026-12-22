@@ -25,6 +25,10 @@ export function close() {
   if (inGame) post("close", {});
 }
 
+export function ready() {
+  if (inGame) post("ready", {});
+}
+
 export function onNuiMessage(handler) {
   const listener = (event) => {
     if (event.data && typeof event.data.action === "string") handler(event.data);

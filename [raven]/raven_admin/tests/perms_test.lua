@@ -1,4 +1,4 @@
-local Perms = load_module("raven_admin/server/lib/perms.lua")
+local Perms = load_module("raven_admin/shared/perms.lua")
 
 local ROLES = Perms.build({
     owner = { rank = 100, all = true },

@@ -35,7 +35,7 @@ local function note(kind)
             return fail("failed")
         end
         if kind == "warn" and src then
-            TriggerClientEvent("raven_admin:warned", src, text)
+            Config.FrameworkNotify(src, "Warned", "error", text)
         end
         Core.log(ctx, kind, kind == "warn" and "Warning" or "Note", text, src or license)
         return { ok = true, id = id }
@@ -57,6 +57,10 @@ A.ban = { perm = "ban", run = function(ctx, p)
     local seconds, why = Input.duration(p.hours, Config.Bans.MaxDays, Staff.can(ctx.role, "ban.permanent"))
     if why then
         return fail(why)
+    end
+    local go, no = RavenHooks.allow("WillBan", ctx.src, license, reason, seconds)
+    if not go then
+        return fail(type(no) == "string" and no or "denied")
     end
     local target = src or license
     local id, count, hwid = Bans.create(license, reason, seconds, ctx)
@@ -99,6 +103,7 @@ A.unban = { perm = "unban", run = function(ctx, p)
     if (Bans.revoke(id, ctx, reason) or 0) < 1 then
         return fail("missing")
     end
+    RavenHooks.run("OnUnban", ban, ctx.name, reason)
     Core.log(ctx, "unban", "Unban", reason, license, { { name = "Ban", value = "#" .. id, inline = true }, { name = "Was", value = tostring(ban.reason):sub(1, 1000) } })
     return { ok = true }
 end }

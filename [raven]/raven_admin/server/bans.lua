@@ -17,10 +17,7 @@ function Bans.find(values)
     if not sql then
         return nil
     end
-    local ok, rows = pcall(MySQL.query.await, sql, params)
-    if not ok then
-        error(rows)
-    end
+    local rows = Config.DatabaseQuery(sql, params)
     if not rows or #rows == 0 then
         return nil
     end
@@ -42,12 +39,7 @@ function Bans.get(id)
 end
 
 local function log(event, title, message, target, fields)
-    if GetResourceState("raven_logs") ~= "started" then
-        return
-    end
-    pcall(function()
-        exports.raven_logs:log({ category = Config.LogCategory, event = event, title = title, message = message, target = target, fields = fields })
-    end)
+    Config.FrameworkLog({ event = event, title = title, message = message, target = target, fields = fields })
 end
 
 local function dropHolders(id, add, except)
@@ -241,6 +233,9 @@ function Bans.create(license, reason, seconds, by)
     local sql, params = Sql.banIds(id, values)
     AdminStore.update(sql, params)
     local ban = Bans.get(id)
+    if ban then
+        RavenHooks.run("OnBan", ban)
+    end
     local src = AdminPlayers.src(license)
     if src and ban then
         DropPlayer(tostring(src), Bans.message(ban))

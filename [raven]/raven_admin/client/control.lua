@@ -13,7 +13,7 @@ local function freezeLoop()
                 FreezeEntityPosition(veh, true)
             end
             DisableAllControlActions(0)
-            for _, c in ipairs({ 1, 2, 245, 249 }) do
+            for _, c in ipairs(Config.FrozenControls or { 1, 2, 245, 249 }) do
                 EnableControlAction(0, c, true)
             end
             Wait(0)
@@ -56,6 +56,7 @@ end
 
 RegisterNetEvent("raven_admin:heal", function()
     heal(PlayerPedId())
+    RavenHooks.run("OnHeal")
 end)
 
 RegisterNetEvent("raven_admin:revive", function()
@@ -65,10 +66,11 @@ RegisterNetEvent("raven_admin:revive", function()
         NetworkResurrectLocalPlayer(c.x, c.y, c.z, GetEntityHeading(ped), 0, false)
         ped = PlayerPedId()
         ClearPedTasksImmediately(ped)
-        TriggerEvent("esx:onPlayerSpawn")
-        TriggerServerEvent("esx:onPlayerSpawn")
+        TriggerEvent(Config.EventRoute.playerSpawned)
+        TriggerServerEvent(Config.EventRoute.playerSpawned)
     end
     heal(ped)
+    RavenHooks.run("OnRevive")
 end)
 
 RegisterNetEvent("raven_admin:kill", function()
@@ -148,7 +150,7 @@ function Control.spectate(id, coords)
     end)
     CreateThread(function()
         while watching == id do
-            if IsControlJustPressed(0, 177) and not AdminClient.isOpen() then
+            if IsControlJustPressed(0, Config.SpectateStopControl or 177) and not AdminClient.isOpen() then
                 watching = nil
             end
             Wait(0)

@@ -162,16 +162,16 @@ Store.ready = false
 function Store.init()
     local failed = 0
     for _, sql in ipairs(SCHEMA) do
-        local ok, err = pcall(MySQL.query.await, sql)
+        local ok, err = pcall(Config.DatabaseQuery, sql)
         if not ok then
             failed = failed + 1
             print(("^1[raven_admin] could not create a table: %s^7"):format(tostring(err)))
         end
     end
     for _, c in ipairs(COLUMNS) do
-        local ok, rows = pcall(MySQL.query.await, ("SHOW COLUMNS FROM `%s` LIKE '%s'"):format(c[1], c[2]))
+        local ok, rows = pcall(Config.DatabaseQuery, ("SHOW COLUMNS FROM `%s` LIKE '%s'"):format(c[1], c[2]))
         if ok and rows and #rows == 0 then
-            local added, err = pcall(MySQL.query.await, ("ALTER TABLE `%s` ADD COLUMN `%s` %s"):format(c[1], c[2], c[3]))
+            local added, err = pcall(Config.DatabaseQuery, ("ALTER TABLE `%s` ADD COLUMN `%s` %s"):format(c[1], c[2], c[3]))
             if not added then
                 failed = failed + 1
                 print(("^1[raven_admin] could not add %s.%s: %s^7"):format(c[1], c[2], tostring(err)))
@@ -179,9 +179,9 @@ function Store.init()
         end
     end
     for _, k in ipairs(INDEXES) do
-        local ok, rows = pcall(MySQL.query.await, ("SHOW INDEX FROM `%s` WHERE `Key_name` = '%s'"):format(k[1], k[2]))
+        local ok, rows = pcall(Config.DatabaseQuery, ("SHOW INDEX FROM `%s` WHERE `Key_name` = '%s'"):format(k[1], k[2]))
         if ok and rows and #rows == 0 then
-            local added, err = pcall(MySQL.query.await, ("ALTER TABLE `%s` ADD KEY `%s` (`%s`)"):format(k[1], k[2], k[2]))
+            local added, err = pcall(Config.DatabaseQuery, ("ALTER TABLE `%s` ADD KEY `%s` (`%s`)"):format(k[1], k[2], k[2]))
             if not added then
                 failed = failed + 1
                 print(("^1[raven_admin] could not index %s.%s: %s^7"):format(k[1], k[2], tostring(err)))
@@ -193,7 +193,7 @@ function Store.init()
 end
 
 function Store.query(sql, params)
-    local ok, rows = pcall(MySQL.query.await, sql, params)
+    local ok, rows = pcall(Config.DatabaseQuery, sql, params)
     if not ok then
         print(("^1[raven_admin] query failed: %s^7"):format(tostring(rows)))
         return nil
@@ -207,7 +207,7 @@ function Store.single(sql, params)
 end
 
 function Store.insert(sql, params)
-    local ok, id = pcall(MySQL.insert.await, sql, params)
+    local ok, id = pcall(Config.DatabaseInsert, sql, params)
     if not ok then
         print(("^1[raven_admin] insert failed: %s^7"):format(tostring(id)))
         return nil
@@ -216,10 +216,28 @@ function Store.insert(sql, params)
 end
 
 function Store.update(sql, params)
-    local ok, n = pcall(MySQL.update.await, sql, params)
+    local ok, n = pcall(Config.DatabaseUpdate, sql, params)
     if not ok then
         print(("^1[raven_admin] update failed: %s^7"):format(tostring(n)))
         return nil
     end
     return n
+end
+
+--@ Runs a function of config.database.lua. Prints and returns nil when the query failed
+function Store.run(fn, ...)
+    local ok, result = pcall(fn, ...)
+    if not ok then
+        print(("^1[raven_admin] query failed: %s^7"):format(tostring(result)))
+        return nil
+    end
+    return result
+end
+
+--@ True when this character was seen on this license
+function Store.owns(license, identifier)
+    if type(identifier) ~= "string" or #identifier > 80 then
+        return false
+    end
+    return Store.single("SELECT 1 AS `ok` FROM `raven_admin_chars` WHERE `license` = ? AND `identifier` = ? LIMIT 1", { license, identifier }) ~= nil
 end

@@ -77,15 +77,17 @@ The panel uses the same look as raven_inventory and raven_garage: glass panels, 
 ## Requirements
 
 - raven_core 3.1.0 or newer (staff vehicle plates come from its `generatePlate` export)
+- [raven_lib](../../[core]/raven_lib/README.md) 1.1.0 or newer
 - oxmysql
 - raven_logs (optional): logs and screenshots. Without it the panel works and actions are printed to the console
 - raven_inventory (optional): item pictures. Without it items show a plain icon
 
 ## Install
 
-1. Put `raven_admin` in your resources and start it after raven_core and raven_logs:
+1. Put `raven_admin` in your resources and start it after raven_core, raven_lib and raven_logs:
 
    ```
+   ensure raven_lib
    ensure raven_logs
    ensure raven_admin
    ```
@@ -147,7 +149,10 @@ Tables are created on start.
 | `Limits.Vehicles`, `Limits.VehicleDays` | 5, 365 | Most copies of one vehicle per give, longest timed vehicle |
 | `Limits.Burst`, `Limits.Refill` | 20, 500 | Actions per staff member before they are slowed down |
 | `World` | on, sunny, 12:00 | Starting weather and time, game minute length, blend time, weather list |
-| `Revive` | esx_ambulancejob if running | How a revive is done. Return true when you handled it |
+| `VehicleKeyHours` | 6 | Hours the key of a vehicle staff spawn works |
+| `SpectateStopControl` | 177 | Control that ends watching a player while the panel is closed |
+| `FrozenControls` | look, chat, talk | Controls a frozen player keeps |
+| `Tools` | | Noclip speeds, distance and colours of names, how see-through invisible staff look, run and swim speed |
 | `ItemImages` | raven_inventory's folder | Where item and weapon pictures come from. The convar `raven_item_images` overrides it with a `nui://` or `https://` path |
 | `Avatars.Days` | 3 | Days before a profile picture is fetched again |
 | `VehiclePlate` | `STF` | 3 or 4 letters at the start of plates on vehicles staff spawn. raven_core's `generatePlate` adds the digits (`STF 123`, `STF 1234`), so each spawn gets a plate nothing else uses |
@@ -159,6 +164,22 @@ Tables are created on start.
 | `Restarts.Warn` | 30, 15, 10, 5, 1 | Minutes before a restart when players are warned |
 | `Feed.Keep`, `Feed.Window` | 200, 60 | Flags kept in memory, seconds in which repeats fold into one row |
 | `Feed.Notify` | `duty` | In-game notice for new flags: `duty` (only staff on duty), `all` or `false` |
+| `Logs` | all on | Log titles set to `false` are not written |
+| `Notify` | 5 seconds | How long messages show, their title, or `false` to hide one |
+| `Look` | | Size and colours of the panel |
+
+The other files in `config`:
+
+| File | What it sets |
+| --- | --- |
+| `config.database.lua` | Every query of the character and vehicle tables |
+| `config.events.lua` | Event names of the framework |
+| `functions/config.framework.*.lua` | How the player, items, money, jobs, messages and logs are reached in the framework |
+| `functions/config.resources.server.lua` | How the panel talks to the garage, vault and trunk resources, and gives a vehicle key |
+| `functions/config.functions.client.lua` | Hooks: messages, announcements, can the panel open, opened, closed, tools, heal, revive, vehicles |
+| `functions/config.functions.server.lua` | Hooks: before and after every action of the panel, how a revive is done, bans, reports, duty, restarts |
+
+To use another notification script, change `Config.Hooks.Notify` in `config/functions/config.functions.client.lua`. The server sends only the number of a text, the client reads it from its own `config.locale.lua`.
 
 `config/config.locale.lua` holds the notification text and `Locale.UI`, which replaces any panel text listed in `web/src/lib/i18n.js`.
 
