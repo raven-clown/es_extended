@@ -2,6 +2,19 @@
 
 All notable changes to raven_fashions. Versions follow [semantic versioning](https://semver.org).
 
+## [2.0.0] - 2026-12-22
+
+### Changed
+- `Config.Hooks.Notify` moved from the server to `config/functions/config.functions.client.lua` and gets `(text, kind, code)`. If you changed it, move your change there
+- Needs [raven_lib](../../[core]/raven_lib/README.md) 1.1.0, start it before raven_fashions
+- Every framework call moved into `config/functions/config.framework.*.lua` and every event name into `config.events.lua`
+- Copy the new config files together with the code: `config.events.lua`, `functions/config.framework.*.lua` and `functions/config.functions.client.lua`
+- Messages from the server travel as a number and the client reads the text from its own `config.locale.lua`, so far fewer bytes are sent. Texts you wrote yourself in a hook still arrive as they are
+
+### Added
+- Hook `WillWear` on the server: return `false` and a reason to stop a player from putting something on
+- `Config.Notify`: how long each message shows, its title, or `false` to hide it
+
 ## [1.1.1] - 2026-12-18
 
 ### Changed

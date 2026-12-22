@@ -1,5 +1,6 @@
 :root {
-  --scale: 1.05;
+  --ui-scale: 1;
+  --scale: calc(1.05 * var(--ui-scale));
   --base-screen-height: 1080;
   --px-to-vh: calc(1vh / var(--base-screen-height) * 100 * var(--scale));
   --u: var(--px-to-vh);
@@ -22,10 +23,12 @@
   --text-2: #b4b9c6;
   --muted: #858b9c;
   --faint: #5a6072;
-  --accent: #0aaffb;
-  --accent-soft: rgba(10, 175, 251, 0.14);
-  --accent-line: rgba(10, 175, 251, 0.42);
-  --red: #ff5d5d;
+  --accent-rgb: 10, 175, 251;
+  --accent: rgb(var(--accent-rgb));
+  --accent-soft: rgba(var(--accent-rgb), 0.14);
+  --accent-line: rgba(var(--accent-rgb), 0.42);
+  --red-rgb: 255, 93, 93;
+  --red: rgb(var(--red-rgb));
   --ok: #3ecf8e;
   --warn: #f5b545;
 

@@ -1,5 +1,4 @@
 local Rules = VaultRules
-local L = Config.Locale
 
 local store = RavenStorage.new({
     table = "raven_vault",
@@ -7,6 +6,30 @@ local store = RavenStorage.new({
     event = "raven_vault:update",
     flushInterval = Config.FlushInterval,
     idle = Config.IdleUnload,
+    adapter = {
+        db = {
+            ready = Config.DatabaseReady,
+            prepare = Config.DatabaseCreate,
+            fetch = function(_, _, id)
+                return Config.DatabaseLoad(id)
+            end,
+            fetchMany = function(_, _, ids)
+                return Config.DatabaseLoadMany(ids)
+            end,
+            save = function(_, _, rows)
+                return Config.DatabaseSave(rows)
+            end,
+            delete = function(_, _, ids)
+                return Config.DatabaseDelete(ids)
+            end,
+            find = function(_, _, column, name, after, limit)
+                return Config.DatabaseFind(column, name, after, limit)
+            end,
+            rename = function(_, _, old, new)
+                return Config.DatabaseRename(old, new)
+            end,
+        },
+    },
 })
 
 local vaults = {}
@@ -39,8 +62,8 @@ for key, cfg in pairs(Config.Vaults) do
     configs[key] = cfg
 end
 
-local function notify(playerId, text)
-    Config.FrameworkNotify(playerId, text, "error")
+local function notify(playerId, key, ...)
+    Config.FrameworkNotify(playerId, key, "error", ...)
 end
 
 local function storageId(player, v)
@@ -68,13 +91,10 @@ local function within(playerId, coords, radius, bucket)
     return #(GetEntityCoords(ped) - coords) <= radius + Config.DistanceSlack
 end
 
-local function header(v, s)
-    return s and s.title or v.cfg.label
-end
-
-local function title(v, id, s)
-    local cap = store:capacityText(id, v.rules)
-    return cap and (header(v, s) .. "  " .. cap) or header(v, s)
+local function forget(playerId, s)
+    sessions[playerId] = nil
+    store:unwatch(s.id, playerId)
+    RavenHooks.run("OnClosed", playerId, s.key, s.id)
 end
 
 local function close(playerId, reason)
@@ -82,9 +102,8 @@ local function close(playerId, reason)
     if not s then
         return
     end
-    sessions[playerId] = nil
-    store:unwatch(s.id, playerId)
-    TriggerClientEvent("raven_vault:closed", playerId, reason and L[reason] or nil)
+    forget(playerId, s)
+    TriggerClientEvent("raven_vault:closed", playerId, reason and Config.FrameworkMessage(reason, "error") or nil)
 end
 
 local function accessError(playerId, player, v, s)
@@ -94,16 +113,18 @@ local function accessError(playerId, player, v, s)
 end
 
 local function log(title, message)
-    RavenStorage.log(Config.LogName, title, message)
+    if not Config.Logs or Config.Logs[title] ~= false then
+        RavenStorage.log(Config.LogName, title, message)
+    end
 end
 
-local function open(playerId, key, locIndex, opts)
-    opts = opts or {}
+local function begin(playerId, key, locIndex, opts)
     local v, player = vaults[key], Config.FrameworkPlayer(playerId)
     if not v or not player then
         return false
     end
 
+    local before = sessions[playerId]
     close(playerId)
 
     local s = { key = key, admin = opts.admin == true, remote = opts.remote == true }
@@ -116,35 +137,72 @@ local function open(playerId, key, locIndex, opts)
         s.coords, s.radius = loc.coords, loc.radius or 1.5
     end
 
-    local err = accessError(playerId, player, v, s)
-    if err then
+    local function refused()
+        local err = accessError(playerId, player, v, s)
         if err == "need_item" then
-            local item = RavenStorage.item(v.items[1])
-            notify(playerId, L.need_item:format(item and item.label or v.items[1]))
-        else
-            notify(playerId, L[err])
+            notify(playerId, err, v.items[1])
+        elseif err then
+            notify(playerId, err)
         end
+        return err ~= nil
+    end
+
+    if refused() then
         return false
     end
 
     s.id = opts.id or storageId(player, v)
     s.title = opts.title
 
-    if Config.Hooks.CanOpen(playerId, key, s.id) == false then
-        notify(playerId, L.no_access)
+    local allowed, why = RavenHooks.allow("CanOpen", playerId, key, s.id)
+    if not allowed then
+        notify(playerId, why or "no_access")
         return false
     end
 
     if not store:load(s.id) then
-        notify(playerId, L.unavailable)
+        notify(playerId, "unavailable")
         return false
+    end
+    --@ The hook or the database may have taken a while, and the player may have walked off
+    if refused() then
+        return false
+    end
+
+    --@ Opening the vault that is still open again is paid already
+    local paid = before ~= nil and not before.admin and before.id == s.id
+    local cost = not s.admin and not paid and v.cfg.cost
+    if cost then
+        local count = cost.count or 1
+        if player.count(cost.item) < count or not player.removeItem(cost.item, count) then
+            notify(playerId, "need_item", cost.item)
+            return false
+        end
     end
 
     sessions[playerId] = s
     store:watch(s.id, playerId)
 
-    TriggerClientEvent("raven_vault:opened", playerId, s.id, store:compact(s.id), RavenStorage.block(rulesFor(player, v, s)), title(v, s.id, s), v.cfg.label, v.cfg.icon, header(v, s))
+    TriggerClientEvent("raven_vault:opened", playerId, s.id, key, store:compact(s.id), store:capacityText(s.id, v.rules), s.admin or nil, s.title)
+    RavenHooks.run("OnOpened", playerId, key, s.id)
     return true
+end
+
+local opening = {}
+
+--@ One at a time for each player, a second press while the first still waits does nothing
+local function open(playerId, key, locIndex, opts)
+    if not playerId or opening[playerId] then
+        return false
+    end
+    opening[playerId] = true
+    local ok, result = pcall(begin, playerId, key, locIndex, opts or {})
+    opening[playerId] = nil
+    if not ok then
+        print(("^1[raven_vault] open %s failed: %s^7"):format(tostring(key), tostring(result)))
+        return false
+    end
+    return result
 end
 
 RegisterNetEvent("raven_vault:open", function(key, locIndex)
@@ -183,15 +241,26 @@ RegisterNetEvent("raven_vault:action", function(act, kind, name, amount)
     if s.admin and act == "put" then
         rules = v.adminPut
     end
+    local allowed, refusal = RavenHooks.allow("WillMove", playerId, s.key, s.id, act, kind, name, amount)
+    if not allowed then
+        if refusal then
+            notify(playerId, refusal)
+        end
+        return
+    end
+    --@ The hook may have waited, and the vault may have closed meanwhile
+    if sessions[playerId] ~= s then
+        return
+    end
     local ok, why, moved = store:move(player.raw, s.id, act, kind, name, amount, rules, "Vault " .. s.key)
     if not ok then
         if why then
-            notify(playerId, L[why] or why)
+            notify(playerId, why)
         end
         return
     end
 
-    Config.Hooks.OnMove(playerId, s.key, s.id, act, kind, name, moved)
+    RavenHooks.run("OnMove", playerId, s.key, s.id, act, kind, name, moved)
     --@ Only the count: every viewer keeps the header they opened with
     store:broadcast(s.id, store:capacityText(s.id, v.rules))
 
@@ -204,13 +273,14 @@ AddEventHandler("playerDropped", function()
     local playerId = source
     local s = sessions[playerId]
     if s then
-        sessions[playerId] = nil
-        store:unwatch(s.id, playerId)
+        forget(playerId, s)
     end
 end)
 
 RegisterNetEvent(Config.EventRoute.playerDeath, function()
-    close(source)
+    if not Config.UseWhileDead then
+        close(source)
+    end
 end)
 
 local CHECK_FIELDS <const> = { "job", "isAdmin", "getInventoryItem" }
@@ -247,7 +317,7 @@ if Config.AdminCommand and Config.AdminCommand ~= "" then
         key = key or "personal"
         local v = vaults[key]
         if not target or not v or v.cfg.shared then
-            return notify(admin.source, L.no_access)
+            return notify(admin.source, "no_access")
         end
         open(admin.source, key, nil, {
             admin = true,

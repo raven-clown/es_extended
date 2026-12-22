@@ -3,8 +3,11 @@ local Tools = AdminTools
 
 local on = {}
 local running = false
-local speeds <const> = { 0.4, 1.2, 3.0, 8.0 }
-local speed = 2
+local cfg = Config.Tools or {}
+local speeds = cfg.NoClipSpeeds or { 0.4, 1.2, 3.0, 8.0 }
+local speed = math.min(cfg.NoClipStart or 2, #speeds)
+local NAME_COLOR = cfg.NameColor or { 235, 236, 240, 235 }
+local TALK_COLOR = cfg.TalkColor or { 10, 175, 251, 255 }
 
 local function hud()
     local list = {}
@@ -73,9 +76,9 @@ local function noclipStep()
     end
     local mult = speeds[speed] * GetFrameTime() * 60.0
     if IsDisabledControlPressed(0, 21) then
-        mult = mult * 3.0
+        mult = mult * (cfg.NoClipFast or 3.0)
     elseif IsDisabledControlPressed(0, 19) then
-        mult = mult * 0.25
+        mult = mult * (cfg.NoClipSlow or 0.25)
     end
     local c = GetEntityCoords(ent)
     SetEntityCoordsNoOffset(ent, c.x + dx * mult, c.y + dy * mult, c.z + dz * mult, true, true, true)
@@ -100,11 +103,8 @@ local function drawName(x, y, z, text, talking)
     SetTextFont(4)
     SetTextCentre(true)
     SetTextOutline()
-    if talking then
-        SetTextColour(10, 175, 251, 255)
-    else
-        SetTextColour(235, 236, 240, 235)
-    end
+    local color = talking and TALK_COLOR or NAME_COLOR
+    SetTextColour(color[1], color[2], color[3], color[4] or 255)
     BeginTextCommandDisplayText("STRING")
     AddTextComponentSubstringPlayerName(text)
     EndTextCommandDisplayText(sx, sy)
@@ -117,7 +117,7 @@ local function names()
         local ped = GetPlayerPed(player)
         if ped ~= me then
             local pc = GetEntityCoords(ped)
-            if #(pc - c) < 60.0 then
+            if #(pc - c) < (cfg.NameDistance or 60.0) then
                 drawName(pc.x, pc.y, pc.z + 1.05, ("[%d] %s"):format(GetPlayerServerId(player), GetPlayerName(player)), NetworkIsPlayerTalking(player))
             end
         end
@@ -156,10 +156,10 @@ local function loop()
                 end
                 if on.invisible then
                     SetEntityVisible(ped, false, false)
-                    SetEntityAlpha(ped, 140, false)
+                    SetEntityAlpha(ped, cfg.InvisibleAlpha or 140, false)
                 end
-                SetRunSprintMultiplierForPlayer(pid, on.fastrun and 1.49 or 1.0)
-                SetSwimMultiplierForPlayer(pid, on.fastswim and 1.49 or 1.0)
+                SetRunSprintMultiplierForPlayer(pid, on.fastrun and (cfg.RunSpeed or 1.49) or 1.0)
+                SetSwimMultiplierForPlayer(pid, on.fastswim and (cfg.SwimSpeed or 1.49) or 1.0)
             end
             Wait(0)
         end
@@ -193,10 +193,14 @@ function Tools.reset(list)
         if not want[name] then
             on[name] = nil
             off(name)
+            RavenHooks.run("OnTool", name, false)
         end
     end
     for name in pairs(want) do
-        on[name] = true
+        if not on[name] then
+            on[name] = true
+            RavenHooks.run("OnTool", name, true)
+        end
     end
     if next(on) then
         loop()
@@ -274,7 +278,9 @@ function Tools.vehicle(op)
     elseif op == "delete" then
         SetEntityAsMissionEntity(veh, true, true)
         DeleteVehicle(veh)
+        return
     end
+    RavenHooks.run("OnVehicle", op, veh)
 end
 
 RegisterNetEvent("raven_admin:intoVehicle", function(netId)
@@ -286,18 +292,18 @@ RegisterNetEvent("raven_admin:intoVehicle", function(netId)
     local veh = NetworkDoesNetworkIdExist(netId) and NetToVeh(netId) or 0
     if veh ~= 0 then
         TaskWarpPedIntoVehicle(PlayerPedId(), veh, -1)
+        RavenHooks.run("OnVehicle", "spawn", veh)
     end
 end)
 
 if Config.NoClipKey and Config.NoClipKey ~= "" then
-    RegisterCommand("adminnoclip", function()
+    Config.FrameworkKey("adminnoclip", Locale.NoClipLabel, Config.NoClipKey, function()
         AdminClient.call("tool", { name = "noclip", on = not on.noclip }, function(res)
             if res.ok then
                 Tools.reset(res.tools or {})
             end
         end)
-    end, false)
-    RegisterKeyMapping("adminnoclip", Locale.NoClipLabel, "keyboard", Config.NoClipKey)
+    end)
 end
 
 AddEventHandler("onResourceStop", function(resource)

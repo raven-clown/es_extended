@@ -1,4 +1,3 @@
-local ESX = exports.raven_core:getSharedObject()
 local Session, Effects = UseSession, UseEffects
 
 local GRACE <const> = tonumber(Config.Grace) or 400
@@ -7,9 +6,10 @@ local GAP <const> = tonumber(Config.Gap) or 500
 
 local sessions = {}
 local recent = {}
+local waiting = {}
 
 local function refuse(src, token, reason)
-    TriggerClientEvent("raven_useitems:refused", src, token, reason)
+    TriggerClientEvent("raven_useitems:refused", src, token, Config.FrameworkMessage(reason, "error"))
 end
 
 local function log(ctx, name)
@@ -34,34 +34,38 @@ local function log(ctx, name)
 end
 
 local function finish(src, token)
+    if waiting[src] == token then
+        waiting[src] = nil
+    end
     local s, why = Session.close(sessions, src, token, GetGameTimer(), GRACE, LATE)
     if not s then
         return refuse(src, token, why == "none" and "failed" or why)
     end
-    if Config.Hooks.ItemGuarded(src) then
+    if RavenHooks.blocks("ItemGuarded", src) then
         return refuse(src, token, "guarded")
     end
     local def = Config.Items[s.name]
-    local xPlayer = ESX.GetPlayerFromId(src)
-    if not def or not xPlayer then
+    local player = Config.FrameworkPlayer(src)
+    if not def or not player then
         return refuse(src, token, "failed")
     end
-    local reason, ctx = Effects.check(xPlayer, src, s.name, def, s.target, s.from)
+    local reason, ctx = Effects.check(player, src, s.name, def, s.target, s.from)
     if reason then
         return refuse(src, token, reason)
     end
     local consume = def.consume ~= false
-    if consume and not xPlayer.removeInventoryItem(s.name, 1, "Used") then
+    if consume and not player.removeItem(s.name, 1, "Used") then
         return refuse(src, token, "no_item")
     end
     if not Effects.apply(ctx) then
         if consume then
-            xPlayer.addInventoryItem(s.name, 1, "Refund: use failed", true)
+            player.addItem(s.name, 1, "Refund: use failed", true)
         end
         return refuse(src, token, ctx.why or "failed")
     end
     TriggerClientEvent("raven_useitems:done", src, token)
     log(ctx, s.name)
+    RavenHooks.run("OnUse", src, s.name, def, ctx.target or ctx.revive)
 end
 
 RegisterNetEvent("raven_useitems:begin", function(name, token, target)
@@ -71,7 +75,7 @@ RegisterNetEvent("raven_useitems:begin", function(name, token, target)
     if not token then
         return
     end
-    if Config.Hooks.ItemGuarded(src) then
+    if RavenHooks.blocks("ItemGuarded", src) then
         return refuse(src, token, "guarded")
     end
     if not def then
@@ -83,15 +87,27 @@ RegisterNetEvent("raven_useitems:begin", function(name, token, target)
     if Session.busy(sessions, src, GetGameTimer(), LATE) then
         return refuse(src, token, "busy")
     end
-    local xPlayer = ESX.GetPlayerFromId(src)
-    if not xPlayer then
+    local player = Config.FrameworkPlayer(src)
+    if not player then
         return refuse(src, token, "failed")
     end
-    local reason, ctx = Effects.check(xPlayer, src, name, def, target, nil)
+    local reason, ctx = Effects.check(player, src, name, def, target, nil)
     if reason then
         return refuse(src, token, reason)
     end
-    local s, why = Session.open(sessions, src, name, def, token, GetGameTimer(), { target = ctx.target or ctx.revive, from = ctx.coords }, LATE)
+    --@ The player counts from the key press, so the time the hook takes is part of the use
+    local at = GetGameTimer()
+    waiting[src] = token
+    local may, refusal = RavenHooks.allow("WillUse", src, name, def, ctx.target or ctx.revive)
+    --@ The hook may have waited: cancelled, replaced by another use, or the player left
+    if waiting[src] ~= token then
+        return
+    end
+    waiting[src] = nil
+    if not may then
+        return refuse(src, token, refusal or "failed")
+    end
+    local s, why = Session.open(sessions, src, name, def, token, at, { target = ctx.target or ctx.revive, from = ctx.coords }, LATE)
     if not s then
         return refuse(src, token, why)
     end
@@ -109,9 +125,13 @@ RegisterNetEvent("raven_useitems:finish", function(token)
 end)
 
 RegisterNetEvent("raven_useitems:cancel", function(token)
+    local src = source
     token = math.tointeger(token)
     if token then
-        Session.cancel(sessions, source, token)
+        if waiting[src] == token then
+            waiting[src] = nil
+        end
+        Session.cancel(sessions, src, token)
     end
 end)
 
@@ -119,6 +139,7 @@ AddEventHandler("playerDropped", function()
     local src = source
     sessions[src] = nil
     recent[src] = nil
+    waiting[src] = nil
 end)
 
 CreateThread(function()
@@ -129,7 +150,7 @@ CreateThread(function()
 end)
 
 for name in pairs(Config.Items) do
-    ESX.RegisterUsableItem(name, function(playerId)
+    Config.FrameworkUsable(name, function(playerId)
         TriggerClientEvent("raven_useitems:use", playerId, name)
     end)
 end
@@ -142,6 +163,12 @@ end)
 exports("cancel", function(playerId)
     playerId = tonumber(playerId)
     local s = playerId and sessions[playerId]
+    if not s and playerId and waiting[playerId] then
+        local token = waiting[playerId]
+        waiting[playerId] = nil
+        refuse(playerId, token, "cancelled")
+        return true
+    end
     if not s then
         return false
     end

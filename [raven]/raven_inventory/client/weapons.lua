@@ -62,6 +62,17 @@ local function play(ped, dict, clip, ms, flag)
     RemoveAnimDict(dict)
 end
 
+--@ Config.Animations.give or .drop
+function Inv.Animate(name)
+    local def = (Config.Animations or {})[name]
+    local ped = PlayerPedId()
+    if def and not busy and not IsPedInAnyVehicle(ped, false) then
+        CreateThread(function()
+            play(ped, def.dict, def.clip, def.duration or 1000, def.flag or 48)
+        end)
+    end
+end
+
 local function equip(ped, hash, on)
     if on then
         if not HasPedGotWeapon(ped, hash, false) then

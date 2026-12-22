@@ -22,5 +22,26 @@ Config.DistanceSlack = 1.5
 --@ Admin command that opens another player's personal vault. Leave empty to disable
 Config.AdminCommand = "vaultinspect"
 
+--@ The lowest group that can use the admin command
+Config.AdminGroup = "admin"
+
+--@ true lets a dead player open vaults and keeps an open one open
+Config.UseWhileDead = false
+
 --@ Log moves to the raven_core Discord log under this name (see Config.DiscordLogs in the core)
 Config.LogName = "Vault"
+
+--@ Turn one kind of log off with false
+Config.Logs = {
+    -- ["Vault put"] = false,
+    -- ["Vault take"] = false,
+    -- ["Vault inspect"] = false,
+    -- ["Vault purge"] = false,
+}
+
+--@ How the messages look. default is for all of them; a key of config.locale.lua sets one message on its own, false hides it.
+--@ duration is in ms, title is optional
+Config.Notify = {
+    default = { title = nil, duration = 5000 },
+    -- too_far = false,
+}

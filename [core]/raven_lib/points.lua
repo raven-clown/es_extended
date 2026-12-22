@@ -12,13 +12,30 @@ local active = nil
 local blips = {}
 local textShown = false
 
-RavenPoints.showText = function(text)
+--@ A resource can replace these six. p is the point: the table that was passed to RavenPoints.add
+RavenPoints.showText = function(text, p)
     Adapter.showText(text)
 end
 
-RavenPoints.hideText = function()
+RavenPoints.hideText = function(p)
     Adapter.hideText()
 end
+
+RavenPoints.entered = function(p)
+end
+
+RavenPoints.exited = function(p)
+end
+
+--@ kind is "object" or "ped", entity is what was placed at the point
+RavenPoints.spawned = function(kind, entity, p)
+end
+
+RavenPoints.removed = function(kind, entity, p)
+end
+
+--@ true lets a dead player see and use the points
+RavenPoints.whileDead = false
 
 local function loadModel(model)
     local hash = type(model) == "number" and model or joaat(model)
@@ -36,33 +53,105 @@ local function loadModel(model)
     return hash
 end
 
+local function placeObject(p, cfg)
+    local hash = loadModel(cfg.model)
+    if not hash or not p.alive then
+        return nil
+    end
+    local c = p.coords
+    local ent = CreateObjectNoOffset(hash, c.x, c.y, c.z + (cfg.offset or 0.0), false, false, false)
+    SetEntityHeading(ent, cfg.heading or 0.0)
+    if cfg.ground then
+        PlaceObjectOnGroundProperly(ent)
+    end
+    FreezeEntityPosition(ent, true)
+    SetEntityCollision(ent, cfg.collision ~= false, cfg.collision ~= false)
+    SetModelAsNoLongerNeeded(hash)
+    return ent
+end
+
+local function playAnim(ped, anim)
+    if type(anim) ~= "table" then
+        return
+    end
+    if anim.scenario then
+        return TaskStartScenarioInPlace(ped, anim.scenario, 0, true)
+    end
+    if not anim.dict or not anim.clip or not DoesAnimDictExist(anim.dict) then
+        return
+    end
+    RequestAnimDict(anim.dict)
+    local deadline = GetGameTimer() + 5000
+    while not HasAnimDictLoaded(anim.dict) do
+        if GetGameTimer() > deadline then
+            return
+        end
+        Wait(25)
+    end
+    if DoesEntityExist(ped) then
+        TaskPlayAnim(ped, anim.dict, anim.clip, 8.0, -8.0, -1, anim.flag or 1, 0.0, false, false, false)
+    end
+    RemoveAnimDict(anim.dict)
+end
+
+local function placePed(p, cfg)
+    local hash = loadModel(cfg.model)
+    if not hash or not p.alive then
+        return nil
+    end
+    local c = p.coords
+    local ped = CreatePed(4, hash, c.x, c.y, c.z + (cfg.offset or -1.0), cfg.heading or 0.0, false, false)
+    SetModelAsNoLongerNeeded(hash)
+    if ped == 0 then
+        return nil
+    end
+    FreezeEntityPosition(ped, true)
+    SetEntityInvincible(ped, true)
+    SetBlockingOfNonTemporaryEvents(ped, true)
+    SetEntityCollision(ped, cfg.collision ~= false, cfg.collision ~= false)
+    return ped
+end
+
 local function spawnObject(p)
-    local cfg = p.object
     p.spawning = true
     CreateThread(function()
-        local hash = loadModel(cfg.model)
-        if hash and p.alive then
-            local c = p.coords
-            local ent = CreateObjectNoOffset(hash, c.x, c.y, c.z + (cfg.offset or 0.0), false, false, false)
-            SetEntityHeading(ent, cfg.heading or 0.0)
-            if cfg.ground then
-                PlaceObjectOnGroundProperly(ent)
-            end
-            FreezeEntityPosition(ent, true)
-            SetEntityCollision(ent, cfg.collision ~= false, cfg.collision ~= false)
-            SetModelAsNoLongerNeeded(hash)
-            p.entity = ent
-        end
+        local object = p.object and placeObject(p, p.object) or nil
+        local ped = p.ped and p.alive and placePed(p, p.ped) or nil
+        p.object_entity, p.ped_entity = object, ped
+        p.entity = object or ped
+        --@ A model that does not exist is not tried again every scan
+        p.failed = not p.entity and p.alive or nil
         p.spawning = false
+        if object then
+            RavenPoints.spawned("object", object, p)
+        end
+        if ped then
+            playAnim(ped, p.ped.animation)
+            RavenPoints.spawned("ped", ped, p)
+        end
+        --@ The points were rebuilt while the models were loading
+        if not p.alive then
+            RavenPoints.despawn(p)
+        end
     end)
 end
 
 local function despawnObject(p)
-    if p.entity and DoesEntityExist(p.entity) then
-        DeleteEntity(p.entity)
+    for kind, entity in pairs({ object = p.object_entity or false, ped = p.ped_entity or false }) do
+        if entity then
+            local ok, err = pcall(RavenPoints.removed, kind, entity, p)
+            if not ok then
+                print(("^1[%s] points: %s^7"):format(GetCurrentResourceName(), tostring(err)))
+            end
+            if DoesEntityExist(entity) then
+                DeleteEntity(entity)
+            end
+        end
     end
-    p.entity = nil
+    p.entity, p.object_entity, p.ped_entity = nil, nil, nil
 end
+
+RavenPoints.despawn = despawnObject
 
 local function stream(p, what)
     if what == "spawn" then
@@ -77,7 +166,49 @@ function RavenPoints.add(p)
     return p
 end
 
+local function run(fn, p)
+    if fn then
+        CreateThread(function()
+            fn(p)
+        end)
+    end
+end
+
+--@ An error in a replaced text function is printed, the points keep working
+local function text(fn, ...)
+    local ok, err = pcall(fn, ...)
+    if not ok then
+        print(("^1[%s] text UI: %s^7"):format(GetCurrentResourceName(), tostring(err)))
+    end
+end
+
+local function setActive(p)
+    if p == active then
+        return
+    end
+    local left = active
+    active = p
+    --@ The text goes away before exited runs, so exited can put up a text of its own
+    if textShown and not (p and p.text) then
+        textShown = false
+        text(RavenPoints.hideText, left)
+    end
+    if left then
+        run(left.onExit, left)
+        run(RavenPoints.exited, left)
+    end
+    if p then
+        if p.text then
+            textShown = true
+            text(RavenPoints.showText, p.text, p)
+        end
+        run(p.onEnter, p)
+        run(RavenPoints.entered, p)
+    end
+end
+
 function RavenPoints.clear()
+    setActive(nil)
     for i = 1, #points do
         points[i].alive = false
         despawnObject(points[i])
@@ -85,11 +216,7 @@ function RavenPoints.clear()
     for i = 1, #blips do
         RemoveBlip(blips[i])
     end
-    points, drawn, blips, active = {}, {}, {}, nil
-    if textShown then
-        RavenPoints.hideText()
-        textShown = false
-    end
+    points, drawn, blips = {}, {}, {}
 end
 
 function RavenPoints.refreshBlips()
@@ -119,38 +246,35 @@ function RavenPoints.active()
     return active
 end
 
-local function setActive(p)
-    if p == active then
-        return
-    end
-    active = p
-    if p and p.onEnter then
-        CreateThread(function()
-            p.onEnter(p)
-        end)
-    end
-    if p and p.text then
-        RavenPoints.showText(p.text)
-        textShown = true
-    elseif textShown then
-        RavenPoints.hideText()
-        textShown = false
-    end
-end
-
 CreateThread(function()
     while true do
         local ped = PlayerPedId()
         local pos = GetEntityCoords(ped)
         local near, best = Rules.scan(points, function(p)
             return #(pos - p.coords)
-        end, IsEntityDead(ped), IsPedInAnyVehicle(ped, false), stream)
+        end, not RavenPoints.whileDead and IsEntityDead(ped), IsPedInAnyVehicle(ped, false), stream)
 
         drawn = near
         setActive(best)
         Wait(Rules.nextWait(#near, best))
     end
 end)
+
+local function drawTitle(p, col)
+    local t = p.title
+    SetDrawOrigin(p.coords.x, p.coords.y, p.coords.z + (t.offset or 0.85), 0)
+    SetTextScale(0.0, t.scale or 0.35)
+    SetTextFont(t.font or 4)
+    SetTextCentre(true)
+    SetTextColour(col[1], col[2], col[3], 255)
+    if t.outline ~= false then
+        SetTextOutline()
+    end
+    BeginTextCommandDisplayText("STRING")
+    AddTextComponentSubstringPlayerName(t.text)
+    EndTextCommandDisplayText(0.0, 0.0)
+    ClearDrawOrigin()
+end
 
 CreateThread(function()
     while true do
@@ -160,10 +284,15 @@ CreateThread(function()
             for i = 1, #drawn do
                 local p = drawn[i]
                 local m = p.marker
-                local col = Rules.markerColor(p, active)
-                local size = Rules.markerSize(p)
-                DrawMarker(m.sprite or 27, p.coords.x, p.coords.y, p.coords.z + (m.offset or -0.95), 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,
-                    size, size, m.height or 1.0, col[1], col[2], col[3], col[4], false, false, 2, m.rotate == true, nil, nil, false)
+                if m and m.enable ~= false then
+                    local col = Rules.markerColor(p, active)
+                    local size = Rules.markerSize(p)
+                    DrawMarker(m.sprite or 27, p.coords.x, p.coords.y, p.coords.z + (m.offset or -0.95), 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,
+                        size, size, m.height or 1.0, col[1], col[2], col[3], col[4], false, false, 2, m.rotate == true, nil, nil, false)
+                end
+                if p.title then
+                    drawTitle(p, Rules.titleColor(p, active))
+                end
             end
             Wait(0)
         end

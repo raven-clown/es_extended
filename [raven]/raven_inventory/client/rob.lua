@@ -1,5 +1,3 @@
-local ESX = exports.raven_core:getSharedObject()
-
 local GAME <const> = Config.Locale.GAME
 local Rob = Config.Rob or { enabled = false }
 local HandsUp = Config.HandsUp or { enabled = false }
@@ -29,7 +27,7 @@ local function stopRobbing(tell, fromBar)
         ClearPedTasks(ped)
         FreezeEntityPosition(ped, false)
     elseif not fromBar then
-        ESX.CancelProgressbar()
+        RavenHooks.run("ProgressStop")
     end
     if tell then
         TriggerServerEvent("raven_inventory:robCancel")
@@ -45,21 +43,21 @@ local function targetGap(serverId)
 end
 
 if Rob.enabled then
-    ESX.RegisterInput(Rob.command, GAME.rob_input, "keyboard", Rob.key, function()
+    Config.FrameworkKey(Rob.command, GAME.rob_input, Rob.key, function()
         if robbing or Inv.open or Inv.blocked or Inv.handsUp or Inv.IsDead() or IsPedInAnyVehicle(PlayerPedId(), false) then
             return
         end
 
         if not weapons[GetSelectedPedWeapon(PlayerPedId())] then
-            return ESX.ShowNotification(GAME.rob_weapon, "error")
+            return Inv.NotifyKey("rob_weapon")
         end
 
-        local player, distance = ESX.Game.GetClosestPlayer()
-        if player == -1 or distance > Rob.distance then
-            return ESX.ShowNotification(GAME.no_player_near, "error")
+        local near = Inv.Near(Rob.distance)[1]
+        if not near then
+            return Inv.NotifyKey("no_player_near")
         end
 
-        TriggerServerEvent("raven_inventory:robStart", GetPlayerServerId(player))
+        TriggerServerEvent("raven_inventory:robStart", near.id)
     end)
 end
 
@@ -73,22 +71,16 @@ RegisterNetEvent("raven_inventory:robProgress", function(target, duration)
     local mine = token
     local ped = PlayerPedId()
 
-    if GetResourceState("esx_progressbar") == "started" then
-        local shown = ESX.Progressbar(GAME.rob_progress, duration, {
-            FreezePlayer = true,
-            animation = { type = "Scenario", Scenario = SCENARIO },
-            onCancel = function()
-                if token == mine then
-                    stopRobbing(true, true)
-                end
-            end,
-        })
-        if not shown then
-            setRobbing(nil)
-            token = token + 1
-            return TriggerServerEvent("raven_inventory:robCancel")
+    local shown = RavenHooks.ask("Progress", nil, GAME.rob_progress, duration, function()
+        if token == mine then
+            stopRobbing(true, true)
         end
-    else
+    end)
+    if shown == false then
+        setRobbing(nil)
+        token = token + 1
+        return TriggerServerEvent("raven_inventory:robCancel")
+    elseif not shown then
         ownBar = true
         FreezeEntityPosition(ped, true)
         TaskStartScenarioInPlace(ped, SCENARIO, 0, true)
@@ -99,7 +91,7 @@ RegisterNetEvent("raven_inventory:robProgress", function(target, duration)
         while token == mine and GetGameTimer() < endAt do
             Wait(200)
             if Inv.IsDead() or targetGap(target) > Rob.distance + 1.0 then
-                ESX.ShowNotification(GAME.rob_stopped, "error")
+                Inv.NotifyKey("rob_stopped")
                 return stopRobbing(true)
             end
         end
@@ -118,11 +110,9 @@ RegisterNetEvent("raven_inventory:robProgress", function(target, duration)
     end)
 end)
 
-RegisterNetEvent("raven_inventory:robStopped", function(reason)
+RegisterNetEvent("raven_inventory:robStopped", function(reason, kind)
     stopRobbing(false)
-    if reason and GAME[reason] then
-        ESX.ShowNotification(GAME[reason], "error")
-    end
+    Inv.NotifyReason(reason, kind)
 end)
 
 local function keepHandsUp()
@@ -179,7 +169,7 @@ AddStateBagChangeHandler("handsUp", ("player:%d"):format(GetPlayerServerId(Playe
 end)
 
 if HandsUp.enabled then
-    ESX.RegisterInput(HandsUp.command, GAME.handsup_input, "keyboard", HandsUp.key, function()
+    Config.FrameworkKey(HandsUp.command, GAME.handsup_input, HandsUp.key, function()
         if Inv.IsDead() or (not Inv.handsUp and (robbing or IsPedInAnyVehicle(PlayerPedId(), false))) then
             return
         end
@@ -201,7 +191,7 @@ AddEventHandler("onResourceStop", function(name)
             ClearPedTasks(ped)
             FreezeEntityPosition(ped, false)
         else
-            ESX.CancelProgressbar()
+            RavenHooks.run("ProgressStop")
         end
     end
     if Inv.handsUp then

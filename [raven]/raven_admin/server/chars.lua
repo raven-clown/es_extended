@@ -1,12 +1,9 @@
 AdminChars = {}
 local Chars = AdminChars
 local Core, Char, Store, Players = AdminCore, AdminChar, AdminStore, AdminPlayers
-local ESX = Core.ESX
 
 local HOLD_MS <const> = 15000
 local WRITE_MS <const> = 30000
-local READ <const> = "SELECT `accounts`, `inventory`, `loadout` FROM `users` WHERE `identifier` = ?"
-local WRITE <const> = "UPDATE `users` SET `accounts` = ?, `inventory` = ?, `loadout` = ? WHERE `identifier` = ? AND `accounts` <=> ? AND `inventory` <=> ? AND `loadout` <=> ?"
 
 local function decode(s)
     if type(s) ~= "string" or s == "" then
@@ -16,12 +13,7 @@ local function decode(s)
     return ok and type(v) == "table" and v or {}
 end
 
-function Chars.owns(license, identifier)
-    if type(identifier) ~= "string" or #identifier > 80 then
-        return false
-    end
-    return Store.single("SELECT 1 AS `ok` FROM `raven_admin_chars` WHERE `license` = ? AND `identifier` = ? LIMIT 1", { license, identifier }) ~= nil
-end
+Chars.owns = Store.owns
 
 function Chars.latest(license)
     local row = Store.single("SELECT `identifier` FROM `raven_admin_chars` WHERE `license` = ? ORDER BY `last_seen` DESC LIMIT 1", { license })
@@ -29,9 +21,9 @@ function Chars.latest(license)
 end
 
 local function liveOf(src, identifier)
-    local xPlayer = src and ESX.GetPlayerFromId(src)
-    if xPlayer and xPlayer.identifier == identifier then
-        return xPlayer
+    local player = src and Config.FrameworkPlayer(src)
+    if player and player.identifier == identifier then
+        return player
     end
     return nil
 end
@@ -50,11 +42,11 @@ function Chars.resolve(ctx, license, identifier, selfOk)
     elseif identifier ~= current and not Chars.owns(l, identifier) then
         return nil, "bad"
     end
-    local xPlayer = liveOf(src, identifier)
-    if not xPlayer and not AdminStaff.can(ctx.role, "players.offline") then
+    local player = liveOf(src, identifier)
+    if not player and not AdminStaff.can(ctx.role, "players.offline") then
         return nil, "denied"
     end
-    return { license = l, identifier = identifier, src = src, xPlayer = xPlayer }
+    return { license = l, identifier = identifier, src = src, player = player }
 end
 
 function Chars.forRecipient(license, identifier)
@@ -72,31 +64,24 @@ function Chars.forRecipient(license, identifier)
     if not identifier then
         return nil
     end
-    return { license = license, identifier = identifier, src = src, xPlayer = liveOf(src, identifier) }
+    return { license = license, identifier = identifier, src = src, player = liveOf(src, identifier) }
 end
 
 local HOLD_ERRORS <const> = { online = "held", loading = "held", busy = "held", bad = "bad" }
 
 function Chars.offline(identifier, fn)
-    local ok, token = pcall(function()
-        return exports.raven_core:holdCharacter(identifier, HOLD_MS)
-    end)
-    if not ok or token == nil or token == true then
+    local token = Config.FrameworkHold(identifier, HOLD_MS)
+    if token == nil then
         return nil, "core"
     end
     if type(token) ~= "number" then
         return nil, HOLD_ERRORS[token] or "held"
     end
     local function renew()
-        local fine, still = pcall(function()
-            return exports.raven_core:renewCharacter(identifier, token, WRITE_MS)
-        end)
-        return fine and still == true
+        return Config.FrameworkRenew(identifier, token, WRITE_MS)
     end
     local done, a, b = pcall(fn, renew)
-    pcall(function()
-        exports.raven_core:releaseCharacter(identifier, token)
-    end)
+    Config.FrameworkRelease(identifier, token)
     if not done then
         print(("^1[raven_admin] offline edit of %s failed: %s^7"):format(identifier, tostring(a)))
         return nil, "failed"
@@ -105,7 +90,7 @@ function Chars.offline(identifier, fn)
 end
 
 function Chars.read(identifier)
-    local row = Store.single(READ, { identifier })
+    local row = Store.run(Config.DatabaseCharacter, identifier)
     if not row then
         return nil
     end
@@ -113,12 +98,12 @@ function Chars.read(identifier)
 end
 
 function Chars.limits()
-    local ok, maxAmmo = pcall(ESX.GetConfig, "MaxAmmo")
+    local ok, maxAmmo = pcall(Config.FrameworkMaxAmmo)
     return {
         items = Config.Limits.Items,
         money = Config.Limits.Money,
         ammo = Config.Limits.Ammo,
-        maxAmmo = ok and tonumber(maxAmmo) or 9999,
+        maxAmmo = ok and maxAmmo or 9999,
         maxCount = 2147483647,
     }
 end
@@ -127,64 +112,62 @@ function Chars.write(identifier, row, have, renew)
     if not renew() then
         return false
     end
-    local n = Store.update(WRITE, {
-        json.encode(have.accounts), json.encode(have.items), json.encode(have.weapons),
-        identifier, row.accounts, row.inventory, row.loadout,
-    })
+    local n = Store.run(Config.DatabaseSaveCharacter, identifier, json.encode(have.accounts), json.encode(have.items), json.encode(have.weapons), row)
     return (n or 0) > 0
 end
 
 function Chars.ledger(identifier, rows, reason)
     for _, r in ipairs(rows) do
-        pcall(function()
-            exports.raven_core:ledgerHolder({ holder = identifier, kind = r.kind, name = r.name, delta = r.delta, after = r.after, reason = reason })
-        end)
+        Config.FrameworkLedger({ holder = identifier, kind = r.kind, name = r.name, delta = r.delta, after = r.after, reason = reason })
     end
 end
 
-local function liveHave(xPlayer)
-    local have = { items = xPlayer.getInventory(true), accounts = {}, weapons = {} }
-    for _, a in ipairs(xPlayer.getAccounts()) do
+local function liveHave(player)
+    local have = { items = {}, accounts = {}, weapons = {} }
+    for _, item in ipairs(player.items()) do
+        have.items[item.name] = item.count
+    end
+    for _, a in ipairs(player.accounts()) do
         have.accounts[a.name] = a.money
     end
-    for _, w in ipairs(xPlayer.getLoadout()) do
+    for _, w in ipairs(player.weapons()) do
         have.weapons[w.name] = { ammo = w.ammo or 0 }
     end
     return have
 end
 
-local function liveApply(xPlayer, plan, note)
+local function liveApply(player, plan, note)
     if plan.kind == "item" then
         local d = plan.after - plan.before
         if d > 0 then
-            return xPlayer.addInventoryItem(plan.name, d, note, true) ~= false
+            return player.addItem(plan.name, d, note)
         end
-        return xPlayer.removeInventoryItem(plan.name, -d, note) ~= false
+        return player.removeItem(plan.name, -d, note)
     elseif plan.kind == "money" then
-        return xPlayer.setAccountMoney(plan.name, plan.after, note) ~= false
+        return player.setMoney(plan.name, plan.after, note)
     end
     if plan.after == nil then
-        xPlayer.removeWeapon(plan.name)
+        player.removeWeapon(plan.name)
     elseif plan.before == nil then
-        xPlayer.addWeapon(plan.name, plan.after)
+        player.addWeapon(plan.name, plan.after)
     elseif plan.after > plan.before then
-        xPlayer.addWeaponAmmo(plan.name, plan.after - plan.before)
+        player.addAmmo(plan.name, plan.after - plan.before)
     else
-        xPlayer.removeWeaponAmmo(plan.name, plan.before - plan.after)
+        player.removeAmmo(plan.name, plan.before - plan.after)
     end
     return true
 end
 
 function Chars.edit(target, build, note)
-    if target.xPlayer then
-        if target.xPlayer.dropping then
+    if target.player then
+        if target.player.leaving then
             return nil, "held"
         end
-        local plan, err = build(liveHave(target.xPlayer))
+        local plan, err = build(liveHave(target.player))
         if not plan then
             return nil, err
         end
-        if not liveApply(target.xPlayer, plan, note) then
+        if not liveApply(target.player, plan, note) then
             return nil, "failed"
         end
         return plan
@@ -227,7 +210,7 @@ function Chars.setJob(identifier, job, grade)
         if not renew() then
             return nil, "held"
         end
-        local n = Store.update("UPDATE `users` SET `job` = ?, `job_grade` = ? WHERE `identifier` = ?", { job, grade, identifier })
+        local n = Store.run(Config.DatabaseSetJob, identifier, job, grade)
         if (n or 0) < 1 then
             return nil, "missing"
         end
@@ -240,12 +223,7 @@ function Chars.setPosition(identifier, pos)
         if not renew() then
             return nil, "held"
         end
-        local n
-        if pos then
-            n = Store.update("UPDATE `users` SET `position` = ? WHERE `identifier` = ?", { json.encode(pos), identifier })
-        else
-            n = Store.update("UPDATE `users` SET `position` = NULL WHERE `identifier` = ?", { identifier })
-        end
+        local n = Store.run(Config.DatabaseSetPosition, identifier, pos and json.encode(pos) or nil)
         if (n or 0) < 1 then
             return nil, "missing"
         end

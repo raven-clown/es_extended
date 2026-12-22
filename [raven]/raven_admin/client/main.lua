@@ -1,7 +1,7 @@
-local ESX = exports.raven_core:getSharedObject()
-
-AdminClient = { ESX = ESX }
+AdminClient = {}
 local Client = AdminClient
+local Hooks = RavenHooks
+local notice = RavenNotice.new(Locale)
 
 local open = false
 
@@ -13,28 +13,29 @@ local function close()
     open = false
     SetNuiFocus(false, false)
     SendNUIMessage({ action = "close" })
+    Hooks.run("Closed")
 end
 
 local function show()
-    if open then
+    if open or not Hooks.allow("CanOpen") then
         return
     end
-    ESX.TriggerServerCallback("raven_admin:call", function(res)
-        if type(res) ~= "table" or not res.ok then
+    Config.FrameworkAsk("raven_admin:call", function(res)
+        if open or type(res) ~= "table" or not res.ok then
             return
         end
         open = true
         SetNuiFocus(true, true)
         AdminTools.reset(res.tools or {})
-        SendNUIMessage({ action = "open", data = res, locale = Locale.UI })
-    end, "open", {})
+        SendNUIMessage({ action = "open", data = AdminView.open(res, GetPlayerServerId(PlayerId())), locale = Locale.UI, look = Config.Look })
+        Hooks.run("Opened")
+    end, "open", { version = AdminView.version() })
 end
 
-RegisterCommand(Config.Command, show, false)
-RegisterKeyMapping(Config.Command, Locale.KeyLabel, "keyboard", Config.Key)
+Config.FrameworkKey(Config.Command, Locale.KeyLabel, Config.Key, show)
 
 function Client.call(name, payload, cb)
-    ESX.TriggerServerCallback("raven_admin:call", function(res)
+    Config.FrameworkAsk("raven_admin:call", function(res)
         cb(type(res) == "table" and res or { ok = false, error = "failed" })
     end, name, payload or {})
 end
@@ -164,6 +165,12 @@ RegisterNUICallback("call", function(data, cb)
     end)
 end)
 
+--@ The tool list and banner show without the panel, so the colours are sent as soon as the page is there
+RegisterNUICallback("ready", function(_, cb)
+    cb({ ok = true })
+    SendNUIMessage({ action = "look", look = Config.Look })
+end)
+
 RegisterNUICallback("close", function(_, cb)
     cb({ ok = true })
     close()
@@ -186,39 +193,31 @@ RegisterNetEvent("raven_admin:avatar", function(license, url)
     end
 end)
 
-RegisterNetEvent("raven_admin:warned", function(text)
-    ESX.ShowNotification(Locale.Warned .. tostring(text))
+RegisterNetEvent("raven_admin:notify", function(...)
+    Config.Hooks.Notify(notice.read(...))
 end)
 
-RegisterNetEvent("raven_admin:notify", function(text)
-    if type(text) == "string" then
-        ESX.ShowNotification(text)
+RegisterNetEvent("raven_admin:report", function(kind, id, name, player)
+    if kind == AdminWire.REPORT.new then
+        Config.Hooks.Notify(notice.read(notice.pack("ReportNew", "info", id, name, player)))
     end
-end)
-
-RegisterNetEvent("raven_admin:report", function(data)
-    if type(data) ~= "table" then
-        return
-    end
-    if data.kind == "new" then
-        ESX.ShowNotification(Locale.ReportNew:format(tostring(data.id), tostring(data.name), tostring(data.player)))
-    end
-    SendNUIMessage({ action = "report", kind = tostring(data.kind), id = tonumber(data.id) })
+    SendNUIMessage({ action = "report", kind = AdminWire.REPORT_NAMES[kind], id = id })
 end)
 
 RegisterNetEvent("raven_admin:flag", function(row)
-    if type(row) == "table" then
-        SendNUIMessage({ action = "flag", row = row })
+    SendNUIMessage({ action = "flag", row = AdminWire.flag.unpack(row) })
+end)
+
+--@ by is false for the server itself. The rest is a text, or the number of one with its values
+RegisterNetEvent("raven_admin:announce", function(by, ...)
+    local text = notice.read(...)
+    if not text then
+        return
     end
-end)
-
-RegisterNetEvent("raven_admin:received", function()
-    ESX.ShowNotification(Locale.Received)
-end)
-
-RegisterNetEvent("raven_admin:announce", function(data)
-    if type(data) == "table" then
-        SendNUIMessage({ action = "announce", text = tostring(data.text), by = tostring(data.by or ""), seconds = tonumber(data.seconds) or 10 })
+    by = by or Config.Restarts and Config.Restarts.By or "Server"
+    local seconds = Config.AnnounceSeconds
+    if Hooks.ask("Announce", false, text, by, seconds) ~= true then
+        SendNUIMessage({ action = "announce", text = text, by = by, seconds = seconds })
     end
 end)
 

@@ -38,6 +38,7 @@ function Duty.start(license, name, src)
         return nil
     end
     mark(src, true)
+    RavenHooks.run("OnDuty", license, true)
     return now
 end
 
@@ -53,6 +54,7 @@ function Duty.stop(license, src)
         return true
     end
     Store.update("UPDATE `raven_admin_duty` SET `ended_at` = ? WHERE `id` = ?", { os.time(), s.id })
+    RavenHooks.run("OnDuty", license, false)
     return true
 end
 
@@ -144,7 +146,7 @@ AddEventHandler("onResourceStop", function(name)
     local now = os.time()
     for license, s in pairs(shifts) do
         if s.id then
-            MySQL.update("UPDATE `raven_admin_duty` SET `ended_at` = ? WHERE `id` = ?", { now, s.id })
+            Config.DatabaseUpdateLater("UPDATE `raven_admin_duty` SET `ended_at` = ? WHERE `id` = ?", { now, s.id })
         end
         shifts[license] = nil
     end

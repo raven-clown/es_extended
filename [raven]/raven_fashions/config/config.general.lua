@@ -37,3 +37,10 @@ Config.Commands = {
     hide = "hidefashion",
     clear = "clearfashion",
 }
+
+--@ How the messages look. default is for all of them; a key of config.locale.lua sets one message on its own, false hides it.
+--@ duration is in ms, title is optional
+Config.Notify = {
+    default = { title = nil, duration = 5000 },
+    -- worn = false,
+}

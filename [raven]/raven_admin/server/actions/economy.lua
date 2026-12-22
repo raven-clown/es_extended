@@ -1,5 +1,4 @@
 local Core, A = AdminCore, AdminActions
-local ESX = Core.ESX
 local Input, Cart, Staff, Players, Chars = AdminInput, AdminCart, AdminStaff, AdminPlayers, AdminChars
 local fail = Core.fail
 local L = Config.Limits
@@ -10,9 +9,12 @@ local function giveVehicles(identifier, cart, reason)
     local now = os.time()
     for _, v in ipairs(cart.vehicles) do
         for _ = 1, v.count do
-            local plate = exports.raven_garage:newPlate()
             local expires = v.days > 0 and (now + v.days * 86400) or nil
-            if not plate or not exports.raven_garage:addVehicle(identifier, plate, { model = v.name }, v.vtype, Core.garageFor(v.vtype), { expires = expires, reason = "admin: " .. reason }) then
+            local fine, added = pcall(function()
+                local plate = Config.Garage.newPlate()
+                return plate and Config.Garage.add(identifier, plate, v.name, v.vtype, Core.garageFor(v.vtype), expires, "admin: " .. reason)
+            end)
+            if not fine or not added then
                 ok = false
             end
         end
@@ -21,25 +23,19 @@ local function giveVehicles(identifier, cart, reason)
 end
 
 local function toVault(identifier, cart)
-    local ok, id = pcall(function()
-        return exports.raven_vault:personalId(identifier, "personal")
-    end)
+    local ok, id = pcall(Config.Vault.personal, identifier)
     if not ok or type(id) ~= "string" then
         return false
     end
     local all = true
     local rest = { items = {}, weapons = {}, money = {}, vehicles = {} }
     local function put(kind, name, amount, extra, line, list)
-        local fine, fits = pcall(function()
-            return exports.raven_vault:fits(id, kind, name, amount)
-        end)
+        local fine, fits = pcall(Config.Vault.fits, id, kind, name, amount)
         if not fine or not fits then
             list[#list + 1] = line
             return
         end
-        local done, res = pcall(function()
-            return exports.raven_vault:addItem(id, kind, name, amount, extra)
-        end)
+        local done, res = pcall(Config.Vault.add, id, kind, name, amount, extra)
         if not done or not res then
             all = false
         end
@@ -60,37 +56,35 @@ local function hasStuff(cart)
     return #cart.items + #cart.weapons + #cart.money > 0
 end
 
-local function give(xPlayer, cart, note, reason)
-    if xPlayer.dropping then
+local function give(player, cart, note, reason)
+    if player.leaving then
         return false
     end
     local ok = true
-    if #cart.vehicles > 0 and not giveVehicles(xPlayer.identifier, cart, reason) then
+    if #cart.vehicles > 0 and not giveVehicles(player.identifier, cart, reason) then
         ok = false
     end
     for _, it in ipairs(cart.items) do
-        if not xPlayer.addInventoryItem(it.name, it.count, note, true) then
+        if not player.addItem(it.name, it.count, note) then
             ok = false
         end
     end
     for _, w in ipairs(cart.weapons) do
-        if xPlayer.hasWeapon(w.name) then
+        if player.hasWeapon(w.name) then
             if w.ammo > 0 then
-                xPlayer.addWeaponAmmo(w.name, w.ammo)
+                player.addAmmo(w.name, w.ammo)
             end
         else
-            xPlayer.addWeapon(w.name, w.ammo)
+            player.addWeapon(w.name, w.ammo)
         end
     end
     for _, m in ipairs(cart.money) do
-        if xPlayer.addAccountMoney(m.name, m.amount, note) == false then
+        if not player.addMoney(m.name, m.amount, note) then
             ok = false
         end
     end
-    if xPlayer.flushInventory then
-        xPlayer.flushInventory()
-    end
-    TriggerClientEvent("raven_admin:received", xPlayer.source)
+    player.flush()
+    Config.FrameworkNotify(player.source, "Received", "success")
     return ok
 end
 
@@ -104,7 +98,7 @@ A.grant = { perm = "panel", run = function(ctx, p)
             return fail("denied")
         end
     end
-    if #cart.vehicles > 0 and GetResourceState("raven_garage") ~= "started" then
+    if #cart.vehicles > 0 and not Config.Garage.running() then
         return fail("garage")
     end
     local reason = Input.text(p.reason, 3, 200)
@@ -119,7 +113,7 @@ A.grant = { perm = "panel", run = function(ctx, p)
         return fail("denied")
     end
     local dest = p.dest == "vault" and "vault" or "person"
-    if dest == "vault" and hasStuff(cart) and GetResourceState("raven_vault") ~= "started" then
+    if dest == "vault" and hasStuff(cart) and not Config.Vault.running() then
         return fail("vault")
     end
     local note = "admin: " .. reason
@@ -141,9 +135,9 @@ A.grant = { perm = "panel", run = function(ctx, p)
         add(r)
     else
         for _, src in ipairs(Core.targets(ctx, targets)) do
-            local xPlayer = ESX.GetPlayerFromId(src)
-            if xPlayer then
-                add({ src = src, identifier = xPlayer.identifier, xPlayer = xPlayer })
+            local player = Config.FrameworkPlayer(src)
+            if player then
+                add({ src = src, identifier = player.identifier, player = player })
             end
         end
         for _, license in ipairs(targets.licenses or {}) do
@@ -154,14 +148,14 @@ A.grant = { perm = "panel", run = function(ctx, p)
         return fail(targets.mode == "near" and "nobody" or "offline")
     end
     for _, r in ipairs(recipients) do
-        if not r.xPlayer and not Staff.can(ctx.role, "players.offline") then
+        if not r.player and not Staff.can(ctx.role, "players.offline") then
             return fail("denied")
         end
     end
 
     local function toPerson(r, part, withVehicles)
-        if r.xPlayer then
-            return give(r.xPlayer, part, note, reason)
+        if r.player then
+            return give(r.player, part, note, reason)
         end
         local ok = true
         if withVehicles and #part.vehicles > 0 and not giveVehicles(r.identifier, part, reason) then
@@ -176,7 +170,7 @@ A.grant = { perm = "panel", run = function(ctx, p)
     local given, failed, offline = 0, 0, 0
     for i, r in ipairs(recipients) do
         local ok
-        if r.xPlayer and r.xPlayer.dropping then
+        if r.player and r.player.leaving then
             ok = false
         elseif dest == "vault" then
             ok = true
@@ -192,13 +186,13 @@ A.grant = { perm = "panel", run = function(ctx, p)
                     ok = false
                 end
             end
-            if r.xPlayer then
-                TriggerClientEvent("raven_admin:received", r.src)
+            if r.player then
+                Config.FrameworkNotify(r.src, "Received", "success")
             end
         else
             ok = toPerson(r, cart, true)
         end
-        if not r.xPlayer then
+        if not r.player then
             offline = offline + 1
         end
         if ok then
@@ -264,7 +258,7 @@ A.money = { perm = "money.edit", run = function(ctx, p)
         { name = "Account", value = name, inline = true },
         { name = "Before", value = tostring(plan.before), inline = true },
         { name = "After", value = tostring(plan.after), inline = true },
-        { name = "In game", value = target.xPlayer and "yes" or "no", inline = true },
+        { name = "In game", value = target.player and "yes" or "no", inline = true },
     })
     return { ok = true, money = plan.after, char = Core.charData(target.identifier, target.src) }
 end }
@@ -276,17 +270,17 @@ A.setJob = { perm = "job.set", run = function(ctx, p)
     end
     local job = type(p.job) == "string" and p.job:sub(1, 50) or nil
     local grade = Input.count((tonumber(p.grade) or -1) + 1, 1000)
-    if not job or not grade or not ESX.DoesJobExist(job, grade - 1) then
+    if not job or not grade or not Config.FrameworkJobExists(job, grade - 1) then
         return fail("bad")
     end
     grade = grade - 1
     local before
-    if target.xPlayer then
-        if target.xPlayer.dropping then
+    if target.player then
+        if target.player.leaving then
             return fail("held")
         end
-        before =("%s %s"):format(target.xPlayer.job.name, target.xPlayer.job.grade)
-        target.xPlayer.setJob(job, grade)
+        before = ("%s %s"):format(target.player.job.name, target.player.job.grade)
+        target.player.setJob(job, grade)
     else
         local ok, jerr = Chars.setJob(target.identifier, job, grade)
         if not ok then
@@ -296,7 +290,7 @@ A.setJob = { perm = "job.set", run = function(ctx, p)
     end
     Core.log(ctx, "set_job", "Job", ("%s -> %s %d"):format(before, job, grade), target.src or target.license, {
         { name = "Character", value = target.identifier, inline = true },
-        { name = "In game", value = target.xPlayer and "yes" or "no", inline = true },
+        { name = "In game", value = target.player and "yes" or "no", inline = true },
     })
     return { ok = true, char = Core.charData(target.identifier, target.src) }
 end }

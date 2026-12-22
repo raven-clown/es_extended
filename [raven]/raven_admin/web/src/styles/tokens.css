@@ -1,5 +1,6 @@
 :root {
-  --u: calc(1vh / 1080 * 100);
+  --ui-scale: 1;
+  --u: calc(1vh / 1080 * 100 * var(--ui-scale));
 
   --scrim: rgba(5, 7, 12, 0.55);
   --frame: rgba(14, 17, 27, 0.5);
@@ -25,13 +26,14 @@
 
   --accent: #0aaffb;
   --accent-rgb: 10, 175, 251;
-  --accent-soft: rgba(10, 175, 251, 0.14);
-  --accent-line: rgba(10, 175, 251, 0.42);
+  --accent-soft: rgba(var(--accent-rgb), 0.14);
+  --accent-line: rgba(var(--accent-rgb), 0.42);
   --selected: #152f44;
   --on-accent: #ffffff;
   --dead: #ff5d5d;
-  --dead-soft: rgba(255, 93, 93, 0.12);
-  --dead-line: rgba(255, 93, 93, 0.42);
+  --dead-rgb: 255, 93, 93;
+  --dead-soft: rgba(var(--dead-rgb), 0.12);
+  --dead-line: rgba(var(--dead-rgb), 0.42);
   --ok: #3ecf8e;
   --ok-soft: rgba(62, 207, 142, 0.12);
   --ok-line: rgba(62, 207, 142, 0.4);
@@ -45,7 +47,7 @@
   --shadow-panel: 0 calc(16 * var(--u)) calc(40 * var(--u)) calc(-20 * var(--u)) rgba(0, 0, 0, 0.6), var(--ring), var(--highlight);
   --shadow-card: 0 calc(6 * var(--u)) calc(16 * var(--u)) calc(-10 * var(--u)) rgba(0, 0, 0, 0.55), var(--highlight);
   --shadow-pop: 0 calc(18 * var(--u)) calc(44 * var(--u)) calc(-12 * var(--u)) rgba(0, 0, 0, 0.75), 0 0 0 calc(1 * var(--u)) var(--line-strong), var(--highlight);
-  --glow-pill: 0 0 calc(14 * var(--u)) rgba(10, 175, 251, 0.18);
+  --glow-pill: 0 0 calc(14 * var(--u)) rgba(var(--accent-rgb), 0.18);
 
   --r-frame: calc(16 * var(--u));
   --r-panel: calc(12 * var(--u));

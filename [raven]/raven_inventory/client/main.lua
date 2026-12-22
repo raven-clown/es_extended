@@ -1,5 +1,3 @@
-local ESX = exports.raven_core:getSharedObject()
-
 Inv = {
     open = false,
     kind = "self",
@@ -11,23 +9,98 @@ Inv = {
 }
 
 local GAME <const> = Config.Locale.GAME
-local CORE_TYPE <const> = { items = "item_standard", accounts = "item_account", weapon = "item_weapon" }
+local KINDS <const> = { items = true, accounts = true, weapon = true }
 local FAV_PREFIX <const> = "raven_inventory:fav:"
 
-local function playerData()
-    return ESX.GetPlayerData() or {}
+local playerData = Config.FrameworkData
+
+--@ A sound of Config.Sounds
+function Inv.Sound(name)
+    local sound = Config.Sounds and Config.Sounds.enabled and Config.Sounds[name]
+    if sound then
+        PlaySoundFrontend(-1, sound.name, sound.set, true)
+    end
 end
 
-local dead = ESX.IsPlayerLoaded() and playerData().dead == true
-
-AddEventHandler("esx:setPlayerData", function(key, val)
-    if key == "dead" and GetInvokingResource() == "raven_core" then
-        dead = val == true
+function Inv.Notify(text, kind, code)
+    if kind == "error" then
+        Inv.Sound("error")
     end
+    Config.Hooks.Notify(text, kind, code)
+end
+
+--@ key is a key of config.locale.lua, or a text a hook answered with
+function Inv.NotifyKey(key)
+    Inv.Notify(GAME[key] or key, "error", GAME[key] and key or nil)
+end
+
+--@ Asks a Will or Can hook of config.functions.client.lua and shows why it said no
+function Inv.Allowed(name, ...)
+    local ok, why = RavenHooks.allow(name, ...)
+    if not ok and why then
+        Inv.NotifyKey(why)
+    end
+    return ok
+end
+
+local customItems = {}
+for _, def in ipairs(Config.CustomItems or {}) do
+    customItems[def.name] = def
+end
+
+local lastAction = {}
+
+--@ True while the same action is still inside Config.ActionCooldown
+local function cooling(action)
+    local wait = (Config.ActionCooldown or {})[action] or 0
+    local now = GetGameTimer()
+    if wait > 0 and lastAction[action] and now - lastAction[action] < wait then
+        return true
+    end
+    lastAction[action] = now
+    return false
+end
+
+local notice = RavenNotice.new(GAME)
+
+RegisterNetEvent("raven_inventory:notify", function(...)
+    Inv.Notify(notice.read(...))
+end)
+
+--@ A reason the server sent with another event
+function Inv.NotifyReason(reason, kind)
+    if reason then
+        Inv.Notify(notice.read(reason, kind))
+    end
+end
+
+local dead = Config.FrameworkLoaded() and playerData().dead == true
+
+Config.FrameworkOnDead(function(value)
+    dead = value
 end)
 
 function Inv.IsDead()
     return dead
+end
+
+--@ Other players within range of this one, the closest first
+---@return { player: integer, id: integer, dist: number }[]
+function Inv.Near(range)
+    local me, mine, out = PlayerId(), GetEntityCoords(PlayerPedId()), {}
+    for _, player in ipairs(GetActivePlayers()) do
+        local ped = player ~= me and GetPlayerPed(player) or 0
+        if ped ~= 0 and DoesEntityExist(ped) then
+            local dist = #(GetEntityCoords(ped) - mine)
+            if dist <= range then
+                out[#out + 1] = { player = player, id = GetPlayerServerId(player), dist = dist }
+            end
+        end
+    end
+    table.sort(out, function(a, b)
+        return a.dist < b.dist
+    end)
+    return out
 end
 
 function Inv.BuildList(source)
@@ -59,7 +132,7 @@ function Inv.BuildList(source)
         n = n + 1
         list[n] = {
             name = v.name,
-            label = v.label or ESX.GetWeaponLabel(v.name) or v.name,
+            label = v.label or Config.FrameworkWeaponLabel(v.name) or v.name,
             count = v.ammo or 0,
             slot = v.slot,
             type = "weapon",
@@ -71,7 +144,26 @@ function Inv.BuildList(source)
 end
 
 function Inv.Mine()
-    return Inv.BuildList(playerData())
+    local list = Inv.BuildList(playerData())
+    for _, def in ipairs(Config.CustomItems or {}) do
+        local shown = true
+        if def.visible then
+            local ok, answer = pcall(def.visible)
+            shown = ok and answer ~= false
+        end
+        if shown then
+            list[#list + 1] = {
+                name = def.name,
+                label = def.label or def.name,
+                count = 0,
+                type = "custom",
+                category = def.category or "items",
+                description = def.description,
+                image = def.image,
+            }
+        end
+    end
+    return list
 end
 
 function Inv.Find(name, kind, data)
@@ -117,12 +209,19 @@ local function favorites()
     return out
 end
 
+local CUSTOM_ACTIONS <const> = {
+    use = { type = "blacklist", list = {} },
+    shortcut = { type = "whitelist", list = {} },
+    drop = { type = "whitelist", list = {} },
+    give = { type = "whitelist", list = {} },
+}
+
 local function uiConfig()
     return {
         filters = Config.Filters,
         resetFilter = Config.ResetFilterOnClose,
         order = Config.CategoryOrder,
-        actions = { items = Config.ItemActions, accounts = Config.AccountActions, weapon = Config.WeaponActions },
+        actions = { items = Config.ItemActions, accounts = Config.AccountActions, weapon = Config.WeaponActions, custom = CUSTOM_ACTIONS },
         noCount = Config.ItemsNoCount,
         noAmmo = Config.NoAmmoWeapons,
         dropCountdown = Config.DropCountdown,
@@ -130,6 +229,11 @@ local function uiConfig()
         imageExt = Config.ImageExtension,
         slots = Config.Shortcuts.enabled and Config.Shortcuts.slots or 0,
         locale = Config.Locale.UI,
+        doubleClick = Config.DoubleClick,
+        search = Config.SearchBox ~= false,
+        descriptions = Config.ItemDescription,
+        rarity = Config.Rarity,
+        look = Config.Look,
     }
 end
 
@@ -155,16 +259,7 @@ local function pushItems()
     patchList("items", Inv.Mine())
 end
 
-local catalog, catalogVersion = nil, nil
-
-local function refreshCatalog()
-    if catalogVersion ~= GlobalState["esx:items"] then
-        local ok, fresh, version = pcall(exports.raven_core.GetItemCatalog, exports.raven_core, catalogVersion)
-        if ok and fresh then
-            catalog, catalogVersion = fresh, version
-        end
-    end
-end
+local catalog = nil
 
 local function itemLabel(name)
     local def = catalog and catalog[name]
@@ -180,7 +275,7 @@ local function accountLabel(name)
 end
 
 local function storeList(state)
-    refreshCatalog()
+    catalog = Config.FrameworkItems()
     local src = StoreView.source(state, itemLabel, accountLabel)
     for _, v in ipairs(src.inventory) do
         local def = catalog and catalog[v.name]
@@ -189,6 +284,22 @@ local function storeList(state)
         end
     end
     return Inv.BuildList(src)
+end
+
+--@ The server sends names and counts, the labels and weights are already here
+local function searchList(snapshot)
+    catalog = Config.FrameworkItems()
+    snapshot = snapshot or {}
+    for _, v in ipairs(snapshot.accounts or {}) do
+        v.label = accountLabel(v.name)
+    end
+    for _, v in ipairs(snapshot.inventory or {}) do
+        local def = catalog and catalog[v.name]
+        if def then
+            v.label, v.weight = def[1], def[2]
+        end
+    end
+    return Inv.BuildList(snapshot)
 end
 
 local BIG_WEIGHT <const> = 2 ^ 31
@@ -208,6 +319,21 @@ local function whoAmI()
     }
 end
 
+local overweight = false
+
+local function checkWeight()
+    local data = playerData()
+    local limit, carried = tonumber(data.maxWeight) or 0, 0
+    for _, v in pairs(data.inventory or {}) do
+        carried = carried + (v.count or 0) * (tonumber(v.weight) or 0)
+    end
+    local over = limit > 0 and carried > limit
+    if over ~= overweight then
+        overweight = over
+        RavenHooks.run(over and "Overweight" or "WeightFree", carried, limit)
+    end
+end
+
 function Inv.Refresh()
     if refreshQueued then
         return
@@ -217,6 +343,7 @@ function Inv.Refresh()
 
     SetTimeout(50, function()
         refreshQueued = false
+        checkWeight()
         if Inv.open or GetGameTimer() < hotbarUntil then
             pushItems()
         else
@@ -237,11 +364,11 @@ function Inv.Close()
 end
 
 local function canOpen(kind)
-    if not ESX.IsPlayerLoaded() or Inv.open or Inv.blocked or Inv.handsUp or (Inv.robbing and kind ~= "search") or dead then
+    if not Config.FrameworkLoaded() or Inv.open or Inv.blocked or Inv.handsUp or (Inv.robbing and kind ~= "search") or (dead and not Config.UseWhileDead) then
         return false
     end
 
-    return Config.Hooks.CanOpen(kind) ~= false
+    return Inv.Allowed("CanOpen", kind)
 end
 
 local function garageUp()
@@ -264,7 +391,8 @@ local function show(kind, payload)
     Inv.kind = kind
     Inv.open = true
     askKeys()
-    Config.Hooks.Opened(kind)
+    Inv.Sound("open")
+    RavenHooks.run("Opened", kind)
 end
 
 RegisterNetEvent("raven_inventory:keys", function(data)
@@ -313,7 +441,7 @@ RegisterNUICallback("keyAction", function(data, cb)
             price = tonumber(data.value.price),
         }
         if value.target and GetPlayerFromServerId(value.target) == -1 then
-            return ESX.ShowNotification(GAME.no_player_id, "error")
+            return Inv.NotifyKey("no_player_id")
         end
     end
     TriggerServerEvent(Config.Keys.resource .. ":keyAction", action, plate, value)
@@ -338,14 +466,14 @@ local SEARCH_LOOK <const> = {
     rob = { label = "rob", icon = "mdi:skull-outline" },
 }
 
-ESX.RegisterInput(Config.Open.command, GAME.open_inventory, "keyboard", Config.Open.key, function()
+Config.FrameworkKey(Config.Open.command, GAME.open_inventory, Config.Open.key, function()
     if canOpen("self") then
         show("self", { action = "open" })
     end
 end)
 
 local function bound()
-    local rules = GlobalState["esx:itemRules"] or {}
+    local rules = Config.FrameworkItemRules()
     local out = { items = {}, weapon = {} }
     for name, r in pairs(rules.item or {}) do
         if r.give == false or r.drop == false then
@@ -364,9 +492,7 @@ local function sendBound()
     SendNUIMessage({ action = "bound", data = bound() })
 end
 
-AddStateBagChangeHandler("esx:itemRules", "global", function()
-    SetTimeout(0, sendBound)
-end)
+Config.FrameworkOnItemRules(sendBound)
 
 RegisterNetEvent("raven_inventory:expiry", function(data)
     if type(data) ~= "table" or not data.now then
@@ -386,62 +512,54 @@ local function init()
     SendNUIMessage({ action = "init", config = uiConfig(), favorites = favorites(), items = fullList("items", Inv.Mine()) })
     sendBound()
     TriggerServerEvent("raven_expire:request")
+    checkWeight()
     Inv.LoadShortcuts()
 end
 
-RegisterNetEvent("esx:playerLoaded", function(xPlayer)
-    dead = type(xPlayer) == "table" and xPlayer.dead == true
+RegisterNetEvent(Config.EventRoute.playerLoaded, function(character)
+    dead = type(character) == "table" and character.dead == true
     SetTimeout(1000, init)
 end)
 
 AddEventHandler("onClientResourceStart", function(name)
-    if name == GetCurrentResourceName() and ESX.IsPlayerLoaded() then
+    if name == GetCurrentResourceName() and Config.FrameworkLoaded() then
         SetTimeout(1000, init)
     end
 end)
 
-AddEventHandler("esx:addInventoryItem", Inv.Refresh)
-AddEventHandler("esx:removeInventoryItem", Inv.Refresh)
-RegisterNetEvent("esx:setAccountMoney", Inv.Refresh)
-RegisterNetEvent("esx:addLoadoutItem", Inv.Refresh)
-RegisterNetEvent("esx:removeLoadoutItem", Inv.Refresh)
+AddEventHandler(Config.EventRoute.itemAdded, Inv.Refresh)
+AddEventHandler(Config.EventRoute.itemRemoved, Inv.Refresh)
+RegisterNetEvent(Config.EventRoute.accountChanged, Inv.Refresh)
+RegisterNetEvent(Config.EventRoute.weaponAdded, Inv.Refresh)
+RegisterNetEvent(Config.EventRoute.weaponRemoved, Inv.Refresh)
 
-AddEventHandler("esx:onPlayerDeath", function()
-    if Inv.open then
+AddEventHandler(Config.EventRoute.playerDeath, function()
+    if Inv.open and not Config.UseWhileDead then
         Inv.Close()
     end
 end)
 
-RegisterNetEvent("esx:setMaxWeight", function()
+RegisterNetEvent(Config.EventRoute.setMaxWeight, function()
+    SetTimeout(0, checkWeight)
     if Inv.open then
         SendNUIMessage({ action = "me", me = whoAmI() })
     end
 end)
 
 RegisterNUICallback("nearby", function(_, cb)
-    local mine = GetEntityCoords(PlayerPedId())
-    local players = ESX.Game.GetPlayersInArea(mine, Config.GiveDistance)
-    local me, out = PlayerId(), {}
-    for i = 1, #players do
-        if players[i] ~= me then
-            local ped = GetPlayerPed(players[i])
-            out[#out + 1] = { id = GetPlayerServerId(players[i]), dist = math.floor(#(GetEntityCoords(ped) - mine) * 10 + 0.5) / 10 }
-        end
+    local out = {}
+    for i, near in ipairs(Inv.Near(Config.GiveDistance)) do
+        out[i] = { id = near.id, dist = math.floor(near.dist * 10 + 0.5) / 10 }
     end
-    table.sort(out, function(a, b) return a.dist < b.dist end)
     cb(out)
 end)
 
 function targetInRange(targetId)
-    local players = ESX.Game.GetPlayersInArea(GetEntityCoords(PlayerPedId()), Config.GiveDistance)
-    local me = PlayerId()
-
-    for i = 1, #players do
-        if players[i] ~= me and GetPlayerServerId(players[i]) == targetId then
+    for _, near in ipairs(Inv.Near(Config.GiveDistance)) do
+        if near.id == targetId then
             return true
         end
     end
-
     return false
 end
 
@@ -451,7 +569,25 @@ function Inv.UseEntry(item)
     end
 
     if item.type == "weapon" then
-        return Inv.UseWeapon(item.name)
+        if not cooling("use") and Inv.Allowed("WillUse", "weapon", item.name) then
+            Inv.Sound("use")
+            Inv.UseWeapon(item.name)
+            RavenHooks.run("OnUse", "weapon", item.name)
+        end
+        return
+    end
+
+    if item.type == "custom" then
+        local def = customItems[item.name]
+        if def and def.use and not cooling("use") and Inv.Allowed("WillUse", "custom", item.name) then
+            Inv.Sound("use")
+            local ok, err = pcall(def.use)
+            if not ok then
+                print(("^1[raven_inventory] Config.CustomItems %s: %s^7"):format(item.name, tostring(err)))
+            end
+            RavenHooks.run("OnUse", "custom", item.name)
+        end
+        return
     end
 
     if item.type == "key" then
@@ -466,16 +602,18 @@ function Inv.UseEntry(item)
     end
 
     local _, owned = Inv.Find(item.name, "items")
-    if not owned then
+    if not owned or cooling("use") or not Inv.Allowed("WillUse", "items", item.name) then
         return
     end
+    Inv.Sound("use")
 
     local handler = Inv.clientUse[item.name]
-    if (handler and handler(item.name) == true) or Config.Hooks.ClientUse(item.name) == true then
-        return
+    if (handler and handler(item.name) == true) or RavenHooks.ask("ClientUse", false, item.name) == true then
+        return RavenHooks.run("OnUse", "items", item.name)
     end
 
-    TriggerServerEvent("esx:useItem", item.name)
+    Config.FrameworkUseItem(item.name)
+    RavenHooks.run("OnUse", "items", item.name)
 
     if Config.CloseOnUse[item.name] and Inv.open then
         Inv.Close()
@@ -508,28 +646,38 @@ RegisterNUICallback("action", function(data, cb)
         return Inv.UseEntry(item)
     end
 
-    local coreType = CORE_TYPE[item.type or "items"]
-    if not coreType or type(item.name) ~= "string" then
+    local kind = item.type or "items"
+    if not KINDS[kind] or type(item.name) ~= "string" then
         return
     end
 
     local amount = amountOf(item)
 
     if action == "drop" then
-        if coreType == "item_weapon" or amount then
-            TriggerServerEvent("esx:removeInventoryItem", coreType, item.name, amount or 0)
+        if (kind == "weapon" or amount) and not cooling("drop") and Inv.Allowed("WillDrop", kind, item.name, amount or 0) then
+            Config.FrameworkDropItem(kind, item.name, amount or 0)
+            Inv.Sound("drop")
+            Inv.Animate("drop")
+            RavenHooks.run("OnDrop", kind, item.name, amount or 0)
         end
     elseif action == "give" then
         local target = tonumber(item.id)
 
         if not target or not targetInRange(target) then
-            return ESX.ShowNotification(GAME.no_player_id, "error")
+            return Inv.NotifyKey("no_player_id")
         end
 
-        if coreType == "item_weapon" or amount then
-            TriggerServerEvent("esx:giveInventoryItem", target, coreType, item.name, amount or 0)
+        if (kind == "weapon" or amount) and not cooling("give") and Inv.Allowed("WillGive", target, kind, item.name, amount or 0) then
+            Config.FrameworkGiveItem(target, kind, item.name, amount or 0)
+            Inv.Sound("give")
+            Inv.Animate("give")
+            RavenHooks.run("OnGive", target, kind, item.name, amount or 0)
         end
     elseif (action == "put" or action == "take") and amount then
+        if not Inv.Allowed("WillMove", Inv.kind == "container" and Inv.container or "search", action, kind, item.name, amount) then
+            return
+        end
+        Inv.Sound("move")
         if action == "take" and Inv.kind == "container" and item.type == "weapon" and tonumber(item.slot) then
             amount = { slot = math.floor(tonumber(item.slot)), ammo = tonumber(item.count) }
         end
@@ -573,7 +721,8 @@ RegisterNUICallback("close", function(_, cb)
         TriggerEvent("raven_inventory:containerClosed", id)
     end
 
-    Config.Hooks.Closed(kind)
+    Inv.Sound("close")
+    RavenHooks.run("Closed", kind)
 end)
 
 RegisterNetEvent("raven_inventory:searchOpen", function(snapshot, block, title, info)
@@ -583,7 +732,7 @@ RegisterNetEvent("raven_inventory:searchOpen", function(snapshot, block, title, 
 
     info = type(info) == "table" and info or {}
     local look = SEARCH_LOOK[info.mode] or SEARCH_LOOK.job
-    openSecondary("search", Inv.BuildList(snapshot or {}), block, title, Config.Locale.UI[look.label] or Config.Locale.UI.player, look.icon, {
+    openSecondary("search", searchList(snapshot), block, title, Config.Locale.UI[look.label] or Config.Locale.UI.player, look.icon, {
         mode = info.mode or "job",
         put = info.put ~= false,
         takeBound = info.takeBound == true,
@@ -594,18 +743,16 @@ end)
 
 RegisterNetEvent("raven_inventory:searchUpdate", function(snapshot)
     if Inv.kind == "search" and Inv.open then
-        patchList("sec", Inv.BuildList(snapshot or {}))
+        patchList("sec", searchList(snapshot))
     end
 end)
 
-RegisterNetEvent("raven_inventory:searchClosed", function(reason)
+RegisterNetEvent("raven_inventory:searchClosed", function(reason, kind)
     if Inv.kind == "search" and Inv.open then
         Inv.Close()
     end
 
-    if reason and GAME[reason] then
-        ESX.ShowNotification(GAME[reason], "error")
-    end
+    Inv.NotifyReason(reason, kind)
 end)
 
 if Config.Search.enabled and Config.Search.command and Config.Search.command ~= "" then
@@ -614,12 +761,12 @@ if Config.Search.enabled and Config.Search.command and Config.Search.command ~= 
             return
         end
 
-        local player, distance = ESX.Game.GetClosestPlayer()
-        if player == -1 or distance > Config.Search.distance then
-            return ESX.ShowNotification(GAME.no_player_near, "error")
+        local near = Inv.Near(Config.Search.distance)[1]
+        if not near then
+            return Inv.NotifyKey("no_player_near")
         end
 
-        TriggerServerEvent("raven_inventory:search", GetPlayerServerId(player))
+        TriggerServerEvent("raven_inventory:search", near.id)
     end, false)
 end
 

@@ -2,6 +2,24 @@
 
 All notable changes to raven_alljob. Versions follow [semantic versioning](https://semver.org).
 
+## [2.0.0] - 2026-12-22
+
+### Changed
+- The hooks `HasVip` and `CanUseTrunk` get the player table of `config.framework.server.lua` instead of xPlayer, and a vehicle rule finds it in `ctx.player`. If you changed one: `xPlayer.getInventoryItem("card").count` is now `player.count("card")`
+- Needs [raven_lib](../../[core]/raven_lib/README.md) 1.1.0, start it before raven_alljob
+- Every framework call moved into `config/functions/config.framework.*.lua`, every event name into `config.events.lua` and every query into `config.database.lua`
+- Copy the new config files together with the code: `config.database.lua`, `config.events.lua`, `functions/config.framework.*.lua` and `functions/config.functions.client.lua`
+- The client builds the job board, the labels and the spots from its own config. The server sends numbers: XP, what is locked and which spots are waiting
+- Messages from the server travel as a number and the client reads the text from its own `config.locale.lua`, so far fewer bytes are sent. Texts you wrote yourself in a hook still arrive as they are
+
+### Added
+- `config/functions/config.functions.client.lua`: `Config.Hooks.Notify` shows every message, next to the other client hooks
+- Server hooks `WillGather` (stop a gather and say why) and `GatherItems` (change what it gives)
+- `Config.CancelDistance` and `Config.LevelSound`
+- `Config.Notify`: how long each message shows, its title, or `false` to hide it
+- `Config.Look`: size and colours of the window
+- `Config.Logs`: turn one kind of log off, or give it a colour
+
 ## [1.4.0] - 2026-12-18
 
 ### Changed

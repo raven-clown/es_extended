@@ -15,12 +15,37 @@ Config.Candidates = 6
 --@ Minimum time between two presses (ms)
 Config.Cooldown = 1200
 
---@ Remote sound, light flash and key fob animation
+--@ What players see and hear when a vehicle locks or unlocks. false turns a part off
+--@ Range        metres around the vehicle where players see and hear it
+--@ OwnerOnly    only the player who pressed the key sees and hears it
+--@ Sound        lock and unlock are game sounds: { name = "...", set = "..." }
+--@ Horn         ms of horn when the vehicle locks, 0 for none
+--@ Flash        blinks of the lights
+--@ Animation    of the player on foot. Use Config.Hooks.Animation for one of your own
 Config.Effects = {
-    Sound = true,
-    Flash = true,
+    Range = 60.0,
+    OwnerOnly = false,
+    Sound = {
+        lock = { name = "Remote_Control_Close", set = "PI_Menu_Sounds" },
+        unlock = { name = "Remote_Control_Open", set = "PI_Menu_Sounds" },
+    },
+    Horn = 0,
+    Flash = { lock = 2, unlock = 1 },
     Animation = { dict = "anim@mp_player_intmenu@key_fob@", clip = "fob_click_fp" },
 }
 
+--@ true keeps the people inside a locked vehicle from getting out until it is unlocked
+Config.KeepInside = false
+
+--@ true lets a dead player lock and unlock
+Config.UseWhileDead = false
+
 --@ Pressing the key while inside a vehicle works on that vehicle
 Config.Inside = true
+
+--@ How the messages look. default is for all of them; a key of config.locale.lua sets one message on its own, false hides it.
+--@ duration is in ms, title is optional
+Config.Notify = {
+    default = { title = nil, duration = 5000 },
+    -- locked = false,
+}

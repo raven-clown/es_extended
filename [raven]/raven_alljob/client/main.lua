@@ -1,5 +1,4 @@
-local ESX = exports.raven_core:getSharedObject()
-local Logic, Points = AllJobLogic, AllJobPoints
+local Logic, Wire = AllJobLogic, AllJobWire
 local L = Config.Locale
 
 local REACH <const> = tonumber(Config.Reach) or 2.0
@@ -9,13 +8,13 @@ local CANCEL_KEY <const> = Config.CancelKey or 73
 local TRUNK_RADIUS <const> = tonumber(Config.Trunk.radius) or 40.0
 local CANDIDATES <const> = math.max(1, math.floor(tonumber(Config.Trunk.candidates) or 4))
 
-local jobs = {}
-for i = 1, #Config.Jobs do
-    local job = Config.Jobs[i]
-    job.track = Logic.trackOf(job)
-    job.points = Points.build(job, Config.Spots, Config.PointMargin)
-    jobs[job.id] = job
-end
+local CANCEL_DISTANCE <const> = tonumber(Config.CancelDistance) or 1.5
+local SLOW <const> = 2
+
+local catalog = AllJobCatalog.build(Config)
+local jobs = catalog.jobs
+local View = AllJobView.new(catalog, Config.FrameworkItemLabel, Config)
+local notice = RavenNotice.new(L)
 
 local RETRY <const> = 1500
 local SLOW_RETRY <const> = 10000
@@ -31,8 +30,27 @@ local blips = {}
 local tools = {}
 local boardOpen = false
 
-local function notify(text, kind)
-    ESX.ShowNotification(text, kind or "error")
+--@ reason is a key of config.locale.lua or a text from a hook
+local function refused(reason)
+    if reason then
+        Config.Hooks.Notify(L[reason] or reason, "error", L[reason] and reason or nil)
+    end
+end
+
+--@ A refusal of the server: the number of a text, or a text
+local function serverRefused(value)
+    local text, _, code = notice.read(value or notice.id("err_failed"))
+    if code ~= "err_slow" then
+        Config.Hooks.Notify(text or L.err_failed, "error", code)
+    end
+end
+
+local function ask(name, ...)
+    local p = promise.new()
+    Config.FrameworkAsk(name, function(res)
+        p:resolve(res == nil and false or res)
+    end, ...)
+    return Citizen.Await(p) or nil
 end
 
 local function send(action, data)
@@ -91,10 +109,12 @@ local function spawnPoint(job, index)
     SetModelAsNoLongerNeeded(model)
     p.object = obj
     p.pos = GetEntityCoords(obj)
+    RavenHooks.run("PropSpawned", job.id, obj, index)
 end
 
-local function despawnPoint(p)
+local function despawnPoint(job, index, p)
     if p.object and DoesEntityExist(p.object) then
+        RavenHooks.run("PropRemoved", job.id, p.object, index)
         DeleteObject(p.object)
     end
     p.object, p.pos = nil, nil
@@ -115,12 +135,13 @@ local function schedule(job, index, delay)
     end)
 end
 
-local function addPoints(job, list)
-    for _, entry in ipairs(list or {}) do
-        local index, wait = entry[1], entry[2]
-        if not session.points[index] then
+--@ Every spot the level shows. waits = the ones that still grow back
+local function addPoints(job, level, waits)
+    waits = View.waits(waits)
+    for index = 1, #job.points do
+        if not session.points[index] and Logic.unlockedPoint(job.points[index], level) then
             session.points[index] = {}
-            schedule(job, index, wait)
+            schedule(job, index, waits[index] or 0)
         end
     end
 end
@@ -183,15 +204,20 @@ local function leave()
     local s = session
     session = nil
     busy = false
-    for _, p in pairs(s.points) do
+    for index, p in pairs(s.points) do
         p.token = (p.token or 0) + 1
-        despawnPoint(p)
+        despawnPoint(s.job, index, p)
     end
     clearTools()
     applyMovement(nil)
     TriggerServerEvent("raven_alljob:leave")
     send("hint", { show = false })
     send("hud", { show = false })
+    RavenHooks.run("ExitedJob", s.job.id)
+end
+
+local function showLocked(job, reasons)
+    send("locked", { show = true, label = job.label, reasons = View.reasons(job, reasons) })
 end
 
 local function vehicles()
@@ -218,34 +244,28 @@ local function vehicles()
 end
 
 local function enter(job)
-    local p = promise.new()
-    ESX.TriggerServerCallback("raven_alljob:enter", function(res)
-        p:resolve(res)
-    end, job.id)
-    local res = Citizen.Await(p)
+    local res = ask("raven_alljob:enter", job.id)
+    local entered = type(res) == "table" and not res.locked
     if inside ~= job then
-        if res and not res.locked and not res.retry then
+        if entered then
             TriggerServerEvent("raven_alljob:leave")
         end
         return
     end
-    if not res or res.retry then
+    if type(res) ~= "table" then
         inside = nil
-        retryAt = GetGameTimer() + (res and res.slow and SLOW_RETRY or RETRY)
+        retryAt = GetGameTimer() + (res == SLOW and SLOW_RETRY or RETRY)
         return
     end
-    if res.locked then
-        send("locked", { show = true, label = res.label, reasons = res.reasons })
-        return
+    if not entered then
+        return showLocked(job, res.locked)
     end
-    session = { job = job, data = res, points = {}, trunk = res.trunk, count = 0 }
-    applyMovement(res.perks)
-    addPoints(job, res.points)
+    local data = View.session(job, res.xp, res.gathered)
+    session = { job = job, data = data, xp = res.xp, points = {}, trunk = Wire.readTrunk(res.trunk), count = 0 }
+    applyMovement(data.perks)
+    addPoints(job, data.progress.level, res.waits)
     hud()
-end
-
-local function errorText(err)
-    return L["err_" .. tostring(err)] or L.err_failed
+    RavenHooks.run("EnteredJob", job.id)
 end
 
 local function gather(index)
@@ -255,25 +275,25 @@ local function gather(index)
     local s = session
     local job = s.job
     local p = s.points[index]
+    local may, why = RavenHooks.allow("WillGather", job.id, index)
+    if not may then
+        return refused(why)
+    end
+    --@ The hook may have waited, and the player may have left or started already
+    if busy or session ~= s then
+        return
+    end
     busy = true
     send("hint", { show = false })
 
-    local wait = promise.new()
-    ESX.TriggerServerCallback("raven_alljob:start", function(res)
-        wait:resolve(res)
-    end, job.id, index)
-    local res = Citizen.Await(wait)
-    if res and res.locked then
+    local res = ask("raven_alljob:start", job.id, index)
+    if type(res) == "table" and res.locked then
         leave()
-        send("locked", { show = true, label = res.label, reasons = res.reasons })
-        return
+        return showLocked(job, res.locked)
     end
-    if not res or not res.ok then
+    if type(res) ~= "table" then
         busy = false
-        if res and res.err ~= "slow" then
-            notify(errorText(res.err))
-        end
-        return
+        return serverRefused(res)
     end
 
     local ped = PlayerPedId()
@@ -294,6 +314,7 @@ local function gather(index)
     end
     attachTools(job, ped)
     send("progress", { duration = res.duration })
+    RavenHooks.run("GatherStarted", job.id, res.duration)
 
     local start = GetGameTimer()
     local origin = GetEntityCoords(ped)
@@ -303,7 +324,7 @@ local function gather(index)
         DisableControlAction(0, 24, true)
         DisableControlAction(0, 25, true)
         if IsControlJustPressed(0, CANCEL_KEY) or IsEntityDead(ped) or IsPedInAnyVehicle(ped, false)
-            or #(GetEntityCoords(ped) - origin) > 1.5 or session ~= s then
+            or #(GetEntityCoords(ped) - origin) > CANCEL_DISTANCE or session ~= s then
             cancelled = true
             break
         end
@@ -313,6 +334,7 @@ local function gather(index)
     if anim and anim.dict then
         StopAnimTask(ped, anim.dict, anim.clip, 1.0)
     end
+    RavenHooks.run("GatherEnded", job.id, not cancelled)
     if cancelled then
         TriggerServerEvent("raven_alljob:cancel", res.token)
         send("progress", { stop = true })
@@ -320,56 +342,59 @@ local function gather(index)
         return
     end
 
-    local done = promise.new()
-    ESX.TriggerServerCallback("raven_alljob:finish", function(out)
-        done:resolve(out)
-    end, res.token)
-    local out = Citizen.Await(done)
-    send("progress", { stop = true, done = out and out.ok })
+    local out = ask("raven_alljob:finish", res.token)
+    local answer = type(out) == "table" and out or {}
+    send("progress", { stop = true, done = answer.given ~= nil })
     busy = false
 
-    if out and out.locked then
+    if answer.locked then
         if session == s then
             leave()
-            send("locked", { show = true, label = out.label, reasons = out.reasons })
+            showLocked(job, answer.locked)
         end
         return
     end
-    if not out or not out.ok then
-        if out and out.trunk and session == s then
-            s.trunk = out.trunk
+    if not answer.given then
+        if answer.trunk and session == s then
+            s.trunk = Wire.readTrunk(answer.trunk)
             hud()
         end
-        notify(errorText(out and out.err))
-        return
+        return serverRefused(answer.err or (type(out) ~= "table" and out or nil))
     end
     if session ~= s then
         return
     end
 
-    despawnPoint(p)
+    despawnPoint(job, index, p)
     schedule(job, index, out.respawn)
-    s.data.progress = out.progress
-    s.data.perks = out.perks
-    s.data.duration = out.duration
-    s.trunk = out.trunk
-    local main = out.given[job.item]
-    s.count = s.count + (main and (main.trunk + main.player) or 0)
-    applyMovement(out.perks)
-    addPoints(job, out.unlocked)
+    local leveled = View.leveled(out.xp - out.gained, out.xp)
+    local work = View.work(job, out.xp, out.gathered)
+    s.data.progress, s.data.perks, s.data.duration = work.progress, work.perks, work.duration
+    s.trunk = Wire.readTrunk(out.trunk)
+    local gains = Wire.readGiven(job, out.given, Config.FrameworkItemLabel)
+    for i = 1, #gains do
+        if gains[i].item == job.item then
+            s.count = s.count + gains[i].trunk + gains[i].player
+        end
+    end
+    applyMovement(work.perks)
+    addPoints(job, work.progress.level, out.waits)
     hud()
 
-    local gains = {}
-    for name, g in pairs(out.given) do
-        gains[#gains + 1] = { item = name, label = out.labels[name] or name, trunk = g.trunk, player = g.player, lost = g.lost }
+    local broke = {}
+    for i = 1, #(out.broke or {}) do
+        local name = Wire.needOf(job, out.broke[i])
+        broke[i] = { item = name, label = Config.FrameworkItemLabel(name) }
     end
-    table.sort(gains, function(a, b)
-        return a.item == job.item or (b.item ~= job.item and a.item < b.item)
-    end)
-    send("gain", { items = gains, xp = out.xp, broke = out.broke })
-    if out.levelUp then
-        send("levelup", { level = out.progress.level, label = s.data.trackLabel })
-        PlaySoundFrontend(-1, "RANK_UP", "HUD_AWARDS", true)
+    send("gain", { items = gains, xp = out.gained, broke = #broke > 0 and broke or nil })
+    RavenHooks.run("OnGather", job.id, gains, out.gained)
+    if leveled then
+        send("levelup", { level = work.progress.level, label = s.data.trackLabel })
+        local sound = Config.LevelSound
+        if type(sound) == "table" then
+            PlaySoundFrontend(-1, sound[1], sound[2], true)
+        end
+        RavenHooks.run("OnLevel", job.track, work.progress.level)
     end
 end
 
@@ -436,17 +461,14 @@ CreateThread(function()
 end)
 
 CreateThread(function()
-    local ok, status = pcall(ESX.GetConfig, "Status")
-    local list = ok and type(status) == "table" and status.Enabled ~= false and status.List
-    if type(list) ~= "table" then
+    local ok, list = pcall(Config.FrameworkStatusRules)
+    if not ok or type(list) ~= "table" then
         return
     end
     while true do
         Wait(1000)
         if session and session.data.perks and session.data.perks.move > 1.0 then
-            local read, values = pcall(function()
-                return exports.raven_core:getStatuses()
-            end)
+            local read, values = pcall(Config.FrameworkStatuses)
             statusSpeed = read and Logic.statusSpeed(list, values) or nil
         else
             statusSpeed = nil
@@ -457,7 +479,7 @@ end)
 CreateThread(function()
     while true do
         Wait(500)
-        if ESX.IsPlayerLoaded() then
+        if Config.FrameworkLoaded() then
             local pos = GetEntityCoords(PlayerPedId())
             local found
             for i = 1, #Config.Jobs do
@@ -502,9 +524,9 @@ CreateThread(function()
     end
 end)
 
-RegisterNetEvent("raven_alljob:trunk", function(status)
-    if session and type(status) == "table" then
-        session.trunk = status
+RegisterNetEvent("raven_alljob:trunk", function(packed)
+    if session and type(packed) == "table" then
+        session.trunk = Wire.readTrunk(packed)
         hud()
     end
 end)
@@ -530,9 +552,9 @@ RegisterNUICallback("pick", function(data, cb)
     if type(data) ~= "table" or type(data.id) ~= "string" then
         return cb({})
     end
-    ESX.TriggerServerCallback("raven_alljob:pick", function(res)
+    Config.FrameworkAsk("raven_alljob:pick", function(res)
         if type(res) == "table" then
-            nameCars(res.cars)
+            res.cars = nameCars(Wire.car.unpackAll(res.cars))
         end
         cb(res or {})
     end, data.id, data.plate or false)
@@ -545,16 +567,18 @@ local function closeBoard()
     boardOpen = false
     SetNuiFocus(false, false)
     send("board", { open = false })
+    RavenHooks.run("BoardClosed")
 end
 
 local boardSeq = 0
 
 local function loadBoard(seq)
-    ESX.TriggerServerCallback("raven_alljob:board", function(data)
+    Config.FrameworkAsk("raven_alljob:board", function(res)
         if not boardOpen or seq ~= boardSeq then
             return
         end
-        if type(data) == "table" and data.limited then
+        --@ A number means asked too soon
+        if type(res) == "number" then
             SetTimeout(BOARD_RETRY, function()
                 if boardOpen and seq == boardSeq then
                     loadBoard(seq)
@@ -562,10 +586,11 @@ local function loadBoard(seq)
             end)
             return
         end
-        if not data then
+        if not res then
             return closeBoard()
         end
-        for i = 1, #(data.jobs or {}) do
+        local data = View.board(res)
+        for i = 1, #data.jobs do
             nameCars(data.jobs[i].cars)
         end
         send("boardData", { data = data })
@@ -573,7 +598,14 @@ local function loadBoard(seq)
 end
 
 local function openBoard()
-    if boardOpen or not ESX.IsPlayerLoaded() then
+    if boardOpen or not Config.FrameworkLoaded() then
+        return
+    end
+    local may, why = RavenHooks.allow("CanOpenBoard")
+    if not may then
+        return refused(why)
+    end
+    if boardOpen then
         return
     end
     boardOpen = true
@@ -581,10 +613,10 @@ local function openBoard()
     SetNuiFocus(true, true)
     send("board", { open = true })
     loadBoard(boardSeq)
+    RavenHooks.run("BoardOpened")
 end
 
-RegisterCommand(Config.Board.command, openBoard, false)
-RegisterKeyMapping(Config.Board.command, L.board_key, "keyboard", Config.Board.key or "")
+Config.FrameworkKey(Config.Board.command, L.board_key, Config.Board.key or "", openBoard)
 
 RegisterNUICallback("close", function(_, cb)
     closeBoard()
@@ -595,13 +627,14 @@ RegisterNUICallback("waypoint", function(data, cb)
     local job = type(data) == "table" and jobs[data.id]
     if job and not job.secret then
         SetNewWaypoint(job.coords.x, job.coords.y)
-        notify(L.waypoint:format(job.label), "success")
+        Config.Hooks.Notify(L.waypoint:format(job.label), "success", "waypoint")
     end
     cb({ ok = true })
 end)
 
 RegisterNUICallback("ready", function(_, cb)
     cb({ ok = true, images = imagePath(), locale = Config.UiLocale, key = Config.GatherKeyLabel or "E" })
+    send("look", { look = Config.Look })
     if session then
         hud()
     end
@@ -617,7 +650,7 @@ local function makeBlips()
             SetBlipScale(blip, job.blip.scale or 1.0)
             SetBlipAsShortRange(blip, true)
             BeginTextCommandSetBlipName("STRING")
-            AddTextComponentSubstringPlayerName(job.label)
+            AddTextComponentSubstringPlayerName(job.blip.name or job.label)
             EndTextCommandSetBlipName(blip)
             blips[#blips + 1] = blip
         end
@@ -641,7 +674,7 @@ if Config.Debug then
     end)
 end
 
-RegisterNetEvent("esx:onPlayerLogout", function()
+RegisterNetEvent(Config.EventRoute.clientLogout, function()
     leave()
     inside = nil
     retryAt = 0
@@ -654,8 +687,8 @@ AddEventHandler("onResourceStop", function(name)
         return
     end
     if session then
-        for _, p in pairs(session.points) do
-            despawnPoint(p)
+        for index, p in pairs(session.points) do
+            despawnPoint(session.job, index, p)
         end
     end
     clearTools()

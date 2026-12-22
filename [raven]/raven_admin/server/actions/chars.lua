@@ -1,5 +1,4 @@
 local Core, A = AdminCore, AdminActions
-local ESX = Core.ESX
 local Char, Chars, Staff, Store = AdminChar, AdminChars, AdminStaff, AdminStore
 local fail = Core.fail
 local L = Config.Limits
@@ -50,7 +49,7 @@ A.charEdit = { perm = "panel", run = function(ctx, p)
         { name = "Item", value = plan.name, inline = true },
         { name = "Before", value = shown(plan.before), inline = true },
         { name = "After", value = shown(plan.after), inline = true },
-        { name = "In game", value = target.xPlayer and "yes" or "no", inline = true },
+        { name = "In game", value = target.player and "yes" or "no", inline = true },
     })
     return { ok = true, char = Core.charData(target.identifier, target.src) }
 end }
@@ -60,7 +59,7 @@ A.place = { perm = "teleport", run = function(ctx, p)
     if not target then
         return fail(err)
     end
-    if target.xPlayer then
+    if target.player then
         return fail("ingame")
     end
     local pos
@@ -83,27 +82,22 @@ A.place = { perm = "teleport", run = function(ctx, p)
     return { ok = true }
 end }
 
-local function likeKey(name)
-    return '%"' .. name:gsub("[\\%%_]", "\\%0") .. '"%'
-end
-
-local function liveTake(xPlayer, kind, name, dry, reason)
+local function liveTake(player, kind, name, dry, reason)
     if kind == "item" then
-        local it = xPlayer.getInventoryItem(name)
-        local n = it and it.count or 0
+        local n = player.count(name)
         if n > 0 and not dry then
-            xPlayer.removeInventoryItem(name, n, reason)
+            player.removeItem(name, n, reason)
         end
         return n
     end
     local got = 0
-    if xPlayer.hasWeapon(name) then
+    if player.hasWeapon(name) then
         got = 1
         if not dry then
-            xPlayer.removeWeapon(name)
+            player.removeWeapon(name)
         end
     end
-    local retired = xPlayer.unknownLoadout
+    local retired = player.retiredWeapons
     if retired and retired[name] ~= nil then
         got = 1
         if not dry then
@@ -117,12 +111,12 @@ local function purgePlayers(kind, name, dry, reason)
     local out = { online = 0, offline = 0, total = 0, skipped = 0 }
     local done, retry = {}, {}
     local n = 0
-    for _, xPlayer in pairs(ESX.GetExtendedPlayers()) do
-        done[xPlayer.identifier] = true
-        if xPlayer.dropping then
-            retry[#retry + 1] = xPlayer.identifier
+    for _, player in ipairs(Config.FrameworkPlayers()) do
+        done[player.identifier] = true
+        if player.leaving then
+            retry[#retry + 1] = player.identifier
         else
-            local got = liveTake(xPlayer, kind, name, dry, reason)
+            local got = liveTake(player, kind, name, dry, reason)
             if got > 0 then
                 out.online, out.total = out.online + 1, out.total + got
             end
@@ -133,13 +127,11 @@ local function purgePlayers(kind, name, dry, reason)
         end
     end
 
-    local column = kind == "weapon" and "loadout" or "inventory"
-    local sql = ("SELECT `identifier`, `%s` AS `data` FROM `users` WHERE `identifier` > ? AND `%s` LIKE ? ORDER BY `identifier` LIMIT %d"):format(column, column, PAGE)
-    local last, pattern = "", likeKey(name)
+    local last = ""
     local function offline(identifier, data, again)
-        local xPlayer = ESX.GetPlayerFromIdentifier(identifier)
-        if xPlayer then
-            if xPlayer.dropping then
+        local player = Config.FrameworkPlayerByIdentifier(identifier)
+        if player then
+            if player.leaving then
                 if not again and not done[identifier] then
                     done[identifier] = true
                     retry[#retry + 1] = identifier
@@ -148,7 +140,7 @@ local function purgePlayers(kind, name, dry, reason)
             end
             if not done[identifier] or again then
                 done[identifier] = true
-                local got = liveTake(xPlayer, kind, name, dry, reason)
+                local got = liveTake(player, kind, name, dry, reason)
                 if got > 0 then
                     out.online, out.total = out.online + 1, out.total + got
                 end
@@ -184,7 +176,7 @@ local function purgePlayers(kind, name, dry, reason)
     end
 
     while true do
-        local rows = Store.query(sql, { last, pattern })
+        local rows = Store.run(Config.DatabaseHolders, kind, name, last, PAGE)
         if not rows then
             error("users scan failed")
         end
@@ -214,13 +206,11 @@ local function purgePlayers(kind, name, dry, reason)
     return out
 end
 
-local function purgeStore(resource, kind, name, dry)
-    if GetResourceState(resource) ~= "started" then
+local function purgeStore(box, kind, name, dry)
+    if not box.running() then
         return nil
     end
-    local ok, res = pcall(function()
-        return exports[resource]:purge(kind == "weapon" and "weapon" or "items", name, dry)
-    end)
+    local ok, res = pcall(box.purge, kind == "weapon" and "weapon" or "items", name, dry)
     if not ok or type(res) ~= "table" then
         return { failed = true }
     end
@@ -255,8 +245,8 @@ A.purge = { perm = "purge", run = function(ctx, p)
     local ok, res = pcall(function()
         return {
             players = want.players and purgePlayers(kind, name, dry, reason) or nil,
-            vaults = want.vaults and purgeStore("raven_vault", kind, name, dry) or nil,
-            trunks = want.trunks and purgeStore("raven_trunk", kind, name, dry) or nil,
+            vaults = want.vaults and purgeStore(Config.Vault, kind, name, dry) or nil,
+            trunks = want.trunks and purgeStore(Config.Trunk, kind, name, dry) or nil,
         }
     end)
     purging = false

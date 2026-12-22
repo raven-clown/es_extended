@@ -2,6 +2,20 @@
 
 All notable changes to raven_useitems. Versions follow [semantic versioning](https://semver.org).
 
+## [2.3.0] - 2026-12-22
+
+### Added
+- `Config.Hooks.Notify` in `config.functions.client.lua` shows every message
+- Hooks `WillUse`, `OnStart` and `OnEnd` on the client, `WillUse` and `OnUse` on the server
+- `Config.TargetColor`, the arrow over downed players
+- `Config.Notify`: how long each message shows, its title, or `false` to hide it
+
+### Changed
+- Needs [raven_lib](../../[core]/raven_lib/README.md) 1.1.0, start it before raven_useitems
+- Every framework call moved into `config/functions/config.framework.server.lua` and every event name into `config.events.lua`
+- Copy the new config files together with the code: `config.events.lua`, `functions/config.framework.server.lua` and the new `functions/config.functions.*.lua`
+- Messages from the server travel as a number and the client reads the text from its own `config.locale.lua`, so far fewer bytes are sent. Texts you wrote yourself in a hook still arrive as they are. A check can return a key of the locale file or a text
+
 ## [2.2.0] - 2026-12-18
 
 ### Changed

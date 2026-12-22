@@ -8,6 +8,9 @@ Shared Lua libraries for the raven resources. Nothing runs inside raven_lib itse
 | Points | client | raven_vault, raven_garage, raven_economy |
 | Store view | client | raven_inventory |
 | Rob rules | shared | raven_inventory |
+| Messages | shared | every resource with messages |
+| Rows | shared | raven_garage, raven_admin |
+| Hooks | shared | every resource with `Config.Hooks` |
 
 ## Requirements
 
@@ -124,7 +127,56 @@ RavenPoints.add({ coords = vector3(0.0, 0.0, 70.0), radius = 1.5, text = "[E] Op
 RavenPoints.input("my_stash", "Open stash", "E", function(point) end)
 ```
 
-The default adapter shows the prompt with the core's text UI and registers the key with the core's key mapping. Set `RavenPoints.showText` and `RavenPoints.hideText` to use your own prompt.
+The default adapter shows the prompt with esx_textui and registers the key with the FiveM key mapping, no framework needed. Set `RavenPoints.showText(text, p)` and `RavenPoints.hideText(p)` to use your own prompt, and `RavenPoints.entered(p)` and `RavenPoints.exited(p)` to run code when the player steps into or out of a point.
+
+A point can also have:
+
+| Field | What it is |
+| --- | --- |
+| `ped` | `{ model, heading, offset = -1.0, collision, animation }`. `animation` is `{ dict, clip, flag }` or `{ scenario }` |
+| `title` | `{ text, distance, offset, scale, font, outline, idle, active }`, a text floating over the point |
+| `onEnter`, `onExit` | functions for this point only |
+
+`RavenPoints.spawned(kind, entity, p)` and `RavenPoints.removed(kind, entity, p)` run for every prop and ped, `kind` is `"object"` or `"ped"`. `RavenPoints.whileDead = true` lets a dead player use the points.
+
+## Messages (shared)
+
+A message from the server travels as one number instead of a sentence. Both sides load the same locale file, the server sends the place of the text in it and the client looks it up.
+
+```lua
+-- shared_scripts: "@raven_lib/shared/domain/notice.lua", then your locale file
+local notice = RavenNotice.new(Config.Locale)
+
+-- server
+TriggerClientEvent("my_script:notify", playerId, notice.pack("no_money", "error", 500))
+
+-- client
+RegisterNetEvent("my_script:notify", function(...)
+    local text, kind, key = notice.read(...)
+end)
+```
+
+`kind` is `"success"`, `"error"` or `"info"`. The values after it fill the `%s` of the text. A key that is not in the locale file is sent and shown as it is.
+
+## Rows (shared)
+
+`RavenRow.new(fields, enums)` sends a table without its field names. Both sides build the same row; `pack` and `unpack` do one table, `packAll` and `unpackAll` a list. Add new fields at the end.
+
+```lua
+local row = RavenRow.new({ "plate", "fuel", "state" }, { state = { "parked", "out" } })
+row.unpack(row.pack({ plate = "ABC 123", fuel = 40, state = "out" }))
+```
+
+## Hooks (shared)
+
+Runs the functions in `Config.Hooks`, so a mistake in one never stops the resource.
+
+| Function | Use |
+| --- | --- |
+| `RavenHooks.allow(name, ...)` | `Will` and `Can` hooks. Returns `true`, or `false` and the reason. A hook that fails stops the action, a missing one allows it |
+| `RavenHooks.run(name, ...)` | Hooks that run after something happened. They start at once in a thread of their own, so a hook that waits holds nothing up |
+| `RavenHooks.blocks(name, ...)` | Hooks that answer `true` to hold something back. A hook that fails counts as `true`, a missing one as `false` |
+| `RavenHooks.ask(name, fallback, ...)` | Hooks that answer with a value. `fallback` is used when the hook is missing, fails or returns nil |
 
 ## Store view (client)
 

@@ -1,0 +1,55 @@
+Config.Hooks = Config.Hooks or {}
+
+--@ Will hooks run before something happens. Return false to stop it, and a code to say why: return false, "denied". A code
+--@ is shown with the text err_<code> of web/src/lib/i18n.js, or your own one from Locale.UI. The hooks without Will run
+--@ after it happened
+
+--@ Runs before every action of the panel, after the permission was checked. action is a name like "grant", "ban", "bring"
+--@ or "vehicle", data is what the panel sent. Lists and searches come through here too ("open", "online", "profile"),
+--@ so return true for the ones you do not care about
+Config.Hooks.WillAction = function(playerId, action, data)
+    return true
+end
+
+--@ Runs after an action that worked. result is what the panel got back
+Config.Hooks.OnAction = function(playerId, action, data, result)
+end
+
+--@ How a revive is done. Return true when you handled it, otherwise the player is revived on the spot by the game
+Config.Hooks.Revive = function(playerId)
+    if GetResourceState("esx_ambulancejob") == "started" then
+        TriggerClientEvent("esx_ambulancejob:revive", playerId)
+        return true
+    end
+    return false
+end
+
+--@ Runs before staff ban a player. seconds is nil for a permanent ban. Bans of the anticheat do not come through here
+Config.Hooks.WillBan = function(playerId, license, reason, seconds)
+    return true
+end
+
+--@ Runs after every ban, also those of the anticheat. ban = { id, license, name, reason, by_name, created_at, expires_at }
+Config.Hooks.OnBan = function(ban)
+end
+
+Config.Hooks.OnUnban = function(ban, by, reason)
+end
+
+--@ Runs before a player report is saved. Return false and a key of config.locale.lua, or a text, to refuse it
+Config.Hooks.WillReport = function(playerId, text)
+    return true
+end
+
+--@ Runs after a player report was saved, for a phone message or a Discord ping for example
+Config.Hooks.OnReport = function(id, playerId, text)
+end
+
+--@ Runs when staff go on or off duty with the switch in the panel, and when they leave
+Config.Hooks.OnDuty = function(license, on)
+end
+
+--@ Runs when everyone is saved and kicked for a restart, right before the server stops. It waits until this returns,
+--@ 30 seconds at most
+Config.Hooks.OnRestart = function()
+end

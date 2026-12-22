@@ -1,4 +1,4 @@
-Config = { Bans = { TokenMatch = 2, Ip = false, Permanent = "never", Message = "Banned #{id}" }, LogCategory = "admin" }
+Config = { Bans = { TokenMatch = 2, Ip = false, Permanent = "never", Message = "Banned #{id}" }, LogCategory = "admin", FrameworkLog = function() end }
 local now = 1000
 os.time = function() return now end
 Wait = function() end

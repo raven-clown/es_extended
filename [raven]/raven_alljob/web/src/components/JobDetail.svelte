@@ -508,7 +508,7 @@
     color: var(--accent);
   }
   .go:hover {
-    background: rgba(10, 175, 251, 0.22);
+    background: rgba(var(--accent-rgb), 0.22);
   }
   .go:disabled {
     cursor: default;

@@ -1,35 +1,25 @@
-local ESX = exports.raven_core:getSharedObject()
-
 local Items = {}
 AllJobItems = Items
 
-local cache = ESX.Items or {}
-local lastSync = 0
+local cache = {}
+local lastSync = -math.huge
 
 local function sync()
-    local ok, items = pcall(ESX.GetItems)
+    local ok, items = pcall(Config.FrameworkItems)
     if ok and type(items) == "table" and next(items) ~= nil then
         cache = items
     end
     lastSync = GetGameTimer()
 end
 
-AddEventHandler("esx:ready", sync)
-AddEventHandler("esx:itemsRefreshed", sync)
+AddEventHandler(Config.EventRoute.ready, sync)
+AddEventHandler(Config.EventRoute.itemsRefreshed, sync)
 
-if next(cache) == nil then
-    sync()
-end
+sync()
 
 function Items.info(name)
     if type(name) ~= "string" then
         return nil
-    end
-    if RavenStorage and RavenStorage.item then
-        local item = RavenStorage.item(name)
-        if item then
-            return item
-        end
     end
     local item = cache[name]
     if not item and GetGameTimer() - lastSync > 30000 then
@@ -37,11 +27,6 @@ function Items.info(name)
         item = cache[name]
     end
     return item
-end
-
-function Items.label(name)
-    local item = Items.info(name)
-    return item and item.label or name
 end
 
 return Items

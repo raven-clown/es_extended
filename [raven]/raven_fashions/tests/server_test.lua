@@ -8,6 +8,9 @@ local function setup(before)
     Config.Items.fas_badge = { Model = "badge", Bone = 0, Jobs = { police = 2 } }
     load_module("raven_fashions/shared/rules.lua")
     load_module("raven_fashions/config/config.locale.lua")
+    load_module("raven_lib/shared/domain/notice.lua")
+    load_module("raven_lib/adapters/hooks.lua")
+    load_module("raven_fashions/config/config.events.lua")
     load_module("raven_fashions/config/functions/config.functions.server.lua")
 
     GetGameTimer = function() return w.time end
@@ -30,7 +33,10 @@ local function setup(before)
         table.sort(out)
         return out
     end
-    TriggerClientEvent = function(_, id, text, kind) w.notes[#w.notes + 1] = { id = id, text = text, kind = kind } end
+    TriggerClientEvent = function(_, id, ...)
+        local text, kind = RavenNotice.new(Config.Locale).read(...)
+        w.notes[#w.notes + 1] = { id = id, text = text, kind = kind }
+    end
     Player = function(id)
         local state = {
             set = function(_, key, value)
@@ -82,7 +88,10 @@ local function setup(before)
     end
     local print0 = print
     print = function(line) w.printed[#w.printed + 1] = line end
-    local ok, err = pcall(load_module, "raven_fashions/server/main.lua")
+    local ok, err = pcall(function()
+        load_module("raven_fashions/config/functions/config.framework.server.lua")
+        load_module("raven_fashions/server/main.lua")
+    end)
     print = print0
     assert(ok, err)
 
@@ -166,7 +175,7 @@ test("use_without_item_is_refused", function()
     w.login(1)
     w.usable.fas_ring(1)
     eq(w.bag(1), nil)
-    eq(w.notes[#w.notes].kind, "error")
+    eq(w.notes[#w.notes], { id = 1, text = "You do not have fas_ring", kind = "error" })
 end)
 
 test("use_has_cooldown", function()

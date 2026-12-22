@@ -1,8 +1,8 @@
 local Core, A = AdminCore, AdminActions
-local ESX = Core.ESX
 local Staff, Players, Store = AdminStaff, AdminPlayers, AdminStore
 local L = Config.Limits
 local fail = Core.fail
+local Hooks = RavenHooks
 
 local buckets = {}
 
@@ -26,7 +26,12 @@ AddEventHandler("playerDropped", function()
     buckets[source] = nil
 end)
 
-ESX.RegisterServerCallback("raven_admin:call", function(src, cb, name, payload)
+local function allowed(src, action)
+    local role = Staff.roleOf(src)
+    return role and Staff.can(role, action.perm) and Staff.can(role, "panel") and role or nil
+end
+
+Config.FrameworkAnswer("raven_admin:call", function(src, cb, name, payload)
     local action = type(name) == "string" and A[name] or nil
     if not action then
         return cb(fail("unknown"))
@@ -34,20 +39,32 @@ ESX.RegisterServerCallback("raven_admin:call", function(src, cb, name, payload)
     if limited(src) then
         return cb(fail("slow"))
     end
-    local role = Staff.roleOf(src)
-    if not role or not Staff.can(role, action.perm) or not Staff.can(role, "panel") then
+    if not allowed(src, action) then
+        return cb(fail("denied"))
+    end
+    local data = type(payload) == "table" and payload or {}
+    local go, why = Hooks.allow("WillAction", src, name, data)
+    if not go then
+        return cb(fail(type(why) == "string" and why or "denied"))
+    end
+    --@ The hook may have waited, the role can be gone by now
+    local role = allowed(src, action)
+    if not role then
         return cb(fail("denied"))
     end
     local ctx = { src = src, role = role, license = Players.license(src), name = GetPlayerName(src) }
     if not ctx.license then
         return cb(fail("denied"))
     end
-    local ok, result = pcall(action.run, ctx, type(payload) == "table" and payload or {})
+    local ok, result = pcall(action.run, ctx, data)
     if not ok then
         print(("^1[raven_admin] %s failed: %s^7"):format(name, tostring(result)))
         return cb(fail("failed"))
     end
     cb(result)
+    if type(result) == "table" and result.ok then
+        Hooks.run("OnAction", src, name, data, result)
+    end
 end)
 
 CreateThread(function()

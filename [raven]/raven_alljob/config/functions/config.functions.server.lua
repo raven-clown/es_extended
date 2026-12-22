@@ -1,13 +1,12 @@
 Config.Hooks = Config.Hooks or {}
 
---@ xPlayer in these hooks carries only source, identifier, job, getName, getInventoryItem,
---@ addInventoryItem, getWeight and getMaxWeight. Call ESX.GetPlayerFromId(xPlayer.source) for anything else
+--@ player in these hooks is the table made in config.framework.server.lua: source, identifier, job, name(),
+--@ count(item), weight(), maxWeight(), addItem(item, amount), removeItem(item, amount)
 
 --@ Does the player hold the VIP card? Jobs with vip = true need it. Replace it to read a VIP
 --@ status from another resource instead of an item
-Config.Hooks.HasVip = function(xPlayer)
-    local item = xPlayer.getInventoryItem(Config.Vip.item)
-    return item ~= nil and (item.count or 0) > 0
+Config.Hooks.HasVip = function(player)
+    return player.count(Config.Vip.item) > 0
 end
 
 --@ May the items of this gather go straight into the trunk of the player's vehicle?
@@ -15,7 +14,7 @@ end
 --@ info = { vip = bool, level = job level, plate = string, model = number }
 --@ The default lets VIP card holders use the trunk on every job that does not set trunk = false.
 --@ raven_trunk's own Config.Hooks.CanStore and its item rules are checked after this one
-Config.Hooks.CanUseTrunk = function(xPlayer, job, info)
+Config.Hooks.CanUseTrunk = function(player, job, info)
     return info.vip == true
 end
 
@@ -24,7 +23,7 @@ Config.Hooks.OwnerOf = function(plate)
     if GetResourceState("raven_garage") == "started" then
         return exports.raven_garage:ownerOf(plate)
     end
-    return MySQL.scalar.await("SELECT `owner` FROM `owned_vehicles` WHERE `plate` = ? LIMIT 1", { plate })
+    return Config.DatabaseOwnerOf(plate)
 end
 
 local function garageRow(row)
@@ -64,6 +63,17 @@ Config.Hooks.VehiclesOf = function(identifier)
         out[#out + 1] = garageRow(list[i])
     end
     return out
+end
+
+--@ Runs before a gather starts, after every rule of the job passed. Return false to stop it, and a text or a key of
+--@ config.locale.lua to say why. Keep it quick, it runs on every gather
+Config.Hooks.WillGather = function(playerId, job, spot)
+    return true
+end
+
+--@ Changes what a gather gives. items = { { item, count } }, the main item first and then the bonus items that came out.
+--@ Return a list like it, or nothing to keep it. The amounts are what the server hands out, so check your own numbers
+Config.Hooks.GatherItems = function(playerId, job, items, level)
 end
 
 --@ Runs after every gather. given = { item = { trunk = n, player = n } } for the main and bonus items

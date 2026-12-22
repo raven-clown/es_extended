@@ -8,6 +8,16 @@ local SCAN <const> = Config.ScanInterval or 1000
 local TIMEOUT <const> = Config.LoadTimeout or 5000
 
 local catalog = Rules.catalog(Config.Items)
+
+local notice = RavenNotice.new(Config.Locale, function(value)
+    local def = catalog.defs[value]
+    return def and def.label or Config.FrameworkItemLabel(value)
+end)
+
+RegisterNetEvent("raven_fashions:notify", function(...)
+    Config.Hooks.Notify(notice.read(...))
+end)
+
 local hashes = {}
 local known = {}
 local marks = {}
@@ -309,8 +319,8 @@ local function refreshSelf()
     end
 end
 
-AddEventHandler("skinchanger:modelLoaded", refreshSelf)
-AddEventHandler("esx:onPlayerSpawn", refreshSelf)
+AddEventHandler(Config.EventRoute.skinLoaded, refreshSelf)
+AddEventHandler(Config.EventRoute.playerSpawned, refreshSelf)
 
 local function setHere(show)
     hiddenHere = not show

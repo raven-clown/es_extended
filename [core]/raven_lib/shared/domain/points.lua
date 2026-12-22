@@ -10,7 +10,10 @@ local IDLE <const> = { 103, 177, 186, 150 }
 function R.prepare(p)
     p.alive = true
     p.radius = p.radius or 1.5
-    p.drawDistance = p.marker and p.marker.distance or 15.0
+    if p.title and (p.title.enable == false or not p.title.text) then
+        p.title = nil
+    end
+    p.drawDistance = p.marker and p.marker.enable ~= false and p.marker.distance or p.title and p.title.distance or 15.0
     return p
 end
 
@@ -18,16 +21,19 @@ function R.visible(p)
     return p.canSee == nil or p.canSee(p) == true
 end
 
----@return string? what "spawn", "despawn" or nil for the point's prop at distance d
+---@return string? what "spawn", "despawn" or nil for the prop and ped of the point at distance d
 function R.stream(p, d)
-    if not p.object then
+    if not p.object and not p.ped then
         return nil
     end
-    if d <= STREAM_IN and not p.entity and not p.spawning then
+    if d <= STREAM_IN and not p.entity and not p.spawning and not p.failed then
         return "spawn"
     end
-    if d > STREAM_OUT and p.entity then
-        return "despawn"
+    if d > STREAM_OUT then
+        p.failed = nil
+        if p.entity then
+            return "despawn"
+        end
     end
     return nil
 end
@@ -46,7 +52,7 @@ function R.scan(points, distanceOf, dead, inVehicle, onStream)
             onStream(p, what)
         end
         if d <= p.drawDistance and not dead and (p.vehicle == nil or p.vehicle == inVehicle) and R.visible(p) then
-            if p.marker and p.marker.enable ~= false then
+            if (p.marker and p.marker.enable ~= false) or p.title then
                 n = n + 1
                 near[n] = p
             end
@@ -68,6 +74,13 @@ end
 
 function R.markerSize(p)
     return p.marker.size or p.radius * 2.0
+end
+
+--@ Colour of the text floating over a point: marker colours unless the text has its own
+function R.titleColor(p, active)
+    local t = p.title
+    local own = p == active and (t.active or t.idle) or t.idle
+    return own or (p.marker and R.markerColor(p, active)) or (p == active and ACTIVE or IDLE)
 end
 
 function R.nextWait(drawn, best)

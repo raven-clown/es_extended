@@ -8,8 +8,8 @@ local granted = {}
 local pressed = {}
 local seq = 0
 
-local function notify(src, text, kind)
-    Config.FrameworkNotify(src, text, kind or "error")
+local function notify(src, key, kind, ...)
+    Config.FrameworkNotify(src, key, kind or "error", ...)
 end
 
 local function identifierOf(who)
@@ -31,8 +31,7 @@ local function allowed(src, identifier, entity, plate, now)
         end
         why = "not_issued"
     end
-    local ok, extra = pcall(Config.Hooks.CanUse, src, entity, plate)
-    if ok and extra == true then
+    if RavenHooks.ask("CanUse", false, src, entity, plate) == true then
         return true
     end
     return false, why
@@ -49,7 +48,8 @@ end
 local function setLocked(entity, locked)
     seq = seq + 1
     Entity(entity).state:set(BAG, { l = locked, s = seq }, true)
-    SetVehicleDoorsLocked(entity, locked and 2 or 1)
+    --@ 4 also keeps the people inside from getting out
+    SetVehicleDoorsLocked(entity, locked and (Config.KeepInside and 4 or 2) or 1)
 end
 
 local function vehicle(entity)
@@ -82,9 +82,14 @@ RegisterNetEvent("raven_keys:toggle", function(list)
                 local ok, why = allowed(src, identifier, entity, plate, now)
                 if ok and vehicle(entity) then
                     local locked = not isLocked(entity)
+                    local may, refusal = RavenHooks.allow("WillToggle", src, entity, plate, locked)
+                    if not may or not vehicle(entity) then
+                        return refusal and notify(src, refusal)
+                    end
                     setLocked(entity, locked)
+                    RavenHooks.run("OnToggled", src, entity, plate, locked)
                     TriggerClientEvent("raven_keys:done", src, ids[i], locked)
-                    return notify(src, (locked and L.locked or L.unlocked):format(plate), locked and "info" or "success")
+                    return notify(src, locked and "locked" or "unlocked", locked and "info" or "success", plate)
                 end
                 if why ~= "not_owner" then
                     reason = reason or why
@@ -92,7 +97,7 @@ RegisterNetEvent("raven_keys:toggle", function(list)
             end
         end
     end
-    notify(src, reason and L[reason] or L.none)
+    notify(src, reason and L[reason] and reason or "none")
 end)
 
 AddEventHandler("playerDropped", function()

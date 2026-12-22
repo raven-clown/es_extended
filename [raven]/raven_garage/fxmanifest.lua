@@ -3,9 +3,9 @@ game "gta5"
 lua54 "yes"
 
 name "raven_garage"
-description "Garages, pounds and store points for raven_core owned_vehicles"
+description "Garages, pounds, store points, rentals and vehicle keys"
 author "raven-clown"
-version "2.10.0"
+version "3.0.0"
 
 dependencies {
     "raven_core",
@@ -15,8 +15,13 @@ dependencies {
 }
 
 shared_scripts {
+    "@raven_lib/shared/domain/notice.lua",
+    "@raven_lib/adapters/hooks.lua",
+    "@raven_lib/shared/domain/row.lua",
+    "shared/domain/wire.lua",
     "config/config.general.lua",
     "config/config.locale.lua",
+    "config/config.events.lua",
     "config/garages/*.lua",
     "config/pounds/*.lua",
     "config/stores/*.lua",
@@ -26,12 +31,16 @@ client_scripts {
     "@raven_lib/shared/domain/points.lua",
     "@raven_lib/adapters/points.lua",
     "@raven_lib/points.lua",
+    "config/functions/config.framework.client.lua",
     "config/functions/config.functions.client.lua",
     "client/main.lua",
 }
 
 server_scripts {
     "@oxmysql/lib/MySQL.lua",
+    "config/config.database.lua",
+    "shared/domain/garage.lua",
+    "config/functions/config.framework.server.lua",
     "config/functions/config.functions.server.lua",
     "server/history.lua",
     "server/vehicles.lua",

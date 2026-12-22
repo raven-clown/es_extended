@@ -1,5 +1,4 @@
-local ESX = exports.raven_core:getSharedObject()
-local L = Config.Locale
+local Rules = GarageRules
 local sessions = {}
 local busy = Vehicles.busy
 local buckets = {}
@@ -7,9 +6,10 @@ local buckets = {}
 local garageLabels = {}
 GarageLabels = garageLabels
 local garagesByName = {}
-for _, g in ipairs(Config.Garages) do
+local garageIndex = {}
+for i, g in ipairs(Config.Garages) do
     garageLabels[g.name] = g.label
-    garagesByName[g.name] = g
+    garagesByName[g.name], garageIndex[g.name] = g, i
 end
 
 local function limited(playerId, key, burst, refill)
@@ -29,17 +29,15 @@ local function limited(playerId, key, burst, refill)
     return false
 end
 
-local function notify(playerId, text, kind)
-    TriggerClientEvent("esx:showNotification", playerId, text, kind or "error")
+local function notify(playerId, key, kind, ...)
+    Config.FrameworkNotify(playerId, key, kind or "error", ...)
 end
 
-local function log(title, message, actor)
-    pcall(ESX.DiscordLog, Config.LogName, title, "default", message, actor)
-end
+local log = Config.FrameworkLog
 
 local refusedAt = {}
 
-local function noteRefused(row, playerId, xPlayer, why, tried)
+local function noteRefused(row, playerId, player, why, tried)
     local key = row.plate .. "|" .. why
     local t = GetGameTimer()
     if (refusedAt[key] or 0) > t then
@@ -47,7 +45,7 @@ local function noteRefused(row, playerId, xPlayer, why, tried)
     end
     refusedAt[key] = t + 60000
     History.add(row, "refused", {
-        by = playerId, other = xPlayer and xPlayer.identifier or nil, reason = why,
+        by = playerId, other = player and player.identifier or nil, reason = why,
         prev = math.tointeger(tried) and tostring(math.tointeger(tried) & 0xFFFFFFFF) or nil,
     })
 end
@@ -64,12 +62,8 @@ CreateThread(function()
     end
 end)
 
-local function gradeOk(xPlayer, jobs)
-    if not jobs then
-        return true
-    end
-    local min = jobs[xPlayer.job.name]
-    return min ~= nil and xPlayer.job.grade >= min
+local function gradeOk(player, jobs)
+    return Rules.gradeOk(player.job, jobs)
 end
 
 local function within(playerId, coords, radius)
@@ -89,54 +83,76 @@ local function defOf(kind, index)
     return nil
 end
 
-local function optionPrice(xPlayer, kind, action, value, def)
+local function optionPrice(player, kind, action, value, def)
     if value == true then
         return 0
     end
     if type(value) ~= "number" then
         return nil
     end
-    return math.max(0, math.floor(Config.Hooks.Price(xPlayer, kind, action, value, def) or value))
+    return math.max(0, math.floor(RavenHooks.ask("Price", value, player, kind, action, value, def)))
 end
 
-local function charge(xPlayer, amount, reason)
+--@ Asks a Will hook of config.functions.server.lua and tells the player why it said no
+local function allowed(playerId, name, ...)
+    local ok, why = RavenHooks.allow(name, playerId, ...)
+    if not ok and why then
+        notify(playerId, why)
+    end
+    return ok
+end
+
+--@ The same for a player with the window open. The hook may have waited: they must still be there with it open
+local function stillAllowed(playerId, s, name, ...)
+    return allowed(playerId, name, ...) and sessions[playerId] == s
+        and within(playerId, s.coords, s.radius) and GetVehiclePedIsIn(GetPlayerPed(playerId), false) == 0
+end
+
+--@ True when a vehicle on the road can not be fetched because someone drives it
+local function driven(plate)
+    local entity = Config.BlockPoundWhenDriven and Vehicles.entity(plate)
+    local driver = entity and GetPedInVehicleSeat(entity, -1) or 0
+    return driver ~= 0 and IsPedAPlayer(driver)
+end
+
+local function charge(player, amount, reason, account)
     if not amount or amount <= 0 then
         return true
     end
-    if Config.Hooks.ItemGuarded(xPlayer.source) then
-        notify(xPlayer.source, L.guarded)
+    if RavenHooks.blocks("ItemGuarded", player.source) then
+        notify(player.source, "guarded")
         return false
     end
-    local acc = xPlayer.getAccount(Config.Account)
-    if not acc or acc.money < amount then
-        notify(xPlayer.source, L.no_money:format(ESX.Math.GroupDigits(amount)))
+    account = account or Config.Account
+    local money = player.money(account)
+    if not money or money < amount then
+        notify(player.source, "no_money", "error", Config.FrameworkMoneyText(amount))
         return false
     end
-    return xPlayer.removeAccountMoney(Config.Account, amount, reason) ~= false
+    return player.removeMoney(account, amount, reason)
 end
 
-local function refund(xPlayer, amount, reason)
+local function refund(player, amount, reason, account)
+    account = account or Config.Account
     if not amount or amount <= 0 then
         return
     end
     local giveUp = GetGameTimer() + 30000
     while true do
-        local current = ESX.GetPlayerFromIdentifier(xPlayer.identifier)
+        local current = Config.FrameworkPlayerByIdentifier(player.identifier)
         if not current then
             break
         end
-        if not current.dropping then
-            return current.addAccountMoney(Config.Account, amount, reason)
+        if not current.leaving() then
+            return current.addMoney(account, amount, reason)
         end
         if GetGameTimer() > giveUp then
             break
         end
         Wait(100)
     end
-    local ok, err = pcall(MySQL.update.await,
-        "UPDATE `users` SET `accounts` = JSON_SET(`accounts`, CONCAT('$.', ?), COALESCE(JSON_EXTRACT(`accounts`, CONCAT('$.', ?)), 0) + ?) WHERE `identifier` = ?",
-        { Config.Account, Config.Account, amount, xPlayer.identifier })
-    log("Offline refund", ("%s got $%d back after leaving: %s%s"):format(xPlayer.identifier, amount, reason, ok and "" or (" (failed: " .. tostring(err) .. ")")))
+    local paid, err = Config.DatabaseAddMoney(player.identifier, account, amount)
+    log("Offline refund", ("%s got $%d back after leaving: %s%s"):format(player.identifier, amount, reason, paid and "" or (" (failed: " .. tostring(err) .. ")")))
 end
 
 local function stateOf(row, def)
@@ -150,38 +166,6 @@ local function stateOf(row, def)
         return "here"
     end
     return "elsewhere"
-end
-
-local TYRE_POS = { [0] = "fl", [1] = "fr", [2] = "ml", [3] = "mr", [4] = "rl", [5] = "rr" }
-local TYRE_STATES = { ok = true, leak = true, flat = true, rim = true }
-
-local function tyresOf(props)
-    if type(props.tyres) == "table" and #props.tyres > 0 then
-        return props.tyres
-    end
-    local burst = type(props.tyreBurst) == "table" and props.tyreBurst or {}
-    local out = {}
-    for _, t in ipairs({ 0, 1, 4, 5 }) do
-        local b = burst[tostring(t)] or burst[t]
-        out[#out + 1] = { t = t, w = #out, s = b and "rim" or "ok", h = b and 0 or 1000 }
-    end
-    return out
-end
-
-local function tyreView(props)
-    local list, out = tyresOf(props), {}
-    for i, tyre in ipairs(list) do
-        local pos = TYRE_POS[tyre.t] or tostring(tyre.t)
-        if #list == 2 then
-            pos = i == 1 and "f" or "r"
-        end
-        out[i] = { pos = pos, state = tyre.s, health = math.floor((tonumber(tyre.h) or 1000) / 10) }
-    end
-    return out
-end
-
-local function percent(value, base)
-    return math.max(0, math.min(100, math.floor((tonumber(value) or base) / base * 100)))
 end
 
 local function entryOf(row, def, identifier)
@@ -198,24 +182,22 @@ local function entryOf(row, def, identifier)
         noRent = (row.locks or 0) & Vehicles.LOCK_RENT ~= 0 or nil,
         plate = row.plate,
         model = p.model,
-        type = row.type,
         name = row.name,
         state = stateOf(row, def),
         garage = row.parking,
-        parking = row.parking and (garageLabels[row.parking] or row.parking) or nil,
         free = row.pound ~= nil and Config.FreePounds[row.pound] == true,
-        fuel = percent(p.fuelLevel, 100),
-        engine = percent(p.engineHealth, 1000),
-        body = percent(p.bodyHealth, 1000),
-        tyres = tyreView(p),
+        fuel = Rules.percent(p.fuelLevel, 100),
+        engine = Rules.percent(p.engineHealth, 1000),
+        body = Rules.percent(p.bodyHealth, 1000),
+        tyres = Rules.tyreView(p),
     }
 end
 
-local function listFor(xPlayer, s)
+local function listFor(player, s)
     local out, rows = {}, {}
-    for _, row in pairs(Vehicles.list(xPlayer.identifier)) do
+    for _, row in pairs(Vehicles.list(player.identifier)) do
         if row.type == s.def.type then
-            out[#out + 1] = entryOf(row, s.kind == "garage" and s.def or nil, xPlayer.identifier)
+            out[#out + 1] = entryOf(row, s.kind == "garage" and s.def or nil, player.identifier)
             rows[#rows + 1] = { plate = row.plate, model = row.props.model, type = row.props.vtype }
         end
     end
@@ -232,21 +214,21 @@ local function listFor(xPlayer, s)
             end
         end
     end
-    return out
+    return GarageWire.vehicle.packAll(out)
 end
 
-local function optionsFor(xPlayer, s)
+local function optionsFor(player, s)
     if s.kind == "pound" then
-        local retrieve = optionPrice(xPlayer, "pound", "retrieve", s.def.price or 0, s.def)
-        local repair = optionPrice(xPlayer, "pound", "repair", s.def.repair, s.def)
+        local retrieve = optionPrice(player, "pound", "retrieve", s.def.price or 0, s.def)
+        local repair = optionPrice(player, "pound", "repair", s.def.repair, s.def)
         local send
         if retrieve and s.def.send then
-            local fee = optionPrice(xPlayer, "pound", "send", s.def.send.price or true, s.def)
+            local fee = optionPrice(player, "pound", "send", s.def.send.price or true, s.def)
             for _, name in ipairs(s.def.send.garages or {}) do
                 local g = garagesByName[name]
-                if g and g.type == s.def.type and fee and gradeOk(xPlayer, g.jobs) then
+                if g and g.type == s.def.type and fee and gradeOk(player, g.jobs) then
                     send = send or {}
-                    send[#send + 1] = { name = name, label = g.label or name, fee = fee }
+                    send[#send + 1] = { name = name, fee = fee }
                 end
             end
         end
@@ -254,7 +236,7 @@ local function optionsFor(xPlayer, s)
     end
     local o, out = s.def.options or {}, {}
     for _, key in ipairs({ "spawn", "repair", "refuel", "trunk", "rename", "transfer" }) do
-        out[key] = optionPrice(xPlayer, "garage", key, o[key], s.def)
+        out[key] = optionPrice(player, "garage", key, o[key], s.def)
     end
     if out.trunk and GetResourceState("raven_trunk") ~= "started" then
         out.trunk = nil
@@ -265,20 +247,11 @@ local function optionsFor(xPlayer, s)
     return out
 end
 
-local function meta()
-    local r = Config.Rent
-    return {
-        now = os.time(),
-        warn = Config.Warn,
-        rent = { enabled = r.enabled, maxHours = r.maxHours, maxPrice = r.maxPrice, fee = r.fee, feePercent = r.feePercent },
-    }
-end
-
 local function push(playerId)
     local s = sessions[playerId]
-    local xPlayer = s and ESX.GetPlayerFromId(playerId)
-    if xPlayer then
-        TriggerClientEvent("raven_garage:update", playerId, listFor(xPlayer, s), optionsFor(xPlayer, s), meta())
+    local player = s and Config.FrameworkPlayer(playerId)
+    if player then
+        TriggerClientEvent("raven_garage:update", playerId, listFor(player, s), optionsFor(player, s), os.time())
     end
 end
 
@@ -299,28 +272,26 @@ RegisterNetEvent("raven_garage:open", function(kind, index, pointIndex)
 
     local def = defOf(kind, index)
     local point = def and math.type(pointIndex) == "integer" and def.points and def.points[pointIndex]
-    local xPlayer = ESX.GetPlayerFromId(playerId)
-    if not point or not xPlayer then
+    local player = Config.FrameworkPlayer(playerId)
+    if not point or not player then
         return
     end
 
     if GetVehiclePedIsIn(GetPlayerPed(playerId), false) ~= 0 or not within(playerId, point.coords, point.radius or 2.0) then
-        return notify(playerId, L.too_far)
+        return notify(playerId, "too_far")
     end
-    if not gradeOk(xPlayer, def.jobs) or Config.Hooks.CanUse(playerId, kind, def) == false then
-        return notify(playerId, L.no_access)
+    if not gradeOk(player, def.jobs) or not RavenHooks.allow("CanUse", playerId, kind, def) then
+        return notify(playerId, "no_access")
+    end
+    --@ The hook may have waited
+    if not within(playerId, point.coords, point.radius or 2.0) then
+        return notify(playerId, "too_far")
     end
 
     local s = { kind = kind, index = index, def = def, coords = point.coords, radius = point.radius or 2.0 }
     sessions[playerId] = s
 
-    TriggerClientEvent("raven_garage:opened", playerId, {
-        kind = kind,
-        title = def.label,
-        vehicles = listFor(xPlayer, s),
-        options = optionsFor(xPlayer, s),
-        meta = meta(),
-    })
+    TriggerClientEvent("raven_garage:opened", playerId, kind, index, listFor(player, s), optionsFor(player, s), os.time())
 end)
 
 RegisterNetEvent("raven_garage:close", function()
@@ -348,7 +319,7 @@ local function freeSpot(spawns)
     for j = 1, count do
         local point, free = spawns[j].xyz, true
         for i = 1, total do
-            if #(coords[i] - point) <= 3.0 then
+            if #(coords[i] - point) <= (Config.SpawnSafeRadius or 3.0) then
                 free = false
                 break
             end
@@ -360,13 +331,23 @@ local function freeSpot(spawns)
     return nil
 end
 
-local function spawnFor(playerId, xPlayer, row, spawns, kind, price, reason, spot, place)
-    spot = spot or freeSpot(spawns)
-    if not spot then
-        notify(playerId, L.blocked)
+local function spawnFor(playerId, player, s, row, kind, price, reason)
+    local def = s.def
+    local place = def.name
+    if not freeSpot(def.spawns) then
+        notify(playerId, "blocked")
         return false
     end
-    if not charge(xPlayer, price, reason) then
+    if not stillAllowed(playerId, s, "WillSpawn", kind, row.plate, def) then
+        return false
+    end
+    --@ Looked up again, the hook may have waited
+    local spot = freeSpot(def.spawns)
+    if not spot or (kind == "pound" and driven(row.plate)) then
+        notify(playerId, spot and "in_use" or "blocked")
+        return false
+    end
+    if not charge(player, price, reason, def.account) then
         return false
     end
 
@@ -375,27 +356,27 @@ local function spawnFor(playerId, xPlayer, row, spawns, kind, price, reason, spo
     local wasStored, wasPound = row.stored, row.pound
     row.stored, row.pound = false, nil
 
-    local ok, netId = pcall(ESX.OneSync.SpawnVehicle, row.props.model, spot.xyz, spot.w, row.props, nil, Config.SpawnTypes[row.type])
+    local ok, netId = pcall(Config.FrameworkSpawnVehicle, row.props.model, spot.xyz, spot.w, row.props, Config.SpawnTypes[row.type])
     local entity = ok and netId and NetworkGetEntityFromNetworkId(netId) or 0
 
     if entity == 0 or not DoesEntityExist(entity) then
         row.stored, row.pound = wasStored, wasPound
-        refund(xPlayer, price, "Refund: " .. reason)
-        notify(playerId, L.spawn_failed)
+        refund(player, price, "Refund: " .. reason, def.account)
+        notify(playerId, "spawn_failed")
         return false
     end
 
     Vehicles.issue(entity, row.plate)
-    Entity(entity).state:set("owner", xPlayer.identifier, false)
+    Entity(entity).state:set("owner", player.identifier, false)
     Entity(entity).state:set("plate", row.plate, false)
     row.props.vtype = GetVehicleType(entity)
     row.props.issued = true
     Vehicles.save(row, { "stored", "pound", "props" })
     local spawnedModel = GetEntityModel(entity)
     if not Vehicles.sameModel(spawnedModel, row.props.model) then
-        noteRefused(row, playerId, xPlayer, "spawn_model", spawnedModel)
+        noteRefused(row, playerId, player, "spawn_model", spawnedModel)
     end
-    local renter = row.renter == xPlayer.identifier and row.renter or nil
+    local renter = row.renter == player.identifier and row.renter or nil
     local where = History.place(place, row.props, spot.xyz)
     if wasPound then
         History.add(row, "release", { prev = wasPound, by = playerId, other = renter, price = price, reason = kind, detail = where })
@@ -412,7 +393,7 @@ local function spawnFor(playerId, xPlayer, row, spawns, kind, price, reason, spo
 
     TaskWarpPedIntoVehicle(GetPlayerPed(playerId), entity, -1)
     TriggerClientEvent("raven_garage:spawned", playerId, netId, tonumber(row.props.fuelLevel) or 100.0, type(row.props.tyres) == "table" and row.props.tyres or nil)
-    Config.Hooks.OnSpawned(playerId, row.plate, entity, kind)
+    RavenHooks.run("OnSpawned", playerId, row.plate, entity, kind, def)
     return true
 end
 
@@ -420,101 +401,89 @@ local function repairProps(props)
     props.bodyHealth, props.engineHealth, props.tankHealth, props.dirtLevel = 1000.0, 1000.0, 1000.0, 0.0
     props.doorsBroken, props.windowsBroken, props.tyreBurst = {}, {}, {}
     local tyres = {}
-    for i, tyre in ipairs(tyresOf(props)) do
+    for i, tyre in ipairs(Rules.tyresOf(props)) do
         tyres[i] = { t = tyre.t, w = tyre.w, s = "ok", h = 1000 }
     end
     props.tyres = tyres
 end
 
-local function cleanName(value)
-    if type(value) ~= "string" then
-        return nil
-    end
-    value = value:gsub("[%c<>\"'`\\]", ""):gsub("^%s+", ""):gsub("%s+$", "")
-    local length = utf8.len(value)
-    if value == "" or not length then
-        return nil
-    end
-    if length > 24 then
-        value = value:sub(1, utf8.offset(value, 25) - 1)
-    end
-    return value
-end
-
 local garageActions = {}
 
-function garageActions.spawn(playerId, xPlayer, s, row, opts)
+function garageActions.spawn(playerId, player, s, row, opts)
     if row.pound or not row.stored then
-        return notify(playerId, L.not_stored)
+        return notify(playerId, "not_stored")
     end
     local price = opts.spawn
     if row.parking ~= s.def.name then
-        if opts.transfer == nil then
-            return notify(playerId, L.not_here)
+        if opts.transfer == nil or (Config.NoTransferFrom or {})[row.parking] then
+            return notify(playerId, "not_here")
         end
         price = (price or 0) + opts.transfer
     end
     local from = row.parking
-    if spawnFor(playerId, xPlayer, row, s.def.spawns, "garage", price, "Garage " .. s.def.name, nil, s.def.name) then
+    if spawnFor(playerId, player, s, row, "garage", price, "Garage " .. s.def.name) then
         close(playerId, true)
-        log("Garage spawn", ("%s [%d] took %s out of %s%s"):format(xPlayer.getName(), playerId, row.plate, s.def.name,
+        log("Garage spawn", ("%s [%d] took %s out of %s%s"):format(player.name(), playerId, row.plate, s.def.name,
             from ~= s.def.name and (" (parked in " .. tostring(from) .. ")") or ""), playerId)
     end
 end
 
-function garageActions.repair(playerId, xPlayer, s, row, opts)
+function garageActions.repair(playerId, player, s, row, opts)
     if not row.stored or row.parking ~= s.def.name then
-        return notify(playerId, L.not_here)
+        return notify(playerId, "not_here")
     end
-    if not charge(xPlayer, opts.repair, "Garage repair") then
+    if not stillAllowed(playerId, s, "WillService", "repair", row.plate, s.def) or not charge(player, opts.repair, "Garage repair", s.def.account) then
         return
     end
     repairProps(row.props)
     Vehicles.save(row, { "props" })
-    notify(playerId, L.repaired, "success")
+    notify(playerId, "repaired", "success")
+    RavenHooks.run("OnService", playerId, "repair", row.plate, s.def)
 end
 
-function garageActions.refuel(playerId, xPlayer, s, row, opts)
+function garageActions.refuel(playerId, player, s, row, opts)
     if not row.stored or row.parking ~= s.def.name then
-        return notify(playerId, L.not_here)
+        return notify(playerId, "not_here")
     end
-    if not charge(xPlayer, opts.refuel, "Garage refuel") then
+    if not stillAllowed(playerId, s, "WillService", "refuel", row.plate, s.def) or not charge(player, opts.refuel, "Garage refuel", s.def.account) then
         return
     end
     row.props.fuelLevel = 100.0
     Vehicles.save(row, { "props" })
-    notify(playerId, L.refueled, "success")
+    notify(playerId, "refueled", "success")
+    RavenHooks.run("OnService", playerId, "refuel", row.plate, s.def)
 end
 
-function garageActions.rename(playerId, xPlayer, s, row, opts, value)
-    local name = cleanName(value)
+function garageActions.rename(playerId, player, s, row, opts, value)
+    local name = Rules.cleanName(value)
     if name == row.name then
         return
     end
-    if not charge(xPlayer, opts.rename, "Garage rename") then
+    if not stillAllowed(playerId, s, "WillService", "rename", row.plate, s.def) or not charge(player, opts.rename, "Garage rename", s.def.account) then
         return
     end
     local before = row.name
     row.name = name
     if not Vehicles.save(row, { "name" }) then
         row.name = before
-        refund(xPlayer, opts.rename, "Refund: garage rename")
-        return notify(playerId, L.spawn_failed)
+        refund(player, opts.rename, "Refund: garage rename", s.def.account)
+        return notify(playerId, "spawn_failed")
     end
     History.add(row, "name", { prev = before, by = playerId, price = opts.rename })
-    notify(playerId, L.renamed, "success")
+    notify(playerId, "renamed", "success")
+    RavenHooks.run("OnService", playerId, "rename", row.plate, s.def)
 end
 
-function garageActions.trunk(playerId, xPlayer, s, row, opts)
+function garageActions.trunk(playerId, player, s, row, opts)
     if not row.stored or row.parking ~= s.def.name then
-        return notify(playerId, L.not_here)
+        return notify(playerId, "not_here")
     end
-    if Config.Hooks.ItemGuarded(playerId) then
-        return notify(playerId, L.guarded)
+    if RavenHooks.blocks("ItemGuarded", playerId) then
+        return notify(playerId, "guarded")
     end
     local shell = Expiry.isShell(row)
     local price = shell and 0 or opts.trunk
-    if not charge(xPlayer, price, "Garage trunk") then
+    if not stillAllowed(playerId, s, "WillOpenTrunk", row.plate, s.def) or not charge(player, price, "Garage trunk", s.def.account) then
         return
     end
     close(playerId, true)
@@ -526,43 +495,40 @@ function garageActions.trunk(playerId, xPlayer, s, row, opts)
         takeOnly = shell,
     })
     if not opened then
-        refund(xPlayer, price, "Refund: garage trunk")
+        return refund(player, price, "Refund: garage trunk", s.def.account)
     end
+    RavenHooks.run("OnTrunkOpened", playerId, row.plate, s.def)
 end
 
-function garageActions.rent(playerId, xPlayer, s, row, opts, value)
-    Rentals.offer(playerId, xPlayer, s.def.name, row, value)
+function garageActions.rent(playerId, player, s, row, opts, value)
+    Rentals.offer(playerId, player, s.def.name, row, value)
 end
 
 local RENTER_ACTIONS <const> = { spawn = true, repair = true, refuel = true, retrieve = true, retrieve_repair = true, send = true }
 
 local function refusal(row, role, action)
     if Expiry.isShell(row) then
-        return action ~= "trunk" and L.expired_cannot or nil
+        return action ~= "trunk" and "expired_cannot" or nil
     end
     if role == "owner" and row.renter then
-        return L.rented_out:format(ExpireDate(row.rentUntil or os.time()))
+        return "rented_out", ExpireDate(row.rentUntil or os.time())
     end
     if role == "renter" and not RENTER_ACTIONS[action] then
-        return L.renter_cannot
+        return "renter_cannot"
     end
     if role == "renter" and not (row.rentUntil and row.rentUntil > os.time()) then
-        return L.renter_cannot
+        return "renter_cannot"
     end
     return nil
 end
 
-local function retrieve(playerId, xPlayer, s, row, opts, withRepair)
+local function retrieve(playerId, player, s, row, opts, withRepair)
     if row.stored and not row.pound then
-        return notify(playerId, L.not_stored)
+        return notify(playerId, "not_stored")
     end
 
-    local entity = Vehicles.entity(row.plate)
-    if entity then
-        local driver = GetPedInVehicleSeat(entity, -1)
-        if Config.BlockPoundWhenDriven and driver ~= 0 and IsPedAPlayer(driver) then
-            return notify(playerId, L.in_use)
-        end
+    if driven(row.plate) then
+        return notify(playerId, "in_use")
     end
 
     local price = opts.retrieve or 0
@@ -573,34 +539,35 @@ local function retrieve(playerId, xPlayer, s, row, opts, withRepair)
         price = price + opts.retrieve_repair
     end
 
-    local acc = xPlayer.getAccount(Config.Account)
-    if price and price > 0 and (not acc or acc.money < price) then
-        return notify(playerId, L.no_money:format(ESX.Math.GroupDigits(price)))
+    local money = player.money(s.def.account or Config.Account)
+    if price and price > 0 and (not money or money < price) then
+        return notify(playerId, "no_money", "error", Config.FrameworkMoneyText(price))
     end
-    local spot = freeSpot(s.def.spawns)
-    if not spot then
-        return notify(playerId, L.blocked)
+    if not freeSpot(s.def.spawns) then
+        return notify(playerId, "blocked")
     end
 
-    local before = withRepair and json.encode(row.props) or nil
+    local condition = s.def.condition
+    local before = (withRepair or condition) and json.encode(row.props) or nil
     if withRepair then
         repairProps(row.props)
     end
+    Rules.atLeast(row.props, condition)
 
-    if spawnFor(playerId, xPlayer, row, s.def.spawns, "pound", price, "Pound " .. s.def.name, spot, s.def.name) then
-        if withRepair then
+    if spawnFor(playerId, player, s, row, "pound", price, "Pound " .. s.def.name) then
+        if before then
             Vehicles.save(row, { "props" })
         end
         close(playerId, true)
-        log("Pound", ("%s [%d] collected %s from %s for $%d%s"):format(xPlayer.getName(), playerId, row.plate, s.def.name, price, withRepair and " with repair" or ""), playerId)
+        log("Pound", ("%s [%d] collected %s from %s for $%d%s"):format(player.name(), playerId, row.plate, s.def.name, price, withRepair and " with repair" or ""), playerId)
     elseif before then
         row.props = json.decode(before)
     end
 end
 
-local function sendTo(playerId, xPlayer, s, row, opts, value)
+local function sendTo(playerId, player, s, row, opts, value)
     if row.stored and not row.pound then
-        return notify(playerId, L.not_stored)
+        return notify(playerId, "not_stored")
     end
     local target
     for _, g in ipairs(opts.send or {}) do
@@ -612,43 +579,50 @@ local function sendTo(playerId, xPlayer, s, row, opts, value)
         return
     end
 
-    local entity = Vehicles.entity(row.plate)
-    if entity and Config.BlockPoundWhenDriven then
-        local driver = GetPedInVehicleSeat(entity, -1)
-        if driver ~= 0 and IsPedAPlayer(driver) then
-            return notify(playerId, L.in_use)
-        end
+    if driven(row.plate) then
+        return notify(playerId, "in_use")
     end
 
     local price = ((row.pound and Config.FreePounds[row.pound]) and 0 or (opts.retrieve or 0)) + target.fee
-    if not charge(xPlayer, price, "Pound send " .. s.def.name) then
+    if not stillAllowed(playerId, s, "WillSend", row.plate, target.name, s.def) then
+        return
+    end
+    if driven(row.plate) then
+        return notify(playerId, "in_use")
+    end
+    if not charge(player, price, "Pound send " .. s.def.name, s.def.account) then
         return
     end
 
     local was = { row.stored, row.parking, row.pound }
+    local before = s.def.condition and json.encode(row.props)
     row.stored, row.parking, row.pound = true, target.name, nil
-    if not Vehicles.save(row, { "stored", "parking", "pound" }) then
+    Rules.atLeast(row.props, s.def.condition)
+    if not Vehicles.save(row, before and { "stored", "parking", "pound", "props" } or { "stored", "parking", "pound" }) then
         row.stored, row.parking, row.pound = was[1], was[2], was[3]
-        refund(xPlayer, price, "Refund: pound send")
-        return notify(playerId, L.spawn_failed)
+        row.props = before and json.decode(before) or row.props
+        refund(player, price, "Refund: pound send", s.def.account)
+        return notify(playerId, "spawn_failed")
     end
     Vehicles.despawn(row.plate)
     History.add(row, "pound_send", {
-        by = playerId, other = row.renter == xPlayer.identifier and row.renter or nil, price = price,
+        by = playerId, other = row.renter == player.identifier and row.renter or nil, price = price,
         prev = was[3] or s.def.name, detail = History.place(target.name, row.props, nil),
     })
 
-    notify(playerId, L.sent:format(target.label), "success")
-    log("Pound send", ("%s [%d] sent %s from %s to %s for $%d"):format(xPlayer.getName(), playerId, row.plate, s.def.name, target.name, price), playerId)
+    notify(playerId, "sent", "success", garageLabels[target.name] or target.name)
+    TriggerClientEvent("raven_garage:parked", playerId, row.plate, garageIndex[target.name], true)
+    RavenHooks.run("OnSent", playerId, row.plate, target.name, s.def)
+    log("Pound send", ("%s [%d] sent %s from %s to %s for $%d"):format(player.name(), playerId, row.plate, s.def.name, target.name, price), playerId)
 end
 
 local poundActions = {
     send = sendTo,
-    retrieve = function(playerId, xPlayer, s, row, opts)
-        return retrieve(playerId, xPlayer, s, row, opts, false)
+    retrieve = function(playerId, player, s, row, opts)
+        return retrieve(playerId, player, s, row, opts, false)
     end,
-    retrieve_repair = function(playerId, xPlayer, s, row, opts)
-        return retrieve(playerId, xPlayer, s, row, opts, true)
+    retrieve_repair = function(playerId, player, s, row, opts)
+        return retrieve(playerId, player, s, row, opts, true)
     end,
 }
 
@@ -659,34 +633,42 @@ RegisterNetEvent("raven_garage:action", function(action, plate, value)
         return
     end
 
-    local xPlayer = ESX.GetPlayerFromId(playerId)
+    local player = Config.FrameworkPlayer(playerId)
     plate = Vehicles.plate(plate)
-    if not xPlayer or not plate or type(action) ~= "string" then
+    if not player or not plate or type(action) ~= "string" then
         return
     end
 
     if not within(playerId, s.coords, s.radius) or GetVehiclePedIsIn(GetPlayerPed(playerId), false) ~= 0 then
         close(playerId, true)
-        return notify(playerId, L.too_far)
+        return notify(playerId, "too_far")
     end
-    if not gradeOk(xPlayer, s.def.jobs) then
+    if not gradeOk(player, s.def.jobs) then
         close(playerId, true)
-        return notify(playerId, L.no_access)
+        return notify(playerId, "no_access")
     end
 
-    local row, role = Vehicles.mine(xPlayer.identifier, plate)
+    --@ The Price hook may wait, so it is asked before the vehicle is checked and held
+    local opts = optionsFor(player, s)
+    if sessions[playerId] ~= s then
+        return
+    end
+
+    local row, role = Vehicles.mine(player.identifier, plate)
+    if sessions[playerId] ~= s then
+        return
+    end
     if not row or row.type ~= s.def.type then
-        return notify(playerId, L.not_owner)
+        return notify(playerId, "not_owner")
     end
     if busy[plate] then
         return
     end
-    local refused = refusal(row, role, action)
+    local refused, detail = refusal(row, role, action)
     if refused then
-        return notify(playerId, refused)
+        return notify(playerId, refused, "error", detail)
     end
 
-    local opts = optionsFor(xPlayer, s)
     local handler
     local shellTrunk = action == "trunk" and s.kind == "garage" and Expiry.isShell(row) and GetResourceState("raven_trunk") == "started"
     if opts[action] ~= nil or shellTrunk then
@@ -697,7 +679,7 @@ RegisterNetEvent("raven_garage:action", function(action, plate, value)
     end
 
     busy[plate] = true
-    local ok, err = pcall(handler, playerId, xPlayer, s, row, opts, value)
+    local ok, err = pcall(handler, playerId, player, s, row, opts, value)
     busy[plate] = nil
     if not ok then
         print(("^1[raven_garage] %s failed for %s: %s^7"):format(action, plate, tostring(err)))
@@ -708,46 +690,6 @@ RegisterNetEvent("raven_garage:action", function(action, plate, value)
     end
 end)
 
-local function num(v, lo, hi)
-    v = tonumber(v)
-    if not v or v ~= v then
-        return nil
-    end
-    return math.max(lo, math.min(hi, v))
-end
-
-local function flags(t)
-    local out = {}
-    if type(t) ~= "table" then
-        return out
-    end
-    for k, v in pairs(t) do
-        local i = tonumber(k)
-        if v == true and i and i >= 0 and i <= 63 and i == math.floor(i) then
-            out[tostring(math.floor(i))] = true
-        end
-    end
-    return out
-end
-
-local function cleanTyres(list)
-    if type(list) ~= "table" then
-        return nil
-    end
-    local out, seen = {}, {}
-    for i = 1, math.min(#list, 8) do
-        local t = list[i]
-        if type(t) == "table" then
-            local tyre, wheel = math.tointeger(t.t), math.tointeger(t.w)
-            if tyre and TYRE_POS[tyre] and not seen[tyre] and wheel and wheel >= 0 and wheel <= 9 and TYRE_STATES[t.s] then
-                seen[tyre] = true
-                out[#out + 1] = { t = tyre, w = wheel, s = t.s, h = math.floor(num(t.h, 0, 1000) or 1000) }
-            end
-        end
-    end
-    return #out > 0 and out or nil
-end
-
 RegisterNetEvent("raven_garage:store", function(index, netId, condition)
     local playerId = source
     if limited(playerId, "store", 2, 1500) or math.type(index) ~= "integer" or math.type(netId) ~= "integer" then
@@ -755,12 +697,12 @@ RegisterNetEvent("raven_garage:store", function(index, netId, condition)
     end
 
     local def = Config.Stores[index]
-    local xPlayer = ESX.GetPlayerFromId(playerId)
-    if not def or not xPlayer then
+    local player = Config.FrameworkPlayer(playerId)
+    if not def or not player then
         return
     end
-    if not gradeOk(xPlayer, def.jobs) or Config.Hooks.CanUse(playerId, "store", def) == false then
-        return notify(playerId, L.no_access)
+    if not gradeOk(player, def.jobs) or not RavenHooks.allow("CanUse", playerId, "store", def) then
+        return notify(playerId, "no_access")
     end
 
     local entity = NetworkGetEntityFromNetworkId(netId)
@@ -769,20 +711,20 @@ RegisterNetEvent("raven_garage:store", function(index, netId, condition)
         return
     end
     if #(GetEntityCoords(entity) - def.coords) > (def.radius or 4.0) + Config.DistanceSlack then
-        return notify(playerId, L.too_far)
+        return notify(playerId, "too_far")
     end
 
     local plate = Vehicles.plate(GetVehicleNumberPlateText(entity))
     local row, role
     if plate then
-        row, role = Vehicles.mine(xPlayer.identifier, plate)
+        row, role = Vehicles.mine(player.identifier, plate)
     end
     if row and role == "owner" and row.renter then
-        return notify(playerId, L.rented_out:format(ExpireDate(row.rentUntil or os.time())))
+        return notify(playerId, "rented_out", "error", ExpireDate(row.rentUntil or os.time()))
     end
     if row and role == "renter" and not (row.rentUntil and row.rentUntil > os.time()) then
         Rentals.finish(row.plate, "time")
-        return notify(playerId, L.not_owner)
+        return notify(playerId, "not_owner")
     end
 
     local function leave()
@@ -799,54 +741,65 @@ RegisterNetEvent("raven_garage:store", function(index, netId, condition)
         if def.deleteUnowned then
             leave()
         else
-            notify(playerId, L.not_owner)
+            notify(playerId, "not_owner")
         end
         return
     end
     if row.type ~= def.type then
-        return notify(playerId, L.wrong_type)
+        return notify(playerId, "wrong_type")
     end
     if busy[plate] then
         return
     end
     if row.pound then
-        return notify(playerId, L.in_pound)
+        return notify(playerId, "in_pound")
     end
     if row.stored then
-        log("Garage copy", ("%s [%d] tried to store %s while it is already parked"):format(xPlayer.getName(), playerId, plate), playerId)
-        noteRefused(row, playerId, xPlayer, "parked", GetEntityModel(entity))
-        return notify(playerId, L.not_owner)
+        log("Garage copy", ("%s [%d] tried to store %s while it is already parked"):format(player.name(), playerId, plate), playerId)
+        noteRefused(row, playerId, player, "parked", GetEntityModel(entity))
+        return notify(playerId, "not_owner")
     end
     if not Vehicles.isIssued(entity, plate) then
         if Vehicles.copyInWorld(plate, entity) then
-            log("Garage copy", ("%s [%d] tried to store a second copy of %s"):format(xPlayer.getName(), playerId, plate), playerId)
-            noteRefused(row, playerId, xPlayer, "copy", GetEntityModel(entity))
-            return notify(playerId, L.not_owner)
+            log("Garage copy", ("%s [%d] tried to store a second copy of %s"):format(player.name(), playerId, plate), playerId)
+            noteRefused(row, playerId, player, "copy", GetEntityModel(entity))
+            return notify(playerId, "not_owner")
         end
         if row.props.issued then
-            log("Garage copy", ("%s [%d] tried to store %s with a vehicle the garage did not spawn"):format(xPlayer.getName(), playerId, plate), playerId)
+            log("Garage copy", ("%s [%d] tried to store %s with a vehicle the garage did not spawn"):format(player.name(), playerId, plate), playerId)
             if not (Watch and Watch.preexisting(entity)) then
-                noteRefused(row, playerId, xPlayer, "not_issued", GetEntityModel(entity))
+                noteRefused(row, playerId, player, "not_issued", GetEntityModel(entity))
             end
-            return notify(playerId, L.use_pound)
+            return notify(playerId, "use_pound")
         end
     end
     if not Vehicles.sameModel(GetEntityModel(entity), row.props.model) then
-        log("Garage model mismatch", ("%s [%d] tried to store %s with a different model"):format(xPlayer.getName(), playerId, plate), playerId)
-        noteRefused(row, playerId, xPlayer, "model", GetEntityModel(entity))
-        return notify(playerId, L.not_owner)
+        log("Garage model mismatch", ("%s [%d] tried to store %s with a different model"):format(player.name(), playerId, plate), playerId)
+        noteRefused(row, playerId, player, "model", GetEntityModel(entity))
+        return notify(playerId, "not_owner")
+    end
+
+    local price = math.max(0, math.floor(tonumber(def.price) or 0))
+    busy[plate] = true
+    local parkable = allowed(playerId, "WillStore", plate, entity, def, role == "owner")
+        and ped ~= 0 and DoesEntityExist(entity) and GetPlayerPed(playerId) == ped and GetPedInVehicleSeat(entity, -1) == ped
+        and #(GetEntityCoords(entity) - def.coords) <= (def.radius or 4.0) + Config.DistanceSlack
+        and charge(player, price, "Garage store " .. def.garage, def.account)
+    busy[plate] = nil
+    if not parkable then
+        return
     end
 
     condition = type(condition) == "table" and condition or {}
     local p = row.props
-    p.bodyHealth = num(GetVehicleBodyHealth(entity), -4000, 1000) or p.bodyHealth
-    p.engineHealth = num(GetVehicleEngineHealth(entity), -4000, 1000) or p.engineHealth
-    p.tankHealth = num(GetVehiclePetrolTankHealth(entity), -1000, 1000) or p.tankHealth
-    p.dirtLevel = num(GetVehicleDirtLevel(entity), 0, 15) or p.dirtLevel
-    p.fuelLevel = num(condition.fuel, 0, 100) or p.fuelLevel
-    p.doorsBroken = flags(condition.doors)
-    p.windowsBroken = flags(condition.windows)
-    p.tyres = cleanTyres(condition.tyres) or p.tyres
+    p.bodyHealth = Rules.num(GetVehicleBodyHealth(entity), -4000, 1000) or p.bodyHealth
+    p.engineHealth = Rules.num(GetVehicleEngineHealth(entity), -4000, 1000) or p.engineHealth
+    p.tankHealth = Rules.num(GetVehiclePetrolTankHealth(entity), -1000, 1000) or p.tankHealth
+    p.dirtLevel = Rules.num(GetVehicleDirtLevel(entity), 0, 15) or p.dirtLevel
+    p.fuelLevel = Rules.num(condition.fuel, 0, 100) or p.fuelLevel
+    p.doorsBroken = Rules.flags(condition.doors)
+    p.windowsBroken = Rules.flags(condition.windows)
+    p.tyres = Rules.cleanTyres(condition.tyres) or p.tyres
     p.tyreBurst = {}
 
     local model, vtype = GetEntityModel(entity), GetVehicleType(entity)
@@ -860,11 +813,12 @@ RegisterNetEvent("raven_garage:store", function(index, netId, condition)
 
     if not saved then
         row.stored, row.parking = false, wasParking
-        return notify(playerId, L.spawn_failed)
+        refund(player, price, "Refund: garage store", def.account)
+        return notify(playerId, "spawn_failed")
     end
 
     History.add(row, "in", {
-        by = playerId, other = role == "renter" and xPlayer.identifier or nil, reason = def.auto and "auto" or "store",
+        by = playerId, other = role == "renter" and player.identifier or nil, reason = def.auto and "auto" or "store",
         detail = History.place(def.garage, p, GetEntityCoords(entity)),
         prev = wasParking ~= def.garage and wasParking or nil,
     })
@@ -875,9 +829,10 @@ RegisterNetEvent("raven_garage:store", function(index, netId, condition)
         exports.raven_trunk:link(playerId, plate, model, vtype)
     end
 
-    notify(playerId, L.stored, "success")
-    Config.Hooks.OnStored(playerId, plate, def.garage)
-    log("Garage store", ("%s [%d] stored %s in %s"):format(xPlayer.getName(), playerId, plate, def.garage), playerId)
+    notify(playerId, "stored", "success")
+    TriggerClientEvent("raven_garage:parked", playerId, plate, garageIndex[def.garage])
+    RavenHooks.run("OnStored", playerId, plate, def.garage, def, role == "owner")
+    log("Garage store", ("%s [%d] stored %s in %s"):format(player.name(), playerId, plate, def.garage), playerId)
 end)
 
 RegisterNetEvent("raven_garage:impound", function(netId)
@@ -887,30 +842,43 @@ RegisterNetEvent("raven_garage:impound", function(netId)
         return
     end
 
-    local xPlayer = ESX.GetPlayerFromId(playerId)
-    if not xPlayer or not gradeOk(xPlayer, cfg.jobs) or not cfg.jobs then
-        return notify(playerId, L.no_access)
+    local player = Config.FrameworkPlayer(playerId)
+    if not player or not gradeOk(player, cfg.jobs) or not cfg.jobs then
+        return notify(playerId, "no_access")
     end
 
     local entity = NetworkGetEntityFromNetworkId(netId)
     if entity == 0 or not DoesEntityExist(entity) or GetEntityType(entity) ~= 2 then
-        return notify(playerId, L.no_vehicle)
+        return notify(playerId, "no_vehicle")
     end
     if not within(playerId, GetEntityCoords(entity), cfg.distance) then
-        return notify(playerId, L.too_far)
+        return notify(playerId, "too_far")
     end
     if GetPedInVehicleSeat(entity, -1) ~= 0 then
-        return notify(playerId, L.driver_inside)
+        return notify(playerId, "driver_inside")
     end
 
     local plate = Vehicles.plate(GetVehicleNumberPlateText(entity))
-    local row = plate and Vehicles.find(plate)
-    if row and busy[row.plate] then
+    if plate and busy[plate] then
         return
+    end
+    if not allowed(playerId, "WillImpound", plate, entity) then
+        return
+    end
+    local row = plate and Vehicles.find(plate)
+    if not DoesEntityExist(entity) or (row and busy[row.plate]) then
+        return
+    end
+    --@ The hook may have waited, and someone may have got in or driven off
+    if GetPedInVehicleSeat(entity, -1) ~= 0 then
+        return notify(playerId, "driver_inside")
+    end
+    if not within(playerId, GetEntityCoords(entity), cfg.distance) then
+        return notify(playerId, "too_far")
     end
     local copy = row and (row.stored or Expiry.isShell(row) or (row.props.issued and not Vehicles.isIssued(entity, plate)))
     if copy then
-        log("Impound copy", ("%s [%d] impounded a copy of %s, the owner's car was left alone"):format(xPlayer.getName(), playerId, plate), playerId)
+        log("Impound copy", ("%s [%d] impounded a copy of %s, the owner's car was left alone"):format(player.name(), playerId, plate), playerId)
     elseif row then
         busy[row.plate] = true
         row.stored, row.pound = false, cfg.reason
@@ -925,8 +893,9 @@ RegisterNetEvent("raven_garage:impound", function(netId)
         Spawned[plate] = nil
     end
 
-    notify(playerId, L.impounded, "success")
-    log("Impound", ("%s [%d] impounded %s"):format(xPlayer.getName(), playerId, plate or "?"), playerId)
+    notify(playerId, "impounded", "success")
+    RavenHooks.run("OnImpounded", playerId, plate)
+    log("Impound", ("%s [%d] impounded %s"):format(player.name(), playerId, plate or "?"), playerId)
 end)
 
 AddEventHandler("playerDropped", function()
@@ -940,14 +909,16 @@ AddEventHandler("playerDropped", function()
     end
 end)
 
-RegisterNetEvent("esx:onPlayerDeath", function()
-    close(source, true)
+RegisterNetEvent(Config.EventRoute.playerDeath, function()
+    if not Config.UseWhileDead then
+        close(source, true)
+    end
 end)
 
-AddEventHandler("esx:setJob", function(playerId)
+AddEventHandler(Config.EventRoute.setJob, function(playerId)
     local s = sessions[playerId]
-    local xPlayer = s and ESX.GetPlayerFromId(playerId)
-    if s and (not xPlayer or not gradeOk(xPlayer, s.def.jobs)) then
+    local player = s and Config.FrameworkPlayer(playerId)
+    if s and (not player or not gradeOk(player, s.def.jobs)) then
         close(playerId, true)
     end
 end)

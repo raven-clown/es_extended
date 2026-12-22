@@ -1,14 +1,43 @@
-local ESX = exports.raven_core:getSharedObject()
 local L = Config.Locale
 
 local job = nil
 local uiOpen = false
 
-if Config.Hooks.ShowText then
-    RavenPoints.showText = Config.Hooks.ShowText
+RavenPoints.showText = Config.Hooks.ShowText or RavenPoints.showText
+RavenPoints.hideText = Config.Hooks.HideText or RavenPoints.hideText
+RavenPoints.entered = Config.Hooks.EnteredPoint
+RavenPoints.exited = Config.Hooks.ExitedPoint
+
+RavenPoints.whileDead = Config.UseWhileDead == true
+
+RavenPoints.spawned = function(...)
+    RavenHooks.run("PropSpawned", ...)
 end
-if Config.Hooks.HideText then
-    RavenPoints.hideText = Config.Hooks.HideText
+
+RavenPoints.removed = function(...)
+    RavenHooks.run("PropRemoved", ...)
+end
+
+local notice = RavenNotice.new(L)
+
+--@ Why a hook of config.functions.client.lua said no
+local function refused(why)
+    if why then
+        Config.Hooks.Notify(L[why] or why, "error", L[why] and why or nil)
+    end
+end
+
+RegisterNetEvent("raven_garage:notify", function(...)
+    Config.Hooks.Notify(notice.read(...))
+end)
+
+local garageLabels = {}
+for _, g in ipairs(Config.Garages) do
+    garageLabels[g.name] = g.label
+end
+
+local function labelOf(name)
+    return name and (garageLabels[name] or name) or nil
 end
 
 local function canSee(def)
@@ -29,6 +58,19 @@ local function objectFor(def, point)
         offset = def.object.offset,
         ground = def.object.ground,
         collision = def.object.collision,
+    }
+end
+
+local function pedFor(def, point)
+    if not def.ped or not def.ped.model then
+        return nil
+    end
+    return {
+        model = def.ped.model,
+        heading = point.heading or def.ped.heading,
+        offset = def.ped.offset,
+        collision = def.ped.collision,
+        animation = def.ped.animation,
     }
 end
 
@@ -80,7 +122,7 @@ local function condition(vehicle)
             windows[tostring(i)] = true
         end
     end
-    return { fuel = Config.Hooks.GetFuel(vehicle), doors = doors, windows = windows, tyres = tyreStates(vehicle) }
+    return { fuel = RavenHooks.ask("GetFuel", GetVehicleFuelLevel(vehicle), vehicle), doors = doors, windows = windows, tyres = tyreStates(vehicle) }
 end
 
 local function applyTyres(vehicle, tyres)
@@ -101,6 +143,10 @@ local function store(p)
     if vehicle == 0 or GetPedInVehicleSeat(vehicle, -1) ~= ped or not NetworkGetEntityIsNetworked(vehicle) then
         return
     end
+    local ok, why = RavenHooks.allow("WillStore", vehicle, (GetVehicleNumberPlateText(vehicle) or ""):match("^%s*(.-)%s*$"), Config.Stores[p.index])
+    if not ok then
+        return refused(why)
+    end
     TriggerServerEvent("raven_garage:store", p.index, VehToNet(vehicle), condition(vehicle))
 end
 
@@ -116,6 +162,8 @@ local function addPoints(list, kind, textKey)
                 marker = def.marker,
                 blip = pointIndex == 1 and def.blip or nil,
                 object = objectFor(def, point),
+                ped = pedFor(def, point),
+                title = def.title,
                 vehicle = false,
                 text = L[textKey]:format(def.label),
                 canSee = function()
@@ -138,6 +186,7 @@ local function build()
             radius = def.radius or 4.0,
             marker = def.marker,
             blip = def.blip,
+            title = def.title,
             vehicle = true,
             text = not def.auto and L.store or nil,
             onEnter = def.auto and store or nil,
@@ -149,19 +198,19 @@ local function build()
     RavenPoints.refreshBlips()
 end
 
-RegisterNetEvent("esx:playerLoaded", function(xPlayer)
-    job = xPlayer and xPlayer.job or ESX.GetPlayerData().job
+RegisterNetEvent(Config.EventRoute.playerLoaded, function(character)
+    job = Config.FrameworkJob(character and character.job)
     build()
 end)
 
-RegisterNetEvent("esx:setJob", function(newJob)
-    job = newJob
+RegisterNetEvent(Config.EventRoute.setJob, function(newJob)
+    job = Config.FrameworkJob(newJob)
     RavenPoints.refreshBlips()
 end)
 
 AddEventHandler("onClientResourceStart", function(name)
-    if name == GetCurrentResourceName() and ESX.IsPlayerLoaded() then
-        job = ESX.GetPlayerData().job
+    if name == GetCurrentResourceName() and Config.FrameworkLoaded() then
+        job = Config.FrameworkJob()
         build()
     end
 end)
@@ -173,8 +222,12 @@ RavenPoints.input(Config.Interact.command, L.input, Config.Interact.key, functio
         end
         return
     end
-    if uiOpen or exports.raven_inventory:isOpen() or Config.Hooks.CanOpen(p.kind) == false then
+    if uiOpen or RavenHooks.ask("Busy", false) then
         return
+    end
+    local ok, why = RavenHooks.allow("CanOpen", p.kind, (p.kind == "pound" and Config.Pounds or Config.Garages)[p.index])
+    if not ok then
+        return refused(why)
     end
     TriggerServerEvent("raven_garage:open", p.kind, p.index, p.point)
 end)
@@ -234,6 +287,7 @@ local function decorate(list)
 end
 
 local offerOpen = nil
+local openKind, openDef = nil, nil
 
 local function closeUi(tellServer)
     if not uiOpen then
@@ -242,38 +296,113 @@ local function closeUi(tellServer)
     uiOpen = false
     SetNuiFocus(offerOpen ~= nil, offerOpen ~= nil)
     SendNUIMessage({ action = "close" })
+    RavenHooks.run("Closed", openKind, openDef)
     if tellServer then
         TriggerServerEvent("raven_garage:close")
     end
 end
 
-RegisterNetEvent("raven_garage:opened", function(data)
-    data.vehicles = decorate(data.vehicles or {})
+local function vehiclesFrom(rows)
+    local list = GarageWire.vehicle.unpackAll(rows)
+    for i = 1, #list do
+        list[i].type = openDef.type
+        list[i].parking = labelOf(list[i].garage)
+        list[i].fixed = (Config.NoTransferFrom or {})[list[i].garage] == true or nil
+    end
+    return decorate(list)
+end
+
+local function optionsFrom(options)
+    for _, target in ipairs(options.send or {}) do
+        target.label = labelOf(target.name)
+    end
+    return options
+end
+
+local function rentTerms()
+    local r = Config.Rent
+    return { enabled = r.enabled, maxHours = r.maxHours, maxPrice = r.maxPrice, fee = r.fee, feePercent = r.feePercent }
+end
+
+local function metaAt(now)
+    return { now = now, warn = Config.Warn, rent = rentTerms() }
+end
+
+RegisterNetEvent("raven_garage:opened", function(kind, index, rows, options, now)
+    openKind, openDef = kind, (kind == "pound" and Config.Pounds or Config.Garages)[index]
+    if not openDef then
+        return
+    end
     uiOpen = true
     SendNUIMessage({
         action = "open",
-        data = data,
+        data = {
+            kind = kind,
+            title = openDef.label,
+            vehicles = vehiclesFrom(rows),
+            options = optionsFrom(options),
+            meta = metaAt(now),
+        },
         images = Config.Images,
         locale = L.UI,
         delay = Config.ActionDelay or 0,
+        levels = Config.WarningLevel,
+        look = Config.Look,
         favorites = favoriteList(),
     })
     SetNuiFocus(true, true)
+    RavenHooks.run("Opened", kind, openDef)
 end)
 
-RegisterNetEvent("raven_garage:update", function(vehicles, options, meta)
+RegisterNetEvent("raven_garage:update", function(rows, options, now)
     if uiOpen then
-        SendNUIMessage({ action = "update", vehicles = decorate(vehicles or {}), options = options, meta = meta })
+        SendNUIMessage({ action = "update", vehicles = vehiclesFrom(rows), options = optionsFrom(options), meta = metaAt(now) })
     end
+end)
+
+local function keyImages()
+    local path = Config.Images.path or "img/vehicles/"
+    if not path:find("^nui://") and not path:find("^https?://") then
+        path = ("nui://%s/html/%s"):format(GetCurrentResourceName(), path)
+    end
+    return { path = path, ext = Config.Images.ext or ".png" }
+end
+
+local function whyFrom(reason)
+    return reason and (notice.read(table.unpack(reason, 1, 2))) or nil
+end
+
+--@ The key list goes on to the inventory of this player, with the labels and texts filled in
+RegisterNetEvent("raven_garage:keyList", function(rows, now)
+    local keys = GarageWire.key.unpackAll(rows)
+    for i = 1, #keys do
+        local key = keys[i]
+        key.parking = labelOf(key.garage)
+        key.giveWhy, key.rentWhy = whyFrom(key.giveWhy), whyFrom(key.rentWhy)
+    end
+    TriggerEvent("raven_inventory:keys", {
+        keys = keys,
+        now = now,
+        images = keyImages(),
+        rent = rentTerms(),
+        transferFee = Config.Transfer.fee or 0,
+    })
+end)
+
+RegisterNetEvent("raven_garage:keyInfo", function(info)
+    info.rentGarage = labelOf(info.rentGarage)
+    info.history = info.history and GarageWire.rental.unpackAll(info.history) or nil
+    TriggerEvent("raven_inventory:keyInfo", info)
 end)
 
 RegisterNetEvent("raven_garage:rentOffered", function(offer)
     if type(offer) ~= "table" then
         return
     end
+    offer.timeout = Config.Rent.timeout
     decorate({ offer })
     offerOpen = offer.id
-    SendNUIMessage({ action = "offer", offer = offer, images = Config.Images, locale = L.UI })
+    SendNUIMessage({ action = "offer", offer = offer, images = Config.Images, locale = L.UI, look = Config.Look })
     SetNuiFocus(true, true)
 end)
 
@@ -316,6 +445,7 @@ RegisterNUICallback("close", function(_, cb)
         uiOpen = false
         SetNuiFocus(offerOpen ~= nil, offerOpen ~= nil)
         TriggerServerEvent("raven_garage:close")
+        RavenHooks.run("Closed", openKind, openDef)
     end
 end)
 
@@ -327,6 +457,12 @@ RegisterNUICallback("action", function(data, cb)
             value = { target = tonumber(value.target), hours = tonumber(value.hours), price = tonumber(value.price) }
         elseif type(value) ~= "string" then
             value = nil
+        end
+        local ok, why = RavenHooks.allow("WillAction", openKind, data.action, data.plate, openDef)
+        if not ok then
+            refused(why)
+            --@ The window waits for an answer after every action
+            return TriggerServerEvent("raven_garage:refresh")
         end
         TriggerServerEvent("raven_garage:action", data.action, data.plate, value)
     end
@@ -360,12 +496,20 @@ RegisterNetEvent("raven_garage:spawned", function(netId, fuel, tyres)
         Wait(50)
     end
     applyTyres(vehicle, tyres)
-    Config.Hooks.OnSpawned(vehicle, fuel or 100.0)
+    RavenHooks.run("OnSpawned", vehicle, fuel or 100.0, (GetVehicleNumberPlateText(vehicle) or ""):match("^%s*(.-)%s*$"))
     ghost(vehicle)
 end)
 
-AddEventHandler("esx:onPlayerDeath", function()
-    closeUi(true)
+--@ place is the number of the garage in Config.Garages
+RegisterNetEvent("raven_garage:parked", function(plate, place, sent)
+    local garage = Config.Garages[place] and Config.Garages[place].name
+    RavenHooks.run(sent and "OnSent" or "OnStored", plate, garage)
+end)
+
+AddEventHandler(Config.EventRoute.playerDeath, function()
+    if not Config.UseWhileDead then
+        closeUi(true)
+    end
 end)
 
 AddEventHandler("onResourceStop", function(name)
@@ -387,9 +531,9 @@ if impound and impound.command and impound.command ~= "" then
         if IsPedInAnyVehicle(ped, false) then
             return
         end
-        local vehicle, distance = ESX.Game.GetClosestVehicle(GetEntityCoords(ped))
-        if vehicle == -1 or not vehicle or distance > impound.distance or not NetworkGetEntityIsNetworked(vehicle) then
-            return ESX.ShowNotification(L.no_vehicle, "error")
+        local vehicle, distance = Config.FrameworkClosestVehicle(GetEntityCoords(ped))
+        if not vehicle or distance > impound.distance or not NetworkGetEntityIsNetworked(vehicle) then
+            return Config.Hooks.Notify(L.no_vehicle, "error", "no_vehicle")
         end
         TriggerServerEvent("raven_garage:impound", VehToNet(vehicle))
     end, false)

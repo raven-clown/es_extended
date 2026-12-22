@@ -15,10 +15,11 @@
   import Audit from "./components/Audit.svelte";
   import Feed from "./components/Feed.svelte";
   import Skel from "./components/Skel.svelte";
-  import { call, close as closeNui, onNuiMessage, inGame } from "./lib/nui.js";
+  import { call, close as closeNui, ready, onNuiMessage, inGame } from "./lib/nui.js";
   import { mockOpen } from "./lib/mock.js";
   import { t, setLocale, errorText, ago, duration } from "./lib/i18n.js";
   import { closeTopLayer } from "./lib/layers.js";
+  import { applyLook } from "./lib/look.js";
   import { tip } from "./lib/tip.js";
   import { ms, tabsPill, subtle, flipMotion, cardIn, cardOut } from "./lib/motion.js";
   import { give, aim, live as shared, takeFlag } from "./lib/state.svelte.js";
@@ -264,7 +265,10 @@
 
   onMount(() => {
     const off = onNuiMessage((msg) => {
-      if (msg.action === "open") open(msg.data, msg.locale);
+      if (msg.action === "open") {
+        applyLook(msg.look);
+        open(msg.data, msg.locale);
+      } else if (msg.action === "look") applyLook(msg.look);
       else if (msg.action === "close") {
         shown = false;
         visible = false;
@@ -289,6 +293,7 @@
         banner = { id: Date.now() + Math.random(), text: msg.text, by: String(msg.by ?? ""), seconds: Math.min(30, Math.max(3, Number(msg.seconds) || 10)) };
       }
     });
+    ready();
     if (!inGame) {
       document.body.classList.add("preview");
       open(mockOpen(), {});

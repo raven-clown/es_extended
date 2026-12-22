@@ -84,6 +84,7 @@ export function hidesCount(config, item) {
 
 export function imageOf(config, overrides, item) {
   if (overrides[item.name]) return overrides[item.name];
+  if (item.image) return item.image;
   const ext = config.imageExt?.[item.name] || "png";
   return `${config.imagePath || "img/items"}/${item.name}.${ext}`;
 }
@@ -175,7 +176,13 @@ export function expiryOf(expiry, item) {
   return typeof at === "number" ? at : null;
 }
 
+export function rarityOf(config, item) {
+  const level = config.rarity?.items?.[item.name];
+  return (level && config.rarity.levels?.[level]) || null;
+}
+
 export function refusal(access, block, bound, item, from) {
+  if (item.type === "custom") return "put";
   const locked = access && boundOf(bound, item)?.give === false;
   if (from === "second") {
     if (isBlocked(block, item)) return "take";

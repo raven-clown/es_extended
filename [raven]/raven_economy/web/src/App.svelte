@@ -1,4 +1,5 @@
 <script>
+  import { applyLook } from "./lib/look.js";
   import { tick } from "svelte";
   import Icon from "./components/Icon.svelte";
   import SubtleNumber from "./components/SubtleNumber.svelte";
@@ -156,6 +157,7 @@
   $effect(() =>
     onNuiMessage((msg) => {
       if (msg.action === "setup") {
+        applyLook(msg.look);
         if (msg.locale) ui.locale = { ...ui.locale, ...msg.locale };
         if (msg.accounts) ui.accounts = msg.accounts;
         if (typeof msg.images === "string") ui.images = msg.images;

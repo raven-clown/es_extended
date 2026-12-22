@@ -2,6 +2,12 @@
 
 All notable changes to raven_weather. Versions follow [semantic versioning](https://semver.org).
 
+## [1.3.0] - 2026-12-22
+
+### Changed
+- `Config.Notify(text, kind, code)` also gets the kind of the message and the key of its text in `config.locale.lua`
+- The server sends the key of a message instead of the text
+
 ## [1.2.1] - 2026-12-20
 
 ### Removed

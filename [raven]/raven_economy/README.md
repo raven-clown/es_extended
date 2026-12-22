@@ -50,7 +50,7 @@ In the browser preview `?shop=corner` (or `harbor`, `fence`, `guide`) opens that
 
 - raven_core 3.1.0 or newer
 - oxmysql
-- [raven_lib](../../[core]/raven_lib/README.md) 1.0.0 or newer (shop points)
+- [raven_lib](../../[core]/raven_lib/README.md) 1.1.0 or newer (shop points)
 - raven_inventory (item pictures and the hands up and search lock)
 - raven_logs (optional) for trade logs
 
@@ -71,11 +71,14 @@ The two old resources are already set up in `config/shops/economy.lua` and `conf
 
 | File | What it sets |
 | --- | --- |
-| `config/config.general.lua` | Key, price guide and gathering spots, default max per trade, reset time and time zone, distance slack, rate limit, item picture path, account labels, logs |
+| `config/config.general.lua` | Key, price guide and gathering spots, default max per trade, reset time and time zone, distance slack, rate limit, item picture path, account labels, messages (`Notify`), size and colours (`Look`), logs |
 | `config/shops/*.lua` | Shops, one `AddShop({...})` each. Every field is listed at the top of `economy.lua` |
 | `config/config.locale.lua` | Messages and UI text |
-| `config/functions/config.functions.server.lua` | `CanTrade`, `OnTrade`, `GetLevel` hooks |
-| `config/functions/config.functions.client.lua` | `CanOpen`, `Notify`, text UI hooks |
+| `config/config.database.lua` | Every query of this resource |
+| `config/config.events.lua` | Event names of the framework |
+| `config/functions/config.framework.*.lua` | How the player, items, money, messages and logs are reached in the framework |
+| `config/functions/config.functions.server.lua` | Hooks: `CanUse`, `CanTrade`, `OnTrade`, `GetLevel` |
+| `config/functions/config.functions.client.lua` | Hooks: messages, text UI, stepping into and out of a point, can a shop open, opened, closed, before and after a trade |
 
 ### Offers
 
@@ -113,6 +116,31 @@ Give every offer that has `limit` or `stock` an `id`. Without one the id is buil
 Daily missions that change every day: give the shop `rotation = { pick = 2, resetAt = "06:00" }` and the missions `rotate = true`. The same two are picked for everyone in a day, and the pick is worked out from the date, so nothing is stored for it.
 
 The `require` of a shop hides the shop's blip from players whose job does not match, and refuses to open it on the server. The `require` of an offer shows the offer locked with the reason, or hides it with `hideLocked = true`.
+
+## Your own notifications and text UI
+
+Every message goes through `Config.Hooks.Notify`, and the text at a point through `ShowText` and `HideText`, in `config/functions/config.functions.client.lua`. Put your own script there, nothing else has to change:
+
+```lua
+Config.Hooks.Notify = function(text, kind, code)
+    exports.my_notify:Show(text, kind)
+end
+
+Config.Hooks.ShowText = function(text, point)
+    exports.my_textui:Show(text)
+end
+
+Config.Hooks.HideText = function(point)
+    exports.my_textui:Hide()
+end
+
+-- runs after the text at the point is hidden
+Config.Hooks.ExitedPoint = function(point)
+    exports.my_textui:Show("See you again")
+end
+```
+
+`code` is the key of the text in `config.locale.lua`. `Config.Notify` sets how long a message shows, or hides one. The server sends only the number of a text, the client reads it from its own `config.locale.lua`.
 
 ## Server exports
 

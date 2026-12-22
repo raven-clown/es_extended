@@ -17,7 +17,7 @@ Vehicle trunks for raven_core, split out of the old raven_garage. The trunk open
 ## Requirements
 
 - This core (`raven_core` 3.1.0 or newer)
-- [raven_lib](../../[core]/raven_lib/README.md) 1.0.0 or newer (the storage library)
+- [raven_lib](../../[core]/raven_lib/README.md) 1.1.0 or newer (the storage library)
 - [raven_inventory](../raven_inventory/README.md) 1.11.0 or newer
 - oxmysql
 - raven_garage is optional. Without it, owners are read from `owned_vehicles`
@@ -39,15 +39,16 @@ The `raven_trunk` table is created on start. It uses the same `plate`, `items`, 
 
 | File | What it sets |
 | --- | --- |
-| `config.general.lua` | Key, distances, who can open, rules, linked trunk item, save interval, log name |
+| `config.general.lua` | Key, distances, who can open, which vehicles have a trunk (`Vehicle`), rules, other rules for some vehicles (`SpecialRules`), linked trunk item, save interval, messages (`Notify`), logs (`LogName`, `Logs`) |
 | `config.capacity.lua` | Capacity mode, default, per vehicle type, per model, per plate |
 | `config.locale.lua` | Every text shown in the game |
+| `config.database.lua` | Every query of this resource |
 | `config.events.lua` | Event names of the framework |
 | `functions/config.framework.server.lua` | How the player is read from the framework, and notifications |
-| `functions/config.framework.client.lua` | Notifications and the key binding |
+| `functions/config.framework.client.lua` | The key binding |
 | `functions/config.inventory.client.lua` | The inventory screen a trunk opens in |
-| `functions/config.functions.client.lua` | Hooks: can a trunk open, opened, closed |
-| `functions/config.functions.server.lua` | Hooks: who owns a plate, is a vehicle the real one, last check before opening, linked trunk rule, every move |
+| `functions/config.functions.client.lua` | Hooks: messages, can a trunk open, opened, closed, before a move |
+| `functions/config.functions.server.lua` | Hooks: who owns a plate, is a vehicle the real one, last check before opening, opened, closed, linked trunk rule, before and after every move |
 
 Capacity is looked up in this order: plate, model spawn name, vehicle type, default. `0` means the vehicle has no trunk.
 
@@ -60,6 +61,18 @@ Config.Capacity = {
     plates = { ["ADMIN 01"] = 1000 },
 }
 ```
+
+## Your own notifications
+
+Every message goes through `Config.Hooks.Notify` in `config/functions/config.functions.client.lua`. Put your own script there, nothing else has to change:
+
+```lua
+Config.Hooks.Notify = function(text, kind, code)
+    exports.my_notify:Show(text, kind)
+end
+```
+
+`code` is the key of the text in `config.locale.lua`. `Config.Notify` sets how long a message shows, or hides one. The server sends only the number of a text, the client reads it from its own `config.locale.lua`.
 
 ## Another framework or inventory
 

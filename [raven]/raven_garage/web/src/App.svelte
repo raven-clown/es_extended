@@ -1,4 +1,5 @@
 <script>
+  import { applyLook } from "./lib/look.js";
   import { onMount, tick } from "svelte";
   import VehicleCard from "./components/VehicleCard.svelte";
   import RentDialog from "./components/RentDialog.svelte";
@@ -31,6 +32,7 @@
   let options = $state({});
   let images = $state({});
   let delay = $state(3000);
+  let levels = $state({ low: 25, mid: 60 });
   let t = $state(mockLocale);
 
   let menu = $state(null);
@@ -161,7 +163,8 @@
     reset();
     t = msg.locale || t;
     images = msg.images || {};
-    delay = Number(msg.delay ?? 3000);
+    delay = msg.delay ?? 3000;
+    if (msg.levels) levels = { ...levels, ...msg.levels };
     kind = msg.data.kind;
     title = msg.data.title;
     vehicles = msg.data.vehicles || [];
@@ -201,12 +204,13 @@
       renting = v;
       return;
     }
-    if (!delay || delay <= 0) return send(v.plate, a);
+    const wait = Number(typeof delay === "object" ? delay[a.id] ?? delay.default : delay) || 0;
+    if (wait <= 0) return send(v.plate, a);
     const start = performance.now();
     progress = { plate: v.plate, action: a.id, target: a.target, value: 0 };
     const step = (time) => {
       if (!progress) return;
-      const value = Math.min(1, (time - start) / delay);
+      const value = Math.min(1, (time - start) / wait);
       progress = { ...progress, value };
       if (value < 1) {
         frame = requestAnimationFrame(step);
@@ -291,6 +295,7 @@
 
   onMount(() => {
     const off = onNuiMessage((msg) => {
+      applyLook(msg.look);
       if (msg.action === "open") open(msg);
       else if (msg.action === "update") {
         vehicles = reconcile(vehicles, msg.vehicles || [], (v) => v.plate);
@@ -396,6 +401,7 @@
                 renaming={renaming === v.plate}
                 {now}
                 warn={meta.warn || 86400}
+                {levels}
                 onmenu={openMenu}
                 onrun={run}
                 onrename={rename}

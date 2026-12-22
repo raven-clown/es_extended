@@ -4,8 +4,8 @@ Locale = Locale or {}
 Locale.KeyLabel = "Open the staff panel"
 Locale.NoClipLabel = "Staff noclip"
 
---@ Notification a player gets when warned. The warning text follows it
-Locale.Warned = "Staff warning: "
+--@ Notification a player gets when warned. %s is what the staff member wrote
+Locale.Warned = "Staff warning: %s"
 
 --@ Notification a player gets when staff give them items or money
 Locale.Received = "Staff sent you something. Check your inventory."

@@ -120,7 +120,7 @@
     font-variant-numeric: tabular-nums;
   }
   .chip.time.soon {
-    background: rgba(255, 93, 93, 0.14);
+    background: rgba(var(--red-rgb), 0.14);
     color: var(--red);
   }
   .art {

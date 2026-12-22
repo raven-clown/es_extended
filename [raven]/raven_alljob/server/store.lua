@@ -16,16 +16,7 @@ function Store.init()
         ready = true
         return
     end
-    MySQL.query.await([[
-        CREATE TABLE IF NOT EXISTS `raven_alljob` (
-            `identifier` VARCHAR(64) NOT NULL,
-            `track` VARCHAR(32) NOT NULL,
-            `xp` INT UNSIGNED NOT NULL DEFAULT 0,
-            `gathered` INT UNSIGNED NOT NULL DEFAULT 0,
-            `updated_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-            PRIMARY KEY (`identifier`, `track`)
-        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
-    ]])
+    Config.DatabaseCreate()
     ready = true
 end
 
@@ -49,7 +40,7 @@ function Store.get(identifier)
         Wait(100)
     end
     local data = {}
-    local ok, result = pcall(MySQL.query.await, "SELECT `track`, `xp`, `gathered` FROM `raven_alljob` WHERE `identifier` = ?", { identifier })
+    local ok, result = pcall(Config.DatabaseLoad, identifier)
     ok = ok and type(result) == "table"
     if ok then
         for i = 1, #result do
@@ -136,29 +127,12 @@ local function settle(part, ok)
     end
 end
 
-local function upsert(part)
-    local values, params = {}, {}
-    for i = 1, #part do
-        local e = part[i]
-        values[i] = "(?, ?, ?, ?)"
-        params[#params + 1] = e.identifier
-        params[#params + 1] = e.track
-        params[#params + 1] = e.xp
-        params[#params + 1] = e.gathered
-    end
-    local query = "INSERT INTO `raven_alljob` (`identifier`, `track`, `xp`, `gathered`) VALUES "
-        .. table.concat(values, ", ")
-        .. " ON DUPLICATE KEY UPDATE `xp` = VALUES(`xp`), `gathered` = VALUES(`gathered`)"
-    return query, params
-end
-
 local function failed(part, err)
     print(("^1[raven_alljob] could not save %d rows, they are kept for the next save: %s^7"):format(#part, tostring(err)))
 end
 
 local function write(part)
-    local query, params = upsert(part)
-    local ok, result = pcall(MySQL.query.await, query, params)
+    local ok, result = pcall(Config.DatabaseSave, part)
     if ok and result == nil then
         ok, result = false, "no result"
     end
@@ -169,8 +143,7 @@ local function write(part)
 end
 
 local function send(part)
-    local query, params = upsert(part)
-    local ok, err = pcall(MySQL.query, query, params, function(result)
+    local ok, err = pcall(Config.DatabaseSaveLater, part, function(result)
         if result == nil then
             failed(part, "no result")
         end

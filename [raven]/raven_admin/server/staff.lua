@@ -1,5 +1,3 @@
-local ESX = exports.raven_core:getSharedObject()
-
 AdminStaff = {}
 local Staff = AdminStaff
 local Perms, Ids = AdminPerms, AdminIds
@@ -133,21 +131,21 @@ function Staff.list()
 end
 
 function Staff.applyGroup(src, previous)
-    local xPlayer = ESX.GetPlayerFromId(src)
-    if not xPlayer then
+    local player = Config.FrameworkPlayer(src)
+    if not player then
         return
     end
     local role = Staff.roles[Staff.roleOf(src)]
-    local current = xPlayer.getGroup()
+    local current = player.group()
     if role and role.group then
         if current ~= role.group then
-            xPlayer.setGroup(role.group)
+            player.setGroup(role.group)
         end
         return
     end
     local old = previous and Staff.roles[previous]
     if (old and old.group and current == old.group) or staffGroup[current] then
-        xPlayer.setGroup("user")
+        player.setGroup("user")
     end
 end
 
@@ -178,7 +176,7 @@ function Staff.set(license, role, name, by)
     local old = previous and Staff.roles[previous]
     local new = role and Staff.roles[role]
     if old and old.group and (not new or new.group ~= old.group) then
-        AdminStore.update("UPDATE `users` SET `group` = 'user' WHERE `group` = ? AND `identifier` IN (SELECT `identifier` FROM `raven_admin_chars` WHERE `license` = ?)", { old.group, license })
+        AdminStore.run(Config.DatabaseClearGroup, license, old.group)
     end
     return true, previous
 end

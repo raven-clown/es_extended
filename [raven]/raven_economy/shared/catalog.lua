@@ -248,6 +248,7 @@ function EconomyCatalog.build(list, defaults)
                 marker = raw.marker,
                 ped = raw.ped,
                 object = raw.object,
+                title = raw.title,
                 require = type(raw.require) == "table" and raw.require or nil,
                 hidden = raw.hidden == true,
                 rotation = nil,

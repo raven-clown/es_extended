@@ -1,20 +1,26 @@
-local ESX = exports.raven_core:getSharedObject()
 local L = Config.Locale
 
-local function reply(xPlayer, text)
-    if xPlayer then
-        Expire.notify(xPlayer.source, text, "info")
+--@ key is a text of config.locale.lua, or a list that is sent as it is
+local function reply(admin, key, ...)
+    if admin then
+        Expire.notify(admin.source, key, "info", ...)
     else
-        print(text)
+        print(L[key] and L[key]:format(...) or key)
     end
 end
 
 if Config.Commands.give and Config.Commands.give ~= "" then
-    ESX.RegisterCommand(Config.Commands.give, "admin", function(xPlayer, args)
+    Config.FrameworkAdminCommand(Config.Commands.give, "Give an expiring item or weapon", {
+        { name = "playerId", help = "Player id", type = "player" },
+        { name = "kind", help = "item or weapon", type = "string" },
+        { name = "name", help = "Item or weapon name", type = "string" },
+        { name = "count", help = "Amount (items)", type = "number" },
+        { name = "time", help = "30m, 3h or 7d", type = "string" },
+    }, function(admin, args)
         local target, kind, name = args.playerId, args.kind, args.name
         local count, time = tonumber(args.count) or 1, args.time
         if not target or (kind ~= "item" and kind ~= "weapon") or type(name) ~= "string" or not ExpireTime.seconds(time) then
-            return reply(xPlayer, L.usage_give)
+            return reply(admin, "usage_give")
         end
         local ok
         if kind == "item" then
@@ -22,24 +28,20 @@ if Config.Commands.give and Config.Commands.give ~= "" then
         else
             ok = Expire.giveWeapon(target.source, name, 0, time)
         end
-        reply(xPlayer, ok and L.gave:format(name, target.getName()) or L.give_failed)
+        if ok then
+            reply(admin, "gave", name, target.name())
+        else
+            reply(admin, "give_failed")
+        end
         Expire.log("Admin give", ("%s gave %s %s x%d (%s) to %s [%d]: %s"):format(
-            xPlayer and xPlayer.getName() or "console", kind, name, count, time, target.getName(), target.source, ok and "ok" or "failed"))
-    end, true, {
-        help = "Give an expiring item or weapon",
-        validate = false,
-        arguments = {
-            { name = "playerId", help = "Player id", type = "player" },
-            { name = "kind", help = "item or weapon", type = "string" },
-            { name = "name", help = "Item or weapon name", type = "string" },
-            { name = "count", help = "Amount (items)", type = "number" },
-            { name = "time", help = "30m, 3h or 7d", type = "string" },
-        },
-    })
+            admin and admin.name() or "console", kind, name, count, time, target.name(), target.source, ok and "ok" or "failed"))
+    end)
 end
 
 if Config.Commands.list and Config.Commands.list ~= "" then
-    ESX.RegisterCommand(Config.Commands.list, "admin", function(xPlayer, args)
+    Config.FrameworkAdminCommand(Config.Commands.list, "List a player's expiring items and weapons", {
+        { name = "playerId", help = "Player id", type = "player" },
+    }, function(admin, args)
         local target = args.playerId
         if not target then
             return
@@ -53,12 +55,6 @@ if Config.Commands.list and Config.Commands.list ~= "" then
             end
         end
         table.sort(lines)
-        reply(xPlayer, #lines > 0 and table.concat(lines, "\n") or L.none)
-    end, true, {
-        help = "List a player's expiring items and weapons",
-        validate = false,
-        arguments = {
-            { name = "playerId", help = "Player id", type = "player" },
-        },
-    })
+        reply(admin, #lines > 0 and table.concat(lines, "\n") or "none")
+    end)
 end

@@ -5,19 +5,24 @@ lua54 "yes"
 name "raven_useitems"
 description "Usable items: the client animates at once, the server checks the item, job, distance and time and applies the effect"
 author "raven-clown"
-version "2.2.0"
+version "2.3.0"
 
 dependencies {
     "raven_core",
+    "raven_lib",
 }
 
 shared_scripts {
+    "@raven_lib/shared/domain/notice.lua",
+    "@raven_lib/adapters/hooks.lua",
     "config/config.general.lua",
     "config/config.locale.lua",
     "config/config.items.lua",
+    "config/config.events.lua",
 }
 
 server_scripts {
+    "config/functions/config.framework.server.lua",
     "config/functions/config.functions.server.lua",
     "server/session.lua",
     "server/effects.lua",

@@ -123,6 +123,8 @@ MySQL = {
     },
 }
 
+load_module("raven_lib/shared/domain/notice.lua")
+load_module("raven_lib/adapters/hooks.lua")
 for _, file in ipairs({
     "config/config.general.lua",
     "config/config.locale.lua",
@@ -147,11 +149,16 @@ local function press(as)
     events["raven_keys:toggle"]({ 11 })
 end
 
+local function said(row)
+    return { RavenNotice.new(Config.Locale).read(table.unpack(row, 2)) }
+end
+
 test("a_copied_plate_on_another_players_vehicle_stays_shut", function()
     firstOwner = 9
     press("a")
     eq(locks[11], nil)
-    eq(sent, { { "esx:showNotification", Config.Locale.not_issued, "error" } })
+    eq(#sent, 1)
+    eq(said(sent[1]), { Config.Locale.not_issued, "error", "not_issued" })
     firstOwner = 1
 end)
 
@@ -159,12 +166,13 @@ test("the_owner_locks_their_vehicle", function()
     press("a")
     eq(locks[11], 2)
     eq(sent[1], { "raven_keys:done", 11, true })
-    eq(sent[2], { "esx:showNotification", "Locked AB1", "info" })
+    eq(said(sent[2]), { "Locked AB1", "info", "locked" })
 end)
 
 test("a_stranger_is_told_there_is_no_vehicle", function()
     press("b")
-    eq(sent, { { "esx:showNotification", Config.Locale.none, "error" } })
+    eq(#sent, 1)
+    eq(said(sent[1]), { Config.Locale.none, "error", "none" })
 end)
 
 test("exports_answer_from_the_same_table", function()
@@ -180,4 +188,27 @@ test("a_vehicle_deleted_during_the_lookup_is_left_alone", function()
     press("a")
     eq(locks[11], nil)
     gone, onQuery = {}, nil
+end)
+
+test("a_hook_can_stop_the_lock_and_say_why", function()
+    locks, gone = {}, {}
+    local asked
+    Config.Hooks.WillToggle = function(playerId, entity, plate, locked)
+        asked = { playerId, entity, plate, locked }
+        return false, "far"
+    end
+    press("a")
+    eq(type(asked), "table")
+    eq({ asked[1], asked[2], asked[3] }, { 1, 11, "AB1" })
+    eq(locks[11], nil)
+    eq(#sent, 1)
+    Config.Hooks.WillToggle = nil
+end)
+
+test("keep_inside_uses_the_lock_that_holds_people_in", function()
+    locks, bags = {}, {}
+    Config.KeepInside = true
+    press("a")
+    eq(locks[11], 4)
+    Config.KeepInside = false
 end)

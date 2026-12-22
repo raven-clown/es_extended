@@ -1,13 +1,16 @@
-local ESX = exports.raven_core:getSharedObject()
-
 RavenPointsAdapter = {
     showText = function(text)
-        ESX.TextUI(text)
+        if GetResourceState("esx_textui") == "started" then
+            exports.esx_textui:TextUI(text)
+        end
     end,
     hideText = function()
-        ESX.HideUI()
+        if GetResourceState("esx_textui") == "started" then
+            exports.esx_textui:HideUI()
+        end
     end,
     registerInput = function(name, label, key, onPress)
-        ESX.RegisterInput(name, label, "keyboard", key, onPress)
+        RegisterCommand(name, onPress, false)
+        RegisterKeyMapping(name, label or "", "keyboard", key or "")
     end,
 }

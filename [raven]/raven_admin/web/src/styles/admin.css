@@ -420,8 +420,8 @@ button:disabled {
 
 .btn.danger:not(:disabled):hover {
   color: #ff7a7a;
-  background: rgba(255, 93, 93, 0.18);
-  box-shadow: inset 0 0 0 calc(1 * var(--u)) rgba(255, 93, 93, 0.6);
+  background: rgba(var(--dead-rgb), 0.18);
+  box-shadow: inset 0 0 0 calc(1 * var(--u)) rgba(var(--dead-rgb), 0.6);
 }
 
 .btn.small {
@@ -788,7 +788,7 @@ textarea.input {
 }
 
 .prow.on {
-  background: linear-gradient(90deg, var(--accent-soft), rgba(10, 175, 251, 0.04)), var(--surface-2);
+  background: linear-gradient(90deg, var(--accent-soft), rgba(var(--accent-rgb), 0.04)), var(--surface-2);
   box-shadow: 0 0 0 calc(1 * var(--u)) var(--accent-line), var(--highlight);
 }
 
@@ -928,7 +928,7 @@ textarea.input {
   gap: calc(16 * var(--u));
   padding: calc(14 * var(--u));
   border-radius: var(--r-card);
-  background: linear-gradient(180deg, rgba(10, 175, 251, 0.07), rgba(10, 175, 251, 0) 70%), var(--surface-2);
+  background: linear-gradient(180deg, rgba(var(--accent-rgb), 0.07), rgba(var(--accent-rgb), 0) 70%), var(--surface-2);
   box-shadow: var(--shadow-card), var(--ring);
 }
 
@@ -1300,7 +1300,7 @@ textarea.input {
 }
 
 .item.on {
-  background: linear-gradient(180deg, var(--accent-soft), rgba(10, 175, 251, 0.03)), var(--surface-2);
+  background: linear-gradient(180deg, var(--accent-soft), rgba(var(--accent-rgb), 0.03)), var(--surface-2);
   box-shadow: var(--shadow-card), 0 0 0 calc(1 * var(--u)) var(--accent-line);
 }
 
@@ -2040,7 +2040,7 @@ textarea.input {
 }
 
 .vcard.ready {
-  background: linear-gradient(120deg, var(--accent-soft), rgba(10, 175, 251, 0.03)), var(--surface-2);
+  background: linear-gradient(120deg, var(--accent-soft), rgba(var(--accent-rgb), 0.03)), var(--surface-2);
   box-shadow: var(--shadow-card), 0 0 0 calc(1 * var(--u)) var(--accent-line);
 }
 
@@ -2557,7 +2557,7 @@ textarea.input {
 }
 
 .hold.danger > .fill {
-  background: rgba(255, 93, 93, 0.28);
+  background: rgba(var(--dead-rgb), 0.28);
 }
 
 /* segmented control: 16-tabs-sliding */
@@ -2767,7 +2767,7 @@ textarea.input {
 }
 
 .tool.on {
-  background: linear-gradient(160deg, var(--accent-soft), rgba(10, 175, 251, 0.03)), var(--surface-2);
+  background: linear-gradient(160deg, var(--accent-soft), rgba(var(--accent-rgb), 0.03)), var(--surface-2);
   box-shadow: var(--shadow-card), 0 0 0 calc(1 * var(--u)) var(--accent-line);
 }
 

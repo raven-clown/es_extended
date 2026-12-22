@@ -18,22 +18,19 @@ local function boot(frozenAlready)
     end
     GetResourceState = function(name) return name == "raven_core" and coreState or "missing" end
     exports = setmetatable({
-        raven_core = setmetatable({}, {
-            __index = function(_, key)
-                if key == "getSharedObject" then
-                    return function() return {} end
+        raven_core = {
+            getSharedObject = function() return {} end,
+            setFrozen = function(_, src, on)
+                if failExport then
+                    error("old core")
                 end
-                if key == "setFrozen" then
-                    return function(_, src, on)
-                        if failExport then
-                            error("old core")
-                        end
-                        calls[#calls + 1] = { src, on }
-                    end
-                end
+                calls[#calls + 1] = { src, on }
             end,
-        }),
+        },
     }, { __call = function() end })
+    Config, Locale = {}, {}
+    load_module("raven_lib/shared/domain/notice.lua")
+    load_module("raven_admin/config/functions/config.framework.server.lua")
     AdminInput, AdminStaff, AdminPlayers = {}, {}, {}
     load_module("raven_admin/server/core.lua")
 end

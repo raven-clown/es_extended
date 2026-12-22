@@ -138,13 +138,13 @@ function History.ensure(row)
     end
     local plate = row.dbPlate or row.plate
     local vid = History.nextVid(os.time())
-    local ok, changed = pcall(MySQL.update.await, "UPDATE `owned_vehicles` SET `vid` = ? WHERE `plate` = ? AND `vid` IS NULL", { vid, plate })
+    local ok, changed = Config.DatabaseSetVid(plate, vid)
     if ok and changed == 1 then
         row.vid = vid
         push(build(row, "found", { reason = "owned before history started" }, SELF))
         return vid
     end
-    local got, value = pcall(MySQL.scalar.await, "SELECT `vid` FROM `owned_vehicles` WHERE `plate` = ? LIMIT 1", { plate })
+    local got, value = Config.DatabaseVid(plate)
     row.vid = got and math.tointeger(tonumber(value)) or nil
     return row.vid
 end

@@ -1,15 +1,21 @@
 local Core, A = AdminCore, AdminActions
-local ESX = Core.ESX
-local Perms, Input, Sql = AdminPerms, AdminInput, AdminSql
+local Input, Sql = AdminInput, AdminSql
 local Staff, Players, Bans, Store = AdminStaff, AdminPlayers, AdminBans, AdminStore
 local fail, online = Core.fail, Core.online
-local L = Config.Limits
 
 local catalog = { at = -math.huge }
+local listed, version = nil, os.time()
 
-AddEventHandler("esx:itemsRefreshed", function()
+AddEventHandler(Config.EventRoute.itemsRefreshed, function()
     catalog.at = -math.huge
 end)
+
+local function byLabel(a, b)
+    if a.label ~= b.label then
+        return a.label < b.label
+    end
+    return a.name < b.name
+end
 
 function Core.catalog()
     local now = GetGameTimer()
@@ -17,26 +23,26 @@ function Core.catalog()
         return catalog
     end
     local items, itemSet = {}, {}
-    for name, item in pairs(ESX.GetItems() or {}) do
+    for name, item in pairs(Config.FrameworkItems()) do
         items[#items + 1] = { name = name, label = item.label or name }
         itemSet[name] = true
     end
-    table.sort(items, function(a, b) return a.label < b.label end)
+    table.sort(items, byLabel)
     local weapons, weaponSet = {}, {}
-    for _, w in ipairs(ESX.GetWeaponList() or {}) do
+    for _, w in ipairs(Config.FrameworkWeapons()) do
         if w.name and w.name ~= "WEAPON_UNARMED" then
             weapons[#weapons + 1] = { name = w.name, label = w.label or w.name, ammo = w.ammo ~= nil }
             weaponSet[w.name] = true
         end
     end
-    table.sort(weapons, function(a, b) return a.label < b.label end)
+    table.sort(weapons, byLabel)
     local accounts, accountSet = {}, {}
-    for _, a in ipairs(ESX.GetConfig("Accounts") or {}) do
+    for _, a in ipairs(Config.FrameworkAccounts()) do
         accounts[#accounts + 1] = { name = a.name, label = a.label or a.name }
         accountSet[a.name] = true
     end
     local jobs = {}
-    for name, job in pairs(ESX.GetJobs() or {}) do
+    for name, job in pairs(Config.FrameworkJobs()) do
         local grades = {}
         for g, grade in pairs(job.grades or {}) do
             grades[#grades + 1] = { grade = tonumber(g), label = grade.label or tostring(g) }
@@ -44,7 +50,7 @@ function Core.catalog()
         table.sort(grades, function(a, b) return a.grade < b.grade end)
         jobs[#jobs + 1] = { name = name, label = job.label or name, grades = grades }
     end
-    table.sort(jobs, function(a, b) return a.label < b.label end)
+    table.sort(jobs, byLabel)
     local itemLabels, accountLabels = {}, {}
     for _, it in ipairs(items) do
         itemLabels[it.name] = it.label
@@ -52,11 +58,17 @@ function Core.catalog()
     for _, a in ipairs(accounts) do
         accountLabels[a.name] = a.label
     end
+    local encoded = json.encode({ items, weapons, accounts, jobs })
+    if encoded ~= listed then
+        listed, version = encoded, version + 1
+    end
     catalog = {
         at = now,
         items = items, weapons = weapons, accounts = accounts, jobs = jobs,
         sets = { items = itemSet, weapons = weaponSet, accounts = accountSet },
         labels = { items = itemLabels, accounts = accountLabels },
+        --@ The panel keeps the lists, they are only sent again when this number changed
+        version = version,
     }
     return catalog
 end
@@ -66,7 +78,7 @@ local function itemLabel(name)
 end
 
 local function weaponLabel(name)
-    local ok, label = pcall(ESX.GetWeaponLabel, name)
+    local ok, label = pcall(Config.FrameworkWeaponLabel, name)
     return ok and label or name
 end
 
@@ -96,25 +108,23 @@ end
 
 local function charData(identifier, src)
     local out = { identifier = identifier, accounts = {}, items = {}, weapons = {}, vehicles = {} }
-    local xPlayer = src and ESX.GetPlayerFromId(src)
-    if xPlayer and xPlayer.identifier == identifier then
+    local player = src and Config.FrameworkPlayer(src)
+    if player and player.identifier == identifier then
         out.live = true
-        for _, a in ipairs(xPlayer.getAccounts()) do
+        for _, a in ipairs(player.accounts()) do
             out.accounts[#out.accounts + 1] = { name = a.name, label = a.label, money = a.money }
         end
-        for _, it in pairs(xPlayer.getInventory()) do
-            if it.count and it.count > 0 then
-                out.items[#out.items + 1] = { name = it.name, label = it.label, count = it.count }
-            end
+        for _, it in ipairs(player.items()) do
+            out.items[#out.items + 1] = { name = it.name, label = it.label, count = it.count }
         end
-        for _, w in ipairs(xPlayer.getLoadout()) do
+        for _, w in ipairs(player.weapons()) do
             out.weapons[#out.weapons + 1] = { name = w.name, label = w.label or weaponLabel(w.name), ammo = w.ammo }
         end
-        out.job = jobLabel(xPlayer.job.name, xPlayer.job.grade)
-        out.jobName, out.jobGrade = xPlayer.job.name, xPlayer.job.grade
-        out.group = xPlayer.getGroup()
+        out.job = jobLabel(player.job.name, player.job.grade)
+        out.jobName, out.jobGrade = player.job.name, player.job.grade
+        out.group = player.group()
     else
-        local u = Store.single("SELECT `accounts`, `inventory`, `loadout`, `job`, `job_grade`, `group` FROM `users` WHERE `identifier` = ?", { identifier })
+        local u = Store.run(Config.DatabaseCharacter, identifier)
         if u then
             local labels = {}
             for _, a in ipairs(Core.catalog().accounts) do
@@ -140,11 +150,7 @@ local function charData(identifier, src)
     table.sort(out.accounts, function(a, b) return a.name < b.name end)
     table.sort(out.items, function(a, b) return a.label < b.label end)
     table.sort(out.weapons, function(a, b) return a.label < b.label end)
-    local garage = GetResourceState("raven_garage") == "started"
-    out.vehicles = Store.query(
-        ("SELECT `plate`, `type`, `stored`, `parking`, `pound`, %s JSON_VALUE(`vehicle`, '$.model') AS `model` FROM `owned_vehicles` WHERE `owner` = ? LIMIT 200")
-            :format(garage and "`expires_at`," or ""),
-        { identifier }) or {}
+    out.vehicles = Store.run(Config.DatabaseVehicles, identifier) or {}
     return out
 end
 
@@ -188,28 +194,24 @@ local function summaries(ctx, licenses)
     return out
 end
 
-A.open = { perm = "panel", run = function(ctx)
+--@ Only what the client can not know. Labels of roles, limits, reasons and the rest of config.general.lua are added there
+A.open = { perm = "panel", run = function(ctx, p)
     local c = Core.catalog()
-    local def = Staff.roles[ctx.role]
+    local known = p.version == c.version
     return {
         ok = true,
-        me = { license = ctx.license, id = ctx.src, role = ctx.role, label = def.label, rank = def.rank, all = def.all, perms = def.perms },
-        roles = Perms.list(Staff.roles),
-        items = c.items,
-        weapons = c.weapons,
-        accounts = c.accounts,
-        jobs = c.jobs,
-        reasons = Config.Reasons,
-        maxDays = Config.Bans.MaxDays,
-        limits = { items = L.Items, money = L.Money, ammo = L.Ammo, players = L.Players, vehicles = L.Vehicles, days = L.VehicleDays, radius = L.Radius, sweep = L.SweepRadius or 300 },
+        license = ctx.license,
+        role = ctx.role,
+        version = c.version,
+        items = not known and c.items or nil,
+        weapons = not known and c.weapons or nil,
+        accounts = not known and c.accounts or nil,
+        jobs = not known and c.jobs or nil,
         dimensions = Core.dimensions(),
         myBucket = Core.bucketOf(ctx.src),
-        boxes = { vault = GetResourceState("raven_vault") == "started", trunk = GetResourceState("raven_trunk") == "started", garage = GetResourceState("raven_garage") == "started" },
-        images = Config.ItemImages,
+        boxes = { vault = Config.Vault.running(), trunk = Config.Trunk.running(), garage = Config.Garage.running() },
         world = AdminWorld.public(),
         tools = AdminSelf.active(ctx.src),
-        noclipKey = Config.NoClipKey,
-        announceSeconds = Config.AnnounceSeconds,
         duty = AdminDuty.since(ctx.license),
         now = os.time(),
         counts = { online = Players.count(), staff = Staff.count(), reports = Staff.can(ctx.role, "reports") and AdminReports.openCount() or 0 },
@@ -287,7 +289,7 @@ A.search = { perm = "panel", run = function(ctx, p)
             end
         end
         if q.plate then
-            local rows = Store.query("SELECT c.`license` FROM `owned_vehicles` v JOIN `raven_admin_chars` c ON c.`identifier` = v.`owner` WHERE v.`plate` = ? LIMIT 5", { q.plate }) or {}
+            local rows = Store.run(Config.DatabasePlateOwners, q.plate) or {}
             for _, r in ipairs(rows) do
                 add(r.license)
             end

@@ -5,6 +5,10 @@ Config.Command = "admin"
 Config.Key = "F10"
 --@ Key that turns noclip on and off for staff with self.tools. "" leaves it unbound
 Config.NoClipKey = "HOME"
+--@ Control that ends watching a player while the panel is closed, a number of the game's control list. 177 = Backspace, Esc
+Config.SpectateStopControl = 177
+--@ Controls a frozen player keeps: 1 and 2 look around, 245 chat, 249 talk
+Config.FrozenControls = { 1, 2, 245, 249 }
 
 --@ Staff roles. rank decides who can act on whom
 --@   a staff member can only act on people ranked below them, and only give roles below their own
@@ -194,15 +198,6 @@ Config.World = {
     Types = { "EXTRASUNNY", "CLEAR", "NEUTRAL", "CLOUDS", "OVERCAST", "CLEARING", "RAIN", "THUNDER", "FOGGY", "SMOG", "SNOWLIGHT", "SNOW", "BLIZZARD", "XMAS", "HALLOWEEN" },
 }
 
---@ Revive. Return true when you handled it, otherwise the panel revives on the spot with the game's own resurrect
-Config.Revive = function(playerId)
-    if GetResourceState("esx_ambulancejob") == "started" then
-        TriggerClientEvent("esx_ambulancejob:revive", playerId)
-        return true
-    end
-    return false
-end
-
 --@ Pictures of items and weapons, the same folder raven_inventory uses. File name is the item name plus .png
 --@ The convar raven_item_images overrides it when it holds a nui:// or https:// path
 Config.ItemImages = "nui://raven_inventory/html/img/items"
@@ -223,6 +218,8 @@ Config.Avatars = { Days = 3 }
 --@ the digits (STF 123 or STF 1234), so every spawn gets a plate nothing else uses and the raven_keys key opens
 --@ only that vehicle. Any other value gives random letters
 Config.VehiclePlate = "STF"
+--@ Hours the key of such a vehicle works, see Config.GiveVehicleKey in config/functions/config.resources.server.lua
+Config.VehicleKeyHours = 6
 
 --@ raven_garage garage per vehicle type for given vehicles, and for returned vehicles that have no last garage
 Config.GiveGarage = { car = "main", boat = "main", aircraft = "main", heli = "main" }
@@ -230,5 +227,49 @@ Config.GiveGarage = { car = "main", boat = "main", aircraft = "main", heli = "ma
 --@ Seconds an announcement stays on screen
 Config.AnnounceSeconds = 10
 
+--@ How the self tools feel
+Config.Tools = {
+    --@ Noclip speeds the mouse wheel goes through, and the one it starts with
+    NoClipSpeeds = { 0.4, 1.2, 3.0, 8.0 },
+    NoClipStart = 2,
+    --@ Times the speed while Shift or Alt is held
+    NoClipFast = 3.0,
+    NoClipSlow = 0.25,
+    --@ Names over heads: how far they show in metres, and the colours { red, green, blue, alpha }, also while talking
+    NameDistance = 60.0,
+    NameColor = { 235, 236, 240, 235 },
+    TalkColor = { 10, 175, 251, 255 },
+    --@ How see-through staff are on their own screen while invisible, 0 to 255
+    InvisibleAlpha = 140,
+    --@ Fast run and fast swim. The game allows up to 1.49
+    RunSpeed = 1.49,
+    SwimSpeed = 1.49,
+}
+
 --@ raven_logs category for every staff action
 Config.LogCategory = "admin"
+
+--@ Actions that are not logged, by the title they have in the log
+Config.Logs = {
+    -- ["Heal"] = false,
+    -- ["Go to player"] = false,
+    -- ["Tool noclip"] = false,
+    -- ["On duty"] = false,
+    -- ["Off duty"] = false,
+}
+
+--@ How the messages look. default is for all of them; a key of config.locale.lua sets one message on its own, false hides it.
+--@ duration is in ms, title is optional
+Config.Notify = {
+    default = { title = nil, duration = 5000 },
+    -- Received = false,
+}
+
+--@ Size and colours of the window. scale 1.0 is the normal size. A colour left out keeps its own value.
+--@ Colours: accent, success, warning, danger, text, panel, window, backdrop, written like "#0aaffb" or "rgba(10, 12, 18, 0.72)"
+Config.Look = {
+    scale = 1.0,
+    colors = {
+        accent = "#0aaffb",
+    },
+}

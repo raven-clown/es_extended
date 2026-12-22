@@ -167,14 +167,14 @@
     box-shadow: var(--hi), 0 0 0 calc(1 * var(--u)) var(--line-strong), 0 calc(10 * var(--u)) calc(20 * var(--u)) calc(-12 * var(--u)) rgba(0, 0, 0, 0.7);
   }
   .slot.ready {
-    box-shadow: inset 0 0 0 calc(1 * var(--u)) rgba(10, 175, 251, 0.22);
+    box-shadow: inset 0 0 0 calc(1 * var(--u)) rgba(var(--accent-rgb), 0.22);
   }
   .slot.filled.ready {
-    box-shadow: var(--hi), 0 0 0 calc(1 * var(--u)) rgba(10, 175, 251, 0.22);
+    box-shadow: var(--hi), 0 0 0 calc(1 * var(--u)) rgba(var(--accent-rgb), 0.22);
   }
   .slot.over,
   .slot.filled.over {
-    background: rgba(10, 175, 251, 0.1);
+    background: rgba(var(--accent-rgb), 0.1);
     box-shadow: inset 0 0 0 calc(1 * var(--u)) var(--accent-line), 0 0 0 calc(1 * var(--u)) var(--accent-line);
   }
   .slot.dragging {

@@ -1,7 +1,7 @@
 Config = Config or {}
 Config.Shops = {}
 
---@ Shop files under config/shops call this once per shop. See config/shops/README.md for every field
+--@ Shop files under config/shops call this once per shop. Every field is explained at the top of config/shops/economy.lua
 function AddShop(def)
     Config.Shops[#Config.Shops + 1] = def
 end
@@ -53,6 +53,9 @@ Config.RateLimit = {
 --@ never stays open where the server refuses trades. Default | 2.0 @number
 Config.CloseDistance = 2.0
 
+--@ true lets a dead player use shops
+Config.UseWhileDead = false
+
 --@ Item pictures, <name>.png. The replicated convar raven_item_images overrides it
 --@   setr raven_item_images "nui://my_images/items"
 Config.ImagePath = GetConvar("raven_item_images", "nui://raven_inventory/html/img/items")
@@ -70,3 +73,19 @@ Config.LogCategory = "economy"
 --@ Webhook name (config/server/logs.lua in raven_core) used for ESX.DiscordLog when raven_logs is not running.
 --@ false turns it off
 Config.DiscordLog = "default"
+
+--@ How the messages look. default is for all of them; a key of config.locale.lua sets one message on its own, false hides it.
+--@ duration is in ms, title is optional
+Config.Notify = {
+    default = { title = nil, duration = 5000 },
+    -- waypoint = false,
+}
+
+--@ Size and colours of the window. scale 1.0 is the normal size. A colour left out keeps its own value.
+--@ Colours: accent, success, warning, danger, text, panel, window, backdrop, written like "#0aaffb" or "rgba(10, 12, 18, 0.72)"
+Config.Look = {
+    scale = 1.0,
+    colors = {
+        accent = "#0aaffb",
+    },
+}

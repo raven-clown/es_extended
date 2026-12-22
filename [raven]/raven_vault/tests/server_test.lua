@@ -124,11 +124,15 @@ local function last(name)
     end
 end
 
+local function said(...)
+    return (RavenNotice.new(Config.Locale).read(...))
+end
+
 local function notices()
     local out = {}
     for _, s in ipairs(world.sent) do
-        if s[1] == "esx:showNotification" then
-            out[#out + 1] = s[3]
+        if s[1] == "raven_vault:notify" then
+            out[#out + 1] = said(s[3], s[4])
         end
     end
     return out
@@ -184,7 +188,7 @@ test("a_vault_may_ask_for_an_item_and_a_routing_bucket", function()
     end)
     world.bucket[1] = 4
     fire(1, "raven_vault:open", "personal", 1)
-    eq(notices(), { Config.Locale.need_item:format("Vault key") })
+    eq(notices(), { Config.Locale.need_item:format("key") })
     world.players[1].items.key = 1
     world.bucket[1] = 0
     fire(1, "raven_vault:open", "personal", 1)
@@ -200,7 +204,7 @@ test("losing_the_job_or_dying_closes_it", function()
     fire(1, "raven_vault:open", "police", 1)
     world.players[1].job = { name = "unemployed", grade = 0 }
     fire(1, "esx:setJob", 1)
-    eq(last("raven_vault:closed"), { "raven_vault:closed", 1, Config.Locale.no_access })
+    eq({ last("raven_vault:closed")[2], said(last("raven_vault:closed")[3]) }, { 1, Config.Locale.no_access })
     police(1, 0)
     fire(1, "raven_vault:open", "police", 1)
     world.sent = {}
@@ -213,7 +217,7 @@ test("walking_away_closes_on_the_next_move", function()
     fire(1, "raven_vault:open", "personal", 1)
     world.coords[1] = vector3(0.0, 0.0, 0.0)
     fire(1, "raven_vault:action", "put", "items", "bread", 1)
-    eq(last("raven_vault:closed"), { "raven_vault:closed", 1, Config.Locale.too_far })
+    eq({ last("raven_vault:closed")[2], said(last("raven_vault:closed")[3]) }, { 1, Config.Locale.too_far })
     eq(world.players[1].items.bread, 5)
 end)
 
@@ -233,6 +237,7 @@ test("a_script_opens_a_vault_from_anywhere", function()
     world.coords[1] = vector3(0.0, 0.0, 0.0)
     eq(world.api.openVault(1, "personal"), true)
     eq(world.api.openVault(1, "nothing"), false)
+    eq(world.api.openVault("nobody", "personal"), false)
     eq(world.api.getStorageId(1, "police"), "society:police")
     eq(world.api.getStorageId(1), "player:char:one")
     eq(world.api.personalId("char:x"), "player:char:x")
@@ -258,14 +263,14 @@ test("an_admin_looks_into_another_players_vault", function()
     world.coords[1] = vector3(0.0, 0.0, 0.0)
     world.command[3](world.players[1], { playerId = world.players[2] })
     local opened = last("raven_vault:opened")
-    eq({ opened[2], opened[3], opened[6] }, { 1, "player:char:two", "Personal vault - Player2  0 / 500" })
+    eq({ opened[2], opened[3], opened[4], opened[6], opened[7], opened[8] }, { 1, "player:char:two", "personal", "0 / 500", true, "Personal vault - Player2" })
     eq(world.logs[#world.logs], { "Vault inspect", "Player1 [1] opened the personal vault of Player2 [2]" })
     world.command[3](world.players[1], { playerId = world.players[2], vault = "police" })
     eq(notices(), { Config.Locale.no_access })
     world.command[3](false, {})
     world.players[1].admin = false
     fire(1, "raven_vault:action", "put", "items", "bread", 1)
-    eq(last("raven_vault:closed")[3], Config.Locale.no_access)
+    eq(said(last("raven_vault:closed")[3]), Config.Locale.no_access)
 end)
 
 local function inspect()
@@ -290,9 +295,9 @@ end)
 test("each_viewer_keeps_their_own_header_and_gets_the_new_count", function()
     load()
     inspect()
-    eq(last("raven_vault:opened")[9], "Personal vault - Player2")
+    eq(last("raven_vault:opened")[8], "Personal vault - Player2")
     fire(2, "raven_vault:open", "personal", 1)
-    eq(last("raven_vault:opened")[9], "Personal vault")
+    eq(last("raven_vault:opened")[8], nil)
     world.sent = {}
     fire(2, "raven_vault:action", "put", "items", "bread", 3)
     local headers = {}
@@ -320,4 +325,32 @@ test("a_change_made_by_a_script_updates_the_count_on_an_open_personal_vault", fu
     fire(1, "raven_vault:open", "personal", 1)
     eq(world.api.addItem("player:char:one", "items", "bread", 5), true)
     eq(last("raven_vault:update")[5], "5 / 500")
+end)
+
+test("pressing_twice_takes_the_cost_once", function()
+    load(function() Config.Vaults.personal.cost = { item = "bread", count = 1 } end)
+    source = 1
+    world.handlers["raven_vault:open"]("personal", 1)
+    world.time = world.time + 60
+    world.handlers["raven_vault:open"]("personal", 1)
+    eq(world.players[1].items.bread, 4)
+    fire(1, "raven_vault:close")
+    fire(1, "raven_vault:open", "personal", 1)
+    eq(world.players[1].items.bread, 3, "a new visit is paid again")
+end)
+
+test("a_press_while_the_hook_waits_does_nothing_and_walking_off_costs_nothing", function()
+    load(function() Config.Vaults.personal.cost = { item = "bread", count = 1 } end)
+    local asked = 0
+    Config.Hooks.CanOpen = function()
+        asked = asked + 1
+        if asked == 1 then
+            world.handlers["raven_vault:open"]("personal", 1)
+            world.coords[1] = vector3(0.0, 0.0, 0.0)
+        end
+        return true
+    end
+    fire(1, "raven_vault:open", "personal", 1)
+    eq({ asked, world.players[1].items.bread, last("raven_vault:opened") }, { 1, 5, nil })
+    eq(notices(), { Config.Locale.too_far })
 end)

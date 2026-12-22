@@ -179,11 +179,15 @@ for _, name in ipairs(Config.Personal and Config.Personal.Allowed or {}) do
     allowed[name:upper()] = true
 end
 
-RegisterNetEvent("raven_weather:notify", function(text)
-    if type(text) == "string" then
-        Config.Notify(text)
+local ERRORS <const> = { no_permission = true, bad_weather = true, bad_time = true, personal_bad = true }
+
+local function notify(key, ...)
+    if L[key] then
+        Config.Notify(L[key]:format(...), ERRORS[key] and "error" or "info", key)
     end
-end)
+end
+
+RegisterNetEvent("raven_weather:notify", notify)
 
 if Config.Personal and type(Config.Personal.Command) == "string" and Config.Personal.Command ~= "" then
     local saved = GetResourceKvpString("personal")
@@ -196,14 +200,14 @@ if Config.Personal and type(Config.Personal.Command) == "string" and Config.Pers
             personal = nil
             DeleteResourceKvp("personal")
             applyWeather(false)
-            return Config.Notify(L.personal_off)
+            return notify("personal_off")
         end
         if not allowed[value] then
-            return Config.Notify(L.personal_bad:format(table.concat(Config.Personal.Allowed, " ")))
+            return notify("personal_bad", table.concat(Config.Personal.Allowed, " "))
         end
         personal = value
         SetResourceKvp("personal", value)
         applyWeather(false)
-        Config.Notify(L.personal_set:format(value))
+        notify("personal_set", value)
     end, false)
 end

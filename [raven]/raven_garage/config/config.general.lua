@@ -30,11 +30,30 @@ Config.Images = {
     ext = ".png",
 }
 
---@ Progress ring shown on a card before its action runs (ms). ESC cancels it. 0 runs at once
-Config.ActionDelay = 3000
+--@ Progress ring shown on a card before its action runs (ms). ESC cancels it. 0 runs at once.
+--@ One number for every action, or one per action: spawn, repair, refuel, trunk, retrieve, retrieve_repair, send.
+--@ default is for the ones not listed
+Config.ActionDelay = {
+    default = 3000,
+    -- repair = 5000,
+}
 
---@ Account used to pay garage and pound fees
+--@ Percent of fuel, engine and body where a card shows the value in red (low) and yellow (mid)
+Config.WarningLevel = { low = 25, mid = 60 }
+
+--@ Account used to pay garage and pound fees. A garage, pound or store point can have its own: account = "bank"
 Config.Account = "money"
+
+--@ A spawn spot is free when no vehicle stands this close to it (metres)
+Config.SpawnSafeRadius = 3.0
+
+--@ Garages a vehicle cannot be taken out of from another garage (the transfer option)
+Config.NoTransferFrom = {
+    -- police = true,
+}
+
+--@ true lets a dead player use garages, pounds and store points
+Config.UseWhileDead = false
 
 --@ Extra distance the server allows on top of a point radius
 Config.DistanceSlack = 2.0
@@ -101,6 +120,9 @@ Config.Rent = {
     historyDays = 90,
 }
 
+--@ The lowest group that can use the end command of rentals
+Config.AdminGroup = "admin"
+
 --@ Giving a vehicle to another player from its key in the inventory. The giver pays fee (Config.Account).
 --@ Models in blacklist cannot be given. A single vehicle can also be locked with exports.raven_garage:setLocks(plate, { give = true, rent = true })
 --@ passRental lets a renter hand a rented vehicle to someone else for the rest of the time; it still goes back to the owner at the end
@@ -116,6 +138,28 @@ Config.Transfer = {
 
 --@ Log garage actions to the raven_core Discord log under this name (see Config.DiscordLogs in the core)
 Config.LogName = "Garage"
+
+--@ Turn one kind of log off with false, or give it a colour for Discord: "red", "green", "orange", ...
+Config.Logs = {
+    -- ["Garage spawn"] = false,
+    -- ["Garage store"] = false,
+    -- ["Garage copy"] = false,
+    -- ["Garage model mismatch"] = false,
+    -- ["Impound"] = false,
+    -- ["Impound copy"] = false,
+    -- ["Pound"] = false,
+    -- ["Pound send"] = false,
+    -- ["Give"] = false,
+    -- ["Rent"] = false,
+    -- ["Rent offer"] = false,
+    -- ["Rent pass"] = false,
+    -- ["Rent end"] = false,
+    -- ["Expired"] = false,
+    -- ["Expired trunk"] = false,
+    -- ["Expired trunk lost"] = false,
+    -- ["Offline payment"] = false,
+    -- ["Offline refund"] = false,
+}
 
 --@ Send each vehicle's story to raven_logs: where it came from, owners, renters, plate, model and name changes, impounds and removal
 --@ Shops and gacha scripts can tag a new car right before addVehicle:
@@ -135,4 +179,25 @@ Config.Watch = {
     MaxLookups = 20, --@ database reads per check for cars whose owner is offline, the rest wait for the next check. Default | 20 @number
     Recheck = 300, --@ seconds before a car that looked fine is checked again. Default | 300 @number
     Cooldown = 600, --@ seconds before the same plate and reason is written again. Default | 600 @number
+}
+
+--@ The table that holds the vehicles. It is created when it is missing and gets the columns raven_garage needs.
+--@ raven_core and raven_admin read owned_vehicles too, so another name here needs the same change in their queries:
+--@ raven_core/server/modules/plates.lua, raven_core/server/classes/vehicle.lua and raven_admin/config/config.database.lua
+Config.VehicleTable = "owned_vehicles"
+
+--@ How the messages look. default is for all of them; a key of config.locale.lua sets one message on its own, false hides it.
+--@ duration is in ms, title is optional
+Config.Notify = {
+    default = { title = nil, duration = 5000 },
+    -- renamed = false,
+}
+
+--@ Size and colours of the window. scale 1.0 is the normal size. A colour left out keeps its own value.
+--@ Colours: accent, success, warning, danger, text, panel, window, backdrop, written like "#0aaffb" or "rgba(10, 12, 18, 0.72)"
+Config.Look = {
+    scale = 1.0,
+    colors = {
+        accent = "#0aaffb",
+    },
 }

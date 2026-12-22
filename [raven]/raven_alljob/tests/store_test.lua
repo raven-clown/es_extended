@@ -41,6 +41,7 @@ MySQL = {
     }),
 }
 
+load_module("raven_alljob/config/config.database.lua")
 local Store = load_module("raven_alljob/server/store.lua")
 Store.init()
 

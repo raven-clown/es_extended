@@ -1,3 +1,5 @@
+load_module("raven_lib/shared/domain/notice.lua")
+
 local handlers, sent, fetched = {}, {}, {}
 
 function AddEventHandler(name, fn)
@@ -25,7 +27,7 @@ exports = { raven_core = core("raven_core"), es_extended = core("es_extended") }
 
 local function framework(name)
     handlers, sent, fetched = {}, {}, {}
-    Config = { Framework = name, EventRoute = { notify = "esx:showNotification" } }
+    Config = { Framework = name, EventRoute = {}, Locale = { far = "%s is not close enough" } }
     load_module("raven_keys/config/functions/config.framework.server.lua")
 end
 
@@ -52,8 +54,9 @@ test("a_core_restart_fetches_a_new_object", function()
     eq(#fetched, 2)
 end)
 
-test("notify_goes_through_the_event_route", function()
+test("a_message_goes_to_the_client_to_show", function()
     framework("raven_core")
-    Config.FrameworkNotify(3, "hi", "info")
-    eq(sent, { { "esx:showNotification", 3, "hi", "info" } })
+    Config.FrameworkNotify(3, "far", "error", "ABC 123")
+    eq({ sent[1][1], sent[1][2], math.type(sent[1][3]), sent[1][4] }, { "raven_keys:notify", 3, "integer", "ABC 123" })
+    eq({ RavenNotice.new(Config.Locale).read(sent[1][3], sent[1][4]) }, { "ABC 123 is not close enough", "error", "far" })
 end)

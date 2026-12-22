@@ -1,4 +1,3 @@
-local ESX = exports.raven_core:getSharedObject()
 local SLOTS <const> = math.min(math.max(Config.Shortcuts.slots or 7, 1), 7)
 local KEY <const> = "raven_inventory:shortcut:%d:%d"
 
@@ -41,7 +40,7 @@ function Inv.LoadShortcuts()
 
     tabs = { {}, {} }
     local out = {}
-    local data = ESX.GetPlayerData() or {}
+    local data = Config.FrameworkData()
 
     for tab = 1, 2 do
         for slot = 1, SLOTS do
@@ -104,7 +103,7 @@ end
 
 local function useSlot(slot)
     local now = GetGameTimer()
-    if now < nextUse or Inv.open or Inv.blocked or Inv.handsUp or not ESX.IsPlayerLoaded() or Inv.IsDead() then
+    if now < nextUse or Inv.open or Inv.blocked or Inv.handsUp or not Config.FrameworkLoaded() or (Inv.IsDead() and not Config.UseWhileDead) then
         return
     end
     nextUse = now + (Config.Shortcuts.delay or 500)
@@ -125,13 +124,13 @@ if not Config.Shortcuts.enabled then
 end
 
 for i = 1, SLOTS do
-    ESX.RegisterInput(("raven_shortcut_%d"):format(i), Config.Locale.GAME.hotbar_slot:format(i), "keyboard", tostring(i), function()
+    Config.FrameworkKey(("raven_shortcut_%d"):format(i), Config.Locale.GAME.hotbar_slot:format(i), tostring(i), function()
         useSlot(i)
     end)
 end
 
-ESX.RegisterInput("raven_shortcut_toggle", Config.Locale.GAME.hotbar_row, "keyboard", Config.Shortcuts.toggleKey or "TAB", function()
-    if not ESX.IsPlayerLoaded() then
+Config.FrameworkKey("raven_shortcut_toggle", Config.Locale.GAME.hotbar_row, Config.Shortcuts.toggleKey or "TAB", function()
+    if not Config.FrameworkLoaded() then
         return
     end
 

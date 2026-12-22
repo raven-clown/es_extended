@@ -1,4 +1,5 @@
 Config = { Trunk = { enabled = true, radius = 40.0, candidates = 4 }, Slack = 1.5, Hooks = {}, VehicleRules = {} }
+load_module("raven_lib/adapters/hooks.lua")
 local Logic = load_module("raven_alljob/shared/logic.lua")
 json = { decode = function() return {} end, encode = function() return "{}" end }
 GetResourceKvpString = function() return nil end
@@ -31,10 +32,10 @@ local function player(weight, maxWeight, owned)
     for k, v in pairs(owned or {}) do
         p.inv[k] = v
     end
-    p.getWeight = function() return p.w end
-    p.getMaxWeight = function() return maxWeight end
-    p.getInventoryItem = function(name) return { name = name, count = p.inv[name] or 0 } end
-    p.addInventoryItem = function(name, n, _, force)
+    p.weight = function() return p.w end
+    p.maxWeight = function() return maxWeight end
+    p.count = function(name) return p.inv[name] or 0 end
+    p.addItem = function(name, n, force)
         local limit = catalog[name].limit
         if p.refuse or (not force and limit >= 0 and (p.inv[name] or 0) + n > limit) then
             return false, "limit"

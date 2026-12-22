@@ -68,17 +68,17 @@ local kinds = {}
 kinds.give = {
     check = function(ctx)
         for name, count in pairs(ctx.effect.items or {}) do
-            if not ctx.xPlayer.canCarryItem(name, count) then
+            if not ctx.player.canCarry(name, count) then
                 return "cant_carry"
             end
         end
     end,
     apply = function(ctx)
-        local xPlayer, given = ctx.xPlayer, {}
+        local player, given = ctx.player, {}
         for name, count in pairs(ctx.effect.items or {}) do
-            if not xPlayer.addInventoryItem(name, count) then
+            if not player.addItem(name, count) then
                 for i = 1, #given do
-                    xPlayer.removeInventoryItem(given[i][1], given[i][2], "Refund: use failed")
+                    player.removeItem(given[i][1], given[i][2], "Refund: use failed")
                 end
                 ctx.why = "cant_carry"
                 return false
@@ -91,17 +91,17 @@ kinds.give = {
 
 kinds.ammo = {
     check = function(ctx)
-        local _, weapon = ctx.xPlayer.getWeapon(ctx.effect.weapon)
-        if not weapon then
+        local ammo = ctx.player.ammo(ctx.effect.weapon)
+        if not ammo then
             return "no_weapon"
         end
-        ctx.amount = Session.ammo(weapon.ammo, ctx.effect.amount, ctx.effect.max, Config.MaxAmmo)
+        ctx.amount = Session.ammo(ammo, ctx.effect.amount, ctx.effect.max, Config.MaxAmmo)
         if not ctx.amount then
             return "full"
         end
     end,
     apply = function(ctx)
-        return ctx.xPlayer.addWeaponAmmo(ctx.effect.weapon, ctx.amount) ~= false
+        return ctx.player.addAmmo(ctx.effect.weapon, ctx.amount) ~= false
     end,
 }
 
@@ -160,16 +160,15 @@ kinds.revive_near = {
 
 kinds.client = {
     apply = function(ctx)
-        TriggerClientEvent("raven_useitems:effect", ctx.src, ctx.effect.name, ctx.effect.args or {}, ctx.target)
+        TriggerClientEvent("raven_useitems:effect", ctx.src, ctx.name, ctx.target)
         return true
     end,
 }
 
 Effects.kinds = kinds
 
-function Effects.check(xPlayer, src, name, def, target, from)
-    local item = xPlayer.getInventoryItem(name)
-    if not item or item.count < 1 then
+function Effects.check(player, src, name, def, target, from)
+    if player.count(name) < 1 then
         return "no_item"
     end
     local ped = GetPlayerPed(src)
@@ -179,15 +178,13 @@ function Effects.check(xPlayer, src, name, def, target, from)
     if def.onFoot and GetVehiclePedIsIn(ped, false) ~= 0 then
         return "in_vehicle"
     end
-    if def.require then
-        local ok = exports.raven_core:meetsRequirement(src, def.require)
-        if not ok then
-            return "job"
-        end
+    if def.require and not Config.FrameworkAllowed(src, def.require) then
+        return "job"
     end
     local ctx = {
         src = src,
-        xPlayer = xPlayer,
+        player = player,
+        name = name,
         ped = ped,
         coords = GetEntityCoords(ped),
         bucket = GetPlayerRoutingBucket(src),

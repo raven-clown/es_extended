@@ -19,13 +19,12 @@ function Reports.staff(perm)
     return out
 end
 
-local function tell(src, text)
-    TriggerClientEvent("raven_admin:notify", src, text)
-end
+local tell = Config.FrameworkNotify
+local KIND <const> = AdminWire.REPORT
 
-local function changed(payload)
+local function changed(kind, id, name, player)
     for _, src in ipairs(Reports.staff("reports")) do
-        TriggerClientEvent("raven_admin:report", src, payload)
+        TriggerClientEvent("raven_admin:report", src, kind, id, name, player)
     end
 end
 
@@ -40,35 +39,42 @@ local function report(src, raw)
     end
     local license = Players.license(src)
     if not license or not Store.ready then
-        return tell(src, Locale.ReportFailed)
+        return tell(src, "ReportFailed", "error")
     end
     local now = os.time()
     local text, err, wait = Rules.check(state, license, now, raw, nil, cfg)
     if not text then
         if err == "cooldown" then
-            return tell(src, Locale.ReportCooldown:format(math.ceil(wait)))
+            return tell(src, "ReportCooldown", "error", math.ceil(wait))
         end
-        return tell(src, Locale.ReportShort)
+        return tell(src, "ReportShort", "error")
     end
+    --@ Held before anything that can wait, so a second report in that time is refused
     local prev = Rules.hold(state, license, now)
+    local go, why = RavenHooks.allow("WillReport", src, text)
+    if not go then
+        Rules.undo(state, license, prev)
+        return tell(src, why or "ReportFailed", "error")
+    end
     local open = Store.single("SELECT COUNT(*) AS `n` FROM `raven_admin_reports` WHERE `license` = ? AND `closed_at` IS NULL", { license })
     if not open then
         Rules.undo(state, license, prev)
-        return tell(src, Locale.ReportFailed)
+        return tell(src, "ReportFailed", "error")
     end
     if (tonumber(open.n) or 0) >= (cfg.MaxOpen or 3) then
         Rules.undo(state, license, prev)
-        return tell(src, Locale.ReportOpen)
+        return tell(src, "ReportOpen", "error")
     end
     local name = Rules.cut(GetPlayerName(src) or "?", 64)
     local id = Store.insert("INSERT INTO `raven_admin_reports` (`license`, `name`, `text`, `created_at`) VALUES (?, ?, ?, ?)", { license, name, text, now })
     if not id then
         Rules.undo(state, license, prev)
-        return tell(src, Locale.ReportFailed)
+        return tell(src, "ReportFailed", "error")
     end
-    tell(src, Locale.ReportSent:format(id))
-    changed({ kind = "new", id = id, name = name, player = src, text = text })
+    tell(src, "ReportSent", "success", id)
+    changed(KIND.new, id, name, src)
     Core.log({ src = src, name = name, license = license }, "report", "Player report", text, nil, { { name = "Report", value = "#" .. id, inline = true } })
+    RavenHooks.run("OnReport", id, src, text)
 end
 
 if cfg.Enabled ~= false then
@@ -133,9 +139,9 @@ A.reportClaim = { perm = "reports", run = function(ctx, p)
     end
     local src = Core.online(r.license)
     if src then
-        tell(src, Locale.ReportClaimed:format(r.id, ctx.name or "?"))
+        tell(src, "ReportClaimed", "info", r.id, ctx.name or "?")
     end
-    changed({ kind = "claim", id = r.id, by = ctx.name })
+    changed(KIND.claim, r.id)
     return { ok = true }
 end }
 
@@ -152,9 +158,13 @@ A.reportClose = { perm = "reports", run = function(ctx, p)
     end
     local src = Core.online(r.license)
     if src then
-        tell(src, answer ~= "" and Locale.ReportAnswered:format(r.id, answer) or Locale.ReportClosed:format(r.id))
+        if answer ~= "" then
+            tell(src, "ReportAnswered", "info", r.id, answer)
+        else
+            tell(src, "ReportClosed", "info", r.id)
+        end
     end
-    changed({ kind = "close", id = r.id, by = ctx.name })
+    changed(KIND.close, r.id)
     Core.log(ctx, "report_close", "Close report", answer ~= "" and answer or "-", src or r.license, {
         { name = "Report", value = "#" .. r.id, inline = true },
         { name = "Text", value = r.text },

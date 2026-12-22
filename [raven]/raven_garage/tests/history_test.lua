@@ -9,10 +9,12 @@ function GetGameTimer() return timer end
 function GetResourceState() return state end
 function CreateThread() end
 function AddEventHandler() end
-MySQL = {
-    update = { await = function(sql, params) updates[#updates + 1] = { sql, params } return updates.changed end },
-    scalar = { await = function(sql, params) scalars[#scalars + 1] = { sql, params } return scalars.value end },
-}
+for name, fn in pairs({
+    SetVid = function(plate, vid) updates[#updates + 1] = { "setVid", { vid, plate } } return true, updates.changed end,
+    Vid = function(plate) scalars[#scalars + 1] = { "vidOf", { plate } } return true, scalars.value end,
+}) do
+    Config["Database" .. name] = fn
+end
 exports = setmetatable({
     raven_logs = {
         vehicles = function(_, batch)

@@ -1,5 +1,3 @@
-local ESX = exports.raven_core:getSharedObject()
-
 AdminPlayers = {}
 local Players = AdminPlayers
 local Ids = AdminIds
@@ -113,18 +111,18 @@ function Players.forget(src)
     end
 end
 
-function Players.loaded(src, xPlayer)
+function Players.loaded(src, player)
     local p = bySrc[src]
-    if not p or not xPlayer then
+    if not p or not player then
         return
     end
-    local name = xPlayer.getName and xPlayer.getName() or nil
+    local name = player.name()
     p.char = name
-    p.identifier = xPlayer.identifier
+    p.identifier = player.identifier
     AdminStore.query([[
         INSERT INTO `raven_admin_chars` (`identifier`, `license`, `char_name`, `last_seen`) VALUES (?, ?, ?, ?)
         ON DUPLICATE KEY UPDATE `license` = VALUES(`license`), `char_name` = VALUES(`char_name`), `last_seen` = VALUES(`last_seen`)
-    ]], { xPlayer.identifier, p.license, name and AdminInput.text(tostring(name), 1, 64) or nil, os.time() })
+    ]], { player.identifier, p.license, name and AdminInput.text(tostring(name), 1, 64) or nil, os.time() })
     seen(p.license, "char", name and tostring(name) or nil, os.time())
 end
 
@@ -155,9 +153,9 @@ AddEventHandler("playerDropped", function()
     end)
 end)
 
-AddEventHandler("esx:playerLoaded", function(src, xPlayer)
+AddEventHandler(Config.EventRoute.playerLoaded, function(src)
     CreateThread(function()
-        Players.loaded(src, xPlayer)
+        Players.loaded(src, Config.FrameworkPlayer(src))
         AdminStaff.applyGroup(src)
     end)
 end)
@@ -166,9 +164,6 @@ function Players.boot()
     for _, id in ipairs(GetPlayers()) do
         local src = tonumber(id)
         Players.remember(src)
-        local xPlayer = ESX.GetPlayerFromId(src)
-        if xPlayer then
-            Players.loaded(src, xPlayer)
-        end
+        Players.loaded(src, Config.FrameworkPlayer(src))
     end
 end

@@ -3,11 +3,8 @@ function AddEventHandler(name, fn) handlers[name] = fn end
 function GetGameTimer() return 0 end
 
 local live = { work_stone = { label = "Stone", weight = 1, limit = 40 } }
-local ESX = {
-    Items = { work_stone = { label = "Stone", weight = 1, limit = 40 } },
-    GetItems = function() return live end,
-}
-exports = { raven_core = { getSharedObject = function() return ESX end } }
+Config = { FrameworkItems = function() return live end }
+load_module("raven_alljob/config/config.events.lua")
 
 local Items = load_module("raven_alljob/server/items.lua")
 
@@ -18,7 +15,7 @@ test("the_core_item_refresh_updates_the_cached_definitions", function()
     handlers["esx:itemsRefreshed"]()
     eq(Items.info("work_stone").limit, 25)
     eq(Items.info("work_stone").weight, 2)
-    eq(Items.label("work_stone"), "Rock")
+    eq(Items.info("work_stone").label, "Rock")
 end)
 
 test("esx_ready_still_resyncs", function()

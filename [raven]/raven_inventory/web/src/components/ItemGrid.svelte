@@ -6,7 +6,7 @@
   import ItemCard from "./ItemCard.svelte";
   import Icon from "./Icon.svelte";
 
-  let { list = [], from, zone = null, empty, hint = "", onpick, onmenu, oncancel } = $props();
+  let { list = [], from, zone = null, empty, hint = "", onpick, onmenu, oncancel, onquick } = $props();
 
   const isReady = $derived(!!zone && ready(zone));
   const isOver = $derived(!!zone && over(zone));
@@ -25,7 +25,7 @@
     {#each list as item (keyOf(item))}
       <div class="cell" animate:shuffle out:tileOut>
         <div class="enter" in:tileIn>
-          <ItemCard {item} {from} {onpick} {onmenu} {oncancel} />
+          <ItemCard {item} {from} {onpick} {onmenu} {oncancel} {onquick} />
         </div>
       </div>
     {/each}
@@ -60,10 +60,10 @@
     filter: grayscale(1);
   }
   .scroll.ready {
-    box-shadow: inset 0 0 0 calc(1 * var(--u)) rgba(10, 175, 251, 0.18);
+    box-shadow: inset 0 0 0 calc(1 * var(--u)) rgba(var(--accent-rgb), 0.18);
   }
   .scroll.over {
-    background: rgba(10, 175, 251, 0.05);
+    background: rgba(var(--accent-rgb), 0.05);
     box-shadow: inset 0 0 0 calc(1 * var(--u)) var(--accent-line);
   }
   .grid {
@@ -101,11 +101,11 @@
       color var(--dur-fast) var(--ease);
   }
   .ready .empty.zone {
-    border-color: rgba(10, 175, 251, 0.3);
+    border-color: rgba(var(--accent-rgb), 0.3);
   }
   .over .empty.zone {
     border-color: var(--accent);
-    background: rgba(10, 175, 251, 0.06);
+    background: rgba(var(--accent-rgb), 0.06);
     color: var(--text-2);
   }
   .ready.blank,

@@ -29,11 +29,39 @@ Config.Access = {
     },
 }
 
+--@ Which vehicles have a trunk that can be used
+--@ needBoot     only vehicles with a boot door
+--@ wrecked      also vehicles with a dead engine
+--@ occupied     also while someone sits in the vehicle
+--@ maxSpeed     the vehicle may not move faster than this (metres per second). nil checks nothing
+Config.Vehicle = {
+    needBoot = false,
+    wrecked = true,
+    occupied = true,
+    maxSpeed = nil,
+}
+
+--@ true lets a dead player use trunks and keeps an open one open
+Config.UseWhileDead = false
+
 --@ What can go in a trunk: type "whitelist" (only these) or "blacklist" (all but these)
 Config.Rules = {
     items = { type = "blacklist", list = {} },
     weapons = { type = "blacklist", list = {} },
     accounts = { type = "whitelist", list = { "black_money" } },
+}
+
+--@ Other rules for some vehicles, the first entry that matches is used instead of Config.Rules.
+--@ models are spawn names, types are server vehicle types (see config.capacity.lua)
+Config.SpecialRules = {
+    -- {
+    --     models = { "stockade" }, types = {}, plates = {},
+    --     rules = {
+    --         items = { type = "whitelist", list = { "gold_bar" } },
+    --         weapons = { type = "whitelist", list = {} },
+    --         accounts = { type = "whitelist", list = { "money", "black_money" } },
+    --     },
+    -- },
 }
 
 --@ Linked trunk: farm and job scripts call exports.raven_trunk:store(playerId, item, count)
@@ -55,3 +83,19 @@ Config.OwnerCache = 60000
 
 --@ Log moves to the raven_core Discord log under this name (see Config.DiscordLogs in the core)
 Config.LogName = "Trunk"
+
+--@ Turn one kind of log off with false
+Config.Logs = {
+    -- ["Trunk open"] = false,
+    -- ["Trunk put"] = false,
+    -- ["Trunk take"] = false,
+    -- ["Trunk copy"] = false,
+    -- ["Trunk purge"] = false,
+}
+
+--@ How the messages look. default is for all of them; a key of config.locale.lua sets one message on its own, false hides it.
+--@ duration is in ms, title is optional
+Config.Notify = {
+    default = { title = nil, duration = 5000 },
+    -- too_far = false,
+}

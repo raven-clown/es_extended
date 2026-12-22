@@ -39,25 +39,25 @@ function GetPedInVehicleSeat(e) return world.driver[e] or 0 end
 function NetworkGetEntityOwner() return 2 end
 function TriggerClientEvent(name, target, ...) world.sent[#world.sent + 1] = { name, target, ... } end
 function SetPedArmour(ped, v) world.sent[#world.sent + 1] = { "armour", ped, v } end
-exports = { raven_core = { meetsRequirement = function() return world.jobOk end } }
+function Config.FrameworkAllowed() return world.jobOk end
 
 load_module("raven_useitems/server/session.lua")
 local Effects = load_module("raven_useitems/server/effects.lua")
 
 local function player(count, weapon)
     local p = { added = {}, removed = 0 }
-    p.getInventoryItem = function() return { count = count } end
-    p.canCarryItem = function(_, n) return n <= 20 end
-    p.getWeapon = function() return 1, weapon end
-    p.addWeaponAmmo = function(_, n) p.added[#p.added + 1] = n return true end
-    p.addInventoryItem = function(name, n)
+    p.count = function() return count end
+    p.canCarry = function(_, n) return n <= 20 end
+    p.ammo = function() return weapon and weapon.ammo end
+    p.addAmmo = function(_, n) p.added[#p.added + 1] = n return true end
+    p.addItem = function(name, n)
         if p.refuse == name then
             return false, "limit"
         end
         p.added[#p.added + 1] = { name, n }
         return true
     end
-    p.removeInventoryItem = function(name, n)
+    p.removeItem = function(name, n)
         p.removed = p.removed + 1
         for i = #p.added, 1, -1 do
             local a = p.added[i]

@@ -143,11 +143,15 @@ local function last(name)
     end
 end
 
+local function said(...)
+    return (RavenNotice.new(Config.Locale).read(...))
+end
+
 local function notices()
     local out = {}
     for _, s in ipairs(world.sent) do
-        if s[1] == "esx:showNotification" then
-            out[#out + 1] = s[3]
+        if s[1] == "raven_trunk:notify" then
+            out[#out + 1] = said(s[3], s[4])
         end
     end
     return out
@@ -157,7 +161,7 @@ test("the_owner_opens_the_trunk_and_moves_items", function()
     load()
     fire(1, "raven_trunk:open", 7)
     local opened = last("raven_trunk:opened")
-    eq({ opened[2], opened[3], opened[7] }, { 1, "ABC 123", 7 })
+    eq({ opened[2], opened[3], opened[6] }, { 1, "ABC 123", 7 })
     fire(1, "raven_trunk:action", "put", "items", "bread", 3)
     eq(world.players[1].items.bread, 2)
     eq(last("raven_trunk:update")[2], 1)
@@ -184,7 +188,7 @@ test("police_open_a_locked_trunk_and_an_unlocked_job_does_not", function()
     eq(world.logs[#world.logs], { "Trunk open", "Player2 [2] opened trunk ABC 123 (job)" })
     world.players[2].job = { name = "unemployed", grade = 0 }
     fire(2, "esx:setJob", 2)
-    eq(last("raven_trunk:closed"), { "raven_trunk:closed", 2, Config.Locale.no_access })
+    eq({ last("raven_trunk:closed")[2], said(last("raven_trunk:closed")[3]) }, { 2, Config.Locale.no_access })
 end)
 
 test("an_admin_opens_any_trunk", function()
@@ -222,7 +226,7 @@ test("walking_away_closes_on_the_next_move", function()
     fire(1, "raven_trunk:open", 7)
     world.entities[101].coords = vector3(50.0, 0.0, 0.0)
     fire(1, "raven_trunk:action", "put", "items", "bread", 1)
-    eq(last("raven_trunk:closed"), { "raven_trunk:closed", 1, Config.Locale.too_far })
+    eq({ last("raven_trunk:closed")[2], said(last("raven_trunk:closed")[3]) }, { 1, Config.Locale.too_far })
     eq(world.players[1].items.bread, 5)
 end)
 

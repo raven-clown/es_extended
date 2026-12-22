@@ -12,8 +12,8 @@ function TriggerEvent(name, text)
     events[#events + 1] = { name, text }
 end
 
-function TriggerClientEvent(name, target, value)
-    sent[#sent + 1] = { name, target, value }
+function TriggerClientEvent(...)
+    sent[#sent + 1] = { ... }
 end
 
 function BeginTextCommandThefeedPost(entry)
@@ -141,10 +141,10 @@ test("command_answers_go_to_the_player_who_typed", function()
     server()
     allowed = false
     commands.weather(3, { "rain" })
-    eq(sent, { { "raven_weather:notify", 3, Config.Locale.no_permission } })
+    eq(sent, { { "raven_weather:notify", 3, "no_permission" } })
     allowed, sent = true, {}
     commands.weather(3, { "rain" })
-    eq(sent, { { "raven_weather:notify", 3, Config.Locale.weather_set:format("RAIN") } })
+    eq(sent, { { "raven_weather:notify", 3, "weather_set", "RAIN" } })
     eq(logged, { { 3, "weather", "weather RAIN" } })
 end)
 
@@ -155,8 +155,8 @@ test("the_client_hands_an_answer_to_the_notify_function", function()
         shown[#shown + 1] = text
     end
     load_module("raven_weather/client/main.lua")
-    net["raven_weather:notify"]("Weather set to RAIN")
-    net["raven_weather:notify"](nil)
+    net["raven_weather:notify"]("weather_set", "RAIN")
+    net["raven_weather:notify"]("nothing")
     eq(shown, { "Weather set to RAIN" })
 end)
 
