@@ -5,7 +5,7 @@ lua54 "yes"
 name "raven_trunk"
 description "Vehicle trunk storage for raven_core, shown in raven_inventory"
 author "raven-clown"
-version "1.9.0"
+version "1.10.0"
 
 dependencies {
     "raven_core",
@@ -33,6 +33,7 @@ client_scripts {
 }
 
 server_scripts {
+    "@raven_core/console.lua",
     "@oxmysql/lib/MySQL.lua",
     "config/config.database.lua",
     "@raven_lib/shared/domain/storage.lua",

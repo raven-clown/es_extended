@@ -226,7 +226,7 @@ end
 function Effects.apply(ctx)
     local ok, result = pcall(kinds[ctx.effect.type].apply, ctx)
     if not ok then
-        print(("^1[raven_useitems] %s failed for %d: %s^7"):format(ctx.effect.type, ctx.src, tostring(result)))
+        Console.error("effects", "the effect %s failed for %s (id %d): %s", ctx.effect.type, GetPlayerName(ctx.src), ctx.src, tostring(result))
         return false
     end
     return result ~= false

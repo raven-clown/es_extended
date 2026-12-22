@@ -200,7 +200,7 @@ function Config.DatabaseCreate()
     for i = 1, #SCHEMA do
         local ok, err = pcall(MySQL.query.await, SCHEMA[i])
         if not ok then
-            print(("^1[raven_logs] could not create tables: %s^7"):format(tostring(err)))
+            Console.error("sql", "could not create a table: %s", tostring(err))
         end
     end
 end

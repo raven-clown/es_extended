@@ -2,6 +2,22 @@
 
 All notable changes to this core. Versions follow [semantic versioning](https://semver.org).
 
+## [3.7.0] - 2026-12-23
+
+### Added
+- [Console output](docs/console.md): what the core and every raven resource print is sorted into eight categories, and `config/console.lua` switches a category, a resource, one part of a resource, or prints only what you name
+- A table when the server started: every raven resource with its version, what it loaded, how much and how long it took, and how many errors and warnings it gave
+- Players who come in and leave have a line with the time their character took to load or save in ms, a save of everyone has one with the number of players
+- The command `console` in the server console changes the switches while the server runs
+- `@raven_core/console.lua` for your own resources
+
+### Changed
+- Errors say what failed, for whom and why. The same kind of error is counted after 20 lines in 10 seconds instead of filling the console
+- A line about a caught player has the name, the id and the detail, and a second one says what was done
+- Commands that are not open to players leave a staff line with who used them
+- `/group`, `/job`, `/info` and `/players` answer the player who typed them with a notification
+- A player name cannot color a line or start a new one
+
 ## [3.6.0] - 2026-12-22
 
 ### Added

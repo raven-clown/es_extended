@@ -2,6 +2,12 @@
 
 All notable changes to raven_inventory. Versions follow [semantic versioning](https://semver.org).
 
+## [1.14.0] - 2026-12-23
+
+### Changed
+- Lines in the server console have a category and a part and are switched in [`config/console.lua` of raven_core](../../[core]/raven_core/docs/console.md)
+- Needs raven_core 3.7.0
+
 ## [1.13.0] - 2026-12-22
 
 ### Changed

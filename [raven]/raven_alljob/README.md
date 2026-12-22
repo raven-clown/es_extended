@@ -17,7 +17,7 @@ Gathering jobs for raven_core. Walk up to a spot, press E, gather it by hand. Ev
 
 ## Requirements
 
-- raven_core 3.1.0 or newer, oxmysql
+- raven_core 3.7.0 or newer, oxmysql
 - [raven_lib](../../[core]/raven_lib/README.md) 1.1.0 or newer
 - [raven_trunk](../raven_trunk/README.md) 1.6.0 or newer for trunk delivery (optional)
 - [raven_garage](../raven_garage/README.md) to know who owns a plate (optional, `owned_vehicles` is read without it)

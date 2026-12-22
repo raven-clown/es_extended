@@ -1,17 +1,19 @@
 local function boot()
-    local w = { fired = {}, exported = {}, order = {} }
+    local w = { fired = {}, exported = {}, order = {}, loaded = {} }
 
-    Config = { Functions = {}, SaveInterval = 10 }
+    Config = { Functions = {}, SaveInterval = 10, Weapons = { {}, {} } }
     ESX = {
         RefreshAccounts = function() end,
-        RefreshItems = function() w.order[#w.order + 1] = "items" end,
-        RefreshJobs = function() w.order[#w.order + 1] = "jobs" end,
+        RefreshItems = function() w.order[#w.order + 1] = "items" return 40 end,
+        RefreshJobs = function() w.order[#w.order + 1] = "jobs" ESX.Jobs = { police = {}, taxi = {}, unemployed = {} } end,
         Trace = function() end,
+        Table = { SizeOf = function(t) local n = 0 for _ in pairs(t) do n = n + 1 end return n end },
     }
+    Console.loaded = function(count, what) w.loaded[#w.loaded + 1] = { count, what } end
     Core = {
         DatabaseConnected = false,
         LoadFunctionFolder = function() end,
-        RunMigrations = function() w.order[#w.order + 1] = "migrations" end,
+        RunMigrations = function() w.order[#w.order + 1] = "migrations" return w.updates or 0 end,
     }
     MySQL = { ready = function(fn) w.ready = fn end }
     CreateThread = function() end
@@ -41,4 +43,14 @@ test("esx_ready_fires_once_after_migrations_items_and_jobs", function()
     w.ready()
     eq(w.fired, { "esx:ready" })
     eq(w.order, { "migrations", "items", "jobs", "esx:ready" })
+end)
+
+test("the_start_table_is_told_what_was_loaded", function()
+    local w = boot()
+    w.ready()
+    eq(w.loaded, { { 40, "items" }, { 3, "jobs" }, { 2, "weapons" } })
+    w = boot()
+    w.updates = 2
+    w.ready()
+    eq(w.loaded[1], { 2, "database updates" })
 end)

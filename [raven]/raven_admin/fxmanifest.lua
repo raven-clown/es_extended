@@ -5,7 +5,7 @@ lua54 "yes"
 name "raven_admin"
 author "raven-clown"
 description "Staff panel: roles by rank, bans with hardware IDs, player search, profiles, giving, self tools, weather and time"
-version "1.8.1"
+version "1.9.0"
 
 dependencies {
     "raven_core",
@@ -26,6 +26,7 @@ shared_scripts {
 }
 
 server_scripts {
+    "@raven_core/console.lua",
     "@oxmysql/lib/MySQL.lua",
     "config/config.database.lua",
     "config/functions/config.framework.server.lua",

@@ -5,7 +5,7 @@ lua54 "yes"
 name "raven_fashions"
 description "Attached fashion props worn through items, checked by the server"
 author "raven-clown"
-version "2.0.0"
+version "2.1.0"
 
 provide "r5x_fashions"
 
@@ -25,6 +25,7 @@ shared_scripts {
 }
 
 server_scripts {
+    "@raven_core/console.lua",
     "config/functions/config.framework.server.lua",
     "config/functions/config.functions.server.lua",
     "server/main.lua",

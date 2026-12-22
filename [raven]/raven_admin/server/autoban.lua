@@ -71,7 +71,7 @@ function AutoBan.request(src, reason, detail)
     CreateThread(function()
         local ok, err = pcall(write, src, license, text)
         if not ok then
-            print(("^1[raven_admin] auto ban of %s failed: %s^7"):format(src, tostring(err)))
+            Console.error("bans", "the ban of %s (id %s) could not be written, the player was only kicked: %s", GetPlayerName(src), src, tostring(err))
             kick(src)
         end
     end)

@@ -11,7 +11,7 @@ The optional raven resources live in [`[raven]`](%5Braven%5D). Put that folder n
 | [Readme and quick start](%5Bcore%5D/raven_core/README.md) | Features, requirements, quick start |
 | [Installation](%5Bcore%5D/raven_core/docs/installation.md) | Install, upgrade from ESX Legacy, migrations, convars |
 | [server.cfg.example](server.cfg.example) | Full server.cfg with every setting explained |
-| [Manuals](%5Bcore%5D/raven_core/docs) | Configuration, saving, API, anti-cheat, skins, status, weapon skins |
+| [Manuals](%5Bcore%5D/raven_core/docs) | Configuration, saving, API, anti-cheat, console output, skins, status, weapon skins |
 | [Benchmarks](%5Bcore%5D/raven_core/docs/benchmarks.md) | SQL and load test results at 2,048 and 10,000 simulated players |
 | [Changelog](%5Bcore%5D/raven_core/CHANGELOG.md) | Release history |
 | [Credits](%5Bcore%5D/raven_core/CREDITS.md) | Where every part came from, authors and licenses |

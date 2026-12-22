@@ -5,7 +5,7 @@ lua54 "yes"
 name "raven_weather"
 description "Weather, blackout and a day and night clock kept in GlobalState, with an automatic weather cycle"
 author "raven-clown"
-version "1.4.0"
+version "1.5.0"
 
 shared_scripts {
     "config/config.general.lua",
@@ -14,6 +14,7 @@ shared_scripts {
 }
 
 server_scripts {
+    "server/console.lua",
     "config/functions/config.functions.server.lua",
     "shared/domain/state.lua",
     "shared/domain/cycle.lua",

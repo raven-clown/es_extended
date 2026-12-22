@@ -327,7 +327,7 @@ local function checkNames()
     if known then
         for _, name in ipairs(catalog.names) do
             if not known[name] then
-                print(("^3[raven_fashions] item %s is not in the items table^7"):format(name))
+                Console.warning("config", "item %s is not in the items table", name)
             end
         end
     end
@@ -336,9 +336,11 @@ end
 AddEventHandler(Config.EventRoute.ready, checkNames)
 checkNames()
 
+Console.loaded(#catalog.names, "items to wear")
+
 CreateThread(function()
     for _, name in ipairs(catalog.skipped) do
-        print(("^3[raven_fashions] %s has no model and is skipped^7"):format(name))
+        Console.warning("config", "%s has no model and is left out", name)
     end
     local n = 0
     for _, id in ipairs(GetPlayers()) do

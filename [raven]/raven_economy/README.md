@@ -48,7 +48,7 @@ In the browser preview `?shop=corner` (or `harbor`, `fence`, `guide`) opens that
 
 ## Requirements
 
-- raven_core 3.1.0 or newer
+- raven_core 3.7.0 or newer
 - oxmysql
 - [raven_lib](../../[core]/raven_lib/README.md) 1.1.0 or newer (shop points)
 - raven_inventory (item pictures and the hands up and search lock)

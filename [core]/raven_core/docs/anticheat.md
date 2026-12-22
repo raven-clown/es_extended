@@ -15,7 +15,7 @@ Actions = {
 
 Keep `speed`, `fly` and `skin` on `log`. They rely on estimates (standing on a moving vehicle someone else drives, or two colluding witnesses).
 
-Flags go to the console, to the `AntiCheat` Discord log, and to the server event `esx:playerFlagged`:
+Flags go to the console (category `cheat`, see [Console output](console.md)), to the `AntiCheat` Discord log, and to the server event `esx:playerFlagged`:
 
 ```lua
 AddEventHandler("esx:playerFlagged", function(playerId, reason, detail, action)

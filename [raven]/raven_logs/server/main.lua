@@ -72,10 +72,10 @@ local function warnWebhooks()
     table.sort(silent)
     table.sort(broken)
     if #silent > 0 then
-        print(("^3[raven_logs] no webhook set, kept in SQL only: %s^7"):format(table.concat(silent, ", ")))
+        Console.warning("discord", "these have no webhook and are kept in the database only: %s", table.concat(silent, ", "))
     end
     if #broken > 0 then
-        print(("^1[raven_logs] the webhook is not an https link, logs wait in SQL until it is fixed: %s^7"):format(table.concat(broken, ", ")))
+        Console.error("discord", "the webhook of these is not an https link, their logs wait in the database until it is fixed: %s", table.concat(broken, ", "))
     end
 end
 

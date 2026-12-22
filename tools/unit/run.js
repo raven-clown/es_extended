@@ -80,6 +80,21 @@ function load_module(rel)
     if not fn then error(err, 2) end
     return fn()
 end
+
+--@ Stands in for console.lua of raven_core, which console_test.lua loads itself: "error save: could not save bread"
+local function say(category)
+    return function(part, text, ...)
+        print(("%s %s: %s"):format(category, tostring(part), select("#", ...) > 0 and text:format(...) or text))
+    end
+end
+
+Console = setmetatable({
+    loaded = function() end,
+    isSlow = function() return false end,
+    time = function(ms) return ("%d ms"):format(ms) end,
+    reply = function(text, ...) print(select("#", ...) > 0 and text:format(...) or text) end,
+    write = function(category, part, _, text) say(category)(part, text) end,
+}, { __index = function(_, category) return say(category) end })
 `;
 
 (async () => {

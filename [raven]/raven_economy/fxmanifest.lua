@@ -5,7 +5,7 @@ lua54 "yes"
 name "raven_economy"
 description "Shops, sell points, item exchanges and daily missions configured per shop point, checked by the server"
 author "raven-clown"
-version "1.5.0"
+version "1.6.0"
 
 dependencies {
     "raven_core",
@@ -36,6 +36,7 @@ client_scripts {
 }
 
 server_scripts {
+    "@raven_core/console.lua",
     "@oxmysql/lib/MySQL.lua",
     "config/config.database.lua",
     "config/functions/config.framework.server.lua",

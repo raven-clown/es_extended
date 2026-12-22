@@ -3,7 +3,7 @@ fx_version 'cerulean'
 game 'gta5'
 description 'raven_core, a framework core based on ESX Legacy'
 lua54 'yes'
-version '3.6.0'
+version '3.7.0'
 
 shared_scripts {
     'locale.lua',
@@ -28,11 +28,13 @@ shared_scripts {
 }
 
 server_scripts {
+    'console.lua',
     '@oxmysql/lib/MySQL.lua',
 
     'config/server/*.lua',
 
     'server/common.lua',
+    'server/modules/console.lua',
     'server/modules/ledger.lua',
     'server/modules/guard.lua',
     'server/modules/callback.lua',

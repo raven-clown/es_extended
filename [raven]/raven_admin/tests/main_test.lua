@@ -41,7 +41,7 @@ end
 local function scripts(block)
     local list = {}
     for path in __read("raven_admin/fxmanifest.lua"):match(block .. "%s*(%b{})"):gmatch('"([^"]+)"') do
-        if path ~= "@oxmysql/lib/MySQL.lua" then
+        if path ~= "@oxmysql/lib/MySQL.lua" and path ~= "@raven_core/console.lua" then
             list[#list + 1] = path:sub(1, 1) == "@" and path:sub(2) or "raven_admin/" .. path
         end
     end

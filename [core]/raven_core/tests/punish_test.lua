@@ -116,7 +116,11 @@ test("kick_and_ban_are_not_held_back_by_the_log_cooldown", function()
     Core.Flag(7, "secureEvent", "x:go payload", "ban")
     eq(#banned, 1)
     Core.Flag(7, "secureEvent", "x:go rate", "log")
-    eq(#printed, 2, "the second log line is held back")
+    eq(printed, {
+        "cheat guard: p7 (id 7) was caught, secureEvent: x:go rate",
+        "cheat guard: p7 (id 7) was caught, secureEvent: x:go payload",
+        "cheat action: p7 (id 7) was banned for secureEvent",
+    }, "the second log line is held back")
 end)
 
 test("switched_off_anticheat_only_logs", function()

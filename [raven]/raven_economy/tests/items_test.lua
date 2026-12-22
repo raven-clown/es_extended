@@ -66,9 +66,14 @@ end)
 
 test("the_core_item_refresh_drops_offers_for_removed_items", function()
     live = { fish = { name = "fish", label = "Fish", weight = 1, limit = -1 } }
-    print = function() end
-    local ok, err = pcall(handlers["esx:itemsRefreshed"])
+    local lines = {}
+    print = function(text) lines[#lines + 1] = text end
+    local ok, err = pcall(function()
+        handlers["esx:itemsRefreshed"]()
+        handlers["esx:itemsRefreshed"]()
+    end)
     print = printed
     eq(ok, true, tostring(err))
     eq(exported.getRemaining(1, "s", "bread"), nil)
+    eq(lines, { "warning config: shop s: 1 of 2 offers are left out, these items do not exist: bread" }, "told once")
 end)

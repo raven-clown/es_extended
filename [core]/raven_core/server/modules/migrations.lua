@@ -101,18 +101,21 @@ local function checkSchema()
     end
 
     if tonumber(result.owner_index) == 0 then
-        ESX.Trace('warning', "Table ^5owned_vehicles^7 has no index that starts with ^5owner^7, garage lookups read the whole table", true)
+        Console.warning("database", "table %s has no index that starts with %s, garage lookups read the whole table", "owned_vehicles", "owner")
     end
 
     if tonumber(result.strict_ssn) ~= 0 then
-        ESX.Trace('warning', "Column ^5users.ssn^7 is NOT NULL without a default, new players cannot be created until it allows NULL", true)
+        Console.warning("database", "column %s is NOT NULL without a default, new players cannot be created until it allows NULL", "users.ssn")
     end
 end
 
+---@return number updates applied now
 function Core.RunMigrations()
     if (Config.Database or {}).AutoMigrate == false then
-        return
+        return 0
     end
+
+    local count = 0
 
     local ok, err = pcall(function()
         MySQL.query.await(TABLE_QUERY)
@@ -131,13 +134,15 @@ function Core.RunMigrations()
             local migration = migrations[i]
 
             if not applied[migration.version] then
+                local startTime <const> = GetGameTimer()
                 local done, reason = apply(migration, isMariaDB)
 
                 if done then
                     MySQL.insert.await("INSERT IGNORE INTO `esx_migrations` (`version`, `name`) VALUES (?, ?)", { migration.version, migration.name })
-                    print(("[^2raven_core^7] database migration ^5%03d_%s^7 applied"):format(migration.version, migration.name))
+                    count += 1
+                    Console.start("database", "update %03d %s applied in %s", migration.version, migration.name, Console.time(GetGameTimer() - startTime, "start"))
                 else
-                    ESX.Trace('error', ("Database migration ^5%03d_%s^7 failed, it runs again on the next start: %s"):format(migration.version, migration.name, reason), true)
+                    Console.error("database", "update %03d %s failed, it runs again on the next start: %s", migration.version, migration.name, tostring(reason))
                 end
             end
         end
@@ -146,6 +151,8 @@ function Core.RunMigrations()
     end)
 
     if not ok then
-        ESX.Trace('error', ("Database migrations could not run: %s"):format(err), true)
+        Console.error("database", "the updates of the database could not run: %s", tostring(err))
     end
+
+    return count
 end

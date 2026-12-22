@@ -2,6 +2,12 @@
 
 All notable changes to raven_weather. Versions follow [semantic versioning](https://semver.org).
 
+## [1.5.0] - 2026-12-23
+
+### Changed
+- With raven_core 3.7.0 or newer, lines in the server console have a category and a part and are switched in [its `config/console.lua`](../../[core]/raven_core/docs/console.md). Without the core they are plain lines
+- What a player changed with a command is a staff line in the console, also while `raven_logs` runs. In a config you already changed, copy `Config.Log` from the new `config.functions.server.lua`
+
 ## [1.4.0] - 2026-12-22
 
 ### Added

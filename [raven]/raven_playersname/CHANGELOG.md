@@ -2,6 +2,12 @@
 
 All notable changes to raven_playersname. Versions follow [semantic versioning](https://semver.org).
 
+## [1.1.0] - 2026-12-23
+
+### Changed
+- The resource is in the start table of [the console of raven_core](../../[core]/raven_core/docs/console.md), and an error in a hook is printed there
+- Needs raven_core 3.7.0
+
 ## [1.0.0] - 2026-12-22
 
 First release.

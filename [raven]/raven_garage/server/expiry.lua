@@ -67,7 +67,7 @@ local function putBack(plate, left)
         end
     end
     if #lost > 0 then
-        print(("^1[raven_garage] could not put back trunk items of %s: %s^7"):format(plate, json.encode(lost)))
+        Console.error("expiry", "these things from the trunk of %s could not be put back: %s", plate, json.encode(lost))
         log("Expired trunk lost", ("%s: %s"):format(plate, json.encode(lost)))
     end
     return #lost
@@ -99,7 +99,7 @@ local function toVault(row)
         return ok and done == true
     end)
     if not okRoute then
-        print(("^1[raven_garage] routing trunk of %s failed: %s^7"):format(row.plate, tostring(left)))
+        Console.error("expiry", "moving the trunk of %s failed: %s", row.plate, tostring(left))
         left = contents
     end
     local lost = putBack(row.plate, left)
@@ -180,7 +180,7 @@ function Expiry.expire(plate)
     end)
     busy[plate] = nil
     if not ok then
-        print(("^1[raven_garage] expiry of %s failed: %s^7"):format(plate, tostring(err)))
+        Console.error("expiry", "%s expired but could not be taken away: %s", plate, tostring(err))
     end
 end
 

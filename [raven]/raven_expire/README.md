@@ -15,7 +15,7 @@ Items, weapons and vehicles that expire, for raven_core. It replaces the old ite
 
 ## Requirements
 
-- raven_core 3.1.0 or newer, for item rules, the `esx:ready` event and the item limit
+- raven_core 3.7.0 or newer, for item rules, the `esx:ready` event and the item limit
 - oxmysql
 - [raven_lib](../../[core]/raven_lib/README.md) 1.1.0 or newer
 - [raven_inventory](../raven_inventory/README.md) 1.3.0, [raven_vault](../raven_vault/README.md) 2.1.0, [raven_trunk](../raven_trunk/README.md) 1.2.0 and [raven_garage](../raven_garage/README.md) 2.2.0 for the parts that touch them

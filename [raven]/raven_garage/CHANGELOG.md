@@ -2,6 +2,13 @@
 
 All notable changes to raven_garage. Versions follow [semantic versioning](https://semver.org).
 
+## [3.2.0] - 2026-12-23
+
+### Changed
+- Lines in the server console have a category and a part and are switched in [`config/console.lua` of raven_core](../../[core]/raven_core/docs/console.md). The start table shows the number of garages, pounds and vehicles with a time
+- Errors name the plate, the player and what was being done
+- Needs raven_core 3.7.0
+
 ## [3.1.0] - 2026-12-22
 
 ### Changed

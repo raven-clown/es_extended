@@ -19,15 +19,20 @@ local function StartDBSync()
 end
 
 MySQL.ready(function()
-    Core.RunMigrations()
+    local updates = Core.RunMigrations()
 
-    ESX.RefreshItems()
+    if updates > 0 then
+        Console.loaded(updates, "database updates")
+    end
+
+    Console.loaded(ESX.RefreshItems(), "items")
     ESX.RefreshJobs()
+    Console.loaded(ESX.Table.SizeOf(ESX.Jobs), "jobs")
+    Console.loaded(#Config.Weapons, "weapons")
 
     Core.DatabaseConnected = true
     TriggerEvent("esx:ready")
 
-    ESX.Trace('info', ("^5raven_core %s^0 initialized!"):format(GetResourceMetadata(GetCurrentResourceName(), "version", 0)), true)
     StartDBSync()
 end)
 

@@ -76,10 +76,10 @@ The panel uses the same look as raven_inventory and raven_garage: glass panels, 
 
 ## Requirements
 
-- raven_core 3.1.0 or newer (staff vehicle plates come from its `generatePlate` export)
+- raven_core 3.7.0 or newer
 - [raven_lib](../../[core]/raven_lib/README.md) 1.1.0 or newer
 - oxmysql
-- raven_logs (optional): logs and screenshots. Without it the panel works and actions are printed to the console
+- raven_logs (optional): logs and screenshots. Without it the panel works and actions are only in the server console
 - [raven_notify](../raven_notify/README.md) (optional): announcements and the clock before a restart. Without it announcements show on the panel's own banner and there is no clock
 - raven_inventory (optional): item pictures. Without it items show a plain icon
 

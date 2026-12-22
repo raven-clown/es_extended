@@ -128,7 +128,7 @@ local function settle(part, ok)
 end
 
 local function failed(part, err)
-    print(("^1[raven_alljob] could not save %d rows, they are kept for the next save: %s^7"):format(#part, tostring(err)))
+    Console.error("save", "could not save %d levels, they are kept for the next save: %s", #part, tostring(err))
 end
 
 local function write(part)

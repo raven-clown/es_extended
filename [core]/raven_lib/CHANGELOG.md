@@ -2,6 +2,14 @@
 
 All notable changes to raven_lib. Versions follow [semantic versioning](https://semver.org).
 
+## [1.3.0] - 2026-12-23
+
+### Changed
+- Storage and hooks print through [the console of raven_core](../raven_core/docs/console.md) in a resource that loads it, and as before in one that does not
+
+### Fixed
+- A failed save, delete or table of a storage is printed with the reason. Before, it was tried again without a word
+
 ## [1.2.0] - 2026-12-22
 
 ### Changed

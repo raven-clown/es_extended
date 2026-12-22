@@ -47,7 +47,7 @@ end
 --@ The console reads the text, a player gets its number
 local function tell(playerId, key, kind, ...)
     if playerId == 0 then
-        print(("[raven_playersname] %s"):format((texts.read(texts.pack(key, kind, ...)))))
+        Console.reply((texts.read(texts.pack(key, kind, ...))))
         return
     end
     TriggerClientEvent("raven_playersname:notice", playerId, texts.pack(key, kind, ...))

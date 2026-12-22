@@ -88,7 +88,7 @@ function Discord.push(url, entry)
         else
             h.lost = (h.lost or 0) + 1
             if h.lost % 100 == 1 then
-                print(("^3[raven_logs] the Discord queue is full, %d video links were not sent, the clips are still on the log page^7"):format(h.lost))
+                Console.warning("discord", "the queue is full, %d video links were not sent, the clips are still on the log page", h.lost)
             end
         end
         return
@@ -140,7 +140,7 @@ local function pause(h, now, why)
     h.queue, h.head, h.tail = {}, 1, 0
     h.isolate, h.refused = nil, 0
     h.deadUntil = now + (cfg().DeadRetry or 900000)
-    print(("^1[raven_logs] %s. Its logs wait in SQL and it is tried again in %d minutes^7"):format(why, (cfg().DeadRetry or 900000) // 60000))
+    Console.error("discord", "%s. Its logs wait in the database and it is tried again in %d minutes", why, (cfg().DeadRetry or 900000) // 60000)
 end
 
 local function onResponse(h, count, status, body, headers, errorData)
@@ -200,7 +200,7 @@ local function onResponse(h, count, status, body, headers, errorData)
             end
         end
         local entry = h.queue[h.head]
-        print(("^1[raven_logs] Discord refused log #%s: %s^7"):format(tostring(entry.id), LogText.cut(reason, 200)))
+        Console.error("discord", "Discord refused log %s: %s", tostring(entry.id), LogText.cut(reason, 200))
         finish(h, 1, 3)
         h.nextAt = now + 500
         return
@@ -321,7 +321,7 @@ local function readPending(h)
         refills = refills - 1
         h.busy = false
         if not ok then
-            print(("^1[raven_logs] could not read pending logs: %s^7"):format(tostring(err)))
+            Console.error("discord", "could not read the logs that wait: %s", tostring(err))
             h.nextAt = GetGameTimer() + 10000
         end
     end)

@@ -18,7 +18,7 @@ RegisterNetEvent("nc_discordlogs:log", function(options)
     elseif blocked then
         local name = LogForward.unlisted(src, blocked)
         if name then
-            print(("^3[nc_discordlogs] ignored a log from a player's game named '%s'. Add it to ClientLogs in compat.lua to accept it^7"):format(name))
+            Console.warning("players", "%s (id %s) sent a log named %s from their game, it was ignored. Add it to ClientLogs in compat.lua to accept it", GetPlayerName(src), src, name)
         end
     end
 end)

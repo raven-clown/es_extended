@@ -27,8 +27,7 @@ function Callbacks:Execute(cb, ...)
     local success, errorString = pcall(cb, ...)
 
     if not success then
-        ESX.Trace('error', ("Failed to execute Callback with RequestId: ^5%s^7"):format(self.currentId), true)
-        ESX.Trace('warn', ("Callback Error Detail: ^7%s"):format(tostring(errorString)))
+        Console.error("callbacks", "callback %s failed: %s", tostring(self.currentName or self.currentId), tostring(errorString))
     end
 
     self.currentId = nil
@@ -51,6 +50,7 @@ end
 
 function Callbacks:ServerRecieve(player, event, requestId, invoker, ...)
     self.currentId = requestId
+    self.currentName = event
 
     if not self.storage[event] then
         local name = tostring(event):sub(1, 64)
@@ -58,7 +58,7 @@ function Callbacks:ServerRecieve(player, event, requestId, invoker, ...)
         if not self.missing[name] and self.missingCount < 64 then
             self.missing[name] = true
             self.missingCount += 1
-            ESX.Trace('error', ("Server Callback ^5%s^1 was called by ^5%s^1 (player %s) but does not exist."):format(name, tostring(invoker):sub(1, 64), tostring(player)), true)
+            Console.warning("callbacks", "%s asked for %s, which no resource registered (player %s)", tostring(invoker):sub(1, 64), name, tostring(player))
         end
 
         return

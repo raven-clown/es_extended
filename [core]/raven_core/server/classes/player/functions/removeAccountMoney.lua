@@ -3,7 +3,7 @@ return function(self, accountName, money, reason)
     local amount = Core.ToMoney(money, false, true)
 
     if not amount then
-        return ESX.Trace('error', ("Invalid Input! Tried To Remove Invalid Number -> ^5%s^1 From Account ^5%s^1 For Player ^5%s^1"):format(money, accountName, self.playerId), true)
+        return ESX.Trace('error', ("Invalid Input! Tried To Remove Invalid Number -> ^5%s^1 From Account ^5%s^1 For Player ^5%s^1"):format(money, accountName, self.playerId), true, "money")
     end
 
     if amount > 0 then
@@ -13,11 +13,11 @@ return function(self, accountName, money, reason)
             
             local currentMoney = self.accounts[account.index].money
             if currentMoney - amount > currentMoney or not Core.ToBalance(currentMoney - amount) then
-                return ESX.Trace('error', ("Underflow Detected! Tried To Underflow Account ^5%s^1 For Player ^5%s^1!"):format(accountName, self.playerId), true)
+                return ESX.Trace('error', ("Underflow Detected! Tried To Underflow Account ^5%s^1 For Player ^5%s^1!"):format(accountName, self.playerId), true, "money")
             end
 
             if currentMoney - amount < 0 and not Core.AccountAllowsNegative(account.name) then
-                ESX.Trace('error', ("Account ^5%s^1 Of Player ^5%s^1 Cannot Go Below Zero, Removal Of ^5%s^1 Refused"):format(accountName, self.playerId, amount), true)
+                ESX.Trace('error', ("Account ^5%s^1 Of Player ^5%s^1 Cannot Go Below Zero, Removal Of ^5%s^1 Refused"):format(accountName, self.playerId, amount), true, "money")
                 return false
             end
 
@@ -31,9 +31,9 @@ return function(self, accountName, money, reason)
 
             return true
         else
-            ESX.Trace('error', ("Account Not Found! Tried To Remove Money From Invalid Account ^5%s^1 For Player ^5%s^1!"):format(accountName, self.playerId), true)
+            ESX.Trace('error', ("Account Not Found! Tried To Remove Money From Invalid Account ^5%s^1 For Player ^5%s^1!"):format(accountName, self.playerId), true, "money")
         end
     else
-        ESX.Trace('error', ("Invalid Amount! Money Must Be Greater Than 0. Received: ^5%s^1 For Account ^5%s^1 (Player: ^5%s^1)"):format(amount, accountName, self.playerId), true)
+        ESX.Trace('error', ("Invalid Amount! Money Must Be Greater Than 0. Received: ^5%s^1 For Account ^5%s^1 (Player: ^5%s^1)"):format(amount, accountName, self.playerId), true, "money")
     end
 end

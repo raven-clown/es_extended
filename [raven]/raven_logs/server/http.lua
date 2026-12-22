@@ -22,7 +22,7 @@ local SECURITY <const> = {
 }
 
 if not enabled then
-    print("^3[raven_logs] the log page is closed: set raven_logs_token in server.cfg (24 characters or more)^7")
+    Console.warning("page", "the log page is closed, set raven_logs_token in server.cfg (24 characters or more)")
 end
 
 local function headers(extra)
@@ -219,7 +219,7 @@ SetHttpHandler(function(req, res)
         CreateThread(function()
             local ok, rows = pcall(Store.search, f)
             if not ok then
-                print(("^1[raven_logs] search failed: %s^7"):format(tostring(rows)))
+                Console.error("page", "a search failed: %s", tostring(rows))
                 return reply(res, 500, json.encode({ error = "search_failed" }))
             end
             local out = {}
@@ -236,7 +236,7 @@ SetHttpHandler(function(req, res)
         CreateThread(function()
             local ok, rows = pcall(Items.search, f)
             if not ok then
-                print(("^1[raven_logs] item search failed: %s^7"):format(tostring(rows)))
+                Console.error("page", "an item search failed: %s", tostring(rows))
                 return reply(res, 500, json.encode({ error = "search_failed" }))
             end
             for i = 1, #rows do
@@ -274,7 +274,7 @@ SetHttpHandler(function(req, res)
                 return out and json.encode(carApi(out)) or nil
             end)
             if not ok then
-                print(("^1[raven_logs] vehicle lookup failed: %s^7"):format(tostring(body)))
+                Console.error("page", "looking up a vehicle failed: %s", tostring(body))
                 return reply(res, 500, json.encode({ error = "failed" }))
             end
             if not body then
@@ -290,7 +290,7 @@ SetHttpHandler(function(req, res)
         CreateThread(function()
             local ok, rows = pcall(Items.rows, f.ids)
             if not ok then
-                print(("^1[raven_logs] row lookup failed: %s^7"):format(tostring(rows)))
+                Console.error("page", "looking up a record failed: %s", tostring(rows))
                 return reply(res, 500, json.encode({ error = "failed" }))
             end
             for i = 1, #rows do
@@ -306,7 +306,7 @@ SetHttpHandler(function(req, res)
         CreateThread(function()
             local ok, t = pcall(Items.trace, f.id, f.dir)
             if not ok then
-                print(("^1[raven_logs] trace failed: %s^7"):format(tostring(t)))
+                Console.error("page", "following an item failed: %s", tostring(t))
                 return reply(res, 500, json.encode({ error = "trace_failed" }))
             end
             if not t then

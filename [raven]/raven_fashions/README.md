@@ -23,7 +23,7 @@ Props worn on the body (rings, wings, bags, badges) for raven_core. It replaces 
 
 ## Requirements
 
-- raven_core 3.0.0 or newer, for item use, metadata, the anti-cheat flag and the `esx:ready` event
+- raven_core 3.7.0 or newer, for item use, metadata, the anti-cheat flag and the `esx:ready` event
 - [raven_lib](../../[core]/raven_lib/README.md) 1.1.0 or newer
 - raven_logs (optional) to keep the flags
 

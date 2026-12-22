@@ -164,16 +164,25 @@ function Core.SavePlayer(xPlayer, cb, force)
     saving[xPlayer] = {}
 
     CreateThread(function()
+        local startTime <const> = GetGameTimer()
         local ok, affectedRows = pcall(MySQL.prepare.await, SAVE_QUERY, parameters)
         local success = ok and type(affectedRows) == "number"
+        local took <const> = GetGameTimer() - startTime
 
         if success then
             lastSaved[xPlayer] = fingerprint
+
+            if Console.isSlow(took, "save") then
+                Console.warning("save", "saving %s (id %s) took %s, the database is slow", xPlayer.name, xPlayer.source, Console.time(took, "save"))
+            else
+                Console.info("save", "%s (id %s) saved in %s", xPlayer.name, xPlayer.source, Console.time(took, "save"))
+            end
+
             if firePlayerSaved then
                 TriggerEvent("esx:playerSaved", xPlayer.playerId, xPlayer)
             end
         else
-            ESX.Trace("error", ("Failed to save player \"^5%s^7\""):format(xPlayer.identifier), true)
+            Console.error("save", "could not save %s (id %s, %s), it is tried again: %s", xPlayer.name, xPlayer.source, xPlayer.identifier, ok and "the database gave no answer" or tostring(affectedRows))
 
             if isCurrent(xPlayer) then
                 Core.MarkPlayerDirty(xPlayer.source)
@@ -214,11 +223,11 @@ function Core.SavePlayers(cb, force)
 
     local startTime <const> = GetGameTimer()
     local pending = total
-    local allSucceeded = true
+    local failed = 0
 
     local function onSaved(success)
         if not success then
-            allSucceeded = false
+            failed += 1
         end
 
         pending -= 1
@@ -227,10 +236,17 @@ function Core.SavePlayers(cb, force)
         end
 
         savingAll = false
-        ESX.Trace('info', ("Saved ^5%s^7 %s over ^5%s^7 ms"):format(total, total > 1 and "players" or "player", GetGameTimer() - startTime), true)
+
+        local took <const> = Console.time(GetGameTimer() - startTime, "saveall")
+
+        if failed > 0 then
+            Console.error("saveall", "%d of %d players could not be saved, the rest took %s", failed, total, took)
+        else
+            Console.save("saveall", "%d %s saved in %s", total, total > 1 and "players" or "player", took)
+        end
 
         if cb then
-            cb(allSucceeded)
+            cb(failed == 0)
         end
     end
 
@@ -240,7 +256,7 @@ function Core.SavePlayers(cb, force)
         for i = first, last do
             local ok, err = pcall(Core.SavePlayer, players[i], onSaved, force)
             if not ok then
-                ESX.Trace('error', ("Save failed for ^5%s^7: %s"):format(players[i].identifier, err), true)
+                Console.error("save", "could not save %s: %s", players[i].identifier, tostring(err))
                 onSaved(false)
             end
         end

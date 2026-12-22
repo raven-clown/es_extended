@@ -48,7 +48,7 @@ local function open()
     local file = io.open(path(last), "a")
     if not file then
         enabled = false
-        print("^1[raven_logs] cannot write the journal folder, crash protection is off^7")
+        Console.error("journal", "the journal folder cannot be written, logs are lost if the server crashes")
         return nil
     end
     writeIndex()
@@ -339,7 +339,7 @@ function Journal.recover()
     for n = first, enabled and bootLast or first - 1 do
         local ok, count = replayFile(path(n))
         if not ok then
-            print(("^1[raven_logs] could not replay the journal, it is kept for the next start: %s^7"):format(tostring(count)))
+            Console.error("journal", "the journal could not be read back, it is kept for the next start: %s", tostring(count))
             return total
         end
         total = total + count
@@ -353,7 +353,7 @@ function Journal.recover()
         writeIndex()
     end
     if total > 0 then
-        print(("^3[raven_logs] %d logs written before the last stop or crash were saved to SQL^7"):format(total))
+        Console.start("journal", "%d logs from before the last stop or crash were saved to the database", total)
     end
     return total
 end

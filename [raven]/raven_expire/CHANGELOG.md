@@ -2,6 +2,15 @@
 
 All notable changes to raven_expire. Versions follow [semantic versioning](https://semver.org).
 
+## [2.1.0] - 2026-12-23
+
+### Changed
+- Lines in the server console have a category and a part and are switched in [`config/console.lua` of raven_core](../../[core]/raven_core/docs/console.md). The start table shows the number of items and weapons that expire
+- Needs raven_core 3.7.0
+
+### Fixed
+- A weapon the core does not know was printed twice at start. In a config you already changed, copy `Config.FrameworkWeaponExists` from the new `config.framework.server.lua`
+
 ## [2.0.0] - 2026-12-22
 
 ### Changed

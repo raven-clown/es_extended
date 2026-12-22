@@ -12,13 +12,15 @@ end
 
 function Staff.load()
     local list = AdminStore.query("SELECT `license`, `role`, `name`, `added_at` FROM `raven_admin_staff`") or {}
-    local fresh = {}
+    local fresh, count = {}, 0
     for _, r in ipairs(list) do
         if Staff.roles[r.role] then
             fresh[r.license] = { role = r.role, name = r.name, added = r.added_at }
+            count = count + 1
         end
     end
     rows = fresh
+    Console.loaded(count, "staff members")
 end
 
 local function aceOwner(list)

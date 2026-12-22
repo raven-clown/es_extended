@@ -82,7 +82,7 @@ function Trunk.setup(job)
         if setup then
             for key in pairs(setup.rules) do
                 if type(Config.VehicleRules[key]) ~= "function" then
-                    print(("^3[raven_alljob] job %s: there is no vehicle rule called %s in config.vehicles.server.lua^7"):format(job.id, tostring(key)))
+                    Console.warning("config", "job %s: there is no vehicle rule called %s in config.vehicles.server.lua", job.id, tostring(key))
                 end
             end
         end

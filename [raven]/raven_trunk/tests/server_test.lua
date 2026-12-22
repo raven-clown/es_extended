@@ -122,7 +122,7 @@ local function load()
     local manifest = __read("raven_trunk/fxmanifest.lua")
     for _, block in ipairs({ "shared_scripts", "server_scripts" }) do
         for _, path in ipairs(scripts(manifest, block)) do
-            if path ~= "@oxmysql/lib/MySQL.lua" then
+            if path ~= "@oxmysql/lib/MySQL.lua" and path ~= "@raven_core/console.lua" then
                 load_module(path:sub(1, 1) == "@" and path:sub(2) or "raven_trunk/" .. path)
             end
         end

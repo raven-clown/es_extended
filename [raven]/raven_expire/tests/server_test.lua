@@ -25,7 +25,7 @@ local function setup(before)
 
     local ESX = {
         GetItems = function() return w.items end,
-        GetWeapon = function(name) return w.weapons[name] and {} or nil end,
+        GetWeaponFromHash = function(name) return w.weapons[name] and {} or nil end,
         GetExtendedPlayers = function() return {} end,
     }
     local core = {
@@ -58,7 +58,7 @@ local function setup(before)
     function w.missing()
         local out = {}
         for _, line in ipairs(w.printed) do
-            local name = line:match("item (%S+) is not in the items table") or line:match("weapon (%S+) is not in Config.Weapons")
+            local name = line:match("item (%S+) is not in the items table") or line:match("weapon (%S+) is not in config/weapons.lua")
             if name then
                 out[#out + 1] = name
             end

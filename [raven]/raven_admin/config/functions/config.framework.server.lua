@@ -270,17 +270,16 @@ function Config.FrameworkNotify(playerId, key, kind, ...)
 end
 
 --@ Every staff action. entry = { event, title, message, actor, target, fields, shot }, by is the name of the staff member.
---@ Goes to raven_logs when it runs and to the server console otherwise
+--@ Goes to raven_logs when it runs, and to the server console (config/console.lua of raven_core, category staff)
 function Config.FrameworkLog(entry, by)
     if Config.Logs and Config.Logs[entry.title] == false then
         return
     end
+    Console.staff("actions", "%s, %s: %s", by or "the server", entry.title, entry.message or "")
     if GetResourceState("raven_logs") == "started" then
         entry.category = Config.LogCategory
         pcall(function()
             exports.raven_logs:log(entry)
         end)
-        return
     end
-    print(("[raven_admin] %s %s: %s"):format(by or "?", entry.title, entry.message or ""))
 end

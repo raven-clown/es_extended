@@ -7,6 +7,8 @@ Config = {
     EventRoute = { playerLoaded = "loaded", playerDropped = "dropped" },
     Hooks = { GeneratePlate = function() return "GEN 001" end },
     Impound = { reason = "police" },
+    Garages = {},
+    Pounds = {},
 }
 function GetGameTimer() return 1000 end
 function GetInvokingResource() return invoked end

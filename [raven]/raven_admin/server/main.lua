@@ -58,7 +58,7 @@ Config.FrameworkAnswer("raven_admin:call", function(src, cb, name, payload)
     end
     local ok, result = pcall(action.run, ctx, data)
     if not ok then
-        print(("^1[raven_admin] %s failed: %s^7"):format(name, tostring(result)))
+        Console.error("actions", "%s of %s (id %s) failed: %s", name, ctx.name, src, tostring(result))
         return cb(fail("failed"))
     end
     cb(result)
@@ -69,7 +69,7 @@ end)
 
 CreateThread(function()
     if not Store.init() then
-        print("^1[raven_admin] some tables could not be created, see the errors above^7")
+        Console.error("database", "some tables could not be created, see the lines above")
     end
     Staff.load()
     AdminDuty.boot()

@@ -5,12 +5,17 @@ Expire = {}
 local players = {}
 local items, weapons = {}, {}
 
+local itemCount, weaponCount = 0, 0
 for name, cfg in pairs(Config.Items) do
     items[name] = { mode = cfg.mode == "stack" and "stack" or "pass", vault = cfg.vault == true }
+    itemCount = itemCount + 1
 end
 for name in pairs(Config.Weapons) do
     weapons[string.upper(name)] = true
+    weaponCount = weaponCount + 1
 end
+Console.loaded(itemCount, "items that expire")
+Console.loaded(weaponCount, "weapons that expire")
 
 Expire.items, Expire.weapons = items, weapons
 
@@ -31,12 +36,12 @@ local function checkNames()
     end
     for name in pairs(items) do
         if not known[name] then
-            print(("^3[raven_expire] item %s is not in the items table^7"):format(name))
+            Console.warning("config", "item %s is not in the items table", name)
         end
     end
     for name in pairs(weapons) do
         if not Config.FrameworkWeaponExists(name) then
-            print(("^3[raven_expire] weapon %s is not in Config.Weapons of raven_core^7"):format(name))
+            Console.warning("config", "weapon %s is not in config/weapons.lua of raven_core", name)
         end
     end
 end
@@ -47,7 +52,7 @@ local function unknownCount(name)
     local t = GetGameTimer()
     if t > warned then
         warned = t + 300000
-        print(("^3[raven_expire] vault count for %s is unknown (raven_vault stopped or a read failed), expiry waits until it is back^7"):format(name))
+        Console.warning("vault", "how many %s are in vaults is unknown (raven_vault is stopped or a read failed), nothing expires until it is back", name)
     end
 end
 
@@ -239,7 +244,7 @@ function Expire.sweep(playerId, force)
     end)
     unlock(p)
     if not ok then
-        print(("^1[raven_expire] sweep failed for %d: %s^7"):format(playerId, tostring(err)))
+        Console.error("sweep", "looking for expired things of %s (id %d) failed: %s", GetPlayerName(playerId), playerId, tostring(err))
     end
     if changed then
         send(playerId, p)
@@ -312,7 +317,7 @@ function Expire.giveItem(playerId, name, count, time, force)
     end)
     unlock(p)
     if not ok then
-        print(("^1[raven_expire] give %s failed: %s^7"):format(name, tostring(result)))
+        Console.error("give", "giving %s to id %s failed: %s", name, playerId, tostring(result))
         return false
     end
     if result then
@@ -349,7 +354,7 @@ function Expire.giveWeapon(playerId, name, ammo, time)
     end)
     unlock(p)
     if not ok then
-        print(("^1[raven_expire] give %s failed: %s^7"):format(name, tostring(result)))
+        Console.error("give", "giving %s to id %s failed: %s", name, playerId, tostring(result))
         return false
     end
     send(playerId, p)

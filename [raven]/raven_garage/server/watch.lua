@@ -193,7 +193,7 @@ CreateThread(function()
         if cfg().Enabled then
             local ok, err = pcall(Watch.sweep)
             if not ok then
-                print(("^1[raven_garage] drive check failed: %s^7"):format(tostring(err)))
+                Console.error("watch", "the check of driven vehicles failed: %s", tostring(err))
             end
             sweeps = sweeps + 1
             if sweeps % 30 == 0 then

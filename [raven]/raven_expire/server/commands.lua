@@ -5,7 +5,7 @@ local function reply(admin, key, ...)
     if admin then
         Expire.notify(admin.source, key, "info", ...)
     else
-        print(L[key] and L[key]:format(...) or key)
+        Console.reply(L[key] or key, ...)
     end
 end
 

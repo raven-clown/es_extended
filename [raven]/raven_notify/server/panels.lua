@@ -102,7 +102,7 @@ if set.command then
     RegisterCommand(set.command, function(source, args)
         local text = table.concat(args, " ")
         if source == 0 then
-            print(("[raven_notify] %s"):format(Config.Texts[try(0, 1, text)]))
+            Console.reply(Config.Texts[try(0, 1, text)])
             return
         end
         local list = sendersOf(source)

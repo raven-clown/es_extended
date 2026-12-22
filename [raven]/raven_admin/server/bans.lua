@@ -176,13 +176,13 @@ AddEventHandler("playerConnecting", function(_, _, deferrals)
         waited = waited + 250
     end
     if not AdminStore.ready then
-        print("^3[raven_admin] database not ready, a player joined and will be ban checked once it is^7")
+        Console.warning("bans", "the database is not ready, %s came in and is checked for a ban once it is", GetPlayerName(src))
         Bans.remember(src)
         return deferrals.done()
     end
     local ok, ban = pcall(Bans.check, src)
     if not ok then
-        print(("^1[raven_admin] ban check failed for %s, checking again after join: %s^7"):format(tostring(GetPlayerName(src) or src), tostring(ban)))
+        Console.error("bans", "the ban check of %s failed, it is done again after they joined: %s", GetPlayerName(src) or src, tostring(ban))
         Bans.remember(src)
         return deferrals.done()
     end

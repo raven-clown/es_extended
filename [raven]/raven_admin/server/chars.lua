@@ -83,7 +83,7 @@ function Chars.offline(identifier, fn)
     local done, a, b = pcall(fn, renew)
     Config.FrameworkRelease(identifier, token)
     if not done then
-        print(("^1[raven_admin] offline edit of %s failed: %s^7"):format(identifier, tostring(a)))
+        Console.error("actions", "editing %s, who is offline, failed: %s", identifier, tostring(a))
         return nil, "failed"
     end
     return a, b
