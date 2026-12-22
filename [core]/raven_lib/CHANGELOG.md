@@ -2,6 +2,21 @@
 
 All notable changes to raven_lib. Versions follow [semantic versioning](https://semver.org).
 
+## [1.1.0] - 2026-12-22
+
+### Added
+- Points: `RavenPoints.entered(p)` and `RavenPoints.exited(p)` run when the player steps into and out of a point, and a point can have its own `onExit` next to `onEnter`. The text is hidden before `exited` runs, so it can show another one
+- Points: `showText` and `hideText` also get the point
+- `shared/domain/notice.lua`: a message from the server travels as one number and the client looks the text up in the same locale file
+- `shared/domain/row.lua`: a table from the server travels without its field names
+- `shared/domain/hooks.lua`: runs the functions in `Config.Hooks`. A mistake in one is printed with its name, and a `Will` or `Can` hook that fails stops the action
+- Points: a point can have a `ped` with an animation or scenario and a `title`, a text floating over it
+- Points: `RavenPoints.spawned(kind, entity, p)` and `removed` run for every prop and ped, and `RavenPoints.whileDead` lets a dead player use the points
+
+### Changed
+- Points: `adapters/points.lua` no longer needs the core. It uses the FiveM key mapping and the esx_textui exports directly
+- Points: an error in a replaced text function is printed and no longer stops the points
+
 ## [1.0.1] - 2026-12-20
 
 ### Changed
