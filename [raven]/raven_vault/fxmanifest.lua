@@ -5,7 +5,7 @@ lua54 "yes"
 name "raven_vault"
 description "Personal and shared vaults for raven_core, shown in raven_inventory"
 author "raven-clown"
-version "2.6.0"
+version "2.7.0"
 
 dependencies {
     "raven_core",
@@ -15,6 +15,8 @@ dependencies {
 }
 
 shared_scripts {
+    "@raven_lib/shared/domain/notice.lua",
+    "@raven_lib/shared/domain/hooks.lua",
     "config/config.general.lua",
     "config/config.vaults.lua",
     "config/config.locale.lua",
@@ -23,6 +25,7 @@ shared_scripts {
 }
 
 client_scripts {
+    "@raven_lib/shared/domain/storage.lua",
     "@raven_lib/shared/domain/points.lua",
     "@raven_lib/adapters/points.lua",
     "@raven_lib/points.lua",
@@ -34,6 +37,7 @@ client_scripts {
 
 server_scripts {
     "@oxmysql/lib/MySQL.lua",
+    "config/config.database.lua",
     "@raven_lib/shared/domain/storage.lua",
     "@raven_lib/adapters/storage.lua",
     "@raven_lib/storage.lua",

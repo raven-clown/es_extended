@@ -1,10 +1,83 @@
 Config.Hooks = Config.Hooks or {}
 
---@ Return false to stop the player opening a vault (for example while farming or in an event)
+--@ Every message raven_vault shows. kind is "success", "error" or "info", code is the key of the text in config.locale.lua
+--@ (nil for a text of your own), so one message can be handled on its own: if code == "no_money" then ... end
+--@ Example with another notification script: exports.my_notify:Show(text, kind)
+Config.Hooks.Notify = function(text, kind, code)
+    local list = Config.Notify or {}
+    local look = code and list[code]
+    if look == nil then
+        look = list.default or {}
+    end
+    if look == false then
+        return
+    end
+    TriggerEvent(Config.EventRoute.notify, text, kind, look.duration, look.title)
+end
+
+--@ The text shown while the player stands at a point, and taking it away again
+--@ point = { key = the name in Config.Vaults, index = its place in locations, coords = vector3 }
+Config.Hooks.ShowText = function(text, point)
+    if GetResourceState("esx_textui") == "started" then
+        exports.esx_textui:TextUI(text)
+    end
+end
+
+Config.Hooks.HideText = function(point)
+    if GetResourceState("esx_textui") == "started" then
+        exports.esx_textui:HideUI()
+    end
+end
+
+--@ Run when the player steps into and out of a point. ExitedPoint runs after the text is hidden, so it can show another one
+Config.Hooks.EnteredPoint = function(point)
+end
+
+Config.Hooks.ExitedPoint = function(point)
+end
+
+--@ Will and Can hooks run before something happens. Return false to stop it, and a text or a key of config.locale.lua
+--@ to say why: return false, "no_access". The hooks without Will run after it happened. The server has the same hooks in
+--@ config.functions.server.lua, put rules that must hold there
+
+--@ vaultKey is the name in Config.Vaults, storageId the id of what is stored
 Config.Hooks.CanOpen = function(vaultKey)
     return true
 end
 
---@ Replace these to use your own text UI. They default to ESX.TextUI / ESX.HideUI
-Config.Hooks.ShowText = nil
-Config.Hooks.HideText = nil
+Config.Hooks.Opened = function(storageId, vaultKey)
+end
+
+Config.Hooks.Closed = function(storageId, vaultKey)
+end
+
+--@ act is "put" or "take", kind is "items", "accounts" or "weapon"
+Config.Hooks.WillMove = function(act, kind, name, amount, vaultKey)
+    return true
+end
+
+--@ The progress bar of a vault with openTime. Return true when it ran to the end, false when the player stopped it
+Config.Hooks.Progress = function(label, duration)
+    if GetResourceState("esx_progressbar") ~= "started" then
+        Wait(duration)
+        return true
+    end
+    local done = promise.new()
+    local shown = exports.esx_progressbar:Progressbar(label, duration, {
+        FreezePlayer = true,
+        onFinish = function()
+            done:resolve(true)
+        end,
+        onCancel = function()
+            done:resolve(false)
+        end,
+    })
+    return shown ~= false and Citizen.Await(done)
+end
+
+--@ Runs after a prop or ped of a point is placed and before it is removed. kind is "object" or "ped"
+Config.Hooks.PropSpawned = function(kind, entity, point)
+end
+
+Config.Hooks.PropRemoved = function(kind, entity, point)
+end

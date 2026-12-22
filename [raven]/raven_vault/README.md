@@ -17,7 +17,7 @@ Personal and shared vaults for raven_core. The vault opens inside [raven_invento
 ## Requirements
 
 - This core (`raven_core` 3.1.0 or newer)
-- [raven_lib](../../[core]/raven_lib/README.md) 1.0.0 or newer (the storage and points libraries)
+- [raven_lib](../../[core]/raven_lib/README.md) 1.1.0 or newer (the storage and points libraries)
 - [raven_inventory](../raven_inventory/README.md) 1.11.0 or newer
 - oxmysql
 
@@ -42,15 +42,16 @@ The `raven_vault` table is created on start. `sql/raven_vault.sql` has the same 
 
 | File | What it sets |
 | --- | --- |
-| `config.general.lua` | Key, capacity mode, save interval, admin command, log name |
-| `config.vaults.lua` | Every vault: who can open it, rules, capacity, locations, marker, blip, prop |
+| `config.general.lua` | Key, capacity mode, save interval, admin command and group, messages (`Notify`), logs (`LogName`, `Logs`) |
+| `config.vaults.lua` | Every vault: who can open it, cost, opening time, rules, capacity, locations, marker, title, blip, prop, ped |
 | `config.locale.lua` | Every text shown in the game |
+| `config.database.lua` | Every query of this resource |
 | `config.events.lua` | Event names of the framework |
 | `functions/config.framework.server.lua` | How the player is read from the framework, notifications and the admin command |
 | `functions/config.framework.client.lua` | The character's job, loaded state and notifications |
 | `functions/config.inventory.client.lua` | The inventory screen a vault opens in |
-| `functions/config.functions.client.lua` | Hooks: can a vault open, your own text UI |
-| `functions/config.functions.server.lua` | Hooks: last check before opening, every move |
+| `functions/config.functions.client.lua` | Hooks: messages, text UI, progress bar, stepping into and out of a point, can a vault open, opened, closed, before a move |
+| `functions/config.functions.server.lua` | Hooks: last check before opening, opened, closed, before and after every move |
 
 A vault entry:
 
@@ -75,6 +76,31 @@ police = {
     object = { model = `prop_ld_int_safe_01`, ground = true },
 }
 ```
+
+## Your own notifications and text UI
+
+Every message goes through `Config.Hooks.Notify`, and the text at a point through `ShowText` and `HideText`, in `config/functions/config.functions.client.lua`. Put your own script there, nothing else has to change:
+
+```lua
+Config.Hooks.Notify = function(text, kind, code)
+    exports.my_notify:Show(text, kind)
+end
+
+Config.Hooks.ShowText = function(text, point)
+    exports.my_textui:Show(text)
+end
+
+Config.Hooks.HideText = function(point)
+    exports.my_textui:Hide()
+end
+
+-- runs after the text at the point is hidden
+Config.Hooks.ExitedPoint = function(point)
+    exports.my_textui:Show("See you again")
+end
+```
+
+`code` is the key of the text in `config.locale.lua`. `Config.Notify` sets how long a message shows, or hides one. The server sends only the number of a text, the client reads it from its own `config.locale.lua`.
 
 ## Another framework or inventory
 

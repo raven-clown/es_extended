@@ -2,6 +2,22 @@
 
 All notable changes to raven_vault. Versions follow [semantic versioning](https://semver.org).
 
+## [2.7.0] - 2026-12-22
+
+### Added
+- `config.database.lua`: the table and every query of the vaults
+- `Config.Hooks.Notify`, `ShowText` and `HideText` are written out in `config.functions.client.lua`, so another notification or text UI script goes in one place. `EnteredPoint` and `ExitedPoint` run when a player steps into or out of a point
+- Hooks `Opened`, `Closed`, `WillMove`, `Progress`, `PropSpawned` and `PropRemoved` on the client, `OnOpened`, `OnClosed` and `WillMove` on the server
+- Vaults take a `cost` (an item used up to open it), an `openTime`, a `title` over the point and a `ped`
+- `Config.AdminGroup` and `Config.UseWhileDead`
+- `Config.Notify`: how long each message shows, its title, or `false` to hide it
+- `Config.Logs`: turn one kind of log off
+
+### Changed
+- Needs [raven_lib](../../[core]/raven_lib/README.md) 1.1.0
+- Copy the new config files together with the code: `config.database.lua` and the new `functions/*.lua`
+- Messages from the server travel as a number and the client reads the text from its own `config.locale.lua`, so far fewer bytes are sent. Texts you wrote yourself in a hook still arrive as they are
+
 ## [2.6.0] - 2026-12-20
 
 ### Fixed

@@ -17,6 +17,12 @@ function GetCurrentResourceName() return "raven_vault" end
 function AddEventHandler(name, fn) world.handlers[name] = fn end
 function RegisterNetEvent(name, fn) world.handlers[name] = fn or world.handlers[name] end
 function TriggerServerEvent(name, ...) world.sent[#world.sent + 1] = { name, ... } end
+function RegisterCommand(command, onPress) world.input = { command, nil, onPress } end
+function RegisterKeyMapping(_, _, _, key) world.input[2] = key end
+function TriggerEvent(name, text, kind)
+    if name == "esx:showNotification" then world.notes[#world.notes + 1] = { text, kind } end
+end
+function GetResourceState() return "started" end
 function CreateThread(fn) world.threads[#world.threads + 1] = coroutine.create(fn) end
 function Wait() coroutine.yield() end
 function PlayerPedId() return 1 end
@@ -38,13 +44,13 @@ function EndTextCommandSetBlipName() end
 local ESX = {
     GetPlayerData = function() return { job = world.job } end,
     IsPlayerLoaded = function() return true end,
-    RegisterInput = function(command, _, _, key, onPress) world.input = { command, key, onPress } end,
-    ShowNotification = function(text, kind) world.notes[#world.notes + 1] = { text, kind } end,
-    TextUI = function(text) world.text = text end,
-    HideUI = function() world.text = nil end,
 }
 
 exports = {
+    esx_textui = {
+        TextUI = function(_, text) world.text = text end,
+        HideUI = function() world.text = nil end,
+    },
     raven_core = { getSharedObject = function() return ESX end },
     raven_inventory = {
         isOpen = function() return world.busy end,
@@ -80,7 +86,11 @@ end
 
 local function stand(pos)
     world.pos = pos
+    local before = #world.threads
     assert(coroutine.resume(world.scan))
+    for i = before + 1, #world.threads do
+        assert(coroutine.resume(world.threads[i]))
+    end
 end
 
 local function press()
@@ -93,6 +103,32 @@ test("standing_at_a_vault_shows_the_prompt_and_the_key_opens_it", function()
     eq(world.blips, 1)
     stand(HOME)
     eq(world.text, "[E] Personal vault")
+    press()
+    eq(world.sent, { { "raven_vault:open", "personal", 1 } })
+end)
+
+test("the_hooks_can_swap_the_text_and_show_another_one_on_the_way_out", function()
+    load()
+    local seen = {}
+    RavenPoints.showText = function(text, point) seen[#seen + 1] = "show " .. text .. " " .. point.key end
+    RavenPoints.hideText = function(point) seen[#seen + 1] = "hide " .. point.key end
+    RavenPoints.entered = function(point) seen[#seen + 1] = "entered " .. point.key end
+    RavenPoints.exited = function(point) seen[#seen + 1] = "exited " .. point.key end
+    stand(HOME)
+    stand(vector3(0.0, 0.0, 0.0))
+    stand(vector3(0.0, 0.0, 0.0))
+    eq(seen, { "show [E] Personal vault personal", "entered personal", "hide personal", "exited personal" })
+end)
+
+test("a_broken_text_hook_does_not_stop_the_points", function()
+    load()
+    local printed = 0
+    local real = print
+    print = function() printed = printed + 1 end
+    RavenPoints.showText = function() error("no such resource") end
+    stand(HOME)
+    print = real
+    eq(printed, 1)
     press()
     eq(world.sent, { { "raven_vault:open", "personal", 1 } })
 end)
@@ -129,10 +165,11 @@ end)
 
 test("an_opened_vault_shows_in_the_inventory_and_passes_moves_back", function()
     load()
-    world.handlers["raven_vault:opened"]("player:x", { i = {} }, {}, "Police armory  0 / 500", "Police armory", nil, "Police armory")
-    eq({ world.container.id, world.container.icon }, { "vault:player:x", "lucide:vault" })
+    world.handlers["raven_vault:opened"]("player:x", "police", { i = {} }, "0 / 500")
+    eq({ world.container.id, world.container.icon, world.container.title }, { "vault:player:x", Config.Vaults.police.icon or "lucide:vault", Config.Vaults.police.label .. "  0 / 500" })
+    eq(world.container.block.items, { type = Config.Vaults.police.rules.items.type, list = Config.Vaults.police.rules.items.list })
     world.handlers["raven_vault:update"]("player:x", {}, "1 / 500")
-    eq({ world.patched[1], world.patched[3] }, { "vault:player:x", "Police armory  1 / 500" })
+    eq({ world.patched[1], world.patched[3] }, { "vault:player:x", Config.Vaults.police.label .. "  1 / 500" })
     world.handlers["raven_vault:update"]("player:x", {})
     eq(world.patched[3], nil)
     world.handlers["raven_inventory:containerAction"]("vault:player:x", "put", "items", "bread", 1)
@@ -143,15 +180,15 @@ end)
 
 test("the_server_closing_it_says_why", function()
     load()
-    world.handlers["raven_vault:opened"]("player:x", {}, {}, "t", "l")
-    world.handlers["raven_vault:closed"]("You are too far")
+    world.handlers["raven_vault:opened"]("player:x", "police", {})
+    world.handlers["raven_vault:closed"](RavenNotice.new(Config.Locale).pack("too_far", "error"))
     eq(world.closed, true)
-    eq(world.notes, { { "You are too far", "error" } })
+    eq(world.notes, { { Config.Locale.too_far, "error" } })
 end)
 
 test("a_refused_container_tells_the_server", function()
     load()
     world.refuse = true
-    world.handlers["raven_vault:opened"]("player:x", {}, {}, "t", "l")
+    world.handlers["raven_vault:opened"]("player:x", "police", {})
     eq(world.sent, { { "raven_vault:close" } })
 end)

@@ -9,6 +9,8 @@ function Config.FrameworkJob(job)
     return job or ESX.GetPlayerData().job
 end
 
-function Config.FrameworkNotify(text, kind)
-    ESX.ShowNotification(text, kind)
+--@ The label of an item, or the name when it is not an item
+function Config.FrameworkItemLabel(name)
+    local ok, label = pcall(exports.raven_core.GetItemInfo, exports.raven_core, name)
+    return ok and label or name
 end

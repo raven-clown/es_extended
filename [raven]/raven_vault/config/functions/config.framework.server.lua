@@ -18,6 +18,10 @@ local function read(xPlayer)
             local held = xPlayer.getInventoryItem(item)
             return held and held.count or 0
         end,
+        --@ False when it could not be taken
+        removeItem = function(item, count)
+            return xPlayer.removeInventoryItem(item, count) ~= false
+        end,
     }
 end
 
@@ -27,13 +31,22 @@ function Config.FrameworkPlayer(playerId, fields)
     return xPlayer and read(xPlayer) or nil
 end
 
-function Config.FrameworkNotify(playerId, text, kind)
-    TriggerClientEvent(Config.EventRoute.notify, playerId, text, kind)
+local notice = RavenNotice.new(Config.Locale)
+
+--@ A text of config.locale.lua as the number that is sent instead of it
+function Config.FrameworkMessage(key, kind, ...)
+    return notice.pack(key, kind, ...)
+end
+
+--@ Sends the number of a text of config.locale.lua, the client shows it with Config.Hooks.Notify in config.functions.client.lua
+--@ kind is "success", "error" or "info". The rest fills the %s of the text
+function Config.FrameworkNotify(playerId, key, kind, ...)
+    TriggerClientEvent("raven_vault:notify", playerId, notice.pack(key, kind, ...))
 end
 
 --@ The command admins use to open a player's personal vault. run(admin, target, vaultKey)
 function Config.FrameworkAdminCommand(command, run)
-    ESX.RegisterCommand(command, "admin", function(xPlayer, args)
+    ESX.RegisterCommand(command, Config.AdminGroup or "admin", function(xPlayer, args)
         if xPlayer then
             run(read(xPlayer), args.playerId and read(args.playerId), args.vault)
         end

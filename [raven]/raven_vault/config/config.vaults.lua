@@ -8,8 +8,17 @@
 --@ capacity max total (count or weight, see `mode`). nil or 0 means no limit
 --@ slots    max different items and weapons. nil means no limit
 --@ rules    what may be stored: type "whitelist" (only these) or "blacklist" (all but these)
+--@ cost     item used up every time the vault is opened: { item = "vault_ticket", count = 1 }. nil opens for free
+--@ openTime ms the player waits before the vault opens, shown with Config.Hooks.Progress. nil opens at once
 --@ bucket   routing bucket the player must be in. nil allows any bucket
 
+--@ title    text floating over the points: { text = "Vault", distance = 12.0, offset = 0.85, scale = 0.35, font = 4,
+--@          outline = true, idle = { 103, 177, 186 }, active = { 62, 199, 88 } }
+--@ object   prop at the points: { model = "prop_ld_int_safe_01", heading = 0.0, offset = 0.0, ground = true, collision = true }
+--@ ped      ped at the points: { model = "s_m_m_security_01", heading = 0.0, offset = -1.0, collision = false,
+--@          animation = { dict = "...", clip = "...", flag = 1 } } or animation = { scenario = "WORLD_HUMAN_CLIPBOARD" }
+--@ marker   sprite, size, height, distance, offset, rotate, idle and active colours { r, g, b, a }. enable = false hides it
+--@ blip     enable, name, sprite, color, scale
 Config.Vaults = {
     personal = {
         label = "Personal vault",
