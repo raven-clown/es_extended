@@ -22,7 +22,7 @@ local Logic = AllJobLogic
 --@            parked in (where = "garage"). stored: true while it is in a garage
 --@            where: "nearby" for a vehicle parked close by, "garage" for one picked in the job board
 --@   value    what the rule was set to in rules = { ... }
---@   ctx      { xPlayer, job (id), vip (bool), level (job level) }
+--@   ctx      { player (as in config.framework.server.lua), job (id), vip (bool), level (job level) }
 
 --@ Cars only. rules = { car = true }
 Rules.car = function(vehicle)
@@ -94,6 +94,5 @@ end
 
 --@ The player must hold this item. rules = { item = "work_permit" }
 Rules.item = function(vehicle, name, ctx)
-    local item = ctx.xPlayer.getInventoryItem(name)
-    return item ~= nil and (item.count or 0) > 0
+    return ctx.player.count(name) > 0
 end

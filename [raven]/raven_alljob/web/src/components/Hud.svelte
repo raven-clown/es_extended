@@ -243,7 +243,7 @@
     justify-content: center;
     border-radius: calc(9 * var(--u));
     background: var(--accent-soft);
-    box-shadow: inset 0 0 0 calc(1 * var(--u)) rgba(10, 175, 251, 0.2);
+    box-shadow: inset 0 0 0 calc(1 * var(--u)) rgba(var(--accent-rgb), 0.2);
     color: var(--accent);
   }
   .tile.dim {
@@ -495,7 +495,7 @@
     color: var(--accent);
   }
   .chip.lost {
-    background: rgba(255, 93, 93, 0.14);
+    background: rgba(var(--red-rgb), 0.14);
     color: var(--red);
   }
   .chip.broke {

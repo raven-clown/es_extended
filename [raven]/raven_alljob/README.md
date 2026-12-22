@@ -18,6 +18,7 @@ Gathering jobs for raven_core. Walk up to a spot, press E, gather it by hand. Ev
 ## Requirements
 
 - raven_core 3.1.0 or newer, oxmysql
+- [raven_lib](../../[core]/raven_lib/README.md) 1.1.0 or newer
 - [raven_trunk](../raven_trunk/README.md) 1.6.0 or newer for trunk delivery (optional)
 - [raven_garage](../raven_garage/README.md) to know who owns a plate (optional, `owned_vehicles` is read without it)
 - [raven_logs](../raven_logs/README.md) (optional)
@@ -29,6 +30,7 @@ Gathering jobs for raven_core. Walk up to a spot, press E, gather it by hand. Ev
 2. Copy `raven_alljob` into your resources and add it to `server.cfg` after raven_trunk and raven_garage:
 
    ```
+   ensure raven_lib
    ensure raven_trunk
    ensure raven_garage
    ensure raven_alljob
@@ -40,10 +42,14 @@ The `raven_alljob` table is created on start: one row per character and track wi
 
 | File | What it sets |
 | --- | --- |
-| `config.general.lua` | VIP item, keys, distances, timing checks, level curve, perks, tracks, rich spots, boosters, trunk, save interval, log |
+| `config.general.lua` | VIP item, keys, distances, timing checks, level curve, perks, tracks, rich spots, boosters, trunk, save interval, messages (`Notify`), size and colours (`Look`), logs (`LogCategory`, `Logs`) |
 | `config.jobs.lua` | Jobs: place, props, items, amounts, bonus items, gather time, XP, gates, animation, tool, blip |
 | `config.locale.lua` | Game messages and every text in the board and HUD |
-| `functions/config.functions.server.lua` | Hooks: VIP check, trunk condition, plate owner, after a gather, after a level up |
+| `config.database.lua` | Every query of this resource |
+| `config.events.lua` | Event names of the framework |
+| `functions/config.framework.*.lua` | How the player, items, money, messages and logs are reached in the framework |
+| `functions/config.functions.client.lua` | Hooks: messages, entering and leaving a job area, before, during and after a gather, levels, the board, props |
+| `functions/config.functions.server.lua` | Hooks: VIP check, trunk condition, plate owner, before a gather, what a gather gives, after a gather, after a level up |
 
 ### Levels and perks
 
@@ -134,14 +140,14 @@ trunk = { rules = { models = { "rebel", "bison" }, block = false } },          -
 | `plate = "JOB"` | its plate starts with this text |
 | `item = "name"` | the player holds this item |
 
-Every rule that is on must pass, and `rule = false` in a job turns off one set in `Config.Trunk.rules`. Add your own by writing `Config.VehicleRules.name = function(vehicle, value, ctx)` in the same file and using `name` in `rules`. A rule returns true to pass, or false and a reason. The HUD shows the locale text `trunk_<reason>`, and the rule name is the reason when none is given. `vehicle` is `{ plate, model, type, garage, stored, renter, where }`, where `where` is `"nearby"` or `"garage"`. `ctx` is `{ xPlayer, job, vip, level }`.
+Every rule that is on must pass, and `rule = false` in a job turns off one set in `Config.Trunk.rules`. Add your own by writing `Config.VehicleRules.name = function(vehicle, value, ctx)` in the same file and using `name` in `rules`. A rule returns true to pass, or false and a reason. The HUD shows the locale text `trunk_<reason>`, and the rule name is the reason when none is given. `vehicle` is `{ plate, model, type, garage, stored, renter, where }`, where `where` is `"nearby"` or `"garage"`. `ctx` is `{ player, job, vip, level }`, `player` is the table made in `config.framework.server.lua` (`player.count("item")` and so on).
 
 Garage data comes from `Config.Hooks.GarageOf(plate)` and `Config.Hooks.VehiclesOf(identifier)`, which read raven_garage by default. Point them at another garage script to use that instead. raven_garage does not keep a parked vehicle's type, so for a parked vehicle the type comes from the garage kind (car, boat, aircraft, heli). Motorbikes are told apart once the server has seen that model spawned. A player's pick is kept per job in the resource KVP, so it survives restarts.
 
-Every gather then asks `Config.Hooks.CanUseTrunk(xPlayer, job, info)`:
+Every gather then asks `Config.Hooks.CanUseTrunk(player, job, info)`:
 
 ```lua
-Config.Hooks.CanUseTrunk = function(xPlayer, job, info)
+Config.Hooks.CanUseTrunk = function(player, job, info)
     return info.vip == true -- info = { vip, level, plate, model }
 end
 ```
@@ -155,6 +161,18 @@ The HUD shows the trunk as:
 - "Park your vehicle nearby" when the player may use a trunk but no owned vehicle is close
 - why no vehicle counts: a rule that failed ("Use a boat"), no vehicle picked for a garage job, or the picked vehicle is out of the garage
 - "Goes to your inventory" when the hook says no, the job has `trunk = false` or raven_trunk is not running
+
+## Your own notifications
+
+Every message goes through `Config.Hooks.Notify` in `config/functions/config.functions.client.lua`. Put your own script there, nothing else has to change:
+
+```lua
+Config.Hooks.Notify = function(text, kind, code)
+    exports.my_notify:Show(text, kind)
+end
+```
+
+`code` is the key of the text in `config.locale.lua`. `Config.Notify` sets how long a message shows, or hides one. The server sends only the number of a text, the client reads it from its own `config.locale.lua`.
 
 ## Exports
 
@@ -187,7 +205,7 @@ Client:
 
 ## Logs
 
-With raven_logs running, logs go to the category in `Config.LogCategory` (`alljob`). Add it to raven_logs' `Config.Categories` to give it its own webhook or retention, otherwise raven_logs files it under its default category. Without raven_logs the same names go through `ESX.DiscordLog`. Logged are:
+With raven_logs running, logs go to the category in `Config.LogCategory` (`alljob`). Add it to raven_logs' `Config.Categories` to give it its own webhook or retention, otherwise raven_logs files it under its default category. Without raven_logs the same names go to the core's Discord log. `Config.Logs` turns one kind off. Logged are:
 
 - one summary per shift (items, how many went into a trunk, XP, level before and after), written when the player leaves the area or the server
 - level ups

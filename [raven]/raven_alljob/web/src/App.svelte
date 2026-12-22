@@ -4,6 +4,7 @@
   import Hud from "./components/Hud.svelte";
   import { app } from "./lib/state.svelte.js";
   import { inGame, fetchNui, onNuiMessage } from "./lib/nui.js";
+  import { applyLook } from "./lib/look.js";
   import { mockBoard, mockHud } from "./lib/mock.js";
 
   let boardOpen = $state(false);
@@ -31,6 +32,7 @@
   }
 
   const handlers = {
+    look: (d) => applyLook(d.look),
     hud: (d) => (hud = d.show ? d : null),
     hint: (d) => (hint = d.show ? { rich: !!d.rich } : null),
     progress: (d) => (work = d.stop ? null : { duration: d.duration, at: Date.now() }),

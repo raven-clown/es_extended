@@ -10,6 +10,12 @@ Config.CancelKey = 73
 --@ Job board: command and default key. Players can rebind it in Settings > Key Bindings > FiveM
 Config.Board = { command = "jobs", key = "F7" }
 
+--@ How far the player may move while gathering before it is cancelled (metres)
+Config.CancelDistance = 1.5
+
+--@ Sound when a level is reached, { name, set } of the game's own sounds. false turns it off
+Config.LevelSound = { "RANK_UP", "HUD_AWARDS" }
+
 --@ How close the player must stand to a point to gather it (metres). The server adds Config.Slack
 Config.Reach = 2.0
 
@@ -124,5 +130,30 @@ Config.SaveInterval = 60000
 --@ raven_logs category when raven_logs runs, otherwise the raven_core Discord log name
 Config.LogCategory = "alljob"
 
+--@ Turn one kind of log off with false, or give it a colour for Discord: "red", "green", "orange", ...
+Config.Logs = {
+    -- ["Gathered"] = false,
+    -- ["Level up"] = false,
+    -- ["Lost"] = false,
+    -- ["Broke"] = false,
+    -- ["Suspicious"] = false,
+}
+
 --@ Draw the job areas and points (for setting up coordinates)
 Config.Debug = false
+
+--@ How the messages look. default is for all of them; a key of config.locale.lua sets one message on its own, false hides it.
+--@ duration is in ms, title is optional
+Config.Notify = {
+    default = { title = nil, duration = 5000 },
+    -- waypoint = false,
+}
+
+--@ Size and colours of the window. scale 1.0 is the normal size. A colour left out keeps its own value.
+--@ Colours: accent, success, warning, danger, text, panel, window, backdrop, written like "#0aaffb" or "rgba(10, 12, 18, 0.72)"
+Config.Look = {
+    scale = 1.0,
+    colors = {
+        accent = "#0aaffb",
+    },
+}

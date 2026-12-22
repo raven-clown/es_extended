@@ -46,8 +46,7 @@ local function ownerOf(plate)
     if hit and now - hit.at < OWNER_CACHE then
         return hit.owner or nil
     end
-    local ok, owner = pcall(Config.Hooks.OwnerOf, plate)
-    owner = ok and owner or nil
+    local owner = RavenHooks.ask("OwnerOf", nil, plate)
     owners[plate] = { owner = owner or false, at = now }
     return owner
 end
@@ -58,8 +57,8 @@ local function garageOf(plate)
     if hit and now - hit.at < GARAGE_CACHE then
         return hit.info or nil
     end
-    local ok, info = pcall(Config.Hooks.GarageOf, plate)
-    info = ok and type(info) == "table" and info or nil
+    local info = RavenHooks.ask("GarageOf", nil, plate)
+    info = type(info) == "table" and info or nil
     garages[plate] = { info = info or false, at = now }
     return info
 end
@@ -146,7 +145,7 @@ local function storedVehicle(g, plate)
     }
 end
 
-function Trunk.pick(src, xPlayer, job, netIds, ctx)
+function Trunk.pick(src, player, job, netIds, ctx)
     local setup = Trunk.setup(job)
     if not setup or not setup.nearby or type(netIds) ~= "table" then
         return nil
@@ -159,7 +158,7 @@ function Trunk.pick(src, xPlayer, job, netIds, ctx)
             if close(src, entity) then
                 learn(entity)
                 local plate = normalize(GetVehicleNumberPlateText(entity))
-                if plate and ownerOf(plate) == xPlayer.identifier then
+                if plate and ownerOf(plate) == player.identifier then
                     local v = nearbyVehicle(entity, netId, plate)
                     local ok, reason = check(setup, v, ctx)
                     if ok then
@@ -202,13 +201,13 @@ function Trunk.dropPicks(identifier)
     picks[identifier] = nil
 end
 
-function Trunk.stored(xPlayer, job, ctx)
+function Trunk.stored(player, job, ctx)
     local setup = Trunk.setup(job)
     if not setup or not setup.garage then
         return nil
     end
-    local plate = Trunk.picked(xPlayer.identifier, job.id)
-    if not plate or ownerOf(plate) ~= xPlayer.identifier then
+    local plate = Trunk.picked(player.identifier, job.id)
+    if not plate or ownerOf(plate) ~= player.identifier then
         return nil, "pick"
     end
     local g = garageOf(plate)
@@ -226,7 +225,7 @@ function Trunk.stored(xPlayer, job, ctx)
     return v
 end
 
-function Trunk.current(src, xPlayer, job, s, ctx)
+function Trunk.current(src, player, job, s, ctx)
     local setup = Trunk.setup(job)
     if not setup then
         return nil
@@ -244,7 +243,7 @@ function Trunk.current(src, xPlayer, job, s, ctx)
         s.vehicle = nil
     end
     if setup.garage then
-        local stored, reason = Trunk.stored(xPlayer, job, ctx)
+        local stored, reason = Trunk.stored(player, job, ctx)
         if stored then
             return stored
         end
@@ -256,8 +255,8 @@ function Trunk.current(src, xPlayer, job, s, ctx)
 end
 
 function Trunk.owned(identifier)
-    local ok, list = pcall(Config.Hooks.VehiclesOf, identifier)
-    return ok and type(list) == "table" and list or {}
+    local list = RavenHooks.ask("VehiclesOf", nil, identifier)
+    return type(list) == "table" and list or {}
 end
 
 function Trunk.garageCars(job, owned, ctx)
@@ -339,8 +338,8 @@ function Trunk.forget(plate)
     garages[plate] = nil
 end
 
-function Trunk.plan(xPlayer, list, usage, perks)
-    local weight, maxWeight = xPlayer.getWeight(), xPlayer.getMaxWeight()
+function Trunk.plan(player, list, usage, perks)
+    local weight, maxWeight = player.weight(), player.maxWeight()
     local plans = {}
     local counts = {}
     for i = 1, #list do
@@ -348,8 +347,7 @@ function Trunk.plan(xPlayer, list, usage, perks)
         local info = Items.info(entry.item)
         local owned = counts[entry.item]
         if not owned then
-            local item = xPlayer.getInventoryItem(entry.item)
-            owned = item and tonumber(item.count) or 0
+            owned = player.count(entry.item)
         end
         local limited = Logic.limitWith(info, perks)
         local playerRoom = Logic.fit(entry.count, limited, owned, weight, maxWeight)
@@ -370,21 +368,20 @@ function Trunk.plan(xPlayer, list, usage, perks)
     return plans
 end
 
-local function room(xPlayer, plan, count)
+local function room(player, plan, count)
     local info = plan.limited or Items.info(plan.item)
-    local owned = xPlayer.getInventoryItem(plan.item)
-    return Logic.fit(count, info, owned and tonumber(owned.count) or 0, xPlayer.getWeight(), xPlayer.getMaxWeight())
+    return Logic.fit(count, info, player.count(plan.item), player.weight(), player.maxWeight())
 end
 
-function Trunk.apply(src, xPlayer, plans)
+function Trunk.apply(src, player, plans)
     local given = {}
     for i = 1, #plans do
         local plan = plans[i]
         local out = given[plan.item] or { trunk = 0, player = 0, lost = 0 }
         given[plan.item] = out
         if plan.player > 0 then
-            local fit = room(xPlayer, plan, plan.player)
-            if fit > 0 and xPlayer.addInventoryItem(plan.item, fit, nil, plan.perk == true) then
+            local fit = room(player, plan, plan.player)
+            if fit > 0 and player.addItem(plan.item, fit, plan.perk == true) then
                 out.player = out.player + fit
                 out.lost = out.lost + plan.player - fit
             else
@@ -398,8 +395,8 @@ function Trunk.apply(src, xPlayer, plans)
             toTrunk = ok and tonumber(toTrunk) or 0
             toPlayer = ok and tonumber(toPlayer) or 0
             if not ok then
-                local fit = room(xPlayer, plan, plan.trunk)
-                if fit > 0 and xPlayer.addInventoryItem(plan.item, fit, nil, plan.perk == true) then
+                local fit = room(player, plan, plan.trunk)
+                if fit > 0 and player.addItem(plan.item, fit, plan.perk == true) then
                     toPlayer = fit
                 end
             end

@@ -31,7 +31,7 @@ local kneel = { dict = "anim@amb@clubhouse@tutorial@bkr_tut_ig3@", clip = "machi
 --@                        trunk = { mode = "both", rules = { boat = true } }
 --@                        trunk = { rules = { models = { "rebel", "bison" }, vip = false } }
 --@                        The rules are in config/functions/config.vehicles.server.lua
---@   anim, tool, blip     animation, props held while gathering, map blip
+--@   anim, tool, blip     animation, props held while gathering, map blip { sprite, colour, scale, name }
 Config.Jobs = {
     {
         id = "mine",
