@@ -53,6 +53,7 @@ local function boot(side)
         load_module(path)
     end
     if side == "client" then
+        load_module("raven_lib/adapters/act.lua")
         load_module("raven_notify/client/main.lua")
         load_module("raven_notify/client/sound.lua")
         load_module("raven_notify/client/panels.lua")
