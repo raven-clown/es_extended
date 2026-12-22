@@ -182,10 +182,16 @@ end
 ---@param options? ProgressBarOptions
 ---@return boolean Success Whether the progress bar was successfully created or not
 function ESX.Progressbar(message, length, options)
+	if GetResourceState("raven_notify") == "started" then
+		return exports.raven_notify:Progressbar(message, length, options, GetInvokingResource())
+	end
 	return IsResourceFound('esx_progressbar') and exports['esx_progressbar']:Progressbar(message, length, options)
 end
 
 function ESX.CancelProgressbar()
+	if GetResourceState("raven_notify") == "started" then
+		return exports.raven_notify:CancelProgressbar()
+	end
     return IsResourceFound('esx_progressbar') and exports['esx_progressbar']:CancelProgressbar()
 end
 
@@ -199,12 +205,20 @@ function ESX.ShowNotification(message, notifyType, length, title, position)
 	return Core.Notify(notifyType, length, message, title, position)
 end
 
-function ESX.TextUI(...)
-	return IsResourceFound('esx_textui') and exports['esx_textui']:TextUI(...)
+---@param message string
+---@param notifyType? string
+function ESX.TextUI(message, notifyType, ...)
+	if GetResourceState("raven_notify") == "started" then
+		return exports.raven_notify:TextUI(message, notifyType, GetInvokingResource())
+	end
+	return IsResourceFound('esx_textui') and exports['esx_textui']:TextUI(message, notifyType, ...)
 end
 
 ---@return nil
 function ESX.HideUI()
+	if GetResourceState("raven_notify") == "started" then
+		return exports.raven_notify:HideUI(GetInvokingResource())
+	end
 	return IsResourceFound('esx_textui') and exports['esx_textui']:HideUI()
 end
 
@@ -488,8 +502,14 @@ ESX.UI.Menu.IsOpen = ESX.UI.Menu.GetOpened
 ---@param add boolean Whether the item is being added or removed
 ---@param item string The item to show
 ---@param count number How many of the item to show
+---@param name? string The item name, for its picture
 ---@return nil
-function ESX.UI.ShowInventoryItemNotification(add, item, count)
+function ESX.UI.ShowInventoryItemNotification(add, item, count, name)
+    local amount = math.abs(tonumber(count) or 1)
+    if Core.NotifyItem(name, item, add and amount or -amount) then
+        return
+    end
+
     SendNUIMessage({
         action = "inventoryNotification",
         add = add,

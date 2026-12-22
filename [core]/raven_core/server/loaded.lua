@@ -461,7 +461,7 @@ RegisterNetEvent("esx:onPlayerJoined", function()
 end)
 
 local function cleanName(value)
-    if type(value) ~= "string" then
+    if type(value) ~= "string" or #value > 128 then
         return nil
     end
 

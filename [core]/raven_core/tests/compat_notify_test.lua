@@ -75,6 +75,22 @@ test("the_core_itself_as_resource_is_ignored", function()
     eq(#feed, 3)
 end)
 
+test("raven_notify_comes_before_esx_notify", function()
+    boot(nil, { raven_notify = "started", esx_notify = "started" })
+    Core.Notify("error", 3000, "no", nil, nil)
+    eq(calls, { { "raven_notify", "Notify", "error", 3000, "no" } })
+end)
+
+test("items_go_to_raven_notify_only_while_it_runs", function()
+    boot(nil, { raven_notify = "started" })
+    eq(Core.NotifyItem("bread", "Bread", -2), true)
+    eq(calls, { { "raven_notify", "item", "bread", "Bread", -2 } })
+    states.raven_notify = "stopped"
+    eq(Core.NotifyItem("bread", "Bread", 1), false)
+    boot({ items = false }, { raven_notify = "started" })
+    eq({ Core.NotifyItem("bread", "Bread", 1), #calls }, { false, 0 })
+end)
+
 test("the_notify_export_takes_esx_notify_arguments", function()
     boot()
     exported.Notify("info", 1000, "via export")
@@ -97,11 +113,49 @@ test("the_alias_stays_quiet_once_esx_notify_is_started_later", function()
     eq(fn, nil)
 end)
 
-test("no_alias_when_esx_notify_is_installed_or_the_alias_is_off", function()
+test("the_alias_answers_for_an_installed_esx_notify_that_is_stopped", function()
     boot(nil, { esx_notify = "stopped" })
-    eq(handlers["__cfx_export_esx_notify_Notify"], nil)
+    local got
+    handlers["__cfx_export_esx_notify_Notify"](function(fn) got = fn end)
+    eq(got, Core.Notify)
+end)
+
+test("raven_notify_gets_what_was_left_out_as_it_is", function()
+    boot(nil, { raven_notify = "started" })
+    Core.Notify(nil, nil, "hello")
+    eq(calls, { { "raven_notify", "Notify", nil, nil, "hello" } })
+end)
+
+test("no_alias_when_it_is_off", function()
     boot({ alias = false })
     eq(handlers["__cfx_export_esx_notify_Notify"], nil)
+end)
+
+test("bars_and_prompts_go_to_raven_notify_while_it_runs", function()
+    boot(nil, { raven_notify = "started", esx_progressbar = "started", esx_textui = "started" })
+    local function open()
+        return setmetatable({}, { __index = function(t, key)
+            t[key] = open()
+            return t[key]
+        end })
+    end
+    ESX = open()
+    RegisterNetEvent, joaat = function() end, function(name) return name end
+    GetInvokingResource = function() return "shop" end
+    load_module("raven_core/client/functions.lua")
+    ESX.Progressbar("Work", 1000, { FreezePlayer = true })
+    ESX.CancelProgressbar()
+    ESX.TextUI("[E] Open", "info")
+    ESX.HideUI()
+    eq(calls, {
+        { "raven_notify", "Progressbar", "Work", 1000, { FreezePlayer = true }, "shop" }, { "raven_notify", "CancelProgressbar" },
+        { "raven_notify", "TextUI", "[E] Open", "info", "shop" }, { "raven_notify", "HideUI", "shop" },
+    })
+    calls = {}
+    states.raven_notify = "stopped"
+    ESX.Progressbar("Work", 1000)
+    ESX.TextUI("[E] Open")
+    eq({ calls[1][1], calls[2][1] }, { "esx_progressbar", "esx_textui" })
 end)
 
 test("show_notification_routes_through_the_core", function()

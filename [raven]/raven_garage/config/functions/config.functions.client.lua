@@ -18,13 +18,17 @@ end
 --@ The text shown while the player stands at a point, and taking it away again
 --@ point = { kind = "garage", "pound" or "store", index = its place in Config.Garages, Config.Pounds or Config.Stores, coords = vector3 }
 Config.Hooks.ShowText = function(text, point)
-    if GetResourceState("esx_textui") == "started" then
+    if GetResourceState("raven_notify") == "started" then
+        exports.raven_notify:prompt(text)
+    elseif GetResourceState("esx_textui") == "started" then
         exports.esx_textui:TextUI(text)
     end
 end
 
 Config.Hooks.HideText = function(point)
-    if GetResourceState("esx_textui") == "started" then
+    if GetResourceState("raven_notify") == "started" then
+        exports.raven_notify:hidePrompt()
+    elseif GetResourceState("esx_textui") == "started" then
         exports.esx_textui:HideUI()
     end
 end

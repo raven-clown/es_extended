@@ -25,7 +25,7 @@ It is a UI layer. Every give, drop and use goes through the core's own server ev
 ## Requirements
 
 - This core (`raven_core` 3.1.0 or newer) with `Config.CustomInventory = false` in `config/inventory.lua` (the default)
-- The ESX Legacy UI resources the core already needs (`esx_notify` for notifications)
+- [raven_notify](../raven_notify/README.md) (optional) for the messages and the robbery bar. Without it messages go through the core and the bar needs `esx_progressbar`
 - [raven_lib](../../[core]/raven_lib/README.md) 1.1.0 or newer (rob rules and the store view)
 
 ## Install

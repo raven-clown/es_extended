@@ -70,7 +70,7 @@ test("config_defaults_turn_on_what_only_adds_an_api", function()
     eq(Config.Compat.InventoryOwnsAmmo, false)
     eq(Config.Compat.ItemNetEvents, false)
     eq(Config.Compat.ClientOnAddItem, false)
-    eq(Config.Compat.Notify, { export = "Notify", alias = true })
+    eq(Config.Compat.Notify, { export = "Notify", alias = true, items = true })
 end)
 
 test("bank_methods_are_listed_with_the_player_functions", function()

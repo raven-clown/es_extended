@@ -2,6 +2,11 @@
 
 All notable changes to raven_vault. Versions follow [semantic versioning](https://semver.org).
 
+## [2.8.0] - 2026-12-22
+
+### Changed
+- `ShowText`, `HideText` and `Progress` use `raven_notify` while it runs, before `esx_textui` and `esx_progressbar`. To get this in a config you already changed, copy the three hooks from the new `config.functions.client.lua`
+
 ## [2.7.0] - 2026-12-22
 
 ### Added

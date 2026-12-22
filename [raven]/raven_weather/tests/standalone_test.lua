@@ -57,6 +57,16 @@ test("without_a_core_the_game_shows_it", function()
     eq({ feed.parts, feed.shown }, { { "hello" }, true })
 end)
 
+test("raven_notify_shows_it_when_there_is_no_core", function()
+    client()
+    local got
+    exports = { raven_notify = { push = function(_, options) got = options end } }
+    running.raven_notify = true
+    Config.Notify("hello", "error")
+    eq(got, { text = "hello", kind = "error" })
+    eq({ events, feed }, { {}, {} })
+end)
+
 test("a_long_message_is_cut_between_characters", function()
     for _, text in ipairs({ ("EXTRASUNNY "):rep(20), ("สภาพอากาศ "):rep(20) }) do
         client()

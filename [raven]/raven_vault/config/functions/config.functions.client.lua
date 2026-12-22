@@ -18,13 +18,17 @@ end
 --@ The text shown while the player stands at a point, and taking it away again
 --@ point = { key = the name in Config.Vaults, index = its place in locations, coords = vector3 }
 Config.Hooks.ShowText = function(text, point)
-    if GetResourceState("esx_textui") == "started" then
+    if GetResourceState("raven_notify") == "started" then
+        exports.raven_notify:prompt(text)
+    elseif GetResourceState("esx_textui") == "started" then
         exports.esx_textui:TextUI(text)
     end
 end
 
 Config.Hooks.HideText = function(point)
-    if GetResourceState("esx_textui") == "started" then
+    if GetResourceState("raven_notify") == "started" then
+        exports.raven_notify:hidePrompt()
+    elseif GetResourceState("esx_textui") == "started" then
         exports.esx_textui:HideUI()
     end
 end
@@ -58,6 +62,9 @@ end
 
 --@ The progress bar of a vault with openTime. Return true when it ran to the end, false when the player stopped it
 Config.Hooks.Progress = function(label, duration)
+    if GetResourceState("raven_notify") == "started" then
+        return exports.raven_notify:progress({ label = label, duration = duration, freeze = true }) == true
+    end
     if GetResourceState("esx_progressbar") ~= "started" then
         Wait(duration)
         return true

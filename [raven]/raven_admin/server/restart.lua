@@ -4,6 +4,7 @@ local fail = Core.fail
 local cfg = Config.Restarts or {}
 local times = Math.parse(cfg.Times)
 local marks = cfg.Warn or { 30, 15, 10, 5, 1 }
+local clock = cfg.Countdown == nil and 5 or tonumber(cfg.Countdown) or 0
 
 local plan
 local running = false
@@ -11,6 +12,12 @@ local running = false
 --@ false = from the server itself, the client writes Config.Restarts.By
 local function announce(key, ...)
     TriggerClientEvent("raven_admin:announce", -1, false, Config.FrameworkMessage(key, "info", ...))
+end
+
+local function stopClock(old)
+    if old and old.counting then
+        RavenHooks.run("RestartCountdown", false)
+    end
 end
 
 local function schedule()
@@ -95,6 +102,10 @@ CreateThread(function()
                 local minutes = math.max(1, math.ceil(left / 60))
                 announce("RestartWarn", minutes)
             end
+            if not plan.counting and left <= clock * 60 then
+                plan.counting = true
+                RavenHooks.run("RestartCountdown", left)
+            end
         end
     end
 end)
@@ -111,6 +122,7 @@ A.restart = { perm = "restart", run = function(ctx, p)
         if not minutes or minutes < 1 or minutes > 240 then
             return fail("bad")
         end
+        stopClock(plan)
         plan = { at = os.time() + minutes * 60, kind = "manual", by = ctx.name, done = {} }
         Core.log(ctx, "restart_plan", "Restart planned", ("in %d minutes"):format(minutes))
         return { ok = true, plan = public() }
@@ -121,6 +133,7 @@ A.restart = { perm = "restart", run = function(ctx, p)
         end
         local was = plan
         plan = nil
+        stopClock(was)
         if was.kind == "auto" then
             local secs = Math.untilNext(times, os.date("*t", was.at + 60))
             if secs then

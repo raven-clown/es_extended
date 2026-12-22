@@ -39,7 +39,7 @@ It stays compatible with the ESX API (`ESX.GetPlayerFromId`, `xPlayer.addInvento
    ensure oxmysql
    ensure raven_core
    ensure es_extended
-   ensure esx_notify
+   ensure esx_notify      # or raven_lib and raven_notify from this repository
    ensure esx_context
    ```
 

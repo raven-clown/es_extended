@@ -148,6 +148,9 @@ Config.Restarts = {
     Times = {},
     --@ Minutes before the restart when everyone gets a warning
     Warn = { 30, 15, 10, 5, 1 },
+    --@ Minutes before the restart when a clock starts to count down on every screen, false for none. Needs raven_notify
+    --@ or your own script in the hook RestartCountdown
+    Countdown = 5,
     --@ Name shown on the warning banner
     By = "Server",
 }

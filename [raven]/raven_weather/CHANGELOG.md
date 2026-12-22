@@ -2,6 +2,11 @@
 
 All notable changes to raven_weather. Versions follow [semantic versioning](https://semver.org).
 
+## [1.4.0] - 2026-12-22
+
+### Added
+- Messages show in `raven_notify` when it runs without raven_core. With the core nothing changes, it passes them on itself
+
 ## [1.3.0] - 2026-12-22
 
 ### Changed

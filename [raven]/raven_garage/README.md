@@ -29,7 +29,7 @@ Garages, an impound lot and police impound for raven_core, on the standard `owne
 - [raven_lib](../../[core]/raven_lib/README.md) 1.1.0 or newer (the shared points library)
 - [raven_inventory](../raven_inventory/README.md) 1.11.0 or newer (the KEYS tab and the open inventory check)
 - oxmysql
-- esx_textui for the prompts, or your own text UI in the client hooks
+- [raven_notify](../raven_notify/README.md) or esx_textui for the prompts, or your own text UI in the client hooks
 - [raven_trunk](../raven_trunk/README.md) 1.1.0 or newer is optional. Without it the trunk button is hidden and cards show no trunk space
 
 ## Install

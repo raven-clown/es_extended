@@ -22,7 +22,7 @@ function RegisterKeyMapping(_, _, _, key) world.input[2] = key end
 function TriggerEvent(name, text, kind)
     if name == "esx:showNotification" then world.notes[#world.notes + 1] = { text, kind } end
 end
-function GetResourceState() return "started" end
+function GetResourceState(name) return name == "raven_notify" and world.without and "missing" or "started" end
 function CreateThread(fn) world.threads[#world.threads + 1] = coroutine.create(fn) end
 function Wait() coroutine.yield() end
 function PlayerPedId() return 1 end
@@ -48,8 +48,13 @@ local ESX = {
 
 exports = {
     esx_textui = {
-        TextUI = function(_, text) world.text = text end,
+        TextUI = function(_, text) world.text = "old " .. text end,
         HideUI = function() world.text = nil end,
+    },
+    raven_notify = {
+        prompt = function(_, text) world.text = text end,
+        hidePrompt = function() world.text = nil end,
+        progress = function(_, options) world.bar = options return world.result end,
     },
     raven_core = { getSharedObject = function() return ESX end },
     raven_inventory = {
@@ -105,6 +110,26 @@ test("standing_at_a_vault_shows_the_prompt_and_the_key_opens_it", function()
     eq(world.text, "[E] Personal vault")
     press()
     eq(world.sent, { { "raven_vault:open", "personal", 1 } })
+end)
+
+test("the_text_ui_shows_the_prompt_without_raven_notify", function()
+    load()
+    world.without = true
+    stand(HOME)
+    eq(world.text, "old [E] Personal vault")
+    stand(vector3(0.0, 0.0, 0.0))
+    eq(world.text, nil)
+end)
+
+test("the_bar_of_a_vault_says_whether_it_ran_to_the_end", function()
+    load()
+    world.result = true
+    eq(Config.Hooks.Progress("Opening", 3000), true)
+    eq(world.bar, { label = "Opening", duration = 3000, freeze = true })
+    world.result = false
+    eq(Config.Hooks.Progress("Opening", 3000), false)
+    world.result = nil
+    eq(Config.Hooks.Progress("Opening", 3000), false, "another bar is running")
 end)
 
 test("the_hooks_can_swap_the_text_and_show_another_one_on_the_way_out", function()

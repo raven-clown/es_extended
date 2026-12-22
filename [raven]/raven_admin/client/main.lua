@@ -214,9 +214,10 @@ RegisterNetEvent("raven_admin:announce", function(by, ...)
     if not text then
         return
     end
+    local own = not by
     by = by or Config.Restarts and Config.Restarts.By or "Server"
     local seconds = Config.AnnounceSeconds
-    if Hooks.ask("Announce", false, text, by, seconds) ~= true then
+    if Hooks.ask("Announce", false, text, by, seconds, own) ~= true then
         SendNUIMessage({ action = "announce", text = text, by = by, seconds = seconds })
     end
 end)

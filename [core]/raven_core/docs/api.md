@@ -266,7 +266,7 @@ Clients do not all download the new catalog at the same moment. Each one that al
 | `InventoryOwnsAmmo` | `false` | The core's client stops sending `esx:updateWeaponAmmo` (weapon in hand and parachute), and the server ignores `esx:updateWeaponAmmo`. The inventory writes ammo on the server with `xPlayer.updateWeaponAmmo`. Turn it on only with an inventory that does that |
 | `ItemNetEvents` | `false` | Every item change is also sent to the owning client as the net event `esx:addInventoryItem` or `esx:removeInventoryItem` with `name, countAfterChange`, see below |
 | `ClientOnAddItem` | `false` | The client fires a local `esx:onAddInventoryItem` with `playerId, name, countAfterChange` (the arguments of the server event, `playerId` is the player's own server id) whenever an item count goes up, from `esx:inventorySync`, `esx:inventoryFull` or a net `esx:addInventoryItem` |
-| `Notify` | `{ resource = nil, export = 'Notify', alias = true }` | Where notifications go, see [Notifications](#notifications) |
+| `Notify` | `{ resource = nil, export = 'Notify', alias = true, items = true }` | Where notifications go, see [Notifications](#notifications) |
 
 ### Item events on the client
 
@@ -279,7 +279,12 @@ The client always gets item changes through `esx:inventorySync` (see [Inventory 
 `ESX.ShowNotification(message, notifyType, length, title, position)`, `xPlayer.showNotification` and the client export `Notify(notifyType, length, message, title, position)` pick the first of these:
 
 1. `Config.Compat.Notify.resource` when it is set, started and is not the core itself, through its export `Config.Compat.Notify.export` with the same arguments
-2. `esx_notify` when it is started
-3. The game's own feed, with the title on the line above the message
+2. `raven_notify` when it is started
+3. `esx_notify` when it is started
+4. The game's own feed, with the title on the line above the message
 
 Before, notifications were lost with an error when `esx_notify` was not installed. With `alias = true` and `esx_notify` not installed, the core also answers `exports.esx_notify:Notify(...)`, so old scripts that call it directly still show their notifications. The choice is made per notification, no thread runs for it.
+
+Items the player gets and loses go to `raven_notify` too while it runs, with their name for the picture. `items = false`, or `Config.Items.enable = false` in raven_notify, keeps them as the plain text the core draws itself. `ESX.UI.ShowInventoryItemNotification(add, label, count, name)` takes the item name as its fourth argument.
+
+`ESX.Progressbar`, `ESX.CancelProgressbar`, `ESX.TextUI` and `ESX.HideUI` use `raven_notify` while it runs, otherwise `esx_progressbar` and `esx_textui`.
