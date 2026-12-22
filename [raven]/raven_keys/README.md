@@ -22,6 +22,7 @@ Vehicle locks. Press U near your vehicle to lock or unlock it. It replaces the o
 
 - OneSync, this core (`raven_core` 3.0.0 or newer)
 - [raven_garage](../raven_garage/README.md) 2.4.0 for owner and renter keys, or any garage that fills the `owned_vehicles` table
+- [raven_lib](../../[core]/raven_lib/README.md) 1.1.0 or newer
 
 ## Install
 
@@ -29,6 +30,7 @@ Vehicle locks. Press U near your vehicle to lock or unlock it. It replaces the o
 2. Add it to `server.cfg` after raven_garage:
 
    ```
+   ensure raven_lib
    ensure raven_garage
    ensure raven_keys
    ```
@@ -37,14 +39,26 @@ Vehicle locks. Press U near your vehicle to lock or unlock it. It replaces the o
 
 | File | What it sets |
 | --- | --- |
-| `config/config.general.lua` | Framework, key, distance, candidates per press, cooldown, sound, flash and animation |
+| `config/config.general.lua` | Framework, key, distance, candidates per press, cooldown, range, sounds, horn, lights and animation, keeping people inside (`KeepInside`), messages (`Notify`) |
 | `config/config.locale.lua` | Messages |
 | `config/config.events.lua` | Framework event names |
 | `config/config.extensions.lua` | Which garage owns the vehicles |
 | `config/config.database.lua` | The query used with `owned_vehicles` |
 | `config/functions/config.framework.server.lua` | How the player and notifications are read from the framework |
-| `config/functions/config.framework.client.lua` | Client notifications |
-| `config/functions/config.functions.server.lua` | `CanUse` hook for extra keys |
+| `config/functions/config.functions.client.lua` | Hooks: messages, before and after a vehicle locks or unlocks, your own animation |
+| `config/functions/config.functions.server.lua` | Hooks: `CanUse` for extra keys, `WillToggle` before and `OnToggled` after a vehicle locks or unlocks |
+
+## Your own notifications
+
+Every message goes through `Config.Hooks.Notify` in `config/functions/config.functions.client.lua`. Put your own script there, nothing else has to change:
+
+```lua
+Config.Hooks.Notify = function(text, kind, code)
+    exports.my_notify:Show(text, kind)
+end
+```
+
+`code` is the key of the text in `config.locale.lua`. `Config.Notify` sets how long a message shows, or hides one. The server sends only the number of a text, the client reads it from its own `config.locale.lua`.
 
 ## Other garage scripts
 

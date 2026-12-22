@@ -6,3 +6,12 @@ Config.Hooks = Config.Hooks or {}
 Config.Hooks.CanUse = function(playerId, entity, plate)
     return false
 end
+
+--@ Runs when the player has a key that fits and the vehicle is about to change. locked is what it will be.
+--@ Return false to stop it, and a text or a key of config.locale.lua to say why: return false, "not_issued"
+Config.Hooks.WillToggle = function(playerId, entity, plate, locked)
+    return true
+end
+
+Config.Hooks.OnToggled = function(playerId, entity, plate, locked)
+end

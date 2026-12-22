@@ -1,15 +1,25 @@
 local L = Config.Locale
 local Rights = KeyRights
 local BAG <const> = "raven_lock"
-local FX_RANGE <const> = 60.0
+local Fx <const> = Config.Effects or {}
+local FX_RANGE <const> = Fx.Range or 60.0
 
 local blocked = false
 local nextPress = 0
 local last = {}
+local mine = {}
 
-local function notify(text, kind)
-    Config.FrameworkNotify(text, kind or "error")
+--@ key is a key of config.locale.lua or a text of a hook
+local function notify(key, ...)
+    local text = L[key]
+    Config.Hooks.Notify(text and text:format(...) or key, "error", text and key or nil)
 end
+
+local notice = RavenNotice.new(L)
+
+RegisterNetEvent("raven_keys:notify", function(...)
+    Config.Hooks.Notify(notice.read(...))
+end)
 
 local function plateOf(v)
     return Rights.plate(GetVehicleNumberPlateText(v))
@@ -51,7 +61,7 @@ local function candidates(only)
 end
 
 local function press(only)
-    if blocked or IsPauseMenuActive() or IsEntityDead(PlayerPedId()) then
+    if blocked or IsPauseMenuActive() or (IsEntityDead(PlayerPedId()) and not Config.UseWhileDead) then
         return
     end
     local t = GetGameTimer()
@@ -59,9 +69,13 @@ local function press(only)
         return
     end
     nextPress = t + (Config.Cooldown or 1200)
+    local ok, why = RavenHooks.allow("WillToggle", only)
+    if not ok then
+        return why and notify(why)
+    end
     local list = candidates(only)
     if #list == 0 then
-        return notify(only and L.far:format(only) or L.none)
+        return only and notify("far", only) or not only and notify("none")
     end
     TriggerServerEvent("raven_keys:toggle", list)
 end
@@ -86,27 +100,35 @@ local function loadDict(dict)
     return true
 end
 
-RegisterNetEvent("raven_keys:done", function()
-    local anim = Config.Effects and Config.Effects.Animation
-    local ped = PlayerPedId()
-    if not anim or IsPedInAnyVehicle(ped, false) or not loadDict(anim.dict) then
-        return
+local function play(def, entity)
+    if def and def.name then
+        PlaySoundFromEntity(-1, def.name, entity, def.set or 0, false, 0)
     end
-    TaskPlayAnim(ped, anim.dict, anim.clip, 8.0, -8.0, -1, 48, 0, false, false, false)
-    RemoveAnimDict(anim.dict)
-end)
+end
 
-local function effects(entity, locked)
+local function effects(entity, locked, own)
     if #(GetEntityCoords(entity) - GetEntityCoords(PlayerPedId())) > FX_RANGE then
         return
     end
-    local fx = Config.Effects or {}
-    if fx.Sound then
-        PlaySoundFromEntity(-1, locked and "Remote_Control_Close" or "Remote_Control_Open", entity, "PI_Menu_Sounds", false, 0)
+    RavenHooks.run("OnEffects", entity, locked, own)
+    if Fx.OwnerOnly and not own then
+        return
     end
-    if fx.Flash then
+    local sound = Fx.Sound == true and {
+        lock = { name = "Remote_Control_Close", set = "PI_Menu_Sounds" },
+        unlock = { name = "Remote_Control_Open", set = "PI_Menu_Sounds" },
+    } or Fx.Sound
+    if sound then
+        play(locked and sound.lock or not locked and sound.unlock, entity)
+    end
+    if locked and (Fx.Horn or 0) > 0 then
+        StartVehicleHorn(entity, Fx.Horn, joaat("HELDDOWN"), false)
+    end
+    local flash = Fx.Flash == true and { lock = 2, unlock = 1 } or Fx.Flash
+    local blinks = flash and (locked and flash.lock or not locked and flash.unlock) or 0
+    if blinks > 0 then
         CreateThread(function()
-            for _ = 1, locked and 2 or 1 do
+            for _ = 1, blinks do
                 if not DoesEntityExist(entity) then
                     return
                 end
@@ -119,6 +141,25 @@ local function effects(entity, locked)
     end
 end
 
+--@ The answer to a key press
+RegisterNetEvent("raven_keys:done", function(netId, locked)
+    local entity = NetworkDoesEntityExistWithNetworkId(netId) and NetToVeh(netId) or 0
+    if entity ~= 0 then
+        mine[entity] = GetGameTimer()
+        RavenHooks.run("OnToggled", entity, locked)
+    end
+    local ped = PlayerPedId()
+    if IsPedInAnyVehicle(ped, false) or RavenHooks.ask("Animation", false, ped, entity, locked) == true then
+        return
+    end
+    local anim = Fx.Animation
+    if not anim or not loadDict(anim.dict) then
+        return
+    end
+    TaskPlayAnim(ped, anim.dict, anim.clip, 8.0, -8.0, -1, 48, 0, false, false, false)
+    RemoveAnimDict(anim.dict)
+end)
+
 AddStateBagChangeHandler(BAG, nil, function(bagName, _, value)
     if type(value) ~= "table" then
         return
@@ -127,13 +168,23 @@ AddStateBagChangeHandler(BAG, nil, function(bagName, _, value)
     if entity == 0 then
         return
     end
-    SetVehicleDoorsLocked(entity, value.l and 2 or 1)
+    SetVehicleDoorsLocked(entity, value.l and (Config.KeepInside and 4 or 2) or 1)
     local before = Entity(entity).state[BAG]
     local seen = last[bagName]
     last[bagName] = value.s
     local changed = (type(before) == "table" and before.s ~= value.s) or (seen ~= nil and seen ~= value.s)
     if changed then
-        effects(entity, value.l == true)
+        --@ The state bag and the answer to the press arrive in either order
+        CreateThread(function()
+            if Fx.OwnerOnly and not mine[entity] then
+                Wait(250)
+            end
+            local own = mine[entity] and GetGameTimer() - mine[entity] < 3000 or false
+            mine[entity] = nil
+            if DoesEntityExist(entity) then
+                effects(entity, value.l == true, own)
+            end
+        end)
     end
 end)
 
@@ -143,6 +194,11 @@ CreateThread(function()
         for bagName in pairs(last) do
             if GetEntityFromStateBagName(bagName) == 0 then
                 last[bagName] = nil
+            end
+        end
+        for entity, at in pairs(mine) do
+            if GetGameTimer() - at > 3000 then
+                mine[entity] = nil
             end
         end
     end

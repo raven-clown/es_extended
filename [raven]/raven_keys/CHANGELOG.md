@@ -2,6 +2,20 @@
 
 All notable changes to raven_keys. Versions follow [semantic versioning](https://semver.org).
 
+## [1.4.0] - 2026-12-22
+
+### Added
+- `config/functions/config.functions.client.lua`: `Config.Hooks.Notify` shows every message, so another notification script goes in one place
+- Hooks `WillToggle` and `OnToggled` on the server
+- The feedback settings set the range, the sounds, the horn, the number of blinks, and can be for the player who pressed the key only
+- `Config.KeepInside` keeps people in a locked vehicle, `Config.UseWhileDead`
+- `Config.Notify`: how long each message shows, its title, or `false` to hide it
+
+### Changed
+- Needs [raven_lib](../../[core]/raven_lib/README.md) 1.1.0, start it before raven_keys
+- Copy the new config files together with the code: `functions/config.functions.client.lua` and the new `functions/config.framework.server.lua`. `functions/config.framework.client.lua` is gone
+- Messages from the server travel as a number and the client reads the text from its own `config.locale.lua`, so far fewer bytes are sent. Texts you wrote yourself in a hook still arrive as they are
+
 ## [1.3.0] - 2026-12-20
 
 ### Added
