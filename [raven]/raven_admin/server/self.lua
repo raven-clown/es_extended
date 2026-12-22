@@ -139,7 +139,7 @@ local function spawn(ctx, model)
         return fail("core")
     end
     if type(plate) ~= "string" then
-        print("^3[raven_admin]^7 no free plate for a staff vehicle, check owned_vehicles and the database connection")
+        Console.warning("actions", "there is no free plate for a staff vehicle, check owned_vehicles and the database connection")
         return fail("failed")
     end
     local c = GetEntityCoords(ped)

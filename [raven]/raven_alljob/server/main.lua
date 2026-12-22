@@ -635,6 +635,7 @@ end)
 
 CreateThread(function()
     Store.init()
+    Console.loaded(#Config.Jobs, "jobs")
     local interval = math.max(5000, tonumber(Config.SaveInterval) or 60000)
     local last = GetGameTimer()
     while true do

@@ -2,6 +2,14 @@
 
 All notable changes to raven_admin. Versions follow [semantic versioning](https://semver.org).
 
+## [1.9.0] - 2026-12-23
+
+### Changed
+- Every staff action has a line in the server console, also while `raven_logs` runs. In a config you already changed, copy `Config.FrameworkLog` from the new `config.framework.server.lua`
+- A ban by the protection has a line with what became of it: banned, only kicked, or skipped for staff
+- Lines in the server console have a category and a part and are switched in [`config/console.lua` of raven_core](../../[core]/raven_core/docs/console.md)
+- Needs raven_core 3.7.0
+
 ## [1.8.1] - 2026-12-22
 
 ### Changed

@@ -17,22 +17,26 @@ local function kick(src)
     DropPlayer(tostring(src), kickMessage)
 end
 
-local function write(src, license, text)
+local function write(src, license, text, name)
     local role = AdminStaff.roleOfIds(GetPlayerIdentifiers(src))
     if role then
+        Console.cheat("bans", "%s (id %s) is staff and was not banned, %s", name, src, text)
         AdminCore.log(ctx, "autoban_skipped", "Auto ban skipped for staff", text, src)
         return
     end
     if not AdminStore.ready then
+        Console.cheat("bans", "%s (id %s) was only kicked, the database is not ready, %s", name, src, text)
         AdminCore.log(ctx, "autoban_failed", "Auto ban became a kick", text .. " (database not ready)", src)
         return kick(src)
     end
     local seconds = hours > 0 and math.floor(hours * 3600) or nil
     local ok, id = pcall(AdminBans.create, license, text, seconds, { name = by })
     if not ok or not id then
+        Console.cheat("bans", "%s (id %s) was only kicked, the ban could not be written, %s: %s", name, src, text, ok and "the database gave no answer" or tostring(id))
         AdminCore.log(ctx, "autoban_failed", "Auto ban became a kick", text, src)
         return kick(src)
     end
+    Console.cheat("bans", "%s (id %s) was banned, %s, ban #%s, %s", name, src, seconds and ("%d hours"):format(seconds // 3600) or "permanent", id, text)
     AdminCore.log(ctx, "autoban", "Auto ban", text, license, {
         { name = "Ban", value = "#" .. id, inline = true },
         { name = "Length", value = seconds and ("%d hours"):format(seconds // 3600) or "permanent", inline = true },
@@ -68,10 +72,11 @@ function AutoBan.request(src, reason, detail)
         text = ("%s (%s)"):format(text, tostring(detail))
     end
     text = text:sub(1, 250)
+    local name = GetPlayerName(src)
     CreateThread(function()
-        local ok, err = pcall(write, src, license, text)
+        local ok, err = pcall(write, src, license, text, name)
         if not ok then
-            print(("^1[raven_admin] auto ban of %s failed: %s^7"):format(src, tostring(err)))
+            Console.error("bans", "the ban of %s (id %s) stopped with an error and the player was kicked: %s", name, src, tostring(err))
             kick(src)
         end
     end)

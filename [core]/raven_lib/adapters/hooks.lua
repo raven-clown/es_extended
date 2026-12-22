@@ -12,6 +12,9 @@ local detach = Citizen and Citizen.CreateThreadNow or function(fn)
 end
 
 local function failed(name, err)
+    if Console then
+        return Console.error("hooks", "Config.Hooks.%s failed: %s", name, tostring(err))
+    end
     print(("^1Config.Hooks.%s: %s^7"):format(name, tostring(err)))
 end
 

@@ -33,7 +33,13 @@ end
 ---@param type string 'error' | 'info' | 'success' | 'warning'
 ---@param msg string
 ---@param namespace boolean
-function ESX.Trace(type, msg, namespace)
+---@param part? string what it is about, for the switches in config/console.lua
+function ESX.Trace(type, msg, namespace, part)
+    if Console then
+        local category = type == 'error' and 'error' or (type == 'warn' or type == 'warning') and 'warning' or 'info'
+        return Console.write(category, part or "core", GetInvokingResource(), (tostring(msg):gsub("%^[01]", "^7"):gsub("%c+", " ")))
+    end
+
     if type ~= 'error' and type ~= 'warn' and type ~= 'warning' and not Config.Debug then
         return
     end
@@ -67,13 +73,17 @@ function ESX.GetConfig(key)
     return Config
 end
 
+local function unknownWeapon(weaponName)
+    ESX.Trace('error', ("There is no weapon named ^5%s^7 in config/weapons.lua"):format(weaponName), true, "weapons")
+end
+
 ---@param weaponName string
 ---@return number, table
 function ESX.GetWeapon(weaponName)
     weaponName = string.upper(weaponName)
 
     if not weaponsByName[weaponName] then
-        ESX.Trace('error', "Invalid weapon name!", true)
+        unknownWeapon(weaponName)
         return
     end
 
@@ -111,7 +121,7 @@ function ESX.GetWeaponLabel(weaponName)
     weaponName = string.upper(weaponName)
 
     if not weaponsByName[weaponName] then
-        ESX.Trace('error', "Invalid weapon name!", true)
+        unknownWeapon(weaponName)
         return ""
     end
 
@@ -126,7 +136,7 @@ function ESX.GetWeaponComponent(weaponName, weaponComponent)
     weaponName = string.upper(weaponName)
 
     if not weaponsByName[weaponName] then
-        ESX.Trace('error', "Invalid weapon name!", true)
+        unknownWeapon(weaponName)
         return
     end
     

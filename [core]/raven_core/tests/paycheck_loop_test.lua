@@ -42,6 +42,6 @@ test("paycheck: one failing player does not stop the others or later rounds", fu
 
     eq(paid, { [1] = 2, [3] = 2 })
     eq(#logged, 2)
-    eq(logged[1]:find("Paycheck failed for player 2", 1, true) ~= nil, true)
+    eq(logged[1]:find("(id 2) could not be paid", 1, true) ~= nil, true)
     eq(logged[1]:find("boom", 1, true) ~= nil, true)
 end)

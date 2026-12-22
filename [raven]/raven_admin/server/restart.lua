@@ -58,7 +58,7 @@ end
 local function shutdown()
     running = true
     announce("RestartNow")
-    print("^3[raven_admin] restarting the server: saving players^7")
+    Console.staff("restart", "the server restarts now, the players are saved first")
     local deadline = GetGameTimer() + 90000
     while GetGameTimer() < deadline do
         local saved = saveOnce()

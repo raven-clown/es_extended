@@ -41,6 +41,7 @@ local OPEN_RULES = RavenStorage.rules({
     accounts = { type = "blacklist", list = {} },
 })
 OPEN_RULES.admin = true
+local vaultCount = 0
 
 for key, cfg in pairs(Config.Vaults) do
     local rules = RavenStorage.rules(cfg.rules)
@@ -60,7 +61,9 @@ for key, cfg in pairs(Config.Vaults) do
 
     vaults[key] = { key = key, cfg = cfg, rules = rules, noTake = noTake, adminPut = adminPut, items = items }
     configs[key] = cfg
+    vaultCount = vaultCount + 1
 end
+Console.loaded(vaultCount, "vaults")
 
 local function notify(playerId, key, ...)
     Config.FrameworkNotify(playerId, key, "error", ...)
@@ -199,7 +202,7 @@ local function open(playerId, key, locIndex, opts)
     local ok, result = pcall(begin, playerId, key, locIndex, opts or {})
     opening[playerId] = nil
     if not ok then
-        print(("^1[raven_vault] open %s failed: %s^7"):format(tostring(key), tostring(result)))
+        Console.error("vaults", "opening %s for %s (id %s) failed: %s", tostring(key), GetPlayerName(playerId), playerId, tostring(result))
         return false
     end
     return result

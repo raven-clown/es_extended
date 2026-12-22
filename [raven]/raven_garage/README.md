@@ -25,7 +25,7 @@ Garages, an impound lot and police impound for raven_core, on the standard `owne
 
 ## Requirements
 
-- raven_core 3.0.0 or newer, on OneSync
+- raven_core 3.7.0 or newer, on OneSync
 - [raven_lib](../../[core]/raven_lib/README.md) 1.1.0 or newer (the shared points library)
 - [raven_inventory](../raven_inventory/README.md) 1.11.0 or newer (the KEYS tab and the open inventory check)
 - oxmysql

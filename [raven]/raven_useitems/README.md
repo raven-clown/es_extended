@@ -21,7 +21,7 @@ Pressing X, dying or the server saying no cancels a use, and the item is kept. I
 
 ## Requirements
 
-- This core (`raven_core` 3.1.0 or newer)
+- This core (`raven_core` 3.7.0 or newer)
 - [raven_inventory](../raven_inventory/README.md) for the instant start. Other inventories work through the core's `esx:useItem`, with one more round trip before the animation
 - [raven_lib](../../[core]/raven_lib/README.md) 1.1.0 or newer
 - [raven_logs](../raven_logs/README.md) is optional, every use is written to the `useitems` category

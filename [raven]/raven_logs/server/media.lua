@@ -220,7 +220,7 @@ local function warn(reason)
         return
     end
     warned[reason] = now
-    print(("^3[raven_logs] a picture or clip could not be taken: %s^7"):format(reason))
+    Console.warning("pictures", "a picture or clip could not be taken: %s", reason)
 end
 
 local function worked(src)
@@ -513,6 +513,6 @@ SetTimeout(60000, function()
         wanted = wanted or category.screenshot == true
     end
     if Config.Screenshots.Enabled and wanted and not Media.provider() then
-        print(("^3[raven_logs] logs are kept without pictures, the capture provider '%s' is not available^7"):format(setup().Provider or "auto"))
+        Console.warning("pictures", "logs are kept without pictures, the capture provider %s is not running", setup().Provider or "auto")
     end
 end)

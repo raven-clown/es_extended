@@ -62,7 +62,7 @@ function Config.FrameworkItems()
 end
 
 function Config.FrameworkWeaponExists(name)
-    return ESX.GetWeapon(name) ~= nil
+    return ESX.GetWeaponFromHash(name) ~= nil
 end
 
 --@ Calls run(playerId) when the player uses the item

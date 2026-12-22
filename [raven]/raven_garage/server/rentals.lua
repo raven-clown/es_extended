@@ -126,7 +126,7 @@ CreateThread(function()
         if days > 0 then
             local ok, removed = Config.DatabasePurgeRentals(now() - days * 86400)
             if ok and (tonumber(removed) or 0) > 0 then
-                print(("[raven_garage] removed %d old rental history rows"):format(removed))
+                Console.info("rentals", "removed %d old rental records", removed)
             end
         end
         Wait(6 * 3600000)
@@ -294,7 +294,7 @@ RegisterNetEvent("raven_garage:rentAnswer", function(id, yes)
     local ok, result = pcall(accept, o, targetPlayer)
     busy[o.plate] = nil
     if not ok then
-        print(("^1[raven_garage] rent of %s failed: %s^7"):format(o.plate, tostring(result)))
+        Console.error("rentals", "renting out %s failed: %s", o.plate, tostring(result))
     end
     if not ok or result == false then
         notify(playerId, "rent_offer_void")
@@ -353,7 +353,7 @@ function Rentals.finish(plate, why)
     end)
     busy[plate] = nil
     if not ok then
-        print(("^1[raven_garage] ending rent of %s failed: %s^7"):format(plate, tostring(err)))
+        Console.error("rentals", "ending the rent of %s failed: %s", plate, tostring(err))
     end
     return ok
 end

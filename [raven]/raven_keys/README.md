@@ -20,7 +20,7 @@ Vehicle locks. Press U near your vehicle to lock or unlock it. It replaces the o
 
 ## Requirements
 
-- OneSync, this core (`raven_core` 3.0.0 or newer)
+- OneSync, this core (`raven_core` 3.7.0 or newer)
 - [raven_garage](../raven_garage/README.md) 2.4.0 for owner and renter keys, or any garage that fills the `owned_vehicles` table
 - [raven_lib](../../[core]/raven_lib/README.md) 1.1.0 or newer
 

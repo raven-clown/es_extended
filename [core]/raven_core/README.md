@@ -58,6 +58,7 @@ Full steps, upgrading from ESX Legacy and Discord webhook setup are in [Installa
 | [Saving and data safety](docs/saving-and-data-safety.md) | Save paths, QuickSave, crash and power loss, database durability |
 | [Server API](docs/api.md) | Exports, new xPlayer functions, events |
 | [Anti-cheat](docs/anticheat.md) | Checks, actions, exemptions for your own scripts |
+| [Console output](docs/console.md) | What is printed in the server console, categories, switches, the start table |
 | [Dimensions and spawn](docs/dimensions-and-spawn.md) | Routing buckets, portals, crowd spreading |
 | [Skin and outfits](docs/skin-and-outfits.md) | Skin ownership, edit sessions, outfits, disguise checks |
 | [Status, paycheck, duty and ranks](docs/status-paycheck-duty-ranks.md) | Needs, playtime, salaries, duty, VIP style ranks |

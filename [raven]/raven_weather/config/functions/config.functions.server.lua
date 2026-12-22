@@ -1,7 +1,9 @@
 --@ Records an admin change. src is 0 for the server console. Change it to use your own log resource
 function Config.Log(src, event, message)
+    if src > 0 then
+        Console.staff("weather", "%s (id %d) set %s", GetPlayerName(src), src, message)
+    end
     if GetResourceState("raven_logs") ~= "started" then
-        print(("[raven_weather] %s: %s"):format(src > 0 and GetPlayerName(src) or "console", message))
         return
     end
     pcall(function()

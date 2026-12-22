@@ -21,6 +21,7 @@ Files in `config/server/` are server scripts only. Clients never download them, 
 | `status.lua` | shared | Max health, statuses and consumable items, see [Status, paycheck, duty and ranks](status-paycheck-duty-ranks.md) |
 | `functions.lua` | shared | Turn individual `ESX.*` and `xPlayer.*` functions on or off |
 | `commands.lua` | shared | Disable core commands or change who may use them |
+| `console.lua` | server | What the core and the raven resources print in the server console, see [Console output](console.md) |
 | `server/anticheat.lua` | server | Anti-cheat, see [Anti-cheat](anticheat.md) |
 | `server/database.lua` | server | Auto migrations and QuickSave, see [Saving and data safety](saving-and-data-safety.md) |
 | `server/duty.lua` | server | Duty system |

@@ -225,7 +225,7 @@ RegisterNetEvent("raven_garage:keyAction", function(action, plate, value)
     end)
     busy[plate] = nil
     if not ok then
-        print(("^1[raven_garage] key %s failed for %s: %s^7"):format(action, plate, tostring(err)))
+        Console.error("keys", "%s of a key for %s failed: %s", action, plate, tostring(err))
     end
     send(playerId, player)
 end)

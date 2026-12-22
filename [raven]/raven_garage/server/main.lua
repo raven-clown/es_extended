@@ -682,7 +682,7 @@ RegisterNetEvent("raven_garage:action", function(action, plate, value)
     local ok, err = pcall(handler, playerId, player, s, row, opts, value)
     busy[plate] = nil
     if not ok then
-        print(("^1[raven_garage] %s failed for %s: %s^7"):format(action, plate, tostring(err)))
+        Console.error("garages", "%s of %s by %s (id %s) failed: %s", action, plate, GetPlayerName(playerId), playerId, tostring(err))
     end
 
     if sessions[playerId] then

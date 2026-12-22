@@ -82,7 +82,7 @@ local function register()
         end
     end)
     if not ok then
-        print(("^1[%s] could not set up raven_logs, is it 1.5.0 or newer? %s^7"):format(GetCurrentResourceName(), tostring(err)))
+        Console.error("logs", "could not set up raven_logs, is it 1.5.0 or newer? %s", tostring(err))
     end
 end
 
@@ -99,7 +99,7 @@ local function deliver(input)
         if tostring(id):find("No such export", 1, true) then
             return false
         end
-        print(("^1[%s] raven_logs refused a log: %s^7"):format(GetCurrentResourceName(), tostring(id)))
+        Console.error("logs", "raven_logs refused a log: %s", tostring(id))
         return true
     end
     return true, id
@@ -152,7 +152,7 @@ function Forward.flush()
     end
     held, head, tail = {}, 1, 0
     if lost > 0 then
-        print(("^1[%s] raven_logs was not running for too long, %d logs were dropped^7"):format(GetCurrentResourceName(), lost))
+        Console.error("logs", "raven_logs was not running for too long, %d logs were dropped", lost)
         lost = 0
     end
     return true

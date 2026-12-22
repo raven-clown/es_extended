@@ -53,7 +53,7 @@ function Batch.shelve(kind, row, err)
         file:write(line, "\n")
         file:close()
     end
-    print(("^1[raven_logs] SQL refuses %s #%s, it is %s: %s^7"):format(kind, tostring(row.id), file and "kept in deadletter.jsonl" or "dropped", tostring(err)))
+    Console.error("sql", "the database refuses %s %s, it is %s: %s", kind, tostring(row.id), file and "kept in deadletter.jsonl" or "dropped", tostring(err))
 end
 
 return Batch

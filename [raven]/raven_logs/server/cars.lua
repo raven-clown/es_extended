@@ -58,7 +58,7 @@ local function insert()
     if not ok then
         fails = fails + 1
         if fails == 1 or fails % 30 == 0 then
-            print(("^1[raven_logs] vehicle insert failed (%d in a row): %s^7"):format(fails, tostring(err)))
+            Console.error("sql", "vehicle records could not be written, %d times in a row: %s", fails, tostring(err))
         end
         if LogBatch.failed(batch, err, #chunk) then
             LogBatch.shelve("vehicle", chunk[1], err)
@@ -81,7 +81,7 @@ local function insert()
                 buffer[i] = nil
             end
             head = head + over
-            print(("^1[raven_logs] SQL is failing, %d vehicle records were moved out of memory to disk and %d were lost^7"):format(over - lost, lost))
+            Console.error("sql", "the database keeps failing, %d vehicle records were moved to disk and %d were lost", over - lost, lost)
         end
         return false
     end
@@ -113,7 +113,7 @@ function Cars.flush(maxRounds)
     end)
     busy = false
     if not ok then
-        print(("^1[raven_logs] vehicle flush failed: %s^7"):format(tostring(err)))
+        Console.error("sql", "writing vehicle records failed: %s", tostring(err))
     end
     return fails
 end

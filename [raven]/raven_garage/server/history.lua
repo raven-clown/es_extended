@@ -164,7 +164,7 @@ function History.add(row, action, extra)
         push(build(row, action, extra, extra.resource or caller()))
     end)
     if not ok then
-        print(("^1[raven_garage] history of %s failed: %s^7"):format(tostring(row.plate), tostring(err)))
+        Console.error("history", "a record of %s could not be made: %s", tostring(row.plate), tostring(err))
     end
 end
 
@@ -187,7 +187,7 @@ function History.flush()
         exports.raven_logs:vehicles(batch)
     end)
     if not ok then
-        print(("^1[raven_garage] could not hand %d vehicle records to raven_logs: %s^7"):format(#batch, tostring(err)))
+        Console.error("history", "could not hand %d vehicle records to raven_logs, they are tried again: %s", #batch, tostring(err))
         for i = 1, #batch do
             push(batch[i])
         end
@@ -199,7 +199,7 @@ CreateThread(function()
         Wait(1000)
         History.flush()
         if dropped > 0 then
-            print(("^1[raven_garage] %d vehicle history records were dropped, raven_logs did not take them in time^7"):format(dropped))
+            Console.error("history", "%d vehicle records were dropped, raven_logs did not take them in time", dropped)
             dropped = 0
         end
     end

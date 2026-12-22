@@ -55,6 +55,11 @@ local function setPlayerCount(count)
     GlobalState.playerCount = playerCount
 end
 
+---@return number minutes since the character was loaded
+local function playedMinutes(xPlayer)
+    return (os.time() - (xPlayer.metadata.lastLogin or os.time())) // 60
+end
+
 ---@param playerId number
 ---@param reason string
 ---@param cb function?
@@ -70,6 +75,7 @@ local function onPlayerDropped(playerId, reason, cb)
 
     local p = not cb and promise.new()
     local attempts = 0
+    local startTime <const> = GetGameTimer()
 
     TriggerEvent("esx:playerDropped", playerId, reason)
     Core.RemovePlayerFromJob(xPlayer.job.name, xPlayer)
@@ -83,13 +89,15 @@ local function onPlayerDropped(playerId, reason, cb)
             end)
         end
 
-        if not success then
-            ESX.Trace('error', ("Final save failed for '%s', dropping session without it"):format(xPlayer.identifier), true)
-        end
-
         if ESX.Players[playerId] == xPlayer then
             ESX.Players[playerId] = nil
             setPlayerCount(playerCount - 1)
+        end
+
+        if success then
+            Console.join("leave", "%s (id %s) left, saved in %s, played %s min, %s online: %s", xPlayer.name, playerId, Console.time(GetGameTimer() - startTime, "save"), playedMinutes(xPlayer), playerCount, reason or "no reason given")
+        else
+            Console.each("error", "character", "%s (id %s, %s) left and could not be saved in %d tries, what changed since the last save is lost", xPlayer.name, playerId, xPlayer.identifier, attempts + 1)
         end
 
         if Core.playersByIdentifier[xPlayer.identifier] == xPlayer then
@@ -157,19 +165,28 @@ local function getSpawnCoords(position)
     return { x = coords.x, y = coords.y, z = coords.z, heading = coords.heading or coords.w or 0.0 }, saved
 end
 
+local function readRow(token, identifier)
+    local startTime <const> = GetGameTimer()
+    local row = MySQL.prepare.await(LOAD_QUERY, { identifier })
+
+    token.database = (token.database or 0) + GetGameTimer() - startTime
+    return row
+end
+
 local function loadCharacter(identifier, owner, playerId, isNew, token, row)
-    local result = row or MySQL.prepare.await(LOAD_QUERY, { identifier })
+    local result = row or readRow(token, identifier)
 
     if not isLoadActive(playerId, token) then
         return
     end
 
     if not result then
-        ESX.Trace('error', ("Could not load data for identifier '%s'"):format(identifier), true)
+        Console.error("load", "%s (id %s) has no row in users for %s, the player was dropped", GetPlayerName(playerId), playerId, identifier)
         return DropPlayer(playerId, "There was an error loading your character!\nError code: data-load-failed")
     end
 
     if Core.playersByIdentifier[identifier] or playersByOwner[owner] then
+        Console.warning("load", "%s (id %s) was dropped, %s is already played by someone online", GetPlayerName(playerId), playerId, identifier)
         return DropPlayer(playerId, "There is already an active session for this character.")
     end
 
@@ -190,7 +207,7 @@ local function loadCharacter(identifier, owner, playerId, isNew, token, row)
 
     local job, grade = result.job, tostring(result.job_grade)
     if not ESX.DoesJobExist(job, grade) then
-        ESX.Trace('error', ("Ignoring invalid job for '%s' [job: '%s', grade: '%s']"):format(identifier, job, grade), true)
+        Console.warning("load", "%s has the job %s grade %s, which does not exist, and is unemployed now", identifier, job, grade)
         job, grade = "unemployed", "0"
     end
 
@@ -219,7 +236,7 @@ local function loadCharacter(identifier, owner, playerId, isNew, token, row)
 
             if not warnedWeapons[name] then
                 warnedWeapons[name] = true
-                ESX.Trace("warning", ("saved weapon ^5%s^7 is not in config/weapons.lua, it stays in the database but is not given to players"):format(tostring(name)))
+                Console.warning("load", "saved weapon %s is not in config/weapons.lua, it stays in the database but is not given to players", tostring(name))
             end
         else
             loadout[#loadout + 1] = {
@@ -342,7 +359,8 @@ local function loadCharacter(identifier, owner, playerId, isNew, token, row)
     }, isNew, skin)
     TriggerLatentClientEvent("esx:registerSuggestions", playerId, 50000, Core.GetCommandSuggestions(xPlayer.group))
 
-    ESX.Trace('info', ("Player '%s' has connected. ID: %s"):format(xPlayer.name, playerId), true)
+    Console.join("load", isNew and "%s (id %s) is new here, ready in %s, %d ms of it the database, %s online" or "%s (id %s) is in, ready in %s, %d ms of it the database, %s online",
+        xPlayer.name, playerId, Console.time(GetGameTimer() - token.began, "join"), token.database or 0, playerCount)
 end
 
 ---@param identifier string character identifier, with the "charN:" prefix when multicharacter is on
@@ -372,7 +390,7 @@ local function withPlayerLoad(playerId, action)
         return DropPlayer(playerId, "There was an error loading your character!\nError code: identifier-missing-ingame")
     end
 
-    local token = {}
+    local token = { began = GetGameTimer() }
     Core.loadingPlayers[playerId] = token
 
     local ok, err = pcall(function()
@@ -390,7 +408,7 @@ local function withPlayerLoad(playerId, action)
     end
 
     if not ok then
-        ESX.Trace('error', ("Player load failed for ID %s: %s"):format(playerId, err), true)
+        Console.error("load", "%s (id %s) could not be loaded and was dropped: %s", GetPlayerName(playerId), playerId, tostring(err))
         DropPlayer(playerId, "There was an error loading your character!\nError code: load-failed")
     end
 end
@@ -440,7 +458,7 @@ RegisterNetEvent("esx:onPlayerJoined", function()
 
     withPlayerLoad(playerId, function(owner, token)
         Core.BeginCharacterLoad(owner)
-        local ok, row = pcall(MySQL.prepare.await, LOAD_QUERY, { owner })
+        local ok, row = pcall(readRow, token, owner)
         if not ok then
             Core.EndCharacterLoad(owner)
             error(row, 0)
@@ -625,13 +643,13 @@ AddEventHandler("onResourceStart", function(key)
         end
 
         StopResource(key)
-        ESX.Trace('error', ("WE STOPPED A RESOURCE THAT WILL BREAK ^1ESX^1, PLEASE REMOVE ^5%s^1"):format(key), true)
+        Console.error("resources", "%s was stopped, it does not work together with raven_core. Remove it from server.cfg", key)
     end
 end)
 
 for key in pairs(DoNotUse) do
     if GetResourceState(key) == "started" or GetResourceState(key) == "starting" then
         StopResource(key)
-        ESX.Trace('error', ("WE STOPPED A RESOURCE THAT WILL BREAK ^1ESX^1, PLEASE REMOVE ^5%s^1"):format(key), true)
+        Console.error("resources", "%s was stopped, it does not work together with raven_core. Remove it from server.cfg", key)
     end
 end

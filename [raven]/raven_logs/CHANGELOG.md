@@ -2,6 +2,11 @@
 
 All notable changes to raven_logs. Versions follow [semantic versioning](https://semver.org).
 
+## [1.6.0] - 2026-12-23
+
+### Changed
+- With raven_core 3.7.0 or newer, lines in the server console have a category and a part (`sql`, `discord`, `page`, `journal`, `pictures`) and are switched in [its `config/console.lua`](../../[core]/raven_core/docs/console.md). Without the core, errors and warnings are printed as plain lines
+
 ## [1.5.0] - 2026-12-20
 
 ### Added

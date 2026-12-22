@@ -223,7 +223,7 @@ function Vehicles.save(row, fields)
     end
     local ok, err = Config.DatabaseSaveVehicle(row.dbPlate or row.plate, changes)
     if not ok then
-        print(("^1[raven_garage] could not save %s: %s^7"):format(row.plate, tostring(err)))
+        Console.each("error", "vehicles", "could not save %s: %s", row.plate, tostring(err))
     end
     return ok
 end
@@ -349,6 +349,9 @@ Config.DatabaseReady(function()
         end
     end
     ready = true
+    Console.loaded(#Config.Garages, "garages")
+    Console.loaded(#Config.Pounds, "pounds")
+    Console.loaded(#timed, "vehicles with a time")
     for _, playerId in ipairs(Config.FrameworkOnline()) do
         local player = Config.FrameworkPlayer(playerId, "identifier")
         if player then
@@ -500,7 +503,7 @@ function Vehicles.guarded(plate, fn)
     local ok, result = pcall(fn, row)
     Vehicles.busy[key] = nil
     if not ok then
-        print(("^1[raven_garage] %s: %s^7"):format(key, tostring(result)))
+        Console.error("vehicles", "working on %s failed: %s", key, tostring(result))
         return false
     end
     return result

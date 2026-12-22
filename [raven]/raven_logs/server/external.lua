@@ -67,7 +67,7 @@ local function giveUp()
     end
     if #quiet > 0 then
         table.sort(quiet)
-        print(("^3[raven_logs] no webhook was given again for: %s. Their logs stay in SQL until it is^7"):format(table.concat(quiet, ", ")))
+        Console.warning("discord", "no webhook was given again for %s, their logs stay in the database until it is", table.concat(quiet, ", "))
     end
 end
 

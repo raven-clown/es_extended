@@ -5,7 +5,7 @@ lua54 "yes"
 name "raven_garage"
 description "Garages, pounds, store points, rentals and vehicle keys"
 author "raven-clown"
-version "3.1.0"
+version "3.2.0"
 
 dependencies {
     "raven_core",
@@ -37,6 +37,7 @@ client_scripts {
 }
 
 server_scripts {
+    "@raven_core/console.lua",
     "@oxmysql/lib/MySQL.lua",
     "config/config.database.lua",
     "shared/domain/garage.lua",

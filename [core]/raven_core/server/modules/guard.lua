@@ -474,7 +474,11 @@ function Core.Flag(playerId, reason, detail, action, key)
 
     player[key] = now + flagCooldown
 
-    print(("[^3raven_core^7] flag ^5%s^7 player ^5%s^7 (%s) %s"):format(reason, playerId, GetPlayerName(playerId), detail or ""))
+    if detail then
+        Console.cheat("guard", "%s (id %s) was caught, %s: %s", GetPlayerName(playerId), playerId, reason, detail)
+    else
+        Console.cheat("guard", "%s (id %s) was caught, %s", GetPlayerName(playerId), playerId, reason)
+    end
     TriggerEvent("esx:playerFlagged", playerId, reason, detail, action)
 end
 

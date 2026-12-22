@@ -93,6 +93,7 @@ local function load()
 end
 
 load()
+Console.loaded(#ordered, "weather types")
 
 CreateThread(function()
     local saveAt = now() + 60
@@ -139,7 +140,7 @@ end)
 --@ key is a text of config.locale.lua, the client looks it up and fills in the rest
 local function reply(src, key, ...)
     if src == 0 then
-        print("[raven_weather] " .. L[key]:format(...))
+        Console.reply(L[key], ...)
     else
         TriggerClientEvent("raven_weather:notify", src, key, ...)
     end

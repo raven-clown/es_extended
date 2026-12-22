@@ -100,6 +100,24 @@ test("staff_are_never_banned_by_the_system", function()
     eq(logged[1].event, "autoban_skipped")
 end)
 
+test("the_console_says_what_became_of_the_ban", function()
+    local function told(change)
+        boot({ Hours = 24 })
+        change()
+        local lines, before = {}, Console.cheat
+        Console.cheat = function(part, text, ...) lines[#lines + 1] = part .. ": " .. text:format(...) end
+        AdminAutoBan.request(7, "explosion")
+        run()
+        Console.cheat = before
+        return lines
+    end
+
+    eq(told(function() end), { "bans: p7 (id 7) was banned, 24 hours, ban #1, Anticheat: explosion" })
+    eq(told(function() roles["license:aa"] = "moderator" end), { "bans: p7 (id 7) is staff and was not banned, Anticheat: explosion" })
+    eq(told(function() AdminStore.ready = false end), { "bans: p7 (id 7) was only kicked, the database is not ready, Anticheat: explosion" })
+    eq(told(function() AdminBans.create = function() error("down", 0) end end), { "bans: p7 (id 7) was only kicked, the ban could not be written, Anticheat: explosion: down" })
+end)
+
 test("one_ban_per_player_while_it_is_being_written", function()
     boot({})
     AdminAutoBan.request(7, "explosion")

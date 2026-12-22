@@ -2,6 +2,12 @@ local notes = RavenNote.new(Config)
 local texts = RavenNotice.new(RavenNote.texts(Config.Templates))
 local each <const> = NotifySend
 
+local templateCount = 0
+for _ in pairs(Config.Templates) do
+    templateCount = templateCount + 1
+end
+Console.loaded(templateCount, "templates")
+
 --@ A plain text goes out as it is, everything else without its field names
 local function pack(options)
     if type(options) ~= "table" then
@@ -71,7 +77,7 @@ end)
 exports("template", function(target, name, ...)
     local id = texts.id(name)
     if not id then
-        print(("^3[raven_notify] there is no template named %s in config.templates.lua^7"):format(tostring(name)))
+        Console.warning("templates", "%s asked for the template %s, which is not in config.templates.lua", GetInvokingResource() or "a script", tostring(name))
         return false
     end
     local options = { template = name, values = { ... } }

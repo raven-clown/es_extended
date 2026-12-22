@@ -453,7 +453,7 @@ ESX.RegisterCommand("refreshitems", "admin", function(xPlayer)
         if xPlayer then
             xPlayer.showNotification(msg)
         else
-            print(("[^2raven_core^7] %s"):format(msg))
+            Console.reply(msg)
         end
     end
 
@@ -529,7 +529,7 @@ ESX.RegisterCommand(
         end
         if args.group == "superadmin" then
             args.group = "admin"
-            ESX.Trace('warn', ("[^3WARNING^7] ^5Superadmin^7 detected, setting group to ^5admin^7"), true)
+            Console.warning("commands", "there is no group named %s, %s gets %s", "superadmin", args.playerId.name, "admin")
         end
         args.playerId.setGroup(args.group)
         -- if Config.AdminLogging then
@@ -556,9 +556,13 @@ ESX.RegisterCommand(
     "save",
     "admin",
     function(_, args)
-        Core.SavePlayer(args.playerId)
-        ESX.Trace('info', ("Saved Player - ^5%s^0"):format(args.playerId.source), true)
-         -- if Config.AdminLogging then
+        local target, startTime = args.playerId, GetGameTimer()
+
+        Core.SavePlayer(target, function(success)
+            if success then
+                Console.save("command", "%s (id %s) saved in %s", target.name, target.source, Console.time(GetGameTimer() - startTime, "save"))
+            end
+        end)
     end,
     true,
     {
@@ -574,27 +578,28 @@ ESX.RegisterCommand("saveall", "admin", function()
     Core.SavePlayers()
 end, true, { help = TranslateCap("command_saveall") })
 
-ESX.RegisterCommand("group", { "user", "admin" }, function(xPlayer, _, _)
-    ESX.Trace('info', ("%s, you are currently: ^5%s^0"):format(xPlayer.getName(), xPlayer.getGroup()), true)
-end, true)
+ESX.RegisterCommand("group", { "user", "admin" }, function(xPlayer)
+    xPlayer.showNotification(xPlayer.getGroup())
+end, false)
 
-ESX.RegisterCommand("job", { "user", "admin" }, function(xPlayer, _, _)
-	local job = xPlayer.getJob()
+ESX.RegisterCommand("job", { "user", "admin" }, function(xPlayer)
+    local job = xPlayer.getJob()
 
-    ESX.Trace('info', ("%s, your job is: ^5%s^0 - ^5%s^0 - ^5%s^0"):format(xPlayer.getName(), job.name, job.grade_label, job.onDuty and "On Duty" or "Off Duty"), true)
+    xPlayer.showNotification(("%s, %s, %s"):format(job.label, job.grade_label, job.onDuty and "On Duty" or "Off Duty"))
 end, false)
 
 ESX.RegisterCommand("info", { "user", "admin" }, function(xPlayer)
-    local job = xPlayer.getJob().name
-    ESX.Trace('info', ("^2ID: ^5%s^0 | ^2Name: ^5%s^0 | ^2Group: ^5%s^0 | ^2Job: ^5%s^0"):format(xPlayer.source, xPlayer.getName(), xPlayer.getGroup(), job), true)
+    xPlayer.showNotification(("ID %s, %s, %s, %s"):format(xPlayer.source, xPlayer.getName(), xPlayer.getGroup(), xPlayer.getJob().label))
 end, false)
 
 ESX.RegisterCommand("coords", "admin", function(xPlayer)
     local ped = GetPlayerPed(xPlayer.source)
     local coords = GetEntityCoords(ped, false)
     local heading = GetEntityHeading(ped)
-    ESX.Trace('info', ("Coords - Vector3: ^5%s^0"):format(vector3(coords.x, coords.y, coords.z)), true)
-    ESX.Trace('info', ("Coords - Vector4: ^5%s^0"):format(vector4(coords.x, coords.y, coords.z, heading)), true)
+    local text = ("vector4(%.2f, %.2f, %.2f, %.2f)"):format(coords.x, coords.y, coords.z, heading)
+
+    xPlayer.showNotification(text)
+    Console.reply("%s (id %s) is at %s", xPlayer.name, xPlayer.source, text)
 end, false)
 
 ESX.RegisterCommand("tpm", "admin", function(xPlayer)
@@ -759,17 +764,17 @@ end, false)
 
 ESX.RegisterCommand("players", "admin", function(xPlayer, args, showError)
     local xPlayers = ESX.GetExtendedPlayers()
-    
-    ESX.Trace('info', ("^5%s^7 online player(s)"):format(#xPlayers))
-    
+
+    if xPlayer then
+        return xPlayer.showNotification(("%d online"):format(#xPlayers))
+    end
+
+    table.sort(xPlayers, function(a, b) return a.source < b.source end)
+    Console.reply("%d online", #xPlayers)
+
     for i = 1, #xPlayers do
-        local targetPlayer = xPlayers[i]
-        ESX.Trace('info', ("ID: ^5%s^7 | Name: ^5%s^7 | Group: ^5%s^7 | Identifier: ^5%s^7"):format(
-            targetPlayer.source, 
-            targetPlayer.getName(), 
-            targetPlayer.getGroup(), 
-            targetPlayer.identifier
-        ), true)
+        local player = xPlayers[i]
+        Console.reply("  %s  %s, %s, %s", player.source, player.getName(), player.getGroup(), player.identifier)
     end
 end, true)
 

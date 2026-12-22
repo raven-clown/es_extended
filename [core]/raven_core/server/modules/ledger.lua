@@ -233,7 +233,7 @@ CreateThread(function()
                 exports.raven_logs:items(batch)
             end)
             if not ok then
-                print(("^1[raven_core] could not hand %d item records to raven_logs: %s^7"):format(#batch, tostring(err)))
+                Console.error("logs", "could not hand %d item records to raven_logs, they are tried again: %s", #batch, tostring(err))
                 for i = 1, #batch do
                     push(batch[i])
                 end
@@ -242,7 +242,7 @@ CreateThread(function()
             buffer, count = {}, 0
         end
         if dropped > 0 then
-            print(("^1[raven_core] %d item records were dropped, raven_logs did not take them in time^7"):format(dropped))
+            Console.error("logs", "%d item records were dropped, raven_logs did not take them in time", dropped)
             dropped = 0
         end
     end

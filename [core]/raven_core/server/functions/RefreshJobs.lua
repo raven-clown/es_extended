@@ -13,14 +13,14 @@ return function()
         if Jobs[v.job_name] then
             Jobs[v.job_name].grades[tostring(v.grade)] = v
         else
-            ESX.Trace('error', ("Ignoring job grades for '%s' due to missing job"):format(v.job_name), true)
+            Console.warning("jobs", "grade %s in job_grades is left out, there is no job named %s", tostring(v.grade), v.job_name)
         end
     end
 
     for name, v in pairs(Jobs) do
         if next(v.grades) == nil then
             Jobs[name] = nil
-            ESX.Trace('error', ("Ignoring job '%s' due to no job grades found"):format(name), true)
+            Console.warning("jobs", "job %s is left out, it has no grade in job_grades", name)
         end
     end
 

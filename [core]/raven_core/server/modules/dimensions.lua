@@ -747,7 +747,7 @@ if commands.list then
         if xPlayer then
             xPlayer.showNotification(text)
         else
-            print(text)
+            Console.reply(text)
         end
     end, true, { help = TranslateCap("command_dimensions") })
 end

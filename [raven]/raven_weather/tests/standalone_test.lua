@@ -98,15 +98,40 @@ test("admin_changes_go_to_raven_logs_when_it_runs", function()
     eq(logged[2].actor, nil)
 end)
 
-test("without_raven_logs_the_console_has_the_change", function()
+test("the_console_has_what_staff_changed_with_and_without_raven_logs", function()
     logs()
     print = function(text)
         printed[#printed + 1] = text
     end
     Config.Log(5, "time", "time 10:00")
     print = say
-    eq(printed, { "[raven_weather] Somchai: time 10:00" })
+    eq(printed, { "staff weather: Somchai (id 5) set time 10:00" })
     eq(logged, {})
+end)
+
+test("without_raven_core_the_lines_are_plain", function()
+    logs()
+    local kept, lines, before = Console, {}, print
+    Console = nil
+    LoadResourceFile = function() end
+    load_module("raven_weather/server/console.lua")
+    print = function(text)
+        lines[#lines + 1] = text
+    end
+    Console.error("sql", "%d%% failed: %s", 5, "down")
+    Console.info("sql", "not shown")
+    Console.loaded(3, "weather types")
+    Console.reply("100% done")
+    print = before
+    Console = kept
+    eq(lines, { "error, sql: 5% failed: down", "100% done" })
+end)
+
+test("the_loader_is_the_same_file_everywhere", function()
+    local own = __read("raven_weather/server/console.lua")
+    eq(__read("raven_logs/server/console.lua"), own)
+    eq(__read("nc_discordlogs/console.lua"), own)
+    eq(__read("azael_dc-serverlogs/console.lua"), own)
 end)
 
 local function shared()

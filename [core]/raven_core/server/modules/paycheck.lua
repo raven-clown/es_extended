@@ -205,7 +205,7 @@ CreateThread(function()
                 local ok, money = xpcall(tick, debug.traceback, xPlayer, os.time(), hour, day)
 
                 if not ok then
-                    print(("[^1ERROR^7] Paycheck failed for player %s: %s"):format(ids[i], money))
+                    Console.error("paycheck", "%s (id %s) could not be paid: %s", xPlayer.name, ids[i], tostring(money))
                 elseif money > 0 then
                     paid, total = paid + 1, total + money
                 end

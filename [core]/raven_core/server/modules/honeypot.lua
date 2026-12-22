@@ -37,7 +37,7 @@ function Core.AddHoneypot(eventName)
 
     if resource and GetResourceState(resource) ~= "missing" then
         armed[eventName] = false
-        print(("[^3raven_core^7] honeypot ^5%s^7 skipped, resource ^5%s^7 is installed"):format(eventName, resource))
+        Console.info("honeypot", "%s is not used as a trap, %s is installed", eventName, resource)
         return false
     end
 

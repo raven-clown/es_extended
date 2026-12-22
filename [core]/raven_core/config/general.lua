@@ -3,7 +3,7 @@ Config = {
     Commands = {},
 }
 
---@ Print info/success logs to the console. Default | false @boolean
+--@ Print info/success logs to the console of the player's game. The server console is set in config/console.lua (info). Default | false @boolean
 Config.Debug = true
 
 --@ Language, a file name in locales/. Default | 'en' @string

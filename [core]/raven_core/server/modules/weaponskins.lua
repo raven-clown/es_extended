@@ -857,7 +857,7 @@ adminCommand("roll", "command_rollweaponskin", { "pool" }, function(target, args
     local result = roll(target, args.pool)
 
     if result then
-        print(("[^3raven_core^7] roll %s -> %s %s (%s)%s"):format(tostring(args.pool), result.weapon, result.skin, result.rarity, result.duplicate and " duplicate" or ""))
+        Console.staff("skins", "%s (id %s) got %s for %s (%s%s) from %s", target.name, target.source, result.skin, result.weapon, result.rarity, result.duplicate and ", had it already" or "", tostring(args.pool))
     end
 
     return result ~= nil

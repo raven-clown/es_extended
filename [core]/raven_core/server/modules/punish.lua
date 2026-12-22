@@ -13,6 +13,7 @@ end
 ---@return boolean banned false when the player was kicked instead
 function Core.Ban(playerId, reason, detail)
     local why = "is not started"
+    local name <const> = GetPlayerName(playerId)
 
     if GetResourceState(banResource) == "started" then
         local ok, accepted, refused = pcall(function()
@@ -20,13 +21,14 @@ function Core.Ban(playerId, reason, detail)
         end)
 
         if ok and accepted then
+            Console.cheat("action", "%s (id %s) was handed to %s for a ban, %s", name, playerId, banResource, reason)
             return true
         end
 
         why = ok and ("refused (%s)"):format(tostring(refused or "no reason")) or ("failed (%s)"):format(tostring(accepted))
     end
 
-    print(("[^3raven_core^7] ban of player ^5%s^7 for ^5%s^7 became a kick, %s %s"):format(playerId, reason, banResource, why))
+    Console.cheat("action", "%s (id %s) was kicked for %s and not banned, %s %s", name, playerId, reason, banResource, why)
     kick(playerId)
     return false
 end
@@ -45,6 +47,7 @@ AddEventHandler("esx:playerFlagged", function(playerId, reason, detail, override
     local action = override or (settings.Actions and settings.Actions[reason]) or settings.Action
 
     if action == "kick" then
+        Console.cheat("action", "%s (id %s) was kicked for %s", GetPlayerName(playerId), playerId, reason)
         kick(playerId)
     elseif action == "ban" then
         Core.Ban(playerId, reason, detail)

@@ -5,7 +5,7 @@ lua54 "yes"
 name "raven_inventory"
 description "Inventory UI, hotbar, player search and robbing for raven_core"
 author "raven-clown"
-version "1.13.0"
+version "1.14.0"
 
 dependencies {
     "raven_core",
@@ -38,6 +38,7 @@ client_scripts {
 }
 
 server_scripts {
+    "@raven_core/console.lua",
     "config/functions/config.framework.server.lua",
     "config/functions/config.functions.server.lua",
     "server/main.lua",

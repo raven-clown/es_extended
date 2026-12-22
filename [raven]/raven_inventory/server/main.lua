@@ -704,7 +704,7 @@ AddEventHandler(Config.EventRoute.setJob, recheck)
 AddEventHandler(Config.EventRoute.setGroup, recheck)
 
 local function sweepFailed(what, playerId, err)
-    print(("^1[raven_inventory] %s check for %s failed: %s^7"):format(what, tostring(playerId), tostring(err)))
+    Console.error("checks", "the %s check of id %s failed: %s", what, tostring(playerId), tostring(err))
 end
 
 CreateThread(function()

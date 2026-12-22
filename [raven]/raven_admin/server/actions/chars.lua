@@ -251,7 +251,7 @@ A.purge = { perm = "purge", run = function(ctx, p)
     end)
     purging = false
     if not ok then
-        print(("^1[raven_admin] purge of %s failed: %s^7"):format(name, tostring(res)))
+        Console.error("actions", "taking %s out of the server failed: %s", name, tostring(res))
         return fail("failed")
     end
     if not dry then

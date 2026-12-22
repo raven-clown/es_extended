@@ -165,7 +165,7 @@ function Store.init()
         local ok, err = pcall(Config.DatabaseQuery, sql)
         if not ok then
             failed = failed + 1
-            print(("^1[raven_admin] could not create a table: %s^7"):format(tostring(err)))
+            Console.error("database", "could not create a table: %s", tostring(err))
         end
     end
     for _, c in ipairs(COLUMNS) do
@@ -174,7 +174,7 @@ function Store.init()
             local added, err = pcall(Config.DatabaseQuery, ("ALTER TABLE `%s` ADD COLUMN `%s` %s"):format(c[1], c[2], c[3]))
             if not added then
                 failed = failed + 1
-                print(("^1[raven_admin] could not add %s.%s: %s^7"):format(c[1], c[2], tostring(err)))
+                Console.error("database", "could not add the column %s.%s: %s", c[1], c[2], tostring(err))
             end
         end
     end
@@ -184,7 +184,7 @@ function Store.init()
             local added, err = pcall(Config.DatabaseQuery, ("ALTER TABLE `%s` ADD KEY `%s` (`%s`)"):format(k[1], k[2], k[2]))
             if not added then
                 failed = failed + 1
-                print(("^1[raven_admin] could not index %s.%s: %s^7"):format(k[1], k[2], tostring(err)))
+                Console.error("database", "could not add the index %s.%s: %s", k[1], k[2], tostring(err))
             end
         end
     end
@@ -195,7 +195,7 @@ end
 function Store.query(sql, params)
     local ok, rows = pcall(Config.DatabaseQuery, sql, params)
     if not ok then
-        print(("^1[raven_admin] query failed: %s^7"):format(tostring(rows)))
+        Console.error("database", "a query failed: %s", tostring(rows))
         return nil
     end
     return rows
@@ -209,7 +209,7 @@ end
 function Store.insert(sql, params)
     local ok, id = pcall(Config.DatabaseInsert, sql, params)
     if not ok then
-        print(("^1[raven_admin] insert failed: %s^7"):format(tostring(id)))
+        Console.error("database", "an insert failed: %s", tostring(id))
         return nil
     end
     return id
@@ -218,7 +218,7 @@ end
 function Store.update(sql, params)
     local ok, n = pcall(Config.DatabaseUpdate, sql, params)
     if not ok then
-        print(("^1[raven_admin] update failed: %s^7"):format(tostring(n)))
+        Console.error("database", "an update failed: %s", tostring(n))
         return nil
     end
     return n
@@ -228,7 +228,7 @@ end
 function Store.run(fn, ...)
     local ok, result = pcall(fn, ...)
     if not ok then
-        print(("^1[raven_admin] query failed: %s^7"):format(tostring(result)))
+        Console.error("database", "a query failed: %s", tostring(result))
         return nil
     end
     return result

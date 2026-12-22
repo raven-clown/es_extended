@@ -1,4 +1,23 @@
 ---@diagnostic disable: missing-parameter
+local secret <const> = {}
+for _, name in ipairs(Console.config.Secret) do
+    secret[name] = true
+end
+
+local function isForUsers(group)
+    if type(group) ~= "table" then
+        return group == "user"
+    end
+
+    for i = 1, #group do
+        if group[i] == "user" then
+            return true
+        end
+    end
+
+    return false
+end
+
 ---@param name string | table
 ---@param group string | table
 ---@param cb function
@@ -27,7 +46,7 @@ return function(name, group, cb, allowConsole, suggestion)
     end
 
     if Core.RegisteredCommands[name] then
-        ESX.Trace('error', ('Command ^5"%s" ^7already registered, overriding command'):format(name), true)
+        ESX.Trace('warn', ("Command ^5%s^7 was registered already, the new one counts"):format(name), true, "commands")
 
         if Core.RegisteredCommands[name].suggestion then
             TriggerClientEvent("chat:removeSuggestion", -1, ("/%s"):format(name))
@@ -60,11 +79,11 @@ return function(name, group, cb, allowConsole, suggestion)
         Core.CommandSuggestions[name] = { suggestion = { help = suggestion.help, arguments = arguments } }
     end
 
-    RegisterCommand(name, function(playerId, args)
+    RegisterCommand(name, function(playerId, args, typed)
         local command = Core.RegisteredCommands[name]
 
         if not command.allowConsole and playerId == 0 then
-            ESX.Trace('error', ("%s"):format(TranslateCap("commanderror_console")), true)
+            Console.reply(TranslateCap("commanderror_console"))
         else
             local xPlayer, err = ESX.Players[playerId], nil
 
@@ -173,14 +192,18 @@ return function(name, group, cb, allowConsole, suggestion)
 
             if err then
                 if playerId == 0 then
-                    ESX.Trace('error', ("%s"):format(err), true)
+                    Console.reply(err)
                 else
                     xPlayer.showNotification(err)
                 end
             else
+                if xPlayer and not isForUsers(command.group) then
+                    Console.staff("commands", "%s (id %s, %s) used /%s", xPlayer.name, playerId, xPlayer.group, secret[name] and name or tostring(typed or name):sub(1, 200))
+                end
+
                 cb(xPlayer or false, args, function(msg)
                     if playerId == 0 then
-                        ESX.Trace('error', ("%s"):format(msg), true)
+                        Console.reply(tostring(msg))
                     else
                         xPlayer.showNotification(msg)
                     end

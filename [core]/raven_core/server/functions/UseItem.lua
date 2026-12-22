@@ -4,7 +4,7 @@
 ---@return nil
 return function(source, item, ...)
     if not ESX.Items[item] then
-        return ESX.Trace('error', ('Item ^5"%s"^7 was used but does not exist!'):format(item), true)
+        return Console.warning("items", "%s (id %s) used %s, which is not in the items table", GetPlayerName(source), source, tostring(item))
     end
 
     local itemCallback = Core.UsableItemsCallbacks[item]
@@ -15,6 +15,6 @@ return function(source, item, ...)
     local success, result = pcall(itemCallback, source, item, ...)
 
     if not success then
-        ESX.Trace('error', result or ('An error occured when using item ^5"%s"^7! This was not caused by ESX.'):format(item), true)
+        Console.error("items", "using %s failed for %s (id %s): %s", item, GetPlayerName(source), source, tostring(result))
     end
 end

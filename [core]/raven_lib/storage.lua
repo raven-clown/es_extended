@@ -19,6 +19,13 @@ end
 
 RavenStorage = {}
 
+local function failed(text, ...)
+    if Console then
+        return Console.error("storage", text, ...)
+    end
+    print(("^1[%s] %s^7"):format(GetCurrentResourceName(), text:format(...)))
+end
+
 RavenStorage.MOVE_FIELDS = Adapter.fields
 
 local BATCH <const> = 100
@@ -145,7 +152,10 @@ function RavenStorage.new(opts)
     local keySize = opts.keySize or 100
 
     adapter.db.ready(function()
-        pcall(self.adapter.db.prepare, self.tbl, self.key, keySize)
+        local ok, err = pcall(self.adapter.db.prepare, self.tbl, self.key, keySize)
+        if not ok then
+            failed("could not prepare the table %s: %s", tostring(self.tbl), tostring(err))
+        end
     end)
 
     CreateThread(function()
@@ -195,7 +205,7 @@ function Store:load(id)
     if not ok then
         self.pending[id] = nil
         p:resolve(nil)
-        print(("^1[%s] could not load %s: %s^7"):format(GetCurrentResourceName(), id, tostring(row)))
+        failed("could not load %s: %s", id, tostring(row))
         return nil
     end
 
@@ -225,7 +235,7 @@ function Store:loadMany(ids)
         local batch = { table.unpack(missing, first, math.min(first + BATCH - 1, #missing)) }
         local ok, rows = pcall(self.adapter.db.fetchMany, self.tbl, self.key, batch)
         if not ok then
-            print(("^1[%s] could not load %d storages: %s^7"):format(GetCurrentResourceName(), #batch, tostring(rows)))
+            failed("could not load %d storages: %s", #batch, tostring(rows))
             break
         end
         local found = {}
@@ -276,11 +286,13 @@ function Store:flush()
     self.dirty = {}
 
     local db = self.adapter.db
+    local startTime = GetGameTimer()
 
     for i = 1, #rows, BATCH do
         local last = math.min(i + BATCH - 1, #rows)
-        local ok = pcall(db.save, self.tbl, self.key, { table.unpack(rows, i, last) })
+        local ok, err = pcall(db.save, self.tbl, self.key, { table.unpack(rows, i, last) })
         if not ok then
+            failed("%d of them could not be saved, they are tried again: %s", last - i + 1, tostring(err))
             for j = i, last do
                 self.dirty[rows[j][1]] = true
             end
@@ -289,12 +301,17 @@ function Store:flush()
 
     for i = 1, #drops, BATCH do
         local last = math.min(i + BATCH - 1, #drops)
-        local ok = pcall(db.delete, self.tbl, self.key, { table.unpack(drops, i, last) })
+        local ok, err = pcall(db.delete, self.tbl, self.key, { table.unpack(drops, i, last) })
         if not ok then
+            failed("%d empty ones could not be removed, they are tried again: %s", last - i + 1, tostring(err))
             for j = i, last do
                 self.dirty[drops[j]] = true
             end
         end
+    end
+
+    if Console and #rows + #drops > 0 then
+        Console.info("storage", "%d saved in %s", #rows + #drops, Console.time(GetGameTimer() - startTime, "saveall"))
     end
 
     return #rows + #drops
@@ -672,7 +689,7 @@ function Store:purge(kind, name, dry, touched)
     while true do
         local ok, rows = pcall(self.adapter.db.find, self.tbl, self.key, column, name, last, PURGE_PAGE)
         if not ok then
-            print(("^1[%s] purge scan failed: %s^7"):format(GetCurrentResourceName(), tostring(rows)))
+            failed("looking for things to remove failed: %s", tostring(rows))
             return nil
         end
         rows = rows or {}

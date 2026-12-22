@@ -24,7 +24,7 @@ While it runs, raven_core sends its notifications, prompts and bars here: `ESX.S
 ## Requirements
 
 - [raven_lib](../../[core]/raven_lib/README.md) 1.1.0 or newer
-- raven_core 3.6.0 or newer to get the notifications, prompts, bars and items of the core by themselves
+- raven_core 3.7.0 or newer, which sends its notifications, prompts, bars and items here by itself
 
 ## Install
 

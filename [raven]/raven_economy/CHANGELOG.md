@@ -2,6 +2,13 @@
 
 All notable changes to raven_economy. Versions follow [semantic versioning](https://semver.org).
 
+## [1.6.0] - 2026-12-23
+
+### Changed
+- Offers with items that do not exist are told in one line for each shop, and again only when the missing items change
+- Lines in the server console have a category and a part and are switched in [`config/console.lua` of raven_core](../../[core]/raven_core/docs/console.md). The start table shows the number of shops and offers
+- Needs raven_core 3.7.0
+
 ## [1.5.0] - 2026-12-22
 
 ### Changed

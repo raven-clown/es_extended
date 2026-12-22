@@ -2,6 +2,12 @@
 
 All notable changes to raven_alljob. Versions follow [semantic versioning](https://semver.org).
 
+## [2.1.0] - 2026-12-23
+
+### Changed
+- Lines in the server console have a category and a part and are switched in [`config/console.lua` of raven_core](../../[core]/raven_core/docs/console.md). The start table shows the number of jobs
+- Needs raven_core 3.7.0
+
 ## [2.0.1] - 2026-12-22
 
 ### Fixed

@@ -149,11 +149,14 @@ CreateThread(function()
     end
 end)
 
+local itemCount = 0
 for name in pairs(Config.Items) do
+    itemCount = itemCount + 1
     Config.FrameworkUsable(name, function(playerId)
         TriggerClientEvent("raven_useitems:use", playerId, name)
     end)
 end
+Console.loaded(itemCount, "items to use")
 
 exports("isUsing", function(playerId)
     local s = sessions[tonumber(playerId)]

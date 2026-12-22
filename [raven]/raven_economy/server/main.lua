@@ -47,26 +47,42 @@ for _, shop in ipairs(catalog.list) do
     end
 end
 
+local toldMissing = {}
+
+--@ One line for each shop, and again only when the missing items change
+local function tellMissing(shop, missing, skipped)
+    table.sort(missing)
+    local names = table.concat(missing, ", ")
+    if names ~= "" and toldMissing[shop.id] ~= names then
+        Console.warning("config", "shop %s: %d of %d offers are left out, these items do not exist: %s", shop.id, skipped, #shop.all, names)
+    end
+    toldMissing[shop.id] = names
+end
+
 local function checkItems()
     for _, shop in ipairs(catalog.list) do
         local keep, byId = {}, {}
+        local missing, seen = {}, {}
         for _, offer in ipairs(shop.all) do
             local unknown
             for _, side in ipairs({ offer.give, offer.get }) do
                 for _, e in ipairs(side) do
                     if e.t == "item" and not items[e.name] then
-                        unknown = e.name
+                        unknown = true
+                        if not seen[e.name] then
+                            seen[e.name] = true
+                            missing[#missing + 1] = e.name
+                        end
                     end
                 end
             end
-            if unknown then
-                print(("^3[raven_economy] shop %s offer %s skipped: item %s does not exist^7"):format(shop.id, offer.id, unknown))
-            else
+            if not unknown then
                 keep[#keep + 1] = offer
                 byId[offer.id] = offer
             end
         end
         shop.offers, shop.byId = keep, byId
+        tellMissing(shop, missing, #shop.all - #keep)
     end
 end
 
@@ -129,7 +145,7 @@ local function save(rows, scope, owner, period)
     CreateThread(function()
         local ok, err = pcall(Config.DatabaseSaveUsage, scope, owner, period, used)
         if not ok then
-            print(("^3[raven_economy] usage write failed for %s %s (used %d), retrying: %s^7"):format(scope, owner, used, tostring(err)))
+            Console.warning("limits", "could not save that %s used %s %d times, it is tried again: %s", owner, scope, used, tostring(err))
             Wait(RETRY)
             used = Usage.current(rows, scope, period)
             if used then
@@ -139,7 +155,7 @@ local function save(rows, scope, owner, period)
             end
         end
         if not ok then
-            print(("^1[raven_economy] usage write lost for %s %s (used %d): %s^7"):format(scope, owner, used, tostring(err)))
+            Console.each("error", "limits", "it is lost that %s used %s %d times: %s", owner, scope, used, tostring(err))
             Config.FrameworkLog("default", "Economy usage not saved", "red", ("%s %s used %d"):format(scope, owner, used))
         end
         writing[owner] = writing[owner] - 1
@@ -320,7 +336,7 @@ local function openView(src, cb, shopId, pointIndex)
     end
     local ok, view = pcall(buildView, src, player, shop, rows)
     if not ok then
-        print(("^1[raven_economy] view error: %s^7"):format(tostring(view)))
+        Console.error("shops", "shop %s could not be opened for id %s: %s", shop.id, src, tostring(view))
         return refuse(cb, "failed")
     end
     cb({ ok = true, view = view })
@@ -409,7 +425,7 @@ local function trade(src, cb, shopId, pointIndex, offerId, times)
     Config.FrameworkLedger({})
 
     if broken and #broken > 0 then
-        print(("^1[raven_economy] refund incomplete for %s (%s) at %s/%s: %s^7"):format(player.name(), player.identifier, shop.id, offer.id, json.encode(broken)))
+        Console.error("trade", "%s (%s) did not get everything back at %s, offer %s: %s", player.name(), player.identifier, shop.id, offer.id, json.encode(broken))
         Config.FrameworkLog("default", "Economy refund incomplete", "red", ("%s %s/%s %s"):format(player.identifier, shop.id, offer.id, json.encode(broken)))
     end
     if not ok then
@@ -451,7 +467,7 @@ Config.FrameworkAnswer("raven_economy:trade", function(src, cb, shopId, pointInd
     local ok, err = pcall(trade, src, once, shopId, pointIndex, offerId, times)
     busy[src] = nil
     if not ok then
-        print(("^1[raven_economy] trade error: %s^7"):format(tostring(err)))
+        Console.error("trade", "a trade of %s (id %s) at %s, offer %s failed: %s", GetPlayerName(src), src, tostring(shopId), tostring(offerId), tostring(err))
         refuse(once, "failed")
     end
 end)
@@ -480,11 +496,17 @@ Config.DatabaseReady(function()
     Config.DatabaseCreate()
     global = Usage.fromRows(Config.DatabaseUsage("*"))
     if not loadItems(60000) then
-        print("^1[raven_economy] the item list is still empty after 60s, shops stay closed until it loads^7")
+        Console.error("shops", "the item list is still empty after 60 s, the shops stay closed until it is there")
         loadItems()
     end
     checkItems()
     ready = true
+    local offers = 0
+    for _, shop in ipairs(catalog.list) do
+        offers = offers + #shop.offers
+    end
+    Console.loaded(#catalog.list, "shops")
+    Console.loaded(offers, "offers")
 end)
 
 AddEventHandler(Config.EventRoute.itemsRefreshed, function()
@@ -500,7 +522,7 @@ Config.FrameworkOnItems(function()
 end)
 
 for i = 1, #problems do
-    print(("^3[raven_economy] %s^7"):format(problems[i]))
+    Console.warning("config", "%s", problems[i])
 end
 
 --@ What one player has left of an offer now: left (per player), stock (shared), reset (unix time)
@@ -544,14 +566,14 @@ RegisterCommand("economy_reset", function(src, args)
     if target then
         local found = Config.FrameworkPlayer(target)
         if not found then
-            return print("[raven_economy] player not online")
+            return Console.reply("player not online")
         end
         identifier = found.identifier
     end
     local ok = exports.raven_economy:resetUsage(shopId, offerId, identifier)
     local text = ok and ("reset %s/%s%s"):format(shopId, offerId, identifier and (" for " .. identifier) or "") or "unknown shop or offer"
     if src == 0 then
-        print("[raven_economy] " .. text)
+        Console.reply(text)
     else
         Config.FrameworkNotify(src, text, "info")
     end

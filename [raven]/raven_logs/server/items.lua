@@ -105,7 +105,7 @@ local function insert()
     if not ok then
         fails = fails + 1
         if fails == 1 or fails % 30 == 0 then
-            print(("^1[raven_logs] item insert failed (%d in a row): %s^7"):format(fails, tostring(err)))
+            Console.error("sql", "item records could not be written, %d times in a row: %s", fails, tostring(err))
         end
         if LogBatch.message(err):find("Duplicate entry", 1, true) and settle(last) then
             fails = 0
@@ -129,7 +129,7 @@ local function insert()
                 buffer[i] = nil
             end
             advance(head + over)
-            print(("^1[raven_logs] SQL is failing, %d item records were moved out of memory to disk and %d were lost^7"):format(over - lost, lost))
+            Console.error("sql", "the database keeps failing, %d item records were moved to disk and %d were lost", over - lost, lost)
         end
         return false
     end
@@ -158,7 +158,7 @@ function Items.flush(maxRounds)
     end)
     busy = false
     if not ok then
-        print(("^1[raven_logs] item flush failed: %s^7"):format(tostring(err)))
+        Console.error("sql", "writing item records failed: %s", tostring(err))
     end
     return fails
 end
@@ -373,7 +373,7 @@ function Items.graph(f)
     end)
     graphBusy = false
     if not ok then
-        print(("^1[raven_logs] graph failed: %s^7"):format(tostring(result)))
+        Console.error("page", "the graph failed: %s", tostring(result))
         return nil, "failed"
     end
     return result, err

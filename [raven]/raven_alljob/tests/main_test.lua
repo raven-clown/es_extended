@@ -14,7 +14,7 @@ end
 
 local function run(manifest, block, skip)
     for _, path in ipairs(scripts(manifest, block)) do
-        if path ~= "@oxmysql/lib/MySQL.lua" and path ~= skip then
+        if path ~= "@oxmysql/lib/MySQL.lua" and path ~= "@raven_core/console.lua" and path ~= skip then
             load_module(path:sub(1, 1) == "@" and path:sub(2) or "raven_alljob/" .. path)
         end
     end

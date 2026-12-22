@@ -5,7 +5,7 @@ lua54 "yes"
 name "raven_expire"
 description "Expiring and bound items, weapons and box rewards for raven_core"
 author "raven-clown"
-version "2.0.0"
+version "2.1.0"
 
 provide "Undg_itemexpired"
 
@@ -27,6 +27,7 @@ shared_scripts {
 }
 
 server_scripts {
+    "@raven_core/console.lua",
     "@oxmysql/lib/MySQL.lua",
     "config/config.database.lua",
     "config/functions/config.framework.server.lua",

@@ -78,10 +78,10 @@ local function spill(count)
     end
     head = head + count
     if count > lost then
-        print(("^1[raven_logs] SQL is failing, %d logs were moved out of memory to disk and are written to SQL once it works again^7"):format(count - lost))
+        Console.error("sql", "the database keeps failing, %d logs were moved to disk and are written once it works again", count - lost)
     end
     if lost > 0 then
-        print(("^1[raven_logs] SQL is failing and the resource folder cannot be written, %d logs were lost^7"):format(lost))
+        Console.error("sql", "the database keeps failing and the resource folder cannot be written, %d logs were lost", lost)
     end
 end
 
@@ -109,7 +109,7 @@ end
 local function maxId()
     local ok, value = LogDb.bounded(Config.DatabaseMaxId)
     if not ok then
-        print(("^1[raven_logs] query failed: %s^7"):format(tostring(value)))
+        Console.error("sql", "a query failed: %s", tostring(value))
         return nil
     end
     return value
@@ -180,7 +180,7 @@ local function insert()
     if not ok or not result then
         fails = fails + 1
         if fails == 1 or fails % 30 == 0 then
-            print(("^1[raven_logs] insert failed (%d in a row): %s^7"):format(fails, tostring(result)))
+            Console.error("sql", "logs could not be written, %d times in a row: %s", fails, tostring(result))
         end
         if LogBatch.message(result):find("Duplicate entry", 1, true) and settle(last) then
             fails = 0
@@ -293,7 +293,7 @@ local function cycle(maxRounds)
     end)
     busy = false
     if not ok then
-        print(("^1[raven_logs] store cycle failed: %s^7"):format(tostring(err)))
+        Console.error("sql", "writing logs failed: %s", tostring(err))
     end
     return true
 end
@@ -412,7 +412,7 @@ local function purgeWhere(where, params)
         Wait(250)
     end
     if unsent > 0 then
-        print(("^3[raven_logs] %d logs reached their keep days without ever reaching Discord and were removed^7"):format(unsent))
+        Console.warning("discord", "%d logs reached their keep days without ever reaching Discord and were removed", unsent)
     end
 end
 
@@ -454,6 +454,12 @@ Config.DatabaseReady(function()
     reid(highest)
     ready = true
 
+    local categories = 0
+    for _ in pairs(Config.Categories) do
+        categories = categories + 1
+    end
+    Console.loaded(categories, "categories")
+
     CreateThread(function()
         while true do
             local ok, err = pcall(function()
@@ -473,7 +479,7 @@ Config.DatabaseReady(function()
                 end
             end)
             if not ok then
-                print(("^1[raven_logs] flush loop error: %s^7"):format(tostring(err)))
+                Console.error("sql", "the write loop failed, it goes on: %s", tostring(err))
             end
             Wait(Config.FlushInterval or 1000)
         end
@@ -483,15 +489,15 @@ Config.DatabaseReady(function()
         while true do
             local ok, err = pcall(Store.purge)
             if not ok then
-                print(("^1[raven_logs] purge failed: %s^7"):format(tostring(err)))
+                Console.error("sql", "removing old logs failed: %s", tostring(err))
             end
             ok, err = pcall(Items.purge)
             if not ok then
-                print(("^1[raven_logs] item purge failed: %s^7"):format(tostring(err)))
+                Console.error("sql", "removing old item records failed: %s", tostring(err))
             end
             ok, err = pcall(Cars.purge)
             if not ok then
-                print(("^1[raven_logs] vehicle purge failed: %s^7"):format(tostring(err)))
+                Console.error("sql", "removing old vehicle records failed: %s", tostring(err))
             end
             Wait(6 * 3600 * 1000)
         end
