@@ -1,0 +1,85 @@
+Config = {}
+
+--@ Where a game shows when a script does not say: "top-left", "top-center", "top-right", "middle-left", "middle-center",
+--@ "middle-right", "bottom-left", "bottom-center", "bottom-right", or "random" for another place every time
+Config.Position = "bottom-center"
+
+--@ The places "random" picks from
+Config.RandomPositions = { "top-center", "middle-left", "middle-center", "middle-right", "bottom-center" }
+
+--@ Room between a game and the edge of the screen, in pixels of a 1080p screen. A position can have its own
+Config.Margin = {
+    x = 40,
+    y = 120,
+    ["top-center"] = { y = 90 },
+}
+
+--@ How hard a game is when a script does not say, one of the names below
+Config.Difficulty = "normal"
+
+--@ Every level multiplies what the game asks for. speed 1.5 is one and a half times as fast, zone 0.8 a smaller place to hit,
+--@ time 0.7 less time. Add your own the same way and use its name
+Config.Difficulties = {
+    easy = { speed = 0.75, zone = 1.4, time = 1.4 },
+    normal = { speed = 1.0, zone = 1.0, time = 1.0 },
+    hard = { speed = 1.25, zone = 0.8, time = 0.85 },
+    extreme = { speed = 1.5, zone = 0.65, time = 0.7 },
+}
+
+--@ The player can give up with this key, which counts as lost. A script can turn that off for its own game
+Config.Cancel = true
+Config.CancelKey = "ESCAPE"
+
+--@ ms the player has to look at the game before it begins
+Config.Delay = 800
+
+--@ ms the result stays on the screen. The script gets its answer before that
+Config.ResultTime = 800
+
+--@ The game is lost when this happens to the player
+Config.StopWhen = {
+    dead = true,
+    ragdoll = true,
+    damage = false,
+}
+
+--@ true lets the player walk and drive during a game. The keys of the game then also do what they do in GTA, so the controls in
+--@ MoveOff are off meanwhile. A script can set move for its own game
+Config.Move = false
+Config.MoveOff = { 23, 24, 25, 37, 38, 44, 45, 47, 58, 75, 140, 141, 142, 143, 257, 263, 264 }
+
+--@ false turns every sound off. A script can turn it off for its own game with sound = false.
+--@ An entry is a game sound { name = "...", set = "..." }, the name of a sound in config.sounds.lua of raven_notify, or false
+Config.Sounds = {
+    start = false,
+    --@ One of several steps was right: a letter, a digit, a pad
+    step = { name = "NAV_UP_DOWN", set = "HUD_FRONTEND_DEFAULT_SOUNDSET" },
+    hit = { name = "CONFIRM_BEEP", set = "HUD_MINI_GAME_SOUNDSET" },
+    perfect = { name = "CHECKPOINT_PERFECT", set = "HUD_MINI_GAME_SOUNDSET" },
+    miss = { name = "ERROR", set = "HUD_FRONTEND_DEFAULT_SOUNDSET" },
+    won = { name = "CHALLENGE_UNLOCKED", set = "HUD_AWARDS" },
+    lost = { name = "LOSER", set = "HUD_AWARDS" },
+}
+
+--@ A command to try the games: /minigame ring hard. false turns it off
+Config.TestCommand = false
+
+--@ Size and colours. scale 1.0 is the normal size. A colour left out keeps its own value.
+--@ Colours: accent, success, warning, danger, text, panel, written like "#0aaffb" or "rgba(12, 15, 23, 0.86)"
+Config.Look = {
+    scale = 1.0,
+    colors = {
+        accent = "#0aaffb",
+    },
+}
+
+Config.Texts = {
+    won = "Done",
+    --@ Won with every round perfect
+    perfect = "Perfect",
+    lost = "Failed",
+    time = "Out of time",
+    cancel = "Give up",
+    watch = "Watch",
+    repeatIt = "Your turn",
+}

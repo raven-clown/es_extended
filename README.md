@@ -18,6 +18,7 @@ The optional raven resources live in [`[raven]`](%5Braven%5D). Put that folder n
 | [raven_lib](%5Bcore%5D/raven_lib/README.md) | Shared libraries: storage, points, short messages, hooks, store view and rob rules, with swappable database and ledger adapters |
 | [raven_notify](%5Braven%5D/raven_notify/README.md) | Messages, items in and out, announcements, countdowns, key prompts, progress bars and sounds, all through exports on the client and the server |
 | [raven_playersname](%5Braven%5D/raven_playersname/README.md) | Names over heads with id, job, ping, health and armor, with rules by group and job for who sees which part of whom |
+| [raven_minigames](%5Braven%5D/raven_minigames/README.md) | Sixteen short games a script starts and waits for, from the client or the server: locks, wires, welding, codes and more |
 | [raven_inventory](%5Braven%5D/raven_inventory/README.md) | Inventory UI, hotbar and player search: install, config, exports |
 | [raven_vault](%5Braven%5D/raven_vault/README.md) | Personal and job vaults shown in the inventory |
 | [raven_trunk](%5Braven%5D/raven_trunk/README.md) | Vehicle trunks shown in the inventory, linked trunks for job scripts |

@@ -37,9 +37,9 @@ jobs:
       - name: Architecture check self test
         if: ${{ !cancelled() }}
         run: node tools/arch/self_test.js
-      - name: Notification queue tests
+      - name: Page rule tests
         if: ${{ !cancelled() }}
-        run: node --test '[[]raven]/raven_notify/web/tests/*.test.mjs'
+        run: node --test '[[]raven]/*/web/tests/*.test.mjs'
 
   admin-ui:
     name: Admin UI build

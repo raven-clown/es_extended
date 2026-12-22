@@ -1,0 +1,366 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { createMatch } from "../src/lib/match.js";
+import { nameOf } from "../src/lib/keys.js";
+
+const BASE = { delay: 500, pause: 300, rounds: 1, misses: 0, time: 20000, speed: 1, faster: 1, keys: ["E"], zone: 20, perfect: 25 };
+
+function play(note, seed = 7) {
+  const sounds = [];
+  const world = { now: 0, over: null, sounds };
+  let state = seed;
+  const random = () => {
+    state = (state * 16807) % 2147483647;
+    return state / 2147483647;
+  };
+  const match = createMatch({ ...BASE, ...note }, 0, { random, over: (end) => (world.over = end), sound: (name) => sounds.push(name) });
+  world.match = match;
+  world.view = () => match.view();
+  world.run = (ms, until) => {
+    for (const stop = world.now + ms; world.now < stop && !world.over; ) {
+      world.now += 10;
+      match.tick(world.now);
+      if (until?.(match.view())) return true;
+    }
+    return false;
+  };
+  world.tap = (key = "E") => {
+    match.press(key);
+    match.release(key);
+  };
+  world.run(500);
+  return world;
+}
+const middle = (view) => Math.abs(view.at - view.from - view.size / 2) < 0.02;
+
+test("nothing counts before the game begins", () => {
+  const match = createMatch({ ...BASE, game: "bar", pass: 1300 }, 0);
+  match.tick(100);
+  match.press("E");
+  assert.equal(match.view().misses, 0);
+  assert.equal(match.view().phase, "ready");
+});
+
+test("bar: the zone wins, its middle is perfect and the rest is a mistake", () => {
+  const good = play({ game: "bar", pass: 1300, rounds: 2 });
+  for (let i = 0; i < 2; i += 1) {
+    assert.ok(good.run(5000, (view) => view.phase === "play" && middle(view)));
+    good.tap();
+  }
+  assert.deepEqual(good.over, { reason: "won", perfect: 2, misses: 0 });
+
+  const bad = play({ game: "bar", pass: 1300, misses: 1 });
+  bad.run(5000, (view) => view.at < view.from - 0.05);
+  bad.tap();
+  assert.equal(bad.view().mark, "miss");
+  bad.tap();
+  assert.equal(bad.view().misses, 1, "a second press in the pause is not a second mistake");
+  bad.run(5000, (view) => view.phase === "play" && view.at < view.from - 0.05);
+  bad.tap();
+  assert.deepEqual(bad.over, { reason: "lost", perfect: 0, misses: 2 });
+});
+
+test("bar: the marker stays on the bar at any speed", () => {
+  const world = play({ game: "bar", pass: 60 });
+  world.run(3000, (view) => assert.ok(view.at >= 0 && view.at <= 1) || false);
+});
+
+test("ring: the right key in the zone, and a needle that goes by is a mistake", () => {
+  const good = play({ game: "ring", pass: 2000, first: 0.35, keys: ["W", "A"] });
+  good.run(5000, middle);
+  good.tap(good.view().key);
+  assert.equal(good.over.reason, "won");
+
+  const wrong = play({ game: "ring", pass: 2000, first: 0.35, keys: ["W", "A"] });
+  wrong.run(5000, middle);
+  wrong.tap(wrong.view().key === "W" ? "A" : "W");
+  assert.equal(wrong.over.reason, "lost");
+
+  const late = play({ game: "ring", pass: 2000, first: 0.35, keys: ["W"] });
+  late.run(5000);
+  assert.equal(late.over.reason, "lost");
+});
+
+test("hold: let go inside the zone", () => {
+  const good = play({ game: "hold", pass: 1500, first: 0.35 });
+  good.match.press("E");
+  good.run(5000, middle);
+  good.match.release("E");
+  assert.deepEqual(good.over, { reason: "won", perfect: 1, misses: 0 });
+
+  const long = play({ game: "hold", pass: 1500, first: 0.35 });
+  long.match.press("E");
+  long.run(5000);
+  assert.equal(long.over.reason, "lost");
+
+  const short = play({ game: "hold", pass: 1500, first: 0.35 });
+  short.tap();
+  assert.equal(short.over, null, "a tap is not a try");
+});
+
+test("twobuttons: only in turn, and it runs empty", () => {
+  const world = play({ game: "twobuttons", keys: ["A", "D"], power: 10, drain: 10 });
+  world.tap("A");
+  world.tap("A");
+  assert.equal(world.view().fill, 0);
+  assert.equal(world.view().key, "D");
+  world.tap("D");
+  world.run(500);
+  assert.ok(world.view().fill < 0.1);
+  for (let i = 0; i < 20 && !world.over; i += 1) world.tap(i % 2 ? "D" : "A");
+  assert.equal(world.over.reason, "won");
+});
+
+test("keys: in order, a mistake keeps the row unless it starts over", () => {
+  for (const restart of [false, true]) {
+    const world = play({ game: "keys", keys: ["Q", "W"], length: 5, grow: 0, misses: 1, restart });
+    const { row } = world.view();
+    world.tap(row[0]);
+    world.tap(row[1] === "Q" ? "W" : "Q");
+    world.run(400);
+    assert.equal(world.view().at, restart ? 0 : 1);
+    for (const key of world.view().row.slice(world.view().at)) world.tap(key);
+    assert.deepEqual(world.over, { reason: "won", perfect: 0, misses: 1 });
+  }
+});
+
+test("a key that is not of the game is no mistake, and a held one counts once", () => {
+  const world = play({ game: "keys", keys: ["Q"], length: 3 });
+  world.tap("Z");
+  world.match.press("Q");
+  world.match.press("Q");
+  assert.equal(world.view().at, 1);
+  assert.equal(world.over, null);
+});
+
+test("memory: shows the row, then waits for it", () => {
+  const world = play({ game: "memory", keys: ["UP", "DOWN"], length: 4, grow: 1, show: 400, rounds: 2 });
+  for (const length of [4, 5]) {
+    const seen = [];
+    let before = null;
+    world.run(9000, (view) => {
+      if (view.phase === "play" && view.watching && view.lit && !before) seen.push(view.lit);
+      before = view.watching ? view.lit : null;
+      return view.phase === "play" && !view.watching;
+    });
+    assert.equal(seen.length, length);
+    for (const key of seen) world.tap(key);
+    world.run(320);
+  }
+  assert.equal(world.over.reason, "won");
+});
+
+test("code: every digit on the one above it", () => {
+  const world = play({ game: "code", pass: 280, length: 3, misses: 1 });
+  world.tap();
+  assert.equal(world.view().misses, 1);
+  for (let i = 0; i < 3; i += 1) {
+    assert.ok(world.run(9000, (view) => view.phase === "play" && view.digit === view.target[view.at]));
+    world.tap();
+  }
+  assert.equal(world.over.reason, "won");
+});
+
+test("balance: falls by itself and can be held by hand", () => {
+  for (let seed = 1; seed <= 20; seed += 1) {
+    const alone = play({ game: "balance", keys: ["A", "D"], zone: 34, hold: 6000, pull: 1 }, seed);
+    alone.run(15000);
+    assert.equal(alone.over.reason, "lost", `seed ${seed} alone`);
+
+    const world = play({ game: "balance", keys: ["A", "D"], zone: 34, hold: 6000, pull: 1 }, seed);
+    // Somebody who looks four times a second
+    while (!world.over && world.now < 20000) {
+      const { at } = world.view();
+      world.match.release("A");
+      world.match.release("D");
+      if (at > 0.08) world.match.press("A");
+      if (at < -0.08) world.match.press("D");
+      world.run(120);
+      world.match.release("A");
+      world.match.release("D");
+      world.run(100);
+    }
+    assert.equal(world.over?.reason, "won", `seed ${seed} by hand`);
+  }
+});
+
+test("pulse: every beat on the mark, one that passes is a mistake and comes again", () => {
+  const world = play({ game: "pulse", pass: 2600, length: 5, zone: 12, gap: 0.22, misses: 1 });
+  world.run(9000, (view) => view.misses === 1);
+  let hits = 0;
+  while (!world.over && world.run(9000, (view) => view.phase === "play" && view.beats.some((beat) => !beat.good && !beat.gone && Math.abs(beat.at - 0.2) < 0.02))) {
+    world.tap();
+    hits += 1;
+  }
+  assert.equal(hits, 5);
+  assert.equal(world.over.reason, "won");
+});
+
+test("stack: what hangs over is cut off, next to the tower is a mistake", () => {
+  const good = play({ game: "stack", pass: 1500, length: 4 });
+  while (!good.over && good.run(9000, (view) => view.phase === "play" && Math.abs(view.at - view.tower.at(-1).from) < 0.015)) good.tap();
+  assert.deepEqual(good.over, { reason: "won", perfect: 1, misses: 0 });
+
+  const cut = play({ game: "stack", pass: 1500, length: 4 });
+  cut.run(9000, (view) => view.tower[0].from - view.at > 0.08 && view.tower[0].from - view.at < 0.12);
+  cut.tap();
+  assert.ok(cut.view().wide < 0.35 && cut.view().wide > 0.28);
+
+  const off = play({ game: "stack", pass: 1500, length: 9, misses: 0 });
+  for (let i = 0; i < 9 && !off.over; i += 1) {
+    off.run(9000, (view) => view.at < 0.01 || view.at + view.wide > 0.99);
+    off.tap();
+  }
+  assert.equal(off.over.reason, "lost");
+});
+
+const steer = (world, keys, wish) => {
+  while (!world.over && world.now < 60000) {
+    const want = wish(world.view());
+    for (const key of keys) if (key !== want) world.match.release(key);
+    if (want) world.match.press(want);
+    world.run(60);
+  }
+};
+
+test("weld: can be followed by hand, and is lost without", () => {
+  for (let seed = 1; seed <= 20; seed += 1) {
+    const note = { game: "weld", keys: ["W", "S"], zone: 22, hold: 8000, slack: 1800, time: 40000 };
+    const world = play(note, seed);
+    steer(world, note.keys, ({ at, line }) => (line[8] < at - 0.03 ? "W" : line[8] > at + 0.03 ? "S" : null));
+    assert.equal(world.over.reason, "won", `seed ${seed}`);
+    const alone = play(note, seed);
+    alone.run(60000);
+    assert.notEqual(alone.over.reason, "won", `seed ${seed} alone`);
+  }
+});
+
+test("align: locks after a while in the sector", () => {
+  for (let seed = 1; seed <= 20; seed += 1) {
+    const note = { game: "align", keys: ["A", "D"], zone: 26, perfect: 30, hold: 900, pull: 1, rounds: 3, time: 25000 };
+    const world = play(note, seed);
+    steer(world, note.keys, ({ at, goal }) => {
+      const way = ((goal - at + 540) % 360) - 180;
+      return Math.abs(way) < 9 ? null : way < 0 ? "A" : "D";
+    });
+    assert.equal(world.over.reason, "won", `seed ${seed}`);
+  }
+});
+
+test("pressure: a tank bursts, too early is a mistake, and it can be held", () => {
+  const note = { game: "pressure", keys: ["1", "2", "3", "4"], length: 4, power: 55, hold: 14000, time: 40000 };
+  const alone = play(note);
+  alone.run(20000);
+  assert.equal(alone.over.reason, "lost");
+  const early = play({ ...note, length: 2 });
+  early.view().tanks.some((tank) => tank.fill < 0.35 && (early.tap(tank.key), true));
+  assert.equal(early.over.reason, "lost");
+  const good = play(note);
+  while (!good.over) {
+    const full = good.view().tanks.find((tank) => tank.fill > 0.7);
+    if (full) good.tap(full.key);
+    good.run(150);
+  }
+  assert.equal(good.over.reason, "won");
+});
+
+test("route: never solved at the start and always solvable", () => {
+  for (let seed = 1; seed <= 200; seed += 1) {
+    const size = 3 + (seed % 4);
+    const world = play({ game: "route", keys: ["W", "A", "S", "D", "SPACE"], grid: size, time: 0 }, seed);
+    assert.equal(world.view().out, false);
+    // Looks for the way through that the kinds of the tiles allow
+    const { tiles, entry, exit } = world.view();
+    const straight = (tile) => tile === 5 || tile === 10;
+    const seen = new Set();
+    const find = (x, y, from) => {
+      if (x === size) return y === exit && from === 8 ? [] : null;
+      if (x < 0 || y < 0 || y >= size || seen.has(y * size + x)) return null;
+      seen.add(y * size + x);
+      const outs = straight(tiles[y * size + x]) ? [{ 1: 4, 2: 8, 4: 1, 8: 2 }[from]] : from === 1 || from === 4 ? [2, 8] : [1, 4];
+      for (const out of outs) {
+        const [dx, dy, next] = { 1: [0, -1, 4], 2: [1, 0, 8], 4: [0, 1, 1], 8: [-1, 0, 2] }[out];
+        const rest = find(x + dx, y + dy, next);
+        if (rest) return [[y * size + x, from | out], ...rest];
+      }
+      seen.delete(y * size + x);
+      return null;
+    };
+    const way = find(0, entry, 8);
+    assert.ok(way, `seed ${seed}`);
+    for (const [place, want] of way) for (let i = 0; i < 4 && !world.over && world.view().tiles[place] !== want; i += 1) world.match.click(place);
+    assert.equal(world.over?.reason, "won", `seed ${seed}`);
+  }
+});
+
+test("route: the keys move and turn", () => {
+  const world = play({ game: "route", keys: ["W", "A", "S", "D", "SPACE"], grid: 4 });
+  const { at, entry } = world.view();
+  assert.equal(at, entry * 4);
+  world.tap("D");
+  world.tap("A");
+  world.tap("A");
+  assert.equal(world.view().at, at);
+  const before = world.view().tiles[at];
+  world.tap("SPACE");
+  assert.notEqual(world.view().tiles[at], before);
+});
+
+test("wires: by key or mouse, a wrong end is a mistake", () => {
+  const world = play({ game: "wires", keys: ["1", "2", "3", "4"], length: 4, misses: 1 });
+  const { left, right } = world.view();
+  world.tap(String(right.findIndex((kind) => kind !== left[0]) + 1));
+  assert.equal(world.view().misses, 1);
+  world.run(400);
+  world.match.click({ side: "left", kind: left[2] });
+  world.match.click({ side: "right", kind: left[2] });
+  assert.equal(world.view().at, left[0]);
+  world.match.click({ side: "right", kind: left[2] });
+  assert.equal(world.over, null, "an end that is taken does nothing");
+  for (const kind of [left[0], left[1], left[3]]) world.tap(String(right.indexOf(kind) + 1));
+  assert.equal(world.over.reason, "won");
+});
+
+test("targets: the click has to be in time and on it", () => {
+  const good = play({ game: "targets", keys: [], length: 5, show: 1200, zone: 20 });
+  for (let i = 0; i < 5; i += 1) good.match.click(good.view().target.id);
+  assert.equal(good.over.reason, "won");
+  const late = play({ game: "targets", keys: [], length: 5, show: 1200, zone: 20 });
+  late.run(3000);
+  assert.equal(late.over.reason, "lost");
+  const beside = play({ game: "targets", keys: [], length: 5, show: 1200, zone: 20 });
+  beside.match.click(null);
+  assert.equal(beside.over.reason, "lost");
+});
+
+test("the time runs out, also while the window was asleep", () => {
+  const world = play({ game: "code", pass: 280, length: 3, time: 3000 });
+  world.run(5000);
+  assert.equal(world.over.reason, "time");
+  assert.equal(world.now, 3500);
+  const asleep = play({ game: "ring", pass: 2000, first: 0.35 });
+  asleep.match.tick(90000);
+  assert.equal(asleep.over.reason, "time");
+});
+
+test("giving up ends it once", () => {
+  const world = play({ game: "bar", pass: 1300 });
+  world.match.cancel();
+  world.match.cancel();
+  world.tap();
+  assert.deepEqual(world.over, { reason: "cancel", perfect: 0, misses: 0 });
+});
+
+test("sounds: a step, a hit and a mistake, the end has its own", () => {
+  const world = play({ game: "keys", keys: ["Q", "W"], length: 2, grow: 0, rounds: 2, misses: 1 });
+  const { row } = world.view();
+  world.tap(row[0]);
+  world.tap(row[1]);
+  world.run(320);
+  world.tap(world.view().row[0] === "Q" ? "W" : "Q");
+  assert.deepEqual(world.sounds, ["step", "hit", "miss"]);
+});
+
+test("keys are told by their place on the keyboard", () => {
+  assert.deepEqual(["KeyE", "Digit4", "Numpad4", "ArrowUp", "Space", "ShiftLeft", "F5"].map(nameOf), ["E", "4", "4", "UP", "SPACE", "SHIFT", null]);
+});
