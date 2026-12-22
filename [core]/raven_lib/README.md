@@ -139,6 +139,24 @@ A point can also have:
 
 `RavenPoints.spawned(kind, entity, p)` and `RavenPoints.removed(kind, entity, p)` run for every prop and ped, `kind` is `"object"` or `"ped"`. `RavenPoints.whileDead = true` lets a dead player use the points.
 
+## Actions (client)
+
+What the ped of the player does while a bar or a game runs. Everything is given back with `stop`.
+
+```lua
+--@ fxmanifest.lua
+client_scripts { "@raven_lib/adapters/act.lua" }
+
+local act = RavenAct.start({
+    anim = { dict = "mini@repair", clip = "fixing_a_ped", flag = 49 },
+    prop = { model = "prop_tool_wrench", bone = 57005 },
+    freeze = true,
+}, -1)
+act.stop()
+```
+
+`scenario = "WORLD_HUMAN_HAMMERING"` takes the place of `anim`. The second argument is how many ms the animation runs, `-1` until `stop`. `act.stop(true)` also ends what the ped did before.
+
 ## Messages (shared)
 
 A message from the server travels as one number instead of a sentence. Both sides load the same locale file, the server sends the place of the text in it and the client looks it up.
