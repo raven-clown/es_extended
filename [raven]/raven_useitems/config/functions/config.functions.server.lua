@@ -12,7 +12,7 @@ end
 
 --@ Revive one player. by is who used the item
 Config.Hooks.Revive = function(playerId, by)
-    TriggerClientEvent("esx_ambulancejob:revive", playerId)
+    TriggerClientEvent(Config.EventRoute.revive, playerId)
 end
 
 --@ True when the player may not use items right now, for example with hands up or while being robbed.
@@ -36,4 +36,14 @@ Config.Hooks.InArea = function(playerId, name, coords)
         end
     end
     return false
+end
+
+--@ Runs before a use starts, after every rule of the item passed. Return false to stop it, and a text or a key of
+--@ config.locale.lua to say why. target is a server id, a list of them or the network id of a vehicle, or nil
+Config.Hooks.WillUse = function(playerId, name, def, target)
+    return true
+end
+
+--@ Runs after the item was taken and its effect ran
+Config.Hooks.OnUse = function(playerId, name, def, target)
 end

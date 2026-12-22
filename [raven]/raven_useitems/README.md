@@ -23,6 +23,7 @@ Pressing X, dying or the server saying no cancels a use, and the item is kept. I
 
 - This core (`raven_core` 3.1.0 or newer)
 - [raven_inventory](../raven_inventory/README.md) for the instant start. Other inventories work through the core's `esx:useItem`, with one more round trip before the animation
+- [raven_lib](../../[core]/raven_lib/README.md) 1.1.0 or newer
 - [raven_logs](../raven_logs/README.md) is optional, every use is written to the `useitems` category
 
 ## Install
@@ -33,6 +34,7 @@ Pressing X, dying or the server saying no cancels a use, and the item is kept. I
 4. Keep it in `server.cfg` after the inventory:
 
    ```
+   ensure raven_lib
    ensure raven_inventory
    ensure raven_useitems
    ```
@@ -41,13 +43,27 @@ Pressing X, dying or the server saying no cancels a use, and the item is kept. I
 
 | File | What it sets |
 | --- | --- |
-| `config.general.lua` | Agency jobs, timing tolerance, gap between uses, cancel key, areas, log category |
+| `config.general.lua` | Agency jobs, timing tolerance, gap between uses, cancel key, areas, arrow colour (`TargetColor`), messages (`Notify`), log category |
 | `config.items.lua` | Every usable item: time, animation, blocked controls, target, distance, job, area and effect |
 | `config.locale.lua` | Messages |
-| `functions/config.functions.server.lua` | Who counts as down, how to revive, area check, item guard (players being robbed cannot use items) |
-| `functions/config.functions.client.lua` | Client checks, client effects (unjail, skin menu, ped menu, oxygen, body bag) and the progress bar |
+| `config.events.lua` | Event names of the framework |
+| `functions/config.framework.server.lua` | How the player, items, money, messages and logs are reached in the framework |
+| `functions/config.functions.server.lua` | Who counts as down, how to revive, area check, item guard (players being robbed cannot use items), before and after a use |
+| `functions/config.functions.client.lua` | Messages, client checks, client effects (unjail, skin menu, ped menu, oxygen, body bag), the progress bar, before, at the start and at the end of a use |
 
 Effects: `give`, `ammo`, `heal`, `armour`, `repair`, `revive`, `revive_near` and `client`. The header of `config.items.lua` lists every field.
+
+## Your own notifications
+
+Every message goes through `Config.Hooks.Notify` in `config/functions/config.functions.client.lua`. Put your own script there, nothing else has to change:
+
+```lua
+Config.Hooks.Notify = function(text, kind, code)
+    exports.my_notify:Show(text, kind)
+end
+```
+
+`code` is the key of the text in `config.locale.lua`. `Config.Notify` sets how long a message shows, or hides one. The server sends only the number of a text, the client reads it from its own `config.locale.lua`.
 
 ## Exports
 

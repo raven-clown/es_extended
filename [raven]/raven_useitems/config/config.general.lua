@@ -31,6 +31,9 @@ Config.DeadHealth = 0
 --@ Key that cancels a use (73 = X)
 Config.CancelKey = 73
 
+--@ Colour of the arrow over downed players an item will reach: red, green, blue, alpha
+Config.TargetColor = { 10, 175, 251, 160 }
+
 --@ Named areas an item can be limited to with area = "name". Set these to your own zones
 Config.Areas = {
     council = {
@@ -40,3 +43,10 @@ Config.Areas = {
 
 --@ raven_logs category for item uses. Empty turns logging off
 Config.LogCategory = "useitems"
+
+--@ How the messages look. default is for all of them; a key of config.locale.lua sets one message on its own, false hides it.
+--@ duration is in ms, title is optional
+Config.Notify = {
+    default = { title = nil, duration = 5000 },
+    -- cancelled = false,
+}

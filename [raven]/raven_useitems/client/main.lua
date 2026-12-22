@@ -1,12 +1,16 @@
 local L = Config.Locale
 local REPLY_WAIT <const> = 5000
+local ARROW <const> = Config.TargetColor or { 10, 175, 251, 160 }
 
 local current
 local seq = GetGameTimer() % 1000000000
 
-local function notify(text, kind)
-    TriggerEvent("esx:showNotification", text, kind or "error")
+--@ key is a key of config.locale.lua or a text of your own
+local function notify(key)
+    Config.Hooks.Notify(L[key] or key, "error", L[key] and key or nil)
 end
+
+local notice = RavenNotice.new(L)
 
 local function loadDict(dict)
     if HasAnimDictLoaded(dict) then
@@ -86,7 +90,7 @@ local function deadNear(radius, max)
     return peds, ids
 end
 
-local function stop(use)
+local function stop(use, done)
     if current ~= use then
         return
     end
@@ -103,6 +107,7 @@ local function stop(use)
     if use.progress then
         pcall(Config.Progress.stop, use.name, use.def)
     end
+    RavenHooks.run("OnEnd", use.name, use.def, done == true)
 end
 
 local function cancel(use, reason)
@@ -112,7 +117,7 @@ local function cancel(use, reason)
     TriggerServerEvent("raven_useitems:cancel", use.token)
     stop(use)
     if reason then
-        notify(L[reason] or L.failed)
+        notify(L[reason] and reason or "failed")
     end
 end
 
@@ -166,7 +171,7 @@ local function run(use)
         if markers then
             for i = 1, #markers do
                 local c = GetEntityCoords(markers[i])
-                DrawMarker(2, c.x, c.y, c.z + 0.5, 0.0, 0.0, 0.0, 180.0, 0.0, 0.0, 0.3, 0.3, 0.3, 10, 175, 251, 160, false, true, 2, false, nil, nil, false)
+                DrawMarker(2, c.x, c.y, c.z + 0.5, 0.0, 0.0, 0.0, 180.0, 0.0, 0.0, 0.3, 0.3, 0.3, ARROW[1], ARROW[2], ARROW[3], ARROW[4] or 160, false, true, 2, false, nil, nil, false)
             end
         end
         if downed(ped) then
@@ -201,7 +206,7 @@ local function start(name)
         return false
     end
     if current then
-        notify(L.busy)
+        notify("busy")
         return true
     end
     local ped = PlayerPedId()
@@ -209,14 +214,14 @@ local function start(name)
         return true
     end
     if def.onFoot and IsPedInAnyVehicle(ped, true) then
-        notify(L.in_vehicle)
+        notify("in_vehicle")
         return true
     end
     local check = def.check and Config.ClientChecks[def.check]
     if check then
         local ok, why = check(def)
         if not ok then
-            notify(why or L.failed)
+            notify(why or "failed")
             return true
         end
     end
@@ -224,32 +229,41 @@ local function start(name)
     if def.effect and def.effect.type == "revive_near" then
         markers, target = deadNear(tonumber(def.effect.radius) or 10.0, Config.ReviveMax or 8)
         if #target == 0 then
-            notify(L.no_target)
+            notify("no_target")
             return true
         end
     elseif def.target == "vehicle" then
         vehicle = vehicleInFront(ped, def.distance or 4.0)
         if not vehicle or not NetworkGetEntityIsNetworked(vehicle) then
-            notify(L.no_target)
+            notify("no_target")
             return true
         end
         if def.driverFree and not IsVehicleSeatFree(vehicle, -1) then
-            notify(L.driver)
+            notify("driver")
             return true
         end
         target = VehToNet(vehicle)
     elseif def.target == "dead_player" then
         target = deadPlayerNear(def.distance or 3.0)
         if not target then
-            notify(L.no_target)
+            notify("no_target")
             return true
         end
+    end
+
+    local may, refusal = RavenHooks.allow("WillUse", name, def)
+    if not may or current then
+        if refusal then
+            notify(refusal)
+        end
+        return true
     end
 
     seq = seq + 1
     local use = { token = seq, name = name, def = def, at = GetGameTimer(), target = target, vehicle = vehicle, markers = markers }
     current = use
     TriggerServerEvent("raven_useitems:begin", name, seq, target)
+    RavenHooks.run("OnStart", name, def)
     if (def.duration or 0) > 0 then
         CreateThread(function()
             run(use)
@@ -269,13 +283,13 @@ RegisterNetEvent("raven_useitems:refused", function(token, reason)
         return
     end
     stop(use)
-    notify(L[reason] or L.failed)
+    Config.Hooks.Notify(notice.read(reason))
 end)
 
 RegisterNetEvent("raven_useitems:done", function(token)
     local use = current
     if use and use.token == token then
-        stop(use)
+        stop(use, true)
     end
 end)
 
@@ -283,12 +297,14 @@ RegisterNetEvent("raven_useitems:use", function(name)
     start(name)
 end)
 
-RegisterNetEvent("raven_useitems:effect", function(name, args, target)
-    local fn = Config.ClientEffects[name]
+RegisterNetEvent("raven_useitems:effect", function(item, target)
+    local def = Config.Items[item]
+    local effect = def and def.effect or {}
+    local fn = Config.ClientEffects[effect.name]
     if fn then
-        local ok, err = pcall(fn, args or {}, target)
+        local ok, err = pcall(fn, effect.args or {}, target)
         if not ok then
-            print(("^1[raven_useitems] effect %s failed: %s^7"):format(tostring(name), tostring(err)))
+            print(("^1[raven_useitems] effect %s failed: %s^7"):format(tostring(effect.name), tostring(err)))
         end
     end
 end)
