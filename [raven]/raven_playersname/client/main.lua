@@ -1,5 +1,5 @@
 local OWN <const> = GetCurrentResourceName()
-local STATE <const> = "raven_name"
+local STATE <const> = "raven_name:"
 local MODE <const> = "raven_names"
 local HEAD <const> = 0x796E
 local HAS_LOS <const> = 17
@@ -41,7 +41,7 @@ local function person(serverId)
     local known = people[serverId]
     if not known or now >= known.till then
         known = Config.FrameworkPerson(serverId) or {}
-        known.extra = NameLayers.clean(Player(serverId).state[STATE])
+        known.extra = GlobalState[STATE .. serverId] or {}
         known.till = now + PERSON_MS
         people[serverId] = known
     end
@@ -323,8 +323,8 @@ CreateThread(function()
     end
 end)
 
-AddStateBagChangeHandler(STATE, nil, function(bagName)
-    local id = tonumber(bagName:match("^player:(%d+)$"))
+AddStateBagChangeHandler(nil, "global", function(_, key)
+    local id = tonumber(key:match("^raven_name:(%d+)$"))
     if id and people[id] then
         people[id].till = 0
     end

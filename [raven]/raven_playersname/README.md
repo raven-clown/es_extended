@@ -61,7 +61,7 @@ Config.Parts.health = { see = { groups = { "admin" }, jobs = { "ambulance" } }, 
 Config.Parts.job = { see = { sameJob = true }, of = true, distance = 6.0 }
 ```
 
-The rules decide what the screen shows. The name, group and job of every player are in their state on each client, like any script of the core has them, so do not use this to keep a secret. Keep `sv_stateBagStrictMode true` from `server.cfg.example`, so only the server can change them. What this resource sets itself is put back when a player changes it, with or without that line.
+The rules decide what the screen shows. The name, group and job of every player are in their state on each client, like any script of the core has them, so do not use this to keep a secret. Keep `sv_stateBagStrictMode true` from `server.cfg.example`, so only the server can change them. What scripts and staff set through this resource is in the global state, only the server can write there.
 
 ## Commands
 

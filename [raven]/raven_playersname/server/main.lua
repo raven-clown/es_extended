@@ -1,8 +1,7 @@
 local OWN <const> = GetCurrentResourceName()
-local STATE <const> = "raven_name"
+local STATE <const> = "raven_name:"
 local MODE <const> = "raven_names"
 local ASK_MS <const> = 700
-local RESTORE_MS <const> = 500
 
 local texts = RavenNotice.new(Config.Locale)
 local layers = NameLayers.new()
@@ -59,10 +58,11 @@ local function online(playerId)
     return playerId and playerId > 0 and GetPlayerName(playerId) and playerId or nil
 end
 
+--@ In the global state and not in the one of the player, because only the server can write there
+local published = {}
 local function publish(playerId, data)
-    if GetPlayerName(playerId) then
-        Player(playerId).state:set(STATE, data, true)
-    end
+    GlobalState[STATE .. playerId] = data
+    published[playerId] = data and true or nil
 end
 
 local function mayUse(playerId, name)
@@ -207,39 +207,22 @@ exports("setPart", function(part, on)
     return true
 end)
 
---@ Only the server writes this state. On a server without sv_stateBagStrictMode a player who changes it gets it back
-local restoring = {}
-AddStateBagChangeHandler(STATE, nil, function(bagName, _, value)
-    local id = tonumber(bagName:match("^player:(%d+)$"))
-    if not id or restoring[id] or NameLayers.same(value, layers.read(id)) then
-        return
-    end
-    restoring[id] = true
-    SetTimeout(RESTORE_MS, function()
-        restoring[id] = nil
-        if GetPlayerName(id) and not NameLayers.same(Player(id).state[STATE], layers.read(id)) then
-            publish(id, layers.read(id))
-        end
-    end)
-end)
-
 AddEventHandler("playerDropped", function()
     layers.drop(source)
     askedAt[source] = nil
+    if published[source] then
+        publish(source, nil)
+    end
 end)
 
 AddEventHandler("onResourceStop", function(resource)
     if resource == OWN then
+        for playerId in pairs(published) do
+            GlobalState[STATE .. playerId] = nil
+        end
         return
     end
     for _, playerId in ipairs(layers.players(resource)) do
         publish(playerId, layers.clear(playerId, resource))
     end
 end)
-
---@ What was set before a restart of this resource is gone here, so it goes from the players too
-for _, playerId in ipairs(GetPlayers()) do
-    if Player(playerId).state[STATE] ~= nil then
-        Player(playerId).state:set(STATE, nil, true)
-    end
-end

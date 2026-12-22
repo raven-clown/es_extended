@@ -16,39 +16,6 @@ local function cut(value, most)
     return utf8.len(value) and value or nil
 end
 
---@ The state of a player, without anything the server does not write
----@return table { n, t, c, h }
-function NameLayers.clean(value)
-    if type(value) ~= "table" then
-        return {}
-    end
-    return {
-        n = cut(value.n, FIELDS.name),
-        t = cut(value.t, FIELDS.tag),
-        c = cut(value.c, FIELDS.color),
-        h = value.h == true or nil,
-    }
-end
-
----@return boolean
-function NameLayers.same(value, wanted)
-    wanted = wanted or {}
-    if value ~= nil and type(value) ~= "table" then
-        return false
-    end
-    for key, entry in pairs(value or {}) do
-        if wanted[key] ~= entry then
-            return false
-        end
-    end
-    for key, entry in pairs(wanted) do
-        if not value or value[key] ~= entry then
-            return false
-        end
-    end
-    return true
-end
-
 function NameLayers.new()
     local self = {}
     local layers = {}

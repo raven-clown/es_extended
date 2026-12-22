@@ -8,9 +8,8 @@ local function at(x) return setmetatable({ x = x, y = 0.0, z = 0.0 }, point) end
 --@ players = { [server id] = { x, group, job, name, ... } }. The client is always player 1
 local function boot(side, players, change)
     world = { exported = {}, events = {}, nui = {}, page = {}, sent = {}, commands = {}, threads = {}, now = 10000, kvp = {}, drawn = {}, notes = {}, printed = {}, players = players }
-    for id, player in ipairs(players) do
+    for _, player in ipairs(players) do
         player.state = { name = player.name, group = player.group or "user", job = { name = player.job or "unemployed", grade = player.grade or 0 } }
-        player.state.set = function(self, key, value) self[key] = value world.published = { id, value } end
     end
     GlobalState = {}
     Player = function(id) return { state = (world.players[tonumber(id)] or { state = {} }).state } end
@@ -22,7 +21,15 @@ local function boot(side, players, change)
         table.insert(world.events[name], fn)
     end
     RegisterNetEvent = AddEventHandler
-    AddStateBagChangeHandler = function(_, _, fn) world.bag = fn end
+    --@ The server gave a player another label
+    AddStateBagChangeHandler = function(_, bag, fn)
+        assert(bag == "global")
+        world.give = function(id, value)
+            GlobalState["raven_name:" .. id] = value
+            fn("global", "raven_name:" .. id, value)
+        end
+        fn("global", "other", 1)
+    end
     RegisterNUICallback = function(name, fn) world.nui[name] = fn end
     RegisterCommand = function(name, fn) world.commands[name] = fn end
     RegisterKeyMapping = function(name, _, _, key) world.key = { name, key } end
@@ -35,7 +42,7 @@ local function boot(side, players, change)
     GetPlayers = function() return {} end
     GetPlayerName = function(id) return world.players[tonumber(id)] and "Account" .. tonumber(id) or nil end
     GetPlayerPing = function(id) return id * 10 end
-    SetTimeout = function(ms, fn) if ms == 0 then fn() else world.later = fn end end
+    SetTimeout = function() end
     CreateThread = function(fn)
         local thread = coroutine.create(fn)
         world.threads[#world.threads + 1] = thread
@@ -127,7 +134,6 @@ local function boot(side, players, change)
         "raven_playersname/config/config.general.lua", "raven_playersname/config/config.parts.lua",
         "raven_playersname/config/config.look.lua", "raven_playersname/config/config.locale.lua",
         "raven_playersname/shared/domain/rules.lua", "raven_playersname/shared/domain/mode.lua",
-        "raven_playersname/shared/domain/layers.lua",
         ("raven_playersname/config/functions/config.framework.%s.lua"):format(side),
         ("raven_playersname/config/functions/config.functions.%s.lua"):format(side),
     }) do
@@ -148,6 +154,7 @@ local function boot(side, players, change)
         end
         if world.nui.ready and not players.slowPage then world.open() end
     else
+        load_module("raven_playersname/shared/domain/layers.lua")
         load_module("raven_playersname/server/main.lua")
     end
 end
@@ -304,12 +311,10 @@ end)
 
 test("what_a_script_set_shows", function()
     boot("client", { { x = 0.0, name = "Me" }, { x = 1.0, name = "Joe" } })
-    world.players[2].state.raven_name = { n = "Agent", t = "vip" }
-    world.bag("player:2")
+    world.give(2, { n = "Agent", t = "vip" })
     look()
     eq({ shown()[0], world.exported.getName(2), world.exported.getName(2, "account") }, { "2 Agent VIP", "Agent", "Account2" })
-    world.players[2].state.raven_name = { h = true }
-    world.bag("player:2")
+    world.give(2, { h = true })
     look(3)
     eq(drawnNow(), 0)
 end)
@@ -356,10 +361,10 @@ end)
 
 test("a_change_of_a_script_shows_at_once", function()
     boot("client", { { x = 0.0, name = "Me" }, { x = 1.0, name = "Joe" } })
-    world.players[2].state.raven_name = { n = "Agent" }
+    GlobalState["raven_name:2"] = { n = "Agent" }
     look(1, 200)
     eq(shown()[0], "2 Joe", "what is known counts for a second")
-    world.bag("player:2")
+    world.give(2, { n = "Agent" })
     look(1, 200)
     eq(shown()[0], "2 Agent")
 end)
@@ -367,8 +372,7 @@ end)
 test("a_name_from_a_script_goes_before_the_account", function()
     boot("client", { { x = 0.0, name = "Me" }, { x = 1.0, name = "Joe" } }, function(config) config.Name = "account" end)
     eq(shown()[0], "2 Account2")
-    world.players[2].state.raven_name = { n = "Agent" }
-    world.bag("player:2")
+    world.give(2, { n = "Agent" })
     look()
     eq({ shown()[0], world.exported.getName(2, "account") }, { "2 Agent", "Account2" })
 end)
@@ -527,42 +531,33 @@ end)
 test("staff_hides_a_name_and_shows_it_again", function()
     boot("server", { { name = "Me" }, { name = "Boss", group = "admin" } })
     world.commands.hidename(1, {})
-    eq(world.published, nil)
+    eq(GlobalState["raven_name:1"], nil)
     world.commands.hidename(2, {})
-    eq({ world.published, world.exported.isHidden(2) }, { { 2, { h = true } }, true })
+    eq({ GlobalState["raven_name:2"], world.exported.isHidden(2) }, { { h = true }, true })
     world.commands.hidename(2, {})
-    eq({ world.players[2].state.raven_name, world.exported.isHidden(2) }, { nil, false })
+    eq({ GlobalState["raven_name:2"], world.exported.isHidden(2) }, { nil, false })
     world.commands.hidename(2, { "1" })
-    eq(world.published, { 1, { h = true } })
+    eq(GlobalState["raven_name:1"], { h = true })
     world.commands.hidename(2, { "99" })
-    eq(world.published[1], 1)
+    eq(GlobalState["raven_name:99"], nil)
 end)
 
-test("a_player_who_changes_their_own_label_gets_it_back", function()
+test("what_a_player_writes_into_their_own_state_does_not_show", function()
+    boot("client", { { x = 0.0, name = "Me" }, { x = 1.0, name = "Joe" } })
+    world.players[2].state.raven_name = { n = "Boss", h = true }
+    world.players[2].state["raven_name:2"] = { n = "Boss", h = true }
+    look(3)
+    eq(shown()[0], "2 Joe")
+end)
+
+test("nothing_stays_of_a_player_who_left_or_after_a_stop", function()
     boot("server", { { name = "Me" }, { name = "Joe" } })
+    world.exported.set(1, { tag = "vip" })
     world.exported.set(2, { tag = "vip" })
-    local state = world.players[2].state
-    world.bag("player:2", nil, state.raven_name)
-    eq(world.later, nil, "what the server wrote itself stays")
-    state.raven_name = { t = "staff", n = "Boss" }
-    world.bag("player:2", nil, state.raven_name)
-    world.later()
-    eq(state.raven_name, { t = "vip" })
-    state = world.players[1].state
-    state.raven_name = "x"
-    world.bag("player:1", nil, "x")
-    world.later()
-    eq(state.raven_name, nil)
-end)
-
-test("a_state_that_is_not_one_shows_the_real_name", function()
-    boot("client", { { x = 0.0, name = "Me" }, { x = 1.0, name = "Joe" }, { x = 2.0, name = "Ann" } })
-    world.players[2].state.raven_name = { n = {}, t = 5, c = true, h = "yes" }
-    world.players[3].state.raven_name = 7
-    world.bag("player:2")
-    world.bag("player:3")
-    look()
-    eq(shown(), { [0] = "2 Joe", [1] = "3 Ann" })
+    fire("playerDropped", 2)
+    eq({ GlobalState["raven_name:1"], GlobalState["raven_name:2"] }, { { t = "vip" } })
+    fire("onResourceStop", nil, "raven_playersname")
+    eq(GlobalState["raven_name:1"], nil)
 end)
 
 test("what_a_script_set_goes_when_it_stops", function()
@@ -571,5 +566,5 @@ test("what_a_script_set_goes_when_it_stops", function()
     eq({ world.exported.set(2, { name = "Red 1", color = "danger" }), world.exported.set(50, {}), world.exported.set(2, "x") }, { true, false, false })
     eq({ world.exported.getName(2), world.exported.getName(1), world.exported.getName(2, "account"), world.exported.getName(50) }, { "Red 1", "Me", "Account2" })
     fire("onResourceStop", nil, "duel")
-    eq({ world.players[2].state.raven_name, world.exported.getName(2) }, { nil, "Joe" })
+    eq({ GlobalState["raven_name:2"], world.exported.getName(2) }, { nil, "Joe" })
 end)
