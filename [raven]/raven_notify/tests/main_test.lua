@@ -18,7 +18,8 @@ local function base()
     Config = nil
     for _, path in ipairs({
         "raven_lib/shared/domain/notice.lua", "raven_lib/adapters/hooks.lua", "raven_lib/shared/domain/row.lua",
-        "raven_notify/config/config.general.lua", "raven_notify/config/config.templates.lua", "raven_notify/shared/domain/note.lua",
+        "raven_notify/config/config.general.lua", "raven_notify/config/config.templates.lua", "raven_notify/config/config.sounds.lua",
+        "raven_notify/shared/domain/calls.lua", "raven_notify/shared/domain/note.lua", "raven_notify/shared/domain/sound.lua",
     }) do
         load_module(path)
     end
@@ -28,6 +29,7 @@ local function client(early)
     base()
     load_module("raven_notify/config/functions/config.functions.client.lua")
     load_module("raven_notify/client/main.lua")
+    load_module("raven_notify/client/sound.lua")
     if not early then
         world.nui.ready({}, function(setup) world.setup = setup end)
     end
@@ -36,6 +38,7 @@ end
 local function server()
     base()
     load_module("raven_notify/config/functions/config.functions.server.lua")
+    load_module("raven_notify/server/send.lua")
     load_module("raven_notify/server/main.lua")
 end
 
@@ -140,12 +143,135 @@ end)
 
 test("a_sound_plays_only_when_it_is_on", function()
     client()
+    world.exported.push({ text = "a", kind = "error" })
+    eq(world.sound, nil, "nothing makes a sound by itself")
     Config.Kinds.error.sound = { name = "BEEP", set = "X" }
+    Config.Sounds = false
     world.exported.push({ text = "a", kind = "error" })
     eq(world.sound, nil)
     Config.Sounds = true
     world.exported.push({ text = "a", kind = "error" })
     eq(world.sound, "BEEP")
+end)
+
+test("a_sound_file_plays_on_the_page_and_items_have_their_own", function()
+    client()
+    Config.Items.sound = { file = "nui://my_sounds/item.ogg", volume = 0.4 }
+    Config.Kinds.success.sound = { name = "BEEP", set = "X" }
+    world.exported.item("bread", "Bread", 1)
+    eq({ world.sound, #world.page }, { nil, 2 })
+    eq(world.page[2], { action = "sound", id = "nui://my_sounds/item.ogg", file = "nui://my_sounds/item.ogg", volume = 0.4, loop = false })
+end)
+
+test("a_message_can_have_its_own_sound_or_none", function()
+    client()
+    Config.Kinds.info.sound = "click"
+    world.exported.push({ id = "a", text = "a", sound = "beep" })
+    eq(world.sound, "CONFIRM_BEEP")
+    world.sound = nil
+    world.exported.push({ text = "b", sound = false })
+    world.exported.update("a", { text = "c" })
+    eq(world.sound, nil, "a change is quiet")
+    world.exported.update("a", { text = "d", sound = "error" })
+    eq(world.sound, "ERROR")
+    world.exported.push("e")
+    eq(world.sound, "NAV_UP_DOWN")
+end)
+
+test("a_list_goes_out_and_arrives_in_one_go", function()
+    server()
+    eq(world.exported.pushMany(3, { "a", { text = "b", kind = "error", sound = "beep" }, {}, { text = "c", duration = false } }), true)
+    eq({ #world.sent, world.sent[1][1], world.sent[2][1], #world.sent[2][3] }, { 2, "raven_notify:show", "raven_notify:many", 2 })
+    eq({ world.exported.pushMany(3, {}), world.exported.pushMany(3), #world.sent }, { false, false, 2 })
+    local sent = world.sent
+    client()
+    for _, event in ipairs(sent) do
+        world.events[event[1]](table.unpack(event, 3))
+    end
+    eq({ world.page[1].note.text, world.page[2].note.text, world.page[3].note.text, world.page[3].note.kind, world.sound },
+        { "c", "a", "b", "error", "CONFIRM_BEEP" })
+    eq(world.exported.pushMany({ "x", {} }), { "n4", false })
+end)
+
+test("the_server_reaches_everyone_around_a_place_or_a_player", function()
+    server()
+    local where = { [1] = { x = 0, y = 0, z = 0 }, [2] = { x = 15, y = 0, z = 0 }, [3] = { x = 90, y = 0, z = 0 } }
+    GetPlayers = function() return { "1", "2", "3", "4" } end
+    GetPlayerPed = function(id) return where[tonumber(id)] and tonumber(id) or 0 end
+    GetEntityCoords = function(ped) return where[ped] end
+    local function reached(target)
+        world.sent = {}
+        world.exported.push(target, "Bang")
+        local out = {}
+        for i, entry in ipairs(world.sent) do
+            out[i] = entry[2]
+        end
+        return out
+    end
+    eq(reached({ near = where[1] }), { 1, 2 })
+    eq(reached({ near = 2, distance = 5 }), { 2 })
+    eq(reached({ near = 3, distance = 200 }), { 1, 2, 3 })
+    eq(reached({ near = 4 }), {}, "a player without a ped is nowhere")
+end)
+
+test("a_moved_position_goes_back_with_the_script_that_moved_it", function()
+    client()
+    world.invoking = "farm"
+    world.exported.move("bottom", 24, "200")
+    eq(world.page[1], { action = "move", position = "bottom-center", x = 24, y = 200 })
+    world.exported.move("bottom-right", 0 / 0, 90)
+    eq(world.page[2], { action = "move", position = "bottom-right", y = 90 })
+    world.exported.move("bottom-right")
+    eq(world.page[3], { action = "move", position = "bottom-right" })
+    world.events.onClientResourceStop("other")
+    eq(#world.page, 3)
+    world.events.onClientResourceStop("farm")
+    eq({ #world.page, world.page[4] }, { 4, { action = "move", position = "bottom-center" } })
+end)
+
+test("the_vehicle_margin_is_asked_for_only_when_there_is_one", function()
+    client()
+    local asked = 0
+    PlayerPedId = function() return 1 end
+    IsPedInAnyVehicle = function() asked = asked + 1 return world.car and 1 or false end
+    world.exported.push("a")
+    step()
+    eq(asked, 0)
+    Config.MarginInVehicle = { ["bottom-right"] = { y = 260 } }
+    world.car = true
+    step()
+    step()
+    eq({ asked, #world.page, world.page[2] }, { 2, 2, { action = "driving", value = true } })
+    world.car = false
+    step()
+    eq(world.page[3], { action = "driving", value = false })
+end)
+
+test("the_server_reaches_everyone_in_a_job", function()
+    server()
+    GetResourceState = function() return world.core or "missing" end
+    local grades = { [3] = 0, [5] = 2, [8] = 4 }
+    exports = { raven_core = {
+        getSharedObject = function() return { GetExtendedPlayers = function(key, job, minimal)
+            return key == "job" and job == "police" and minimal and { 3, 5, 8 } or {}
+        end } end,
+        getJob = function(_, id) return { grade = grades[id] } end,
+    } }
+    local function reached(target)
+        world.sent = {}
+        world.exported.push(target, "Alarm")
+        local out = {}
+        for i, entry in ipairs(world.sent) do
+            out[i] = entry[2]
+        end
+        return out
+    end
+    eq(reached({ job = "police" }), {}, "no core, no jobs")
+    world.core = "started"
+    eq(reached({ job = "police" }), { 3, 5, 8 })
+    eq(reached({ job = "police", grade = 2 }), { 5, 8 })
+    eq(reached({ job = "nobody" }), {})
+    eq(reached({ { job = "police", grade = 4 }, 9 }), { 8, 9 })
 end)
 
 test("the_server_sends_rows_to_one_many_or_everyone", function()

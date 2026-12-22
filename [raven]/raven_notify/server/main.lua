@@ -1,22 +1,6 @@
 local notes = RavenNote.new(Config)
 local texts = RavenNotice.new(RavenNote.texts(Config.Templates))
-
---@ Resources that sent a message that stays, their messages close with them
-local stayers = {}
-
---@ target is a player id, a list of ids or -1 for everyone
-local function each(target, event, ...)
-    if type(target) == "table" then
-        for i = 1, #target do
-            each(target[i], event, ...)
-        end
-        return
-    end
-    target = math.tointeger(tonumber(target))
-    if target and (target == -1 or target > 0) then
-        TriggerClientEvent(event, target, ...)
-    end
-end
+local each <const> = NotifySend
 
 --@ A plain text goes out as it is, everything else without its field names
 local function pack(options)
@@ -26,17 +10,40 @@ local function pack(options)
     return notes.row.pack(options)
 end
 
-exports("push", function(target, options)
+local function push(target, options)
     if not notes.read(options) or not RavenHooks.allow("WillSend", target, options) then
         return false
     end
-    local owner = type(options) == "table" and options.duration == false and GetInvokingResource() or nil
-    if owner then
-        stayers[owner] = true
-    end
+    --@ A message that stays closes with the resource that sent it
+    local owner = type(options) == "table" and options.duration == false and NotifyStays(GetInvokingResource()) or nil
     each(target, "raven_notify:show", pack(options), owner)
     RavenHooks.run("OnSent", target, options)
     return true
+end
+
+exports("push", push)
+
+--@ A list of what push takes in one go, false when nothing of it can show. Messages that stay go out on their own
+exports("pushMany", function(target, list)
+    local rows, sent = {}, false
+    for i = 1, #(type(list) == "table" and list or {}) do
+        local options = type(list[i]) == "table" and list[i] or { text = list[i] }
+        if options.duration == false then
+            sent = push(target, options) or sent
+        elseif notes.read(options) and RavenHooks.allow("WillSend", target, options) then
+            rows[#rows + 1] = notes.row.pack(options)
+            RavenHooks.run("OnSent", target, options)
+        end
+    end
+    if rows[1] then
+        each(target, "raven_notify:many", rows)
+    end
+    return sent or rows[1] ~= nil
+end)
+
+--@ The arguments of exports.esx_notify:Notify behind the target
+exports("Notify", function(target, kind, duration, text, title, position)
+    return push(target, { kind = kind, duration = duration, text = text, title = title, position = position })
 end)
 
 --@ Changes a message sent before with its own id. Players who no longer see it keep nothing
@@ -45,16 +52,20 @@ exports("update", function(target, id, options)
         options = { text = options }
     end
     each(target, "raven_notify:update", id, pack(options))
+    return true
 end)
 
 exports("remove", function(target, id)
     each(target, "raven_notify:remove", id)
+    return true
 end)
 
-exports("item", function(target, name, label, count)
-    if notes.item(name, label, count) then
-        each(target, "raven_notify:item", name, label, count)
+exports("item", function(target, name, label, count, options)
+    if not notes.item(name, label, count) then
+        return false
     end
+    each(target, "raven_notify:item", name, label, count, type(options) == "table" and options or nil)
+    return true
 end)
 
 exports("template", function(target, name, ...)
@@ -70,11 +81,4 @@ exports("template", function(target, name, ...)
     each(target, "raven_notify:template", id, ...)
     RavenHooks.run("OnSent", target, options)
     return true
-end)
-
-AddEventHandler("onResourceStop", function(resource)
-    if stayers[resource] then
-        stayers[resource] = nil
-        TriggerClientEvent("raven_notify:stopped", -1, resource)
-    end
 end)

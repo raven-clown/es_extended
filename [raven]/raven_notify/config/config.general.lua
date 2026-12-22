@@ -10,7 +10,12 @@ Config.Margin = {
     x = 24,
     y = 24,
     ["bottom-left"] = { x = 24, y = 240 },
+    ["bottom-center"] = { x = 24, y = 64 },
 }
+
+--@ Other margins while the player sits in a vehicle, to make room for a speedometer. Only the positions in the list move:
+--@ ["bottom-right"] = { x = 24, y = 260 }. A script can move one itself with exports.raven_notify:move("bottom-right", 24, 260)
+Config.MarginInVehicle = {}
 
 --@ true puts the newest message at the edge of the screen and moves the others away from it.
 --@ false adds it at the free end, so the ones already there stay where they are
@@ -51,7 +56,8 @@ Config.HideInPause = true
 
 --@ The looks a script can ask for by name. color is accent, success, warning, danger, text, or your own like "#b48cff".
 --@ icon is a name from the list in the README or the address of a picture, for example "nui://my_images/bell.png".
---@ title and duration are used when the script gives none. sound is a game sound: { name = "...", set = "..." }
+--@ title and duration are used when the script gives none.
+--@ sound is a name of config.sounds.lua: info = { icon = "info", color = "accent", sound = "click" }.
 --@ Add your own the same way and call it by its name
 Config.Kinds = {
     info = { icon = "info", color = "accent" },
@@ -73,8 +79,10 @@ Config.KindNames = {
     fail = "error",
 }
 
---@ Play the sound of the kind. A kind without a sound stays quiet
-Config.Sounds = false
+--@ false turns off every sound of this resource, also those a script plays with the export. Nothing makes one until you give
+--@ it a name of config.sounds.lua: a kind above, the items below, and the announcements, countdowns, prompts and bars in
+--@ config.panels.lua. A script can give one message a sound of its own, or sound = false
+Config.Sounds = true
 
 --@ Items the player gets or loses
 Config.Items = {
@@ -85,6 +93,7 @@ Config.Items = {
     max = 6,
     --@ The same item again adds to the amount that is showing
     merge = true,
+    -- sound = "click",
     --@ Folder and file type of the item pictures. The convar is shared with the other raven resources
     images = GetConvar("raven_item_images", "nui://raven_inventory/html/img/items"),
     ext = "png",

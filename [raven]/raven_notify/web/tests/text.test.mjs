@@ -24,7 +24,16 @@ test("anything else stays text", () => {
   }
 });
 
-test("game buttons and blips are left out, empty is empty", () => {
-  assert.equal(plain("Press ~INPUT_CONTEXT~ now ~BLIP_1~"), "Press  now ");
+test("game buttons become keys, blips and unknown buttons are left out, empty is empty", () => {
+  const shape = (text, keys) => parse(text, keys).map((p) => (p.key ? { key: p.key } : p.text));
+  assert.deepEqual(shape("Press ~INPUT_CONTEXT~ now ~BLIP_1~~INPUT_SOMETHING~"), ["Press ", { key: "E" }, " now "]);
   assert.deepEqual([parse(""), parse(null)], [[], []]);
+});
+
+test("a letter in brackets is a key only for a prompt", () => {
+  const shape = (text, keys) => parse(text, keys).map((p) => (p.key ? { key: p.key } : p.text));
+  assert.deepEqual(shape("[E] - Open the ~r~door", true), [{ key: "E" }, "Open the ", "door"]);
+  assert.deepEqual(shape("Hold [shift] and [e]", true), ["Hold ", { key: "SHIFT" }, " and ", { key: "E" }]);
+  assert.deepEqual(shape("[E] Open", false), ["[E] Open"]);
+  assert.deepEqual(shape("[not a key] [] [<b>]", true).filter((p) => p.key), []);
 });

@@ -14,7 +14,7 @@ local OTHER_NAMES <const> = {
 }
 
 local MAX_ITEMS <const> = 10
-local FIELDS <const> = { "text", "title", "kind", "icon", "duration", "position", "id", "items" }
+local FIELDS <const> = { "text", "title", "kind", "icon", "duration", "position", "id", "items", "item", "image", "sound" }
 
 local known <const> = {}
 for i = 1, #POSITIONS do
@@ -68,6 +68,16 @@ local function sorted(map)
     end)
     return names
 end
+
+--@ A name, a file, an entry like the ones in Config.SoundList, or false for none. nil leaves it to the config
+local function sound(value)
+    if value == false or type(value) == "string" and value ~= "" or type(value) == "table" then
+        return value
+    end
+    return nil
+end
+
+RavenNote.number, RavenNote.cut, RavenNote.sorted, RavenNote.sound = number, cut, sorted, sound
 
 ---@param config table
 ---@return table
@@ -127,7 +137,7 @@ function RavenNote.new(config)
         return out[1] and out or nil
     end
 
-    ---@param options string | table A text, or { text, title, kind, icon, duration, position, id, items }
+    ---@param options string | table A text, or { text, title, kind, icon, duration, position, id, items, item, image, sound }
     ---@return table? note nil when there is nothing to show
     function self.read(options)
         if type(options) ~= "table" then
@@ -141,7 +151,8 @@ function RavenNote.new(config)
         local text, count = cut(options.text, maxText)
         local title = cut(options.title, maxTitle)
         local list = readItems(options.items)
-        if not text and not title and not list then
+        local image = cut(options.image, 300)
+        if not text and not title and not list and not image then
             return nil
         end
         return {
@@ -153,6 +164,8 @@ function RavenNote.new(config)
             duration = self.duration(options.duration, count, look.duration),
             position = self.position(options.position),
             items = list,
+            image = image,
+            sound = sound(options.sound),
         }
     end
 
@@ -169,6 +182,7 @@ function RavenNote.new(config)
             duration = self.duration(options.duration, 0, items.duration),
             position = self.position(options.position, known[items.position] or "bottom-right"),
             item = item,
+            sound = sound(options.sound),
         }
     end
 
@@ -194,7 +208,7 @@ function RavenNote.new(config)
         end
         if options.item ~= nil then
             out.item = options.item
-        elseif options.text or options.title or options.items then
+        elseif options.text or options.title or options.items or options.image then
             out.item = nil
         end
         for i = 1, #FIELDS do
@@ -207,8 +221,8 @@ function RavenNote.new(config)
         return self.read(out)
     end
 
-    --@ How a message travels from the server: without field names, and the kind and position as numbers
-    self.row = RavenRow.new(FIELDS, { kind = sorted(kinds), position = POSITIONS })
+    --@ How a message travels from the server: without field names, and the kind, position and sound as numbers
+    self.row = RavenRow.new(FIELDS, { kind = sorted(kinds), position = POSITIONS, sound = sorted(config.SoundList) })
 
     return self
 end

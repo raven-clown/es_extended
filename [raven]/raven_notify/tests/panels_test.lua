@@ -1,0 +1,589 @@
+local world
+
+local function boot(side)
+    world = { exported = {}, events = {}, nui = {}, page = {}, sent = {}, timers = {}, now = 0, ped = {}, commands = {}, ace = {}, threads = {} }
+    GetConvar = function(_, fallback) return fallback end
+    GetCurrentResourceName = function() return "raven_notify" end
+    GetInvokingResource = function() return world.invoking end
+    AddEventHandler = function(name, fn)
+        world.events[name] = world.events[name] or {}
+        table.insert(world.events[name], fn)
+    end
+    RegisterNetEvent = function(name, fn) if fn then AddEventHandler(name, fn) end end
+    RegisterNUICallback = function(name, fn) world.nui[name] = fn end
+    RegisterCommand = function(name, fn) world.commands[name] = fn end
+    RegisterKeyMapping = function() end
+    SendNUIMessage = function(message) world.page[#world.page + 1] = message end
+    TriggerClientEvent = function(...) world.sent[#world.sent + 1] = { ... } end
+    TriggerServerEvent = function(...) world.sent[#world.sent + 1] = { ... } end
+    TriggerEvent = function(...) world.fired = { ... } end
+    SetNuiFocus = function(on) world.focus = on end
+    NetworkIsSessionStarted = function() return 1 end
+    IsPauseMenuActive = function() return false end
+    IsPlayerAceAllowed = function(_, ace) return world.ace[ace] or false end
+    GetPlayerName = function() return "Som" end
+    GetGameTimer = function() return world.now end
+    SetTimeout = function(ms, fn) world.timers[#world.timers + 1] = { at = world.now + ms, fn = fn } end
+    CreateThread = function(fn)
+        local thread = coroutine.create(fn)
+        world.threads[#world.threads + 1] = thread
+        assert(coroutine.resume(thread))
+    end
+    Wait = function() coroutine.yield() end
+    PlayerPedId = function() return 1 end
+    IsEntityDead = function() return world.dead and 1 or false end
+    IsPedRagdoll = function() return false end
+    FreezeEntityPosition = function(_, on) world.ped.frozen = on end
+    ClearPedTasks = function() world.ped.cleared = (world.ped.cleared or 0) + 1 end
+    DisableControlAction = function(_, control) world.ped.off = control end
+    promise = { new = function() return { resolve = function(self, value) self.value = value end } end }
+    Citizen = { Await = function(p) while p.value == nil do coroutine.yield() end return p.value end, CreateThreadNow = function(fn) fn() end }
+    exports = setmetatable({}, {
+        __call = function(_, name, fn) world.exported[name] = fn end,
+        __index = function() return { push = function(_, options) world.pushed = options end } end,
+    })
+    Config = nil
+    for _, path in ipairs({
+        "raven_lib/shared/domain/notice.lua", "raven_lib/adapters/hooks.lua", "raven_lib/shared/domain/row.lua",
+        "raven_notify/config/config.general.lua", "raven_notify/config/config.templates.lua", "raven_notify/config/config.panels.lua",
+        "raven_notify/config/config.sounds.lua", "raven_notify/shared/domain/calls.lua",
+        "raven_notify/shared/domain/note.lua", "raven_notify/shared/domain/panels.lua", "raven_notify/shared/domain/sound.lua",
+        ("raven_notify/config/functions/config.functions.%s.lua"):format(side),
+    }) do
+        load_module(path)
+    end
+    if side == "client" then
+        load_module("raven_notify/client/main.lua")
+        load_module("raven_notify/client/sound.lua")
+        load_module("raven_notify/client/panels.lua")
+        load_module("raven_notify/client/progress.lua")
+        world.nui.ready({}, function(setup) world.setup = setup end)
+    else
+        load_module("raven_notify/server/send.lua")
+        load_module("raven_notify/server/main.lua")
+        load_module("raven_notify/server/panels.lua")
+        load_module("raven_notify/server/control.lua")
+    end
+end
+
+local function fire(name, from, ...)
+    source = from
+    for _, fn in ipairs(world.events[name]) do
+        fn(...)
+    end
+end
+
+local function pass(ms)
+    local stop = world.now + ms
+    while true do
+        table.sort(world.timers, function(a, b) return a.at < b.at end)
+        local next = world.timers[1]
+        if not next or next.at > stop then
+            break
+        end
+        table.remove(world.timers, 1)
+        world.now = next.at
+        next.fn()
+    end
+    world.now = stop
+    for _, thread in ipairs(world.threads) do
+        if coroutine.status(thread) == "suspended" then
+            assert(coroutine.resume(thread))
+        end
+    end
+end
+
+local function names(list)
+    local out = {}
+    for i, entry in ipairs(list) do
+        out[i] = entry.action or entry[1]
+    end
+    return out
+end
+
+test("an_announcement_takes_its_look_from_the_sender", function()
+    boot("client")
+    eq(world.exported.announce({ text = " Hello ", sender = "admin", seconds = 3, by = "Som" }), true)
+    local note = world.page[1].note
+    eq({ note.text, note.title, note.by, note.kind, note.icon, note.duration, note.position, note.style },
+        { "Hello", "Admin", "Som", "warning", "shield", 3000, "top-center", "card" })
+    world.exported.announce("plain")
+    eq({ world.page[2].note.title, world.page[2].note.duration }, { "System", 10000 })
+    eq({ world.exported.announce("  "), world.exported.announce({}), #world.page }, { false, false, 2 })
+end)
+
+test("the_server_sends_an_announcement_without_field_names", function()
+    boot("server")
+    eq(world.exported.announce(-1, { text = "Event", sender = "staff", seconds = 5 }), true)
+    eq(world.sent[1], { "raven_notify:announce", -1, "Event", 3, 5 })
+    eq(world.exported.announce({ 1, 2 }, "x"), true)
+    eq({ #world.sent, world.exported.announce(-1, "") }, { 3, false })
+end)
+
+test("only_who_may_announce_gets_the_form_and_only_their_senders", function()
+    boot("server")
+    world.commands.announce(4, {})
+    eq(world.sent[1], { "raven_notify:answer", 4, 2 })
+    world.ace["raven_notify.announce.staff"] = 1
+    world.commands.announce(4, {})
+    eq(world.sent[2], { "raven_notify:compose", 4, { 3 } })
+end)
+
+test("the_server_checks_what_the_form_sent", function()
+    boot("server")
+    world.ace["raven_notify.announce.staff"] = 1
+    local function try(...)
+        world.sent = {}
+        fire("raven_notify:sendAnnounce", 4, ...)
+        return world.sent[#world.sent][3]
+    end
+    eq({ try(1, "as system"), #world.sent }, { 2, 1 }, "not a sender of this player")
+    eq({ try(3, "  "), try(9, "x"), try({}, {}), try("x", nil) }, { 4, 4, 4, 4 })
+    eq(try(3, "Hi", 9999, 9999), 1)
+    eq({ world.sent[1][3], world.sent[1][4], world.sent[1][5], world.sent[1][6] }, { "Hi", 3, 60 })
+    eq({ try(3, "again"), #world.sent }, { 3, 1 })
+    pass(5000)
+    Config.Hooks.WillAnnounce = function() return false end
+    eq(try(3, "stopped"), 2)
+end)
+
+test("an_announcement_repeats_until_a_new_one_or_the_player_leaves", function()
+    boot("server")
+    world.ace["raven_notify.announce.admin"] = true
+    local function texts()
+        local out = {}
+        for _, entry in ipairs(world.sent) do
+            out[#out + 1] = entry[1] == "raven_notify:announce" and entry[3] or nil
+        end
+        return out
+    end
+    fire("raven_notify:sendAnnounce", 4, 2, "a", 10, 3)
+    pass(60000)
+    fire("raven_notify:sendAnnounce", 4, 2, "b", 10, 3)
+    pass(60000)
+    fire("playerDropped", 4)
+    pass(600000)
+    eq(texts(), { "a", "a", "b", "b" })
+end)
+
+test("the_console_announces_as_the_first_sender", function()
+    boot("server")
+    local printed
+    local before = print
+    print = function(text) printed = text end
+    world.commands.announce(0, { "Back", "soon" })
+    print = before
+    eq({ world.sent[1][3], world.sent[1][4], printed ~= nil }, { "Back soon", 1, true })
+end)
+
+test("a_countdown_reaches_players_who_join_later_once", function()
+    boot("server")
+    world.invoking = "jobs"
+    eq(world.exported.countdown(-1, { id = "restart", title = "Restart", seconds = 60 }), "restart")
+    world.exported.countdown(3, { seconds = 60 })
+    eq(world.exported.countdown(-1, { seconds = 0 }), nil)
+    pass(15000)
+    world.sent = {}
+    fire("raven_notify:late", 9)
+    fire("raven_notify:late", 9)
+    eq(world.sent, { { "raven_notify:countdown", 9, { "restart", 45.0, 60, "Restart", [10] = false } } }, "and without the sound of the start")
+    fire("onResourceStop", nil, "jobs")
+    eq({ names(world.sent)[2], names(world.sent)[3], #world.sent }, { "raven_notify:countdownStop", "raven_notify:countdownStop", 3 })
+    world.sent = {}
+    fire("raven_notify:late", 10)
+    eq(world.sent, {})
+end)
+
+test("a_countdown_ends_once_and_not_when_it_was_stopped", function()
+    boot("client")
+    local id = world.exported.countdown({ seconds = 5, title = "Event" })
+    pass(4000)
+    eq(world.fired, nil)
+    pass(1000)
+    eq(world.fired, { "raven_notify:countdownEnded", id })
+    world.fired = nil
+    world.exported.countdown({ id = "a", seconds = 5 })
+    pass(1000)
+    world.exported.countdown({ id = "a", seconds = 9 })
+    pass(5000)
+    eq(world.fired, nil, "the second one runs longer")
+    eq({ world.exported.stopCountdown("a"), world.exported.stopCountdown("a") }, { true, false })
+    pass(9000)
+    eq(world.fired, nil)
+end)
+
+test("a_joining_player_sees_the_part_that_is_left", function()
+    boot("client")
+    fire("raven_notify:countdown", nil, { "restart", 45, 60, "Restart" })
+    local note = world.page[1].note
+    eq({ note.id, note.seconds, note.of, note.title, note.kind, note.icon }, { "restart", 45, 60, "Restart", "error", "clock" })
+end)
+
+test("a_countdown_the_config_knows_travels_as_its_id", function()
+    boot("server")
+    Config.Countdowns.vehicles = { title = "Clean-up", text = "Stay in your vehicle", kind = "error", style = "ring", position = "middle-right" }
+    world.exported.countdown(-1, { id = "vehicles", seconds = 60 })
+    eq(world.sent[1], { "raven_notify:countdown", -1, { "vehicles", 60 } })
+    boot("client")
+    Config.Countdowns.vehicles = { title = "Clean-up", text = "Stay in your vehicle", kind = "error", style = "ring", position = "middle-right" }
+    fire("raven_notify:countdown", nil, { "vehicles", 60 })
+    local note = world.page[1].note
+    eq({ note.title, note.text, note.kind, note.icon, note.style, note.position },
+        { "Clean-up", "Stay in your vehicle", "error", "error", "ring", "middle-right" })
+    world.exported.countdown({ id = "vehicles", seconds = 9, title = "Mine", style = "bar" })
+    eq({ world.page[2].note.title, world.page[2].note.text, world.page[2].note.style }, { "Mine", "Stay in your vehicle", "bar" })
+end)
+
+test("the_marks_and_the_last_seconds_of_a_countdown", function()
+    boot("client")
+    local heard, marks = {}, {}
+    Config.Hooks.PlaySound = function(sound) heard[#heard + 1] = { world.now, sound.name } return true end
+    Config.Hooks.OnCountdownMark = function(id, left) marks[#marks + 1] = { world.now, id, left } end
+    Config.Countdown.marks = { { at = 60, sound = { name = "minute", set = "X" } }, 20, { at = 300 }, { at = "x" }, {} }
+    Config.Countdown.tick, Config.Countdown.lastSeconds = { name = "tick", set = "X" }, 3
+    world.exported.countdown({ id = "a", seconds = 90 })
+    pass(120000)
+    eq(marks, { { 30000, "a", 60 }, { 70000, "a", 20 } })
+    eq(heard, { { 30000, "minute" }, { 87000, "tick" }, { 88000, "tick" }, { 89000, "tick" } })
+    heard, marks = {}, {}
+    world.exported.countdown({ id = "a", seconds = 90 })
+    world.exported.stopCountdown("a")
+    pass(120000)
+    eq({ #heard, #marks }, { 0, 0 })
+end)
+
+test("announcements_of_the_config_come_by_the_clock_and_by_the_minutes", function()
+    local now, players = 0, 1
+    local before = { os.time, os.date }
+    os.time = function() return now end
+    os.date = function() return ("%02d:%02d"):format(now // 3600 % 24, now // 60 % 60) end
+    local set
+    local load = load_module
+    load_module = function(path)
+        load(path)
+        if path == "raven_notify/config/config.panels.lua" then
+            Config.Announce.auto = set
+        end
+    end
+    GetNumPlayerIndices = function() return players end
+    set = {
+        { text = "Join us", sender = "staff", every = 2 }, { text = "Event", at = { "00:03", "9:05" }, seconds = 5 },
+        { text = "never" }, { text = " ", every = 1 }, { text = "bad", at = { "soon" } },
+    }
+    boot("server")
+    load_module = load
+    local function run(seconds)
+        world.sent = {}
+        for _ = 1, seconds do
+            now = now + 1
+            pass(1)
+        end
+        local out = {}
+        for i, entry in ipairs(world.sent) do
+            out[i] = { entry[2], entry[3], entry[4], entry[5] }
+        end
+        return out
+    end
+    eq(#world.threads, 1)
+    eq(run(240), { { -1, "Join us", 3, 10 }, { -1, "Event", 1, 5 }, { -1, "Join us", 3, 10 } })
+    players = 0
+    eq(run(240), {}, "nobody is there")
+    players = 1
+    Config.Hooks.WillAnnounce = function(source, entry) entry.text = "changed" return source == 0 end
+    eq(run(120), { { -1, "changed", 3, 10 } })
+    os.time, os.date = before[1], before[2]
+end)
+
+test("a_sender_may_ask_for_a_job_and_speak_only_to_it", function()
+    boot("server")
+    GetResourceState = function() return "started" end
+    local wanted
+    exports = { raven_core = {
+        meetsRequirement = function(_, source, require) wanted = require return source == 4 end,
+        getSharedObject = function() return { GetExtendedPlayers = function() return { 4, 6 } end } end,
+    } }
+    Config.Announce.senders[4] = { name = "radio", label = "Radio", require = { jobs = { police = 0 } }, to = { job = "police" } }
+    fire("raven_notify:sendAnnounce", 5, 4, "Help")
+    eq(world.sent, { { "raven_notify:answer", 5, 2 } })
+    eq(wanted, { jobs = { police = 0 } })
+    world.sent = {}
+    fire("raven_notify:sendAnnounce", 4, 4, "Help")
+    eq({ #world.sent, world.sent[1][2], world.sent[2][2], world.sent[3] }, { 3, 4, 6, { "raven_notify:answer", 4, 1 } })
+end)
+
+test("panels_make_their_sounds_and_a_sender_its_own", function()
+    boot("client")
+    local heard = {}
+    Config.Hooks.PlaySound = function(sound) heard[#heard + 1] = sound.name return true end
+    world.exported.announce("a")
+    world.exported.prompt("[E] Open")
+    eq(heard, {})
+    local function named(name) return { name = name, set = "X" } end
+    Config.Announce.sound, Config.Prompt.sound, Config.Progress.sound = named("bell"), named("key"), named("work")
+    Config.Announce.senders[2].sound = named("admin")
+    world.exported.announce("a")
+    world.exported.announce({ text = "a", sender = "admin" })
+    world.exported.prompt("[E] Close")
+    world.exported.Progressbar("Work", 1000)
+    eq(heard, { "bell", "admin", "key", "work" })
+    heard = {}
+    world.exported.announce({ text = "a", sender = "admin", sound = "beep" })
+    world.exported.announce({ text = "a", sound = false })
+    world.exported.countdown({ seconds = 5, sound = "warning" })
+    eq(heard, { "CONFIRM_BEEP", "5_SEC_WARNING" })
+end)
+
+--@ Runs what the server sent on a client
+local function deliver(sent)
+    boot("client")
+    for _, event in ipairs(sent) do
+        fire(event[1], nil, table.unpack(event, 3, event.n or #event))
+    end
+end
+
+test("the_server_shows_and_hides_what_the_client_can", function()
+    boot("server")
+    TriggerClientEvent = function(...) world.sent[#world.sent + 1] = table.pack(...) end
+    world.invoking = "shop"
+    eq(world.exported.prompt(4, "[E] Shop"), true)
+    eq({ world.exported.prompt(4, {}), #world.sent }, { false, 1 })
+    world.exported.TextUI(4, "[E] Shop", "error")
+    world.exported.HideUI(4)
+    world.exported.move(4, "bottom", 10, 90)
+    world.exported.hide(4, true)
+    world.exported.clear(4)
+    deliver(world.sent)
+    eq(names(world.page), { "prompt", "prompt", "prompt", "move", "hidden" })
+    eq({ world.page[1].note.text, world.page[2].note.kind, world.page[3].note, world.page[4].y }, { "[E] Shop", "error", nil, 90 })
+    world.page = {}
+    fire("raven_notify:stopped", nil, "shop")
+    eq(names(world.page), { "hidden", "move" }, "both go back with the resource")
+    fire("raven_notify:call", nil, 99, false)
+end)
+
+test("a_sound_from_the_server_plays_by_its_number", function()
+    boot("server")
+    world.invoking = "robbery"
+    eq({ world.exported.playSound(4, "beep"), world.exported.playSound(4, "nope") }, { true, false })
+    eq(math.type(world.sent[1][5]), "integer")
+    local id = world.exported.playSound(-1, "alarm.ogg", { loop = true, volume = 0.4 })
+    eq({ id, world.sent[2][4], world.sent[2][6] }, { "server1", "robbery", { id = "server1", loop = true, volume = 0.4 } })
+    world.exported.stopSound(-1, id)
+    local sent, heard = world.sent, {}
+    PlaySoundFrontend = function(_, name) heard[#heard + 1] = name end
+    deliver(sent)
+    eq({ heard, names(world.page), world.page[1].file, world.page[1].loop }, { { "CONFIRM_BEEP" }, { "sound", "soundStop" }, "../sounds/alarm.ogg", true })
+end)
+
+test("a_sound_at_a_place_fades_with_the_distance_and_ends_with_its_resource", function()
+    boot("client")
+    local at = { x = 0, y = 0, z = 0 }
+    GetEntityCoords = function() return at end
+    world.invoking = "robbery"
+    local id = world.exported.playSound("alarm.ogg", { loop = true, volume = 1, coords = { x = 10, y = 0, z = 0 }, distance = 20 })
+    eq({ id, world.page[1].volume }, { "s1", 0.25 })
+    pass(200)
+    eq(#world.page, 1, "nothing moved")
+    at = { x = 10, y = 0, z = 0 }
+    pass(200)
+    eq(world.page[2], { action = "soundVolume", list = { { "s1", 1.0 } } })
+    fire("onClientResourceStop", nil, "other")
+    eq(#world.page, 2)
+    fire("onClientResourceStop", nil, "robbery")
+    eq(world.page[3], { action = "soundStop", id = "s1" })
+    pass(200)
+    eq({ coroutine.status(world.threads[#world.threads]), world.exported.stopSound("s1") }, { "dead", false })
+end)
+
+test("a_game_sound_that_goes_on_can_be_stopped", function()
+    boot("client")
+    local played, stopped, released = {}, nil, nil
+    GetSoundId = function() return 7 end
+    PlaySoundFrontend = function(number) played[#played + 1] = number end
+    StopSound = function(number) stopped = number end
+    ReleaseSoundId = function(number) released = number end
+    world.exported.playSound("beep")
+    local id = world.exported.playSound({ name = "ALARM", set = "X", loop = true })
+    eq({ played, world.exported.stopSound(id), stopped, released }, { { -1, 7 }, true, 7, 7 })
+    eq({ world.exported.playSound("nope"), world.exported.playSound({}), world.exported.playSound() }, {})
+    Config.Sounds = false
+    eq(world.exported.playSound("beep"), nil)
+end)
+
+test("a_bar_from_the_server_waits_for_the_player", function()
+    boot("server")
+    world.invoking = "jobs"
+    local result = "waiting"
+    local function begin(target)
+        result = "waiting"
+        world.sent = {}
+        CreateThread(function()
+            result = world.exported.progress(target, { label = "Search", duration = 5000, onFinish = print })
+        end)
+        return world.sent[1]
+    end
+    local sent = begin(4)
+    eq({ sent[1], sent[2], sent[4], sent[5] }, { "raven_notify:progress", 4, "jobs", { label = "Search", duration = 5000 } })
+    fire("raven_notify:progressEnd", 5, sent[3], true)
+    pass(0)
+    eq(result, "waiting", "somebody else")
+    fire("raven_notify:progressEnd", 4, sent[3], true)
+    pass(0)
+    eq(result, false, "too early to be true")
+    sent = begin(4)
+    pass(5000)
+    fire("raven_notify:progressEnd", 4, sent[3], true)
+    pass(0)
+    eq(result, true)
+    sent = begin(4)
+    fire("raven_notify:progressEnd", 4, sent[3])
+    pass(0)
+    eq(result, nil, "it could not start")
+    begin(4)
+    fire("playerDropped", 4)
+    pass(0)
+    eq(result, false)
+    begin(4)
+    pass(15000)
+    pass(0)
+    eq(result, false, "no answer")
+    begin(-1)
+    eq({ result, #world.sent }, { nil, 0 })
+end)
+
+test("the_client_answers_the_server_about_its_bar", function()
+    boot("client")
+    world.sent = {}
+    CreateThread(function()
+        fire("raven_notify:progress", nil, 3, "jobs", { label = "Search", duration = 1000 })
+    end)
+    CreateThread(function()
+        fire("raven_notify:progress", nil, 4, "jobs", { label = "Search", duration = 1000 })
+    end)
+    eq(world.sent, { { "raven_notify:progressEnd", 4 } }, "one at a time")
+    pass(1000)
+    pass(0)
+    eq(world.sent[2], { "raven_notify:progressEnd", 3, true })
+end)
+
+test("the_form_opens_from_a_script_for_who_may_use_it", function()
+    boot("server")
+    eq({ world.exported.compose(4), #world.sent }, { false, 0 })
+    world.ace["raven_notify.announce.staff"] = 1
+    eq(world.exported.compose(4, "Hello"), true)
+    eq(world.sent[1], { "raven_notify:compose", 4, { 3 }, "Hello" })
+end)
+
+test("nothing_keeps_running_once_the_panels_are_gone", function()
+    boot("client")
+    local function running()
+        pass(0)
+        local count = 0
+        for _, thread in ipairs(world.threads) do
+            count = count + (coroutine.status(thread) == "suspended" and 1 or 0)
+        end
+        return count
+    end
+    local idle = running()
+    world.exported.announce("a")
+    local number = world.page[1].note.serial
+    world.exported.countdown({ id = "a", seconds = 5 })
+    world.exported.prompt("[E] Open")
+    eq(running(), idle + 1)
+    world.nui.announceGone({ number }, function() end)
+    world.exported.hidePrompt()
+    eq(running(), idle + 1, "the countdown still shows")
+    pass(5000)
+    eq(running(), idle)
+end)
+
+test("a_prompt_shown_every_frame_is_sent_once", function()
+    boot("client")
+    world.invoking = "shop"
+    for _ = 1, 50 do
+        world.exported.TextUI("[E] Open")
+    end
+    eq(#world.page, 1)
+    world.exported.TextUI("[E] Open", "error")
+    eq({ #world.page, world.page[2].note.kind }, { 2, "error" })
+    world.exported.HideUI()
+    world.exported.HideUI()
+    eq({ #world.page, world.page[3].note }, { 3 })
+end)
+
+test("the_last_prompt_shows_and_the_one_before_comes_back", function()
+    boot("client")
+    world.invoking = "shop"
+    world.exported.prompt("[E] Shop")
+    world.invoking = "garage"
+    world.exported.prompt({ keys = { { key = "E", text = "Open" }, { key = "G", text = "Store" }, { text = "no key" } } })
+    eq(#world.page[2].note.keys, 2)
+    fire("onClientResourceStop", nil, "garage")
+    eq(world.page[3].note.text, "[E] Shop")
+    eq(world.exported.prompt({}), false)
+end)
+
+test("progress_runs_to_the_end_or_is_stopped", function()
+    boot("client")
+    local result
+    CreateThread(function()
+        result = world.exported.progress({ label = "Search", duration = 1000, freeze = true, disable = { move = true } })
+    end)
+    eq({ world.ped.frozen, world.ped.off ~= nil, world.exported.isProgressActive() }, { true, true, true })
+    eq(world.exported.progress({ duration = 1000 }), nil, "one at a time")
+    pass(1000)
+    pass(0)
+    eq({ result, world.ped.frozen, world.page[2].action, world.page[2].done }, { true, false, "progressEnd", true })
+    result = nil
+    CreateThread(function()
+        result = world.exported.progress({ duration = 1000 })
+    end)
+    world.commands.raven_notify_cancel()
+    pass(0)
+    eq({ result, world.exported.isProgressActive() }, { false, false })
+end)
+
+test("a_bar_that_may_not_be_cancelled_keeps_going_but_ends_with_the_player", function()
+    boot("client")
+    local ended
+    local options = { FreezePlayer = true, cancel = false, onFinish = function() ended = "finish" end, onCancel = function() ended = "cancel" end }
+    eq(world.exported.Progressbar("Rob", 5000, options), true)
+    eq(world.exported.Progressbar("Rob", 5000), false)
+    world.commands.raven_notify_cancel()
+    eq(ended, nil)
+    world.dead = true
+    pass(100)
+    eq({ ended, world.ped.frozen, options.label }, { "cancel", false })
+end)
+
+test("the_bar_of_a_stopped_resource_ends", function()
+    boot("client")
+    world.invoking = "jobs"
+    world.exported.Progressbar("Work", 5000, { FreezePlayer = true })
+    fire("onClientResourceStop", nil, "other")
+    eq(world.exported.isProgressActive(), true)
+    fire("onClientResourceStop", nil, "jobs")
+    eq({ world.exported.isProgressActive(), world.ped.frozen }, { false, false })
+end)
+
+test("the_form_takes_the_mouse_and_gives_it_back", function()
+    boot("client")
+    world.nui.compose({ sender = 1, text = "x" }, function() end)
+    eq(world.sent, { { "raven_notify:late" } }, "closed forms send nothing")
+    fire("raven_notify:compose", nil, { 2, 3 })
+    eq({ world.focus, world.page[1].allowed }, { true, { 2, 3 } })
+    world.nui.compose({ sender = 2, text = "Hi", seconds = 5, times = 2 }, function() end)
+    eq(world.sent[2], { "raven_notify:sendAnnounce", 2, "Hi", 5, 2 })
+    fire("raven_notify:answer", nil, 3)
+    eq(world.page[2], { action = "composeAnswer", key = "slow" })
+    world.nui.composeClose({}, function() end)
+    eq(world.focus, false)
+    fire("raven_notify:answer", nil, 1)
+    eq(world.pushed, { text = Config.Texts.sent, kind = "success" })
+end)
+
+test("the_page_gets_what_the_panels_need", function()
+    boot("client")
+    local setup = world.setup.panels
+    eq({ #setup.announce.senders, setup.announce.senders[2].label, setup.cancelKey, setup.countdown.lastSeconds }, { 3, "Admin", "BACK", 10 })
+end)

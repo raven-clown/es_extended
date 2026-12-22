@@ -6,6 +6,8 @@ local EARLY_MAX <const> = 50
 local ready = false
 local early = {}
 local showing, idOf = {}, {}
+local held, moved = {}, {}
+local driving = false
 local serial = 0
 local hidden, asked, watching = false, false, false
 local hider = nil
@@ -44,6 +46,15 @@ local function applyHidden(value)
     end
 end
 
+local function applyDriving()
+    local value = RavenHooks.ask("InVehicle", false)
+    value = value and value ~= 0 or false
+    if value ~= driving then
+        driving = value
+        send({ action = "driving", value = value })
+    end
+end
+
 --@ Runs only while something is showing
 local function watch()
     if watching then
@@ -51,14 +62,34 @@ local function watch()
     end
     watching = true
     CreateThread(function()
-        while next(showing) do
+        while next(showing) or next(held) do
             applyHidden(RavenHooks.ask("Hidden", false))
+            if next(Config.MarginInVehicle or {}) then
+                applyDriving()
+            end
             Wait(250)
         end
         watching = false
         applyHidden(false)
     end)
 end
+
+--@ For the other files of the client. setup is what the page gets with its first answer,
+--@ hold keeps the watch above awake for something that is not a message. calls are what the server can ask for,
+--@ cleaners run with the name of every resource that stops
+local page = {
+    send = send,
+    setup = {},
+    calls = {},
+    cleaners = {},
+    hold = function(name, on)
+        held[name] = on and true or nil
+        if on then
+            watch()
+        end
+    end,
+}
+NotifyPage = page
 
 local function forget(number)
     local id = idOf[number]
@@ -77,7 +108,8 @@ local function image(item)
     return RavenHooks.ask("ItemImage", nil, item.name)
 end
 
-local function show(note, owner)
+--@ sound nil plays the one of the message or its kind, false none
+local function show(note, owner, sound)
     if not note then
         return nil
     end
@@ -116,10 +148,13 @@ local function show(note, owner)
         showing[note.id], idOf[serial] = nil, nil
         return nil
     end
-    local sound = Config.Sounds and not note.item and (Config.Kinds[note.kind] or {}).sound
-    if sound then
-        RavenHooks.run("PlaySound", sound, note)
+    if sound == nil then
+        sound = note.sound
     end
+    if sound == nil then
+        sound = (note.item and Config.Items or Config.Kinds[note.kind] or {}).sound
+    end
+    page.play(sound, note)
     RavenHooks.run("OnShown", note)
     watch()
     return note.id
@@ -134,7 +169,9 @@ local function update(id, options)
     if not entry then
         return false
     end
-    return show(notes.merge(entry.note, options), entry.owner) ~= nil
+    --@ A counter that changes all the time makes a sound only when it asks for one
+    local sound = type(options) == "table" and options.sound or false
+    return show(notes.merge(entry.note, options), entry.owner, sound) ~= nil
 end
 
 local function remove(id)
@@ -189,6 +226,19 @@ exports("push", function(options)
     return push(options, GetInvokingResource())
 end)
 
+--@ A list of what push takes. Returns the ids, false in the place of one that did not show
+local function pushMany(list, owner)
+    local ids = {}
+    for i = 1, #(type(list) == "table" and list or {}) do
+        ids[i] = push(list[i], owner) or false
+    end
+    return ids
+end
+
+exports("pushMany", function(list)
+    return pushMany(list, GetInvokingResource())
+end)
+
 exports("update", update)
 exports("remove", remove)
 
@@ -205,12 +255,35 @@ exports("clear", function(resource)
     removeAll(resource)
 end)
 
+page.calls.clear = function(_, resource)
+    removeAll(resource)
+end
+
 --@ For cutscenes and full screen menus. The time stands still while the messages are hidden
-exports("hide", function(value)
+page.calls.hide = function(owner, value)
     asked = value == true
-    hider = asked and GetInvokingResource() or nil
+    hider = asked and owner or nil
     applyHidden(RavenHooks.ask("Hidden", false))
+end
+exports("hide", function(value)
+    page.calls.hide(GetInvokingResource(), value)
 end)
+
+local function move(position, x, y, owner)
+    position = notes.position(position)
+    x, y = RavenNote.number(x), RavenNote.number(y)
+    moved[position] = (x or y) and { x = x, y = y, owner = owner } or nil
+    send({ action = "move", position = position, x = x, y = y })
+end
+
+--@ Moves one position while something of yours is in its way. x and y are the room to the edge like in Config.Margin,
+--@ without them it goes back
+exports("move", function(position, x, y)
+    move(position, x, y, GetInvokingResource())
+end)
+page.calls.move = function(owner, position, x, y)
+    move(position, x, y, owner)
+end
 
 --@ The arguments raven_core and exports.esx_notify:Notify use
 exports("Notify", function(kind, duration, text, title, position)
@@ -226,9 +299,17 @@ RegisterNetEvent("raven_notify:show", function(packed, owner)
     end
 end)
 
-RegisterNetEvent("raven_notify:stopped", function(resource)
-    if type(resource) == "string" then
-        removeAll(resource)
+RegisterNetEvent("raven_notify:many", function(list)
+    if type(list) == "table" then
+        pushMany(notes.row.unpackAll(list))
+    end
+end)
+
+--@ code is the place in shared/domain/calls.lua, owner the resource on the server or false
+RegisterNetEvent("raven_notify:call", function(code, owner, ...)
+    local call = page.calls[RavenNotifyCalls[code]]
+    if call then
+        call(owner or nil, ...)
     end
 end)
 
@@ -238,8 +319,8 @@ RegisterNetEvent("raven_notify:update", function(id, packed)
     end
 end)
 
-RegisterNetEvent("raven_notify:item", function(name, label, count)
-    item(name, label, count)
+RegisterNetEvent("raven_notify:item", function(name, label, count, options)
+    item(name, label, count, options)
 end)
 
 RegisterNetEvent("raven_notify:remove", remove)
@@ -251,21 +332,36 @@ RegisterNetEvent("raven_notify:template", function(id, ...)
     end
 end)
 
-AddEventHandler("onClientResourceStop", function(resource)
-    if resource == OWN then
-        return
-    end
+page.cleaners[1] = function(resource)
     if hider == resource then
         asked, hider = false, nil
         applyHidden(RavenHooks.ask("Hidden", false))
     end
+    for position, entry in pairs(moved) do
+        if entry.owner == resource then
+            move(position)
+        end
+    end
     removeAll(resource)
-end)
+end
+
+local function clean(resource)
+    if type(resource) == "string" and resource ~= OWN then
+        for i = 1, #page.cleaners do
+            page.cleaners[i](resource)
+        end
+    end
+end
+
+AddEventHandler("onClientResourceStop", clean)
+--@ The same for a resource that has only a server side
+RegisterNetEvent("raven_notify:stopped", clean)
 
 RegisterNUICallback("ready", function(_, cb)
     cb({
         kinds = Config.Kinds,
         margin = Config.Margin,
+        marginInVehicle = Config.MarginInVehicle,
         newestAtEdge = Config.NewestAtEdge,
         max = Config.Max,
         whenFull = Config.WhenFull,
@@ -274,6 +370,7 @@ RegisterNUICallback("ready", function(_, cb)
         timeLine = Config.TimeLine,
         items = { max = Config.Items.max, merge = Config.Items.merge, images = Config.Items.images, ext = Config.Items.ext },
         look = Config.Look,
+        panels = page.setup,
     })
     ready = true
     for i = 1, #early do
