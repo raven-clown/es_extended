@@ -1,5 +1,5 @@
 :root {
-  --panel: rgba(10, 12, 18, 0.84);
+  --panel: rgba(11, 13, 19, 0.94);
   --orange: #ff9f5a;
   --purple: #b79bff;
   --mx: 24;
@@ -50,25 +50,19 @@ body {
   --toast-distance: -16px;
 }
 
-/* The frame and pane of the other raven panels. The game cannot be blurred behind a page, so both are less see-through here */
+/* Corners follow the size of the card: the 10 to 16 of the big panels would look like a pill on a card this low */
 .card {
-  padding: calc(5 * var(--u));
-  border-radius: calc(14 * var(--u));
-  background: rgba(14, 17, 27, 0.66);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.08),
-    0 0 0 calc(1 * var(--u)) var(--frame-ring),
-    0 calc(8 * var(--u)) calc(16 * var(--u)) calc(-8 * var(--u)) rgba(0, 0, 0, 0.7);
-}
-.pane {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
   gap: 0 calc(10 * var(--u));
   align-items: center;
-  padding: calc(9 * var(--u));
-  border-radius: calc(10 * var(--u));
-  background: var(--panel);
-  box-shadow: var(--hi), 0 0 0 calc(1 * var(--u)) var(--line);
+  padding: calc(9 * var(--u)) calc(10 * var(--u)) calc(9 * var(--u)) calc(9 * var(--u));
+  border-radius: calc(6 * var(--u));
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.035), rgba(255, 255, 255, 0.012)), var(--panel);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.05),
+    0 0 0 calc(1 * var(--u)) var(--line-strong),
+    0 calc(8 * var(--u)) calc(16 * var(--u)) calc(-8 * var(--u)) rgba(0, 0, 0, 0.7);
 }
 
 .tile {
@@ -79,7 +73,8 @@ body {
   justify-content: center;
   width: calc(36 * var(--u));
   height: calc(36 * var(--u));
-  border-radius: calc(9 * var(--u));
+  border-radius: calc(5 * var(--u));
+  background: linear-gradient(180deg, #1b2233, #141926);
   color: var(--kind);
 }
 .tile svg {
@@ -91,7 +86,6 @@ body {
   height: 82%;
   object-fit: contain;
 }
-.tile::before,
 .chip::before {
   content: "";
   position: absolute;
@@ -106,7 +100,7 @@ body {
   inset: 0;
   border-radius: inherit;
   box-shadow: inset 0 0 0 calc(1 * var(--u)) var(--kind);
-  opacity: 0.24;
+  opacity: 0.42;
 }
 
 .body {
@@ -151,7 +145,7 @@ body {
   align-items: center;
   height: calc(22 * var(--u));
   padding: 0 calc(7 * var(--u));
-  border-radius: calc(5 * var(--u));
+  border-radius: calc(4 * var(--u));
   font-family: var(--font-head);
   font-size: calc(13 * var(--u));
   font-weight: 600;
@@ -190,11 +184,11 @@ body {
   align-items: center;
   gap: calc(8 * var(--u));
   padding: calc(4 * var(--u));
-  border-radius: calc(8 * var(--u));
+  border-radius: calc(5 * var(--u));
   background: var(--glass-card);
   box-shadow: var(--hi), 0 0 0 calc(1 * var(--u)) var(--line);
 }
-.item .pane {
+.card.item {
   padding: calc(6 * var(--u)) calc(9 * var(--u)) calc(6 * var(--u)) calc(6 * var(--u));
 }
 .name {
@@ -212,7 +206,7 @@ body {
   justify-content: center;
   width: calc(40 * var(--u));
   height: calc(40 * var(--u));
-  border-radius: calc(8 * var(--u));
+  border-radius: calc(5 * var(--u));
   background: var(--glass-card);
   box-shadow: var(--hi), 0 0 0 calc(1 * var(--u)) var(--line);
   font-family: var(--font-head);
@@ -223,7 +217,7 @@ body {
 .entry .pic {
   width: calc(26 * var(--u));
   height: calc(26 * var(--u));
-  border-radius: calc(6 * var(--u));
+  border-radius: calc(4 * var(--u));
   font-size: calc(13 * var(--u));
   background: none;
   box-shadow: none;
