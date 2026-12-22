@@ -8,7 +8,7 @@ local TYRE_STATES <const> = { ok = true, leak = true, flat = true, rim = true }
 
 ---@return string|nil the plate the way vehicles are stored
 function GarageRules.plate(value)
-    if type(value) ~= "string" then
+    if type(value) ~= "string" or #value > 64 then
         return nil
     end
     local plate = string.upper(value:match("^%s*(.-)%s*$"))
@@ -41,7 +41,7 @@ end
 
 ---@return string|nil a vehicle name a player typed, cleaned and cut to 24 characters
 function GarageRules.cleanName(value)
-    if type(value) ~= "string" then
+    if type(value) ~= "string" or #value > 512 then
         return nil
     end
     value = value:gsub("[%c<>\"'`\\]", ""):gsub("^%s+", ""):gsub("%s+$", "")

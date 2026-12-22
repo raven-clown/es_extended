@@ -26,7 +26,7 @@ These are the requirements for raven_core.
    ensure oxmysql
    ensure raven_core
    ensure es_extended
-   ensure esx_notify
+   ensure esx_notify      # or raven_lib and raven_notify from this repository
    ensure esx_context
    ```
 

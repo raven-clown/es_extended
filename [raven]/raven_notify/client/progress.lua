@@ -107,7 +107,8 @@ end
 
 local function start(options, owner, clear)
     local note = panels.progress(options)
-    if current or not note or not RavenHooks.allow("CanStartProgress", note) then
+    --@ Asked twice, another bar may start while the hook waits for something
+    if current or not note or not RavenHooks.allow("CanStartProgress", note) or current then
         return nil
     end
     serial = serial + 1
@@ -161,14 +162,17 @@ exports("isProgressActive", function()
     return current ~= nil
 end)
 
---@ The arguments esx_progressbar uses. Returns at once, onFinish and onCancel say how it ended
-exports("Progressbar", function(message, length, options)
+--@ The arguments esx_progressbar uses. Returns at once, onFinish and onCancel say how it ended.
+--@ owner comes from raven_core, for the script that called ESX.Progressbar
+exports("Progressbar", function(message, length, options, owner)
     local own = {}
     for key, value in pairs(type(options) == "table" and options or {}) do
         own[key] = value
     end
-    own.label, own.duration, own.freeze = message, length or 3000, own.freeze or own.FreezePlayer
-    return start(own, GetInvokingResource(), true) ~= nil
+    --@ A length of 0 still has to come to its onFinish
+    own.label, own.duration = message, math.max(1, RavenNote.number(length) or 3000)
+    own.freeze = own.freeze or own.FreezePlayer
+    return start(own, page.caller(owner), true) ~= nil
 end)
 
 exports("CancelProgressbar", cancel)

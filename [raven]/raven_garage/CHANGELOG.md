@@ -7,6 +7,9 @@ All notable changes to raven_garage. Versions follow [semantic versioning](https
 ### Changed
 - `ShowText` and `HideText` use `raven_notify` while it runs, before `esx_textui`. To get this in a config you already changed, copy the two hooks from the new `config.functions.client.lua`
 
+### Fixed
+- Plates and vehicle names have a maximum length before they are cleaned
+
 ## [3.0.0] - 2026-12-22
 
 ### Changed

@@ -9,8 +9,9 @@ local showing, idOf = {}, {}
 local held, moved = {}, {}
 local driving = false
 local serial = 0
-local hidden, asked, watching = false, false, false
-local hider = nil
+local hidden, watching = false, false
+--@ The resources that want everything hidden
+local hiders = {}
 
 --@ Takes a message back that the page has not seen yet
 local function takeBack(number)
@@ -37,7 +38,7 @@ end
 
 local function applyHidden(value)
     --@ Natives answer 1, not true
-    value = asked or (value and value ~= 0) or false
+    value = next(hiders) ~= nil or (value and value ~= 0) or false
     if value ~= hidden then
         hidden = value
         if ready then
@@ -87,6 +88,11 @@ local page = {
         if on then
             watch()
         end
+    end,
+    --@ Who called an export. raven_core calls for other scripts and says for which one
+    caller = function(owner)
+        local from = GetInvokingResource()
+        return from == "raven_core" and type(owner) == "string" and owner or from
     end,
 }
 NotifyPage = page
@@ -259,10 +265,10 @@ page.calls.clear = function(_, resource)
     removeAll(resource)
 end
 
---@ For cutscenes and full screen menus. The time stands still while the messages are hidden
+--@ For cutscenes and full screen menus. The time stands still while the messages are hidden.
+--@ They come back when nobody hides them any more
 page.calls.hide = function(owner, value)
-    asked = value == true
-    hider = asked and owner or nil
+    hiders[owner or OWN] = value == true or nil
     applyHidden(RavenHooks.ask("Hidden", false))
 end
 exports("hide", function(value)
@@ -333,8 +339,8 @@ RegisterNetEvent("raven_notify:template", function(id, ...)
 end)
 
 page.cleaners[1] = function(resource)
-    if hider == resource then
-        asked, hider = false, nil
+    if hiders[resource] then
+        hiders[resource] = nil
         applyHidden(RavenHooks.ask("Hidden", false))
     end
     for position, entry in pairs(moved) do

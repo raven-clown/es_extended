@@ -75,8 +75,8 @@ exports.raven_notify:push(playerId, "Saved")       --@ server
 | `isProgressActive()` | Is a bar showing. Client only | `true` or `false` |
 | `playSound(sound, options)` | Play a sound, see [Sounds](#sounds) | an id |
 | `stopSound(id)` | Stop it. Without an id everything your resource plays | `false` when there is none |
-| `clear(resource)` | Close every message, or only those of one resource | |
-| `hide(value)` | `true` hides everything, for cutscenes and full screen menus. `false` shows it again | |
+| `clear(resource)` | Close every message, or only those of one resource. The game knows the resource of a message from the server only when the message stays (`duration = false`) | |
+| `hide(value)` | `true` hides everything, for cutscenes and full screen menus. `false` shows it again once no other resource hides it | |
 | `move(position, x, y)` | Move one position while something of yours is in its way. `x` and `y` are the room to the edge like in `Config.Margin`, without them it goes back | |
 
 The server returns `true` when it was sent and `false` when there was nothing to send. It does not know whether a player still sees the message, so give messages you change later an `id` of your own. `countdown` and a looped `playSound` return their id, `progress` is for one player and returns the result.
@@ -129,7 +129,7 @@ exports.raven_notify:announce(-1, { text = "The race starts at the airport", sen
 | --- | --- | --- |
 | `text` | | What everyone reads |
 | `sender` | the first one | A name in `Config.Announce.senders`. It brings the title, kind, icon, style and sound |
-| `seconds` | 10 | How long it stays |
+| `seconds` | 10 | How long it stays, 600 at most |
 | `by` | | A name next to the sender |
 | `title`, `kind`, `icon`, `style`, `position`, `sound` | from the sender | Change one of them for this announcement. `style` is `"card"` or `"line"` |
 
@@ -167,7 +167,7 @@ exports.raven_notify:prompt({ keys = { { key = "E", text = "Open" }, { key = "G"
 exports.raven_notify:hidePrompt()
 ```
 
-A key in square brackets becomes a key cap. The table takes `text`, `keys` (up to 6), `icon`, `kind`, `position`, `sound` and `id`. Every resource has one prompt, or one for each `id`. The last one shows, and the one before comes back when it is hidden. Calling it every frame with the same text costs nothing.
+A key in square brackets becomes a key cap. The table takes `text`, `keys` (up to 6), `icon`, `kind`, `position`, `sound` and `id`. Every resource has one prompt, or one for each `id`. The last one shows, and the one before comes back when it is hidden. A script may call it every frame: one that did not change is not sent again and keeps its place.
 
 ### Progress
 

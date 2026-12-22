@@ -11,6 +11,19 @@ local function whole(value, low, high, fallback)
     return math.floor(math.min(high, math.max(low, value)))
 end
 
+--@ Without the spaces around it, in one walk however long the text is
+local function trim(text)
+    local first = text:find("%S")
+    if not first then
+        return ""
+    end
+    local last = #text
+    while text:find("^%s", last) do
+        last = last - 1
+    end
+    return text:sub(first, last)
+end
+
 ---@param config table
 ---@param notes table what RavenNote.new returned
 ---@return table
@@ -78,7 +91,7 @@ function RavenPanels.new(config, notes)
         if type(options) ~= "table" then
             options = { text = options }
         end
-        local text = cut(type(options.text) == "string" and options.text:match("^%s*(.-)%s*$") or options.text, announce.maxLetters or 300)
+        local text = cut(type(options.text) == "string" and trim(options.text) or options.text, announce.maxLetters or 300)
         if not text then
             return nil
         end
@@ -120,14 +133,14 @@ function RavenPanels.new(config, notes)
         if type(text) ~= "string" or not senders[sender or 0] then
             return nil
         end
-        text = cut(text:match("^%s*(.-)%s*$"), announce.maxLetters or 300)
+        text = cut(trim(text), announce.maxLetters or 300)
         if not text then
             return nil
         end
         return {
             text = text,
             sender = sender,
-            seconds = whole(seconds, 1, 60, announce.seconds or 10),
+            seconds = whole(seconds, 1, 600, announce.seconds or 10),
             times = whole(times, 1, math.max(1, announce.maxTimes or 1), 1),
         }
     end

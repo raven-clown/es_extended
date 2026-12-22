@@ -4,6 +4,7 @@ local set <const> = Config.Announce
 local each <const> = NotifySend
 
 local lastSent, repeats, asked = {}, {}, {}
+--@ By id, then by target: many players can have a countdown with the same id
 local running = {}
 local serial = 0
 
@@ -142,6 +143,18 @@ if auto[1] then
     end)
 end
 
+--@ Without mine whatever runs there. One for everyone takes the place of all others with its id
+local function forget(id, target, mine)
+    local same = running[id]
+    if not same or mine and same[target] ~= mine then
+        return
+    end
+    same[target] = nil
+    if target == -1 and not mine or not next(same) then
+        running[id] = nil
+    end
+end
+
 --@ options = { id, title, text, seconds, kind, icon, style, position, sound }. Returns the id
 exports("countdown", function(target, options)
     local note = panels.countdown(options)
@@ -158,20 +171,21 @@ exports("countdown", function(target, options)
         sound = options.sound,
     }
     each(target, "raven_notify:countdown", panels.countdownRow.pack(row))
-    local mine = { row = row, target = target, owner = GetInvokingResource(), ends = GetGameTimer() + note.seconds * 1000 }
-    running[id] = mine
+    target = tonumber(target) or target
+    local mine = { row = row, owner = GetInvokingResource(), ends = GetGameTimer() + note.seconds * 1000 }
+    forget(id, target)
+    running[id] = running[id] or {}
+    running[id][target] = mine
     SetTimeout(math.floor(note.seconds * 1000), function()
-        if running[id] == mine then
-            running[id] = nil
-        end
+        forget(id, target, mine)
     end)
     return id
 end)
 
 local function stopCountdown(target, id)
     id = tostring(id)
-    if running[id] and (target == -1 or target == running[id].target) then
-        running[id] = nil
+    if target ~= nil then
+        forget(id, tonumber(target) or target)
     end
     each(target, "raven_notify:countdownStop", id)
     return true
@@ -186,9 +200,10 @@ RegisterNetEvent("raven_notify:late", function()
     end
     asked[source] = true
     local now = GetGameTimer()
-    for _, entry in pairs(running) do
-        local left = (entry.ends - now) / 1000
-        if entry.target == -1 and left >= 1 then
+    for _, same in pairs(running) do
+        local entry = same[-1]
+        local left = entry and (entry.ends - now) / 1000 or 0
+        if left >= 1 then
             local row = {}
             for key, value in pairs(entry.row) do
                 row[key] = value
@@ -207,10 +222,15 @@ AddEventHandler("playerDropped", function()
 end)
 
 AddEventHandler("onResourceStop", function(resource)
-    for id, entry in pairs(running) do
-        if entry.owner == resource then
+    for id, same in pairs(running) do
+        for target, entry in pairs(same) do
+            if entry.owner == resource then
+                same[target] = nil
+                each(target, "raven_notify:countdownStop", id)
+            end
+        end
+        if not next(same) then
             running[id] = nil
-            each(entry.target, "raven_notify:countdownStop", id)
         end
     end
 end)

@@ -140,7 +140,7 @@ test("the_server_checks_what_the_form_sent", function()
     eq({ try(1, "as system"), #world.sent }, { 2, 1 }, "not a sender of this player")
     eq({ try(3, "  "), try(9, "x"), try({}, {}), try("x", nil) }, { 4, 4, 4, 4 })
     eq(try(3, "Hi", 9999, 9999), 1)
-    eq({ world.sent[1][3], world.sent[1][4], world.sent[1][5], world.sent[1][6] }, { "Hi", 3, 60 })
+    eq({ world.sent[1][3], world.sent[1][4], world.sent[1][5], world.sent[1][6] }, { "Hi", 3, 600 })
     eq({ try(3, "again"), #world.sent }, { 3, 1 })
     pass(5000)
     Config.Hooks.WillAnnounce = function() return false end
@@ -580,6 +580,147 @@ test("the_form_takes_the_mouse_and_gives_it_back", function()
     eq(world.focus, false)
     fire("raven_notify:answer", nil, 1)
     eq(world.pushed, { text = Config.Texts.sent, kind = "success" })
+end)
+
+test("a_long_text_is_cut_without_delay", function()
+    boot("server")
+    local text = "x" .. (" "):rep(100000) .. "x"
+    local before = os.clock()
+    world.exported.announce(-1, text)
+    fire("raven_notify:sendAnnounce", 4, 1, text)
+    eq({ os.clock() - before < 1, #world.sent[1][3] }, { true, 300 })
+end)
+
+test("the_same_countdown_can_run_for_many_players", function()
+    boot("server")
+    world.invoking = "jobs"
+    for player = 1, 3 do
+        world.exported.countdown(player, { id = "timer", seconds = 600 })
+    end
+    world.exported.stopCountdown(2, "timer")
+    world.sent = {}
+    fire("onResourceStop", nil, "jobs")
+    local stopped = {}
+    for i, entry in ipairs(world.sent) do
+        stopped[i] = entry[2]
+    end
+    table.sort(stopped)
+    eq(stopped, { 1, 3 })
+end)
+
+test("a_countdown_of_one_player_does_not_replace_the_one_of_everyone", function()
+    boot("server")
+    world.exported.countdown(-1, { id = "restart", seconds = 600 })
+    world.exported.countdown(5, { id = "restart", seconds = 60 })
+    world.sent = {}
+    fire("raven_notify:late", 9)
+    eq(#world.sent, 1)
+    world.exported.stopCountdown(-1, "restart")
+    world.sent = {}
+    fire("raven_notify:late", 10)
+    eq(#world.sent, 0)
+end)
+
+test("one_bar_at_a_time_also_when_the_hook_waits", function()
+    boot("client")
+    Config.Hooks.CanStartProgress = function() coroutine.yield() return true end
+    local first, second = "waiting", "waiting"
+    CreateThread(function() first = world.exported.progress({ label = "A", duration = 1000, freeze = true }) end)
+    CreateThread(function() second = world.exported.progress({ label = "B", duration = 1000 }) end)
+    for _ = 1, 5 do
+        pass(1000)
+    end
+    eq({ first, second, world.ped.frozen }, { true, nil, false })
+end)
+
+test("a_game_sound_ends_when_a_file_takes_its_id", function()
+    boot("client")
+    local stopped
+    GetSoundId = function() return 7 end
+    PlaySoundFrontend, ReleaseSoundId = function() end, function() end
+    StopSound = function(number) stopped = number end
+    world.exported.playSound({ name = "ALARM", set = "X", loop = true }, { id = "alarm" })
+    world.exported.playSound("bell.ogg", { id = "alarm" })
+    eq({ stopped, names(world.page) }, { 7, { "sound" } })
+end)
+
+test("the_server_stops_every_sound_of_a_resource", function()
+    boot("server")
+    TriggerClientEvent = function(...) world.sent[#world.sent + 1] = table.pack(...) end
+    world.invoking = "event"
+    eq(world.exported.playSound(4, "music.ogg"), true)
+    world.exported.stopSound(4)
+    deliver(world.sent)
+    eq(names(world.page), { "sound", "soundStop" })
+end)
+
+test("prompts_of_every_frame_are_sent_once", function()
+    boot("client")
+    local heard = 0
+    Config.Hooks.PlaySound = function() heard = heard + 1 return true end
+    Config.Prompt.sound = "click"
+    world.invoking = "shop"
+    for _ = 1, 60 do
+        world.exported.prompt({ keys = { { key = "E", text = "Open" } } })
+    end
+    eq({ #world.page, heard }, { 1, 1 })
+    world.exported.prompt({ keys = { { key = "E", text = "Close" } } })
+    eq(#world.page, 2)
+    for _ = 1, 60 do
+        world.invoking = "a"
+        world.exported.TextUI("[E] A")
+        world.invoking = "b"
+        world.exported.TextUI("[E] B")
+    end
+    eq({ #world.page, world.page[4].note.text }, { 4, "[E] B" })
+end)
+
+test("what_the_core_shows_belongs_to_the_script_that_asked", function()
+    boot("client")
+    world.invoking = "raven_core"
+    world.exported.TextUI("[E] Open", nil, "shop")
+    world.exported.Progressbar("Work", 5000, nil, "shop")
+    fire("onClientResourceStop", nil, "shop")
+    eq({ world.page[#world.page].note, world.exported.isProgressActive() }, { nil, false })
+    world.invoking = "other"
+    world.exported.TextUI("[E] Open", nil, "shop")
+    fire("onClientResourceStop", nil, "shop")
+    eq({ world.exported.HideUI() }, { true }, "only the core speaks for others")
+end)
+
+test("messages_stay_hidden_until_the_last_one_shows_them", function()
+    boot("client")
+    world.invoking = "cutscene"
+    world.exported.hide(true)
+    world.invoking = "menu"
+    world.exported.hide(true)
+    world.exported.hide(false)
+    eq({ #world.page, world.page[1].value }, { 1, true })
+    fire("onClientResourceStop", nil, "cutscene")
+    eq(world.page[2].value, false)
+end)
+
+test("a_stop_of_raven_notify_leaves_nothing_behind", function()
+    boot("client")
+    fire("raven_notify:compose", nil, { 1 })
+    fire("onResourceStop", nil, "other")
+    eq(world.focus, true)
+    fire("onResourceStop", nil, "raven_notify")
+    eq(world.focus, false)
+    boot("server")
+    local result = "waiting"
+    CreateThread(function() result = world.exported.progress(4, { duration = 5000 }) end)
+    fire("onResourceStop", nil, "raven_notify")
+    pass(0)
+    eq(result, false)
+end)
+
+test("a_bar_without_length_still_finishes", function()
+    boot("client")
+    local done
+    eq(world.exported.Progressbar("Work", 0, { onFinish = function() done = true end }), true)
+    pass(100)
+    eq(done, true)
 end)
 
 test("the_page_gets_what_the_panels_need", function()

@@ -138,6 +138,23 @@ local function forgetPrompt(key)
     return true
 end
 
+local function same(a, b)
+    if type(a) ~= "table" or type(b) ~= "table" then
+        return a == b
+    end
+    for key, value in pairs(a) do
+        if not same(value, b[key]) then
+            return false
+        end
+    end
+    for key in pairs(b) do
+        if a[key] == nil then
+            return false
+        end
+    end
+    return true
+end
+
 local function showPrompt(options, owner)
     local id = type(options) == "table" and options.id
     local key = id and tostring(id) or owner or OWN
@@ -145,15 +162,18 @@ local function showPrompt(options, owner)
     if type(options) == "table" then
         text, kind = options.text, options.kind
     end
-    --@ Many scripts call this every frame with the same text
+    --@ Many scripts call this every frame. One that did not change keeps its place, or two of them would take turns
     local before = prompts[key]
     local plain = type(options) ~= "table" or not (options.keys or options.icon or options.position)
-    if before and plain and before.plain and before.text == text and before.kind == kind and order[#order] == key then
+    if before and plain and before.plain and before.text == text and before.kind == kind then
         return true
     end
     local note = panels.prompt(options)
     if not note then
         return false
+    end
+    if before and same(before.note, note) then
+        return true
     end
     forgetPrompt(key)
     prompts[key] = { note = note, owner = owner, text = text, kind = kind, plain = plain }
@@ -181,12 +201,12 @@ page.calls.hidePrompt = function(owner, id)
     hidePrompt(id, owner)
 end
 
---@ The arguments esx_textui uses
-exports("TextUI", function(message, kind)
-    return showPrompt({ text = message, kind = kind }, GetInvokingResource())
+--@ The arguments esx_textui uses. owner comes from raven_core, for the script that called ESX.TextUI
+exports("TextUI", function(message, kind, owner)
+    return showPrompt({ text = message, kind = kind }, page.caller(owner))
 end)
-exports("HideUI", function()
-    return hidePrompt(nil, GetInvokingResource())
+exports("HideUI", function(owner)
+    return hidePrompt(nil, page.caller(owner))
 end)
 
 --@ The form. The server opens it with the numbers of the senders this player may use
@@ -245,6 +265,12 @@ page.cleaners[#page.cleaners + 1] = function(resource)
     end
     refresh()
 end
+
+AddEventHandler("onResourceStop", function(resource)
+    if resource == OWN and composing then
+        SetNuiFocus(false, false)
+    end
+end)
 
 --@ Countdowns that started before this player joined
 CreateThread(function()

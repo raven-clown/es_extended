@@ -45,6 +45,10 @@ test("a_vehicle_name_loses_markup_and_is_cut_to_24_characters", function()
     eq(Rules.cleanName("\xff\xfe"), nil)
 end)
 
+test("a_plate_and_a_name_have_a_length_they_can_not_pass", function()
+    eq({ Rules.plate("  abc 123  "), Rules.plate((" "):rep(65) .. "A"), Rules.cleanName((" "):rep(600) .. "A") }, { "ABC 123" })
+end)
+
 test("percent_stays_between_zero_and_a_hundred", function()
     eq(Rules.percent(500, 1000), 50)
     eq(Rules.percent(-4000, 1000), 0)

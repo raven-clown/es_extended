@@ -88,6 +88,9 @@ local function play(sound, options, owner, note)
         return id
     end
     if one.file then
+        if playing[id] and playing[id].game then
+            stop(id)
+        end
         local volume = heard(one)
         if not page.send({ action = "sound", id = id, file = one.file, volume = volume, loop = one.loop }) then
             return nil

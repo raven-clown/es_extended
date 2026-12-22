@@ -28,7 +28,7 @@ do
 end
 
 local function normalize(plate)
-    if type(plate) ~= "string" then
+    if type(plate) ~= "string" or #plate > 64 then
         return nil
     end
     plate = plate:gsub("^%s+", ""):gsub("%s+$", ""):upper()

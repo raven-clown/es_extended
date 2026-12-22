@@ -2,6 +2,11 @@
 
 All notable changes to raven_alljob. Versions follow [semantic versioning](https://semver.org).
 
+## [2.0.1] - 2026-12-22
+
+### Fixed
+- Plates have a maximum length before they are cleaned
+
 ## [2.0.0] - 2026-12-22
 
 ### Changed

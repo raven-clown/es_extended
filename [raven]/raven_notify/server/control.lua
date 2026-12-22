@@ -37,8 +37,11 @@ exports("playSound", function(target, sound, options)
         end
         options = own
     end
-    --@ Only a sound that goes on has to end with the resource
-    call(target, "playSound", one.loop and NotifyStays(GetInvokingResource()) or false, sounds.pack(sound), options)
+    local owner = GetInvokingResource()
+    if one.loop then
+        NotifyStays(owner)
+    end
+    call(target, "playSound", owner or false, sounds.pack(sound), options)
     return id or true
 end)
 
@@ -131,14 +134,26 @@ RegisterNetEvent("raven_notify:progressEnd", function(id, done)
     answer(id, done)
 end)
 
-AddEventHandler("playerDropped", function()
+--@ Without a player every bar
+local function answerAll(player)
     local left = {}
     for id, bar in pairs(bars) do
-        if bar.source == source then
+        if not player or bar.source == player then
             left[#left + 1] = id
         end
     end
     for i = 1, #left do
         answer(left[i], false)
+    end
+end
+
+AddEventHandler("playerDropped", function()
+    answerAll(source)
+end)
+
+--@ Whoever waits for a bar would wait forever
+AddEventHandler("onResourceStop", function(resource)
+    if resource == GetCurrentResourceName() then
+        answerAll()
     end
 end)

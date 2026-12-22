@@ -10,6 +10,9 @@ All notable changes to this core. Versions follow [semantic versioning](https://
 - `ESX.Progressbar`, `ESX.CancelProgressbar`, `ESX.TextUI` and `ESX.HideUI` use `raven_notify` while it runs, before `esx_progressbar` and `esx_textui`
 - `ESX.UI.ShowInventoryItemNotification` takes the item name as a fourth argument
 
+### Fixed
+- Names from the character form have a maximum length before they are cleaned
+
 ## [3.5.1] - 2026-12-20
 
 ### Fixed

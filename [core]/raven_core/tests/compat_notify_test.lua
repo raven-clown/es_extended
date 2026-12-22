@@ -141,14 +141,15 @@ test("bars_and_prompts_go_to_raven_notify_while_it_runs", function()
     end
     ESX = open()
     RegisterNetEvent, joaat = function() end, function(name) return name end
+    GetInvokingResource = function() return "shop" end
     load_module("raven_core/client/functions.lua")
     ESX.Progressbar("Work", 1000, { FreezePlayer = true })
     ESX.CancelProgressbar()
     ESX.TextUI("[E] Open", "info")
     ESX.HideUI()
     eq(calls, {
-        { "raven_notify", "Progressbar", "Work", 1000, { FreezePlayer = true } }, { "raven_notify", "CancelProgressbar" },
-        { "raven_notify", "TextUI", "[E] Open", "info" }, { "raven_notify", "HideUI" },
+        { "raven_notify", "Progressbar", "Work", 1000, { FreezePlayer = true }, "shop" }, { "raven_notify", "CancelProgressbar" },
+        { "raven_notify", "TextUI", "[E] Open", "info", "shop" }, { "raven_notify", "HideUI", "shop" },
     })
     calls = {}
     states.raven_notify = "stopped"
