@@ -145,7 +145,7 @@ local function save(rows, scope, owner, period)
     CreateThread(function()
         local ok, err = pcall(Config.DatabaseSaveUsage, scope, owner, period, used)
         if not ok then
-            Console.warning("save", "could not save that %s used %s %d times, it is tried again: %s", owner, scope, used, tostring(err))
+            Console.warning("limits", "could not save that %s used %s %d times, it is tried again: %s", owner, scope, used, tostring(err))
             Wait(RETRY)
             used = Usage.current(rows, scope, period)
             if used then
@@ -155,7 +155,7 @@ local function save(rows, scope, owner, period)
             end
         end
         if not ok then
-            Console.error("save", "it is lost that %s used %s %d times: %s", owner, scope, used, tostring(err))
+            Console.each("error", "limits", "it is lost that %s used %s %d times: %s", owner, scope, used, tostring(err))
             Config.FrameworkLog("default", "Economy usage not saved", "red", ("%s %s used %d"):format(scope, owner, used))
         end
         writing[owner] = writing[owner] - 1

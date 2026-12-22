@@ -94,6 +94,8 @@ Console = setmetatable({
     time = function(ms) return ("%d ms"):format(ms) end,
     reply = function(text, ...) print(select("#", ...) > 0 and text:format(...) or text) end,
     write = function(category, part, _, text) say(category)(part, text) end,
+    each = function(category, ...) say(category)(...) end,
+    config = { Secret = {} },
 }, { __index = function(_, category) return say(category) end })
 `;
 

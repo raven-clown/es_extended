@@ -1,4 +1,9 @@
 ---@diagnostic disable: missing-parameter
+local secret <const> = {}
+for _, name in ipairs(Console.config.Secret) do
+    secret[name] = true
+end
+
 local function isForUsers(group)
     if type(group) ~= "table" then
         return group == "user"
@@ -193,7 +198,7 @@ return function(name, group, cb, allowConsole, suggestion)
                 end
             else
                 if xPlayer and not isForUsers(command.group) then
-                    Console.staff("commands", "%s (id %s, %s) used /%s", xPlayer.name, playerId, xPlayer.group, tostring(typed or name):sub(1, 200))
+                    Console.staff("commands", "%s (id %s, %s) used /%s", xPlayer.name, playerId, xPlayer.group, secret[name] and name or tostring(typed or name):sub(1, 200))
                 end
 
                 cb(xPlayer or false, args, function(msg)

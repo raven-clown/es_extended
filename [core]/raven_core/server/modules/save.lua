@@ -173,16 +173,16 @@ function Core.SavePlayer(xPlayer, cb, force)
             lastSaved[xPlayer] = fingerprint
 
             if Console.isSlow(took, "save") then
-                Console.warning("save", "saving %s (id %s) took %s, the database is slow", xPlayer.name, xPlayer.source, Console.time(took, "save"))
+                Console.warning("character", "saving %s (id %s) took %s, the database is slow", xPlayer.name, xPlayer.source, Console.time(took, "save"))
             else
-                Console.info("save", "%s (id %s) saved in %s", xPlayer.name, xPlayer.source, Console.time(took, "save"))
+                Console.info("character", "%s (id %s) saved in %s", xPlayer.name, xPlayer.source, Console.time(took, "save"))
             end
 
             if firePlayerSaved then
                 TriggerEvent("esx:playerSaved", xPlayer.playerId, xPlayer)
             end
         else
-            Console.error("save", "could not save %s (id %s, %s), it is tried again: %s", xPlayer.name, xPlayer.source, xPlayer.identifier, ok and "the database gave no answer" or tostring(affectedRows))
+            Console.error("character", "could not save %s (id %s, %s), it is tried again: %s", xPlayer.name, xPlayer.source, xPlayer.identifier, ok and "the database gave no answer" or tostring(affectedRows))
 
             if isCurrent(xPlayer) then
                 Core.MarkPlayerDirty(xPlayer.source)
@@ -256,7 +256,7 @@ function Core.SavePlayers(cb, force)
         for i = first, last do
             local ok, err = pcall(Core.SavePlayer, players[i], onSaved, force)
             if not ok then
-                Console.error("save", "could not save %s: %s", players[i].identifier, tostring(err))
+                Console.each("error", "character", "could not save %s: %s", players[i].identifier, tostring(err))
                 onSaved(false)
             end
         end

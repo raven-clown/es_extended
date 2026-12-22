@@ -37,7 +37,7 @@ end
 function ESX.Trace(type, msg, namespace, part)
     if Console then
         local category = type == 'error' and 'error' or (type == 'warn' or type == 'warning') and 'warning' or 'info'
-        return Console.write(category, part or "core", GetInvokingResource(), (tostring(msg):gsub("%^[01]", "^7")))
+        return Console.write(category, part or "core", GetInvokingResource(), (tostring(msg):gsub("%^[01]", "^7"):gsub("%c+", " ")))
     end
 
     if type ~= 'error' and type ~= 'warn' and type ~= 'warning' and not Config.Debug then

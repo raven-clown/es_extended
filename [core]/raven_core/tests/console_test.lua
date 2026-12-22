@@ -114,7 +114,62 @@ test("a_name_cannot_color_the_line_or_start_a_new_one", function()
     boot()
     quiet(Console.warning, "x", "%s came in", "^1^^11Bad\nERROR fake\27[31m")
     eq(#lines, 1)
-    eq(text(1), "WARN  x          1Bad\n    ERROR fake[31m came in")
+    eq(text(1), "WARN  x          1Bad ERROR fake [31m came in")
+end)
+
+test("a_wrong_setting_is_told_and_never_raises", function()
+    boot({ config = [[return {
+        Show = { save = "no", info = true }, Only = "raven_garage", Clock = "%E", Accent = "%1", Look = { error = "red", cheat = { label = 5, color = "^6" } },
+        Slow = { save = 2000, join = { "a" } }, Repeat = { Lines = "20", Seconds = -1, Categories = "error" }, Start = 5, Command = "a b", Secret = { 1 },
+    }]] })
+    quiet(load_module, "raven_core/console.lua")
+    eq(#lines, 1)
+    for _, name in ipairs({ "Show.save", "Only", "Clock", "Accent", "Look.error", "Look.cheat.label", "Slow.save", "Slow.join[1]", "Repeat.Lines", "Repeat.Seconds", "Repeat.Categories", "Start", "Command", "Secret[1]" }) do
+        eq(lines[1]:find(name, 1, true) ~= nil, true, name)
+    end
+    eq(Console.shows("save", "all"), true)
+    eq(Console.shows("info", "all"), true)
+    eq(Console.isSlow(99999, "save"), false)
+    quiet(Console.cheat, "guard", "%s was caught in %s", "p7", Console.time(5, "save"))
+    eq(text(2), "CHEAT guard      p7 was caught in 5 ms")
+end)
+
+test("the_shipped_config_has_nothing_wrong", function()
+    boot()
+    quiet(load_module, "raven_core/console.lua")
+    eq(lines, {})
+end)
+
+test("switching_off_a_category_of_a_resource_keeps_its_errors", function()
+    boot({ config = [[return { Show = { ["raven_core:save"] = false } }]] })
+    eq(Console.shows("save", "saveall"), false)
+    eq(Console.shows("error", "character"), true)
+    eq(Console.shows("error", "save"), true, "a part named like a category")
+end)
+
+test("a_lost_save_and_a_wrong_setting_are_never_counted_together", function()
+    boot({ config = [[return { Repeat = { Lines = 2, Seconds = 10 } }]] })
+    for i = 1, 6 do
+        quiet(Console.each, "error", "character", "%s is lost", i)
+        quiet(Console.warning, "config", "%s", "item " .. i)
+    end
+    eq(#lines, 12)
+end)
+
+test("a_line_that_is_off_is_not_put_together", function()
+    boot()
+    local made = 0
+    local format = Console.format
+    Console.format = function(...) made = made + 1 return format(...) end
+    quiet(Console.info, "x", "%s", "a")
+    eq(made, 0)
+    quiet(Console.error, "x", "%s", "a")
+    eq(made, 1)
+end)
+
+test("a_number_that_is_not_one_does_not_break_the_line", function()
+    boot()
+    eq({ Console.digits(0 / 0) ~= nil, Console.digits(math.huge), Console.digits(nil) }, { true, "inf", "nil" })
 end)
 
 test("a_line_with_the_wrong_values_is_still_printed", function()
@@ -233,6 +288,28 @@ test("a_resource_started_later_gets_its_own_row", function()
     commands["raven_core:console:loaded"]("raven_logs", entry(95, {}, 1))
     run(4000)
     eq(#lines, 2, "a later problem does not print the row again")
+end)
+
+test("the_core_asks_the_resources_that_were_running_before_it", function()
+    boot({ resource = "raven_logs" })
+    Console.loaded(nil, "categories")
+    advance(0)
+    eq(#events, 1)
+    eq(events[1][3].loaded, { { 0, "categories" } })
+    commands["raven_core:console:ask"]()
+    advance(0)
+    eq(#events, 2)
+
+    collector()
+    eq(events[#events], { "raven_core:console:ask" })
+    now = 9000000
+    load_module("raven_core/server/modules/console.lua")
+    commands["raven_core:console:loaded"]("raven_logs", entry(700))
+    commands["raven_core:console:loaded"]("raven_core", { version = "1", began = now - 200, ms = 300, loaded = {} })
+    commands["raven_core:console:loaded"]("broken", { ms = 5 })
+    run(4000)
+    eq(#lines, 3)
+    eq(text(1), "START summary    2 raven resources of 0 started ones, ready after 300 ms")
 end)
 
 test("the_command_switches_and_checks_the_names", function()

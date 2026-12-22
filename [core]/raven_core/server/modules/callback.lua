@@ -23,19 +23,18 @@ function Callbacks:Register(name, resource, cb)
     }
 end
 
-function Callbacks:Execute(cb, ...)
+function Callbacks:Execute(name, cb, ...)
     local success, errorString = pcall(cb, ...)
 
     if not success then
-        Console.error("callbacks", "callback %s failed: %s", tostring(self.currentName or self.currentId), tostring(errorString))
+        Console.error("callbacks", "callback %s failed: %s", tostring(name), tostring(errorString))
     end
-
-    self.currentId = nil
 end
 
 function Callbacks:Trigger(player, event, cb, invoker, ...)
     self.requests[self.id] = {
         player = tonumber(player),
+        name = event,
         await = type(cb) == "boolean",
         cb = cb or promise:new()
     }
@@ -43,21 +42,18 @@ function Callbacks:Trigger(player, event, cb, invoker, ...)
 
     TriggerClientEvent("esx:triggerClientCallback", player, event, self.id, invoker, ...)
 
-    self.id += 1
+    self.id = self.id + 1
 
     return table.cb
 end
 
 function Callbacks:ServerRecieve(player, event, requestId, invoker, ...)
-    self.currentId = requestId
-    self.currentName = event
-
     if not self.storage[event] then
         local name = tostring(event):sub(1, 64)
 
         if not self.missing[name] and self.missingCount < 64 then
             self.missing[name] = true
-            self.missingCount += 1
+            self.missingCount = self.missingCount + 1
             Console.warning("callbacks", "%s asked for %s, which no resource registered (player %s)", tostring(invoker):sub(1, 64), name, tostring(player))
         end
 
@@ -69,12 +65,10 @@ function Callbacks:ServerRecieve(player, event, requestId, invoker, ...)
     end
     local callback = self.storage[event].cb
 
-    self:Execute(callback, player, returnCb, ...)
+    self:Execute(event, callback, player, returnCb, ...)
 end
 
 function Callbacks:RecieveClient(player, requestId, invoker, ...)
-    self.currentId = requestId
-
     local callback = self.requests[requestId]
 
     if not callback or callback.player ~= player then
@@ -85,7 +79,7 @@ function Callbacks:RecieveClient(player, requestId, invoker, ...)
     if callback.await then
         callback.cb:resolve({ ... })
     else
-        self:Execute(callback.cb, ...)
+        self:Execute(callback.name, callback.cb, ...)
     end
 end
 

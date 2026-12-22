@@ -128,7 +128,7 @@ local function settle(part, ok)
 end
 
 local function failed(part, err)
-    Console.error("save", "could not save %d levels, they are kept for the next save: %s", #part, tostring(err))
+    Console.error("levels", "could not save %d levels, they are kept for the next save: %s", #part, tostring(err))
 end
 
 local function write(part)

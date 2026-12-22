@@ -223,7 +223,7 @@ function Vehicles.save(row, fields)
     end
     local ok, err = Config.DatabaseSaveVehicle(row.dbPlate or row.plate, changes)
     if not ok then
-        Console.error("save", "could not save %s: %s", row.plate, tostring(err))
+        Console.each("error", "vehicles", "could not save %s: %s", row.plate, tostring(err))
     end
     return ok
 end

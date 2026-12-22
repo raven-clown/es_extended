@@ -9,20 +9,101 @@ local MOST_WINDOWS <const> = 200
 
 local began <const> = GetGameTimer()
 
-local config = {}
+local given = {}
 local source <const> = LoadResourceFile(CORE, "config/console.lua")
 local chunk, problem = load(source or "return {}", "@@raven_core/config/console.lua")
 local loadedConfig, result = pcall(chunk or error, problem)
 
 if loadedConfig and type(result) == "table" then
-    config = result
-else
+    given = result
+elseif OWN == CORE then
     print(("^1config/console.lua of raven_core has an error, everything is printed: %s^7"):format(tostring(result)))
 end
 
-local Look <const> = config.Look or {}
-local Accent <const> = config.Accent or "^5"
-local Repeat <const> = config.Repeat or {}
+--@ A line is printed in the middle of a save or a ban, so a wrong setting must never raise an error there.
+--@ It is told once and the default takes its place
+local wrong = {}
+
+local function pick(name, value, kind, default, fits)
+    if value == nil then
+        return default
+    end
+    if type(value) == kind and (not fits or fits(value)) then
+        return value
+    end
+    wrong[#wrong + 1] = name
+    return default
+end
+
+local function group(name)
+    return pick(name, given[name], "table", {})
+end
+
+local function listOf(name, value, kind)
+    local list = {}
+    for i, entry in ipairs(pick(name, value, "table", {})) do
+        list[#list + 1] = pick(("%s[%d]"):format(name, i), entry, kind)
+    end
+    return list
+end
+
+local function isColor(value)
+    return value:match("^%^%d$") ~= nil
+end
+
+local function isPositive(value)
+    return value > 0 and value < math.huge
+end
+
+local config <const> = {
+    Show = {},
+    Only = listOf("Only", given.Only, "string"),
+    Secret = listOf("Secret", given.Secret, "string"),
+    Look = {},
+    Accent = pick("Accent", given.Accent, "string", "^5", isColor),
+    Slow = {},
+    Start = {},
+    Clock = given.Clock ~= false and pick("Clock", given.Clock, "string", "%H:%M:%S", function(value)
+        return (pcall(os.date, value))
+    end),
+    Command = given.Command ~= false and pick("Command", given.Command, "string", "console", function(value)
+        return value:match("^[%w_%-]+$") ~= nil
+    end),
+}
+
+for name, value in pairs(group("Show")) do
+    config.Show[tostring(name)] = pick(("Show.%s"):format(tostring(name)), value, "boolean")
+end
+for category, look in pairs(group("Look")) do
+    local name = ("Look.%s"):format(tostring(category))
+    look = pick(name, look, "table", {})
+    config.Look[category] = {
+        label = pick(name .. ".label", look.label, "string"),
+        color = pick(name .. ".color", look.color, "string", nil, isColor),
+    }
+end
+for kind, times in pairs(group("Slow")) do
+    config.Slow[kind] = listOf(("Slow.%s"):format(tostring(kind)), times, "number")
+end
+
+local start <const> = group("Start")
+config.Start.Quiet = pick("Start.Quiet", start.Quiet, "number", 3, isPositive)
+config.Start.Longest = pick("Start.Longest", start.Longest, "number", 60, isPositive)
+
+local repeats <const> = group("Repeat")
+config.Repeat = {
+    Lines = pick("Repeat.Lines", repeats.Lines, "number", 20),
+    Seconds = pick("Repeat.Seconds", repeats.Seconds, "number", 10, isPositive),
+    Categories = listOf("Repeat.Categories", repeats.Categories, "string"),
+}
+
+if #wrong > 0 and OWN == CORE then
+    print(("^3config/console.lua of raven_core: these are not what they should be and the default is used: %s^7"):format(table.concat(wrong, ", ")))
+end
+
+local Look <const> = config.Look
+local Accent <const> = config.Accent
+local Repeat <const> = config.Repeat
 
 Console = { categories = CATEGORIES, config = config }
 
@@ -54,7 +135,7 @@ end
 
 local function setOf(list)
     local set = {}
-    for i = 1, #(list or {}) do
+    for i = 1, #list do
         set[list[i]] = true
     end
     return next(set) and set or nil
@@ -64,8 +145,8 @@ local function mix(text)
     local show, only = Console.parse(text)
     local rules = { show = {}, only = setOf(only or config.Only) }
 
-    for key, value in pairs(config.Show or {}) do
-        rules.show[key] = value ~= false
+    for key, value in pairs(config.Show) do
+        rules.show[key] = value
     end
     for key, value in pairs(show) do
         rules.show[key] = value
@@ -91,6 +172,10 @@ end
 ---@return boolean
 function Console.shows(category, part, resource)
     resource = resource or OWN
+    --@ "raven_core:save" means the save category, so a part with the name of a category has no switch of its own
+    if isCategory[part] then
+        part = nil
+    end
     local current = Console.rules()
     local show, only = current.show, current.only
     local ofPart, ofCategory = resource .. ":" .. (part or category), resource .. ":" .. category
@@ -134,7 +219,7 @@ local function clean(value)
     if type(value) ~= "string" then
         return value
     end
-    return (value:gsub("%^+%d?", ""):gsub("[\r\n]+", "\n    "):gsub("[\0-\8\11-\31\127]", ""))
+    return (value:gsub("%^+%d?", ""):gsub("%c+", " "))
 end
 
 ---@param text string for string.format, each value is shown in the accent color
@@ -167,7 +252,11 @@ end
 ---@param value number
 ---@return string "12,345"
 function Console.digits(value)
-    local text = ("%d"):format(math.floor(value))
+    if type(value) ~= "number" or value ~= value or math.abs(value) >= 2 ^ 53 then
+        return tostring(value)
+    end
+
+    local text =("%d"):format(math.floor(value))
     local head, tail = text:match("^(%-?%d%d?%d?)(.*)$")
 
     if #tail % 3 ~= 0 then
@@ -183,7 +272,7 @@ end
 ---@param kind "join" | "save" | "saveall" | "start"
 ---@return table a value for the lines below, green, yellow or red
 function Console.time(ms, kind)
-    local slow = (config.Slow or {})[kind] or {}
+    local slow = config.Slow[kind] or {}
     local color = "^2"
 
     if slow[2] and ms >= slow[2] then
@@ -197,7 +286,7 @@ end
 
 ---@return boolean true when a save of one player took so long that it is worth a warning
 function Console.isSlow(ms, kind)
-    local slow = (config.Slow or {})[kind] or {}
+    local slow = config.Slow[kind] or {}
     return slow[2] ~= nil and ms >= slow[2]
 end
 
@@ -225,8 +314,9 @@ end
 local limited <const> = setOf(Repeat.Categories)
 
 local function heldBack(key, category, part, owner, text)
-    local most, seconds = Repeat.Lines or 0, Repeat.Seconds or 10
-    if most <= 0 or (limited and not limited[category]) then
+    local most, seconds = Repeat.Lines, Repeat.Seconds
+    --@ A list of wrong settings is read as a whole, each line of it names another one
+    if most <= 0 or part == "config" or (limited and not limited[category]) then
         return false
     end
 
@@ -292,6 +382,7 @@ end
 ---@param count number
 ---@param what string "garages"
 function Console.loaded(count, what)
+    count, what = tonumber(count) or 0, tostring(what)
     if loaded[what] == nil then
         order[#order + 1] = what
     end
@@ -302,38 +393,59 @@ end
 
 report()
 
+--@ raven_core asks when it starts, for the resources that were running before it
+if OWN ~= CORE then
+    AddEventHandler("raven_core:console:ask", report)
+end
+
 --@ The lines
 
----@param category string
----@param part string?
----@param owner string? the resource the line is about, this one when left out
----@param text string finished text
----@param key string? lines with the same key count as repeated, the text when left out
-function Console.write(category, part, owner, text, key)
+local function wanted(category, part, owner)
     if problems[category] and GetGameTimer() - began < COUNT_PROBLEMS_MS and (owner == nil or owner == OWN) then
         problems[category] = problems[category] + 1
         report()
     end
 
-    if not Console.shows(category, part, owner) then
-        return
-    end
-
-    key = table.concat({ category, part or "", owner or "", key or text }, "\31")
-    if heldBack(key, category, part, owner, text) then
-        return
-    end
-
-    put(category, part, owner, text)
+    return Console.shows(category, part, owner)
 end
 
---@ Console.error("save", "could not save %s: %s", name, err), the same for every category but start
+local function emit(category, part, owner, text, key)
+    key = table.concat({ category, part or "", owner or "", key or text }, "\31")
+    if not heldBack(key, category, part, owner, text) then
+        put(category, part, owner, text)
+    end
+end
+
+---@param category string
+---@param part string?
+---@param owner string? the resource the line is about, this one when left out
+---@param text string finished text
+function Console.write(category, part, owner, text)
+    if wanted(category, part, owner) then
+        emit(category, part, owner, tostring(text))
+    end
+end
+
+--@ Console.error("bank", "could not pay %s: %s", name, err), the same for every category
 for i = 1, #CATEGORIES do
     local category = CATEGORIES[i]
 
     Console[category] = function(part, text, ...)
-        --@ Each cheat line counts for itself, so one player cannot hide another
-        Console.write(category, part, nil, Console.format(text, ...), category ~= "cheat" and text or nil)
+        if wanted(category, part) then
+            text = tostring(text)
+            --@ Each cheat line counts for itself, so one player cannot hide another
+            emit(category, part, nil, Console.format(text, ...), category ~= "cheat" and text or nil)
+        end
+    end
+end
+
+---A line that is never counted as repeated, for a loss that has to name every player
+---@param category string
+---@param part string
+---@param text string
+function Console.each(category, part, text, ...)
+    if wanted(category, part) then
+        put(category, part, nil, Console.format(text, ...))
     end
 end
 

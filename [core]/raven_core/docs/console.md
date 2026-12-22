@@ -66,9 +66,12 @@ The command `console` works in the server console only and lasts until the next 
 | `Look` | The word and the color of each category |
 | `Accent` | The color of names and numbers inside a line |
 | `Slow` | From how many ms a time turns yellow and red. One player whose save takes longer than the second number of `save` also gives a warning |
-| `Repeat` | The same kind of line is printed `Lines` times in `Seconds`, the rest is counted and told in one line. Only in the categories of `Categories` |
+| `Repeat` | The same kind of line is printed `Lines` times in `Seconds`, the rest is counted and told in one line. Only in the categories of `Categories`. Players whose save was lost and wrong settings always have a line each |
+| `Secret` | Staff commands whose line shows only the name and not what was typed after it |
 | `Start` | How long the start table waits for the last resource |
 | `Command` | The name of the command, `false` for none |
+
+A setting of the wrong kind is named in one line at start and its default is used.
 
 ## In your own resource
 
@@ -87,4 +90,6 @@ Console.warning("config", "the shop %s has no items", shop)
 Console.loaded(#shops, "shops")
 ```
 
-There is one function for each category. The first value is the part, the second a text for `string.format`. Names and numbers get the accent color, and color codes and line breaks in them are taken out. `Console.loaded(count, what)` puts the resource into the start table.
+There is one function for each category. The first value is the part, the second a text for `string.format`. Names and numbers get the accent color, and color codes and line breaks in them are taken out. `Console.loaded(count, what)` puts the resource into the start table. `Console.each("error", part, text, ...)` prints a line that is never counted as repeated.
+
+Do not give a part the name of a category: `["my_shop:save"]` always means the save category of my_shop.

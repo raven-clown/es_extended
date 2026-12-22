@@ -275,7 +275,10 @@ function Config.FrameworkLog(entry, by)
     if Config.Logs and Config.Logs[entry.title] == false then
         return
     end
-    Console.staff("actions", "%s, %s: %s", by or "the server", entry.title, entry.message or "")
+    --@ Bans by the protection have a cheat line of their own
+    if not tostring(entry.event):find("^admin:autoban") then
+        Console.staff("actions", "%s, %s: %s", by or "the server", entry.title, entry.message or "")
+    end
     if GetResourceState("raven_logs") == "started" then
         entry.category = Config.LogCategory
         pcall(function()

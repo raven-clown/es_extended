@@ -1,9 +1,9 @@
 --@ The start table and the command that switches lines while the server runs. The lines themselves are in console.lua
 local config <const> = Console.config
 local CONVAR <const> = "raven_console"
-local start <const> = config.Start or {}
-local quietMs <const> = (tonumber(start.Quiet) or 3) * 1000
-local longestMs <const> = (tonumber(start.Longest) or 60) * 1000
+local quietMs <const> = config.Start.Quiet * 1000
+local longestMs <const> = config.Start.Longest * 1000
+local startedAt <const> = GetGameTimer()
 
 local reports, waiting = {}, {}
 local lastAt
@@ -13,7 +13,7 @@ local function listOf(entries)
     local parts = {}
 
     for i = 1, #entries do
-        parts[i] = ("%s^7 %s"):format((config.Accent or "^5") .. Console.digits(entries[i][1]), entries[i][2])
+        parts[i] = ("%s^7 %s"):format(config.Accent ..Console.digits(entries[i][1]), entries[i][2])
     end
 
     return table.concat(parts, ", ")
@@ -66,8 +66,12 @@ local function printReports()
         local first, last = math.huge, 0
         for i = 1, #names do
             local entry = reports[names[i]]
-            first, last = math.min(first, entry.began), math.max(last, entry.began + entry.ms)
+            --@ Not the ones that were running long before the core was started again
+            if entry.began >= startedAt - longestMs then
+                first, last = math.min(first, entry.began), math.max(last, entry.began + entry.ms)
+            end
         end
+        first = math.min(first, last)
 
         Console.write("start", "summary", nil, Console.format("%d raven resources of %d started ones, ready after %s", #names, started, Console.time(last - first, "start")))
     end
@@ -99,7 +103,7 @@ local function collect()
 end
 
 AddEventHandler("raven_core:console:loaded", function(name, entry)
-    if type(name) ~= "string" or type(entry) ~= "table" then
+    if type(name) ~= "string" or type(entry) ~= "table" or type(entry.loaded) ~= "table" or not tonumber(entry.ms) or not tonumber(entry.began) then
         return
     end
 
@@ -131,6 +135,8 @@ AddEventHandler("onResourceStop", function(name)
         end
     end
 end)
+
+TriggerEvent("raven_core:console:ask")
 
 --@ The command
 

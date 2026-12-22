@@ -57,8 +57,12 @@ return {
     Slow = { join = { 1000, 3000 }, save = { 500, 2000 }, saveall = { 5000, 15000 }, start = { 3000, 10000 } },
 
     --@ The same kind of line at most this often, the rest is counted and told in one line. Lines = 0 for no limit.
-    --@ Only in these categories, so a full server that comes back still shows each player who joins
+    --@ Only in these categories, so a full server that comes back still shows each player who joins.
+    --@ Players whose save was lost and wrong settings always have a line each
     Repeat = { Lines = 20, Seconds = 10, Categories = { "cheat", "error", "warning", "info" } },
+
+    --@ Staff commands whose line shows only the name and not what was typed after it: { "setpassword" }
+    Secret = {},
 
     Start = {
         --@ The table comes when nothing was loaded for this many seconds

@@ -21,7 +21,7 @@ function Core.Ban(playerId, reason, detail)
         end)
 
         if ok and accepted then
-            Console.cheat("action", "%s (id %s) was banned for %s", name, playerId, reason)
+            Console.cheat("action", "%s (id %s) was handed to %s for a ban, %s", name, playerId, banResource, reason)
             return true
         end
 

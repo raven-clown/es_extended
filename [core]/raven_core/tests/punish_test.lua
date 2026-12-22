@@ -119,7 +119,7 @@ test("kick_and_ban_are_not_held_back_by_the_log_cooldown", function()
     eq(printed, {
         "cheat guard: p7 (id 7) was caught, secureEvent: x:go rate",
         "cheat guard: p7 (id 7) was caught, secureEvent: x:go payload",
-        "cheat action: p7 (id 7) was banned for secureEvent",
+        "cheat action: p7 (id 7) was handed to raven_admin for a ban, secureEvent",
     }, "the second log line is held back")
 end)
 

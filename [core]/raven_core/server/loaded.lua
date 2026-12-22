@@ -97,7 +97,7 @@ local function onPlayerDropped(playerId, reason, cb)
         if success then
             Console.join("leave", "%s (id %s) left, saved in %s, played %s min, %s online: %s", xPlayer.name, playerId, Console.time(GetGameTimer() - startTime, "save"), playedMinutes(xPlayer), playerCount, reason or "no reason given")
         else
-            Console.error("save", "%s (id %s, %s) left and could not be saved in %d tries, what changed since the last save is lost", xPlayer.name, playerId, xPlayer.identifier, attempts + 1)
+            Console.each("error", "character", "%s (id %s, %s) left and could not be saved in %d tries, what changed since the last save is lost", xPlayer.name, playerId, xPlayer.identifier, attempts + 1)
         end
 
         if Core.playersByIdentifier[xPlayer.identifier] == xPlayer then

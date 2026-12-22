@@ -14,9 +14,13 @@ All notable changes to this core. Versions follow [semantic versioning](https://
 ### Changed
 - Errors say what failed, for whom and why. The same kind of error is counted after 20 lines in 10 seconds instead of filling the console
 - A line about a caught player has the name, the id and the detail, and a second one says what was done
-- Commands that are not open to players leave a staff line with who used them
+- Commands that are not open to players leave a staff line with who used them and what was typed. `Secret` in `config/console.lua` hides what was typed for the commands you name
+- `Config.Debug` is for the client only, the info lines of the server are switched in `config/console.lua`
 - `/group`, `/job`, `/info` and `/players` answer the player who typed them with a notification
 - A player name cannot color a line or start a new one
+
+### Fixed
+- An error in a server callback that waited was printed with the name of another callback
 
 ## [3.6.0] - 2026-12-22
 
