@@ -1,5 +1,3 @@
-local ESX = exports.raven_core:getSharedObject()
-
 local MAX_NAME <const> = 64
 local MAX_AMOUNT <const> = 2147483647
 local sessions = {}
@@ -89,31 +87,31 @@ local function near(a, b)
     return gap(a, b) <= Config.Search.distance
 end
 
-local function snapshot(xTarget)
+local function snapshot(target)
     local accounts = {}
-    for _, acc in ipairs(xTarget.getAccounts()) do
+    for _, acc in ipairs(target.accounts()) do
         if not Config.HiddenAccounts[acc.name] then
-            accounts[#accounts + 1] = { name = acc.name, label = acc.label, money = acc.money }
+            accounts[#accounts + 1] = { name = acc.name, money = acc.money }
         end
     end
 
     local inventory = {}
-    for _, item in ipairs(xTarget.getInventory()) do
+    for _, item in ipairs(target.items()) do
         if item.count > 0 then
-            inventory[#inventory + 1] = { name = item.name, label = item.label, count = item.count }
+            inventory[#inventory + 1] = { name = item.name, count = item.count }
         end
     end
 
     local loadout = {}
-    for _, weapon in ipairs(xTarget.getLoadout()) do
-        loadout[#loadout + 1] = { name = weapon.name, label = weapon.label, ammo = weapon.ammo }
+    for _, weapon in ipairs(target.weapons()) do
+        loadout[#loadout + 1] = { name = weapon.name, ammo = weapon.ammo }
     end
 
     return { accounts = accounts, inventory = inventory, loadout = loadout }
 end
 
 local function notify(playerId, key)
-    TriggerClientEvent("esx:showNotification", playerId, Config.Locale.GAME[key] or key, "error")
+    Config.FrameworkNotify(playerId, key, "error")
 end
 
 local raised = {}
@@ -132,16 +130,8 @@ local function isLocked(playerId)
     return RobRules.locked(raised[playerId] == true, by, by and sessions[by], playerId)
 end
 
-local function hook(name, fallback, ...)
-    local value, err = RobRules.call(Config.Hooks[name], fallback, ...)
-    if err ~= nil then
-        print(("^1[raven_inventory] Config.Hooks.%s failed: %s^7"):format(name, tostring(err)))
-    end
-    return value
-end
-
 local function dead(playerId)
-    return hook("IsDead", false, playerId) and true or false
+    return RavenHooks.ask("IsDead", false, playerId) and true or false
 end
 
 local function setHandsUp(playerId, up)
@@ -183,15 +173,15 @@ local function robCheck(robber, targetId, ongoing)
         return false, "no_player_near"
     end
 
-    local xPlayer = ESX.GetPlayerFromId(robber, "job")
-    if not xPlayer or not xPlayer.job or not ESX.GetPlayerFromId(targetId, "source") then
+    local player = Config.FrameworkPlayer(robber, "job")
+    if not player or not player.job or not Config.FrameworkPlayer(targetId, "source") then
         return false, "no_player_near"
     end
 
     local busy = searchedBy[targetId]
     local ok, reason = RobRules.canStart({
         enabled = Rob.enabled == true,
-        job = xPlayer.job.name,
+        job = player.job.name,
         jobs = robJobs,
         weapon = GetSelectedPedWeapon(ped),
         weapons = robWeapons,
@@ -201,13 +191,16 @@ local function robCheck(robber, targetId, ongoing)
         distance = gap(robber, targetId),
         maxDistance = ongoing and math.max((tonumber(Rob.distance) or 1.5) + 0.5, tonumber(Config.Search.distance) or 3.0) or (tonumber(Rob.distance) or 1.5) + 0.5,
         cooling = not ongoing and RobRules.cooling(robbedAt[targetId], GetGameTimer(), tonumber(Rob.cooldown) or 0),
-        targetHelpless = hook("CanBeRobbed", false, targetId) == true,
+        targetHelpless = RavenHooks.ask("CanBeRobbed", false, targetId) == true,
         targetBusy = busy ~= nil and busy ~= robber,
         inZone = RobRules.inZone(Rob.zones, GetEntityCoords(ped)),
     })
 
-    if ok and hook("CanRob", false, robber, targetId) == false then
-        return false, "rob_refused"
+    if ok then
+        local may, why = RavenHooks.allow("CanRob", robber, targetId)
+        if not may then
+            return false, why or "rob_refused"
+        end
     end
 
     return ok, reason
@@ -230,12 +223,11 @@ local function endSession(searcher, reason)
         robEnded(s.target)
     end
 
-    TriggerClientEvent("raven_inventory:searchClosed", searcher, reason)
+    TriggerClientEvent("raven_inventory:searchClosed", searcher, reason and Config.FrameworkMessage(reason, "error") or nil)
+    RavenHooks.run("OnSearchEnded", searcher, s.target, s.mode)
 end
 
-local function log(title, message)
-    pcall(ESX.DiscordLog, "Inventory", title, "default", message)
-end
+local log = Config.FrameworkLog
 
 local function stillAllowed(searcher, s)
     if s.mode == "rob" then
@@ -245,22 +237,22 @@ local function stillAllowed(searcher, s)
         return robCheck(searcher, s.target, true)
     end
 
-    local xPlayer = ESX.GetPlayerFromId(searcher)
-    if not xPlayer then
+    local player = Config.FrameworkPlayer(searcher)
+    if not player then
         return false
     end
 
     if s.admin then
-        return not s.needsAdmin or xPlayer.isAdmin()
+        return not s.needsAdmin or player.admin()
     end
 
     local job = Config.Search.jobs[s.job]
-    return job ~= nil and xPlayer.job.name == s.job and xPlayer.job.grade >= (job.minGrade or 0)
+    return job ~= nil and player.job.name == s.job and player.job.grade >= (job.minGrade or 0)
 end
 
 local function startSession(searcher, targetId, mode, needsAdmin)
-    local xPlayer, xTarget = ESX.GetPlayerFromId(searcher), ESX.GetPlayerFromId(targetId)
-    if not xPlayer or not xTarget or searcher == targetId then
+    local player, target = Config.FrameworkPlayer(searcher), Config.FrameworkPlayer(targetId)
+    if not player or not target or searcher == targetId then
         return
     end
 
@@ -283,20 +275,25 @@ local function startSession(searcher, targetId, mode, needsAdmin)
     end
 
     local policy = adminPolicy
-    local job = mode == "job" and Config.Search.jobs[xPlayer.job.name] or nil
+    local job = mode == "job" and Config.Search.jobs[player.job.name] or nil
 
     if mode == "job" then
-        if not job or xPlayer.job.grade < (job.minGrade or 0) or not near(searcher, targetId) then
+        if not job or player.job.grade < (job.minGrade or 0) or not near(searcher, targetId) then
             return notify(searcher, "search_refused")
         end
-        policy = policies[xPlayer.job.name]
-        if Config.Hooks.CanSearch(searcher, targetId, false) == false then
-            return notify(searcher, "search_refused")
-        end
+        policy = policies[player.job.name]
     elseif mode == "rob" then
         policy = robPolicy
-    elseif Config.Hooks.CanSearch(searcher, targetId, true) == false then
-        return notify(searcher, "search_refused")
+    end
+    if mode ~= "rob" then
+        local may, why = RavenHooks.allow("CanSearch", searcher, targetId, isAdmin)
+        if not may then
+            return notify(searcher, why or "search_refused")
+        end
+        --@ The hook may have waited
+        if sessions[searcher] or searchedBy[targetId] or GetPlayerPed(targetId) == 0 or GetPlayerPed(searcher) == 0 then
+            return notify(searcher, "search_busy")
+        end
     end
 
     local s = {
@@ -304,7 +301,7 @@ local function startSession(searcher, targetId, mode, needsAdmin)
         mode = mode,
         admin = isAdmin,
         needsAdmin = isAdmin and needsAdmin == true,
-        job = mode == "job" and xPlayer.job.name or nil,
+        job = mode == "job" and player.job.name or nil,
         policy = policy,
         confiscate = job ~= nil and job.confiscate == true,
         put = mode ~= "rob" or Rob.put == true,
@@ -314,11 +311,11 @@ local function startSession(searcher, targetId, mode, needsAdmin)
     searchedBy[targetId] = searcher
     Player(targetId).state:set("searched", true, true)
 
-    TriggerClientEvent("raven_inventory:searchOpen", searcher, snapshot(xTarget), {
+    TriggerClientEvent("raven_inventory:searchOpen", searcher, snapshot(target), {
         items = { type = policy.items.type, list = policy.items.list },
         weapons = { type = policy.weapons.type, list = policy.weapons.list },
         accounts = { type = policy.accounts.type, list = policy.accounts.list },
-    }, xTarget.getName(), {
+    }, target.name(), {
         mode = mode,
         put = s.put,
         takeBound = isAdmin or s.confiscate,
@@ -326,12 +323,13 @@ local function startSession(searcher, targetId, mode, needsAdmin)
         id = targetId,
     })
 
+    RavenHooks.run("OnSearchStarted", searcher, targetId, mode)
     if mode == "rob" then
-        Config.Hooks.OnRob(searcher, targetId)
+        RavenHooks.run("OnRob", searcher, targetId)
     end
 
     log(mode == "rob" and "Rob" or "Search", ("%s [%d] %s %s [%d]%s"):format(
-        xPlayer.getName(), searcher, mode == "rob" and "robbed" or "searched", xTarget.getName(), targetId, isAdmin and " as admin" or ""))
+        player.name(), searcher, mode == "rob" and "robbed" or "searched", target.name(), targetId, isAdmin and " as admin" or ""))
 end
 
 RegisterNetEvent("raven_inventory:search", function(targetId)
@@ -367,7 +365,7 @@ local function dropPending(robber, reason)
         robEnded(p.target)
     end
 
-    TriggerClientEvent("raven_inventory:robStopped", robber, reason)
+    TriggerClientEvent("raven_inventory:robStopped", robber, reason and Config.FrameworkMessage(reason, "error") or nil)
 end
 
 RegisterNetEvent("raven_inventory:robStart", function(targetId)
@@ -391,7 +389,7 @@ RegisterNetEvent("raven_inventory:robStart", function(targetId)
     Player(targetId).state:set("searched", true, true)
 
     TriggerClientEvent("raven_inventory:robProgress", robber, targetId, tonumber(Rob.duration) or 7000)
-    TriggerClientEvent("esx:showNotification", targetId, Config.Locale.GAME.rob_target, "error")
+    Config.FrameworkNotify(targetId, "rob_target", "error")
 end)
 
 RegisterNetEvent("raven_inventory:robFinish", function()
@@ -464,18 +462,17 @@ RegisterNetEvent("raven_inventory:handsUp", function(up)
 end)
 
 local function moveItem(from, to, name, amount, confiscate)
-    local owned = from.getInventoryItem(name)
-    if not owned or owned.count < amount then
+    if from.count(name) < amount then
         return false
     end
 
-    if not confiscate and not to.canCarryItem(name, amount) then
+    if not confiscate and not to.canCarry(name, amount) then
         return false, "search_full"
     end
 
-    from.removeInventoryItem(name, amount, confiscate and "confiscated" or "searched")
-    if not confiscate and not to.addInventoryItem(name, amount, "searched") then
-        from.addInventoryItem(name, amount, "Refund of a failed search move", true)
+    from.removeItem(name, amount, confiscate and "confiscated" or "searched")
+    if not confiscate and not to.addItem(name, amount, "searched") then
+        from.addItem(name, amount, "Refund of a failed search move", true)
         return false, "search_full"
     end
 
@@ -487,17 +484,17 @@ local function moveAccount(from, to, name, amount, confiscate)
         return false
     end
 
-    local acc = from.getAccount(name)
-    if not acc or acc.money < amount or (not confiscate and not to.getAccount(name)) then
+    local held = from.money(name)
+    if not held or held < amount or (not confiscate and not to.money(name)) then
         return false
     end
 
-    if from.removeAccountMoney(name, amount, "Searched") == false then
+    if not from.removeMoney(name, amount, "Searched") then
         return false
     end
 
-    if not confiscate and to.addAccountMoney(name, amount, "Searched") == false then
-        from.addAccountMoney(name, amount, "Refund of a failed search move")
+    if not confiscate and not to.addMoney(name, amount, "Searched") then
+        from.addMoney(name, amount, "Refund of a failed search move")
         return false
     end
 
@@ -505,29 +502,17 @@ local function moveAccount(from, to, name, amount, confiscate)
 end
 
 local function moveWeapon(from, to, name, confiscate)
-    local _, weapon = from.getWeapon(name)
-    if not weapon or (not confiscate and to.hasWeapon(name)) then
+    local weapon = from.weapon(name)
+    if not weapon or (not confiscate and to.weapon(name)) then
         return false
     end
 
-    local ammo, tint, components = weapon.ammo, weapon.tintIndex, {}
-    for i = 1, #(weapon.components or {}) do
-        components[i] = weapon.components[i]
-    end
-
     from.removeWeapon(name)
-
     if not confiscate then
-        to.addWeapon(name, ammo)
-        if tint and tint > 0 then
-            to.setWeaponTint(name, tint)
-        end
-        for i = 1, #components do
-            to.addWeaponComponent(name, components[i])
-        end
+        to.giveWeapon(name, weapon)
     end
 
-    return true, ammo
+    return true, weapon.ammo
 end
 
 RegisterNetEvent("raven_inventory:searchAction", function(act, kind, name, amount)
@@ -573,21 +558,30 @@ RegisterNetEvent("raven_inventory:searchAction", function(act, kind, name, amoun
         return
     end
 
-    local xPlayer, xTarget = ESX.GetPlayerFromId(searcher), ESX.GetPlayerFromId(s.target)
-    if not xPlayer or not xTarget then
+    local player, target = Config.FrameworkPlayer(searcher), Config.FrameworkPlayer(s.target)
+    if not player or not target then
         return endSession(searcher)
     end
 
-    local from, to = xTarget, xPlayer
+    local from, to = target, player
     if act == "put" then
-        from, to = xPlayer, xTarget
+        from, to = player, target
     end
 
     local confiscate = act == "take" and s.confiscate
-    local bound = kind ~= "accounts" and not exports.raven_core:itemAllowed(kind == "weapon" and "weapon" or "item", name, "give")
+    local bound = kind ~= "accounts" and not Config.FrameworkCanGive(kind == "weapon" and "weapon" or "item", name)
 
     if bound and not s.admin and not confiscate then
         return notify(searcher, "bound")
+    end
+
+    local may, refusal = RavenHooks.allow("WillSearchMove", searcher, s.target, act, kind, name, amount)
+    if not may then
+        return refusal and notify(searcher, refusal)
+    end
+    --@ The hook may have waited, and the search may have ended or someone may have left meanwhile
+    if sessions[searcher] ~= s then
+        return
     end
 
     local ok, extra
@@ -611,22 +605,22 @@ RegisterNetEvent("raven_inventory:searchAction", function(act, kind, name, amoun
     end
 
     if confiscate then
-        Config.Hooks.OnConfiscate(searcher, s.target, kind, name, amount)
+        RavenHooks.run("OnConfiscate", searcher, s.target, kind, name, amount)
     end
 
-    Config.Hooks.OnSearchMove(searcher, s.target, act, kind, name, amount)
-    if kind == "items" and xPlayer.flushInventory then
-        xPlayer.flushInventory()
-        xTarget.flushInventory()
+    RavenHooks.run("OnSearchMove", searcher, s.target, act, kind, name, amount)
+    if kind == "items" then
+        player.flush()
+        target.flush()
     end
-    TriggerClientEvent("raven_inventory:searchUpdate", searcher, snapshot(xTarget))
+    TriggerClientEvent("raven_inventory:searchUpdate", searcher, snapshot(target))
 
     log(s.mode == "rob" and "Rob move" or "Search move", ("%s [%d] %s %s x%d %s %s [%d]%s%s"):format(
-        xPlayer.getName(), searcher,
+        player.name(), searcher,
         act == "take" and (confiscate and "confiscated" or "took") or "put",
         name, amount,
         act == "take" and "from" or "on",
-        xTarget.getName(), s.target,
+        target.name(), s.target,
         s.admin and " (admin)" or "",
         bound and " [bound]" or ""
     ))
@@ -676,7 +670,7 @@ AddEventHandler("onResourceStop", function(name)
     end
 end)
 
-RegisterNetEvent("esx:onPlayerDeath", function()
+RegisterNetEvent(Config.EventRoute.playerDeath, function()
     local playerId = source
     if sessions[playerId] then
         endSession(playerId)
@@ -698,8 +692,8 @@ local function recheck(playerId)
     end
 end
 
-AddEventHandler("esx:setJob", recheck)
-AddEventHandler("esx:setGroup", recheck)
+AddEventHandler(Config.EventRoute.setJob, recheck)
+AddEventHandler(Config.EventRoute.setGroup, recheck)
 
 local function sweepFailed(what, playerId, err)
     print(("^1[raven_inventory] %s check for %s failed: %s^7"):format(what, tostring(playerId), tostring(err)))
@@ -741,17 +735,9 @@ CreateThread(function()
 end)
 
 if Config.Search.adminCommand and Config.Search.adminCommand ~= "" then
-    ESX.RegisterCommand(Config.Search.adminCommand, "admin", function(xPlayer, args)
-        if xPlayer then
-            startSession(xPlayer.source, args.playerId.source, "admin", true)
-        end
-    end, false, {
-        help = "Search a player's inventory",
-        validate = true,
-        arguments = {
-            { name = "playerId", help = "Player id", type = "player" },
-        },
-    })
+    Config.FrameworkAdminCommand(Config.Search.adminCommand, function(adminId, targetId)
+        startSession(adminId, targetId, "admin", true)
+    end)
 end
 
 exports("searchPlayer", function(searcher, targetId, asAdmin)

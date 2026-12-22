@@ -26,7 +26,7 @@ It is a UI layer. Every give, drop and use goes through the core's own server ev
 
 - This core (`raven_core` 3.1.0 or newer) with `Config.CustomInventory = false` in `config/inventory.lua` (the default)
 - The ESX Legacy UI resources the core already needs (`esx_notify` for notifications)
-- [raven_lib](../../[core]/raven_lib/README.md) 1.0.0 or newer (rob rules and the store view)
+- [raven_lib](../../[core]/raven_lib/README.md) 1.1.0 or newer (rob rules and the store view)
 
 ## Install
 
@@ -49,16 +49,18 @@ Settings live in `config/`, one file per topic. Every setting has a comment abov
 
 | File | What it sets |
 | --- | --- |
-| `config.general.lua` | Open key and command, hotbar, picture folder, give distance, vehicle keys tab |
+| `config.general.lua` | Open key and command, hotbar, picture folder, give distance, vehicle keys tab, double click, search box, cooldowns, sounds, animations, messages (`Notify`), size and colours (`Look`), logs (`LogName`, `Logs`) |
 | `config.filters.lua` | Filter tabs with their icons, sort order |
-| `config.items.lua` | Item categories, which buttons items get, drop countdowns, items that close the UI on use |
+| `config.items.lua` | Item categories, which buttons items get, drop countdowns, items that close the UI on use, descriptions, rarity, entries of your own (`CustomItems`) |
 | `config.accounts.lua` | Hidden accounts (bank by default), account buttons |
 | `config.weapons.lua` | Weapon categories, weapon buttons, draw and holster animations |
 | `config.search.lua` | Which jobs may search, from which grade, and what they may move |
 | `config.rob.lua` | Robbing on or off, who may rob, the weapons a robber needs, safe zones, how long before the same player can be robbed again (`cooldown`), what may be taken, hands up |
 | `config.locale.lua` | Every text shown in the game and in the UI |
-| `functions/config.functions.client.lua` | Hooks: can the inventory open, opened, closed, custom item use |
-| `functions/config.functions.server.lua` | Hooks: can a search start, confiscated items, every search move, who counts as dead or robbable, can a robbery start or go on (`CanBeRobbed` and `CanRob` run again every second of a robbery), a robbery opened |
+| `config.events.lua` | Event names of the framework |
+| `functions/config.framework.*.lua` | How the player, items, money, messages and logs are reached in the framework |
+| `functions/config.functions.client.lua` | Hooks: messages, robbery progress bar, can the inventory open, opened, closed, custom item use, before and after use, drop and give, before a move, overweight |
+| `functions/config.functions.server.lua` | Hooks: can a search start, search started and ended, confiscated items, before and after every search move, who counts as dead or robbable, can a robbery start or go on (`CanBeRobbed` and `CanRob` run again every second of a robbery), a robbery opened |
 
 Button lists use one format everywhere:
 
@@ -68,6 +70,18 @@ give = { type = "whitelist", list = { "money" } }  -- only money
 ```
 
 Icons are [Iconify](https://icon-sets.iconify.design/) names, for example `mdi:pistol`.
+
+## Your own notifications
+
+Every message goes through `Config.Hooks.Notify` in `config/functions/config.functions.client.lua`. Put your own script there, nothing else has to change:
+
+```lua
+Config.Hooks.Notify = function(text, kind, code)
+    exports.my_notify:Show(text, kind)
+end
+```
+
+`code` is the key of the text in `config.locale.lua`. `Config.Notify` sets how long a message shows, or hides one. The server sends only the number of a text, the client reads it from its own `config.locale.lua`.
 
 ## Exports
 

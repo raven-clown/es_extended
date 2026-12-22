@@ -2,6 +2,25 @@
 
 All notable changes to raven_inventory. Versions follow [semantic versioning](https://semver.org).
 
+## [1.12.0] - 2026-12-22
+
+### Added
+- Hooks before and after use, drop and give, before every move, when the player gets overweight and when they no longer are. The server has `OnSearchStarted`, `OnSearchEnded` and `WillSearchMove`
+- `Config.Hooks.Notify`, `Progress` and `ProgressStop`: every message and the robbery bar go through `config.functions.client.lua`, so other scripts go in one place
+- Double click on an item uses it, or moves it when a vault, trunk or search is open (`Config.DoubleClick`)
+- `Config.SearchBox`, `Config.ActionCooldown`, `Config.Sounds`, `Config.Animations` and `Config.UseWhileDead`. Sounds and animations are off until you turn them on
+- `Config.ItemDescription`, `Config.Rarity` and `Config.CustomItems` (entries of your own that are not server items)
+- `adminGroup` in `config.search.lua`, and `Config.LogName`
+- `Config.Notify`: how long each message shows, its title, or `false` to hide it
+- `Config.Look`: size and colours of the window
+- `Config.Logs`: turn one kind of log off, or give it a colour
+
+### Changed
+- Needs [raven_lib](../../[core]/raven_lib/README.md) 1.1.0
+- Every framework call moved into `config/functions/config.framework.*.lua` and every event name into `config.events.lua`
+- Copy the new config files together with the code: `config.events.lua`, `functions/config.framework.*.lua` and the new `functions/config.functions.*.lua`
+- Messages from the server travel as a number and the client reads the text from its own `config.locale.lua`, so far fewer bytes are sent. Texts you wrote yourself in a hook still arrive as they are
+
 ## [1.11.0] - 2026-12-20
 
 ### Changed

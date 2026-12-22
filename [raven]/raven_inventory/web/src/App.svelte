@@ -1,8 +1,9 @@
 <script>
+  import { applyLook } from "./lib/look.js";
   import { onMount, tick } from "svelte";
   import { ui, defaultFilter, DEFAULT_LOCALE } from "./lib/state.svelte.js";
   import { fetchNui, onNuiMessage, inGame } from "./lib/nui.js";
-  import { keyOf, patchList, replaceList, sortItems, matchesFilter, imageOf, sc, parseTitle, carried } from "./lib/items.js";
+  import { keyOf, patchList, replaceList, sortItems, matchesFilter, imageOf, sc, parseTitle, carried, actionAllowed } from "./lib/items.js";
   import { accepts, zoneKey } from "./lib/drag.js";
   import { shuffle, tileIn, tileOut, fadeBlur, pageIn, fly } from "./lib/motion.js";
   import { glyphOf } from "./lib/icons.js";
@@ -145,6 +146,7 @@
   const handlers = {
     init(d) {
       ui.config = { ...ui.config, ...d.config, locale: { ...DEFAULT_LOCALE, ...(d.config?.locale || {}) } };
+      applyLook(d.config?.look);
       ui.filter = defaultFilter();
       if (d.favorites) ui.favorites = d.favorites;
       if (d.items) replaceList(ui.items, d.items);
@@ -334,6 +336,20 @@
     settle(drag, null);
   }
 
+  function quick(item, from) {
+    const how = ui.config.doubleClick || {};
+    pending = null;
+    if (ui.drag || ui.dialog) return;
+    ui.menu = null;
+    if (ui.secondary) {
+      if (!how.move) return;
+      if (from === "second") ui.dialog = { mode: "take", item };
+      else if (!ui.access || ui.access.put !== false) ui.dialog = { mode: "put", item };
+      return;
+    }
+    if (how.use && item.type !== "accounts" && actionAllowed(ui.config, "use", item)) action("use", item);
+  }
+
   function openMenu(e, item) {
     ui.keyMenu = null;
     ui.menu = { x: e.clientX, y: e.clientY, item };
@@ -436,13 +452,15 @@
     <div class="frame t-modal" class:is-open={ui.visible} class:is-closing={ui.closing} class:dual={ui.secondary} bind:this={frame}>
       <div class="toolbar">
         <Segmented items={filters} value={ui.filter} onchange={(v) => (ui.filter = v)} />
-        <label class="search" class:filled={searching}>
-          <Icon name="search" size={15} />
-          <input type="text" placeholder={sc(t.search)} bind:value={ui.search} spellcheck="false" />
-          {#if searching}
-            <button type="button" class="clear" transition:fadeBlur onclick={() => (ui.search = "")} aria-label="Clear"><Icon name="x" size={12} /></button>
-          {/if}
-        </label>
+        {#if ui.config.search !== false}
+          <label class="search" class:filled={searching}>
+            <Icon name="search" size={15} />
+            <input type="text" placeholder={sc(t.search)} bind:value={ui.search} spellcheck="false" />
+            {#if searching}
+              <button type="button" class="clear" transition:fadeBlur onclick={() => (ui.search = "")} aria-label="Clear"><Icon name="x" size={12} /></button>
+            {/if}
+          </label>
+        {/if}
       </div>
 
       <div class="body">
@@ -469,6 +487,7 @@
                 zone="primary"
                 empty={searching ? "No matches" : t.empty}
                 hint={searching ? "Try another name" : ui.secondary ? "Drag items here to take them" : ""}
+                onquick={quick}
                 onpick={pick}
                 onmenu={openMenu}
                 oncancel={cancelCountdown}
@@ -513,6 +532,7 @@
                 zone="second"
                 empty={searching ? "No matches" : "Empty"}
                 hint={searching ? "Try another name" : ui.access ? (ui.access.put ? "Drag items here to hand them over" : "Nothing left to take") : "Drag items here to store them"}
+                onquick={quick}
                 onpick={pick}
                 onmenu={openMenu}
                 oncancel={cancelCountdown}

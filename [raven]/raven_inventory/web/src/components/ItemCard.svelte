@@ -1,6 +1,6 @@
 <script>
   import { ui } from "../lib/state.svelte.js";
-  import { keyOf, imageOf, showsCount, formatAmount, formatShort, isShortened, formatTime, refusal, expiryOf, boundOf, timeLeft, formatDate, sc, weightOf, limitOf, formatWeight } from "../lib/items.js";
+  import { keyOf, imageOf, showsCount, formatAmount, formatShort, isShortened, formatTime, refusal, expiryOf, boundOf, timeLeft, formatDate, sc, weightOf, limitOf, formatWeight, rarityOf } from "../lib/items.js";
   import { glyphOf } from "../lib/icons.js";
   import { fadeBlur } from "../lib/motion.js";
   import Icon from "./Icon.svelte";
@@ -8,7 +8,7 @@
   import SubtleNumber from "./SubtleNumber.svelte";
   import { tooltip } from "../lib/tip.svelte.js";
 
-  let { item, from, onpick, onmenu, oncancel } = $props();
+  let { item, from, onpick, onmenu, oncancel, onquick } = $props();
 
   const key = $derived(keyOf(item));
   const refused = $derived(ui.secondary && (from === "second" || !ui.access) ? refusal(ui.access, ui.block, ui.bound, item, from) : null);
@@ -28,9 +28,13 @@
   const ammo = $derived(item.type === "weapon");
   const qty = $derived(count && (item.type !== "items" || limit > 0 || (Number(item.count) || 0) !== 1));
   const t = $derived(ui.config.locale);
+  const rarity = $derived(rarityOf(ui.config, item));
+  const about = $derived(ui.config.descriptions?.[item.name] || item.description);
   const hint = $derived({
     title: item.label || item.name,
     lines: [
+      rarity?.label || null,
+      about || null,
       refused ? { text: t[refused === "take" ? "cannot_take" : refused === "put" ? "cannot_put" : "bound_take"], warn: true } : null,
       count && isShortened(item.count) ? formatAmount(item, item.count) : null,
       expires != null ? t.expires.replace("%s", formatDate(expires)) : null,
@@ -57,6 +61,8 @@
   class:blocked
   class:dragging
   class:cooling={countdown != null}
+  class:rare={rarity != null}
+  style:--rarity={rarity?.color}
   data-key={key}
   data-from={from}
   use:tooltip={hint}
@@ -64,6 +70,7 @@
   tabindex="-1"
   onpointerdown={down}
   oncontextmenu={context}
+  ondblclick={() => !blocked && countdown == null && onquick?.(item, from)}
 >
   <div class="top">
     <div class="meta" class:soon>
@@ -127,6 +134,16 @@
       0 0 0 calc(1 * var(--u)) var(--line-strong),
       0 calc(12 * var(--u)) calc(24 * var(--u)) calc(-12 * var(--u)) rgba(0, 0, 0, 0.75);
   }
+  .tile.rare::after {
+    content: "";
+    position: absolute;
+    inset: auto calc(10 * var(--u)) 0;
+    height: calc(2 * var(--u));
+    border-radius: calc(2 * var(--u));
+    background: var(--rarity);
+    box-shadow: 0 0 calc(10 * var(--u)) var(--rarity);
+    pointer-events: none;
+  }
   .tile.fav {
     box-shadow:
       var(--hi),
@@ -146,7 +163,7 @@
     cursor: not-allowed;
     box-shadow:
       var(--hi),
-      0 0 0 calc(1 * var(--u)) rgba(255, 93, 93, 0.42),
+      0 0 0 calc(1 * var(--u)) rgba(var(--red-rgb), 0.42),
       0 calc(6 * var(--u)) calc(14 * var(--u)) calc(-10 * var(--u)) rgba(0, 0, 0, 0.55);
   }
   .top,
@@ -173,7 +190,7 @@
     border-radius: 50%;
     background: rgba(42, 16, 20, 0.88);
     box-shadow:
-      0 0 0 calc(1 * var(--u)) rgba(255, 93, 93, 0.6),
+      0 0 0 calc(1 * var(--u)) rgba(var(--red-rgb), 0.6),
       0 calc(4 * var(--u)) calc(10 * var(--u)) rgba(0, 0, 0, 0.5);
     color: var(--red);
     transform: translate(-50%, -50%);
