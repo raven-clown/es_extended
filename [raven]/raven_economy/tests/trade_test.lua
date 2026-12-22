@@ -17,10 +17,10 @@ local function player(inv, acc, opts)
         end
         return w
     end
-    p.getInventoryItem = function(name)
-        return { name = name, count = p.inv[name] or 0 }
+    p.count = function(name)
+        return p.inv[name] or 0
     end
-    p.removeInventoryItem = function(name, n)
+    p.removeItem = function(name, n)
         p.calls = p.calls + 1
         if (opts.failRemove or {})[name] or (p.inv[name] or 0) < n then
             return false
@@ -28,31 +28,29 @@ local function player(inv, acc, opts)
         p.inv[name] = p.inv[name] - n
         return true
     end
-    p.addInventoryItem = function(name, n, _, force)
+    p.addItem = function(name, n, _, force)
         p.calls = p.calls + 1
         if (opts.failAdd or {})[name] then
-            return false
+            return nil
         end
         if not force and (opts.limitAdd or {})[name] then
-            return false, "limit"
+            return "limit"
         end
         if (opts.throwAdd or {})[name] then
             error("boom")
         end
         p.inv[name] = (p.inv[name] or 0) + n
-        return true
     end
-    p.getAccount = function(name)
-        local m = p.acc[name]
-        return m and { name = name, money = m } or nil
+    p.money = function(name)
+        return p.acc[name]
     end
-    p.removeAccountMoney = function(name, n)
+    p.removeMoney = function(name, n)
         if (opts.failMoney or {})[name] then
             return nil
         end
         p.acc[name] = p.acc[name] - n
     end
-    p.addAccountMoney = function(name, n)
+    p.addMoney = function(name, n)
         if (opts.failMoney or {})[name] then
             return nil
         end
@@ -62,8 +60,8 @@ local function player(inv, acc, opts)
         end
         p.acc[name] = p.acc[name] + n
     end
-    p.getWeight = weight
-    p.getMaxWeight = function()
+    p.weight = weight
+    p.maxWeight = function()
         return opts.max or 100
     end
     return p
@@ -192,7 +190,7 @@ test("refund_that_cannot_complete_is_reported", function()
     local give = { { t = "account", name = "black_money", count = 10 } }
     local get = { { t = "item", name = "bread", count = 1 } }
     local p = player({}, { black_money = 10 }, { failAdd = { bread = true } })
-    p.addAccountMoney = function()
+    p.addMoney = function()
         return false
     end
     local ok, why, name, broken = Trade.run(p, Trade.totals(give, 1), Trade.totals(get, 1), ITEMS)

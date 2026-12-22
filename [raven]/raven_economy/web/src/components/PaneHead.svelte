@@ -33,7 +33,7 @@
     justify-content: center;
     border-radius: calc(9 * var(--u));
     background: var(--accent-soft);
-    box-shadow: inset 0 0 0 calc(1 * var(--u)) rgba(10, 175, 251, 0.2);
+    box-shadow: inset 0 0 0 calc(1 * var(--u)) rgba(var(--accent-rgb), 0.2);
     color: var(--accent);
   }
   .names {

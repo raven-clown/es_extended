@@ -2,6 +2,22 @@
 
 All notable changes to raven_economy. Versions follow [semantic versioning](https://semver.org).
 
+## [1.4.0] - 2026-12-22
+
+### Added
+- Hooks `EnteredPoint`, `ExitedPoint`, `Opened`, `Closed`, `WillTrade`, `OnTrade`, `PropSpawned` and `PropRemoved` on the client, `CanUse` on the server
+- Shops take a `ped` with an animation and a `title` over the point
+- `Config.UseWhileDead`
+- `Config.Notify`: how long each message shows, its title, or `false` to hide it
+- `Config.Look`: size and colours of the window
+
+### Changed
+- Needs [raven_lib](../../[core]/raven_lib/README.md) 1.1.0
+- Every framework call moved into `config/functions/config.framework.*.lua`, every event name into `config.events.lua` and every query into `config.database.lua`
+- Copy the new config files together with the code: `config.database.lua`, `config.events.lua`, `functions/config.framework.*.lua` and the new `functions/config.functions.*.lua`, where `ShowText`, `HideText` and `Notify` are written out now
+- The client builds the shop window from its own config. The server sends only what differs per player: counts, stock and locks
+- Messages from the server travel as a number and the client reads the text from its own `config.locale.lua`, so far fewer bytes are sent. Texts you wrote yourself in a hook still arrive as they are
+
 ## [1.3.0] - 2026-12-20
 
 ### Changed

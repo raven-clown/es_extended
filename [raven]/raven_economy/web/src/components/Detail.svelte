@@ -342,7 +342,7 @@
     transition: box-shadow var(--dur-fast) var(--ease);
   }
   .row.short {
-    box-shadow: var(--hi), 0 0 0 calc(1 * var(--u)) rgba(255, 93, 93, 0.3);
+    box-shadow: var(--hi), 0 0 0 calc(1 * var(--u)) rgba(var(--red-rgb), 0.3);
   }
   .well {
     width: calc(34 * var(--u));
@@ -441,8 +441,8 @@
     color: var(--warn);
   }
   .chip.red {
-    background: rgba(255, 93, 93, 0.12);
-    box-shadow: inset 0 0 0 calc(1 * var(--u)) rgba(255, 93, 93, 0.3);
+    background: rgba(var(--red-rgb), 0.12);
+    box-shadow: inset 0 0 0 calc(1 * var(--u)) rgba(var(--red-rgb), 0.3);
     color: var(--red);
   }
   .action {
@@ -456,7 +456,7 @@
     border: 0;
     border-radius: calc(8 * var(--u));
     background: var(--accent);
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2), 0 calc(8 * var(--u)) calc(18 * var(--u)) calc(-10 * var(--u)) rgba(10, 175, 251, 0.6);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2), 0 calc(8 * var(--u)) calc(18 * var(--u)) calc(-10 * var(--u)) rgba(var(--accent-rgb), 0.6);
     color: #061420;
     font-family: var(--font-head);
     font-size: calc(13 * var(--u));

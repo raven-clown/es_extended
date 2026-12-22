@@ -96,6 +96,6 @@
     box-shadow:
       var(--hi),
       0 0 0 calc(1 * var(--u)) var(--line-strong),
-      0 0 calc(14 * var(--u)) calc(-6 * var(--u)) rgba(10, 175, 251, 0.45);
+      0 0 calc(14 * var(--u)) calc(-6 * var(--u)) rgba(var(--accent-rgb), 0.45);
   }
 </style>

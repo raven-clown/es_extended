@@ -1,12 +1,10 @@
-local ESX = exports.raven_core:getSharedObject()
-local Catalog, Period, Usage, Trade = EconomyCatalog, EconomyPeriod, EconomyUsage, EconomyTrade
+local Catalog, Period, Usage, Trade, View = EconomyCatalog, EconomyPeriod, EconomyUsage, EconomyTrade, EconomyView
 local L = Config.Locale
 
 local SLACK <const> = tonumber(Config.Slack) or 2.0
 local BURST <const> = Config.RateLimit and tonumber(Config.RateLimit.burst) or 4
 local REFILL <const> = Config.RateLimit and tonumber(Config.RateLimit.refill) or 600
 local REFRESH_GAP <const> = 1000
-local TABLE <const> = "raven_economy_usage"
 
 local catalog, problems = Catalog.build(Config.Shops, { max = Config.MaxTimes, resetAt = Catalog.parseAt(Config.Reset and Config.Reset.at) or 0 })
 local offset = (Config.Reset and tonumber(Config.Reset.utcOffset)) and math.floor(Config.Reset.utcOffset * 3600) or nil
@@ -20,6 +18,7 @@ local refreshed = {}
 local owners = {}
 local writing = {}
 local ready = false
+local items = {}
 
 local function utcOffset()
     return offset or Period.localOffset()
@@ -43,6 +42,9 @@ end
 
 for _, shop in ipairs(catalog.list) do
     shop.all = shop.offers
+    for place, offer in ipairs(shop.all) do
+        offer.place = place
+    end
 end
 
 local function checkItems()
@@ -52,7 +54,7 @@ local function checkItems()
             local unknown
             for _, side in ipairs({ offer.give, offer.get }) do
                 for _, e in ipairs(side) do
-                    if e.t == "item" and not ESX.Items[e.name] then
+                    if e.t == "item" and not items[e.name] then
                         unknown = e.name
                     end
                 end
@@ -71,9 +73,9 @@ end
 local function loadItems(timeout)
     local deadline = timeout and GetGameTimer() + timeout
     while true do
-        local ok, items = pcall(ESX.GetItems)
-        if ok and type(items) == "table" and next(items) then
-            ESX.Items = items
+        local ok, list = pcall(Config.FrameworkItems)
+        if ok and type(list) == "table" and next(list) then
+            items = list
             return true
         end
         if deadline and GetGameTimer() >= deadline then
@@ -95,7 +97,7 @@ local function loadPlayer(identifier)
         return players[identifier]
     end
     loading[identifier] = true
-    local ok, list = pcall(MySQL.query.await, ("SELECT scope, period, used FROM %s WHERE owner = ?"):format(TABLE), { identifier })
+    local ok, list = pcall(Config.DatabaseUsage, identifier)
     loading[identifier] = nil
     if not ok then
         return nil
@@ -104,8 +106,6 @@ local function loadPlayer(identifier)
     return players[identifier]
 end
 
-local NEWER <const> = "(LEFT(period, 1) <> LEFT(VALUES(period), 1) OR CAST(CONCAT('0', SUBSTRING(VALUES(period), 2)) AS UNSIGNED) > CAST(CONCAT('0', SUBSTRING(period, 2)) AS UNSIGNED))"
-local SAVE <const> =("INSERT INTO %s (scope, owner, period, used) VALUES (?, ?, ?, ?) ON DUPLICATE KEY UPDATE used = IF(period = VALUES(period), GREATEST(used, VALUES(used)), IF(" .. NEWER .. ", VALUES(used), used)), period = IF(" .. NEWER .. ", VALUES(period), period)"):format(TABLE)
 local RETRY <const> = 3000
 
 local function release(identifier)
@@ -127,20 +127,20 @@ local function save(rows, scope, owner, period)
     end
     writing[owner] = (writing[owner] or 0) + 1
     CreateThread(function()
-        local ok, err = pcall(MySQL.prepare.await, SAVE, { scope, owner, period, used })
+        local ok, err = pcall(Config.DatabaseSaveUsage, scope, owner, period, used)
         if not ok then
             print(("^3[raven_economy] usage write failed for %s %s (used %d), retrying: %s^7"):format(scope, owner, used, tostring(err)))
             Wait(RETRY)
             used = Usage.current(rows, scope, period)
             if used then
-                ok, err = pcall(MySQL.prepare.await, SAVE, { scope, owner, period, used })
+                ok, err = pcall(Config.DatabaseSaveUsage, scope, owner, period, used)
             else
                 ok = true
             end
         end
         if not ok then
             print(("^1[raven_economy] usage write lost for %s %s (used %d): %s^7"):format(scope, owner, used, tostring(err)))
-            pcall(ESX.DiscordLog, "default", "Economy usage not saved", "red", ("%s %s used %d"):format(scope, owner, used))
+            Config.FrameworkLog("default", "Economy usage not saved", "red", ("%s %s used %d"):format(scope, owner, used))
         end
         writing[owner] = writing[owner] - 1
         if writing[owner] <= 0 then
@@ -174,7 +174,7 @@ local function requirement(src, req)
     if not req then
         return true
     end
-    local ok, allowed, why = pcall(exports.raven_core.meetsRequirement, exports.raven_core, src, req)
+    local ok, allowed, why = pcall(Config.FrameworkAllowed, src, req)
     if not ok then
         return false, "failed"
     end
@@ -186,84 +186,54 @@ local function locked(src, offer)
     if not ok then
         return why or "failed"
     end
-    if offer.level and (tonumber(Config.Hooks.GetLevel(src)) or 0) < offer.level then
+    if offer.level and (tonumber(RavenHooks.ask("GetLevel", 0, src)) or 0) < offer.level then
         return "level"
     end
     return nil
 end
 
 local function itemLabel(name)
-    local def = ESX.Items[name]
+    local def = items[name]
     return def and def.label or name
 end
 
-local function sideView(side)
-    local out = {}
-    for i = 1, #side do
-        local e = side[i]
-        out[i] = { t = e.t, name = e.name, count = e.count }
-    end
-    return out
+local reasons = RavenNotice.new(L)
+
+--@ A key of config.locale.lua as its number. Text a hook returned is sent as it is
+local function reasonCode(reason)
+    return reasons.id(reason) or reason
 end
 
-local function offerLabel(offer)
-    if offer.label then
-        return offer.label
-    end
-    local first = offer.trade == "sell" and offer.give[1] or offer.get[1]
-    if first.t == "item" then
-        return itemLabel(first.name)
-    end
-    local acc = Config.Accounts[first.name]
-    return acc and acc.label or first.name
-end
-
-local function buildView(src, xPlayer, shop, rows)
+local function buildView(src, player, shop, rows)
     local now = os.time()
     local tz = utcOffset()
     local active, rotates = Period.active(shop, now, tz)
-    local items, accounts = Catalog.names(active)
-    local view = {
-        shop = { id = shop.id, label = shop.label, description = shop.description, icon = shop.icon, rotates = rotates },
-        now = now,
-        offers = {},
-        have = {},
-        labels = {},
-        accounts = {},
-    }
-    for name in pairs(items) do
-        view.have[name] = (xPlayer.getInventoryItem(name) or {}).count or 0
-        view.labels[name] = itemLabel(name)
+    local names, accounts = Catalog.names(active)
+    local have, money, offers = {}, {}, {}
+    for name in pairs(names) do
+        local count = player.count(name)
+        have[name] = count > 0 and count or nil
     end
     for name in pairs(accounts) do
-        local acc = xPlayer.getAccount(name)
-        view.accounts[name] = acc and acc.money or 0
+        money[name] = player.money(name) or 0
     end
     for _, offer in ipairs(active) do
         local why = locked(src, offer)
         if not (why and offer.hideLocked) then
             local s = Usage.status(offer, Usage.scope(shop.id, offer.id), rows, global, now, tz)
-            view.offers[#view.offers + 1] = {
-                id = offer.id,
-                kind = offer.kind,
-                trade = offer.trade,
-                label = offerLabel(offer),
-                description = offer.description,
-                give = sideView(offer.give),
-                get = sideView(offer.get),
-                max = offer.max,
+            offers[#offers + 1] = {
+                place = offer.place,
                 left = s.left,
                 stock = s.stock,
                 reset = s.reset,
-                period = offer.reset,
-                locked = why and (L[why] or L.closed) or nil,
+                locked = why and (reasons.id(why) or reasons.id("closed")) or nil,
             }
         end
     end
-    return view
+    return View.pack(now, rotates, offers, have, money)
 end
 
-local function log(src, xPlayer, shop, offer, times, give, get)
+local function log(src, player, shop, offer, times, give, get)
     local function line(list)
         local parts = {}
         for i = 1, #list do
@@ -278,25 +248,25 @@ local function log(src, xPlayer, shop, offer, times, give, get)
             exports.raven_logs:log({
                 category = category,
                 event = "economy:" .. offer.trade,
-                title = ("%s: %s"):format(shop.label, offerLabel(offer)),
+                title = ("%s: %s"):format(shop.label, View.label(offer, itemLabel, Config.Accounts)),
                 message = message,
                 actor = src,
                 data = { shop = shop.id, offer = offer.id, times = times, give = give, get = get },
             })
         end)
     elseif Config.DiscordLog then
-        pcall(ESX.DiscordLog, Config.DiscordLog, "Economy trade", "default", ("%s (%s)\n%s"):format(xPlayer.getName(), xPlayer.identifier, message))
+        Config.FrameworkLog(Config.DiscordLog, "Economy trade", "default", ("%s (%s)\n%s"):format(player.name(), player.identifier, message))
     end
 end
 
-local function stillHere(src, xPlayer)
-    local now = ESX.GetPlayerFromId(src)
-    return now ~= nil and now.identifier == xPlayer.identifier
+local function stillHere(src, player)
+    local now = Config.FrameworkPlayer(src)
+    return now ~= nil and now.identifier == player.identifier
 end
 
-local function claim(src, xPlayer)
-    local identifier = xPlayer.identifier
-    if not stillHere(src, xPlayer) then
+local function claim(src, player)
+    local identifier = player.identifier
+    if not stillHere(src, player) then
         release(identifier)
         return false
     end
@@ -309,7 +279,7 @@ local function claim(src, xPlayer)
 end
 
 local function refuse(cb, reason, view)
-    cb({ ok = false, reason = reason, message = L[reason] or reason, view = view })
+    cb({ ok = false, reason = reasonCode(reason), view = view })
 end
 
 local function playerShop(src, shopId, pointIndex)
@@ -321,8 +291,8 @@ local function playerShop(src, shopId, pointIndex)
     if not shop or (pointIndex and not shop.points[pointIndex]) then
         return nil, nil, "failed"
     end
-    local xPlayer = ESX.GetPlayerFromId(src)
-    if not xPlayer then
+    local player = Config.FrameworkPlayer(src)
+    if not player then
         return nil, nil, "failed"
     end
     if not nearShop(src, shop, pointIndex) then
@@ -332,19 +302,23 @@ local function playerShop(src, shopId, pointIndex)
     if not ok then
         return nil, nil, why == "job" and "closed" or (why or "closed")
     end
-    return shop, xPlayer
+    ok, why = RavenHooks.allow("CanUse", src, shop)
+    if not ok then
+        return nil, nil, why or "closed"
+    end
+    return shop, player
 end
 
 local function openView(src, cb, shopId, pointIndex)
-    local shop, xPlayer, why = playerShop(src, shopId, pointIndex)
+    local shop, player, why = playerShop(src, shopId, pointIndex)
     if not shop then
         return refuse(cb, why)
     end
-    local rows = loadPlayer(xPlayer.identifier)
-    if not rows or not claim(src, xPlayer) then
+    local rows = loadPlayer(player.identifier)
+    if not rows or not claim(src, player) then
         return refuse(cb, "failed")
     end
-    local ok, view = pcall(buildView, src, xPlayer, shop, rows)
+    local ok, view = pcall(buildView, src, player, shop, rows)
     if not ok then
         print(("^1[raven_economy] view error: %s^7"):format(tostring(view)))
         return refuse(cb, "failed")
@@ -352,14 +326,14 @@ local function openView(src, cb, shopId, pointIndex)
     cb({ ok = true, view = view })
 end
 
-ESX.RegisterServerCallback("raven_economy:open", function(src, cb, shopId, pointIndex)
+Config.FrameworkAnswer("raven_economy:open", function(src, cb, shopId, pointIndex)
     if limited(src) then
         return refuse(cb, "slow")
     end
     openView(src, cb, shopId, pointIndex)
 end)
 
-ESX.RegisterServerCallback("raven_economy:refresh", function(src, cb, shopId, pointIndex)
+Config.FrameworkAnswer("raven_economy:refresh", function(src, cb, shopId, pointIndex)
     local now = GetGameTimer()
     if refreshed[src] and now - refreshed[src] < REFRESH_GAP then
         return refuse(cb, "slow")
@@ -369,17 +343,17 @@ ESX.RegisterServerCallback("raven_economy:refresh", function(src, cb, shopId, po
 end)
 
 local function trade(src, cb, shopId, pointIndex, offerId, times)
-    local shop, xPlayer, why = playerShop(src, shopId, pointIndex)
+    local shop, player, why = playerShop(src, shopId, pointIndex)
     if not shop then
         return refuse(cb, why)
     end
-    local rows = loadPlayer(xPlayer.identifier)
-    if not rows or not claim(src, xPlayer) then
+    local rows = loadPlayer(player.identifier)
+    if not rows or not claim(src, player) then
         return refuse(cb, "failed")
     end
 
     local function deny(reason)
-        local viewOk, view = pcall(buildView, src, xPlayer, shop, rows)
+        local viewOk, view = pcall(buildView, src, player, shop, rows)
         return refuse(cb, reason, viewOk and view or nil)
     end
 
@@ -407,11 +381,11 @@ local function trade(src, cb, shopId, pointIndex, offerId, times)
         return deny(lockedWhy)
     end
 
-    local hookOk, hookWhy = Config.Hooks.CanTrade(src, shop, offer, times)
+    local hookOk, hookWhy = RavenHooks.allow("CanTrade", src, shop, offer, times)
     if hookOk == false then
         return deny(hookWhy or "failed")
     end
-    if not stillHere(src, xPlayer) then
+    if not stillHere(src, player) then
         return refuse(cb, "failed")
     end
 
@@ -430,39 +404,36 @@ local function trade(src, cb, shopId, pointIndex, offerId, times)
         return deny("failed")
     end
 
-    pcall(exports.raven_core.ledgerContext, exports.raven_core, { place = "economy:" .. shop.id, reason = offer.id })
-    local ok, reason, name, broken = Trade.run(xPlayer, give, get, ESX.Items, ("Economy %s/%s"):format(shop.id, offer.id))
-    pcall(exports.raven_core.ledgerContext, exports.raven_core, {})
+    Config.FrameworkLedger({ place = "economy:" .. shop.id, reason = offer.id })
+    local ok, reason, name, broken = Trade.run(player, give, get, items, ("Economy %s/%s"):format(shop.id, offer.id))
+    Config.FrameworkLedger({})
 
     if broken and #broken > 0 then
-        print(("^1[raven_economy] refund incomplete for %s (%s) at %s/%s: %s^7"):format(xPlayer.getName(), xPlayer.identifier, shop.id, offer.id, json.encode(broken)))
-        pcall(ESX.DiscordLog, "default", "Economy refund incomplete", "red", ("%s %s/%s %s"):format(xPlayer.identifier, shop.id, offer.id, json.encode(broken)))
+        print(("^1[raven_economy] refund incomplete for %s (%s) at %s/%s: %s^7"):format(player.name(), player.identifier, shop.id, offer.id, json.encode(broken)))
+        Config.FrameworkLog("default", "Economy refund incomplete", "red", ("%s %s/%s %s"):format(player.identifier, shop.id, offer.id, json.encode(broken)))
     end
     if not ok then
-        local res = { ok = false, reason = reason, message = L[reason] or L.failed }
-        if reason == "missing" and name then
-            res.message = ("%s: %s"):format(L.missing, ESX.Items[name] and ESX.Items[name].label or (Config.Accounts[name] and Config.Accounts[name].label) or name)
-        end
-        res.view = buildView(src, xPlayer, shop, rows)
+        local res = { ok = false, reason = reasonCode(L[reason] and reason or "failed"), name = reason == "missing" and name or nil }
+        res.view = buildView(src, player, shop, rows)
         return cb(res)
     end
 
     if offer.limit then
         Usage.add(rows, scope, status.period, times)
-        save(rows, scope, xPlayer.identifier, status.period)
+        save(rows, scope, player.identifier, status.period)
     end
     if offer.stock then
         Usage.add(global, scope, status.period, times)
         save(global, scope, "*", status.period)
     end
 
-    pcall(log, src, xPlayer, shop, offer, times, give, get)
-    pcall(Config.Hooks.OnTrade, src, shop, offer, times)
-    local viewOk, view = pcall(buildView, src, xPlayer, shop, rows)
+    pcall(log, src, player, shop, offer, times, give, get)
+    RavenHooks.run("OnTrade", src, shop, offer, times)
+    local viewOk, view = pcall(buildView, src, player, shop, rows)
     cb({ ok = true, view = viewOk and view or nil })
 end
 
-ESX.RegisterServerCallback("raven_economy:trade", function(src, cb, shopId, pointIndex, offerId, times)
+Config.FrameworkAnswer("raven_economy:trade", function(src, cb, shopId, pointIndex, offerId, times)
     if limited(src) then
         return refuse(cb, "slow")
     end
@@ -501,48 +472,31 @@ AddEventHandler("playerDropped", function()
     forget(src)
 end)
 
-AddEventHandler("esx:playerDropped", function(playerId)
+AddEventHandler(Config.EventRoute.playerDropped, function(playerId)
     forget(tonumber(playerId))
 end)
 
-MySQL.ready(function()
-    MySQL.query.await(([[
-        CREATE TABLE IF NOT EXISTS `%s` (
-            `scope` VARCHAR(96) NOT NULL,
-            `owner` VARCHAR(64) NOT NULL,
-            `period` VARCHAR(16) NOT NULL,
-            `used` INT UNSIGNED NOT NULL DEFAULT 0,
-            `updated` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-            PRIMARY KEY (`scope`, `owner`),
-            KEY `owner` (`owner`),
-            KEY `updated` (`updated`)
-        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
-    ]]):format(TABLE))
-    MySQL.query.await(("DELETE FROM `%s` WHERE period <> 'n' AND updated < NOW() - INTERVAL 14 DAY"):format(TABLE))
-    global = Usage.fromRows(MySQL.query.await(("SELECT scope, period, used FROM `%s` WHERE owner = '*'"):format(TABLE)))
+Config.DatabaseReady(function()
+    Config.DatabaseCreate()
+    global = Usage.fromRows(Config.DatabaseUsage("*"))
     if not loadItems(60000) then
-        print("^1[raven_economy] item list from raven_core is still empty after 60s, shops stay closed until it loads^7")
+        print("^1[raven_economy] the item list is still empty after 60s, shops stay closed until it loads^7")
         loadItems()
     end
     checkItems()
     ready = true
 end)
 
-AddEventHandler("esx:itemsRefreshed", function()
+AddEventHandler(Config.EventRoute.itemsRefreshed, function()
     if ready and loadItems(0) then
         checkItems()
     end
 end)
 
-AddStateBagChangeHandler("esx:items", "global", function()
-    if not ready then
-        return
+Config.FrameworkOnItems(function()
+    if ready and loadItems(10000) then
+        checkItems()
     end
-    SetTimeout(1000, function()
-        if loadItems(10000) then
-            checkItems()
-        end
-    end)
 end)
 
 for i = 1, #problems do
@@ -551,14 +505,14 @@ end
 
 --@ What one player has left of an offer now: left (per player), stock (shared), reset (unix time)
 exports("getRemaining", function(playerId, shopId, offerId)
-    local xPlayer = ESX.GetPlayerFromId(tonumber(playerId))
+    local player = Config.FrameworkPlayer(tonumber(playerId))
     local shop = catalog.byId[shopId]
     local offer = shop and shop.byId[offerId]
-    if not xPlayer or not offer then
+    if not player or not offer then
         return nil
     end
-    local rows = loadPlayer(xPlayer.identifier) or {}
-    claim(xPlayer.source or tonumber(playerId), xPlayer)
+    local rows = loadPlayer(player.identifier) or {}
+    claim(player.source or tonumber(playerId), player)
     return Usage.status(offer, Usage.scope(shopId, offerId), rows, global, os.time(), utcOffset())
 end)
 
@@ -573,13 +527,13 @@ exports("resetUsage", function(shopId, offerId, identifier)
         if players[identifier] then
             players[identifier][scope] = nil
         end
-        MySQL.prepare(("DELETE FROM `%s` WHERE scope = ? AND owner = ?"):format(TABLE), { scope, identifier })
+        Config.DatabaseResetUsage(scope, identifier)
     else
         global[scope] = nil
         for _, rows in pairs(players) do
             rows[scope] = nil
         end
-        MySQL.prepare(("DELETE FROM `%s` WHERE scope = ?"):format(TABLE), { scope })
+        Config.DatabaseResetUsage(scope)
     end
     return true
 end)
@@ -588,17 +542,17 @@ RegisterCommand("economy_reset", function(src, args)
     local shopId, offerId, target = args[1], args[2], tonumber(args[3])
     local identifier
     if target then
-        local xTarget = ESX.GetPlayerFromId(target)
-        if not xTarget then
+        local found = Config.FrameworkPlayer(target)
+        if not found then
             return print("[raven_economy] player not online")
         end
-        identifier = xTarget.identifier
+        identifier = found.identifier
     end
     local ok = exports.raven_economy:resetUsage(shopId, offerId, identifier)
     local text = ok and ("reset %s/%s%s"):format(shopId, offerId, identifier and (" for " .. identifier) or "") or "unknown shop or offer"
     if src == 0 then
         print("[raven_economy] " .. text)
     else
-        TriggerClientEvent("esx:showNotification", src, text)
+        Config.FrameworkNotify(src, text, "info")
     end
 end, true)

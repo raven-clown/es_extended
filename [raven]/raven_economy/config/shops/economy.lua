@@ -12,8 +12,11 @@
 --@ points       { { coords = vector3(...), heading = 0.0, radius = 2.0 } }, one or more places with the same offers. coords also takes vector4, its w is the heading when the point has none
 --@ blip         { enable = true, sprite, color, scale, name }, on the first point only
 --@ marker       { sprite, size, height, distance, offset, idle = { r, g, b, a }, active = { r, g, b, a } }
---@ object       { model, ground = true, collision = true }, a prop on every point
---@ ped          { model, scenario }, a ped on every point
+--@ object       { model, heading, offset, ground = true, collision = true }, a prop on every point
+--@ ped          { model, heading, offset = -1.0, collision, scenario } or animation = { dict, clip, flag } instead of scenario,
+--@              a ped on every point
+--@ title        text floating over the points: { text = "Shop", distance = 15.0, offset = 0.85, scale = 0.35, font = 4,
+--@              outline = true, idle = { 103, 177, 186 }, active = { 62, 199, 88 } }
 --@ require      who may open it, core format: { jobs = { police = 0 }, ranks = { vip = 1 }, items = { vip_card = 1 } }
 --@ hidden       true keeps the shop out of the price guide
 --@ rotation     { pick = 2, reset = "daily", resetAt = "06:00" }, offers with rotate = true take turns, pick at a time

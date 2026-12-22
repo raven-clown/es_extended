@@ -1,5 +1,8 @@
 function vector3(x, y, z) return { x = x, y = y, z = z } end
+load_module("raven_lib/shared/domain/notice.lua")
+load_module("raven_lib/shared/domain/row.lua")
 load_module("raven_economy/shared/catalog.lua")
+load_module("raven_economy/shared/domain/view.lua")
 load_module("raven_economy/server/period.lua")
 load_module("raven_economy/server/usage.lua")
 EconomyTrade = {}
@@ -29,7 +32,6 @@ print = function() end
 
 local live = { bread = { name = "bread", label = "Bread", weight = 1, limit = -1 } }
 local ESX = {
-    Items = {},
     GetItems = function() return live end,
     RegisterServerCallback = function() end,
     GetPlayerFromId = function(id) return { identifier = "char1:a", source = id } end,
@@ -42,6 +44,9 @@ MySQL = {
     query = { await = function() return {} end },
 }
 
+load_module("raven_economy/config/config.events.lua")
+load_module("raven_economy/config/config.database.lua")
+load_module("raven_economy/config/functions/config.framework.server.lua")
 load_module("raven_economy/server/main.lua")
 print = printed
 
@@ -57,7 +62,6 @@ test("the_core_item_refresh_brings_back_offers_for_new_items", function()
     }
     handlers["esx:itemsRefreshed"]()
     eq(exported.getRemaining(1, "s", "fish") ~= nil, true)
-    eq(ESX.Items.fish.label, "Fish")
 end)
 
 test("the_core_item_refresh_drops_offers_for_removed_items", function()
