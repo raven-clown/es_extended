@@ -43,7 +43,7 @@ Weather, blackout and the game clock for every player, kept in one `GlobalState`
 | --- | --- |
 | `config.general.lua` | Weather types, blend time, clock start and speeds, blackout, cycle, fixed time areas, personal weather, commands, ACE, log category |
 | `config.locale.lua` | Messages |
-| `functions/config.functions.client.lua` | `Config.Notify`, how a player sees a message |
+| `functions/config.functions.client.lua` | `Config.Notify(text, kind, code)`, how a player sees a message. Put another notification script here |
 | `functions/config.functions.server.lua` | `Config.Log`, where admin changes are recorded |
 
 `Config.Clock.DayMs` and `NightMs` are real milliseconds per game minute. The defaults (5000 by day from 06:00, 1000 by night from 18:00) match raven_syns: a day lasts 60 real minutes, a night 12.
