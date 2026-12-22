@@ -2,12 +2,12 @@ Config.Hooks = Config.Hooks or {}
 local ESX = exports.raven_core:getSharedObject()
 
 --@ Returns the identifier that owns a plate, or nil. Uses raven_garage when it runs,
---@ otherwise reads owned_vehicles. Results are cached for Config.OwnerCache ms
+--@ otherwise Config.DatabaseVehicleOwner. Results are cached for Config.OwnerCache ms
 Config.Hooks.GetOwner = function(plate)
     if GetResourceState("raven_garage") == "started" then
         return exports.raven_garage:ownerOf(plate)
     end
-    return MySQL.scalar.await("SELECT `owner` FROM `owned_vehicles` WHERE `plate` = ? LIMIT 1", { plate })
+    return Config.DatabaseVehicleOwner(plate)
 end
 
 --@ Is this entity the real vehicle for the plate? Asked when someone other than the owner
@@ -46,6 +46,19 @@ Config.Hooks.CanStore = function(xPlayer, plate, name, count)
     return item ~= nil and item.count > 0
 end
 
---@ Runs after every successful move. act is "put" or "take", kind is "items", "accounts" or "weapon"
-Config.Hooks.OnMove = function(playerId, plate, act, kind, name, amount)
+--@ Runs after a trunk opened and after it closed. via is the same as in CanOpen
+Config.Hooks.OnOpened = function(playerId, plate, owner, via)
+end
+
+Config.Hooks.OnClosed = function(playerId, plate, owner, via)
+end
+
+--@ Runs before every move. Return false to stop it, and a text or a key of config.locale.lua to say why. Keep it quick.
+--@ act is "put" or "take", kind is "items", "accounts" or "weapon"
+Config.Hooks.WillMove = function(playerId, plate, act, kind, name, amount, owner)
+    return true
+end
+
+--@ Runs after every successful move, amount is what was really moved
+Config.Hooks.OnMove = function(playerId, plate, act, kind, name, amount, owner)
 end

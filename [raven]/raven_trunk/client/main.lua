@@ -4,6 +4,29 @@ local L = Config.Locale
 local openPlate = nil
 local openVehicle = 0
 
+local notice = RavenNotice.new(L)
+local block = RavenStorageRules.block(RavenStorageRules.rules(Config.Rules))
+local specialBlocks = {}
+for i, entry in ipairs(Config.SpecialRules or {}) do
+    specialBlocks[i] = RavenStorageRules.block(RavenStorageRules.rules(entry.rules))
+end
+
+--@ Why a hook of config.functions.client.lua said no
+local function refused(why)
+    if why then
+        Config.Hooks.Notify(L[why] or why, "error", L[why] and why or nil)
+    end
+end
+
+RegisterNetEvent("raven_trunk:notify", function(...)
+    Config.Hooks.Notify(notice.read(...))
+end)
+
+local function titled(plate, count)
+    local text = L.title:format(plate)
+    return count and (text .. "  " .. count) or text
+end
+
 local function bootPosition(vehicle)
     local bone = GetEntityBoneIndexByName(vehicle, "boot")
     if bone ~= -1 then
@@ -22,7 +45,7 @@ local function trunkBehind(ped)
         --@ The boot is only worked out for vehicles close by
         if #(pos - GetEntityCoords(vehicle)) <= 8.0 then
             local d = #(pos - bootPosition(vehicle))
-            if d <= bestDist then
+            if d <= bestDist and not (Config.Vehicle and Config.Vehicle.needBoot and not GetIsDoorValid(vehicle, 5)) then
                 best, bestDist = vehicle, d
             end
         end
@@ -43,36 +66,41 @@ end
 
 local function finish()
     setDoor(openVehicle, false)
-    Config.Hooks.Closed(openVehicle, openPlate)
+    RavenHooks.run("Closed", openVehicle, openPlate)
     openPlate, openVehicle = nil, 0
 end
 
 Config.FrameworkKey(Config.Open.command, L.open, Config.Open.key, function()
-    if openPlate or Inventory.isOpen() or IsPauseMenuActive() or Config.Hooks.CanOpen() == false then
+    if openPlate or Inventory.isOpen() or IsPauseMenuActive() then
         return
     end
 
     local ped = PlayerPedId()
-    if IsPedInAnyVehicle(ped, false) or IsEntityDead(ped) then
+    if IsPedInAnyVehicle(ped, false) or (IsEntityDead(ped) and not Config.UseWhileDead) then
         return
     end
 
     local vehicle = trunkBehind(ped)
     if not vehicle or not NetworkGetEntityIsNetworked(vehicle) then
-        return Config.FrameworkNotify(L.no_vehicle, "error")
+        return Config.Hooks.Notify(L.no_vehicle, "error", "no_vehicle")
+    end
+
+    local ok, why = RavenHooks.allow("CanOpen", vehicle, TrunkRules.plate(GetVehicleNumberPlateText(vehicle)))
+    if not ok then
+        return refused(why)
     end
 
     TriggerServerEvent("raven_trunk:open", VehToNet(vehicle))
 end)
 
-RegisterNetEvent("raven_trunk:opened", function(plate, snapshot, block, title, netId)
+RegisterNetEvent("raven_trunk:opened", function(plate, snapshot, count, netId, special)
     local vehicle = netId and NetworkDoesEntityExistWithNetworkId(netId) and NetToVeh(netId) or 0
 
     local ok = Inventory.open({
         id = "trunk:" .. plate,
         store = snapshot,
-        block = block,
-        title = title,
+        block = special and specialBlocks[special] or block,
+        title = titled(plate, count),
         label = L.label,
         icon = "mdi:car-back",
     })
@@ -83,12 +111,12 @@ RegisterNetEvent("raven_trunk:opened", function(plate, snapshot, block, title, n
 
     openPlate, openVehicle = plate, vehicle
     setDoor(vehicle, true)
-    Config.Hooks.Opened(vehicle, plate)
+    RavenHooks.run("Opened", vehicle, plate)
 end)
 
-RegisterNetEvent("raven_trunk:update", function(plate, snapshot, title)
+RegisterNetEvent("raven_trunk:update", function(plate, snapshot, count)
     if openPlate == plate then
-        Inventory.update("trunk:" .. plate, snapshot, title)
+        Inventory.update("trunk:" .. plate, snapshot, titled(plate, count))
     end
 end)
 
@@ -98,12 +126,16 @@ RegisterNetEvent("raven_trunk:closed", function(reason)
         Inventory.close()
     end
     if reason then
-        Config.FrameworkNotify(reason, "error")
+        Config.Hooks.Notify(notice.read(reason))
     end
 end)
 
 AddEventHandler(Inventory.events.action, function(cid, act, kind, name, amount)
     if openPlate and cid == "trunk:" .. openPlate then
+        local ok, why = RavenHooks.allow("WillMove", act, kind, name, amount, openPlate)
+        if not ok then
+            return refused(why)
+        end
         TriggerServerEvent("raven_trunk:action", act, kind, name, amount)
     end
 end)

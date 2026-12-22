@@ -41,6 +41,57 @@ function TrunkRules.caps(capacity, hash)
     return { default = capacity.default, types = capacity.types or {}, models = models, plates = plates, hash = hash }
 end
 
+--@ Config.SpecialRules with models keyed by hash and plates in stored form
+function TrunkRules.specials(list, hash)
+    local out = {}
+    for i, entry in ipairs(list or {}) do
+        local models, types, plates = {}, {}, {}
+        for _, model in ipairs(entry.models or {}) do
+            models[modelKey(model, hash) or 0] = true
+        end
+        for _, vtype in ipairs(entry.types or {}) do
+            types[vtype] = true
+        end
+        for _, plate in ipairs(entry.plates or {}) do
+            plates[TrunkRules.plate(plate) or ""] = true
+        end
+        out[i] = { models = models, types = types, plates = plates, hash = hash }
+    end
+    return out
+end
+
+---@return integer|nil the place of the first entry that matches
+function TrunkRules.specialOf(specials, plate, model, vtype)
+    for i = 1, #specials do
+        local entry = specials[i]
+        local key = model and modelKey(model, entry.hash)
+        if entry.plates[plate] or (key and entry.models[key]) or (vtype and entry.types[vtype]) then
+            return i
+        end
+    end
+    return nil
+end
+
+--@ What is wrong with the vehicle right now. The state is asked only when a rule needs it
+---@param rules table|nil Config.Vehicle
+---@param state { engine: fun(): number, occupied: fun(): boolean, speed: fun(): number }
+---@return "wrecked"|"occupied"|"moving"|nil
+function TrunkRules.unusable(rules, state)
+    if not rules then
+        return nil
+    end
+    if rules.wrecked == false and state.engine() <= 0 then
+        return "wrecked"
+    end
+    if rules.occupied == false and state.occupied() then
+        return "occupied"
+    end
+    if rules.maxSpeed and state.speed() > rules.maxSpeed then
+        return "moving"
+    end
+    return nil
+end
+
 function TrunkRules.capacityOf(caps, plate, model, vtype)
     local key = model and modelKey(model, caps.hash)
     return caps.plates[plate] or (key and caps.models[key]) or (vtype and caps.types[vtype]) or caps.default

@@ -2,6 +2,23 @@
 
 All notable changes to raven_trunk. Versions follow [semantic versioning](https://semver.org).
 
+## [1.9.0] - 2026-12-22
+
+### Added
+- `config.database.lua`: the table and every query of the trunks
+- `Config.Hooks.Notify` in `config.functions.client.lua` shows every message, so another notification script goes in one place
+- Hooks `WillMove` on both sides, `OnOpened` and `OnClosed` on the server
+- `Config.Vehicle`: keep trunks of wrecked, occupied or moving vehicles closed, or only allow vehicles with a boot
+- `Config.SpecialRules`: other item rules for some models, types or plates
+- `Config.UseWhileDead`, and the locale texts `wrecked`, `occupied` and `moving`
+- `Config.Notify`: how long each message shows, its title, or `false` to hide it
+- `Config.Logs`: turn one kind of log off
+
+### Changed
+- Needs [raven_lib](../../[core]/raven_lib/README.md) 1.1.0
+- Copy the new config files together with the code: `config.database.lua` and the new `functions/*.lua`
+- Messages from the server travel as a number and the client reads the text from its own `config.locale.lua`, so far fewer bytes are sent. Texts you wrote yourself in a hook still arrive as they are
+
 ## [1.8.0] - 2026-12-20
 
 ### Changed

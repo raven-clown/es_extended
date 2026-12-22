@@ -16,6 +16,11 @@ local world
 function GetCurrentResourceName() return "raven_trunk" end
 function AddEventHandler(name, fn) world.handlers[name] = fn end
 function RegisterNetEvent(name, fn) world.handlers[name] = fn or world.handlers[name] end
+function RegisterCommand(command, onPress) world.input = { command, nil, onPress } end
+function RegisterKeyMapping(_, _, _, key) world.input[2] = key end
+function TriggerEvent(name, text, kind)
+    if name == "esx:showNotification" then world.notes[#world.notes + 1] = { text, kind } end
+end
 function TriggerServerEvent(name, ...) world.sent[#world.sent + 1] = { name, ... } end
 function PlayerPedId() return 1 end
 function IsPedInAnyVehicle() return world.driving end
@@ -25,6 +30,8 @@ function GetEntityCoords(entity) return world.coords[entity] end
 function GetEntityBoneIndexByName() return -1 end
 function GetModelDimensions() return vector3(0.0, -2.0, 0.0) end
 function GetEntityModel() return 1 end
+function GetVehicleNumberPlateText() return " abc 1 " end
+function GetIsDoorValid() return world.boot ~= false end
 function GetOffsetFromEntityInWorldCoords(entity, _, y) local c = world.coords[entity] return vector3(c.x, c.y + y, c.z) end
 function GetGamePool() return world.vehicles end
 function NetworkGetEntityIsNetworked() return true end
@@ -37,8 +44,6 @@ function SetVehicleDoorShut(vehicle) world.doors[vehicle] = "shut" end
 
 local ESX = {
     Game = { GetVehiclesInArea = function() return world.vehicles end },
-    RegisterInput = function(command, _, _, key, onPress) world.input = { command, key, onPress } end,
-    ShowNotification = function(text, kind) world.notes[#world.notes + 1] = { text, kind } end,
 }
 
 exports = {
@@ -68,7 +73,7 @@ local function load()
     local manifest = __read("raven_trunk/fxmanifest.lua")
     for _, block in ipairs({ "shared_scripts", "client_scripts" }) do
         for _, path in ipairs(scripts(manifest, block)) do
-            load_module("raven_trunk/" .. path)
+            load_module(path:sub(1, 1) == "@" and path:sub(2) or "raven_trunk/" .. path)
         end
     end
 end
@@ -103,11 +108,11 @@ end)
 
 test("an_opened_trunk_shows_in_the_inventory_and_passes_moves_back", function()
     load()
-    world.handlers["raven_trunk:opened"]("ABC", { i = {} }, {}, "ABC 0/50", 1020)
-    eq({ world.container.id, world.container.title, world.container.icon }, { "trunk:ABC", "ABC 0/50", "mdi:car-back" })
+    world.handlers["raven_trunk:opened"]("ABC", { i = {} }, "0 / 50", 1020)
+    eq({ world.container.id, world.container.title, world.container.icon }, { "trunk:ABC", "ABC  0 / 50", "mdi:car-back" })
     eq(world.doors[20], "open")
-    world.handlers["raven_trunk:update"]("ABC", { i = { bread = 1 } }, "ABC 1/50")
-    eq(world.patched[1], "trunk:ABC")
+    world.handlers["raven_trunk:update"]("ABC", { i = { bread = 1 } }, "1 / 50")
+    eq({ world.patched[1], world.patched[3] }, { "trunk:ABC", "ABC  1 / 50" })
     world.handlers["raven_inventory:containerAction"]("trunk:ABC", "put", "items", "bread", 1)
     eq(world.sent[#world.sent], { "raven_trunk:action", "put", "items", "bread", 1 })
     world.handlers["raven_inventory:containerClosed"]("trunk:ABC")
@@ -117,15 +122,15 @@ end)
 
 test("the_server_closing_it_shuts_the_door_and_says_why", function()
     load()
-    world.handlers["raven_trunk:opened"]("ABC", {}, {}, "ABC", 1020)
-    world.handlers["raven_trunk:closed"]("You moved away")
+    world.handlers["raven_trunk:opened"]("ABC", {}, nil, 1020)
+    world.handlers["raven_trunk:closed"](RavenNotice.new(Config.Locale).pack("too_far", "error"))
     eq({ world.doors[20], world.closed }, { "shut", true })
-    eq(world.notes, { { "You moved away", "error" } })
+    eq(world.notes, { { Config.Locale.too_far, "error" } })
 end)
 
 test("a_refused_container_tells_the_server", function()
     load()
     world.refuse = true
-    world.handlers["raven_trunk:opened"]("ABC", {}, {}, "ABC", 1020)
+    world.handlers["raven_trunk:opened"]("ABC", {}, nil, 1020)
     eq(world.sent, { { "raven_trunk:close" } })
 end)

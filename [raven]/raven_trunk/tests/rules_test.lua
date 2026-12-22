@@ -73,3 +73,38 @@ test("a_plate_written_as_a_number_still_has_its_capacity", function()
     local numbered = TrunkRules.caps({ default = 50, plates = { [12345678] = 100 } }, hash)
     eq(TrunkRules.capacityOf(numbered, "12345678"), 100)
 end)
+
+test("the_first_special_rule_that_matches_is_used", function()
+    local function hash(name)
+        return ({ stockade = 11, sultan = 12 })[name]
+    end
+    local specials = TrunkRules.specials({
+        { models = { "stockade" } },
+        { types = { "boat" }, plates = { " cop 001 " } },
+        {},
+    }, hash)
+    eq(TrunkRules.specialOf(specials, "X", hash("stockade"), "boat"), 1)
+    eq(TrunkRules.specialOf(specials, "X", hash("sultan"), "boat"), 2)
+    eq(TrunkRules.specialOf(specials, "COP 001"), 2)
+    eq(TrunkRules.specialOf(specials, "X", hash("sultan"), "automobile"), nil)
+    eq(TrunkRules.specialOf(TrunkRules.specials(nil, hash), "X"), nil)
+end)
+
+test("the_state_of_a_vehicle_is_asked_only_for_the_rules_that_are_on", function()
+    local asked = {}
+    local function state(engine, occupied, speed)
+        return {
+            engine = function() asked[#asked + 1] = "engine" return engine end,
+            occupied = function() asked[#asked + 1] = "occupied" return occupied end,
+            speed = function() asked[#asked + 1] = "speed" return speed end,
+        }
+    end
+    eq(TrunkRules.unusable({ wrecked = true, occupied = true }, state(-1, true, 90)), nil)
+    eq(TrunkRules.unusable(nil, state(-1, true, 90)), nil)
+    eq(asked, {})
+    local strict = { wrecked = false, occupied = false, maxSpeed = 2.0 }
+    eq(TrunkRules.unusable(strict, state(0, false, 0)), "wrecked")
+    eq(TrunkRules.unusable(strict, state(900, true, 0)), "occupied")
+    eq(TrunkRules.unusable(strict, state(900, false, 2.5)), "moving")
+    eq(TrunkRules.unusable(strict, state(900, false, 2.0)), nil)
+end)

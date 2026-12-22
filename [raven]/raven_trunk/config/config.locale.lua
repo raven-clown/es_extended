@@ -14,4 +14,7 @@ Config.Locale = {
     not_allowed = "This cannot go in or out of a trunk",
     bound = "This is bound to you and cannot be stored in a trunk",
     unavailable = "The trunk is not available right now, try again",
+    wrecked = "This vehicle is wrecked",
+    occupied = "Someone is in the vehicle",
+    moving = "The vehicle is moving",
 }

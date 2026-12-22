@@ -1,5 +1,4 @@
 local Rules = TrunkRules
-local L = Config.Locale
 local Access = Config.Access
 local Cap = Config.Capacity
 
@@ -10,11 +9,34 @@ local store = RavenStorage.new({
     event = "raven_trunk:update",
     flushInterval = Config.FlushInterval,
     idle = Config.IdleUnload,
+    adapter = {
+        db = {
+            ready = Config.DatabaseReady,
+            prepare = Config.DatabaseCreate,
+            fetch = function(_, _, id)
+                return Config.DatabaseLoad(id)
+            end,
+            fetchMany = function(_, _, ids)
+                return Config.DatabaseLoadMany(ids)
+            end,
+            save = function(_, _, rows)
+                return Config.DatabaseSave(rows)
+            end,
+            delete = function(_, _, ids)
+                return Config.DatabaseDelete(ids)
+            end,
+            find = function(_, _, column, name, after, limit)
+                return Config.DatabaseFind(column, name, after, limit)
+            end,
+            rename = function(_, _, old, new)
+                return Config.DatabaseRename(old, new)
+            end,
+        },
+    },
     dropEmpty = true,
 })
 
 local baseRules = RavenStorage.rules(Config.Rules)
-local block = RavenStorage.block(baseRules)
 local sessions = {}
 local users = {}
 local links = {}
@@ -27,8 +49,35 @@ local function capacityOf(plate, model, vtype)
     return Rules.capacityOf(caps, plate, model, vtype)
 end
 
-local function rulesWith(capacity)
-    return setmetatable({ capacity = capacity, mode = Cap.mode, slots = Cap.slots }, { __index = baseRules })
+local specials = Rules.specials(Config.SpecialRules, joaat)
+local specialRules = {}
+for i in ipairs(specials) do
+    specialRules[i] = RavenStorage.rules(Config.SpecialRules[i].rules)
+end
+
+--@ special is the place in Config.SpecialRules the client needs to show the same rules
+local function rulesWith(capacity, plate, model, vtype)
+    local special = Rules.specialOf(specials, plate, model, vtype)
+    return setmetatable({ capacity = capacity, mode = Cap.mode, slots = Cap.slots, special = special }, { __index = special and specialRules[special] or baseRules })
+end
+
+local function stateOf(entity)
+    return {
+        engine = function()
+            return GetVehicleEngineHealth(entity)
+        end,
+        occupied = function()
+            for seat = -1, 14 do
+                if GetPedInVehicleSeat(entity, seat) ~= 0 then
+                    return true
+                end
+            end
+            return false
+        end,
+        speed = function()
+            return GetEntitySpeed(entity)
+        end,
+    }
 end
 
 local function ownerOf(plate)
@@ -43,12 +92,14 @@ local function ownerOf(plate)
     return owner
 end
 
-local function notify(playerId, text)
-    Config.FrameworkNotify(playerId, text, "error")
+local function notify(playerId, key)
+    Config.FrameworkNotify(playerId, key, "error")
 end
 
 local function log(title, message)
-    RavenStorage.log(Config.LogName, title, message)
+    if not Config.Logs or Config.Logs[title] ~= false then
+        RavenStorage.log(Config.LogName, title, message)
+    end
 end
 
 local function locked(entity)
@@ -86,16 +137,14 @@ local function nearEnough(playerId, s)
     return true
 end
 
-local function title(s)
-    local cap = store:capacityText(s.plate, s.rules)
-    local text = L.title:format(s.plate)
-    return cap and (text .. "  " .. cap) or text
+local function countText(s)
+    return store:capacityText(s.plate, s.rules)
 end
 
 local function refresh(plate)
     for _, s in pairs(sessions) do
         if s.plate == plate then
-            return store:broadcast(plate, title(s))
+            return store:broadcast(plate, countText(s))
         end
     end
 end
@@ -106,6 +155,7 @@ local function release(playerId, s)
         users[s.plate] = nil
     end
     store:unwatch(s.plate, playerId)
+    RavenHooks.run("OnClosed", playerId, s.plate, s.owner, s.via)
 end
 
 local function close(playerId, reason)
@@ -114,20 +164,21 @@ local function close(playerId, reason)
         return
     end
     release(playerId, s)
-    TriggerClientEvent("raven_trunk:closed", playerId, reason and L[reason] or nil)
+    TriggerClientEvent("raven_trunk:closed", playerId, reason and Config.FrameworkMessage(reason, "error") or nil)
 end
 
 local function begin(playerId, player, s)
     if Config.OneUser and users[s.plate] and users[s.plate] ~= playerId then
-        notify(playerId, L.busy)
+        notify(playerId, "busy")
         return false
     end
-    if Config.Hooks.CanOpen(playerId, s.plate, s.owner, s.via) == false then
-        notify(playerId, L.no_access)
+    local allowed, why = RavenHooks.allow("CanOpen", playerId, s.plate, s.owner, s.via)
+    if not allowed then
+        notify(playerId, why or "no_access")
         return false
     end
     if not store:load(s.plate) then
-        notify(playerId, L.unavailable)
+        notify(playerId, "unavailable")
         return false
     end
 
@@ -135,7 +186,8 @@ local function begin(playerId, player, s)
     users[s.plate] = playerId
     store:watch(s.plate, playerId)
 
-    TriggerClientEvent("raven_trunk:opened", playerId, s.plate, store:compact(s.plate), block, title(s), s.netId)
+    TriggerClientEvent("raven_trunk:opened", playerId, s.plate, store:compact(s.plate), countText(s), s.netId, s.rules.special)
+    RavenHooks.run("OnOpened", playerId, s.plate, s.owner, s.via)
     log("Trunk open", ("%s [%d] opened trunk %s (%s)"):format(player.name(), playerId, s.plate, s.via))
     return true
 end
@@ -155,34 +207,40 @@ RegisterNetEvent("raven_trunk:open", function(netId)
 
     local entity = NetworkGetEntityFromNetworkId(netId)
     if entity == 0 or not DoesEntityExist(entity) or GetEntityType(entity) ~= 2 then
-        return notify(playerId, L.no_vehicle)
+        return notify(playerId, "no_vehicle")
     end
 
     local ped = GetPlayerPed(playerId)
     if GetVehiclePedIsIn(ped, false) ~= 0 or GetEntityRoutingBucket(entity) ~= GetPlayerRoutingBucket(playerId) then
-        return notify(playerId, L.no_vehicle)
+        return notify(playerId, "no_vehicle")
     end
     if #(GetEntityCoords(ped) - GetEntityCoords(entity)) > Config.ServerDistance then
-        return notify(playerId, L.too_far)
+        return notify(playerId, "too_far")
     end
 
     local plate = normalize(GetVehicleNumberPlateText(entity))
     if not plate then
-        return notify(playerId, L.no_trunk)
+        return notify(playerId, "no_trunk")
     end
 
-    local capacity = capacityOf(plate, GetEntityModel(entity), GetVehicleType(entity))
+    local wrong = Rules.unusable(Config.Vehicle, stateOf(entity))
+    if wrong then
+        return notify(playerId, wrong)
+    end
+
+    local model, vtype = GetEntityModel(entity), GetVehicleType(entity)
+    local capacity = capacityOf(plate, model, vtype)
     if not capacity or capacity <= 0 then
-        return notify(playerId, L.no_trunk)
+        return notify(playerId, "no_trunk")
     end
 
     local via, owner = accessVia(player, entity, plate)
     if not via then
-        return notify(playerId, L.no_access)
+        return notify(playerId, "no_access")
     end
-    if via ~= "owner" and owner and Config.Hooks.IsReal(entity, plate) == false then
+    if via ~= "owner" and owner and not RavenHooks.allow("IsReal", entity, plate) then
         log("Trunk copy", ("%s [%d] tried to open trunk %s through a vehicle the garage did not spawn"):format(player.name(), playerId, plate))
-        return notify(playerId, L.no_access)
+        return notify(playerId, "no_access")
     end
 
     begin(playerId, player, {
@@ -191,7 +249,7 @@ RegisterNetEvent("raven_trunk:open", function(netId)
         netId = netId,
         via = via,
         owner = owner,
-        rules = rulesWith(capacity),
+        rules = rulesWith(capacity, plate, model, vtype),
     })
 end)
 
@@ -219,16 +277,27 @@ RegisterNetEvent("raven_trunk:action", function(act, kind, name, amount)
         return close(playerId, "no_access")
     end
 
+    local allowed, refusal = RavenHooks.allow("WillMove", playerId, s.plate, act, kind, name, amount, s.owner)
+    if not allowed then
+        if refusal then
+            notify(playerId, refusal)
+        end
+        return
+    end
+    --@ The hook may have waited, and the trunk may have closed meanwhile
+    if sessions[playerId] ~= s then
+        return
+    end
     local ok, err, moved = store:move(player.raw, s.plate, act, kind, name, amount, s.rules, "Trunk " .. s.plate)
     if not ok then
         if err then
-            notify(playerId, L[err] or err)
+            notify(playerId, err)
         end
         return
     end
 
-    Config.Hooks.OnMove(playerId, s.plate, act, kind, name, moved)
-    store:broadcast(s.plate, title(s))
+    RavenHooks.run("OnMove", playerId, s.plate, act, kind, name, moved, s.owner)
+    store:broadcast(s.plate, countText(s))
     TriggerEvent("raven_trunk:moved", playerId, s.plate, act, kind, name, moved)
 
     log("Trunk " .. act, ("%s [%d] %s %s x%s %s trunk %s"):format(
@@ -246,7 +315,9 @@ AddEventHandler("playerDropped", function()
 end)
 
 RegisterNetEvent(Config.EventRoute.playerDeath, function()
-    close(source)
+    if not Config.UseWhileDead then
+        close(source)
+    end
 end)
 
 AddEventHandler(Config.EventRoute.playerLogout, function(playerId)
@@ -275,8 +346,7 @@ local function recheck(playerId)
     if not stillAllowed(player, s) then
         return close(playerId, "no_access")
     end
-    local ok, allowed = pcall(Config.Hooks.CanOpen, playerId, s.plate, s.owner, s.via)
-    if not ok or allowed == false then
+    if not RavenHooks.allow("CanOpen", playerId, s.plate, s.owner, s.via) then
         close(playerId, "no_access")
     end
 end
@@ -315,7 +385,7 @@ local function storeLinked(playerId, name, count)
     if link and (link.identifier ~= player.identifier or ownerOf(link.plate) ~= player.identifier) then
         links[playerId], link = nil, nil
     end
-    if link and RavenStorage.allowed(baseRules, "items", name) and Config.Hooks.CanStore(player.raw, link.plate, name, count) ~= false then
+    if link and RavenStorage.allowed(link.rules, "items", name) and RavenHooks.allow("CanStore", player.raw, link.plate, name, count) then
         local data = store:load(link.plate)
         if data then
             local free = link.rules.capacity - store:used(data, Cap.mode)
@@ -332,7 +402,7 @@ local function storeLinked(playerId, name, count)
             end
             if toTrunk > 0 then
                 store:add(link.plate, "items", name, toTrunk)
-                store:broadcast(link.plate, title(link))
+                store:broadcast(link.plate, countText(link))
             end
         end
     end
@@ -361,7 +431,7 @@ local function link(playerId, plate, model, vtype)
     if not player or not capacity or capacity <= 0 then
         return false
     end
-    links[playerId] = { plate = plate, identifier = player.identifier, rules = rulesWith(capacity) }
+    links[playerId] = { plate = plate, identifier = player.identifier, rules = rulesWith(capacity, plate, model, vtype) }
     return true
 end
 
@@ -389,10 +459,10 @@ exports("openRemote", function(playerId, plate, opts)
     close(playerId)
     local capacity = capacityOf(plate, opts.model, opts.type)
     if not capacity or capacity <= 0 then
-        notify(playerId, L.no_trunk)
+        notify(playerId, "no_trunk")
         return false
     end
-    local rules = rulesWith(capacity)
+    local rules = rulesWith(capacity, plate, opts.model, opts.type)
     if opts.takeOnly then
         rules = setmetatable({ canPut = false }, { __index = rules })
     end
