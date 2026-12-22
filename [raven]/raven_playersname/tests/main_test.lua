@@ -35,7 +35,7 @@ local function boot(side, players, change)
     GetPlayers = function() return {} end
     GetPlayerName = function(id) return world.players[tonumber(id)] and "Account" .. tonumber(id) or nil end
     GetPlayerPing = function(id) return id * 10 end
-    SetTimeout = function(ms, fn) if ms == 0 then fn() end end
+    SetTimeout = function(ms, fn) if ms == 0 then fn() else world.later = fn end end
     CreateThread = function(fn)
         local thread = coroutine.create(fn)
         world.threads[#world.threads + 1] = thread
@@ -60,7 +60,7 @@ local function boot(side, players, change)
     IsEntityVisible = function(ped) return not of(ped).invisible and 1 or false end
     HasEntityClearLosToEntity = function(_, ped) return not of(ped).wall and 1 or false end
     IsPedInAnyVehicle = function(ped) return of(ped).driving and 1 or false end
-    GetPedStealthMovement = function() return false end
+    GetPedStealthMovement = function(ped) return of(ped).sneaking and 1 or false end
     IsPlayerFreeAiming = function() return false end
     IsPauseMenuActive = function() return world.pause and 1 or false end
     GetPedDrawableVariation = function(ped) return of(ped).mask or 0 end
@@ -127,6 +127,7 @@ local function boot(side, players, change)
         "raven_playersname/config/config.general.lua", "raven_playersname/config/config.parts.lua",
         "raven_playersname/config/config.look.lua", "raven_playersname/config/config.locale.lua",
         "raven_playersname/shared/domain/rules.lua", "raven_playersname/shared/domain/mode.lua",
+        "raven_playersname/shared/domain/layers.lua",
         ("raven_playersname/config/functions/config.framework.%s.lua"):format(side),
         ("raven_playersname/config/functions/config.functions.%s.lua"):format(side),
     }) do
@@ -140,9 +141,13 @@ local function boot(side, players, change)
         load_module("raven_playersname/shared/domain/slots.lua")
         load_module("raven_playersname/client/draw.lua")
         load_module("raven_playersname/client/main.lua")
-        if world.nui.ready and not players.slowPage then world.nui.ready({}, function(setup) world.setup = setup end) end
+        --@ What the page does when it opens
+        world.open = function()
+            world.nui.setup({}, function(setup) world.setup = setup end)
+            world.nui.ready({}, function() end)
+        end
+        if world.nui.ready and not players.slowPage then world.open() end
     else
-        load_module("raven_playersname/shared/domain/layers.lua")
         load_module("raven_playersname/server/main.lua")
     end
 end
@@ -153,9 +158,9 @@ local function fire(name, from, ...)
 end
 
 --@ One look around and the frames after it
-local function look(times)
+local function look(times, ms)
     for _ = 1, times or 1 do
-        world.now = world.now + 1100
+        world.now = world.now + (ms or 1100)
         local list = world.threads
         world.threads = {}
         for _, thread in ipairs(list) do
@@ -322,8 +327,80 @@ end)
 test("the_page_gets_everything_again_after_it_started_over", function()
     boot("client", { { x = 0.0, name = "Me" }, { x = 1.0, name = "Joe" } })
     eq(#world.page, 1)
+    world.nui.setup({}, function() end)
+    eq(#world.page, 1, "nothing before the page has its settings")
     world.nui.ready({}, function() end)
     eq(#world.page, 2)
+end)
+
+test("names_go_while_the_pause_menu_is_open", function()
+    boot("client", { { x = 0.0, name = "Me" }, { x = 1.0, name = "Joe" } })
+    eq(world.exported.isShown(), true)
+    world.pause = true
+    look(3)
+    eq({ drawnNow(), world.exported.isShown() }, { 0, false })
+    world.pause = false
+    look(2)
+    eq({ drawnNow(), world.exported.isShown() }, { 1, true })
+end)
+
+test("a_sneaking_player_can_be_left_out", function()
+    local function run(leave)
+        boot("client", { { x = 0.0, name = "Me" }, { x = 1.0, name = "Joe", sneaking = true } }, function(config)
+            config.HideWhen.sneaking = leave
+        end)
+        return drawnNow()
+    end
+    eq({ run(false), run(true) }, { 1, 0 })
+end)
+
+test("a_change_of_a_script_shows_at_once", function()
+    boot("client", { { x = 0.0, name = "Me" }, { x = 1.0, name = "Joe" } })
+    world.players[2].state.raven_name = { n = "Agent" }
+    look(1, 200)
+    eq(shown()[0], "2 Joe", "what is known counts for a second")
+    world.bag("player:2")
+    look(1, 200)
+    eq(shown()[0], "2 Agent")
+end)
+
+test("a_name_from_a_script_goes_before_the_account", function()
+    boot("client", { { x = 0.0, name = "Me" }, { x = 1.0, name = "Joe" } }, function(config) config.Name = "account" end)
+    eq(shown()[0], "2 Account2")
+    world.players[2].state.raven_name = { n = "Agent" }
+    world.bag("player:2")
+    look()
+    eq({ shown()[0], world.exported.getName(2, "account") }, { "2 Agent", "Account2" })
+end)
+
+test("a_script_can_keep_names_on_without_the_key", function()
+    boot("client", { { x = 0.0, name = "Me" }, { x = 1.0, name = "Joe" } }, function(config) config.Show = "hold" end)
+    world.exported.show(true)
+    look()
+    eq(world.exported.isShown(), true)
+    world.exported.show(false)
+    look()
+    eq({ world.exported.isShown(), world.kvp.names }, { false })
+end)
+
+test("the_ping_stays_fresh_when_new_players_keep_coming", function()
+    boot("client", { { x = 0.0, name = "Me" }, { x = 1.0, name = "Joe" } })
+    local asked = 0
+    for i = 1, 30 do
+        world.players[i + 2] = { x = 2.0, name = "New", state = { name = "New" } }
+        world.sent = {}
+        look()
+        for _, message in ipairs(world.sent) do
+            local answer = {}
+            for n, id in ipairs(message[3]) do
+                answer[n] = 50
+                asked = asked + (id == 2 and 1 or 0)
+            end
+            fire("raven_playersname:pings", nil, message[2], answer)
+        end
+        world.players[i + 2].x = 90.0
+    end
+    eq({ asked >= 3, asked <= 6 }, { true, true }, "33 seconds, every 8 seconds once: " .. asked)
 end)
 
 --@ What the game drew in one frame
@@ -377,7 +454,7 @@ test("names_the_game_can_not_write_come_from_the_page", function()
     frame({ x = 1.0, name = "\u{0E01}\u{0E02}" })
     eq({ #world.texts, #world.rects > 0, #world.page }, { 0, true, 0 }, "the page is not there yet")
     eq(world.url ~= nil, true)
-    world.nui.ready({}, function(setup) world.setup = setup end)
+    world.open()
     look()
     eq({ world.setup.style, shown()[0], world.page[1].label.health, #world.drawn > 0 }, { "game", "2 \u{0E01}\u{0E02}", nil, true })
 end)
@@ -423,8 +500,28 @@ test("staff_changes_what_everyone_sees", function()
     eq(world.kvp.mode, GlobalState.raven_names + 1)
     world.commands.names(2, { "ping", "maybe" })
     eq(GlobalState.raven_names + 1, world.kvp.mode)
+    local kept = world.kvp.mode
     eq({ world.exported.setMode("x"), world.exported.setPart("ping", true), world.exported.setMode("off") }, { false, true, true })
-    eq(GlobalState.raven_names, NameMode.with(0, "off"))
+    eq({ GlobalState.raven_names, world.kvp.mode }, { NameMode.with(0, "off"), kept }, "what a script set is not kept")
+    world.commands.names(2, { "health", "off" })
+    eq(world.kvp.mode - 1, NameMode.withPart(kept - 1, "health", false))
+end)
+
+test("a_permission_of_the_server_can_decide_who_uses_the_commands", function()
+    boot("server", { { name = "Me" }, { name = "Joe" } }, function(config)
+        config.Hooks.CanUse = function(playerId) return playerId == 1 and 1 or 0 end
+    end)
+    world.commands.names(2, { "off" })
+    eq(world.exported.getMode(), "everyone")
+    world.commands.names(1, { "off" })
+    eq(world.exported.getMode(), "off")
+end)
+
+test("a_name_from_a_script_is_the_name_with_accounts_too", function()
+    boot("server", { { name = "Me" } }, function(config) config.Name = "account" end)
+    eq({ world.exported.getName(1), world.exported.getName(1, "character") }, { "Account1", "Me" })
+    world.exported.set(1, { name = "Red 4" })
+    eq({ world.exported.getName(1), world.exported.getName(1, "account") }, { "Red 4", "Account1" })
 end)
 
 test("staff_hides_a_name_and_shows_it_again", function()
@@ -439,6 +536,33 @@ test("staff_hides_a_name_and_shows_it_again", function()
     eq(world.published, { 1, { h = true } })
     world.commands.hidename(2, { "99" })
     eq(world.published[1], 1)
+end)
+
+test("a_player_who_changes_their_own_label_gets_it_back", function()
+    boot("server", { { name = "Me" }, { name = "Joe" } })
+    world.exported.set(2, { tag = "vip" })
+    local state = world.players[2].state
+    world.bag("player:2", nil, state.raven_name)
+    eq(world.later, nil, "what the server wrote itself stays")
+    state.raven_name = { t = "staff", n = "Boss" }
+    world.bag("player:2", nil, state.raven_name)
+    world.later()
+    eq(state.raven_name, { t = "vip" })
+    state = world.players[1].state
+    state.raven_name = "x"
+    world.bag("player:1", nil, "x")
+    world.later()
+    eq(state.raven_name, nil)
+end)
+
+test("a_state_that_is_not_one_shows_the_real_name", function()
+    boot("client", { { x = 0.0, name = "Me" }, { x = 1.0, name = "Joe" }, { x = 2.0, name = "Ann" } })
+    world.players[2].state.raven_name = { n = {}, t = 5, c = true, h = "yes" }
+    world.players[3].state.raven_name = 7
+    world.bag("player:2")
+    world.bag("player:3")
+    look()
+    eq(shown(), { [0] = "2 Joe", [1] = "3 Ann" })
 end)
 
 test("what_a_script_set_goes_when_it_stops", function()

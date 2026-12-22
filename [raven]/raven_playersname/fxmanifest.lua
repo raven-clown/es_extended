@@ -20,6 +20,7 @@ shared_scripts {
     "config/config.locale.lua",
     "shared/domain/rules.lua",
     "shared/domain/mode.lua",
+    "shared/domain/layers.lua",
 }
 
 client_scripts {
@@ -34,7 +35,6 @@ client_scripts {
 server_scripts {
     "config/functions/config.framework.server.lua",
     "config/functions/config.functions.server.lua",
-    "shared/domain/layers.lua",
     "server/main.lua",
 }
 

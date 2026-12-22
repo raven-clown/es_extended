@@ -2,6 +2,7 @@ local OWN <const> = GetCurrentResourceName()
 local STATE <const> = "raven_name"
 local MODE <const> = "raven_names"
 local ASK_MS <const> = 700
+local RESTORE_MS <const> = 500
 
 local texts = RavenNotice.new(Config.Locale)
 local layers = NameLayers.new()
@@ -13,16 +14,35 @@ local function saved()
     return value > 0 and value - 1 or NameMode.with(0, Config.Mode)
 end
 
-local current = saved()
+--@ What staff chose is kept over a restart, what a script changed on top of it is not
+local chosen = saved()
+local current = chosen
 GlobalState[MODE] = current
 
-local function change(value, playerId, part, on)
-    current = value
-    GlobalState[MODE] = value
-    if Config.RememberMode then
-        SetResourceKvpInt("mode", value + 1)
+---@param edit fun(value: integer): integer
+---@param keep boolean staff did it with the command
+local function change(edit, keep, playerId, part, on)
+    current = edit(current)
+    GlobalState[MODE] = current
+    if keep then
+        chosen = edit(chosen)
+        if Config.RememberMode then
+            SetResourceKvpInt("mode", chosen + 1)
+        end
     end
-    RavenHooks.run("OnMode", playerId, NameMode.name(value), part, on)
+    RavenHooks.run("OnMode", playerId, NameMode.name(current), part, on)
+end
+
+local function changeMode(mode, keep, playerId)
+    change(function(value)
+        return NameMode.with(value, mode)
+    end, keep, playerId)
+end
+
+local function changePart(part, on, keep, playerId)
+    change(function(value)
+        return NameMode.withPart(value, part, on)
+    end, keep, playerId, part, on)
 end
 
 --@ The console reads the text, a player gets its number
@@ -50,7 +70,9 @@ local function mayUse(playerId, name)
         return true
     end
     local ok = NameRules.fits(Config.Commands[name].who, Config.FrameworkPerson(playerId))
-    return RavenHooks.ask("CanUse", false, playerId, name, ok) == true
+    --@ Natives such as IsPlayerAceAllowed answer 1, not true
+    local answer = RavenHooks.ask("CanUse", false, playerId, name, ok)
+    return answer and answer ~= 0 or false
 end
 
 local function command(name, run)
@@ -70,10 +92,10 @@ end
 command("server", function(playerId, args, name)
     local what, word = (args[1] or ""):lower(), (args[2] or ""):lower()
     if NameMode.isMode(what) then
-        change(NameMode.with(current, what), playerId)
+        changeMode(what, true, playerId)
         tell(playerId, "mode_" .. what, "success")
     elseif NameMode.isPart(what) and (word == "on" or word == "off") then
-        change(NameMode.withPart(current, what, word == "on"), playerId, what, word == "on")
+        changePart(what, word == "on", true, playerId)
         tell(playerId, "part_" .. word, "success", what)
     else
         tell(playerId, "usage", "error", name)
@@ -142,18 +164,21 @@ exports("clear", function(playerId)
     return true
 end)
 
---@ kind is "character" or "account", without it Config.Name counts
+--@ kind is "character" or "account", without it the name that shows: the one a script gave, else the one of Config.Name
 exports("getName", function(playerId, kind)
     local id = online(playerId)
     if not id then
         return nil
     end
+    local extra = kind ~= "account" and layers.read(id)
+    if extra and extra.n then
+        return extra.n
+    end
     if (kind or Config.Name) == "account" then
         return GetPlayerName(id)
     end
-    local extra = layers.read(id)
     local person = Config.FrameworkPerson(id)
-    return extra and extra.n or person and person.name or GetPlayerName(id)
+    return person and person.name or GetPlayerName(id)
 end)
 
 exports("isHidden", function(playerId)
@@ -170,7 +195,7 @@ exports("setMode", function(mode)
     if not NameMode.isMode(mode) then
         return false
     end
-    change(NameMode.with(current, mode), 0)
+    changeMode(mode, false, 0)
     return true
 end)
 
@@ -178,8 +203,24 @@ exports("setPart", function(part, on)
     if not NameMode.isPart(part) then
         return false
     end
-    change(NameMode.withPart(current, part, on ~= false), 0, part, on ~= false)
+    changePart(part, on ~= false, false, 0)
     return true
+end)
+
+--@ Only the server writes this state. On a server without sv_stateBagStrictMode a player who changes it gets it back
+local restoring = {}
+AddStateBagChangeHandler(STATE, nil, function(bagName, _, value)
+    local id = tonumber(bagName:match("^player:(%d+)$"))
+    if not id or restoring[id] or NameLayers.same(value, layers.read(id)) then
+        return
+    end
+    restoring[id] = true
+    SetTimeout(RESTORE_MS, function()
+        restoring[id] = nil
+        if GetPlayerName(id) and not NameLayers.same(Player(id).state[STATE], layers.read(id)) then
+            publish(id, layers.read(id))
+        end
+    end)
 end)
 
 AddEventHandler("playerDropped", function()

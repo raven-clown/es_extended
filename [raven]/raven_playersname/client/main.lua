@@ -15,13 +15,16 @@ local most <const> = math.max(1, math.min(NameSlots.COUNT, math.floor(tonumber(C
 local armorColor = labels.color(Config.ArmorColor, "accent")
 
 local on, pingOn, holding = Config.ShowAtStart ~= false, true, false
+--@ A script turned names on for good while Config.Show is "hold"
+local pinned = false
 --@ The resources that want no names on screen
 local hiders = {}
-local showing, drawing = false, false
+--@ showing is what the key and the rules say, visible also knows menus and vehicles
+local showing, visible, drawing = false, false, false
 --@ entries by server id, order the same ones from near to far
 local entries, order = {}, {}
 local people = {}
-local pings, askedAt, asked, askSerial = {}, 0, {}, 0
+local pings, askedAt, allAt, asked, askSerial = {}, 0, 0, {}, 0
 
 --@ Natives answer 1, not true
 local function yes(value)
@@ -38,7 +41,7 @@ local function person(serverId)
     local known = people[serverId]
     if not known or now >= known.till then
         known = Config.FrameworkPerson(serverId) or {}
-        known.extra = Player(serverId).state[STATE] or {}
+        known.extra = NameLayers.clean(Player(serverId).state[STATE])
         known.till = now + PERSON_MS
         people[serverId] = known
     end
@@ -51,12 +54,14 @@ local function accountName(serverId)
 end
 
 local function nameOf(serverId, kind)
-    kind = kind or Config.Name
     local known = person(serverId)
-    if kind == "account" then
+    if kind ~= "account" and known.extra.n then
+        return known.extra.n
+    end
+    if (kind or Config.Name) == "account" then
         return accountName(serverId)
     end
-    return known.extra.n or known.name or accountName(serverId)
+    return known.name or accountName(serverId)
 end
 
 local function allowed()
@@ -69,7 +74,7 @@ local function allowed()
         return false
     end
     if Config.Show == "hold" then
-        return holding
+        return holding or pinned
     end
     return on
 end
@@ -215,7 +220,7 @@ local function askPings(wanted)
     if #wanted == 0 or now - askedAt < 1000 then
         return
     end
-    local all = now - askedAt >= math.max(1, Config.PingSeconds) * 1000
+    local all = now - allAt >= math.max(1, Config.PingSeconds) * 1000
     local ids = {}
     for i = 1, #wanted do
         if all or pings[wanted[i]] == nil then
@@ -229,6 +234,7 @@ local function askPings(wanted)
         pings[ids[i]] = pings[ids[i]] or false
     end
     askedAt, askSerial = now, askSerial % 255 + 1
+    allAt = all and now or allAt
     asked = ids
     TriggerServerEvent("raven_playersname:pings", askSerial, ids)
 end
@@ -294,7 +300,8 @@ CreateThread(function()
             showing = may
             RavenHooks.run("OnToggled", may)
         end
-        if may and not covered() then
+        visible = may and not covered()
+        if visible then
             NameDraw.start(repaint)
             look()
         else
@@ -396,9 +403,13 @@ exports("getPing", function(serverId)
     return pings[serverId] or nil
 end)
 exports("isShown", function()
-    return showing
+    return visible
 end)
 exports("show", function(value)
+    if Config.Show == "hold" then
+        pinned = value ~= false
+        return
+    end
     setNames(value ~= false)
 end)
 --@ Names come back when no resource hides them any more

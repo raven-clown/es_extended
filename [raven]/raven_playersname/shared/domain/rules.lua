@@ -66,11 +66,12 @@ function NameRules.first(list, person, other)
     return nil
 end
 
---@ May viewer see that target has a name. target is hidden when staff or a script hid them
+--@ May viewer see that target has a name. target is hidden when staff or a script hid them. Only staff sees those,
+--@ and only the staff Config.Hidden lets see them
 ---@return boolean
 function NameRules.visible(config, viewer, target, hidden)
-    if hidden then
-        return NameRules.fits(config.Staff, viewer)
+    if hidden and not NameRules.fits(config.Staff, viewer) then
+        return false
     end
     local entry = NameRules.first(config.Hidden, target, viewer)
     return entry == nil or NameRules.fits(entry.see or false, viewer, target)

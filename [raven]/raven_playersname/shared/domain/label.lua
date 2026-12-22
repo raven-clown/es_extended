@@ -33,19 +33,30 @@ function NameLabel.rgb(hex)
     return value >> 16, value >> 8 & 255, value & 255
 end
 
---@ Can the fonts of the game write this label. They have the letters up to the end of extended Latin
+--@ The fonts of the game have the letters up to the end of extended Latin
+local function known(text)
+    if not utf8.len(text) then
+        return false
+    end
+    for _, letter in utf8.codes(text) do
+        if letter > 0x17F then
+            return false
+        end
+    end
+    return true
+end
+
+--@ Can the fonts of the game write this label
 ---@return boolean
-function NameLabel.latin(label)
+function NameLabel.latin(label, separator)
     for i = 1, #label.lines do
-        for j = 1, #label.lines[i] do
-            local text = label.lines[i][j].text
-            if not utf8.len(text) then
+        local line = label.lines[i]
+        if #line > 1 and separator and not known(separator) then
+            return false
+        end
+        for j = 1, #line do
+            if not known(line[j].text) then
                 return false
-            end
-            for _, letter in utf8.codes(text) do
-                if letter > 0x17F then
-                    return false
-                end
             end
         end
     end

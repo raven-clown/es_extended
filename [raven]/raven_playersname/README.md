@@ -61,7 +61,7 @@ Config.Parts.health = { see = { groups = { "admin" }, jobs = { "ambulance" } }, 
 Config.Parts.job = { see = { sameJob = true }, of = true, distance = 6.0 }
 ```
 
-The rules decide what the screen shows. The name, group and job of every player are in their state on each client, like any script of the core has them, so do not use this to keep a secret. Keep `sv_stateBagStrictMode true` from `server.cfg.example`, so only the server can change them.
+The rules decide what the screen shows. The name, group and job of every player are in their state on each client, like any script of the core has them, so do not use this to keep a secret. Keep `sv_stateBagStrictMode true` from `server.cfg.example`, so only the server can change them. What this resource sets itself is put back when a player changes it, with or without that line.
 
 ## Commands
 
@@ -71,7 +71,7 @@ The rules decide what the screen shows. The name, group and job of every player 
 | `/toggleping` | F11 | Only the ping |
 | `/names everyone`, `staff` or `off` | | For the whole server. Staff and the console |
 | `/names ping off`, `/names ping on` | | One part for the whole server |
-| `/hidename`, `/hidename 12` | | Hides the own name or the one of player 12, again shows it. Staff still sees it |
+| `/hidename`, `/hidename 12` | | Hides the own name or the one of player 12, again shows it. Staff still sees it, unless `Config.Hidden` hides that player from them |
 
 Names and keys are in `Config.Commands`. Every player can change the keys in the settings of the game, and their choice of names and ping stays after they leave.
 
@@ -93,10 +93,10 @@ On the client, `serverId` is the number of a player on the server:
 
 | Export | What it does |
 | --- | --- |
-| `getName(serverId, kind)` | The name of a player. `kind` is `"character"` or `"account"`, without it `Config.Name` counts |
+| `getName(serverId, kind)` | The name of a player. `kind` is `"character"` or `"account"`, without it you get the name that shows |
 | `getPing(serverId)` | The last ping, `nil` when the part never showed for this player |
-| `isShown()` | Are names on for this player right now |
-| `show(value)` | Turns names on or off like the key |
+| `isShown()` | Can this player see names right now. `false` in the pause menu and whenever something hides them |
+| `show(value)` | Turns names on or off like the key. With `Config.Show = "hold"` it keeps them on without the key until `show(false)` |
 | `hide(value)` | `true` hides all names, for a cutscene. They come back when no resource hides them any more |
 
 On the server:
@@ -107,8 +107,8 @@ On the server:
 | `set(playerId, options)` | Changes how a player shows for everyone: `name`, `tag`, `color`, `hidden`. `false` takes a field back, a missing one stays. `false` when there is no such player |
 | `clear(playerId)` | Takes back everything your resource set |
 | `isHidden(playerId)` | Did a script or staff hide this player |
-| `getMode()`, `setMode(mode)` | `"everyone"`, `"staff"` or `"off"` |
-| `setPart(part, on)` | One part for the whole server |
+| `getMode()`, `setMode(mode)` | `"everyone"`, `"staff"` or `"off"`. After a restart what staff set with `/names` counts again |
+| `setPart(part, on)` | One part for the whole server, also until a restart |
 
 ```lua
 exports.raven_playersname:set(playerId, { tag = "vip" })

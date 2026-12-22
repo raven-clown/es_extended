@@ -39,8 +39,8 @@ local function startPage()
         failed = true
         return
     end
-    RegisterNUICallback("ready", function(_, answer)
-        ready, failed = true, false
+    --@ The page asks for its settings first and says when it uses them, a label that came before that would get the wrong colors
+    RegisterNUICallback("setup", function(_, answer)
         answer({
             style = look.style,
             bars = look.bars,
@@ -49,7 +49,11 @@ local function startPage()
             colors = Config.Colors,
             armor = Config.ArmorColor,
         })
-        SetTimeout(0, onReady)
+    end)
+    RegisterNUICallback("ready", function(_, answer)
+        ready, failed = true, false
+        answer({})
+        onReady()
     end)
     page = CreateDui(("https://cfx-nui-%s/html/index.html?resource=%s"):format(OWN, OWN), WIDTH, HEIGHT)
     CreateRuntimeTextureFromDuiHandle(CreateRuntimeTxd(DICT), PICTURE, GetDuiHandle(page))
@@ -76,6 +80,22 @@ function NameDraw.stop()
     end
 end
 
+--@ The bars of a label for the style "game", ready to draw
+---@return table? { tall, { height, value, r, g, b } }
+local function barsOf(label, armorColor)
+    local bars = { tall = game.frame }
+    local function add(height, value, color)
+        if value then
+            local r, g, b = NameLabel.rgb(color)
+            bars[#bars + 1] = { height = height, value = value, r = r, g = g, b = b }
+            bars.tall = bars.tall + height + game.frame
+        end
+    end
+    add(game.health, label.health, label.healthColor)
+    add(game.armor, label.armor, armorColor)
+    return #bars > 0 and bars or nil
+end
+
 --@ A label is new or changed. change is what NameSlots gave for it
 function NameDraw.put(entry, change)
     if not change then
@@ -86,7 +106,8 @@ function NameDraw.put(entry, change)
     for i = 1, #label.lines do
         entry.pieces[i] = NameLabel.pieces(label.lines[i], look.separator)
     end
-    entry.paged = styled or not ownFont and not NameLabel.latin(label)
+    entry.bars = barsOf(label, entry.armorColor)
+    entry.paged = styled or not ownFont and not NameLabel.latin(label, look.separator)
     if not entry.paged then
         return
     end
@@ -165,50 +186,35 @@ local function drawLine(pieces, y, size, alpha)
 end
 
 --@ One black frame around both bars. Returns the height
-local function drawBars(entry, bottom, scale, alpha)
-    local label = entry.label
+local function drawBars(bars, bottom, scale, alpha)
     local px, py = scale * PX / ratio, scale * PX
-    local rows = {}
-    if label.health then
-        rows[1] = { game.health, label.health, label.healthColor }
-    end
-    if label.armor then
-        rows[#rows + 1] = { game.armor, label.armor, entry.armorColor }
-    end
-    if #rows == 0 then
-        return 0.0
-    end
-    local tall = game.frame * (#rows + 1)
-    for i = 1, #rows do
-        tall = tall + rows[i][1]
-    end
-    DrawRect(0.0, bottom - tall * py * 0.5, (game.width + 2 * game.frame) * px, tall * py, 0, 0, 0, alpha)
-    local y = bottom - (tall - game.frame) * py
-    for i = 1, #rows do
-        local row = rows[i]
-        local r, g, b = NameLabel.rgb(row[3])
-        local parts = look.barStyle == "blocks" and 5 or 1
-        local step = game.width / parts
-        if game.empty > 0 and row[2] < 100 then
-            DrawRect(0.0, y + row[1] * py * 0.5, game.width * px, row[1] * py, r, g, b, math.floor(alpha * game.empty))
+    local parts = look.barStyle == "blocks" and 5 or 1
+    local step = game.width / parts
+    DrawRect(0.0, bottom - bars.tall * py * 0.5, (game.width + 2 * game.frame) * px, bars.tall * py, 0, 0, 0, alpha)
+    local y = bottom - (bars.tall - game.frame) * py
+    for i = 1, #bars do
+        local bar = bars[i]
+        local h = bar.height * py
+        if game.empty > 0 and bar.value < 100 then
+            DrawRect(0.0, y + h * 0.5, game.width * px, h, bar.r, bar.g, bar.b, math.floor(alpha * game.empty))
         end
         for part = 0, parts - 1 do
-            local full = math.max(0.0, math.min(1.0, row[2] / 100.0 * parts - part)) * (step - (parts > 1 and 1.0 or 0.0))
+            local full = math.max(0.0, math.min(1.0, bar.value / 100.0 * parts - part)) * (step - (parts > 1 and 1.0 or 0.0))
             if full > 0.0 then
-                DrawRect((part * step + (full - game.width) * 0.5) * px, y + row[1] * py * 0.5, full * px, row[1] * py, r, g, b, alpha)
+                DrawRect((part * step + (full - game.width) * 0.5) * px, y + h * 0.5, full * px, h, bar.r, bar.g, bar.b, alpha)
             end
         end
-        y = y + (row[1] + game.frame) * py
+        y = y + h + game.frame * py
     end
-    return tall * py
+    return bars.tall * py
 end
 
 local function drawGame(entry, scale, alpha)
     local y = 0.0
     local gap = game.gap * scale * PX
-    local bars = entry.label.health or entry.label.armor
+    local bars = entry.bars
     if bars and look.bars == "below" then
-        y = y - drawBars(entry, y, scale, alpha) - gap
+        y = y - drawBars(bars, y, scale, alpha) - gap
     end
     if entry.paged and not failed then
         --@ Until the page is there only the bars show, the game would write boxes
@@ -225,7 +231,7 @@ local function drawGame(entry, scale, alpha)
         end
     end
     if bars and look.bars ~= "below" then
-        drawBars(entry, y - (#entry.pieces > 0 and gap or 0.0), scale, alpha)
+        drawBars(bars, y - (#entry.pieces > 0 and gap or 0.0), scale, alpha)
     end
 end
 

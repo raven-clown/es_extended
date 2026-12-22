@@ -11,15 +11,21 @@ window.addEventListener("message", (event) => {
   if (event.data?.action === "label") sheet.put(event.data);
 });
 
-async function start() {
-  // Without the fonts the first labels would be drawn with the wrong letters
-  await Promise.allSettled(["600 15px 'Bai Jamjuree'", "600 15px 'Noto Sans Thai'"].flatMap((font) => [document.fonts.load(font, "A1"), document.fonts.load(font, "ก")]));
-  const res = await fetch(`https://${resource}/ready`, {
+async function ask(name) {
+  const res = await fetch(`https://${resource}/${name}`, {
     method: "POST",
     headers: { "Content-Type": "application/json; charset=UTF-8" },
     body: "{}",
   });
-  sheet.configure(await res.json());
+  return res.json();
+}
+
+async function start() {
+  // Without the fonts the first labels would be drawn with the wrong letters
+  await Promise.allSettled(["600 15px 'Bai Jamjuree'", "600 15px 'Noto Sans Thai'"].flatMap((font) => [document.fonts.load(font, "A1"), document.fonts.load(font, "ก")]));
+  sheet.configure(await ask("setup"));
+  // Labels come only after this
+  await ask("ready");
 }
 
 if (resource) start();

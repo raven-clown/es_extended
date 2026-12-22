@@ -45,6 +45,9 @@ test("hidden_players_show_only_to_who_may_see_them", function()
     cfg.Hidden = { { of = cfg.Staff } }
     eq(Rules.visible(cfg, admin, admin), false, "without see nobody")
     eq({ Rules.visible(cfg, medic, cop, true), Rules.visible(cfg, admin, cop, true) }, { false, true }, "hidden by a command")
+    local owner = { group = "superadmin" }
+    cfg.Hidden = { { of = { groups = { "superadmin" } }, see = { groups = { "superadmin" } } } }
+    eq({ Rules.visible(cfg, admin, owner), Rules.visible(cfg, admin, owner, true), Rules.visible(cfg, owner, owner, true) }, { false, false, true }, "a command never shows more than the config")
 end)
 
 test("a_part_has_its_own_viewers_targets_and_distance", function()
@@ -153,6 +156,7 @@ test("a_line_is_cut_only_where_the_color_changes", function()
     local line = { part("id", "7", "#111111"), part("name", "Joe~", "#ffffff"), part("job", "Police", "#ffffff"), part("ping", "90 ms", "#222222") }
     eq(Label.pieces(line, "|"), { { text = "7 | Joe | Police | ", color = "#ffffff" }, { text = "90 ms", color = "#222222" } })
     eq(Label.pieces({ line[1] }, "|"), { { text = "7", color = "#111111" } })
+    eq({ Label.latin({ lines = { line } }, "|"), Label.latin({ lines = { line } }, "\u{2022}"), Label.latin({ lines = { { line[1] } } }, "\u{2022}") }, { true, false, true })
     eq({ Label.latin({ lines = { line } }), Label.latin({ lines = { { part("name", "Zo\u{EB} \u{17D}", "") } } }), Label.latin({ lines = { { part("name", "\u{0E01}", "") } } }), Label.latin({ lines = { { part("name", "\xff", "") } } }) }, { true, true, false, false })
 end)
 
