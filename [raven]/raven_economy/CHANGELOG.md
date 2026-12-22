@@ -2,6 +2,11 @@
 
 All notable changes to raven_economy. Versions follow [semantic versioning](https://semver.org).
 
+## [1.5.0] - 2026-12-22
+
+### Changed
+- `ShowText` and `HideText` use `raven_notify` while it runs, before `esx_textui`. To get this in a config you already changed, copy the two hooks from the new `config.functions.client.lua`
+
 ## [1.4.0] - 2026-12-22
 
 ### Added

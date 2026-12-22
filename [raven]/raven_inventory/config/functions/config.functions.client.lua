@@ -18,18 +18,24 @@ end
 --@ The progress bar of a robbery. Call cancel() when the player stops it
 --@ Return true when it is showing, false when it could not start (the robbery stops), nil to rob without a bar
 Config.Hooks.Progress = function(label, duration, cancel)
-    if GetResourceState("esx_progressbar") ~= "started" then
-        return nil
-    end
-    return exports.esx_progressbar:Progressbar(label, duration, {
+    local options = {
         FreezePlayer = true,
         animation = { type = "Scenario", Scenario = "PROP_HUMAN_BUM_BIN" },
         onCancel = cancel,
-    }) and true or false
+    }
+    if GetResourceState("raven_notify") == "started" then
+        return exports.raven_notify:Progressbar(label, duration, options)
+    end
+    if GetResourceState("esx_progressbar") ~= "started" then
+        return nil
+    end
+    return exports.esx_progressbar:Progressbar(label, duration, options) and true or false
 end
 
 Config.Hooks.ProgressStop = function()
-    if GetResourceState("esx_progressbar") == "started" then
+    if GetResourceState("raven_notify") == "started" then
+        exports.raven_notify:CancelProgressbar()
+    elseif GetResourceState("esx_progressbar") == "started" then
         exports.esx_progressbar:CancelProgressbar()
     end
 end

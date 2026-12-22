@@ -80,6 +80,7 @@ The panel uses the same look as raven_inventory and raven_garage: glass panels, 
 - [raven_lib](../../[core]/raven_lib/README.md) 1.1.0 or newer
 - oxmysql
 - raven_logs (optional): logs and screenshots. Without it the panel works and actions are printed to the console
+- [raven_notify](../raven_notify/README.md) (optional): announcements and the clock before a restart. Without it announcements show on the panel's own banner and there is no clock
 - raven_inventory (optional): item pictures. Without it items show a plain icon
 
 ## Install
@@ -162,6 +163,7 @@ Tables are created on start.
 | `Reports` | on, `report`, 60 s | Command, cooldown, open reports per player, shortest and longest text |
 | `Restarts.Times` | none | Daily restart times as `"HH:MM"` in server time, for example `{"06:00", "18:00"}` |
 | `Restarts.Warn` | 30, 15, 10, 5, 1 | Minutes before a restart when players are warned |
+| `Restarts.Countdown` | 5 | Minutes before a restart when a clock starts on every screen, `false` for none |
 | `Feed.Keep`, `Feed.Window` | 200, 60 | Flags kept in memory, seconds in which repeats fold into one row |
 | `Feed.Notify` | `duty` | In-game notice for new flags: `duty` (only staff on duty), `all` or `false` |
 | `Logs` | all on | Log titles set to `false` are not written |

@@ -2,6 +2,11 @@
 
 All notable changes to raven_inventory. Versions follow [semantic versioning](https://semver.org).
 
+## [1.13.0] - 2026-12-22
+
+### Changed
+- `Progress` and `ProgressStop` (the robbery bar) use `raven_notify` while it runs, before `esx_progressbar`. To get this in a config you already changed, copy the two hooks from the new `config.functions.client.lua`
+
 ## [1.12.0] - 2026-12-22
 
 ### Added

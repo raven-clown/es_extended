@@ -127,7 +127,7 @@ RavenPoints.add({ coords = vector3(0.0, 0.0, 70.0), radius = 1.5, text = "[E] Op
 RavenPoints.input("my_stash", "Open stash", "E", function(point) end)
 ```
 
-The default adapter shows the prompt with esx_textui and registers the key with the FiveM key mapping, no framework needed. Set `RavenPoints.showText(text, p)` and `RavenPoints.hideText(p)` to use your own prompt, and `RavenPoints.entered(p)` and `RavenPoints.exited(p)` to run code when the player steps into or out of a point.
+The default adapter shows the prompt with raven_notify, or esx_textui when raven_notify is not running, and registers the key with the FiveM key mapping, no framework needed. Set `RavenPoints.showText(text, p)` and `RavenPoints.hideText(p)` to use your own prompt, and `RavenPoints.entered(p)` and `RavenPoints.exited(p)` to run code when the player steps into or out of a point.
 
 A point can also have:
 

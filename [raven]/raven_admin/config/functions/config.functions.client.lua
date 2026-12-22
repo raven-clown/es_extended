@@ -15,9 +15,13 @@ Config.Hooks.Notify = function(text, kind, code)
     TriggerEvent(Config.EventRoute.notify, text, kind, look.duration, look.title)
 end
 
---@ Announcements and restart warnings. Return true when you showed it yourself, otherwise the panel's banner is used
-Config.Hooks.Announce = function(text, by, seconds)
-    return false
+--@ Announcements and restart warnings. by is the name of the staff member, own is true when the server itself says it.
+--@ Return true when you showed it yourself, otherwise the panel's banner is used
+Config.Hooks.Announce = function(text, by, seconds, own)
+    if GetResourceState("raven_notify") ~= "started" then
+        return false
+    end
+    return exports.raven_notify:announce({ text = text, by = not own and by or nil, seconds = seconds, sender = own and "system" or "admin" })
 end
 
 --@ Runs before the panel asks the server to open. Return false to keep it closed

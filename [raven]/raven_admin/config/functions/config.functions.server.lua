@@ -49,6 +49,19 @@ end
 Config.Hooks.OnDuty = function(license, on)
 end
 
+--@ The time that is left before a restart, once, Config.Restarts.Countdown minutes before it. seconds is false when the
+--@ restart was cancelled or moved. How it looks is in Config.Countdowns.restart of raven_notify
+Config.Hooks.RestartCountdown = function(seconds)
+    if GetResourceState("raven_notify") ~= "started" then
+        return
+    end
+    if seconds then
+        exports.raven_notify:countdown(-1, { id = "restart", seconds = seconds })
+    else
+        exports.raven_notify:stopCountdown(-1, "restart")
+    end
+end
+
 --@ Runs when everyone is saved and kicked for a restart, right before the server stops. It waits until this returns,
 --@ 30 seconds at most
 Config.Hooks.OnRestart = function()

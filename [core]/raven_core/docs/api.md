@@ -286,3 +286,5 @@ The client always gets item changes through `esx:inventorySync` (see [Inventory 
 Before, notifications were lost with an error when `esx_notify` was not installed. With `alias = true` and `esx_notify` not installed, the core also answers `exports.esx_notify:Notify(...)`, so old scripts that call it directly still show their notifications. The choice is made per notification, no thread runs for it.
 
 Items the player gets and loses go to `raven_notify` too while it runs, with their name for the picture. `items = false`, or `Config.Items.enable = false` in raven_notify, keeps them as the plain text the core draws itself. `ESX.UI.ShowInventoryItemNotification(add, label, count, name)` takes the item name as its fourth argument.
+
+`ESX.Progressbar`, `ESX.CancelProgressbar`, `ESX.TextUI` and `ESX.HideUI` use `raven_notify` while it runs, otherwise `esx_progressbar` and `esx_textui`.

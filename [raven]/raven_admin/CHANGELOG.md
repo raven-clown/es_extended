@@ -2,6 +2,15 @@
 
 All notable changes to raven_admin. Versions follow [semantic versioning](https://semver.org).
 
+## [1.8.0] - 2026-12-22
+
+### Added
+- A clock counts down on every screen before a restart, `Config.Restarts.Countdown` minutes before it (5 by default, `false` for none), and goes away when the restart is cancelled or moved. It needs `raven_notify`, or your own script in the new server hook `RestartCountdown`
+
+### Changed
+- Announcements and restart warnings show through `raven_notify` while it runs, with the name of the staff member. Without it the banner of the panel shows them as before
+- The hook `Announce` gets a fourth argument, `true` when the server itself says it
+
 ## [1.7.0] - 2026-12-22
 
 ### Added

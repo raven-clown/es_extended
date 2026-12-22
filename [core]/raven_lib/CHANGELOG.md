@@ -2,6 +2,11 @@
 
 All notable changes to raven_lib. Versions follow [semantic versioning](https://semver.org).
 
+## [1.2.0] - 2026-12-22
+
+### Changed
+- Points: the prompt goes to `raven_notify` while it runs, before `esx_textui`
+
 ## [1.1.0] - 2026-12-22
 
 ### Added

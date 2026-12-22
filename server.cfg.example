@@ -228,9 +228,9 @@ ensure raven_logs
 ## Take them from the [core] folder of ESX Legacy. esx_progressbar, esx_menu_default and esx_menu_dialog
 ## load esx_lib, so it comes first.
 ensure esx_lib
-# ensure esx_notify      # not needed with raven_notify below
-ensure esx_textui
-ensure esx_progressbar
+# ensure esx_notify      # raven_notify below replaces these three
+# ensure esx_textui
+# ensure esx_progressbar
 ensure esx_context
 ensure esx_menu_default
 ensure esx_menu_dialog
@@ -240,8 +240,12 @@ ensure esx_menu_list
 ## Start it before all of them.
 ensure raven_lib
 
-## Notifications for the core and every script that uses its notifications (replaces esx_notify). Optional,
-## without it messages show in the game's own feed. Item pictures come from raven_item_images, see below.
+## Messages, announcements, countdowns, key prompts, progress bars and sounds for the core and every script that uses
+## them through the core (replaces esx_notify, esx_textui and esx_progressbar). Optional: without it messages show in the
+## game's own feed, and the core needs esx_textui and esx_progressbar for prompts and bars. Scripts that call
+## exports.esx_textui or exports.esx_progressbar themselves still need those two.
+## Item pictures come from raven_item_images, see below. The ace lets admins use /announce.
+add_ace group.admin raven_notify.announce allow
 ensure raven_notify
 
 ## Inventory UI, hotbar and player search from this repository. Optional, leave it out if you use
@@ -249,7 +253,7 @@ ensure raven_notify
 ensure raven_inventory
 
 ## Vaults, trunks and garages from this repository. Each one needs raven_lib, raven_inventory and oxmysql,
-## start them after those. raven_garage also needs esx_textui (or your own text UI in its hooks).
+## start them after those. raven_garage also needs raven_notify or esx_textui (or your own text UI in its hooks).
 ensure raven_vault
 ensure raven_trunk
 ensure raven_garage

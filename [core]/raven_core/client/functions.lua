@@ -182,10 +182,16 @@ end
 ---@param options? ProgressBarOptions
 ---@return boolean Success Whether the progress bar was successfully created or not
 function ESX.Progressbar(message, length, options)
+	if GetResourceState("raven_notify") == "started" then
+		return exports.raven_notify:Progressbar(message, length, options)
+	end
 	return IsResourceFound('esx_progressbar') and exports['esx_progressbar']:Progressbar(message, length, options)
 end
 
 function ESX.CancelProgressbar()
+	if GetResourceState("raven_notify") == "started" then
+		return exports.raven_notify:CancelProgressbar()
+	end
     return IsResourceFound('esx_progressbar') and exports['esx_progressbar']:CancelProgressbar()
 end
 
@@ -200,11 +206,17 @@ function ESX.ShowNotification(message, notifyType, length, title, position)
 end
 
 function ESX.TextUI(...)
+	if GetResourceState("raven_notify") == "started" then
+		return exports.raven_notify:TextUI(...)
+	end
 	return IsResourceFound('esx_textui') and exports['esx_textui']:TextUI(...)
 end
 
 ---@return nil
 function ESX.HideUI()
+	if GetResourceState("raven_notify") == "started" then
+		return exports.raven_notify:HideUI()
+	end
 	return IsResourceFound('esx_textui') and exports['esx_textui']:HideUI()
 end
 

@@ -131,6 +131,32 @@ test("no_alias_when_it_is_off", function()
     eq(handlers["__cfx_export_esx_notify_Notify"], nil)
 end)
 
+test("bars_and_prompts_go_to_raven_notify_while_it_runs", function()
+    boot(nil, { raven_notify = "started", esx_progressbar = "started", esx_textui = "started" })
+    local function open()
+        return setmetatable({}, { __index = function(t, key)
+            t[key] = open()
+            return t[key]
+        end })
+    end
+    ESX = open()
+    RegisterNetEvent, joaat = function() end, function(name) return name end
+    load_module("raven_core/client/functions.lua")
+    ESX.Progressbar("Work", 1000, { FreezePlayer = true })
+    ESX.CancelProgressbar()
+    ESX.TextUI("[E] Open", "info")
+    ESX.HideUI()
+    eq(calls, {
+        { "raven_notify", "Progressbar", "Work", 1000, { FreezePlayer = true } }, { "raven_notify", "CancelProgressbar" },
+        { "raven_notify", "TextUI", "[E] Open", "info" }, { "raven_notify", "HideUI" },
+    })
+    calls = {}
+    states.raven_notify = "stopped"
+    ESX.Progressbar("Work", 1000)
+    ESX.TextUI("[E] Open")
+    eq({ calls[1][1], calls[2][1] }, { "esx_progressbar", "esx_textui" })
+end)
+
 test("show_notification_routes_through_the_core", function()
     local code = __read("raven_core/client/functions.lua")
     local body = code:match("function ESX%.ShowNotification%(message, notifyType, length, title, position%)(.-)\nend")
