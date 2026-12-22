@@ -1,0 +1,246 @@
+/* Everything is drawn at twice its size, the game shows it at half */
+:root {
+  --u: 2px;
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --panel: #0d1017;
+  --edge: rgba(255, 255, 255, 0.2);
+  --frame: rgba(14, 17, 27, 0.55);
+  --line: #242936;
+  --track: #1c2029;
+  --muted: #b4b9c6;
+  --accent: #0aaffb;
+  --dark: #05070b;
+  --font: "Bai Jamjuree", "Noto Sans Thai", sans-serif;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+[hidden] {
+  display: none !important;
+}
+
+html,
+body {
+  margin: 0;
+  overflow: hidden;
+  background: transparent;
+}
+
+#sheet {
+  display: grid;
+  grid-template: repeat(16, 128px) / repeat(2, 512px);
+  width: 1024px;
+  height: 2048px;
+  font: 600 calc(15 * var(--u)) / 1.2 var(--font);
+  font-variant-numeric: tabular-nums;
+  color: #fff;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* The label stands on the lower edge of its place, that edge is over the head */
+.place {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: calc(2 * var(--u));
+  overflow: hidden;
+}
+.label {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: calc(3 * var(--u));
+  max-width: 100%;
+}
+[data-bars="below"] .label {
+  flex-direction: column-reverse;
+}
+
+.text {
+  max-width: 100%;
+  min-width: 0;
+}
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: calc(5 * var(--u));
+  min-width: 0;
+  white-space: nowrap;
+}
+.row + .row {
+  font-size: calc(12 * var(--u));
+}
+.part {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  gap: calc(4 * var(--u));
+  color: var(--ink);
+}
+/* Only the name gives way when a line is too long */
+.part.name {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+.word {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  /* Room for the outline and for marks over and under Thai letters */
+  padding: calc(2 * var(--u));
+  margin: calc(-2 * var(--u)) calc(-2 * var(--u)) calc(-1 * var(--u));
+}
+.between {
+  color: var(--muted);
+  opacity: 0.75;
+}
+.ping {
+  font-size: 0.86em;
+}
+
+.wave {
+  flex: none;
+  width: calc(11 * var(--u));
+  height: calc(11 * var(--u));
+  overflow: visible;
+  fill: none;
+  stroke-linecap: round;
+}
+.wave .ink {
+  stroke: currentColor;
+  stroke-width: 1.7;
+}
+.wave .edge {
+  stroke: none;
+}
+
+.bars {
+  display: flex;
+  flex-direction: column;
+  gap: calc(2 * var(--u));
+  width: calc(76 * var(--u));
+}
+.bar {
+  position: relative;
+  height: calc(4 * var(--u));
+  overflow: hidden;
+  background: var(--track);
+  border-radius: calc(1 * var(--u));
+}
+.bar.armor {
+  height: calc(3 * var(--u));
+}
+.fill {
+  width: 100%;
+  height: 100%;
+  transform-origin: left;
+  transition: transform 250ms var(--ease);
+}
+[data-bar-style="blocks"] .bar::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(
+    90deg,
+    transparent 0 calc(20% - 1.2 * var(--u)),
+    var(--dark) calc(20% - 1.2 * var(--u)) 20%
+  );
+}
+
+/* plain */
+[data-style="plain"] .text,
+[data-style="chip"] .part:not(.id),
+[data-style="chip"] .between {
+  --o: calc(1 * var(--u));
+  --d: calc(0.72 * var(--u));
+  text-shadow:
+    var(--o) 0 0 var(--dark),
+    calc(-1 * var(--o)) 0 0 var(--dark),
+    0 var(--o) 0 var(--dark),
+    0 calc(-1 * var(--o)) 0 var(--dark),
+    var(--d) var(--d) 0 var(--dark),
+    calc(-1 * var(--d)) var(--d) 0 var(--dark),
+    var(--d) calc(-1 * var(--d)) 0 var(--dark),
+    calc(-1 * var(--d)) calc(-1 * var(--d)) 0 var(--dark);
+}
+[data-style="plain"] .between,
+[data-style="chip"] .between {
+  opacity: 1;
+}
+.one-color .between,
+.one-color .part.id {
+  color: var(--mark);
+}
+[data-style="plain"] .wave .edge,
+[data-style="chip"] .wave .edge {
+  stroke: var(--dark);
+  stroke-width: 3.6;
+}
+[data-style="plain"] .bar,
+[data-style="chip"] .bar {
+  box-shadow: 0 0 0 calc(1 * var(--u)) var(--dark);
+}
+[data-style="plain"] .bars,
+[data-style="chip"] .bars {
+  padding: calc(1 * var(--u));
+  gap: calc(3 * var(--u));
+}
+
+/* card */
+[data-style="card"] .label {
+  gap: calc(4 * var(--u));
+  padding: calc(4 * var(--u)) calc(10 * var(--u)) calc(5 * var(--u));
+  border-radius: calc(5 * var(--u));
+  background: var(--panel);
+  box-shadow:
+    inset 0 0 0 calc(1 * var(--u)) var(--line),
+    0 0 0 calc(2 * var(--u)) var(--frame),
+    0 0 0 calc(2.5 * var(--u)) var(--edge);
+}
+[data-style="card"] .bars {
+  width: 100%;
+  min-width: calc(76 * var(--u));
+}
+[data-style="card"] .place,
+[data-style="line"] .place {
+  padding: calc(3 * var(--u));
+}
+
+/* line */
+[data-style="line"] .label {
+  align-items: stretch;
+  gap: calc(3 * var(--u));
+  padding: calc(3 * var(--u)) calc(10 * var(--u)) calc(4 * var(--u)) calc(9 * var(--u));
+  border-left: calc(3 * var(--u)) solid var(--mark);
+  border-radius: calc(2 * var(--u));
+  background: var(--panel);
+}
+[data-style="line"] .row {
+  justify-content: flex-start;
+}
+[data-style="line"] .bars {
+  width: 100%;
+  min-width: calc(76 * var(--u));
+}
+
+/* chip */
+[data-style="chip"] .part.id {
+  justify-content: center;
+  min-width: calc(20 * var(--u));
+  padding: 0 calc(5 * var(--u));
+  border-radius: calc(3 * var(--u));
+  background: var(--accent);
+  color: var(--dark);
+}
+[data-style="chip"] .part.id + .between {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fill {
+    transition: none;
+  }
+}

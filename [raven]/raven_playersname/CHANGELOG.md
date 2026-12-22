@@ -1,0 +1,14 @@
+# Changelog
+
+All notable changes to raven_playersname. Versions follow [semantic versioning](https://semver.org).
+
+## [1.0.0] - 2026-12-22
+
+First release.
+
+### Added
+- Names over heads with the number, job, ping, health, armor, a tag and a mark for who is talking
+- Rules by group, job and grade for who sees names, for every part and for whose part shows
+- Bars and text drawn by the game, or one of four other styles. Smooth bars or blocks, colors by health, ping, group and job
+- `/names` turns names or one part off for the whole server or leaves them to staff, `/hidename` hides one player
+- Exports to read names on both sides, and to give a player another name, a tag, a color or no name at all
