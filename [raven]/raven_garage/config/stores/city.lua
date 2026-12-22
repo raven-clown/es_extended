@@ -3,6 +3,8 @@
 --@ auto           store as soon as the driver enters the point, no key press
 --@ deleteUnowned  also remove vehicles the driver does not own (they are not stored)
 --@ link           link the stored vehicle's trunk to the player for raven_trunk (rules in its CanStore hook)
+--@ price          fee to store a vehicle here, nil is free. account is where it is paid from
+--@ title, marker and blip work like in config/garages
 --@ exit           where the player is placed after storing. nil leaves them where the vehicle was
 
 AddStore({

@@ -1,5 +1,3 @@
-local ESX = ESX or exports.raven_core:getSharedObject()
-
 Watch = {}
 
 local seen = {}
@@ -86,19 +84,19 @@ end
 
 local function report(src, entity, row, plate, why, model)
     local now = GetGameTimer()
-    local xPlayer = ESX.GetPlayerFromId(src)
-    local key = plate .. "|" .. why .. "|" .. (xPlayer and xPlayer.identifier or tostring(src))
+    local player = Config.FrameworkPlayer(src)
+    local key = plate .. "|" .. why .. "|" .. (player and player.identifier or tostring(src))
     TriggerEvent("raven_garage:suspect", src, plate, why, entity)
     if (quiet[key] or 0) > now then
         return
     end
     quiet[key] = now + (cfg().Cooldown or 600) * 1000
     History.add(row, "suspect", {
-        by = src, other = xPlayer and xPlayer.identifier or nil, reason = why,
+        by = src, other = player and player.identifier or nil, reason = why,
         prev = u32(model) and tostring(u32(model)) or nil, detail = History.place(nil, nil, GetEntityCoords(entity)),
     })
-    pcall(ESX.DiscordLog, Config.LogName, "Drive check", "default",
-        ("%s [%d] is driving %s: %s"):format(xPlayer and xPlayer.getName() or "?", src, plate, why), src)
+    Config.FrameworkLog("Drive check",
+        ("%s [%d] is driving %s: %s"):format(player and player.name() or "?", src, plate, why), src)
 end
 
 local function check(src, budget)

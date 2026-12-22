@@ -1,5 +1,3 @@
-local ESX = exports.raven_core:getSharedObject()
-local L = Config.Locale
 local busy = Vehicles.busy
 local Route = VaultRoute
 
@@ -14,12 +12,10 @@ local function started(resource)
 end
 
 local function log(title, message)
-    pcall(ESX.DiscordLog, Config.LogName, title, "default", message)
+    Config.FrameworkLog(title, message)
 end
 
-local function message(identifier, text, kind)
-    Vehicles.tell(identifier, "esx:showNotification", text, kind or "info")
-end
+local message = Vehicles.say
 
 local function title(row)
     return row.name or row.plate
@@ -123,7 +119,7 @@ local function delete(row, reason)
     end
     local owner = row.owner
     Vehicles.remove(row.plate, { reason = "expired", detail = Config.ExpiredTrunk == "delete" and "trunk=wiped" or nil })
-    message(owner, reason:format(title(row), row.plate), "error")
+    message(owner, reason, "error", title(row), row.plate)
     TriggerEvent("raven_garage:expired", row.plate, owner)
     log("Expired", ("%s owned by %s was removed"):format(row.plate, tostring(owner)))
 end
@@ -154,7 +150,7 @@ function Expiry.expire(plate)
         if first and Config.ExpiredTrunk == "vault" then
             moved, lost = toVault(row)
             if moved > 0 then
-                message(row.owner, L.shell_vault:format(title(row)), "success")
+                message(row.owner, "shell_vault", "success", title(row))
             end
         end
         if first and History.once("expired|" .. row.plate .. "|" .. tostring(row.expires)) then
@@ -168,7 +164,7 @@ function Expiry.expire(plate)
             History.add(row, "expired", { reason = "time", detail = detail, prev = row.expires and tostring(row.expires) or nil })
         end
         if (Config.ExpiredTrunk == "delete" and trunkState() ~= "down") or trunkEmpty(row.plate) then
-            return delete(row, first and L.vehicle_expired or L.shell_cleared)
+            return delete(row, first and "vehicle_expired" or "shell_cleared")
         end
 
         if first then
@@ -177,7 +173,7 @@ function Expiry.expire(plate)
             Vehicles.save(row, { "stored", "pound", "parking" })
             t.expires, t.shell = row.expires, true
             Timers[plate] = t
-            message(row.owner, L.shell_waiting:format(title(row), row.plate, garage), "error")
+            message(row.owner, "shell_waiting", "error", title(row), row.plate, garage)
             Vehicles.tell(row.owner, "raven_garage:changed")
             log("Expired", ("%s owned by %s is now a shell at %s"):format(row.plate, tostring(row.owner), garage))
         end

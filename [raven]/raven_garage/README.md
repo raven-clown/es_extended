@@ -26,10 +26,10 @@ Garages, an impound lot and police impound for raven_core, on the standard `owne
 ## Requirements
 
 - raven_core 3.0.0 or newer, on OneSync
-- [raven_lib](../../[core]/raven_lib/README.md) 1.0.0 or newer (the shared points library)
+- [raven_lib](../../[core]/raven_lib/README.md) 1.1.0 or newer (the shared points library)
 - [raven_inventory](../raven_inventory/README.md) 1.11.0 or newer (the KEYS tab and the open inventory check)
 - oxmysql
-- esx_textui for the prompts, or your own text UI through the client hooks
+- esx_textui for the prompts, or your own text UI in the client hooks
 - [raven_trunk](../raven_trunk/README.md) 1.1.0 or newer is optional. Without it the trunk button is hidden and cards show no trunk space
 
 ## Install
@@ -46,7 +46,7 @@ Garages, an impound lot and police impound for raven_core, on the standard `owne
 
 3. Put vehicle pictures in `html/img/vehicles/<display name>.png`, or point `Config.Images.path` (or the replicated convar `raven_vehicle_images`) at a folder in another resource. Pictures are not included. A vehicle with no picture shows a drawing of its kind (car classes, motorcycle, bicycle, boat, jet ski, submarine, helicopter, plane, bus, truck, train and more), picked from its GTA class.
 
-On start the columns `name`, `expires_at`, `renter`, `rent_until`, `rent_garage`, `locks` and `vid` (with a unique index) are added to `owned_vehicles` if they are missing, and the `raven_garage_rentals` history table is created. Nothing else in the table changes.
+On start the table `owned_vehicles` (`Config.VehicleTable`) is created if it is missing. The columns `name`, `expires_at`, `renter`, `rent_until`, `rent_garage`, `locks` and `vid` (with a unique index) are added if they are missing, and the `raven_garage_rentals` history table is created. Nothing else in the table changes.
 
 ### Moving from the old raven_garage
 
@@ -58,13 +58,16 @@ Trunks moved to [raven_trunk](../raven_trunk/README.md). Capacity per model now 
 
 | File | What it sets |
 | --- | --- |
-| `config.general.lua` | Key, pictures, payment account, ghost time, free pound reasons, police impound, expiry (`ExpirySweep`, `Warn`, `ExpiredTrunk`, `DefaultGarage`), rentals (`Rent`, with `historyDays` to prune old history), giving (`Transfer`, with a per-vehicle `cooldown`), vehicle history (`History`), drive check (`Watch`), log name |
+| `config.general.lua` | Key, pictures, payment account, ghost time, free pound reasons, police impound, expiry (`ExpirySweep`, `Warn`, `ExpiredTrunk`, `DefaultGarage`), rentals (`Rent`, with `historyDays` to prune old history), giving (`Transfer`, with a per-vehicle `cooldown`), vehicle history (`History`), drive check (`Watch`), messages (`Notify`), size and colours (`Look`), logs (`LogName`, `Logs`) |
 | `garages/*.lua` | `AddGarage({...})`: name, type, jobs, options and prices, points, spawn spots, marker, blip |
 | `pounds/*.lua` | `AddPound({...})`: collect price, repair price, garages it can send to, discount item, points, spawn spots |
 | `stores/*.lua` | `AddStore({...})`: garage, type, zone, auto store, unowned vehicles, trunk link, exit spot |
 | `config.locale.lua` | Every text shown in the game and in the UI |
-| `functions/config.functions.client.lua` | Hooks: can a menu open, read fuel, set fuel after spawning, your own text UI |
-| `functions/config.functions.server.lua` | Hooks: can a player use a point, prices, spawned, stored, item guard |
+| `config.database.lua` | Every query of this resource |
+| `config.events.lua` | Event names of the framework |
+| `functions/config.framework.*.lua` | How the player, items, money, messages and logs are reached in the framework |
+| `functions/config.functions.client.lua` | Hooks: messages, text UI, stepping into and out of a point, can a menu open, before and after every action, read and set fuel |
+| `functions/config.functions.server.lua` | Hooks: can a player use a point, prices, plates, before and after spawn, store, send, service, trunk and impound, item guard |
 
 Garage options:
 
@@ -83,6 +86,31 @@ discount = { item = "card_vip", price = 2000 }, -- lowers the collect price only
 ```
 
 The default fuel hooks use the game's own fuel level. If you run a fuel script, change `GetFuel` and `OnSpawned` in `functions/config.functions.client.lua`.
+
+## Your own notifications and text UI
+
+Every message goes through `Config.Hooks.Notify`, and the text at a point through `ShowText` and `HideText`, in `config/functions/config.functions.client.lua`. Put your own script there, nothing else has to change:
+
+```lua
+Config.Hooks.Notify = function(text, kind, code)
+    exports.my_notify:Show(text, kind)
+end
+
+Config.Hooks.ShowText = function(text, point)
+    exports.my_textui:Show(text)
+end
+
+Config.Hooks.HideText = function(point)
+    exports.my_textui:Hide()
+end
+
+-- runs after the text at the point is hidden
+Config.Hooks.ExitedPoint = function(point)
+    exports.my_textui:Show("See you again")
+end
+```
+
+`code` is the key of the text in `config.locale.lua`. `Config.Notify` sets how long a message shows, or hides one. The server sends only the number of a text, the client reads it from its own `config.locale.lua`.
 
 ## Exports
 

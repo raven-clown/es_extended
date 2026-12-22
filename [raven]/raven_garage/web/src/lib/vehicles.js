@@ -91,7 +91,7 @@ export function actionsFor(v, kind, options) {
     if (v.trunk) add("trunk", options.trunk);
     add("rename", options.rename);
     if (!v.expires && !v.noRent) add("rent", options.rent);
-  } else if (v.state === "elsewhere" && options.spawn != null && options.transfer != null) {
+  } else if (v.state === "elsewhere" && !v.fixed && options.spawn != null && options.transfer != null) {
     add("spawn", options.spawn + options.transfer);
     if (!renter) add("rename", options.rename);
   }

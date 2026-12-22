@@ -36,10 +36,8 @@ function GetAllVehicles()
     for e in pairs(world) do out[#out + 1] = e end
     return out
 end
-ESX = {
-    GetPlayerFromId = function(src) return { source = src, identifier = "char1:p" .. src, getName = function() return "P" .. src end } end,
-    DiscordLog = function(...) logged[#logged + 1] = { ... } end,
-}
+Config.FrameworkPlayer = function(src) return { source = src, identifier = "char1:p" .. src, name = function() return "P" .. src end } end
+Config.FrameworkLog = function(...) logged[#logged + 1] = { ... } end
 function TriggerEvent(name, ...) fired[#fired + 1] = { name, ... } end
 
 Vehicles = {
@@ -112,7 +110,7 @@ test("a_copy_is_reported_once_with_the_driver", function()
     eq(added[1].extra.prev, "100")
     eq(added[1].extra.detail, "at=1,3,3")
     eq(#logged, 1)
-    eq(logged[1][5], 1)
+    eq(logged[1][3], 1)
     eq(fired[1][1], "raven_garage:suspect")
     eq(fired[1][2], 1)
     eq(fired[1][3], "AAA")

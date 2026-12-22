@@ -16,6 +16,7 @@
     renaming,
     now,
     warn,
+    levels = { low: 25, mid: 60 },
     onmenu,
     onrun,
     onrename,
@@ -59,7 +60,7 @@
   }
 
   function level(value) {
-    return value <= 25 ? "low" : value <= 60 ? "mid" : "";
+    return value <= levels.low ? "low" : value <= levels.mid ? "mid" : "";
   }
 
   function more(e) {

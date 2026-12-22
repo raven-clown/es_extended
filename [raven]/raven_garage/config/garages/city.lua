@@ -5,6 +5,14 @@
 --@          transfer lets players take out vehicles parked in another garage of the same type
 --@ points   where players open the garage menu
 --@ spawns   vector4 spawn spots, the first free one is used
+--@ account  account the prices are paid from, nil uses Config.Account
+--@ title    text floating over the points: { text = "Garage", distance = 15.0, offset = 0.85, scale = 0.35, font = 4,
+--@          outline = true, idle = { 103, 177, 186 }, active = { 62, 199, 88 } }
+--@ object   prop at the points: { model = "prop_parkingpay", heading = 0.0, offset = 0.0, ground = true, collision = true }
+--@ ped      ped at the points: { model = "s_m_y_valet_01", heading = 0.0, offset = -1.0, collision = false,
+--@          animation = { dict = "...", clip = "...", flag = 1 } } or animation = { scenario = "WORLD_HUMAN_CLIPBOARD" }
+--@ marker   sprite, size, height, distance, offset, rotate, idle and active colours { r, g, b, a }. enable = false hides it
+--@ blip     enable, name, sprite, color, scale
 
 AddGarage({
     name = "main",

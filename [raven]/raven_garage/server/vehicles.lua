@@ -1,11 +1,11 @@
-local ESX = exports.raven_core:getSharedObject()
+local Rules = GarageRules
 
 Vehicles = { busy = {} }
 Spawned = {}
 
 local issued = {}
 local found = {}
-local upper, match, find = string.upper, string.match, string.find
+local upper, find = string.upper, string.find
 
 local owned = {}
 local plateOwner = {}
@@ -20,16 +20,7 @@ local function u32(n)
     return math.tointeger(n) and (n & 0xFFFFFFFF) or n
 end
 
-function Vehicles.plate(p)
-    if type(p) ~= "string" then
-        return nil
-    end
-    p = upper(match(p, "^%s*(.-)%s*$"))
-    if p == "" or #p > 12 then
-        return nil
-    end
-    return p
-end
+Vehicles.plate = Rules.plate
 
 local function plateMatches(e, plate)
     local text = GetVehicleNumberPlateText(e)
@@ -75,20 +66,9 @@ local function rowFrom(db)
     }
 end
 
-local SELECT <const> = "SELECT `owner`, `plate`, `vehicle`, `type`, `stored`, `parking`, `pound`, `name`, `expires_at`, `renter`, `rent_until`, `rent_garage`, `locks`, `vid` FROM `owned_vehicles`"
-
-Vehicles.LOCK_GIVE = 1
-Vehicles.LOCK_RENT = 2
-
-function Vehicles.lockBits(locks)
-    if math.type(locks) == "integer" then
-        return locks & 3
-    end
-    if type(locks) ~= "table" then
-        return 0
-    end
-    return (locks.give and Vehicles.LOCK_GIVE or 0) | (locks.rent and Vehicles.LOCK_RENT or 0)
-end
+Vehicles.LOCK_GIVE = Rules.LOCK_GIVE
+Vehicles.LOCK_RENT = Rules.LOCK_RENT
+Vehicles.lockBits = Rules.lockBits
 
 function Vehicles.cached(plate)
     local owner = plateOwner[plate]
@@ -111,7 +91,7 @@ function Vehicles.track(row)
 end
 
 function Vehicles.load(identifier)
-    local rows = MySQL.query.await(SELECT .. " WHERE `owner` = ? OR `renter` = ?", { identifier, identifier }) or {}
+    local rows = Config.DatabaseVehiclesFor(identifier)
     local list, borrowed = {}, {}
     for i = 1, #rows do
         local fresh = rowFrom(rows[i])
@@ -198,7 +178,7 @@ function Vehicles.find(plate)
     if row then
         return row, row.owner
     end
-    local db = MySQL.single.await(SELECT .. " WHERE `plate` = ? LIMIT 1", { plate })
+    local db = Config.DatabaseVehicle(plate)
     if not db then
         return nil
     end
@@ -218,7 +198,7 @@ function Vehicles.ownerOf(plate)
     if hit and now - hit.at < LOOKUP_TTL then
         return hit.owner or nil
     end
-    local owner = MySQL.scalar.await("SELECT `owner` FROM `owned_vehicles` WHERE `plate` = ? LIMIT 1", { plate })
+    local owner = Config.DatabaseVehicleOwner(plate)
     lookups[plate] = { owner = owner or false, at = now }
     return owner
 end
@@ -230,35 +210,18 @@ function Vehicles.forget(plate)
     end
 end
 
-local COLUMNS <const> = {
-    stored = "stored", parking = "parking", pound = "pound", name = "name", props = "vehicle", owner = "owner",
-    expires = "expires_at", renter = "renter", rentUntil = "rent_until", rentGarage = "rent_garage", locks = "locks",
-}
-
 function Vehicles.save(row, fields)
-    local sets, params = {}, {}
-    for _, key in ipairs(fields) do
-        local column = COLUMNS[key]
-        if column then
-            local value = row[key]
-            if key == "props" then
-                value = json.encode(row.props)
-            elseif key == "stored" then
-                value = row.stored and 1 or 0
-            end
-            if value == nil then
-                sets[#sets + 1] = ("`%s` = NULL"):format(column)
-            else
-                sets[#sets + 1] = ("`%s` = ?"):format(column)
-                params[#params + 1] = value
-            end
+    local changes = {}
+    for i, key in ipairs(fields) do
+        local value = row[key]
+        if key == "props" then
+            value = json.encode(row.props)
+        elseif key == "stored" then
+            value = row.stored and 1 or 0
         end
+        changes[i] = { key, value }
     end
-    if #sets == 0 then
-        return true
-    end
-    params[#params + 1] = row.dbPlate or row.plate
-    local ok, err = pcall(MySQL.update.await, ("UPDATE `owned_vehicles` SET %s WHERE `plate` = ?"):format(table.concat(sets, ", ")), params)
+    local ok, err = Config.DatabaseSaveVehicle(row.dbPlate or row.plate, changes)
     if not ok then
         print(("^1[raven_garage] could not save %s: %s^7"):format(row.plate, tostring(err)))
     end
@@ -352,61 +315,33 @@ local function copy(row, owner)
 end
 
 local function notifyOwner(owner, event, ...)
-    local xPlayer = owner and ESX.GetPlayerFromIdentifier(owner)
-    if xPlayer then
-        TriggerClientEvent(event, xPlayer.source, ...)
+    local player = owner and Config.FrameworkPlayerByIdentifier(owner)
+    if player then
+        TriggerClientEvent(event, player.source, ...)
     end
 end
 
 Vehicles.tell = notifyOwner
 
+---Shows a message to a character when they are online. key is a key of config.locale.lua, the rest fills its %s
+function Vehicles.say(identifier, key, kind, ...)
+    local player = identifier and Config.FrameworkPlayerByIdentifier(identifier)
+    if player then
+        Config.FrameworkNotify(player.source, key, kind or "info", ...)
+    end
+end
+
 function ExpireDate(unix)
     return os.date("%d/%m/%Y %H:%M", math.floor(unix))
 end
 
-MySQL.ready(function()
-    pcall(MySQL.query.await, "ALTER TABLE `owned_vehicles` ADD COLUMN IF NOT EXISTS `name` VARCHAR(50) NULL DEFAULT NULL")
-    pcall(MySQL.query.await, [[
-        ALTER TABLE `owned_vehicles`
-            ADD COLUMN IF NOT EXISTS `expires_at` INT NULL DEFAULT NULL,
-            ADD COLUMN IF NOT EXISTS `renter` VARCHAR(60) NULL DEFAULT NULL,
-            ADD COLUMN IF NOT EXISTS `rent_until` INT NULL DEFAULT NULL,
-            ADD COLUMN IF NOT EXISTS `rent_garage` VARCHAR(60) NULL DEFAULT NULL,
-            ADD COLUMN IF NOT EXISTS `locks` TINYINT NOT NULL DEFAULT 0,
-            ADD INDEX IF NOT EXISTS `renter` (`renter`)
-    ]])
-    pcall(MySQL.query.await, [[
-        CREATE TABLE IF NOT EXISTS `raven_garage_rentals` (
-            `id` INT NOT NULL AUTO_INCREMENT,
-            `plate` VARCHAR(12) NOT NULL,
-            `model` BIGINT NULL DEFAULT NULL,
-            `owner` VARCHAR(60) NOT NULL,
-            `owner_name` VARCHAR(100) NULL DEFAULT NULL,
-            `renter` VARCHAR(60) NOT NULL,
-            `renter_name` VARCHAR(100) NULL DEFAULT NULL,
-            `hours` INT NOT NULL DEFAULT 0,
-            `price` INT NOT NULL DEFAULT 0,
-            `fee` INT NOT NULL DEFAULT 0,
-            `started_at` INT NOT NULL,
-            `ends_at` INT NOT NULL,
-            `ended_at` INT NULL DEFAULT NULL,
-            `end_reason` VARCHAR(60) NULL DEFAULT NULL,
-            PRIMARY KEY (`id`),
-            KEY `plate` (`plate`),
-            KEY `owner` (`owner`),
-            KEY `renter` (`renter`),
-            KEY `ended_at` (`ended_at`)
-        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
-    ]])
-    pcall(MySQL.query.await, "ALTER TABLE `owned_vehicles` ADD INDEX IF NOT EXISTS `expires_at` (`expires_at`)")
-    pcall(MySQL.query.await, "ALTER TABLE `owned_vehicles` ADD INDEX IF NOT EXISTS `rent_until` (`rent_until`)")
-    pcall(MySQL.query.await, "ALTER TABLE `raven_garage_rentals` ADD INDEX IF NOT EXISTS `ended_at` (`ended_at`)")
-    pcall(MySQL.query.await, "ALTER TABLE `owned_vehicles` ADD COLUMN IF NOT EXISTS `vid` BIGINT UNSIGNED NULL DEFAULT NULL, ADD UNIQUE INDEX IF NOT EXISTS `vid` (`vid`)")
-    local okVid, maxVid = pcall(MySQL.scalar.await, "SELECT MAX(`vid`) FROM `owned_vehicles`")
+Config.DatabaseReady(function()
+    Config.DatabaseCreate()
+    local okVid, maxVid = Config.DatabaseMaxVid()
     if okVid then
         History.seed(maxVid)
     end
-    local timed = MySQL.query.await("SELECT `plate`, `expires_at`, `rent_until` FROM `owned_vehicles` WHERE `expires_at` IS NOT NULL OR `rent_until` IS NOT NULL") or {}
+    local timed = Config.DatabaseTimedVehicles()
     for i = 1, #timed do
         local plate = Vehicles.plate(timed[i].plate)
         if plate then
@@ -414,24 +349,25 @@ MySQL.ready(function()
         end
     end
     ready = true
-    for _, playerId in ipairs(ESX.GetExtendedPlayers(nil, nil, true)) do
-        local xPlayer = ESX.GetPlayerFromId(playerId, "identifier")
-        if xPlayer then
-            Vehicles.load(xPlayer.identifier)
+    for _, playerId in ipairs(Config.FrameworkOnline()) do
+        local player = Config.FrameworkPlayer(playerId, "identifier")
+        if player then
+            Vehicles.load(player.identifier)
         end
     end
 end)
 
-AddEventHandler("esx:playerLoaded", function(_, xPlayer)
-    if ready and xPlayer then
-        Vehicles.load(xPlayer.identifier)
+AddEventHandler(Config.EventRoute.playerLoaded, function(playerId)
+    local player = ready and Config.FrameworkPlayer(playerId, "identifier")
+    if player then
+        Vehicles.load(player.identifier)
     end
 end)
 
-AddEventHandler("esx:playerDropped", function(playerId)
-    local xPlayer = ESX.GetPlayerFromId(playerId, "identifier")
-    if xPlayer then
-        Vehicles.unload(xPlayer.identifier)
+AddEventHandler(Config.EventRoute.playerDropped, function(playerId)
+    local player = Config.FrameworkPlayer(playerId, "identifier")
+    if player then
+        Vehicles.unload(player.identifier)
     end
 end)
 
@@ -476,7 +412,7 @@ exports("getVehicles", function(identifier)
     for _, row in pairs(list) do
         out[#out + 1] = copy(row, identifier)
     end
-    if not ESX.GetPlayerFromIdentifier(identifier) then
+    if not Config.FrameworkPlayerByIdentifier(identifier) then
         Vehicles.unload(identifier)
     end
     return out
@@ -505,20 +441,7 @@ local function addVehicle(owner, plate, props, vtype, garage, opts)
     local stored = garage ~= nil and garage ~= ""
     local vid = History.nextVid(os.time())
 
-    local ok = pcall(MySQL.insert.await,
-        ("INSERT INTO `owned_vehicles` (`owner`, `plate`, `vehicle`, `type`, `stored`, `parking`, `expires_at`, `vid`) VALUES (?, ?, ?, ?, ?, %s, %s, ?)")
-            :format(stored and "?" or "NULL", expires and "?" or "NULL"),
-        (function()
-            local params = { owner, plate, json.encode(props), vtype, stored and 1 or 0 }
-            if stored then
-                params[#params + 1] = garage
-            end
-            if expires then
-                params[#params + 1] = expires
-            end
-            params[#params + 1] = vid
-            return params
-        end)())
+    local ok = Config.DatabaseAddVehicle(owner, plate, json.encode(props), vtype, stored and garage or nil, expires, vid)
     if not ok then
         return false
     end
@@ -552,7 +475,7 @@ function Vehicles.remove(plate, why)
         return false
     end
     History.ensure(row)
-    MySQL.update.await("DELETE FROM `owned_vehicles` WHERE `plate` = ?", { row.dbPlate or row.plate })
+    Config.DatabaseDeleteVehicle(row.dbPlate or row.plate)
     History.add(row, "removed", type(why) == "table" and why or { reason = why })
     if owner and owned[owner] then
         owned[owner][row.plate] = nil
@@ -608,7 +531,7 @@ function Vehicles.changeOwner(plate, newOwner, extra)
         return false
     end
     History.ensure(row)
-    local ok, changed = pcall(MySQL.update.await, "UPDATE `owned_vehicles` SET `owner` = ? WHERE `plate` = ? AND `owner` = ?", { newOwner, row.dbPlate or row.plate, row.owner })
+    local ok, changed = Config.DatabaseSetOwner(row.dbPlate or row.plate, newOwner, row.owner)
     if not ok or not changed or changed < 1 then
         return false
     end
@@ -690,9 +613,7 @@ end)
 
 exports("newPlate", function(letters)
     for _ = 1, 5 do
-        local ok, plate = pcall(function()
-            return exports.raven_core:generatePlate(letters)
-        end)
+        local ok, plate = pcall(Config.Hooks.GeneratePlate, letters)
         if not ok or type(plate) ~= "string" then
             return nil
         end
@@ -708,12 +629,12 @@ exports("changeVehicleAll", function(oldOwner, newOwner)
         return 0
     end
     local moving = {}
-    for _, db in ipairs(MySQL.query.await(SELECT .. " WHERE `owner` = ?", { oldOwner }) or {}) do
+    for _, db in ipairs(Config.DatabaseVehiclesOwnedBy(oldOwner)) do
         local row = rowFrom(db)
         History.ensure(row)
         moving[#moving + 1] = row
     end
-    local changed = MySQL.update.await("UPDATE `owned_vehicles` SET `owner` = ? WHERE `owner` = ?", { newOwner, oldOwner }) or 0
+    local changed = Config.DatabaseMoveVehicles(oldOwner, newOwner)
     if changed > 0 then
         for _, row in ipairs(moving) do
             row.owner = newOwner
@@ -790,14 +711,14 @@ function Vehicles.changePlate(oldPlate, newPlate, extra)
     if not row or not newPlate or newPlate == row.plate or Vehicles.locked(row) then
         return false
     end
-    if Vehicles.cached(newPlate) or MySQL.scalar.await("SELECT 1 FROM `owned_vehicles` WHERE `plate` = ? LIMIT 1", { newPlate }) then
+    if Vehicles.cached(newPlate) or Config.DatabasePlateTaken(newPlate) then
         return false
     end
     History.ensure(row)
     local old = row.plate
     local props = json.decode(json.encode(row.props))
     props.plate = newPlate
-    local ok, changed = pcall(MySQL.update.await, "UPDATE `owned_vehicles` SET `plate` = ?, `vehicle` = ? WHERE `plate` = ?", { newPlate, json.encode(props), row.dbPlate or old })
+    local ok, changed = Config.DatabaseRenamePlate(row.dbPlate or old, newPlate, json.encode(props))
     if not ok or not changed or changed < 1 then
         return false
     end
@@ -861,7 +782,7 @@ exports("keyOf", function(identifier, plate)
 end)
 
 exports("reload", function(identifier)
-    if ESX.GetPlayerFromIdentifier(identifier) then
+    if Config.FrameworkPlayerByIdentifier(identifier) then
         Vehicles.load(identifier)
         notifyOwner(identifier, "raven_garage:changed")
     end
