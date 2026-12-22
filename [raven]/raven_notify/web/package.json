@@ -9,6 +9,7 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@fontsource/bai-jamjuree": "^5.3.1",
     "@fontsource/noto-sans-thai": "^5.3.1"
   },
   "devDependencies": {

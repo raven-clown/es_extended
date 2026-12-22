@@ -1,3 +1,4 @@
+import "@fontsource/bai-jamjuree/600.css";
 import "@fontsource/noto-sans-thai/400.css";
 import "@fontsource/noto-sans-thai/600.css";
 import "./styles/motion.css";

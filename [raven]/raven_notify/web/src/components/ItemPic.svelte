@@ -13,7 +13,7 @@
   let failed = $state(0);
 </script>
 
-<span class="pic" class:letter={!list[failed]}>
+<span class="pic">
   {#if list[failed]}
     <img src={list[failed]} alt="" onerror={() => (failed += 1)} />
   {:else}

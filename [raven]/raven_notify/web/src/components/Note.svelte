@@ -28,38 +28,40 @@
   <div class="t-row-clip">
     <div class="slot">
       <div class="card t-toast" class:is-open={state === "open"} class:item={note.item}>
-        {#if note.item}
-          <ItemPic item={note.item} images={setup.items} />
-          <div class="name">{note.item.label}</div>
-          <div class="amount"><SubtleNumber value={note.item.count} format={signed} /></div>
-        {:else}
-          <div class="badge">
-            {#if note.icon?.includes("/") && badIcon !== note.icon}
-              <img src={note.icon} alt="" onerror={() => (badIcon = note.icon)} />
-            {:else}
-              <Icon name={note.icon} />
+        <div class="pane">
+          {#if note.item}
+            <ItemPic item={note.item} images={setup.items} />
+            <div class="name">{note.item.label}</div>
+            <div class="chip"><SubtleNumber value={note.item.count} format={signed} /></div>
+          {:else}
+            <div class="tile">
+              {#if note.icon?.includes("/") && badIcon !== note.icon}
+                <img src={note.icon} alt="" onerror={() => (badIcon = note.icon)} />
+              {:else}
+                <Icon name={note.icon} />
+              {/if}
+            </div>
+            <div class="body">
+              {#if note.title}<div class="title"><Text text={note.title} /></div>{/if}
+              {#if note.text}<div class="text"><Text text={note.text} /></div>{/if}
+              {#if note.items}
+                <div class="list">
+                  {#each note.items as item}
+                    <div class="entry" style="--kind:var({item.count > 0 ? '--ok' : '--red'})">
+                      <ItemPic {item} images={setup.items} />
+                      <span class="name">{item.label}</span>
+                      <span class="chip">{signed(item.count)}</span>
+                    </div>
+                  {/each}
+                </div>
+              {/if}
+            </div>
+            {#if entry.count > 1}<div class="chip"><SubtleNumber value={entry.count} format={(n) => `x${n}`} /></div>{/if}
+            {#if note.duration && setup.timeLine !== false}
+              {#key entry.run}<div class="time"><div class="line" style="animation-duration:{note.duration}ms"></div></div>{/key}
             {/if}
-          </div>
-          <div class="body">
-            {#if note.title}<div class="title"><Text text={note.title} /></div>{/if}
-            {#if note.text}<div class="text"><Text text={note.text} /></div>{/if}
-            {#if note.items}
-              <div class="list">
-                {#each note.items as item}
-                  <div class="entry" style="--kind:var({item.count > 0 ? '--ok' : '--red'})">
-                    <ItemPic {item} images={setup.items} />
-                    <span class="name">{item.label}</span>
-                    <span class="amount">{signed(item.count)}</span>
-                  </div>
-                {/each}
-              </div>
-            {/if}
-          </div>
-          {#if entry.count > 1}<div class="times"><SubtleNumber value={entry.count} format={(n) => `x${n}`} /></div>{/if}
-          {#if note.duration && setup.timeLine !== false}
-            {#key entry.run}<div class="line" style="animation-duration:{note.duration}ms"></div>{/key}
           {/if}
-        {/if}
+        </div>
       </div>
     </div>
   </div>
