@@ -1,0 +1,9 @@
+import "@fontsource/noto-sans-thai/400.css";
+import "@fontsource/noto-sans-thai/600.css";
+import "./styles/motion.css";
+import "./styles/raven.css";
+import "./styles/notify.css";
+import { mount } from "svelte";
+import App from "./App.svelte";
+
+export default mount(App, { target: document.getElementById("app") });

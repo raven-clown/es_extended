@@ -30,12 +30,14 @@ Config.Compat = {
     ClientOnAddItem = false,
 
     --@ Where ESX.ShowNotification, xPlayer.showNotification and the client export Notify(notifyType, length, message, title, position) go
-    --@   resource  a started resource whose export takes the same arguments, nil = automatic: esx_notify when it runs, else the game's own feed
+    --@   resource  a started resource whose export takes the same arguments, nil = automatic: raven_notify when it runs, then esx_notify, else the game's own feed
     --@   export    export name on that resource. Default | 'Notify' @string
     --@   alias     answer exports.esx_notify:Notify while esx_notify is not installed, so old scripts calling it still show something. Default | true @boolean
+    --@   items     items the player gets and loses go to raven_notify while it runs. false keeps them as plain text. Default | true @boolean
     Notify = {
         resource = nil,
         export = 'Notify',
         alias = true,
+        items = true,
     },
 }

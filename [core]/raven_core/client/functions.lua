@@ -488,8 +488,14 @@ ESX.UI.Menu.IsOpen = ESX.UI.Menu.GetOpened
 ---@param add boolean Whether the item is being added or removed
 ---@param item string The item to show
 ---@param count number How many of the item to show
+---@param name? string The item name, for its picture
 ---@return nil
-function ESX.UI.ShowInventoryItemNotification(add, item, count)
+function ESX.UI.ShowInventoryItemNotification(add, item, count, name)
+    local amount = math.abs(tonumber(count) or 1)
+    if Core.NotifyItem(name, item, add and amount or -amount) then
+        return
+    end
+
     SendNUIMessage({
         action = "inventoryNotification",
         add = add,

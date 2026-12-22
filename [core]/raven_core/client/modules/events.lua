@@ -318,7 +318,7 @@ ESX.SecureNetEvent("esx:inventorySync", function(changes)
         if count ~= previous then
             if notified < (Config.InventoryNotifyLimit or 8) then
                 notified = notified + 1
-                ESX.UI.ShowInventoryItemNotification(count > previous, label or name, math.abs(count - previous))
+                ESX.UI.ShowInventoryItemNotification(count > previous, label or name, math.abs(count - previous), name)
             end
 
             itemChanged(name, count, previous, syncFiresItemEvents)
@@ -379,7 +379,7 @@ end)
 
 ESX.SecureNetEvent("esx:addInventoryItem", function(item, count, showNotification, label, weight)
     if showNotification then
-        return ESX.UI.ShowInventoryItemNotification(true, item, count)
+        return ESX.UI.ShowInventoryItemNotification(true, item, count, item)
     end
 
     local inventory = ESX.PlayerData.inventory
@@ -392,7 +392,7 @@ ESX.SecureNetEvent("esx:addInventoryItem", function(item, count, showNotificatio
         local entry = inventory[i]
         if entry.name == item then
             local previous = entry.count
-            ESX.UI.ShowInventoryItemNotification(true, entry.label, count - previous)
+            ESX.UI.ShowInventoryItemNotification(true, entry.label, count - previous, item)
             entry.count = count
             return itemChanged(item, count, previous, false)
         end
@@ -400,13 +400,13 @@ ESX.SecureNetEvent("esx:addInventoryItem", function(item, count, showNotificatio
 
     local def = getItemDef(item)
     inventory[#inventory + 1] = { name = item, count = count, label = label or (def and def[1]) or item, weight = weight or (def and def[2]) or 0, limit = def and def[3] or nil }
-    ESX.UI.ShowInventoryItemNotification(true, label or item, count)
+    ESX.UI.ShowInventoryItemNotification(true, label or item, count, item)
     itemChanged(item, count, 0, false)
 end)
 
 ESX.SecureNetEvent("esx:removeInventoryItem", function(item, count, showNotification)
     if showNotification then
-        return ESX.UI.ShowInventoryItemNotification(false, item, count)
+        return ESX.UI.ShowInventoryItemNotification(false, item, count, item)
     end
 
     local inventory = ESX.PlayerData.inventory
@@ -418,7 +418,7 @@ ESX.SecureNetEvent("esx:removeInventoryItem", function(item, count, showNotifica
     for i = 1, #inventory do
         local entry = inventory[i]
         if entry.name == item then
-            ESX.UI.ShowInventoryItemNotification(false, entry.label, entry.count - count)
+            ESX.UI.ShowInventoryItemNotification(false, entry.label, entry.count - count, item)
 
             if count > 0 then
                 entry.count = count

@@ -2,6 +2,13 @@
 
 All notable changes to this core. Versions follow [semantic versioning](https://semver.org).
 
+## [3.6.0] - 2026-12-22
+
+### Added
+- Notifications go to `raven_notify` while it runs, before `esx_notify`. `Config.Compat.Notify.resource` still comes first
+- Items the player gets and loses go to `raven_notify` too, with the item name for its picture (`Config.Compat.Notify.items`). Without it the core draws them as before
+- `ESX.UI.ShowInventoryItemNotification` takes the item name as a fourth argument
+
 ## [3.5.1] - 2026-12-20
 
 ### Fixed

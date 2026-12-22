@@ -16,6 +16,10 @@ function Core.Notify(notifyType, length, message, title, position)
         return resource[exportName](resource, notifyType, length, message, title, position)
     end
 
+    if GetResourceState("raven_notify") == "started" then
+        return exports.raven_notify:Notify(notifyType, length, message, title, position)
+    end
+
     if GetResourceState("esx_notify") == "started" then
         return exports.esx_notify:Notify(notifyType, length, message, title, position)
     end
@@ -32,6 +36,18 @@ function Core.Notify(notifyType, length, message, title, position)
 end
 
 exports("Notify", Core.Notify)
+
+--@ An item the player got (count above 0) or lost (below 0). False when raven_notify does not show it
+---@param name? string
+---@param label string
+---@param count number
+---@return boolean
+function Core.NotifyItem(name, label, count)
+    if settings.items == false or GetResourceState("raven_notify") ~= "started" then
+        return false
+    end
+    return exports.raven_notify:item(name, label, count) ~= false
+end
 
 if settings.alias ~= false and GetResourceState("esx_notify") == "missing" then
     AddEventHandler("__cfx_export_esx_notify_Notify", function(setCallback)

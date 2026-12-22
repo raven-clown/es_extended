@@ -240,6 +240,10 @@ ensure esx_menu_list
 ## Start it before all of them.
 ensure raven_lib
 
+## Notifications for the core and every script that uses its notifications (replaces esx_notify). Optional,
+## without it messages show in the game's own feed. Item pictures come from raven_item_images, see below.
+ensure raven_notify
+
 ## Inventory UI, hotbar and player search from this repository. Optional, leave it out if you use
 ## another inventory. Needs Config.CustomInventory = false in the core (the default).
 ensure raven_inventory

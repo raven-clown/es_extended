@@ -20,5 +20,9 @@ function Config.Notify(text, kind, code)
         TriggerEvent("esx:showNotification", text, kind)
         return
     end
+    if GetResourceState("raven_notify") == "started" then
+        exports.raven_notify:push({ text = text, kind = kind })
+        return
+    end
     feed(text)
 end

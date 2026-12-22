@@ -75,6 +75,22 @@ test("the_core_itself_as_resource_is_ignored", function()
     eq(#feed, 3)
 end)
 
+test("raven_notify_comes_before_esx_notify", function()
+    boot(nil, { raven_notify = "started", esx_notify = "started" })
+    Core.Notify("error", 3000, "no", nil, nil)
+    eq(calls, { { "raven_notify", "Notify", "error", 3000, "no" } })
+end)
+
+test("items_go_to_raven_notify_only_while_it_runs", function()
+    boot(nil, { raven_notify = "started" })
+    eq(Core.NotifyItem("bread", "Bread", -2), true)
+    eq(calls, { { "raven_notify", "item", "bread", "Bread", -2 } })
+    states.raven_notify = "stopped"
+    eq(Core.NotifyItem("bread", "Bread", 1), false)
+    boot({ items = false }, { raven_notify = "started" })
+    eq({ Core.NotifyItem("bread", "Bread", 1), #calls }, { false, 0 })
+end)
+
 test("the_notify_export_takes_esx_notify_arguments", function()
     boot()
     exported.Notify("info", 1000, "via export")
