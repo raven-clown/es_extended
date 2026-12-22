@@ -34,6 +34,9 @@ local function log(ctx, name)
 end
 
 local function finish(src, token)
+    if waiting[src] == token then
+        waiting[src] = nil
+    end
     local s, why = Session.close(sessions, src, token, GetGameTimer(), GRACE, LATE)
     if not s then
         return refuse(src, token, why == "none" and "failed" or why)
@@ -92,6 +95,8 @@ RegisterNetEvent("raven_useitems:begin", function(name, token, target)
     if reason then
         return refuse(src, token, reason)
     end
+    --@ The player counts from the key press, so the time the hook takes is part of the use
+    local at = GetGameTimer()
     waiting[src] = token
     local may, refusal = RavenHooks.allow("WillUse", src, name, def, ctx.target or ctx.revive)
     --@ The hook may have waited: cancelled, replaced by another use, or the player left
@@ -102,7 +107,7 @@ RegisterNetEvent("raven_useitems:begin", function(name, token, target)
     if not may then
         return refuse(src, token, refusal or "failed")
     end
-    local s, why = Session.open(sessions, src, name, def, token, GetGameTimer(), { target = ctx.target or ctx.revive, from = ctx.coords }, LATE)
+    local s, why = Session.open(sessions, src, name, def, token, at, { target = ctx.target or ctx.revive, from = ctx.coords }, LATE)
     if not s then
         return refuse(src, token, why)
     end

@@ -192,7 +192,7 @@ local opening = {}
 
 --@ One at a time for each player, a second press while the first still waits does nothing
 local function open(playerId, key, locIndex, opts)
-    if opening[playerId] then
+    if not playerId or opening[playerId] then
         return false
     end
     opening[playerId] = true

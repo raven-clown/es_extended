@@ -226,3 +226,26 @@ test("a_spot_is_used_before_a_hook_that_waits_can_hold_it_open", function()
     Config.Hooks.GatherItems = nil
     eq(type(ask("start", "mine", 1)), "table", "a gather that gave nothing leaves the spot free")
 end)
+
+test("a_vip_rule_that_waits_does_not_pay_a_spot_twice", function()
+    load(function()
+        Config.Jobs[1].needs = { "gloves" }
+        Config.Jobs[1].respawn = 60000
+    end)
+    ask("enter", "mine")
+    stand(1)
+    local started, inner = ask("start", "mine", 1), nil
+    local vip = Config.Hooks.HasVip
+    Config.Hooks.HasVip = function(...)
+        if inner == nil then
+            inner = false
+            local again = ask("start", "mine", 1)
+            world.time = world.time + 600
+            inner = ask("finish", again.token)
+        end
+        return vip(...)
+    end
+    world.time = world.time + 600
+    eq(said(ask("finish", started.token)), "err_growing")
+    eq({ inner.gathered, world.players[1].inv.work_stone }, { 2, 2 })
+end)

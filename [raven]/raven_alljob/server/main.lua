@@ -483,7 +483,10 @@ Config.FrameworkAnswer("raven_alljob:finish", function(src, cb, token)
         list[#list + 1] = extra[i]
     end
 
-    --@ The spot is used before anything that can wait
+    --@ The spot is used before anything else that can wait. HasVip may have waited already
+    if not Logic.ready(s.cool[p.job], p.point, GetGameTimer()) then
+        return cb(refusal("growing"))
+    end
     local cool = s.cool[p.job]
     local was = cool[p.point]
     local readyAt = Logic.use(cool, p.point, now, job.respawn or Config.Respawn)
