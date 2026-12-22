@@ -5,6 +5,9 @@ local function setup(before)
     Config = {}
     load_module("raven_expire/config/config.general.lua")
     load_module("raven_expire/config/config.locale.lua")
+    load_module("raven_expire/config/config.events.lua")
+    load_module("raven_lib/shared/domain/notice.lua")
+    load_module("raven_lib/shared/domain/hooks.lua")
     Config.Items = { card_vip = { mode = "pass", vault = true }, card_x2 = { mode = "pass" } }
     Config.Weapons = { WEAPON_BOTTLE_LV1 = {}, WEAPON_POOLCUE_LV1 = {} }
     Config.Hooks = Config.Hooks or {}
@@ -64,6 +67,7 @@ local function setup(before)
         return out
     end
 
+    load_module("raven_expire/config/functions/config.framework.server.lua")
     w.quiet(load_module, "raven_expire/server/main.lua")
     return w
 end
@@ -114,8 +118,13 @@ local function giving(opts)
     w.esx.GetPlayerFromId = function(id) return id == 1 and xp or nil end
     ExpireDB.load = function() return { item = {}, weapon = {} } end
     ExpireDB.sync = function(_, kind, name, _, after) synced[#synced + 1] = { kind, name, #after } end
-    TriggerClientEvent = function(name) seen[#seen + 1] = { name } end
-    Config.Hooks.Notify = function() end
+    TriggerClientEvent = function(name, _, ...)
+        if name == "raven_expire:notify" then
+            w.said = { RavenNotice.new(Config.Locale).read(...) }
+        else
+            seen[#seen + 1] = { name }
+        end
+    end
     w.quiet(w.fire, "esx:playerLoaded", 1, xp)
     for i = #seen, 1, -1 do
         seen[i] = nil
@@ -132,9 +141,10 @@ test("a_gift_the_core_refuses_is_not_recorded", function()
 end)
 
 test("a_forced_gift_skips_the_carry_check_and_flushes_before_the_expiry_list", function()
-    local _, seen, synced, inv = giving({ limit = true, carry = false })
+    local w, seen, synced, inv = giving({ limit = true, carry = false })
     eq(Expire.giveItem(1, "card_x2", 1, "1d", true), true)
     eq(inv.card_x2, 1)
     eq(synced, { { "item", "card_x2", 1 } })
     eq(seen, { { "add", "card_x2", 1, true }, { "flush" }, { "raven_inventory:expiry" } })
+    eq({ w.said[1]:sub(1, 26), w.said[2] }, { "Received card_x2, expires ", "success" })
 end)

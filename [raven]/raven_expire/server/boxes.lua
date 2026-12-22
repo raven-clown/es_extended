@@ -1,10 +1,8 @@
-local ESX = exports.raven_core:getSharedObject()
-local L = Config.Locale
 local Ledger = ExpireLedger
 
 local lastUse = {}
 
-local function carryCheck(playerId, xPlayer, rewards)
+local function carryCheck(playerId, player, rewards)
     local p = Expire.player(playerId)
     local need = {}
     for _, r in ipairs(rewards) do
@@ -34,33 +32,33 @@ local function carryCheck(playerId, xPlayer, rewards)
         end
     end
     for name, count in pairs(need) do
-        if count > 0 and not xPlayer.canCarryItem(name, count) then
+        if count > 0 and not player.canCarry(name, count) then
             return false
         end
     end
     return true
 end
 
-local function give(playerId, xPlayer, r)
+local function give(playerId, player, r)
     if r.type == "item" then
         local count = math.max(1, math.floor(tonumber(r.count) or 1))
         if r.time ~= nil then
             return Expire.giveItem(playerId, r.name, count, r.time)
         end
-        if not xPlayer.canCarryItem(r.name, count) then
+        if not player.canCarry(r.name, count) then
             return false
         end
-        return xPlayer.addInventoryItem(r.name, count) == true
+        return player.addItem(r.name, count) == true
     end
     if r.type == "weapon" then
         local ammo = math.max(0, math.floor(tonumber(r.ammo) or 0))
         if r.time ~= nil then
             return Expire.giveWeapon(playerId, r.name, ammo, r.time)
         end
-        if xPlayer.hasWeapon(string.upper(r.name)) then
+        if player.hasWeapon(string.upper(r.name)) then
             return false
         end
-        xPlayer.addWeapon(string.upper(r.name), ammo)
+        player.addWeapon(string.upper(r.name), ammo)
         return true
     end
     return Expire.giveVehicle(playerId, r.name, r.vtype, r.time, r.garage) ~= nil
@@ -74,26 +72,33 @@ local function open(playerId, box)
     lastUse[playerId] = t
 
     local rewards = Config.Boxes[box]
-    local xPlayer = ESX.GetPlayerFromId(playerId)
-    if not xPlayer then
+    local player = Config.FrameworkPlayer(playerId)
+    if not player then
         return
     end
     if type(rewards) ~= "table" or #rewards == 0 then
-        return Expire.notify(playerId, L.box_unknown, "error")
+        return Expire.notify(playerId, "box_unknown", "error")
     end
-    local owned = xPlayer.getInventoryItem(box)
-    if not owned or owned.count < 1 then
+    if player.count(box) < 1 then
         return
     end
-    if not carryCheck(playerId, xPlayer, rewards) then
-        return Expire.notify(playerId, L.box_failed, "error")
+    local may, why = RavenHooks.allow("WillOpenBox", playerId, box, rewards)
+    if not may then
+        return why and Expire.notify(playerId, why, "error")
+    end
+    --@ The hook may have waited, and the box may be gone
+    if player.count(box) < 1 then
+        return
+    end
+    if not carryCheck(playerId, player, rewards) then
+        return Expire.notify(playerId, "box_failed", "error")
     end
 
-    xPlayer.removeInventoryItem(box, 1)
+    player.removeItem(box, 1)
 
     local given, failed = 0, {}
     for _, r in ipairs(rewards) do
-        local ok, result = pcall(give, playerId, xPlayer, r)
+        local ok, result = pcall(give, playerId, player, r)
         if ok and result then
             given = given + 1
         else
@@ -102,20 +107,20 @@ local function open(playerId, box)
     end
 
     if given == 0 then
-        xPlayer.addInventoryItem(box, 1, "Refund: box failed", true)
-        Expire.notify(playerId, L.box_failed, "error")
+        player.addItem(box, 1, "Refund: box failed", true)
+        Expire.notify(playerId, "box_failed", "error")
     elseif #failed > 0 then
-        Expire.notify(playerId, L.box_partly, "error")
+        Expire.notify(playerId, "box_partly", "error")
     end
 
-    pcall(Config.Hooks.OnBoxOpened, playerId, box, rewards)
+    RavenHooks.run("OnBoxOpened", playerId, box, rewards)
     Expire.log("Box", ("%s [%d] opened %s, %d/%d given%s"):format(
-        xPlayer.getName(), playerId, box, given, #rewards,
+        player.name(), playerId, box, given, #rewards,
         #failed > 0 and (", failed: " .. table.concat(failed, ", ")) or ""))
 end
 
 for box in pairs(Config.Boxes) do
-    ESX.RegisterUsableItem(box, function(playerId)
+    Config.FrameworkUsable(box, function(playerId)
         open(playerId, box)
     end)
 end

@@ -1,5 +1,6 @@
 Config.Locale = {
     received_item = "Received %s, expires %s",
+    received_items = "Received %sx %s, expires %s",
     extended_item = "%s extended, now expires %s",
     received_weapon = "Received %s, expires %s",
     received_vehicle = "Received %s, parked at the garage, expires %s",

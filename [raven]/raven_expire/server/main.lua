@@ -1,5 +1,3 @@
-local ESX = exports.raven_core:getSharedObject()
-local L = Config.Locale
 local Ledger = ExpireLedger
 
 Expire = {}
@@ -20,39 +18,24 @@ local function now()
     return os.time()
 end
 
-function Expire.notify(playerId, text, kind)
-    pcall(Config.Hooks.Notify, playerId, text, kind)
-end
-
-function Expire.log(title, message)
-    pcall(ESX.DiscordLog, Config.LogName, title, "default", message)
-end
+Expire.notify, Expire.log = Config.FrameworkNotify, Config.FrameworkLog
 
 local function started(resource)
     return GetResourceState(resource) == "started"
 end
 
-local function applyRules()
-    pcall(function()
-        exports.raven_core:clearItemRules()
-    end)
-    for name, cfg in pairs(items) do
-        exports.raven_core:setItemRules("item", name, { give = false, drop = false, store = cfg.vault and "personal" or "none" })
-    end
-    for name in pairs(weapons) do
-        exports.raven_core:setItemRules("weapon", name, { give = false, drop = false, store = "none" })
-    end
-end
-
 local function checkNames()
-    local known = ESX.GetItems and ESX.GetItems() or ESX.Items or {}
+    local known = Config.FrameworkItems()
+    if not known then
+        return
+    end
     for name in pairs(items) do
         if not known[name] then
             print(("^3[raven_expire] item %s is not in the items table^7"):format(name))
         end
     end
     for name in pairs(weapons) do
-        if not ESX.GetWeapon(name) then
+        if not Config.FrameworkWeaponExists(name) then
             print(("^3[raven_expire] weapon %s is not in Config.Weapons of raven_core^7"):format(name))
         end
     end
@@ -100,43 +83,38 @@ local function vaultCounts(identifier, name)
     return out, total
 end
 
-local function invCount(xPlayer, name)
-    local item = xPlayer.getInventoryItem(name)
-    return item and item.count or 0
-end
-
-local function have(xPlayer, kind, name)
+local function have(player, kind, name)
     if kind == "weapon" then
-        return xPlayer.hasWeapon(name) and 1 or 0
+        return player.hasWeapon(name) and 1 or 0
     end
     local inVault = 0
     if items[name].vault then
-        local _, counted = vaultCounts(xPlayer.identifier, name)
+        local _, counted = vaultCounts(player.identifier, name)
         if counted == nil then
             unknownCount(name)
             return nil
         end
         inVault = counted
     end
-    return invCount(xPlayer, name) + inVault
+    return player.count(name) + inVault
 end
 
-local function takeAway(xPlayer, kind, name, count)
+local function takeAway(player, kind, name, count)
     if kind == "weapon" then
-        if xPlayer.hasWeapon(name) then
-            xPlayer.removeWeapon(name)
+        if player.hasWeapon(name) then
+            player.removeWeapon(name)
         end
         return
     end
-    local fromInv = math.min(count, invCount(xPlayer, name))
+    local fromInv = math.min(count, player.count(name))
     if fromInv > 0 then
-        xPlayer.removeInventoryItem(name, fromInv)
+        player.removeItem(name, fromInv)
     end
     local left = count - fromInv
     if left <= 0 or not items[name].vault then
         return
     end
-    local stores = vaultCounts(xPlayer.identifier, name)
+    local stores = vaultCounts(player.identifier, name)
     for _, s in ipairs(stores) do
         local n = math.min(left, s.count)
         pcall(exports.raven_vault.removeItem, exports.raven_vault, s.id, "items", name, n)
@@ -175,7 +153,7 @@ function Expire.payload(p)
 end
 
 local function send(playerId, p)
-    TriggerClientEvent("raven_inventory:expiry", playerId, Expire.payload(p))
+    TriggerClientEvent(Config.EventRoute.expiry, playerId, Expire.payload(p))
 end
 
 local function store(p, kind, name, before, after)
@@ -183,38 +161,30 @@ local function store(p, kind, name, before, after)
     p[kind][name] = #after > 0 and after or nil
 end
 
-local function labelOf(kind, name)
-    if kind == "weapon" then
-        return ESX.GetWeaponLabel and ESX.GetWeaponLabel(name) or name
-    end
-    return ESX.GetItemLabel and ESX.GetItemLabel(name) or name
-end
-
 local function live(playerId, p)
     return not p.dead and players[playerId] == p
 end
 
-local function process(playerId, p, xPlayer, kind, name, t)
+local function process(playerId, p, player, kind, name, t)
     local before = p[kind][name]
     if not before or not Ledger.tracked(items, weapons, kind, name) then
         return false
     end
-    local held = have(xPlayer, kind, name)
+    local held = have(player, kind, name)
     if held == nil or not live(playerId, p) then
         return false
     end
     local list = Ledger.trim(before, held)
     local due, keep = Ledger.due(list, t)
     if due > 0 then
-        takeAway(xPlayer, kind, name, due)
-        local label = labelOf(kind, name)
+        takeAway(player, kind, name, due)
         if kind == "weapon" then
-            Expire.notify(playerId, L.expired_weapon:format(label), "error")
+            Expire.notify(playerId, "expired_weapon", "error", name)
         else
-            Expire.notify(playerId, L.expired_item:format(due, label), "error")
+            Expire.notify(playerId, "expired_item", "error", due, name)
         end
-        pcall(Config.Hooks.OnExpired, p.identifier, kind, name, due)
-        Expire.log("Expired", ("%s [%d] lost %s x%d (expired)"):format(xPlayer.getName(), playerId, name, due))
+        RavenHooks.run("OnExpired", p.identifier, kind, name, due)
+        Expire.log("Expired", ("%s [%d] lost %s x%d (expired)"):format(player.name(), playerId, name, due))
     end
     local changed = #keep ~= #before
     if not changed then
@@ -255,14 +225,14 @@ function Expire.sweep(playerId, force)
         return unlock(p)
     end
 
-    local xPlayer = ESX.GetPlayerFromId(playerId, SWEEP_FIELDS)
-    if not xPlayer or not live(playerId, p) then
+    local player = Config.FrameworkPlayer(playerId, SWEEP_FIELDS)
+    if not player or not live(playerId, p) then
         return unlock(p)
     end
     local ok, err = pcall(function()
         for i = 1, n do
             p.dirty[names[i]] = nil
-            if process(playerId, p, xPlayer, kinds[i], names[i], t) then
+            if process(playerId, p, player, kinds[i], names[i], t) then
                 changed = true
             end
         end
@@ -276,12 +246,12 @@ function Expire.sweep(playerId, force)
     end
 end
 
-local function attach(playerId, xPlayer)
-    if not xPlayer then
+local function attach(playerId, player)
+    if not player then
         return
     end
-    local data = ExpireDB.load(xPlayer.identifier)
-    players[playerId] = { identifier = xPlayer.identifier, item = data.item, weapon = data.weapon, dirty = {} }
+    local data = ExpireDB.load(player.identifier)
+    players[playerId] = { identifier = player.identifier, item = data.item, weapon = data.weapon, dirty = {} }
     Expire.sweep(playerId, true)
 end
 
@@ -291,14 +261,14 @@ end
 
 local function target(playerId)
     playerId = tonumber(playerId)
-    local xPlayer = playerId and ESX.GetPlayerFromId(playerId)
-    if not xPlayer then
+    local player = playerId and Config.FrameworkPlayer(playerId)
+    if not player then
         return nil
     end
     if not players[playerId] then
-        attach(playerId, xPlayer)
+        attach(playerId, player)
     end
-    return players[playerId], xPlayer, playerId
+    return players[playerId], player, playerId
 end
 
 function Expire.giveItem(playerId, name, count, time, force)
@@ -309,39 +279,35 @@ function Expire.giveItem(playerId, name, count, time, force)
     if not cfg or not seconds or count < 1 then
         return false
     end
-    local p, xPlayer
-    p, xPlayer, playerId = target(playerId)
+    local p, player
+    p, player, playerId = target(playerId)
     if not p or not lock(p) then
         return false
     end
     local ok, result = pcall(function()
         local before = p.item[name] or {}
-        local held = have(xPlayer, "item", name)
+        local held = have(player, "item", name)
         if held == nil or not live(playerId, p) then
             return false
         end
         local base = Ledger.trim(before, held)
         local after, added = Ledger.grant(base, cfg.mode, count, seconds, now())
         if added > 0 then
-            if not force and not xPlayer.canCarryItem(name, added) then
+            if not force and not player.canCarry(name, added) then
                 return false
             end
-            if not xPlayer.addInventoryItem(name, added, nil, force) then
+            if not player.addItem(name, added, nil, force) then
                 return false
             end
-            if xPlayer.flushInventory then
-                xPlayer.flushInventory()
-            end
+            player.flush()
         end
         store(p, "item", name, before, after)
-        local label = labelOf("item", name)
         if cfg.mode == "pass" then
-            local key = added == 0 and L.extended_item or L.received_item
-            Expire.notify(playerId, key:format(label, ExpireTime.date(after[1].expires)), "success")
+            Expire.notify(playerId, added == 0 and "extended_item" or "received_item", "success", name, ExpireTime.date(after[1].expires))
         else
-            Expire.notify(playerId, L.received_item:format(added .. "x " .. label, ExpireTime.date(now() + seconds)), "success")
+            Expire.notify(playerId, "received_items", "success", added, name, ExpireTime.date(now() + seconds))
         end
-        Expire.log("Granted", ("%s [%d] got %s x%d for %ds"):format(xPlayer.getName(), playerId, name, cfg.mode == "pass" and 1 or count, seconds))
+        Expire.log("Granted", ("%s [%d] got %s x%d for %ds"):format(player.name(), playerId, name, cfg.mode == "pass" and 1 or count, seconds))
         return true
     end)
     unlock(p)
@@ -361,8 +327,8 @@ function Expire.giveWeapon(playerId, name, ammo, time)
     if not name or not weapons[name] or not seconds then
         return false
     end
-    local p, xPlayer
-    p, xPlayer, playerId = target(playerId)
+    local p, player
+    p, player, playerId = target(playerId)
     if not p or not lock(p) then
         return false
     end
@@ -371,14 +337,14 @@ function Expire.giveWeapon(playerId, name, ammo, time)
             return false
         end
         local before = p.weapon[name] or {}
-        local held = xPlayer.hasWeapon(name)
+        local held = player.hasWeapon(name)
         local after = Ledger.grant(Ledger.trim(before, held and 1 or 0), "pass", 1, seconds, now())
         if not held then
-            xPlayer.addWeapon(name, math.max(0, math.floor(tonumber(ammo) or 0)))
+            player.addWeapon(name, math.max(0, math.floor(tonumber(ammo) or 0)))
         end
         store(p, "weapon", name, before, after)
-        Expire.notify(playerId, L.received_weapon:format(labelOf("weapon", name), ExpireTime.date(after[1].expires)), "success")
-        Expire.log("Granted", ("%s [%d] got %s for %ds"):format(xPlayer.getName(), playerId, name, seconds))
+        Expire.notify(playerId, "received_weapon", "success", name, ExpireTime.date(after[1].expires))
+        Expire.log("Granted", ("%s [%d] got %s for %ds"):format(player.name(), playerId, name, seconds))
         return true
     end)
     unlock(p)
@@ -391,8 +357,8 @@ function Expire.giveWeapon(playerId, name, ammo, time)
 end
 
 function Expire.giveVehicle(playerId, model, vtype, time, garage)
-    local xPlayer = ESX.GetPlayerFromId(tonumber(playerId) or -1)
-    if not xPlayer or not started("raven_garage") or type(model) ~= "string" then
+    local player = Config.FrameworkPlayer(tonumber(playerId) or -1)
+    if not player or not started("raven_garage") or type(model) ~= "string" then
         return nil
     end
     local seconds = time ~= nil and ExpireTime.seconds(time) or nil
@@ -401,13 +367,13 @@ function Expire.giveVehicle(playerId, model, vtype, time, garage)
     end
     local plate = exports.raven_garage:newPlate()
     local expires = seconds and (now() + seconds) or nil
-    if not plate or not exports.raven_garage:addVehicle(xPlayer.identifier, plate, { model = model }, vtype or "car", garage or Config.DefaultGarage, { expires = expires }) then
+    if not plate or not exports.raven_garage:addVehicle(player.identifier, plate, { model = model }, vtype or "car", garage or Config.DefaultGarage, { expires = expires }) then
         return nil
     end
     if expires then
-        Expire.notify(xPlayer.source, L.received_vehicle:format(model, ExpireTime.date(expires)), "success")
+        Expire.notify(player.source, "received_vehicle", "success", model, ExpireTime.date(expires))
     end
-    Expire.log("Vehicle", ("%s [%d] got %s %s%s"):format(xPlayer.getName(), xPlayer.source, model, plate, expires and (" until " .. ExpireTime.date(expires)) or ""))
+    Expire.log("Vehicle", ("%s [%d] got %s %s%s"):format(player.name(), player.source, model, plate, expires and (" until " .. ExpireTime.date(expires)) or ""))
     return plate
 end
 
@@ -433,7 +399,7 @@ function Expire.remove(identifier, kind, name)
             return true
         end
     end
-    MySQL.update.await("UPDATE `raven_expire` SET `expires_at` = 0 WHERE `identifier` = ? AND `kind` = ? AND `name` = ?", { identifier, kind, name })
+    Config.DatabaseExpireNow(identifier, kind, name)
     return true
 end
 
@@ -466,17 +432,17 @@ local function soon(playerId, name)
     end)
 end
 
-AddEventHandler("esx:onRemoveInventoryItem", function(playerId, name)
+AddEventHandler(Config.EventRoute.itemRemoved, function(playerId, name)
     if items[name] then
         soon(playerId, name)
     end
 end)
 
-AddEventHandler("esx:playerLoaded", function(playerId, xPlayer)
-    attach(playerId, xPlayer)
+AddEventHandler(Config.EventRoute.playerLoaded, function(playerId)
+    attach(playerId, Config.FrameworkPlayer(playerId, { "identifier" }))
 end)
 
-AddEventHandler("esx:playerDropped", function(playerId)
+AddEventHandler(Config.EventRoute.playerDropped, function(playerId)
     if players[playerId] then
         players[playerId].dead = true
     end
@@ -500,23 +466,17 @@ AddEventHandler("playerDropped", function()
     asked[source] = nil
 end)
 
-applyRules()
+Config.FrameworkItemRules(items, weapons)
 
-AddEventHandler("esx:ready", checkNames)
-
-local coreOk, coreReady = pcall(function()
-    return exports.raven_core:isReady()
-end)
-if coreOk and coreReady then
-    checkNames()
-end
+AddEventHandler(Config.EventRoute.ready, checkNames)
+checkNames()
 
 CreateThread(function()
     while not ExpireDB.ready() do
         Wait(100)
     end
-    for _, playerId in ipairs(ESX.GetExtendedPlayers(nil, nil, true)) do
-        attach(playerId, ESX.GetPlayerFromId(playerId, "identifier"))
+    for _, playerId in ipairs(Config.FrameworkPlayers()) do
+        attach(playerId, Config.FrameworkPlayer(playerId, { "identifier" }))
     end
     while true do
         local list = {}
@@ -565,8 +525,8 @@ exports("setChangeOwnerVehicle", function(plate, from, to)
     if info and (info.expires or info.renter) then
         return false
     end
-    local xTarget = ESX.GetPlayerFromId(tonumber(to) or -1)
-    local xFrom = tonumber(from) and ESX.GetPlayerFromId(tonumber(from))
+    local xTarget = Config.FrameworkPlayer(tonumber(to) or -1)
+    local xFrom = tonumber(from) and Config.FrameworkPlayer(tonumber(from))
     local fromId = xFrom and xFrom.identifier or (type(from) == "string" and from or nil)
     if not xTarget or not fromId then
         return false
