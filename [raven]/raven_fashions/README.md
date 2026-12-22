@@ -24,6 +24,7 @@ Props worn on the body (rings, wings, bags, badges) for raven_core. It replaces 
 ## Requirements
 
 - raven_core 3.0.0 or newer, for item use, metadata, the anti-cheat flag and the `esx:ready` event
+- [raven_lib](../../[core]/raven_lib/README.md) 1.1.0 or newer
 - raven_logs (optional) to keep the flags
 
 ## Install
@@ -34,6 +35,7 @@ Props worn on the body (rings, wings, bags, badges) for raven_core. It replaces 
 
    ```
    ensure raven_core
+   ensure raven_lib
    ensure raven_fashions
    ```
 
@@ -43,10 +45,13 @@ The resource `provide`s `r5x_fashions`, so the old client export `exports.r5x_fa
 
 | File | What it sets |
 | --- | --- |
-| `config.general.lua` | Item cap, distances, scan interval, model load timeout, use cooldown, state bag and metadata keys, commands |
+| `config.general.lua` | Item cap, distances, scan interval, model load timeout, use cooldown, state bag and metadata keys, commands, messages (`Notify`) |
 | `items/*.lua` | Wearable items |
 | `config.locale.lua` | Messages |
-| `functions/config.functions.server.lua` | Hooks |
+| `config.events.lua` | Event names of the framework |
+| `functions/config.framework.*.lua` | How the player, items, money, messages and logs are reached in the framework |
+| `functions/config.functions.client.lua` | Hooks: messages |
+| `functions/config.functions.server.lua` | Hooks: before and after a player changes what they wear |
 
 An item entry:
 
@@ -107,7 +112,8 @@ Client:
 
 | Hook | When |
 | --- | --- |
-| `Config.Hooks.Notify(playerId, text, kind)` | A message for the player |
+| `Config.Hooks.Notify(text, kind, code)` | Client: every message. Put another notification script here. `code` is the key of the text in `config.locale.lua` |
+| `Config.Hooks.WillWear(playerId, name, reason)` | Before a player puts something on. Return `false` and a text or a locale key to stop it |
 | `Config.Hooks.OnChanged(playerId, worn, hidden, reason)` | After the worn list or the hidden switch changes. `reason` is `use`, `lost`, `job`, `load`, `clear`, `export` or `hide` |
 
 ## Tests

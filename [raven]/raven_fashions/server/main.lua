@@ -1,6 +1,4 @@
-local ESX = exports.raven_core:getSharedObject()
 local Rules = FashionRules
-local L = Config.Locale
 
 local KEY <const> = Config.StateKey
 local META <const> = Config.MetaKey
@@ -14,35 +12,12 @@ local catalog = Rules.catalog(Config.Items)
 local players = {}
 local guards = {}
 
-local function notify(playerId, text, kind)
-    pcall(Config.Hooks.Notify, playerId, text, kind)
-end
-
-local function call(playerId, method, ...)
-    local ok, result = pcall(exports.raven_core.RunStaticPlayerMethod, exports.raven_core, playerId, method, ...)
-    if ok then
-        return result
-    end
-end
-
-local function count(playerId, name)
-    local item = call(playerId, "getInventoryItem", name)
-    return type(item) == "table" and tonumber(item.count) or 0
-end
+local notify, count = Config.FrameworkNotify, Config.FrameworkCount
 
 local function owns(playerId)
     return function(name)
         return count(playerId, name) > 0
     end
-end
-
-local function label(name)
-    local def = catalog.defs[name]
-    if def and def.label then
-        return def.label
-    end
-    local ok, text = pcall(ESX.GetItemLabel, name)
-    return ok and type(text) == "string" and text or name
 end
 
 local function copy(list)
@@ -65,10 +40,6 @@ local function same(a, b)
     return true
 end
 
-local function flag(playerId, detail)
-    pcall(exports.raven_core.flag, exports.raven_core, playerId, "statebag", detail)
-end
-
 local function publish(playerId, entry)
     local list = entry.hidden and {} or Rules.encode(catalog, entry.worn)
     local sig = Rules.signature(list)
@@ -80,7 +51,7 @@ local function publish(playerId, entry)
 end
 
 local function save(playerId, entry)
-    call(playerId, "setMeta", META, Rules.toMeta(entry.worn, entry.hidden))
+    Config.FrameworkSetMeta(playerId, META, Rules.toMeta(entry.worn, entry.hidden))
 end
 
 local function commit(playerId, entry, worn, reason)
@@ -91,13 +62,13 @@ local function commit(playerId, entry, worn, reason)
     end
     publish(playerId, entry)
     if changed or reason == "hide" then
-        pcall(Config.Hooks.OnChanged, playerId, copy(worn), entry.hidden, reason)
+        RavenHooks.run("OnChanged", playerId, copy(worn), entry.hidden, reason)
     end
 end
 
 local function lost(playerId, names)
     for i = 1, #names do
-        notify(playerId, L.lost:format(label(names[i])), "info")
+        notify(playerId, "lost", "info", names[i])
     end
 end
 
@@ -128,11 +99,7 @@ local function detach(playerId)
     end
 end
 
-local REASONS = {
-    missing = function(name) return L.no_item:format(label(name)) end,
-    job = function(name) return L.wrong_job:format(label(name)) end,
-    cap = function() return L.cap:format(CAP) end,
-}
+local REASONS <const> = { missing = "no_item", job = "wrong_job", cap = "cap" }
 
 local function wear(playerId, name, reason)
     local entry = players[playerId]
@@ -148,6 +115,17 @@ local function wear(playerId, name, reason)
     })
     if not result.ok then
         return false, result.reason
+    end
+    if not wearing then
+        local before = entry.worn
+        local may, why = RavenHooks.allow("WillWear", playerId, name, reason)
+        if not may then
+            return false, "refused", why
+        end
+        --@ The hook may have waited, and the player may have left or changed clothes meanwhile
+        if players[playerId] ~= entry or entry.worn ~= before then
+            return false, "refused"
+        end
     end
     commit(playerId, entry, result.worn, reason)
     return true, result
@@ -167,20 +145,22 @@ local function use(playerId, name)
     if not entry or not ready(entry) then
         return
     end
-    local ok, result = wear(playerId, name, "use")
+    local ok, result, why = wear(playerId, name, "use")
     if not ok then
-        local text = REASONS[result]
-        if text then
-            notify(playerId, text(name), "error")
+        if why then
+            return notify(playerId, why, "error")
+        end
+        if REASONS[result] then
+            notify(playerId, REASONS[result], "error", result == "cap" and CAP or name)
         end
         return
     end
     if result.action == "off" then
-        notify(playerId, L.taken_off:format(label(name)), "info")
+        notify(playerId, "taken_off", "info", name)
     elseif result.action == "swap" then
-        notify(playerId, L.swapped:format(label(name), label(result.removed[1])), "success")
+        notify(playerId, "swapped", "success", name, result.removed[1])
     else
-        notify(playerId, L.worn:format(label(name)), "success")
+        notify(playerId, "worn", "success", name)
     end
 end
 
@@ -216,18 +196,19 @@ local function setHidden(playerId, hidden)
 end
 
 for _, name in ipairs(catalog.names) do
-    ESX.RegisterUsableItem(name, function(playerId)
+    Config.FrameworkUsable(name, function(playerId)
         use(playerId, name)
     end)
 end
 
-AddEventHandler("esx:playerLoaded", function(playerId, xPlayer)
-    if type(xPlayer) == "table" then
-        attach(playerId, xPlayer.job, xPlayer.metadata)
+AddEventHandler(Config.EventRoute.playerLoaded, function(playerId, player)
+    local character = Config.FrameworkCharacter(playerId, player)
+    if character then
+        attach(playerId, character.job, character.metadata)
     end
 end)
 
-AddEventHandler("esx:playerDropped", function(playerId)
+AddEventHandler(Config.EventRoute.playerDropped, function(playerId)
     detach(playerId)
 end)
 
@@ -236,7 +217,7 @@ AddEventHandler("playerDropped", function()
     guards[source] = nil
 end)
 
-AddEventHandler("esx:setJob", function(playerId, job)
+AddEventHandler(Config.EventRoute.setJob, function(playerId, job)
     local entry = players[playerId]
     if not entry or type(job) ~= "table" then
         return
@@ -257,7 +238,7 @@ AddEventHandler("esx:setJob", function(playerId, job)
     end
 end)
 
-AddEventHandler("esx:onRemoveInventoryItem", function(playerId, name, left)
+AddEventHandler(Config.EventRoute.itemRemoved, function(playerId, name, left)
     if (tonumber(left) or 0) > 0 then
         return
     end
@@ -313,7 +294,7 @@ AddStateBagChangeHandler(KEY, nil, function(bagName, _, value)
             end)
         end
         if guard.restores == 1 then
-            flag(playerId, KEY)
+            Config.FrameworkFlag(playerId, KEY)
         end
     end)
 end)
@@ -331,19 +312,19 @@ end
 
 command(Config.Commands.hide, function(playerId, entry)
     if setHidden(playerId, not entry.hidden) then
-        notify(playerId, entry.hidden and L.hidden or L.shown, "info")
+        notify(playerId, entry.hidden and "hidden" or "shown", "info")
     end
 end)
 
 command(Config.Commands.clear, function(playerId, entry)
     if #entry.worn > 0 and clear(playerId, "clear") then
-        notify(playerId, L.cleared, "info")
+        notify(playerId, "cleared", "info")
     end
 end)
 
 local function checkNames()
-    local ok, known = pcall(ESX.GetItems)
-    if ok and type(known) == "table" then
+    local known = Config.FrameworkItems()
+    if known then
         for _, name in ipairs(catalog.names) do
             if not known[name] then
                 print(("^3[raven_fashions] item %s is not in the items table^7"):format(name))
@@ -352,14 +333,8 @@ local function checkNames()
     end
 end
 
-AddEventHandler("esx:ready", checkNames)
-
-local coreOk, coreReady = pcall(function()
-    return exports.raven_core:isReady()
-end)
-if coreOk and coreReady then
-    checkNames()
-end
+AddEventHandler(Config.EventRoute.ready, checkNames)
+checkNames()
 
 CreateThread(function()
     for _, name in ipairs(catalog.skipped) do
@@ -369,9 +344,9 @@ CreateThread(function()
     for _, id in ipairs(GetPlayers()) do
         local playerId = tonumber(id)
         if playerId and not players[playerId] then
-            local xPlayer = ESX.GetPlayerFromId(playerId, { "job", "metadata" })
-            if xPlayer and xPlayer.job then
-                attach(playerId, xPlayer.job, xPlayer.metadata)
+            local character = Config.FrameworkCharacter(playerId)
+            if character then
+                attach(playerId, character.job, character.metadata)
             else
                 local bag = Player(playerId).state[KEY]
                 if bag ~= nil and Rules.signature(bag) ~= "" then

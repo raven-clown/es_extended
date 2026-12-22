@@ -1,10 +1,11 @@
 Config.Hooks = Config.Hooks or {}
 
---@ Message to a player. kind is "info", "success" or "error"
-Config.Hooks.Notify = function(playerId, text, kind)
-    TriggerClientEvent("esx:showNotification", playerId, text, kind or "info")
-end
-
 --@ Runs after what a player wears changes. reason is "use", "lost", "job", "load", "clear", "export" or "hide"
 Config.Hooks.OnChanged = function(playerId, worn, hidden, reason)
+end
+
+--@ Runs before a player puts something on, after the item, job and amount rules. Return false to stop it, and a text or
+--@ a key of config.locale.lua to say why. reason is "use" or "export"
+Config.Hooks.WillWear = function(playerId, name, reason)
+    return true
 end
