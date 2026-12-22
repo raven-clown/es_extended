@@ -15,7 +15,7 @@ The optional raven resources live in [`[raven]`](%5Braven%5D). Put that folder n
 | [Benchmarks](%5Bcore%5D/raven_core/docs/benchmarks.md) | SQL and load test results at 2,048 and 10,000 simulated players |
 | [Changelog](%5Bcore%5D/raven_core/CHANGELOG.md) | Release history |
 | [Credits](%5Bcore%5D/raven_core/CREDITS.md) | Where every part came from, authors and licenses |
-| [raven_lib](%5Bcore%5D/raven_lib/README.md) | Shared storage, points, store view and rob rules libraries, with swappable database and ledger adapters |
+| [raven_lib](%5Bcore%5D/raven_lib/README.md) | Shared libraries: storage, points, short messages, hooks, store view and rob rules, with swappable database and ledger adapters |
 | [raven_inventory](%5Braven%5D/raven_inventory/README.md) | Inventory UI, hotbar and player search: install, config, exports |
 | [raven_vault](%5Braven%5D/raven_vault/README.md) | Personal and job vaults shown in the inventory |
 | [raven_trunk](%5Braven%5D/raven_trunk/README.md) | Vehicle trunks shown in the inventory, linked trunks for job scripts |
