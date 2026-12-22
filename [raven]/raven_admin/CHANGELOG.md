@@ -2,6 +2,11 @@
 
 All notable changes to raven_admin. Versions follow [semantic versioning](https://semver.org).
 
+## [1.8.1] - 2026-12-22
+
+### Changed
+- The names of the self tool take the place of the ones from `raven_playersname` while they are on. In a config you already changed, copy `OnTool` from the new `config.functions.client.lua`
+
 ## [1.8.0] - 2026-12-22
 
 ### Added

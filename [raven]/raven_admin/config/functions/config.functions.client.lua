@@ -38,6 +38,10 @@ end
 
 --@ Runs when a self tool ("noclip", "god", "names" and so on) goes on or off
 Config.Hooks.OnTool = function(name, on)
+    --@ The names of the panel and those of raven_playersname would lie on top of each other
+    if name == "names" and GetResourceState("raven_playersname") == "started" then
+        exports.raven_playersname:hide(on)
+    end
 end
 
 --@ Runs after staff healed or revived this player, for injuries of a medical script for example
