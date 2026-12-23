@@ -40,7 +40,7 @@
   }
 
   function flip(member, bit) {
-    onask("rights", { member: member.n, rights: member.rights ^ bit });
+    onask("rights", { member: member.n, right: bit, on: !(member.rights & bit) });
   }
 
   onMount(() => onask("people"));

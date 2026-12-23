@@ -3,6 +3,7 @@
 export const RIGHTS = [
   { bit: 1, name: "put", icon: "drop" },
   { bit: 2, name: "take", icon: "lift" },
+  { bit: 16, name: "craft", icon: "hammer" },
   { bit: 4, name: "history", icon: "clock" },
   { bit: 8, name: "manage", icon: "gear" },
 ];
@@ -35,6 +36,8 @@ export function pagesOf(box) {
   if (info.rename || info.leave || info.delete) pages.push({ name: "settings", icon: "gear" });
   return pages.length > 1 ? pages : [];
 }
+
+export const pageOf = (box) => (pagesOf(box).some((p) => p.name === box.page) ? box.page : "items");
 
 // What the player has of a price now. An account that is not in the bag keeps the number it came with
 export function haveOf(items, entry) {

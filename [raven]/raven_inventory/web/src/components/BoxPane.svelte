@@ -3,7 +3,7 @@
   import { ui } from "../lib/state.svelte.js";
   import { parseTitle, sc } from "../lib/items.js";
   import { mayPut, mayTake, slotsUsed } from "../lib/moves.js";
-  import { pagesOf } from "../lib/vaults.js";
+  import { pageOf, pagesOf } from "../lib/vaults.js";
   import { pageIn } from "../lib/motion.js";
   import { tooltip } from "../lib/tip.svelte.js";
   import Icon from "./Icon.svelte";
@@ -23,7 +23,7 @@
   const info = $derived(box?.info);
   const label = $derived(sc(box?.label || t.storage));
   const pages = $derived(pagesOf(box).map((p) => ({ ...p, label: t[`box_${p.name}`] })));
-  const page = $derived(pages.some((p) => p.name === box?.page) ? box.page : "items");
+  const page = $derived(pageOf(box));
   const used = $derived(box ? slotsUsed(box.items) : 0);
   const slots = $derived(box?.slots ? { used, max: box.slots } : null);
   const cap = $derived(parsed.cap ? { ...parsed.cap, unit: box.unit } : slots ? { used, max: box.slots, decimals: 0, unit: t.slots } : null);

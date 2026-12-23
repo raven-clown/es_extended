@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { actionOf, allOf, amountFor, clickOf, destination, keyIs, moveRefusal, slotsUsed, tileRefusal } from "../src/lib/moves.js";
+import { actionOf, allOf, amountFor, clickOf, destination, keyIs, moveRefusal, sendToAfter, slotsUsed, tileRefusal } from "../src/lib/moves.js";
 
 const OPEN = { items: { type: "blacklist", list: [] }, weapons: { type: "blacklist", list: [] }, accounts: { type: "whitelist", list: ["black_money"] } };
 const FREE = { items: {}, weapon: {} };
@@ -16,6 +16,14 @@ test("a click goes to the chosen place and from there back", () => {
   assert.equal(destination("third", "third", two), "primary");
   assert.equal(destination("primary", "third", [box()]), "second", "the second vault was closed");
   assert.equal(destination("primary", "primary", []), null);
+});
+
+test("the chosen vault stays the same one when the other is closed", () => {
+  assert.equal(sendToAfter("third", 1), "second");
+  assert.equal(sendToAfter("second", 1), "primary");
+  assert.equal(sendToAfter("second", 2), "second");
+  assert.equal(sendToAfter("third", 2), "primary");
+  assert.equal(sendToAfter("primary", 1), "primary");
 });
 
 test("a move is a put, a take or a pass", () => {

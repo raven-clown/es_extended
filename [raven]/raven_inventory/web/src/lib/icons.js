@@ -2,7 +2,7 @@ export const ICONS = new Set([
   "grid", "pistol", "briefcase", "skull", "shirt", "key", "keychain", "bag", "user-search", "vault", "badge", "medical",
   "car", "search", "x", "star", "star-fill", "lock", "clock", "trash", "chev-left", "chev-right", "chev-up", "chev-down",
   "plus", "minus", "user", "send", "drop", "use", "box", "cash", "tray", "info", "ammo",
-  "users", "chart", "gear", "lift", "list", "columns", "check", "arrow-right",
+  "users", "chart", "gear", "lift", "list", "columns", "check", "arrow-right", "hammer",
 ]);
 
 const ALIAS = {

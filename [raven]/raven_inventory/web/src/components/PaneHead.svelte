@@ -73,13 +73,17 @@
     overflow: hidden;
   }
   .title {
-    flex-shrink: 0;
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
     font-family: var(--font-head);
     font-size: calc(15 * var(--u));
     font-weight: 600;
     color: var(--text);
   }
   .name {
+    flex: 0 100 auto;
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;

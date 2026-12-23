@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { byDay, canPay, fill, haveOf, lettersOf, mayChange, mayRemove, nameOk, pagesOf } from "../src/lib/vaults.js";
+import { byDay, canPay, fill, haveOf, lettersOf, mayChange, mayRemove, nameOk, pageOf, pagesOf } from "../src/lib/vaults.js";
 
 const t = { hist_today: "Today", hist_yesterday: "Yesterday" };
 const info = (more = {}) => ({ rights: { put: true, take: true, history: true, manage: false }, ...more });
@@ -12,6 +12,20 @@ test("a vault without anything special has no tabs", () => {
     pagesOf({ info: info({ share: { offer: 15 }, levels: [{}], rename: { least: 2, most: 24 } }) }).map((p) => p.name),
     ["items", "history", "people", "upgrade", "settings"],
   );
+});
+
+test("a page the vault does not have shows the items", () => {
+  assert.equal(pageOf({ page: "history", info: info() }), "history");
+  assert.equal(pageOf({ page: "people", info: info() }), "items");
+  assert.equal(pageOf({ page: "history" }), "items");
+  assert.equal(pageOf(null), "items");
+});
+
+test("using a vault for crafting is a right of its own", () => {
+  const share = { offer: 31 };
+  assert.equal(mayChange(info({ mine: true, share }), { rights: 0 }, 16), true);
+  assert.equal(mayChange(info({ rights: { take: true, manage: true }, share }), { rights: 0 }, 16), false);
+  assert.equal(mayChange(info({ rights: { craft: true, manage: true }, share }), { rights: 0 }, 16), true);
 });
 
 test("only the owner hands out managing or touches those who manage", () => {

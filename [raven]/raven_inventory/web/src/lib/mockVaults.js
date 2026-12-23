@@ -33,8 +33,8 @@ const vaults = {
       { name: "WEAPON_BAT", label: "Bat", count: 0, slot: 1, type: "weapon", category: "combat" },
     ],
     info: {
-      name: "Wongsa house", mine: true, rights: { put: true, take: true, history: true, manage: true }, list: true, two: true, level: 1,
-      share: { offer: 15, most: 15, range: 5, default: 7 }, start: { capacity: 1000, slots: 40 }, levels: FAMILY_LEVELS, rename: { least: 2, most: 24 }, delete: true,
+      name: "Wongsa house", mine: true, rights: { put: true, take: true, craft: true, history: true, manage: true }, list: true, two: true, level: 1,
+      share: { offer: 31, most: 15, range: 5, default: 7 }, start: { capacity: 1000, slots: 40 }, levels: FAMILY_LEVELS, rename: { least: 2, most: 24 }, delete: true,
     },
   },
   "vault:friend": {
@@ -50,16 +50,17 @@ const vaults = {
 const people = {
   owner: "Somchai Jaidee",
   rows: [
-    { n: 1, name: "Malee Srisuk", rights: 15 },
+    { n: 1, name: "Malee Srisuk", rights: 31 },
     { n: 2, name: "Niran Kaewdee", rights: 7 },
     { n: 3, name: "Anan Boonmee", rights: 1 },
+    { n: 4, name: "Kanya Thongdee", rights: 20 },
   ],
 };
 
 const moved = [["wood", "Wood", 40], ["iron", "Iron", 12], ["black_money", "Dirty money", 5000, "accounts"], ["WEAPON_BAT", "Bat", 1, "weapon"], ["toolkit", "Toolkit", 2], ["bread", "Bread", 6]];
 const lines = Array.from({ length: 75 }, (_, i) => {
   const [name, label, amount, kind = "items"] = moved[(i * 5) % moved.length];
-  return { n: 400 - i, at: now - i * 2900 - 240, who: (i % 4) + 1, act: i % 3 === 0 ? 2 : 1, kind, name, label, amount };
+  return { n: 400 - i, at: now - i * 2900 - 240, who: (i % 4) + 1, act: kind === "items" && i % 4 === 1 ? 3 : i % 3 === 0 ? 2 : 1, kind, name, label, amount };
 });
 const names = [[1, "Somchai Jaidee"], [2, "Malee Srisuk"], [3, "Niran Kaewdee"], [4, ""]];
 
@@ -156,7 +157,10 @@ export function mockVaults(name, body) {
     const first = !data.before && !data.person && !data.act;
     return [{ action: "page", slot, page: "history", data: { rows: all.slice(0, 30), names: first ? names : [], more: all.length > 30, first } }];
   }
-  if (act === "rights") people.rows.find((p) => p.n === data.member).rights = data.rights;
+  if (act === "rights") {
+    const member = people.rows.find((p) => p.n === data.member);
+    member.rights = data.on ? member.rights | data.right : member.rights & ~data.right;
+  }
   if (act === "remove") people.rows = people.rows.filter((p) => p.n !== data.member);
   if (act === "share") people.rows.push({ n: people.rows.length + 10, name: `Player ${data.target}`, rights: 7 });
   if (["people", "rights", "remove", "share"].includes(act)) return [{ action: "page", slot, page: "people", data: JSON.parse(JSON.stringify(people)) }];

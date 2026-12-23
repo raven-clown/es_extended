@@ -5,7 +5,8 @@
   import { fetchNui, onNuiMessage, inGame } from "./lib/nui.js";
   import { keyOf, patchList, replaceList, sortItems, matchesFilter, imageOf, sc, carried, actionAllowed } from "./lib/items.js";
   import { accepts, zoneKey } from "./lib/drag.js";
-  import { actionOf, allOf, amountFor, boxOf, clickOf, destination, keyIs, moveRefusal, paneOf } from "./lib/moves.js";
+  import { actionOf, allOf, amountFor, boxOf, clickOf, destination, keyIs, moveRefusal, paneOf, sendToAfter } from "./lib/moves.js";
+  import { pageOf } from "./lib/vaults.js";
   import { shuffle, tileIn, tileOut, fadeBlur, fly } from "./lib/motion.js";
   import { glyphOf } from "./lib/icons.js";
   import { cssMs } from "./lib/presence.svelte.js";
@@ -226,7 +227,8 @@
     },
     unbox(d) {
       ui.boxes.splice(d.slot - 1, 1);
-      if (ui.sendTo !== "primary" && !boxOf(ui.boxes, ui.sendTo)) ui.sendTo = "primary";
+      ui.sendTo = sendToAfter(ui.sendTo, d.slot);
+      ui.hovered = null;
       if (ui.picker?.slot === 2) ui.picker = null;
       if (ui.dialog?.from) ui.dialog = null;
       ui.drag = null;
@@ -430,11 +432,16 @@
     return allOf(view(list, itemFilter), { boxes: ui.boxes, bound: ui.bound, from, to, favorites: ui.favorites, rules: ui.config.storeAll });
   }
 
+  // Nothing leaves a vault while a page or the list covers what is in it
+  function showsItems(pane) {
+    return paneOf(ui.picker?.slot) !== pane && pageOf(boxOf(ui.boxes, pane)) === "items";
+  }
+
   function moveAll(from) {
     const to = destination(from, ui.sendTo, ui.boxes);
     const act = actionOf(from, to);
     const box = act && boxOf(ui.boxes, act === "put" ? to : from);
-    if (!box?.all || ui.dialog || ui.drag) return;
+    if (!box?.all || ui.dialog || ui.drag || (from !== "primary" && !showsItems(from))) return;
     const list = allFrom(from);
     if (list.length) fetchNui("moveAll", { action: act, box: box.id, to: act === "pass" ? boxOf(ui.boxes, to).id : undefined, items: list });
   }

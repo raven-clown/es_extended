@@ -19,6 +19,13 @@ export function destination(from, sendTo, boxes) {
   return from === "primary" ? "second" : "primary";
 }
 
+// The chosen place after a container is taken off the screen: the second one moves up when the first one goes
+export function sendToAfter(sendTo, slot) {
+  const at = PANES.indexOf(sendTo);
+  if (at < 1 || at === slot) return "primary";
+  return PANES[at > slot ? at - 1 : at];
+}
+
 export function actionOf(from, to) {
   if (!from || !to || from === to) return null;
   if (from === "primary") return "put";

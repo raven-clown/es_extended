@@ -21,7 +21,10 @@
     { name: "0", label: t.hist_all, icon: "list" },
     { name: "1", label: t.hist_put, icon: "drop" },
     { name: "2", label: t.hist_take, icon: "lift" },
+    { name: "3", label: t.hist_use, icon: "hammer" },
   ]);
+  const LOOK = { 1: "drop", 2: "lift", 3: "hammer", 4: "drop" };
+  const note = (act) => (act === 3 ? t.hist_used : act === 4 ? t.hist_back : "");
   const people = $derived([
     { id: "all", icon: "users", label: t.hist_everyone },
     ...h.names.map(([n, name]) => ({ id: String(n), icon: "user", label: nameOf(n, name) })),
@@ -89,14 +92,14 @@
       <div class="day head-line">{day.day}</div>
       {#each day.rows as row (row.n)}
         <div class="row" in:fadeBlur>
-          <span class="mark" class:out={row.act === 2}><Icon name={row.act === 2 ? "lift" : "drop"} size={14} /></span>
+          <span class="mark" class:out={row.act === 2 || row.act === 3}><Icon name={LOOK[row.act] || "drop"} size={14} /></span>
           <span class="pic"><Picture src={imageOf(ui.config, ui.images, { name: row.name })} label={row.label} glyph={row.kind === "weapon" ? "pistol" : row.kind === "accounts" ? "cash" : "box"} /></span>
           <span class="what">
             <b>{row.label}</b>
-            <span>{nameOf(row.who)}</span>
+            <span>{nameOf(row.who)}{note(row.act) ? `, ${note(row.act)}` : ""}</span>
           </span>
           <span class="much">
-            <b>{row.kind === "weapon" ? 1 : formatAmount({ type: row.kind }, row.amount)}</b>
+            <b>{formatAmount({ type: row.kind }, row.amount)}</b>
             <span>{clockOf(row.at)}</span>
           </span>
         </div>

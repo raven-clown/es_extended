@@ -153,7 +153,7 @@ More fields of `openContainer`, all optional:
 
 | Field | What it does |
 | --- | --- |
-| `slots` | The slot limit, shown next to the weight. `0` shows the slots in use without a limit |
+| `slots` | The slot limit, shown next to the weight. `0` or nothing is no limit |
 | `unit` | The unit behind the capacity in the title, for example `kg` |
 | `part` | `true`: a move may be a part of a stack. The sixth value of `containerAction` then has `part = true` |
 | `all` | `true`: shows the buttons that move everything, which send `containerAll` |
@@ -165,10 +165,10 @@ More fields of `openContainer`, all optional:
 ```lua
 info = {
     name = "Garage crew", owner = "Malee", mine = false,
-    rights = { put = true, take = true, history = true, manage = false },
+    rights = { put = true, take = true, craft = false, history = true, manage = false },
     list = true,                                  -- a button back to the list, sends "list"
     two = true,                                   -- a button for a second one, sends "list"
-    share = { offer = 15, most = 15, range = 5.0 }, -- people. offer is a sum of 1 put, 2 take, 4 history, 8 manage
+    share = { offer = 15, most = 15, range = 5.0 }, -- people. offer is a sum of 1 put, 2 take, 4 history, 8 manage, 16 craft
     rename = { least = 2, most = 24 },
     leave = true, delete = false,
     level = 1, start = { capacity = 1000, slots = 40 },
@@ -182,9 +182,9 @@ What the player does there comes back as `raven_inventory:containerPanel(id, act
 | --- | --- |
 | `pick`, `create` | `{ index, slot }`, `{ key, name, slot }` from the list |
 | `list`, `close`, `people`, `leave`, `delete` | nothing |
-| `share`, `rights`, `remove` | `{ target }`, `{ member, rights }`, `{ member }` |
+| `share`, `rights`, `remove` | `{ target }`, `{ member, right, on }` with one right at a time, `{ member }` |
 | `rename`, `upgrade` | `{ name }`, `{ level }`, the level it has now |
-| `history` | `{ before, person, act }` |
+| `history` | `{ before, person, act }`, `act` is 1 put, 2 take, 3 used for crafting, 4 given back |
 
 [`client/screen.lua` of raven_vault](../raven_vault/client/screen.lua) uses all of it.
 

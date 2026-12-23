@@ -14,8 +14,10 @@
   const good = $derived(nameOk(name, info.rename));
   const changed = $derived(name.trim() !== (info.name || ""));
 
+  // Only a new name replaces what is being typed, not every answer about the vault
+  const given = $derived(info.name || "");
   $effect(() => {
-    const now = info.name || "";
+    const now = given;
     untrack(() => (name = now));
   });
 
