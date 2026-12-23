@@ -22,7 +22,7 @@ The optional raven resources live in [`[raven]`](%5Braven%5D). Put that folder n
 | [raven_stealjobs](%5Braven%5D/raven_stealjobs/README.md) | Stealing from props of the map, points and placed props, with cooldowns for the server, a place or a player, keys to hold and police |
 | [raven_minigames](%5Braven%5D/raven_minigames/README.md) | Sixteen short games a script starts and waits for, from the client or the server: locks, wires, welding, codes and more |
 | [raven_inventory](%5Braven%5D/raven_inventory/README.md) | Inventory UI, hotbar and player search: install, config, exports |
-| [raven_vault](%5Braven%5D/raven_vault/README.md) | Personal and job vaults shown in the inventory |
+| [raven_vault](%5Braven%5D/raven_vault/README.md) | Personal, family and job vaults with upgrades, sharing and history, shown in the inventory |
 | [raven_trunk](%5Braven%5D/raven_trunk/README.md) | Vehicle trunks shown in the inventory, linked trunks for job scripts |
 | [raven_garage](%5Braven%5D/raven_garage/README.md) | Garages, impound lot and police impound on `owned_vehicles` |
 | [raven_logs](%5Braven%5D/raven_logs/README.md) | Central logs: SQL first, Discord copy, screenshots, search page |

@@ -72,6 +72,24 @@ store:broadcast("stash:1")
 
 The table is created on start with the key column (`VARCHAR(keySize)`, 100 by default) and `items`, `accounts` and `weapons` columns, each JSON text.
 
+### Moving more than one thing
+
+`store:move` moves all of the amount or nothing. For the rest:
+
+| Function | What it does |
+| --- | --- |
+| `store:moveMost(player, id, act, kind, name, amount, rules, reason)` | Moves as much as fits. Returns `ok, why, moved`; `why` is also there when a part of it stayed |
+| `store:pass(player, from, to, kind, name, amount, rulesFrom, rulesTo, part)` | From one storage into another without the bag. The rules of both count. `part = true` moves what fits |
+| `store:isEmpty(id)` | `nil` when it could not be read |
+| `store:drop(id)` | Deletes the row of an empty storage nobody has open |
+
+Two fields of the rules go with them:
+
+| Field | What it does |
+| --- | --- |
+| `exact = true` | The reason says what is full: `storage_full` or `storage_slots`, `player_full` or `player_limit`. Without it slots are `storage_full` and an item limit is `player_full`, so a resource needs no new texts |
+| `later = true` | A move does not send the bag. Call `RavenStorage.settle(player)` once after the last one |
+
 ### Options of `RavenStorage.new`
 
 | Option | Default | Meaning |

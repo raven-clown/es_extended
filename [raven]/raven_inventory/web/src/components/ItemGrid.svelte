@@ -6,7 +6,7 @@
   import ItemCard from "./ItemCard.svelte";
   import Icon from "./Icon.svelte";
 
-  let { list = [], from, zone = null, empty, hint = "", onpick, onmenu, oncancel, onquick } = $props();
+  let { list = [], from, zone = null, empty, hint = "", onpick, onmenu, oncancel, onquick, onmove } = $props();
 
   const isReady = $derived(!!zone && ready(zone));
   const isOver = $derived(!!zone && over(zone));
@@ -25,7 +25,7 @@
     {#each list as item (keyOf(item))}
       <div class="cell" animate:shuffle out:tileOut>
         <div class="enter" in:tileIn>
-          <ItemCard {item} {from} {onpick} {onmenu} {oncancel} {onquick} />
+          <ItemCard {item} {from} {onpick} {onmenu} {oncancel} {onquick} {onmove} />
         </div>
       </div>
     {/each}

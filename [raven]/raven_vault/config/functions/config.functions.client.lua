@@ -15,8 +15,15 @@ Config.Hooks.Notify = function(text, kind, code)
     TriggerEvent(Config.EventRoute.notify, text, kind, look.duration, look.title)
 end
 
+--@ Somebody wants to let the player into a vault. seconds is how long they can say yes. The key and the command of Config.Invite
+--@ work by themselves, a window of your own calls accept(): if exports.my_dialog:Ask(text) then accept() end
+Config.Hooks.Invited = function(text, seconds, accept)
+    TriggerEvent(Config.EventRoute.notify, text, "info", seconds * 1000)
+end
+
 --@ The text shown while the player stands at a point, and taking it away again
---@ point = { key = the name in Config.Vaults, index = its place in locations, coords = vector3 }
+--@ point = { key = the name in Config.Vaults, index = its place in locations, coords = vector3 }. The key of a place in
+--@ Config.Points is "point_1" and so on
 Config.Hooks.ShowText = function(text, point)
     if GetResourceState("raven_notify") == "started" then
         exports.raven_notify:prompt({ text = text, coords = point.coords })
@@ -44,7 +51,7 @@ end
 --@ to say why: return false, "no_access". The hooks without Will run after it happened. The server has the same hooks in
 --@ config.functions.server.lua, put rules that must hold there
 
---@ vaultKey is the name in Config.Vaults, storageId the id of what is stored
+--@ vaultKey is the name in Config.Vaults, storageId the id of what is stored. Runs for every vault picked from a list too
 Config.Hooks.CanOpen = function(vaultKey)
     return true
 end
@@ -55,7 +62,7 @@ end
 Config.Hooks.Closed = function(storageId, vaultKey)
 end
 
---@ act is "put" or "take", kind is "items", "accounts" or "weapon"
+--@ act is "put" or "take", kind is "items", "accounts" or "weapon". A move from one vault into another asks twice, take and put
 Config.Hooks.WillMove = function(act, kind, name, amount, vaultKey)
     return true
 end

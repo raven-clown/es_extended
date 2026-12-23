@@ -1,8 +1,10 @@
 <script>
   import Icon from "./Icon.svelte";
   import { iconName } from "../lib/icons.js";
+  import { tooltip } from "../lib/tip.svelte.js";
 
-  let { items = [], value, onchange } = $props();
+  // compact shows only the icons, key on an item shows the key that picks it
+  let { items = [], value, onchange, compact = false } = $props();
 
   let bar;
   let pill;
@@ -41,7 +43,7 @@
   });
 </script>
 
-<div class="t-tabs seg" role="tablist" bind:this={bar}>
+<div class="t-tabs seg" class:compact role="tablist" bind:this={bar}>
   <span class="t-tabs-pill" bind:this={pill}></span>
   {#each items as f (f.name)}
     <button
@@ -49,10 +51,15 @@
       class="t-tab"
       role="tab"
       aria-selected={value === f.name ? "true" : "false"}
+      aria-label={compact ? f.label : undefined}
+      use:tooltip={compact || f.key ? { title: f.label } : null}
       onclick={() => value !== f.name && onchange(f.name)}
     >
-      <Icon name={iconName(f.icon, iconName(f.name, "grid"))} size={14} />
-      <span>{f.label}</span>
+      {#if f.key}<span class="kcap">{f.key}</span>{/if}
+      {#if !f.key || compact}
+        <Icon name={iconName(f.icon, iconName(f.name, "grid"))} size={compact ? 15 : 14} />
+      {/if}
+      {#if !compact}<span class="word">{f.label}</span>{/if}
     </button>
   {/each}
 </div>
@@ -71,6 +78,14 @@
     font-size: calc(12 * var(--u));
     font-weight: 600;
     white-space: nowrap;
+  }
+  .compact .t-tab {
+    padding: 0 calc(9 * var(--u));
+  }
+  .word {
+    max-width: var(--word, none);
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
   .t-tab :global(.icon) {
     opacity: 0.75;

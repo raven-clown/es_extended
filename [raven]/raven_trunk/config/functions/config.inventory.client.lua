@@ -10,7 +10,7 @@ Config.Inventory = {
     isOpen = function()
         return Inventory:isOpen()
     end,
-    --@ data = { id, store, block, title, label, icon }. Return false when it cannot open
+    --@ data = { id, store, block, title, label, icon, slots }. Return false when it cannot open
     open = function(data)
         return Inventory:openContainer(data)
     end,

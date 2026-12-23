@@ -2,6 +2,23 @@
 
 All notable changes to raven_inventory. Versions follow [semantic versioning](https://semver.org).
 
+## [1.15.0] - 2026-12-23
+
+### Added
+- Two containers next to each other with the bag beside them, and moving things straight from one into the other
+- Shift, Ctrl and Alt click move the whole stack, half of it or one at once: `Config.MoveClicks`
+- Keys `1`, `2` and `3` and the switch below the bag say where such a click sends an item. `R` empties the vault under the mouse, `F` puts the bag away: `Config.MoveKeys`
+- Buttons to take and store everything. `Config.StoreAll` says what stays in the bag
+- A list to pick a container from, and pages for the history, the people, upgrades and settings of a container
+- The number of slots in use next to the weight
+- A container you may not take from is dimmed and says what you may do with it
+- Exports `openPicker`, `dropContainer`, `setContainerInfo` and `setContainerPage`, more options for `openContainer`, and the events `containerAll` and `containerPanel`
+
+### Changed
+- `containerAction` has a sixth value with what else the player asked for. Handlers from before work as they are
+- A weapon can be moved in and out of a container with the new clicks as well
+- A `config.general.lua` or `config.locale.lua` from before works, the new clicks, keys and texts use their defaults
+
 ## [1.14.0] - 2026-12-23
 
 ### Changed

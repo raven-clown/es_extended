@@ -2,6 +2,18 @@
 
 All notable changes to raven_trunk. Versions follow [semantic versioning](https://semver.org).
 
+## [1.11.0] - 2026-12-23
+
+### Added
+- `Config.Capacity.slots` can be set for each plate, model and vehicle type, the way the capacity is. A plain number still counts for every vehicle
+- The number of slots a trunk has is shown with how many are used
+- A trunk that has no slot left says so, and so does an item the player carries the most of. Both texts are new in `config.locale.lua`
+- A capacity of `-1` is a trunk without a limit
+- `usage` also returns `slots`, `slotsUsed` and `unlimited`
+
+### Changed
+- Needs raven_lib 1.8.0 and raven_inventory 1.15.0
+
 ## [1.10.0] - 2026-12-23
 
 ### Changed

@@ -1,13 +1,25 @@
 --@ Trunk size. The first match wins: plate, then model, then vehicle type, then default.
---@ 0 means the vehicle has no trunk.
+--@ 0 means the vehicle has no trunk, -1 means it has one without a limit.
 Config.Capacity = {
     --@ "count": every item counts as 1 | "weight": uses the item weight from the raven_core items table
     mode = "count",
 
     default = 50,
 
-    --@ Max different items and weapons in one trunk. nil means no limit
-    slots = nil,
+    --@ Most different items and weapons in one trunk, shown next to the capacity. A number counts for every vehicle.
+    --@ A table is looked up like the capacity: plate, then model, then type, then default. 0, -1 or nothing
+    --@ means no limit
+    slots = {
+        default = nil,
+        types = {
+            -- automobile = 20,
+            -- bike = 3,
+        },
+        models = {
+            -- sandking = 40,
+        },
+        plates = {},
+    },
 
     --@ Server vehicle types: automobile, bike, boat, heli, plane, submarine, trailer, train
     types = {

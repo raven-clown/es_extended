@@ -6,7 +6,8 @@ Vehicle trunks for raven_core, split out of the old raven_garage. The trunk open
 
 - Press `H` behind a vehicle to open its trunk. The boot opens while it is in use
 - Who can open: the owner, admins, jobs (any vehicle or only unlocked ones), anyone for unlocked vehicles, vehicles nobody owns. Each one can be turned on or off
-- Capacity per plate, per model, per vehicle type or a default, by count or by weight, with an optional slot limit
+- Capacity per plate, per model, per vehicle type or a default, by count or by weight
+- Slot limit per plate, model, vehicle type or a default, shown with how many slots are used
 - Whitelist or blacklist of items, weapons and accounts
 - Weapons keep their ammo, tint and components
 - One player per trunk if you want, and everyone looking at it sees changes at once
@@ -17,8 +18,8 @@ Vehicle trunks for raven_core, split out of the old raven_garage. The trunk open
 ## Requirements
 
 - This core (`raven_core` 3.7.0 or newer)
-- [raven_lib](../../[core]/raven_lib/README.md) 1.1.0 or newer (the storage library)
-- [raven_inventory](../raven_inventory/README.md) 1.11.0 or newer
+- [raven_lib](../../[core]/raven_lib/README.md) 1.8.0 or newer (the storage library)
+- [raven_inventory](../raven_inventory/README.md) 1.15.0 or newer
 - oxmysql
 - raven_garage is optional. Without it, owners are read from `owned_vehicles`
 
@@ -98,7 +99,7 @@ Server:
 | `link(playerId, plate, model, type)` | Link a player to a vehicle's trunk |
 | `unlink(playerId)`, `getLink(playerId)` | Remove or read the link |
 | `store(playerId, name, count)` | Put items into the linked trunk. What does not fit goes to the player, the rest fires `raven_trunk:overflow`. Returns `toTrunk, given` |
-| `usage({ { plate, model, type }, ... })` | Used space and capacity for many plates in one query: `{ [plate] = { used, capacity, mode } }` |
+| `usage({ { plate, model, type }, ... })` | Used space and capacity for many plates in one query: `{ [plate] = { used, capacity, mode, slotsUsed, slots } }`. `slots` is nil without a limit, `unlimited` is true for a trunk without a capacity limit |
 | `flush()` | Write changed trunks now |
 
 `TrunkFlushAllNow()` is kept as another name for `flush()`.

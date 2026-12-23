@@ -43,7 +43,10 @@ local links = {}
 local owners = {}
 
 local caps = Rules.caps(Cap, joaat)
+local slotCaps = Rules.slotCaps(Cap.slots, joaat)
 local normalize = Rules.plate
+--@ Only with texts for them, a locale file from before 1.11.0 has none
+local exact = Config.Locale.storage_slots ~= nil and Config.Locale.player_limit ~= nil
 
 local function capacityOf(plate, model, vtype)
     return Rules.capacityOf(caps, plate, model, vtype)
@@ -58,7 +61,8 @@ end
 --@ special is the place in Config.SpecialRules the client needs to show the same rules
 local function rulesWith(capacity, plate, model, vtype)
     local special = Rules.specialOf(specials, plate, model, vtype)
-    return setmetatable({ capacity = capacity, mode = Cap.mode, slots = Cap.slots, special = special }, { __index = special and specialRules[special] or baseRules })
+    --@ 0 is no limit for the storage library
+    return setmetatable({ capacity = capacity ~= Rules.ENDLESS and capacity or 0, mode = Cap.mode, slots = Rules.slotsOf(slotCaps, plate, model, vtype), exact = exact, special = special }, { __index = special and specialRules[special] or baseRules })
 end
 
 local function stateOf(entity)
@@ -92,8 +96,8 @@ local function ownerOf(plate)
     return owner
 end
 
-local function notify(playerId, key)
-    Config.FrameworkNotify(playerId, key, "error")
+local function notify(playerId, key, ...)
+    Config.FrameworkNotify(playerId, key, "error", ...)
 end
 
 local function log(title, message)
@@ -194,7 +198,7 @@ local function begin(playerId, player, s)
     users[s.plate] = playerId
     store:watch(s.plate, playerId)
 
-    TriggerClientEvent("raven_trunk:opened", playerId, s.plate, store:compact(s.plate), countText(s), s.netId, s.rules.special)
+    TriggerClientEvent("raven_trunk:opened", playerId, s.plate, store:compact(s.plate), countText(s), s.netId, s.rules.special, s.rules.slots)
     RavenHooks.run("OnOpened", playerId, s.plate, s.owner, s.via)
     log("Trunk open", ("%s [%d] opened trunk %s (%s)"):format(player.name(), playerId, s.plate, s.via))
     return true
@@ -299,7 +303,7 @@ RegisterNetEvent("raven_trunk:action", function(act, kind, name, amount)
     local ok, err, moved = store:move(player.raw, s.plate, act, kind, name, amount, s.rules, "Trunk " .. s.plate)
     if not ok then
         if err then
-            notify(playerId, err)
+            notify(playerId, err, name)
         end
         return
     end
@@ -396,7 +400,7 @@ local function storeLinked(playerId, name, count)
     if link and RavenStorage.allowed(link.rules, "items", name) and RavenHooks.allow("CanStore", player.raw, link.plate, name, count) then
         local data = store:load(link.plate)
         if data then
-            local free = link.rules.capacity - store:used(data, Cap.mode)
+            local free = link.rules.capacity > 0 and link.rules.capacity - store:used(data, Cap.mode) or math.huge
             local per = 1
             if Cap.mode == "weight" then
                 per = RavenStorage.item(name).weight or 0
@@ -485,7 +489,7 @@ exports("openRemote", function(playerId, plate, opts)
 end)
 
 exports("usage", function(list)
-    local out, plates, caps = {}, {}, {}
+    local out, plates, caps, slots = {}, {}, {}, {}
     if type(list) ~= "table" then
         return out
     end
@@ -493,7 +497,7 @@ exports("usage", function(list)
         local plate = type(v) == "table" and normalize(v.plate)
         if plate then
             local capacity = capacityOf(plate, v.model, v.type) or 0
-            caps[plate] = capacity
+            caps[plate], slots[plate] = capacity, Rules.slotsOf(slotCaps, plate, v.model, v.type)
             if capacity > 0 then
                 plates[#plates + 1] = plate
             end
@@ -504,8 +508,12 @@ exports("usage", function(list)
         local data = loaded[plate]
         out[plate] = {
             capacity = capacity,
+            unlimited = capacity == Rules.ENDLESS or nil,
             used = data and store:used(data, Cap.mode) or 0,
             mode = Cap.mode,
+            --@ slots is nil without a limit
+            slots = slots[plate],
+            slotsUsed = data and store:slotsUsed(data) or 0,
         }
     end
     return out

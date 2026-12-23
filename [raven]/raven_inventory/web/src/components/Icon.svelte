@@ -41,6 +41,8 @@
     <path d="M5.5 16.5h-1a1 1 0 0 1-1-1v-3.2l1.8-4.6a2 2 0 0 1 1.9-1.2h9.6a2 2 0 0 1 1.9 1.2l1.8 4.6v3.2a1 1 0 0 1-1 1h-1M9.8 16.5h4.4M4 12h16" /><circle cx="8" cy="16.5" r="1.8" /><circle cx="16" cy="16.5" r="1.8" />
   {:else if name === "search"}
     <circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" />
+  {:else if name === "hammer"}
+    <path d="M13.5 9.5 5 18a1.8 1.8 0 0 0 2.5 2.5L16 12" /><path d="M9.5 5.5c2.5-2 6-2 8.5.5l2.5 2.5-4 4-2.5-2.5-1.5.2-1.3-1.3.2-1.4z" />
   {:else if name === "x"}
     <path d="M6 6l12 12M18 6 6 18" />
   {:else if name === "star"}
@@ -79,6 +81,22 @@
     <path d="M3.5 13.5h4.5l1.5 2.5h5l1.5-2.5h4.5" /><path d="M8 6.5H6.3a1 1 0 0 0-.9.6L3.5 13.5v5A1.5 1.5 0 0 0 5 20h14a1.5 1.5 0 0 0 1.5-1.5v-5l-1.9-6.4a1 1 0 0 0-.9-.6H16" /><path d="M12 3.5v7M9.5 8l2.5 2.5L14.5 8" />
   {:else if name === "info"}
     <circle cx="12" cy="12" r="8.5" /><path d="M12 11v5M12 8h.01" />
+  {:else if name === "users"}
+    <circle cx="9" cy="8.5" r="3.5" /><path d="M2.8 19.5c.6-3.6 3-5.5 6.2-5.5s5.6 1.9 6.2 5.5" /><path d="M15.5 5.3a3.4 3.4 0 0 1 0 6.4M17.6 14.3c2 .7 3.2 2.4 3.6 5.2" />
+  {:else if name === "chart"}
+    <path d="M4 20h4v-5H4zM10 20h4v-9h-4zM16 20h4V7h-4z" /><path d="m4.5 9 4.5-4.5M9 8V4.5H5.5" />
+  {:else if name === "gear"}
+    <circle cx="12" cy="12" r="3" /><path d="M12 3.5v2.3M12 18.2v2.3M3.5 12h2.3M18.2 12h2.3M6 6l1.6 1.6M16.4 16.4 18 18M18 6l-1.6 1.6M7.6 16.4 6 18" />
+  {:else if name === "lift"}
+    <path d="M12 14V4M7.5 8.5 12 4l4.5 4.5" /><path d="M4.5 15.5v3A1.5 1.5 0 0 0 6 20h12a1.5 1.5 0 0 0 1.5-1.5v-3" />
+  {:else if name === "list"}
+    <path d="M8.5 6.5h11M8.5 12h11M8.5 17.5h11M4.5 6.5h.01M4.5 12h.01M4.5 17.5h.01" />
+  {:else if name === "columns"}
+    <rect x="3.5" y="4.5" width="7" height="15" rx="1.8" /><path d="M13.5 6.3c0-1 .8-1.8 1.8-1.8h3.4c1 0 1.8.8 1.8 1.8v11.4c0 1-.8 1.8-1.8 1.8h-3.4c-1 0-1.8-.8-1.8-1.8zM17 9.7v4.6M14.8 12h4.4" />
+  {:else if name === "check"}
+    <path d="m5 12.5 4.5 4.5L19 7" />
+  {:else if name === "arrow-right"}
+    <path d="M5 12h14M13 6l6 6-6 6" />
   {:else if name === "ammo"}
     <path d="M9.5 11.5c0-3.4 1-6 2.5-8 1.5 2 2.5 4.6 2.5 8" /><path d="M9 11.5h6v9H9z" /><path d="M9 17.5h6" />
   {:else}

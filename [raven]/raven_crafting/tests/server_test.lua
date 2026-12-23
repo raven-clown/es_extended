@@ -146,7 +146,7 @@ exports = setmetatable({
         isItemGuarded = function(_, id) return world.guarded[id] == true end,
     },
     raven_vault = {
-        canTake = function(_, id, key) return world.vaults[key] and world.may[id] and key .. ":1" or nil end,
+        usableVaults = function(_, id, key) return world.vaults[key] and world.may[id] and { { id = key .. ":1" } } or {} end,
         getVault = function(_, id) return world.vaults[id:match("^[^:]+")] end,
         takeFor = function(_, playerId, key, id, bucket, name, count, logged)
             world.logged = logged
@@ -169,6 +169,16 @@ exports = setmetatable({
             local bag = world.vaults[id:match("^[^:]+")][bucket]
             bag[name] = (bag[name] or 0) + count
             return true
+        end,
+        holdVault = function(_, playerId, key, id)
+            if world.vaultInUse then
+                return false
+            end
+            world.held[#world.held + 1] = { playerId, key, id }
+            return true
+        end,
+        releaseVault = function(_, playerId, id)
+            world.held[#world.held + 1] = { "over", playerId, id }
         end,
     },
     my_exp = {
@@ -219,6 +229,7 @@ end
 
 local function load(recipes, tweak, extra, booting)
     world = {
+        held = {},
         booting = booting,
         time = 100000, handlers = {}, sent = {}, logs = {}, api = {}, bucket = {}, threads = {}, console = {}, loaded = {}, games = {}, game = true,
         rows = {}, saves = {}, deleted = {}, commands = {}, state = {}, events = {}, told = {}, exp = {}, dead = {}, guarded = {}, vip = {}, may = { [1] = true }, started = { raven_vault = true, raven_minigames = true }, reads = 0,
@@ -502,6 +513,36 @@ test("a_vault_gives_what_the_player_does_not_carry", function()
     eq({ home.items.iron, home.items.wood, home.accounts.money }, { 7, 1, 430 })
     eq(world.logs[1][2], "Player1 [1] made sword x1 at bench, from the vault home:1 of raven_vault: iron x3, money x70, wood x1")
     eq(sent("raven_crafting:stored", 1), { { "raven_crafting:stored", 1, 1, { 430, 7, 1 } } })
+end)
+
+test("a_craft_uses_its_vault_from_the_start_to_the_end", function()
+    local BOTH <const> = { { 1, "home", "home:1" }, { "over", 1, "home:1" } }
+    vaulted()
+    start(1, 1, 1, { vault = 1 })
+    eq(world.held, { BOTH[1] })
+    finish()
+    eq(world.held, BOTH)
+
+    vaulted()
+    start(1, 1, 1, { vault = 1 })
+    world.api.stop(1)
+    eq(world.held, BOTH, "stopped")
+
+    vaulted()
+    start(1, 1, 1, { vault = 1 })
+    source = 1
+    world.handlers.playerDropped()
+    eq(world.held, BOTH, "left")
+
+    vaulted()
+    world.vaultInUse = true
+    start(1, 1, 1, { vault = 1 })
+    eq({ told(), world.held, world.vaults.home.items.iron }, { { Config.Locale.vault_busy }, {}, 10 })
+    world.vaultInUse = nil
+    Config.VaultSources.raven_vault.hold, Config.VaultSources.raven_vault.release = nil, nil
+    start(1, 1, 1, { vault = 1 })
+    finish()
+    eq({ world.players[1].items.sword, world.held }, { 1, {} }, "a source without the two")
 end)
 
 test("the_window_hears_what_a_vault_has_left_also_after_opening_it_again", function()

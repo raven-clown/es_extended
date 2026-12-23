@@ -14,16 +14,19 @@
 --@                               craft names it, false for a table with log = false: then the vault should write it down
 --@ give(id, kind, name, count, playerId, spec, logged)
 --@                               puts it back, true when it is in the vault again. The player may have left
+--@ Two more are only for a vault that limits how many use it at the same time:
+--@ hold(id, playerId, spec)      before the craft starts, false when there is no place left
+--@ release(id, playerId, spec)   after it is over, however it ended
 Config.VaultSources = {
-    --@ vault = the name in config.vaults.lua of raven_vault. raven_vault itself checks job, grade, item, its take rule, what may be
-    --@ stored and its hooks, and writes its own log
+    --@ vault = the name in config.vaults.lua of raven_vault. raven_vault itself checks job, grade, item, who has the craft right,
+    --@ what may be stored and its hooks, and writes the history of the vault. Lists every vault of that name the player created or
+    --@ was let into
     raven_vault = {
         ready = function()
             return GetResourceState("raven_vault") == "started"
         end,
         list = function(playerId, player, spec)
-            local id = exports.raven_vault:canTake(playerId, spec.vault)
-            return id and { { id = id } } or {}
+            return exports.raven_vault:usableVaults(playerId, spec.vault) or {}
         end,
         read = function(id, spec)
             return exports.raven_vault:getVault(id, spec.vault or "personal")
@@ -33,6 +36,12 @@ Config.VaultSources = {
         end,
         give = function(id, kind, name, count, playerId, spec, logged)
             return exports.raven_vault:returnFor(playerId, spec.vault, id, kind == "account" and "accounts" or "items", name, count, logged) == true
+        end,
+        hold = function(id, playerId, spec)
+            return exports.raven_vault:holdVault(playerId, spec.vault, id) == true
+        end,
+        release = function(id, playerId)
+            exports.raven_vault:releaseVault(playerId, id)
         end,
     },
 
