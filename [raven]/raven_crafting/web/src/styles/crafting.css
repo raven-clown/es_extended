@@ -19,10 +19,43 @@
   pointer-events: none;
 }
 
+.stage.at-right,
+.stage.at-top-right,
+.stage.at-bottom-right {
+  justify-content: flex-end;
+}
+
+.stage.at-left,
+.stage.at-top-left,
+.stage.at-bottom-left {
+  justify-content: flex-start;
+}
+
+.stage.at-top-left,
+.stage.at-top-right {
+  align-items: flex-start;
+}
+
+.stage.at-bottom-left,
+.stage.at-bottom-right {
+  align-items: flex-end;
+}
+
+.scrim.at-right,
+.scrim.at-top-right,
+.scrim.at-bottom-right {
+  background: linear-gradient(270deg, var(--scrim), transparent 46%);
+}
+
+.scrim.at-left,
+.scrim.at-top-left,
+.scrim.at-bottom-left {
+  background: linear-gradient(90deg, var(--scrim), transparent 46%);
+}
+
 .frame {
   --accent-soft: rgba(var(--accent-rgb), 0.14);
   --accent-line: rgba(var(--accent-rgb), 0.42);
-  --cols: 4;
   --gap: calc(8 * var(--u));
   --card-w: calc(124 * var(--u));
   --card-h: calc(150 * var(--u));
@@ -186,11 +219,41 @@
   gap: calc(12 * var(--u));
 }
 
-.single .body {
-  flex-direction: column;
+.as-side {
+  --margin: calc(44 * var(--u));
+  width: calc(400 * var(--u));
+  max-height: calc(100vh - 2 * var(--margin));
+  margin: var(--margin);
+  gap: calc(10 * var(--u));
+  padding: calc(12 * var(--u));
+}
+
+.as-side .body {
+  flex: 0 1 auto;
+  min-height: 0;
   height: auto;
-  min-height: calc(440 * var(--u));
-  max-height: calc(4 * var(--card-h) + 3 * var(--gap) + 74 * var(--u));
+}
+
+.as-side .pane.side {
+  width: 100%;
+  --step-w: calc(178 * var(--u));
+}
+
+.as-stage {
+  --view: calc(572 * var(--u));
+  --card-h: max(150 * var(--u), (var(--view) - 28 * var(--u) - (var(--lines) - 1) * var(--gap)) / var(--lines));
+  --art: calc(64 * var(--u));
+}
+
+.as-stage .body {
+  height: max(var(--view), calc(var(--lines) * var(--card-h) + (var(--lines) - 1) * var(--gap) + 28 * var(--u)));
+}
+
+.tiles {
+  flex-shrink: 0;
+  display: grid;
+  grid-template-columns: repeat(var(--n), minmax(0, 1fr));
+  gap: calc(6 * var(--u));
 }
 
 .pane {
@@ -214,9 +277,6 @@
   width: var(--side-w);
 }
 
-.single .pane.side {
-  flex: 1;
-}
 
 .rim {
   --edge: calc(4 * var(--u));

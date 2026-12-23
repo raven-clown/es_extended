@@ -1,21 +1,22 @@
 <script>
+  import Icon from "./Icon.svelte";
   import Thing from "./Thing.svelte";
   import SubtleNumber from "./SubtleNumber.svelte";
   import { ui } from "../lib/state.svelte.js";
   import { labelOf } from "../lib/rules.js";
   import { amount } from "../lib/format.js";
 
-  let { thing, have = null, need = null, note = "", tone = "", end } = $props();
+  let { thing, have = null, need = null, note = "", tool = false, end } = $props();
 
   const lacking = $derived(have != null && have < need);
   const fmt = $derived((n) => amount(thing, n));
 </script>
 
-<div class="part {tone}" class:lacking>
+<div class="part" class:lacking>
   <span class="well"><Thing {thing} /></span>
   <span class="text">
     <span class="name">{labelOf(thing, ui.names)}</span>
-    {#if note}<span class="note">{note}</span>{/if}
+    {#if note}<span class="note">{#if tool}<Icon name="wrench" size={10} />{/if}{note}</span>{/if}
   </span>
   {#if end}
     {@render end()}
@@ -81,6 +82,11 @@
     font-size: calc(10.5 * var(--u));
     line-height: 1.35;
     color: var(--muted);
+  }
+  .note :global(.icon) {
+    display: inline-block;
+    margin-right: calc(4 * var(--u));
+    vertical-align: calc(-1 * var(--u));
   }
   .count {
     flex-shrink: 0;

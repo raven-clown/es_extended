@@ -67,6 +67,10 @@
     <circle cx="8" cy="15" r="4" /><path d="m11 12 8.5-8.5M16 7l2.5 2.5" />
   {:else if name === "star"}
     <path d="m12 3.8 2.5 5.1 5.6.8-4 3.9.9 5.6-5-2.6-5 2.6.9-5.6-4-3.9 5.6-.8z" />
+  {:else if name === "home"}
+    <path d="M4 11 12 4.5 20 11M6 9.5V19h12V9.5" /><path d="M10 19v-5h4v5" />
+  {:else if name === "users"}
+    <circle cx="9" cy="8.5" r="3" /><path d="M3.5 19c.3-3.2 2.4-5 5.5-5s5.2 1.8 5.5 5" /><path d="M15.5 5.8a3 3 0 0 1 0 5.4M17 14.3c2 .6 3.2 2.200 3.500 4.700" />
   {:else if name === "box"}
     <path d="m12 3 8.5 4.5v9L12 21l-8.5-4.5v-9z" /><path d="m3.5 7.5 8.5 4.5 8.5-4.5M12 12v9" />
   {:else if name === "bag"}

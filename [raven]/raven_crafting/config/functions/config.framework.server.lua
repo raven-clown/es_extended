@@ -5,7 +5,13 @@ local function weapon(xPlayer, name)
     return held and { ammo = held.ammo or 0, tint = held.tintIndex, components = held.components } or nil
 end
 
---@ thing = { kind = "item" | "weapon" | "account", name, count, ammo }
+--@ The functions of config.custom.server.lua for what another script keeps
+local function custom(name, act)
+    local entry = (Config.CustomActions or {})[name]
+    return type(entry) == "table" and type(entry[act]) == "function" and entry[act] or nil
+end
+
+--@ thing = { kind = "item" | "weapon" | "account" | "custom", name, count, ammo }
 local function read(xPlayer)
     local self = {
         source = xPlayer.source,
@@ -27,6 +33,9 @@ local function read(xPlayer)
             local account = xPlayer.getAccount(name)
             return account and math.floor(account.money) or 0
         end
+        if kind == "custom" then
+            return math.floor(tonumber(custom(name, "get")(xPlayer.source)) or 0)
+        end
         local held = xPlayer.getInventoryItem(name)
         return held and held.count or 0
     end
@@ -40,6 +49,9 @@ local function read(xPlayer)
     function self.take(thing, reason)
         if thing.kind == "account" then
             return xPlayer.removeAccountMoney(thing.name, thing.count, reason) == true
+        end
+        if thing.kind == "custom" then
+            return custom(thing.name, "take")(xPlayer.source, thing.count, reason) ~= false
         end
         if thing.kind == "weapon" then
             local held = weapon(xPlayer, thing.name)
@@ -57,6 +69,9 @@ local function read(xPlayer)
     function self.give(thing, reason, held, force)
         if thing.kind == "account" then
             return xPlayer.addAccountMoney(thing.name, thing.count, reason) == true
+        end
+        if thing.kind == "custom" then
+            return custom(thing.name, "give")(xPlayer.source, thing.count, reason) ~= false
         end
         if thing.kind == "weapon" then
             if xPlayer.hasWeapon(thing.name) then
@@ -107,8 +122,12 @@ function Config.FrameworkItems()
     return ESX.GetItems()
 end
 
---@ True when the framework knows an account or a weapon. Used to check the config on start
+--@ True when the framework knows an account or a weapon, or the functions of a custom thing are there. Used to check the
+--@ config on start
 function Config.FrameworkKnows(kind, name)
+    if kind == "custom" then
+        return custom(name, "get") ~= nil and custom(name, "take") ~= nil and custom(name, "give") ~= nil
+    end
     if kind == "account" then
         for _, account in ipairs(ESX.GetConfig("Accounts") or {}) do
             if account.name == name then

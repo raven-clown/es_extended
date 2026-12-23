@@ -31,6 +31,14 @@ function TriggerEvent(name, text, kind)
     if name == Config.EventRoute.notify then world.notes[#world.notes + 1] = { text, kind } end
 end
 function GetResourceState(name) return name == "raven_notify" and "started" or "missing" end
+GlobalState = setmetatable({}, { __index = function(_, name) return world.state[name] end })
+function AddStateBagChangeHandler(name, _, fn)
+    world.move = function(value)
+        world.state[name] = value
+        fn("global", name, value)
+    end
+end
+function DisableControlAction() end
 function CreateThread(fn) world.threads[#world.threads + 1] = coroutine.create(fn) end
 function Wait() coroutine.yield() end
 function GetGameTimer() return world.clock or 0 end
@@ -85,7 +93,7 @@ local BENCH = vector3(10.0, 10.0, 30.0)
 
 local function load(extra, window)
     world = {
-        page = {}, nui = {}, items = {}, handlers = {}, sent = {}, notes = {}, threads = {}, commands = {}, api = {}, particles = {}, sounds = {}, pos = vector3(0.0, 0.0, 0.0),
+        state = {}, page = {}, nui = {}, items = {}, handlers = {}, sent = {}, notes = {}, threads = {}, commands = {}, api = {}, particles = {}, sounds = {}, pos = vector3(0.0, 0.0, 0.0),
         job = { name = "unemployed", grade = 0 },
     }
     Config, CraftBook, CraftRules, RavenPoints, RavenPointsRules, RavenPointsAdapter = nil, nil, nil, nil, nil, nil
@@ -343,8 +351,8 @@ test("the_window_asks_with_numbers_and_shows_the_answer_itself", function()
     net("started", 1, 1, 1, 2)
     net("round", 1)
     eq({ shown("round").round, world.bar }, { 1 })
-    net("made", 1, 3, 1, 60)
-    eq({ shown("made").outcome, shown("made").points, shown("made").used, shown("made").left }, { "success", 3, 1, 60 })
+    net("made", 1, 3, { { 2, 1, 60 } })
+    eq({ shown("made").outcome, shown("made").points, shown("made").counters }, { "success", 3, { { counter = 2, points = 1, left = 60 } } })
     net("round", 2)
     net("made", 3)
     net("ended", 1, 1)
@@ -421,4 +429,73 @@ test("a_stop_of_the_resource_gives_the_mouse_back", function()
     openBench()
     world.handlers.onResourceStop("raven_crafting")
     eq(world.focus, false)
+end)
+
+test("a_table_that_moves_is_only_there_where_the_server_says", function()
+    load({ points = { { coords = BENCH }, { coords = vector3(500.0, 0.0, 0.0) } }, roam = { minutes = 30, tell = true } })
+    stand(BENCH)
+    eq(world.text, nil)
+    world.move({ ["1"] = { 1 } })
+    stand(BENCH)
+    eq(world.text, "[E] Bench")
+    world.move({ ["1"] = { 2 } })
+    stand(BENCH)
+    eq({ world.text, world.notes }, { nil, { { "Bench is somewhere else now", "info" } } })
+end)
+
+test("a_recipe_that_gives_nothing_has_a_picture_and_words_of_its_own", function()
+    openBench({ recipes = { { name = "parcel", label = "Parcel", image = "box.png", uses = { item = "iron" }, verb = "deliver", send = { export = "a:b" } },
+        { gives = { item = "axe" }, uses = { item = "iron" }, verb = "Repair" } } })
+    local recipes = shown("open").table.recipes
+    eq({ recipes[1].image, recipes[1].methods[1].gives, recipes[1].methods[1].button, recipes[2].methods[1].button }, { "box.png", {}, "Hand in", "Repair" })
+    world.nui.close({})
+    net("started", 1, 1, 1, 1)
+    net("round", 1)
+    eq(world.bar.label, "Handing in Parcel (1 of 1)")
+    net("made", 1)
+    net("made", 3)
+    eq(world.notes, { { "You handed in Parcel", "success" }, { "Parcel was not accepted", "error" } })
+end)
+
+test("every_verb_can_be_filled_in", function()
+    load()
+    for name, words in pairs(Config.Locale.verbs) do
+        for _, code in ipairs({ "crafting", "crafted", "failed" }) do
+            eq(type((words[code] or Config.Locale[code]):format("Thing", 1, 2)), "string", name)
+        end
+    end
+end)
+
+test("a_craft_of_another_table_stays_out_of_the_open_window", function()
+    load(nil, {})
+    stand(BENCH)
+    net("opened", 1, 1, {}, {})
+    AddTable({ name = "z", points = {}, recipes = {} })
+    world.handlers["raven_crafting:started"](9, 1, 1, 1)
+    eq(select(2, shown("started")), 0)
+end)
+
+test("the_result_of_a_window_that_closes_itself_comes_as_a_message", function()
+    openBench(nil, { closeWhenDone = true })
+    net("started", 1, 1, 1, 1)
+    net("round", 1)
+    net("made", 2)
+    net("ended", 1, 0)
+    eq(world.notes, { { "Guaranteed: you made Sword", "success" } })
+    openBench(nil, { closeWhenDone = true })
+    net("started", 1, 1, 1, 3)
+    net("made", 1)
+    net("made", 3)
+    net("ended", 1, 1)
+    eq(world.notes, { { "1 of 2 worked", "success" } })
+end)
+
+test("limits_and_opening_hours_reach_the_window", function()
+    load({ recipes = { { gives = { item = "axe" }, uses = { item = "iron" }, limit = { { count = 3, hours = 1 }, { count = 9, every = "day", per = "server" } } } } }, {})
+    stand(BENCH)
+    net("opened", 1, 1, { { 2, 4, 60 } }, {}, nil, nil, { { 0, 0, true, 300 }, { 1, 1, false } })
+    local open = shown("open")
+    eq(open.table.recipes[1].methods[1].limits, { { counter = 1, count = 3, per = "player" }, { counter = 2, count = 9, per = "server" } })
+    eq(open.state.hours, { { recipe = 0, method = 0, open = true, left = 300 }, { recipe = 1, method = 1, open = false } })
+    eq({ open.table.layout, open.table.position, open.table.side, open.table.stage }, { "auto", "right", 3, 8 })
 end)

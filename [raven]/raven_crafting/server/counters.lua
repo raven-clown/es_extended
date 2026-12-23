@@ -70,6 +70,25 @@ function Counters.set(entry, name, points, since)
     entry.changed[name] = true
 end
 
+--@ Starts a counter over for one owner, or for everybody. No name is every counter of the owner. What is in memory goes at once, the database follows
+---@return boolean forgotten
+function Counters.forget(name, owner)
+    for identifier, entry in pairs(cache) do
+        if not owner or owner == identifier then
+            if name then
+                entry.values[name], entry.changed[name] = nil, nil
+            else
+                entry.values, entry.changed = {}, {}
+            end
+        end
+    end
+    local ok, err = pcall(Config.DatabaseForget, name, owner)
+    if not ok then
+        Console.error("counters", "%s could not be reset: %s", name or owner, tostring(err))
+    end
+    return ok
+end
+
 --@ Whether a name fits in the table
 function Counters.valid(name)
     return type(name) == "string" and name ~= "" and #name <= NAME_MOST
@@ -92,7 +111,8 @@ local function write(marks)
     if not ok or err == nil then
         Console.error("counters", "%d counters could not be saved, they are tried again: %s", #rows, tostring(err))
         for i = 1, #marks do
-            marks[i].entry.changed[marks[i].name] = true
+            --@ It may have been reset meanwhile
+            marks[i].entry.changed[marks[i].name] = marks[i].entry.values[marks[i].name] and true or nil
         end
     end
 end

@@ -2,24 +2,21 @@
   import Icon from "./Icon.svelte";
   import Thing from "./Thing.svelte";
   import TextSwap from "./TextSwap.svelte";
-  import { ui, t } from "../lib/state.svelte.js";
-  import { haveOf, recipePictures, titleOf, vaultsOf } from "../lib/rules.js";
-  import { fill, short, span } from "../lib/format.js";
+  import { ui, t, wordsFor } from "../lib/state.svelte.js";
+  import { faceOf, haveOf, recipePictures, titleOf, vaultsOf } from "../lib/rules.js";
+  import { fill, short } from "../lib/format.js";
 
   let { recipe, status, selected = false, onpick } = $props();
 
-  const ICONS = { locked: "lock", off: "lock", limited: "clock", carried: "bag" };
+  const ICONS = { locked: "lock", off: "lock", gone: "lock", limited: "clock", closed: "clock", over: "check", carried: "bag" };
 
   const method = $derived(recipe.methods[status.method - 1]);
-  const gives = $derived(recipe.methods[0].gives[0]);
+  const gives = $derived(faceOf(recipe));
   const vault = $derived(vaultsOf(ui.state, method).find((v) => v.place === ui.vault) ?? null);
   const running = $derived(ui.run && !ui.run.waiting && ui.run.recipe === recipe.index);
   const text = $derived.by(() => {
-    if (running) return fill(t("round"), ui.run.round, ui.run.count);
-    if (status.kind === "ready") return status.times > 1 ? fill(t("ready_times"), status.times) : t("ready");
-    if (status.kind === "missing") return fill(t("missing"), status.missing);
-    if (status.kind === "limited") return fill(t("limited"), span(status.wait));
-    return t(status.kind);
+    if (running) return ui.run.count > 1 ? fill(t("round"), ui.run.round, ui.run.count) : t("working");
+    return wordsFor(status);
   });
   const title = $derived(titleOf(recipe, ui.names));
 </script>
@@ -58,12 +55,15 @@
     --edge-ring: var(--accent-line);
   }
   .art {
-    width: calc(60 * var(--u));
-    height: calc(60 * var(--u));
+    width: var(--art, calc(60 * var(--u)));
+    height: var(--art, calc(60 * var(--u)));
     transition:
       opacity var(--dur-fast) var(--ease),
       filter var(--dur-fast) var(--ease);
   }
+  .gone .art,
+  .over .art,
+  .closed .art,
   .locked .art,
   .off .art,
   .limited .art,

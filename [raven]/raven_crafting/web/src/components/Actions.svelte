@@ -3,9 +3,9 @@
   import Stepper from "./Stepper.svelte";
   import SubtleNumber from "./SubtleNumber.svelte";
   import TextSwap from "./TextSwap.svelte";
-  import { ui, t, ctx } from "../lib/state.svelte.js";
+  import { ui, t, ctx, wordsFor } from "../lib/state.svelte.js";
   import { statusOf, titleOf } from "../lib/rules.js";
-  import { fill, num, span } from "../lib/format.js";
+  import { fill, num } from "../lib/format.js";
   import { fadeBlur } from "../lib/motion.js";
 
   let { recipe, pick, oncraft, onstop } = $props();
@@ -17,8 +17,7 @@
   const face = $derived.by(() => {
     if (status.kind === "ready") return method.most > 1 ? "count" : "one";
     if (status.kind === "missing") return t("not_ready");
-    if (status.kind === "limited") return fill(t("limited"), span(status.wait));
-    return t(status.kind);
+    return wordsFor(status);
   });
 
   $effect(() => {
@@ -48,7 +47,7 @@
         <button type="button" class="craft" disabled={status.kind !== "ready"} onclick={oncraft}>
           <TextSwap value={face}>
             {#snippet children(k)}
-              {#if k === "count"}{fill(t("craft_times"), "").trimEnd()}<SubtleNumber value={pick.count} format={num} />{:else if k === "one"}{t("craft")}{:else}{k}{/if}
+              {#if k === "count"}{fill(t("times"), method.button, "").trimEnd()}<SubtleNumber value={pick.count} format={num} />{:else if k === "one"}{method.button}{:else}{k}{/if}
             {/snippet}
           </TextSwap>
         </button>
@@ -73,7 +72,7 @@
     gap: calc(8 * var(--u));
   }
   .step {
-    width: calc(214 * var(--u));
+    width: var(--step-w, calc(214 * var(--u)));
     flex-shrink: 0;
     display: grid;
   }

@@ -41,6 +41,17 @@ function Config.DatabaseClean()
     return MySQL.update.await(("DELETE FROM `%s` WHERE `points` = 0"):format(TABLE))
 end
 
+--@ Forgets one counter of everybody. owner = only this one, name = nil is everything of the owner
+function Config.DatabaseForget(name, owner)
+    if not name then
+        return MySQL.update.await(("DELETE FROM `%s` WHERE `identifier` = ?"):format(TABLE), { owner })
+    end
+    if owner then
+        return MySQL.update.await(("DELETE FROM `%s` WHERE `name` = ? AND `identifier` = ?"):format(TABLE), { name, owner })
+    end
+    return MySQL.update.await(("DELETE FROM `%s` WHERE `name` = ?"):format(TABLE), { name })
+end
+
 --@ The vaults of nc_vault in one group. owner limits them to one player, nil finds the vault of a job
 function Config.DatabaseVaults(group, owner)
     if owner then

@@ -6,7 +6,7 @@ local Window, Rules = CraftWindow, CraftRules
 local L = Config.Locale
 local settings = type(Config.Window) == "table" and Config.Window or { enable = Config.Window ~= false }
 
---@ { entry, aside, held } while a table is open. aside = true hides it for the game of a recipe
+--@ { entry, aside, held, customs } while a table is open. aside = true hides it for the game of a recipe
 local open = nil
 --@ The recipe the player looked at last, for each table
 local last = {}
@@ -30,6 +30,18 @@ local function id(thing)
     return thing.kind .. ":" .. thing.name
 end
 
+--@ The key that closed the window would open the pause menu
+local function holdPause()
+    CreateThread(function()
+        local stop = GetGameTimer() + 350
+        while GetGameTimer() < stop do
+            DisableControlAction(0, 199, true)
+            DisableControlAction(0, 200, true)
+            Wait(0)
+        end
+    end)
+end
+
 function Window.enabled()
     return settings.enable ~= false
 end
@@ -47,6 +59,18 @@ end
 --@ Texts that are shown in the window do not come as a message too, unless the config wants both
 function Window.speaks()
     return Window.shown() and settings.messages ~= true
+end
+
+--@ The window closes by itself after this, so the result has to come another way
+function Window.leaves(made)
+    return settings.closeWhenDone == true and made > 0
+end
+
+--@ The words of a verb, see verbs in config.locale.lua
+---@return table
+function Window.words(method)
+    local verbs = L.verbs or {}
+    return verbs[method.verb or "craft"] or { button = method.verb or "Craft" }
 end
 
 local function label(thing)
@@ -87,8 +111,12 @@ local function readMethod(method, names)
         onFail = plain(method.onFail, names),
         vaults = method.vaults,
         guarantee = method.guarantee and { counter = method.guarantee.counter, after = method.guarantee.after } or nil,
-        limit = method.limit and { counter = method.limit.counter, count = method.limit.count, seconds = method.limit.seconds } or nil,
+        limits = {},
+        button = Window.words(method).button,
     }
+    for i, limit in ipairs(method.limits) do
+        out.limits[i] = { counter = limit.counter, count = limit.count, per = limit.per }
+    end
     for i, need in ipairs(method.needs) do
         out.needs[i].onSuccess = plain(need.onSuccess, names)
         out.needs[i].onFail = plain(need.onFail, names)
@@ -111,7 +139,9 @@ local function readTable(entry)
         }
     end
     return {
-        name = entry.name, label = entry.label, theme = entry.theme, hide = entry.hide, recipes = recipes, categories = entry.categories,
+        name = entry.name, label = entry.label, theme = entry.theme, icon = entry.icon, hide = entry.hide, recipes = recipes, categories = entry.categories,
+        layout = entry.layout or settings.layout or "auto", position = entry.position or settings.position or "right",
+        side = settings.side, stage = settings.stage,
     }, names
 end
 
@@ -119,7 +149,7 @@ end
 local function heldNow()
     local all, out = Config.FrameworkHeld(), {}
     for thing in pairs(open.names) do
-        local count = all[thing]
+        local count = all[thing] or open.customs[thing]
         out[thing] = count and count > 0 and count or nil
     end
     return out
@@ -164,25 +194,40 @@ local function readVault(entry, counts)
     return out
 end
 
---@ state = { counters, vaults, denied } of the server
+--@ The counts of other scripts come in the order of entry.customs
+local function readCustoms(entry, counts)
+    local out = {}
+    for i, name in ipairs(entry.customs) do
+        out["custom:" .. name] = counts and counts[i]
+    end
+    return out
+end
+
+--@ state = { counters, vaults, denied, customs, hours } of the server
 local function readState(entry, state, sources)
-    local counters, vaults, denied = {}, {}, {}
+    local counters, vaults, denied, hours = {}, {}, {}, {}
     for i, row in ipairs(state.counters) do
         counters[i] = { counter = row[1], points = row[2], left = row[3] }
     end
     for i, row in ipairs(state.vaults) do
         local source = sources[row[1]]
-        vaults[i] = { place = i, index = row[1], label = row[2] or source.label or source.source, held = readVault(entry, row[3]) }
+        vaults[i] = {
+            place = i, index = row[1], label = row[2] or source.label or source.source, group = source.group or row[2] and source.label or nil,
+            key = row[4], held = readVault(entry, row[3]),
+        }
     end
     for i, row in ipairs(state.denied or {}) do
         denied[i] = { recipe = row[1], method = row[2], why = row[3] == 2 and "unavailable" or "no_access" }
     end
-    return { counters = counters, vaults = vaults, denied = denied }
+    for i, row in ipairs(state.hours or {}) do
+        hours[i] = { recipe = row[1], method = row[2], open = row[3], left = row[4] }
+    end
+    return { counters = counters, vaults = vaults, denied = denied, hours = hours }
 end
 
 ---@param craft table|nil What runs right now, see Window.started
 function Window.open(entry, state, sources, craft)
-    local mine = { entry = entry, sources = sources }
+    local mine = { entry = entry, sources = sources, customs = readCustoms(entry, state.customs) }
     local data, names = readTable(entry)
     mine.names = names
     local again = open ~= nil
@@ -199,6 +244,7 @@ function Window.open(entry, state, sources, craft)
         look = Config.Look,
         images = Config.ImagePath,
         icons = Config.AccountIcons,
+        customs = Config.Customs,
         search = settings.search,
     })
     focus(true)
@@ -216,6 +262,7 @@ function Window.close()
     send("close")
     if shown then
         focus(false)
+        holdPause()
     end
     Window.closed(entry)
     return true
@@ -230,10 +277,16 @@ local function aside(on)
     end
 end
 
+--@ A script can start a craft of another table while this one is open
+local function shows(entry)
+    return open ~= nil and open.entry == entry
+end
+Window.shows = shows
+
 --@ craft = { recipe, method, count, round, duration, passed }: numbers, passed is the ms that went by in this round
-function Window.started(craft, hasGame)
-    if not open then
-        return
+function Window.started(entry, craft, hasGame)
+    if not shows(entry) then
+        return hasGame and Window.close()
     end
     send("started", { craft = craft })
     if settings.stay == false then
@@ -243,24 +296,37 @@ function Window.started(craft, hasGame)
     end
 end
 
-function Window.round(round)
-    if open then
+function Window.round(entry, round)
+    if shows(entry) then
         send("round", { round = round })
     end
 end
 
-function Window.made(outcome, points, used, left)
-    if open then
-        send("made", { outcome = outcome, points = points, used = used, left = left })
+--@ limits = { { counter, used, seconds left }, ... }
+function Window.made(entry, outcome, points, limits)
+    if shows(entry) then
+        local counters = {}
+        for i, row in ipairs(limits or {}) do
+            counters[i] = { counter = row[1], points = row[2], left = row[3] }
+        end
+        send("made", { outcome = outcome, points = points, counters = counters })
     end
 end
 
-function Window.ended(made, failed)
-    if not open then
+function Window.customs(entry, counts)
+    if shows(entry) then
+        open.customs = readCustoms(entry, counts)
+        open.held = heldNow()
+        send("held", { held = open.held })
+    end
+end
+
+function Window.ended(entry, made, failed)
+    if not shows(entry) then
         return
     end
     send("ended", { made = made, failed = failed })
-    if settings.closeWhenDone == true and made > 0 then
+    if Window.leaves(made) then
         Window.close()
     else
         aside(false)

@@ -17,14 +17,18 @@ function R.prepare(p)
     return p
 end
 
+--@ hidden = true takes a point away with its prop, ped and blip until it is false again
 function R.visible(p)
-    return p.canSee == nil or p.canSee(p) == true
+    return not p.hidden and (p.canSee == nil or p.canSee(p) == true)
 end
 
 ---@return string? what "spawn", "despawn" or nil for the prop and ped of the point at distance d
 function R.stream(p, d)
     if not p.object and not p.ped then
         return nil
+    end
+    if p.hidden then
+        return p.entity and "despawn" or nil
     end
     if d <= STREAM_IN and not p.entity and not p.spawning and not p.failed then
         return "spawn"

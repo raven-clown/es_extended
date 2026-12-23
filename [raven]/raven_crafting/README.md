@@ -1,17 +1,20 @@
 # raven_crafting
 
-Crafting tables for raven_core. Several ways to make the same thing, a chance to fail, boosters, protection, a guarantee after enough failures, and ingredients that come from vaults.
+Crafting tables, exchanges and deliveries for raven_core. Several ways to make the same thing, a chance to fail, boosters, protection, a guarantee after enough failures, and ingredients that come from vaults.
 
 ## Features
 
-- A window with search, categories, pictures, the chance, what is missing and how many the player can make. It has its own look for every table if you want one
+- A window that fits the table: a small panel at the edge for a few recipes, a big picture in the middle for some more, a list with search and categories for many. It shows the chance, what is missing and how many the player can make
 - As many tables as you like, each in a file of its own, at as many places as you like, with marker, blip, prop, ped and text in the world
-- Items, weapons and money both as ingredients and as results, extras with a chance of their own
+- Items, weapons, money and points of other scripts like experience, both as ingredients and as results, extras with a chance of their own
+- Recipes that only tell another script, with a picture, and show whether it worked
 - Several methods for one recipe: cheap and risky, or expensive and sure
 - Tools that are needed but stay, break when it fails, or turn into something else
 - Boosters that raise the chance, protection that saves the tools or everything when it fails, and something back for a failure
 - A guarantee: after a number of failures the next one works. Recipes can share the count
-- Limits for each player, for example 5 a day. Both survive a restart
+- Limits for each player, each job or the whole server: for some hours, every day, week or month, or once ever. Both survive a restart
+- Things that are handed out for free, one for each officer for example, and counted again after they leave the job
+- Opening hours, dates, and tables that move from place to place
 - Ingredients and money from the vaults of [raven_vault](../raven_vault/README.md) or a vault script of your own
 - A game of [raven_minigames](../raven_minigames/README.md) before the craft
 - Jobs, grades, groups, duty and routing buckets for a table, a recipe or a method
@@ -29,7 +32,7 @@ Crafting tables for raven_core. Several ways to make the same thing, a chance to
 ## Requirements
 
 - raven_core 3.7.0 or newer
-- [raven_lib](../../[core]/raven_lib/README.md) 1.4.0 or newer
+- [raven_lib](../../[core]/raven_lib/README.md) 1.5.0 or newer
 - oxmysql
 - Optional: [raven_notify](../raven_notify/README.md) for the progress bar, prompts and sounds, raven_vault 2.10.0 or newer, raven_minigames 1.0.1 or newer, [raven_logs](../raven_logs/README.md) 1.7.0 or newer
 
@@ -66,18 +69,20 @@ AddTable({
 })
 ```
 
-An item is `{ item = "bread", count = 2 }`, a weapon `{ weapon = "WEAPON_BAT" }`, money `{ account = "money", count = 500 }`. A field takes one of them or a list.
+An item is `{ item = "bread", count = 2 }`, a weapon `{ weapon = "WEAPON_BAT" }`, money `{ account = "money", count = 500 }`, points of another script `{ custom = "exp", count = 50 }`. A field takes one of them or a list.
 
 ### Fields of a recipe
 
-Every field can also stand in one of its `methods`. A method uses what the recipe says when it says nothing, and `false` turns it off for that method. `duration`, `most`, `game`, `act`, `effects` and `vaults` can stand in the table too, for all its recipes.
+Every field can also stand in one of its `methods`. A method uses what the recipe says when it says nothing, and `false` turns it off for that method. `duration`, `most`, `game`, `act`, `effects`, `verb` and `vaults` can stand in the table too, for all its recipes.
 
 | Field | Meaning |
 | --- | --- |
 | `name` | Id of the recipe. Left out it is the name of what it makes |
 | `label`, `description`, `image`, `hint` | Texts and picture |
-| `gives` | What it makes. The first is the recipe itself, the others can have a `chance` |
-| `uses` | Used up every time |
+| `gives` | What it makes. The first is the recipe itself, the others can have a `chance`. Left out it only does what `send` says, and needs a `label` |
+| `send` | Tells another script, see [Other scripts](#other-scripts) |
+| `verb` | Words of the button and the messages: `exchange`, `deliver`, `sell`, `wash`, `claim`, `upgrade`, or a text for the button |
+| `uses` | Used up every time. Can be left out when there is a `limit`, or with `free = true` |
 | `cost` | Money for every craft: `500`, or `{ account = "bank", count = 500 }` |
 | `needs` | Has to be there and stays. `onFail = "break"` takes it when the craft fails, `onSuccess = { item = "..." }` turns it into something |
 | `chance` | Above 0 up to 100. Left out it always works. `hideChance = true` keeps it secret |
@@ -85,7 +90,8 @@ Every field can also stand in one of its `methods`. A method uses what the recip
 | `protect` | One item the player can add. A failure then breaks nothing in `needs`, with `savesUses = true` it keeps the ingredients and money too, and there is no `onFail` then |
 | `onFail` | What the player gets for a failure |
 | `guarantee` | `{ name = "rifles", after = 10 }`: after ten failures the next one works, and uses no booster or protection. The same name shares the count. `reset = true` starts over after every success |
-| `limit` | `{ count = 5, hours = 24 }` with `days`, `hours`, `minutes` or `seconds`. `tries = true` counts failures, `name` shares it with other recipes |
+| `limit` | See [Limits](#limits) |
+| `open` | See [Time and place](#time-and-place) |
 | `duration` | ms one craft takes, 300 at least |
 | `most` | The most in a row |
 | `game` | `"ring"` or `{ name = "ring", difficulty = "hard" }`. Losing it, or stopping while it is on, is a failure and paid at once, it ends the row and the next craft waits for the time of this one. `lost = "stop"` stops and uses nothing |
@@ -97,10 +103,61 @@ Every field can also stand in one of its `methods`. A method uses what the recip
 
 The fields of a table and all the rest are explained at the top of `config/tables/workbench.lua`. A recipe with a mistake is left out, and the console says which one and why.
 
+### Limits
+
+| Limit | Meaning |
+| --- | --- |
+| `{ count = 5, hours = 24 }` | Five in the 24 hours after the first one. `days`, `hours`, `minutes` and `seconds` |
+| `{ count = 5, every = "day", at = "06:00" }` | Five a day, starts over at six. `"hour"`, `"week"` with `on = "mon"`, `"month"` with `on = 1` to `28` |
+| `{ count = 1, ever = true }` | Once and never again |
+| `per = "server"`, `per = "job"` | Everyone together, or everyone in the job of the player |
+| `tries = true` | Counts failures too |
+| `name = "..."` | Shares the count with other recipes that use the same time |
+| `whileJob = true` | Starts over when the player leaves the jobs that may use the recipe. `whileJob = { "police", "offpolice" }` names them, so going off duty is not leaving |
+| `takeBack = true` | With `whileJob`: takes what was made when the player leaves. Only what they carry, and only while they are online |
+| `owned = true` | Counts only what the player still carries, so a lost one can be made again. What is in a vault or a car is not carried |
+
+A recipe can have a list of them, all have to allow it. One taser for each officer, free:
+
+```lua
+{
+    gives = { weapon = "WEAPON_STUNGUN" },
+    verb = "claim",
+    jobs = { police = 0 },
+    limit = { count = 1, ever = true, whileJob = true, takeBack = true },
+}
+```
+
+### Time and place
+
+`open` stands in a table, a recipe or a method: `{ from = "20:00", to = "23:00", days = { "fri", "sat" } }`, or a list of them. `after` and `before` take a date like `"2026-12-24"` or `"2026-12-24 18:00"`. It is the clock of the server.
+
+`roam = { show = 1, minutes = 30, tell = true }` in a table shows one of its `points` at a time and moves it every 30 minutes. `tell` sends a message to everyone. `hide = { closed = true }` takes the points away while the table is closed.
+
+### Other scripts
+
+```lua
+{
+    name = "lesson",
+    label = "Driving lesson",
+    image = "licence.png",
+    verb = "deliver",
+    uses = { custom = "exp", count = 100 },
+    send = { export = "my_school:addLesson", args = { "car" }, must = true },
+}
+```
+
+`send` is an `export`, an `event` on the server or a `clientEvent`, or a list of them. An export and an event get the player id, then `args`, the craft and the outcome. `on` is `"success"`, `"failed"` or `"always"`. With `must = true` the export is asked before anything is given: when it returns `false` or fails, the player gets everything back.
+
+`custom` are points another script keeps. Name them in `Config.Customs` and write how to read, take and give them in `config/functions/config.custom.server.lua`.
+
 ### The window of a table
 
 | Field | Meaning |
 | --- | --- |
+| `layout` | `"side"`, `"stage"` or `"grid"`. Left out it is a panel up to 3 recipes, the big picture up to 8 and the list for more. The numbers are in `Config.Window` |
+| `position` | Where the panel is: `right`, `left`, `center`, `top-right`, `bottom-right`, `top-left`, `bottom-left` |
+| `icon` | In the corner of the window: a name like `shield` or the address of a picture |
 | `categories` | Tabs above the recipes |
 | `hide = { recipes = true }` | Shows one recipe without the list, for a small table |
 | `hide = { categories = true }`, `hide = { all = true }` | No tabs, or no tab for everything |
@@ -109,7 +166,7 @@ The fields of a table and all the rest are explained at the top of `config/table
 
 ### Vaults
 
-The player picks a vault. What they carry is used first, the vault gives the rest. Tools, boosters, protection and weapons have to be on the player, and what is made always goes to the player. raven_vault treats it like taking things out by hand: its rules, hooks and logs count.
+The player picks one vault. The list says how many of the ingredients each one completes, with the best on top, and `group = "Family"` in the config puts vaults together. With a single vault it is only a tick. What they carry is used first, the vault gives the rest. When two players want the last of something at the same moment, one of them gets it and the other keeps everything. Tools, boosters, protection and weapons have to be on the player, and what is made always goes to the player. raven_vault treats it like taking things out by hand: its rules, hooks and logs count.
 
 `config/functions/config.vault.server.lua` holds the vault scripts it can use. Another one is five functions: is it running, which vaults may this player use, what is in it, take, give back. The entry for `nc_vault` follows its manual and has not been run against it.
 
@@ -125,6 +182,7 @@ The player picks a vault. What they carry is used first, the vault gives the res
 | `functions/config.framework.*.lua` | Every call to the framework |
 | `functions/config.functions.*.lua` | Hooks: before and after a craft, chance and time of a player, dead or handcuffed, text, notification, progress, sound |
 | `functions/config.vault.server.lua` | Vault scripts |
+| `functions/config.custom.server.lua` | Points of other scripts |
 
 Give experience, raise the chance with a skill, or refuse a craft:
 
@@ -140,7 +198,7 @@ end
 
 ## Window
 
-`Config.Window` sets how the window behaves: whether it stays open during a craft, closes when something was made, opens on the recipe the player looked at last, and from how many recipes on it has a search. While a recipe starts with a game the window hides and comes back after it. When a player closes it during a craft, the bar of raven_notify shows the rest.
+`Config.Window` sets how the window behaves: whether it stays open during a craft, closes when something was made, opens on the recipe the player looked at last, and from how many recipes on it has a search. While a recipe starts with a game the window hides, and it comes back when the whole craft is done. When a player closes it during a craft, the bar of raven_notify shows the rest.
 
 `enable = false` turns it off. The command and the exports still work, so you can build a window of your own.
 
@@ -162,6 +220,8 @@ The page is built from `web` with `npm install` and `npm run build`. You only ne
 | `/craft` while you craft | Stops it |
 
 `Config.Command = false` turns it off.
+
+`/craftreset all kitchen burger` starts the limits of a recipe over, `/craftreset 12 kitchen` those of one player for the whole table. Give the right to it with `add_ace group.admin command.craftreset allow`. `Config.ResetCommand` renames it.
 
 ## Exports
 
@@ -187,6 +247,10 @@ The page is built from `web` with `npm install` and `npm run build`. You only ne
 | `getPoints(who, name)` | Failures counted for a guarantee. `who` is a player id or an identifier, also of a player who is offline |
 | `setPoints(who, name, points)` | Sets them |
 | `addPoints(who, name, points)` | Adds some, or takes some with a number below 0 |
+| `getLimits(playerId, table, recipe)` | Every limit as `{ recipe, method, name, per, count, used, left }`. `left` is the seconds until it starts over, `-1` for never |
+| `resetLimits(who, table, recipe)` | Starts them over. `who` is a player id, an identifier or `nil` for everybody. Returns how many |
+| `isOpen(table, recipe, method)` | Whether it can be used now, and the seconds until that changes |
+| `getSpots(table)`, `moveSpots(table)` | The points of a table with `roam` that are there now, and moving it at once |
 
 A table without `points` can only be used through the server export. The exports for counters wait for the database the first time, call them in a thread or an event.
 
@@ -198,5 +262,7 @@ Sent to [raven_logs](../raven_logs/README.md) in the category `crafting`, or to 
 | --- | --- |
 | `Crafted` | A player is done: what, how many, how many failed, and everything that came out of a vault |
 | `Counter changed` | Another script changed a guarantee |
+| `Limits reset` | Limits were started over by a command or a script |
+| `Taken back` | A player left a job and gave something back |
 
 The console shows mistakes in the config, things that could not go back to a player or vault, and starts from far away from a table. Switch them in the [console settings of the core](../../[core]/raven_core/docs/console.md).

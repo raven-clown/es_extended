@@ -1,6 +1,7 @@
 import { mockLocale } from "./mock.js";
 import { inGame } from "./nui.js";
-import { chanceOf, guaranteeOf, setCounter } from "./rules.js";
+import { fill, span } from "./format.js";
+import { chanceOf, guaranteeOf, list, setCounter, vaultKey } from "./rules.js";
 
 export const ui = $state({
   shown: false,
@@ -20,8 +21,11 @@ export const ui = $state({
   locale: inGame ? {} : { ...mockLocale },
   images: "",
   icons: {},
+  customs: {},
   search: 8,
 });
+
+const chosen = new Map();
 
 let resultTimer = 0;
 let messageTimer = 0;
@@ -36,6 +40,18 @@ export function ctx() {
   return { held: ui.held, state: ui.state, vault: ui.vault, passed: Math.max(0, ui.clock - ui.since) };
 }
 
+export function wordsFor(status) {
+  if (status.kind === "ready") return status.times > 1 ? fill(t("ready_times"), status.times) : t("ready");
+  if (status.kind === "missing") return fill(t("missing"), status.missing);
+  if (status.kind === "limited" || status.kind === "closed") return fill(t(status.kind), span(status.wait));
+  return t(status.kind);
+}
+
+export function takeFrom(place) {
+  ui.vault = place;
+  chosen.set(ui.table.name, vaultKey(ui.state.vaults.find((v) => v.place === place)));
+}
+
 export function tick() {
   ui.clock = Date.now() / 1000;
 }
@@ -47,10 +63,12 @@ export function load(msg) {
   ui.state = msg.state;
   tick();
   ui.since = ui.clock;
-  if (!ui.state.vaults.some((v) => v.place === ui.vault)) ui.vault = 0;
+  const wanted = chosen.get(ui.table.name);
+  ui.vault = (wanted && list(ui.state.vaults).find((v) => vaultKey(v) === wanted)?.place) || 0;
   if (msg.locale) ui.locale = msg.locale;
   if (typeof msg.images === "string") ui.images = msg.images;
   if (msg.icons) ui.icons = msg.icons;
+  ui.customs = msg.customs ?? {};
   ui.search = msg.search ?? 8;
   ui.aside = false;
   ui.result = null;
@@ -97,7 +115,6 @@ export function round(n) {
   ui.run.round = n;
   ui.run.started = true;
   ui.run.from = performance.now();
-  ui.result = null;
 }
 
 export function methodOf(run) {
@@ -109,19 +126,17 @@ export function made(msg) {
   if (!run) return;
   const method = methodOf(run);
   run.started = false;
-  run.results = [...run.results, msg.outcome];
+  run.results[run.round - 1] = msg.outcome;
   if (method?.guarantee && msg.points != null) setCounter(ui.state, method.guarantee.counter, msg.points);
-  if (method?.limit && msg.used != null) {
-    tick();
-    setCounter(ui.state, method.limit.counter, msg.used, msg.left == null ? undefined : msg.left + ui.clock - ui.since);
-  }
-  show({ recipe: run.recipe, method: run.method, outcome: msg.outcome });
+  tick();
+  for (const row of list(msg.counters)) setCounter(ui.state, row.counter, row.points, row.left > 0 ? row.left + ui.clock - ui.since : row.left);
+  show({ recipe: run.recipe, method: run.method, outcome: msg.outcome }, run.round < run.count ? 1300 : 2600);
 }
 
-function show(result) {
+function show(result, ms = 2600) {
   clearTimeout(resultTimer);
   ui.result = { ...result, serial: ++serial };
-  resultTimer = setTimeout(() => (ui.result = null), 2600);
+  resultTimer = setTimeout(() => (ui.result = null), ms);
 }
 
 export function ended(msg) {

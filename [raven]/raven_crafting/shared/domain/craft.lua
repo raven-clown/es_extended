@@ -111,6 +111,11 @@ function Rules.points(method, points, outcome)
     return points + 1
 end
 
+--@ What a vault can hold. A weapon and what another script keeps are always with the player
+local function storable(entry)
+    return entry.kind == "item" or entry.kind == "account"
+end
+
 local function amount(entry, count, stored)
     return { kind = entry.kind, name = entry.name, count = count or entry.count, stored = stored }
 end
@@ -121,7 +126,7 @@ function Rules.takes(method, picks, outcome)
     local protect = picks.protect and method.protect[picks.protect]
     if outcome ~= "protected" or not protect.savesUses then
         for i = 1, #method.uses do
-            out[#out + 1] = amount(method.uses[i], nil, method.uses[i].kind ~= "weapon")
+            out[#out + 1] = amount(method.uses[i], nil, storable(method.uses[i]))
         end
     end
     if outcome ~= "guaranteed" then
@@ -190,7 +195,7 @@ function Rules.missing(method, picks, held, stored)
     end
     for i = 1, #method.uses do
         local entry = method.uses[i]
-        local code, name, count = lacks("uses", entry, entry.count, entry.kind ~= "weapon")
+        local code, name, count = lacks("uses", entry, entry.count, storable(entry))
         if code then
             return code, name, count
         end
@@ -274,11 +279,94 @@ function Rules.fits(own, gives, held, room)
     return nil
 end
 
---@ A limit counts from the first craft until its time is over
+--@ Counts together in the time of the server, so a day is a day of the config and not of the player
+local function at(date, days, minutes)
+    return os.time({ year = date.year, month = date.month, day = date.day + days, hour = minutes // 60, min = minutes % 60, sec = 0 })
+end
+
+--@ When the hour, day, week or month that runs now began and when it is over
+---@return integer from, integer to Unix times
+function Rules.period(limit, now)
+    local date = os.date("*t", now)
+    if limit.every == "hour" then
+        local from = now - date.min * 60 - date.sec
+        return from, from + 3600
+    end
+    if limit.every == "month" then
+        local function month(step)
+            return os.time({ year = date.year, month = date.month + step, day = limit.on, hour = limit.at // 60, min = limit.at % 60, sec = 0 })
+        end
+        local step = month(0) > now and -1 or 0
+        return month(step), month(step + 1)
+    end
+    local length = limit.every == "week" and 7 or 1
+    local back = limit.every == "week" and (date.wday - limit.on) % 7 or 0
+    if at(date, -back, limit.at) > now then
+        back = back + length
+    end
+    return at(date, -back, limit.at), at(date, length - back, limit.at)
+end
+
+local FAR <const> = 9
+
+--@ Whether one of the slots is open now
+---@param slots table|nil nil is always open
+---@return boolean open, integer|nil seconds Until that changes, nil when it does not within the next days or never does
+function Rules.open(slots, now)
+    if not slots then
+        return true
+    end
+    local times = {}
+    for i = 1, #slots do
+        local slot = slots[i]
+        local after, before = slot.after and os.time(slot.after) or nil, slot.before and os.time(slot.before) or nil
+        local date = os.date("*t", after and after > now and after or now)
+        for day = -1, FAR do
+            local from = at(date, day, slot.from)
+            if not slot.days or slot.days[os.date("*t", at(date, day, 720)).wday] then
+                local to = at(date, slot.to <= slot.from and day + 1 or day, slot.to)
+                from, to = math.max(from, after or from), math.min(to, before or to)
+                if to > from and to > now then
+                    times[#times + 1] = { from = from, to = to, last = day == FAR and to ~= before }
+                end
+            end
+        end
+    end
+    table.sort(times, function(a, b)
+        return a.from < b.from
+    end)
+    local first = times[1]
+    if not first then
+        return false
+    end
+    if first.from > now then
+        return false, first.from - now
+    end
+    local ends, last = first.to, first.last
+    for i = 2, #times do
+        if times[i].from <= ends and times[i].to >= ends then
+            ends, last = times[i].to, times[i].last
+        end
+    end
+    return true, not last and ends - now or nil
+end
+
+--@ A limit counts from the first craft until its time is over, or from the start of its day, week or month
 ---@param used integer|nil
 ---@param since integer|nil Unix time of the first one
----@return integer used, integer since, integer left Seconds until it starts over, 0 when it can be used
+---@return integer used, integer since, integer left Seconds until it starts over, 0 when it can be used, -1 when it never does
 function Rules.limit(limit, used, since, now)
+    if limit.ever then
+        used = used or 0
+        return used, used > 0 and since or now, used >= limit.count and -1 or 0
+    end
+    if limit.every then
+        local from, to = Rules.period(limit, now)
+        if not since or since < from or since > now then
+            return 0, now, 0
+        end
+        return used, since, used >= limit.count and to - now or 0
+    end
     if not since or now - since >= limit.seconds or now < since then
         return 0, now, 0
     end

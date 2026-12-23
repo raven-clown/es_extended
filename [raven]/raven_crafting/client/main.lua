@@ -5,9 +5,9 @@ local notice = RavenNotice.new(L, Config.FrameworkLabel)
 
 local job = nil
 local blocked = {}
---@ The table the server let the player use: { entry, point, counters, vaults, denied }
+--@ The table the server let the player use: { entry, point, counters, vaults, denied, customs, hours }
 local here = nil
---@ The craft that runs: { entry, recipe, method, count, round, duration, act, since }
+--@ The craft that runs: { entry, recipe, method, count, round, duration, act, since, outcome }
 local mine = nil
 
 RavenPoints.showText = Config.Hooks.ShowText or RavenPoints.showText
@@ -20,6 +20,9 @@ for _, entry in ipairs(book.tables) do
     RavenPoints.whileDead = RavenPoints.whileDead or entry.whileDead == true
 end
 local drawingBlips = false
+local STATE <const> = "raven_crafting"
+--@ The points of the tables that move or close: { [table index as a text] = { point, ... } }
+local spots = {}
 
 local function refreshBlips()
     drawingBlips = true
@@ -56,11 +59,34 @@ RegisterNetEvent("raven_crafting:notify", function(...)
 end)
 
 local function labelOf(recipe, method)
-    return recipe.label or method.gives[1].label or Config.FrameworkLabel(method.gives[1].name)
+    local gives = method.gives[1]
+    return recipe.label or gives.label or Config.FrameworkLabel(gives.name)
+end
+
+--@ A text in the words of the verb of the method
+local function wordsOf(method, code)
+    return Window.words(method)[code] or L[code]
 end
 
 local function craftOf(craft)
     return { table = craft.entry.name, recipe = craft.recipe.name, method = craft.method.name, count = craft.count, round = craft.round }
+end
+
+local function moves(entry)
+    return entry.roam ~= nil or entry.open ~= nil and entry.hide.closed == true
+end
+
+--@ The server says where a table is that moves or closes. Every other one is always there
+local function there(entry, index)
+    if not moves(entry) then
+        return true
+    end
+    for _, point in ipairs(spots[tostring(entry.index)] or {}) do
+        if point == index then
+            return true
+        end
+    end
+    return false
 end
 
 local function canSee(entry)
@@ -87,11 +113,21 @@ local function turned(look, point)
     return out
 end
 
+--@ The points that can come and go: { entry, point }
+local roaming = {}
+
+local function arrange()
+    for _, row in ipairs(roaming) do
+        row.point.hidden = not there(row.entry, row.point.index)
+    end
+end
+
 local function build()
     RavenPoints.clear()
+    roaming = {}
     for _, entry in ipairs(book.tables) do
         for _, point in ipairs(entry.points) do
-            RavenPoints.add({
+            local added = RavenPoints.add({
                 key = entry.name,
                 index = point.index,
                 coords = point.coords,
@@ -111,10 +147,34 @@ local function build()
                     Window.close()
                 end,
             })
+            if moves(entry) then
+                roaming[#roaming + 1] = { entry = entry, point = added }
+            end
         end
     end
+    arrange()
     refreshBlips()
 end
+
+local function readSpots(value)
+    local before = spots
+    spots = type(value) == "table" and value or {}
+    arrange()
+    refreshBlips()
+    for _, entry in ipairs(book.tables) do
+        local key = tostring(entry.index)
+        local was, now = before[key], spots[key]
+        if entry.roam and entry.roam.tell and was and now and #was > 0 and #now > 0 and table.concat(was, ",") ~= table.concat(now, ",")
+            and Rules.jobOk(entry.jobs, job and job.name, job and job.grade) then
+            tell("moved_on", "info", entry.label)
+        end
+    end
+end
+
+spots = GlobalState[STATE] or {}
+AddStateBagChangeHandler(STATE, "global", function(_, _, value)
+    readSpots(value)
+end)
 
 RegisterNetEvent(Config.EventRoute.playerLoaded, function(data)
     job = Config.FrameworkJob(data and data.job)
@@ -171,19 +231,20 @@ local function openWindow()
     if next(blocked) or Window.entry() or not point or point.key ~= here.entry.name or point.index ~= here.point or mine and mine.method.game then
         return
     end
-    Window.open(here.entry, here, book.vaults, mine and numbersOf(mine))
-    if mine then
-        closeBar(mine)
+    local shown = mine and mine.entry == here.entry and mine or nil
+    Window.open(here.entry, here, book.vaults, shown and numbersOf(shown))
+    if shown then
+        closeBar(shown)
     end
     RavenHooks.run("Opened", here.entry.name)
 end
 
-RegisterNetEvent("raven_crafting:opened", function(tableIndex, pointIndex, counters, vaults, denied)
+RegisterNetEvent("raven_crafting:opened", function(tableIndex, pointIndex, counters, vaults, denied, customs, hours)
     local entry = book.tables[tableIndex]
     if not entry then
         return
     end
-    here = { entry = entry, point = pointIndex, counters = counters, vaults = vaults, denied = denied }
+    here = { entry = entry, point = pointIndex, counters = counters, vaults = vaults, denied = denied, customs = customs, hours = hours }
     if Window.enabled() then
         return openWindow()
     end
@@ -257,13 +318,13 @@ RegisterNetEvent("raven_crafting:started", function(tableIndex, recipeIndex, met
         entry = entry, recipe = recipe, method = method, count = count, round = 1, duration = duration or method.duration,
         act = RavenAct.start(method.act or {}, -1),
     }
-    Window.started(numbersOf(mine), method.game ~= nil)
+    Window.started(entry, numbersOf(mine), method.game ~= nil)
     RavenHooks.run("Started", craftOf(mine))
 end)
 
 --@ The bar of raven_notify for what is left of this round. The window has a bar of its own
 local function showBar(craft)
-    if not Config.Progress or Window.shown() or craft.bar or not craft.since or craft.over == craft.round then
+    if not Config.Progress or Window.shown() and Window.shows(craft.entry) or craft.bar or not craft.since or craft.over == craft.round then
         return
     end
     local left = craft.duration - (GetGameTimer() - craft.since)
@@ -272,12 +333,12 @@ local function showBar(craft)
     end
     CreateThread(function()
         --@ The end or the window may have come before this thread
-        if mine ~= craft or craft.over == craft.round or craft.bar or Window.shown() then
+        if mine ~= craft or craft.over == craft.round or craft.bar or Window.shown() and Window.shows(craft.entry) then
             return
         end
         local bar = {}
         craft.bar = bar
-        local text = L.crafting:format(labelOf(craft.recipe, craft.method), craft.round, craft.count)
+        local text = wordsOf(craft.method, "crafting"):format(labelOf(craft.recipe, craft.method), craft.round, craft.count)
         local done = RavenHooks.ask("Progress", true, text, left)
         if craft.bar ~= bar then
             return
@@ -314,23 +375,34 @@ RegisterNetEvent("raven_crafting:round", function(round)
         craft.act = RavenAct.start(craft.method.act or {}, -1)
     end
     Effects.play(craft.method.effects.start, PlayerPedId())
-    Window.round(round)
+    Window.round(craft.entry, round)
     showBar(craft)
 end)
 
---@ points of the guarantee, used and seconds left of the limit
-RegisterNetEvent("raven_crafting:made", function(place, points, used, left)
+local function speaks(craft)
+    return Window.speaks() and Window.shows(craft.entry)
+end
+
+local function report(craft, outcome)
+    local code = outcome == "success" and "crafted" or outcome
+    local text = wordsOf(craft.method, code):format(labelOf(craft.recipe, craft.method))
+    --@ Without an item in the bag nothing else tells the player that it worked
+    local gives = craft.method.gives[1]
+    Config.Hooks.Notify(text, Rules.WON[outcome] and "success" or "error", code == "crafted" and (not gives or gives.kind == "custom") and "sent" or code)
+end
+
+--@ points of the guarantee, limits = { { counter, used, seconds left }, ... }
+RegisterNetEvent("raven_crafting:made", function(place, points, limits)
     local craft, outcome = mine, Rules.OUTCOMES[place]
     if not craft or not outcome then
         return
     end
-    craft.over = craft.round
+    craft.over, craft.outcome = craft.round, outcome
     closeBar(craft)
     Effects.play(craft.method.effects[outcome], PlayerPedId())
-    Window.made(outcome, points, used, left)
-    if not Window.speaks() then
-        local code = outcome == "success" and "crafted" or outcome
-        Config.Hooks.Notify(L[code]:format(labelOf(craft.recipe, craft.method)), Rules.WON[outcome] and "success" or "error", code)
+    Window.made(craft.entry, outcome, points, limits)
+    if not speaks(craft) then
+        report(craft, outcome)
     end
     RavenHooks.run("Crafted", craftOf(craft), outcome)
 end)
@@ -346,11 +418,23 @@ RegisterNetEvent("raven_crafting:ended", function(made, failed)
     if made + failed < craft.count then
         Effects.play(craft.method.effects.stop, PlayerPedId())
     end
-    if made + failed > 1 and not Window.speaks() then
-        Config.Hooks.Notify(L.done:format(made, made + failed), made > 0 and "success" or "error", "done")
+    local spoke = speaks(craft)
+    if not spoke or Window.leaves(made) then
+        if made + failed > 1 then
+            Config.Hooks.Notify(L.done:format(made, made + failed), made > 0 and "success" or "error", "done")
+        elseif spoke and craft.outcome then
+            report(craft, craft.outcome)
+        end
     end
-    Window.ended(made, failed)
+    Window.ended(craft.entry, made, failed)
     RavenHooks.run("Stopped", craftOf(craft), made, failed)
+end)
+
+RegisterNetEvent("raven_crafting:customs", function(tableIndex, counts)
+    local entry = book.tables[tableIndex]
+    if entry then
+        Window.customs(entry, counts)
+    end
 end)
 
 --@ What is left in the vault of the last craft

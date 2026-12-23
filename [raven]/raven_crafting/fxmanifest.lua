@@ -43,11 +43,13 @@ server_scripts {
     "@raven_lib/shared/domain/storage.lua",
     "config/config.database.lua",
     "config/functions/config.framework.server.lua",
+    "config/functions/config.custom.server.lua",
     "config/functions/config.vault.server.lua",
     "config/functions/config.functions.server.lua",
     "server/counters.lua",
     "server/vaults.lua",
     "server/nearby.lua",
+    "server/spots.lua",
     "server/main.lua",
 }
 

@@ -6,4 +6,4 @@
   let { thing, srcs = null } = $props();
 </script>
 
-<Picture srcs={srcs ?? picturesOf(thing, ui.images)} label={labelOf(thing, ui.names)} glyph={thing.kind === "account" ? (ui.icons[thing.name] ?? "cash") : null} />
+<Picture srcs={srcs ?? picturesOf(thing, ui.images)} label={labelOf(thing, ui.names)} glyph={thing.kind === "account" ? (ui.icons[thing.name] ?? "cash") : thing.kind === "custom" ? (ui.customs[thing.name]?.icon ?? "star") : null} />

@@ -1,4 +1,4 @@
---@ Upgrades a weapon the player carries. Every option is explained in workbench.lua
+--@ Hands out one taser to every officer and upgrades a weapon the player carries. Every option is explained in workbench.lua
 AddTable({
     name = "armory",
     label = "Police armory bench",
@@ -13,6 +13,15 @@ AddTable({
         { source = "raven_vault", vault = "police", label = "Police armory", jobs = { police = 2 } },
     },
     recipes = {
+        --@ Takes nothing. Who leaves the police gives it back, and gets a new one when they are hired again
+        {
+            gives = { weapon = "WEAPON_STUNGUN" },
+            verb = "claim",
+            limit = { count = 1, ever = true, whileJob = true, takeBack = true },
+            duration = 1500,
+            most = 1,
+            hint = "One for every officer",
+        },
         {
             name = "battleaxe",
             gives = { weapon = "WEAPON_BATTLEAXE" },

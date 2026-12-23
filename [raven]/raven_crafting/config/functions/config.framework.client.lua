@@ -29,6 +29,9 @@ function Config.FrameworkLabel(name)
     if type(name) ~= "string" then
         return name
     end
+    if Config.Customs and Config.Customs[name] then
+        return Config.Customs[name].label or name
+    end
     if name:sub(1, 7) == "WEAPON_" then
         local known, weapon = pcall(ESX.GetWeaponLabel, name)
         return known and weapon ~= "" and weapon or name

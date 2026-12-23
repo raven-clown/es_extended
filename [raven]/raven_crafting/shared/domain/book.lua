@@ -5,10 +5,19 @@ CraftBook = {}
 
 local METHOD <const> = {
     "gives", "chance", "hideChance", "duration", "cost", "uses", "needs", "boost", "protect", "onFail", "guarantee", "limit",
-    "most", "game", "act", "vaults", "hint", "require", "jobs",
+    "most", "game", "act", "vaults", "hint", "require", "jobs", "verb", "open", "send",
+    "free",
 }
 --@ What a table can set for all of its recipes
-local TABLE <const> = { "duration", "most", "game", "act", "vaults" }
+local TABLE <const> = { "duration", "most", "game", "act", "vaults", "verb" }
+local LAYOUTS <const> = { auto = true, side = true, stage = true, grid = true }
+local POSITIONS <const> = {
+    right = true, left = true, center = true, ["top-right"] = true, ["bottom-right"] = true, ["top-left"] = true, ["bottom-left"] = true,
+}
+local DAYS <const> = { sun = 1, mon = 2, tue = 3, wed = 4, thu = 5, fri = 6, sat = 7 }
+local PERIODS <const> = { hour = true, day = true, week = true, month = true }
+local OWNERS <const> = { player = true, job = true, server = true }
+local MOMENTS_SENT <const> = { success = true, failed = true, always = true }
 local MOMENTS <const> = { "start", "success", "guaranteed", "failed", "protected", "stop" }
 --@ What shows when a recipe has nothing for this moment
 local FALLBACK <const> = { guaranteed = "success", protected = "failed" }
@@ -54,17 +63,27 @@ local function first(field, ...)
     return nil
 end
 
---@ { item = "bread", count = 2 }, { weapon = "WEAPON_PISTOL", ammo = 24 } or { account = "money", count = 500 }
+--@ Config.Customs, set when a book is made
+local customs = {}
+
+--@ { item = "bread", count = 2 }, { weapon = "WEAPON_PISTOL", ammo = 24 }, { account = "money", count = 500 } or
+--@ { custom = "exp", count = 50 }
 local function thing(raw, say)
     if type(raw) ~= "table" then
         return say("has to look like { item = \"bread\", count = 1 }")
     end
-    local kind = raw.item and "item" or raw.weapon and "weapon" or raw.account and "account"
+    local kind = raw.item and "item" or raw.weapon and "weapon" or raw.account and "account" or raw.custom and "custom"
     local name = kind and raw[kind]
     if type(name) ~= "string" or name == "" then
         return say("names no item, weapon or account")
     end
     local out = { kind = kind, name = name, label = raw.label }
+    if kind == "custom" then
+        if type(customs[name]) ~= "table" then
+            return say("there is no %s in Config.Customs of config.general.lua", name)
+        end
+        out.label = out.label or customs[name].label
+    end
     if kind == "weapon" then
         out.name, out.count, out.ammo = name:upper(), 1, whole(raw.ammo or 0, 0)
         if not out.ammo then
@@ -102,10 +121,11 @@ local function becomes(raw, say, what)
     return raw == "break" and {} or things(raw, say, what)
 end
 
-local function readGives(raw, say)
+--@ A recipe that only sends something to another script gives nothing
+local function readGives(raw, say, sends)
     local out = things(raw, say, "gives")
     local list = listOf(raw)
-    if #list == 0 then
+    if #list == 0 and not sends then
         say("gives nothing")
     end
     for i = 1, #out == #list and #list or 0 do
@@ -194,19 +214,165 @@ local function readGuarantee(raw, say)
     return { name = raw.name, after = after, reset = raw.reset == true }
 end
 
+local function secondsOf(raw)
+    return math.floor((tonumber(raw.days) or 0) * 86400 + (tonumber(raw.hours) or 0) * 3600 + (tonumber(raw.minutes) or 0) * 60 + (tonumber(raw.seconds) or 0))
+end
+
+--@ "18:30" as minutes of the day
+local function clockOf(raw)
+    local hour, minute = tostring(raw):match("^(%d%d?):(%d%d)$")
+    hour, minute = tonumber(hour), tonumber(minute)
+    return hour and minute < 60 and hour * 60 + minute <= 1440 and hour * 60 + minute or nil
+end
+
 local function readLimit(raw, say, own)
+    local count = type(raw) == "table" and whole(raw.count == nil and 1 or raw.count, 1)
+    local seconds = count and secondsOf(raw)
+    if not count or seconds < 1 and not raw.every and raw.ever ~= true then
+        return say("limit has to look like { count = 5, hours = 24 }")
+    end
+    local out = { name = "limit:" .. (raw.name or own), count = count, per = raw.per or "player", tries = raw.tries == true }
+    counted(out.name, say)
+    if not OWNERS[out.per] then
+        return say("limit: per has to be \"player\", \"job\" or \"server\"")
+    end
+    if raw.ever == true then
+        out.ever = true
+    elseif raw.every then
+        if not PERIODS[raw.every] then
+            return say("limit: every has to be \"hour\", \"day\", \"week\" or \"month\"")
+        end
+        out.every, out.at = raw.every, clockOf(raw.at or "0:00")
+        if not out.at or out.at == 1440 then
+            return say("limit: at has to look like \"06:00\"")
+        end
+        out.on = raw.every == "week" and DAYS[raw.on or "mon"] or raw.every == "month" and whole(raw.on or 1, 1, 28) or nil
+        if not out.on and (raw.every == "week" or raw.every == "month") then
+            return say("limit: on has to be a day like \"mon\" for a week, 1 to 28 for a month")
+        end
+    else
+        out.seconds = seconds
+    end
+    if (raw.whileJob or raw.owned) and out.per ~= "player" then
+        return say("limit: whileJob and owned only work for a limit of each player")
+    end
+    out.whileJob, out.takeBack, out.owned = raw.whileJob, raw.takeBack == true, raw.owned == true
+    return out
+end
+
+--@ The jobs a count belongs to, as a set. true takes the jobs that may use the recipe
+local function jobsOf(raw, own)
+    local out = {}
+    if raw == true then
+        for name in pairs(own or {}) do
+            out[name] = true
+        end
+    else
+        for _, name in ipairs(listOf(raw)) do
+            out[name] = true
+        end
+    end
+    return next(out) and out or nil
+end
+
+--@ One limit or several, all of them have to allow the craft
+local function readLimits(raw, say, own)
+    local out = {}
+    for i, entry in ipairs(listOf(raw)) do
+        out[#out + 1] = readLimit(entry, say, i == 1 and own or own .. ":" .. i)
+    end
+    return out
+end
+
+--@ "2026-12-24" or "2026-12-24 18:00"
+local function dateOf(raw)
+    local year, month, day, clock = tostring(raw):match("^(%d%d%d%d)%-(%d%d)%-(%d%d) ?(.*)$")
+    local at = year and clockOf(clock == "" and "0:00" or clock)
+    month, day = tonumber(month), tonumber(day)
+    if not at or month < 1 or month > 12 or day < 1 or day > 31 then
+        return nil
+    end
+    return { year = tonumber(year), month = month, day = day, hour = at // 60, min = at % 60 }
+end
+
+--@ { from = "20:00", to = "23:00", days = { "fri", "sat" }, after = "2026-12-24", before = "2027-01-01" } or a list of them
+local function readOpen(raw, say)
     if not raw then
         return nil
     end
-    local count = type(raw) == "table" and whole(raw.count == nil and 1 or raw.count, 1)
-    local seconds = count and math.floor((tonumber(raw.days) or 0) * 86400 + (tonumber(raw.hours) or 0) * 3600
-        + (tonumber(raw.minutes) or 0) * 60 + (tonumber(raw.seconds) or 0))
-    if not count or seconds < 1 then
-        return say("limit has to look like { count = 5, hours = 24 }")
+    local out = {}
+    for i, entry in ipairs(listOf(raw)) do
+        local from, to = type(entry) == "table" and clockOf(entry.from or "0:00"), type(entry) == "table" and clockOf(entry.to or "24:00")
+        local slot = { from = from, to = to }
+        if not from or not to or from == to then
+            return say("open %d has to look like { from = \"20:00\", to = \"23:00\" }", i)
+        end
+        if entry.days then
+            slot.days = {}
+            for _, day in ipairs(listOf(entry.days)) do
+                if not DAYS[day] then
+                    return say("open %d: %s is no day, write sun, mon, tue, wed, thu, fri or sat", i, tostring(day))
+                end
+                slot.days[DAYS[day]] = true
+            end
+        end
+        for _, edge in ipairs({ "after", "before" }) do
+            slot[edge] = entry[edge] and dateOf(entry[edge])
+            if entry[edge] and not slot[edge] then
+                return say("open %d: %s has to look like \"2026-12-24\" or \"2026-12-24 18:00\"", i, edge)
+            end
+        end
+        out[i] = slot
     end
-    local name = "limit:" .. (raw.name or own)
-    counted(name, say)
-    return { name = name, count = count, seconds = seconds, tries = raw.tries == true }
+    return #out > 0 and out or nil
+end
+
+--@ What another script is told: { export = "my_exp:add", args = { 50 }, on = "success" }, { event = "name" } or
+--@ { clientEvent = "name" }. must = true asks the export: false gives everything back
+local function readSend(raw, say)
+    local out, asks = {}, 0
+    for i, entry in ipairs(listOf(raw)) do
+        if type(entry) == "string" then
+            entry = { export = entry }
+        end
+        local on = type(entry) == "table" and (entry.on or "success")
+        local resource, name
+        if type(entry) == "table" and type(entry.export) == "string" then
+            resource, name = entry.export:match("^([^:]+):([%w_]+)$")
+        end
+        local event = type(entry) == "table" and (entry.event or entry.clientEvent)
+        if not name and type(event) ~= "string" then
+            say("send %d has to look like { export = \"my_exp:add\", args = { 50 } } or { event = \"my_exp:add\" }", i)
+        elseif not MOMENTS_SENT[on] then
+            say("send %d: on has to be \"success\", \"failed\" or \"always\"", i)
+        elseif entry.args ~= nil and type(entry.args) ~= "table" then
+            say("send %d: args has to be a list", i)
+        else
+            out[#out + 1] = { resource = resource, export = name, event = not name and entry.event or nil, clientEvent = not name and entry.clientEvent or nil,
+                args = entry.args or {}, on = on, must = name ~= nil and entry.must == true }
+            asks = asks + (out[#out].must and 1 or 0)
+            if asks > 1 then
+                say("send %d: only one of them can have must = true, a yes of the first can not be taken back", i)
+            end
+        end
+    end
+    return out
+end
+
+--@ Which of the points are there, and for how long
+local function readRoam(raw, points, say)
+    if not raw then
+        return nil
+    end
+    local seconds = type(raw) == "table" and secondsOf(raw) or 0
+    local show = type(raw) == "table" and whole(raw.show == nil and 1 or raw.show, 1)
+    if not show or seconds < 60 then
+        return say("roam has to look like { show = 1, minutes = 30 }, a minute is the least")
+    end
+    if #points <= show then
+        return say("roam shows %d points, it needs more points than that to move between", show)
+    end
+    return { show = show, seconds = seconds, tell = raw.tell == true }
 end
 
 local function readGame(raw, say)
@@ -245,12 +411,14 @@ local function named(raw, set, say, what)
     return type(raw) == "table" and raw or say("%s has to be a name or a table", what)
 end
 
----@param config table { Tables, Acts, Effects, Duration, Most, Vaults }
+---@param config table { Tables, Customs, Acts, Effects, Duration, Most }
 ---@return table { tables, vaults, counters, problems, count, table(name), recipe(table, name), method(recipe, name) }
 function CraftBook.new(config)
-    local self = { tables = {}, vaults = {}, counters = {}, problems = {} }
+    local self = { tables = {}, vaults = {}, counters = {}, problems = {}, jobLimits = {} }
     local byName = {}
     local counterOf, vaultOf = {}, {}
+    local shared = {}
+    customs = config.Customs or {}
 
     local function reporter(where)
         return function(text, ...)
@@ -265,6 +433,17 @@ function CraftBook.new(config)
             self.counters[counterOf[name]] = name
         end
         return counterOf[name]
+    end
+
+    --@ Recipes that share a limit count together, so its time has to be the same for all of them
+    local function limitCounter(limit, say)
+        local key = limit.per == "player" and limit.name or limit.per .. ":" .. limit.name
+        local time = table.concat({ limit.seconds or 0, limit.every or "", limit.at or 0, limit.on or 0, tostring(limit.ever) }, "|")
+        shared[key] = shared[key] or time
+        if shared[key] ~= time then
+            say("%s is shared with another recipe that has another time, give both the same", limit.name)
+        end
+        return counter(key)
     end
 
     --@ The same entry in two recipes is one vault
@@ -286,7 +465,7 @@ function CraftBook.new(config)
         local id = table.concat(keys, "|")
         if not vaultOf[id] then
             vaultOf[id] = #self.vaults + 1
-            self.vaults[vaultOf[id]] = { index = vaultOf[id], source = raw.source, label = raw.label, jobs = raw.jobs, spec = raw }
+            self.vaults[vaultOf[id]] = { index = vaultOf[id], source = raw.source, label = raw.label, group = raw.group, jobs = raw.jobs, spec = raw }
         end
         return vaultOf[id]
     end
@@ -347,6 +526,7 @@ function CraftBook.new(config)
             end
         end
 
+        local sends = readSend(got.send, say)
         local method = {
             index = index,
             name = tostring(raw.name or index),
@@ -355,12 +535,15 @@ function CraftBook.new(config)
             hideChance = got.hideChance == true,
             jobs = got.jobs or nil,
             require = got.require or nil,
-            gives = readGives(got.gives, say),
+            verb = type(got.verb) == "string" and got.verb or nil,
+            open = readOpen(got.open, say),
+            send = sends,
+            gives = readGives(got.gives, say, #sends > 0),
             uses = readUses(got.uses, got.cost, say),
             needs = readNeeds(got.needs, say),
             onFail = things(got.onFail, say, "onFail"),
             guarantee = readGuarantee(got.guarantee, say),
-            limit = readLimit(got.limit, say, own),
+            limits = readLimits(got.limit, say, own),
             game = readGame(got.game, say),
             act = named(got.act, config.Acts, say, "act"),
             effects = effects(MOMENTS, { raw, recipe, def }, say),
@@ -386,8 +569,11 @@ function CraftBook.new(config)
             out.savesUses = entry.savesUses == true
         end)
 
-        if #method.uses == 0 and #method.needs == 0 then
-            say("takes nothing, it needs at least one entry in uses, needs or cost")
+        if #method.gives == 0 and #sends > 0 and not recipe.label then
+            say("gives nothing, so it needs a label")
+        end
+        if #method.uses == 0 and #method.needs == 0 and #method.limits == 0 and got.free ~= true then
+            say("takes nothing and has no limit, anybody could make it without end. Give it one, or free = true when that is meant")
         end
         roles(method, say)
 
@@ -397,15 +583,30 @@ function CraftBook.new(config)
         if method.guarantee then
             method.guarantee.counter = counter(method.guarantee.name)
         end
-        if method.limit then
-            method.limit.counter = counter(method.limit.name)
+        local counts = {}
+        for _, limit in ipairs(method.limits) do
+            limit.counter = limitCounter(limit, say)
+            if counts[limit.counter] then
+                say("%s is in this recipe twice", limit.name)
+            end
+            counts[limit.counter] = true
+            if limit.whileJob then
+                limit.whileJob = jobsOf(limit.whileJob, got.jobs or def.jobs) or say("limit: whileJob = true needs jobs in the recipe or the table")
+            end
+            local first = method.gives[1]
+            if (limit.owned or limit.takeBack) and not (first and (first.kind == "item" or first.kind == "weapon")) then
+                say("limit: owned and takeBack need an item or a weapon in gives")
+            elseif limit.takeBack and not limit.whileJob then
+                say("limit: takeBack needs whileJob")
+            end
+            limit.thing = first
         end
         return method
     end
 
     local function readRecipe(raw, def, index, where)
         local gives = listOf(raw.gives)[1] or type(raw.methods) == "table" and type(raw.methods[1]) == "table" and listOf(raw.methods[1].gives)[1]
-        local makes = type(gives) == "table" and (gives.item or gives.weapon or gives.account) or nil
+        local makes = type(gives) == "table" and (gives.item or gives.weapon or gives.account or gives.custom) or nil
         local name = raw.name or makes
         if type(name) ~= "string" or name == "" then
             return reporter(("%s > recipe %d"):format(where, index))("has no name")
@@ -485,15 +686,25 @@ function CraftBook.new(config)
         return out
     end
 
-    --@ What a vault can give at this table, and what is counted there
+    --@ What a vault can give at this table, what is counted there and what other scripts keep for the player
     local function collect(out)
-        local seen, counted, used = {}, {}, {}
-        out.things, out.counters, out.vaults = {}, {}, {}
+        local seen, counted, used, known = {}, {}, {}, {}
+        out.things, out.counters, out.vaults, out.customs = {}, {}, {}, {}
+        local function custom(list)
+            for _, entry in ipairs(list or {}) do
+                if entry.kind == "custom" and not known[entry.name] then
+                    known[entry.name] = true
+                    out.customs[#out.customs + 1] = entry.name
+                end
+                custom(entry.onSuccess)
+                custom(entry.onFail)
+            end
+        end
         for _, recipe in ipairs(out.recipes) do
             for _, method in ipairs(recipe.methods) do
                 for _, entry in ipairs(method.uses) do
                     local id = entry.kind .. ":" .. entry.name
-                    if entry.kind ~= "weapon" and not seen[id] then
+                    if (entry.kind == "item" or entry.kind == "account") and not seen[id] then
                         seen[id] = true
                         out.things[#out.things + 1] = { kind = entry.kind, name = entry.name }
                     end
@@ -504,11 +715,18 @@ function CraftBook.new(config)
                         out.vaults[#out.vaults + 1] = index
                     end
                 end
-                for _, rule in ipairs({ method.guarantee or false, method.limit or false }) do
+                for _, rule in ipairs({ method.guarantee or false, table.unpack(method.limits) }) do
+                    if rule and rule.whileJob then
+                        self.jobLimits[#self.jobLimits + 1] = rule
+                    end
+                    out.needsPlayer = out.needsPlayer or rule and rule.owned or nil
                     if rule and not counted[rule.counter] then
                         counted[rule.counter] = true
                         out.counters[#out.counters + 1] = rule
                     end
+                end
+                for _, role in ipairs({ "uses", "needs", "boost", "protect", "gives", "onFail" }) do
+                    custom(method[role])
                 end
             end
         end
@@ -516,11 +734,24 @@ function CraftBook.new(config)
 
     local function readTable(def)
         local where = def.name
+        local say = reporter(where)
+        local function oneOf(field, set)
+            if def[field] ~= nil and not set[def[field]] then
+                return say("there is no %s %s", field, tostring(def[field]))
+            end
+            return def[field]
+        end
+        local points = readPoints(def, say)
         local out = {
             name = def.name,
             label = def.label or def.name,
             theme = def.theme,
+            icon = def.icon,
             hide = def.hide or {},
+            layout = oneOf("layout", LAYOUTS),
+            position = oneOf("position", POSITIONS),
+            open = readOpen(def.open, say),
+            roam = readRoam(def.roam, points, say),
             jobs = def.jobs or nil,
             require = def.require or nil,
             bucket = def.bucket,
@@ -531,7 +762,7 @@ function CraftBook.new(config)
             title = def.title,
             object = def.object,
             ped = def.ped,
-            points = readPoints(def, reporter(where)),
+            points = points,
             recipes = {},
             categories = {},
             byName = {},

@@ -3,14 +3,17 @@
   import Actions from "./components/Actions.svelte";
   import Detail from "./components/Detail.svelte";
   import Icon from "./components/Icon.svelte";
+  import Mark from "./components/Mark.svelte";
   import RecipeCard from "./components/RecipeCard.svelte";
+  import RecipeTile from "./components/RecipeTile.svelte";
   import Segmented from "./components/Segmented.svelte";
+  import Stage from "./components/Stage.svelte";
   import { applyLook } from "./lib/look.js";
   import { mockRun, mockTables } from "./lib/mock.js";
   import { cssMs, fadeBlur, remember, shuffle, tileIn, tileOut } from "./lib/motion.js";
   import { fetchNui, inGame, onNuiMessage } from "./lib/nui.js";
   import { more, sideways } from "./lib/scroll.js";
-  import { bestOf, list, matches, openTo, vaultsOf } from "./lib/rules.js";
+  import { bestOf, layoutOf, list, matches, openTo, vaultsOf } from "./lib/rules.js";
   import { ctx, ended, load, made, refused, round, say, started, stored, t, tick, ui, wait } from "./lib/state.svelte.js";
   import { fill } from "./lib/format.js";
 
@@ -36,6 +39,10 @@
   const inTab = $derived(recipes.filter((r) => tab === "all" || list(categories.find((c) => c.name === tab)?.recipes).includes(r.index)));
   const visible = $derived(inTab.filter((r) => matches(r, ui.names, query) && (!onlyReady || states.get(r.index).kind === "ready")));
   const recipe = $derived(recipes.find((r) => r.index === pick.recipe) ?? null);
+  const layout = $derived(layoutOf(ui.table, recipes.length));
+  const position = $derived(layout === "side" ? (ui.table?.position ?? "right") : "center");
+  const cols = $derived(layout === "grid" ? 4 : recipes.length > 3 ? 2 : 1);
+  const lines = $derived(Math.ceil(recipes.length / cols));
   const searchable = $derived(ui.search !== false && !hide.recipes && recipes.length >= Number(ui.search));
 
   $effect.pre(() => {
@@ -113,7 +120,7 @@
     const order = { recipe: recipe.index, method: method.index, count: pick.count, boost: { ...pick.boost }, protect: pick.protect, vault: vault?.place ?? 0 };
     wait(order.recipe, order.method, order.count);
     if (!inGame) {
-      stopMock = mockRun(receive, order);
+      stopMock = mockRun(receive, order, ui.table);
       return;
     }
     const answer = await fetchNui("craft", order);
@@ -163,14 +170,14 @@
 <svelte:window onkeydown={onkey} />
 
 {#if ui.shown && ui.table}
-  <div class="scrim t-scrim" class:is-open={ui.visible} class:is-closing={ui.closing}></div>
-  <div class="stage">
-    <div class="frame t-modal {ui.table.theme ? `theme-${ui.table.theme}` : ''}" class:is-open={ui.visible} class:is-closing={ui.closing} class:single={hide.recipes} bind:this={frame}>
+  <div class="scrim t-scrim at-{position}" class:is-open={ui.visible} class:is-closing={ui.closing}></div>
+  <div class="stage at-{position}">
+    <div class="frame t-modal as-{layout} {ui.table.theme ? `theme-${ui.table.theme}` : ''}" class:is-open={ui.visible} class:is-closing={ui.closing} style="--cols:{cols};--lines:{lines}" bind:this={frame}>
       <header class="toolbar">
-        <span class="mark"><Icon name="hammer" size={21} /></span>
+        <span class="mark"><Mark icon={ui.table.icon ?? "hammer"} size={21} /></span>
         <div class="titles">
           <h1>{ui.table.label}</h1>
-          {#if !hide.recipes}<span class="sum">{fill(t("ready_count"), readyCount, recipes.length)}</span>{/if}
+          {#if !hide.recipes && recipes.length > 1}<span class="sum">{fill(t("ready_count"), readyCount, recipes.length)}</span>{/if}
         </div>
         {#if searchable}
           <label class="search">
@@ -185,14 +192,18 @@
       </header>
 
       <div class="body">
-        {#if !hide.recipes}
-          <section class="pane list">
-            <div class="filters">
-              <div class="slide" use:sideways>{#if categories.length > 0}<Segmented items={tabs} value={tab} onchange={openTab} />{/if}</div>
-              <button type="button" class="toggle" class:on={onlyReady} aria-pressed={onlyReady} onclick={() => (onlyReady = !onlyReady)}>
-                <Icon name="check" size={13} />{t("only_ready")}
-              </button>
-            </div>
+        {#if layout !== "side" && !hide.recipes && recipes.length > 1}
+          <section class="pane list" class:bare={layout === "stage" && tabs.length < 2}>
+            {#if layout === "grid" || tabs.length > 1}
+              <div class="filters">
+                <div class="slide" use:sideways>{#if tabs.length > 1}<Segmented items={tabs} value={tab} onchange={openTab} />{/if}</div>
+                {#if layout === "grid"}
+                  <button type="button" class="toggle" class:on={onlyReady} aria-pressed={onlyReady} onclick={() => (onlyReady = !onlyReady)}>
+                    <Icon name="check" size={13} />{t("only_ready")}
+                  </button>
+                {/if}
+              </div>
+            {/if}
             <div class="scroll" use:more>
               <div class="grid" bind:this={grid}>
                 {#each visible as r (r.index)}
@@ -211,16 +222,26 @@
               {/if}
             </div>
           </section>
-        {:else if categories.length > 0}
-          <div class="slide only" use:sideways><Segmented items={tabs} value={tab} onchange={openTab} /></div>
         {/if}
 
-        <section class="pane side">
-          {#if recipe}
-            <Detail {recipe} {pick} onmethod={(index) => select(recipe.index, index)} />
+        {#if recipe && layout === "stage"}
+          <Stage {recipe} {pick} onmethod={(index) => select(recipe.index, index)} oncraft={craft} onstop={stop} />
+        {:else if recipe}
+          <section class="pane side">
+            {#if layout === "side" && tabs.length > 1}
+              <div class="slide only" use:sideways><Segmented items={tabs} value={tab} onchange={openTab} /></div>
+            {/if}
+            {#if layout === "side" && !hide.recipes && inTab.length > 1}
+              <div class="tiles" style="--n:{Math.min(4, inTab.length)}">
+                {#each inTab as r (r.index)}
+                  <RecipeTile recipe={r} status={states.get(r.index)} selected={r.index === pick.recipe} onpick={(index) => index !== pick.recipe && select(index)} />
+                {/each}
+              </div>
+            {/if}
+            <Detail {recipe} {pick} side={layout === "side"} onmethod={(index) => select(recipe.index, index)} />
             <Actions {recipe} {pick} oncraft={craft} onstop={stop} />
-          {/if}
-        </section>
+          </section>
+        {/if}
       </div>
     </div>
   </div>

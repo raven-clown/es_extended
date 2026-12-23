@@ -1,6 +1,7 @@
 --@ One table of the server. Copy this file for another one, every .lua file in this folder is loaded.
 --@ An item is written { item = "bread", count = 2 }, a weapon { weapon = "WEAPON_PISTOL", ammo = 24 }, money
---@ { account = "money", count = 500 }. A list takes one of them or several.
+--@ { account = "money", count = 500 }, points of another script { custom = "exp", count = 50 } (see Config.Customs). A list takes
+--@ one of them or several.
 --@
 --@ TABLE
 --@ name        the id of the table, unique
@@ -11,6 +12,10 @@
 --@             named by its name or by what it makes, and can be in several
 --@ hide        { all = true, categories = true, recipes = true, locked = true } hides the category All, the categories, the list of
 --@             recipes, or the recipes this player may not craft
+--@ layout      "side" a small panel at the edge, "stage" a big picture in the middle, "grid" the whole list. Left out the
+--@             number of recipes decides, see Config.Window
+--@ position    where the panel of "side" is: right, left, center, top-right, bottom-right, top-left or bottom-left
+--@ icon        in the corner of the window: a name of the icons of the categories or the address of a picture
 --@ theme       a CSS class for the window, see html/custom.css
 --@ jobs        { police = 2 } grade 2 and up, { police = { 2, 4 } } only these grades, { police = true } everyone in the job
 --@ require     more rules, the same table raven_core uses: { groups = { vip = true }, duty = true, ranks = { gold = 1 } }
@@ -22,17 +27,29 @@
 --@ title       { text = "Workbench", distance = 10.0, offset = 0.85, scale = 0.35 }, text in the world
 --@ object      { model = "prop_tool_bench02", heading, offset, ground = true, collision = true }
 --@ ped         { model = "s_m_y_construct_01", heading, offset, animation = { scenario = "WORLD_HUMAN_HAMMERING" } }
---@ duration, most, game, act, effects, vaults   for every recipe that does not set its own
+--@ duration, most, game, act, effects, vaults, verb   for every recipe that does not set its own
+--@ open        when it can be used: { from = "20:00", to = "23:00", days = { "fri", "sat" } }, a list has several times. Dates work
+--@             too: { after = "2026-12-24", before = "2027-01-02 06:00" }. The clock is the one of the server
+--@ roam        { show = 1, minutes = 30 } only this many of the points are there, others take their place after the time.
+--@             tell = true sends everyone a message when it moves
+--@ hide        closed = true also takes the points away while the table is closed
 --@
 --@ RECIPE
 --@ name         the id of the recipe. Left out it is the name of what it makes
 --@ label, description
 --@ image        a picture of your own: a whole address, or a file in Config.ImagePath. Left out it is the picture of what it makes
---@ gives        what it makes. The first one is the recipe itself, others can have a chance: { item = "scrap", chance = 20 }
+--@ gives        what it makes. The first one is the recipe itself, others can have a chance: { item = "scrap", chance = 20 }.
+--@              Left out it gives nothing by itself, then it needs send and a label. image is its picture
+--@ send         tells another script: { export = "my_exp:add", args = { 50 } }, { event = "name" } on the server or
+--@              { clientEvent = "name" }. It gets the player, args, the craft and the outcome. on = "success" (when left out),
+--@              "failed" or "always". must = true asks an export first: when it returns false everything goes back
+--@ verb         the words of the button and the messages: exchange, deliver, sell, wash, claim, upgrade, see verbs in
+--@              config.locale.lua, or a text of your own for the button
+--@ open         like in the table
 --@ methods      several ways to make it: { { name = "cheap", label = "Cheap", chance = 50 }, { name = "sure" } }. Everything
 --@              below can stand in the recipe or in a method. A method uses what the recipe says when it says nothing,
 --@              false turns that off for the method
---@ uses         used up every time
+--@ uses         used up every time. It can be left out when the recipe has a limit, or with free = true
 --@ cost         money for every craft: 500, or { account = "bank", count = 500 }
 --@ needs        has to be there but stays: { item = "hammer", onFail = "break" }. onSuccess and onFail take it ("break") or turn
 --@              it into something: onSuccess = { weapon = "WEAPON_PISTOL_MK2" }
@@ -44,15 +61,26 @@
 --@ onFail       what the player gets when it fails
 --@ guarantee    { name = "rifles", after = 10 }: after ten failures the next one works for sure, and uses no boosters or
 --@              protection. Recipes with the same name share the count. reset = true starts over after every success
---@ limit        { count = 5, hours = 24 }: how many each player can make in that time (days, hours, minutes, seconds).
+--@ limit        how many can be made. A list has several, all of them count
+--@                { count = 5, hours = 24 }                      24 hours after the first one (days, hours, minutes, seconds)
+--@                { count = 5, every = "day", at = "06:00" }     starts over at that time: "hour", "day", "week" with
+--@                                                               on = "mon", "month" with on = 1 to 28
+--@                { count = 1, ever = true }                     once and never again
+--@              per = "player" (when left out), "job" or "server" is who shares the count
 --@              tries = true counts failures too, name = "..." shares it with other recipes
+--@              whileJob = true starts over when the player leaves the jobs that may use the recipe. A list names them:
+--@              whileJob = { "police", "offpolice" }, so going off duty does not count as leaving
+--@              takeBack = true also takes what it made when they leave
+--@              owned = true only counts what the player still carries, so what was lost can be made again. Things in a vault
+--@              or a car are not carried
 --@ duration     ms one craft takes
 --@ most         the most in a row
 --@ game         a game of raven_minigames that comes first: "ring", or { name = "ring", difficulty = "hard" }. Losing it is a
 --@              failure and ends the row, lost = "stop" stops without using anything
 --@ act          what the player does meanwhile, a name of config.effects.lua or a table
 --@ effects      { start, success, guaranteed, failed, protected, stop }, names of config.effects.lua or tables
---@ vaults       vaults the ingredients and the money can come from, see config/functions/config.vault.server.lua
+--@ vaults       vaults the ingredients and the money can come from, see config/functions/config.vault.server.lua. The player picks
+--@              one of them. group = "Family" puts them under that name in the list
 --@ jobs, require   like in the table
 --@ hint         a text shown with the recipe
 
