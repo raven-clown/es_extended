@@ -1,4 +1,8 @@
 local JOIN_EVERY <const> = 250
+--@ After a start other scripts first let their players in again, nobody is taken off a channel before that
+local GRACE <const> = 3000
+--@ The states still have the old channels for a while after the voice resource started
+local SETTLE <const> = 10000
 
 local channels = RadioChannels.new()
 local tags = RadioTags.new(Config.Tags)
@@ -12,8 +16,15 @@ local ready = {}
 --@ Which look at a player is the newest one. A hook may wait, what an older look found out is thrown away
 local turns, turn = {}, 0
 local warned, joinedAt = {}, {}
---@ [playerId] = { [channel] = the resource that let the player in }
-local let = {}
+--@ Channels a player may be on. heard comes from their state, wanted from what their client asked the voice resource for.
+--@ Both only say where to look
+local heard, wanted = {}, {}
+--@ [playerId] = { [channel] = true } a client asked the voice resource for past the radio, until the rules looked at it
+local unasked = {}
+--@ let: [playerId] = { [channel] = the resource that let the player in }, stays when they leave the channel
+--@ placed: [playerId] = { channel, owner }, ends when they leave the channel
+local let, placed = {}, {}
+local graceUntil, settledAt = GetGameTimer() + GRACE, 0
 
 local function mark(playerId)
     playerId = tonumber(playerId)
@@ -24,6 +35,15 @@ end
 
 local function say(playerId, key, kind, ...)
     TriggerClientEvent("raven_radiolist:notice", playerId, notice.pack(key, kind, ...))
+end
+
+--@ The range is only in one of the texts
+local function sayWhy(playerId, why)
+    if why == "bad_channel" then
+        say(playerId, why, "error", book.min, book.max)
+    else
+        say(playerId, why, "error")
+    end
 end
 
 --@ The arguments are packed once for all of them
@@ -43,9 +63,14 @@ local function log(playerId, channel, before)
     end
 end
 
+--@ What a client writes in its state can be anything, also NaN
+local function real(channel)
+    return type(channel) == "number" and channel > 0 and channel < math.huge
+end
+
 --@ known holds what the voice resource said about a channel, one question is enough for everyone in it
 local function isOn(playerId, channel, known)
-    if channel == nil or channel <= 0 then
+    if not real(channel) then
         return false
     end
     if not known[channel] then
@@ -60,17 +85,23 @@ local function channelOf(playerId, known)
     if not Config.VoiceRuns() then
         return nil
     end
-    local says = Config.VoiceChannel(playerId)
-    if isOn(playerId, says, known) then
-        return says
+    local says, found = Config.VoiceChannel(playerId), nil
+    for _, channel in pairs({ says, wanted[playerId] or 0, heard[playerId] or 0, channels.channel(playerId) }) do
+        if isOn(playerId, channel, known) then
+            found = channel
+            break
+        end
     end
-    if says > 0 and not warned[playerId] then
+    if says ~= (found or 0) and not warned[playerId] and GetGameTimer() >= settledAt then
         warned[playerId] = true
-        Console.warning("channels", "%s (%s) has channel %s in their state but is not on it, no list for it",
-            GetPlayerName(playerId) or "?", playerId, says)
+        Console.warning("channels", "%s (%s) has channel %s in their state but is on %s",
+            GetPlayerName(playerId) or "?", playerId, says, found or "none")
     end
-    local last = channels.channel(playerId)
-    return isOn(playerId, last, known) and last or nil
+    return found
+end
+
+local function mayAlways(playerId, channel)
+    return let[playerId] ~= nil and let[playerId][channel] ~= nil or placed[playerId] ~= nil and placed[playerId].channel == channel
 end
 
 ---@return string? why The key of the text that says why not
@@ -78,8 +109,25 @@ local function refuses(playerId, channel, person)
     if Config.Item and not Config.FrameworkHasItem(playerId, Config.Item) then
         return "no_item"
     end
-    if not (let[playerId] and let[playerId][channel]) and not book.allows(channel, person) then
+    if not mayAlways(playerId, channel) and not book.allows(channel, person) then
         return "restricted"
+    end
+end
+
+--@ The rules for a channel a player chose by themself. The hook may wait
+---@return string? why
+local function refusesChoice(playerId, channel, person)
+    local always = mayAlways(playerId, channel)
+    if not always and not book.valid(channel) then
+        return "bad_channel"
+    end
+    local why = refuses(playerId, channel, person)
+    if why or always then
+        return why
+    end
+    local allowed, reason = RavenHooks.allow("CanJoin", playerId, channel, person)
+    if not allowed then
+        return type(reason) == "string" and reason or "restricted"
     end
 end
 
@@ -108,6 +156,11 @@ local function join(playerId, channel)
     if not Config.VoiceRuns() then
         return false
     end
+    --@ The voice resource does not see the talk key come up any more once the player is off the channel
+    if channel == 0 then
+        TriggerClientEvent("raven_radiolist:release", playerId)
+    end
+    wanted[playerId], unasked[playerId] = channel, nil
     local ok, err = pcall(Config.VoiceJoin, playerId, channel)
     if not ok then
         Console.error("voice", "%s did not take channel %s: %s", Config.VoiceRoute.resource, channel, tostring(err))
@@ -127,12 +180,31 @@ local function look(playerId, known)
     local mine = turn
     turns[playerId] = mine
     local channel = channelOf(playerId, known)
+    if placed[playerId] and placed[playerId].channel ~= channel and Config.VoiceRuns() and GetGameTimer() >= settledAt then
+        placed[playerId] = nil
+    end
     local person = channel and Config.FrameworkPerson(playerId)
-    local why = person and refuses(playerId, channel, person)
-    if why then
+    if person and GetGameTimer() >= graceUntil then
+        local why = refuses(playerId, channel, person)
+        if why then
+            why = why == "no_item" and "lost_item" or "lost_channel"
+        elseif unasked[playerId] and unasked[playerId][channel] then
+            why = refusesChoice(playerId, channel, person)
+            --@ The hook may have waited. A no still counts while the player is on this channel, asking again does not help them
+            if turns[playerId] ~= mine and (not why or mayAlways(playerId, channel)) or why and not isOn(playerId, channel, {}) then
+                return
+            end
+        end
+        if why then
+            join(playerId, 0)
+            sayWhy(playerId, why)
+            person = nil
+        elseif not marked[playerId] then
+            unasked[playerId] = nil
+        end
+    elseif channel and not person and GetGameTimer() >= graceUntil then
+        --@ Nobody listens without a character
         join(playerId, 0)
-        say(playerId, why == "no_item" and "lost_item" or "lost_channel", "error")
-        person = nil
     end
     local entry
     if person then
@@ -175,6 +247,9 @@ RegisterNetEvent("raven_radiolist:join", function(channel)
         return
     end
     joinedAt[playerId] = now
+    if placed[playerId] and placed[playerId].channel ~= channel then
+        placed[playerId] = nil
+    end
     if channel == 0 then
         join(playerId, 0)
         return
@@ -183,25 +258,37 @@ RegisterNetEvent("raven_radiolist:join", function(channel)
     if not person then
         return
     end
-    if not book.valid(channel) then
-        return say(playerId, "bad_channel", "error", book.min, book.max)
-    end
-    local why = refuses(playerId, channel, person)
-    if not why then
-        local allowed, reason = RavenHooks.allow("CanJoin", playerId, channel, person)
-        why = not allowed and (type(reason) == "string" and reason or "restricted") or nil
-    end
+    local why = refusesChoice(playerId, channel, person)
     --@ The hook may have waited
     if not GetPlayerName(playerId) or joinedAt[playerId] ~= now then
         return
     end
     if why or not join(playerId, channel) then
-        say(playerId, why or "refused", "error")
+        sayWhy(playerId, why or "refused")
     end
 end)
 
-AddStateBagChangeHandler(Config.VoiceRoute.state, nil, function(bag)
-    mark(bag:match("^player:(%d+)$"))
+AddStateBagChangeHandler(Config.VoiceRoute.state, nil, function(bag, _, value)
+    local playerId = tonumber(bag:match("^player:(%d+)$"))
+    if playerId then
+        heard[playerId] = real(value) and value or heard[playerId]
+        mark(playerId)
+    end
+end)
+
+--@ A client can ask the voice resource for a channel past the radio. That one gets the same rules
+RegisterNetEvent(Config.VoiceRoute.request, function(channel)
+    local playerId = source
+    channel = tonumber(channel)
+    if not channel or channel ~= channel then
+        return
+    end
+    wanted[playerId], unasked[playerId] = channel, unasked[playerId] or {}
+    unasked[playerId][channel] = true
+    if placed[playerId] and placed[playerId].channel ~= channel then
+        placed[playerId] = nil
+    end
+    mark(playerId)
 end)
 
 RegisterNetEvent("raven_radiolist:ready", function()
@@ -221,10 +308,8 @@ end
 
 --@ The next character does not start on the channel of the last one
 AddEventHandler(Config.EventRoute.playerLogout, function(playerId)
-    if channels.channel(playerId) then
-        join(playerId, 0)
-    end
-    let[playerId] = nil
+    let[playerId], placed[playerId], joinedAt[playerId] = nil, nil, nil
+    join(playerId, 0)
     mark(playerId)
 end)
 
@@ -237,7 +322,7 @@ end)
 AddEventHandler("playerDropped", function()
     local playerId = source
     local before = channels.channel(playerId)
-    for _, list in ipairs({ marked, ready, turns, warned, joinedAt, let }) do
+    for _, list in ipairs({ marked, ready, turns, warned, joinedAt, heard, wanted, unasked, let, placed }) do
         list[playerId] = nil
     end
     channels.drop(playerId)
@@ -264,12 +349,18 @@ AddEventHandler("onResourceStop", function(resource)
                 end
             end
         end
+        for playerId, place in pairs(placed) do
+            if place.owner == resource then
+                placed[playerId] = nil
+                mark(playerId)
+            end
+        end
     end
 end)
 
 AddEventHandler("onServerResourceStart", function(resource)
     if resource == Config.VoiceRoute.resource then
-        warned = {}
+        settledAt = GetGameTimer() + SETTLE
         guardAll(true)
     end
 end)
@@ -283,7 +374,7 @@ CreateThread(function()
             marked = {}
             for playerId in pairs(list) do
                 if GetPlayerName(playerId) then
-                    CreateThread(function()
+                    Citizen.CreateThreadNow(function()
                         look(playerId, known)
                     end)
                 end
@@ -328,8 +419,8 @@ exports("getMembers", function(channel)
 end)
 
 --@ Lets a player use a channel whatever its rules say, for a gang or an event. false takes it back. It ends with the resource
---@ that gave it and when the player leaves
-local function allowChannel(playerId, channel, value)
+--@ that gave it, with the character and when the player leaves
+exports("allowChannel", function(playerId, channel, value)
     playerId, channel = here(playerId), math.tointeger(tonumber(channel))
     if not playerId or not channel then
         return false
@@ -338,20 +429,20 @@ local function allowChannel(playerId, channel, value)
     let[playerId][channel] = value ~= false and (GetInvokingResource() or GetCurrentResourceName()) or nil
     mark(playerId)
     return true
-end
+end)
 
-exports("allowChannel", allowChannel)
-
---@ Puts a player on a channel and lets them stay there, 0 takes them off. They still need the item
+--@ Puts a player on a channel and lets them stay there until they leave it, 0 takes them off. They still need the item
 exports("setChannel", function(playerId, channel)
     playerId, channel = here(playerId), math.tointeger(tonumber(channel))
     if not playerId or not channel or channel < 0 then
         return false
     end
-    if channel > 0 then
-        allowChannel(playerId, channel)
+    placed[playerId] = channel > 0 and { channel = channel, owner = GetInvokingResource() or GetCurrentResourceName() } or nil
+    local done = join(playerId, channel)
+    if not done then
+        placed[playerId] = nil
     end
-    return join(playerId, channel)
+    return done
 end)
 
 --@ For the hook Hidden, after something it asks about changed
@@ -364,10 +455,35 @@ exports("refresh", function(playerId)
     return true
 end)
 
---@ Everyone who is here already, after a restart of this resource
-for _, playerId in ipairs(GetPlayers()) do
-    mark(playerId)
+local function everyone()
+    for _, playerId in ipairs(GetPlayers()) do
+        mark(playerId)
+    end
 end
+
+--@ Everyone who is here already, after a restart of this resource. Once more when the rules count
+everyone()
+CreateThread(function()
+    Wait(GRACE)
+    everyone()
+    --@ Players on a restricted channel whose state does not say so
+    local restricted = book.restricted()
+    while #restricted > 0 do
+        for i, channel in ipairs(restricted) do
+            local ok, answer = pcall(Config.VoiceMembers, channel)
+            for playerId in pairs(Config.VoiceRuns() and ok and type(answer) == "table" and answer or {}) do
+                if channels.channel(playerId) ~= channel then
+                    heard[playerId] = channel
+                    mark(playerId)
+                end
+            end
+            if i % 20 == 0 then
+                Wait(200)
+            end
+        end
+        Wait(60000)
+    end
+end)
 
 if Config.VoiceRuns() then
     guardAll(true)

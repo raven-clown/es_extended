@@ -50,7 +50,7 @@ Config.Channels = {
 | `private` | `true` lets in only players a script let in with `allowChannel` |
 | `names` | `false` shows nobody the list of this channel |
 
-The server checks the rules, also when another script or a client asks pma-voice for the channel. A player who loses the job is taken off.
+The server checks the rules, also when a client asks pma-voice for the channel past the radio. A player who loses the job is taken off. A script that puts players on a restricted channel uses `setChannel`, pma-voice refuses them otherwise.
 
 ## Config
 
@@ -59,11 +59,12 @@ The server checks the rules, also when another script or a client asks pma-voice
 | Field | What it does |
 | --- | --- |
 | `Config.Keys` | The two commands and their keys. `false` leaves one out |
-| `Config.Item` | The item a player needs. Using it opens the radio, who loses it is off the channel |
+| `Config.Item` | The item a player needs. Using it opens the radio, who loses it is off the channel. Add the item to `Config.CloseOnUse` of raven_inventory, so the inventory makes room for the radio |
 | `Config.CloseOnJoin` | The radio closes once the player is on the channel |
 | `Config.ListAtStart` | `"all"`, `"talking"` or `"hidden"` for who never chose |
 | `Config.RememberChoice` | Keeps the list and the last channel of a player |
 | `Config.Name` | `"character"` for the name in the game, `"account"` for the name on Steam |
+| `Config.NameSeconds` | How often names are read again, in seconds |
 | `Config.ShowSelf`, `Config.HideInPause` | The own name in the list, no list over the pause menu |
 | `Config.Tags`, `Config.TagsOnDuty` | A short text and a color in front of the name, by job |
 | `Config.Hidden`, `Config.NoList` | Players who are in nobody's list, and players who get no list. `true`, `false` or a rule with `jobs` and `groups` |
@@ -83,8 +84,8 @@ The server checks the rules, also when another script or a client asks pma-voice
 
 | Export | Side | What it does |
 | --- | --- | --- |
-| `setChannel(playerId, channel)` | server | Puts a player on a channel whatever its rules say, 0 takes them off. `false` when it did not work |
-| `allowChannel(playerId, channel, value)` | server | Lets a player use a restricted channel, `false` takes it back. It ends when the resource that gave it stops or the player leaves |
+| `setChannel(playerId, channel)` | server | Puts a player on a channel whatever its rules say and lets them stay until they leave it, 0 takes them off. `false` when it did not work |
+| `allowChannel(playerId, channel, value)` | server | Lets a player use a restricted channel, `false` takes it back. It ends when the resource that gave it stops, and when the player leaves the server or goes back to the character selection |
 | `getChannel(playerId)` | server | The channel of a player, 0 for none |
 | `getMembers(channel)` | server | Player ids |
 | `refresh(playerId)` | server | Asks the name, the rules and the hooks again |
@@ -99,9 +100,11 @@ exports.raven_radiolist:allowChannel(playerId, 901)
 exports.raven_radiolist:setChannel(playerId, 901)
 ```
 
+After a restart of raven_radiolist scripts have three seconds to let their players in again, `onServerResourceStart` tells them. After that the rules count for everyone.
+
 ## Hooks
 
-In `config/functions/config.functions.server.lua`: `Name`, `Hidden`, `CanJoin` and `OnChannel`. In `config.functions.client.lua`: `CanOpen`, `Covered`, `ShowName` and `Notify`. For another voice resource change `config.voice.server.lua`, `config.voice.client.lua` and `Config.VoiceRoute`, for another framework the `config.framework` files and `config.events.lua`.
+In `config/functions/config.functions.server.lua`: `Name`, `Hidden`, `CanJoin` (asked for every channel a player chooses) and `OnChannel`. In `config.functions.client.lua`: `CanOpen`, `Covered`, `ShowName` and `Notify`. For another voice resource change `config.voice.server.lua`, `config.voice.client.lua` and `Config.VoiceRoute`, for another framework the `config.framework` files and `config.events.lua`.
 
 ## Building the page
 

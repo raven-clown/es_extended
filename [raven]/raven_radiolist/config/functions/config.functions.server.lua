@@ -14,8 +14,8 @@ end
 --@     return exports.raven_playersname:isHidden(playerId)
 --@ end
 
---@ Asked when a player wants to go to a channel with the radio. Return false to refuse, and the key of a text in
---@ config.locale.lua or a text that says why
+--@ Asked when a player chose a channel, not when a script put them on it or let them in. Return false to refuse,
+--@ and the key of a text in config.locale.lua or a text that says why
 Config.Hooks.CanJoin = function(playerId, channel, person)
     return true
 end

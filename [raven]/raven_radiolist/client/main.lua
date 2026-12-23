@@ -169,6 +169,11 @@ function RadioList.setMode(name)
     end
 end
 
+--@ Whether the player reads this channel in the list
+function RadioList.shows(number)
+    return channel == number and MODES[mode] ~= "hidden"
+end
+
 --@ The list stands next to the open radio whatever covers it
 function RadioList.setOpen(value)
     open = value

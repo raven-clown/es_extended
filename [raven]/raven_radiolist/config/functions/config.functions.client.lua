@@ -8,7 +8,7 @@ end
 --@ Return false when the radio can not be used now, and the key of a text in config.locale.lua or a text that says why.
 --@ Asked again while it is open, it closes when the answer changes
 Config.Hooks.CanOpen = function()
-    return not LocalPlayer.state.isDead
+    return not LocalPlayer.state.isDead, "not_now"
 end
 
 --@ The name as it is shown. The colors of chat names are taken out

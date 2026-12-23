@@ -23,6 +23,7 @@ Config.Locale = {
     bad_channel = "Choose a channel from %d to %d",
     restricted = "You have no access to this channel",
     refused = "The radio did not take this channel, try again",
+    not_now = "You can not use the radio now",
     no_item = "You need a radio",
     lost_channel = "You were taken off the channel, you have no access to it any more",
     lost_item = "You have no radio any more and left the channel",

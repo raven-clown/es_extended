@@ -16,7 +16,9 @@ Config.VoiceRoute = {
     resource = "pma-voice",
     --@ The state of a player that holds the number of the channel
     state = "radioChannel",
-    --@ Lets go of the talk key. The game does not see it come up while the radio is open
+    --@ Server event (channel) with which a client asks for a channel by itself
+    request = "pma-voice:setPlayerRadio",
+    --@ Command that lets go of the talk key, before the radio opens and before a player is taken off a channel
     release = "-radiotalk",
     --@ Client event (playerId, talking) for everyone on the channel
     talking = "pma-voice:setTalkingOnRadio",

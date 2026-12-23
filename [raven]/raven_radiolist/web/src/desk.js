@@ -146,11 +146,14 @@ export function createDesk(root, send) {
     send("clicks", { on: state.clicks });
   });
 
+  // The field keeps the keys whatever is clicked, so Enter always joins
+  desk.addEventListener("mousedown", (event) => event.target !== field && event.preventDefault());
+
   window.addEventListener("keydown", (event) => {
     if (!state.open) return;
     if (event.key === "Escape" || (key && event.key.toUpperCase() === key)) {
       event.preventDefault();
-      send("close");
+      if (!event.repeat) send("close");
     } else if (event.key === "Enter") {
       if (event.target instanceof HTMLButtonElement && event.target !== join) return;
       event.preventDefault();
@@ -218,7 +221,9 @@ export function createDesk(root, send) {
           field.blur();
           return;
         case "tuned":
-          state = { ...state, channel: message.channel || 0, label: message.label || null, error: null };
+          state = { ...state, channel: message.channel || 0, label: message.label || null };
+          // Taken off a channel, the reason stays to be read
+          if (state.channel > 0) state.error = null;
           return draw();
         case "error":
           state.error = message.text || null;

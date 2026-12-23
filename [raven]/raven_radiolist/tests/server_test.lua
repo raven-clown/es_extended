@@ -1,7 +1,7 @@
 local world
 
 local function boot(change, present)
-    world = { guards = {}, joins = {}, notices = {}, opens = {}, usable = {}, items = {}, now = 10000, exported = {}, events = {}, threads = {}, sent = {}, said = {}, logs = {}, moves = {}, asked = 0, voice = {}, state = {}, runs = true,
+    world = { guards = {}, joins = {}, notices = {}, opens = {}, released = {}, usable = {}, items = {}, now = 10000, exported = {}, events = {}, threads = {}, sent = {}, said = {}, logs = {}, moves = {}, asked = 0, voice = {}, state = {}, runs = true,
         players = { [1] = { name = "Ann", job = "police", grade = 2 }, [2] = { name = "Bob", job = "baker" }, [3] = { name = "Cid", job = "ambulance" } } }
     GetCurrentResourceName = function() return "raven_radiolist" end
     GetResourceState = function(name)
@@ -13,11 +13,11 @@ local function boot(change, present)
         table.insert(world.events[name], fn)
     end
     RegisterNetEvent = AddEventHandler
-    AddStateBagChangeHandler = function(key, _, fn) world.key, world.changed = key, fn end
+    AddStateBagChangeHandler = function(key, _, fn) world.key, world.changed = key, function(bag) fn(bag, key, world.state[tonumber(bag:match("%d+"))]) end end
     msgpack = { pack_args = function(...) return table.pack(...) end }
     TriggerClientEventInternal = function(event, playerId, payload) world.sent[#world.sent + 1] = { event, playerId, table.unpack(payload, 1, payload.n) } end
     TriggerClientEvent = function(event, playerId, ...)
-        local list = event == "raven_radiolist:open" and world.opens or world.notices
+        local list = event == "raven_radiolist:open" and world.opens or event == "raven_radiolist:release" and world.released or world.notices
         list[#list + 1] = { playerId, ... }
     end
     GetGameTimer = function() return world.now end
@@ -35,16 +35,15 @@ local function boot(change, present)
         world.threads[#world.threads + 1] = thread
         assert(coroutine.resume(thread))
     end
+    Citizen = { CreateThreadNow = CreateThread }
     Wait = function() coroutine.yield() end
     exports = setmetatable({}, {
         __call = function(_, name, fn) world.exported[name] = fn end,
         __index = function(_, name)
             if name == "pma-voice" then
                 return { setPlayerRadio = function(_, id, channel)
-                    world.joins[#world.joins + 1] = { id, channel }
-                    if channel > 0 and world.guards[channel] and not world.guards[channel](id) or world.deaf then channel = 0 end
-                    world.voice[id], world.state[id] = channel > 0 and channel or nil, channel
-                    world.changed("player:" .. id)
+                    world.joins[#world.joins + 1] = { id, channel, #world.released }
+                    world.put(id, channel)
                 end, addChannelCheck = function(_, channel, may) world.guards[channel] = may end,
                 removeChannelCheck = function(_, channel) world.guards[channel] = nil end,
                 getPlayersInRadioChannel = function(_, channel)
@@ -80,7 +79,14 @@ local function boot(change, present)
     end
     Config.Hooks.OnChannel = function(...) world.moves[#world.moves + 1] = table.pack(...) end
     if change then change(Config) end
+    --@ The voice resource, as far as it matters here
+    world.put = function(id, channel)
+        if channel > 0 and world.guards[channel] and not world.guards[channel](id) or world.deaf then channel = 0 end
+        world.voice[id], world.state[id] = channel > 0 and channel or nil, channel
+        world.changed("player:" .. id)
+    end
     load_module("raven_radiolist/server/main.lua")
+    if not world.early then world.now = world.now + 5000 end
 end
 
 local function fire(name, player, ...)
@@ -102,6 +108,16 @@ end
 local function ask(id, channel)
     world.now = world.now + 1000
     fire("raven_radiolist:join", id, channel)
+end
+
+--@ A client that goes past the radio, and takes the channel out of its state
+local function sneak(id, channel, wipe)
+    fire("pma-voice:setPlayerRadio", id, channel)
+    world.put(id, channel)
+    if wipe then
+        world.state[id] = 0
+        world.changed("player:" .. id)
+    end
 end
 
 --@ The keys of the messages since the last call
@@ -397,4 +413,188 @@ test("radiolist server: the rules are given to the voice resource again after it
     eq(type(world.guards[5]), "function")
     fire("onResourceStop", nil, "raven_radiolist")
     eq(next(world.guards), nil)
+end)
+
+test("radiolist server: a player who takes the channel out of their state is still in the list", function()
+    boot()
+    ready(1, 2)
+    ask(2, 7)
+    sneak(1, 7, true)
+    eq(#tick(), 2)
+    eq(world.exported.getChannel(1), 7)
+    eq(#world.said, 1)
+    sneak(1, 1, true)
+    tick()
+    eq(world.exported.getChannel(1), 1)
+    world.players[1].job = "baker"
+    fire("esx:setJob", nil, 1)
+    tick()
+    eq(world.voice[1], nil)
+    eq(told(), "lost_channel")
+end)
+
+test("radiolist server: also when a script put them on it", function()
+    boot()
+    ready(1)
+    world.put(1, 1)
+    world.state[1] = 0
+    world.changed("player:1")
+    tick()
+    eq(world.exported.getChannel(1), 1)
+end)
+
+test("radiolist server: a player on a restricted channel nobody knows of is found", function()
+    boot()
+    world.voice[1] = 1
+    tick()
+    eq(world.exported.getChannel(1), 0)
+    assert(coroutine.resume(world.threads[3]))
+    tick()
+    eq(world.exported.getChannel(1), 1)
+end)
+
+test("radiolist server: nonsense in the state changes nothing", function()
+    boot()
+    ready(1)
+    ask(1, 1)
+    tick()
+    world.players[1].job = "baker"
+    for _, bad in ipairs({ 0 / 0, math.huge, -1, "x", {}, false, 1.5 }) do
+        world.state[1] = bad
+        world.changed("player:1")
+    end
+    tick()
+    eq(world.voice[1], nil)
+    eq(told(), "lost_channel")
+end)
+
+test("radiolist server: the range and the hook count past the radio too", function()
+    boot(function(config) config.Hooks.CanJoin = function(_, channel) return channel ~= 7 end end)
+    ready(2)
+    sneak(2, 123456)
+    tick()
+    eq(told(), "bad_channel")
+    sneak(2, 7)
+    tick()
+    eq(told(), "restricted")
+    eq(world.voice[2], nil)
+    sneak(2, 8)
+    tick()
+    eq({ world.voice[2], told() }, { 8, "" })
+    world.put(2, 5000)
+    tick()
+    eq(world.exported.getChannel(2), 5000)
+end)
+
+test("radiolist server: asking for more channels hides none of them", function()
+    boot(function(config) config.Hooks.CanJoin = function(_, channel) return channel ~= 7 end end)
+    sneak(2, 7)
+    fire("pma-voice:setPlayerRadio", 2, 8)
+    fire("pma-voice:setPlayerRadio", 2, 0 / 0)
+    fire("pma-voice:setPlayerRadio", 2, {})
+    tick()
+    eq({ world.voice[2], told() }, { nil, "restricted" })
+end)
+
+test("radiolist server: a hook that waits still says no when the player asks again and again", function()
+    local waiting = {}
+    boot(function(config) config.Hooks.CanJoin = function()
+        waiting[#waiting + 1] = coroutine.running()
+        coroutine.yield()
+        return false
+    end end)
+    sneak(2, 7)
+    tick()
+    sneak(2, 7)
+    tick()
+    eq(#waiting, 2)
+    assert(coroutine.resume(waiting[1]))
+    eq({ world.voice[2], told() }, { nil, "restricted" })
+    assert(coroutine.resume(waiting[2]))
+    eq(told(), "")
+end)
+
+test("radiolist server: the talk key is let go before a player is taken off", function()
+    boot()
+    ask(1, 1)
+    tick()
+    eq(#world.released, 0)
+    world.players[1].job = "baker"
+    fire("esx:setJob", nil, 1)
+    tick()
+    local last = world.joins[#world.joins]
+    eq({ last[2], last[3], world.released[1][1] }, { 0, 1, 1 })
+end)
+
+test("radiolist server: what setChannel lets in ends with the channel", function()
+    boot()
+    eq(world.exported.setChannel(2, 1), true)
+    tick()
+    eq(world.exported.getChannel(2), 1)
+    ask(2, 0)
+    ask(2, 1)
+    eq(told(), "restricted")
+    world.exported.setChannel(2, 1)
+    tick()
+    sneak(2, 7)
+    sneak(2, 1)
+    eq(world.voice[2], nil)
+    world.invoking = "event"
+    world.exported.setChannel(2, 1)
+    tick()
+    fire("onResourceStop", nil, "event")
+    tick()
+    eq(world.voice[2], nil)
+end)
+
+test("radiolist server: a hook that waits over a logout joins nobody", function()
+    boot(function(config) config.Hooks.CanJoin = function() coroutine.yield() return true end end)
+    world.now, source = world.now + 1000, 1
+    local waiting = coroutine.create(function() fire("raven_radiolist:join", 1, 7) end)
+    assert(coroutine.resume(waiting))
+    fire("esx:playerLogout", nil, 1)
+    assert(coroutine.resume(waiting))
+    eq(world.voice[1], nil)
+end)
+
+test("radiolist server: without a character nobody stays on a channel", function()
+    boot()
+    world.players[2].job = nil
+    sneak(2, 7)
+    tick()
+    eq(world.voice[2], nil)
+end)
+
+test("radiolist server: after a restart scripts have time to let their players in", function()
+    boot(function() world.early = true end)
+    world.voice[2], world.state[2] = 1, 1
+    world.changed("player:2")
+    tick()
+    eq(world.voice[2], 1)
+    world.exported.allowChannel(2, 1)
+    world.now = world.now + 3000
+    fire("esx:setJob", nil, 2)
+    tick()
+    eq({ world.voice[2], told() }, { 1, "" })
+    boot(function() world.early = true end, { "2" })
+    world.voice[2], world.state[2] = 1, 1
+    tick()
+    world.now = world.now + 3000
+    assert(coroutine.resume(world.threads[3]))
+    tick()
+    eq(world.voice[2], nil)
+end)
+
+test("radiolist server: a restart of the voice resource is no cheat and keeps who was put on a channel", function()
+    boot()
+    world.exported.setChannel(2, 1)
+    tick()
+    world.voice = {}
+    fire("onResourceStop", nil, "pma-voice")
+    fire("onServerResourceStart", nil, "pma-voice")
+    tick()
+    eq({ #world.said, world.exported.getChannel(2) }, { 0, 0 })
+    ask(2, 1)
+    eq(told(), "")
+    eq(world.voice[2], 1)
 end)

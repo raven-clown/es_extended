@@ -183,6 +183,8 @@
   color: var(--muted);
 }
 .under.bad {
+  bottom: calc(5 * var(--u));
+  white-space: normal;
   color: var(--red);
 }
 

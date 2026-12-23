@@ -85,16 +85,46 @@ AddStateBagChangeHandler(Config.VoiceRoute.state, ("player:%s"):format(GetPlayer
             close()
         end
     end
-    if channel ~= before and RadioList.mode() == "hidden" then
-        sayKey(channel > 0 and "joined" or "left", "info", channel > 0 and channel or nil)
+    if channel == before then
+        return
     end
+    if channel == 0 then
+        if not RadioList.shows(before) then
+            sayKey("left", "info")
+        end
+        return
+    end
+    --@ The list says it as well, but not everyone gets one
+    CreateThread(function()
+        if RadioList.mode() ~= "hidden" then
+            Wait(1500)
+        end
+        if tuned == channel and not RadioList.shows(channel) then
+            sayKey("joined", "info", channel)
+        end
+    end)
 end)
 
 RegisterNetEvent("raven_radiolist:notice", function(...)
     say(notice.read(...))
 end)
 
-RegisterNetEvent("raven_radiolist:open", open)
+--@ From the item. The inventory may need a moment to close
+RegisterNetEvent("raven_radiolist:open", function()
+    CreateThread(function()
+        for _ = 1, 20 do
+            local focused = IsNuiFocused()
+            if not focused or focused == 0 then
+                return open()
+            end
+            Wait(100)
+        end
+    end)
+end)
+
+RegisterNetEvent("raven_radiolist:release", function()
+    ExecuteCommand(Config.VoiceRoute.release)
+end)
 
 RegisterNUICallback("join", function(data, cb)
     cb(1)
@@ -154,8 +184,15 @@ AddEventHandler("onClientResourceStart", function(resource)
     if resource == Config.VoiceRoute.resource and again > 0 then
         local channel = again
         again = 0
-        Wait(2000)
+        --@ Not everyone at the same moment
+        Wait(1500 + math.random(0, 3000))
         join(channel)
+    end
+end)
+
+AddEventHandler("onResourceStop", function(resource)
+    if resource == GetCurrentResourceName() then
+        close()
     end
 end)
 

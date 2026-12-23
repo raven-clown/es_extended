@@ -46,6 +46,7 @@
 }
 .label {
   min-width: 0;
+  padding: calc(4 * var(--u)) 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
