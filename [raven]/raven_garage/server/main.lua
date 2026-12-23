@@ -208,7 +208,7 @@ local function listFor(player, s)
         if ok and type(usage) == "table" then
             for _, entry in ipairs(out) do
                 local u = usage[entry.plate]
-                if u and u.capacity > 0 then
+                if u and u.capacity > 0 and not u.unlimited then
                     entry.trunk = { used = u.used, capacity = u.capacity }
                 end
             end

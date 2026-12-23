@@ -2,6 +2,11 @@
 
 All notable changes to raven_garage. Versions follow [semantic versioning](https://semver.org).
 
+## [3.2.2] - 2026-12-23
+
+### Changed
+- A vehicle whose trunk has no limit in raven_trunk 1.11.0 shows no number for it
+
 ## [3.2.1] - 2026-12-23
 
 ### Changed

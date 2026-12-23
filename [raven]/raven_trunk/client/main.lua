@@ -93,7 +93,7 @@ Config.FrameworkKey(Config.Open.command, L.open, Config.Open.key, function()
     TriggerServerEvent("raven_trunk:open", VehToNet(vehicle))
 end)
 
-RegisterNetEvent("raven_trunk:opened", function(plate, snapshot, count, netId, special)
+RegisterNetEvent("raven_trunk:opened", function(plate, snapshot, count, netId, special, slots)
     local vehicle = netId and NetworkDoesEntityExistWithNetworkId(netId) and NetToVeh(netId) or 0
 
     local ok = Inventory.open({
@@ -103,6 +103,7 @@ RegisterNetEvent("raven_trunk:opened", function(plate, snapshot, count, netId, s
         title = titled(plate, count),
         label = L.label,
         icon = "mdi:car-back",
+        slots = slots,
     })
 
     if not ok then

@@ -74,7 +74,7 @@ local function player(id, identifier)
 end
 
 local ESX = {
-    Items = { bread = { name = "bread", label = "Bread", weight = 1 }, vip = { name = "vip", label = "VIP", weight = 0 } },
+    Items = { bread = { name = "bread", label = "Bread", weight = 1 }, vip = { name = "vip", label = "VIP", weight = 0 }, water = { name = "water", label = "Water", weight = 1 } },
     Math = { Trim = function(s) return (s:gsub("^%s*(.-)%s*$", "%1")) end },
     GetConfig = function() return {} end,
     GetItems = function() return {} end,
@@ -107,7 +107,7 @@ local function scripts(manifest, block)
     return list
 end
 
-local function load()
+local function load(tweak)
     world = {
         time = 100000, handlers = {}, events = {}, sent = {}, logs = {}, saved = {}, api = {}, running = {},
         owners = { ["ABC 123"] = "char:one" }, issued = true, peds = { [1] = 101, [2] = 102 }, net = { [7] = 500 },
@@ -125,6 +125,9 @@ local function load()
             if path ~= "@oxmysql/lib/MySQL.lua" and path ~= "@raven_core/console.lua" then
                 load_module(path:sub(1, 1) == "@" and path:sub(2) or "raven_trunk/" .. path)
             end
+        end
+        if tweak and block == "shared_scripts" then
+            tweak()
         end
     end
 end
@@ -300,4 +303,35 @@ test("contents_can_be_read_added_taken_and_moved_by_exports", function()
     eq(world.api.removeItem("ABC 123", "items", "bread", 4), true)
     eq(world.api.isEmpty("ABC 123"), true)
     eq(world.api.addItem("ABC 123", "items", "bread", 0), false)
+end)
+
+test("a_trunk_without_a_limit_takes_everything_and_says_no_number", function()
+    load(function()
+        Config.Capacity.plates["ABC 123"] = -1
+    end)
+    fire(1, "raven_trunk:open", 7)
+    eq({ last("raven_trunk:opened")[3], last("raven_trunk:opened")[5] }, { "ABC 123" })
+    world.players[1].items.bread = 90000
+    fire(1, "raven_trunk:action", "put", "items", "bread", 90000)
+    eq(world.players[1].items.bread, 0)
+    local usage = world.api.usage({ { plate = "ABC 123" } })["ABC 123"]
+    eq({ usage.unlimited, usage.used, usage.capacity > usage.used }, { true, 90000, true })
+    world.api.link(1, "ABC 123")
+    eq({ world.api.store(1, "bread", 500) }, { 500, 0 })
+end)
+
+test("a_trunk_with_every_slot_used_takes_more_of_the_same_and_nothing_new", function()
+    load(function()
+        Config.Capacity.slots = { default = 9, plates = { ["ABC 123"] = 1 } }
+    end)
+    world.players[1].items.water = 2
+    fire(1, "raven_trunk:open", 7)
+    eq(last("raven_trunk:opened")[8], 1)
+    fire(1, "raven_trunk:action", "put", "items", "bread", 1)
+    fire(1, "raven_trunk:action", "put", "items", "water", 1)
+    eq({ notices(), world.players[1].items.water }, { { Config.Locale.storage_slots }, 2 })
+    fire(1, "raven_trunk:action", "put", "items", "bread", 1)
+    eq(world.players[1].items.bread, 3)
+    local usage = world.api.usage({ { plate = "ABC 123" }, { plate = "XYZ 1" } })
+    eq({ usage["ABC 123"].slots, usage["ABC 123"].slotsUsed, usage["XYZ 1"].slots, usage["XYZ 1"].slotsUsed }, { 1, 1, 9, 0 })
 end)
