@@ -14,7 +14,18 @@ RavenPoints.showText = Config.Hooks.ShowText or RavenPoints.showText
 RavenPoints.hideText = Config.Hooks.HideText or RavenPoints.hideText
 RavenPoints.entered = Config.Hooks.EnteredPoint
 RavenPoints.exited = Config.Hooks.ExitedPoint
+--@ Points are shown to dead players when one table wants it, canSee hides the others
 RavenPoints.whileDead = Config.UseWhileDead == true
+for _, entry in ipairs(book.tables) do
+    RavenPoints.whileDead = RavenPoints.whileDead or entry.whileDead == true
+end
+local drawingBlips = false
+
+local function refreshBlips()
+    drawingBlips = true
+    RavenPoints.refreshBlips()
+    drawingBlips = false
+end
 
 RavenPoints.spawned = function(...)
     RavenHooks.run("PropSpawned", ...)
@@ -47,6 +58,13 @@ local function craftOf(craft)
 end
 
 local function canSee(entry)
+    --@ IsEntityDead answers 1 or true
+    if not drawingBlips and not Config.UseWhileDead and not entry.whileDead then
+        local dead = IsEntityDead(PlayerPedId())
+        if dead and dead ~= 0 then
+            return false
+        end
+    end
     return Rules.jobOk(entry.jobs, job and job.name, job and job.grade)
 end
 
@@ -88,7 +106,7 @@ local function build()
             })
         end
     end
-    RavenPoints.refreshBlips()
+    refreshBlips()
 end
 
 RegisterNetEvent(Config.EventRoute.playerLoaded, function(data)
@@ -98,7 +116,7 @@ end)
 
 RegisterNetEvent(Config.EventRoute.setJob, function(newJob)
     job = Config.FrameworkJob(newJob)
-    RavenPoints.refreshBlips()
+    refreshBlips()
 end)
 
 AddEventHandler("onClientResourceStart", function(name)
@@ -212,11 +230,20 @@ RegisterNetEvent("raven_crafting:round", function(round)
         return
     end
     craft.round = round
+    --@ A game has a pose of its own and ends ours
+    if craft.method.game then
+        craft.act.stop()
+        craft.act = RavenAct.start(craft.method.act or {}, -1)
+    end
     Effects.play(craft.method.effects.start, PlayerPedId())
     if not Config.Progress then
         return
     end
     CreateThread(function()
+        --@ The end may have come before this thread
+        if mine ~= craft or craft.round ~= round or craft.over == round then
+            return
+        end
         craft.bar = round
         local text = L.crafting:format(labelOf(craft.recipe, craft.method), round, craft.count)
         local done = RavenHooks.ask("Progress", true, text, craft.duration)
@@ -235,6 +262,7 @@ RegisterNetEvent("raven_crafting:made", function(place, points)
     if not craft or not outcome then
         return
     end
+    craft.over = craft.round
     closeBar(craft)
     Effects.play(craft.method.effects[outcome], PlayerPedId())
     local guarantee = craft.method.guarantee
@@ -283,10 +311,13 @@ end)
 
 if Config.Command then
     RegisterCommand(Config.Command, function(_, args)
+        if mine then
+            return stop()
+        end
         local point = RavenPoints.active()
         if args[1] then
             start(args[1], { count = args[2], vault = math.tointeger(tonumber(args[3])) })
-        elseif point and not mine then
+        elseif point then
             TriggerServerEvent("raven_crafting:open", book.table(point.key).index, point.index)
         else
             tell("no_table", "error")

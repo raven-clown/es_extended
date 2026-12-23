@@ -45,7 +45,7 @@ function Vaults.list(vault, playerId, player)
     end
     for _, found in ipairs(call(vault, "list", playerId, player, vault.spec) or {}) do
         if found.id ~= nil then
-            out[#out + 1] = { vault = vault, id = found.id, label = found.label or found.name }
+            out[#out + 1] = { vault = vault, playerId = playerId, id = found.id, label = found.label or found.name }
         end
     end
     return out
@@ -65,7 +65,7 @@ local BAG <const> = { item = "items", account = "accounts" }
 
 ---@return function|nil stored(kind, name) how much of it is in the vault
 function Vaults.read(choice)
-    local data = call(choice.vault, "read", choice.id)
+    local data = call(choice.vault, "read", choice.id, choice.vault.spec)
     if type(data) ~= "table" then
         return nil
     end
@@ -79,7 +79,7 @@ end
 function Vaults.back(choice, things, who)
     for i = 1, #things do
         local entry = things[i]
-        if call(choice.vault, "give", choice.id, entry.kind, entry.name, entry.count) ~= true then
+        if call(choice.vault, "give", choice.id, entry.kind, entry.name, entry.count, choice.playerId, choice.vault.spec) ~= true then
             Console.error("vaults", "%s x%d could not go back into the vault %s of %s, it was taken for %s", entry.name, entry.count,
                 tostring(choice.id), choice.vault.source, who)
         end
@@ -91,7 +91,7 @@ function Vaults.take(choice, things, who)
     local taken = {}
     for i = 1, #things do
         local entry = things[i]
-        if call(choice.vault, "remove", choice.id, entry.kind, entry.name, entry.count) ~= true then
+        if call(choice.vault, "remove", choice.id, entry.kind, entry.name, entry.count, choice.playerId, choice.vault.spec) ~= true then
             Vaults.back(choice, taken, who)
             return false
         end

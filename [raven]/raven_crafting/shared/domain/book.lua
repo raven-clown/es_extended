@@ -175,6 +175,13 @@ local function readHelp(raw, say, what, each)
     return out
 end
 
+--@ The size of the column in the database
+local NAME_MOST <const> = 100
+
+local function counted(name, say)
+    return #name <= NAME_MOST or say("%s is too long to be saved, %d characters is the most", name, NAME_MOST)
+end
+
 local function readGuarantee(raw, say)
     if not raw then
         return nil
@@ -183,6 +190,7 @@ local function readGuarantee(raw, say)
     if not after or type(raw.name) ~= "string" or raw.name == "" then
         return say("guarantee has to look like { name = \"rifles\", after = 10 }")
     end
+    counted(raw.name, say)
     return { name = raw.name, after = after, reset = raw.reset == true }
 end
 
@@ -196,7 +204,9 @@ local function readLimit(raw, say, own)
     if not count or seconds < 1 then
         return say("limit has to look like { count = 5, hours = 24 }")
     end
-    return { name = "limit:" .. (raw.name or own), count = count, seconds = seconds, tries = raw.tries == true }
+    local name = "limit:" .. (raw.name or own)
+    counted(name, say)
+    return { name = name, count = count, seconds = seconds, tries = raw.tries == true }
 end
 
 local function readGame(raw, say)
@@ -302,6 +312,10 @@ function CraftBook.new(config)
             local moment = moments[i]
             for p = 1, #places do
                 local set = places[p].effects
+                if set == false then
+                    out[moment] = false
+                    break
+                end
                 if type(set) == "table" and set[moment] ~= nil then
                     out[moment] = named(set[moment], config.Effects, say, "effects " .. moment) or false
                     break
@@ -353,7 +367,7 @@ function CraftBook.new(config)
             vaults = {},
         }
 
-        method.chance = percent(got.chance == nil and 100 or got.chance)
+        method.chance = percent(got.chance or 100)
         if not method.chance then
             say("chance has to be above 0 and up to 100")
         end

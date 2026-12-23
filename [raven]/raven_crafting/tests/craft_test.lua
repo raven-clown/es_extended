@@ -78,20 +78,20 @@ test("every_outcome_takes_and_gives_its_own_things", function()
     })
     local picks = { boost = { [1] = 3 }, protect = 1 }
     local function look(outcome, with)
-        return { names(R.takes(m, with or picks, outcome)), names(R.gives(m, outcome)) }
+        return { names(R.takes(m, with or picks, outcome)), names(R.gives(m, with or picks, outcome)) }
     end
     eq(look("success"), { "moneyx100 ironx2 gemx6 charmx1 planx1", "swordx1 ashx1" })
     eq(look("guaranteed"), { "moneyx100 ironx2 planx1", "swordx1 ashx1" })
     eq(look("failed", NONE), { "moneyx100 ironx2 hammerx1 planx1", "dustx1 scrapx1" })
     eq(look("protected"), { "moneyx100 ironx2 gemx6 charmx1", "dustx1" })
-    eq(look("protected", { boost = {}, protect = 2 }), { "sealx1", "dustx1" })
+    eq(look("protected", { boost = {}, protect = 2 }), { "sealx1", "" }, "nothing was lost, so nothing comes back")
 end)
 
 test("extras_have_a_chance_of_their_own", function()
     local m = method({ uses = { item = "iron" }, gives = { { item = "sword" }, { item = "gem", chance = 20 } } })
-    eq(names(R.gives(m, "success", function() return 19.9 end)), "swordx1 gemx1")
-    eq(names(R.gives(m, "success", function() return 20 end)), "swordx1")
-    eq(names(R.gives(m, "success")), "swordx1 gemx1")
+    eq(names(R.gives(m, NONE, "success", function() return 19.9 end)), "swordx1 gemx1")
+    eq(names(R.gives(m, NONE, "success", function() return 20 end)), "swordx1")
+    eq(names(R.gives(m, NONE, "success")), "swordx1 gemx1")
 end)
 
 test("missing_things_are_named_and_only_uses_may_come_from_a_vault", function()

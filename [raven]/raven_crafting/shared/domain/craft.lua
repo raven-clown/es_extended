@@ -151,9 +151,13 @@ function Rules.turnsInto(need, outcome)
 end
 
 ---@param random function|nil Answers 0 up to but not including 100 for extras with a chance. Without it every extra is in
-function Rules.gives(method, outcome, random)
+function Rules.gives(method, picks, outcome, random)
     local out = {}
     local list = Rules.WON[outcome] and method.gives or method.onFail
+    --@ Who kept the ingredients gets nothing for losing them
+    if outcome == "protected" and method.protect[picks.protect].savesUses then
+        list = {}
+    end
     for i = 1, #list do
         local entry = list[i]
         if not entry.chance or not random or random() < entry.chance then

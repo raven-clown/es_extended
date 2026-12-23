@@ -32,7 +32,7 @@ function GetPlayerFromServerId(id) return id == 7 and 3 or -1 end
 function GetPlayerPed(player) return player + 100 end
 function GetEntityCoords() return world.pos end
 function DoesEntityExist() return true end
-function IsEntityDead() return false end
+function IsEntityDead() return world.dead and 1 or false end
 function IsPedInAnyVehicle() return false end
 function IsPauseMenuActive() return false end
 function FreezeEntityPosition(_, on) world.frozen = on end
@@ -141,6 +141,46 @@ test("a_table_of_another_job_shows_nothing", function()
     world.handlers[Config.EventRoute.setJob]({ name = "police", grade = 1 })
     stand(BENCH)
     eq(world.text, "[E] Bench")
+end)
+
+test("a_dead_player_only_uses_the_tables_that_allow_it", function()
+    load()
+    world.dead = true
+    stand(BENCH)
+    eq(world.text, nil)
+    load({ whileDead = true })
+    AddTable({ name = "other", points = {}, recipes = {} })
+    world.dead = true
+    stand(BENCH)
+    eq(world.text, "[E] Bench")
+end)
+
+test("the_command_stops_a_craft_that_runs", function()
+    load()
+    stand(BENCH)
+    net("started", 1, 1, 1, 2)
+    world.commands.craft(1, {})
+    eq(world.sent, { { "raven_crafting:stop" } })
+end)
+
+test("a_bar_that_comes_after_the_end_is_not_shown", function()
+    load()
+    stand(BENCH)
+    net("started", 1, 1, 1, 1)
+    local from = #world.threads + 1
+    world.handlers["raven_crafting:round"](1)
+    world.handlers["raven_crafting:ended"](0, 0)
+    step(from)
+    eq(world.bar, nil)
+end)
+
+test("the_pose_comes_back_after_a_game", function()
+    load({ game = "ring" })
+    stand(BENCH)
+    net("started", 1, 1, 1, 1)
+    world.scenario, world.frozen = nil, false
+    net("round", 1)
+    eq({ world.scenario, world.frozen }, { "PROP_HUMAN_BBQ", true })
 end)
 
 test("the_command_sends_numbers_only", function()

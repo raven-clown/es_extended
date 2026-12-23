@@ -7,6 +7,7 @@ local BATCH <const> = 200
 local IDLE_MS <const> = 600000
 --@ The size of the columns in the table
 local NAME_MOST <const> = 100
+local IDENTIFIER_MOST <const> = 64
 local POINTS_MOST <const> = 4294967295
 
 local ready = false
@@ -17,7 +18,7 @@ local loading = {}
 function Counters.of(identifier)
     local entry = cache[identifier]
     if not entry then
-        if not ready or type(identifier) ~= "string" then
+        if not ready or type(identifier) ~= "string" or identifier == "" or #identifier > IDENTIFIER_MOST then
             return nil
         end
         if loading[identifier] then
@@ -74,15 +75,24 @@ function Counters.valid(name)
     return type(name) == "string" and name ~= "" and #name <= NAME_MOST
 end
 
-local function write(rows)
+--@ Reads the numbers when the query is sent. What changes after that is written the next time
+local function write(marks)
+    local rows = {}
+    for i = 1, #marks do
+        local entry, name = marks[i].entry, marks[i].name
+        if entry.changed[name] then
+            entry.changed[name] = nil
+            rows[#rows + 1] = { marks[i].identifier, name, entry.values[name].points, entry.values[name].since }
+        end
+    end
+    if #rows == 0 then
+        return
+    end
     local ok, err = pcall(Config.DatabaseSave, rows)
     if not ok or err == nil then
         Console.error("counters", "%d counters could not be saved, they are tried again: %s", #rows, tostring(err))
-        for i = 1, #rows do
-            local entry = cache[rows[i][1]]
-            if entry then
-                entry.changed[rows[i][2]] = true
-            end
+        for i = 1, #marks do
+            marks[i].entry.changed[marks[i].name] = true
         end
     end
 end
@@ -99,10 +109,9 @@ function Counters.flush(last)
                 batches[#batches + 1] = rows
                 rows = {}
             end
-            rows[#rows + 1] = { identifier, name, entry.values[name].points, entry.values[name].since }
+            rows[#rows + 1] = { identifier = identifier, entry = entry, name = name }
         end
         if any then
-            entry.changed = {}
             --@ Stays until it is written: who comes back before that would read the old numbers
             entry.used = now
         elseif now - entry.used > IDLE_MS then

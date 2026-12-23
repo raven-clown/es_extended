@@ -51,6 +51,10 @@ Config.Nearby = {
     refresh = 3000,
 }
 
+--@ The resource that runs the game of a recipe. When it stops, crafts that wait for a game end without a cost. To use another
+--@ one change PlayGame and StopGame in config.functions.server.lua as well
+Config.GameResource = "raven_minigames"
+
 --@ Show the progress of every craft with raven_notify. Your own bar goes in Config.Hooks.Progress
 Config.Progress = true
 

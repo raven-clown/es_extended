@@ -68,6 +68,22 @@ test("a_method_uses_what_the_recipe_says_and_false_turns_it_off", function()
     eq(book.tables[1].recipes[2].methods[1].duration, 9000)
 end)
 
+test("false_turns_the_effects_and_the_chance_off_too", function()
+    local book = boot({ { name = "t", effects = { success = "shine" }, recipes = { {
+        gives = IRON, uses = { item = "ore" }, chance = 50, methods = { {}, { name = "b", chance = false, effects = false } },
+    } } } })
+    eq(book.problems, {})
+    local a, b = book.tables[1].recipes[1].methods[1], book.tables[1].recipes[1].methods[2]
+    eq({ a.chance, a.effects.success.sound }, { 50, "a" })
+    eq({ b.chance, b.effects.success, b.effects.guaranteed }, { 100, false, false })
+end)
+
+test("a_name_that_does_not_fit_in_the_database_leaves_the_recipe_out", function()
+    local long = ("x"):rep(101)
+    wrong({ gives = IRON, uses = { item = "a" }, guarantee = { name = long, after = 1 } }, "t > iron: " .. long .. " is too long to be saved, 100 characters is the most")
+    wrong({ gives = IRON, uses = { item = "a" }, limit = { count = 1, hours = 1, name = long } }, "t > iron: limit:" .. long .. " is too long to be saved, 100 characters is the most")
+end)
+
 test("money_of_the_cost_and_of_uses_in_one_account_is_one_sum", function()
     local recipe = one({ gives = IRON, cost = 500, uses = { { account = "money", count = 100 }, { item = "ore" } } })
     eq(recipe.methods[1].uses, { { kind = "account", name = "money", count = 600 }, { kind = "item", name = "ore", count = 1 } })

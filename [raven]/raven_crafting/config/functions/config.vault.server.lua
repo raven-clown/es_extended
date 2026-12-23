@@ -7,11 +7,14 @@
 --@ ready()                       true while the script runs
 --@ list(playerId, player, spec)  the vaults of this entry the player may take from right now: { { id = ..., label = ... }, ... }.
 --@                               spec is the entry of the recipe with every field you wrote in it. label is optional
---@ read(id)                      { items = { [name] = count }, accounts = { [name] = amount } }, or nil when it can not be read
---@ remove(id, kind, name, count) true when all of it was taken. kind is "item" or "account"
---@ give(id, kind, name, count)   puts it back, true when it is in the vault again
+--@ read(id, spec)                { items = { [name] = count }, accounts = { [name] = amount } }, or nil when it can not be read
+--@ remove(id, kind, name, count, playerId, spec)
+--@                               true when all of it was taken. kind is "item" or "account"
+--@ give(id, kind, name, count, playerId, spec)
+--@                               puts it back, true when it is in the vault again. The player may have left
 Config.VaultSources = {
-    --@ vault = the name in config.vaults.lua of raven_vault. raven_vault itself checks job, grade, item and its take rule
+    --@ vault = the name in config.vaults.lua of raven_vault. raven_vault itself checks job, grade, item, its take rule, what may be
+    --@ stored and its hooks, and writes its own log
     raven_vault = {
         ready = function()
             return GetResourceState("raven_vault") == "started"
@@ -20,14 +23,14 @@ Config.VaultSources = {
             local id = exports.raven_vault:canTake(playerId, spec.vault)
             return id and { { id = id } } or {}
         end,
-        read = function(id)
-            return exports.raven_vault:getVault(id)
+        read = function(id, spec)
+            return exports.raven_vault:getVault(id, spec.vault or "personal")
         end,
-        remove = function(id, kind, name, count)
-            return exports.raven_vault:removeItem(id, kind == "account" and "accounts" or "items", name, count) == true
+        remove = function(id, kind, name, count, playerId, spec)
+            return exports.raven_vault:takeFor(playerId, spec.vault, id, kind == "account" and "accounts" or "items", name, count) == true
         end,
-        give = function(id, kind, name, count)
-            return exports.raven_vault:addItem(id, kind == "account" and "accounts" or "items", name, count) == true
+        give = function(id, kind, name, count, playerId, spec)
+            return exports.raven_vault:returnFor(playerId, spec.vault, id, kind == "account" and "accounts" or "items", name, count) == true
         end,
     },
 

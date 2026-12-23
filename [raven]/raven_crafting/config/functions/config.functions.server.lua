@@ -54,7 +54,7 @@ Config.Hooks.ItemGuarded = function(playerId)
     return ok and guarded == true
 end
 
---@ The game of a recipe. true when it was won, false when it was lost, nil when it could not start
+--@ The game of a recipe. true when it was won, false when it was lost, nil when it could not start. nil costs nothing
 Config.Hooks.PlayGame = function(playerId, name, options)
     if GetResourceState("raven_minigames") ~= "started" then
         return nil
@@ -62,7 +62,7 @@ Config.Hooks.PlayGame = function(playerId, name, options)
     return (exports.raven_minigames:start(playerId, name, options))
 end
 
---@ The craft was stopped while the game was on
+--@ The craft was stopped while the game was on. PlayGame has to answer after this
 Config.Hooks.StopGame = function(playerId)
     if GetResourceState("raven_minigames") == "started" then
         exports.raven_minigames:stop(playerId)

@@ -97,6 +97,11 @@ function Config.FrameworkAllowed(playerId, require)
     return (exports.raven_core:meetsRequirement(playerId, require)) == true
 end
 
+--@ True once the items are loaded. Later the events in itemsChanged of config.events.lua tell
+function Config.FrameworkReady()
+    return exports.raven_core:isReady() == true
+end
+
 --@ Every item as { [name] = { label, weight, limit } }
 function Config.FrameworkItems()
     return ESX.GetItems()

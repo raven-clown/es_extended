@@ -94,9 +94,10 @@ local function because(code, name, count)
 end
 
 --@ Everything that has to be true for the next craft. The last part of it waits for nothing, so what it says still holds
---@ when the items are taken right after it
+--@ when the items are taken right after it.
+--@ lost = true settles a lost game: walking away or filling the bag first does not make it free
 ---@return string|nil why, any, any
-local function check(mine)
+local function check(mine, lost)
     local method, picks = mine.method, mine.picks
     local counted
     if method.guarantee or method.limit then
@@ -111,10 +112,10 @@ local function check(mine)
         return "refused"
     end
     local why = barred(mine.playerId, player, mine.entry, mine.point)
-    if why then
+    if why and (why == "guarded" or not lost) then
         return why
     end
-    if not mayCraft(mine.playerId, player, method) then
+    if not lost and not mayCraft(mine.playerId, player, method) then
         return "no_access"
     end
 
@@ -151,9 +152,10 @@ local function check(mine)
     mine.room = { weight = weight, max = most, item = function(item)
         return items[item]
     end }
-    for _, outcome in ipairs(Rules.outcomes(method, picks, mine.chance, mine.points)) do
+    local outcomes = lost and { Rules.outcome(method, picks, mine.chance, mine.points, 0, true) } or Rules.outcomes(method, picks, mine.chance, mine.points)
+    for _, outcome in ipairs(outcomes) do
         local own = Rules.split(Rules.takes(method, picks, outcome), player.count)
-        code, name = Rules.fits(own, Rules.gives(method, outcome), player.count, mine.room)
+        code, name = Rules.fits(own, Rules.gives(method, picks, outcome), player.count, mine.room)
         if code then
             return code, name
         end
@@ -239,14 +241,14 @@ end
 --@ One craft: rolls, takes and gives
 ---@return string|nil outcome, any why, any, any
 local function craft(mine, lostGame)
-    local why, a, b = check(mine)
+    local why, a, b = check(mine, lostGame)
     if why then
         return nil, why, a, b
     end
     local method, picks = mine.method, mine.picks
     local outcome = Rules.outcome(method, picks, mine.chance, mine.points, roll(), lostGame)
     local own, vault = Rules.split(Rules.takes(method, picks, outcome), mine.player.count)
-    local gives = Rules.gives(method, outcome, roll)
+    local gives = Rules.gives(method, picks, outcome, roll)
 
     if #vault > 0 then
         local who = ("%s (id %s)"):format(mine.identifier, mine.playerId)
@@ -339,7 +341,7 @@ end
 
 local function show(mine, moment)
     if mine.point and type(mine.method.effects[moment]) == "table" and mine.method.effects[moment].nearby ~= false then
-        Nearby.send("raven_crafting:nearby", mine.playerId, mine.entry.name .. mine.point.index, mine.point.coords,
+        Nearby.send("raven_crafting:nearby", mine.playerId, mine.entry.name .. ":" .. mine.point.index, mine.point.coords,
             mine.entry.index, mine.recipe.index, mine.method.index, moment == "start" and 0 or OUTCOME[moment])
     end
 end
@@ -369,12 +371,18 @@ local function rounds(mine)
             if lostGame and method.game.lost == "stop" then
                 return finish(mine, "game_lost")
             end
+            if won and mine.stopped then
+                return finish(mine)
+            end
         end
 
-        TriggerClientEvent("raven_crafting:round", mine.playerId, round)
-        show(mine, "start")
-        if not waitOut(mine) then
-            return
+        --@ A lost game is paid at once. The player knows about it and would stop during the time of the craft
+        if not lostGame then
+            TriggerClientEvent("raven_crafting:round", mine.playerId, round)
+            show(mine, "start")
+            if not waitOut(mine) then
+                return
+            end
         end
 
         mine.trading = true
@@ -463,14 +471,20 @@ local function begin(playerId, order)
     return true
 end
 
---@ While items change hands the craft ends right after it
-local function stop(playerId)
+--@ While items change hands the craft ends right after it. A player who stops during the game has lost it
+---@param byPlayer boolean|nil
+local function stop(playerId, byPlayer)
     local mine = running[playerId]
     if not mine then
         return false
     end
     if mine.trading or not mine.started then
         mine.stopped = true
+    elseif mine.playing and byPlayer then
+        if not mine.stopped then
+            mine.stopped = true
+            RavenHooks.run("StopGame", playerId)
+        end
     else
         finish(mine)
     end
@@ -508,7 +522,10 @@ local function stateOf(playerId, player, entry)
             end
         end
     end
-    seen[playerId] = { entry = entry, list = list }
+    --@ Reading all of it may have waited, and the player may be gone
+    if GetPlayerName(playerId) then
+        seen[playerId] = { entry = entry, list = list }
+    end
     return counters, vaults
 end
 
@@ -584,7 +601,7 @@ RegisterNetEvent("raven_crafting:start", function(tableIndex, pointIndex, recipe
 end)
 
 RegisterNetEvent("raven_crafting:stop", function()
-    stop(source)
+    stop(source, true)
 end)
 
 AddEventHandler("playerDropped", function()
@@ -732,22 +749,28 @@ for _, vault in ipairs(book.vaults) do
         Console.warning("config", "%s", problem)
     end
 end
-for i = 1, #book.counters do
-    if not Counters.valid(book.counters[i]) then
-        Console.warning("config", "the name %s is too long to be saved, 100 characters is the most", book.counters[i])
-    end
-end
 for i = 1, #book.problems do
     Console.warning("config", "%s", book.problems[i])
 end
 
 Counters.start()
-lookUp()
+--@ While the server boots the items come later, with one of the events above
+if Config.FrameworkReady() then
+    lookUp()
+end
 Console.loaded(#book.tables, "tables")
 Console.loaded(book.count, "recipes")
 
 AddEventHandler("onResourceStop", function(resource)
     if resource == GetCurrentResourceName() then
-        Counters.flush(true)
+        return Counters.flush(true)
+    end
+    if resource == Config.GameResource then
+        for _, mine in pairs(running) do
+            if mine.playing then
+                mine.playing = false
+                finish(mine, "game_failed")
+            end
+        end
     end
 end)

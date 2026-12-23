@@ -107,7 +107,7 @@ end
 
 local ESX = {
     GetConfig = function() return { { name = "money" }, { name = "bank" } } end,
-    GetItems = function() return ITEMS end,
+    GetItems = function() return world.booting and {} or ITEMS end,
     GetWeaponFromHash = function(name) return name ~= "WEAPON_NOTHING" and { name = name } or nil end,
     DiscordLog = function(_, title, _, message) world.logs[#world.logs + 1] = { title, message } end,
     GetPlayerFromId = function(id) return world.players[id] end,
@@ -117,12 +117,14 @@ exports = setmetatable({
     raven_core = {
         getSharedObject = function() return ESX end,
         meetsRequirement = function(_, id, require) return world.vip[id] == require.vip end,
+        isReady = function() return not world.booting end,
         isItemGuarded = function(_, id) return world.guarded[id] == true end,
     },
     raven_vault = {
         canTake = function(_, id, key) return world.vaults[key] and world.may[id] and key .. ":1" or nil end,
         getVault = function(_, id) return world.vaults[id:match("^[^:]+")] end,
-        removeItem = function(_, id, bucket, name, count)
+        takeFor = function(_, playerId, key, id, bucket, name, count)
+            eq({ playerId, key }, { 1, "home" })
             local bag = world.vaults[id:match("^[^:]+")][bucket]
             if world.onVault then
                 world.onVault()
@@ -133,7 +135,8 @@ exports = setmetatable({
             bag[name] = bag[name] - count
             return true
         end,
-        addItem = function(_, id, bucket, name, count)
+        returnFor = function(_, playerId, key, id, bucket, name, count)
+            eq({ playerId, key }, { 1, "home" })
             if world.vaultFull then
                 return false
             end
@@ -179,8 +182,9 @@ local function run(manifest, block)
     end
 end
 
-local function load(recipes, tweak, extra)
+local function load(recipes, tweak, extra, booting)
     world = {
+        booting = booting,
         time = 100000, handlers = {}, sent = {}, logs = {}, api = {}, bucket = {}, threads = {}, console = {}, loaded = {}, games = {}, game = true,
         rows = {}, saves = {}, dead = {}, guarded = {}, vip = {}, may = { [1] = true }, started = { raven_vault = true, raven_minigames = true }, reads = 0,
         vaults = {}, players = { [1] = player(1, "char:one"), [2] = player(2, "char:two") },
@@ -555,13 +559,122 @@ test("a_game_comes_first_and_losing_it_fails_or_stops", function()
     eq(play("ring", nil), { 5, 0, Config.Locale.game_failed })
 end)
 
-test("stopping_during_a_game_ends_the_game_too", function()
-    load({ { gives = { item = "sword" }, uses = { item = "iron" }, game = "ring" } })
+local function gamble(lost, onGame, more)
+    load({ { gives = { item = "sword" }, uses = { item = "iron" }, game = { name = "ring", lost = lost } } }, nil, more)
     hold({ iron = 5 })
-    world.onGame = function() world.api.stop(1) end
-    start(1, 1)
+    world.game = false
+    world.onGame = onGame
+    start(1, 1, 3)
+end
+
+local function pressStop()
+    source = 1
+    world.handlers["raven_crafting:stop"]()
+end
+
+test("another_script_stops_a_game_without_a_cost", function()
+    gamble("fail", function() world.api.stop(1) end)
     finish()
     eq({ world.games, world.players[1].items.iron, #sent("raven_crafting:made") }, { { "ring", "stop 1" }, 5, 0 })
+end)
+
+test("a_lost_game_is_paid_before_the_player_can_do_anything", function()
+    gamble("fail")
+    local first = true
+    finish(function()
+        if not first then
+            pressStop()
+        end
+        first = false
+    end)
+    eq({ world.players[1].items.iron, #sent("raven_crafting:round"), #sent("raven_crafting:made") }, { 2, 0, 3 })
+end)
+
+test("stopping_walking_away_or_a_full_bag_during_the_game_does_not_save_the_ingredients", function()
+    for _, dodge in ipairs({
+        function() pressStop() pressStop() end,
+        function() world.coords[1] = vector3(90.0, 0.0, 0.0) end,
+        function() world.dead[1] = true end,
+        function() world.players[1].max = 0 end,
+        function() world.players[1].job = { name = "taxi", grade = 0 } end,
+    }) do
+        gamble("fail", dodge, { jobs = { unemployed = 0 } })
+        world.onGame = function()
+            world.onGame = nil
+            dodge()
+        end
+        finish()
+        eq(world.players[1].items.iron < 5, true)
+    end
+    gamble("fail", pressStop)
+    finish()
+    eq({ world.players[1].items.iron, world.games, #sent("raven_crafting:ended") }, { 4, { "ring", "stop 1" }, 1 })
+    gamble("stop", pressStop)
+    finish()
+    eq({ world.players[1].items.iron, told() }, { 5, { Config.Locale.game_lost } })
+end)
+
+test("a_game_won_after_a_stop_ends_without_a_cost", function()
+    gamble("fail", pressStop)
+    world.game = true
+    finish()
+    eq({ world.players[1].items.iron, world.players[1].items.sword }, { 5, nil })
+end)
+
+test("handcuffs_during_the_game_cost_nothing", function()
+    gamble("fail", function() world.guarded[1] = true end)
+    finish()
+    eq({ world.players[1].items.iron, told() }, { 5, { Config.Locale.guarded } })
+end)
+
+test("restarting_the_games_costs_nothing", function()
+    gamble("fail", function() world.handlers.onResourceStop("raven_minigames") end)
+    finish()
+    eq({ world.players[1].items.iron, told(), world.api.getCraft(1) }, { 5, { Config.Locale.game_failed } })
+end)
+
+test("the_items_of_a_booting_server_are_not_missing", function()
+    load({ SWORD }, nil, nil, true)
+    eq(world.console, {})
+    world.booting = false
+    world.handlers["esx:ready"]()
+    hold({ iron = 2 })
+    start(1, 1)
+    eq({ #world.threads, world.console }, { 1, {} })
+end)
+
+test("a_stop_in_the_middle_of_a_save_still_sends_the_rest", function()
+    load({ SWORD })
+    for i = 1, 450 do
+        world.api.setPoints("char:" .. i, "g", i)
+    end
+    local real, stopped = Config.DatabaseSave, false
+    local rows = 0
+    Config.DatabaseSave = function(list)
+        rows = rows + #list
+        if not stopped then
+            stopped = true
+            CraftCounters.flush(true)
+        end
+        return real(list)
+    end
+    CraftCounters.flush()
+    eq({ rows, #world.saves }, { 450, 3 })
+    eq(world.api.setPoints(("x"):rep(65), "g", 1), false)
+end)
+
+test("a_player_who_left_while_the_table_opened_is_not_kept", function()
+    load({ SWORD }, nil, { vaults = { { source = "raven_vault", vault = "home" } } })
+    world.vaults.home = { items = {}, accounts = {} }
+    fire(1, "raven_crafting:open", 1, 1)
+    eq(#sent("raven_crafting:opened"), 1)
+    local real = Config.VaultSources.raven_vault.read
+    Config.VaultSources.raven_vault.read = function(...)
+        world.players[1] = nil
+        return real(...)
+    end
+    fire(1, "raven_crafting:open", 1, 1)
+    eq(world.console, {})
 end)
 
 test("stopping_ends_it_and_keeps_what_was_made", function()
@@ -642,6 +755,35 @@ test("players_close_by_get_the_effect_from_one_look_at_everyone", function()
     eq(#near, 2)
     eq(near[1], { "raven_crafting:nearby", 2, 1, 1, 1, 1, 1 })
     eq(world.reads, 1)
+end)
+
+test("two_tables_never_share_the_list_of_players_close_by", function()
+    load({ SWORD })
+    world.coords[2] = vector3(500.0, 0.0, 0.0)
+    local def = { recipes = { { gives = { item = "sword" }, uses = { item = "iron" }, effects = { success = "shine" } } }, duration = 1000 }
+    local function at(name, count, coords)
+        local points = {}
+        for i = 1, count do
+            points[i] = { coords = coords, radius = 1.5 }
+        end
+        return { name = name, recipes = def.recipes, duration = def.duration, points = points }
+    end
+    load({ SWORD }, function()
+        AddTable(at("desk", 11, vector3(table.unpack(BENCH))))
+        AddTable(at("desk1", 1, vector3(500.0, 0.0, 0.0)))
+    end)
+    world.players[3], world.players[4] = player(3, "char:three"), player(4, "char:four")
+    world.coords[3], world.coords[4] = vector3(500.0, 0.0, 0.0), vector3(500.0, 0.0, 0.0)
+    hold({ iron = 1 })
+    hold({ iron = 1 }, 3)
+    fire(1, "raven_crafting:start", 2, 11, 1, 1, 1)
+    fire(3, "raven_crafting:start", 3, 1, 1, 1, 1)
+    finish()
+    local got = {}
+    for _, row in ipairs(sent("raven_crafting:nearby")) do
+        got[row[3]] = row[2]
+    end
+    eq({ got[1], got[3] }, { 2, 4 })
 end)
 
 test("a_recipe_with_an_unknown_item_is_off_and_named_once", function()

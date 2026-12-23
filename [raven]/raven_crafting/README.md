@@ -32,7 +32,7 @@ There is no window yet. Players craft with a command or your own script calls th
 - raven_core 3.7.0 or newer
 - [raven_lib](../../[core]/raven_lib/README.md) 1.4.0 or newer
 - oxmysql
-- Optional: [raven_notify](../raven_notify/README.md) for the progress bar, prompts and sounds, raven_vault 2.10.0 or newer, raven_minigames, [raven_logs](../raven_logs/README.md) 1.7.0 or newer
+- Optional: [raven_notify](../raven_notify/README.md) for the progress bar, prompts and sounds, raven_vault 2.10.0 or newer, raven_minigames 1.0.1 or newer, [raven_logs](../raven_logs/README.md) 1.7.0 or newer
 
 ## Install
 
@@ -83,13 +83,13 @@ Every field can also stand in one of its `methods`. A method uses what the recip
 | `needs` | Has to be there and stays. `onFail = "break"` takes it when the craft fails, `onSuccess = { item = "..." }` turns it into something |
 | `chance` | Above 0 up to 100. Left out it always works. `hideChance = true` keeps it secret |
 | `boost` | Items the player can add: `{ item = "charm", chance = 10, most = 3 }`. Used up either way |
-| `protect` | One item the player can add. A failure then breaks nothing in `needs`, with `savesUses = true` it keeps the ingredients and money too |
+| `protect` | One item the player can add. A failure then breaks nothing in `needs`, with `savesUses = true` it keeps the ingredients and money too, and there is no `onFail` then |
 | `onFail` | What the player gets for a failure |
 | `guarantee` | `{ name = "rifles", after = 10 }`: after ten failures the next one works, and uses no booster or protection. The same name shares the count. `reset = true` starts over after every success |
 | `limit` | `{ count = 5, hours = 24 }` with `days`, `hours`, `minutes` or `seconds`. `tries = true` counts failures, `name` shares it with other recipes |
 | `duration` | ms one craft takes, 300 at least |
 | `most` | The most in a row |
-| `game` | `"ring"` or `{ name = "ring", difficulty = "hard" }`. Losing it is a failure, `lost = "stop"` stops and uses nothing |
+| `game` | `"ring"` or `{ name = "ring", difficulty = "hard" }`. Losing it, or stopping while it is on, is a failure and paid at once. `lost = "stop"` stops and uses nothing |
 | `act`, `effects` | Names of `config.effects.lua`, or tables like the ones there |
 | `vaults` | `{ { source = "raven_vault", vault = "personal" } }` |
 | `jobs`, `require` | Who can use it |
@@ -100,7 +100,7 @@ The fields of a table and all the rest are explained at the top of `config/table
 
 ### Vaults
 
-The player picks a vault. What they carry is used first, the vault gives the rest. Tools, boosters, protection and weapons have to be on the player, and what is made always goes to the player.
+The player picks a vault. What they carry is used first, the vault gives the rest. Tools, boosters, protection and weapons have to be on the player, and what is made always goes to the player. raven_vault treats it like taking things out by hand: its rules, hooks and logs count.
 
 `config/functions/config.vault.server.lua` holds the vault scripts it can use. Another one is five functions: is it running, which vaults may this player use, what is in it, take, give back. The entry for `nc_vault` follows its manual and has not been run against it.
 
@@ -136,6 +136,7 @@ end
 | `/craft` | Lists what the table you stand at makes and the vaults you can use there |
 | `/craft bread 5` | Crafts five of it |
 | `/craft bread 5 1` | Takes what you do not carry from the first vault of the list |
+| `/craft` while you craft | Stops it |
 
 `Config.Command = false` turns it off.
 

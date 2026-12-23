@@ -38,7 +38,7 @@
 --@ boost        the player can add these to raise the chance: { item = "lucky_charm", count = 1, chance = 10, most = 3 }.
 --@              They are used up either way
 --@ protect      the player can add one of these, then a failure does not break or turn anything in needs. It is used up either
---@              way. savesUses = true keeps the ingredients and the money on a failure as well
+--@              way. savesUses = true keeps the ingredients and the money on a failure as well, onFail gives nothing then
 --@ onFail       what the player gets when it fails
 --@ guarantee    { name = "rifles", after = 10 }: after ten failures the next one works for sure, and uses no boosters or
 --@              protection. Recipes with the same name share the count. reset = true starts over after every success
