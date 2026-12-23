@@ -1,0 +1,171 @@
+local notice = RavenNotice.new(Config.Locale)
+local book = RadioPage.book
+local opened = false
+--@ The channel this player is on, and the one before the voice resource stopped
+local tuned, again = Config.VoiceChannel(), 0
+
+local function say(text, kind, code)
+    if opened and kind == "error" then
+        RadioPage.send({ action = "error", text = text })
+    else
+        RavenHooks.run("Notify", text, kind, code)
+    end
+end
+
+local function sayKey(key, kind, ...)
+    say(notice.read(notice.pack(key, kind, ...)))
+end
+
+---@param channel integer 0 leaves the channel
+local function join(channel)
+    TriggerServerEvent("raven_radiolist:join", channel)
+end
+
+local function close()
+    if not opened then
+        return
+    end
+    opened = false
+    SetNuiFocus(false, false)
+    RadioPage.send({ action = "close" })
+    RadioList.setOpen(false)
+end
+
+---@return boolean may, any why
+local function mayOpen()
+    if Config.Item and not Config.FrameworkHasItem(Config.Item) then
+        return false, "no_item"
+    end
+    return RavenHooks.allow("CanOpen")
+end
+
+local function open()
+    local me = Config.FrameworkMe()
+    local focused = IsNuiFocused()
+    if opened or not RadioPage.isLoaded() or not me or focused and focused ~= 0 then
+        return
+    end
+    local may, why = mayOpen()
+    if not may then
+        if why then
+            sayKey(why, "error")
+        end
+        return
+    end
+    opened = true
+    ExecuteCommand(Config.VoiceRoute.release)
+    SetNuiFocus(true, true)
+    local channel, last = Config.VoiceChannel(), RadioPage.recall("channel")
+    RadioPage.send({
+        action = "open",
+        channel = channel,
+        label = book.label(channel),
+        value = channel > 0 and channel or last > 0 and last or book.min,
+        buttons = book.buttons(me),
+        clicks = GetResourceKvpInt("clicks") ~= 2,
+    })
+    RadioList.setOpen(true)
+    CreateThread(function()
+        while opened do
+            Wait(500)
+            if opened and not mayOpen() then
+                close()
+            end
+        end
+    end)
+end
+
+AddStateBagChangeHandler(Config.VoiceRoute.state, ("player:%s"):format(GetPlayerServerId(PlayerId())), function(_, _, value)
+    local channel, before = tonumber(value) or 0, tuned
+    tuned = channel
+    RadioPage.send({ action = "tuned", channel = channel, label = book.label(channel) })
+    if channel > 0 then
+        RadioPage.remember("channel", channel)
+        if Config.CloseOnJoin then
+            close()
+        end
+    end
+    if channel ~= before and RadioList.mode() == "hidden" then
+        sayKey(channel > 0 and "joined" or "left", "info", channel > 0 and channel or nil)
+    end
+end)
+
+RegisterNetEvent("raven_radiolist:notice", function(...)
+    say(notice.read(...))
+end)
+
+RegisterNetEvent("raven_radiolist:open", open)
+
+RegisterNUICallback("join", function(data, cb)
+    cb(1)
+    local channel = math.tointeger(tonumber(data.channel))
+    if not channel or not book.valid(channel) then
+        return sayKey("bad_channel", "error", book.min, book.max)
+    end
+    join(channel)
+end)
+
+RegisterNUICallback("leave", function(_, cb)
+    cb(1)
+    join(0)
+end)
+
+RegisterNUICallback("close", function(_, cb)
+    cb(1)
+    close()
+end)
+
+RegisterNUICallback("mode", function(data, cb)
+    cb(1)
+    RadioList.setMode(data.mode)
+end)
+
+RegisterNUICallback("clicks", function(data, cb)
+    cb(1)
+    SetResourceKvpInt("clicks", data.on and 1 or 2)
+    pcall(Config.VoiceClicks, data.on == true)
+end)
+
+RadioPage.bind(Config.Keys and Config.Keys.open, Config.Locale.key_open, function(_, args)
+    local wanted = args and args[1]
+    if not wanted then
+        return open()
+    end
+    local channel = math.tointeger(tonumber(wanted))
+    if channel == 0 then
+        return join(0)
+    end
+    if not channel or not book.valid(channel) then
+        return sayKey("bad_channel", "error", book.min, book.max)
+    end
+    join(channel)
+end)
+
+AddEventHandler(Config.EventRoute.clientLogout, close)
+
+--@ A restart of the voice resource takes everyone off, so everyone asks for their channel again
+AddEventHandler("onClientResourceStop", function(resource)
+    if resource == Config.VoiceRoute.resource then
+        again = Config.VoiceChannel()
+    end
+end)
+
+AddEventHandler("onClientResourceStart", function(resource)
+    if resource == Config.VoiceRoute.resource and again > 0 then
+        local channel = again
+        again = 0
+        Wait(2000)
+        join(channel)
+    end
+end)
+
+exports("open", open)
+exports("close", close)
+
+exports("isOpen", function()
+    return opened
+end)
+
+exports("getChannel", function()
+    return Config.VoiceChannel()
+end)

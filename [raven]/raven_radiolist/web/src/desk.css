@@ -1,0 +1,345 @@
+.desk {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: calc(12 * var(--u));
+  width: calc(368 * var(--u));
+  padding: calc(16 * var(--u));
+  border-radius: calc((var(--radius, 10) + 4) * var(--u));
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.055), rgba(255, 255, 255, 0.005) calc(120 * var(--u))), var(--panel);
+  box-shadow: inset 0 0 0 calc(1 * var(--u)) rgba(255, 255, 255, 0.11);
+  opacity: 0;
+  visibility: hidden;
+  transform: scale(0.96);
+  transition: opacity var(--quick) var(--ease), transform var(--quick) var(--ease), visibility 0s var(--quick);
+}
+.desk.in {
+  opacity: 1;
+  visibility: visible;
+  transform: none;
+  pointer-events: auto;
+  transition: opacity var(--dur) var(--ease), transform var(--dur) var(--ease);
+}
+
+.desk button {
+  padding: 0;
+  border: 0;
+  outline: 0;
+  font: inherit;
+  color: inherit;
+  background: none;
+  cursor: pointer;
+}
+.desk button:focus-visible {
+  box-shadow: 0 0 0 calc(2 * var(--u)) var(--accent);
+}
+
+.desk-head {
+  display: flex;
+  align-items: center;
+  gap: calc(11 * var(--u));
+}
+.tile {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: calc(38 * var(--u));
+  height: calc(38 * var(--u));
+  border-radius: calc(9 * var(--u));
+  color: var(--accent);
+  background: var(--surface-2);
+  box-shadow: var(--hi), inset 0 0 0 calc(1 * var(--u)) var(--line);
+}
+.tile .icon {
+  width: calc(22 * var(--u));
+  height: calc(22 * var(--u));
+}
+.words {
+  flex: 1;
+  min-width: 0;
+}
+.desk-title {
+  font-size: calc(16 * var(--u));
+}
+.status {
+  margin-top: calc(2 * var(--u));
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: pre;
+  font-size: calc(12.5 * var(--u));
+  font-weight: 500;
+  line-height: 1.35;
+  color: var(--muted);
+}
+.status.on {
+  color: var(--accent);
+}
+.desk .cap {
+  flex: none;
+  padding: calc(5 * var(--u)) calc(8 * var(--u));
+  border-radius: calc(5 * var(--u));
+  font-size: calc(11.5 * var(--u));
+  line-height: 1;
+  color: var(--muted);
+  background: var(--surface-2);
+  box-shadow: var(--hi), inset 0 0 0 calc(1 * var(--u)) var(--line);
+}
+.desk button.cap:hover {
+  color: var(--text);
+}
+
+/* The dial: the scale runs behind the needle, the number stands in front */
+.tuner {
+  display: flex;
+  height: calc(118 * var(--u));
+  border-radius: calc(var(--radius, 10) * var(--u));
+  overflow: hidden;
+  background: #090b11;
+  box-shadow: inset 0 calc(2 * var(--u)) calc(8 * var(--u)) rgba(0, 0, 0, 0.45), inset 0 0 0 calc(1 * var(--u)) var(--line);
+}
+.step {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: calc(54 * var(--u));
+  color: var(--muted) !important;
+  transition: color var(--quick) var(--ease), background-color var(--quick) var(--ease);
+}
+.step:hover {
+  color: var(--text) !important;
+  background: rgba(255, 255, 255, 0.04) !important;
+}
+.step .icon {
+  width: calc(20 * var(--u));
+  height: calc(20 * var(--u));
+  stroke-width: 2.2;
+  transition: transform var(--quick) var(--ease);
+}
+.step:active .icon {
+  transform: scale(0.86);
+}
+.dial {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  cursor: text;
+}
+.scale {
+  --gap: calc(11 * var(--u));
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  height: calc(12 * var(--u));
+  background: repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.3) 0 1px, transparent 1px var(--gap)) center top;
+  background-size: calc(var(--gap) * 200) 100%;
+  background-position-x: calc(50% + var(--shift, 0) * var(--gap) * -1);
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 35%, #000 65%, transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 35%, #000 65%, transparent);
+  transition: background-position var(--dur) var(--ease);
+}
+.needle {
+  position: absolute;
+  top: 0;
+  left: calc(50% - 1 * var(--u));
+  width: calc(2 * var(--u));
+  height: calc(18 * var(--u));
+  border-radius: 0 0 calc(2 * var(--u)) calc(2 * var(--u));
+  background: var(--accent);
+}
+.field {
+  position: absolute;
+  top: calc(23 * var(--u));
+  left: 0;
+  width: 100%;
+  height: calc(56 * var(--u));
+  padding: 0;
+  border: 0;
+  outline: 0;
+  font: 600 calc(50 * var(--u)) / 1 var(--font);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  color: var(--text);
+  background: none;
+  caret-color: var(--accent);
+}
+/* All of it is chosen when the radio opens, the next digit starts a new number */
+.field::selection {
+  color: var(--accent);
+  background: transparent;
+}
+.under {
+  position: absolute;
+  right: 0;
+  bottom: calc(11 * var(--u));
+  left: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: center;
+  white-space: nowrap;
+  font-size: calc(12.5 * var(--u));
+  font-weight: 500;
+  line-height: 1.45;
+  color: var(--muted);
+}
+.under.bad {
+  color: var(--red);
+}
+
+.buttons {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: calc(6 * var(--u));
+  max-height: calc(174 * var(--u));
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+.buttons::-webkit-scrollbar {
+  display: none;
+}
+.choice {
+  display: flex;
+  align-items: center;
+  gap: calc(9 * var(--u));
+  min-width: 0;
+  height: calc(38 * var(--u));
+  padding: 0 calc(11 * var(--u)) !important;
+  border-radius: calc(7 * var(--u));
+  text-align: left;
+  background: var(--surface-2) !important;
+  box-shadow: var(--hi);
+  transition: background-color var(--quick) var(--ease);
+}
+.choice:hover {
+  background: var(--surface-3) !important;
+}
+.choice .no {
+  color: var(--accent);
+}
+.choice .what {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 500;
+  line-height: 1.6;
+}
+.choice.on {
+  box-shadow: inset 0 0 0 calc(1.5 * var(--u)) var(--accent);
+}
+
+.actions {
+  display: flex;
+  gap: calc(6 * var(--u));
+}
+.act {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  gap: calc(9 * var(--u));
+  height: calc(44 * var(--u));
+  border-radius: calc(8 * var(--u));
+  background: var(--surface-3) !important;
+  box-shadow: var(--hi);
+  transition: filter var(--quick) var(--ease), background-color var(--quick) var(--ease), color var(--quick) var(--ease);
+}
+.act.main {
+  flex: 2;
+}
+.act.main:not(:disabled) {
+  color: #04121b !important;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0)), var(--accent) !important;
+}
+.act.main:disabled {
+  color: var(--muted) !important;
+  background: var(--surface-1) !important;
+  cursor: default;
+}
+.act:not(:disabled):hover {
+  filter: brightness(1.12);
+}
+.act .cap {
+  color: #04121b;
+  background: rgba(255, 255, 255, 0.26);
+  box-shadow: none;
+}
+
+.foot {
+  display: flex;
+  flex-direction: column;
+  gap: calc(8 * var(--u));
+  padding-top: calc(12 * var(--u));
+  box-shadow: inset 0 calc(1 * var(--u)) 0 var(--line);
+}
+.set {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  min-height: calc(32 * var(--u));
+  font-size: calc(13.5 * var(--u)) !important;
+  text-align: left;
+}
+.set > span:first-child {
+  font-weight: 500;
+  color: #b4b9c6;
+}
+.seg {
+  position: relative;
+  display: flex;
+  padding: calc(3 * var(--u));
+  border-radius: calc(8 * var(--u));
+  background: var(--surface-1);
+  box-shadow: inset 0 0 0 calc(1 * var(--u)) var(--line);
+}
+.pill {
+  position: absolute;
+  top: calc(3 * var(--u));
+  left: 0;
+  height: calc(26 * var(--u));
+  border-radius: calc(6 * var(--u));
+  background: var(--surface-3);
+  box-shadow: var(--hi);
+  transition: transform var(--dur) var(--ease), width var(--dur) var(--ease);
+}
+.tab {
+  position: relative;
+  height: calc(26 * var(--u));
+  padding: 0 calc(11 * var(--u)) !important;
+  font-size: calc(12.5 * var(--u)) !important;
+  color: var(--muted) !important;
+  border-radius: calc(6 * var(--u));
+  transition: color var(--quick) var(--ease);
+}
+.tab:hover,
+.tab.on {
+  color: var(--text) !important;
+}
+.switch {
+  position: relative;
+  width: calc(38 * var(--u));
+  height: calc(22 * var(--u));
+  border-radius: calc(11 * var(--u));
+  background: var(--surface-3);
+  box-shadow: inset 0 0 0 calc(1 * var(--u)) var(--line);
+  transition: background-color var(--dur) var(--ease);
+}
+.switch::after {
+  content: "";
+  position: absolute;
+  top: calc(3 * var(--u));
+  left: calc(3 * var(--u));
+  width: calc(16 * var(--u));
+  height: calc(16 * var(--u));
+  border-radius: 50%;
+  background: #b4b9c6;
+  transition: transform var(--dur) var(--ease), background-color var(--dur) var(--ease);
+}
+.clicks.on .switch {
+  background: var(--accent);
+}
+.clicks.on .switch::after {
+  background: #fff;
+  transform: translateX(calc(16 * var(--u)));
+}

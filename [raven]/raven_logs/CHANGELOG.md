@@ -2,6 +2,14 @@
 
 All notable changes to raven_logs. Versions follow [semantic versioning](https://semver.org).
 
+## [1.11.0] - 2026-12-24
+
+In a config you already changed:
+- Copy the line `radio` of `Config.Categories` from `config/config.general.lua` when you use raven_radiolist
+
+### Added
+- Category `radio` for raven_radiolist
+
 ## [1.10.0] - 2026-12-23
 
 In a config you already changed:
