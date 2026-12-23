@@ -11,11 +11,12 @@ const MANAGE = 8;
 
 export const fill = (text, ...values) => values.reduce((out, v) => out.replace(/%[sd]/, () => String(v)), String(text ?? ""));
 
-// The owner changes everyone, a manager only those who do not manage and never the right to manage
+// The owner changes everyone, a manager only those who do not manage, and gives only what they have themselves
 export function mayChange(info, member, bit) {
   if (!info?.share || !(info.share.offer & bit)) return false;
   if (info.mine) return true;
-  return !!info.rights?.manage && !(member.rights & MANAGE) && bit !== MANAGE;
+  if (!info.rights?.manage || member.rights & MANAGE || bit === MANAGE) return false;
+  return !!(member.rights & bit) || !!info.rights[RIGHTS.find((r) => r.bit === bit)?.name];
 }
 
 export function mayRemove(info, member) {

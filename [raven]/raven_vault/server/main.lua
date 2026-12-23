@@ -104,7 +104,8 @@ local function rulesAt(v, level, rights)
             mode = v.cfg.mode or Config.Mode,
             capacity = capacity,
             slots = slots,
-            personal = not v.cfg.shared,
+            --@ Bound items stay out of a vault others can be let into
+            personal = not v.cfg.shared and not v.kind.share,
             exact = exact,
             canPut = Owned.has(rights, "put"),
             canTake = Owned.has(rights, "take"),

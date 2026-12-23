@@ -132,7 +132,7 @@ family = {
 
 A price is a list of `{ item, count }`, `{ account, count }` and `{ weapon }`. `keep = true` only has to be carried. The whole price is checked first and given back when any part of it cannot be taken.
 
-The rights: `put` and `take` move things, `history` reads who moved what, `manage` names it, upgrades it and lets others in. Only the owner hands out `manage`. Whoever is taken out has the vault closed at once.
+The rights: `put` and `take` move things, `history` reads who moved what, `manage` names it, upgrades it and lets others in. Only the owner hands out `manage`, and nobody else gives a right they do not have. Items the core keeps for personal storage cannot go into a vault with `share`, so take them out before you add `share` to a vault people already use. Whoever is taken out has the vault closed at once.
 
 An owner can delete a vault they created once it is empty. The price does not come back.
 

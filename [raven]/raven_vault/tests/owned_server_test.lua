@@ -116,7 +116,7 @@ exports = setmetatable({
         getSharedObject = function() return ESX end,
         ledgerHolder = function() end,
         ledgerContext = function() end,
-        itemAllowed = function() return true end,
+        itemAllowed = function(_, _, name, _, personal) return name ~= world.bound or personal == true end,
         meetsRequirement = function(_, playerId, require) return require.groups.vip == nil or world.vip[playerId] == true end,
     },
     raven_inventory = { isLocked = function() return false end },
@@ -599,6 +599,50 @@ test("someone_who_manages_can_not_hand_out_managing_or_touch_the_others_who_do",
     eq(told(2), "member_added")
     fire(2, "manage", n, "delete")
     eq(told(2), "not_yours")
+end)
+
+test("nobody_gives_away_a_right_they_do_not_have", function()
+    start()
+    local box = family(1)
+    fire(1, "manage", box.n, "share", 2, 11)
+    fire(2, "visit", false, 1)
+    fire(2, "pick", 2, 1)
+    local n = opened(2).n
+    Config.Hooks.WillShare = function()
+        fire(1, "manage", box.n, "rights", 1, 9)
+        return true
+    end
+    fire(2, "manage", n, "share", 4, 3)
+    eq({ told(2), #world.api.vaultInfo(box.id).members }, { "not_yours", 1 }, "lost while the hook ran")
+    Config.Hooks.WillShare = nil
+
+    local function theirs()
+        fire(1, "manage", box.n, "people")
+        return last("people", 1)[4][2][3]
+    end
+    fire(2, "manage", n, "share", 4)
+    eq({ told(2), theirs() }, { "member_added", 1 })
+    fire(2, "manage", n, "rights", 2, 3)
+    eq({ told(2), theirs() }, { "not_yours", 1 })
+    fire(1, "manage", box.n, "rights", 2, 3)
+    fire(2, "manage", n, "rights", 2, 2)
+    eq(theirs(), 2, "what someone has can stay")
+end)
+
+test("bound_items_stay_out_of_a_vault_others_can_be_let_into", function()
+    start()
+    local box = family(1)
+    fire(1, "look")
+    fire(1, "pick", 1, 2)
+    local mine = opened(1)
+    world.bound = "gold"
+    hold(1, "gold", 2)
+    fire(1, "action", "put", "items", "gold", 1, box.n)
+    eq({ told(1), world.players[1].items.gold }, { "bound", 2 })
+    fire(1, "action", "put", "items", "gold", 2, mine.n)
+    eq(world.players[1].items.gold, 0)
+    fire(1, "action", "pass", "items", "gold", 2, mine.n, nil, box.n)
+    eq({ told(1), Vault.store:peek(mine.id).items.gold }, { "bound", 2 })
 end)
 
 test("a_member_can_leave", function()

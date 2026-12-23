@@ -223,7 +223,8 @@ function Owned.missing(price, count)
     return nil
 end
 
---@ A member another member may change: only the owner touches those who manage, and hands out manage
+--@ A member another member may change: only the owner touches those who manage, and hands out manage.
+--@ Everyone else gives no more than they have themselves
 ---@param mine integer The rights of the one who asks
 ---@param owns boolean
 ---@param member table { rights }
@@ -236,7 +237,7 @@ function Owned.mayChange(mine, owns, member, offer, wanted)
     if not Owned.has(mine, "manage") or Owned.has(member.rights, "manage") then
         return false
     end
-    return wanted == nil or wanted & ~(offer & ~RIGHTS.manage) == 0
+    return wanted == nil or wanted & ~member.rights & ~(offer & mine & ~RIGHTS.manage) == 0
 end
 
 --@ A list of what to move from the net: { { kind, name }, ... } with kind as a place in KINDS. Each thing once

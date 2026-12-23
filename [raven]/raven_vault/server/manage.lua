@@ -412,7 +412,7 @@ function manage.share(who, targetId, rights)
         return
     end
     if rights == nil then
-        rights = who.owns and share.default or share.default & ~Owned.RIGHTS.manage
+        rights = who.owns and share.default or share.default & who.rights & ~Owned.RIGHTS.manage
     end
     if math.type(rights) ~= "integer" or not Owned.mayChange(who.rights, who.owns, { rights = 0 }, share.offer, rights) then
         return "not_yours"
@@ -444,6 +444,9 @@ function manage.share(who, targetId, rights)
     end
     if not who.still("manage") then
         return
+    end
+    if not Owned.mayChange(who.rights, who.owns, { rights = 0 }, share.offer, rights) then
+        return "not_yours"
     end
     target, why = check()
     if not target then
@@ -719,7 +722,8 @@ RegisterNetEvent("raven_vault:manage", function(n, act, a, b, c)
                 return false
             end
             local now = Vault.still(playerId, s, { "identifier", "job", "isAdmin", "getInventoryItem" })
-            return now ~= nil and Owned.has(Vault.sessionRights(now, s) or 0, right)
+            who.rights = now and Vault.sessionRights(now, s) or 0
+            return Owned.has(who.rights, right)
         end
         local why, count, thing = run(who, a, b, c)
         if why then

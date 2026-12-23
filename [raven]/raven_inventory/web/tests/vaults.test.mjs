@@ -17,9 +17,11 @@ test("a vault without anything special has no tabs", () => {
 test("only the owner hands out managing or touches those who manage", () => {
   const share = { offer: 15 };
   const owner = info({ mine: true, share });
-  const manager = info({ rights: { manage: true }, share });
+  const manager = info({ rights: { put: true, manage: true }, share });
   assert.equal(mayChange(owner, { rights: 15 }, 8), true);
-  assert.equal(mayChange(manager, { rights: 1 }, 2), true);
+  assert.equal(mayChange(manager, { rights: 0 }, 1), true);
+  assert.equal(mayChange(manager, { rights: 1 }, 2), false, "they can not take themselves");
+  assert.equal(mayChange(manager, { rights: 2 }, 2), true, "taking it away is fine");
   assert.equal(mayChange(manager, { rights: 1 }, 8), false);
   assert.equal(mayChange(manager, { rights: 9 }, 2), false);
   assert.equal(mayChange(info({ share }), { rights: 1 }, 2), false);
