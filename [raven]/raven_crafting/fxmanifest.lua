@@ -1,0 +1,51 @@
+fx_version "cerulean"
+game "gta5"
+lua54 "yes"
+
+name "raven_crafting"
+description "Crafting tables with several ways to make a thing, chances, boosters, protection and ingredients from vaults"
+author "raven-clown"
+version "0.9.0"
+
+dependencies {
+    "raven_core",
+    "oxmysql",
+    "raven_lib",
+}
+
+shared_scripts {
+    "@raven_lib/shared/domain/notice.lua",
+    "@raven_lib/adapters/hooks.lua",
+    "config/config.general.lua",
+    "config/config.effects.lua",
+    "config/config.locale.lua",
+    "config/config.events.lua",
+    "config/tables/*.lua",
+    "shared/domain/book.lua",
+    "shared/domain/craft.lua",
+}
+
+client_scripts {
+    "@raven_lib/shared/domain/points.lua",
+    "@raven_lib/adapters/points.lua",
+    "@raven_lib/points.lua",
+    "@raven_lib/adapters/act.lua",
+    "config/functions/config.framework.client.lua",
+    "config/functions/config.functions.client.lua",
+    "client/effects.lua",
+    "client/main.lua",
+}
+
+server_scripts {
+    "@raven_core/console.lua",
+    "@oxmysql/lib/MySQL.lua",
+    "@raven_lib/shared/domain/storage.lua",
+    "config/config.database.lua",
+    "config/functions/config.framework.server.lua",
+    "config/functions/config.vault.server.lua",
+    "config/functions/config.functions.server.lua",
+    "server/counters.lua",
+    "server/vaults.lua",
+    "server/nearby.lua",
+    "server/main.lua",
+}

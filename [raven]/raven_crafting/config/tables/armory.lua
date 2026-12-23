@@ -1,0 +1,30 @@
+--@ Upgrades a weapon the player carries. Every option is explained in workbench.lua
+AddTable({
+    name = "armory",
+    label = "Police armory bench",
+    jobs = { police = 2 },
+    points = {
+        { coords = vector3(454.12, -980.12, 30.69), radius = 1.5 },
+    },
+    marker = { sprite = 27, size = 1.0, distance = 8.0 },
+    act = "bench",
+    effects = { success = "shine", failed = "smoke" },
+    vaults = {
+        { source = "raven_vault", vault = "police", label = "Police armory", jobs = { police = 2 } },
+    },
+    recipes = {
+        {
+            name = "battleaxe",
+            gives = { weapon = "WEAPON_BATTLEAXE" },
+            uses = { { weapon = "WEAPON_BAT" }, { item = "iron", count = 10 } },
+            cost = { account = "bank", count = 2500 },
+            chance = 70,
+            onFail = { weapon = "WEAPON_BAT" },
+            guarantee = { name = "police_weapons", after = 3, reset = true },
+            limit = { count = 1, hours = 24 },
+            duration = 8000,
+            game = { name = "ring", difficulty = "normal" },
+            hint = "The bat comes back when it fails, the iron does not",
+        },
+    },
+})
