@@ -64,7 +64,7 @@
     const n = list?.find((v) => v.id === open) || last;
     if (!n || !dirty) return;
     dirty = false;
-    saving = ask("self", "note", n.id, n.title, n.body, n.pin ? 1 : 0, !n.saved);
+    saving = ask("self", "note", n.id, n.title, n.body, n.pin ? 1 : 0);
     const { value, why } = await saving;
     if (why) {
       dirty = true;

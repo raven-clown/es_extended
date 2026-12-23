@@ -134,8 +134,10 @@ function Config.DatabaseContacts(uid)
         :format(CONTACTS, USERS), { uid })
 end
 
-function Config.DatabaseCountContacts(uid)
-    return MySQL.scalar.await(("SELECT COUNT(*) FROM `%s` WHERE `owner` = ?"):format(CONTACTS), { uid })
+---@return integer all, boolean known How many there are and whether one of the two numbers is among them
+function Config.DatabaseCountContacts(uid, number, before)
+    local row = MySQL.single.await(("SELECT COUNT(*) AS `all`, COALESCE(SUM(`number` IN (?, ?)), 0) AS `known` FROM `%s` WHERE `owner` = ?"):format(CONTACTS), { number, before, uid })
+    return tonumber(row and row.all) or 0, (tonumber(row and row.known) or 0) > 0
 end
 
 function Config.DatabaseSaveContact(uid, c)
@@ -156,8 +158,10 @@ function Config.DatabaseNotes(uid)
     return MySQL.query.await(("SELECT `id`, `title`, `body`, `flags`, `changed` FROM `%s` WHERE `owner` = ? ORDER BY `changed` DESC"):format(NOTES), { uid })
 end
 
-function Config.DatabaseCountNotes(uid)
-    return MySQL.scalar.await(("SELECT COUNT(*) FROM `%s` WHERE `owner` = ?"):format(NOTES), { uid })
+---@return integer all, boolean known How many there are and whether this one is among them
+function Config.DatabaseCountNotes(uid, id)
+    local row = MySQL.single.await(("SELECT COUNT(*) AS `all`, COALESCE(SUM(`id` = ?), 0) AS `known` FROM `%s` WHERE `owner` = ?"):format(NOTES), { id, uid })
+    return tonumber(row and row.all) or 0, (tonumber(row and row.known) or 0) > 0
 end
 
 function Config.DatabaseSaveNote(uid, n)

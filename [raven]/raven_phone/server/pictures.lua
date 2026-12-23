@@ -17,6 +17,10 @@ local tickets = {}
 local loading = 0
 --@ Players whose link or upload is on its way
 local busy = {}
+--@ Characters whose picture is being saved
+local saving = {}
+--@ When a character loaded links and added pictures within the last hour. Taking a picture away does not give the try back
+local recent = { link = {}, add = {} }
 
 local seed = { os.time(), os.clock(), GetGameTimer(), tostring({}), tostring(print) }
 for i = 1, 8 do
@@ -50,14 +54,29 @@ local function tidy()
     end
 end
 
---@ Whether the player may add one more
+---@return integer
+local function lately(what, uid)
+    local list, from = recent[what][uid], GetGameTimer() - 3600000
+    while list and list[1] and list[1] <= from do
+        table.remove(list, 1)
+    end
+    return list and #list or 0
+end
+
+local function count(what, uid)
+    local list = recent[what][uid] or {}
+    recent[what][uid] = list
+    list[#list + 1] = GetGameTimer()
+end
+
+--@ Whether the player may add one more. The database still knows the last hour after a restart
 ---@return string|nil why
 local function full(person)
-    local all, lately = Config.DatabaseCountPictures(person.uid, os.time() - 3600)
+    local all, saved = Config.DatabaseCountPictures(person.uid, os.time() - 3600)
     if all >= P.most then
         return "picture_most"
     end
-    return lately >= P.hourly and "picture_hourly" or nil
+    return math.max(saved, lately("add", person.uid)) >= P.hourly and "picture_hourly" or nil
 end
 
 --@ Asks for no more than what is allowed. A site that sends everything anyway is refused by its size
@@ -106,6 +125,10 @@ function Pictures.link(person, url)
     if busy[person.source] or loading >= P.atOnce or heldBytes > HOLD_BYTES then
         return nil, "picture_busy"
     end
+    if lately("link", person.uid) >= P.links then
+        return nil, "picture_hourly"
+    end
+    count("link", person.uid)
     busy[person.source], loading = true, loading + 1
     local ok, data, reason = pcall(function()
         local stop = full(person)
@@ -126,9 +149,16 @@ function Pictures.link(person, url)
     if not kind then
         return nil, "link_type"
     end
+    --@ One waiting link for each player, the older one goes
+    for name, entry in pairs(held) do
+        if entry.uid == person.uid then
+            drop(name)
+        end
+    end
     local name = key()
-    held[name] = { data = data, kind = kind, ends = GetGameTimer() + HOLD_MS }
+    held[name] = { data = data, kind = kind, uid = person.uid, ends = GetGameTimer() + HOLD_MS }
     heldBytes = heldBytes + #data
+    SetTimeout(HOLD_MS + 1000, tidy)
     return name
 end
 
@@ -171,6 +201,12 @@ local function accept(ticket, body)
     if not kind or not Picture.keep(small, P.smallSide, P.smallSize * 1024) then
         return nil, "picture_bad"
     end
+    --@ Asked again, more than one upload can be on its way
+    local why = full(ticket.person)
+    if why then
+        return nil, why
+    end
+    count("add", ticket.person.uid)
     local name = PhoneSecret.short(key())
     --@ The ending is always the same, the browser looks at the file
     if not Config.StorageSave(name .. ".webp", big) or not Config.StorageSave(name .. "_s.webp", small) then
@@ -263,14 +299,28 @@ local function handle(req, res)
     end
     --@ Used up now, or two uploads could share it
     tickets[name] = nil
+    --@ The size has to be said before anything is read, or a body without an end would fill the memory
+    local size
     for header, value in pairs(req.headers or {}) do
-        if header:lower() == "content-length" and (tonumber(value) or 0) ~= ticket.bytes + ticket.small then
-            return reply(res, 413)
+        header = header:lower()
+        if header == "transfer-encoding" then
+            return reply(res, 411)
+        elseif header == "content-length" then
+            size = tonumber(value)
         end
+    end
+    if size ~= ticket.bytes + ticket.small then
+        return reply(res, size and 413 or 411)
     end
     req.setDataHandler(function(body)
         CreateThread(function()
+            local uid = ticket.person.uid
+            if saving[uid] then
+                return reply(res, 400, json.encode({ why = "picture_busy" }))
+            end
+            saving[uid] = true
             local ok, row, why = pcall(accept, ticket, body)
+            saving[uid] = nil
             if not ok then
                 Console.error("pictures", "an upload failed: %s", tostring(row))
                 row, why = nil, "failed"

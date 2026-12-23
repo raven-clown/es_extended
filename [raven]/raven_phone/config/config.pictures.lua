@@ -42,6 +42,8 @@ Config.Pictures = {
     --@ Pictures of one character, and new ones within an hour
     most = 60,
     hourly = 20,
+    --@ Links one character may load within an hour, with those that were looked at and not kept
+    links = 40,
 
     --@ The folder in this resource, see config.storage.server.lua to keep them somewhere else
     folder = "pictures",

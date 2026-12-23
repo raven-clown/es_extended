@@ -183,7 +183,12 @@ local function database()
         end
         return out
     end
-    function D.CountContacts(uid) return #D.Contacts(uid) end
+    function D.CountContacts(uid, number, before)
+        local own = contacts[uid] or {}
+        local all = #D.Contacts(uid)
+        Wait(5)
+        return all, (own[number] or own[before]) ~= nil
+    end
     function D.SaveContact(uid, c) contacts[uid] = contacts[uid] or {} contacts[uid][c.number] = c end
     function D.DropContact(uid, number) (contacts[uid] or {})[number] = nil end
     function D.Card(number) return by("number", number) end
@@ -194,7 +199,11 @@ local function database()
         end
         return out
     end
-    function D.CountNotes(uid) return #D.Notes(uid) end
+    function D.CountNotes(uid, id)
+        local all = #D.Notes(uid)
+        Wait(5)
+        return all, (notes[uid] or {})[id] ~= nil
+    end
     function D.SaveNote(uid, n) notes[uid] = notes[uid] or {} notes[uid][n.id] = n end
     function D.DropNote(uid, id) (notes[uid] or {})[id] = nil end
     function D.Pictures(uid)
@@ -299,6 +308,7 @@ end
 
 local function request(method, path, body, headers)
     local got = {}
+    headers = headers or body and { ["Content-Length"] = tostring(#body) }
     world.http({ method = method, path = path, headers = headers or {}, setDataHandler = function(fn) fn(body) end },
         { writeHead = function(status, h) got.status, got.headers = status, h end, send = function(text) got.body = text end })
     pass(100)
@@ -380,6 +390,36 @@ test("contacts_are_checked_and_show_the_card_of_the_other", function()
     eq(ask(1, "self", "contacts"), { { "0812345678", "Moved", "", false, 0, false, false, false } })
     Config.Limits.contacts = 1
     eq({ ask(1, "self", "contact", "0812345679", "x", "", false, 0, false) }, { false, "contacts_full" })
+end)
+
+test("the_limits_hold_whatever_the_page_says", function()
+    start()
+    fire(1, "open", true, 1, false, true)
+    Config.Limits.notes, Config.Limits.contacts = 2, 2
+    for i = 1, 5 do
+        world.net.self[2](1, i, "note", i, "a", "b", 0, false)
+        world.net.self[2](1, i, "contact", "081234567" .. i, "x", "", false, 0, "0899999999")
+    end
+    pass(5000)
+    eq(#Config.DatabaseNotes(1), 2)
+    eq(#Config.DatabaseContacts(1), 2)
+    eq({ ask(1, "self", "note", 9, "a", "b", 0) }, { false, "notes_full" })
+    eq(type(ask(1, "self", "note", 1, "again", "b", 0)), "number")
+    eq(type(ask(1, "self", "contact", "0812345679", "moved", "", false, 0, "0812345671")), "table")
+    eq({ #Config.DatabaseContacts(1), ask(1, "self", "contact", "0812345671", "x", "", false, 0, "0812345675") }, { 2, false, "contacts_full" })
+end)
+
+test("the_light_alone_asks_the_same_as_the_phone", function()
+    start()
+    world.guarded[1] = true
+    fire(1, "open", false, 1, true)
+    eq(world.state[1], nil)
+    world.guarded[1] = nil
+    fire(1, "open", false, 1, true)
+    eq(world.state[1], 17)
+    Config.Hooks.CanOpen = function() return false end
+    fire(1, "open", false, 1, true)
+    eq(world.state[1], nil)
 end)
 
 test("a_name_changes_once_a_day_and_the_picture_always", function()
@@ -473,7 +513,7 @@ test("links_and_files_that_are_no_pictures_are_refused", function()
     end
     eq(send(lossy(9000, 10), lossy(10, 10)), 400)
     eq(send(lossy(10, 10), ("<html>"):rep(20)), 400)
-    eq(send(lossy(10, 10), lossy(10, 10), "short"), 400)
+    eq(send(lossy(10, 10), lossy(10, 10), "short"), 413)
     eq(send(lossy(10, 10), lossy(10, 10)), 200)
     eq({ ask(1, "picture", "ticket", 99999999, 100) }, { false, "picture_big" })
     eq({ ask(1, "picture", "ticket", "9", {}) }, { false, "picture_big" })
@@ -481,6 +521,30 @@ test("links_and_files_that_are_no_pictures_are_refused", function()
     eq({ ask(1, "picture", "ticket", 100, 100) }, { false, "picture_most" })
     eq(request("GET", "/p/../fxmanifest.lua").status, 404)
     eq(request("GET", "/").status, 404)
+end)
+
+test("removing_pictures_gives_no_new_tries", function()
+    start()
+    fire(1, "open", true, 1, false, true)
+    Config.Pictures.hourly, Config.Pictures.links = 2, 3
+    local one = lossy(10, 10)
+    for _ = 1, 2 do
+        eq(request("POST", "/up/" .. ask(1, "picture", "ticket", #one, #one), one .. one).status, 200)
+        eq(world.api.removePicture((next(world.db.media))), true)
+    end
+    eq({ ask(1, "picture", "ticket", #one, #one) }, { false, "picture_hourly" })
+    pass(3600000)
+    local ticket = ask(1, "picture", "ticket", #one, #one)
+    eq(request("POST", "/up/" .. ticket, one .. one, {}).status, 411)
+    ticket = ask(1, "picture", "ticket", #one, #one)
+    eq(request("POST", "/up/" .. ticket, one .. one, { ["transfer-encoding"] = "chunked", ["Content-Length"] = tostring(#one * 2) }).status, 411)
+
+    world.web["https://imgur.com/a"] = { 200, one }
+    local first = ask(1, "picture", "link", "https://imgur.com/a")
+    local second = ask(1, "picture", "link", "https://imgur.com/a")
+    eq({ request("GET", "/in/" .. first).status, request("GET", "/in/" .. second).status }, { 404, 200 })
+    ask(1, "picture", "link", "https://imgur.com/a")
+    eq({ ask(1, "picture", "link", "https://imgur.com/a") }, { false, "picture_hourly" })
 end)
 
 test("another_resource_adds_an_app_and_takes_it_along_when_it_stops", function()

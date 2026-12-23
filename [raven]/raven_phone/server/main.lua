@@ -84,6 +84,20 @@ local function boot(person)
     }
 end
 
+--@ The same for the phone in the hand and for its light alone
+---@return string|nil why, integer|nil model
+local function refused(playerId, wanted)
+    local why, model = barred(playerId, wanted)
+    if why then
+        return why
+    end
+    local allowed, reason = RavenHooks.allow("CanOpen", playerId)
+    if not allowed then
+        return reason or "cannot"
+    end
+    return nil, model
+end
+
 local function open(playerId, on, wanted, light, first)
     local person = People.known(playerId)
     if not person then
@@ -91,17 +105,16 @@ local function open(playerId, on, wanted, light, first)
     end
     if not on then
         --@ The light stays on in the hand while the phone is put away
-        if light == true and carries(playerId, wanted) then
-            person.open = nil
-            return hold(person, carries(playerId, wanted), true)
+        if light == true then
+            local why, model = refused(playerId, wanted)
+            if not why then
+                person.open = nil
+                return hold(person, model, true)
+            end
         end
         return put(person)
     end
-    local why, model = barred(playerId, wanted)
-    if not why then
-        local allowed, reason = RavenHooks.allow("CanOpen", playerId)
-        why = not allowed and (reason or "cannot") or nil
-    end
+    local why, model = refused(playerId, wanted)
     if not why and not People.get(playerId) then
         why = "failed"
     end
@@ -129,6 +142,22 @@ end
 
 local function flags(value, most)
     return math.type(value) == "integer" and value >= 0 and value <= most and value or 0
+end
+
+--@ One after the other for each player, so many at once can not pass a limit together
+local function inTurn(run)
+    return function(person, ...)
+        while person.saving do
+            Wait(10)
+        end
+        person.saving = true
+        local out = table.pack(pcall(run, person, ...))
+        person.saving = nil
+        if not out[1] then
+            error(out[2], 0)
+        end
+        return table.unpack(out, 2, out.n)
+    end
 end
 
 --@ Each returns what the page gets, or false and why not
@@ -186,7 +215,7 @@ function SELF.contacts(person)
 end
 
 --@ before is the old number when it was changed
-function SELF.contact(person, number, name, note, picture, mark, before)
+SELF.contact = inTurn(function(person, number, name, note, picture, mark, before)
     number, name, note = Number.clean(number), Text.clean(name, LIMITS.contactName), Text.clean(note or "", LIMITS.contactNote, true)
     if not number then
         return false, "number_bad"
@@ -198,7 +227,8 @@ function SELF.contact(person, number, name, note, picture, mark, before)
         return false, "picture_gone"
     end
     before = before and Number.clean(before)
-    if not before and Config.DatabaseCountContacts(person.uid) >= LIMITS.contacts then
+    local all, known = Config.DatabaseCountContacts(person.uid, number, before or number)
+    if not known and all >= LIMITS.contacts then
         return false, "contacts_full"
     end
     Config.DatabaseSaveContact(person.uid, { number = number, name = name, note = note, picture = picture or nil, flags = flags(mark, 3) })
@@ -207,7 +237,7 @@ function SELF.contact(person, number, name, note, picture, mark, before)
     end
     local card = Config.DatabaseCard(number)
     return { card and card.name or false, card and card.about or false, card and card.picture or false }
-end
+end)
 
 function SELF.dropContact(person, number)
     number = Number.clean(number)
@@ -226,18 +256,19 @@ function SELF.notes(person)
 end
 
 --@ id is when the note was made, in ms, from the phone. It only has to differ from the other notes of the same character
-function SELF.note(person, id, title, body, mark, new)
+SELF.note = inTurn(function(person, id, title, body, mark)
     title, body = Text.clean(title or "", LIMITS.noteTitle), Text.clean(body or "", LIMITS.noteBody, true)
     if math.type(id) ~= "integer" or id < 1 or id > 1 << 52 or not title or not body then
         return false, "note_long"
     end
-    if new and Config.DatabaseCountNotes(person.uid) >= LIMITS.notes then
+    local all, known = Config.DatabaseCountNotes(person.uid, id)
+    if not known and all >= LIMITS.notes then
         return false, "notes_full"
     end
     local now = os.time()
     Config.DatabaseSaveNote(person.uid, { id = id, title = title, body = body, flags = flags(mark, 1), changed = now })
     return now
-end
+end)
 
 function SELF.dropNote(person, id)
     if math.type(id) == "integer" then
