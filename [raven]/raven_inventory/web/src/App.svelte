@@ -3,9 +3,10 @@
   import { onMount, tick } from "svelte";
   import { ui, defaultFilter, DEFAULT_LOCALE } from "./lib/state.svelte.js";
   import { fetchNui, onNuiMessage, inGame } from "./lib/nui.js";
-  import { keyOf, patchList, replaceList, sortItems, matchesFilter, imageOf, sc, parseTitle, carried, actionAllowed } from "./lib/items.js";
+  import { keyOf, patchList, replaceList, sortItems, matchesFilter, imageOf, sc, carried, actionAllowed } from "./lib/items.js";
   import { accepts, zoneKey } from "./lib/drag.js";
-  import { shuffle, tileIn, tileOut, fadeBlur, pageIn, fly } from "./lib/motion.js";
+  import { actionOf, allOf, amountFor, boxOf, clickOf, destination, keyIs, moveRefusal, paneOf } from "./lib/moves.js";
+  import { shuffle, tileIn, tileOut, fadeBlur, fly } from "./lib/motion.js";
   import { glyphOf } from "./lib/icons.js";
   import { cssMs } from "./lib/presence.svelte.js";
   import { mockMessages } from "./lib/mock.js";
@@ -21,10 +22,14 @@
   import Picture from "./components/Picture.svelte";
   import Icon from "./components/Icon.svelte";
   import Tooltip from "./components/Tooltip.svelte";
-  import { tip } from "./lib/tip.svelte.js";
+  import BoxPane from "./components/BoxPane.svelte";
+  import { tip, tooltip } from "./lib/tip.svelte.js";
 
   const KEYS = "keys";
   const timers = {};
+  const waits = {};
+  let uid = 0;
+  let dropped = 0;
   let pending = null;
   let flashTimer = null;
   let frame = $state();
@@ -48,7 +53,38 @@
   }
 
   const primary = $derived(view(ui.items, itemFilter));
-  const second = $derived(view(ui.sec, itemFilter));
+
+  const panes = $derived(
+    ui.secondary
+      ? [1, 2]
+          .map((slot) => ({ slot, pane: paneOf(slot), box: ui.boxes[slot - 1] || null, picker: ui.picker?.slot === slot ? ui.picker : null }))
+          .filter((p) => p.box || p.picker)
+      : [],
+  );
+  // Trunks and searches have nothing to show below the items
+  const foot = $derived(ui.secondary && (!!ui.picker || ui.boxes.some((b) => b.info || b.all)));
+  const storeTo = $derived(destination("primary", ui.sendTo, ui.boxes));
+  const storeBox = $derived(storeTo ? boxOf(ui.boxes, storeTo) : null);
+  const storable = $derived(storeBox?.all ? allFrom("primary") : []);
+  const places = $derived(
+    ["primary", "second", "third"].map((pane, i) => ({
+      name: pane,
+      label: nameOfPane(pane),
+      key: ui.config.moveKeys?.[["bag", "first", "second"][i]] || undefined,
+      icon: i ? "vault" : "bag",
+    })),
+  );
+  const help = $derived(
+    [["shift", "Shift"], ["ctrl", "Ctrl"], ["alt", "Alt"]]
+      .filter(([k]) => ["all", "half", "one"].includes(ui.config.clicks?.[k]))
+      .map(([k, key]) => ({ key, text: t[`click_${ui.config.clicks[k]}`] })),
+  );
+
+  function nameOfPane(pane) {
+    if (pane === "primary") return sc(t.title);
+    const box = boxOf(ui.boxes, pane);
+    return box ? box.info?.name || sc(box.label || t.storage) : "";
+  }
 
   const showKeys = $derived(ui.keys !== null && !ui.secondary);
   const filters = $derived(
@@ -63,7 +99,6 @@
     const q = ui.search.trim().toLowerCase();
     return ui.keys.list.filter((k) => !q || [k.plate, k.label, k.display].some((s) => String(s || "").toLowerCase().includes(q)));
   });
-  const store = $derived(parseTitle(ui.title));
   const carriedWeight = $derived(carried(ui.items));
   const searching = $derived(ui.search.trim().length > 0);
 
@@ -119,9 +154,8 @@
     setTimeout(() => {
       ui.shown = false;
       ui.secondary = false;
-      ui.sec = [];
-      ui.block = null;
-      ui.access = null;
+      ui.boxes = [];
+      ui.picker = null;
       ui.search = "";
       if (ui.config.resetFilter) ui.filter = defaultFilter();
       ui.closing = false;
@@ -143,6 +177,18 @@
     ui.shortcuts = rows;
   }
 
+  function makeBox(b) {
+    uid += 1;
+    return {
+      ...b,
+      uid,
+      items: Array.isArray(b.items) ? b.items : [],
+      page: "items",
+      people: null,
+      history: { rows: [], names: [], person: null, act: null, more: false, loading: false, failed: false, asked: null, queued: null },
+    };
+  }
+
   const handlers = {
     init(d) {
       ui.config = { ...ui.config, ...d.config, locale: { ...DEFAULT_LOCALE, ...(d.config?.locale || {}) } };
@@ -159,36 +205,57 @@
       if (d.me) ui.me = d.me;
       if (d.favorites) ui.favorites = d.favorites;
       ui.secondary = false;
-      ui.block = null;
-      ui.access = null;
-      ui.title = "";
+      ui.boxes = [];
+      ui.picker = null;
       show();
     },
     secondary(d) {
       replaceList(ui.items, d.items);
       if (d.me) ui.me = d.me;
-      replaceList(ui.sec, d.sec);
-      ui.block = d.block || null;
-      ui.access = d.access || null;
-      ui.title = d.title || "";
-      ui.label = d.label || ui.config.locale.player;
-      ui.icon = d.icon || "material-symbols:personal-bag";
+      ui.boxes = (d.boxes || []).map(makeBox);
+      ui.picker = d.picker ? { ...d.picker, slot: 1 } : null;
+      ui.sendTo = "primary";
+      ui.hovered = null;
       if (d.favorites) ui.favorites = d.favorites;
       ui.secondary = true;
       show();
     },
-    update(d) {
-      replaceList(ui.items, d.items);
+    box(d) {
+      ui.boxes[Math.min(d.slot - 1, ui.boxes.length)] = makeBox(d.box);
+      if (ui.picker?.slot === d.slot) ui.picker = null;
     },
-    updateSecondary(d) {
-      replaceList(ui.sec, d.sec);
-      if (d.title) ui.title = d.title;
+    unbox(d) {
+      ui.boxes.splice(d.slot - 1, 1);
+      if (ui.sendTo !== "primary" && !boxOf(ui.boxes, ui.sendTo)) ui.sendTo = "primary";
+      if (ui.picker?.slot === 2) ui.picker = null;
+      if (ui.dialog?.from) ui.dialog = null;
+      ui.drag = null;
+    },
+    picker(d) {
+      // Went back before the list was there
+      if (!ui.picker && ui.boxes.length) return;
+      ui.picker = { ...d.picker, slot: ui.picker?.slot || 1 };
+    },
+    info(d) {
+      const box = ui.boxes[d.slot - 1];
+      if (!box) return;
+      box.info = d.info || null;
+      if (d.label) box.label = d.label;
+      if (d.slots !== undefined) box.slots = d.slots || null;
+    },
+    page(d) {
+      const box = ui.boxes[d.slot - 1];
+      if (!box) return;
+      if (d.page === "people") box.people = d.data;
+      else if (d.page === "history") gotHistory(box, d.data);
     },
     patch(d) {
-      patchList(d.list === "sec" ? ui.sec : ui.items, d.set, d.del);
+      const list = d.list === "items" ? ui.items : ui.boxes[d.list === "sec2" ? 1 : 0]?.items;
+      if (list) patchList(list, d.set, d.del);
     },
     title(d) {
-      if (d.title) ui.title = d.title;
+      const box = ui.boxes[(d.slot || 1) - 1];
+      if (box && d.title) box.title = d.title;
     },
     close() {
       close();
@@ -304,6 +371,7 @@
     const drag = ui.drag;
     if (!drag || drag.phase !== "drag") return;
     ui.over = null;
+    dropped = Date.now();
 
     const target = zoneAt(e);
     const zone = target?.dataset.drop;
@@ -331,9 +399,104 @@
       action("shortcut", { row, slot, item: pack(drag.item) });
       return settle(drag, target);
     }
-    if (zone === "primary") ui.dialog = { mode: "take", item: drag.item };
-    else if (zone === "second") ui.dialog = { mode: "put", item: drag.item };
+    // The keys that move a part on a click do the same on a drop
+    const how = clickOf(e, ui.config.clicks);
+    if (how) sendMove(drag.item, amountFor(drag.item, how), drag.from, zone);
+    else ui.dialog = { mode: actionOf(drag.from, zone), item: drag.item, from: drag.from, to: zone };
     settle(drag, null);
+  }
+
+  function sendMove(item, amount, from, to) {
+    const act = actionOf(from, to);
+    if (!act || amount < 1) return;
+    const box = boxOf(ui.boxes, act === "put" ? to : from);
+    const target = act === "pass" ? boxOf(ui.boxes, to) : null;
+    if (!box || (act === "pass" && !target)) return;
+    action(act, { ...pack(item), amount, slot: item.slot, count: item.count, box: box.id, to: target?.id, part: box.part });
+  }
+
+  function quickMove(item, from, how) {
+    pending = null;
+    if (ui.drag || ui.dialog || Date.now() - dropped < 60) return;
+    const to = destination(from, ui.sendTo, ui.boxes);
+    if (!to || moveRefusal(ui.boxes, ui.bound, item, from, to)) return;
+    sendMove(item, amountFor(item, how), from, to);
+  }
+
+  function allFrom(from) {
+    const to = destination(from, ui.sendTo, ui.boxes);
+    if (!to) return [];
+    const list = from === "primary" ? ui.items : boxOf(ui.boxes, from)?.items || [];
+    return allOf(view(list, itemFilter), { boxes: ui.boxes, bound: ui.bound, from, to, favorites: ui.favorites, rules: ui.config.storeAll });
+  }
+
+  function moveAll(from) {
+    const to = destination(from, ui.sendTo, ui.boxes);
+    const act = actionOf(from, to);
+    const box = act && boxOf(ui.boxes, act === "put" ? to : from);
+    if (!box?.all || ui.dialog || ui.drag) return;
+    const list = allFrom(from);
+    if (list.length) fetchNui("moveAll", { action: act, box: box.id, to: act === "pass" ? boxOf(ui.boxes, to).id : undefined, items: list });
+  }
+
+  function askPanel(id, act, data) {
+    fetchNui("panel", { id, act, data });
+  }
+
+  function openList(slot) {
+    ui.picker = { slot, loading: true, rows: [], new: [] };
+    askPanel(ui.boxes[0].id, "list");
+    clearTimeout(waits.list);
+    waits.list = setTimeout(() => {
+      if (ui.picker?.loading) ui.picker = null;
+    }, 5000);
+  }
+
+  function askList(act, data) {
+    const id = ui.picker?.id ?? ui.boxes[0]?.id;
+    if (id != null) askPanel(id, act, data);
+  }
+
+  function ask(box, act, data) {
+    if (act !== "history") return askPanel(box.id, act, data);
+    // An answer does not say what it answers, so a new question waits for the last answer
+    if (box.history.loading) box.history.queued = data;
+    else askHistory(box, data);
+    if (data.before === 0) {
+      box.history.person = data.person;
+      box.history.act = data.act;
+    }
+  }
+
+  function askHistory(box, question) {
+    const h = box.history;
+    h.asked = question;
+    h.queued = null;
+    h.loading = true;
+    h.failed = false;
+    if (question.before === 0) {
+      h.rows = [];
+      h.more = false;
+    }
+    clearTimeout(waits[box.uid]);
+    waits[box.uid] = setTimeout(() => {
+      h.loading = false;
+      h.failed = true;
+    }, 5000);
+    askPanel(box.id, "history", question);
+  }
+
+  function gotHistory(box, d) {
+    const h = box.history;
+    if (d.first) h.names = [];
+    h.names = [...h.names, ...(d.names || [])];
+    if (!h.loading && !h.failed) return;
+    clearTimeout(waits[box.uid]);
+    if (h.queued) return askHistory(box, h.queued);
+    h.rows = h.asked.before === 0 ? d.rows || [] : [...h.rows, ...(d.rows || [])];
+    h.more = !!d.more;
+    h.loading = false;
+    h.failed = false;
   }
 
   function quick(item, from) {
@@ -342,9 +505,8 @@
     if (ui.drag || ui.dialog) return;
     ui.menu = null;
     if (ui.secondary) {
-      if (!how.move) return;
-      if (from === "second") ui.dialog = { mode: "take", item };
-      else if (!ui.access || ui.access.put !== false) ui.dialog = { mode: "put", item };
+      const to = how.move ? destination(from, ui.sendTo, ui.boxes) : null;
+      if (to && !moveRefusal(ui.boxes, ui.bound, item, from, to)) ui.dialog = { mode: actionOf(from, to), item, from, to };
       return;
     }
     if (how.use && item.type !== "accounts" && actionAllowed(ui.config, "use", item)) action("use", item);
@@ -397,8 +559,9 @@
     }, 1000);
   }
 
-  function confirmDialog(mode, item, amount, id) {
+  function confirmDialog(mode, item, amount, id, from, to) {
     ui.dialog = null;
+    if (from) return sendMove(item, amount, from, to);
     const wait = mode === "drop" ? Number(ui.config.dropCountdown?.[item.name]) : 0;
     if (wait > 0) return startCountdown(item, amount, wait);
     action(mode, { ...pack(item), amount, id });
@@ -416,12 +579,35 @@
       if (ui.config.slots > 0 && !ui.secondary && !ui.drag) switchRow();
       return;
     }
+    if (moveKey(e)) return e.preventDefault();
     if (e.key !== "Escape" || !ui.shown || ui.drag) return;
     if (ui.menu) return (ui.menu = null);
     if (ui.keyMenu) return (ui.keyMenu = null);
     if (ui.dialog) return (ui.dialog = null);
     if (ui.keyDialog) return (ui.keyDialog = null);
+    if (ui.picker && ui.boxes.length) return (ui.picker = null);
     close();
+  }
+
+  function moveKey(e) {
+    if (!ui.shown || ui.closing || !ui.boxes.length || ui.dialog || ui.drag || e.repeat || e.ctrlKey || e.altKey || e.metaKey || e.target.closest?.("input")) return false;
+    const keys = ui.config.moveKeys || {};
+    if (ui.boxes.length > 1) {
+      const place = keyIs(e, keys.bag) ? "primary" : keyIs(e, keys.first) ? "second" : keyIs(e, keys.second) ? "third" : null;
+      if (place) {
+        ui.sendTo = place;
+        return true;
+      }
+    }
+    if (keyIs(e, keys.storeAll)) {
+      moveAll("primary");
+      return true;
+    }
+    if (keyIs(e, keys.takeAll)) {
+      moveAll(boxOf(ui.boxes, ui.hovered) ? ui.hovered : "second");
+      return true;
+    }
+    return false;
   }
 
   function outside(e) {
@@ -449,7 +635,7 @@
 {#if ui.shown}
   <div class="scrim t-scrim" class:is-open={ui.visible} class:is-closing={ui.closing}></div>
   <div class="stage">
-    <div class="frame t-modal" class:is-open={ui.visible} class:is-closing={ui.closing} class:dual={ui.secondary} bind:this={frame}>
+    <div class="frame t-modal" class:is-open={ui.visible} class:is-closing={ui.closing} class:dual={ui.secondary} class:triple={panes.length > 1} bind:this={frame}>
       <div class="toolbar">
         <Segmented items={filters} value={ui.filter} onchange={(v) => (ui.filter = v)} />
         {#if ui.config.search !== false}
@@ -468,7 +654,7 @@
           <Hotbar onpick={pick} onswitch={switchRow} />
         {/if}
 
-        <section class="pane">
+        <section class="pane" role="presentation" onpointerenter={() => (ui.hovered = "primary")}>
           <PaneHead
             icon="bag"
             title={sc(t.title)}
@@ -488,6 +674,7 @@
                 empty={searching ? "No matches" : t.empty}
                 hint={searching ? "Try another name" : ui.secondary ? "Drag items here to take them" : ""}
                 onquick={quick}
+                onmove={quickMove}
                 onpick={pick}
                 onmenu={openMenu}
                 oncancel={cancelCountdown}
@@ -513,33 +700,49 @@
               </div>
             {/if}
           </div>
+          {#if foot}
+            <footer class="foot">
+              {#if ui.boxes.length > 1}
+                <div class="send">
+                  <span class="head-line">{t.send_to}</span>
+                  <Segmented items={places} value={ui.sendTo} onchange={(v) => (ui.sendTo = v)} />
+                </div>
+              {:else}
+                <div class="keys-help">
+                  {#each help as h (h.key)}<span><span class="kcap">{h.key}</span>{h.text}</span>{/each}
+                </div>
+              {/if}
+              {#if storeBox?.all}
+                <button type="button" class="act" disabled={!storable.length} use:tooltip={ui.boxes.length > 1 ? { title: nameOfPane(storeTo) } : null} onclick={() => moveAll("primary")}>
+                  {t.store_all}{#if ui.config.moveKeys?.storeAll}<span class="kcap">{ui.config.moveKeys.storeAll}</span>{/if}
+                </button>
+              {/if}
+            </footer>
+          {/if}
         </section>
 
-        {#if ui.secondary}
-          <section class="pane" in:pageIn|global>
-            <PaneHead
-              icon={ui.icon}
-              title={sc(ui.label)}
-              tag={ui.access?.id != null ? `#${ui.access.id}` : ""}
-              name={store.name}
-              cap={store.cap}
-              stat={store.cap ? null : { value: second.length, unit: second.length === 1 ? "item" : "items" }}
-            />
-            <div class="pages">
-              <ItemGrid
-                list={second}
-                from="second"
-                zone="second"
-                empty={searching ? "No matches" : "Empty"}
-                hint={searching ? "Try another name" : ui.access ? (ui.access.put ? "Drag items here to hand them over" : "Nothing left to take") : "Drag items here to store them"}
-                onquick={quick}
-                onpick={pick}
-                onmenu={openMenu}
-                oncancel={cancelCountdown}
-              />
-            </div>
-          </section>
-        {/if}
+        {#each panes as p (p.slot)}
+          <BoxPane
+            box={p.box}
+            picker={p.picker}
+            slot={p.slot}
+            pane={p.pane}
+            list={p.box ? view(p.box.items, itemFilter) : []}
+            {foot}
+            {searching}
+            target={nameOfPane(destination(p.pane, ui.sendTo, ui.boxes))}
+            onlist={openList}
+            onback={() => (ui.picker = null)}
+            ontakeall={moveAll}
+            onask={ask}
+            onpickask={askList}
+            onquick={quick}
+            onmove={quickMove}
+            onpick={pick}
+            onmenu={openMenu}
+            oncancel={cancelCountdown}
+          />
+        {/each}
       </div>
     </div>
   </div>
@@ -600,6 +803,14 @@
   }
   .frame.dual {
     --cols: 5;
+  }
+  .frame.triple {
+    --cols: 4;
+  }
+  @media (max-aspect-ratio: 7/5) {
+    .frame.triple {
+      --cols: 3;
+    }
   }
   .toolbar {
     display: flex;
@@ -664,20 +875,36 @@
     align-items: stretch;
     gap: calc(12 * var(--u));
   }
-  .pane {
+  .foot {
     display: flex;
-    flex-direction: column;
-    gap: calc(10 * var(--u));
-    padding: calc(10 * var(--u)) calc(14 * var(--u)) calc(14 * var(--u));
-    border-radius: calc(12 * var(--u));
-    background: var(--glass-panel);
-    box-shadow: var(--hi), 0 0 0 calc(1 * var(--u)) var(--line);
+    align-items: center;
+    justify-content: space-between;
+    gap: calc(8 * var(--u));
+    height: calc(36 * var(--u));
     min-width: 0;
   }
-  .pages {
-    position: relative;
-    width: calc(var(--cols) * var(--tile) + (var(--cols) - 1) * var(--gap));
-    height: calc(var(--grid-rows) * var(--tile) + (var(--grid-rows) - 1) * var(--gap));
+  .send {
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: calc(8 * var(--u));
+    --word: calc(64 * var(--u));
+  }
+  .send .head-line {
+    white-space: nowrap;
+  }
+  .keys-help {
+    display: flex;
+    gap: calc(12 * var(--u));
+    font-family: var(--font-body);
+    font-size: calc(11 * var(--u));
+    color: var(--muted);
+    white-space: nowrap;
+  }
+  .keys-help span {
+    display: inline-flex;
+    align-items: center;
+    gap: calc(6 * var(--u));
   }
   .keys-scroll {
     --bleed: calc(6 * var(--u));

@@ -3,7 +3,7 @@
   import SubtleNumber from "./SubtleNumber.svelte";
   import { iconName } from "../lib/icons.js";
 
-  let { icon, title, name = "", tag = "", cap = null, stat = null } = $props();
+  let { icon, title, name = "", tag = "", cap = null, stat = null, slots = null, tools = null } = $props();
 
   const ratio = $derived(cap && cap.max > 0 ? Math.min(1, Math.max(0, cap.used / cap.max)) : 0);
   const fmt = (d) => (n) => Number(n).toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d });
@@ -17,9 +17,17 @@
     {#if tag}<span class="tag">{tag}</span>{/if}
     {#if showName}<span class="name" class:tagged={!!tag}>{name}</span>{/if}
   </div>
+  {#if tools}<div class="tools">{@render tools()}</div>{/if}
   {#if cap}
-    <div class="cap" class:high={ratio >= 0.85} class:full={ratio >= 1}>
+    <div class="cap" class:wide={!!slots} class:high={ratio >= 0.85} class:full={ratio >= 1}>
       <div class="nums">
+        {#if slots}
+          <span class="slots" class:none={slots.used >= slots.max}>
+            <Icon name="grid" size={11} />
+            <SubtleNumber value={slots.used} />
+            <span class="of">/ {slots.max}</span>
+          </span>
+        {/if}
         <span class="used"><SubtleNumber value={cap.used} format={fmt(cap.decimals)} /></span>
         <span class="of">/</span>
         <span class="max"><SubtleNumber value={cap.max} format={fmt(cap.decimals)} /></span>
@@ -115,6 +123,36 @@
     flex-direction: column;
     align-items: flex-end;
     gap: calc(5 * var(--u));
+  }
+  .cap.wide {
+    width: calc(156 * var(--u));
+  }
+  .tools {
+    flex-shrink: 0;
+    display: flex;
+    gap: calc(4 * var(--u));
+  }
+  .slots {
+    display: inline-flex;
+    align-items: center;
+    align-self: center;
+    gap: calc(4 * var(--u));
+    margin-right: auto;
+    font-size: calc(11.5 * var(--u));
+    font-weight: 600;
+    color: var(--text-2);
+    transition: color var(--dur) var(--ease);
+  }
+  .slots :global(.icon) {
+    color: var(--muted);
+  }
+  .slots.none,
+  .slots.none .of {
+    color: var(--red);
+  }
+  .wide .nums {
+    width: 100%;
+    justify-content: flex-end;
   }
   .nums {
     display: flex;

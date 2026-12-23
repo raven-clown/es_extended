@@ -89,7 +89,7 @@
     if (!okAmount) flag((v) => (badAmount = v));
     if (!okId) flag((v) => (badId = v));
     if (!okAmount || !okId) return;
-    onconfirm(snap.mode, snap.item, isWeapon ? 1 : amount, String(id).trim());
+    onconfirm(snap.mode, snap.item, isWeapon ? 1 : amount, String(id).trim(), snap.from, snap.to);
   }
 
   function key(e) {

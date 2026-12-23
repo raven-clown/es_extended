@@ -1,5 +1,6 @@
 import { ui } from "./state.svelte.js";
-import { actionAllowed, refusal } from "./items.js";
+import { actionAllowed } from "./items.js";
+import { PANES, moveRefusal } from "./moves.js";
 
 export function accepts(drag, zone) {
   if (!drag || !zone) return false;
@@ -7,11 +8,8 @@ export function accepts(drag, zone) {
     if (drag.from === "slot" || drag.from === "key") return true;
     return drag.from === "primary" && !ui.secondary && actionAllowed(ui.config, "shortcut", drag.item);
   }
-  if (zone === "second") {
-    return drag.from === "primary" && ui.secondary && ui.access?.put !== false && !refusal(ui.access, ui.block, ui.bound, drag.item, "primary");
-  }
-  if (zone === "primary") return drag.from === "second" && !refusal(ui.access, ui.block, ui.bound, drag.item, "second");
-  return false;
+  if (!ui.secondary || drag.from === zone || !PANES.includes(drag.from) || !PANES.includes(zone)) return false;
+  return !moveRefusal(ui.boxes, ui.bound, drag.item, drag.from, zone);
 }
 
 export function ready(zone) {

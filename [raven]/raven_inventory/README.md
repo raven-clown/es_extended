@@ -16,7 +16,8 @@ It is a UI layer. Every give, drop and use goes through the core's own server ev
 - Robbing: hold an allowed weapon, press G next to a player who is down or has their hands up, wait out the bar, then take what the rob list allows
 - Hands up on Y, which makes a player robbable and keeps them still
 - Items a searcher or robber may not take get a red ring and a cross, with the reason in the tooltip
-- Container API so other resources (trunks, stashes, lockers) can show their own items next to the player's
+- Container API so other resources (trunks, vaults, stashes, lockers) can show one or two containers of their own next to the player's items
+- Moving things fast: drag, double click, Shift, Ctrl and Alt click, and buttons and keys that take or store everything
 - Item pictures from any folder or resource, with a fallback picture
 - Expiry badge with time left on timed items and weapons, red near the end (raven_expire)
 - Bound items from the core's item rules show a lock, have no give or drop, and cannot go into storages that refuse them
@@ -49,7 +50,7 @@ Settings live in `config/`, one file per topic. Every setting has a comment abov
 
 | File | What it sets |
 | --- | --- |
-| `config.general.lua` | Open key and command, hotbar, picture folder, give distance, vehicle keys tab, double click, search box, cooldowns, sounds, animations, messages (`Notify`), size and colours (`Look`), logs (`LogName`, `Logs`) |
+| `config.general.lua` | Open key and command, hotbar, picture folder, give distance, vehicle keys tab, double click, clicks and keys that move things (`MoveClicks`, `MoveKeys`, `StoreAll`), search box, cooldowns, sounds, animations, messages (`Notify`), size and colours (`Look`), logs (`LogName`, `Logs`) |
 | `config.filters.lua` | Filter tabs with their icons, sort order |
 | `config.items.lua` | Item categories, which buttons items get, drop countdowns, items that close the UI on use, descriptions, rarity, entries of your own (`CustomItems`) |
 | `config.accounts.lua` | Hidden accounts (bank by default), account buttons |
@@ -71,6 +72,20 @@ give = { type = "whitelist", list = { "money" } }  -- only money
 
 Icons are [Iconify](https://icon-sets.iconify.design/) names, for example `mdi:pistol`.
 
+## Moving things fast
+
+With a vault, a trunk or a search open:
+
+| Input | What it does | Setting |
+| --- | --- | --- |
+| Double click | Asks how many and moves them | `Config.DoubleClick` |
+| Shift, Ctrl or Alt click | Moves the whole stack, half of it or one at once | `Config.MoveClicks` |
+| `1`, `2`, `3` | With two containers: sends those clicks to the bag, the first or the second one | `Config.MoveKeys` |
+| `R` | Takes everything out of the container under the mouse | `Config.MoveKeys` |
+| `F` | Puts everything in the bag away | `Config.MoveKeys`, `Config.StoreAll` |
+
+Favorites stay in the bag, and only what the filter and the search show is moved. The resource behind the container decides what fits.
+
 ## Your own notifications
 
 Every message goes through `Config.Hooks.Notify` in `config/functions/config.functions.client.lua`. Put your own script there, nothing else has to change:
@@ -91,7 +106,11 @@ Client:
 | --- | --- |
 | `searchPlayer(serverId)` | Ask the server to search a player (same checks as the command) |
 | `openContainer({ id, items, block, title, label, icon })` | Open the inventory with your own items on the right. Returns false when it cannot open |
-| `refreshContainer(id, items, title)` | Replace the right side while your container is open |
+| `refreshContainer(id, items, title)` | Replace the items of your container while it is open |
+| `openPicker({ id, names, rows, new })` | A list to pick a container from, see below |
+| `dropContainer(id)` | Take one of two containers off the screen. The last one closes the window |
+| `setContainerInfo(id, { info, label, slots })` | A new name, level, rights or slot limit |
+| `setContainerPage(id, page, data)` | The answer to a page that asked, `people` or `history` |
 | `buildList({ accounts, inventory, loadout })` | Turn ESX player data into the item list `openContainer` takes |
 | `registerClientUse(name, fn)` | Handle an item's use on the client. Return true from `fn` to stop the core's use |
 | `close()`, `isOpen()` | Close the UI, check if it is open |
@@ -130,6 +149,45 @@ AddEventHandler("raven_inventory:containerClosed", function(id) end)
 
 Check every move again on your server: the player, the container, the distance and the amounts. Then call `refreshContainer` with the new list.
 
+More fields of `openContainer`, all optional:
+
+| Field | What it does |
+| --- | --- |
+| `slots` | The slot limit, shown next to the weight. `0` shows the slots in use without a limit |
+| `unit` | The unit behind the capacity in the title, for example `kg` |
+| `part` | `true`: a move may be a part of a stack. The sixth value of `containerAction` then has `part = true` |
+| `all` | `true`: shows the buttons that move everything, which send `containerAll` |
+| `slot` | `2` puts it next to the one you have open, `1` takes the place of the first |
+| `info` | Name, owner, rights, levels and pages of the container |
+
+`info` turns on the pages and buttons it has something for:
+
+```lua
+info = {
+    name = "Garage crew", owner = "Malee", mine = false,
+    rights = { put = true, take = true, history = true, manage = false },
+    list = true,                                  -- a button back to the list, sends "list"
+    two = true,                                   -- a button for a second one, sends "list"
+    share = { offer = 15, most = 15, range = 5.0 }, -- people. offer is a sum of 1 put, 2 take, 4 history, 8 manage
+    rename = { least = 2, most = 24 },
+    leave = true, delete = false,
+    level = 1, start = { capacity = 1000, slots = 40 },
+    levels = { { capacity = 2000, slots = 60, price = { { kind = "accounts", name = "money", count = 200000 } } } },
+}
+```
+
+What the player does there comes back as `raven_inventory:containerPanel(id, act, data)`:
+
+| `act` | `data` |
+| --- | --- |
+| `pick`, `create` | `{ index, slot }`, `{ key, name, slot }` from the list |
+| `list`, `close`, `people`, `leave`, `delete` | nothing |
+| `share`, `rights`, `remove` | `{ target }`, `{ member, rights }`, `{ member }` |
+| `rename`, `upgrade` | `{ name }`, `{ level }`, the level it has now |
+| `history` | `{ before, person, act }` |
+
+[`client/screen.lua` of raven_vault](../raven_vault/client/screen.lua) uses all of it.
+
 ### Shared libraries
 
 The storage library (server storages with batched saving and move checks) and the points library (markers, blips, props and one key binding) moved to [raven_lib](../../[core]/raven_lib/README.md) in raven_inventory 1.11.0. Load them from `@raven_lib/...` as its README shows. The old `@raven_inventory/lib/...` paths are gone.
@@ -138,7 +196,9 @@ The storage library (server storages with batched saving and move checks) and th
 
 | Event | Side | When |
 | --- | --- | --- |
-| `raven_inventory:containerAction` | client | A player moved something into or out of your container |
+| `raven_inventory:containerAction` | client | A player moved something into or out of your container. The sixth value is `{ part, to }`; with `act` `"pass"` it goes into the container `to` |
+| `raven_inventory:containerAll` | client | A player moves everything: `id, act, list, to`, with `list` as `{ { kind, name, count }, ... }`, 200 at most |
+| `raven_inventory:containerPanel` | client | A player used the list or a page of your container |
 | `raven_inventory:containerClosed` | client | Your container was closed |
 | `searched` state bag on the player | both | `Player(id).state.searched` is true while someone searches or robs them |
 | `handsUp` state bag on the player | both | `Player(id).state.handsUp` is true while their hands are up. Only the server sets it |
@@ -169,7 +229,7 @@ npm install
 npm run build
 ```
 
-`npm run build` writes to `html/`. `npm run dev` opens the UI in a browser with sample items; add `?search` to the address to see the search view.
+`npm run build` writes to `html/`. `npm run dev` opens the UI in a browser with sample items; add `?search`, `?trunk`, `?vaults` or `?vaults=mine,family` to the address to see the other views.
 
 ## Credits
 

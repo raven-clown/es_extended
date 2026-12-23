@@ -1,17 +1,18 @@
 <script>
   import { ui } from "../lib/state.svelte.js";
-  import { keyOf, imageOf, showsCount, formatAmount, formatShort, isShortened, formatTime, refusal, expiryOf, boundOf, timeLeft, formatDate, sc, weightOf, limitOf, formatWeight, rarityOf } from "../lib/items.js";
+  import { keyOf, imageOf, showsCount, formatAmount, formatShort, isShortened, formatTime, expiryOf, boundOf, timeLeft, formatDate, sc, weightOf, limitOf, formatWeight, rarityOf } from "../lib/items.js";
   import { glyphOf } from "../lib/icons.js";
+  import { clickOf, tileRefusal } from "../lib/moves.js";
   import { fadeBlur } from "../lib/motion.js";
   import Icon from "./Icon.svelte";
   import Picture from "./Picture.svelte";
   import SubtleNumber from "./SubtleNumber.svelte";
   import { tooltip } from "../lib/tip.svelte.js";
 
-  let { item, from, onpick, onmenu, oncancel, onquick } = $props();
+  let { item, from, onpick, onmenu, oncancel, onquick, onmove } = $props();
 
   const key = $derived(keyOf(item));
-  const refused = $derived(ui.secondary && (from === "second" || !ui.access) ? refusal(ui.access, ui.block, ui.bound, item, from) : null);
+  const refused = $derived(ui.secondary && from !== "slot" ? tileRefusal(ui.boxes, ui.bound, item, from) : null);
   const blocked = $derived(refused != null);
   const favorite = $derived(ui.favorites.includes(key));
   const countdown = $derived(ui.countdowns[key]);
@@ -50,8 +51,18 @@
 
   function context(e) {
     e.preventDefault();
-    if (blocked || countdown != null || from !== "primary" || ui.drag) return;
+    if (countdown != null || from !== "primary" || ui.drag) return;
     onmenu(e, item);
+  }
+
+  function click(e) {
+    const how = ui.secondary && !blocked && countdown == null ? clickOf(e, ui.config.clicks) : null;
+    if (how) onmove?.(item, from, how);
+  }
+
+  function double(e) {
+    if (blocked || countdown != null || (ui.secondary && clickOf(e, ui.config.clicks))) return;
+    onquick?.(item, from);
   }
 </script>
 
@@ -70,7 +81,8 @@
   tabindex="-1"
   onpointerdown={down}
   oncontextmenu={context}
-  ondblclick={() => !blocked && countdown == null && onquick?.(item, from)}
+  onclick={click}
+  ondblclick={double}
 >
   <div class="top">
     <div class="meta" class:soon>
