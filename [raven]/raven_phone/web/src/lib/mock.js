@@ -1,4 +1,5 @@
 import texts from "virtual:mock-locale";
+import { talk } from "./mocktalk.js";
 
 // A phone in the browser, for working on the page. It is not part of the build
 const paint = (from, to, sun) => {
@@ -64,21 +65,30 @@ export function start(setMock, push) {
   ];
   const tone = (name, voice, notesText) => ({ name, voice, notes: notesText });
   const config = {
-    apps: [["contacts", 1, "people"], ["photos", 1, "people"], ["clock", 1, "tools"], ["weather", 0, "tools"], ["notes", 0, "tools"], ["calculator", 0, "tools"], ["store", 1, "tools"], ["settings", 1, "tools"]].map(([id, k, category]) => ({ id, keep: !!k, preinstalled: !k, category })),
+    apps: [["calls", 1, "people"], ["messages", 1, "people"], ["contacts", 1, "people"], ["photos", 1, "people"], ["clock", 1, "tools"], ["calendar", 0, "tools"], ["weather", 0, "tools"], ["notes", 0, "tools"], ["calculator", 0, "tools"], ["store", 1, "tools"], ["settings", 1, "tools"]].map(([id, k, category]) => ({ id, keep: !!k, preinstalled: !k, category })),
     categories: ["people", "city", "money", "work", "fun", "tools"], store: true, wallpapers: ["wine", "dawn", "forest", "violet", "sand", "graphite"],
     defaults: { size: Number(q.get("size")) || 100, side: q.get("side") || "right", volume: 60, brightness: 100 },
     finishes: [{ name: "wine", edge: "#54222d", light: "#d79aa4", dark: "#3b151e" }, { name: "steel", edge: "#86837c", light: "#f1efe9", dark: "#5d5a54" }, { name: "ink", edge: "#2b2f38", light: "#8f96a5", dark: "#14161b" }, { name: "tide", edge: "#24465f", light: "#93bdd6", dark: "#122635" }],
-    tones: { rings: [tone("drift", "bell", "E5:180 G#5:180 B5:360 -:600"), tone("harbor", "soft", "C4+G4:420 E4+B4:840"), tone("signal", "pluck", "A5:90 -:60 E6:180 -:700"), tone("lantern", "bell", "D5:240 A5:240 D6:480 -:800")], pings: [tone("drop", "bell", "B5:70 E6:200"), tone("tap", "pluck", "G5:60 -:40 G5:90"), tone("glass", "bell", "E6+G#6:260"), tone("low", "soft", "A3+E4:260")] },
-    weather: { types: { EXTRASUNNY: { sky: "sun", low: 24, high: 36 }, CLOUDS: { sky: "cloud", low: 20, high: 29 }, RAIN: { sky: "rain", low: 17, high: 24 }, THUNDER: { sky: "storm", low: 16, high: 23 }, FOGGY: { sky: "fog", low: 14, high: 21 }, XMAS: { sky: "snow", low: -5, high: 2 } } },
+    tones: { rings: [tone("drift", "bell", "E5:180 G#5:180 B5:360 -:600"), tone("harbor", "soft", "C4+G4:420 E4+B4:840"), tone("signal", "pluck", "A5:90 -:60 E6:180 -:700"), tone("lantern", "bell", "D5:240 A5:240 D6:480 -:800")], pings: [tone("drop", "bell", "B5:70 E6:200"), tone("tap", "pluck", "G5:60 -:40 G5:90"), tone("glass", "bell", "E6+G#6:260"), tone("low", "soft", "A3+E4:260")], line: [tone("wait", "soft", "A4+C#5:1000 -:3000"), tone("busy", "soft", "A4+C#5:300 -:300 A4+C#5:300 -:300 A4+C#5:300")] },
+    weather: { hours: 24, days: 7, every: 10, types: { EXTRASUNNY: { sky: "sun", low: 24, high: 36 }, CLOUDS: { sky: "cloud", low: 20, high: 29 }, RAIN: { sky: "rain", low: 17, high: 24 }, THUNDER: { sky: "storm", low: 16, high: 23 }, FOGGY: { sky: "fog", low: 14, high: 21 }, XMAS: { sky: "snow", low: -5, high: 2 } } },
     limits: { contacts: 200, contactName: 40, contactNote: 200, notes: 100, noteTitle: 80, noteBody: 2000, profileName: 30, profileAbout: 120, alarms: 20, timers: 5 },
     notices: { duration: 5000, keep: 30, peek: true, title: 60, text: 200 }, number: "08#-###-####", nameHours: 24, lockAfter: 60, model: "R18 Pro Max", key: "F1",
     pictures: { enable: true, ways: { link: true, paste: true, file: true }, hosts: ["imgur.com", "discordapp.com", "discordapp.net", "ibb.co", "unsplash.com"], side: 2048, size: 2048, quality: 92, smallSide: 512, smallSize: 96, most: 60, api: "", files: "mock://files" },
+    messages: { length: 500, page: 30, pins: 10, mute: [60, 480, 10080], unsend: 600, people: 30, groupName: 30, nick: 20, themes: [["sea", "#19b5b0", "#0a7f8c"], ["leaf", "#3fb56f", "#1c8450"], ["gold", "#d9992b", "#a86a0c"], ["sunset", "#f5814e", "#cf4a35"], ["rose", "#ea5f8f", "#bf2f66"], ["grape", "#9a74f2", "#6a3fd0"], ["night", "#66738c", "#3d485e"]].map(([name, ...colors]) => ({ name, colors })) },
+    plans: { most: 200, room: 50, title: 60, note: 2000, remind: [-1, 0, 5, 15, 30, 60, 1440], keep: 180 },
+    features: Object.fromEntries((q.get("off") || "").split(",").filter(Boolean).map((name) => [name, false])),
+    vibrate: { enable: !q.has("novibrate"), volume: 45, ring: "D3:700 -:300 D3:700 -:1100", ping: "D3:130 -:90 D3:190", shake: 2 },
+    around: { enable: true, calls: true, alarms: false, notices: false }, alarm: { ring: 60, snooze: 5, quick: [1, 3, 5, 10, 30] },
+    quiet: { minutes: 60, morning: 420, from: 1320, to: 420, again: 3 },
+    motion: { enable: true, length: Number(q.get("length")) || 100, curve: [0.22, 1, 0.36, 1], times: { open: 320, close: 250, app: 280, page: 250, sheet: 250, banner: 250, island: 260, lock: 260, icons: 260, fade: 200, normal: 250, quick: 150, wave: 2600 } },
+    calls: { enable: true, people: 6, hide: true, speaker: !q.has("nospeaker"), services: [{ name: "police", number: "191" }, { name: "ambulance", number: "1669" }, { name: "mechanic", number: "1137" }] },
   };
+  config.defaults.call = "harbor";
   const settings = {
-    theme: q.get("theme") || "dark", clock: "real", hour24: true, text: 1, lock: q.get("lock") || "wine", home: q.get("home") || "wine", ring: "drift", ping: "drop", finish: q.get("finish") || "wine", silent: false,
-    quiet: { on: false, from: 0, to: 0 }, peek: true, widgets: true, pages: [["weather", "notes", "calculator", "store"]], dock: ["contacts", "photos", "clock", "settings"], apps: q.has("addons") ? ["taxi", "races"] : [], gone: [], away: [], mute: [],
+    theme: q.get("theme") || "dark", clock: "real", hour24: true, text: 1, lock: q.get("lock") || "wine", home: q.get("home") || "wine", ring: "drift", ping: "drop", call: "harbor", hide: false, finish: q.get("finish") || "wine", silent: q.has("silent"), vibrate: "silent", around: true, still: q.has("still"),
+    quiet: { on: false, until: 0, from: 0, to: 0, days: 127, calls: 1, again: true, apps: [] }, peek: true, widgets: true, pages: [["clock", "calendar", "weather", "notes", "calculator", "store", "settings"]], dock: ["calls", "messages", "contacts", "photos"], apps: q.has("addons") ? ["taxi", "races"] : [], gone: [], away: [], mute: [],
   };
-  const me = { number: "0891127743", name: thai ? "เฟิร์น วรัญญา" : "Fern Waranya", about: "", picture: pictures[5]?.[1] };
+  const me = { uid: 1, number: "0891127743", name: thai ? "เฟิร์น วรัญญา" : "Fern Waranya", about: "", picture: pictures[5]?.[1] };
   const boot = () => ({ ...me, settings: structuredClone(settings), code: code ? code.length : undefined });
 
   const page = (name, data) => ({
@@ -86,8 +96,25 @@ export function start(setMock, push) {
     past: { title: thai ? "ประวัติ" : "Your rides", rows: [{ title: thai ? "สนามบิน" : "Airport", text: thai ? "เมื่อวาน" : "Yesterday", value: "$420", tone: 4 }] },
   })[name || "home"] || { rows: [], data };
 
+  // A week that is a little different every day. ?noreal is a server without the real weather
+  const real = !q.has("noreal");
+  const first = Math.floor(Date.now() / 3600000) * 3600;
+  const sky = [1, 1, 2, 3, 2, 4, 1, 1];
+  const hoursOf = Array.from({ length: 168 }, (_, i) => ({ d: Math.floor((i + new Date().getHours()) / 24), h: (i + new Date().getHours()) % 24 }));
+  const forecast = {
+    at: first, now: { weather: "EXTRASUNNY", degrees: 19, feels: 17, humidity: 61, wind: 12 }, first, names: ["EXTRASUNNY", "CLOUDS", "RAIN", "XMAS"],
+    sky: hoursOf.map(({ d, h }) => (d === 0 && h > 20 ? 2 : sky[d])),
+    degrees: hoursOf.map(({ d, h }) => Math.round(14 + [2, 4, 1, -2, 0, -13, 1, 3][d] + 6 * Math.sin(((h - 9) / 24) * 2 * Math.PI))),
+    rain: hoursOf.map(({ d, h }) => (sky[d] === 3 ? 55 + ((h * 7) % 40) : sky[d] === 2 ? (h * 3) % 30 : sky[d] === 4 ? 70 : 0)),
+  };
+  Object.assign(forecast.now, { degrees: forecast.degrees[0], feels: forecast.degrees[0] - 2 });
+  const { chat, call, plan, badges } = talk({ thai, pictures, push, empty: q.has("empty"), people: { me: me.name, picture: me.picture || false } });
   const answers = {
+    chat,
+    call,
+    plan,
     self: {
+      forecast: () => (real ? forecast : {}),
       settings: () => true,
       profile: () => Math.floor(Date.now() / 1000),
       contacts: () => contacts,
@@ -120,7 +147,10 @@ export function start(setMock, push) {
   setMock(async (name, body) => {
     if (name === "ready") return { locale: texts, config, device: null };
     if (name === "close") return push({ action: "close" }), {};
+    if (name === "loud") (window.phoneLoud ||= []).push(body);
     if (name === "canRing") return { yes: true };
+    if (name === "spot") return { x: 214.3, y: -809.2 };
+    if (name === "placeName") return { name: thai ? "ทะเลทรายแกรนด์เซโนรา" : "Grand Senora Desert" };
     if (name !== "ask") return {};
     await new Promise((done) => setTimeout(done, q.has("slow") ? 1500 : 120));
     const got = answers[body.event][body.what](...body.args);
@@ -130,8 +160,8 @@ export function start(setMock, push) {
   const minute = Number(q.get("minute") || 1121);
   setTimeout(() => {
     push({ action: "apps", apps: addons });
-    push({ action: "character", clock: q.has("empty") ? null : JSON.stringify({ alarms: [{ id: 1, at: 420, days: 62, on: true, city: false, label: "" }, { id: 2, at: 1200, days: 0, on: true, city: true, label: thai ? "ร้านเปิด" : "Shop opens" }, { id: 3, at: 570, days: 65, on: false, city: false, label: "" }], timers: [], watch: null }) });
-    push({ action: "city", minute, length: 2000, weather: q.get("weather") || "EXTRASUNNY", blackout: q.has("blackout") });
+    push({ action: "character", badges, clock: q.has("empty") ? null : JSON.stringify({ alarms: [{ id: 1, at: 420, days: 62, on: true, city: false, label: "" }, { id: 2, at: 1200, days: 0, on: true, city: true, label: thai ? "ร้านเปิด" : "Shop opens" }, { id: 3, at: 570, days: 65, on: false, city: false, label: "" }], timers: [], watch: null }) });
+    push({ action: "city", minute, length: 2000, weather: q.get("weather") || "EXTRASUNNY", blackout: q.has("blackout"), degrees: real ? forecast.degrees[0] : undefined });
     push({ action: "boot", data: boot() });
     if (!q.has("away")) push({ action: "open", model: "R18 Pro Max" });
     window.phoneTest = push;

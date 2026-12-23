@@ -1,6 +1,10 @@
 --@ The game has no temperature, so every weather has its own: the coldest at 5 in the morning and the warmest at 3 in the afternoon
 Config.Weather = {
     unit = "C",
+    --@ Hours and days of the forecast the app shows, and minutes until it asks for a new one
+    hours = 24,
+    days = 7,
+    every = 10,
     --@ sky is the picture of the app: sun, cloud, rain, storm, fog or snow
     types = {
         EXTRASUNNY = { sky = "sun", low = 24, high = 36 },

@@ -1,4 +1,4 @@
-local Hand, ClientApps, Settings = PhoneHand, PhoneClientApps, PhoneSettings
+local Hand, ClientApps, Settings, Around = PhoneHand, PhoneClientApps, PhoneSettings, PhoneAround
 local L = Config.Locale
 local notice = RavenNotice.new(L)
 local RESOURCE <const> = GetCurrentResourceName()
@@ -15,12 +15,17 @@ local pending, lastId = {}, 0
 --@ Alarms in city time need the clock while the phone is put away
 local clockWatch, clockRuns = false, false
 local waitingPage = nil
+--@ What waits on the icons, the calls of this player, and who in them turned the microphone off
+local badges, calls = {}, {}
+local talking, quieted = false, {}
 
 local function send(action, data)
     data = data or {}
     data.action = action
     SendNUIMessage(data)
 end
+
+Around.send = send
 
 local function reason(why)
     if type(why) == "number" then
@@ -64,11 +69,11 @@ end
 local lastMinute, lastSky = -1, nil
 local function city(force)
     local minute = GetClockHours() * 60 + GetClockMinutes()
-    local name, dark = Config.Hooks.Weather()
-    local sky = ("%s:%s"):format(name or "", dark)
+    local name, dark, degrees = Config.Hooks.Weather()
+    local sky = ("%s:%s:%s"):format(name or "", dark, degrees)
     if force or minute ~= lastMinute or sky ~= lastSky then
         lastMinute, lastSky = minute, sky
-        send("city", { minute = minute, length = Config.Hooks.MinuteLength(), weather = name, blackout = dark })
+        send("city", { minute = minute, length = Config.Hooks.MinuteLength(), weather = name, blackout = dark, degrees = degrees })
     end
 end
 
@@ -112,18 +117,26 @@ local function holdControls()
     end)
 end
 
---@ Falling, swimming or getting into a car takes the arm away. Looked at twice a second while the phone is open
+--@ Falling, swimming or getting into a car takes the arm away. Looked at twice a second while the phone is open or at the ear
 local close
+local minds = false
 local function mind()
+    if minds then
+        return
+    end
+    minds = true
     CreateThread(function()
-        while shown do
+        while shown or talking do
             local ped = PlayerPedId()
-            if IsEntityDead(ped) and not Config.WhileDead or not Config.WhileSwimming and IsPedSwimming(ped) then
-                return close()
+            if shown and (IsEntityDead(ped) and not Config.WhileDead or not Config.WhileSwimming and IsPedSwimming(ped)) then
+                close()
+            elseif not IsEntityDead(ped) then
+                Hand.raise(not shown)
             end
-            Hand.raise()
             Wait(500)
         end
+        minds = false
+        Hand.lower()
     end)
 end
 
@@ -146,6 +159,7 @@ local function show()
     city(true)
     runClock()
     holdControls()
+    Hand.raise()
     mind()
     RavenHooks.run("Opened")
 end
@@ -159,7 +173,11 @@ function close(quiet)
     shown, typing = false, false
     focus()
     send("close")
-    Hand.lower()
+    if talking then
+        Hand.raise(true)
+    else
+        Hand.lower()
+    end
     if not quiet then
         TriggerServerEvent("raven_phone:open", false, model, light)
     end
@@ -255,7 +273,7 @@ end
 
 RegisterNetEvent("raven_phone:answer", finish)
 
-local EVENTS <const> = { self = true, picture = true, app = true }
+local EVENTS <const> = { self = true, plan = true, picture = true, app = true, chat = true, call = Config.Calls.enable }
 
 --@ { event, what, args, count }. Empty places in args are false, a list with holes does not survive the way
 RegisterNUICallback("ask", function(data, cb)
@@ -276,6 +294,8 @@ RegisterNUICallback("ask", function(data, cb)
     for i = 1, tonumber(data.count) or 0 do
         if args[i] == false and data.event == "app" then
             args[i] = nil
+        elseif type(args[i]) == "number" then
+            args[i] = math.tointeger(args[i]) or args[i]
         end
     end
     TriggerServerEvent("raven_phone:" .. data.event, id, data.what, table.unpack(args, 1, tonumber(data.count) or #args))
@@ -299,7 +319,7 @@ end)
 
 RegisterNUICallback("light", function(data, cb)
     cb({})
-    light = data.on == true
+    light = data.on == true and Config.Features.light
     TriggerServerEvent("raven_phone:open", shown, model, light)
 end)
 
@@ -319,6 +339,48 @@ RegisterNUICallback("watch", function(data, cb)
     if clockWatch then
         city(true)
         runClock()
+    end
+end)
+
+--@ Where the player is, for a message
+RegisterNUICallback("spot", function(_, cb)
+    local at = GetEntityCoords(PlayerPedId())
+    cb({ x = at.x, y = at.y })
+end)
+
+RegisterNUICallback("placeName", function(data, cb)
+    local x, y = tonumber(data.x), tonumber(data.y)
+    cb({ name = x and y and Config.Hooks.PlaceName(x + 0.0, y + 0.0) or "" })
+end)
+
+RegisterNUICallback("waypoint", function(data, cb)
+    cb({})
+    local x, y = tonumber(data.x), tonumber(data.y)
+    if x and y then
+        SetNewWaypoint(x + 0.0, y + 0.0)
+    end
+end)
+
+--@ The page read something, so the icons are right after a new start of it too
+RegisterNUICallback("badge", function(data, cb)
+    cb({})
+    if type(data.id) == "string" then
+        badges[data.id] = tonumber(data.count) or 0
+    end
+end)
+
+--@ The phone rings or is quiet again. People nearby hear that
+RegisterNUICallback("loud", function(data, cb)
+    cb({})
+    local A = Config.Around
+    if data.off then
+        Around.stop(data.kind)
+    elseif not A.enable then
+        return
+    elseif data.kind == "ping" and A.notices then
+        Around.once(A.range, A.most, data.tone, data.volume)
+    elseif data.kind == "call" and A.calls or data.kind == "alarm" and A.alarms then
+        Around.start(data.kind, A.range, A.most, data.tone, data.volume)
     end
 end)
 
@@ -348,19 +410,33 @@ local function character()
         return
     end
     job = Config.FrameworkJob(job)
-    send("character", { clock = GetResourceKvpString("clock:" .. tostring(Config.FrameworkIdentifier())), job = job and { name = job.name, grade = job.grade } })
+    send("character", { clock = GetResourceKvpString("clock:" .. tostring(Config.FrameworkIdentifier())), job = job and { name = job.name, grade = job.grade }, badges = badges })
+    send("calls", { calls = calls, has = carries() })
+end
+
+--@ The key the player has for the phone now. Config.Open.key is only the first one
+local function key()
+    local name = Config.Open.command and GetControlInstructionalButton(0, joaat(Config.Open.command) | 0x80000000, true)
+    return type(name) == "string" and name:match("^t_(.+)$") or Config.Open.key
 end
 
 RegisterNUICallback("ready", function(_, cb)
     page = true
-    local P = Config.Pictures
+    local P, M = Config.Pictures, Config.Messages
+    local services = {}
+    for i, service in ipairs(Config.Services or {}) do
+        services[i] = { name = service.name, number = service.number }
+    end
     cb({
         locale = L,
         device = GetResourceKvpString("device"),
         config = {
             apps = Config.Apps, categories = Config.Categories, store = Config.Store.enable, defaults = Config.Defaults, wallpapers = Config.Wallpapers,
             finishes = Config.Finishes, tones = Config.Tones, weather = Config.Weather, limits = Config.Limits, notices = Config.Notices,
-            number = Config.Number.pattern, nameHours = Config.ProfileNameHours, lockAfter = Config.LockAfter, model = Config.Models[1].label, key = Config.Open.key,
+            number = Config.Number.pattern, nameHours = Config.ProfileNameHours, lockAfter = Config.LockAfter, model = Config.Models[1].label, key = key(),
+            messages = { length = M.length, page = M.page, unsend = M.unsend, people = M.people, groupName = M.groupName, nick = M.nick, themes = M.themes, pins = M.pins, mute = M.mute },
+            features = Config.Features, plans = Config.Plans, vibrate = Config.Vibrate, around = Config.Around, quiet = Config.Quiet, alarm = Config.Alarm, motion = Config.Motion,
+            calls = { enable = Config.Calls.enable, people = Config.Calls.people, hide = Config.Calls.hide, speaker = Config.Calls.speaker.enable, services = services },
             pictures = {
                 enable = P.enable, ways = P.ways, hosts = P.hosts, side = P.side, size = P.size, quality = P.quality, smallSide = P.smallSide, smallSize = P.smallSize,
                 most = P.most, api = address(), files = P.public or address() .. "/p",
@@ -371,8 +447,59 @@ RegisterNUICallback("ready", function(_, cb)
     character()
 end)
 
+--@ One loop as long as somebody is quiet: the voice resource sets the volume again when people come and go
+local function hearCalls(quiet)
+    local now = {}
+    for _, id in ipairs(quiet or {}) do
+        now[id] = true
+    end
+    for id in pairs(quieted) do
+        if not now[id] then
+            Config.VoiceQuiet(id, false, talking)
+        end
+    end
+    local runs = next(quieted) ~= nil
+    quieted = now
+    if next(now) and not runs then
+        CreateThread(function()
+            while next(quieted) do
+                for id in pairs(quieted) do
+                    Config.VoiceQuiet(id, true, true)
+                end
+                Wait(1000)
+            end
+        end)
+    end
+end
+
+--@ Every call of the player whenever something about one changed: { id, state, ms, people, muted, service, speaker }. 3 is talking
+local function onCalls(list, why, quiet)
+    calls = list or {}
+    local was = talking
+    local speaker = false
+    talking = false
+    for _, call in ipairs(calls) do
+        talking = talking or call[2] == 3
+        speaker = speaker or call[2] == 3 and call[7] == true
+    end
+    if speaker and not Around.has("speaker") then
+        Around.start("speaker", Config.Calls.speaker.range, Config.Calls.speaker.most)
+    elseif not speaker then
+        Around.stop("speaker")
+    end
+    hearCalls(quiet)
+    if talking and not was then
+        mind()
+    elseif was and not talking and not shown then
+        Hand.lower()
+    end
+    send("calls", { calls = calls, why = why and reason(why) or nil, has = carries() })
+end
+
+RegisterNetEvent("raven_phone:calls", onCalls)
+
 RegisterNetEvent(Config.EventRoute.playerLoaded, function(data)
-    booted = false
+    booted, badges = false, {}
     job = Config.FrameworkJob(data and data.job)
     character()
 end)
@@ -384,7 +511,8 @@ end)
 
 AddEventHandler(Config.EventRoute.playerLogout, function()
     close()
-    booted, clockWatch, light = false, false, false
+    booted, clockWatch, light, badges = false, false, false, {}
+    onCalls({})
     send("logout")
 end)
 
@@ -405,12 +533,28 @@ local function notify(value)
     return true
 end
 
-RegisterNetEvent("raven_phone:push", function(what, a, b)
+--@ Of messages, for a page that shows them right away
+local LIVE <const> = { message = true, read = true, typing = true, react = true, unsent = true, room = true, gone = true, plan = true }
+
+RegisterNetEvent("raven_phone:push", function(what, a, b, ...)
     if what == "notice" then
         notify(a)
     elseif what == "number" then
         send("number", { number = a })
+    elseif LIVE[what] then
+        local rest = { ... }
+        if what == "message" then
+            badges.messages = rest[2]
+        elseif what == "gone" then
+            badges.messages = b
+        end
+        send("live", { what = what, args = { a, b, ... }, has = what ~= "message" and what ~= "plan" or carries() })
+    elseif what == "waiting" then
+        badges.messages, badges.calls = a, b
+        send("badge", { id = "messages", count = a })
+        send("badge", { id = "calls", count = b })
     elseif what == "badge" then
+        badges[a] = b
         send("badge", { id = a, count = b })
     elseif what == "refresh" then
         send("refresh", { id = a, name = b })
@@ -485,8 +629,13 @@ end)
 
 AddEventHandler("onClientResourceStop", function(name)
     blocked[name] = nil
-    if name == RESOURCE and shown then
-        SetNuiFocus(false, false)
+    if name == RESOURCE then
+        if shown then
+            SetNuiFocus(false, false)
+        end
+        shown, talking = false, false
+        hearCalls()
+        Around.reset()
         Hand.lower()
     end
 end)

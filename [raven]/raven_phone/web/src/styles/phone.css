@@ -1,7 +1,18 @@
 :root {
+  --call-no: #ff4245;
+  --call-yes: #30d158;
   --ease: cubic-bezier(0.22, 1, 0.36, 1);
-  --dur: 250ms;
-  --dur-fast: 150ms;
+  --d-open: 320ms;
+  --d-close: 250ms;
+  --d-app: 280ms;
+  --d-island: 260ms;
+  --d-lock: 260ms;
+  --d-icons: 260ms;
+  --d-wave: 2600ms;
+  --d-normal: 250ms;
+  --d-quick: 150ms;
+  --dur: var(--d-normal);
+  --dur-fast: var(--d-quick);
   --head: "Bai Jamjuree", "Noto Sans Thai", sans-serif;
   --body: "Noto Sans Thai", "Bai Jamjuree", sans-serif;
 }
@@ -234,6 +245,14 @@ img {
   *::before,
   *::after {
     animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
     transition-duration: 1ms !important;
   }
+}
+.still *,
+.still *::before,
+.still *::after {
+  animation-duration: 1ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 1ms !important;
 }

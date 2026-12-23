@@ -1,14 +1,17 @@
 <script>
-  import { EASE } from "../lib/motion.js";
+  import { EASE, ms } from "../lib/motion.js";
   import { appById, phone } from "../lib/phone.svelte.js";
   import Frame from "../apps/Frame.svelte";
   import Rows from "../apps/Rows.svelte";
 
   let { id, active } = $props();
   const OWN = {
+    calls: () => import("../apps/Calls.svelte"),
+    messages: () => import("../apps/Messages.svelte"),
     contacts: () => import("../apps/Contacts.svelte"),
     photos: () => import("../apps/Photos.svelte"),
     clock: () => import("../apps/Clock.svelte"),
+    calendar: () => import("../apps/Calendar.svelte"),
     weather: () => import("../apps/Weather.svelte"),
     notes: () => import("../apps/Notes.svelte"),
     calculator: () => import("../apps/Calculator.svelte"),
@@ -30,7 +33,7 @@
       : { transform: "translate(22px, 48px) scale(0.95)", clipPath: "inset(0 0 0 0 round 60px)", opacity: 0 };
     const full = { transform: "translate(0px, 0px) scale(1)", clipPath: "inset(0 0 0px 0 round 0px)", opacity: 1 };
     const mid = { opacity: 1, offset: active ? 0.3 : 0.45 };
-    node.animate(active ? [near, mid, full] : [full, mid, near], { duration: matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 280, easing: EASE });
+    node.animate(active ? [near, mid, full] : [full, mid, near], { duration: ms("app"), easing: EASE });
   });
 </script>
 

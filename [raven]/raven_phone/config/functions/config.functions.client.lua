@@ -20,11 +20,11 @@ Config.Hooks.Closed = function()
 end
 
 --@ The weather and the lights. raven_weather when it runs, what the game shows otherwise
----@return string|nil name, boolean blackout
+---@return string|nil name, boolean blackout, integer|nil degrees nil takes the ones of config.weather.lua
 Config.Hooks.Weather = function()
     local state = GlobalState.raven_weather
     if type(state) == "table" and state.weather then
-        return state.weather, state.blackout == true
+        return state.weather, state.blackout == true, tonumber(GlobalState.raven_degrees)
     end
     local hash = GetPrevWeatherTypeHashName()
     for name in pairs(Config.Weather.types) do
@@ -33,6 +33,17 @@ Config.Hooks.Weather = function()
         end
     end
     return nil, false
+end
+
+--@ What a place on the map is called, for a place somebody sent
+---@return string
+Config.Hooks.PlaceName = function(x, y)
+    local street = GetStreetNameFromHashKey(GetStreetNameAtCoord(x, y, 30.0))
+    local zone = GetLabelText(GetNameOfZone(x, y, 30.0))
+    if zone == "NULL" then
+        return street
+    end
+    return street ~= "" and ("%s, %s"):format(street, zone) or zone
 end
 
 --@ How long one minute in the city is, in ms. The clock on the phone runs with it between two looks at the game

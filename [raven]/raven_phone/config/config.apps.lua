@@ -4,9 +4,12 @@
 --@ keep = false: waits in the app store. preinstalled = true puts it on a new phone, the player may remove it
 --@ jobs = { police = 0 }: only these jobs from that grade up
 Config.Apps = {
+    { id = "calls", keep = true, category = "people" },
+    { id = "messages", keep = true, category = "people" },
     { id = "contacts", keep = true, category = "people" },
     { id = "photos", keep = true, category = "people" },
     { id = "clock", keep = true, category = "tools" },
+    { id = "calendar", preinstalled = true, category = "tools" },
     { id = "weather", preinstalled = true, category = "tools" },
     { id = "notes", preinstalled = true, category = "tools" },
     { id = "calculator", preinstalled = true, category = "tools" },
@@ -15,7 +18,7 @@ Config.Apps = {
 }
 
 --@ The row at the bottom of a new phone, four at most
-Config.Dock = { "contacts", "photos", "clock", "settings" }
+Config.Dock = { "calls", "messages", "contacts", "photos" }
 
 --@ Shelves of the app store in this order. The names are in config.locale.lua as category_<name>, an app of another resource
 --@ with a category that is not here goes to the last one

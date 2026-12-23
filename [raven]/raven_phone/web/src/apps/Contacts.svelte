@@ -10,12 +10,13 @@
   import Search from "../components/Search.svelte";
   import Skeleton from "../components/Skeleton.svelte";
   import Profile from "./Profile.svelte";
-  import { ask } from "../lib/nui.js";
-  import { complain, number, phone, pictureUrl, request, say, t } from "../lib/phone.svelte.js";
+  import { dial } from "../lib/calls.svelte.js";
+  import { block } from "../lib/chats.svelte.js";
+  import { copyText } from "../lib/copy.js";
+  import { loadPeople, people } from "../lib/people.svelte.js";
+  import { number, openApp, phone, pictureUrl, request, say, t } from "../lib/phone.svelte.js";
   import { digits } from "../lib/rules.js";
 
-  let list = $state(null);
-  let owner = null;
   let find = $state("");
   let open = $state(null);
   let form = $state(null);
@@ -24,14 +25,8 @@
   let picking = $state(false);
   let busy = $state(false);
 
-  const read = ([num, name, note, picture, flags, shown, about, face]) => ({ number: num, name, note, picture: picture || null, star: (flags & 1) === 1, shown: shown || null, about: about || null, face: face || null });
-  async function load() {
-    owner = phone.me.number;
-    const { value, why } = await ask("self", "contacts");
-    if (why) return complain(why);
-    list = Array.isArray(value) ? value.map(read) : [];
-  }
-  onMount(load);
+  onMount(loadPeople);
+  const list = $derived(people.list);
 
   const sorted = $derived([...(list || [])].sort((a, b) => a.name.localeCompare(b.name, t("date_locale"))));
   const shown = $derived.by(() => {
@@ -62,9 +57,24 @@
     busy = false;
     if (!card) return false;
     const row = { number: num, name: value.name.trim(), note: value.note.trim(), picture: value.picture, star: value.star, shown: card[0] || null, about: card[1] || null, face: card[2] || null };
-    list = [...list.filter((c) => c.number !== num && c.number !== value.before), row];
+    people.list = [...list.filter((c) => c.number !== num && c.number !== value.before), row];
     open = num;
     return true;
+  }
+  $effect(() => {
+    if (phone.go?.id !== "contacts" || !list) return;
+    const { page, data } = $state.snapshot(phone.go);
+    phone.go = null;
+    form = null;
+    open = page === "one" && data?.number;
+    if (page === "add") {
+      if (list.some((c) => c.number === data.number)) open = data.number;
+      else form = { before: null, number: number(data.number), name: data.name || "", note: "", picture: null, star: false };
+    }
+  });
+  let blocking = $state(false);
+  async function shut() {
+    if (await block(null, open, true)) say(t("chat_blocked_now"));
   }
   async function submit() {
     if (await save(form)) form = null;
@@ -74,15 +84,10 @@
     if ((await request("self", "dropContact", num)) === null) return;
     open = null;
     form = null;
-    list = list.filter((c) => c.number !== num);
+    people.list = list.filter((c) => c.number !== num);
   }
-  async function copy(value) {
-    const box = document.createElement("textarea");
-    box.value = value;
-    document.body.append(box);
-    box.select();
-    document.execCommand("copy");
-    box.remove();
+  function copy(value) {
+    copyText(value);
     say(t("copied"));
   }
 </script>
@@ -129,9 +134,14 @@
       {#if one.shown && one.shown !== one.name}<small>{t("contact_shown", one.shown)}</small>{/if}
       {#if one.about}<blockquote>{one.about}</blockquote>{/if}
     </div>
+    <div class="do">
+      {#if phone.cfg.calls.enable}<button class="press" onclick={() => dial(one.number)}><i class="rnd blue"><Icon name="phone" size={25} solid /></i>{t("do_call")}</button>{/if}
+      <button class="press" onclick={() => openApp("messages", { page: "chat", data: { number: one.number, name: one.shown, picture: one.face } })}><i class="rnd blue"><Icon name="chat" size={25} /></i>{t("do_write")}</button>
+    </div>
     <div class="group">
       <Row icon="copy" label={t("contact_copy")} onclick={() => copy(number(one.number))} />
       <Row icon="star" label={t(one.star ? "contact_unstar" : "contact_star")} onclick={() => save({ ...one, before: one.number, star: !one.star })} />
+      <Row icon="block" label={t("chat_block")} onclick={() => (blocking = true)} />
     </div>
     {#if one.note}<div class="group note"><small>{t("field_note")}</small>{one.note}</div>{/if}
   </Page>
@@ -152,6 +162,7 @@
 
 {#if mine}<Profile onback={() => (mine = false)} />{/if}
 {#if picking}<PickPicture none={!!form.picture} onclose={() => (picking = false)} onpick={(name) => (form.picture = name)} />{/if}
+{#if blocking}<Confirm text={t("chat_block_text", one?.name)} yes={t("chat_block")} onyes={shut} onclose={() => (blocking = false)} />{/if}
 {#if asking}<Confirm text={t("contact_delete")} yes={t("delete")} onyes={drop} onclose={() => (asking = false)} />{/if}
 
 <style>
@@ -226,6 +237,25 @@
     justify-items: center;
     padding: 8px 20px 24px;
     text-align: center;
+  }
+  .do {
+    display: flex;
+    justify-content: center;
+    gap: 26px;
+    margin-bottom: 22px;
+  }
+  .do button {
+    display: grid;
+    justify-items: center;
+    gap: 7px;
+    min-width: 72px;
+    font-size: 14px;
+    font-weight: 500;
+  }
+  .do i {
+    width: 58px;
+    height: 58px;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 12px 20px -12px rgba(10, 144, 236, 0.75);
   }
   .who h2 {
     margin-top: 16px;

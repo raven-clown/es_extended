@@ -2,7 +2,9 @@
   import { drag } from "../lib/drag.js";
   import { drop, fade, lift } from "../lib/motion.js";
   import { goHome, isDark, phone, wallUrl } from "../lib/phone.svelte.js";
+  import { onScreen, onTop } from "../lib/calls.svelte.js";
   import Banner from "./Banner.svelte";
+  import Call from "./Call.svelte";
   import Code from "./Code.svelte";
   import Control from "./Control.svelte";
   import Home from "./Home.svelte";
@@ -12,7 +14,7 @@
   import Status from "./Status.svelte";
   import Window from "./Window.svelte";
 
-  const inApp = $derived(!phone.locked && phone.app && !phone.panel && !phone.ring);
+  const inApp = $derived(!phone.locked && phone.app && !phone.panel && !phone.ring && !onScreen());
   const ink = $derived(inApp && !isDark() && !["weather", "photos"].includes(phone.app) ? "#14171f" : "#fff");
 
   function bar(by, { moved }) {
@@ -37,13 +39,14 @@
 {#if phone.code}<div class="layer top" transition:fade={{}}><Code /></div>{/if}
 {#if phone.panel === "control"}<div class="layer top" transition:fade={{}}><Control /></div>{/if}
 {#if phone.panel === "notices"}<div class="layer top" transition:fade={{}}><Notices /></div>{/if}
+{#if onScreen()}<div class="layer call" transition:fade={{}}><Call /></div>{/if}
 {#if phone.ring}<div class="layer ring" transition:fade={{}}><Ring /></div>{/if}
 
 <Status {ink} />
-{#if phone.banner && !phone.ring}{#key phone.banner.id}<div class="banner" transition:drop={{}}><Banner notice={phone.banner} /></div>{/key}{/if}
-{#if phone.toast}{#key phone.toast.id}<div class="toast gd" class:bad={phone.toast.bad} transition:drop={{}} role="status">{phone.toast.text}</div>{/key}{/if}
+{#if phone.banner && !phone.ring && (phone.shown || !onScreen())}{#key phone.banner.id}<div class="banner" class:low={onTop()} transition:drop={{}}><Banner notice={phone.banner} /></div>{/key}{/if}
+{#if phone.toast}{#key phone.toast.id}<div class="toast gd" class:bad={phone.toast.bad} class:low={onTop()} transition:drop={{}} role="status">{phone.toast.text}</div>{/key}{/if}
 
-{#if !phone.locked && !phone.ring && !phone.code && (phone.app || phone.panel)}
+{#if !phone.locked && !phone.ring && !phone.code && !onScreen() && (phone.app || phone.panel)}
   <div class="grab" use:drag={{ end: bar }}><i style:background={phone.panel ? "#fff" : ink}></i></div>
 {/if}
 
@@ -54,7 +57,7 @@
     inset: 0;
   }
   .under {
-    transition: transform 280ms var(--ease);
+    transition: transform var(--d-app) var(--ease);
   }
   .under.back {
     transform: scale(0.95);
@@ -71,6 +74,9 @@
   }
   .layer.top {
     z-index: 30;
+  }
+  .layer.call {
+    z-index: 38;
   }
   .layer.ring {
     z-index: 40;
@@ -103,6 +109,13 @@
   }
   .toast.bad {
     box-shadow: inset 0 0 0 1.5px rgba(255, 93, 93, 0.65), 0 14px 30px -10px rgba(0, 0, 0, 0.6);
+  }
+  .banner,
+  .toast {
+    transition: top var(--dur) var(--ease);
+  }
+  .low {
+    top: 114px;
   }
   .grab {
     position: absolute;

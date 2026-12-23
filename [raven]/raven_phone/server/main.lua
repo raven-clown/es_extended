@@ -1,44 +1,9 @@
-local People, Pictures, ServerApps = PhonePeople, PhonePictures, PhoneServerApps
+local People, Pictures, ServerApps, Use = PhonePeople, PhonePictures, PhoneServerApps, PhoneUse
+local Chats, Calls, Outbox, Chat, Plans, Around = PhoneChats, PhoneCalls, PhoneOutbox, PhoneChat, PhonePlans, PhoneAround
 local Text, Number, Settings, Picture = PhoneText, PhoneNumber, PhoneSettings, PhonePicture
-local notice = RavenNotice.new(Config.Locale)
 local LIMITS <const> = Config.Limits
 
-local items = {}
-for i, model in ipairs(Config.Models) do
-    items[i] = model.item
-end
-
---@ The place of the phone in Config.Models the player carries, or nil
-local function carries(playerId, wanted)
-    if not Config.NeedItem then
-        return wanted and Config.Models[wanted] and wanted or 1
-    end
-    local counts = Config.FrameworkCounts(playerId, items)
-    if wanted and Config.Models[wanted] and (counts[items[wanted]] or 0) > 0 then
-        return wanted
-    end
-    for i = 1, #items do
-        if (counts[items[i]] or 0) > 0 then
-            return i
-        end
-    end
-end
-
---@ Why the player can not use a phone now, or nil
----@return string|nil why, integer|nil model
-local function barred(playerId, wanted)
-    local model = carries(playerId, wanted)
-    if not model then
-        return "no_phone"
-    end
-    if not Config.WhileDead and RavenHooks.blocks("IsDead", playerId) then
-        return "dead"
-    end
-    if RavenHooks.blocks("ItemGuarded", playerId) then
-        return "guarded"
-    end
-    return nil, model
-end
+local carries, barred, code = Use.carries, Use.barred, Use.code
 
 --@ What others see in the hand: the model, and 16 more with the light on. nil is nothing
 local function hold(person, model, light)
@@ -49,18 +14,27 @@ local function hold(person, model, light)
     end
 end
 
+--@ While somebody talks the phone stays at their ear
 local function put(person)
     if person.open or person.held then
         person.open = nil
-        hold(person, nil)
+        hold(person, Calls.talking(person) and (person.held or 1) % 16 or nil)
         RavenHooks.run("Closed", person.source)
     end
 end
 
---@ A reason of a hook can be a text of its own
-local function code(why)
-    return why and (notice.id(why) or why) or nil
+function Calls.talks(person, on)
+    if People.known(person.source) ~= person then
+        return
+    end
+    if on and not person.held then
+        hold(person, carries(person.source))
+    elseif not on and not person.open and person.held and person.held < 16 then
+        hold(person, nil)
+    end
 end
+
+Calls.changed = Around.changed
 
 --@ Everything for the first look. Later only what changes is sent
 local function boot(person)
@@ -70,8 +44,9 @@ local function boot(person)
     end
     local ok, saved = pcall(json.decode, row.settings or "")
     person.name, person.about, person.picture, person.named = row.name, row.about, row.picture, tonumber(row.named) or 0
-    person.codeSize = tonumber(row.code_size) or 0
+    person.codeSize = Config.Features.passcode and tonumber(row.code_size) or 0
     return {
+        uid = person.uid,
         number = person.number,
         name = row.name or Text.clean(Config.FrameworkName(person.source) or "", LIMITS.profileName) or "",
         about = row.about,
@@ -99,6 +74,7 @@ local function refused(playerId, wanted)
 end
 
 local function open(playerId, on, wanted, light, first)
+    light = light == true and Config.Features.light
     local person = People.known(playerId)
     if not person then
         return
@@ -200,6 +176,7 @@ function SELF.profile(person, name, about, picture)
     local named = changed and now or person.named
     Config.DatabaseProfile(person.uid, name, about ~= "" and about or nil, picture, named)
     person.name, person.about, person.picture, person.named = name, about, picture, named
+    Chats.changed(person)
     if before ~= name then
         Config.FrameworkLog("Profile changed", ("%s to %s"):format(before or "?", name), person.identifier, nil, { before = before, after = name })
     end
@@ -277,6 +254,16 @@ function SELF.dropNote(person, id)
     return true
 end
 
+--@ The same for everybody, so it is asked once a minute at most
+local sky, skyAt = nil, -math.huge
+function SELF.forecast()
+    local now = GetGameTimer()
+    if now - skyAt > 60000 then
+        sky, skyAt = Config.Hooks.Forecast(), now
+    end
+    return sky or {}
+end
+
 local function isCode(value)
     return type(value) == "string" and (#value == 4 or #value == 6) and value:find("^%d+$") ~= nil
 end
@@ -326,13 +313,20 @@ function SELF.wipe(person, value)
     if not right then
         return false, wait > 0 and "code_wait" or "code_wrong"
     end
+    Outbox.flush()
     local rows = Config.DatabaseWipe(person.uid)
-    if not rows then
+    if not rows or not Config.DatabaseWipeTalk(person.uid) then
         return false, "failed"
     end
+    Config.DatabaseWipePlans(person.uid)
+    Chats.wiped(person)
     Pictures.wiped(rows)
     person.codeSize = 0
     return boot(person)
+end
+
+if not Config.Features.passcode then
+    SELF.passcode = nil
 end
 
 local PICTURE <const> = {}
@@ -413,6 +407,42 @@ Config.FrameworkEvent("raven_phone:app", Config.Rates.app, { args = 6, string = 
     end,
 }))
 
+Config.FrameworkEvent("raven_phone:chat", Config.Rates.chat, { args = 8, string = 2400 }, Config.WhileDead, answering(Chats.ASK))
+Plans.ASK.save = inTurn(Plans.ASK.save)
+Config.FrameworkEvent("raven_phone:plan", Config.Rates.plan, { args = 10, string = 8200 }, Config.WhileDead, answering(Plans.ASK))
+if Config.Calls.enable then
+    Config.FrameworkEvent("raven_phone:call", Config.Rates.call, { args = 5, string = 32 }, Config.WhileDead, answering(Calls.ASK))
+end
+
+if Config.Around.enable or Config.Calls.speaker.enable then
+    Config.FrameworkEvent("raven_phone:around", Config.Rates.around, { args = 5, string = 400 }, true, Around.say)
+end
+
+--@ Messages and calls that waited while they were away
+function People.arrived(list)
+    local uids, byUid = {}, {}
+    for i, person in ipairs(list) do
+        uids[i], byUid[person.uid] = person.uid, person
+    end
+    Outbox.flush()
+    local ok, rows = pcall(Config.DatabaseWaiting, uids)
+    if not ok then
+        return Console.error("database", "unread messages could not be counted: %s", tostring(rows))
+    end
+    for _, person in pairs(byUid) do
+        person.unread, person.missed = 0, 0
+    end
+    for _, row in ipairs(rows or {}) do
+        local person = byUid[row.uid]
+        person.unread, person.missed = tonumber(row.unread) or 0, tonumber(row.missed) or 0
+        if person.unread > 0 or person.missed > 0 then
+            TriggerClientEvent("raven_phone:push", person.source, "waiting", person.unread, person.missed)
+        end
+    end
+end
+
+People.renumbered = Chats.changed
+
 for i, model in ipairs(Config.Models) do
     if Config.NeedItem then
         Config.FrameworkUsable(model.item, function(playerId)
@@ -427,7 +457,15 @@ end)
 
 local function gone(playerId)
     local person = People.remove(playerId)
-    if person and person.held then
+    Around.gone(playerId)
+    if not person then
+        return
+    end
+    if person.uid then
+        Calls.drop(person.uid)
+        Chats.left(person)
+    end
+    if person.held then
         Player(playerId).state:set("raven_phone", nil, true)
     end
 end
@@ -440,7 +478,11 @@ Config.DatabaseReady(function()
     if wrong then
         return Console.error("config", "%s, the phones stay off", wrong)
     end
-    local ok, err = pcall(Config.DatabaseCreate)
+    local ok, err = pcall(function()
+        Config.DatabaseCreate()
+        Config.DatabaseCreateTalk()
+        Config.DatabaseCreatePlans()
+    end)
     if not ok then
         return Console.error("database", "the tables of raven_phone could not be made: %s", tostring(err))
     end
@@ -449,16 +491,66 @@ Config.DatabaseReady(function()
     end
     People.start()
     Console.loaded(#Config.Apps, "apps")
+    if Config.Calls.enable and not Config.VoiceReady() then
+        Console.warning("calls", "the voice resource of config.voice.server.lua does not run, calls have no sound")
+    end
 end)
 
 AddEventHandler("onResourceStop", function(name)
     if name ~= GetCurrentResourceName() then
         return
     end
+    CreateThread(Outbox.flush)
     for _, playerId in ipairs(GetPlayers()) do
         local person = People.known(tonumber(playerId))
+        if person and person.channel then
+            pcall(Config.VoiceStop, person.source)
+        end
         if person and person.held then
             Player(person.source).state:set("raven_phone", nil, true)
+        end
+    end
+end)
+
+--@ Old messages, calls and appointments go at the time of Config.CleanAt, a few at a time so nobody notices
+local function clean()
+    local jobs = { { "messages", Config.Messages.keep }, { "reactions", Config.Messages.keep }, { "calls", Config.Calls.keep } }
+    for _, job in ipairs(jobs) do
+        while job[2] > 0 do
+            local ok, gone = pcall(Config.DatabaseClean, job[1], Chat.idOf(os.time() - job[2] * 86400), 1000)
+            if not ok then
+                return Console.error("database", "old %s could not be deleted: %s", job[1], tostring(gone))
+            end
+            if (tonumber(gone) or 0) < 1000 then
+                break
+            end
+            Wait(250)
+        end
+    end
+    while Config.Plans.keep > 0 do
+        local ok, gone = pcall(Config.DatabaseCleanPlans, os.time() - Config.Plans.keep * 86400, 1000)
+        if not ok then
+            return Console.error("database", "old appointments could not be deleted: %s", tostring(gone))
+        end
+        if (tonumber(gone) or 0) < 1000 then
+            break
+        end
+        Wait(250)
+    end
+end
+
+CreateThread(function()
+    local done = nil
+    while true do
+        Wait(60000)
+        Chats.tidy()
+        Calls.tidy()
+        local now = os.date("*t")
+        local at = ("%02d:%02d"):format(now.hour, now.min)
+        --@ The first time also catches a server that starts after it
+        if People.ready and done ~= now.yday and at >= Config.CleanAt then
+            done = now.yday
+            clean()
         end
     end
 end)
@@ -505,6 +597,60 @@ exports("notify", function(target, value)
         end
     end
     return any
+end)
+
+--@ The character behind a player id, a phone number or an identifier, also when they are not in the game
+---@return integer|nil uid
+local function uidOf(target)
+    if type(target) == "number" then
+        local person = People.get(target)
+        return person and person.uid
+    end
+    if type(target) ~= "string" or not People.ready then
+        return nil
+    end
+    local number = Number.clean(target)
+    local card = number and Config.DatabaseCards("number", { number })[1]
+    return card and card.uid or Config.DatabaseUid(target)
+end
+
+--@ A message of a script in the app for messages: value = { from, text }, { from, coords } or { from, picture }. They read it when they
+--@ come back if they are not here
+---@return boolean sent
+exports("message", function(target, value)
+    if type(value) ~= "table" then
+        return false
+    end
+    local from = Text.clean(tostring(value.from or ""), 30)
+    local kind, body = Chat.TEXT, Text.clean(tostring(value.text or ""), Config.Messages.length, true)
+    if value.coords then
+        kind = Chat.PLACE
+        body = Chat.read(kind, ("%.1f %.1f"):format(tonumber(value.coords.x) or 1e6, tonumber(value.coords.y) or 1e6), Config.Messages)
+    elseif value.picture then
+        local size = Picture.isName(value.picture) and Config.DatabasePictureSize(nil, value.picture)
+        kind, body = Chat.PICTURE, size and body and ("%s %d %d %s"):format(value.picture, size.width, size.height, body) or nil
+    end
+    local uid = from and from ~= "" and body and body ~= "" and uidOf(target)
+    return uid and Chats.write(uid, from, kind, body) or false
+end)
+
+--@ Lets one player call a number. options = { hidden }
+---@return integer|false id, string|nil why
+exports("call", function(playerId, number, options)
+    local person = Config.Calls.enable and People.get(tonumber(playerId))
+    if not person or barred(person.source) then
+        return false, "no_phone"
+    end
+    return Calls.ASK.dial(person, number, type(options) == "table" and options.hidden == true)
+end)
+
+exports("endCall", function(playerId)
+    local person = People.known(tonumber(playerId))
+    return person ~= nil and person.uid ~= nil and Calls.drop(person.uid, "call_ended")
+end)
+
+exports("isInCall", function(playerId)
+    return Calls.talking(People.known(tonumber(playerId)))
 end)
 
 --@ A number on the icon of an app, 0 takes it away

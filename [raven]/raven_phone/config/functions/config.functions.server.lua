@@ -33,6 +33,43 @@ Config.Hooks.WillNotify = function(playerId, notice)
     return true
 end
 
+--@ Before a message goes out. message = { chat, kind, text, group }. kind 1 is text, 2 a picture, 3 a place, 4 a contact.
+--@ The place for a list of words nobody may use
+Config.Hooks.WillSend = function(playerId, message)
+    return true
+end
+
+--@ message = { chat, id, kind, text }
+Config.Hooks.Sent = function(playerId, message)
+end
+
+--@ Somebody reported a message: { chat, message, text, number }. number is who wrote it
+Config.Hooks.Reported = function(playerId, report)
+end
+
+--@ Before a player calls a number, digits only
+Config.Hooks.WillCall = function(playerId, number)
+    return true
+end
+
+Config.Hooks.CallStarted = function(id, fromId, toId)
+end
+
+Config.Hooks.CallEnded = function(id, seconds)
+end
+
+--@ The weather of the next days for the weather app. raven_weather with its real weather, nil shows only the weather of now
+---@return table|nil forecast { now, first, names, sky, degrees, rain }, see raven_weather
+Config.Hooks.Forecast = function()
+    if GetResourceState("raven_weather") ~= "started" then
+        return nil
+    end
+    local ok, forecast = pcall(function()
+        return exports.raven_weather:getForecast()
+    end)
+    return ok and forecast or nil
+end
+
 --@ True when the player is dead
 Config.Hooks.IsDead = function(playerId)
     if Player(playerId).state.isDead == true then

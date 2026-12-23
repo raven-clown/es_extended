@@ -35,6 +35,22 @@ function Config.FrameworkJob(playerId)
     return job and job.name, job and job.grade or 0
 end
 
+--@ The players of some jobs: { police = 0 } is everybody of the police from grade 0 up
+---@param duty boolean|nil true: only who is on duty
+---@return integer[] playerIds
+function Config.FrameworkWorkers(jobs, duty)
+    local out = {}
+    for name, grade in pairs(jobs) do
+        for _, playerId in ipairs(ESX.GetExtendedPlayers("job", name, true) or {}) do
+            local job = exports.raven_core:getJob(playerId)
+            if job and (job.grade or 0) >= grade and (not duty or job.onDuty ~= false) then
+                out[#out + 1] = playerId
+            end
+        end
+    end
+    return out
+end
+
 --@ Calls run(playerId) when the player uses the item
 function Config.FrameworkUsable(name, run)
     ESX.RegisterUsableItem(name, run)

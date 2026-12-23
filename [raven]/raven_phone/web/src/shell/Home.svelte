@@ -3,8 +3,9 @@
   import Icon from "../components/Icon.svelte";
   import { drag } from "../lib/drag.js";
   import { fade } from "../lib/motion.js";
-  import { appById, arrange, change, hide, openApp, phone, place, realMinute, t } from "../lib/phone.svelte.js";
-  import { FIRST_PAGE, PER_PAGE, clockText, move, warmth } from "../lib/rules.js";
+  import { appById, arrange, can, change, hide, openApp, phone, place, realMinute, t } from "../lib/phone.svelte.js";
+  import { FIRST_PAGE, PER_PAGE, clockText, move } from "../lib/rules.js";
+  import { loadForecast, nowDegrees, nowType, today } from "../lib/wx.svelte.js";
   import Finder from "./Finder.svelte";
 
   const WIDE = 440;
@@ -17,6 +18,7 @@
   let press = null;
   let edge = null;
 
+  const wide = $derived(!!s?.widgets && can("widgets"));
   const spots = $derived(draft || place());
   const pages = $derived(phone.edit && spots.pages.length < 6 && spots.pages[spots.pages.length - 1].length ? [...spots.pages, []] : spots.pages);
   const cells = $derived(pages.flatMap((ids, at) => ids.map((id, i) => ({ id, page: at, i }))));
@@ -24,11 +26,17 @@
     if (page >= pages.length) page = pages.length - 1;
   });
 
-  const top = (at) => (at === 0 && s?.widgets ? 300 : 84);
+  const top = (at) => (at === 0 && wide ? 300 : 84);
   const cellX = (i) => 18 + (i % 4) * 101;
   const cellY = (at, i) => top(at) + Math.floor(i / 4) * 109;
-  const type = $derived(phone.cfg.weather.types[phone.city.weather]);
+  const type = $derived(nowType());
+  const range = $derived(today());
   const minute = $derived(phone.city.minute);
+  // The sky is the one outside, so its night is too
+  const dusk = $derived(realMinute() < 360 || realMinute() >= 1140);
+  $effect(() => {
+    if (phone.shown && phone.booted && wide && phone.city.degrees != null) loadForecast(3600000);
+  });
 
   function tap(id, e) {
     if (phone.edit) return;
@@ -42,7 +50,7 @@
   const target = (x, y) => {
     if (y > 800) return { page: "dock", i: Math.min(3, Math.max(0, Math.floor((x - 18) / 101))) };
     const i = Math.max(0, Math.floor((y - top(page)) / 109)) * 4 + Math.min(3, Math.max(0, Math.floor((x - 18) / 101)));
-    return { page, i: Math.min(i, (page === 0 && s.widgets ? FIRST_PAGE : PER_PAGE) - 1) };
+    return { page, i: Math.min(i, (page === 0 && wide ? FIRST_PAGE : PER_PAGE) - 1) };
   };
   const turn = (by) => {
     page = Math.min(pages.length - 1, Math.max(0, page + by));
@@ -107,18 +115,18 @@
 {#if phone.booted && s}
   <div class="home" class:edit={phone.edit} inert={!!phone.app || phone.locked}>
     <div class="track" class:pulling use:drag={swipe} onwheel={roll} style:transform="translateX({shift - page * WIDE}px)" style:width="{pages.length * WIDE}px" role="presentation">
-      {#if s.widgets}
+      {#if wide}
         <button class="wid time" onclick={() => !phone.edit && openApp("clock")} tabindex={page === 0 ? 0 : -1}>
           <small>{t("city")}</small>
           <strong>{minute == null ? "--:--" : clockText(minute, s.hour24)}</strong>
           <i class="track24"><i style:left="{((minute ?? 0) / 1440) * 100}%"></i></i>
           <span><b>{clockText(realMinute(), s.hour24)}</b> {t("here")}</span>
         </button>
-        <button class="wid sky {type?.sky || 'cloud'}" class:night={minute != null && (minute < 360 || minute >= 1140)} onclick={() => !phone.edit && openApp("weather")} tabindex={page === 0 ? 0 : -1}>
+        <button class="wid sky {type?.sky || 'cloud'}" class:night={dusk} onclick={() => !phone.edit && openApp("weather")} tabindex={page === 0 ? 0 : -1}>
           {#if type}
-            <small>{t(type.sky === "sun" && (minute < 360 || minute >= 1140) ? "sky_night" : `sky_${type.sky}`)}</small>
-            <strong>{Math.round(warmth(type.low, type.high, minute ?? 720))}°</strong>
-            <span>{t("weather_range", `${type.low}°`, `${type.high}°`)}</span>
+            <small>{t(type.sky === "sun" && dusk ? "sky_night" : `sky_${type.sky}`)}</small>
+            <strong>{nowDegrees()}°</strong>
+            <span>{range ? t("weather_range", `${range.low}°`, `${range.high}°`) : ""}</span>
           {:else}<span class="none">{t("weather_none")}</span>{/if}
         </button>
       {/if}
@@ -140,7 +148,7 @@
     <div class="mid">
       {#if phone.edit}
         <button class="gl pill press" onclick={() => (phone.edit = false)}>{t("home_done")}</button>
-        <button class="gl pill press" onclick={() => change({ widgets: !s.widgets })}>{t("set_widgets")}</button>
+        {#if can("widgets")}<button class="gl pill press" onclick={() => change({ widgets: !wide })}>{t("set_widgets")}</button>{/if}
       {:else if pages.length > 1}
         <button class="gl pill press dots" onclick={() => (phone.search = true)} aria-label={t("search")}><Icon name="search" size={15} width={2.6} />{#each pages as _, i (i)}<i class:on={i === page}></i>{/each}</button>
       {:else}
@@ -177,7 +185,7 @@
   .track {
     position: absolute;
     inset: 0;
-    transition: transform 280ms var(--ease);
+    transition: transform var(--d-app) var(--ease);
     touch-action: none;
   }
   .track.pulling {
@@ -188,7 +196,7 @@
     left: 0;
     top: 0;
     width: 101px;
-    transition: transform 260ms var(--ease), opacity var(--dur-fast) var(--ease);
+    transition: transform var(--d-icons) var(--ease), opacity var(--dur-fast) var(--ease);
   }
   .cell.gone {
     opacity: 0.25;

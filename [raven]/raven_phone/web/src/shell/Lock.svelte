@@ -2,7 +2,7 @@
   import Icon from "../components/Icon.svelte";
   import { drag } from "../lib/drag.js";
   import { fold } from "../lib/motion.js";
-  import { appById, openApp, phone, realMinute, setLight, t, unlock, wallUrl } from "../lib/phone.svelte.js";
+  import { appById, can, openApp, phone, realMinute, setLight, t, unlock, wallUrl } from "../lib/phone.svelte.js";
   import { clockText } from "../lib/rules.js";
   import Notice from "./Notice.svelte";
 
@@ -47,7 +47,7 @@
     {/each}
   </div>
   <div class="quick">
-    <button class="rnd gl press" class:lit={phone.light} onclick={() => setLight(!phone.light)} aria-label={t("torch")} aria-pressed={phone.light}><Icon name="torch" size={28} solid={phone.light} /></button>
+    {#if can("light")}<button class="rnd gl press" class:lit={phone.light} onclick={() => setLight(!phone.light)} aria-label={t("torch")} aria-pressed={phone.light}><Icon name="torch" size={28} solid={phone.light} /></button>{:else}<span></span>{/if}
     {#if appById("notes")}<button class="rnd gl press" onclick={() => unlock(() => openApp("notes", { page: "new" }))} aria-label={t("note_new")}><Icon name="edit" size={27} /></button>{/if}
   </div>
   <p class="hint2">{t("unlock_hint")}</p>
@@ -60,7 +60,7 @@
     inset: 0;
     color: #fff;
     overflow: hidden;
-    transition: transform 260ms var(--ease);
+    transition: transform var(--d-lock) var(--ease);
   }
   .lock.pulling {
     transition: none;

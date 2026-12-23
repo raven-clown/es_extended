@@ -20,6 +20,11 @@ export function clockText(minutes, hour24 = true) {
   return hour24 ? `${two(h)}:${two(m % 60)}` : `${h % 12 || 12}:${two(m % 60)}`;
 }
 
+export function clockOf(at, hour24 = true) {
+  const d = new Date(at);
+  return clockText(d.getHours() * 60 + d.getMinutes(), hour24);
+}
+
 export function spanText(ms, tenths = false) {
   const all = Math.max(0, ms);
   const s = Math.floor(all / 1000);
@@ -34,7 +39,31 @@ export function within(minute, from, to) {
   return from < to ? minute >= from && minute < to : minute >= from || minute < to;
 }
 
-export const isQuiet = (quiet, minute) => quiet.on || within(minute, quiet.from, quiet.to);
+// Turned on by hand, for ever or until a time
+export const quietByHand = (quiet, now) => quiet.on && (!quiet.until || now < quiet.until);
+
+// The plan belongs to the day it begins on, also after midnight
+export function quietByPlan(quiet, now) {
+  const d = new Date(now);
+  const minute = d.getHours() * 60 + d.getMinutes();
+  if (!within(minute, quiet.from, quiet.to)) return false;
+  const day = quiet.from > quiet.to && minute < quiet.to ? (d.getDay() + 6) % 7 : d.getDay();
+  return ((quiet.days ?? 127) & (1 << day)) > 0;
+}
+
+export const isQuiet = (quiet, now) => quietByHand(quiet, now) || quietByPlan(quiet, now);
+
+// Who still rings while it is quiet. contact is null for somebody who is not in the contacts, second is a second call right after the first
+export function ringsThrough(quiet, contact, second) {
+  if (quiet.calls === 3 || (quiet.calls === 2 && contact) || (quiet.calls === 1 && contact?.star)) return true;
+  return quiet.again && second;
+}
+
+// What a notification of an app may do: OFF is nothing at all, the others take one thing away
+export const OFF = 1;
+export const NO_SOUND = 2;
+export const NO_TEXT = 4;
+export const NO_BANNER = 8;
 
 // days is a bit for each weekday, Sunday first. 0 rings once
 export function nextRing(alarm, now) {
@@ -115,6 +144,33 @@ export function warmth(low, high, minute) {
   const from5 = (m - 300 + 1440) % 1440;
   const t = from5 <= 600 ? (1 - Math.cos((Math.PI * from5) / 600)) / 2 : (1 + Math.cos((Math.PI * (from5 - 600)) / 840)) / 2;
   return low + (high - low) * t;
+}
+
+// The forecast as one entry for each hour. sky turns the name of a weather into what the phone draws
+export function hoursAhead(forecast, sky) {
+  return forecast.degrees.map((degrees, i) => ({ at: (forecast.first + i * 3600) * 1000, degrees, rain: forecast.rain[i] ?? 0, sky: sky(forecast.names[forecast.sky[i] - 1]) }));
+}
+
+const WET = ["storm", "snow", "rain"];
+// The days of the one who looks at it. Three hours of rain make a rainy day, otherwise it is what most of the day looks like
+export function daysAhead(hours, now, most) {
+  const out = new Map();
+  const start = new Date(now).setHours(0, 0, 0, 0);
+  for (const h of hours) {
+    if (h.at < start) continue;
+    const at = new Date(h.at).setHours(0, 0, 0, 0);
+    if (!out.has(at)) out.set(at, { at, low: h.degrees, high: h.degrees, rain: 0, count: {}, hours: 0 });
+    const d = out.get(at);
+    d.low = Math.min(d.low, h.degrees);
+    d.high = Math.max(d.high, h.degrees);
+    d.rain = Math.max(d.rain, h.rain);
+    d.count[h.sky] = (d.count[h.sky] || 0) + 1;
+    d.hours += 1;
+  }
+  return [...out.values()].filter((d, i) => i === 0 || d.hours >= 12).slice(0, most).map(({ count, hours: _, ...d }) => {
+    const wet = WET.find((sky) => count[sky] >= 3);
+    return { ...d, sky: wet || Object.entries(count).sort((a, b) => b[1] - a[1])[0][0] };
+  });
 }
 
 const OPS = { "+": 1, "-": 1, "×": 2, "÷": 2 };

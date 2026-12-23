@@ -1,19 +1,33 @@
 <script>
   import Icon from "../components/Icon.svelte";
+  import SkyIcon from "../components/SkyIcon.svelte";
   import { phone, realMinute, t } from "../lib/phone.svelte.js";
-  import { clockText, warmth } from "../lib/rules.js";
+  import { clockOf, clockText, warmth } from "../lib/rules.js";
+  import { days, hours, loadForecast, nowDegrees, nowType, today, wx } from "../lib/wx.svelte.js";
 
   let { active } = $props();
-  const minute = $derived(phone.city.minute ?? 720);
-  const type = $derived(phone.cfg.weather.types[phone.city.weather]);
-  const night = $derived(minute < 330 || minute >= 1170);
+  const minute = $derived(realMinute());
+  const type = $derived(nowType());
+  const isNight = (at) => at < 330 || at >= 1170;
+  const night = $derived(isNight(minute));
   const low = $derived(!night && (minute < 450 || minute >= 1050));
   const sky = $derived(type?.sky || "cloud");
   const h24 = $derived(phone.settings.hour24);
-  const degrees = (at) => (type ? Math.round(warmth(type.low, type.high, at)) : 0);
-  const hours = $derived(Array.from({ length: 12 }, (_, i) => (Math.floor(minute / 60) + 1 + i * 2) * 60));
-  const line = $derived.by(() => Array.from({ length: 49 }, (_, i) => [i * 8, 92 - ((warmth(0, 1, i * 30)) * 74)]));
-  const path = $derived(`M${line.map(([x, y]) => `${x} ${y.toFixed(1)}`).join("L")}`);
+  const range = $derived(today());
+  $effect(() => {
+    if (active && phone.shown && phone.now) loadForecast();
+  });
+
+  const minuteOf = (at) => new Date(at).getHours() * 60;
+  const next = $derived(hours().filter((h) => h.at > phone.now - 3600000).slice(0, phone.cfg.weather.hours + 1));
+  const week = $derived(days());
+  const span = $derived({ low: Math.min(...week.map((d) => d.low)), high: Math.max(...week.map((d) => d.high)) });
+  const share = (degrees) => ((degrees - span.low) / Math.max(1, span.high - span.low)) * 100;
+  const dayName = (at, i) => (i === 0 ? t("today") : new Date(at).toLocaleDateString(t("date_locale"), { weekday: "long" }));
+
+  // Without a forecast only the weather of now is known, so the day is drawn as if it stayed like this
+  const line = Array.from({ length: 49 }, (_, i) => [i * 8, 92 - warmth(0, 1, i * 30) * 74]);
+  const path = `M${line.map(([x, y]) => `${x} ${y.toFixed(1)}`).join("L")}`;
   const spot = $derived({ x: (minute / 1440) * 384, y: 92 - warmth(0, 1, minute) * 74 });
   // The sun goes from the left to the right between half past five and half past seven, the moon the other half
   const way = $derived(night ? ((minute - 1170 + 1440) % 1440) / 600 : (minute - 330) / 840);
@@ -22,7 +36,7 @@
 
 <div class="wx {sky}" class:night class:low class:still={!active || !phone.shown}>
   {#if sky !== "storm" && sky !== "rain"}
-    <i class="orb" style:left="{40 + way * 300}px" style:top="{470 - Math.sin(way * Math.PI) * 78}px"></i>
+    <i class="orb" style:left="{wx.data ? (way < 0.5 ? 40 : 360) + way * 40 : 40 + way * 300}px" style:top="{(wx.data ? 214 : 470) - Math.sin(way * Math.PI) * 78}px"></i>
   {/if}
   {#if night && sky === "sun"}{#each drops as d, i (i)}<i class="star" style:left="{d.x}%" style:top="{d.d * 3.6}px" style:opacity={d.s - 0.3}></i>{/each}{/if}
   {#if sky !== "sun"}<i class="cloud a"></i><i class="cloud b"></i><i class="cloud c"></i>{/if}
@@ -30,40 +44,52 @@
   {#if sky === "snow"}{#each drops as d, i (i)}<i class="flake" style:left="{d.x}%" style:animation-delay="-{d.d * 90}ms" style:animation-duration="{d.s * 9000}ms"></i>{/each}{/if}
   {#if sky === "storm"}<i class="flash"></i>{/if}
 
-  <div class="main">
-    <h2>{t("city")}</h2>
-    {#if type}
-      <strong>{degrees(minute)}°</strong>
-      <p>{t(night && sky === "sun" ? "sky_night" : `sky_${sky}`)}</p>
-      <small>{t("weather_range", `${type.low}°`, `${type.high}°`)}</small>
-    {:else}<p>{t("weather_none")}</p>{/if}
-  </div>
-
-  {#if phone.city.blackout}<div class="gd card out"><Icon name="bolt" size={22} />{t("lights_out")}</div>{/if}
-  {#if type}
-    <div class="gd card day">
-      <h3>{t("weather_day")}</h3>
-      <svg viewBox="-8 0 400 128">
-        <defs><linearGradient id="warm" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffc46b" /><stop offset="1" stop-color="#6fb7ff" /></linearGradient></defs>
-        <path d="{path}L384 104L0 104Z" fill="url(#warm)" opacity=".2" /><path d={path} fill="none" stroke="url(#warm)" stroke-width="3.600" stroke-linecap="round" />
-        <path d="M{spot.x} {spot.y}V104" stroke="#fff" stroke-width="1.400" stroke-dasharray="3 4" opacity=".6" /><circle cx={spot.x} cy={spot.y} r="6.500" fill="#fff" stroke="#1a2333" stroke-width="3" />
-        {#each [0, 360, 720, 1080, 1440] as at (at)}<text x={(at / 1440) * 384} y="124" text-anchor={at === 0 ? "start" : at === 1440 ? "end" : "middle"}>{clockText(at, h24)}</text>{/each}
-      </svg>
+  <div class="flow">
+    <div class="main">
+      <h2>{t("city")}</h2>
+      {#if type}
+        <strong>{nowDegrees()}°</strong>
+        <p>{t(night && sky === "sun" ? "sky_night" : `sky_${sky}`)}</p>
+        {#if range}<small>{t("weather_range", `${range.low}°`, `${range.high}°`)}</small>{/if}
+      {:else}<p>{t("weather_none")}</p>{/if}
     </div>
-    <div class="gd card hours">{#each hours as at (at)}<span><small>{clockText(at, h24)}</small><b>{degrees(at)}°</b></span>{/each}</div>
-  {/if}
-  <div class="gd card times"><span><small>{t("city")}</small><b>{clockText(minute, h24)}</b></span><span><small>{t("here")}</small><b>{clockText(realMinute(), h24)}</b></span></div>
+
+    {#if phone.city.blackout}<div class="gd card out"><Icon name="bolt" size={22} />{t("lights_out")}</div>{/if}
+    {#if wx.data}
+      <div class="gd card strip"><div class="hours" onwheel={(e) => { if (!e.deltaX) { e.preventDefault(); e.currentTarget.scrollLeft += e.deltaY; } }}>
+        {#each next as h, i (h.at)}<span><small>{i ? clockOf(h.at, h24) : t("now")}</small><SkyIcon sky={h.sky} night={isNight(minuteOf(h.at))} size={32} /><em>{h.rain >= 10 ? `${h.rain}%` : ""}</em><b>{i ? h.degrees : nowDegrees()}°</b></span>{/each}
+      </div></div>
+      <div class="gd card week">
+        {#each week as d, i (d.at)}
+          <div><b>{dayName(d.at, i)}</b><SkyIcon sky={d.sky} size={30} /><em>{d.rain >= 10 ? `${d.rain}%` : ""}</em><small>{d.low}°</small><i class="scale"><i style:left="{share(d.low)}%" style:right="{100 - share(d.high)}%"></i></i><span>{d.high}°</span></div>
+        {/each}
+      </div>
+      {#if wx.data.now}
+        <div class="gd card facts">
+          {#if wx.data.now.feels != null}<span><small>{t("weather_feels")}</small><b>{wx.data.now.feels}°</b></span>{/if}
+          {#if wx.data.now.humidity != null}<span><small>{t("weather_humidity")}</small><b>{wx.data.now.humidity}%</b></span>{/if}
+          {#if wx.data.now.wind != null}<span><small>{t("weather_wind")}</small><b>{wx.data.now.wind}</b> {t("weather_speed")}</span>{/if}
+        </div>
+      {/if}
+      <p class="credit">{t("weather_credit")}</p>
+    {:else if type && phone.city.degrees == null}
+      <div class="gd card day">
+        <h3>{t("weather_day")}</h3>
+        <svg viewBox="-8 0 400 128">
+          <defs><linearGradient id="warm" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffc46b" /><stop offset="1" stop-color="#6fb7ff" /></linearGradient></defs>
+          <path d="{path}L384 104L0 104Z" fill="url(#warm)" opacity=".2" /><path d={path} fill="none" stroke="url(#warm)" stroke-width="3.6" stroke-linecap="round" />
+          <path d="M{spot.x} {spot.y}V104" stroke="#fff" stroke-width="1.4" stroke-dasharray="3 4" opacity=".6" /><circle cx={spot.x} cy={spot.y} r="6.5" fill="#fff" stroke="#1a2333" stroke-width="3" />
+          {#each [0, 360, 720, 1080, 1440] as at (at)}<text x={(at / 1440) * 384} y="124" text-anchor={at === 0 ? "start" : at === 1440 ? "end" : "middle"}>{clockText(at, h24)}</text>{/each}
+        </svg>
+      </div>
+    {/if}
+  </div>
 </div>
 
 <style>
   .wx {
     position: absolute;
     inset: 0;
-    display: flex;
-    flex-direction: column;
-    justify-content: flex-end;
-    gap: 12px;
-    padding: 0 16px 42px;
     overflow: hidden;
     color: #fff;
     background: linear-gradient(#1f6fc4, #5aa6e4 55%, #a9d2f0);
@@ -202,12 +228,24 @@
       opacity: 0.24;
     }
   }
+  .flow {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 0 16px 42px;
+    overflow: hidden auto;
+  }
+  .flow > * {
+    flex: none;
+  }
   .main {
     position: relative;
     display: grid;
     justify-items: center;
     margin: 0 0 auto;
-    padding-top: 84px;
+    padding: 84px 0 26px;
     text-shadow: 0 2px 18px rgba(10, 20, 40, 0.35);
   }
   h2 {
@@ -251,15 +289,22 @@
     font: 500 12.5px var(--body);
     fill: rgba(255, 255, 255, 0.75);
   }
+  .strip {
+    padding: 0;
+  }
   .hours {
     display: flex;
-    gap: 22px;
+    gap: 20px;
+    padding: 16px 20px;
     overflow: auto hidden;
+    -webkit-mask: linear-gradient(90deg, transparent, #000 20px, #000 calc(100% - 44px), transparent);
+    mask: linear-gradient(90deg, transparent, #000 20px, #000 calc(100% - 44px), transparent);
   }
   .hours span {
     flex: none;
     display: grid;
     justify-items: center;
+    min-width: 42px;
   }
   .card small {
     font-size: 13.5px;
@@ -268,12 +313,66 @@
   .card b {
     font: 600 20px var(--head);
   }
-  .times {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
+  .hours small {
+    margin-bottom: 6px;
   }
-  .times b {
+  em {
+    height: 19px;
+    font: 600 12.5px/19px var(--head);
+    color: #8fd2ff;
+  }
+  .week {
+    padding: 6px 18px;
+  }
+  .week > div {
+    display: grid;
+    grid-template-columns: 104px 30px 42px 34px 1fr 38px;
+    align-items: center;
+    height: 47px;
+  }
+  .week > div + div {
+    border-top: 1px solid rgba(255, 255, 255, 0.12);
+  }
+  .week b {
+    font: 500 16px var(--body);
+  }
+  .week em {
+    padding-left: 6px;
+  }
+  .week small,
+  .week span {
+    text-align: right;
+    font: 600 16px var(--head);
+  }
+  .scale {
+    position: relative;
+    height: 5px;
+    margin-left: 11px;
+    border-radius: 3px;
+    background: rgba(255, 255, 255, 0.16);
+  }
+  .scale i {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    min-width: 5px;
+    border-radius: 3px;
+    background: linear-gradient(90deg, #7cc4ff, #ffc46b);
+  }
+  .facts {
+    display: flex;
+    justify-content: space-between;
+    font-size: 13.5px;
+  }
+  .facts small {
     display: block;
-    font-size: 27px;
+  }
+  .facts b {
+    font-size: 24px;
+  }
+  .credit {
+    text-align: center;
+    font-size: 12.5px;
+    color: rgba(255, 255, 255, 0.72);
   }
 </style>

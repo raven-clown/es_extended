@@ -1,5 +1,6 @@
 <script>
   import AppIcon from "../components/AppIcon.svelte";
+  import Avatar from "../components/Avatar.svelte";
   import { appById, openNotice, phone, t } from "../lib/phone.svelte.js";
 
   let { notice, glass = "gl", secret = false, onclick = () => openNotice(notice) } = $props();
@@ -10,7 +11,9 @@
 </script>
 
 <button class="nt {glass}" {onclick}>
-  <AppIcon {app} size={46} />
+  {#if notice.face && !closed}
+    <span class="face"><Avatar name={notice.face.name} picture={notice.face.picture} size={46} /><i><AppIcon {app} size={21} /></i></span>
+  {:else}<AppIcon {app} size={46} />{/if}
   <span class="x">
     <b><span class="cut">{closed ? app.label : notice.title || app.label}</span><small>{when}</small></b>
     <span class="text">{closed ? t("notice_hidden") : notice.text}</span>
@@ -30,6 +33,15 @@
   }
   .nt:hover {
     filter: brightness(1.1);
+  }
+  .face {
+    position: relative;
+    flex: none;
+  }
+  .face i {
+    position: absolute;
+    right: -4px;
+    bottom: -3px;
   }
   .x {
     flex: 1;

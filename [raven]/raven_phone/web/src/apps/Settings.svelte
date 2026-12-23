@@ -8,13 +8,19 @@
   import PickPicture from "../components/PickPicture.svelte";
   import Row from "../components/Row.svelte";
   import Segment from "../components/Segment.svelte";
+  import Skeleton from "../components/Skeleton.svelte";
   import Slider from "../components/Slider.svelte";
   import Profile from "./Profile.svelte";
   import { ask } from "../lib/nui.js";
-  import { change, changeDevice, complain, installedApps, number, phone, quiet, realMinute, say, t, unhide, wallUrl } from "../lib/phone.svelte.js";
+  import { calls } from "../lib/calls.svelte.js";
+  import { block, forgetChats } from "../lib/chats.svelte.js";
+  import { faceOf, forgetPeople, loadPeople, nameOf } from "../lib/people.svelte.js";
+  import { can, change, changeDevice, complain, installedApps, number, phone, quiet, realMinute, say, t, unhide, vibrates, wallUrl } from "../lib/phone.svelte.js";
   import { loadPhotos, photos } from "../lib/photos.svelte.js";
-  import { clockText } from "../lib/rules.js";
-  import { hush, play } from "../lib/sound.js";
+  import { fold } from "../lib/motion.js";
+  import { forgetPlans, longText, untilText } from "../lib/plans.svelte.js";
+  import { NO_BANNER, NO_SOUND, NO_TEXT, OFF, clockText, quietByHand } from "../lib/rules.js";
+  import { buzz, hush, play } from "../lib/sound.js";
 
   let open = $state(null);
   let picking = $state(null);
@@ -22,14 +28,29 @@
   let code = $state(null);
   const s = $derived(phone.settings);
   const d = $derived(phone.device);
-  const tones = phone.cfg.tones;
+  const { tones, vibrate, around, quiet: calmly } = phone.cfg;
+  const others = around.enable && (around.calls || around.alarms || around.notices);
+  const off = $derived(installedApps().filter((app) => s.away.includes(app.id)));
   const back = () => {
     hush();
     open = null;
+    one = null;
   };
   $effect(() => {
     if (open === "about") loadPhotos();
+    if (open === "talk") loadBlocked();
   });
+
+  let blocked = $state(null);
+  async function loadBlocked() {
+    loadPeople();
+    const { value, why } = await ask("chat", "blocked");
+    if (why) complain(why);
+    blocked = (Array.isArray(value) ? value : []).map(([uid, number, name, picture]) => ({ uid, number, name: name || null, picture: picture || null }));
+  }
+  async function free(one) {
+    if (await block(null, one.number, false)) blocked = blocked.filter((v) => v !== one);
+  }
 
   const hear = (list, key, name) => {
     change({ [key]: name });
@@ -40,11 +61,33 @@
     if (Number.isFinite(h) && Number.isFinite(m)) change({ quiet: { ...s.quiet, [key]: h * 60 + m } });
   };
   const planned = $derived(s.quiet.from !== s.quiet.to);
-  const muteNext = (id) => {
-    const next = { ...s.mute, [id]: ((s.mute[id] || 0) + 1) % 4 };
-    if (!next[id]) delete next[id];
-    change({ mute: next });
+  const calm = (values) => change({ quiet: { ...s.quiet, ...values } });
+  const byHand = $derived(quietByHand(s.quiet, phone.now));
+  const morning = () => {
+    const at = new Date();
+    const [h, m] = [Math.floor(calmly.morning / 60), calmly.morning % 60];
+    if (at.setHours(h, m, 0, 0) <= Date.now()) at.setDate(at.getDate() + 1);
+    return at.getTime();
   };
+  // Monday first, a bit for each day with Sunday as the first
+  const days = [1, 2, 3, 4, 5, 6, 0].map((d) => {
+    const at = new Date(2023, 0, 1 + d);
+    return { bit: 1 << d, short: at.toLocaleDateString(t("date_locale"), { weekday: "narrow" }), name: at.toLocaleDateString(t("date_locale"), { weekday: "long" }) };
+  });
+  const through = (id) => s.quiet.apps.includes(id);
+  const letThrough = (id) => calm({ apps: through(id) ? s.quiet.apps.filter((v) => v !== id) : [...s.quiet.apps, id] });
+
+  let one = $state(null);
+  const muteOf = (id) => s.mute[id] || 0;
+  const noticeText = (id) => {
+    const mute = muteOf(id);
+    return t(mute & OFF ? "off" : mute & NO_BANNER ? "notice_list" : mute & NO_SOUND ? "notice_silent" : mute & NO_TEXT ? "notice_hides" : "on");
+  };
+  function flip(bit) {
+    const next = { ...s.mute, [one.id]: muteOf(one.id) ^ bit };
+    if (!next[one.id]) delete next[one.id];
+    change({ mute: next });
+  }
 
   // The passcode: the old one when there is one, then the new one twice
   function startCode(goal) {
@@ -93,6 +136,11 @@
     phone.settings = { ...data.settings, mute: {} };
     Object.assign(phone.me, { name: data.name, about: "", picture: null, code: null });
     photos.list = null;
+    forgetPeople();
+    forgetChats();
+    forgetPlans();
+    calls.history = null;
+    phone.badges = {};
     phone.app = null;
     phone.opened = [];
     phone.notices = [];
@@ -110,12 +158,13 @@
   <div class="group">
     <Row icon="half" label={t("set_look")} value={t(`look_${s.theme}`)} go onclick={() => (open = "look")} />
     <Row icon="clock" label={t("set_clock")} value={t(s.clock === "game" ? "city" : "here")} go onclick={() => (open = "clock")} />
-    <Row icon="vol" label={t("set_sound")} value={s.silent ? t("silent") : `${d.volume}%`} go onclick={() => (open = "sound")} />
+    <Row icon="vol" label={t("set_sound")} value={s.silent ? t(vibrates() ? "vibrates" : "silent") : `${d.volume}%`} go onclick={() => (open = "sound")} />
     <Row icon="bell" label={t("set_notices")} go onclick={() => (open = "notices")} />
-    <Row icon="moon" label={t("quiet")} value={t(quiet() ? "on" : "off")} go onclick={() => (open = "quiet")} />
+    {#if can("quiet")}<Row icon="moon" label={t("quiet")} value={t(quiet() ? "on" : "off")} go onclick={() => (open = "quiet")} />{/if}
   </div>
   <div class="group">
-    <Row icon="lock" label={t("set_code")} value={t(phone.me.code ? "on" : "off")} go onclick={() => (open = "code")} />
+    <Row icon="chat" label={t("set_talk")} go onclick={() => (open = "talk")} />
+    {#if can("passcode")}<Row icon="lock" label={t("set_code")} value={t(phone.me.code ? "on" : "off")} go onclick={() => (open = "code")} />{/if}
     <Row icon="size" label={t("set_place")} value="{d.size}%" go onclick={() => (open = "place")} />
     <Row icon="info" label={t("set_about")} go onclick={() => (open = "about")} />
   </div>
@@ -131,10 +180,11 @@
     <div class="finish">{#each phone.cfg.finishes as f (f.name)}<button class="press" class:on={s.finish === f.name} onclick={() => change({ finish: f.name })} aria-pressed={s.finish === f.name}><i style:background="linear-gradient(135deg, {f.light}, {f.edge} 45%, {f.dark})"></i>{t(`finish_${f.name}`)}</button>{/each}</div>
     <p class="lead">{t("set_text")}</p>
     <div class="group pad"><small>A</small><Slider value={s.text} min={0} max={3} label={t("set_text")} onchange={(text) => change({ text })} /><big>A</big></div>
-    <p class="lead">{t("photo_home")}</p>
+    {#if phone.cfg.motion.enable}<div class="group" style="margin-top:20px"><Row icon="motion" label={t("set_still")} text={t("set_still_text")} on={!s.still} onclick={() => change({ still: !s.still })} /></div>{/if}
+    {#if can("widgets") || off.length}<p class="lead">{t("photo_home")}</p>{/if}
     <div class="group">
-      <Row label={t("set_widgets")} on={s.widgets} onclick={() => change({ widgets: !s.widgets })} />
-      {#each installedApps().filter((app) => s.away.includes(app.id)) as app (app.id)}<Row label={app.label} value={t("add")} onclick={() => unhide(app.id)}>{#snippet lead()}<AppIcon {app} size={38} />{/snippet}</Row>{/each}
+      {#if can("widgets")}<Row label={t("set_widgets")} on={s.widgets} onclick={() => change({ widgets: !s.widgets })} />{/if}
+      {#each off as app (app.id)}<Row label={app.label} value={t("add")} onclick={() => unhide(app.id)}>{#snippet lead()}<AppIcon {app} size={38} />{/snippet}</Row>{/each}
     </div>
   </Page>
 {/if}
@@ -167,11 +217,20 @@
 
 {#if open === "sound"}
   <Page title={t("set_sound")} onback={back}>
-    <div class="group"><Row icon="mute" label={t("silent")} on={s.silent} onclick={() => change({ silent: !s.silent })} /></div>
+    <div class="group"><Row icon="mute" label={t("silent")} text={t("silent_text")} on={s.silent} onclick={() => change({ silent: !s.silent })} /></div>
+    {#if vibrate.enable}
+      <p class="lead">{t("vibrate")}</p>
+      <Segment value={s.vibrate} onchange={(how) => { change({ vibrate: how }); if (vibrates()) buzz(vibrate); }} options={["always", "silent", "never"].map((v) => ({ value: v, label: t(`vibrate_${v}`) }))} />
+    {/if}
+    {#if others}<div class="group" style="margin-top:20px"><Row icon="people" label={t("set_around")} text={t("set_around_text")} on={s.around} onclick={() => change({ around: !s.around })} /></div>{/if}
     <p class="lead">{t("volume")}</p>
     <div class="group pad"><Icon name="vol" size={22} /><Slider value={d.volume} label={t("volume")} onchange={(volume) => changeDevice({ volume })} onend={() => play(tones.pings, s.ping, d.volume)} /></div>
     <p class="lead">{t("set_ring")}</p>
     <div class="group">{#each tones.rings as tone (tone.name)}<Row label={t(`tone_${tone.name}`)} check={s.ring === tone.name} onclick={() => hear(tones.rings, "ring", tone.name)} />{/each}</div>
+    {#if phone.cfg.calls.enable}
+      <p class="lead">{t("set_call")}</p>
+      <div class="group">{#each tones.rings as tone (tone.name)}<Row label={t(`tone_${tone.name}`)} check={s.call === tone.name} onclick={() => hear(tones.rings, "call", tone.name)} />{/each}</div>
+    {/if}
     <p class="lead">{t("set_ping")}</p>
     <div class="group">{#each tones.pings as tone (tone.name)}<Row label={t(`tone_${tone.name}`)} check={s.ping === tone.name} onclick={() => hear(tones.pings, "ping", tone.name)} />{/each}</div>
   </Page>
@@ -180,23 +239,67 @@
 {#if open === "notices"}
   <Page title={t("set_notices")} onback={back}>
     <div class="group"><Row label={t("set_peek")} text={t("set_peek_text")} on={s.peek} onclick={() => change({ peek: !s.peek })} /></div>
-    <div class="group" style="margin-top:18px">
-      {#each installedApps() as app (app.id)}<Row label={app.label} value={t(`mute_${s.mute[app.id] || 0}`)} onclick={() => muteNext(app.id)}>{#snippet lead()}<AppIcon {app} size={38} />{/snippet}</Row>{/each}
+    <p class="lead">{t("set_apps")}</p>
+    <div class="group">
+      {#each installedApps() as app (app.id)}<Row label={app.label} value={noticeText(app.id)} go onclick={() => (one = app)}>{#snippet lead()}<AppIcon {app} size={38} />{/snippet}</Row>{/each}
     </div>
+  </Page>
+{/if}
+{#if one}
+  {@const mute = muteOf(one.id)}
+  <Page title={one.label} onback={() => (one = null)}>
+    <div class="group"><Row icon="bell" label={t("notice_allow")} on={!(mute & OFF)} onclick={() => flip(OFF)} /></div>
+    {#if !(mute & OFF)}
+      <div class="group" transition:fold={{}}>
+        <Row icon="vol" label={t("notice_sound")} on={!(mute & NO_SOUND)} onclick={() => flip(NO_SOUND)} />
+        <Row icon="size" label={t("notice_banner")} text={t("notice_banner_text")} on={!(mute & NO_BANNER)} onclick={() => flip(NO_BANNER)} />
+        <Row icon="lock" label={t("notice_text")} text={t("notice_text_text")} on={!(mute & NO_TEXT)} onclick={() => flip(NO_TEXT)} />
+        {#if can("quiet")}<Row icon="moon" label={t("notice_quiet")} on={through(one.id)} onclick={() => letThrough(one.id)} />{/if}
+      </div>
+    {:else}<p class="hint">{t("notice_off_text")}</p>{/if}
+  </Page>
+{/if}
+
+{#if open === "talk"}
+  <Page title={t("set_talk")} onback={back}>
+    {#if phone.cfg.calls.enable && phone.cfg.calls.hide}
+      <div class="group"><Row icon="eye" label={t("set_hide")} on={s.hide} onclick={() => change({ hide: !s.hide })} /></div>
+      <p class="hint">{t("set_hide_text")}</p>
+    {/if}
+    <p class="lead">{t("set_blocked")}</p>
+    {#if !blocked}<Skeleton rows={2} height={60} />
+    {:else if blocked.length}
+      <div class="group">{#each blocked as one (one.number)}<Row label={nameOf(one.number, one.name)} text={number(one.number)} value={t("chat_unblock")} onclick={() => free(one)}>{#snippet lead()}<Avatar name={nameOf(one.number, one.name)} picture={faceOf(one.number, one.picture)} size={40} />{/snippet}</Row>{/each}</div>
+    {:else}<p class="hint">{t("blocked_none")}</p>{/if}
   </Page>
 {/if}
 
 {#if open === "quiet"}
   <Page title={t("quiet")} onback={back}>
-    <div class="group"><Row icon="moon" label={t("quiet")} on={s.quiet.on} onclick={() => change({ quiet: { ...s.quiet, on: !s.quiet.on } })} /></div>
+    <div class="group"><Row icon="moon" label={t("quiet")} text={byHand && s.quiet.until ? t("quiet_until", untilText(s.quiet.until)) : !byHand && quiet() ? t("quiet_planned", clockText(s.quiet.to, s.hour24)) : ""} on={byHand} onclick={() => calm({ on: !byHand, until: 0 })} /></div>
     <p class="hint">{t("set_quiet_text")}</p>
+    <div class="group for">
+      <button class="press" onclick={() => calm({ on: true, until: Date.now() + calmly.minutes * 60000 })}>{longText(calmly.minutes)}</button>
+      <button class="press" onclick={() => calm({ on: true, until: morning() })}>{t("quiet_until", clockText(calmly.morning, s.hour24))}</button>
+      <button class="press" class:on={byHand && !s.quiet.until} onclick={() => calm({ on: true, until: 0 })}>{t("mute_ever")}</button>
+    </div>
     <div class="group" style="margin-top:20px">
-      <Row icon="clock" label={t("set_quiet_plan")} on={planned} onclick={() => change({ quiet: { ...s.quiet, from: planned ? 0 : 1320, to: planned ? 0 : 420 } })} />
+      <Row icon="clock" label={t("set_quiet_plan")} on={planned} onclick={() => calm({ from: planned ? 0 : calmly.from, to: planned ? 0 : calmly.to })} />
       {#if planned}
-        <label class="when">{t("set_from")}<input type="time" value={clockText(s.quiet.from)} onchange={(e) => time(e, "from")} /></label>
-        <label class="when">{t("set_to")}<input type="time" value={clockText(s.quiet.to)} onchange={(e) => time(e, "to")} /></label>
+        <div transition:fold={{}}>
+          <label class="when">{t("set_from")}<input type="time" value={clockText(s.quiet.from)} onchange={(e) => time(e, "from")} /></label>
+          <label class="when">{t("set_to")}<input type="time" value={clockText(s.quiet.to)} onchange={(e) => time(e, "to")} /></label>
+          <div class="days">{#each days as d (d.bit)}<button class="rnd press" class:blue={s.quiet.days & d.bit} aria-pressed={(s.quiet.days & d.bit) !== 0} aria-label={d.name} onclick={() => calm({ days: s.quiet.days ^ d.bit })}>{d.short}</button>{/each}</div>
+        </div>
       {/if}
     </div>
+    {#if phone.cfg.calls.enable}
+      <p class="lead">{t("quiet_calls")}</p>
+      <Segment value={s.quiet.calls} onchange={(calls) => calm({ calls })} options={[0, 1, 2, 3].map((v) => ({ value: v, label: t(`quiet_calls_${v}`) }))} />
+      <div class="group" style="margin-top:12px"><Row icon="again" label={t("quiet_again")} text={t("quiet_again_text", calmly.again)} on={s.quiet.again} onclick={() => calm({ again: !s.quiet.again })} /></div>
+    {/if}
+    <p class="lead">{t("quiet_apps")}</p>
+    <div class="group">{#each installedApps().filter((app) => !(muteOf(app.id) & OFF)) as app (app.id)}<Row label={app.label} on={through(app.id)} onclick={() => letThrough(app.id)}>{#snippet lead()}<AppIcon {app} size={38} />{/snippet}</Row>{/each}</div>
   </Page>
 {/if}
 
@@ -432,6 +535,41 @@
     display: block;
     font: 600 46px/1.2 var(--head);
     letter-spacing: -1px;
+  }
+  .for {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1.35fr;
+    margin-top: 14px;
+  }
+  .for button {
+    min-height: 54px;
+    padding: 6px;
+    text-align: center;
+    font-size: calc(15px * var(--t));
+    font-weight: 500;
+    line-height: 1.35;
+    color: var(--link);
+  }
+  .for button + button {
+    border-left: 1px solid var(--line);
+  }
+  .for .on {
+    color: var(--tx2);
+  }
+  .days {
+    display: flex;
+    justify-content: space-between;
+    padding: 12px 16px 14px;
+    border-top: 1px solid var(--line);
+  }
+  .days button {
+    width: 42px;
+    height: 42px;
+    font: 600 16px var(--head);
+  }
+  .days button:not(.blue) {
+    color: var(--tx2);
+    background: var(--card2);
   }
   .when {
     display: flex;

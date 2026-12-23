@@ -4,6 +4,7 @@ local Settings = load_module("raven_phone/shared/domain/settings.lua")
 local Picture = load_module("raven_phone/shared/domain/picture.lua")
 local Apps = load_module("raven_phone/shared/domain/apps.lua")
 local Secret = load_module("raven_phone/shared/domain/secret.lua")
+local Plan = load_module("raven_phone/shared/domain/plan.lua")
 
 for _, name in ipairs({ "general", "models", "apps", "pictures", "sounds" }) do
     vector3 = vector3 or function(x, y, z) return { x = x, y = y, z = z } end
@@ -45,8 +46,8 @@ end)
 
 test("a_new_phone_has_every_app_once", function()
     local s = Settings.fresh(Config)
-    eq(s.dock, { "contacts", "photos", "clock", "settings" })
-    eq(s.pages, { { "weather", "notes", "calculator", "store" } })
+    eq(s.dock, { "calls", "messages", "contacts", "photos" })
+    eq(s.pages, { { "clock", "calendar", "weather", "notes", "calculator", "store", "settings" } })
     eq(Settings.clean(nil, Config), s)
     eq(Settings.clean(s, Config), s)
 end)
@@ -54,15 +55,51 @@ end)
 test("settings_keep_only_what_is_known", function()
     local s = Settings.clean({
         theme = "pink", clock = "game", hour24 = "yes", text = 9, lock = "p:0123456789ab", home = "../../x", ring = "harbor", ping = "nothing", finish = "ink",
-        quiet = { on = 1, from = 1320, to = 9999 }, apps = { "bank", "bank", "BAD ID", "taxi" }, gone = { "notes" }, away = "x", mute = { chat = 2, x = 9, ["A B"] = 1 },
+        quiet = { on = 1, from = 1320, to = 9999 }, apps = { "bank", "bank", "BAD ID", "taxi" }, gone = { "notes" }, away = "x", mute = { chat = 2, x = 16, ["A B"] = 1 },
         pages = { { "clock", "clock", "notes" }, {}, { "clock" } }, dock = { "a", "b", "c", "d", "e" }, evil = true,
     }, Config)
     eq({ s.theme, s.clock, s.hour24, s.text, s.lock, s.home, s.ring, s.ping, s.finish }, { "dark", "game", true, 1, "p:0123456789ab", "wine", "harbor", "drop", "ink" })
-    eq(s.quiet, { on = false, from = 1320, to = 0 })
+    eq(s.quiet, { on = false, ["until"] = 0, from = 1320, to = 0, days = 127, calls = 1, again = true, apps = {} })
+    local quiet = Settings.clean({ quiet = { on = true, ["until"] = 1893456000000, days = 62, calls = 9, again = false, apps = { "taxi", "taxi", 4 } } }, Config).quiet
+    eq(quiet, { on = true, ["until"] = 1893456000000, from = 0, to = 0, days = 62, calls = 1, again = false, apps = { "taxi" } })
     eq({ s.apps, s.gone, s.away, s.mute }, { { "bank", "taxi" }, { "notes" }, {}, { chat = 2 } })
     eq(s.pages, { { "clock", "notes" } })
     eq(s.dock, { "a", "b", "c", "d" })
     eq(s.evil, nil)
+end)
+
+test("an_appointment_comes_again_at_the_same_time", function()
+    local function at(y, m, d, h) return os.time({ year = y, month = m, day = d, hour = h, min = 0, sec = 0 }) - os.time({ year = 2026, month = 1, day = 1, hour = 0, min = 0, sec = 0 }) + 1767225600 end
+    local first = at(2026, 1, 31, 20)
+    local plan = { at = first, again = Plan.MONTH, zone = 0, remind = 30 }
+    eq({ Plan.time(plan, 1), Plan.time(plan, 2), Plan.time(plan, 12) }, { at(2026, 2, 28, 20), at(2026, 3, 31, 20), at(2027, 1, 31, 20) })
+    --@ 20:00 UTC is the first of February already in Bangkok
+    plan.zone = 420
+    eq({ Plan.time(plan, 1), Plan.time(plan, 11) }, { at(2026, 2, 28, 20), at(2026, 12, 31, 20) })
+    eq(Plan.time({ at = at(2028, 2, 29, 9), again = Plan.YEAR, zone = 0 }, 1), at(2029, 2, 28, 9))
+    eq({ Plan.time({ at = first, again = Plan.WEEK }, 3), Plan.time({ at = first, again = Plan.ONCE }, 3) }, { first + 21 * 86400, first })
+    for again = 1, 4 do
+        plan.again = again
+        for _, days in ipairs({ 0, 1, 27, 30, 31, 59, 365, 366, 800, 1500 }) do
+            local from = first + days * 86400 + 1
+            local got, n = Plan.next(plan, from), 0
+            while Plan.time(plan, n) < from do
+                n = n + 1
+            end
+            eq(got, Plan.time(plan, n))
+        end
+    end
+end)
+
+test("a_reminder_is_due_before_and_never_twice", function()
+    local plan = { at = 100000, again = 0, zone = 0, remind = 10 }
+    eq({ Plan.due(plan, 0), Plan.due(plan, 99399), Plan.due(plan, 99400) }, { 99400, 99400, nil })
+    plan.again = Plan.DAY
+    eq(Plan.due(plan, 99400), 99400 + 86400)
+    plan.remind = -1
+    eq(Plan.due(plan, 0), nil)
+    plan.again, plan.remind = 0, 0
+    eq({ Plan.due(plan, 99999), Plan.due(plan, 100000) }, { 100000, nil })
 end)
 
 test("a_link_has_to_be_https_and_to_one_of_the_sites", function()
@@ -169,4 +206,25 @@ test("a_page_of_rows_holds_only_what_the_phone_draws", function()
     eq(page.rows[2], { title = "" })
     eq(#page.rows, 2)
     eq(Apps.page("text", 3), nil)
+end)
+
+local Chat = load_module("raven_phone/shared/domain/chat.lua")
+local Quota = load_module("raven_phone/shared/domain/quota.lua")
+
+test("message_numbers_only_go_up_and_carry_the_time", function()
+    local make = Chat.maker(Chat.START + 86400, 5000)
+    local a, b, c = make(6000), make(6000), make(5500)
+    eq(a < b and b < c, true)
+    eq(Chat.secondsOf(a), Chat.START + 86401)
+    eq(Chat.idOf(Chat.START + 86401) <= a, true)
+    eq(Chat.isId(Chat.idOf(Chat.START + 86400 * 36500)), true)
+    eq({ Chat.isId(0), Chat.isId(1.5), Chat.isId("5"), Chat.isId(1 << 53) }, { false, false, false, false })
+    eq(Chat.pair(17, 3), "3:17")
+end)
+
+test("a_quota_forgets_after_its_time", function()
+    local quota = Quota.new(2, 1000)
+    quota.add("a", 0)
+    quota.add("a", 500)
+    eq({ quota.full("a", 900), quota.full("b", 900), quota.full("a", 1000) }, { true, false, false })
 end)

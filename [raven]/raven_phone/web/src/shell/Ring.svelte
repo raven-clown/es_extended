@@ -21,7 +21,7 @@
     {#if now.city}<small>{t("alarm_city")}</small>{/if}
   </div>
   <div class="do">
-    {#if now.kind === "alarm"}<button class="btn gl press" onclick={() => stopRing(true)}>{t("alarm_snooze")}</button>{/if}
+    {#if now.kind === "alarm"}<button class="btn gl press" onclick={() => stopRing(true)}>{t("alarm_snooze", phone.cfg.alarm.snooze)}</button>{/if}
     <button class="btn main press" onclick={() => stopRing()}>{t("alarm_stop")}</button>
   </div>
 </div>
@@ -85,10 +85,10 @@
     margin: -310px;
     border-radius: 50%;
     box-shadow: inset 0 0 0 1.5px rgba(90, 190, 255, 0.5), inset 0 0 70px rgba(10, 175, 251, 0.25);
-    animation: wave 2600ms var(--ease) infinite;
+    animation: wave var(--d-wave) var(--ease) infinite;
   }
   .wave.two {
-    animation-delay: 1300ms;
+    animation-delay: calc(var(--d-wave) / 2);
   }
   .edge .wave {
     top: 130px;

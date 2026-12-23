@@ -50,5 +50,84 @@ CREATE TABLE IF NOT EXISTS `raven_phone_media` (
     KEY `owner` (`owner`, `id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
 
+CREATE TABLE IF NOT EXISTS `raven_phone_chats` (
+    `id` BIGINT UNSIGNED NOT NULL,
+    `kind` TINYINT UNSIGNED NOT NULL,
+    `pair` VARCHAR(60) NULL,
+    `name` VARCHAR(60) NULL,
+    `picture` CHAR(12) CHARACTER SET ascii NULL,
+    `theme` VARCHAR(20) CHARACTER SET ascii NULL,
+    `pins` VARCHAR(255) CHARACTER SET ascii NULL,
+    `last_id` BIGINT UNSIGNED NOT NULL DEFAULT 0,
+    PRIMARY KEY (`id`),
+    UNIQUE KEY `pair` (`pair`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
+
+CREATE TABLE IF NOT EXISTS `raven_phone_members` (
+    `chat` BIGINT UNSIGNED NOT NULL,
+    `uid` INT UNSIGNED NOT NULL,
+    `role` TINYINT UNSIGNED NOT NULL DEFAULT 0,
+    `flags` TINYINT UNSIGNED NOT NULL DEFAULT 0,
+    `unread` SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+    `read_id` BIGINT UNSIGNED NOT NULL DEFAULT 0,
+    `clear_id` BIGINT UNSIGNED NOT NULL DEFAULT 0,
+    `nick` VARCHAR(40) NULL,
+    `quiet` INT UNSIGNED NOT NULL DEFAULT 0,
+    PRIMARY KEY (`uid`, `chat`),
+    KEY `chat` (`chat`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
+
+CREATE TABLE IF NOT EXISTS `raven_phone_messages` (
+    `chat` BIGINT UNSIGNED NOT NULL,
+    `id` BIGINT UNSIGNED NOT NULL,
+    `sender` INT UNSIGNED NOT NULL,
+    `kind` TINYINT UNSIGNED NOT NULL,
+    `body` VARCHAR(560) NOT NULL DEFAULT '',
+    `ref` BIGINT UNSIGNED NULL,
+    PRIMARY KEY (`chat`, `id`),
+    KEY `id` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
+
+CREATE TABLE IF NOT EXISTS `raven_phone_reactions` (
+    `chat` BIGINT UNSIGNED NOT NULL,
+    `message` BIGINT UNSIGNED NOT NULL,
+    `uid` INT UNSIGNED NOT NULL,
+    `kind` TINYINT UNSIGNED NOT NULL,
+    PRIMARY KEY (`chat`, `message`, `uid`),
+    KEY `message` (`message`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
+
+CREATE TABLE IF NOT EXISTS `raven_phone_calls` (
+    `owner` INT UNSIGNED NOT NULL,
+    `id` BIGINT UNSIGNED NOT NULL,
+    `number` VARCHAR(15) NOT NULL DEFAULT '',
+    `state` TINYINT UNSIGNED NOT NULL,
+    `seconds` INT UNSIGNED NOT NULL DEFAULT 0,
+    PRIMARY KEY (`owner`, `id`),
+    KEY `id` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
+
+CREATE TABLE IF NOT EXISTS `raven_phone_blocks` (
+    `owner` INT UNSIGNED NOT NULL,
+    `uid` INT UNSIGNED NOT NULL,
+    PRIMARY KEY (`owner`, `uid`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
+
+CREATE TABLE IF NOT EXISTS `raven_phone_plans` (
+    `id` BIGINT UNSIGNED NOT NULL,
+    `owner` INT UNSIGNED NOT NULL,
+    `chat` BIGINT UNSIGNED NOT NULL DEFAULT 0,
+    `title` VARCHAR(120) NOT NULL,
+    `note` TEXT NOT NULL,
+    `at` INT UNSIGNED NOT NULL,
+    `remind` SMALLINT NOT NULL DEFAULT -1,
+    `again` TINYINT UNSIGNED NOT NULL DEFAULT 0,
+    `zone` SMALLINT NOT NULL DEFAULT 0,
+    `due` INT UNSIGNED NULL,
+    PRIMARY KEY (`id`),
+    KEY `chat` (`chat`, `owner`),
+    KEY `due` (`due`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
+
 INSERT IGNORE INTO `items` (`name`, `label`, `weight`) VALUES
     ('phone_pro_max', 'R18 Pro Max', 1);

@@ -9,25 +9,35 @@ exports.raven_phone:notify(playerId, { app = "contacts", title = "Garage", text 
 ## Features
 
 - Lock screen, home screen with pages and a dock, control centre, notifications, search, passcode, dark and light, four colours of the body, six wallpapers
+- Messages to one person or a group: text, pictures, places on the map and contact cards, with replies, reactions, forwarding, taking back, and who has read them. A chat can have its own colour, nicknames and pinned messages
+- Appointments for one player or a whole chat, with a note and a reminder. Everybody sees them in the time zone of their own computer
+- Do not disturb for an hour, until the morning or by a plan for each day of the week, with who may still call and which apps still notify
+- The weather outside with the next hours and seven days, when raven_weather follows a real place
+- Calls with a second call on hold, merging into one call, a hidden number, and numbers of services that ring at everybody on duty
+- Speaker in a call, so people next to the phone hear the others
+- People nearby hear a phone ring, quieter with every step away. A silent phone vibrates and is heard by nobody else
 - Two clocks on every screen: the time where the player lives and the time in the city
 - Pictures by link, with Ctrl and V, or from a file. The server loads a link once, checks it and keeps its own copy
 - The picture and the name of a profile are what everybody sees who has the number
 - Alarms in real time or in the time of the city, timers and a stopwatch. They ring while the phone is put away, and the top of the phone looks out at the edge of the screen
 - Apps of other resources: installed and removed by the player, limited to jobs, made of rows or with a web page of their own
 - The data belongs to the character. A new phone has the old number and everything on it
-- Everything is in `config`: items, numbers, limits, sites, sounds, texts
+- Everything is in `config`: items, numbers, limits, sites, sounds, movements, texts. What is turned off there is nowhere on the phone, and the server refuses it
 - Nothing runs on the server while nobody uses a phone, and nothing is drawn while it is put away
 
-Messages, calls, the camera, the world feed and the bank are not part of this version.
+The camera, the world feed and the bank are not part of this version.
 
 ## The apps
 
 | App | What it does |
 | --- | --- |
+| Phone | Calls that came and went, a keypad, and the services of the city |
+| Messages | Chats and groups with the picture and name everybody chose. Search, pin, mute for a while, block, report |
 | Contacts | Names, numbers, notes, pictures and favourites, and the own profile. Shows the name and picture the other person chose |
 | Photos | The pictures of the player. Add one, look at it, use it as wallpaper or profile picture |
 | Clock | Alarms, timers and a stopwatch with laps |
-| Weather | The sky over the city, how warm the day gets, and whether the power is out |
+| Calendar | A month, what is on each day, appointments that come again, reminders, notes from the notes app |
+| Weather | How warm it is, the next hours and days, and whether the power is out |
 | Notes | Saved while typing, can be pinned |
 | Calculator | Knows multiplication before addition, percent, and what was calculated before. Works with the keyboard |
 | App store | Apps of other resources and the ones that were removed |
@@ -39,7 +49,7 @@ Messages, calls, the camera, the world feed and the bank are not part of this ve
 - [raven_lib](../../[core]/raven_lib/README.md) 1.10.0 or newer
 - oxmysql
 
-[raven_weather](../raven_weather/README.md) and [raven_logs](../raven_logs/README.md) are used when they run.
+[raven_weather](../raven_weather/README.md) and [raven_logs](../raven_logs/README.md) are used when they run. They are not needed. Without raven_weather, or with its real weather switched off in its config, the weather app shows the weather of the game and no forecast. Another weather script goes into the hooks `Weather` and `Forecast`. Calls need pma-voice, without it a call connects but nobody hears anything.
 
 ## Install
 
@@ -70,6 +80,36 @@ ensure raven_phone
 The files are in the folder `pictures` of this resource. Keep that folder when you update. To keep them on another machine change the three functions in `config/functions/config.storage.server.lua` and set `public` in `config.pictures.lua`.
 
 Players reach the files through the port of the server. Behind a proxy set `url` in `config.pictures.lua`.
+
+## Messages and calls
+
+- A message is saved in a queue that is written once a second, however many people write at the same time
+- A player can write to a few new people an hour and not send the same text over and over. The numbers are in `config.messages.lua`
+- Messages and calls are deleted after some days, at the time of `Config.CleanAt`
+- Who blocks a number gets no calls and no messages from it. Hiding a number works for calls only
+- A report goes to the hook `Reported` and to the log, with the text and the number that wrote it
+
+A service is a number that rings at everybody with a job. Add one in `config.calls.lua` and its name as `service_<name>` in `config.locale.lua`.
+
+Voice is in `config/functions/config.voice.server.lua` and `config.voice.client.lua`. Change them for another voice resource. A player who puts themselves into the channel of a call they are not part of is taken out and written to the log, see `Config.VoiceWatch`.
+
+## Sounds around a phone
+
+| What | Where |
+| --- | --- |
+| People nearby hear a phone at all | `Config.Around.enable` |
+| What they hear: calls, alarms, messages | `Config.Around.calls`, `alarms`, `notices`. Only calls are on |
+| How far and how loud | `Config.Around.range`, `volume` |
+| Speaker in a call | `Config.Calls.speaker` |
+| Vibrating, and the trembling of the phone on the screen | `Config.Vibrate` |
+
+The ringtone gets quieter with the distance, is gone at the edge of the range, and stops when the call is answered, turned down or over. Players can turn it off for their own phone in Settings. The server checks who is near and what is ringing, a player can not make a noise without a call.
+
+## Appointments
+
+- One made in a chat is a message there, everybody in the chat is reminded. Who made it changes it, in a group the admins too
+- Reminders come for players who are in the game. Muted chats and do not disturb count for them as well
+- One that comes again keeps its hour in the time zone it was made in. The 31st is the last day of a shorter month
 
 ## Add an app
 
@@ -136,6 +176,9 @@ From a client script `addApp` is the same without `playerId` in the functions.
 | `getPlayer(number)` | Player id and identifier behind a number. The id is `false` when they are not in the game, `nil` alone when nobody has the number |
 | `setNumber(target, number)` | Gives a number. `false, "taken"` when somebody has it |
 | `formatNumber(number)` | The number as it is shown |
+| `message(target, { from, text })` | A message from a name like "City hall". `target` is a player id, a phone number or an identifier, they read it later when they are not here. `coords` or `picture` instead of `text` sends a place or a picture |
+| `call(playerId, number, { hidden })` | Lets a player call a number. Gives the id of the call, or `false` and why |
+| `endCall(playerId)`, `isInCall(playerId)` | |
 | `hasPhone(playerId)`, `isOpen(playerId)`, `close(playerId)` | |
 | `addApp(app)`, `removeApp(id)` | |
 | `refreshApp(playerId, id, page)` | Loads a page again when the player looks at it |
@@ -164,14 +207,19 @@ From a client script `addApp` is the same without `playerId` in the functions.
 | File | What is in it |
 | --- | --- |
 | `config/config.general.lua` | Key, when it can be used, number, defaults of a new phone, limits, passcode, notifications, logs |
+| `config/config.features.lua` | What a phone can do, one switch each |
+| `config/config.motion.lua` | How long everything on the screen moves, and whether it does |
 | `config/config.models.lua` | Items, props, colours, animations, light |
 | `config/config.apps.lua` | Apps, dock, shelves, limits of the store |
+| `config/config.messages.lua` | Lengths, groups, colours of chats, limits, how long messages are kept |
+| `config/config.calls.lua` | Ringing, people in a call, speaker, services, how long calls are kept |
+| `config/config.plans.lua` | How many appointments, reminders to choose from, how long old ones are kept |
 | `config/config.pictures.lua` | Ways to add a picture, sites, sizes, limits |
-| `config/config.sounds.lua` | Ring tones and notification sounds, written as notes |
+| `config/config.sounds.lua` | Ring tones and notification sounds, written as notes, vibrating, what people nearby hear, alarms, do not disturb |
 | `config/config.weather.lua` | What each weather looks like and how warm it is |
 | `config/config.locale.lua` | All texts |
-| `config/config.database.lua` | Tables and queries |
-| `config/functions` | Framework, hooks and where pictures are stored |
+| `config/config.database.lua`, `config/config.database.talk.lua`, `config/config.database.plans.lua` | Tables and queries |
+| `config/functions` | Framework, voice, hooks and where pictures are stored |
 
 The style of the page can be changed in `html/custom.css`, without building.
 
@@ -186,11 +234,11 @@ npm run dev
 npm run build
 ```
 
-`npm run dev` is a phone in the browser with made up data. `?theme=light`, `?weather=RAIN`, `?minute=720`, `?finish=steel`, `?addons`, `?code=1234` and `?empty` change what it shows.
+`npm run dev` is a phone in the browser with made up data. `?theme=light`, `?weather=RAIN`, `?minute=720`, `?finish=steel`, `?addons`, `?code=1234`, `?noreal` (no forecast), `?silent`, `?still`, `?off=quiet,groups` (features turned off) and `?empty` change what it shows.
 
 ## Tests
 
 ```
-node tools/unit/run.js "[raven]/raven_phone/tests/domain_test.lua" "[raven]/raven_phone/tests/server_test.lua"
+node tools/unit/run.js "[raven]/raven_phone/tests/domain_test.lua" "[raven]/raven_phone/tests/server_test.lua" "[raven]/raven_phone/tests/around_test.lua"
 node --test "[[]raven]/raven_phone/web/tests/*.test.mjs"
 ```

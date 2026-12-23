@@ -1,8 +1,14 @@
 <script>
-  import { onMount } from "svelte";
+  import { onMount, untrack } from "svelte";
   import { inGame, onGame, send, setMock } from "./lib/nui.js";
   import { cityMinute, load as loadClock } from "./lib/clock.svelte.js";
-  import { appById, changeDevice, goHome, isDark, lockPhone, notify, openApp, phone, putAway, say, t, unlock } from "./lib/phone.svelte.js";
+  import { applyMotion, can, goHome, isDark, lockPhone, notify, openApp, phone, putAway, t, unlock } from "./lib/phone.svelte.js";
+  import { calls, front, onCalls, RINGING, tone } from "./lib/calls.svelte.js";
+  import { forgetChats, onLive, onPlanned } from "./lib/chats.svelte.js";
+  import { forgetPlans, onPlan, plansChanged } from "./lib/plans.svelte.js";
+  import { forgetPeople } from "./lib/people.svelte.js";
+  import { moves } from "./lib/motion.js";
+  import { hearNear, onShake } from "./lib/sound.js";
   import Screen from "./shell/Screen.svelte";
 
   let height = $state(window.innerHeight);
@@ -14,10 +20,11 @@
 
   function onOpen(light) {
     phone.now = Date.now();
-    phone.light = !!light;
+    phone.light = !!light && can("light");
     phone.shown = true;
     phone.peek = false;
     phone.banner = null;
+    calls.big = true;
     if (away && Date.now() - away < phone.cfg.lockAfter * 1000) return;
     goHome();
     lockPhone();
@@ -28,7 +35,7 @@
     phone.shown = false;
     phone.banner = null;
     phone.panel = null;
-    if (phone.ring) phone.peek = true;
+    if (phone.ring || front()?.state === RINGING) phone.peek = true;
     document.activeElement?.blur?.();
   }
 
@@ -38,13 +45,35 @@
     else run();
   }
 
+  function forget() {
+    phone.notices = [];
+    phone.badges = {};
+    calls.history = null;
+    forgetPeople();
+    forgetChats();
+    forgetPlans();
+  }
+  onPlanned(plansChanged);
+
+  let shaker = $state();
+  onShake((long) => {
+    const far = phone.cfg.vibrate.shake;
+    if (far > 0 && moves()) shaker?.animate([0, -far, far, 0].map((x) => ({ transform: `translateX(${x}px)` })), { duration: 64, iterations: Math.max(1, Math.round(long / 64)) });
+  });
+  $effect(() => {
+    if (phone.cfg) applyMotion(phone.settings?.still);
+  });
+  $effect(() => {
+    if (phone.settings) [phone.settings.silent, phone.settings.vibrate, phone.settings.around].length && untrack(() => calls.now.length && tone());
+  });
+
   const on = {
     open: (m) => onOpen(m.light),
     close: onClose,
     boot({ data }) {
-      const { settings, now, number, name, about, picture, named, code } = data;
+      const { settings, uid, number, name, about, picture, named, code } = data;
       phone.settings = { ...settings, mute: Array.isArray(settings.mute) ? {} : settings.mute };
-      phone.me = { number, name, about: about || "", picture: picture || null, named: named || null, code: code || null };
+      phone.me = { uid, number, name, about: about || "", picture: picture || null, named: named || null, code: code || null };
       phone.booted = true;
       phone.opened = [];
       phone.app = null;
@@ -54,15 +83,14 @@
     character(m) {
       phone.booted = false;
       phone.job = m.job || null;
-      phone.notices = [];
-      phone.badges = {};
+      forget();
+      phone.badges = m.badges && !Array.isArray(m.badges) ? m.badges : {};
       loadClock(m.clock);
     },
     logout() {
       onClose();
       phone.booted = false;
-      phone.notices = [];
-      phone.badges = {};
+      forget();
       loadClock(null);
     },
     apps(m) {
@@ -73,15 +101,18 @@
       }
     },
     city(m) {
-      phone.city = { minute: m.minute, length: m.length, weather: m.weather || null, blackout: !!m.blackout };
+      phone.city = { minute: m.minute, length: m.length, weather: m.weather || null, blackout: !!m.blackout, degrees: m.degrees ?? null };
       cityMinute(m.minute);
     },
     job: (m) => (phone.job = m.job),
     number: (m) => (phone.me.number = m.number),
     badge: (m) => (phone.badges = { ...phone.badges, [m.id]: m.count }),
     notice: (m) => notify(m.notice),
+    calls: onCalls,
+    live: (m) => (m.what === "plan" ? onPlan(m.args, m.has) : onLive(m)),
     goto: goTo,
     refresh: (m) => (phone.refresh = { ...m, seq: Math.random() }),
+    near: (m) => hearNear(phone.cfg.tones, m),
     toApp: (m) => window.dispatchEvent(new CustomEvent("phone:to-app", { detail: m })),
   };
 
@@ -96,6 +127,7 @@
       const { locale, device, config } = await send("ready");
       phone.L = locale;
       phone.cfg = config;
+      applyMotion();
       const { size, side, volume, brightness } = config.defaults;
       phone.device = { size, side, volume, brightness };
       try {
@@ -118,7 +150,7 @@
     if (e.key === "Escape") {
       if (text) document.activeElement.blur();
       else putAway();
-    } else if (text && e.key === phone.cfg.key) putAway();
+    } else if (text && phone.cfg.key.length > 1 && e.key === phone.cfg.key) putAway();
   }
 </script>
 
@@ -126,6 +158,7 @@
 
 {#if phone.ready && finish}
   <div class="stand {phone.device.side}" class:off={!phone.shown} style:--k={scale}>
+    <div class="shaker" bind:this={shaker}>
     <div class="dev" class:away={!phone.shown && !phone.peek} style:transform="translateY({place}px)" style:--edge={finish.edge} style:--light={finish.light} style:--dark={finish.dark}>
       <i class="b b1"></i><i class="b b2"></i><i class="b b3"></i><i class="b b4"></i>
       <div class="bez">
@@ -136,6 +169,7 @@
           </div>
         {/if}
       </div>
+    </div>
     </div>
   </div>
 {/if}
@@ -164,6 +198,10 @@
     margin-left: -235px;
     transform-origin: bottom center;
   }
+  .shaker {
+    position: absolute;
+    inset: 0;
+  }
   .dev {
     position: absolute;
     inset: 0;
@@ -171,11 +209,11 @@
     border-radius: 80px;
     background: linear-gradient(90deg, var(--light) 0, var(--edge) 2.6%, var(--dark) 50%, var(--edge) 97.4%, var(--light) 100%);
     box-shadow: 0 60px 80px -34px rgba(0, 0, 0, 0.85), 0 20px 44px rgba(0, 0, 0, 0.4), inset 0 0 2px 1px rgba(255, 255, 255, 0.35);
-    transition: transform 320ms var(--ease), visibility 0s;
+    transition: transform var(--d-open) var(--ease), visibility 0s;
   }
   .dev.away {
     visibility: hidden;
-    transition: transform 250ms var(--ease), visibility 0s 250ms;
+    transition: transform var(--d-close) var(--ease), visibility 0s var(--d-close);
   }
   .b {
     position: absolute;

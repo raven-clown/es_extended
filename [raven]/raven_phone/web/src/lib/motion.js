@@ -14,18 +14,37 @@ function bezier(x1, y1, x2, y2) {
   };
 }
 
-export const EASE = "cubic-bezier(0.22, 1, 0.36, 1)";
-export const easing = bezier(0.22, 1, 0.36, 1);
-const still = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
-const ms = (n) => (still() ? 0 : n);
+// config.motion.lua fills these before anything is drawn
+export let EASE = "cubic-bezier(0.22, 1, 0.36, 1)";
+let ease = bezier(0.22, 1, 0.36, 1);
+let times = {};
+let share = 1;
+let still = false;
 
-export const page = () => ({ duration: ms(250), easing, css: (t, u) => `opacity:${Math.min(1, t * 1.6)};transform:translateX(${u * 30}px)` });
-export const sheet = () => ({ duration: ms(250), easing, css: (t, u) => `transform:translateY(${u * 104}%)` });
-export const fade = (_, { time = 200 } = {}) => ({ duration: ms(time), easing, css: (t) => `opacity:${t}` });
-export const pop = () => ({ duration: ms(250), easing, css: (t, u) => `opacity:${t};transform:scale(${1 - 0.04 * u})` });
-export const drop = () => ({ duration: ms(250), easing, css: (t, u) => `opacity:${Math.min(1, t * 1.5)};transform:translateY(${u * -28}px) scale(${1 - 0.03 * u})` });
+export const ms = (name) => (still || matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : Math.round((times[name] ?? 250) * share));
+export const moves = () => ms("normal") > 0;
+
+export function setMotion(cfg, off) {
+  times = cfg.times;
+  share = cfg.length / 100;
+  still = off || !cfg.enable;
+  EASE = `cubic-bezier(${cfg.curve.join(", ")})`;
+  ease = bezier(...cfg.curve);
+  const root = document.documentElement;
+  root.classList.toggle("still", still);
+  root.style.setProperty("--ease", EASE);
+  for (const name of Object.keys(times)) root.style.setProperty(`--d-${name}`, `${Math.round(times[name] * share)}ms`);
+}
+
+const move = (name, css) => ({ duration: ms(name), easing: ease, css });
+
+export const page = () => move("page", (t, u) => `opacity:${Math.min(1, t * 1.6)};transform:translateX(${u * 30}px)`);
+export const sheet = () => move("sheet", (t, u) => `transform:translateY(${u * 104}%)`);
+export const fade = () => move("fade", (t) => `opacity:${t}`);
+export const pop = () => move("normal", (t, u) => `opacity:${t};transform:scale(${1 - 0.04 * u})`);
+export const drop = () => move("banner", (t, u) => `opacity:${Math.min(1, t * 1.5)};transform:translateY(${u * -28}px) scale(${1 - 0.03 * u})`);
 export const fold = (node) => {
   const height = node.offsetHeight;
-  return { duration: ms(250), easing, css: (t) => `opacity:${t};height:${height * t}px;overflow:hidden` };
+  return move("normal", (t) => `opacity:${t};height:${height * t}px;overflow:hidden`);
 };
-export const lift = () => ({ duration: ms(260), easing, css: (t, u) => `transform:translateY(${u * -100}%)` });
+export const lift = () => move("lock", (t, u) => `transform:translateY(${u * -100}%)`);

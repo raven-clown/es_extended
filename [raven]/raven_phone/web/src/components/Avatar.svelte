@@ -1,6 +1,7 @@
 <script>
+  import Icon from "./Icon.svelte";
   import { pictureUrl } from "../lib/phone.svelte.js";
-  let { name = "", picture = null, size = 48 } = $props();
+  let { name = "", picture = null, size = 48, icon = "user" } = $props();
   let broken = $state(null);
   const letter = $derived([...name.trim()].find((c) => /[\p{L}\p{N}]/u.test(c)) || "");
   const hue = $derived([...name].reduce((sum, c) => (sum * 31 + c.codePointAt(0)) % 360, 210));
@@ -10,7 +11,7 @@
   {#if picture && broken !== picture}
     <img src={pictureUrl(picture, size < 200)} alt="" loading="lazy" onerror={() => (broken = picture)} />
   {:else}
-    {letter.toUpperCase()}
+    {#if letter}{letter.toUpperCase()}{:else}<Icon name={icon} size={size * 0.5} width={1.6} />{/if}
   {/if}
 </div>
 

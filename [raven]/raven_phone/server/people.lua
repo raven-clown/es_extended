@@ -6,18 +6,22 @@ local People, Number = PhonePeople, PhoneNumber
 
 --@ { [player id] = { source, identifier, uid, number, open, items } }
 local here = {}
-local byNumber = {}
+local byNumber, byUid = {}, {}
 local waiting = {}
 local running = false
 
 People.ready = false
+
+--@ Set by server/main.lua: characters who came and have a phone since before
+function People.arrived()
+end
 
 local function keep(person, uid, number)
     if here[person.source] ~= person then
         return
     end
     person.uid, person.number = uid, number
-    byNumber[number] = person
+    byNumber[number], byUid[uid] = person, person
 end
 
 --@ The rows of everybody who came in the last half second, in one query
@@ -34,8 +38,14 @@ local function look()
             for _, row in ipairs(rows or {}) do
                 keep(batch[row.identifier], row.uid, row.number)
             end
+            local known = {}
             for _, person in pairs(batch) do
-                person.read = true
+                if person.uid and here[person.source] == person then
+                    known[#known + 1] = person
+                end
+            end
+            if #known > 0 then
+                People.arrived(known)
             end
         else
             Console.error("people", "%d phones could not be read: %s", #names, tostring(rows))
@@ -70,6 +80,9 @@ function People.remove(playerId)
     here[playerId] = nil
     if person.number and byNumber[person.number] == person then
         byNumber[person.number] = nil
+    end
+    if person.uid and byUid[person.uid] == person then
+        byUid[person.uid] = nil
     end
     return person
 end
@@ -111,6 +124,7 @@ function People.get(playerId)
             local number = draw()
             local uid = number and Config.DatabaseAddPerson(person.identifier, number)
             if uid then
+                person.unread, person.missed = 0, 0
                 return keep(person, uid, number)
             end
         end
@@ -126,6 +140,10 @@ end
 --@ The same without asking the database, nil while it is not known
 function People.known(playerId)
     return here[playerId]
+end
+
+function People.ofUid(uid)
+    return byUid[uid]
 end
 
 function People.ofNumber(number)
@@ -155,10 +173,15 @@ function People.setNumber(target, value)
         end
         person.number = number
         byNumber[number] = person
+        People.renumbered(person)
         TriggerClientEvent("raven_phone:push", person.source, "number", number)
     end
     Config.FrameworkLog("Number changed", ("%s to %s"):format(before or "?", number), identifier, nil, { before = before, after = number })
     return true
+end
+
+--@ Set by server/main.lua
+function People.renumbered()
 end
 
 function People.start()

@@ -117,7 +117,7 @@
       <Wheel value={hm.s} count={60} label={t("seconds")} onchange={(v) => (hm.s = v)} />
     </div>
     <button class="btn main press wide" onclick={() => startTimer()} disabled={!length || clock.timers.length >= most.timers}>{t("timer_start")}</button>
-    <div class="fast">{#each [1, 3, 5, 10, 30] as m (m)}<button class="press" onclick={() => startTimer(m * 60000)} disabled={clock.timers.length >= most.timers}>{m} {t("minutes")}</button>{/each}</div>
+    <div class="fast">{#each phone.cfg.alarm.quick as m (m)}<button class="press" onclick={() => startTimer(m * 60000)} disabled={clock.timers.length >= most.timers}>{m} {t("minutes")}</button>{/each}</div>
     {#each clock.timers as v (v.id)}
       <div class="timer">
         <svg width="62" height="62" viewBox="0 0 62 62"><circle cx="31" cy="31" r="27" fill="none" stroke="var(--card2)" stroke-width="5" /><circle cx="31" cy="31" r="27" fill="none" stroke="#ffb03a" stroke-width="5" stroke-linecap="round" pathLength="100" stroke-dasharray="{(rest(v) / v.total) * 100} 100" transform="rotate(-90 31 31)" /></svg>

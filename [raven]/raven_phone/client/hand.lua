@@ -146,47 +146,50 @@ end
 
 local playing = nil
 
-local function play(set, name, flag, time)
-    RequestAnimDict(set.dict)
+local function play(dict, name, flag, time)
+    RequestAnimDict(dict)
     local stop = GetGameTimer() + 2000
-    while not HasAnimDictLoaded(set.dict) do
+    while not HasAnimDictLoaded(dict) do
         if GetGameTimer() > stop then
             return false
         end
         Wait(10)
     end
-    TaskPlayAnim(PlayerPedId(), set.dict, set[name], 4.0, 4.0, time or -1, flag, 0.0, false, false, false)
-    RemoveAnimDict(set.dict)
+    TaskPlayAnim(PlayerPedId(), dict, name, 4.0, 4.0, time or -1, flag, 0.0, false, false, false)
+    RemoveAnimDict(dict)
     return true
 end
 
---@ The arm comes up. Again while the phone is open when something else took the arm away
-function Hand.raise()
+--@ The arm comes up. Again while the phone is in use when something else took the arm away
+---@param ear boolean|nil At the ear and not in front of the eyes
+function Hand.raise(ear)
     if not Hold.enable then
         return
     end
     CreateThread(function()
         local ped = PlayerPedId()
         local set = IsPedInAnyVehicle(ped, false) and Hold.car or Hold.foot
-        if playing == set and IsEntityPlayingAnim(ped, set.dict, set.idle, 3) then
+        local name = ear and Hold.call or set.idle
+        if playing and playing.set == set and playing.name == name and IsEntityPlayingAnim(ped, set.dict, name, 3) then
             return
         end
-        playing = set
-        play(set, "idle", 49)
+        playing = { set = set, name = name }
+        play(set.dict, name, 49)
     end)
 end
 
 function Hand.lower()
-    local set = playing
+    local was = playing
     playing = nil
-    if not set then
+    if not was then
         return
     end
+    local set = was.set
     CreateThread(function()
         local ped = PlayerPedId()
-        StopAnimTask(ped, set.dict, set.idle, 3.0)
+        StopAnimTask(ped, set.dict, was.name, 3.0)
         if set == Hold.foot and not IsPedInAnyVehicle(ped, false) and not IsEntityDead(ped) then
-            play(set, "leave", 48, 700)
+            play(set.dict, set.leave, 48, 700)
         end
     end)
 end

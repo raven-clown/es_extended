@@ -23,14 +23,14 @@
   --blur-medium: 3px;
   --blur-large: 8px;
 
-  --modal-open-dur: 250ms;
-  --modal-close-dur: 150ms;
+  --modal-open-dur: var(--dur);
+  --modal-close-dur: var(--dur-fast);
   --modal-scale: 0.96;
   --modal-scale-close: 0.96;
-  --modal-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --modal-ease: var(--ease);
 
-  --tabs-dur: 250ms;
-  --tabs-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --tabs-dur: var(--dur);
+  --tabs-ease: var(--ease);
   --tabs-text-muted: var(--tx2);
   --tabs-text-active: var(--tx);
   --tabs-bar-bg: #171b26;

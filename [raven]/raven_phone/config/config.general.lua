@@ -32,7 +32,9 @@ Config.Defaults = {
     --@ Names of the pictures in html/img without wall- and the ending
     lock = "wine",
     home = "wine",
+    --@ Alarms and timers, calls, and notifications
     ring = "drift",
+    call = "harbor",
     ping = "drop",
     --@ Percent
     volume = 60,
@@ -41,6 +43,21 @@ Config.Defaults = {
     size = 100,
     side = "right",
     text = 1,
+    silent = false,
+    --@ "always", "silent" (only while the phone is silent) or "never"
+    vibrate = "silent",
+    --@ People nearby hear this phone
+    around = true,
+    --@ The edge of the phone comes up for something new, clock and weather are on the home screen
+    peek = true,
+    widgets = true,
+    --@ Calls go out without the number
+    hide = false,
+    --@ Without movements
+    still = false,
+    --@ Do not disturb: who still rings, 0 nobody, 1 favourites, 2 contacts, 3 everybody, and whether a second call does
+    quietCalls = 1,
+    quietAgain = true,
 }
 
 --@ Wallpapers that come with the phone, see html/img
@@ -87,6 +104,10 @@ Config.Rates = {
     self = { burst = 10, refill = 500 },
     picture = { burst = 5, refill = 1500 },
     app = { burst = 6, refill = 1000 },
+    chat = { burst = 8, refill = 700 },
+    call = { burst = 5, refill = 1500 },
+    plan = { burst = 5, refill = 1000 },
+    around = { burst = 12, refill = 300 },
 }
 
 --@ A category of raven_logs, or false for no logs. Config.Logs turns single ones off: ["New picture"] = false
@@ -96,4 +117,6 @@ Config.Logs = {
     ["Picture removed"] = true,
     ["Profile changed"] = true,
     ["Number changed"] = true,
+    ["Message reported"] = true,
+    ["Listened in"] = true,
 }

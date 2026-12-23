@@ -1,6 +1,7 @@
 import { send, ask } from "./nui.js";
-import { fill, isInstalled, isQuiet, jobOk, layout, showNumber, within } from "./rules.js";
-import { hush, play } from "./sound.js";
+import { fill, NO_BANNER, NO_SOUND, NO_TEXT, OFF, isInstalled, isQuiet, jobOk, layout, showNumber, within } from "./rules.js";
+import { ms, setMotion } from "./motion.js";
+import { buzz, hush, play } from "./sound.js";
 
 const KEEP_OPEN = 3;
 
@@ -22,7 +23,7 @@ export const phone = $state({
   sheet: null,
   L: {},
   cfg: null,
-  me: { number: "", name: "", about: "", picture: null, named: null, code: null },
+  me: { uid: null, number: "", name: "", about: "", picture: null, named: null, code: null },
   settings: null,
   addons: [],
   job: null,
@@ -31,13 +32,17 @@ export const phone = $state({
   banner: null,
   toast: null,
   ring: null,
+  // What a call plays: "in", "knock" or "line"
+  tone: null,
   light: false,
   now: Date.now(),
-  city: { minute: null, length: 2000, weather: null, blackout: false },
+  city: { minute: null, length: 2000, weather: null, blackout: false, degrees: null },
   device: { size: 100, side: "right", volume: 60, brightness: 100 },
   refresh: 0,
 });
 
+// What config.features.lua lets the phone do
+export const can = (name) => phone.cfg.features[name] !== false;
 export const t = (key, ...values) => fill(phone.L[key] ?? key, ...values);
 export const number = (digits) => showNumber(digits, phone.cfg?.number || "");
 export const pictureUrl = (name, small) => (name ? `${phone.cfg.pictures.files}/${name}${small ? "_s" : ""}.webp` : null);
@@ -45,12 +50,12 @@ export const wallUrl = (value, small) => (value?.startsWith("p:") ? pictureUrl(v
 
 const everyApp = $derived.by(() => {
   if (!phone.cfg) return [];
-  const own = phone.cfg.apps.filter((app) => app.enable !== false).map((app) => ({ ...app, builtin: true, label: t(`app_${app.id}`), about: t(`about_${app.id}`) }));
+  const own = phone.cfg.apps.filter((app) => app.enable !== false && (app.id !== "calls" || phone.cfg.calls.enable)).map((app) => ({ ...app, builtin: true, label: t(`app_${app.id}`), about: t(`about_${app.id}`) }));
   return [...own, ...(phone.cfg.store ? phone.addons : [])].filter((app) => jobOk(app.jobs, phone.job));
 });
 const installed = $derived(phone.settings ? everyApp.filter((app) => isInstalled(app, phone.settings)) : []);
 const byId = $derived(new Map(everyApp.map((app) => [app.id, app])));
-const places = $derived(phone.settings ? layout(phone.settings, installed.map((app) => app.id)) : { dock: [], pages: [[]] });
+const places = $derived(phone.settings ? layout({ ...phone.settings, widgets: phone.settings.widgets && can("widgets") }, installed.map((app) => app.id)) : { dock: [], pages: [[]] });
 const minuteNow = $derived.by(() => {
   const d = new Date(phone.now);
   return d.getHours() * 60 + d.getMinutes();
@@ -59,7 +64,7 @@ const dark = $derived.by(() => {
   const theme = phone.settings?.theme;
   return theme === "auto" ? !within(minuteNow, 360, 1080) : theme !== "light";
 });
-const quietNow = $derived(phone.settings ? isQuiet(phone.settings.quiet, minuteNow) : false);
+const quietNow = $derived(phone.settings && can("quiet") ? isQuiet(phone.settings.quiet, phone.now) : false);
 
 export const apps = () => everyApp;
 export const installedApps = () => installed;
@@ -68,6 +73,8 @@ export const place = () => places;
 export const realMinute = () => minuteNow;
 export const isDark = () => dark;
 export const quiet = () => quietNow;
+// phone.now stands still while the phone is put away
+export const quietAt = (now = Date.now()) => !!phone.settings && can("quiet") && isQuiet(phone.settings.quiet, now);
 
 let toastTimer;
 export function say(text, bad = false) {
@@ -144,7 +151,7 @@ export function goHome() {
   send("appEvent", { id: phone.app, on: false });
   phone.closing = phone.app;
   phone.app = null;
-  setTimeout(() => (phone.closing = null), 260);
+  setTimeout(() => (phone.closing = null), ms("app") + 20);
 }
 
 export function lockPhone() {
@@ -191,17 +198,41 @@ export function uninstall(app) {
 export const hide = (id) => change({ away: [...phone.settings.away, id] });
 export const unhide = (id) => change({ away: phone.settings.away.filter((v) => v !== id) });
 
+export const applyMotion = () => setMotion(phone.cfg.motion, phone.settings?.still === true);
+
+export function vibrates() {
+  const how = phone.settings?.vibrate;
+  return phone.cfg.vibrate.enable && (how === "always" || (how === "silent" && phone.settings.silent));
+}
+
+// People nearby hear what is loud here: kind is "call", "alarm" or "ping". Without a tone it is quiet again
+const PARTS = { call: "calls", alarm: "alarms", ping: "notices" };
+const told = new Set();
+export function tellNear(kind, tone = null) {
+  const { around } = phone.cfg;
+  if (tone && around.enable && around[PARTS[kind]] && phone.settings?.around !== false && phone.device.volume > 0) {
+    if (kind !== "ping") told.add(kind);
+    send("loud", { kind, tone, volume: phone.device.volume });
+  } else if (told.delete(kind)) send("loud", { kind, off: true });
+}
+
 let bannerTimer;
 let peekTimer;
 export function notify(value) {
   if (!phone.settings && phone.booted) return;
   const mute = phone.settings?.mute[value.app] || 0;
-  if (mute === 1) return;
-  const notice = { ...value, id: Math.random(), at: Date.now(), hidden: mute === 3 };
-  phone.notices = [notice, ...phone.notices].slice(0, phone.cfg.notices.keep);
-  if (quietNow) return;
-  if (mute !== 2 && !value.silent && !phone.settings?.silent) play(phone.cfg.tones.pings, phone.settings?.ping, phone.device.volume);
-  if (phone.shown && phone.locked) return;
+  if (mute & OFF) return;
+  const notice = { ...value, id: Math.random(), at: Date.now(), hidden: (mute & NO_TEXT) > 0 };
+  phone.notices = [notice, ...phone.notices.filter((n) => !value.tag || n.tag !== value.tag)].slice(0, phone.cfg.notices.keep);
+  if (quietAt() && !phone.settings.quiet.apps.includes(value.app)) return;
+  if (!(mute & NO_SOUND) && !value.silent && !phone.tone && !phone.ring) {
+    if (vibrates()) buzz(phone.cfg.vibrate);
+    if (!phone.settings?.silent) {
+      play(phone.cfg.tones.pings, phone.settings?.ping, phone.device.volume);
+      tellNear("ping", phone.settings?.ping);
+    }
+  }
+  if (mute & NO_BANNER || (phone.shown && phone.locked)) return;
   if (!phone.shown && (!phone.cfg.notices.peek || phone.settings?.peek === false)) return;
   phone.banner = notice;
   clearTimeout(bannerTimer);
@@ -209,7 +240,7 @@ export function notify(value) {
   if (!phone.shown) {
     phone.peek = true;
     clearTimeout(peekTimer);
-    peekTimer = setTimeout(() => (phone.peek = !!phone.ring), phone.cfg.notices.duration - 200);
+    peekTimer = setTimeout(() => (phone.peek = !!phone.ring || phone.tone === "in"), phone.cfg.notices.duration - 200);
   }
 }
 
@@ -224,7 +255,7 @@ export function openNotice(notice) {
 export function putAway() {
   phone.sheet = null;
   document.activeElement?.blur?.();
-  if (!phone.ring) hush();
+  if (!phone.ring && !phone.tone) hush();
   send("close");
 }
 

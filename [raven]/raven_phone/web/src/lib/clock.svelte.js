@@ -1,10 +1,7 @@
 import { send } from "./nui.js";
 import { nextRing, passed } from "./rules.js";
-import { hush, ringOn } from "./sound.js";
-import { phone, t } from "./phone.svelte.js";
-
-const RING_MS = 60000;
-const SNOOZE_MS = 300000;
+import { buzz, hush, ringOn } from "./sound.js";
+import { phone, t, tellNear, vibrates } from "./phone.svelte.js";
 
 export const clock = $state({ alarms: [], timers: [], watch: { from: null, gone: 0, laps: [] } });
 
@@ -46,13 +43,14 @@ export function load(text) {
 export function stopRing(snooze = false) {
   const ring = phone.ring;
   phone.ring = null;
-  phone.peek = false;
+  phone.peek = phone.tone === "in";
   clearTimeout(ringTimer);
   hush();
+  tellNear("alarm");
   if (!ring) return;
   const alarm = clock.alarms.find((a) => a.id === ring.id);
   if (alarm) {
-    alarm.snooze = snooze ? Date.now() + SNOOZE_MS : 0;
+    alarm.snooze = snooze ? Date.now() + phone.cfg.alarm.snooze * 60000 : 0;
     if (!snooze && !alarm.days) alarm.on = false;
   }
   keep();
@@ -69,8 +67,10 @@ async function ring(value) {
   phone.ring = value;
   if (!phone.shown) phone.peek = true;
   ringOn(phone.cfg.tones.rings, phone.settings?.ring, Math.max(phone.device.volume, 15));
+  if (vibrates()) buzz(phone.cfg.vibrate, true);
+  if (!phone.settings?.silent) tellNear("alarm", phone.settings?.ring || phone.cfg.defaults.ring);
   clearTimeout(ringTimer);
-  ringTimer = setTimeout(() => stopRing(), RING_MS);
+  ringTimer = setTimeout(() => stopRing(), phone.cfg.alarm.ring * 1000);
 }
 
 const ringAlarm = (a) => {

@@ -198,6 +198,12 @@ function Config.DatabaseOwnsPicture(uid, name)
     return MySQL.scalar.await(("SELECT `owner` FROM `%s` WHERE `name` = ? AND `owner` = ?"):format(MEDIA), { name, uid })
 end
 
+---@param uid integer|nil nil is everybody's
+---@return table|nil size { width, height }
+function Config.DatabasePictureSize(uid, name)
+    return MySQL.single.await(("SELECT `width`, `height` FROM `%s` WHERE `name` = ? AND (? = 0 OR `owner` = ?)"):format(MEDIA), { name, uid or 0, uid or 0 })
+end
+
 --@ Takes the picture off everything that shows it and then away
 function Config.DatabaseDropPicture(owner, name)
     return MySQL.transaction.await({

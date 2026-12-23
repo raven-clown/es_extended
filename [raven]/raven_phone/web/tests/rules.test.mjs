@@ -20,7 +20,40 @@ test("a plan may go over midnight", () => {
   assert.equal(R.within(30, 1320, 420), true);
   assert.equal(R.within(700, 1320, 420), false);
   assert.equal(R.within(700, 0, 0), false);
-  assert.equal(R.isQuiet({ on: true, from: 0, to: 0 }, 700), true);
+});
+
+test("quiet by hand ends, quiet by plan belongs to the day it begins on", () => {
+  const at = (day, hour, minute = 0) => new Date(2026, 11, day, hour, minute).getTime();
+  const quiet = { on: false, until: 0, from: 1320, to: 420, days: 1 << 5 };
+  assert.equal(R.isQuiet({ ...quiet, on: true, from: 0, to: 0 }, at(23, 12)), true);
+  assert.equal(R.isQuiet({ ...quiet, on: true, until: at(23, 13), from: 0, to: 0 }, at(23, 12)), true);
+  assert.equal(R.isQuiet({ ...quiet, on: true, until: at(23, 13), from: 0, to: 0 }, at(23, 13)), false);
+  // The 25th is a Friday
+  assert.equal(R.isQuiet(quiet, at(25, 23)), true);
+  assert.equal(R.isQuiet(quiet, at(26, 6, 59)), true);
+  assert.equal(R.isQuiet(quiet, at(26, 7)), false);
+  assert.equal(R.isQuiet(quiet, at(25, 3)), false);
+  assert.equal(R.isQuiet(quiet, at(26, 23)), false);
+});
+
+test("who still rings while it is quiet", () => {
+  const who = { calls: 1, again: true };
+  assert.equal(R.ringsThrough(who, { star: true }, false), true);
+  assert.equal(R.ringsThrough(who, { star: false }, false), false);
+  assert.equal(R.ringsThrough(who, null, true), true);
+  assert.equal(R.ringsThrough({ calls: 1, again: false }, null, true), false);
+  assert.equal(R.ringsThrough({ calls: 2 }, { star: false }, false), true);
+  assert.equal(R.ringsThrough({ calls: 3 }, null, false), true);
+  assert.equal(R.ringsThrough({ calls: 0, again: false }, { star: true }, false), false);
+});
+
+test("the hours of a forecast become the days of the one who looks", () => {
+  const first = new Date(2026, 11, 24, 18).getTime() / 1000;
+  const n = 40;
+  const hours = R.hoursAhead({ first, names: ["A", "B"], sky: Array.from({ length: n }, (_, i) => (i >= 10 && i < 13 ? 2 : 1)), degrees: Array.from({ length: n }, (_, i) => i), rain: Array.from({ length: n }, (_, i) => (i === 11 ? 80 : 0)) }, (name) => (name === "A" ? "sun" : "rain"));
+  assert.equal(hours.length, n);
+  const days = R.daysAhead(hours, first * 1000, 7);
+  assert.deepEqual(days.map((d) => [d.low, d.high, d.rain, d.sky]), [[0, 5, 0, "sun"], [6, 29, 80, "rain"]]);
 });
 
 test("an alarm rings at the next day it is set for", () => {

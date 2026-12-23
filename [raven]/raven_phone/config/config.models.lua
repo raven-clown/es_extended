@@ -25,6 +25,8 @@ Config.Hold = {
     enable = true,
     foot = { dict = "cellphone@", enter = "cellphone_text_in", idle = "cellphone_text_read_base", leave = "cellphone_text_out" },
     car = { dict = "anim@cellphone@in_car@ps", enter = "cellphone_text_in", idle = "cellphone_text_read_base", leave = "cellphone_text_out" },
+    --@ At the ear, out of the same two lists: somebody talks and has put the phone away
+    call = "cellphone_call_listen_base",
     --@ Metres at which others see the phone and its light
     distance = 40.0,
     light = { distance = 14.0, brightness = 5.0, radius = 22.0, color = { 255, 246, 226 } },

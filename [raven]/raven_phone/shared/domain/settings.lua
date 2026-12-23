@@ -66,8 +66,13 @@ function Settings.fresh(config)
     local d = config.Defaults
     local out = {
         theme = d.theme, clock = d.clock, hour24 = d.hour24 ~= false, text = d.text, lock = d.lock, home = d.home,
-        ring = d.ring, ping = d.ping, finish = config.Finishes[1].name, silent = false, quiet = { on = false, from = 0, to = 0 },
-        peek = true, widgets = true, pages = { {} }, dock = {}, mute = {},
+        ring = d.ring, call = d.call, ping = d.ping, finish = config.Finishes[1].name, silent = d.silent == true,
+        vibrate = d.vibrate or "silent", around = d.around ~= false, still = d.still == true,
+        --@ until ends it by itself, days is a bit for each weekday with Sunday first, calls says who still rings: 0 nobody, 1 favourites,
+        --@ 2 contacts, 3 everybody. again lets a second call within a few minutes through, apps are the ones that may still notify
+        quiet = { on = false, ["until"] = 0, from = 0, to = 0, days = 127, calls = d.quietCalls or 1, again = d.quietAgain ~= false, apps = {} },
+        --@ hide: calls go out without the number
+        peek = d.peek ~= false, widgets = d.widgets ~= false, hide = d.hide == true, pages = { {} }, dock = {}, mute = {},
         --@ Apps the player got from the store, apps of a new phone they removed, and apps they took off the home screen
         apps = {}, gone = {}, away = {},
     }
@@ -100,10 +105,13 @@ function Settings.clean(raw, config)
     if raw.clock == "real" or raw.clock == "game" then
         out.clock = raw.clock
     end
-    for _, key in ipairs({ "hour24", "silent", "peek", "widgets" }) do
+    for _, key in ipairs({ "hour24", "silent", "peek", "widgets", "hide", "around", "still" }) do
         if type(raw[key]) == "boolean" then
             out[key] = raw[key]
         end
+    end
+    if raw.vibrate == "always" or raw.vibrate == "silent" or raw.vibrate == "never" then
+        out.vibrate = raw.vibrate
     end
     out.text = whole(raw.text, 0, 3) or out.text
     local walls = names(config.Wallpapers)
@@ -112,6 +120,9 @@ function Settings.clean(raw, config)
     if type(raw.ring) == "string" and names(config.Tones.rings)[raw.ring] then
         out.ring = raw.ring
     end
+    if type(raw.call) == "string" and names(config.Tones.rings)[raw.call] then
+        out.call = raw.call
+    end
     if type(raw.ping) == "string" and names(config.Tones.pings)[raw.ping] then
         out.ping = raw.ping
     end
@@ -119,7 +130,11 @@ function Settings.clean(raw, config)
         out.finish = raw.finish
     end
     if type(raw.quiet) == "table" then
-        out.quiet = { on = raw.quiet.on == true, from = whole(raw.quiet.from, 0, 1439) or 0, to = whole(raw.quiet.to, 0, 1439) or 0 }
+        local q = raw.quiet
+        out.quiet = {
+            on = q.on == true, ["until"] = whole(q["until"], 0, 1 << 42) or 0, from = whole(q.from, 0, 1439) or 0, to = whole(q.to, 0, 1439) or 0,
+            days = whole(q.days, 0, 127) or 127, calls = whole(q.calls, 0, 3) or 1, again = q.again ~= false, apps = ids(q.apps, 60, {}),
+        }
     end
     for _, key in ipairs({ "apps", "gone", "away" }) do
         out[key] = ids(raw[key], 60, {})
@@ -145,10 +160,10 @@ function Settings.clean(raw, config)
         out.mute = {}
         local count = 0
         for id, how in pairs(raw.mute) do
-            --@ 1 shows nothing, 2 makes no sound, 3 hides the text on the lock screen
-            if Settings.appId(id) and whole(how, 1, 3) and count < 60 then
+            --@ 1 shows nothing at all, 2 makes no sound, 4 hides the text on the lock screen, 8 shows no banner. They add up
+            if Settings.appId(id) and whole(how, 1, 15) and count < 60 then
                 count = count + 1
-                out.mute[id] = whole(how, 1, 3)
+                out.mute[id] = whole(how, 1, 15)
             end
         end
     end
