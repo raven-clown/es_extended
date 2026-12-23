@@ -1,0 +1,234 @@
+import { send, ask } from "./nui.js";
+import { fill, isInstalled, isQuiet, jobOk, layout, showNumber, within } from "./rules.js";
+import { hush, play } from "./sound.js";
+
+const KEEP_OPEN = 3;
+
+export const phone = $state({
+  ready: false,
+  booted: false,
+  shown: false,
+  peek: false,
+  locked: true,
+  code: false,
+  app: null,
+  opened: [],
+  closing: null,
+  origin: null,
+  go: null,
+  panel: null,
+  edit: false,
+  search: false,
+  sheet: null,
+  L: {},
+  cfg: null,
+  me: { number: "", name: "", about: "", picture: null, named: null, code: null },
+  settings: null,
+  addons: [],
+  job: null,
+  badges: {},
+  notices: [],
+  banner: null,
+  toast: null,
+  ring: null,
+  light: false,
+  now: Date.now(),
+  city: { minute: null, length: 2000, weather: null, blackout: false },
+  device: { size: 100, side: "right", volume: 60, brightness: 100 },
+  refresh: 0,
+});
+
+export const t = (key, ...values) => fill(phone.L[key] ?? key, ...values);
+export const number = (digits) => showNumber(digits, phone.cfg?.number || "");
+export const pictureUrl = (name, small) => (name ? `${phone.cfg.pictures.files}/${name}${small ? "_s" : ""}.webp` : null);
+export const wallUrl = (value, small) => (value?.startsWith("p:") ? pictureUrl(value.slice(2), small) : `./img/wall-${value || "wine"}.webp`);
+
+const everyApp = $derived.by(() => {
+  if (!phone.cfg) return [];
+  const own = phone.cfg.apps.filter((app) => app.enable !== false).map((app) => ({ ...app, builtin: true, label: t(`app_${app.id}`), about: t(`about_${app.id}`) }));
+  return [...own, ...(phone.cfg.store ? phone.addons : [])].filter((app) => jobOk(app.jobs, phone.job));
+});
+const installed = $derived(phone.settings ? everyApp.filter((app) => isInstalled(app, phone.settings)) : []);
+const byId = $derived(new Map(everyApp.map((app) => [app.id, app])));
+const places = $derived(phone.settings ? layout(phone.settings, installed.map((app) => app.id)) : { dock: [], pages: [[]] });
+const minuteNow = $derived.by(() => {
+  const d = new Date(phone.now);
+  return d.getHours() * 60 + d.getMinutes();
+});
+const dark = $derived.by(() => {
+  const theme = phone.settings?.theme;
+  return theme === "auto" ? !within(minuteNow, 360, 1080) : theme !== "light";
+});
+const quietNow = $derived(phone.settings ? isQuiet(phone.settings.quiet, minuteNow) : false);
+
+export const apps = () => everyApp;
+export const installedApps = () => installed;
+export const appById = (id) => byId.get(id);
+export const place = () => places;
+export const realMinute = () => minuteNow;
+export const isDark = () => dark;
+export const quiet = () => quietNow;
+
+let toastTimer;
+export function say(text, bad = false) {
+  phone.toast = { text, bad, id: Math.random() };
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => (phone.toast = null), bad ? 3600 : 1800);
+}
+export const complain = (why, ...values) => say(t(why, ...values), true);
+
+// Every request says by itself what went wrong
+export async function request(event, what, ...args) {
+  const { value, why } = await ask(event, what, ...args);
+  if (why) {
+    complain(why, why === "name_bad" ? phone.cfg.limits.profileName : "");
+    return null;
+  }
+  return value;
+}
+
+let saveTimer;
+let unsaved = false;
+async function saveSettings() {
+  unsaved = false;
+  const { why } = await ask("self", "settings", JSON.stringify(phone.settings));
+  if (!why) return;
+  complain(why === "settings_big" ? why : "not_saved");
+  if (why !== "settings_big" && !unsaved) {
+    unsaved = true;
+    saveTimer = setTimeout(saveSettings, 5000);
+  }
+}
+
+export function change(values) {
+  Object.assign(phone.settings, values);
+  clearTimeout(saveTimer);
+  unsaved = true;
+  saveTimer = setTimeout(saveSettings, 800);
+}
+
+let deviceTimer;
+export function changeDevice(values) {
+  Object.assign(phone.device, values);
+  clearTimeout(deviceTimer);
+  deviceTimer = setTimeout(() => send("keep", { name: "device", value: JSON.stringify(phone.device) }), 400);
+}
+
+export const arrange = (next) => change({ dock: next.dock, pages: next.pages.filter((page, i) => page.length || i === 0) });
+
+export function openApp(id, { from = null, page = null, data = null } = {}) {
+  const app = byId.get(id);
+  if (!app || !installed.includes(app)) return false;
+  phone.panel = null;
+  phone.search = false;
+  phone.edit = false;
+  phone.closing = null;
+  phone.origin = from;
+  phone.go = page || data ? { id, page, data, seq: Math.random() } : null;
+  if (phone.app !== id) {
+    if (phone.app) send("appEvent", { id: phone.app, on: false });
+    phone.opened = [...phone.opened.filter((v) => v !== id), id].slice(-KEEP_OPEN);
+    phone.app = id;
+    send("appEvent", { id, on: true });
+  }
+  phone.notices = phone.notices.filter((n) => n.app !== id);
+  return true;
+}
+
+export function goHome() {
+  phone.sheet = null;
+  phone.panel = null;
+  phone.edit = false;
+  phone.search = false;
+  if (!phone.app) return;
+  send("appEvent", { id: phone.app, on: false });
+  phone.closing = phone.app;
+  phone.app = null;
+  setTimeout(() => (phone.closing = null), 260);
+}
+
+export function lockPhone() {
+  phone.locked = true;
+  phone.code = false;
+  phone.panel = null;
+  phone.sheet = null;
+}
+
+let after = null;
+export function unlock(then = null) {
+  after = then || after;
+  if (phone.me.code) {
+    phone.code = true;
+    return;
+  }
+  opened();
+}
+
+export function opened() {
+  phone.code = false;
+  phone.locked = false;
+  const run = after;
+  after = null;
+  run?.();
+}
+export function stayLocked() {
+  phone.code = false;
+  after = null;
+}
+
+export function install(app) {
+  if (app.preinstalled) change({ gone: phone.settings.gone.filter((id) => id !== app.id), away: phone.settings.away.filter((id) => id !== app.id) });
+  else change({ apps: [...phone.settings.apps.filter((id) => id !== app.id), app.id], away: phone.settings.away.filter((id) => id !== app.id) });
+}
+
+export function uninstall(app) {
+  if (app.keep) return;
+  phone.opened = phone.opened.filter((id) => id !== app.id);
+  if (app.preinstalled) change({ gone: [...phone.settings.gone, app.id] });
+  else change({ apps: phone.settings.apps.filter((id) => id !== app.id) });
+}
+
+export const hide = (id) => change({ away: [...phone.settings.away, id] });
+export const unhide = (id) => change({ away: phone.settings.away.filter((v) => v !== id) });
+
+let bannerTimer;
+let peekTimer;
+export function notify(value) {
+  if (!phone.settings && phone.booted) return;
+  const mute = phone.settings?.mute[value.app] || 0;
+  if (mute === 1) return;
+  const notice = { ...value, id: Math.random(), at: Date.now(), hidden: mute === 3 };
+  phone.notices = [notice, ...phone.notices].slice(0, phone.cfg.notices.keep);
+  if (quietNow) return;
+  if (mute !== 2 && !value.silent && !phone.settings?.silent) play(phone.cfg.tones.pings, phone.settings?.ping, phone.device.volume);
+  if (phone.shown && phone.locked) return;
+  if (!phone.shown && (!phone.cfg.notices.peek || phone.settings?.peek === false)) return;
+  phone.banner = notice;
+  clearTimeout(bannerTimer);
+  bannerTimer = setTimeout(() => (phone.banner = null), phone.cfg.notices.duration);
+  if (!phone.shown) {
+    phone.peek = true;
+    clearTimeout(peekTimer);
+    peekTimer = setTimeout(() => (phone.peek = !!phone.ring), phone.cfg.notices.duration - 200);
+  }
+}
+
+export function openNotice(notice) {
+  phone.banner = null;
+  phone.notices = phone.notices.filter((n) => n.id !== notice.id);
+  const run = () => openApp(notice.app, { page: notice.page, data: notice.data });
+  if (phone.locked) unlock(run);
+  else run();
+}
+
+export function putAway() {
+  phone.sheet = null;
+  document.activeElement?.blur?.();
+  if (!phone.ring) hush();
+  send("close");
+}
+
+export const setLight = (on) => {
+  phone.light = on;
+  send("light", { on });
+};

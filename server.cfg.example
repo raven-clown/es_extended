@@ -293,6 +293,10 @@ ensure raven_fashions
 # setr raven_item_images "nui://my_images/items"
 ensure raven_economy
 
+## A phone with contacts, photos, clock, weather, notes and an app store. Optional. Add the item of sql/raven_phone.sql
+## first. Players load its pictures through the port of this server. Resources with apps for it start after it.
+ensure raven_phone
+
 ## Do NOT start these, the core already does their job and two copies fight over the same data:
 ##   esx_skin, skinchanger            built-in skin and outfits (Config.Skin)
 ##   esx_status, esx_basicneeds       built-in statuses (Config.Status)

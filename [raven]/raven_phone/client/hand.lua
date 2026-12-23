@@ -1,0 +1,194 @@
+PhoneHand = {}
+
+--@ The phone in the hand. The server says who holds one with a number on the player, every game makes the prop for itself
+
+local Hand = PhoneHand
+local Hold <const> = Config.Hold
+
+--@ { [server id] = number }, and what is drawn here: { [server id] = { object, ped, value } }
+local holders, shown = {}, {}
+local lit = {}
+local watching, lighting = false, false
+
+local function remove(id)
+    local entry = shown[id]
+    if entry then
+        shown[id] = nil
+        if DoesEntityExist(entry.object) then
+            DeleteEntity(entry.object)
+        end
+    end
+end
+
+local function loaded(model)
+    local hash = joaat(model)
+    if not IsModelInCdimage(hash) then
+        return nil
+    end
+    RequestModel(hash)
+    local stop = GetGameTimer() + 3000
+    while not HasModelLoaded(hash) do
+        if GetGameTimer() > stop then
+            return nil
+        end
+        Wait(20)
+    end
+    return hash
+end
+
+local function add(id, ped, value)
+    local model = Config.Models[value % 16]
+    local hash = model and loaded(model.prop)
+    if not hash or holders[id] ~= value or not DoesEntityExist(ped) then
+        return
+    end
+    remove(id)
+    local at = GetEntityCoords(ped)
+    local object = CreateObject(hash, at.x, at.y, at.z, false, false, false)
+    SetModelAsNoLongerNeeded(hash)
+    SetEntityCollision(object, false, false)
+    local o, r = model.offset, model.rotation
+    AttachEntityToEntity(object, ped, GetPedBoneIndex(ped, model.bone), o.x, o.y, o.z, r.x, r.y, r.z, true, true, false, true, 1, true)
+    shown[id] = { object = object, ped = ped, value = value }
+end
+
+local function shine()
+    if lighting then
+        return
+    end
+    lighting = true
+    CreateThread(function()
+        local light = Hold.light
+        local color = light.color
+        while #lit > 0 do
+            for i = 1, #lit do
+                local ped = lit[i]
+                if DoesEntityExist(ped) then
+                    local at = GetPedBoneCoords(ped, 28422, 0.0, 0.0, 0.0)
+                    local way = GetEntityForwardVector(ped)
+                    DrawSpotLight(at.x, at.y, at.z, way.x, way.y, way.z - 0.12, color[1], color[2], color[3], light.distance, light.brightness, 0.0, light.radius, 1.0)
+                end
+            end
+            Wait(0)
+        end
+        lighting = false
+    end)
+end
+
+--@ Once a second and only while somebody holds a phone
+local function look()
+    local me = GetEntityCoords(PlayerPedId())
+    local lights = {}
+    for id, value in pairs(holders) do
+        local player = GetPlayerFromServerId(id)
+        local ped = player ~= -1 and GetPlayerPed(player) or 0
+        local near = ped ~= 0 and #(GetEntityCoords(ped) - me) <= Hold.distance and IsEntityVisible(ped)
+        local entry = shown[id]
+        if not near then
+            remove(id)
+        else
+            if not entry or entry.ped ~= ped or entry.value % 16 ~= value % 16 or not DoesEntityExist(entry.object) then
+                add(id, ped, value)
+            end
+            if value >= 16 then
+                lights[#lights + 1] = ped
+            end
+        end
+    end
+    for id in pairs(shown) do
+        if not holders[id] then
+            remove(id)
+        end
+    end
+    lit = lights
+    if #lit > 0 then
+        shine()
+    end
+end
+
+local function watch()
+    if watching then
+        return
+    end
+    watching = true
+    CreateThread(function()
+        while next(holders) do
+            look()
+            Wait(1000)
+        end
+        look()
+        watching = false
+    end)
+end
+
+if Hold.enable then
+    AddStateBagChangeHandler("raven_phone", "", function(bag, _, value)
+        local id = tonumber(bag:match("^player:(%d+)$"))
+        if not id then
+            return
+        end
+        holders[id] = math.type(value) == "integer" and value or nil
+        if watching then
+            CreateThread(look)
+        elseif holders[id] then
+            watch()
+        end
+    end)
+
+    AddEventHandler("onResourceStop", function(name)
+        if name == GetCurrentResourceName() then
+            for id in pairs(shown) do
+                remove(id)
+            end
+        end
+    end)
+end
+
+local playing = nil
+
+local function play(set, name, flag, time)
+    RequestAnimDict(set.dict)
+    local stop = GetGameTimer() + 2000
+    while not HasAnimDictLoaded(set.dict) do
+        if GetGameTimer() > stop then
+            return false
+        end
+        Wait(10)
+    end
+    TaskPlayAnim(PlayerPedId(), set.dict, set[name], 4.0, 4.0, time or -1, flag, 0.0, false, false, false)
+    RemoveAnimDict(set.dict)
+    return true
+end
+
+--@ The arm comes up. Again while the phone is open when something else took the arm away
+function Hand.raise()
+    if not Hold.enable then
+        return
+    end
+    CreateThread(function()
+        local ped = PlayerPedId()
+        local set = IsPedInAnyVehicle(ped, false) and Hold.car or Hold.foot
+        if playing == set and IsEntityPlayingAnim(ped, set.dict, set.idle, 3) then
+            return
+        end
+        playing = set
+        play(set, "idle", 49)
+    end)
+end
+
+function Hand.lower()
+    local set = playing
+    playing = nil
+    if not set then
+        return
+    end
+    CreateThread(function()
+        local ped = PlayerPedId()
+        StopAnimTask(ped, set.dict, set.idle, 3.0)
+        if set == Hold.foot and not IsPedInAnyVehicle(ped, false) and not IsEntityDead(ped) then
+            play(set, "leave", 48, 700)
+        end
+    end)
+end
+
+return Hand

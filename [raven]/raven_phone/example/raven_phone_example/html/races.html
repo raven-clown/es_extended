@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Races</title>
+    <link rel="stylesheet" href="https://cfx-nui-raven_phone/html/addon.css" />
+    <script src="https://cfx-nui-raven_phone/html/addon.js"></script>
+    <style>
+      .best {
+        font-size: 58px;
+        font-weight: 600;
+        line-height: 1.15;
+      }
+      .race {
+        display: flex;
+        justify-content: space-between;
+        padding: 9px 0;
+      }
+      img {
+        display: block;
+        width: 100%;
+        border-radius: 14px;
+        margin-bottom: 12px;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Races</h1>
+    <div class="card">Your best time<div class="best" id="best">--</div></div>
+    <div class="card" id="tonight"></div>
+    <div class="card">
+      <img id="car" alt="" hidden />
+      <button class="button" id="pick">Choose a picture of your car</button>
+    </div>
+    <script>
+      const at = (id) => document.getElementById(id);
+
+      Phone.on("active", async (yes) => {
+        if (!yes) return;
+        const { best, tonight } = await Phone.call("races");
+        at("best").textContent = `${best.toFixed(1)} s`;
+        at("tonight").replaceChildren(
+          ...tonight.map(([name, time]) => {
+            const row = document.createElement("div");
+            row.className = "race";
+            row.append(name, time);
+            return row;
+          }),
+        );
+        Phone.badge(0);
+      });
+
+      at("pick").onclick = async () => {
+        const picture = await Phone.picture();
+        if (!picture) return;
+        at("car").src = picture.link;
+        at("car").hidden = false;
+      };
+    </script>
+  </body>
+</html>

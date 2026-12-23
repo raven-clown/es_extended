@@ -1,0 +1,99 @@
+Config = Config or {}
+
+--@ The key that takes the phone out and puts it away. Players change it in the FiveM key bindings. command = false registers none
+Config.Open = { command = "phone", key = "F1" }
+
+--@ true: a player needs one of the items of config.models.lua. false: everybody has a phone
+Config.NeedItem = true
+
+--@ Walking and driving with the phone in the hand. Typing always stops the character
+Config.Walk = true
+--@ The camera follows the mouse only while the right mouse button is held
+Config.LookWithMouse = true
+--@ Taking the phone out while driving
+Config.WhileDriving = true
+Config.WhileSwimming = false
+--@ Config.Hooks.IsDead of config.functions.server.lua decides who is dead
+Config.WhileDead = false
+
+--@ # is a random digit. Everything else is shown but never saved, except digits
+Config.Number = {
+    pattern = "08#-###-####",
+    --@ Numbers nobody gets by chance, digits only
+    reserved = { "0800000000", "0888888888", "0899999999" },
+}
+
+--@ What a new phone starts with. Players change all of it in Settings
+Config.Defaults = {
+    theme = "dark",
+    --@ The big clock: "real" is the time where the player lives, "game" the time in the city. The other one is shown below it
+    clock = "real",
+    hour24 = true,
+    --@ Names of the pictures in html/img without wall- and the ending
+    lock = "wine",
+    home = "wine",
+    ring = "drift",
+    ping = "drop",
+    --@ Percent
+    volume = 60,
+    brightness = 100,
+    --@ Size of the phone in percent and where it is: "right", "center" or "left"
+    size = 100,
+    side = "right",
+    text = 1,
+}
+
+--@ Wallpapers that come with the phone, see html/img
+Config.Wallpapers = { "wine", "dawn", "forest", "violet", "sand", "graphite" }
+
+--@ Most of what one character keeps
+Config.Limits = {
+    contacts = 200,
+    contactName = 40,
+    contactNote = 200,
+    notes = 100,
+    noteTitle = 80,
+    noteBody = 2000,
+    profileName = 30,
+    profileAbout = 120,
+    alarms = 20,
+    timers = 5,
+}
+
+--@ Hours before somebody can change the name others see again. 0 = always
+Config.ProfileNameHours = 24
+
+--@ Seconds the phone may be put away before it shows the lock screen again
+Config.LockAfter = 60
+
+--@ A passcode on the lock screen: wrong tries before it waits, and how many seconds
+Config.Passcode = { tries = 5, wait = 60 }
+
+--@ Notifications of exports.raven_phone:notify
+Config.Notices = {
+    --@ How long a banner stays, in ms
+    duration = 5000,
+    --@ How many the lock screen keeps
+    keep = 30,
+    --@ Shows the top of the phone at the edge of the screen while it is put away
+    peek = true,
+    title = 60,
+    text = 200,
+}
+
+--@ Calls in a row and the ms until one comes back, for each player and event
+Config.Rates = {
+    open = { burst = 6, refill = 500 },
+    self = { burst = 10, refill = 500 },
+    picture = { burst = 5, refill = 1500 },
+    app = { burst = 6, refill = 1000 },
+}
+
+--@ A category of raven_logs, or false for no logs. Config.Logs turns single ones off: ["New picture"] = false
+Config.LogCategory = "phone"
+Config.Logs = {
+    ["New picture"] = true,
+    ["Picture removed"] = true,
+    ["Profile changed"] = true,
+    ["Number changed"] = true,
+}

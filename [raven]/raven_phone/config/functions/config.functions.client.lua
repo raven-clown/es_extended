@@ -1,0 +1,42 @@
+Config.Hooks = Config.Hooks or {}
+
+--@ Messages of raven_phone while the phone is put away. kind is "success", "error" or "info", code is the key of the text in
+--@ config.locale.lua
+Config.Hooks.Notify = function(text, kind, code)
+    TriggerEvent(Config.EventRoute.notify, text, kind)
+end
+
+--@ Before the phone opens. Return false to stop it, and a text or a key of config.locale.lua to say why. Rules that must hold go
+--@ into config.functions.server.lua, a player can change this file
+Config.Hooks.CanOpen = function()
+    return true
+end
+
+--@ The place to hide and show the rest of your screen
+Config.Hooks.Opened = function()
+end
+
+Config.Hooks.Closed = function()
+end
+
+--@ The weather and the lights. raven_weather when it runs, what the game shows otherwise
+---@return string|nil name, boolean blackout
+Config.Hooks.Weather = function()
+    local state = GlobalState.raven_weather
+    if type(state) == "table" and state.weather then
+        return state.weather, state.blackout == true
+    end
+    local hash = GetPrevWeatherTypeHashName()
+    for name in pairs(Config.Weather.types) do
+        if joaat(name) == hash then
+            return name, false
+        end
+    end
+    return nil, false
+end
+
+--@ How long one minute in the city is, in ms. The clock on the phone runs with it between two looks at the game
+Config.Hooks.MinuteLength = function()
+    local ms = GetMillisecondsPerGameMinute()
+    return ms and ms > 0 and ms or 2000
+end

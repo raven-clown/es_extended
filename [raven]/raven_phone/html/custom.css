@@ -1,0 +1,8 @@
+/* Your own look. A build of the page writes this file again, so keep your changes in web/public/custom.css when you build.
+
+   The phone sets the class dark or light on its screen:
+
+.screen.dark {
+  --accent: #f5c869;
+}
+*/
