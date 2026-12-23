@@ -8,7 +8,7 @@
   const title = $derived(titleOf(recipe, ui.names));
 </script>
 
-<button type="button" class="tile rim {status.kind}" class:selected aria-pressed={selected} title="{title}, {wordsFor(status)}" onclick={() => onpick(recipe.index)}>
+<button type="button" class="tile plate {status.kind}" class:selected aria-pressed={selected} title="{title}, {wordsFor(status)}" onclick={() => onpick(recipe.index)}>
   <span class="art"><Thing thing={faceOf(recipe)} srcs={recipePictures(recipe, ui.images)} /></span>
   <span class="name">{title}</span>
 </button>
@@ -20,17 +20,16 @@
     flex-direction: column;
     align-items: center;
     gap: calc(4 * var(--u));
-    padding: calc(6 * var(--u)) calc(5 * var(--u)) calc(4 * var(--u));
+    padding: calc(9 * var(--u)) calc(7 * var(--u)) calc(7 * var(--u));
     color: var(--text-2);
     cursor: pointer;
   }
   .tile:hover {
-    --edge-ring: rgba(255, 255, 255, 0.24);
+    background-color: rgba(255, 255, 255, 0.04);
     color: var(--text);
   }
   .selected {
     background-color: var(--accent-soft);
-    --edge-ring: var(--accent-line);
     color: var(--text);
   }
   .art {

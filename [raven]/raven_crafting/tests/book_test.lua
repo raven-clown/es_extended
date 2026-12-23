@@ -104,7 +104,72 @@ test("a_recipe_that_takes_nothing_needs_a_limit_or_has_to_say_it_is_free", funct
     eq({ #problems, #recipe.methods }, { 0, 2 })
 end)
 
+test("a_way_to_get_something_for_nothing_without_end_is_named", function()
+    local endless = "t > iron: takes nothing and has no limit, anybody could make it without end. Give it one, or free = true when that is meant"
+    local failing = "t > iron: a failure takes nothing and gives something, anybody could do that without end. Give the limit tries = true, or free = true when that is meant"
+    wrong({ gives = IRON, needs = { item = "hammer" } }, endless)
+    wrong({ gives = IRON, needs = { item = "hammer", onFail = "break" } }, endless)
+    local once = { count = 1, ever = true }
+    wrong({ gives = IRON, limit = once, chance = 50, onFail = { item = "ash" } }, failing)
+    wrong({ gives = IRON, limit = once, game = "ring", send = { export = "a:b", on = "always" } }, failing)
+    for _, fine in ipairs({
+        { gives = IRON, needs = { item = "hammer", onSuccess = "break" } },
+        { gives = IRON, limit = { count = 1, ever = true, tries = true }, chance = 50, onFail = { item = "ash" } },
+        { gives = IRON, limit = once, chance = 50 },
+        { gives = IRON, limit = once, onFail = { item = "ash" } },
+        { gives = IRON, uses = { item = "ore" }, chance = 50, onFail = { item = "ash" } },
+        { gives = IRON, limit = once, chance = 50, onFail = { item = "ash" }, free = true },
+    }) do
+        local _, problems = one(fine)
+        eq(problems, {})
+    end
+end)
+
+test("a_second_limit_never_shares_the_count_of_a_method", function()
+    local _, problems, book = one({ gives = IRON, uses = { item = "ore" }, methods = {
+        { limit = { { count = 1, ever = true }, { count = 5, ever = true } } }, { limit = { count = 2, ever = true } },
+    } })
+    eq(problems, {})
+    local seen = {}
+    for _, method in ipairs(book.tables[1].recipes[1].methods) do
+        for _, limit in ipairs(method.limits) do
+            eq(seen[limit.name], nil)
+            seen[limit.name] = true
+        end
+    end
+end)
+
+test("an_effect_is_a_name_a_table_or_a_list", function()
+    local recipe, problems = one({ gives = IRON, uses = { item = "a" }, effects = { work = { "shine", { object = { move = "spin" } } }, failed = "smoke" } })
+    eq(problems, {})
+    local effects = recipe.methods[1].effects
+    eq({ effects.work[1].sound, effects.work[2].object.move, effects.failed.sound, effects.protected.sound }, { "a", "spin", "b", "b" })
+    wrong({ gives = IRON, uses = { item = "a" }, effects = { work = { "shine", "nothing" } } }, "t > iron: effects work: there is no nothing in config.effects.lua")
+    wrong({ gives = IRON, uses = { item = "a" }, effects = { work = { object = { move = "jump" } } } },
+        "t > iron: effect work: object needs move = \"shake\", \"press\", \"lift\", \"spin\" or \"sway\", or dict and clip")
+    local broken = boot({}, { Effects = { a = { object = true }, b = true } })
+    table.sort(broken.problems)
+    eq(broken.problems, { "config.effects.lua: effect a: object has to be a table", "config.effects.lua: effect b has to be a table" })
+    local book = boot({}, { Effects = { bad = { ped = { dict = "a" } } } })
+    eq(book.problems, { "config.effects.lua: effect bad: ped needs a scenario, or dict and clip" })
+end)
+
+test("a_table_for_a_few_people_closes_by_itself", function()
+    local function read(def)
+        def.name, def.recipes = "t", { { gives = IRON, uses = { item = "a" } } }
+        local book = boot({ def })
+        return { book.tables[1].people, book.tables[1].idle }, book.problems[1]
+    end
+    eq(read({}), {})
+    eq(read({ people = 2 }), { 2, 60 })
+    eq(read({ people = 2, idle = false }), { 2, false })
+    eq(read({ idle = 30 }), { nil, 30 })
+    eq(select(2, read({ people = 0 })), "t: people has to be a whole number from 1")
+    eq(select(2, read({ idle = 2 })), "t: idle has to be a whole number of seconds from 5")
+end)
+
 test("a_mistake_names_the_table_the_recipe_and_the_method", function()
+    wrong({ gives = IRON, uses = { item = "a" }, send = { event = "x", must = true } }, "t > iron: send 1: must = true needs an export, an event can not answer")
     wrong({ gives = IRON }, "t > iron: takes nothing and has no limit, anybody could make it without end. Give it one, or free = true when that is meant")
     wrong({ gives = IRON, uses = { item = "a", count = 0 } }, "t > iron: uses 1 a: count has to be a whole number from 1")
     wrong({ gives = IRON, uses = { item = "a", count = 1.5 } }, "t > iron: uses 1 a: count has to be a whole number from 1")
@@ -176,7 +241,7 @@ test("a_recipe_can_send_something_instead_of_giving_it", function()
     eq(problems, {})
     eq(recipe.methods[1].gives, {})
     eq(recipe.methods[1].send, { { resource = "my_exp", export = "add", args = { 50 }, on = "success", must = false } })
-    recipe = one({ gives = IRON, uses = { item = "a" }, send = { "a:b", { event = "x", on = "always" }, { clientEvent = "y", must = true } } })
+    recipe = one({ gives = IRON, uses = { item = "a" }, send = { "a:b", { event = "x", on = "always" }, { clientEvent = "y" } } })
     eq({ recipe.methods[1].send[1].export, recipe.methods[1].send[2].on, recipe.methods[1].send[3].must }, { "b", "always", false })
     wrong({ name = "x", uses = { item = "a" }, send = "a:b" }, "t > x: gives nothing, so it needs a label")
     wrong({ gives = IRON, uses = { item = "a" }, send = "my_exp" }, "t > iron: send 1 has to look like { export = \"my_exp:add\", args = { 50 } } or { event = \"my_exp:add\" }")
@@ -192,7 +257,7 @@ test("limits_are_read_with_their_owner_and_time", function()
     eq(problems, {})
     local limits = recipe.methods[1].limits
     eq({ limits[1].name, limits[1].per, limits[1].at, limits[1].seconds }, { "limit:t:iron", "player", 390, nil })
-    eq({ limits[2].name, limits[2].per, limits[2].at, limits[2].on }, { "limit:t:iron:2", "server", 0, 6 })
+    eq({ limits[2].name, limits[2].per, limits[2].at, limits[2].on }, { "limit:t:iron#2", "server", 0, 6 })
     eq({ limits[3].ever, limits[3].count, limits[3].per }, { true, 1, "job" })
     eq(#book.tables[1].counters, 3)
     wrong({ gives = IRON, uses = { item = "a" }, limit = { every = "year" } }, "t > iron: limit: every has to be \"hour\", \"day\", \"week\" or \"month\"")

@@ -1,4 +1,5 @@
 <script>
+  import Swap from "./Swap.svelte";
   import SubtleNumber from "./SubtleNumber.svelte";
   import TextSwap from "./TextSwap.svelte";
   import { t } from "../lib/state.svelte.js";
@@ -7,27 +8,36 @@
   let { v, left = false } = $props();
 </script>
 
-<dl class:left>
-  {#each v.stats as stat (stat.name)}
-    <div class={stat.tone}>
-      <dt>{stat.label}</dt>
-      <dd>
-        {#if stat.name === "chance"}
-          <TextSwap value={v.guarantee?.due ? "sure" : v.chance == null ? "unknown" : "number"}>
-            {#snippet children(k)}
-              {#if k === "number"}<SubtleNumber value={v.chance ?? 0} format={percent} />%{:else}{t(k)}{/if}
-            {/snippet}
-          </TextSwap>
-        {:else}
-          {stat.text}
-        {/if}
-      </dd>
-    </div>
-  {/each}
-</dl>
+<Swap key={v.key} class="stats">
+  <dl class:left>
+    {#each v.stats as stat (stat.name)}
+      <div class={stat.tone}>
+        <dt>{stat.label}</dt>
+        <dd>
+          {#if stat.name === "chance"}
+            <TextSwap value={v.guarantee?.due ? "sure" : v.chance == null ? "unknown" : "number"}>
+              {#snippet children(k)}
+                {#if k === "number"}<SubtleNumber value={v.chance ?? 0} format={percent} />%{:else}{t(k)}{/if}
+              {/snippet}
+            </TextSwap>
+          {:else}
+            {stat.text}
+          {/if}
+        </dd>
+      </div>
+    {/each}
+  </dl>
+</Swap>
 
 <style>
+  :global(.stats) {
+    flex-shrink: 0;
+    max-width: 100%;
+    align-self: stretch;
+  }
   dl {
+    max-width: 100%;
+    height: calc(37 * var(--u));
     display: flex;
     justify-content: center;
     margin: 0;

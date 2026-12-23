@@ -41,8 +41,9 @@
   function show() {
     clearTimeout(timer);
     query = "";
-    mounted = true;
     closing = false;
+    if (mounted) open = true;
+    mounted = true;
   }
 
   function hide() {

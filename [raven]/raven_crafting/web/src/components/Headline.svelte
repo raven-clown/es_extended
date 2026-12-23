@@ -1,4 +1,5 @@
 <script>
+  import Swap from "./Swap.svelte";
   import TextSwap from "./TextSwap.svelte";
   import { amount } from "../lib/format.js";
 
@@ -8,8 +9,12 @@
   const count = $derived(!main || main.count === 1 ? "" : main.kind === "account" ? amount(main, main.count) : `x${amount(main, main.count)}`);
 </script>
 
-<h2>{v.title}{#if count}{" "}<span>{count}</span>{/if}</h2>
-<p class={v.line.kind} aria-live="polite"><TextSwap value={v.line.text}>{#snippet children(text)}{text}{/snippet}</TextSwap></p>
+<Swap key={v.recipe.index}>
+  <h2>{v.title}{#if count}{" "}<span>{count}</span>{/if}</h2>
+</Swap>
+<Swap key={v.key}>
+  <p class={v.line.kind} aria-live="polite"><TextSwap value={v.line.text}>{#snippet children(text)}{text}{/snippet}</TextSwap></p>
+</Swap>
 
 <style>
   h2 {
@@ -27,16 +32,12 @@
     font-weight: 500;
   }
   p {
-    min-height: calc(17.4 * var(--u));
+    height: calc(34.8 * var(--u));
     margin: calc(3 * var(--u)) 0 0;
     font-family: var(--font-body);
     font-size: calc(12 * var(--u));
     line-height: 1.45;
     color: var(--muted);
-    display: -webkit-box;
-    -webkit-line-clamp: 2;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
   }
   p.success {
     color: var(--ok);
@@ -51,6 +52,9 @@
     color: var(--text-2);
   }
   p :global(.t-text-swap) {
-    display: inline-block;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
   }
 </style>

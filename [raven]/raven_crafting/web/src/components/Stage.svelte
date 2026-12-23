@@ -1,67 +1,48 @@
 <script>
   import Actions from "./Actions.svelte";
+  import Altar from "./Altar.svelte";
   import Gets from "./Gets.svelte";
   import Guarantee from "./Guarantee.svelte";
   import Headline from "./Headline.svelte";
   import Icon from "./Icon.svelte";
-  import Ring from "./Ring.svelte";
   import Segmented from "./Segmented.svelte";
-  import Socket from "./Socket.svelte";
   import Stats from "./Stats.svelte";
+  import Swap from "./Swap.svelte";
   import Takes from "./Takes.svelte";
-  import Thing from "./Thing.svelte";
-  import { ui } from "../lib/state.svelte.js";
-  import { recipePictures } from "../lib/rules.js";
-  import { pageIn } from "../lib/motion.js";
   import { more, sideways } from "../lib/scroll.js";
   import { viewOf } from "../lib/view.svelte.js";
 
-  let { recipe, pick, onmethod, oncraft, onstop } = $props();
+  let { recipe, pick, tabbed = false, flow = true, onmethod, oncraft, onstop } = $props();
 
   const v = viewOf(() => recipe, () => pick);
-  const extra = $derived(v.takes.length + v.gives.length + v.back.length > 0);
 </script>
 
 <section class="pane centre">
-  {#if v.methods.length > 1}
-    <div class="slide" use:sideways><Segmented items={v.methods} value={v.method.index} onchange={onmethod} /></div>
-  {/if}
-  {#key recipe.index}
-    <div class="show" in:pageIn>
-      <div class="altar">
-        <div class="col">
-          {#each v.boosts as boost, i (boost.id)}
-            <Socket thing={boost} note={v.boostNote(boost)} value={v.boosted(i)} max={v.room(i)} onchange={(n) => v.boost(i, n)} />
-          {/each}
-        </div>
-        <div class="ringbox">
-          <Ring base={v.base} more={(v.chance ?? 0) - (v.base ?? 0)} due={!!v.guarantee?.due} run={v.run} outcome={v.result?.outcome ?? null}>
-            <Thing thing={v.face} srcs={recipePictures(recipe, ui.images)} />
-          </Ring>
-        </div>
-        <div class="col">
-          {#each v.protects as protect, i (protect.id)}
-            <Socket thing={protect} note={v.protectNote(protect)} toggle on={v.isProtected(i)} disabled={!v.canProtect(i)} onchange={() => v.protect(i)} />
-          {/each}
-        </div>
-      </div>
-      <div class="about"><Headline {v} /></div>
-      <Stats {v} />
-      <div class="sure"><Guarantee {v} /></div>
+  {#if tabbed}
+    <div class="tabs" use:sideways>
+      {#if v.methods.length > 1}<Segmented items={v.methods} value={v.method.index} onchange={onmethod} />{/if}
     </div>
-  {/key}
+  {/if}
+  <div class="show">
+    <Altar {recipe} {v} />
+    <div class="about"><Headline {v} /></div>
+    <Stats {v} />
+    <div class="sure"><Guarantee {v} /></div>
+  </div>
   <div class="act"><Actions {recipe} {pick} {oncraft} {onstop} /></div>
 </section>
 
-{#if extra}
+{#if flow}
   <section class="pane flow">
-    {#key recipe.index}
-      <div class="scroll" in:pageIn use:more>
-        <Takes {v} rows />
-        {#if v.takes.length > 0 && v.gives.length > 0}<span class="arrow"><Icon name="arrow" size={16} /></span>{/if}
-        <Gets {v} />
-      </div>
-    {/key}
+    <div class="scroll" use:more>
+      <Takes {v} rows />
+      <Swap key={v.key}>
+        <div class="gets">
+          {#if v.takes.length > 0 && v.gives.length > 0}<span class="arrow"><Icon name="arrow" size={16} /></span>{/if}
+          <Gets {v} />
+        </div>
+      </Swap>
+    </div>
   </section>
 {/if}
 
@@ -70,10 +51,11 @@
     width: calc(470 * var(--u));
     align-items: center;
   }
-  .slide {
+  .tabs {
     --bleed: calc(2 * var(--u));
     flex-shrink: 0;
     max-width: 100%;
+    height: calc(40 * var(--u));
     display: flex;
     margin: calc(var(--bleed) * -1);
     padding: var(--bleed);
@@ -90,36 +72,18 @@
     gap: calc(14 * var(--u));
     text-align: center;
   }
-  .altar {
-    width: 100%;
-    display: grid;
-    grid-template-columns: calc(96 * var(--u)) minmax(0, 1fr) calc(96 * var(--u));
-    align-items: center;
-    justify-items: center;
-  }
-  .col {
-    width: 100%;
-    display: flex;
-    flex-direction: column;
-    gap: calc(8 * var(--u));
-  }
-  .ringbox :global(.ring) {
-    width: calc(220 * var(--u));
-    height: calc(220 * var(--u));
-  }
   .about {
-    width: 100%;
-    max-width: calc(380 * var(--u));
-    min-width: 0;
+    flex-shrink: 0;
+    width: calc(380 * var(--u));
+    max-width: 100%;
   }
   .about :global(h2) {
     font-size: calc(22 * var(--u));
   }
   .sure {
+    flex-shrink: 0;
     width: calc(320 * var(--u));
-  }
-  .sure:empty {
-    display: none;
+    height: calc(18 * var(--u));
   }
   .act {
     width: 100%;
@@ -138,6 +102,11 @@
     margin: calc(var(--bleed) * -1);
     padding: var(--bleed);
     overflow-y: auto;
+  }
+  .gets {
+    display: flex;
+    flex-direction: column;
+    gap: calc(10 * var(--u));
   }
   .arrow {
     align-self: center;

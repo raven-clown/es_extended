@@ -7,14 +7,15 @@
   import RecipeCard from "./components/RecipeCard.svelte";
   import RecipeTile from "./components/RecipeTile.svelte";
   import Segmented from "./components/Segmented.svelte";
+  import Side from "./components/Side.svelte";
   import Stage from "./components/Stage.svelte";
   import { applyLook } from "./lib/look.js";
   import { mockRun, mockTables } from "./lib/mock.js";
   import { cssMs, fadeBlur, remember, shuffle, tileIn, tileOut } from "./lib/motion.js";
   import { fetchNui, inGame, onNuiMessage } from "./lib/nui.js";
   import { more, sideways } from "./lib/scroll.js";
-  import { bestOf, layoutOf, list, matches, openTo, vaultsOf } from "./lib/rules.js";
-  import { ctx, ended, load, made, refused, round, say, started, stored, t, tick, ui, wait } from "./lib/state.svelte.js";
+  import { bestOf, layoutOf, list, matches, openTo, planOf, vaultsOf } from "./lib/rules.js";
+  import { calm, ctx, ended, load, made, refused, round, say, started, stored, t, tick, ui, wait, warn } from "./lib/state.svelte.js";
   import { fill } from "./lib/format.js";
 
   let frame = $state();
@@ -43,6 +44,8 @@
   const position = $derived(layout === "side" ? (ui.table?.position ?? "right") : "center");
   const cols = $derived(layout === "grid" ? 4 : recipes.length > 3 ? 2 : 1);
   const lines = $derived(Math.ceil(recipes.length / cols));
+  const plan = $derived(planOf(recipes, layout === "side"));
+  const hang = $derived(layout === "side" && !position.startsWith("top") && (!position.startsWith("bottom") || recipes.length > 1 || plan.tabbed));
   const searchable = $derived(ui.search !== false && !hide.recipes && recipes.length >= Number(ui.search));
 
   $effect.pre(() => {
@@ -93,11 +96,30 @@
     }, cssMs("--modal-close-dur", 150));
   }
 
-  function close(tell = true) {
+  function close(tell = true, idle = false) {
     if (!ui.shown) return;
-    if (tell) fetchNui("close");
+    if (tell) fetchNui("close", { idle });
     hideFrame(() => (ui.shown = false));
   }
+
+  let touched = 0;
+
+  function touch() {
+    touched = performance.now();
+    calm();
+  }
+
+  $effect(() => {
+    const seconds = Number(ui.table?.idle) || 0;
+    if (!seconds || !ui.visible || ui.aside || ui.run) return;
+    touched = performance.now();
+    const id = setInterval(() => {
+      const left = Math.ceil(seconds - (performance.now() - touched) / 1000);
+      if (left <= 0) close(true, true);
+      else if (left <= Math.min(10, seconds / 2)) warn(left);
+    }, 500);
+    return () => clearInterval(id);
+  });
 
   function open(msg) {
     applyLook(msg.look);
@@ -167,12 +189,12 @@
   if (!inGame) mock(new URLSearchParams(location.search).get("table") || "workbench");
 </script>
 
-<svelte:window onkeydown={onkey} />
+<svelte:window onkeydown={onkey} onkeydowncapture={touch} onpointermove={touch} onpointerdown={touch} onwheel={touch} />
 
 {#if ui.shown && ui.table}
   <div class="scrim t-scrim at-{position}" class:is-open={ui.visible} class:is-closing={ui.closing}></div>
-  <div class="stage at-{position}">
-    <div class="frame t-modal as-{layout} {ui.table.theme ? `theme-${ui.table.theme}` : ''}" class:is-open={ui.visible} class:is-closing={ui.closing} style="--cols:{cols};--lines:{lines}" bind:this={frame}>
+  <div class="stage at-{position}" class:hang={hang}>
+    <div class="frame t-modal as-{layout} {ui.table.theme ? `theme-${ui.table.theme}` : ''}" class:is-open={ui.visible} class:is-closing={ui.closing} style="--cols:{cols};--lines:{lines};--sockets:{plan.sockets};--tall:{plan.tall}" bind:this={frame}>
       <header class="toolbar">
         <span class="mark"><Mark icon={ui.table.icon ?? "hammer"} size={21} /></span>
         <div class="titles">
@@ -225,7 +247,7 @@
         {/if}
 
         {#if recipe && layout === "stage"}
-          <Stage {recipe} {pick} onmethod={(index) => select(recipe.index, index)} oncraft={craft} onstop={stop} />
+          <Stage {recipe} {pick} tabbed={plan.tabbed} flow={plan.flow} onmethod={(index) => select(recipe.index, index)} oncraft={craft} onstop={stop} />
         {:else if recipe}
           <section class="pane side">
             {#if layout === "side" && tabs.length > 1}
@@ -233,12 +255,18 @@
             {/if}
             {#if layout === "side" && !hide.recipes && inTab.length > 1}
               <div class="tiles" style="--n:{Math.min(4, inTab.length)}">
-                {#each inTab as r (r.index)}
+                {#each visible as r (r.index)}
                   <RecipeTile recipe={r} status={states.get(r.index)} selected={r.index === pick.recipe} onpick={(index) => index !== pick.recipe && select(index)} />
+                {:else}
+                  <span class="none">{t("no_match")}</span>
                 {/each}
               </div>
             {/if}
-            <Detail {recipe} {pick} side={layout === "side"} onmethod={(index) => select(recipe.index, index)} />
+            {#if layout === "side"}
+              <Side {recipe} {pick} onmethod={(index) => select(recipe.index, index)} />
+            {:else}
+              <Detail {recipe} {pick} tabbed={plan.tabbed} onmethod={(index) => select(recipe.index, index)} />
+            {/if}
             <Actions {recipe} {pick} oncraft={craft} onstop={stop} />
           </section>
         {/if}

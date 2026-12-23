@@ -86,14 +86,11 @@ export function tileOut(node) {
   };
 }
 
-export function pageIn(node, { from = 1 } = {}) {
-  const dist = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--page-slide-distance")) || 8;
-  const blur = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--page-blur")) || 3;
-  return {
-    duration: reduced() ? 0 : cssMs("--page-slide-dur", 250),
-    easing: smooth,
-    css: (t, u) => `opacity:${t};transform:translateX(${from * dist * u}px);filter:blur(${blur * u}px)`,
-  };
+const level = (t) => t;
+
+export function dissolve(node, { leaves = false } = {}) {
+  if (leaves) Object.assign(node.style, { position: "absolute", left: "0", right: "0", top: "0", height: `${node.offsetHeight}px`, pointerEvents: "none" });
+  return { duration: reduced() ? 0 : leaves ? 90 : 180, easing: level, css: (t) => `opacity:${t}` };
 }
 
 export function fadeBlur() {

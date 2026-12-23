@@ -18,11 +18,16 @@ local DAYS <const> = { sun = 1, mon = 2, tue = 3, wed = 4, thu = 5, fri = 6, sat
 local PERIODS <const> = { hour = true, day = true, week = true, month = true }
 local OWNERS <const> = { player = true, job = true, server = true }
 local MOMENTS_SENT <const> = { success = true, failed = true, always = true }
-local MOMENTS <const> = { "start", "success", "guaranteed", "failed", "protected", "stop" }
+local MOMENTS <const> = { "start", "work", "success", "guaranteed", "failed", "protected", "stop" }
+--@ What a prop without an animation of its own can do, see client/effects.lua
+local MOVES <const> = { shake = true, press = true, lift = true, spin = true, sway = true }
 --@ What shows when a recipe has nothing for this moment
 local FALLBACK <const> = { guaranteed = "success", protected = "failed" }
 local COUNT_MOST <const> = 1000000000
 local DURATION_LEAST <const> = 300
+local IDLE_LEAST <const> = 5
+--@ Seconds a table for a few people at once waits for something to happen when the config does not say
+local IDLE_USUAL <const> = 60
 
 local function isList(value)
     return type(value) == "table" and (value[1] ~= nil or next(value) == nil)
@@ -279,7 +284,7 @@ end
 local function readLimits(raw, say, own)
     local out = {}
     for i, entry in ipairs(listOf(raw)) do
-        out[#out + 1] = readLimit(entry, say, i == 1 and own or own .. ":" .. i)
+        out[#out + 1] = readLimit(entry, say, i == 1 and own or own .. "#" .. i)
     end
     return out
 end
@@ -347,6 +352,8 @@ local function readSend(raw, say)
             say("send %d: on has to be \"success\", \"failed\" or \"always\"", i)
         elseif entry.args ~= nil and type(entry.args) ~= "table" then
             say("send %d: args has to be a list", i)
+        elseif entry.must and not name then
+            say("send %d: must = true needs an export, an event can not answer", i)
         else
             out[#out + 1] = { resource = resource, export = name, event = not name and entry.event or nil, clientEvent = not name and entry.clientEvent or nil,
                 args = entry.args or {}, on = on, must = name ~= nil and entry.must == true }
@@ -397,10 +404,17 @@ local function readGame(raw, say)
     return { name = raw.name, options = options, lost = raw.lost or "fail" }
 end
 
---@ A name is an entry of the config, a table is written down on the spot
-local function named(raw, set, say, what)
+--@ A name is an entry of the config, a table is written down on the spot. many = true also takes a list of them
+local function named(raw, set, say, what, many)
     if not raw then
         return nil
+    end
+    if many and type(raw) == "table" and raw[1] ~= nil then
+        local out = {}
+        for i = 1, #raw do
+            out[#out + 1] = named(raw[i], set, say, what)
+        end
+        return out[1] and out or nil
     end
     if type(raw) == "string" then
         if type(set) ~= "table" or type(set[raw]) ~= "table" then
@@ -411,10 +425,57 @@ local function named(raw, set, say, what)
     return type(raw) == "table" and raw or say("%s has to be a name or a table", what)
 end
 
+--@ The parts of an effect that would do nothing without a word
+local function checkEffect(name, effect, say)
+    if type(effect) ~= "table" then
+        return say("effect %s has to be a table", name)
+    end
+    for _, part in ipairs({ "object", "ped", "anim", "light", "particles" }) do
+        if effect[part] and type(effect[part]) ~= "table" then
+            say("effect %s: %s has to be a table", name, part)
+            effect[part] = nil
+        end
+    end
+    local object, ped = effect.object, effect.ped
+    if object and not MOVES[object.move] and not (object.dict and object.clip) then
+        say("effect %s: object needs move = \"shake\", \"press\", \"lift\", \"spin\" or \"sway\", or dict and clip", name)
+    end
+    if ped and not ped.scenario and not (ped.dict and ped.clip) then
+        say("effect %s: ped needs a scenario, or dict and clip", name)
+    end
+    if effect.anim and not (effect.anim.dict and effect.anim.clip) then
+        say("effect %s: anim needs dict and clip", name)
+    end
+    if effect.every and not tonumber(effect.every) then
+        say("effect %s: every has to be a number of ms", name)
+    end
+end
+
+--@ Whether a method can be done without end for nothing. A tool that stays with the player is no price
+---@return string|nil "won" when it works, "lost" when it fails
+local function freeWays(method)
+    local won, lost, tries = #method.uses == 0, #method.uses == 0, false
+    for _, need in ipairs(method.needs) do
+        won, lost = won and not need.onSuccess, lost and not need.onFail
+    end
+    for _, limit in ipairs(method.limits) do
+        tries = tries or limit.tries
+    end
+    if won and #method.limits == 0 then
+        return "won"
+    end
+    local gives = #method.onFail > 0
+    for _, send in ipairs(method.send) do
+        gives = gives or send.on ~= "success"
+    end
+    return lost and gives and not tries and (method.chance and method.chance < 100 or method.game ~= nil) and "lost" or nil
+end
+
 ---@param config table { Tables, Customs, Acts, Effects, Duration, Most }
 ---@return table { tables, vaults, counters, problems, count, table(name), recipe(table, name), method(recipe, name) }
 function CraftBook.new(config)
-    local self = { tables = {}, vaults = {}, counters = {}, problems = {}, jobLimits = {} }
+    local self = { tables = {}, vaults = {}, counters = {}, problems = {}, jobLimits = {}, backs = {} }
+    local backOf = {}
     local byName = {}
     local counterOf, vaultOf = {}, {}
     local shared = {}
@@ -470,6 +531,27 @@ function CraftBook.new(config)
         return vaultOf[id]
     end
 
+    --@ What a player made of a thing in a job, apart from the limits: those also count failures and start over with the time
+    local function back(limit, def, say)
+        local thing, jobs = limit.thing, {}
+        for job in pairs(limit.whileJob) do
+            jobs[#jobs + 1] = job
+        end
+        table.sort(jobs)
+        local name = ("back:%s:%s:%s"):format(def.name, thing.kind, thing.name)
+        counted(name, say)
+        local out, same = backOf[name], table.concat(jobs, "|")
+        if not out then
+            out = { name = name, kind = thing.kind, thing = thing.name, jobs = limit.whileJob, same = same, limits = {} }
+            backOf[name] = out
+            self.backs[#self.backs + 1] = out
+        elseif out.same ~= same then
+            say("limit: takeBack of %s names other jobs in another recipe, give both the same", thing.name)
+        end
+        out.limits[limit.name] = math.min(out.limits[limit.name] or thing.count, thing.count)
+        return out
+    end
+
     --@ Every item has one role in a method, otherwise one of them would be counted twice
     local function roles(method, say)
         local seen = {}
@@ -496,7 +578,12 @@ function CraftBook.new(config)
                     break
                 end
                 if type(set) == "table" and set[moment] ~= nil then
-                    out[moment] = named(set[moment], config.Effects, say, "effects " .. moment) or false
+                    out[moment] = named(set[moment], config.Effects, say, "effects " .. moment, true) or false
+                    for _, one in ipairs(listOf(set[moment])) do
+                        if type(one) == "table" then
+                            checkEffect(moment, one, say)
+                        end
+                    end
                     break
                 end
             end
@@ -572,8 +659,13 @@ function CraftBook.new(config)
         if #method.gives == 0 and #sends > 0 and not recipe.label then
             say("gives nothing, so it needs a label")
         end
-        if #method.uses == 0 and #method.needs == 0 and #method.limits == 0 and got.free ~= true then
-            say("takes nothing and has no limit, anybody could make it without end. Give it one, or free = true when that is meant")
+        if got.free ~= true then
+            local free = freeWays(method)
+            if free == "won" then
+                say("takes nothing and has no limit, anybody could make it without end. Give it one, or free = true when that is meant")
+            elseif free == "lost" then
+                say("a failure takes nothing and gives something, anybody could do that without end. Give the limit tries = true, or free = true when that is meant")
+            end
         end
         roles(method, say)
 
@@ -600,6 +692,9 @@ function CraftBook.new(config)
                 say("limit: takeBack needs whileJob")
             end
             limit.thing = first
+            if limit.takeBack and limit.whileJob and first and (first.kind == "item" or first.kind == "weapon") then
+                method.back = back(limit, def, say)
+            end
         end
         return method
     end
@@ -742,7 +837,17 @@ function CraftBook.new(config)
             return def[field]
         end
         local points = readPoints(def, say)
+        local people = def.people and (whole(def.people, 1) or say("people has to be a whole number from 1")) or nil
+        local idle = def.idle
+        if idle then
+            idle = whole(idle, IDLE_LEAST) or say("idle has to be a whole number of seconds from %d", IDLE_LEAST)
+        elseif idle == nil and people then
+            idle = IDLE_USUAL
+        end
         local out = {
+            people = people,
+            --@ false never closes the window, nil is what Config.Window says
+            idle = idle,
             name = def.name,
             label = def.label or def.name,
             theme = def.theme,
@@ -785,6 +890,15 @@ function CraftBook.new(config)
         collect(out)
         readCategories(def, out, where)
         return out
+    end
+
+    local names = {}
+    for name in pairs(config.Effects or {}) do
+        names[#names + 1] = name
+    end
+    table.sort(names, before)
+    for _, name in ipairs(names) do
+        checkEffect(name, config.Effects[name], reporter("config.effects.lua"))
     end
 
     local defs = {}

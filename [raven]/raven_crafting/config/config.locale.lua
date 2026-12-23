@@ -36,6 +36,11 @@ Config.Locale = {
     limit_all_over = "It was done as often as it can be",
     closed = "This is closed, it opens in %s minutes",
     closed_over = "This is not available any more",
+    in_use = "Somebody is using this, try again in a moment",
+    in_line = "This is in use, you are number %d in line. Stay close",
+    your_turn = "%s is free, it is your turn",
+    idle_closed = "Nothing happened for a while, so the table was closed",
+    others_wait = "Others wait for this, so the table was closed",
     moved = "This is somewhere else now",
     moved_on = "%s is somewhere else now",
     send_refused = "That did not work, you have everything back",
@@ -76,6 +81,7 @@ Config.Locale = {
         limited = "Again in %s",
         closed = "Opens in %s",
         over = "Used up",
+        shut = "Closed",
         gone = "Over",
         carried = "You carry one",
 
@@ -130,5 +136,6 @@ Config.Locale = {
         protected = "Failed, protected",
         done = "Made %d, failed %d",
         no_answer = "Nothing happened, try again",
+        idle_soon = "Closes in %d seconds",
     },
 }

@@ -25,7 +25,11 @@
 --@ marker      { sprite, size, height, distance, offset, rotate, idle, active }, colors as { r, g, b, a }
 --@ blip        { enable = true, name = "Workbench", sprite = 566, color = 3, scale = 0.8 }
 --@ title       { text = "Workbench", distance = 10.0, offset = 0.85, scale = 0.35 }, text in the world
---@ object      { model = "prop_tool_bench02", heading, offset, ground = true, collision = true }
+--@ people      how many can use one point at the same time: 1, 2, ... The others wait in line, see Config.Queue. Left out it is
+--@             everybody. A window that is closed gives the place away, a craft that still runs keeps it
+--@ idle        seconds without a click, a key or a move of the mouse until the window closes by itself. A table with people
+--@             uses 60 when it is left out, every other one what Config.Window says. false never closes it
+--@ object      { model = "prop_tool_bench02", heading, offset, ground = true, collision = true }. effects can move it
 --@ ped         { model = "s_m_y_construct_01", heading, offset, animation = { scenario = "WORLD_HUMAN_HAMMERING" } }
 --@ duration, most, game, act, effects, vaults, verb   for every recipe that does not set its own
 --@ open        when it can be used: { from = "20:00", to = "23:00", days = { "fri", "sat" } }, a list has several times. Dates work
@@ -41,7 +45,7 @@
 --@ gives        what it makes. The first one is the recipe itself, others can have a chance: { item = "scrap", chance = 20 }.
 --@              Left out it gives nothing by itself, then it needs send and a label. image is its picture
 --@ send         tells another script: { export = "my_exp:add", args = { 50 } }, { event = "name" } on the server or
---@              { clientEvent = "name" }. It gets the player, args, the craft and the outcome. on = "success" (when left out),
+--@              { clientEvent = "name" }. It gets the player (not a clientEvent), args, the craft and the outcome. on = "success" (when left out),
 --@              "failed" or "always". must = true asks an export first: when it returns false everything goes back
 --@ verb         the words of the button and the messages: exchange, deliver, sell, wash, claim, upgrade, see verbs in
 --@              config.locale.lua, or a text of your own for the button
@@ -71,6 +75,7 @@
 --@              whileJob = true starts over when the player leaves the jobs that may use the recipe. A list names them:
 --@              whileJob = { "police", "offpolice" }, so going off duty does not count as leaving
 --@              takeBack = true also takes what it made when they leave
+--@              What they do not have any more stays counted, so it does not come back with the job
 --@              owned = true only counts what the player still carries, so what was lost can be made again. Things in a vault
 --@              or a car are not carried
 --@ duration     ms one craft takes
@@ -78,7 +83,8 @@
 --@ game         a game of raven_minigames that comes first: "ring", or { name = "ring", difficulty = "hard" }. Losing it is a
 --@              failure and ends the row, lost = "stop" stops without using anything
 --@ act          what the player does meanwhile, a name of config.effects.lua or a table
---@ effects      { start, success, guaranteed, failed, protected, stop }, names of config.effects.lua or tables
+--@ effects      { start, work, success, guaranteed, failed, protected, stop }, names of config.effects.lua, tables like the ones
+--@              there, or a list of them. What the player, the prop and the ped of the table do, particles, light and sound
 --@ vaults       vaults the ingredients and the money can come from, see config/functions/config.vault.server.lua. The player picks
 --@              one of them. group = "Family" puts them under that name in the list
 --@ jobs, require   like in the table
@@ -90,11 +96,13 @@ AddTable({
     points = {
         { coords = vector3(-341.55, -139.86, 39.01), radius = 1.8, heading = 70.0 },
     },
+    people = 2,
+    object = { model = "prop_tool_bench02", ground = true },
     title = { text = "Workbench", distance = 10.0 },
     blip = { enable = true, name = "Workbench", sprite = 566, color = 3, scale = 0.7 },
     marker = { sprite = 27, size = 1.2, distance = 12.0 },
     act = "bench",
-    effects = { success = "shine", failed = "smoke" },
+    effects = { work = "sparks", success = { "shine", "thumbs_up" }, failed = { "smoke", "facepalm" } },
     vaults = {
         { source = "raven_vault", vault = "personal", label = "Personal vault" },
     },
@@ -114,6 +122,7 @@ AddTable({
             needs = { item = "hammer" },
             chance = 80,
             act = "hammer",
+            effects = { work = "hammering", failed = { "broken", "facepalm" } },
         },
         {
             gives = { item = "fixkit" },

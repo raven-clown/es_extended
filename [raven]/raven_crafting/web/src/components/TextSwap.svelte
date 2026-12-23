@@ -2,18 +2,22 @@
   import { tick, untrack } from "svelte";
   import { reduced, cssMs } from "../lib/motion.js";
 
-  let { value, children, class: cls = "" } = $props();
+  let { value, still = null, children, class: cls = "" } = $props();
 
   let el;
   let shown = $state(untrack(() => value));
   let target = untrack(() => value);
   let timer = 0;
+  let about = untrack(() => still);
 
-  function swap(next) {
+  const same = (a, b) => typeof a === "string" && typeof b === "string" && a.replace(/\d+/g, "0") === b.replace(/\d+/g, "0");
+
+  function swap(next, moved) {
     if (next === target) return;
     target = next;
     clearTimeout(timer);
-    if (!el || reduced()) {
+    if (!el || moved || reduced() || same(next, shown)) {
+      el?.classList.remove("is-exit");
       shown = next;
       return;
     }
@@ -32,7 +36,9 @@
 
   $effect(() => {
     const next = value;
-    untrack(() => swap(next));
+    const moved = still !== about;
+    about = still;
+    untrack(() => swap(next, moved));
   });
 
   $effect(() => () => clearTimeout(timer));

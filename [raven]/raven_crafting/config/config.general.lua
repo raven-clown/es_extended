@@ -20,7 +20,7 @@ Config.Command = "craft"
 Config.ResetCommand = "craftreset"
 
 --@ What another script keeps for a player and a recipe can take, need or give: { custom = "exp", count = 50 }. label is what
---@ players read, icon a name of the list in the README, exp.png in Config.ImagePath is used when it is there. How to read, take and
+--@ players read, icon a name of the icons in the README, exp.png in Config.ImagePath is used when it is there. How to read, take and
 --@ give it is in config.custom.server.lua
 Config.Customs = {
     -- exp = { label = "Experience", icon = "star" },
@@ -49,6 +49,19 @@ Config.Window = {
     --@ Where "side" stands: "right", "left", "center", "top-right", "bottom-right", "top-left" or "bottom-left". A table can set
     --@ its own with position = "left"
     position = "right",
+    --@ Seconds without a click, a key or a move of the mouse until the window closes by itself. A craft that runs never counts.
+    --@ false leaves it open. A table can set its own with idle = 60, one with people uses 60 when it says nothing
+    idle = false,
+}
+
+--@ Tables with people = 2 in their file let that many players use them at once
+Config.Queue = {
+    --@ The others wait in line and are told when it is their turn. false only tells them that the table is in use
+    enable = true,
+    --@ Seconds the place is kept for the next player
+    turn = 15,
+    --@ true opens the window for them at once, false waits until they press the key
+    open = false,
 }
 
 --@ Size and colours of the window. scale 1.0 is the normal size. A colour left out keeps its own value.

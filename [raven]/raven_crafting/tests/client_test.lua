@@ -70,6 +70,17 @@ function RequestNamedPtfxAsset() end
 function HasNamedPtfxAssetLoaded() return true end
 function RemoveNamedPtfxAsset() end
 function UseParticleFxAssetNextCall() end
+function GetEntityHeading() return 90.0 end
+function SetEntityHeading(entity, heading) world.moved[#world.moved + 1] = { entity, "heading", heading } end
+function GetHeadingFromVector_2d() return 45.0 end
+function SetEntityCoordsNoOffset(entity, x, y, z) world.moved[#world.moved + 1] = { entity, x, y, z } end
+function PlayEntityAnim(entity, clip, dict, _, loop) world.moved[#world.moved + 1] = { entity, dict, clip, loop } end
+function StopEntityAnim(entity) world.moved[#world.moved + 1] = { entity, "stopped" } end
+function DrawLightWithRange() world.light = (world.light or 0) + 1 end
+function GetOffsetFromEntityInWorldCoords(entity, x, y, z) return vector3(entity + x, y, z) end
+function StartParticleFxNonLoopedAtCoord(name, x) world.particles[#world.particles + 1] = { name, "at", x } end
+function DeleteEntity() end
+function ShakeGameplayCam(_, much) world.shaken = much end
 function GetPedBoneIndex() return 0 end
 function StartParticleFxNonLoopedOnPedBone(name, ped) world.particles[#world.particles + 1] = { name, ped } end
 
@@ -84,7 +95,11 @@ exports = setmetatable({
         hidePrompt = function() world.text = nil end,
         progress = function(_, options) world.bar = options return coroutine.yield() end,
         cancelProgress = function() world.cancelled = (world.cancelled or 0) + 1 end,
-        playSound = function(_, name, options) world.sounds[#world.sounds + 1] = { name, options.distance } end,
+        playSound = function(_, name, options)
+            world.sounds[#world.sounds + 1] = { name, options.distance }
+            return options.loop and "loop" .. #world.sounds or nil
+        end,
+        stopSound = function(_, id) world.silenced[#world.silenced + 1] = id end,
     },
     raven_core = { getSharedObject = function() return ESX end },
 }, { __call = function(_, name, fn) world.api[name] = fn end })
@@ -93,7 +108,7 @@ local BENCH = vector3(10.0, 10.0, 30.0)
 
 local function load(extra, window)
     world = {
-        state = {}, page = {}, nui = {}, items = {}, handlers = {}, sent = {}, notes = {}, threads = {}, commands = {}, api = {}, particles = {}, sounds = {}, pos = vector3(0.0, 0.0, 0.0),
+        state = {}, page = {}, nui = {}, items = {}, handlers = {}, sent = {}, notes = {}, threads = {}, commands = {}, api = {}, particles = {}, sounds = {}, silenced = {}, moved = {}, pos = vector3(0.0, 0.0, 0.0),
         job = { name = "unemployed", grade = 0 },
     }
     Config, CraftBook, CraftRules, RavenPoints, RavenPointsRules, RavenPointsAdapter = nil, nil, nil, nil, nil, nil
@@ -126,7 +141,9 @@ local function load(extra, window)
 end
 
 local function step(from, ...)
-    for i = from, #world.threads do
+    local i = from - 1
+    while i < #world.threads do
+        i = i + 1
         if world.threads[i] ~= world.scan and coroutine.status(world.threads[i]) == "suspended" then
             assert(coroutine.resume(world.threads[i], ...))
         end
@@ -277,11 +294,102 @@ end)
 
 test("a_craft_close_by_shows_its_effect_on_that_player", function()
     load()
-    net("nearby", 7, 1, 1, 1, 1)
+    net("nearby", 7, 1, 1, 1, 1, 1)
     eq(world.particles, { { "ent_dst_elec_fire_sp", 103 } })
-    net("nearby", 8, 1, 1, 1, 1)
-    net("nearby", 7, 9, 1, 1, 1)
+    net("nearby", 8, 1, 1, 1, 1, 1)
+    net("nearby", 7, 9, 1, 1, 1, 1)
     eq(#world.particles, 1)
+end)
+
+local WORK <const> = {
+    { sound = "hum", loop = true, distance = 5.0, object = { move = "press", size = 1.0, speed = 1000 }, camera = 0.2 },
+    { every = 500, sound = { "hit" }, particles = { dict = "core", name = "bits", at = "table" }, light = { at = "table", duration = 100 } },
+}
+
+local function worked(extra)
+    extra = extra or {}
+    extra.effects = { work = WORK, failed = { object = { dict = "d", clip = "c", duration = 300 } } }
+    load(extra)
+    stand(BENCH)
+    RavenPoints.active().object_entity = 50
+end
+
+test("the_prop_moves_while_somebody_works_and_goes_back", function()
+    worked()
+    net("started", 1, 2, 1, 1)
+    eq(world.moved, { { 1, "heading", 45.0 } })
+    net("round", 1)
+    eq(world.sounds, { { "hum", 5.0 }, { "hit" } })
+    eq({ world.particles[1], world.shaken }, { { "bits", "at", 50.0 }, 0.2 })
+    world.clock = 500
+    step(1)
+    eq(world.moved[#world.moved], { 50, 10.0, 10.0, 29.0 })
+    eq(#world.sounds, 3)
+    net("made", 3)
+    step(1)
+    eq(world.silenced, { "loop1" })
+    eq(world.moved[#world.moved - 1], { 50, 10.0, 10.0, 30.0 })
+    local still = #world.moved
+    step(1)
+    eq(world.sounds[4], nil)
+    eq(world.moved[still + 1], nil)
+end)
+
+test("the_prop_plays_an_animation_of_its_own", function()
+    worked()
+    net("started", 1, 2, 1, 1)
+    net("made", 3)
+    eq(world.moved[2], { 50, "d", "c", false })
+    world.clock = 400
+    step(1)
+    eq(world.moved[3], { 50, "stopped" })
+end)
+
+test("the_newest_action_of_a_prop_is_never_cut_off_by_an_older_one", function()
+    local press = { object = { dict = "d", clip = "work" } }
+    load({ effects = { work = press, success = { object = { dict = "d", clip = "win", duration = 400 } } } })
+    stand(BENCH)
+    RavenPoints.active().object_entity = 50
+    world.clock = 0
+    net("started", 1, 2, 1, 1)
+    net("round", 1)
+    net("made", 1)
+    step(1)
+    local clips = {}
+    for _, row in ipairs(world.moved) do
+        if row[1] == 50 then
+            clips[#clips + 1] = row[3] or row[2]
+        end
+    end
+    eq(clips, { "work", "win" })
+    world.clock = world.clock + 500
+    step(1)
+    eq(world.moved[#world.moved], { 50, "stopped" })
+end)
+
+test("work_close_by_ends_with_the_craft_or_by_itself", function()
+    worked()
+    net("nearby", 7, 1, 1, 2, 1, 0)
+    eq({ #world.sounds, world.shaken }, { 2 })
+    net("nearby", 7, 1, 1, 2, 1, 5)
+    eq(world.silenced, { "loop1" })
+    net("nearby", 7, 1, 1, 2, 1, 0, 9000)
+    step(1)
+    eq(world.silenced, { "loop1", "loop3" })
+end)
+
+test("stopping_the_resource_ends_the_work_and_puts_the_prop_back", function()
+    worked()
+    net("started", 1, 2, 1, 1)
+    net("round", 1)
+    world.clock = 500
+    step(1)
+    world.handlers.onResourceStop("raven_crafting")
+    local last = {}
+    for i = #world.moved - 1, #world.moved do
+        last[#last + 1] = world.moved[i]
+    end
+    eq({ world.silenced, last }, { { "loop1" }, { { 50, 10.0, 10.0, 30.0 }, { 50, "heading", 90.0 } } })
 end)
 
 test("stopping_the_resource_lets_the_player_go", function()
@@ -321,6 +429,47 @@ test("the_window_gets_labels_and_what_the_player_carries", function()
     eq({ open.state.vaults[1].label, open.state.vaults[1].place, open.state.counters[1] }, { "Home", 1, { counter = 1, points = 2 } })
     local things = CraftBook.new(Config).tables[1].things
     eq(open.state.vaults[1].held, { [things[1].kind .. ":" .. things[1].name] = 9 })
+end)
+
+local function closes()
+    local count = 0
+    for _, row in ipairs(world.sent) do
+        count = count + (row[1] == "raven_crafting:close" and 1 or 0)
+    end
+    return count
+end
+
+test("only_a_table_for_a_few_people_tells_that_its_window_closed", function()
+    openBench()
+    world.api.close()
+    eq(closes(), 0)
+    openBench({ people = 1 })
+    eq(shown("open").table.idle, 60)
+    eq(world.nui.close({ idle = true }), { ok = true })
+    eq({ closes(), world.notes[1][1] }, { 1, Config.Locale.idle_closed })
+    load({ people = 1 }, {})
+    net("opened", 1, 1, {}, {})
+    eq(closes(), 1)
+end)
+
+test("the_idle_time_of_the_config_is_for_tables_without_their_own", function()
+    openBench(nil, { idle = 90 })
+    eq(shown("open").table.idle, 90)
+    openBench({ idle = false }, { idle = 90 })
+    eq(shown("open").table.idle, nil)
+end)
+
+test("the_next_in_line_hears_it_and_the_window_can_open_by_itself", function()
+    load({ people = 1 }, {})
+    stand(BENCH)
+    net("turn", 1, 1)
+    eq({ world.notes[1][1], #world.sent }, { Config.Locale.your_turn:format("Bench"), 0 })
+    Config.Queue.open = true
+    net("turn", 1, 1)
+    eq(world.sent, { { "raven_crafting:open", 1, 1 } })
+    net("opened", 1, 1, {}, {})
+    net("late", 1)
+    eq({ world.api.getOpen(), closes() }, { nil, 1 })
 end)
 
 test("a_window_never_opens_for_a_player_who_walked_on", function()

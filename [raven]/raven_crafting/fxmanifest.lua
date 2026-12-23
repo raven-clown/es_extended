@@ -47,9 +47,11 @@ server_scripts {
     "config/functions/config.vault.server.lua",
     "config/functions/config.functions.server.lua",
     "server/counters.lua",
+    "server/answers.lua",
     "server/vaults.lua",
     "server/nearby.lua",
     "server/spots.lua",
+    "server/places.lua",
     "server/main.lua",
 }
 

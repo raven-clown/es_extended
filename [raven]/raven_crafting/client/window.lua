@@ -15,6 +15,7 @@ local last = {}
 Window.craft = function() end
 Window.stop = function() end
 Window.closed = function() end
+Window.idled = function() end
 
 local function send(action, data)
     data = data or {}
@@ -103,6 +104,7 @@ local function readMethod(method, names)
         duration = method.duration,
         most = method.most,
         game = method.game ~= nil,
+        stops = method.game and method.game.lost == "stop" or nil,
         gives = plain(method.gives, names),
         uses = plain(method.uses, names),
         needs = plain(method.needs, names),
@@ -138,8 +140,12 @@ local function readTable(entry)
             index = i, name = recipe.name, label = recipe.label, description = recipe.description, image = recipe.image, methods = methods,
         }
     end
+    local idle = entry.idle
+    if idle == nil then
+        idle = settings.idle
+    end
     return {
-        name = entry.name, label = entry.label, theme = entry.theme, icon = entry.icon, hide = entry.hide, recipes = recipes, categories = entry.categories,
+        idle = idle or nil, name = entry.name, label = entry.label, theme = entry.theme, icon = entry.icon, hide = entry.hide, recipes = recipes, categories = entry.categories,
         layout = entry.layout or settings.layout or "auto", position = entry.position or settings.position or "right",
         side = settings.side, stage = settings.stage,
     }, names
@@ -346,9 +352,12 @@ function Window.tell(text, kind)
     end
 end
 
-RegisterNUICallback("close", function(_, cb)
+--@ idle = true when nobody touched it for too long
+RegisterNUICallback("close", function(data, cb)
     cb({ ok = true })
-    Window.close()
+    if Window.close() and type(data) == "table" and data.idle == true then
+        Window.idled()
+    end
 end)
 
 RegisterNUICallback("pick", function(data, cb)

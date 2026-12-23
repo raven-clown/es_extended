@@ -21,6 +21,20 @@ export function layoutOf(table, count) {
   return count <= Number(table?.stage ?? 8) ? "stage" : "grid";
 }
 
+export function planOf(recipes, side = false) {
+  const methods = recipes.flatMap((r) => r.methods);
+  const extras = (m) => m.boost.length + m.protect.length;
+  const rows = (n) => (n > 0 ? 48 + n * 52 : 0);
+  const height = (m) =>
+    (m.guarantee ? 30 : 0) + (m.gives.length > 1 || m.onFail.length > 0 ? 36 : 0) + rows(m.uses.length + m.needs.length) + (extras(m) > 0 ? 40 + extras(m) * 52 : 0);
+  return {
+    tabbed: recipes.some((r) => r.methods.length > 1),
+    sockets: Math.min(3, Math.max(0, ...methods.map((m) => Math.max(m.boost.length, m.protect.length)))),
+    flow: methods.some((m) => m.uses.length + m.needs.length + m.gives.length + m.onFail.length > 0),
+    tall: side ? 330 + (recipes.length > 1 ? 88 : 0) + Math.max(0, ...recipes.map((r) => (r.methods.length > 1 ? 48 : 0) + Math.max(0, ...r.methods.map(height)))) : 0,
+  };
+}
+
 export function coverOf(method, held, vault) {
   const uses = list(method.uses);
   return { have: uses.filter((use) => haveOf(use, held, vault) >= use.count).length, of: uses.length };
@@ -52,7 +66,8 @@ export function whyDenied(state, recipe, method) {
 }
 
 export function vaultsOf(state, method) {
-  const allowed = list(method?.vaults);
+  if (!list(method?.uses).some(storable)) return [];
+  const allowed = list(method.vaults);
   return list(state?.vaults).filter((v) => allowed.includes(v.index));
 }
 
@@ -91,13 +106,16 @@ export function hoursOf(state, recipe, method, passed = 0) {
     .filter((h) => (h.recipe === 0 && h.method === 0) || (h.recipe === recipe.index && h.method === method.index))
     .map((h) => {
       const left = h.left == null ? null : h.left - passed;
-      return left != null && left <= 0 ? { open: !h.open, left: null } : { open: h.open, left };
+      return left != null && left <= 0 ? { open: !h.open, left: null, turned: true } : { open: h.open, left };
     });
   const shut = rows.filter((r) => !r.open);
   const from = shut.length > 0 ? shut : rows;
   if (from.length === 0) return null;
   const times = from.map((r) => r.left);
-  if (shut.length > 0) return { open: false, left: times.includes(null) ? null : Math.max(...times) };
+  if (shut.length > 0) {
+    const known = shut.every((r) => r.left != null);
+    return { open: false, left: known ? Math.max(...times) : null, ...(shut.some((r) => r.turned) && { turned: true }) };
+  }
   const known = times.filter((n) => n != null);
   return { open: true, left: known.length > 0 ? Math.min(...known) : null };
 }
@@ -152,10 +170,12 @@ export function timesOf(method, held, vault, options = {}) {
   return times;
 }
 
-export function carriedOf(method, held) {
+export function carriedOf(method, held, options = {}, due = false) {
   const needs = list(method.needs);
   const ways = [["onSuccess", method.gives]];
-  if (method.chance !== 100 || method.game) ways.push(["onFail", method.onFail]);
+  const chance = chanceOf(method, options.boost, due);
+  const protect = list(method.protect)[(options.protect || 0) - 1];
+  if (!due && (chance == null || chance < 100 || (method.game && !method.stops)) && !protect?.savesUses) ways.push([protect ? "" : "onFail", method.onFail]);
   return ways.some(([becomes, gives]) => {
     const taken = [...list(method.uses), ...needs.filter((need) => need[becomes])].map((thing) => thing.id);
     return [...list(gives), ...needs.flatMap((need) => list(need[becomes]))].some(
@@ -177,10 +197,10 @@ export function statusOf(recipe, method, ctx, options = {}) {
   const denied = whyDenied(ctx.state, recipe, method);
   if (denied) return { kind: denied === "unavailable" ? "off" : "locked", times: 0 };
   const hours = hoursOf(ctx.state, recipe, method, ctx.passed);
-  if (hours && !hours.open) return hours.left == null ? { kind: "gone", times: 0 } : { kind: "closed", times: 0, wait: hours.left };
+  if (hours && !hours.open) return hours.left == null ? { kind: hours.turned ? "shut" : "gone", times: 0 } : { kind: "closed", times: 0, wait: hours.left };
   const limit = limitOf(ctx.state, method, ctx.passed);
   if (limit && limit.left === 0) return limit.over ? { kind: "over", times: 0 } : { kind: "limited", times: 0, wait: limit.wait };
-  if (carriedOf(method, ctx.held)) return { kind: "carried", times: 0 };
+  if (carriedOf(method, ctx.held, options, guaranteeOf(ctx.state, method)?.due)) return { kind: "carried", times: 0 };
   const vault = vaultsOf(ctx.state, method).find((v) => v.place === ctx.vault) ?? null;
   const short = shortOf(method, ctx.held, vault, options);
   if (short.length > 0) return { kind: "missing", times: 0, missing: short.length };
@@ -188,7 +208,7 @@ export function statusOf(recipe, method, ctx, options = {}) {
   return times > 0 ? { kind: "ready", times } : { kind: "missing", times: 0, missing: 1 };
 }
 
-const ORDER = ["ready", "missing", "carried", "limited", "closed", "over", "gone", "locked", "off"];
+const ORDER = ["ready", "missing", "carried", "limited", "closed", "shut", "over", "gone", "locked", "off"];
 
 export function bestOf(recipe, ctx) {
   let best = null;

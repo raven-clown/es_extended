@@ -108,7 +108,7 @@ export const mockTables = {
     state: { counters: [{ counter: 1, points: 1 }, { counter: 2, points: 162 }], vaults: [], denied: [], hours: [{ recipe: 0, method: 0, open: true, left: 2540 }] },
   },
   police: {
-    table: { name: "police", label: "Police lockers", icon: "shield", hide: {}, categories: [], recipes: police },
+    table: { name: "police", label: "Police lockers", icon: "shield", idle: 45, hide: {}, categories: [], recipes: police },
     held: {},
     state: { counters: [], vaults: [], denied: [], hours: [] },
   },
@@ -131,7 +131,7 @@ for (const mock of Object.values(mockTables)) Object.assign(mock, { names, image
 export const mockLocale = {
   all: "All", search: "Search", close: "Close", ready_count: "%d of %d ready", only_ready: "Ready only", no_match: "Nothing found",
   no_ready: "You have the ingredients for nothing here yet", ready: "Ready", ready_times: "Ready x%d", missing: "%d missing", locked: "Locked",
-  off: "Not available", limited: "Again in %s", carried: "You carry one", method: "Method %d", can_make: "You can make %d now", chance: "Chance", time: "Time", limit: "Left", again: "Again in", closes: "Closes in", opens: "Opens in", closed: "Opens in %s", over: "Used up", gone: "Over", limit_job: "Left for your job", limit_server: "Left for everyone", starts: "Starts with", takes: "What it takes", gets: "What you get", have: "You have %s", have_vault: "%s with the vault", options: "Optional", unknown: "Unknown", sure: "Guaranteed",
+  off: "Not available", limited: "Again in %s", carried: "You carry one", method: "Method %d", can_make: "You can make %d now", chance: "Chance", time: "Time", limit: "Left", again: "Again in", closes: "Closes in", opens: "Opens in", closed: "Opens in %s", over: "Used up", shut: "Closed", gone: "Over", idle_soon: "Closes in %d seconds", limit_job: "Left for your job", limit_server: "Left for everyone", starts: "Starts with", takes: "What it takes", gets: "What you get", have: "You have %s", have_vault: "%s with the vault", options: "Optional", unknown: "Unknown", sure: "Guaranteed",
     extras: "Also gives", keeps: "Not used up", breaks: "Breaks when it fails", used_up: "Used up when it works",
   becomes: "Becomes %s", becomes_failed: "Becomes %s when it fails", source: "Take from",
   inventory: "Inventory only", vault_has: "%d of %d", vault_search: "Search vaults", times: "%s x%d", boost_each: "+%s%, %s left", protect_tools: "Saves the tools, %s left",

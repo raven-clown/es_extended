@@ -92,11 +92,19 @@ Config.Hooks.ProgressOver = function()
     end
 end
 
---@ Plays a sound of config.effects.lua. coords is where it comes from, nil when only this player hears it
-Config.Hooks.PlaySound = function(sound, volume, coords, distance)
+--@ Plays a sound of config.effects.lua. coords is where it comes from, nil when only this player hears it. loop = true goes on
+--@ until StopSound gets what this returned
+Config.Hooks.PlaySound = function(sound, volume, coords, distance, loop)
     if GetResourceState("raven_notify") == "started" then
-        exports.raven_notify:playSound(sound, { volume = volume, coords = coords, distance = distance })
+        return exports.raven_notify:playSound(sound, { volume = volume, coords = coords, distance = distance, loop = loop })
     elseif type(sound) == "table" and sound.name then
         PlaySoundFrontend(-1, sound.name, sound.set, true)
+    end
+end
+
+--@ Ends a sound that was played with loop = true
+Config.Hooks.StopSound = function(id)
+    if GetResourceState("raven_notify") == "started" then
+        exports.raven_notify:stopSound(id)
     end
 end

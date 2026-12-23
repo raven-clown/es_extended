@@ -104,6 +104,15 @@ export function say(text, kind = "info") {
   messageTimer = setTimeout(() => (ui.message = null), 6000);
 }
 
+export function warn(left) {
+  clearTimeout(messageTimer);
+  ui.message = { text: fill(t("idle_soon"), left), kind: "warning", idle: true };
+}
+
+export function calm() {
+  if (ui.message?.idle) ui.message = null;
+}
+
 export function started(craft) {
   clearTimeout(waitTimer);
   ui.result = null;

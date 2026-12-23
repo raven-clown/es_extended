@@ -21,7 +21,7 @@
   const title = $derived(titleOf(recipe, ui.names));
 </script>
 
-<button type="button" class="card rim {status.kind}" class:selected class:running onclick={() => onpick(recipe.index)} title={title}>
+<button type="button" class="card plate {status.kind}" class:selected class:running onclick={() => onpick(recipe.index)} title={title}>
   {#if gives.count > 1}<span class="count">x{short(gives.count)}</span>{/if}
   {#if ICONS[status.kind]}<span class="corner"><Icon name={ICONS[status.kind]} size={11} /></span>{/if}
   <span class="art"><Thing thing={gives} srcs={recipePictures(recipe, ui.images)} /></span>
@@ -43,16 +43,15 @@
     display: flex;
     flex-direction: column;
     align-items: center;
-    padding: calc(9 * var(--u)) calc(5 * var(--u)) calc(5 * var(--u));
+    padding: calc(13 * var(--u)) calc(8 * var(--u)) calc(9 * var(--u));
     color: var(--text);
     cursor: pointer;
   }
   .card:hover {
-    --edge-ring: rgba(255, 255, 255, 0.24);
+    background-color: rgba(255, 255, 255, 0.04);
   }
   .card.selected {
     background-color: var(--accent-soft);
-    --edge-ring: var(--accent-line);
   }
   .art {
     width: var(--art, calc(60 * var(--u)));
@@ -81,7 +80,6 @@
     padding: 0 calc(5 * var(--u));
     border-radius: calc(5 * var(--u));
     background: var(--surface-1);
-    box-shadow: 0 0 0 calc(1 * var(--u)) var(--line);
     font-family: var(--font-head);
     font-size: calc(10.5 * var(--u));
     font-weight: 600;
@@ -143,8 +141,10 @@
     color: var(--muted);
   }
   .state {
+    height: calc(16 * var(--u));
     margin-top: auto;
     max-width: 100%;
+    line-height: calc(16 * var(--u));
     font-family: var(--font-head);
     font-size: calc(11 * var(--u));
     font-weight: 600;

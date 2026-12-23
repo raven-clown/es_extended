@@ -41,11 +41,11 @@
       </div>
     {:else}
       <div class="bar" transition:fadeBlur>
-        {#if method.most > 1}
-          <div class="step"><Stepper bind:value={pick.count} min={1} max={Math.max(1, status.times)} disabled={status.times < 1} maxLabel={t("max")} /></div>
+        {#if recipe.methods.some((m) => m.most > 1)}
+          <div class="step"><Stepper bind:value={pick.count} min={1} max={Math.max(1, Math.min(method.most, status.times))} disabled={status.times < 1 || method.most < 2} maxLabel={t("max")} /></div>
         {/if}
         <button type="button" class="craft" disabled={status.kind !== "ready"} onclick={oncraft}>
-          <TextSwap value={face}>
+          <TextSwap value={face} still={`${pick.recipe}:${pick.method}`}>
             {#snippet children(k)}
               {#if k === "count"}{fill(t("times"), method.button, "").trimEnd()}<SubtleNumber value={pick.count} format={num} />{:else if k === "one"}{method.button}{:else}{k}{/if}
             {/snippet}

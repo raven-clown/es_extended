@@ -28,18 +28,18 @@
 <style>
   .part {
     min-width: 0;
-    min-height: calc(46 * var(--u));
+    height: calc(46 * var(--u));
+    flex-shrink: 0;
     display: flex;
     align-items: center;
     gap: calc(9 * var(--u));
     padding: calc(5 * var(--u)) calc(10 * var(--u)) calc(5 * var(--u)) calc(6 * var(--u));
     border-radius: calc(9 * var(--u));
     background: var(--glass-card);
-    box-shadow: var(--hi), 0 0 0 calc(1 * var(--u)) var(--line);
-    transition: box-shadow var(--dur-fast) var(--ease);
+    transition: background-color var(--dur-fast) var(--ease);
   }
   .lacking {
-    box-shadow: var(--hi), 0 0 0 calc(1 * var(--u)) rgba(var(--red-rgb), 0.3);
+    background-color: rgba(var(--red-rgb), 0.09);
   }
   .well {
     width: calc(34 * var(--u));
@@ -48,7 +48,6 @@
     padding: calc(3 * var(--u));
     border-radius: calc(7 * var(--u));
     background: var(--surface-2);
-    box-shadow: 0 0 0 calc(1 * var(--u)) var(--line);
   }
   .well :global(.ph) {
     width: 100%;

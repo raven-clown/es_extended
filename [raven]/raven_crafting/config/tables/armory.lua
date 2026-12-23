@@ -7,17 +7,23 @@ AddTable({
         { coords = vector3(454.12, -980.12, 30.69), radius = 1.5 },
     },
     marker = { sprite = 27, size = 1.0, distance = 8.0 },
+    --@ One officer at a time, the window closes after 45 seconds without anything
+    people = 1,
+    idle = 45,
     act = "bench",
-    effects = { success = "shine", failed = "smoke" },
+    effects = { work = "rattle", success = "shine", failed = "broken" },
     vaults = {
         { source = "raven_vault", vault = "police", label = "Police armory", jobs = { police = 2 } },
     },
     recipes = {
-        --@ Takes nothing. Who leaves the police gives it back, and gets a new one when they are hired again
+        --@ Takes nothing. Who leaves the police gives it back, and gets a new one when they are hired again. Going off duty is not
+        --@ leaving, write the name of your job for that in whileJob. With owned = true a lost one can be replaced
         {
             gives = { weapon = "WEAPON_STUNGUN" },
             verb = "claim",
-            limit = { count = 1, ever = true, whileJob = true, takeBack = true },
+            limit = { count = 1, ever = true, whileJob = { "police", "offpolice" }, takeBack = true },
+            act = "check",
+            effects = { work = false, success = "done" },
             duration = 1500,
             most = 1,
             hint = "One for every officer",

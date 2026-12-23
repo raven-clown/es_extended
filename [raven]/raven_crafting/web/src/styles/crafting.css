@@ -58,7 +58,10 @@
   --accent-line: rgba(var(--accent-rgb), 0.42);
   --gap: calc(8 * var(--u));
   --card-w: calc(124 * var(--u));
-  --card-h: calc(150 * var(--u));
+  --card-h: calc(165 * var(--u));
+  --socket: calc(122 * var(--u));
+  --ring: calc(204 * var(--u));
+  --altar: max(var(--ring), calc(var(--sockets) * (var(--socket) + 8 * var(--u)) - 8 * var(--u)));
   --grid-w: calc(var(--cols) * var(--card-w) + (var(--cols) - 1) * var(--gap));
   --side-w: calc(496 * var(--u));
   pointer-events: auto;
@@ -80,6 +83,7 @@
   align-items: center;
   gap: calc(10 * var(--u));
   min-width: 0;
+  flex-shrink: 0;
   height: calc(48 * var(--u));
   padding: 0 calc(2 * var(--u));
 }
@@ -213,7 +217,7 @@
 }
 
 .body {
-  height: calc(4 * var(--card-h) + 3 * var(--gap) + 74 * var(--u));
+  height: calc(4 * var(--card-h) + 3 * var(--gap) + 76 * var(--u));
   display: flex;
   align-items: stretch;
   gap: calc(12 * var(--u));
@@ -222,10 +226,24 @@
 .as-side {
   --margin: calc(44 * var(--u));
   width: calc(400 * var(--u));
-  max-height: calc(100vh - 2 * var(--margin));
-  margin: var(--margin);
+  --top: var(--margin);
+  max-height: calc(100vh - var(--top) - var(--margin));
+  margin: var(--top) var(--margin) var(--margin);
   gap: calc(10 * var(--u));
   padding: calc(12 * var(--u));
+}
+
+.stage.hang {
+  align-items: flex-start;
+}
+
+.hang .as-side {
+  --top: max(var(--margin), calc((100vh - var(--tall) * var(--u)) / 2));
+}
+
+.hang.at-bottom-right .as-side,
+.hang.at-bottom-left .as-side {
+  --top: max(var(--margin), calc(100vh - var(--tall) * var(--u) - var(--margin)));
 }
 
 .as-side .body {
@@ -240,7 +258,8 @@
 }
 
 .as-stage {
-  --view: calc(572 * var(--u));
+  --ring: calc(220 * var(--u));
+  --view: calc((572 + max(0, var(--sockets) - 2) * 130) * var(--u));
   --card-h: max(150 * var(--u), (var(--view) - 28 * var(--u) - (var(--lines) - 1) * var(--gap)) / var(--lines));
   --art: calc(64 * var(--u));
 }
@@ -249,6 +268,13 @@
   height: max(var(--view), calc(var(--lines) * var(--card-h) + (var(--lines) - 1) * var(--gap) + 28 * var(--u)));
 }
 
+.tiles .none {
+  grid-column: 1 / -1;
+  padding: calc(14 * var(--u)) 0;
+  text-align: center;
+  font-size: calc(12 * var(--u));
+  color: var(--muted);
+}
 .tiles {
   flex-shrink: 0;
   display: grid;
@@ -277,19 +303,11 @@
   width: var(--side-w);
 }
 
-
-.rim {
-  --edge: calc(4 * var(--u));
-  --edge-ring: var(--frame-ring);
-  border: var(--edge) solid rgba(255, 255, 255, 0.065);
-  border-radius: calc(7 * var(--u) + var(--edge));
-  background: var(--glass-card) padding-box;
-  box-shadow:
-    inset 0 0 0 calc(1 * var(--u)) var(--line),
-    0 0 0 calc(1 * var(--u)) var(--edge-ring);
-  transition:
-    box-shadow var(--dur-fast) var(--ease),
-    background-color var(--dur-fast) var(--ease);
+.plate {
+  border: 0;
+  border-radius: calc(9 * var(--u));
+  background: var(--glass-card);
+  transition: background-color var(--dur-fast) var(--ease);
 }
 
 .filters {

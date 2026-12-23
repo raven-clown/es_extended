@@ -1,6 +1,7 @@
 <script>
   import Part from "./Part.svelte";
   import Slot from "./Slot.svelte";
+  import Swap from "./Swap.svelte";
   import VaultPicker from "./VaultPicker.svelte";
   import { t } from "../lib/state.svelte.js";
 
@@ -8,24 +9,22 @@
 </script>
 
 {#if v.takes.length > 0}
-  <section class:rim={!rows}>
+  <section class:plate={!rows}>
     <div class="line">
       <h3>{t("takes")}</h3>
       {#if v.vaults.length > 0}<VaultPicker {v} />{/if}
     </div>
-    {#if rows}
-      <div class="rows">
+    <Swap key={v.key}>
+      <div class={rows ? "rows" : "slots"} style="--n:{v.takes.length > 4 ? 5 : 4}">
         {#each v.takes as row (row.key)}
-          <Part thing={row.thing} have={row.have} need={row.need} tool={row.tool} note={row.tool ? row.note : ""} />
+          {#if rows}
+            <Part thing={row.thing} have={row.have} need={row.need} tool={row.tool} note={row.tool ? row.note : ""} />
+          {:else}
+            <Slot thing={row.thing} need={row.need} tool={row.tool} lacking={row.lacking} note={row.note} />
+          {/if}
         {/each}
       </div>
-    {:else}
-      <div class="slots" style="--n:{v.takes.length > 4 ? 5 : 4}">
-        {#each v.takes as row (row.key)}
-          <Slot thing={row.thing} need={row.need} tool={row.tool} lacking={row.lacking} note={row.note} />
-        {/each}
-      </div>
-    {/if}
+    </Swap>
   </section>
 {/if}
 
@@ -37,7 +36,7 @@
     flex-direction: column;
     gap: calc(8 * var(--u));
   }
-  .rim {
+  .plate {
     gap: calc(10 * var(--u));
     padding: calc(9 * var(--u)) calc(10 * var(--u)) calc(10 * var(--u));
   }

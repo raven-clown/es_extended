@@ -22,6 +22,24 @@ export function more(node) {
   };
 }
 
+export function glide(node) {
+  let first = true;
+  const inner = node.firstElementChild;
+  const fit = () => {
+    const pad = parseFloat(getComputedStyle(node).paddingTop) * 2 || 0;
+    if (first) node.style.transition = "none";
+    node.style.height = `${inner.offsetHeight + pad}px`;
+    if (!first) return;
+    void node.offsetHeight;
+    node.style.transition = "";
+    first = false;
+  };
+  const sizes = new ResizeObserver(fit);
+  sizes.observe(inner);
+  fit();
+  return { destroy: () => sizes.disconnect() };
+}
+
 export function sideways(node) {
   const roll = (e) => {
     if (node.scrollWidth <= node.clientWidth || e.deltaX !== 0) return;

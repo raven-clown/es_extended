@@ -7,8 +7,14 @@ local job = nil
 local blocked = {}
 --@ The table the server let the player use: { entry, point, counters, vaults, denied, customs, hours }
 local here = nil
---@ The craft that runs: { entry, recipe, method, count, round, duration, act, since, outcome }
+--@ The craft that runs: { entry, recipe, method, count, round, duration, act, spot, work, since, outcome }
 local mine = nil
+--@ Every point as raven_lib placed it: { [table index] = { [point index] = point } }
+local placed = {}
+--@ What goes on around players close by who craft, by their player id
+local theirs = {}
+--@ A craft close by may end without a word when its player leaves
+local LATE_MS <const> = 3000
 
 RavenPoints.showText = Config.Hooks.ShowText or RavenPoints.showText
 RavenPoints.hideText = Config.Hooks.HideText or RavenPoints.hideText
@@ -124,8 +130,9 @@ end
 
 local function build()
     RavenPoints.clear()
-    roaming = {}
+    roaming, placed = {}, {}
     for _, entry in ipairs(book.tables) do
+        placed[entry.index] = {}
         for _, point in ipairs(entry.points) do
             local added = RavenPoints.add({
                 key = entry.name,
@@ -147,6 +154,7 @@ local function build()
                     Window.close()
                 end,
             })
+            placed[entry.index][point.index] = added
             if moves(entry) then
                 roaming[#roaming + 1] = { entry = entry, point = added }
             end
@@ -229,6 +237,9 @@ end
 local function openWindow()
     local point = RavenPoints.active()
     if next(blocked) or Window.entry() or not point or point.key ~= here.entry.name or point.index ~= here.point or mine and mine.method.game then
+        if here.entry.people and not Window.entry() then
+            TriggerServerEvent("raven_crafting:close")
+        end
         return
     end
     local shown = mine and mine.entry == here.entry and mine or nil
@@ -304,6 +315,16 @@ local function stop()
     return true
 end
 
+--@ The player looks at the prop or ped of the table while they work on it
+local function lookAt(point)
+    local entity = point and (point.object_entity or point.ped_entity)
+    if entity and DoesEntityExist(entity) then
+        local me = PlayerPedId()
+        local gap = GetEntityCoords(entity) - GetEntityCoords(me)
+        SetEntityHeading(me, GetHeadingFromVector_2d(gap.x, gap.y))
+    end
+end
+
 RegisterNetEvent("raven_crafting:started", function(tableIndex, recipeIndex, methodIndex, count, duration)
     local entry = book.tables[tableIndex]
     local recipe = entry and entry.recipes[recipeIndex]
@@ -313,10 +334,18 @@ RegisterNetEvent("raven_crafting:started", function(tableIndex, recipeIndex, met
     end
     if mine then
         mine.act.stop()
+        mine.work.stop()
+    end
+    local point = RavenPoints.active()
+    point = point and point.key == entry.name and point or nil
+    if method.act and method.act.face ~= false then
+        lookAt(point)
     end
     mine = {
         entry = entry, recipe = recipe, method = method, count = count, round = 1, duration = duration or method.duration,
         act = RavenAct.start(method.act or {}, -1),
+        spot = { ped = PlayerPedId(), point = point, own = true },
+        work = Effects.play(nil),
     }
     Window.started(entry, numbersOf(mine), method.game ~= nil)
     RavenHooks.run("Started", craftOf(mine))
@@ -358,8 +387,34 @@ Window.closed = function(entry)
     if mine then
         showBar(mine)
     end
+    if entry.people then
+        TriggerServerEvent("raven_crafting:close")
+    end
     RavenHooks.run("Closed", entry.name)
 end
+Window.idled = function()
+    tell("idle_closed", "info")
+end
+
+--@ The player waited in line for a table with people, and a place is free now
+RegisterNetEvent("raven_crafting:turn", function(tableIndex, pointIndex)
+    local entry = book.tables[tableIndex]
+    local point = RavenPoints.active()
+    if not entry then
+        return
+    end
+    tell("your_turn", "success", entry.label)
+    if Config.Queue.open and point and point.key == entry.name and point.index == pointIndex then
+        ask(point)
+    end
+end)
+
+--@ Others wait and nothing happened here for too long
+RegisterNetEvent("raven_crafting:late", function(tableIndex)
+    if Window.entry() == book.tables[tableIndex] and Window.close() then
+        tell("others_wait", "info")
+    end
+end)
 
 RegisterNetEvent("raven_crafting:round", function(round)
     local craft = mine
@@ -374,7 +429,10 @@ RegisterNetEvent("raven_crafting:round", function(round)
         craft.act.stop()
         craft.act = RavenAct.start(craft.method.act or {}, -1)
     end
-    Effects.play(craft.method.effects.start, PlayerPedId())
+    craft.spot.ped = PlayerPedId()
+    craft.work.stop()
+    Effects.play(craft.method.effects.start, craft.spot)
+    craft.work = Effects.play(craft.method.effects.work, craft.spot, true)
     Window.round(craft.entry, round)
     showBar(craft)
 end)
@@ -399,7 +457,8 @@ RegisterNetEvent("raven_crafting:made", function(place, points, limits)
     end
     craft.over, craft.outcome = craft.round, outcome
     closeBar(craft)
-    Effects.play(craft.method.effects[outcome], PlayerPedId())
+    craft.work.stop()
+    Effects.play(craft.method.effects[outcome], craft.spot)
     Window.made(craft.entry, outcome, points, limits)
     if not speaks(craft) then
         report(craft, outcome)
@@ -414,9 +473,10 @@ RegisterNetEvent("raven_crafting:ended", function(made, failed)
     end
     mine = nil
     craft.act.stop()
+    craft.work.stop()
     closeBar(craft)
     if made + failed < craft.count then
-        Effects.play(craft.method.effects.stop, PlayerPedId())
+        Effects.play(craft.method.effects.stop, craft.spot)
     end
     local spoke = speaks(craft)
     if not spoke or Window.leaves(made) then
@@ -442,14 +502,37 @@ RegisterNetEvent("raven_crafting:stored", function(place, counts)
     Window.stored(place, counts)
 end)
 
---@ Somebody close by crafts. moment is 0 when a craft starts, the number of the outcome when it is over
-RegisterNetEvent("raven_crafting:nearby", function(playerId, tableIndex, recipeIndex, methodIndex, moment)
+local function endTheirs(playerId, run)
+    if theirs[playerId] and (not run or theirs[playerId] == run) then
+        theirs[playerId].stop()
+        theirs[playerId] = nil
+    end
+end
+
+--@ Somebody close by crafts. moment is 0 when a craft starts, the number of the outcome when it is over, one more when it was
+--@ stopped. duration only comes when it is not the one of the config
+RegisterNetEvent("raven_crafting:nearby", function(playerId, tableIndex, pointIndex, recipeIndex, methodIndex, moment, duration)
     local entry = book.tables[tableIndex]
     local recipe = entry and entry.recipes[recipeIndex]
     local method = recipe and recipe.methods[methodIndex]
     local player = GetPlayerFromServerId(playerId)
-    if method and player ~= -1 then
-        Effects.play(method.effects[moment == 0 and "start" or Rules.OUTCOMES[moment]], GetPlayerPed(player))
+    endTheirs(playerId)
+    if not method or player == -1 then
+        return
+    end
+    local spot = { ped = GetPlayerPed(player), point = placed[tableIndex] and placed[tableIndex][pointIndex] }
+    if moment ~= 0 then
+        Effects.play(method.effects[Rules.OUTCOMES[moment] or "stop"], spot)
+        return
+    end
+    Effects.play(method.effects.start, spot)
+    if Rules.seen(method.effects.work) then
+        local run = Effects.play(method.effects.work, spot, true)
+        theirs[playerId] = run
+        CreateThread(function()
+            Wait((duration or method.duration) + LATE_MS)
+            endTheirs(playerId, run)
+        end)
     end
 end)
 
@@ -509,8 +592,16 @@ end)
 --@ This event also comes for the resource itself, the one for clients comes too late to give the player back
 AddEventHandler("onResourceStop", function(name)
     blocked[name] = nil
-    if name == GetCurrentResourceName() and mine then
+    if name ~= GetCurrentResourceName() then
+        return
+    end
+    if mine then
         mine.act.stop()
+        mine.work.stop()
         mine = nil
     end
+    for playerId in pairs(theirs) do
+        endTheirs(playerId)
+    end
+    Effects.clear()
 end)

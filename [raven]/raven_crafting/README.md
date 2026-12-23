@@ -18,7 +18,8 @@ Crafting tables, exchanges and deliveries for raven_core. Several ways to make t
 - Ingredients and money from the vaults of [raven_vault](../raven_vault/README.md) or a vault script of your own
 - A game of [raven_minigames](../raven_minigames/README.md) before the craft
 - Jobs, grades, groups, duty and routing buckets for a table, a recipe or a method
-- Animation, scenario, prop, particles and sounds, seen by players close by as well
+- Animation, prop, light, particles and sounds of its own for every table, and for a craft that works or fails. The prop and the ped of the table move too, and players close by see it
+- Tables only a few people can use at once, with a line for the others, and a window that closes when nobody touches it
 
 ## Safe with many players
 
@@ -95,7 +96,7 @@ Every field can also stand in one of its `methods`. A method uses what the recip
 | `duration` | ms one craft takes, 300 at least |
 | `most` | The most in a row |
 | `game` | `"ring"` or `{ name = "ring", difficulty = "hard" }`. Losing it, or stopping while it is on, is a failure and paid at once, it ends the row and the next craft waits for the time of this one. `lost = "stop"` stops and uses nothing |
-| `act`, `effects` | Names of `config.effects.lua`, or tables like the ones there |
+| `act`, `effects` | See [What a table does](#what-a-table-does) |
 | `vaults` | `{ { source = "raven_vault", vault = "personal" } }` |
 | `jobs`, `require` | Who can use it |
 
@@ -114,7 +115,7 @@ The fields of a table and all the rest are explained at the top of `config/table
 | `tries = true` | Counts failures too |
 | `name = "..."` | Shares the count with other recipes that use the same time |
 | `whileJob = true` | Starts over when the player leaves the jobs that may use the recipe. `whileJob = { "police", "offpolice" }` names them, so going off duty is not leaving |
-| `takeBack = true` | With `whileJob`: takes what was made when the player leaves. Only what they carry, and only while they are online |
+| `takeBack = true` | With `whileJob`: takes what was made when the player leaves, when they carry it and are online. What could not be taken stays counted, so it does not come back with the job until `resetLimits` or `/craftreset` |
 | `owned = true` | Counts only what the player still carries, so a lost one can be made again. What is in a vault or a car is not carried |
 
 A recipe can have a list of them, all have to allow it. One taser for each officer, free:
@@ -134,6 +135,38 @@ A recipe can have a list of them, all have to allow it. One taser for each offic
 
 `roam = { show = 1, minutes = 30, tell = true }` in a table shows one of its `points` at a time and moves it every 30 minutes. `tell` sends a message to everyone. `hide = { closed = true }` takes the points away while the table is closed.
 
+### How many people at once
+
+`people = 1` in a table lets one player use a point of it at a time, `people = 3` three. The others wait in line by pressing the key, and hear their number. When a place is free the next one is told and has 15 seconds to take it, then it goes to the one after them. Walking away leaves the line.
+
+`idle = 45` closes the window after 45 seconds without a click, a key or a move of the mouse, and says so in the last ten. A table with `people` uses 60 when it says nothing, so nobody can keep others waiting. `idle = false` keeps the window open even while others wait. A craft that runs is never cut off and keeps the place until it is done.
+
+`Config.Queue` turns the line off, changes the 15 seconds, or opens the window for the next player at once.
+
+### What a table does
+
+`act` is what the player does while they craft, `effects` is what everybody sees and hears. Both stand in a table, a recipe or a method, and take names of `config.effects.lua` or tables like the ones there:
+
+```lua
+act = "hammer",
+object = { model = "prop_tool_bench02", ground = true },
+effects = {
+    work = { object = { move = "press", size = 0.04, speed = 900 }, sound = "nui://my_sounds/press.ogg", loop = true },
+    success = { "shine", "thumbs_up" },
+    failed = { "broken", "facepalm" },
+},
+```
+
+| Moment | When |
+| --- | --- |
+| `start` | A craft begins |
+| `work` | From the start until the craft is over |
+| `success`, `guaranteed` | It worked. `success` is used when `guaranteed` is left out |
+| `failed`, `protected` | It did not. `failed` is used when `protected` is left out |
+| `stop` | The player stopped or walked away |
+
+An effect can move the prop of the table (`object`), let its ped do something (`ped`), add a gesture of the player (`anim`), `particles`, a `light`, a `sound` and a shake of the camera. A model with an animation of its own plays it with `object = { dict = "...", clip = "..." }`, every other model can `shake`, `press`, `lift`, `spin` or `sway`. All fields are at the top of `config.effects.lua`. `effects = { work = false }` in a recipe turns off what the table does.
+
 ### Other scripts
 
 ```lua
@@ -147,7 +180,7 @@ A recipe can have a list of them, all have to allow it. One taser for each offic
 }
 ```
 
-`send` is an `export`, an `event` on the server or a `clientEvent`, or a list of them. An export and an event get the player id, then `args`, the craft and the outcome. `on` is `"success"`, `"failed"` or `"always"`. With `must = true` the export is asked before anything is given: when it returns `false` or fails, the player gets everything back.
+`send` is an `export`, an `event` on the server or a `clientEvent`, or a list of them. An export and an event get the player id, then `args`, the craft and the outcome. `on` is `"success"`, `"failed"` or `"always"`. With `must = true` the export is asked before anything is given: when it returns `false`, fails, or its resource stops before it answered, the player gets everything back.
 
 `custom` are points another script keeps. Name them in `Config.Customs` and write how to read, take and give them in `config/functions/config.custom.server.lua`.
 
@@ -157,12 +190,14 @@ A recipe can have a list of them, all have to allow it. One taser for each offic
 | --- | --- |
 | `layout` | `"side"`, `"stage"` or `"grid"`. Left out it is a panel up to 3 recipes, the big picture up to 8 and the list for more. The numbers are in `Config.Window` |
 | `position` | Where the panel is: `right`, `left`, `center`, `top-right`, `bottom-right`, `top-left`, `bottom-left` |
-| `icon` | In the corner of the window: a name like `shield` or the address of a picture |
+| `icon` | In the corner of the window: a name from the list below or the address of a picture |
 | `categories` | Tabs above the recipes |
 | `hide = { recipes = true }` | Shows one recipe without the list, for a small table |
 | `hide = { categories = true }`, `hide = { all = true }` | No tabs, or no tab for everything |
 | `hide = { locked = true }` | Leaves out recipes the player has no access to |
 | `theme = "forge"` | Puts the class `theme-forge` on the window. Write its colours in `html/custom.css`, an example is in the file |
+
+Icons for a table, a category and `Config.Customs`: `wrench`, `hammer`, `heart`, `medical`, `pistol`, `food`, `flask`, `shirt`, `gem`, `car`, `key`, `star`, `home`, `users`, `box`, `bag`, `vault`, `shield`, `cash`, `bank`, `dirty`, `lock`, `clock`, `stack`, `grid`, `game`, `repeat`, `info`, `alert`. A category can use the address of a picture too.
 
 ### Vaults
 
@@ -174,8 +209,8 @@ The player picks one vault. The list says how many of the ingredients each one c
 
 | File | What is in it |
 | --- | --- |
-| `config.general.lua` | Window, colours, pictures, key, command, time, distance, rate limit, saving, players close by, logs, look of the messages |
-| `config.effects.lua` | Animations, particles and sounds by name |
+| `config.general.lua` | Window, line of waiting players, colours, pictures, key, command, time, distance, rate limit, saving, players close by, logs, look of the messages |
+| `config.effects.lua` | Animations, particles, lights, sounds and moves of the props by name |
 | `config.locale.lua` | Every text |
 | `config.events.lua` | Names of the framework events |
 | `config.database.lua` | Every query |
@@ -250,6 +285,7 @@ The page is built from `web` with `npm install` and `npm run build`. You only ne
 | `getLimits(playerId, table, recipe)` | Every limit as `{ recipe, method, name, per, count, used, left }`. `left` is the seconds until it starts over, `-1` for never |
 | `resetLimits(who, table, recipe)` | Starts them over. `who` is a player id, an identifier or `nil` for everybody. Returns how many |
 | `isOpen(table, recipe, method)` | Whether it can be used now, and the seconds until that changes |
+| `getQueue(table, point)` | `{ users = { ... }, line = { ... } }` with the player ids at a table with `people`. `point` is `1` when it is left out |
 | `getSpots(table)`, `moveSpots(table)` | The points of a table with `roam` that are there now, and moving it at once |
 
 A table without `points` can only be used through the server export. The exports for counters wait for the database the first time, call them in a thread or an event.

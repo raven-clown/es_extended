@@ -86,6 +86,7 @@ export function viewOf(readRecipe, pick) {
   });
 
   return {
+    get key() { return `${recipe.index}:${method.index}`; },
     get recipe() { return recipe; },
     get method() { return method; },
     get methods() { return methods; },

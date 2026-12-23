@@ -6,6 +6,7 @@ All notable changes to raven_lib. Versions follow [semantic versioning](https://
 
 ### Added
 - Points: `hidden = true` on a point takes it away with its marker, prop and ped until it is `false` again. The blip follows with `RavenPoints.refreshBlips()`
+- Points: `RavenPoints.animate(ped, animation)` plays the animation or scenario of a point on a ped
 
 ## [1.4.0] - 2026-12-23
 

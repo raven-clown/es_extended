@@ -1,4 +1,4 @@
-local Rules, Counters, Vaults, Nearby, Spots = CraftRules, CraftCounters, CraftVaults, CraftNearby, CraftSpots
+local Rules, Counters, Answers, Vaults, Nearby, Spots, Places = CraftRules, CraftCounters, CraftAnswers, CraftVaults, CraftNearby, CraftSpots, CraftPlaces
 local book = CraftBook.new(Config)
 
 local SLACK <const> = tonumber(Config.DistanceSlack) or 1.5
@@ -21,6 +21,12 @@ local off = {}
 local OUTCOME <const> = {}
 for i = 1, #Rules.OUTCOMES do
     OUTCOME[Rules.OUTCOMES[i]] = i
+end
+
+--@ The outcomes as numbers, and when a craft starts or ends before it was made
+local MOMENT <const> = { start = 0, stop = #Rules.OUTCOMES + 1 }
+for name, place in pairs(OUTCOME) do
+    MOMENT[name] = place
 end
 
 local craftOf
@@ -223,6 +229,72 @@ local function try(fn, ...)
     return answer, extra
 end
 
+--@ Takes back what a player made in a job they are not in any more. What is not there stays owed, so leaving and coming back
+--@ does not give a new one
+---@param job string The job they left
+local function takeBack(playerId, identifier, back, job)
+    local entry = Counters.of(identifier)
+    local owed, since = 0, 0
+    if entry then
+        owed, since = Counters.get(entry, back.name)
+    end
+    --@ Loading the counters may have waited
+    local player = owed > 0 and Config.FrameworkPlayer(playerId) or nil
+    if not player or player.identifier ~= identifier or player.job and back.jobs[player.job] then
+        return
+    end
+    local count = math.min(owed, player.count(back.kind, back.thing))
+    if count < 1 or not try(player.take, { kind = back.kind, name = back.thing, count = count }, "Left the job " .. job) then
+        return
+    end
+    Counters.set(entry, back.name, owed - count, since)
+    Config.FrameworkLog("Taken back", ("%s left the job %s and gave back %s x%d"):format(player.name(), job, back.thing, count), playerId)
+    notify(playerId, "taken_back", back.thing)
+end
+
+--@ How much of a limit is still owed once things were taken back, nil for a limit that takes nothing back
+local function owedOf(entry, limit)
+    local owed
+    for _, back in ipairs(book.backs) do
+        if back.limits[limit.name] then
+            owed = (owed or 0) + math.ceil(Counters.get(entry, back.name) / back.limits[limit.name])
+        end
+    end
+    return owed
+end
+
+--@ A count that belongs to a job when the player leaves it, and when they come back: they may have been fired while they were
+--@ offline. What was not taken back still counts
+local function changeJob(playerId, identifier, now, before)
+    local affected = false
+    for _, limit in ipairs(book.jobLimits) do
+        affected = affected or limit.whileJob[now] ~= limit.whileJob[before]
+    end
+    for _, back in ipairs(book.backs) do
+        affected = affected or back.jobs[before] and not back.jobs[now]
+    end
+    local entry = affected and Counters.of(identifier) or nil
+    if not entry then
+        return
+    end
+    for _, back in ipairs(book.backs) do
+        if back.jobs[before] and not back.jobs[now] then
+            takeBack(playerId, identifier, back, before)
+        end
+    end
+    for _, limit in ipairs(book.jobLimits) do
+        if limit.whileJob[now] ~= limit.whileJob[before] then
+            local owed = owedOf(entry, limit)
+            local used, since = Counters.get(entry, limit.name)
+            if not owed then
+                Counters.set(entry, limit.name, 0, 0)
+            elseif limit.whileJob[before] and owed < used then
+                Counters.set(entry, limit.name, owed, owed > 0 and since or 0)
+            end
+        end
+    end
+end
+
 local function lost(mine, thing)
     Console.error("trade", "%s x%d could not go back to %s (id %s)", thing.name, thing.count, mine.identifier, mine.playerId)
 end
@@ -246,7 +318,12 @@ local function wants(send, outcome)
 end
 
 local function told(mine, send, outcome)
-    local ok, answer = pcall(sendTo, mine, send, outcome)
+    local ok, answer
+    if send.export then
+        ok, answer = Answers.from(send.resource, sendTo, mine, send, outcome)
+    else
+        ok, answer = pcall(sendTo, mine, send, outcome)
+    end
     if not ok then
         Console.error("send", "%s of %s failed: %s", send.export and send.resource .. ":" .. send.export or send.event or send.clientEvent,
             mine.recipe.name, tostring(answer))
@@ -260,6 +337,28 @@ local function asked(method, outcome)
         if send.must and wants(send, outcome) then
             return send
         end
+    end
+end
+
+--@ Crafts that are counted while a vault or another script still thinks about its answer
+local halfway = {}
+
+--@ The resource stops: everything of such a craft goes back
+local function release(mine)
+    local pending = mine.pending
+    halfway[mine], mine.pending = nil, nil
+    if pending then
+        local player = Config.FrameworkPlayer(mine.playerId)
+        local here = player and player.identifier == mine.identifier
+        for _, row in ipairs(pending.taken) do
+            if not here or not try(player.give, row.thing, pending.reason .. " undone", row.held, true) then
+                lost(mine, row.thing)
+            end
+        end
+    end
+    mine.undo()
+    if mine.choice then
+        Vaults.undo(mine.choice, mine.identifier)
     end
 end
 
@@ -282,7 +381,9 @@ local function trade(mine, own, gives, outcome)
     local why
     local send = ok and asked(mine.method, outcome) or nil
     if send then
+        mine.pending = { taken = taken, reason = reason }
         ok = told(mine, send, outcome)
+        mine.pending = nil
         why = not ok and "send_refused" or nil
         --@ The export may have waited
         local now = Config.FrameworkPlayer(mine.playerId)
@@ -348,6 +449,13 @@ end
 local function reserve(mine, outcome)
     local counted = {}
     mine.limits = nil
+    local back, made = mine.method.back, 0
+    local own = back and Rules.WON[outcome] and Counters.of(mine.identifier) or nil
+    if own then
+        made = mine.method.gives[1].count
+        local owed, since = Counters.get(own, back.name)
+        Counters.set(own, back.name, owed + made, since)
+    end
     for i, limit in ipairs(mine.method.limits) do
         local entry = (limit.tries or Rules.WON[outcome]) and Counters.of(mine.owners[i])
         if entry then
@@ -363,6 +471,10 @@ local function reserve(mine, outcome)
             if since == row.since then
                 Counters.set(row.entry, row.name, used - 1, since)
             end
+        end
+        if own then
+            local owed, since = Counters.get(own, back.name)
+            Counters.set(own, back.name, owed - made, since)
         end
     end
 end
@@ -381,13 +493,32 @@ local function count(mine, outcome)
         mine.points = Rules.points(method, mine.points, outcome)
         Counters.set(counted, method.guarantee.name, mine.points)
     end
+    local player
     for i, limit in ipairs(method.limits) do
         local entry = Counters.of(mine.owners[i])
         if entry then
+            --@ The bag changed since the check
+            player = player or limit.owned and Config.FrameworkPlayer(mine.playerId) or nil
             mine.limits = mine.limits or {}
-            mine.limits[#mine.limits + 1] = { limit.counter, usedOf(limit, Counters.get(entry, limit.name)) }
+            mine.limits[#mine.limits + 1] = { limit.counter, usedOf(limit, pointsOf(limit, entry, player or mine.player)) }
         end
     end
+end
+
+--@ Whether everything still holds after a vault answered. The player may be gone, in another job, or have dropped what they had
+---@return table|nil player
+local function stillFine(mine, own, gives)
+    local player = running[mine.playerId] == mine and Config.FrameworkPlayer(mine.playerId) or nil
+    if not player or player.identifier ~= mine.identifier or player.job ~= mine.player.job then
+        return nil
+    end
+    for i = 1, #own do
+        if player.count(own[i].kind, own[i].name) < own[i].count then
+            return nil
+        end
+    end
+    mine.room.weight, mine.room.max = player.weight()
+    return Rules.fits(own, gives, player.count, mine.room) == nil and player or nil
 end
 
 --@ One craft: rolls, takes and gives
@@ -405,7 +536,12 @@ local function craft(mine, lostGame)
         gives = fitting(mine, own, gives)
     end
 
-    local undo = reserve(mine, outcome)
+    mine.undo = reserve(mine, outcome)
+    halfway[mine] = true
+    local function undo()
+        halfway[mine] = nil
+        mine.undo()
+    end
     if #vault > 0 then
         local who = ("%s (id %s)"):format(mine.identifier, mine.playerId)
         mine.choice.logged = isLogged(mine.entry) == true
@@ -413,18 +549,8 @@ local function craft(mine, lostGame)
             undo()
             return nil, "vault_gone"
         end
-        --@ The vault may have waited: the player may be gone, or have dropped what they had
-        local player = running[mine.playerId] == mine and Config.FrameworkPlayer(mine.playerId) or nil
-        local still = player ~= nil and player.identifier == mine.identifier
-        for i = 1, still and #own or 0 do
-            still = still and player.count(own[i].kind, own[i].name) >= own[i].count
-        end
-        if still then
-            local weight, most = player.weight()
-            mine.room.weight, mine.room.max = weight, most
-            still = Rules.fits(own, gives, player.count, mine.room) == nil
-        end
-        if not still then
+        local player = try(stillFine, mine, own, gives)
+        if not player then
             undo()
             Vaults.back(mine.choice, vault, who)
             return nil, "refused"
@@ -440,10 +566,18 @@ local function craft(mine, lostGame)
         end
         return nil, refusal or "refused"
     end
+    halfway[mine] = nil
     if #vault > 0 then
         Vaults.done(mine.choice)
     end
     count(mine, outcome)
+    --@ Another script agreed after the player left the job
+    if method.back and Rules.WON[outcome] then
+        local player = Config.FrameworkPlayer(mine.playerId, true)
+        if player and player.identifier == mine.identifier and not method.back.jobs[player.job] then
+            changeJob(mine.playerId, mine.identifier, player.job, mine.player.job)
+        end
+    end
     for i = 1, #vault do
         vault[i].vault = true
         mine.stored[vault[i].name] = (mine.stored[vault[i].name] or 0) + vault[i].count
@@ -517,11 +651,30 @@ local function sendCustoms(mine)
     end
 end
 
+--@ What players close by see of a craft. moment is "start", an outcome or "stop"
+local function show(mine, moment)
+    local effects = mine.method.effects
+    if not mine.point then
+        return
+    end
+    local works = Rules.seen(effects.work)
+    mine.working = moment == "start"
+    if works or Rules.seen(effects[moment]) then
+        Nearby.send("raven_crafting:nearby", mine.playerId, mine.entry.name .. ":" .. mine.point.index, mine.point.coords,
+            mine.entry.index, mine.point.index, mine.recipe.index, mine.method.index, MOMENT[moment],
+            moment == "start" and works and mine.duration ~= mine.method.duration and mine.duration or nil)
+    end
+end
+
 local function finish(mine, why, ...)
     if running[mine.playerId] ~= mine then
         return
     end
     running[mine.playerId] = nil
+    Places.touch(mine.playerId, mine.entry, mine.point)
+    if mine.working then
+        show(mine, "stop")
+    end
     if mine.playing then
         RavenHooks.run("StopGame", mine.playerId)
     end
@@ -560,13 +713,6 @@ local function waitOut(mine)
                 return false
             end
         end
-    end
-end
-
-local function show(mine, moment)
-    if mine.point and type(mine.method.effects[moment]) == "table" and mine.method.effects[moment].nearby ~= false then
-        Nearby.send("raven_crafting:nearby", mine.playerId, mine.entry.name .. ":" .. mine.point.index, mine.point.coords,
-            mine.entry.index, mine.recipe.index, mine.method.index, moment == "start" and 0 or OUTCOME[moment])
     end
 end
 
@@ -707,6 +853,7 @@ local function begin(playerId, order)
     CreateThread(function()
         local fine, err = pcall(rounds, mine)
         if not fine then
+            halfway[mine] = nil
             Console.error("tables", "crafting %s for %s (id %s) stopped: %s", mine.recipe.name, mine.who, playerId, tostring(err))
             finish(mine, "refused")
         end
@@ -801,6 +948,37 @@ local function stateOf(playerId, player, entry)
 end
 
 local opening = {}
+--@ Without the window nobody holds a table, only a craft does
+local WINDOW <const> = Config.Window ~= false and not (type(Config.Window) == "table" and Config.Window.enable == false)
+
+Places.busy = function(playerId, entry, point)
+    local mine = running[playerId]
+    return mine ~= nil and mine.entry == entry and mine.point == point
+end
+
+Places.near = function(playerId, spot)
+    if not Spots.at(spot.entry, spot.point) then
+        return false, "moved"
+    end
+    local gap = GetPlayerName(playerId) and gapTo(playerId, spot.point)
+    return gap and gap <= spot.point.radius + SLACK and (spot.entry.whileDead or Config.UseWhileDead or not RavenHooks.blocks("IsDead", playerId))
+end
+
+Places.tell = function(playerId, _, place)
+    Config.FrameworkNotify(playerId, "in_line", "info", place)
+end
+
+Places.turn = function(playerId, spot)
+    TriggerClientEvent("raven_crafting:turn", playerId, spot.entry.index, spot.point.index)
+end
+
+Places.gone = function(playerId, _, why)
+    notify(playerId, why)
+end
+
+Places.late = function(playerId, spot)
+    TriggerClientEvent("raven_crafting:late", playerId, spot.entry.index)
+end
 
 RegisterNetEvent("raven_crafting:open", function(tableIndex, pointIndex)
     local playerId = source
@@ -825,6 +1003,12 @@ RegisterNetEvent("raven_crafting:open", function(tableIndex, pointIndex)
         local allowed, refusal = RavenHooks.allow("CanUse", playerId, entry.name)
         if not allowed then
             return notify(playerId, refusal or "no_access")
+        end
+        if WINDOW then
+            local free, place = Places.enter(playerId, entry, point, true)
+            if not free then
+                return Config.FrameworkNotify(playerId, place and "in_line" or "in_use", "info", place)
+            end
         end
         TriggerClientEvent("raven_crafting:opened", playerId, entry.index, pointIndex, stateOf(playerId, player, entry))
     end)
@@ -859,6 +1043,9 @@ RegisterNetEvent("raven_crafting:start", function(tableIndex, pointIndex, recipe
             return notify(playerId, "vault_gone")
         end
     end
+    if not running[playerId] and not Places.enter(playerId, entry, point, false) then
+        return notify(playerId, "in_use")
+    end
     local started, why, a, b = begin(playerId, {
         entry = entry, point = point, recipe = recipe, method = method, count = times, boost = boost, protect = protect, choice = vault,
         place = vault and choice or nil,
@@ -875,10 +1062,16 @@ RegisterNetEvent("raven_crafting:stop", function()
     stop(source, true)
 end)
 
+--@ Only tables for a few people at once tell that their window closed
+RegisterNetEvent("raven_crafting:close", function()
+    Places.leave(source)
+end)
+
 AddEventHandler("playerDropped", function()
     local playerId = source
     local mine = running[playerId]
     running[playerId], seen[playerId], buckets[playerId], opening[playerId], rests[playerId] = nil, nil, nil, nil, nil
+    Places.leave(playerId)
     if mine then
         log(mine)
         if mine.started then
@@ -1015,6 +1208,11 @@ local function resetLimits(who, tableName, recipeName)
                 if not done[limit.counter] and (not who or limit.per == "player") then
                     done[limit.counter] = true
                     count = count + (Counters.forget(limit.name, who) and 1 or 0)
+                    for _, back in ipairs(book.backs) do
+                        if back.limits[limit.name] then
+                            Counters.forget(back.name, who)
+                        end
+                    end
                 end
             end
         end
@@ -1027,31 +1225,14 @@ end
 
 exports("resetLimits", resetLimits)
 
---@ A count that belongs to a job starts over when the player leaves it, and when they come back: they may have been fired
---@ while they were offline
 AddEventHandler(Config.EventRoute.setJob, function(playerId, job, lastJob)
     local now, before = type(job) == "table" and job.name, type(lastJob) == "table" and lastJob.name
     if not now or not before or now == before then
         return
     end
     local player = Config.FrameworkPlayer(playerId, true)
-    local identifier = player and player.identifier
-    local done = {}
-    for _, limit in ipairs(identifier and book.jobLimits or {}) do
-        local entry = limit.whileJob[now] ~= limit.whileJob[before] and Counters.of(identifier) or nil
-        if entry then
-            local thing = limit.thing
-            local made = done[limit.name] or Counters.get(entry, limit.name)
-            done[limit.name] = made
-            Counters.set(entry, limit.name, 0, 0)
-            --@ Loading the counters may have waited
-            player = limit.takeBack and made > 0 and not limit.whileJob[now] and Config.FrameworkPlayer(playerId) or nil
-            local count = player and player.identifier == identifier and math.min(made * thing.count, player.count(thing.kind, thing.name)) or 0
-            if count > 0 and try(player.take, { kind = thing.kind, name = thing.name, count = count }, "Left the job " .. before) then
-                Config.FrameworkLog("Taken back", ("%s left the job %s and gave back %s x%d"):format(player.name(), before, thing.name, count), playerId)
-                notify(playerId, "taken_back", thing.name)
-            end
-        end
+    if player then
+        changeJob(playerId, player.identifier, now, before)
     end
 end)
 
@@ -1078,6 +1259,14 @@ exports("isOpen", function(tableName, recipeName, methodName)
         return still, still and seconds and less and math.min(seconds, less) or less or still and seconds or nil
     end
     return open, seconds
+end)
+
+--@ Who uses a table with people right now and who waits: { users = { id, ... }, line = { id, ... } }. point is its number in the
+--@ config, the first one when left out
+exports("getQueue", function(tableName, point)
+    local entry = book.table(tableName)
+    local spot = entry and entry.points[math.tointeger(tonumber(point or 1))]
+    return spot and entry.people and Places.list(entry, spot) or nil
 end)
 
 --@ The points of a table that are there now, as numbers of its config
@@ -1181,14 +1370,15 @@ Console.loaded(book.count, "recipes")
 
 AddEventHandler("onResourceStop", function(resource)
     if resource == GetCurrentResourceName() then
+        for mine in pairs(halfway) do
+            release(mine)
+        end
         for _, mine in pairs(running) do
-            if mine.choice then
-                Vaults.undo(mine.choice, mine.identifier or "?")
-            end
             log(mine)
         end
         return Counters.flush(true)
     end
+    Answers.stopped(resource)
     if resource == Config.GameResource then
         for _, mine in pairs(running) do
             if mine.playing then

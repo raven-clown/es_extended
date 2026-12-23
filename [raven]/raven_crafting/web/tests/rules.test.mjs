@@ -112,6 +112,36 @@ test("a weapon the player carries can not be made again, unless it is used up", 
   assert.equal(carriedOf(method({ needs: [weapon("BAT", { onSuccess: [weapon("BAT")] })] }), held), false);
 });
 
+test("a weapon of a failure only counts when that failure can happen", () => {
+  const held = { "weapon:BAT": 1 };
+  const m = method({ chance: 50, onFail: [weapon("BAT")], boost: [item("a", 1, { chance: 25, most: 2 })], protect: [item("wax", 1, { savesUses: true }), item("oil")] });
+  assert.equal(carriedOf(m, held, { boost: { 1: 1 } }), true);
+  assert.equal(carriedOf(m, held, { boost: { 1: 2 } }), false);
+  assert.equal(carriedOf(m, held, { protect: 1 }), false);
+  assert.equal(carriedOf(m, held, { protect: 2 }), true);
+  assert.equal(carriedOf(m, held, {}, true), false);
+  assert.equal(carriedOf(method({ game: true, onFail: [weapon("BAT")] }), held), true);
+  assert.equal(carriedOf(method({ game: true, stops: true, onFail: [weapon("BAT")] }), held), false);
+  assert.equal(carriedOf(method({ chance: undefined, onFail: [weapon("BAT")] }), held), true);
+  const breaks = method({ chance: 50, needs: [item("frame", 1, { onFail: [weapon("BAT")] })] });
+  assert.deepEqual([carriedOf(breaks, held), carriedOf({ ...breaks, protect: [item("oil")] }, held, { protect: 1 })], [true, false]);
+});
+
+test("a table that closes while its window is open is closed and not over", () => {
+  const m = method();
+  const at = (hours, passed) => statusOf(recipe(m), m, ctx({ "item:iron": 50 }, { state: { hours }, passed })).kind;
+  const daily = [{ recipe: 0, method: 0, open: true, left: 30 }];
+  assert.deepEqual([at(daily, 0), at(daily, 31)], ["ready", "shut"]);
+  assert.equal(at([{ recipe: 0, method: 0, open: false }], 0), "gone");
+  assert.equal(at([{ recipe: 0, method: 0, open: false, left: 60 }], 10), "closed");
+});
+
+test("a method that takes nothing out of a vault asks for none", () => {
+  const vaults = [{ place: 1, index: 4, held: {} }];
+  assert.equal(vaultsOf({ vaults }, method({ uses: [], vaults: [4] })).length, 0);
+  assert.equal(vaultsOf({ vaults }, method({ uses: [weapon("BAT")], vaults: [4] })).length, 0);
+});
+
 test("the search looks at names, labels and ingredients", () => {
   const r = recipe(method());
   const names = { "item:kit": "Repair kit", "item:iron": "Iron bar" };

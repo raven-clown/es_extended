@@ -8,6 +8,17 @@ local Rules = CraftRules
 Rules.OUTCOMES = { "success", "guaranteed", "failed", "protected" }
 Rules.WON = { success = true, guaranteed = true }
 
+--@ Whether players close by see any of an effect
+---@param effect table|false|nil One of config.effects.lua or a list of them
+function Rules.seen(effect)
+    for _, one in ipairs(type(effect) == "table" and (effect[1] and effect or { effect }) or {}) do
+        if one.nearby ~= false then
+            return true
+        end
+    end
+    return false
+end
+
 --@ jobs = { police = 2 } is grade 2 and up, { police = { 2, 4 } } only these grades, { police = true } everyone in the job
 ---@param jobs table|nil nil lets everyone in
 function Rules.jobOk(jobs, job, grade)

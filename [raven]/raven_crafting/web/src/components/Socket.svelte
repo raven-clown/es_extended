@@ -17,25 +17,27 @@
 {/snippet}
 
 {#if toggle}
-  <button type="button" class="socket rim" class:on {disabled} aria-pressed={on} onclick={onchange}>
+  <button type="button" class="socket plate" class:on {disabled} aria-pressed={on} onclick={onchange}>
     {@render inside()}
-    <span class="tick"><Icon name="check" size={12} /></span>
+    <span class="ctl"><span class="tick"><Icon name="check" size={12} /></span></span>
   </button>
 {:else}
-  <div class="socket rim" class:on={value > 0}>
+  <div class="socket plate" class:on={value > 0}>
     {@render inside()}
-    <Small {value} {max} {onchange} {label} />
+    <span class="ctl"><Small {value} {max} {onchange} {label} /></span>
   </div>
 {/if}
 
 <style>
   .socket {
+    flex-shrink: 0;
     width: 100%;
+    height: var(--socket);
     min-width: 0;
     display: flex;
     flex-direction: column;
     align-items: center;
-    padding: calc(6 * var(--u)) calc(3 * var(--u));
+    padding: calc(6 * var(--u)) calc(5 * var(--u)) calc(7 * var(--u));
     color: var(--text);
     text-align: center;
   }
@@ -48,7 +50,6 @@
   }
   .on {
     background-color: var(--accent-soft);
-    --edge-ring: var(--accent-line);
   }
   .art {
     width: calc(34 * var(--u));
@@ -75,10 +76,20 @@
     text-overflow: ellipsis;
   }
   .note {
-    margin: calc(1 * var(--u)) 0 calc(5 * var(--u));
+    height: calc(25 * var(--u));
+    margin-top: calc(1 * var(--u));
     font-size: calc(10 * var(--u));
-    line-height: 1.25;
+    line-height: calc(12.5 * var(--u));
     color: var(--muted);
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+  }
+  .ctl {
+    height: calc(30 * var(--u));
+    margin-top: auto;
+    display: grid;
+    place-items: center;
   }
   .tick {
     width: calc(20 * var(--u));

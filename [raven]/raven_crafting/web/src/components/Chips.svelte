@@ -28,8 +28,7 @@
     gap: calc(5 * var(--u));
     padding: calc(3 * var(--u)) calc(9 * var(--u));
     border-radius: calc(6 * var(--u));
-    background: rgba(255, 255, 255, 0.04);
-    box-shadow: 0 0 0 calc(1 * var(--u)) var(--line);
+    background: rgba(255, 255, 255, 0.05);
     font-family: var(--font-body);
     font-size: calc(11 * var(--u));
     line-height: 1.5;

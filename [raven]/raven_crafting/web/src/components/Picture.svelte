@@ -1,7 +1,7 @@
 <script>
   import Icon from "./Icon.svelte";
 
-  let { src = null, srcs = null, label = "", glyph = null, fit = "contain" } = $props();
+  let { src = null, srcs = null, label = "", glyph = null, fit = "contain", eager = false } = $props();
 
   const list = $derived((srcs && srcs.length ? srcs : src ? [src] : []).filter(Boolean));
   const sig = $derived(list.join("|"));
@@ -34,8 +34,8 @@
       <img
         src={current}
         alt=""
-        loading="lazy"
-        decoding="async"
+        loading={eager ? "eager" : "lazy"}
+        decoding={eager ? "sync" : "async"}
         draggable="false"
         class:loaded
         style="object-fit:{fit}"
@@ -81,7 +81,6 @@
     justify-content: center;
     border-radius: calc(10 * var(--u));
     background: linear-gradient(160deg, var(--surface-3) 0%, var(--surface-2) 100%);
-    box-shadow: var(--hi), 0 0 0 calc(1 * var(--u)) var(--line);
     color: var(--muted);
     animation: ph-in var(--dur) var(--ease) both;
   }

@@ -32,12 +32,11 @@
     padding: calc(5 * var(--u)) calc(6 * var(--u)) calc(4 * var(--u));
     border-radius: calc(7 * var(--u));
     background: var(--glass-card);
-    box-shadow: var(--hi), 0 0 0 calc(1 * var(--u)) var(--line-strong);
     text-align: center;
-    transition: box-shadow var(--dur-fast) var(--ease);
+    transition: background-color var(--dur-fast) var(--ease);
   }
   .lacking {
-    box-shadow: var(--hi), 0 0 0 calc(1 * var(--u)) rgba(var(--red-rgb), 0.4);
+    background-color: rgba(var(--red-rgb), 0.1);
   }
   .top {
     width: 100%;
