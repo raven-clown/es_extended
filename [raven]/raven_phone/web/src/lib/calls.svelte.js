@@ -150,5 +150,5 @@ export async function loadHistory() {
 export async function forgetCall(id = null) {
   const { why } = await ask("call", "forget", id);
   if (why) return complain(why);
-  calls.history = id ? calls.history.filter((c) => c.id !== id) : [];
+  calls.history = id ? (calls.history?.filter((c) => c.id !== id) ?? null) : [];
 }

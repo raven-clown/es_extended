@@ -79,7 +79,12 @@ end
 local function look()
     local me = GetEntityCoords(PlayerPedId())
     local lights = {}
+    --@ A prop may have to load first, and others come and go meanwhile
+    local now = {}
     for id, value in pairs(holders) do
+        now[id] = value
+    end
+    for id, value in pairs(now) do
         local player = GetPlayerFromServerId(id)
         local ped = player ~= -1 and GetPlayerPed(player) or 0
         local near = ped ~= 0 and #(GetEntityCoords(ped) - me) <= Hold.distance and IsEntityVisible(ped)

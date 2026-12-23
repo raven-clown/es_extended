@@ -158,7 +158,7 @@
     </form>
   </Sheet>
 {/if}
-{#if asking}<Confirm text={asking.text} yes={asking.yes} onyes={() => asking.run()} onclose={() => setTimeout(() => (asking = null))} />{/if}
+{#if asking}<Confirm text={asking.text} yes={asking.yes} onyes={() => asking.run()} onclose={() => (asking = null)} />{/if}
 
 <style>
   .who {

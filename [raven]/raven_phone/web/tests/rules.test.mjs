@@ -128,3 +128,14 @@ test("the calculator", () => {
   assert.equal(R.reckon([]), 0);
   assert.equal(R.groupDigits("-1234567.891"), "-1,234,567.891");
 });
+
+test("contacts stand under each letter once", () => {
+  const names = ["❤ Bob", "Anna", "Ben", "Émile", "Eva", "Erik", "!!", "เมย์", "แมว", "7up"];
+  const groups = R.byLetter(names.map((name) => ({ name })), "en");
+  const letters = groups.map((g) => g.letter);
+  assert.equal(new Set(letters).size, letters.length);
+  assert.deepEqual(groups.find((g) => g.letter === "B").people.map((p) => p.name), ["❤ Bob", "Ben"]);
+  assert.deepEqual(groups.find((g) => g.letter === "ม").people.map((p) => p.name), ["เมย์", "แมว"]);
+  assert.equal(letters.at(-1), "#");
+  assert.ok(letters.indexOf("A") < letters.indexOf("B"));
+});

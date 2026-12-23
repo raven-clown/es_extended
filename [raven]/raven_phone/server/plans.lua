@@ -152,8 +152,11 @@ function Plans.look()
         for _, row in ipairs(rows) do
             local plan = read(row)
             --@ Written down first: a mistake after this loses one reminder and does not send it for ever
-            Config.DatabasePlanDue(plan.id, plan.due, Plan.due(plan, math.max(os.time(), plan.due)))
-            remind(plan)
+            --@ Nothing changed when somebody moved the appointment meanwhile, it comes again at its new time
+            local changed = Config.DatabasePlanDue(plan.id, plan.due, Plan.due(plan, math.max(os.time(), plan.due)))
+            if (changed or 0) > 0 then
+                remind(plan)
+            end
         end
     until #rows < AT_ONCE
 end

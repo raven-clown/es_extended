@@ -76,7 +76,7 @@ function Chat.read(kind, body, limits)
     end
 end
 
---@ "name width height text"
+--@ body is the name of the picture and the text below it: "name text"
 ---@return string|nil name, string text
 function Chat.picture(body, limits)
     if type(body) ~= "string" then

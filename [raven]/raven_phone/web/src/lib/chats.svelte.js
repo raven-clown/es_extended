@@ -9,12 +9,15 @@ const TYPING_MS = 5000;
 // open is the number of the room on the screen
 export const chats = $state({ list: null, failed: false, rooms: {}, open: null, typing: {}, drafts: {} });
 let turn = 0;
+// What arrives for a chat while it is read for the first time: { [id]: messages }
+const coming = new Map();
 // The calendar hears about appointments in chats
 let planned = () => {};
 export const onPlanned = (run) => (planned = run);
 
 export function forgetChats() {
   turn += 1;
+  coming.clear();
   Object.assign(chats, { list: null, failed: false, rooms: {}, open: null, typing: {}, drafts: {} });
 }
 
@@ -79,8 +82,11 @@ function takeIn(room, value) {
 export async function loadRoom(id) {
   const mine = turn;
   loadPeople();
+  if (!chats.rooms[id] && !coming.has(id)) coming.set(id, []);
   const { value, why } = await ask("chat", "room", id);
   if (mine !== turn) return null;
+  const late = coming.get(id) || [];
+  coming.delete(id);
   if (why) {
     complain(why);
     if (why === "chat_gone") drop(id);
@@ -90,14 +96,18 @@ export async function loadRoom(id) {
   const was = chats.rooms[id];
   // After a break in between the old ones would leave a gap
   const gap = was?.messages.length && value.messages.length && value.more && value.messages[value.messages.length - 1][0] > was.messages[was.messages.length - 1].id;
-  chats.rooms[id] = {
+  const next = {
     id, kind: head.kind, name: head.name || null, picture: head.picture || null, theme: head.theme || null, flags: head.flags, quiet: head.quiet || 0, blocks: !!head.blocks, unread: head.unread,
-    members: head.members.map(readMember), messages: was && !gap ? was.messages : [], waiting: was?.waiting || [], refs: was?.refs || {}, people: was?.people || {}, reactions: {}, more: was && !gap ? was.more : value.more, busy: false,
+    members: head.members.map(readMember), messages: was && !gap ? was.messages : [], waiting: was?.waiting || [], refs: was?.refs || {}, people: was?.people || {}, reactions: {}, more: was && !gap ? was.more : value.more, busy: was?.busy || false,
     pins: (Array.isArray(value.pins) ? value.pins : []).map(readMessage).sort((a, b) => a.id - b.id),
   };
+  if (was && !gap) next.reactions = was.reactions;
+  // The same room goes on: a message on its way or older ones being read still belong to it
+  if (was) Object.assign(was, next);
+  else chats.rooms[id] = next;
   const room = chats.rooms[id];
-  if (was && !gap) room.reactions = was.reactions;
   takeIn(room, value);
+  if (late.length) room.messages = merge(room.messages, late);
   return room;
 }
 
@@ -105,9 +115,11 @@ export async function loadOlder(id) {
   const room = chats.rooms[id];
   if (!room || room.busy || !room.more || !room.messages.length) return false;
   room.busy = true;
-  const { value, why } = await ask("chat", "room", id, room.messages[0].id);
+  const first = room.messages[0].id;
+  const { value, why } = await ask("chat", "room", id, first);
   room.busy = false;
   if (why) return complain(why), false;
+  if (room.messages[0]?.id !== first) return false;
   room.more = value.more;
   takeIn(room, value);
   return true;
@@ -158,7 +170,7 @@ export async function sendTo(room, kind, body, ref = null, again = null) {
     room.messages = merge(room.messages, [done]);
     if (arrived) for (const m of room.members) if (m.uid !== phone.me.uid && room.kind === PAIR) m.reached = message;
   }
-  toList(id, { last: message, sender: phone.me.uid, what: kind, body: clean, unread: 0, ...(room.id ? {} : { number: room.number, name: room.name, picture: room.picture, uid: room.uid }) });
+  toList(id, { last: message, sender: phone.me.uid, what: kind, body: clean, unread: 0, ...(room.id || rowOf(id) ? {} : { number: room.number, name: room.name, picture: room.picture, uid: room.uid }) });
   return id;
 }
 
@@ -183,7 +195,7 @@ const live = {
       const from = room.members.find((v) => v.uid === m.sender);
       if (from) from.read = from.reached = Math.max(from.read, m.id);
       if (m.ref && !room.refs[m.ref] && !room.messages.some((v) => v.id === m.ref)) loadRoom(id);
-    }
+    } else coming.get(id)?.push(m);
     if (chats.typing[id]?.uid === m.sender) delete chats.typing[id];
     const [kind, name, picture, number, shown, face, nick] = head;
     const seen = seeing(id);
@@ -266,7 +278,7 @@ export async function hideMessage(id, message) {
   const { why } = await ask("chat", "hide", id, message);
   if (why) return complain(why);
   const room = chats.rooms[id];
-  room.messages = room.messages.filter((m) => m.id !== message);
+  if (room) room.messages = room.messages.filter((m) => m.id !== message);
 }
 
 // It comes back as a change of the room

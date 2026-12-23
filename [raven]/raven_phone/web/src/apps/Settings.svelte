@@ -22,6 +22,7 @@
   import { NO_BANNER, NO_SOUND, NO_TEXT, OFF, clockText, quietByHand } from "../lib/rules.js";
   import { buzz, hush, play } from "../lib/sound.js";
 
+  let { active } = $props();
   let open = $state(null);
   let picking = $state(null);
   let asking = $state(false);
@@ -93,12 +94,16 @@
   function startCode(goal) {
     code = { goal, old: null, first: null, step: phone.me.code ? "old" : "new" };
   }
+  $effect(() => {
+    if (!active || phone.locked) code = null;
+  });
   const codeTitle = $derived(!code ? "" : t(code.step === "old" ? "code_old" : code.step === "new" ? "code_new" : "code_again"));
   async function codeCheck(value) {
     if (code.step === "old") {
       if (code.goal === "wipe") return wipe(value);
       const { value: got, why } = await ask("self", "unlock", value);
       if (why) return complain(why), false;
+      if (!code) return false;
       if (!got[0]) {
         if (got[1]) {
           complain("code_wait");

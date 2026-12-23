@@ -1,6 +1,7 @@
 <script>
   import Icon from "./Icon.svelte";
   import Sheet from "./Sheet.svelte";
+  import { awake } from "../lib/awake.js";
   import { fade } from "../lib/motion.js";
   import { phone, t } from "../lib/phone.svelte.js";
   import { pictureOf, saveLink, savePicture } from "../lib/picture.js";
@@ -11,6 +12,7 @@
   let step = $state(null);
   let wrong = $state(null);
   let file = $state();
+  let node = $state();
 
   async function run(work) {
     if (step) return;
@@ -23,6 +25,7 @@
   }
   const load = () => link.trim() && run((s) => saveLink(link, s));
   function paste(e) {
+    if (!awake(node)) return;
     const picture = ways.paste && pictureOf(e);
     if (picture) {
       e.preventDefault();
@@ -40,7 +43,7 @@
 <svelte:window onpaste={paste} />
 
 <Sheet title={t("photo_add")} onclose={() => !step && onclose()}>
-  <div class="add">
+  <div class="add" bind:this={node}>
     {#if ways.link}
       <label class="group link">
         <Icon name="link" size={21} />

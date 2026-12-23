@@ -37,7 +37,7 @@
   });
 </script>
 
-<div class="win" class:active class:closing={phone.closing === id} bind:this={node} inert={!active}>
+<div class="win" class:active class:closing={phone.closing === id} bind:this={node} inert={!active || phone.locked}>
   {#if app}
     {#if View}
       {#await View then module}<module.default {active} />{/await}

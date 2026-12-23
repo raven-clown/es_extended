@@ -1,5 +1,6 @@
 <script>
   import Icon from "../components/Icon.svelte";
+  import { calls, front, RINGING } from "../lib/calls.svelte.js";
   import { drag } from "../lib/drag.js";
   import { fold } from "../lib/motion.js";
   import { appById, can, openApp, phone, realMinute, setLight, t, unlock, wallUrl } from "../lib/phone.svelte.js";
@@ -28,7 +29,9 @@
     },
   };
   const key = (e) => {
-    if (phone.shown && !phone.code && !phone.panel && !phone.ring && (e.key === "Enter" || e.key === " ")) unlock();
+    if ((e.key !== "Enter" && e.key !== " ") || e.target.closest?.("button")) return;
+    const call = front() && (calls.big || front().state === RINGING);
+    if (phone.shown && !phone.code && !phone.panel && !phone.ring && !call) unlock();
   };
 </script>
 

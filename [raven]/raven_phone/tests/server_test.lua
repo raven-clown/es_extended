@@ -319,9 +319,14 @@ local function talk(D, by)
     end
     function D.PlanDue(id, before, due)
         local p = D.Plan(id)
+        if world.moves and p then
+            p.due, world.moves = world.moves, nil
+        end
         if p and p.due == before then
             p.due = due
+            return 1
         end
+        return 0
     end
     function D.CleanPlans()
         world.cleaned = (world.cleaned or "") .. "plans "
@@ -509,7 +514,10 @@ local function database()
         row.name, row.about, row.picture, row.named = name, about, picture, named
     end
     function D.SetCode(uid, code) users[uid].code, users[uid].code_size = code, code and #code or 0 end
-    function D.CheckCode(uid, code) return users[uid].code == code end
+    function D.CheckCode(uid, code)
+        Wait(20)
+        return users[uid].code == code
+    end
     function D.Contacts(uid)
         local out = {}
         for number, c in pairs(contacts[uid] or {}) do
@@ -789,6 +797,49 @@ test("the_passcode_is_checked_here_and_wrong_tries_wait", function()
     eq(ask(1, "self", "unlock", "1234"), { true })
     eq(ask(1, "self", "passcode", "1234", false), true)
     eq(ask(1, "self", "unlock", "x"), { true })
+end)
+
+test("many_wrong_passcodes_at_once_are_counted_one_by_one", function()
+    start()
+    fire(1, "open", true, 1, false, true)
+    ask(1, "self", "passcode", false, "1234")
+    pass(5000)
+    Config.Passcode.tries = 3
+    world.sent = {}
+    for i = 1, 6 do
+        world.net.self[2](1, i, "unlock", i == 6 and "1234" or "000" .. i)
+    end
+    pass(3000)
+    local opened, waits = 0, 0
+    for _, m in ipairs(world.sent) do
+        if m[1] == "answer" then
+            opened, waits = opened + (m[4][1] and 1 or 0), waits + (m[4][2] == Config.Passcode.wait and 1 or 0)
+        end
+    end
+    eq({ opened, waits > 0 }, { 0, true })
+end)
+
+test("two_new_names_at_once_are_one_change", function()
+    start()
+    ask(1, "self", "profile", "Fern", "", false)
+    pass(5000)
+    Config.Hooks.WillChangeProfile = function() Wait(50) return true end
+    world.net.self[2](1, 1, "profile", "Fern B", "", false)
+    world.net.self[2](1, 2, "profile", "Fern C", "", false)
+    pass(3000)
+    eq(world.db.users[1].name, "Fern B")
+end)
+
+test("an_app_that_is_refused_leaves_the_old_one", function()
+    start()
+    world.invoking = "my_taxi"
+    local page = function() return { rows = {} } end
+    eq(world.api.addApp({ id = "taxi", label = "Taxi", page = page }), true)
+    eq(world.api.addApp({ id = "taxi", page = page }), false)
+    eq(type(ask(1, "app", "page", "taxi")), "table")
+    Config.Store.most = 1
+    eq(world.api.addApp({ id = "taxi", label = "Taxi 2", page = page }), true)
+    eq(last("apps")[3][1].label, "Taxi 2")
 end)
 
 test("settings_are_cleaned_before_they_are_saved", function()
@@ -1337,6 +1388,17 @@ test("an_appointment_is_kept_changed_and_reminded_of", function()
     eq(#world.console, 0)
 end)
 
+test("an_appointment_moved_at_the_last_moment_is_not_reminded_of_early", function()
+    town()
+    local at = os.time() + 7200
+    ask(1, "plan", "save", false, false, "Dentist", "", at, 60, 0, 420)
+    local row = world.db.plans[1]
+    row.due, world.moves = os.time() - 5, at + 3600
+    world.sent = {}
+    pass(40000)
+    eq({ #pushed(1, "plan"), row.due }, { 0, at + 3600 })
+end)
+
 test("a_group_shares_its_appointments", function()
     local n = town()
     local id = ask(1, "chat", "group", "Crew", false, { n[2], n[3] })
@@ -1413,6 +1475,49 @@ test("a_hook_can_hold_a_message_or_a_call_back", function()
     eq({ ask(1, "chat", "send", n[2], 1, "rude", false) }, { false, "Not like that" })
     eq(#ask(1, "chat", "send", n[2], 1, "nice", false), 4)
     eq({ ask(1, "call", "dial", n[2]) }, { false, "No line" })
+end)
+
+test("two_calls_at_once_are_one_when_the_hook_waits", function()
+    town(function() world.players[3].job = { name = "police", grade = 1 } end)
+    Config.Hooks.WillCall = function() Wait(100) return true end
+    pass(5000)
+    world.sent = {}
+    world.net.call[2](2, 1, "dial", "191")
+    world.net.call[2](2, 2, "dial", "191")
+    pass(1000)
+    eq(#last("calls", 2)[3], 1)
+    eq({ last("answer", 2)[4], key(last("answer", 2)[5]) }, { false, "call_wait" })
+end)
+
+test("who_is_no_admin_any_more_adds_nobody", function()
+    local n = town()
+    local id = ask(1, "chat", "group", "Crew", false, { n[2] })
+    ask(1, "chat", "admin", id, 2, true)
+    pass(5000)
+    local cards = Config.DatabaseCards
+    Config.DatabaseCards = function(...) Wait(300) return cards(...) end
+    world.net.chat[2](1, 1, "add", id, { n[3] })
+    world.net.chat[2](2, 2, "add", id, { n[4] })
+    pass(100)
+    world.net.chat[2](1, 3, "admin", id, 2, false)
+    pass(3000)
+    Config.DatabaseCards = cards
+    eq(#ask(1, "chat", "room", id).room.members, 3)
+end)
+
+test("the_last_one_leaves_while_the_database_is_away", function()
+    local n = town()
+    local id = ask(1, "chat", "group", "Crew", false, { n[2] })
+    ask(2, "chat", "leave", id)
+    ask(1, "chat", "send", id, 1, "bye", false)
+    local drop, before = Config.DatabaseDropMember, #world.console
+    Config.DatabaseDropMember = function(...) drop(...) world.dbDown = true end
+    world.net.chat[2](1, 9, "leave", id)
+    pass(20000)
+    eq({ #world.console - before < 4, world.db.rooms[id] ~= nil }, { true, true })
+    world.dbDown = false
+    pass(5000)
+    eq(world.db.rooms[id], nil)
 end)
 
 test("erasing_a_phone_empties_only_its_own_side", function()
@@ -1524,6 +1629,22 @@ test("a_second_call_waits_is_swapped_and_joined", function()
     eq({ #line(1), #line(2), world.voice[1], world.voice[2] == world.voice[3] }, { 0, 1, nil, true })
     tap(2, "hang", first)
     eq(world.voice, {})
+end)
+
+test("somebody_in_both_calls_is_not_left_on_hold", function()
+    local n = town()
+    local first = tap(1, "dial", n[2])
+    tap(2, "answer", first)
+    local second = tap(3, "dial", n[1])
+    tap(1, "answer", second)
+    local third = tap(3, "dial", n[2])
+    tap(2, "answer", third)
+    eq(tap(3, "merge"), true)
+    eq({ line(2)[1][2], line(2)[2][2] }, { 4, 3 })
+    eq(tap(1, "merge"), true)
+    for id = 1, 3 do
+        eq({ #line(id), line(id)[1][2], world.voice[id] == world.voice[1] }, { 1, 3, true })
+    end
 end)
 
 test("the_first_call_goes_on_when_the_second_ends", function()

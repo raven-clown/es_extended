@@ -1,6 +1,6 @@
 <script>
   import Icon from "./Icon.svelte";
-  import { t } from "../lib/phone.svelte.js";
+  import { phone, t } from "../lib/phone.svelte.js";
 
   let { app, size = 68 } = $props();
   const TINT = {
@@ -17,10 +17,11 @@
     settings: ["#d6dae2", "#8b919e"],
   };
   const tint = $derived(app.builtin ? TINT[app.id] : app.color);
-  const now = new Date();
-  const hour = (now.getHours() % 12) * 30 + now.getMinutes() / 2;
-  const minute = now.getMinutes() * 6;
-  const weekday = now.toLocaleDateString(t("date_locale"), { weekday: "short" });
+  const at = $derived(Math.floor(phone.now / 60000));
+  const now = $derived(new Date(at * 60000));
+  const hour = $derived((now.getHours() % 12) * 30 + now.getMinutes() / 2);
+  const minute = $derived(now.getMinutes() * 6);
+  const weekday = $derived(now.toLocaleDateString(t("date_locale"), { weekday: "short" }));
 </script>
 
 <div class="ti" style:width="{size}px" style:height="{size}px" style:border-radius="{size / 4}px" style:background="linear-gradient({tint[0]}, {tint[1]})">

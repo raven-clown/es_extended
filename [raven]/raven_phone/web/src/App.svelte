@@ -2,7 +2,7 @@
   import { onMount, untrack } from "svelte";
   import { inGame, onGame, send, setMock } from "./lib/nui.js";
   import { cityMinute, load as loadClock } from "./lib/clock.svelte.js";
-  import { applyMotion, can, goHome, isDark, lockPhone, notify, openApp, phone, putAway, t, unlock } from "./lib/phone.svelte.js";
+  import { applyMotion, can, dropUnsaved, goHome, isDark, lockPhone, notify, phone, putAway, t, visit } from "./lib/phone.svelte.js";
   import { calls, front, onCalls, RINGING, tone } from "./lib/calls.svelte.js";
   import { forgetChats, onLive, onPlanned } from "./lib/chats.svelte.js";
   import { forgetPlans, onPlan, plansChanged } from "./lib/plans.svelte.js";
@@ -39,13 +39,10 @@
     document.activeElement?.blur?.();
   }
 
-  function goTo({ id, page, data }) {
-    const run = () => openApp(id, { page, data });
-    if (phone.locked) unlock(run);
-    else run();
-  }
+  const goTo = ({ id, page, data }) => visit(id, { page, data });
 
   function forget() {
+    dropUnsaved();
     phone.notices = [];
     phone.badges = {};
     calls.history = null;

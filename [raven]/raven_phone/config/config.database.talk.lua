@@ -157,7 +157,6 @@ function Config.DatabaseFindRoom(pair)
     return MySQL.scalar.await(("SELECT `id` FROM `%s` WHERE `pair` = ?"):format(ROOMS), { pair })
 end
 
---@ Two people who write each other at the same moment end up in the same room
 ---@param list string[]
 ---@return table<string, boolean> known Which of these pairs have a room
 function Config.DatabaseKnownPairs(list)
@@ -170,6 +169,7 @@ function Config.DatabaseKnownPairs(list)
     return out
 end
 
+--@ Two people who write each other at the same moment end up in the same room
 ---@param room table { id, kind, pair, name, picture }
 ---@param members table { { uid, role }, ... }
 ---@return integer|nil id

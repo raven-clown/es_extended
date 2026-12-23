@@ -323,12 +323,12 @@ function ASK.find(person, number)
     return { Config.DatabaseFindRoom(Chat.pair(person.uid, card.uid)) or false, card.uid, card.number, card.name or false, card.picture or false }
 end
 
---@ target is the number of a room, or a phone number as text for the first message
 --@ What a message of a player can be
 local SENDS <const> = {
     [Chat.TEXT] = true, [Chat.PICTURE] = Config.Pictures.enable, [Chat.PLACE] = Config.Features.places, [Chat.CARD] = Config.Features.contacts,
 }
 
+--@ target is the number of a room, or a phone number as text for the first message
 function ASK.send(person, target, kind, body, ref)
     if Outbox.full() then
         return false, "chat_full"
@@ -738,11 +738,12 @@ end
 
 function ASK.add(person, id, numbers)
     local room, why = lead(person, id)
+    while room and room.adding do
+        Wait(5)
+        room, why = lead(person, id)
+    end
     if not room then
         return false, why
-    end
-    while room.adding do
-        Wait(5)
     end
     room.adding = true
     local ok, value, reason = pcall(function()
@@ -832,9 +833,10 @@ function ASK.leave(person, id)
         heir = (not heir or uid < heir.uid) and member or heir
     end
     if not heir then
+        --@ The outbox tries again by itself while the database is away
+        Outbox.flush()
         while Outbox.waits(room) do
-            Outbox.flush()
-            Wait(50)
+            Wait(500)
         end
         rooms[id] = nil
         Config.DatabaseDropRoom(id)

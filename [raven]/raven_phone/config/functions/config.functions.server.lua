@@ -28,7 +28,7 @@ Config.Hooks.WillChangeProfile = function(playerId, name, about)
     return true
 end
 
---@ Before a notification of a script goes out. notice = { app, title, text }
+--@ Before a notification of a script goes out. notice = { app, title, text }. Not asked for one that goes to everybody (-1)
 Config.Hooks.WillNotify = function(playerId, notice)
     return true
 end

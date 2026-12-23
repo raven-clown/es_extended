@@ -15,7 +15,7 @@
   import { copyText } from "../lib/copy.js";
   import { loadPeople, people } from "../lib/people.svelte.js";
   import { number, openApp, phone, pictureUrl, request, say, t } from "../lib/phone.svelte.js";
-  import { digits } from "../lib/rules.js";
+  import { byLetter, digits } from "../lib/rules.js";
 
   let find = $state("");
   let open = $state(null);
@@ -34,15 +34,7 @@
     const num = digits(text);
     return text ? sorted.filter((c) => c.name.toLowerCase().includes(text) || (num && c.number.includes(num))) : sorted;
   });
-  const groups = $derived.by(() => {
-    const out = [];
-    for (const c of shown) {
-      const letter = ([...c.name].find((v) => /[\p{L}\p{N}]/u.test(v) && !/[เแโใไ]/.test(v)) || "#").toUpperCase();
-      if (out[out.length - 1]?.letter !== letter) out.push({ letter, people: [] });
-      out[out.length - 1].people.push(c);
-    }
-    return out;
-  });
+  const groups = $derived(byLetter(shown, t("date_locale")));
   const stars = $derived(find ? [] : sorted.filter((c) => c.star));
   const one = $derived(open && list?.find((c) => c.number === open));
   const face = (c) => c.picture || c.face;

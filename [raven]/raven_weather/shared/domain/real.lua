@@ -50,7 +50,7 @@ function Real.read(body, codes, valid, now)
     local times, warmth, chance, sky = list(hourly.time), list(hourly.temperature_2m), list(hourly.precipitation_probability), list(hourly.weather_code)
     out.first = whole(times[1], 0, 1 << 40)
     local index = {}
-    for i = 1, #times do
+    for i = 1, out.first and #times or 0 do
         local at, one = name(sky[i]), whole(warmth[i], -90, 70)
         --@ The hours have to follow each other, their place in the list is their time
         if not at or not one or tonumber(times[i]) ~= out.first + (i - 1) * HOUR then

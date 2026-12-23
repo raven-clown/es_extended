@@ -1,8 +1,10 @@
 <script>
+  import { awake } from "../lib/awake.js";
   import { fade, sheet } from "../lib/motion.js";
   let { title = "", onclose, children } = $props();
+  let node = $state();
   const key = (e) => {
-    if (e.key === "Escape") {
+    if (e.key === "Escape" && awake(node)) {
       e.stopPropagation();
       onclose();
     }
@@ -10,7 +12,7 @@
 </script>
 
 <svelte:window onkeydowncapture={key} />
-<div class="hold">
+<div class="hold" bind:this={node}>
   <button class="scrim" tabindex="-1" aria-hidden="true" onclick={onclose} transition:fade={{ time: 220 }}></button>
   <div class="sheet" role="dialog" aria-label={title} in:sheet={{}} out:sheet={{}}>
     <i class="grip"></i>

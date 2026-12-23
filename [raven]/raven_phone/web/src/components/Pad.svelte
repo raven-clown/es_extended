@@ -1,9 +1,11 @@
 <script>
+  import { awake } from "../lib/awake.js";
   import { t } from "../lib/phone.svelte.js";
   let { title, size = 4, disabled = false, check, oncancel } = $props();
   let code = $state("");
   let wrong = $state(false);
   let busy = false;
+  let node = $state();
 
   async function add(digit) {
     if (disabled || busy || code.length >= size) return;
@@ -17,6 +19,7 @@
     wrong = !right;
   }
   function key(e) {
+    if (!awake(node)) return;
     if (/^\d$/.test(e.key)) add(e.key);
     else if (e.key === "Backspace") code = code.slice(0, -1);
   }
@@ -24,7 +27,7 @@
 
 <svelte:window onkeydown={key} />
 
-<div class="pad" class:disabled>
+<div class="pad" class:disabled bind:this={node}>
   <h3>{title}</h3>
   <div class="dots" class:wrong>{#each { length: size } as _, i (i)}<i class:on={i < code.length}></i>{/each}</div>
   <div class="keys">

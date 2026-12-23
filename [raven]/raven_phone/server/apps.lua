@@ -33,17 +33,21 @@ function ServerApps.add(def, owner)
     if not Config.Store.enable then
         return false, "the app store is off in config.apps.lua"
     end
-    if #order >= Config.Store.most then
+    --@ The same resource may add its app again after a change. The old one stays when the new one is refused
+    local ids, id = taken(), type(def) == "table" and def.id
+    local again = id and added[id] and added[id].app.owner == owner
+    if again then
+        ids[id] = nil
+    elseif #order >= Config.Store.most then
         return false, "there are too many apps, see Config.Store.most"
     end
-    --@ The same resource may add its app again after a change
-    if type(def) == "table" and added[def.id] and added[def.id].app.owner == owner then
-        ServerApps.remove(def.id, owner, true)
-    end
-    local app, why = Apps.read(def, owner, taken(), Config.Categories)
+    local app, why = Apps.read(def, owner, ids, Config.Categories)
     if not app then
         Console.warning("apps", "an app of %s was refused: %s", tostring(owner), why)
         return false, why
+    end
+    if again then
+        ServerApps.remove(id, owner, true)
     end
     added[app.id] = { app = app, page = def.page, action = def.action }
     order[#order + 1] = app.id

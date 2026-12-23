@@ -6,7 +6,7 @@
 
 <Sheet {onclose}>
   <p>{text}</p>
-  <button class="btn press" class:bad class:main={!bad} onclick={() => { onclose(); onyes(); }}>{yes}</button>
+  <button class="btn press" class:bad class:main={!bad} onclick={() => { onyes(); onclose(); }}>{yes}</button>
   <button class="btn press" onclick={onclose}>{t("cancel")}</button>
 </Sheet>
 

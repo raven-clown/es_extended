@@ -12,6 +12,8 @@ local batch = empty()
 --@ What is being written and has not arrived yet
 local moving = nil
 local planned = false
+--@ Said once and not every second until the database is back
+local failing = false
 
 Outbox.id = PhoneChat.maker(os.time(), GetGameTimer())
 
@@ -53,8 +55,12 @@ function Outbox.flush()
     moving, batch = batch, empty()
     local sent = moving
     local ok, done = pcall(Config.DatabaseWrite, { messages = sent.messages, calls = sent.calls, rooms = list(sent.rooms), members = list(sent.members) })
-    if not ok or not done then
-        Console.error("database", "%d messages and %d calls wait, they could not be saved: %s", #sent.messages, #sent.calls, ok and "the database refused them" or tostring(done))
+    local first = not failing
+    failing = not ok or not done
+    if failing then
+        if first then
+            Console.error("database", "%d messages and %d calls wait, they could not be saved: %s", #sent.messages, #sent.calls, ok and "the database refused them" or tostring(done))
+        end
         back(sent.messages, "messages")
         back(sent.calls, "calls")
         for row in pairs(sent.rooms) do

@@ -2,7 +2,7 @@
   import Icon from "../components/Icon.svelte";
   import { pop } from "../lib/motion.js";
   import { drag } from "../lib/drag.js";
-  import { appById, can, change, changeDevice, installedApps, isDark, lockPhone, openApp, phone, quiet, realMinute, setLight, t, vibrates } from "../lib/phone.svelte.js";
+  import { appById, can, change, changeDevice, installedApps, isDark, lockPhone, phone, quiet, realMinute, setLight, t, vibrates, visit } from "../lib/phone.svelte.js";
   import { clockOf, clockText, quietByHand } from "../lib/rules.js";
   import { buzz } from "../lib/sound.js";
   import { nowDegrees, nowType } from "../lib/wx.svelte.js";
@@ -41,7 +41,7 @@
     <button class="rnd press" onclick={lockPhone} aria-label={t("lock")}><Icon name="lock" size={30} /></button>
   </div>
 
-  <button class="gd box city press" onclick={() => openApp("weather")} disabled={!installedApps().some((app) => app.id === "weather")}>
+  <button class="gd box city press" onclick={() => visit("weather")} disabled={!installedApps().some((app) => app.id === "weather")}>
     <small>{t("city")}</small>
     <strong>{phone.city.minute == null ? "--:--" : clockText(phone.city.minute, s.hour24)}</strong>
     <span>{!type ? t("weather_none") : `${degrees}° ${t(`sky_${type.sky}`)}`}</span>
@@ -61,7 +61,7 @@
   {/each}
 
   <div class="apps" class:high={!can("quiet")}>
-    {#each quick as id (id)}<button class="rnd gd press" onclick={() => openApp(id)} aria-label={appById(id).label}><Icon name={ICONS[id]} size={33} /></button>{/each}
+    {#each quick as id (id)}<button class="rnd gd press" onclick={() => visit(id)} aria-label={appById(id).label}><Icon name={ICONS[id]} size={33} /></button>{/each}
   </div>
   {#if phone.city.blackout}<p class="gd dark"><Icon name="bolt" size={22} />{t("lights_out")}</p>{/if}
 </div>

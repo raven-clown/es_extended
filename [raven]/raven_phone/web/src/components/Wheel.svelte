@@ -15,6 +15,7 @@
   function scrolled() {
     clearTimeout(settle);
     settle = setTimeout(() => {
+      if (!box) return;
       const next = Math.min(count - 1, Math.max(0, Math.round(box.scrollTop / ROW)));
       if (next !== seen) onchange((seen = next));
     }, 60);

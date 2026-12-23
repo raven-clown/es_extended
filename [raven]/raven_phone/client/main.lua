@@ -225,6 +225,7 @@ end
 RegisterNetEvent("raven_phone:open", function(on, value, data)
     asked = false
     if not on then
+        waitingPage = nil
         close(true)
         if value then
             say(reason(value), "error")
@@ -639,7 +640,9 @@ exports("openApp", function(id, name, data)
 end)
 
 exports("setBadge", function(id, count)
-    send("badge", { id = id, count = math.max(0, math.min(999, math.floor(tonumber(count) or 0))) })
+    count = math.max(0, math.min(999, math.floor(tonumber(count) or 0)))
+    badges[id] = count
+    send("badge", { id = id, count = count })
 end)
 
 --@ Sends something to the web page of an app of the calling resource

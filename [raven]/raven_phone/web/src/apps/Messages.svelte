@@ -124,7 +124,7 @@
   </Sheet>
 {/if}
 {#if muting}<MuteSheet room={muting} onclose={() => (muting = null)} />{/if}
-{#if asking}<Confirm text={t(asking.kind === GROUP ? "chat_clear_group" : "chat_clear_text")} yes={t("chat_clear")} onyes={() => clearChat(asking.id)} onclose={() => setTimeout(() => (asking = null))} />{/if}
+{#if asking}<Confirm text={t(asking.kind === GROUP ? "chat_clear_group" : "chat_clear_text")} yes={t("chat_clear")} onyes={() => clearChat(asking.id)} onclose={() => (asking = null)} />{/if}
 
 <style>
   .rooms {

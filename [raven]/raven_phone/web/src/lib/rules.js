@@ -12,6 +12,17 @@ export function fill(text, ...values) {
   return String(text ?? "").replace(/%s/g, () => values[at++] ?? "");
 }
 
+// People under the first letter of their name, each letter once. A Thai vowel written in front is not the letter
+export function byLetter(people, locale) {
+  const groups = new Map();
+  for (const one of people) {
+    const letter = ([...one.name].find((v) => /[\p{L}\p{N}]/u.test(v) && !/[เแโใไ]/.test(v)) || "#").toUpperCase();
+    if (!groups.has(letter)) groups.set(letter, { letter, people: [] });
+    groups.get(letter).people.push(one);
+  }
+  return [...groups.values()].sort((a, b) => Number(a.letter === "#") - Number(b.letter === "#") || a.letter.localeCompare(b.letter, locale));
+}
+
 export const two = (n) => String(n).padStart(2, "0");
 
 export function clockText(minutes, hour24 = true) {

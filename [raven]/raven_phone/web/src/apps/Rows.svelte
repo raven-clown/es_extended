@@ -1,4 +1,5 @@
 <script>
+  import { untrack } from "svelte";
   import Confirm from "../components/Confirm.svelte";
   import Empty from "../components/Empty.svelte";
   import Icon from "../components/Icon.svelte";
@@ -25,18 +26,24 @@
     if (!why) spot.view = value;
   }
   $effect(() => {
-    if (active) load(stack.length - 1);
+    const at = stack.length - 1;
+    if (active) untrack(() => load(at));
   });
   $effect(() => {
     const go = phone.go;
     if (go?.id !== app.id) return;
     phone.go = null;
     stack = [stack[0], { name: go.page, data: go.data, view: null, why: null }];
-    load(1);
   });
+  let seen = phone.refresh.seq;
   $effect(() => {
     const r = phone.refresh;
-    if (active && r?.id === app.id && (!r.name || r.name === stack[stack.length - 1].name)) load(stack.length - 1);
+    if (r.seq === seen) return;
+    seen = r.seq;
+    untrack(() => {
+      const at = stack.length - 1;
+      if (active && r.id === app.id && (!r.name || r.name === stack[at].name)) load(at);
+    });
   });
 
   function tap(row) {
@@ -49,7 +56,7 @@
   async function run(row, text = null) {
     if (row.page && !row.action) {
       stack = [...stack, { name: row.page, data: row.data ?? null, view: null, why: null }];
-      return load(stack.length - 1);
+      return;
     }
     if (busy) return;
     busy = true;
@@ -57,7 +64,10 @@
     busy = false;
     if (why) return complain(why);
     if (value.say) say(value.say, value.tone === 2);
-    if (value.back && stack.length > 1) stack = stack.slice(0, -1);
+    if (value.back && stack.length > 1) {
+      stack = stack.slice(0, -1);
+      return;
+    }
     if (value.rows?.length && !value.back) stack[stack.length - 1].view = value;
     else load(stack.length - 1);
   }

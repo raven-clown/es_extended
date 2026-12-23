@@ -16,8 +16,10 @@
   let state = $state("");
   let asking = $state(false);
   let timer = null;
-  let dirty = false;
-  let saving = null;
+  // Notes with words nobody saved yet. They go out one after the other, or an older text could arrive last
+  const unsaved = new Set();
+  const mine = phone.me.uid;
+  let line = Promise.resolve();
 
   onMount(async () => {
     const { value, why } = await ask("self", "notes");
@@ -51,50 +53,58 @@
     open = id;
   }
   function touch() {
-    dirty = true;
+    unsaved.add(note.id);
     state = "note_saving";
     clearTimeout(timer);
     timer = setTimeout(save, 1000);
   }
-  async function save() {
-    if (!dirty) return;
+  function save() {
     clearTimeout(timer);
-    // One after the other, or an older text could arrive last
-    await saving;
-    const n = list?.find((v) => v.id === open) || last;
-    if (!n || !dirty) return;
-    dirty = false;
-    saving = ask("self", "note", n.id, n.title, n.body, n.pin ? 1 : 0);
-    const { value, why } = await saving;
-    if (why) {
-      dirty = true;
-      state = "not_saved";
-      if (why !== "note_long" && why !== "notes_full") timer = setTimeout(save, 4000);
-      return complain(why);
-    }
-    n.saved = true;
-    n.changed = value;
-    if (!dirty) state = "note_saved";
+    if (unsaved.size) line = line.then(write);
   }
-  let last = null;
+  async function write() {
+    for (const id of [...unsaved]) {
+      const n = list.find((v) => v.id === id);
+      unsaved.delete(id);
+      // Another character may be here by now
+      if (!n || !phone.booted || phone.me.uid !== mine) continue;
+      const { value, why } = await ask("self", "note", n.id, n.title, n.body, n.pin ? 1 : 0);
+      if (why) {
+        unsaved.add(id);
+        if (open === id) state = "not_saved";
+        complain(why);
+        if (why === "note_long" || why === "notes_full") continue;
+        clearTimeout(timer);
+        timer = setTimeout(save, 4000);
+        return;
+      }
+      n.saved = true;
+      n.changed = value;
+      if (open === id && !unsaved.has(id)) state = "note_saved";
+    }
+  }
   async function close() {
-    last = note;
     const n = note;
+    open = null;
     if (n && !n.saved && !n.title.trim() && !n.body.trim()) {
-      dirty = false;
-      open = null;
-      list = list.filter((v) => v.id !== n.id);
-      return;
+      unsaved.delete(n.id);
+      await line;
+      if (!n.saved) {
+        list = list.filter((v) => v.id !== n.id);
+        return;
+      }
+      unsaved.add(n.id);
     }
     save();
-    open = null;
   }
   async function drop() {
     const n = note;
-    dirty = false;
-    clearTimeout(timer);
-    await saving;
-    if (n.saved && (await request("self", "dropNote", n.id)) === null) return;
+    const had = unsaved.delete(n.id);
+    await line;
+    if (n.saved && (await request("self", "dropNote", n.id)) === null) {
+      if (had) unsaved.add(n.id);
+      return save();
+    }
     open = null;
     list = list.filter((v) => v.id !== n.id);
   }

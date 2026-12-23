@@ -298,6 +298,9 @@ test("a_strange_answer_changes_nothing", function()
     gap.hourly.time[3] = 90000
     eq(#Real.read(gap, codes, valid, 1).sky, 2)
     eq(Real.read({ current = { weather_code = 61, temperature_2m = 5 } }, codes, valid, 1).sky, {})
+    local first = answer(61, 5, 3600)
+    first.hourly.time[1] = "soon"
+    eq(Real.read(first, codes, valid, 1).sky, {})
 end)
 
 test("every_code_is_a_weather_the_server_accepts", function()

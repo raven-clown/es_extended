@@ -356,6 +356,13 @@ local function dial(person, value, hidden)
         return false, why or "call_off"
     end
 
+    --@ After every wait: the player may be gone, or has another call by now
+    local function same()
+        return People.known(person.source) == person and #list(person.uid) == #mine
+    end
+    if not same() then
+        return false, "call_wait"
+    end
     local service = Call.service(Config.Services, number)
     local targets
     if service then
@@ -380,8 +387,7 @@ local function dial(person, value, hidden)
             wentOut(person, number)
             return false, "call_busy"
         end
-        --@ The player may be gone, or has another call by now
-        if People.known(person.source) ~= person or #list(person.uid) ~= #mine then
+        if not same() then
             return false, "call_wait"
         end
         if not target or People.ofNumber(number) ~= target or not Use.carries(target.source) then
@@ -533,6 +539,10 @@ function ASK.merge(person)
             --@ Who hid the number or turned the microphone off in one of them did so for both
             there.hidden = there.hidden or leg.hidden
             there.muted = there.muted or leg.muted
+            there.speaker = there.speaker or leg.speaker
+            if leg.state == Call.TALKING then
+                there.state, there.since = Call.TALKING, there.since or leg.since
+            end
             if uid ~= person.uid then
                 moved[#moved + 1] = leg.person
             end

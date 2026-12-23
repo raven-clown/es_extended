@@ -152,6 +152,7 @@ export function start(setMock, push) {
     if (name === "spot") return { x: 214.3, y: -809.2 };
     if (name === "placeName") return { name: thai ? "ทะเลทรายแกรนด์เซโนรา" : "Grand Senora Desert" };
     if (name !== "ask") return {};
+    (window.phoneAsked ||= []).push([body.event, body.what, ...body.args]);
     await new Promise((done) => setTimeout(done, q.has("slow") ? 1500 : 120));
     const got = answers[body.event][body.what](...body.args);
     return Array.isArray(got) && got[0] === false && typeof got[1] === "string" ? { why: got[1] } : { value: got };

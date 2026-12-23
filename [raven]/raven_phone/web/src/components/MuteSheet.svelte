@@ -8,8 +8,8 @@
   // For how long a chat makes no sound
   let { room, onclose } = $props();
   const pick = (minutes) => {
-    onclose();
     setFlags(room.id, room.flags | MUTED, minutes);
+    onclose();
   };
 </script>
 

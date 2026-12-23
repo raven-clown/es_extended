@@ -9,6 +9,7 @@ let due = new Map();
 let ticker = null;
 let ringTimer = null;
 let lastCity = null;
+let turn = 0;
 
 const plan = () => {
   due = new Map();
@@ -27,7 +28,18 @@ export function keep() {
   plan();
 }
 
+function silence() {
+  phone.ring = null;
+  phone.peek = phone.tone === "in";
+  clearTimeout(ringTimer);
+  hush();
+  tellNear("alarm");
+}
+
 export function load(text) {
+  // Nothing of the last character rings on, and nothing is kept: it would be written to the new one
+  turn += 1;
+  if (phone.ring) silence();
   let saved = {};
   try {
     saved = JSON.parse(text || "{}");
@@ -42,11 +54,7 @@ export function load(text) {
 
 export function stopRing(snooze = false) {
   const ring = phone.ring;
-  phone.ring = null;
-  phone.peek = phone.tone === "in";
-  clearTimeout(ringTimer);
-  hush();
-  tellNear("alarm");
+  silence();
   if (!ring) return;
   const alarm = clock.alarms.find((a) => a.id === ring.id);
   if (alarm) {
@@ -57,7 +65,9 @@ export function stopRing(snooze = false) {
 }
 
 async function ring(value) {
+  const mine = turn;
   const { yes } = await send("canRing");
+  if (mine !== turn) return;
   if (yes === false) {
     const alarm = clock.alarms.find((a) => a.id === value.id);
     if (alarm && !alarm.days) alarm.on = false;

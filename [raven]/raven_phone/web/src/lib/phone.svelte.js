@@ -98,13 +98,20 @@ let saveTimer;
 let unsaved = false;
 async function saveSettings() {
   unsaved = false;
+  const mine = phone.me.uid;
   const { why } = await ask("self", "settings", JSON.stringify(phone.settings));
-  if (!why) return;
+  if (!why || !phone.booted || phone.me.uid !== mine) return;
   complain(why === "settings_big" ? why : "not_saved");
   if (why !== "settings_big" && !unsaved) {
     unsaved = true;
     saveTimer = setTimeout(saveSettings, 5000);
   }
+}
+
+// The character is gone, what was not saved yet must not go to the next one
+export function dropUnsaved() {
+  clearTimeout(saveTimer);
+  unsaved = false;
 }
 
 export function change(values) {
@@ -154,16 +161,18 @@ export function goHome() {
   setTimeout(() => (phone.closing = null), ms("app") + 20);
 }
 
+let after = null;
 export function lockPhone() {
+  after = null;
   phone.locked = true;
   phone.code = false;
   phone.panel = null;
   phone.sheet = null;
 }
 
-let after = null;
 export function unlock(then = null) {
   after = then || after;
+  phone.panel = null;
   if (phone.me.code) {
     phone.code = true;
     return;
@@ -181,6 +190,13 @@ export function opened() {
 export function stayLocked() {
   phone.code = false;
   after = null;
+}
+
+// Opens an app from anywhere, also from the lock screen
+export function visit(id, how) {
+  const run = () => openApp(id, how);
+  if (phone.locked) unlock(run);
+  else run();
 }
 
 export function install(app) {
@@ -247,9 +263,7 @@ export function notify(value) {
 export function openNotice(notice) {
   phone.banner = null;
   phone.notices = phone.notices.filter((n) => n.id !== notice.id);
-  const run = () => openApp(notice.app, { page: notice.page, data: notice.data });
-  if (phone.locked) unlock(run);
-  else run();
+  visit(notice.app, { page: notice.page, data: notice.data });
 }
 
 export function putAway() {

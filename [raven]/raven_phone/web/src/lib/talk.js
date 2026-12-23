@@ -53,7 +53,7 @@ export function lines(messages) {
     const before = messages[i - 1];
     const after = messages[i + 1];
     const near = (a, b) => a && b && a.sender === b.sender && a.kind !== EVENT && b.kind !== EVENT && Math.abs(b.at - a.at) < TOGETHER_MS && day(a.at) === day(b.at);
-    if (!before || day(before.at) !== day(m.at)) out.push({ key: `d${day(m.at)}`, day: m.at });
+    if (!before || day(before.at) !== day(m.at)) out.push({ key: `d${m.key}`, day: m.at });
     out.push({ key: m.key, m, first: !near(before, m), last: !near(m, after) });
   });
   return out;

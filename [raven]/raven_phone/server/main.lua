@@ -153,7 +153,7 @@ function SELF.settings(person, text)
     return true
 end
 
-function SELF.profile(person, name, about, picture)
+SELF.profile = inTurn(function(person, name, about, picture)
     name = Text.clean(name, LIMITS.profileName)
     about = Text.clean(about or "", LIMITS.profileAbout, true)
     if not name or name == "" or not about then
@@ -181,7 +181,7 @@ function SELF.profile(person, name, about, picture)
         Config.FrameworkLog("Profile changed", ("%s to %s"):format(before or "?", name), person.identifier, nil, { before = before, after = name })
     end
     return named
-end
+end)
 
 function SELF.contacts(person)
     local out = {}
@@ -268,7 +268,8 @@ local function isCode(value)
     return type(value) == "string" and (#value == 4 or #value == 6) and value:find("^%d+$") ~= nil
 end
 
---@ Wrong tries end after a while, for changing the passcode as well as for the lock screen
+--@ Wrong tries end after a while, for changing the passcode as well as for the lock screen. Only in turn, or many at once
+--@ would all count as the first try
 local function checkCode(person, value)
     if (person.codeSize or 0) == 0 then
         return true
@@ -290,11 +291,11 @@ local function checkCode(person, value)
 end
 
 --@ { true } or { false, seconds to wait }
-function SELF.unlock(person, value)
+SELF.unlock = inTurn(function(person, value)
     return { checkCode(person, value) }
-end
+end)
 
-function SELF.passcode(person, old, new)
+SELF.passcode = inTurn(function(person, old, new)
     local right, wait = checkCode(person, old)
     if not right then
         return false, wait > 0 and "code_wait" or "code_wrong"
@@ -306,9 +307,9 @@ function SELF.passcode(person, old, new)
     Config.DatabaseSetCode(person.uid, new)
     person.codeSize = new and #new or 0
     return true
-end
+end)
 
-function SELF.wipe(person, value)
+SELF.wipe = inTurn(function(person, value)
     local right, wait = checkCode(person, value)
     if not right then
         return false, wait > 0 and "code_wait" or "code_wrong"
@@ -323,7 +324,7 @@ function SELF.wipe(person, value)
     Pictures.wiped(rows)
     person.codeSize = 0
     return boot(person)
-end
+end)
 
 if not Config.Features.passcode then
     SELF.passcode = nil
@@ -572,7 +573,8 @@ local function readNotice(value)
     }
 end
 
---@ target: a player id, a list of them, a phone number as text, or -1 for everybody. Players without a phone get nothing
+--@ target: a player id, a list of them, a phone number as text, or -1 for everybody, which does not ask the hook WillNotify.
+--@ Players without a phone get nothing
 ---@return boolean sent
 exports("notify", function(target, value)
     local sent = readNotice(value)

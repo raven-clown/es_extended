@@ -30,6 +30,12 @@ test("messages of one person close together are one block, days are split", () =
   assert.equal(new Set(out.map((v) => v.key)).size, out.length);
 });
 
+test("a day that comes twice does not break the list", () => {
+  const out = T.lines([say(at(23, 12, 0), 2), say(at(24, 12, 0), 2), { ...say(at(23, 13, 0), 1), key: "w1" }]);
+  assert.equal(out.filter((v) => v.day).length, 3);
+  assert.equal(new Set(out.map((v) => v.key)).size, out.length);
+});
+
 test("two lists become one without doubles", () => {
   const a = [say(at(24, 1, 0), 1), say(at(24, 1, 2), 1)];
   const b = [say(at(24, 1, 1), 2), { ...say(at(24, 1, 2), 1), kind: T.GONE }];
