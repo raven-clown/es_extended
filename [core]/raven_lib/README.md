@@ -227,6 +227,8 @@ act.stop()
 
 `scenario = "WORLD_HUMAN_HAMMERING"` takes the place of `anim`. The second argument is how many ms the animation runs, `-1` until `stop`. `act.stop(true)` also ends what the ped did before.
 
+When `raven_optimize` runs and has the model in `Config.Models`, the prop goes through it and every client shows it for itself. Otherwise it is an object of the network, as before.
+
 ## Messages (shared)
 
 A message from the server travels as one number instead of a sentence. Both sides load the same locale file, the server sends the place of the text in it and the client looks it up.

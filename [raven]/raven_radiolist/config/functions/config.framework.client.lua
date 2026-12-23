@@ -1,0 +1,21 @@
+local ESX = exports.raven_core:getSharedObject()
+
+--@ { group, job, grade, onDuty } of this player, nil while there is no character. Only decides which buttons the radio
+--@ shows, the server asks its own data
+function Config.FrameworkMe()
+    if not ESX.IsPlayerLoaded() then
+        return nil
+    end
+    local data = ESX.GetPlayerData()
+    local job = data.job
+    return {
+        group = data.group,
+        job = job and job.name,
+        grade = job and tonumber(job.grade) or 0,
+        onDuty = not job or job.onDuty ~= false,
+    }
+end
+
+function Config.FrameworkHasItem(name)
+    return (tonumber(ESX.SearchInventory(name, true)) or 0) > 0
+end

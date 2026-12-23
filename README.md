@@ -21,6 +21,8 @@ The optional raven resources live in [`[raven]`](%5Braven%5D). Put that folder n
 | [raven_crafting](%5Braven%5D/raven_crafting/README.md) | Crafting tables with several ways to make a thing, chances, boosters, protection, guarantees and ingredients from vaults |
 | [raven_stealjobs](%5Braven%5D/raven_stealjobs/README.md) | Stealing from props of the map, points and placed props, with cooldowns for the server, a place or a player, keys to hold and police |
 | [raven_gameshop](%5Braven%5D/raven_gameshop/README.md) | The shop of a server: a store front with packages, promotions and a top up, and boxes, draws and prize machines in sixteen looks, some of them in 3D |
+| [raven_squad](%5Braven%5D/raven_squad/README.md) | Members of a job or a team on the map for each other, with vehicle, heading and who is down, read by the server |
+| [raven_radiolist](%5Braven%5D/raven_radiolist/README.md) | The radio for pma-voice: type a channel to join it, channels for jobs, and a list of who is on it and who talks |
 | [raven_minigames](%5Braven%5D/raven_minigames/README.md) | Sixteen short games a script starts and waits for, from the client or the server: locks, wires, welding, codes and more |
 | [raven_phone](%5Braven%5D/raven_phone/README.md) | A phone with messages, calls, a calendar, contacts, photos from outside the game, clock, weather, notes and an app store other resources add their apps to |
 | [raven_inventory](%5Braven%5D/raven_inventory/README.md) | Inventory UI, hotbar and player search: install, config, exports |
@@ -35,6 +37,7 @@ The optional raven resources live in [`[raven]`](%5Braven%5D). Put that folder n
 | [raven_fashions](%5Braven%5D/raven_fashions/README.md) | Props worn through items, with job, grade, slot and cap checks on the server |
 | [raven_alljob](%5Braven%5D/raven_alljob/README.md) | Gathering jobs by hand with levels, perks, VIP and level gates and trunk delivery |
 | [raven_economy](%5Braven%5D/raven_economy/README.md) | Shops, sell points, item exchanges and daily missions per shop point, with limits and shared stock |
+| [raven_optimize](%5Braven%5D/raven_optimize/README.md) | Old rows deleted from the database bit by bit, and props on players without objects of the network |
 | [Security](SECURITY.md) | Reporting a vulnerability |
 | [tools](tools) | The load test and SQL benchmark used for the numbers, not part of the resource |
 

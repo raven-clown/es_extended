@@ -151,6 +151,7 @@ set raven_logs_economy ""                                               # raven_
 set raven_logs_crafting ""                                              # raven_crafting, SQL only unless discord = true in raven_logs
 set raven_logs_stealjobs ""                                             # raven_stealjobs, SQL only unless discord = true in raven_logs
 set raven_logs_gameshop ""                                               # raven_gameshop, SQL only unless discord = true in raven_logs
+set raven_logs_radio ""                                                  # raven_radiolist, SQL only unless discord = true in raven_logs
 ## Key for the log page at http://<server>:30120/raven_logs/ (24 characters or more, empty keeps it closed).
 set raven_logs_token ""
 ## Public address of the log page, so Discord can show screenshots and link videos.
@@ -293,9 +294,13 @@ ensure raven_fashions
 # setr raven_item_images "nui://my_images/items"
 ensure raven_economy
 
-## A phone with contacts, photos, clock, weather, notes and an app store. Optional. Add the item of sql/raven_phone.sql
+## A phone with messages, calls, contacts, photos, clock, weather, notes and an app store. Optional. Add the item of sql/raven_phone.sql
 ## first. Players load its pictures through the port of this server. Resources with apps for it start after it.
 ensure raven_phone
+
+## Old rows deleted from the database on a schedule, and props in the hand or on the back without objects of the network.
+## Nothing is deleted until its config says so.
+ensure raven_optimize
 
 ## Do NOT start these, the core already does their job and two copies fight over the same data:
 ##   esx_skin, skinchanger            built-in skin and outfits (Config.Skin)
