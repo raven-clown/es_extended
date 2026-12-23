@@ -10,6 +10,7 @@ local enabled = Config.Journal ~= false and io ~= nil and io.open ~= nil
 local first, last = 1, 0
 local current
 local segments = {}
+local unread = false
 
 local function path(n)
     return ("%sseg_%d.jsonl"):format(DIR, n)
@@ -340,19 +341,24 @@ function Journal.retryFallback()
     return ok and lowest or nil
 end
 
+---@return integer total, integer|nil lowest the oldest log id it wrote
 function Journal.recover()
-    local total = 0
+    local total, lowest = 0, nil
     for n = first, enabled and bootLast or first - 1 do
-        local ok, count = replayFile(path(n))
+        local ok, count, oldest = replayFile(path(n))
         if not ok then
-            Console.error("journal", "the journal could not be read back, it is kept for the next start: %s", tostring(count))
-            return total
+            if not unread then
+                Console.error("journal", "the journal could not be read back, it is tried again: %s", tostring(count))
+            end
+            unread = true
+            return total, lowest
         end
-        total = total + count
+        total, lowest = total + count, lower(lowest, oldest)
     end
-    local ok, count = replayFallback()
+    unread = false
+    local ok, count, oldest = replayFallback()
     if ok then
-        total = total + count
+        total, lowest = total + count, lower(lowest, oldest)
     end
     if enabled then
         first = bootLast + 1
@@ -361,7 +367,12 @@ function Journal.recover()
     if total > 0 then
         Console.start("journal", "%d logs from before the last stop or crash were saved to the database", total)
     end
-    return total
+    return total, lowest
+end
+
+---True when recover() could not write everything of the runs before
+function Journal.unread()
+    return unread
 end
 
 ---Returns the oldest log id it wrote, so Discord can catch up from there.
@@ -382,6 +393,26 @@ function Journal.retryOrphans()
         end
     end
     return lowest
+end
+
+---True while a record with an older id can still come back from the disk
+function Journal.waiting()
+    if unread then
+        return true
+    end
+    for _, seg in pairs(segments) do
+        if seg.orphan then
+            return true
+        end
+    end
+    for _, name in ipairs({ FALLBACK, FALLBACK .. ".replay" }) do
+        local file = io and io.open and io.open(name, "r")
+        if file then
+            file:close()
+            return true
+        end
+    end
+    return false
 end
 
 function Journal.orphans()

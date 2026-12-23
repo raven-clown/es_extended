@@ -367,7 +367,11 @@
       buildTabs(m.categories || []);
       hist.on = !!m.history;
       $("switch-players").hidden = !hist.on;
-      if (hist.on) { dayChoices(m.history); route(); }
+      eco.on = !!m.economy;
+      $("switch-economy").hidden = !eco.on;
+      if (hist.on) dayChoices(m.history);
+      if (eco.on) window.RavenEconomy.start(eco, m.economy);
+      route();
       search();
     }).catch(function () {});
     requestAnimationFrame(function () { showView(items.view, false); });
@@ -1536,9 +1540,17 @@
   }
 
   function route() {
-    if (!hist.on || !state.key) return;
+    if (!state.key) return;
     var at = new URLSearchParams(location.hash.slice(1));
+    if (at.has("items")) { itemsOf(at); return; }
     var player = at.get("player"), link = at.get("link");
+    if (eco.on && (at.get("economy") || items.view === "economy" && !player && !link)) {
+      ["trace", "graph", "story"].forEach(function (id) { $(id).hidden = true; });
+      window.RavenEconomy.route(at);
+      if (items.view !== "economy") showView("economy", true);
+      return;
+    }
+    if (!hist.on) return;
     if (!player && !link) { subject(null); return; }
     ["trace", "graph", "story"].forEach(function (id) { $(id).hidden = true; });
     subject(player ? { player: player, char: at.get("char") || "" } : { link: link });
@@ -1596,7 +1608,7 @@
     hist.kind = "all";
     hist.category = "";
     ["s-q", "s-from", "s-to"].forEach(function (id) { $(id).value = ""; });
-    ["s-chars", "s-watch", "s-facts"].forEach(function (id) { $(id).hidden = true; });
+    ["s-chars", "s-watch", "s-charts", "s-facts"].forEach(function (id) { $(id).hidden = true; });
     $("s-days").hidden = !at.player;
     $("s-q").hidden = !at.player;
     $("s-filters").classList.toggle("dates-only", !at.player);
@@ -1763,6 +1775,7 @@
     var ask = hist.ask, at = hist.at;
     var p = new URLSearchParams({ player: at.player, days: hist.days });
     if (at.char) p.set("char", at.char);
+    if (eco.on) window.RavenEconomy.player($("s-charts"), at.char || at.player, hist.days);
     api("api/player?" + p.toString()).then(function (o) {
       if (at !== hist.at) return;
       var who = o.person || {}, chars = o.characters || [];
@@ -1849,12 +1862,6 @@
   }
 
   function saveLines() {
-    if (!hist.rows.length) { toast("Nothing to save"); return; }
-    var cell = function (v) {
-      v = String(v === undefined || v === null ? "" : v).replace(/\s*\n\s*/g, " ");
-      if (/^[=+\-@\t]/.test(v) && isNaN(Number(v))) v = "'" + v;
-      return '"' + v.replace(/"/g, '""') + '"';
-    };
     var lines = [["id", "time", "kind", "what", "detail", "player", "other", "script", "around"]];
     hist.rows.forEach(function (r) {
       var line = [r.id, when(r.time)];
@@ -1863,13 +1870,46 @@
       else line.push("vehicle", r.action, r.reason, r.owner, r.other, r.resource, "plate:" + r.plate);
       lines.push(line);
     });
+    saveAs("history-" + ($("s-title").textContent || "player"), lines);
+  }
+
+  // The first line names the columns
+  function saveAs(name, lines) {
+    if (lines.length < 2) { toast("Nothing to save"); return; }
+    var cell = function (v) {
+      v = String(v === undefined || v === null ? "" : v).replace(/\s*\n\s*/g, " ");
+      if (/^[=+\-@\t]/.test(v) && isNaN(Number(v))) v = "'" + v;
+      return '"' + v.replace(/"/g, '""') + '"';
+    };
     var url = URL.createObjectURL(new Blob(["\ufeff" + lines.map(function (l) { return l.map(cell).join(","); }).join("\r\n")], { type: "text/csv" }));
     var a = el("a");
     a.href = url;
-    a.download = "history-" + ($("s-title").textContent || "player").replace(/[^\w\u0E00-\u0E7F-]+/g, "_") + ".csv";
+    a.download = name.replace(/[^\w\u0E00-\u0E7F-]+/g, "_") + ".csv";
     a.click();
     setTimeout(function () { URL.revokeObjectURL(url); }, 5000);
-    toast(hist.rows.length + " lines saved");
+    toast(lines.length - 1 + " lines saved");
+  }
+
+  // What the Economy view needs of this page
+  var eco = {
+    on: false, api: api, go: go, toast: toast, save: saveAs, openLink: openLink, openPlayer: openPlayer,
+    history: function () { return hist.on; },
+    showTime: function (from, to) { show("money", "", "", from, to); },
+    showItems: function (f) {
+      var p = new URLSearchParams({ items: f.kind });
+      ["item", "player", "resource", "from", "to"].forEach(function (k) { if (f[k]) p.set(k, f[k]); });
+      go(p.toString());
+    },
+  };
+
+  function itemsOf(at) {
+    ["item", "player", "resource", "place"].forEach(function (k) { $("i-" + k).value = at.get(k) || ""; });
+    $("i-kind").value = at.get("items");
+    ["from", "to"].forEach(function (k) { $("i-" + k).value = Number(at.get(k)) ? local(Number(at.get(k))) : ""; });
+    items.loaded = true;
+    showView("items", true);
+    window.scrollTo(0, 0);
+    itemSearch();
   }
 
   $("p-filters").addEventListener("submit", function (e) { e.preventDefault(); findPeople(); });
@@ -1902,7 +1942,7 @@
       if (on) moveSwitch(b, animate);
     });
     var shown;
-    ["logs", "items", "vehicles", "players"].forEach(function (v) {
+    ["logs", "items", "vehicles", "players", "economy"].forEach(function (v) {
       var box = $(v + "-view");
       box.hidden = v !== name;
       if (v === name) shown = box;
@@ -1919,6 +1959,9 @@
     } else if (name === "players") {
       stopLive();
       if (!hist.at && !hist.loaded) findPeople();
+    } else if (name === "economy") {
+      stopLive();
+      window.RavenEconomy.show();
     } else {
       var t = document.querySelector('.tab[aria-selected="true"]');
       if (t) movePill(t, false);
@@ -1926,7 +1969,14 @@
   }
 
   document.querySelectorAll(".switch-btn").forEach(function (b) {
-    b.addEventListener("click", function () { showView(b.getAttribute("data-view"), true); });
+    b.addEventListener("click", function () {
+      var name = b.getAttribute("data-view"), economy = name === "economy";
+      showView(name, true);
+      // The address belongs to the view, so Back finds it again
+      if (economy || /^#(economy|items)=/.test(location.hash)) {
+        window.history.replaceState(window.history.state, "", economy ? "#" + window.RavenEconomy.address() : location.pathname + location.search);
+      }
+    });
   });
   $("i-filters").addEventListener("submit", function (e) { e.preventDefault(); itemSearch(); });
   $("i-more").addEventListener("click", itemOlder);

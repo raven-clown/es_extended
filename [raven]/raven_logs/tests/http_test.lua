@@ -10,6 +10,7 @@ local function boot(proxies)
     AddEventHandler = function() end
     json = { encode = function() return "{}" end }
     History = { enabled = true }
+    Economy = { enabled = true }
     Store, Media = {}, {}
     load_module("raven_logs/server/http.lua")
 end

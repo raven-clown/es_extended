@@ -152,6 +152,73 @@ local SCHEMA <const> = {
             KEY `id` (`id`)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
     ]],
+    --@ What the Economy view reads: raven_logs_items added up per hour (span 0) and per day (span 1), and per day for every character
+    [[
+        CREATE TABLE IF NOT EXISTS `raven_logs_totals` (
+            `span` TINYINT NOT NULL,
+            `kind` VARCHAR(16) NOT NULL,
+            `slot` INT UNSIGNED NOT NULL,
+            `name` VARCHAR(64) NOT NULL,
+            `resource` VARCHAR(64) NOT NULL,
+            `flow` TINYINT NOT NULL,
+            `got` DOUBLE NOT NULL,
+            `gave` DOUBLE NOT NULL,
+            `n` INT UNSIGNED NOT NULL,
+            PRIMARY KEY (`span`, `kind`, `slot`, `name`, `resource`, `flow`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+    ]],
+    [[
+        CREATE TABLE IF NOT EXISTS `raven_logs_totals_people` (
+            `day` INT UNSIGNED NOT NULL,
+            `kind` VARCHAR(16) NOT NULL,
+            `identifier` VARCHAR(64) NOT NULL,
+            `name` VARCHAR(64) NOT NULL,
+            `resource` VARCHAR(64) NOT NULL,
+            `flow` TINYINT NOT NULL,
+            `got` DOUBLE NOT NULL,
+            `gave` DOUBLE NOT NULL,
+            `n` INT UNSIGNED NOT NULL,
+            PRIMARY KEY (`day`, `kind`, `identifier`, `name`, `resource`, `flow`),
+            KEY `person` (`identifier`, `day`),
+            KEY `thing` (`kind`, `name`, `day`),
+            KEY `script` (`kind`, `resource`, `day`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+    ]],
+    --@ The same without the scripts, for the lists of players. Only an account has its name here
+    [[
+        CREATE TABLE IF NOT EXISTS `raven_logs_totals_players` (
+            `day` INT UNSIGNED NOT NULL,
+            `kind` VARCHAR(16) NOT NULL,
+            `name` VARCHAR(64) NOT NULL,
+            `identifier` VARCHAR(64) NOT NULL,
+            `flow` TINYINT NOT NULL,
+            `got` DOUBLE NOT NULL,
+            `gave` DOUBLE NOT NULL,
+            `n` INT UNSIGNED NOT NULL,
+            PRIMARY KEY (`day`, `kind`, `name`, `identifier`, `flow`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+    ]],
+    --@ What players, vaults and trunks had together at that time
+    [[
+        CREATE TABLE IF NOT EXISTS `raven_logs_totals_held` (
+            `kind` VARCHAR(16) NOT NULL,
+            `name` VARCHAR(64) NOT NULL,
+            `span` TINYINT NOT NULL,
+            `slot` INT UNSIGNED NOT NULL,
+            `amount` DOUBLE NOT NULL,
+            `holders` INT UNSIGNED NOT NULL,
+            PRIMARY KEY (`kind`, `name`, `span`, `slot`),
+            KEY `time` (`span`, `slot`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+    ]],
+    --@ The first record that is not added up yet
+    [[
+        CREATE TABLE IF NOT EXISTS `raven_logs_totals_state` (
+            `key` TINYINT NOT NULL,
+            `upto` BIGINT UNSIGNED NOT NULL,
+            PRIMARY KEY (`key`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+    ]],
 }
 
 --@ Indexes newer than the table they belong to, added to a table that was there before: { table, name, columns }
@@ -301,6 +368,65 @@ end
 
 function Config.DatabaseDeleteVehicles(beforeId)
     return MySQL.update.await("DELETE FROM `raven_logs_vehicles` WHERE `id` < ? LIMIT 5000", { beforeId })
+end
+
+--@ Where money, items and weapons lie, for how much of each there is. Every column is JSON, name to amount
+--@ name     what the page calls it. The one called players has a character in every row, key is the identifier
+--@ key      the column every row has its own value in
+--@ items, accounts, weapons    leave one out when the table has none
+Config.EconomyPlaces = {
+    { name = "players", table = "users", key = "identifier", items = "inventory", accounts = "accounts", weapons = "loadout" },
+    { name = "vaults", table = "raven_vault", key = "id", items = "items", accounts = "accounts", weapons = "weapons" },
+    { name = "trunks", table = "raven_trunk", key = "plate", items = "items", accounts = "accounts", weapons = "weapons" },
+}
+
+--@ The next rows after the key given, nil when the table is not there
+function Config.DatabaseEconomyHeld(place, after, limit)
+    local function column(name)
+        return place[name] and ("`%s`"):format(place[name]) or "NULL"
+    end
+    local sql = ("SELECT `%s` AS `key`, %s AS `items`, %s AS `accounts`, %s AS `weapons` FROM `%s` WHERE `%s` > ? ORDER BY `%s` LIMIT ?")
+        :format(place.key, column("items"), column("accounts"), column("weapons"), place.table, place.key, place.key)
+    local ok, rows = pcall(MySQL.query.await, sql, { after, limit })
+    if not ok then
+        if tostring(rows):find("doesn't exist", 1, true) then
+            return nil
+        end
+        error(rows, 0)
+    end
+    return rows
+end
+
+--@ The first record that is not in the totals yet. Makes the mark the first time
+function Config.DatabaseEconomyMark()
+    MySQL.query.await("INSERT IGNORE INTO `raven_logs_totals_state` (`key`, `upto`) VALUES (1, 0)")
+    return MySQL.scalar.await("SELECT `upto` FROM `raven_logs_totals_state` WHERE `key` = 1")
+end
+
+function Config.DatabaseEconomyNext(id)
+    return MySQL.scalar.await("SELECT MIN(`id`) FROM `raven_logs_items` WHERE `id` >= ?", { id })
+end
+
+--@ Runs every query or none of them: { { query, values }, ... }
+function Config.DatabaseTransaction(queries)
+    return MySQL.transaction.await(queries)
+end
+
+--@ span 0 are hours, span 1 are days
+function Config.DatabaseDeleteTotals(kind, span, before)
+    return MySQL.update.await("DELETE FROM `raven_logs_totals` WHERE `span` = ? AND `kind` = ? AND `slot` < ? LIMIT 5000", { span, kind, before })
+end
+
+function Config.DatabaseDeleteTotalsPeople(before)
+    return MySQL.update.await("DELETE FROM `raven_logs_totals_people` WHERE `day` < ? LIMIT 5000", { before })
+end
+
+function Config.DatabaseDeleteTotalsPlayers(before)
+    return MySQL.update.await("DELETE FROM `raven_logs_totals_players` WHERE `day` < ? LIMIT 5000", { before })
+end
+
+function Config.DatabaseDeleteTotalsHeld(span, before)
+    return MySQL.update.await("DELETE FROM `raven_logs_totals_held` WHERE `span` = ? AND `slot` < ? LIMIT 5000", { span, before })
 end
 
 function Config.DatabaseCharNames(identifiers)

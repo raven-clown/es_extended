@@ -11,6 +11,9 @@ local STATIC <const> = {
     ["/"] = { "web/index.html", "text/html; charset=utf-8" },
     ["/index.html"] = { "web/index.html", "text/html; charset=utf-8" },
     ["/app.js"] = { "web/app.js", "application/javascript; charset=utf-8" },
+    ["/charts.js"] = { "web/charts.js", "application/javascript; charset=utf-8" },
+    ["/economy.js"] = { "web/economy.js", "application/javascript; charset=utf-8" },
+    ["/economy.css"] = { "web/economy.css", "text/css; charset=utf-8" },
     ["/app.css"] = { "web/app.css", "text/css; charset=utf-8" },
     ["/tokens.css"] = { "web/tokens.css", "text/css; charset=utf-8" },
 }
@@ -213,13 +216,28 @@ local HISTORY <const> = {
     end,
 }
 
+local ECONOMY <const> = {
+    ["/api/economy"] = function(f)
+        return Economy.view(f)
+    end,
+    ["/api/economy/people"] = function(f)
+        return Economy.people(f)
+    end,
+}
+
 local function meta()
     local cats = {}
     for name in pairs(Config.Categories) do
         cats[#cats + 1] = name
     end
     table.sort(cats)
+    local economy
+    if Economy.enabled then
+        local offset, today = Economy.clock()
+        economy = { days = Economy.days, maxDays = Economy.maxDays, hoursUpTo = Economy.hoursUpTo, offset = offset, today = today }
+    end
     return {
+        economy = economy,
         server = Config.ServerName, categories = cats, discord = Discord.backlog(), buffer = Store.backlog(),
         history = History.enabled and { days = History.days, maxDays = History.maxDays } or nil,
     }
@@ -266,7 +284,7 @@ SetHttpHandler(function(req, res)
         return reply(res, 200, json.encode(meta()))
     end
 
-    local ask = History.enabled and HISTORY[path]
+    local ask = History.enabled and HISTORY[path] or Economy.enabled and ECONOMY[path]
     if ask then
         local f = query(raw)
         CreateThread(function()
@@ -278,7 +296,7 @@ SetHttpHandler(function(req, res)
                 return out and json.encode(out) or nil
             end)
             if not ok then
-                Console.error("page", "reading the history of a player failed: %s", tostring(body))
+                Console.error("page", "reading %s failed: %s", path:sub(6), tostring(body))
                 return reply(res, 500, json.encode({ error = "failed" }))
             end
             reply(res, body and 200 or 404, body or json.encode({ error = "not_found" }))
