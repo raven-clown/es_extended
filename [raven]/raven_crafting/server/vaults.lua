@@ -80,7 +80,7 @@ function Vaults.back(choice, things, who)
     choice.out = nil
     for i = 1, #things do
         local entry = things[i]
-        if call(choice.vault, "give", choice.id, entry.kind, entry.name, entry.count, choice.playerId, choice.vault.spec) ~= true then
+        if call(choice.vault, "give", choice.id, entry.kind, entry.name, entry.count, choice.playerId, choice.vault.spec, choice.logged) ~= true then
             Console.error("vaults", "%s x%d could not go back into the vault %s of %s, it was taken for %s", entry.name, entry.count,
                 tostring(choice.id), choice.vault.source, who)
         end
@@ -93,7 +93,7 @@ function Vaults.take(choice, things, who)
     choice.out = taken
     for i = 1, #things do
         local entry = things[i]
-        if call(choice.vault, "remove", choice.id, entry.kind, entry.name, entry.count, choice.playerId, choice.vault.spec) ~= true then
+        if call(choice.vault, "remove", choice.id, entry.kind, entry.name, entry.count, choice.playerId, choice.vault.spec, choice.logged) ~= true then
             Vaults.back(choice, taken, who)
             return false
         end

@@ -223,11 +223,9 @@ test("taking_for_a_player_follows_the_rules_the_hooks_and_the_log", function()
     Config.Hooks.OnMove = function(_, _, _, act, _, name, amount) moves[#moves + 1] = act .. " " .. name .. " " .. amount end
     eq(world.api.takeFor(1, "personal", id, "items", "bread", 2), true)
     eq(world.api.getVault(id).items.bread, 3)
-    eq(world.logs, {}, "off unless the config turns it on")
-    Config.Logs["Vault script take"] = nil
-    eq(world.api.takeFor(1, "personal", id, "items", "bread", 1), true)
-    eq(world.logs, { { "Vault script take", "Player1 [1] took bread x1 from player:char:one with raven_admin" } })
+    eq(world.api.takeFor(1, "personal", id, "items", "bread", 1, true), true)
     world.api.addItem(id, "items", "bread", 1)
+    eq(world.logs, { { "Vault script take", "Player1 [1] took bread x2 from player:char:one with raven_admin" } })
     moves = { moves[1] }
     eq(world.api.returnFor(1, "personal", id, "items", "bread", 2), true)
     eq({ world.api.getVault(id).items.bread, moves }, { 5, { "take bread 2", "put bread 2" } })

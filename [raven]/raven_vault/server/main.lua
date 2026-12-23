@@ -376,9 +376,12 @@ exports("canTake", function(playerId, key)
     return id and RavenHooks.allow("CanOpen", playerId, v.key, id) and id or nil
 end)
 
-local function moved(playerId, key, id, act, kind, name, amount, by)
+local function moved(playerId, key, id, act, kind, name, amount, by, logged)
     rebroadcast(id)
     RavenHooks.run("OnMove", playerId, key, id, act, kind, name, amount)
+    if logged == true then
+        return
+    end
     log("Vault script " .. act, ("%s [%s] %s %s x%s %s %s with %s"):format(GetPlayerName(playerId) or "?", playerId, act == "put" and "put" or "took",
         name, amount, act == "put" and "back into" or "from", id, by))
 end
@@ -386,8 +389,9 @@ end
 local SCRIPTS_MOVE <const> = { items = true, accounts = true }
 
 --@ Takes from a vault for a player who does not have it open, with every rule, hook and log of taking it by hand.
---@ id is what canTake returned, kind is "items" or "accounts". true when all of it is out of the vault
-exports("takeFor", function(playerId, key, id, kind, name, amount)
+--@ id is what canTake returned, kind is "items" or "accounts". true when all of it is out of the vault.
+--@ logged = true writes no log here, for a script that puts it in a log of its own
+exports("takeFor", function(playerId, key, id, kind, name, amount, logged)
     local by = GetInvokingResource() or "?"
     playerId, amount = tonumber(playerId), RavenStorage.toAmount(amount)
     local mine, v = reach(playerId, key)
@@ -401,19 +405,19 @@ exports("takeFor", function(playerId, key, id, kind, name, amount)
     if by ~= "?" and GetResourceState(by) ~= "started" or reach(playerId, key) ~= id or not store:remove(id, kind, name, amount) then
         return false
     end
-    moved(playerId, v.key, id, "take", kind, name, amount, by)
+    moved(playerId, v.key, id, "take", kind, name, amount, by, logged)
     return true
 end)
 
 --@ Puts back what takeFor took. The player may have left meanwhile, and a vault that is full takes it anyway
-exports("returnFor", function(playerId, key, id, kind, name, amount)
+exports("returnFor", function(playerId, key, id, kind, name, amount, logged)
     local by = GetInvokingResource() or "?"
     local v = vaults[key or "personal"]
     playerId, amount = tonumber(playerId), RavenStorage.toAmount(amount)
     if not playerId or not v or not amount or not SCRIPTS_MOVE[kind] or not RavenStorage.validName(name) or not store:add(id, kind, name, amount) then
         return false
     end
-    moved(playerId, v.key, id, "put", kind, name, amount, by)
+    moved(playerId, v.key, id, "put", kind, name, amount, by, logged)
     return true
 end)
 

@@ -123,7 +123,8 @@ exports = setmetatable({
     raven_vault = {
         canTake = function(_, id, key) return world.vaults[key] and world.may[id] and key .. ":1" or nil end,
         getVault = function(_, id) return world.vaults[id:match("^[^:]+")] end,
-        takeFor = function(_, playerId, key, id, bucket, name, count)
+        takeFor = function(_, playerId, key, id, bucket, name, count, logged)
+            world.logged = logged
             eq({ playerId, key }, { 1, "home" })
             local bag = world.vaults[id:match("^[^:]+")][bucket]
             if world.onVault then
@@ -633,6 +634,38 @@ test("a_stop_while_the_vault_answers_puts_back_what_is_out", function()
     finish()
     world.handlers.onResourceStop("raven_crafting")
     eq(world.vaults.home.items.iron, 7, "a craft that is over stays paid")
+end)
+
+test("what_leaves_a_vault_is_always_in_one_log", function()
+    vaulted()
+    start(1, 1, 1, { vault = 1 })
+    finish()
+    eq({ world.logged, #world.logs }, { true, 1 })
+    vaulted()
+    Config.Logs["Crafted"] = false
+    start(1, 1, 1, { vault = 1 })
+    finish()
+    eq({ world.logged, #world.logs }, { false, 0 })
+end)
+
+test("a_stop_of_the_resource_logs_what_was_made_so_far", function()
+    load({ SWORD })
+    hold({ iron = 8 })
+    start(1, 1, 4)
+    for _ = 1, 2 do
+        assert(coroutine.resume(world.threads[1]))
+        world.time = world.time + 1000
+    end
+    world.handlers.onResourceStop("raven_crafting")
+    eq(world.logs, { { "Crafted", "Player1 [1] made sword x1 at bench" } })
+end)
+
+test("a_lost_game_that_can_not_be_paid_still_takes_its_time", function()
+    gamble("fail", function() world.players[1].items.iron = 0 end, { duration = 8000 })
+    finish()
+    hold({ iron = 5 })
+    start(1, 1)
+    eq({ #world.games, told()[2] }, { 1, "You can craft again in 6 seconds" })
 end)
 
 test("stopping_walking_away_or_a_full_bag_during_the_game_does_not_save_the_ingredients", function()

@@ -8,9 +8,10 @@
 --@ list(playerId, player, spec)  the vaults of this entry the player may take from right now: { { id = ..., label = ... }, ... }.
 --@                               spec is the entry of the recipe with every field you wrote in it. label is optional
 --@ read(id, spec)                { items = { [name] = count }, accounts = { [name] = amount } }, or nil when it can not be read
---@ remove(id, kind, name, count, playerId, spec)
---@                               true when all of it was taken. kind is "item" or "account"
---@ give(id, kind, name, count, playerId, spec)
+--@ remove(id, kind, name, count, playerId, spec, logged)
+--@                               true when all of it was taken. kind is "item" or "account". logged is true when the log of the
+--@                               craft names it, false for a table with log = false: then the vault should write it down
+--@ give(id, kind, name, count, playerId, spec, logged)
 --@                               puts it back, true when it is in the vault again. The player may have left
 Config.VaultSources = {
     --@ vault = the name in config.vaults.lua of raven_vault. raven_vault itself checks job, grade, item, its take rule, what may be
@@ -26,11 +27,11 @@ Config.VaultSources = {
         read = function(id, spec)
             return exports.raven_vault:getVault(id, spec.vault or "personal")
         end,
-        remove = function(id, kind, name, count, playerId, spec)
-            return exports.raven_vault:takeFor(playerId, spec.vault, id, kind == "account" and "accounts" or "items", name, count) == true
+        remove = function(id, kind, name, count, playerId, spec, logged)
+            return exports.raven_vault:takeFor(playerId, spec.vault, id, kind == "account" and "accounts" or "items", name, count, logged) == true
         end,
-        give = function(id, kind, name, count, playerId, spec)
-            return exports.raven_vault:returnFor(playerId, spec.vault, id, kind == "account" and "accounts" or "items", name, count) == true
+        give = function(id, kind, name, count, playerId, spec, logged)
+            return exports.raven_vault:returnFor(playerId, spec.vault, id, kind == "account" and "accounts" or "items", name, count, logged) == true
         end,
     },
 

@@ -228,6 +228,10 @@ local function fitting(mine, own, gives)
     return out
 end
 
+local function isLogged(entry)
+    return entry.log and (not Config.Logs or Config.Logs["Crafted"] ~= false) and Config.LogCategory ~= ""
+end
+
 local function roll()
     return math.random() * 100
 end
@@ -268,6 +272,7 @@ local function craft(mine, lostGame)
 
     if #vault > 0 then
         local who = ("%s (id %s)"):format(mine.identifier, mine.playerId)
+        mine.choice.logged = isLogged(mine.entry) == true
         if not Vaults.take(mine.choice, vault, who) then
             return nil, "vault_gone"
         end
@@ -308,7 +313,7 @@ local function craft(mine, lostGame)
 end
 
 local function log(mine)
-    if not mine.entry.log or mine.made + mine.failed == 0 then
+    if not isLogged(mine.entry) or mine.made + mine.failed == 0 then
         return
     end
     local stored = {}
@@ -397,6 +402,9 @@ local function rounds(mine)
             if lostGame and method.game.lost == "stop" then
                 return finish(mine, "game_lost")
             end
+            if lostGame then
+                rests[mine.playerId] = GetGameTimer() + mine.duration
+            end
             if won and mine.stopped then
                 return finish(mine)
             end
@@ -424,7 +432,6 @@ local function rounds(mine)
         RavenHooks.run("Crafted", mine.playerId, craftOf(mine), outcome, a, b)
         --@ The next game would begin before the player can leave, so a lost one ends the row. It still takes the time of the craft
         if lostGame then
-            rests[mine.playerId] = GetGameTimer() + mine.duration
             break
         end
         if mine.stopped or running[mine.playerId] ~= mine then
@@ -803,6 +810,7 @@ AddEventHandler("onResourceStop", function(resource)
             if mine.choice then
                 Vaults.undo(mine.choice, mine.identifier or "?")
             end
+            log(mine)
         end
         return Counters.flush(true)
     end
