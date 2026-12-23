@@ -116,7 +116,7 @@ Server:
 | `closeVault(playerId)` | Close it |
 | `getStorageId(playerId, vaultName)` | Storage id of that player's vault |
 | `canTake(playerId, vaultName)` | Storage id when the player may take from the vault right now, `nil` otherwise. Job, grade, item, `take`, bucket and `CanOpen` count, the distance does not. `nil` for a vault with a `cost` |
-| `takeFor(playerId, vaultName, id, kind, name, amount)` | Takes `items` or `accounts` for a player who does not have the vault open. `id` is what `canTake` returned. The rules, `WillMove`, `OnMove` and the log count like by hand. `true` when all of it is out |
+| `takeFor(playerId, vaultName, id, kind, name, amount)` | Takes `items` or `accounts` for a player who does not have the vault open. `id` is what `canTake` returned. The rules, `WillMove`, `OnMove` count like by hand. The log is `Vault script take`, off by default in `Config.Logs`. `true` when all of it is out |
 | `returnFor(playerId, vaultName, id, kind, name, amount)` | Puts back what `takeFor` took, also into a full vault and for a player who left |
 | `personalId(identifier, vaultName)` | Storage id of a personal vault from an identifier |
 | `personalIds(identifier)` | Storage ids of every personal vault a player has |

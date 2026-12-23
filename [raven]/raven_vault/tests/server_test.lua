@@ -16,6 +16,7 @@ local world
 function GetGameTimer() return world.time end
 function GetCurrentResourceName() return "raven_vault" end
 function GetInvokingResource() return "raven_admin" end
+function GetResourceState() return world.gone and "stopped" or "started" end
 function CreateThread() end
 function Wait() end
 function AddEventHandler(name, fn) world.handlers[name] = fn end
@@ -222,7 +223,12 @@ test("taking_for_a_player_follows_the_rules_the_hooks_and_the_log", function()
     Config.Hooks.OnMove = function(_, _, _, act, _, name, amount) moves[#moves + 1] = act .. " " .. name .. " " .. amount end
     eq(world.api.takeFor(1, "personal", id, "items", "bread", 2), true)
     eq(world.api.getVault(id).items.bread, 3)
-    eq(world.logs[#world.logs], { "Vault take", "Player1 [1] took bread x2 from player:char:one with raven_admin" })
+    eq(world.logs, {}, "off unless the config turns it on")
+    Config.Logs["Vault script take"] = nil
+    eq(world.api.takeFor(1, "personal", id, "items", "bread", 1), true)
+    eq(world.logs, { { "Vault script take", "Player1 [1] took bread x1 from player:char:one with raven_admin" } })
+    world.api.addItem(id, "items", "bread", 1)
+    moves = { moves[1] }
     eq(world.api.returnFor(1, "personal", id, "items", "bread", 2), true)
     eq({ world.api.getVault(id).items.bread, moves }, { 5, { "take bread 2", "put bread 2" } })
     eq({
@@ -230,6 +236,9 @@ test("taking_for_a_player_follows_the_rules_the_hooks_and_the_log", function()
         world.api.takeFor(1, "personal", id, "weapon", "WEAPON_BAT", 1), world.api.takeFor(1, "personal", id, "items", "bread", -1),
         world.api.takeFor(1, "police", "society:police", "items", "bread", 1),
     }, { false, false, false, false, false })
+    world.gone = true
+    eq(world.api.takeFor(1, "personal", id, "items", "bread", 1), false, "the script stopped while the hook waited")
+    world.gone = nil
     Config.Hooks.WillMove = function(_, _, _, act) return act ~= "take" end
     eq(world.api.takeFor(1, "personal", id, "items", "bread", 1), false)
     eq(world.api.getVault(id).items.bread, 5)

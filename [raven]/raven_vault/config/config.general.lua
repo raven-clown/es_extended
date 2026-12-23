@@ -37,6 +37,9 @@ Config.Logs = {
     -- ["Vault take"] = false,
     -- ["Vault inspect"] = false,
     -- ["Vault purge"] = false,
+    --@ Taken and put back by a script for a player, one line for every item. raven_crafting writes one line of its own per craft
+    ["Vault script take"] = false,
+    ["Vault script put"] = false,
 }
 
 --@ How the messages look. default is for all of them; a key of config.locale.lua sets one message on its own, false hides it.

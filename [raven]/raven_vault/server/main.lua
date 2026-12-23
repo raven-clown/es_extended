@@ -379,7 +379,7 @@ end)
 local function moved(playerId, key, id, act, kind, name, amount, by)
     rebroadcast(id)
     RavenHooks.run("OnMove", playerId, key, id, act, kind, name, amount)
-    log("Vault " .. act, ("%s [%s] %s %s x%s %s %s with %s"):format(GetPlayerName(playerId) or "?", playerId, act == "put" and "put" or "took",
+    log("Vault script " .. act, ("%s [%s] %s %s x%s %s %s with %s"):format(GetPlayerName(playerId) or "?", playerId, act == "put" and "put" or "took",
         name, amount, act == "put" and "back into" or "from", id, by))
 end
 
@@ -397,8 +397,8 @@ exports("takeFor", function(playerId, key, id, kind, name, amount)
     if not RavenHooks.allow("WillMove", playerId, v.key, id, "take", kind, name, amount) then
         return false
     end
-    --@ The hook may have waited
-    if reach(playerId, key) ~= id or not store:remove(id, kind, name, amount) then
+    --@ The hook may have waited. A script that stopped meanwhile can not give back what it takes
+    if by ~= "?" and GetResourceState(by) ~= "started" or reach(playerId, key) ~= id or not store:remove(id, kind, name, amount) then
         return false
     end
     moved(playerId, v.key, id, "take", kind, name, amount, by)
