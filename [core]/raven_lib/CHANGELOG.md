@@ -2,6 +2,11 @@
 
 All notable changes to raven_lib. Versions follow [semantic versioning](https://semver.org).
 
+## [1.11.0] - 2026-12-24
+
+### Added
+- Actions: the prop in the hand goes through `raven_optimize` when it runs, so no object is created over the network for it
+
 ## [1.10.0] - 2026-12-23
 
 ### Added

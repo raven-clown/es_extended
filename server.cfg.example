@@ -294,6 +294,10 @@ ensure raven_fashions
 # setr raven_item_images "nui://my_images/items"
 ensure raven_economy
 
+## Old rows deleted from the database on a schedule, and props in the hand or on the back without objects of the network.
+## Nothing is deleted until its config says so.
+ensure raven_optimize
+
 ## Do NOT start these, the core already does their job and two copies fight over the same data:
 ##   esx_skin, skinchanger            built-in skin and outfits (Config.Skin)
 ##   esx_status, esx_basicneeds       built-in statuses (Config.Status)

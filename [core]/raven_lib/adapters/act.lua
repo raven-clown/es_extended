@@ -5,6 +5,8 @@ RavenAct = {}
 
 local Act = RavenAct
 local LOAD_MS <const> = 3000
+local SHARE <const> = "raven_optimize"
+local slots = 0
 
 local function truthy(value)
     return value and value ~= 0
@@ -38,6 +40,20 @@ local function animate(self, ped, options, duration)
             end
         end)
     end
+end
+
+--@ With raven_optimize every client shows the prop for itself. When it does not take it, it is created here as always
+local function share(self, prop)
+    if GetResourceState(SHARE) ~= "started" then
+        return false
+    end
+    slots = slots + 1
+    local slot = ("act%d"):format(slots)
+    local ok, done = pcall(function()
+        return exports[SHARE]:attach(slot, { model = prop.model, bone = prop.bone or 57005, pos = prop.pos, rot = prop.rot })
+    end)
+    self.slot = ok and done and slot or nil
+    return self.slot ~= nil
 end
 
 local function carry(self, ped, prop)
@@ -75,6 +91,11 @@ function Act.start(options, duration)
         if freeze then
             FreezeEntityPosition(ped, false)
         end
+        if self.slot and GetResourceState(SHARE) == "started" then
+            pcall(function()
+                exports[SHARE]:detach(self.slot)
+            end)
+        end
         if self.prop and truthy(DoesEntityExist(self.prop)) then
             DeleteEntity(self.prop)
         end
@@ -84,7 +105,7 @@ function Act.start(options, duration)
         FreezeEntityPosition(ped, true)
     end
     animate(self, ped, options, duration)
-    if type(options.prop) == "table" and options.prop.model then
+    if type(options.prop) == "table" and options.prop.model and not share(self, options.prop) then
         carry(self, ped, options.prop)
     end
     return self
