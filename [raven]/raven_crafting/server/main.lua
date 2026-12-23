@@ -671,7 +671,9 @@ local function finish(mine, why, ...)
         return
     end
     running[mine.playerId] = nil
-    Places.touch(mine.playerId, mine.entry, mine.point)
+    if mine.made + mine.failed > 0 then
+        Places.touch(mine.playerId, mine.entry, mine.point)
+    end
     if mine.working then
         show(mine, "stop")
     end

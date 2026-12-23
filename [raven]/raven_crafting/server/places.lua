@@ -47,7 +47,7 @@ end
 
 local function uses(spot, playerId, user, now)
     if Places.busy(playerId, spot.entry, spot.point) then
-        user.at, user.turn = now, nil
+        user.turn = nil
         return true
     end
     if not user.open or not Places.near(playerId, spot) then
@@ -137,7 +137,11 @@ function Places.enter(playerId, entry, point, open)
     local user = spot.users[playerId]
     if user or count < entry.people then
         --@ A turn is not a window: who only asks for a craft keeps the place until it is over
-        spot.users[playerId] = { open = open or user ~= nil and user.open and not user.turn, at = GetGameTimer() }
+        --@ Asking again does not make the time longer, only Places.touch does
+        spot.users[playerId] = {
+            open = open or user ~= nil and user.open and not user.turn,
+            at = user and not user.turn and user.at or GetGameTimer(),
+        }
         local place = placeIn(spot.line, playerId)
         if place then
             table.remove(spot.line, place)

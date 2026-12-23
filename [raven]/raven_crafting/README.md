@@ -115,7 +115,7 @@ The fields of a table and all the rest are explained at the top of `config/table
 | `tries = true` | Counts failures too |
 | `name = "..."` | Shares the count with other recipes that use the same time |
 | `whileJob = true` | Starts over when the player leaves the jobs that may use the recipe. `whileJob = { "police", "offpolice" }` names them, so going off duty is not leaving |
-| `takeBack = true` | With `whileJob`: takes what was made when the player leaves, when they carry it and are online. What could not be taken stays counted, so it does not come back with the job until `resetLimits` or `/craftreset` |
+| `takeBack = true` | With `whileJob`: takes what was made when the player leaves, when they carry it and are online. What could not be taken stays counted, so it does not come back with the job until `resetLimits` or `/craftreset`. Added to a recipe that was in use before, it only knows what is made from then on |
 | `owned = true` | Counts only what the player still carries, so a lost one can be made again. What is in a vault or a car is not carried |
 
 A recipe can have a list of them, all have to allow it. One taser for each officer, free:

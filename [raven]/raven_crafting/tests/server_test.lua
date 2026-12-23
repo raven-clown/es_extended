@@ -1510,6 +1510,26 @@ test("nobody_is_late_who_just_crafted_or_was_alone", function()
     eq(#sent("raven_crafting:late"), 0)
 end)
 
+test("only_a_craft_that_came_to_an_end_keeps_a_place_for_longer", function()
+    for _, again in ipairs({
+        function() fire(1, "raven_crafting:open", 1, 1) end,
+        function() world.players[1].items.iron = 0 start(1, 1) end,
+        function() start(1, 1) tick() fire(1, "raven_crafting:stop") end,
+    }) do
+        queue(1)
+        fire(1, "raven_crafting:open", 1, 1)
+        fire(2, "raven_crafting:open", 1, 1)
+        for _ = 1, 4 do
+            tick(80000)
+            if #sent("raven_crafting:late", 1) == 0 then
+                again()
+            end
+        end
+        tick()
+        eq({ #sent("raven_crafting:late", 1), #sent("raven_crafting:turn", 2) }, { 1, 1 })
+    end
+end)
+
 test("the_line_hears_when_the_table_moves_or_somebody_leaves", function()
     queue(1)
     for id = 1, 3 do
