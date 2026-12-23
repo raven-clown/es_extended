@@ -1,0 +1,609 @@
+ItemsetBook = {}
+
+--@ Reads the sets, lists and machines of the config. The server and the client read the same files and get the same numbers for
+--@ sets, prizes and machines, so only numbers travel between them
+
+local Things, Limits = RavenThings, RavenLimits
+local listOf, whole, percent = Things.listOf, Things.whole, Things.percent
+
+local FULL <const> = { over = true, wait = true, check = true }
+local KINDS <const> = { all = true, pick = true, random = true }
+--@ The first one is used when a set of that kind names none
+local STYLES <const> = {
+    all = { "box", "lootbox", "gate", "cards", "scratch" },
+    pick = { "choose" },
+    random = { "reel", "slot", "capsule", "wheel", "cards", "scratch", "sticks", "board", "box", "lootbox", "gate", "coin" },
+}
+local WINDOW <const> = { "enable", "instant", "idle", "time", "speed", "each", "messages" }
+local GRID_MOST <const> = 60
+local PRIZES_MOST <const> = 200
+local OPEN_MOST <const> = 100
+--@ Things that can come out of a list in a list in a list
+local DEPTH_MOST <const> = 8
+local FREE <const> = "costs nothing and has no limit. Give it a cost or a limit, or write free = true when that is what you want"
+
+---@return boolean
+local function has(list, value)
+    for i = 1, #list do
+        if list[i] == value then
+            return true
+        end
+    end
+    return false
+end
+
+--@ A number of its own for a name, the same on every start. Fits in the column for points
+function ItemsetBook.hash(text)
+    local out = 5381
+    for i = 1, #text do
+        out = (out * 33 + text:byte(i)) & 0xffffffff
+    end
+    return out == 0 and 1 or out
+end
+
+--@ 5, { 1, 5 } or { min = 1, max = 5 }
+---@return integer|nil least, integer|nil most
+local function range(raw)
+    if type(raw) == "table" then
+        local least, most = whole(raw.min or raw[1], 1), whole(raw.max or raw[2], 1)
+        return least and most and least <= most and least or nil, most
+    end
+    local count = whole(raw == nil and 1 or raw, 1)
+    return count, count
+end
+
+---@param config table { Sets, Lists, Machines, Customs, Rarities, Styles, Most }
+function ItemsetBook.new(config)
+    local self = { sets = {}, lists = {}, machines = {}, prizes = {}, problems = {}, usable = {} }
+    local setOf, listByName, machineOf, rankOf = {}, {}, {}, {}
+    local customs = config.Customs or {}
+    local shared = {}
+
+    local function reporter(where)
+        return function(text, ...)
+            self.problems[#self.problems + 1] = where .. ": " .. (select("#", ...) > 0 and text:format(...) or text)
+            return nil
+        end
+    end
+
+    for i, rarity in ipairs(config.Rarities or {}) do
+        rankOf[rarity.name] = i
+    end
+
+    local function thing(raw, say)
+        return Things.thing(raw, say, customs)
+    end
+
+    ---@return integer rank
+    local function rank(name, say)
+        if name == nil then
+            return 1
+        end
+        if not rankOf[name] then
+            say("there is no rarity %s in Config.Rarities", tostring(name))
+        end
+        return rankOf[name] or 1
+    end
+
+    local readPrize
+
+    local function readThing(raw, say)
+        if type(raw) ~= "table" then
+            return say("has to look like { item = \"bread\", count = 1 }")
+        end
+        if raw.nothing then
+            return { kind = "nothing", name = "nothing", label = type(raw.nothing) == "string" and raw.nothing or raw.label, count = 0, most = 0 }
+        end
+        if raw.list then
+            return { kind = "list", name = tostring(raw.list), label = raw.label, count = 1, most = 1 }
+        end
+        if raw.vehicle then
+            if type(raw.vehicle) ~= "string" or raw.vehicle == "" then
+                return say("vehicle has to be the name of a model")
+            end
+            local days = raw.days and tonumber(raw.days)
+            if raw.days and not (days and days > 0) then
+                return say("%s: days has to be a number above 0", raw.vehicle)
+            end
+            return {
+                kind = "vehicle", name = raw.vehicle:lower(), label = raw.label, count = 1, most = 1,
+                vehicle = { type = raw.type or "car", garage = raw.garage, letters = raw.plate, days = days, props = raw.props },
+            }
+        end
+        local least, most = range(raw.count)
+        if not least then
+            return say("%s: count has to be a whole number from 1, or two of them like { 1, 5 }", tostring(raw.item or raw.account or raw.custom or raw.weapon))
+        end
+        local out = thing({ item = raw.item, weapon = raw.weapon, account = raw.account, custom = raw.custom, count = least, ammo = raw.ammo, label = raw.label }, say)
+        if out then
+            out.most = out.kind == "weapon" and 1 or most
+        end
+        return out
+    end
+
+    --@ where names the set or list the prize is in, for the count of what the server still has
+    function readPrize(raw, say, where, weighted)
+        local out = readThing(raw, say)
+        if not out then
+            return nil
+        end
+        out.description, out.image = raw.description, raw.image
+        out.rarity = rank(raw.rarity, say)
+        out.announce = raw.announce == true
+        out.key = tostring(raw.key or out.kind .. ":" .. out.name)
+        if weighted then
+            out.weight = tonumber(raw.weight == nil and 1 or raw.weight)
+            if not out.weight or out.weight < 0 or out.weight ~= out.weight or out.weight == math.huge then
+                say("%s: weight has to be a number from 0", out.name)
+                out.weight = 0
+            end
+        end
+        if raw.chance ~= nil then
+            out.chance = percent(raw.chance)
+            if weighted then
+                say("%s: chance is for sets of the kind all, a prize that is drawn has a weight", out.name)
+            elseif not out.chance then
+                say("%s: chance has to be above 0 and up to 100", out.name)
+            end
+        end
+        if raw.stock ~= nil then
+            out.stock = whole(raw.stock, 1)
+            if not out.stock then
+                say("%s: stock has to be a whole number from 1", out.name)
+            elseif out.kind == "nothing" or out.kind == "list" then
+                say("%s: stock is for something a player can get", out.name)
+                out.stock = nil
+            else
+                out.stockName = ("stock:%s:%s"):format(where, out.key)
+                Limits.named(out.stockName, say)
+                if shared[out.stockName] then
+                    say("%s is there twice with a stock, give both a key of their own", out.key)
+                end
+                shared[out.stockName] = true
+            end
+        end
+        if raw.instead then
+            if out.kind ~= "weapon" then
+                say("%s: instead is for weapons, a player can only carry one of each", out.name)
+            else
+                local instead = readPrize(raw.instead, function(text, ...)
+                    say("instead " .. text, ...)
+                end, where, false)
+                if instead and (instead.kind == "weapon" or instead.kind == "list" or instead.stock) then
+                    say("%s: instead has to be an item, money or a vehicle", out.name)
+                else
+                    out.instead = instead
+                end
+            end
+        end
+        out.id = #self.prizes + 1
+        self.prizes[out.id] = out
+        return out
+    end
+
+    local function readPrizes(raw, say, what, where, weighted)
+        local out = {}
+        for i, entry in ipairs(listOf(raw)) do
+            if i > PRIZES_MOST then
+                say("%s: %d are too many, %d is the most", what, #raw, PRIZES_MOST)
+                break
+            end
+            out[#out + 1] = readPrize(entry, function(text, ...)
+                say(("%s %d "):format(what, i) .. text, ...)
+            end, where, weighted)
+        end
+        return out
+    end
+
+    --@ A list that is not there, or that leads back to itself, takes its prize away
+    local function link(prizes, say, path)
+        for i = #prizes, 1, -1 do
+            local prize = prizes[i]
+            if prize.kind == "list" then
+                local list = listByName[prize.name]
+                if not list then
+                    say("there is no list %s", prize.name)
+                    table.remove(prizes, i)
+                elseif path[prize.name] or path.depth >= DEPTH_MOST then
+                    say("the list %s leads back to itself or is too deep", prize.name)
+                    table.remove(prizes, i)
+                else
+                    prize.list, prize.label = list, prize.label or list.label
+                    prize.image, prize.description = prize.image or list.image, prize.description or list.description
+                    if prize.rarity == 1 then
+                        prize.rarity = list.rarity
+                    end
+                    path[prize.name], path.depth = true, path.depth + 1
+                    link(list.prizes, say, path)
+                    path[prize.name], path.depth = nil, path.depth - 1
+                end
+            end
+        end
+    end
+
+    --@ Everything in it the server has only some of, the lists in it too. Both sides count them in this order
+    local function stocked(prizes, out, seen)
+        for _, prize in ipairs(prizes) do
+            if prize.stock and not seen[prize.id] then
+                seen[prize.id] = true
+                out[#out + 1] = prize
+            elseif prize.list then
+                stocked(prize.list.prizes, out, seen)
+            end
+        end
+        return out
+    end
+
+    --@ What the player pays for one: { item = "coin" }, { account = "money", count = 500 } or a list of them
+    local function readCost(raw, say)
+        if type(raw) == "number" then
+            raw = { account = "money", count = raw }
+        end
+        local out, seen = Things.things(raw, say, "cost", customs), {}
+        for _, entry in ipairs(out) do
+            local id = entry.kind .. ":" .. entry.name
+            if seen[id] then
+                say("cost: %s is there twice, write one with the count of both", entry.name)
+            elseif entry.kind == "weapon" then
+                say("cost: a weapon can not be paid with")
+            end
+            seen[id] = true
+        end
+        return out
+    end
+
+    local function readFull(raw, say)
+        if raw ~= nil and not FULL[raw] then
+            say("full has to be \"over\", \"wait\" or \"check\"")
+            return nil
+        end
+        return raw
+    end
+
+    local function readGuarantee(raw, say, set)
+        if not raw then
+            return nil
+        end
+        local after = type(raw) == "table" and whole(raw.after, 1)
+        if not after or not raw.rarity and not raw.prizes then
+            return say("guarantee has to look like { after = 50, rarity = \"legendary\" } or { after = 50, prizes = { \"adder\" } }")
+        end
+        if set.kind ~= "random" then
+            return say("guarantee is for sets that draw a prize")
+        end
+        local out = { after = after, choose = raw.choose == true, reset = raw.reset ~= false, hide = raw.hide == true, name = "guarantee:" .. (raw.name or set.name), targets = {}, of = {} }
+        out.lock = "lock:" .. (raw.name or set.name)
+        Limits.named(out.name, say)
+        local least = raw.rarity and rank(raw.rarity, say)
+        local names = listOf(raw.prizes)
+        for _, prize in ipairs(set.prizes) do
+            if prize.kind ~= "nothing" and (least and prize.rarity >= least or has(names, prize.name) or has(names, prize.key)) then
+                out.targets[#out.targets + 1] = prize
+                out.of[prize.id] = true
+            end
+        end
+        if #out.targets == 0 then
+            return say("guarantee: none of the prizes is one of these")
+        end
+        if raw.soft then
+            local from, add = type(raw.soft) == "table" and whole(raw.soft.from, 1), type(raw.soft) == "table" and tonumber(raw.soft.add)
+            if not from or not add or add <= 0 or from >= after then
+                say("guarantee: soft has to look like { from = 40, add = 5 }, with from below after")
+            else
+                out.soft = { from = from, add = add }
+            end
+        end
+        return out
+    end
+
+    local function readPool(raw, say, set)
+        if not raw then
+            return nil
+        end
+        if set.kind ~= "random" then
+            return say("pool is for sets that draw a prize")
+        end
+        raw = type(raw) == "table" and raw or {}
+        for _, prize in ipairs(set.prizes) do
+            if not prize.stock then
+                say("pool: %s needs a stock, how many of it are in there", prize.name)
+                return nil
+            end
+        end
+        local out = { refill = raw.refill == true }
+        out.last = raw.last and readPrize(raw.last, function(text, ...)
+            say("pool last " .. text, ...)
+        end, set.name, false)
+        if out.last and (out.last.stock or out.last.kind == "list") then
+            say("pool: last has to be one thing without a stock")
+            out.last = nil
+        end
+        return out
+    end
+
+    local function readStyle(raw, say, set)
+        local styles = STYLES[set.kind]
+        local style = raw or config.Styles and config.Styles[set.kind] or styles[1]
+        if not has(styles, style) then
+            say("style %s does not go with the kind %s, use %s", tostring(style), set.kind, table.concat(styles, ", "))
+            style = styles[1]
+        end
+        if style == "board" and not set.pool then
+            say("the style board needs pool = true, it shows what is left")
+            style = styles[1]
+        end
+        return style
+    end
+
+    local function readSet(raw, say)
+        if type(raw.name) ~= "string" or raw.name == "" then
+            return say("needs a name")
+        end
+        if not KINDS[raw.kind] then
+            return say("kind has to be \"all\", \"pick\" or \"random\"")
+        end
+        local set = {
+            name = raw.name, label = raw.label or raw.name, kind = raw.kind, description = raw.description, icon = raw.icon, image = raw.image,
+            color = raw.color, theme = raw.theme, hideChances = raw.hideChances == true, hidePrizes = raw.hidePrizes == true,
+            require = raw.require, jobs = raw.jobs, log = raw.log ~= false, unique = raw.unique == true, skip = raw.skip ~= false,
+            sound = raw.sound, limits = {}, look = raw.look,
+        }
+        set.prizes = readPrizes(raw.prizes, say, "prizes", set.name, set.kind == "random")
+        if raw.list then
+            local list = listByName[raw.list]
+            if not list then
+                say("there is no list %s", tostring(raw.list))
+            elseif set.kind ~= "random" then
+                say("list is for sets that draw a prize")
+            else
+                for _, prize in ipairs(list.prizes) do
+                    set.prizes[#set.prizes + 1] = prize
+                end
+            end
+        end
+        set.always = readPrizes(raw.always, say, "always", set.name, false)
+        link(set.prizes, say, { depth = 0 })
+        link(set.always, say, { depth = 0 })
+        if #set.prizes == 0 then
+            return say("has no prizes")
+        end
+        set.pool = readPool(raw.pool, say, set)
+        set.guarantee = readGuarantee(raw.guarantee, say, set)
+        set.stocked = stocked(set.always, stocked(set.prizes, {}, {}), {})
+        set.style = readStyle(raw.style, say, set)
+        if set.style == "slot" then
+            local slot = type(raw.slot) == "table" and raw.slot or {}
+            set.slot = { reels = whole(slot.reels or 3, 3, 5), rows = whole(slot.rows or 1, 1, 3) }
+            if not set.slot.reels or not set.slot.rows or set.slot.rows == 2 then
+                say("slot has to look like { reels = 3, rows = 1 }, with 3 to 5 reels and 1 or 3 rows")
+                set.slot = { reels = 3, rows = 1 }
+            end
+        end
+        set.rolls = whole(raw.rolls or 1, 1, GRID_MOST)
+        set.pick = whole(raw.pick or 1, 1, #set.prizes)
+        set.most = whole(raw.most or config.Most or 10, 1, OPEN_MOST)
+        if not set.rolls or not set.pick or not set.most then
+            say("rolls (up to %d), pick (up to the number of prizes) and most (up to %d) have to be whole numbers from 1", GRID_MOST, OPEN_MOST)
+            set.rolls, set.pick, set.most = set.rolls or 1, set.pick or 1, set.most or 1
+        end
+        if set.kind == "random" and not set.pool then
+            local sum = 0
+            for _, prize in ipairs(set.prizes) do
+                sum = sum + prize.weight
+            end
+            if sum <= 0 then
+                return say("no prize has a weight, so nothing can come out")
+            end
+        end
+        if raw.item == nil and raw.cost == nil or raw.item == true then
+            set.item = set.name
+        elseif raw.item then
+            set.item = tostring(raw.item)
+        end
+        if raw.cost == nil and not raw.free then
+            set.cost = set.item and { { kind = "item", name = set.item, count = 1 } } or {}
+        else
+            set.cost = raw.cost and readCost(raw.cost, say) or {}
+        end
+        for i, entry in ipairs(listOf(raw.limit)) do
+            set.limits[#set.limits + 1] = Limits.read(entry, say, i == 1 and set.name or set.name .. "#" .. i)
+        end
+        set.free = raw.free == true
+        set.full = readFull(raw.full, say)
+        if raw.announce then
+            set.announce = raw.announce == true and 1 or rank(raw.announce, say)
+        end
+        set.open = Things.readOpen(raw.open, say)
+        set.window = Things.over(config.Window, raw.window, WINDOW, say, "window")
+        set.ownWindow = type(raw.window) == "table" and raw.window or {}
+        Things.readPlace(set, { idle = raw.idle, time = raw.time }, say, nil, set.window)
+        return set
+    end
+
+    --@ Written in the config or added by another script while the server runs. owner is that script
+    ---@return table|nil set
+    function self.add(raw, owner)
+        local name = type(raw) == "table" and tostring(raw.name) or "?"
+        local say = reporter("set " .. name)
+        if setOf[name] then
+            return say("there are two sets with this name")
+        end
+        local set = type(raw) == "table" and readSet(raw, say)
+        if not set then
+            return nil
+        end
+        set.index, set.owner = #self.sets + 1, owner
+        self.sets[set.index], setOf[name] = set, set
+        if set.item then
+            if self.usable[set.item] then
+                say("the item %s opens %s already", set.item, self.usable[set.item].name)
+            else
+                self.usable[set.item] = set
+            end
+        end
+        return set
+    end
+
+    --@ The numbers of the others stay the same
+    function self.remove(set)
+        set.gone = true
+        if setOf[set.name] == set then
+            setOf[set.name] = nil
+        end
+        if set.item and self.usable[set.item] == set then
+            self.usable[set.item] = nil
+        end
+        for _, prize in ipairs(set.stocked) do
+            shared[prize.stockName] = nil
+        end
+    end
+
+    --@ What one opening takes. A machine can have a price of its own
+    function self.cost(set, machine)
+        return machine and machine.cost or set.cost
+    end
+
+    --@ "over", "wait" or "check", see Config.WhenFull
+    function self.full(set, machine)
+        return set.full or machine and machine.full or FULL[config.WhenFull] and config.WhenFull or "over"
+    end
+
+    --@ The options of the window: what the set says comes before the machine, and both before the config
+    function self.window(set, machine)
+        local out = {}
+        for name, value in pairs(machine and machine.window or set.window) do
+            out[name] = value
+        end
+        for name, value in pairs(set.ownWindow) do
+            out[name] = value
+        end
+        return out
+    end
+
+    --@ Something without a price and without a limit is never handed out by accident
+    function self.pays(set, machine)
+        return set.free or #set.limits > 0 or #self.cost(set, machine) > 0
+    end
+
+    function self.set(name)
+        return setOf[name]
+    end
+
+    function self.machine(name)
+        return machineOf[name]
+    end
+
+    local function readMachine(raw, say)
+        if type(raw.name) ~= "string" or raw.name == "" then
+            return say("needs a name")
+        end
+        local out = {
+            name = raw.name, label = raw.label or raw.name, sets = {}, points = {}, jobs = raw.jobs, require = raw.require, bucket = raw.bucket,
+            marker = raw.marker, blip = raw.blip, title = raw.title, object = raw.object, ped = raw.ped, hide = type(raw.hide) == "table" and raw.hide or {},
+            effects = {}, text = raw.text, color = raw.color, look = raw.look, whileDead = raw.whileDead == true, nearby = raw.nearby ~= false,
+        }
+        for _, name in ipairs(listOf(raw.sets or raw.set)) do
+            if setOf[name] then
+                out.sets[#out.sets + 1] = setOf[name]
+            else
+                say("there is no set %s", tostring(name))
+            end
+        end
+        if #out.sets == 0 then
+            return say("has no set")
+        end
+        if raw.cost ~= nil then
+            out.cost = readCost(raw.cost, say)
+        end
+        for i, point in ipairs(listOf(raw.points)) do
+            local coords = type(point) == "table" and point.coords or point
+            local ok, x = pcall(function()
+                return coords.x + coords.y + coords.z
+            end)
+            if not ok or x ~= x then
+                say("point %d needs coords = vector3(x, y, z)", i)
+            else
+                local set = type(point) == "table" and point.coords and point or {}
+                out.points[#out.points + 1] = { index = #out.points + 1, coords = coords, radius = tonumber(set.radius) or tonumber(raw.radius) or 1.5, heading = set.heading }
+            end
+        end
+        for moment, value in pairs(raw.effects or {}) do
+            if moment ~= "start" and moment ~= "work" and moment ~= "won" and moment ~= "rare" then
+                say("effects: there is no moment %s, use start, work, won or rare", tostring(moment))
+            else
+                out.effects[moment] = Things.named(value, config.Effects, say, "effects " .. moment, true)
+            end
+        end
+        out.full = readFull(raw.full, say)
+        out.window = Things.over(config.Window, raw.window, WINDOW, say, "window")
+        out.ownWindow = type(raw.window) == "table" and raw.window or {}
+        Things.readPlace(out, raw, say, config.Queue, out.window)
+        out.act = Things.named(raw.act, config.Acts, say, "act")
+        out.open = Things.readOpen(raw.open, say)
+        out.roam = Things.readRoam(raw.roam, out.points, say)
+        return out
+    end
+
+    --@ Lists by name first, sets need them
+    for _, raw in ipairs(config.Lists or {}) do
+        local say = reporter("list " .. tostring(raw.name))
+        if type(raw.name) ~= "string" or listByName[raw.name] then
+            say("needs a name of its own")
+        else
+            local list = { name = raw.name, label = raw.label or raw.name, description = raw.description, image = raw.image, rarity = rank(raw.rarity, say) }
+            list.prizes = readPrizes(raw.prizes, say, "prizes", "list." .. raw.name, true)
+            listByName[raw.name] = list
+            self.lists[#self.lists + 1] = list
+        end
+    end
+    for _, list in ipairs(self.lists) do
+        link(list.prizes, reporter("list " .. list.name), { [list.name] = true, depth = 1 })
+        if #list.prizes == 0 then
+            reporter("list " .. list.name)("has no prizes")
+        end
+    end
+
+    --@ Files are loaded in an order that can differ between server and player, the numbers may not
+    local function sorted(raw)
+        local out = {}
+        for i, entry in ipairs(raw or {}) do
+            out[i] = entry
+        end
+        table.sort(out, function(a, b)
+            return Things.before(tostring(a.name), tostring(b.name))
+        end)
+        return out
+    end
+
+    for _, raw in ipairs(sorted(config.Sets)) do
+        self.add(raw)
+    end
+    for _, set in ipairs(self.sets) do
+        if set.item and not self.pays(set) then
+            reporter("set " .. set.name)(FREE)
+        end
+    end
+    for _, raw in ipairs(sorted(config.Machines)) do
+        local say = reporter("machine " .. tostring(raw.name))
+        if machineOf[raw.name] then
+            say("there are two machines with this name")
+        else
+            local machine = readMachine(raw, say)
+            if machine then
+                machine.index = #self.machines + 1
+                self.machines[machine.index], machineOf[machine.name] = machine, machine
+                for _, set in ipairs(machine.sets) do
+                    if not self.pays(set, machine) then
+                        say(set.name .. " " .. FREE)
+                    end
+                end
+            end
+        end
+    end
+    for name, effect in pairs(config.Effects or {}) do
+        Things.checkEffect(name, effect, reporter("effects"))
+    end
+    return self
+end
+
+return ItemsetBook

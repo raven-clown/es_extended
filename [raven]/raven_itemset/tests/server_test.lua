@@ -1,0 +1,679 @@
+local V = {}
+V.__index = V
+V.__sub = function(a, b)
+    return setmetatable({ x = a.x - b.x, y = a.y - b.y, z = a.z - b.z }, V)
+end
+V.__len = function(a)
+    return math.sqrt(a.x * a.x + a.y * a.y + a.z * a.z)
+end
+
+function vector3(x, y, z)
+    return setmetatable({ x = x, y = y, z = z }, V)
+end
+
+local world
+
+function GetGameTimer() return world.time end
+function GetConvar(_, default) return default end
+function GetCurrentResourceName() return "raven_itemset" end
+function GetInvokingResource() return "my_script" end
+function GetResourceState(name) return world.started[name] and "started" or "missing" end
+function RegisterCommand(name, fn) world.commands[name] = fn end
+function joaat(text) return #text end
+GlobalState = { set = function() end }
+function CreateThread(fn) world.threads[#world.threads + 1] = coroutine.create(fn) end
+function Wait(ms) coroutine.yield(ms) end
+function AddEventHandler(name, fn) world.handlers[name] = fn end
+RegisterNetEvent = AddEventHandler
+function TriggerEvent() end
+function TriggerClientEvent(name, target, ...) world.sent[#world.sent + 1] = { name, target, ... } end
+function GetPlayers()
+    local out = {}
+    for id in pairs(world.players) do
+        out[#out + 1] = tostring(id)
+    end
+    return out
+end
+function GetPlayerName(id) return world.players[id] and "Player" .. id end
+function GetPlayerPed(id) return world.players[tonumber(id)] and tonumber(id) + 100 or 0 end
+function GetEntityCoords(ped) return world.coords[ped - 100] end
+function GetEntityHealth(ped) return world.dead[ped - 100] and 0 or 200 end
+function GetPlayerRoutingBucket() return 0 end
+function Player() return { state = {} } end
+
+promise = { new = function() local p = {} function p:resolve(v) self.value = v end return p end }
+Citizen = {
+    Await = function(p)
+        while p.value == nil do
+            coroutine.yield(0)
+        end
+        return p.value
+    end,
+    CreateThreadNow = function(fn)
+        local thread = coroutine.create(fn)
+        local ok, err = coroutine.resume(thread)
+        if not ok then
+            error(err)
+        end
+        if coroutine.status(thread) ~= "dead" then
+            world.threads[#world.threads + 1] = thread
+        end
+    end,
+}
+
+--@ The fake database keeps the tables of things as they are, by a number
+json = {
+    encode = function(value)
+        world.texts[#world.texts + 1] = value
+        return tostring(#world.texts)
+    end,
+    decode = function(text)
+        return text == "[]" and {} or world.texts[tonumber(text)]
+    end,
+}
+
+MySQL = {
+    ready = function(cb) Citizen.CreateThreadNow(cb) end,
+    query = { await = function(sql, values)
+        if world.dbDown then
+            error("no database")
+        end
+        return sql:find("SELECT") and world.rows[values[1]] or {}
+    end },
+    scalar = { await = function(_, values)
+        if world.dbDown then
+            error("no database")
+        end
+        return world.waiting[values[1]]
+    end },
+    update = { await = function(sql, values)
+        if world.dbDown then
+            error("no database")
+        end
+        if sql:find("_waiting", 1, true) then
+            world.waiting[values[1]] = values[2]
+        elseif sql:find("INSERT", 1, true) then
+            for i = 1, #values, 4 do
+                world.saves[values[i + 1]] = values[i + 2]
+            end
+        end
+        return 1
+    end },
+    insert = { await = function(sql, values)
+        world.vehicles[#world.vehicles + 1] = values
+        return 1
+    end },
+}
+
+local SPOT = { 10.0, 10.0, 30.0 }
+local ITEMS = {
+    box = { label = "Box", weight = 1 }, bread = { label = "Bread", weight = 1 }, gem = { label = "Gem", weight = 0 }, crown = { label = "Crown", weight = 0 },
+    ring = { label = "Ring", weight = 0, limit = 2 }, coin = { label = "Coin", weight = 0 },
+}
+
+local function player(id, identifier)
+    local p = { source = id, identifier = identifier, job = { name = "unemployed", grade = 0 }, items = {}, money = {}, weapons = {}, max = 30 }
+    p.getName = function() return "Player" .. id end
+    p.getInventoryItem = function(name) return ITEMS[name] and { name = name, count = p.items[name] or 0 } or nil end
+    p.addInventoryItem = function(name, n, _, force)
+        local total = (p.items[name] or 0) + n
+        if not force and ITEMS[name].limit and total > ITEMS[name].limit then
+            return false
+        end
+        p.items[name] = total
+        return true
+    end
+    p.removeInventoryItem = function(name, n)
+        if p.keep == name or (p.items[name] or 0) < n then
+            return false
+        end
+        p.items[name] = p.items[name] - n
+        return true
+    end
+    p.getAccount = function(name) return { money = p.money[name] or 0 } end
+    p.addAccountMoney = function(name, n) p.money[name] = (p.money[name] or 0) + n return true end
+    p.removeAccountMoney = function(name, n)
+        if world.onPay then
+            world.onPay()
+        end
+        if p.keep == name then
+            return false
+        end
+        p.money[name] = (p.money[name] or 0) - n
+        return true
+    end
+    p.hasWeapon = function(name) return p.weapons[name] ~= nil end
+    p.getWeapon = function(name) return 1, p.weapons[name] end
+    p.addWeapon = function(name, ammo) p.weapons[name] = { ammo = ammo, components = {} } end
+    p.removeWeapon = function(name) p.weapons[name] = nil end
+    p.getWeight = function()
+        local sum = 0
+        for name, count in pairs(p.items) do
+            sum = sum + ITEMS[name].weight * count
+        end
+        return sum
+    end
+    p.getMaxWeight = function() return p.max end
+    return p
+end
+
+local ESX = {
+    GetConfig = function() return { { name = "money" }, { name = "bank" } } end,
+    GetItems = function() return ITEMS end,
+    GetWeaponFromHash = function(name) return name ~= "WEAPON_NOTHING" and { name = name } or nil end,
+    DiscordLog = function(_, title, _, message) world.logs[#world.logs + 1] = { title, message } end,
+    GetPlayerFromId = function(id) return world.players[id] end,
+    RegisterUsableItem = function(name, fn) world.usable[name] = fn end,
+}
+
+exports = setmetatable({
+    raven_core = {
+        getSharedObject = function() return ESX end,
+        meetsRequirement = function(_, id, require) return world.vip[id] == require.vip end,
+        isReady = function() return true end,
+        isItemGuarded = function(_, id) return world.guarded[id] == true end,
+        generatePlate = function() return "ABC 123" end,
+    },
+    raven_garage = {
+        newPlate = function(_, letters) return (letters or "RVN") .. " 100" end,
+        addVehicle = function(_, owner, plate, props, vtype, garage, options)
+            if world.garageFull then
+                return false
+            end
+            world.vehicles[#world.vehicles + 1] = { owner, plate, options.modelName, vtype, garage }
+            return true
+        end,
+    },
+}, { __call = function(_, name, fn) world.api[name] = fn end })
+
+Console = {}
+for _, kind in ipairs({ "error", "warning", "cheat", "save" }) do
+    Console[kind] = function(part, text, ...)
+        world.console[#world.console + 1] = kind .. " " .. part .. " " .. text:format(...)
+    end
+end
+function Console.time(ms) return ms end
+function Console.loaded(count, what) world.loaded[what] = count end
+
+local function run(manifest, block)
+    for path in manifest:match(block .. "%s*(%b{})"):gmatch('"([^"]+)"') do
+        if path ~= "@oxmysql/lib/MySQL.lua" and path ~= "@raven_core/console.lua" and not path:find("*", 1, true) and path ~= "config/config.lists.lua" and path ~= "config/config.machines.lua" then
+            load_module(path:sub(1, 1) == "@" and path:sub(2) or "raven_itemset/" .. path)
+        end
+    end
+end
+
+local function step()
+    for _, thread in ipairs(world.threads) do
+        if coroutine.status(thread) == "suspended" then
+            local ok, err = coroutine.resume(thread)
+            if not ok then
+                error(err)
+            end
+        end
+    end
+end
+
+local function load(sets, machine, before, lists)
+    world = {
+        time = 100000, handlers = {}, sent = {}, logs = {}, api = {}, threads = {}, console = {}, loaded = {}, rows = {}, saves = {}, commands = {}, dead = {},
+        guarded = {}, vip = {}, started = { raven_garage = true }, texts = {}, waiting = {}, vehicles = {}, usable = {},
+        players = { [1] = player(1, "char:one"), [2] = player(2, "char:two") },
+        coords = { [1] = vector3(table.unpack(SPOT)), [2] = vector3(table.unpack(SPOT)) },
+    }
+    if before then
+        before()
+    end
+    Config, ItemsetBook, ItemsetRules, RavenPlaces, RavenStorageRules = nil, nil, nil, nil, nil
+    local manifest = __read("raven_itemset/fxmanifest.lua")
+    --@ The sets have to be there before the book reads them
+    local add = function()
+        if lists then
+            lists()
+        end
+        for _, set in ipairs(sets) do
+            AddSet(set)
+        end
+        if machine then
+            machine.name, machine.points = "gacha", machine.points or { { coords = vector3(table.unpack(SPOT)), radius = 1.5 } }
+            AddMachine(machine)
+        end
+    end
+    run(manifest, "shared_scripts")
+    add()
+    run(manifest, "server_scripts")
+    world.roll = 0.5
+    math.random = function(most) return most or world.roll end
+    step()
+end
+
+--@ Runs what a net event does until it ends
+local function fire(id, name, ...)
+    world.time = world.time + 2000
+    source = id
+    local args = table.pack(...)
+    local thread = coroutine.create(function()
+        world.handlers["raven_itemset:" .. name](table.unpack(args, 1, args.n))
+    end)
+    for _ = 1, 20 do
+        local ok, err = coroutine.resume(thread)
+        if not ok then
+            error(err)
+        end
+        if coroutine.status(thread) == "dead" then
+            return
+        end
+    end
+    error(name .. " never ended")
+end
+
+local function use(id, item)
+    world.time = world.time + 2000
+    world.usable[item](id)
+end
+
+local function sent(name, id)
+    local out = {}
+    for _, row in ipairs(world.sent) do
+        if row[1] == "raven_itemset:" .. name and (not id or row[2] == id) then
+            out[#out + 1] = row
+        end
+    end
+    return out
+end
+
+local function told(id)
+    local out = {}
+    for _, row in ipairs(sent("notify", id or 1)) do
+        out[#out + 1] = (RavenNotice.new(Config.Locale).read(table.unpack(row, 3)))
+    end
+    return out
+end
+
+local function open(id, item, count, picks)
+    if item then
+        use(id, item)
+    end
+    fire(id, "open", count or 1, picks or {})
+end
+
+local function box(more)
+    local set = { name = "box", kind = "all", prizes = { { item = "bread", count = 3 }, { account = "money", count = 100 } } }
+    for key, value in pairs(more or {}) do
+        set[key] = value
+    end
+    return set
+end
+
+test("a_box_is_paid_when_it_opens_and_given_when_the_picture_is_over", function()
+    load({ box() })
+    local me = world.players[1]
+    me.items.box = 2
+    eq(world.loaded, { sets = 1, machines = 0 })
+    use(1, "box")
+    eq(sent("show", 1)[1], { "raven_itemset:show", 1, 1, 0, 0, { left = {}, limits = {} } })
+    fire(1, "open", 2, {})
+    eq({ me.items.box, me.items.bread, #sent("drawn", 1) }, { 0, nil, 1 })
+    fire(1, "seen")
+    eq({ me.items.bread, me.money.money, sent("given", 1)[1][3] }, { 6, 200, 0 })
+    fire(1, "seen")
+    eq({ me.items.bread, world.logs[1] }, { 6, { "Opened", "Player1 [1] opened box x2: got bread x6, money x200, paid box x2" } })
+end)
+
+test("a_prize_comes_when_nobody_says_the_picture_is_over", function()
+    load({ box() })
+    local me = world.players[1]
+    me.items.box = 1
+    open(1, "box")
+    step()
+    eq(me.items.bread, nil)
+    step()
+    eq(me.items.bread, 3)
+end)
+
+test("only_what_was_shown_can_be_opened", function()
+    load({ box() })
+    world.players[1].items.box = 5
+    fire(1, "open", 1, {})
+    use(1, "box")
+    for _, count in ipairs({ 0, -1, 1.5, 11, "1", 1e300 }) do
+        fire(1, "open", count, {})
+    end
+    fire(1, "leave")
+    fire(1, "open", 1, {})
+    eq({ world.players[1].items.box, #sent("drawn") }, { 5, 0 })
+end)
+
+test("prizes_can_go_past_the_weight_and_the_limit", function()
+    load({ box({ prizes = { { item = "ring", count = 5 }, { item = "bread", count = 40 } } }) })
+    local me = world.players[1]
+    me.items.box = 1
+    open(1, "box")
+    fire(1, "seen")
+    eq({ me.items.ring, me.items.bread, sent("given", 1)[1][3] }, { 5, 40, 0 })
+end)
+
+test("with_check_a_draw_needs_room_for_everything_that_could_come", function()
+    load({ box({ kind = "random", full = "check", prizes = { { item = "gem", weight = 99 }, { list = "rings", weight = 1 } } }) }, nil, nil, function()
+        AddList({ name = "rings", prizes = { { item = "ring", count = { 1, 2 } } } })
+    end)
+    local me = world.players[1]
+    me.items.box, me.items.ring = 2, 1
+    open(1, "box")
+    eq({ me.items.box, told()[1] }, { 2, "You have no room for ring" })
+    me.items.ring = 0
+    open(1, nil, 2)
+    open(1, nil, 1)
+    eq({ me.items.box, told()[2] }, { 1, "You have no room for ring" })
+end)
+
+test("a_box_with_known_things_needs_room_first", function()
+    load({ box({ full = "check", prizes = { { item = "ring", count = 2 } } }) })
+    local me = world.players[1]
+    me.items.box, me.items.ring = 1, 1
+    open(1, "box")
+    eq({ me.items.box, me.items.ring, told()[1] }, { 1, 1, "You have no room for ring" })
+end)
+
+test("a_draw_without_room_waits_and_blocks_the_next_one", function()
+    load({ box({ kind = "random", full = "wait", prizes = { { item = "ring", count = 3 } } }) })
+    local me = world.players[1]
+    me.items.box = 2
+    open(1, "box")
+    fire(1, "seen")
+    eq({ me.items.ring, sent("given", 1)[1][3], world.texts[1][1].count }, { 2, 1, 1 })
+    fire(1, "open", 1, {})
+    eq({ me.items.box, told()[1] }, { 1, "Take what waits for you first" })
+    fire(1, "take")
+    eq({ me.items.ring, sent("taken", 1)[1][3] }, { 2, 1 })
+    me.items.ring = 0
+    fire(1, "take")
+    eq({ me.items.ring, sent("taken", 1)[2][3], world.waiting["char:one"] }, { 1, 0, nil })
+end)
+
+test("a_player_who_leaves_gets_the_prize_before_the_core_saves", function()
+    load({ box() })
+    local me = world.players[1]
+    me.items.box = 1
+    open(1, "box")
+    world.handlers[Config.EventRoute.playerDropped](1)
+    eq(me.items.bread, 3)
+    step()
+    step()
+    eq(me.items.bread, 3)
+end)
+
+test("a_player_who_is_already_gone_gets_it_the_next_time", function()
+    load({ box() })
+    world.players[1].items.box = 1
+    open(1, "box")
+    world.players[1] = nil
+    source = 1
+    world.handlers.playerDropped()
+    eq({ #world.texts[1], world.texts[1][1].name }, { 2, "bread" })
+end)
+
+test("a_stop_of_the_resource_loses_nothing", function()
+    load({ box({ prizes = { { item = "bread" }, { vehicle = "sultan" } } }) })
+    world.players[1].items.box = 1
+    open(1, "box")
+    world.handlers.onResourceStop("raven_itemset")
+    eq({ world.players[1].items.bread, #world.vehicles, world.texts[1][1].name }, { 1, 0, "sultan" })
+end)
+
+test("the_only_one_on_the_server_comes_once", function()
+    load({ box({ kind = "random", prizes = { { item = "crown", stock = 1 } } }) })
+    world.players[1].items.box, world.players[2].items.box = 5, 5
+    open(1, "box", 5)
+    eq({ world.players[1].items.box, #sent("drawn", 1)[1][4] }, { 4, 4 })
+    open(2, "box")
+    eq({ world.players[2].items.box, told(2)[1] }, { 5, "There is nothing left in here" })
+    step()
+    eq({ world.saves["stock:box:item:crown"], world.api.getStock("box") }, { 1, { { name = "crown", key = "item:crown", stock = 1, left = 0 } } })
+end)
+
+test("the_server_keeps_its_stock_after_a_restart", function()
+    load({ box({ kind = "random", prizes = { { item = "crown", stock = 2 } } }) }, nil, function()
+        world.rows["#server"] = { { name = "stock:box:item:crown", points = 2, since = 1 } }
+    end)
+    world.players[1].items.box = 1
+    use(1, "box")
+    eq(sent("show", 1)[1][6].left, { 0 })
+    fire(1, "open", 1, {})
+    eq(world.players[1].items.box, 1)
+end)
+
+test("a_price_that_can_not_be_taken_counts_nothing", function()
+    load({ box({ kind = "random", cost = { account = "money", count = 10 }, item = "box", guarantee = { after = 5, prizes = "crown" }, limit = { count = 3, hours = 1, per = "server" },
+        prizes = { { item = "crown", stock = 1, weight = 0 }, { item = "bread" } } }) })
+    local me = world.players[1]
+    me.money.money, me.keep = 100, "money"
+    world.onPay = function()
+        world.onPay = nil
+        --@ Somebody else opens one while this waits
+        world.players[2].money.money = 10
+        open(2, "box")
+    end
+    open(1, "box")
+    use(1, "box")
+    local numbers = sent("show", 1)[2][6]
+    eq({ #sent("drawn", 1), #sent("drawn", 2), numbers.points, numbers.limits[1][1], numbers.left }, { 0, 1, 0, 1, { 1 } })
+end)
+
+test("a_guarantee_comes_on_time_and_starts_over", function()
+    load({ box({ kind = "random", guarantee = { after = 3, prizes = "crown" }, prizes = { { item = "crown", weight = 0 }, { item = "gem" } } }) })
+    local me = world.players[1]
+    me.items.box = 7
+    open(1, "box", 7)
+    fire(1, "leave")
+    eq({ me.items.crown, me.items.gem }, { 2, 5 })
+    use(1, "box")
+    eq(sent("show", 1)[2][6].points, 1)
+    eq(world.api.reset("box", 1), 1)
+end)
+
+test("the_player_locks_the_guaranteed_prize", function()
+    load({ box({ kind = "random", guarantee = { after = 1, prizes = { "crown", "ring" }, choose = true }, prizes = { { item = "crown", weight = 0 }, { item = "ring", weight = 0 }, { item = "gem" } } }) })
+    world.players[1].items.box = 2
+    use(1, "box")
+    fire(1, "lock", 3)
+    fire(1, "lock", 2)
+    open(1)
+    fire(1, "leave")
+    use(1, "box")
+    eq({ world.players[1].items.ring, sent("show", 1)[2][6].lock }, { 1, 2 })
+end)
+
+test("a_limit_ends_and_says_when", function()
+    load({ box({ limit = { count = 2, hours = 1 } }) })
+    world.players[1].items.box = 9
+    open(1, "box", 3)
+    eq(told()[1], "You can open only 2 more right now")
+    open(1, nil, 2)
+    open(1, nil, 1)
+    eq({ world.players[1].items.box, told()[2] }, { 7, "You can open this again in 60 minutes" })
+end)
+
+test("the_player_takes_what_they_chose", function()
+    load({ { name = "crate", item = "box", kind = "pick", pick = 2, prizes = { { item = "gem" }, { item = "bread" }, { weapon = "WEAPON_BAT" } } } })
+    local me = world.players[1]
+    me.items.box, me.weapons.WEAPON_BAT = 3, {}
+    use(1, "box")
+    for _, picks in ipairs({ { 1 }, { 1, 1 }, { 1, 9 }, { 1, 2, 3 }, "x", { 1.5, 2 } }) do
+        fire(1, "open", 1, picks)
+    end
+    eq({ me.items.box, #sent("drawn") }, { 3, 0 })
+    fire(1, "open", 1, { 1, 3 })
+    eq({ me.items.box, told()[#told()] }, { 3, "There is nothing left in here" })
+    fire(1, "open", 1, { 2, 1 })
+    fire(1, "seen")
+    eq({ me.items.box, me.items.gem, me.items.bread }, { 2, 1, 1 })
+end)
+
+test("a_vehicle_goes_to_the_garage_or_waits", function()
+    load({ box({ kind = "random", prizes = { { vehicle = "sultan", garage = "north", plate = "WIN" } } }) })
+    world.players[1].items.box = 2
+    open(1, "box")
+    fire(1, "seen")
+    eq(world.vehicles, { { "char:one", "WIN 100", "sultan", "car", "north" } })
+    world.garageFull = true
+    open(1)
+    fire(1, "seen")
+    eq({ #world.vehicles, sent("given", 1)[2][3] }, { 1, 1 })
+    world.garageFull = false
+    fire(1, "take")
+    eq(#world.vehicles, 2)
+end)
+
+local GACHA <const> = { name = "ball", kind = "random", item = false, cost = { account = "money", count = 10 }, prizes = { { item = "gem" } } }
+
+test("a_machine_is_used_where_it_stands", function()
+    load({ GACHA }, { sets = "ball" })
+    local me = world.players[1]
+    me.money.money = 100
+    fire(1, "look", 1, 1, 1)
+    fire(1, "open", 1, {})
+    fire(1, "seen")
+    eq({ me.money.money, me.items.gem }, { 90, 1 })
+    world.coords[1] = vector3(200.0, 10.0, 30.0)
+    fire(1, "open", 1, {})
+    eq({ me.money.money, told()[1], world.console[1]:sub(1, 45) }, { 90, "You are too far away", "cheat open Player1 [1] used the machine gacha" })
+    for _, row in ipairs({ { 9, 1, 1 }, { 1, 9, 1 }, { 1, 1, 9 }, { "1", 1, 1 }, {} }) do
+        fire(1, "look", row[1], row[2], row[3])
+    end
+    eq(#sent("show", 1), 1)
+end)
+
+test("one_at_a_time_and_the_next_one_waits_in_line", function()
+    load({ GACHA }, { sets = "ball", people = 1, queue = { open = true } })
+    fire(1, "look", 1, 1, 1)
+    fire(2, "look", 1, 1, 1)
+    eq({ #sent("show", 2), told(2)[1], world.api.getQueue("gacha") }, { 0, "This is in use, you are number 1 in line. Stay close", { users = { 1 }, line = { 2 } } })
+    fire(1, "leave")
+    eq({ sent("turn", 2)[1], world.api.getQueue("gacha").users }, { { "raven_itemset:turn", 2, 1, 1 }, { 2 } })
+    fire(1, "look", 1, 1, 1)
+    eq(told(1)[1], "This is in use, you are number 1 in line. Stay close")
+end)
+
+test("a_machine_without_a_line_only_says_that_it_is_in_use", function()
+    load({ GACHA }, { sets = "ball", people = 1, queue = false })
+    fire(1, "look", 1, 1, 1)
+    fire(2, "look", 1, 1, 1)
+    eq({ told(2)[1], world.api.getQueue("gacha").line }, { "Somebody is using this, try again in a moment", {} })
+end)
+
+test("the_time_at_a_machine_is_over_while_others_wait", function()
+    load({ GACHA }, { sets = "ball", people = 1, time = { seconds = 30, waiting = true } })
+    fire(1, "look", 1, 1, 1)
+    world.time = world.time + 60000
+    fire(2, "look", 1, 1, 1)
+    step()
+    eq(#sent("late", 1), 0)
+    world.time = world.time + 30000
+    step()
+    eq({ sent("late", 1)[1], #sent("turn", 2) }, { { "raven_itemset:late", 1, true }, 1 })
+end)
+
+test("players_close_by_see_the_machine_work", function()
+    load({ GACHA }, { sets = "ball", effects = { start = "coin", won = "shine" } })
+    world.players[1].money.money = 100
+    fire(1, "look", 1, 1, 1)
+    fire(1, "open", 1, {})
+    fire(1, "seen")
+    eq({ sent("nearby", 2)[1], sent("nearby", 2)[2][6] }, { { "raven_itemset:nearby", 2, 1, 1, 1, 0 }, 1 })
+end)
+
+test("everybody_hears_about_a_big_one", function()
+    load({ box({ kind = "random", announce = "legendary", prizes = { { item = "crown", rarity = "legendary" } } }) })
+    world.players[1].items.box = 1
+    open(1, "box")
+    eq(#sent("announce"), 0)
+    fire(1, "seen")
+    eq({ sent("announce")[1], world.logs[1][1] }, { { "raven_itemset:announce", -1, "Player1", 1, 1, 1 }, "Big prize" })
+end)
+
+test("the_dead_and_the_guarded_open_nothing", function()
+    load({ box() })
+    world.players[1].items.box = 1
+    world.dead[1] = true
+    use(1, "box")
+    world.dead[1], world.guarded[1] = nil, true
+    use(1, "box")
+    eq({ #sent("show"), told() }, { 0, { "You can not open this right now", "You can not open this right now" } })
+end)
+
+test("without_the_database_nothing_is_taken", function()
+    load({ box() })
+    world.players[1].items.box, world.dbDown = 1, true
+    use(1, "box")
+    fire(1, "open", 1, {})
+    eq({ world.players[1].items.box, #sent("show"), told()[1] }, { 1, 0, "That did not work, try again in a moment" })
+end)
+
+test("a_set_with_something_unknown_is_off", function()
+    load({ box({ prizes = { { item = "bread" }, { item = "unicorn" }, { weapon = "WEAPON_NOTHING" } } }) })
+    use(1, "box")
+    eq({ #sent("show"), world.console[1] }, { 0, "warning config set box is off, the server does not know WEAPON_NOTHING, unicorn" })
+end)
+
+test("a_script_opens_a_set_for_free_so_many_times", function()
+    load({ box({ limit = { count = 1, hours = 1 } }) })
+    eq(world.api.open(1, "box", { free = 2 }), true)
+    fire(1, "open", 3, {})
+    fire(1, "open", 1, {})
+    fire(1, "open", 1, {})
+    fire(1, "open", 1, {})
+    fire(1, "leave")
+    eq({ world.players[1].items.bread, #sent("drawn", 1), world.api.open(1, "nothing") }, { 6, 2, false })
+end)
+
+test("a_script_gives_a_set_while_the_player_opens_one", function()
+    load({ box(), box({ name = "gift", item = false, free = true, prizes = { { item = "gem" } } }) })
+    local me = world.players[1]
+    me.items.box = 1
+    open(1, "box")
+    eq(world.api.give(1, "gift", 2), { { kind = "item", name = "gem", count = 2 } })
+    eq({ me.items.gem, me.items.bread, #sent("drawn", 1) }, { 2, 3, 1 })
+    world.api.give(1, "gift", 1, { show = true })
+    eq({ me.items.gem, #sent("drawn", 1) }, { 2, 2 })
+    fire(1, "seen")
+    eq({ me.items.gem, world.api.give(1, "gift", 0), world.api.give(9, "gift") }, { 3, nil })
+end)
+
+test("another_script_adds_a_set_and_takes_it_away_when_it_stops", function()
+    load({ box() })
+    eq({ world.api.addSet(box({ name = "coin", prizes = { { item = "gem" } } })), world.api.addSet(box()) }, { true, false })
+    world.players[1].items.coin = 1
+    open(1, "coin")
+    fire(1, "leave")
+    eq({ world.players[1].items.gem, #sent("add") }, { 1, 1 })
+    fire(2, "ready")
+    eq({ #sent("sets", 2)[1][3], world.api.setEnabled("coin", false) }, { 1, true })
+    use(1, "coin")
+    eq(told()[1], "This is not available right now")
+    world.handlers.onResourceStop("my_script")
+    eq({ sent("gone")[1], #world.api.getSets() }, { { "raven_itemset:gone", -1, "coin" }, 1 })
+end)
+
+test("a_hook_stops_an_opening_and_says_why", function()
+    load({ box() })
+    world.players[1].items.box = 1
+    use(1, "box")
+    Config.Hooks.WillOpen = function(_, opening)
+        eq({ opening.set, opening.count }, { "box", 1 })
+        return false, "Come back tomorrow"
+    end
+    fire(1, "open", 1, {})
+    eq({ world.players[1].items.box, told()[1] }, { 1, "Come back tomorrow" })
+end)
+
+test("the_command_shows_and_resets_the_stock", function()
+    load({ box({ kind = "random", prizes = { { item = "crown", stock = 1 } } }) })
+    world.players[1].items.box = 1
+    open(1, "box")
+    world.commands.itemreset(2, { "box" })
+    eq(sent("x"), {})
+    eq(world.sent[#world.sent][3].args[2], "item:crown: 0 of 1 left")
+    world.commands.itemreset(2, { "box", "all" })
+    eq({ world.sent[#world.sent][3].args[2], world.api.getStock("box")[1].left }, { "1 counters of box started over", 1 })
+end)
