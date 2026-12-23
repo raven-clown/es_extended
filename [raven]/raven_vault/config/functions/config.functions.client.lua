@@ -19,7 +19,7 @@ end
 --@ point = { key = the name in Config.Vaults, index = its place in locations, coords = vector3 }
 Config.Hooks.ShowText = function(text, point)
     if GetResourceState("raven_notify") == "started" then
-        exports.raven_notify:prompt(text)
+        exports.raven_notify:prompt({ text = text, coords = point.coords })
     elseif GetResourceState("esx_textui") == "started" then
         exports.esx_textui:TextUI(text)
     end

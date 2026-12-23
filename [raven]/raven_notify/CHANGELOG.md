@@ -2,6 +2,18 @@
 
 All notable changes to raven_notify. Versions follow [semantic versioning](https://semver.org).
 
+## [1.2.0] - 2026-12-23
+
+### Added
+- Prompts whose key has to be held: `hold = 1500` lets a line run around the key while it is down
+- Export `hold(options)`: shows such a prompt, waits and answers whether the player held the key long enough. Export `holdPrompt(on)` for scripts with a key of their own
+- Prompts in the world: `coords` or `entity` with `place = "world"` floats over the place and follows it. `Config.Prompt.place` turns it on for every script that says where it is
+- `style = "plain"`: the text and its key without a panel, on the screen and in the world
+- `fill = 6000` lets the time run around the key, or under the text when there is no key
+
+### Changed
+- A prompt with an `id` or a place that only changes its text stays where it is and does not sound again, so a countdown can use it
+
 ## [1.1.1] - 2026-12-23
 
 ### Changed

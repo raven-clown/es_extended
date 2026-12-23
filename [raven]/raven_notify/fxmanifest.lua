@@ -5,7 +5,7 @@ lua54 "yes"
 name "raven_notify"
 description "Notifications in one place: messages, items, announcements, countdowns, key prompts, progress bars and sounds"
 author "raven-clown"
-version "1.1.1"
+version "1.2.0"
 
 dependencies {
     "raven_lib",
@@ -31,6 +31,7 @@ client_scripts {
     "client/main.lua",
     "client/sound.lua",
     "client/panels.lua",
+    "client/prompts.lua",
     "client/progress.lua",
 }
 

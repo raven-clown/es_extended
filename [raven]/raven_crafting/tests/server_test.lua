@@ -1538,7 +1538,7 @@ test("the_line_hears_when_the_table_moves_or_somebody_leaves", function()
     source = 2
     world.handlers.playerDropped()
     eq(told(3), { Config.Locale.in_line:format(2), Config.Locale.in_line:format(1) })
-    CraftSpots.at = function() return false end
+    RavenSpots.at = function() return false end
     fire(1, "raven_crafting:close")
     tick()
     eq({ told(3)[3], #sent("raven_crafting:turn") }, { Config.Locale.moved, 0 })

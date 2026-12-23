@@ -1,9 +1,10 @@
-CraftNearby = {}
+RavenNearby = {}
 
---@ Who stands close enough to a table to see a craft. The positions of all players are read once for every table that is in
---@ use, and used again until they are old, so a thousand crafts cost no more than one
+--@ Who stands close enough to see what a player does, for resources with Config.Nearby = { enable, distance, most, refresh }.
+--@ The positions of all players are read once for every place that is in use, and used again until they are old, so a thousand
+--@ players at work cost no more than one
 
-local Nearby = CraftNearby
+local Nearby = RavenNearby
 local places, placesAt = {}, nil
 local lists = {}
 
@@ -45,7 +46,7 @@ local function around(key, coords, bucket, now)
     return list
 end
 
---@ Sends the event to everyone near the point but the player who crafts. key is a name for the point
+--@ Sends the event to everyone near the point but the player who does it. key is a name for the point
 function Nearby.send(event, playerId, key, coords, ...)
     if not Config.Nearby or not Config.Nearby.enable then
         return

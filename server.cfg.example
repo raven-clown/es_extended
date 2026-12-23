@@ -149,6 +149,7 @@ set raven_logs_admin ""                                                 # raven_
 set raven_logs_useitems ""                                              # raven_useitems, SQL only unless discord = true in raven_logs
 set raven_logs_economy ""                                               # raven_economy trades
 set raven_logs_crafting ""                                              # raven_crafting, SQL only unless discord = true in raven_logs
+set raven_logs_stealjobs ""                                             # raven_stealjobs, SQL only unless discord = true in raven_logs
 ## Key for the log page at http://<server>:30120/raven_logs/ (24 characters or more, empty keeps it closed).
 set raven_logs_token ""
 ## Public address of the log page, so Discord can show screenshots and link videos.

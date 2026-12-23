@@ -7,6 +7,7 @@ local function boot(tables, extra)
     for key, value in pairs(extra or {}) do
         Config[key] = value
     end
+    load_module("raven_lib/shared/domain/things.lua")
     load_module("raven_crafting/shared/domain/book.lua")
     return CraftBook.new(Config)
 end
@@ -33,6 +34,7 @@ test("the_shipped_tables_have_nothing_wrong", function()
     for name in __list("raven_crafting/config/tables"):gmatch("[^\n]+") do
         load_module("raven_crafting/config/tables/" .. name)
     end
+    load_module("raven_lib/shared/domain/things.lua")
     load_module("raven_crafting/shared/domain/book.lua")
     local book = CraftBook.new(Config)
     eq(book.problems, {})

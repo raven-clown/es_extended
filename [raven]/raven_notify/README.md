@@ -13,7 +13,7 @@ While it runs, raven_core sends its notifications, prompts and bars here: `ESX.S
 - Messages over the limit wait for room (`"wait"`) or push out the oldest (`"replace"`). Positions do not take room from each other, and messages that stay have a limit of their own
 - Announcements as a card or on one line, with a form for staff, senders with their own rights, repeats, and a list the server sends by the clock
 - Countdowns as a bar or a ring. Players who join later see the time that is left
-- Key prompts (`[E] Open`) and progress bars or rings with animation, prop, blocked controls and a cancel key
+- Key prompts (`[E] Open`), on the screen or floating over a place in the world, with keys that have to be held, and progress bars or rings with animation, prop, blocked controls and a cancel key
 - Sounds by name: game sounds or your own files, also looped or at a place in the world
 - Send to one player, a list, everyone, a job, or everyone around a place
 - Texts the server sends often travel as one number (`config.templates.lua`), other messages from the server without their field names
@@ -69,6 +69,9 @@ exports.raven_notify:push(playerId, "Saved")       --@ server
 | `countdown(options)` | Time that runs out, see [Countdowns](#countdowns) | its id |
 | `stopCountdown(id)` | Take it away | `false` when there is none |
 | `prompt(options)` | A key prompt that stays, see [Prompts](#prompts) | `true` when it shows |
+| `hold(options)` | A key prompt whose key has to be held. Waits | `true` when they held it, `false` when they did not, `nil` when it could not start |
+| `cancelHold()` | End the one that waits | `false` when nobody waits |
+| `holdPrompt(on, id)` | Your own key of a prompt with `hold` went down (`true`) or came up | `true` when it shows |
 | `hidePrompt(id)` | Take it away. Without an id the one of your resource | `false` when there is none |
 | `progress(options)` | A bar, waits until it is over, see [Progress](#progress) | `true` at the end, `false` when it was stopped, `nil` when it could not start |
 | `cancelProgress()` | Stop the bar | `false` when there is none |
@@ -168,6 +171,29 @@ exports.raven_notify:hidePrompt()
 ```
 
 A key in square brackets becomes a key cap. The table takes `text`, `keys` (up to 6), `icon`, `kind`, `position`, `sound` and `id`. Every resource has one prompt, or one for each `id`. The last one shows, and the one before comes back when it is hidden. A script may call it every frame: one that did not change is not sent again and keeps its place.
+
+| Field | What it does |
+| --- | --- |
+| `coords` or `entity` | The place it belongs to, a `vector3` or an entity of the client |
+| `place` | `"world"` floats over that place, `"screen"` stays at `position`. `Config.Prompt.place` when it is not given |
+| `offset`, `distance` | Metres above the place, and how far away it can still be seen |
+| `style` | `"card"` with a panel, `"plain"` only the text and its key |
+| `hold` | ms the key has to be held. A line runs around the key while it is down |
+| `fill` | ms that run by themselves, around the key or under the text |
+
+```lua
+--@ Waits until the player held the key of Config.Prompt.holdKey for two seconds. range is how far they may walk away from coords
+if exports.raven_notify:hold({ text = "[E] Search", coords = coords, place = "world", hold = 2000, range = 1.5 }) then
+    search()
+end
+
+--@ With a key of your own
+exports.raven_notify:prompt({ text = "[G] Cut", coords = coords, hold = 2000 })
+exports.raven_notify:holdPrompt(true)
+exports.raven_notify:holdPrompt(false)
+```
+
+The key of `hold` is changed by players in the game settings. The `[E]` in the text is only what you write, so write the key of the config there.
 
 ### Progress
 

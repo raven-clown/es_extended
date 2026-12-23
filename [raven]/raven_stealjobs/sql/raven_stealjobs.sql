@@ -1,0 +1,5 @@
+CREATE TABLE IF NOT EXISTS `raven_stealjobs` (
+    `name` VARCHAR(160) NOT NULL,
+    `ends` BIGINT UNSIGNED NOT NULL,
+    PRIMARY KEY (`name`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;

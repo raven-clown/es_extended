@@ -1,0 +1,89 @@
+Config.Hooks = Config.Hooks or {}
+
+--@ theft = { job, label, coords, point }. job is the name in the config, coords where it is, point the number of the point, nil
+--@ for a prop of the map
+
+--@ Will and Can hooks run before something happens. Return false to stop it, and a text or a key of config.locale.lua
+--@ to say why: return false, "no_access". The hooks without Will run after it happened
+
+--@ Before a theft starts. Example: only with a skill
+--@   return exports.my_skills:level(playerId, "thief") >= 5, "You are not good enough at this"
+Config.Hooks.WillSteal = function(playerId, theft)
+    return true
+end
+
+--@ The chance of this player, 0 to 100. Asked once when the theft starts
+Config.Hooks.Chance = function(playerId, theft, chance)
+    return chance
+end
+
+--@ How long the theft takes for this player in ms. Asked once when the theft starts
+Config.Hooks.Duration = function(playerId, theft, duration)
+    return duration
+end
+
+Config.Hooks.Started = function(playerId, theft)
+end
+
+--@ It worked. given and taken are lists of { kind, name, count }.
+--@ Example: exports.raven_alljob:addXp(playerId, "thief", 5)
+Config.Hooks.Stolen = function(playerId, theft, given, taken)
+end
+
+--@ The game was lost or the chance was against them
+Config.Hooks.Failed = function(playerId, theft, given, taken)
+end
+
+--@ The player gave up, walked away, died or left. why is a key of config.locale.lua or nil
+Config.Hooks.Stopped = function(playerId, theft, given, taken, why)
+end
+
+--@ A job with roam moved. points are the numbers of the points that are there now
+Config.Hooks.Moved = function(jobName, points)
+end
+
+--@ How many officers there are. count is what raven_stealjobs counted of the jobs
+Config.Hooks.PoliceCount = function(jobs, count)
+    return count
+end
+
+--@ Tells the police. moment is "start", "success", "failed" or "stop". Return true when your own dispatch did it, then the officers
+--@ get no message and no blip from here.
+--@ Example: exports.my_dispatch:send({ code = "10-31", coords = coords, text = theft.label }) return true
+Config.Hooks.Alert = function(playerId, theft, coords, moment)
+    return false
+end
+
+--@ True when the player is dead and can not steal
+Config.Hooks.IsDead = function(playerId)
+    if Player(playerId).state.isDead == true then
+        return true
+    end
+    local ped = GetPlayerPed(playerId)
+    return ped ~= 0 and GetEntityHealth(ped) <= 0
+end
+
+--@ True while the player may not touch their items, for example handcuffed or being robbed. Stops a running theft too.
+--@ The default asks raven_core's item guards
+Config.Hooks.ItemGuarded = function(playerId)
+    local ok, guarded = pcall(function()
+        return exports.raven_core:isItemGuarded(playerId)
+    end)
+    return ok and guarded == true
+end
+
+--@ The game of a job. true when it was won, false when it was lost, nil when it could not start. nil costs nothing, only a
+--@ player whose game fails to open again and again loses, see Config.GameFailures
+Config.Hooks.PlayGame = function(playerId, name, options)
+    if GetResourceState("raven_minigames") ~= "started" then
+        return nil
+    end
+    return (exports.raven_minigames:start(playerId, name, options))
+end
+
+--@ The theft was stopped while the game was on. PlayGame has to answer after this
+Config.Hooks.StopGame = function(playerId)
+    if GetResourceState("raven_minigames") == "started" then
+        exports.raven_minigames:stop(playerId)
+    end
+end

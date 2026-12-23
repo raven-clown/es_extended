@@ -467,6 +467,119 @@ body {
   box-shadow: calc(-1 * var(--u)) 0 0 var(--line-strong);
 }
 
+/* The time a key has to be held runs around it */
+.cap.ringed {
+  position: relative;
+  margin: calc(3 * var(--u));
+}
+.text > .cap.ringed { margin-right: calc(11 * var(--u)); }
+.around {
+  position: absolute;
+  inset: calc(-4 * var(--u));
+  width: calc(100% + 8 * var(--u));
+  height: calc(100% + 8 * var(--u));
+  overflow: visible;
+}
+.around rect {
+  x: calc(1 * var(--u));
+  y: calc(1 * var(--u));
+  width: calc(100% - 2 * var(--u));
+  height: calc(100% - 2 * var(--u));
+  rx: calc(7 * var(--u));
+  fill: none;
+  stroke: rgba(255, 255, 255, 0.14);
+  stroke-width: calc(2 * var(--u));
+}
+.around .run {
+  stroke: var(--kind);
+  stroke-dasharray: 1 1;
+  stroke-dashoffset: 1;
+  opacity: 0;
+  transition:
+    stroke-dashoffset var(--dur) var(--ease),
+    opacity var(--dur) var(--ease);
+}
+.cap.down .around .run {
+  stroke-dashoffset: 0;
+  opacity: 1;
+  transition:
+    stroke-dashoffset var(--length) linear,
+    opacity var(--dur-fast) var(--ease);
+}
+.around.running .run {
+  opacity: 1;
+  animation: around var(--length) linear both;
+}
+@keyframes around {
+  from { stroke-dashoffset: 1; }
+  to { stroke-dashoffset: 0; }
+}
+.cap.ringed.down { transform: translateY(calc(1 * var(--u))); }
+.cap.ringed { transition: transform var(--dur-fast) var(--ease); }
+.hold-hint {
+  font-size: calc(12 * var(--u));
+  line-height: 1.5;
+  color: var(--muted);
+}
+.card.prompt > .time {
+  flex: 0 0 calc(100% - 12 * var(--u));
+  margin: 0;
+}
+.card.prompt.timed { padding-left: calc(14 * var(--u)); padding-right: calc(2 * var(--u)); }
+.card.prompt.plain > .time { background: rgba(8, 10, 15, 0.7); }
+.bar-run {
+  height: 100%;
+  border-radius: inherit;
+  background: var(--kind);
+  transform: scaleX(0);
+  transform-origin: 0 50%;
+  transition: transform var(--dur) var(--ease);
+}
+.bar-run.down {
+  transform: scaleX(1);
+  transition: transform var(--length) linear;
+}
+.bar-run.running { animation: bar-run var(--length) linear both; }
+@keyframes bar-run {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+
+/* Over a place in the world. The point is the bottom of the card */
+.afloat-at {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+  transform-origin: 0 0;
+  transition: opacity var(--dur-fast) var(--ease);
+}
+.afloat-at.out { opacity: 0; }
+.afloat-at > .lane {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  transform: translateX(-50%);
+}
+.card.prompt.plain {
+  --edge: 0px;
+  padding: calc(4 * var(--u)) calc(6 * var(--u));
+  background: none;
+  box-shadow: none;
+}
+.card.prompt.plain .text,
+.card.prompt.plain .hold-hint {
+  color: #fff;
+  font-weight: 600;
+  text-shadow:
+    0 0 calc(2 * var(--u)) rgba(0, 0, 0, 0.95),
+    0 calc(1 * var(--u)) calc(2 * var(--u)) rgba(0, 0, 0, 0.9),
+    0 0 calc(8 * var(--u)) rgba(0, 0, 0, 0.55);
+}
+.card.prompt.plain .hold-hint { opacity: 0.8; }
+.card.prompt.plain .around .rail { stroke: rgba(8, 10, 15, 0.7); }
+
 /* form */
 .layer {
   position: fixed;

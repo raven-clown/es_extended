@@ -1,0 +1,32 @@
+--@ Points with a prop of their own that is gone until it comes back. The key has to stay down until the cable is cut, and it can go
+--@ wrong. Every option is explained in bins.lua
+AddJob({
+    name = "cables",
+    label = "Power cable",
+    points = {
+        { coords = vector3(734.21, -1291.72, 26.28), heading = 90.0 },
+        { coords = vector3(716.95, -1194.55, 24.31), heading = 0.0 },
+        { coords = vector3(503.38, -1339.84, 29.31), heading = 180.0 },
+        { coords = vector3(846.94, -1995.61, 29.30), heading = 175.0 },
+    },
+    object = { model = "prop_elecbox_10", ground = true },
+    gone = true,
+    radius = 1.6,
+    text = "[E] Cut the cable",
+    working = "[E] Keep cutting",
+    prompt = { style = "plain", offset = 0.9 },
+    hold = 800,
+    holding = true,
+    show = "prompt",
+    notJobs = { police = true, ambulance = true },
+    police = 1,
+    needs = { { item = "pliers", keep = true, breaks = 10 } },
+    cooldown = { point = { 900, 1500 }, player = 120 },
+    duration = 9000,
+    chance = 80,
+    act = "tinker",
+    effects = { work = "sparks", success = "done", failed = "shock" },
+    after = { failed = { act = "shocked", duration = 2500, hurt = 15 } },
+    gives = { item = "copper", count = { 2, 5 } },
+    alert = { on = { "success", "failed" }, chance = 50, blur = 40.0 },
+})

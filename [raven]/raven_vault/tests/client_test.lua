@@ -52,7 +52,7 @@ exports = {
         HideUI = function() world.text = nil end,
     },
     raven_notify = {
-        prompt = function(_, text) world.text = text end,
+        prompt = function(_, note) world.text = note.text end,
         hidePrompt = function() world.text = nil end,
         progress = function(_, options) world.bar = options return world.result end,
     },

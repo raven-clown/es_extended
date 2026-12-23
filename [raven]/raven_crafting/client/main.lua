@@ -1,4 +1,4 @@
-local Rules, Effects, Window = CraftRules, CraftEffects, CraftWindow
+local Rules, Effects, Window = CraftRules, RavenEffects, CraftWindow
 local L = Config.Locale
 local book = CraftBook.new(Config)
 local notice = RavenNotice.new(L, Config.FrameworkLabel)
@@ -26,7 +26,7 @@ for _, entry in ipairs(book.tables) do
     RavenPoints.whileDead = RavenPoints.whileDead or entry.whileDead == true
 end
 local drawingBlips = false
-local STATE <const> = "raven_crafting"
+local STATE <const> = GetCurrentResourceName()
 --@ The points of the tables that move or close: { [table index as a text] = { point, ... } }
 local spots = {}
 

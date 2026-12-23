@@ -12,13 +12,18 @@ local active = nil
 local blips = {}
 local textShown = false
 
---@ A resource can replace these six. p is the point: the table that was passed to RavenPoints.add
+--@ A resource can replace these seven. p is the point: the table that was passed to RavenPoints.add
 RavenPoints.showText = function(text, p)
-    Adapter.showText(text)
+    Adapter.showText(text, p)
 end
 
 RavenPoints.hideText = function(p)
     Adapter.hideText()
+end
+
+--@ true when the player begins to hold the key of a point with hold, false when it is over or they let go
+RavenPoints.holding = function(on, p)
+    Adapter.holding(on)
 end
 
 RavenPoints.entered = function(p)
@@ -210,6 +215,40 @@ local function setActive(p)
     end
 end
 
+--@ Changes the text of a point, nil takes it away. The player who stands there sees it at once
+function RavenPoints.retext(p, value)
+    p.text = value
+    if p ~= active then
+        return
+    end
+    if value then
+        textShown = true
+        text(RavenPoints.showText, value, p)
+    elseif textShown then
+        textShown = false
+        text(RavenPoints.hideText, p)
+    end
+end
+
+local function without(list, p)
+    for i = #list, 1, -1 do
+        if list[i] == p then
+            table.remove(list, i)
+        end
+    end
+end
+
+--@ Takes one point away with its prop and ped. Its blip goes with the next refreshBlips
+function RavenPoints.remove(p)
+    without(points, p)
+    without(drawn, p)
+    p.alive = false
+    if p == active then
+        setActive(nil)
+    end
+    despawnObject(p)
+end
+
 function RavenPoints.clear()
     setActive(nil)
     for i = 1, #points do
@@ -307,6 +346,51 @@ function RavenPoints.input(name, label, key, onPress)
         local p = active
         if p and p.alive and not IsPauseMenuActive() then
             onPress(p)
+        end
+    end)
+end
+
+--@ Like input, for points whose key can be held: p.hold is the time in ms, onPress runs once it is over and the player still
+--@ stands there. Without hold it runs at once. onRelease runs when the key comes up after onPress ran
+function RavenPoints.holdInput(name, label, key, onPress, onRelease)
+    local press = nil
+    Adapter.registerHold(name, label, key, function()
+        local p = active
+        if press or not p or not p.alive or IsPauseMenuActive() then
+            return
+        end
+        local mine, length = { p = p }, p.hold
+        press = mine
+        if not length or length <= 0 then
+            mine.done = true
+            return onPress(p)
+        end
+        text(RavenPoints.holding, true, p)
+        CreateThread(function()
+            local from = GetGameTimer()
+            while press == mine and active == p and GetGameTimer() - from < length do
+                Wait(0)
+            end
+            if press ~= mine then
+                return
+            end
+            text(RavenPoints.holding, false, p)
+            --@ Away from the point the key has to come up before it counts again
+            mine.over = active ~= p
+            if not mine.over then
+                mine.done = true
+                onPress(p)
+            end
+        end)
+    end, function()
+        local mine = press
+        press = nil
+        if mine and mine.done then
+            if onRelease then
+                onRelease(mine.p)
+            end
+        elseif mine and not mine.over then
+            text(RavenPoints.holding, false, mine.p)
         end
     end)
 end

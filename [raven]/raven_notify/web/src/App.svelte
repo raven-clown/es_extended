@@ -53,6 +53,17 @@
     return `${x === null ? "" : `--mx:${x};`}${y === null ? "" : `--my:${y}`}`;
   }
 
+  // The prompt that floats over a place. The game says where it is on every frame, so that goes straight to the element
+  let afloat;
+  let holding = $state(false);
+  const floating = $derived(shown.filter(({ part, entry }) => part === "prompt" && entry.note.world));
+
+  function float({ x, y, s }) {
+    if (!afloat) return;
+    afloat.classList.toggle("out", x < 0);
+    if (x >= 0) afloat.style.transform = `translate3d(${x * window.innerWidth}px, ${y * window.innerHeight}px, 0) scale(${s})`;
+  }
+
   const zones = $derived.by(() => {
     const map = new Map();
     const put = (part, entry) => {
@@ -64,7 +75,7 @@
       const zone = map.get(position);
       (zone[part] ||= []).push(entry);
     };
-    for (const { part, entry } of shown) put(part, entry);
+    for (const { part, entry } of shown) if (!(part === "prompt" && entry.note.world)) put(part, entry);
     for (const entry of entries) put(entry.note.item ? "items" : "text", entry);
     return [...map.values()];
   });
@@ -85,7 +96,12 @@
     announce: ({ note }) => panels.announce(note),
     countdown: ({ note }) => panels.countdown(note),
     countdownStop: ({ id }) => panels.countdownStop(id),
-    prompt: ({ note }) => panels.prompt(note),
+    prompt: ({ note }) => {
+      holding = false;
+      panels.prompt(note);
+    },
+    promptAt: float,
+    promptHold: ({ on }) => (holding = on),
     progress: ({ note }) => panels.progress(note),
     progressEnd: ({ serial, done }) => panels.progressEnd(serial, done),
     compose: ({ allowed, text }) => (form = { open: true, allowed, start: text || "" }),
@@ -121,13 +137,20 @@
         {#if zone[part]}
           <div class="lane {part}" class:up={(zone.y === "bottom") !== !!setup.newestAtEdge}>
             {#each zone[part] as entry (entry.key)}
-              <Card {entry} {setup} />
+              <Card {entry} {setup} down={holding} />
             {/each}
           </div>
         {/if}
       {/each}
     </div>
   {/each}
+  <div class="afloat-at out" bind:this={afloat}>
+    <div class="lane prompt">
+      {#each floating as { entry } (entry.key)}
+        <Prompt {entry} {setup} down={holding} />
+      {/each}
+    </div>
+  </div>
 </div>
 
 <Compose

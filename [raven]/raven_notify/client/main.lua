@@ -80,6 +80,9 @@ end
 --@ cleaners run with the name of every resource that stops
 local page = {
     send = send,
+    ready = function()
+        return ready
+    end,
     setup = {},
     calls = {},
     cleaners = {},

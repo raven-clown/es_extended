@@ -1,5 +1,11 @@
 local world
 
+local place = {}
+place.__index = place
+place.__sub = function(a, b) return setmetatable({ x = a.x - b.x, y = a.y - b.y, z = a.z - b.z }, place) end
+place.__len = function(a) return (a.x * a.x + a.y * a.y + a.z * a.z) ^ 0.5 end
+function vector3(x, y, z) return setmetatable({ x = x, y = y, z = z }, place) end
+
 local function boot(side)
     world = { exported = {}, events = {}, nui = {}, page = {}, sent = {}, timers = {}, now = 0, ped = {}, commands = {}, ace = {}, threads = {} }
     GetConvar = function(_, fallback) return fallback end
@@ -31,6 +37,10 @@ local function boot(side)
     end
     Wait = function() coroutine.yield() end
     PlayerPedId = function() return 1 end
+    world.at = { [1] = vector3(0.0, 0.0, 0.0) }
+    GetEntityCoords = function(entity) return world.at[entity] end
+    DoesEntityExist = function(entity) return world.at[entity] and 1 or false end
+    GetScreenCoordFromWorldCoord = function(x, y, z) return not world.behind and 1 or false, x / 10, z / 10 end
     IsEntityDead = function() return world.dead and 1 or false end
     IsPedRagdoll = function() return false end
     FreezeEntityPosition = function(_, on) world.ped.frozen = on end
@@ -57,6 +67,7 @@ local function boot(side)
         load_module("raven_notify/client/main.lua")
         load_module("raven_notify/client/sound.lua")
         load_module("raven_notify/client/panels.lua")
+        load_module("raven_notify/client/prompts.lua")
         load_module("raven_notify/client/progress.lua")
         world.nui.ready({}, function(setup) world.setup = setup end)
     else
@@ -728,4 +739,146 @@ test("the_page_gets_what_the_panels_need", function()
     boot("client")
     local setup = world.setup.panels
     eq({ #setup.announce.senders, setup.announce.senders[2].label, setup.cancelKey, setup.countdown.lastSeconds }, { 3, "Admin", "BACK", 10 })
+end)
+
+local function last(action)
+    for i = #world.page, 1, -1 do
+        if world.page[i].action == action then
+            return world.page[i]
+        end
+    end
+end
+
+local function count(action)
+    local n = 0
+    for _, message in ipairs(world.page) do
+        n = n + (message.action == action and 1 or 0)
+    end
+    return n
+end
+
+test("a_prompt_in_the_world_follows_its_place", function()
+    boot("client")
+    world.invoking = "bins"
+    world.exported.prompt({ text = "[E] Search", coords = vector3(5.0, 0.0, 1.0), place = "world", offset = 1.0 })
+    eq({ world.page[1].action, world.page[2].action, world.page[2].note.world }, { "promptAt", "prompt", true })
+    eq({ last("promptAt").x, last("promptAt").y }, { 0.5, 0.2 })
+    pass(0)
+    pass(0)
+    eq(count("promptAt"), 1, "nothing moved")
+    world.at[1] = vector3(1.0, 0.0, 0.0)
+    pass(0)
+    eq(count("promptAt"), 2, "closer is larger")
+    eq(last("promptAt").s > 0.8, true)
+    world.behind = true
+    pass(0)
+    eq(last("promptAt").x, -1)
+    world.behind, world.at[1] = nil, vector3(-50.0, 0.0, 0.0)
+    pass(0)
+    eq({ last("promptAt").x, count("promptAt") }, { -1, 3 })
+    world.exported.hidePrompt()
+    pass(0)
+    for _, thread in ipairs(world.threads) do
+        eq(coroutine.status(thread), "dead")
+    end
+end)
+
+test("a_prompt_follows_an_entity_until_it_is_gone", function()
+    boot("client")
+    world.at[7] = vector3(2.0, 0.0, 0.0)
+    world.exported.prompt({ text = "[E] Search", entity = 7, place = "world" })
+    eq(last("promptAt").x, 0.2)
+    world.at[7] = vector3(3.0, 0.0, 0.0)
+    pass(0)
+    eq(last("promptAt").x, 0.3)
+    world.at[7] = nil
+    pass(0)
+    eq(last("promptAt").x, -1)
+end)
+
+test("the_config_decides_where_a_prompt_with_a_place_shows", function()
+    boot("client")
+    world.exported.prompt({ text = "[E] Open", coords = vector3(1.0, 0.0, 0.0) })
+    eq({ world.page[1].action, world.page[1].note.world }, { "prompt" })
+    Config.Prompt.place, Config.Prompt.style = "world", "plain"
+    world.exported.prompt({ text = "[E] Open 2", coords = vector3(1.0, 0.0, 0.0) })
+    eq({ last("prompt").note.world, last("prompt").note.style }, { true, "plain" })
+    world.exported.prompt("[E] No place")
+    eq(last("prompt").note.world, nil)
+end)
+
+test("a_text_that_only_counts_down_stays_quiet_and_behind", function()
+    boot("client")
+    local heard = 0
+    Config.Hooks.PlaySound = function() heard = heard + 1 return true end
+    world.exported.prompt({ id = "a", text = "Again in 0:05", sound = "beep" })
+    world.exported.prompt({ id = "a", text = "Again in 0:04", sound = "beep" })
+    eq({ last("prompt").note.text, heard }, { "Again in 0:04", 1 })
+    world.exported.prompt({ id = "b", text = "[E] Open" })
+    world.exported.prompt({ id = "a", text = "Again in 0:03" })
+    eq(last("prompt").note.text, "[E] Open")
+    world.exported.hidePrompt("b")
+    eq(last("prompt").note.text, "Again in 0:03")
+end)
+
+test("a_script_with_its_own_key_fills_the_prompt", function()
+    boot("client")
+    world.invoking = "bins"
+    eq(world.exported.holdPrompt(true), false)
+    world.exported.prompt({ text = "[E] Search", hold = 1500 })
+    eq(last("prompt").note.hold, 1500)
+    eq(world.exported.holdPrompt(true), true)
+    eq(last("promptHold").on, true)
+    world.exported.prompt({ text = "[E] Search" })
+    eq(world.exported.holdPrompt(true), false, "this one is only pressed")
+end)
+
+local function ask(options)
+    local answer = "waiting"
+    CreateThread(function() answer = world.exported.hold(options) end)
+    return function() return answer end
+end
+
+test("hold_waits_until_the_key_was_down_long_enough", function()
+    boot("client")
+    world.invoking = "bins"
+    local answer = ask({ text = "[E] Search", hold = 1000 })
+    pass(5000)
+    eq(answer(), "waiting")
+    world.commands["+raven_notify_hold"]()
+    pass(600)
+    world.commands["-raven_notify_hold"]()
+    pass(600)
+    eq(answer(), "waiting", "it starts over")
+    world.commands["+raven_notify_hold"]()
+    pass(600)
+    eq(answer(), "waiting")
+    pass(400)
+    pass(0)
+    eq(answer(), true)
+    eq(last("prompt").note, nil)
+end)
+
+test("hold_ends_when_the_player_leaves_or_the_script_stops", function()
+    boot("client")
+    world.invoking = "bins"
+    local answer = ask({ text = "[E] Search", coords = vector3(0.0, 0.0, 0.0), range = 2.0 })
+    world.at[1] = vector3(3.0, 0.0, 0.0)
+    pass(100)
+    pass(0)
+    eq(answer(), false)
+    world.at[1] = vector3(0.0, 0.0, 0.0)
+    answer = ask({ text = "[E] Search" })
+    local second = ask({ text = "[E] Other" })
+    pass(0)
+    eq({ answer(), second() }, { false, "waiting" })
+    fire("onClientResourceStop", nil, "bins")
+    pass(0)
+    eq(second(), false)
+    answer = ask({ text = "[E] Search" })
+    fire("onResourceStop", nil, "raven_notify")
+    pass(0)
+    eq(answer(), false)
+    eq(world.exported.cancelHold(), false)
+    eq(world.exported.hold("text"), nil)
 end)
