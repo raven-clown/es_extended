@@ -10,68 +10,13 @@ local function truthy(value)
     return value and value ~= 0
 end
 
-local function loadUp(request, loaded, name)
-    request(name)
-    local limit = GetGameTimer() + 3000
-    while not truthy(loaded(name)) do
-        if GetGameTimer() > limit then
-            return false
-        end
-        Wait(10)
-    end
-    return true
-end
-
---@ Old scripts write { type = "anim", dict, lib } or { type = "Scenario", Scenario }
-local function animate(mine, options)
-    local anim = type(options.anim) == "table" and options.anim or type(options.animation) == "table" and options.animation or nil
-    local ped = PlayerPedId()
-    local scenario = options.scenario or anim and (anim.scenario or anim.Scenario)
-    if scenario then
-        mine.moved = true
-        TaskStartScenarioInPlace(ped, scenario, 0, true)
-    elseif anim and anim.dict then
-        CreateThread(function()
-            if loadUp(RequestAnimDict, HasAnimDictLoaded, anim.dict) and current == mine then
-                mine.moved = true
-                TaskPlayAnim(ped, anim.dict, anim.clip or anim.lib or anim.name, 3.0, 3.0, mine.duration, anim.flag or 1, 0.0, false, false, false)
-                RemoveAnimDict(anim.dict)
-            end
-        end)
-    end
-    local prop = type(options.prop) == "table" and options.prop or nil
-    if prop and prop.model then
-        CreateThread(function()
-            local model = type(prop.model) == "number" and prop.model or joaat(prop.model)
-            if not truthy(IsModelInCdimage(model)) or not loadUp(RequestModel, HasModelLoaded, model) or current ~= mine then
-                return
-            end
-            local at, turn = prop.pos or vector3(0.0, 0.0, 0.0), prop.rot or vector3(0.0, 0.0, 0.0)
-            local where = GetEntityCoords(ped)
-            mine.prop = CreateObject(model, where.x, where.y, where.z, true, true, false)
-            AttachEntityToEntity(mine.prop, ped, GetPedBoneIndex(ped, prop.bone or 57005), at.x, at.y, at.z, turn.x, turn.y, turn.z,
-                true, true, false, true, 1, true)
-            SetModelAsNoLongerNeeded(model)
-        end)
-    end
-end
-
 local function finish(done)
     local mine = current
     if not mine then
         return false
     end
     current = nil
-    local ped = PlayerPedId()
-    if mine.moved or mine.clear then
-        ClearPedTasks(ped)
-    end
-    if mine.freeze then
-        FreezeEntityPosition(ped, false)
-    end
-    if mine.prop and truthy(DoesEntityExist(mine.prop)) then
-        DeleteEntity(mine.prop)
-    end
+    mine.act.stop(mine.clear)
     page.hold("progress", false)
     page.send({ action = "progressEnd", serial = mine.serial, done = done })
     RavenHooks.run("OnProgressEnd", mine.note, done)
@@ -115,13 +60,10 @@ local function start(options, owner, clear)
     note.serial = serial
     local mine = {
         note = note, serial = serial, owner = owner, duration = note.duration, ends = GetGameTimer() + note.duration,
-        freeze = truthy(options.freeze), clear = clear, onFinish = options.onFinish, onCancel = options.onCancel, result = promise.new(),
+        clear = clear, onFinish = options.onFinish, onCancel = options.onCancel, result = promise.new(),
     }
     current = mine
-    if mine.freeze then
-        FreezeEntityPosition(PlayerPedId(), true)
-    end
-    animate(mine, options)
+    mine.act = RavenAct.start(options, mine.duration)
 
     local off
     for name, on in pairs(type(options.disable) == "table" and options.disable or {}) do

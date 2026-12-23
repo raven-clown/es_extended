@@ -2,6 +2,11 @@
 
 All notable changes to raven_notify. Versions follow [semantic versioning](https://semver.org).
 
+## [1.1.1] - 2026-12-23
+
+### Changed
+- Animations, props and freezing of progress bars come from raven_lib, shared with raven_minigames. Needs raven_lib 1.4.0
+
 ## [1.1.0] - 2026-12-23
 
 ### Changed

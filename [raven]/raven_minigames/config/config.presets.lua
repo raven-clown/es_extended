@@ -1,0 +1,41 @@
+--@ Games with a name of their own: exports.raven_minigames:start("lockpick"). game is one of config.games.lua, everything else is
+--@ like there. From the server only the number of the name travels. A script can still change single values:
+--@ exports.raven_minigames:start("lockpick", { difficulty = "hard" })
+Config.Presets = {
+    lockpick = {
+        game = "ring",
+        anim = { dict = "veh@break_in@0h@p_m_one@", clip = "low_force_entry_ds", flag = 17 },
+        freeze = true,
+    },
+    hotwire = {
+        game = "keys",
+        label = "Connect the wires",
+        icon = "bolt",
+        keys = { "1", "2", "3", "4" },
+        length = 5,
+    },
+    safe = {
+        game = "code",
+        label = "Open the safe",
+        length = 5,
+    },
+    repair = {
+        game = "bar",
+        label = "Tighten the bolts",
+        icon = "tool",
+        scenario = "WORLD_HUMAN_HAMMERING",
+    },
+    fishing = {
+        game = "twobuttons",
+        label = "Reel it in",
+        icon = "fish",
+        power = 6,
+        drain = 18,
+    },
+    firstaid = {
+        game = "balance",
+        label = "Keep the pressure",
+        icon = "heart",
+        color = "danger",
+    },
+}

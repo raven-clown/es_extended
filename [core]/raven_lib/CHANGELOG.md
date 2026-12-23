@@ -2,6 +2,11 @@
 
 All notable changes to raven_lib. Versions follow [semantic versioning](https://semver.org).
 
+## [1.4.0] - 2026-12-23
+
+### Added
+- `adapters/act.lua`: what a player does while something runs, an animation or scenario, a prop in the hand, standing still, and giving all of it back
+
 ## [1.3.0] - 2026-12-23
 
 ### Changed

@@ -3,15 +3,16 @@ game "gta5"
 lua54 "yes"
 
 name "raven_lib"
-description "Shared libraries other raven resources load into their own scripts: storage, interaction points, short messages, store view and rob rules"
+description "Shared libraries other raven resources load into their own scripts: storage, interaction points, animations and props, short messages, store view and rob rules"
 author "raven-clown"
-version "1.3.0"
+version "1.4.0"
 
 dependencies {
     "raven_core",
 }
 
 files {
+    "adapters/act.lua",
     "adapters/hooks.lua",
     "shared/domain/notice.lua",
     "shared/domain/row.lua",
