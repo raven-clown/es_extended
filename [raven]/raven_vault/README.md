@@ -115,6 +115,7 @@ Server:
 | `openVault(playerId, vaultName)` | Open a vault for a player without standing at a location (job and item checks still apply) |
 | `closeVault(playerId)` | Close it |
 | `getStorageId(playerId, vaultName)` | Storage id of that player's vault |
+| `canTake(playerId, vaultName)` | Storage id when the player may take from the vault right now, `nil` otherwise. Job, grade, item, `take`, bucket and `CanOpen` count, the distance does not. `nil` for a vault with a `cost` |
 | `personalId(identifier, vaultName)` | Storage id of a personal vault from an identifier |
 | `personalIds(identifier)` | Storage ids of every personal vault a player has |
 | `fits(storageId, kind, name, amount, vaultName)` | True when the vault would take it (rules, slots, capacity) |

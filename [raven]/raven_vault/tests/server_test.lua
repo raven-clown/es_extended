@@ -181,6 +181,26 @@ test("a_job_vault_needs_the_job_and_a_grade_to_take", function()
     eq(world.players[2].items.bread, 6)
 end)
 
+test("another_script_can_ask_whether_a_player_may_take_from_a_vault", function()
+    load(function()
+        Config.Vaults.personal.bucket = 4
+    end)
+    eq(world.api.canTake(1, "personal"), nil)
+    world.bucket[1] = 4
+    eq({ world.api.canTake(1, "personal"), world.api.canTake("1") }, { "player:char:one", "player:char:one" })
+    eq({ world.api.canTake(1, "police"), world.api.canTake(9, "personal"), world.api.canTake(1, "nothing") }, {})
+    police(1, 1)
+    eq(world.api.canTake(1, "police"), nil)
+    police(1, 2)
+    eq(world.api.canTake(1, "police"), "society:police")
+    Config.Hooks.CanOpen = function() return false end
+    eq(world.api.canTake(1, "police"), nil)
+    load(function()
+        Config.Vaults.personal.cost = 100
+    end)
+    eq(world.api.canTake(1, "personal"), nil)
+end)
+
 test("a_vault_may_ask_for_an_item_and_a_routing_bucket", function()
     load(function()
         Config.Vaults.personal.item = "key"

@@ -286,7 +286,7 @@ RegisterNetEvent(Config.EventRoute.playerDeath, function()
     end
 end)
 
-local CHECK_FIELDS <const> = { "job", "isAdmin", "getInventoryItem" }
+local CHECK_FIELDS <const> = { "identifier", "job", "isAdmin", "getInventoryItem" }
 
 local function recheck(playerId)
     local s = sessions[playerId]
@@ -353,6 +353,23 @@ end)
 exports("getStorageId", function(playerId, key)
     local player, v = Config.FrameworkPlayer(tonumber(playerId)), vaults[key or "personal"]
     return player and v and storageId(player, v) or nil
+end)
+
+--@ The storage id when the player may take from this vault right now, for scripts that use what is in it.
+--@ Job, grade, item, take grade, routing bucket and the CanOpen hook count, the distance does not. A vault that costs
+--@ something to open is never open this way
+exports("canTake", function(playerId, key)
+    playerId = tonumber(playerId)
+    local v = vaults[key or "personal"]
+    local player = v and not v.cfg.cost and Config.FrameworkPlayer(playerId, CHECK_FIELDS) or nil
+    if not player or accessError(playerId, player, v, {}) or not Rules.gradeOk(v.cfg.take, player.job, player.grade) then
+        return nil
+    end
+    if v.cfg.bucket ~= nil and GetPlayerRoutingBucket(playerId) ~= v.cfg.bucket then
+        return nil
+    end
+    local id = storageId(player, v)
+    return RavenHooks.allow("CanOpen", playerId, v.key, id) and id or nil
 end)
 
 exports("personalId", function(identifier, key)

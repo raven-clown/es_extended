@@ -2,6 +2,11 @@
 
 All notable changes to raven_logs. Versions follow [semantic versioning](https://semver.org).
 
+## [1.7.0] - 2026-12-23
+
+### Added
+- `crafting` category for raven_crafting, kept 60 days in SQL. `discord = true` also sends it to `raven_logs_crafting`. To get it in a config you already changed, copy the line from the new `config.general.lua`
+
 ## [1.6.0] - 2026-12-23
 
 ### Changed
