@@ -25,7 +25,8 @@
 --@           "history" (may read it) and "manage" (name, upgrades, people). rights lists the ones the owner can hand out,
 --@           default the ones a new member starts with. The owner switches each of them on and off per person
 --@ levels    upgrades in order: { { capacity = 800, slots = 40, price = { ... }, require = { ... } }, ... }. capacity and slots above
---@           are the start. A level that leaves one out keeps it, 0 means no limit
+--@           are the start. A level that leaves one out keeps it, 0 means no limit. nil or false: this vault has no upgrades.
+--@           Config.Levels = false turns them off everywhere
 --@ manage    shared vaults: job name -> lowest grade that can name, upgrade, create and delete
 --@ craft     false: nothing in it can be used at a crafting table. Also job name -> lowest grade that can. nil follows take
 --@ history   false keeps none. For a shared vault also job name -> lowest grade that can read it. See Config.History

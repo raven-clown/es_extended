@@ -18,7 +18,7 @@ local pagesWork = Inventory.events.panel ~= nil and Inventory.page ~= nil
 
 local kinds = {}
 for key, cfg in pairs(Config.Vaults) do
-    kinds[key] = Owned.read(cfg)
+    kinds[key] = Owned.read(cfg, nil, Config.Levels == false)
 end
 Screen.kinds = kinds
 

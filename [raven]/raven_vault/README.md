@@ -125,11 +125,13 @@ family = {
 | `automatic` | `true` (the default): every player, or the job, has one. `false`: only created ones exist |
 | `create` | More of them, with `most`, `price` and `require`. For a `shared` vault the people in `manage` create them for the job |
 | `share` | The owner lets others in who stand within `Config.ShareDistance`. `rights` are the ones the owner can hand out, `default` the ones a new member has |
-| `levels` | Upgrades in order, each with its own `capacity`, `slots`, `price` and `require` |
+| `levels` | Upgrades in order, each with its own `capacity`, `slots`, `price` and `require`. Left out or `false`: no upgrades. `Config.Levels = false` turns them off for all vaults |
 | `manage` | Shared vaults: job and lowest grade that can name, upgrade, create and delete |
 | `craft` | `false`: nothing in it can be used at a crafting table. Shared vaults: job and lowest grade that can. Left out it follows `take` |
 | `history` | `false` keeps none. Shared vaults: job and lowest grade that can read it |
 | `rename` | `false`: no names. `true`: also a vault without `create` can get one |
+
+When levels are turned off later, vaults go back to the size they start with. Nothing in them is lost: what is over the limit can be taken out, and new things go in once there is room. Upgrades players have are remembered and count again when levels are back.
 
 A price is a list of `{ item, count }`, `{ account, count }` and `{ weapon }`. `keep = true` only has to be carried. The whole price is checked first and given back when any part of it cannot be taken.
 

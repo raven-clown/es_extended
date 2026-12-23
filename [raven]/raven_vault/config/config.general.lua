@@ -22,6 +22,10 @@ Config.DistanceSlack = 1.5
 --@ Two vaults open next to each other with the bag beside them. A place can say otherwise with two = true or false
 Config.Two = true
 
+--@ Upgrades of vaults. false turns them off for all of them: no upgrade page, and every vault has the capacity and slots it starts with.
+--@ Upgrades players already have are remembered and count again after true. For one kind of vault only, leave out its `levels`
+Config.Levels = true
+
 --@ Moving everything at once and moving what fits of a stack. false leaves one item at a time
 Config.MoveAll = true
 

@@ -98,15 +98,16 @@ local function readLevels(cfg, say)
     return out[1] and out or nil
 end
 
---@ What a vault type of config.vaults.lua allows. say(text, ...) hears about mistakes, the wrong part is left out
-function Owned.read(cfg, say)
+--@ What a vault type of config.vaults.lua allows. say(text, ...) hears about mistakes, the wrong part is left out.
+--@ flat leaves the levels out, every vault stays the size it starts with
+function Owned.read(cfg, say, flat)
     say = say or function() end
     local out = {
         shared = cfg.shared == true,
         automatic = cfg.automatic ~= false,
         capacity = limit(cfg.capacity),
         slots = limit(cfg.slots),
-        levels = readLevels(cfg, say),
+        levels = not flat and readLevels(cfg, say) or nil,
         manage = type(cfg.manage) == "table" and cfg.manage or nil,
         history = cfg.history ~= false,
         historyJobs = type(cfg.history) == "table" and cfg.history or nil,

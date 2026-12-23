@@ -11,7 +11,7 @@ A config from before works as it is, with the same vaults, ids and exports. Ever
 - `automatic = false`: a kind of vault nobody has until it is created
 - `share`: the owner lets others in and picks what each may do: put in, take out, use at crafting tables, read the history, manage. Taking someone out closes the vault for them at once
 - The `craft` right: a member can use what is in the vault at a crafting table without being able to take it out, or the other way round. `craft` on a vault switches that off or sets a grade per job, left out it follows `take`
-- `levels`: upgrades with more capacity and slots, each with its own price
+- `levels`: upgrades with more capacity and slots, each with its own price. A vault without `levels` has none, and `Config.Levels = false` turns them off for all
 - Names for vaults, with `Config.Names` for the length and blocked words
 - History in the vault: who put in or took what and when, by person and by kind. What a crafting table used or gave back stands apart. `Config.History` sets how long it is kept
 - `Config.Points`: places that open several kinds of vaults or only some, and `vaults` on a location for the same. The player picks from a list

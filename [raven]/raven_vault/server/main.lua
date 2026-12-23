@@ -56,7 +56,7 @@ local vaultCount = 0
 for key, cfg in pairs(Config.Vaults) do
     local kind = Owned.read(cfg, function(text, ...)
         Console.warning("config", "Config.Vaults.%s: %s", key, text:format(...))
-    end)
+    end, Config.Levels == false)
     if kind.kept and not Registry.on then
         Console.warning("config", "Config.Vaults.%s: create, share, levels and names need the functions of the new config.database.lua", key)
         kind.create, kind.share, kind.levels, kind.rename, kind.kept = nil, nil, nil, false, false

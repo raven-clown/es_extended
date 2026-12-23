@@ -297,6 +297,16 @@ test("two_vaults_stand_next_to_each_other_and_moves_name_theirs", function()
     eq(world.patched, { "vault:player:me", { d = 1 }, "Personal vault  3 / 500" })
 end)
 
+test("without_levels_the_screen_gets_no_upgrades", function()
+    load(function(path)
+        if path == "config/config.general.lua" then
+            Config.Levels = false
+        end
+    end)
+    opened("family:1", "family", { s = 1, n = 12, r = 31, l = 0, q = true, d = true })
+    eq({ world.container.info.levels, world.container.info.start.capacity, world.container.slots }, { nil, 1000, 40 })
+end)
+
 test("the_move_hook_hears_both_sides_of_a_move_between_vaults", function()
     two()
     local seen = {}

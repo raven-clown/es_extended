@@ -849,6 +849,36 @@ test("weight_and_slots_of_the_level_count_and_the_reason_is_told", function()
     eq({ world.players[1].items.gold, world.players[1].money.money }, { 4, 90 })
 end)
 
+test("levels_turned_off_take_nothing_away_and_come_back", function()
+    start()
+    hold(1, "bread", 50)
+    world.players[1].money.money = 200
+    fire(1, "visit", false, 1)
+    fire(1, "manage", opened(1).n, "upgrade", 0)
+    fire(1, "action", "put", "items", "bread", 30, opened(1).n)
+    Vault.store:flush()
+    Registry.flush()
+
+    boot(function() Config.Levels = false end)
+    fire(1, "visit", false, 1)
+    local n = opened(1).n
+    eq({ opened(1).info.l, told(1) }, { 0, "upgraded" })
+    fire(1, "manage", n, "upgrade", 0)
+    eq({ told(1), world.players[1].money.money }, { "not_yours", 150 })
+    fire(1, "action", "put", "items", "bread", 1, n)
+    eq({ told(1), world.players[1].items.bread }, { "storage_full", 20 })
+    fire(1, "action", "take", "items", "bread", 5, n)
+    eq(world.players[1].items.bread, 25)
+    Vault.store:flush()
+    Registry.flush()
+
+    boot()
+    fire(1, "visit", false, 1)
+    eq(opened(1).info.l, 1)
+    fire(1, "action", "put", "items", "bread", 15, opened(1).n)
+    eq(world.players[1].items.bread, 10)
+end)
+
 test("a_locale_file_from_before_still_gets_a_reason_it_has", function()
     start(function()
         Config.Locale.storage_slots, Config.Locale.player_limit = nil, nil
