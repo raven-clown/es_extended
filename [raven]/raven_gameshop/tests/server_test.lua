@@ -1018,7 +1018,12 @@ local function till()
         rows[row.id] = row
         return row.id
     end
-    function Config.DatabaseOrder(id) return copy(rows[id]) end
+    function Config.DatabaseOrder(id)
+        if world.readDown then
+            error("no database")
+        end
+        return copy(rows[id])
+    end
     function Config.DatabaseOpenOrder(identifier) return find(function(row) return row.identifier == identifier and row.status < 3 end, 1)[1] end
     function Config.DatabaseOrders(identifier, status, most)
         return find(function(row) return (not identifier or row.identifier == identifier) and (not status or row.status == status) end, most)
@@ -1052,19 +1057,27 @@ local function till()
             points[identifier .. " " .. name] = (points[identifier .. " " .. name] or 0) + count
         end
         rows[id].given = 1
+        if world.answerDown then
+            error("connection lost")
+        end
         return true
     end
     function Config.DatabaseProofOf(proof, id)
         local other = find(function(row) return row.proof == proof and row.id ~= id end, 1)[1]
         return other and other.id
     end
-    function Config.DatabaseUnnumbered(received, since)
-        local other = find(function(row) return row.status == 3 and row.received == received and row.paid >= since and row.ref:find("^staff:") end, 1)[1]
+    function Config.DatabaseByHand(received, since)
+        if world.handDown then
+            error("no database")
+        end
+        local other = find(function(row) return row.status == 3 and row.received == received and row.paid >= since and row.byhand == 1 end, 1)[1]
         return other and other.id
     end
     function Config.SlipServices.test(channel, proof)
         world.asked = (world.asked or 0) + 1
-        return world.slip and world.slip(channel, proof)
+        if world.slip then
+            return world.slip(channel, proof)
+        end
     end
     Config.SlipService, Config.VoucherPhone = "test", "0800000000"
     function Config.RedeemVoucher(hash)
@@ -1316,9 +1329,51 @@ test("money_accepted_without_a_number_does_not_count_again_by_itself", function(
     eq({ world.orders[1].status, world.orders[1].ref, points() }, { 3, "staff:1", 150 })
     fire(2, "enter")
     fire(2, "buy", 1, nil, 1)
-    world.slip = slip()
+    --@ The clock of the bank is ahead
+    world.slip = slip({ time = os.time() + 30 })
     fire(2, "proof", 1, CODE)
-    eq({ world.orders[2].status, points(2), (world.orders[2].note:find("order 1 was accepted without a number", 1, true)) }, { 4, 0, 1 })
+    eq({ world.orders[2].status, points(2), (world.orders[2].note:find("order 1 over the same money was accepted by hand", 1, true)) }, { 4, 0, 1 })
+end)
+
+test("a_wrong_number_from_a_script_is_no_better_than_none", function()
+    shop()
+    fire(1, "buy", 1, nil, 1)
+    world.api.completeOrder(1, 100, "SMS-778")
+    fire(1, "buy", 1, nil, 1)
+    world.slip, world.handDown = slip(), true
+    fire(1, "proof", 1, CODE)
+    eq({ world.orders[2].status, points() }, { 1, 150 })
+    world.handDown = false
+    fire(1, "proof", 1, CODE)
+    eq({ world.orders[2].status, points() }, { 4, 150 })
+    --@ The staff looked at the slip, its number is right
+    world.commands.shoporders(0, { "2", "ok" })
+    eq({ world.orders[2].status, world.orders[2].byhand, world.orders[2].ref }, { 3, 0, "slip:T1" })
+end)
+
+test("a_hand_over_nobody_heard_back_from_is_finished_later", function()
+    shop()
+    fire(1, "buy", 2, nil, 1)
+    world.slip = slip({ amount = 6000 })
+    world.answerDown, world.readDown = true, true
+    fire(1, "proof", 1, CODE)
+    eq({ world.orders[1].given, points(), points(1, "box_box") }, { 1, 0, 0 })
+    world.answerDown, world.readDown = false, false
+    for _ = 1, 3 do
+        step()
+    end
+    eq({ points(), points(1, "box_box"), world.players[1].items.bread }, { 10, 3, 2 })
+end)
+
+test("a_used_slip_without_a_number_is_refused_in_a_shared_account", function()
+    shop()
+    Config.SlipShared = true
+    fire(1, "buy", 1, nil, 1)
+    world.slip = function() return nil, "slip_used" end
+    fire(1, "proof", 2, "https://example.com/slip.png")
+    eq(world.orders[1].status, 1)
+    fire(1, "proof", 1, CODE)
+    eq(world.orders[1].status, 4)
 end)
 
 test("the_staff_sees_a_proof_that_came_before", function()

@@ -28,9 +28,11 @@ local busy = {}
 --@ Players who left while they were busy
 local gone = {}
 local giving, given = {}, {}
+--@ Nobody knows whether the database handed these over: { [order] = { order, add } }
+local unsure = {}
 --@ Money of gift links that is not written to its order yet: { [order] = hundredths }
 local redeemed = {}
---@ Slips and gift links of a player, and their new orders: { count, since }
+--@ Slips and gift links of a player, and their new orders: { count, over }
 local checks, starts = {}, {}
 
 local function call(fn, ...)
@@ -357,29 +359,10 @@ local function count(pack, identifier, job)
     end
 end
 
---@ Hands over what was paid for. The points are in the database together with the mark that they are given
----@return boolean given
-function Till.give(order)
-    if giving[order.id] or given[order.id] or order.given == 1 then
-        return false
-    end
-    giving[order.id] = true
+--@ The database has it, so it belongs to the player now
+---@param add function|nil Adds the points to the ones in memory
+local function finish(order, add)
     local identifier, total = order.identifier, order.points + order.bonus
-    --@ The database first: points a player could spend before that would be there twice when it fails
-    local add = total > 0 and Purse.hold(identifier, topup.custom, total) or nil
-    local done = false
-    if total == 0 or add then
-        done = call(Config.DatabaseGiveOrder, order.id, identifier, "purse:" .. topup.custom, total, os.time()) == true
-        if not done then
-            local now = clean(call(Config.DatabaseOrder, order.id))
-            done = now ~= nil and now.given == 1
-        end
-    end
-    if not done then
-        giving[order.id] = nil
-        Console.error("topup", "order %d of %s is paid but could not be handed over, it is tried again", order.id, identifier)
-        return false
-    end
     order.given, given[order.id] = 1, true
     giving[order.id] = nil
     if add then
@@ -406,6 +389,34 @@ function Till.give(order)
     Till.changed(identifier, order)
     RavenHooks.run("ToppedUp", identifier, { id = order.id, package = order.package, channel = order.channel, amount = order.received, points = total, things = things })
     return true
+end
+
+--@ Hands over what was paid for. The points are in the database together with the mark that they are given
+---@return boolean given
+function Till.give(order)
+    if giving[order.id] or given[order.id] or order.given == 1 then
+        return false
+    end
+    giving[order.id] = true
+    local identifier, total = order.identifier, order.points + order.bonus
+    --@ The database first: points a player could spend before that would be there twice when it fails
+    local add = total > 0 and Purse.hold(identifier, topup.custom, total) or nil
+    local done = false
+    unsure[order.id] = nil
+    if total == 0 or add then
+        done = call(Config.DatabaseGiveOrder, order.id, identifier, "purse:" .. topup.custom, total, os.time()) == true
+        if not done then
+            local now = clean(call(Config.DatabaseOrder, order.id))
+            done = now ~= nil and now.given == 1
+            unsure[order.id] = not now and { order, add } or nil
+        end
+    end
+    if not done then
+        giving[order.id] = nil
+        Console.error("topup", "order %d of %s is paid but could not be handed over, it is tried again", order.id, identifier)
+        return false
+    end
+    return finish(order, add)
 end
 
 --@ What an order brings when another amount arrived
@@ -468,7 +479,7 @@ local function pay(order, from, slip, by)
     end
     local undo = pack and count(pack, order.identifier, job)
     local rows, problem = move(order, from, {
-        status = PAID, ref = slip.ref, received = slip.received, points = out.points, bonus = out.bonus, things = out.things or false, sender = slip.sender, note = note, paid = os.time(),
+        status = PAID, ref = slip.ref, received = slip.received, points = out.points, bonus = out.bonus, things = out.things or false, sender = slip.sender, note = note, paid = os.time(), byhand = slip.byhand,
     })
     if rows < 1 then
         if undo then
@@ -481,6 +492,8 @@ local function pay(order, from, slip, by)
         return "try_later"
     end
     redeemed[order.id] = nil
+    --@ The limit has to be there after a crash as well
+    Counters.flush()
     --@ A part of the package is not the package, it can be bought again
     if order.package and slip.received < order.amount then
         order.package = nil
@@ -575,7 +588,7 @@ local function slip(order, channel, kind, text)
     if type(got) ~= "table" then
         if why == "review" then
             return review(order, ref, text, "looked at by the staff")
-        elseif why == "slip_used" and Config.SlipShared then
+        elseif why == "slip_used" and Config.SlipShared and ref then
             return review(order, ref, text, SEEN)
         end
         if why == "slip_error" or why == nil then
@@ -596,9 +609,11 @@ local function slip(order, channel, kind, text)
     if got.used then
         return review(order, ref, text, SEEN, got)
     end
-    local twin = call(Config.DatabaseUnnumbered, got.amount, got.time)
-    if twin then
-        return review(order, ref, text, ("order %d was accepted without a number, this may be the same money"):format(twin), got)
+    local sure, twin = pcall(Config.DatabaseByHand, got.amount, got.time - (tonumber(Config.Topup.slack) or 600))
+    if not sure then
+        return back(order, "try_later", tostring(twin), more)
+    elseif twin then
+        return review(order, ref, text, ("order %d over the same money was accepted by hand, this may be the same transfer"):format(twin), got)
     end
     why = pay(order, CHECKING, { received = got.amount, ref = ref, sender = cut(got.sender, 100), bank = got.bank, service = Config.SlipService })
     if (why == "slip_used" or why == "try_later") and order.status == CHECKING then
@@ -671,7 +686,7 @@ function Till.decide(id, yes, by, satang, ref)
             if not satang and order.ref and order.ref:find("^gift:") then
                 return "say how much the gift link brought"
             end
-            return pay(order, from, { received = satang or order.amount, ref = ref or order.ref or "staff:" .. id, sender = order.sender, note = "accepted by " .. by }, by)
+            return pay(order, from, { received = satang or order.amount, ref = ref or order.ref or "staff:" .. id, byhand = (ref or not order.ref) and 1 or 0, sender = order.sender, note = "accepted by " .. by }, by)
         end
         if move(order, from, { status = REFUSED, note = "refused by " .. by }) < 1 then
             return "try_later"
@@ -745,6 +760,19 @@ function Till.waiting(rows)
 end
 
 local function owed()
+    local ids = {}
+    for id in pairs(unsure) do
+        ids[#ids + 1] = id
+    end
+    for _, id in ipairs(ids) do
+        local now, one = clean(call(Config.DatabaseOrder, id)), unsure[id]
+        if now and one then
+            unsure[id] = nil
+            if now.given == 1 and not given[id] then
+                finish(one[1], one[2])
+            end
+        end
+    end
     for _, row in ipairs(call(Config.DatabaseOwedOrders) or {}) do
         --@ The ones before it took a while
         local order = clean(call(Config.DatabaseOrder, row.id))
@@ -755,10 +783,14 @@ local function owed()
 end
 
 local function unwritten()
-    for id, amount in pairs(redeemed) do
+    local ids = {}
+    for id in pairs(redeemed) do
+        ids[#ids + 1] = id
+    end
+    for _, id in ipairs(ids) do
         local order = clean(call(Config.DatabaseOrder, id))
-        if order and order.status == CHECKING then
-            lock(order.identifier, pay, order, CHECKING, { received = amount, ref = order.ref, note = "gift link" })
+        if order and order.status == CHECKING and redeemed[id] then
+            lock(order.identifier, pay, order, CHECKING, { received = redeemed[id], ref = order.ref, note = "gift link" })
         elseif order then
             redeemed[id] = nil
         end
@@ -795,9 +827,12 @@ function Till.start(book)
         end
         while true do
             call(Config.DatabaseLateOrders, os.time() - topup.days * 86400)
-            unwritten()
-            owed()
-            tidy()
+            for _, run in ipairs({ unwritten, owed, tidy }) do
+                local fine, err = pcall(run)
+                if not fine then
+                    Console.error("topup", "the hourly work stopped: %s", tostring(err))
+                end
+            end
             Wait(HOUR_MS)
         end
     end)

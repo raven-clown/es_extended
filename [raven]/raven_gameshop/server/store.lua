@@ -328,7 +328,7 @@ exports("grantPackage", function(who, packageName, ref)
 end)
 
 --@ Says that the money of an order arrived, for a program of yours that reads the messages of your bank. amount is in your money, left out it
---@ is the price of the order. ref is the number of the transfer as a slip shows it. Without it the slip of the same money goes to the staff
+--@ is the price of the order. ref is the number of the transfer as a slip shows it. A slip over the same money from that time goes to the staff
 ---@return boolean done, string|nil why
 exports("completeOrder", function(id, amount, ref)
     if amount ~= nil and not money(amount) then

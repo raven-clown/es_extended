@@ -89,9 +89,9 @@ function Config.DatabaseAddVehicle(owner, plate, props, vtype)
 end
 
 local ORDERS <const> = "raven_gameshop_orders"
-local ORDER <const> = "`id`, `identifier`, `name`, `package`, `channel`, `amount`, `received`, `points`, `bonus`, `first`, `things`, `status`, `given`, `ref`, `sender`, `proof`, `note`, `created`, `paid`"
+local ORDER <const> = "`id`, `identifier`, `name`, `package`, `channel`, `amount`, `received`, `points`, `bonus`, `first`, `things`, `status`, `given`, `byhand`, `ref`, `sender`, `proof`, `note`, `created`, `paid`"
 
---@ Every top up. amount and received are in hundredths, created and paid are Unix times
+--@ Every top up. byhand is 1 when the staff or a script said that the money is there, and not a slip. amount and received are in hundredths, created and paid are Unix times
 --@ status: 1 waits for the money, 2 is being checked, 3 paid, 4 the staff decides, 5 refused, 6 cancelled or too late
 function Config.DatabaseCreateOrders()
     MySQL.query.await(([[
@@ -109,6 +109,7 @@ function Config.DatabaseCreateOrders()
             `things` TEXT NULL,
             `status` TINYINT UNSIGNED NOT NULL DEFAULT 1,
             `given` TINYINT UNSIGNED NOT NULL DEFAULT 0,
+            `byhand` TINYINT UNSIGNED NOT NULL DEFAULT 0,
             `ref` VARCHAR(100) NULL,
             `sender` VARCHAR(100) NULL,
             `proof` VARCHAR(500) NULL,
@@ -119,7 +120,8 @@ function Config.DatabaseCreateOrders()
             UNIQUE KEY `ref` (`ref`),
             KEY `owner` (`identifier`, `id`),
             KEY `state` (`status`, `given`),
-            KEY `proof` (`proof`(64))
+            KEY `proof` (`proof`(64)),
+            KEY `hand` (`byhand`, `received`)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin
     ]]):format(ORDERS))
 end
@@ -154,11 +156,11 @@ end
 
 --@ Changes an order only while it still has the status from, so two answers at once never both count. A ref that is there already
 --@ makes the query fail
----@param set table { status, ref, received, points, bonus, things, sender, proof, note, paid }, only what changes. false empties a column
+---@param set table { status, ref, received, points, bonus, things, sender, proof, note, paid, byhand }, only what changes. false empties a column
 ---@return integer rows 0 when somebody was faster
 function Config.DatabaseMoveOrder(id, from, set)
     local names, values = {}, {}
-    for _, name in ipairs({ "status", "ref", "received", "points", "bonus", "things", "sender", "proof", "note", "paid" }) do
+    for _, name in ipairs({ "status", "ref", "received", "points", "bonus", "things", "sender", "proof", "note", "paid", "byhand" }) do
         if set[name] == false then
             names[#names + 1] = ("`%s` = NULL"):format(name)
         elseif set[name] ~= nil then
@@ -180,11 +182,11 @@ function Config.DatabaseProofOf(proof, id)
     return MySQL.scalar.await(("SELECT `id` FROM `%s` WHERE `proof` = ? AND `id` <> ? ORDER BY `id` DESC LIMIT 1"):format(ORDERS), { proof, id })
 end
 
---@ An order over the same money the staff or a script accepted without the number of the transfer
----@param since integer When the money was sent
+--@ An order over the same money the staff or a script accepted. The number they gave may be missing or wrong
+---@param since integer When the money was sent, with the time the clocks may be off
 ---@return integer|nil id
-function Config.DatabaseUnnumbered(received, since)
-    return MySQL.scalar.await(("SELECT `id` FROM `%s` WHERE `ref` LIKE 'staff:%%' AND `status` = 3 AND `received` = ? AND `paid` >= ? LIMIT 1"):format(ORDERS), { received, since })
+function Config.DatabaseByHand(received, since)
+    return MySQL.scalar.await(("SELECT `id` FROM `%s` WHERE `byhand` = 1 AND `received` = ? AND `status` = 3 AND `paid` >= ? LIMIT 1"):format(ORDERS), { received, since })
 end
 
 --@ Marks an order as given and adds the points of the player in one step, so a crash gives both or none. An order that was given adds nothing

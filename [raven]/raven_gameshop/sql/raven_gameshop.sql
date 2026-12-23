@@ -26,6 +26,7 @@ CREATE TABLE IF NOT EXISTS `raven_gameshop_orders` (
     `things` TEXT NULL,
     `status` TINYINT UNSIGNED NOT NULL DEFAULT 1,
     `given` TINYINT UNSIGNED NOT NULL DEFAULT 0,
+    `byhand` TINYINT UNSIGNED NOT NULL DEFAULT 0,
     `ref` VARCHAR(100) NULL,
     `sender` VARCHAR(100) NULL,
     `proof` VARCHAR(500) NULL,
@@ -36,7 +37,8 @@ CREATE TABLE IF NOT EXISTS `raven_gameshop_orders` (
     UNIQUE KEY `ref` (`ref`),
     KEY `owner` (`identifier`, `id`),
     KEY `state` (`status`, `given`),
-    KEY `proof` (`proof`(64))
+    KEY `proof` (`proof`(64)),
+    KEY `hand` (`byhand`, `received`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
 
 CREATE TABLE IF NOT EXISTS `raven_gameshop_history` (

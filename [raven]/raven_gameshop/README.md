@@ -81,7 +81,7 @@ Packages, promotions and the ways to pay are in `config/config.topup.lua`, with 
 
 A slip is handed in as a picture from the computer, by pasting it, by dropping it into the window, or as a link. The window reads the QR code in the picture and sends only its text, the picture never leaves the computer.
 
-An order is good for `minutes`. A slip has to be from that time, for the right account and the right name, and its number counts once for the whole server. When you accept an order by hand, write the number of the transfer behind the amount. Without it a slip over the same money goes to the staff instead of counting by itself. Another amount than the order brings points for what was really sent, or goes to the staff with `mismatch = "review"`.
+An order is good for `minutes`. A slip has to be from that time, for the right account and the right name, and its number counts once for the whole server. When you or a script accept an order, give the number of the transfer as well, and that slip is refused. Any other slip over the same money from that time goes to the staff instead of counting by itself. Another amount than the order brings points for what was really sent, or goes to the staff with `mismatch = "review"`.
 
 ### Slip services
 

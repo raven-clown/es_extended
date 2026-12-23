@@ -10,8 +10,8 @@
 --@ or a name of your own in Config.SlipServices below
 Config.SlipService = GetConvar("raven_shop_slip", "manual")
 
---@ true when the same account takes money somewhere else too: a slip the service saw before is refused. A slip used in this shop is always
---@ refused, that needs nobody else
+--@ true when the same account takes money somewhere else too: a slip the service saw before goes to the staff, or is refused
+--@ when it has no number. A slip used in this shop is always refused, that needs nobody else
 Config.SlipShared = false
 
 --@ The phone number the money of a gift link goes to. Without it that way is closed
