@@ -9,6 +9,21 @@ function Config.FrameworkJob(job)
     return job or ESX.GetPlayerData().job
 end
 
+--@ Everything the player carries: { ["item:bread"] = 5, ["account:money"] = 500, ["weapon:WEAPON_BAT"] = 1 }
+function Config.FrameworkHeld()
+    local data, out = ESX.GetPlayerData(), {}
+    for _, item in pairs(data.inventory or {}) do
+        out["item:" .. item.name] = item.count
+    end
+    for _, account in pairs(data.accounts or {}) do
+        out["account:" .. account.name] = account.money
+    end
+    for _, weapon in pairs(data.loadout or {}) do
+        out["weapon:" .. weapon.name] = 1
+    end
+    return out
+end
+
 --@ What a player reads for an item, a weapon or an account. The name when there is no label
 function Config.FrameworkLabel(name)
     if type(name) ~= "string" then

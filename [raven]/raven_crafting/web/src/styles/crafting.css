@@ -1,0 +1,383 @@
+:root {
+  --u: min(var(--px-to-vh), calc(100vw / 1160));
+}
+
+.scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  background: var(--scrim);
+}
+
+.stage {
+  position: fixed;
+  inset: 0;
+  z-index: 11;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.frame {
+  --accent-soft: rgba(var(--accent-rgb), 0.14);
+  --accent-line: rgba(var(--accent-rgb), 0.42);
+  --cols: 4;
+  --gap: calc(8 * var(--u));
+  --card-w: calc(124 * var(--u));
+  --card-h: calc(150 * var(--u));
+  --grid-w: calc(var(--cols) * var(--card-w) + (var(--cols) - 1) * var(--gap));
+  --side-w: calc(496 * var(--u));
+  pointer-events: auto;
+  display: flex;
+  flex-direction: column;
+  gap: calc(14 * var(--u));
+  padding: calc(16 * var(--u));
+  border-radius: calc(16 * var(--u));
+  background: var(--frame);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    0 0 0 calc(1 * var(--u)) var(--frame-ring),
+    var(--shadow-panel);
+  backdrop-filter: blur(14px) saturate(1.15);
+}
+
+.toolbar {
+  display: flex;
+  align-items: center;
+  gap: calc(10 * var(--u));
+  min-width: 0;
+  height: calc(48 * var(--u));
+  padding: 0 calc(2 * var(--u));
+}
+
+.mark {
+  width: calc(44 * var(--u));
+  height: calc(44 * var(--u));
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  border-radius: calc(10 * var(--u));
+  background: linear-gradient(180deg, #1b2233, #141926);
+  box-shadow: 0 0 0 1px var(--accent-line), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  color: var(--accent);
+}
+
+.titles {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: calc(3 * var(--u));
+  padding-left: calc(2 * var(--u));
+  font-family: var(--font-head);
+}
+
+.titles h1 {
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: calc(18 * var(--u));
+  font-weight: 600;
+  line-height: 1.15;
+}
+
+.sum {
+  font-size: calc(12 * var(--u));
+  font-weight: 500;
+  color: var(--text-2);
+}
+
+.search {
+  flex: 0 0 calc(200 * var(--u));
+  height: calc(36 * var(--u));
+  display: flex;
+  align-items: center;
+  gap: calc(8 * var(--u));
+  padding: 0 calc(8 * var(--u)) 0 calc(12 * var(--u));
+  border-radius: 999px;
+  background: var(--surface-2);
+  box-shadow: var(--hi), inset 0 0 0 calc(1 * var(--u)) var(--line);
+  color: var(--muted);
+  transition:
+    box-shadow var(--dur-fast) var(--ease),
+    color var(--dur-fast) var(--ease);
+}
+
+.search:focus-within {
+  box-shadow: var(--hi), inset 0 0 0 calc(1 * var(--u)) var(--accent-line);
+  color: var(--accent);
+}
+
+.search input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--text);
+  font-family: var(--font-body);
+  font-size: calc(12.5 * var(--u));
+}
+
+.search input::placeholder {
+  color: var(--faint);
+}
+
+.clear,
+.close {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.clear {
+  width: calc(22 * var(--u));
+  height: calc(22 * var(--u));
+  background: var(--surface-3);
+  color: var(--text-2);
+}
+
+.close {
+  gap: calc(8 * var(--u));
+  padding: 0 calc(10 * var(--u)) 0 calc(8 * var(--u));
+  height: calc(36 * var(--u));
+  background: var(--surface-2);
+  box-shadow: var(--hi), inset 0 0 0 calc(1 * var(--u)) var(--line-strong);
+  color: var(--text-2);
+  transition:
+    color var(--dur-fast) var(--ease),
+    transform var(--dur-fast) var(--ease);
+}
+
+.close kbd {
+  display: inline-flex;
+  align-items: center;
+  height: calc(16 * var(--u));
+  padding: 0 calc(5 * var(--u));
+  border-radius: calc(4 * var(--u));
+  background: #0e1118;
+  box-shadow: 0 0 0 1px var(--line-strong);
+  font-family: var(--font-head);
+  font-size: calc(9.5 * var(--u));
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+}
+
+.close:hover {
+  color: var(--text);
+}
+
+.close:active {
+  transform: scale(0.95);
+}
+
+.body {
+  height: calc(4 * var(--card-h) + 3 * var(--gap) + 74 * var(--u));
+  display: flex;
+  align-items: stretch;
+  gap: calc(12 * var(--u));
+}
+
+.single .body {
+  flex-direction: column;
+  height: auto;
+  min-height: calc(440 * var(--u));
+  max-height: calc(4 * var(--card-h) + 3 * var(--gap) + 74 * var(--u));
+}
+
+.pane {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: calc(12 * var(--u));
+  padding: calc(14 * var(--u));
+  border-radius: calc(12 * var(--u));
+  background: var(--glass-panel);
+  box-shadow: var(--hi), 0 0 0 calc(1 * var(--u)) var(--line);
+}
+
+.pane.list {
+  width: calc(var(--grid-w) + 28 * var(--u));
+  flex-shrink: 0;
+}
+
+.pane.side {
+  width: var(--side-w);
+}
+
+.single .pane.side {
+  flex: 1;
+}
+
+.rim {
+  --edge: calc(4 * var(--u));
+  --edge-ring: var(--frame-ring);
+  border: var(--edge) solid rgba(255, 255, 255, 0.065);
+  border-radius: calc(7 * var(--u) + var(--edge));
+  background: var(--glass-card) padding-box;
+  box-shadow:
+    inset 0 0 0 calc(1 * var(--u)) var(--line),
+    0 0 0 calc(1 * var(--u)) var(--edge-ring);
+  transition:
+    box-shadow var(--dur-fast) var(--ease),
+    background-color var(--dur-fast) var(--ease);
+}
+
+.filters {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: calc(10 * var(--u));
+  height: calc(36 * var(--u));
+}
+
+.filters .slide {
+  --bleed: calc(2 * var(--u));
+  min-width: 0;
+  display: flex;
+  margin: calc(var(--bleed) * -1);
+  padding: var(--bleed);
+  overflow-x: auto;
+}
+
+.slide.only {
+  display: flex;
+  overflow-x: auto;
+}
+
+.toggle {
+  flex-shrink: 0;
+  height: calc(32 * var(--u));
+  display: flex;
+  align-items: center;
+  gap: calc(6 * var(--u));
+  padding: 0 calc(12 * var(--u)) 0 calc(10 * var(--u));
+  border: 0;
+  border-radius: 999px;
+  background: var(--surface-2);
+  box-shadow: var(--hi), inset 0 0 0 calc(1 * var(--u)) var(--line);
+  color: var(--muted);
+  font-family: var(--font-head);
+  font-size: calc(12 * var(--u));
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color var(--dur-fast) var(--ease),
+    box-shadow var(--dur-fast) var(--ease),
+    color var(--dur-fast) var(--ease);
+}
+
+.toggle:hover {
+  color: var(--text);
+}
+
+.toggle.on {
+  background: var(--accent-soft);
+  box-shadow: inset 0 0 0 calc(1 * var(--u)) var(--accent-line);
+  color: var(--accent);
+}
+
+.pane .scroll {
+  --end: 1;
+  mask-image: linear-gradient(#000 calc(100% - 28 * var(--u)), rgba(0, 0, 0, var(--end)));
+}
+
+.pane .scroll[data-more="true"] {
+  --end: 0;
+}
+
+.list .scroll {
+  --bleed: calc(6 * var(--u));
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  margin: calc(var(--bleed) * -1);
+  padding: var(--bleed);
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+
+.grid {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(var(--cols), var(--card-w));
+  grid-auto-rows: var(--card-h);
+  gap: var(--gap);
+  align-content: start;
+}
+
+.cell,
+.enter {
+  width: var(--card-w);
+  height: var(--card-h);
+}
+
+.empty {
+  position: absolute;
+  inset: var(--bleed, 0);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: calc(10 * var(--u));
+  color: var(--muted);
+  pointer-events: none;
+}
+
+.empty .ic {
+  width: calc(46 * var(--u));
+  height: calc(46 * var(--u));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: calc(12 * var(--u));
+  background: var(--surface-2);
+  box-shadow: var(--hi), 0 0 0 calc(1 * var(--u)) var(--line);
+}
+
+.empty b {
+  font-family: var(--font-head);
+  font-size: calc(13 * var(--u));
+  font-weight: 600;
+  color: var(--text-2);
+}
+
+.devbar {
+  position: fixed;
+  top: 12px;
+  left: 12px;
+  z-index: 50;
+  display: flex;
+  gap: 6px;
+}
+
+.devbar button {
+  height: 26px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--surface-2);
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+  color: var(--text-2);
+  font-family: var(--font-head);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .search,
+  .close,
+  .toggle {
+    transition: none;
+  }
+}

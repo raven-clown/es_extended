@@ -239,6 +239,7 @@ end
 local function count(mine, outcome)
     local method = mine.method
     local limit = method.limit
+    mine.usedNow, mine.left = nil, nil
     if not method.guarantee and not limit then
         return
     end
@@ -252,6 +253,8 @@ local function count(mine, outcome)
     end
     if limit and (limit.tries or Rules.WON[outcome]) then
         Counters.set(counted, limit.name, mine.used + 1, mine.since)
+        local used, _, left = Rules.limit(limit, mine.used + 1, mine.since, os.time())
+        mine.usedNow, mine.left = used, left > 0 and left or nil
     end
 end
 
@@ -327,6 +330,32 @@ local function log(mine)
         mine.playerId)
 end
 
+--@ How much of every ingredient of a table is in a vault, in the order of entry.things
+local function countsIn(choice, entry)
+    local stored = Vaults.read(choice)
+    if not stored then
+        return nil
+    end
+    local counts = {}
+    for i, thing in ipairs(entry.things) do
+        local have = stored(thing.kind, thing.name)
+        counts[i] = have > 0 and have or nil
+    end
+    return counts
+end
+
+--@ Reading a vault may wait, and the player may be at another table by then
+local function sendStored(mine)
+    CreateThread(function()
+        local counts = countsIn(mine.choice, mine.entry)
+        local now = seen[mine.playerId]
+        local place = now and now.entry == mine.entry and now.list[mine.place]
+        if counts and place and place.vault == mine.choice.vault and place.id == mine.choice.id then
+            TriggerClientEvent("raven_crafting:stored", mine.playerId, mine.place, counts)
+        end
+    end)
+end
+
 local function finish(mine, why, ...)
     if running[mine.playerId] ~= mine then
         return
@@ -337,6 +366,9 @@ local function finish(mine, why, ...)
     end
     if mine.started then
         TriggerClientEvent("raven_crafting:ended", mine.playerId, mine.made, mine.failed)
+        if mine.place and next(mine.stored) then
+            sendStored(mine)
+        end
     end
     if why then
         notify(mine.playerId, why, ...)
@@ -427,7 +459,7 @@ local function rounds(mine)
         end
         local won = Rules.WON[outcome]
         mine.made, mine.failed = mine.made + (won and 1 or 0), mine.failed + (won and 0 or 1)
-        TriggerClientEvent("raven_crafting:made", mine.playerId, OUTCOME[outcome], method.guarantee and mine.points or nil)
+        TriggerClientEvent("raven_crafting:made", mine.playerId, OUTCOME[outcome], method.guarantee and mine.points or nil, mine.usedNow, mine.left)
         show(mine, outcome)
         RavenHooks.run("Crafted", mine.playerId, craftOf(mine), outcome, a, b)
         --@ The next game would begin before the player can leave, so a lost one ends the row. It still takes the time of the craft
@@ -459,7 +491,7 @@ local function begin(playerId, order)
     end
     local mine = {
         playerId = playerId, entry = order.entry, point = order.point, recipe = order.recipe, method = method, picks = picks,
-        count = order.count, choice = order.choice, round = 1, made = 0, failed = 0, points = 0, stored = {},
+        count = order.count, choice = order.choice, place = order.place, round = 1, made = 0, failed = 0, points = 0, stored = {},
     }
     running[playerId] = mine
 
@@ -534,10 +566,24 @@ local function stop(playerId, byPlayer)
     return true
 end
 
+local NO_ACCESS <const>, UNAVAILABLE <const> = 1, 2
+
 --@ What only the server knows of a table: { counter, points, seconds left } of everything that is counted for this player,
---@ and { vault, label, { [thing] = count } } of every vault they can use
+--@ { vault, label, { [thing] = count } } of every vault they can use, and { recipe, method, why } of what they can not craft.
+--@ method 0 is all of them
 local function stateOf(playerId, player, entry)
-    local counters, vaults, list = {}, {}, {}
+    local counters, vaults, list, denied = {}, {}, {}, {}
+    for _, recipe in ipairs(entry.recipes) do
+        if off[recipe] then
+            denied[#denied + 1] = { recipe.index, 0, UNAVAILABLE }
+        else
+            for _, method in ipairs(recipe.methods) do
+                if not mayCraft(playerId, player, method) then
+                    denied[#denied + 1] = { recipe.index, method.index, NO_ACCESS }
+                end
+            end
+        end
+    end
     local counted = #entry.counters > 0 and Counters.of(player.identifier) or nil
     if counted then
         for _, rule in ipairs(entry.counters) do
@@ -553,13 +599,8 @@ local function stateOf(playerId, player, entry)
     end
     for _, index in ipairs(entry.vaults) do
         for _, choice in ipairs(Vaults.list(book.vaults[index], playerId, player)) do
-            local stored = Vaults.read(choice)
-            if stored then
-                local counts = {}
-                for i, thing in ipairs(entry.things) do
-                    local have = stored(thing.kind, thing.name)
-                    counts[i] = have > 0 and have or nil
-                end
+            local counts = countsIn(choice, entry)
+            if counts then
                 list[#list + 1] = choice
                 vaults[#vaults + 1] = { index, choice.label or false, counts }
             end
@@ -569,7 +610,7 @@ local function stateOf(playerId, player, entry)
     if GetPlayerName(playerId) then
         seen[playerId] = { entry = entry, list = list }
     end
-    return counters, vaults
+    return counters, vaults, #denied > 0 and denied or nil
 end
 
 local opening = {}
@@ -598,8 +639,8 @@ RegisterNetEvent("raven_crafting:open", function(tableIndex, pointIndex)
         if not allowed then
             return notify(playerId, refusal or "no_access")
         end
-        local counters, vaults = stateOf(playerId, player, entry)
-        TriggerClientEvent("raven_crafting:opened", playerId, entry.index, pointIndex, counters, vaults)
+        local counters, vaults, denied = stateOf(playerId, player, entry)
+        TriggerClientEvent("raven_crafting:opened", playerId, entry.index, pointIndex, counters, vaults, denied)
     end)
     opening[playerId] = nil
     if not ok then
@@ -634,6 +675,7 @@ RegisterNetEvent("raven_crafting:start", function(tableIndex, pointIndex, recipe
     end
     local started, why, a, b = begin(playerId, {
         entry = entry, point = point, recipe = recipe, method = method, count = times, boost = boost, protect = protect, choice = vault,
+        place = vault and choice or nil,
     })
     if why == "too_far" then
         told(playerId, entry, point)

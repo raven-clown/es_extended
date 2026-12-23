@@ -12,8 +12,43 @@ Config.Interact = {
     key = "E",
 }
 
---@ /craft bread 5 crafts at the table you stand at, /craft alone lists what it makes. false turns it off
+--@ /craft bread 5 crafts at the table you stand at, /craft alone opens it. false turns it off
 Config.Command = "craft"
+
+--@ The window of a table. enable = false turns it off, players then use the command or a window of your own
+Config.Window = {
+    enable = true,
+    --@ false closes it when a craft starts, the bar of raven_notify shows the rest. A recipe with a game always hides it meanwhile
+    stay = true,
+    --@ true closes it once something was made
+    closeWhenDone = false,
+    --@ true sends everything the window says to your notification script as well
+    messages = false,
+    --@ Opens on the recipe the player looked at last
+    remember = true,
+    --@ The search shows from this many recipes on. 0 always shows it, false never
+    search = 8,
+}
+
+--@ Size and colours of the window. scale 1.0 is the normal size. A colour left out keeps its own value.
+--@ Colours: accent, success, warning, danger, text, panel, window, backdrop, written like "#0aaffb" or "rgba(10, 12, 18, 0.72)".
+--@ For more than that write CSS in html/custom.css, theme = "name" in a table puts that class on its window
+Config.Look = {
+    scale = 1.0,
+    colors = {
+        accent = "#0aaffb",
+    },
+}
+
+--@ The folder with the pictures of items and weapons, bread.png for the item bread. An item without one shows its first letter
+Config.ImagePath = GetConvar("raven_item_images", "nui://raven_inventory/html/img/items")
+
+--@ The icon of an account: "cash", "bank" or "dirty". An account that is not here shows "cash"
+Config.AccountIcons = {
+    money = "cash",
+    bank = "bank",
+    black_money = "dirty",
+}
 
 --@ ms one craft takes when the recipe and its table do not say. 300 is the least
 Config.Duration = 3000

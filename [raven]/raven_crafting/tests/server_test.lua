@@ -14,6 +14,7 @@ end
 local world
 
 function GetGameTimer() return world.time end
+function GetConvar(_, default) return default end
 function GetCurrentResourceName() return "raven_crafting" end
 function GetInvokingResource() return "some_job" end
 function GetResourceState(name) return world.started[name] and "started" or "missing" end
@@ -455,6 +456,42 @@ test("a_vault_gives_what_the_player_does_not_carry", function()
     eq({ me.items.iron, me.items.sword, me.money.money }, { 0, 1, 0 })
     eq({ home.items.iron, home.items.wood, home.accounts.money }, { 7, 1, 430 })
     eq(world.logs[1][2], "Player1 [1] made sword x1 at bench, from the vault home:1 of raven_vault: iron x3, money x70, wood x1")
+    eq(sent("raven_crafting:stored", 1), { { "raven_crafting:stored", 1, 1, { 430, 7, 1 } } })
+end)
+
+test("the_window_hears_what_a_vault_has_left_also_after_opening_it_again", function()
+    vaulted()
+    world.vaults.home.items.wood = 1
+    start(1, 1, 1, { vault = 1 })
+    fire(1, "raven_crafting:open", 1, 1)
+    finish()
+    eq(sent("raven_crafting:stored", 1)[1][4], { 430, 7 })
+    vaulted()
+    hold({ iron = 4, wood = 1 })
+    world.players[1].money.money = 100
+    start(1, 1, 1, { vault = 1 })
+    finish()
+    eq(#sent("raven_crafting:stored", 1), 0)
+end)
+
+test("opening_a_table_names_what_the_player_can_not_craft", function()
+    load({ SWORD, { name = "two", gives = { item = "sword" }, uses = { item = "iron" }, methods = { { jobs = { smith = 2 } }, { name = "vip", require = { vip = true } } } },
+        { gives = { item = "plasma" }, uses = { item = "iron" } } })
+    fire(1, "raven_crafting:open", 1, 1)
+    eq(sent("raven_crafting:opened", 1)[1][7], { { 2, 1, 1 }, { 2, 2, 1 }, { 3, 0, 2 } })
+    load({ SWORD })
+    fire(1, "raven_crafting:open", 1, 1)
+    eq(#sent("raven_crafting:opened", 1)[1], 6)
+end)
+
+test("the_window_hears_how_much_of_a_limit_is_used", function()
+    load({ { gives = { item = "sword" }, uses = { item = "iron" }, limit = { count = 2, hours = 1 } } })
+    hold({ iron = 9 })
+    start(1, 1, 2)
+    finish()
+    local made = sent("raven_crafting:made", 1)
+    eq({ made[1][5], made[1][6], made[2][5] }, { 1, nil, 2 })
+    eq(made[2][6] > 3500, true)
 end)
 
 test("without_picking_the_vault_only_the_inventory_counts", function()

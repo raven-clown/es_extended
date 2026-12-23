@@ -9,8 +9,9 @@
 --@ recipes     see below
 --@ categories  { { name = "tools", label = "Tools", icon = "wrench", recipes = { "lockpick", "WEAPON_BAT" } } }. A recipe is
 --@             named by its name or by what it makes, and can be in several
---@ hide        { all = true, categories = true, recipes = true } hides the category All, the categories or the list of recipes
---@ theme       a CSS class of your own on the window
+--@ hide        { all = true, categories = true, recipes = true, locked = true } hides the category All, the categories, the list of
+--@             recipes, or the recipes this player may not craft
+--@ theme       a CSS class for the window, see html/custom.css
 --@ jobs        { police = 2 } grade 2 and up, { police = { 2, 4 } } only these grades, { police = true } everyone in the job
 --@ require     more rules, the same table raven_core uses: { groups = { vip = true }, duty = true, ranks = { gold = 1 } }
 --@ bucket      only in this routing bucket
@@ -25,7 +26,8 @@
 --@
 --@ RECIPE
 --@ name         the id of the recipe. Left out it is the name of what it makes
---@ label, description, image
+--@ label, description
+--@ image        a picture of your own: a whole address, or a file in Config.ImagePath. Left out it is the picture of what it makes
 --@ gives        what it makes. The first one is the recipe itself, others can have a chance: { item = "scrap", chance = 20 }
 --@ methods      several ways to make it: { { name = "cheap", label = "Cheap", chance = 50 }, { name = "sure" } }. Everything
 --@              below can stand in the recipe or in a method. A method uses what the recipe says when it says nothing,

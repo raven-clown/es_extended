@@ -1,0 +1,325 @@
+CraftWindow = {}
+
+--@ The window of a table. It gets labels, pictures and what the player carries from here, and sends back numbers
+
+local Window, Rules = CraftWindow, CraftRules
+local L = Config.Locale
+local settings = type(Config.Window) == "table" and Config.Window or { enable = Config.Window ~= false }
+
+--@ { entry, aside, held } while a table is open. aside = true hides it for the game of a recipe
+local open = nil
+--@ The recipe the player looked at last, for each table
+local last = {}
+
+--@ main.lua fills these in
+Window.craft = function() end
+Window.stop = function() end
+Window.closed = function() end
+
+local function send(action, data)
+    data = data or {}
+    data.action = action
+    SendNUIMessage(data)
+end
+
+local function focus(on)
+    SetNuiFocus(on, on)
+end
+
+local function id(thing)
+    return thing.kind .. ":" .. thing.name
+end
+
+function Window.enabled()
+    return settings.enable ~= false
+end
+
+--@ The table that is open, also while a game hides it
+function Window.entry()
+    return open and open.entry or nil
+end
+
+--@ Whether the player sees it right now
+function Window.shown()
+    return open ~= nil and not open.aside
+end
+
+--@ Texts that are shown in the window do not come as a message too, unless the config wants both
+function Window.speaks()
+    return Window.shown() and settings.messages ~= true
+end
+
+local function label(thing)
+    return thing.label or Config.FrameworkLabel(thing.name)
+end
+
+--@ What a needed item becomes: nil keeps it, an empty list takes it
+local function plain(list, names)
+    if not list then
+        return nil
+    end
+    local out = {}
+    for i, thing in ipairs(list) do
+        names[id(thing)] = names[id(thing)] or label(thing)
+        out[i] = {
+            id = id(thing), kind = thing.kind, name = thing.name, label = thing.label, count = thing.count,
+            ammo = thing.ammo and thing.ammo > 0 and thing.ammo or nil, chance = thing.chance, most = thing.most, savesUses = thing.savesUses or nil,
+        }
+    end
+    return out
+end
+
+local function readMethod(method, names)
+    local out = {
+        index = method.index,
+        label = method.label,
+        name = method.name,
+        hint = method.hint,
+        chance = not method.hideChance and method.chance or nil,
+        duration = method.duration,
+        most = method.most,
+        game = method.game ~= nil,
+        gives = plain(method.gives, names),
+        uses = plain(method.uses, names),
+        needs = plain(method.needs, names),
+        boost = plain(method.boost, names),
+        protect = plain(method.protect, names),
+        onFail = plain(method.onFail, names),
+        vaults = method.vaults,
+        guarantee = method.guarantee and { counter = method.guarantee.counter, after = method.guarantee.after } or nil,
+        limit = method.limit and { counter = method.limit.counter, count = method.limit.count, seconds = method.limit.seconds } or nil,
+    }
+    for i, need in ipairs(method.needs) do
+        out.needs[i].onSuccess = plain(need.onSuccess, names)
+        out.needs[i].onFail = plain(need.onFail, names)
+    end
+    for i in ipairs(method.boost) do
+        out.boost[i].most = Rules.boostMost(method, i)
+    end
+    return out
+end
+
+local function readTable(entry)
+    local names, recipes = {}, {}
+    for i, recipe in ipairs(entry.recipes) do
+        local methods = {}
+        for m, method in ipairs(recipe.methods) do
+            methods[m] = readMethod(method, names)
+        end
+        recipes[i] = {
+            index = i, name = recipe.name, label = recipe.label, description = recipe.description, image = recipe.image, methods = methods,
+        }
+    end
+    return {
+        name = entry.name, label = entry.label, theme = entry.theme, hide = entry.hide, recipes = recipes, categories = entry.categories,
+    }, names
+end
+
+--@ Only what the recipes of this table name
+local function heldNow()
+    local all, out = Config.FrameworkHeld(), {}
+    for thing in pairs(open.names) do
+        local count = all[thing]
+        out[thing] = count and count > 0 and count or nil
+    end
+    return out
+end
+
+local function same(a, b)
+    for key, value in pairs(a) do
+        if b[key] ~= value then
+            return false
+        end
+    end
+    for key in pairs(b) do
+        if a[key] == nil then
+            return false
+        end
+    end
+    return true
+end
+
+--@ Items change in many ways, so the window looks at them itself while it is open
+local function watch(mine)
+    CreateThread(function()
+        while open == mine do
+            Wait(400)
+            if open == mine then
+                local held = heldNow()
+                if not same(held, mine.held) then
+                    mine.held = held
+                    send("held", { held = held })
+                end
+            end
+        end
+    end)
+end
+
+--@ The counts of a vault come in the order of entry.things
+local function readVault(entry, counts)
+    local out = {}
+    for i, thing in ipairs(entry.things) do
+        out[id(thing)] = counts[i]
+    end
+    return out
+end
+
+--@ state = { counters, vaults, denied } of the server
+local function readState(entry, state, sources)
+    local counters, vaults, denied = {}, {}, {}
+    for i, row in ipairs(state.counters) do
+        counters[i] = { counter = row[1], points = row[2], left = row[3] }
+    end
+    for i, row in ipairs(state.vaults) do
+        local source = sources[row[1]]
+        vaults[i] = { place = i, index = row[1], label = row[2] or source.label or source.source, held = readVault(entry, row[3]) }
+    end
+    for i, row in ipairs(state.denied or {}) do
+        denied[i] = { recipe = row[1], method = row[2], why = row[3] == 2 and "unavailable" or "no_access" }
+    end
+    return { counters = counters, vaults = vaults, denied = denied }
+end
+
+---@param craft table|nil What runs right now, see Window.started
+function Window.open(entry, state, sources, craft)
+    local mine = { entry = entry, sources = sources }
+    local data, names = readTable(entry)
+    mine.names = names
+    local again = open ~= nil
+    open = mine
+    mine.held = heldNow()
+    send("open", {
+        table = data,
+        names = names,
+        held = mine.held,
+        state = readState(entry, state, sources),
+        craft = craft,
+        pick = settings.remember ~= false and last[entry.name] or nil,
+        locale = L.ui,
+        look = Config.Look,
+        images = Config.ImagePath,
+        icons = Config.AccountIcons,
+        search = settings.search,
+    })
+    focus(true)
+    watch(mine)
+    return not again
+end
+
+---@return boolean closed
+function Window.close()
+    if not open then
+        return false
+    end
+    local entry, shown = open.entry, not open.aside
+    open = nil
+    send("close")
+    if shown then
+        focus(false)
+    end
+    Window.closed(entry)
+    return true
+end
+
+--@ A game needs the screen and the keys
+local function aside(on)
+    if open and (open.aside == true) ~= on then
+        open.aside = on
+        send("aside", { on = on })
+        focus(not on)
+    end
+end
+
+--@ craft = { recipe, method, count, round, duration, passed }: numbers, passed is the ms that went by in this round
+function Window.started(craft, hasGame)
+    if not open then
+        return
+    end
+    send("started", { craft = craft })
+    if settings.stay == false then
+        Window.close()
+    elseif hasGame then
+        aside(true)
+    end
+end
+
+function Window.round(round)
+    if open then
+        send("round", { round = round })
+    end
+end
+
+function Window.made(outcome, points, used, left)
+    if open then
+        send("made", { outcome = outcome, points = points, used = used, left = left })
+    end
+end
+
+function Window.ended(made, failed)
+    if not open then
+        return
+    end
+    send("ended", { made = made, failed = failed })
+    if settings.closeWhenDone == true and made > 0 then
+        Window.close()
+    else
+        aside(false)
+    end
+end
+
+function Window.stored(place, counts)
+    if open then
+        send("stored", { place = place, held = readVault(open.entry, counts) })
+    end
+end
+
+--@ A message about the craft. The page also takes it as the answer to a start that was refused
+function Window.tell(text, kind)
+    if open then
+        send("text", { text = text, kind = kind })
+    end
+end
+
+RegisterNUICallback("close", function(_, cb)
+    cb({ ok = true })
+    Window.close()
+end)
+
+RegisterNUICallback("pick", function(data, cb)
+    cb({ ok = true })
+    if open and type(data) == "table" then
+        last[open.entry.name] = math.tointeger(tonumber(data.recipe))
+    end
+end)
+
+--@ The keys of a JSON object are texts
+local function numbers(raw)
+    local out = {}
+    for key, value in pairs(type(raw) == "table" and raw or {}) do
+        out[math.tointeger(tonumber(key)) or key] = math.tointeger(tonumber(value))
+    end
+    return next(out) and out or nil
+end
+
+RegisterNUICallback("craft", function(data, cb)
+    if not Window.shown() or type(data) ~= "table" then
+        return cb({ ok = false })
+    end
+    cb({ ok = Window.craft(math.tointeger(tonumber(data.recipe)), {
+        method = math.tointeger(tonumber(data.method)),
+        count = data.count,
+        boost = numbers(data.boost),
+        protect = math.tointeger(tonumber(data.protect)),
+        vault = math.tointeger(tonumber(data.vault)),
+    }) == true })
+end)
+
+RegisterNUICallback("stop", function(_, cb)
+    cb({ ok = Window.stop() == true })
+end)
+
+AddEventHandler("onResourceStop", function(name)
+    if name == GetCurrentResourceName() and Window.shown() then
+        focus(false)
+    end
+end)

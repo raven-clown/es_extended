@@ -57,6 +57,10 @@ end
 Config.Hooks.Opened = function(tableName)
 end
 
+--@ The window of the table is gone, a craft may still run
+Config.Hooks.Closed = function(tableName)
+end
+
 --@ craft = { table, recipe, method, count, round }
 Config.Hooks.CanCraft = function(craft)
     return true

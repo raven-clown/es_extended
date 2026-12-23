@@ -1,0 +1,237 @@
+<script>
+  import { tick as paint } from "svelte";
+  import Actions from "./components/Actions.svelte";
+  import Detail from "./components/Detail.svelte";
+  import Icon from "./components/Icon.svelte";
+  import RecipeCard from "./components/RecipeCard.svelte";
+  import Segmented from "./components/Segmented.svelte";
+  import { applyLook } from "./lib/look.js";
+  import { mockRun, mockTables } from "./lib/mock.js";
+  import { cssMs, fadeBlur, remember, shuffle, tileIn, tileOut } from "./lib/motion.js";
+  import { fetchNui, inGame, onNuiMessage } from "./lib/nui.js";
+  import { more, sideways } from "./lib/scroll.js";
+  import { bestOf, list, matches, openTo, vaultsOf } from "./lib/rules.js";
+  import { ctx, ended, load, made, refused, round, say, started, stored, t, tick, ui, wait } from "./lib/state.svelte.js";
+  import { fill } from "./lib/format.js";
+
+  let frame = $state();
+  let grid = $state();
+  let input = $state();
+  let tab = $state("all");
+  let query = $state("");
+  let onlyReady = $state(false);
+  let pick = $state({ recipe: 0, method: 1, count: 1, boost: {}, protect: 0 });
+  let closeTimer = 0;
+  let stopMock = null;
+
+  const hide = $derived(ui.table?.hide ?? {});
+  const recipes = $derived(list(ui.table?.recipes).filter((r) => !hide.locked || openTo(r, ui.state)));
+  const states = $derived(new Map(recipes.map((r) => [r.index, bestOf(r, ctx())])));
+  const readyCount = $derived([...states.values()].filter((s) => s.kind === "ready").length);
+  const categories = $derived(hide.categories ? [] : list(ui.table?.categories));
+  const tabs = $derived([
+    ...(hide.all && categories.length > 0 ? [] : [{ name: "all", label: t("all"), icon: "grid" }]),
+    ...categories.map((c) => ({ name: c.name, label: c.label, icon: c.icon })),
+  ]);
+  const inTab = $derived(recipes.filter((r) => tab === "all" || list(categories.find((c) => c.name === tab)?.recipes).includes(r.index)));
+  const visible = $derived(inTab.filter((r) => matches(r, ui.names, query) && (!onlyReady || states.get(r.index).kind === "ready")));
+  const recipe = $derived(recipes.find((r) => r.index === pick.recipe) ?? null);
+  const searchable = $derived(ui.search !== false && !hide.recipes && recipes.length >= Number(ui.search));
+
+  $effect.pre(() => {
+    for (const r of visible) r.index;
+    remember(grid);
+  });
+
+  $effect(() => {
+    if (!ui.shown || ui.aside) return;
+    tick();
+    const id = setInterval(tick, 1000);
+    return () => clearInterval(id);
+  });
+
+  function select(index, methodIndex) {
+    const state = states.get(index);
+    if (!state) return;
+    pick = { recipe: index, method: methodIndex ?? state.method, count: 1, boost: {}, protect: 0 };
+    ui.message = null;
+    fetchNui("pick", { recipe: index });
+  }
+
+  function best(from) {
+    return (from.find((r) => states.get(r.index).kind === "ready") ?? from[0])?.index;
+  }
+
+  function openTab(name) {
+    tab = name;
+    if (!inTab.some((r) => r.index === pick.recipe)) select(best(inTab));
+  }
+
+  async function show() {
+    clearTimeout(closeTimer);
+    ui.closing = false;
+    ui.shown = true;
+    await paint();
+    void frame?.offsetWidth;
+    ui.visible = true;
+  }
+
+  function hideFrame(after) {
+    clearTimeout(closeTimer);
+    ui.closing = true;
+    ui.visible = false;
+    closeTimer = setTimeout(() => {
+      ui.closing = false;
+      after?.();
+    }, cssMs("--modal-close-dur", 150));
+  }
+
+  function close(tell = true) {
+    if (!ui.shown) return;
+    if (tell) fetchNui("close");
+    hideFrame(() => (ui.shown = false));
+  }
+
+  function open(msg) {
+    applyLook(msg.look);
+    load(msg);
+    query = "";
+    onlyReady = false;
+    const wanted = ui.run?.recipe ?? msg.pick;
+    const start = recipes.some((r) => r.index === wanted) ? wanted : null;
+    tab = tabs[0]?.name ?? "all";
+    if (start && !inTab.some((r) => r.index === start)) tab = categories.find((c) => list(c.recipes).includes(start))?.name ?? tab;
+    pick.recipe = 0;
+    select(start ?? best(inTab), ui.run?.method);
+    show();
+  }
+
+  async function craft() {
+    if (ui.run || !recipe) return;
+    const method = recipe.methods[pick.method - 1];
+    const vault = vaultsOf(ui.state, method).find((v) => v.place === ui.vault);
+    const order = { recipe: recipe.index, method: method.index, count: pick.count, boost: { ...pick.boost }, protect: pick.protect, vault: vault?.place ?? 0 };
+    wait(order.recipe, order.method, order.count);
+    if (!inGame) {
+      stopMock = mockRun(receive, order);
+      return;
+    }
+    const answer = await fetchNui("craft", order);
+    if (!answer?.ok) refused();
+  }
+
+  function stop() {
+    if (inGame) fetchNui("stop");
+    else stopMock?.();
+  }
+
+  function receive(msg) {
+    switch (msg.action) {
+      case "open": return open(msg);
+      case "close": return close(false);
+      case "held": return void (ui.held = msg.held);
+      case "aside":
+        ui.aside = msg.on;
+        return msg.on ? hideFrame() : show();
+      case "started":
+        started(msg.craft);
+        if (pick.recipe !== msg.craft.recipe || pick.method !== msg.craft.method) select(msg.craft.recipe, msg.craft.method);
+        return;
+      case "round": return round(msg.round);
+      case "made": return made(msg);
+      case "ended": return ended(msg);
+      case "stored": return stored(msg);
+      case "text": return ui.run?.waiting && msg.kind === "error" ? refused(msg.text, msg.kind) : say(msg.text, msg.kind);
+    }
+  }
+
+  $effect(() => onNuiMessage(receive));
+
+  function onkey(e) {
+    if (e.key !== "Escape" || !ui.shown || ui.aside) return;
+    if (document.activeElement === input && query) query = "";
+    else close();
+  }
+
+  function mock(name) {
+    open(JSON.parse(JSON.stringify(mockTables[name])));
+  }
+
+  if (!inGame) mock(new URLSearchParams(location.search).get("table") || "workbench");
+</script>
+
+<svelte:window onkeydown={onkey} />
+
+{#if ui.shown && ui.table}
+  <div class="scrim t-scrim" class:is-open={ui.visible} class:is-closing={ui.closing}></div>
+  <div class="stage">
+    <div class="frame t-modal {ui.table.theme ? `theme-${ui.table.theme}` : ''}" class:is-open={ui.visible} class:is-closing={ui.closing} class:single={hide.recipes} bind:this={frame}>
+      <header class="toolbar">
+        <span class="mark"><Icon name="hammer" size={21} /></span>
+        <div class="titles">
+          <h1>{ui.table.label}</h1>
+          {#if !hide.recipes}<span class="sum">{fill(t("ready_count"), readyCount, recipes.length)}</span>{/if}
+        </div>
+        {#if searchable}
+          <label class="search">
+            <Icon name="search" size={15} />
+            <input type="text" placeholder={t("search")} bind:value={query} bind:this={input} spellcheck="false" />
+            {#if query}
+              <button type="button" class="clear" transition:fadeBlur onclick={() => (query = "")} aria-label={t("close")}><Icon name="x" size={12} /></button>
+            {/if}
+          </label>
+        {/if}
+        <button type="button" class="close" onclick={() => close()} aria-label={t("close")}><kbd>ESC</kbd><Icon name="x" size={14} /></button>
+      </header>
+
+      <div class="body">
+        {#if !hide.recipes}
+          <section class="pane list">
+            <div class="filters">
+              <div class="slide" use:sideways>{#if categories.length > 0}<Segmented items={tabs} value={tab} onchange={openTab} />{/if}</div>
+              <button type="button" class="toggle" class:on={onlyReady} aria-pressed={onlyReady} onclick={() => (onlyReady = !onlyReady)}>
+                <Icon name="check" size={13} />{t("only_ready")}
+              </button>
+            </div>
+            <div class="scroll" use:more>
+              <div class="grid" bind:this={grid}>
+                {#each visible as r (r.index)}
+                  <div class="cell" animate:shuffle out:tileOut>
+                    <div class="enter" in:tileIn>
+                      <RecipeCard recipe={r} status={states.get(r.index)} selected={r.index === pick.recipe} onpick={(index) => index !== pick.recipe && select(index)} />
+                    </div>
+                  </div>
+                {/each}
+              </div>
+              {#if visible.length === 0}
+                <div class="empty" transition:fadeBlur>
+                  <span class="ic"><Icon name={query ? "search" : "box"} size={22} /></span>
+                  <b>{t(onlyReady && !query ? "no_ready" : "no_match")}</b>
+                </div>
+              {/if}
+            </div>
+          </section>
+        {:else if categories.length > 0}
+          <div class="slide only" use:sideways><Segmented items={tabs} value={tab} onchange={openTab} /></div>
+        {/if}
+
+        <section class="pane side">
+          {#if recipe}
+            <Detail {recipe} {pick} onmethod={(index) => select(recipe.index, index)} />
+            <Actions {recipe} {pick} oncraft={craft} onstop={stop} />
+          {/if}
+        </section>
+      </div>
+    </div>
+  </div>
+{/if}
+
+{#if !inGame}
+  <div class="devbar">
+    {#each Object.keys(mockTables) as name (name)}
+      <button type="button" onclick={() => mock(name)}>{name}</button>
+    {/each}
+    <button type="button" onclick={() => receive({ action: "aside", on: !ui.aside })}>aside</button>
+    <button type="button" onclick={() => receive({ action: "text", text: "You need 2 more Iron", kind: "error" })}>text</button>
+  </div>
+{/if}

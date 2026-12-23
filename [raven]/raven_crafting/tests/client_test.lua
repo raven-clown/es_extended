@@ -13,9 +13,16 @@ end
 
 local world
 
+function GetConvar(_, default) return default end
 function GetCurrentResourceName() return "raven_crafting" end
 function GetInvokingResource() return world.caller end
-function AddEventHandler(name, fn) world.handlers[name] = fn end
+function AddEventHandler(name, fn)
+    local before = world.handlers[name]
+    world.handlers[name] = before and function(...)
+        before(...)
+        fn(...)
+    end or fn
+end
 function RegisterNetEvent(name, fn) world.handlers[name] = fn or world.handlers[name] end
 function TriggerServerEvent(name, ...) world.sent[#world.sent + 1] = { name, ... } end
 function RegisterCommand(name, fn) world.commands[name] = fn end
@@ -26,7 +33,16 @@ end
 function GetResourceState(name) return name == "raven_notify" and "started" or "missing" end
 function CreateThread(fn) world.threads[#world.threads + 1] = coroutine.create(fn) end
 function Wait() coroutine.yield() end
-function GetGameTimer() return 0 end
+function GetGameTimer() return world.clock or 0 end
+function SendNUIMessage(message) world.page[#world.page + 1] = message end
+function SetNuiFocus(on) world.focus = on end
+function RegisterNUICallback(name, fn)
+    world.nui[name] = function(data)
+        local answer
+        fn(data, function(value) answer = value end)
+        return answer
+    end
+end
 function PlayerPedId() return 1 end
 function GetPlayerFromServerId(id) return id == 7 and 3 or -1 end
 function GetPlayerPed(player) return player + 100 end
@@ -50,7 +66,7 @@ function GetPedBoneIndex() return 0 end
 function StartParticleFxNonLoopedOnPedBone(name, ped) world.particles[#world.particles + 1] = { name, ped } end
 
 local ESX = {
-    GetPlayerData = function() return { job = world.job } end,
+    GetPlayerData = function() return { job = world.job, inventory = world.items, accounts = { { name = "money", money = 40 } }, loadout = {} } end,
     IsPlayerLoaded = function() return true end,
 }
 
@@ -67,9 +83,9 @@ exports = setmetatable({
 
 local BENCH = vector3(10.0, 10.0, 30.0)
 
-local function load(extra)
+local function load(extra, window)
     world = {
-        handlers = {}, sent = {}, notes = {}, threads = {}, commands = {}, api = {}, particles = {}, sounds = {}, pos = vector3(0.0, 0.0, 0.0),
+        page = {}, nui = {}, items = {}, handlers = {}, sent = {}, notes = {}, threads = {}, commands = {}, api = {}, particles = {}, sounds = {}, pos = vector3(0.0, 0.0, 0.0),
         job = { name = "unemployed", grade = 0 },
     }
     Config, CraftBook, CraftRules, RavenPoints, RavenPointsRules, RavenPointsAdapter = nil, nil, nil, nil, nil, nil
@@ -88,6 +104,12 @@ local function load(extra)
                 AddTable(def)
             else
                 load_module(path:sub(1, 1) == "@" and path:sub(2) or "raven_crafting/" .. path)
+                if path == "config/config.general.lua" and Config.Window then
+                    Config.Window.enable = window ~= nil
+                    for key, value in pairs(window or {}) do
+                        Config.Window[key] = value
+                    end
+                end
             end
         end
     end
@@ -260,4 +282,143 @@ test("stopping_the_resource_lets_the_player_go", function()
     net("started", 1, 1, 1, 1)
     world.handlers.onResourceStop("raven_crafting")
     eq({ world.frozen, world.scenario }, { false })
+end)
+
+local function shown(action)
+    local out = {}
+    for _, message in ipairs(world.page) do
+        if message.action == action then
+            out[#out + 1] = message
+        end
+    end
+    return out[#out], #out
+end
+
+local function openBench(extra, window)
+    load(extra, window or {})
+    stand(BENCH)
+    world.commands.raven_crafting()
+    net("opened", 1, 1, {}, {})
+end
+
+test("the_window_gets_labels_and_what_the_player_carries", function()
+    load({ vaults = { { source = "raven_vault", vault = "home", label = "Home" } } }, {})
+    world.items = { { name = "iron", count = 7 }, { name = "bread", count = 3 }, { name = "sword", count = 0 } }
+    stand(BENCH)
+    net("opened", 1, 1, { { 1, 2 } }, { { 1, false, { [1] = 9 } } }, { { 2, 1, 1 }, { 1, 0, 2 } })
+    local open = shown("open")
+    eq({ world.focus, #world.notes, open.held }, { true, 0, { ["item:iron"] = 7, ["account:money"] = 40 } })
+    eq({ open.names["item:axe"], open.table.recipes[1].label, #open.table.recipes[1].methods }, { "axe", "Sword", 2 })
+    eq(open.state.denied, { { recipe = 2, method = 1, why = "no_access" }, { recipe = 1, method = 0, why = "unavailable" } })
+    eq({ open.state.vaults[1].label, open.state.vaults[1].place, open.state.counters[1] }, { "Home", 1, { counter = 1, points = 2 } })
+    local things = CraftBook.new(Config).tables[1].things
+    eq(open.state.vaults[1].held, { [things[1].kind .. ":" .. things[1].name] = 9 })
+end)
+
+test("a_window_never_opens_for_a_player_who_walked_on", function()
+    load(nil, {})
+    stand(BENCH)
+    stand(vector3(0.0, 0.0, 0.0))
+    net("opened", 1, 1, {}, {})
+    eq({ #world.page, world.focus }, { 0 })
+end)
+
+test("leaving_the_table_a_block_or_a_script_closes_the_window", function()
+    openBench()
+    eq(world.api.getOpen(), "bench")
+    stand(vector3(0.0, 0.0, 0.0))
+    eq({ world.focus, world.api.getOpen(), select(2, shown("close")) }, { false, nil, 1 })
+    openBench()
+    world.api.block(true)
+    eq(world.focus, false)
+    openBench()
+    eq({ world.api.close(), world.api.close(), world.focus }, { true, false, false })
+end)
+
+test("the_window_asks_with_numbers_and_shows_the_answer_itself", function()
+    openBench()
+    local answer = world.nui.craft({ recipe = 1, method = 1, count = 2, boost = { ["1"] = 0 }, protect = 0, vault = 0 })
+    eq(answer, { ok = true })
+    eq(world.sent[2], { "raven_crafting:start", 1, 1, 1, 1, 2, { [1] = 0 }, 0, 0 })
+    net("started", 1, 1, 1, 2)
+    net("round", 1)
+    eq({ shown("round").round, world.bar }, { 1 })
+    net("made", 1, 3, 1, 60)
+    eq({ shown("made").outcome, shown("made").points, shown("made").used, shown("made").left }, { "success", 3, 1, 60 })
+    net("round", 2)
+    net("made", 3)
+    net("ended", 1, 1)
+    eq({ #world.notes, shown("ended").made, world.focus }, { 0, 1, true })
+    eq(world.nui.craft({ recipe = "x" }), { ok = false })
+    eq({ shown("text").text, #world.notes }, { Config.Locale.no_recipe, 0 })
+end)
+
+test("closing_the_window_brings_the_bar_for_the_rest_of_the_time", function()
+    openBench()
+    net("started", 1, 1, 1, 1, 5000)
+    net("round", 1)
+    world.clock = 2000
+    local from = #world.threads + 1
+    world.nui.close({})
+    step(from)
+    eq({ world.bar.duration, world.focus }, { 3000, false })
+    world.commands.raven_crafting()
+    net("opened", 1, 1, {}, {})
+    eq({ world.cancelled, shown("open").craft.passed, world.focus }, { 1, 2000, true })
+end)
+
+test("a_game_hides_the_window_until_the_craft_is_over", function()
+    openBench({ game = "ring" })
+    net("started", 1, 1, 1, 1)
+    eq({ world.focus, shown("aside").on }, { false, true })
+    eq(world.nui.craft({ recipe = 1, method = 1, count = 1 }), { ok = false })
+    net("round", 1)
+    net("made", 3)
+    eq(#world.notes, 1)
+    net("ended", 0, 1)
+    eq({ world.focus, shown("aside").on }, { true, false })
+end)
+
+test("the_window_can_close_on_its_own", function()
+    openBench(nil, { stay = false })
+    net("started", 1, 1, 1, 1)
+    net("round", 1)
+    eq({ world.focus, world.bar.duration }, { false, 3000 })
+    openBench(nil, { closeWhenDone = true })
+    net("started", 1, 1, 1, 1)
+    net("round", 1)
+    net("made", 1)
+    net("ended", 1, 0)
+    eq(world.focus, false)
+end)
+
+test("the_window_follows_the_bag_and_only_sends_changes", function()
+    load(nil, {})
+    world.items = { { name = "iron", count = 7 } }
+    stand(BENCH)
+    local first = #world.threads + 1
+    net("opened", 1, 1, {}, {})
+    step(first)
+    eq(select(2, shown("held")), 0)
+    world.items[1].count = 5
+    step(first)
+    eq({ shown("held").held["item:iron"], select(2, shown("held")) }, { 5, 1 })
+    world.nui.close({})
+    step(first)
+    eq(coroutine.status(world.threads[first]), "dead")
+end)
+
+test("the_recipe_looked_at_last_comes_back", function()
+    openBench()
+    eq(shown("open").pick, nil)
+    world.nui.pick({ recipe = 2 })
+    world.nui.close({})
+    net("opened", 1, 1, {}, {})
+    eq(shown("open").pick, 2)
+end)
+
+test("a_stop_of_the_resource_gives_the_mouse_back", function()
+    openBench()
+    world.handlers.onResourceStop("raven_crafting")
+    eq(world.focus, false)
 end)

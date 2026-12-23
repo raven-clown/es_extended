@@ -2,6 +2,18 @@
 
 All notable changes to raven_crafting. Versions follow [semantic versioning](https://semver.org).
 
+## [1.0.0] - 2026-12-23
+
+### Added
+- The window: recipes with pictures and categories, search, a filter for what is ready, methods, chance, boosters, protection, guarantee, limits, and where the ingredients come from
+- Progress and results in the window, one after the other for several crafts
+- `Config.Window`, `Config.Look`, `Config.ImagePath` and `Config.AccountIcons`
+- A look for every table with `theme` and `html/custom.css`
+- Client exports `open`, `close` and `getOpen`, and the hook `Closed`
+
+### Changed
+- The key and `/craft` open the window. `Config.Window.enable = false` keeps the list and the messages of 0.9.0
+
 ## [0.9.0] - 2026-12-23
 
 The crafting system. The window comes with 1.0.0.

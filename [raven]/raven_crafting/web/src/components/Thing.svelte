@@ -1,0 +1,9 @@
+<script>
+  import Picture from "./Picture.svelte";
+  import { ui } from "../lib/state.svelte.js";
+  import { labelOf, picturesOf } from "../lib/rules.js";
+
+  let { thing, srcs = null } = $props();
+</script>
+
+<Picture srcs={srcs ?? picturesOf(thing, ui.images)} label={labelOf(thing, ui.names)} glyph={thing.kind === "account" ? (ui.icons[thing.name] ?? "cash") : null} />

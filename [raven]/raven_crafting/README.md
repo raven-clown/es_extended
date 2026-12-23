@@ -2,10 +2,9 @@
 
 Crafting tables for raven_core. Several ways to make the same thing, a chance to fail, boosters, protection, a guarantee after enough failures, and ingredients that come from vaults.
 
-There is no window yet. Players craft with a command or your own script calls the exports, everything else is in place.
-
 ## Features
 
+- A window with search, categories, pictures, the chance, what is missing and how many the player can make. It has its own look for every table if you want one
 - As many tables as you like, each in a file of its own, at as many places as you like, with marker, blip, prop, ped and text in the world
 - Items, weapons and money both as ingredients and as results, extras with a chance of their own
 - Several methods for one recipe: cheap and risky, or expensive and sure
@@ -98,6 +97,16 @@ Every field can also stand in one of its `methods`. A method uses what the recip
 
 The fields of a table and all the rest are explained at the top of `config/tables/workbench.lua`. A recipe with a mistake is left out, and the console says which one and why.
 
+### The window of a table
+
+| Field | Meaning |
+| --- | --- |
+| `categories` | Tabs above the recipes |
+| `hide = { recipes = true }` | Shows one recipe without the list, for a small table |
+| `hide = { categories = true }`, `hide = { all = true }` | No tabs, or no tab for everything |
+| `hide = { locked = true }` | Leaves out recipes the player has no access to |
+| `theme = "forge"` | Puts the class `theme-forge` on the window. Write its colours in `html/custom.css`, an example is in the file |
+
 ### Vaults
 
 The player picks a vault. What they carry is used first, the vault gives the rest. Tools, boosters, protection and weapons have to be on the player, and what is made always goes to the player. raven_vault treats it like taking things out by hand: its rules, hooks and logs count.
@@ -108,7 +117,7 @@ The player picks a vault. What they carry is used first, the vault gives the res
 
 | File | What is in it |
 | --- | --- |
-| `config.general.lua` | Key, command, time, distance, rate limit, saving, players close by, logs, look of the messages |
+| `config.general.lua` | Window, colours, pictures, key, command, time, distance, rate limit, saving, players close by, logs, look of the messages |
 | `config.effects.lua` | Animations, particles and sounds by name |
 | `config.locale.lua` | Every text |
 | `config.events.lua` | Names of the framework events |
@@ -129,11 +138,25 @@ Config.Hooks.Crafted = function(playerId, craft, outcome, given, taken)
 end
 ```
 
+## Window
+
+`Config.Window` sets how the window behaves: whether it stays open during a craft, closes when something was made, opens on the recipe the player looked at last, and from how many recipes on it has a search. While a recipe starts with a game the window hides and comes back after it. When a player closes it during a craft, the bar of raven_notify shows the rest.
+
+`enable = false` turns it off. The command and the exports still work, so you can build a window of your own.
+
+Pictures come from `raven_inventory`. Another folder is one line in the server.cfg, for every raven resource:
+
+```
+setr raven_item_images "nui://my_inventory/html/images"
+```
+
+The page is built from `web` with `npm install` and `npm run build`. You only need that when you change it.
+
 ## Command
 
 | Command | What it does |
 | --- | --- |
-| `/craft` | Lists what the table you stand at makes and the vaults you can use there |
+| `/craft` | Opens the table you stand at. Without the window it lists what the table makes and the vaults you can use there |
 | `/craft bread 5` | Crafts five of it |
 | `/craft bread 5 1` | Takes what you do not carry from the first vault of the list |
 | `/craft` while you craft | Stops it |
@@ -149,6 +172,9 @@ end
 | `craft(recipe, options)` | Crafts at the table the player stands at. Options: `method` (name or number), `count`, `boost = { [1] = 2 }`, `protect = 1`, `vault = 1`. `true` when the request was sent |
 | `stop()` | Stops the craft. What is made stays |
 | `getCraft()` | `{ table, recipe, method, count, round }` while the player crafts, `nil` otherwise |
+| `open()` | Opens the table the player stands at. `true` when the request was sent |
+| `close()` | Closes the window. A craft goes on. `true` when it was open |
+| `getOpen()` | Name of the table that is open, `nil` otherwise |
 | `block(state)` | `true` takes the key away, for example in handcuffs. It comes back when every script that took it gave it back or stopped |
 
 ### Server
