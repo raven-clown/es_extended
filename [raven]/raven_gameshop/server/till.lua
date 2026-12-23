@@ -7,6 +7,8 @@ local Till, Topup, Purse, Prizes, Counters, Rules = GameshopTill, GameshopTopup,
 local OPEN <const>, CHECKING <const>, PAID <const>, REVIEW <const>, REFUSED <const>, OVER <const> = 1, 2, 3, 4, 5, 6
 local NAMES <const> = { "open", "checking", "paid", "review", "refused", "cancelled" }
 local HOUR_MS <const> = 3600000
+--@ Well before the counters of a player are let go
+local ASK_MS <const> = 30000
 local NOTE_MOST <const> = 250
 local PROOF_MOST <const> = 500
 local SEEN <const> = "the slip service saw it before, this shop did not"
@@ -59,7 +61,7 @@ local function clean(order)
     if not order then
         return nil
     end
-    for _, name in ipairs({ "id", "amount", "received", "points", "bonus", "first", "status", "given", "created", "paid" }) do
+    for _, name in ipairs({ "id", "amount", "received", "points", "bonus", "first", "status", "given", "byhand", "created", "paid" }) do
         order[name] = order[name] ~= nil and math.floor(tonumber(order[name]) or 0) or nil
     end
     return order
@@ -465,7 +467,7 @@ local function pay(order, from, slip, by)
     local out = worth(order, slip.received)
     if not out or over or slip.received ~= order.amount and topup.mismatch == "review" and not by then
         local note = over and "the package was sold as often as it can be meanwhile" or "another amount"
-        if move(order, from, { status = REVIEW, ref = slip.ref, received = slip.received, sender = slip.sender, note = note }) < 1 then
+        if move(order, from, { status = REVIEW, ref = slip.ref, received = slip.received, sender = slip.sender, note = note, byhand = slip.byhand }) < 1 then
             return clash(slip.ref, order.id) and "slip_used" or "try_later"
         end
         redeemed[order.id] = nil
@@ -686,7 +688,7 @@ function Till.decide(id, yes, by, satang, ref)
             if not satang and order.ref and order.ref:find("^gift:") then
                 return "say how much the gift link brought"
             end
-            return pay(order, from, { received = satang or order.amount, ref = ref or order.ref or "staff:" .. id, byhand = (ref or not order.ref) and 1 or 0, sender = order.sender, note = "accepted by " .. by }, by)
+            return pay(order, from, { received = satang or order.amount, ref = ref or order.ref or "staff:" .. id, byhand = (ref or not order.ref or order.byhand == 1) and 1 or 0, sender = order.sender, note = "accepted by " .. by }, by)
         end
         if move(order, from, { status = REFUSED, note = "refused by " .. by }) < 1 then
             return "try_later"
@@ -759,7 +761,8 @@ function Till.waiting(rows)
     return out
 end
 
-local function owed()
+--@ Asks again whether the database handed something over
+local function settle()
     local ids = {}
     for id in pairs(unsure) do
         ids[#ids + 1] = id
@@ -773,6 +776,9 @@ local function owed()
             end
         end
     end
+end
+
+local function owed()
     for _, row in ipairs(call(Config.DatabaseOwedOrders) or {}) do
         --@ The ones before it took a while
         local order = clean(call(Config.DatabaseOrder, row.id))
@@ -819,6 +825,15 @@ function Till.start(book)
             return Console.error("topup", "the table could not be made, nobody can top up: %s", tostring(err))
         end
         ready = true
+    end)
+    CreateThread(function()
+        while true do
+            Wait(ASK_MS)
+            local fine, err = pcall(settle)
+            if not fine then
+                Console.error("topup", "a hand over could not be finished: %s", tostring(err))
+            end
+        end
     end)
     CreateThread(function()
         --@ The points need the counters, and things need the list of the items
