@@ -1,0 +1,7 @@
+/* Your own look. A build of the page writes this file again, so keep your changes in web/public/custom.css when you build.
+
+:root {
+  --accent-rgb: 255, 179, 64;
+  --atm-screen: linear-gradient(160deg, #10465f, #08202e);
+}
+*/
