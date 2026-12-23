@@ -1,0 +1,10 @@
+/* Your own look. A build of the page writes this file again, so keep your changes in web/public/custom.css when you build.
+
+   theme = "crown" in a set puts the class theme-crown on its window:
+
+.theme-crown {
+  --accent-rgb: 255, 179, 64;
+  --accent: rgb(255, 179, 64);
+  --glass-panel: rgba(20, 15, 6, 0.78);
+}
+*/

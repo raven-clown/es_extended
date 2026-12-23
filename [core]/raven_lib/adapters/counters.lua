@@ -1,8 +1,8 @@
-CraftCounters = {}
+RavenCounters = {}
 
 --@ Counted failures and limits of every player. Loaded the first time they are needed and written together every now and then
 
-local Counters = CraftCounters
+local Counters = RavenCounters
 local BATCH <const> = 200
 local IDLE_MS <const> = 600000
 --@ The size of the columns in the table
@@ -13,6 +13,8 @@ local POINTS_MOST <const> = 4294967295
 local ready = false
 local cache = {}
 local loading = {}
+--@ Two saves at once could write an older number last
+local writing, again = false, false
 
 --@ Waits for the database the first time. nil when it can not be read, so nobody starts over because of it
 function Counters.of(identifier)
@@ -119,6 +121,10 @@ end
 
 ---@param last boolean|nil The resource stops: every query is sent at once, there is no time left to wait for one
 function Counters.flush(last)
+    if writing and not last then
+        again = true
+        return
+    end
     local now = GetGameTimer()
     local rows, batches = {}, {}
     for identifier, entry in pairs(cache) do
@@ -141,14 +147,22 @@ function Counters.flush(last)
     if #rows > 0 then
         batches[#batches + 1] = rows
     end
-    for i = 1, #batches do
-        if last then
+    if last then
+        for i = 1, #batches do
             Citizen.CreateThreadNow(function()
                 write(batches[i])
             end)
-        else
-            write(batches[i])
         end
+        return
+    end
+    writing = true
+    for i = 1, #batches do
+        write(batches[i])
+    end
+    writing = false
+    if again then
+        again = false
+        Counters.flush()
     end
 end
 
@@ -156,7 +170,7 @@ function Counters.start()
     Config.DatabaseReady(function()
         local ok, err = pcall(Config.DatabaseCreate)
         if not ok then
-            return Console.error("counters", "the table could not be made, recipes with a guarantee or limit do not work: %s", tostring(err))
+            return Console.error("counters", "the table could not be made, guarantees and limits do not work: %s", tostring(err))
         end
         pcall(Config.DatabaseClean)
         ready = true

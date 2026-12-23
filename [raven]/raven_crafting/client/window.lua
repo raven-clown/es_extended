@@ -4,7 +4,6 @@ CraftWindow = {}
 
 local Window, Rules = CraftWindow, CraftRules
 local L = Config.Locale
-local settings = type(Config.Window) == "table" and Config.Window or { enable = Config.Window ~= false }
 
 --@ { entry, aside, held, customs } while a table is open. aside = true hides it for the game of a recipe
 local open = nil
@@ -15,7 +14,7 @@ local last = {}
 Window.craft = function() end
 Window.stop = function() end
 Window.closed = function() end
-Window.idled = function() end
+Window.expired = function(why) end
 
 local function send(action, data)
     data = data or {}
@@ -43,8 +42,8 @@ local function holdPause()
     end)
 end
 
-function Window.enabled()
-    return settings.enable ~= false
+function Window.enabled(entry)
+    return entry.window.enable ~= false
 end
 
 --@ The table that is open, also while a game hides it
@@ -59,12 +58,12 @@ end
 
 --@ Texts that are shown in the window do not come as a message too, unless the config wants both
 function Window.speaks()
-    return Window.shown() and settings.messages ~= true
+    return Window.shown() and open.entry.window.messages ~= true
 end
 
 --@ The window closes by itself after this, so the result has to come another way
-function Window.leaves(made)
-    return settings.closeWhenDone == true and made > 0
+function Window.leaves(entry, made)
+    return entry.window.closeWhenDone == true and made > 0
 end
 
 --@ The words of a verb, see verbs in config.locale.lua
@@ -112,7 +111,7 @@ local function readMethod(method, names)
         protect = plain(method.protect, names),
         onFail = plain(method.onFail, names),
         vaults = method.vaults,
-        guarantee = method.guarantee and { counter = method.guarantee.counter, after = method.guarantee.after } or nil,
+        guarantee = method.guarantee and not method.guarantee.hide and { counter = method.guarantee.counter, after = method.guarantee.after } or nil,
         limits = {},
         button = Window.words(method).button,
     }
@@ -140,14 +139,12 @@ local function readTable(entry)
             index = i, name = recipe.name, label = recipe.label, description = recipe.description, image = recipe.image, methods = methods,
         }
     end
-    local idle = entry.idle
-    if idle == nil then
-        idle = settings.idle
-    end
+    local window = entry.window
     return {
-        idle = idle or nil, name = entry.name, label = entry.label, theme = entry.theme, icon = entry.icon, hide = entry.hide, recipes = recipes, categories = entry.categories,
-        layout = entry.layout or settings.layout or "auto", position = entry.position or settings.position or "right",
-        side = settings.side, stage = settings.stage,
+        --@ Time that only counts while others wait is up to the server
+        idle = entry.idle or nil, time = entry.time and not entry.time.waiting and entry.time.seconds or nil, name = entry.name, label = entry.label, theme = entry.theme, icon = entry.icon, hide = entry.hide, recipes = recipes, categories = entry.categories,
+        layout = entry.layout or window.layout or "auto", position = entry.position or window.position or "right",
+        side = window.side, stage = window.stage,
     }, names
 end
 
@@ -231,6 +228,21 @@ local function readState(entry, state, sources)
     return { counters = counters, vaults = vaults, denied = denied, hours = hours }
 end
 
+--@ The size and colours of a table on top of the ones of Config.Look
+local function lookOf(entry)
+    local own, base = entry.look, Config.Look or {}
+    if type(own) ~= "table" then
+        return base
+    end
+    local colors = {}
+    for _, list in ipairs({ base.colors or {}, own.colors or {} }) do
+        for name, value in pairs(list) do
+            colors[name] = value
+        end
+    end
+    return { scale = own.scale or base.scale, colors = colors }
+end
+
 ---@param craft table|nil What runs right now, see Window.started
 function Window.open(entry, state, sources, craft)
     local mine = { entry = entry, sources = sources, customs = readCustoms(entry, state.customs) }
@@ -245,13 +257,13 @@ function Window.open(entry, state, sources, craft)
         held = mine.held,
         state = readState(entry, state, sources),
         craft = craft,
-        pick = settings.remember ~= false and last[entry.name] or nil,
+        pick = entry.window.remember ~= false and last[entry.name] or nil,
         locale = L.ui,
-        look = Config.Look,
+        look = lookOf(entry),
         images = Config.ImagePath,
         icons = Config.AccountIcons,
         customs = Config.Customs,
-        search = settings.search,
+        search = entry.window.search,
     })
     focus(true)
     watch(mine)
@@ -295,7 +307,7 @@ function Window.started(entry, craft, hasGame)
         return hasGame and Window.close()
     end
     send("started", { craft = craft })
-    if settings.stay == false then
+    if entry.window.stay == false then
         Window.close()
     elseif hasGame then
         aside(true)
@@ -332,7 +344,7 @@ function Window.ended(entry, made, failed)
         return
     end
     send("ended", { made = made, failed = failed })
-    if Window.leaves(made) then
+    if Window.leaves(entry, made) then
         Window.close()
     else
         aside(false)
@@ -352,11 +364,11 @@ function Window.tell(text, kind)
     end
 end
 
---@ idle = true when nobody touched it for too long
+--@ why = "idle" when nobody touched it for too long, "time" when the time of the table is over
 RegisterNUICallback("close", function(data, cb)
     cb({ ok = true })
-    if Window.close() and type(data) == "table" and data.idle == true then
-        Window.idled()
+    if Window.close() and type(data) == "table" and (data.why == "idle" or data.why == "time") then
+        Window.expired(data.why)
     end
 end)
 

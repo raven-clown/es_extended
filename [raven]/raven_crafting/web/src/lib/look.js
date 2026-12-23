@@ -21,6 +21,7 @@ function rgbOf(color) {
 export function applyLook(look) {
   if (!look || typeof look !== "object") return;
   const root = document.documentElement.style;
+  for (const name of ["--ui-scale", "--accent-rgb", "--red-rgb", ...Object.values(VARS)]) root.removeProperty(name);
   const scale = Number(look.scale);
   if (scale > 0) root.setProperty("--ui-scale", String(Math.min(2, Math.max(0.5, scale))));
   for (const [name, value] of Object.entries(look.colors || {})) {

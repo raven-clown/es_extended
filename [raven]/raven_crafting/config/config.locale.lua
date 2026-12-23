@@ -41,6 +41,7 @@ Config.Locale = {
     in_line = "This is in use, you are number %d in line. Stay close",
     your_turn = "%s is free, it is your turn",
     idle_closed = "Nothing happened for a while, so the table was closed",
+    time_closed = "Your time here is over, so the table was closed",
     others_wait = "Others wait for this, so the table was closed",
     moved = "This is somewhere else now",
     moved_on = "%s is somewhere else now",

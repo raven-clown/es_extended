@@ -13,7 +13,7 @@ A config from before works. In one you already changed, copy `Config.FrameworkDe
 - `Config.FrameworkDead`: the server checks that a player is alive before a vault opens
 
 ### Changed
-- Needs raven_lib 1.9.0
+- Needs raven_lib 1.10.0
 
 ## [2.11.0] - 2026-12-23
 

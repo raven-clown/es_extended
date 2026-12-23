@@ -1,4 +1,4 @@
-local Rules, Counters, Answers, Vaults, Nearby, Spots, Places = CraftRules, CraftCounters, CraftAnswers, CraftVaults, RavenNearby, RavenSpots, CraftPlaces
+local Rules, Counters, Answers, Vaults, Nearby, Spots, Places = CraftRules, RavenCounters, CraftAnswers, CraftVaults, RavenNearby, RavenSpots, RavenPlaces
 local book = CraftBook.new(Config)
 
 local SLACK <const> = tonumber(Config.DistanceSlack) or 1.5
@@ -94,12 +94,8 @@ local function none()
     return 0
 end
 
---@ Who a limit counts for. The names of the others can not be the identifier of a player
 local function ownerOf(limit, player)
-    if limit.per == "server" then
-        return "#server"
-    end
-    return limit.per == "job" and "#job:" .. tostring(player.job) or player.identifier
+    return RavenLimits.owner(limit, player.identifier, player.job)
 end
 
 --@ What is counted for a limit. owned = true forgets what the player does not have any more
@@ -655,7 +651,7 @@ end
 --@ What players close by see of a craft. moment is "start", an outcome or "stop"
 local function show(mine, moment)
     local effects = mine.method.effects
-    if not mine.point then
+    if not mine.point or not mine.entry.nearby then
         return
     end
     local works = Rules.seen(effects.work)
@@ -962,8 +958,6 @@ local function stateOf(playerId, player, entry)
 end
 
 local opening = {}
---@ Without the window nobody holds a table, only a craft does
-local WINDOW <const> = Config.Window ~= false and not (type(Config.Window) == "table" and Config.Window.enable == false)
 
 Places.busy = function(playerId, entry, point)
     local mine = running[playerId]
@@ -990,8 +984,8 @@ Places.gone = function(playerId, _, why)
     notify(playerId, why)
 end
 
-Places.late = function(playerId, spot)
-    TriggerClientEvent("raven_crafting:late", playerId, spot.entry.index)
+Places.late = function(playerId, spot, over)
+    TriggerClientEvent("raven_crafting:late", playerId, spot.entry.index, over or nil)
 end
 
 RegisterNetEvent("raven_crafting:open", function(tableIndex, pointIndex)
@@ -1018,7 +1012,8 @@ RegisterNetEvent("raven_crafting:open", function(tableIndex, pointIndex)
         if not allowed then
             return notify(playerId, refusal or "no_access")
         end
-        if WINDOW then
+        --@ Without the window nobody holds a table, only a craft does
+        if entry.window.enable ~= false then
             local free, place = Places.enter(playerId, entry, point, true)
             if not free then
                 return Config.FrameworkNotify(playerId, place and "in_line" or "in_use", "info", place)

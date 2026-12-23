@@ -3,9 +3,9 @@ CraftBook = {}
 --@ Reads the tables of config/tables. The server and the client read the same files and get the same numbers for
 --@ tables, recipes, methods, vaults and counters, so only numbers travel between them
 
-local Things = RavenThings
+local Things, Limits = RavenThings, RavenLimits
 local isList, before, listOf, whole, percent = Things.isList, Things.before, Things.listOf, Things.whole, Things.percent
-local secondsOf, clockOf, readOpen, readGame = Things.secondsOf, Things.clockOf, Things.readOpen, Things.readGame
+local readOpen, readGame = Things.readOpen, Things.readGame
 local named, checkEffect, readRoam = Things.named, Things.checkEffect, Things.readRoam
 
 local METHOD <const> = {
@@ -19,16 +19,12 @@ local LAYOUTS <const> = { auto = true, side = true, stage = true, grid = true }
 local POSITIONS <const> = {
     right = true, left = true, center = true, ["top-right"] = true, ["bottom-right"] = true, ["top-left"] = true, ["bottom-left"] = true,
 }
-local PERIODS <const> = { hour = true, day = true, week = true, month = true }
-local OWNERS <const> = { player = true, job = true, server = true }
+local WINDOW <const> = { "enable", "stay", "closeWhenDone", "messages", "remember", "search", "layout", "side", "stage", "position", "idle", "time" }
 local MOMENTS_SENT <const> = { success = true, failed = true, always = true }
 local MOMENTS <const> = { "start", "work", "success", "guaranteed", "failed", "protected", "stop" }
 --@ What shows when a recipe has nothing for this moment
 local FALLBACK <const> = { guaranteed = "success", protected = "failed" }
 local DURATION_LEAST <const> = 300
-local IDLE_LEAST <const> = 5
---@ Seconds a table for a few people at once waits for something to happen when the config does not say
-local IDLE_USUAL <const> = 60
 
 --@ The first of the values that is written down. false is written down: it turns off what the table or recipe set
 local function first(field, ...)
@@ -134,12 +130,6 @@ local function readHelp(raw, say, what, each)
     return out
 end
 
---@ The size of the column in the database
-local NAME_MOST <const> = 100
-
-local function counted(name, say)
-    return #name <= NAME_MOST or say("%s is too long to be saved, %d characters is the most", name, NAME_MOST)
-end
 
 local function readGuarantee(raw, say)
     if not raw then
@@ -149,42 +139,19 @@ local function readGuarantee(raw, say)
     if not after or type(raw.name) ~= "string" or raw.name == "" then
         return say("guarantee has to look like { name = \"rifles\", after = 10 }")
     end
-    counted(raw.name, say)
-    return { name = raw.name, after = after, reset = raw.reset == true }
+    Limits.named(raw.name, say)
+    return { name = raw.name, after = after, reset = raw.reset == true, hide = raw.hide == true }
 end
 
 local function readLimit(raw, say, own)
-    local count = type(raw) == "table" and whole(raw.count == nil and 1 or raw.count, 1)
-    local seconds = count and secondsOf(raw)
-    if not count or seconds < 1 and not raw.every and raw.ever ~= true then
-        return say("limit has to look like { count = 5, hours = 24 }")
-    end
-    local out = { name = "limit:" .. (raw.name or own), count = count, per = raw.per or "player", tries = raw.tries == true }
-    counted(out.name, say)
-    if not OWNERS[out.per] then
-        return say("limit: per has to be \"player\", \"job\" or \"server\"")
-    end
-    if raw.ever == true then
-        out.ever = true
-    elseif raw.every then
-        if not PERIODS[raw.every] then
-            return say("limit: every has to be \"hour\", \"day\", \"week\" or \"month\"")
-        end
-        out.every, out.at = raw.every, clockOf(raw.at or "0:00")
-        if not out.at or out.at == 1440 then
-            return say("limit: at has to look like \"06:00\"")
-        end
-        out.on = raw.every == "week" and Things.DAYS[raw.on or "mon"] or raw.every == "month" and whole(raw.on or 1, 1, 28) or nil
-        if not out.on and (raw.every == "week" or raw.every == "month") then
-            return say("limit: on has to be a day like \"mon\" for a week, 1 to 28 for a month")
-        end
-    else
-        out.seconds = seconds
+    local out = Limits.read(raw, say, own)
+    if not out then
+        return nil
     end
     if (raw.whileJob or raw.owned) and out.per ~= "player" then
         return say("limit: whileJob and owned only work for a limit of each player")
     end
-    out.whileJob, out.takeBack, out.owned = raw.whileJob, raw.takeBack == true, raw.owned == true
+    out.tries, out.whileJob, out.takeBack, out.owned = raw.tries == true, raw.whileJob, raw.takeBack == true, raw.owned == true
     return out
 end
 
@@ -334,7 +301,7 @@ function CraftBook.new(config)
         end
         table.sort(jobs)
         local name = ("back:%s:%s:%s"):format(def.name, thing.kind, thing.name)
-        counted(name, say)
+        Limits.named(name, say)
         local out, same = backOf[name], table.concat(jobs, "|")
         if not out then
             out = { name = name, kind = thing.kind, thing = thing.name, jobs = limit.whileJob, same = same, limits = {} }
@@ -632,17 +599,13 @@ function CraftBook.new(config)
             return def[field]
         end
         local points = readPoints(def, say)
-        local people = def.people and (whole(def.people, 1) or say("people has to be a whole number from 1")) or nil
-        local idle = def.idle
-        if idle then
-            idle = whole(idle, IDLE_LEAST) or say("idle has to be a whole number of seconds from %d", IDLE_LEAST)
-        elseif idle == nil and people then
-            idle = IDLE_USUAL
-        end
+        local window = Things.over(config.Window == false and { enable = false } or config.Window, def.window, WINDOW, say, "window")
         local out = {
-            people = people,
-            --@ false never closes the window, nil is what Config.Window says
-            idle = idle,
+            window = window,
+            progress = def.progress,
+            nearby = def.nearby ~= false,
+            text = def.text,
+            look = def.look,
             name = def.name,
             label = def.label or def.name,
             theme = def.theme,
@@ -667,6 +630,7 @@ function CraftBook.new(config)
             categories = {},
             byName = {},
         }
+        Things.readPlace(out, def, say, config.Queue, window)
         for i, raw in ipairs(listOf(def.recipes)) do
             local recipe = type(raw) == "table" and readRecipe(raw, def, i, where) or nil
             if type(raw) ~= "table" then

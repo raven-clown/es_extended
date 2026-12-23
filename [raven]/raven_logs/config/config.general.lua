@@ -33,6 +33,7 @@ Config.Categories = {
     economy = { webhook = "raven_logs_economy", color = "lightgreen", keep = 90 },
     crafting = { webhook = "raven_logs_crafting", color = "yellow", discord = false, keep = 60 },
     stealjobs = { webhook = "raven_logs_stealjobs", color = "orange", discord = false, keep = 60 },
+    gameshop = { webhook = "raven_logs_gameshop", color = "pink", discord = false, keep = 60 },
     alljob = { webhook = "raven_logs_alljob", color = "lightgreen", discord = false, keep = 30 },
     chat = { webhook = "raven_logs_chat", color = "white", keep = 30 },
     --@ Characters coming in and leaving with what they hold, jobs, duty, groups and ranks (Config.Record)

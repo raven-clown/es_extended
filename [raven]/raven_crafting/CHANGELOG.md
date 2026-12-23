@@ -2,11 +2,21 @@
 
 All notable changes to raven_crafting. Versions follow [semantic versioning](https://semver.org).
 
-## [1.3.0] - 2026-12-23
+## [1.4.0] - 2026-12-23
 
 ### Added
 - Log `Suspicious` when a table is asked for from far away. `Config.Logs` turns it off
 - A craft that took from a vault is on the page of that vault in raven_logs 1.9.0. In a config you already changed, copy `Config.FrameworkLog` from the new `config.framework.server.lua`
+
+## [1.3.0] - 2026-12-23
+
+### Added
+- `time`: seconds until the window of a table closes even when the player is busy with it, or only while somebody waits
+- `queue`, `window`, `look`, `text`, `progress` and `nearby` for a single table
+- `hide = true` in a guarantee counts without telling the player
+
+### Changed
+- Limits and what is counted for a player come from raven_lib, shared with raven_gameshop. Needs raven_lib 1.9.0
 
 ## [1.2.0] - 2026-12-23
 

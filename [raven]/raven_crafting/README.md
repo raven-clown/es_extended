@@ -24,6 +24,7 @@ Crafting tables, exchanges and deliveries for raven_core. Several ways to make t
 ## Safe with many players
 
 - The server owns the time, the chance and the distance. A player only sends which recipe and how many
+- The weight and the item limits are checked before a craft starts, for everything that could come out of it, again on every round, and once more when it is given
 - Everything is taken and given in one go. When any part is refused, all of it goes back, also into the vault
 - One craft at a time for each player. It stops when they walk away, die, change jobs or may not touch their items
 - Counted failures and limits are written together in one query every 15 seconds, only what changed
@@ -33,7 +34,7 @@ Crafting tables, exchanges and deliveries for raven_core. Several ways to make t
 ## Requirements
 
 - raven_core 3.7.0 or newer
-- [raven_lib](../../[core]/raven_lib/README.md) 1.6.0 or newer
+- [raven_lib](../../[core]/raven_lib/README.md) 1.9.0 or newer
 - oxmysql
 - Optional: [raven_notify](../raven_notify/README.md) for the progress bar, prompts and sounds, raven_vault 2.11.0 or newer, raven_minigames 1.0.1 or newer, [raven_logs](../raven_logs/README.md) 1.7.0 or newer
 
@@ -141,7 +142,9 @@ A recipe can have a list of them, all have to allow it. One taser for each offic
 
 `idle = 45` closes the window after 45 seconds without a click, a key or a move of the mouse, and says so in the last ten. A table with `people` uses 60 when it says nothing, so nobody can keep others waiting. `idle = false` keeps the window open even while others wait. A craft that runs is never cut off and keeps the place until it is done.
 
-`Config.Queue` turns the line off, changes the 15 seconds, or opens the window for the next player at once.
+`time = 120` closes the window after two minutes even when the player is busy with it, `time = { seconds = 120, waiting = true }` only counts while somebody waits.
+
+`Config.Queue` turns the line off, changes the 15 seconds, or opens the window for the next player at once. A table can have its own with `queue = { turn = 30, open = true }`, or `queue = false` for no line. All of this is off for a table that does not ask for it.
 
 ### What a table does
 
@@ -190,6 +193,9 @@ An effect can move the prop of the table (`object`), let its ped do something (`
 | --- | --- |
 | `layout` | `"side"`, `"stage"` or `"grid"`. Left out it is a panel up to 3 recipes, the big picture up to 8 and the list for more. The numbers are in `Config.Window` |
 | `position` | Where the panel is: `right`, `left`, `center`, `top-right`, `bottom-right`, `top-left`, `bottom-left` |
+| `window` | Any option of `Config.Window` for this table, `{ stay = false, search = false }` |
+| `look` | Size and colours, `{ scale = 1.1, colors = { accent = "#ffb340" } }` |
+| `text`, `progress`, `nearby` | The text of the key, whether the bar of raven_notify shows, and `false` to keep the effects to the player |
 | `icon` | In the corner of the window: a name from the list below or the address of a picture |
 | `categories` | Tabs above the recipes |
 | `hide = { recipes = true }` | Shows one recipe without the list, for a small table |

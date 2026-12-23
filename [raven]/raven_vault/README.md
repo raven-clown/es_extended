@@ -22,7 +22,7 @@ Personal, family and job vaults for raven_core. They open inside [raven_inventor
 ## Requirements
 
 - This core (`raven_core` 3.7.0 or newer)
-- [raven_lib](../../[core]/raven_lib/README.md) 1.9.0 or newer (the storage and points libraries)
+- [raven_lib](../../[core]/raven_lib/README.md) 1.10.0 or newer (the storage and points libraries)
 - [raven_inventory](../raven_inventory/README.md) 1.15.0 or newer
 - oxmysql
 
