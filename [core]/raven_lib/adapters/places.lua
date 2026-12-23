@@ -1,20 +1,19 @@
-CraftPlaces = {}
+RavenPlaces = {}
 
---@ Tables with people = 2: who uses a point right now and who waits for it. Nothing here runs while nobody waits
+--@ Points only a few players can use at once: who uses one right now and who waits for it. Nothing here runs while nobody waits.
+--@ An entry needs index, people, idle, queue and time, Things.readPlace of shared/domain/things.lua makes them
 
-local Places = CraftPlaces
+local Places = RavenPlaces
 local CHECK <const> = 1000
---@ How long a place is kept for the player whose turn it is
-local TURN <const> = math.max(3, tonumber(Config.Queue and Config.Queue.turn) or 15) * 1000
 --@ The window closes by itself. This is for one that never says so
 local HOLD_LEAST <const> = 300000
 
---@ { entry, point, users = { [player] = { open, at, turn } }, line = { player, ... }, told = { [player] = place } } of every
+--@ { entry, point, users = { [player] = { open, at, since, turn } }, line = { player, ... }, told = { [player] = place } } of every
 --@ point in use
 local spots = {}
 local looking = false
 
---@ main.lua fills these in
+--@ The resource fills these in
 Places.busy = function(playerId, entry, point)
     return false
 end
@@ -28,7 +27,8 @@ Places.tell = function(playerId, spot, place)
 end
 Places.turn = function(playerId, spot)
 end
-Places.late = function(playerId, spot)
+---@param over boolean The time of the entry is over, false when nothing happened for too long
+Places.late = function(playerId, spot, over)
 end
 Places.gone = function(playerId, spot, why)
 end
@@ -45,6 +45,12 @@ local function placeIn(line, playerId)
     end
 end
 
+--@ time = 120 in an entry. With waiting = true it only counts while somebody waits
+local function isOver(spot, user, now)
+    local time = spot.entry.time
+    return time and now - user.since >= time.seconds * 1000 and (not time.waiting or #spot.line > 0)
+end
+
 local function uses(spot, playerId, user, now)
     if Places.busy(playerId, spot.entry, spot.point) then
         user.turn = nil
@@ -54,13 +60,17 @@ local function uses(spot, playerId, user, now)
         return false
     end
     if user.turn then
-        return now - user.at < TURN
+        return now - user.at < spot.entry.queue.turn * 1000
+    end
+    if isOver(spot, user, now) then
+        Places.late(playerId, spot, true)
+        return false
     end
     --@ Nobody is late while nobody waits
     if #spot.line == 0 or spot.entry.idle == false or now - user.at < math.max(HOLD_LEAST, (spot.entry.idle or 0) * 3000) then
         return true
     end
-    Places.late(playerId, spot)
+    Places.late(playerId, spot, false)
     return false
 end
 
@@ -85,7 +95,7 @@ local function settle(key, spot)
             end
         elseif count < spot.entry.people then
             count = count + 1
-            spot.users[playerId] = { open = true, at = now, turn = true }
+            spot.users[playerId] = { open = true, at = now, since = now, turn = true }
             Places.turn(playerId, spot)
         else
             line[#line + 1] = playerId
@@ -122,7 +132,7 @@ local function look()
     end)
 end
 
----@param open boolean The player opens the window and waits in line when the table is full. false only asks for a craft
+---@param open boolean The player opens the window and waits in line when it is full. false only asks to use it once
 ---@return boolean free, integer|nil place In the line
 function Places.enter(playerId, entry, point, open)
     if not entry.people or not point then
@@ -136,11 +146,12 @@ function Places.enter(playerId, entry, point, open)
     spots[key] = spot
     local user = spot.users[playerId]
     if user or count < entry.people then
-        --@ A turn is not a window: who only asks for a craft keeps the place until it is over
+        --@ A turn is not a window: who only asks to use it once keeps the place until that is over
         --@ Asking again does not make the time longer, only Places.touch does
         spot.users[playerId] = {
             open = open or user ~= nil and user.open and not user.turn,
             at = user and not user.turn and user.at or GetGameTimer(),
+            since = user and not user.turn and user.since or GetGameTimer(),
         }
         local place = placeIn(spot.line, playerId)
         if place then
@@ -149,11 +160,14 @@ function Places.enter(playerId, entry, point, open)
         return true
     end
     local place = placeIn(spot.line, playerId)
-    if not place and open and Config.Queue and Config.Queue.enable ~= false then
+    if not place and open and entry.queue.enable then
         --@ Until now nobody waited, so nobody kept anybody waiting
         if #spot.line == 0 then
             for _, other in pairs(spot.users) do
                 other.at = other.turn and other.at or GetGameTimer()
+                if entry.time and entry.time.waiting then
+                    other.since = GetGameTimer()
+                end
             end
         end
         spot.line[#spot.line + 1] = playerId
@@ -164,8 +178,8 @@ function Places.enter(playerId, entry, point, open)
     return false, place
 end
 
---@ The window was closed or the player walked away. A craft that still runs keeps the place until it is over
----@param entry table|nil Every table but this one, nil is all of them
+--@ The window was closed or the player walked away. What still runs keeps the place until it is over
+---@param entry table|nil Every point but this one, nil is all of them
 function Places.leave(playerId, entry, point)
     for key, spot in pairs(spots) do
         if spot.entry ~= entry or spot.point ~= point then
@@ -183,7 +197,7 @@ function Places.leave(playerId, entry, point)
     end
 end
 
---@ A craft is over, the player gets the whole time for the next one
+--@ Something was done, the player gets the whole idle time for the next one
 function Places.touch(playerId, entry, point)
     local spot = point and spots[keyOf(entry, point)]
     local user = spot and spot.users[playerId]

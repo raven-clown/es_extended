@@ -2,6 +2,14 @@
 
 All notable changes to raven_lib. Versions follow [semantic versioning](https://semver.org).
 
+## [1.9.0] - 2026-12-23
+
+### Added
+- `shared/domain/limits.lua`: how often something can be done, by day, week, month or once ever, for a player, a job or the server
+- `adapters/counters.lua`: what is counted for a player or the server, loaded when it is needed and saved together
+- `adapters/places.lua`: points only a few players can use at once, with a line for the others and a time after which a place is given on
+- Things: `readPlace` for `people`, `idle`, `time` and `queue`, `over` for options of one point on top of the ones of the config
+
 ## [1.8.0] - 2026-12-23
 
 ### Added

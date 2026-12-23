@@ -464,11 +464,11 @@ test("a_limit_holds_after_a_restart_and_is_written_in_one_query", function()
     finish()
     eq(world.players[1].items.sword, 2)
     eq(told(), { "You can do this again in 60 minutes" })
-    CraftCounters.flush()
+    RavenCounters.flush()
     eq(#world.saves, 1)
     local row = world.saves[1]
     eq({ row[1], row[2], row[3] }, { "char:one", "limit:bench:sword", 2 })
-    CraftCounters.flush()
+    RavenCounters.flush()
     eq(#world.saves, 1)
     load({ recipe })
     hold({ iron = 9 })
@@ -487,10 +487,10 @@ test("counters_that_can_not_be_read_stop_the_craft_and_a_failed_save_is_tried_ag
     start(1, 1)
     finish()
     world.dbDown = true
-    CraftCounters.flush()
+    RavenCounters.flush()
     eq(#world.saves, 0)
     world.dbDown = false
-    CraftCounters.flush()
+    RavenCounters.flush()
     eq({ world.saves[1][2], world.saves[1][3] }, { "g", 1 })
 end)
 
@@ -855,11 +855,11 @@ test("a_stop_in_the_middle_of_a_save_still_sends_the_rest", function()
         rows = rows + #list
         if not stopped then
             stopped = true
-            CraftCounters.flush(true)
+            RavenCounters.flush(true)
         end
         return real(list)
     end
-    CraftCounters.flush()
+    RavenCounters.flush()
     eq({ rows, #world.saves }, { 450, 3 })
     eq(world.api.setPoints(("x"):rep(65), "g", 1), false)
 end)
@@ -1143,7 +1143,7 @@ test("a_limit_of_the_whole_server_is_never_passed_by_two_at_once", function()
     finish()
     eq((world.players[1].items.sword or 0) + (world.players[2].items.sword or 0), 1)
     eq(#told(1) + #told(2), 1)
-    CraftCounters.flush()
+    RavenCounters.flush()
     eq({ world.saves[1][1], world.saves[1][2], world.saves[1][3] }, { "#server", "limit:bench:sword", 1 })
 end)
 
@@ -1618,6 +1618,30 @@ test("a_window_that_never_closes_is_closed_when_others_wait", function()
     tick(200000)
     eq(#sent("raven_crafting:late"), 0)
     tick(200000)
+    eq({ #sent("raven_crafting:late", 1), #sent("raven_crafting:turn", 2) }, { 1, 1 })
+end)
+
+test("the_time_of_a_table_gives_the_place_to_the_next", function()
+    queue(1, nil, { time = 60, idle = false })
+    fire(1, "raven_crafting:open", 1, 1)
+    fire(2, "raven_crafting:open", 1, 1)
+    tick(50000)
+    start(1, 1)
+    eq(#sent("raven_crafting:late"), 0)
+    for _ = 1, 5 do
+        tick(11000)
+    end
+    eq({ sent("raven_crafting:late", 1), #sent("raven_crafting:turn", 2), world.players[1].items.sword }, { { { "raven_crafting:late", 1, 1, true } }, 1, 1 })
+end)
+
+test("a_time_for_who_keeps_others_waiting_begins_with_the_line", function()
+    queue(1, nil, { time = { seconds = 60, waiting = true }, idle = false })
+    fire(1, "raven_crafting:open", 1, 1)
+    world.time = world.time + 900000
+    fire(2, "raven_crafting:open", 1, 1)
+    tick(30000)
+    eq(#sent("raven_crafting:late"), 0)
+    tick(31000)
     eq({ #sent("raven_crafting:late", 1), #sent("raven_crafting:turn", 2) }, { 1, 1 })
 end)
 

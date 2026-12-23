@@ -26,7 +26,8 @@ Config.Customs = {
     -- exp = { label = "Experience", icon = "star" },
 }
 
---@ The window of a table. enable = false turns it off, players then use the command or a window of your own
+--@ The window of a table. enable = false turns it off, players then use the command or a window of your own.
+--@ A table can have every one of these for itself: window = { stay = false, search = false }
 Config.Window = {
     enable = true,
     --@ false closes it when a craft starts, the bar of raven_notify shows the rest. A recipe with a game always hides it meanwhile
@@ -52,9 +53,13 @@ Config.Window = {
     --@ Seconds without a click, a key or a move of the mouse until the window closes by itself. A craft that runs never counts.
     --@ false leaves it open. A table can set its own with idle = 60, one with people uses 60 when it says nothing
     idle = false,
+    --@ Seconds until the window closes even when the player is busy with it. A craft that runs is finished first. false has no end.
+    --@ { seconds = 120, waiting = true } only counts while somebody waits. A table can set its own with time = 120
+    time = false,
 }
 
---@ Tables with people = 2 in their file let that many players use them at once
+--@ Tables with people = 2 in their file let that many players use them at once. A table can have its own: queue = { turn = 30 },
+--@ or queue = false for no line
 Config.Queue = {
     --@ The others wait in line and are told when it is their turn. false only tells them that the table is in use
     enable = true,
@@ -66,7 +71,7 @@ Config.Queue = {
 
 --@ Size and colours of the window. scale 1.0 is the normal size. A colour left out keeps its own value.
 --@ Colours: accent, success, warning, danger, text, panel, window, backdrop, written like "#0aaffb" or "rgba(10, 12, 18, 0.72)".
---@ For more than that write CSS in html/custom.css, theme = "name" in a table puts that class on its window
+--@ A table can have its own: look = { colors = { accent = "#ffb340" } }. For more than that write CSS in html/custom.css, theme = "name" in a table puts that class on its window
 Config.Look = {
     scale = 1.0,
     colors = {

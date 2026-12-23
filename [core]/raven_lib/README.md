@@ -179,6 +179,24 @@ A point can also have:
 | `readGame`, `readRoam`, `named`, `checkEffect` | Minigames, moving points and effects of a config |
 | `secondsOf`, `clockOf`, `dateOf`, `percent`, `whole`, `listOf`, `before` | Small readers |
 
+## Limits (shared)
+
+`shared/domain/limits.lua` reads how often something can be done: `{ count = 5, hours = 24 }`, `{ count = 1, every = "day", at = "06:00" }` or `{ count = 1, ever = true }`, with `per = "player"`, `"job"` or `"server"`. Load it after `things.lua`.
+
+| Function | Use |
+| --- | --- |
+| `read(raw, say, own)` | The limit of a config, `own` is its name when it has none |
+| `used(limit, used, since, now)` | How much of it is used now, since when, and the seconds until it starts over: 0 when it can be used, -1 when it never does |
+| `owner(limit, identifier, job)` | Who it counts for |
+
+## Places (server)
+
+`adapters/places.lua` lets only a few players use a point at once: `RavenPlaces.enter(playerId, entry, point, open)` answers whether it is free, or the number in the line, `leave(playerId)` gives the place on, `touch(playerId, entry, point)` starts the idle time over, `list(entry, point)` is who uses it and who waits. The resource fills in `busy`, `near`, `tell`, `turn`, `late` and `gone`. An entry gets `people`, `idle`, `time` and `queue` from `RavenThings.readPlace`.
+
+## Counters (server)
+
+`adapters/counters.lua` keeps numbers for a player or for the server: `RavenCounters.of(owner)` loads them the first time and waits for the database, `get(entry, name)` and `set(entry, name, points, since)` do not wait, `forget(name, owner)` starts one over. `start()` makes the table and saves what changed every `Config.SaveInterval`, `flush()` saves now. The resource brings the queries: `Config.DatabaseReady`, `DatabaseCreate`, `DatabaseLoad`, `DatabaseSave`, `DatabaseClean` and `DatabaseForget`, raven_crafting shows how.
+
 ## Effects (client)
 
 `RavenEffects.play(effect, spot, hold)` plays an effect of a config: particles, a sound, light, the prop and the ped of a place, a gesture of the player. `spot = { ped, point, own }`, `hold` keeps it going until `stop()` of what it returns. Load it after `points.lua`. It needs the hooks `PlaySound` and `StopSound`. raven_crafting lists every field in its `config.effects.lua`.

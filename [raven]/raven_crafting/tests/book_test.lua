@@ -8,6 +8,7 @@ local function boot(tables, extra)
         Config[key] = value
     end
     load_module("raven_lib/shared/domain/things.lua")
+    load_module("raven_lib/shared/domain/limits.lua")
     load_module("raven_crafting/shared/domain/book.lua")
     return CraftBook.new(Config)
 end
@@ -35,6 +36,7 @@ test("the_shipped_tables_have_nothing_wrong", function()
         load_module("raven_crafting/config/tables/" .. name)
     end
     load_module("raven_lib/shared/domain/things.lua")
+    load_module("raven_lib/shared/domain/limits.lua")
     load_module("raven_crafting/shared/domain/book.lua")
     local book = CraftBook.new(Config)
     eq(book.problems, {})
@@ -168,6 +170,23 @@ test("a_table_for_a_few_people_closes_by_itself", function()
     eq(read({ idle = 30 }), { nil, 30 })
     eq(select(2, read({ people = 0 })), "t: people has to be a whole number from 1")
     eq(select(2, read({ idle = 2 })), "t: idle has to be a whole number of seconds from 5")
+end)
+
+test("a_table_has_its_own_line_time_and_window", function()
+    local function read(def, config)
+        def.name, def.recipes = "t", { { gives = IRON, uses = { item = "a" } } }
+        local book = boot({ def }, config)
+        return book.tables[1], book.problems[1]
+    end
+    local config = { Queue = { enable = true, turn = 20, open = true }, Window = { stay = true, search = 8, time = 300 } }
+    local plain = read({}, config)
+    eq({ plain.queue, plain.time.seconds, plain.window.search }, { { enable = true, turn = 20, open = true }, 300, 8 })
+    local own = read({ queue = { turn = 5 }, time = { seconds = 60, waiting = true }, window = { stay = false } }, config)
+    eq({ own.queue, own.time, own.window.stay, own.window.search }, { { enable = true, turn = 5, open = true }, { seconds = 60, waiting = true }, false, 8 })
+    eq({ read({ queue = false }, config).queue.enable, read({ time = false }, config).time }, { false })
+    eq(select(2, read({ window = { stya = false } }, config)), "t: window: there is no option stya")
+    eq(select(2, read({ time = 1 }, config)), "t: time has to be a whole number of seconds from 5, or look like { seconds = 120, waiting = true }")
+    eq({ read({}, { Window = false }).window.enable, read({ window = { enable = true } }, { Window = false }).window.enable }, { false, true })
 end)
 
 test("a_mistake_names_the_table_the_recipe_and_the_method", function()
