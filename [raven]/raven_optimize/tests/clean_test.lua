@@ -65,6 +65,9 @@ test("seconds are not taken for milliseconds", function()
     eq(Clean.unit({ kind = "ms" }, nil), nil)
     local other = "made does not look like a time since 1970"
     eq(Clean.unit({ kind = "seconds", column = "made" }, seconds // 60), other)
+    for _, unit in ipairs({ "seconds", "ms" }) do
+        eq(Clean.unit({ kind = unit, column = "made" }, 202512240530), other)
+    end
     eq(Clean.unit({ kind = "seconds", column = "made" }, 4200), other)
 end)
 

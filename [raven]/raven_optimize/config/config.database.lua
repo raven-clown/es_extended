@@ -16,12 +16,12 @@ function Config.DatabaseColumns(name)
 end
 
 --@ What makes a row old. rule.kind is "date", "day", "seconds" or "ms", rule.age is in seconds. A day without
---@ a time counts from its end. A number too small for its unit (before 2001 in seconds) is not a time and stays
+--@ a time counts from its end. A number too small for its unit (before the year 2001) is not a time and stays
 local OLD <const> = {
     date = "`%s` > '1971-01-01' AND `%s` < NOW() - INTERVAL %d SECOND",
     day = "`%s` > '1971-01-01' AND `%s` < CURDATE() - INTERVAL CEIL(%d / 86400) DAY",
     seconds = "`%s` >= 1000000000 AND `%s` < UNIX_TIMESTAMP() - %d",
-    ms = "`%s` >= 100000000000 AND `%s` < (UNIX_TIMESTAMP() - %d) * 1000",
+    ms = "`%s` >= 1000000000000 AND `%s` < (UNIX_TIMESTAMP() - %d) * 1000",
 }
 
 local function old(rule)

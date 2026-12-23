@@ -74,7 +74,7 @@ local function common()
     exports = setmetatable({}, { __call = function(_, name, fn) world.exported[name] = fn end })
     Player = function(id)
         world.state[id] = world.state[id] or {}
-        return { state = setmetatable({ set = function(_, key, value) world.sets = world.sets + 1 world.state[id][key] = value end }, { __index = world.state[id] }) }
+        return { state = setmetatable({ set = function(_, key, value) world.sets = world.sets + 1 world.state[id][key] = value if world.set then world.set("player:" .. id, key, value) end end }, { __index = world.state[id] }) }
     end
     vector3 = vec
     Config = nil
@@ -87,7 +87,7 @@ end
 local function server()
     common()
     GetPlayerName = function(id) return id == 5 and "Ann" or nil end
-    AddStateBagChangeHandler = function(_, _, fn) world.bag = fn end
+    AddStateBagChangeHandler = function(_, _, fn) world.bag, world.set = fn, fn end
     Console = { loaded = function() end, error = function() end, cheat = function(_, text, ...) world.lines[#world.lines + 1] = text:format(...) end }
     load_module("raven_optimize/server/props.lua")
 end
@@ -167,6 +167,10 @@ test("server scripts put props on, and they go with the script", function()
     world.now = 3000
     world.events.onResourceStop("phone_script")
     eq(world.state[5].opt, false)
+    world.now = 9000
+    world.exported.attach(5, "back", "bag")
+    world.events.onResourceStop("raven_optimize")
+    eq({ world.state[5].opt, world.lines }, { false, {} })
     source = 5
     world.events.playerDropped()
     Config.ShareProps = false

@@ -159,6 +159,7 @@ end)
 AddEventHandler("onResourceStop", function(resource)
     for playerId, entry in pairs(players) do
         if resource == OWN then
+            entry.sent = "|"
             Player(playerId).state:set(KEY, false, true)
         elseif entry.slots.drop(resource) then
             changed(playerId, entry)

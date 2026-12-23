@@ -6,7 +6,8 @@ local DATES <const> = { datetime = "date", timestamp = "date", date = "day" }
 local NUMBERS <const> = { int = true, bigint = true }
 local KEYS <const> = { int = true, bigint = true, mediumint = true, smallint = true, char = true, varchar = true }
 local SECONDS_FROM <const> = 1000000000
-local MS_FROM <const> = 100000000000
+local SECONDS_TO <const> = 100000000000
+local MS_FROM <const> = 1000000000000
 
 local function amount(value, fallback, least)
     value = tonumber(value)
@@ -106,7 +107,7 @@ function Clean.unit(rule, newest)
     if not newest or newest <= 0 then
         return
     end
-    if newest < SECONDS_FROM then
+    if newest < SECONDS_FROM or newest >= SECONDS_TO and newest < MS_FROM then
         return ("%s does not look like a time since 1970"):format(rule.column)
     end
     if rule.kind == "ms" and newest < MS_FROM then

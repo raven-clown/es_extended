@@ -97,7 +97,7 @@ Good to know:
 - It is sent only to players who are around the one who wears it, and shown within `Config.Distance`.
 - Players see their own props at once, without waiting for the server.
 - What a client asks for is checked by the server and again by every client that shows it.
-- All props are gone after a restart of `raven_optimize`. A script that keeps one on for long puts it on again in `onClientResourceStart` or `onResourceStart` when the name is `raven_optimize`.
+- All props are gone after a restart of `raven_optimize`. A script that keeps one on for long puts it on again in `onClientResourceStart` on the client or `onServerResourceStart` on the server when the name is `raven_optimize`. `onResourceStart` comes too early for that.
 - Set `sv_stateBagStrictMode true` in the `server.cfg`, as for `raven_core`. Without it a player can write their own state: only allowed props show, and the server puts it right after a second.
 - The props of actions in `raven_lib` (crafting, robbing, games and bars) go through here by themselves when their model is in `Config.Models`. The others are created over the network as before.
 
