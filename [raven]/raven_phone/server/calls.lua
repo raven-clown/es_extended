@@ -53,23 +53,32 @@ local function show(person, why)
     if not person or People.known(person.source) ~= person then
         return
     end
-    local out, quiet = {}, {}
+    local out, quiet, deaf = {}, {}, nil
     local now = GetGameTimer()
     for i, call in ipairs(list(person.uid)) do
         local me = call.legs[person.uid]
         local people = {}
+        if me.muted and me.state == Call.TALKING then
+            deaf = {}
+        end
         for uid, leg in pairs(call.legs) do
             --@ Everybody on duty hears it ring, but nobody has to know who else
             if uid ~= person.uid and (not call.service or leg.state ~= Call.RINGING) then
                 people[#people + 1] = card(leg, #people + 1)
-                if leg.muted and leg.state == Call.TALKING and me.state == Call.TALKING then
-                    quiet[#quiet + 1] = leg.person.source
+                if leg.state == Call.TALKING and me.state == Call.TALKING then
+                    --@ The game of who is muted sends them nothing. The others turn the voice down as well, for the moment until then
+                    if me.muted then
+                        deaf[#deaf + 1] = leg.person.source
+                    end
+                    if leg.muted and not leg.hidden then
+                        quiet[#quiet + 1] = leg.person.source
+                    end
                 end
             end
         end
         out[i] = { call.id, me.state, me.since and now - me.since or 0, people, me.muted == true, call.service and call.service.name or false, me.speaker == true }
     end
-    TriggerClientEvent("raven_phone:calls", person.source, out, Use.code(why) or false, quiet)
+    TriggerClientEvent("raven_phone:calls", person.source, out, Use.code(why) or false, quiet, deaf)
     Calls.changed(person)
 end
 
@@ -519,7 +528,11 @@ function ASK.merge(person)
     local moved = {}
     for uid, leg in pairs(second.legs) do
         busy[uid][second.id] = nil
-        if first.legs[uid] then
+        local there = first.legs[uid]
+        if there then
+            --@ Who hid the number or turned the microphone off in one of them did so for both
+            there.hidden = there.hidden or leg.hidden
+            there.muted = there.muted or leg.muted
             if uid ~= person.uid then
                 moved[#moved + 1] = leg.person
             end

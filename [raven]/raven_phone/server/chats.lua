@@ -19,6 +19,7 @@ end
 local rooms = {}
 local strangers = PhoneQuota.new(M.strangers, HOUR)
 local groups = PhoneQuota.new(M.groups, DAY)
+local invites = PhoneQuota.new(M.invites, HOUR)
 local same = PhoneQuota.new(M.same.times, M.same.within * 1000)
 
 local function push(uid, ...)
@@ -528,6 +529,19 @@ local function guests(person, numbers, room)
     return out
 end
 
+--@ How many of them the player never had a chat with
+local function unknown(person, list)
+    local duos = {}
+    for i, card in ipairs(list) do
+        duos[i] = Chat.pair(person.uid, card.uid)
+    end
+    local known, count = Config.DatabaseKnownPairs(duos), 0
+    for i = 1, #duos do
+        count = count + (known[duos[i]] and 0 or 1)
+    end
+    return count
+end
+
 local function groupLook(person, name, picture, before)
     name = Text.clean(name, M.groupName)
     if not name or name == "" then
@@ -541,8 +555,7 @@ local function groupLook(person, name, picture, before)
 end
 
 function ASK.group(person, name, picture, numbers)
-    local now = GetGameTimer()
-    if groups.full(person.uid, now) then
+    if groups.full(person.uid, GetGameTimer()) then
         return false, "group_most"
     end
     local clean, look = groupLook(person, name, picture)
@@ -558,7 +571,17 @@ function ASK.group(person, name, picture, numbers)
     for i, card in ipairs(list) do
         members[i + 1] = { uid = card.uid, role = 0 }
     end
+    local new = unknown(person, list)
+    --@ From here to the add nothing waits, so many at once can not pass a limit together
+    local now = GetGameTimer()
+    if groups.full(person.uid, now) then
+        return false, "group_most"
+    end
+    if new > invites.left(person.uid, now) then
+        return false, "group_invites"
+    end
     groups.add(person.uid, now)
+    invites.add(person.uid, now, new)
     local id = Config.DatabaseMakeRoom({ id = Outbox.id(now), kind = Chat.GROUP, name = clean, picture = look }, members)
     local room = id and load(id)
     if not room then
@@ -735,6 +758,11 @@ function ASK.add(person, id, numbers)
         if count + #list > M.people then
             return false, "group_full"
         end
+        local new, now = unknown(person, list), GetGameTimer()
+        if new > invites.left(person.uid, now) then
+            return false, "group_invites"
+        end
+        invites.add(person.uid, now, new)
         local uids = {}
         for i, card in ipairs(list) do
             uids[i] = card.uid
@@ -942,6 +970,7 @@ function Chats.tidy()
     end
     strangers.tidy(now)
     groups.tidy(now)
+    invites.tidy(now)
     same.tidy(now)
 end
 

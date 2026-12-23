@@ -11,6 +11,23 @@ end
 --@ The target of pma-voice, a list of who gets this player's voice
 local TARGET <const> = 1
 
+--@ The own microphone is off in a call: ids get nothing of this player's voice. Called again and again, the voice resource puts them
+--@ back when a radio is used
+---@param ids integer[]
+function Config.VoiceMute(ids)
+    for i = 1, #ids do
+        MumbleRemoveVoiceTargetPlayerByServerId(TARGET, ids[i])
+    end
+end
+
+--@ The microphone is on again
+---@param ids integer[]
+function Config.VoiceUnmute(ids)
+    for i = 1, #ids do
+        MumbleAddVoiceTargetPlayerByServerId(TARGET, ids[i])
+    end
+end
+
 --@ The voice of somebody comes out of a phone on speaker nearby. volume goes from 0 to 1, nil puts everything back
 function Config.VoiceHear(id, volume)
     local player = GetPlayerFromServerId(id)

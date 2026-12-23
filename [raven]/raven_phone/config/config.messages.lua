@@ -27,6 +27,8 @@ Config.Messages = {
     pins = 10,
     --@ New people one player can write to within an hour. Somebody they talked to before does not count
     strangers = 10,
+    --@ The same for people put into a group
+    invites = 30,
     --@ The same text again within so many seconds
     same = { times = 3, within = 20 },
     --@ Days until a message is deleted, 0 = never

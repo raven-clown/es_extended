@@ -15,6 +15,8 @@ All notable changes to raven_phone. Versions follow [semantic versioning](https:
 - The real weather with the next 24 hours and seven days, when raven_weather 1.6.0 follows a real place
 - Sent, delivered and read, and who is typing
 - Phone: calls with a list, a keypad and services. A second call, hold, merge, mute and a hidden number
+- A limit for new people one player puts into groups within an hour, `Config.Messages.invites`
+- A muted player's game sends the others of the call no voice at all
 - Speaker in a call. People next to the phone hear the others, quieter with the distance
 - People nearby hear the ringtone, quieter with every step away, until the call is answered or over. Each kind of sound has its own switch in the config
 - A silent phone vibrates and is heard by nobody else. Vibrating always, when silent or never is in the settings

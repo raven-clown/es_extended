@@ -158,6 +158,18 @@ function Config.DatabaseFindRoom(pair)
 end
 
 --@ Two people who write each other at the same moment end up in the same room
+---@param list string[]
+---@return table<string, boolean> known Which of these pairs have a room
+function Config.DatabaseKnownPairs(list)
+    local out = {}
+    if #list > 0 then
+        for _, row in ipairs(MySQL.query.await(("SELECT `pair` FROM `%s` WHERE `pair` IN (%s)"):format(ROOMS, marks(#list, "?")), list) or {}) do
+            out[row.pair] = true
+        end
+    end
+    return out
+end
+
 ---@param room table { id, kind, pair, name, picture }
 ---@param members table { { uid, role }, ... }
 ---@return integer|nil id

@@ -26,10 +26,18 @@ function Quota.new(most, span)
         return list ~= nil and #list >= most
     end
 
-    function self.add(key, now)
+    ---@return integer left How often it still can
+    function self.left(key, now)
+        local list = recent(key, now)
+        return most - (list and #list or 0)
+    end
+
+    function self.add(key, now, times)
         local list = recent(key, now) or {}
-        list[#list + 1] = now
-        seen[key] = list
+        for _ = 1, times or 1 do
+            list[#list + 1] = now
+        end
+        seen[key] = #list > 0 and list or nil
     end
 
     function self.clear(key)

@@ -63,6 +63,7 @@ Config.Locale = {
     chat_late = "It is too late to take this message back",
     group_name = "Give the group a name",
     group_most = "You made enough groups for today",
+    group_invites = "You added many new people, try again later",
     group_empty = "Nobody of them could be added",
     group_admin = "Only an admin of the group can do this",
     group_full = "The group is full",

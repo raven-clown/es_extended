@@ -473,7 +473,39 @@ local function hearCalls(quiet)
 end
 
 --@ Every call of the player whenever something about one changed: { id, state, ms, people, muted, service, speaker }. 3 is talking
-local function onCalls(list, why, quiet)
+local muted
+--@ deaf: who must not get the own voice, while the microphone is off in the call the player talks in
+local function hush(list, deaf)
+    local id, off
+    for _, call in ipairs(list) do
+        if call[2] == 3 then
+            id, off = call[1], call[5]
+        end
+    end
+    local before = muted
+    if not (off and deaf) then
+        muted = nil
+        --@ In another call, or in none, the voice resource has new targets already
+        if before and before.id == id then
+            Config.VoiceUnmute(before.ids)
+        end
+        return
+    end
+    muted = { id = id, ids = deaf }
+    Config.VoiceMute(deaf)
+    if not before then
+        CreateThread(function()
+            while muted do
+                Wait(200)
+                if muted then
+                    Config.VoiceMute(muted.ids)
+                end
+            end
+        end)
+    end
+end
+
+local function onCalls(list, why, quiet, deaf)
     calls = list or {}
     local was = talking
     local speaker = false
@@ -488,6 +520,7 @@ local function onCalls(list, why, quiet)
         Around.stop("speaker")
     end
     hearCalls(quiet)
+    hush(calls, deaf)
     if talking and not was then
         mind()
     elseif was and not talking and not shown then

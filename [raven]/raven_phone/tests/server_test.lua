@@ -409,6 +409,14 @@ local function talk(D, by)
         Wait(3)
         return blocks[a .. ":" .. b] ~= nil, blocks[b .. ":" .. a] ~= nil
     end
+    function D.KnownPairs(list)
+        Wait(5)
+        local out = {}
+        for _, pair in ipairs(list) do
+            out[pair] = D.FindRoom(pair) and true or nil
+        end
+        return out
+    end
     function D.WhoBlocked(uid, owners)
         local out = {}
         for _, owner in ipairs(owners) do
@@ -1186,6 +1194,33 @@ test("a_group_is_led_by_its_admins", function()
     eq({ ask(1, "chat", "group", "Crew", false, { n[2] }) }, { false, "group_most" })
 end)
 
+test("new_people_in_groups_have_a_limit", function()
+    local n = town(function() Config.Messages.invites = 2 end)
+    ask(1, "chat", "send", n[2], 1, "hello", false)
+    local id = ask(1, "chat", "group", "Crew", false, { n[2], n[3] })
+    eq(id > 0, true)
+    eq({ ask(1, "chat", "add", id, { n[4], n[5] }) }, { false, "group_invites" })
+    eq(ask(1, "chat", "add", id, { n[4] }), true)
+    eq({ ask(1, "chat", "add", id, { n[5] }) }, { false, "group_invites" })
+    eq({ ask(1, "chat", "group", "More", false, { n[5] }) }, { false, "group_invites" })
+    ask(1, "chat", "kick", id, 4)
+    eq({ ask(1, "chat", "add", id, { n[4] }) }, { false, "group_invites" })
+    eq(ask(1, "chat", "group", "Two", false, { n[2] }) > 0, true)
+end)
+
+test("many_groups_at_once_do_not_pass_the_limit", function()
+    local n = town()
+    for i = 1, 8 do
+        world.net.chat[2](1, 100 + i, "group", "Crew", false, { n[2] })
+    end
+    pass(1000)
+    local count = 0
+    for _ in pairs(world.db.rooms) do
+        count = count + 1
+    end
+    eq(count, Config.Messages.groups)
+end)
+
 test("nicknames_and_colours_belong_to_one_chat", function()
     local n = town()
     local id = ask(1, "chat", "send", n[2], 1, "a", false)[1]
@@ -1516,6 +1551,30 @@ test("a_hidden_number_stays_hidden", function()
     eq(line(2)[1][4][1][2], n[1])
 end)
 
+test("putting_calls_together_keeps_the_number_hidden_and_the_microphone_off", function()
+    local n = town()
+    local first = tap(1, "dial", n[2])
+    tap(2, "answer", first)
+    local second = tap(1, "dial", n[3], true)
+    tap(3, "answer", second)
+    tap(1, "mute", second, true)
+    eq(last("calls", 3)[5], {})
+    eq(last("calls", 1)[6], { 3 })
+    eq(tap(1, "merge"), true)
+    for _, id in ipairs({ 2, 3 }) do
+        local hidden = 0
+        for _, card in ipairs(line(id)[1][4]) do
+            eq(card[2] ~= n[1], true)
+            hidden = hidden + (card[2] == false and 1 or 0)
+        end
+        eq(hidden, 1)
+    end
+    eq(line(1)[1][5], true)
+    local deaf = last("calls", 1)[6]
+    table.sort(deaf)
+    eq(deaf, { 2, 3 })
+end)
+
 test("a_service_rings_at_everybody_and_the_first_one_has_it", function()
     local n = town(function()
         world.players[3].job = { name = "police", grade = 1 }
@@ -1570,6 +1629,7 @@ test("mute_is_told_to_the_others_and_scripts_can_call", function()
     eq({ world.api.isInCall(1), world.api.isInCall(3) }, { true, false })
     tap(2, "mute", id, true)
     eq({ last("calls", 1)[5], line(2)[1][5] }, { { 2 }, true })
+    eq({ last("calls", 1)[6], last("calls", 2)[6] }, { nil, { 1 } })
     eq({ world.api.endCall(1), world.api.endCall(1) }, { true, false })
     eq(#line(2), 0)
 end)
