@@ -2,6 +2,11 @@
 
 All notable changes to raven_vault. Versions follow [semantic versioning](https://semver.org).
 
+## [2.10.1] - 2026-12-23
+
+### Changed
+- The text of a point tells raven_notify where the point is, so it can float over it: `Config.Prompt.place = "world"` in raven_notify 1.2.0
+
 ## [2.10.0] - 2026-12-23
 
 ### Added

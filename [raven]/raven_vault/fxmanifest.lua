@@ -5,7 +5,7 @@ lua54 "yes"
 name "raven_vault"
 description "Personal and shared vaults for raven_core, shown in raven_inventory"
 author "raven-clown"
-version "2.10.0"
+version "2.10.1"
 
 dependencies {
     "raven_core",

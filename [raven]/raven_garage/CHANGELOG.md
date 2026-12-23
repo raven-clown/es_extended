@@ -2,6 +2,11 @@
 
 All notable changes to raven_garage. Versions follow [semantic versioning](https://semver.org).
 
+## [3.2.1] - 2026-12-23
+
+### Changed
+- The text of a point tells raven_notify where the point is, so it can float over it: `Config.Prompt.place = "world"` in raven_notify 1.2.0
+
 ## [3.2.0] - 2026-12-23
 
 ### Changed
