@@ -19,6 +19,8 @@ local groups = {}
 --@ When a player who gave up may start again
 local rests = {}
 local buckets = {}
+--@ Games that did not open: { [identifier] = { bucket, at } }. Joining again does not start it over
+local failures = {}
 local items = {}
 --@ Jobs that name something the server does not know, and jobs another script turned off
 local off, disabled = {}, {}
@@ -32,14 +34,18 @@ local function limited(playerId, what)
 end
 
 --@ An answer that took time came from the player, who can say that nothing opened to get out of losing
-local function dodges(playerId, asked)
+local function dodges(identifier, asked)
     if GetGameTimer() == asked or GetResourceState(Config.GameResource) ~= "started" then
         return false
     end
-    local mine = buckets[playerId] or {}
-    buckets[playerId] = mine
-    local slow
-    mine.game, slow = RavenStorageRules.spend(mine.game, GetGameTimer(), FREE, FREE_MS)
+    local now = GetGameTimer()
+    for who, row in pairs(failures) do
+        if now - row.at > FREE * FREE_MS then
+            failures[who] = nil
+        end
+    end
+    local bucket, slow = RavenStorageRules.spend(failures[identifier] and failures[identifier].bucket, now, FREE, FREE_MS)
+    failures[identifier] = { bucket = bucket, at = now }
     return slow
 end
 
@@ -346,7 +352,7 @@ local function play(mine)
     if mine.forfeit then
         return false
     end
-    if won == nil and dodges(mine.playerId, asked) then
+    if won == nil and dodges(mine.identifier, asked) then
         Console.warning("games", "the game %s did not open for %s (id %s) again and counts as lost", mine.job.game.name, mine.who, mine.playerId)
         won = false
     end

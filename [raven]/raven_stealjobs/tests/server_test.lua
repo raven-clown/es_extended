@@ -492,6 +492,8 @@ test("a_game_that_fails_to_open_again_and_again_is_lost", function()
         finish()
     end
     eq({ told(), me.items.gas }, { { "game_failed", "game_failed" }, 1 })
+    source = 1
+    world.handlers.playerDropped()
     steal()
     finish()
     eq({ ended()[1], me.items.gas }, { 2, 0 })
