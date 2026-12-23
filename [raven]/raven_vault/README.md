@@ -58,7 +58,7 @@ Your vaults, their ids and what is in them stay as they are, and a config you ch
 
 | File | What it sets |
 | --- | --- |
-| `config.general.lua` | Key, capacity mode, two vaults at once (`Two`), moving everything (`MoveAll`), names, distance for letting someone in, history, save interval, admin command and group, messages (`Notify`), logs (`LogName`, `Logs`) |
+| `config.general.lua` | Key, capacity mode, what vaults can do at all (`Features`), two vaults at once (`Two`), moving everything (`MoveAll`), names, invitations (`Invite`), distance for letting someone in, history, save interval, admin command and group, messages (`Notify`), logs (`LogName`, `Logs`) |
 | `config.vaults.lua` | Every vault: who can open it, cost, opening time, rules, capacity, slots, creating, sharing, upgrades, locations, marker, title, blip, prop, ped. `Config.Points`: places that open several kinds |
 | `config.locale.lua` | Every text shown in the game |
 | `config.database.lua` | Every query of this resource |
@@ -125,11 +125,16 @@ family = {
 | `automatic` | `true` (the default): every player, or the job, has one. `false`: only created ones exist |
 | `create` | More of them, with `most`, `price` and `require`. For a `shared` vault the people in `manage` create them for the job |
 | `share` | The owner lets others in who stand within `Config.ShareDistance`. `rights` are the ones the owner can hand out, `default` the ones a new member has |
-| `levels` | Upgrades in order, each with its own `capacity`, `slots`, `price` and `require`. Left out or `false`: no upgrades. `Config.Levels = false` turns them off for all vaults |
+| `perPlayer` | How many vaults of this kind one player can have, created and joined together. See [Limits](#limits) |
+| `users` | How many can use one vault at the same time. See [Limits](#limits) |
+| `levels` | Upgrades in order, each with its own `capacity`, `slots`, `price` and `require`. Left out or `false`: no upgrades |
 | `manage` | Shared vaults: job and lowest grade that can name, upgrade, create and delete |
 | `craft` | `false`: nothing in it can be used at a crafting table. Shared vaults: job and lowest grade that can. Left out it follows `take` |
 | `history` | `false` keeps none. Shared vaults: job and lowest grade that can read it |
 | `rename` | `false`: no names. `true`: also a vault without `create` can get one |
+| `delete` | `false`: a created vault cannot be deleted by its owner |
+
+`Config.Features` in `config.general.lua` turns creating, sharing, levels, names, crafting, deleting and the `users` limit off for all vaults at once. What is off has no page, button or text on the screen. Nothing is deleted: created vaults, members and names are there again when it is turned on, and players keep opening the vaults they created meanwhile.
 
 When levels are turned off later, vaults go back to the size they start with. Nothing in them is lost: what is over the limit can be taken out, and new things go in once there is room. Upgrades players have are remembered and count again when levels are back.
 
@@ -148,6 +153,36 @@ The owner switches each right on and off per person, on the people page of the v
 A new member has no `craft` until the owner turns it on, or you add it to `default`. Only the owner hands out `manage`, and nobody else gives a right they do not have. Changes are logged as `Vault share`. Items the core keeps for personal storage cannot go into a vault with `share`, so take them out before you add `share` to a vault people already use. Whoever is taken out has the vault closed at once.
 
 An owner can delete a vault they created once it is empty. The price does not come back.
+
+Whoever is let in is asked first and accepts with the key or command of `Config.Invite`. `share = { ask = false }` adds them at once. `Config.Hooks.Invited` shows the question, put a window of your own there if you have one.
+
+### Limits
+
+Each of these is optional. Left out or `0` means no limit.
+
+| Option | What it limits |
+| --- | --- |
+| `create.most` | Vaults of this kind one player, or the job, can create |
+| `share.most` | People in one vault besides the owner |
+| `share.joins` | Vaults of this kind of others one player can be in |
+| `perPlayer` | Vaults of this kind one player can have in all. With `1`, someone who joined the family vault of another player can neither create one nor join a third |
+| `users` | Players who use one vault at the same time |
+
+`perPlayer` and `share.joins` do nothing for shared vaults, there the jobs say who gets in. Someone who is over a limit you lowered keeps their vaults and gets no more. The exports `createVault` and `addMember` do not ask for the limits.
+
+`users` works for every kind of vault, also for one of a job:
+
+```lua
+users = 1,
+-- or
+users = {
+    most = 2,           -- players at once
+    crafting = true,    -- a craft that takes from the vault counts, from its start to its end
+    idle = 120,         -- closes the vault for a player who did nothing with it for so many seconds
+},
+```
+
+A vault without a free place says "In use" in the list and does not open, and a craft with it does not start. Someone who crafts with a vault and has it open counts once. Staff who open a vault with the admin command do not count.
 
 ### Places
 
@@ -207,6 +242,8 @@ Server:
 | `usableVaults(playerId, vaultName)` | `{ { id, label }, ... }`: every vault of that name a script may use for the player right now, created and shared ones included. Job, grade, item, the `craft` right, bucket and `CanOpen` count, the distance does not. Empty for a vault with a `cost`. `label` is `nil` for the one they have without creating it |
 | `canTake(playerId, vaultName)` | The same for the one vault they have without creating it: its storage id, or `nil` |
 | `takeFor(playerId, vaultName, id, kind, name, amount, logged)` | Takes `items` or `accounts` for a player who does not have the vault open. `id` is what `usableVaults` or `canTake` returned. The rules, `WillMove`, `OnMove` count like by hand. The log is `Vault script take`. `logged = true` leaves it out, for a script that writes a log of its own. `true` when all of it is out |
+| `holdVault(playerId, vaultName, id)` | The player uses this vault from now on, for the `users` limit. `false` when there is no free place or they may not use it. Ends with `releaseVault`, when the player leaves or when your script stops |
+| `releaseVault(playerId, id)` | The end of `holdVault` |
 | `returnFor(playerId, vaultName, id, kind, name, amount, logged)` | Puts back what `takeFor` took, also into a full vault and for a player who left. `false` when the vault was deleted meanwhile |
 | `personalId(identifier, vaultName)` | Storage id of a personal vault from an identifier. `nil` for a kind nobody has without creating it |
 | `personalIds(identifier)` | Storage ids of every vault that belongs to a player, created ones included. `nil` when it could not be read |

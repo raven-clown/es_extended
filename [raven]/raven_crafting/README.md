@@ -201,7 +201,7 @@ Icons for a table, a category and `Config.Customs`: `wrench`, `hammer`, `heart`,
 
 ### Vaults
 
-The player picks one vault. The list says how many of the ingredients each one completes, with the best on top, and `group = "Family"` in the config puts vaults together. With a single vault it is only a tick. What they carry is used first, the vault gives the rest. When two players want the last of something at the same moment, one of them gets it and the other keeps everything. Tools, boosters, protection and weapons have to be on the player, and what is made always goes to the player. raven_vault treats it like taking things out by hand: its rules, hooks and logs count.
+The player picks one vault. The list says how many of the ingredients each one completes, with the best on top, and `group = "Family"` in the config puts vaults together. With a single vault it is only a tick. What they carry is used first, the vault gives the rest. When two players want the last of something at the same moment, one of them gets it and the other keeps everything. Tools, boosters, protection and weapons have to be on the player, and what is made always goes to the player. raven_vault treats it like taking things out by hand: its rules, hooks and logs count. A vault that limits how many use it at the same time (`users` in raven_vault) is in use until the craft is over, and a craft does not start while it has no free place.
 
 With `vault = "family"` the list has every family vault the player owns or is a member of. A member needs the `craft` right there, which the owner turns on in the vault, and does not need the right to take things out. The history of the vault shows what was used and by whom.
 

@@ -21,7 +21,7 @@
     { name: "0", label: t.hist_all, icon: "list" },
     { name: "1", label: t.hist_put, icon: "drop" },
     { name: "2", label: t.hist_take, icon: "lift" },
-    { name: "3", label: t.hist_use, icon: "hammer" },
+    ...(box.info?.crafting === false ? [] : [{ name: "3", label: t.hist_use, icon: "hammer" }]),
   ]);
   const LOOK = { 1: "drop", 2: "lift", 3: "hammer", 4: "drop" };
   const note = (act) => (act === 3 ? t.hist_used : act === 4 ? t.hist_back : "");

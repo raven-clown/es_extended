@@ -22,6 +22,7 @@ Config.Locale = {
     unavailable = "This recipe is not available right now",
     refused = "You can not craft right now",
     vault_gone = "The vault can not be used right now",
+    vault_busy = "Others are using this vault, try again in a moment",
 
     missing_item = "You need %s more %s",
     missing_money = "You need $%s more in %s",

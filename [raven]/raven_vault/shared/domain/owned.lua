@@ -98,52 +98,96 @@ local function readLevels(cfg, say)
     return out[1] and out or nil
 end
 
+--@ users = 2 or { most = 2, crafting = false, idle = 120 }
+local function readUsers(raw, say)
+    if raw == nil or raw == false then
+        return nil
+    end
+    local known = type(raw) == "table" and raw or { most = raw }
+    local most, idle = limit(known.most), limit(known.idle)
+    if most and most < 1 or not most and not idle and tonumber(raw) ~= 0 then
+        return say("users has to be a number, or a table with most or idle")
+    end
+    return (most or idle) and { most = most and math.floor(most), crafting = known.crafting ~= false, idle = idle } or nil
+end
+
 --@ What a vault type of config.vaults.lua allows. say(text, ...) hears about mistakes, the wrong part is left out.
---@ flat leaves the levels out, every vault stays the size it starts with
-function Owned.read(cfg, say, flat)
+---@param features table|nil Config.Features, what is false there is off for every vault
+function Owned.read(cfg, say, features)
     say = say or function() end
+    local function on(name)
+        return not features or features[name] ~= false
+    end
     local out = {
         shared = cfg.shared == true,
         automatic = cfg.automatic ~= false,
         capacity = limit(cfg.capacity),
         slots = limit(cfg.slots),
-        levels = not flat and readLevels(cfg, say) or nil,
+        levels = on("levels") and readLevels(cfg, say) or nil,
         manage = type(cfg.manage) == "table" and cfg.manage or nil,
         history = cfg.history ~= false,
         historyJobs = type(cfg.history) == "table" and cfg.history or nil,
-        craft = cfg.craft ~= false,
+        craft = cfg.craft ~= false and on("craft"),
         craftJobs = type(cfg.craft) == "table" and cfg.craft or nil,
-        rename = cfg.rename == true,
+        rename = cfg.rename == true and on("names"),
+        delete = cfg.delete ~= false and on("delete"),
+        users = on("users") and readUsers(cfg.users, say) or nil,
+        perPlayer = limit(cfg.perPlayer),
+        --@ Players may have created some, also when creating is turned off now
+        made = type(cfg.create) == "table",
     }
-    if type(cfg.create) == "table" then
+    if out.shared and out.perPlayer then
+        say("perPlayer does nothing for a shared vault, create.most says how many the job can have")
+        out.perPlayer = nil
+    end
+    if out.made and on("create") then
         out.create = {
             most = limit(cfg.create.most),
             price = readPrice(cfg.create.price, say, "create price"),
             require = type(cfg.create.require) == "table" and cfg.create.require or nil,
         }
-        out.rename = cfg.rename ~= false
-    elseif cfg.create ~= nil and cfg.create ~= false then
+        out.rename = cfg.rename ~= false and on("names")
+    elseif not out.made and cfg.create ~= nil and cfg.create ~= false then
         say("create has to be a table")
     end
     if cfg.share and out.shared then
         say("share does nothing for a shared vault, its jobs say who gets in")
-    elseif type(cfg.share) == "table" then
+    elseif type(cfg.share) == "table" and on("share") then
         local offer = readRights(cfg.share.rights, Owned.ALL, say, "share rights")
         if not out.craft then
             offer = offer & ~RIGHTS.craft
         end
         out.share = {
             most = limit(cfg.share.most),
+            joins = limit(cfg.share.joins),
+            ask = cfg.share.ask ~= false,
             offer = offer,
             default = readRights(cfg.share.default, Owned.bits({ "put", "take", "history" }), say, "share default") & offer,
         }
     end
-    if not out.automatic and not out.create then
+    if not out.automatic and not out.made then
         say("nobody can get one: automatic is off and there is no create")
     end
     --@ Without any of these a vault is only its storage, and nothing about it is kept in the database
-    out.kept = (out.create or out.share or out.levels or out.rename) and true or false
+    out.kept = (out.made or out.share or out.levels or out.rename) and true or false
     return out
+end
+
+--@ How many vaults of a kind count against the limit that is reached first, and that limit. nil is none
+---@param own integer Created by them
+---@param joined integer Of others, where they are a member
+function Owned.tally(kind, own, joined)
+    local most = kind.create and kind.create.most
+    if kind.perPlayer and (not most or kind.perPlayer - own - joined < most - own) then
+        return own + joined, kind.perPlayer
+    end
+    return own, most
+end
+
+--@ Whether they can become a member of one more
+function Owned.mayJoin(kind, own, joined)
+    local joins = kind.share and kind.share.joins
+    return not (joins and joined >= joins) and not (kind.perPlayer and own + joined >= kind.perPlayer)
 end
 
 --@ The names a shared vault is owned by can not be an identifier

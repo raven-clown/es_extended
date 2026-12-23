@@ -50,6 +50,7 @@ server_scripts {
     "config/functions/config.functions.server.lua",
     "server/registry.lua",
     "server/history.lua",
+    "server/seats.lua",
     "server/main.lua",
     "server/manage.lua",
 }

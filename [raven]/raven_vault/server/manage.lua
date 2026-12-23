@@ -12,6 +12,7 @@ local MOST_READERS <const> = 100
 
 function Vault.leave(playerId)
     visits[playerId] = nil
+    Vault.uninvite(playerId)
 end
 
 local function tell(playerId, key, ...)
@@ -41,8 +42,10 @@ local function mayCreate(v, player)
     return not v.cfg.shared or v.kind.manage ~= nil and VaultRules.gradeOk(v.kind.manage, player.job, player.grade)
 end
 
+---@return integer own, integer joined
 local function countOf(v, player)
-    return #(Registry.of(Owned.owner(v.cfg.shared, v.key, player.identifier), v.key))
+    local owned, shared = Registry.of(Owned.owner(v.cfg.shared, v.key, player.identifier), v.key)
+    return #owned, #shared
 end
 
 --@ What this player can open at a place, in the order of the config: the vault they have anyway, their own, then shared with them
@@ -121,12 +124,14 @@ local function sendList(playerId, player, visit)
             u = data and round(store:used(data, v.cfg.mode or Config.Mode)) or nil,
             z = data and store:slotsUsed(data) or nil,
             n = open[entry.id],
+            b = Vault.crowd(v, entry.id, playerId) ~= nil or nil,
         }
     end
     local new = {}
     for i, key in ipairs(creatable(player, visit.place)) do
         local v = vaults[key]
-        new[i] = { k = key, c = countOf(v, player), f = not allowed(playerId, v.kind.create.require) or nil }
+        local own, joined = countOf(v, player)
+        new[i] = { k = key, c = own, j = joined > 0 and v.kind.perPlayer and joined or nil, f = not allowed(playerId, v.kind.create.require) or nil }
     end
     TriggerClientEvent("raven_vault:list", playerId, rows, new, visit.place.two or nil)
 end
@@ -307,7 +312,7 @@ RegisterNetEvent("raven_vault:create", function(key, name, slot)
 
     Vault.alone(playerId, "creating a vault", function()
         local create = v.kind.create
-        local wanted = nameOf(name)
+        local wanted = v.kind.rename and nameOf(name)
         if wanted == nil then
             notify(playerId, "bad_name")
             return false
@@ -326,7 +331,9 @@ RegisterNetEvent("raven_vault:create", function(key, name, slot)
             if not mayCreate(v, player) or not allowed(playerId, create.require) then
                 return nil, "not_allowed_create"
             end
-            if countOf(v, player) >= math.min(create.most or Owned.MOST_MADE, Owned.MOST_MADE) then
+            local own, joined = countOf(v, player)
+            local used, most = Owned.tally(v.kind, own, joined)
+            if own >= Owned.MOST_MADE or most and used >= most then
                 return nil, "too_many"
             end
             local missing, count, thing = short(playerId, player, create.price)
@@ -413,6 +420,42 @@ function manage.people(who)
     sendPeople(who.playerId, who.player, who.s)
 end
 
+--@ invites[playerId] = { from, by, key, id, rights, ends }: one at a time, until they accept it or the time is over
+local invites = {}
+
+local function inviteOf(playerId)
+    local invite = invites[playerId]
+    if invite and GetGameTimer() >= invite.ends then
+        invites[playerId] = nil
+        return nil
+    end
+    return invite
+end
+
+function Vault.uninvite(playerId)
+    invites[playerId] = nil
+end
+
+--@ Why this player can not become a member right now. What is known about their vaults has to be loaded
+local function unfit(v, record, target)
+    local most = v.kind.share.most
+    if record.owner == target.identifier or record.members[target.identifier] then
+        return "member_already"
+    end
+    if most and Registry.memberCount(record) >= most then
+        return "member_most"
+    end
+    local own, joined = countOf(v, target)
+    return not Owned.mayJoin(v.kind, own, joined) and "member_limit" or nil
+end
+
+local function join(record, key, by, byId, target, targetId, rights)
+    Registry.member(record, target.identifier, target.name(), rights)
+    saveSoon()
+    Vault.log("Vault share", ("%s [%d] let %s [%d] into %s with rights %d"):format(by.name(), byId, target.name(), targetId, record.id, rights))
+    RavenHooks.run("OnShared", byId, key, record.id, target.identifier, rights)
+end
+
 function manage.share(who, targetId, rights)
     local share = who.v.kind.share
     if not share or not who.record or not Owned.has(who.rights, "manage") then
@@ -435,18 +478,27 @@ function manage.share(who, targetId, rights)
             or #(GetEntityCoords(mine) - GetEntityCoords(theirs)) > (Config.ShareDistance or 5.0) then
             return nil, "not_near"
         end
-        if who.record.owner == target.identifier or who.record.members[target.identifier] then
-            return nil, "member_already"
+        if share.ask and inviteOf(targetId) then
+            return nil, "invite_waits"
         end
-        if share.most and Registry.memberCount(who.record) >= share.most then
-            return nil, "member_most"
+        local why = unfit(who.v, who.record, target)
+        if why then
+            return nil, why, target.name()
         end
         return target
     end
 
-    local target, why = check()
+    --@ How many vaults they are in already
+    local first = targetId ~= who.playerId and Config.FrameworkPlayer(targetId, LIST_FIELDS)
+    if first and not Vault.know(targetId, first) then
+        return "unavailable"
+    end
+    if not who.still("manage") then
+        return
+    end
+    local target, why, name = check()
     if not target then
-        return why
+        return why, name
     end
     local ok, refusal = RavenHooks.allow("WillShare", who.playerId, who.s.key, who.s.id, targetId, rights)
     if not ok then
@@ -458,19 +510,67 @@ function manage.share(who, targetId, rights)
     if not Owned.mayChange(who.rights, who.owns, { rights = 0 }, share.offer, rights) then
         return "not_yours"
     end
-    target, why = check()
+    target, why, name = check()
     if not target then
-        return why
+        return why, name
     end
 
-    Registry.member(who.record, target.identifier, target.name(), rights)
-    saveSoon()
+    if share.ask then
+        local seconds = Config.Invite and tonumber(Config.Invite.seconds) or 20
+        invites[targetId] = {
+            from = who.playerId, by = who.player.identifier, key = who.s.key, id = who.s.id, rights = rights, ends = GetGameTimer() + seconds * 1000,
+        }
+        TriggerClientEvent("raven_vault:invited", targetId, who.s.key, who.player.name(), who.record.name)
+        tell(who.playerId, "invite_sent", target.name())
+        return
+    end
+    join(who.record, who.s.key, who.player, who.playerId, target, targetId, rights)
     tell(who.playerId, "member_added", target.name())
     Config.FrameworkNotify(targetId, "shared_with", "info", who.player.name())
-    Vault.log("Vault share", ("%s [%d] let %s [%d] into %s with rights %d"):format(who.player.name(), who.playerId, target.name(), targetId, who.s.id, rights))
-    RavenHooks.run("OnShared", who.playerId, who.s.key, who.s.id, target.identifier, rights)
     sendPeople(who.playerId, who.player, who.s)
 end
+
+--@ The invited one said yes. Everything that let the other one ask has to hold still
+RegisterNetEvent("raven_vault:accept", function()
+    local playerId = source
+    local invite = inviteOf(playerId)
+    if not invite or RavenStorage.limited(playerId, "accept", 2, 1000) then
+        return
+    end
+    Vault.alone(playerId, "joining " .. invite.id, function()
+        local me = Config.FrameworkPlayer(playerId, LIST_FIELDS)
+        if not me or not Vault.know(playerId, me) then
+            notify(playerId, "unavailable")
+            return false
+        end
+        --@ Reading may have waited
+        if inviteOf(playerId) ~= invite then
+            return false
+        end
+        invites[playerId] = nil
+        local v, record = vaults[invite.key], Registry.get(invite.id)
+        local by = Config.FrameworkPlayer(invite.from, LIST_FIELDS)
+        local rights = record and by and by.identifier == invite.by and Vault.rightsOf(by, v, record) or nil
+        if not Owned.has(rights, "manage") or not Owned.mayChange(rights, record.owner == by.identifier, { rights = 0 }, v.kind.share.offer, invite.rights) then
+            notify(playerId, "invite_gone")
+            return false
+        end
+        local why = unfit(v, record, me)
+        if why then
+            notify(playerId, why == "member_limit" and "join_limit" or why, me.name())
+            return false
+        end
+        join(record, invite.key, by, invite.from, me, playerId, invite.rights)
+        tell(playerId, "joined", labelOf(v, record))
+        tell(invite.from, "member_added", me.name())
+        for _, s in ipairs(Vault.sessions[invite.from] or {}) do
+            if s.id == invite.id then
+                sendPeople(invite.from, by, s)
+            end
+        end
+        return true
+    end)
+end)
 
 --@ One right on or off. What the others are is read here, the page may not have the last answer yet
 function manage.rights(who, n, bit, on)
@@ -627,7 +727,7 @@ end
 
 function manage.delete(who)
     local record = who.record
-    if not record or not record.made or not (who.owns or who.v.cfg.shared and Owned.has(who.rights, "manage")) then
+    if not record or not record.made or not who.v.kind.delete or not (who.owns or who.v.cfg.shared and Owned.has(who.rights, "manage")) then
         return "not_yours"
     end
     if store:isEmpty(who.s.id) ~= true then
@@ -716,6 +816,7 @@ RegisterNetEvent("raven_vault:manage", function(n, act, a, b, c)
         return
     end
 
+    Vault.used(s)
     local function handle()
         local player, v = Vault.still(playerId, s)
         if not player then

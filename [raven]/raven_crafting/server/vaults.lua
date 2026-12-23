@@ -61,6 +61,29 @@ function Vaults.open(choice, playerId, player)
     return false
 end
 
+--@ A vault script can count the player as one who uses the vault while the craft runs. One without hold has no such limit
+---@return boolean held false when as many as can use it at once already do
+function Vaults.hold(choice)
+    local entry = source(choice.vault)
+    if not entry or type(entry.hold) ~= "function" then
+        return true
+    end
+    --@ Only a clear no stops the craft. A script that fails here is printed, and asked again when things are taken
+    choice.held = call(choice.vault, "hold", choice.id, choice.playerId, choice.vault.spec) ~= false
+    return choice.held
+end
+
+function Vaults.release(choice)
+    if not choice.held then
+        return
+    end
+    choice.held = nil
+    local entry = source(choice.vault)
+    if entry and type(entry.release) == "function" and call(choice.vault, "ready") then
+        call(choice.vault, "release", choice.id, choice.playerId, choice.vault.spec)
+    end
+end
+
 local BAG <const> = { item = "items", account = "accounts" }
 
 ---@return function|nil stored(kind, name) how much of it is in the vault

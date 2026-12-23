@@ -24,6 +24,41 @@ RegisterNetEvent("raven_vault:notify", function(...)
     Screen.say(...)
 end)
 
+local Invite = Config.Invite or {}
+local command = Invite.command ~= "" and Invite.command or nil
+local answerUntil = 0
+
+local function accept()
+    if GetGameTimer() < answerUntil then
+        answerUntil = 0
+        TriggerServerEvent("raven_vault:accept")
+    end
+end
+
+if command then
+    RegisterCommand(command, accept, false)
+    if Invite.key and Invite.key ~= "" then
+        RegisterKeyMapping(command, L.accept_vault, "keyboard", Invite.key)
+    end
+end
+
+--@ name is what the owner called the vault
+RegisterNetEvent("raven_vault:invited", function(key, from, name)
+    local cfg = Config.Vaults[key]
+    if not cfg then
+        return
+    end
+    local seconds = tonumber(Invite.seconds) or 20
+    answerUntil = GetGameTimer() + seconds * 1000
+    local how = Invite.key and Invite.key ~= "" and ("[%s]"):format(Invite.key) or "/" .. (command or "")
+    local text = L.invited:format(from, name or cfg.label, how)
+    if Config.Hooks.Invited then
+        Config.Hooks.Invited(text, seconds, accept)
+    else
+        Config.Hooks.Notify(text, "info", "invited")
+    end
+end)
+
 local function gradeOk(jobs)
     return VaultRules.gradeOk(jobs, job and job.name, job and job.grade)
 end

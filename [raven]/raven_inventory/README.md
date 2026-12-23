@@ -166,6 +166,7 @@ More fields of `openContainer`, all optional:
 info = {
     name = "Garage crew", owner = "Malee", mine = false,
     rights = { put = true, take = true, craft = false, history = true, manage = false },
+    crafting = true,                              -- false leaves crafting out of the filters of the history
     list = true,                                  -- a button back to the list, sends "list"
     two = true,                                   -- a button for a second one, sends "list"
     share = { offer = 15, most = 15, range = 5.0 }, -- people. offer is a sum of 1 put, 2 take, 4 history, 8 manage, 16 craft

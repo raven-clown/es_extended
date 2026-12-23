@@ -30,10 +30,46 @@ end)
 
 test("levels_can_be_left_out_or_turned_off", function()
     eq(read({ capacity = 10, levels = false }).levels, nil)
-    local kind = Owned.read({ capacity = 10, slots = 2, levels = { { capacity = 20 } } }, nil, true)
+    local kind = Owned.read({ capacity = 10, slots = 2, levels = { { capacity = 20 } } }, nil, { levels = false })
     eq(kind.levels, nil)
     eq(Owned.level(kind, { level = 1 }), 0)
     eq({ Owned.room(kind, 0) }, { 10, 2 })
+end)
+
+test("every_part_can_be_turned_off_for_all_vaults", function()
+    local full = { automatic = false, create = { most = 1 }, share = {}, levels = { { capacity = 20 } }, users = 1 }
+    local said = {}
+    local kind = Owned.read(full, function(text) said[#said + 1] = text end,
+        { create = false, share = false, levels = false, names = false, craft = false, delete = false, users = false })
+    eq({ kind.create, kind.share, kind.levels, kind.users, kind.rename, kind.craft, kind.delete, kind.kept }, { nil, nil, nil, nil, false, false, false, true })
+    eq(said, {})
+    kind = Owned.read(full, nil, {})
+    eq({ kind.create.most, kind.share ~= nil, #kind.levels, kind.users.most, kind.rename, kind.craft, kind.delete }, { 1, true, 1, 1, true, true, true })
+end)
+
+test("how_many_can_use_a_vault_is_a_number_or_a_table", function()
+    eq(read({ users = 2 }).users, { most = 2, crafting = true })
+    eq(read({ users = { most = 1, crafting = false, idle = 60 } }).users, { most = 1, crafting = false, idle = 60 })
+    eq(read({ users = { idle = 60 } }).users, { crafting = true, idle = 60 })
+    for _, none in ipairs({ 0, false }) do
+        local kind, said = read({ users = none })
+        eq({ kind.users, #said }, { nil, 0 })
+    end
+    local kind, said = read({ users = "two" })
+    eq({ kind.users, #said }, { nil, 1 })
+end)
+
+test("the_limit_that_is_reached_first_counts", function()
+    local kind = read({ create = { most = 2 }, perPlayer = 3, share = { joins = 2 } })
+    eq({ Owned.tally(kind, 1, 0) }, { 1, 2 })
+    eq({ Owned.tally(kind, 0, 2) }, { 2, 3 })
+    eq({ Owned.mayJoin(kind, 0, 1), Owned.mayJoin(kind, 0, 2), Owned.mayJoin(kind, 2, 1) }, { true, false, false })
+    kind = read({ create = {}, share = {} })
+    eq({ Owned.tally(kind, 7, 7) }, { 7 })
+    eq(Owned.mayJoin(kind, 50, 50), true)
+    local said
+    kind, said = read({ shared = true, perPlayer = 1 })
+    eq({ kind.perPlayer, #said }, { nil, 1 })
 end)
 
 test("mistakes_in_the_config_are_named", function()

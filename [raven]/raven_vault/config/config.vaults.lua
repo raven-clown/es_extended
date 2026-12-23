@@ -23,14 +23,25 @@
 --@ share     the owner picks who gets in: { most = 10, default = { "put", "take", "history" }, rights = { ... } }
 --@           rights are "put", "take", "craft" (scripts like raven_crafting may use what is in it for them, also without "take"),
 --@           "history" (may read it) and "manage" (name, upgrades, people). rights lists the ones the owner can hand out,
---@           default the ones a new member starts with. The owner switches each of them on and off per person
+--@           default the ones a new member starts with. The owner switches each of them on and off per person.
+--@           most: how many people fit in one vault besides the owner. nil or 0 means no limit
+--@           joins: how many vaults of this kind of others one player can be in. nil or 0 means no limit
+--@           ask: false adds a player without asking them, see Config.Invite
+--@ perPlayer how many vaults of this kind one player can have in all, created and joined together. 1: whoever is in the vault of
+--@           somebody else can neither create one nor join another. nil or 0 means no limit. The vault everybody has anyway does not
+--@           count. Players who are over a lower limit keep what they have. Not for shared vaults, their jobs say who gets in
+--@ users     how many can use one vault at the same time, for every kind of vault: 1, or { most = 2, crafting = true, idle = 120 }.
+--@           crafting: someone whose craft takes from it uses it too, until the craft is over. false does not count or stop them
+--@           idle: the vault closes for a player who did nothing with it for so many seconds, works without most as well
+--@           nil or 0 means no limit. Staff never count
 --@ levels    upgrades in order: { { capacity = 800, slots = 40, price = { ... }, require = { ... } }, ... }. capacity and slots above
 --@           are the start. A level that leaves one out keeps it, 0 means no limit. nil or false: this vault has no upgrades.
---@           Config.Levels = false turns them off everywhere
+--@           Config.Features turns this and the others off everywhere
 --@ manage    shared vaults: job name -> lowest grade that can name, upgrade, create and delete
 --@ craft     false: nothing in it can be used at a crafting table. Also job name -> lowest grade that can. nil follows take
 --@ history   false keeps none. For a shared vault also job name -> lowest grade that can read it. See Config.History
 --@ rename    false: no names. true: also a vault without create can be named by its owner
+--@ delete    false: a created vault can not be deleted by its owner
 
 --@ title   text floating over the points: { text = "Vault", distance = 12.0, offset = 0.85, scale = 0.35, font = 4,
 --@          outline = true, idle = { 103, 177, 186 }, active = { 62, 199, 88 } }
@@ -81,6 +92,9 @@ Config.Vaults = {
             most = 1,
             price = { { account = "money", count = 250000 } },
         },
+        --@ One family per player, their own or the one they joined
+        perPlayer = 1,
+        --@ users = { most = 2, crafting = true, idle = 120 },
         share = {
             most = 15,
             rights = { "put", "take", "craft", "history", "manage" },

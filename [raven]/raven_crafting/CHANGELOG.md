@@ -6,6 +6,7 @@ All notable changes to raven_crafting. Versions follow [semantic versioning](htt
 
 ### Added
 - Vaults a player created and vaults shared with them can be used at the tables, when the owner gave them the `craft` right in raven_vault. The workbench lists family vaults now
+- A craft that takes from a vault counts as using it until it is over, for vaults that limit how many use them at once. A source in `Config.VaultSources` can have `hold` and `release` for that, one without them works as before
 
 ### Changed
 - `config.vault.server.lua` asks raven_vault 2.11.0 for every vault of a kind. A copy from before works and uses the one vault it used before

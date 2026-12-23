@@ -132,6 +132,7 @@ Config.Locale = {
         pick_shared = "From %s",
         pick_locked = "Not available to you",
         pick_most = "You have as many as you can",
+        pick_in_use = "In use",
         pick_name = "Name it, or leave it empty",
         price = "Price",
         price_free = "Free",

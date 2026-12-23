@@ -70,6 +70,7 @@ export function mockMessages() {
         noAmmo: { WEAPON_KNIFE: true },
         dropCountdown: { lockpick: 10 },
         slots: 7,
+        ...(owned?.includes("vault:bare") ? { clicks: { shift: false, ctrl: false, alt: false }, moveKeys: {} } : {}),
       },
       favorites: ["items::phone"],
     },

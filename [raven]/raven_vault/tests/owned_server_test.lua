@@ -286,7 +286,7 @@ local function vaults()
         family = {
             label = "Family vault", shared = false, automatic = false, rules = copy(OPEN),
             create = { most = 1 },
-            share = { most = 2, rights = { "put", "take", "history", "manage" }, default = { "put", "take" } },
+            share = { most = 2, ask = false, rights = { "put", "take", "history", "manage" }, default = { "put", "take" } },
         },
         police = {
             label = "Armory", shared = true, id = "society:police", jobs = { police = 0 }, take = { police = 1 }, manage = { police = 3 }, rules = copy(OPEN),
@@ -859,7 +859,7 @@ test("levels_turned_off_take_nothing_away_and_come_back", function()
     Vault.store:flush()
     Registry.flush()
 
-    boot(function() Config.Levels = false end)
+    boot(function() Config.Features = { levels = false } end)
     fire(1, "visit", false, 1)
     local n = opened(1).n
     eq({ opened(1).info.l, told(1) }, { 0, "upgraded" })
@@ -1358,6 +1358,215 @@ test("other_scripts_can_do_it_all_too", function()
     eq({ world.api.createVault("plain", "char:one"), world.api.createVault("family") }, {})
     eq(world.api.getStorageId(1, "family"), nil)
     eq(world.api.personalId("char:one", "family"), nil)
+end)
+
+local function asking()
+    Config.Vaults.family.share.ask = nil
+end
+
+local function onlyOne()
+    Config.Vaults.family.perPlayer = 1
+    Config.Vaults.family.create.most = 3
+end
+
+test("someone_who_is_asked_gets_in_only_after_saying_yes", function()
+    start(asking)
+    local box = family(1, "Home")
+    fire(1, "manage", box.n, "share", 2)
+    eq({ told(1), last("invited", 2) }, { "invite_sent", { "raven_vault:invited", 2, "family", "Player1", "Home" } })
+    eq(next(Registry.get(box.id).members), nil)
+    fire(1, "manage", box.n, "share", 2)
+    eq(told(1), "invite_waits")
+    fire(3, "accept")
+    eq(next(Registry.get(box.id).members), nil)
+    fire(2, "accept")
+    eq({ told(1), told(2), Registry.get(box.id).members["char:two"].rights }, { "member_added", "joined", 3 })
+    fire(1, "manage", box.n, "share", 3)
+    world.time = world.time + 20000
+    fire(3, "accept")
+    eq(Registry.get(box.id).members["char:three"], nil)
+end)
+
+test("an_invitation_is_worth_nothing_once_the_one_who_asked_may_not_any_more", function()
+    start(asking)
+    local box = family(1)
+    fire(1, "manage", box.n, "share", 2)
+    world.players[1] = nil
+    fire(2, "accept")
+    eq({ told(2), next(Registry.get(box.id).members) }, { "invite_gone" })
+
+    start(function() asking() onlyOne() end)
+    box = family(1)
+    fire(1, "manage", box.n, "share", 2)
+    family(2)
+    fire(2, "accept")
+    eq({ told(2), next(Registry.get(box.id).members) }, { "join_limit" })
+end)
+
+test("one_family_vault_per_person_counts_the_one_they_joined", function()
+    start(onlyOne)
+    local box = family(1)
+    fire(1, "manage", box.n, "share", 2)
+    fire(2, "visit", false, 1)
+    eq(last("list", 2)[4][2], { k = "family", c = 0, j = 1 })
+    fire(2, "create", "family", nil, 1)
+    eq(told(2), "too_many")
+    local other = family(3)
+    fire(3, "manage", other.n, "share", 2)
+    eq(told(3), "member_limit")
+    fire(3, "manage", other.n, "share", 1)
+    eq(told(3), "member_limit")
+    fire(1, "manage", box.n, "remove", 1)
+    fire(3, "manage", other.n, "share", 2)
+    eq(told(3), "member_added")
+    fire(1, "visit", false, 1)
+    fire(1, "create", "family", nil, 1)
+    eq(told(1), "too_many")
+end)
+
+test("how_many_vaults_of_others_someone_is_in_has_a_limit_of_its_own", function()
+    start(function() Config.Vaults.family.share.joins = 1 end)
+    local one, three = family(1), family(3)
+    fire(1, "manage", one.n, "share", 2)
+    fire(3, "manage", three.n, "share", 2)
+    eq(told(3), "member_limit")
+    eq(family(2).key, "family")
+end)
+
+local function busy(users)
+    return function() Config.Vaults.police.users = users end
+end
+
+local function officers()
+    for id = 1, 3 do
+        world.players[id].job = { name = "police", grade = 3 }
+    end
+end
+
+test("only_as_many_as_the_config_says_use_a_vault_at_once", function()
+    start(busy(1))
+    officers()
+    fire(1, "open", "police", 1)
+    eq(opened(1).key, "police")
+    fire(2, "open", "police", 1)
+    eq({ opened(2), told(2) }, { nil, "in_use" })
+    fire(2, "visit", false, 1)
+    eq({ last("list", 2)[3][2].k, last("list", 2)[3][2].b }, { "police", true })
+    fire(1, "open", "police", 1)
+    eq(count("opened"), 2, "the one who has it opens it again")
+    fire(1, "close")
+    fire(2, "open", "police", 1)
+    eq(opened(2).key, "police")
+end)
+
+test("two_who_open_at_the_same_moment_do_not_both_get_the_last_place", function()
+    start(busy(1))
+    officers()
+    Config.Hooks.CanOpen = function(id)
+        if id == 1 then
+            Config.Hooks.CanOpen = nil
+            fire(2, "open", "police", 1)
+        end
+        return true
+    end
+    fire(1, "open", "police", 1)
+    eq({ opened(1), opened(2).key, told(1) }, { nil, "police", "in_use" })
+end)
+
+test("a_craft_counts_as_using_the_vault", function()
+    start(busy(1))
+    officers()
+    local id = "society:police"
+    eq(world.api.holdVault(1, "police", id), true)
+    fire(2, "open", "police", 1)
+    eq({ opened(2), told(2) }, { nil, "in_use" })
+    eq({ world.api.holdVault(2, "police", id), world.api.canTake(2, "police") }, { false })
+    fire(1, "open", "police", 1)
+    eq(opened(1).key, "police", "the same player counts once")
+    fire(1, "action", "put", "items", "bread", 1, opened(1).n)
+    fire(1, "close")
+    world.api.releaseVault(1, id)
+    fire(2, "open", "police", 1)
+    eq(opened(2).key, "police")
+    eq(world.api.holdVault(1, "police", id), false)
+    eq(world.api.takeFor(1, "police", id, "items", "bread", 1), false)
+end)
+
+test("a_craft_lets_go_when_the_player_or_the_script_is_gone", function()
+    for _, gone in ipairs({
+        function() source = 1 world.handlers.playerDropped() end,
+        function() world.handlers.onResourceStop("other_script") end,
+    }) do
+        start(busy(1))
+        officers()
+        eq(world.api.holdVault(1, "police", "society:police"), true)
+        gone()
+        eq(world.api.holdVault(2, "police", "society:police"), true)
+    end
+end)
+
+test("crafting_can_be_left_out_of_the_limit_and_without_one_everybody_uses_it", function()
+    for _, users in ipairs({ { most = 1, crafting = false }, false }) do
+        start(busy(users))
+        officers()
+        fire(1, "open", "police", 1)
+        eq({ world.api.holdVault(2, "police", "society:police"), world.api.holdVault(3, "police", "society:police") }, { true, true })
+    end
+    fire(2, "open", "police", 1)
+    eq(opened(2).key, "police")
+end)
+
+test("a_vault_nobody_does_anything_with_closes", function()
+    start(busy({ most = 1, idle = 60 }))
+    officers()
+    hold(1, "bread", 5)
+    local loops, wait = {}, Wait
+    for i, fn in ipairs(threads()) do
+        loops[i] = coroutine.create(fn)
+    end
+    local function second()
+        Wait = coroutine.yield
+        for _, co in ipairs(loops) do
+            if coroutine.status(co) == "suspended" then
+                assert(coroutine.resume(co))
+            end
+        end
+        Wait = wait
+    end
+    second()
+    fire(1, "open", "police", 1)
+    world.time = world.time + 50000
+    fire(1, "action", "put", "items", "bread", 1, opened(1).n)
+    world.time = world.time + 50000
+    second()
+    eq(last("closed", 1), nil)
+    world.time = world.time + 10000
+    second()
+    eq(why(last("closed", 1)[3]), "idle_closed")
+end)
+
+test("with_everything_off_a_created_vault_still_opens", function()
+    start()
+    local box = family(1, "Home")
+    fire(1, "manage", box.n, "share", 2)
+    fire(1, "close")
+    world.api.flush()
+    boot(function()
+        Config.Features = { create = false, share = false, levels = false, names = false, craft = false, delete = false, users = false }
+    end)
+    eq(world.errors, {})
+    fire(1, "visit", false, 1)
+    eq({ last("list", 1)[3][2].m, last("list", 1)[4] }, { "Home", {} })
+    fire(1, "pick", 2, 1)
+    local n = opened(1).n
+    eq(opened(1).id, box.id)
+    for _, call in ipairs({ { "share", 3 }, { "rename", "Mine" }, { "delete" }, { "upgrade", 0 } }) do
+        fire(1, "manage", n, table.unpack(call))
+        eq(told(1), "not_yours", call[1])
+    end
+    fire(1, "create", "family", nil, 1)
+    fire(2, "visit", false, 1)
+    eq({ opened(2).id, world.api.usableVaults(1, "family") }, { "player:char:two", {} })
 end)
 
 test("moving_a_vault_takes_its_level_and_owner_along", function()

@@ -18,7 +18,11 @@ function GetCurrentResourceName() return "raven_vault" end
 function AddEventHandler(name, fn) world.handlers[name] = fn end
 function RegisterNetEvent(name, fn) world.handlers[name] = fn or world.handlers[name] end
 function TriggerServerEvent(name, ...) world.sent[#world.sent + 1] = { name, ... } end
-function RegisterCommand(command, onPress) world.input = { command, nil, onPress } end
+function RegisterCommand(command, onPress)
+    world.input = { command, nil, onPress }
+    world.commands = world.commands or {}
+    world.commands[command] = onPress
+end
 function RegisterKeyMapping(_, _, _, key) world.input[2] = key end
 function TriggerEvent(name, text, kind)
     if name == "esx:showNotification" then world.notes[#world.notes + 1] = { text, kind } end
@@ -300,11 +304,46 @@ end)
 test("without_levels_the_screen_gets_no_upgrades", function()
     load(function(path)
         if path == "config/config.general.lua" then
-            Config.Levels = false
+            Config.Features = { levels = false }
         end
     end)
     opened("family:1", "family", { s = 1, n = 12, r = 31, l = 0, q = true, d = true })
     eq({ world.container.info.levels, world.container.info.start.capacity, world.container.slots }, { nil, 1000, 40 })
+end)
+
+test("what_is_turned_off_is_not_on_the_screen", function()
+    load(function(path)
+        if path == "config/config.general.lua" then
+            Config.Features = { share = false, names = false, delete = false, levels = false, craft = false }
+            Config.History.enabled = false
+        end
+    end)
+    opened("family:1", "family", { s = 1, n = 12, r = 31, l = 0, q = true, d = true })
+    local info = world.container.info
+    eq({ info.share, info.rename, info.leave, info.delete, info.levels, info.rights.history, info.crafting }, { nil, false, false, false, nil, false, false })
+end)
+
+test("the_list_says_which_limit_counts_and_what_is_in_use", function()
+    load()
+    world.handlers["raven_vault:list"]({ { k = "family", m = "Home", b = true } }, { { k = "personal", c = 1 }, { k = "family", c = 0, j = 1 } })
+    local new = world.picker.new
+    eq({ world.picker.rows[1].full, new[1].count, new[1].most, new[2].count, new[2].most }, { true, 1, 2, 1, 1 })
+end)
+
+test("an_invitation_is_accepted_once_and_only_in_time", function()
+    load()
+    local accept = world.commands.vaultaccept
+    accept()
+    eq(#world.sent, 0)
+    world.handlers["raven_vault:invited"]("family", "Malee", "Home")
+    eq(world.notes[1], { "Malee wants to share Home with you. Accept with [Y]", "info" })
+    accept()
+    accept()
+    eq(world.sent, { { "raven_vault:accept" } })
+    world.handlers["raven_vault:invited"]("family", "Malee")
+    world.time = world.time + 20000
+    accept()
+    eq(#world.sent, 1)
 end)
 
 test("the_move_hook_hears_both_sides_of_a_move_between_vaults", function()

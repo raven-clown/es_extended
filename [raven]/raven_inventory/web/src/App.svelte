@@ -63,7 +63,7 @@
       : [],
   );
   // Trunks and searches have nothing to show below the items
-  const foot = $derived(ui.secondary && (!!ui.picker || ui.boxes.some((b) => b.info || b.all)));
+  const foot = $derived(ui.secondary && (!!ui.picker || ui.boxes.length > 1 || ui.boxes.some((b) => b.all || (b.info && help.length))));
   const storeTo = $derived(destination("primary", ui.sendTo, ui.boxes));
   const storeBox = $derived(storeTo ? boxOf(ui.boxes, storeTo) : null);
   const storable = $derived(storeBox?.all ? allFrom("primary") : []);

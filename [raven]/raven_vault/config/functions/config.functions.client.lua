@@ -15,6 +15,12 @@ Config.Hooks.Notify = function(text, kind, code)
     TriggerEvent(Config.EventRoute.notify, text, kind, look.duration, look.title)
 end
 
+--@ Somebody wants to let the player into a vault. seconds is how long they can say yes. The key and the command of Config.Invite
+--@ work by themselves, a window of your own calls accept(): if exports.my_dialog:Ask(text) then accept() end
+Config.Hooks.Invited = function(text, seconds, accept)
+    TriggerEvent(Config.EventRoute.notify, text, "info", seconds * 1000)
+end
+
 --@ The text shown while the player stands at a point, and taking it away again
 --@ point = { key = the name in Config.Vaults, index = its place in locations, coords = vector3 }. The key of a place in
 --@ Config.Points is "point_1" and so on

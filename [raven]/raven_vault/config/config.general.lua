@@ -22,9 +22,25 @@ Config.DistanceSlack = 1.5
 --@ Two vaults open next to each other with the bag beside them. A place can say otherwise with two = true or false
 Config.Two = true
 
---@ Upgrades of vaults. false turns them off for all of them: no upgrade page, and every vault has the capacity and slots it starts with.
---@ Upgrades players already have are remembered and count again after true. For one kind of vault only, leave out its `levels`
-Config.Levels = true
+--@ What vaults can do. false turns it off for all of them, and its buttons and pages are gone from the screen. Nothing is deleted:
+--@ after true it is all there again. For one kind of vault only, leave the setting of that name out in config.vaults.lua.
+--@ History, two vaults at once and moving everything have their own settings below
+Config.Features = {
+    --@ Getting new vaults. The ones players have already stay theirs
+    create = true,
+    --@ Letting others in. Off, only the owner gets into a vault
+    share = true,
+    --@ Upgrades. Off, every vault has the capacity and slots it starts with
+    levels = true,
+    --@ Giving a vault a name. Names they have already stay
+    names = true,
+    --@ Using what is in a vault at a crafting table
+    craft = true,
+    --@ Deleting a vault that was created
+    delete = true,
+    --@ The limit for how many use a vault at the same time (`users`)
+    users = true,
+}
 
 --@ Moving everything at once and moving what fits of a stack. false leaves one item at a time
 Config.MoveAll = true
@@ -34,6 +50,10 @@ Config.Names = { least = 2, most = 24, blocked = {} }
 
 --@ How close a player has to be to be added to a vault, meters
 Config.ShareDistance = 5.0
+
+--@ Someone who is added to a vault says yes first, by this key or command, within so many seconds. key = "" leaves the command only.
+--@ How they are asked is Config.Hooks.Invited in config.functions.client.lua. share = { ask = false } on a vault adds them right away
+Config.Invite = { seconds = 20, command = "vaultaccept", key = "Y" }
 
 --@ Who took what and when, read in the vault itself. A vault can turn it off with history = false
 --@ days: older lines are deleted, 0 keeps all of them | page: lines loaded at a time

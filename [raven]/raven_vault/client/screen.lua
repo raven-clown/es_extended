@@ -18,7 +18,7 @@ local pagesWork = Inventory.events.panel ~= nil and Inventory.page ~= nil
 
 local kinds = {}
 for key, cfg in pairs(Config.Vaults) do
-    kinds[key] = Owned.read(cfg, nil, Config.Levels == false)
+    kinds[key] = Owned.read(cfg, nil, Config.Features)
 end
 Screen.kinds = kinds
 
@@ -135,12 +135,13 @@ local function infoOf(vault, raw)
             manage = manages,
             craft = Owned.has(rights, "craft"),
         },
+        crafting = kind.craft,
         list = raw.c == true and Inventory.picker ~= nil,
         two = raw.t == true and Inventory.picker ~= nil,
         share = shares and { offer = kind.share.offer, most = kind.share.most, range = Config.ShareDistance or 5.0 } or nil,
         rename = kind.rename and manages and names() or false,
         leave = kind.share ~= nil and not raw.q and not vault.admin,
-        delete = raw.d == true and (raw.q == true or kind.shared and manages),
+        delete = raw.d == true and kind.delete and (raw.q == true or kind.shared and manages),
         level = raw.l or 0,
         start = { capacity = kind.capacity, slots = kind.slots },
         levels = levelsOf(kind),
@@ -216,7 +217,8 @@ RegisterNetEvent("raven_vault:info", function(n, raw)
     end
 end)
 
---@ rows = { k type, m name, l level, o owner, u used, z slots used, n when it is open }, new = { k type, c how many, f not allowed }
+--@ rows = { k type, m name, l level, o owner, u used, z slots used, n when it is open, b others use it and there is no place left },
+--@ new = { k type, c how many they created, j how many they joined, f not allowed }
 RegisterNetEvent("raven_vault:list", function(rows, new)
     if not Inventory.picker or late() then
         return
@@ -239,18 +241,21 @@ RegisterNetEvent("raven_vault:list", function(rows, new)
             slotsUsed = row.z,
             capacity = capacity,
             slots = slots,
+            full = row.b,
         }
     end
     for i, entry in ipairs(new) do
         local cfg, kind = Config.Vaults[entry.k], kinds[entry.k]
+        local count, most = Owned.tally(kind, entry.c, entry.j or 0)
         data.new[i] = {
             key = entry.k,
             label = cfg.label,
             icon = cfg.icon or "lucide:vault",
             capacity = kind.capacity,
             slots = kind.slots,
-            count = entry.c,
-            most = kind.create.most,
+            count = count,
+            most = most,
+            unnamed = not kind.rename or nil,
             locked = entry.f == true,
             price = priceOf(kind.create.price),
         }

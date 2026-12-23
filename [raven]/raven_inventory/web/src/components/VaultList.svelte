@@ -61,6 +61,7 @@
           <span class="sub">
             {#if r.owner}{fill(t.pick_shared, r.owner)}{:else if r.name}{sc(r.label)}{/if}
             {#if r.level}<i>{fill(t.up_level, r.level)}</i>{/if}
+            {#if r.full && !r.open}<em><Icon name="users" size={11} />{t.pick_in_use}</em>{/if}
           </span>
         </span>
         <span class="room">
@@ -98,7 +99,7 @@
               <div class="make">
                 <PriceList price={k.price} />
                 <div class="line">
-                  <input type="text" class:wrong={!nameOk(name, picker.names)} placeholder={t.pick_name} bind:value={name} spellcheck="false" tabindex={opened === k.key ? 0 : -1} />
+                  {#if !k.unnamed}<input type="text" class:wrong={!nameOk(name, picker.names)} placeholder={t.pick_name} bind:value={name} spellcheck="false" tabindex={opened === k.key ? 0 : -1} />{/if}
                   <button type="button" class="act go" tabindex={opened === k.key ? 0 : -1} disabled={busy || !canPay(ui.items, k.price) || !nameOk(name, picker.names)} onclick={() => create(k)}>{t.pick_create}</button>
                 </div>
               </div>
@@ -200,6 +201,13 @@
     font-style: normal;
     color: var(--accent);
   }
+  .sub em {
+    display: inline-flex;
+    align-items: center;
+    gap: calc(4 * var(--u));
+    font-style: normal;
+    color: var(--text-2);
+  }
   .room {
     display: flex;
     flex-direction: column;
@@ -246,6 +254,7 @@
   }
   .line {
     display: flex;
+    justify-content: flex-end;
     gap: calc(8 * var(--u));
   }
   input {

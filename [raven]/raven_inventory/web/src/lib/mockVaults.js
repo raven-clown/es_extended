@@ -47,6 +47,15 @@ const vaults = {
   },
 };
 
+// ?vaults=bare is a vault of a server that turned everything off
+vaults["vault:bare"] = {
+  label: "Family vault", icon: "users", capacity: 1000, slots: null,
+  items: [thing("bread", "Bread", 20), thing("iron", "Iron", 12), thing("wood", "Wood", 5)],
+  info: { mine: true, rights: { put: true, take: true }, crafting: false, list: true, level: 0, start: { capacity: 1000 }, rename: false, leave: false, delete: false },
+};
+const LISTED = ["vault:mine", "vault:family", "vault:friend"];
+const FULL = "vault:friend";
+
 const people = {
   owner: "Somchai Jaidee",
   rows: [
@@ -71,15 +80,15 @@ const titleOf = (v) => `${v.info.name || v.label}  ${v.items.filter((i) => i.typ
 
 export function mockBox(id) {
   const v = vaults[id];
-  return { id, items: v.items.map((i) => ({ ...i })), block, title: titleOf(v), label: v.label, icon: v.icon, slots: v.slots, part: true, all: true, info: v.info };
+  return { id, items: v.items.map((i) => ({ ...i })), block, title: titleOf(v), label: v.label, icon: v.icon, slots: v.slots, part: true, all: id !== "vault:bare", info: v.info };
 }
 
 export function mockPicker() {
   return {
     id: "vault:list",
     names: { least: 2, most: 24 },
-    rows: Object.entries(vaults).map(([id, v]) => ({
-      id, icon: v.icon, label: v.label, name: v.info.name, owner: v.info.owner, level: v.info.level, capacity: v.capacity, slots: v.slots,
+    rows: LISTED.map((id) => [id, vaults[id]]).map(([id, v]) => ({
+      id, full: id === FULL || undefined, icon: v.icon, label: v.label, name: v.info.name, owner: v.info.owner, level: v.info.level, capacity: v.capacity, slots: v.slots,
       used: v.items.reduce((sum, i) => sum + (i.type === "items" ? i.count : 0), 0), slotsUsed: v.items.filter((i) => i.type !== "accounts").length,
     })),
     new: [
@@ -143,7 +152,7 @@ export function mockVaults(name, body) {
   const info = () => ({ action: "info", slot, info: { ...v.info }, label: v.label, slots: v.slots || false });
   if (act === "list") return [{ action: "picker", picker: mockPicker() }];
   if (act === "pick") {
-    const next = Object.keys(vaults)[data.index - 1];
+    const next = LISTED[data.index - 1];
     shown[data.slot - 1] = next;
     return [{ action: "box", slot: data.slot, box: mockBox(next) }];
   }

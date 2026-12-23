@@ -56,10 +56,10 @@ local vaultCount = 0
 for key, cfg in pairs(Config.Vaults) do
     local kind = Owned.read(cfg, function(text, ...)
         Console.warning("config", "Config.Vaults.%s: %s", key, text:format(...))
-    end, Config.Levels == false)
+    end, Config.Features)
     if kind.kept and not Registry.on then
         Console.warning("config", "Config.Vaults.%s: create, share, levels and names need the functions of the new config.database.lua", key)
-        kind.create, kind.share, kind.levels, kind.rename, kind.kept = nil, nil, nil, false, false
+        kind.create, kind.share, kind.levels, kind.rename, kind.made, kind.kept = nil, nil, nil, false, false, false
     end
 
     local items = cfg.item
@@ -106,8 +106,8 @@ local function rulesAt(v, level, rights)
             mode = v.cfg.mode or Config.Mode,
             capacity = capacity,
             slots = slots,
-            --@ Bound items stay out of a vault others can be let into
-            personal = not v.cfg.shared and not v.kind.share,
+            --@ Bound items stay out of a vault others can be let into, also while sharing is turned off
+            personal = not v.cfg.shared and not v.cfg.share,
             exact = exact,
             canPut = Owned.has(rights, "put"),
             canTake = Owned.has(rights, "take"),
@@ -283,6 +283,22 @@ end
 
 Vault.describeAll = describeAll
 
+--@ How many others use a vault that has no place left for this player, and how many can. nil when there is one
+---@param crafting boolean|nil A script asks, and the vault may not count those
+local function crowd(v, id, playerId, crafting)
+    local users = v.kind.users
+    if not users or not users.most or crafting and not users.crafting then
+        return nil
+    end
+    local others = Seats.others(id, sessions, playerId)
+    if others < users.most then
+        return nil
+    end
+    return others, users.most
+end
+
+Vault.crowd = crowd
+
 local handles = 0
 
 ---@param opts table { place, id, admin, remote, title, slot, listed }
@@ -315,7 +331,17 @@ local function begin(playerId, key, opts)
         elseif err then
             notify(playerId, err)
         end
-        return err ~= nil
+        if err then
+            return true
+        end
+        local others, most = nil, nil
+        if not s.admin then
+            others, most = crowd(v, s.id, playerId)
+        end
+        if others then
+            notify(playerId, "in_use", others, most)
+        end
+        return others ~= nil
     end
 
     s.id = opts.id or storageId(player, v)
@@ -381,7 +407,7 @@ local function begin(playerId, key, opts)
     end
 
     handles = handles + 1
-    s.n = handles
+    s.n, s.at = handles, GetGameTimer()
     if not mine then
         mine = {}
         sessions[playerId] = mine
@@ -509,6 +535,13 @@ RegisterNetEvent("raven_vault:close", function(n)
     end
 end)
 
+--@ The player did something with this vault, so it does not close by itself
+local function used(s)
+    s.at = GetGameTimer()
+end
+
+Vault.used = used
+
 --@ The player when they may still use this vault. Closes it when they may not
 local function still(playerId, s, fields)
     local player, v = Config.FrameworkPlayer(playerId, fields), vaults[s.key]
@@ -620,6 +653,10 @@ RegisterNetEvent("raven_vault:action", function(act, kind, name, amount, n, part
             return
         end
     end
+    used(s)
+    if target then
+        used(target)
+    end
     part = part == true and Config.MoveAll ~= false
     local ok, why, moved, player = shift(playerId, s, target, act, kind, name, amount, { part = part })
     if not ok then
@@ -685,6 +722,10 @@ RegisterNetEvent("raven_vault:all", function(act, list, n, to)
     if not list or #list == 0 then
         return
     end
+    used(s)
+    if target then
+        used(target)
+    end
 
     local lines, stayed, first, player = {}, {}, nil, nil
     local copies = MOST_COPIES
@@ -746,6 +787,7 @@ AddEventHandler("playerDropped", function()
     local mine = sessions[playerId]
     sessions[playerId] = nil
     Vault.leave(playerId)
+    Seats.left(playerId)
     for identifier, id in pairs(people) do
         if id == playerId then
             people[identifier] = nil
@@ -804,7 +846,14 @@ CreateThread(function()
         for playerId in pairs(sessions) do
             all[#all + 1] = playerId
         end
+        local now = GetGameTimer()
         for _, playerId in ipairs(all) do
+            for _, s in ipairs({ table.unpack(sessions[playerId] or {}) }) do
+                local users = vaults[s.key].kind.users
+                if users and users.idle and not s.admin and now - s.at >= users.idle * 1000 then
+                    drop(playerId, s, "idle_closed")
+                end
+            end
             recheck(playerId)
         end
     end
@@ -836,6 +885,8 @@ AddEventHandler("onResourceStop", function(name)
     if name == GetCurrentResourceName() then
         Registry.flush(true)
         History.last()
+    else
+        Seats.stopped(name)
     end
 end)
 
@@ -853,7 +904,7 @@ if Config.AdminCommand and Config.AdminCommand ~= "" then
             return notify(admin.source, "no_access")
         end
         local ids = { storageId(target, v) }
-        if v.kind.create then
+        if v.kind.made then
             if not know(target.source, target) then
                 return notify(admin.source, "unavailable")
             end
@@ -939,7 +990,29 @@ end
 exports("canTake", function(playerId, key)
     playerId = tonumber(playerId)
     local id, v = reach(playerId, key)
-    return id and RavenHooks.allow("CanOpen", playerId, v.key, id) and id or nil
+    return id and not crowd(v, id, playerId, true) and RavenHooks.allow("CanOpen", playerId, v.key, id) and id or nil
+end)
+
+--@ For a script that uses a vault for a while, like a craft: the player counts as one who uses it until releaseVault, or until
+--@ they leave or the script stops. false when as many as can use it at once already do
+exports("holdVault", function(playerId, key, id)
+    playerId = tonumber(playerId)
+    local mine, v = reach(playerId, key, id)
+    if not mine then
+        return false
+    end
+    --@ Nothing waits between looking and taking the place
+    if crowd(v, mine, playerId, true) then
+        return false
+    end
+    if v.kind.users and v.kind.users.most and v.kind.users.crafting then
+        Seats.hold(mine, playerId, GetInvokingResource() or "?")
+    end
+    return true
+end)
+
+exports("releaseVault", function(playerId, id)
+    Seats.release(id, tonumber(playerId), GetInvokingResource() or "?")
 end)
 
 --@ Every vault of a kind the player may use the things of right now: the one they have anyway, the ones they created and the
@@ -952,7 +1025,7 @@ exports("usableVaults", function(playerId, key)
         return {}
     end
     local ids, out = { storageId(player, v) }, {}
-    if (v.kind.create or v.kind.share) and know(playerId, player) then
+    if (v.kind.made or v.kind.share) and know(playerId, player) then
         local owned, shared = Registry.of(Owned.owner(v.cfg.shared, v.key, player.identifier), v.key)
         for _, list in ipairs({ owned, shared }) do
             for _, id in ipairs(list) do
@@ -1008,7 +1081,8 @@ exports("takeFor", function(playerId, key, id, kind, name, amount, logged)
         return false
     end
     --@ The hook may have waited. A script that stopped meanwhile can not give back what it takes
-    if by ~= "?" and GetResourceState(by) ~= "started" or reach(playerId, key, id) ~= id or not store:remove(id, kind, name, amount) then
+    if by ~= "?" and GetResourceState(by) ~= "started" or reach(playerId, key, id) ~= id or crowd(v, id, playerId, true)
+        or not store:remove(id, kind, name, amount) then
         return false
     end
     moved(playerId, v.key, id, "take", kind, name, amount, by, logged)
@@ -1041,7 +1115,7 @@ end)
 exports("personalIds", function(identifier)
     local ids = Rules.personalIds(configs, identifier)
     for key, v in pairs(vaults) do
-        if v.kind.create and not v.cfg.shared then
+        if v.kind.made and not v.cfg.shared then
             if type(identifier) ~= "string" or not Registry.load(identifier) then
                 return nil
             end
