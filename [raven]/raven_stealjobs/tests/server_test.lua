@@ -504,6 +504,16 @@ test("a_game_that_fails_to_open_again_and_again_is_lost", function()
     eq({ ended()[1], me.items.gas }, { 3, 1 })
 end)
 
+test("without_free_failures_the_first_one_is_lost", function()
+    load({ { name = "cable", cooldown = { point = 60, onFail = false }, game = "ring" } }, function() Config.GameFailures = { free = 0, refill = 600000 } end)
+    world.game = nil
+    for _ = 1, 2 do
+        steal()
+        finish()
+        eq(ended()[1], 2)
+    end
+end)
+
 test("a_game_the_server_can_not_start_is_always_free", function()
     load({ { name = "cable", cooldown = 60, game = "ring", needs = { item = "gas" } } })
     world.players[1].items.gas = 1

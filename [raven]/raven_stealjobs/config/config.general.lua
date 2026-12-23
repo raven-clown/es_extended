@@ -98,7 +98,7 @@ Config.Nearby = {
 Config.GameResource = "raven_minigames"
 
 --@ How often the game of a player may fail to open without a cost: free times in a row, and the ms until one more is free. After that
---@ it counts as lost. A game the server could not start never counts
+--@ it counts as lost, with free = 0 always. A game the server could not start never counts
 Config.GameFailures = { free = 2, refill = 600000 }
 
 --@ The category of raven_logs, or the name in Config.DiscordLogs of the core without raven_logs. "" turns the logs off

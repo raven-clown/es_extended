@@ -38,6 +38,9 @@ local function dodges(identifier, asked)
     if GetGameTimer() == asked or GetResourceState(Config.GameResource) ~= "started" then
         return false
     end
+    if FREE < 1 then
+        return true
+    end
     local now = GetGameTimer()
     for who, row in pairs(failures) do
         if now - row.at > FREE * FREE_MS then
