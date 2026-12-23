@@ -19,6 +19,28 @@ Config.IdleUnload = 600000
 --@ Extra distance the server allows on top of a location radius before it closes the vault
 Config.DistanceSlack = 1.5
 
+--@ Two vaults open next to each other with the bag beside them. A place can say otherwise with two = true or false
+Config.Two = true
+
+--@ Moving everything at once and moving what fits of a stack. false leaves one item at a time
+Config.MoveAll = true
+
+--@ Names players give their vaults, in letters. blocked is a list of words no name may have in it
+Config.Names = { least = 2, most = 24, blocked = {} }
+
+--@ How close a player has to be to be added to a vault, meters
+Config.ShareDistance = 5.0
+
+--@ Who took what and when, read in the vault itself. A vault can turn it off with history = false
+--@ days: older lines are deleted, 0 keeps all of them | page: lines loaded at a time
+--@ staff: what an admin moves with the admin command is in it too, as "Staff"
+Config.History = {
+    enabled = true,
+    days = 14,
+    page = 30,
+    staff = true,
+}
+
 --@ Admin command that opens another player's personal vault. Leave empty to disable
 Config.AdminCommand = "vaultinspect"
 
@@ -37,6 +59,11 @@ Config.Logs = {
     -- ["Vault take"] = false,
     -- ["Vault inspect"] = false,
     -- ["Vault purge"] = false,
+    -- ["Vault create"] = false,
+    -- ["Vault upgrade"] = false,
+    -- ["Vault share"] = false,
+    -- ["Vault rename"] = false,
+    -- ["Vault delete"] = false,
     --@ Taken and put back by a script for a player. Scripts that write a log of their own, like raven_crafting, leave no line here
     -- ["Vault script take"] = false,
     -- ["Vault script put"] = false,

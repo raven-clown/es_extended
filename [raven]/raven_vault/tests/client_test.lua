@@ -13,6 +13,7 @@ end
 
 local world
 
+function GetGameTimer() return world.time end
 function GetCurrentResourceName() return "raven_vault" end
 function AddEventHandler(name, fn) world.handlers[name] = fn end
 function RegisterNetEvent(name, fn) world.handlers[name] = fn or world.handlers[name] end
@@ -62,6 +63,10 @@ exports = {
         openContainer = function(_, data) world.container = data return not world.refuse end,
         patchContainer = function(_, id, snapshot, title) world.patched = { id, snapshot, title } end,
         close = function() world.closed = true end,
+        openPicker = function(_, data) world.picker = data return not world.refuse end,
+        dropContainer = function(_, id) world.dropped = id end,
+        setContainerInfo = function(_, id, data) world.info = { id, data } end,
+        setContainerPage = function(_, id, page, data) world.page = { id, page, data } end,
     },
 }
 
@@ -76,13 +81,16 @@ end
 local HOME = vector3(-1082.07, -247.79, 37.76)
 local ARMORY = vector3(451.83, -973.23, 30.69)
 
-local function load()
-    world = { handlers = {}, sent = {}, notes = {}, threads = {}, blips = 0, pos = vector3(0.0, 0.0, 0.0), job = { name = "unemployed", grade = 0 } }
+local function load(tweak)
+    world = { time = 100000, handlers = {}, sent = {}, notes = {}, threads = {}, blips = 0, pos = vector3(0.0, 0.0, 0.0), job = { name = "unemployed", grade = 0 } }
     Config, RavenPoints, RavenPointsRules, RavenPointsAdapter = nil, nil, nil, nil
     local manifest = __read("raven_vault/fxmanifest.lua")
     for _, block in ipairs({ "shared_scripts", "client_scripts" }) do
         for _, path in ipairs(scripts(manifest, block)) do
             load_module(path:sub(1, 1) == "@" and path:sub(2) or "raven_vault/" .. path)
+            if tweak then
+                tweak(path)
+            end
         end
     end
     world.handlers.onClientResourceStart("raven_vault")
@@ -109,7 +117,7 @@ test("standing_at_a_vault_shows_the_prompt_and_the_key_opens_it", function()
     stand(HOME)
     eq(world.text, "[E] Personal vault")
     press()
-    eq(world.sent, { { "raven_vault:open", "personal", 1 } })
+    eq(world.sent, { { "raven_vault:visit", "personal", 1 } })
 end)
 
 test("the_text_ui_shows_the_prompt_without_raven_notify", function()
@@ -155,7 +163,7 @@ test("a_broken_text_hook_does_not_stop_the_points", function()
     print = real
     eq(printed, 1)
     press()
-    eq(world.sent, { { "raven_vault:open", "personal", 1 } })
+    eq(world.sent, { { "raven_vault:visit", "personal", 1 } })
 end)
 
 test("a_job_vault_shows_only_to_its_job", function()
@@ -216,4 +224,201 @@ test("a_refused_container_tells_the_server", function()
     world.refuse = true
     world.handlers["raven_vault:opened"]("player:x", "police", {})
     eq(world.sent, { { "raven_vault:close" } })
+end)
+
+local function last()
+    return world.sent[#world.sent]
+end
+
+local function opened(id, key, info)
+    world.handlers["raven_vault:opened"](id, key, { i = {} }, "0 / 500", nil, nil, info)
+end
+
+local function panel(cid, act, data)
+    world.handlers["raven_inventory:containerPanel"](cid, act, data or {})
+end
+
+local function two()
+    load()
+    opened("player:me", "personal", { s = 1, n = 11, r = 15, l = 0, q = true, c = true, t = true })
+    opened("family:1", "family", { s = 2, n = 12, r = 7, l = 1, o = "Malee", d = true, c = true, t = true, m = "Garage crew" })
+end
+
+test("an_older_inventory_config_opens_the_one_vault_of_a_place_as_before", function()
+    load(function(path)
+        if path == "config/functions/config.inventory.client.lua" then
+            local old = Config.Inventory
+            Config.Inventory = { events = { action = old.events.action, closed = old.events.closed }, isOpen = old.isOpen, open = old.open, update = old.update, close = old.close }
+        end
+    end)
+    stand(HOME)
+    press()
+    eq(last(), { "raven_vault:open", "personal", 1 })
+    opened("player:me", "personal", { s = 1, n = 3, r = 15 })
+    eq({ world.container.all, world.container.part }, { false, false })
+end)
+
+test("a_place_of_its_own_shows_to_whom_it_has_something_for", function()
+    local spot = vector3(5.0, 5.0, 5.0)
+    load(function(path)
+        if path == "config/config.vaults.lua" then
+            Config.Points = { { label = "Depot", vaults = { "police", "nothing" }, coords = spot, radius = 2.0 } }
+        end
+    end)
+    stand(spot)
+    eq(world.text, nil)
+    world.handlers["esx:setJob"]({ name = "police", grade = 0 })
+    stand(spot)
+    eq(world.text, "[E] Depot")
+    press()
+    eq(last(), { "raven_vault:visit", false, 1 })
+end)
+
+test("two_vaults_stand_next_to_each_other_and_moves_name_theirs", function()
+    two()
+    eq({ world.container.id, world.container.slot, world.container.slots }, { "vault:family:1", 2, 60 })
+    local info = world.container.info
+    eq({ info.name, info.owner, info.mine, info.leave, info.delete, info.rename, info.level }, { "Garage crew", "Malee", false, true, false, false, 1 })
+    eq(info.rights, { put = true, take = true, history = true, manage = false })
+    eq(info.levels[2], { capacity = 4000, slots = 100, price = { { kind = "accounts", name = "money", count = 500000 } } })
+
+    local act = world.handlers["raven_inventory:containerAction"]
+    act("vault:family:1", "take", "items", "bread", 5, { part = true })
+    eq(last(), { "raven_vault:action", "take", "items", "bread", 5, 12, true })
+    act("vault:player:me", "pass", "items", "bread", 5, { part = true, to = "vault:family:1" })
+    eq(last(), { "raven_vault:action", "pass", "items", "bread", 5, 11, true, 12 })
+    act("vault:player:me", "pass", "items", "bread", 5, { to = "vault:other" })
+    eq(#world.sent, 2, "a target that is not open")
+
+    world.handlers["raven_inventory:containerAll"]("vault:player:me", "put", { { kind = "items", name = "bread", count = 5 }, { kind = "weapon", name = "WEAPON_BAT", count = 0 } })
+    eq(last(), { "raven_vault:all", "put", { { 1, "bread" }, { 3, "WEAPON_BAT" } }, 11 })
+
+    world.handlers["raven_vault:update"]("player:me", { d = 1 }, "3 / 500")
+    eq(world.patched, { "vault:player:me", { d = 1 }, "Personal vault  3 / 500" })
+end)
+
+test("the_move_hook_hears_both_sides_of_a_move_between_vaults", function()
+    two()
+    local seen = {}
+    Config.Hooks.WillMove = function(act, _, name, _, key)
+        seen[#seen + 1] = act .. " " .. name .. " " .. key
+        return name ~= "gold", "not_allowed"
+    end
+    world.handlers["raven_inventory:containerAction"]("vault:player:me", "pass", "items", "bread", 1, { to = "vault:family:1" })
+    eq(seen, { "take bread personal", "put bread family" })
+    local before = #world.sent
+    world.handlers["raven_inventory:containerAll"]("vault:player:me", "take", { { kind = "items", name = "gold", count = 1 } })
+    eq(#world.sent, before)
+    eq(world.notes, { { Config.Locale.not_allowed, "error" } })
+    world.handlers["raven_inventory:containerAll"]("vault:player:me", "take", { { kind = "items", name = "gold", count = 1 }, { kind = "items", name = "bread", count = 1 } })
+    eq(last(), { "raven_vault:all", "take", { { 1, "bread" } }, 11 })
+end)
+
+test("closing_one_of_two_keeps_the_other_and_closing_the_window_lets_go_of_both", function()
+    two()
+    local closed = {}
+    Config.Hooks.Closed = function(id) closed[#closed + 1] = id end
+    panel("vault:player:me", "close")
+    eq(last(), { "raven_vault:close", 11 })
+    world.handlers["raven_vault:gone"](11)
+    eq({ world.dropped, closed }, { "vault:player:me", { "player:me" } })
+    world.handlers["raven_inventory:containerAction"]("vault:family:1", "take", "items", "bread", 1)
+    eq(last(), { "raven_vault:action", "take", "items", "bread", 1, 12 })
+
+    two()
+    Config.Hooks.Closed = function() end
+    world.handlers["raven_inventory:containerClosed"]("vault:player:me")
+    world.handlers["raven_inventory:containerClosed"]("vault:family:1")
+    eq(world.sent, { { "raven_vault:close" } })
+end)
+
+test("the_list_shows_what_the_config_knows_and_picks_by_number", function()
+    load()
+    world.handlers["raven_vault:list"]({ { k = "personal", u = 12, z = 2, l = 0 }, { k = "family", m = "Home", l = 1, o = "Malee" } }, { { k = "personal", c = 1 }, { k = "family", c = 1, f = true } })
+    local rows, new = world.picker.rows, world.picker.new
+    eq({ rows[1].label, rows[1].capacity, rows[1].slots, rows[1].used, rows[1].slotsUsed }, { "Personal vault", 500, nil, 12, 2 })
+    eq({ rows[2].name, rows[2].owner, rows[2].capacity, rows[2].slots, rows[2].level }, { "Home", "Malee", 2000, 60, 1 })
+    eq({ new[1].key, new[1].count, new[1].most, new[1].locked, new[1].price }, { "personal", 1, 2, false, { { kind = "accounts", name = "money", count = 50000 } } })
+    eq(new[2].locked, true)
+
+    panel("raven_vault:list", "pick", { index = 2, slot = 1 })
+    eq(last(), { "raven_vault:pick", 2, 1 })
+    panel("raven_vault:list", "pick", { index = 9, slot = 1 })
+    panel("raven_vault:list", "create", { key = "police", slot = 1 })
+    eq(#world.sent, 1)
+    panel("raven_vault:list", "create", { key = "personal", name = "Loot", slot = 1 })
+    eq(last(), { "raven_vault:create", "personal", "Loot", 1 })
+    Config.Hooks.CanOpen = function() return false, "no_access" end
+    panel("raven_vault:list", "pick", { index = 1, slot = 1 })
+    eq({ #world.sent, world.notes }, { 2, { { Config.Locale.no_access, "error" } } })
+end)
+
+test("the_list_knows_which_vault_is_open", function()
+    two()
+    panel("vault:player:me", "list")
+    eq(last(), { "raven_vault:look" })
+    world.handlers["raven_vault:list"]({ { k = "personal", n = 11 }, { k = "family" } }, {})
+    eq({ world.picker.rows[1].id, world.picker.rows[2].id }, { "vault:player:me", "row:2" })
+end)
+
+test("a_vault_that_comes_after_the_window_was_closed_is_sent_back", function()
+    load()
+    world.handlers["raven_vault:list"]({ { k = "personal" } }, {})
+    panel("raven_vault:list", "pick", { index = 1, slot = 1 })
+    world.handlers["raven_inventory:containerClosed"]("raven_vault:list")
+    eq(#world.sent, 1, "nothing was open on the server")
+    opened("player:me", "personal", { s = 1, n = 21, r = 15 })
+    eq({ world.container, last() }, { nil, { "raven_vault:close", 21 } })
+    opened("player:me", "personal", { s = 1, n = 22, r = 15 })
+    eq(world.container.id, "vault:player:me", "only the late one")
+
+    load()
+    world.handlers["raven_vault:list"]({ { k = "personal" } }, {})
+    panel("raven_vault:list", "pick", { index = 1, slot = 1 })
+    world.handlers["raven_inventory:containerClosed"]("raven_vault:list")
+    stand(HOME)
+    press()
+    opened("player:me", "personal", { s = 1, n = 23, r = 15 })
+    eq(world.container.id, "vault:player:me", "asked for again")
+end)
+
+test("the_pages_ask_the_server_and_get_names_and_kinds", function()
+    two()
+    panel("vault:family:1", "history", { before = 0 })
+    eq(last(), { "raven_vault:manage", 12, "history", 0 })
+    panel("vault:family:1", "history", { before = 40, person = 2, act = 1 })
+    eq(last(), { "raven_vault:manage", 12, "history", 40, 2, 1 })
+    world.handlers["raven_vault:history"](12, { { 9, 1700, 1, 2, 3, "WEAPON_BAT", 1 } }, { { 1, "Malee" } }, nil, true)
+    eq(world.page, { "vault:family:1", "history", { rows = { { n = 9, at = 1700, who = 1, act = 2, kind = "weapon", name = "WEAPON_BAT", amount = 1 } }, names = { { 1, "Malee" } }, more = false, first = true } })
+
+    panel("vault:family:1", "share", { target = 7 })
+    eq(last(), { "raven_vault:manage", 12, "share", 7 })
+    panel("vault:family:1", "rights", { member = 3, rights = 5 })
+    eq(last(), { "raven_vault:manage", 12, "rights", 3, 5 })
+    panel("vault:player:me", "rename", {})
+    eq(last(), { "raven_vault:manage", 11, "rename", "" })
+    panel("vault:player:me", "upgrade", { level = 0 })
+    eq(last(), { "raven_vault:manage", 11, "upgrade", 0 })
+    local before = #world.sent
+    panel("vault:player:me", "wipe", {})
+    eq(#world.sent, before)
+    world.handlers["raven_vault:people"](12, { { 3, "Anan", 7, true } }, "Malee")
+    eq(world.page, { "vault:family:1", "people", { owner = "Malee", rows = { { n = 3, name = "Anan", rights = 7, me = true } } } })
+end)
+
+test("a_new_level_or_name_reaches_the_open_vault", function()
+    two()
+    world.handlers["raven_vault:info"](11, { r = 15, l = 2, m = "Loot", q = true })
+    eq({ world.info[1], world.info[2].info.name, world.info[2].info.level }, { "vault:player:me", "Loot", 2 })
+    world.info = nil
+    world.handlers["raven_vault:info"](99, { r = 15, l = 2 })
+    eq(world.info, nil)
+end)
+
+test("what_stayed_is_told_with_its_names", function()
+    two()
+    world.handlers["raven_vault:stayed"](nil, { { "items", "bread" }, { "items", "water" } }, 5)
+    eq(world.notes[1][1], Config.Locale.some_stayed:format(5) .. ": bread, water, ...")
+    world.handlers["raven_vault:stayed"](RavenNotice.new(Config.Locale).pack("storage_full", "error"), {}, 1)
+    eq(world.notes[2][1], Config.Locale.storage_full)
 end)

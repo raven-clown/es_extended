@@ -22,7 +22,57 @@ local function read(xPlayer)
         removeItem = function(item, count)
             return xPlayer.removeInventoryItem(item, count) ~= false
         end,
+        --@ How much of a price the player has. kind is "item", "account" or "weapon", a weapon is 1 or 0
+        held = function(kind, name)
+            if kind == "weapon" then
+                return xPlayer.hasWeapon(name) and 1 or 0
+            end
+            if kind == "account" then
+                local account = xPlayer.getAccount(name)
+                return account and math.floor(account.money) or 0
+            end
+            local item = xPlayer.getInventoryItem(name)
+            return item and item.count or 0
+        end,
+        --@ Takes one entry of a price: { kind, name, count }
+        ---@return boolean taken, table|nil weapon What give needs to hand the same weapon back
+        take = function(thing, reason)
+            if thing.kind == "account" then
+                return xPlayer.removeAccountMoney(thing.name, thing.count, reason) ~= false
+            end
+            if thing.kind == "weapon" then
+                local _, weapon = xPlayer.getWeapon(thing.name)
+                if not weapon then
+                    return false
+                end
+                xPlayer.removeWeapon(thing.name)
+                return true, { ammo = weapon.ammo, tint = weapon.tintIndex, components = weapon.components }
+            end
+            return xPlayer.removeInventoryItem(thing.name, thing.count, reason) ~= false
+        end,
+        --@ Gives back what take took a moment ago
+        give = function(thing, reason, weapon)
+            if thing.kind == "account" then
+                return xPlayer.addAccountMoney(thing.name, thing.count, reason)
+            end
+            if thing.kind == "weapon" then
+                xPlayer.addWeapon(thing.name, weapon and weapon.ammo or 0)
+                if weapon and weapon.tint and weapon.tint > 0 then
+                    xPlayer.setWeaponTint(thing.name, weapon.tint)
+                end
+                for _, component in ipairs(weapon and weapon.components or {}) do
+                    xPlayer.addWeaponComponent(thing.name, component)
+                end
+                return true
+            end
+            return xPlayer.addInventoryItem(thing.name, thing.count, reason, true)
+        end,
     }
+end
+
+--@ True when the player meets a require of config.vaults.lua, for example { groups = { vip = true }, duty = true }
+function Config.FrameworkAllowed(playerId, require)
+    return (exports.raven_core:meetsRequirement(playerId, require)) == true
 end
 
 --@ The player as raven_vault reads them. fields limits what the core builds, nil builds everything
@@ -44,18 +94,19 @@ function Config.FrameworkNotify(playerId, key, kind, ...)
     TriggerClientEvent("raven_vault:notify", playerId, notice.pack(key, kind, ...))
 end
 
---@ The command admins use to open a player's personal vault. run(admin, target, vaultKey)
+--@ The command admins use to open a player's vault. run(admin, target, vaultKey, number)
 function Config.FrameworkAdminCommand(command, run)
     ESX.RegisterCommand(command, Config.AdminGroup or "admin", function(xPlayer, args)
         if xPlayer then
-            run(read(xPlayer), args.playerId and read(args.playerId), args.vault)
+            run(read(xPlayer), args.playerId and read(args.playerId), args.vault, math.tointeger(tonumber(args.number)))
         end
     end, false, {
-        help = "Open a player's personal vault",
+        help = "Open a player's vault",
         validate = false,
         arguments = {
             { name = "playerId", help = "Player id", type = "player" },
             { name = "vault", help = "Vault name (default personal)", type = "string" },
+            { name = "number", help = "Which one, when there are several (default 1)", type = "any" },
         },
     })
 end

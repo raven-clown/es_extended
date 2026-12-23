@@ -20,6 +20,39 @@ Config.Hooks.WillMove = function(playerId, vaultKey, storageId, act, kind, name,
     return true
 end
 
---@ amount is what was really moved
+--@ amount is what was really moved. A move from one vault into another runs both hooks twice, once for each vault
 Config.Hooks.OnMove = function(playerId, vaultKey, storageId, act, kind, name, amount)
+end
+
+--@ Before a player gets a new vault, before its price is taken. name is what they want to call it, nil for no name
+Config.Hooks.WillCreate = function(playerId, vaultKey, name)
+    return true
+end
+
+Config.Hooks.OnCreated = function(playerId, vaultKey, storageId, name)
+end
+
+--@ level is the one it would get, 1 is the first upgrade
+Config.Hooks.WillUpgrade = function(playerId, vaultKey, storageId, level)
+    return true
+end
+
+Config.Hooks.OnUpgraded = function(playerId, vaultKey, storageId, level)
+end
+
+--@ Before a player lets another one into a vault. rights is a sum of 1 put, 2 take, 4 history and 8 manage
+Config.Hooks.WillShare = function(playerId, vaultKey, storageId, targetId, rights)
+    return true
+end
+
+--@ rights is nil when the person was taken out
+Config.Hooks.OnShared = function(playerId, vaultKey, storageId, identifier, rights)
+end
+
+--@ Before an empty vault is deleted by its owner
+Config.Hooks.WillDelete = function(playerId, vaultKey, storageId)
+    return true
+end
+
+Config.Hooks.OnDeleted = function(playerId, vaultKey, storageId)
 end

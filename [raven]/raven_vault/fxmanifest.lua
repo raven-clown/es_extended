@@ -3,9 +3,9 @@ game "gta5"
 lua54 "yes"
 
 name "raven_vault"
-description "Personal and shared vaults for raven_core, shown in raven_inventory"
+description "Personal, family and job vaults for raven_core, shown in raven_inventory"
 author "raven-clown"
-version "2.10.1"
+version "2.11.0"
 
 dependencies {
     "raven_core",
@@ -21,7 +21,9 @@ shared_scripts {
     "config/config.vaults.lua",
     "config/config.locale.lua",
     "config/config.events.lua",
+    "@raven_lib/shared/domain/things.lua",
     "shared/domain/vault.lua",
+    "shared/domain/owned.lua",
 }
 
 client_scripts {
@@ -32,6 +34,7 @@ client_scripts {
     "config/functions/config.framework.client.lua",
     "config/functions/config.inventory.client.lua",
     "config/functions/config.functions.client.lua",
+    "client/screen.lua",
     "client/main.lua",
 }
 
@@ -44,5 +47,8 @@ server_scripts {
     "@raven_lib/storage.lua",
     "config/functions/config.framework.server.lua",
     "config/functions/config.functions.server.lua",
+    "server/registry.lua",
+    "server/history.lua",
     "server/main.lua",
+    "server/manage.lua",
 }

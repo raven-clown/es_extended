@@ -1,9 +1,7 @@
 local Inventory = Config.Inventory
 local L = Config.Locale
+local kinds = Screen.kinds
 
-local openId = nil
-local openHeader = nil
-local openKey = nil
 local waiting = false
 local job = nil
 
@@ -22,87 +20,90 @@ RavenPoints.removed = function(...)
     RavenHooks.run("PropRemoved", ...)
 end
 
---@ Why a hook of config.functions.client.lua said no
-local function refused(why)
-    if why then
-        Config.Hooks.Notify(L[why] or why, "error", L[why] and why or nil)
-    end
-end
-
-local notice = RavenNotice.new(L, Config.FrameworkItemLabel)
-
 RegisterNetEvent("raven_vault:notify", function(...)
-    Config.Hooks.Notify(notice.read(...))
+    Screen.say(...)
 end)
 
---@ What cannot go in or out, by vault. An admin may take anything
-local blocks = {}
+local function gradeOk(jobs)
+    return VaultRules.gradeOk(jobs, job and job.name, job and job.grade)
+end
 
-local function blockOf(key, admin)
-    if admin then
-        local open = { type = "blacklist", list = {} }
-        return { items = open, weapons = open, accounts = open }
+--@ True when a place has a vault for the job of the player
+local function hasAny(keys)
+    for _, key in ipairs(keys) do
+        if gradeOk(Config.Vaults[key].jobs) then
+            return true
+        end
     end
-    if not blocks[key] then
-        blocks[key] = RavenStorageRules.block(RavenStorageRules.rules(Config.Vaults[key].rules))
+    return false
+end
+
+--@ look is where the prop, ped, marker and blip are written, at the place itself
+local function add(point, look, at, blip)
+    local function placed(cfg)
+        return cfg and cfg.model and {
+            model = cfg.model,
+            heading = at.heading or cfg.heading,
+            offset = cfg.offset,
+            ground = cfg.ground,
+            collision = cfg.collision,
+            animation = cfg.animation,
+        } or nil
     end
-    return blocks[key]
+    point.coords = at.coords
+    point.radius = at.radius or 1.5
+    point.marker = look.marker
+    point.blip = blip and look.blip or nil
+    point.object = placed(look.object)
+    point.ped = placed(look.ped)
+    point.title = look.title
+    point.vehicle = false
+    point.text = L.press_open:format(point.name)
+    RavenPoints.add(point)
 end
 
-local function titled(header, count)
-    return count and (header .. "  " .. count) or header
-end
-
-local function finish()
-    local id, key = openId, openKey
-    openId, openKey = nil, nil
-    RavenHooks.run("Closed", id, key)
-end
-
-local function canSee(cfg)
-    return VaultRules.gradeOk(cfg.jobs, job and job.name, job and job.grade)
+--@ The vaults a place opens, without names that are not in Config.Vaults
+local function known(first, more)
+    local out = { first }
+    for _, key in ipairs(more or {}) do
+        if Config.Vaults[key] then
+            out[#out + 1] = key
+        end
+    end
+    return out
 end
 
 local function build()
     RavenPoints.clear()
     for key, cfg in pairs(Config.Vaults) do
-        for index, loc in ipairs(cfg.locations or {}) do
-            local object = nil
-            if cfg.object and cfg.object.model then
-                object = {
-                    model = cfg.object.model,
-                    heading = loc.heading or cfg.object.heading,
-                    offset = cfg.object.offset,
-                    ground = cfg.object.ground,
-                    collision = cfg.object.collision,
-                }
-            end
-            local ped = nil
-            if cfg.ped and cfg.ped.model then
-                ped = {
-                    model = cfg.ped.model,
-                    heading = loc.heading or cfg.ped.heading,
-                    offset = cfg.ped.offset,
-                    collision = cfg.ped.collision,
-                    animation = cfg.ped.animation,
-                }
-            end
-            RavenPoints.add({
+        for index, at in ipairs(cfg.locations or {}) do
+            local keys = known(key, at.vaults)
+            add({
                 key = key,
                 index = index,
-                coords = loc.coords,
-                radius = loc.radius or 1.5,
-                marker = cfg.marker,
-                blip = index == 1 and cfg.blip or nil,
-                object = object,
-                ped = ped,
-                title = cfg.title,
-                vehicle = false,
-                text = L.press_open:format(cfg.label),
+                name = cfg.label,
+                openTime = cfg.openTime,
+                --@ A place with one plain vault opens it, the others may have a list to show
+                where = Inventory.picker and (#keys > 1 or kinds[key].kept) and key or nil,
                 canSee = function()
-                    return canSee(cfg)
+                    return hasAny(keys)
                 end,
-            })
+            }, cfg, at, index == 1)
+        end
+    end
+    for index, at in ipairs(Inventory.picker and Config.Points or {}) do
+        local keys = known(nil, at.vaults)
+        if keys[1] then
+            add({
+                key = "point_" .. index,
+                index = index,
+                name = at.label or Config.Vaults[keys[1]].label,
+                openTime = at.openTime,
+                where = false,
+                canSee = function()
+                    return gradeOk(at.jobs) and hasAny(keys)
+                end,
+            }, at, at, true)
         end
     end
     RavenPoints.refreshBlips()
@@ -130,76 +131,25 @@ AddEventHandler("onClientResourceStart", function(name)
 end)
 
 RavenPoints.input(Config.Interact.command, L.open, Config.Interact.key, function(p)
-    if openId or waiting or Inventory.isOpen() then
+    if waiting or Screen.busy() or Inventory.isOpen() then
         return
     end
     local ok, why = RavenHooks.allow("CanOpen", p.key)
     if not ok then
-        return refused(why)
+        return Screen.refused(why)
     end
-    local cfg = Config.Vaults[p.key]
-    if cfg.openTime and cfg.openTime > 0 then
+    if p.openTime and p.openTime > 0 then
         waiting = true
-        local done = RavenHooks.ask("Progress", false, cfg.label, cfg.openTime)
+        local done = RavenHooks.ask("Progress", false, p.name, p.openTime)
         waiting = false
         if not done then
             return
         end
     end
-    TriggerServerEvent("raven_vault:open", p.key, p.index)
-end)
-
-RegisterNetEvent("raven_vault:opened", function(id, key, snapshot, count, admin, header)
-    local cfg = Config.Vaults[key]
-    if not cfg then
-        return TriggerServerEvent("raven_vault:close")
-    end
-    openId, openKey = id, key
-    openHeader = header or cfg.label
-    local ok = Inventory.open({
-        id = "vault:" .. id,
-        store = snapshot,
-        block = blockOf(key, admin),
-        title = titled(openHeader, count),
-        label = cfg.label,
-        icon = cfg.icon or "lucide:vault",
-    })
-    if not ok then
-        openId, openKey = nil, nil
-        return TriggerServerEvent("raven_vault:close")
-    end
-    RavenHooks.run("Opened", id, key)
-end)
-
-RegisterNetEvent("raven_vault:update", function(id, snapshot, count)
-    if openId == id then
-        Inventory.update("vault:" .. id, snapshot, count and titled(openHeader, count) or nil)
-    end
-end)
-
-RegisterNetEvent("raven_vault:closed", function(reason)
-    if openId then
-        finish()
-        Inventory.close()
-    end
-    if reason then
-        Config.Hooks.Notify(notice.read(reason))
-    end
-end)
-
-AddEventHandler(Inventory.events.action, function(cid, act, kind, name, amount)
-    if openId and cid == "vault:" .. openId then
-        local ok, why = RavenHooks.allow("WillMove", act, kind, name, amount, openKey)
-        if not ok then
-            return refused(why)
-        end
-        TriggerServerEvent("raven_vault:action", act, kind, name, amount)
-    end
-end)
-
-AddEventHandler(Inventory.events.closed, function(cid)
-    if openId and cid == "vault:" .. openId then
-        finish()
-        TriggerServerEvent("raven_vault:close")
+    Screen.fresh()
+    if p.where == nil then
+        TriggerServerEvent("raven_vault:open", p.key, p.index)
+    else
+        TriggerServerEvent("raven_vault:visit", p.where, p.index)
     end
 end)
