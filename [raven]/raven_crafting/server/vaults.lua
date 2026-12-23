@@ -77,6 +77,7 @@ end
 
 --@ Puts things back. What does not go back is printed with everything needed to give it to the player by hand
 function Vaults.back(choice, things, who)
+    choice.out = nil
     for i = 1, #things do
         local entry = things[i]
         if call(choice.vault, "give", choice.id, entry.kind, entry.name, entry.count, choice.playerId, choice.vault.spec) ~= true then
@@ -89,6 +90,7 @@ end
 --@ Everything or nothing
 function Vaults.take(choice, things, who)
     local taken = {}
+    choice.out = taken
     for i = 1, #things do
         local entry = things[i]
         if call(choice.vault, "remove", choice.id, entry.kind, entry.name, entry.count, choice.playerId, choice.vault.spec) ~= true then
@@ -98,4 +100,16 @@ function Vaults.take(choice, things, who)
         taken[i] = entry
     end
     return true
+end
+
+--@ What was taken is used up
+function Vaults.done(choice)
+    choice.out = nil
+end
+
+--@ The resource stops while a vault still answers: what is out already goes back
+function Vaults.undo(choice, who)
+    if choice.out then
+        Vaults.back(choice, choice.out, who)
+    end
 end

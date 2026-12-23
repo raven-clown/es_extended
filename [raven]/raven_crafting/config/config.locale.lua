@@ -31,6 +31,7 @@ Config.Locale = {
     full = "You have no room for %s",
     have_weapon = "You already carry %s",
     limit = "You can craft this again in %s minutes",
+    rest = "You can craft again in %s seconds",
     game_lost = "You did not manage it",
     game_failed = "The game did not start, nothing was used",
 }

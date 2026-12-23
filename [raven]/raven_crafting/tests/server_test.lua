@@ -453,7 +453,7 @@ test("a_vault_gives_what_the_player_does_not_carry", function()
     local me, home = world.players[1], world.vaults.home
     eq({ me.items.iron, me.items.sword, me.money.money }, { 0, 1, 0 })
     eq({ home.items.iron, home.items.wood, home.accounts.money }, { 7, 1, 430 })
-    eq(world.logs[1][2], "Player1 [1] made sword x1 at bench, with the vault home:1 of raven_vault")
+    eq(world.logs[1][2], "Player1 [1] made sword x1 at bench, from the vault home:1 of raven_vault: iron x3, money x70, wood x1")
 end)
 
 test("without_picking_the_vault_only_the_inventory_counts", function()
@@ -559,8 +559,8 @@ test("a_game_comes_first_and_losing_it_fails_or_stops", function()
     eq(play("ring", nil), { 5, 0, Config.Locale.game_failed })
 end)
 
-local function gamble(lost, onGame, more)
-    load({ { gives = { item = "sword" }, uses = { item = "iron" }, game = { name = "ring", lost = lost } } }, nil, more)
+local function gamble(lost, onGame, more, back)
+    load({ { gives = { item = "sword" }, uses = { item = "iron" }, onFail = back, game = { name = "ring", lost = lost } } }, nil, more)
     hold({ iron = 5 })
     world.game = false
     world.onGame = onGame
@@ -587,7 +587,52 @@ test("a_lost_game_is_paid_before_the_player_can_do_anything", function()
         end
         first = false
     end)
-    eq({ world.players[1].items.iron, #sent("raven_crafting:round"), #sent("raven_crafting:made") }, { 2, 0, 3 })
+    eq({ world.players[1].items.iron, #sent("raven_crafting:round"), #sent("raven_crafting:made") }, { 4, 0, 1 })
+end)
+
+test("a_lost_game_ends_the_row_and_the_next_craft_waits_for_its_time", function()
+    gamble("fail", nil, { duration = 8000 })
+    finish()
+    eq({ world.players[1].items.iron, world.games, #sent("raven_crafting:ended") }, { 4, { "ring" }, 1 })
+    start(1, 1)
+    eq({ told(), world.games }, { { "You can craft again in 6 seconds" }, { "ring" } })
+    world.time = world.time + 8000
+    start(1, 1)
+    finish()
+    eq({ world.players[1].items.iron, #world.games }, { 3, 2 })
+end)
+
+test("a_full_bag_loses_the_consolation_and_not_the_loss", function()
+    gamble("fail", function()
+        world.players[1].max = 1
+        world.players[1].items.hammer = 9
+    end, nil, { { item = "wood", count = 5 }, { item = "ash" } })
+    finish()
+    local mine = world.players[1].items
+    eq({ mine.iron, mine.wood, mine.ash }, { 4, nil, 1 })
+end)
+
+test("a_stop_while_the_vault_answers_puts_back_what_is_out", function()
+    vaulted()
+    start(1, 1, 1, { vault = 1 })
+    local calls = 0
+    world.onVault = function()
+        calls = calls + 1
+        if calls == 2 then
+            world.handlers.onResourceStop("raven_crafting")
+            coroutine.yield()
+        end
+    end
+    assert(coroutine.resume(world.threads[1]))
+    world.time = world.time + 5000
+    assert(coroutine.resume(world.threads[1]))
+    local home = world.vaults.home
+    eq({ calls, home.items.iron, home.items.wood, home.accounts.money }, { 2, 10, 2, 500 })
+    vaulted()
+    start(1, 1, 1, { vault = 1 })
+    finish()
+    world.handlers.onResourceStop("raven_crafting")
+    eq(world.vaults.home.items.iron, 7, "a craft that is over stays paid")
 end)
 
 test("stopping_walking_away_or_a_full_bag_during_the_game_does_not_save_the_ingredients", function()
@@ -666,15 +711,19 @@ end)
 test("a_player_who_left_while_the_table_opened_is_not_kept", function()
     load({ SWORD }, nil, { vaults = { { source = "raven_vault", vault = "home" } } })
     world.vaults.home = { items = {}, accounts = {} }
-    fire(1, "raven_crafting:open", 1, 1)
-    eq(#sent("raven_crafting:opened"), 1)
     local real = Config.VaultSources.raven_vault.read
     Config.VaultSources.raven_vault.read = function(...)
         world.players[1] = nil
         return real(...)
     end
     fire(1, "raven_crafting:open", 1, 1)
-    eq(world.console, {})
+    for i = 1, 20 do
+        local name, value = debug.getupvalue(world.handlers.playerDropped, i)
+        if name == "seen" then
+            return eq(value[1], nil)
+        end
+    end
+    error("the test does not find what it looks at")
 end)
 
 test("stopping_ends_it_and_keeps_what_was_made", function()

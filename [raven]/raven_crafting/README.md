@@ -89,7 +89,7 @@ Every field can also stand in one of its `methods`. A method uses what the recip
 | `limit` | `{ count = 5, hours = 24 }` with `days`, `hours`, `minutes` or `seconds`. `tries = true` counts failures, `name` shares it with other recipes |
 | `duration` | ms one craft takes, 300 at least |
 | `most` | The most in a row |
-| `game` | `"ring"` or `{ name = "ring", difficulty = "hard" }`. Losing it, or stopping while it is on, is a failure and paid at once. `lost = "stop"` stops and uses nothing |
+| `game` | `"ring"` or `{ name = "ring", difficulty = "hard" }`. Losing it, or stopping while it is on, is a failure and paid at once, it ends the row and the next craft waits for the time of this one. `lost = "stop"` stops and uses nothing |
 | `act`, `effects` | Names of `config.effects.lua`, or tables like the ones there |
 | `vaults` | `{ { source = "raven_vault", vault = "personal" } }` |
 | `jobs`, `require` | Who can use it |
@@ -170,7 +170,7 @@ Sent to [raven_logs](../raven_logs/README.md) in the category `crafting`, or to 
 
 | Title | When |
 | --- | --- |
-| `Crafted` | A player is done: what, how many, how many failed, which vault |
+| `Crafted` | A player is done: what, how many, how many failed, and everything that came out of a vault |
 | `Counter changed` | Another script changed a guarantee |
 
 The console shows mistakes in the config, things that could not go back to a player or vault, and starts from far away from a table. Switch them in the [console settings of the core](../../[core]/raven_core/docs/console.md).

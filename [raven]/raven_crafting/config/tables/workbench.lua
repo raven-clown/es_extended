@@ -47,7 +47,7 @@
 --@ duration     ms one craft takes
 --@ most         the most in a row
 --@ game         a game of raven_minigames that comes first: "ring", or { name = "ring", difficulty = "hard" }. Losing it is a
---@              failure, lost = "stop" stops without using anything
+--@              failure and ends the row, lost = "stop" stops without using anything
 --@ act          what the player does meanwhile, a name of config.effects.lua or a table
 --@ effects      { start, success, guaranteed, failed, protected, stop }, names of config.effects.lua or tables
 --@ vaults       vaults the ingredients and the money can come from, see config/functions/config.vault.server.lua

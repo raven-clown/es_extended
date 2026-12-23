@@ -9,6 +9,8 @@ local REFILL <const> = Config.RateLimit and tonumber(Config.RateLimit.refill) or
 
 --@ The craft of a player who is crafting
 local running = {}
+--@ When a player who lost a game may craft again
+local rests = {}
 --@ The vaults a player saw at the last table they opened: { entry, list }
 local seen = {}
 local buckets = {}
@@ -152,8 +154,7 @@ local function check(mine, lost)
     mine.room = { weight = weight, max = most, item = function(item)
         return items[item]
     end }
-    local outcomes = lost and { Rules.outcome(method, picks, mine.chance, mine.points, 0, true) } or Rules.outcomes(method, picks, mine.chance, mine.points)
-    for _, outcome in ipairs(outcomes) do
+    for _, outcome in ipairs(lost and {} or Rules.outcomes(method, picks, mine.chance, mine.points)) do
         local own = Rules.split(Rules.takes(method, picks, outcome), player.count)
         code, name = Rules.fits(own, Rules.gives(method, picks, outcome), player.count, mine.room)
         if code then
@@ -215,6 +216,18 @@ local function trade(mine, own, gives)
     return false
 end
 
+--@ What fits of what a lost game gives. A full bag costs the player that part, it does not save the ingredients
+local function fitting(mine, own, gives)
+    local out = {}
+    for i = 1, #gives do
+        out[#out + 1] = gives[i]
+        if Rules.fits(own, out, mine.player.count, mine.room) then
+            out[#out] = nil
+        end
+    end
+    return out
+end
+
 local function roll()
     return math.random() * 100
 end
@@ -249,6 +262,9 @@ local function craft(mine, lostGame)
     local outcome = Rules.outcome(method, picks, mine.chance, mine.points, roll(), lostGame)
     local own, vault = Rules.split(Rules.takes(method, picks, outcome), mine.player.count)
     local gives = Rules.gives(method, picks, outcome, roll)
+    if lostGame then
+        gives = fitting(mine, own, gives)
+    end
 
     if #vault > 0 then
         local who = ("%s (id %s)"):format(mine.identifier, mine.playerId)
@@ -279,9 +295,13 @@ local function craft(mine, lostGame)
         end
         return nil, "refused"
     end
+    if #vault > 0 then
+        Vaults.done(mine.choice)
+    end
     count(mine, outcome)
     for i = 1, #vault do
         vault[i].vault = true
+        mine.stored[vault[i].name] = (mine.stored[vault[i].name] or 0) + vault[i].count
         own[#own + 1] = vault[i]
     end
     return outcome, gives, own
@@ -291,9 +311,15 @@ local function log(mine)
     if not mine.entry.log or mine.made + mine.failed == 0 then
         return
     end
+    local stored = {}
+    for name, amount in pairs(mine.stored) do
+        stored[#stored + 1] = ("%s x%d"):format(name, amount)
+    end
+    table.sort(stored)
     Config.FrameworkLog("Crafted", ("%s [%d] made %s x%d at %s%s%s%s"):format(mine.who, mine.playerId, mine.recipe.name, mine.made, mine.entry.name,
         #mine.recipe.methods > 1 and " (" .. mine.method.name .. ")" or "", mine.failed > 0 and (", %d failed"):format(mine.failed) or "",
-        mine.choice and (", with the vault %s of %s"):format(tostring(mine.choice.id), mine.choice.vault.source) or ""), mine.playerId)
+        #stored > 0 and (", from the vault %s of %s: %s"):format(tostring(mine.choice.id), mine.choice.vault.source, table.concat(stored, ", ")) or ""),
+        mine.playerId)
 end
 
 local function finish(mine, why, ...)
@@ -396,6 +422,11 @@ local function rounds(mine)
         TriggerClientEvent("raven_crafting:made", mine.playerId, OUTCOME[outcome], method.guarantee and mine.points or nil)
         show(mine, outcome)
         RavenHooks.run("Crafted", mine.playerId, craftOf(mine), outcome, a, b)
+        --@ The next game would begin before the player can leave, so a lost one ends the row. It still takes the time of the craft
+        if lostGame then
+            rests[mine.playerId] = GetGameTimer() + mine.duration
+            break
+        end
         if mine.stopped or running[mine.playerId] ~= mine then
             break
         end
@@ -409,6 +440,11 @@ local function begin(playerId, order)
     if running[playerId] then
         return false, "busy"
     end
+    local rest = (rests[playerId] or 0) - GetGameTimer()
+    if rest > 0 then
+        return false, "rest", math.ceil(rest / 1000)
+    end
+    rests[playerId] = nil
     local method = order.method
     local picks = Rules.picks(method, order.boost, order.protect)
     if not picks then
@@ -416,7 +452,7 @@ local function begin(playerId, order)
     end
     local mine = {
         playerId = playerId, entry = order.entry, point = order.point, recipe = order.recipe, method = method, picks = picks,
-        count = order.count, choice = order.choice, round = 1, made = 0, failed = 0, points = 0,
+        count = order.count, choice = order.choice, round = 1, made = 0, failed = 0, points = 0, stored = {},
     }
     running[playerId] = mine
 
@@ -607,7 +643,7 @@ end)
 AddEventHandler("playerDropped", function()
     local playerId = source
     local mine = running[playerId]
-    running[playerId], seen[playerId], buckets[playerId], opening[playerId] = nil, nil, nil, nil
+    running[playerId], seen[playerId], buckets[playerId], opening[playerId], rests[playerId] = nil, nil, nil, nil, nil
     if mine then
         log(mine)
         if mine.started then
@@ -763,6 +799,11 @@ Console.loaded(book.count, "recipes")
 
 AddEventHandler("onResourceStop", function(resource)
     if resource == GetCurrentResourceName() then
+        for _, mine in pairs(running) do
+            if mine.choice then
+                Vaults.undo(mine.choice, mine.identifier or "?")
+            end
+        end
         return Counters.flush(true)
     end
     if resource == Config.GameResource then
