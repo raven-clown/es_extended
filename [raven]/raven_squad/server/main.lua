@@ -114,23 +114,23 @@ local function invoker()
 end
 
 local function change(list, name, playerId, on)
+    --@ Read first, after a hook that waits nobody knows any more who asked.
+    --@ The config keeps the owner OWN for itself, a console command of this resource is a script like any other
+    local owner = "script:" .. invoker()
     local id = online(playerId)
     if not id or not Squads.find(name) then
         return false
     end
-    local person = Config.FrameworkPerson(id)
-    local text = list == "member" and on and Squads.nameOf(id, person) or nil
+    local text = list == "member" and on and Squads.nameOf(id, Config.FrameworkPerson(id)) or nil
     if not online(id) or not Squads.find(name) then
         return false
     end
-    --@ The config keeps the owner OWN for itself, a console command of this resource is a script like any other
-    local owner = "script:" .. invoker()
     if list == "member" then
         setMember(name, id, owner, on, text)
     else
         roster.set("viewer", name, id, owner, on)
     end
-    look(id, person)
+    look(id, Config.FrameworkPerson(id))
     return true
 end
 
@@ -260,7 +260,9 @@ end
 
 --@ Everyone who is here already, after a restart of this resource
 for _, playerId in ipairs(GetPlayers()) do
-    refresh(tonumber(playerId))
+    CreateThread(function()
+        refresh(tonumber(playerId))
+    end)
 end
 
 Console.loaded(#Squads.book.list, "squads")

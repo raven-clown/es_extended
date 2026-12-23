@@ -148,4 +148,8 @@ test("a_record_that_can_not_be_packed_is_not_taken_as_sent", function()
     local out, came = changes.next({ [0] = { [1] = record(0.0) } })
     eq({ ids(out[0]), came }, { { 1 }, { [0] = { 1 } } })
     eq(select(2, changes.next({ [0] = { [1] = record(9.0) } })), {})
+    local many = { [1] = record(50.0), [2] = record(0.0), [3] = record(0.0), [4] = record(0.0, { heading = 0 / 0 }) }
+    eq(pcall(changes.next, { [0] = many }), false)
+    many[4] = nil
+    eq(ids(changes.next({ [0] = many })[0]), { 1, 2, 3 })
 end)

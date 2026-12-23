@@ -32,7 +32,7 @@ function SquadChanges.new(options)
         local out, came = {}, {}
         for place, records in pairs(now) do
             local before = sent[place] or {}
-            local parts = {}
+            local parts, new = {}, {}
             for id, record in pairs(records) do
                 if not before[id] or not same(before[id], record) then
                     parts[#parts + 1] = SquadWire.pack(id, record)
@@ -40,8 +40,12 @@ function SquadChanges.new(options)
                         came[place] = came[place] or {}
                         table.insert(came[place], id)
                     end
-                    before[id] = record
+                    new[id] = record
                 end
+            end
+            --@ Not on the way, a record that can not be packed would leave the others marked as sent
+            for id, record in pairs(new) do
+                before[id] = record
             end
             sent[place] = before
             if #parts > 0 then

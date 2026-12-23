@@ -19,7 +19,7 @@ end
 --@     return exports.raven_playersname:isHidden(playerId)
 --@ end
 
---@ Is this player on the squad. It may wait for a database. fits is what its rule says. Runs when the job, duty or group of the player changes,
+--@ Is this player on the squad. It may wait for a database and always has to answer, nothing counts as no. fits is what its rule says. Runs when the job, duty or group of the player changes,
 --@ and when a script calls exports.raven_squad:refresh(playerId)
 --@ Config.Hooks.IsMember = function(playerId, squad, fits, person)
 --@     return fits

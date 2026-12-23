@@ -347,6 +347,20 @@ test("a_hook_that_waits_does_not_bring_back_an_old_answer", function()
     eq(world.exported.getMembers("police"), {})
 end)
 
+test("a_name_that_waits_keeps_the_script_that_asked", function()
+    boot({ { job = "unemployed", name = "Ann" } }, function(config)
+        config.Hooks.Name = function() coroutine.yield() return "Ann" end
+    end)
+    world.invoking = "arena"
+    local add = coroutine.create(function() world.exported.addMember("team", 1) end)
+    assert(coroutine.resume(add))
+    world.invoking = nil
+    assert(coroutine.resume(add))
+    eq(world.exported.getMembers("team"), { 1 })
+    fire("onResourceStop", 0, "arena")
+    eq(world.exported.getMembers("team"), {})
+end)
+
 test("a_hook_with_a_mistake_puts_nobody_on_a_squad", function()
     boot({ { job = "police", name = "Ann" } }, function(config)
         config.Hooks.IsMember = function() error("mistake") end
