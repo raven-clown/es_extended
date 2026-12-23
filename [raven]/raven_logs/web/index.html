@@ -7,6 +7,7 @@
   <title>raven_logs</title>
   <link rel="stylesheet" href="tokens.css">
   <link rel="stylesheet" href="app.css">
+  <link rel="stylesheet" href="economy.css">
 </head>
 <body>
   <section class="gate" id="gate" hidden>
@@ -29,6 +30,7 @@
           <button class="switch-btn" type="button" role="tab" data-view="items" aria-selected="false">Items</button>
           <button class="switch-btn" type="button" role="tab" data-view="vehicles" aria-selected="false">Vehicles</button>
           <button class="switch-btn" type="button" role="tab" data-view="players" aria-selected="false" id="switch-players">Players</button>
+          <button class="switch-btn" type="button" role="tab" data-view="economy" aria-selected="false" id="switch-economy" hidden>Economy</button>
         </div>
       </div>
       <div class="top-right">
@@ -132,6 +134,7 @@
         </header>
         <div class="people-chips" id="s-chars" hidden></div>
         <div class="watch" id="s-watch" hidden></div>
+        <div class="eco-player" id="s-charts" hidden></div>
         <div class="facts" id="s-facts" hidden></div>
         <form class="filters filters-line" id="s-filters" autocomplete="off">
           <div class="kinds" id="s-kinds" role="tablist" aria-label="What to show"></div>
@@ -144,6 +147,30 @@
         <p class="empty muted" id="s-empty" hidden>Nothing here.</p>
         <div class="more"><button class="btn" id="s-more" type="button" hidden>Load older</button></div>
       </div>
+    </div>
+
+    <div id="economy-view" hidden>
+      <form class="eco-filters" id="e-filters" autocomplete="off">
+        <div class="eco-line">
+          <div class="kinds" id="e-kinds" role="tablist" aria-label="What to count"></div>
+          <div class="kinds" id="e-ranges" role="tablist" aria-label="Time"></div>
+          <div class="eco-dates">
+            <input class="field" id="e-from" type="date" title="First day">
+            <input class="field" id="e-to" type="date" title="Last day">
+          </div>
+        </div>
+        <div class="eco-line">
+          <input class="field" id="e-player" placeholder="Player: id, license, steam, discord, name">
+          <input class="field" id="e-script" list="e-scripts" placeholder="Script">
+          <input class="field" id="e-thing" list="e-things">
+          <datalist id="e-scripts"></datalist>
+          <datalist id="e-things"></datalist>
+          <button class="btn btn-accent" type="submit">Show</button>
+          <button class="btn" id="e-clear" type="button" hidden>Whole city</button>
+        </div>
+      </form>
+      <div class="eco-about" id="e-about"></div>
+      <div class="eco-body" id="e-body" aria-live="polite"></div>
     </div>
   </main>
 
@@ -225,6 +252,8 @@
   </div>
 
   <div class="toast" id="toast" role="status"></div>
+  <script src="charts.js"></script>
+  <script src="economy.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

@@ -11,6 +11,7 @@ local CHUNK <const> = 250
 local MAX_BUFFER <const> = 50000
 local MAX_LINKS <const> = 5000
 local MARK_CHUNK <const> = 500
+local RECOVER_MS <const> = 60000
 local RESOURCE <const> = GetCurrentResourceName()
 local batch = LogBatch.new(CHUNK)
 
@@ -524,6 +525,7 @@ Config.DatabaseReady(function()
     Console.loaded(categories, "categories")
 
     CreateThread(function()
+        local recoverAt = GetGameTimer() + RECOVER_MS
         while true do
             local ok, err = pcall(function()
                 Journal.rotate()
@@ -535,6 +537,13 @@ Config.DatabaseReady(function()
                     local older = Journal.retryFallback()
                     if older and (not from or older < from) then
                         from = older
+                    end
+                    if Journal.unread() and GetGameTimer() >= recoverAt then
+                        recoverAt = GetGameTimer() + RECOVER_MS
+                        local _, oldest = Journal.recover()
+                        if oldest and (not from or oldest < from) then
+                            from = oldest
+                        end
                     end
                     if from then
                         Discord.catchUp(from)

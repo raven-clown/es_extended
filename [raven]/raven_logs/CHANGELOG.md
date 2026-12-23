@@ -2,6 +2,26 @@
 
 All notable changes to raven_logs. Versions follow [semantic versioning](https://semver.org).
 
+## [1.10.0] - 2026-12-23
+
+In a config you already changed:
+- Take the new `config/config.database.lua`, it creates the tables of the Economy view. Without it the view stays off and the console says so
+- Copy `Config.Economy` from `config/config.general.lua` to change its settings, without it the defaults are used
+
+The records you already have are added up in the background after the first start. The view says how far it is
+
+### Added
+- Economy view: charts of the money, items and weapons that came in and went out, for the whole city or one player, by script, item, account and time
+- What the city has now, who has the most, and how that changes over time
+- Charts of the money of a player on their page
+- Export `economy`
+
+### Changed
+- The Back button of the browser works between the views opened from a chart
+
+### Fixed
+- When the database did not answer while old journal files were written back at the start, they waited for the next start. They are tried again every minute
+
 ## [1.9.0] - 2026-12-23
 
 In a config you already changed:

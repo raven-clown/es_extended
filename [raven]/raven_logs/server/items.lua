@@ -29,6 +29,15 @@ function Items.backlog()
     return tail - head + 1
 end
 
+---Every record below this id is in SQL, new ones get this id or a higher one
+function Items.written()
+    local lowest = LogId.last() + 1
+    for i = head, tail do
+        lowest = math.min(lowest, buffer[i].id)
+    end
+    return lowest
+end
+
 function Items.add(rows)
     if cfg.Enabled == false or type(rows) ~= "table" then
         return

@@ -98,6 +98,38 @@ Config.Items = {
     GraphRowsPerNode = 2000, --@ newest records read per player or storage in the time window. Default | 2000 @number
 }
 
+--@ The Economy view of the log page: charts of the money, items and weapons that came in and went out, by script, thing, player and time
+--@ They are added up from raven_logs_items in the background, so opening the page reads little however much history there is
+Config.Economy = {
+    Enabled = true, --@ false closes the view and stops adding up. Default | true @boolean
+    Every = 60, --@ seconds between two updates of the totals, 10 or more. Default | 60 @number
+    Days = 7, --@ days shown when the view is opened. Default | 7 @number
+    MaxDays = 366, --@ most days shown at once. Default | 366 @number
+    HoursUpTo = 3, --@ up to this many days the charts have a bar for every hour, above it one for every day. Default | 3 @number
+    --@ The totals are kept apart from the history, so they can stay after Config.Items.KeepDays removed the records. 0 keeps them forever
+    KeepDays = 730, --@ days with one number per day. Default | 730 @number
+    HourDays = 90, --@ days with one number per hour, for the hour chart and the busiest times. Default | 90 @number
+    PeopleDays = 180, --@ days with the numbers of every character. Default | 180 @number
+    --@ Hours the days start ahead of UTC, 7 for Thailand. false takes the clock of the machine
+    --@ Set it when the machine runs on another time than the city. What was added up before a change keeps its old hours
+    UtcOffset = false,
+    --@ Scripts that take something and give it back later, such as a script for things on the ground. What they do is not counted
+    --@ as made or used up. "script" for all of it, "script:event" for one event. Default | {} @string[]
+    Moves = {},
+    --@ How much of everything there is, counted from the saved players, vaults and trunks. config.database.lua has the tables
+    Held = {
+        Enabled = true, --@ false counts nothing. Default | true @boolean
+        Minutes = 60, --@ minutes between two counts, 10 or more. Default | 60 @number
+        Top = 20, --@ how many of the biggest holders are kept for each thing. Default | 20 @number
+        PageRows = 200, --@ rows read at once. Default | 200 @number
+    },
+    --@ Most lines read for one page. The totals above the charts always have everything
+    Scripts = 60, --@ Default | 60 @number
+    Names = 200, --@ Default | 200 @number
+    Pairs = 400, --@ lines with one thing of one script. Default | 400 @number
+    People = 25, --@ Default | 25 @number
+}
+
 --@ Vehicle history sent by raven_garage: where each car came from, every owner, renter, plate, model and name it had, impounds and removal
 --@ Stored in raven_logs_vehicles and shown on the log page under Vehicles
 Config.Vehicles = {

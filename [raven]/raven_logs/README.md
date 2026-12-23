@@ -27,6 +27,7 @@ One place for every log on the server. Logs are written to SQL first, so none ar
 - Network. Press Network on a record, or on a player or place, to see every flow around it as a web: who split a stack to whom, which trunk or vault many people fed or emptied, which script made it and which took it out. Money shows cash, bank and black money as separate wallets of one person, with deposits and withdrawals between them, and a shared vault or society account as one place many players touch. Thicker lines carry more, a dot marks where Expand reaches further, and any line opens its records
 - Vehicle history. raven_garage gives every car a lasting id, so its story holds even when the plate, the model or the name changes, or when a plate is used again by another car. The story shows where the car came from (a shop, a gacha box or any script that tags it), every owner and renter in order with what was paid, the rental terms (hours, end time, owner fee and the garage it returns to), plate, model and name changes, impounds, releases and pound sends, refused stores, expiry changes, the expiry itself with what happened to the trunk, and when it was removed. A model changed outside the garage, a store refused because the car was a different model or a copy, a car spawned as a different model than the saved one, and a car that failed raven_garage's drive check (a copy, a different model, or driven while parked, in the pound or expired) are flagged, and other cars that carried the same plate are listed. Garage take-outs and stores (who, which garage, fuel, engine, body and position) are kept in their own table for `Config.Vehicles.MoveKeepDays` and shown on the story with a toggle
 - Player history. The Players view opens one player and shows everything they did in one list, newest first: logs, items, money, weapons and cars together, with filters for each, a search and a time range. See [Player history](#player-history)
+- Economy. Charts of the money, items and weapons of the whole city or of one player: how much came in and went out, from which script, when, and who has the most. See [Economy](#economy)
 - Everything around one thing. Click a vault, trunk, plate, job, group, rank or command anywhere on the page to see every log, item and car record that names it, whoever it was
 - Records by itself, with raven_core: characters coming in and leaving with the money, items and weapons they hold, new jobs and grades, duty, groups, ranks, staff commands and on whom they were used, and rolled weapon skins (`Config.Record`)
 - Deaths are checked on the server: killer, weapon and distance
@@ -63,7 +64,7 @@ One place for every log on the server. Logs are written to SQL first, so none ar
    set raven_logs_url "http://your.ip:30120/raven_logs"
    ```
 
-The tables `raven_logs`, `raven_logs_people`, `raven_logs_chars`, `raven_logs_items`, `raven_logs_links`, `raven_logs_vehicles` and `raven_logs_vehicle_moves` are created on start. `raven_logs_chars` keeps every character a license has played, so a search by an old character name still finds that character's history. The resource folder must be writable for `journal/` and `media/`.
+The tables `raven_logs`, `raven_logs_people`, `raven_logs_chars`, `raven_logs_items`, `raven_logs_links`, `raven_logs_vehicles`, `raven_logs_vehicle_moves` and the five `raven_logs_totals` tables of the Economy view are created on start. `raven_logs_chars` keeps every character a license has played, so a search by an old character name still finds that character's history. The resource folder must be writable for `journal/` and `media/`.
 
 ## Configuration
 
@@ -92,6 +93,7 @@ With `Config.Framework = "esx"` the character name, identifier and weapon names 
 | `Config.Vehicles` | Vehicle history on or off, days kept (0 keeps it forever), days take-outs and stores are kept (`MoveKeepDays`, 30) and memory buffer |
 | `Config.Record` | What is written down when the framework says it happened, one switch per kind |
 | `Config.History` | The Players view on or off, lines per page, days in the overview, logs that would show twice (`Covered`) and what is marked for a closer look (`Watch`) |
+| `Config.Economy` | The Economy view on or off, how often it is updated, days shown and kept, the clock of the city, scripts that only move things (`Moves`) and the count of what everybody has (`Held`) |
 | `Config.Http` | Failed logins before an address is locked and for how long (`LockSeconds`), and the addresses of your own proxy (`Proxies`) |
 | `Config.Labels` | Every text shown in Discord |
 
@@ -122,6 +124,31 @@ exports.raven_logs:log({
 ```
 
 `plate:ABC 123` and `raven_trunk:ABC 123` are shown together. The `place` of an item record counts as such a name too.
+
+## Economy
+
+Open **Economy** on the page and pick money, items or weapons, a time, and if you like a player, a script or one item or account. Every chart and list follows what you picked, and a click on a bar, a script, an item or a player goes closer. The address keeps all of it, so a link opens the same view and the Back button goes one step back.
+
+- **Came in** is what scripts gave out: pay, sales, crafting, rewards. **Went out** is what scripts took: shops, fees, items used, sold or thrown away
+- **Between players** is what one player handed to another, **Into vaults** what was put into vaults and trunks. Both stay in the city and count as neither in nor out. Money a player moves between cash and bank is left out
+- Up to `HoursUpTo` days there is a bar for every hour, above it one for every day. Hours are kept for `HourDays`, older days have one bar. The numbers are compared with the same length of time before when all of it is kept
+- Where it comes from and where it goes, by script, by item or account and by player, and the busiest hours of the week
+- What the city has now and who has the most, counted from the saved players, vaults and trunks. The line over time begins with the first count after the update
+- One table with every number, which can be sorted and saved as a file
+
+The page of a player under **Players** has charts of the money of that player, **More charts** opens the rest. The numbers of single players go back `PeopleDays`.
+
+The numbers are added up from the item history in the background, so the page stays fast with millions of records. After the update the records you already have are added up too, newest changes show up within `Every` seconds. Times are those of the machine, or of `UtcOffset` when it is set.
+
+A script that takes something and gives it back later, such as one for things on the ground, would count as out and in. Add it to `Moves`:
+
+```lua
+Moves = { "my_drops", "my_shop:refund" },
+```
+
+Storage of your own counts as a vault when its changes are written with `ledgerHolder` in the same tick as those of the player, and the holder is named `kind:id`, see [Exports](#exports). With `ledgerContext` alone it looks like the script used the item up, then use `Moves`.
+
+If your players, vaults or trunks are saved in other tables, change `Config.EconomyPlaces` in `config/config.database.lua`.
 
 ## Your own capture resource
 
@@ -236,6 +263,15 @@ local around = exports.raven_logs:around("plate:ABC 123", { from = os.time() - 8
 ```
 
 `history` takes `player`, `kind` (`logs`, `items`, `money`, `weapons` or `cars`), `category`, `q`, `from`, `to` and `before`, `around` takes `from`, `to` and `before`. Both return `{ rows, more }`, newest first. For the next page pass the `id` of the last row as `before` while `more` is true.
+
+The numbers of the Economy view:
+
+```lua
+local today = math.floor((os.time() + 7 * 3600) / 86400)
+local week = exports.raven_logs:economy({ kind = "money", from = today - 6, to = today })
+```
+
+`economy` takes `kind` (`money`, `item` or `weapon`), `from` and `to` in days since 1970 on the clock of the city, `name`, `resource` and `player`. It returns `total`, `scripts`, `names`, `pairs` (one thing of one script) and `series`, or nil while the view is off.
 
 ## Older log scripts
 
