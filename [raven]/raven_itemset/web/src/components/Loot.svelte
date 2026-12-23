@@ -53,7 +53,9 @@
   .amount,
   small {
     position: relative;
-    max-width: 100%;
+    max-width: calc(100% + 44 * var(--u));
+    margin: calc(-22 * var(--u));
+    padding: calc(22 * var(--u));
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;

@@ -57,6 +57,18 @@ function Purse.add(who, name, count)
     if not entry then
         return nil
     end
+    --@ A mistake in an identifier would keep the points for nobody
+    if type(who) == "string" and Counters.get(entry, "purse:" .. name) == 0 then
+        local ok, known = pcall(Config.DatabaseKnows, Purse.identifier(who))
+        if not ok or not known then
+            return nil
+        end
+        --@ The database takes a moment, and what was loaded may be let go in it
+        entry = entryOf(who, name)
+        if not entry then
+            return nil
+        end
+    end
     local points = Counters.get(entry, "purse:" .. name) + count
     if points < 0 or points > MOST then
         return nil

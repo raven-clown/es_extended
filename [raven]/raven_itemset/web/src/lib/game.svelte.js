@@ -2,7 +2,7 @@ import { chances, passed, t, toneOf, ui } from "./state.svelte.js";
 import { affordOf, amountOf, bestOf, billOf, guaranteeOf, limitsOf, list, mostOf, offOf, pairs, rarityOf, statusOf, summaryOf, wayOf, waysOf, weightOf } from "./rules.js";
 import { fill, num, percent, short, span } from "./format.js";
 
-export const game = $state({ count: 1, way: 0 });
+export const game = $state({ count: 1, way: 0, own: false });
 
 export const act = { buy() {}, skip() {}, release() {}, done() {}, take() {}, lock() {}, tab() {}, close() {} };
 
@@ -10,6 +10,12 @@ export const busy = () => ui.phase === "asking" || ui.phase === "playing";
 export const won = () => ui.phase === "won";
 const off = () => pairs(ui.state.off);
 export const way = () => wayOf(ui.set, ui.held, ui.picks, off(), game.way);
+export function fixWay() {
+  if (ui.set.kind === "pick" && ui.picks.length === 0) return;
+  const now = wayOf(ui.set, ui.held, ui.picks, off(), game.own ? game.way : 0);
+  if (now !== game.way) game.own = false;
+  game.way = now;
+}
 export const bill = () => billOf(ui.set, ui.picks, way(), off()) ?? [];
 export const most = () => mostOf(ui.set, ui.state, ui.held, passed(), bill(), ui.picks);
 export const secret = () => ui.set.hidePrizes === true;
@@ -119,6 +125,7 @@ export function reason() {
     const thing = bill().find((c) => (ui.held[c.id] ?? 0) < c.count);
     return thing ? fill(t("missing"), amountText(thing, thing.count - (ui.held[thing.id] ?? 0))) : "";
   }
+  if (now.kind === "gone") return goods().find((g) => g.place === now.place)?.note ?? t("gone");
   if (now.kind === "limit_again") return fill(t("limit_again"), span(now.wait, ui.locale));
   if (now.kind === "pick") return set.pick > 1 ? fill(t("chosen"), ui.picks.length, set.pick) : fill(t("choose"), set.pick);
   if (now.kind === "limit_over" || now.kind === "sold_out") return t(now.kind);

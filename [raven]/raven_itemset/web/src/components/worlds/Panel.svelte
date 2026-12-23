@@ -17,6 +17,7 @@
   import { fill } from "../../lib/format.js";
   import { dissolve } from "../../lib/motion.js";
   import { more } from "../../lib/scroll.js";
+  import { hopsOf } from "../../lib/rules.js";
   import { SWAY } from "../../lib/play.js";
 
   let { set } = $props();
@@ -37,7 +38,7 @@
   const size = $derived(haul.length > 6 ? 98 : haul.length > 1 ? 128 : 200);
   const images = $derived(set.image ? [set.image] : []);
 
-  export async function play({ row, run, sound }) {
+  export async function play({ row, results, run, sound }) {
     tall = body.offsetHeight;
     got = 0;
     run.move(box, [{ transform: "rotate(0deg)" }, { transform: "rotate(-6deg)" }, { transform: "rotate(6deg)" }, { transform: "rotate(0deg)" }], { duration: 420, easing: SWAY });
@@ -48,12 +49,13 @@
         await run.wait(Math.max(50, 420 / all.length));
       }
     } else if (set.kind === "random" && !secret() && all.length > 1) {
-      const goal = Math.max(0, all.findIndex((g) => g.id === row.top));
-      const hops = all.length * Math.max(2, Math.ceil(16 / all.length)) + goal;
-      for (let i = 0; i <= hops; i++) {
-        lit = i % all.length;
+      const drawn = all.map((g, i) => (g.kind ? -1 : i)).filter((i) => i >= 0);
+      const top = [row, ...results].map((r) => drawn.findIndex((i) => all[i].id === r.top)).find((i) => i >= 0) ?? 0;
+      const path = hopsOf(drawn.length, top);
+      for (let i = 0; i < path.length; i++) {
+        lit = drawn[path[i]];
         sound("tick");
-        await run.wait(50 + 300 * Math.pow(i / hops, 5));
+        await run.wait(50 + 300 * Math.pow(i / (path.length - 1), 5));
       }
       sound("flip");
       await run.wait(420);

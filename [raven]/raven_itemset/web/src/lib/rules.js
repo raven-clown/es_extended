@@ -117,8 +117,9 @@ export function billOf(set, picks = [], way = 1, off = new Map()) {
 
 export function wayOf(set, held, picks, off, wanted) {
   const ways = Array.from({ length: waysOf(set, picks) }, (_, i) => i + 1);
-  const fits = (way) => affordOf(billOf(set, picks, way, off), held) >= 1;
-  return ways.includes(wanted) ? wanted : (ways.find((way) => billOf(set, picks, way, off) && fits(way)) ?? ways.find((way) => billOf(set, picks, way, off)) ?? 1);
+  const there = ways.filter((way) => billOf(set, picks, way, off));
+  if (there.includes(wanted)) return wanted;
+  return there.find((way) => affordOf(billOf(set, picks, way, off), held) >= 1) ?? there[0] ?? 1;
 }
 
 function roomOf(set, state, picks) {
@@ -141,6 +142,9 @@ export function mostOf(set, state, held, passed = 0, bill = billOf(set), picks =
 export function statusOf(set, state, held, picks, passed = 0, bill = billOf(set, picks)) {
   if (state?.waiting > 0) return { kind: "waiting" };
   if (list(state?.chances).length === 0) return { kind: "sold_out" };
+  const can = pairs(state.chances);
+  const gone = set.kind === "pick" ? picks.find((place) => !can.has(set.prizes[place - 1]?.id)) : undefined;
+  if (gone) return { kind: "gone", place: gone };
   if (state?.free != null) {
     if (state.free < 1) return { kind: "done" };
   } else {
@@ -189,6 +193,13 @@ export function lineOf(prizes, winner, reels, random = Math.random) {
   const out = Array.from({ length: reels }, () => from[Math.min(from.length - 1, Math.floor(random() * from.length))]);
   if (from.length > 1 && out.every((p) => p.id === out[0].id)) out[reels - 1] = from[(from.indexOf(out[0]) + 1) % from.length];
   return out;
+}
+
+export function hopsOf(count, goal, most = 48) {
+  const least = Math.max(2, Math.ceil(16 / count)) * count + goal;
+  if (least <= most) return Array.from({ length: least + 1 }, (_, i) => i % count);
+  const hops = Math.min(most, count);
+  return Array.from({ length: hops + 1 }, (_, i) => (((goal - hops + i) % count) + count) % count);
 }
 
 export function segmentsOf(prizes, least = 8) {

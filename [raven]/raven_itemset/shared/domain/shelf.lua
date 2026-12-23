@@ -23,6 +23,9 @@ function Shelf.read(raw, say, set)
     if not time then
         return nil
     end
+    if time.seconds and (raw.at ~= nil or raw.on ~= nil) then
+        return say("rotate: at and on go with every, days and hours count on their own")
+    end
     if time.seconds and time.seconds < 60 then
         return say("rotate: a minute is the least")
     end

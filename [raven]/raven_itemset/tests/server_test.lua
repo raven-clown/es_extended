@@ -80,9 +80,12 @@ MySQL = {
         end
         return sql:find("SELECT") and world.rows[values[1]] or {}
     end },
-    scalar = { await = function(_, values)
+    scalar = { await = function(sql, values)
         if world.dbDown then
             error("no database")
+        end
+        if sql:find("users", 1, true) then
+            return values[1]:find("^char:") and 1 or nil
         end
         return world.waiting[values[1]]
     end },
@@ -889,6 +892,66 @@ test("a_crate_opens_only_at_its_machine", function()
     eq({ #sent("show", 1), told()[1] }, { 0, "You can only open this here: Stand" })
     fire(1, "look", 1, 1, 1)
     eq(#sent("show", 1), 1)
+end)
+
+test("a_refused_price_puts_back_every_part_of_it", function()
+    load({ shop({ prizes = { { item = "ring", cost = { { points = 5 }, { item = "coin" } }, once = 0, limit = { count = 1, ever = true } }, { item = "gem", cost = { points = 1 } } } }) })
+    local me = world.players[1]
+    world.api.addPoints(1, 10)
+    me.items.coin, me.keep = 1, "coin"
+    open(1, "box", 1, { 1 })
+    eq({ #sent("drawn", 1), world.api.getPoints(1), me.items.coin }, { 0, 10, 1 })
+    me.keep = nil
+    open(1, nil, 1, { 1 })
+    fire(1, "seen")
+    eq({ world.api.getPoints(1), me.items.coin, me.items.ring }, { 5, 0, 1 })
+end)
+
+test("the_window_hears_about_points_that_come_while_it_is_open", function()
+    load({ shop() })
+    world.api.addPoints(1, 3)
+    eq(#sent("counted"), 0)
+    use(1, "box")
+    world.api.addPoints(1, 4)
+    world.api.addPoints(2, 4)
+    eq({ #sent("counted"), sent("counted", 1)[1][3] }, { 1, { points = 7 } })
+end)
+
+test("the_new_offer_is_shown_before_the_reason", function()
+    load({ shop({ rotate = { show = 2, hours = 1 } }) })
+    world.api.addPoints(1, 500)
+    use(1, "box")
+    fire(1, "open", 1, { 1 }, 5)
+    local last = #world.sent
+    eq({ world.sent[last][1], sent("show", 1)[2] ~= nil }, { "raven_itemset:notify", true })
+end)
+
+test("what_is_won_once_is_only_started_over_when_asked_for", function()
+    load({ box({ prizes = { { item = "ring", once = 5 } } }), box({ name = "other", item = "coin", prizes = { { item = "ring", once = 5 } } }) })
+    local me = world.players[1]
+    me.items.box = 5
+    open(1, "box")
+    fire(1, "seen")
+    me.items.ring = 0
+    world.api.reset("box")
+    open(1, "box")
+    fire(1, "seen")
+    eq({ me.items.ring, world.api.getPoints(1) }, { 0, 5 })
+    world.api.reset("box", nil, true)
+    open(1, "box")
+    fire(1, "seen")
+    eq({ me.items.ring, world.api.getPoints(1) }, { 1, 5 })
+end)
+
+test("a_machine_with_a_price_nobody_can_pay_is_off", function()
+    load({ box() }, { sets = { "box" }, cost = { item = "ghost" } })
+    fire(1, "look", 1, 1, 1)
+    eq({ #sent("show", 1), #told() }, { 0, 1 })
+end)
+
+test("points_do_not_go_to_somebody_who_does_not_exist", function()
+    load({ box() })
+    eq({ world.api.addPoints("Jhon Smith", 50, "donate"), world.api.addPoints("char:far", 50, "donate") }, { false, true })
 end)
 
 test("points_go_to_somebody_who_is_not_here_as_well", function()

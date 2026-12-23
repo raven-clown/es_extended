@@ -78,7 +78,7 @@ end
 ---@return string|nil why, any
 local function barred(playerId, player, session)
     local set, machine = session.set, session.machine
-    if set.gone or off[set] or disabled[set.name] then
+    if set.gone or off[set] or disabled[set.name] or machine and off[machine] then
         return "unavailable"
     end
     if not Config.UseWhileDead and not (machine and machine.whileDead) and RavenHooks.blocks("IsDead", playerId) then
@@ -676,11 +676,12 @@ RegisterNetEvent("raven_itemset:open", function(count, picks, term, way)
         Console.error("open", "%s could not be opened: %s", session.set.name, tostring(why))
         why = "try_later"
     end
+    --@ The new offer comes first, it would take the text away
+    if why == "offer_over" and sessions[playerId] == session and not show(playerId, session) then
+        return
+    end
     if why then
         refuse(playerId, why, a, b)
-    end
-    if why == "offer_over" and sessions[playerId] == session then
-        show(playerId, session)
     end
 end)
 
@@ -711,6 +712,16 @@ RegisterNetEvent("raven_itemset:lock", function(prizeId)
     end
 end)
 
+--@ The window of a player hears about points it did not count itself
+local function counted(identifier)
+    for playerId, session in pairs(sessions) do
+        local player = session.identifier == identifier and Config.FrameworkPlayer(playerId)
+        if player and player.identifier == identifier then
+            TriggerClientEvent("raven_itemset:counted", playerId, customsOf(session, player))
+        end
+    end
+end
+
 --@ What waited because there was no room
 RegisterNetEvent("raven_itemset:take", function()
     local playerId = source
@@ -738,6 +749,7 @@ RegisterNetEvent("raven_itemset:take", function()
     --@ Nothing could be taken out, so all of it still waits
     local left = Prizes.blocking(things and rest or list and Waiting.of(identifier) or {})
     TriggerClientEvent("raven_itemset:taken", playerId, left)
+    counted(identifier)
     if things and #rest < #things then
         Config.FrameworkLog("Taken", ("%s took what waited: %s. Still waits: %s"):format(identifier, Prizes.describe(things), Prizes.describe(rest)), playerId, nil, { things = things, rest = rest })
         Config.FrameworkNotify(playerId, "waiting_taken", "success")
@@ -794,8 +806,9 @@ local function offer(item)
     end)
 end
 
---@ A set that names something the server does not have stays shut, half a set is worse than none
-local function check(set, items)
+--@ A set or a price that names something the server does not have stays shut, half a set is worse than none
+---@param entry table A set, or a machine with a price of its own
+local function check(what, entry, items)
     local unknown = {}
     local function look(list)
         for _, thing in ipairs(list) do
@@ -814,26 +827,26 @@ local function check(set, items)
             end
         end
     end
-    look(set.prizes)
-    look(set.always)
-    for _, cost in ipairs(set.ways) do
+    look(entry.prizes or {})
+    look(entry.always or {})
+    for _, cost in ipairs(entry.ways or {}) do
         look(cost)
     end
-    look(set.extra)
-    if set.pool and set.pool.last then
-        look({ set.pool.last })
+    look(entry.extra or {})
+    if entry.pool and entry.pool.last then
+        look({ entry.pool.last })
     end
-    if set.item and not items[set.item] then
-        unknown[set.item] = true
+    if entry.item and not items[entry.item] then
+        unknown[entry.item] = true
     end
     local names = {}
     for name in pairs(unknown) do
         names[#names + 1] = name
     end
     table.sort(names)
-    off[set] = #names > 0 or nil
+    off[entry] = #names > 0 or nil
     if #names > 0 then
-        Console.warning("config", "set %s is off, the server does not know %s", set.name, table.concat(names, ", "))
+        Console.warning("config", "%s %s is off, the server does not know %s", what, entry.name, table.concat(names, ", "))
     end
 end
 
@@ -846,8 +859,11 @@ local function lookUp()
     Prizes.items = Config.FrameworkItems()
     for _, set in ipairs(book.sets) do
         if not set.gone then
-            check(set, Prizes.items)
+            check("set", set, Prizes.items)
         end
+    end
+    for _, machine in ipairs(book.machines) do
+        check("machine", machine, Prizes.items)
     end
     if not looked then
         looked = true
@@ -1063,6 +1079,7 @@ local function change(who, count, name, sign, by)
         return false
     end
     local identifier, before = Purse.identifier(who), now - count * sign
+    counted(identifier)
     Config.FrameworkLog("Points", ("%s %s %s x%d from %s, %d before and %d now"):format(identifier, sign > 0 and "got" or "lost", name, count, by, before, now),
         type(who) == "number" and who or identifier, nil, { name = name, count = count * sign, before = before, now = now, by = by, identifier = identifier })
     return true
@@ -1079,10 +1096,11 @@ exports("takePoints", function(who, count, name)
     return change(who, count, name, -1)
 end)
 
---@ who = nil starts the stock, guarantee, limits and once over for everybody. A player id or an identifier only what counts for
---@ that player. Waits for the database
+--@ who = nil starts the stock, guarantee and limits over for everybody. A player id or an identifier only what counts for that
+--@ player. Waits for the database
+---@param once boolean|nil What a player wins once as well. That counts in every set with the same prize
 ---@return integer|nil count How many counters started over
-local function reset(set, who)
+local function reset(set, who, once)
     local owner = who
     if type(who) == "number" then
         local player = Config.FrameworkPlayer(who, true)
@@ -1098,7 +1116,7 @@ local function reset(set, who)
     for _, limit in ipairs(set.limits) do
         names[#names + 1] = (not owner or limit.per == "player") and limit.name or nil
     end
-    for _, prize in ipairs(set.onced) do
+    for _, prize in ipairs(once and set.onced or {}) do
         names[#names + 1] = prize.once.name
     end
     for _, prize in ipairs(set.capped) do
@@ -1117,9 +1135,9 @@ local function reset(set, who)
     return count
 end
 
-exports("reset", function(setName, who)
+exports("reset", function(setName, who, once)
     local set = book.set(setName)
-    return set and reset(set, who) or nil
+    return set and reset(set, who, once == true) or nil
 end)
 
 local function answerTo(playerId)
@@ -1152,7 +1170,7 @@ if Config.ResetCommand then
         local answer = answerTo(playerId)
         local set = book.set(args[1])
         if not set then
-            return answer(("/%s set, /%s set all, /%s set id or identifier"):format(Config.ResetCommand, Config.ResetCommand, Config.ResetCommand))
+            return answer(("/%s set, /%s set all, /%s set id or identifier, and once at the end for what is won once"):format(Config.ResetCommand, Config.ResetCommand, Config.ResetCommand))
         end
         if not args[2] then
             local stock = stockOf(set)
@@ -1162,7 +1180,7 @@ if Config.ResetCommand then
             return #stock == 0 and answer(set.name .. " has nothing with a stock")
         end
         local who = args[2] ~= "all" and (math.tointeger(tonumber(args[2])) or args[2]) or nil
-        local count = reset(set, who)
+        local count = reset(set, who, args[3] == "once")
         answer(count and ("%d counters of %s started over"):format(count, set.name) or "there is no such player")
     end, true)
 end

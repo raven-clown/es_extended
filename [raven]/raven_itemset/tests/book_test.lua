@@ -276,3 +276,27 @@ test("a_prize_in_a_shop_has_ways_of_its_own", function()
     eq({ text(1, { 1, 2 }), text(2, { 1, 2 }), text(3, { 1, 2 }), text(3, { 1, 3 }), text(3, { 2, 3 }) }, { "card1 money100 points3", "card1 donate10 points3", "", "", "card1 points12" })
     eq(text(2, { 1, 3 }, { [set.prizes[1].id] = 50 }), "card1 donate7")
 end)
+
+test("a_mistake_in_a_price_or_a_limit_is_named_and_turns_the_set_off", function()
+    local more = { Customs = { donate = { label = "Donate" }, points = { label = "Points" } } }
+    local function why(raw)
+        raw.kind = raw.kind or "pick"
+        local set, problem = one(raw, more)
+        return { set, problem }
+    end
+    local a, b, c = { item = "a" }, { item = "b" }, { item = "c" }
+    for _, row in ipairs({
+        { { cost = { points = 20, donate = 5 }, prizes = { a } }, "points and donate are in one" },
+        { { cost = { item = "coin", donate = 5 }, prizes = { a } }, "item and donate are in one" },
+        { { prizes = { { item = "a", limit = { count = 3, every = "day" } }, { item = "a", count = 10, limit = { count = 1, every = "day" } } } }, "is there twice" },
+        { { pick = 2, rotate = { show = 1, every = "day" }, prizes = { a, b, c } }, "rotate does not show that many" },
+        { { rotate = { show = 1, days = 3, at = "06:00" }, prizes = { a, b } }, "at and on go with every" },
+    }) do
+        local set, problem = table.unpack(why(row[1]), 1, 2)
+        eq({ row[2], set, tostring(problem):find(row[2], 1, true) ~= nil }, { row[2], nil, true })
+    end
+    local text = why({ kind = "random", prizes = { { weapon = "W", instead = { item = "a", limit = { count = 1, ever = true } } } } })[2]
+    eq(text:find("instead can not have limit", 1, true) ~= nil, true)
+    eq(why({ prizes = { { item = "a", limit = { name = "both", count = 3, every = "day" } }, { item = "b", limit = { name = "both", count = 3, every = "day" } } } })[2], nil)
+    eq(why({ pick = 2, rotate = { show = 1, every = "day" }, prizes = { a, b, { item = "c", fixed = true } } })[2], nil)
+end)

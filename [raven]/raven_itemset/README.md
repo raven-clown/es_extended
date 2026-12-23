@@ -120,7 +120,7 @@ It works in a set, in a machine, where it takes the place of what the set says, 
 
 Both are kept by this resource, and they have nothing to do with each other:
 
-- `points` come from what a player had already. Give a prize `once = true` and they win it one time only. When it comes again they get the points in `Config.Duplicates` for its rarity. `once = 80` is a number of its own, `once = 0` takes it out of the draw instead, and `held = true` only looks at what the player carries right now
+- `points` come from what a player had already. Give a prize `once = true` and they win it one time only, and not when they carry one already. When it comes again they get the points in `Config.Duplicates` for its rarity. `once = 80` is a number of its own, `once = 0` takes it out of the draw instead, and `held = true` only looks at what the player carries right now. It counts for the prize in every set, so `/itemreset` leaves it alone unless you write `once` at the end
 - `donate` is what you give for a donation. The market takes it, and any set you want
 
 ```lua
@@ -129,7 +129,7 @@ exports.raven_itemset:takePoints(playerId, 50, "donate") -- false when they have
 exports.raven_itemset:getPoints(playerId, "donate")
 ```
 
-An identifier works in place of the player id for somebody who is offline, so a web shop can run `itempoints <identifier> donate 500` in the console. If another script counts your donations, take `saved` away in `Config.Customs` and write three lines in `config.custom.server.lua`. More currencies are more entries with `saved = true`.
+An identifier works in place of the player id for somebody who is offline, as long as there is such a player, so a web shop can run `itempoints <identifier> donate 500` in the console. If another script counts your donations, take `saved` away in `Config.Customs` and write three lines in `config.custom.server.lua`. More currencies are more entries with `saved = true`.
 
 ### A shop
 
@@ -297,6 +297,7 @@ The page is built from `web` with `npm install` and `npm run build`. You only ne
 | `/itemreset crown` | Shows what the server still has of the set |
 | `/itemreset crown all` | Starts its stock, guarantee and limits over for everybody |
 | `/itemreset crown 12` | Starts the guarantee and limits of one player over. An identifier works for a player who is offline |
+| `/itemreset crown 12 once` | The same, and what they can only win once |
 
 Give the right to them with `add_ace group.admin command.itemreset allow` and the same for `command.itempoints`. `Config.ResetCommand` and `Config.PointsCommand` rename them, `false` turns them off.
 
@@ -319,7 +320,7 @@ Give the right to them with `add_ace group.admin command.itemreset allow` and th
 | `getPoints(who, name)` | How many points a player has. `who` is a player id or an identifier, `name` is `"points"` when left out |
 | `addPoints(who, count, name)` | Gives some, `true` when it worked |
 | `takePoints(who, count, name)` | Takes some, `false` and nothing taken when there are too few |
-| `reset(set, who)` | Like the command. `who` is a player id, an identifier, or `nil` for everybody. Returns how many counters |
+| `reset(set, who, once)` | Like the command. `who` is a player id, an identifier, or `nil` for everybody. Returns how many counters |
 
 Exports that read counters wait for the database the first time, call them in a thread or an event.
 

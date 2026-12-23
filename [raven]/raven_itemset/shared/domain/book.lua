@@ -14,6 +14,8 @@ local STYLES <const> = {
     pick = { "panel", "choose", "shop", "market" },
     random = { "panel", "reel", "slot", "capsule", "wheel", "cards", "scratch", "sticks", "board", "box", "lootbox", "gate", "coin" },
 }
+--@ What a prize or a cost can name, only one of them at once
+local THINGS <const> = { "item", "weapon", "account", "custom", "vehicle", "list", "nothing" }
 local WINDOW <const> = { "enable", "instant", "idle", "time", "speed", "each", "messages" }
 --@ These show one prize, so one is all that comes out of an opening, however many of it
 local ONE <const> = { reel = true, slot = true, capsule = true, wheel = true, scratch = true, sticks = true, coin = true, board = true }
@@ -86,8 +88,22 @@ function ItemsetBook.new(config)
     end
 
     --@ { points = 50 } is short for { custom = "points", count = 50 }, the same for every name in Config.Customs
-    local function long(raw)
-        if type(raw) ~= "table" or raw.item or raw.weapon or raw.account or raw.custom or raw.vehicle or raw.list or raw.nothing then
+    local function long(raw, say)
+        if type(raw) ~= "table" then
+            return raw
+        end
+        local named, full = {}, false
+        for _, name in ipairs(THINGS) do
+            named[#named + 1] = raw[name] and name or nil
+            full = #named > 0
+        end
+        for _, name in ipairs(shorts) do
+            named[#named + 1] = raw[name] and not has(THINGS, name) and name or nil
+        end
+        if #named > 1 then
+            return say("%s are in one, a list of them names several things: { { ... }, { ... } }", table.concat(named, " and "))
+        end
+        if full then
             return raw
         end
         for _, name in ipairs(shorts) do
@@ -118,7 +134,12 @@ function ItemsetBook.new(config)
     local readPrize, readCost, readWays, clean
 
     local function readThing(raw, say)
-        raw = long(raw)
+        if type(raw) == "table" then
+            raw = long(raw, say)
+            if not raw then
+                return nil
+            end
+        end
         if type(raw) ~= "table" then
             return say("has to look like { item = \"bread\", count = 1 }")
         end
@@ -181,6 +202,13 @@ function ItemsetBook.new(config)
         local out = {}
         for i, entry in ipairs(listOf(raw)) do
             local cap = Limits.read(entry, say, i == 1 and own or own .. "#" .. i)
+            --@ A name in the config shares a limit on purpose
+            if cap and not entry.name then
+                if shared[cap.name] then
+                    say("limit: %s is there twice, give both a key of their own", own)
+                end
+                shared[cap.name] = true
+            end
             if cap and cap.per == "job" then
                 say("limit: per has to be \"player\" or \"server\" for a prize")
             end
@@ -268,6 +296,11 @@ function ItemsetBook.new(config)
             if out.kind ~= "weapon" then
                 say("%s: instead is for weapons, a player can only carry one of each", out.name)
             else
+                for _, name in ipairs({ "limit", "open", "cost", "ways", "chance" }) do
+                    if type(raw.instead) == "table" and raw.instead[name] ~= nil then
+                        say("%s: instead can not have %s of its own", out.name, name)
+                    end
+                end
                 local instead = readPrize(raw.instead, function(text, ...)
                     say("instead " .. text, ...)
                 end, where, false)
@@ -369,11 +402,12 @@ function ItemsetBook.new(config)
         elseif type(raw) == "table" and raw[1] then
             local all = {}
             for i, entry in ipairs(raw) do
-                all[i] = long(entry)
+                all[i] = long(entry, say) or nil
             end
             raw = all
+        elseif type(raw) == "table" then
+            raw = long(raw, say) or {}
         end
-        raw = long(raw)
         local out, seen = Things.things(raw, say, "cost", customs), {}
         for _, entry in ipairs(out) do
             local id = entry.kind .. ":" .. entry.name
@@ -618,6 +652,10 @@ function ItemsetBook.new(config)
         if not set.rolls or not set.pick or not set.most then
             say("rolls (up to %d), pick (up to the number of prizes) and most (up to %d) have to be whole numbers from 1", GRID_MOST, OPEN_MOST)
             set.rolls, set.pick, set.most = set.rolls or 1, set.pick or 1, set.most or 1
+        end
+        if set.kind == "pick" and set.rotate and set.pick > math.min(set.rotate.show, #set.rotate.prizes) + #set.prizes - #set.rotate.prizes - #set.timed then
+            say("pick is %d, rotate does not show that many", set.pick)
+            sound = false
         end
         if ONE[set.style] and set.rolls > 1 then
             say("rolls: the look %s gives one thing, count = { 1, 3 } in a prize gives more of it", set.style)

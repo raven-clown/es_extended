@@ -1,5 +1,5 @@
 <script>
-  import { tick as paint } from "svelte";
+  import { tick as paint, untrack } from "svelte";
   import Board from "./components/worlds/Board.svelte";
   import Box from "./components/worlds/Box.svelte";
   import Capsule from "./components/worlds/Capsule.svelte";
@@ -22,8 +22,8 @@
   import { dissolve } from "./lib/motion.js";
   import { fetchNui, inGame, onNuiMessage } from "./lib/nui.js";
   import { director } from "./lib/play.js";
-  import { act, busy, game, got, runsOut, way } from "./lib/game.svelte.js";
-  import { bestOf, list } from "./lib/rules.js";
+  import { act, busy, fixWay, game, got, runsOut, way } from "./lib/game.svelte.js";
+  import { bestOf, list, summaryOf } from "./lib/rules.js";
   import { calm, isBig, load, numbers, say, t, tick, ui, warn } from "./lib/state.svelte.js";
 
   const WORLDS = { reel: Reel, slot: Slot, capsule: Capsule, wheel: Wheel, cards: Cards, scratch: Scratch, sticks: Sticks, board: Board, box: Box, choose: Choose, lootbox: Lootbox, gate: Gate, coin: Coin, panel: Panel, shop: Shop, market: Market };
@@ -49,6 +49,11 @@
     tick();
     const id = setInterval(tick, 1000);
     return () => clearInterval(id);
+  });
+
+  $effect(() => {
+    void [ui.set, ui.picks.join()];
+    if (ui.set) untrack(fixWay);
   });
 
   async function show() {
@@ -113,6 +118,7 @@
     load(msg);
     game.count = 1;
     game.way = 0;
+    game.own = false;
     session += 1;
     soon = false;
     if (fresh) {
@@ -170,9 +176,9 @@
     sound(best.prize.kind === "nothing" ? "nothing" : isBig(best.prize) ? "rare" : "won");
     fetchNui("seen");
     if (!COUNTERS.includes(set.style) || ui.options.showOnly) return;
-    const now = got(best);
+    const names = summaryOf(results).map(got).map((now) => [now.title, now.amount].filter(Boolean).join(" "));
     done();
-    say([t("you_got"), now.title, now.amount].join(" "), "success");
+    say(`${t("you_got")} ${names.join(", ")}`, "success");
   }
 
   let renewed = null;

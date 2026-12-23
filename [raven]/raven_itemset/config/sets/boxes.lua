@@ -52,9 +52,10 @@
 --@ PRIZE
 --@ item, weapon, account, custom   like a cost. count = 5, or count = { 1, 5 } for something between
 --@ points       50 is short for custom = "points", count = 50. The same goes for every name in Config.Customs: donate = 50
---@ once         true: a player wins it once. The next time they get points instead, see Config.Duplicates. 80 is a number of its own,
---@              0 takes it out of the draw for who has it. { points = 80, held = true } only looks at what the player carries now, so
---@              who sold it can win it again. The same thing counts together in every set, key = "..." counts it on its own
+--@ once         true: a player wins it once, and not when they carry one already. The next time they get points instead, see
+--@              Config.Duplicates. 80 is a number of its own, 0 takes it out of the draw for who has it. { points = 80, held = true }
+--@              only looks at what the player carries now, so who sold it can win it again. The same thing counts together in every
+--@              set, key = "..." counts it on its own
 --@ cost, ways   only for the kind pick: what this one costs, on top of the cost of the set. { points = 200 }
 --@ vehicle      "sultan", with type = "car", garage = "main", plate = "WIN", days = 7 (raven_garage takes it back after them),
 --@              props = { modEngine = 3 }
@@ -64,7 +65,8 @@
 --@ chance       percent, only for the kind all and in always
 --@ rarity       a name of Config.Rarities
 --@ open         when it can be won or bought, like the open of a set: { after = "2026-12-24", before = "2027-01-02" } for an event
---@ limit        how often: { count = 2, every = "week" }, with per = "server" for everybody together
+--@ limit        how often: { count = 2, every = "week" }, with per = "server" for everybody together. The same thing twice in a set
+--@              needs a key for each, or one name = "..." in both limits to count them together
 --@ fixed        true: rotate never takes it away
 --@ stock        how many the whole server can win. stock = 1 is the only one there is, 0 takes it out
 --@ key          a name for the stock, when the same thing is there twice

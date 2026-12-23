@@ -295,7 +295,8 @@ RegisterNetEvent("raven_itemset:show", function(setIndex, machineIndex, pointInd
     if not before then
         RavenHooks.run("Opened", set.name, machine and machine.name)
     end
-    if options.instant and not machine and set.kind ~= "pick" and not numbers.waiting then
+    --@ The same set again is only a new offer, nobody asked to open another one
+    if options.instant and not machine and set.kind ~= "pick" and not numbers.waiting and not (before and before.set == set) then
         start(1, {})
     end
 end)
@@ -434,6 +435,11 @@ RegisterNetEvent("raven_itemset:given", function(waiting, customs)
         tell("waiting", "error", waiting)
         Window.waiting(waiting)
     end
+end)
+
+--@ Points came or went while the window is open
+RegisterNetEvent("raven_itemset:counted", function(customs)
+    Window.counted(customs)
 end)
 
 RegisterNetEvent("raven_itemset:taken", function(left)

@@ -7,6 +7,7 @@ import {
   billOf,
   drawFrom,
   guaranteeOf,
+  hopsOf,
   leftTotal,
   limitsOf,
   lineOf,
@@ -105,6 +106,29 @@ test("one way to pay is taken, with what the picks cost and what is off", () => 
   const rich = { coin: 100, money: 1000, star: 1000 };
   assert.equal(mostOf(set, {}, rich, 0, billOf(set, [3], 1), [3]), 1);
   assert.equal(mostOf(set, { uses: [[1, 4]] }, rich, 0, billOf(set, [1], 1), [1]), 4);
+});
+
+test("a way that is there for one pick only is not kept for two", () => {
+  const cost = (id) => [{ id, count: 1 }];
+  const set = { pick: 2, most: 1, kind: "pick", ways: [[]], prizes: [item(1, { ways: [cost("a"), cost("b"), cost("c")] }), item(2, { ways: [cost("a"), cost("b")] })] };
+  assert.equal(wayOf(set, { b: 5 }, [1], new Map(), 3), 3);
+  assert.equal(wayOf(set, { b: 5 }, [1, 2], new Map(), 3), 2);
+});
+
+test("what can not be bought any more is not ready", () => {
+  const set = { kind: "pick", pick: 1, most: 1, ways: [[]], prizes: [item(1), item(2)] };
+  assert.deepEqual(statusOf(set, { chances: [[2, 100]] }, {}, [1]), { kind: "gone", place: 1 });
+  assert.equal(statusOf(set, { chances: [[2, 100]] }, {}, [2]).kind, "ready");
+});
+
+test("the light ends on what was won and does not take forever", () => {
+  for (const count of [1, 2, 5, 8, 30, 60, 200]) {
+    for (const goal of [0, count - 1]) {
+      const path = hopsOf(count, goal);
+      assert.equal(path.at(-1), goal);
+      assert.ok(path.length <= 50 && path.every((i) => i >= 0 && i < count));
+    }
+  }
 });
 
 test("the guarantee says how many are left", () => {

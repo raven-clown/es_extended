@@ -25,7 +25,8 @@ Config.Interact = {
 }
 
 --@ /itemreset crown shows what the server still has of the set crown. /itemreset crown all starts its stock, guarantee and limits
---@ over for everybody, /itemreset crown 12 the guarantee and limits of the player with id 12.
+--@ over for everybody, /itemreset crown 12 the guarantee and limits of the player with id 12. What is won once stays won, that counts
+--@ in every set with the same prize: /itemreset crown all once starts it over as well.
 --@ For the console and whoever has the ace command.itemreset. false turns it off
 Config.ResetCommand = "itemreset"
 

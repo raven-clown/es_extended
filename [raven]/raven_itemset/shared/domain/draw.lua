@@ -175,13 +175,13 @@ local function settle(top, state, random, ticket)
     if prize.stock and (ticket or not again) then
         state.left[prize.id] = state.left[prize.id] - 1
     end
+    if again then
+        return { top = top, prize = prize, count = prize.once.count, points = true }
+    end
     if state.uses and state.uses[prize.id] then
         state.uses[prize.id] = state.uses[prize.id] - 1
         state.spent = state.spent or {}
         state.spent[prize.id] = (state.spent[prize.id] or 0) + 1
-    end
-    if again then
-        return { top = top, prize = prize, count = prize.once.count, points = true }
     end
     if prize.once then
         state.had = state.had or {}

@@ -52,6 +52,11 @@ function Config.DatabaseForget(name, owner)
     return MySQL.update.await(("DELETE FROM `%s` WHERE `name` = ?"):format(TABLE), { name })
 end
 
+--@ Whether there is such a player, asked before somebody who is not here gets their first points
+function Config.DatabaseKnows(identifier)
+    return MySQL.scalar.await("SELECT 1 FROM `users` WHERE `identifier` = ?", { identifier }) ~= nil
+end
+
 local WAITING <const> = "raven_itemset_waiting"
 
 --@ What did not reach the player yet, one row for each of them
