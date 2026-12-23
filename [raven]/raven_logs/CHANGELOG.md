@@ -5,7 +5,7 @@ All notable changes to raven_logs. Versions follow [semantic versioning](https:/
 ## [1.7.2] - 2026-12-23
 
 ### Added
-- `itemset` category for raven_itemset, kept 60 days in SQL. `discord = true` also sends it to `raven_logs_itemset`. To get it in a config you already changed, copy the line from the new `config/config.general.lua`
+- `gameshop` category for raven_gameshop, kept 60 days in SQL. `discord = true` also sends it to `raven_logs_gameshop`. To get it in a config you already changed, copy the line from the new `config/config.general.lua`
 
 ## [1.7.1] - 2026-12-23
 

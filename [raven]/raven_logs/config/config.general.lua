@@ -33,7 +33,7 @@ Config.Categories = {
     economy = { webhook = "raven_logs_economy", color = "lightgreen", keep = 90 },
     crafting = { webhook = "raven_logs_crafting", color = "yellow", discord = false, keep = 60 },
     stealjobs = { webhook = "raven_logs_stealjobs", color = "orange", discord = false, keep = 60 },
-    itemset = { webhook = "raven_logs_itemset", color = "pink", discord = false, keep = 60 },
+    gameshop = { webhook = "raven_logs_gameshop", color = "pink", discord = false, keep = 60 },
     chat = { webhook = "raven_logs_chat", color = "white", keep = 30 },
 }
 

@@ -10,7 +10,7 @@ All notable changes to raven_crafting. Versions follow [semantic versioning](htt
 - `hide = true` in a guarantee counts without telling the player
 
 ### Changed
-- Limits and what is counted for a player come from raven_lib, shared with raven_itemset. Needs raven_lib 1.9.0
+- Limits and what is counted for a player come from raven_lib, shared with raven_gameshop. Needs raven_lib 1.9.0
 
 ## [1.2.0] - 2026-12-23
 
