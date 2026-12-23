@@ -26,6 +26,8 @@ function TriggerClientEvent(name, target, ...) world.sent[#world.sent + 1] = { n
 function GetPlayerName(id) return world.players[id] and "Player" .. id end
 function GetPlayerPed(id) return world.players[id] and id + 100 or 0 end
 function GetEntityCoords(ped) return world.coords[ped - 100] end
+function DoesEntityExist(ped) return ped ~= 0 end
+function GetEntityHealth(ped) return world.dead == ped - 100 and 0 or 200 end
 function GetPlayerRoutingBucket(id) return world.bucket[id] or 0 end
 
 promise = { new = function() local p = {} function p:resolve(v) self.value = v end return p end }
@@ -77,7 +79,10 @@ local ESX = {
     GetConfig = function() return {} end,
     GetItems = function() return {} end,
     GetWeaponLabel = function(name) return name end,
-    DiscordLog = function(_, title, _, message) world.logs[#world.logs + 1] = { title, message } end,
+    DiscordLog = function(_, title, _, message, actor, extra)
+        world.logs[#world.logs + 1] = { title, message }
+        world.about = { actor, extra and extra.refs, extra and extra.target }
+    end,
     GetPlayerFromId = function(id) return world.players[id] end,
     RegisterCommand = function(name, group, fn) world.command = { name, group, fn } end,
 }
@@ -166,6 +171,7 @@ test("a_personal_vault_opens_at_its_place_and_moves_items", function()
     fire(1, "raven_vault:action", "take", "items", "bread", 1)
     eq(world.players[1].items.bread, 3)
     eq(world.logs[#world.logs], { "Vault take", "Player1 [1] took bread x1 from player:char:one" })
+    eq(world.about, { 1, { "raven_vault:player:char:one" } })
 end)
 
 test("standing_somewhere_else_is_refused", function()
@@ -284,6 +290,17 @@ test("losing_the_job_or_dying_closes_it", function()
     eq(last("raven_vault:closed")[2], 1)
 end)
 
+test("a_dead_player_opens_nothing_unless_the_config_lets_them", function()
+    load()
+    world.dead = 1
+    fire(1, "raven_vault:open", "personal", 1)
+    eq(last("raven_vault:opened"), nil)
+    Config.UseWhileDead = true
+    world.time = world.time + 5000
+    fire(1, "raven_vault:open", "personal", 1)
+    eq(last("raven_vault:opened")[2], 1)
+end)
+
 test("walking_away_closes_on_the_next_move", function()
     load()
     fire(1, "raven_vault:open", "personal", 1)
@@ -337,6 +354,7 @@ test("an_admin_looks_into_another_players_vault", function()
     local opened = last("raven_vault:opened")
     eq({ opened[2], opened[3], opened[4], opened[6], opened[7], opened[8] }, { 1, "player:char:two", "personal", "0 / 500", true, "Personal vault - Player2" })
     eq(world.logs[#world.logs], { "Vault inspect", "Player1 [1] opened the personal vault of Player2 [2]" })
+    eq(world.about, { 1, { "raven_vault:player:char:two" }, 2 })
     world.command[3](world.players[1], { playerId = world.players[2], vault = "police" })
     eq(notices(), { Config.Locale.no_access })
     world.command[3](false, {})

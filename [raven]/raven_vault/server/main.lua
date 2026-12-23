@@ -241,13 +241,32 @@ end
 
 Vault.accessError = accessError
 
-local function log(title, message)
-    if not Config.Logs or Config.Logs[title] ~= false then
-        RavenStorage.log(Config.LogName, title, message)
+---@param actor number|string|nil who did it
+---@param ids string|string[]|nil the vaults it is about
+---@param target number|string|nil who it was done to
+---@param discord boolean|nil false keeps it in raven_logs only
+local function log(title, message, actor, ids, target, discord)
+    if Config.Logs and Config.Logs[title] == false then
+        return
     end
+    local refs = {}
+    for i, id in ipairs(type(ids) == "table" and ids or { ids }) do
+        refs[i] = "raven_vault:" .. id
+    end
+    RavenStorage.log(Config.LogName, title, message, actor, { refs = refs, target = target, discord = discord })
 end
 
 Vault.log = log
+
+--@ The owner of an open vault that belongs to someone else, so it shows in the history of the owner too
+local function hostOf(player, s)
+    local record = s.record
+    if record and not vaults[s.key].cfg.shared and record.owner ~= player.identifier then
+        return record.owner
+    end
+end
+
+Vault.hostOf = hostOf
 
 --@ What a client needs to show about an open vault besides what is in it
 local function describe(player, s)
@@ -305,6 +324,9 @@ local handles = 0
 local function begin(playerId, key, opts)
     local v, player = vaults[key], Config.FrameworkPlayer(playerId)
     if not v or not player then
+        return false
+    end
+    if not Config.UseWhileDead and not opts.admin and Config.FrameworkDead and Config.FrameworkDead(playerId) then
         return false
     end
 
@@ -433,6 +455,10 @@ local function begin(playerId, key, opts)
     info.s = slot
     info.n = s.n
     TriggerClientEvent("raven_vault:opened", playerId, s.id, key, store:compact(s.id), store:capacityText(s.id, roomOf(v, s.id)), s.admin or nil, s.title, info)
+    local host = hostOf(player, s)
+    if not s.admin and (host or v.cfg.shared) then
+        log("Vault open", ("%s [%d] opened %s"):format(player.name(), playerId, s.id), playerId, s.id, host, false)
+    end
     RavenHooks.run("OnOpened", playerId, key, s.id)
     return true
 end
@@ -672,7 +698,8 @@ RegisterNetEvent("raven_vault:action", function(act, kind, name, amount, n, part
     if why then
         Config.FrameworkNotify(playerId, "part_moved", "info", moved, name)
     end
-    log("Vault " .. (target and "take" or act), movedText(player, playerId, s, target, act, ("%s x%s"):format(name, moved)))
+    log("Vault " .. (target and "take" or act), movedText(player, playerId, s, target, act, ("%s x%s"):format(name, moved)),
+        playerId, { s.id, target and target.id }, hostOf(player, s))
 end)
 
 --@ How often one thing of the list has to be moved, and how much each time
@@ -769,7 +796,8 @@ RegisterNetEvent("raven_vault:all", function(act, list, n, to)
         if target then
             announce(target)
         end
-        log("Vault " .. (target and "take" or act), movedText(player, playerId, s, target, act, table.concat(lines, ", ")))
+        log("Vault " .. (target and "take" or act), movedText(player, playerId, s, target, act, table.concat(lines, ", ")),
+            playerId, { s.id, target and target.id }, hostOf(player, s))
     end
     if #stayed > 0 then
         local names = {}
@@ -921,7 +949,8 @@ if Config.AdminCommand and Config.AdminCommand ~= "" then
             id = id,
             title = ("%s - %s"):format(v.cfg.label, target.name()),
         })
-        log("Vault inspect", ("%s [%d] opened the %s vault %sof %s [%d]"):format(admin.name(), admin.source, key, (number or 1) > 1 and id .. " " or "", target.name(), target.source))
+        log("Vault inspect", ("%s [%d] opened the %s vault %sof %s [%d]"):format(admin.name(), admin.source, key, (number or 1) > 1 and id .. " " or "", target.name(), target.source),
+            admin.source, id, target.source)
     end)
 end
 
@@ -1059,7 +1088,7 @@ local function moved(playerId, key, id, act, kind, name, amount, by, logged)
         return
     end
     log("Vault script " .. act, ("%s [%s] %s %s x%s %s %s with %s"):format(GetPlayerName(playerId) or "?", playerId, act == "put" and "put" or "took",
-        name, amount, act == "put" and "back into" or "from", id, by))
+        name, amount, act == "put" and "back into" or "from", id, by), playerId, id)
 end
 
 local SCRIPTS_MOVE <const> = { items = true, accounts = true }
@@ -1138,12 +1167,7 @@ exports("fits", function(id, kind, name, amount, key)
     end
     local rules = roomOf(v, id)
     if kind == "weapon" then
-        local data = store:load(id)
-        if not data then
-            return false
-        end
-        local slots = rules.slots
-        return not slots or slots <= 0 or data.weapons[string.upper(name)] ~= nil or store:slotsUsed(data) < slots
+        return store:fitsWeapon(id, name, rules)
     end
     if kind ~= "items" then
         return store:load(id) ~= nil
@@ -1194,6 +1218,7 @@ exports("wipeVault", function(id)
         return false
     end
     rebroadcast(id)
+    log("Vault wipe", ("%s emptied by %s"):format(tostring(id), GetInvokingResource() or "?"), nil, tostring(id))
     return true
 end)
 
@@ -1233,7 +1258,8 @@ exports("moveOwner", function(oldIdentifier, newIdentifier)
     for _, id in ipairs(ids) do
         Vault.recheck(id)
     end
-    log("Vault move", ("%d vaults of %s belong to %s now, by %s"):format(#ids, oldIdentifier, newIdentifier, GetInvokingResource() or "?"))
+    log("Vault move", ("%d vaults of %s belong to %s now, by %s"):format(#ids, oldIdentifier, newIdentifier, GetInvokingResource() or "?"),
+        nil, ids, newIdentifier)
     return #ids
 end)
 

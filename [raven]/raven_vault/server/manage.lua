@@ -7,7 +7,7 @@ local vaults, store, notify = Vault.types, Vault.store, Vault.notify
 local visits = {}
 local LIST_FIELDS <const> = { "identifier", "job", "getInventoryItem", "getName" }
 --@ Vaults of others in the list. Their own are always all in it
-local MOST_SHARED <const> = 100
+local MOST_SHARED <const> = math.max(0, math.tointeger(Config.SharedListed) or 100)
 local MOST_READERS <const> = 100
 
 function Vault.leave(playerId)
@@ -371,7 +371,8 @@ RegisterNetEvent("raven_vault:create", function(key, name, slot)
         local record = Registry.create(key, Owned.owner(v.cfg.shared, key, player.identifier), not v.cfg.shared and player.name() or nil, wanted or nil)
         saveSoon()
         tell(playerId, "created", labelOf(v, record))
-        Vault.log("Vault create", ("%s [%d] created %s %s for %s"):format(player.name(), playerId, record.id, wanted and ('"' .. wanted .. '"') or "", priceText(create.price)))
+        Vault.log("Vault create", ("%s [%d] created %s %s for %s"):format(player.name(), playerId, record.id, wanted and ('"' .. wanted .. '"') or "", priceText(create.price)),
+            playerId, record.id)
         RavenHooks.run("OnCreated", playerId, key, record.id, record.name)
 
         local fresh, who = look(playerId, visit.place)
@@ -452,7 +453,8 @@ end
 local function join(record, key, by, byId, target, targetId, rights)
     Registry.member(record, target.identifier, target.name(), rights)
     saveSoon()
-    Vault.log("Vault share", ("%s [%d] let %s [%d] into %s with rights %d"):format(by.name(), byId, target.name(), targetId, record.id, rights))
+    Vault.log("Vault share", ("%s [%d] let %s [%d] into %s with rights %d"):format(by.name(), byId, target.name(), targetId, record.id, rights),
+        byId, record.id, targetId)
     RavenHooks.run("OnShared", byId, key, record.id, target.identifier, rights)
 end
 
@@ -589,7 +591,8 @@ function manage.rights(who, n, bit, on)
     if member.rights ~= rights then
         Registry.member(who.record, identifier, member.name, rights)
         saveSoon()
-        Vault.log("Vault share", ("%s [%d] gave %s rights %d in %s"):format(who.player.name(), who.playerId, member.name or "?", rights, who.s.id))
+        Vault.log("Vault share", ("%s [%d] gave %s rights %d in %s"):format(who.player.name(), who.playerId, member.name or "?", rights, who.s.id),
+            who.playerId, who.s.id, identifier)
         RavenHooks.run("OnShared", who.playerId, who.s.key, who.s.id, identifier, rights)
         Vault.recheck(who.s.id)
         Vault.describeAll(who.s.id)
@@ -618,7 +621,8 @@ function manage.remove(who, n)
     end
     expel(who, member, identifier)
     tell(who.playerId, "member_removed", member.name or "?")
-    Vault.log("Vault share", ("%s [%d] took %s out of %s"):format(who.player.name(), who.playerId, member.name or "?", who.s.id))
+    Vault.log("Vault share", ("%s [%d] took %s out of %s"):format(who.player.name(), who.playerId, member.name or "?", who.s.id),
+        who.playerId, who.s.id, identifier)
     sendPeople(who.playerId, who.player, who.s)
 end
 
@@ -630,7 +634,8 @@ function manage.leave(who)
     Vault.drop(who.playerId, who.s)
     expel(who, member, who.player.identifier)
     tell(who.playerId, "left_vault")
-    Vault.log("Vault share", ("%s [%d] left %s"):format(who.player.name(), who.playerId, who.s.id))
+    Vault.log("Vault share", ("%s [%d] left %s"):format(who.player.name(), who.playerId, who.s.id),
+        who.playerId, who.s.id, Vault.hostOf(who.player, who.s))
 end
 
 function manage.rename(who, raw)
@@ -649,7 +654,8 @@ function manage.rename(who, raw)
     saveSoon()
     Vault.describeAll(who.s.id)
     tell(who.playerId, "renamed")
-    Vault.log("Vault rename", ("%s [%d] named %s %s"):format(who.player.name(), who.playerId, who.s.id, name and ('"' .. name .. '"') or "nothing"))
+    Vault.log("Vault rename", ("%s [%d] named %s %s"):format(who.player.name(), who.playerId, who.s.id, name and ('"' .. name .. '"') or "nothing"),
+        who.playerId, who.s.id, Vault.hostOf(who.player, who.s))
 end
 
 --@ expected is the level the player saw. Two people who press at the same time do not pay for two levels
@@ -707,7 +713,8 @@ function manage.upgrade(who, expected)
     Vault.describeAll(who.s.id)
     Vault.rebroadcast(who.s.id)
     tell(who.playerId, "upgraded")
-    Vault.log("Vault upgrade", ("%s [%d] upgraded %s to level %d for %s"):format(player.name(), who.playerId, who.s.id, level + 1, priceText(nextLevel.price)))
+    Vault.log("Vault upgrade", ("%s [%d] upgraded %s to level %d for %s"):format(player.name(), who.playerId, who.s.id, level + 1, priceText(nextLevel.price)),
+        who.playerId, who.s.id, Vault.hostOf(who.player, who.s))
     RavenHooks.run("OnUpgraded", who.playerId, who.s.key, who.s.id, level + 1)
 end
 
@@ -750,7 +757,8 @@ function manage.delete(who)
     store:drop(record.id)
     saveSoon()
     tell(who.playerId, "deleted")
-    Vault.log("Vault delete", ("%s [%d] deleted the empty %s"):format(who.player.name(), who.playerId, record.id))
+    Vault.log("Vault delete", ("%s [%d] deleted the empty %s"):format(who.player.name(), who.playerId, record.id),
+        who.playerId, record.id, Vault.hostOf(who.player, who.s))
     RavenHooks.run("OnDeleted", who.playerId, who.s.key, record.id)
 end
 
@@ -863,6 +871,12 @@ local function recordFor(id)
     return record, record and vaults[record.key]
 end
 
+--@ nil for a shared vault, nobody owns that one
+local function ownerOf(record)
+    local v = vaults[record.key]
+    return v and not v.cfg.shared and record.owner or nil
+end
+
 --@ owner is an identifier, nothing for a shared vault. Returns the id of the new vault
 exports("createVault", function(key, owner, name)
     local v = vaults[key]
@@ -871,7 +885,8 @@ exports("createVault", function(key, owner, name)
     end
     local record = Registry.create(key, Owned.owner(v.cfg.shared, key, owner), nil, nameOf(name) or nil)
     saveSoon()
-    Vault.log("Vault create", ("%s created for %s by %s"):format(record.id, record.owner, GetInvokingResource() or "?"))
+    Vault.log("Vault create", ("%s created for %s by %s"):format(record.id, record.owner, GetInvokingResource() or "?"),
+        nil, record.id, ownerOf(record))
     return record.id
 end)
 
@@ -934,6 +949,7 @@ exports("setLevel", function(id, level)
     saveSoon()
     Vault.describeAll(id)
     Vault.rebroadcast(id)
+    Vault.log("Vault upgrade", ("%s was set to level %d by %s"):format(id, level, GetInvokingResource() or "?"), nil, id, ownerOf(record))
     return true
 end)
 
@@ -951,6 +967,7 @@ exports("addMember", function(id, identifier, name, rights)
     saveSoon()
     Vault.recheck(id)
     Vault.describeAll(id)
+    Vault.log("Vault share", ("%s got rights %d in %s from %s"):format(identifier, rights, id, GetInvokingResource() or "?"), nil, id, identifier)
     return true
 end)
 
@@ -961,6 +978,7 @@ exports("removeMember", function(id, identifier)
     end
     saveSoon()
     Vault.recheck(id)
+    Vault.log("Vault share", ("%s was taken out of %s by %s"):format(identifier, id, GetInvokingResource() or "?"), nil, id, identifier)
     return true
 end)
 

@@ -2,6 +2,14 @@
 
 All notable changes to raven_trunk. Versions follow [semantic versioning](https://semver.org).
 
+## [1.12.0] - 2026-12-23
+
+A config from before works. In one you already changed, copy `Config.FrameworkDead` from the new `config.framework.server.lua`, without it only the game of the player checks that they are alive.
+
+### Added
+- Logs say who did it, whose trunk it was and which one, so raven_logs 1.9.0 shows them in the history of the player and of the owner, and on the page of the plate
+- `Config.FrameworkDead`: the server checks that a player is alive before a trunk opens
+
 ## [1.11.0] - 2026-12-23
 
 ### Added

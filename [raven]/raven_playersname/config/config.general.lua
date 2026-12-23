@@ -83,6 +83,9 @@ Config.Mask = {
     see = Config.Staff,
 }
 
+--@ raven_logs category for hidden names and for what the command changes for everyone. "" writes nothing down
+Config.LogCategory = "admin"
+
 --@ Which name shows: "character" (the name in the game) or "account" (the name of the Steam or FiveM account)
 Config.Name = "character"
 

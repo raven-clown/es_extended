@@ -11,8 +11,8 @@ local function started(resource)
     return GetResourceState(resource) == "started"
 end
 
-local function log(title, message)
-    Config.FrameworkLog(title, message)
+local function log(title, message, plate, owner)
+    Config.FrameworkLog(title, message, owner, plate)
 end
 
 local message = Vehicles.say
@@ -68,7 +68,7 @@ local function putBack(plate, left)
     end
     if #lost > 0 then
         Console.error("expiry", "these things from the trunk of %s could not be put back: %s", plate, json.encode(lost))
-        log("Expired trunk lost", ("%s: %s"):format(plate, json.encode(lost)))
+        log("Expired trunk lost", ("%s: %s"):format(plate, json.encode(lost)), plate)
     end
     return #lost
 end
@@ -105,7 +105,7 @@ local function toVault(row)
     local lost = putBack(row.plate, left)
     local moved = Route.count(contents) - Route.count(left)
     if moved > 0 then
-        log("Expired trunk", ("%s: %d entries moved to vault %s"):format(row.plate, moved, id))
+        log("Expired trunk", ("%s: %d entries moved to vault %s"):format(row.plate, moved, id), row.plate, row.owner)
     end
     return moved, lost
 end
@@ -121,7 +121,7 @@ local function delete(row, reason)
     Vehicles.remove(row.plate, { reason = "expired", detail = Config.ExpiredTrunk == "delete" and "trunk=wiped" or nil })
     message(owner, reason, "error", title(row), row.plate)
     TriggerEvent("raven_garage:expired", row.plate, owner)
-    log("Expired", ("%s owned by %s was removed"):format(row.plate, tostring(owner)))
+    log("Expired", ("%s owned by %s was removed"):format(row.plate, tostring(owner)), row.plate, owner)
 end
 
 function Expiry.expire(plate)
@@ -175,7 +175,7 @@ function Expiry.expire(plate)
             Timers[plate] = t
             message(row.owner, "shell_waiting", "error", title(row), row.plate, garage)
             Vehicles.tell(row.owner, "raven_garage:changed")
-            log("Expired", ("%s owned by %s is now a shell at %s"):format(row.plate, tostring(row.owner), garage))
+            log("Expired", ("%s owned by %s is now a shell at %s"):format(row.plate, tostring(row.owner), garage), row.plate, row.owner)
         end
     end)
     busy[plate] = nil

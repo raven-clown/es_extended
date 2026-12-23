@@ -2,6 +2,11 @@
 
 All notable changes to raven_minigames. Versions follow [semantic versioning](https://semver.org).
 
+## [1.1.0] - 2026-12-23
+
+### Added
+- A win that was not possible is written to raven_logs, in the category `Config.LogCategory`. Change `Config.Log` in `config.functions.server.lua` to use your own log resource
+
 ## [1.0.1] - 2026-12-23
 
 ### Fixed

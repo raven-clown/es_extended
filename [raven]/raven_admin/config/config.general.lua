@@ -113,6 +113,12 @@ Config.Bans = {
     Link = true,
     --@ Longest temporary ban in days without the ban.permanent permission
     MaxDays = 30,
+    --@ Seconds somebody who joins waits for the database when the server has just started
+    Wait = 10,
+    --@ When bans can not be read after that: true lets them in and checks them as soon as it works, false turns them away
+    LetIn = true,
+    --@ Text shown to somebody who is turned away
+    Closed = "The server is still starting. Try again in a minute.",
     --@ Text shown to a banned player. {id} {reason} {until} {by}
     Message = "You are banned from this server.\nBan #{id}\nReason: {reason}\nUntil: {until}\nAppeal with this ban number.",
     --@ Text for {until} on a permanent ban
@@ -229,6 +235,9 @@ Config.GiveGarage = { car = "main", boat = "main", aircraft = "main", heli = "ma
 
 --@ Seconds an announcement stays on screen
 Config.AnnounceSeconds = 10
+
+--@ Seconds between two announcements of one staff member
+Config.AnnounceCooldown = 5
 
 --@ How the self tools feel
 Config.Tools = {

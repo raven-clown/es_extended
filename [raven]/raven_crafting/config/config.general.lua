@@ -135,6 +135,8 @@ Config.LogCategory = "crafting"
 Config.Logs = {
     -- ["Crafted"] = false,
     -- ["Counter changed"] = "orange",
+    --@ Asked for a table from far away
+    -- ["Suspicious"] = false,
 }
 
 --@ How the messages look. default is for all of them; a key of config.locale.lua sets one message on its own, false hides it.

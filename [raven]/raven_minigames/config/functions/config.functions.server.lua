@@ -1,5 +1,16 @@
 Config.Hooks = Config.Hooks or {}
 
+--@ Writes down a win that was not possible. Change it to use your own log resource
+function Config.Log(playerId, message, data)
+    local category = Config.LogCategory
+    if type(category) ~= "string" or category == "" or GetResourceState("raven_logs") ~= "started" then
+        return
+    end
+    pcall(function()
+        exports.raven_logs:log({ category = category, event = "minigames:refused", title = "Win refused", message = message, actor = playerId, data = data })
+    end)
+end
+
 --@ These run for the games a script on the server started. A game started on the client never comes here
 
 --@ Runs before the game is sent to the player. Return false to refuse it, the script then gets nil

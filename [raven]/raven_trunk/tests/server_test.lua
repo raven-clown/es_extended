@@ -25,6 +25,7 @@ function TriggerClientEvent(name, target, ...) world.sent[#world.sent + 1] = { n
 function GetResourceState(name) return world.running[name] and "started" or "missing" end
 function GetPlayerPed(id) return world.peds[id] or 0 end
 function DoesEntityExist(entity) return world.entities[entity] ~= nil end
+function GetEntityHealth(entity) return world.entities[entity].health or 200 end
 function GetEntityCoords(entity) return world.entities[entity].coords end
 function NetworkGetEntityFromNetworkId(netId) return world.net[netId] or 0 end
 function GetEntityType(entity) return world.entities[entity].type or 2 end
@@ -79,7 +80,10 @@ local ESX = {
     GetConfig = function() return {} end,
     GetItems = function() return {} end,
     GetWeaponLabel = function(name) return name end,
-    DiscordLog = function(_, title, _, message) world.logs[#world.logs + 1] = { title, message } end,
+    DiscordLog = function(_, title, _, message, actor, extra)
+        world.logs[#world.logs + 1] = { title, message }
+        world.about = { actor, extra and extra.refs, extra and extra.target }
+    end,
     GetPlayerFromId = function(id) return world.players[id] end,
 }
 
@@ -189,6 +193,8 @@ test("police_open_a_locked_trunk_and_an_unlocked_job_does_not", function()
     fire(2, "raven_trunk:open", 7)
     eq(last("raven_trunk:opened")[2], 2)
     eq(world.logs[#world.logs], { "Trunk open", "Player2 [2] opened trunk ABC 123 (job)" })
+    eq({ world.about[1], world.about[2] }, { 2, { "raven_trunk:ABC 123" } })
+    eq(world.about[3] ~= nil, true, "whose trunk it is")
     world.players[2].job = { name = "unemployed", grade = 0 }
     fire(2, "esx:setJob", 2)
     eq({ last("raven_trunk:closed")[2], said(last("raven_trunk:closed")[3]) }, { 2, Config.Locale.no_access })
@@ -242,6 +248,13 @@ test("one_trunk_serves_one_player_at_a_time", function()
     fire(1, "playerDropped")
     fire(2, "raven_trunk:open", 7)
     eq(last("raven_trunk:opened")[2], 2)
+end)
+
+test("a_dead_player_opens_no_trunk", function()
+    load()
+    world.entities[GetPlayerPed(1)].health = 0
+    fire(1, "raven_trunk:open", 7)
+    eq(last("raven_trunk:opened"), nil)
 end)
 
 test("death_and_logout_close_the_trunk", function()

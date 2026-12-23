@@ -88,13 +88,18 @@ local function vaultCounts(identifier, name)
     return out, total
 end
 
-local function have(player, kind, name)
+--@ expected is what the list says they have
+local function have(player, kind, name, expected)
     if kind == "weapon" then
         return player.hasWeapon(name) and 1 or 0
     end
     local inVault = 0
     if items[name].vault then
         local _, counted = vaultCounts(player.identifier, name)
+        --@ A vault that was read just now took time, and one may have been put away meanwhile. Now all of them are at hand
+        if counted and expected and player.count(name) + counted < expected then
+            _, counted = vaultCounts(player.identifier, name)
+        end
         if counted == nil then
             unknownCount(name)
             return nil
@@ -175,7 +180,7 @@ local function process(playerId, p, player, kind, name, t)
     if not before or not Ledger.tracked(items, weapons, kind, name) then
         return false
     end
-    local held = have(player, kind, name)
+    local held = have(player, kind, name, Ledger.total(before))
     if held == nil or not live(playerId, p) then
         return false
     end
@@ -189,7 +194,7 @@ local function process(playerId, p, player, kind, name, t)
             Expire.notify(playerId, "expired_item", "error", due, name)
         end
         RavenHooks.run("OnExpired", p.identifier, kind, name, due)
-        Expire.log("Expired", ("%s [%d] lost %s x%d (expired)"):format(player.name(), playerId, name, due))
+        Expire.log("Expired", ("%s [%d] lost %s x%d (expired)"):format(player.name(), playerId, name, due), playerId)
     end
     local changed = #keep ~= #before
     if not changed then
@@ -256,6 +261,12 @@ local function attach(playerId, player)
         return
     end
     local data = ExpireDB.load(player.identifier)
+    --@ They may have left, or somebody else asked for the same list meanwhile
+    local still = Config.FrameworkPlayer(playerId, { "identifier" })
+    local known = players[playerId]
+    if not still or still.identifier ~= player.identifier or known and known.identifier == player.identifier then
+        return
+    end
     players[playerId] = { identifier = player.identifier, item = data.item, weapon = data.weapon, dirty = {} }
     Expire.sweep(playerId, true)
 end
@@ -291,28 +302,30 @@ function Expire.giveItem(playerId, name, count, time, force)
     end
     local ok, result = pcall(function()
         local before = p.item[name] or {}
-        local held = have(player, "item", name)
+        local held = have(player, "item", name, Ledger.total(before))
         if held == nil or not live(playerId, p) then
             return false
         end
         local base = Ledger.trim(before, held)
         local after, added = Ledger.grant(base, cfg.mode, count, seconds, now())
+        if added > 0 and not force and not player.canCarry(name, added) then
+            return false
+        end
+        --@ The date is written first: without it the item would stay forever
+        store(p, "item", name, before, after)
         if added > 0 then
-            if not force and not player.canCarry(name, added) then
-                return false
-            end
-            if not player.addItem(name, added, nil, force) then
+            if not live(playerId, p) or not player.addItem(name, added, nil, force) then
+                store(p, "item", name, after, base)
                 return false
             end
             player.flush()
         end
-        store(p, "item", name, before, after)
         if cfg.mode == "pass" then
             Expire.notify(playerId, added == 0 and "extended_item" or "received_item", "success", name, ExpireTime.date(after[1].expires))
         else
             Expire.notify(playerId, "received_items", "success", added, name, ExpireTime.date(now() + seconds))
         end
-        Expire.log("Granted", ("%s [%d] got %s x%d for %ds"):format(player.name(), playerId, name, cfg.mode == "pass" and 1 or count, seconds))
+        Expire.log("Granted", ("%s [%d] got %s x%d for %ds"):format(player.name(), playerId, name, cfg.mode == "pass" and 1 or count, seconds), playerId)
         return true
     end)
     unlock(p)
@@ -343,13 +356,18 @@ function Expire.giveWeapon(playerId, name, ammo, time)
         end
         local before = p.weapon[name] or {}
         local held = player.hasWeapon(name)
-        local after = Ledger.grant(Ledger.trim(before, held and 1 or 0), "pass", 1, seconds, now())
+        local base = Ledger.trim(before, held and 1 or 0)
+        local after = Ledger.grant(base, "pass", 1, seconds, now())
+        store(p, "weapon", name, before, after)
         if not held then
+            if not live(playerId, p) then
+                store(p, "weapon", name, after, base)
+                return false
+            end
             player.addWeapon(name, math.max(0, math.floor(tonumber(ammo) or 0)))
         end
-        store(p, "weapon", name, before, after)
         Expire.notify(playerId, "received_weapon", "success", name, ExpireTime.date(after[1].expires))
-        Expire.log("Granted", ("%s [%d] got %s for %ds"):format(player.name(), playerId, name, seconds))
+        Expire.log("Granted", ("%s [%d] got %s for %ds"):format(player.name(), playerId, name, seconds), playerId)
         return true
     end)
     unlock(p)
@@ -378,7 +396,8 @@ function Expire.giveVehicle(playerId, model, vtype, time, garage)
     if expires then
         Expire.notify(player.source, "received_vehicle", "success", model, ExpireTime.date(expires))
     end
-    Expire.log("Vehicle", ("%s [%d] got %s %s%s"):format(player.name(), player.source, model, plate, expires and (" until " .. ExpireTime.date(expires)) or ""))
+    Expire.log("Vehicle", ("%s [%d] got %s %s%s"):format(player.name(), player.source, model, plate, expires and (" until " .. ExpireTime.date(expires)) or ""),
+        player.source, { refs = { "plate:" .. plate } })
     return plate
 end
 

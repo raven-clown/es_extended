@@ -2,6 +2,18 @@
 
 All notable changes to raven_expire. Versions follow [semantic versioning](https://semver.org).
 
+## [2.2.0] - 2026-12-23
+
+In a config you already changed, copy `canCarryAll` and `Config.FrameworkLog` from the new `config.framework.server.lua`. Without `canCarryAll` boxes are checked item by item as before.
+
+### Changed
+- What was given and what expired is in the history of the player in raven_logs 1.9.0, a car also on the page of its plate
+
+### Fixed
+- A box checks that everything in it fits together before it is opened
+- An item or weapon always has its end time saved, also when the player leaves at that moment
+- Items put into a vault while their time is checked are counted
+
 ## [2.1.0] - 2026-12-23
 
 ### Changed

@@ -92,7 +92,7 @@ A.vehicleMove = { perm = "vehicle.owner", run = function(ctx, p)
         { name = "From", value = p.identifier, inline = true },
         { name = "To", value = ("%s (%s)"):format(to.name, to.identifier), inline = true },
         { name = "Plates", value = list30(moved) },
-    })
+    }, nil, Core.plateRefs(moved))
     return { ok = true, done = #moved, failed = failed }
 end }
 

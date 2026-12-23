@@ -62,10 +62,14 @@ function Config.FrameworkNotify(playerId, key, kind, ...)
     TriggerClientEvent("raven_garage:notify", playerId, notice.pack(key, kind, ...))
 end
 
-function Config.FrameworkLog(title, message, actor)
+---@param actor number|string|nil who did it, a server id or an identifier
+---@param plate string|nil the car it is about, raven_logs finds the line again by its plate
+---@param target number|string|nil who it was done to
+function Config.FrameworkLog(title, message, actor, plate, target)
     local how = Config.Logs and Config.Logs[title]
     if how ~= false then
-        pcall(ESX.DiscordLog, Config.LogName, title, type(how) == "string" and how or "default", message, actor)
+        pcall(ESX.DiscordLog, Config.LogName, title, type(how) == "string" and how or "default", message, actor,
+            { refs = plate and { "plate:" .. plate } or nil, target = target })
     end
 end
 

@@ -192,7 +192,7 @@ A.announce = { perm = "announce", run = function(ctx, p)
         return fail("reason")
     end
     local now = GetGameTimer()
-    if lastAnnounce[ctx.src] and now - lastAnnounce[ctx.src] < 5000 then
+    if lastAnnounce[ctx.src] and now - lastAnnounce[ctx.src] < (Config.AnnounceCooldown or 5) * 1000 then
         return fail("slow")
     end
     lastAnnounce[ctx.src] = now

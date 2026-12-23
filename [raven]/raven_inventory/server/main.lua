@@ -337,7 +337,7 @@ local function startSession(searcher, targetId, mode, needsAdmin)
     end
 
     log(mode == "rob" and "Rob" or "Search", ("%s [%d] %s %s [%d]%s"):format(
-        player.name(), searcher, mode == "rob" and "robbed" or "searched", target.name(), targetId, isAdmin and " as admin" or ""))
+        player.name(), searcher, mode == "rob" and "robbed" or "searched", target.name(), targetId, isAdmin and " as admin" or ""), searcher, targetId)
 end
 
 RegisterNetEvent("raven_inventory:search", function(targetId)
@@ -631,7 +631,7 @@ RegisterNetEvent("raven_inventory:searchAction", function(act, kind, name, amoun
         target.name(), s.target,
         s.admin and " (admin)" or "",
         bound and " [bound]" or ""
-    ))
+    ), searcher, s.target)
 end)
 
 AddEventHandler("playerDropped", function()

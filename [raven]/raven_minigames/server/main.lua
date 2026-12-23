@@ -110,6 +110,10 @@ RegisterNetEvent("raven_minigames:over", function(id, place, perfect, misses)
                 Console.time(ms), Console.time(fastest))
         end
         if stats.reason == "refused" then
+            if Config.Log then
+                Config.Log(player, ("%s won in %d ms with %d mistakes, it takes at least %d ms and allows %d"):format(note.name, ms, stats.misses, math.ceil(fastest), note.misses),
+                    { game = note.name, ms = ms, fastest = fastest, misses = stats.misses, allowed = note.misses })
+            end
             RavenHooks.run("OnRefused", player, note, ms, fastest)
         end
     end

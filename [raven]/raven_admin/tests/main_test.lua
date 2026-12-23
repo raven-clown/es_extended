@@ -128,7 +128,13 @@ local function load()
     }
     local ESX = {
         GetPlayerFromId = function(id) return world.players[id] end,
-        GetPlayerFromIdentifier = function() return nil end,
+        GetPlayerFromIdentifier = function(identifier)
+            for _, xPlayer in pairs(world.players) do
+                if xPlayer.identifier == identifier then
+                    return xPlayer
+                end
+            end
+        end,
         GetExtendedPlayers = function(_, _, ids)
             return ids and { 1, 2 } or { world.players[1], world.players[2] }
         end,

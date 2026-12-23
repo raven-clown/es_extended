@@ -719,7 +719,7 @@ exports("addXp", function(playerId, name, amount)
     row.xp = xp
     Store.touch(identifier, t.id)
     if after > before then
-        log("Level up", ("%s reached %s level %d through %s"):format(identifier, t.label, after, GetInvokingResource() or "?"), tonumber(playerId))
+        log("Level up", ("%s reached %s level %d through %s"):format(identifier, t.label, after, GetInvokingResource() or "?"), tonumber(playerId) or identifier)
         RavenHooks.run("OnLevel", tonumber(playerId), t.id, after)
     end
     return true, after

@@ -51,6 +51,9 @@ Config.Names = { least = 2, most = 24, blocked = {} }
 --@ How close a player has to be to be added to a vault, meters
 Config.ShareDistance = 5.0
 
+--@ Most vaults of other people in the list of one place. Their own are always all in it
+Config.SharedListed = 100
+
 --@ Someone who is added to a vault says yes first, by this key or command, within so many seconds. key = "" leaves the command only.
 --@ How they are asked is Config.Hooks.Invited in config.functions.client.lua. share = { ask = false } on a vault adds them right away
 Config.Invite = { seconds = 20, command = "vaultaccept", key = "Y" }
@@ -79,10 +82,14 @@ Config.LogName = "Vault"
 
 --@ Turn one kind of log off with false
 Config.Logs = {
+    --@ Who looked into a shared vault or into one of somebody else, also when nothing was moved. Kept by raven_logs only,
+    --@ never sent to Discord
+    -- ["Vault open"] = false,
     -- ["Vault put"] = false,
     -- ["Vault take"] = false,
     -- ["Vault inspect"] = false,
     -- ["Vault purge"] = false,
+    -- ["Vault wipe"] = false,
     -- ["Vault create"] = false,
     -- ["Vault upgrade"] = false,
     -- ["Vault share"] = false,

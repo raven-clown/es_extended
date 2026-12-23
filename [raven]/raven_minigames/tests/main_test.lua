@@ -221,12 +221,14 @@ test("an_answer_that_comes_too_soon_is_lost_and_told", function()
     boot("server")
     local refused
     Config.Hooks.OnRefused = function(...) refused = { ... } end
+    Config.Log = function(...) world.logged = { ... } end
     local result = run(function() return world.exported.start(4, "balance") end)
     pass(2000)
     fire("raven_minigames:over", 4, 1, 1, 0, 0)
     pass(10)
     eq({ result.won, result.stats.reason, refused[1], refused[3], refused[4] }, { false, "refused", 4, 2000, 6200 })
     eq(world.told, { "games: p4 (id 4) won balance in 2000 ms, it takes at least 6200 ms and counts as lost" })
+    eq({ world.logged[1], world.logged[2]:match("^balance won in 2000 ms") }, { 4, "balance won in 2000 ms" })
 end)
 
 test("an_answer_that_can_not_be_is_lost", function()

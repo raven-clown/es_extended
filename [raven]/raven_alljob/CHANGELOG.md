@@ -2,6 +2,11 @@
 
 All notable changes to raven_alljob. Versions follow [semantic versioning](https://semver.org).
 
+## [2.1.1] - 2026-12-23
+
+### Changed
+- A level given to a character who is away is in their history of raven_logs 1.9.0
+
 ## [2.1.0] - 2026-12-23
 
 ### Changed

@@ -13,6 +13,7 @@ local players = {}
 local guards = {}
 
 local notify, count = Config.FrameworkNotify, Config.FrameworkCount
+local log = Config.FrameworkLog or function() end
 
 local function owns(playerId)
     return function(name)
@@ -63,6 +64,11 @@ local function commit(playerId, entry, worn, reason)
     publish(playerId, entry)
     if changed or reason == "hide" then
         RavenHooks.run("OnChanged", playerId, copy(worn), entry.hidden, reason)
+        if reason == "hide" then
+            log("Hidden", entry.hidden and "hid what they wear" or "shows what they wear again", playerId)
+        else
+            log("Worn", ("wears %s (%s)"):format(#worn > 0 and table.concat(worn, ", ") or "nothing", tostring(reason)), playerId)
+        end
     end
 end
 

@@ -43,7 +43,8 @@ function Ids.values(ids, tokens, opts)
     return out
 end
 
-function Ids.decide(rows, opts)
+--@ Every ban that matches enough, the best match first and the oldest of two equal ones first: { { id, link }, ... }
+function Ids.matches(rows, opts)
     local need = math.max(1, math.floor(tonumber(opts.TokenMatch) or 2))
     local bans = {}
     for _, row in ipairs(rows or {}) do
@@ -66,16 +67,27 @@ function Ids.decide(rows, opts)
             end
         end
     end
-    local best, bestScore, bestLink
+    local out = {}
     for id, b in pairs(bans) do
         if b.strong > 0 or b.token >= need or (opts.BanIp and b.ip > 0) then
             local score = b.strong * 1000 + (b.token >= need and b.token or 0) * 10 + b.ip
-            if not best or score > bestScore or (score == bestScore and id < best) then
-                best, bestScore, bestLink = id, score, b.strong > 0
-            end
+            out[#out + 1] = { id = id, link = b.strong > 0, score = score }
         end
     end
-    return best, bestLink
+    table.sort(out, function(a, b)
+        if a.score ~= b.score then
+            return a.score > b.score
+        end
+        return a.id < b.id
+    end)
+    return out
+end
+
+function Ids.decide(rows, opts)
+    local first = Ids.matches(rows, opts)[1]
+    if first then
+        return first.id, first.link
+    end
 end
 
 function Ids.missing(have, values)

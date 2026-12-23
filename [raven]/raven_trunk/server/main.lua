@@ -100,10 +100,16 @@ local function notify(playerId, key, ...)
     Config.FrameworkNotify(playerId, key, "error", ...)
 end
 
-local function log(title, message)
+---@param actor number|nil who did it
+---@param target string|nil the owner of the car when it is someone else's
+local function log(title, message, actor, plate, target)
     if not Config.Logs or Config.Logs[title] ~= false then
-        RavenStorage.log(Config.LogName, title, message)
+        RavenStorage.log(Config.LogName, title, message, actor, { refs = plate and { "raven_trunk:" .. plate } or nil, target = target })
     end
+end
+
+local function hostOf(player, owner)
+    return owner and owner ~= player.identifier and owner or nil
 end
 
 local function locked(entity)
@@ -200,7 +206,7 @@ local function begin(playerId, player, s)
 
     TriggerClientEvent("raven_trunk:opened", playerId, s.plate, store:compact(s.plate), countText(s), s.netId, s.rules.special, s.rules.slots)
     RavenHooks.run("OnOpened", playerId, s.plate, s.owner, s.via)
-    log("Trunk open", ("%s [%d] opened trunk %s (%s)"):format(player.name(), playerId, s.plate, s.via))
+    log("Trunk open", ("%s [%d] opened trunk %s (%s)"):format(player.name(), playerId, s.plate, s.via), playerId, s.plate, hostOf(player, s.owner))
     return true
 end
 
@@ -216,6 +222,10 @@ RegisterNetEvent("raven_trunk:open", function(netId)
     end
 
     close(playerId)
+
+    if not Config.UseWhileDead and Config.FrameworkDead and Config.FrameworkDead(playerId) then
+        return
+    end
 
     local entity = NetworkGetEntityFromNetworkId(netId)
     if entity == 0 or not DoesEntityExist(entity) or GetEntityType(entity) ~= 2 then
@@ -251,7 +261,7 @@ RegisterNetEvent("raven_trunk:open", function(netId)
         return notify(playerId, "no_access")
     end
     if via ~= "owner" and owner and not RavenHooks.allow("IsReal", entity, plate) then
-        log("Trunk copy", ("%s [%d] tried to open trunk %s through a vehicle the garage did not spawn"):format(player.name(), playerId, plate))
+        log("Trunk copy", ("%s [%d] tried to open trunk %s through a vehicle the garage did not spawn"):format(player.name(), playerId, plate), playerId, plate, hostOf(player, owner))
         return notify(playerId, "no_access")
     end
 
@@ -314,7 +324,7 @@ RegisterNetEvent("raven_trunk:action", function(act, kind, name, amount)
 
     log("Trunk " .. act, ("%s [%d] %s %s x%s %s trunk %s"):format(
         player.name(), playerId, act == "put" and "put" or "took", name, tostring(moved),
-        act == "put" and "into" or "from", s.plate))
+        act == "put" and "into" or "from", s.plate), playerId, s.plate, hostOf(player, s.owner))
 end)
 
 AddEventHandler("playerDropped", function()

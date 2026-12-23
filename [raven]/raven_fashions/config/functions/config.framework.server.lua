@@ -49,6 +49,23 @@ function Config.FrameworkFlag(playerId, detail)
     pcall(exports.raven_core.flag, exports.raven_core, playerId, "statebag", detail)
 end
 
+--@ Goes to raven_logs when it runs. Change it to use your own log resource
+function Config.FrameworkLog(title, message, actor)
+    local category = Config.LogCategory
+    if type(category) ~= "string" or category == "" or Config.Logs and Config.Logs[title] == false or GetResourceState("raven_logs") ~= "started" then
+        return
+    end
+    pcall(function()
+        exports.raven_logs:log({
+            category = category,
+            event = "fashions:" .. title:lower():gsub("%s+", "_"),
+            title = title,
+            message = message,
+            actor = actor,
+        })
+    end)
+end
+
 local notice = RavenNotice.new(Config.Locale)
 
 --@ Sends the number of a text of config.locale.lua, the client shows it with Config.Hooks.Notify in config.functions.client.lua

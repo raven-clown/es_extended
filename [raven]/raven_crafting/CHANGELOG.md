@@ -2,6 +2,12 @@
 
 All notable changes to raven_crafting. Versions follow [semantic versioning](https://semver.org).
 
+## [1.3.0] - 2026-12-23
+
+### Added
+- Log `Suspicious` when a table is asked for from far away. `Config.Logs` turns it off
+- A craft that took from a vault is on the page of that vault in raven_logs 1.9.0. In a config you already changed, copy `Config.FrameworkLog` from the new `config.framework.server.lua`
+
 ## [1.2.0] - 2026-12-23
 
 ### Added

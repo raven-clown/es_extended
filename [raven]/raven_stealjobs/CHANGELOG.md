@@ -2,6 +2,11 @@
 
 All notable changes to raven_stealjobs. Versions follow [semantic versioning](https://semver.org).
 
+## [1.1.0] - 2026-12-23
+
+### Added
+- Log `Suspicious` when somebody wants to steal from far away. `Config.Logs` turns it off
+
 ## [1.0.0] - 2026-12-23
 
 ### Added

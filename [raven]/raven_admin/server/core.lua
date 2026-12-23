@@ -7,7 +7,8 @@ function Core.fail(err)
     return { ok = false, error = err }
 end
 
-function Core.log(ctx, event, title, message, target, fields, shot)
+---@param refs string[]|nil what it is about, "plate:ABC 123" for example, so raven_logs finds the line there too
+function Core.log(ctx, event, title, message, target, fields, shot, refs)
     Config.FrameworkLog({
         event = "admin:" .. event,
         title = title,
@@ -16,7 +17,17 @@ function Core.log(ctx, event, title, message, target, fields, shot)
         target = target,
         fields = fields,
         shot = shot,
+        refs = refs,
     }, ctx.name)
+end
+
+---@param plates string[]
+function Core.plateRefs(plates)
+    local out = {}
+    for i = 1, math.min(#plates, 20) do
+        out[i] = "plate:" .. plates[i]
+    end
+    return out
 end
 
 function Core.online(license)

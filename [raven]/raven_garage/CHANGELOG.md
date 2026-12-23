@@ -2,6 +2,15 @@
 
 All notable changes to raven_garage. Versions follow [semantic versioning](https://semver.org).
 
+## [3.3.0] - 2026-12-23
+
+### Added
+- Logs say who did it, to whom and with which car, so raven_logs 1.9.0 shows them in the history of both players and on the page of the plate. In a config you already changed, copy `Config.FrameworkLog` from the new `config.framework.server.lua`
+
+### Fixed
+- A rented car that changes its owner while the renter is online belongs to the new owner at once
+- The drive check looks at a car again when its plate changes
+
 ## [3.2.2] - 2026-12-23
 
 ### Changed

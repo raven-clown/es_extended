@@ -45,7 +45,7 @@ The resource `provide`s `r5x_fashions`, so the old client export `exports.r5x_fa
 
 | File | What it sets |
 | --- | --- |
-| `config.general.lua` | Item cap, distances, scan interval, model load timeout, use cooldown, state bag and metadata keys, commands, messages (`Notify`) |
+| `config.general.lua` | Item cap, distances, scan interval, model load timeout, use cooldown, state bag and metadata keys, commands, messages (`Notify`), logs (`LogCategory`, `Logs`) |
 | `items/*.lua` | Wearable items |
 | `config.locale.lua` | Messages |
 | `config.events.lua` | Event names of the framework |

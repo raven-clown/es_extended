@@ -81,6 +81,12 @@ function Config.FrameworkPlayer(playerId, fields)
     return xPlayer and read(xPlayer) or nil
 end
 
+--@ True for a dead player, asked when Config.UseWhileDead is false. A server that keeps the ped of a downed player alive answers here
+function Config.FrameworkDead(playerId)
+    local ped = GetPlayerPed(playerId)
+    return ped ~= 0 and DoesEntityExist(ped) and GetEntityHealth(ped) <= 0
+end
+
 local notice = RavenNotice.new(Config.Locale)
 
 --@ A text of config.locale.lua as the number that is sent instead of it

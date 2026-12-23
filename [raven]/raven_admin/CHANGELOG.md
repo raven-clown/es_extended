@@ -2,6 +2,18 @@
 
 All notable changes to raven_admin. Versions follow [semantic versioning](https://semver.org).
 
+## [1.10.0] - 2026-12-23
+
+### Added
+- `Config.Bans.Wait`, `LetIn` and `Closed`: how long somebody who joins waits for the database, whether they come in when bans can not be read, and what they are told
+- `Config.AnnounceCooldown`
+- Actions on cars, jobs, vaults and trunks are found on their page in raven_logs 1.9.0, and actions on a character who is away in their history
+
+### Fixed
+- With several bans that match somebody, one that does not hold for them no longer hides another that does
+- A ban whose identifiers could not be saved is reported as not given
+- Giving to many players skips those who left or changed character meanwhile, and says so
+
 ## [1.9.0] - 2026-12-23
 
 ### Changed
