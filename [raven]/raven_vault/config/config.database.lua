@@ -141,7 +141,7 @@ end
 function Config.DatabaseOwnedSave(rows)
     local marks, params = values(rows, 8)
     return MySQL.update.await("INSERT INTO `raven_vault_owned` (`id`, `type`, `owner`, `owner_name`, `name`, `level`, `made`, `created`) VALUES " .. marks
-        .. " ON DUPLICATE KEY UPDATE `owner_name` = VALUES(`owner_name`), `name` = VALUES(`name`), `level` = VALUES(`level`)", params)
+        .. " ON DUPLICATE KEY UPDATE `owner` = VALUES(`owner`), `owner_name` = VALUES(`owner_name`), `name` = VALUES(`name`), `level` = VALUES(`level`)", params)
 end
 
 --@ rows is a list of { vault, identifier, name, rights }
@@ -155,11 +155,15 @@ function Config.DatabaseMembersDelete(vault, identifiers)
     return MySQL.update.await("DELETE FROM `raven_vault_members` WHERE `vault` = ? AND `identifier` IN (?)", { vault, identifiers })
 end
 
---@ The vault itself, its members and its history
+--@ The vault itself first: without it nobody finds its members
 function Config.DatabaseOwnedDelete(id)
-    MySQL.update.await("DELETE FROM `raven_vault_members` WHERE `vault` = ?", { id })
-    MySQL.update.await("DELETE FROM `raven_vault_history` WHERE `vault` = ?", { id })
-    return MySQL.update.await("DELETE FROM `raven_vault_owned` WHERE `id` = ?", { id })
+    MySQL.update.await("DELETE FROM `raven_vault_owned` WHERE `id` = ?", { id })
+    return MySQL.update.await("DELETE FROM `raven_vault_members` WHERE `vault` = ?", { id })
+end
+
+--@ Deletes at most limit lines of a vault that is gone, returns how many
+function Config.DatabaseHistoryForget(vault, limit)
+    return MySQL.update.await(("DELETE FROM `raven_vault_history` WHERE `vault` = ? LIMIT %d"):format(limit), { vault })
 end
 
 --@ After moveVault gave a vault another id. owner is the new owner, or nil when that stays
@@ -195,9 +199,9 @@ function Config.DatabaseHistoryRead(vault, before, limit, identifier, act)
     return MySQL.query.await(("SELECT `n`, `at`, `identifier`, `name`, `act`, `kind`, `item`, `amount` FROM `raven_vault_history` WHERE %s ORDER BY `n` DESC LIMIT %d"):format(where, limit), params)
 end
 
---@ Everyone who is in the history of a vault, the one who moved something last first
+--@ Who is in the newest 3000 lines of a vault, the one who moved something last first
 function Config.DatabaseHistoryPeople(vault, limit)
-    return MySQL.query.await(("SELECT `identifier`, MAX(`name`) AS `name` FROM `raven_vault_history` WHERE `vault` = ? GROUP BY `identifier` ORDER BY MAX(`n`) DESC LIMIT %d"):format(limit), { vault })
+    return MySQL.query.await(("SELECT `identifier`, MAX(`name`) AS `name` FROM (SELECT `n`, `identifier`, `name` FROM `raven_vault_history` WHERE `vault` = ? ORDER BY `n` DESC LIMIT 3000) AS `newest` GROUP BY `identifier` ORDER BY MAX(`n`) DESC LIMIT %d"):format(limit), { vault })
 end
 
 --@ Deletes at most limit lines from before a time, returns how many

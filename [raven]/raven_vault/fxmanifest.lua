@@ -22,6 +22,7 @@ shared_scripts {
     "config/config.locale.lua",
     "config/config.events.lua",
     "@raven_lib/shared/domain/things.lua",
+    "shared/domain/texts.lua",
     "shared/domain/vault.lua",
     "shared/domain/owned.lua",
 }

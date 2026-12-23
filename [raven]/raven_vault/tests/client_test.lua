@@ -279,7 +279,7 @@ test("two_vaults_stand_next_to_each_other_and_moves_name_theirs", function()
     eq({ world.container.id, world.container.slot, world.container.slots }, { "vault:family:1", 2, 60 })
     local info = world.container.info
     eq({ info.name, info.owner, info.mine, info.leave, info.delete, info.rename, info.level }, { "Garage crew", "Malee", false, true, false, false, 1 })
-    eq(info.rights, { put = true, take = true, history = true, manage = false })
+    eq(info.rights, { put = true, take = true, history = true, manage = false, craft = false })
     eq(info.levels[2], { capacity = 4000, slots = 100, price = { { kind = "accounts", name = "money", count = 500000 } } })
 
     local act = world.handlers["raven_inventory:containerAction"]
@@ -393,8 +393,8 @@ test("the_pages_ask_the_server_and_get_names_and_kinds", function()
 
     panel("vault:family:1", "share", { target = 7 })
     eq(last(), { "raven_vault:manage", 12, "share", 7 })
-    panel("vault:family:1", "rights", { member = 3, rights = 5 })
-    eq(last(), { "raven_vault:manage", 12, "rights", 3, 5 })
+    panel("vault:family:1", "rights", { member = 3, right = 16, on = true })
+    eq(last(), { "raven_vault:manage", 12, "rights", 3, 16, true })
     panel("vault:player:me", "rename", {})
     eq(last(), { "raven_vault:manage", 11, "rename", "" })
     panel("vault:player:me", "upgrade", { level = 0 })

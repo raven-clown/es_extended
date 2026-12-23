@@ -7,12 +7,16 @@ local Owned = OwnedRules
 local Things = RavenThings
 
 --@ These numbers are stored in the database. Add new ones at the end
-Owned.RIGHTS = { put = 1, take = 2, history = 4, manage = 8 }
-Owned.ORDER = { "put", "take", "history", "manage" }
-Owned.ALL = 15
+Owned.RIGHTS = { put = 1, take = 2, history = 4, manage = 8, craft = 16 }
+Owned.ALL = 31
 
 local RIGHTS <const> = Owned.RIGHTS
 local MOST_LEVELS <const> = 50
+--@ Letters the columns of config.database.lua have room for
+local LONGEST_NAME <const> = 80
+local LONGEST_VAULT <const> = 100
+--@ Of one kind for one owner when the config sets no limit, so all of them fit in the list
+Owned.MOST_MADE = 100
 
 function Owned.bits(list)
     local out = 0
@@ -31,7 +35,7 @@ local function readRights(list, fallback, say, what)
         return fallback
     end
     if type(list) ~= "table" then
-        return say("%s has to be a list of put, take, history and manage", what) or fallback
+        return say("%s has to be a list of put, take, craft, history and manage", what) or fallback
     end
     for _, name in ipairs(list) do
         if not RIGHTS[name] then
@@ -106,6 +110,8 @@ function Owned.read(cfg, say)
         manage = type(cfg.manage) == "table" and cfg.manage or nil,
         history = cfg.history ~= false,
         historyJobs = type(cfg.history) == "table" and cfg.history or nil,
+        craft = cfg.craft ~= false,
+        craftJobs = type(cfg.craft) == "table" and cfg.craft or nil,
         rename = cfg.rename == true,
     }
     if type(cfg.create) == "table" then
@@ -122,6 +128,9 @@ function Owned.read(cfg, say)
         say("share does nothing for a shared vault, its jobs say who gets in")
     elseif type(cfg.share) == "table" then
         local offer = readRights(cfg.share.rights, Owned.ALL, say, "share rights")
+        if not out.craft then
+            offer = offer & ~RIGHTS.craft
+        end
         out.share = {
             most = limit(cfg.share.most),
             offer = offer,
@@ -151,7 +160,7 @@ function Owned.rights(kind, cfg, key, who, record)
         if record and record.made and record.owner ~= Owned.owner(true, key) then
             return nil
         end
-        rights = RIGHTS.put | RIGHTS.take | RIGHTS.history
+        rights = RIGHTS.put | RIGHTS.take | RIGHTS.history | RIGHTS.craft
         if kind.historyJobs and not VaultRules.gradeOk(kind.historyJobs, who.job, who.grade) then
             rights = rights & ~RIGHTS.history
         end
@@ -173,6 +182,9 @@ function Owned.rights(kind, cfg, key, who, record)
     if not VaultRules.gradeOk(cfg.take, who.job, who.grade) then
         rights = rights & ~RIGHTS.take
     end
+    if not kind.craft or not VaultRules.gradeOk(kind.craftJobs or cfg.take, who.job, who.grade) then
+        rights = rights & ~RIGHTS.craft
+    end
     return rights
 end
 
@@ -187,6 +199,18 @@ function Owned.room(kind, level)
     return at.capacity, at.slots
 end
 
+--@ The name of a person as the database takes it
+function Owned.clip(name)
+    if type(name) ~= "string" then
+        return nil
+    end
+    if not utf8.len(name) then
+        name = name:gsub("[\x80-\xff]", "?")
+    end
+    local after = utf8.offset(name, LONGEST_NAME + 1)
+    return after and name:sub(1, after - 1) or name
+end
+
 --@ A name as it is kept, nil when it is too short, too long or not text. Marks that colour chat and game texts go
 ---@param rules table { least, most, blocked = { "word" } }
 function Owned.name(raw, rules)
@@ -195,7 +219,7 @@ function Owned.name(raw, rules)
     end
     local text = raw:gsub("[%c~^<>]", ""):gsub("%s+", " "):gsub("^ ", ""):gsub(" $", "")
     local length = utf8.len(text)
-    if length < (rules.least or 1) or length > (rules.most or 24) then
+    if length < (rules.least or 1) or length > math.min(rules.most or 24, LONGEST_VAULT) then
         return nil
     end
     local low = text:lower()
@@ -232,7 +256,7 @@ end
 ---@param wanted integer|nil nil takes the member out
 function Owned.mayChange(mine, owns, member, offer, wanted)
     if owns then
-        return wanted == nil or wanted & ~offer == 0
+        return wanted == nil or wanted & ~member.rights & ~offer == 0
     end
     if not Owned.has(mine, "manage") or Owned.has(member.rights, "manage") then
         return false

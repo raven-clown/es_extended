@@ -29,7 +29,10 @@ function GetEntityCoords(ped) return world.coords[ped - 100] end
 function GetPlayerRoutingBucket() return 0 end
 
 promise = { new = function() local p = {} function p:resolve(v) self.value = v end return p end }
-Citizen = { Await = function(p) return p.value end }
+Citizen = {
+    Await = function(p) return p.value end,
+    CreateThreadNow = function(fn) coroutine.wrap(fn)() end,
+}
 
 local function copy(value)
     if type(value) ~= "table" then
@@ -127,8 +130,17 @@ local function database()
     local db = world.db
     local function down(fn)
         return function(...)
+            db.calls = (db.calls or 0) + 1
+            if db.waits and coroutine.isyieldable() then
+                coroutine.yield()
+            end
             if db.down then
                 error("the database is away")
+            end
+            for _, row in ipairs(db.refuses and type((...)) == "table" and (...) or {}) do
+                if type(row) == "table" and db.refuses(row) then
+                    error("Data too long")
+                end
             end
             return copy(fn(...))
         end
@@ -236,6 +248,16 @@ local function database()
             end
         end
         return out
+    end)
+    Config.DatabaseHistoryForget = down(function(vault, limit)
+        local gone = 0
+        for i = #db.history, 1, -1 do
+            if db.history[i].vault == vault and gone < limit then
+                table.remove(db.history, i)
+                gone = gone + 1
+            end
+        end
+        return gone
     end)
     Config.DatabaseHistoryClean = down(function(before, limit)
         local gone = 0
@@ -572,11 +594,11 @@ test("rights_decide_what_a_member_can_do", function()
     fire(2, "action", "put", "items", "bread", 2, n)
     fire(2, "action", "take", "items", "bread", 1, n)
     eq({ world.players[2].items.bread, told(2) }, { 3, "not_allowed" })
-    for _, call in ipairs({ { "share", 3 }, { "rights", 1, 15 }, { "remove", 1 }, { "rename", "Mine" }, { "delete" }, { "history", 0 } }) do
+    for _, call in ipairs({ { "share", 3 }, { "rights", 1, 8, true }, { "remove", 1 }, { "rename", "Mine" }, { "delete" }, { "history", 0 } }) do
         fire(2, "manage", n, table.unpack(call))
         eq(told(2), "not_yours", call[1])
     end
-    fire(1, "manage", box.n, "rights", 1, 3)
+    fire(1, "manage", box.n, "rights", 1, 2, true)
     eq(last("info", 2)[4].r, 3)
     fire(2, "action", "take", "items", "bread", 1, n)
     eq(world.players[2].items.bread, 4)
@@ -609,7 +631,7 @@ test("nobody_gives_away_a_right_they_do_not_have", function()
     fire(2, "pick", 2, 1)
     local n = opened(2).n
     Config.Hooks.WillShare = function()
-        fire(1, "manage", box.n, "rights", 1, 9)
+        fire(1, "manage", box.n, "rights", 1, 2, false)
         return true
     end
     fire(2, "manage", n, "share", 4, 3)
@@ -622,11 +644,130 @@ test("nobody_gives_away_a_right_they_do_not_have", function()
     end
     fire(2, "manage", n, "share", 4)
     eq({ told(2), theirs() }, { "member_added", 1 })
-    fire(2, "manage", n, "rights", 2, 3)
+    fire(2, "manage", n, "rights", 2, 2, true)
     eq({ told(2), theirs() }, { "not_yours", 1 })
-    fire(1, "manage", box.n, "rights", 2, 3)
-    fire(2, "manage", n, "rights", 2, 2)
+    fire(1, "manage", box.n, "rights", 2, 2, true)
+    fire(2, "manage", n, "rights", 2, 1, false)
     eq(theirs(), 2, "what someone has can stay")
+end)
+
+test("two_quick_clicks_change_two_rights", function()
+    start()
+    local box = family(1)
+    fire(1, "manage", box.n, "share", 2, 1)
+    fire(1, "manage", box.n, "rights", 1, 2, true)
+    fire(1, "manage", box.n, "rights", 1, 4, true)
+    fire(1, "manage", box.n, "rights", 1, 4, true)
+    eq(last("people", 1)[4][1][3], 7)
+    for _, wrong in ipairs({ { 3, true }, { 64, true }, { 0, true }, { 1.5, true }, { 1 }, { "1", false } }) do
+        fire(1, "manage", box.n, "rights", 1, table.unpack(wrong))
+    end
+    eq(world.api.vaultInfo(box.id).members[1].rights, 7)
+end)
+
+test("a_right_the_config_no_longer_offers_does_not_lock_a_member", function()
+    start()
+    local box = family(1)
+    fire(1, "manage", box.n, "share", 2, 7)
+    Vault.types.family.kind.share.offer = 3
+    fire(1, "manage", box.n, "rights", 1, 2, false)
+    eq(world.api.vaultInfo(box.id).members[1].rights, 5)
+    fire(1, "manage", box.n, "rights", 1, 8, true)
+    eq(told(1), "not_yours")
+end)
+
+local function crafting()
+    Config.Vaults.family.share.rights = { "put", "take", "craft", "history", "manage" }
+end
+
+test("a_member_with_only_the_craft_right_uses_things_but_takes_none_out", function()
+    start(crafting)
+    local box = family(1, "Home")
+    hold(1, "bread", 10)
+    fire(1, "action", "put", "items", "bread", 10, box.n)
+    fire(1, "manage", box.n, "share", 2, 16)
+    fire(1, "manage", box.n, "share", 3, 7)
+    eq(world.api.usableVaults(1, "family"), { { id = box.id, label = "Home" } })
+    eq(world.api.usableVaults(2, "family"), { { id = box.id, label = "Home" } })
+    eq({ world.api.usableVaults(3, "family"), world.api.usableVaults(4, "family"), world.api.usableVaults(9, "family"), world.api.usableVaults(1, "nothing") }, { {}, {}, {}, {} })
+    eq(world.api.usableVaults(2, "personal"), { { id = "player:char:two" } })
+    eq(world.api.takeFor(2, "family", box.id, "items", "bread", 4), true)
+    eq(world.api.returnFor(2, "family", box.id, "items", "bread", 1), true)
+    eq({ world.api.takeFor(3, "family", box.id, "items", "bread", 1), world.api.takeFor(4, "family", box.id, "items", "bread", 1), world.api.takeFor(2, "personal", box.id, "items", "bread", 1), world.api.takeFor(2, "family", nil, "items", "bread", 1) }, { false, false, false, false })
+    fire(2, "visit", false, 1)
+    fire(2, "pick", 2, 1)
+    fire(2, "action", "take", "items", "bread", 1, opened(2).n)
+    eq({ told(2), Vault.store:peek(box.id).items.bread }, { "not_allowed", 7 })
+    fire(1, "manage", box.n, "rights", 1, 16, false)
+    eq({ world.api.usableVaults(2, "family"), world.api.takeFor(2, "family", box.id, "items", "bread", 1) }, { {}, false })
+end)
+
+test("what_a_script_used_stands_apart_in_the_history", function()
+    start(crafting)
+    local box = family(1)
+    hold(1, "bread", 5)
+    fire(1, "action", "put", "items", "bread", 5, box.n)
+    world.api.takeFor(1, "family", box.id, "items", "bread", 3, true)
+    world.api.returnFor(1, "family", box.id, "items", "bread", 1, true)
+    fire(1, "manage", box.n, "history", 0)
+    local rows = last("history", 1)[4]
+    eq({ rows[1][4], rows[1][7], rows[2][4], rows[2][7], rows[3][4], rows[3][7] }, { 4, 1, 3, 3, 1, 5 })
+    fire(1, "manage", box.n, "history", 0, nil, 3)
+    eq(#last("history", 1)[4], 1)
+end)
+
+test("craft_can_be_off_or_for_some_grades", function()
+    start(function()
+        Config.Vaults.personal.craft = false
+        Config.Vaults.police.craft = { police = 2 }
+    end)
+    eq({ world.api.canTake(1, "personal"), world.api.usableVaults(1, "personal") }, { nil, {} })
+    world.players[1].job = { name = "police", grade = 1 }
+    eq(world.api.canTake(1, "police"), nil)
+    world.players[1].job.grade = 2
+    eq(world.api.canTake(1, "police"), "society:police")
+end)
+
+test("a_deleted_vault_takes_nothing_back", function()
+    start(crafting)
+    local box = family(1)
+    hold(1, "bread", 1)
+    fire(1, "action", "put", "items", "bread", 1, box.n)
+    eq(world.api.takeFor(1, "family", box.id, "items", "bread", 1), true)
+    fire(1, "manage", box.n, "delete")
+    eq({ told(1), world.api.returnFor(1, "family", box.id, "items", "bread", 1) }, { "deleted", false })
+end)
+
+test("a_grade_lost_while_a_hook_waits_moves_nothing", function()
+    start()
+    world.players[1].job = { name = "police", grade = 1 }
+    fire(1, "open", "police", 1)
+    hold(1, "bread", 2)
+    fire(1, "action", "put", "items", "bread", 2, opened(1).n)
+    Config.Hooks.WillMove = function()
+        world.players[1].job = { name = "police", grade = 0 }
+        return true
+    end
+    fire(1, "action", "take", "items", "bread", 1, opened(1).n)
+    eq({ told(1), world.players[1].items.bread }, { "not_allowed", 0 })
+end)
+
+test("another_grade_changes_what_the_screen_offers", function()
+    start()
+    world.players[1].job = { name = "police", grade = 0 }
+    fire(1, "open", "police", 1)
+    world.handlers[Config.EventRoute.setJob](1)
+    eq(count("info"), 0, "nothing changed")
+    world.players[1].job = { name = "police", grade = 3 }
+    world.handlers[Config.EventRoute.setJob](1)
+    eq({ count("info"), last("info", 1)[4].r }, { 1, 31 })
+end)
+
+test("without_a_history_nobody_is_told_they_may_read_it", function()
+    start(function()
+        Config.History.enabled = false
+    end)
+    eq(family(1).info.r, 27)
 end)
 
 test("bound_items_stay_out_of_a_vault_others_can_be_let_into", function()
@@ -670,7 +811,7 @@ test("a_job_vault_belongs_to_the_job_and_its_grades", function()
     eq(told(1), "not_yours")
     cop.job.grade = 3
     fire(1, "manage", opened(1).n, "upgrade", 0)
-    eq({ told(1), last("info")[4].l, last("info")[4].r }, { "upgraded", 1, 15 })
+    eq({ told(1), last("info")[4].l, last("info")[4].r }, { "upgraded", 1, 31 })
     fire(1, "visit", false, 1)
     fire(1, "create", "police", "Evidence", 1)
     eq({ opened(1).key, opened(1).info.m, opened(1).info.o }, { "police", "Evidence" })
@@ -873,7 +1014,7 @@ test("history_is_for_the_grades_of_the_config_and_can_be_off", function()
     hold(1, "bread", 1)
     fire(1, "action", "put", "items", "bread", 1, box.n)
     History.flush()
-    eq({ opened(1).info.r, #world.db.history }, { 11, 0 })
+    eq({ opened(1).info.r, #world.db.history }, { 27, 0 })
 end)
 
 test("old_history_goes_and_the_rest_stays", function()
@@ -962,6 +1103,156 @@ test("a_member_taken_out_while_the_database_is_away_stays_out", function()
     eq(world.db.members[box.id]["char:two"], nil)
 end)
 
+test("one_row_the_database_refuses_keeps_no_other_from_being_saved", function()
+    start()
+    local ids = {}
+    for i = 1, 3 do
+        ids[i] = world.api.createVault("family", "char:" .. i, "Box " .. i)
+        world.api.addMember(ids[i], "char:four", "Four")
+    end
+    world.db.refuses = function(row) return row[1] == ids[2] end
+    world.api.flush()
+    eq({ world.db.owned[ids[1]] ~= nil, world.db.owned[ids[2]], world.db.owned[ids[3]] ~= nil }, { true, nil, true })
+    eq({ world.db.members[ids[1]] ~= nil, world.db.members[ids[2]], world.db.members[ids[3]] ~= nil }, { true, nil, true })
+    local late = world.api.createVault("family", "char:late", "Late")
+    world.api.flush()
+    world.api.flush()
+    eq(world.db.owned[late] ~= nil, true)
+    world.db.refuses = nil
+    world.api.flush()
+    eq({ world.db.owned[ids[2]].name, world.db.members[ids[2]]["char:four"][1] }, { "Box 2", "Four" })
+end)
+
+test("a_long_name_of_a_person_is_cut_where_the_column_ends", function()
+    start()
+    world.players[1].getName = function() return ("ก"):rep(120) end
+    local box = family(1)
+    hold(1, "bread", 1)
+    fire(1, "action", "put", "items", "bread", 1, box.n)
+    world.api.flush()
+    eq({ utf8.len(world.db.owned[box.id].owner_name), utf8.len(world.db.history[1].name) }, { 80, 80 })
+    eq({ OwnedRules.clip("Mali"), OwnedRules.clip("a\xffb"), OwnedRules.clip(nil) }, { "Mali", "a?b" })
+end)
+
+test("a_line_the_database_refuses_leaves_the_others", function()
+    start()
+    local box = family(1)
+    for _, name in ipairs({ "bread", "stone", "gold" }) do
+        hold(1, name, 1)
+        fire(1, "action", "put", "items", name, 1, box.n)
+    end
+    world.db.refuses = function(row) return row[7] == "stone" end
+    eq(History.flush(), true)
+    eq({ #world.db.history, world.db.history[1].item, world.db.history[2].item }, { 2, "bread", "gold" })
+end)
+
+test("a_stop_sends_everything_without_waiting_for_an_answer", function()
+    start()
+    local ids = {}
+    for i = 1, 150 do
+        ids[i] = world.api.createVault("family", "char:" .. i, "Box")
+        world.api.addMember(ids[i], "char:four", "Four")
+    end
+    local gone = world.api.createVault("family", "char:gone", "Gone")
+    Registry.delete(Registry.get(gone))
+    for i = 1, 150 do
+        History.add(ids[i], "char:four", "Four", "put", "items", "bread", 1)
+    end
+    world.db.waits, world.db.calls = true, 0
+    world.handlers.onResourceStop("raven_vault")
+    eq(world.db.calls, 2 + 2 + 1 + 2)
+end)
+
+test("a_vault_that_does_not_open_after_it_was_created_is_in_the_list", function()
+    start()
+    fire(1, "visit", false, 1)
+    local lists = count("list")
+    Config.Hooks.CanOpen = function() return false end
+    fire(1, "create", "family", "Home", 1)
+    eq({ count("list") - lists, last("list")[3][2].m }, { 1, "Home" })
+end)
+
+test("without_a_limit_a_player_still_sees_every_vault_they_have", function()
+    start(function()
+        Config.Vaults.family.create.most = nil
+    end)
+    for i = 1, 99 do
+        world.api.createVault("family", "char:one", "Box " .. i)
+    end
+    fire(1, "visit", false, 1)
+    eq(#last("list")[3], 100)
+    fire(1, "create", "family", "The last", 1)
+    fire(1, "create", "family", "One more", 1)
+    eq({ told(1), #world.api.vaultsOf("char:one", "family") }, { "too_many", 100 })
+end)
+
+test("only_so_many_weapons_go_with_one_press", function()
+    start(function()
+        Config.Vaults.personal.capacity = nil
+    end)
+    local box = family(1)
+    fire(1, "look")
+    fire(1, "pick", 1, 2)
+    local mine = opened(1)
+    for _ = 1, 130 do
+        Vault.store:add(box.id, "weapon", "WEAPON_BAT", 1, { ammo = 0 })
+    end
+    fire(1, "all", "pass", { { 3, "WEAPON_BAT" } }, box.n, mine.n)
+    eq({ #Vault.store:peek(box.id).weapons.WEAPON_BAT, #Vault.store:peek(mine.id).weapons.WEAPON_BAT }, { 30, 100 })
+    eq({ last("stayed")[4], last("stayed")[5] }, { { { "weapon", "WEAPON_BAT" } }, 1 })
+    History.flush()
+    eq({ #world.db.history, world.db.history[1].amount }, { 2, 100 })
+end)
+
+test("asking_whether_something_fits_reads_the_database_once", function()
+    start()
+    world.api.fits("player:char:nobody", "items", "bread", 1)
+    local calls = world.db.calls
+    for _ = 1, 5 do
+        eq(world.api.fits("player:char:nobody", "items", "bread", 1), true)
+        eq(world.api.fits("plain:char:one", "items", "bread", 1, "plain"), true)
+    end
+    eq(world.db.calls - calls, 1, "the contents of the second vault")
+end)
+
+test("a_deleted_vault_loses_its_history", function()
+    start()
+    local box = family(1)
+    hold(1, "bread", 1)
+    fire(1, "action", "put", "items", "bread", 1, box.n)
+    fire(1, "action", "take", "items", "bread", 1, box.n)
+    History.flush()
+    eq(#world.db.history, 2)
+    threads()
+    fire(1, "manage", box.n, "delete")
+    for _, fn in ipairs(threads()) do
+        fn()
+    end
+    eq({ #world.db.history, world.db.owned[box.id] }, { 0 })
+end)
+
+test("a_new_identifier_takes_created_vaults_and_memberships_along", function()
+    start()
+    local box = family(1, "Home")
+    local theirs = world.api.createVault("family", "char:three", "Theirs")
+    world.api.addMember(theirs, "char:one", "Player1", 3)
+    world.api.flush()
+    eq(world.api.moveOwner("char:one", "char:new"), 2)
+    eq(why(last("closed", 1)[3]), "no_access")
+    world.api.flush()
+    eq({ world.db.owned[box.id].owner, world.db.members[theirs]["char:new"], world.db.members[theirs]["char:one"] }, { "char:new", { "Player1", 3 } })
+    eq({ #world.api.vaultsOf("char:one", "family"), #world.api.vaultsOf("char:new", "family") }, { 0, 2 })
+    eq({ world.api.moveOwner("char:one", "char:one"), world.api.moveOwner("", "char:new"), world.api.moveOwner(nil, 5) }, { false, false, false })
+end)
+
+test("an_old_locale_file_shows_texts_and_not_keys", function()
+    start(function()
+        Config.Locale = { too_far = "Trop loin" }
+        load_module("raven_vault/shared/domain/texts.lua")
+    end)
+    eq({ Config.Locale.created, Config.Locale.too_far, Config.Locale.storage_slots }, { "%s is yours now", "Trop loin" })
+end)
+
 test("leaving_the_server_closes_and_keeps_everything", function()
     start()
     local box = family(1)
@@ -990,7 +1281,7 @@ test("staff_look_into_a_created_vault_and_show_as_staff", function()
     local box = family(1)
     world.players[3].admin = true
     world.command(world.players[3], { playerId = world.players[1], vault = "family", number = "1" })
-    eq({ opened(3).id, opened(3).info.r }, { box.id, 7 })
+    eq({ opened(3).id, opened(3).info.r }, { box.id, 23 })
     hold(3, "bread", 1)
     fire(3, "action", "put", "items", "bread", 1, opened(3).n)
     fire(3, "manage", opened(3).n, "rename", "Ours now")

@@ -64,6 +64,7 @@ Config.Logs = {
     -- ["Vault share"] = false,
     -- ["Vault rename"] = false,
     -- ["Vault delete"] = false,
+    -- ["Vault move"] = false,
     --@ Taken and put back by a script for a player. Scripts that write a log of their own, like raven_crafting, leave no line here
     -- ["Vault script take"] = false,
     -- ["Vault script put"] = false,

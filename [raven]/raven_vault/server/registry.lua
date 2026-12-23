@@ -1,5 +1,7 @@
 Registry = {}
 
+local Owned = OwnedRules
+
 --@ What is known about vaults besides their contents: owner, name, level and members. Memory is what counts, the database
 --@ follows in batches, so nothing here waits between a check and what depends on it
 
@@ -8,6 +10,8 @@ local index = {}
 local loaded, loading = {}, {}
 local dead = {}
 local dirty, memberDirty, deletes = {}, {}, {}
+--@ Ids the database has no row of
+local unknown = {}
 local ready, readying = false, nil
 local flushing = false
 
@@ -51,7 +55,7 @@ local function adopt(row)
         id = row.id,
         key = row.type,
         owner = row.owner,
-        ownerName = text(row.owner_name),
+        ownerName = Owned.clip(text(row.owner_name)),
         name = text(row.name),
         level = math.tointeger(tonumber(row.level)) or 0,
         made = row.made == true or tonumber(row.made) == 1,
@@ -72,7 +76,7 @@ local function enlist(record, identifier, name, rights)
         record.members[identifier] = member
         link(identifier, record.id)
     end
-    member.name, member.rights = name, rights
+    member.name, member.rights = Owned.clip(name), rights
     return member
 end
 
@@ -170,14 +174,19 @@ function Registry.find(id)
     if records[id] or not Registry.on or dead[id] then
         return records[id]
     end
-    if Registry.prepare() then
-        once(id, {}, Config.DatabaseOwnedOne, id)
+    if not unknown[id] and Registry.prepare() and once(id, {}, Config.DatabaseOwnedOne, id) and not records[id] then
+        unknown[id] = true
     end
     return records[id]
 end
 
 function Registry.get(id)
     return records[id]
+end
+
+--@ True for a vault that was deleted since the start
+function Registry.gone(id)
+    return dead[id] == true
 end
 
 --@ The vault everyone has without creating it. Kept in the database once something about it changes
@@ -229,16 +238,20 @@ local function newId(key)
 end
 
 function Registry.create(key, owner, ownerName, name)
-    local record = adopt({ id = newId(key), type = key, owner = owner, owner_name = ownerName, name = name, level = 0, made = 1 })
+    local record = adopt({ id = newId(key), type = key, owner = owner, owner_name = Owned.clip(ownerName), name = name, level = 0, made = 1 })
     record.created = os.time()
     Registry.touch(record)
     return record
 end
 
+local function markMember(id, identifier)
+    memberDirty[id] = memberDirty[id] or {}
+    memberDirty[id][identifier] = true
+end
+
 function Registry.member(record, identifier, name, rights)
     enlist(record, identifier, name, rights)
-    memberDirty[record.id] = memberDirty[record.id] or {}
-    memberDirty[record.id][identifier] = true
+    markMember(record.id, identifier)
     Registry.touch(record)
 end
 
@@ -248,8 +261,7 @@ function Registry.expel(record, identifier)
     end
     record.members[identifier] = nil
     unlink(identifier, record.id)
-    memberDirty[record.id] = memberDirty[record.id] or {}
-    memberDirty[record.id][identifier] = true
+    markMember(record.id, identifier)
     Registry.touch(record)
     return true
 end
@@ -296,8 +308,11 @@ function Registry.rename(old, new, owner)
         return
     end
     Registry.flush()
+    unknown[old], unknown[new] = nil, nil
     local record = records[old]
+    local late, people = dirty[old], memberDirty[old] or {}
     if record then
+        dirty[old], memberDirty[old] = nil, nil
         dropRecord(record)
         record.id, record.owner = new, owner or record.owner
         records[new] = record
@@ -310,15 +325,70 @@ function Registry.rename(old, new, owner)
     if not ok then
         failed("the owner of %s could not be moved to %s: %s", old, new, tostring(err))
     end
+    if not record then
+        return
+    end
+    --@ What the flush did not get to, or all of it when the row did not move, is saved under the new id
+    if not ok then
+        late, people, deletes[old] = true, record.members, true
+    end
+    if late then
+        dirty[new] = true
+    end
+    for identifier in pairs(people) do
+        markMember(new, identifier)
+    end
 end
 
-local function saveMembers(ids)
+--@ Writes at most BATCH rows. One the database does not take must not keep the others from being saved, so after a failure
+--@ they go one by one
+---@return table left The rows that are not saved
+---@return boolean away Nothing went through, the database is not there
+function Registry.write(rows, write)
+    local ok, err = pcall(write, rows)
+    if ok then
+        return {}, false
+    end
+    if #rows == 1 then
+        return rows, true, err
+    end
+    local left, saved = {}, 0
+    for i = 1, #rows do
+        --@ Three that fail and none that worked: the rest would only wait for a database that is not there
+        if (saved > 0 or i <= 3) and pcall(write, { rows[i] }) then
+            saved = saved + 1
+        else
+            left[#left + 1] = rows[i]
+        end
+    end
+    return left, saved == 0, err
+end
+
+--@ What is taken out of the lists here is sent at once, the rest stays in them. A resource that stops can send that too
+local function nextOwned()
     local rows = {}
-    for _, id in ipairs(ids) do
-        local touched, record = memberDirty[id], records[id]
-        memberDirty[id] = nil
-        local gone = {}
-        for identifier in pairs(touched or {}) do
+    for id in pairs(dirty) do
+        dirty[id] = nil
+        local record = records[id]
+        if record then
+            rows[#rows + 1] = { id, record.key, record.owner, record.ownerName or "", record.name or "", record.level, record.made and 1 or 0, record.created or os.time() }
+        end
+        if #rows >= BATCH then
+            break
+        end
+    end
+    return rows
+end
+
+local function nextMembers()
+    local rows = {}
+    for id, touched in pairs(memberDirty) do
+        local record, gone = records[id], {}
+        for identifier in pairs(touched) do
+            if #rows >= BATCH or #gone >= BATCH then
+                break
+            end
+            touched[identifier] = nil
             local member = record and record.members[identifier]
             if member then
                 rows[#rows + 1] = { id, identifier, member.name or "", member.rights }
@@ -326,74 +396,123 @@ local function saveMembers(ids)
                 gone[#gone + 1] = identifier
             end
         end
-        local function again()
-            memberDirty[id] = memberDirty[id] or {}
-            for identifier in pairs(touched or {}) do
-                memberDirty[id][identifier] = true
-            end
-            Registry.touch({ id = id })
+        if next(touched) == nil then
+            memberDirty[id] = nil
         end
         if #gone > 0 then
-            local ok, err = pcall(Config.DatabaseMembersDelete, id, gone)
-            if not ok then
-                failed("%d members of %s could not be removed, they are tried again: %s", #gone, id, tostring(err))
-                again()
-            end
+            return rows, id, gone
+        end
+        if #rows >= BATCH then
+            break
         end
     end
-    for i = 1, #rows, BATCH do
-        local last = math.min(i + BATCH - 1, #rows)
-        local ok, err = pcall(Config.DatabaseMembersSave, { table.unpack(rows, i, last) })
-        if not ok then
-            failed("%d members could not be saved, they are tried again: %s", last - i + 1, tostring(err))
-            for j = i, last do
-                local id, identifier = rows[j][1], rows[j][2]
-                memberDirty[id] = memberDirty[id] or {}
-                memberDirty[id][identifier] = true
-                dirty[id] = true
-            end
-        end
-    end
+    return rows
 end
 
+--@ stopping sends everything that waits at once: after the first answer nothing of this resource runs anymore
 ---@return integer saved
-function Registry.flush()
-    if not Registry.on or flushing or next(dirty) == nil and next(deletes) == nil then
+function Registry.flush(stopping)
+    if not Registry.on or flushing and not stopping then
         return 0
     end
     flushing = true
-    local rows, ids = {}, {}
-    for id in pairs(dirty) do
-        local record = records[id]
-        if record then
-            ids[#ids + 1] = id
-            rows[#rows + 1] = { id, record.key, record.owner, record.ownerName or "", record.name or "", record.level, record.made and 1 or 0, record.created or os.time() }
-        end
+    local run = stopping and Citizen.CreateThreadNow or function(send)
+        send()
     end
-    dirty = {}
-    for i = 1, #rows, BATCH do
-        local last = math.min(i + BATCH - 1, #rows)
-        local ok, err = pcall(Config.DatabaseOwnedSave, { table.unpack(rows, i, last) })
-        if not ok then
-            failed("%d owned vaults could not be saved, they are tried again: %s", last - i + 1, tostring(err))
-            for j = i, last do
-                dirty[rows[j][1]] = true
+    local count, down, again = 0, false, {}
+    local function retry(what, left, away, err, mark)
+        if #left > 0 then
+            failed("%d %s could not be saved, they are tried again: %s", #left, what, tostring(err))
+            again[#again + 1] = function()
+                for _, row in ipairs(left) do
+                    mark(row)
+                end
             end
         end
+        down = down or away
     end
-    saveMembers(ids)
 
-    local going = deletes
-    deletes = {}
-    for id in pairs(going) do
-        local ok, err = pcall(Config.DatabaseOwnedDelete, id)
-        if not ok then
-            failed("%s could not be deleted, it is tried again: %s", id, tostring(err))
-            deletes[id] = true
+    while next(dirty) ~= nil and not down do
+        local rows = nextOwned()
+        count = count + #rows
+        if #rows > 0 then
+            run(function()
+                local left, away, err = Registry.write(rows, Config.DatabaseOwnedSave)
+                --@ One alone may be the row that is wrong, it must not hold up the rest
+                retry("owned vaults", left, away and #rows > 1, err, function(row)
+                    dirty[row[1]] = true
+                end)
+            end)
         end
     end
+    while next(memberDirty) ~= nil and not down do
+        local rows, id, gone = nextMembers()
+        if #rows > 0 then
+            run(function()
+                local left, away, err = Registry.write(rows, Config.DatabaseMembersSave)
+                retry("members", left, away and #rows > 1, err, function(row)
+                    markMember(row[1], row[2])
+                end)
+            end)
+        end
+        if gone then
+            run(function()
+                local ok, err = pcall(Config.DatabaseMembersDelete, id, gone)
+                retry("members who were taken out", ok and {} or gone, not ok, err, function(identifier)
+                    markMember(id, identifier)
+                end)
+            end)
+        end
+    end
+    while next(deletes) ~= nil and not down do
+        local id = next(deletes)
+        deletes[id] = nil
+        run(function()
+            local ok, err = pcall(Config.DatabaseOwnedDelete, id)
+            retry("deleted vaults", ok and {} or { id }, not ok, err, function(gone)
+                deletes[gone] = true
+            end)
+        end)
+    end
+
+    for _, mark in ipairs(again) do
+        mark()
+    end
     flushing = false
-    return #rows
+    return count
+end
+
+--@ A character got another identifier: the vaults they created and the ones they are a member of follow. False when one of
+--@ the two could not be read
+---@return string[]|false ids
+function Registry.moveOwner(old, new)
+    if not Registry.on or old == new or not Registry.load(old) or not Registry.load(new) then
+        return false
+    end
+    local ids, moved = {}, {}
+    for id in pairs(index[old] or {}) do
+        ids[#ids + 1] = id
+    end
+    for _, id in ipairs(ids) do
+        local record = records[id]
+        local member = record.members[old]
+        --@ The one they have without creating it has the identifier in its id, moveVault takes care of that
+        if record.owner == old and record.made then
+            Registry.expel(record, new)
+            unlink(old, id)
+            record.owner = new
+            link(new, id)
+            Registry.touch(record)
+            moved[#moved + 1] = id
+        elseif member then
+            Registry.expel(record, old)
+            if record.owner ~= new then
+                Registry.member(record, new, member.name, member.rights)
+            end
+            moved[#moved + 1] = id
+        end
+    end
+    return moved
 end
 
 --@ Lets go of what nobody online needs. online(identifier) and open(id) say what is in use
@@ -401,6 +520,7 @@ function Registry.evict(online, open)
     if next(loading) ~= nil or flushing then
         return
     end
+    unknown = {}
     for identifier in pairs(loaded) do
         if not online(identifier) then
             loaded[identifier] = nil

@@ -13,6 +13,9 @@ local KIND_NUMBERS <const> = { items = 1, accounts = 2, weapon = 3 }
 --@ A price says item and account, the lists on the screen items and accounts
 local SCREEN_KINDS <const> = { item = "items", account = "accounts", weapon = "weapon" }
 
+--@ A copy of config.inventory.client.lua from before 2.11.0 can not answer what a page asks for, so it gets no pages
+local pagesWork = Inventory.events.panel ~= nil and Inventory.page ~= nil
+
 local kinds = {}
 for key, cfg in pairs(Config.Vaults) do
     kinds[key] = Owned.read(cfg)
@@ -130,6 +133,7 @@ local function infoOf(vault, raw)
             take = Owned.has(rights, "take"),
             history = Owned.has(rights, "history") and (Config.History == nil or Config.History.enabled ~= false),
             manage = manages,
+            craft = Owned.has(rights, "craft"),
         },
         list = raw.c == true and Inventory.picker ~= nil,
         two = raw.t == true and Inventory.picker ~= nil,
@@ -188,7 +192,7 @@ RegisterNetEvent("raven_vault:opened", function(id, key, snapshot, count, admin,
         slots = slots,
         part = all,
         all = all,
-        info = raw and infoOf(vault, raw) or nil,
+        info = raw and pagesWork and infoOf(vault, raw) or nil,
     })
     if not ok then
         return TriggerServerEvent("raven_vault:close", n)
@@ -206,7 +210,7 @@ end)
 
 RegisterNetEvent("raven_vault:info", function(n, raw)
     local vault = byNumber(n)
-    if vault and Inventory.info and type(raw) == "table" then
+    if vault and pagesWork and Inventory.info and type(raw) == "table" then
         local _, slots = Owned.room(kinds[vault.key], raw.l or 0)
         Inventory.info(vault.cid, { info = infoOf(vault, raw), slots = slots })
     end
@@ -431,7 +435,7 @@ local pages = {
     leave = function() end,
     delete = function() end,
     share = function(data) return int(data.target) end,
-    rights = function(data) return int(data.member), int(data.rights) end,
+    rights = function(data) return int(data.member), int(data.right), data.on == true end,
     remove = function(data) return int(data.member) end,
     rename = function(data) return type(data.name) == "string" and data.name or "" end,
     upgrade = function(data) return int(data.level) end,

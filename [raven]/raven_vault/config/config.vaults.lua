@@ -21,11 +21,13 @@
 --@           keep = true on an entry only has to be carried and is not taken
 --@           require: what raven_core meetsRequirement takes: { jobs = { police = 2 }, groups = { vip = true }, ranks = { gold = 1 }, duty = true }
 --@ share     the owner picks who gets in: { most = 10, default = { "put", "take", "history" }, rights = { ... } }
---@           rights are "put", "take", "history" (may read it) and "manage" (name, upgrades, people). rights lists the ones the
---@           owner can hand out, default the ones a new member starts with. Only the owner hands out "manage"
+--@           rights are "put", "take", "craft" (scripts like raven_crafting may use what is in it for them, also without "take"),
+--@           "history" (may read it) and "manage" (name, upgrades, people). rights lists the ones the owner can hand out,
+--@           default the ones a new member starts with. The owner switches each of them on and off per person
 --@ levels    upgrades in order: { { capacity = 800, slots = 40, price = { ... }, require = { ... } }, ... }. capacity and slots above
 --@           are the start. A level that leaves one out keeps it, 0 means no limit
 --@ manage    shared vaults: job name -> lowest grade that can name, upgrade, create and delete
+--@ craft     false: nothing in it can be used at a crafting table. Also job name -> lowest grade that can. nil follows take
 --@ history   false keeps none. For a shared vault also job name -> lowest grade that can read it. See Config.History
 --@ rename    false: no names. true: also a vault without create can be named by its owner
 
@@ -80,7 +82,7 @@ Config.Vaults = {
         },
         share = {
             most = 15,
-            rights = { "put", "take", "history", "manage" },
+            rights = { "put", "take", "craft", "history", "manage" },
             default = { "put", "take", "history" },
         },
         levels = {

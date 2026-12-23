@@ -6,7 +6,8 @@ local vaults, store, notify = Vault.types, Vault.store, Vault.notify
 --@ visits[playerId] = { place, entries }: where they stand and the vaults they were last shown there, by number
 local visits = {}
 local LIST_FIELDS <const> = { "identifier", "job", "getInventoryItem", "getName" }
-local MOST_LISTED <const> = 60
+--@ Vaults of others in the list. Their own are always all in it
+local MOST_SHARED <const> = 100
 local MOST_READERS <const> = 100
 
 function Vault.leave(playerId)
@@ -46,12 +47,12 @@ end
 
 --@ What this player can open at a place, in the order of the config: the vault they have anyway, their own, then shared with them
 local function entriesOf(player, place)
-    local out = {}
+    local out, others = {}, 0
     for _, key in ipairs(place.keys) do
         local v = vaults[key]
         local function add(id)
             local record = Vault.recordOf(v, id, player)
-            if #out < MOST_LISTED and (record or not v.kind.kept) and Vault.rightsOf(player, v, record) then
+            if (record or not v.kind.kept) and Vault.rightsOf(player, v, record) then
                 out[#out + 1] = { key = key, id = id, record = record }
             end
         end
@@ -65,9 +66,10 @@ local function entriesOf(player, place)
                     add(id)
                 end
                 if v.kind.share then
-                    for _, id in ipairs(shared) do
-                        add(id)
+                    for i = 1, math.min(#shared, MOST_SHARED - others) do
+                        add(shared[i])
                     end
+                    others = math.min(others + #shared, MOST_SHARED)
                 end
             end
         end
@@ -324,7 +326,7 @@ RegisterNetEvent("raven_vault:create", function(key, name, slot)
             if not mayCreate(v, player) or not allowed(playerId, create.require) then
                 return nil, "not_allowed_create"
             end
-            if create.most and countOf(v, player) >= create.most then
+            if countOf(v, player) >= math.min(create.most or Owned.MOST_MADE, Owned.MOST_MADE) then
                 return nil, "too_many"
             end
             local missing, count, thing = short(playerId, player, create.price)
@@ -371,10 +373,13 @@ RegisterNetEvent("raven_vault:create", function(key, name, slot)
         end
         for _, entry in ipairs(fresh.entries) do
             if entry.id == record.id and (slot == 1 or slot == 2) then
-                Vault.begin(playerId, key, { place = visit.place, id = record.id, slot = slot, listed = true })
-                return true
+                if Vault.begin(playerId, key, { place = visit.place, id = record.id, slot = slot, listed = true }) then
+                    return true
+                end
+                break
             end
         end
+        --@ The numbers of the list are different now, also when the new one does not open
         sendList(playerId, who, fresh)
         return true
     end)
@@ -396,6 +401,11 @@ local function sendPeople(playerId, player, s)
 end
 
 local manage = {}
+
+local SINGLE <const> = {}
+for _, bit in pairs(Owned.RIGHTS) do
+    SINGLE[bit] = true
+end
 
 --@ who = { playerId, player, s, v, record, rights, owns }
 
@@ -462,20 +472,23 @@ function manage.share(who, targetId, rights)
     sendPeople(who.playerId, who.player, who.s)
 end
 
-function manage.rights(who, n, rights)
+--@ One right on or off. What the others are is read here, the page may not have the last answer yet
+function manage.rights(who, n, bit, on)
     local share = who.v.kind.share
     local member, identifier
     if share and who.record then
         member, identifier = Registry.byNumber(who.record, n)
     end
-    if not member or math.type(rights) ~= "integer" then
+    if not member or not SINGLE[bit] or type(on) ~= "boolean" then
         return
     end
+    local rights = on and member.rights | bit or member.rights & ~bit
     if not Owned.mayChange(who.rights, who.owns, member, share.offer, rights) then
         return "not_yours"
     end
     if member.rights ~= rights then
         Registry.member(who.record, identifier, member.name, rights)
+        saveSoon()
         Vault.log("Vault share", ("%s [%d] gave %s rights %d in %s"):format(who.player.name(), who.playerId, member.name or "?", rights, who.s.id))
         RavenHooks.run("OnShared", who.playerId, who.s.key, who.s.id, identifier, rights)
         Vault.recheck(who.s.id)
@@ -533,6 +546,7 @@ function manage.rename(who, raw)
     end
     who.record.name = name or nil
     Registry.touch(who.record)
+    saveSoon()
     Vault.describeAll(who.s.id)
     tell(who.playerId, "renamed")
     Vault.log("Vault rename", ("%s [%d] named %s %s"):format(who.player.name(), who.playerId, who.s.id, name and ('"' .. name .. '"') or "nothing"))
@@ -657,7 +671,7 @@ function manage.history(who, before, person, act)
     if not History.on or not Owned.has(who.rights, "history") or not who.v.kind.history then
         return "not_yours"
     end
-    if math.type(before) ~= "integer" or before < 0 or act ~= nil and act ~= 1 and act ~= 2 then
+    if math.type(before) ~= "integer" or before < 0 or act ~= nil and (math.type(act) ~= "integer" or act < 1 or act > 4) then
         return
     end
     local identifier
@@ -816,12 +830,13 @@ exports("setLevel", function(id, level)
     end
     record.level = level
     Registry.touch(record)
+    saveSoon()
     Vault.describeAll(id)
     Vault.rebroadcast(id)
     return true
 end)
 
---@ rights is a sum of 1 put, 2 take, 4 history and 8 manage, nil for the default of the vault
+--@ rights is a sum of 1 put, 2 take, 4 history, 8 manage and 16 craft, nil for the default of the vault
 exports("addMember", function(id, identifier, name, rights)
     local record, v = recordFor(id)
     if not record or not v or not v.kind.share or type(identifier) ~= "string" or identifier == record.owner then
@@ -832,6 +847,7 @@ exports("addMember", function(id, identifier, name, rights)
         return false
     end
     Registry.member(record, identifier, type(name) == "string" and name or nil, rights)
+    saveSoon()
     Vault.recheck(id)
     Vault.describeAll(id)
     return true
@@ -842,11 +858,12 @@ exports("removeMember", function(id, identifier)
     if not record or not Registry.expel(record, identifier) then
         return false
     end
+    saveSoon()
     Vault.recheck(id)
     return true
 end)
 
---@ The newest lines first: { n, at, identifier, name, act (1 put, 2 take), kind (1 items, 2 accounts, 3 weapon), item, amount }.
+--@ The newest lines first: { n, at, identifier, name, act (1 put, 2 take, 3 used by a script, 4 given back by one), kind (1 items, 2 accounts, 3 weapon), item, amount }.
 --@ before is the n of the last line you have, nil for the first page
 exports("getHistory", function(id, before, identifier)
     before = math.tointeger(before) or 0

@@ -49,6 +49,8 @@ OPEN_RULES.exact = exact
 local ALL <const> = Owned.ALL
 local MOST_WANTED <const> = 200
 local ONCE <const> = 1
+--@ Weapons that go with one press, each of them is a move of its own
+local MOST_COPIES <const> = 100
 local vaultCount = 0
 
 for key, cfg in pairs(Config.Vaults) do
@@ -162,6 +164,12 @@ local function sessionRights(player, s)
     return s.admin and ALL & ~Owned.RIGHTS.manage or rightsOf(player, vaults[s.key], s.record)
 end
 
+--@ The rights as the screen knows them. Without a history there is nothing to read
+local function shownRights(player, s)
+    local rights = sessionRights(player, s) or 0
+    return History.on and vaults[s.key].kind.history and rights or rights & ~Owned.RIGHTS.history
+end
+
 Vault.sessionRights = sessionRights
 
 local function within(playerId, coords, radius, bucket)
@@ -245,8 +253,9 @@ Vault.log = log
 local function describe(player, s)
     local v, record = vaults[s.key], s.record
     local mine = record and record.owner == player.identifier
+    s.shown = shownRights(player, s)
     return {
-        r = sessionRights(player, s) or 0,
+        r = s.shown,
         l = Owned.level(v.kind, record),
         m = record and record.name or nil,
         o = record and not v.cfg.shared and not mine and not s.admin and record.ownerName or nil,
@@ -384,7 +393,7 @@ local function begin(playerId, key, opts)
     store:watch(s.id, playerId)
 
     if s.record and s.record.owner == player.identifier and player.name then
-        local name = player.name()
+        local name = Owned.clip(player.name())
         if s.record.ownerName ~= name then
             s.record.ownerName = name
             --@ Only worth a row when there is one already
@@ -560,8 +569,12 @@ local function shift(playerId, s, to, act, kind, name, amount, opts)
     if not allowed then
         return false, refusal
     end
-    --@ The hook may have waited, and the vault may have closed or the rights may be gone meanwhile
+    --@ The hook may have waited, and the vault may have closed or the job, grade or rights may be gone meanwhile
     if sessionOf(playerId, s.n) ~= s or to and sessionOf(playerId, to.n) ~= to then
+        return false
+    end
+    player, v = still(playerId, s, RavenStorage.MOVE_FIELDS)
+    if not player or to and not still(playerId, to, RavenStorage.MOVE_FIELDS) then
         return false
     end
     local function wrap(rules)
@@ -674,10 +687,16 @@ RegisterNetEvent("raven_vault:all", function(act, list, n, to)
     end
 
     local lines, stayed, first, player = {}, {}, nil, nil
+    local copies = MOST_COPIES
     for _, entry in ipairs(list) do
         local times, amount = portions(playerId, s, act, entry.kind, entry.name)
         if entry.kind == "weapon" or (amount or 0) > 0 then
             local moved, left = 0, false
+            if entry.kind == "weapon" then
+                left = times > copies
+                times = math.min(times, copies)
+                copies = copies - times
+            end
             for _ = 1, times do
                 local ok, why, count, who = shift(playerId, s, target, act, entry.kind, entry.name, amount, { part = true, later = true })
                 if not ok and sessionOf(playerId, s.n) ~= s then
@@ -751,7 +770,11 @@ local function recheck(playerId)
         return
     end
     for _, s in ipairs({ mine[1], mine[2] }) do
-        still(playerId, s, CHECK_FIELDS)
+        local player = still(playerId, s, CHECK_FIELDS)
+        --@ Another grade may do more or less with the same vault
+        if player and shownRights(player, s) ~= s.shown then
+            TriggerClientEvent("raven_vault:info", playerId, s.n, describe(player, s))
+        end
     end
 end
 
@@ -811,7 +834,8 @@ end)
 
 AddEventHandler("onResourceStop", function(name)
     if name == GetCurrentResourceName() then
-        save()
+        Registry.flush(true)
+        History.last()
     end
 end)
 
@@ -878,19 +902,38 @@ exports("getStorageId", function(playerId, key)
     return player and v and storageId(player, v) or nil
 end)
 
---@ The storage id when the player may take from this vault right now, for scripts that use what is in it.
---@ Job, grade, item, take grade, routing bucket and the CanOpen hook count, the distance does not. A vault that costs
+local function usable(playerId, player, v, id)
+    local record = v.kind.kept and Registry.get(id) or nil
+    local own = id == storageId(player, v)
+    if not own and not record or record and record.key ~= v.key and (record.made or not own) then
+        return false
+    end
+    return not accessError(playerId, player, v, { id = id, record = record }) and Owned.has(rightsOf(player, v, record), "craft")
+end
+
+--@ The storage id when the player may use what is in this vault right now, for scripts like raven_crafting. id is one they
+--@ created or are a member of, nil the one they have without creating it.
+--@ Job, grade, item, the craft right, routing bucket and the CanOpen hook count, the distance does not. A vault that costs
 --@ something to open is never open this way
-local function reach(playerId, key)
+local function reach(playerId, key, id)
     local v = vaults[key or "personal"]
-    local player = v and v.kind.automatic and not v.cfg.cost and Config.FrameworkPlayer(playerId, CHECK_FIELDS) or nil
-    if not player or accessError(playerId, player, v, {}) or not Rules.gradeOk(v.cfg.take, player.job, player.grade) then
+    local player = v and not v.cfg.cost and Config.FrameworkPlayer(playerId, CHECK_FIELDS) or nil
+    if not player or v.cfg.bucket ~= nil and GetPlayerRoutingBucket(playerId) ~= v.cfg.bucket then
         return nil
     end
-    if v.cfg.bucket ~= nil and GetPlayerRoutingBucket(playerId) ~= v.cfg.bucket then
+    local own = storageId(player, v)
+    if v.kind.kept and id ~= nil and id ~= own then
+        if not know(playerId, player) then
+            return nil
+        end
+        --@ Reading may have waited
+        player = Config.FrameworkPlayer(playerId, CHECK_FIELDS)
+    end
+    id = id or own
+    if not player or not id or not usable(playerId, player, v, id) then
         return nil
     end
-    return storageId(player, v), v, player
+    return id, v, player
 end
 
 exports("canTake", function(playerId, key)
@@ -899,12 +942,45 @@ exports("canTake", function(playerId, key)
     return id and RavenHooks.allow("CanOpen", playerId, v.key, id) and id or nil
 end)
 
+--@ Every vault of a kind the player may use the things of right now: the one they have anyway, the ones they created and the
+--@ ones they are a member of with the craft right. { { id, label }, ... }, label is nil for the first
+exports("usableVaults", function(playerId, key)
+    playerId = tonumber(playerId)
+    local v = vaults[key or "personal"]
+    local player = v and not v.cfg.cost and Config.FrameworkPlayer(playerId, { "identifier" }) or nil
+    if not player then
+        return {}
+    end
+    local ids, out = { storageId(player, v) }, {}
+    if (v.kind.create or v.kind.share) and know(playerId, player) then
+        local owned, shared = Registry.of(Owned.owner(v.cfg.shared, v.key, player.identifier), v.key)
+        for _, list in ipairs({ owned, shared }) do
+            for _, id in ipairs(list) do
+                ids[#ids + 1] = id
+            end
+        end
+    end
+    local own = storageId(player, v)
+    for i, id in ipairs(ids) do
+        if reach(playerId, v.key, id) and RavenHooks.allow("CanOpen", playerId, v.key, id) then
+            local record = Registry.get(id)
+            local label = record and record.name
+            if not label and id ~= own and record then
+                label = not v.cfg.shared and record.owner ~= player.identifier and record.ownerName or ("%s %d"):format(v.cfg.label, i)
+            end
+            out[#out + 1] = { id = id, label = label }
+        end
+    end
+    return out
+end)
+
+--@ act is "use" or "back" in the history, so it is told apart from what someone did by hand
 local function moved(playerId, key, id, act, kind, name, amount, by, logged)
     rebroadcast(id)
     RavenHooks.run("OnMove", playerId, key, id, act, kind, name, amount)
     local player = vaults[key].kind.history and Config.FrameworkPlayer(playerId, { "identifier", "getName" })
     if player then
-        History.add(id, player.identifier, player.name(), act, kind, name, amount)
+        History.add(id, player.identifier, player.name(), act == "put" and "back" or "use", kind, name, amount)
     end
     if logged == true then
         return
@@ -916,20 +992,23 @@ end
 local SCRIPTS_MOVE <const> = { items = true, accounts = true }
 
 --@ Takes from a vault for a player who does not have it open, with every rule, hook and log of taking it by hand.
---@ id is what canTake returned, kind is "items" or "accounts". true when all of it is out of the vault.
+--@ id is what canTake or usableVaults returned, kind is "items" or "accounts". true when all of it is out of the vault.
 --@ logged = true writes no log here, for a script that puts it in a log of its own
 exports("takeFor", function(playerId, key, id, kind, name, amount, logged)
     local by = GetInvokingResource() or "?"
     playerId, amount = tonumber(playerId), RavenStorage.toAmount(amount)
-    local mine, v = reach(playerId, key)
-    if not mine or mine ~= id or not amount or not SCRIPTS_MOVE[kind] or not RavenStorage.validName(name) or not RavenStorage.allowed(v.rules, kind, name) then
+    if type(id) ~= "string" then
+        return false
+    end
+    local mine, v = reach(playerId, key, id)
+    if not mine or not amount or not SCRIPTS_MOVE[kind] or not RavenStorage.validName(name) or not RavenStorage.allowed(v.rules, kind, name) then
         return false
     end
     if not RavenHooks.allow("WillMove", playerId, v.key, id, "take", kind, name, amount) then
         return false
     end
     --@ The hook may have waited. A script that stopped meanwhile can not give back what it takes
-    if by ~= "?" and GetResourceState(by) ~= "started" or reach(playerId, key) ~= id or not store:remove(id, kind, name, amount) then
+    if by ~= "?" and GetResourceState(by) ~= "started" or reach(playerId, key, id) ~= id or not store:remove(id, kind, name, amount) then
         return false
     end
     moved(playerId, v.key, id, "take", kind, name, amount, by, logged)
@@ -941,7 +1020,8 @@ exports("returnFor", function(playerId, key, id, kind, name, amount, logged)
     local by = GetInvokingResource() or "?"
     local v = vaults[key or "personal"]
     playerId, amount = tonumber(playerId), RavenStorage.toAmount(amount)
-    if not playerId or not v or not amount or not SCRIPTS_MOVE[kind] or not RavenStorage.validName(name) or not store:add(id, kind, name, amount) then
+    --@ Someone may have deleted the vault while it was empty
+    if not playerId or not v or not amount or not SCRIPTS_MOVE[kind] or not RavenStorage.validName(name) or Registry.gone(id) or not store:add(id, kind, name, amount) then
         return false
     end
     moved(playerId, v.key, id, "put", kind, name, amount, by, logged)
@@ -975,7 +1055,9 @@ exports("personalIds", function(identifier)
 end)
 
 exports("fits", function(id, kind, name, amount, key)
-    local record = type(id) == "string" and Registry.find(id) or nil
+    local known = key and vaults[key]
+    --@ Nothing is kept about a vault without the new options, so there is nothing to look up
+    local record = type(id) == "string" and not (known and not known.kind.kept) and Registry.find(id) or nil
     local v = vaults[key or record and record.key or "personal"]
     if not v or not RavenStorage.validName(name) or not RavenStorage.allowed(v.rules, kind, name) then
         return false
@@ -1061,6 +1143,24 @@ exports("moveVault", function(oldId, newId)
     end
     Registry.rename(oldId, newId, owner)
     return changed
+end)
+
+--@ After a character got another identifier: the vaults they created and the ones they are a member of. The ones they have
+--@ without creating them move with moveVault. How many there were, false when the database did not answer
+exports("moveOwner", function(oldIdentifier, newIdentifier)
+    if type(oldIdentifier) ~= "string" or type(newIdentifier) ~= "string" or oldIdentifier == "" or newIdentifier == "" then
+        return false
+    end
+    local ids = Registry.moveOwner(oldIdentifier, newIdentifier)
+    if not ids then
+        return false
+    end
+    CreateThread(Registry.flush)
+    for _, id in ipairs(ids) do
+        Vault.recheck(id)
+    end
+    log("Vault move", ("%d vaults of %s belong to %s now, by %s"):format(#ids, oldIdentifier, newIdentifier, GetInvokingResource() or "?"))
+    return #ids
 end)
 
 exports("flush", function()

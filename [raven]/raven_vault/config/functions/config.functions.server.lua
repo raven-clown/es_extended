@@ -40,7 +40,7 @@ end
 Config.Hooks.OnUpgraded = function(playerId, vaultKey, storageId, level)
 end
 
---@ Before a player lets another one into a vault. rights is a sum of 1 put, 2 take, 4 history and 8 manage
+--@ Before a player lets another one into a vault. rights is a sum of 1 put, 2 take, 4 history, 8 manage and 16 craft
 Config.Hooks.WillShare = function(playerId, vaultKey, storageId, targetId, rights)
     return true
 end

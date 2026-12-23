@@ -9,10 +9,11 @@ A config from before works as it is, with the same vaults, ids and exports. Ever
 ### Added
 - `create`: players get more vaults of a kind for a price, with conditions and a limit per player, or none
 - `automatic = false`: a kind of vault nobody has until it is created
-- `share`: the owner lets others in and picks what each may do: put in, take out, read the history, manage. Taking someone out closes the vault for them at once
+- `share`: the owner lets others in and picks what each may do: put in, take out, use at crafting tables, read the history, manage. Taking someone out closes the vault for them at once
+- The `craft` right: a member can use what is in the vault at a crafting table without being able to take it out, or the other way round. `craft` on a vault switches that off or sets a grade per job, left out it follows `take`
 - `levels`: upgrades with more capacity and slots, each with its own price
 - Names for vaults, with `Config.Names` for the length and blocked words
-- History in the vault: who put in or took what and when, by person and by direction. `Config.History` sets how long it is kept
+- History in the vault: who put in or took what and when, by person and by kind. What a crafting table used or gave back stands apart. `Config.History` sets how long it is kept
 - `Config.Points`: places that open several kinds of vaults or only some, and `vaults` on a location for the same. The player picks from a list
 - Two vaults open next to each other with `Config.Two`, and moving things straight from one into the other
 - Moving everything at once and moving what fits of a stack, with a message about what stayed (`Config.MoveAll`)
@@ -20,9 +21,12 @@ A config from before works as it is, with the same vaults, ids and exports. Ever
 - `icon` per vault
 - Hooks `WillCreate`, `OnCreated`, `WillUpgrade`, `OnUpgraded`, `WillShare`, `OnShared`, `WillDelete` and `OnDeleted`
 - Exports `createVault`, `vaultInfo`, `vaultsOf`, `setLevel`, `addMember`, `removeMember` and `getHistory`, and a third argument for `openVault` with the id of one vault
-- Logs `Vault create`, `Vault upgrade`, `Vault share`, `Vault rename` and `Vault delete`
+- Export `usableVaults(playerId, vaultName)`: every vault of a kind the player may use at a crafting table. `takeFor` and `returnFor` work with each of them
+- Export `moveOwner(oldIdentifier, newIdentifier)`: created vaults and memberships follow a player to a new identifier
+- Logs `Vault create`, `Vault upgrade`, `Vault share`, `Vault rename`, `Vault delete` and `Vault move`
 
 ### Changed
+- `canTake` and `takeFor` ask for the `craft` right. A config without `craft` gives the same answers as before
 - The message says what is in the way: the weight or the slots of the vault, the weight of the bag or the limit of the item. A `config.locale.lua` from before keeps the old two messages
 - Three new tables, `raven_vault_owned`, `raven_vault_members` and `raven_vault_history`, are created on start. The `raven_vault` table did not change
 - Without the new parts in `config.database.lua` the vault runs as before and says once which options stay off
