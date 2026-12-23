@@ -114,6 +114,7 @@ AddTable({
     effects = { work = "sparks", success = { "shine", "thumbs_up" }, failed = { "smoke", "facepalm" } },
     vaults = {
         { source = "raven_vault", vault = "personal", label = "Personal vault" },
+        { source = "raven_vault", vault = "family", label = "Family vault" },
     },
     categories = {
         { name = "tools", label = "Tools", icon = "wrench", recipes = { "lockpick", "fixkit" } },

@@ -41,6 +41,14 @@ function TrunkRules.caps(capacity, hash)
     return { default = capacity.default, types = capacity.types or {}, models = models, plates = plates, hash = hash }
 end
 
+--@ Config.Capacity.slots: one number for every vehicle, or a table built like Config.Capacity
+function TrunkRules.slotCaps(slots, hash)
+    if type(slots) == "table" then
+        return TrunkRules.caps(slots, hash)
+    end
+    return TrunkRules.caps({ default = tonumber(slots) }, hash)
+end
+
 --@ Config.SpecialRules with models keyed by hash and plates in stored form
 function TrunkRules.specials(list, hash)
     local out = {}
@@ -92,9 +100,24 @@ function TrunkRules.unusable(rules, state)
     return nil
 end
 
-function TrunkRules.capacityOf(caps, plate, model, vtype)
+local function sizeOf(caps, plate, model, vtype)
     local key = model and modelKey(model, caps.hash)
     return caps.plates[plate] or (key and caps.models[key]) or (vtype and caps.types[vtype]) or caps.default
+end
+
+--@ What a trunk without a limit holds, for scripts that count with the capacity
+TrunkRules.ENDLESS = 1000000000
+
+---@return number|nil capacity 0 or nil is no trunk, ENDLESS is no limit (-1 in the config)
+function TrunkRules.capacityOf(caps, plate, model, vtype)
+    local size = sizeOf(caps, plate, model, vtype)
+    return size and size < 0 and TrunkRules.ENDLESS or size
+end
+
+---@return integer|nil slots nil is no limit
+function TrunkRules.slotsOf(caps, plate, model, vtype)
+    local slots = tonumber(sizeOf(caps, plate, model, vtype))
+    return slots and slots > 0 and math.floor(slots) or nil
 end
 
 --@ who = { identifier, job, admin = function }. locked is asked only when it matters

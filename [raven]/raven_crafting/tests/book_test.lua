@@ -42,7 +42,7 @@ test("the_shipped_tables_have_nothing_wrong", function()
     eq(book.problems, {})
     eq({ #book.tables, book.count }, { 2, 5 })
     eq(book.tables[1].name, "armory")
-    eq(#book.vaults, 2)
+    eq(#book.vaults, 3)
 end)
 
 test("a_short_recipe_gets_every_default", function()

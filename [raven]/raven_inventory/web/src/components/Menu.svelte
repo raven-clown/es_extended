@@ -3,7 +3,8 @@
   import { untrack } from "svelte";
   import { Presence } from "../lib/presence.svelte.js";
 
-  let { at = null, rows = [], onselect } = $props();
+  // long scrolls and has no second level
+  let { at = null, rows = [], onselect, long = false } = $props();
 
   const menu = new Presence("--dropdown-close-dur", 150);
   const subMenu = new Presence("--dropdown-close-dur", 150);
@@ -80,6 +81,7 @@
 {#if menu.mounted && snap}
   <div
     class="context-menu t-dropdown"
+    class:long
     class:is-open={menu.open}
     class:is-closing={menu.closing}
     data-origin={pos.origin}
@@ -145,6 +147,17 @@
       0 0 0 calc(1 * var(--u)) var(--line-strong),
       0 calc(16 * var(--u)) calc(40 * var(--u)) calc(-12 * var(--u)) rgba(0, 0, 0, 0.75);
     backdrop-filter: blur(8px);
+  }
+  .long {
+    max-height: calc(320 * var(--u));
+    overflow-y: auto;
+  }
+  .long .row {
+    flex-shrink: 0;
+  }
+  .long .label {
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
   .sub {
     position: absolute;

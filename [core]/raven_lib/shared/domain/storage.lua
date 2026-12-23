@@ -176,7 +176,8 @@ function R.fits(data, rules, name, amount, weightOf)
         if rules.mode == "weight" then
             cost = weightOf(name) * amount
         end
-        if R.used(data, rules.mode, weightOf) + cost > rules.capacity then
+        --@ Three times 0.1 is a hair more than 0.3
+        if R.used(data, rules.mode, weightOf) + cost > rules.capacity + 0.000001 then
             return false
         end
     end
@@ -184,6 +185,38 @@ function R.fits(data, rules, name, amount, weightOf)
         return false
     end
     return true
+end
+
+--@ The most of one item that still goes in, and what stands in the way of more
+---@param weightOf fun(name: string): number
+---@return integer most, "storage_full"|"storage_slots"|nil why
+function R.room(data, rules, name, want, weightOf)
+    if rules.slots and rules.slots > 0 and data.items[name] == nil and R.slotsUsed(data) >= rules.slots then
+        return 0, "storage_slots"
+    end
+    if not rules.capacity or rules.capacity <= 0 then
+        return want
+    end
+    local each = rules.mode == "weight" and weightOf(name) or 1
+    local free = rules.capacity - R.used(data, rules.mode, weightOf)
+    local most = free < 0 and 0 or each > 0 and math.min(want, math.floor(free / each + 0.000001)) or want
+    while most > 0 and not R.fits(data, rules, name, most, weightOf) do
+        most = most - 1
+    end
+    return most, most < want and "storage_full" or nil
+end
+
+--@ Why one more copy of a weapon does not go in
+---@param weightOf fun(name: string): number
+---@return "storage_full"|"storage_slots"|nil why
+function R.weaponRefusal(data, rules, name, weightOf)
+    if rules.slots and rules.slots > 0 and not data.weapons[name] and R.slotsUsed(data) >= rules.slots then
+        return "storage_slots"
+    end
+    if rules.mode ~= "weight" and rules.capacity and rules.capacity > 0 and R.used(data, rules.mode, weightOf) + 1 > rules.capacity then
+        return "storage_full"
+    end
+    return nil
 end
 
 function R.held(data, kind, name)

@@ -970,7 +970,7 @@ exports("addSet", function(raw)
     end
     TriggerClientEvent("raven_itemset:add", -1, #added, raw)
     if set and looked then
-        check(set, Prizes.items)
+        check("set", set, Prizes.items)
         if set.item then
             offer(set.item)
         end

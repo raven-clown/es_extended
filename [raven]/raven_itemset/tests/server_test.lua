@@ -659,6 +659,13 @@ test("another_script_adds_a_set_and_takes_it_away_when_it_stops", function()
     eq({ sent("gone")[1], #world.api.getSets() }, { { "raven_itemset:gone", -1, "coin" }, 1 })
 end)
 
+test("a_set_of_another_script_with_something_unknown_is_off", function()
+    load({ box() })
+    eq(world.api.addSet(box({ name = "coin", item = "coin", prizes = { { item = "ghost" } } })), true)
+    local sets = world.api.getSets()
+    eq({ sets[1].enabled, sets[2].enabled }, { true, false })
+end)
+
 test("a_hook_stops_an_opening_and_says_why", function()
     load({ box() })
     world.players[1].items.box = 1

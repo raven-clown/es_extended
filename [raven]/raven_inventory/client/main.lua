@@ -4,7 +4,6 @@ Inv = {
     blocked = false,
     handsUp = false,
     robbing = false,
-    container = nil,
     clientUse = {},
 }
 
@@ -234,16 +233,27 @@ local function uiConfig()
         descriptions = Config.ItemDescription,
         rarity = Config.Rarity,
         look = Config.Look,
+        --@ The page has its own for a config.general.lua from before they were there
+        clicks = Config.MoveClicks,
+        moveKeys = Config.MoveKeys,
+        storeAll = Config.StoreAll,
     }
 end
 
 local refreshQueued, stale, hotbarUntil = false, false, 0
-local sent = { items = {}, sec = {} }
-local shownTitle = nil
+--@ What the page has in the bag and on the two places next to it
+local sent = { items = {}, sec = {}, sec2 = {} }
 
 local function fullList(target, list)
     sent[target] = StoreView.index(list)
     return list
+end
+
+Inv.FullList = fullList
+
+--@ The list of one place is shown at another one now
+function Inv.MoveList(from, to)
+    sent[to], sent[from] = sent[from], {}
 end
 
 local function patchList(target, list)
@@ -253,6 +263,8 @@ local function patchList(target, list)
         SendNUIMessage({ action = "patch", list = target, set = set, del = del })
     end
 end
+
+Inv.PatchList = patchList
 
 local function pushItems()
     stale = false
@@ -274,7 +286,18 @@ local function accountLabel(name)
     end
 end
 
-local function storeList(state)
+--@ The label of an item, an account or a weapon, or its name
+function Inv.LabelOf(kind, name)
+    if kind == "weapon" then
+        return Config.FrameworkWeaponLabel(name) or name
+    elseif kind == "accounts" then
+        return accountLabel(name) or name
+    end
+    catalog = Config.FrameworkItems()
+    return itemLabel(name) or name
+end
+
+function Inv.StoreList(state)
     catalog = Config.FrameworkItems()
     local src = StoreView.source(state, itemLabel, accountLabel)
     for _, v in ipairs(src.inventory) do
@@ -371,6 +394,8 @@ local function canOpen(kind)
     return Inv.Allowed("CanOpen", kind)
 end
 
+Inv.CanOpen = canOpen
+
 local function garageUp()
     return Config.Keys.enabled and GetResourceState(Config.Keys.resource) == "started"
 end
@@ -394,6 +419,8 @@ local function show(kind, payload)
     Inv.Sound("open")
     RavenHooks.run("Opened", kind)
 end
+
+Inv.Show = show
 
 RegisterNetEvent("raven_inventory:keys", function(data)
     if type(data) ~= "table" or type(data.keys) ~= "table" then
@@ -446,19 +473,6 @@ RegisterNUICallback("keyAction", function(data, cb)
     end
     TriggerServerEvent(Config.Keys.resource .. ":keyAction", action, plate, value)
 end)
-
-local function openSecondary(kind, items, block, title, label, icon, access)
-    shownTitle = title and string.upper(title) or ""
-    show(kind, {
-        action = "secondary",
-        sec = fullList("sec", items or {}),
-        block = block or {},
-        title = shownTitle,
-        label = label,
-        icon = icon,
-        access = access,
-    })
-end
 
 local SEARCH_LOOK <const> = {
     job = { label = "search_job", icon = "mdi:police-badge" },
@@ -546,9 +560,11 @@ RegisterNetEvent(Config.EventRoute.setMaxWeight, function()
     end
 end)
 
-RegisterNUICallback("nearby", function(_, cb)
+--@ range is for the people page of a container, its resource checks the distance again
+RegisterNUICallback("nearby", function(data, cb)
     local out = {}
-    for i, near in ipairs(Inv.Near(Config.GiveDistance)) do
+    local range = type(data) == "table" and tonumber(data.range) or Config.GiveDistance
+    for i, near in ipairs(Inv.Near(math.min(range, 50.0))) do
         out[i] = { id = near.id, dist = math.floor(near.dist * 10 + 0.5) / 10 }
     end
     cb(out)
@@ -673,18 +689,12 @@ RegisterNUICallback("action", function(data, cb)
             Inv.Animate("give")
             RavenHooks.run("OnGive", target, kind, item.name, amount or 0)
         end
-    elseif (action == "put" or action == "take") and amount then
-        if not Inv.Allowed("WillMove", Inv.kind == "container" and Inv.container or "search", action, kind, item.name, amount) then
-            return
-        end
-        Inv.Sound("move")
-        if action == "take" and Inv.kind == "container" and item.type == "weapon" and tonumber(item.slot) then
-            amount = { slot = math.floor(tonumber(item.slot)), ammo = tonumber(item.count) }
-        end
-        if Inv.kind == "search" then
-            TriggerServerEvent("raven_inventory:searchAction", action, item.type, item.name, amount)
-        elseif Inv.kind == "container" and Inv.container ~= nil then
-            TriggerEvent("raven_inventory:containerAction", Inv.container, action, item.type, item.name, amount)
+    elseif (action == "put" or action == "take" or action == "pass") and amount then
+        if Inv.kind == "container" then
+            Inv.MoveContainer(action, kind, item, amount)
+        elseif Inv.kind == "search" and action ~= "pass" and Inv.Allowed("WillMove", "search", action, kind, item.name, amount) then
+            Inv.Sound("move")
+            TriggerServerEvent("raven_inventory:searchAction", action, kind, item.name, amount)
         end
     end
 end)
@@ -715,10 +725,7 @@ RegisterNUICallback("close", function(_, cb)
     if kind == "search" then
         TriggerServerEvent("raven_inventory:searchClose")
     elseif kind == "container" then
-        local id = Inv.container
-        Inv.container = nil
-        Inv.store = nil
-        TriggerEvent("raven_inventory:containerClosed", id)
+        Inv.ContainersClosed()
     end
 
     Inv.Sound("close")
@@ -732,12 +739,25 @@ RegisterNetEvent("raven_inventory:searchOpen", function(snapshot, block, title, 
 
     info = type(info) == "table" and info or {}
     local look = SEARCH_LOOK[info.mode] or SEARCH_LOOK.job
-    openSecondary("search", searchList(snapshot), block, title, Config.Locale.UI[look.label] or Config.Locale.UI.player, look.icon, {
-        mode = info.mode or "job",
-        put = info.put ~= false,
-        takeBound = info.takeBound == true,
-        putBound = info.putBound == true,
-        id = tonumber(info.id),
+    show("search", {
+        action = "secondary",
+        boxes = {
+            {
+                id = "search",
+                items = fullList("sec", searchList(snapshot)),
+                block = block or {},
+                title = title and string.upper(title) or "",
+                label = Config.Locale.UI[look.label] or Config.Locale.UI.player,
+                icon = look.icon,
+                access = {
+                    mode = info.mode or "job",
+                    put = info.put ~= false,
+                    takeBound = info.takeBound == true,
+                    putBound = info.putBound == true,
+                    id = tonumber(info.id),
+                },
+            },
+        },
     })
 end)
 
@@ -774,46 +794,6 @@ exports("searchPlayer", function(serverId)
     serverId = tonumber(serverId)
     if serverId and canOpen("search") then
         TriggerServerEvent("raven_inventory:search", serverId)
-    end
-end)
-
-exports("openContainer", function(data)
-    if type(data) ~= "table" or data.id == nil or not canOpen("container") then
-        return false
-    end
-
-    Inv.container = data.id
-    Inv.store = data.store and StoreView.apply(nil, data.store) or nil
-    local items = Inv.store and storeList(Inv.store) or data.items
-    openSecondary("container", items, data.block, data.title, data.label or Config.Locale.UI.storage, data.icon or "lucide:vault")
-
-    return true
-end)
-
-local function containerShown(id)
-    return Inv.kind == "container" and Inv.container == id and Inv.open
-end
-
-local function setTitle(title)
-    title = title and string.upper(title)
-    if title and title ~= shownTitle then
-        shownTitle = title
-        SendNUIMessage({ action = "title", title = title })
-    end
-end
-
-exports("refreshContainer", function(id, items, title)
-    if containerShown(id) then
-        patchList("sec", items or {})
-        setTitle(title)
-    end
-end)
-
-exports("patchContainer", function(id, payload, title)
-    if containerShown(id) and type(payload) == "table" and (Inv.store or not payload.d) then
-        Inv.store = StoreView.apply(Inv.store, payload)
-        patchList("sec", storeList(Inv.store))
-        setTitle(title)
     end
 end)
 

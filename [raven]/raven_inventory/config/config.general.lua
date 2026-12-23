@@ -12,6 +12,18 @@ Config.UseWhileDead = false
 --@ Double click on an item: use it, or with a vault, trunk or search open move it to the other side
 Config.DoubleClick = { use = true, move = true }
 
+--@ Clicks that move an item at once while a vault, trunk or search is open: "all" the whole stack, "half" of it or "one".
+--@ false turns one off
+Config.MoveClicks = { shift = "all", ctrl = "half", alt = "one" }
+
+--@ Keys while a vault or trunk is open. bag, first and second say where a click with one of the keys above sends an item: into
+--@ the bag, the first or the second vault. takeAll and storeAll empty the vault under the mouse and the bag. false turns one off
+Config.MoveKeys = { bag = "1", first = "2", second = "3", takeAll = "R", storeAll = "F" }
+
+--@ What the button that puts everything away leaves in the bag: false on a kind keeps it there.
+--@ It only takes what the filter and the search show
+Config.StoreAll = { items = true, accounts = true, weapon = true, favorites = false }
+
 --@ The search box above the grid
 Config.SearchBox = true
 

@@ -667,6 +667,9 @@ local function finish(mine, why, ...)
         return
     end
     running[mine.playerId] = nil
+    if mine.choice then
+        Vaults.release(mine.choice)
+    end
     if mine.made + mine.failed > 0 then
         Places.touch(mine.playerId, mine.entry, mine.point)
     end
@@ -830,7 +833,12 @@ local function begin(playerId, order)
         local chance = Rules.chance(method, picks)
         mine.chance = math.min(100, math.max(0, tonumber(RavenHooks.ask("Chance", chance, playerId, craftOf(mine), chance)) or chance))
         mine.duration = math.max(300, math.floor(tonumber(RavenHooks.ask("Duration", method.duration, playerId, craftOf(mine), method.duration)) or method.duration))
-        return check(mine)
+        local problem, x, y = check(mine)
+        if not problem and mine.choice and not Vaults.hold(mine.choice) then
+            --@ A config.locale.lua from before 1.2.0 has no text for it
+            problem = Config.Locale.vault_busy and "vault_busy" or "vault_gone"
+        end
+        return problem, x, y
     end
 
     local ok, why, a, b = pcall(prepare)
@@ -841,6 +849,9 @@ local function begin(playerId, order)
     if why or mine.stopped or running[playerId] ~= mine then
         if running[playerId] == mine then
             running[playerId] = nil
+        end
+        if mine.choice then
+            Vaults.release(mine.choice)
         end
         return false, why or "refused", a, b
     end
@@ -1070,6 +1081,9 @@ AddEventHandler("playerDropped", function()
     running[playerId], seen[playerId], buckets[playerId], opening[playerId], rests[playerId] = nil, nil, nil, nil, nil
     Places.leave(playerId)
     if mine then
+        if mine.choice then
+            Vaults.release(mine.choice)
+        end
         log(mine)
         if mine.started then
             RavenHooks.run("Stopped", playerId, craftOf(mine), mine.made, mine.failed, "refused")

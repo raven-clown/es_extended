@@ -1,3 +1,5 @@
+import { mockBox, mockPicker, mockShown } from "./mockVaults.js";
+
 const items = [
   { name: "money", label: "Cash", count: 1284500, type: "accounts", category: "accounts" },
   { name: "black_money", label: "Dirty money", count: 3200, type: "accounts", category: "accounts" },
@@ -38,12 +40,10 @@ export function mockKeyInfo(plate) {
 export function mockMessages() {
   const params = new URLSearchParams(location.search);
   const secondary = params.has("search");
-  if (params.has("vault") || params.has("empty")) {
-    setTimeout(() => {
-      window.postMessage({ action: "title", title: "PERSONAL VAULT  4 / 500" }, "*");
-      window.postMessage({ action: "patch", list: "sec", set: params.has("empty") ? [] : [{ name: "toolkit", label: "Toolkit", count: 2, type: "items", category: "work" }], del: [] }, "*");
-    }, 2500);
-  }
+  const one = ({ id = "box", ...box }) => ({ action: "secondary", items, boxes: [{ id, ...box }] });
+  // ?vaults=mine,family opens one or two owned vaults, ?vaults the list
+  const owned = params.has("vaults") ? params.get("vaults").split(",").filter(Boolean).map((v) => `vault:${v}`) : null;
+  if (owned) mockShown(owned, items);
   const img = params.get("img");
   const pictures = img
     ? Object.entries({ phone: "box_card_new", bread: "box_gift", water: "b_dose_a", lockpick: "b_lockpick", toolkit: "b_pliers", shirt_black: "box_armor", WEAPON_PISTOL: "WEAPON_REVOLVER_RT", WEAPON_KNIFE: "WEAPON_MACHETE_LV1", WEAPON_BAT: "WEAPON_POOLCUE_LV1", WEAPON_BATTLEAXE: "WEAPON_KNUCKLE_LV2" }).map(([name, file]) => ({ action: "image", name, src: `${img}/${file}.png` }))
@@ -70,6 +70,7 @@ export function mockMessages() {
         noAmmo: { WEAPON_KNIFE: true },
         dropCountdown: { lockpick: 10 },
         slots: 7,
+        ...(owned?.includes("vault:bare") ? { clicks: { shift: false, ctrl: false, alt: false }, moveKeys: {} } : {}),
       },
       favorites: ["items::phone"],
     },
@@ -109,59 +110,53 @@ export function mockMessages() {
         { row: 2, slot: 1, item: items[3] },
       ],
     },
-    params.has("trunk")
-      ? {
-          action: "secondary",
-          items,
-          sec: [items[1], items[2], items[5], items[12], items[13]],
+    owned
+      ? { action: "secondary", items, boxes: owned.map(mockBox), picker: owned.length ? null : mockPicker() }
+      : params.has("trunk")
+      ? one({
+          items: [items[1], items[2], items[5], items[12], items[13]],
           block: { items: { type: "blacklist", list: [] }, weapons: { type: "blacklist", list: [] }, accounts: { type: "whitelist", list: ["black_money"] } },
           title: "ABC 1234  18.5 / 60",
           label: "Trunk",
           icon: "mdi:car-back",
-        }
+          slots: params.has("noslots") ? null : 12,
+          unit: "kg",
+        })
       : params.has("vault") || params.has("empty")
-      ? {
-          action: "secondary",
-          items,
-          sec: params.has("empty") ? [] : items.slice(2, 6),
+      ? one({
+          items: params.has("empty") ? [] : items.slice(2, 6),
           block: { items: { type: "blacklist", list: [] }, weapons: { type: "blacklist", list: [] }, accounts: { type: "whitelist", list: [] } },
           title: params.has("empty") ? "PERSONAL VAULT  0 / 500" : "PERSONAL VAULT  12 / 500",
           label: "Personal vault",
           icon: "lucide:vault",
-        }
+        })
       : secondary
-      ? {
-          action: "secondary",
-          items,
-          sec: [items[0], items[1], items[2], items[5], items[6], items[8], items[13]],
+      ? one({
+          items: [items[0], items[1], items[2], items[5], items[6], items[8], items[13]],
           block: { items: { type: "blacklist", list: [] }, weapons: { type: "blacklist", list: [] }, accounts: { type: "whitelist", list: ["black_money"] } },
           title: "John Doe",
           label: "Search",
           icon: "mdi:police-badge",
           access: { mode: "job", put: true, takeBound: false, id: 34 },
-        }
+        })
       : params.has("rob")
-      ? {
-          action: "secondary",
-          items,
-          sec: [items[0], items[1], items[2], items[5], items[6], items[8], items[13]],
+      ? one({
+          items: [items[0], items[1], items[2], items[5], items[6], items[8], items[13]],
           block: { items: { type: "whitelist", list: ["lockpick", "toolkit"] }, weapons: { type: "whitelist", list: [] }, accounts: { type: "whitelist", list: ["money", "black_money"] } },
           title: "John Doe",
           label: "Rob",
           icon: "mdi:skull-outline",
           access: { mode: "rob", put: false, takeBound: false, id: 34 },
-        }
+        })
       : params.has("admin")
-      ? {
-          action: "secondary",
-          items,
-          sec: [items[0], items[1], items[2], items[5], items[6], items[8], items[13]],
+      ? one({
+          items: [items[0], items[1], items[2], items[5], items[6], items[8], items[13]],
           block: { items: { type: "blacklist", list: [] }, weapons: { type: "blacklist", list: [] }, accounts: { type: "blacklist", list: [] } },
           title: "John Doe",
           label: "Inspect",
           icon: "material-symbols:person-search",
           access: { mode: "admin", put: true, takeBound: true, putBound: true, id: 34 },
-        }
+        })
       : { action: "open", items },
   ];
 }

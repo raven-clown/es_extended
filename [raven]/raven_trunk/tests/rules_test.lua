@@ -108,3 +108,16 @@ test("the_state_of_a_vehicle_is_asked_only_for_the_rules_that_are_on", function(
     eq(TrunkRules.unusable(strict, state(900, false, 2.5)), "moving")
     eq(TrunkRules.unusable(strict, state(900, false, 2.0)), nil)
 end)
+
+test("slots_are_one_number_or_a_table_like_the_capacity", function()
+    local function hash(name) return #name end
+    local same = TrunkRules.slotCaps(12, hash)
+    eq({ TrunkRules.slotsOf(same, "ABC", 5, "bike"), TrunkRules.slotsOf(same, "ABC") }, { 12, 12 })
+    eq(TrunkRules.slotsOf(TrunkRules.slotCaps(nil, hash), "ABC", 5, "bike"), nil)
+    local caps = TrunkRules.slotCaps({ default = 20, types = { bike = 3, boat = 0 }, models = { sandking = 40 }, plates = { ["vip 1"] = 99 } }, hash)
+    eq(TrunkRules.slotsOf(caps, "VIP 1", 8, "bike"), 99)
+    eq(TrunkRules.slotsOf(caps, "ABC", 8, "bike"), 40)
+    eq(TrunkRules.slotsOf(caps, "ABC", 5, "bike"), 3)
+    eq(TrunkRules.slotsOf(caps, "ABC", 5, "boat"), nil)
+    eq(TrunkRules.slotsOf(caps, "ABC", 5, "automobile"), 20)
+end)

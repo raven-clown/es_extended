@@ -33,7 +33,7 @@ Plain items like food stay in [raven_useitems](../raven_useitems/README.md). Thi
 ## Requirements
 
 - raven_core 3.7.0 or newer
-- [raven_lib](../../[core]/raven_lib/README.md) 1.7.0 or newer
+- [raven_lib](../../[core]/raven_lib/README.md) 1.9.0 or newer
 - oxmysql
 - Optional: [raven_garage](../raven_garage/README.md) 3.2.0 or newer for vehicles, [raven_notify](../raven_notify/README.md) for prompts and sounds, [raven_logs](../raven_logs/README.md) 1.7.2 or newer
 
