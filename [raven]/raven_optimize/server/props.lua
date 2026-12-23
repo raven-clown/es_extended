@@ -2,6 +2,7 @@ local KEY <const> = "opt"
 local OWN <const> = GetCurrentResourceName()
 local GAP <const> = math.max(50, tonumber(Config.SendGap) or 250)
 local CHEAT_MS <const> = 60000
+local REPAIR_MS <const> = 1000
 
 local catalog = OptimizeProps.new({
     named = Config.Props or {},
@@ -18,22 +19,35 @@ end
 --@ [playerId] = { mine = what the client asked for, slots = what server scripts put on, sent = as text }
 local players = {}
 
-local function text(list)
-    local keys = {}
-    for i = 1, #list do
-        keys[i] = catalog.open(list[i]).key
+--@ What others see of a state, as text
+local function sign(value)
+    local parts = {}
+    for i = 1, 2 do
+        local keys = {}
+        for _, prop in ipairs((catalog.list(type(value) == "table" and value[i]))) do
+            keys[#keys + 1] = prop.key
+        end
+        parts[i] = table.concat(keys, ";")
     end
-    return table.concat(keys, ";")
+    return table.concat(parts, "|")
+end
+
+local function cheat(playerId, entry, what)
+    local now = GetGameTimer()
+    if not entry.told or now - entry.told > CHEAT_MS then
+        entry.told = now
+        Console.cheat("props", "%s (%d) %s", GetPlayerName(playerId), playerId, what)
+    end
 end
 
 local function publish(playerId, entry)
-    local theirs = entry.slots.packed()
-    local now = ("%s|%s"):format(text(entry.mine), text(theirs))
+    local value = { entry.mine, entry.slots.packed() }
+    local now = sign(value)
     if now == entry.sent then
         return
     end
     entry.sent, entry.at = now, GetGameTimer()
-    Player(playerId).state:set(KEY, now ~= "|" and { entry.mine, theirs }, true)
+    Player(playerId).state:set(KEY, now ~= "|" and value, true)
 end
 
 --@ The first change goes out at once, the ones that follow quickly are sent together
@@ -72,18 +86,35 @@ RegisterNetEvent("raven_optimize:props", function(value)
     local list, clean = catalog.list(value)
     if not clean then
         --@ The client checks the same lists before it sends
-        local now = GetGameTimer()
-        if not entry.told or now - entry.told > CHEAT_MS then
-            entry.told = now
-            Console.cheat("props", "%s (%d) sent props that are not allowed", GetPlayerName(playerId), playerId)
-        end
-        return
+        return cheat(playerId, entry, "sent props that are not allowed")
     end
     for i = 1, #list do
         list[i] = list[i].packed
     end
     entry.mine = list
     changed(playerId, entry)
+end)
+
+--@ Without sv_stateBagStrictMode a client can write its own state. What the server set comes back
+AddStateBagChangeHandler(KEY, nil, function(bagName, _, value)
+    local playerId = tonumber(bagName:match("^player:(%d+)$"))
+    local entry = playerId and players[playerId]
+    if not entry and not value or entry and (entry.repairing or sign(value) == entry.sent) then
+        return
+    end
+    entry = entry or playerId and entryOf(playerId)
+    if not entry then
+        return
+    end
+    entry.repairing = true
+    cheat(playerId, entry, "wrote the state of their props")
+    SetTimeout(REPAIR_MS, function()
+        entry.repairing = false
+        if players[playerId] == entry and sign(Player(playerId).state[KEY]) ~= entry.sent then
+            entry.sent = nil
+            publish(playerId, entry)
+        end
+    end)
 end)
 
 ---@param playerId integer

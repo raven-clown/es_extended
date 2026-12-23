@@ -2,6 +2,7 @@ local KEY <const> = "opt"
 local OWN <const> = GetCurrentResourceName()
 local NEAR <const> = Config.Distance + 0.0
 local FAR <const> = NEAR + 10.0
+local MISSING_MS <const> = 30000
 local GAP <const> = math.max(50, tonumber(Config.SendGap) or 250)
 
 local catalog = OptimizeProps.new({
@@ -15,6 +16,7 @@ local catalog = OptimizeProps.new({
 local mine = OptimizeProps.slots(Config.MostProps)
 local shown = {}
 local missing = {}
+local drawn, later = {}, {}
 local told = {}
 local waiting, sentAt = false, -GAP
 
@@ -45,7 +47,7 @@ end
 
 local function load(model)
     if not truthy(IsModelInCdimage(model)) then
-        missing[model] = true
+        missing[model] = GetGameTimer() + MISSING_MS
         return false
     end
     RequestModel(model)
@@ -124,7 +126,7 @@ local function draw(serverId, ped, value)
         end
     end
     for key, prop in pairs(want) do
-        if not entry.objects[key] and not entry.loading[key] and not missing[prop.model] then
+        if not entry.objects[key] and not entry.loading[key] and GetGameTimer() >= (missing[prop.model] or 0) then
             make(entry, prop)
         end
     end
@@ -194,12 +196,17 @@ exports("detach", function(slot)
 end)
 
 AddEventHandler("onClientResourceStop", function(resource)
+    if mine.drop(resource) then
+        changed()
+    end
+end)
+
+--@ This one still comes for the resource itself, the one above comes too late to take the props away
+AddEventHandler("onResourceStop", function(resource)
     if resource == OWN then
         for serverId in pairs(shown) do
             drop(serverId)
         end
-    elseif mine.drop(resource) then
-        changed()
     end
 end)
 
@@ -210,9 +217,23 @@ end
 AddStateBagChangeHandler(KEY, nil, function(bagName, _, value)
     local serverId = tonumber(bagName:match("^player:(%d+)$"))
     local player = serverId and GetPlayerFromServerId(serverId) or -1
-    if player ~= -1 then
-        look(serverId, player, GetEntityCoords(PlayerPedId()), true, value)
+    if player == -1 or later[serverId] then
+        return
     end
+    local left = (drawn[serverId] or -GAP) + GAP - GetGameTimer()
+    if left <= 0 then
+        drawn[serverId] = GetGameTimer()
+        return look(serverId, player, GetEntityCoords(PlayerPedId()), true, value)
+    end
+    --@ However often a state changes, a player is drawn again only once per gap
+    later[serverId] = true
+    SetTimeout(left, function()
+        later[serverId], drawn[serverId] = nil, GetGameTimer()
+        player = GetPlayerFromServerId(serverId)
+        if player ~= -1 then
+            look(serverId, player, GetEntityCoords(PlayerPedId()))
+        end
+    end)
 end)
 
 CreateThread(function()
@@ -227,6 +248,11 @@ CreateThread(function()
         for serverId in pairs(shown) do
             if not here[serverId] then
                 drop(serverId)
+            end
+        end
+        for serverId in pairs(drawn) do
+            if not here[serverId] then
+                drawn[serverId] = nil
             end
         end
     end

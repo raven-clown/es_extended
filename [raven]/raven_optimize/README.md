@@ -56,8 +56,9 @@ Good to know:
 
 - It runs at the times in `Config.CleanAt` and `Config.CleanAfterStart` minutes after the start.
 - It reads the keys of some old rows, deletes these and rests. Only the rows that go are locked, players can use the table meanwhile. After a slow step it rests as long as the step took.
-- A row with an empty or zero time stays. So does a row that was renewed while the run went on.
-- An entry is refused when its table is in `Config.CleanNever`, has no primary key of one column, or when seconds and milliseconds are mixed up.
+- A row with an empty, zero or impossible time stays: a number has to be at least the year 2001 in its unit. So does a row that was renewed while the run went on.
+- An entry is refused when its table is in `Config.CleanNever`, has no primary key of one column, or when the newest number in the column does not fit the unit.
+- A `DATETIME` is compared with the clock of the database. If a script writes another time zone into it, a short age in `hours` is wrong by that much, so give it a day more.
 - Rows of other tables that point to a deleted row go with it if the database is set up that way (`ON DELETE CASCADE`).
 
 ## Props on players
@@ -96,7 +97,8 @@ Good to know:
 - It is sent only to players who are around the one who wears it, and shown within `Config.Distance`.
 - Players see their own props at once, without waiting for the server.
 - What a client asks for is checked by the server and again by every client that shows it.
-- Props of the client are gone after a restart of `raven_optimize` until the script puts them on again.
+- All props are gone after a restart of `raven_optimize`. A script that keeps one on for long puts it on again in `onClientResourceStart` or `onResourceStart` when the name is `raven_optimize`.
+- Set `sv_stateBagStrictMode true` in the `server.cfg`, as for `raven_core`. Without it a player can write their own state: only allowed props show, and the server puts it right after a second.
 - The props of actions in `raven_lib` (crafting, robbing, games and bars) go through here by themselves when their model is in `Config.Models`. The others are created over the network as before.
 
 A script that creates its own object with `CreateObject` and attaches it is not changed by this. It has to call `attach` instead.

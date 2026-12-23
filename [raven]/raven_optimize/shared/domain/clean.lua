@@ -5,6 +5,7 @@ local Clean = OptimizeClean
 local DATES <const> = { datetime = "date", timestamp = "date", date = "day" }
 local NUMBERS <const> = { int = true, bigint = true }
 local KEYS <const> = { int = true, bigint = true, mediumint = true, smallint = true, char = true, varchar = true }
+local SECONDS_FROM <const> = 1000000000
 local MS_FROM <const> = 100000000000
 
 local function amount(value, fallback, least)
@@ -99,11 +100,14 @@ function Clean.fit(rule, columns)
     rule.key = key.name
 end
 
---@ Seconds read as milliseconds would make every row look old
+--@ A number that is something else, or in another unit, would make every row look old
 ---@return string? problem
 function Clean.unit(rule, newest)
     if not newest or newest <= 0 then
         return
+    end
+    if newest < SECONDS_FROM then
+        return ("%s does not look like a time since 1970"):format(rule.column)
     end
     if rule.kind == "ms" and newest < MS_FROM then
         return ("%s is in seconds, not in milliseconds"):format(rule.column)

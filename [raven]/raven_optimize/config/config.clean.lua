@@ -35,7 +35,8 @@ Config.CleanNever = {
 --@   try      false deletes. Everything else only counts
 --@   enabled  false leaves the entry out
 --@   batch, pause and most   differ from the settings above for this table
---@ An empty or zero time counts as unknown and the row stays. The table needs a primary key of one column.
+--@ An empty, zero or impossible time counts as unknown and the row stays. A date without a time zone (DATETIME) is compared
+--@ with the clock of the database, so give it a day more when a script writes another time zone into it. The table needs a primary key of one column.
 --@ Give the time column an index when the table is big, looking for old rows is much faster with one
 Config.Clean = {
     phone_messages = {

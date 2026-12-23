@@ -87,6 +87,7 @@ end
 local function server()
     common()
     GetPlayerName = function(id) return id == 5 and "Ann" or nil end
+    AddStateBagChangeHandler = function(_, _, fn) world.bag = fn end
     Console = { loaded = function() end, error = function() end, cheat = function(_, text, ...) world.lines[#world.lines + 1] = text:format(...) end }
     load_module("raven_optimize/server/props.lua")
 end
@@ -125,6 +126,33 @@ test("a list with something else in it changes nothing and is told once", functi
     eq(world.state[6], nil)
 end)
 
+test("a state the client wrote itself is put right after a moment", function()
+    server()
+    world.exported.attach(5, "a", "bag")
+    world.exported.attach(5, "b", "bag")
+    world.timers = {}
+    local function write(value)
+        world.state[5].opt = value
+        world.bag("player:5", "opt", value)
+    end
+    write(world.state[5].opt)
+    eq(#world.timers, 0)
+    write(false)
+    write({ { 2 }, {} })
+    eq({ #world.timers, #world.lines }, { 1, 1 })
+    world.timers[1].fn()
+    eq(world.state[5].opt, { {}, { 1, 1 } })
+    server()
+    world.bag("player:5", "opt", nil)
+    world.bag("player:6", "opt", "x")
+    world.bag("entity:7", "opt", "x")
+    eq(#world.timers, 0)
+    world.state[5] = { opt = { { 1 }, {} } }
+    write({ { 1 }, {} })
+    world.timers[1].fn()
+    eq(world.state[5].opt, false)
+end)
+
 test("server scripts put props on, and they go with the script", function()
     server()
     eq({ world.exported.attach(5, "back", "bag") }, { true })
@@ -149,7 +177,9 @@ local function run()
     local threads = world.threads
     world.threads = {}
     for _, thread in ipairs(threads) do
-        assert(coroutine.resume(thread))
+        if coroutine.status(thread) ~= "dead" then
+            assert(coroutine.resume(thread))
+        end
         if coroutine.status(thread) ~= "dead" then
             world.threads[#world.threads + 1] = thread
         end
@@ -259,6 +289,7 @@ test("others show and go with the distance, the ped and the state", function()
     run()
     run()
     eq(objects(), { "22 on 202" })
+    world.now = world.now + 1000
     world.bag("player:2", "opt", false)
     eq(objects(), {})
     world.bag("player:9", "opt", { { 2 }, {} })
@@ -271,13 +302,31 @@ test("a state somebody wrote themselves shows nothing", function()
     client()
     world.near[2] = 5.0
     for _, value in ipairs({ "x", 7, { "x", "y" }, { { { 44, 1, 0, 0, 0, 0, 0, 0 } }, {} }, { { 99 } } }) do
+        world.now = world.now + 1000
         world.bag("player:2", "opt", value)
         run()
     end
     eq(objects(), {})
 end)
 
-test("a lost prop comes back, a model that is missing is not tried again", function()
+test("a state that changes all the time is drawn once per gap", function()
+    client()
+    world.near[2] = 5.0
+    for i = 1, 50 do
+        world.state[2] = { opt = { { i % 2 == 0 and 2 or { 11, 1, 0, 0, 0, 0, 0, 0 } }, {} } }
+        world.bag("player:2", "opt", world.state[2].opt)
+        for _, thread in ipairs(world.threads) do
+            if coroutine.status(thread) == "suspended" and thread ~= world.threads[1] then coroutine.resume(thread) end
+        end
+    end
+    eq({ world.count, #world.timers }, { 1, 1 })
+    world.now = world.now + 250
+    world.timers[1].fn()
+    run()
+    eq(objects(), { "22 on 102" })
+end)
+
+test("a lost prop comes back, a model that is missing is tried again later", function()
     client()
     world.exported.attach("hand", "phone")
     run()
@@ -289,6 +338,11 @@ test("a lost prop comes back, a model that is missing is not tried again", funct
     run()
     run()
     eq(#world.threads, 1)
+    IsModelInCdimage = function() return 1 end
+    world.now = world.now + 30000
+    run()
+    run()
+    eq(objects(), { "22 on 101", "33 on 101" })
 end)
 
 test("props go with the script that put them on", function()
@@ -301,7 +355,9 @@ test("props go with the script that put them on", function()
     eq(objects(), {})
     world.exported.attach("hand", "phone")
     run()
-    world.events.onClientResourceStop("raven_optimize")
+    world.events.onResourceStop("other")
+    eq(#objects(), 1)
+    world.events.onResourceStop("raven_optimize")
     eq(objects(), {})
 end)
 

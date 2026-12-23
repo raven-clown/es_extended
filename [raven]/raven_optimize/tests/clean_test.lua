@@ -63,6 +63,9 @@ test("seconds are not taken for milliseconds", function()
     eq(Clean.unit({ kind = "ms" }, ms), nil)
     eq(Clean.unit({ kind = "seconds" }, seconds), nil)
     eq(Clean.unit({ kind = "ms" }, nil), nil)
+    local other = "made does not look like a time since 1970"
+    eq(Clean.unit({ kind = "seconds", column = "made" }, seconds // 60), other)
+    eq(Clean.unit({ kind = "seconds", column = "made" }, 4200), other)
 end)
 
 test("the next time on the clock", function()
