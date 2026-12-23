@@ -32,6 +32,7 @@ Config.Categories = {
     useitems = { webhook = "raven_logs_useitems", color = "green", discord = false, keep = 30 },
     economy = { webhook = "raven_logs_economy", color = "lightgreen", keep = 90 },
     crafting = { webhook = "raven_logs_crafting", color = "yellow", discord = false, keep = 60 },
+    stealjobs = { webhook = "raven_logs_stealjobs", color = "orange", discord = false, keep = 60 },
     chat = { webhook = "raven_logs_chat", color = "white", keep = 30 },
 }
 
