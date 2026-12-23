@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { actionOf, allOf, amountFor, clickOf, destination, keyIs, moveRefusal, sendToAfter, slotsUsed, tileRefusal } from "../src/lib/moves.js";
+import { actionOf, allOf, amountFor, clickOf, destination, keyIs, moveRefusal, noRight, sendToAfter, slotsUsed, tileRefusal } from "../src/lib/moves.js";
 
 const OPEN = { items: { type: "blacklist", list: [] }, weapons: { type: "blacklist", list: [] }, accounts: { type: "whitelist", list: ["black_money"] } };
 const FREE = { items: {}, weapon: {} };
@@ -24,6 +24,17 @@ test("the chosen vault stays the same one when the other is closed", () => {
   assert.equal(sendToAfter("second", 2), "second");
   assert.equal(sendToAfter("third", 2), "primary");
   assert.equal(sendToAfter("primary", 1), "primary");
+});
+
+test("a list without the right is told apart from a single item that is not allowed", () => {
+  const give = box({ info: { rights: { put: true, take: false } } });
+  const look = box({ info: { rights: { put: false, take: false } } });
+  assert.equal(noRight([give], "second"), true);
+  assert.equal(noRight([give], "primary"), false);
+  assert.equal(noRight([look], "primary"), true);
+  assert.equal(noRight([look, give], "primary"), false);
+  assert.equal(noRight([box({ access: { put: false } })], "primary"), false);
+  assert.equal(noRight([], "primary"), false);
 });
 
 test("a move is a put, a take or a pass", () => {

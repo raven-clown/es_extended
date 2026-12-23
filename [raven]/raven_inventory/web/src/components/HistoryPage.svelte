@@ -79,7 +79,7 @@
 
 <div class="page">
   <div class="bar">
-    <Segmented items={acts} value={String(h.act || 0)} onchange={(v) => restart(h.person, Number(v) || null)} />
+    <Segmented compact={ui.boxes.length > 1} items={acts} value={String(h.act || 0)} onchange={(v) => restart(h.person, Number(v) || null)} />
     <button type="button" class="act who" bind:this={button} onclick={openPeople}>
       <Icon name={h.person == null ? "users" : "user"} size={14} />
       <span class="name">{h.person == null ? t.hist_everyone : nameOf(h.person)}</span>

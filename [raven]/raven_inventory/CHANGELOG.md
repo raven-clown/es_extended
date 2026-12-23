@@ -11,6 +11,7 @@ All notable changes to raven_inventory. Versions follow [semantic versioning](ht
 - Buttons to take and store everything. `Config.StoreAll` says what stays in the bag
 - A list to pick a container from, and pages for the history, the people, upgrades and settings of a container
 - The number of slots in use next to the weight
+- A container you may not take from is dimmed and says what you may do with it
 - Exports `openPicker`, `dropContainer`, `setContainerInfo` and `setContainerPage`, more options for `openContainer`, and the events `containerAll` and `containerPanel`
 
 ### Changed

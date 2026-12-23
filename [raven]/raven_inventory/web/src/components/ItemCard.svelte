@@ -2,7 +2,7 @@
   import { ui } from "../lib/state.svelte.js";
   import { keyOf, imageOf, showsCount, formatAmount, formatShort, isShortened, formatTime, expiryOf, boundOf, timeLeft, formatDate, sc, weightOf, limitOf, formatWeight, rarityOf } from "../lib/items.js";
   import { glyphOf } from "../lib/icons.js";
-  import { clickOf, tileRefusal } from "../lib/moves.js";
+  import { clickOf, noRight, tileRefusal } from "../lib/moves.js";
   import { fadeBlur } from "../lib/motion.js";
   import Icon from "./Icon.svelte";
   import Picture from "./Picture.svelte";
@@ -14,6 +14,7 @@
   const key = $derived(keyOf(item));
   const refused = $derived(ui.secondary && from !== "slot" ? tileRefusal(ui.boxes, ui.bound, item, from) : null);
   const blocked = $derived(refused != null);
+  const quiet = $derived(blocked && noRight(ui.boxes, from));
   const favorite = $derived(ui.favorites.includes(key));
   const countdown = $derived(ui.countdowns[key]);
   const count = $derived(showsCount(ui.config, item));
@@ -69,7 +70,8 @@
 <div
   class="tile"
   class:fav={favorite}
-  class:blocked
+  class:blocked={blocked && !quiet}
+  class:quiet
   class:dragging
   class:cooling={countdown != null}
   class:rare={rarity != null}
@@ -104,7 +106,7 @@
   </div>
   <div class="art"><Picture {src} label={item.label || item.name} glyph={glyphOf(item)} /></div>
   <div class="label">{item.label || item.name}</div>
-  {#if blocked}
+  {#if blocked && !quiet}
     <div class="deny" transition:fadeBlur><Icon name="x" size={13} /></div>
   {/if}
 
@@ -190,6 +192,14 @@
   .tile.blocked .label {
     opacity: 0.34;
     filter: grayscale(1);
+  }
+  .tile.quiet {
+    cursor: default;
+  }
+  .tile.quiet .top,
+  .tile.quiet .art,
+  .tile.quiet .label {
+    opacity: 0.6;
   }
   .deny {
     position: absolute;

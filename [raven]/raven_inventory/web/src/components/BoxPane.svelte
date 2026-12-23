@@ -28,6 +28,11 @@
   const slots = $derived(box?.slots ? { used, max: box.slots } : null);
   const cap = $derived(parsed.cap ? { ...parsed.cap, unit: box.unit } : slots ? { used, max: box.slots, decimals: 0, unit: t.slots } : null);
   const several = $derived(ui.boxes.length > 1);
+  const only = $derived(
+    !info || mayTake(box) ? ""
+      : mayPut(box) ? (info.rights?.craft ? t.box_put_craft : t.box_put_only)
+        : info.rights?.craft ? t.box_craft_only : t.box_look_only,
+  );
 
   const hint = $derived(
     searching ? t.no_match_hint
@@ -87,6 +92,7 @@
         slots={parsed.cap ? slots : null}
         stat={cap ? null : { value: list.length, unit: list.length === 1 ? "item" : "items" }}
         tools={info ? tools : null}
+        tight={several}
       />
       <div class="pages t-page-slide" data-page={page === "items" ? 1 : 2}>
         <div class="t-page" data-page-id="1">
@@ -112,8 +118,10 @@
       </div>
       {#if foot}
         <footer class="foot">
-          {#if pages.length}<Segmented compact items={pages} value={page} onchange={(v) => (box.page = v)} />{:else}<span></span>{/if}
-          {#if box.all}
+          {#if pages.length}<Segmented compact items={pages} value={page} onchange={(v) => (ui.boxes[slot - 1].page = v)} />{:else}<span></span>{/if}
+          {#if only}
+            <span class="only"><Icon name="lock" size={12} /><span>{only}</span></span>
+          {:else if box.all}
             <button type="button" class="act" class:away={page !== "items"} disabled={page !== "items" || !list.length || !mayTake(box)} use:tooltip={several ? { title: target } : null} onclick={() => ontakeall(pane)}>
               {t.take_all}{#if ui.config.moveKeys?.takeAll}<span class="kcap">{ui.config.moveKeys.takeAll}</span>{/if}
             </button>
@@ -135,6 +143,22 @@
     justify-content: space-between;
     gap: calc(8 * var(--u));
     height: calc(36 * var(--u));
+    width: 0;
+    min-width: 100%;
+  }
+  .only {
+    min-width: 0;
+    display: inline-flex;
+    align-items: center;
+    gap: calc(6 * var(--u));
+    font-family: var(--font-body);
+    font-size: calc(11 * var(--u));
+    color: var(--muted);
+    white-space: nowrap;
+  }
+  .only span {
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
   .foot .act {
     transition:

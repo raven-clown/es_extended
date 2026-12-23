@@ -114,6 +114,10 @@ Config.Locale = {
         box_empty = "Empty",
         box_drop = "Drag items here to store them",
         box_no_put = "You may not put anything in here",
+        box_put_only = "You may only put things in",
+        box_put_craft = "Put things in or craft with them",
+        box_craft_only = "Only for crafting tables",
+        box_look_only = "You may only look",
         no_match = "No matches",
         no_match_hint = "Try another name",
         load_failed = "Could not load, click to try again",
@@ -167,6 +171,7 @@ Config.Locale = {
         set_leave = "Leave this vault",
         set_leave_hint = "Only the owner can let you back in",
         set_delete = "Delete this vault",
+        set_delete_do = "Delete",
         set_delete_hint = "It has to be empty. What it cost is gone",
     },
 }

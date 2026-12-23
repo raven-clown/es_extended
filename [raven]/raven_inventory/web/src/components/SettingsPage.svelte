@@ -46,7 +46,7 @@
   {#if info.delete}
     <div class="part row">
       <span class="text"><b>{t.set_delete}</b><span class="hint">{t.set_delete_hint}</span></span>
-      <SureButton label={t.set_delete} icon="trash" disabled={box.items.length > 0} onsure={() => onask("delete")} />
+      <SureButton label={t.set_delete_do} icon="trash" disabled={box.items.length > 0} onsure={() => onask("delete")} />
     </div>
   {/if}
 </div>

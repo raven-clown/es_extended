@@ -8,7 +8,7 @@
   import { actionOf, allOf, amountFor, boxOf, clickOf, destination, keyIs, moveRefusal, paneOf, sendToAfter } from "./lib/moves.js";
   import { pageOf } from "./lib/vaults.js";
   import { shuffle, tileIn, tileOut, fadeBlur, fly } from "./lib/motion.js";
-  import { glyphOf } from "./lib/icons.js";
+  import { glyphOf, iconName } from "./lib/icons.js";
   import { cssMs } from "./lib/presence.svelte.js";
   import { mockMessages } from "./lib/mock.js";
   import ItemGrid from "./components/ItemGrid.svelte";
@@ -72,7 +72,7 @@
       name: pane,
       label: nameOfPane(pane),
       key: ui.config.moveKeys?.[["bag", "first", "second"][i]] || undefined,
-      icon: i ? "vault" : "bag",
+      icon: i ? iconName(ui.boxes[i - 1]?.icon, "vault") : "bag",
     })),
   );
   const help = $derived(
@@ -712,7 +712,7 @@
               {#if ui.boxes.length > 1}
                 <div class="send">
                   <span class="head-line">{t.send_to}</span>
-                  <Segmented items={places} value={ui.sendTo} onchange={(v) => (ui.sendTo = v)} />
+                  <Segmented compact items={places} value={ui.sendTo} onchange={(v) => (ui.sendTo = v)} />
                 </div>
               {:else}
                 <div class="keys-help">
@@ -888,14 +888,19 @@
     justify-content: space-between;
     gap: calc(8 * var(--u));
     height: calc(36 * var(--u));
-    min-width: 0;
+    width: 0;
+    min-width: 100%;
   }
   .send {
     min-width: 0;
     display: flex;
     align-items: center;
     gap: calc(8 * var(--u));
-    --word: calc(64 * var(--u));
+  }
+  @media (max-aspect-ratio: 7/5) {
+    .send .head-line {
+      display: none;
+    }
   }
   .send .head-line {
     white-space: nowrap;

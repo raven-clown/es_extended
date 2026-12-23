@@ -64,6 +64,13 @@ export function tileRefusal(boxes, bound, item, from) {
   return first;
 }
 
+// True when the player has no right to move anything from here. Such a list is dimmed as a whole, nothing in it is wrong
+export function noRight(boxes, from) {
+  if (from === "primary") return boxes.length > 0 && boxes.every((box) => box.info && !mayPut(box));
+  const box = boxOf(boxes, from);
+  return !!box?.info && !mayTake(box);
+}
+
 export function amountFor(item, how) {
   if (item.type === "weapon") return 1;
   const count = Math.floor(Number(item.count) || 0);

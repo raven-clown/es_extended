@@ -2,8 +2,10 @@
   import Icon from "./Icon.svelte";
   import SubtleNumber from "./SubtleNumber.svelte";
   import { iconName } from "../lib/icons.js";
+  import { tooltip } from "../lib/tip.svelte.js";
 
-  let { icon, title, name = "", tag = "", cap = null, stat = null, slots = null, tools = null } = $props();
+  // tight leaves the room to the title, the rest of the name is in its tooltip
+  let { icon, title, name = "", tag = "", cap = null, stat = null, slots = null, tools = null, tight = false } = $props();
 
   const ratio = $derived(cap && cap.max > 0 ? Math.min(1, Math.max(0, cap.used / cap.max)) : 0);
   const fmt = (d) => (n) => Number(n).toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d });
@@ -13,13 +15,13 @@
 <header class="head">
   <span class="ic"><Icon name={iconName(icon, "bag")} size={17} /></span>
   <div class="names">
-    <span class="title">{title}</span>
+    <span class="title" use:tooltip={tight ? { title, lines: showName ? [name] : [] } : null}>{title}</span>
     {#if tag}<span class="tag">{tag}</span>{/if}
-    {#if showName}<span class="name" class:tagged={!!tag}>{name}</span>{/if}
+    {#if showName && !tight}<span class="name" class:tagged={!!tag}>{name}</span>{/if}
   </div>
   {#if tools}<div class="tools">{@render tools()}</div>{/if}
   {#if cap}
-    <div class="cap" class:wide={!!slots} class:high={ratio >= 0.85} class:full={ratio >= 1}>
+    <div class="cap" class:wide={!!slots} class:tight class:high={ratio >= 0.85} class:full={ratio >= 1}>
       <div class="nums">
         {#if slots}
           <span class="slots" class:none={slots.used >= slots.max}>
@@ -131,6 +133,13 @@
   .cap.wide {
     width: calc(156 * var(--u));
   }
+  .cap.tight {
+    width: auto;
+    min-width: calc(96 * var(--u));
+  }
+  .cap.tight .slots {
+    margin-right: calc(10 * var(--u));
+  }
   .tools {
     flex-shrink: 0;
     display: flex;
@@ -219,6 +228,13 @@
     font-size: calc(11 * var(--u));
     font-weight: 500;
     color: var(--muted);
+  }
+  /* Three panes on a narrow screen: the room goes to the title */
+  @media (max-aspect-ratio: 7/5) {
+    :global(.frame.triple) .ic,
+    :global(.frame.triple) .name {
+      display: none;
+    }
   }
   @media (prefers-reduced-motion: reduce) {
     .fill {

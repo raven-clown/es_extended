@@ -55,9 +55,8 @@
       use:tooltip={compact || f.key ? { title: f.label } : null}
       onclick={() => value !== f.name && onchange(f.name)}
     >
-      {#if f.key}
-        <span class="kcap">{f.key}</span>
-      {:else}
+      {#if f.key}<span class="kcap">{f.key}</span>{/if}
+      {#if !f.key || compact}
         <Icon name={iconName(f.icon, iconName(f.name, "grid"))} size={compact ? 15 : 14} />
       {/if}
       {#if !compact}<span class="word">{f.label}</span>{/if}
