@@ -66,7 +66,7 @@ To try the games set `Config.TestCommand = "minigame"` and use `/minigame ring h
 local won, stats = exports.raven_minigames:start("ring", { rounds = 3, difficulty = "hard" })
 ```
 
-`won` is `true`, `false`, or `nil` when the game could not start: another one is on, the player is dead, the name is not in the config, a hook refused it, or the page of the player is not loaded yet. The call waits, so use it in a thread or an event.
+`won` is `true`, `false`, or `nil` when the game could not start: another one is on, the player is dead, the name is not in the config, a hook refused it, or the page of the player is not loaded yet. On the server also when raven_minigames is restarted during the game. The call waits, so use it in a thread or an event.
 
 | Export | What it does |
 | --- | --- |

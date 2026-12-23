@@ -270,6 +270,12 @@ test("nobody_waits_forever", function()
     fire("onResourceStop", nil, "robbery")
     pass(10)
     eq(result.won, false)
+    world.invoking = nil
+
+    result = run(function() return world.exported.start(4, "bar") end)
+    fire("onResourceStop", nil, "raven_minigames")
+    pass(10)
+    eq({ result.done, result.won, result.stats }, { true }, "a restart of the games is not a loss")
 end)
 
 test("a_name_that_is_not_there_is_told_with_the_script_that_asked", function()

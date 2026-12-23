@@ -2,6 +2,11 @@
 
 All notable changes to raven_minigames. Versions follow [semantic versioning](https://semver.org).
 
+## [1.0.1] - 2026-12-23
+
+### Fixed
+- Restarting raven_minigames no longer counts a running server game as lost, `start` answers `nil`
+
 ## [1.0.0] - 2026-12-23
 
 ### Added
