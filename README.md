@@ -21,6 +21,7 @@ The optional raven resources live in [`[raven]`](%5Braven%5D). Put that folder n
 | [raven_crafting](%5Braven%5D/raven_crafting/README.md) | Crafting tables with several ways to make a thing, chances, boosters, protection, guarantees and ingredients from vaults |
 | [raven_stealjobs](%5Braven%5D/raven_stealjobs/README.md) | Stealing from props of the map, points and placed props, with cooldowns for the server, a place or a player, keys to hold and police |
 | [raven_gameshop](%5Braven%5D/raven_gameshop/README.md) | The shop of a server: a store front with packages, promotions and a top up, and boxes, draws and prize machines in sixteen looks, some of them in 3D |
+| [raven_squad](%5Braven%5D/raven_squad/README.md) | Members of a job or a team on the map for each other, with vehicle, heading and who is down, read by the server |
 | [raven_minigames](%5Braven%5D/raven_minigames/README.md) | Sixteen short games a script starts and waits for, from the client or the server: locks, wires, welding, codes and more |
 | [raven_inventory](%5Braven%5D/raven_inventory/README.md) | Inventory UI, hotbar and player search: install, config, exports |
 | [raven_vault](%5Braven%5D/raven_vault/README.md) | Personal, family and job vaults with upgrades, sharing and history, shown in the inventory |
