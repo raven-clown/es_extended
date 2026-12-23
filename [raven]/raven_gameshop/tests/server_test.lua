@@ -1042,12 +1042,25 @@ local function till()
         return 1
     end
     function Config.DatabaseGiveOrder(id, identifier, name, count)
+        if world.giving then
+            world.giving()
+        end
         if world.giveDown then
             return false
         end
+        if rows[id].given == 0 and rows[id].status == 3 then
+            points[identifier .. " " .. name] = (points[identifier .. " " .. name] or 0) + count
+        end
         rows[id].given = 1
-        points[identifier .. " " .. name] = count or points[identifier .. " " .. name]
         return true
+    end
+    function Config.DatabaseProofOf(proof, id)
+        local other = find(function(row) return row.proof == proof and row.id ~= id end, 1)[1]
+        return other and other.id
+    end
+    function Config.DatabaseUnnumbered(received, since)
+        local other = find(function(row) return row.status == 3 and row.received == received and row.paid >= since and row.ref:find("^staff:") end, 1)[1]
+        return other and other.id
     end
     function Config.SlipServices.test(channel, proof)
         world.asked = (world.asked or 0) + 1
@@ -1246,6 +1259,194 @@ test("the_database_fails_before_the_money_counts", function()
     world.ordersDown, world.slip = false, slip()
     fire(1, "proof", 1, CODE)
     eq({ points(), world.orders[1].status }, { 150, 3 })
+end)
+
+test("less_money_than_ordered_brings_no_gifts", function()
+    shop({ Promotions = { { name = "gifts", gives = { { box = "box", count = 5 } } } } })
+    fire(1, "buy", 0, 2000, 1)
+    world.slip = slip({ amount = 1 })
+    fire(1, "proof", 1, CODE)
+    eq({ world.orders[1].status, points(1, "box_box") }, { 4, 0 })
+    world.commands.shoporders(0, { "1", "no" })
+    fire(1, "buy", 0, 2000, 1)
+    world.slip = slip({ ref = "T2", amount = 1900 })
+    fire(1, "proof", 1, CODE)
+    eq({ world.orders[2].status, points(), points(1, "box_box") }, { 3, 19, 0 })
+    fire(1, "buy", 0, 2000, 1)
+    world.slip = slip({ ref = "T3", amount = 2000 })
+    fire(1, "proof", 1, CODE)
+    eq({ points(), points(1, "box_box") }, { 39, 5 })
+end)
+
+test("points_are_only_there_once_the_database_has_them", function()
+    shop()
+    fire(1, "buy", 1, nil, 1)
+    local during
+    world.slip, world.giveDown = slip(), true
+    world.giving = function() during = points() end
+    fire(1, "proof", 1, CODE)
+    eq({ during, points(), world.orders[1].given }, { 0, 0, 0 })
+    world.giveDown = false
+    GameshopTill.give(Config.DatabaseOrder(1))
+    --@ A row that was read before
+    local old = Config.DatabaseOrder(1)
+    old.given = 0
+    eq({ GameshopTill.give(old), points(), world.points["char:one purse:donate"] }, { false, 150, 150 })
+end)
+
+test("an_amount_nobody_can_read_pays_nothing", function()
+    shop()
+    fire(1, "buy", 1, nil, 1)
+    for _, amount in ipairs({ "1,0", "1,000.00", 0, -5, "x", false }) do
+        eq({ world.api.completeOrder(1, amount, "T1") }, { false, "bad amount" })
+    end
+    eq({ world.orders[1].status, points() }, { 1, 0 })
+    eq({ world.api.completeOrder(1, 100, "T1") }, { true })
+    eq({ world.orders[1].ref, points() }, { "slip:T1", 150 })
+    fire(1, "buy", 1, nil, 1)
+    world.slip = slip()
+    fire(1, "proof", 1, CODE)
+    eq({ world.orders[2].status, points() }, { 1, 150 })
+end)
+
+test("money_accepted_without_a_number_does_not_count_again_by_itself", function()
+    shop()
+    fire(1, "buy", 1, nil, 1)
+    world.api.completeOrder(1, 100)
+    eq({ world.orders[1].status, world.orders[1].ref, points() }, { 3, "staff:1", 150 })
+    fire(2, "enter")
+    fire(2, "buy", 1, nil, 1)
+    world.slip = slip()
+    fire(2, "proof", 1, CODE)
+    eq({ world.orders[2].status, points(2), (world.orders[2].note:find("order 1 was accepted without a number", 1, true)) }, { 4, 0, 1 })
+end)
+
+test("the_staff_sees_a_proof_that_came_before", function()
+    shop()
+    Config.SlipService = "manual"
+    for _ = 1, 2 do
+        fire(1, "buy", 1, nil, 1)
+        fire(1, "proof", 2, "https://example.com/slip.png")
+        world.commands.shoporders(0, { tostring(#world.orders), "no" })
+    end
+    fire(1, "buy", 1, nil, 1)
+    fire(1, "proof", 2, "https://example.com/slip.png")
+    eq((world.orders[3].note:find("order 2 came with the same proof", 1, true)), 1)
+    world.commands.shoporders(0, { "3", "ok", "100", "T7" })
+    eq({ world.orders[3].ref, points() }, { "slip:T7", 150 })
+end)
+
+test("orders_that_wait_count_for_the_limit_of_a_package", function()
+    shop()
+    Config.SlipService, Config.Topup.reviews = "manual", 3
+    fire(1, "buy", 2, nil, 1)
+    fire(1, "proof", 1, CODE)
+    fire(1, "buy", 2, nil, 1)
+    eq({ #world.orders, told(1)[#told(1)] }, { 1, "The staff still looks at your other orders" })
+    fire(1, "buy", 1, nil, 1)
+    eq(#world.orders, 2)
+end)
+
+test("two_players_never_share_the_last_package", function()
+    shop({ Packages = { { name = "last", price = 100, points = 100, limit = { count = 1, ever = true, per = "server" } } } })
+    fire(2, "enter")
+    fire(1, "buy", 1, nil, 1)
+    fire(2, "buy", 1, nil, 1)
+    world.slip = slip()
+    fire(1, "proof", 1, CODE)
+    world.slip = slip({ ref = "T2" })
+    fire(2, "proof", 1, CODE)
+    eq({ world.orders[1].status, points(1), world.orders[2].status, points(2) }, { 3, 100, 4, 0 })
+end)
+
+test("a_decided_order_leaves_the_page", function()
+    shop()
+    fire(1, "buy", 1, nil, 1)
+    local before = #sent("order", 1)
+    world.api.completeOrder(1, 100, "T1")
+    local rows = sent("order", 1)
+    eq({ #rows, rows[#rows][3] }, { before + 1, nil })
+    fire(1, "buy", 1, nil, 1)
+    world.commands.shoporders(0, { "2", "no" })
+    rows = sent("order", 1)
+    eq(rows[#rows][3], nil)
+end)
+
+test("the_money_of_a_gift_link_is_kept_when_the_database_fails", function()
+    shop()
+    fire(1, "buy", 0, 5000, 2)
+    world.gift = function()
+        world.ordersDown = true
+        return 100
+    end
+    fire(1, "proof", 3, "AbC123def456")
+    local said = told(1)
+    eq({ world.orders[1].status, points(), said[#said] }, { 2, 0, Config.Locale and Config.Locale.try_later or said[#said] })
+    local logged = false
+    for _, row in ipairs(world.logs) do
+        logged = logged or row[1] == "Gift link"
+    end
+    eq(logged, true)
+    world.ordersDown = false
+    GameshopTill.forget("char:one")
+    fire(1, "proof", 3, "AbC123def456")
+    eq({ world.orders[1].status, world.orders[1].received, points() }, { 3, 100, 1 })
+end)
+
+test("a_gift_link_without_an_amount_needs_one_from_the_staff", function()
+    shop()
+    fire(1, "buy", 0, 5000, 2)
+    world.gift = function() return nil, "review", "timeout" end
+    fire(1, "proof", 3, "AbC123def456")
+    world.commands.shoporders(0, { "1", "ok" })
+    eq({ world.orders[1].status, points() }, { 4, 0 })
+    world.commands.shoporders(0, { "1", "ok", "1" })
+    eq({ world.orders[1].status, points() }, { 3, 1 })
+end)
+
+test("a_lost_answer_does_not_block_the_next_order", function()
+    shop()
+    fire(1, "buy", 1, nil, 1)
+    world.orders[1].status = 6
+    fire(1, "cancel")
+    fire(1, "buy", 1, nil, 1)
+    eq({ #world.orders, world.orders[2] and world.orders[2].status }, { 2, 1 })
+end)
+
+test("a_promotion_that_is_off_changes_nothing", function()
+    shop({ Promotions = { { name = "broken", bonus = 100, off = 50, gives = { { item = "no_such_item", count = 1 } } } } })
+    local numbers = sent("store", 1)[1][3]
+    eq({ numbers.promos, numbers.packages[2], numbers.packages[4] }, { {}, 10000, 50 })
+end)
+
+test("orders_can_not_be_started_all_day", function()
+    shop()
+    for _ = 1, 12 do
+        world.time = world.time + 60000
+        fire(1, "buy", 1, nil, 1)
+        fire(1, "cancel")
+    end
+    eq(#world.orders, 10)
+end)
+
+test("a_slip_the_service_saw_goes_to_the_staff", function()
+    shop()
+    fire(1, "buy", 1, nil, 1)
+    world.slip = slip({ used = true })
+    fire(1, "proof", 1, CODE)
+    eq({ world.orders[1].status, world.orders[1].received, points() }, { 4, 10000, 0 })
+end)
+
+test("the_shop_hears_about_what_a_box_cost", function()
+    shop()
+    world.api.addPoints(1, 2, "box_box")
+    fire(1, "visit", 1)
+    eq(sent("show", 1)[1][6].store, true)
+    local before = #sent("stocked", 1)
+    fire(1, "open", 1, {}, nil, 1)
+    fire(1, "seen")
+    local rows = sent("stocked", 1)
+    eq({ #rows > before, rows[#rows][3].customs }, { true, { box_box = 1 } })
 end)
 
 test("a_box_of_the_shop_needs_no_item", function()

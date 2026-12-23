@@ -226,7 +226,8 @@ end
 ---@param now integer Unix time the order was made
 ---@param first boolean|nil Their first time with this package
 ---@return table quote { amount, points, bonus, first = the part of the bonus for the first time, things, promos }
-function Topup.quote(topup, pack, satang, channel, now, first)
+---@param without table|nil { [promotion] = true } Promotions that are off
+function Topup.quote(topup, pack, satang, channel, now, first, without)
     local amount = pack and pack.price or satang
     local points = pack and pack.points or math.floor(satang * topup.rate / 100 + 0.000001)
     local percent, off, things, promos = 0, 0, {}, {}
@@ -234,7 +235,7 @@ function Topup.quote(topup, pack, satang, channel, now, first)
         things[#things + 1] = thing
     end
     for _, promo in ipairs(topup.promotions) do
-        if (not promo.of or pack and promo.of[pack.name]) and (promo.bonus > 0 or promo.off > 0 or #promo.gives > 0) and Things.open(promo.open, now) then
+        if not (without and without[promo]) and (not promo.of or pack and promo.of[pack.name]) and (promo.bonus > 0 or promo.off > 0 or #promo.gives > 0) and Things.open(promo.open, now) then
             promos[#promos + 1] = promo
             percent = math.max(percent, promo.bonus)
             off = math.max(off, pack and promo.off or 0)
@@ -322,7 +323,7 @@ end
 --@ What a player sends: 1 the text of the QR code on a slip, 2 a link to a picture of one, 3 a gift link
 ---@return string|nil text What is worth asking somebody about
 function Topup.proof(kind, text)
-    if type(text) ~= "string" then
+    if type(text) ~= "string" or #text > LINK_MOST then
         return nil
     end
     text = text:match("^%s*(.-)%s*$")

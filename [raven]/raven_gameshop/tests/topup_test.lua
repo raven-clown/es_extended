@@ -98,6 +98,10 @@ test("the_time_of_a_slip", function()
         { 0, 1705303800, 1705303800, 1705303800, 1709251199, nil })
 end)
 
+test("a_long_text_is_refused_before_it_is_read", function()
+    eq({ Topup.proof(1, "x" .. (" "):rep(200000) .. "x"), Topup.proof(2, "https://a.com/" .. ("a"):rep(600)) }, {})
+end)
+
 test("a_slip_only_pays_when_everything_is_right", function()
     local topup = read()
     local order = { created = 100000, amount = 9900 }

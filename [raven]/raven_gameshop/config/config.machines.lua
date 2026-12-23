@@ -82,7 +82,7 @@ AddMachine({
     ped = { model = "s_m_y_dealer_01", animation = { scenario = "WORLD_HUMAN_SMOKING" } },
 })
 
---@ Only there for the holidays. The crates and keys of machines.lua open here and nowhere else
+--@ The front of the shop, for a server that wants it at a counter
 AddMachine({
     name = "shop_counter",
     label = "Game shop",
@@ -95,6 +95,7 @@ AddMachine({
     blip = { enable = true, name = "Game shop", sprite = 605, color = 5, scale = 0.7 },
 })
 
+--@ Only there for the holidays. The crates and keys of machines.lua open here and nowhere else
 AddMachine({
     name = "holiday_stand",
     label = "Holiday stand",

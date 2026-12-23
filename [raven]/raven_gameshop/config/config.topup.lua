@@ -38,6 +38,9 @@ Config.Topup = {
     --@ How many slips and gift links a player can hand in: 8 in 30 minutes. Every one of them can cost you money at the slip service
     checks = { count = 8, minutes = 30 },
 
+    --@ How many orders a player can start: 10 in 60 minutes
+    orders = { count = 10, minutes = 60 },
+
     --@ Seconds the clock of a bank may be wrong
     slack = 600,
 
@@ -110,7 +113,7 @@ AddPackage({
 --@ bonus        percent more points
 --@ off          percent off the price of packages
 --@ packages     only for these packages, left out for all of them and for an amount of their own
---@ gives        comes on top of every top up it is for
+--@ gives        comes on top of every top up it is for, also of the smallest amount of their own. Nothing of it when less arrives than was ordered
 --@ go           where the banner leads: "topup", the name of a section or of a set
 
 AddPromotion({

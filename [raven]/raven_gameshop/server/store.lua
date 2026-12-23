@@ -6,6 +6,8 @@ local ORDERS_MOST <const> = 15
 
 --@ Who looks at the shop: { machine, point, identifier }. It stays while they open a box from it
 local visits = {}
+--@ Whose order is in memory, also after they closed the shop
+local known = {}
 
 local function numbersOf(playerId, player)
     local now, topup = os.time(), book.topup
@@ -108,7 +110,10 @@ local function show(playerId, visit)
         visits[playerId] = nil
         return Shop.refuse(playerId, why, extra)
     end
-    visit.identifier = player.identifier
+    if known[playerId] and known[playerId] ~= player.identifier then
+        Till.forget(known[playerId])
+    end
+    visit.identifier, known[playerId] = player.identifier, player.identifier
     visits[playerId] = visit
     local order = orderOf(player.identifier)
     local numbers = numbersOf(playerId, player)
@@ -228,6 +233,13 @@ end
 
 Till.counted = Shop.points
 
+--@ The staff or a script decided, so the QR code of that order must go
+Till.decided = function(identifier)
+    visitors(identifier, function(playerId)
+        TriggerClientEvent("raven_gameshop:order", playerId, orderOf(identifier), false)
+    end)
+end
+
 --@ An order was paid or refused, wherever the player is
 Till.changed = function(identifier, order)
     local player = Config.FrameworkPlayerOf(identifier)
@@ -243,10 +255,10 @@ Till.changed = function(identifier, order)
 end
 
 local function left(playerId)
-    local visit = visits[playerId]
-    visits[playerId] = nil
-    if visit and visit.identifier then
-        Till.forget(visit.identifier)
+    local identifier = known[playerId]
+    visits[playerId], known[playerId] = nil, nil
+    if identifier then
+        Till.forget(identifier)
     end
 end
 
@@ -256,6 +268,12 @@ local function money(text)
     return text and GameshopTopup.money(text) or nil
 end
 
+--@ The same as on a slip, so the slip of this transfer does not count again
+local function transfer(number)
+    number = number ~= nil and tostring(number):gsub("%s", "") or ""
+    return number ~= "" and ("slip:" .. number):sub(1, 100) or nil
+end
+
 if Config.OrdersCommand then
     RegisterCommand(Config.OrdersCommand, function(playerId, args)
         local say, id = Shop.answerTo(playerId), math.tointeger(tonumber(args[1]))
@@ -263,15 +281,15 @@ if Config.OrdersCommand then
             local rows = Till.waiting(ORDERS_MOST)
             for _, order in ipairs(rows) do
                 say(("%d: %s (%s), %s with %s, received %s, %s, %s, %s"):format(order.id, order.name, order.identifier, Till.baht(order.amount), order.channel, Till.baht(order.received),
-                    order.package or "own amount", order.ref or order.proof or "no number", order.note or ""))
+                    order.package or "own amount", order.ref or order.proof or "no number", Till.soldOut(order) and "the package was sold as often as it can be, " .. (order.note or "") or order.note or ""))
             end
-            return say(#rows == 0 and "no order waits" or ("/%s number ok, /%s number ok 99.50 when another amount arrived, /%s number no"):format(Config.OrdersCommand, Config.OrdersCommand, Config.OrdersCommand))
+            return say(#rows == 0 and "no order waits" or ("/%s order ok, /%s order ok 99.50 number-of-the-transfer, /%s order no"):format(Config.OrdersCommand, Config.OrdersCommand, Config.OrdersCommand))
         end
         if args[2] ~= "ok" and args[2] ~= "no" or args[3] and not money(args[3]) then
-            return say(("/%s number ok, /%s number ok 99.50, /%s number no"):format(Config.OrdersCommand, Config.OrdersCommand, Config.OrdersCommand))
+            return say(("/%s order ok, /%s order ok 99.50 number-of-the-transfer, /%s order no"):format(Config.OrdersCommand, Config.OrdersCommand, Config.OrdersCommand))
         end
         local by = playerId == 0 and "the console" or GetPlayerName(playerId)
-        local why = Till.decide(id, args[2] == "ok", by, money(args[3]))
+        local why = Till.decide(id, args[2] == "ok", by, money(args[3]), transfer(args[4]))
         say(why or ("order %d is %s"):format(id, args[2] == "ok" and "paid" or "refused"))
     end, true)
 end
@@ -309,11 +327,15 @@ exports("grantPackage", function(who, packageName, ref)
     return id or false, why
 end)
 
---@ Says that the money of an order arrived, for a program of yours that reads the messages of your bank. amount is in your money
+--@ Says that the money of an order arrived, for a program of yours that reads the messages of your bank. amount is in your money, left out it
+--@ is the price of the order. ref is the number of the transfer as a slip shows it. Without it the slip of the same money goes to the staff
 ---@return boolean done, string|nil why
 exports("completeOrder", function(id, amount, ref)
+    if amount ~= nil and not money(amount) then
+        return false, "bad amount"
+    end
     local by = GetInvokingResource() or "raven_gameshop"
-    local why = Till.decide(math.tointeger(tonumber(id)), true, by, amount and GameshopTopup.money(amount) or nil, ref and ("web:" .. tostring(ref)):sub(1, 100) or nil)
+    local why = Till.decide(math.tointeger(tonumber(id)), true, by, money(amount), transfer(ref))
     return why == nil, why
 end)
 

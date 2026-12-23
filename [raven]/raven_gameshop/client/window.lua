@@ -360,7 +360,7 @@ local function plainStore(book)
         for i, channel in ipairs(topup.channels) do
             out.channels[i] = {
                 index = i, name = channel.name, kind = channel.kind, label = channel.label, description = channel.description, icon = channel.icon, image = channel.image, holder = channel.holder,
-                bank = channel.bank, account = channel.account, url = channel.url, bonus = channel.bonus, slip = channel.slip,
+                bank = channel.bank, account = channel.account, url = channel.url, bonus = channel.bonus, slip = channel.slip, least = channel.least, most = channel.most,
             }
         end
     end
@@ -451,6 +451,10 @@ end
 function Window.leave()
     if not front then
         return false
+    end
+    --@ A box came while the page was closing
+    if open then
+        return Window.close(true)
     end
     front = nil
     send("leave")

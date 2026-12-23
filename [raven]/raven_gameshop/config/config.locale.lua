@@ -52,6 +52,7 @@ Config.Locale = {
     own_amount = "Choose an amount between the least and the most",
     order_there = "Finish or cancel your other order first",
     order_gone = "This order is over, start a new one",
+    order_tries = "Too many orders, again in %s minutes",
     order_reviews = "The staff still looks at your other orders",
     order_refused = "The staff refused your order %s",
     topped_up = "Paid, you got %s points",

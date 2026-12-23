@@ -78,6 +78,22 @@ function Purse.add(who, name, count)
     return points
 end
 
+--@ For points the database adds by itself, together with something else
+---@return function|nil done Adds them here as well, call it once they are written. nil when they can not be added
+function Purse.hold(who, name, count)
+    local entry, key = entryOf(who, name), "purse:" .. name
+    if not entry or Counters.get(entry, key) + count > MOST then
+        return nil
+    end
+    return function()
+        --@ Another entry was read after they were written, so they are in it
+        if entryOf(who, name) == entry then
+            Counters.set(entry, key, math.min(MOST, Counters.get(entry, key) + count), os.time())
+            save()
+        end
+    end
+end
+
 Config.CustomActions = Config.CustomActions or {}
 
 --@ Runs again when a set of another script brings a box a player can own

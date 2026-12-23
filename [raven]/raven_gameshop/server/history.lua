@@ -83,15 +83,16 @@ function History.start()
         if not ok then
             return Console.error("history", "the table could not be made: %s", tostring(err))
         end
-        local days = tonumber(Config.History.days) or 30
-        if days > 0 then
-            pcall(Config.DatabaseCleanHistory, os.time() - math.floor(days * 86400))
-        end
         ready = true
     end)
     CreateThread(function()
+        local days, cleaned = tonumber(Config.History.days) or 30, 0
         while true do
             Wait(math.max(1000, tonumber(Config.SaveInterval) or 15000))
+            if ready and days > 0 and os.time() - cleaned >= 86400 then
+                cleaned = os.time()
+                pcall(Config.DatabaseCleanHistory, cleaned - math.floor(days * 86400))
+            end
             History.flush()
         end
     end)

@@ -118,7 +118,8 @@ function Config.DatabaseCreateOrders()
             PRIMARY KEY (`id`),
             UNIQUE KEY `ref` (`ref`),
             KEY `owner` (`identifier`, `id`),
-            KEY `state` (`status`, `given`)
+            KEY `state` (`status`, `given`),
+            KEY `proof` (`proof`(64))
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin
     ]]):format(ORDERS))
 end
@@ -173,17 +174,31 @@ function Config.DatabaseOrderOf(ref)
     return MySQL.single.await(("SELECT `id`, `identifier`, `status` FROM `%s` WHERE `ref` = ?"):format(ORDERS), { ref })
 end
 
---@ Marks an order as given and writes the points of the player in one step, so a crash gives both or none
----@param count integer|nil All the player has now, nil when the order gives no points
+--@ Another order with the same proof
+---@return integer|nil id
+function Config.DatabaseProofOf(proof, id)
+    return MySQL.scalar.await(("SELECT `id` FROM `%s` WHERE `proof` = ? AND `id` <> ? ORDER BY `id` DESC LIMIT 1"):format(ORDERS), { proof, id })
+end
+
+--@ An order over the same money the staff or a script accepted without the number of the transfer
+---@param since integer When the money was sent
+---@return integer|nil id
+function Config.DatabaseUnnumbered(received, since)
+    return MySQL.scalar.await(("SELECT `id` FROM `%s` WHERE `ref` LIKE 'staff:%%' AND `status` = 3 AND `received` = ? AND `paid` >= ? LIMIT 1"):format(ORDERS), { received, since })
+end
+
+--@ Marks an order as given and adds the points of the player in one step, so a crash gives both or none. An order that was given adds nothing
+---@param count integer How many points the order brings, may be 0
 ---@return boolean given
 function Config.DatabaseGiveOrder(id, identifier, name, count, now)
-    local queries = { { query = ("UPDATE `%s` SET `given` = 1 WHERE `id` = ? AND `status` = 3 AND `given` = 0"):format(ORDERS), values = { id } } }
-    if count then
-        queries[2] = {
-            query = ("INSERT INTO `%s` (`identifier`, `name`, `points`, `since`) VALUES (?, ?, ?, ?) ON DUPLICATE KEY UPDATE `points` = VALUES(`points`), `since` = VALUES(`since`)"):format(TABLE),
-            values = { identifier, name, count, now },
+    local queries = {}
+    if count > 0 then
+        queries[1] = {
+            query = ("INSERT INTO `%s` (`identifier`, `name`, `points`, `since`) SELECT ?, ?, ?, ? FROM `%s` AS `o` WHERE `o`.`id` = ? AND `o`.`status` = 3 AND `o`.`given` = 0 ON DUPLICATE KEY UPDATE `points` = `%s`.`points` + VALUES(`points`), `since` = VALUES(`since`)"):format(TABLE, ORDERS, TABLE),
+            values = { identifier, name, count, now, id },
         }
     end
+    queries[#queries + 1] = { query = ("UPDATE `%s` SET `given` = 1 WHERE `id` = ? AND `status` = 3 AND `given` = 0"):format(ORDERS), values = { id } }
     return MySQL.transaction.await(queries) == true
 end
 

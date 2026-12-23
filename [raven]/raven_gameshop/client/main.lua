@@ -283,12 +283,13 @@ RegisterNetEvent("raven_gameshop:show", function(setIndex, machineIndex, pointIn
     local options = book.window(set, machine)
     local point = RavenPoints.active()
     --@ The player may have walked on before the server answered
-    if next(blocked) or machine and (not point or point.key ~= machine.name or point.index ~= pointIndex) then
+    if next(blocked) or numbers.store and not Window.fronted() or machine and (not point or point.key ~= machine.name or point.index ~= pointIndex) then
         return TriggerServerEvent("raven_gameshop:leave")
     end
     local before = here
     here = { set = set, machine = machine, point = pointIndex, numbers = numbers, options = options }
-    if silent(options, set) then
+    --@ A click in the shop only looks at the box
+    if silent(options, set) and not numbers.store then
         --@ There is no button to take what waits, so using it again does that first
         if numbers.waiting then
             TriggerServerEvent("raven_gameshop:take")
@@ -301,7 +302,7 @@ RegisterNetEvent("raven_gameshop:show", function(setIndex, machineIndex, pointIn
         RavenHooks.run("Opened", set.name, machine and machine.name)
     end
     --@ The same set again is only a new offer, nobody asked to open another one
-    if options.instant and not machine and set.kind ~= "pick" and not numbers.waiting and not (before and before.set == set) then
+    if options.instant and not machine and not numbers.store and set.kind ~= "pick" and not numbers.waiting and not (before and before.set == set) then
         start(1, {})
     end
 end)

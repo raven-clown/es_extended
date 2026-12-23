@@ -35,7 +35,8 @@ CREATE TABLE IF NOT EXISTS `raven_gameshop_orders` (
     PRIMARY KEY (`id`),
     UNIQUE KEY `ref` (`ref`),
     KEY `owner` (`identifier`, `id`),
-    KEY `state` (`status`, `given`)
+    KEY `state` (`status`, `given`),
+    KEY `proof` (`proof`(64))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
 
 CREATE TABLE IF NOT EXISTS `raven_gameshop_history` (

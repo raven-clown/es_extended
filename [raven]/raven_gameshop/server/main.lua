@@ -317,7 +317,9 @@ local function show(playerId, session)
         refuse(playerId, "try_later")
         return false
     end
-    TriggerClientEvent("raven_gameshop:show", playerId, session.set.index, session.machine and session.machine.index or 0, session.point or 0, numbersOf(session, player, counts, waiting))
+    local numbers = numbersOf(session, player, counts, waiting)
+    numbers.store = session.store
+    TriggerClientEvent("raven_gameshop:show", playerId, session.set.index, session.machine and session.machine.index or 0, session.point or 0, numbers)
     return true
 end
 
@@ -405,6 +407,7 @@ local function handOver(playerId, way, last)
     end
     if player then
         TriggerClientEvent("raven_gameshop:given", playerId, #rest, customsOf(way.session, player))
+        GameshopServer.counted(way.identifier)
     end
     for _, row in ipairs(way.shout) do
         TriggerClientEvent("raven_gameshop:announce", -1, Config.Announce.names ~= false and way.name or nil, way.set.index, row.prize.id, row.count)
@@ -781,7 +784,7 @@ RegisterNetEvent("raven_gameshop:take", function()
     --@ Nothing could be taken out, so all of it still waits
     local left = Prizes.blocking(things and rest or list and Waiting.of(identifier) or {})
     TriggerClientEvent("raven_gameshop:taken", playerId, left)
-    counted(identifier)
+    GameshopServer.points(identifier)
     if things and #rest < #things then
         Config.FrameworkLog("Taken", ("%s took what waited: %s. Still waits: %s"):format(identifier, Prizes.describe(things), Prizes.describe(rest)), playerId, nil, { things = things, rest = rest })
         Config.FrameworkNotify(playerId, "waiting_taken", "success")

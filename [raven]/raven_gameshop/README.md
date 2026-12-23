@@ -81,7 +81,7 @@ Packages, promotions and the ways to pay are in `config/config.topup.lua`, with 
 
 A slip is handed in as a picture from the computer, by pasting it, by dropping it into the window, or as a link. The window reads the QR code in the picture and sends only its text, the picture never leaves the computer.
 
-An order is good for `minutes`. A slip has to be from that time, for the right account and the right name, and its number counts once for the whole server. Another amount than the order brings points for what was really sent, or goes to the staff with `mismatch = "review"`.
+An order is good for `minutes`. A slip has to be from that time, for the right account and the right name, and its number counts once for the whole server. When you accept an order by hand, write the number of the transfer behind the amount. Without it a slip over the same money goes to the staff instead of counting by itself. Another amount than the order brings points for what was really sent, or goes to the staff with `mismatch = "review"`.
 
 ### Slip services
 
@@ -361,7 +361,7 @@ The page is built from `web` with three (MIT), qrcode-generator (MIT) and jsQR (
 | `/shoppoints 12 donate 500` | Gives them 500, `-500` takes them. An identifier works as well |
 | `/gameshop` | Opens the shop |
 | `/shoporders` | The top ups that wait for the staff |
-| `/shoporders 12 ok` | The money of order 12 is there. `ok 50` when it was 50 |
+| `/shoporders 12 ok` | The money of order 12 is there. `ok 50` when it was 50, `ok 50 015123456789ABC` with the number of the transfer |
 | `/shoporders 12 no` | Refuses it |
 | `/shoppackage 12 starter_pack 8841` | Gives a package that was paid somewhere else, 8841 is the number of the payment |
 | `/shopreset crown` | Shows what the server still has of the set |
@@ -392,7 +392,7 @@ Give the right to them with `add_ace group.admin command.shopreset allow` and th
 | `takePoints(who, count, name)` | Takes some, `false` and nothing taken when there are too few |
 | `openStore(playerId)` | Opens the shop for a player |
 | `grantPackage(who, package, ref)` | Gives a package that was paid somewhere else. `ref` is the number of the payment, the same one counts once. Returns the number of the order, or `false` and why |
-| `completeOrder(id, amount, ref)` | The money of an order arrived, for a program of yours that hears from your bank. Returns `true`, or `false` and why |
+| `completeOrder(id, amount, ref)` | The money of an order arrived, for a program of yours that hears from your bank. `ref` is the number of the transfer as a slip shows it. Returns `true`, or `false` and why |
 | `getOrders(who, rows)` | The top ups of a player: `{ { id, package, channel, amount, points, status, created }, ... }` |
 | `reset(set, who, once)` | Like the command. `who` is a player id, an identifier, or `nil` for everybody. Returns how many counters |
 
@@ -422,6 +422,7 @@ Sent to [raven_logs](../raven_logs/README.md) in the category `gameshop`, or to 
 | `Points` | A script or the command gave or took points: who did it, how many there were and how many there are |
 | `Order`, `Order cancelled` | A top up was started, or given up |
 | `Top up` | Money arrived: the amount, who sent it and from which bank, the number of the transfer, the service that checked it, the promotions and what it brought |
+| `Gift link` | A gift link was used up, with its amount |
 | `Slip refused` | What was on it, and why it does not count |
 | `Review`, `Order refused` | An order for the staff, and one they said no to |
 | `Reset` | Stock, guarantee or limits were started over |
