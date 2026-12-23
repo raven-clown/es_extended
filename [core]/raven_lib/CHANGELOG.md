@@ -2,6 +2,18 @@
 
 All notable changes to raven_lib. Versions follow [semantic versioning](https://semver.org).
 
+## [1.8.0] - 2026-12-23
+
+### Added
+- Storage: `store:moveMost` moves as much as fits on both sides and says why the rest stayed
+- Storage: `store:pass` moves something from one storage straight into another
+- Storage: `rules.exact = true` tells a full weight from full slots (`storage_slots`) and a full bag from the limit of the item (`player_limit`). Without it the reasons are the ones from before
+- Storage: `rules.later = true` leaves sending the bag to `RavenStorage.settle(player)`, once after many moves
+- Storage: `store:isEmpty(id)` and `store:drop(id)`
+
+### Fixed
+- Storage: items with a weight like 0.1 fill a storage to its last bit instead of one short
+
 ## [1.6.0] - 2026-12-23
 
 ### Added

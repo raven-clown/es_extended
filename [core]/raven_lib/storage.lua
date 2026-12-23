@@ -486,6 +486,44 @@ function Store:fits(id, name, amount, rules)
     return data ~= nil and Rules.fits(data, rules, name, amount, weightOf)
 end
 
+--@ Resources that have a text for every reason set rules.exact, the others get the two they know
+local function because(rules, why)
+    if why == "storage_slots" and not rules.exact then
+        return "storage_full"
+    end
+    if why == "player_limit" and not rules.exact then
+        return "player_full"
+    end
+    return why
+end
+
+local function carryRefusal(player, name, amount)
+    local item = Adapter.core.item(name)
+    local limit = item and tonumber(item.limit)
+    if limit and limit >= 0 and (Adapter.player.count(player, name) or 0) + amount > limit then
+        return "player_limit"
+    end
+    return "player_full"
+end
+
+--@ The most of an item the player can still carry, up to want
+local function carryMost(player, name, want)
+    local P = Adapter.player
+    if want < 1 or P.canCarry(player, name, want) then
+        return want
+    end
+    local low, high = 0, want
+    while high - low > 1 do
+        local middle = (low + high) // 2
+        if P.canCarry(player, name, middle) then
+            low = middle
+        else
+            high = middle
+        end
+    end
+    return low
+end
+
 local function moveItem(player, data, act, name, amount, rules)
     local P = Adapter.player
     if not Adapter.core.item(name) then
@@ -497,7 +535,7 @@ local function moveItem(player, data, act, name, amount, rules)
             return false
         end
         if not Rules.fits(data, rules, name, amount, weightOf) then
-            return false, "storage_full"
+            return false, because(rules, select(2, Rules.room(data, rules, name, amount, weightOf)) or "storage_full")
         end
         P.removeItem(player, name, amount)
         data.items[name] = (data.items[name] or 0) + amount
@@ -507,7 +545,7 @@ local function moveItem(player, data, act, name, amount, rules)
             return false
         end
         if not P.canCarry(player, name, amount) then
-            return false, "player_full"
+            return false, because(rules, carryRefusal(player, name, amount))
         end
         data.items[name] = have > amount and have - amount or nil
         if not P.addItem(player, name, amount) then
@@ -515,7 +553,9 @@ local function moveItem(player, data, act, name, amount, rules)
             return false, "player_full"
         end
     end
-    P.flush(player)
+    if not rules.later then
+        P.flush(player)
+    end
     return true, nil, amount
 end
 
@@ -552,11 +592,9 @@ local function moveWeapon(player, data, act, name, pick, rules)
             return false
         end
         local list = data.weapons[name] or {}
-        if rules.slots and rules.slots > 0 and #list == 0 and Rules.slotsUsed(data) >= rules.slots then
-            return false, "storage_full"
-        end
-        if rules.mode ~= "weight" and rules.capacity and rules.capacity > 0 and Rules.used(data, rules.mode, weightOf) + 1 > rules.capacity then
-            return false, "storage_full"
+        local why = Rules.weaponRefusal(data, rules, name, weightOf)
+        if why then
+            return false, because(rules, why)
         end
         local stored = Rules.storedWeapon(weapon)
         list[#list + 1] = stored
@@ -583,6 +621,19 @@ local function moveWeapon(player, data, act, name, pick, rules)
     return true, nil, w.ammo or 0
 end
 
+local function moveRefusal(act, kind, name, rules)
+    if not RavenStorage.allowed(rules, kind, name) then
+        return "not_allowed"
+    end
+    if (act == "put" and rules.canPut == false) or (act == "take" and rules.canTake == false) then
+        return "not_allowed"
+    end
+    if act == "put" and kind ~= "accounts" and not rules.admin and not RavenStorage.storable(kind, name, rules.personal) then
+        return "bound"
+    end
+    return nil
+end
+
 local function move(self, player, id, act, kind, name, amount, rules, reason)
     local locked, notice = RavenStorage.locked(Adapter.player.id(player))
     if locked then
@@ -593,14 +644,9 @@ local function move(self, player, id, act, kind, name, amount, rules, reason)
     if not name then
         return false
     end
-    if not RavenStorage.allowed(rules, kind, name) then
-        return false, "not_allowed"
-    end
-    if (act == "put" and rules.canPut == false) or (act == "take" and rules.canTake == false) then
-        return false, "not_allowed"
-    end
-    if act == "put" and kind ~= "accounts" and not rules.admin and not RavenStorage.storable(kind, name, rules.personal) then
-        return false, "bound"
+    local refusal = moveRefusal(act, kind, name, rules)
+    if refusal then
+        return false, refusal
     end
 
     local data = self:load(id)
@@ -635,6 +681,110 @@ function Store:move(player, id, ...)
         error(done, 0)
     end
     return done, why, amount
+end
+
+--@ Moves as much of it as fits. why is also given when only a part of it moved
+---@return boolean ok, string|nil why, integer|nil moved
+function Store:moveMost(player, id, act, kind, name, amount, rules, reason)
+    if kind ~= "items" or not Rules.parseMove(act, kind, name, amount) or moveRefusal(act, kind, name, rules) then
+        return self:move(player, id, act, kind, name, amount, rules, reason)
+    end
+    local data = self:load(id)
+    if not data then
+        return false
+    end
+    amount = Rules.toAmount(amount)
+    local held = act == "put" and Adapter.player.count(player, name) or act == "take" and data.items[name] or 0
+    local want = math.min(amount, held)
+    if want < 1 then
+        return false
+    end
+    local most, why
+    if act == "put" then
+        most, why = Rules.room(data, rules, name, want, weightOf)
+    else
+        most = carryMost(player, name, want)
+        why = most < want and carryRefusal(player, name, want) or nil
+    end
+    if most < 1 then
+        return false, because(rules, why)
+    end
+    local ok, refusal, moved = self:move(player, id, act, kind, name, most, rules, reason)
+    return ok, refusal or because(rules, why), moved
+end
+
+--@ Sends the bag after moves with rules.later = true
+function RavenStorage.settle(player)
+    Adapter.player.flush(player)
+end
+
+--@ From one storage straight into another. part = true moves what fits
+---@return boolean ok, string|nil why, integer|nil moved
+function Store:pass(player, from, to, kind, name, amount, rulesFrom, rulesTo, part)
+    local locked, notice = RavenStorage.locked(Adapter.player.id(player))
+    if locked then
+        return false, notice
+    end
+    local pick
+    name, amount, pick = Rules.parseMove("take", kind, name, amount)
+    if not name or from == to then
+        return false
+    end
+    local refusal = moveRefusal("take", kind, name, rulesFrom) or moveRefusal("put", kind, name, rulesTo)
+    if refusal then
+        return false, refusal
+    end
+    local source, target = self:load(from), self:load(to)
+    if not source or not target then
+        return false
+    end
+
+    local why
+    if kind == "weapon" then
+        local list = source.weapons[name]
+        local at = list and #list > 0 and Rules.pickWeapon(list, pick)
+        if not at then
+            return false
+        end
+        why = Rules.weaponRefusal(target, rulesTo, name, weightOf)
+        if why then
+            return false, because(rulesTo, why)
+        end
+        local weapon = table.remove(list, at)
+        if #list == 0 then
+            source.weapons[name] = nil
+        end
+        local into = target.weapons[name] or {}
+        into[#into + 1] = weapon
+        target.weapons[name] = into
+    else
+        local have = source[kind][name] or 0
+        if part then
+            amount = math.min(amount, have)
+        end
+        if have < amount or amount < 1 or kind == "items" and not Adapter.core.item(name) then
+            return false
+        end
+        if kind == "items" then
+            local most
+            most, why = Rules.room(target, rulesTo, name, amount, weightOf)
+            if most < amount and (not part or most < 1) then
+                return false, because(rulesTo, why)
+            end
+            amount = most
+        end
+        source[kind][name] = have > amount and have - amount or nil
+        target[kind][name] = (target[kind][name] or 0) + amount
+    end
+
+    local now = GetGameTimer()
+    for id, data in pairs({ [from] = source, [to] = target }) do
+        data.touched = now
+        self:markDirty(id)
+        self:changed(id, kind, name)
+        self:ledger(id, kind, name, id == from and -amount or amount, Rules.held(data, kind, name))
+    end
+    return true, because(rulesTo, why), amount
 end
 
 function Store:capacityText(id, rules)
@@ -738,6 +888,30 @@ function Store:purge(kind, name, dry, touched)
         self:flush()
     end
     return { stores = stores, total = total }
+end
+
+--@ nil when it could not be read
+function Store:isEmpty(id)
+    local data = self:load(id)
+    if not data then
+        return nil
+    end
+    return Rules.isEmpty(data)
+end
+
+--@ Deletes an empty storage. Nobody can be looking at it, and nothing is lost when the row stays behind
+---@return boolean gone
+function Store:drop(id)
+    local data = self:load(id)
+    if not data or not Rules.isEmpty(data) then
+        return false
+    end
+    self.cache[id], self.dirty[id], self.changes[id], self.viewers[id] = nil, nil, nil, nil
+    local ok, err = pcall(self.adapter.db.delete, self.tbl, self.key, { id })
+    if not ok then
+        failed("the empty %s could not be removed: %s", id, tostring(err))
+    end
+    return true
 end
 
 function Store:rename(oldId, newId)
