@@ -1,9 +1,9 @@
-CraftEffects = {}
+RavenEffects = {}
 
---@ What config.effects.lua says about a moment: particles, sounds, light, what the prop and the ped of the table do, and a
---@ gesture of the player
+--@ What config.effects.lua of a resource says about a moment: particles, sounds, light, what the prop and the ped of a place do,
+--@ and a gesture of the player. Needs points.lua for the animation of a ped, and the hooks PlaySound and StopSound
 
-local Effects = CraftEffects
+local Effects = RavenEffects
 local LOAD_MS <const> = 3000
 local EVERY_LEAST <const> = 100
 local BURST_MS <const> = 500
@@ -14,7 +14,7 @@ local CAMERA <const> = "SMALL_EXPLOSION_SHAKE"
 local loops = {}
 --@ Props that move: { [entity] = { x, y, z, heading, run } }, where they stood before
 local moving = {}
---@ The newest animation of every prop and ped of a table: { [entity] = run }. An older one ends without a word
+--@ The newest animation of every prop and ped of a place: { [entity] = run }. An older one ends without a word
 local acting = {}
 
 local function truthy(value)
@@ -42,9 +42,11 @@ local function rgb(color)
     return color.r or color[1] or 255, color.g or color[2] or 255, color.b or color[3] or 255
 end
 
---@ at = "table" is the prop of the table, its ped, or the point itself. Everything else is the player
+--@ at = "table" or "target" is the prop of the place, its ped, or the point itself. Everything else is the player
+local PLACE <const> = { table = true, target = true }
+
 local function anchor(spot, look)
-    if look.at ~= "table" or not spot.point then
+    if not PLACE[look.at] or not spot.point then
         return spot.ped
     end
     local point = spot.point
@@ -80,7 +82,7 @@ local function particle(run, spot, look, hold)
         r, g, b = rgb(look.color)
         r, g, b = r / 255, g / 255, b / 255
     end
-    local own = look.at ~= "table"
+    local own = not PLACE[look.at] or not spot.point
     local bone, at = own and GetPedBoneIndex(spot.ped, look.bone or 0), own and (look.offset or vector3(0.0, 0.0, 0.0)) or placeOf(spot, look)
     local goes = look.loop and hold
     UseParticleFxAssetNextCall(look.dict)
@@ -205,7 +207,7 @@ local function animate(run, entity, look, lasts)
     RemoveAnimDict(look.dict)
 end
 
---@ The ped of the table does something and goes back to what it did before
+--@ The ped of the place does something and goes back to what it did before
 local function act(run, spot, look, lasts)
     local ped = spot.point.ped_entity
     local mine, from = {}, GetGameTimer()
@@ -318,7 +320,7 @@ local function play(run, effect, spot, hold)
 end
 
 ---@param effect table|false|nil An entry of config.effects.lua, or a list of them
----@param spot table { ped, point, own }. own = true is the player who crafts, everybody else sees what is not nearby = false
+---@param spot table { ped, point, own }. own = true is the player who does it, everybody else sees what is not nearby = false
 ---@param hold boolean|nil true goes on until run.stop()
 ---@return table run
 function Effects.play(effect, spot, hold)

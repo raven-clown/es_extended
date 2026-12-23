@@ -33,7 +33,7 @@ Crafting tables, exchanges and deliveries for raven_core. Several ways to make t
 ## Requirements
 
 - raven_core 3.7.0 or newer
-- [raven_lib](../../[core]/raven_lib/README.md) 1.5.0 or newer
+- [raven_lib](../../[core]/raven_lib/README.md) 1.6.0 or newer
 - oxmysql
 - Optional: [raven_notify](../raven_notify/README.md) for the progress bar, prompts and sounds, raven_vault 2.10.0 or newer, raven_minigames 1.0.1 or newer, [raven_logs](../raven_logs/README.md) 1.7.0 or newer
 

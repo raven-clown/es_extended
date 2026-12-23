@@ -2,6 +2,19 @@
 
 All notable changes to raven_lib. Versions follow [semantic versioning](https://semver.org).
 
+## [1.6.0] - 2026-12-23
+
+### Added
+- `shared/domain/things.lua`: items, weapons and money of a config, opening hours, jobs, and whether something fits in the bag
+- `adapters/effects.lua`: particles, sounds, light, moving props and gestures of a config
+- `adapters/spots.lua`: points that move, close, or are away for a while
+- `adapters/nearby.lua`: tells the players close by, and nobody else, what a player does
+- Points: `hold` on a point and `RavenPoints.holdInput` for keys that have to be held
+- Points: `RavenPoints.retext(p, text)` changes the text of a point, `RavenPoints.remove(p)` takes one point away
+
+### Changed
+- The text of a point tells raven_notify where the point is, so it can float over it
+
 ## [1.5.0] - 2026-12-23
 
 ### Added

@@ -1,3 +1,4 @@
+load_module("raven_lib/shared/domain/things.lua")
 load_module("raven_crafting/shared/domain/book.lua")
 load_module("raven_crafting/shared/domain/craft.lua")
 local R = CraftRules

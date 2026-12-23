@@ -1,19 +1,20 @@
-CraftSpots = {}
+RavenSpots = {}
 
---@ Which points of a table are there right now. A table with roam moves between its points, one with hide.closed is gone while it
---@ is closed. Every other table always has all of them. Players read it from one state, so it costs nothing per player
+--@ Which points of a place are there right now. An entry with roam moves between its points, one with hide.closed is gone while it
+--@ is closed, and with gone = true a point can be away for a while. Every other entry always has all of them. Players read it from
+--@ one state with the name of the resource, so it costs nothing per player.
+--@ entry = { index, name, points, roam = { show, seconds }, open, hide = { closed }, gone }. Needs shared/domain/things.lua
 
-local Spots = CraftSpots
-local Rules = CraftRules
-local STATE <const> = "raven_crafting"
+local Spots = RavenSpots
+local STATE <const> = GetCurrentResourceName()
 local EVERY <const> = 5000
 
---@ [table index] = { list = { point, ... }, ends = unix time }
+--@ [index of the entry] = { list = { point, ... }, ends = unix time, away = { [point] = unix time } }
 local now = {}
 local tables = {}
 
 local function hides(entry)
-    return entry.open ~= nil and entry.hide.closed == true
+    return entry.open ~= nil and entry.hide ~= nil and entry.hide.closed == true
 end
 
 --@ Points that were there last come again only when there are too few others
@@ -35,21 +36,31 @@ local function pick(entry, last)
     return out
 end
 
+local function shown(spot)
+    local out = {}
+    for i = 1, spot.shut and 0 or #spot.list do
+        if not spot.away[spot.list[i]] then
+            out[#out + 1] = spot.list[i]
+        end
+    end
+    return out
+end
+
 local function publish()
     local state = {}
     for index, spot in pairs(now) do
-        state[tostring(index)] = spot.shut and {} or spot.list
+        state[tostring(index)] = shown(spot)
     end
     GlobalState:set(STATE, state, true)
 end
 
----@param force boolean|nil Moves the table although its time is not over
+---@param force boolean|nil Moves the entry although its time is not over
 local function turn(entry, force)
     local time, spot = os.time(), now[entry.index]
     local first = spot == nil
-    spot = spot or { list = {} }
+    spot = spot or { list = {}, away = {} }
     now[entry.index] = spot
-    local shut = hides(entry) and not Rules.open(entry.open, time)
+    local shut = hides(entry) and not RavenThings.open(entry.open, time)
     local changed = first or spot.shut ~= shut
     spot.shut = shut
     if entry.roam and (first or force or time >= spot.ends) then
@@ -61,6 +72,11 @@ local function turn(entry, force)
     elseif first then
         for i = 1, #entry.points do
             spot.list[i] = i
+        end
+    end
+    for index, ends in pairs(spot.away) do
+        if time >= ends then
+            spot.away[index], changed = nil, true
         end
     end
     return changed
@@ -84,13 +100,13 @@ local function look()
     end
 end
 
----@return boolean there Whether this point of the table can be used
+---@return boolean there Whether this point can be used
 function Spots.at(entry, point)
     local spot = now[entry.index]
     if not spot then
         return true
     end
-    if spot.shut then
+    if spot.shut or spot.away[point.index] then
         return false
     end
     for i = 1, #spot.list do
@@ -112,7 +128,25 @@ function Spots.list(entry)
     return out
 end
 
----@return boolean moved false for a table without roam
+--@ Takes a point away for some seconds. Only for entries with gone = true
+function Spots.away(entry, point, seconds)
+    local spot = now[entry.index]
+    if spot and entry.gone and seconds > 0 then
+        spot.away[point.index] = os.time() + seconds
+        publish()
+    end
+end
+
+--@ Brings the points of an entry back before their time
+function Spots.back(entry)
+    local spot = now[entry.index]
+    if spot and next(spot.away) then
+        spot.away = {}
+        publish()
+    end
+end
+
+---@return boolean moved false for an entry without roam
 function Spots.move(entry)
     if not entry.roam then
         return false
@@ -126,7 +160,7 @@ end
 
 function Spots.start(all)
     for i = 1, #all do
-        if all[i].roam or hides(all[i]) then
+        if all[i].roam or all[i].gone or hides(all[i]) then
             tables[#tables + 1] = all[i]
         end
     end

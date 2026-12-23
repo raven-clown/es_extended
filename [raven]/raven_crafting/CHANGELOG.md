@@ -2,6 +2,12 @@
 
 All notable changes to raven_crafting. Versions follow [semantic versioning](https://semver.org).
 
+## [1.0.1] - 2026-12-23
+
+### Changed
+- Effects, players close by, moving tables and the rules for items, hours and jobs come from raven_lib, shared with raven_stealjobs. Needs raven_lib 1.6.0
+- The text of a table tells raven_notify where the table is, so it can float over it: `Config.Prompt.place = "world"` in raven_notify 1.2.0
+
 ## [1.0.0] - 2026-12-23
 
 ### Added

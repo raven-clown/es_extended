@@ -2,43 +2,15 @@ CraftRules = {}
 
 --@ What one craft takes, what comes out of it and whether that fits. No natives and no framework, so all of it is tested
 
+local Things = RavenThings
 local Rules = CraftRules
+
+local at = Things.at
+Rules.jobOk, Rules.seen, Rules.fits, Rules.open = Things.jobOk, Things.seen, Things.fits, Things.open
 
 --@ The order is the number that travels to the client. Add new ones at the end
 Rules.OUTCOMES = { "success", "guaranteed", "failed", "protected" }
 Rules.WON = { success = true, guaranteed = true }
-
---@ Whether players close by see any of an effect
----@param effect table|false|nil One of config.effects.lua or a list of them
-function Rules.seen(effect)
-    for _, one in ipairs(type(effect) == "table" and (effect[1] and effect or { effect }) or {}) do
-        if one.nearby ~= false then
-            return true
-        end
-    end
-    return false
-end
-
---@ jobs = { police = 2 } is grade 2 and up, { police = { 2, 4 } } only these grades, { police = true } everyone in the job
----@param jobs table|nil nil lets everyone in
-function Rules.jobOk(jobs, job, grade)
-    if not jobs then
-        return true
-    end
-    local need = job and jobs[job]
-    if type(need) == "number" then
-        return (grade or 0) >= need
-    end
-    if type(need) == "table" then
-        for i = 1, #need do
-            if need[i] == grade then
-                return true
-            end
-        end
-        return false
-    end
-    return need == true
-end
 
 --@ How many times a booster can be used in one craft: until its own limit or until the chance is 100
 function Rules.boostMost(method, index)
@@ -249,52 +221,6 @@ function Rules.split(takes, held)
     return own, vault
 end
 
---@ Whether the player can carry what comes out once what goes in is gone
----@param room table { weight, max, item = function(name) returns { weight, limit } or nil }
----@return string|nil code, string|nil name
-function Rules.fits(own, gives, held, room)
-    local weight, change = room.weight, {}
-    local function id(entry)
-        return entry.kind .. ":" .. entry.name
-    end
-    for i = 1, #own do
-        local entry = own[i]
-        change[id(entry)] = (change[id(entry)] or 0) - entry.count
-        if entry.kind == "item" then
-            local item = room.item(entry.name)
-            weight = weight - (item and item.weight or 0) * entry.count
-        end
-    end
-    local heavy
-    for i = 1, #gives do
-        local entry = gives[i]
-        change[id(entry)] = (change[id(entry)] or 0) + entry.count
-        if entry.kind == "weapon" and held("weapon", entry.name) + change[id(entry)] > 1 then
-            return "have_weapon", entry.name
-        elseif entry.kind == "item" then
-            local item = room.item(entry.name)
-            if not item then
-                return "unavailable", entry.name
-            end
-            weight = weight + item.weight * entry.count
-            heavy = heavy or item.weight > 0 and entry.name or nil
-            if item.limit and item.limit >= 0 and held("item", entry.name) + change[id(entry)] > item.limit then
-                return "full", entry.name
-            end
-        end
-    end
-    --@ A player who carries too much already may still turn it into something lighter
-    if heavy and weight > room.max and weight > room.weight then
-        return "full", heavy
-    end
-    return nil
-end
-
---@ Counts together in the time of the server, so a day is a day of the config and not of the player
-local function at(date, days, minutes)
-    return os.time({ year = date.year, month = date.month, day = date.day + days, hour = minutes // 60, min = minutes % 60, sec = 0 })
-end
-
 --@ When the hour, day, week or month that runs now began and when it is over
 ---@return integer from, integer to Unix times
 function Rules.period(limit, now)
@@ -316,50 +242,6 @@ function Rules.period(limit, now)
         back = back + length
     end
     return at(date, -back, limit.at), at(date, length - back, limit.at)
-end
-
-local FAR <const> = 9
-
---@ Whether one of the slots is open now
----@param slots table|nil nil is always open
----@return boolean open, integer|nil seconds Until that changes, nil when it does not within the next days or never does
-function Rules.open(slots, now)
-    if not slots then
-        return true
-    end
-    local times = {}
-    for i = 1, #slots do
-        local slot = slots[i]
-        local after, before = slot.after and os.time(slot.after) or nil, slot.before and os.time(slot.before) or nil
-        local date = os.date("*t", after and after > now and after or now)
-        for day = -1, FAR do
-            local from = at(date, day, slot.from)
-            if not slot.days or slot.days[os.date("*t", at(date, day, 720)).wday] then
-                local to = at(date, slot.to <= slot.from and day + 1 or day, slot.to)
-                from, to = math.max(from, after or from), math.min(to, before or to)
-                if to > from and to > now then
-                    times[#times + 1] = { from = from, to = to, last = day == FAR and to ~= before }
-                end
-            end
-        end
-    end
-    table.sort(times, function(a, b)
-        return a.from < b.from
-    end)
-    local first = times[1]
-    if not first then
-        return false
-    end
-    if first.from > now then
-        return false, first.from - now
-    end
-    local ends, last = first.to, first.last
-    for i = 2, #times do
-        if times[i].from <= ends and times[i].to >= ends then
-            ends, last = times[i].to, times[i].last
-        end
-    end
-    return true, not last and ends - now or nil
 end
 
 --@ A limit counts from the first craft until its time is over, or from the start of its day, week or month

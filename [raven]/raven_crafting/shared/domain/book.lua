@@ -3,6 +3,11 @@ CraftBook = {}
 --@ Reads the tables of config/tables. The server and the client read the same files and get the same numbers for
 --@ tables, recipes, methods, vaults and counters, so only numbers travel between them
 
+local Things = RavenThings
+local isList, before, listOf, whole, percent = Things.isList, Things.before, Things.listOf, Things.whole, Things.percent
+local secondsOf, clockOf, readOpen, readGame = Things.secondsOf, Things.clockOf, Things.readOpen, Things.readGame
+local named, checkEffect, readRoam = Things.named, Things.checkEffect, Things.readRoam
+
 local METHOD <const> = {
     "gives", "chance", "hideChance", "duration", "cost", "uses", "needs", "boost", "protect", "onFail", "guarantee", "limit",
     "most", "game", "act", "vaults", "hint", "require", "jobs", "verb", "open", "send",
@@ -14,48 +19,16 @@ local LAYOUTS <const> = { auto = true, side = true, stage = true, grid = true }
 local POSITIONS <const> = {
     right = true, left = true, center = true, ["top-right"] = true, ["bottom-right"] = true, ["top-left"] = true, ["bottom-left"] = true,
 }
-local DAYS <const> = { sun = 1, mon = 2, tue = 3, wed = 4, thu = 5, fri = 6, sat = 7 }
 local PERIODS <const> = { hour = true, day = true, week = true, month = true }
 local OWNERS <const> = { player = true, job = true, server = true }
 local MOMENTS_SENT <const> = { success = true, failed = true, always = true }
 local MOMENTS <const> = { "start", "work", "success", "guaranteed", "failed", "protected", "stop" }
---@ What a prop without an animation of its own can do, see client/effects.lua
-local MOVES <const> = { shake = true, press = true, lift = true, spin = true, sway = true }
 --@ What shows when a recipe has nothing for this moment
 local FALLBACK <const> = { guaranteed = "success", protected = "failed" }
-local COUNT_MOST <const> = 1000000000
 local DURATION_LEAST <const> = 300
 local IDLE_LEAST <const> = 5
 --@ Seconds a table for a few people at once waits for something to happen when the config does not say
 local IDLE_USUAL <const> = 60
-
-local function isList(value)
-    return type(value) == "table" and (value[1] ~= nil or next(value) == nil)
-end
-
---@ Plain byte order. The < operator follows the language of the machine, which can differ between server and player
-local function before(a, b)
-    for i = 1, math.min(#a, #b) do
-        local x, y = a:byte(i), b:byte(i)
-        if x ~= y then
-            return x < y
-        end
-    end
-    return #a < #b
-end
-
---@ One entry or a list of them
-local function listOf(value)
-    if value == nil or value == false then
-        return {}
-    end
-    return isList(value) and value or { value }
-end
-
-local function whole(value, least, most)
-    value = math.tointeger(tonumber(value))
-    return value and value >= least and value <= (most or COUNT_MOST) and value or nil
-end
 
 --@ The first of the values that is written down. false is written down: it turns off what the table or recipe set
 local function first(field, ...)
@@ -71,51 +44,12 @@ end
 --@ Config.Customs, set when a book is made
 local customs = {}
 
---@ { item = "bread", count = 2 }, { weapon = "WEAPON_PISTOL", ammo = 24 }, { account = "money", count = 500 } or
---@ { custom = "exp", count = 50 }
 local function thing(raw, say)
-    if type(raw) ~= "table" then
-        return say("has to look like { item = \"bread\", count = 1 }")
-    end
-    local kind = raw.item and "item" or raw.weapon and "weapon" or raw.account and "account" or raw.custom and "custom"
-    local name = kind and raw[kind]
-    if type(name) ~= "string" or name == "" then
-        return say("names no item, weapon or account")
-    end
-    local out = { kind = kind, name = name, label = raw.label }
-    if kind == "custom" then
-        if type(customs[name]) ~= "table" then
-            return say("there is no %s in Config.Customs of config.general.lua", name)
-        end
-        out.label = out.label or customs[name].label
-    end
-    if kind == "weapon" then
-        out.name, out.count, out.ammo = name:upper(), 1, whole(raw.ammo or 0, 0)
-        if not out.ammo then
-            return say("%s: ammo has to be 0 or more", out.name)
-        end
-        return out
-    end
-    out.count = whole(raw.count == nil and 1 or raw.count, 1)
-    if not out.count then
-        return say("%s: count has to be a whole number from 1", name)
-    end
-    return out
+    return Things.thing(raw, say, customs)
 end
 
 local function things(raw, say, what)
-    local out = {}
-    for i, entry in ipairs(listOf(raw)) do
-        out[#out + 1] = thing(entry, function(text, ...)
-            say(("%s %d "):format(what, i) .. text, ...)
-        end)
-    end
-    return out
-end
-
-local function percent(value)
-    value = tonumber(value)
-    return value and value > 0 and value <= 100 and value or nil
+    return Things.things(raw, say, what, customs)
 end
 
 --@ What becomes of a needed item: nil keeps it, "break" takes it, anything else is what it turns into
@@ -219,17 +153,6 @@ local function readGuarantee(raw, say)
     return { name = raw.name, after = after, reset = raw.reset == true }
 end
 
-local function secondsOf(raw)
-    return math.floor((tonumber(raw.days) or 0) * 86400 + (tonumber(raw.hours) or 0) * 3600 + (tonumber(raw.minutes) or 0) * 60 + (tonumber(raw.seconds) or 0))
-end
-
---@ "18:30" as minutes of the day
-local function clockOf(raw)
-    local hour, minute = tostring(raw):match("^(%d%d?):(%d%d)$")
-    hour, minute = tonumber(hour), tonumber(minute)
-    return hour and minute < 60 and hour * 60 + minute <= 1440 and hour * 60 + minute or nil
-end
-
 local function readLimit(raw, say, own)
     local count = type(raw) == "table" and whole(raw.count == nil and 1 or raw.count, 1)
     local seconds = count and secondsOf(raw)
@@ -251,7 +174,7 @@ local function readLimit(raw, say, own)
         if not out.at or out.at == 1440 then
             return say("limit: at has to look like \"06:00\"")
         end
-        out.on = raw.every == "week" and DAYS[raw.on or "mon"] or raw.every == "month" and whole(raw.on or 1, 1, 28) or nil
+        out.on = raw.every == "week" and Things.DAYS[raw.on or "mon"] or raw.every == "month" and whole(raw.on or 1, 1, 28) or nil
         if not out.on and (raw.every == "week" or raw.every == "month") then
             return say("limit: on has to be a day like \"mon\" for a week, 1 to 28 for a month")
         end
@@ -289,49 +212,6 @@ local function readLimits(raw, say, own)
     return out
 end
 
---@ "2026-12-24" or "2026-12-24 18:00"
-local function dateOf(raw)
-    local year, month, day, clock = tostring(raw):match("^(%d%d%d%d)%-(%d%d)%-(%d%d) ?(.*)$")
-    local at = year and clockOf(clock == "" and "0:00" or clock)
-    month, day = tonumber(month), tonumber(day)
-    if not at or month < 1 or month > 12 or day < 1 or day > 31 then
-        return nil
-    end
-    return { year = tonumber(year), month = month, day = day, hour = at // 60, min = at % 60 }
-end
-
---@ { from = "20:00", to = "23:00", days = { "fri", "sat" }, after = "2026-12-24", before = "2027-01-01" } or a list of them
-local function readOpen(raw, say)
-    if not raw then
-        return nil
-    end
-    local out = {}
-    for i, entry in ipairs(listOf(raw)) do
-        local from, to = type(entry) == "table" and clockOf(entry.from or "0:00"), type(entry) == "table" and clockOf(entry.to or "24:00")
-        local slot = { from = from, to = to }
-        if not from or not to or from == to then
-            return say("open %d has to look like { from = \"20:00\", to = \"23:00\" }", i)
-        end
-        if entry.days then
-            slot.days = {}
-            for _, day in ipairs(listOf(entry.days)) do
-                if not DAYS[day] then
-                    return say("open %d: %s is no day, write sun, mon, tue, wed, thu, fri or sat", i, tostring(day))
-                end
-                slot.days[DAYS[day]] = true
-            end
-        end
-        for _, edge in ipairs({ "after", "before" }) do
-            slot[edge] = entry[edge] and dateOf(entry[edge])
-            if entry[edge] and not slot[edge] then
-                return say("open %d: %s has to look like \"2026-12-24\" or \"2026-12-24 18:00\"", i, edge)
-            end
-        end
-        out[i] = slot
-    end
-    return #out > 0 and out or nil
-end
-
 --@ What another script is told: { export = "my_exp:add", args = { 50 }, on = "success" }, { event = "name" } or
 --@ { clientEvent = "name" }. must = true asks the export: false gives everything back
 local function readSend(raw, say)
@@ -364,91 +244,6 @@ local function readSend(raw, say)
         end
     end
     return out
-end
-
---@ Which of the points are there, and for how long
-local function readRoam(raw, points, say)
-    if not raw then
-        return nil
-    end
-    local seconds = type(raw) == "table" and secondsOf(raw) or 0
-    local show = type(raw) == "table" and whole(raw.show == nil and 1 or raw.show, 1)
-    if not show or seconds < 60 then
-        return say("roam has to look like { show = 1, minutes = 30 }, a minute is the least")
-    end
-    if #points <= show then
-        return say("roam shows %d points, it needs more points than that to move between", show)
-    end
-    return { show = show, seconds = seconds, tell = raw.tell == true }
-end
-
-local function readGame(raw, say)
-    if not raw then
-        return nil
-    end
-    if type(raw) == "string" then
-        raw = { name = raw }
-    end
-    if type(raw) ~= "table" or type(raw.name) ~= "string" then
-        return say("game has to be the name of a game or { name = \"ring\", difficulty = \"hard\" }")
-    end
-    if raw.lost ~= nil and raw.lost ~= "fail" and raw.lost ~= "stop" then
-        say("game: lost has to be \"fail\" or \"stop\"")
-    end
-    local options = {}
-    for key, value in pairs(raw) do
-        if key ~= "name" and key ~= "lost" then
-            options[key] = value
-        end
-    end
-    return { name = raw.name, options = options, lost = raw.lost or "fail" }
-end
-
---@ A name is an entry of the config, a table is written down on the spot. many = true also takes a list of them
-local function named(raw, set, say, what, many)
-    if not raw then
-        return nil
-    end
-    if many and type(raw) == "table" and raw[1] ~= nil then
-        local out = {}
-        for i = 1, #raw do
-            out[#out + 1] = named(raw[i], set, say, what)
-        end
-        return out[1] and out or nil
-    end
-    if type(raw) == "string" then
-        if type(set) ~= "table" or type(set[raw]) ~= "table" then
-            return say("%s: there is no %s in config.effects.lua", what, raw)
-        end
-        return set[raw]
-    end
-    return type(raw) == "table" and raw or say("%s has to be a name or a table", what)
-end
-
---@ The parts of an effect that would do nothing without a word
-local function checkEffect(name, effect, say)
-    if type(effect) ~= "table" then
-        return say("effect %s has to be a table", name)
-    end
-    for _, part in ipairs({ "object", "ped", "anim", "light", "particles" }) do
-        if effect[part] and type(effect[part]) ~= "table" then
-            say("effect %s: %s has to be a table", name, part)
-            effect[part] = nil
-        end
-    end
-    local object, ped = effect.object, effect.ped
-    if object and not MOVES[object.move] and not (object.dict and object.clip) then
-        say("effect %s: object needs move = \"shake\", \"press\", \"lift\", \"spin\" or \"sway\", or dict and clip", name)
-    end
-    if ped and not ped.scenario and not (ped.dict and ped.clip) then
-        say("effect %s: ped needs a scenario, or dict and clip", name)
-    end
-    if effect.anim and not (effect.anim.dict and effect.anim.clip) then
-        say("effect %s: anim needs dict and clip", name)
-    end
-    if effect.every and not tonumber(effect.every) then
-        say("effect %s: every has to be a number of ms", name)
-    end
 end
 
 --@ Whether a method can be done without end for nothing. A tool that stays with the player is no price

@@ -1,4 +1,4 @@
-local Rules, Counters, Answers, Vaults, Nearby, Spots, Places = CraftRules, CraftCounters, CraftAnswers, CraftVaults, CraftNearby, CraftSpots, CraftPlaces
+local Rules, Counters, Answers, Vaults, Nearby, Spots, Places = CraftRules, CraftCounters, CraftAnswers, CraftVaults, RavenNearby, RavenSpots, CraftPlaces
 local book = CraftBook.new(Config)
 
 local SLACK <const> = tonumber(Config.DistanceSlack) or 1.5

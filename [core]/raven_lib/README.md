@@ -5,7 +5,11 @@ Shared Lua libraries for the raven resources. Nothing runs inside raven_lib itse
 | Library | Side | Used by |
 | --- | --- | --- |
 | Storage | server | raven_vault, raven_trunk |
-| Points | client | raven_vault, raven_garage, raven_economy |
+| Points | client | raven_vault, raven_garage, raven_economy, raven_crafting, raven_stealjobs |
+| Things | shared | raven_crafting, raven_stealjobs |
+| Effects | client | raven_crafting, raven_stealjobs |
+| Nearby | server | raven_crafting, raven_stealjobs |
+| Spots | server | raven_crafting, raven_stealjobs |
 | Store view | client | raven_inventory |
 | Rob rules | shared | raven_inventory |
 | Messages | shared | every resource with messages |
@@ -133,11 +137,41 @@ A point can also have:
 
 | Field | What it is |
 | --- | --- |
+| `hold` | ms its key has to be held, for `RavenPoints.holdInput` |
 | `ped` | `{ model, heading, offset = -1.0, collision, animation }`. `animation` is `{ dict, clip, flag }` or `{ scenario }` |
 | `title` | `{ text, distance, offset, scale, font, outline, idle, active }`, a text floating over the point |
 | `onEnter`, `onExit` | functions for this point only |
 
 `RavenPoints.spawned(kind, entity, p)` and `RavenPoints.removed(kind, entity, p)` run for every prop and ped, `kind` is `"object"` or `"ped"`. `RavenPoints.whileDead = true` lets a dead player use the points. `p.hidden = true` on a point that `add` returned takes it away with its marker, prop and ped until it is `false` again, call `RavenPoints.refreshBlips()` after it when the point has a blip. `RavenPoints.animate(ped, animation)` plays an animation or scenario on a ped, in the form `ped` takes.
+
+`RavenPoints.holdInput(name, label, key, onPress, onRelease)` takes the place of `input` for points with `hold`: `onPress(p)` runs once the key was down that long and the player still stands there, at once for a point without `hold`. `onRelease(p)` runs when the key comes up after that. The prompt shows how far it is through `RavenPoints.holding(on, p)`, which a resource can replace.
+
+`RavenPoints.retext(p, text)` changes the text of a point, `nil` takes it away. `RavenPoints.remove(p)` takes one point away with its prop and ped.
+
+## Things (shared)
+
+`shared/domain/things.lua` reads what configs have in common. Every reader takes `say(text, ...)`, which it calls with what is wrong.
+
+| Function | Use |
+| --- | --- |
+| `thing(raw, say, customs)`, `things(raw, say, what, customs)` | `{ item = "bread", count = 2 }`, `{ weapon = "WEAPON_PISTOL", ammo = 24 }`, `{ account = "money", count = 500 }` as `{ kind, name, count, ammo, label }` |
+| `readOpen(raw, say)`, `open(slots, now)` | Opening hours with days and dates, and whether they are open now and for how long |
+| `jobOk(jobs, job, grade)` | `{ police = 2 }` is grade 2 and up, `{ police = { 2, 4 } }` only these, `true` everyone |
+| `fits(own, gives, held, room)` | Whether the player can carry what comes out once what goes in is gone |
+| `readGame`, `readRoam`, `named`, `checkEffect` | Minigames, moving points and effects of a config |
+| `secondsOf`, `clockOf`, `dateOf`, `percent`, `whole`, `listOf`, `before` | Small readers |
+
+## Effects (client)
+
+`RavenEffects.play(effect, spot, hold)` plays an effect of a config: particles, a sound, light, the prop and the ped of a place, a gesture of the player. `spot = { ped, point, own }`, `hold` keeps it going until `stop()` of what it returns. Load it after `points.lua`. It needs the hooks `PlaySound` and `StopSound`. raven_crafting lists every field in its `config.effects.lua`.
+
+## Nearby (server)
+
+`RavenNearby.send(event, playerId, key, coords, ...)` sends an event to the players near a place, without the one it is about. It uses `Config.Nearby = { enable, distance, most, refresh }` of the resource and reads the positions of all players once for every place in use.
+
+## Spots (server)
+
+`RavenSpots.start(entries)` keeps track of which points are there. An entry has `index`, `name` and `points`, and one or more of `roam = { show, seconds }`, `open` with `hide = { closed = true }`, and `gone = true`. `RavenSpots.at(entry, point)` tells whether a point can be used, `list(entry)` which ones, `move(entry)` moves it now, `away(entry, point, seconds)` takes a point away for a while and `back(entry)` brings them back. Clients read `GlobalState[resource name]`: `{ [index as text] = { point, ... } }`. It runs the hook `Moved(name, points)`.
 
 ## Actions (client)
 

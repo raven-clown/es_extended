@@ -91,7 +91,7 @@ local ESX = {
 
 exports = setmetatable({
     raven_notify = {
-        prompt = function(_, text) world.text = text end,
+        prompt = function(_, note) world.text = note.text end,
         hidePrompt = function() world.text = nil end,
         progress = function(_, options) world.bar = options return coroutine.yield() end,
         cancelProgress = function() world.cancelled = (world.cancelled or 0) + 1 end,
