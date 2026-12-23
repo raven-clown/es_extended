@@ -2,6 +2,15 @@
 
 All notable changes to raven_weather. Versions follow [semantic versioning](https://semver.org).
 
+## [1.6.0] - 2026-12-24
+
+### Added
+- The weather of a real place, Los Angeles as it comes. It rains or snows in the game while it does there. `Config.Real` has the place and which weather becomes which. With `Enabled = false` nothing is asked and everything is as before
+- `getForecast()` with every hour of the next seven days, and `GlobalState.raven_degrees`
+
+### Changed
+- The cycle waits while the real weather is on. Set `Config.Real.Enabled = false` to keep the cycle or a fixed weather
+
 ## [1.5.0] - 2026-12-23
 
 ### Changed
