@@ -72,7 +72,8 @@ Config.Hooks.ItemGuarded = function(playerId)
     return ok and guarded == true
 end
 
---@ The game of a job. true when it was won, false when it was lost, nil when it could not start. nil costs nothing
+--@ The game of a job. true when it was won, false when it was lost, nil when it could not start. nil costs nothing, only a
+--@ player whose game fails to open again and again loses, see Config.GameFailures
 Config.Hooks.PlayGame = function(playerId, name, options)
     if GetResourceState("raven_minigames") ~= "started" then
         return nil

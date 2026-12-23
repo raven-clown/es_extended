@@ -6,6 +6,8 @@ local FAR <const> = tonumber(Config.CheatDistance) or 15.0
 local CHECK <const> = math.max(100, tonumber(Config.CheckEvery) or 500)
 local BURST <const> = Config.RateLimit and tonumber(Config.RateLimit.burst) or 4
 local REFILL <const> = Config.RateLimit and tonumber(Config.RateLimit.refill) or 700
+local FREE <const> = Config.GameFailures and tonumber(Config.GameFailures.free) or 2
+local FREE_MS <const> = Config.GameFailures and tonumber(Config.GameFailures.refill) or 600000
 local START <const>, SUCCESS <const>, FAILED <const>, STOP <const> = 0, 1, 2, 3
 
 --@ The theft of a player who steals
@@ -26,6 +28,18 @@ local function limited(playerId, what)
     buckets[playerId] = mine
     local slow
     mine[what], slow = RavenStorageRules.spend(mine[what], GetGameTimer(), BURST, REFILL)
+    return slow
+end
+
+--@ An answer that took time came from the player, who can say that nothing opened to get out of losing
+local function dodges(playerId, asked)
+    if GetGameTimer() == asked or GetResourceState(Config.GameResource) ~= "started" then
+        return false
+    end
+    local mine = buckets[playerId] or {}
+    buckets[playerId] = mine
+    local slow
+    mine.game, slow = RavenStorageRules.spend(mine.game, GetGameTimer(), FREE, FREE_MS)
     return slow
 end
 
@@ -323,6 +337,7 @@ end
 --@ true when the game was won, false when it was lost, nil when the theft is over
 local function play(mine)
     mine.playing = true
+    local asked = GetGameTimer()
     local won = RavenHooks.ask("PlayGame", nil, mine.playerId, mine.job.game.name, mine.job.game.options)
     mine.playing = false
     if mine.over then
@@ -330,6 +345,10 @@ local function play(mine)
     end
     if mine.forfeit then
         return false
+    end
+    if won == nil and dodges(mine.playerId, asked) then
+        Console.warning("games", "the game %s did not open for %s (id %s) again and counts as lost", mine.job.game.name, mine.who, mine.playerId)
+        won = false
     end
     if won == nil then
         finish(mine, STOP, "game_failed")

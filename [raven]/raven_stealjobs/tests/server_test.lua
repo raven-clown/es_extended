@@ -483,6 +483,36 @@ test("a_game_that_never_came_gives_back_what_the_start_took", function()
     eq(me.items.gas, 1)
 end)
 
+test("a_game_that_fails_to_open_again_and_again_is_lost", function()
+    load({ { name = "cable", cooldown = 60, game = "ring", needs = { item = "gas" } } })
+    local me = world.players[1]
+    me.items.gas, world.game = 1, nil
+    for _ = 1, 2 do
+        steal()
+        finish()
+    end
+    eq({ told(), me.items.gas }, { { "game_failed", "game_failed" }, 1 })
+    steal()
+    finish()
+    eq({ ended()[1], me.items.gas }, { 2, 0 })
+    me.items.gas = 1
+    later(700)
+    steal()
+    finish()
+    eq({ ended()[1], me.items.gas }, { 3, 1 })
+end)
+
+test("a_game_the_server_can_not_start_is_always_free", function()
+    load({ { name = "cable", cooldown = 60, game = "ring", needs = { item = "gas" } } })
+    world.players[1].items.gas = 1
+    Config.Hooks.PlayGame = function() return nil end
+    for _ = 1, 5 do
+        steal()
+        finish()
+    end
+    eq({ #told(), ended()[1], world.players[1].items.gas }, { 5, 3, 1 })
+end)
+
 --@ IsDead waits from now on until the returned function is called
 local function slow()
     local waits = true
