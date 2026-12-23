@@ -9,7 +9,7 @@
   import Say from "../Say.svelte";
   import Tabs from "../Tabs.svelte";
   import Tile from "../Tile.svelte";
-  import { goods, got, moves, rows, secret } from "../../lib/game.svelte.js";
+  import { goods, got, rows, secret, several } from "../../lib/game.svelte.js";
   import { SWAY } from "../../lib/play.js";
   import { sideways } from "../../lib/scroll.js";
 
@@ -27,7 +27,7 @@
   const all = $derived(goods());
   const half = $derived(Math.ceil(all.length / 2));
   const haul = $derived(rows());
-  const read = $derived(haul.length > 1 ? haul.slice(0, 3) : row ? [row] : []);
+  const read = $derived(several() ? haul.slice(0, 3) : row ? [row] : []);
   const extra = $derived(haul.length > 3 ? haul.slice(3) : []);
 
   export async function play({ row: next, run, sound }) {

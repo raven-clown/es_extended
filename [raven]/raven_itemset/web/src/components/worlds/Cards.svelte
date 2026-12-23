@@ -13,7 +13,8 @@
   import Say from "../Say.svelte";
   import Tabs from "../Tabs.svelte";
   import { isBig, t, toneOf, ui } from "../../lib/state.svelte.js";
-  import { busy, goods, got, rows, secret } from "../../lib/game.svelte.js";
+  import { busy, goods, got, rows, secret, several } from "../../lib/game.svelte.js";
+  import { weightOf } from "../../lib/rules.js";
   import { more } from "../../lib/scroll.js";
 
   let { set } = $props();
@@ -37,7 +38,8 @@
     going = { run, sound };
     ready = false;
     open = [];
-    cards = results.slice(0, MOST);
+    const top = new Set([...results].sort((a, b) => weightOf(b) - weightOf(a)).slice(0, MOST));
+    cards = results.filter((row) => top.has(row));
     await tick();
     const from = deck.getBoundingClientRect();
     await Promise.all(
@@ -119,7 +121,7 @@
   <div class="book air">
     <Head {set} />
     <Tabs />
-    {#if haul.length > MOST}
+    {#if several() && ui.results.length > MOST}
       <div class="more scroll" use:more>{#each haul as row, i (i)}<Loot {row} size={92} />{/each}</div>
     {:else if !secret()}
       <ul class="scroll" use:more>

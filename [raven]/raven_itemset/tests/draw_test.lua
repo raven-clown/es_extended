@@ -233,3 +233,16 @@ test("the_draw_is_fair_over_many_openings", function()
     end
     eq({ math.abs(count.a / 400 - 90) < 1, math.abs(count.b / 400 - 9.5) < 1, math.abs(count.c / 400 - 0.5) < 0.2 }, { true, true, true })
 end)
+
+test("a_pick_that_can_not_be_done_whole_takes_nothing", function()
+    local set = make({ kind = "pick", pick = 2, prizes = { { item = "a", stock = 5 }, { item = "b", stock = 1 } } })
+    local state = fresh(set)
+    local results, opened = Rules.open(set, state, 2, rolls(0), { 1, 2 })
+    eq({ names(results), opened, state.left }, { "ax1 bx1", 1, { [1] = 4, [2] = 0 } })
+end)
+
+test("nothing_comes_when_every_chance_misses", function()
+    local set = make({ kind = "all", prizes = { { item = "a", chance = 10 } } })
+    local results, opened = Rules.open(set, fresh(set), 1, rolls(0.9))
+    eq({ #results, opened }, { 0, 1 })
+end)

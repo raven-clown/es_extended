@@ -11,6 +11,7 @@ export const won = () => ui.phase === "won";
 export const most = () => mostOf(ui.set, ui.state, ui.held, passed());
 export const secret = () => ui.set.hidePrizes === true;
 export const rows = () => (won() ? summaryOf(ui.results) : []);
+export const several = () => won() && ui.results.length > 1;
 export const paidFor = () => ui.options.showOnly === true;
 
 const dollars = (thing, n) => `${thing.kind === "account" ? "$" : ""}${n}`;

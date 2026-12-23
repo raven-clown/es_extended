@@ -5,12 +5,14 @@
   import Go from "../Go.svelte";
   import Head from "../Head.svelte";
   import Icon from "../Icon.svelte";
+  import Loot from "../Loot.svelte";
   import Say from "../Say.svelte";
   import Tabs from "../Tabs.svelte";
   import { chances, t, toneOf, ui } from "../../lib/state.svelte.js";
-  import { amountOf } from "../../lib/rules.js";
-  import { busy, goods, reason, won } from "../../lib/game.svelte.js";
+  import { amountOf, summaryOf } from "../../lib/rules.js";
+  import { busy, goods, got, reason, won } from "../../lib/game.svelte.js";
   import { fill } from "../../lib/format.js";
+  import { dissolve } from "../../lib/motion.js";
   import { sideways } from "../../lib/scroll.js";
 
   let { set } = $props();
@@ -18,6 +20,10 @@
   const can = $derived(chances());
   const known = $derived(new Map(goods().map((g) => [g.id, g])));
   const locked = $derived(busy() || won());
+
+  const picked = $derived(ui.picks.map((place) => set.prizes[place - 1]?.id));
+  const extra = $derived(won() ? summaryOf(ui.results.filter((row) => !picked.includes(row.top))) : []);
+  const mineOf = (id) => (won() ? summaryOf(ui.results.filter((row) => row.top === id))[0] : null);
 
   function pick(place) {
     if (busy()) return;
@@ -37,19 +43,22 @@
     {#each set.prizes as prize, i (prize.id)}
       {@const on = ui.picks.includes(i + 1)}
       {@const g = known.get(prize.id)}
+      {@const mine = on ? mineOf(prize.id) : null}
+      {@const now = mine ? got(mine) : null}
       <button type="button" class="column" class:on disabled={!can.has(prize.id) && !on} aria-pressed={on} style="--own:{toneOf(prize)};--i:{i}" onclick={() => pick(i + 1)}>
         <span class="beam"></span>
-        <span class="art"><Art {prize} size={set.prizes.length > 5 ? 170 : 280} /></span>
+        <span class="art"><Art prize={mine?.prize ?? prize} size={set.prizes.length > 5 ? 170 : 280} /></span>
         <span class="words air">
           <small>{g?.note}</small>
-          <b>{prize.label}</b>
-          <span>{amountOf(prize, prize.count, prize.most) || (prize.ammo ? fill(t("rounds"), prize.ammo) : "")}</span>
+          <b>{now?.title ?? prize.label}</b>
+          <span>{now ? now.amount : amountOf(prize, prize.count, prize.most) || (prize.ammo ? fill(t("rounds"), prize.ammo) : "")}</span>
         </span>
         <span class="tick">{#if on}<Icon name="check" size={20} />{/if}</span>
       </button>
     {/each}
   </div>
   <div class="top air"><Head {set} /><Tabs /><Cost /><Close /></div>
+  {#if extra.length > 0}<div class="extra">{#each extra as row, i (i)}<span in:dissolve={{ delay: i * 30 }}><Loot {row} size={112} /></span>{/each}</div>{/if}
   <div class="low air"><Say />{#if ui.picks.length > 0 || !reason()}<Go size={60} wide={280} />{:else}<b>{reason()}</b>{/if}</div>
 </div>
 
@@ -192,6 +201,13 @@
   }
   .top > :global(.head) {
     flex: 1;
+  }
+  .extra {
+    position: absolute;
+    left: calc(48 * var(--u));
+    bottom: calc(48 * var(--u));
+    display: flex;
+    gap: calc(10 * var(--u));
   }
   .low {
     position: absolute;

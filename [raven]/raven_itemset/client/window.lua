@@ -152,7 +152,9 @@ local function watch(mine)
     CreateThread(function()
         while open == mine do
             Wait(400)
-            if open == mine then
+            if open == mine and Window.dead(mine.machine) then
+                Window.close()
+            elseif open == mine then
                 local held, changed = heldNow(), false
                 for id, count in pairs(held) do
                     changed = changed or mine.held[id] ~= count

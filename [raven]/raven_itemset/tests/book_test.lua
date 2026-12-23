@@ -38,6 +38,22 @@ test("the_configs_that_come_with_it_have_no_mistakes", function()
     for _, style in ipairs({ "box", "cards", "choose", "reel", "scratch", "capsule", "slot", "wheel", "sticks", "board", "lootbox", "gate", "coin" }) do
         eq(styles[style], true, style)
     end
+    --@ A machine that gives back more than it takes makes money out of nothing
+    for _, set in ipairs(book.sets) do
+        local cost = set.cost[1]
+        if cost and cost.kind == "account" then
+            local back, all = 0, 0
+            for _, prize in ipairs(set.prizes) do
+                local weight = set.pool and prize.stock or prize.weight or 1
+                all = all + weight
+                back = back + (prize.kind == "account" and weight * (prize.count + (prize.most or prize.count)) / 2 or 0)
+            end
+            if set.pool and set.pool.last and set.pool.last.kind == "account" then
+                back = back + set.pool.last.count
+            end
+            eq({ set.name, back / all * (set.rolls or 1) < cost.count }, { set.name, true })
+        end
+    end
 end)
 
 test("the_item_that_opens_a_set_is_what_it_costs", function()
@@ -148,4 +164,38 @@ end)
 
 test("a_name_keeps_its_number", function()
     eq({ ItemsetBook.hash("item:bread"), ItemsetBook.hash("item:bread") == ItemsetBook.hash("item:water") }, { ItemsetBook.hash("item:bread"), false })
+end)
+
+test("a_mistake_that_would_make_a_set_free_or_endless_turns_it_off", function()
+    local prizes = { { item = "a" } }
+    local cases = {
+        { kind = "random", prizes = { { item = "a", stock = "one" }, { item = "b" } } },
+        { kind = "random", prizes = { { item = "a", stock = -1 }, { item = "b" } } },
+        { kind = "all", prizes = { { item = "a", chance = 0 } } },
+        { kind = "random", pool = true, prizes = { { item = "a", stock = 5 }, { item = "b" } } },
+        { kind = "all", cost = { acount = "money", count = 500 }, limit = { count = 5, hours = 1 }, prizes = prizes },
+        { kind = "all", limit = { count = 1, hour = 24 }, prizes = prizes },
+        { kind = "all", limit = { { count = 1, hours = 24 }, { count = 1, every = "yesterday" } }, prizes = prizes },
+        { kind = "all", open = { after = "2099-12-24 8pm" }, prizes = prizes },
+    }
+    for i, case in ipairs(cases) do
+        local set, _, book = one(case)
+        eq({ set, book.problems[#book.problems] }, { nil, "set box: is off until this is right" }, "case " .. i)
+    end
+    local set, problem = one({ kind = "random", prizes = { { item = "a", stock = 0 }, { item = "b" } } })
+    eq({ set.prizes[1].stock, problem }, { 0, nil })
+end)
+
+test("a_machine_with_a_cost_nobody_can_read_is_off", function()
+    local function machine(more)
+        local out = { name = "m", sets = { "box" }, points = { vector(1.0) } }
+        for key, value in pairs(more) do
+            out[key] = value
+        end
+        local _, _, book = one({ kind = "all", prizes = { { item = "a" } } }, { Machines = { out } })
+        return #book.machines, book.problems[#book.problems]
+    end
+    eq({ machine({}) }, { 1, nil })
+    eq({ machine({ cost = { item = "coin", count = "x" } }) }, { 0, "machine m: is off until this is right" })
+    eq({ machine({ open = { from = "25:00" } }) }, { 0, "machine m: is off until this is right" })
 end)

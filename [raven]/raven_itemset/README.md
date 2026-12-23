@@ -123,7 +123,7 @@ Where the game can not draw 3D, those four show the gift box instead. The 3D is 
 | --- | --- |
 | `"over"` | The player gets it anyway, past the weight and the limit of the item |
 | `"wait"` | What fits goes into the bag, the rest waits in the database until there is room. The player takes it from the window of any set |
-| `"check"` | It only opens with room for everything that could come out |
+| `"check"` | It only opens when the most that could come out would fit. With several prizes at once this is close, not exact. What does not fit after all waits like with `"wait"` |
 
 A vehicle the garage refuses and a weapon the player has already always wait. `instead` in a weapon gives something else to who has it.
 

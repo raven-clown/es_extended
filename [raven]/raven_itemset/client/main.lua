@@ -16,6 +16,7 @@ local theirs = {}
 --@ How many sets of other scripts were read
 local synced = 0
 local LATE_MS <const> = 30000
+local BLANK <const> = { id = 0, kind = "nothing", name = "nothing", label = L.ui.nothing_title, rarity = 1 }
 local STATE <const> = GetCurrentResourceName()
 local spots = {}
 local drawingBlips = false
@@ -85,13 +86,19 @@ local function there(machine, index)
     return false
 end
 
-local function canSee(machine)
+--@ Whether the player is dead and this is not for the dead
+local function barred(machine)
+    if Config.UseWhileDead or machine and machine.whileDead then
+        return false
+    end
     --@ IsEntityDead answers 1 or true
-    if not drawingBlips and not Config.UseWhileDead and not machine.whileDead then
-        local dead = IsEntityDead(PlayerPedId())
-        if dead and dead ~= 0 then
-            return false
-        end
+    local dead = IsEntityDead(PlayerPedId())
+    return dead ~= nil and dead ~= false and dead ~= 0
+end
+
+local function canSee(machine)
+    if not drawingBlips and barred(machine) then
+        return false
     end
     return Rules.jobOk(machine.jobs, job and job.name, job and job.grade)
 end
@@ -276,6 +283,11 @@ RegisterNetEvent("raven_itemset:show", function(setIndex, machineIndex, pointInd
     local before = here
     here = { set = set, machine = machine, point = pointIndex, numbers = numbers, options = options }
     if silent(options, set) then
+        --@ There is no button to take what waits, so using it again does that first
+        if numbers.waiting then
+            TriggerServerEvent("raven_itemset:take")
+            return leave()
+        end
         return start(1, {})
     end
     Window.open(set, machine, options, numbers)
@@ -311,12 +323,12 @@ local function endMine(won)
 end
 
 local function describe(rows)
-    for _, row in ipairs(rows) do
-        if row.prize.kind == "nothing" then
-            tell("received_none", "info")
-        else
-            tell("received", "success", (row.count > 1 and "%s x%d" or "%s"):format(Window.label(row.prize), row.count))
-        end
+    local things = Rules.merge(rows)
+    if #things == 0 then
+        return tell("received_none", "info")
+    end
+    for _, thing in ipairs(things) do
+        tell("received", "success", (thing.count > 1 and "%s x%d" or "%s"):format(Window.label(thing), thing.count))
     end
 end
 
@@ -326,6 +338,10 @@ RegisterNetEvent("raven_itemset:drawn", function(setIndex, flat, numbers)
         return
     end
     local rows = Rules.unpack(book, flat)
+    --@ Everything in it had a chance and none of them came
+    if #rows == 0 then
+        rows[1] = { top = BLANK, prize = BLANK, count = 0 }
+    end
     local best = 1
     for _, row in ipairs(rows) do
         best = math.max(best, row.top.rarity, row.prize.rarity)
@@ -361,6 +377,7 @@ RegisterNetEvent("raven_itemset:drawn", function(setIndex, flat, numbers)
 end)
 
 Window.start = start
+Window.dead = barred
 Window.seen = function()
     if mine then
         endMine(true)

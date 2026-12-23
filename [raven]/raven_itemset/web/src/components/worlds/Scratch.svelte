@@ -11,7 +11,7 @@
   import Say from "../Say.svelte";
   import Tabs from "../Tabs.svelte";
   import { t, ui } from "../../lib/state.svelte.js";
-  import { goods, got, rows, secret } from "../../lib/game.svelte.js";
+  import { goods, got, rows, secret, several } from "../../lib/game.svelte.js";
   import { more } from "../../lib/scroll.js";
 
   let { set } = $props();
@@ -140,7 +140,7 @@
       <div class="row"><Head {set} about={false} /><Close /></div>
       <Tabs />
       <ul class="scroll" use:more>
-        {#if haul.length > 1}
+        {#if several()}
           {#each haul as one, i (i)}{@const g = got(one)}<li style="--own:{g.tone}"><Art prize={one.prize} size={34} /><b>{g.blank ? g.title : one.prize.label}</b><span>{one.times > 1 ? `x${one.times}` : g.amount}</span></li>{/each}
         {:else if !secret()}
           {#each all as g (g.id)}<li class:gone={g.gone} style="--own:{g.tone}"><Art prize={g.prize} size={34} /><b class:money={g.prize.kind === "account"}>{g.prize.kind === "account" ? g.amount : `${g.prize.label} ${g.amount}`}</b><span>{g.gone ? g.note : g.chance || g.note}</span><Lock {g} size={24} /></li>{/each}

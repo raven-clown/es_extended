@@ -1,4 +1,6 @@
 --@ Sets without an item, for the machines of config.machines.lua. The fields are explained in boxes.lua
+--@ What a machine gives back on average should stay below what it costs, or it makes money out of nothing: count times weight of
+--@ every prize, divided by all weights
 
 AddSet({
     name = "gacha_street",
@@ -45,11 +47,11 @@ AddSet({
     style = "slot",
     slot = { reels = 3, rows = 3 },
     prizes = {
-        { nothing = true, weight = 70 },
-        { account = "money", count = 1000, weight = 20 },
-        { account = "money", count = 2500, weight = 7, rarity = "rare" },
-        { account = "money", count = 10000, weight = 2.5, rarity = "epic" },
-        { account = "money", count = 100000, weight = 0.5, rarity = "mythic", announce = true },
+        { nothing = true, weight = 78.9 },
+        { account = "money", count = 1000, weight = 15 },
+        { account = "money", count = 2500, weight = 5, rarity = "rare" },
+        { account = "money", count = 10000, weight = 1, rarity = "epic" },
+        { account = "money", count = 100000, weight = 0.1, rarity = "mythic", announce = true },
     },
 })
 
@@ -81,10 +83,10 @@ AddSet({
     kind = "random",
     style = "sticks",
     prizes = {
-        { nothing = "Wait for a better day", weight = 40 },
-        { item = "water", count = 3, weight = 30, label = "A calm day" },
-        { account = "money", count = 800, weight = 25, rarity = "rare", label = "Money finds you" },
-        { account = "money", count = 7777, weight = 5, rarity = "epic", label = "Great fortune" },
+        { nothing = "Wait for a better day", weight = 45 },
+        { item = "water", count = 3, weight = 40, label = "A calm day" },
+        { account = "money", count = 800, weight = 14, rarity = "rare", label = "Money finds you" },
+        { account = "money", count = 7777, weight = 1, rarity = "epic", label = "Great fortune" },
     },
 })
 

@@ -677,3 +677,98 @@ test("the_command_shows_and_resets_the_stock", function()
     world.commands.itemreset(2, { "box", "all" })
     eq({ world.sent[#world.sent][3].args[2], world.api.getStock("box")[1].left }, { "1 counters of box started over", 1 })
 end)
+
+--@ A garage that takes a while, and a source that is only there until the handler waits, like on a real server
+local function slow(name, id, ...)
+    local real = exports.raven_garage.addVehicle
+    exports.raven_garage.addVehicle = function(...)
+        coroutine.yield(0)
+        return real(...)
+    end
+    world.time = world.time + 2000
+    local args = table.pack(...)
+    local thread = coroutine.create(function()
+        world.handlers[name](table.unpack(args, 1, args.n))
+    end)
+    source = id
+    assert(coroutine.resume(thread))
+    source = nil
+    return function()
+        while coroutine.status(thread) ~= "dead" do
+            assert(coroutine.resume(thread))
+        end
+        exports.raven_garage.addVehicle = real
+    end
+end
+
+local CAR <const> = { name = "ball", kind = "random", item = false, cost = { account = "money", count = 10 }, prizes = { { vehicle = "sultan" } } }
+
+test("the_next_one_does_not_wait_for_the_vehicle_of_the_last", function()
+    load({ CAR }, { sets = "ball", people = 1 })
+    world.players[1].money.money = 100
+    fire(1, "look", 1, 1, 1)
+    fire(1, "open", 1, {})
+    local finish = slow("raven_itemset:leave", 1)
+    fire(2, "look", 1, 1, 1)
+    eq(world.api.getQueue("gacha"), { users = { 2 }, line = {} })
+    finish()
+    eq({ #world.vehicles, world.api.getQueue("gacha").users }, { 1, { 2 } })
+end)
+
+test("what_waited_stays_when_a_vehicle_is_refused_after_the_player_left", function()
+    load({ box({ prizes = { { vehicle = "sultan" } } }) }, nil, function()
+        world.texts[1] = { { kind = "item", name = "crown", count = 1 } }
+        world.waiting["char:one"] = "1"
+    end)
+    world.garageFull = true
+    local gift = coroutine.create(function() world.api.give(1, "box", 1) end)
+    local real = exports.raven_garage.addVehicle
+    exports.raven_garage.addVehicle = function(...)
+        coroutine.yield(0)
+        return real(...)
+    end
+    assert(coroutine.resume(gift))
+    world.handlers[Config.EventRoute.playerDropped](1)
+    world.players[1] = nil
+    while coroutine.status(gift) ~= "dead" do
+        assert(coroutine.resume(gift))
+    end
+    exports.raven_garage.addVehicle = real
+    local list = world.texts[tonumber(world.waiting["char:one"])]
+    eq({ #list, list[1].name, list[2].name }, { 2, "crown", "sultan" })
+end)
+
+test("a_stop_while_a_vehicle_is_given_keeps_the_others", function()
+    load({ box({ prizes = { { vehicle = "sultan" }, { vehicle = "adder" } } }) })
+    world.players[1].items.box = 1
+    open(1, "box")
+    slow("raven_itemset:seen", 1)
+    world.handlers.onResourceStop("raven_itemset")
+    eq({ #world.texts[1], world.texts[1][1].name }, { 1, "adder" })
+    eq(world.console[#world.console]:find("sultan", 1, true) ~= nil, true)
+end)
+
+test("a_place_is_free_again_when_the_database_did_not_answer", function()
+    load({ CAR }, { sets = "ball", people = 1 })
+    world.dbDown = true
+    fire(1, "look", 1, 1, 1)
+    world.dbDown = false
+    eq({ told(1)[1], world.api.getQueue("gacha").users }, { "That did not work, try again in a moment", {} })
+end)
+
+test("what_could_not_be_taken_still_waits", function()
+    load({ box({ kind = "random", full = "wait", prizes = { { item = "ring", count = 3 } } }) })
+    local me = world.players[1]
+    me.items.box = 1
+    open(1, "box")
+    fire(1, "seen")
+    me.items.ring, world.dbDown = 0, true
+    fire(1, "take")
+    eq({ sent("taken", 1)[1][3] > 0, me.items.ring }, { true, 0 })
+end)
+
+test("a_set_that_is_off_is_not_given_either", function()
+    load({ box() })
+    world.api.setEnabled("box", false)
+    eq(world.api.give(1, "box", 1), nil)
+end)

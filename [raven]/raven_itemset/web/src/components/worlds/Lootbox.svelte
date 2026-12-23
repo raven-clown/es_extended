@@ -11,12 +11,11 @@
   import Say from "../Say.svelte";
   import Tabs from "../Tabs.svelte";
   import Tile from "../Tile.svelte";
-  import { isBig, t, toneOf } from "../../lib/state.svelte.js";
+  import { isBig, toneOf } from "../../lib/state.svelte.js";
   import { bestOf, summaryOf } from "../../lib/rules.js";
   import { goods, secret } from "../../lib/game.svelte.js";
-  import { fill } from "../../lib/format.js";
   import { more } from "../../lib/scroll.js";
-  import { bezier, smooth } from "../../lib/motion.js";
+  import { bezier, dissolve, smooth } from "../../lib/motion.js";
   import { colorOf, glow, group, light, mix, put, rig, skin, THREE } from "../../lib/rig.js";
 
   let { set } = $props();
@@ -28,7 +27,7 @@
 
   let canvas = $state();
   let loot = $state.raw([]);
-  let rest = $state(0);
+  let rest = $state.raw([]);
   let stage = $state.raw(null);
   let lit = $state(false);
 
@@ -143,7 +142,7 @@
       for (const one of loot) one.object.scale.setScalar(Math.max(0.001, one.size * (1 - k)));
     }, { duration: 420 });
     loot = [];
-    rest = 0;
+    rest = [];
     paint(plain);
   }
 
@@ -175,7 +174,7 @@
     sound("flip");
 
     const shown = summaryOf(results);
-    rest = Math.max(0, shown.length - SHOWN);
+    rest = shown.slice(SHOWN);
     const seats = spots(Math.min(SHOWN, shown.length));
     loot = shown.slice(0, SHOWN).map((row, i) => {
       const object = new THREE.Object3D();
@@ -218,7 +217,7 @@
     lids(0);
     lit = false;
     loot = [];
-    rest = 0;
+    rest = [];
     calm = 1;
     box.position.y = 0.35;
     beam.material.uniforms.power.value = 0;
@@ -235,7 +234,7 @@
       <div class="pinned" class:big={one.big} class:lit style="--own:{one.tone}" use:stage.pin={{ object: one.object }}><Loot row={one.row} size={196} tall={1.14} /></div>
     {/each}
   {/if}
-  {#if rest > 0}<p class="rest air">{fill(t("more"), rest)}</p>{/if}
+  {#if rest.length > 0}<div class="rest">{#each rest as row, i (i)}<span in:dissolve={{ delay: i * 30 }}><Loot {row} size={92} /></span>{/each}</div>{/if}
 
   <div class="name air"><Tabs /><Head {set} /><Pledge /></div>
   {#if !secret() && loot.length === 0}
@@ -276,10 +275,13 @@
   .rest {
     position: absolute;
     left: 50%;
-    top: calc(70 * var(--u));
-    margin: 0;
+    bottom: calc(166 * var(--u));
+    max-width: calc(1100 * var(--u));
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: calc(8 * var(--u));
     transform: translateX(-50%);
-    font-size: calc(18 * var(--u));
   }
   .name {
     position: absolute;

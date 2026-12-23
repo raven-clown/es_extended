@@ -26,6 +26,7 @@
   const known = $derived(new Map(goods().map((g) => [g.prize.id, g])));
   const hidden = $derived(secret() && !won());
   const haul = $derived(rows());
+  const told = $derived(haul.length > 0 && !(haul.length === 1 && haul[0].prize.kind === "nothing"));
 
   let disc = $state();
   let pin = $state();
@@ -69,7 +70,7 @@
   }
 </script>
 
-<div class="wheel" class:hit={hit >= 0} class:told={haul.length > 0} style="--size:{size};--tone:{hit >= 0 ? toneOf(parts[hit]) : 'var(--accent)'}">
+<div class="wheel" class:hit={hit >= 0} class:told style="--size:{size};--tone:{hit >= 0 ? toneOf(parts[hit]) : 'var(--accent)'}">
   <span class="glow"></span>
   <div class="round">
     <div class="disc" bind:this={disc}>
@@ -102,8 +103,8 @@
   <div class="top air"><Head {set} center /><Tabs /></div>
   <div class="esc"><Close /></div>
   <div class="count air"><Count /><Pledge /></div>
-  {#if haul.length > 0 && !(haul.length === 1 && haul[0].prize.kind === "nothing")}
-    <div class="loot" transition:fadeBlur>{#each haul.slice(0, 7) as row, i (i)}<Loot {row} size={haul.length > 4 ? 132 : 176} />{/each}</div>
+  {#if told}
+    <div class="loot" transition:fadeBlur>{#each haul as row, i (i)}<Loot {row} size={haul.length > 7 ? 104 : haul.length > 4 ? 132 : 176} />{/each}</div>
   {/if}
 </div>
 
@@ -241,7 +242,10 @@
     position: absolute;
     left: 50%;
     top: calc(100% - 640 * var(--u));
+    width: calc(1000 * var(--u));
     display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
     gap: calc(14 * var(--u));
     transform: translateX(-50%);
   }

@@ -13,6 +13,8 @@ local POINTS_MOST <const> = 4294967295
 local ready = false
 local cache = {}
 local loading = {}
+--@ Two saves at once could write an older number last
+local writing, again = false, false
 
 --@ Waits for the database the first time. nil when it can not be read, so nobody starts over because of it
 function Counters.of(identifier)
@@ -119,6 +121,10 @@ end
 
 ---@param last boolean|nil The resource stops: every query is sent at once, there is no time left to wait for one
 function Counters.flush(last)
+    if writing and not last then
+        again = true
+        return
+    end
     local now = GetGameTimer()
     local rows, batches = {}, {}
     for identifier, entry in pairs(cache) do
@@ -141,14 +147,22 @@ function Counters.flush(last)
     if #rows > 0 then
         batches[#batches + 1] = rows
     end
-    for i = 1, #batches do
-        if last then
+    if last then
+        for i = 1, #batches do
             Citizen.CreateThreadNow(function()
                 write(batches[i])
             end)
-        else
-            write(batches[i])
         end
+        return
+    end
+    writing = true
+    for i = 1, #batches do
+        write(batches[i])
+    end
+    writing = false
+    if again then
+        again = false
+        Counters.flush()
     end
 end
 

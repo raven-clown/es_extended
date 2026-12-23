@@ -7,10 +7,13 @@ local ready = false
 --@ { list, changed, saving } of every player who opened something
 local cache = {}
 local loading = {}
+--@ How many deliveries to a player still run, their list stays in memory until the last one is done
+local held = {}
 
 ---@return table|nil list nil when the database can not be read, nobody should open something then
 function Waiting.of(identifier)
     if cache[identifier] then
+        cache[identifier].leaves = nil
         return cache[identifier].list
     end
     if not ready then
@@ -97,8 +100,24 @@ end
 --@ The player left. What is not saved yet stays until it is
 function Waiting.forget(identifier)
     local entry = cache[identifier]
-    if entry and not entry.changed and not entry.saving then
+    if entry and held[identifier] then
+        entry.leaves = true
+    elseif entry and not entry.changed and not entry.saving then
         cache[identifier] = nil
+    end
+end
+
+--@ A vehicle can take a while, and the player may be gone by then
+function Waiting.hold(identifier)
+    held[identifier] = (held[identifier] or 0) + 1
+end
+
+function Waiting.release(identifier)
+    held[identifier] = held[identifier] > 1 and held[identifier] - 1 or nil
+    local entry = cache[identifier]
+    if entry and entry.leaves and not held[identifier] then
+        entry.leaves = nil
+        Waiting.forget(identifier)
     end
 end
 

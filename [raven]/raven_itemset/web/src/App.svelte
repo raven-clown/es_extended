@@ -21,7 +21,7 @@
   import { director } from "./lib/play.js";
   import { act, busy, game } from "./lib/game.svelte.js";
   import { bestOf, list } from "./lib/rules.js";
-  import { calm, isBig, load, numbers, say, tick, ui, warn } from "./lib/state.svelte.js";
+  import { calm, isBig, load, numbers, say, t, tick, ui, warn } from "./lib/state.svelte.js";
 
   const WORLDS = { reel: Reel, slot: Slot, capsule: Capsule, wheel: Wheel, cards: Cards, scratch: Scratch, sticks: Sticks, board: Board, box: Box, choose: Choose, lootbox: Lootbox, gate: Gate, coin: Coin };
   const DEEP = ["lootbox", "gate", "coin", "capsule"];
@@ -33,6 +33,7 @@
   let turn = 0;
   let closeTimer = 0;
   let mocked = null;
+  let owed = null;
 
   const set = $derived(ui.set);
   const World = $derived((!DEEP.includes(set?.style) || hasDepth()) && WORLDS[set?.style] || Box);
@@ -130,7 +131,14 @@
   async function drawn(msg) {
     const results = list(msg.results);
     const best = bestOf(results);
-    if (!ui.shown || !best) return fetchNui("seen");
+    owed = null;
+    if (!ui.shown) return fetchNui("seen");
+    if (!best) {
+      numbers(msg.state);
+      ui.phase = "rest";
+      say(t("nothing_title"));
+      return fetchNui("seen");
+    }
     await paint();
     const mine = ++turn;
     run?.skip();
@@ -139,13 +147,20 @@
     ui.phase = "playing";
     ui.message = null;
     const single = ["reel", "slot", "capsule", "wheel", "scratch", "sticks", "coin"].includes(set.style);
-    for (const row of single && ui.options.each ? results : [best]) {
-      await world?.play({ row, results, run, sound });
+    const drawn = results.filter((row) => set.prizes.some((p) => p.id === row.top));
+    const shown = single && drawn.length ? drawn : results;
+    for (const row of single && ui.options.each ? shown : [bestOf(shown)]) {
+      try {
+        await world?.play({ row, results, run, sound });
+      } catch (e) {
+        console.error(e);
+      }
       if (mine !== turn) return;
     }
     ui.holding = false;
     if (mocked) mocked.state = msg.state;
     numbers(msg.state);
+    if (owed !== null) ui.state.waiting = owed;
     ui.phase = "won";
     sound(best.prize.kind === "nothing" ? "nothing" : isBig(best.prize) ? "rare" : "won");
     fetchNui("seen");
@@ -180,7 +195,7 @@
       case "close": return close(false);
       case "drawn": return drawn(msg);
       case "held": return void (ui.held = msg.held);
-      case "waiting": return void (ui.state.waiting = msg.count);
+      case "waiting": return void (ui.state.waiting = owed = msg.count);
       case "refused": return void (ui.phase === "asking" && (ui.phase = "rest"));
       case "text": return say(msg.text, msg.kind);
     }
@@ -195,7 +210,7 @@
   const asked = new URLSearchParams(location.search);
 
   function mock(name) {
-    mocked = mockOpen(name);
+    mocked = mockOpen(name, Number(asked.get("many")) || 0);
     mocked.rank = Number(asked.get("rank")) || 0;
     if (asked.get("speed")) mocked.options.speed = Number(asked.get("speed"));
     if (asked.has("pics")) mocked.images = mocked.vehicles = asked.get("pics");

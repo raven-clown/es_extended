@@ -247,6 +247,27 @@ local function drawOne(set, state, random, out)
     end
 end
 
+--@ All that was chosen, or nothing when one of them is gone
+local function choose(set, state, random, picks, out)
+    local left, owned = {}, {}
+    for id, count in pairs(state.left) do
+        left[id] = count
+    end
+    for name, value in pairs(state.owned) do
+        owned[name] = value
+    end
+    for i = 1, #picks do
+        local prize = set.prizes[picks[i]]
+        local result = Rules.available(prize, state) and settle(prize, state, random)
+        if not result then
+            state.left, state.owned = left, owned
+            return false
+        end
+        out[#out + 1] = result
+    end
+    return true
+end
+
 --@ Opens a set count times. The state is changed, so give it one of its own
 ---@param picks table|nil Places of the prizes the player chose, only for the kind pick
 ---@return table results, integer opened How many had something in them, fewer than count when the server ran out
@@ -257,12 +278,8 @@ function Rules.open(set, state, count, random, picks)
         if set.kind == "all" then
             each(set.prizes, state, random, out)
         elseif set.kind == "pick" then
-            for _, place in ipairs(picks) do
-                local prize = set.prizes[place]
-                if not Rules.available(prize, state) then
-                    return results, opened
-                end
-                out[#out + 1] = settle(prize, state, random)
+            if not choose(set, state, random, picks, out) then
+                break
             end
         else
             drawOne(set, state, random, out)

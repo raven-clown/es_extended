@@ -12,7 +12,7 @@
   import Tabs from "../Tabs.svelte";
   import { chances, t, toneOf } from "../../lib/state.svelte.js";
   import { amountOf, drawFrom, lineOf } from "../../lib/rules.js";
-  import { costs, goods, got, paidFor, rows, secret, won } from "../../lib/game.svelte.js";
+  import { costs, goods, got, paidFor, rows, secret, several, won } from "../../lib/game.svelte.js";
   import { SPIN } from "../../lib/play.js";
   import { sideways } from "../../lib/scroll.js";
 
@@ -62,7 +62,7 @@
     <div class="cap"><Head {set} /><Tabs /><Close /></div>
 
     <div class="pays" use:sideways>
-      {#if haul.length > 1}
+      {#if several()}
         {#each haul as row, i (i)}<Loot {row} size={92} />{/each}
       {:else if !secret()}
         {#each all as g (g.id)}

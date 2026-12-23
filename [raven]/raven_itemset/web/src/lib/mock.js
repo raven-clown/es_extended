@@ -165,9 +165,13 @@ const rarities = [
 
 export const mockNames = Object.keys(sets);
 
-export function mockOpen(name) {
+export function mockOpen(name, many = 0) {
   const mock = { ...(sets[name].like ? sets[sets[name].like] : {}), ...sets[name] };
   const set = { ...base, ...mock.set };
+  const extra = Array.from({ length: many }, (_, i) => item(`thing_${i}`, `Thing ${i + 1}`, { count: i + 1, rarity: 1 + (i % 4), chance: 4 }));
+  if (set.kind === "pick") set.always = [...set.always, ...extra];
+  else set.prizes = [...set.prizes, ...extra];
+  if (many) set.many = true;
   if (mock.targets) set.guarantee = { after: mock.after, choose: mock.choose, targets: mock.targets.map((i) => set.prizes[i].id) };
   return JSON.parse(JSON.stringify({
     action: "open", set, title: mock.title, tabs: mock.tabs ?? [], tab: mock.tab ?? 1, held: mock.held ?? {},
@@ -192,8 +196,10 @@ export function mockDraw(msg, count, picks, rank) {
   for (let i = 0; i < count; i++) {
     if (set.kind === "all") drawn.push(...set.prizes.filter((p) => Math.random() * 100 < p.chance));
     else if (set.kind === "pick") drawn.push(...picks.map((place) => set.prizes[place - 1]));
+    else if (set.many) drawn.push(...set.prizes);
     else for (let roll = 0; roll < (set.rolls ?? 1); roll++) drawn.push(one());
   }
+  drawn.push(...set.always);
   const next = { ...state, points: state.points == null ? undefined : (state.points + count) % set.guarantee.after };
   next.left = state.left.map(([id, left]) => [id, Math.max(0, left - drawn.filter((p) => p.id === id).length)]);
   if (state.limits.length) next.limits = [{ used: 1, left: 36120 }];
@@ -209,6 +215,6 @@ export const mockLocale = {
   lock_pick: "Choose the prize you want from the guarantee", locked: "Your guaranteed prize", lock: "Lock this one", only_one: "The only one on the server", left: "%s left", gone: "Gone",
   left_total: "%s of %s left", last: "Last one", last_prize: "The last ticket also gets", guaranteed: "Guaranteed", limit_left: "%s of %s left", limit_again: "Again in %s", limit_over: "Used up",
   owned: "You have this", unknown: "Unknown", nothing: "Nothing", nothing_title: "Not this time", you_got: "You got", waiting: "%s things wait for you", waiting_hint: "Make room, then take them", take_waiting: "Take them",
-  flip_one: "Choose a card", flip_rest: "Turn over all of them", scratch_hint: "Scratch here", ticket_hint: "Choose a ticket", sold_out: "Nothing left", rounds: "Ammo %s", more: "%s more",
+  flip_one: "Choose a card", flip_rest: "Turn over all of them", scratch_hint: "Scratch here", ticket_hint: "Choose a ticket", sold_out: "Nothing left", rounds: "Ammo %s",
   idle_soon: "Closes in %s seconds", d: "d", h: "h", m: "m", s: "s",
 };

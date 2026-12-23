@@ -4,6 +4,8 @@ ItemsetPrizes = {}
 
 local Prizes, Rules, Waiting = ItemsetPrizes, ItemsetRules, ItemsetWaiting
 Prizes.items = {}
+--@ Deliveries that wait for a vehicle: { [job] = true }, job = { identifier, rest, todo, now }
+local running = {}
 
 --@ A framework function that fails counts as refused
 local function try(fn, ...)
@@ -90,23 +92,50 @@ end
 ---@param over boolean|nil Items come past the weight and the limit
 ---@return table waiting
 function Prizes.deliver(player, identifier, things, reason, last, over)
-    local rest = {}
-    for pass = 1, 2 do
-        for i = 1, #things do
-            local thing = things[i]
-            if (thing.kind == "vehicle") == (pass == 2) then
-                if player and not (last and pass == 2) then
-                    rest[#rest + 1] = give(player, thing, reason, over)
-                else
-                    rest[#rest + 1] = thing
-                end
-            end
+    local rest, vehicles = {}, {}
+    for i = 1, #things do
+        local thing = things[i]
+        if thing.kind == "vehicle" then
+            vehicles[#vehicles + 1] = thing
+        elseif player then
+            rest[#rest + 1] = give(player, thing, reason, over)
+        else
+            rest[#rest + 1] = thing
         end
     end
-    if #rest > 0 then
+    local job = { identifier = identifier, rest = rest, todo = vehicles }
+    running[job] = true
+    Waiting.hold(identifier)
+    while #vehicles > 0 do
+        job.now = table.remove(vehicles, 1)
+        rest[#rest + 1] = (not player or last) and job.now or give(player, job.now, reason, over)
+        job.now = nil
+    end
+    if #rest > 0 and running[job] then
         Waiting.add(identifier, rest, last)
     end
+    running[job] = nil
+    Waiting.release(identifier)
     return rest
+end
+
+--@ The resource stops while a garage still works. What did not get its turn waits for the player, the one on its way is up to the garage
+function Prizes.stop()
+    for job in pairs(running) do
+        running[job] = nil
+        local rest = {}
+        for _, list in ipairs({ job.rest, job.todo }) do
+            for i = 1, #list do
+                rest[#rest + 1] = list[i]
+            end
+        end
+        if #rest > 0 then
+            Waiting.add(job.identifier, rest, true)
+        end
+        if job.now then
+            Console.warning("prizes", "the vehicle %s was on its way to %s when the resource stopped, look whether it arrived", job.now.name, job.identifier)
+        end
+    end
 end
 
 --@ Something the server does not know any more can never be taken, so it does not keep the player from opening the next box

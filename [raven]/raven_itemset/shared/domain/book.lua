@@ -144,12 +144,14 @@ function ItemsetBook.new(config)
                 say("%s: chance is for sets of the kind all, a prize that is drawn has a weight", out.name)
             elseif not out.chance then
                 say("%s: chance has to be above 0 and up to 100", out.name)
+                out.broken = true
             end
         end
         if raw.stock ~= nil then
-            out.stock = whole(raw.stock, 1)
+            out.stock = whole(raw.stock, 0)
             if not out.stock then
-                say("%s: stock has to be a whole number from 1", out.name)
+                say("%s: stock has to be a whole number, 0 takes it out", out.name)
+                out.broken = true
             elseif out.kind == "nothing" or out.kind == "list" then
                 say("%s: stock is for something a player can get", out.name)
                 out.stock = nil
@@ -158,6 +160,7 @@ function ItemsetBook.new(config)
                 Limits.named(out.stockName, say)
                 if shared[out.stockName] then
                     say("%s is there twice with a stock, give both a key of their own", out.key)
+                    out.broken = true
                 end
                 shared[out.stockName] = true
             end
@@ -232,6 +235,23 @@ function ItemsetBook.new(config)
             end
         end
         return out
+    end
+
+    --@ A stock or chance nobody can read would hand out more than the owner wants
+    local function broken(prizes)
+        for _, prize in ipairs(prizes) do
+            if prize.broken or prize.instead and prize.instead.broken or prize.list and broken(prize.list.prizes) then
+                return true
+            end
+        end
+        return false
+    end
+
+    --@ Runs read and tells whether it had nothing to complain about
+    local function clean(read, ...)
+        local before = #self.problems
+        local out = read(...)
+        return out, #self.problems == before
     end
 
     --@ What the player pays for one: { item = "coin" }, { account = "money", count = 500 } or a list of them
@@ -368,6 +388,8 @@ function ItemsetBook.new(config)
             return say("has no prizes")
         end
         set.pool = readPool(raw.pool, say, set)
+        --@ A mistake in what keeps a set from being free or endless turns it off, half a set is worse than none
+        local sound = (set.pool ~= nil or not raw.pool) and not broken(set.prizes) and not broken(set.always)
         set.guarantee = readGuarantee(raw.guarantee, say, set)
         set.stocked = stocked(set.always, stocked(set.prizes, {}, {}), {})
         set.style = readStyle(raw.style, say, set)
@@ -402,21 +424,33 @@ function ItemsetBook.new(config)
         end
         if raw.cost == nil and not raw.free then
             set.cost = set.item and { { kind = "item", name = set.item, count = 1 } } or {}
+        elseif raw.cost then
+            local good
+            set.cost, good = clean(readCost, raw.cost, say)
+            sound = sound and good
         else
-            set.cost = raw.cost and readCost(raw.cost, say) or {}
+            set.cost = {}
         end
+        local before = #self.problems
         for i, entry in ipairs(listOf(raw.limit)) do
             set.limits[#set.limits + 1] = Limits.read(entry, say, i == 1 and set.name or set.name .. "#" .. i)
         end
+        set.open = Things.readOpen(raw.open, say)
+        sound = sound and #self.problems == before
         set.free = raw.free == true
         set.full = readFull(raw.full, say)
         if raw.announce then
             set.announce = raw.announce == true and 1 or rank(raw.announce, say)
         end
-        set.open = Things.readOpen(raw.open, say)
         set.window = Things.over(config.Window, raw.window, WINDOW, say, "window")
         set.ownWindow = type(raw.window) == "table" and raw.window or {}
         Things.readPlace(set, { idle = raw.idle, time = raw.time }, say, nil, set.window)
+        if not sound then
+            for _, prize in ipairs(set.stocked) do
+                shared[prize.stockName] = nil
+            end
+            return say("is off until this is right")
+        end
         return set
     end
 
@@ -512,8 +546,9 @@ function ItemsetBook.new(config)
         if #out.sets == 0 then
             return say("has no set")
         end
+        local good, right = true, true
         if raw.cost ~= nil then
-            out.cost = readCost(raw.cost, say)
+            out.cost, good = clean(readCost, raw.cost, say)
         end
         for i, point in ipairs(listOf(raw.points)) do
             local coords = type(point) == "table" and point.coords or point
@@ -539,7 +574,10 @@ function ItemsetBook.new(config)
         out.ownWindow = type(raw.window) == "table" and raw.window or {}
         Things.readPlace(out, raw, say, config.Queue, out.window)
         out.act = Things.named(raw.act, config.Acts, say, "act")
-        out.open = Things.readOpen(raw.open, say)
+        out.open, right = clean(Things.readOpen, raw.open, say)
+        if not good or not right then
+            return say("is off until this is right")
+        end
         out.roam = Things.readRoam(raw.roam, out.points, say)
         return out
     end

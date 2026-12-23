@@ -47,7 +47,7 @@
 --@ weight       how likely, next to the others. 1 when left out, 0 only comes with the guarantee
 --@ chance       percent, only for the kind all and in always
 --@ rarity       a name of Config.Rarities
---@ stock        how many the whole server can win. stock = 1 is the only one there is
+--@ stock        how many the whole server can win. stock = 1 is the only one there is, 0 takes it out
 --@ key          a name for the stock, when the same thing is there twice
 --@ instead      for a weapon: what a player gets who has it already. Without it the weapon is left out for them
 --@ label, description, image

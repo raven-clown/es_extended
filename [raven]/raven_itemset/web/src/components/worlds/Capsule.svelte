@@ -13,7 +13,7 @@
   import Tile from "../Tile.svelte";
   import { chances, isBig, toneOf } from "../../lib/state.svelte.js";
   import { drawFrom } from "../../lib/rules.js";
-  import { busy, goods, press, rows, secret } from "../../lib/game.svelte.js";
+  import { busy, goods, press, rows, secret, several } from "../../lib/game.svelte.js";
   import { bezier, fadeBlur } from "../../lib/motion.js";
   import { more } from "../../lib/scroll.js";
   import { colorOf, glow, group, mix, put, rig, skin, THREE } from "../../lib/rig.js";
@@ -241,7 +241,7 @@
     <div class="top air"><Head {set} /><Close /></div>
     <Tabs />
     <div class="line scroll" use:more>
-      {#if haul.length > 1}
+      {#if several()}
         {#each haul as row, i (i)}<span in:fadeBlur><Loot {row} size={132} /></span>{/each}
       {:else if !secret()}
         {#each all as g (g.id)}<Tile prize={g.prize} size={132} amount={g.amount} corner={g.chance} note={g.gone || !g.chance ? g.note : ""} gone={g.gone} lock={g} />{/each}

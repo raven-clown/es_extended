@@ -94,7 +94,6 @@ Config.Locale = {
         ticket_hint = "Choose a ticket",
         sold_out = "Nothing left",
         rounds = "Ammo %s",
-        more = "%s more",
         idle_soon = "Closes in %s seconds",
         d = "d", h = "h", m = "m", s = "s",
     },

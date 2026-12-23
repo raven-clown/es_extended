@@ -12,7 +12,7 @@
   import Tile from "../Tile.svelte";
   import { chances, toneOf } from "../../lib/state.svelte.js";
   import { amountOf, drawFrom, stripOf } from "../../lib/rules.js";
-  import { goods, rows, secret } from "../../lib/game.svelte.js";
+  import { goods, rows, secret, several } from "../../lib/game.svelte.js";
   import { dissolve } from "../../lib/motion.js";
   import { placeOf, SPIN, ticker } from "../../lib/play.js";
   import { sideways } from "../../lib/scroll.js";
@@ -71,7 +71,7 @@
   </div>
 
   <div class="shelf" use:sideways>
-    {#if haul.length > 1}
+    {#if several()}
       {#each haul as row, i (i)}<span in:dissolve={{ delay: i * 30 }}><Loot {row} size={108} /></span>{/each}
     {:else if !secret()}
       {#each all as g (g.id)}<span in:dissolve><Tile prize={g.prize} size={108} amount={g.amount} corner={g.chance} note={g.gone || !g.chance ? g.note : ""} gone={g.gone} lock={g} /></span>{/each}

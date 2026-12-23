@@ -234,6 +234,7 @@ local function show(playerId, session)
     end
     if not counts or not waiting then
         sessions[playerId] = nil
+        Places.leave(playerId)
         refuse(playerId, "try_later")
         return false
     end
@@ -597,20 +598,26 @@ RegisterNetEvent("raven_itemset:take", function()
         end
     end
     working[playerId] = nil
-    local left = list and Prizes.blocking(rest) or 0
+    --@ Nothing could be taken out, so all of it still waits
+    local left = Prizes.blocking(things and rest or list and Waiting.of(identifier) or {})
     TriggerClientEvent("raven_itemset:taken", playerId, left)
     if things and #rest < #things then
         Config.FrameworkNotify(playerId, "waiting_taken", "success")
     elseif left > 0 then
-        local why, name = Prizes.full(player, { rest[1] })
+        local why, name
+        if player and rest[1] then
+            why, name = Prizes.full(player, { rest[1] })
+        end
         Config.FrameworkNotify(playerId, why or "try_later", "error", name)
     end
 end)
 
 RegisterNetEvent("raven_itemset:leave", function()
-    sessions[source] = nil
-    settle(source)
-    Places.leave(source)
+    local playerId = source
+    sessions[playerId] = nil
+    --@ The next one in line does not wait for a vehicle of this one
+    Places.leave(playerId)
+    settle(playerId)
 end)
 
 RegisterNetEvent("raven_itemset:ready", function()
@@ -620,9 +627,9 @@ RegisterNetEvent("raven_itemset:ready", function()
 end)
 
 local function left(playerId, identifier)
-    settle(playerId)
     sessions[playerId] = nil
     Places.leave(playerId)
+    settle(playerId)
     if identifier then
         Waiting.forget(identifier)
     end
@@ -635,8 +642,9 @@ AddEventHandler(Config.EventRoute.playerDropped, function(playerId)
 end)
 
 AddEventHandler("playerDropped", function()
-    left(source)
-    buckets[source], working[source] = nil, nil
+    local playerId = source
+    buckets[playerId], working[playerId] = nil, nil
+    left(playerId)
 end)
 
 local function offer(item)
@@ -724,6 +732,7 @@ AddEventHandler("onResourceStop", function(name)
         for playerId in pairs(pending) do
             settle(playerId, true)
         end
+        Prizes.stop()
         Counters.flush(true)
         return
     end
@@ -758,7 +767,7 @@ exports("give", function(playerId, setName, count, options)
     playerId = tonumber(playerId)
     count = math.tointeger(tonumber(count or 1))
     local player = playerId and Config.FrameworkPlayer(playerId)
-    if not set or not player or not count or count < 1 or count > 100 or set.kind == "pick" or off[set] then
+    if not set or not player or not count or count < 1 or count > 100 or set.kind == "pick" or off[set] or disabled[set.name] then
         return nil
     end
     settle(playerId)
@@ -776,7 +785,9 @@ exports("give", function(playerId, setName, count, options)
     keep(set)
     local session = { set = set, identifier = player.identifier, free = 0 }
     local quiet = type(options) ~= "table" or not options.show
-    send(playerId, session, player, results, Rules.merge(results), {}, opened, numbersOf(session, player, counts, waiting), quiet)
+    --@ Who looks at the same set keeps what they can do there
+    local looks = sessions[playerId] and sessions[playerId].set == set and sessions[playerId] or session
+    send(playerId, session, player, results, Rules.merge(results), {}, opened, numbersOf(looks, player, counts, waiting), quiet)
     local things = pending[playerId].things
     if quiet then
         settle(playerId)
