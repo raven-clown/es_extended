@@ -1,0 +1,73 @@
+--@ Vaults a craft can take its ingredients and money from. A recipe or a table lists them:
+--@   vaults = { { source = "raven_vault", vault = "personal" }, { source = "raven_vault", vault = "police", jobs = { police = 2 } } }
+--@ The player picks one of them at the table. What they carry is used first, the vault gives the rest. Items in needs, boost
+--@ and protect and every weapon have to be on the player, and what is made always goes to the player.
+--@
+--@ To use another vault script, add an entry with its name and these five functions:
+--@ ready()                       true while the script runs
+--@ list(playerId, player, spec)  the vaults of this entry the player may take from right now: { { id = ..., label = ... }, ... }.
+--@                               spec is the entry of the recipe with every field you wrote in it. label is optional
+--@ read(id, spec)                { items = { [name] = count }, accounts = { [name] = amount } }, or nil when it can not be read
+--@ remove(id, kind, name, count, playerId, spec, logged)
+--@                               true when all of it was taken. kind is "item" or "account". logged is true when the log of the
+--@                               craft names it, false for a table with log = false: then the vault should write it down
+--@ give(id, kind, name, count, playerId, spec, logged)
+--@                               puts it back, true when it is in the vault again. The player may have left
+Config.VaultSources = {
+    --@ vault = the name in config.vaults.lua of raven_vault. raven_vault itself checks job, grade, item, its take rule, what may be
+    --@ stored and its hooks, and writes its own log
+    raven_vault = {
+        ready = function()
+            return GetResourceState("raven_vault") == "started"
+        end,
+        list = function(playerId, player, spec)
+            local id = exports.raven_vault:canTake(playerId, spec.vault)
+            return id and { { id = id } } or {}
+        end,
+        read = function(id, spec)
+            return exports.raven_vault:getVault(id, spec.vault or "personal")
+        end,
+        remove = function(id, kind, name, count, playerId, spec, logged)
+            return exports.raven_vault:takeFor(playerId, spec.vault, id, kind == "account" and "accounts" or "items", name, count, logged) == true
+        end,
+        give = function(id, kind, name, count, playerId, spec, logged)
+            return exports.raven_vault:returnFor(playerId, spec.vault, id, kind == "account" and "accounts" or "items", name, count, logged) == true
+        end,
+    },
+
+    --@ type = "group" lists the vaults of that group the player owns, type = "society" the vault of a job: write jobs next to it,
+    --@ without jobs nobody can use it
+    nc_vault = {
+        ready = function()
+            return GetResourceState("nc_vault") == "started"
+        end,
+        list = function(playerId, player, spec)
+            local society = spec.type == "society"
+            if society and not spec.jobs then
+                return {}
+            end
+            return Config.DatabaseVaults(spec.group, not society and player.identifier or nil) or {}
+        end,
+        read = function(id)
+            local vault = exports.nc_vault:GetVault(id)
+            if not vault then
+                return nil
+            end
+            local accounts, items = vault.getStorage()
+            return { items = items, accounts = accounts }
+        end,
+        remove = function(id, kind, name, count)
+            local vault = exports.nc_vault:GetVault(id)
+            local taken = vault and (kind == "account" and vault.removeAccount or vault.removeItem)(name, count)
+            if taken and taken < count then
+                (kind == "account" and vault.addAccount or vault.addItem)(name, taken)
+                return false
+            end
+            return taken == count
+        end,
+        give = function(id, kind, name, count)
+            local vault = exports.nc_vault:GetVault(id)
+            return vault ~= nil and (kind == "account" and vault.addAccount or vault.addItem)(name, count) == count
+        end,
+    },
+}

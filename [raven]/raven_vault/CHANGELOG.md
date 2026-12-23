@@ -2,6 +2,13 @@
 
 All notable changes to raven_vault. Versions follow [semantic versioning](https://semver.org).
 
+## [2.10.0] - 2026-12-23
+
+### Added
+- Export `canTake(playerId, vaultName)`: the storage id when the player may take from that vault right now. raven_crafting uses it to take ingredients from vaults
+- Exports `takeFor` and `returnFor`: take something out for a player and put it back, with the rules, hooks and log of the vault
+- `getVault(id, vaultName)` with the name of a vault leaves out what may not be stored there
+
 ## [2.9.0] - 2026-12-23
 
 ### Changed

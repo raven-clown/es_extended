@@ -286,7 +286,7 @@ RegisterNetEvent(Config.EventRoute.playerDeath, function()
     end
 end)
 
-local CHECK_FIELDS <const> = { "job", "isAdmin", "getInventoryItem" }
+local CHECK_FIELDS <const> = { "identifier", "job", "isAdmin", "getInventoryItem" }
 
 local function recheck(playerId)
     local s = sessions[playerId]
@@ -355,6 +355,72 @@ exports("getStorageId", function(playerId, key)
     return player and v and storageId(player, v) or nil
 end)
 
+--@ The storage id when the player may take from this vault right now, for scripts that use what is in it.
+--@ Job, grade, item, take grade, routing bucket and the CanOpen hook count, the distance does not. A vault that costs
+--@ something to open is never open this way
+local function reach(playerId, key)
+    local v = vaults[key or "personal"]
+    local player = v and not v.cfg.cost and Config.FrameworkPlayer(playerId, CHECK_FIELDS) or nil
+    if not player or accessError(playerId, player, v, {}) or not Rules.gradeOk(v.cfg.take, player.job, player.grade) then
+        return nil
+    end
+    if v.cfg.bucket ~= nil and GetPlayerRoutingBucket(playerId) ~= v.cfg.bucket then
+        return nil
+    end
+    return storageId(player, v), v, player
+end
+
+exports("canTake", function(playerId, key)
+    playerId = tonumber(playerId)
+    local id, v = reach(playerId, key)
+    return id and RavenHooks.allow("CanOpen", playerId, v.key, id) and id or nil
+end)
+
+local function moved(playerId, key, id, act, kind, name, amount, by, logged)
+    rebroadcast(id)
+    RavenHooks.run("OnMove", playerId, key, id, act, kind, name, amount)
+    if logged == true then
+        return
+    end
+    log("Vault script " .. act, ("%s [%s] %s %s x%s %s %s with %s"):format(GetPlayerName(playerId) or "?", playerId, act == "put" and "put" or "took",
+        name, amount, act == "put" and "back into" or "from", id, by))
+end
+
+local SCRIPTS_MOVE <const> = { items = true, accounts = true }
+
+--@ Takes from a vault for a player who does not have it open, with every rule, hook and log of taking it by hand.
+--@ id is what canTake returned, kind is "items" or "accounts". true when all of it is out of the vault.
+--@ logged = true writes no log here, for a script that puts it in a log of its own
+exports("takeFor", function(playerId, key, id, kind, name, amount, logged)
+    local by = GetInvokingResource() or "?"
+    playerId, amount = tonumber(playerId), RavenStorage.toAmount(amount)
+    local mine, v = reach(playerId, key)
+    if not mine or mine ~= id or not amount or not SCRIPTS_MOVE[kind] or not RavenStorage.validName(name) or not RavenStorage.allowed(v.rules, kind, name) then
+        return false
+    end
+    if not RavenHooks.allow("WillMove", playerId, v.key, id, "take", kind, name, amount) then
+        return false
+    end
+    --@ The hook may have waited. A script that stopped meanwhile can not give back what it takes
+    if by ~= "?" and GetResourceState(by) ~= "started" or reach(playerId, key) ~= id or not store:remove(id, kind, name, amount) then
+        return false
+    end
+    moved(playerId, v.key, id, "take", kind, name, amount, by, logged)
+    return true
+end)
+
+--@ Puts back what takeFor took. The player may have left meanwhile, and a vault that is full takes it anyway
+exports("returnFor", function(playerId, key, id, kind, name, amount, logged)
+    local by = GetInvokingResource() or "?"
+    local v = vaults[key or "personal"]
+    playerId, amount = tonumber(playerId), RavenStorage.toAmount(amount)
+    if not playerId or not v or not amount or not SCRIPTS_MOVE[kind] or not RavenStorage.validName(name) or not store:add(id, kind, name, amount) then
+        return false
+    end
+    moved(playerId, v.key, id, "put", kind, name, amount, by, logged)
+    return true
+end)
+
 exports("personalId", function(identifier, key)
     local v = vaults[key or "personal"]
     return Rules.personalId(v and v.cfg, identifier)
@@ -383,12 +449,24 @@ exports("fits", function(id, kind, name, amount, key)
     return store:fits(id, name, amount, v.rules)
 end)
 
-exports("getVault", function(id)
+--@ With the name of a vault only what may be stored there, everything otherwise
+exports("getVault", function(id, key)
     local data = store:load(id)
     if not data then
         return nil
     end
-    return json.decode(json.encode({ items = data.items, accounts = data.accounts, weapons = data.weapons }))
+    local out = json.decode(json.encode({ items = data.items, accounts = data.accounts, weapons = data.weapons }))
+    local v = key and vaults[key]
+    if v then
+        for _, kind in ipairs({ "items", "accounts" }) do
+            for name in pairs(data[kind]) do
+                if not RavenStorage.allowed(v.rules, kind, name) then
+                    out[kind][name] = nil
+                end
+            end
+        end
+    end
+    return out
 end)
 
 exports("addItem", function(id, kind, name, amount, extra)

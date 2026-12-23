@@ -30,7 +30,7 @@ local function whole(value, most)
     return value and math.min(most, math.max(0, value)) or 0
 end
 
---@ Waits until the game is over. true when it was won, false when it was lost, nil when it could not start.
+--@ Waits until the game is over. true when it was won, false when it was lost, nil when it could not start or this resource stopped.
 --@ The second value is { reason, perfect, misses, time }. The player's game answers, but never sooner than it can be won
 local function start(player, name, options)
     --@ Only known until something waits
@@ -129,7 +129,12 @@ AddEventHandler("onResourceStop", function(resource)
         end
     end
     for i = 1, #list do
-        stop(list[i])
+        --@ Nobody loses because the server restarts the games
+        if resource == OWN then
+            finish(list[i], nil)
+        else
+            stop(list[i])
+        end
     end
 end)
 
