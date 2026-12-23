@@ -363,9 +363,23 @@ test("radio: the item waits until the inventory is closed", function()
     local waiting = world.threads[#world.threads]
     assert(coroutine.resume(waiting))
     eq(world.exported.isOpen(), false)
+    fire("raven_radiolist:open")
+    eq(world.threads[#world.threads], waiting)
     world.busy = false
     assert(coroutine.resume(waiting))
     eq(world.exported.isOpen(), true)
+end)
+
+test("radio: back on the same channel at once is one message", function()
+    boot()
+    nui("ready")
+    world.changed(7)
+    local first = world.threads[#world.threads]
+    world.changed(0)
+    world.changed(7)
+    assert(coroutine.resume(first))
+    assert(coroutine.resume(world.threads[#world.threads]))
+    eq(world.told, { Config.Locale.left, "Radio channel 7" })
 end)
 
 test("radio: the talk key comes up when the server takes the player off", function()

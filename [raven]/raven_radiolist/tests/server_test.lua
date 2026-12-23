@@ -82,7 +82,7 @@ local function boot(change, present)
     --@ The voice resource, as far as it matters here
     world.put = function(id, channel)
         if channel > 0 and world.guards[channel] and not world.guards[channel](id) or world.deaf then channel = 0 end
-        world.voice[id], world.state[id] = channel > 0 and channel or nil, channel
+        world.voice[id], world.state[id] = channel ~= 0 and channel or nil, channel
         world.changed("player:" .. id)
     end
     load_module("raven_radiolist/server/main.lua")
@@ -141,6 +141,7 @@ test("radiolist server: players on one channel get each other's names and tags",
     ready(1, 2)
     join(1, 7)
     join(2, 7)
+    world.asked = 0
     local sent = tick()
     eq(#sent, 2)
     eq(sent[1][1], "raven_radiolist:list")
@@ -567,6 +568,9 @@ end)
 
 test("radiolist server: after a restart scripts have time to let their players in", function()
     boot(function() world.early = true end)
+    world.players[3].job = nil
+    world.voice[3], world.state[3] = 7, 7
+    world.changed("player:3")
     world.voice[2], world.state[2] = 1, 1
     world.changed("player:2")
     tick()
@@ -575,7 +579,11 @@ test("radiolist server: after a restart scripts have time to let their players i
     world.now = world.now + 3000
     fire("esx:setJob", nil, 2)
     tick()
-    eq({ world.voice[2], told() }, { 1, "" })
+    eq({ world.voice[2], world.voice[3], told() }, { 1, 7, "" })
+    world.now = world.now + 60000
+    fire("esx:setJob", nil, 3)
+    tick()
+    eq(world.voice[3], nil)
     boot(function() world.early = true end, { "2" })
     world.voice[2], world.state[2] = 1, 1
     tick()
@@ -597,4 +605,96 @@ test("radiolist server: a restart of the voice resource is no cheat and keeps wh
     ask(2, 1)
     eq(told(), "")
     eq(world.voice[2], 1)
+end)
+
+test("radiolist server: a refused channel does not cost the one a script put the player on", function()
+    boot()
+    world.exported.setChannel(2, 1)
+    tick()
+    ask(2, 3)
+    eq(told(), "restricted")
+    fire("esx:setJob", nil, 2)
+    tick()
+    eq({ world.voice[2], told() }, { 1, "" })
+end)
+
+test("radiolist server: a hook that brings others along", function()
+    boot(function(config) config.Hooks.OnChannel = function(playerId, channel)
+        if playerId == 1 and channel then world.exported.setChannel(2, channel) end
+    end end)
+    ask(1, 1)
+    world.voice[3], world.state[3] = 7, 7
+    world.changed("player:3")
+    for _ = 1, 3 do
+        fire("esx:setJob", nil, 2)
+        tick()
+    end
+    eq({ world.exported.getChannel(2), told(), #world.said }, { 1, "", 0 })
+end)
+
+test("radiolist server: a script that lets a player in counts more than a hook that still waits", function()
+    for _, export in ipairs({ "allowChannel", "setChannel" }) do
+        local waiting
+        boot(function(config) config.Hooks.CanJoin = function()
+            waiting = coroutine.running()
+            coroutine.yield()
+            return false
+        end end)
+        sneak(2, 7)
+        tick()
+        world.exported[export](2, 7)
+        assert(coroutine.resume(waiting))
+        tick()
+        eq({ world.voice[2], told() }, { 7, "" })
+    end
+    local waiting
+    boot(function(config) config.Hooks.CanJoin = function() coroutine.yield() return true end end)
+    world.now, source = world.now + 1000, 2
+    waiting = coroutine.create(function() fire("raven_radiolist:join", 2, 7) end)
+    assert(coroutine.resume(waiting))
+    world.exported.setChannel(2, 1)
+    assert(coroutine.resume(waiting))
+    eq(world.voice[2], 1)
+end)
+
+test("radiolist server: a logout while the hook waits leaves no trace in the list", function()
+    local waiting
+    boot(function(config) config.Hooks.CanJoin = function()
+        waiting = coroutine.running()
+        coroutine.yield()
+        return true
+    end end)
+    sneak(2, 7)
+    tick()
+    fire("esx:playerLogout", nil, 2)
+    assert(coroutine.resume(waiting))
+    eq({ world.exported.getChannel(2), #world.logs }, { 0, 0 })
+end)
+
+test("radiolist server: numbers below the range are no way out", function()
+    boot()
+    for _, channel in ipairs({ -5, 1.5, 1e300, -math.huge, math.huge }) do
+        sneak(2, channel, true)
+        tick()
+        eq({ world.voice[2], told() }, { nil, "bad_channel" })
+    end
+end)
+
+test("radiolist server: a channel nobody is on does not replace the real one", function()
+    boot()
+    world.put(2, 7)
+    world.state[2] = 8
+    world.changed("player:2")
+    tick()
+    eq(world.exported.getChannel(2), 7)
+end)
+
+test("radiolist server: a player on an open channel is found after a restart", function()
+    boot()
+    world.voice[2] = 15
+    for _ = 1, 3 do
+        assert(coroutine.resume(world.threads[3]))
+    end
+    tick()
+    eq(world.exported.getChannel(2), 15)
 end)

@@ -3,6 +3,8 @@ local book = RadioPage.book
 local opened = false
 --@ The channel this player is on, and the one before the voice resource stopped
 local tuned, again = Config.VoiceChannel(), 0
+--@ Counts the changes of the channel, and whether the item waits for the inventory to close
+local changes, waiting = 0, false
 
 local function say(text, kind, code)
     if opened and kind == "error" then
@@ -88,6 +90,8 @@ AddStateBagChangeHandler(Config.VoiceRoute.state, ("player:%s"):format(GetPlayer
     if channel == before then
         return
     end
+    changes = changes + 1
+    local mine = changes
     if channel == 0 then
         if not RadioList.shows(before) then
             sayKey("left", "info")
@@ -99,7 +103,7 @@ AddStateBagChangeHandler(Config.VoiceRoute.state, ("player:%s"):format(GetPlayer
         if RadioList.mode() ~= "hidden" then
             Wait(1500)
         end
-        if tuned == channel and not RadioList.shows(channel) then
+        if changes == mine and not RadioList.shows(channel) then
             sayKey("joined", "info", channel)
         end
     end)
@@ -111,14 +115,20 @@ end)
 
 --@ From the item. The inventory may need a moment to close
 RegisterNetEvent("raven_radiolist:open", function()
+    if waiting or opened then
+        return
+    end
+    waiting = true
     CreateThread(function()
         for _ = 1, 20 do
             local focused = IsNuiFocused()
-            if not focused or focused == 0 then
-                return open()
+            if opened or not focused or focused == 0 then
+                break
             end
             Wait(100)
         end
+        waiting = false
+        open()
     end)
 end)
 
