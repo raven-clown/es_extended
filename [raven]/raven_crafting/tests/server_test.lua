@@ -14,14 +14,18 @@ end
 local world
 
 function GetGameTimer() return world.time end
+function GetConvar(_, default) return default end
 function GetCurrentResourceName() return "raven_crafting" end
 function GetInvokingResource() return "some_job" end
 function GetResourceState(name) return world.started[name] and "started" or "missing" end
+function RegisterCommand(name, fn) world.commands[name] = fn end
+function joaat(text) return #text end
+GlobalState = { set = function(_, name, value) world.state[name] = value end }
 function CreateThread(fn) world.threads[#world.threads + 1] = coroutine.create(fn) end
 function Wait(ms) coroutine.yield(ms) end
 function AddEventHandler(name, fn) world.handlers[name] = fn end
 function RegisterNetEvent(name, fn) world.handlers[name] = fn end
-function TriggerEvent() end
+function TriggerEvent(...) world.events[#world.events + 1] = { ... } end
 function TriggerClientEvent(name, target, ...) world.sent[#world.sent + 1] = { name, target, ... } end
 function GetPlayers()
     world.reads = world.reads + 1
@@ -39,7 +43,24 @@ function GetPlayerRoutingBucket(id) return world.bucket[tonumber(id)] or 0 end
 function Player() return { state = {} } end
 
 promise = { new = function() local p = {} function p:resolve(v) self.value = v end return p end }
-Citizen = { Await = function(p) return p.value end, CreateThreadNow = function(fn) fn() end }
+Citizen = {
+    Await = function(p)
+        while p.value == nil do
+            coroutine.yield(0)
+        end
+        return p.value
+    end,
+    CreateThreadNow = function(fn)
+        local thread = coroutine.create(fn)
+        local ok, err = coroutine.resume(thread)
+        if not ok then
+            error(err)
+        end
+        if coroutine.status(thread) ~= "dead" then
+            world.threads[#world.threads + 1] = thread
+        end
+    end,
+}
 
 MySQL = {
     ready = function(cb) cb() end,
@@ -55,6 +76,10 @@ MySQL = {
     update = { await = function(sql, values)
         if world.dbDown then
             error("no database")
+        end
+        if sql:find("DELETE", 1, true) then
+            world.deleted[#world.deleted + 1] = values
+            return 1
         end
         world.saves[#world.saves + 1] = values
         return 1
@@ -125,7 +150,7 @@ exports = setmetatable({
         getVault = function(_, id) return world.vaults[id:match("^[^:]+")] end,
         takeFor = function(_, playerId, key, id, bucket, name, count, logged)
             world.logged = logged
-            eq({ playerId, key }, { 1, "home" })
+            eq({ world.may[playerId], key }, { true, "home" })
             local bag = world.vaults[id:match("^[^:]+")][bucket]
             if world.onVault then
                 world.onVault()
@@ -144,6 +169,15 @@ exports = setmetatable({
             local bag = world.vaults[id:match("^[^:]+")][bucket]
             bag[name] = (bag[name] or 0) + count
             return true
+        end,
+    },
+    my_exp = {
+        add = function(_, ...)
+            world.told[#world.told + 1] = { ... }
+            if world.onTell then
+                world.onTell()
+            end
+            return world.answer
         end,
     },
     raven_minigames = {
@@ -187,7 +221,7 @@ local function load(recipes, tweak, extra, booting)
     world = {
         booting = booting,
         time = 100000, handlers = {}, sent = {}, logs = {}, api = {}, bucket = {}, threads = {}, console = {}, loaded = {}, games = {}, game = true,
-        rows = {}, saves = {}, dead = {}, guarded = {}, vip = {}, may = { [1] = true }, started = { raven_vault = true, raven_minigames = true }, reads = 0,
+        rows = {}, saves = {}, deleted = {}, commands = {}, state = {}, events = {}, told = {}, exp = {}, dead = {}, guarded = {}, vip = {}, may = { [1] = true }, started = { raven_vault = true, raven_minigames = true }, reads = 0,
         vaults = {}, players = { [1] = player(1, "char:one"), [2] = player(2, "char:two") },
         coords = { [1] = vector3(table.unpack(BENCH)), [2] = vector3(table.unpack(BENCH)) },
     }
@@ -205,7 +239,7 @@ local function load(recipes, tweak, extra, booting)
     run(manifest, "server_scripts")
     --@ A roll of 50 unless a test says otherwise
     world.roll = 0.5
-    math.random = function() return world.roll end
+    math.random = function(most) return most or world.roll end
     world.threads = {}
 end
 
@@ -237,6 +271,18 @@ local function finish(each)
         end
     end
     error("a craft never ended")
+end
+
+local function tick(ms)
+    world.time = world.time + (ms or 1000)
+    for _, thread in ipairs(world.threads) do
+        if coroutine.status(thread) == "suspended" then
+            local ok, err = coroutine.resume(thread)
+            if not ok then
+                error(err)
+            end
+        end
+    end
 end
 
 local function start(id, recipe, count, more)
@@ -406,7 +452,7 @@ test("a_limit_holds_after_a_restart_and_is_written_in_one_query", function()
     start(1, 1, 5)
     finish()
     eq(world.players[1].items.sword, 2)
-    eq(told(), { "You can craft this again in 60 minutes" })
+    eq(told(), { "You can do this again in 60 minutes" })
     CraftCounters.flush()
     eq(#world.saves, 1)
     local row = world.saves[1]
@@ -448,13 +494,49 @@ end
 
 test("a_vault_gives_what_the_player_does_not_carry", function()
     vaulted()
-    eq(sent("raven_crafting:opened", 1)[1], { "raven_crafting:opened", 1, 1, 1, {}, { { 1, false, { 500, 10, 2 } } } })
+    eq(sent("raven_crafting:opened", 1)[1], { "raven_crafting:opened", 1, 1, 1, {}, { { 1, false, { 500, 10, 2 }, 6 } } })
     start(1, 1, 1, { vault = 1 })
     finish()
     local me, home = world.players[1], world.vaults.home
     eq({ me.items.iron, me.items.sword, me.money.money }, { 0, 1, 0 })
     eq({ home.items.iron, home.items.wood, home.accounts.money }, { 7, 1, 430 })
     eq(world.logs[1][2], "Player1 [1] made sword x1 at bench, from the vault home:1 of raven_vault: iron x3, money x70, wood x1")
+    eq(sent("raven_crafting:stored", 1), { { "raven_crafting:stored", 1, 1, { 430, 7, 1 } } })
+end)
+
+test("the_window_hears_what_a_vault_has_left_also_after_opening_it_again", function()
+    vaulted()
+    world.vaults.home.items.wood = 1
+    start(1, 1, 1, { vault = 1 })
+    fire(1, "raven_crafting:open", 1, 1)
+    finish()
+    eq(sent("raven_crafting:stored", 1)[1][4], { 430, 7 })
+    vaulted()
+    hold({ iron = 4, wood = 1 })
+    world.players[1].money.money = 100
+    start(1, 1, 1, { vault = 1 })
+    finish()
+    eq(#sent("raven_crafting:stored", 1), 0)
+end)
+
+test("opening_a_table_names_what_the_player_can_not_craft", function()
+    load({ SWORD, { name = "two", gives = { item = "sword" }, uses = { item = "iron" }, methods = { { jobs = { smith = 2 } }, { name = "vip", require = { vip = true } } } },
+        { gives = { item = "plasma" }, uses = { item = "iron" } } })
+    fire(1, "raven_crafting:open", 1, 1)
+    eq(sent("raven_crafting:opened", 1)[1][7], { { 2, 1, 1 }, { 2, 2, 1 }, { 3, 0, 2 } })
+    load({ SWORD })
+    fire(1, "raven_crafting:open", 1, 1)
+    eq(#sent("raven_crafting:opened", 1)[1], 6)
+end)
+
+test("the_window_hears_how_much_of_a_limit_is_used", function()
+    load({ { gives = { item = "sword" }, uses = { item = "iron" }, limit = { count = 2, hours = 1 } } })
+    hold({ iron = 9 })
+    start(1, 1, 2)
+    finish()
+    local made = sent("raven_crafting:made", 1)
+    eq({ made[1][5][1][1], made[1][5][1][2], made[2][5][1][2] }, { 1, 1, 2 })
+    eq(made[2][5][1][3] > 3500, true)
 end)
 
 test("without_picking_the_vault_only_the_inventory_counts", function()
@@ -835,7 +917,7 @@ test("players_close_by_get_the_effect_from_one_look_at_everyone", function()
     finish()
     local near = sent("raven_crafting:nearby")
     eq(#near, 2)
-    eq(near[1], { "raven_crafting:nearby", 2, 1, 1, 1, 1, 1 })
+    eq(near[1], { "raven_crafting:nearby", 2, 1, 1, 1, 1, 1, 1 })
     eq(world.reads, 1)
 end)
 
@@ -890,4 +972,684 @@ test("too_many_requests_are_dropped", function()
         world.handlers["raven_crafting:open"](1, 1)
     end
     eq(#sent("raven_crafting:opened"), 4)
+end)
+
+test("two_players_never_get_the_same_thing_out_of_one_vault", function()
+    for _, slow in ipairs({ false, true }) do
+        vaulted()
+        world.may[2] = true
+        world.vaults.home.items = { iron = 4, wood = 5 }
+        for id = 1, 2 do
+            world.players[id].items.iron = 0
+            world.players[id].money.money = 100
+            fire(id, "raven_crafting:open", 1, 1)
+        end
+        --@ Another script takes its time to answer, both crafts wait in it together
+        world.onVault = slow and function() Wait(50) end or nil
+        start(1, 1, 1, { vault = 1 })
+        start(2, 1, 1, { vault = 1 })
+        finish()
+        local one, two, home = world.players[1], world.players[2], world.vaults.home
+        eq((one.items.sword or 0) + (two.items.sword or 0), 1)
+        eq({ home.items.iron, home.items.wood }, { 0, 4 })
+        eq(one.money.money + two.money.money, 100)
+        eq(#told(1) + #told(2), 1)
+    end
+end)
+
+test("the_owner_emptying_the_vault_during_a_craft_costs_the_crafter_nothing", function()
+    vaulted()
+    start(1, 1, 1, { vault = 1 })
+    world.vaults.home.items.iron = 0
+    finish()
+    eq({ world.players[1].items.iron, world.players[1].money.money, world.vaults.home.items.wood }, { 1, 30, 2 })
+    eq(world.players[1].items.sword, nil)
+end)
+
+local function parcels(send, more)
+    local recipe = { name = "parcel", label = "Parcel", image = "box.png", uses = { item = "iron" }, send = send }
+    for key, value in pairs(more or {}) do
+        recipe[key] = value
+    end
+    load({ recipe })
+    hold({ iron = 5 })
+end
+
+test("a_recipe_without_a_result_tells_another_script_and_counts_as_made", function()
+    parcels({ { export = "my_exp:add", args = { 50, "driving" } }, { event = "my:event", on = "failed" }, { clientEvent = "my:page", on = "always" } })
+    start(1, 1, 2)
+    finish()
+    eq(world.players[1].items.iron, 3)
+    eq(#world.told, 2)
+    local row = world.told[1]
+    eq({ row[1], row[2], row[3], row[4].recipe, row[4].table, row[5] }, { 1, 50, "driving", "parcel", "bench", "success" })
+    eq({ world.events, #sent("my:page", 1) }, { {}, 2 })
+    eq(sent("raven_crafting:ended", 1)[1], { "raven_crafting:ended", 1, 2, 0 })
+    eq(world.logs[1][2], "Player1 [1] made parcel x2 at bench")
+end)
+
+test("a_script_that_is_not_there_does_not_stop_a_craft", function()
+    parcels({ export = "gone:add" }, { gives = { item = "sword" } })
+    start(1, 1)
+    finish()
+    eq({ world.players[1].items.iron, world.players[1].items.sword }, { 4, 1 })
+    eq(world.console[1]:find("error send gone:add of parcel failed", 1, true), 1)
+end)
+
+test("a_script_that_has_to_agree_can_refuse", function()
+    parcels({ export = "my_exp:add", must = true }, { gives = { item = "sword" }, limit = { count = 1, ever = true } })
+    world.answer = false
+    start(1, 1)
+    finish()
+    eq({ world.players[1].items.iron, world.players[1].items.sword, told() }, { 5, nil, { Config.Locale.send_refused } })
+    world.answer = nil
+    start(1, 1)
+    finish()
+    eq({ world.players[1].items.iron, world.players[1].items.sword, #world.told }, { 4, 1, 2 })
+    start(1, 1)
+    eq(told()[2], Config.Locale.limit_over)
+end)
+
+test("what_was_agreed_to_goes_through_whatever_the_bag_says", function()
+    parcels({ export = "my_exp:add", must = true }, { gives = { item = "sword" } })
+    world.players[1].refuse = "sword"
+    start(1, 1)
+    finish()
+    eq({ world.players[1].items.iron, world.players[1].items.sword }, { 4, 1 })
+    parcels({ export = "my_exp:add", must = true }, { gives = { item = "sword" } })
+    world.answer = false
+    world.onTell = function() source = 1 world.handlers.playerDropped() world.players[1] = nil end
+    start(1, 1)
+    finish()
+    eq(world.console, { "error trade iron x1 could not go back to char:one (id 1)" })
+end)
+
+local function experienced(recipe, have)
+    load({ recipe }, function()
+        Config.Customs = { exp = { label = "Experience" } }
+    end)
+    world.exp[1] = have
+    Config.CustomActions = { exp = {
+        get = function(id) return world.exp[id] end,
+        take = function(id, count) world.exp[id] = world.exp[id] - count return not world.expBroken end,
+        give = function(id, count) world.exp[id] = world.exp[id] + count end,
+    } }
+    world.handlers["esx:itemsRefreshed"]()
+end
+
+test("experience_of_another_script_is_taken_and_given_like_an_item", function()
+    experienced({ gives = { custom = "exp", count = 50 }, uses = { item = "iron" } }, 10)
+    hold({ iron = 2 })
+    fire(1, "raven_crafting:open", 1, 1)
+    eq(sent("raven_crafting:opened", 1)[1][8], { 10 })
+    start(1, 1, 2)
+    finish()
+    eq({ world.exp[1], world.players[1].items.iron }, { 110, 0 })
+    eq(sent("raven_crafting:customs", 1)[2], { "raven_crafting:customs", 1, 1, { 110 } })
+    experienced({ gives = { item = "sword" }, uses = { custom = "exp", count = 100 } }, 150)
+    start(1, 1, 2)
+    finish()
+    eq({ world.exp[1], world.players[1].items.sword }, { 50, 1 })
+    eq(told(), { "You need 50 more exp" })
+end)
+
+test("a_limit_of_the_whole_server_is_never_passed_by_two_at_once", function()
+    load({ { gives = { item = "sword" }, uses = { item = "iron" }, limit = { count = 1, every = "day", per = "server" } } })
+    hold({ iron = 5 })
+    hold({ iron = 5 }, 2)
+    start(1, 1)
+    start(2, 1)
+    finish()
+    eq((world.players[1].items.sword or 0) + (world.players[2].items.sword or 0), 1)
+    eq(#told(1) + #told(2), 1)
+    CraftCounters.flush()
+    eq({ world.saves[1][1], world.saves[1][2], world.saves[1][3] }, { "#server", "limit:bench:sword", 1 })
+end)
+
+test("a_refused_craft_gives_its_place_in_the_limit_back", function()
+    load({ { gives = { item = "sword" }, uses = { { item = "iron" }, { item = "wood" } }, limit = { count = 1, ever = true, per = "server" } } }, nil,
+        { vaults = { { source = "raven_vault", vault = "home" } } })
+    world.vaults.home = { items = { wood = 1 } }
+    hold({ iron = 2 })
+    fire(1, "raven_crafting:open", 1, 1)
+    world.vaultRefuses = "wood"
+    start(1, 1, 1, { vault = 1 })
+    finish()
+    eq(world.api.getLimits(1, "bench")[1].used, 0)
+    world.vaultRefuses = nil
+    start(1, 1, 1, { vault = 1 })
+    finish()
+    eq({ world.players[1].items.sword, world.api.getLimits(2, "bench", "sword")[1].left }, { 1, -1 })
+end)
+
+test("a_limit_of_a_job_counts_for_everyone_in_it", function()
+    load({ { gives = { item = "sword" }, uses = { item = "iron" }, limit = { { count = 1, hours = 1, per = "job" }, { count = 5, hours = 1 } } } })
+    hold({ iron = 5 })
+    hold({ iron = 5 }, 2)
+    start(1, 1)
+    finish()
+    start(2, 1)
+    eq(told(2), { "It was done as often as it can be, again in 60 minutes" })
+    world.players[2].job = { name = "smith", grade = 0 }
+    start(2, 1)
+    finish()
+    eq(world.players[2].items.sword, 1)
+end)
+
+test("limits_can_be_started_over_for_one_player_or_everybody", function()
+    load({ { gives = { item = "sword" }, uses = { item = "iron" }, limit = { count = 1, ever = true } } })
+    hold({ iron = 9 })
+    hold({ iron = 9 }, 2)
+    start(1, 1)
+    start(2, 1)
+    finish()
+    eq(world.api.resetLimits(1, "bench", "sword"), 1)
+    eq(world.deleted, { { "limit:bench:sword", "char:one" } })
+    start(1, 1)
+    start(2, 1)
+    finish()
+    eq({ world.players[1].items.sword, world.players[2].items.sword }, { 2, 1 })
+    world.commands.craftreset(1, { "all", "bench" })
+    eq(told(1)[1], "1 limits reset")
+    start(2, 1)
+    finish()
+    eq(world.players[2].items.sword, 2)
+    eq({ world.api.resetLimits(nil, "nothing"), world.api.resetLimits(9, "bench") }, { 0, 0 })
+end)
+
+test("a_closed_table_or_recipe_says_when_it_opens", function()
+    load({ { gives = { item = "sword" }, uses = { item = "iron" }, open = { before = "2020-01-01" } }, { name = "b", gives = { item = "sword" }, uses = { item = "iron" }, open = { after = "2099-01-01" } } })
+    hold({ iron = 5 })
+    start(1, 1)
+    start(1, 2)
+    eq(told()[1], Config.Locale.closed_over)
+    eq(told()[2]:find("it opens in %d+ minutes") ~= nil, true)
+    eq({ world.api.isOpen("bench"), world.api.isOpen("bench", "sword"), world.api.isOpen("bench", "none") }, { true, false })
+    fire(1, "raven_crafting:open", 1, 1)
+    local hours = sent("raven_crafting:opened", 1)[1][9]
+    eq({ hours[1], hours[2][1], hours[2][3] }, { { 1, 1, false }, 2, false })
+    eq(world.players[1].items.iron, 5)
+end)
+
+test("a_table_that_moves_is_only_used_where_it_is", function()
+    local points = {}
+    for i = 1, 4 do
+        points[i] = { coords = vector3(table.unpack(BENCH)) }
+    end
+    load({ SWORD }, nil, { points = points, roam = { show = 1, minutes = 30 } })
+    hold({ iron = 9 })
+    local at = world.api.getSpots("bench")
+    eq({ #at, world.state.raven_crafting }, { 1, { ["1"] = at } })
+    local other = at[1] % 4 + 1
+    fire(1, "raven_crafting:start", 1, other, 1, 1, 1)
+    fire(1, "raven_crafting:open", 1, other)
+    eq(told(), { Config.Locale.moved, Config.Locale.moved })
+    eq(world.api.moveSpots("bench"), true)
+    eq(world.api.getSpots("bench")[1] ~= at[1], true)
+    fire(1, "raven_crafting:start", 1, world.api.getSpots("bench")[1], 1, 1, 1)
+    finish()
+    eq(world.players[1].items.sword, 1)
+    eq(world.api.getSpots("nothing"), nil)
+end)
+
+local function taser(more)
+    local limit = { count = 1, ever = true, whileJob = true }
+    for key, value in pairs(more or {}) do
+        limit[key] = value
+    end
+    load({ { gives = { weapon = "WEAPON_BAT" }, limit = limit, jobs = { police = 0 } } })
+    world.players[1].job = { name = "police", grade = 0 }
+end
+
+local function hire(name)
+    local last = world.players[1].job
+    world.players[1].job = { name = name, grade = 0 }
+    world.handlers["esx:setJob"](1, world.players[1].job, last)
+end
+
+test("a_free_item_is_handed_out_once_until_the_player_leaves_the_job", function()
+    taser()
+    start(1, 1)
+    finish()
+    eq(world.players[1].weapons.WEAPON_BAT ~= nil, true)
+    world.players[1].weapons.WEAPON_BAT = nil
+    start(1, 1)
+    eq(told(), { Config.Locale.limit_over })
+    hire("police")
+    eq(world.api.getLimits(1, "bench")[1].used, 1)
+    hire("taxi")
+    start(1, 1)
+    eq(told()[2], Config.Locale.no_access)
+    hire("police")
+    start(1, 1)
+    finish()
+    eq(world.players[1].weapons.WEAPON_BAT ~= nil, true)
+end)
+
+test("who_leaves_the_job_gives_it_back_when_the_config_says_so", function()
+    taser({ takeBack = true })
+    start(1, 1)
+    finish()
+    hire("taxi")
+    eq({ world.players[1].weapons.WEAPON_BAT, told() }, { nil, { "You left the job and gave back WEAPON_BAT" } })
+    world.players[1].weapons.WEAPON_BAT = { ammo = 0 }
+    hire("police")
+    hire("taxi")
+    eq(world.players[1].weapons.WEAPON_BAT ~= nil, true)
+end)
+
+test("only_what_was_made_in_the_job_is_taken_back_and_only_once", function()
+    local limit = { count = 5, ever = true, whileJob = true, takeBack = true, tries = true, name = "kit" }
+    load({
+        { gives = { item = "sword" }, uses = { item = "iron" }, limit = limit, chance = 60, jobs = { police = 0 }, methods = { {}, { name = "b" }, { name = "c" } } },
+        { gives = { item = "gem", count = 2 }, uses = { item = "iron" }, limit = limit, jobs = { police = 0 } },
+    })
+    world.players[1].job = { name = "police", grade = 0 }
+    hold({ iron = 9, sword = 3, gem = 3 })
+    start(1, 1)
+    finish()
+    world.roll = 0.9
+    start(1, 1, 2)
+    finish()
+    eq({ world.players[1].items.sword, world.api.getLimits(1, "bench")[1].used }, { 4, 3 })
+    hire("taxi")
+    eq({ world.players[1].items.sword, world.players[1].items.gem, world.players[1].items.iron }, { 3, 3, 6 })
+    eq(told(), { Config.Locale.taken_back:format("sword") })
+    hire("police")
+    eq(world.api.getLimits(1, "bench")[1].used, 0)
+end)
+
+test("what_is_not_there_stays_owed_until_it_is_reset", function()
+    taser({ takeBack = true })
+    start(1, 1)
+    finish()
+    world.players[1].weapons.WEAPON_BAT = nil
+    hire("taxi")
+    hire("police")
+    start(1, 1)
+    eq(told(), { Config.Locale.limit_over })
+    eq(world.api.resetLimits(1, "bench"), 1)
+    start(1, 1)
+    finish()
+    eq(world.players[1].weapons.WEAPON_BAT ~= nil, true)
+    hire("taxi")
+    eq({ world.players[1].weapons.WEAPON_BAT, world.api.getPoints(1, "back:bench:weapon:WEAPON_BAT") }, { nil, 0 })
+end)
+
+test("leaving_the_job_while_another_script_answers_leaves_nothing_behind", function()
+    local limit = { count = 1, ever = true, whileJob = true, takeBack = true }
+    load({ { gives = { item = "sword" }, uses = { item = "iron" }, limit = limit, jobs = { police = 0 },
+        vaults = { { source = "raven_vault", vault = "home" } } } })
+    world.players[1].job = { name = "police", grade = 0 }
+    world.vaults.home = { items = { iron = 5 }, accounts = {} }
+    world.onVault = function() hire("taxi") end
+    fire(1, "raven_crafting:open", 1, 1)
+    start(1, 1, 1, { vault = 1 })
+    finish()
+    eq({ world.players[1].items.sword, world.vaults.home.items.iron }, { nil, 5 })
+    hire("police")
+    eq(world.api.getLimits(1, "bench")[1].used, 0)
+
+    load({ { gives = { item = "sword" }, uses = { item = "iron" }, limit = limit, jobs = { police = 0 }, send = { export = "my_exp:add", must = true } } })
+    world.players[1].job = { name = "police", grade = 0 }
+    hold({ iron = 1 })
+    world.onTell = function() hire("taxi") end
+    start(1, 1)
+    finish()
+    eq(world.players[1].items.sword, 0)
+end)
+
+test("a_stop_of_the_resource_while_another_script_answers_gives_everything_back", function()
+    load({ { gives = { item = "sword" }, uses = { item = "iron" }, limit = { count = 1, ever = true }, send = { export = "my_exp:add", must = true } } })
+    hold({ iron = 5 })
+    local after
+    world.onTell = function()
+        world.handlers.onResourceStop("raven_crafting")
+        after = { world.players[1].items.iron, world.api.getLimits(1, "bench")[1].used }
+    end
+    start(1, 1)
+    finish()
+    eq(after, { 5, 0 })
+end)
+
+local function never()
+    while true do
+        Wait(1000)
+    end
+end
+
+--@ Runs until everything waits for the script that stops, then a little longer
+local function stopWhileItAnswers(resource, step)
+    for _ = 1, 8 do
+        step(500)
+    end
+    world.handlers.onResourceStop(resource)
+    for _ = 1, 4 do
+        step(500)
+    end
+end
+
+test("a_script_that_stops_while_it_answers_ends_the_craft", function()
+    load({ { gives = { item = "sword" }, uses = { item = "iron" }, limit = { count = 1, ever = true }, send = { export = "my_exp:add", must = true } } })
+    hold({ iron = 5 })
+    world.onTell = never
+    start(1, 1)
+    stopWhileItAnswers("other", tick)
+    eq({ world.players[1].items.iron, world.api.getCraft(1) ~= nil }, { 4, true })
+    stopWhileItAnswers("my_exp", tick)
+    eq({ world.players[1].items.iron, world.players[1].items.sword, world.api.getCraft(1) }, { 5 })
+    eq(world.api.getLimits(1, "bench")[1].used, 0)
+    eq(world.console, { "error send my_exp:add of sword failed: my_exp stopped before it answered" })
+
+    world.console = {}
+    start(1, 1)
+    for _ = 1, 8 do
+        tick(500)
+    end
+    source = 1
+    world.handlers.playerDropped()
+    world.players[1] = nil
+    stopWhileItAnswers("my_exp", tick)
+    eq(world.console[2], "error trade iron x1 could not go back to char:one (id 1)")
+end)
+
+test("a_vault_that_stops_while_it_answers_ends_the_craft_and_the_opening", function()
+    load({ { gives = { item = "sword" }, uses = { item = "iron" }, limit = { count = 1, ever = true }, vaults = { { source = "raven_vault", vault = "home" } } } })
+    world.vaults.home = { items = { iron = 5 }, accounts = {} }
+    fire(1, "raven_crafting:open", 1, 1)
+    world.onVault = never
+    start(1, 1, 1, { vault = 1 })
+    stopWhileItAnswers("raven_vault", tick)
+    eq({ world.api.getCraft(1), world.players[1].items.sword, world.vaults.home.items.iron }, { [3] = 5 })
+    eq({ told(), world.api.getLimits(1, "bench")[1].used }, { { Config.Locale.vault_gone }, 0 })
+end)
+
+test("a_stop_while_a_vault_answers_does_not_use_up_the_limit", function()
+    load({ { gives = { item = "sword" }, uses = { item = "iron" }, limit = { count = 1, ever = true }, vaults = { { source = "raven_vault", vault = "home" } } } })
+    world.vaults.home = { items = { iron = 5 }, accounts = {} }
+    fire(1, "raven_crafting:open", 1, 1)
+    local used
+    world.onVault = function()
+        world.handlers.onResourceStop("raven_crafting")
+        used = world.api.getLimits(1, "bench")[1].used
+    end
+    start(1, 1, 1, { vault = 1 })
+    finish()
+    eq(used, 0)
+end)
+
+test("a_new_job_only_reads_the_counters_when_a_limit_cares", function()
+    load({ { gives = { item = "sword" }, uses = { item = "iron" }, limit = { count = 1, ever = true, whileJob = true }, jobs = { police = 0 } } })
+    local asked = 0
+    local await = MySQL.query.await
+    MySQL.query.await = function(...)
+        asked = asked + 1
+        return await(...)
+    end
+    world.players[1].job = { name = "taxi", grade = 0 }
+    hire("miner")
+    local before = asked
+    hire("police")
+    hire("taxi")
+    MySQL.query.await = await
+    eq({ before, asked > 0 }, { 0, true })
+end)
+
+test("a_mistake_in_a_function_of_the_config_never_keeps_what_a_vault_gave", function()
+    experienced({ gives = { item = "sword" }, uses = { { custom = "exp", count = 1 }, { item = "iron" } }, limit = { count = 1, ever = true },
+        vaults = { { source = "raven_vault", vault = "home" } } }, 5)
+    world.vaults.home = { items = { iron = 5 }, accounts = {} }
+    world.onVault = function()
+        Config.CustomActions.exp.get = function() error("broken") end
+    end
+    fire(1, "raven_crafting:open", 1, 1)
+    start(1, 1, 1, { vault = 1 })
+    finish()
+    eq({ world.vaults.home.items.iron, world.exp[1], world.players[1].items.sword }, { 5, 5, nil })
+    eq(world.api.getLimits(1, "bench")[1].used, 0)
+end)
+
+test("the_window_counts_only_what_the_player_still_has", function()
+    load({ { gives = { item = "sword" }, uses = { item = "iron" }, limit = { count = 3, ever = true, owned = true } } })
+    hold({ iron = 9 })
+    start(1, 1, 2)
+    finish()
+    world.players[1].items.sword = 0
+    start(1, 1)
+    finish()
+    local made = sent("raven_crafting:made", 1)
+    eq({ made[2][5][1][2], made[3][5][1][2] }, { 2, 1 })
+end)
+
+local function queue(people, tweak, extra)
+    extra = extra or {}
+    extra.people = people
+    load({ SWORD }, tweak, extra)
+    world.players[3] = player(3, "char:three")
+    world.coords[3] = world.coords[1]
+    for id = 1, 3 do
+        hold({ iron = 9 }, id)
+    end
+end
+
+local function opened(id)
+    return #sent("raven_crafting:opened", id)
+end
+
+test("a_table_for_two_makes_the_third_wait_in_line", function()
+    queue(2)
+    for id = 1, 3 do
+        fire(id, "raven_crafting:open", 1, 1)
+    end
+    eq({ opened(1), opened(2), opened(3) }, { 1, 1, 0 })
+    eq(told(3), { Config.Locale.in_line:format(1) })
+    eq(world.api.getQueue("bench"), { users = { 1, 2 }, line = { 3 } })
+    fire(3, "raven_crafting:start", 1, 1, 1, 1, 1)
+    eq(told(3)[2], Config.Locale.in_use)
+    fire(1, "raven_crafting:close")
+    tick()
+    eq(sent("raven_crafting:turn"), { { "raven_crafting:turn", 3, 1, 1 } })
+    fire(1, "raven_crafting:open", 1, 1)
+    eq({ opened(1), told(1) }, { 1, { Config.Locale.in_line:format(1) } })
+    fire(3, "raven_crafting:open", 1, 1)
+    eq(opened(3), 1)
+end)
+
+test("who_does_not_take_their_turn_loses_it", function()
+    queue(1)
+    for id = 1, 3 do
+        fire(id, "raven_crafting:open", 1, 1)
+    end
+    eq(told(3), { Config.Locale.in_line:format(2) })
+    fire(1, "raven_crafting:close")
+    tick()
+    eq(told(3)[2], Config.Locale.in_line:format(1))
+    tick(16000)
+    eq(sent("raven_crafting:turn")[2], { "raven_crafting:turn", 3, 1, 1 })
+    eq(world.api.getQueue("bench"), { users = { 3 }, line = {} })
+end)
+
+test("a_turn_without_a_window_is_over_with_the_craft", function()
+    for _, iron in ipairs({ 9, 0 }) do
+        queue(1)
+        world.players[2].items.iron = iron
+        for id = 1, 3 do
+            fire(id, "raven_crafting:open", 1, 1)
+        end
+        fire(1, "raven_crafting:close")
+        tick()
+        start(2, 1)
+        for _ = 1, 4 do
+            tick()
+        end
+        eq(world.players[2].items.sword, iron > 0 and 1 or nil)
+        eq(#sent("raven_crafting:turn", 3), 1)
+    end
+end)
+
+test("nobody_is_late_who_just_crafted_or_was_alone", function()
+    queue(1)
+    fire(1, "raven_crafting:open", 1, 1)
+    world.time = world.time + 900000
+    fire(2, "raven_crafting:open", 1, 1)
+    eq({ #sent("raven_crafting:late"), opened(2) }, { 0, 0 })
+    tick(250000)
+    start(1, 1)
+    for _ = 1, 4 do
+        tick()
+    end
+    eq(world.players[1].items.sword, 1)
+    tick(250000)
+    eq(#sent("raven_crafting:late"), 0)
+    tick(60000)
+    eq({ #sent("raven_crafting:late", 1), #sent("raven_crafting:turn", 2) }, { 1, 1 })
+    queue(1, nil, { idle = false })
+    fire(1, "raven_crafting:open", 1, 1)
+    fire(2, "raven_crafting:open", 1, 1)
+    tick(9000000)
+    eq(#sent("raven_crafting:late"), 0)
+end)
+
+test("only_a_craft_that_came_to_an_end_keeps_a_place_for_longer", function()
+    for _, again in ipairs({
+        function() fire(1, "raven_crafting:open", 1, 1) end,
+        function() world.players[1].items.iron = 0 start(1, 1) end,
+        function() start(1, 1) tick() fire(1, "raven_crafting:stop") end,
+    }) do
+        queue(1)
+        fire(1, "raven_crafting:open", 1, 1)
+        fire(2, "raven_crafting:open", 1, 1)
+        for _ = 1, 4 do
+            tick(80000)
+            if #sent("raven_crafting:late", 1) == 0 then
+                again()
+            end
+        end
+        tick()
+        eq({ #sent("raven_crafting:late", 1), #sent("raven_crafting:turn", 2) }, { 1, 1 })
+    end
+end)
+
+test("the_line_hears_when_the_table_moves_or_somebody_leaves", function()
+    queue(1)
+    for id = 1, 3 do
+        fire(id, "raven_crafting:open", 1, 1)
+    end
+    source = 2
+    world.handlers.playerDropped()
+    eq(told(3), { Config.Locale.in_line:format(2), Config.Locale.in_line:format(1) })
+    CraftSpots.at = function() return false end
+    fire(1, "raven_crafting:close")
+    tick()
+    eq({ told(3)[3], #sent("raven_crafting:turn") }, { Config.Locale.moved, 0 })
+end)
+
+test("walking_away_or_leaving_the_server_gives_the_place_away", function()
+    queue(1)
+    fire(1, "raven_crafting:open", 1, 1)
+    fire(2, "raven_crafting:open", 1, 1)
+    fire(3, "raven_crafting:open", 1, 1)
+    tick()
+    world.coords[1] = vector3(900.0, 0.0, 0.0)
+    world.coords[2] = vector3(900.0, 0.0, 0.0)
+    tick()
+    eq(sent("raven_crafting:turn"), { { "raven_crafting:turn", 3, 1, 1 } })
+    source = 3
+    world.handlers.playerDropped()
+    eq(world.api.getQueue("bench"), { users = {}, line = {} })
+end)
+
+test("a_craft_keeps_the_place_after_its_window_closed", function()
+    queue(1)
+    fire(1, "raven_crafting:open", 1, 1)
+    start(1, 1)
+    fire(1, "raven_crafting:close")
+    fire(2, "raven_crafting:open", 1, 1)
+    eq({ opened(2), world.api.getQueue("bench") }, { 0, { users = { 1 }, line = { 2 } } })
+    finish()
+    eq(#sent("raven_crafting:turn", 2), 1)
+end)
+
+test("a_window_that_never_closes_is_closed_when_others_wait", function()
+    queue(1)
+    fire(1, "raven_crafting:open", 1, 1)
+    fire(2, "raven_crafting:open", 1, 1)
+    tick(200000)
+    eq(#sent("raven_crafting:late"), 0)
+    tick(200000)
+    eq({ #sent("raven_crafting:late", 1), #sent("raven_crafting:turn", 2) }, { 1, 1 })
+end)
+
+test("without_a_line_the_table_is_only_in_use", function()
+    queue(1, function() Config.Queue.enable = false end)
+    fire(1, "raven_crafting:open", 1, 1)
+    fire(2, "raven_crafting:open", 1, 1)
+    eq({ told(2), world.api.getQueue("bench").line }, { { Config.Locale.in_use }, {} })
+    queue(1, function() Config.Window.enable = false end)
+    fire(1, "raven_crafting:open", 1, 1)
+    fire(2, "raven_crafting:open", 1, 1)
+    eq({ opened(1), opened(2) }, { 1, 1 })
+    start(1, 1)
+    start(2, 1)
+    eq(told(2), { Config.Locale.in_use })
+    finish()
+    start(2, 1)
+    finish()
+    eq({ world.players[1].items.sword, world.players[2].items.sword }, { 1, 1 })
+end)
+
+test("players_close_by_hear_when_the_work_begins_and_ends", function()
+    load({ { gives = { item = "sword" }, uses = { item = "iron" }, effects = { work = { { sound = "a", nearby = false }, { sound = "b" } } } } })
+    Config.Hooks.Duration = function() return 4000 end
+    hold({ iron = 9 })
+    start(1, 1)
+    finish()
+    local function near()
+        local out = {}
+        for i, row in ipairs(sent("raven_crafting:nearby")) do
+            out[i] = { row[8], row[9] }
+        end
+        return out
+    end
+    eq(near(), { { 0, 4000 }, { 1 } })
+    start(1, 1)
+    tick(10)
+    fire(1, "raven_crafting:stop")
+    eq(near()[4], { 5 })
+end)
+
+test("players_close_by_hear_a_stop_without_any_work", function()
+    load({ { gives = { item = "sword" }, uses = { item = "iron" }, effects = { stop = { sound = "a" } } } })
+    hold({ iron = 9 })
+    start(1, 1)
+    tick(10)
+    fire(1, "raven_crafting:stop")
+    eq(#sent("raven_crafting:nearby"), 1)
+    start(1, 1)
+    finish()
+    eq(#sent("raven_crafting:nearby"), 1)
+end)
+
+test("a_limit_of_what_the_player_still_has_replaces_what_is_gone", function()
+    taser({ owned = true })
+    start(1, 1)
+    finish()
+    eq(world.api.getLimits(1, "bench")[1].used, 1)
+    world.players[1].weapons.WEAPON_BAT = nil
+    eq(world.api.getLimits(1, "bench")[1].used, 0)
+    fire(1, "raven_crafting:open", 1, 1)
+    eq(sent("raven_crafting:opened", 1)[1][5], {})
+    start(1, 1)
+    finish()
+    eq(world.players[1].weapons.WEAPON_BAT ~= nil, true)
+end)
+
+test("a_new_character_starts_without_the_counts_of_a_deleted_one", function()
+    taser()
+    start(1, 1)
+    finish()
+    world.handlers["esx:playerLoaded"](1, {}, false)
+    eq(world.api.getLimits(1, "bench")[1].used, 1)
+    world.handlers["esx:playerLoaded"](1, {}, true)
+    eq(world.api.getLimits(1, "bench")[1].used, 0)
 end)

@@ -5,7 +5,7 @@ lua54 "yes"
 name "raven_lib"
 description "Shared libraries other raven resources load into their own scripts: storage, interaction points, animations and props, short messages, store view and rob rules"
 author "raven-clown"
-version "1.4.0"
+version "1.5.0"
 
 dependencies {
     "raven_core",

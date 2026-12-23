@@ -15,7 +15,7 @@ local function call(vault, name, ...)
     if not entry then
         return nil
     end
-    local ok, answer = pcall(entry[name], ...)
+    local ok, answer = CraftAnswers.from(entry.resource or vault.source, entry[name], ...)
     if not ok then
         Console.error("vaults", "%s of %s failed: %s", name, vault.source, tostring(answer))
         return nil

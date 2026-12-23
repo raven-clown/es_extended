@@ -1,0 +1,10 @@
+/* Your own look. A build of the page writes this file again, so keep your changes in web/public/custom.css when you build.
+
+   theme = "forge" in a table puts the class theme-forge on its window:
+
+.theme-forge {
+  --accent-rgb: 255, 140, 60;
+  --accent: rgb(255, 140, 60);
+  --glass-panel: rgba(20, 12, 8, 0.78);
+}
+*/

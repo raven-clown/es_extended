@@ -153,3 +153,57 @@ test("a_limit_starts_over_when_its_time_is_over", function()
     eq({ R.limit(limit, 2, 1000, 1030) }, { 2, 1000, 30 })
     eq({ R.limit(limit, 2, 1000, 1060) }, { 0, 1060, 0 })
 end)
+
+local function at(text)
+    local y, m, d, h, i = text:match("(%d+)-(%d+)-(%d+) (%d+):(%d+)")
+    return os.time({ year = tonumber(y), month = tonumber(m), day = tonumber(d), hour = tonumber(h), min = tonumber(i), sec = 0 })
+end
+
+test("a_limit_by_day_week_or_month_starts_over_at_its_time", function()
+    local day = { count = 2, every = "day", at = 360 }
+    --@ 2026-12-23 is a Wednesday
+    local now = at("2026-12-23 05:00")
+    eq({ CraftRules.limit(day, 2, at("2026-12-22 07:00"), now) }, { 2, at("2026-12-22 07:00"), 3600 })
+    eq({ CraftRules.limit(day, 2, at("2026-12-22 07:00"), at("2026-12-23 06:00")) }, { 0, at("2026-12-23 06:00"), 0 })
+    eq(select(3, CraftRules.limit(day, 1, at("2026-12-22 07:00"), now)), 0)
+    local week = { count = 1, every = "week", at = 0, on = 2 }
+    eq({ CraftRules.period(week, now) }, { at("2026-12-21 00:00"), at("2026-12-28 00:00") })
+    eq({ CraftRules.period(week, at("2026-12-21 00:00")) }, { at("2026-12-21 00:00"), at("2026-12-28 00:00") })
+    eq({ CraftRules.period({ every = "week", at = 360, on = 4 }, now) }, { at("2026-12-16 06:00"), at("2026-12-23 06:00") })
+    eq({ CraftRules.period({ every = "month", at = 0, on = 24 }, now) }, { at("2026-11-24 00:00"), at("2026-12-24 00:00") })
+    eq({ CraftRules.period({ every = "month", at = 0, on = 1 }, now) }, { at("2026-12-01 00:00"), at("2027-01-01 00:00") })
+    eq({ CraftRules.period({ every = "hour" }, at("2026-12-23 05:20")) }, { at("2026-12-23 05:00"), at("2026-12-23 06:00") })
+end)
+
+test("a_limit_for_ever_never_starts_over", function()
+    eq({ CraftRules.limit({ count = 1, ever = true }, 0, 0, 500) }, { 0, 500, 0 })
+    eq({ CraftRules.limit({ count = 1, ever = true }, 1, 100, 500000000) }, { 1, 100, -1 })
+end)
+
+test("opening_hours_know_when_they_change", function()
+    local evening = { { from = 1200, to = 1380 } }
+    eq({ CraftRules.open(nil, 5) }, { true })
+    eq({ CraftRules.open(evening, at("2026-12-23 19:00")) }, { false, 3600 })
+    eq({ CraftRules.open(evening, at("2026-12-23 20:00")) }, { true, 10800 })
+    eq({ CraftRules.open(evening, at("2026-12-23 23:00")) }, { false, 75600 })
+    local night = { { from = 1200, to = 120, days = { [6] = true } } }
+    eq({ CraftRules.open(night, at("2026-12-26 01:00")) }, { true, 3600 })
+    eq({ CraftRules.open(night, at("2026-12-25 01:00")) }, { false, 19 * 3600 })
+    eq({ CraftRules.open({ { from = 0, to = 1440 } }, at("2026-12-23 12:00")) }, { true })
+end)
+
+test("opening_dates_begin_and_end", function()
+    local xmas = { { from = 0, to = 1440, after = { year = 2026, month = 12, day = 24, hour = 18, min = 0 }, before = { year = 2026, month = 12, day = 26, hour = 0, min = 0 } } }
+    eq({ CraftRules.open(xmas, at("2026-12-24 17:00")) }, { false, 3600 })
+    eq({ CraftRules.open(xmas, at("2026-12-25 12:00")) }, { true, 12 * 3600 })
+    eq({ CraftRules.open(xmas, at("2026-12-26 00:00")) }, { false })
+    eq({ CraftRules.open(xmas, at("2026-11-24 18:00")) }, { false, 30 * 86400 })
+end)
+
+test("what_another_script_keeps_is_never_looked_for_in_a_vault", function()
+    local method = { uses = { { kind = "custom", name = "exp", count = 5 }, { kind = "item", name = "a", count = 1 } }, needs = {}, boost = {}, protect = {}, gives = {}, onFail = {}, chance = 100 }
+    local function none() return 0 end
+    local function plenty() return 99 end
+    local code, name = CraftRules.missing(method, CraftRules.picks(method), none, plenty)
+    eq({ code, name }, { "missing_item", "exp" })
+end)

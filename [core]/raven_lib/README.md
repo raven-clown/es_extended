@@ -137,7 +137,7 @@ A point can also have:
 | `title` | `{ text, distance, offset, scale, font, outline, idle, active }`, a text floating over the point |
 | `onEnter`, `onExit` | functions for this point only |
 
-`RavenPoints.spawned(kind, entity, p)` and `RavenPoints.removed(kind, entity, p)` run for every prop and ped, `kind` is `"object"` or `"ped"`. `RavenPoints.whileDead = true` lets a dead player use the points.
+`RavenPoints.spawned(kind, entity, p)` and `RavenPoints.removed(kind, entity, p)` run for every prop and ped, `kind` is `"object"` or `"ped"`. `RavenPoints.whileDead = true` lets a dead player use the points. `p.hidden = true` on a point that `add` returned takes it away with its marker, prop and ped until it is `false` again, call `RavenPoints.refreshBlips()` after it when the point has a blip. `RavenPoints.animate(ped, animation)` plays an animation or scenario on a ped, in the form `ped` takes.
 
 ## Actions (client)
 

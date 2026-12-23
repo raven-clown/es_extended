@@ -3,7 +3,8 @@
 --@ The player picks one of them at the table. What they carry is used first, the vault gives the rest. Items in needs, boost
 --@ and protect and every weapon have to be on the player, and what is made always goes to the player.
 --@
---@ To use another vault script, add an entry with its name and these five functions:
+--@ To use another vault script, add an entry with the name of the resource and these five functions. An entry with another name
+--@ needs resource = "name", so a craft ends when that script is stopped while it still answers:
 --@ ready()                       true while the script runs
 --@ list(playerId, player, spec)  the vaults of this entry the player may take from right now: { { id = ..., label = ... }, ... }.
 --@                               spec is the entry of the recipe with every field you wrote in it. label is optional

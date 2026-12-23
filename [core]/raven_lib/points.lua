@@ -94,6 +94,9 @@ local function playAnim(ped, anim)
     RemoveAnimDict(anim.dict)
 end
 
+--@ anim is { dict, clip, flag } or { scenario }, like animation of a ped
+RavenPoints.animate = playAnim
+
 local function placePed(p, cfg)
     local hash = loadModel(cfg.model)
     if not hash or not p.alive then

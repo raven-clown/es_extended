@@ -36,6 +36,10 @@ end
 Config.Hooks.Stopped = function(playerId, craft, made, failed, why)
 end
 
+--@ A table with roam moved. points are the numbers of the points that are there now
+Config.Hooks.Moved = function(tableName, points)
+end
+
 --@ True when the player is dead and can not craft
 Config.Hooks.IsDead = function(playerId)
     if Player(playerId).state.isDead == true then

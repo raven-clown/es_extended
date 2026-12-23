@@ -54,6 +54,17 @@ test("can_see_hides_a_point_and_a_disabled_marker_is_not_drawn", function()
     eq(best, "p")
 end)
 
+test("a_hidden_point_goes_away_with_its_prop_and_comes_back", function()
+    local p = point({ id = "o", object = { model = "prop" }, entity = 5, hidden = true })
+    local near, best, streamed = scan({ p }, { o = 0.5 }, false, false)
+    eq({ #near, best, streamed }, { 0, nil, { "o:despawn" } })
+    p.entity = nil
+    eq(select(3, scan({ p }, { o = 0.5 }, false, false)), {})
+    p.hidden = false
+    near, best, streamed = scan({ p }, { o = 0.5 }, false, false)
+    eq({ #near, best, streamed }, { 1, "o", { "o:spawn" } })
+end)
+
 test("props_stream_in_close_and_out_far", function()
     local p = point({ id = "o", object = { model = "prop" } })
     local _, _, streamed = scan({ p }, { o = 50.0 }, false, false)

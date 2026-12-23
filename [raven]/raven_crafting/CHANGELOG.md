@@ -2,6 +2,33 @@
 
 All notable changes to raven_crafting. Versions follow [semantic versioning](https://semver.org).
 
+## [1.0.0] - 2026-12-23
+
+### Added
+- The window: recipes with pictures and categories, search, a filter for what is ready, methods, chance, boosters, protection, guarantee, limits, and where the ingredients come from
+- Three layouts: a panel at the edge, a big picture in the middle, or the whole list. The number of recipes picks one, or `layout` and `position` of the table
+- One vault out of many: grouped, with how many ingredients each one completes
+- Points of other scripts as ingredients and results, and `send` to tell or ask another script
+- Recipes that give nothing by themselves, and recipes that take nothing
+- Limits for a job or the whole server, by day, week or month, or once ever, several for one recipe
+- Limits that start over when a player leaves the job, with `takeBack`, or count only what they still carry
+- Tables only a few players can use at once, with `people`, a line for the others and the export `getQueue`
+- A window that closes by itself when nobody touches it, with `idle`
+- Effects for the whole time of a craft, for the prop and the ped of a table, with light, repeated sounds and a shake of the camera. Every table, recipe and method can have its own, one or a list
+- Opening hours and dates for tables, recipes and methods, and tables that move
+- Words for exchanging, handing in, selling, cleaning money, claiming and upgrading
+- `/craftreset` and the exports `getLimits`, `resetLimits`, `isOpen`, `getSpots` and `moveSpots`
+- Progress and results in the window, one after the other for several crafts
+- `Config.Window`, `Config.Look`, `Config.ImagePath` and `Config.AccountIcons`
+- A look for every table with `theme` and `html/custom.css`
+- Client exports `open`, `close` and `getOpen`, and the hook `Closed`
+
+### Changed
+- The player turns to the prop or ped of the table while they craft. `face = false` in an act keeps them as they stand
+- The key and `/craft` open the window. `Config.Window.enable = false` keeps the list and the messages of 0.9.0
+- Needs raven_lib 1.5.0
+- A new character does not take over the counts of a deleted one
+
 ## [0.9.0] - 2026-12-23
 
 The crafting system. The window comes with 1.0.0.
