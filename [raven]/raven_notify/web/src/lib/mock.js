@@ -45,6 +45,7 @@ export function start(configure, handlers) {
         cancel: "Cancel",
         done: "Done",
         stopped: "Stopped",
+        hold: "กดค้าง",
         sent: "The announcement was sent",
         denied: "You may not announce",
         slow: "Wait a moment before the next announcement",
@@ -70,6 +71,17 @@ export function start(configure, handlers) {
   const show = params.get("show");
   const top = "top-center";
   const low = "bottom-center";
+  // ?show=hold&style=plain&world=1&down=1 or &fill=6000
+  if (show === "hold") {
+    const world = params.has("world") || undefined;
+    const fill = Number(params.get("fill")) || undefined;
+    if (world) handlers.promptAt({ x: 0.5, y: 0.52, s: Number(params.get("s")) || 1 });
+    handlers.prompt({
+      note: { text: params.get("prompt") || "[E] ค้นถังขยะ", hold: fill ? undefined : 1500, fill, style: params.get("style") || undefined, world, icon: params.get("icon") || undefined, kind: params.get("kind") || "info", position: low },
+    });
+    if (params.has("down")) setTimeout(() => handlers.promptHold({ on: true }), 500);
+    return;
+  }
   if (show === "form") handlers.compose({ allowed: [1, 2, 3], text: params.get("text") || "" });
   if (!show || show === "panels") {
     handlers.announce({

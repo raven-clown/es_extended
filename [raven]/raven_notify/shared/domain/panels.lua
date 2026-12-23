@@ -5,6 +5,9 @@ RavenPanels = {}
 local number, cut = RavenNote.number, RavenNote.cut
 local ANSWERS <const> = { "sent", "denied", "slow", "empty" }
 local MAX_KEYS <const> = 6
+local HOLD_MOST <const> = 60000
+--@ What makes a prompt more than its text and kind
+local DRESS <const> = { "keys", "icon", "position", "coords", "entity", "hold", "fill", "style", "place", "offset", "distance" }
 
 local function whole(value, low, high, fallback)
     value = number(value) or fallback
@@ -205,6 +208,31 @@ function RavenPanels.new(config, notes)
         return list, base.tick, math.min(base.lastSeconds or 0, math.floor(seconds))
     end
 
+    --@ Whether a prompt has to be read in full to know if it changed
+    function self.dressed(options)
+        for i = 1, #DRESS do
+            if options[DRESS[i]] ~= nil then
+                return true
+            end
+        end
+        return false
+    end
+
+    local function time(value)
+        value = number(value)
+        return value and value > 0 and math.floor(math.min(HOLD_MOST, value)) or nil
+    end
+
+    --@ A vector3 or { x, y, z } by name
+    local function spot(value)
+        local kind = type(value)
+        if kind ~= "table" and kind ~= "vector3" and kind ~= "vector4" then
+            return nil
+        end
+        local x, y, z = number(value.x), number(value.y), number(value.z)
+        return x and y and z and { x = x, y = y, z = z } or nil
+    end
+
     function self.prompt(options)
         if type(options) ~= "table" then
             options = { text = options }
@@ -222,7 +250,18 @@ function RavenPanels.new(config, notes)
             return nil
         end
         local icon = options.icon
+        local at, entity = spot(options.coords), whole(options.entity, 0, 2147483647, 0)
+        entity = entity > 0 and entity or nil
+        local world = (at or entity) and (options.place or prompt.place) == "world" or nil
         return {
+            hold = time(options.hold),
+            fill = not options.hold and time(options.fill) or nil,
+            style = (options.style or prompt.style) == "plain" and "plain" or nil,
+            world = world,
+            at = at,
+            entity = world and entity,
+            offset = world and (number(options.offset) or number(prompt.offset) or 0.0) or nil,
+            distance = world and math.max(1.0, number(options.distance) or number(prompt.distance) or 8.0) or nil,
             text = text,
             keys = keys[1] and keys or nil,
             kind = notes.kind(options.kind or prompt.kind),

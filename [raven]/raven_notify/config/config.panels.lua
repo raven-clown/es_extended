@@ -88,6 +88,18 @@ Config.Prompt = {
     position = "bottom-center",
     kind = "info",
     sound = false,
+    --@ "screen" shows it at position, "world" lets it float over the place it belongs to. That is for every script that says where
+    --@ it is, like all raven resources with points. A script can choose for its own prompt with place = "world"
+    place = "screen",
+    --@ "card" has a panel behind the text, "plain" is only the text and its key
+    style = "card",
+    --@ In the world: metres above the place, and how far away it can still be seen
+    offset = 0.3,
+    distance = 8.0,
+    --@ The export hold: ms the key has to be held when the script does not say, and the key. Players change it in the game settings,
+    --@ false turns the export off
+    hold = 1000,
+    holdKey = "E",
 }
 
 --@ The bar while the player does something
@@ -127,6 +139,9 @@ Config.Texts = {
     cancel = "Cancel",
     done = "Done",
     stopped = "Stopped",
+    --@ Under a prompt whose key has to be held. false shows nothing
+    hold = "Hold",
+    holdKey = "Hold to use",
     sent = "The announcement was sent",
     denied = "You may not announce",
     slow = "Wait a moment before the next announcement",

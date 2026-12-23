@@ -5,8 +5,6 @@ local OWN <const> = GetCurrentResourceName()
 
 local serial = 0
 local counting = {}
-local prompts, order = {}, {}
-local onPage = nil
 local composing = false
 
 page.setup.announce = { max = Config.Announce.max, maxLetters = Config.Announce.maxLetters, choices = Config.Announce.choices,
@@ -111,104 +109,6 @@ RegisterNetEvent("raven_notify:countdown", function(packed)
 end)
 RegisterNetEvent("raven_notify:countdownStop", stopCountdown)
 
---@ The page has room for one prompt, the one that was shown last
-local function refresh()
-    local top = prompts[order[#order]]
-    if top == onPage then
-        return
-    end
-    onPage = top
-    page.send({ action = "prompt", note = top and top.note or nil })
-    page.hold("prompt", top ~= nil)
-    if top then
-        page.play(top.note.sound, top.note)
-    end
-end
-
-local function forgetPrompt(key)
-    if not prompts[key] then
-        return false
-    end
-    prompts[key] = nil
-    for i = #order, 1, -1 do
-        if order[i] == key then
-            table.remove(order, i)
-        end
-    end
-    return true
-end
-
-local function same(a, b)
-    if type(a) ~= "table" or type(b) ~= "table" then
-        return a == b
-    end
-    for key, value in pairs(a) do
-        if not same(value, b[key]) then
-            return false
-        end
-    end
-    for key in pairs(b) do
-        if a[key] == nil then
-            return false
-        end
-    end
-    return true
-end
-
-local function showPrompt(options, owner)
-    local id = type(options) == "table" and options.id
-    local key = id and tostring(id) or owner or OWN
-    local text, kind = options, nil
-    if type(options) == "table" then
-        text, kind = options.text, options.kind
-    end
-    --@ Many scripts call this every frame. One that did not change keeps its place, or two of them would take turns
-    local before = prompts[key]
-    local plain = type(options) ~= "table" or not (options.keys or options.icon or options.position)
-    if before and plain and before.plain and before.text == text and before.kind == kind then
-        return true
-    end
-    local note = panels.prompt(options)
-    if not note then
-        return false
-    end
-    if before and same(before.note, note) then
-        return true
-    end
-    forgetPrompt(key)
-    prompts[key] = { note = note, owner = owner, text = text, kind = kind, plain = plain }
-    order[#order + 1] = key
-    refresh()
-    return true
-end
-
-local function hidePrompt(id, owner)
-    local done = forgetPrompt(id and tostring(id) or owner or OWN)
-    refresh()
-    return done
-end
-
-exports("prompt", function(options)
-    return showPrompt(options, GetInvokingResource())
-end)
-exports("hidePrompt", function(id)
-    return hidePrompt(id, GetInvokingResource())
-end)
-page.calls.prompt = function(owner, options)
-    showPrompt(options, owner)
-end
-page.calls.hidePrompt = function(owner, id)
-    hidePrompt(id, owner)
-end
-
---@ The arguments esx_textui uses. owner comes from raven_core, for the script that called ESX.TextUI
-exports("TextUI", function(message, kind, owner)
-    return showPrompt({ text = message, kind = kind }, page.caller(owner))
-end)
-exports("HideUI", function(owner)
-    return hidePrompt(nil, page.caller(owner))
-end)
-
 --@ The form. The server opens it with the numbers of the senders this player may use
 RegisterNetEvent("raven_notify:compose", function(allowed, text)
     if type(allowed) ~= "table" or not allowed[1] or composing then
@@ -254,16 +154,6 @@ page.cleaners[#page.cleaners + 1] = function(resource)
             stopCountdown(id)
         end
     end
-    local gone = {}
-    for key, entry in pairs(prompts) do
-        if entry.owner == resource then
-            gone[#gone + 1] = key
-        end
-    end
-    for i = 1, #gone do
-        forgetPrompt(gone[i])
-    end
-    refresh()
 end
 
 AddEventHandler("onResourceStop", function(resource)
