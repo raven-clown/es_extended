@@ -22,15 +22,27 @@ function AddEventHandler(name, fn) world.handlers[name] = fn end
 function RegisterNetEvent(name, fn) world.handlers[name] = fn or world.handlers[name] end
 function TriggerEvent() end
 function TriggerClientEvent(name, target, ...) world.sent[#world.sent + 1] = { name, target, ... } end
+function GetPlayerName(id) return world.players[id] and "Player" .. id end
 function GetPlayerPed(id) return world.players[id] and id + 100 or 0 end
 function GetEntityCoords(ped) return world.coords[ped - 100] end
 function GetPlayerRoutingBucket(id) return world.bucket[id] or 0 end
 
 promise = { new = function() local p = {} function p:resolve(v) self.value = v end return p end }
 Citizen = { Await = function(p) return p.value end }
+local function copy(value)
+    if type(value) ~= "table" then
+        return value
+    end
+    local out = {}
+    for key, entry in pairs(value) do
+        out[key] = copy(entry)
+    end
+    return out
+end
+
 json = {
-    encode = function() return "{}" end,
-    decode = function() return {} end,
+    encode = function(value) return copy(value) end,
+    decode = function(value) return type(value) == "table" and copy(value) or {} end,
 }
 
 MySQL = {
@@ -199,6 +211,39 @@ test("another_script_can_ask_whether_a_player_may_take_from_a_vault", function()
         Config.Vaults.personal.cost = 100
     end)
     eq(world.api.canTake(1, "personal"), nil)
+end)
+
+test("taking_for_a_player_follows_the_rules_the_hooks_and_the_log", function()
+    load()
+    local id = "player:char:one"
+    world.api.addItem(id, "items", "bread", 5)
+    world.api.addItem(id, "accounts", "money", 50)
+    local moves = {}
+    Config.Hooks.OnMove = function(_, _, _, act, _, name, amount) moves[#moves + 1] = act .. " " .. name .. " " .. amount end
+    eq(world.api.takeFor(1, "personal", id, "items", "bread", 2), true)
+    eq(world.api.getVault(id).items.bread, 3)
+    eq(world.logs[#world.logs], { "Vault take", "Player1 [1] took bread x2 from player:char:one with raven_admin" })
+    eq(world.api.returnFor(1, "personal", id, "items", "bread", 2), true)
+    eq({ world.api.getVault(id).items.bread, moves }, { 5, { "take bread 2", "put bread 2" } })
+    eq({
+        world.api.takeFor(1, "personal", id, "items", "bread", 9), world.api.takeFor(2, "personal", id, "items", "bread", 1),
+        world.api.takeFor(1, "personal", id, "weapon", "WEAPON_BAT", 1), world.api.takeFor(1, "personal", id, "items", "bread", -1),
+        world.api.takeFor(1, "police", "society:police", "items", "bread", 1),
+    }, { false, false, false, false, false })
+    Config.Hooks.WillMove = function(_, _, _, act) return act ~= "take" end
+    eq(world.api.takeFor(1, "personal", id, "items", "bread", 1), false)
+    eq(world.api.getVault(id).items.bread, 5)
+end)
+
+test("what_a_vault_does_not_store_is_neither_counted_nor_taken", function()
+    load(function()
+        Config.Vaults.personal.rules = { items = { type = "blacklist", list = { "bread" } } }
+    end)
+    local id = "player:char:one"
+    world.api.addItem(id, "items", "bread", 5)
+    eq(world.api.getVault(id).items.bread, 5)
+    eq(world.api.getVault(id, "personal").items.bread, nil)
+    eq(world.api.takeFor(1, "personal", id, "items", "bread", 1), false)
 end)
 
 test("a_vault_may_ask_for_an_item_and_a_routing_bucket", function()
