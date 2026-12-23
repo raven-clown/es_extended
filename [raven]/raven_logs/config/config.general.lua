@@ -33,7 +33,18 @@ Config.Categories = {
     economy = { webhook = "raven_logs_economy", color = "lightgreen", keep = 90 },
     crafting = { webhook = "raven_logs_crafting", color = "yellow", discord = false, keep = 60 },
     stealjobs = { webhook = "raven_logs_stealjobs", color = "orange", discord = false, keep = 60 },
+    alljob = { webhook = "raven_logs_alljob", color = "lightgreen", discord = false, keep = 30 },
     chat = { webhook = "raven_logs_chat", color = "white", keep = 30 },
+    --@ Characters coming in and leaving with what they hold, jobs, duty, groups and ranks (Config.Record)
+    character = { webhook = "raven_logs_character", color = "blue", discord = false, keep = 90 },
+    job = { webhook = "raven_logs_job", color = "lightgreen", discord = false, keep = 365 },
+    --@ Made, shared, renamed, upgraded and removed vaults are kept longer than the moves in the item history
+    vault = { webhook = "raven_logs_vault", color = "orange", keep = 180 },
+    trunk = { webhook = "raven_logs_trunk", color = "orange", keep = 90 },
+    inventory = { webhook = "raven_logs_inventory", color = "yellow", keep = 90 },
+    keys = { webhook = "raven_logs_keys", color = "blue", discord = false, keep = 30 },
+    fashions = { webhook = "raven_logs_fashions", color = "white", discord = false, keep = 14 },
+    announce = { webhook = "raven_logs_announce", color = "pink", keep = 180 },
 }
 
 Config.Colors = {
@@ -93,6 +104,43 @@ Config.Vehicles = {
     KeepDays = 0, --@ days kept, 0 keeps forever. Default | 0 @number
     MoveKeepDays = 30, --@ days garage take-outs and stores are kept, 0 keeps them as long as KeepDays. Default | 30 @number
     MaxBuffer = 20000, --@ records held in memory while SQL is down, the rest go to the journal on disk. Default | 20000 @number
+}
+
+--@ What raven_logs writes down by itself when the framework says it happened. false turns a line off
+Config.Record = {
+    Character = true, --@ a character comes in or leaves. Default | true @boolean
+    Holdings = true, --@ what the character holds at that moment: money, items and weapons. Default | true @boolean
+    Job = true, --@ a new job or grade. Default | true @boolean
+    Duty = true, --@ on and off duty. Default | true @boolean
+    Group = true, --@ a new staff group. Default | true @boolean
+    Rank = true, --@ a rank given, changed or taken. Default | true @boolean
+    Commands = true, --@ commands that are not open to players, with who used them and on whom. Default | true @boolean
+    WeaponSkins = true, --@ weapon skins that were rolled. Default | true @boolean
+    Skin = false, --@ saved looks and outfits. Default | false @boolean
+    Dimension = false, --@ moves between dimensions, many on a server that uses them for houses. Default | false @boolean
+}
+
+--@ The Players view of the log page: everything one player did in one list, and everything around a vault, a plate or a job
+Config.History = {
+    Enabled = true, --@ false closes the view. Default | true @boolean
+    PageSize = 60, --@ lines read at once, 20 to 200. Default | 60 @number
+    Days = 7, --@ days the overview adds up when a player is opened. Default | 7 @number
+    MaxDays = 90, --@ most days the overview may add up. Default | 90 @number
+    --@ Logs of the player that say the same as a line of the item history are left out of the full list. They still show when
+    --@ their category is picked. {} shows everything twice. @string[]
+    Covered = { "vault_put", "vault_take", "trunk_put", "trunk_take" },
+    --@ The overview marks these for a closer look. It is a hint for staff, nobody is punished for it. false turns one off
+    Watch = {
+        AntiCheat = true, --@ any anti-cheat log in the days shown. Default | true @boolean
+        --@ Logs of other resources that say something was not right, by the name of their event on the log page
+        Events = {
+            "alljob:suspicious", "crafting:suspicious", "stealjobs:suspicious", "minigames:refused",
+            "drive_check", "garage_copy", "garage_model_mismatch", "impound_copy", "trunk_copy",
+        },
+        MoneyPerHour = 1000000, --@ this much money came in within one hour. Default | 1000000 @number|false
+        MoneyFromOne = 1000000, --@ this much money came from one other player. Default | 1000000 @number|false
+        SameAs = true, --@ another license uses the same Steam, Discord or FiveM account, or address with Config.StoreIp. Default | true @boolean
+    },
 }
 
 --@ Most logs one player can cause per minute in one category. The rest fold into one line with counts. Default | 120 @number
@@ -173,8 +221,12 @@ Config.Chat = false
 --@   set raven_logs_url "http://1.2.3.4:30120/raven_logs"
 Config.Http = {
     Enabled = true,
-    --@ Failed logins allowed per address in 10 minutes. Default | 10 @number
+    --@ Failed logins allowed per address within LockSeconds, then the page is locked for it. Default | 10 @number
     MaxFails = 10,
+    LockSeconds = 600, --@ Default | 600 @number
+    --@ Addresses of your own proxy in front of the page, for example { "127.0.0.1" }. Only from these the address in
+    --@ X-Forwarded-For is used, without it everyone behind the proxy counts as one address. Default | {} @table
+    Proxies = {},
 }
 
 Config.Labels = {
@@ -201,4 +253,25 @@ Config.Labels = {
     txRevoke = "txAdmin action revoked",
     txAnnounce = "txAdmin announcement",
     txHeal = "txAdmin heal",
+    characterIn = "Character came in",
+    characterNew = "New character",
+    characterOut = "Character left",
+    holds = "%s, %d kinds of items, %d weapons",
+    jobNew = "New job",
+    jobGrade = "New grade",
+    jobChange = "%s (%s, grade %s) to %s (%s, grade %s)",
+    dutyOn = "On duty",
+    dutyOff = "Off duty",
+    group = "New group",
+    change = "%s to %s",
+    rankOn = "Rank given",
+    rankOff = "Rank taken",
+    rankLevel = "%s, level %s",
+    command = "Used /%s",
+    skin = "Look saved",
+    outfit = "Outfit changed",
+    dimensionMoved = "Moved to another dimension",
+    dimensionChange = "%s to %s",
+    rolled = "Weapon skin rolled",
+    rolledSkin = "%s: %s for %s",
 }

@@ -6,7 +6,27 @@ local L = Config.Labels
 local weapons
 local last = {}
 local pending = {}
+--@ Dead and already logged: the next death counts once they were seen alive again
+local down = {}
 Deaths = {}
+
+local function isDown(src)
+    local ped = GetPlayerPed(src)
+    return ped ~= nil and ped ~= 0 and GetEntityHealth(ped) <= (Config.DeadHealth or 0)
+end
+
+local function untilAlive(src)
+    SetTimeout(1000, function()
+        if not down[src] then
+            return
+        end
+        if isDown(src) then
+            untilAlive(src)
+        else
+            down[src] = nil
+        end
+    end)
+end
 
 local function weaponName(hash)
     if not weapons then
@@ -63,6 +83,11 @@ local function check(src, tries)
         return
     end
     pending[src] = nil
+    if down[src] then
+        return
+    end
+    down[src] = true
+    untilAlive(src)
     local killer, entity = killerOf(ped)
     local cause = weaponName(GetPedCauseOfDeath(ped))
     local at = GetEntityCoords(ped)
@@ -116,5 +141,5 @@ RegisterNetEvent(Config.EventRoute.playerDeath, function()
 end)
 
 AddEventHandler("playerDropped", function()
-    last[source] = nil
+    last[source], down[source] = nil, nil
 end)

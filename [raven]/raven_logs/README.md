@@ -26,6 +26,9 @@ One place for every log on the server. Logs are written to SQL first, so none ar
 - Item trace. Pick any change on the page and press Trace: it walks back to where the item first appeared (made by a script, bought, mined) and forward to where it went (handed over, put in a trunk and taken out by someone else, used or sold), as one chain
 - Network. Press Network on a record, or on a player or place, to see every flow around it as a web: who split a stack to whom, which trunk or vault many people fed or emptied, which script made it and which took it out. Money shows cash, bank and black money as separate wallets of one person, with deposits and withdrawals between them, and a shared vault or society account as one place many players touch. Thicker lines carry more, a dot marks where Expand reaches further, and any line opens its records
 - Vehicle history. raven_garage gives every car a lasting id, so its story holds even when the plate, the model or the name changes, or when a plate is used again by another car. The story shows where the car came from (a shop, a gacha box or any script that tags it), every owner and renter in order with what was paid, the rental terms (hours, end time, owner fee and the garage it returns to), plate, model and name changes, impounds, releases and pound sends, refused stores, expiry changes, the expiry itself with what happened to the trunk, and when it was removed. A model changed outside the garage, a store refused because the car was a different model or a copy, a car spawned as a different model than the saved one, and a car that failed raven_garage's drive check (a copy, a different model, or driven while parked, in the pound or expired) are flagged, and other cars that carried the same plate are listed. Garage take-outs and stores (who, which garage, fuel, engine, body and position) are kept in their own table for `Config.Vehicles.MoveKeepDays` and shown on the story with a toggle
+- Player history. The Players view opens one player and shows everything they did in one list, newest first: logs, items, money, weapons and cars together, with filters for each, a search and a time range. See [Player history](#player-history)
+- Everything around one thing. Click a vault, trunk, plate, job, group, rank or command anywhere on the page to see every log, item and car record that names it, whoever it was
+- Records by itself, with raven_core: characters coming in and leaving with the money, items and weapons they hold, new jobs and grades, duty, groups, ranks, staff commands and on whom they were used, and rolled weapon skins (`Config.Record`)
 - Deaths are checked on the server: killer, weapon and distance
 - Joins and leaves, txAdmin warns, bans, kicks, revokes and announcements
 - Chat messages when `Config.Chat` is on. Commands are left out
@@ -35,7 +38,7 @@ One place for every log on the server. Logs are written to SQL first, so none ar
 ## Requirements
 
 - oxmysql
-- raven_core 3.0.0 or newer for the anti-cheat flags, item history and core log forwarding (optional, raven_logs runs without it)
+- raven_core 3.0.0 or newer for the anti-cheat flags, item history and core log forwarding (optional, raven_logs runs without it). 3.8.0 or newer to write down staff commands and to link vaults, trunks and cars
 - Or ESX Legacy, with `Config.Framework = "esx"`
 - A capture resource for pictures (optional): screencapture for webp screenshots, video and the hidden capture test, screenshot-basic for screenshots, or your own
 
@@ -60,7 +63,7 @@ One place for every log on the server. Logs are written to SQL first, so none ar
    set raven_logs_url "http://your.ip:30120/raven_logs"
    ```
 
-The tables `raven_logs`, `raven_logs_people`, `raven_logs_chars`, `raven_logs_items`, `raven_logs_vehicles` and `raven_logs_vehicle_moves` are created on start. `raven_logs_chars` keeps every character a license has played, so a search by an old character name still finds that character's history. The resource folder must be writable for `journal/` and `media/`.
+The tables `raven_logs`, `raven_logs_people`, `raven_logs_chars`, `raven_logs_items`, `raven_logs_links`, `raven_logs_vehicles` and `raven_logs_vehicle_moves` are created on start. `raven_logs_chars` keeps every character a license has played, so a search by an old character name still finds that character's history. The resource folder must be writable for `journal/` and `media/`.
 
 ## Configuration
 
@@ -87,7 +90,38 @@ With `Config.Framework = "esx"` the character name, identifier and weapon names 
 | `Config.Journal` | Crash journal on disk |
 | `Config.Items` | Item history on or off, days kept, trace depth, memory buffer, money accounts and network limits |
 | `Config.Vehicles` | Vehicle history on or off, days kept (0 keeps it forever), days take-outs and stores are kept (`MoveKeepDays`, 30) and memory buffer |
+| `Config.Record` | What is written down when the framework says it happened, one switch per kind |
+| `Config.History` | The Players view on or off, lines per page, days in the overview, logs that would show twice (`Covered`) and what is marked for a closer look (`Watch`) |
+| `Config.Http` | Failed logins before an address is locked and for how long (`LockSeconds`), and the addresses of your own proxy (`Proxies`) |
 | `Config.Labels` | Every text shown in Discord |
+
+## Player history
+
+Open **Players** on the page and search by character name, license, Steam, Discord, identifier or server id. The page of a player has:
+
+- Their accounts, when they were first and last seen, and other licenses that use the same Steam, Discord or FiveM account
+- What they did per category, money in and out per script, items and weapons in and out, the players they traded with and the hours with the most money, for the last `Config.History.Days` days or a range up to `MaxDays`
+- Hints for a closer look: anti-cheat logs, logs that say something was not right (`Watch.Events`), much money within one hour or from one player, and shared accounts. They are hints for staff, nothing happens to the player
+- One list of everything, with a search, a time range and **Save as file**
+
+Each vault, trunk, plate, job or command in the list opens its own page with everyone who used it.
+
+Which lines there are depends on the resources that write them. The categories `character`, `job`, `vault`, `trunk`, `inventory`, `keys`, `fashions`, `alljob` and `announce` are new in 1.9.0. In a config you already changed, copy them from the new `config/config.general.lua`, or their logs go to `default`.
+
+A resource of your own links a log with `refs`, up to 20 names written as `kind:name`:
+
+```lua
+exports.raven_logs:log({
+    category = "house",
+    event = "house:bought",
+    title = "House bought",
+    message = "Vinewood 12 for 250000",
+    actor = source,
+    refs = { "house:vinewood_12" },
+})
+```
+
+`plate:ABC 123` and `raven_trunk:ABC 123` are shown together. The `place` of an item record counts as such a name too.
 
 ## Your own capture resource
 
@@ -193,6 +227,15 @@ local found = exports.raven_logs:vehicleHistory({ plate = "ABC 123" })
 ```
 
 `vehicleHistory` takes `vid`, `plate`, `player`, `model` (a name, a decimal hash or `0x` hex), `name`, `from` and `to`, and returns up to 50 cars, newest first, each with its owners, plates, models, origin and flags.
+
+The lists of the Players view are there for scripts too, both wait on the database:
+
+```lua
+local lines = exports.raven_logs:history({ player = "license:...", kind = "money" })
+local around = exports.raven_logs:around("plate:ABC 123", { from = os.time() - 86400 })
+```
+
+`history` takes `player`, `kind` (`logs`, `items`, `money`, `weapons` or `cars`), `category`, `q`, `from`, `to` and `before`, `around` takes `from`, `to` and `before`. Both return `{ rows, more }`, newest first. For the next page pass the `id` of the last row as `before` while `more` is true.
 
 ## Older log scripts
 

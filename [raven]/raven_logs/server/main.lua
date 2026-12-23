@@ -155,6 +155,7 @@ local function normalize(input)
         coalesce = input.coalesce,
         public = input.public == true or nil,
         image = type(input.image) == "string" and #input.image <= 1024 and input.image:match("^https://%S+$") or nil,
+        refs = LogLinks.clean(input.refs),
         quiet = input.discord == false or nil,
     }, cat
 end
@@ -275,6 +276,7 @@ local function summarize(k)
         data = data({ folded = k.folded, events = k.events, last = sample.data }),
         color = sample.color,
         public = sample.public,
+        refs = sample.refs,
         quiet = sample.quiet,
     }
     entry.id = LogId.next(os.time())
@@ -368,6 +370,8 @@ AddEventHandler("playerDropped", function(reason)
     if Deaths then
         Deaths.leaving(src)
     end
+    --@ Last seen is when they left, not when they came
+    People.save(src)
     People.forget(src)
     Media.forget(src)
 end)

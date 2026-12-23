@@ -28,6 +28,7 @@
           <button class="switch-btn" type="button" role="tab" data-view="logs" aria-selected="true">Logs</button>
           <button class="switch-btn" type="button" role="tab" data-view="items" aria-selected="false">Items</button>
           <button class="switch-btn" type="button" role="tab" data-view="vehicles" aria-selected="false">Vehicles</button>
+          <button class="switch-btn" type="button" role="tab" data-view="players" aria-selected="false" id="switch-players">Players</button>
         </div>
       </div>
       <div class="top-right">
@@ -104,6 +105,45 @@
       <p class="hint muted">Each car keeps one story under its own ID, even when its plate, model or name changes. Open a car to see where it came from and every hand it passed through.</p>
       <section class="list" id="v-list" aria-live="polite"></section>
       <p class="empty muted" id="v-empty" hidden>No vehicle history matches.</p>
+    </div>
+
+    <div id="players-view" hidden>
+      <div id="p-find">
+        <form class="filters filters-people" id="p-filters" autocomplete="off">
+          <input class="field" id="p-q" placeholder="Name, character, server id, license, identifier, Steam, Discord, or a plate as plate:ABC 123">
+          <button class="btn btn-accent" type="submit">Search</button>
+        </form>
+        <p class="hint muted">Open a player to see everything they did in one list: vaults, jobs, items, money, cars, commands and flags. Without a search the players seen last are shown.</p>
+        <section class="list" id="p-list" aria-live="polite"></section>
+        <p class="empty muted" id="p-empty" hidden>No player matches.</p>
+      </div>
+
+      <div id="p-one" hidden>
+        <header class="subject">
+          <button class="btn" id="s-back" type="button">Back</button>
+          <div class="subject-name">
+            <h2 id="s-title"></h2>
+            <p class="muted" id="s-sub"></p>
+          </div>
+          <div class="subject-tools">
+            <select class="field" id="s-days" title="Days the overview adds up"></select>
+            <button class="btn" id="s-save" type="button">Save as file</button>
+          </div>
+        </header>
+        <div class="people-chips" id="s-chars" hidden></div>
+        <div class="watch" id="s-watch" hidden></div>
+        <div class="facts" id="s-facts" hidden></div>
+        <form class="filters filters-line" id="s-filters" autocomplete="off">
+          <div class="kinds" id="s-kinds" role="tablist" aria-label="What to show"></div>
+          <input class="field" id="s-q" placeholder="Search in this list">
+          <input class="field" id="s-from" type="datetime-local" title="From">
+          <input class="field" id="s-to" type="datetime-local" title="To">
+          <button class="btn btn-accent" type="submit">Search</button>
+        </form>
+        <section class="list" id="s-list" aria-live="polite"></section>
+        <p class="empty muted" id="s-empty" hidden>Nothing here.</p>
+        <div class="more"><button class="btn" id="s-more" type="button" hidden>Load older</button></div>
+      </div>
     </div>
   </main>
 

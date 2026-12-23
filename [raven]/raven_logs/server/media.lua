@@ -4,8 +4,9 @@ local RESOURCE <const> = GetCurrentResourceName()
 local DIR <const> = GetResourcePath(RESOURCE) .. "/media/"
 local CHUNK <const> = 65536
 local EXT <const> = { jpg = "image/jpeg", webp = "image/webp", png = "image/png", webm = "video/webm" }
-local IMAGE_BYTES <const> = 8 * 1024 * 1024
-local VIDEO_BYTES <const> = 64 * 1024 * 1024
+local MB <const> = 1024 * 1024
+local IMAGE_BYTES <const> = math.floor((Config.Capture and tonumber(Config.Capture.MaxImageMb) or 8) * MB)
+local VIDEO_BYTES <const> = math.floor((Config.Capture and tonumber(Config.Capture.MaxVideoMb) or 64) * MB)
 local SAVE_MS <const> = 30000
 local WARN_MS <const> = 600000
 local QUIET <const> = { off = true, cooldown = true, left = true }

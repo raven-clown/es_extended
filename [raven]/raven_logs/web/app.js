@@ -116,6 +116,55 @@
     }
     kv(grid, "Dimension", p.bucket);
     panel.appendChild(grid);
+    var key = p.license || p.identifier;
+    if (hist.on && key) panel.appendChild(jump("Everything they did", function () { openPlayer(key); }));
+    return panel;
+  }
+
+  function jump(text, fn) {
+    var b = el("button", "btn jump", text);
+    b.type = "button";
+    b.addEventListener("click", fn);
+    return b;
+  }
+
+  var REF = { raven_vault: "Vault", raven_trunk: "Trunk", plate: "Plate", job: "Job", group: "Group", rank: "Rank", command: "Command", dimension: "Dimension" };
+  function refText(ref) {
+    var i = ref.indexOf(":");
+    var kind = ref.slice(0, i);
+    return (REF[kind] || kind) + " " + ref.slice(i + 1);
+  }
+
+  // Short enough for a row: the type of a vault and the end of its id
+  function placeChip(ref) {
+    var parts = ref.split(":");
+    var chip = el("span", "chip place", parts[0] === "raven_vault" && parts.length > 3 ? "Vault " + parts[1] + " " + parts[parts.length - 1] : refText(ref));
+    chip.title = ref;
+    return chip;
+  }
+
+  function refPanel(list) {
+    var panel = el("div", "panel wide");
+    panel.appendChild(el("h4", null, "Around this"));
+    var box = el("div", "people-chips");
+    list.forEach(function (ref) { box.appendChild(jump(refText(ref), function () { openLink(ref); })); });
+    panel.appendChild(box);
+    return panel;
+  }
+
+  function heldPanel(held) {
+    var panel = el("div", "panel wide");
+    panel.appendChild(el("h4", null, "Held at that moment"));
+    var box = el("div", "held");
+    [["accounts", ""], ["weapons", " rounds"], ["items", ""]].forEach(function (part) {
+      var list = held[part[0]] || {};
+      Object.keys(list).sort().forEach(function (name) {
+        var s = el("span", "chip", name + " ");
+        s.appendChild(el("b", null, num(list[name]) + part[1]));
+        box.appendChild(s);
+      });
+    });
+    panel.appendChild(box);
     return panel;
   }
 
@@ -150,7 +199,10 @@
       f.appendChild(fg);
       d.appendChild(f);
     }
-    if (r.data && typeof r.data === "object") {
+    if (hist.on && r.refs && r.refs.length) d.appendChild(refPanel(r.refs));
+    if (r.data && r.data.held) {
+      d.appendChild(heldPanel(r.data.held));
+    } else if (r.data && typeof r.data === "object") {
       var j = el("div", "panel wide");
       j.appendChild(el("h4", null, "Data"));
       j.appendChild(el("pre", "message", JSON.stringify(r.data, null, 2)));
@@ -190,7 +242,9 @@
     dot.style.background = COLORS[r.category] || "var(--faint)";
     head.appendChild(dot);
     head.appendChild(el("span", "when", when(r.time)));
-    head.appendChild(el("span", "title", r.title || r.event));
+    var title = el("span", "title", r.title || r.event);
+    if (r.message) title.appendChild(el("span", "said", String(r.message).replace(/\s*\n\s*/g, "  ·  ").slice(0, 300)));
+    head.appendChild(title);
     head.appendChild(el("span", "who", who(r.actor) + (r.target ? "  >  " + who(r.target) : "")));
     head.appendChild(el("span", "chip event", r.event));
     var body = el("div", "row-body");
@@ -309,11 +363,18 @@
   function open() {
     $("gate").hidden = true;
     $("app").hidden = false;
-    meta().then(function (m) { buildTabs(m.categories || []); search(); }).catch(function () {});
+    meta().then(function (m) {
+      buildTabs(m.categories || []);
+      hist.on = !!m.history;
+      $("switch-players").hidden = !hist.on;
+      if (hist.on) { dayChoices(m.history); route(); }
+      search();
+    }).catch(function () {});
     requestAnimationFrame(function () { showView(items.view, false); });
   }
 
   var items = { oldest: null, loaded: false, view: "logs" };
+  var hist = { on: false, loaded: false, at: null, rows: [], kind: "all", category: "", ask: 0, next: 0, days: 7 };
 
   function amount(r) {
     var n = Number(r.delta) || 0;
@@ -383,8 +444,13 @@
     actions.appendChild(net);
     var history = el("button", "btn", "Only this item");
     history.type = "button";
-    history.addEventListener("click", function () { $("i-item").value = r.name; itemSearch(); });
+    history.addEventListener("click", function () { $("i-item").value = r.name; showView("items", true); itemSearch(); });
     actions.appendChild(history);
+    if (hist.on) {
+      if (r.identifier && r.identifier !== r.place) actions.appendChild(jump("Everything " + holder(r) + " did", function () { openPlayer(r.identifier); }));
+      if (r.peer) actions.appendChild(jump("Everything " + (r.peerChar || r.peer) + " did", function () { openPlayer(r.peer); }));
+      if (r.place) actions.appendChild(jump("Around " + refText(r.place), function () { openLink(r.place); }));
+    }
     d.appendChild(actions);
     return d;
   }
@@ -409,7 +475,7 @@
     head.appendChild(el("span", "who", [r.resource, r.event].filter(Boolean).join("  ·  ")));
     var tags = el("span", "tags");
     if (r.move) tags.appendChild(el("span", "chip move", "hand-over"));
-    if (r.place) tags.appendChild(el("span", "chip", r.place));
+    if (r.place) tags.appendChild(placeChip(r.place));
     else if (r.reason) tags.appendChild(el("span", "chip", r.reason));
     head.appendChild(tags);
     var body = el("div", "row-body");
@@ -1423,6 +1489,12 @@
         kv(grid, "Last move", (s.lastMove.action === "out" ? "out of " : "into ") + (lf.g || "?") + ", " + when(s.lastMove.time));
       }
       facts.appendChild(grid);
+      if (hist.on) {
+        var ways = el("div", "people-chips");
+        ways.appendChild(jump("Around plate " + s.plate, function () { closeStory(); openLink("plate:" + s.plate); }));
+        if (s.owner) ways.appendChild(jump("Everything " + person(s.owner, names) + " did", function () { closeStory(); openPlayer(s.owner); }));
+        facts.appendChild(ways);
+      }
       $("story-bar").hidden = !(d.moves && d.moves.length);
       drawPipe();
       var shared = $("story-shared");
@@ -1448,6 +1520,372 @@
   $("story-close").addEventListener("click", closeStory);
   $("story-close-bg").addEventListener("click", closeStory);
 
+  // Players: one player, or everything around a vault, a plate or a job. The address keeps which one, so Back and a copied link work
+  var KINDS = [["all", "All"], ["logs", "Logs"], ["items", "Items"], ["money", "Money"], ["weapons", "Weapons"], ["cars", "Vehicles"]];
+
+  function openPlayer(key, char) { go("player=" + encodeURIComponent(key) + (char ? "&char=" + encodeURIComponent(char) : "")); }
+  function openLink(ref) { go("link=" + encodeURIComponent(ref)); }
+
+  // How many steps of the page lie behind this address, kept with it so the Back of the browser counts too
+  function depth() { return (window.history.state && window.history.state.depth) || 0; }
+
+  function go(hash) {
+    if (location.hash === "#" + hash) { route(); return; }
+    hist.next = depth() + 1;
+    location.hash = hash;
+  }
+
+  function route() {
+    if (!hist.on || !state.key) return;
+    var at = new URLSearchParams(location.hash.slice(1));
+    var player = at.get("player"), link = at.get("link");
+    if (!player && !link) { subject(null); return; }
+    ["trace", "graph", "story"].forEach(function (id) { $(id).hidden = true; });
+    subject(player ? { player: player, char: at.get("char") || "" } : { link: link });
+    showView("players", true);
+    window.scrollTo(0, 0);
+  }
+
+  function dayChoices(h) {
+    var box = $("s-days");
+    var list = [1, 3, 7, 14, 30, 90, 180, 365].filter(function (d) { return d < h.maxDays && d !== h.days; }).concat([h.days, h.maxDays]);
+    list = list.filter(function (d, i) { return list.indexOf(d) === i; }).sort(function (a, b) { return a - b; });
+    box.replaceChildren();
+    list.forEach(function (d) { box.appendChild(new Option(d === 1 ? "Last day" : "Last " + d + " days", d)); });
+    hist.days = h.days;
+    box.value = h.days;
+  }
+
+  function findPeople() {
+    var q = $("p-q").value.trim();
+    if (/^[\w-]+:/.test(q) && !/^(license2?|steam|discord|fivem|char\d+):/i.test(q)) { openLink(q); return; }
+    hist.loaded = true;
+    api("api/players?q=" + encodeURIComponent(q)).then(function (data) {
+      var list = rows(data), box = $("p-list");
+      box.replaceChildren();
+      list.forEach(function (p, i) { box.appendChild(personRow(p, i)); });
+      $("p-empty").hidden = list.length > 0;
+    }).catch(function (e) { if (e.message.indexOf("HTTP") === 0) toast("Search failed"); });
+  }
+
+  function personRow(p, i) {
+    var row = el("article", "row enter");
+    row.style.setProperty("--i", Math.min(i, 20));
+    var head = el("button", "row-head person-head");
+    head.type = "button";
+    var dot = el("span", "dot");
+    dot.style.background = p.online ? "var(--ok)" : "var(--faint)";
+    head.appendChild(dot);
+    var title = el("span", "title", p.char_name || p.name || p.license);
+    if (p.char_name && p.name) title.appendChild(el("span", "peer", "  " + p.name));
+    head.appendChild(title);
+    head.appendChild(el("span", "who", p.license));
+    head.appendChild(el("span", "when", "seen " + when(p.last_seen)));
+    head.appendChild(el("span", "chip event", p.online ? "online, id " + p.online : "offline"));
+    head.addEventListener("click", function () { openPlayer(p.license); });
+    row.appendChild(head);
+    return row;
+  }
+
+  function subject(at) {
+    hist.at = at;
+    hist.ask += 1;
+    $("p-find").hidden = !!at;
+    $("p-one").hidden = !at;
+    if (!at) return;
+    hist.kind = "all";
+    hist.category = "";
+    ["s-q", "s-from", "s-to"].forEach(function (id) { $(id).value = ""; });
+    ["s-chars", "s-watch", "s-facts"].forEach(function (id) { $(id).hidden = true; });
+    $("s-days").hidden = !at.player;
+    $("s-q").hidden = !at.player;
+    $("s-filters").classList.toggle("dates-only", !at.player);
+    $("s-title").textContent = at.link ? refText(at.link) : "";
+    $("s-sub").textContent = at.link ? "Every log, item and car record that names it" : "";
+    kinds();
+    if (at.player) overview();
+    timeline(false);
+  }
+
+  function kinds() {
+    var box = $("s-kinds");
+    box.replaceChildren();
+    box.hidden = !hist.at.player;
+    KINDS.forEach(function (k) {
+      var b = el("button", "kind", k[1]);
+      b.type = "button";
+      b.setAttribute("role", "tab");
+      b.setAttribute("aria-selected", k[0] === hist.kind && !hist.category ? "true" : "false");
+      b.addEventListener("click", function () { hist.kind = k[0]; hist.category = ""; kinds(); timeline(false); });
+      box.appendChild(b);
+    });
+    if (hist.category) {
+      var c = el("button", "kind", hist.category);
+      c.type = "button";
+      c.setAttribute("role", "tab");
+      c.setAttribute("aria-selected", "true");
+      c.title = "Show everything again";
+      c.addEventListener("click", function () { hist.category = ""; hist.kind = "all"; kinds(); timeline(false); });
+      box.appendChild(c);
+    }
+  }
+
+  function show(kind, category, q, from, to) {
+    hist.kind = kind;
+    hist.category = category || "";
+    $("s-q").value = q || "";
+    $("s-from").value = from ? local(from) : "";
+    $("s-to").value = to ? local(to) : "";
+    kinds();
+    timeline(false);
+    $("s-filters").scrollIntoView({ block: "start", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+  }
+
+  function local(sec) { return when(sec).replace(" ", "T").slice(0, 16); }
+
+  function lineParams(before) {
+    var p = new URLSearchParams(), at = hist.at;
+    if (at.link) p.set("ref", at.link);
+    else {
+      p.set("player", at.player);
+      if (at.char) p.set("char", at.char);
+      p.set("kind", hist.kind);
+      if (hist.category) p.set("category", hist.category);
+      var q = $("s-q").value.trim();
+      if (q) p.set("q", q);
+    }
+    var from = $("s-from").value, to = $("s-to").value;
+    if (from) p.set("from", Math.floor(new Date(from).getTime() / 1000));
+    if (to) p.set("to", Math.floor(new Date(to).getTime() / 1000));
+    if (before) p.set("before", before);
+    return (at.link ? "api/link?" : "api/timeline?") + p.toString();
+  }
+
+  function carLine(r, i, names) {
+    var said = story(r, names);
+    var row = el("article", "row enter");
+    row.style.setProperty("--i", Math.min(i, 20));
+    var head = el("button", "row-head");
+    head.type = "button";
+    var dot = el("span", "dot");
+    dot.style.background = said[2] ? "var(--warn)" : "var(--accent)";
+    head.appendChild(dot);
+    head.appendChild(el("span", "when", when(r.time)));
+    head.appendChild(el("span", "title", said[0]));
+    head.appendChild(el("span", "who", said[1].filter(Boolean).join("  ·  ")));
+    head.appendChild(el("span", "chip event", r.plate));
+    head.addEventListener("click", function () { openStory(r.vid); });
+    row.appendChild(head);
+    return row;
+  }
+
+  function timeline(older) {
+    var last = hist.rows[hist.rows.length - 1];
+    if (older && !last) return;
+    var ask = older ? hist.ask : (hist.ask += 1);
+    var box = $("s-list");
+    if (!older) { box.classList.add("waiting"); $("s-empty").hidden = true; $("s-more").hidden = true; }
+    api(lineParams(older ? last.id : "")).then(function (data) {
+      if (ask !== hist.ask) return;
+      var list = rows(data), day = older ? when(last.time).slice(0, 10) : "";
+      if (!older) { box.replaceChildren(); hist.rows = []; }
+      box.classList.remove("waiting");
+      list.forEach(function (r, i) {
+        var d = when(r.time).slice(0, 10);
+        if (d !== day) { day = d; box.appendChild(el("h4", "day", new Date(r.time * 1000).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" }))); }
+        box.appendChild(r.type === "log" ? rowNode(r, i, true) : r.type === "item" ? itemRow(r, i) : carLine(r, i, data.names || {}));
+      });
+      hist.rows = hist.rows.concat(list);
+      $("s-empty").hidden = hist.rows.length > 0;
+      $("s-more").hidden = !data.more;
+    }).catch(function (e) {
+      if (ask !== hist.ask) return;
+      box.classList.remove("waiting");
+      if (e.message.indexOf("HTTP") === 0) toast("Could not load the history");
+    });
+  }
+
+  var WATCH = {
+    event: function (w) { return [(w.title || w.what) + ", " + num(w.n) + (w.n === 1 ? " time, " : " times, last ") + when(w.at), function () { show("logs", "", w.what); }]; },
+    anticheat: function (w) { return [num(w.n) + (w.n === 1 ? " anti-cheat log, " : " anti-cheat logs, last ") + when(w.at), function () { show("logs", "anticheat"); }]; },
+    hour: function (w) { return [num(w.n) + " came in within one hour, " + when(w.at), function () { show("money", "", "", w.at, w.at + 3599); }]; },
+    from: function (w) { return [num(w.n) + " came from " + (w.char || w.who), function () { openPlayer(w.who); }]; },
+    same: function (w) { return [w.n + (w.n === 1 ? " other license uses" : " other licenses use") + " the same Steam, Discord, FiveM or address", null]; },
+  };
+
+  function factCard(title, note, list, draw) {
+    var SHOWN = 6;
+    var card = el("section", "fact");
+    card.appendChild(el("h4", null, title));
+    if (!list.length) { card.appendChild(el("p", "muted", note)); return card; }
+    var box = el("div", "fact-rows");
+    var fill = function (n) { box.replaceChildren(); list.slice(0, n).forEach(function (x) { box.appendChild(draw(x)); }); };
+    fill(SHOWN);
+    card.appendChild(box);
+    if (list.length > SHOWN) {
+      var all = false;
+      var more = el("button", "fact-more", list.length - SHOWN + " more");
+      more.type = "button";
+      more.addEventListener("click", function () {
+        all = !all;
+        fill(all ? list.length : SHOWN);
+        more.textContent = all ? "Fewer" : list.length - SHOWN + " more";
+      });
+      card.appendChild(more);
+    }
+    return card;
+  }
+
+  function factRow(name, parts, fn) {
+    var b = el("button", "fact-row");
+    b.type = "button";
+    var n = el("span", "fact-name", name);
+    n.title = name;
+    b.appendChild(n);
+    parts.forEach(function (p) { if (p) b.appendChild(el("span", "delta " + (p[1] || ""), p[0])); });
+    b.addEventListener("click", fn);
+    return b;
+  }
+
+  function inOut(x) { return [x.got ? ["+" + num(x.got), "plus"] : null, x.gave ? ["-" + num(x.gave), "minus"] : null]; }
+
+  function grouped(list, key, keep) {
+    var by = {}, out = [];
+    list.forEach(function (x) {
+      var k = x[key];
+      if (!by[k]) { by[k] = { got: 0, gave: 0, n: 0 }; keep.concat(key).forEach(function (f) { by[k][f] = x[f]; }); out.push(by[k]); }
+      by[k].got += x.got; by[k].gave += x.gave; by[k].n += x.n;
+    });
+    return out.sort(function (a, b) { return b.got + b.gave - a.got - a.gave; });
+  }
+
+  function overview() {
+    var ask = hist.ask, at = hist.at;
+    var p = new URLSearchParams({ player: at.player, days: hist.days });
+    if (at.char) p.set("char", at.char);
+    api("api/player?" + p.toString()).then(function (o) {
+      if (at !== hist.at) return;
+      var who = o.person || {}, chars = o.characters || [];
+      var one = at.char && chars.filter(function (c) { return c.identifier === at.char; })[0];
+      $("s-title").textContent = (one && one.char_name) || who.char_name || (chars[0] && chars[0].char_name) || who.name || o.key;
+      $("s-sub").textContent = [who.name, o.online ? "online, id " + o.online : who.last_seen ? "seen " + when(who.last_seen) : "", who.first_seen ? "first seen " + when(who.first_seen) : ""].filter(Boolean).join("  ·  ");
+      characters(chars, at);
+      watch(o.watch || []);
+      facts(o, who);
+    }).catch(function (e) { if (ask <= hist.ask && at === hist.at && e.message.indexOf("HTTP") === 0) toast("Could not load the overview"); });
+  }
+
+  function characters(chars, at) {
+    var box = $("s-chars");
+    box.replaceChildren();
+    box.hidden = chars.length < 2;
+    if (box.hidden) return;
+    [{ identifier: "", char_name: "All characters" }].concat(chars).forEach(function (c) {
+      var b = el("button", "btn", c.char_name || c.identifier);
+      b.type = "button";
+      b.setAttribute("aria-pressed", c.identifier === (at.char || "") ? "true" : "false");
+      if (c.last_seen) b.title = c.identifier + ", seen " + when(c.last_seen);
+      b.addEventListener("click", function () { openPlayer(at.player, c.identifier); });
+      box.appendChild(b);
+    });
+  }
+
+  function watch(list) {
+    var box = $("s-watch");
+    box.replaceChildren();
+    box.hidden = !list.length;
+    list.forEach(function (w) {
+      if (!WATCH[w.code]) return;
+      var said = WATCH[w.code](w);
+      var b = el(said[1] ? "button" : "span", "watch-line", said[0]);
+      if (said[1]) { b.type = "button"; b.addEventListener("click", said[1]); }
+      box.appendChild(b);
+    });
+  }
+
+  function facts(o, who) {
+    var box = $("s-facts");
+    box.replaceChildren();
+    var ids = el("section", "fact");
+    ids.appendChild(el("h4", null, "Accounts"));
+    var grid = el("div", "kv");
+    kv(grid, "License", o.license || o.key);
+    (o.characters || []).forEach(function (c, i) { if (i < 4) kv(grid, i ? "" : "Identifier", c.identifier); });
+    kv(grid, "Steam", who.steam);
+    kv(grid, "Discord", who.discord);
+    kv(grid, "FiveM", who.fivem);
+    kv(grid, "Address", who.ip);
+    ids.appendChild(grid);
+    (o.same || []).slice(0, 4).forEach(function (s) {
+      ids.appendChild(factRow("Same account: " + (s.char_name || s.name || s.license), [], function () { openPlayer(s.license); }));
+    });
+    box.appendChild(ids);
+
+    box.appendChild(factCard("What they did", "No logs in these days.", o.counts || [], function (c) {
+      return factRow(c.category, [[num(c.n)]], function () { show("logs", c.category); });
+    }));
+    var flows = o.flows || [];
+    box.appendChild(factCard("Money by script", "No money moved in these days.", grouped(flows.filter(function (f) { return f.kind === "account"; }), "resource", []), function (f) {
+      return factRow(f.resource, inOut(f), function () { show("money", "", f.resource); });
+    }));
+    box.appendChild(factCard("Items and weapons", "No items moved in these days.", grouped(flows.filter(function (f) { return f.kind !== "account"; }), "name", ["kind"]), function (f) {
+      return factRow(f.name, inOut(f), function () { show(f.kind === "weapon" ? "weapons" : "items", "", f.name); });
+    }));
+    var people = {}, order = [];
+    (o.peers || []).forEach(function (x) {
+      var q = people[x.peer];
+      if (!q) { q = people[x.peer] = { peer: x.peer, char: x.char, got: 0, gave: 0, n: 0 }; order.push(q); }
+      q.n += x.n;
+      if (x.kind === "account") { q.got += x.got; q.gave += x.gave; }
+    });
+    order.sort(function (a, b) { return b.got + b.gave - a.got - a.gave || b.n - a.n; });
+    box.appendChild(factCard("People they traded with", "Nobody in these days.", order, function (x) {
+      return factRow((x.char || x.peer) + ", " + x.n + (x.n === 1 ? " time" : " times"), inOut(x), function () { openPlayer(x.peer); });
+    }));
+    box.appendChild(factCard("Busiest hours for money", "No money came in.", o.hours || [], function (h) {
+      return factRow(when(h.time).slice(0, 16), [["+" + num(h.got), "plus"]], function () { show("money", "", "", h.time, h.time + 3599); });
+    }));
+    box.hidden = false;
+  }
+
+  function saveLines() {
+    if (!hist.rows.length) { toast("Nothing to save"); return; }
+    var cell = function (v) {
+      v = String(v === undefined || v === null ? "" : v).replace(/\s*\n\s*/g, " ");
+      if (/^[=+\-@\t]/.test(v) && isNaN(Number(v))) v = "'" + v;
+      return '"' + v.replace(/"/g, '""') + '"';
+    };
+    var lines = [["id", "time", "kind", "what", "detail", "player", "other", "script", "around"]];
+    hist.rows.forEach(function (r) {
+      var line = [r.id, when(r.time)];
+      if (r.type === "log") line.push(r.category, r.title, r.message, who(r.actor), who(r.target), r.event, (r.refs || []).join(" "));
+      else if (r.type === "item") line.push(r.kind, r.name, r.delta, holder(r), r.peerChar || r.peer, r.resource, r.place);
+      else line.push("vehicle", r.action, r.reason, r.owner, r.other, r.resource, "plate:" + r.plate);
+      lines.push(line);
+    });
+    var url = URL.createObjectURL(new Blob(["\ufeff" + lines.map(function (l) { return l.map(cell).join(","); }).join("\r\n")], { type: "text/csv" }));
+    var a = el("a");
+    a.href = url;
+    a.download = "history-" + ($("s-title").textContent || "player").replace(/[^\w\u0E00-\u0E7F-]+/g, "_") + ".csv";
+    a.click();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 5000);
+    toast(hist.rows.length + " lines saved");
+  }
+
+  $("p-filters").addEventListener("submit", function (e) { e.preventDefault(); findPeople(); });
+  $("s-filters").addEventListener("submit", function (e) { e.preventDefault(); timeline(false); });
+  $("s-more").addEventListener("click", function () { timeline(true); });
+  $("s-save").addEventListener("click", saveLines);
+  $("s-days").addEventListener("change", function () { hist.days = Number(this.value); overview(); });
+  $("s-back").addEventListener("click", function () {
+    if (depth() > 0) window.history.back(); else location.hash = "";
+  });
+  window.addEventListener("hashchange", function () {
+    if (hist.next) { window.history.replaceState({ depth: hist.next }, ""); hist.next = 0; }
+    route();
+    if (!hist.at && !hist.loaded && items.view === "players") findPeople();
+  });
+
   function moveSwitch(btn, animate) {
     var pill = document.querySelector(".switch-pill");
     if (!animate) pill.style.transition = "none";
@@ -1464,7 +1902,7 @@
       if (on) moveSwitch(b, animate);
     });
     var shown;
-    ["logs", "items", "vehicles"].forEach(function (v) {
+    ["logs", "items", "vehicles", "players"].forEach(function (v) {
       var box = $(v + "-view");
       box.hidden = v !== name;
       if (v === name) shown = box;
@@ -1478,6 +1916,9 @@
     } else if (name === "vehicles") {
       stopLive();
       if (!cars.loaded) carSearch();
+    } else if (name === "players") {
+      stopLive();
+      if (!hist.at && !hist.loaded) findPeople();
     } else {
       var t = document.querySelector('.tab[aria-selected="true"]');
       if (t) movePill(t, false);
