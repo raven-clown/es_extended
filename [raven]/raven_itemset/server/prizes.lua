@@ -111,10 +111,12 @@ function Prizes.deliver(player, identifier, things, reason, last, over)
         rest[#rest + 1] = (not player or last) and job.now or give(player, job.now, reason, over)
         job.now = nil
     end
-    if #rest > 0 and running[job] then
+    --@ Saving takes a moment. A stop in that moment would add the same things again if the job was still there
+    local mine = running[job]
+    running[job] = nil
+    if #rest > 0 and mine then
         Waiting.add(identifier, rest, last)
     end
-    running[job] = nil
     Waiting.release(identifier)
     return rest
 end

@@ -60,7 +60,15 @@ local function save(identifier, entry)
     return done
 end
 
----@param last boolean|nil The resource stops: the query is sent at once and nobody waits for it
+--@ The resource stops: the query is sent at once and nobody waits for it
+local function rush(identifier, entry)
+    Citizen.CreateThreadNow(function()
+        entry.changed, entry.saving = true, false
+        save(identifier, entry)
+    end)
+end
+
+---@param last boolean|nil The resource stops
 function Waiting.add(identifier, things, last)
     local entry = cache[identifier] or { list = {} }
     cache[identifier] = entry
@@ -69,10 +77,7 @@ function Waiting.add(identifier, things, last)
     end
     entry.changed = true
     if last then
-        Citizen.CreateThreadNow(function()
-            entry.saving = false
-            save(identifier, entry)
-        end)
+        rush(identifier, entry)
     else
         save(identifier, entry)
     end
@@ -86,8 +91,10 @@ function Waiting.take(identifier)
         return nil
     end
     local things = entry.list
-    entry.list, entry.changed = {}, true
-    if save(identifier, entry) then
+    entry.list, entry.changed, entry.taking = {}, true, things
+    local done = save(identifier, entry)
+    entry.taking = nil
+    if done then
         return things
     end
     for i = 1, #entry.list do
@@ -95,6 +102,21 @@ function Waiting.take(identifier)
     end
     entry.list = things
     return nil
+end
+
+--@ Every save that did not come back is sent once more, with all that waits. What a player was just taking out did not reach them
+function Waiting.stop()
+    for identifier, entry in pairs(cache) do
+        if entry.taking then
+            for i = 1, #entry.taking do
+                entry.list[#entry.list + 1] = entry.taking[i]
+            end
+            entry.taking = nil
+        end
+        if entry.changed or entry.saving then
+            rush(identifier, entry)
+        end
+    end
 end
 
 --@ The player left. What is not saved yet stays until it is

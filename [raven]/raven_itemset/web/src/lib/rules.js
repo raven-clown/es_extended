@@ -52,8 +52,8 @@ export function summaryOf(results) {
   const out = new Map();
   for (const row of list(results)) {
     const { kind, name, label } = row.prize;
-    const single = kind === "vehicle" || kind === "weapon" || kind === "nothing";
-    const key = `${kind}:${name}:${label}`;
+    const single = !row.points && (kind === "vehicle" || kind === "weapon" || kind === "nothing");
+    const key = `${kind}:${name}:${label}:${row.points ?? ""}`;
     const old = out.get(key);
     if (!old) out.set(key, { ...row, times: 1 });
     else {
@@ -90,15 +90,55 @@ export function affordOf(cost, held) {
   return list(cost).reduce((most, thing) => Math.min(most, Math.floor((held?.[thing.id] ?? 0) / thing.count)), Infinity);
 }
 
-export function mostOf(set, state, held, passed = 0) {
+export const offOf = (count, off = 0) => Math.ceil((count * (100 - off)) / 100);
+
+export function waysOf(set, picks = []) {
+  return Math.max(1, list(set?.ways).length, ...picks.map((place) => list(set.prizes[place - 1]?.ways).length));
+}
+
+export function billOf(set, picks = [], way = 1, off = new Map()) {
+  const out = new Map();
+  const add = (ways, less) => {
+    const own = list(ways);
+    const cost = own.length === 0 ? [] : own[own.length === 1 ? 0 : way - 1];
+    if (!cost) return false;
+    for (const thing of cost) {
+      const count = offOf(thing.count, less);
+      const old = out.get(thing.id);
+      if (old) old.count += count;
+      else out.set(thing.id, { ...thing, count });
+    }
+    return true;
+  };
+  if (!add(set?.ways, 0) || way > waysOf(set, picks)) return null;
+  for (const place of picks) if (!add(set.prizes[place - 1]?.ways, off.get(set.prizes[place - 1]?.id))) return null;
+  return [...out.values()];
+}
+
+export function wayOf(set, held, picks, off, wanted) {
+  const ways = Array.from({ length: waysOf(set, picks) }, (_, i) => i + 1);
+  const fits = (way) => affordOf(billOf(set, picks, way, off), held) >= 1;
+  return ways.includes(wanted) ? wanted : (ways.find((way) => billOf(set, picks, way, off) && fits(way)) ?? ways.find((way) => billOf(set, picks, way, off)) ?? 1);
+}
+
+function roomOf(set, state, picks) {
+  const uses = pairs(state?.uses);
+  const left = pairs(state?.left);
+  return Math.min(Infinity, ...picks.map((place) => {
+    const prize = set.prizes[place - 1];
+    return Math.min(uses.get(prize?.id) ?? Infinity, left.get(prize?.id) ?? Infinity, prize?.once ? 1 : Infinity);
+  }));
+}
+
+export function mostOf(set, state, held, passed = 0, bill = billOf(set), picks = []) {
   if (!set) return 0;
   if (state?.free != null) return Math.min(set.most, state.free);
   const limit = limitsOf(set, state, passed)[0];
   const pool = leftTotal(set, state);
-  return Math.max(0, Math.min(set.most, affordOf(set.cost, held), limit ? limit.left : Infinity, pool ? pool.left : Infinity));
+  return Math.max(0, Math.min(set.most, affordOf(bill, held), roomOf(set, state, picks), limit ? limit.left : Infinity, pool ? pool.left : Infinity));
 }
 
-export function statusOf(set, state, held, picks, passed = 0) {
+export function statusOf(set, state, held, picks, passed = 0, bill = billOf(set, picks)) {
   if (state?.waiting > 0) return { kind: "waiting" };
   if (list(state?.chances).length === 0) return { kind: "sold_out" };
   if (state?.free != null) {
@@ -107,7 +147,7 @@ export function statusOf(set, state, held, picks, passed = 0) {
     const limit = limitsOf(set, state, passed)[0];
     if (limit?.over) return { kind: "limit_over" };
     if (limit?.left === 0) return { kind: "limit_again", wait: limit.wait };
-    if (affordOf(set.cost, held) < 1) return { kind: "missing" };
+    if (affordOf(bill, held) < 1) return { kind: "missing" };
   }
   if (set.kind === "pick" && picks.length !== set.pick) return { kind: "pick" };
   return { kind: "ready" };

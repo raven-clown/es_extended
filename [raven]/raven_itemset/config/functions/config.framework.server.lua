@@ -153,7 +153,10 @@ function Config.FrameworkNotify(playerId, key, kind, ...)
 end
 
 --@ raven_logs when it runs, the Discord logs of the core otherwise
-function Config.FrameworkLog(title, message, actor)
+---@param actor number|string|nil A player id or an identifier
+---@param fields table|nil { { name, value }, ... }
+---@param data table|nil The same for searching in raven_logs
+function Config.FrameworkLog(title, message, actor, fields, data)
     local category = Config.LogCategory
     local how = Config.Logs and Config.Logs[title]
     if how == false or type(category) ~= "string" or category == "" then
@@ -167,11 +170,16 @@ function Config.FrameworkLog(title, message, actor)
                 title = title,
                 message = message,
                 actor = actor,
+                fields = fields,
+                data = data,
             })
         end)
         if ok then
             return
         end
+    end
+    for _, field in ipairs(fields or {}) do
+        message = ("%s\n%s: %s"):format(message, field.name, field.value)
     end
     pcall(ESX.DiscordLog, category, title, type(how) == "string" and how or "default", message, actor)
 end

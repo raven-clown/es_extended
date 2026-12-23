@@ -7,7 +7,7 @@
   let { prize, size = 60, tone = null, hidden = false } = $props();
 </script>
 
-<span class="thing" style="--s:{size};--ink:{tone ?? 'var(--muted)'}">
+<span class="thing" class:small={size < 60} style="--s:{size};--ink:{tone ?? 'var(--muted)'}">
   {#if hidden}
     <Icon name="question" />
   {:else}
@@ -40,6 +40,14 @@
   .thing :global(.ph span) {
     font-size: calc(var(--s) * 0.44 * var(--u));
     color: var(--ink);
+  }
+  .small :global(.ph) {
+    background: none;
+  }
+  .thing.small > :global(.icon),
+  .thing.small :global(.ph .icon) {
+    width: 84%;
+    height: 84%;
   }
   .thing > :global(.icon),
   .thing :global(.ph .icon) {

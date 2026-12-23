@@ -21,9 +21,11 @@
   let { set } = $props();
 
   const sway = bezier(0.45, 0, 0.55, 1);
+  const roll = bezier(0.3, 0.2, 0.3, 1);
   const BALL = 0.31;
   const BOWL = 1.42;
   const X = -2.5;
+  const GROUND = -1.18;
   const MOUTH = [0.02, -0.98, 1.05];
 
   let canvas = $state();
@@ -158,6 +160,13 @@
   }
 
   let last = null;
+  let away = 0;
+
+  function stand(k) {
+    away = k;
+    machine.position.x = X - k * 1.1;
+    machine.position.z = -k * 3;
+  }
 
   function clean() {
     loot = null;
@@ -169,6 +178,7 @@
 
   export async function play({ row, run, sound }) {
     clean();
+    if (away) await run.tween((k) => stand(1 - k), { duration: 360 });
     const color = colorOf(toneOf(row.prize));
     const big = isBig(row.prize);
     const from = knob.rotation.z;
@@ -185,7 +195,8 @@
     const { ball } = one;
     const start = machine.localToWorld(new THREE.Vector3(0, -0.6, 0.72));
     const rest = machine.localToWorld(new THREE.Vector3(...MOUTH).setZ(1.95));
-    const front = new THREE.Vector3(X * 0.72, 1.4, 4.2);
+    const floor = new THREE.Vector3(X + 1.55, GROUND, 2.7);
+    const front = new THREE.Vector3(X + 1.35, 0.95, 4);
     sound("flip");
     run.tween((k) => (flap.rotation.x = -Math.sin(k * Math.PI) * 1.1), { duration: 620, ease: sway });
     await run.tween((k) => {
@@ -193,12 +204,23 @@
       ball.position.y -= Math.sin(k * Math.PI) * 0.06;
       ball.rotation.x = k * 5;
     }, { duration: 620, ease: sway });
-    await run.wait(140);
+    const way = floor.clone().sub(rest).setY(0);
+    const axis = new THREE.Vector3(way.z, 0, -way.x).normalize();
+    const from0 = ball.quaternion.clone();
+    const spin = new THREE.Quaternion();
+    const turns = way.length() / BALL;
     await run.tween((k) => {
-      ball.position.lerpVectors(rest, front, k);
-      ball.position.y += Math.sin(k * Math.PI) * 0.5;
-      ball.rotation.set(mix(5, Math.PI * 2, k), k * Math.PI * 2, 0);
+      ball.position.lerpVectors(rest, floor, k);
+      ball.position.y = mix(rest.y, GROUND, Math.min(1, k * 4) ** 2);
+      ball.quaternion.copy(spin.setFromAxisAngle(axis, turns * k)).multiply(from0);
+    }, { duration: 1150, ease: roll });
+    const from1 = ball.quaternion.clone();
+    const flat = new THREE.Quaternion();
+    await run.tween((k) => {
+      ball.position.lerpVectors(floor, front, k);
+      ball.quaternion.slerpQuaternions(from1, flat, k);
       ball.scale.setScalar(mix(1, 2.1, k));
+      stand(k);
       halo.material.opacity = mix(0.3, 0.12, k);
     }, { duration: 760 });
     for (let i = 0; i < (big ? 3 : 1); i++) await run.tween((k) => (ball.rotation.z = Math.sin(k * Math.PI * 4) * (1 - k) * 0.24), { duration: 330, ease: (x) => x });
@@ -218,13 +240,14 @@
       one.low.position.y = one.belt.position.y = -k * 0.5;
       one.paint.opacity = 1 - k * 0.75;
       halo.material.opacity = Math.sin(k * Math.PI * 0.75) * 0.9;
-      object.scale.setScalar(Math.max(0.001, k * 0.62));
+      object.scale.setScalar(Math.max(0.001, k * 0.92));
     }, { duration: 700 });
     await run.wait(200);
   }
 
   export function reset() {
     clean();
+    stand(0);
     halo.material.color.copy(plain);
     halo.material.opacity = 0.3;
   }
@@ -234,7 +257,7 @@
   <canvas class="depth" bind:this={canvas}></canvas>
   {#if stage}
     <button type="button" class="pinned turn" disabled={busy()} onclick={press} aria-label={set.label} use:stage.pin={{ object: knobSpot }}></button>
-    {#if loot}<div class="pinned" use:stage.pin={{ object: loot.object }}><Loot row={loot.row} size={210} tall={1.14} /></div>{/if}
+    {#if loot}<div class="pinned" use:stage.pin={{ object: loot.object }}><Loot row={loot.row} size={210} /></div>{/if}
   {/if}
 
   <div class="card">
@@ -285,6 +308,7 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
+    flex-wrap: wrap;
     gap: calc(16 * var(--u));
   }
   .line {

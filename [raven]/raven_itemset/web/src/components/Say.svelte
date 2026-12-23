@@ -14,6 +14,9 @@
     line-height: 1.4;
     color: var(--text-2);
   }
+  .success {
+    color: var(--ok);
+  }
   .warning,
   .error {
     color: var(--red);

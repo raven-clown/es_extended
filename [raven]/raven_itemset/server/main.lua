@@ -1,5 +1,5 @@
 local Rules, Counters, Waiting, Prizes, Nearby, Spots = ItemsetRules, RavenCounters, ItemsetWaiting, ItemsetPrizes, RavenNearby, RavenSpots
-local Places = RavenPlaces
+local Places, Purse, Shelf = RavenPlaces, ItemsetPurse, ItemsetShelf
 local book = ItemsetBook.new(Config)
 
 local SERVER <const> = "#server"
@@ -9,6 +9,8 @@ local BURST <const> = Config.RateLimit and tonumber(Config.RateLimit.burst) or 5
 local REFILL <const> = Config.RateLimit and tonumber(Config.RateLimit.refill) or 400
 local REVEAL <const> = math.max(3, tonumber(Config.RevealMost) or 25) * 1000
 local ANNOUNCE_MOST <const> = 3
+--@ Prizes that are written out in a log, all of them are in its data
+local LOG_MOST <const> = 15
 --@ What players close by see
 local START <const>, WON <const>, RARE <const> = 0, 1, 2
 
@@ -107,6 +109,9 @@ local function barred(playerId, player, session)
     if session.free then
         return nil
     end
+    if set.atMachine and not machine then
+        return "at_machine", set.found and set.found.label or set.label
+    end
     if not mayUse(playerId, player, set) then
         return "no_access"
     end
@@ -123,8 +128,8 @@ local function countsOf(set, player)
     if not counts.mine then
         return nil
     end
-    counts.server = #set.stocked > 0 and Counters.of(SERVER) or nil
-    if #set.stocked > 0 and not counts.server then
+    counts.server = set.common and Counters.of(SERVER) or nil
+    if set.common and not counts.server then
         return nil
     end
     for i, limit in ipairs(set.limits) do
@@ -140,9 +145,20 @@ local function leftOf(prize, counts)
     return math.max(0, prize.stock - (Counters.get(counts.server, prize.stockName)))
 end
 
+local function ownerOf(cap, counts)
+    return cap.per == "server" and counts.server or counts.mine
+end
+
 --@ What Rules needs to know about the player and the server right now
 local function stateOf(set, player, counts)
-    local state = { left = {}, owned = {} }
+    local now = os.time()
+    local state = Shelf.now(set, player.identifier, now)
+    state.left, state.owned, state.had, state.uses = {}, {}, {}, {}
+    for _, prize in ipairs(set.capped) do
+        state.uses[prize.id] = Shelf.left(set, prize, function(cap)
+            return Counters.get(ownerOf(cap, counts), cap.name)
+        end, now)
+    end
     for _, prize in ipairs(set.stocked) do
         state.left[prize.id] = leftOf(prize, counts)
     end
@@ -157,6 +173,11 @@ local function stateOf(set, player, counts)
     end
     look(set.prizes)
     look(set.always)
+    for _, prize in ipairs(set.onced) do
+        local once = prize.once
+        local held = prize.kind ~= "vehicle" and player.count(prize.kind, prize.name) > 0
+        state.had[once.name] = held or not once.held and (Counters.get(counts.mine, once.name)) > 0 or nil
+    end
     local guarantee = set.guarantee
     if guarantee then
         state.points = Counters.get(counts.mine, guarantee.name)
@@ -170,13 +191,51 @@ local function stateOf(set, player, counts)
     return state
 end
 
---@ The same as numbers: { left = { in the order of set.stocked }, points, lock, limits = { { used, seconds left }, ... }, waiting, free }
+--@ The client can not count what another script keeps, and not the points
+---@return table|nil customs { [name] = count }
+local function customsOf(session, player)
+    local out
+    for _, thing in ipairs(book.purse(session.set, session.machine)) do
+        if thing.kind == "custom" then
+            out = out or {}
+            out[thing.name] = player.count("custom", thing.name)
+        end
+    end
+    return out
+end
+
+--@ The same as numbers: { left = { in the order of set.stocked }, had = { places in set.onced }, closed = { prize ids },
+--@ uses = { in the order of set.capped }, off = { prize id, percent, ... }, ends = { prize id, seconds, ... }, term, over, points,
+--@ lock, limits = { { used, seconds left }, ... }, waiting, free }
 local function numbersOf(session, player, counts, waiting)
     local set = session.set
     local state, out = stateOf(set, player, counts), { left = {}, limits = {}, free = session.free }
     for i, prize in ipairs(set.stocked) do
         out.left[i] = state.left[prize.id]
     end
+    for i, prize in ipairs(set.onced) do
+        if state.had[prize.once.name] then
+            out.had = out.had or {}
+            out.had[#out.had + 1] = i
+        end
+    end
+    for id in pairs(state.closed) do
+        out.closed = out.closed or {}
+        out.closed[#out.closed + 1] = id
+    end
+    for i, prize in ipairs(set.capped) do
+        out.uses = out.uses or {}
+        out.uses[i] = state.uses[prize.id]
+    end
+    for _, key in ipairs({ "off", "ends" }) do
+        for id, value in pairs(state[key]) do
+            if value > 0 then
+                out[key] = out[key] or {}
+                out[key][#out[key] + 1], out[key][#out[key] + 2] = id, value
+            end
+        end
+    end
+    out.term, out.over = state.term, state.over
     if not session.free then
         for i, limit in ipairs(set.limits) do
             local points, since = Counters.get(counts.limits[i], limit.name)
@@ -185,13 +244,7 @@ local function numbersOf(session, player, counts, waiting)
         end
     end
     out.points, out.lock = state.points, state.lock
-    --@ The client can not count what another script keeps
-    for _, thing in ipairs(book.cost(set, session.machine)) do
-        if thing.kind == "custom" then
-            out.customs = out.customs or {}
-            out.customs[thing.name] = player.count("custom", thing.name)
-        end
-    end
+    out.customs = customsOf(session, player)
     local count = waiting and Prizes.blocking(waiting) or 0
     out.waiting = count > 0 and count or nil
     return out
@@ -242,10 +295,57 @@ local function show(playerId, session)
     return true
 end
 
-local function log(session, title, player, text)
+local function log(session, title, player, text, fields, data)
     if session.set.log then
-        Config.FrameworkLog(title, ("%s [%d] %s"):format(player.name(), player.source, text), player.source)
+        Config.FrameworkLog(title, ("%s [%d] %s"):format(player.name(), player.source, text), player.source, fields, data)
     end
+end
+
+--@ Everything about an opening that somebody asks for later: where, what it cost and what was left after it, every single prize, and
+--@ how far the guarantee and the limits are
+local function report(session, player, results, paid, count, state, picks)
+    local set, machine = session.set, session.machine
+    local fields, got, cost = {}, {}, {}
+    local function field(name, value)
+        fields[#fields + 1] = { name = name, value = value }
+    end
+    local data = { set = set.name, kind = set.kind, style = set.style, count = count, machine = machine and machine.name, point = session.point, paid = {}, got = {}, free = session.free ~= nil or nil, by = session.by }
+    field("Set", ("%s (%s), %s, look %s"):format(set.label, set.name, set.kind, set.style))
+    field("Where", machine and ("%s (%s), point %d"):format(machine.label, machine.name, session.point) or session.by and "given by " .. session.by or "from the bag")
+    for i, thing in ipairs(paid) do
+        local left = player.count(thing.kind, thing.name)
+        cost[i] = ("%s x%d, %d left"):format(thing.name, thing.count, left)
+        data.paid[i] = { kind = thing.kind, name = thing.name, count = thing.count, left = left }
+    end
+    field("Paid", #cost > 0 and table.concat(cost, "\n") or "nothing")
+    for i, row in ipairs(results) do
+        local prize, rarity = row.prize, Config.Rarities[row.prize.rarity]
+        local notes = { rarity and rarity.label }
+        notes[#notes + 1] = row.guaranteed and "guaranteed" or nil
+        notes[#notes + 1] = row.last and "for the last one" or nil
+        notes[#notes + 1] = prize.stock and ("%d of %d left on the server"):format(math.max(0, state.left[prize.id] or 0), prize.stock) or nil
+        notes[#notes + 1] = row.points and ("had it already, %s x%d instead"):format(prize.once.custom, row.count) or nil
+        data.got[i] = { kind = prize.kind, name = prize.name, count = not row.points and row.count or nil, points = row.points and row.count or nil, rarity = rarity and rarity.name, guaranteed = row.guaranteed }
+        if i <= LOG_MOST then
+            got[i] = ("%s %s%s (%s)"):format(prize.kind, prize.name, not row.points and row.count > 1 and " x" .. row.count or "", table.concat(notes, ", "))
+        end
+    end
+    if #results > LOG_MOST then
+        got[#got + 1] = ("and %d more"):format(#results - LOG_MOST)
+    end
+    field("Got", #got > 0 and table.concat(got, "\n") or "nothing")
+    for _, place in ipairs(picks or {}) do
+        local off = state.off[set.prizes[place].id]
+        if off and off > 0 then
+            field("Offer", ("%s was %d%% off"):format(set.prizes[place].name, off))
+            data.off = off
+        end
+    end
+    if set.guarantee then
+        field("Guarantee", ("%d of %d"):format(state.points or 0, set.guarantee.after))
+        data.guarantee = state.points
+    end
+    return fields, data
 end
 
 local function near(playerId, session, moment)
@@ -267,6 +367,10 @@ local function handOver(playerId, way, last)
         player = nil
     end
     local rest = Prizes.deliver(player, way.identifier, way.things, "Set " .. way.opening.set, last, book.full(way.set, way.session.machine) == "over")
+    if #rest > 0 and way.set.log then
+        Config.FrameworkLog("Waiting", ("%s [%d] did not get all of %s, it waits for them: %s"):format(way.name, playerId, way.set.name, Prizes.describe(rest)),
+            player and playerId or way.identifier, nil, { set = way.set.name, things = rest })
+    end
     if last then
         return
     end
@@ -274,7 +378,7 @@ local function handOver(playerId, way, last)
         Places.touch(playerId, way.session.machine, pointOf(way.session))
     end
     if player then
-        TriggerClientEvent("raven_itemset:given", playerId, #rest)
+        TriggerClientEvent("raven_itemset:given", playerId, #rest, customsOf(way.session, player))
     end
     for _, row in ipairs(way.shout) do
         TriggerClientEvent("raven_itemset:announce", -1, Config.Announce.names ~= false and way.name or nil, way.set.index, row.prize.id, row.count)
@@ -300,7 +404,7 @@ local function shoutOf(set, results)
     end
     for _, row in ipairs(results) do
         local prize = row.prize
-        if #out < ANNOUNCE_MOST and prize.kind ~= "nothing" and (prize.announce or row.top.announce or set.announce and math.max(prize.rarity, row.top.rarity) >= set.announce) then
+        if #out < ANNOUNCE_MOST and prize.kind ~= "nothing" and not row.points and (prize.announce or row.top.announce or set.announce and math.max(prize.rarity, row.top.rarity) >= set.announce) then
             out[#out + 1] = row
         end
     end
@@ -309,10 +413,10 @@ end
 
 --@ The results are fixed from here on
 ---@param quiet boolean|nil The player only hears about the items
-local function send(playerId, session, player, results, things, paid, count, numbers, quiet)
+local function send(playerId, session, player, results, things, paid, count, state, numbers, picks, quiet)
     local best = 1
     for _, row in ipairs(results) do
-        best = math.max(best, row.prize.rarity, row.top.rarity)
+        best = math.max(best, row.points and 1 or math.max(row.prize.rarity, row.top.rarity))
     end
     local opening = openingOf(session, count)
     local way = { identifier = player.identifier, name = player.name(), session = session, set = session.set, things = things, opening = opening, best = best, shout = shoutOf(session.set, results) }
@@ -328,8 +432,10 @@ local function send(playerId, session, player, results, things, paid, count, num
         TriggerClientEvent("raven_itemset:drawn", playerId, session.set.index, Rules.pack(results), numbers)
     end
     near(playerId, session, START)
-    log(session, best >= big and "Big prize" or "Opened", player, ("opened %s x%d%s: got %s%s"):format(session.set.name, count,
-        session.machine and " at " .. session.machine.name or "", Prizes.describe(things), #paid > 0 and ", paid " .. Prizes.describe(paid) or ""))
+    local bought = session.set.kind == "pick" and session.set.priced
+    log(session, best >= big and not bought and "Big prize" or bought and "Bought" or "Opened", player, ("%s %s x%d%s: got %s%s"):format(bought and "bought from" or "opened",
+        session.set.name, count, session.machine and " at " .. session.machine.name or "", Prizes.describe(things), #paid > 0 and ", paid " .. Prizes.describe(paid) or ""),
+        report(session, player, results, paid, count, state, picks))
     RavenHooks.run("Opened", playerId, opening, things, paid)
     CreateThread(function()
         Wait(REVEAL)
@@ -356,6 +462,17 @@ local function commit(set, state, counts, count, free)
     if set.guarantee then
         write(counts.mine, set.guarantee.name, state.points, os.time())
     end
+    for _, name in ipairs(state.won or {}) do
+        write(counts.mine, name, 1, os.time())
+    end
+    for _, prize in ipairs(set.capped) do
+        local more = state.spent and state.spent[prize.id]
+        for _, cap in ipairs(more and prize.caps or {}) do
+            local entry = ownerOf(cap, counts)
+            local used, from = Shelf.used(set, cap, os.time(), Counters.get(entry, cap.name))
+            write(entry, cap.name, used + more, from, used)
+        end
+    end
     for i, limit in ipairs(free and {} or set.limits) do
         local points, since = Counters.get(counts.limits[i], limit.name)
         local used, from = RavenLimits.used(limit, points, since, os.time())
@@ -370,9 +487,9 @@ local function commit(set, state, counts, count, free)
     end
 end
 
---@ What the server has only a few of is not lost in a crash
-local function keep(set)
-    if #set.stocked > 0 then
+--@ What the server or a player can have only a few of is not lost in a crash
+local function keep(set, state)
+    if set.common or state.won or state.spent then
         CreateThread(function()
             Counters.flush()
         end)
@@ -409,7 +526,7 @@ local function missing(player, price)
 end
 
 ---@return string|nil why, any, any
-local function open(playerId, session, count, picks)
+local function open(playerId, session, count, picks, term, way)
     local set = session.set
     local player = Config.FrameworkPlayer(playerId)
     if not player or player.identifier ~= session.identifier then
@@ -417,7 +534,7 @@ local function open(playerId, session, count, picks)
     end
     count = math.type(count) == "integer" and count or nil
     picks = Rules.picks(set, picks)
-    if not count or count < 1 or count > math.min(set.most, session.free or set.most) or not picks then
+    if not count or count < 1 or count > math.min(set.most, session.free or set.most) or not picks or way ~= nil and math.type(way) ~= "integer" then
         return "refused"
     end
     local allowed, reason = RavenHooks.allow("WillOpen", playerId, openingOf(session, count))
@@ -450,13 +567,20 @@ local function open(playerId, session, count, picks)
     if session.machine and not Places.enter(playerId, session.machine, pointOf(session), false) then
         return "in_use"
     end
-    local cost = session.free and {} or book.cost(set, session.machine)
+    local state = stateOf(set, player, counts)
+    --@ The offer changed while the player looked at the old one, the price they saw is gone
+    if state.term ~= term then
+        return "offer_over"
+    end
+    local cost = session.free and {} or book.cost(set, session.machine, way, picks, state.off)
+    if not cost then
+        return "refused"
+    end
     local more
     why, extra, more = missing(player, Rules.price(cost, count))
     if why then
         return why, extra, more
     end
-    local state = stateOf(set, player, counts)
     local full = book.full(set, session.machine)
     if full == "check" then
         local own = {}
@@ -473,7 +597,7 @@ local function open(playerId, session, count, picks)
     local results
     results, count = Rules.open(set, state, count, math.random, picks)
     if count < 1 then
-        return "sold_out"
+        return set.kind == "pick" and (set.rotate or #set.timed > 0) and "offer_over" or "sold_out"
     end
     local price, things = Rules.price(cost, count), Rules.merge(results)
     local undo = commit(set, state, counts, count, session.free ~= nil)
@@ -481,11 +605,11 @@ local function open(playerId, session, count, picks)
         undo()
         return "try_later"
     end
-    keep(set)
+    keep(set, state)
     if session.free then
         session.free = session.free - count
     end
-    send(playerId, session, player, results, things, price, count, numbersOf(session, player, counts, waiting))
+    send(playerId, session, player, results, things, price, count, state, numbersOf(session, player, counts, waiting), picks)
     return nil
 end
 
@@ -538,14 +662,15 @@ RegisterNetEvent("raven_itemset:look", function(machineIndex, pointIndex, setInd
     show(playerId, { set = set, machine = machine, point = pointIndex })
 end)
 
-RegisterNetEvent("raven_itemset:open", function(count, picks)
+--@ term is the beginning of the offer the player looks at, only for sets with rotate. way is which of the ways to pay
+RegisterNetEvent("raven_itemset:open", function(count, picks, term, way)
     local playerId = source
     local session = sessions[playerId]
     if not session or working[playerId] or limited(playerId) then
         return refuse(playerId, "busy")
     end
     working[playerId] = true
-    local ok, why, a, b = pcall(open, playerId, session, count, picks)
+    local ok, why, a, b = pcall(open, playerId, session, count, picks, term, way)
     working[playerId] = nil
     if not ok then
         Console.error("open", "%s could not be opened: %s", session.set.name, tostring(why))
@@ -553,6 +678,18 @@ RegisterNetEvent("raven_itemset:open", function(count, picks)
     end
     if why then
         refuse(playerId, why, a, b)
+    end
+    if why == "offer_over" and sessions[playerId] == session then
+        show(playerId, session)
+    end
+end)
+
+--@ The time of an offer is over while the player looks at it
+RegisterNetEvent("raven_itemset:again", function()
+    local playerId = source
+    local session = sessions[playerId]
+    if session and (session.set.rotate or #session.set.timed > 0) and not working[playerId] and not pending[playerId] and not limited(playerId) then
+        show(playerId, session)
     end
 end)
 
@@ -602,6 +739,7 @@ RegisterNetEvent("raven_itemset:take", function()
     local left = Prizes.blocking(things and rest or list and Waiting.of(identifier) or {})
     TriggerClientEvent("raven_itemset:taken", playerId, left)
     if things and #rest < #things then
+        Config.FrameworkLog("Taken", ("%s took what waited: %s. Still waits: %s"):format(identifier, Prizes.describe(things), Prizes.describe(rest)), playerId, nil, { things = things, rest = rest })
         Config.FrameworkNotify(playerId, "waiting_taken", "success")
     elseif left > 0 then
         local why, name
@@ -671,11 +809,17 @@ local function check(set, items)
             if thing.instead then
                 look({ thing.instead })
             end
+            for _, cost in ipairs(thing.ways or {}) do
+                look(cost)
+            end
         end
     end
     look(set.prizes)
     look(set.always)
-    look(set.cost)
+    for _, cost in ipairs(set.ways) do
+        look(cost)
+    end
+    look(set.extra)
     if set.pool and set.pool.last then
         look({ set.pool.last })
     end
@@ -733,6 +877,7 @@ AddEventHandler("onResourceStop", function(name)
             settle(playerId, true)
         end
         Prizes.stop()
+        Waiting.stop()
         Counters.flush(true)
         return
     end
@@ -756,7 +901,7 @@ exports("open", function(playerId, setName, options)
         return false
     end
     local free = type(options) == "table" and math.tointeger(tonumber(options.free == true and 1 or options.free)) or nil
-    return show(playerId, { set = set, free = free and free > 0 and free or nil })
+    return show(playerId, { set = set, free = free and free > 0 and free or nil, by = GetInvokingResource() })
 end)
 
 --@ Draws a set and gives it without a price and without the window. show = true plays it for the player.
@@ -782,12 +927,12 @@ exports("give", function(playerId, setName, count, options)
         return nil
     end
     commit(set, state, counts, opened, true)
-    keep(set)
-    local session = { set = set, identifier = player.identifier, free = 0 }
+    keep(set, state)
+    local session = { set = set, identifier = player.identifier, free = 0, by = GetInvokingResource() }
     local quiet = type(options) ~= "table" or not options.show
     --@ Who looks at the same set keeps what they can do there
     local looks = sessions[playerId] and sessions[playerId].set == set and sessions[playerId] or session
-    send(playerId, session, player, results, Rules.merge(results), {}, opened, numbersOf(looks, player, counts, waiting), quiet)
+    send(playerId, session, player, results, Rules.merge(results), {}, opened, state, numbersOf(looks, player, counts, waiting), nil, quiet)
     local things = pending[playerId].things
     if quiet then
         settle(playerId)
@@ -903,8 +1048,39 @@ exports("getWaiting", function(playerId)
     return out
 end)
 
---@ who = nil starts the stock, guarantee and limits over for everybody. A player id or an identifier only the guarantee and limits
---@ of that player. Waits for the database
+--@ name is one of Config.Customs with saved = true, "points" when it is left out, "donate" for what players bought.
+--@ who is a player id, or an identifier for somebody who is not here. All three wait for the database
+---@return integer|nil count
+exports("getPoints", function(who, name)
+    return Purse.get(who, name or "points")
+end)
+
+---@param sign integer 1 gives, -1 takes
+local function change(who, count, name, sign, by)
+    count, name, by = math.tointeger(tonumber(count)), name or "points", by or GetInvokingResource() or "raven_itemset"
+    local now = count and count > 0 and Purse.add(who, name, count * sign)
+    if not now then
+        return false
+    end
+    local identifier, before = Purse.identifier(who), now - count * sign
+    Config.FrameworkLog("Points", ("%s %s %s x%d from %s, %d before and %d now"):format(identifier, sign > 0 and "got" or "lost", name, count, by, before, now),
+        type(who) == "number" and who or identifier, nil, { name = name, count = count * sign, before = before, now = now, by = by, identifier = identifier })
+    return true
+end
+
+---@return boolean added
+exports("addPoints", function(who, count, name)
+    return change(who, count, name, 1)
+end)
+
+--@ Takes all of it or nothing
+---@return boolean taken
+exports("takePoints", function(who, count, name)
+    return change(who, count, name, -1)
+end)
+
+--@ who = nil starts the stock, guarantee, limits and once over for everybody. A player id or an identifier only what counts for
+--@ that player. Waits for the database
 ---@return integer|nil count How many counters started over
 local function reset(set, who)
     local owner = who
@@ -922,6 +1098,14 @@ local function reset(set, who)
     for _, limit in ipairs(set.limits) do
         names[#names + 1] = (not owner or limit.per == "player") and limit.name or nil
     end
+    for _, prize in ipairs(set.onced) do
+        names[#names + 1] = prize.once.name
+    end
+    for _, prize in ipairs(set.capped) do
+        for _, cap in ipairs(prize.caps) do
+            names[#names + 1] = (not owner or cap.per == "player") and cap.name or nil
+        end
+    end
     for _, prize in ipairs(owner and {} or set.stocked) do
         names[#names + 1] = prize.stockName
     end
@@ -938,15 +1122,34 @@ exports("reset", function(setName, who)
     return set and reset(set, who) or nil
 end)
 
+local function answerTo(playerId)
+    return function(text)
+        if playerId == 0 then
+            print(text)
+        else
+            TriggerClientEvent("chat:addMessage", playerId, { args = { "raven_itemset", text } })
+        end
+    end
+end
+
+if Config.PointsCommand then
+    RegisterCommand(Config.PointsCommand, function(playerId, args)
+        local answer, who, name, count = answerTo(playerId), args[1], args[2] or "points", args[3] and math.tointeger(tonumber(args[3]))
+        if not who or args[3] and (not count or count == 0) then
+            return answer(("/%s id or identifier, points or donate, count"):format(Config.PointsCommand))
+        end
+        local by = playerId == 0 and "the console" or GetPlayerName(playerId)
+        if count and not change(who, math.abs(count), name, count > 0 and 1 or -1, by) then
+            return answer(("nothing changed, %s is not here, has too few or there is no %s"):format(who, name))
+        end
+        local points = Purse.get(who, name)
+        answer(points and ("%s has %d %s"):format(who, points, name) or ("%s is not here or there is no %s"):format(who, name))
+    end, true)
+end
+
 if Config.ResetCommand then
     RegisterCommand(Config.ResetCommand, function(playerId, args)
-        local function answer(text)
-            if playerId == 0 then
-                print(text)
-            else
-                TriggerClientEvent("chat:addMessage", playerId, { args = { "raven_itemset", text } })
-            end
-        end
+        local answer = answerTo(playerId)
         local set = book.set(args[1])
         if not set then
             return answer(("/%s set, /%s set all, /%s set id or identifier"):format(Config.ResetCommand, Config.ResetCommand, Config.ResetCommand))

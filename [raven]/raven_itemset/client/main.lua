@@ -249,11 +249,12 @@ end
 
 RavenPoints.input(Config.Interact.command, L.open, Config.Interact.key, ask)
 
-local function start(count, picks)
+---@param way integer|nil Which of the ways to pay
+local function start(count, picks, way)
     if not here or mine then
         return false
     end
-    TriggerServerEvent("raven_itemset:open", count, picks)
+    TriggerServerEvent("raven_itemset:open", count, picks, here.numbers.term, way)
     return true
 end
 
@@ -344,7 +345,7 @@ RegisterNetEvent("raven_itemset:drawn", function(setIndex, flat, numbers)
     end
     local best = 1
     for _, row in ipairs(rows) do
-        best = math.max(best, row.top.rarity, row.prize.rarity)
+        best = math.max(best, row.points and 1 or math.max(row.top.rarity, row.prize.rarity))
     end
     endMine()
     local machine = here and here.set == set and here.machine or nil
@@ -378,6 +379,8 @@ end)
 
 Window.start = start
 Window.dead = barred
+Window.purse = book.purse
+Window.ways = book.ways
 Window.seen = function()
     if mine then
         endMine(true)
@@ -394,6 +397,11 @@ Window.tab = function(index)
     local point = RavenPoints.active()
     if here and here.machine and here.machine.sets[index] and point and point.key == here.machine.name then
         ask(point, index)
+    end
+end
+Window.again = function()
+    if here and not mine then
+        TriggerServerEvent("raven_itemset:again")
     end
 end
 Window.closed = function()
@@ -420,7 +428,8 @@ RegisterNetEvent("raven_itemset:refused", function()
 end)
 
 --@ The prizes are in the bag, waiting had no room
-RegisterNetEvent("raven_itemset:given", function(waiting)
+RegisterNetEvent("raven_itemset:given", function(waiting, customs)
+    Window.counted(customs)
     if waiting > 0 then
         tell("waiting", "error", waiting)
         Window.waiting(waiting)

@@ -294,7 +294,7 @@
 <div class="gate" class:won={loot.length > 0}>
   <canvas class="depth" bind:this={canvas}></canvas>
   {#if stage}
-    {#each loot as one (one.id)}<div class="pinned" use:stage.pin={{ object: one.object }}><Loot row={one.row} size={196} tall={1.14} /></div>{/each}
+    {#each loot as one (one.id)}<div class="pinned" use:stage.pin={{ object: one.object }}><Loot row={one.row} size={196} /></div>{/each}
   {/if}
   {#if !secret()}
     <div class="side left scroll" use:more>{#each all.slice(0, half) as g (g.id)}{@render entry(g)}{/each}</div>

@@ -15,6 +15,8 @@ Config.Locale = {
     full = "You have no room for %s",
     have_weapon = "You already carry %s",
     sold_out = "There is nothing left in here",
+    at_machine = "You can only open this here: %s",
+    offer_over = "This is not offered any more, look at what is there now",
     limit = "You can open this again in %s minutes",
     limit_over = "You opened this as often as you can",
     limit_all = "It was opened as often as it can be, again in %s minutes",
@@ -46,7 +48,7 @@ Config.Locale = {
         go = {
             box = "Open", reel = "Open", choose = "Take it", cards = "Deal the cards", scratch = "Get a card", slot = "Spin",
             capsule = "Insert and turn", wheel = "Spin the wheel", sticks = "Shake", board = "Draw a ticket",
-            lootbox = "Open", gate = "Open the gate", coin = "Toss",
+            lootbox = "Open", gate = "Open the gate", coin = "Toss", panel = "Open", shop = "Exchange", market = "Buy",
         },
         credit = "Credit",
         bet = "Bet",
@@ -62,6 +64,8 @@ Config.Locale = {
         always = "Always",
         free = "Free",
         have = "You have %s",
+        --@ Above the ways to pay when there is more than one
+        pay = "Pay with",
         missing = "%s missing",
         max = "Max",
         guarantee = "Guaranteed in %s",
@@ -81,6 +85,21 @@ Config.Locale = {
         limit_again = "Again in %s",
         limit_over = "Used up",
         owned = "You have this",
+        --@ For something with once
+        once = "One per player",
+        again_worth = "You have this, again it is %s %s",
+        again_got = "You had it already",
+        --@ What a set does, in the small window
+        kinds = { all = "You get everything", pick = "Choose %s", random = "One of these", randoms = "%s of these" },
+        price = "Price",
+        off = "%s%% off",
+        --@ The parts of a shop: what changes, what is there for some time, what is always there
+        shelf = { hour = "This hour", day = "Today", week = "This week", month = "This month", now = "Right now", timed = "For a short time", fixed = "Always here" },
+        ends = "%s left",
+        changes = "New in %s",
+        bought = "Bought",
+        buys = "%s more",
+        market_hint = "Turn a card over to see your offer",
         unknown = "Unknown",
         nothing = "Nothing",
         nothing_title = "Not this time",

@@ -3,7 +3,7 @@
 --@ label       what players read
 --@ sets        the sets in it. With several the window has tabs
 --@ points      { { coords = vector3(...), radius = 1.5, heading = 0.0 } }
---@ cost        what one costs at this machine, instead of the cost of the set
+--@ cost        what one costs at this machine, instead of the cost of the set. ways is a list of them to choose from
 --@ full        "over", "wait" or "check" for its sets that do not say it themselves, see Config.WhenFull
 --@ people      how many can use one point at the same time: 1, 2, ... The others wait in line, see Config.Queue. Left out it is
 --@             everybody
@@ -31,7 +31,7 @@
 AddMachine({
     name = "gachapon",
     label = "Gachapon",
-    sets = { "gacha_street", "gacha_crown" },
+    sets = { "gacha_street", "gacha_crown", "gacha_star", "point_shop" },
     points = {
         { coords = vector3(-1206.35, -1561.62, 4.61), radius = 1.5, heading = 35.0 },
     },
@@ -66,4 +66,32 @@ AddMachine({
     },
     marker = { sprite = 27, size = 1.2, distance = 12.0 },
     blip = { enable = true, name = "Fortune corner", sprite = 681, color = 46, scale = 0.7 },
+})
+
+--@ Someone who sells for donate points, press the key next to them
+AddMachine({
+    name = "black_dealer",
+    label = "Black market",
+    sets = { "black_market" },
+    points = {
+        { coords = vector3(-1171.42, -1572.05, 4.66), radius = 1.8, heading = 125.0 },
+    },
+    open = { from = "18:00", to = "06:00" },
+    hide = { closed = true },
+    ped = { model = "s_m_y_dealer_01", animation = { scenario = "WORLD_HUMAN_SMOKING" } },
+})
+
+--@ Only there for the holidays. The crates and keys of machines.lua open here and nowhere else
+AddMachine({
+    name = "holiday_stand",
+    label = "Holiday stand",
+    sets = { "holiday_crate", "holiday_keys" },
+    points = {
+        { coords = vector3(195.17, -933.77, 30.69), radius = 2.0, heading = 145.0 },
+    },
+    open = { after = "2026-12-24", before = "2027-01-03" },
+    hide = { closed = true },
+    ped = { model = "s_m_m_strpreach_01", animation = { scenario = "WORLD_HUMAN_CLIPBOARD" } },
+    title = { text = "Holiday stand", distance = 12.0 },
+    blip = { enable = true, name = "Holiday stand", sprite = 781, color = 1, scale = 0.7 },
 })

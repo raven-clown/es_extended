@@ -1,16 +1,19 @@
 # raven_itemset
 
-Boxes, draws and prize machines for raven_core: everything in it, one of your choice, or a draw by weight. Thirteen looks, guarantees, a fixed number of tickets for the whole server, and prizes there is only one of.
+Boxes, draws and prize machines for raven_core: everything in it, one of your choice, or a draw by weight. Sixteen looks, guarantees, shops with changing offers, a fixed number of tickets for the whole server, and prizes there is only one of.
 
 ## Features
 
 - Three kinds of sets: all of it, a choice, or a draw
-- Thirteen looks for them, every one a screen of its own in the same colours as the bag. Four are in 3D: a loot box, a gate, a coin toss and a capsule machine
+- Sixteen looks for them, every one a screen of its own in the same colours as the bag. Four are in 3D: a loot box, a gate, a coin toss and a capsule machine
+- Paid with an item, money, donate points or points, and with several ways the player chooses one in the window
+- Prizes a player gets one time only. When one comes again it turns into points for the exchange
+- Shops with offers of the week, things that are always there, things for an event, and a market with six cards and a discount for every player
 - Prizes are items, weapons, money, vehicles, points of other scripts, a draw out of another list, or nothing
 - Opened with an item, at a machine in the world, or by another script
 - A guarantee after a number of tries. It starts over when luck was faster, or counts on. The chance can grow on the way there, the player can lock the prize they want, and several sets can share the count
 - Prizes the server only has some of, down to a single one, and pools where every ticket is there once
-- Limits for each player, each job or the whole server: for some hours, every day, week or month, or once ever. All of it survives a restart
+- Limits for each set or single prize, by player, job or the whole server: for some hours, every day, week or month, or once ever. All of it survives a restart
 - Several at once, with every chance shown to the player, or hidden
 - A prize that is too heavy goes past the weight, waits for the player, or stops them before they pay. You choose, for each set and machine
 - Machines only a few people can use at once, with a line for the others, and a window that closes when nobody touches it or when the time is up
@@ -65,35 +68,103 @@ AddSet({
 })
 ```
 
-The player opens it with the item `summer_case`. `item = "other"` takes another one, `cost = { account = "money", count = 500 }` another price, and `item = false` none at all, for a machine. Every field is explained at the top of `config/sets/boxes.lua`.
+The player opens it with the item `summer_case`. `item = "other"` takes another one, `cost = 500` another price, and `item = false` none at all, for a machine. Every field is explained at the top of `config/sets/boxes.lua`.
 
 ### Kinds and looks
 
 | `kind` | What the player gets | `style` |
 | --- | --- | --- |
-| `all` | Everything in it, or what its `chance` lets through | `box`, `lootbox`, `gate`, `cards`, `scratch` |
-| `pick` | What they choose, `pick = 2` of them | `choose` |
-| `random` | A draw by `weight`, `rolls = 3` out of one | `reel`, `slot`, `capsule`, `wheel`, `cards`, `scratch`, `sticks`, `board`, `box`, `lootbox`, `gate`, `coin` |
+| `all` | Everything in it, or what its `chance` lets through | `panel`, `box`, `lootbox`, `gate`, `cards` |
+| `pick` | What they choose, `pick = 2` of them | `panel`, `choose`, `shop`, `market` |
+| `random` | A draw by `weight`, `rolls = 3` out of one | `panel`, `box`, `lootbox`, `gate`, `cards` |
+| `random` | One thing, always. `count = { 1, 3 }` is how many of it | `reel`, `slot`, `capsule`, `wheel`, `scratch`, `sticks`, `board`, `coin` |
+
+Without a `style` it is `panel`, see `Config.Styles`.
 
 | `style` | What it is |
 | --- | --- |
+| `panel` | A small window for all three kinds. A light runs over the things in a draw and stops at one |
 | `box` | A gift box in the middle of the screen, the things inside circle around it. No window at all |
-| `lootbox` | 3D: a crate that shakes, bursts open and throws the prizes out |
+| `lootbox` | 3D: a crate shakes, the lid flies off and the prizes shoot into the sky. The crate is gone and they land on four stands |
 | `gate` | 3D: a seal turns, a double door opens and the prizes come out of the light |
 | `coin` | 3D: the player calls heads or tails, then the coin is tossed |
 | `reel` | A band from edge to edge, the prizes roll by and stop at one |
 | `slot` | A slot machine with 3 to 5 reels and 1 or 3 rows, `slot = { reels = 5, rows = 3 }` |
-| `capsule` | 3D: a machine to turn, a capsule rolls out and opens |
+| `capsule` | 3D: a machine to turn, a ball comes out, rolls over the floor and opens |
 | `wheel` | A wheel as wide as the screen |
 | `cards` | A fan of cards, dealt for the player to turn over |
 | `scratch` | A ticket the player scratches |
 | `sticks` | A cup of sticks, one jumps out and a slip with the fortune unrolls |
 | `board` | A wall of numbered tickets for the whole server. Needs `pool` |
 | `choose` | The things side by side over the whole screen, the chosen one grows |
+| `shop` | Shelves with prices, one for each part: what changes, what is there for some time, what is always there |
+| `market` | A row of tall cards face down, the player turns them over. Needs `rotate` |
 
 In `coin` the side a player calls changes nothing about the chances, the server draws by `weight` like everywhere else. A prize lands on the called side and a `nothing` on the other one, so give the set a blank.
 
-Where the game can not draw 3D, those four show the gift box instead. The 3D is only drawn while the window is open.
+Where the game can not draw 3D, those four show the small window instead. The 3D is only drawn while the window is open.
+
+### Ways to pay
+
+`cost` is one price. `ways` is a list of them, and the player chooses in the window. The first one they can pay is chosen at the start:
+
+```lua
+cost = 1000,
+cost = { { item = "case_key" }, { donate = 5 } },          -- both together
+ways = { 1000, { donate = 25 }, { points = 60 } },         -- one of the three
+```
+
+It works in a set, in a machine, where it takes the place of what the set says, and in a single prize of a `pick` set, which is a shop then. `donate = 25` is short for `{ custom = "donate", count = 25 }`, and the same goes for every name in `Config.Customs`. A window without a page, and `instant`, take the first way.
+
+### Points and donate points
+
+Both are kept by this resource, and they have nothing to do with each other:
+
+- `points` come from what a player had already. Give a prize `once = true` and they win it one time only. When it comes again they get the points in `Config.Duplicates` for its rarity. `once = 80` is a number of its own, `once = 0` takes it out of the draw instead, and `held = true` only looks at what the player carries right now
+- `donate` is what you give for a donation. The market takes it, and any set you want
+
+```lua
+exports.raven_itemset:addPoints(playerId, 500, "donate")
+exports.raven_itemset:takePoints(playerId, 50, "donate") -- false when they have too few
+exports.raven_itemset:getPoints(playerId, "donate")
+```
+
+An identifier works in place of the player id for somebody who is offline, so a web shop can run `itempoints <identifier> donate 500` in the console. If another script counts your donations, take `saved` away in `Config.Customs` and write three lines in `config.custom.server.lua`. More currencies are more entries with `saved = true`.
+
+### A shop
+
+A `pick` set where every prize has a price. Each prize says how long it is there:
+
+```lua
+AddSet({
+    name = "point_shop",
+    label = "Point exchange",
+    kind = "pick",
+    style = "shop",
+    item = false,
+    rotate = { show = 3, every = "week", on = "mon", at = "06:00" },
+    prizes = {
+        { item = "bandage", cost = { points = 20 }, fixed = true },
+        { item = "medikit", cost = { points = 60 }, limit = { count = 3, every = "week" } },
+        { item = "trophy", cost = { points = 500 }, open = { after = "2026-12-24", before = "2027-01-03" } },
+        { vehicle = "sultan", cost = { points = 2500 }, once = 0 },
+        -- more than rotate shows
+    },
+})
+```
+
+| Field | What it does |
+| --- | --- |
+| `rotate` | Shows some of the prizes and changes them every `"hour"`, `"day"`, `"week"` or `"month"`, or after `days = 3` or `hours = 12`. `weight` says how often a prize is one of them |
+| `fixed = true` | Always there |
+| `open` | Only there for an event, with the time that is left |
+| `limit` | How often it is sold, for a player or with `per = "server"` for all of them |
+
+`rotate = { show = 6, every = "week", personal = true, off = { 10, 60 }, buy = 1 }` is a market: six offers of its own for every player, 10 to 60 percent off, each sold once. The offers come from the date and the player, so a restart does not change them, and nobody gets new ones by coming back. `rotate` works in a draw as well.
+
+### Only at an event
+
+`atMachine = true` in a set with an item: using the item tells the player where to go, and it only opens at a machine that has the set. With `open` in the machine it is an event, and `ped` or `object` is what stands there. `holiday_crate` with its key and `holiday_stand` are an example. The items `holiday_crate` and `holiday_key` have to be on your server.
 
 ### Guarantee
 
@@ -217,15 +288,17 @@ setr raven_vehicle_images "nui://my_garage/html/images"
 
 The page is built from `web` with `npm install` and `npm run build`. You only need that when you change it.
 
-## Command
+## Commands
 
 | Command | What it does |
 | --- | --- |
+| `/itempoints 12 donate` | Shows the donate points of a player |
+| `/itempoints 12 donate 500` | Gives them 500, `-500` takes them. An identifier works as well |
 | `/itemreset crown` | Shows what the server still has of the set |
 | `/itemreset crown all` | Starts its stock, guarantee and limits over for everybody |
 | `/itemreset crown 12` | Starts the guarantee and limits of one player over. An identifier works for a player who is offline |
 
-Give the right to it with `add_ace group.admin command.itemreset allow`. `Config.ResetCommand` renames it, `false` turns it off.
+Give the right to them with `add_ace group.admin command.itemreset allow` and the same for `command.itempoints`. `Config.ResetCommand` and `Config.PointsCommand` rename them, `false` turns them off.
 
 ## Exports
 
@@ -243,6 +316,9 @@ Give the right to it with `add_ace group.admin command.itemreset allow`. `Config
 | `getChances(playerId, set)` | The chances of a player right now: `{ { name, kind, percent }, ... }` |
 | `getWaiting(playerId)` | What waits for a player: `{ { kind, name, count }, ... }` |
 | `getQueue(machine, point)` | `{ users = { ... }, line = { ... } }` with the player ids at a machine with `people` |
+| `getPoints(who, name)` | How many points a player has. `who` is a player id or an identifier, `name` is `"points"` when left out |
+| `addPoints(who, count, name)` | Gives some, `true` when it worked |
+| `takePoints(who, count, name)` | Takes some, `false` and nothing taken when there are too few |
 | `reset(set, who)` | Like the command. `who` is a player id, an identifier, or `nil` for everybody. Returns how many counters |
 
 Exports that read counters wait for the database the first time, call them in a thread or an event.
@@ -262,8 +338,14 @@ Sent to [raven_logs](../raven_logs/README.md) in the category `itemset`, or to `
 
 | Title | When |
 | --- | --- |
-| `Opened` | A player opened something: what, how many, what it cost and what came out |
+| `Opened` | A player opened something |
 | `Big prize` | The same with a prize from `Config.BigFrom` on |
+| `Bought` | Something from a shop or the market |
+| `Waiting` | Prizes that did not fit, and wait |
+| `Taken` | A player took what waited, and what still waits |
+| `Points` | A script or the command gave or took points: who did it, how many there were and how many there are |
 | `Reset` | Stock, guarantee or limits were started over |
+
+The first three say the set with its kind and look, the machine and point or the script that gave it, what was paid and how much of it is left, every prize with its amount and rarity, whether it was guaranteed, points in place of what the player had, how many the server still has, what was off the price, and how far the guarantee is. The same is in the data of the log, to search in it. `Config.Logs` turns a title off.
 
 The console shows mistakes in the config, prizes that could not be given, and openings from far away from a machine. Switch them in the [console settings of the core](../../[core]/raven_core/docs/console.md).

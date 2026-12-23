@@ -29,6 +29,11 @@ Config.Interact = {
 --@ For the console and whoever has the ace command.itemreset. false turns it off
 Config.ResetCommand = "itemreset"
 
+--@ /itempoints 12 donate 500 gives 500 donate points to the player with id 12, -500 takes them, without a number it shows how many
+--@ there are. An identifier in place of the id works for somebody who is not here, so a web shop can run it in the console:
+--@ itempoints char1:abc donate 500. For the console and whoever has the ace command.itempoints. false turns it off
+Config.PointsCommand = "itempoints"
+
 --@ How rare a prize is, from common to rare. A prize takes one with rarity = "epic", without one it is the first.
 --@ color is the light behind the picture
 Config.Rarities = {
@@ -42,17 +47,30 @@ Config.Rarities = {
 --@ From this rarity on a prize counts as a big one: its own sound, effect and light
 Config.BigFrom = "legendary"
 
---@ How a set looks when it does not say. kind = "all": box, lootbox, gate, cards, scratch. "pick": choose.
---@ "random": reel, slot, capsule, wheel, cards, scratch, sticks, board (needs a pool), box,
---@ lootbox, gate, coin
+--@ How a set looks when it does not say. panel is a small window that fits all three kinds.
+--@ kind = "all": panel, box, lootbox, gate, cards. "pick": panel, choose, shop, market (needs rotate).
+--@ "random": panel, cards, box, lootbox, gate, and those that always give one thing: reel, slot, capsule, wheel, scratch, sticks,
+--@ coin, board (needs a pool)
 Config.Styles = {
-    all = "box",
-    pick = "choose",
-    random = "reel",
+    all = "panel",
+    pick = "panel",
+    random = "panel",
 }
 
---@ The most a player opens in one go when the set does not say. 100 is the limit
+--@ The most a player opens in one go when the set does not say, 100 is the limit. A lootbox and the looks that give one thing open one
+--@ at a time until the set has most = 10
 Config.Most = 10
+
+--@ Something with once = true can be won once per player. Who gets it again gets these points instead, by its rarity. once = 80 in the
+--@ prize is a number of its own, once = 0 takes it out of the draw for who has it. custom is the name in Config.Customs that counts them
+Config.Duplicates = {
+    custom = "points",
+    common = 10,
+    rare = 30,
+    epic = 100,
+    legendary = 300,
+    mythic = 1000,
+}
 
 --@ What happens when a prize is heavier than the bag can take, or more than the limit of the item. A set or a machine can have its own
 --@ with full = "check":
@@ -122,8 +140,14 @@ Config.AccountIcons = {
 
 --@ What another script keeps for a player and a set can give or cost: { custom = "exp", count = 50 }. label is what players read, icon
 --@ a name of the icons in the README, exp.png in Config.ImagePath is used when it is there. How to read, take and give it is in
---@ config.custom.server.lua
+--@ config.custom.server.lua. saved = true needs none of that: raven_itemset keeps it for every player, for example for points or tokens
 Config.Customs = {
+    --@ cost = { points = 50 } and { points = 50 } in a prize are short for this one
+    points = { label = "Points", icon = "gem", saved = true },
+    --@ What players get for a donation, the black market takes these. exports.raven_itemset:addPoints(playerId, 500, "donate") gives
+    --@ them, see the README. If your donations are counted somewhere else, take saved away and write get, take and give in
+    --@ config.custom.server.lua
+    donate = { label = "Donate points", icon = "star", saved = true },
     -- exp = { label = "Experience", icon = "star" },
 }
 
@@ -186,7 +210,11 @@ Config.Nearby = {
 Config.LogCategory = "itemset"
 
 --@ Turn one kind of log off with false, or give it a color for the Discord logs of the core. log = false in a set turns off everything
---@ of that set
+--@ of that set. An opening says where it was, what was paid and how much is left, every prize with its rarity, points for what the
+--@ player had already, what was off the price, and how far the guarantee is.
+--@   Opened, Big prize, Bought   an opening, one with a prize from Config.BigFrom on, something from a shop
+--@   Waiting, Taken              prizes that did not fit, and when the player took them
+--@   Points, Reset               points another script or the command gave or took, and counters that start over
 Config.Logs = {
     -- ["Opened"] = false,
     -- ["Big prize"] = "gold",

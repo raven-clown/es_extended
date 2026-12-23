@@ -107,7 +107,7 @@ exports = setmetatable({
 local BENCH = vector3(10.0, 10.0, 30.0)
 
 local BOX <const> = { name = "box", label = "Box", kind = "random", prizes = { { item = "gem" }, { item = "crown", rarity = "legendary" }, { nothing = true } } }
-local BALL <const> = { name = "ball", label = "Ball", kind = "random", item = false, cost = 10, prizes = { { item = "gem", count = { 1, 5 } }, { weapon = "WEAPON_BAT" }, { item = "ring", stock = 3 } } }
+local BALL <const> = { name = "ball", label = "Ball", kind = "random", style = "reel", item = false, cost = 10, prizes = { { item = "gem", count = { 1, 5 } }, { weapon = "WEAPON_BAT" }, { item = "ring", stock = 3 } } }
 local NONE <const> = { left = {}, limits = {} }
 
 local function load(window, extra)

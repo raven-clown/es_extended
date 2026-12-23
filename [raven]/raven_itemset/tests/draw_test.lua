@@ -8,7 +8,7 @@ local RARITIES = { { name = "common" }, { name = "rare" }, { name = "legendary" 
 
 local function make(set, lists)
     set.name = set.name or "box"
-    local book = ItemsetBook.new({ Sets = { set }, Lists = lists, Rarities = RARITIES })
+    local book = ItemsetBook.new({ Sets = { set }, Lists = lists, Rarities = RARITIES, Customs = { points = { label = "Points" } } })
     return book.sets[1], book
 end
 
@@ -245,4 +245,31 @@ test("nothing_comes_when_every_chance_misses", function()
     local set = make({ kind = "all", prizes = { { item = "a", chance = 10 } } })
     local results, opened = Rules.open(set, fresh(set), 1, rolls(0.9))
     eq({ #results, opened }, { 0, 1 })
+end)
+
+test("a_second_one_is_points_and_leaves_the_stock_alone", function()
+    local set, book = make({ kind = "random", prizes = { { item = "ring", stock = 5, once = 40 } } })
+    local state = fresh(set)
+    local results = Rules.open(set, state, 3, rolls(0.5))
+    eq({ results[1].points, results[2].points, results[3].count, state.left[set.prizes[1].id], state.won }, { nil, true, 40, 4, { "once:item:ring" } })
+    eq({ #Rules.merge(results), Rules.merge(results)[2].name, Rules.merge(results)[2].count }, { 2, "points", 80 })
+    local back = Rules.unpack(book, Rules.pack(results))
+    eq({ back[1].points, back[2].points, back[2].count }, { false, true, 40 })
+end)
+
+test("what_a_player_has_already_leaves_a_draw_with_0_and_is_never_sold_twice", function()
+    local set = make({ kind = "random", prizes = { { item = "ring", once = 0 }, { item = "bread" } } })
+    local state = fresh(set)
+    state.had = { ["once:item:ring"] = true }
+    eq({ Rules.chances(set, state)[set.prizes[1].id], names(Rules.open(set, state, 1, rolls(0.0))) }, { nil, "breadx1" })
+    set = make({ kind = "pick", prizes = { { item = "ring", once = 40, cost = 5 } } })
+    state = fresh(set)
+    eq({ select(2, Rules.open(set, state, 3, rolls(0.0), { 1 })), state.had["once:item:ring"] }, { 1, true })
+end)
+
+test("a_prize_with_a_limit_stops_coming", function()
+    local set = make({ kind = "random", prizes = { { item = "ring", limit = { count = 2, every = "day" } }, { item = "bread", weight = 0.001 } } })
+    local state = fresh(set)
+    state.uses = { [set.prizes[1].id] = 2 }
+    eq({ names(Rules.open(set, state, 3, rolls(0.0))), state.spent[set.prizes[1].id] }, { "ringx1 ringx1 breadx1", 2 })
 end)

@@ -8,8 +8,11 @@
   import Coin from "./components/worlds/Coin.svelte";
   import Gate from "./components/worlds/Gate.svelte";
   import Lootbox from "./components/worlds/Lootbox.svelte";
+  import Market from "./components/worlds/Market.svelte";
+  import Panel from "./components/worlds/Panel.svelte";
   import Reel from "./components/worlds/Reel.svelte";
   import Scratch from "./components/worlds/Scratch.svelte";
+  import Shop from "./components/worlds/Shop.svelte";
   import Slot from "./components/worlds/Slot.svelte";
   import Sticks from "./components/worlds/Sticks.svelte";
   import Wheel from "./components/worlds/Wheel.svelte";
@@ -19,11 +22,12 @@
   import { dissolve } from "./lib/motion.js";
   import { fetchNui, inGame, onNuiMessage } from "./lib/nui.js";
   import { director } from "./lib/play.js";
-  import { act, busy, game } from "./lib/game.svelte.js";
+  import { act, busy, game, got, runsOut, way } from "./lib/game.svelte.js";
   import { bestOf, list } from "./lib/rules.js";
   import { calm, isBig, load, numbers, say, t, tick, ui, warn } from "./lib/state.svelte.js";
 
-  const WORLDS = { reel: Reel, slot: Slot, capsule: Capsule, wheel: Wheel, cards: Cards, scratch: Scratch, sticks: Sticks, board: Board, box: Box, choose: Choose, lootbox: Lootbox, gate: Gate, coin: Coin };
+  const WORLDS = { reel: Reel, slot: Slot, capsule: Capsule, wheel: Wheel, cards: Cards, scratch: Scratch, sticks: Sticks, board: Board, box: Box, choose: Choose, lootbox: Lootbox, gate: Gate, coin: Coin, panel: Panel, shop: Shop, market: Market };
+  const COUNTERS = ["shop", "market"];
   const DEEP = ["lootbox", "gate", "coin", "capsule"];
 
   let world = $state();
@@ -36,7 +40,7 @@
   let owed = null;
 
   const set = $derived(ui.set);
-  const World = $derived((!DEEP.includes(set?.style) || hasDepth()) && WORLDS[set?.style] || Box);
+  const World = $derived((!DEEP.includes(set?.style) || hasDepth()) && WORLDS[set?.style] || Panel);
 
   const sound = (name) => fetchNui("sound", { name });
 
@@ -108,6 +112,7 @@
     applyLook(msg.look);
     load(msg);
     game.count = 1;
+    game.way = 0;
     session += 1;
     soon = false;
     if (fresh) {
@@ -122,7 +127,7 @@
     if (busy()) return;
     ui.phase = "asking";
     ui.message = null;
-    const order = { count: game.count, picks: [...ui.picks] };
+    const order = { count: game.count, picks: [...ui.picks], way: way() };
     if (!inGame) return setTimeout(() => receive(mockDraw(mocked, order.count, order.picks, mocked.rank)), 80);
     const answer = await fetchNui("open", order);
     if (!answer?.ok && ui.phase === "asking") ui.phase = "rest";
@@ -164,7 +169,19 @@
     ui.phase = "won";
     sound(best.prize.kind === "nothing" ? "nothing" : isBig(best.prize) ? "rare" : "won");
     fetchNui("seen");
+    if (!COUNTERS.includes(set.style) || ui.options.showOnly) return;
+    const now = got(best);
+    done();
+    say([t("you_got"), now.title, now.amount].join(" "), "success");
   }
+
+  let renewed = null;
+
+  $effect(() => {
+    if (!ui.visible || ui.phase !== "rest" || !runsOut() || renewed === ui.state) return;
+    renewed = ui.state;
+    fetchNui("again");
+  });
 
   function done() {
     if (ui.options.showOnly) return close();

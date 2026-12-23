@@ -4,23 +4,34 @@
 --@ name         the id of the set, unique
 --@ label, description, icon, image   what players read and see. icon is a name of the icons in the README or the address of a picture
 --@ kind         "all" gives everything in it, "pick" lets the player choose, "random" draws by weight
---@ style        how it looks. all: box, lootbox, gate, cards, scratch. pick: choose. random: reel, slot, capsule, wheel, cards,
---@              scratch, sticks, board (needs pool), box, lootbox, gate, coin (goes with a prize that is nothing)
+--@ style        how it looks. all: panel, box, lootbox, gate, cards. pick: panel, choose, shop, market
+--@              (needs rotate). random: panel, box, lootbox, gate, cards
+--@              for one or several things, and reel, slot, capsule, wheel, scratch, sticks, board (needs pool), coin (goes with a prize
+--@              that is nothing) which always give one thing. How many of that thing is the count of the prize
 --@ item         the item that opens it. Left out it is the name of the set, false is none, then it needs a machine or a script
 --@ cost         what one costs: { item = "coin", count = 3 }, { account = "money", count = 500 }, { custom = "exp", count = 50 } or a
 --@              list of them. Left out it is the item that opens it. With a cost the item stays, like a card that lets you play
 --@ free         true when it costs nothing and has no limit on purpose
 --@ prizes       see below
 --@ list         takes the prizes of a list of config.lists.lua as well
---@ always       prizes that come on top every time
+--@ ways         in place of cost: several of them, and the player chooses one in the window. The first one is chosen at the start:
+--@              ways = { 1000, { donate = 50 }, { points = 120 } }. One of them can be several things: { { item = "key" }, { donate = 5 } }
+--@ atMachine    true: the item says where to go, the box only opens at a machine of config.machines.lua that has this set
+--@ always       prizes that come on top every time. Not in a look that gives one thing
 --@ pick         how many the player chooses, 1 when left out
---@ rolls        how many are drawn out of one, 1 when left out. unique = true never draws the same twice in one
---@ most         the most in one go, see Config.Most
+--@ rolls        how many are drawn out of one, 1 when left out and 4 in a lootbox, which has 4 stands. unique = true never draws the
+--@              same twice in one. Not in a look that gives one thing
+--@ most         the most a player opens and pays for in one go, see Config.Most
 --@ guarantee    { after = 50, rarity = "legendary" }: the 50th gives one of these at the latest. prizes = { "adder" } names them
 --@              choose = true lets the player lock the one they want
 --@              reset = true (when left out) starts over when one comes by luck. false counts on, it comes every 50th for sure
 --@              soft = { from = 40, add = 5 } adds 5 percent with every one from the 40th on
 --@              name = "banner" shares the count with other sets, hide = true does not tell the player
+--@ rotate       the prizes change: { show = 4, every = "week", on = "mon", at = "06:00" } offers 4 of them each week, the same for
+--@              everybody. every is "hour", "day", "week" or "month", or days = 3, hours = 12. A prize with fixed = true is always
+--@              there, one with open has its own time. weight says how often a prize is one of them. Not for the kind all
+--@              personal = true gives every player their own, off = 20 or { 10, 50 } takes percent off the cost of the prize, and
+--@              buy = 1 sells each of them that often to a player until the next change
 --@ pool         true when the prizes are a fixed amount for the whole server, everyone has a stock. Every ticket can only be drawn
 --@              once. { refill = true, last = { item = "trophy" } } fills it up again, and gives something to who takes the last one
 --@ full         "over", "wait" or "check": what happens when a prize does not fit in the bag, see Config.WhenFull
@@ -40,6 +51,11 @@
 --@
 --@ PRIZE
 --@ item, weapon, account, custom   like a cost. count = 5, or count = { 1, 5 } for something between
+--@ points       50 is short for custom = "points", count = 50. The same goes for every name in Config.Customs: donate = 50
+--@ once         true: a player wins it once. The next time they get points instead, see Config.Duplicates. 80 is a number of its own,
+--@              0 takes it out of the draw for who has it. { points = 80, held = true } only looks at what the player carries now, so
+--@              who sold it can win it again. The same thing counts together in every set, key = "..." counts it on its own
+--@ cost, ways   only for the kind pick: what this one costs, on top of the cost of the set. { points = 200 }
 --@ vehicle      "sultan", with type = "car", garage = "main", plate = "WIN", days = 7 (raven_garage takes it back after them),
 --@              props = { modEngine = 3 }
 --@ list         a draw of its own out of a list of config.lists.lua
@@ -47,6 +63,9 @@
 --@ weight       how likely, next to the others. 1 when left out, 0 only comes with the guarantee
 --@ chance       percent, only for the kind all and in always
 --@ rarity       a name of Config.Rarities
+--@ open         when it can be won or bought, like the open of a set: { after = "2026-12-24", before = "2027-01-02" } for an event
+--@ limit        how often: { count = 2, every = "week" }, with per = "server" for everybody together
+--@ fixed        true: rotate never takes it away
 --@ stock        how many the whole server can win. stock = 1 is the only one there is, 0 takes it out
 --@ key          a name for the stock, when the same thing is there twice
 --@ instead      for a weapon: what a player gets who has it already. Without it the weapon is left out for them
@@ -64,6 +83,46 @@ AddSet({
         { account = "money", count = 2500 },
         { item = "bandage", count = 3, rarity = "rare" },
         { item = "medikit", chance = 25, rarity = "epic" },
+    },
+})
+
+--@ The three plain ones: everything, one to choose, one by chance. They have no style, so they use panel, see Config.Styles
+AddSet({
+    name = "newcomer_set",
+    label = "Newcomer set",
+    description = "All of it is yours",
+    kind = "all",
+    prizes = {
+        { item = "bread", count = 5 },
+        { item = "water", count = 5 },
+        { account = "money", count = { 1000, 3000 }, rarity = "rare" },
+        { vehicle = "bmx", type = "bike", rarity = "epic", once = true },
+    },
+})
+
+AddSet({
+    name = "tool_choice",
+    label = "Tool set",
+    description = "Take the one you need",
+    kind = "pick",
+    prizes = {
+        { item = "fixkit", count = 2 },
+        { item = "lockpick", count = 3 },
+        { item = "medikit", rarity = "rare" },
+        { account = "money", count = { 1000, 2000 } },
+    },
+})
+
+AddSet({
+    name = "surprise_bag",
+    label = "Surprise bag",
+    description = "One thing, one to three of it",
+    kind = "random",
+    prizes = {
+        { item = "bread", count = { 1, 3 }, weight = 40 },
+        { item = "water", count = { 1, 3 }, weight = 40 },
+        { item = "bandage", count = { 1, 3 }, weight = 15, rarity = "rare" },
+        { item = "medikit", count = { 1, 3 }, weight = 5, rarity = "epic" },
     },
 })
 
@@ -87,6 +146,7 @@ AddSet({
     label = "Weapon crate",
     description = "Take one of these",
     kind = "pick",
+    style = "choose",
     pick = 1,
     icon = "shield",
     prizes = {

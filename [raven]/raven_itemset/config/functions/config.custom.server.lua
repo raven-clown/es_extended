@@ -17,4 +17,16 @@ Config.CustomActions = {
     --         return exports.my_exp:add(playerId, count)
     --     end,
     -- },
+    --@ When another script counts the donations, with saved taken away in Config.Customs
+    -- donate = {
+    --     get = function(playerId)
+    --         return exports.my_donate:getCoins(playerId)
+    --     end,
+    --     take = function(playerId, count, reason)
+    --         return exports.my_donate:removeCoins(playerId, count, reason)
+    --     end,
+    --     give = function(playerId, count, reason)
+    --         return exports.my_donate:addCoins(playerId, count, reason)
+    --     end,
+    -- },
 }

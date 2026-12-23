@@ -4,6 +4,7 @@ import {
   affordOf,
   amountOf,
   bestOf,
+  billOf,
   drawFrom,
   guaranteeOf,
   leftTotal,
@@ -16,6 +17,8 @@ import {
   stripOf,
   summaryOf,
   tornOf,
+  wayOf,
+  waysOf,
 } from "../src/lib/rules.js";
 import { fill, percent, short, span } from "../src/lib/format.js";
 
@@ -65,22 +68,43 @@ test("a limit that is over by now counts as free again", () => {
 });
 
 test("the most is what the bag, the limit and the pool allow", () => {
-  const set = { most: 10, cost: coin, limits: [{ count: 4 }], pool: true, prizes: [item(1, { stock: 9 })] };
+  const set = { most: 10, ways: [coin], limits: [{ count: 4 }], pool: true, prizes: [item(1, { stock: 9 })] };
   assert.equal(affordOf(coin, { coin: 7 }), 3);
   assert.equal(mostOf(set, { limits: [{ used: 0, left: 0 }], left: [[1, 9]] }, { coin: 100 }), 4);
   assert.equal(mostOf(set, { limits: [{ used: 0, left: 0 }], left: [[1, 2]] }, { coin: 100 }), 2);
   assert.equal(mostOf(set, { free: 3 }, {}), 3);
-  assert.equal(mostOf({ ...set, cost: [], limits: [], pool: null }, {}, {}), 10);
+  assert.equal(mostOf({ ...set, ways: [[]], limits: [], pool: null }, {}, {}), 10);
 });
 
 test("the button says the first thing that is in the way", () => {
-  const set = { kind: "pick", pick: 1, cost: coin, limits: [], prizes: [item(1)] };
+  const set = { kind: "pick", pick: 1, ways: [coin], limits: [], prizes: [item(1)] };
   assert.equal(statusOf(set, { ...ready, waiting: 2 }, {}, []).kind, "waiting");
   assert.equal(statusOf(set, { chances: [] }, {}, []).kind, "sold_out");
   assert.equal(statusOf(set, ready, { coin: 1 }, []).kind, "missing");
   assert.equal(statusOf(set, ready, { coin: 2 }, []).kind, "pick");
   assert.equal(statusOf(set, ready, { coin: 2 }, [1]).kind, "ready");
   assert.equal(statusOf(set, { ...ready, free: 0 }, {}, [1]).kind, "done");
+});
+
+test("what was had already counts on its own as points", () => {
+  const rows = summaryOf([{ prize: item(1), count: 3 }, { prize: item(1), count: 40, points: "Points" }, { prize: item(1), count: 40, points: "Points" }]);
+  assert.deepEqual(rows.map((r) => [r.count, r.points]), [[3, undefined], [80, "Points"]]);
+});
+
+test("one way to pay is taken, with what the picks cost and what is off", () => {
+  const money = [{ id: "money", count: 100 }];
+  const star = [{ id: "star", count: 9 }];
+  const set = { most: 10, ways: [coin], limits: [], prizes: [item(1, { ways: [money, star] }), item(2, { ways: [star] }), item(3, { once: true, ways: [money, star, coin] })] };
+  const text = (picks, way, off) => billOf(set, picks, way, off)?.map((c) => c.id + c.count).join(" ") ?? null;
+  assert.deepEqual([text([1, 2], 1), text([1, 2], 2), text([1, 2], 3), text([3], 3)], ["coin2 money100 star9", "coin2 star18", null, "coin4"]);
+  assert.equal(text([1], 2, new Map([[1, 50]])), "coin2 star5");
+  assert.deepEqual([waysOf(set, []), waysOf(set, [1]), waysOf(set, [3])], [1, 2, 3]);
+  assert.equal(wayOf(set, { coin: 2, star: 20 }, [1], new Map(), 0), 2);
+  assert.equal(wayOf(set, { coin: 2, star: 20 }, [1], new Map(), 1), 1);
+  assert.equal(wayOf(set, {}, [1], new Map(), 9), 1);
+  const rich = { coin: 100, money: 1000, star: 1000 };
+  assert.equal(mostOf(set, {}, rich, 0, billOf(set, [3], 1), [3]), 1);
+  assert.equal(mostOf(set, { uses: [[1, 4]] }, rich, 0, billOf(set, [1], 1), [1]), 4);
 });
 
 test("the guarantee says how many are left", () => {

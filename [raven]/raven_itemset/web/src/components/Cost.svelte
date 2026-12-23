@@ -1,20 +1,30 @@
 <script>
   import Art from "./Art.svelte";
   import { t } from "../lib/state.svelte.js";
-  import { costs, paidFor } from "../lib/game.svelte.js";
+  import { busy, costs, game, paidFor, ways } from "../lib/game.svelte.js";
   import { fill } from "../lib/format.js";
 
-  let { size = 48 } = $props();
+  let { size = 48, column = false } = $props();
 
-  const all = $derived(costs());
+  const all = $derived(ways());
+  const one = $derived(costs());
 </script>
 
-{#if !paidFor()}
+{#if all.length > 1}
+  <div class="ways" class:column role="radiogroup" aria-label={t("pay")}>
+    {#each all as way (way.id)}
+      <button type="button" role="radio" aria-checked={way.on} class:on={way.on} class:lacking={way.lacking} disabled={busy()} onclick={() => (game.way = way.id)}>
+        <span class="arts">{#each way.prices as price (price.id)}<Art prize={price.thing} size={all.length > 2 ? 26 : 34} />{/each}</span>
+        <span class="text"><b class:money={way.prices.length === 1 && way.prices[0].thing.kind === "account"}>{way.prices.map((p) => p.text).join(" + ")}</b><small>{fill(t("have"), way.prices.map((p) => p.held).join(" / "))}</small></span>
+      </button>
+    {/each}
+  </div>
+{:else if !paidFor()}
   <div class="cost">
-    {#each all as cost (cost.id)}
-      <span class="one" class:lacking={cost.lacking}>
-        <Art prize={cost.thing} {size} />
-        <span><b class:money={!cost.label}>{cost.label ? `${cost.label} ` : ""}{cost.amount}</b><small>{fill(t("have"), cost.held)}</small></span>
+    {#each one as price (price.id)}
+      <span class="one" class:lacking={price.lacking}>
+        <Art prize={price.thing} {size} />
+        <span class="text"><b class:money={price.thing.kind === "account"}>{price.text}</b><small>{fill(t("have"), price.held)}</small></span>
       </span>
     {:else}
       <b>{t("free")}</b>
@@ -36,7 +46,7 @@
     gap: calc(9 * var(--u));
     text-align: left;
   }
-  .one > span:last-child {
+  .text {
     display: flex;
     flex-direction: column;
     white-space: nowrap;
@@ -55,5 +65,57 @@
   }
   .lacking small {
     color: var(--red);
+  }
+  .ways {
+    display: flex;
+    flex-wrap: wrap;
+    gap: calc(7 * var(--u));
+  }
+  .column {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  button {
+    display: flex;
+    align-items: center;
+    gap: calc(8 * var(--u));
+    min-height: calc(54 * var(--u));
+    padding: calc(6 * var(--u)) calc(10 * var(--u)) calc(6 * var(--u)) calc(6 * var(--u));
+    border: 0;
+    border-radius: calc(10 * var(--u));
+    background: var(--glass-card), rgba(12, 15, 23, 0.7);
+    box-shadow:
+      var(--hi),
+      0 0 0 calc(1 * var(--u)) var(--line-strong);
+    color: var(--text);
+    line-height: 1.25;
+    text-align: left;
+    text-shadow: none;
+    cursor: pointer;
+    transition:
+      background-color var(--dur) var(--ease),
+      box-shadow var(--dur) var(--ease);
+  }
+  button b {
+    font-size: calc(16 * var(--u));
+  }
+  button small {
+    font-size: calc(13 * var(--u));
+  }
+  button:hover:not(:disabled) {
+    background-color: rgba(30, 36, 52, 0.8);
+  }
+  .on,
+  .on:hover:not(:disabled) {
+    background-color: rgba(var(--accent-rgb), 0.2);
+    box-shadow:
+      var(--hi),
+      0 0 0 calc(1.5 * var(--u)) var(--accent);
+  }
+  button:disabled {
+    cursor: default;
+  }
+  .arts {
+    display: flex;
   }
 </style>

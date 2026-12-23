@@ -3,7 +3,7 @@ game "gta5"
 lua54 "yes"
 
 name "raven_itemset"
-description "Boxes and machines with prizes: everything, a choice or a draw, in thirteen looks, with guarantees, pools, and prizes there is only one of on the server"
+description "Boxes and machines with prizes: everything, a choice or a draw, in sixteen looks, with guarantees, pools, shops with changing offers, points for what a player has already, and prizes there is only one of on the server"
 author "raven-clown"
 version "1.0.0"
 
@@ -26,6 +26,7 @@ shared_scripts {
     "config/config.machines.lua",
     "config/sets/*.lua",
     "shared/domain/book.lua",
+    "shared/domain/shelf.lua",
     "shared/domain/draw.lua",
 }
 
@@ -56,6 +57,7 @@ server_scripts {
     "config/functions/config.functions.server.lua",
     "server/waiting.lua",
     "server/prizes.lua",
+    "server/purse.lua",
     "server/main.lua",
 }
 

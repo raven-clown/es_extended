@@ -21,7 +21,7 @@ AddSet({
 AddSet({
     name = "supply_box",
     label = "Supply box",
-    description = "Four things in every box",
+    description = "Four things in every box, what you have already turns into points",
     kind = "random",
     style = "lootbox",
     rolls = 4,
@@ -30,8 +30,10 @@ AddSet({
         { item = "bread", count = 5, weight = 38 },
         { item = "water", count = 5, weight = 30 },
         { account = "money", count = 5000, weight = 18, rarity = "rare" },
-        { item = "medikit", weight = 11, rarity = "epic" },
-        { weapon = "WEAPON_PISTOL", ammo = 50, weight = 3, rarity = "legendary", instead = { account = "money", count = 15000 } },
+        { item = "medikit", weight = 6, rarity = "epic" },
+        --@ One per player. The next one is points for the point_shop in machines.lua
+        { weapon = "WEAPON_BAT", weight = 5, rarity = "epic", once = true },
+        { weapon = "WEAPON_PISTOL", ammo = 50, weight = 3, rarity = "legendary", once = true },
     },
 })
 

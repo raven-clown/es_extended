@@ -17,8 +17,8 @@ AddSet({
         { item = "water", count = 2, weight = 35 },
         { item = "bandage", weight = 20, rarity = "rare" },
         { item = "medikit", weight = 8, rarity = "epic" },
-        { vehicle = "bmx", type = "bike", weight = 1, rarity = "legendary" },
-        { vehicle = "sanchez", type = "bike", weight = 1, rarity = "legendary" },
+        { vehicle = "bmx", type = "bike", weight = 1, rarity = "legendary", once = true },
+        { vehicle = "sanchez", type = "bike", weight = 1, rarity = "legendary", once = true },
     },
 })
 
@@ -26,7 +26,8 @@ AddSet({
     name = "gacha_crown",
     label = "Crown series",
     item = false,
-    cost = { account = "money", count = 5000 },
+    --@ The player chooses what they pay with
+    ways = { 5000, { donate = 25 }, { points = 60 } },
     kind = "random",
     style = "capsule",
     prizes = {
@@ -35,6 +36,114 @@ AddSet({
         { account = "money", count = 25000, weight = 4.9, rarity = "epic" },
         --@ There is only one of it on the whole server
         { vehicle = "adder", weight = 0.1, rarity = "mythic", stock = 1, announce = true },
+    },
+})
+
+--@ A draw for donate points
+AddSet({
+    name = "gacha_star",
+    label = "Star series",
+    item = false,
+    cost = { donate = 50 },
+    kind = "random",
+    style = "capsule",
+    most = 10,
+    guarantee = { after = 50, rarity = "legendary" },
+    prizes = {
+        { item = "medikit", count = { 1, 3 }, weight = 50, rarity = "rare" },
+        { item = "fixkit", count = { 1, 3 }, weight = 35, rarity = "rare" },
+        { account = "money", count = 30000, weight = 11, rarity = "epic" },
+        { vehicle = "sultan", weight = 3, rarity = "legendary", once = 500 },
+        { vehicle = "adder", weight = 1, rarity = "mythic", once = 1500, announce = true },
+    },
+})
+
+--@ Players find the crate, but it only opens at holiday_stand in config.machines.lua and needs a key, or donate points instead
+AddSet({
+    name = "holiday_crate",
+    label = "Holiday crate",
+    description = "Opens at the holiday stand",
+    icon = "gift",
+    kind = "random",
+    style = "lootbox",
+    item = "holiday_crate",
+    atMachine = true,
+    ways = {
+        { { item = "holiday_crate" }, { item = "holiday_key" } },
+        { { item = "holiday_crate" }, { donate = 40 } },
+    },
+    prizes = {
+        { item = "bread", count = 10, weight = 40 },
+        { item = "bandage", count = 5, weight = 30 },
+        { account = "money", count = 8000, weight = 20, rarity = "rare" },
+        { item = "medikit", count = 5, weight = 8, rarity = "epic" },
+        { vehicle = "sanchez", type = "bike", weight = 2, rarity = "legendary", once = true },
+    },
+})
+
+--@ Keys for the crate, for money or for donate points
+AddSet({
+    name = "holiday_keys",
+    label = "Holiday keys",
+    icon = "key",
+    item = false,
+    kind = "pick",
+    style = "panel",
+    most = 20,
+    prizes = {
+        { item = "holiday_key", ways = { 5000, { donate = 30 }, { points = 50 } } },
+        { item = "holiday_key", key = "daily", count = 3, cost = 9000, rarity = "rare", limit = { count = 1, every = "day" }, description = "Once a day" },
+    },
+})
+
+--@ Where points go. Every prize has a price of its own, and once = 0 is sold to a player only one time.
+--@ Three of the prizes change every Monday, those with fixed are always there, and the one with open only for the holidays
+AddSet({
+    name = "point_shop",
+    label = "Point exchange",
+    description = "Trade the points of what you had already",
+    icon = "gem",
+    item = false,
+    kind = "pick",
+    style = "shop",
+    most = 10,
+    rotate = { show = 3, every = "week", on = "mon", at = "06:00" },
+    prizes = {
+        { item = "bandage", count = 3, cost = { points = 20 }, fixed = true },
+        { item = "fixkit", cost = { points = 40 }, rarity = "rare", fixed = true },
+        { item = "medikit", count = 2, ways = { { points = 60 }, { donate = 15 } }, rarity = "rare" },
+        { account = "money", count = 10000, cost = { points = 100 }, rarity = "epic", limit = { count = 3, every = "week" } },
+        { weapon = "WEAPON_BAT", cost = { points = 150 }, rarity = "epic", once = 0 },
+        { vehicle = "bmx", type = "bike", cost = { points = 400 }, rarity = "epic", once = 0 },
+        { vehicle = "sanchez", type = "bike", cost = { points = 900 }, rarity = "legendary", once = 0 },
+        { vehicle = "sultan", cost = { points = 2500 }, rarity = "legendary", once = 0 },
+        { item = "medikit", key = "holiday", label = "Holiday kit", count = 10, cost = { points = 120 }, rarity = "mythic", limit = { count = 1, ever = true },
+            open = { after = "2026-12-24", before = "2027-01-03" } },
+    },
+})
+
+--@ The market takes donate points and not the points of the exchange. Six cards face down, other ones for every player, each with something off and to buy once. New ones every week.
+--@ With open = { after = "2026-12-24", before = "2027-01-02" } the market is only there for some days
+AddSet({
+    name = "black_market",
+    label = "Black market",
+    description = "Six offers only you can see",
+    icon = "question",
+    item = false,
+    kind = "pick",
+    style = "market",
+    rotate = { show = 6, every = "week", on = "fri", at = "18:00", personal = true, off = { 10, 60 }, buy = 1 },
+    prizes = {
+        { item = "bandage", count = 10, cost = { donate = 60 }, weight = 5 },
+        { item = "medikit", count = 5, cost = { donate = 140 }, weight = 5, rarity = "rare" },
+        { item = "fixkit", count = 5, cost = { donate = 180 }, weight = 5, rarity = "rare" },
+        { item = "lockpick", count = 10, cost = { donate = 160 }, weight = 5, rarity = "rare" },
+        { account = "money", count = 25000, cost = { donate = 260 }, weight = 4, rarity = "epic" },
+        { weapon = "WEAPON_KNIFE", cost = { donate = 220 }, weight = 3, rarity = "epic", once = 0 },
+        { weapon = "WEAPON_PISTOL", ammo = 100, cost = { donate = 800 }, weight = 2, rarity = "legendary", once = 0 },
+        { vehicle = "sanchez", type = "bike", cost = { donate = 900 }, weight = 2, rarity = "legendary", once = 0 },
+        { vehicle = "sultan", cost = { donate = 2500 }, weight = 1, rarity = "legendary", once = 0 },
+        { vehicle = "adder", cost = { donate = 9000 }, weight = 0.3, rarity = "mythic", once = 0 },
     },
 })
 

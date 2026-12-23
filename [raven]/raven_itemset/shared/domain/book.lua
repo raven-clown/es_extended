@@ -10,16 +10,22 @@ local FULL <const> = { over = true, wait = true, check = true }
 local KINDS <const> = { all = true, pick = true, random = true }
 --@ The first one is used when a set of that kind names none
 local STYLES <const> = {
-    all = { "box", "lootbox", "gate", "cards", "scratch" },
-    pick = { "choose" },
-    random = { "reel", "slot", "capsule", "wheel", "cards", "scratch", "sticks", "board", "box", "lootbox", "gate", "coin" },
+    all = { "panel", "box", "lootbox", "gate", "cards" },
+    pick = { "panel", "choose", "shop", "market" },
+    random = { "panel", "reel", "slot", "capsule", "wheel", "cards", "scratch", "sticks", "board", "box", "lootbox", "gate", "coin" },
 }
 local WINDOW <const> = { "enable", "instant", "idle", "time", "speed", "each", "messages" }
+--@ These show one prize, so one is all that comes out of an opening, however many of it
+local ONE <const> = { reel = true, slot = true, capsule = true, wheel = true, scratch = true, sticks = true, coin = true, board = true }
+--@ What a lootbox has room for
+local STANDS <const> = 4
 local GRID_MOST <const> = 60
 local PRIZES_MOST <const> = 200
 local OPEN_MOST <const> = 100
 --@ Things that can come out of a list in a list in a list
 local DEPTH_MOST <const> = 8
+--@ Money, donate points, points: more ways to pay than that make a window nobody reads
+local WAYS_MOST <const> = 5
 local FREE <const> = "costs nothing and has no limit. Give it a cost or a limit, or write free = true when that is what you want"
 
 ---@return boolean
@@ -74,6 +80,30 @@ function ItemsetBook.new(config)
         return Things.thing(raw, say, customs)
     end
 
+    local shorts = { "points" }
+    for name in pairs(customs) do
+        shorts[#shorts + 1] = name ~= "points" and name or nil
+    end
+
+    --@ { points = 50 } is short for { custom = "points", count = 50 }, the same for every name in Config.Customs
+    local function long(raw)
+        if type(raw) ~= "table" or raw.item or raw.weapon or raw.account or raw.custom or raw.vehicle or raw.list or raw.nothing then
+            return raw
+        end
+        for _, name in ipairs(shorts) do
+            if raw[name] ~= nil then
+                local out = {}
+                for key, value in pairs(raw) do
+                    out[key] = value
+                end
+                out[name] = nil
+                out.custom, out.count = name, raw[name]
+                return out
+            end
+        end
+        return raw
+    end
+
     ---@return integer rank
     local function rank(name, say)
         if name == nil then
@@ -85,9 +115,10 @@ function ItemsetBook.new(config)
         return rankOf[name] or 1
     end
 
-    local readPrize
+    local readPrize, readCost, readWays, clean
 
     local function readThing(raw, say)
+        raw = long(raw)
         if type(raw) ~= "table" then
             return say("has to look like { item = \"bread\", count = 1 }")
         end
@@ -117,6 +148,43 @@ function ItemsetBook.new(config)
         local out = thing({ item = raw.item, weapon = raw.weapon, account = raw.account, custom = raw.custom, count = least, ammo = raw.ammo, label = raw.label }, say)
         if out then
             out.most = out.kind == "weapon" and 1 or most
+        end
+        return out
+    end
+
+    --@ once = true, once = 50 or once = { points = 50, custom = "points", held = true }
+    ---@return table|nil once { name, count, custom, held }
+    local function readOnce(raw, prize, say)
+        if prize.kind ~= "item" and prize.kind ~= "weapon" and prize.kind ~= "vehicle" then
+            return say("%s: once is for an item, a weapon or a vehicle", prize.name)
+        end
+        local own, worth = type(raw) == "table" and raw or {}, config.Duplicates or {}
+        local points = type(raw) == "number" and raw or own.points
+        if points == nil then
+            points = worth[(config.Rarities or {})[prize.rarity] and config.Rarities[prize.rarity].name] or 0
+        end
+        local out = { name = "once:" .. prize.key, count = whole(points, 0), custom = own.custom or worth.custom or "points", held = own.held == true }
+        if not out.count then
+            return say("%s: once has to be true or the points for a second one, 0 takes it out for who has it", prize.name)
+        elseif out.count > 0 and type(customs[out.custom]) ~= "table" then
+            return say("%s: once: there is no %s in Config.Customs of config.general.lua", prize.name, tostring(out.custom))
+        elseif out.held and prize.kind == "vehicle" then
+            return say("%s: once: held is for something a player carries", prize.name)
+        end
+        Limits.named(out.name, say)
+        return out
+    end
+
+    --@ How often a player, or the whole server, gets this one
+    ---@return table|nil caps
+    local function readCaps(raw, say, own)
+        local out = {}
+        for i, entry in ipairs(listOf(raw)) do
+            local cap = Limits.read(entry, say, i == 1 and own or own .. "#" .. i)
+            if cap and cap.per == "job" then
+                say("limit: per has to be \"player\" or \"server\" for a prize")
+            end
+            out[#out + 1] = cap
         end
         return out
     end
@@ -165,14 +233,45 @@ function ItemsetBook.new(config)
                 shared[out.stockName] = true
             end
         end
-        if raw.instead then
+        if raw.once then
+            out.once = readOnce(raw.once, out, say)
+            out.broken = out.broken or not out.once
+        end
+        if raw.cost ~= nil or raw.ways ~= nil then
+            local good
+            out.ways, good = clean(readWays, raw, say)
+            out.broken = out.broken or not good
+        end
+        out.fixed = raw.fixed == true
+        if raw.open then
+            local good
+            out.open, good = clean(Things.readOpen, raw.open, say)
+            out.broken = out.broken or not good
+        end
+        if raw.limit then
+            local good
+            out.caps, good = clean(readCaps, raw.limit, say, where .. ":" .. out.key)
+            out.broken = out.broken or not good
+        end
+        if not weighted then
+            out.share = tonumber(raw.weight == nil and 1 or raw.weight)
+            if not out.share or out.share <= 0 or out.share == math.huge then
+                say("%s: weight has to be a number above 0", out.name)
+                out.share = 1
+            end
+        else
+            out.share = 1
+        end
+        if raw.instead and out.once then
+            say("%s: once says already what a second one is, leave instead out", out.name)
+        elseif raw.instead then
             if out.kind ~= "weapon" then
                 say("%s: instead is for weapons, a player can only carry one of each", out.name)
             else
                 local instead = readPrize(raw.instead, function(text, ...)
                     say("instead " .. text, ...)
                 end, where, false)
-                if instead and (instead.kind == "weapon" or instead.kind == "list" or instead.stock) then
+                if instead and (instead.kind == "weapon" or instead.kind == "list" or instead.stock or instead.once) then
                     say("%s: instead has to be an item, money or a vehicle", out.name)
                 else
                     out.instead = instead
@@ -224,16 +323,25 @@ function ItemsetBook.new(config)
         end
     end
 
-    --@ Everything in it the server has only some of, the lists in it too. Both sides count them in this order
-    local function stocked(prizes, out, seen)
-        for _, prize in ipairs(prizes) do
-            if prize.stock and not seen[prize.id] then
-                seen[prize.id] = true
-                out[#out + 1] = prize
-            elseif prize.list then
-                stocked(prize.list.prizes, out, seen)
+    --@ The prizes of a set that have something, those of its lists too. Both sides count them in this order
+    ---@param idOf function (prize) nil for a prize without it. Two with the same id are one
+    local function gather(set, idOf)
+        local out, seen, been = {}, {}, {}
+        local function look(prizes)
+            for _, prize in ipairs(prizes) do
+                local id = idOf(prize)
+                if id and not seen[id] then
+                    seen[id] = true
+                    out[#out + 1] = prize
+                end
+                if prize.list and not been[prize.list] then
+                    been[prize.list] = true
+                    look(prize.list.prizes)
+                end
             end
         end
+        look(set.prizes)
+        look(set.always)
         return out
     end
 
@@ -248,17 +356,24 @@ function ItemsetBook.new(config)
     end
 
     --@ Runs read and tells whether it had nothing to complain about
-    local function clean(read, ...)
+    function clean(read, ...)
         local before = #self.problems
         local out = read(...)
         return out, #self.problems == before
     end
 
     --@ What the player pays for one: { item = "coin" }, { account = "money", count = 500 } or a list of them
-    local function readCost(raw, say)
+    function readCost(raw, say)
         if type(raw) == "number" then
             raw = { account = "money", count = raw }
+        elseif type(raw) == "table" and raw[1] then
+            local all = {}
+            for i, entry in ipairs(raw) do
+                all[i] = long(entry)
+            end
+            raw = all
         end
+        raw = long(raw)
         local out, seen = Things.things(raw, say, "cost", customs), {}
         for _, entry in ipairs(out) do
             local id = entry.kind .. ":" .. entry.name
@@ -268,6 +383,29 @@ function ItemsetBook.new(config)
                 say("cost: a weapon can not be paid with")
             end
             seen[id] = true
+        end
+        return out
+    end
+
+    --@ cost is the only way to pay. ways = { 1000, { donate = 50 }, { points = 120 } } lets the player choose one of them
+    ---@return table ways { cost, ... }
+    function readWays(raw, say)
+        if raw.ways == nil then
+            return { readCost(raw.cost, say) }
+        end
+        if raw.cost ~= nil then
+            say("has cost and ways, write the cost as the first of the ways")
+        end
+        if type(raw.ways) ~= "table" or #raw.ways < 1 or #raw.ways > WAYS_MOST then
+            say("ways has to be a list of 1 to %d costs", WAYS_MOST)
+            return { {} }
+        end
+        local out = {}
+        for i, entry in ipairs(raw.ways) do
+            out[i] = readCost(entry, say)
+            if #out[i] == 0 then
+                say("ways %d has to cost something", i)
+            end
         end
         return out
     end
@@ -328,27 +466,52 @@ function ItemsetBook.new(config)
             if not prize.stock then
                 say("pool: %s needs a stock, how many of it are in there", prize.name)
                 return nil
+            elseif prize.open or prize.caps then
+                say("pool: %s can not have open or limit, everything in a pool comes out in the end", prize.name)
+                return nil
             end
         end
         local out = { refill = raw.refill == true }
         out.last = raw.last and readPrize(raw.last, function(text, ...)
             say("pool last " .. text, ...)
         end, set.name, false)
-        if out.last and (out.last.stock or out.last.kind == "list") then
-            say("pool: last has to be one thing without a stock")
+        if out.last and (out.last.stock or out.last.once or out.last.kind == "list") then
+            say("pool: last has to be one thing without a stock and without once")
             out.last = nil
         end
         return out
     end
 
-    local function readStyle(raw, say, set)
+    --@ In a set to choose from every prize can have a price of its own
+    local function priced(set, say)
+        set.priced, set.extra = set.kind == "pick", {}
+        for _, prize in ipairs(set.prizes) do
+            if prize.ways and set.kind ~= "pick" then
+                say("%s: a prize has a cost only in a set of the kind pick", prize.name)
+                prize.ways = nil
+            end
+            set.priced = set.priced and prize.ways ~= nil and #prize.ways[1] > 0
+            for _, cost in ipairs(prize.ways or {}) do
+                for _, thing in ipairs(cost) do
+                    set.extra[#set.extra + 1] = thing
+                end
+            end
+        end
+        for _, prize in ipairs(set.onced) do
+            if prize.once.count > 0 then
+                set.extra[#set.extra + 1] = { kind = "custom", name = prize.once.custom, label = customs[prize.once.custom].label, count = 0 }
+            end
+        end
+    end
+
+    local function readStyle(raw, say, set, pool)
         local styles = STYLES[set.kind]
         local style = raw or config.Styles and config.Styles[set.kind] or styles[1]
         if not has(styles, style) then
             say("style %s does not go with the kind %s, use %s", tostring(style), set.kind, table.concat(styles, ", "))
             style = styles[1]
         end
-        if style == "board" and not set.pool then
+        if style == "board" and not pool then
             say("the style board needs pool = true, it shows what is left")
             style = styles[1]
         end
@@ -366,7 +529,7 @@ function ItemsetBook.new(config)
             name = raw.name, label = raw.label or raw.name, kind = raw.kind, description = raw.description, icon = raw.icon, image = raw.image,
             color = raw.color, theme = raw.theme, hideChances = raw.hideChances == true, hidePrizes = raw.hidePrizes == true,
             require = raw.require, jobs = raw.jobs, log = raw.log ~= false, unique = raw.unique == true, skip = raw.skip ~= false,
-            sound = raw.sound, limits = {}, look = raw.look,
+            sound = raw.sound, limits = {}, look = raw.look, atMachine = raw.atMachine == true,
         }
         set.prizes = readPrizes(raw.prizes, say, "prizes", set.name, set.kind == "random")
         if raw.list then
@@ -381,7 +544,12 @@ function ItemsetBook.new(config)
                 end
             end
         end
+        set.style = readStyle(raw.style, say, set, raw.pool)
         set.always = readPrizes(raw.always, say, "always", set.name, false)
+        if ONE[set.style] and #set.always > 0 then
+            say("always: the look %s gives one thing, use panel, box, cards, gate or lootbox for more than one", set.style)
+            set.always = {}
+        end
         link(set.prizes, say, { depth = 0 })
         link(set.always, say, { depth = 0 })
         if #set.prizes == 0 then
@@ -391,8 +559,50 @@ function ItemsetBook.new(config)
         --@ A mistake in what keeps a set from being free or endless turns it off, half a set is worse than none
         local sound = (set.pool ~= nil or not raw.pool) and not broken(set.prizes) and not broken(set.always)
         set.guarantee = readGuarantee(raw.guarantee, say, set)
-        set.stocked = stocked(set.always, stocked(set.prizes, {}, {}), {})
-        set.style = readStyle(raw.style, say, set)
+        --@ Everything the server has only some of, what a player can win only once, and what is only there for some time
+        set.stocked = gather(set, function(prize)
+            return prize.stock and prize.id
+        end)
+        set.onced = gather(set, function(prize)
+            return prize.once and prize.once.name
+        end)
+        set.timed = gather(set, function(prize)
+            return prize.open and prize.id
+        end)
+        if raw.rotate then
+            local good
+            set.rotate, good = clean(ItemsetShelf.read, raw.rotate, say, set)
+            sound = sound and good
+        end
+        if set.rotate and set.rotate.buy then
+            local keys = {}
+            for _, prize in ipairs(set.rotate.prizes) do
+                if keys[prize.key] then
+                    say("rotate: %s is there twice, give both a key of their own", prize.key)
+                    sound = false
+                end
+                keys[prize.key], prize.caps = true, prize.caps or {}
+                prize.caps[#prize.caps + 1] = { name = ("buy:%s:%s"):format(set.name, prize.key), count = set.rotate.buy, per = "player", term = true }
+                Limits.named(prize.caps[#prize.caps].name, say)
+            end
+        end
+        set.capped = gather(set, function(prize)
+            return prize.caps and prize.id
+        end)
+        set.common = #set.stocked > 0
+        for _, prize in ipairs(set.capped) do
+            for _, cap in ipairs(prize.caps) do
+                set.common = set.common or cap.per == "server"
+            end
+        end
+        priced(set, say)
+        if set.style == "market" and not set.rotate then
+            say("the style market needs rotate, it shows what changes")
+            set.style = STYLES.pick[1]
+        end
+        if set.style == "board" and not set.pool then
+            set.style = STYLES.random[1]
+        end
         if set.style == "slot" then
             local slot = type(raw.slot) == "table" and raw.slot or {}
             set.slot = { reels = whole(slot.reels or 3, 3, 5), rows = whole(slot.rows or 1, 1, 3) }
@@ -401,12 +611,21 @@ function ItemsetBook.new(config)
                 set.slot = { reels = 3, rows = 1 }
             end
         end
-        set.rolls = whole(raw.rolls or 1, 1, GRID_MOST)
+        local stands = set.style == "lootbox"
+        set.rolls = whole(raw.rolls or stands and set.kind == "random" and math.max(1, STANDS - #set.always) or 1, 1, GRID_MOST)
         set.pick = whole(raw.pick or 1, 1, #set.prizes)
-        set.most = whole(raw.most or config.Most or 10, 1, OPEN_MOST)
+        set.most = whole(raw.most or (ONE[set.style] or stands) and 1 or config.Most or 10, 1, OPEN_MOST)
         if not set.rolls or not set.pick or not set.most then
             say("rolls (up to %d), pick (up to the number of prizes) and most (up to %d) have to be whole numbers from 1", GRID_MOST, OPEN_MOST)
             set.rolls, set.pick, set.most = set.rolls or 1, set.pick or 1, set.most or 1
+        end
+        if ONE[set.style] and set.rolls > 1 then
+            say("rolls: the look %s gives one thing, count = { 1, 3 } in a prize gives more of it", set.style)
+            set.rolls = 1
+        end
+        if stands and #set.always + (set.kind == "all" and #set.prizes or set.rolls) > STANDS then
+            say("a lootbox has %d stands, that is the most that can come out of one", STANDS)
+            set.rolls = math.max(1, math.min(set.rolls, STANDS - #set.always))
         end
         if set.kind == "random" and not set.pool then
             local sum = 0
@@ -417,19 +636,18 @@ function ItemsetBook.new(config)
                 return say("no prize has a weight, so nothing can come out")
             end
         end
-        if raw.item == nil and raw.cost == nil or raw.item == true then
+        local unpriced = raw.cost == nil and raw.ways == nil
+        if raw.item == nil and unpriced or raw.item == true then
             set.item = set.name
         elseif raw.item then
             set.item = tostring(raw.item)
         end
-        if raw.cost == nil and not raw.free then
-            set.cost = set.item and { { kind = "item", name = set.item, count = 1 } } or {}
-        elseif raw.cost then
-            local good
-            set.cost, good = clean(readCost, raw.cost, say)
-            sound = sound and good
+        if unpriced then
+            set.ways = { set.item and not raw.free and { { kind = "item", name = set.item, count = 1 } } or {} }
         else
-            set.cost = {}
+            local good
+            set.ways, good = clean(readWays, raw, say)
+            sound = sound and good
         end
         local before = #self.problems
         for i, entry in ipairs(listOf(raw.limit)) do
@@ -492,9 +710,40 @@ function ItemsetBook.new(config)
         end
     end
 
-    --@ What one opening takes. A machine can have a price of its own
-    function self.cost(set, machine)
-        return machine and machine.cost or set.cost
+    --@ The ways to pay for an opening. A machine can have prices of its own
+    ---@return table ways { cost, ... }
+    function self.ways(set, machine)
+        return machine and machine.ways or set.ways
+    end
+
+    --@ Something with a single price takes it whatever way the player chose for the rest
+    local function wayOf(ways, way)
+        return ways[#ways == 1 and 1 or way]
+    end
+
+    --@ What one opening costs, the chosen prizes with it
+    ---@param way integer|nil Which of the ways
+    ---@param off table|nil { [prize id] = percent }
+    ---@return table|nil cost nil when there is no such way
+    function self.cost(set, machine, way, picks, off)
+        local own, most = self.ways(set, machine), 1
+        way = way or 1
+        local parts = { { cost = wayOf(own, way) } }
+        most = #own
+        for _, place in ipairs(picks or {}) do
+            local prize = set.prizes[place]
+            if prize.ways then
+                most = math.max(most, #prize.ways)
+                parts[#parts + 1] = { cost = wayOf(prize.ways, way), off = off and off[prize.id] or 0 }
+                if not parts[#parts].cost then
+                    return nil
+                end
+            end
+        end
+        if way < 1 or way > most or not parts[1].cost then
+            return nil
+        end
+        return ItemsetRules.bill(parts)
     end
 
     --@ "over", "wait" or "check", see Config.WhenFull
@@ -516,7 +765,26 @@ function ItemsetBook.new(config)
 
     --@ Something without a price and without a limit is never handed out by accident
     function self.pays(set, machine)
-        return set.free or #set.limits > 0 or #self.cost(set, machine) > 0
+        return set.free or set.priced or #set.limits > 0 or #self.ways(set, machine)[1] > 0
+    end
+
+    --@ Everything the window counts for the player: the cost, what single prizes cost, and the points for a second one
+    ---@return table things Each of them once
+    function self.purse(set, machine)
+        local out, seen, lists = {}, {}, { set.extra }
+        for i, cost in ipairs(self.ways(set, machine)) do
+            table.insert(lists, i, cost)
+        end
+        for _, list in ipairs(lists) do
+            for _, thing in ipairs(list) do
+                local id = thing.kind .. ":" .. thing.name
+                if not seen[id] then
+                    seen[id] = true
+                    out[#out + 1] = thing
+                end
+            end
+        end
+        return out
     end
 
     function self.set(name)
@@ -547,8 +815,8 @@ function ItemsetBook.new(config)
             return say("has no set")
         end
         local good, right = true, true
-        if raw.cost ~= nil then
-            out.cost, good = clean(readCost, raw.cost, say)
+        if raw.cost ~= nil or raw.ways ~= nil then
+            out.ways, good = clean(readWays, raw, say)
         end
         for i, point in ipairs(listOf(raw.points)) do
             local coords = type(point) == "table" and point.coords or point
@@ -590,6 +858,12 @@ function ItemsetBook.new(config)
         else
             local list = { name = raw.name, label = raw.label or raw.name, description = raw.description, image = raw.image, rarity = rank(raw.rarity, say) }
             list.prizes = readPrizes(raw.prizes, say, "prizes", "list." .. raw.name, true)
+            for _, prize in ipairs(list.prizes) do
+                if prize.ways then
+                    say("%s: a prize has a cost only in a set of the kind pick", prize.name)
+                    prize.ways = nil
+                end
+            end
             listByName[raw.name] = list
             self.lists[#self.lists + 1] = list
         end
@@ -631,11 +905,17 @@ function ItemsetBook.new(config)
                 machine.index = #self.machines + 1
                 self.machines[machine.index], machineOf[machine.name] = machine, machine
                 for _, set in ipairs(machine.sets) do
+                    set.found = set.found or machine
                     if not self.pays(set, machine) then
                         say(set.name .. " " .. FREE)
                     end
                 end
             end
+        end
+    end
+    for _, set in ipairs(self.sets) do
+        if set.atMachine and not set.found then
+            reporter("set " .. set.name)("atMachine is set, but no machine has it in its sets")
         end
     end
     for name, effect in pairs(config.Effects or {}) do

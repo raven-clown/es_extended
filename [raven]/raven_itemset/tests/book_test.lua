@@ -1,6 +1,8 @@
 load_module("raven_lib/shared/domain/things.lua")
 load_module("raven_lib/shared/domain/limits.lua")
 load_module("raven_itemset/shared/domain/book.lua")
+load_module("raven_itemset/shared/domain/shelf.lua")
+load_module("raven_itemset/shared/domain/draw.lua")
 
 local RARITIES = { { name = "common" }, { name = "rare" }, { name = "legendary" } }
 
@@ -30,17 +32,17 @@ test("the_configs_that_come_with_it_have_no_mistakes", function()
     end
     local book = ItemsetBook.new(Config)
     eq(book.problems, {})
-    eq({ #book.sets, #book.machines, #book.lists }, { 15, 3, 1 })
+    eq({ #book.sets, #book.machines, #book.lists }, { 23, 5, 1 })
     local styles = {}
     for _, set in ipairs(book.sets) do
         styles[set.style] = true
     end
-    for _, style in ipairs({ "box", "cards", "choose", "reel", "scratch", "capsule", "slot", "wheel", "sticks", "board", "lootbox", "gate", "coin" }) do
+    for _, style in ipairs({ "panel", "shop", "market", "box", "cards", "choose", "reel", "scratch", "capsule", "slot", "wheel", "sticks", "board", "lootbox", "gate", "coin" }) do
         eq(styles[style], true, style)
     end
     --@ A machine that gives back more than it takes makes money out of nothing
     for _, set in ipairs(book.sets) do
-        local cost = set.cost[1]
+        local cost = set.ways[1][1]
         if cost and cost.kind == "account" then
             local back, all = 0, 0
             for _, prize in ipairs(set.prizes) do
@@ -58,11 +60,11 @@ end)
 
 test("the_item_that_opens_a_set_is_what_it_costs", function()
     local set, problem, book = one({ kind = "all", prizes = { { item = "a" } } })
-    eq({ set.item, set.cost, problem, book.usable.box == set }, { "box", { { kind = "item", name = "box", count = 1 } }, nil, true })
+    eq({ set.item, set.ways[1], problem, book.usable.box == set }, { "box", { { kind = "item", name = "box", count = 1 } }, nil, true })
     set = one({ kind = "all", item = "card", cost = { account = "money", count = 5 }, prizes = { { item = "a" } } })
-    eq({ set.item, set.cost[1].name }, { "card", "money" })
+    eq({ set.item, set.ways[1][1].name }, { "card", "money" })
     set = one({ kind = "all", item = false, cost = 500, prizes = { { item = "a" } } })
-    eq({ set.item, set.cost[1].count }, { nil, 500 })
+    eq({ set.item, set.ways[1][1].count }, { nil, 500 })
 end)
 
 test("what_happens_with_a_full_bag_goes_from_the_set_to_the_machine_to_the_config", function()
@@ -98,7 +100,7 @@ test("mistakes_are_named", function()
     local cases = {
         { { kind = "some", prizes = { { item = "a" } } }, "set box: kind has to be \"all\", \"pick\" or \"random\"" },
         { { kind = "all", prizes = {} }, "set box: has no prizes" },
-        { { kind = "all", style = "reel", prizes = { { item = "a" } } }, "set box: style reel does not go with the kind all, use box, lootbox, gate, cards, scratch" },
+        { { kind = "all", style = "reel", prizes = { { item = "a" } } }, "set box: style reel does not go with the kind all, use panel, box, lootbox, gate, cards" },
         { { kind = "random", style = "board", prizes = { { item = "a" } } }, "set box: the style board needs pool = true, it shows what is left" },
         { { kind = "random", prizes = { { item = "a", weight = 0 } } }, "set box: no prize has a weight, so nothing can come out" },
         { { kind = "random", prizes = { { item = "a", weight = -1 }, { item = "b" } } }, "set box: prizes 1 a: weight has to be a number from 0" },
@@ -112,6 +114,18 @@ test("mistakes_are_named", function()
         { { kind = "random", style = "slot", slot = { reels = 9 }, prizes = { { item = "a" } } }, "set box: slot has to look like { reels = 3, rows = 1 }, with 3 to 5 reels and 1 or 3 rows" },
         { { kind = "all", window = { fast = true }, prizes = { { item = "a" } } }, "set box: window: there is no option fast" },
         { { kind = "all", prizes = { { item = "a", instead = { item = "b" } } } }, "set box: prizes 1 a: instead is for weapons, a player can only carry one of each" },
+        { { kind = "random", style = "reel", rolls = 3, prizes = { { item = "a" } } }, "set box: rolls: the look reel gives one thing, count = { 1, 3 } in a prize gives more of it" },
+        { { kind = "random", style = "slot", always = { { item = "b" } }, prizes = { { item = "a" } } }, "set box: always: the look slot gives one thing, use panel, box, cards, gate or lootbox for more than one" },
+        { { kind = "random", style = "lootbox", rolls = 9, prizes = { { item = "a" } } }, "set box: a lootbox has 4 stands, that is the most that can come out of one" },
+        { { kind = "random", prizes = { { account = "money", once = true } } }, "set box: prizes 1 money: once is for an item, a weapon or a vehicle" },
+        { { kind = "random", prizes = { { item = "a", once = 5 } } }, "set box: prizes 1 a: once: there is no points in Config.Customs of config.general.lua" },
+        { { kind = "random", prizes = { { item = "a", cost = 5 } } }, "set box: a: a prize has a cost only in a set of the kind pick" },
+        { { kind = "random", pool = true, prizes = { { item = "a", stock = 1, limit = { count = 1, ever = true } } } }, "set box: pool: a can not have open or limit, everything in a pool comes out in the end" },
+        { { kind = "all", rotate = { show = 1, every = "day" }, prizes = { { item = "a" }, { item = "b" } } }, "set box: rotate is for sets of the kind pick, and for draws without a pool" },
+        { { kind = "pick", rotate = { show = 2, every = "day" }, prizes = { { item = "a" }, { item = "b" } } }, "set box: rotate shows 2 prizes, it needs more than that to change between" },
+        { { kind = "pick", rotate = { show = 1 }, prizes = { { item = "a" }, { item = "b" } } }, "set box: rotate: limit has to look like { count = 5, hours = 24 }" },
+        { { kind = "pick", rotate = { show = 1, every = "day", off = 99 }, prizes = { { item = "a" }, { item = "b" } } }, "set box: rotate: off is percent up to 95, 20 or { 10, 50 }" },
+        { { kind = "pick", style = "market", prizes = { { item = "a" } } }, "set box: the style market needs rotate, it shows what changes" },
     }
     for i, case in ipairs(cases) do
         local _, problem = one(case[1])
@@ -198,4 +212,67 @@ test("a_machine_with_a_cost_nobody_can_read_is_off", function()
     eq({ machine({}) }, { 1, nil })
     eq({ machine({ cost = { item = "coin", count = "x" } }) }, { 0, "machine m: is off until this is right" })
     eq({ machine({ open = { from = "25:00" } }) }, { 0, "machine m: is off until this is right" })
+end)
+
+test("points_are_short_and_a_prize_has_a_price_of_its_own", function()
+    local customs = { points = { label = "Points" } }
+    local set, problem, book = one({ kind = "pick", item = false, prizes = { { item = "a", cost = { points = 20 } }, { points = 5, cost = 100 } } }, { Customs = customs })
+    eq({ problem, book.pays(set), set.prizes[2].kind, set.prizes[2].count, set.prizes[1].ways[1][1].count }, { nil, true, "custom", 5, 20 })
+    eq({ #book.purse(set), book.purse(set)[1].name, book.purse(set)[2].name }, { 2, "points", "money" })
+    set, problem, book = one({ kind = "pick", item = "card", cost = {}, prizes = { { item = "a", cost = { points = 20 } }, { item = "b" } } }, { Customs = customs })
+    eq({ problem ~= nil, book.pays(set) }, { true, false })
+end)
+
+test("a_second_one_is_worth_points_by_its_rarity", function()
+    local config = { Customs = { points = { label = "Points" } }, Duplicates = { custom = "points", rare = 30 } }
+    local set = one({ kind = "random", prizes = {
+        { item = "a", once = true, rarity = "rare" }, { item = "b", once = true }, { item = "c", once = 7, key = "own" }, { weapon = "W", once = { points = 9, held = true } },
+    } }, config)
+    local out = {}
+    for i, prize in ipairs(set.prizes) do
+        out[i] = { prize.once.name, prize.once.count, prize.once.held }
+    end
+    eq(out, { { "once:item:a", 30, false }, { "once:item:b", 0, false }, { "once:own", 7, false }, { "once:weapon:W", 9, true } })
+end)
+
+test("a_look_that_shows_one_thing_gives_one_and_a_lootbox_four", function()
+    local prizes = { { item = "a", count = { 1, 3 } }, { item = "b" } }
+    local reel, box = one({ kind = "random", style = "reel", prizes = prizes }, { Most = 10 }), one({ kind = "random", style = "lootbox", prizes = prizes }, { Most = 10 })
+    local panel = one({ kind = "random", prizes = prizes }, { Most = 10 })
+    eq({ reel.rolls, reel.most, reel.prizes[1].most, box.rolls, box.most, panel.style, panel.rolls, panel.most }, { 1, 1, 3, 4, 1, "panel", 1, 10 })
+    eq(one({ kind = "random", style = "reel", most = 10, prizes = prizes }).most, 10)
+end)
+
+test("a_player_chooses_how_to_pay", function()
+    local customs = { donate = { label = "Donate" }, points = { label = "Points" } }
+    local machine = { name = "m", sets = { "box" }, points = { vector(1.0) } }
+    local set, problem, book = one({ kind = "all", atMachine = true, ways = { 1000, { donate = 5 }, { { item = "key" }, { points = 7 } } }, prizes = { { donate = 3 } } }, { Customs = customs, Machines = { machine } })
+    eq({ problem, book.cost(set)[1].count, book.cost(set, nil, 2)[1].name, #book.cost(set, nil, 3) }, { nil, 1000, "donate", 2 })
+    eq({ book.cost(set, nil, 4), book.cost(set, nil, 0), book.cost(set, nil, -1), set.item, set.prizes[1].name, #book.purse(set) }, { nil, nil, nil, nil, "donate", 4 })
+    machine.cost = 5
+    set, problem, book = one({ kind = "all", ways = { 9, { donate = 5 } }, prizes = { { item = "a" } } }, { Customs = customs, Machines = { machine } })
+    eq({ book.cost(set, book.machines[1])[1].count, book.cost(set, book.machines[1], 2) }, { 5, nil })
+    for raw, text in pairs({ [{}] = "ways has to be a list of 1 to 5 costs", [{ {} }] = "ways 1 has to cost something", [{ { donate = 0 } }] = "" }) do
+        set, problem = one({ kind = "all", ways = raw, prizes = { { item = "a" } } }, { Customs = customs })
+        eq({ set, problem:find(text, 1, true) ~= nil }, { nil, true })
+    end
+    set, problem = one({ kind = "all", atMachine = true, prizes = { { item = "a" } } })
+    eq(problem, "set box: atMachine is set, but no machine has it in its sets")
+end)
+
+test("a_prize_in_a_shop_has_ways_of_its_own", function()
+    local customs = { donate = { label = "Donate" }, points = { label = "Points" } }
+    local set, problem, book = one({ kind = "pick", pick = 2, item = "card", prizes = {
+        { item = "a", ways = { 100, { donate = 10 } } }, { item = "b", cost = { points = 3 } }, { item = "c", ways = { 1, { donate = 2 }, { points = 9 } } },
+    } }, { Customs = customs })
+    eq(problem, nil)
+    local function text(way, picks, off)
+        local out = {}
+        for i, thing in ipairs(book.cost(set, nil, way, picks, off) or {}) do
+            out[i] = thing.name .. thing.count
+        end
+        return table.concat(out, " ")
+    end
+    eq({ text(1, { 1, 2 }), text(2, { 1, 2 }), text(3, { 1, 2 }), text(3, { 1, 3 }), text(3, { 2, 3 }) }, { "card1 money100 points3", "card1 donate10 points3", "", "", "card1 points12" })
+    eq(text(2, { 1, 3 }, { [set.prizes[1].id] = 50 }), "card1 donate7")
 end)

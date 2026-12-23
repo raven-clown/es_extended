@@ -317,7 +317,8 @@ test("a_box_is_paid_when_it_opens_and_given_when_the_picture_is_over", function(
     fire(1, "seen")
     eq({ me.items.bread, me.money.money, sent("given", 1)[1][3] }, { 6, 200, 0 })
     fire(1, "seen")
-    eq({ me.items.bread, world.logs[1] }, { 6, { "Opened", "Player1 [1] opened box x2: got bread x6, money x200, paid box x2" } })
+    eq({ me.items.bread, world.logs[1] }, { 6, { "Opened", "Player1 [1] opened box x2: got bread x6, money x200, paid box x2\nSet: box (box), all, look panel\nWhere: from the bag\nPaid: box x2, 0 left\n"
+        .. "Got: item bread x3 (Common)\naccount money x100 (Common)\nitem bread x3 (Common)\naccount money x100 (Common)" } })
 end)
 
 test("a_prize_comes_when_nobody_says_the_picture_is_over", function()
@@ -771,4 +772,137 @@ test("a_set_that_is_off_is_not_given_either", function()
     load({ box() })
     world.api.setEnabled("box", false)
     eq(world.api.give(1, "box", 1), nil)
+end)
+
+local function shop(more)
+    local set = { name = "shop", item = "box", cost = {}, kind = "pick", prizes = {
+        { item = "gem", count = 2, cost = { points = 30 } }, { item = "bread", cost = { points = 10 }, limit = { count = 1, ever = true } }, { item = "ring", cost = { points = 5 }, once = 0 },
+    } }
+    for key, value in pairs(more or {}) do
+        set[key] = value
+    end
+    return set
+end
+
+test("a_second_one_is_points_and_the_points_buy_something", function()
+    load({ box({ kind = "random", prizes = { { item = "ring", once = 40 } } }), shop({ item = "coin" }) })
+    local me = world.players[1]
+    me.items.box = 2
+    open(1, "box")
+    fire(1, "seen")
+    eq({ me.items.ring, world.api.getPoints(1) }, { 1, 0 })
+    me.items.ring = nil
+    open(1, "box")
+    eq(world.api.getPoints(1), 0)
+    fire(1, "seen")
+    eq({ me.items.ring, world.api.getPoints(1), sent("given", 1)[2][4] }, { nil, 40, { points = 40 } })
+    use(1, "coin")
+    eq(sent("show", 1)[3][6].customs, { points = 40 })
+    fire(1, "open", 1, { 1 })
+    fire(1, "seen")
+    eq({ me.items.gem, world.api.getPoints(1) }, { 2, 10 })
+    fire(1, "open", 1, { 1 })
+    eq({ me.items.gem, world.api.getPoints(1), #told() }, { 2, 10, 1 })
+end)
+
+test("what_is_sold_once_is_sold_once", function()
+    load({ shop() })
+    local me = world.players[1]
+    eq({ world.api.addPoints(1, 100), world.api.addPoints(1, -5), world.api.takePoints(1, 500), world.api.getPoints(1) }, { true, false, false, 100 })
+    for _, place in ipairs({ 2, 3 }) do
+        use(1, "box")
+        fire(1, "open", 5, { place })
+        fire(1, "seen")
+        fire(1, "open", 1, { place })
+        fire(1, "seen")
+    end
+    eq({ me.items.bread, me.items.ring, world.api.getPoints(1) }, { 1, 1, 85 })
+end)
+
+test("a_price_nobody_paid_uses_up_nothing", function()
+    load({ shop() })
+    world.api.addPoints(1, 10)
+    Config.CustomActions.points.take = function() return false end
+    open(1, "box", 1, { 2 })
+    eq({ world.players[1].items.bread, #told() }, { nil, 1 })
+    use(1, "box")
+    eq(sent("show", 1)[2][6].uses, { 1 })
+end)
+
+test("the_offer_a_player_looks_at_has_to_be_the_one_of_now", function()
+    load({ shop({ rotate = { show = 2, hours = 1 } }) })
+    world.api.addPoints(1, 500)
+    use(1, "box")
+    local numbers = sent("show", 1)[1][6]
+    local shut = numbers.closed[1]
+    local good = shut == 1 and 2 or 1
+    eq({ #numbers.closed, math.type(numbers.over) }, { 1, "integer" })
+    fire(1, "open", 1, { good }, numbers.term - 3600)
+    eq({ told()[1], #sent("show", 1) }, { "This is not offered any more, look at what is there now", 2 })
+    fire(1, "open", 1, { shut }, numbers.term)
+    eq({ #sent("drawn", 1), world.api.getPoints(1) }, { 0, 500 })
+    fire(1, "open", 1, { good }, numbers.term)
+    eq(#sent("drawn", 1), 1)
+end)
+
+test("a_stop_while_waiting_things_are_saved_keeps_them_once", function()
+    load({ box({ full = "wait", prizes = { { item = "ring", count = 5 } } }) })
+    world.players[1].items.box = 1
+    open(1, "box")
+    world.stuck = true
+    source = 1
+    local thread = coroutine.create(world.handlers["raven_itemset:seen"])
+    assert(coroutine.resume(thread))
+    world.stuck = nil
+    world.handlers.onResourceStop("raven_itemset")
+    local list = world.texts[tonumber(world.waiting["char:one"])]
+    eq({ #list, list[1].name, list[1].count + world.players[1].items.ring }, { 1, "ring", 5 })
+end)
+
+test("a_second_way_to_pay_is_only_taken_when_it_is_there", function()
+    load({ box({ item = "box", ways = { { item = "box" }, { donate = 40 } } }), box({ name = "plain", item = "coin", cost = { item = "coin" } }) })
+    local me = world.players[1]
+    world.api.addPoints(1, 100, "donate")
+    me.items.box = 1
+    use(1, "box")
+    me.items.box = 0
+    eq(sent("show", 1)[1][6].customs, { donate = 100 })
+    fire(1, "open", 1, {}, nil, 2)
+    fire(1, "seen")
+    eq({ me.items.bread, world.api.getPoints(1, "donate"), world.api.getPoints(1) }, { 3, 60, 0 })
+    local text = world.logs[#world.logs][2]
+    eq({ text:find("Paid: donate x40, 60 left", 1, true) ~= nil, text:find("item bread x3 (Common)", 1, true) ~= nil }, { true, true })
+    fire(1, "open", 1, {})
+    eq({ #sent("drawn", 1), told()[1] }, { 1, "You need 1 more box" })
+    me.items.coin = 1
+    use(1, "coin")
+    for _, way in ipairs({ 2, 3, 0, 1.5, "2" }) do
+        fire(1, "open", 1, {}, nil, way)
+    end
+    eq({ #sent("drawn", 1), world.api.getPoints(1, "donate") }, { 1, 60 })
+end)
+
+test("a_crate_opens_only_at_its_machine", function()
+    load({ box({ atMachine = true }) }, { label = "Stand", sets = "box" })
+    world.players[1].items.box = 1
+    use(1, "box")
+    eq({ #sent("show", 1), told()[1] }, { 0, "You can only open this here: Stand" })
+    fire(1, "look", 1, 1, 1)
+    eq(#sent("show", 1), 1)
+end)
+
+test("points_go_to_somebody_who_is_not_here_as_well", function()
+    load({ box() })
+    local api = world.api
+    eq({ api.addPoints("char:far", 50, "donate"), api.getPoints("char:far", "donate"), api.getPoints("char:far") }, { true, 50, 0 })
+    eq({ api.addPoints("77", 50, "donate"), api.addPoints(77, 50, "donate"), api.addPoints("2", 5, "donate"), api.getPoints("char:two", "donate") }, { false, false, true, 5 })
+    eq({ api.addPoints(1, 50, "gold"), api.addPoints(1, 0), api.addPoints(1, 1.5), api.getPoints(1, "gold") }, { false, false, false, nil })
+    local said = {}
+    local before = print
+    print = function(text) said[#said + 1] = text end
+    world.commands.itempoints(0, { "char:far", "donate", "-20" })
+    world.commands.itempoints(0, { "char:far", "donate", "-999" })
+    world.commands.itempoints(0, {})
+    print = before
+    eq({ said[1], said[2]:find("nothing changed") ~= nil, said[3]:sub(1, 11) }, { "char:far has 30 donate", true, "/itempoints" })
 end)

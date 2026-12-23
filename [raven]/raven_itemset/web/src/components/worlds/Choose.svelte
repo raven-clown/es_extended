@@ -6,6 +6,7 @@
   import Head from "../Head.svelte";
   import Icon from "../Icon.svelte";
   import Loot from "../Loot.svelte";
+  import Price from "../Price.svelte";
   import Say from "../Say.svelte";
   import Tabs from "../Tabs.svelte";
   import { chances, t, toneOf, ui } from "../../lib/state.svelte.js";
@@ -18,7 +19,7 @@
   let { set } = $props();
 
   const can = $derived(chances());
-  const known = $derived(new Map(goods().map((g) => [g.id, g])));
+  const columns = $derived(goods().filter((g) => g.place && !g.kind).sort((a, b) => a.place - b.place));
   const locked = $derived(busy() || won());
 
   const picked = $derived(ui.picks.map((place) => set.prizes[place - 1]?.id));
@@ -38,20 +39,21 @@
   }
 </script>
 
-<div class="choose" class:some={ui.picks.length > 0} class:locked style="--n:{set.prizes.length}">
+<div class="choose" class:some={ui.picks.length > 0} class:locked style="--n:{columns.length}">
   <div class="columns" use:sideways>
-    {#each set.prizes as prize, i (prize.id)}
-      {@const on = ui.picks.includes(i + 1)}
-      {@const g = known.get(prize.id)}
+    {#each columns as g, i (g.id)}
+      {@const prize = g.prize}
+      {@const on = ui.picks.includes(g.place)}
       {@const mine = on ? mineOf(prize.id) : null}
       {@const now = mine ? got(mine) : null}
-      <button type="button" class="column" class:on disabled={!can.has(prize.id) && !on} aria-pressed={on} style="--own:{toneOf(prize)};--i:{i}" onclick={() => pick(i + 1)}>
+      <button type="button" class="column" class:on disabled={!can.has(prize.id) && !on} aria-pressed={on} style="--own:{toneOf(prize)};--i:{i}" onclick={() => pick(g.place)}>
         <span class="beam"></span>
-        <span class="art"><Art prize={mine?.prize ?? prize} size={set.prizes.length > 5 ? 170 : 280} /></span>
+        <span class="art"><Art prize={mine?.prize ?? prize} size={columns.length > 5 ? 170 : 280} /></span>
         <span class="words air">
-          <small>{g?.note}</small>
+          <small>{g.note}</small>
           <b>{now?.title ?? prize.label}</b>
           <span>{now ? now.amount : amountOf(prize, prize.count, prize.most) || (prize.ammo ? fill(t("rounds"), prize.ammo) : "")}</span>
+          {#if g.prices.length > 0 && !now}<Price prices={g.prices} size={26} />{/if}
         </span>
         <span class="tick">{#if on}<Icon name="check" size={20} />{/if}</span>
       </button>
@@ -161,9 +163,9 @@
   }
   .words small {
     font-size: calc(15 * var(--u));
-    color: var(--own);
+    color: #dfe4ee;
   }
-  .words span {
+  .words > span:not(.prices) {
     min-height: 1.4em;
     font-size: calc(17 * var(--u));
     color: var(--text-2);

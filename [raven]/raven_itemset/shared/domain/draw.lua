@@ -6,6 +6,10 @@ ItemsetRules = {}
 --@ state = {
 --@     left = { [prize id] = how many the server still has },   only prizes with a stock
 --@     owned = { [weapon name] = true },                        what the player carries
+--@     had = { [name of once] = true },                          what the player can not win again
+--@     closed = { [prize id] = true },                          not offered right now
+--@     off = { [prize id] = percent },                          what is off the price
+--@     uses = { [prize id] = how often it can still come },     only prizes with a limit
 --@     points = openings since the last guaranteed prize,
 --@     lock = prize id or nil,                                   the one the player wants from the guarantee
 --@ }
@@ -15,10 +19,24 @@ local Rules = ItemsetRules
 
 Rules.jobOk, Rules.fits, Rules.isOpen, Rules.seen = Things.jobOk, Things.fits, Things.open, Things.seen
 
+--@ The player has the only one they can get
+local function had(prize, state)
+    return prize.once ~= nil and state.had ~= nil and state.had[prize.once.name] == true
+end
+
+Rules.had = had
+
 --@ Whether the prize can come out right now
 function Rules.available(prize, state)
     if prize.stock and (state.left[prize.id] or 0) < 1 then
         return false
+    end
+    if state.closed and state.closed[prize.id] or state.uses and (state.uses[prize.id] or 1) < 1 then
+        return false
+    end
+    if had(prize, state) then
+        --@ Nobody pays for something they have only to get points back
+        return prize.once.count > 0 and not state.strict
     end
     if prize.kind == "weapon" and state.owned[prize.name] and not prize.instead then
         return false
@@ -103,6 +121,7 @@ end
 --@ { [prize id] = percent } for the window. A set of the kind all has the chance of each prize
 function Rules.chances(set, state)
     local out = {}
+    state.strict = set.kind == "pick"
     if set.kind == "random" then
         local entries, total = Rules.odds(set, state)
         for i = 1, #entries do
@@ -141,8 +160,9 @@ local function amount(prize, random)
 end
 
 --@ Takes the prize out of the state and goes into lists until something real comes out
----@return table result { top = the prize of the set, prize = what the player gets, count }
-local function settle(top, state, random)
+---@param ticket boolean|nil It comes out of a pool, so it is gone even when the player only gets points for it
+---@return table result { top = the prize of the set, prize = what the player gets, count, points = true when count is points instead }
+local function settle(top, state, random, ticket)
     local prize = top
     while prize.list do
         local entries, total = weigh(nil, prize.list.prizes, state)
@@ -151,8 +171,25 @@ local function settle(top, state, random)
             return nil
         end
     end
-    if prize.stock then
+    local again = had(prize, state)
+    if prize.stock and (ticket or not again) then
         state.left[prize.id] = state.left[prize.id] - 1
+    end
+    if state.uses and state.uses[prize.id] then
+        state.uses[prize.id] = state.uses[prize.id] - 1
+        state.spent = state.spent or {}
+        state.spent[prize.id] = (state.spent[prize.id] or 0) + 1
+    end
+    if again then
+        return { top = top, prize = prize, count = prize.once.count, points = true }
+    end
+    if prize.once then
+        state.had = state.had or {}
+        state.had[prize.once.name] = true
+        if not prize.once.held then
+            state.won = state.won or {}
+            state.won[#state.won + 1] = prize.once.name
+        end
     end
     if prize.kind == "weapon" then
         if state.owned[prize.name] then
@@ -219,7 +256,7 @@ local function drawOne(set, state, random, out)
         end
         skip[prize.id], used = true, used or guaranteed
         hit = hit or guarantee ~= nil and (guaranteed or isTarget(guarantee, state, prize))
-        local result = settle(prize, state, random)
+        local result = settle(prize, state, random, set.pool ~= nil)
         if result then
             result.guaranteed = guaranteed or nil
             out[#out + 1] = result
@@ -249,18 +286,20 @@ end
 
 --@ All that was chosen, or nothing when one of them is gone
 local function choose(set, state, random, picks, out)
-    local left, owned = {}, {}
-    for id, count in pairs(state.left) do
-        left[id] = count
-    end
-    for name, value in pairs(state.owned) do
-        owned[name] = value
+    local before = {}
+    for _, key in ipairs({ "left", "owned", "had", "won", "uses", "spent" }) do
+        before[key] = {}
+        for id, value in pairs(state[key] or {}) do
+            before[key][id] = value
+        end
     end
     for i = 1, #picks do
         local prize = set.prizes[picks[i]]
         local result = Rules.available(prize, state) and settle(prize, state, random)
         if not result then
-            state.left, state.owned = left, owned
+            for key, value in pairs(before) do
+                state[key] = value
+            end
             return false
         end
         out[#out + 1] = result
@@ -273,6 +312,7 @@ end
 ---@return table results, integer opened How many had something in them, fewer than count when the server ran out
 function Rules.open(set, state, count, random, picks)
     local results, opened = {}, 0
+    state.strict = set.kind == "pick"
     for _ = 1, count do
         local out = {}
         if set.kind == "all" then
@@ -303,7 +343,15 @@ end
 ---@return table lists { { { kind, name, count }, ... }, ... }
 function Rules.worst(set, state, count, picks)
     local sure, maybe = {}, {}
+    state.strict = set.kind == "pick"
     local function add(prize, times, into)
+        if had(prize, state) then
+            return
+        end
+        if prize.once then
+            times = math.min(times, 1)
+        end
+        times = math.min(times, state.uses and state.uses[prize.id] or times)
         if prize.stock then
             times = math.min(times, state.left[prize.id] or 0)
         end
@@ -368,7 +416,7 @@ function Rules.picks(set, raw)
 end
 
 --@ Results as numbers in one flat list: place of the prize in the set (0 for an extra), id of what it is, count, flags
-Rules.GUARANTEED, Rules.LAST = 1, 2
+Rules.GUARANTEED, Rules.LAST, Rules.POINTS = 1, 2, 4
 local WIDTH <const> = 4
 
 function Rules.pack(results)
@@ -378,7 +426,7 @@ function Rules.pack(results)
         out[#out + 1] = row.top.id
         out[#out + 1] = row.prize.id
         out[#out + 1] = row.count
-        out[#out + 1] = (row.guaranteed and Rules.GUARANTEED or 0) + (row.last and Rules.LAST or 0)
+        out[#out + 1] = (row.guaranteed and Rules.GUARANTEED or 0) + (row.last and Rules.LAST or 0) + (row.points and Rules.POINTS or 0)
     end
     return out
 end
@@ -388,7 +436,10 @@ function Rules.unpack(book, flat)
     for i = 1, #flat, WIDTH do
         local top, prize, flags = book.prizes[flat[i]], book.prizes[flat[i + 1]], flat[i + 3]
         if top and prize then
-            out[#out + 1] = { top = top, prize = prize, count = flat[i + 2], guaranteed = flags & Rules.GUARANTEED ~= 0, last = flags & Rules.LAST ~= 0 }
+            out[#out + 1] = {
+                top = top, prize = prize, count = flat[i + 2],
+                guaranteed = flags & Rules.GUARANTEED ~= 0, last = flags & Rules.LAST ~= 0, points = flags & Rules.POINTS ~= 0,
+            }
         end
     end
     return out
@@ -399,7 +450,7 @@ function Rules.merge(results)
     local out, at = {}, {}
     for i = 1, #results do
         local row = results[i]
-        local prize = row.prize
+        local prize = row.points and { kind = "custom", name = row.prize.once.custom } or row.prize
         if prize.kind ~= "nothing" then
             local key = prize.kind ~= "vehicle" and prize.kind ~= "weapon" and prize.kind .. ":" .. prize.name or nil
             if key and at[key] then
@@ -410,6 +461,25 @@ function Rules.merge(results)
                 if key then
                     at[key] = thing
                 end
+            end
+        end
+    end
+    return out
+end
+
+--@ Several costs as one
+---@param parts table { { cost, off = percent or nil }, ... }, half a point is a whole one
+function Rules.bill(parts)
+    local out, at = {}, {}
+    for _, part in ipairs(parts) do
+        local less = part.off or 0
+        for _, thing in ipairs(part.cost) do
+            local id, count = thing.kind .. ":" .. thing.name, (thing.count * (100 - less) + 99) // 100
+            if at[id] then
+                at[id].count = at[id].count + count
+            else
+                at[id] = { kind = thing.kind, name = thing.name, label = thing.label, count = count }
+                out[#out + 1] = at[id]
             end
         end
     end

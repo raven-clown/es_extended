@@ -6,12 +6,18 @@ All notable changes to raven_itemset. Versions follow [semantic versioning](http
 
 ### Added
 - Sets that give everything, a choice, or a draw by weight, opened with an item, at a machine or by a script
-- Thirteen looks: box, reel, slot, wheel, cards, scratch, sticks, board and choose, and in 3D lootbox, gate, coin and capsule
+- Sixteen looks: panel, box, reel, slot, wheel, cards, scratch, sticks, board, choose, shop and market, and in 3D lootbox, gate, coin and capsule
+- One, two or more ways to pay for a set, a machine or a single prize in a shop: money, items, donate points, points of the exchange
+- `once`: a prize a player wins one time only, and points for what comes again
+- Shops with offers that change by the hour, day, week or month, prizes that are always there or only for some days, a limit for each prize, and a market with an own offer and discount for every player
+- Points and donate points kept by the resource, with exports and `/itempoints`
+- `atMachine` for boxes that only open at a machine or an event
 - Items, weapons, money, vehicles, points of other scripts, lists and blanks as prizes, with an amount or a range
 - Guarantees that start over or count on, with a chance that grows, a prize the player locks, and a count several sets share
 - Prizes with a stock for the whole server, and pools of tickets with something extra for the last one
 - Limits for a player, a job or the server, opening hours, dates, jobs, grades and groups
 - `full`: past the weight, wait for room, or only with room for everything
 - Machines with tabs, a line for the others, `idle` and `time`, props, peds, effects and moving points
+- Logs with the place, the price and what is left of it, every prize with its rarity, the discount and the guarantee
 - `/itemreset`, exports and hooks for other scripts
 - `Config.Window`, `Config.Look`, `Config.Sounds` and own CSS for every set

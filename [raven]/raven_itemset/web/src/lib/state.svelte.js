@@ -76,6 +76,7 @@ export function load(msg) {
   ui.icons = msg.icons ?? {};
   ui.customs = msg.customs ?? {};
   ui.rarities = msg.rarities ?? [];
+  if (ui.set.kind !== "pick" && msg.state.closed?.length) ui.set.prizes = ui.set.prizes.filter((p) => !msg.state.closed.includes(p.id));
   if (msg.locale) ui.locale = msg.locale;
   ui.phase = "rest";
   ui.results = [];

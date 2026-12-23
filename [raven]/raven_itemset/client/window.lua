@@ -9,13 +9,16 @@ local L = Config.Locale
 local open = nil
 
 --@ main.lua fills these in
-Window.start = function(count, picks) end
+Window.start = function(count, picks, way) end
 Window.seen = function() end
 Window.lock = function(id) end
 Window.take = function() end
 Window.tab = function(index) end
+Window.again = function() end
 Window.closed = function() end
 Window.expired = function(why) end
+Window.purse = function(set, machine) return {} end
+Window.ways = function(set, machine) return set.ways end
 
 local function send(action, data)
     data = data or {}
@@ -63,11 +66,28 @@ function Window.label(thing)
     return Config.FrameworkLabel(thing.name)
 end
 
+local function readCost(cost)
+    local out = {}
+    for i, thing in ipairs(cost) do
+        out[i] = { id = thing.kind .. ":" .. thing.name, kind = thing.kind, name = thing.name, label = Window.label(thing), count = thing.count }
+    end
+    return out
+end
+
+local function readWays(ways)
+    local out = {}
+    for i, cost in ipairs(ways) do
+        out[i] = readCost(cost)
+    end
+    return out
+end
+
 local function plain(prize)
     return {
         id = prize.id, kind = prize.kind, name = prize.name, label = Window.label(prize), description = prize.description, image = prize.image,
         count = prize.count, most = prize.most ~= prize.count and prize.most or nil, ammo = prize.ammo and prize.ammo > 0 and prize.ammo or nil,
-        rarity = prize.rarity, stock = prize.stock,
+        fixed = prize.fixed or nil, timed = prize.open ~= nil or nil,
+        rarity = prize.rarity, stock = prize.stock, once = prize.once ~= nil or nil, ways = prize.ways and readWays(prize.ways) or nil,
     }
 end
 
@@ -79,20 +99,12 @@ local function plainList(prizes)
     return out
 end
 
-local function readCost(cost)
-    local out = {}
-    for i, thing in ipairs(cost) do
-        out[i] = { id = thing.kind .. ":" .. thing.name, kind = thing.kind, name = thing.name, label = Window.label(thing), count = thing.count }
-    end
-    return out
-end
-
 local function readSet(set, machine)
     local guarantee = set.guarantee
     local out = {
         name = set.name, label = set.label, description = set.description, kind = set.kind, style = set.style, icon = set.icon, image = set.image,
         theme = set.theme, hideChances = set.hideChances, hidePrizes = set.hidePrizes, pick = set.pick, rolls = set.rolls, most = set.most,
-        skip = set.skip, pool = set.pool ~= nil, slot = set.slot, prizes = plainList(set.prizes), always = plainList(set.always), cost = readCost(machine and machine.cost or set.cost),
+        skip = set.skip, pool = set.pool ~= nil, slot = set.slot, prizes = plainList(set.prizes), always = plainList(set.always), ways = readWays(Window.ways(set, machine)),
         last = set.pool and set.pool.last and plain(set.pool.last) or nil, limits = {},
     }
     if guarantee and not guarantee.hide then
@@ -104,20 +116,54 @@ local function readSet(set, machine)
     for i, limit in ipairs(set.limits) do
         out.limits[i] = { count = limit.count, per = limit.per }
     end
+    if set.rotate then
+        out.rotate = { every = set.rotate.every, personal = set.rotate.personal }
+    end
+    --@ What the player collects here, to show how much they have
+    for _, thing in ipairs(Window.purse(set, machine)) do
+        if thing.kind == "custom" then
+            out.purse = out.purse or {}
+            out.purse[#out.purse + 1] = { id = "custom:" .. thing.name, kind = "custom", name = thing.name, label = Window.label(thing) }
+        end
+    end
     return out
 end
 
 --@ The numbers of the server with everything the page can not work out by itself
 local function readState(set, numbers, held)
-    local state = { left = {}, owned = {}, points = numbers.points, lock = numbers.lock }
-    local out = { left = {}, chances = {}, owned = {}, limits = {}, points = numbers.points, lock = numbers.lock, waiting = numbers.waiting, free = numbers.free }
+    local state = { left = {}, owned = {}, had = {}, points = numbers.points, lock = numbers.lock }
+    local out = { left = {}, chances = {}, owned = {}, again = {}, limits = {}, points = numbers.points, lock = numbers.lock, waiting = numbers.waiting, free = numbers.free }
     for i, prize in ipairs(set.stocked) do
         state.left[prize.id] = numbers.left[i] or 0
         out.left[i] = { prize.id, state.left[prize.id] }
     end
+    for _, place in ipairs(numbers.had or {}) do
+        state.had[set.onced[place].once.name] = true
+    end
+    state.closed, state.uses = {}, {}
+    for _, id in ipairs(numbers.closed or {}) do
+        state.closed[id] = true
+    end
+    out.closed, out.over, out.term, out.uses, out.off, out.ends = numbers.closed, numbers.over, numbers.term, {}, {}, {}
+    for i, prize in ipairs(set.capped) do
+        state.uses[prize.id] = numbers.uses and numbers.uses[i]
+        out.uses[i] = { prize.id, state.uses[prize.id] }
+    end
+    for _, key in ipairs({ "off", "ends" }) do
+        local flat = numbers[key] or {}
+        for i = 1, #flat, 2 do
+            out[key][#out[key] + 1] = { flat[i], flat[i + 1] }
+        end
+    end
     local function look(prizes)
         for _, prize in ipairs(prizes) do
-            if prize.kind == "weapon" and (held["weapon:" .. prize.name] or 0) > 0 then
+            if Rules.had(prize, state) then
+                if prize.once.count > 0 and set.kind ~= "pick" then
+                    out.again[#out.again + 1] = { prize.id, prize.once.count, Window.label({ kind = "custom", name = prize.once.custom }) }
+                else
+                    out.owned[#out.owned + 1] = prize.id
+                end
+            elseif prize.kind == "weapon" and (held["weapon:" .. prize.name] or 0) > 0 then
                 state.owned[prize.name] = true
                 if not prize.instead then
                     out.owned[#out.owned + 1] = prize.id
@@ -140,7 +186,7 @@ end
 --@ Only what the price names
 local function heldNow()
     local all, out = Config.FrameworkHeld(), {}
-    for _, thing in ipairs(open.machine and open.machine.cost or open.set.cost) do
+    for _, thing in ipairs(Window.purse(open.set, open.machine)) do
         local id = thing.kind .. ":" .. thing.name
         out[id] = all[id] or thing.kind == "custom" and open.numbers.customs and open.numbers.customs[thing.name] or 0
     end
@@ -237,14 +283,24 @@ function Window.close()
     return true
 end
 
---@ rows = { { top, prize, count, guaranteed, last }, ... }
+--@ What the prizes added to things only the server counts. The window sees it the next time it looks
+function Window.counted(customs)
+    if open and customs then
+        open.numbers.customs = customs
+    end
+end
+
+--@ rows = { { top, prize, count, guaranteed, last, points }, ... }
 function Window.drawn(rows, numbers)
     if not open then
         return
     end
     local out = {}
     for i, row in ipairs(rows) do
-        out[i] = { top = row.top.id, prize = plain(row.prize), count = row.count, guaranteed = row.guaranteed or nil, last = row.last or nil }
+        out[i] = {
+            top = row.top.id, prize = plain(row.prize), count = row.count, guaranteed = row.guaranteed or nil, last = row.last or nil,
+            points = row.points and Window.label({ kind = "custom", name = row.prize.once.custom }) or nil,
+        }
     end
     if numbers.customs == nil then
         numbers.customs = open.numbers.customs
@@ -287,7 +343,7 @@ RegisterNUICallback("open", function(data, cb)
     for i, place in ipairs(type(data.picks) == "table" and data.picks or {}) do
         picks[i] = math.tointeger(tonumber(place))
     end
-    cb({ ok = Window.start(math.tointeger(tonumber(data.count)) or 1, picks) == true })
+    cb({ ok = Window.start(math.tointeger(tonumber(data.count)) or 1, picks, math.tointeger(tonumber(data.way))) == true })
 end)
 
 RegisterNUICallback("seen", function(_, cb)
@@ -313,6 +369,14 @@ RegisterNUICallback("tab", function(data, cb)
     cb({ ok = true })
     if open and type(data) == "table" then
         Window.tab(math.tointeger(tonumber(data.index)))
+    end
+end)
+
+--@ What was offered is over, there may be something new
+RegisterNUICallback("again", function(_, cb)
+    cb({ ok = true })
+    if open then
+        Window.again()
     end
 end)
 
