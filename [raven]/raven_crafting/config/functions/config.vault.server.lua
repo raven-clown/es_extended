@@ -15,15 +15,15 @@
 --@ give(id, kind, name, count, playerId, spec, logged)
 --@                               puts it back, true when it is in the vault again. The player may have left
 Config.VaultSources = {
-    --@ vault = the name in config.vaults.lua of raven_vault. raven_vault itself checks job, grade, item, its take rule, what may be
-    --@ stored and its hooks, and writes its own log
+    --@ vault = the name in config.vaults.lua of raven_vault. raven_vault itself checks job, grade, item, who has the craft right,
+    --@ what may be stored and its hooks, and writes the history of the vault. Lists every vault of that name the player created or
+    --@ was let into
     raven_vault = {
         ready = function()
             return GetResourceState("raven_vault") == "started"
         end,
         list = function(playerId, player, spec)
-            local id = exports.raven_vault:canTake(playerId, spec.vault)
-            return id and { { id = id } } or {}
+            return exports.raven_vault:usableVaults(playerId, spec.vault) or {}
         end,
         read = function(id, spec)
             return exports.raven_vault:getVault(id, spec.vault or "personal")

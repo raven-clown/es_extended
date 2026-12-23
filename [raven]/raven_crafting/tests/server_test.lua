@@ -146,7 +146,7 @@ exports = setmetatable({
         isItemGuarded = function(_, id) return world.guarded[id] == true end,
     },
     raven_vault = {
-        canTake = function(_, id, key) return world.vaults[key] and world.may[id] and key .. ":1" or nil end,
+        usableVaults = function(_, id, key) return world.vaults[key] and world.may[id] and { { id = key .. ":1" } } or {} end,
         getVault = function(_, id) return world.vaults[id:match("^[^:]+")] end,
         takeFor = function(_, playerId, key, id, bucket, name, count, logged)
             world.logged = logged

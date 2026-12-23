@@ -35,7 +35,7 @@ Crafting tables, exchanges and deliveries for raven_core. Several ways to make t
 - raven_core 3.7.0 or newer
 - [raven_lib](../../[core]/raven_lib/README.md) 1.6.0 or newer
 - oxmysql
-- Optional: [raven_notify](../raven_notify/README.md) for the progress bar, prompts and sounds, raven_vault 2.10.0 or newer, raven_minigames 1.0.1 or newer, [raven_logs](../raven_logs/README.md) 1.7.0 or newer
+- Optional: [raven_notify](../raven_notify/README.md) for the progress bar, prompts and sounds, raven_vault 2.11.0 or newer, raven_minigames 1.0.1 or newer, [raven_logs](../raven_logs/README.md) 1.7.0 or newer
 
 ## Install
 
@@ -202,6 +202,8 @@ Icons for a table, a category and `Config.Customs`: `wrench`, `hammer`, `heart`,
 ### Vaults
 
 The player picks one vault. The list says how many of the ingredients each one completes, with the best on top, and `group = "Family"` in the config puts vaults together. With a single vault it is only a tick. What they carry is used first, the vault gives the rest. When two players want the last of something at the same moment, one of them gets it and the other keeps everything. Tools, boosters, protection and weapons have to be on the player, and what is made always goes to the player. raven_vault treats it like taking things out by hand: its rules, hooks and logs count.
+
+With `vault = "family"` the list has every family vault the player owns or is a member of. A member needs the `craft` right there, which the owner turns on in the vault, and does not need the right to take things out. The history of the vault shows what was used and by whom.
 
 `config/functions/config.vault.server.lua` holds the vault scripts it can use. Another one is five functions: is it running, which vaults may this player use, what is in it, take, give back. The entry for `nc_vault` follows its manual and has not been run against it.
 
