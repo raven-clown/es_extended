@@ -5,7 +5,7 @@ lua54 "yes"
 name "raven_crafting"
 description "Crafting tables with several ways to make a thing, chances, boosters, protection and ingredients from vaults"
 author "raven-clown"
-version "1.0.1"
+version "1.1.0"
 
 dependencies {
     "raven_core",
@@ -17,6 +17,7 @@ shared_scripts {
     "@raven_lib/shared/domain/notice.lua",
     "@raven_lib/adapters/hooks.lua",
     "@raven_lib/shared/domain/things.lua",
+    "@raven_lib/shared/domain/limits.lua",
     "config/config.general.lua",
     "config/config.effects.lua",
     "config/config.locale.lua",
@@ -44,15 +45,15 @@ server_scripts {
     "@raven_lib/shared/domain/storage.lua",
     "@raven_lib/adapters/nearby.lua",
     "@raven_lib/adapters/spots.lua",
+    "@raven_lib/adapters/counters.lua",
+    "@raven_lib/adapters/places.lua",
     "config/config.database.lua",
     "config/functions/config.framework.server.lua",
     "config/functions/config.custom.server.lua",
     "config/functions/config.vault.server.lua",
     "config/functions/config.functions.server.lua",
-    "server/counters.lua",
     "server/answers.lua",
     "server/vaults.lua",
-    "server/places.lua",
     "server/main.lua",
 }
 

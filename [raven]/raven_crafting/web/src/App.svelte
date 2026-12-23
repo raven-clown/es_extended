@@ -96,27 +96,34 @@
     }, cssMs("--modal-close-dur", 150));
   }
 
-  function close(tell = true, idle = false) {
+  function close(tell = true, why = "") {
     if (!ui.shown) return;
-    if (tell) fetchNui("close", { idle });
+    if (tell) fetchNui("close", { why });
     hideFrame(() => (ui.shown = false));
   }
 
   let touched = 0;
+  let opened = 0;
+  let soon = false;
 
   function touch() {
     touched = performance.now();
-    calm();
+    if (!soon) calm();
   }
 
   $effect(() => {
-    const seconds = Number(ui.table?.idle) || 0;
-    if (!seconds || !ui.visible || ui.aside || ui.run) return;
+    const seconds = Number(ui.table?.idle) || Infinity;
+    const whole = Number(ui.table?.time) || Infinity;
+    if (Math.min(seconds, whole) === Infinity || !ui.visible || ui.aside || ui.run) return;
     touched = performance.now();
     const id = setInterval(() => {
-      const left = Math.ceil(seconds - (performance.now() - touched) / 1000);
-      if (left <= 0) close(true, true);
-      else if (left <= Math.min(10, seconds / 2)) warn(left);
+      const now = performance.now();
+      const idle = Math.ceil(seconds - (now - touched) / 1000);
+      const over = Math.ceil(whole - (now - opened) / 1000);
+      const left = Math.min(idle, over);
+      soon = over <= Math.min(10, whole / 2);
+      if (left <= 0) close(true, over <= 0 ? "time" : "idle");
+      else if (soon || idle <= Math.min(10, seconds / 2)) warn(left);
     }, 500);
     return () => clearInterval(id);
   });
@@ -124,6 +131,8 @@
   function open(msg) {
     applyLook(msg.look);
     load(msg);
+    opened = performance.now();
+    soon = false;
     query = "";
     onlyReady = false;
     const wanted = ui.run?.recipe ?? msg.pick;

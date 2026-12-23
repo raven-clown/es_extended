@@ -145,7 +145,7 @@ local function build()
                 object = turned(entry.object, point),
                 ped = turned(entry.ped, point),
                 vehicle = false,
-                text = L.press_open:format(entry.label),
+                text = entry.text or L.press_open:format(entry.label),
                 canSee = function()
                     return canSee(entry)
                 end,
@@ -204,7 +204,7 @@ end)
 --@ While the player crafts the key brings the window back, but not on top of a game
 ---@return boolean asked
 local function ask(p)
-    if next(blocked) or Window.entry() or mine and (not Window.enabled() or mine.entry.name ~= p.key or mine.method.game) then
+    if next(blocked) or Window.entry() or mine and (not Window.enabled(mine.entry) or mine.entry.name ~= p.key or mine.method.game) then
         return false
     end
     local allowed, why = RavenHooks.allow("CanOpen", p.key)
@@ -256,7 +256,7 @@ RegisterNetEvent("raven_crafting:opened", function(tableIndex, pointIndex, count
         return
     end
     here = { entry = entry, point = pointIndex, counters = counters, vaults = vaults, denied = denied, customs = customs, hours = hours }
-    if Window.enabled() then
+    if Window.enabled(entry) then
         return openWindow()
     end
     RavenHooks.run("Opened", entry.name)
@@ -353,7 +353,7 @@ end)
 
 --@ The bar of raven_notify for what is left of this round. The window has a bar of its own
 local function showBar(craft)
-    if not Config.Progress or Window.shown() and Window.shows(craft.entry) or craft.bar or not craft.since or craft.over == craft.round then
+    if craft.entry.progress == false or craft.entry.progress == nil and not Config.Progress or Window.shown() and Window.shows(craft.entry) or craft.bar or not craft.since or craft.over == craft.round then
         return
     end
     local left = craft.duration - (GetGameTimer() - craft.since)
@@ -392,8 +392,8 @@ Window.closed = function(entry)
     end
     RavenHooks.run("Closed", entry.name)
 end
-Window.idled = function()
-    tell("idle_closed", "info")
+Window.expired = function(why)
+    tell(why == "time" and "time_closed" or "idle_closed", "info")
 end
 
 --@ The player waited in line for a table with people, and a place is free now
@@ -404,15 +404,15 @@ RegisterNetEvent("raven_crafting:turn", function(tableIndex, pointIndex)
         return
     end
     tell("your_turn", "success", entry.label)
-    if Config.Queue.open and point and point.key == entry.name and point.index == pointIndex then
+    if entry.queue.open and point and point.key == entry.name and point.index == pointIndex then
         ask(point)
     end
 end)
 
---@ Others wait and nothing happened here for too long
-RegisterNetEvent("raven_crafting:late", function(tableIndex)
+--@ Others wait and nothing happened here for too long, or the time of the table is over
+RegisterNetEvent("raven_crafting:late", function(tableIndex, over)
     if Window.entry() == book.tables[tableIndex] and Window.close() then
-        tell("others_wait", "info")
+        tell(over and "time_closed" or "others_wait", "info")
     end
 end)
 
@@ -479,7 +479,7 @@ RegisterNetEvent("raven_crafting:ended", function(made, failed)
         Effects.play(craft.method.effects.stop, craft.spot)
     end
     local spoke = speaks(craft)
-    if not spoke or Window.leaves(made) then
+    if not spoke or Window.leaves(craft.entry, made) then
         if made + failed > 1 then
             Config.Hooks.Notify(L.done:format(made, made + failed), made > 0 and "success" or "error", "done")
         elseif spoke and craft.outcome then

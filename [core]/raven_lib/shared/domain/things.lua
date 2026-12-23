@@ -141,6 +141,82 @@ function Things.readOpen(raw, say)
 end
 
 --@ Which of the points are there, and for how long
+local IDLE_LEAST <const> = 5
+--@ A point for a few people has to give the place away some time
+local IDLE_USUAL <const> = 60
+local TURN_LEAST <const> = 3
+
+--@ The options of base, with the ones of own on top of them. known are the names there are
+---@return table
+function Things.over(base, own, known, say, what)
+    local out = {}
+    for _, name in ipairs(known) do
+        if type(base) == "table" then
+            out[name] = base[name]
+        end
+    end
+    if own ~= nil and type(own) ~= "table" then
+        say("%s has to be a table", what)
+        return out
+    end
+    for name, value in pairs(own or {}) do
+        local found = false
+        for i = 1, #known do
+            found = found or known[i] == name
+        end
+        if found then
+            out[name] = value
+        else
+            say("%s: there is no option %s", what, tostring(name))
+        end
+    end
+    return out
+end
+
+--@ 120, or { seconds = 120, waiting = true }
+local function readTime(raw, say)
+    if not raw then
+        return nil
+    end
+    local seconds = Things.whole(type(raw) == "table" and raw.seconds or raw, IDLE_LEAST)
+    if not seconds then
+        return say("time has to be a whole number of seconds from %d, or look like { seconds = 120, waiting = true }", IDLE_LEAST)
+    end
+    return { seconds = seconds, waiting = type(raw) == "table" and raw.waiting == true or nil }
+end
+
+--@ How many can use a point at once, the line of the others, and when it closes by itself. Writes people, idle, time and queue
+--@ into out. Everything a point does not say comes from the config of the resource
+---@param queue table|nil { enable, turn, open }
+---@param window table|nil { idle, time }
+function Things.readPlace(out, raw, say, queue, window)
+    window = type(window) == "table" and window or {}
+    out.people = raw.people and (Things.whole(raw.people, 1) or say("people has to be a whole number from 1")) or nil
+    local idle = raw.idle
+    if idle == nil and out.people then
+        idle = IDLE_USUAL
+    elseif idle == nil then
+        idle = window.idle
+    end
+    if idle then
+        idle = Things.whole(idle, IDLE_LEAST) or say("idle has to be a whole number of seconds from %d", IDLE_LEAST)
+    end
+    out.idle = idle
+    local time = raw.time
+    if time == nil then
+        time = window.time
+    end
+    out.time = readTime(time, say)
+    local own = raw.queue
+    if type(own) == "boolean" then
+        own = { enable = own }
+    end
+    out.queue = Things.over(queue, own, { "enable", "turn", "open" }, say, "queue")
+    out.queue.enable = out.queue.enable ~= false
+    out.queue.open = out.queue.open == true
+    out.queue.turn = Things.whole(out.queue.turn or 15, TURN_LEAST) or say("queue: turn has to be a whole number of seconds from %d", TURN_LEAST) or 15
+end
+
 function Things.readRoam(raw, points, say)
     if not raw then
         return nil

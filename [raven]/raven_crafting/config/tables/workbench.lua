@@ -29,6 +29,14 @@
 --@             everybody. A window that is closed gives the place away, a craft that still runs keeps it
 --@ idle        seconds without a click, a key or a move of the mouse until the window closes by itself. A table with people
 --@             uses 60 when it is left out, every other one what Config.Window says. false never closes it
+--@ time        seconds until the window closes even when the player is busy with it: 120, or { seconds = 120, waiting = true }
+--@             to count only while somebody waits. A craft that runs is finished first
+--@ queue       { enable = true, turn = 15, open = false }, see Config.Queue. false has no line, the others just hear it is in use
+--@ window      any option of Config.Window for this table: { stay = false, closeWhenDone = true, search = false, enable = false }
+--@ look        size and colours of its window: { scale = 1.1, colors = { accent = "#ffb340" } }
+--@ text        the text of the key at the point, left out it is "[E] label"
+--@ progress    true or false, instead of Config.Progress
+--@ nearby      false keeps its effects to the player who crafts
 --@ object      { model = "prop_tool_bench02", heading, offset, ground = true, collision = true }. effects can move it
 --@ ped         { model = "s_m_y_construct_01", heading, offset, animation = { scenario = "WORLD_HUMAN_HAMMERING" } }
 --@ duration, most, game, act, effects, vaults, verb   for every recipe that does not set its own
@@ -64,7 +72,8 @@
 --@              way. savesUses = true keeps the ingredients and the money on a failure as well, onFail gives nothing then
 --@ onFail       what the player gets when it fails
 --@ guarantee    { name = "rifles", after = 10 }: after ten failures the next one works for sure, and uses no boosters or
---@              protection. Recipes with the same name share the count. reset = true starts over after every success
+--@              protection. Recipes with the same name share the count. reset = true starts over when it works by luck
+--@              before that, left out the failures stay counted until the guarantee was used. hide = true does not tell the player
 --@ limit        how many can be made. A list has several, all of them count
 --@                { count = 5, hours = 24 }                      24 hours after the first one (days, hours, minutes, seconds)
 --@                { count = 5, every = "day", at = "06:00" }     starts over at that time: "hour", "day", "week" with

@@ -2,6 +2,16 @@
 
 All notable changes to raven_crafting. Versions follow [semantic versioning](https://semver.org).
 
+## [1.1.0] - 2026-12-23
+
+### Added
+- `time`: seconds until the window of a table closes even when the player is busy with it, or only while somebody waits
+- `queue`, `window`, `look`, `text`, `progress` and `nearby` for a single table
+- `hide = true` in a guarantee counts without telling the player
+
+### Changed
+- Limits and what is counted for a player come from raven_lib, shared with raven_itemset. Needs raven_lib 1.7.0
+
 ## [1.0.1] - 2026-12-23
 
 ### Changed

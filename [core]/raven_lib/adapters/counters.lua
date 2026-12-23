@@ -1,8 +1,8 @@
-CraftCounters = {}
+RavenCounters = {}
 
 --@ Counted failures and limits of every player. Loaded the first time they are needed and written together every now and then
 
-local Counters = CraftCounters
+local Counters = RavenCounters
 local BATCH <const> = 200
 local IDLE_MS <const> = 600000
 --@ The size of the columns in the table
@@ -156,7 +156,7 @@ function Counters.start()
     Config.DatabaseReady(function()
         local ok, err = pcall(Config.DatabaseCreate)
         if not ok then
-            return Console.error("counters", "the table could not be made, recipes with a guarantee or limit do not work: %s", tostring(err))
+            return Console.error("counters", "the table could not be made, guarantees and limits do not work: %s", tostring(err))
         end
         pcall(Config.DatabaseClean)
         ready = true
