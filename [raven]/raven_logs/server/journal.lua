@@ -73,7 +73,7 @@ local kinds = {
                 id = e.id, category = e.category, event = e.event, title = e.title, message = e.message,
                 actor = e.actor, target = e.target, fields = e.fields, data = e.data, color = e.color,
                 shot = e.shot, clip = e.clip, sent = (e.sent == 4 and 4) or (e.quiet and 2) or nil,
-                public = e.public, image = e.image, quiet = e.quiet,
+                public = e.public, image = e.image, refs = e.refs, quiet = e.quiet,
             }
         end,
         valid = function(e)
@@ -86,7 +86,13 @@ local kinds = {
                 end
             end
             local sql, params = LogSql.insert(part, json.encode, true)
-            return LogDb.bounded(Config.DatabaseQuery, sql, params)
+            local ok, result = LogDb.bounded(Config.DatabaseQuery, sql, params)
+            local links, names = LogSql.links(part)
+            --@ The log is safe now, links that fail are tried again by the store
+            if ok and links and Store.linking() and not LogDb.bounded(Config.DatabaseQuery, links, names) then
+                Store.relink(part)
+            end
+            return ok, result
         end,
     },
     mark = {

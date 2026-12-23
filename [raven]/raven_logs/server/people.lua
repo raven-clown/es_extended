@@ -150,6 +150,17 @@ function People.resolve(value)
     return nil
 end
 
+---The server id of a license or identifier that is online now
+function People.online(key)
+    local src = key and byKey[key]
+    return src and cache[src] and src or nil
+end
+
+function People.license(src)
+    local b = src and cache[src]
+    return b and b.license or nil
+end
+
 function People.save(src)
     gone[src] = nil
     local b = base(src)

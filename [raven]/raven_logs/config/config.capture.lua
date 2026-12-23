@@ -3,6 +3,9 @@
 --@ 'auto' | 'screencapture' | 'screenshot-basic' | 'custom'. Default | 'auto' @string
 Config.Capture = {
     Provider = "auto",
+    --@ Largest picture and clip that is kept, in megabytes
+    MaxImageMb = 8,
+    MaxVideoMb = 64,
     --@ Hosts a custom function may answer with a link to, for example { "cdn.example.com" }
     --@ The server downloads the file and keeps its own copy, so a link that expires later does not matter
     ImageHosts = {},

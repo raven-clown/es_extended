@@ -1,5 +1,6 @@
 local Rights = KeyRights
 local L = Config.Locale
+local log = Config.FrameworkLog or function() end
 local BAG <const> = "raven_lock"
 local REACH <const> = (tonumber(Config.Distance) or 8.0) + 2.0
 local COOLDOWN <const> = math.max(0, (tonumber(Config.Cooldown) or 1200) - 200)
@@ -20,19 +21,20 @@ local function identifierOf(who)
     return id and Config.FrameworkIdentifier(id) or nil
 end
 
+---@return boolean ok, string|nil why the reason when not, else what let them: "owner", "renter", "given" or "hook"
 local function allowed(src, identifier, entity, plate, now)
     if Rights.granted(granted, identifier, plate, now) then
-        return true
+        return true, "given"
     end
     local role, why = Rights.role(Garage.key(identifier, plate), now)
     if role then
         if Garage.fits(entity, plate, src) then
-            return true
+            return true, role
         end
         why = "not_issued"
     end
     if RavenHooks.ask("CanUse", false, src, entity, plate) == true then
-        return true
+        return true, "hook"
     end
     return false, why
 end
@@ -88,6 +90,7 @@ RegisterNetEvent("raven_keys:toggle", function(list)
                     end
                     setLocked(entity, locked)
                     RavenHooks.run("OnToggled", src, entity, plate, locked)
+                    log(why == "owner" and "Own key used" or "Key used", ("%s %s (%s)"):format(locked and "locked" or "unlocked", plate, why), src, plate)
                     TriggerClientEvent("raven_keys:done", src, ids[i], locked)
                     return notify(src, locked and "locked" or "unlocked", locked and "info" or "success", plate)
                 end
@@ -119,7 +122,9 @@ exports("giveKey", function(who, plate, seconds)
         return false
     end
     seconds = tonumber(seconds)
-    Rights.grant(granted, identifier, plate, seconds and seconds > 0 and os.time() + math.floor(seconds) or nil)
+    local limit = seconds and seconds > 0 and math.floor(seconds) or nil
+    Rights.grant(granted, identifier, plate, limit and os.time() + limit or nil)
+    log("Key given", ("%s got a key for %s%s from %s"):format(identifier, plate, limit and (" for %ds"):format(limit) or "", GetInvokingResource() or "?"), nil, plate, identifier)
     return true
 end)
 
@@ -130,6 +135,7 @@ exports("removeKey", function(who, plate)
         return false
     end
     Rights.revoke(granted, identifier, clean)
+    log("Key taken", ("%s lost %s to %s"):format(identifier, clean and "the key for " .. clean or "every given key", GetInvokingResource() or "?"), nil, clean, identifier)
     return true
 end)
 

@@ -86,6 +86,7 @@ local function faraway(playerId, entry, point)
     local gap = gapTo(playerId, point)
     if gap and gap > point.radius + SLACK + FAR then
         Console.cheat("tables", "%s (id %s) asked for the table %s from %d metres away", GetPlayerName(playerId), playerId, entry.name, math.floor(gap))
+        Config.FrameworkLog("Suspicious", ("asked for the table %s from %d metres away"):format(entry.name, math.floor(gap)), playerId)
     end
 end
 
@@ -601,7 +602,7 @@ local function log(mine)
     Config.FrameworkLog("Crafted", ("%s [%d] made %s x%d at %s%s%s%s"):format(mine.who, mine.playerId, mine.recipe.name, mine.made, mine.entry.name,
         #mine.recipe.methods > 1 and " (" .. mine.method.name .. ")" or "", mine.failed > 0 and (", %d failed"):format(mine.failed) or "",
         #stored > 0 and (", from the vault %s of %s: %s"):format(tostring(mine.choice.id), mine.choice.vault.source, table.concat(stored, ", ")) or ""),
-        mine.playerId)
+        mine.playerId, #stored > 0 and { ("%s:%s"):format(mine.choice.vault.source, tostring(mine.choice.id)) } or nil)
 end
 
 --@ How much of every ingredient of a table is in a vault, in the order of entry.things

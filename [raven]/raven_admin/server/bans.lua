@@ -21,17 +21,16 @@ function Bans.find(values)
     if not rows or #rows == 0 then
         return nil
     end
-    local id, link = Ids.decide(rows, OPTS)
-    if not id then
-        return nil
-    end
-    local have = {}
-    for _, r in ipairs(rows) do
-        if tonumber(r.ban_id) == id then
-            have[r.value] = true
+    local list = Ids.matches(rows, OPTS)
+    for _, match in ipairs(list) do
+        match.have = {}
+        for _, r in ipairs(rows) do
+            if tonumber(r.ban_id) == match.id then
+                match.have[r.value] = true
+            end
         end
     end
-    return id, link, have
+    return list
 end
 
 function Bans.get(id)
@@ -70,22 +69,25 @@ function Bans.check(src)
     local list = GetPlayerIdentifiers(src)
     local ids = Ids.parse(list)
     local values = Ids.values(ids, AdminPlayers.tokens(src), OPTS)
-    local id, link, have = Bans.find(values)
-    if not id then
-        return nil
+    local role = AdminStaff.roleOfIds(list)
+    local ban, match
+    --@ One that does not hold for this player must not hide another one that does
+    for _, found in ipairs(Bans.find(values) or {}) do
+        local one = Bans.get(found.id)
+        if one and role and not AdminStaff.banHolds(role, one) then
+            log("admin:ban_skipped", "Ban skipped for staff", ("Ban #%d matched %s, who is staff ranked at or above the person who gave it"):format(found.id, tostring(GetPlayerName(src) or "?")), ids.license,
+                { { name = "Ban", value = "#" .. found.id, inline = true } })
+        elseif one then
+            ban, match = one, found
+            break
+        end
     end
-    local ban = Bans.get(id)
     if not ban then
         return nil
     end
-    local role = AdminStaff.roleOfIds(list)
-    if role and not AdminStaff.banHolds(role, ban) then
-        log("admin:ban_skipped", "Ban skipped for staff", ("Ban #%d matched %s, who is staff ranked at or above the person who gave it"):format(id, tostring(GetPlayerName(src) or "?")), ids.license,
-            { { name = "Ban", value = "#" .. id, inline = true } })
-        return nil
-    end
-    if Config.Bans.Link and link then
-        local add = Ids.missing(have, values)
+    local id = match.id
+    if Config.Bans.Link and match.link then
+        local add = Ids.missing(match.have, values)
         if #add > 0 then
             local sql, params = Sql.banIds(id, add)
             local n = AdminStore.update(sql, params)
@@ -171,16 +173,24 @@ AddEventHandler("playerConnecting", function(_, _, deferrals)
     Wait(0)
     deferrals.update("Checking bans...")
     local waited = 0
-    while not AdminStore.ready and waited < 10000 do
+    while not AdminStore.ready and waited < (Config.Bans.Wait or 10) * 1000 do
         Wait(250)
         waited = waited + 250
     end
     if not AdminStore.ready then
-        Console.warning("bans", "the database is not ready, %s came in and is checked for a ban once it is", GetPlayerName(src))
+        if Config.Bans.LetIn == false then
+            Console.warning("bans", "the database is not ready, %s was turned away", GetPlayerName(src) or src)
+            return deferrals.done(Config.Bans.Closed or "The server is still starting.")
+        end
+        Console.warning("bans", "the database is not ready, %s came in and is checked for a ban once it is", GetPlayerName(src) or src)
         Bans.remember(src)
         return deferrals.done()
     end
     local ok, ban = pcall(Bans.check, src)
+    if not ok and Config.Bans.LetIn == false then
+        Console.error("bans", "the ban check of %s failed, they were turned away: %s", GetPlayerName(src) or src, tostring(ban))
+        return deferrals.done(Config.Bans.Closed or "The server is still starting.")
+    end
     if not ok then
         Console.error("bans", "the ban check of %s failed, it is done again after they joined: %s", GetPlayerName(src) or src, tostring(ban))
         Bans.remember(src)
@@ -231,7 +241,11 @@ function Bans.create(license, reason, seconds, by)
         return nil
     end
     local sql, params = Sql.banIds(id, values)
-    AdminStore.update(sql, params)
+    --@ Without these the ban matches nobody, so it counts as not given
+    if not AdminStore.update(sql, params) then
+        AdminStore.update("DELETE FROM `raven_admin_bans` WHERE `id` = ?", { id })
+        return nil
+    end
     local ban = Bans.get(id)
     local src = AdminPlayers.src(license)
     if src and ban then

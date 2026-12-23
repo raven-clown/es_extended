@@ -1,5 +1,8 @@
 --@ Announcements, countdowns, key prompts and progress bars. They use the colours and icons of Config.Kinds
 
+--@ raven_logs category for the announcements of players and the console. "" writes nothing down
+Config.LogCategory = "announce"
+
 --@ A wide message for everyone
 Config.Announce = {
     --@ "top-center" or any other position of config.general.lua

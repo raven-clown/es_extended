@@ -97,10 +97,12 @@ function Config.FrameworkNotify(playerId, key, kind, ...)
     TriggerClientEvent("raven_inventory:notify", playerId, notice.pack(key, kind, ...))
 end
 
-function Config.FrameworkLog(title, message)
+---@param actor number who did it
+---@param target number who it was done to
+function Config.FrameworkLog(title, message, actor, target)
     local how = Config.Logs and Config.Logs[title]
     if how ~= false then
-        pcall(ESX.DiscordLog, Config.LogName or "Inventory", title, type(how) == "string" and how or "default", message)
+        pcall(ESX.DiscordLog, Config.LogName or "Inventory", title, type(how) == "string" and how or "default", message, actor, { target = target })
     end
 end
 

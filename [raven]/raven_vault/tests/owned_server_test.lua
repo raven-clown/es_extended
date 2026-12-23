@@ -26,6 +26,8 @@ function TriggerClientEvent(name, target, ...) world.sent[#world.sent + 1] = { n
 function GetPlayerName(id) return world.players[id] and "Player" .. id end
 function GetPlayerPed(id) return world.players[id] and id + 100 or 0 end
 function GetEntityCoords(ped) return world.coords[ped - 100] end
+function DoesEntityExist(ped) return ped ~= 0 end
+function GetEntityHealth() return 200 end
 function GetPlayerRoutingBucket() return 0 end
 
 promise = { new = function() local p = {} function p:resolve(v) self.value = v end return p end }

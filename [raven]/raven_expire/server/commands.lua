@@ -34,7 +34,8 @@ if Config.Commands.give and Config.Commands.give ~= "" then
             reply(admin, "give_failed")
         end
         Expire.log("Admin give", ("%s gave %s %s x%d (%s) to %s [%d]: %s"):format(
-            admin and admin.name() or "console", kind, name, count, time, target.name(), target.source, ok and "ok" or "failed"))
+            admin and admin.name() or "console", kind, name, count, time, target.name(), target.source, ok and "ok" or "failed"),
+            admin and admin.source or nil, { target = target.source })
     end)
 end
 

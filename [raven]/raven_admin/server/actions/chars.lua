@@ -44,7 +44,7 @@ A.charEdit = { perm = "panel", run = function(ctx, p)
     if not plan then
         return fail(perr)
     end
-    Core.log(ctx, "inventory_" .. p.op, "Inventory edit", ("%s: %s -> %s"):format(plan.name, shown(plan.before), shown(plan.after)), target.src or target.license, {
+    Core.log(ctx, "inventory_" .. p.op, "Inventory edit", ("%s: %s -> %s"):format(plan.name, shown(plan.before), shown(plan.after)), target.src or { license = target.license, identifier = target.identifier }, {
         { name = "Character", value = target.identifier, inline = true },
         { name = "Item", value = plan.name, inline = true },
         { name = "Before", value = shown(plan.before), inline = true },
@@ -111,10 +111,11 @@ local function purgePlayers(kind, name, dry, reason)
     local out = { online = 0, offline = 0, total = 0, skipped = 0 }
     local done, retry = {}, {}
     local n = 0
-    for _, player in ipairs(Config.FrameworkPlayers()) do
-        done[player.identifier] = true
-        if player.leaving then
-            retry[#retry + 1] = player.identifier
+    for _, seen in ipairs(Config.FrameworkPlayers()) do
+        local player = Config.FrameworkPlayerByIdentifier(seen.identifier)
+        done[seen.identifier] = true
+        if not player or player.leaving then
+            retry[#retry + 1] = seen.identifier
         else
             local got = liveTake(player, kind, name, dry, reason)
             if got > 0 then

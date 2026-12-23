@@ -25,6 +25,7 @@ local function setup(before)
     AddStateBagChangeHandler = function(key, _, fn) w.handlers[key] = fn end
     GetPlayerFromStateBagName = function(bag) return tonumber(bag:match("^player:(%d+)$")) or 0 end
     GetPlayerName = function(id) return w.names[id] end
+    GetResourceState = function() return "missing" end
     GetPlayers = function()
         local out = {}
         for id in pairs(w.names) do

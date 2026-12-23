@@ -641,6 +641,11 @@ exports("changeVehicleAll", function(oldOwner, newOwner)
     if changed > 0 then
         for _, row in ipairs(moving) do
             row.owner = newOwner
+            --@ A renter who is online holds the same car
+            local live = Vehicles.cached(row.plate)
+            if live then
+                live.owner = newOwner
+            end
             History.add(row, "owner", { other = oldOwner, reason = "all vehicles moved" })
         end
     end

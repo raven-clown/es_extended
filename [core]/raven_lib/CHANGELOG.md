@@ -2,6 +2,16 @@
 
 All notable changes to raven_lib. Versions follow [semantic versioning](https://semver.org).
 
+## [1.10.0] - 2026-12-23
+
+### Added
+- Storage: `RavenStorage.log(name, title, message, actor, extra)` says who did it, who it was done to and what it is about
+- Storage: `store:fitsWeapon(id, name, rules)`
+
+### Fixed
+- Storage: stopping a resource saves everything it still had to save, however much there is
+- Storage: a storage that is changed while it gets another id keeps the change
+
 ## [1.9.0] - 2026-12-23
 
 ### Added

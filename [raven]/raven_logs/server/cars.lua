@@ -130,7 +130,8 @@ end
 local function names(list)
     local ids, seen = {}, {}
     for _, e in ipairs(list) do
-        for _, k in ipairs({ e.owner, e.other }) do
+        for _, field in ipairs({ "owner", "other" }) do
+            local k = e[field]
             if k and not seen[k] and #ids < 500 then
                 seen[k] = true
                 ids[#ids + 1] = k
@@ -147,6 +148,8 @@ local function names(list)
     end
     return out
 end
+
+Cars.names = names
 
 local summarize = LogCarSql.summarize
 

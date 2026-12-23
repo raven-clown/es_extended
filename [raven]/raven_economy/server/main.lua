@@ -271,7 +271,7 @@ local function log(src, player, shop, offer, times, give, get)
             })
         end)
     elseif Config.DiscordLog then
-        Config.FrameworkLog(Config.DiscordLog, "Economy trade", "default", ("%s (%s)\n%s"):format(player.name(), player.identifier, message))
+        Config.FrameworkLog(Config.DiscordLog, "Economy trade", "default", ("%s (%s)\n%s"):format(player.name(), player.identifier, message), src)
     end
 end
 
@@ -426,7 +426,7 @@ local function trade(src, cb, shopId, pointIndex, offerId, times)
 
     if broken and #broken > 0 then
         Console.error("trade", "%s (%s) did not get everything back at %s, offer %s: %s", player.name(), player.identifier, shop.id, offer.id, json.encode(broken))
-        Config.FrameworkLog("default", "Economy refund incomplete", "red", ("%s %s/%s %s"):format(player.identifier, shop.id, offer.id, json.encode(broken)))
+        Config.FrameworkLog("default", "Economy refund incomplete", "red", ("%s %s/%s %s"):format(player.identifier, shop.id, offer.id, json.encode(broken)), player.identifier)
     end
     if not ok then
         local res = { ok = false, reason = reasonCode(L[reason] and reason or "failed"), name = reason == "missing" and name or nil }

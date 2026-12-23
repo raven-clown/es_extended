@@ -2,6 +2,32 @@
 
 All notable changes to raven_logs. Versions follow [semantic versioning](https://semver.org).
 
+## [1.9.0] - 2026-12-23
+
+In a config you already changed:
+- Take the new `config/config.database.lua`, it creates the table and the indexes the player history needs
+- Copy the new categories, `Config.Record`, `Config.History` and the new `Config.Labels` from `config/config.general.lua`. A log of a category that is missing goes to `default` and to its Discord channel. Without `keys` and `fashions` that is every use of a key of someone else's car and every change of clothes
+- Copy the new events from `config/config.events.lua` and `Config.FrameworkHoldings` from `config/functions/config.framework.server.lua`. Without them and `Config.Record` nothing is written down by raven_logs itself
+
+The first start adds three indexes. With millions of item records that can take a few minutes, logs are kept meanwhile
+
+### Added
+- Players view: search a player and see everything they did in one list, with their accounts, money per script, items, trading partners and busiest hours
+- A page for each vault, trunk, plate, job, group, rank and command with everything that names it
+- Hints on the page of a player for a closer look, set in `Config.History.Watch`
+- `Config.Record`: characters coming in and leaving with what they hold, jobs, duty, groups, ranks, staff commands and weapon skins are written down. Looks and dimensions can be turned on
+- `refs` in `log` links a log to what it is about, kept in the new table `raven_logs_links`
+- Exports `history` and `around`
+- Categories `character`, `job`, `vault`, `trunk`, `inventory`, `keys`, `fashions`, `alljob` and `announce`
+- `Config.Http.LockSeconds` and `Config.Http.Proxies`, `Config.Capture.MaxImageMb` and `MaxVideoMb`
+
+### Changed
+- `actor` and `target` can be somebody who is away, by license or identifier
+- The time a player was last seen is when they left
+
+### Fixed
+- One death is written down once, however often the game reports it
+
 ## [1.7.2] - 2026-12-23
 
 ### Added

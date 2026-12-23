@@ -4,9 +4,12 @@ local ready = false
 local buffer, head, tail = {}, 1, 0
 local marks = {}
 local clips = {}
-local fails = 0
+local links = {}
+local linking = true
+local fails, linkFails = 0, 0
 local CHUNK <const> = 250
 local MAX_BUFFER <const> = 50000
+local MAX_LINKS <const> = 5000
 local MARK_CHUNK <const> = 500
 local RESOURCE <const> = GetCurrentResourceName()
 local batch = LogBatch.new(CHUNK)
@@ -54,7 +57,7 @@ local function reid(maxId)
 end
 
 local function record(e)
-    return { id = e.id, category = e.category, event = e.event, title = e.title, message = e.message, actor = e.actor, target = e.target, fields = e.fields, data = e.data, color = e.color, shot = e.shot, clip = e.clip, sent = (e.sent == 4 and 4) or (e.quiet and 2) or nil, public = e.public, image = e.image, quiet = e.quiet }
+    return { id = e.id, category = e.category, event = e.event, title = e.title, message = e.message, actor = e.actor, target = e.target, fields = e.fields, data = e.data, color = e.color, shot = e.shot, clip = e.clip, sent = (e.sent == 4 and 4) or (e.quiet and 2) or nil, public = e.public, image = e.image, refs = e.refs, quiet = e.quiet }
 end
 
 local function spill(count)
@@ -92,9 +95,36 @@ local function advance(to)
     end
 end
 
+---False without the table, which an older config.database.lua does not make
+function Store.linking()
+    return linking
+end
+
+---Logs that are stored already and only miss their links
+function Store.relink(list)
+    for i = 1, #list do
+        if list[i].refs then
+            links[#links + 1] = list[i]
+        end
+    end
+end
+
+local function checkLinks()
+    local ok, err = LogDb.bounded(Config.DatabaseQuery, "SELECT 1 FROM `raven_logs_links` LIMIT 1", {})
+    linking = ok or not LogBatch.message(err):find("doesn't exist", 1, true)
+    if not linking then
+        Console.warning("sql", "the table %s is missing, take the new config/config.database.lua. Logs are kept, but not listed under their vault, plate or job", "raven_logs_links")
+    end
+end
+
+--@ The journal keeps a log until its links are written too
 local function stored(e)
     e.stored = true
-    Journal.done(e)
+    if e.refs and linking then
+        links[#links + 1] = e
+    else
+        Journal.done(e)
+    end
 end
 
 local function deliver(e)
@@ -217,6 +247,28 @@ local function insert()
     return true
 end
 
+local function flushLinks()
+    while #links > 0 do
+        local part = table.move(links, 1, math.min(#links, CHUNK), 1, {})
+        local ok, result = LogDb.bounded(Config.DatabaseQuery, LogSql.links(part))
+        if not ok or not result then
+            linkFails = linkFails + 1
+            if linkFails == 1 or linkFails % 30 == 0 then
+                Console.error("sql", "the links of logs could not be written, %d times in a row: %s", linkFails, tostring(result))
+            end
+            if #links <= MAX_LINKS then
+                return
+            end
+        else
+            linkFails = 0
+        end
+        for i = 1, #part do
+            Journal.done(part[i])
+        end
+        links = table.move(links, #part + 1, #links, 1, {})
+    end
+end
+
 local function flushClips()
     if #clips == 0 then
         return
@@ -288,6 +340,7 @@ local function cycle(maxRounds)
         while Store.backlog() > 0 and rounds < maxRounds and insert() do
             rounds = rounds + 1
         end
+        flushLinks()
         flushClips()
         flushMarks()
     end)
@@ -335,9 +388,18 @@ function Store.lastWrite()
     if not ready or Journal.enabled() then
         return
     end
+    local function sendLinks(part)
+        local sql, params = LogSql.links(part)
+        if sql and linking then
+            Config.DatabaseSend(sql, params)
+        end
+    end
+    sendLinks(links)
     for i = head, tail, CHUNK do
-        local sql, params = LogSql.insert(table.move(buffer, i, math.min(tail, i + CHUNK - 1), 1, {}), json.encode, true)
+        local part = table.move(buffer, i, math.min(tail, i + CHUNK - 1), 1, {})
+        local sql, params = LogSql.insert(part, json.encode, true)
         Config.DatabaseSend(sql, params)
+        sendLinks(part)
     end
     for i = 1, #clips do
         Config.DatabaseSetClip(clips[i].name, clips[i].id, true)
@@ -444,6 +506,7 @@ end
 
 Config.DatabaseReady(function()
     Config.DatabaseCreate()
+    checkLinks()
     Journal.recover()
     local highest = tonumber(maxId())
     while not highest do

@@ -2,6 +2,11 @@
 
 All notable changes to raven_keys. Versions follow [semantic versioning](https://semver.org).
 
+## [1.6.0] - 2026-12-23
+
+### Added
+- Keys that are given, taken and used on the car of somebody else are written to raven_logs 1.9.0, with what let them: a given key, a rental or a hook. `Config.LogCategory` and `Config.Logs` choose what, using the own car is off. In a config you already changed, copy `Config.FrameworkLog` from the new `config.framework.server.lua`
+
 ## [1.5.0] - 2026-12-23
 
 ### Changed

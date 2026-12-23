@@ -172,6 +172,18 @@ test("a_car_with_no_owner_is_read_again_only_when_its_plate_changes", function()
     eq(added[1].extra.reason, "model")
 end)
 
+test("a_garage_car_is_checked_again_once_it_carries_another_plate", function()
+    reset()
+    drive(1, 620, "MINE", 100)
+    issuedSet[620] = "MINE"
+    Watch.sweep()
+    eq(#added, 0)
+    world[620].plate = "OTHER"
+    rows.OTHER = car("OTHER", { stored = true })
+    Watch.sweep()
+    eq(added[1].extra.reason, "parked")
+end)
+
 test("late_joiners_are_not_starved_by_the_cap", function()
     reset()
     Config.Watch.MaxLookups, Config.Watch.Recheck = 1, 0

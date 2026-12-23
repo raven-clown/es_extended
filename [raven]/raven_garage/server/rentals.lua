@@ -62,7 +62,7 @@ local function payTo(identifier, account, amount, reason)
         Wait(100)
     end
     local paid, err = Config.DatabaseAddMoney(identifier, account, amount)
-    log("Offline payment", ("%s got $%d while offline: %s%s"):format(identifier, amount, reason, paid and "" or (" (failed: " .. tostring(err) .. ")")))
+    log("Offline payment", ("%s got $%d while offline: %s%s"):format(identifier, amount, reason, paid and "" or (" (failed: " .. tostring(err) .. ")")), identifier)
 end
 
 local function drop(id)
@@ -188,7 +188,7 @@ function Rentals.offer(playerId, player, garage, row, value)
         from = player.name(),
     })
     notify(playerId, "rent_offer_sent", "success", targetPlayer.name())
-    log("Rent offer", ("%s offered %s to %s for %dh at $%d (fee $%d)"):format(player.identifier, row.plate, targetPlayer.identifier, hours, price, quote.fee), playerId)
+    log("Rent offer", ("%s offered %s to %s for %dh at $%d (fee $%d)"):format(player.identifier, row.plate, targetPlayer.identifier, hours, price, quote.fee), playerId, row.plate, targetPlayer.source)
 
     SetTimeout(cfg.timeout * 1000, function()
         local o = drop(id)
@@ -196,7 +196,7 @@ function Rentals.offer(playerId, player, garage, row, value)
             cool(o)
             TriggerClientEvent("raven_garage:rentClosed", o.target, id)
             notify(o.ownerSrc, "rent_expired_offer")
-            log("Rent offer", ("%s did not answer the offer of %s from %s in time"):format(o.renter, o.plate, o.owner), o.ownerSrc)
+            log("Rent offer", ("%s did not answer the offer of %s from %s in time"):format(o.renter, o.plate, o.owner), o.owner, o.plate, o.renter)
         end
     end)
 end
@@ -260,7 +260,7 @@ local function accept(o, targetPlayer)
     Vehicles.tell(o.owner, "raven_garage:changed")
     Vehicles.tell(o.renter, "raven_garage:changed")
     TriggerEvent("raven_garage:rentStarted", o.plate, o.owner, o.renter, untilUnix)
-    log("Rent", ("%s rented %s from %s for %dh at $%d (fee $%d) until %s"):format(o.renter, o.plate, o.owner, o.hours, o.price, o.fee, date), targetPlayer.source)
+    log("Rent", ("%s rented %s from %s for %dh at $%d (fee $%d) until %s"):format(o.renter, o.plate, o.owner, o.hours, o.price, o.fee, date), targetPlayer.source, o.plate, o.owner)
     return true
 end
 
@@ -279,7 +279,7 @@ RegisterNetEvent("raven_garage:rentAnswer", function(id, yes)
 
     if yes ~= true then
         cool(o)
-        log("Rent offer", ("%s declined the offer of %s from %s"):format(o.renter, o.plate, o.owner), playerId)
+        log("Rent offer", ("%s declined the offer of %s from %s"):format(o.renter, o.plate, o.owner), playerId, o.plate, o.owner)
         return notify(o.ownerSrc, "rent_declined", "error", targetPlayer.name())
     end
     if busy[o.plate] then
@@ -349,7 +349,7 @@ function Rentals.finish(plate, why)
         Vehicles.tell(row.owner, "raven_garage:changed")
         Vehicles.tell(renter, "raven_garage:changed")
         TriggerEvent("raven_garage:rentEnded", row.plate, row.owner, renter)
-        log("Rent end", ("%s rented by %s from %s ended (%s)"):format(row.plate, renter, tostring(row.owner), why or "time"))
+        log("Rent end", ("%s rented by %s from %s ended (%s)"):format(row.plate, renter, tostring(row.owner), why or "time"), renter, row.plate, row.owner)
     end)
     busy[plate] = nil
     if not ok then
@@ -376,7 +376,7 @@ function Rentals.pass(row, xFrom, xTo)
     TriggerClientEvent("raven_garage:changed", xFrom.source)
     TriggerClientEvent("raven_garage:changed", xTo.source)
     TriggerEvent("raven_garage:rentPassed", row.plate, row.owner, before, xTo.identifier)
-    log("Rent pass", ("%s passed the rental of %s (owner %s) to %s"):format(before, row.plate, tostring(row.owner), xTo.identifier), xFrom.source)
+    log("Rent pass", ("%s passed the rental of %s (owner %s) to %s"):format(before, row.plate, tostring(row.owner), xTo.identifier), xFrom.source, row.plate, xTo.source)
     return true
 end
 

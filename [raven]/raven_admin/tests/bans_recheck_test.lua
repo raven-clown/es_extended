@@ -4,7 +4,8 @@ os.time = function() return now end
 Wait = function() end
 local thread
 CreateThread = function(fn) thread = fn end
-AddEventHandler = function() end
+local handlers = {}
+AddEventHandler = function(name, fn) handlers[name] = fn end
 GetResourceState = function() return "missing" end
 local dropped = {}
 DropPlayer = function(src, why) dropped[#dropped + 1] = { src = src, why = why } end
@@ -65,7 +66,35 @@ test("nothing_is_checked_while_the_database_is_not_ready", function()
     AdminStore.ready = true
 end)
 
+--@ What a player who joins is told, false when they come in
+local function join(src)
+    local told = "nothing"
+    source = src
+    handlers.playerConnecting("x", nil, {
+        defer = function() end,
+        update = function() end,
+        done = function(text) told = text or false end,
+    })
+    return told
+end
+
+test("without_the_database_a_player_comes_in_or_is_turned_away_as_the_config_says", function()
+    local before = Bans.pending()
+    AdminStore.ready = false
+    eq({ join(8), Bans.pending() }, { false, before + 1 })
+    Config.Bans.LetIn, Config.Bans.Closed = false, "later"
+    eq({ join(9), Bans.pending() }, { "later", before + 1 })
+    AdminStore.ready = true
+    results[9] = "error"
+    eq(join(9), "later")
+    results[9] = nil
+    eq(join(9), false)
+    Config.Bans.LetIn = true
+    Bans.recheck()
+end)
+
 test("someone_who_never_joined_or_left_is_forgotten_after_five_minutes", function()
+    Bans.remember(7)
     online["license:aa"] = nil
     Bans.recheck()
     eq(Bans.pending(), 1)

@@ -57,7 +57,7 @@ local function setup(opts)
     setups = setups + 1
     root = base .. "/" .. setups
     eq(__mkdir(root .. "/journal"), true)
-    world = { rows = {}, pushed = {}, threads = {}, now = 1700000000, convars = { w_default = "https://d/1", w_ac = "https://d/2" } }
+    world = { rows = {}, links = {}, pushed = {}, threads = {}, now = 1700000000, convars = { w_default = "https://d/1", w_ac = "https://d/2" } }
     os.time = function()
         return world.now
     end
@@ -96,6 +96,21 @@ local function setup(opts)
             await = function(sql, params)
                 if world.down then
                     error("connect ECONNREFUSED")
+                end
+                if sql:find("^%s*CREATE") then
+                    return {}
+                end
+                if sql:find("raven_logs_links", 1, true) then
+                    if world.linksDown then
+                        error("Lock wait timeout exceeded")
+                    elseif world.noLinks then
+                        world.linkTries = (world.linkTries or 0) + 1
+                        error("Table 'es.raven_logs_links' doesn't exist")
+                    end
+                    for i = 1, #params, 2 do
+                        world.links[#world.links + 1] = params[i] .. " " .. params[i + 1]
+                    end
+                    return { affectedRows = #params // 2 }
                 end
                 if sql:find("^INSERT") then
                     return insert(sql, params)
@@ -154,6 +169,7 @@ local function setup(opts)
     load_module("raven_logs/config/config.database.lua")
     load_module("raven_logs/server/lib/id.lua")
     load_module("raven_logs/shared/domain/text.lua")
+    load_module("raven_logs/shared/domain/links.lua")
     load_module("raven_logs/server/lib/embed.lua")
     load_module("raven_logs/shared/domain/fold.lua")
     load_module("raven_logs/server/lib/sql.lua")
@@ -181,6 +197,51 @@ test("item_spam_does_not_silence_other_categories", function()
     drain()
     eq(world.rows[id].sent, 0)
     eq(world.rows[other].sent, 0)
+end)
+
+test("what_a_log_is_about_is_written_next_to_it_and_tried_again", function()
+    setup()
+    world.linksDown = true
+    local id = Logs.write({ category = "default", event = "vault", actor = 1, refs = { "raven_vault:v1", "job:police", "raven_vault:v1", 7 } })
+    drain()
+    eq(world.rows[id].category, "default")
+    eq(world.links, {})
+    world.linksDown = false
+    drain()
+    table.sort(world.links)
+    eq(world.links, { "job:police " .. id, "raven_vault:v1 " .. id })
+    drain()
+    eq(#world.links, 2)
+end)
+
+test("without_the_table_of_links_logs_are_stored_and_nothing_waits_for_it", function()
+    setup()
+    world.noLinks = true
+    world.boot()
+    eq({ Store.linking(), world.linkTries }, { false, 1 })
+    local id = Logs.write({ category = "default", event = "vault", actor = 1, refs = { "job:police" } })
+    drain(3)
+    Journal.rotate()
+    eq({ world.rows[id].event, world.linkTries }, { "vault", 1 })
+    eq(Journal.orphans(), false)
+    local file = io.open(root .. "/journal/seg_1.jsonl", "r")
+    eq(file, nil)
+end)
+
+test("logs_read_back_after_a_crash_are_stored_when_their_links_fail_and_the_links_follow", function()
+    setup()
+    local id = Logs.write({ category = "default", event = "vault", actor = 1, refs = { "job:police" } })
+    local other = Logs.write({ category = "default", event = "later", actor = 1 })
+    Journal.close()
+    load_module("raven_logs/server/journal.lua")
+    load_module("raven_logs/server/store.lua")
+    world.linksDown = true
+    world.boot()
+    eq({ world.rows[id].event, world.rows[other].event, #world.links }, { "vault", "later", 0 })
+    world.linksDown = false
+    drain()
+    eq(world.links, { "job:police " .. id })
+    eq(Journal.recover(), 0)
 end)
 
 test("anticheat_is_not_folded_by_the_flood_limit", function()

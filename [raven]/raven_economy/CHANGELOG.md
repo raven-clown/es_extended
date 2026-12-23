@@ -2,6 +2,11 @@
 
 All notable changes to raven_economy. Versions follow [semantic versioning](https://semver.org).
 
+## [1.6.2] - 2026-12-23
+
+### Changed
+- Trades are in the history of the player in raven_logs 1.9.0. In a config you already changed, copy `Config.FrameworkLog` from the new `config.framework.server.lua`
+
 ## [1.6.1] - 2026-12-23
 
 ### Changed

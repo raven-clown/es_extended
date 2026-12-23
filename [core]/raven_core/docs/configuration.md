@@ -8,7 +8,7 @@ Files in `config/server/` are server scripts only. Clients never download them, 
 
 | File | Side | Contents |
 | --- | --- | --- |
-| `general.lua` | shared | Debug, locale, identifier type, save interval, multicharacter, Discord rich presence |
+| `general.lua` | shared | Debug, locale, identifier type, save interval, multicharacter, what a new character may be (`NewCharacter`), Discord rich presence |
 | `player.lua` | shared | Money accounts, starting money, non-transferable accounts, default spawns, max weight, admin groups |
 | `game.lua` | shared | Game toggles (regen, drops, dispatch, PVP, HUD components, densities) |
 | `inventory.lua` | shared | Custom inventory switch, give distance, ammo limits, inventory sync timing (`InventorySyncInterval`, `InventorySyncPerTick`), item catalog download spread after `/refreshitems` (`CatalogRefreshSpread`), client event rate limits |

@@ -172,7 +172,7 @@ local function give(playerId, player, row, value)
     notify(playerId, "key_given", "success", row.name or row.plate, targetPlayer.name())
     notify(target, "key_received", "success", row.name or row.plate, player.name(), row.parking and (GarageLabels[row.parking] or row.parking) or "-")
     TriggerEvent("raven_garage:given", row.plate, player.identifier, targetPlayer.identifier)
-    log("Give", ("%s gave %s to %s"):format(player.identifier, row.plate, targetPlayer.identifier), playerId)
+    log("Give", ("%s gave %s to %s"):format(player.identifier, row.plate, targetPlayer.identifier), playerId, row.plate, targetPlayer.source)
 end
 
 local function info(playerId, player, row)

@@ -20,6 +20,26 @@ function Config.FrameworkIdentifier(playerId)
     return xPlayer and xPlayer.identifier or nil
 end
 
+--@ Goes to raven_logs when it runs. Change it to use your own log resource.
+--@ actor is a server id, an identifier or nil for a script, target is who got or lost a key
+function Config.FrameworkLog(title, message, actor, plate, target)
+    local category = Config.LogCategory
+    if type(category) ~= "string" or category == "" or Config.Logs and Config.Logs[title] == false or GetResourceState("raven_logs") ~= "started" then
+        return
+    end
+    pcall(function()
+        exports.raven_logs:log({
+            category = category,
+            event = "keys:" .. title:lower():gsub("%s+", "_"),
+            title = title,
+            message = message,
+            actor = actor,
+            target = target,
+            refs = plate and { "plate:" .. plate } or nil,
+        })
+    end)
+end
+
 local notice = RavenNotice.new(Config.Locale)
 
 --@ A text of config.locale.lua as the number that is sent instead of it

@@ -6,7 +6,7 @@ local RESOURCE <const> = GetCurrentResourceName()
 local token = GetConvar("raven_logs_token", "")
 local enabled = #token >= 24
 local fails = {}
-local WINDOW <const> = 600
+local WINDOW <const> = math.max(1, tonumber(Config.Http.LockSeconds) or 600)
 local STATIC <const> = {
     ["/"] = { "web/index.html", "text/html; charset=utf-8" },
     ["/index.html"] = { "web/index.html", "text/html; charset=utf-8" },
@@ -54,8 +54,22 @@ local function same(a, b)
     return diff == 0
 end
 
+local proxies = {}
+for _, ip in ipairs(Config.Http.Proxies or {}) do
+    proxies[ip] = true
+end
+
+--@ The last address of X-Forwarded-For is the one the proxy itself saw, the ones before it can be made up
 local function address(req)
-    return tostring(req.address or ""):gsub(":%d+$", "")
+    local ip = tostring(req.address or ""):gsub(":%d+$", "")
+    if proxies[ip] then
+        for name, value in pairs(req.headers or {}) do
+            if name:lower() == "x-forwarded-for" and type(value) == "string" then
+                return value:match("([^,%s]+)%s*$") or ip
+            end
+        end
+    end
+    return ip
 end
 
 local function blocked(ip)
@@ -126,6 +140,7 @@ local function api(entry)
         fields = entry.fields,
         data = entry.data,
         color = entry.color,
+        refs = entry.refs,
         shot = entry.shot and (base .. entry.shot) or nil,
         clip = entry.clip and (base .. entry.clip) or nil,
         sent = entry.sent,
@@ -164,13 +179,50 @@ local function carApi(out)
     return out
 end
 
+local function historyApi(out)
+    for i, r in ipairs(out.rows) do
+        local e = r
+        if r.type == "log" then
+            e = api(r)
+        elseif r.type == "item" then
+            e = itemApi(r)
+        else
+            e.id, e.vid = tostring(e.id), tostring(e.vid)
+        end
+        e.type = r.type
+        out.rows[i] = e
+    end
+    return out
+end
+
+--@ Each returns what the page gets, or nil when there is no such player or name
+local HISTORY <const> = {
+    ["/api/players"] = function(f)
+        return { rows = History.players(f) }
+    end,
+    ["/api/player"] = function(f)
+        return History.person(f)
+    end,
+    ["/api/timeline"] = function(f)
+        local out = History.timeline(f)
+        return out and historyApi(out)
+    end,
+    ["/api/link"] = function(f)
+        local out = History.link(f)
+        return out and historyApi(out)
+    end,
+}
+
 local function meta()
     local cats = {}
     for name in pairs(Config.Categories) do
         cats[#cats + 1] = name
     end
     table.sort(cats)
-    return { server = Config.ServerName, categories = cats, discord = Discord.backlog(), buffer = Store.backlog() }
+    return {
+        server = Config.ServerName, categories = cats, discord = Discord.backlog(), buffer = Store.backlog(),
+        history = History.enabled and { days = History.days, maxDays = History.maxDays } or nil,
+    }
 end
 
 SetHttpHandler(function(req, res)
@@ -212,6 +264,26 @@ SetHttpHandler(function(req, res)
 
     if path == "/api/meta" then
         return reply(res, 200, json.encode(meta()))
+    end
+
+    local ask = History.enabled and HISTORY[path]
+    if ask then
+        local f = query(raw)
+        CreateThread(function()
+            if not Store.ready() then
+                return reply(res, 500, json.encode({ error = "starting" }))
+            end
+            local ok, body = pcall(function()
+                local out = ask(f)
+                return out and json.encode(out) or nil
+            end)
+            if not ok then
+                Console.error("page", "reading the history of a player failed: %s", tostring(body))
+                return reply(res, 500, json.encode({ error = "failed" }))
+            end
+            reply(res, body and 200 or 404, body or json.encode({ error = "not_found" }))
+        end)
+        return
     end
 
     if path == "/api/logs" then

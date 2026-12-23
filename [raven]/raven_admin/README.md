@@ -137,6 +137,8 @@ Tables are created on start.
 | `Bans.Ip` | false | Also ban by IP. Off because net cafes and mobile data share addresses |
 | `Bans.Link` | true | Add the new identifiers of a player caught by an old identifier to the same ban |
 | `Bans.MaxDays` | 30 | Longest ban without `ban.permanent` |
+| `Bans.Wait` | 10 | Seconds somebody who joins waits for the database when the server has just started |
+| `Bans.LetIn` | true | When bans can not be read after that, let them in and check them as soon as it works. `false` turns them away with `Bans.Closed` |
 | `Bans.Message` | | Text the banned player sees, with `{id}`, `{reason}`, `{until}`, `{by}` |
 | `AutoBan.Enabled` | true | Take bans the core asks for. `false` makes the core kick and log instead |
 | `AutoBan.Hours` | 0 | Length of an automatic ban, 0 = permanent |
@@ -159,6 +161,7 @@ Tables are created on start.
 | `VehiclePlate` | `STF` | 3 or 4 letters at the start of plates on vehicles staff spawn. raven_core's `generatePlate` adds the digits (`STF 123`, `STF 1234`), so each spawn gets a plate nothing else uses |
 | `GiveGarage` | `main` for every type | raven_garage garage per vehicle type for given vehicles and returned ones with no last garage |
 | `AnnounceSeconds` | 10 | Seconds an announcement stays on screen |
+| `AnnounceCooldown` | 5 | Seconds between two announcements of one staff member |
 | `Limits.SweepRadius` | 300 | Widest radius in metres for clearing abandoned vehicles |
 | `Reports` | on, `report`, 60 s | Command, cooldown, open reports per player, shortest and longest text |
 | `Restarts.Times` | none | Daily restart times as `"HH:MM"` in server time, for example `{"06:00", "18:00"}` |

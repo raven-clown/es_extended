@@ -152,7 +152,7 @@ local function refund(player, amount, reason, account)
         Wait(100)
     end
     local paid, err = Config.DatabaseAddMoney(player.identifier, account, amount)
-    log("Offline refund", ("%s got $%d back after leaving: %s%s"):format(player.identifier, amount, reason, paid and "" or (" (failed: " .. tostring(err) .. ")")))
+    log("Offline refund", ("%s got $%d back after leaving: %s%s"):format(player.identifier, amount, reason, paid and "" or (" (failed: " .. tostring(err) .. ")")), player.identifier)
 end
 
 local function stateOf(row, def)
@@ -424,7 +424,7 @@ function garageActions.spawn(playerId, player, s, row, opts)
     if spawnFor(playerId, player, s, row, "garage", price, "Garage " .. s.def.name) then
         close(playerId, true)
         log("Garage spawn", ("%s [%d] took %s out of %s%s"):format(player.name(), playerId, row.plate, s.def.name,
-            from ~= s.def.name and (" (parked in " .. tostring(from) .. ")") or ""), playerId)
+            from ~= s.def.name and (" (parked in " .. tostring(from) .. ")") or ""), playerId, row.plate)
     end
 end
 
@@ -559,7 +559,7 @@ local function retrieve(playerId, player, s, row, opts, withRepair)
             Vehicles.save(row, { "props" })
         end
         close(playerId, true)
-        log("Pound", ("%s [%d] collected %s from %s for $%d%s"):format(player.name(), playerId, row.plate, s.def.name, price, withRepair and " with repair" or ""), playerId)
+        log("Pound", ("%s [%d] collected %s from %s for $%d%s"):format(player.name(), playerId, row.plate, s.def.name, price, withRepair and " with repair" or ""), playerId, row.plate)
     elseif before then
         row.props = json.decode(before)
     end
@@ -613,7 +613,7 @@ local function sendTo(playerId, player, s, row, opts, value)
     notify(playerId, "sent", "success", garageLabels[target.name] or target.name)
     TriggerClientEvent("raven_garage:parked", playerId, row.plate, garageIndex[target.name], true)
     RavenHooks.run("OnSent", playerId, row.plate, target.name, s.def)
-    log("Pound send", ("%s [%d] sent %s from %s to %s for $%d"):format(player.name(), playerId, row.plate, s.def.name, target.name, price), playerId)
+    log("Pound send", ("%s [%d] sent %s from %s to %s for $%d"):format(player.name(), playerId, row.plate, s.def.name, target.name, price), playerId, row.plate)
 end
 
 local poundActions = {
@@ -755,18 +755,18 @@ RegisterNetEvent("raven_garage:store", function(index, netId, condition)
         return notify(playerId, "in_pound")
     end
     if row.stored then
-        log("Garage copy", ("%s [%d] tried to store %s while it is already parked"):format(player.name(), playerId, plate), playerId)
+        log("Garage copy", ("%s [%d] tried to store %s while it is already parked"):format(player.name(), playerId, plate), playerId, plate)
         noteRefused(row, playerId, player, "parked", GetEntityModel(entity))
         return notify(playerId, "not_owner")
     end
     if not Vehicles.isIssued(entity, plate) then
         if Vehicles.copyInWorld(plate, entity) then
-            log("Garage copy", ("%s [%d] tried to store a second copy of %s"):format(player.name(), playerId, plate), playerId)
+            log("Garage copy", ("%s [%d] tried to store a second copy of %s"):format(player.name(), playerId, plate), playerId, plate)
             noteRefused(row, playerId, player, "copy", GetEntityModel(entity))
             return notify(playerId, "not_owner")
         end
         if row.props.issued then
-            log("Garage copy", ("%s [%d] tried to store %s with a vehicle the garage did not spawn"):format(player.name(), playerId, plate), playerId)
+            log("Garage copy", ("%s [%d] tried to store %s with a vehicle the garage did not spawn"):format(player.name(), playerId, plate), playerId, plate)
             if not (Watch and Watch.preexisting(entity)) then
                 noteRefused(row, playerId, player, "not_issued", GetEntityModel(entity))
             end
@@ -774,7 +774,7 @@ RegisterNetEvent("raven_garage:store", function(index, netId, condition)
         end
     end
     if not Vehicles.sameModel(GetEntityModel(entity), row.props.model) then
-        log("Garage model mismatch", ("%s [%d] tried to store %s with a different model"):format(player.name(), playerId, plate), playerId)
+        log("Garage model mismatch", ("%s [%d] tried to store %s with a different model"):format(player.name(), playerId, plate), playerId, plate)
         noteRefused(row, playerId, player, "model", GetEntityModel(entity))
         return notify(playerId, "not_owner")
     end
@@ -832,7 +832,7 @@ RegisterNetEvent("raven_garage:store", function(index, netId, condition)
     notify(playerId, "stored", "success")
     TriggerClientEvent("raven_garage:parked", playerId, plate, garageIndex[def.garage])
     RavenHooks.run("OnStored", playerId, plate, def.garage, def, role == "owner")
-    log("Garage store", ("%s [%d] stored %s in %s"):format(player.name(), playerId, plate, def.garage), playerId)
+    log("Garage store", ("%s [%d] stored %s in %s"):format(player.name(), playerId, plate, def.garage), playerId, plate)
 end)
 
 RegisterNetEvent("raven_garage:impound", function(netId)
@@ -878,7 +878,7 @@ RegisterNetEvent("raven_garage:impound", function(netId)
     end
     local copy = row and (row.stored or Expiry.isShell(row) or (row.props.issued and not Vehicles.isIssued(entity, plate)))
     if copy then
-        log("Impound copy", ("%s [%d] impounded a copy of %s, the owner's car was left alone"):format(player.name(), playerId, plate), playerId)
+        log("Impound copy", ("%s [%d] impounded a copy of %s, the owner's car was left alone"):format(player.name(), playerId, plate), playerId, plate)
     elseif row then
         busy[row.plate] = true
         row.stored, row.pound = false, cfg.reason
@@ -895,7 +895,7 @@ RegisterNetEvent("raven_garage:impound", function(netId)
 
     notify(playerId, "impounded", "success")
     RavenHooks.run("OnImpounded", playerId, plate)
-    log("Impound", ("%s [%d] impounded %s"):format(player.name(), playerId, plate or "?"), playerId)
+    log("Impound", ("%s [%d] impounded %s"):format(player.name(), playerId, plate or "?"), playerId, plate, row and not copy and row.owner or nil)
 end)
 
 AddEventHandler("playerDropped", function()

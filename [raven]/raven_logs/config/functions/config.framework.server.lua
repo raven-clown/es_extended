@@ -39,6 +39,31 @@ function Config.FrameworkLoadedPlayer(player)
     return player.identifier, player.name
 end
 
+--@ What a character holds: { accounts = { money = 500 }, items = { bread = 2 }, weapons = { WEAPON_PISTOL = 30 } }, ammo for a weapon
+function Config.FrameworkHoldings(playerId)
+    local framework = core()
+    if not framework then
+        return nil
+    end
+    local ok, held = pcall(function()
+        local xPlayer = framework.GetPlayerFromId(playerId, { "getAccounts", "getInventory", "getLoadout" })
+        if not xPlayer then
+            return nil
+        end
+        local items, weapons = {}, {}
+        for name, count in pairs(xPlayer.getInventory(true) or {}) do
+            if type(count) == "number" and count > 0 then
+                items[name] = count
+            end
+        end
+        for name, weapon in pairs(xPlayer.getLoadout(true) or {}) do
+            weapons[name] = type(weapon) == "table" and weapon.ammo or 0
+        end
+        return { accounts = xPlayer.getAccounts(true) or {}, items = items, weapons = weapons }
+    end)
+    return ok and held or nil
+end
+
 ---@return table|nil weapons keyed by hash, each with a label or name
 function Config.FrameworkWeapons()
     local framework = core()

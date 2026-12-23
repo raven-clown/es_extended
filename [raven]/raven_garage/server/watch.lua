@@ -1,7 +1,8 @@
 Watch = {}
 
 local seen = {}
-local unowned = {}
+--@ The plate a car had when it was settled, another plate starts the check again
+local settled = {}
 local before = {}
 local quiet = {}
 local cursor = 1
@@ -39,7 +40,7 @@ function Watch.verdict(row, model)
 end
 
 function Watch.reset()
-    seen, unowned, before, quiet, cursor = {}, {}, {}, {}, 1
+    seen, settled, before, quiet, cursor = {}, {}, {}, {}, 1
     local all = GetAllVehicles()
     for i = 1, #all do
         before[all[i]] = true
@@ -52,7 +53,7 @@ function Watch.preexisting(entity)
 end
 
 function Watch.forget(entity)
-    seen[entity], unowned[entity], before[entity] = nil, nil, nil
+    seen[entity], settled[entity], before[entity] = nil, nil, nil
 end
 
 function Watch.size()
@@ -66,7 +67,7 @@ end
 function Watch.prune()
     for e in pairs(seen) do
         if not DoesEntityExist(e) then
-            seen[e], unowned[e] = nil, nil
+            seen[e], settled[e] = nil, nil
         end
     end
     for e in pairs(before) do
@@ -96,7 +97,7 @@ local function report(src, entity, row, plate, why, model)
         prev = u32(model) and tostring(u32(model)) or nil, detail = History.place(nil, nil, GetEntityCoords(entity)),
     })
     Config.FrameworkLog("Drive check",
-        ("%s [%d] is driving %s: %s"):format(player and player.name() or "?", src, plate, why), src)
+        ("%s [%d] is driving %s: %s"):format(player and player.name() or "?", src, plate, why), src, plate)
 end
 
 local function check(src, budget)
@@ -109,12 +110,12 @@ local function check(src, budget)
         return budget
     end
     local now = GetGameTimer()
-    local text = unowned[entity]
+    local text = settled[entity]
     if text then
         if GetVehicleNumberPlateText(entity) == text then
             return budget
         end
-        seen[entity], unowned[entity] = nil, nil
+        seen[entity], settled[entity] = nil, nil
     end
     if (seen[entity] or 0) > now or GetPedInVehicleSeat(entity, -1) ~= ped then
         return budget
@@ -122,7 +123,7 @@ local function check(src, budget)
     local raw = GetVehicleNumberPlateText(entity)
     local plate = Vehicles.plate(raw)
     if not plate or Vehicles.isIssued(entity, plate) then
-        seen[entity] = math.huge
+        seen[entity], settled[entity] = math.huge, raw
         return budget
     end
     local row = Vehicles.cached(plate)
@@ -133,14 +134,14 @@ local function check(src, budget)
         budget = budget - 1
         row = Vehicles.find(plate)
         if not row then
-            seen[entity], unowned[entity] = math.huge, raw
+            seen[entity], settled[entity] = math.huge, raw
             return budget
         end
     end
     local model = GetEntityModel(entity)
     local why = Watch.verdict(row, model)
     if why then
-        seen[entity] = math.huge
+        seen[entity], settled[entity] = math.huge, raw
         report(src, entity, row, plate, why, model)
     else
         seen[entity] = now + (cfg().Recheck or 300) * 1000

@@ -18,6 +18,16 @@ local function isForUsers(group)
     return false
 end
 
+---The server id of the first player among the arguments
+local function targetOf(suggestion, args)
+    for _, argument in ipairs(suggestion and suggestion.arguments or {}) do
+        if argument.type == "player" or argument.type == "playerId" then
+            local value = args[argument.name]
+            return type(value) == "table" and value.source or tonumber(value)
+        end
+    end
+end
+
 ---@param name string | table
 ---@param group string | table
 ---@param cb function
@@ -168,7 +178,7 @@ return function(name, group, cb, allowConsole, suggestion)
                             end
                         end
                         
-                        if ESX.IsFunctionReference(v.Validator?.validate) and not err then
+                        if ESX.IsFunctionReference(v.Validator and v.Validator.validate) and not err then
                             local candidate = newArgs[v.name]
                             local ok, res = pcall(v.Validator.validate, candidate)
                             if not ok or res ~= true then
@@ -198,7 +208,9 @@ return function(name, group, cb, allowConsole, suggestion)
                 end
             else
                 if xPlayer and not isForUsers(command.group) then
-                    Console.staff("commands", "%s (id %s, %s) used /%s", xPlayer.name, playerId, xPlayer.group, secret[name] and name or tostring(typed or name):sub(1, 200))
+                    local shown = secret[name] and name or tostring(typed or name):sub(1, 200)
+                    Console.staff("commands", "%s (id %s, %s) used /%s", xPlayer.name, playerId, xPlayer.group, shown)
+                    TriggerEvent("esx:commandUsed", playerId, name, shown, targetOf(command.suggestion, args))
                 end
 
                 cb(xPlayer or false, args, function(msg)

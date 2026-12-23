@@ -36,7 +36,7 @@ local function carryCheck(playerId, player, rewards)
             return false
         end
     end
-    return true
+    return not player.canCarryAll or player.canCarryAll(need)
 end
 
 local function give(playerId, player, r)
@@ -116,7 +116,7 @@ local function open(playerId, box)
     RavenHooks.run("OnBoxOpened", playerId, box, rewards)
     Expire.log("Box", ("%s [%d] opened %s, %d/%d given%s"):format(
         player.name(), playerId, box, given, #rewards,
-        #failed > 0 and (", failed: " .. table.concat(failed, ", ")) or ""))
+        #failed > 0 and (", failed: " .. table.concat(failed, ", ")) or ""), playerId)
 end
 
 for box in pairs(Config.Boxes) do

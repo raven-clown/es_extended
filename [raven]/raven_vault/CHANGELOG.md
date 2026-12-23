@@ -2,6 +2,19 @@
 
 All notable changes to raven_vault. Versions follow [semantic versioning](https://semver.org).
 
+## [2.12.0] - 2026-12-23
+
+A config from before works. In one you already changed, copy `Config.FrameworkDead` from the new `config.framework.server.lua`, without it only the game of the player checks that they are alive.
+
+### Added
+- Logs say who did it, to whom and with which vault, so raven_logs 1.9.0 shows them in the history of the player and of the owner, and on the page of the vault
+- Log `Vault open` when somebody opens a shared vault or one of somebody else, kept by raven_logs only, and `Vault wipe`. `Config.Logs` turns them off
+- `Config.SharedListed`: the most vaults of other people in the list of one place
+- `Config.FrameworkDead`: the server checks that a player is alive before a vault opens
+
+### Changed
+- Needs raven_lib 1.10.0
+
 ## [2.11.0] - 2026-12-23
 
 A config from before works as it is, with the same vaults, ids and exports. Everything below is optional per vault.

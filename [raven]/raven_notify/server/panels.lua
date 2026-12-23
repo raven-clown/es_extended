@@ -58,6 +58,10 @@ local function send(source, entry)
         end
     end
     once(entry.times)
+    local sender = set.senders[entry.sender]
+    if Config.Log then
+        Config.Log(source, ("%s: %s%s"):format(sender and (sender.label or sender.name) or "?", entry.text, entry.times > 1 and (" (%d times)"):format(entry.times) or ""))
+    end
     RavenHooks.run("OnAnnounced", source, entry)
 end
 

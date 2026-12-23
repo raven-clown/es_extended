@@ -205,6 +205,24 @@ test("a_hook_can_stop_the_lock_and_say_why", function()
     Config.Hooks.WillToggle = nil
 end)
 
+test("a_given_key_and_what_it_opened_are_written_down", function()
+    locks, bags = {}, {}
+    local written = {}
+    GetResourceState = function() return "started" end
+    GetInvokingResource = function() return "a_shop" end
+    exports.raven_logs = { log = function(_, entry) written[#written + 1] = entry end }
+    eq(registered.giveKey("b", "ab1", 60), true)
+    press("b")
+    eq(registered.removeKey("b", "ab1"), true)
+    press("a")
+    GetResourceState = function() return "missing" end
+    exports.raven_logs = nil
+    eq(#written, 3, "opening their own car is off in the config")
+    eq({ written[1].event, written[1].target, written[1].actor, written[1].refs }, { "keys:key_given", "b", nil, { "plate:AB1" } })
+    eq({ written[2].event, written[2].message, written[2].actor, written[2].refs }, { "keys:key_used", "locked AB1 (given)", 1, { "plate:AB1" } })
+    eq({ written[3].event, written[3].message }, { "keys:key_taken", "b lost the key for AB1 to a_shop" })
+end)
+
 test("keep_inside_uses_the_lock_that_holds_people_in", function()
     locks, bags = {}, {}
     Config.KeepInside = true

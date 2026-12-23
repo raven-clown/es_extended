@@ -2,6 +2,11 @@
 
 All notable changes to raven_notify. Versions follow [semantic versioning](https://semver.org).
 
+## [1.3.0] - 2026-12-23
+
+### Added
+- Announcements of players and the console are written to raven_logs, in the category `Config.LogCategory` of `config.panels.lua`. Change `Config.Log` in `config.functions.server.lua` to use your own log resource
+
 ## [1.2.0] - 2026-12-23
 
 ### Added

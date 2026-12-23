@@ -613,6 +613,7 @@ RegisterNetEvent("raven_stealjobs:start", function(jobIndex, sent)
     local gap = gapTo(playerId, job, place)
     if gap and gap > place.radius + SLACK + FAR then
         Console.cheat("jobs", "%s (id %s) wanted to do %s from %d metres away", GetPlayerName(playerId), playerId, job.name, math.floor(gap))
+        Config.FrameworkLog("Suspicious", ("wanted to do %s from %d metres away"):format(job.name, math.floor(gap)), playerId)
     end
     local started, why, a, b = begin(playerId, job, place)
     if started then

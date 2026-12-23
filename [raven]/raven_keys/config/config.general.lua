@@ -43,6 +43,19 @@ Config.UseWhileDead = false
 --@ Pressing the key while inside a vehicle works on that vehicle
 Config.Inside = true
 
+--@ raven_logs category. "" turns every log off
+Config.LogCategory = "keys"
+
+--@ Turn one kind of log off with false
+Config.Logs = {
+    --@ Locked or unlocked a car of somebody else, with a key they got, a rental or a rule of Config.Hooks.CanUse
+    -- ["Key used"] = false,
+    --@ The same for a car of their own. Many lines on a busy server
+    ["Own key used"] = false,
+    -- ["Key given"] = false,
+    -- ["Key taken"] = false,
+}
+
 --@ How the messages look. default is for all of them; a key of config.locale.lua sets one message on its own, false hides it.
 --@ duration is in ms, title is optional
 Config.Notify = {

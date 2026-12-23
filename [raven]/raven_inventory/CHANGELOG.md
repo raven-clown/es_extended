@@ -2,6 +2,11 @@
 
 All notable changes to raven_inventory. Versions follow [semantic versioning](https://semver.org).
 
+## [1.15.1] - 2026-12-23
+
+### Changed
+- Searching and robbing somebody is in the history of both players in raven_logs 1.9.0. In a config you already changed, copy `Config.FrameworkLog` from the new `config.framework.server.lua`
+
 ## [1.15.0] - 2026-12-23
 
 ### Added

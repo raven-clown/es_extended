@@ -133,7 +133,7 @@ A.storageEdit = { perm = "storage.edit", run = function(ctx, p)
         { name = "Before", value = tostring(current), inline = true },
         { name = "After", value = tostring(add and current + line.amount or current - line.amount), inline = true },
         { name = "Asked", value = ("%s %s"):format(tostring(p.op), tostring(p.amount)), inline = true },
-    })
+    }, nil, { (p.box == "vault" and "raven_vault:" or "raven_trunk:") .. key })
     if p.box == "vault" then
         return { ok = true, vaults = vaults(p.identifier) }
     end
@@ -254,7 +254,7 @@ A.vehicles = { perm = "panel", run = function(ctx, p)
         ("%d done, %d failed"):format(done, failed), Core.online(license) or license, {
             { name = "Owner", value = p.identifier, inline = true },
             { name = "Plates", value = table.concat(plates, ", "):sub(1, 1000) },
-        })
+        }, nil, Core.plateRefs(plates))
     return { ok = true, done = done, failed = failed }
 end }
 

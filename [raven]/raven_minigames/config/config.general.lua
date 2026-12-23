@@ -62,6 +62,9 @@ Config.Sounds = {
     lost = { name = "LOSER", set = "HUD_AWARDS" },
 }
 
+--@ raven_logs category for wins that were not possible: sooner than the game allows or with too many mistakes. "" writes nothing down
+Config.LogCategory = "anticheat"
+
 --@ A command to try the games: /minigame ring hard. false turns it off
 Config.TestCommand = false
 

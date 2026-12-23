@@ -2,6 +2,11 @@
 
 All notable changes to raven_playersname. Versions follow [semantic versioning](https://semver.org).
 
+## [1.2.0] - 2026-12-23
+
+### Added
+- Names that staff hide and what they change for everyone are written to raven_logs, in the category `Config.LogCategory`. Change `Config.Log` in `config.functions.server.lua` to use your own log resource
+
 ## [1.1.0] - 2026-12-23
 
 ### Changed

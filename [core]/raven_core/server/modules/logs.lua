@@ -30,7 +30,7 @@ local function flush()
     end
 end
 
-local function forward(name, embed, actor)
+local function forward(name, embed, actor, extra)
     if GetResourceState("raven_logs") ~= "started" then
         return false
     end
@@ -38,27 +38,35 @@ local function forward(name, embed, actor)
     local ok = pcall(function()
         exports.raven_logs:log({
             category = name,
+            event = extra.event,
             title = embed.title,
             message = embed.description,
             fields = embed.fields,
             color = embed.color,
             actor = actor,
+            target = extra.target,
+            refs = extra.refs,
+            data = extra.data,
+            discord = extra.discord,
         })
     end)
 
     return ok
 end
 
-local function push(name, embed, actor)
-    if forward(name, embed, actor) then
+local function push(name, embed, actor, extra)
+    extra = type(extra) == "table" and extra or {}
+    actor = tonumber(actor) or actor
+
+    if forward(name, embed, actor, extra) then
         return
     end
 
-    if settings.Enabled == false then
+    if settings.Enabled == false or extra.discord == false then
         return
     end
 
-    if actor and GetPlayerName(actor) then
+    if type(actor) == "number" and GetPlayerName(actor) then
         local xPlayer = ESX.Players[actor]
         local fields = embed.fields or {}
 
@@ -112,9 +120,11 @@ if enabledFunctions.DiscordLog ~= false then
     ---@param title string
     ---@param color string key in Config.DiscordLogs.Colors
     ---@param message string
-    ---@param actor? number player the log is about, adds their details (and a screenshot with raven_logs)
-    function ESX.DiscordLog(name, title, color, message, actor)
-        push(name, { title = title, color = color, description = message }, tonumber(actor))
+    ---@param actor? number|string player the log is about, adds their details (and a screenshot with raven_logs). An identifier when they are away
+    ---@param extra? { event: string?, target: number|string?, refs: string[]?, data: table?, discord: boolean? } for raven_logs: who it was done to and
+    ---what it is about ("plate:ABC 123"), discord = false keeps it out of Discord
+    function ESX.DiscordLog(name, title, color, message, actor, extra)
+        push(name, { title = title, color = color, description = message }, actor, extra)
     end
 end
 
@@ -123,12 +133,13 @@ if enabledFunctions.DiscordLogFields ~= false then
     ---@param title string
     ---@param color string
     ---@param fields { name: string, value: any, inline?: boolean }[]
-    ---@param actor? number player the log is about, adds their details (and a screenshot with raven_logs)
-    function ESX.DiscordLogFields(name, title, color, fields, actor)
+    ---@param actor? number|string as in ESX.DiscordLog
+    ---@param extra? table as in ESX.DiscordLog
+    function ESX.DiscordLogFields(name, title, color, fields, actor, extra)
         for i = 1, #fields do
             fields[i].value = tostring(fields[i].value)
         end
 
-        push(name, { title = title, color = color, fields = fields }, tonumber(actor))
+        push(name, { title = title, color = color, fields = fields }, actor, extra)
     end
 end

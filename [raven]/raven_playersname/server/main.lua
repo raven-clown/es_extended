@@ -3,6 +3,7 @@ local STATE <const> = "raven_name:"
 local MODE <const> = "raven_names"
 local ASK_MS <const> = 700
 
+local log = Config.Log or function() end
 local texts = RavenNotice.new(Config.Locale)
 local layers = NameLayers.new()
 local askedAt = {}
@@ -93,9 +94,11 @@ command("server", function(playerId, args, name)
     local what, word = (args[1] or ""):lower(), (args[2] or ""):lower()
     if NameMode.isMode(what) then
         changeMode(what, true, playerId)
+        log(playerId, "mode", "Names for everyone", what)
         tell(playerId, "mode_" .. what, "success")
     elseif NameMode.isPart(what) and (word == "on" or word == "off") then
         changePart(what, word == "on", true, playerId)
+        log(playerId, "part", "Names for everyone", ("%s %s"):format(what, word))
         tell(playerId, "part_" .. word, "success", what)
     else
         tell(playerId, "usage", "error", name)
@@ -111,6 +114,7 @@ command("hide", function(playerId, args)
     local hidden = not layers.hidden(target, OWN)
     publish(target, layers.set(target, OWN, { hidden = hidden }))
     RavenHooks.run("OnHide", playerId, target, hidden)
+    log(playerId, hidden and "hidden" or "shown", hidden and "Name hidden" or "Name shown", nil, target ~= playerId and target or nil)
     local word = hidden and "on" or "off"
     if target == playerId then
         tell(playerId, "hidden_" .. word, "success")

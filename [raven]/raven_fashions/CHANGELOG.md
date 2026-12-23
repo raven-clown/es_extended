@@ -2,6 +2,11 @@
 
 All notable changes to raven_fashions. Versions follow [semantic versioning](https://semver.org).
 
+## [2.2.0] - 2026-12-23
+
+### Added
+- What a player wears after a change is written to raven_logs 1.9.0: `Config.LogCategory`, `Config.Logs` and `Config.FrameworkLog`. In a config you already changed, copy `Config.FrameworkLog` from the new `config.framework.server.lua`
+
 ## [2.1.0] - 2026-12-23
 
 ### Changed

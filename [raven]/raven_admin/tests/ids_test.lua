@@ -25,6 +25,17 @@ test("one_strong_identifier_matches_a_ban", function()
     eq(strong, true)
 end)
 
+test("every_ban_that_matches_is_named_the_best_first", function()
+    local list = Ids.matches({
+        { ban_id = 20, kind = "license", value = "license:a" },
+        { ban_id = 10, kind = "license", value = "license:a" },
+        { ban_id = 30, kind = "license", value = "license:a" },
+        { ban_id = 30, kind = "discord", value = "discord:1" },
+        { ban_id = 40, kind = "token", value = "token:1:a" },
+    }, OPTS)
+    eq({ #list, list[1].id, list[2].id, list[3].id }, { 3, 30, 10, 20 })
+end)
+
 test("one_token_alone_does_not_match_but_two_do", function()
     eq(Ids.decide({ { ban_id = 4, kind = "token", value = "token:3:a" } }, OPTS), nil)
     local ban = Ids.decide({

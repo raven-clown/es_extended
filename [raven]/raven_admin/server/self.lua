@@ -160,7 +160,7 @@ local function spawn(ctx, model)
     end
     pcall(Config.GiveVehicleKey, ctx.src, plate, Config.VehicleKeyHours or 6)
     TriggerClientEvent("raven_admin:intoVehicle", ctx.src, netId)
-    Core.log(ctx, "vehicle_spawn", "Spawn vehicle", model:lower() .. " " .. plate)
+    Core.log(ctx, "vehicle_spawn", "Spawn vehicle", model:lower() .. " " .. plate, nil, nil, nil, { "plate:" .. plate })
     return { ok = true }
 end
 

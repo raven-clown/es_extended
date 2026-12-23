@@ -352,6 +352,16 @@ test("moving_every_vehicle_reports_how_many_moved", function()
     eq(exported.changeVehicleAll(5, "char1:b"), 0)
 end)
 
+test("a_car_someone_rents_right_now_gets_its_new_owner_too", function()
+    reset()
+    row("char1:a", "RNT 001")
+    db["RNT 001"].renter, db["RNT 001"].rent_until = "char1:r", 99999
+    Vehicles.load("char1:r")
+    eq(Vehicles.cached("RNT 001").owner, "char1:a")
+    eq(exported.changeVehicleAll("char1:a", "char1:b"), 1)
+    eq(Vehicles.cached("RNT 001").owner, "char1:b")
+end)
+
 test("a_key_is_only_given_for_a_vehicle_the_player_holds", function()
     reset()
     row("char1:a", "KEY 001")

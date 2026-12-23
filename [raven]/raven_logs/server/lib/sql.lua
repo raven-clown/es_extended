@@ -40,8 +40,8 @@ end
 function Sql.row(entry, encode)
     local actor, target = entry.actor, entry.target
     local extra
-    if entry.fields or entry.data or entry.color or entry.public or entry.image then
-        extra = { f = entry.fields, d = entry.data, c = entry.color, p = entry.public, i = entry.image }
+    if entry.fields or entry.data or entry.color or entry.public or entry.image or entry.refs then
+        extra = { f = entry.fields, d = entry.data, c = entry.color, p = entry.public, i = entry.image, r = entry.refs }
     end
     return {
         entry.id,
@@ -76,6 +76,23 @@ function Sql.insert(entries, encode, ignore)
     return (ignore and HEAD_IGNORE or HEAD) .. table.concat(rows, ", "), params, n
 end
 
+---One row per name in refs, so the logs around a vault, a plate or a job are found without reading the rest
+function Sql.links(entries)
+    local params, rows = {}, {}
+    for i = 1, #entries do
+        local refs = entries[i].refs
+        for j = 1, refs and #refs or 0 do
+            params[#params + 1] = refs[j]
+            params[#params + 1] = entries[i].id
+            rows[#rows + 1] = "(?, ?)"
+        end
+    end
+    if #rows == 0 then
+        return nil
+    end
+    return "INSERT IGNORE INTO `raven_logs_links` (`ref`, `id`) VALUES " .. table.concat(rows, ", "), params
+end
+
 function Sql.entry(row, decode)
     local extra = row.data and decode(row.data) or {}
     return {
@@ -91,6 +108,7 @@ function Sql.entry(row, decode)
         color = extra.c,
         public = extra.p,
         image = extra.i,
+        refs = extra.r,
         shot = row.shot,
         clip = row.clip,
         sent = row.sent,

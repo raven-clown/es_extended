@@ -109,6 +109,8 @@ Config.LogCategory = "stealjobs"
 Config.Logs = {
     -- ["Stolen"] = false,
     -- ["Theft failed"] = "orange",
+    --@ Wanted to steal from far away
+    -- ["Suspicious"] = false,
 }
 
 --@ How the messages look. default is for all of them; a key of config.locale.lua sets one message on its own, false hides it.

@@ -67,8 +67,9 @@ function Config.FrameworkLedger(context)
     pcall(exports.raven_core.ledgerContext, exports.raven_core, context)
 end
 
-function Config.FrameworkLog(webhook, title, color, message)
-    pcall(ESX.DiscordLog, webhook, title, color, message)
+--@ actor is a server id, or the identifier of somebody who is away
+function Config.FrameworkLog(webhook, title, color, message, actor)
+    pcall(ESX.DiscordLog, webhook, title, color, message, actor)
 end
 
 --@ Answers Config.FrameworkAsk of the client. run(playerId, answer, ...)

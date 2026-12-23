@@ -75,6 +75,7 @@ local SCHEMA <const> = {
             KEY `peer` (`peer`),
             KEY `item` (`name`, `id`),
             KEY `place` (`place`, `name`, `id`),
+            KEY `place_time` (`place`, `id`),
             KEY `move` (`move`),
             KEY `resource` (`resource`, `id`)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
@@ -138,9 +139,26 @@ local SCHEMA <const> = {
             `price` BIGINT NOT NULL DEFAULT 0,
             `detail` VARCHAR(128) NULL,
             PRIMARY KEY (`id`),
-            KEY `vid` (`vid`, `id`)
+            KEY `vid` (`vid`, `id`),
+            KEY `owner` (`owner`, `id`),
+            KEY `other` (`other`, `id`)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
     ]],
+    [[
+        CREATE TABLE IF NOT EXISTS `raven_logs_links` (
+            `ref` VARCHAR(64) NOT NULL,
+            `id` BIGINT UNSIGNED NOT NULL,
+            PRIMARY KEY (`ref`, `id`),
+            KEY `id` (`id`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+    ]],
+}
+
+--@ Indexes newer than the table they belong to, added to a table that was there before: { table, name, columns }
+local INDEXES <const> = {
+    { "raven_logs_vehicle_moves", "owner", "`owner`, `id`" },
+    { "raven_logs_vehicle_moves", "other", "`other`, `id`" },
+    { "raven_logs_items", "place_time", "`place`, `id`" },
 }
 
 local UPSERT <const> = [[
@@ -203,6 +221,18 @@ function Config.DatabaseCreate()
             Console.error("sql", "could not create a table: %s", tostring(err))
         end
     end
+    for i = 1, #INDEXES do
+        local tbl, name, columns = INDEXES[i][1], INDEXES[i][2], INDEXES[i][3]
+        local ok, err = pcall(function()
+            local there = MySQL.scalar.await("SELECT 1 FROM `information_schema`.`STATISTICS` WHERE `TABLE_SCHEMA` = DATABASE() AND `TABLE_NAME` = ? AND `INDEX_NAME` = ? LIMIT 1", { tbl, name })
+            if not there then
+                MySQL.query.await(("ALTER TABLE `%s` ADD INDEX `%s` (%s)"):format(tbl, name, columns))
+            end
+        end)
+        if not ok then
+            Console.error("sql", "could not add the index %s of %s: %s", name, tbl, tostring(err))
+        end
+    end
 end
 
 function Config.DatabaseQuery(sql, params)
@@ -253,6 +283,7 @@ function Config.DatabaseExpiredLogs(where, params)
 end
 
 function Config.DatabaseDeleteLogs(ids)
+    pcall(MySQL.update.await, "DELETE FROM `raven_logs_links` WHERE `id` IN (?)", { ids })
     return MySQL.update.await("DELETE FROM `raven_logs` WHERE `id` IN (?)", { ids })
 end
 

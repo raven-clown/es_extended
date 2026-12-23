@@ -14,6 +14,15 @@ local function read(xPlayer)
         canCarry = function(item, amount)
             return xPlayer.canCarryItem(item, amount)
         end,
+        --@ True when all of them fit together: { [item] = count }
+        canCarryAll = function(list)
+            local more = 0
+            for item, amount in pairs(list) do
+                local held = xPlayer.getInventoryItem(item)
+                more = more + (held and tonumber(held.weight) or 0) * amount
+            end
+            return more <= 0 or xPlayer.getWeight() + more <= xPlayer.getMaxWeight()
+        end,
         --@ False when it was refused. force ignores weight and limits
         addItem = function(item, amount, reason, force)
             return xPlayer.addInventoryItem(item, amount, reason, force)
@@ -84,10 +93,12 @@ function Config.FrameworkItemRules(items, weapons)
     end
 end
 
-function Config.FrameworkLog(title, message)
+---@param actor number|nil who did it, or who got or lost something
+---@param extra { target: number|nil, refs: string[]|nil }|nil who it was done to and what it is about, for raven_logs
+function Config.FrameworkLog(title, message, actor, extra)
     local how = Config.Logs and Config.Logs[title]
     if how ~= false then
-        pcall(ESX.DiscordLog, Config.LogName, title, type(how) == "string" and how or "default", message)
+        pcall(ESX.DiscordLog, Config.LogName, title, type(how) == "string" and how or "default", message, actor, extra)
     end
 end
 

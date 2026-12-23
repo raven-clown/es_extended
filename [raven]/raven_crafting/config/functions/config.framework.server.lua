@@ -153,7 +153,8 @@ function Config.FrameworkNotify(playerId, key, kind, ...)
 end
 
 --@ raven_logs when it runs, the Discord logs of the core otherwise
-function Config.FrameworkLog(title, message, actor)
+---@param refs string[]|nil what it is about, for raven_logs: "raven_vault:<id>" for a vault the ingredients came from
+function Config.FrameworkLog(title, message, actor, refs)
     local category = Config.LogCategory
     local how = Config.Logs and Config.Logs[title]
     if how == false or type(category) ~= "string" or category == "" then
@@ -167,6 +168,7 @@ function Config.FrameworkLog(title, message, actor)
                 title = title,
                 message = message,
                 actor = actor,
+                refs = refs,
             })
         end)
         if ok then

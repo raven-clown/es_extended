@@ -38,6 +38,16 @@ Config.Commands = {
     clear = "clearfashion",
 }
 
+--@ raven_logs category. "" turns every log off
+Config.LogCategory = "fashions"
+
+--@ Turn one kind of log off with false
+Config.Logs = {
+    --@ What the player wears after a change, and why: used an item, took it off, lost it
+    -- ["Worn"] = false,
+    -- ["Hidden"] = false,
+}
+
 --@ How the messages look. default is for all of them; a key of config.locale.lua sets one message on its own, false hides it.
 --@ duration is in ms, title is optional
 Config.Notify = {

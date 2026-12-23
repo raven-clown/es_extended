@@ -170,7 +170,14 @@ A.grant = { perm = "panel", run = function(ctx, p)
     local given, failed, offline = 0, 0, 0
     for i, r in ipairs(recipients) do
         local ok
-        if r.player and r.player.leaving then
+        local gone = false
+        if r.player then
+            --@ They may have left or changed character while the ones before them were served
+            local fresh = Config.FrameworkPlayer(r.src)
+            gone = not fresh or fresh.identifier ~= r.identifier or fresh.leaving == true
+            r.player = fresh or r.player
+        end
+        if gone then
             ok = false
         elseif dest == "vault" then
             ok = true
@@ -253,7 +260,7 @@ A.money = { perm = "money.edit", run = function(ctx, p)
     if not plan then
         return fail(perr)
     end
-    Core.log(ctx, "money", "Money", reason, target.src or target.license, {
+    Core.log(ctx, "money", "Money", reason, target.src or { license = target.license, identifier = target.identifier }, {
         { name = "Character", value = target.identifier, inline = true },
         { name = "Account", value = name, inline = true },
         { name = "Before", value = tostring(plan.before), inline = true },
@@ -288,9 +295,9 @@ A.setJob = { perm = "job.set", run = function(ctx, p)
         end
         before = "saved"
     end
-    Core.log(ctx, "set_job", "Job", ("%s -> %s %d"):format(before, job, grade), target.src or target.license, {
+    Core.log(ctx, "set_job", "Job", ("%s -> %s %d"):format(before, job, grade), target.src or { license = target.license, identifier = target.identifier }, {
         { name = "Character", value = target.identifier, inline = true },
         { name = "In game", value = target.player and "yes" or "no", inline = true },
-    })
+    }, nil, { "job:" .. job })
     return { ok = true, char = Core.charData(target.identifier, target.src) }
 end }

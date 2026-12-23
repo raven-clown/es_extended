@@ -22,7 +22,7 @@ Personal, family and job vaults for raven_core. They open inside [raven_inventor
 ## Requirements
 
 - This core (`raven_core` 3.7.0 or newer)
-- [raven_lib](../../[core]/raven_lib/README.md) 1.8.0 or newer (the storage and points libraries)
+- [raven_lib](../../[core]/raven_lib/README.md) 1.10.0 or newer (the storage and points libraries)
 - [raven_inventory](../raven_inventory/README.md) 1.15.0 or newer
 - oxmysql
 
@@ -58,7 +58,7 @@ Your vaults, their ids and what is in them stay as they are, and a config you ch
 
 | File | What it sets |
 | --- | --- |
-| `config.general.lua` | Key, capacity mode, what vaults can do at all (`Features`), two vaults at once (`Two`), moving everything (`MoveAll`), names, invitations (`Invite`), distance for letting someone in, history, save interval, admin command and group, messages (`Notify`), logs (`LogName`, `Logs`) |
+| `config.general.lua` | Key, capacity mode, what vaults can do at all (`Features`), two vaults at once (`Two`), moving everything (`MoveAll`), names, invitations (`Invite`), the most shared vaults in one list (`SharedListed`), distance for letting someone in, history, save interval, admin command and group, messages (`Notify`), logs (`LogName`, `Logs`) |
 | `config.vaults.lua` | Every vault: who can open it, cost, opening time, rules, capacity, slots, creating, sharing, upgrades, locations, marker, title, blip, prop, ped. `Config.Points`: places that open several kinds |
 | `config.locale.lua` | Every text shown in the game |
 | `config.database.lua` | Every query of this resource |

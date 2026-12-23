@@ -28,6 +28,7 @@ local function boot(side)
     IsPauseMenuActive = function() return false end
     IsPlayerAceAllowed = function(_, ace) return world.ace[ace] or false end
     GetPlayerName = function() return "Som" end
+    GetResourceState = function() return "missing" end
     GetGameTimer = function() return world.now end
     SetTimeout = function(ms, fn) world.timers[#world.timers + 1] = { at = world.now + ms, fn = fn } end
     CreateThread = function(fn)

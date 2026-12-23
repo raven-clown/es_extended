@@ -1,5 +1,22 @@
 Config.Hooks = Config.Hooks or {}
 
+--@ Writes an announcement down, source is 0 for the console. Change it to use your own log resource
+function Config.Log(source, message)
+    local category = Config.LogCategory
+    if type(category) ~= "string" or category == "" or GetResourceState("raven_logs") ~= "started" then
+        return
+    end
+    pcall(function()
+        exports.raven_logs:log({
+            category = category,
+            event = "notify:announced",
+            title = "Announced",
+            message = message,
+            actor = source > 0 and source or nil,
+        })
+    end)
+end
+
 --@ Runs before the server sends a message. target is a player id, a list of ids or -1 for everyone.
 --@ options is what the script passed, change its fields to change the message. Return false to leave it out.
 --@ A template comes as { template = "name", values = { ... } }, its fields can not be changed here
