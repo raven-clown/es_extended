@@ -143,6 +143,7 @@ function RavenStorage.new(opts)
         adapter = adapter,
         cache = {},
         dirty = {},
+        dropping = {},
         viewers = {},
         pending = {},
         changes = {},
@@ -276,9 +277,10 @@ function Store:flush()
     for id in pairs(self.dirty) do
         local data = self.cache[id]
         if data then
-            if self.dropEmpty and Rules.isEmpty(data) then
+            if (self.dropEmpty or self.dropping[id]) and Rules.isEmpty(data) then
                 drops[#drops + 1] = id
             else
+                self.dropping[id] = nil
                 rows[#rows + 1] = { id, json.encode(data.items), json.encode(data.accounts), json.encode(data.weapons) }
             end
         end
@@ -306,6 +308,10 @@ function Store:flush()
             failed("%d empty ones could not be removed, they are tried again: %s", last - i + 1, tostring(err))
             for j = i, last do
                 self.dirty[drops[j]] = true
+            end
+        else
+            for j = i, last do
+                self.dropping[drops[j]] = nil
             end
         end
     end
@@ -909,7 +915,9 @@ function Store:drop(id)
     self.cache[id], self.dirty[id], self.changes[id], self.viewers[id] = nil, nil, nil, nil
     local ok, err = pcall(self.adapter.db.delete, self.tbl, self.key, { id })
     if not ok then
-        failed("the empty %s could not be removed: %s", id, tostring(err))
+        failed("the empty %s could not be removed, it is tried again: %s", id, tostring(err))
+        self.cache[id] = self.cache[id] or data
+        self.dropping[id], self.dirty[id] = true, true
     end
     return true
 end

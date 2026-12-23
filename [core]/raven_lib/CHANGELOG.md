@@ -13,6 +13,7 @@ All notable changes to raven_lib. Versions follow [semantic versioning](https://
 
 ### Fixed
 - Storage: items with a weight like 0.1 fill a storage to its last bit instead of one short
+- Storage: an empty storage that could not be removed while the database was away is tried again
 
 ## [1.6.0] - 2026-12-23
 

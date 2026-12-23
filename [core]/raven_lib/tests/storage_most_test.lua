@@ -151,3 +151,16 @@ test("only_an_empty_storage_is_dropped", function()
     eq({ store:drop("A"), store:drop("B"), store:peek("B") }, { false, true })
     eq(deleted, { "B" })
 end)
+
+test("a_storage_that_could_not_be_dropped_is_tried_again", function()
+    reset()
+    fill("B")
+    local update = MySQL.update.await
+    MySQL.update.await = function() error("the database is away") end
+    eq({ store:drop("B"), store.dirty.B }, { true, true })
+    store:flush()
+    eq(store.dirty.B, true)
+    MySQL.update.await = update
+    store:flush()
+    eq({ #deleted, store.dirty.B, store.dropping.B }, { 1 })
+end)
