@@ -478,6 +478,8 @@ RegisterNetEvent("esx:onPlayerJoined", function()
     end)
 end)
 
+local newCharacter <const> = Config.NewCharacter or {}
+
 local function cleanName(value)
     if type(value) ~= "string" or #value > 128 then
         return nil
@@ -485,7 +487,9 @@ local function cleanName(value)
 
     value = value:gsub("^%s+", ""):gsub("%s+$", "")
 
-    if #value < 1 or #value > 32 or value:find("[%c<>]") then
+    local letters = utf8.len(value)
+
+    if not letters or letters < 1 or letters > math.min(newCharacter.NameLength or 32, 32) or value:find("[%c<>]") then
         return nil
     end
 
@@ -541,7 +545,7 @@ RegisterNetEvent("esx_multicharacter:setupCharacter", function(data)
             lastname,
             type(data.dateofbirth) == "string" and data.dateofbirth:match("^%d%d/%d%d/%d%d%d%d$") or "01/01/1990",
             data.sex == "f" and "f" or "m",
-            math.min(math.max(height, 120), 220),
+            math.min(math.max(height, newCharacter.MinHeight or 120), newCharacter.MaxHeight or 220),
         })
 
         loadESXPlayer(newIdentifier, owner, playerId, true, token)

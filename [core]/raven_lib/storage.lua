@@ -89,8 +89,10 @@ function RavenStorage.storable(kind, name, personal)
     return not ok or allowed ~= false
 end
 
-function RavenStorage.log(name, title, message)
-    pcall(Adapter.core.log, name, title, message)
+---@param actor number|string|nil who did it, a server id or an identifier
+---@param extra { target: number|string|nil, refs: string[]|nil, data: table|nil, discord: boolean|nil }|nil
+function RavenStorage.log(name, title, message, actor, extra)
+    pcall(Adapter.core.log, name, title, message, actor, extra)
 end
 
 function RavenStorage.locked(playerId)
@@ -169,7 +171,7 @@ function RavenStorage.new(opts)
 
     AddEventHandler("onResourceStop", function(name)
         if name == GetCurrentResourceName() then
-            self:flush()
+            self:flush(true)
         end
     end)
 
@@ -268,59 +270,107 @@ function Store:markDirty(id)
     self.dirty[id] = true
 end
 
-function Store:flush()
+--@ What is taken here is sent at once, the rest stays marked: a resource that stops can still send that
+local function takeBatch(self, ids, first, empties)
+    local out = {}
+    local i = first
+    while ids[i] and #out < BATCH do
+        local id = ids[i]
+        local data = self.dirty[id] and self.cache[id]
+        local empty = data and (self.dropEmpty or self.dropping[id]) and Rules.isEmpty(data) or false
+        if not data then
+            self.dirty[id] = nil
+        elseif empty == empties then
+            self.dirty[id] = nil
+            if empties then
+                out[#out + 1] = id
+            else
+                self.dropping[id] = nil
+                out[#out + 1] = { id, json.encode(data.items), json.encode(data.accounts), json.encode(data.weapons) }
+            end
+        end
+        i = i + 1
+    end
+    return out, i
+end
+
+--@ stopping sends everything at once: after the first answer nothing of this resource runs anymore
+---@return integer sent
+function Store:flush(stopping)
+    if not stopping then
+        while self.flushing do
+            Wait(0)
+        end
+    end
     if next(self.dirty) == nil then
         return 0
     end
-
-    local rows, drops = {}, {}
-    for id in pairs(self.dirty) do
-        local data = self.cache[id]
-        if data then
-            if (self.dropEmpty or self.dropping[id]) and Rules.isEmpty(data) then
-                drops[#drops + 1] = id
-            else
-                self.dropping[id] = nil
-                rows[#rows + 1] = { id, json.encode(data.items), json.encode(data.accounts), json.encode(data.weapons) }
-            end
-        end
-    end
-    self.dirty = {}
+    self.flushing = true
 
     local db = self.adapter.db
     local startTime = GetGameTimer()
+    local run = stopping and Citizen.CreateThreadNow or function(send)
+        send()
+    end
+    local count, again, ids = 0, {}, {}
+    for id in pairs(self.dirty) do
+        ids[#ids + 1] = id
+    end
 
-    for i = 1, #rows, BATCH do
-        local last = math.min(i + BATCH - 1, #rows)
-        local ok, err = pcall(db.save, self.tbl, self.key, { table.unpack(rows, i, last) })
-        if not ok then
-            failed("%d of them could not be saved, they are tried again: %s", last - i + 1, tostring(err))
-            for j = i, last do
-                self.dirty[rows[j][1]] = true
+    local fine, problem = pcall(function()
+        local first = 1
+        while ids[first] do
+            local rows
+            rows, first = takeBatch(self, ids, first, false)
+            count = count + #rows
+            if #rows > 0 then
+                run(function()
+                    local ok, err = pcall(db.save, self.tbl, self.key, rows)
+                    if not ok then
+                        failed("%d of them could not be saved, they are tried again: %s", #rows, tostring(err))
+                        for _, row in ipairs(rows) do
+                            again[#again + 1] = row[1]
+                        end
+                    end
+                end)
             end
         end
-    end
-
-    for i = 1, #drops, BATCH do
-        local last = math.min(i + BATCH - 1, #drops)
-        local ok, err = pcall(db.delete, self.tbl, self.key, { table.unpack(drops, i, last) })
-        if not ok then
-            failed("%d empty ones could not be removed, they are tried again: %s", last - i + 1, tostring(err))
-            for j = i, last do
-                self.dirty[drops[j]] = true
-            end
-        else
-            for j = i, last do
-                self.dropping[drops[j]] = nil
+        first = 1
+        while ids[first] do
+            local drops
+            drops, first = takeBatch(self, ids, first, true)
+            count = count + #drops
+            if #drops > 0 then
+                run(function()
+                    local ok, err = pcall(db.delete, self.tbl, self.key, drops)
+                    if not ok then
+                        failed("%d empty ones could not be removed, they are tried again: %s", #drops, tostring(err))
+                    end
+                    for _, id in ipairs(drops) do
+                        if ok then
+                            self.dropping[id] = nil
+                        else
+                            again[#again + 1] = id
+                        end
+                    end
+                end)
             end
         end
+    end)
+
+    for _, id in ipairs(again) do
+        self.dirty[id] = true
+    end
+    self.flushing = false
+    if not fine then
+        error(problem, 0)
     end
 
-    if Console and #rows + #drops > 0 then
-        Console.info("storage", "%d saved in %s", #rows + #drops, Console.time(GetGameTimer() - startTime, "saveall"))
+    if Console and count > 0 then
+        Console.info("storage", "%d saved in %s", count, Console.time(GetGameTimer() - startTime, "saveall"))
     end
 
-    return #rows + #drops
+    return count
 end
 
 function Store:evict()
@@ -490,6 +540,11 @@ end
 function Store:fits(id, name, amount, rules)
     local data = self:load(id)
     return data ~= nil and Rules.fits(data, rules, name, amount, weightOf)
+end
+
+function Store:fitsWeapon(id, name, rules)
+    local data = self:load(id)
+    return data ~= nil and Rules.weaponRefusal(data, rules, string.upper(name), weightOf) == nil
 end
 
 --@ Resources that have a text for every reason set rules.exact, the others get the two they know
@@ -924,14 +979,36 @@ end
 
 function Store:rename(oldId, newId)
     self:flush()
+    if self.pending[newId] then
+        self:load(newId)
+    end
     local data = self:load(oldId)
+    --@ Changed again while the lines above waited
+    for _ = 1, 5 do
+        if not self.dirty[oldId] then
+            break
+        end
+        self:flush()
+    end
+    if self.dirty[oldId] then
+        error(("%s could not be saved, it keeps its name"):format(oldId), 0)
+    end
+    --@ Whoever asks for one of the two meanwhile gets nothing, a copy read now would be saved under the old name later
+    local moving = promise.new()
+    self.pending[oldId], self.pending[newId] = moving, moving
+    self.dirty[newId] = nil
     self.cache[oldId] = nil
     self.cache[newId] = nil
     self.changes[oldId] = nil
     self.changes[newId] = nil
     self:changed(oldId)
     self:changed(newId)
-    local changed = self.adapter.db.rename(self.tbl, self.key, oldId, newId)
+    local ok, changed = pcall(self.adapter.db.rename, self.tbl, self.key, oldId, newId)
+    self.pending[oldId], self.pending[newId] = nil, nil
+    moving:resolve(nil)
+    if not ok then
+        error(changed, 0)
+    end
     if data and changed and changed > 0 then
         for kind, list in pairs({ items = data.items, accounts = data.accounts, weapon = data.weapons }) do
             for name, value in pairs(list) do

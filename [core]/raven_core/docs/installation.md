@@ -77,8 +77,9 @@ Files live in `migrations/` and are named `NNN_name.sql`. On every start, `Core.
 | `003_user_lookups.sql` | `users(job, job_grade)` index, `created_at`, `last_seen` |
 | `004_owned_vehicles.sql` | `owned_vehicles` with an `owner` index |
 | `005_job_grade_unique.sql` | unique `(job_name, grade)` on `job_grades` |
+| `006_name_length.sql` | `users.firstname` and `users.lastname` hold long names on older databases |
 
-To add your own change, create the next number, for example `006_my_table.sql`. Write each statement on its own lines ending with `;`. Lines starting with `--` are ignored.
+To add your own change, create the next number, for example `007_my_table.sql`. Write each statement on its own lines ending with `;`. Lines starting with `--` are ignored.
 
 To run migrations by hand instead, set `Config.Database.AutoMigrate = false` in `config/server/database.lua` and run the files in order with any MariaDB client.
 

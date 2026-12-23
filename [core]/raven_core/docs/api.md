@@ -79,8 +79,8 @@ Client side: `getDimension`, `getStatus`, `getStatuses`, `getSkin`, `getSavedSki
 | --- | --- |
 | `ESX.GetItemLimit(name)` | Same as the `getItemLimit` export |
 | `ESX.Transaction(queries)` | Runs `{ { query = ..., values = {...} }, ... }` in one database transaction. Returns `true` only if every query succeeded |
-| `ESX.DiscordLog(name, title, color, message)` | Queued and batched per webhook, see `config/server/logs.lua` |
-| `ESX.DiscordLogFields(name, title, color, fields)` | Same, with embed fields |
+| `ESX.DiscordLog(name, title, color, message, actor?, extra?)` | Queued and batched per webhook, see `config/server/logs.lua`. `actor` is the server id or identifier of who did it. `extra` is for raven_logs: `target` (who it was done to), `refs` (what it is about, `{ "plate:ABC 123" }`), `event`, `data`, and `discord = false` to keep it out of Discord |
+| `ESX.DiscordLogFields(name, title, color, fields, actor?, extra?)` | Same, with embed fields |
 | `ESX.SetAntiCheatExempt`, `ESX.AuthorizeEntity` | Same as the exports |
 | `ESX.SecureEvent(name, options?, handler?)` | Same as the `secureEvent` export. `Config.Functions.Server.SecureEvent = false` leaves it out |
 | `ESX.SetItemRules`, `ESX.GetItemRules`, `ESX.ItemAllowed` | Same as the exports |
@@ -145,6 +145,7 @@ Server events the core fires (listen with `AddEventHandler`):
 | `esx:playerInventoryCleared` / `esx:playerLoadoutCleared` | `playerId` |
 | `esx:statusChanged` | `playerId, name, value` |
 | `esx:rankChanged` | `playerId, name, level` |
+| `esx:commandUsed` | `playerId, command, typed, targetId`. A command that is not open to players was used by staff in the game. `typed` is only the name for commands in `Secret` of `config/console.lua`, `targetId` the first player among its arguments or `nil` |
 | `esx:dimensionChanged` | `playerId, bucket, previousBucket, name` |
 | `esx:skin:changed` | `playerId, kind, outfitName?` (`kind` is `skin`, `outfit` or `clientOutfit`) |
 | `esx:onPaycheck` | `playerId, money, jobName, items` |

@@ -2,6 +2,18 @@
 
 All notable changes to this core. Versions follow [semantic versioning](https://semver.org).
 
+## [3.8.0] - 2026-12-23
+
+### Added
+- `ESX.DiscordLog` and `ESX.DiscordLogFields` take who did it, who it was done to and what it is about, for the player history of raven_logs 1.9.0. See [the API](docs/api.md#new-esx-functions-server)
+- Event `esx:commandUsed` when staff used a command
+- `Config.NewCharacter`: the longest name and the height of a new character
+
+### Fixed
+- Stopping raven_core saves every player, however many there are
+- The length of a new character's name is counted in letters, so names in Thai and other scripts can be as long as English ones
+- Databases that were made with room for 16 letters in `users.firstname` and `users.lastname` get more, a longer name could not be saved there (`006_name_length.sql`)
+
 ## [3.7.0] - 2026-12-23
 
 ### Added

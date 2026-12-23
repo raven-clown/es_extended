@@ -227,10 +227,10 @@ function Core.SavePlayers(cb, force)
 
     local function onSaved(success)
         if not success then
-            failed += 1
+            failed = failed + 1
         end
 
-        pending -= 1
+        pending = pending - 1
         if pending > 0 then
             return
         end
@@ -365,8 +365,30 @@ end)
 
 AddEventHandler("txAdmin:events:serverShuttingDown", saveBeforeShutdown)
 
+--@ Everyone is sent at once: after the first answer nothing of a stopped resource runs anymore, no later batch would go out
 AddEventHandler("onResourceStop", function(resourceName)
-    if resourceName == GetCurrentResourceName() then
-        Core.SavePlayers(nil, true)
+    if resourceName ~= GetCurrentResourceName() then
+        return
+    end
+
+    local sent = 0
+
+    for _, xPlayer in pairs(ESX.Players) do
+        local ok, parameters = pcall(buildParameters, xPlayer)
+
+        if not ok then
+            Console.each("error", "character", "could not save %s: %s", xPlayer.identifier, tostring(parameters))
+        elseif parameters then
+            parameters[8] = json.encode(xPlayer.metadata)
+            sent = sent + 1
+
+            Citizen.CreateThreadNow(function()
+                pcall(MySQL.prepare.await, SAVE_QUERY, parameters)
+            end)
+        end
+    end
+
+    if sent > 0 then
+        Console.save("saveall", "%d %s sent to the database before the stop", sent, sent > 1 and "players" or "player")
     end
 end)

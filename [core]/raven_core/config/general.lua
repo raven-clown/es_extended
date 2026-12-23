@@ -19,6 +19,8 @@ Config.SaveInterval = 10
 Config.Multicharacter = false
 --@ Most characters per player. Default | 1 @number
 Config.DefaultCharLimit = 1
+--@ What a new character may be. NameLength is for the first and the last name each, in letters of any language, 32 at most
+Config.NewCharacter = { NameLength = 32, MinHeight = 120, MaxHeight = 220 }
 
 Config.DiscordActivity = {
     appId = 0, --@ Discord Application ID

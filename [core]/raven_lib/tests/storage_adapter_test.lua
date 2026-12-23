@@ -188,6 +188,54 @@ test("an_injected_db_replaces_every_query_and_mysql_is_never_called", function()
     eq(#sql, 0)
 end)
 
+local function slowStore(calls)
+    local db = fakeDb({})
+    db.save = function(_, _, rows) calls[#calls + 1] = "save " .. #rows coroutine.yield() return #rows end
+    db.delete = function(_, _, ids) calls[#calls + 1] = "delete " .. #ids coroutine.yield() return #ids end
+    db.rename = function(_, _, old, new) calls[#calls + 1] = "rename " .. old .. " " .. new coroutine.yield() return 1 end
+    local store = RavenStorage.new({ table = "my_stash", key = "id", dropEmpty = true, adapter = { db = db } })
+    for i = 1, 250 do
+        store.cache["F" .. i] = { items = { bread = 1 }, accounts = {}, weapons = {}, touched = 1 }
+        store.dirty["F" .. i] = true
+    end
+    store.cache.EMPTY = { items = {}, accounts = {}, weapons = {}, touched = 1 }
+    store.dirty.EMPTY = true
+    return store
+end
+
+local function sentIn(calls)
+    local rows, drops = 0, 0
+    for _, line in ipairs(calls) do
+        rows = rows + (tonumber(line:match("^save (%d+)")) or 0)
+        drops = drops + (tonumber(line:match("^delete (%d+)")) or 0)
+    end
+    return { rows, drops }
+end
+
+test("a_resource_that_stops_sends_everything_before_the_first_answer", function()
+    local calls, before = {}, Citizen
+    Citizen = { Await = before.Await, CreateThreadNow = function(fn) coroutine.wrap(fn)() end }
+    local store = slowStore(calls)
+    coroutine.wrap(function() store:flush() end)()
+    local early = sentIn(calls)
+    coroutine.wrap(function() store:flush(true) end)()
+    Citizen = before
+    eq(early[1] + early[2] < 251, true)
+    eq(sentIn(calls), { 250, 1 })
+end)
+
+test("nobody_reads_the_old_name_while_a_storage_is_renamed", function()
+    local calls = {}
+    local store = slowStore(calls)
+    store.dirty = {}
+    local renaming = coroutine.create(function() store:rename("F1", "N1") end)
+    assert(coroutine.resume(renaming))
+    eq(calls[#calls], "rename F1 N1")
+    eq({ store.pending.F1 ~= nil, store.pending.N1 ~= nil, store.cache.F1 }, { true, true, nil })
+    assert(coroutine.resume(renaming))
+    eq({ store.pending.F1, store.pending.N1, store.cache.F1 }, {})
+end)
+
 test("an_injected_db_gets_rows_in_batches_of_100", function()
     local calls = {}
     local store = RavenStorage.new({ table = "my_stash", key = "id", adapter = { db = fakeDb(calls) } })

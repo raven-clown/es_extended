@@ -42,8 +42,8 @@ RavenStorageAdapter.core = {
     locked = function(playerId)
         return exports.raven_inventory:isLocked(playerId)
     end,
-    log = function(name, title, message)
-        return ESX.DiscordLog(name, title, "default", message)
+    log = function(name, title, message, actor, extra)
+        return ESX.DiscordLog(name, title, "default", message, actor, extra)
     end,
 }
 
