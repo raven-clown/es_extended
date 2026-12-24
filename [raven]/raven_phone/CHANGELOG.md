@@ -2,6 +2,54 @@
 
 All notable changes to raven_phone. Versions follow [semantic versioning](https://semver.org).
 
+## [1.3.0] - 2026-12-24
+
+### Added
+- World chat: posts everybody in the city reads, under the name and picture of the profile and without an account. Up to four pictures, answers, likes and reposts
+- New posts are counted at the top and load when the player wants them. Answers, likes and reposts of the own posts are notifications
+- Following people: a list with only their posts, a notification for the one who is followed, and follow back
+- A page for each person with their posts, how many followers and likes they have, and who follows whom, and hiding somebody without them knowing
+- The size that fits, width and height, is told where a picture is chosen: stories, posts, profiles and wallpapers. Pictures show their own size
+- Private accounts: who wants to follow asks first, and nobody else sees the posts and stories
+- A post or a story is for everybody, for followers or for close friends
+- Stories with a picture or a colour, words and a song. They are gone after 24 hours, the writer sees who looked and who liked them
+- Music app: songs by name or by a link of YouTube, playlists, shuffle, repeat and what plays next. It goes on while the phone is put away and is on the lock screen, in the control centre and at the top of the phone
+- A loudspeaker for music, people nearby hear it quieter with the distance
+- Limits for posts, answers, likes and reports, in `config.feed.lua`, for stories in `config.stories.lua` and for music in `config.music.lua`
+- Reports go to the hook `PostReported` and to the log. Groups in `Config.Feed.staff` delete posts on their phone, `phonepost remove` and the export `removePost` do it from outside
+- Hooks `WillPost`, `Posted`, `WillStory` and `StoryPosted`
+- Switches `feedPictures`, `feedReplies`, `feedLikes`, `feedReposts`, `feedFollow`, `feedReport`, `feedPrivate`, `feedAudience`, `feedClose`, `stories`, `storyHearts`, `storySeen`, `storySongs`, `playlists`, `musicSpeaker`, `musicAway` and `musicSearch`
+- Tables for all of it, they are made when the resource starts
+
+### Changed
+- The bank app is for raven_banking 1.2.0. The bank decides who reads a history, the number on a slip is the one in the history, and money that came in is told once, by the phone or by the bank
+- A payment that needs a second person, which raven_banking 1.3.0 can ask for, says that it waits and is not sent twice
+- A bank that takes no orders from a phone shows accounts and their history only
+
+### Fixed
+- Money between two own accounts is no notification any more
+- When the bank does not answer in time it is asked once more for the same payment, and a request that was paid from another account shows as paid
+- Who joins a group or empties a chat no longer gets the requests for money of before
+- What a player wrote can not look like a line of its own in the logs
+
+## [1.2.0] - 2026-12-24
+
+### Added
+- Bank app: every account the bank lets the player use by phone, with its balance and history, money for a phone number, a contact or the number of an account, what it costs before it is sent, and a slip for everything that came or went
+- Money leaves with a slide to the end. A payment that is sent twice counts once
+- A notification when somebody sends money, `Config.Bank.notify`
+- Balances can be hidden, and stay hidden until the player shows them again
+- Send money from a contact
+- Share a contact or the number of an account with people nearby. They are asked first, and a setting turns it off
+- A code on the screen others nearby scan, for a contact or an account, with an amount if there is one
+- Money in chats: send it to somebody in the chat, ask one person or a group for it, split a sum, and share the number of an account. A request shows who paid, and can be refused or taken back
+- Switches `near`, `codes`, `shareAccount`, `chatMoney`, `bills` and `split` in `config.features.lua`, and distances and limits in `config.share.lua`
+- Tables `raven_phone_bills` and `raven_phone_bill_people`
+- The bank app comes and goes with the bank resource. `config/functions/config.bank.server.lua` is the place for another bank
+
+### Fixed
+- The letter on a profile without a picture is the first consonant in Thai, not the vowel in front of it
+
 ## [1.1.0] - 2026-12-24
 
 ### Added

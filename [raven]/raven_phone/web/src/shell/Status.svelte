@@ -2,8 +2,10 @@
   import Avatar from "../components/Avatar.svelte";
   import Icon from "../components/Icon.svelte";
   import { clock } from "../lib/clock.svelte.js";
-  import { can, phone, quiet, realMinute, t, vibrates } from "../lib/phone.svelte.js";
+  import { can, phone, quiet, realMinute, t, vibrates, visit } from "../lib/phone.svelte.js";
   import { act, callFace, callLetters, callName, calls, DIALING, front, hang, HELD, onScreen, onTop, RINGING, TALKING } from "../lib/calls.svelte.js";
+  import Cover from "../components/music/Cover.svelte";
+  import { music } from "../lib/music.svelte.js";
   import { fade } from "../lib/motion.js";
   import { clockText, spanText } from "../lib/rules.js";
 
@@ -17,6 +19,8 @@
     if (c.state === RINGING) return c.service ? t("call_service_in", t(`service_${c.service}`)) : t("call_in");
     return c.state === TALKING ? spanText(phone.now - c.since + 999) : t(c.state === DIALING ? "call_out" : "call_held");
   };
+  // Music is on the lock screen and in its own app anyway
+  const tune = $derived(music.song && music.on && phone.app !== "music" && phone.panel !== "control" ? music.song : null);
   let island;
   const press = () => {
     if (onTop()) [calls.big, calls.open] = [true, false];
@@ -25,7 +29,7 @@
   const outside = (e) => {
     if (calls.open && !island.contains(e.target)) calls.open = false;
   };
-  const wide = $derived(!phone.ring && !onTop() && !onScreen() && (call || (!phone.locked && (timer || phone.light))));
+  const wide = $derived(!phone.ring && !onTop() && !onScreen() && (call || (!phone.locked && (timer || phone.light || tune))));
 
   const pull = (what) => {
     if ((what === "control" && !can("control")) || phone.ring || phone.code || !phone.booted || onScreen()) return;
@@ -47,15 +51,19 @@
   </button>
 </div>
 
-<div class="isl" bind:this={island} class:wide class:open={onTop()} class:call={!!call}>
+<div class="isl" bind:this={island} class:wide class:open={onTop()} class:call={!!call} class:tune={wide && !call && !timer && tune}>
   {#if wide && call}
     <span class="l"><Icon name="phone" size={18} width={2.1} solid /></span>
     <span class="r">{how(call)}</span>
+  {:else if wide && !timer && tune}
+    <span class="l"><Cover id={tune.id} size={23} round={7} /></span>
+    <span class="r waves"><b></b><b></b><b></b><b></b></span>
   {:else if wide}
     <span class="l"><Icon name={timer ? "timer" : "torch"} size={18} width={2.1} /></span>
     {#if timer}<span class="r">{spanText(timer.ends - phone.now + 999)}</span>{/if}
   {/if}
   {#if call}<button class="all" onclick={press} aria-label={callName(call)}></button>{/if}
+  {#if wide && !call && !timer && tune}<button class="all" onclick={() => visit("music", { page: "now" })} aria-label={t("music_now")}></button>{/if}
   {#each comes as c (c.id)}
     <div class="comes" transition:fade={{}}>
       <Avatar name={callLetters(c)} picture={callFace(c)} size={56} />
@@ -184,6 +192,40 @@
   .isl > span {
     display: grid;
     line-height: 1;
+  }
+  .isl.tune {
+    padding: 0 13px 0 8px;
+    color: #54c8ff;
+    pointer-events: auto;
+    cursor: pointer;
+  }
+  .isl > .waves {
+    display: flex;
+    align-items: center;
+    gap: 2.5px;
+  }
+  .waves b {
+    width: 3px;
+    height: 15px;
+    border-radius: 2px;
+    background: currentColor;
+    animation: wave 800ms ease-in-out infinite alternate;
+  }
+  .waves b:nth-child(2) {
+    animation-delay: -300ms;
+  }
+  .waves b:nth-child(3) {
+    animation-delay: -620ms;
+    animation-duration: 650ms;
+  }
+  .waves b:nth-child(4) {
+    animation-delay: -150ms;
+    animation-duration: 950ms;
+  }
+  @keyframes wave {
+    from {
+      transform: scaleY(0.3);
+    }
   }
   .isl.call {
     color: var(--call-yes);

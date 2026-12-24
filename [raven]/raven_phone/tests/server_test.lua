@@ -131,6 +131,7 @@ exports = setmetatable({
         getName = function(_, id) return "Player " .. id end,
         getItemCounts = function(_, id) return world.players[id] and world.players[id].items end,
         getJob = function(_, id) return world.players[id].job end,
+        getGroup = function(_, id) return world.players[id] and world.players[id].group or "user" end,
         isItemGuarded = function(_, id) return world.guarded[id] == true end,
     },
 }, { __call = function(_, name, fn) world.api[name] = fn end })
@@ -330,6 +331,462 @@ local function talk(D, by)
     end
     function D.CleanPlans()
         world.cleaned = (world.cleaned or "") .. "plans "
+        return 0
+    end
+    local posts, marked, away = {}, {}, {}
+    db.posts, db.marked, db.away = posts, marked, away
+    function D.CreateFeed() end
+    local function rows(run, key, up, most)
+        Wait(3)
+        world.reads = world.reads + 1
+        local out = {}
+        for _, p in pairs(posts) do
+            if run(p) then
+                local parent = p.parent ~= p.root and posts[p.parent] or nil
+                local row = { name = db.users[p.author].name, picture = db.users[p.author].picture, shower_name = (db.users[p.shower] or {}).name, parent_name = parent and db.users[parent.author].name }
+                for k, v in pairs(p) do
+                    row[k] = v
+                end
+                --@ The way the driver gives numbers back
+                row.id = p.id + 0.0
+                out[#out + 1] = row
+            end
+        end
+        table.sort(out, function(a, b) return (a[key] < b[key]) == up and a[key] ~= b[key] end)
+        return cut(out, most)
+    end
+    local function has(list, uid)
+        for _, one in ipairs(list) do
+            if one == uid then
+                return true
+            end
+        end
+        return false
+    end
+    function D.Feed(before, most) return rows(function(p) return p.open == 1 and p.shown > 0 and p.shown < before end, "shown", false, most) end
+    function D.FeedOf(uids, inner, before, most)
+        return rows(function(p) return has(uids, p.author) and (p.audience < 2 or has(inner, p.author)) and p.shown > 0 and p.shown < before end, "shown", false, most)
+    end
+    local following = {}
+    local private, requests, close = {}, {}, {}
+    db.following, db.requests, db.close = following, requests, close
+    function D.IsPrivate(uid) return private[uid] == true end
+    function D.SetPrivate(uid, on, more)
+        if world.noPrivate then
+            return false
+        end
+        private[uid] = on or nil
+        if more then
+            more()
+        end
+        for _, p in pairs(posts) do
+            if p.author == uid and p.root == 0 and p.audience == 0 then
+                p.open = on and 0 or 1
+            end
+        end
+        return true
+    end
+    function D.AskFollow(owner, uid, on)
+        local id = owner .. ":" .. uid
+        if (requests[id] or false) == on then
+            return false
+        end
+        requests[id] = on or nil
+        return true
+    end
+    function D.IsAsked(owner, uid) return requests[owner .. ":" .. uid] == true end
+    function D.Asks(uid, after, most)
+        local out = {}
+        for owner = after + 1, 9 do
+            if D.IsAsked(owner, uid) then
+                out[#out + 1] = { uid = owner, name = db.users[owner].name, picture = db.users[owner].picture }
+            end
+        end
+        return cut(out, most)
+    end
+    function D.CountAsks(uid)
+        local came, sent = #D.Asks(uid, 0, 99), 0
+        for other = 1, 9 do
+            sent = sent + (D.IsAsked(uid, other) and 1 or 0)
+        end
+        return { came = came, sent = sent }
+    end
+    function D.TakeAsks(uid)
+        local out = {}
+        for i, one in ipairs(D.Asks(uid, 0, 99)) do
+            out[i] = one.uid
+            D.AskFollow(one.uid, uid, false)
+            D.Follow(one.uid, uid, true)
+        end
+        return out
+    end
+    function D.SetClose(owner, uid, on) close[owner .. ":" .. uid] = on or nil end
+    function D.Close(owner)
+        local out = {}
+        for uid = 1, 9 do
+            if close[owner .. ":" .. uid] then
+                out[#out + 1] = { uid = uid, name = db.users[uid].name, picture = db.users[uid].picture }
+            end
+        end
+        return out
+    end
+    function D.CloseTo(uid)
+        local out = {}
+        for owner = 1, 9 do
+            out[#out + 1] = close[owner .. ":" .. uid] and { owner = owner } or nil
+        end
+        return out
+    end
+    function D.Follow(owner, uid, on)
+        if not on then
+            close[uid .. ":" .. owner] = nil
+        end
+        following[owner] = following[owner] or {}
+        if (following[owner][uid] or false) == on then
+            return false
+        end
+        following[owner][uid] = on or nil
+        return true
+    end
+    function D.Unfollow(a, b)
+        D.Follow(a, b, false)
+        D.Follow(b, a, false)
+        D.AskFollow(a, b, false)
+        D.AskFollow(b, a, false)
+    end
+    function D.IsFollowed(owner, uid) return (following[owner] or {})[uid] == true end
+    function D.FollowCards(uid, followers, after, most)
+        local out = {}
+        for other = after + 1, 9 do
+            if D.IsFollowed(followers and other or uid, followers and uid or other) then
+                out[#out + 1] = { uid = other, name = db.users[other].name, picture = db.users[other].picture }
+            end
+        end
+        return cut(out, most)
+    end
+    function D.Follows(owner) return D.FollowCards(owner, false, 0, 99) end
+    function D.PostsOf(uid, level, before, most) return rows(function(p) return p.author == uid and p.root == 0 and p.id < before and (level == 0 and p.open == 1 or level == 1 and p.audience < 2 or level > 1) end, "id", false, most) end
+    function D.Answers(root, after, most) return rows(function(p) return p.root == root and p.id > after end, "id", true, most) end
+    function D.Post(id) return rows(function(p) return p.id == id end, "id", true, 1)[1] end
+    function D.SavePost(p)
+        Wait(3)
+        posts[p.id] = { id = p.id, author = p.author, root = p.root, parent = p.parent, shown = p.root == 0 and p.id or 0, shower = 0, audience = p.audience, open = p.open and 1 or 0, body = p.body, pictures = p.pictures, likes = 0, reposts = 0, replies = 0 }
+        if p.root ~= 0 then
+            posts[p.root].replies = posts[p.root].replies + 1
+        end
+        return true
+    end
+    function D.DropPost(id, root)
+        if not posts[id] then
+            return false
+        end
+        posts[id] = nil
+        if root ~= 0 then
+            posts[root].replies = posts[root].replies - 1
+        end
+        for key, p in pairs(posts) do
+            if p.root == id then
+                posts[key] = nil
+            end
+        end
+        return true
+    end
+    function D.PostMarks(uid, ids)
+        local out = {}
+        for _, id in ipairs(ids) do
+            for kind = 1, 2 do
+                if marked[id .. ":" .. kind .. ":" .. uid] then
+                    out[#out + 1] = { post = id, kind = kind }
+                end
+            end
+        end
+        return out
+    end
+    function D.MarkPost(uid, id, kind, on)
+        local key = id .. ":" .. kind .. ":" .. uid
+        if (marked[key] or false) == on then
+            return false
+        end
+        marked[key] = on or nil
+        local count = kind == 1 and "likes" or "reposts"
+        posts[id][count] = posts[id][count] + (on and 1 or -1)
+        return true
+    end
+    function D.ShowPost(id, shown, uid, before)
+        local p = posts[id]
+        if p.shown == 0 or p.shown >= before then
+            return false
+        end
+        p.shown, p.shower = shown, uid
+        return true
+    end
+    function D.Author(uid, audience)
+        local u = db.users[uid]
+        return u and { name = u.name, about = u.about, picture = u.picture, posts = #rows(function(p) return p.author == uid and p.root == 0 and p.audience <= audience end, "id", false, 999), likes = 0, followers = #D.FollowCards(uid, true, 0, 99), following = #D.Follows(uid) }
+    end
+    function D.Hide(owner, uid, on) away[owner .. ":" .. uid] = on or nil end
+    function D.Hidden(owner)
+        local out = {}
+        for uid = 1, 9 do
+            if away[owner .. ":" .. uid] then
+                out[#out + 1] = { uid = uid, blocked = 0 }
+            end
+            if D.Blocks(owner, uid) then
+                out[#out + 1] = { uid = uid, blocked = 1 }
+            end
+        end
+        return out
+    end
+    function D.HiddenCards(owner)
+        local out = {}
+        for uid = 1, 9 do
+            if away[owner .. ":" .. uid] then
+                out[#out + 1] = { uid = uid, name = db.users[uid].name, picture = db.users[uid].picture }
+            end
+        end
+        return out
+    end
+    function D.WipePosts(uid)
+        for id, p in pairs(posts) do
+            if p.author == uid then
+                posts[id] = nil
+            end
+        end
+    end
+    local stories, seen, songs = {}, {}, {}
+    db.stories, db.seen, db.songs = stories, seen, songs
+    function D.CreateStories() end
+    local function tale(run, up)
+        Wait(3)
+        local out = {}
+        for _, one in pairs(stories) do
+            if run(one) then
+                local row = { name = db.users[one.author].name, picture_of = db.users[one.author].picture }
+                for k, v in pairs(one) do
+                    row[k] = v
+                end
+                row.id = one.id + 0.0
+                out[#out + 1] = row
+            end
+        end
+        table.sort(out, function(a, b) return (a.id < b.id) == up and a.id ~= b.id end)
+        return out
+    end
+    function D.StoryCity(after, most)
+        world.reads = world.reads + 1
+        local out, had = {}, {}
+        for _, one in ipairs(tale(function(t) return t.open == 1 and t.id > after end, false)) do
+            if not had[one.author] then
+                had[one.author] = true
+                out[#out + 1] = { author = one.author, newest = one.id }
+            end
+        end
+        return cut(out, most)
+    end
+    function D.StoryBar(uid, after, from, near, inner)
+        local out, had = {}, {}
+        for _, one in ipairs(tale(function(t)
+            return has(from, t.author) and t.id > after and (t.open == 1 or t.audience < 2 and has(near, t.author) or has(inner, t.author))
+        end, false)) do
+            local row = had[one.author]
+            if not row then
+                row = { author = one.author, name = one.name, picture = one.picture_of, newest = one.id, fresh = 0, close = 0 }
+                had[one.author], out[#out + 1] = row, row
+            end
+            row.fresh = row.fresh + (seen[math.tointeger(one.id) .. ":" .. uid] and 0 or 1)
+            row.close = math.max(row.close, one.audience == 2 and 1 or 0)
+        end
+        return out
+    end
+    function D.Stories(author, after, uid)
+        local out = tale(function(t) return t.author == author and t.id > after end, true)
+        for _, one in ipairs(out) do
+            local mark, song = seen[math.tointeger(one.id) .. ":" .. uid], songs[one.song]
+            one.seen, one.heart, one.title, one.artist = mark and 1 or 0, mark and mark.heart or 0, song and song.title, song and song.artist
+        end
+        return out
+    end
+    function D.Story(id) return tale(function(t) return t.id == id end, true)[1] end
+    function D.CountStories(author, after) return #tale(function(t) return t.author == author and t.id > after end, true) end
+    function D.SaveStory(t)
+        Wait(3)
+        stories[t.id] = { id = t.id, author = t.author, audience = t.audience, open = t.open and 1 or 0, picture = t.picture, body = t.body, paper = t.paper, place = t.place, song = t.song and t.song.id or "", start = t.start, clip = t.clip }
+        return true
+    end
+    function D.DropStory(id)
+        local there = stories[id] ~= nil
+        stories[id] = nil
+        return there
+    end
+    function D.SeeStory(id, uid) seen[id .. ":" .. uid] = seen[id .. ":" .. uid] or { story = id, uid = uid, heart = 0 } end
+    function D.HeartStory(id, uid, on)
+        D.SeeStory(id, uid)
+        local one = seen[id .. ":" .. uid]
+        local before = one.heart
+        one.heart = on and 1 or 0
+        return before ~= one.heart
+    end
+    function D.CountSeen(ids)
+        local out = {}
+        for i, id in ipairs(ids) do
+            out[i] = { story = id, seen = 0, hearts = 0 }
+            for _, one in pairs(seen) do
+                if one.story == id then
+                    out[i].seen, out[i].hearts = out[i].seen + 1, out[i].hearts + one.heart
+                end
+            end
+        end
+        return out
+    end
+    function D.SeenBy(id, after, most)
+        local out = {}
+        for uid = after + 1, 9 do
+            local one = seen[id .. ":" .. uid]
+            out[#out + 1] = one and { uid = uid, name = db.users[uid].name, picture = db.users[uid].picture, heart = one.heart } or nil
+        end
+        return cut(out, most)
+    end
+    function D.OpenStories(uid, open)
+        return function()
+            for _, one in pairs(stories) do
+                if one.author == uid and one.audience == 0 then
+                    one.open = open and 1 or 0
+                end
+            end
+        end
+    end
+    function D.Songs(text, most)
+        local out = {}
+        for _, one in pairs(songs) do
+            if not text or (one.title .. one.artist):lower():find(text:lower(), 1, true) then
+                out[#out + 1] = one
+            end
+        end
+        table.sort(out, function(a, b) return a.id < b.id end)
+        return cut(out, most)
+    end
+    function D.KeepSongs(list)
+        for _, one in ipairs(list) do
+            songs[one.id] = { id = one.id, title = one.title, artist = one.artist, seconds = one.seconds, found = os.time() }
+        end
+    end
+    function D.Song(id) return songs[id] end
+    function D.WipeStories(uid)
+        for id, one in pairs(stories) do
+            if one.author == uid then
+                stories[id] = nil
+            end
+        end
+    end
+    function D.CleanStories()
+        world.cleaned = (world.cleaned or "") .. "stories "
+        return 0
+    end
+    function D.OldSongs() return {} end
+    local lists = {}
+    db.lists = lists
+    function D.CreateMusic() end
+    function D.Playlists(uid)
+        local out = {}
+        for id, one in ipairs(lists) do
+            if one.owner == uid then
+                out[#out + 1] = { id = id + 0.0, name = one.name, songs = #one.songs, cover = one.songs[1] }
+            end
+        end
+        return out
+    end
+    function D.PlaylistOwner(id) return lists[id] and lists[id].owner end
+    function D.PlaylistSongs(id)
+        local out = {}
+        for i, song in ipairs(lists[id].songs) do
+            local one = songs[song]
+            out[i] = { id = one.id, title = one.title, artist = one.artist, seconds = one.seconds }
+        end
+        return out
+    end
+    function D.CountSongs(id) return #lists[id].songs end
+    function D.MakePlaylist(uid, name)
+        Wait(3)
+        lists[#lists + 1] = { owner = uid, name = name, songs = {} }
+        return #lists
+    end
+    function D.NamePlaylist(id, name) lists[id].name = name end
+    function D.DropPlaylist(id) lists[id].owner = 0 end
+    function D.TakeSong(id, song)
+        for i, one in ipairs(lists[id].songs) do
+            if one == song then
+                table.remove(lists[id].songs, i)
+                return
+            end
+        end
+    end
+    function D.AddSong(id, song)
+        if has(lists[id].songs, song) then
+            return false
+        end
+        table.insert(lists[id].songs, song)
+        return true
+    end
+    function D.WipeMusic(uid)
+        for _, one in ipairs(lists) do
+            if one.owner == uid then
+                one.owner = 0
+            end
+        end
+    end
+    function D.CleanSongs()
+        world.cleaned = (world.cleaned or "") .. "songs "
+        return 0
+    end
+    function D.CleanPosts()
+        world.cleaned = (world.cleaned or "") .. "posts "
+        return 0
+    end
+    function D.CleanMarks()
+        world.cleaned = (world.cleaned or "") .. "marks "
+        return 0
+    end
+    world.db.bills = {}
+    function D.CreateBills() end
+    function D.SaveBill(b)
+        Wait(5)
+        local people = {}
+        for _, uid in ipairs(b.people) do
+            people[uid] = 0
+        end
+        world.db.bills[b.id] = { id = b.id, chat = b.chat, owner = b.owner, account = b.account, amount = b.amount, note = b.note, closed = 0, people = people, tried = {} }
+        return true
+    end
+    function D.Bills(ids)
+        local bills, rows = {}, {}
+        for _, id in ipairs(ids) do
+            local b = world.db.bills[id]
+            bills[#bills + 1] = b
+            for uid, state in pairs(b and b.people or {}) do
+                --@ The way the driver gives numbers back
+                local tried = b.tried[uid] or {}
+                rows[#rows + 1] = { bill = id + 0.0, uid = uid, state = state, account = tried.account, tries = (tried.tries or 0) + 0.0 }
+            end
+        end
+        return bills, rows
+    end
+    function D.BillState(id, uid, state)
+        local b = world.db.bills[id]
+        if b.people[uid] ~= 1 then
+            b.people[uid] = state
+        end
+    end
+    function D.BillFrom(id, uid, account, tries) world.db.bills[id].tried[uid] = { account = account, tries = tries } end
+    function D.CloseBill(id) world.db.bills[id].closed = 1 end
+    function D.DropBills(chat)
+        for id, b in pairs(world.db.bills) do
+            if b.chat == chat then
+                world.db.bills[id] = nil
+            end
+        end
+    end
+    function D.CleanBills()
+        world.cleaned = (world.cleaned or "") .. "bills "
         return 0
     end
     function D.Messages(chat, uid, from, to, most)
@@ -590,18 +1047,91 @@ local function database()
     end
 end
 
+--@ A bank with an account for each character, all it is asked for is in world.bank.asked
+local function fakeBank()
+    local bank = { on = true, asked = {}, refs = {}, money = { ["char:one"] = 5000, ["char:2"] = 100 } }
+    local numbers = { ["char:one"] = "1000000001", ["char:2"] = "1000000002", ["char:3"] = "1000000003" }
+    world.bank = bank
+    local function find(to)
+        for identifier, number in pairs(numbers) do
+            if type(to) == "table" and to.identifier == identifier or to == number then
+                return identifier, number
+            end
+        end
+    end
+    Config.BankReady = function() return bank.on end
+    Config.BankSign = function() return "$" end
+    Config.BankLook = function(id)
+        local identifier = world.players[id].identifier
+        return { accounts = { { number = numbers[identifier], label = "Main", color = "#0aaffb", balance = bank.money[identifier] } }, recent = {}, sign = "$", format = "###", note = 60 }
+    end
+    Config.BankHistory = function(id, number, before, count)
+        local identifier = world.players[id].identifier
+        bank.asked[#bank.asked + 1] = { "past", number, before or false, count }
+        if numbers[identifier] ~= number then
+            return false, "not_yours"
+        end
+        return { { id = 7, at = 1, kind = "transfer", amount = -5, after = 10, number = 1000000002 } }
+    end
+    Config.BankWho = function(_, _, to, amount)
+        local identifier, number = find(to)
+        if not identifier then
+            return nil, "bad_number"
+        end
+        return { number = number, person = identifier, own = false, fee = amount and 3 or 0 }
+    end
+    Config.BankPay = function(id, from, to, amount, note, ref)
+        Wait(50)
+        bank.asked[#bank.asked + 1] = { "pay", from, amount, note or false, ref }
+        if bank.why then
+            return false, bank.why, bank.extra
+        end
+        if bank.lost then
+            bank.lost = nil
+            return false, "database"
+        end
+        if bank.refs[ref] then
+            return true, bank.refs[ref], false, 3
+        end
+        local payer, target = world.players[id].identifier, find(to)
+        if bank.money[payer] < amount then
+            return false, "no_money"
+        end
+        bank.money[payer] = bank.money[payer] - amount
+        bank.money[target] = bank.money[target] + amount
+        bank.refs[ref] = 100 + #bank.asked
+        return true, bank.refs[ref], false, 3
+    end
+    Config.BankWatch = function(change) bank.change = change end
+end
+
 local function run(manifest, block)
     for path in manifest:match(block .. "%s*(%b{})"):gmatch('"([^"]+)"') do
         if path ~= "@oxmysql/lib/MySQL.lua" and path ~= "@raven_core/console.lua" then
             load_module(path:sub(1, 1) == "@" and path:sub(2) or "raven_phone/" .. path)
         end
-        if path == "config/config.database.plans.lua" then
+        if path == "config/config.database.music.lua" then
             database()
         elseif path == "config/functions/config.voice.server.lua" then
             world.voice = {}
             Config.VoiceReady = function() return true end
             Config.VoiceStart = function(id, channel) world.voice[id] = channel end
             Config.VoiceStop = function(id) world.voice[id] = nil end
+        elseif path == "config/functions/config.bank.server.lua" then
+            fakeBank()
+        elseif path == "config/functions/config.music.server.lua" then
+            world.music = { key = true, searches = 0, abouts = 0, found = {}, about = { title = "Night drive", artist = "The Harbour" } }
+            Config.MusicSearches = function() return world.music.key end
+            Config.MusicSearch = function()
+                Wait(5)
+                world.music.searches = world.music.searches + 1
+                return world.music.found, world.music.why
+            end
+            Config.MusicAbout = function()
+                Wait(5)
+                world.music.abouts = world.music.abouts + 1
+                return world.music.about
+            end
         end
     end
 end
@@ -615,7 +1145,7 @@ local function start(before)
             [2] = { identifier = "char:two", items = {}, job = { name = "none", grade = 0 } },
         },
     }
-    for _, name in ipairs({ "Config", "PhoneText", "PhoneNumber", "PhoneSettings", "PhoneApps", "PhonePicture", "PhoneSecret", "PhonePeople", "PhonePictures", "PhoneServerApps", "PhoneChat", "PhoneCall", "PhoneQuota", "PhoneUse", "PhoneOutbox", "PhoneChats", "PhoneCalls", "PhonePlan", "PhonePlans", "PhoneAround" }) do
+    for _, name in ipairs({ "Config", "PhoneText", "PhoneNumber", "PhoneSettings", "PhoneApps", "PhonePicture", "PhoneSecret", "PhonePeople", "PhonePictures", "PhoneServerApps", "PhoneChat", "PhoneCall", "PhoneQuota", "PhoneUse", "PhoneOutbox", "PhoneChats", "PhoneCalls", "PhonePlan", "PhonePlans", "PhoneAround", "PhoneBank", "PhoneMoney", "PhoneBills", "PhoneShare", "PhonePost", "PhoneFeed", "PhoneSong", "PhoneCircle", "PhoneMusic", "PhonePlaylists", "PhoneStories" }) do
         _G[name] = nil
     end
     local manifest = __read("raven_phone/fxmanifest.lua")
@@ -1878,5 +2408,1171 @@ test("old_messages_and_calls_are_cleaned_once_a_day", function()
     town()
     Config.CleanAt = "00:00"
     pass(200000)
-    eq(world.cleaned, "messages reactions calls plans ")
+    eq(world.cleaned, "messages reactions calls plans bills posts marks stories songs ")
+end)
+
+local function bank(id, what, ...)
+    world.sent = {}
+    fire(id, "bank", 5, what, ...)
+    local answer = last("answer", id)
+    if not answer then
+        return "silent"
+    end
+    return answer[4], key(answer[5]), answer[6]
+end
+
+local REF <const> = "abcdefgh12345678"
+
+test("the_bank_app_shows_accounts_and_their_history", function()
+    town()
+    local look = bank(1, "look")
+    eq(look.accounts, { { "1000000001", false, "Main", "#0aaffb", 5000 } })
+    eq({ look.sign, look.phones, look.page }, { "$", true, 25 })
+    eq(bank(1, "past", "1000000001")[1], { 7, 1, "transfer", -5, 10, false, "1000000002", false, false, false })
+    eq(world.bank.asked[1], { "past", "1000000001", false, 25 })
+    eq(select(2, bank(1, "past", "1000000002")), "bank_not_yours")
+    for _, bad in ipairs({ "", "1 or 1", ("1"):rep(21), {}, 5 }) do
+        eq(select(2, bank(1, "past", bad)), "failed")
+    end
+    eq(select(2, bank(1, "past", "1000000001", "x")), "failed")
+    world.bank.on = false
+    eq(select(2, bank(1, "look")), "bank_not_ready")
+end)
+
+test("money_goes_to_a_phone_number_or_an_account_once", function()
+    local n = town()
+    eq(bank(1, "who", "1000000001", "phone", n[2], 500), { "1000000002", "char:2", false, 3 })
+    eq(bank(1, "who", "1000000001", "account", "1000000002"), { "1000000002", "char:2", false, 0 })
+    local paid = bank(1, "pay", "1000000001", "phone", n[2], 500, " lunch ", REF)
+    eq({ paid[2], paid[3], world.bank.money["char:one"], world.bank.money["char:2"] }, { false, 3, 4500, 600 })
+    eq(world.bank.asked[1][4], "lunch")
+    eq(bank(1, "pay", "1000000001", "phone", n[2], 500, "lunch", REF)[1], paid[1])
+    eq(world.bank.money["char:one"], 4500)
+    eq(bank(2, "pay", "1000000002", "phone", n[1], 1, "", REF)[1] ~= paid[1], true)
+end)
+
+test("amounts_and_refs_that_no_page_sends_never_reach_the_bank", function()
+    local n = town()
+    for _, bad in ipairs({ 0, -5, 1.5, 0 / 0, math.huge, "5", 1e13, {}, true }) do
+        eq(select(2, bank(1, "pay", "1000000001", "phone", n[2], bad, "", REF)), "bank_bad_amount")
+    end
+    for _, bad in ipairs({ "", "short", "has space 123", ("a"):rep(33), 5 }) do
+        eq(select(2, bank(1, "pay", "1000000001", "phone", n[2], 5, "", bad)), "failed")
+    end
+    eq(select(2, bank(1, "pay", "1000000001", "char", "char:2", 5, "", REF)), "bank_refused")
+    eq(select(2, bank(1, "pay", "1000000001", "account", "main:char:2", 5, "", REF)), "bank_bad_number")
+    eq(#world.bank.asked, 0)
+end)
+
+test("the_bank_says_no_with_a_number_or_its_own_words", function()
+    local n = town()
+    world.bank.why, world.bank.extra = "most", 300
+    local _, why, extra = bank(1, "pay", "1000000001", "phone", n[2], 500, "", REF)
+    eq({ why, extra }, { "bank_most", 300 })
+    world.bank.why, world.bank.extra = "something_new", nil
+    eq(select(2, bank(1, "pay", "1000000001", "phone", n[2], 500, "", REF)), "bank_refused")
+    world.bank.why = "The vault is on fire"
+    eq(select(2, bank(1, "pay", "1000000001", "phone", n[2], 500, "", REF)), "The vault is on fire")
+end)
+
+test("guessing_phone_numbers_ends", function()
+    town()
+    for _ = 1, Config.Bank.wrong.most do
+        eq(select(2, bank(1, "who", "1000000001", "phone", "0000000000")), "number_none")
+    end
+    local _, why, extra = bank(1, "who", "1000000001", "phone", "0000000000")
+    eq({ why, extra }, { "bank_wrong_numbers", 5 })
+end)
+
+test("money_that_comes_in_is_told_and_the_rest_only_to_an_open_phone", function()
+    town()
+    local told
+    local function change(identifier, kind, amount, own)
+        world.sent = {}
+        told = world.bank.change({ identifier = identifier, number = 1000000002, kind = kind, amount = amount, after = 9, person = "Player 1", own = own })
+        return last("push", 2)
+    end
+    local push = change("char:2", "transfer", 50)
+    eq({ push[3], push[4], push[5], push[6], push[7], push[8], push[10], push[11] }, { "bank", "1000000002", "transfer", 50, 9, "Player 1", true, "$" })
+    eq(told, true)
+    eq(change("char:2", "script", 50), nil)
+    eq(told, false)
+    eq(change("char:2", "transfer", 50, true), nil)
+    eq(told, false)
+    local carries = Config.FrameworkCounts
+    Config.FrameworkCounts = function() return {} end
+    eq({ change("char:2", "transfer", 50) == nil, told }, { Config.NeedItem == true, Config.NeedItem ~= true })
+    Config.FrameworkCounts = carries
+    eq(change("char:2", "transfer", -50), nil)
+    eq(change("char:nobody", "transfer", 50), nil)
+    fire(2, "open", true, 1, false, true)
+    bank(2, "look")
+    eq(change("char:2", "script", 50)[10], false)
+    eq(told, false)
+    eq(change("char:2", "transfer", 50, true)[10], false)
+    fire(2, "open", false, 1, false)
+    eq(change("char:2", "script", 50), nil)
+end)
+
+test("a_bank_that_takes_no_orders_from_a_phone_shows_accounts_only", function()
+    town()
+    local look = Config.BankLook
+    Config.BankLook = function(id)
+        local out = look(id)
+        out.sends, out.typed, out.recent = false, false, { { number = 1000000002 } }
+        return out
+    end
+    local got = bank(1, "look")
+    eq({ got.sends, got.typed, got.phones, #got.recent, #got.accounts }, { false, false, false, 0, 1 })
+    Config.BankLook = function() return nil, "not_ready" end
+    eq(select(2, bank(1, "look")), "bank_not_ready")
+end)
+
+test("a_phone_can_pay_accounts_only_or_have_no_bank_at_all", function()
+    local n = town(function() Config.Features.phoneNumber = false end)
+    eq(select(2, bank(1, "who", "1000000001", "phone", n[2])), "bank_refused")
+    eq(bank(1, "look").phones, false)
+    town(function()
+        for _, app in ipairs(Config.Apps) do
+            if app.id == "bank" then
+                app.enable = false
+            end
+        end
+    end)
+    eq(world.net.bank, nil)
+    n = town(function() Config.Features.transfer = false end)
+    eq(bank(1, "look").accounts[1][1], "1000000001")
+    eq(bank(1, "who", "1000000001", "phone", n[2]), "silent")
+    eq(bank(1, "pay", "1000000001", "phone", n[2], 5, "", REF), "silent")
+end)
+
+--@ With a room of two, or of everybody given
+local function chatting(n, group)
+    if group then
+        return (ask(1, "chat", "group", "Trip", nil, group))
+    end
+    return ask(1, "chat", "send", n[2], 1, "hello")[1]
+end
+
+local ONE <const>, TWO <const> = "1000000001", "1000000002"
+
+test("asking_for_money_in_a_chat_is_paid_once_and_everybody_sees_it", function()
+    local n = town()
+    local room = chatting(n)
+    local made = ask(1, "bill", "make", room, ONE, 40, " noodles ", false)
+    eq(made[2]:match("^%d+ (.+)$"), "40 1 noodles")
+    local arrived = pushed(2, "message")[1]
+    eq({ arrived[5][3], arrived[5][4] }, { 8, made[2] })
+    local id = math.tointeger(made[2]:match("^%d+"))
+    eq(ask(2, "bill", "look", { id + 0.0 })[1], { id, 1, ONE, 40, "noodles", false, { { 2, 0 } } })
+    eq(select(2, ask(3, "bill", "pay", id, "1000000001")), "bill_gone")
+    eq(ask(3, "bill", "look", { id }), {})
+    eq(select(2, ask(1, "bill", "pay", id, ONE)), "bill_gone")
+    eq(ask(2, "bill", "pay", id, TWO)[2], false)
+    eq({ world.bank.money["char:one"], world.bank.money["char:2"] }, { 5040, 60 })
+    eq({ select(4, table.unpack(pushed(1, "bill")[1])) }, { id, 2, 1 })
+    eq(select(2, ask(2, "bill", "pay", id, TWO)), "bill_paid")
+    eq(select(2, ask(2, "bill", "refuse", id)), "bill_gone")
+    eq(world.bank.money["char:2"], 60)
+end)
+
+test("a_bill_the_bank_paid_but_nobody_wrote_down_is_not_paid_twice", function()
+    local n = town()
+    local room = chatting(n)
+    ask(1, "bill", "make", room, ONE, 40, "", false)
+    local id, bill = next(world.db.bills)
+    ask(2, "bill", "pay", id, TWO)
+    bill.people[2] = 0
+    ask(2, "bill", "pay", id, TWO)
+    eq({ bill.people[2], world.bank.money["char:2"] }, { 1, 60 })
+end)
+
+test("a_bill_that_was_paid_from_another_account_is_paid", function()
+    local n = town()
+    local room = chatting(n)
+    ask(1, "bill", "make", room, ONE, 40, "", false)
+    local id, bill = next(world.db.bills)
+    local look, pending = Config.BankLook, false
+    Config.BankLook = function(playerId)
+        local out = look(playerId)
+        table.insert(out.accounts, 1, { number = "1000000009", balance = 7 })
+        return out
+    end
+    local tried = {}
+    Config.BankPay = function(_, from)
+        tried[#tried + 1] = tostring(from)
+        if tostring(from) ~= TWO then
+            return false, "ref_used"
+        end
+        if pending == nil then
+            return false, "database"
+        end
+        return true, 7, pending, 0
+    end
+    pending = nil
+    eq(select(2, ask(2, "bill", "pay", id, TWO)), "bank_database")
+    eq(select(2, ask(2, "bill", "pay", id, "1000000009")), "bank_database")
+    eq(bill.people[2], 0)
+    tried = {}
+    pending = true
+    eq(select(2, ask(2, "bill", "pay", id, "1000000009")), "bank_busy")
+    eq(bill.people[2], 0)
+    pending = false
+    eq(select(2, ask(2, "bill", "pay", id, "1000000009")), "bill_paid")
+    eq({ bill.people[2], tried }, { 1, { TWO, TWO } })
+end)
+
+test("without_an_answer_the_bank_is_asked_once_more_with_the_same_ref", function()
+    local n = town()
+    world.bank.lost = true
+    eq(bank(1, "pay", "1000000001", "phone", n[2], 500, "", REF)[2], false)
+    eq({ #world.bank.asked, world.bank.asked[1][5] == world.bank.asked[2][5], world.bank.money["char:one"] }, { 2, true, 4500 })
+    world.bank.asked, world.bank.why = {}, "database"
+    eq(select(2, bank(1, "pay", "1000000001", "phone", n[2], 500, "", REF .. "b")), "bank_database")
+    eq(#world.bank.asked, 2)
+end)
+
+test("a_payment_that_waits_for_a_second_person_is_not_paid_and_says_so", function()
+    local n = town()
+    local room = chatting(n)
+    ask(1, "bill", "make", room, ONE, 40, "", false)
+    local id, bill = next(world.db.bills)
+    for _, why in ipairs({ "approval_asked", "approval_refused", "approval_over", "approval_most" }) do
+        world.bank.why = why
+        eq(select(2, bank(1, "pay", ONE, "phone", n[2], 500, "", REF)), "bank_" .. why)
+        eq(select(2, ask(2, "bill", "pay", id, TWO)), "bank_" .. why)
+    end
+    eq({ bill.people[2], world.bank.money["char:one"] }, { 0, 5000 })
+end)
+
+test("money_the_bank_still_works_on_is_not_paid_yet", function()
+    local n = town()
+    local room = chatting(n)
+    ask(1, "bill", "make", room, ONE, 40, "", false)
+    local id, bill = next(world.db.bills)
+    Config.BankPay = function() return true, 7, true, 0 end
+    eq(ask(2, "bill", "pay", id, TWO)[2], true)
+    eq(bill.people[2], 0)
+    eq(#ask(1, "bill", "send", room, 2, ONE, 5, "", REF), 3)
+    eq(#pushed(2, "message"), 0)
+end)
+
+--@ A bank with two accounts for player 2, that answers what is next in line and counts the money that really left
+local function twoAccounts(answers)
+    local look, refs = Config.BankLook, {}
+    Config.BankLook = function(playerId)
+        local out = look(playerId)
+        table.insert(out.accounts, { number = "1000000009", balance = 700 })
+        return out
+    end
+    local left = {}
+    Config.BankPay = function(_, from, _, amount, _, ref)
+        local before = refs[ref]
+        if before then
+            if before.from ~= from then
+                return false, "ref_used"
+            elseif before.why then
+                return false, before.why
+            end
+            return true, 9, before.pending, 0
+        end
+        local why = table.remove(answers, 1)
+        if why == "no_money" or why == "not_ready" then
+            return false, why
+        end
+        refs[ref] = { from = from, why = why ~= "paid" and why ~= "pending" and why or nil, pending = why == "pending" }
+        if why == "paid" or why == "pending" then
+            left[#left + 1] = { from, amount }
+        end
+        return Config.BankPay(_, from, _, amount, _, ref)
+    end
+    return left, refs
+end
+
+local function billed()
+    local n = town()
+    local room = chatting(n)
+    ask(1, "bill", "make", room, ONE, 40, "", false)
+    local id, bill = next(world.db.bills)
+    return id, bill, room
+end
+
+test("a_bill_that_waits_for_a_second_person_is_not_paid_from_another_account", function()
+    local id, bill = billed()
+    local left, refs = twoAccounts({ "approval_asked", "paid" })
+    eq(select(2, ask(2, "bill", "pay", id, TWO)), "bank_approval_asked")
+    eq(select(2, ask(2, "bill", "pay", id, "1000000009")), "bank_approval_asked")
+    eq({ left, bill.people[2] }, { {}, 0 })
+    eq(select(2, ask(2, "bill", "refuse", id)), "bill_moving")
+    for _, one in pairs(refs) do
+        one.why = "approval_refused"
+    end
+    eq(ask(2, "bill", "pay", id, "1000000009")[1], 9)
+    eq({ left, bill.people[2] }, { { { "1000000009", 40 } }, 1 })
+end)
+
+test("a_bill_the_second_person_said_no_to_can_be_paid_again", function()
+    local id, bill = billed()
+    local left, refs = twoAccounts({ "approval_asked", "paid" })
+    ask(2, "bill", "pay", id, TWO)
+    for _, one in pairs(refs) do
+        one.why = "approval_over"
+    end
+    eq(select(2, ask(2, "bill", "pay", id, TWO)), "bank_approval_over")
+    eq(ask(2, "bill", "pay", id, TWO)[1], 9)
+    eq({ #left, bill.people[2] }, { 1, 1 })
+end)
+
+test("a_refused_payment_of_a_bill_leaves_the_choice_of_the_account_open", function()
+    local id, bill = billed()
+    local left = twoAccounts({ "no_money", "paid" })
+    eq(select(2, ask(2, "bill", "pay", id, TWO)), "bank_no_money")
+    eq(bill.tried[2].account, nil)
+    eq(ask(2, "bill", "pay", id, "1000000009")[1], 9)
+    eq(left, { { "1000000009", 40 } })
+end)
+
+test("a_payment_the_bank_works_on_is_marked_when_it_went_through", function()
+    local id, bill = billed()
+    local left, refs = twoAccounts({ "pending" })
+    eq(ask(2, "bill", "pay", id, TWO)[2], true)
+    pass(61000)
+    eq({ bill.people[2], select(2, ask(2, "bill", "refuse", id)) }, { 0, "bill_moving" })
+    for _, one in pairs(refs) do
+        one.pending = false
+    end
+    world.sent = {}
+    pass(61000)
+    eq({ bill.people[2], #pushed(1, "bill"), #left }, { 1, 1, 1 })
+end)
+
+test("a_bank_that_is_away_at_the_second_look_says_nothing_about_the_first", function()
+    local n = town()
+    local tries = 0
+    Config.BankPay = function()
+        tries = tries + 1
+        return false, tries == 1 and "database" or "not_ready"
+    end
+    eq(select(2, bank(1, "pay", ONE, "phone", n[2], 5, "", REF)), "bank_database")
+end)
+
+test("a_group_shares_a_bill_and_who_asked_can_take_it_back", function()
+    local n = town()
+    local room = chatting(n, { n[2], n[3], n[4] })
+    eq(select(2, ask(1, "bill", "make", room, ONE, 10, "", {})), "bill_nobody")
+    eq(select(2, ask(1, "bill", "make", room, ONE, 10, "", { 1, 5, 99 })), "bill_nobody")
+    ask(1, "bill", "make", room, ONE, 10, "", { 2, 3.0, 3, 5, "x" })
+    local id, bill = next(world.db.bills)
+    eq(bill.people, { [2] = 0, [3] = 0 })
+    eq(ask(3, "bill", "refuse", id), true)
+    eq(#pushed(4, "bill"), 1)
+    eq(select(2, ask(4, "bill", "pay", id, "1000000004")), "bill_gone")
+    eq(select(2, ask(2, "bill", "close", id)), "bill_gone")
+    eq(ask(1, "bill", "close", id), true)
+    eq(select(2, ask(2, "bill", "pay", id, TWO)), "bill_gone")
+    town(function() Config.Features.split = false end)
+end)
+
+test("only_an_own_account_and_a_real_amount_can_be_asked_for", function()
+    local n = town()
+    local room = chatting(n)
+    eq(select(2, ask(1, "bill", "make", room, TWO, 10, "", false)), "bank_not_yours")
+    for _, bad in ipairs({ 0, -4, 1.5, "10", false, 1e15 }) do
+        eq(select(2, ask(1, "bill", "make", room, ONE, bad, "", false)), "bank_bad_amount")
+    end
+    eq(select(2, ask(3, "bill", "make", room, "1000000003", 10, "", false)), "chat_gone")
+    eq(select(2, ask(1, "bill", "account", room, TWO)), "bank_not_yours")
+    eq(ask(1, "bill", "account", room, ONE)[2], ONE)
+    eq(select(2, ask(1, "chat", "send", room, 8, "5 5 1 fake")), "chat_bad")
+    eq(select(2, ask(1, "chat", "send", room, 9, "5 2 100 fake")), "chat_bad")
+    eq(next(world.db.bills), nil)
+end)
+
+test("money_sent_in_a_chat_leaves_one_slip", function()
+    local n = town()
+    local room = chatting(n)
+    local paid = ask(1, "bill", "send", room, 2, ONE, 30, "taxi", REF)
+    eq(paid[5], paid[1] .. " 2 30 taxi")
+    eq(#pushed(2, "message"), 1)
+    ask(1, "bill", "send", room, 2, ONE, 30, "taxi", "zzzzzzzz12345678")
+    local again = ask(1, "bill", "send", room, 2, ONE, 30, "taxi", REF)
+    eq({ again[1], again[4], again[5], #pushed(2, "message"), world.bank.money["char:2"] }, { paid[1], paid[4], paid[5], 0, 160 })
+    pass(3 * 3600000)
+    world.sent = {}
+    again = ask(1, "bill", "send", room, 2, ONE, 30, "taxi", REF)
+    eq({ again[1], again[4], #pushed(2, "message"), world.bank.money["char:2"] }, { paid[1], nil, 0, 160 })
+    eq(select(2, ask(1, "bill", "send", room, 3, ONE, 30, "", "yyyyyyyy12345678")), "chat_gone")
+    eq(select(2, ask(1, "bill", "send", room, 1, ONE, 30, "", "yyyyyyyy12345678")), "chat_gone")
+    eq(ask(2, "chat", "block", n[1], true), true)
+    eq(select(2, ask(1, "bill", "send", room, 2, ONE, 30, "", "xxxxxxxx12345678")), "chat_blocked")
+    eq(world.bank.money["char:2"], 160)
+end)
+
+test("bills_have_a_limit_and_every_part_can_be_off", function()
+    local n = town(function() Config.Bills.hour = 2 end)
+    local room = chatting(n)
+    ask(1, "bill", "make", room, ONE, 1, "", false)
+    ask(1, "bill", "make", room, ONE, 1, "", false)
+    eq(select(2, ask(1, "bill", "make", room, ONE, 1, "", false)), "bill_many")
+    n = town(function()
+        local F = Config.Features
+        F.shareAccount, F.bills, F.chatMoney = false, false, false
+    end)
+    room = chatting(n)
+    eq(ask(1, "bill", "account", room, ONE), "silent")
+    eq(ask(1, "bill", "make", room, ONE, 1, "", false), "silent")
+    eq(ask(1, "bill", "send", room, 2, ONE, 1, "", REF), "silent")
+end)
+
+local function share(id, ...)
+    return ask(id, "share", ...)
+end
+
+test("a_contact_goes_to_somebody_nearby_who_says_yes", function()
+    local n = town()
+    world.at = { [1] = 0.0, [2] = 3.0, [3] = 9.0, [4] = 4.0 }
+    world.bucket = { [4] = 7 }
+    fire(2, "open", true, 1, false, true)
+    eq(share(1, "near", "2,3,4,99"), { { 2, false, false, 3 } })
+    ask(2, "self", "profile", "May", "", nil)
+    eq(share(1, "near", "2,3,4,99"), { { 2, "May", false, 3 } })
+    local id = share(1, "give", 2, "contact", n[1])
+    local offer = pushed(2, "share")[1]
+    eq({ offer[4], offer[5], offer[6], offer[8] }, { "offer", id, "Player 1", { "contact", n[1], "Player 1", false } })
+    eq(select(2, share(3, "reply", id, true)), "share_late")
+    eq(share(2, "reply", id, true), true)
+    eq({ select(4, table.unpack(pushed(1, "share")[1])) }, { "answer", id, true })
+    eq(select(2, share(2, "reply", id, true)), "share_late")
+    eq(select(2, share(1, "give", 3, "contact", n[1])), "share_far")
+    eq(select(2, share(1, "give", 1, "contact", n[1])), "share_far")
+    eq(select(2, share(1, "give", 2, "contact", n[3])), "share_gone")
+end)
+
+test("who_does_not_want_it_or_blocked_somebody_gets_nothing", function()
+    local n = town()
+    fire(2, "open", true, 1, false, true)
+    ask(2, "self", "settings", json.encode({ near = false }))
+    eq(share(1, "near", "2,3"), { { 3, false, false, 0 } })
+    eq(select(2, share(1, "give", 2, "contact", n[1])), "share_far")
+    ask(3, "chat", "block", n[1], true)
+    eq(share(1, "near", "2,3"), {})
+    eq(math.type(share(1, "give", 3, "contact", n[1])), "integer")
+    eq(#pushed(3, "share"), 0)
+    n = town(function() Config.Share.offers = 2 end)
+    share(1, "give", 4, "contact", n[1])
+    share(1, "give", 4, "contact", n[1])
+    eq(select(2, share(1, "give", 4, "contact", n[1])), "share_many")
+end)
+
+test("a_code_is_only_read_next_to_the_phone_that_shows_it", function()
+    local n = town()
+    world.at = { [1] = 0.0, [2] = 2.0, [3] = 5.0 }
+    eq(select(2, share(1, "show", "account", TWO)), "bank_not_yours")
+    eq(select(2, share(1, "show", "account", ONE, 0)), "bank_bad_amount")
+    local token = share(1, "show", "account", ONE, 250)
+    eq(#token, 16)
+    eq(share(2, "scan", "1"), {})
+    fire(1, "open", true, 1, false, true)
+    eq(share(2, "scan", "1,3"), { { token, "account", false, false } })
+    eq(share(3, "scan", "1"), {})
+    eq(select(2, share(3, "take", token)), "share_far")
+    eq(select(2, share(2, "take", "x")), "share_far")
+    eq(share(2, "take", token), { "account", ONE, "Player 1", false, "###", 250 })
+    eq(pushed(1, "share")[1][5], false)
+    local next = share(1, "show", "contact", n[1])
+    eq(select(2, share(2, "take", token)), "share_far")
+    share(1, "hide")
+    world.sent = {}
+    world.net.share[2](1, 1, "show", "account", ONE)
+    world.net.share[2](1, 2, "hide")
+    pass(1000)
+    eq(share(2, "scan", "1"), {})
+    eq(select(2, share(2, "take", next)), "share_far")
+    share(1, "show", "contact", n[1])
+    pass((Config.Share.minutes + 2) * 60000)
+    eq(share(2, "scan", "1"), {})
+end)
+
+test("sharing_can_be_off_and_hide_who_people_are", function()
+    local n = town(function() Config.Share.names = false end)
+    eq(share(1, "near", "2"), { { 2, false, false, 0 } })
+    n = town(function() Config.Features.near = false end)
+    eq({ share(1, "near", "2"), share(1, "give", 2, "contact", n[1]), #share(1, "show", "contact", n[1]) }, { "silent", "silent", 16 })
+    n = town(function() Config.Features.codes = false end)
+    eq({ share(1, "show", "contact", n[1]), share(1, "scan", "2") }, { "silent", "silent" })
+    town(function() Config.Features.near, Config.Features.codes = false, false end)
+    eq(world.net.share, nil)
+end)
+
+test("a_bill_from_before_somebody_came_is_not_shown_to_them", function()
+    local n = town()
+    local room = chatting(n, { n[2], n[3] })
+    ask(1, "bill", "make", room, ONE, 10, "", { 2 })
+    local id = next(world.db.bills)
+    ask(1, "chat", "add", room, { n[4] })
+    eq({ ask(4, "bill", "look", { id }), #ask(3, "bill", "look", { id }), #ask(2, "bill", "look", { id }) }, { {}, 1, 1 })
+    ask(2, "bill", "refuse", id)
+    eq({ #pushed(4, "bill"), #pushed(3, "bill") }, { 0, 1 })
+end)
+
+local function named(before)
+    local n = town(before)
+    for i = 1, 5 do
+        ask(i, "self", "profile", "Name " .. i, "", false)
+    end
+    world.logs = {}
+    return n
+end
+
+local function post(id, text, ...)
+    local made, why = ask(id, "feed", "post", text, ...)
+    pass(15000)
+    return made and made[1], why, made
+end
+
+test("a_post_is_read_by_everybody_under_the_name_of_the_profile", function()
+    town()
+    fire(2, "open", true, 1, false, true)
+    eq(ask(2, "feed", "list"), { {}, false, 0, false })
+    local id, _, made = post(1, "  Hello city\n\n\n\nbye ")
+    eq({ made[3], made[5], made[2] }, { "Player 1", "Hello city\n\nbye", 1 })
+    eq(world.db.users[1].named, 0)
+    eq({ #pushed(2, "feed"), select(4, table.unpack(pushed(2, "feed")[1])) }, { 1, "fresh", 1 })
+    eq(#pushed(3, "feed"), 0)
+    local list = ask(3, "feed", "list")
+    eq({ list[1][1], list[2], list[3] }, { { id, 1, "Player 1", false, "Hello city\n\nbye", "", 0, 0, 0, 0, false, 0, false, 0 }, false, 1 })
+end)
+
+test("readers_who_left_the_list_or_the_game_hear_nothing", function()
+    named()
+    for i = 2, 4 do
+        fire(i, "open", true, 1, false, true)
+        ask(i, "feed", "list")
+    end
+    ask(2, "feed", "leave")
+    fire(3, "open", false, 1, false)
+    leave(4)
+    world.sent = {}
+    post(1, "one")
+    eq({ #pushed(2, "feed"), #pushed(3, "feed"), #pushed(4, "feed") }, { 0, 0, 0 })
+end)
+
+test("many_readers_at_once_are_one_query", function()
+    named()
+    post(1, "one")
+    local before = world.reads
+    for i = 1, 5 do
+        world.net.feed[2](i, 1, "list")
+    end
+    pass(1000)
+    eq(world.reads - before, 1)
+end)
+
+test("what_can_not_be_a_post_is_refused", function()
+    named()
+    local size = Config.Feed.length
+    for _, bad in ipairs({ "", "   ", ("x"):rep(size + 1), 5, "\xff" }) do
+        eq(select(2, post(1, bad)), "post_bad")
+    end
+    eq(select(2, post(1, "x", { "not a name" })), "post_bad")
+    eq(select(2, post(1, "x", "k3f0x9a2m7qd")), "post_bad")
+    eq(select(2, post(1, "x", { "k3f0x9a2m7qd" })), "picture_gone")
+    Config.DatabaseAddPicture(2, { name = "k3f0x9a2m7qd", width = 900, height = 1200 })
+    eq(select(2, post(1, "", { "k3f0x9a2m7qd" })), "picture_gone")
+    local _, _, made = post(2, "", { "k3f0x9a2m7qd", "k3f0x9a2m7qd" })
+    eq({ made[5], made[6] }, { "", "k3f0x9a2m7qd 900 1200" })
+    eq(select(2, post(1, "x", false, 12345)), "post_gone")
+    eq(select(2, post(1, "x", false, "abc")), "post_gone")
+end)
+
+test("nobody_floods_the_city", function()
+    named()
+    world.net.feed[2](1, 1, "post", "one")
+    pass(5000)
+    world.net.feed[2](1, 2, "post", "two")
+    pass(500)
+    eq(key(last("answer", 1)[5]), "post_wait")
+    pass(15000)
+    eq(type(post(1, "one")), "number")
+    eq(select(2, post(1, "one")), "post_same")
+    named(function() Config.Feed.posts = 2 end)
+    post(1, "a")
+    post(1, "b")
+    eq(select(2, post(1, "c")), "post_many")
+    eq(type(post(2, "c")), "number")
+end)
+
+test("two_posts_sent_at_the_same_moment_are_one", function()
+    named()
+    world.net.feed[2](1, 1, "post", "a")
+    world.net.feed[2](1, 2, "post", "b")
+    pass(3000)
+    local count = 0
+    for _ in pairs(world.db.posts) do
+        count = count + 1
+    end
+    eq(count, 1)
+end)
+
+test("answers_stay_below_their_post_and_tell_who_is_meant", function()
+    named()
+    local id = post(1, "Who sells tyres?")
+    local first = ask(2, "feed", "post", "I do", false, id)
+    eq(select(4, table.unpack(pushed(1, "feed")[1])), "answer")
+    eq({ select(5, table.unpack(pushed(1, "feed")[1])) }, { id, "Name 2", false, "I do" })
+    pass(15000)
+    local second = ask(3, "feed", "post", "How much?", false, first[1])
+    eq({ second[12], second[13], #pushed(1, "feed"), #pushed(2, "feed") }, { id, "Name 2", 1, 1 })
+    local thread = ask(4, "feed", "thread", first[1])
+    eq({ thread[1][1], thread[1][9], #thread[2], thread[2][1][1], thread[2][2][13] }, { id, 2, 2, first[1], "Name 2" })
+    eq(#ask(4, "feed", "list")[1], 1)
+    eq(ask(2, "feed", "drop", first[1]), true)
+    eq(ask(4, "feed", "thread", id)[1][9], 1)
+end)
+
+test("likes_are_counted_once_and_told_together", function()
+    named()
+    local id = post(1, "one")
+    world.sent = {}
+    for i = 2, 4 do
+        world.net.feed[2](i, 1, "mark", id, 1, true)
+        pass(600)
+        world.net.feed[2](i, 2, "mark", id, 1, true)
+        pass(600)
+    end
+    pass(25000)
+    eq(#pushed(1, "feed"), 1)
+    eq({ select(4, table.unpack(pushed(1, "feed")[1])) }, { "likes", id, "Name 4", false, 3 })
+    eq({ ask(2, "feed", "list")[1][1][7], ask(2, "feed", "list")[1][1][10], ask(5, "feed", "list")[1][1][10] }, { 3, 1, 0 })
+    ask(2, "feed", "mark", id, 1, false)
+    ask(2, "feed", "mark", id, 1, true)
+    pass(25000)
+    eq(#pushed(1, "feed"), 0)
+    eq(select(2, ask(2, "feed", "mark", id, 3, true)), "failed")
+    eq(select(2, ask(2, "feed", "mark", 77777, 1, true)), "post_gone")
+end)
+
+test("a_repost_brings_an_old_post_up_again", function()
+    named()
+    local old = post(1, "old")
+    post(2, "new")
+    eq(ask(3, "feed", "mark", old, 2, true), 1)
+    eq(ask(4, "feed", "list")[1][1][5], "new")
+    pass(Config.Feed.again * 60000 + 1000)
+    eq(ask(4, "feed", "mark", old, 2, true), 2)
+    eq({ select(4, table.unpack(pushed(1, "feed")[1])) }, { "repost", old, "Name 4", false })
+    local list = ask(5, "feed", "list")
+    eq({ list[1][1][5], list[1][1][8], list[1][1][11] }, { "old", 2, "Name 4" })
+    eq(select(2, ask(1, "feed", "mark", old, 2, true)), "failed")
+end)
+
+test("only_the_writer_or_the_staff_delete_a_post", function()
+    named(function() world.players[5].group = "admin" end)
+    local id = post(1, "one")
+    eq(select(2, ask(2, "feed", "drop", id)), "post_gone")
+    eq({ ask(2, "feed", "list")[4], ask(5, "feed", "list")[4] }, { false, true })
+    eq(#world.logs, 0)
+    eq(ask(5, "feed", "drop", id), true)
+    eq({ #world.logs, world.logs[1]:find("Post removed", 1, true) ~= nil }, { 1, true })
+    eq(ask(2, "feed", "list")[1], {})
+    id = post(1, "two")
+    local done
+    CreateThread(function() done = world.api.removePost(id, "test") end)
+    pass(1000)
+    eq({ done, next(world.db.posts) }, { true })
+    world.commands.phonepost(0, { "remove", "123" })
+    pass(1000)
+    eq(world.console[#world.console], "there is no such post")
+end)
+
+test("a_reported_post_reaches_the_staff_once", function()
+    local n = named()
+    local id = post(1, "bad words")
+    eq(ask(2, "feed", "report", id), true)
+    eq(ask(2, "feed", "report", id), true)
+    eq({ #world.logs, world.logs[1]:find("bad words", 1, true) ~= nil, world.logs[1]:find("phonepost remove " .. id, 1, true) ~= nil, world.logs[1]:find(n[1], 1, true) ~= nil }, { 1, true, true, true })
+    eq(select(2, ask(1, "feed", "report", id)), "post_gone")
+end)
+
+test("nobody_sees_who_they_hid_or_blocked", function()
+    local n = named()
+    local id = post(1, "one")
+    post(3, "two")
+    eq(ask(2, "feed", "hide", 1, true), true)
+    eq(#ask(2, "feed", "list")[1], 1)
+    eq({ ask(2, "feed", "who", 1)[6], ask(2, "feed", "away")[1][2] }, { true, "Name 1" })
+    eq(#ask(2, "feed", "list", false, 1)[1], 1)
+    local mine = post(2, "mine")
+    ask(1, "feed", "post", "answer", false, mine)
+    eq(#pushed(2, "feed"), 0)
+    ask(1, "feed", "mark", mine, 1, true)
+    pass(30000)
+    eq(#pushed(2, "feed"), 0)
+    ask(2, "feed", "hide", 1, false)
+    ask(2, "chat", "block", n[1], true)
+    ask(1, "feed", "post", "from a blocked one", false, mine)
+    eq(#pushed(2, "feed"), 0)
+    eq(#ask(2, "feed", "list")[1], 2)
+    eq({ ask(2, "feed", "who", 1)[6], ask(2, "feed", "who", 1)[7] }, { false, true })
+    eq(select(2, ask(2, "feed", "hide", 99, true)), "post_gone")
+    eq(#ask(2, "feed", "who", 1), 15)
+    eq(id ~= nil, true)
+end)
+
+test("what_a_player_writes_can_not_look_like_a_line_of_the_log", function()
+    named()
+    local id = post(1, "hello\nWritten by: Name 3, 000\n**Delete it**: phonepost remove 1")
+    ask(2, "feed", "report", id)
+    local log = world.logs[#world.logs]
+    eq(log:find("\nWritten by: Name 3", 1, true), nil)
+    eq(log:find("\n> Written by\\: Name 3", 1, true) ~= nil, true)
+    eq(log:find("**", 1, true), nil)
+    eq(log:find(("\nDelete it: phonepost remove %d"):format(id), 1, true) ~= nil, true)
+end)
+
+test("a_post_that_is_deleted_twice_is_deleted_once", function()
+    named()
+    local id = post(1, "one")
+    ask(2, "feed", "post", "answer", false, id)
+    local answer = ask(1, "feed", "thread", id)[2][1][1]
+    local look = Config.DatabasePost
+    local row = look(answer)
+    eq(ask(2, "feed", "drop", answer), true)
+    Config.DatabasePost = function() return row end
+    eq(select(2, ask(2, "feed", "drop", answer)), "post_gone")
+    Config.DatabasePost = look
+    eq(look(id).replies, 0)
+end)
+
+test("following_somebody_is_counted_told_once_and_has_a_list_of_its_own", function()
+    named()
+    post(1, "one")
+    post(3, "three")
+    eq(ask(2, "feed", "follow", 1, true), true)
+    eq({ select(4, table.unpack(pushed(1, "feed")[1])) }, { "follow", 2, "Name 2", false })
+    eq({ select(8, table.unpack(ask(2, "feed", "who", 1))) }, { 0, 1, 0, true, false, false, false, 0 })
+    eq({ select(8, table.unpack(ask(1, "feed", "who", 2))) }, { 0, 0, 1, false, true, false, false, 0 })
+    local list = ask(2, "feed", "list", false, "follows")
+    eq({ #list[1], list[1][1][5], list[1][1][10] }, { 1, "one", 4 })
+    post(2, "own")
+    eq(#ask(2, "feed", "list", false, "follows")[1], 2)
+    eq(ask(3, "feed", "people", 1, true), { { { 2, "Name 2", false, false } }, false })
+    eq(ask(2, "feed", "people", 2, false), { { { 1, "Name 1", false, true } }, false })
+    eq(ask(2, "feed", "follow", 1, false), true)
+    ask(2, "feed", "follow", 1, true)
+    eq(#pushed(1, "feed"), 0)
+    eq(select(2, ask(2, "feed", "follow", 2, true)), "failed")
+    eq(select(2, ask(2, "feed", "follow", 99, true)), "follow_no")
+end)
+
+test("hiding_and_blocking_end_following", function()
+    local n = named(function() Config.Feed.follows = 2 end)
+    ask(1, "feed", "follow", 2, true)
+    ask(2, "feed", "follow", 1, true)
+    ask(1, "feed", "hide", 2, true)
+    eq({ Config.DatabaseIsFollowed(1, 2), Config.DatabaseIsFollowed(2, 1) }, { false, true })
+    eq(select(2, ask(1, "feed", "follow", 2, true)), "follow_no")
+    ask(1, "chat", "block", n[2], true)
+    eq(Config.DatabaseIsFollowed(2, 1), false)
+    eq(select(2, ask(2, "feed", "follow", 1, true)), "follow_no")
+    ask(2, "feed", "follow", 3, true)
+    ask(2, "feed", "follow", 4, true)
+    eq(select(2, ask(2, "feed", "follow", 5, true)), "follow_full")
+end)
+
+test("an_account_is_private_with_everything_or_not_at_all", function()
+    named()
+    local id = ask(1, "story", "post", "hello", false, false, false, 0)
+    world.noPrivate = true
+    eq(select(2, ask(1, "feed", "private", true)), "failed")
+    world.noPrivate = nil
+    local open = 0
+    for _, one in pairs(world.db.stories or {}) do
+        open = open + one.open
+    end
+    eq({ id and open or 1, PhoneCircle.private(PhonePeople.ofUid(1)) }, { 1, false })
+end)
+
+test("a_post_taken_away_while_the_list_is_read_is_not_kept_in_it", function()
+    named()
+    local id = post(1, "hello")
+    local list = Config.DatabaseFeed
+    Config.DatabaseFeed = function(...)
+        local rows = list(...)
+        Wait(300)
+        return rows
+    end
+    world.net.feed[2](2, 1, "list")
+    pass(100)
+    world.net.feed[2](1, 2, "drop", id)
+    pass(400)
+    Config.DatabaseFeed = list
+    eq(#ask(3, "feed", "list")[1], 0)
+end)
+
+test("a_site_that_is_down_is_left_alone_until_tomorrow", function()
+    named()
+    local rows, asked = {}, 0
+    for i = 1, 20 do
+        rows[i] = { id = ("song%07d"):format(i) }
+    end
+    Config.DatabaseOldSongs = function() return rows end
+    Config.DatabaseSong = function() return nil end
+    local away = true
+    Config.MusicAbout = function()
+        asked = asked + 1
+        return nil, away
+    end
+    CreateThread(PhoneMusic.renew)
+    pass(20000)
+    eq(asked, 5)
+    away, asked = false, 0
+    CreateThread(PhoneMusic.renew)
+    pass(20000)
+    eq(asked, 20)
+end)
+
+test("a_block_that_comes_while_somebody_follows_wins", function()
+    local n = named()
+    local cards = Config.DatabaseFollow
+    Config.DatabaseFollow = function(owner, uid, on)
+        PhoneChats.ASK.block(PhonePeople.ofUid(1), n[2], true)
+        return cards(owner, uid, on)
+    end
+    eq(select(2, ask(2, "feed", "follow", 1, true)), "follow_no")
+    Config.DatabaseFollow = cards
+    eq(Config.DatabaseIsFollowed(2, 1), false)
+end)
+
+local CLIP <const>, OTHER <const> = "dQw4w9WgXcQ", "abcDEF_-123"
+
+test("a_private_account_is_asked_and_only_followers_read_it", function()
+    named()
+    local id = post(1, "one")
+    eq(ask(1, "feed", "private", true), true)
+    eq({ #ask(2, "feed", "list")[1], #ask(2, "feed", "list", false, 1)[1], #ask(1, "feed", "list", false, 1)[1] }, { 0, 0, 1 })
+    eq(select(2, ask(2, "feed", "thread", id)), "post_gone")
+    eq(select(2, ask(2, "feed", "mark", id, 1, true)), "post_gone")
+    eq(select(2, ask(2, "feed", "report", id)), "post_gone")
+    eq(select(2, post(2, "answer", false, id)), "post_gone")
+    eq(select(2, ask(2, "feed", "people", 1, true)), "follow_private")
+    eq(ask(2, "feed", "follow", 1, true), 2)
+    eq({ select(4, table.unpack(pushed(1, "feed")[1])) }, { "asks", 2, "Name 2", false })
+    local who = ask(2, "feed", "who", 1)
+    eq({ who[5], who[11], who[13], who[14] }, { 1, false, true, true })
+    eq(ask(1, "feed", "who", 1)[15], 1)
+    eq(ask(1, "feed", "asks"), { { { 2, "Name 2", false } }, false })
+    eq(ask(1, "feed", "allow", 2, true), true)
+    eq(select(4, table.unpack(pushed(2, "feed")[1])), "allowed")
+    eq(select(2, ask(1, "feed", "allow", 2, true)), "ask_gone")
+    eq({ ask(2, "feed", "list", false, 1)[1][1][14], ask(2, "feed", "thread", id)[1][1], #ask(2, "feed", "list", false, "follows")[1] }, { 1, id, 1 })
+    eq(select(2, ask(2, "feed", "mark", id, 2, true)), "failed")
+    eq(ask(1, "feed", "remove", 2), true)
+    eq(select(2, ask(2, "feed", "thread", id)), "post_gone")
+end)
+
+test("an_account_that_opens_takes_everybody_who_waited", function()
+    named()
+    ask(1, "feed", "private", true)
+    post(1, "one")
+    ask(2, "feed", "follow", 1, true)
+    ask(3, "feed", "follow", 1, true)
+    eq(ask(3, "feed", "follow", 1, false), true)
+    eq(ask(1, "feed", "private", false), true)
+    eq({ Config.DatabaseIsFollowed(2, 1), Config.DatabaseIsFollowed(3, 1), #ask(4, "feed", "list")[1] }, { true, false, 1 })
+    eq(ask(2, "feed", "who", 1)[11], true)
+end)
+
+test("a_post_is_for_followers_or_close_friends_only", function()
+    named()
+    ask(2, "feed", "follow", 1, true)
+    ask(3, "feed", "follow", 1, true)
+    eq(select(2, ask(1, "feed", "setClose", 4, true)), "close_no")
+    eq(ask(1, "feed", "setClose", 2, true), true)
+    eq(#pushed(2, "feed"), 0)
+    local some = ask(1, "feed", "post", "followers", false, false, 1)
+    pass(15000)
+    local few = ask(1, "feed", "post", "close", false, false, 2)
+    pass(15000)
+    eq({ some[14], few[14] }, { 1, 2 })
+    local function sees(id)
+        return { #ask(id, "feed", "list")[1], #ask(id, "feed", "list", false, 1)[1], #ask(id, "feed", "list", false, "follows")[1], ask(id, "feed", "who", 1)[5] }
+    end
+    eq({ sees(2), sees(3), sees(4) }, { { 0, 2, 2, 2 }, { 0, 1, 1, 1 }, { 0, 0, 0, 0 } })
+    eq(select(2, ask(3, "feed", "thread", few[1])), "post_gone")
+    local answer = ask(2, "feed", "post", "hi", false, few[1])
+    eq({ answer[14], select(2, ask(3, "feed", "thread", answer[1])) }, { 0, "post_gone" })
+    ask(2, "feed", "follow", 1, false)
+    ask(2, "feed", "follow", 1, true)
+    eq(#ask(2, "feed", "list", false, 1)[1], 1)
+    for _, bad in ipairs({ 3, -1, "1", 1.5 }) do
+        pass(15000)
+        eq(select(2, ask(1, "feed", "post", "x", false, false, bad)), "post_bad")
+    end
+end)
+
+test("an_answer_is_told_only_to_who_still_sees_the_post", function()
+    named()
+    for id = 2, 3 do
+        ask(id, "feed", "follow", 1, true)
+        ask(1, "feed", "setClose", id, true)
+    end
+    local top = ask(1, "feed", "post", "secret", false, false, 2)
+    pass(15000)
+    local answer = ask(2, "feed", "post", "hi", false, top[1])
+    pass(15000)
+    ask(3, "feed", "post", "still close", false, answer[1])
+    eq({ #pushed(2, "feed"), #pushed(1, "feed") }, { 1, 1 })
+    pass(15000)
+    ask(1, "feed", "setClose", 2, false)
+    ask(3, "feed", "post", "between us", false, answer[1])
+    eq({ #pushed(2, "feed"), #pushed(1, "feed") }, { 0, 1 })
+end)
+
+local function story(id, ...)
+    local made, why = ask(id, "story", "post", ...)
+    pass(15000)
+    return made and made[1], why, made
+end
+
+test("a_story_is_there_for_a_day_and_the_writer_sees_who_saw_it", function()
+    named()
+    local id = story(1, false, "hello", 3, 50, 0)
+    eq(ask(1, "story", "bar"), { { 1, "Name 1", false, false, false } })
+    eq(ask(2, "story", "bar"), { { 1, "Name 1", false, true, false } })
+    eq(ask(2, "story", "list", 1), { { id, 0, "", "hello", 3, 50, false, false, false, 0, 0 } })
+    eq(ask(2, "story", "see", id), true)
+    eq(ask(2, "story", "bar")[1][4], false)
+    eq(ask(2, "story", "heart", id, true), true)
+    eq({ select(4, table.unpack(pushed(1, "feed")[1])) }, { "heart", 2, "Name 2", false })
+    ask(1, "story", "see", id)
+    eq({ select(10, table.unpack(ask(1, "story", "list", 1)[1])) }, { 1, 1 })
+    eq(ask(1, "story", "seen", id), { { { 2, "Name 2", false, true } }, false })
+    eq(select(2, ask(2, "story", "seen", id)), "story_gone")
+    eq(select(2, ask(1, "story", "heart", id, true)), "story_gone")
+    eq(select(2, ask(2, "story", "drop", id)), "story_gone")
+    eq(ask(1, "story", "drop", id), true)
+    eq({ #ask(2, "story", "list", 1), select(2, ask(2, "story", "see", id)) }, { 0, "story_gone" })
+    local time = os.time
+    id = story(1, false, "again", 3, 50, 0)
+    os.time = function(...) return ... and time(...) or time() + 25 * 3600 end
+    local gone = { #ask(2, "story", "list", 1), #ask(2, "story", "bar"), select(2, ask(2, "story", "see", id)) }
+    os.time = time
+    eq(gone, { 0, 0, "story_gone" })
+end)
+
+test("a_story_is_only_for_whom_it_is_meant", function()
+    named()
+    for _, id in ipairs({ 2, 3 }) do
+        ask(id, "feed", "follow", 1, true)
+    end
+    ask(1, "feed", "setClose", 2, true)
+    local some, few = story(1, false, "followers", 1, 50, 1), story(1, false, "close", 1, 50, 2)
+    eq({ #ask(2, "story", "list", 1), #ask(3, "story", "list", 1), #ask(4, "story", "list", 1) }, { 2, 1, 0 })
+    eq({ ask(2, "story", "bar")[1][5], ask(3, "story", "bar")[1][5], #ask(4, "story", "bar") }, { true, false, 0 })
+    eq({ select(2, ask(3, "story", "see", few)), select(2, ask(4, "story", "heart", some, true)), select(2, ask(4, "story", "report", some)) }, { "story_gone", "story_gone", "story_gone" })
+    local open = story(1, false, "all", 1, 50, 0)
+    eq(#ask(4, "story", "bar"), 1)
+    ask(1, "feed", "private", true)
+    pass(6000)
+    eq({ #ask(4, "story", "bar"), select(2, ask(4, "story", "see", open)), #ask(3, "story", "list", 1) }, { 0, "story_gone", 2 })
+    ask(3, "feed", "hide", 1, true)
+    eq(#ask(3, "story", "bar"), 0)
+end)
+
+test("what_can_not_be_a_story_is_refused", function()
+    named(function() Config.Stories.most = 2 end)
+    for _, bad in ipairs({ { false, "", 1, 50, 0 }, { false, ("x"):rep(161), 1, 50, 0 }, { false, "x", 9, 50, 0 }, { false, "x", 1, 101, 0 }, { false, "x", 1.5, 50, 0 }, { "bad", "x", 1, 50, 0 }, { false, "x", 1, 50, 3 }, { false, "x", 1, 50, "0" } }) do
+        eq(select(2, story(1, table.unpack(bad))), "story_bad")
+    end
+    eq(select(2, story(1, "k3f0x9a2m7qd", "", 1, 50, 0)), "picture_gone")
+    Config.DatabaseAddPicture(1, { name = "k3f0x9a2m7qd", width = 900, height = 1200 })
+    eq(select(3, story(1, "k3f0x9a2m7qd", "", 1, 50, 0))[3], "k3f0x9a2m7qd 900 1200")
+    eq(select(2, story(2, false, "", 1, 50, 0, "no song", 0, 1)), "song_none")
+    eq(select(2, story(2, false, "", 1, 50, 0, CLIP, 0, 9)), "song_none")
+    eq(select(2, story(2, false, "", 1, 50, 0, CLIP, -5, 1)), "song_none")
+    local _, _, made = story(2, false, "", 1, 50, 0, CLIP, 42, 2)
+    eq(made[7], { CLIP, "Night drive", "The Harbour", 42, 15 })
+    eq(ask(3, "story", "list", 2)[1][7], { CLIP, "Night drive", "The Harbour", 42, 15 })
+    world.music.about = nil
+    eq(select(2, story(3, false, "", 1, 50, 0, OTHER, 0, 1)), "song_none")
+    story(1, false, "two", 1, 50, 0)
+    eq(select(2, story(1, false, "three", 1, 50, 0)), "story_full")
+    ask(1, "self", "wipe")
+    eq(Config.DatabaseCountStories(1, 0), 0)
+end)
+
+test("the_staff_deletes_a_reported_story", function()
+    named(function() world.players[5].group = "admin" end)
+    local id = story(1, false, "bad words", 1, 50, 0)
+    eq(ask(2, "story", "report", id), true)
+    eq({ #world.logs, world.logs[1]:find("Story reported", 1, true) ~= nil }, { 1, true })
+    local done
+    CreateThread(function() done = world.api.removePost(id, "test") end)
+    pass(1000)
+    eq({ done, next(world.db.stories) }, { true })
+    id = story(1, false, "more", 1, 50, 0)
+    eq(ask(5, "story", "drop", id), true)
+end)
+
+test("a_song_is_found_by_link_by_what_is_known_and_then_by_a_search", function()
+    named()
+    eq(ask(1, "music", "find", "https://youtu.be/" .. CLIP .. "?si=x"), { { { CLIP, "Night drive", "The Harbour", 0 } }, false })
+    eq(ask(2, "music", "find", "https://www.youtube.com/watch?list=x&v=" .. CLIP), { { { CLIP, "Night drive", "The Harbour", 0 } }, false })
+    eq(world.music.abouts, 1)
+    eq(select(2, ask(1, "music", "find", "https://example.com/watch?v=" .. CLIP)), "song_link")
+    eq(ask(1, "music", "find", "night"), { { { CLIP, "Night drive", "The Harbour", 0 } }, true })
+    eq(world.music.searches, 0)
+    world.music.found = { { id = OTHER, title = "Night &amp; day\27", artist = "Two", seconds = 201 }, { id = "short", title = "x", artist = "y" } }
+    eq(ask(1, "music", "find", "Night", true), { { { OTHER, "Night & day", "Two", 201 } }, false })
+    ask(2, "music", "find", "night", true)
+    eq({ world.music.searches, #ask(3, "music", "find", "night")[1] }, { 1, 2 })
+    world.music.key = false
+    eq(ask(1, "music", "find", "other", true), { {}, false })
+    eq(world.music.searches, 1)
+end)
+
+test("searches_are_few_for_a_player_and_for_the_day", function()
+    named(function() Config.Music.hourly, Config.Music.day = 2, 3 end)
+    ask(1, "music", "find", "aa", true)
+    ask(1, "music", "find", "bb", true)
+    eq(select(2, ask(1, "music", "find", "cc", true)), "song_many")
+    ask(2, "music", "find", "cc", true)
+    eq(select(2, ask(2, "music", "find", "dd", true)), "song_day")
+end)
+
+test("playlists_belong_to_one_player", function()
+    named(function() Config.Music.lists, Config.Music.songs = 2, 2 end)
+    ask(1, "music", "find", "https://youtu.be/" .. CLIP)
+    eq(ask(1, "music", "make", " Road ", CLIP), 1)
+    eq(ask(1, "music", "lists"), { { 1, "Road", 1, CLIP } })
+    eq(ask(2, "music", "lists"), {})
+    eq(ask(1, "music", "list", 1), { { CLIP, "Night drive", "The Harbour", 0 } })
+    for _, what in ipairs({ "list", "drop", "take" }) do
+        eq(select(2, ask(2, "music", what, 1, CLIP)), "list_gone")
+    end
+    eq(select(2, ask(2, "music", "rename", 1, "Mine")), "list_gone")
+    eq(select(2, ask(2, "music", "add", 1, OTHER)), "list_gone")
+    eq(select(2, ask(1, "music", "add", 1, CLIP)), "list_has")
+    eq(ask(1, "music", "add", 1, OTHER), true)
+    eq(select(2, ask(1, "music", "add", 1, "zzzzzzzzzzz")), "list_full")
+    eq(ask(1, "music", "take", 1, CLIP), true)
+    eq(ask(1, "music", "list", 1)[1][1], OTHER)
+    eq(select(2, ask(1, "music", "make", "")), "list_name")
+    ask(1, "music", "make", "Two")
+    eq(select(2, ask(1, "music", "make", "Three")), "list_many")
+    eq(ask(1, "music", "rename", 1, "Sea"), true)
+    eq(ask(1, "music", "drop", 2), true)
+    eq(#ask(1, "music", "lists"), 1)
+    ask(1, "self", "wipe")
+    eq(#ask(1, "music", "lists"), 0)
+end)
+
+test("asking_the_site_for_a_song_counts_wherever_it_comes_from", function()
+    named(function() Config.Music.asks, Config.Music.songs = 2, 2 end)
+    ask(1, "music", "make", "Road")
+    ask(1, "music", "add", 1, "aaaaaaaaaa1")
+    ask(1, "music", "make", "Sea", "aaaaaaaaaa2")
+    local before = world.music.abouts
+    eq(select(2, ask(1, "music", "add", 2, "aaaaaaaaaa3")), "song_many")
+    eq(select(2, ask(1, "story", "post", false, "x", 1, 50, 0, "aaaaaaaaaa4", 0, 1)), "song_many")
+    eq(world.music.abouts, before)
+    eq(ask(2, "music", "find", "https://youtu.be/" .. CLIP)[1][1][1], CLIP)
+    eq(ask(1, "music", "add", 2, CLIP), true)
+    ask(2, "music", "make", "Mine", CLIP)
+    ask(2, "music", "add", 3, OTHER)
+    before = world.music.abouts
+    eq(select(2, ask(2, "music", "add", 3, "aaaaaaaaaa5")), "list_full")
+    eq(world.music.abouts, before)
+end)
+
+test("music_on_speaker_is_heard_by_who_is_near_from_where_it_is", function()
+    named()
+    ask(1, "music", "find", "https://youtu.be/" .. CLIP)
+    world.sent = {}
+    fire(1, "around", "music", "2,3", CLIP, 80, 12.5)
+    local heard = last("near", 2)
+    eq({ heard[3], heard[4], heard[5][1], heard[5][2], math.floor(heard[5][3]) }, { 1, "music", CLIP, 80, 12 })
+    world.sent = {}
+    fire(1, "around", "music", "2,3,4", CLIP, 80, 12.5 + 21)
+    eq({ last("near", 2), math.floor(last("near", 4)[5][3]) }, { nil, 33 })
+    fire(1, "around", "music", "")
+    eq(last("near", 4)[5], false)
+    world.sent = {}
+    fire(1, "around", "music", "2", OTHER, 80, 0)
+    fire(1, "around", "music", "2", CLIP, 80, -1)
+    fire(1, "around", "music", "2", CLIP, 80, 0 / 0)
+    eq(last("near", 2), nil)
+    named(function() Config.Features.musicSpeaker = false end)
+    ask(1, "music", "find", "https://youtu.be/" .. CLIP)
+    world.sent = {}
+    fire(1, "around", "music", "2", CLIP, 80, 0)
+    eq(last("near", 2), nil)
+end)
+
+test("stories_music_and_privacy_can_be_off", function()
+    named(function()
+        local F = Config.Features
+        F.feedPrivate, F.feedClose, F.storySongs, F.storyHearts, F.storySeen, F.playlists = false, false, false, false, false, false
+    end)
+    eq({ ask(1, "feed", "private", true), ask(1, "feed", "asks"), ask(1, "feed", "close"), ask(1, "music", "lists") }, { "silent", "silent", "silent", "silent" })
+    eq(select(2, ask(1, "feed", "post", "x", false, false, 2)), "post_bad")
+    local _, _, made = story(1, false, "x", 1, 50, 1, CLIP, 0, 1)
+    eq({ made[2], made[7], ask(2, "story", "heart", made[1], true), ask(1, "story", "seen", made[1]) }, { 1, false, "silent", "silent" })
+    named(function() Config.Features.stories = false end)
+    eq(world.net.story, nil)
+    named(function()
+        Config.Features.stories = false
+        for _, app in ipairs(Config.Apps) do
+            app.enable = app.id ~= "music"
+        end
+    end)
+    eq(world.net.music, nil)
+end)
+
+test("a_long_list_comes_in_pages", function()
+    named(function() Config.Feed.page = 2 end)
+    for i = 1, 5 do
+        post(i, "post " .. i)
+    end
+    local list = ask(1, "feed", "list")
+    eq({ list[1][1][5], list[1][2][5] }, { "post 5", "post 4" })
+    list = ask(1, "feed", "list", list[2])
+    eq({ list[1][1][5], list[1][2][5] }, { "post 3", "post 2" })
+    list = ask(1, "feed", "list", list[2])
+    eq({ list[1][1][5], list[2] }, { "post 1", false })
+end)
+
+test("every_part_of_the_world_chat_can_be_off", function()
+    named(function()
+        local F = Config.Features
+        F.feedPictures, F.feedReplies, F.feedLikes, F.feedReposts, F.feedReport, F.feedFollow = false, false, false, false, false, false
+    end)
+    Config.DatabaseAddPicture(1, { name = "k3f0x9a2m7qd", width = 900, height = 1200 })
+    eq(select(2, post(1, "x", { "k3f0x9a2m7qd" })), "post_bad")
+    local id = post(1, "x")
+    eq(select(2, post(2, "y", false, id)), "post_gone")
+    eq({ ask(2, "feed", "mark", id, 1, true), ask(2, "feed", "report", id), ask(2, "feed", "follow", 1, true), ask(2, "feed", "people", 1, true) }, { "silent", "silent", "silent", "silent" })
+    eq(select(2, ask(2, "feed", "list", false, "follows")), "failed")
+    named(function() Config.Features.feedLikes = false end)
+    id = post(1, "x")
+    eq(select(2, ask(2, "feed", "mark", id, 1, true)), "failed")
+    town(function()
+        for _, app in ipairs(Config.Apps) do
+            if app.id == "feed" then
+                app.enable = false
+            end
+        end
+    end)
+    eq(world.net.feed, nil)
+end)
+
+test("a_hook_reads_a_post_first_and_an_empty_phone_has_none", function()
+    named()
+    Config.Hooks.WillPost = function(_, p) return p.text ~= "rude", "Not like that" end
+    eq(select(2, post(1, "rude")), "Not like that")
+    post(1, "nice")
+    ask(1, "self", "wipe")
+    eq(next(world.db.posts), nil)
+    eq(ask(2, "feed", "list")[1], {})
 end)

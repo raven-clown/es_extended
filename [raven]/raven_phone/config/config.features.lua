@@ -29,4 +29,48 @@ Config.Features = {
     typing = true,
     read = true,
     report = true,
+
+    --@ In the bank app: sending money, to a phone number and not only to the number of an account, the people of the last transfers,
+    --@ and a slip for everything that came or went
+    transfer = true,
+    phoneNumber = true,
+    recent = true,
+    slip = true,
+
+    --@ Giving a contact to somebody nearby, or as a code others scan. The same for the number of an account
+    near = true,
+    codes = true,
+    shareAccount = true,
+
+    --@ Money in a chat: sending it, asking for it, and asking several people of a group at once. Paying needs transfer,
+    --@ sending needs phoneNumber too
+    chatMoney = true,
+    bills = true,
+    split = true,
+
+    --@ In the world chat: pictures, answers, likes, bringing a post up again, following people, and reporting a post to the staff
+    feedPictures = true,
+    feedReplies = true,
+    feedLikes = true,
+    feedReposts = true,
+    feedFollow = true,
+    feedReport = true,
+
+    --@ Private accounts, choosing who a post or a story is for, and close friends as one of the choices. All three need feedFollow
+    feedPrivate = true,
+    feedAudience = true,
+    feedClose = true,
+
+    --@ Stories that are gone after a day, hearts for them, and who saw the own ones
+    stories = true,
+    storyHearts = true,
+    storySeen = true,
+    storySongs = true,
+
+    --@ In the music app: playlists, letting people nearby hear it, and going on while the phone is put away.
+    --@ Searching by name needs a key: config.music.lua
+    playlists = true,
+    musicSpeaker = true,
+    musicAway = true,
+    musicSearch = true,
 }

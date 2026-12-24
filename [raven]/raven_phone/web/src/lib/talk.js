@@ -6,6 +6,9 @@ export const PLACE = 3;
 export const CARD = 4;
 export const EVENT = 5;
 export const DATE = 6;
+export const ACCOUNT = 7;
+export const BILL = 8;
+export const PAID = 9;
 export const PAIR = 1;
 export const GROUP = 2;
 export const SERVICE = 3;
@@ -31,6 +34,15 @@ export function readBody(kind, body) {
   if (kind === DATE) {
     const [id, at, ...rest] = text.split(" ");
     return { id: Number(id), at: Number(at) || 0, title: rest.join(" ") };
+  }
+  if (kind === ACCOUNT) return { number: text };
+  if (kind === BILL) {
+    const [id, amount, count, ...rest] = text.split(" ");
+    return { id: Number(id), amount: Number(amount) || 0, count: Number(count) || 1, note: rest.join(" ") };
+  }
+  if (kind === PAID) {
+    const [ref, uid, amount, ...rest] = text.split(" ");
+    return { ref, uid: Number(uid), amount: Number(amount) || 0, note: rest.join(" ") };
   }
   if (kind === PICTURE) {
     const [name, width, height, ...rest] = text.split(" ");

@@ -47,6 +47,29 @@ end
 Config.Hooks.Reported = function(playerId, report)
 end
 
+--@ Before a post or an answer in the world chat. post = { text, pictures, root, audience }, root is the post an answer is below,
+--@ audience 0 everybody, 1 followers, 2 close friends. The place for a list of words nobody may use, or for people who may not write
+Config.Hooks.WillPost = function(playerId, post)
+    return true
+end
+
+--@ post = { id, text, pictures, root, audience }
+Config.Hooks.Posted = function(playerId, post)
+end
+
+--@ Before a story. story = { text, picture, song, title, audience }, song is the number of the clip
+Config.Hooks.WillStory = function(playerId, story)
+    return true
+end
+
+--@ story = { id, text, picture, song, audience }
+Config.Hooks.StoryPosted = function(playerId, story)
+end
+
+--@ Somebody reported a post or a story: { id, text, pictures, number, story, song }. number is who wrote it, story is true for a story
+Config.Hooks.PostReported = function(playerId, report)
+end
+
 --@ Before a player calls a number, digits only
 Config.Hooks.WillCall = function(playerId, number)
     return true

@@ -5,10 +5,11 @@
   import Sheet from "./Sheet.svelte";
   import Skeleton from "./Skeleton.svelte";
   import { added, loadPhotos, photos } from "../lib/photos.svelte.js";
+  import { FITS, sizeText } from "../lib/sizes.js";
   import { phone, pictureUrl, t } from "../lib/phone.svelte.js";
 
   // onpick gets the name of a picture, or null for none
-  let { onclose, onpick, none = false } = $props();
+  let { onclose, onpick, none = false, fit = null } = $props();
   let adding = $state(false);
   onMount(loadPhotos);
   const pick = (name) => {
@@ -18,13 +19,14 @@
 </script>
 
 {#if adding}
-  <AddPicture onclose={() => (adding = false)} ondone={(row) => { added(row); pick(row.name); }} />
+  <AddPicture {fit} onclose={() => (adding = false)} ondone={(row) => { added(row); pick(row.name); }} />
 {:else}
   <Sheet title={t("photo_pick")} {onclose}>
+    {#if fit}<p class="fit">{t(...FITS[fit])}</p>{/if}
     {#if photos.list}
       <div class="grid">
         {#if phone.cfg.pictures.enable}<button class="new press" onclick={() => (adding = true)}><Icon name="plus" size={30} />{t("add")}</button>{/if}
-        {#each photos.list as p (p.name)}<button class="press" onclick={() => pick(p.name)}><img src={pictureUrl(p.name, true)} alt="" loading="lazy" /></button>{/each}
+        {#each photos.list as p (p.name)}<button class="press" onclick={() => pick(p.name)}><img src={pictureUrl(p.name, true)} alt="" loading="lazy" /><small>{sizeText(p.width, p.height)}</small></button>{/each}
       </div>
     {:else}<Skeleton rows={6} columns={3} height={126} />{/if}
     {#if none}<button class="btn press" onclick={() => pick(null)}>{t("photo_no")}</button>{/if}
@@ -40,7 +42,14 @@
     overflow: hidden auto;
     border-radius: 18px;
   }
+  .fit {
+    margin: -8px 6px 14px;
+    font-size: calc(14.5px * var(--t));
+    line-height: 1.5;
+    color: var(--tx2);
+  }
   .grid button {
+    position: relative;
     height: 126px;
     border-radius: 14px;
     overflow: hidden;
@@ -54,6 +63,16 @@
     color: var(--link);
     font-weight: 500;
     font-size: 14.5px;
+  }
+  small {
+    position: absolute;
+    left: 6px;
+    bottom: 6px;
+    padding: 1px 7px;
+    border-radius: 7px;
+    font: 500 11.5px/17px var(--head);
+    color: #fff;
+    background: rgba(6, 9, 16, 0.62);
   }
   img {
     width: 100%;

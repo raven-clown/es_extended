@@ -7,6 +7,8 @@ local ANSWER_MS <const> = 12000
 --@ page: the web page is there. booted: it knows this character. asked: the server was asked to open and has not answered
 local page, booted, shown, asked = false, false, false, false
 local typing, light = false, false
+--@ The page plays music, also while the phone is put away
+local playing = false
 local model = 1
 local blocked = {}
 local job = nil
@@ -264,17 +266,17 @@ if Config.Open.command then
     RegisterKeyMapping(Config.Open.command, L.key_open, "keyboard", Config.Open.key)
 end
 
-local function finish(id, value, why)
+local function finish(id, value, why, extra)
     local cb = pending[id]
     if cb then
         pending[id] = nil
-        cb({ value = value, why = reason(why) })
+        cb({ value = value, why = reason(why), extra = extra })
     end
 end
 
 RegisterNetEvent("raven_phone:answer", finish)
 
-local EVENTS <const> = { self = true, plan = true, picture = true, app = true, chat = true, call = Config.Calls.enable }
+local EVENTS <const> = { self = true, plan = true, bank = true, share = true, bill = true, feed = true, story = Config.Features.stories, music = true, picture = true, app = true, chat = true, call = Config.Calls.enable }
 
 --@ { event, what, args, count }. Empty places in args are false, a list with holes does not survive the way
 RegisterNUICallback("ask", function(data, cb)
@@ -288,6 +290,11 @@ RegisterNUICallback("ask", function(data, cb)
             cb({ value = value, why = why })
         end)
         return
+    end
+    --@ Who is next to the player is something the page can not know
+    if data.event == "share" and (data.what == "near" or data.what == "scan") then
+        local S = Config.Share
+        args, data.count = { Around.near(data.what == "near" and S.range or S.scan, S.most) }, 1
     end
     lastId = lastId + 1
     local id = lastId
@@ -373,9 +380,18 @@ end)
 --@ The phone rings or is quiet again. People nearby hear that
 RegisterNUICallback("loud", function(data, cb)
     cb({})
+    if data.kind == "playing" then
+        playing = data.off ~= true
+        return
+    end
     local A = Config.Around
     if data.off then
         Around.stop(data.kind)
+    elseif data.kind == "music" then
+        local S = Config.Music.speaker
+        if Config.Features.musicSpeaker then
+            Around.start("music", S.range, S.most, data.song, data.volume, tonumber(data.at) or 0)
+        end
     elseif not A.enable then
         return
     elseif data.kind == "ping" and A.notices then
@@ -423,7 +439,7 @@ end
 
 RegisterNUICallback("ready", function(_, cb)
     page = true
-    local P, M = Config.Pictures, Config.Messages
+    local P, M, S, T = Config.Pictures, Config.Messages, Config.Stories, Config.Music
     local services = {}
     for i, service in ipairs(Config.Services or {}) do
         services[i] = { name = service.name, number = service.number }
@@ -438,8 +454,10 @@ RegisterNUICallback("ready", function(_, cb)
             messages = { length = M.length, page = M.page, unsend = M.unsend, people = M.people, groupName = M.groupName, nick = M.nick, themes = M.themes, pins = M.pins, mute = M.mute },
             features = Config.Features, plans = Config.Plans, vibrate = Config.Vibrate, around = Config.Around, quiet = Config.Quiet, alarm = Config.Alarm, motion = Config.Motion,
             calls = { enable = Config.Calls.enable, people = Config.Calls.people, hide = Config.Calls.hide, speaker = Config.Calls.speaker.enable, services = services },
+            share = { wait = Config.Share.wait, minutes = Config.Share.minutes }, bills = { note = Config.Bills.note }, feed = { length = Config.Feed.length, pictures = Config.Feed.pictures },
+            stories = { length = S.length, seconds = S.seconds, papers = S.papers, hours = S.hours }, music = { clips = T.clips, player = T.player, cover = T.cover, large = T.large, name = T.name, volume = T.speaker.volume },
             pictures = {
-                enable = P.enable, ways = P.ways, hosts = P.hosts, side = P.side, size = P.size, quality = P.quality, smallSide = P.smallSide, smallSize = P.smallSize,
+                enable = P.enable, ways = P.ways, hosts = P.hosts, side = P.side, size = P.size, linkSize = P.linkSize, quality = P.quality, smallSide = P.smallSide, smallSize = P.smallSize,
                 most = P.most, api = address(), files = P.public or address() .. "/p",
             },
         },
@@ -551,8 +569,9 @@ AddEventHandler(Config.EventRoute.playerLogout, function()
 end)
 
 AddEventHandler(Config.EventRoute.itemRemoved, function(_, count)
-    if (count or 0) <= 0 and (shown or light) and not carries() then
-        light = false
+    if (count or 0) <= 0 and (shown or light or Around.has("music") or playing) and not carries() then
+        light, playing = false, false
+        send("gone")
         close()
         TriggerServerEvent("raven_phone:open", false)
     end
@@ -568,11 +587,13 @@ local function notify(value)
 end
 
 --@ Of messages, for a page that shows them right away
-local LIVE <const> = { message = true, read = true, typing = true, react = true, unsent = true, room = true, gone = true, plan = true }
+local LIVE <const> = { message = true, read = true, typing = true, react = true, unsent = true, room = true, gone = true, plan = true, bank = true, bill = true, share = true, feed = true }
 
 RegisterNetEvent("raven_phone:push", function(what, a, b, ...)
     if what == "notice" then
         notify(a)
+    elseif what == "banks" then
+        send("banks", { on = a })
     elseif what == "number" then
         send("number", { number = a })
     elseif LIVE[what] then
@@ -582,7 +603,7 @@ RegisterNetEvent("raven_phone:push", function(what, a, b, ...)
         elseif what == "gone" then
             badges.messages = b
         end
-        send("live", { what = what, args = { a, b, ... }, has = what ~= "message" and what ~= "plan" or carries() })
+        send("live", { what = what, args = { a, b, ... }, has = what ~= "message" and what ~= "plan" and what ~= "bank" and what ~= "share" and what ~= "feed" or carries() })
     elseif what == "waiting" then
         badges.messages, badges.calls = a, b
         send("badge", { id = "messages", count = a })

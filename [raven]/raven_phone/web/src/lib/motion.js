@@ -47,4 +47,5 @@ export const fold = (node) => {
   const height = node.offsetHeight;
   return move("normal", (t) => `opacity:${t};height:${height * t}px;overflow:hidden`);
 };
+export const print = () => move("open", (t, u) => `clip-path:inset(0 0 ${u * 100}% 0);transform:translateY(${u * -26}px)`);
 export const lift = () => move("lock", (t, u) => `transform:translateY(${u * -100}%)`);

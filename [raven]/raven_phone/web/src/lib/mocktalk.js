@@ -177,6 +177,13 @@ export function talk({ thai, pictures, push, empty, people }) {
     now.push({ id: ++turn, state: 2, at: Date.now(), people: [uid ? leg(uid, 1) : [-1, false, false, false, 1, false]], muted: false, service });
     tell();
   };
+  chat.write = (n, sender, kind, body, minutes = 0) => {
+    const m = [id(minutes), sender, kind, body, false];
+    const r = find(n);
+    r.messages.push(m);
+    r.messages.sort((x, y) => x[0] - y[0]);
+    return m;
+  };
   window.phoneSay = incoming;
   return { chat, call, plan, badges: empty ? {} : { messages: 2, calls: 2 } };
 }

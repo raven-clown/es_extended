@@ -24,6 +24,11 @@ function Config.FrameworkName(playerId)
     return exports.raven_core:getName(playerId)
 end
 
+--@ The group of the player, for example "admin"
+function Config.FrameworkGroup(playerId)
+    return exports.raven_core:getGroup(playerId)
+end
+
 --@ How many of each item the player has: { phone_pro_max = 1 }
 function Config.FrameworkCounts(playerId, names)
     return exports.raven_core:getItemCounts(playerId, names) or {}
@@ -64,6 +69,11 @@ function Config.FrameworkNotify(playerId, key, kind, ...)
     TriggerClientEvent("raven_phone:notify", playerId, notice.pack(key, kind, ...))
 end
 
+--@ What a player wrote, on one line and without formatting, so it can not look like a line of the log
+local function plain(text)
+    return (tostring(text):gsub("[\r\n]+", " "):gsub("([\\%*_~`|>#%[%]%(%)<:])", "\\%1"))
+end
+
 --@ raven_logs when it runs, the Discord logs of the core otherwise
 ---@param actor number|string|nil A player id or an identifier
 ---@param fields table|nil { { name, value }, ... }
@@ -72,6 +82,9 @@ function Config.FrameworkLog(title, message, actor, fields, data)
     local category = Config.LogCategory
     if type(category) ~= "string" or category == "" or Config.Logs and Config.Logs[title] == false then
         return
+    end
+    for _, field in ipairs(fields or {}) do
+        field.value = plain(field.value)
     end
     if GetResourceState("raven_logs") == "started" then
         local ok = pcall(function()
@@ -89,8 +102,12 @@ function Config.FrameworkLog(title, message, actor, fields, data)
             return
         end
     end
-    for _, field in ipairs(fields or {}) do
-        message = ("%s\n%s: %s"):format(message, field.name, field.value)
+    local lines = {}
+    for line in tostring(message):gmatch("[^\r\n]+") do
+        lines[#lines + 1] = "> " .. plain(line)
     end
-    pcall(ESX.DiscordLog, category, title, "default", message, actor)
+    for _, field in ipairs(fields or {}) do
+        lines[#lines + 1] = ("%s: %s"):format(field.name, field.value)
+    end
+    pcall(ESX.DiscordLog, category, title, "default", table.concat(lines, "\n"), actor)
 end

@@ -841,6 +841,7 @@ function ASK.leave(person, id)
         rooms[id] = nil
         Config.DatabaseDropRoom(id)
         Config.DatabaseDropPlans(id)
+        Config.DatabaseDropBills(id)
         return person.unread or 0
     end
     if not admins then
@@ -858,6 +859,12 @@ function ASK.block(person, number, on)
         return false, "number_none"
     end
     Config.DatabaseBlock(person.uid, card.uid, on == true)
+    person.hidden = nil
+    if on == true then
+        Config.DatabaseUnfollow(person.uid, card.uid)
+        PhoneCircle.forget(person.uid)
+        PhoneCircle.forget(card.uid)
+    end
     local pair = Chat.pair(person.uid, card.uid)
     for _, room in pairs(rooms) do
         if room.pair == pair then
@@ -895,7 +902,7 @@ function ASK.report(person, id, message)
     return true
 end
 
---@ For the calendar, whose appointments belong to rooms
+--@ For the calendar and for money, which belong to rooms
 Chats.enter, Chats.shape, Chats.post, Chats.event, Chats.push = enter, shape, post, event, push
 
 ---@return table<integer, table> members by uid, empty when the room is gone
