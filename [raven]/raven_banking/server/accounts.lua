@@ -33,6 +33,8 @@ function Accounts.tidy(row)
     for _, name in ipairs({ "frozen", "notice", "asker", "asked" }) do
         row[name] = row[name] and math.tointeger(row[name]) or 0
     end
+    --@ Only whether there is a PIN. The database answers with a number or true
+    row.coded = row.coded == true or row.coded == 1
     return row
 end
 local tidy <const> = Accounts.tidy

@@ -376,18 +376,35 @@ function BankBook.new(config, warn)
         return byChannel[name]
     end
 
-    --@ An ATM that came in with /bankscan
-    function self.found(name, id, x, y, z)
+    --@ An ATM that staff added in the game
+    ---@param model integer|nil Which of the models of the place stands there, nil when the map has it
+    function self.found(name, id, x, y, z, heading, model)
         local place = byPlace[name]
         if not place then
             return nil
         end
-        local point = { index = BankBook.FOUND + id, coords = { x = x, y = y, z = z }, radius = place.radius }
+        local point = { index = BankBook.FOUND + id, coords = { x = x, y = y, z = z }, radius = place.radius, heading = heading, model = model and place.models[model] or nil }
         if place.at[point.index] then
             return nil
         end
         place.at[point.index] = point
         place.points[#place.points + 1] = point
+        return point
+    end
+
+    --@ Staff took it away
+    function self.lost(name, index)
+        local place = byPlace[name]
+        if not place or index < BankBook.FOUND or not place.at[index] then
+            return nil
+        end
+        local point = place.at[index]
+        place.at[index] = nil
+        for i = #place.points, 1, -1 do
+            if place.points[i] == point then
+                table.remove(place.points, i)
+            end
+        end
         return point
     end
 

@@ -11,7 +11,7 @@ for _, file in ipairs({ "general", "locale", "events", "features", "rights", "ac
 end
 
 load_module("raven_banking/config/config.places.lua")
-for _, file in ipairs({ "number", "limits", "move", "wire", "envelope", "features", "rights", "book" }) do
+for _, file in ipairs({ "number", "limits", "move", "office", "wire", "envelope", "features", "rights", "book" }) do
     load_module("raven_banking/shared/domain/" .. file .. ".lua")
 end
 
@@ -225,7 +225,8 @@ test("features: true, false and options, and what is off stays off below", funct
     local said, say = complaints()
     local all = F.read(Config.Features, say)
     eq(said, {})
-    eq(#F.NAMES, 11)
+    eq(#F.NAMES, 16)
+    eq({ all.card, all.pin, all.approve, all.payAll, all.schedule }, { false, false, false, false, false })
     eq(all.playerId, { distance = false, name = "short" })
     local some = F.read({ playerId = { distance = 10 }, share = false }, say)
     eq({ some.playerId.distance, some.playerId.name, some.share, some.agency }, { 10, "short", false, {} })
@@ -235,6 +236,51 @@ test("features: true, false and options, and what is off stays off below", funct
     local wrong = F.read({ number = "yes", playerId = { distance = -1, name = "both", far = 1 }, robbery = true }, say)
     eq({ wrong.number, wrong.playerId.distance, wrong.playerId.name }, { false, false, "short" })
     eq(#said, 5)
+end)
+
+test("features: the ones that change how a bank is used are off until somebody turns them on", function()
+    local F = BankFeatures
+    local said, say = complaints()
+    local bare = F.read({}, say)
+    eq({ bare.card, bare.pin, bare.approve, bare.payAll, bare.schedule, bare.share }, { false, false, false, false, false, {} })
+    local on = F.read({ card = { items = "gold_card" }, pin = true, approve = { from = 100 }, payAll = { who = "duty" }, schedule = { daily = false } }, say)
+    eq(on.card, { items = "gold_card" })
+    eq(on.pin, { digits = 4, tries = 3, minutes = 15, must = false })
+    eq(on.approve, { from = 100, hours = 24, split = true, shared = false, bosses = false, open = 5 })
+    eq({ on.payAll.who, on.payAll.most, on.schedule.daily, on.schedule.weekly }, { "duty", 50000, false, true })
+    local place = F.read({ pin = { digits = 6 } }, say, on)
+    eq({ place.pin.digits, place.pin.tries, place.approve.from }, { 6, 3, 100 }, "a place that says nothing has what the server has")
+    eq(F.read({ pin = true }, say, bare).pin, false, "off for the server is off everywhere")
+    eq(said, {})
+    F.read({ card = { items = {} }, pin = { digits = 3 }, payAll = { who = "nobody" } }, say)
+    eq(#said, 3)
+end)
+
+test("office: dates of a transfer that repeats", function()
+    local O = BankOffice
+    local function at(year, month, day, hour)
+        return os.time({ year = year, month = month, day = day, hour = hour or 12 })
+    end
+    local first = at(2026, 1, 31)
+    eq(O.at(first, 3, 1), at(2026, 2, 28), "the 31st is the last day of a shorter month")
+    eq(O.at(first, 3, 2), at(2026, 3, 31))
+    eq(O.at(first, 3, 12), at(2027, 1, 31))
+    eq(O.at(first, 1, 1), at(2026, 2, 1))
+    eq(O.at(first, 2, 2), at(2026, 2, 14))
+    eq(O.next(first, 3, first), at(2026, 2, 28))
+    eq(O.next(first, 3, at(2026, 2, 28)), at(2026, 3, 31))
+    eq(O.next(first, 3, at(2028, 2, 10)), at(2028, 2, 29), "years without the server are not paid one by one")
+    eq(O.next(first, 1, at(2026, 2, 5, 11)), at(2026, 2, 5))
+    eq(O.next(first, 2, at(2026, 2, 8)), at(2026, 2, 14))
+    eq(O.next(first, 2, first - 5), first)
+    for every = 1, 3 do
+        local now = first
+        for _ = 1, 400 do
+            local due = O.next(first, every, now)
+            assert(due > now and due - now <= (every == 3 and 31 or every == 2 and 7 or 1) * 86400 + 3600, ("%d: %d after %d"):format(every, due, now))
+            now = due
+        end
+    end
 end)
 
 test("rights: a set with a mistake is left out, and a grade without one gets nothing", function()

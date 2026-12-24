@@ -4,6 +4,7 @@
   import History from "../History.svelte";
   import Icon from "../Icon.svelte";
   import Pane from "../Pane.svelte";
+  import Pin from "./Pin.svelte";
   import Segmented from "../Segmented.svelte";
   import SubtleNumber from "../SubtleNumber.svelte";
   import { bank, chosen, money, t, want } from "../../lib/bank.svelte.js";
@@ -14,13 +15,14 @@
   const account = $derived(chosen());
   const modes = $derived(["withdraw", "deposit", "transfer", "history"].filter((name) => bank.rules[name] && (name === "history" || !account?.can || account.can[name])));
   const number = $derived(account?.number);
+  const shut = $derived(account?.lock === "ask" || account?.lock === "none");
   const place = $derived(Math.max(0, bank.accounts.findIndex((entry) => entry.number === account?.number)));
 
   let wanted = $state("withdraw");
   const mode = $derived(modes.includes(wanted) ? wanted : (modes[0] ?? null));
 
   $effect(() => {
-    if (mode === "history") want(number);
+    if (mode === "history" && !shut) want(number);
   });
 
   function turn(by) {
@@ -42,11 +44,15 @@
     {/if}
   </div>
   <section class="pane">
+    {#if shut}
+      {#key account.number}<Pin {account} />{/key}
+    {:else}
     <Segmented items={modes.map((name) => ({ name, label: t(name), icon: name }))} value={mode} onchange={(name) => (wanted = name)} />
     {#if mode === "history"}
       <History book={bank.history[account?.number]} number={account?.number} />
     {:else if mode}
       <Pane {mode} {account} brief />
+    {/if}
     {/if}
   </section>
 </div>

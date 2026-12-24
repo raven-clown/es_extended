@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { afterwards, counted, feeOf, isFull, mostOf, problem } from "../src/lib/rules.js";
+import { afterwards, counted, feeOf, isFull, mostOf, payout, problem } from "../src/lib/rules.js";
 import { digits, initial, rgb, shape, when } from "../src/lib/format.js";
 
 test("the fee is the one of the server", () => {
@@ -9,6 +9,15 @@ test("the fee is the one of the server", () => {
   assert.equal(feeOf({ fee: { flat: 0, percent: 1 } }, 50), 1);
   assert.equal(feeOf({ fee: { flat: 0, percent: 1 } }, 49), 0);
   assert.equal(feeOf({ fee: { flat: 10, percent: 0 } }, 0), 0);
+});
+
+test("paying everybody adds up for all of them", () => {
+  assert.deepEqual(payout(500, 6, 3000, 50000), { total: 3000, why: null });
+  assert.equal(payout(500, 6, 2999, 50000).why, "no_money");
+  assert.equal(payout(50001, 1, 1e9, 50000).why, "most");
+  assert.equal(payout(500, 0, 3000, 50000).why, "empty");
+  assert.equal(payout(0, 6, 3000, 50000).why, "empty");
+  assert.equal(payout(500, 6, null, 50000).why, null);
 });
 
 test("accounts of others only count where the kind says in how many somebody can be", () => {

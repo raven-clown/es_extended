@@ -2,7 +2,7 @@ BankWindow = {}
 
 --@ The window. It gets the texts, kinds and places from here and sends back what the player wants
 
-local Window, Wire, Move, Number, Rights = BankWindow, BankWire, BankMove, BankNumber, BankRights
+local Window, Wire, Move, Number, Rights, Office = BankWindow, BankWire, BankMove, BankNumber, BankRights, BankOffice
 local L <const> = Config.Locale
 --@ $%s in a text is an amount of money, with the sign of the config
 for key, text in pairs(L) do
@@ -64,7 +64,7 @@ local function accountsOf(rows)
             frozen = account.frozen, closing = account.closing, notice = account.notice, why = account.why and L[account.why] or nil,
             many = kind.share ~= nil or kind.jobs ~= nil, equal = kind.share ~= nil and kind.share.equal, job = kind.jobs ~= nil,
             invite = open.rules.members and features.share and kind.share ~= nil and can.people == true, both = kind.close.both == true, split = kind.close.split == true,
-            start = kind.share and kind.share.rights or 0,
+            start = kind.share and kind.share.rights or 0, lock = account.lock,
         }
     end
     return out
@@ -80,6 +80,38 @@ local function invitesOf(rows)
         }
     end
     return out
+end
+
+local function shown(number)
+    return number and Number.show(number, Config.NumberFormat) or nil
+end
+
+--@ What waits for a second person
+local function approvalsOf(rows)
+    local out = {}
+    for i, row in ipairs(Wire.approvals.unpackAll(rows or {})) do
+        out[i] = {
+            id = row.id, kind = row.kind, label = L.asks[row.kind], number = row.number, amount = row.amount, who = row.who, me = row.me == true, other = shown(row.other),
+            person = row.person, people = row.people, every = row.every, note = row.note, till = row.till,
+        }
+    end
+    return out
+end
+
+--@ What the page has to know about the switches
+local function featuresOf(features)
+    local pin, payall, schedule = features.pin, features.payAll, features.schedule
+    local every = {}
+    for i, name in ipairs(schedule and Office.EVERY or {}) do
+        if schedule[name] then
+            every[#every + 1] = { index = i, name = name }
+        end
+    end
+    return {
+        number = features.number ~= false, playerId = features.playerId ~= false, notice = features.notice ~= false, slip = features.slip ~= false,
+        pin = pin and { digits = pin.digits, must = pin.must } or false, payAll = payall and { most = payall.most } or false,
+        schedule = schedule and #every > 0 and { every = every, least = schedule.least } or false,
+    }
 end
 
 local function rule(raw)
@@ -113,19 +145,20 @@ end
 ---@param place table|nil
 ---@param pointIndex integer
 ---@param payee table|nil { number, person } at a sign
-function Window.open(place, pointIndex, channel, accounts, cash, invites, payee)
+---@param approvals table|nil What waits for a second person, in a branch
+function Window.open(place, pointIndex, channel, accounts, cash, invites, payee, approvals)
     local again = open ~= nil
     open = { place = place, point = pointIndex, channel = channel, rules = place and place.rules or channel.rules }
     local rules = open.rules
     send("open", {
-        screen = channel.screen, title = place and place.named and place.label or channel.label, accounts = accountsOf(accounts), invites = invitesOf(invites), cash = cash,
+        screen = channel.screen, title = place and place.named and place.label or channel.label, accounts = accountsOf(accounts), invites = invitesOf(invites), approvals = approvalsOf(approvals), cash = cash,
         quick = channel.quick, colors = Config.Colors, kinds = kindsOf(), locale = L.ui, months = L.months, currency = Config.Currency,
         idle = tonumber(Config.IdleSeconds) or nil, format = Config.NumberFormat, nameMost = Config.NameMost, noteMost = Config.NoteMost, most = Config.AmountMost,
         rules = {
             deposit = rule(rules.deposit), withdraw = rule(rules.withdraw), transfer = rule(rules.transfer),
             history = rules.history, open = rules.open, close = rules.close, settings = rules.settings, members = rules.members,
         },
-        features = { number = rules.features.number ~= false, playerId = rules.features.playerId ~= false, notice = rules.features.notice ~= false, slip = rules.features.slip ~= false },
+        features = featuresOf(rules.features),
         rights = rightsOf(),
         payee = payee and { number = payee[1], person = payee[2], text = Number.show(payee[1], Config.NumberFormat), amount = place and place.amount } or nil,
     })
@@ -160,9 +193,9 @@ function Window.close()
     return true
 end
 
-function Window.accounts(rows, cash, invites)
+function Window.accounts(rows, cash, invites, approvals)
     if open then
-        send("accounts", { accounts = accountsOf(rows), invites = invitesOf(invites), cash = cash, kinds = kindsOf() })
+        send("accounts", { accounts = accountsOf(rows), invites = invitesOf(invites), approvals = approvalsOf(approvals), cash = cash, kinds = kindsOf() })
     end
 end
 
@@ -192,7 +225,9 @@ function Window.answer(request, ok, ...)
     if ok then
         return cb(nil, ...)
     end
-    cb({ ok = false, text = (Window.read(...)) })
+    local line, _, code = Window.read(...)
+    --@ Nothing left yet, but it is on its way to a second person
+    cb({ ok = false, text = line, asked = code == "approval_asked" or nil })
 end
 
 --@ Where something happened: the name of the place, or its channel and the street
@@ -267,6 +302,9 @@ on("members", function(data, cb)
     end, Wire.READS.members, whole(data.number))
 end)
 
+--@ Events whose text is an amount
+local SUMS <const> = { waits = true, approved = true, denied = true, payall = true, schedule = true, unschedule = true }
+
 on("log", function(data, cb)
     ask("raven_banking:read", cb, function(rows)
         local out = {}
@@ -275,7 +313,8 @@ on("log", function(data, cb)
             --@ 0 is the player who reads, nobody at all is a script or the console
             out[i] = {
                 id = row.id, at = Move.at(row.id), kind = name, label = L.log[name] or "", who = row.who ~= 0 and row.who or row.who == 0 and L.ui.you or nil,
-                person = row.person == 0 and L.ui.you or row.person, rights = row.rights ~= 0 and row.rights or nil, text = row.text,
+                person = row.person == 0 and L.ui.you or row.person, rights = row.rights ~= 0 and row.rights or nil,
+                text = SUMS[name] and tonumber(row.text) and Config.Currency .. Window.money(math.tointeger(tonumber(row.text))) or row.text,
             }
         end
         return { ok = true, rows = out }
@@ -295,10 +334,33 @@ on("people", function(_, cb)
     end, Wire.READS.people)
 end)
 
+on("schedules", function(data, cb)
+    ask("raven_banking:read", cb, function(rows)
+        local out = {}
+        for i, row in ipairs(Wire.schedules.unpackAll(rows)) do
+            row.other = shown(row.other)
+            row.mine = row.mine == true
+            out[i] = row
+        end
+        return { ok = true, rows = out }
+    end, Wire.READS.schedules, whole(data.number))
+end)
+
+on("staff", function(data, cb)
+    ask("raven_banking:read", cb, function(counts)
+        local out = {}
+        for i, count in ipairs(counts) do
+            out[i] = { who = i, label = L.ui["who_" .. Office.WHO[i]], count = count }
+        end
+        return { ok = true, rows = out }
+    end, Wire.READS.staff, whole(data.number))
+end)
+
 --@ What went well comes back with a text for the window
 local DONE <const> = {
     deposit = "deposited", withdraw = "withdrawn", transfer = "transferred", open = "opened", close = "closed_account", settings = "settings_saved", invite = "added",
     answer = "declined", member = "member_saved", remove = "removed", leave = "left", owner = "owner_given", grade = "member_saved", keep = "kept",
+    unlock = "pin_right", code = "pin_saved", judge = "approval_done", payall = "payall_started", schedule = "schedule_added", unschedule = "schedule_ended",
 }
 --@ The same when the server says so with its second value. For money that is still on its way it is checking
 local ELSE <const> = { close = "close_sent", invite = "invited", answer = "joined" }
@@ -320,6 +382,31 @@ end)
 
 on("transfer", function(data, cb)
     act("transfer", cb, whole(data.number), whole(data.amount), tostring(whole(data.to) or ""), text(data.note))
+end)
+
+on("unlock", function(data, cb)
+    act("unlock", cb, whole(data.number), text(data.code))
+end)
+
+--@ An empty text takes the PIN away
+on("code", function(data, cb)
+    act("code", cb, whole(data.number), text(data.code) or "")
+end)
+
+on("judge", function(data, cb)
+    act("judge", cb, whole(data.id), data.yes == true)
+end)
+
+on("payall", function(data, cb)
+    act("payall", cb, whole(data.number), whole(data.amount), whole(data.who), text(data.note))
+end)
+
+on("schedule", function(data, cb)
+    act("schedule", cb, whole(data.number), whole(data.amount), tostring(whole(data.to) or ""), text(data.note), whole(data.every), whole(data.times))
+end)
+
+on("unschedule", function(data, cb)
+    act("unschedule", cb, whole(data.id))
 end)
 
 on("create", function(data, cb)

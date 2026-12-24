@@ -10,14 +10,19 @@ local GRADES <const> = "raven_banking_grades"
 local LOG <const> = "raven_banking_log"
 local ENVELOPES <const> = "raven_banking_envelopes"
 local PARTS <const> = "raven_banking_parts"
+local APPROVALS <const> = "raven_banking_approvals"
+local PAYROLLS <const> = "raven_banking_payrolls"
+local WAGES <const> = "raven_banking_wages"
+local SCHEDULES <const> = "raven_banking_schedules"
 
 --@ Where the framework keeps its characters, the marks of raven_banking are in their metadata
-local USERS <const> = { table = "users", identifier = "identifier", metadata = "metadata" }
+local USERS <const> = { table = "users", identifier = "identifier", metadata = "metadata", job = "job", grade = "job_grade" }
 local MARKS <const> = "raven_banking"
 
 local M <const> = BankMove
 local R <const> = BankRights
 local E <const> = BankEnvelope
+local O <const> = BankOffice
 
 local function whole(value)
     return math.tointeger(tonumber(value))
@@ -73,6 +78,9 @@ function Config.DatabaseCreate()
             `notice` BIGINT UNSIGNED NOT NULL DEFAULT 0,
             `asker` INT UNSIGNED NOT NULL DEFAULT 0,
             `asked` INT UNSIGNED NOT NULL DEFAULT 0,
+            `pin` VARCHAR(128) NOT NULL DEFAULT '',
+            `tries` TINYINT UNSIGNED NOT NULL DEFAULT 0,
+            `locked` INT UNSIGNED NOT NULL DEFAULT 0,
             PRIMARY KEY (`id`),
             UNIQUE KEY `number` (`number`),
             KEY `owner` (`owner`, `kind`)
@@ -142,6 +150,8 @@ function Config.DatabaseCreate()
             `y` DOUBLE NOT NULL,
             `z` DOUBLE NOT NULL,
             `identifier` VARCHAR(64) NOT NULL DEFAULT '',
+            `heading` DOUBLE NOT NULL DEFAULT 0,
+            `model` VARCHAR(64) NOT NULL DEFAULT '',
             PRIMARY KEY (`id`)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin
     ]]):format(PLACES))
@@ -217,28 +227,100 @@ function Config.DatabaseCreate()
             KEY `state` (`state`, `envelope`)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin
     ]]):format(PARTS))
+    ask("query", ([[
+        CREATE TABLE IF NOT EXISTS `%s` (
+            `id` BIGINT UNSIGNED NOT NULL,
+            `kind` TINYINT UNSIGNED NOT NULL,
+            `state` TINYINT UNSIGNED NOT NULL,
+            `account` INT UNSIGNED NOT NULL,
+            `uid` INT UNSIGNED NOT NULL,
+            `amount` BIGINT UNSIGNED NOT NULL,
+            `target` BIGINT UNSIGNED NOT NULL DEFAULT 0,
+            `about` BIGINT UNSIGNED NOT NULL DEFAULT 0,
+            `note` VARCHAR(255) NOT NULL DEFAULT '',
+            `channel` VARCHAR(32) NOT NULL DEFAULT '',
+            `place` VARCHAR(48) NOT NULL DEFAULT '',
+            `till` INT UNSIGNED NOT NULL,
+            `judge` INT UNSIGNED NOT NULL DEFAULT 0,
+            `ref` VARCHAR(128) NULL,
+            PRIMARY KEY (`id`),
+            UNIQUE KEY `ref` (`ref`),
+            KEY `account` (`account`, `state`),
+            KEY `state` (`state`, `till`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin
+    ]]):format(APPROVALS))
+    ask("query", ([[
+        CREATE TABLE IF NOT EXISTS `%s` (
+            `id` BIGINT UNSIGNED NOT NULL,
+            `state` TINYINT UNSIGNED NOT NULL,
+            `account` INT UNSIGNED NOT NULL,
+            `uid` INT UNSIGNED NOT NULL,
+            `amount` BIGINT UNSIGNED NOT NULL,
+            `note` VARCHAR(255) NOT NULL DEFAULT '',
+            PRIMARY KEY (`id`),
+            KEY `state` (`state`, `id`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin
+    ]]):format(PAYROLLS))
+    ask("query", ([[
+        CREATE TABLE IF NOT EXISTS `%s` (
+            `payroll` BIGINT UNSIGNED NOT NULL,
+            `uid` INT UNSIGNED NOT NULL,
+            `state` TINYINT UNSIGNED NOT NULL DEFAULT 0,
+            PRIMARY KEY (`payroll`, `uid`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin
+    ]]):format(WAGES))
+    ask("query", ([[
+        CREATE TABLE IF NOT EXISTS `%s` (
+            `id` BIGINT UNSIGNED NOT NULL,
+            `state` TINYINT UNSIGNED NOT NULL,
+            `account` INT UNSIGNED NOT NULL,
+            `uid` INT UNSIGNED NOT NULL,
+            `target` BIGINT UNSIGNED NOT NULL,
+            `amount` BIGINT UNSIGNED NOT NULL,
+            `note` VARCHAR(255) NOT NULL DEFAULT '',
+            `every` TINYINT UNSIGNED NOT NULL,
+            `first` INT UNSIGNED NOT NULL,
+            `due` INT UNSIGNED NOT NULL,
+            `times` SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+            `misses` TINYINT UNSIGNED NOT NULL DEFAULT 0,
+            `away` TINYINT UNSIGNED NOT NULL DEFAULT 0,
+            `channel` VARCHAR(32) NOT NULL DEFAULT '',
+            PRIMARY KEY (`id`),
+            KEY `due` (`state`, `away`, `due`),
+            KEY `account` (`account`, `state`),
+            KEY `uid` (`uid`, `state`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin
+    ]]):format(SCHEDULES))
 end
 
 --@ Columns that came with a later version, for tables that are there already
 function Config.DatabaseUpgrade()
     for _, column in ipairs({
-        { "frozen", "INT UNSIGNED NOT NULL DEFAULT 0" },
-        { "reason", "VARCHAR(255) NOT NULL DEFAULT ''" },
-        { "notice", "BIGINT UNSIGNED NOT NULL DEFAULT 0" },
-        { "asker", "INT UNSIGNED NOT NULL DEFAULT 0" },
-        { "asked", "INT UNSIGNED NOT NULL DEFAULT 0" },
+        { ACCOUNTS, "frozen", "INT UNSIGNED NOT NULL DEFAULT 0" },
+        { ACCOUNTS, "reason", "VARCHAR(255) NOT NULL DEFAULT ''" },
+        { ACCOUNTS, "notice", "BIGINT UNSIGNED NOT NULL DEFAULT 0" },
+        { ACCOUNTS, "asker", "INT UNSIGNED NOT NULL DEFAULT 0" },
+        { ACCOUNTS, "asked", "INT UNSIGNED NOT NULL DEFAULT 0" },
+        { ACCOUNTS, "pin", "VARCHAR(128) NOT NULL DEFAULT ''" },
+        { ACCOUNTS, "tries", "TINYINT UNSIGNED NOT NULL DEFAULT 0" },
+        { ACCOUNTS, "locked", "INT UNSIGNED NOT NULL DEFAULT 0" },
+        { PLACES, "heading", "DOUBLE NOT NULL DEFAULT 0" },
+        { PLACES, "model", "VARCHAR(64) NOT NULL DEFAULT ''" },
     }) do
-        local there = ask("scalar", "SELECT 1 FROM `information_schema`.`COLUMNS` WHERE `TABLE_SCHEMA` = DATABASE() AND `TABLE_NAME` = ? AND `COLUMN_NAME` = ?", { ACCOUNTS, column[1] })
+        local there = ask("scalar", "SELECT 1 FROM `information_schema`.`COLUMNS` WHERE `TABLE_SCHEMA` = DATABASE() AND `TABLE_NAME` = ? AND `COLUMN_NAME` = ?", { column[1], column[2] })
         if not there then
-            ask("query", ("ALTER TABLE `%s` ADD COLUMN `%s` %s"):format(ACCOUNTS, column[1], column[2]))
+            ask("query", ("ALTER TABLE `%s` ADD COLUMN `%s` %s"):format(column[1], column[2], column[3]))
         end
     end
 end
 
 --@ The highest number given to a move or a row of the history
 function Config.DatabaseLast()
-    return whole(ask("scalar", ("SELECT GREATEST(COALESCE((SELECT MAX(`id`) FROM `%s`), 0), COALESCE((SELECT MAX(`id`) FROM `%s`), 0), COALESCE((SELECT MAX(`id`) FROM `%s`), 0), COALESCE((SELECT MAX(`id`) FROM `%s`), 0))")
-        :format(MOVES, HISTORY, LOG, ENVELOPES))) or 0
+    local each = {}
+    for i, name in ipairs({ MOVES, HISTORY, LOG, ENVELOPES, APPROVALS, PAYROLLS, SCHEDULES }) do
+        each[i] = ("COALESCE((SELECT MAX(`id`) FROM `%s`), 0)"):format(name)
+    end
+    return whole(ask("scalar", ("SELECT GREATEST(%s)"):format(table.concat(each, ", ")))) or 0
 end
 
 --@ People
@@ -281,13 +363,30 @@ function Config.DatabaseKnows(identifier)
     return ask("scalar", ("SELECT 1 FROM `%s` WHERE `%s` = ?"):format(USERS.table, USERS.identifier), { identifier }) ~= nil
 end
 
+--@ The job somebody has who may not be here: { job, grade }, nil without a row
+function Config.DatabaseJobOf(identifier)
+    local row = ask("single", ("SELECT `%s` AS `job`, `%s` AS `grade` FROM `%s` WHERE `%s` = ?"):format(USERS.job, USERS.grade, USERS.table, USERS.identifier), { identifier })
+    return row and { job = row.job, grade = whole(row.grade) or 0 } or nil
+end
+
+--@ Everybody with the job, also who is not here: { { uid, identifier }, ... }. Whoever never had an account gets a number first
+function Config.DatabaseWorkers(job, most)
+    ask("update", ("INSERT IGNORE INTO `%s` (`identifier`) SELECT `%s` FROM `%s` WHERE `%s` = ? LIMIT %d"):format(PEOPLE, USERS.identifier, USERS.table, USERS.job, most), { job })
+    local rows = ask("query", ("SELECT p.`uid`, p.`identifier` FROM `%s` u JOIN `%s` p ON p.`identifier` = u.`%s` WHERE u.`%s` = ? LIMIT %d")
+        :format(USERS.table, PEOPLE, USERS.identifier, USERS.job, most), { job }) or {}
+    for _, row in ipairs(rows) do
+        row.uid = whole(row.uid)
+    end
+    return rows
+end
+
 --@ Accounts
 
-local ACCOUNT <const> = "`id`, `number`, `kind`, `owner`, `name`, `color`, `balance`, `state`, `frozen`, `reason`, `notice`, `asker`, `asked`"
+local ACCOUNT <const> = "`id`, `number`, `kind`, `owner`, `name`, `color`, `balance`, `state`, `frozen`, `reason`, `notice`, `asker`, `asked`, (`pin` <> '') AS `coded`"
 --@ The same with the owner as uid and person
 local VIEW <const> = [[
     a.`id`, a.`number`, a.`kind`, a.`owner`, a.`name`, a.`color`, a.`balance`, a.`state`, a.`frozen`, a.`reason`, a.`notice`, a.`asker`, a.`asked`,
-    p.`uid`, p.`name` AS `person`
+    (a.`pin` <> '') AS `coded`, p.`uid`, p.`name` AS `person`
 ]]
 --@ And with what the table says about one player: their row as a member, and the row of their grade
 local REACH <const> = VIEW .. [[,
@@ -1058,12 +1157,241 @@ function Config.DatabaseWrong(after, most)
     return rows, last
 end
 
---@ ATMs of added maps
+--@ PIN
 
-function Config.DatabasePlaces()
-    return ask("query", ("SELECT `id`, `place`, `x`, `y`, `z` FROM `%s` ORDER BY `id`"):format(PLACES)) or {}
+--@ { pin = what server/pin.lua made of it, "" without one, tries = wrong ones in a row, locked = until when }
+function Config.DatabasePin(id)
+    local row = ask("single", ("SELECT `pin`, `tries`, `locked` FROM `%s` WHERE `id` = ?"):format(ACCOUNTS), { id })
+    return row and { pin = row.pin, tries = whole(row.tries) or 0, locked = whole(row.locked) or 0 } or nil
 end
 
-function Config.DatabaseAddPlace(place, x, y, z, identifier)
-    return whole(ask("insert", ("INSERT INTO `%s` (`place`, `x`, `y`, `z`, `identifier`) VALUES (?, ?, ?, ?, ?)"):format(PLACES), { place, x, y, z, identifier or "" }))
+function Config.DatabaseSavePin(id, pin)
+    ask("update", ("UPDATE `%s` SET `pin` = ?, `tries` = 0, `locked` = 0 WHERE `id` = ?"):format(ACCOUNTS), { pin, id })
+end
+
+function Config.DatabaseSaveTries(id, tries, locked)
+    ask("update", ("UPDATE `%s` SET `tries` = ?, `locked` = ? WHERE `id` = ?"):format(ACCOUNTS), { tries, locked, id })
+end
+
+--@ What a second person has to confirm
+
+local function approvalOf(row)
+    if row then
+        for _, name in ipairs({ "id", "kind", "state", "account", "uid", "amount", "target", "about", "till", "judge", "number", "every" }) do
+            row[name] = row[name] and whole(row[name]) or nil
+        end
+    end
+    return row
+end
+
+---@param row table { id, kind, account, uid, amount, target, about, note, channel, place, till, ref }
+function Config.DatabaseAddApproval(row)
+    ask("insert", ([[
+        INSERT INTO `%s` (`id`, `kind`, `state`, `account`, `uid`, `amount`, `target`, `about`, `note`, `channel`, `place`, `till`, `ref`)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULLIF(?, ''))
+    ]]):format(APPROVALS), {
+        row.id, row.kind, O.WAITING, row.account, row.uid, row.amount, row.target or 0, row.about or 0, row.note or "", row.channel or "", row.place or "", row.till, row.ref or "",
+    })
+end
+
+function Config.DatabaseApproval(id)
+    return approvalOf(ask("single", ("SELECT * FROM `%s` WHERE `id` = ?"):format(APPROVALS), { id }))
+end
+
+function Config.DatabaseApprovalOf(ref)
+    return approvalOf(ask("single", ("SELECT * FROM `%s` WHERE `ref` = ?"):format(APPROVALS), { ref }))
+end
+
+--@ What waits for these accounts, with whose it is and where it goes
+---@param accounts integer[]
+function Config.DatabaseApprovals(accounts, now, most)
+    local rows = ask("query", ([[
+        SELECT o.`id`, o.`kind`, o.`account`, o.`uid`, o.`amount`, o.`target`, o.`note`, o.`till`, a.`number`, p.`name` AS `asker`,
+            t.`kind` AS `to_kind`, t.`owner` AS `to_owner`, t.`name` AS `to_name`, q.`name` AS `to_person`, s.`every`
+        FROM `%s` o JOIN `%s` a ON a.`id` = o.`account` LEFT JOIN `%s` p ON p.`uid` = o.`uid`
+            LEFT JOIN `%s` t ON t.`number` = o.`target` LEFT JOIN `%s` q ON q.`identifier` = t.`owner` LEFT JOIN `%s` s ON s.`id` = o.`about`
+        WHERE o.`account` IN (?) AND o.`state` = ? AND o.`till` > ? ORDER BY o.`id` LIMIT %d
+    ]]):format(APPROVALS, ACCOUNTS, PEOPLE, ACCOUNTS, PEOPLE, SCHEDULES, most), { accounts, O.WAITING, now }) or {}
+    for i = 1, #rows do
+        approvalOf(rows[i])
+    end
+    return rows
+end
+
+function Config.DatabaseCountApprovals(account, uid, now)
+    return whole(ask("scalar", ("SELECT COUNT(*) FROM `%s` WHERE `account` = ? AND `uid` = ? AND `state` = ? AND `till` > ?"):format(APPROVALS), { account, uid, O.WAITING, now })) or 0
+end
+
+---@return boolean first false when it was answered already
+function Config.DatabaseJudge(id, state, uid)
+    return whole(ask("update", ("UPDATE `%s` SET `state` = ?, `judge` = ? WHERE `id` = ? AND `state` = ?"):format(APPROVALS), { state, uid, id, O.WAITING })) == 1
+end
+
+--@ Paying everybody of a job
+
+---@param row table { id, state, account, uid, amount = for each, note }
+---@param people integer[] uids
+---@return boolean written
+function Config.DatabaseAddPayroll(row, people)
+    local marks, values = {}, {}
+    for i, uid in ipairs(people) do
+        marks[i] = "(?, ?)"
+        values[#values + 1], values[#values + 2] = row.id, uid
+    end
+    return run({
+        {
+            query = ("INSERT INTO `%s` (`id`, `state`, `account`, `uid`, `amount`, `note`) VALUES (?, ?, ?, ?, ?, ?)"):format(PAYROLLS),
+            values = { row.id, row.state, row.account, row.uid, row.amount, row.note or "" },
+        },
+        { query = ("INSERT INTO `%s` (`payroll`, `uid`) VALUES %s"):format(WAGES, table.concat(marks, ", ")), values = values },
+    })
+end
+
+function Config.DatabasePayroll(id)
+    local row = ask("single", ("SELECT * FROM `%s` WHERE `id` = ?"):format(PAYROLLS), { id })
+    if row then
+        for _, name in ipairs({ "id", "state", "account", "uid", "amount" }) do
+            row[name] = whole(row[name])
+        end
+    end
+    return row
+end
+
+--@ { [uid] = state }
+function Config.DatabaseWages(id)
+    local out = {}
+    for _, row in ipairs(ask("query", ("SELECT `uid`, `state` FROM `%s` WHERE `payroll` = ? ORDER BY `uid`"):format(WAGES), { id }) or {}) do
+        out[#out + 1] = { uid = whole(row.uid), state = whole(row.state) }
+    end
+    return out
+end
+
+function Config.DatabaseWage(id, uid, state)
+    ask("update", ("UPDATE `%s` SET `state` = ? WHERE `payroll` = ? AND `uid` = ?"):format(WAGES), { state, id, uid })
+end
+
+---@return boolean changed
+function Config.DatabasePayrollState(id, from, to)
+    return whole(ask("update", ("UPDATE `%s` SET `state` = ? WHERE `id` = ? AND `state` = ?"):format(PAYROLLS), { to, id, from })) == 1
+end
+
+--@ The ones that are not finished
+---@return integer[]
+function Config.DatabasePayrolls()
+    local out = {}
+    for i, row in ipairs(ask("query", ("SELECT `id` FROM `%s` WHERE `state` = ? ORDER BY `id` LIMIT 100"):format(PAYROLLS), { O.ON }) or {}) do
+        out[i] = whole(row.id)
+    end
+    return out
+end
+
+--@ Transfers that repeat
+
+local function scheduleOf(row)
+    if row then
+        for _, name in ipairs({ "id", "state", "account", "uid", "target", "amount", "every", "first", "due", "times", "misses" }) do
+            row[name] = row[name] and whole(row[name]) or nil
+        end
+    end
+    return row
+end
+
+---@param row table { id, state, account, uid, target, amount, note, every, first, due, times, channel }
+function Config.DatabaseAddSchedule(row)
+    ask("insert", ([[
+        INSERT INTO `%s` (`id`, `state`, `account`, `uid`, `target`, `amount`, `note`, `every`, `first`, `due`, `times`, `channel`)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    ]]):format(SCHEDULES), { row.id, row.state, row.account, row.uid, row.target, row.amount, row.note or "", row.every, row.first, row.due, row.times or 0, row.channel or "" })
+end
+
+function Config.DatabaseSchedule(id)
+    return scheduleOf(ask("single", ("SELECT * FROM `%s` WHERE `id` = ?"):format(SCHEDULES), { id }))
+end
+
+--@ The ones of an account that go on, with who made them and where they go
+function Config.DatabaseSchedules(account)
+    local rows = ask("query", ([[
+        SELECT s.`id`, s.`uid`, s.`target`, s.`amount`, s.`note`, s.`every`, s.`due`, s.`times`, s.`misses`, p.`name` AS `maker`,
+            t.`kind` AS `to_kind`, t.`owner` AS `to_owner`, t.`name` AS `to_name`, q.`name` AS `to_person`
+        FROM `%s` s LEFT JOIN `%s` p ON p.`uid` = s.`uid` LEFT JOIN `%s` t ON t.`number` = s.`target` LEFT JOIN `%s` q ON q.`identifier` = t.`owner`
+        WHERE s.`account` = ? AND s.`state` = ? ORDER BY s.`due` LIMIT 100
+    ]]):format(SCHEDULES, PEOPLE, ACCOUNTS, PEOPLE), { account, O.ON }) or {}
+    for i = 1, #rows do
+        scheduleOf(rows[i])
+    end
+    return rows
+end
+
+--@ How many somebody has, also the ones that wait for a second person since then
+function Config.DatabaseCountSchedules(uid, since)
+    return whole(ask("scalar", ("SELECT COUNT(*) FROM `%s` WHERE `uid` = ? AND (`state` = ? OR `state` = ? AND `first` > ?)"):format(SCHEDULES), { uid, O.ON, O.ASKED, since })) or 0
+end
+
+--@ What one person sends from an account again and again, for each time
+function Config.DatabaseSumSchedules(account, uid)
+    return whole(ask("scalar", ("SELECT COALESCE(SUM(`amount`), 0) FROM `%s` WHERE `account` = ? AND `uid` = ? AND `state` = ?"):format(SCHEDULES), { account, uid, O.ON })) or 0
+end
+
+--@ What is due, the oldest first and after the row { due, id }
+---@return table[] rows { id, due }
+function Config.DatabaseDue(now, after, most)
+    local rows = ask("query", ([[
+        SELECT `id`, `due` FROM `%s` WHERE `state` = ? AND `away` = 0 AND `due` <= ? AND (`due` > ? OR `due` = ? AND `id` > ?) ORDER BY `due`, `id` LIMIT %d
+    ]]):format(SCHEDULES, most), { O.ON, now, after.due, after.due, after.id }) or {}
+    for i = 1, #rows do
+        scheduleOf(rows[i])
+    end
+    return rows
+end
+
+--@ One date is done, however it went
+---@param was integer The date it stood at
+---@param row table { state, due, times, misses }
+function Config.DatabaseTurnSchedule(id, was, row)
+    return whole(ask("update", ("UPDATE `%s` SET `state` = ?, `due` = ?, `times` = ?, `misses` = ? WHERE `id` = ? AND `state` = ? AND `due` = ?"):format(SCHEDULES),
+        { row.state, row.due, row.times, row.misses, id, O.ON, was })) == 1
+end
+
+---@return boolean changed
+function Config.DatabaseScheduleState(id, from, to)
+    return whole(ask("update", ("UPDATE `%s` SET `state` = ? WHERE `id` = ? AND `state` = ?"):format(SCHEDULES), { to, id, from })) == 1
+end
+
+--@ Money of a player who is not here can not be sent, so theirs wait until they come
+function Config.DatabaseAway(uid, id)
+    if id then
+        ask("update", ("UPDATE `%s` SET `away` = 1 WHERE `id` = ?"):format(SCHEDULES), { id })
+    else
+        ask("update", ("UPDATE `%s` SET `away` = 0 WHERE `uid` = ? AND `away` = 1"):format(SCHEDULES), { uid })
+    end
+end
+
+--@ What is over since long
+function Config.DatabaseCleanOffice(before, count)
+    local gone = 0
+    for _, query in ipairs({
+        ("DELETE FROM `%s` WHERE `id` < ? AND (`state` <> %d OR `till` < UNIX_TIMESTAMP()) LIMIT %d"):format(APPROVALS, O.WAITING, count),
+        ("DELETE FROM `%s` WHERE `id` < ? AND `state` <> %d LIMIT %d"):format(SCHEDULES, O.ON, count),
+        ("DELETE FROM `%s` WHERE `id` < ? AND `state` <> %d LIMIT %d"):format(PAYROLLS, O.ON, count),
+    }) do
+        gone = gone + (whole(ask("update", query, { before })) or 0)
+    end
+    ask("update", ("DELETE w FROM `%s` w LEFT JOIN `%s` p ON p.`id` = w.`payroll` WHERE p.`id` IS NULL AND w.`payroll` < ?"):format(WAGES, PAYROLLS), { before })
+    return gone
+end
+
+--@ ATMs staff added in the game
+
+function Config.DatabasePlaces()
+    return ask("query", ("SELECT `id`, `place`, `x`, `y`, `z`, `heading`, `model` FROM `%s` ORDER BY `id`"):format(PLACES)) or {}
+end
+
+--@ model is the prop that has to stand there, "" for one the map has already
+function Config.DatabaseAddPlace(place, x, y, z, identifier, heading, model)
+    return whole(ask("insert", ("INSERT INTO `%s` (`place`, `x`, `y`, `z`, `identifier`, `heading`, `model`) VALUES (?, ?, ?, ?, ?, ?, ?)"):format(PLACES),
+        { place, x, y, z, identifier or "", heading or 0.0, model or "" }))
+end
+
+function Config.DatabaseRemovePlace(id)
+    return whole(ask("update", ("DELETE FROM `%s` WHERE `id` = ?"):format(PLACES), { id })) == 1
 end

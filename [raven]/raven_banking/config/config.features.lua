@@ -26,6 +26,35 @@
 --@            own        true lets the sender open one of their own parts
 --@            dates      { from = "12-24", to = "01-05" } only in this season, false is the whole year
 
+--@ The next five are off until you turn them on, and with them off a player can do everything as before. true takes the defaults
+
+--@ card       an ATM opens only for a player who carries one of these items. A card is not tied to an account, any one will do.
+--@            Sell it in a shop of yours, the bank does not hand it out
+--@            items      name of an item or a list of them, for example { "bank_card", "gold_card" }
+--@ pin        ATMs ask for the PIN of an account before they show what is in it. It is set at a branch, by whoever may change the
+--@            settings of the account. Members of a shared account use the same one
+--@            digits     4 to 8
+--@            tries      wrong ones in a row until every ATM is closed for that account. A new PIN at a branch opens it again
+--@            minutes    how long it stays closed
+--@            must       true: an account without a PIN can not be used at an ATM. false: it works there as before
+--@ approve    a large withdrawal or transfer from the account of a job waits until a second person says yes
+--@            from       this much or more
+--@            split      true counts what the same person took out today, so several small ones are one large one
+--@            hours      how long it waits, 720 at most
+--@            shared     true: also for accounts players share
+--@            bosses     true: only who manages the members can say yes. false: everybody who could take that much out alone
+--@            open       how many one person can have waiting for one account
+--@ payAll     whoever manages an account of a job can pay everybody of that job at once, in a branch
+--@            most       for each person
+--@            people     how many at once, 1000 at most
+--@            who        how far it can go: "duty" who is on duty, "online" who is on the server, "all" also who is not here
+--@            self       false leaves out the one who pays
+--@ schedule   transfers that repeat, in a branch and for a phone
+--@            daily, weekly, monthly   which of them there are
+--@            perPlayer  how many one player can have
+--@            least      the smallest amount
+--@            misses     dates in a row without a payment until it stops, for example because there is no money
+
 Config.Features = {
     number = true,
     nearby = true,
@@ -38,4 +67,10 @@ Config.Features = {
     slip = true,
     signs = { reach = 10.0, tell = 25.0 },
     envelope = { most = 100000, shares = 20, day = 10, hours = 24, random = true, own = false, dates = false },
+
+    card = false,       --@ { items = { "bank_card" } }
+    pin = false,        --@ { digits = 4, tries = 3, minutes = 15, must = false }
+    approve = false,    --@ { from = 50000, split = true, hours = 24, shared = false, bosses = false, open = 5 }
+    payAll = false,     --@ { most = 50000, people = 100, who = "all", self = true }
+    schedule = false,   --@ { daily = true, weekly = true, monthly = true, perPlayer = 5, least = 1, misses = 3 }
 }

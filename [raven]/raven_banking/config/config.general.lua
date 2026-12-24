@@ -65,6 +65,21 @@ Config.Strict = true
 --@ For whoever has the ace command.bankscan. false turns it off
 Config.ScanCommand = "bankscan"
 
+--@ Places an ATM in the game, everybody sees it at once and it is there after a restart. /bankplace shows the prop where you look,
+--@ /bankplace remove takes the closest one away, also one from /bankscan. With a name after it, /bankplace atm, it is for that place of
+--@ config.places.lua. For whoever has the ace command.bankplace. false turns it off
+Config.PlaceCommand = "bankplace"
+Config.Placing = {
+    reach = 8.0,            --@ meters from you the ATM can be placed
+    minutes = 5,            --@ how long you have to place it
+    turn = 2.0,             --@ degrees of one step while turning
+    lift = 0.01,            --@ meters of one step up or down
+    snap = true,            --@ stands on the ground, false leaves it at the height you look at
+    remove = 4.0,           --@ meters around you /bankplace remove looks for one
+    --@ Controls of the game: https://docs.fivem.net/docs/game-references/controls
+    keys = { place = 38, cancel = 177, left = 174, right = 175, up = 172, down = 173, model = 47 },
+}
+
 --@ Meters from the ATM or the counter the server still accepts, for lag
 Config.DistanceSlack = 1.5
 --@ Further away than this many meters it is written to the console as a cheat
@@ -99,6 +114,8 @@ Config.Logs = {
     ["Envelope"] = "blue",
     ["Members"] = "blue",
     ["Account frozen"] = "red",
+    ["Approval"] = "yellow",
+    ["Payroll"] = "blue",
     ["Script"] = false,
     ["Balance is wrong"] = "red",
 }

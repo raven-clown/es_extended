@@ -120,6 +120,19 @@ function Config.FrameworkAllowed(playerId, require)
     return exports.raven_core:meetsRequirement(playerId, require) == true
 end
 
+--@ True when the player carries one of the items
+---@param items string[]
+function Config.FrameworkHas(playerId, items)
+    local xPlayer = ESX.GetPlayerFromId(playerId)
+    for _, name in ipairs(items) do
+        local item = xPlayer and xPlayer.getInventoryItem(name)
+        if item and (tonumber(item.count) or 0) > 0 then
+            return true
+        end
+    end
+    return false
+end
+
 --@ An event of the client that is checked before run(playerId, ...) gets it: not too often, not too big, with a character, alive
 ---@param entries integer|nil How many entries a table that is sent may have
 ---@param always boolean|nil Also while they are dead

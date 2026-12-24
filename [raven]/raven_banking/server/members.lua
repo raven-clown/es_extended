@@ -126,10 +126,11 @@ function Members.bosses(account)
     return out
 end
 
---@ The ids of the players who are here and see what is in an account
+--@ The ids of the players who are here and see what is in an account, or have another right on it
 ---@param account table { id, kind, owner }
+---@param right string|nil
 ---@return integer[]
-function Members.watchers(account)
+function Members.watchers(account, right)
     local kind, job, features = book.kind(account.kind), Rights.jobOf(account.owner), book.features
     local entry = job and kind and kind.jobs and kind.jobs[job]
     if not kind or job and not (entry and features.agency) then
@@ -147,7 +148,7 @@ function Members.watchers(account)
         local person = People.find(player.identifier)
         local row = { owner = account.owner, member = person and byUid[person.uid], grade = changed[player.grade or 0] }
         local access = person and Rights.access(kind, row, Members.who(person, player), features, os.time())
-        if access and Rights.has(access.rights, "see") then
+        if access and Rights.has(access.rights, right or "see") then
             out[#out + 1] = player.source
         end
     end
