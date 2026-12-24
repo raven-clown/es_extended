@@ -23,3 +23,11 @@ Config.Bills = {
     --@ Days until one is deleted, 0 = never. Its message goes with Config.Messages.keep
     keep = 60,
 }
+
+--@ Envelopes with money in a chat. How much, how many and how long is up to the bank, how many in an hour is Config.Bills.hour
+Config.Envelopes = {
+    --@ Letters of the wish on it
+    wish = 60,
+    --@ What they look like, the first one is chosen at the beginning: "wave", "sun", "leaf" and "night"
+    designs = { "wave", "sun", "leaf", "night" },
+}

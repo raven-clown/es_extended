@@ -2,7 +2,7 @@ import { amountText, mergeRows, shape } from "./money.js";
 import { ask } from "./nui.js";
 import { can, goHome, notify, phone, say, t } from "./phone.svelte.js";
 
-export const bank = $state({ accounts: null, recent: [], sign: "", format: "", note: 60, phones: true, sends: true, typed: true, page: 25, at: null, failed: null, stale: false });
+export const bank = $state({ accounts: null, recent: [], sign: "", format: "", note: 60, phones: true, sends: true, typed: true, signs: false, envelope: null, schedule: null, waits: null, page: 25, at: null, failed: null, stale: false });
 // The history of each account: { rows, more, stale }
 export const books = $state({});
 let turn = 0;
@@ -16,7 +16,7 @@ export function forgetBank() {
   going = false;
   reading.clear();
   missed.clear();
-  Object.assign(bank, { accounts: null, recent: [], at: null, failed: null, stale: false });
+  Object.assign(bank, { accounts: null, recent: [], waits: null, at: null, failed: null, stale: false });
   for (const key of Object.keys(books)) delete books[key];
 }
 
@@ -25,8 +25,13 @@ export const account = (number) => shape(number, bank.format);
 export const nameOf = (a) => a.name || a.label || t("bank_account");
 export const byNumber = (number) => bank.accounts?.find((a) => a.number === number);
 
-// The bank answers with a number for the text: money, only a wait is in minutes
-export const whyText = (why, extra) => t(why, typeof extra === "number" ? (why === "bank_wrong_numbers" ? extra : money(extra)) : "");
+// The bank answers with a number for the text. It is money, only these count something
+const COUNTS = ["bank_wrong_numbers", "bank_schedule_most", "bank_envelope_shares", "bank_envelope_day"];
+export const whyText = (why, extra) => t(why, typeof extra === "number" ? (COUNTS.includes(why) ? extra : money(extra)) : "");
+export const dateOf = (at) => new Date(at * 1000).toLocaleDateString(t("date_locale"), { day: "numeric", month: "short" });
+
+const or = (v) => (v === false || v === undefined ? null : v);
+const readWait = ([id, kind, number, amount, who, me, other, people, person, every, note, till]) => ({ id, kind, number, amount, who: or(who), me, other: or(other), people: or(people), person: or(person), every: or(every), note: or(note), till });
 
 export async function loadBank() {
   if (going) return;
@@ -42,12 +47,12 @@ export async function loadBank() {
     else bank.failed = whyText(why, extra);
     return;
   }
-  const { accounts, recent, sign, format, note, phones, page, sends, typed } = value;
+  const { accounts, recent, sign, format, note, phones, page, sends, typed, signs, envelope, schedule, approvals } = value;
   const list = Array.isArray(accounts) ? accounts : [];
   Object.assign(bank, {
     accounts: list.map(([number, name, label, color, balance]) => ({ number, name: name || null, label: label || null, color: /^#[0-9a-f]{6}$/i.test(color) ? color : "#0aaffb", balance })),
     recent: (Array.isArray(recent) ? recent : []).map(([number, person]) => ({ number, person: person || null })),
-    sign: sign || "", format: format || "", note: note || 60, phones, page, sends: sends !== false, typed: typed !== false, failed: null,
+    sign: sign || "", format: format || "", note: note || 60, phones, page, sends: sends !== false, typed: typed !== false, signs: signs === true, envelope: envelope || null, schedule: schedule || null, waits: approvals ? (Array.isArray(approvals) ? approvals : []).map(readWait) : null, failed: null,
   });
   if (!byNumber(bank.at)) bank.at = bank.accounts[0]?.number || null;
 }
@@ -110,6 +115,38 @@ export async function settle(from, request) {
   return { id, pending, fee, message, body };
 }
 export const pay = (from, to, amount, note, ref) => settle(from, () => ask("bank", "pay", from, to.by, to.value, amount, note, ref));
+
+// The sign of a shop next to the player
+export const canSign = () => canPay() && can("signs") && bank.signs;
+export async function nearSign() {
+  const { value } = await ask("bank", "sign");
+  const [one] = Array.isArray(value) ? value : [];
+  return one ? { place: one[0], name: one[1] || t("scan_shop"), person: or(one[2]), amount: or(one[3]) } : null;
+}
+
+// Transfers that repeat. The bank knows no reference for them, so one without an answer is never sent again by itself
+export async function repeat(from, to, amount, note, every, times) {
+  const { value, why, extra } = await ask("bank", "again", from, to.by, to.value, amount, every, times, note);
+  if (why) return unsure(why) ? { why: "bank_repeat_unknown", text: t("bank_repeat_unknown") } : { why, text: whyText(why, extra) };
+  bank.stale = true;
+  changed(from);
+  return { id: value[0], pending: value[1], next: value[3] };
+}
+export async function repeatsOf(number) {
+  const { value, why, extra } = await ask("bank", "repeats", number);
+  if (why) return { why: whyText(why, extra) };
+  return { rows: (Array.isArray(value) ? value : []).map(([id, amount, to, person, who, mine, every, due, times, misses, note]) => ({ id, amount, number: to, person: or(person), who: or(who), mine, every, due, times: or(times), misses: or(misses), note: or(note) })) };
+}
+export const stopRepeat = (id) => ask("bank", "stop", id);
+
+// Yes or no to what waits for a second person
+export async function judge(id, yes) {
+  const { why, extra } = await ask("bank", "judge", id, yes);
+  bank.stale = true;
+  if ((!why || GONE.includes(why)) && bank.waits) bank.waits = bank.waits.filter((w) => w.id !== id);
+  return why ? { why, text: whyText(why, extra) } : {};
+}
+const GONE = ["bank_approval_gone", "bank_approval_over", "bank_approval_lost"];
 
 const UNKNOWN = ["no_answer", "failed", "bank_database"];
 // After these nobody knows whether the money left, so the next try has to be the same payment

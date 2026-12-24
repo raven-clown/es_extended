@@ -18,6 +18,9 @@ exports.raven_phone:notify(playerId, { app = "contacts", title = "Garage", text 
 - People nearby hear a phone ring, quieter with every step away. A silent phone vibrates and is heard by nobody else
 - The accounts of the bank with their history, and money for a phone number, a contact or an account. Every payment has a slip
 - A contact or the number of an account for somebody nearby, offered to one of them or as a code the others scan. An account can carry the amount that is asked for
+- Transfers that repeat every day, week or month, and yes or no to payments that wait for a second person
+- The sign of a shop, scanned and paid where the player stands
+- Envelopes with money in a chat, split evenly or at random, first come first served
 - Money in a chat: send it, ask for it, split a sum in a group and see who paid, or share the number of an account. The slip is written by the server after the bank said yes
 - Two clocks on every screen: the time where the player lives and the time in the city
 - Pictures by link, with Ctrl and V, or from a file. The server loads a link once, checks it and keeps its own copy
@@ -61,6 +64,8 @@ The camera is not part of this version.
 [raven_weather](../raven_weather/README.md) and [raven_logs](../raven_logs/README.md) are used when they run. They are not needed. Without raven_weather, or with its real weather switched off in its config, the weather app shows the weather of the game and no forecast. Another weather script goes into the hooks `Weather` and `Forecast`. Calls need pma-voice, without it a call connects but nobody hears anything.
 
 The bank app is for raven_banking 1.2.0 or newer with its exports `getInfo`, `getAccounts`, `getHistory`, `getRecent`, `lookup` and `pay`, and its event `raven_banking:changed`. The phone cancels that event when it shows the money itself, so the player reads it once. Without a bank the app is nowhere on the phone. The bank moves the money and decides who may send how much and what it costs, the phone only asks. Another bank goes into `config/functions/config.bank.server.lua`, nothing else has to change. The cards with money in a chat need it too, and are not in the menu without it.
+
+Envelopes, signs, repeating transfers and approvals need raven_banking 1.3.0 with its exports `makeEnvelope`, `openEnvelope`, `getEnvelope`, `getSign`, `addSchedule`, `getSchedules`, `stopSchedule`, `getApprovals` and `answerApproval`. The phone has a switch for each in `config/config.features.lua`, and what the bank has switched off is not on the phone either. Repeating transfers and approvals are off in raven_banking until its owner turns them on. The bank keeps the money of an envelope and gives back what nobody took, the phone decides who is in the chat and may open it.
 
 ## Install
 
@@ -293,7 +298,7 @@ From a client script `addApp` is the same without `playerId` in the functions.
 | `config/config.calls.lua` | Ringing, people in a call, speaker, services, how long calls are kept |
 | `config/config.plans.lua` | How many appointments, reminders to choose from, how long old ones are kept |
 | `config/config.bank.lua` | Rows that load at once, which money shows a notification, wrong numbers |
-| `config/config.share.lua` | How near somebody has to be, how long an offer and a code last, how many somebody can hand out, requests for money in chats |
+| `config/config.share.lua` | How near somebody has to be, how long an offer and a code last, how many somebody can hand out, requests for money in chats, wishes and looks of envelopes |
 | `config/config.feed.lua` | Length and pictures of a post, how often somebody can write, like and report, who can delete, how long posts are kept |
 | `config/config.stories.lua` | How long stories stay, how many, their length and colours |
 | `config/config.music.lua` | Searches a day, playlists, how far the speaker is heard, where songs and covers come from |

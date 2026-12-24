@@ -1,6 +1,6 @@
 local People, Pictures, ServerApps, Use = PhonePeople, PhonePictures, PhoneServerApps, PhoneUse
 local Chats, Calls, Outbox, Chat, Plans, Around, Bank = PhoneChats, PhoneCalls, PhoneOutbox, PhoneChat, PhonePlans, PhoneAround, PhoneBank
-local Bills, Share, Feed, Stories = PhoneBills, PhoneShare, PhoneFeed, PhoneStories
+local Bills, Envelopes, Share, Feed, Stories = PhoneBills, PhoneEnvelopes, PhoneShare, PhoneFeed, PhoneStories
 local Music = PhoneMusic
 local Text, Number, Settings, Picture = PhoneText, PhoneNumber, PhoneSettings, PhonePicture
 local LIMITS <const> = Config.Limits
@@ -50,6 +50,10 @@ local function boot(person)
     local settings = Settings.clean(ok and saved or nil, Config)
     person.near = settings.near
     local bank = Bank.enabled() and Config.BankReady()
+    local sign, wraps, format
+    if bank then
+        sign, wraps, format = Config.BankSign()
+    end
     return {
         uid = person.uid,
         number = person.number,
@@ -61,7 +65,9 @@ local function boot(person)
         settings = settings,
         apps = ServerApps.list(),
         bank = bank,
-        sign = bank and Config.BankSign() or nil,
+        sign = sign,
+        format = format,
+        wraps = Config.Features.envelopes and wraps or nil,
         now = os.time(),
     }
 end
@@ -427,14 +433,20 @@ Config.FrameworkEvent("raven_phone:chat", Config.Rates.chat, { args = 8, string 
 Plans.ASK.save = inTurn(Plans.ASK.save)
 Config.FrameworkEvent("raven_phone:plan", Config.Rates.plan, { args = 10, string = 8200 }, Config.WhileDead, answering(Plans.ASK))
 if Bank.enabled() then
-    if Bank.ASK.pay then
-        Bank.ASK.pay = inTurn(Bank.ASK.pay)
+    for _, what in ipairs({ "pay", "again", "judge" }) do
+        Bank.ASK[what] = Bank.ASK[what] and inTurn(Bank.ASK[what])
     end
-    Config.FrameworkEvent("raven_phone:bank", Config.Rates.bank, { args = 8, string = 1000 }, Config.WhileDead, answering(Bank.ASK))
+    Config.FrameworkEvent("raven_phone:bank", Config.Rates.bank, { args = 9, string = 1000 }, Config.WhileDead, answering(Bank.ASK))
     for _, what in ipairs({ "make", "pay", "send" }) do
         Bills.ASK[what] = Bills.ASK[what] and inTurn(Bills.ASK[what])
     end
     Config.FrameworkEvent("raven_phone:bill", Config.Rates.bill, { args = 9, string = 1000 }, Config.WhileDead, answering(Bills.ASK))
+    if Config.Features.envelopes then
+        for _, what in ipairs({ "make", "open" }) do
+            Envelopes.ASK[what] = Envelopes.ASK[what] and inTurn(Envelopes.ASK[what])
+        end
+        Config.FrameworkEvent("raven_phone:envelope", Config.Rates.envelope, { args = 10, string = 1000 }, Config.WhileDead, answering(Envelopes.ASK))
+    end
     Config.BankWatch(Bank.changed)
     AddEventHandler("onResourceStart", function(name)
         if name == Config.BankResource then

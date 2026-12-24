@@ -13,8 +13,11 @@
   import Bill from "../components/bank/Bill.svelte";
   import Pay from "../components/bank/Pay.svelte";
   import PickAccount from "../components/bank/PickAccount.svelte";
-  import { account, bank, loadBank } from "../lib/bank.svelte.js";
+  import Make from "../components/envelope/Make.svelte";
+  import Opened from "../components/envelope/Opened.svelte";
+  import { account, bank, dateOf, loadBank } from "../lib/bank.svelte.js";
   import { bills, canMoney, canSend, payBill, readyBank, sendAccount, sendMoney } from "../lib/bills.svelte.js";
+  import { canWrap, envelopes } from "../lib/envelopes.svelte.js";
   import RoomInfo from "./RoomInfo.svelte";
   import { dial } from "../lib/calls.svelte.js";
   import { block, brief, chats, hideMessage, loadOlder, loadRoom, markRead, others, pinMessage, react, roomFace, roomName, rowOf, seeing, sendTo, themeOf, unsend, whoIs } from "../lib/chats.svelte.js";
@@ -24,7 +27,7 @@
   import { nameOf } from "../lib/people.svelte.js";
   import { can, complain, installedApps, number, openApp, phone, pictureUrl, say, t } from "../lib/phone.svelte.js";
   import { photos } from "../lib/photos.svelte.js";
-  import { ACCOUNT, BILL, CARD, DATE, EVENT, GROUP, PAIR, PICTURE, PLACE, SERVICE, TEXT, lines, reached, readBody, timeOf } from "../lib/talk.js";
+  import { ACCOUNT, BILL, CARD, DATE, ENVELOPE, EVENT, GROUP, PAIR, PICTURE, PLACE, SERVICE, TEXT, lines, reached, readBody, timeOf } from "../lib/talk.js";
 
   // id is a room, fresh is somebody without one: { uid, number, name, picture }
   let { id = null, fresh = null, active, onback, onstart = null } = $props();
@@ -40,6 +43,7 @@
 
   const moneys = $derived([
     canSend() && { what: "send", label: "chat_money", icon: "send", color: "#3fc6b4,#0b7f86" },
+    canWrap() && { what: "wrap", label: "envelope", icon: "envelope", color: "#8f7cf0,#4b36ad" },
     canMoney() && can("bills") && { what: "ask", label: "chat_bill", icon: "bill", color: "#ffc45c,#d08412" },
     canMoney() && can("shareAccount") && { what: "account", label: "chat_account", icon: "bank", color: "#7d90b0,#3b4a66" },
   ].filter(Boolean));
@@ -165,6 +169,8 @@
   let paying = $state(null);
   let billing = $state(null);
   let asking = $state(false);
+  let wrapping = $state(false);
+  let opened = $state(null);
   // The sign and the way a number is written are known to the bank
   const cards = $derived(phone.bank && room?.messages.some((m) => m.kind >= ACCOUNT));
   $effect(() => {
@@ -181,6 +187,8 @@
     sheet = null;
     if (!(await readyBank())) return;
     if (what === "ask") asking = true;
+    else if (what === "wrap" && bank.envelope) wrapping = true;
+    else if (what === "wrap") complain("bank_envelope_season");
     else if (what === "send" && room.kind === PAIR) payTo(others(room)[0].uid);
     else if (what === "account" && bank.accounts.length === 1) sendAccount(room, bank.accounts[0].number);
     else sheet = what;
@@ -199,6 +207,7 @@
   }
   function paid(value) {
     paying = null;
+    if (value.repeats) return say(value.next ? t("repeat_set", dateOf(value.next)) : t("bank_sent"));
     say(t(value.waiting ? "bank_waiting" : "bank_sent"));
   }
   function openIt(m, v) {
@@ -211,6 +220,9 @@
     else if (m.kind === BILL) {
       if (bills[v.id]) billing = v.id;
       else if (bills[v.id] === false) say(t("bill_old"));
+    } else if (m.kind === ENVELOPE) {
+      if (envelopes[m.id]) opened = { message: m.id, from: whoIs(room, m.sender).name };
+      else if (envelopes[m.id] === false) say(t("bank_envelope_gone"));
     } else if (v.number !== phone.me.number) openApp("contacts", { page: "add", data: v });
   }
 
@@ -333,6 +345,8 @@
   </Sheet>
 {/if}
 {#if asking}<AskFor {room} onclose={() => (asking = false)} />{/if}
+{#if wrapping}<Make {room} onclose={() => (wrapping = false)} />{/if}
+{#if opened && envelopes[opened.message]}<Opened room={room.id} {...opened} onclose={() => (opened = null)} />{/if}
 {#if paying}<Pay to={paying} onclose={() => (paying = null)} ondone={paid} />{/if}
 {#if billing && bills[billing]}<Bill id={billing} {room} onpay={toBill} onclose={() => (billing = null)} />{/if}
 {#if pins && pinned.length}

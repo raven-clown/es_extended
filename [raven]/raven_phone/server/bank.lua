@@ -25,13 +25,17 @@ local function reason(why)
     end
     return why:find("%s") and why or "bank_refused"
 end
+Bank.reason = reason
 
---@ Where the money goes: the number of an account, or a phone number
+--@ Where the money goes: the number of an account, a phone number, or the sign of a shop
 ---@return string|table|nil to, string|nil why, any extra
 local function target(person, by, value)
     if by == "account" then
         local number = Money.account(value)
         return number, not number and "bank_bad_number" or nil
+    end
+    if by == "sign" and F.signs and type(value) == "string" and #value <= 64 then
+        return { sign = value }
     end
     local number = by == "phone" and F.phoneNumber and Number.clean(value)
     if not number then
@@ -48,6 +52,19 @@ local function target(person, by, value)
         return nil, "number_none"
     end
     return { identifier = identifier }
+end
+Bank.target = target
+
+--@ What waits for a second person, packed for the page
+local function waiting(rows)
+    local out = {}
+    for i, r in ipairs(rows) do
+        out[i] = {
+            r.id, r.kind, tostring(r.number), r.amount, r.who or false, r.me == true, r.other and tostring(r.other) or false, r.people or false, r.person or false, r.every or false,
+            r.note or false, r.till,
+        }
+    end
+    return out
 end
 
 function ASK.look(person)
@@ -68,7 +85,8 @@ function ASK.look(person)
         recent[i] = { tostring(r.number), r.person or false }
     end
     return { accounts = accounts, recent = recent, sign = bank.sign, format = bank.format, note = bank.note, phones = sends and F.phoneNumber, page = B.page, sends = sends,
-        typed = bank.typed ~= false }
+        typed = bank.typed ~= false, signs = sends and F.signs and bank.signs == true, envelope = sends and F.envelopes and bank.envelope or false,
+        schedule = sends and F.schedules and bank.schedule or false, approvals = F.approvals and bank.approvals and waiting(bank.approvals) or false }
 end
 
 function ASK.past(person, number, before)
@@ -208,7 +226,7 @@ function Bank.changed(change)
         return false
     end
     TriggerClientEvent("raven_phone:push", playerId, "bank", tostring(change.number), change.kind, change.amount, change.after or false, change.person or false,
-        change.note or false, tell == true, tell and Config.BankSign() or false)
+        change.note or false, tell == true, tell and (Config.BankSign()) or false)
     return tell == true
 end
 

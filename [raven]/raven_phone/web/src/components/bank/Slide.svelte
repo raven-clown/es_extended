@@ -5,7 +5,7 @@
   import { t } from "../../lib/phone.svelte.js";
 
   // Money leaves with a slide to the end, a click alone sends nothing
-  let { label, disabled = false, busy = false, onsend } = $props();
+  let { label, disabled = false, busy = false, doing = t("bank_sending"), onsend } = $props();
   const KNOB = 60;
   let node = $state();
   let x = $state(0);
@@ -30,7 +30,7 @@
 
 <div class="slide" class:disabled bind:this={node} style:--ease-now={EASE} style:--time="{pulling ? 0 : ms("normal")}ms">
   <i class="done" style:transform="translateX({at - room}px)"></i>
-  <span style:opacity={busy ? 1 : 1 - at / (room * 0.7)}>{busy ? t("bank_sending") : label}</span>
+  <span style:opacity={busy ? 1 : 1 - at / (room * 0.7)}>{busy ? doing : label}</span>
   <button class="rnd knob" use:drag={grip} onkeydown={key} {disabled} style:transform="translateX({at}px)" aria-label={label}><Icon name={busy ? "send" : "next1"} size={25} width={2.3} /></button>
 </div>
 

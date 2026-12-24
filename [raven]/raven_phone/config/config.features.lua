@@ -37,6 +37,12 @@ Config.Features = {
     recent = true,
     slip = true,
 
+    --@ Scanning the sign of a shop to pay there, transfers that repeat, and saying yes or no to payments that wait for a second person.
+    --@ Only as far as the bank has them: raven_banking has signs, schedule and approve in its own config.features.lua. All but approvals need transfer
+    signs = true,
+    schedules = true,
+    approvals = true,
+
     --@ Giving a contact to somebody nearby, or as a code others scan. The same for the number of an account
     near = true,
     codes = true,
@@ -47,6 +53,10 @@ Config.Features = {
     chatMoney = true,
     bills = true,
     split = true,
+
+    --@ Envelopes with money in a chat, for one person or for several of a group, first come first served. raven_banking has envelope for how much and how
+    --@ many, and false there only ends new ones. Making one needs transfer
+    envelopes = true,
 
     --@ In the world chat: pictures, answers, likes, bringing a post up again, following people, and reporting a post to the staff
     feedPictures = true,

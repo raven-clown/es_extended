@@ -4,14 +4,15 @@
   import Icon from "../Icon.svelte";
   import Page from "../Page.svelte";
   import Row from "../Row.svelte";
+  import Every from "./Every.svelte";
   import Keys from "./Keys.svelte";
   import PickAccount from "./PickAccount.svelte";
   import Slide from "./Slide.svelte";
   import Sum from "./Sum.svelte";
-  import { account, bank, byNumber, lookUp, money, nameOf, newRef, pay, unsure, waits, whyText } from "../../lib/bank.svelte.js";
-  import { number, phone, say, t } from "../../lib/phone.svelte.js";
+  import { account, bank, byNumber, lookUp, money, nameOf, newRef, pay, repeat, unsure, waits, whyText } from "../../lib/bank.svelte.js";
+  import { can, number, phone, say, t } from "../../lib/phone.svelte.js";
 
-  // to = { by, value, name, picture, amount, note, fixed, run }. fixed: only this amount, run pays another way than the bank app. ondone gets the payment as a row of the history
+  // to = { by, value, name, picture, amount, note, fixed, run }. fixed: only this amount, run pays another way than the bank app. ondone gets the payment as a row of the history, or { repeats, next }
   let { to, ondone, onclose } = $props();
   let from = $state(bank.at);
   let typed = $state(to.amount ? String(to.amount) : "");
@@ -22,7 +23,11 @@
   let lost = $state("");
   let busy = $state(false);
   let choosing = $state(false);
+  let every = $state(null);
+  let times = $state(0);
+  let timing = $state(false);
   let ref = newRef();
+  const repeats = $derived(can("schedules") && bank.schedule && !to.fixed && !to.run && to.by !== "sign");
 
   const mine = $derived(byNumber(from));
   const amount = $derived(Number(typed) || 0);
@@ -62,9 +67,16 @@
     busy = true;
     const [sum, target, own] = [amount, who, from];
     const left = mine.balance - sum;
+    if (every) {
+      const got = await repeat(own, to, sum, note.trim(), every, times);
+      if (!got.why) return ondone({ repeats: true, next: got.next });
+      busy = false;
+      say(got.text, !waits(got.why));
+      return waits(got.why) && onclose();
+    }
     const done = await (to.run ? to.run(own, sum, note.trim(), ref) : pay(own, to, sum, note.trim(), ref));
-    busy = false;
     if (done.why) {
+      busy = false;
       if (waits(done.why)) {
         say(done.text);
         return onclose();
@@ -72,16 +84,16 @@
       if (!unsure(done.why)) ref = newRef();
       return say(done.text, true);
     }
-    ondone({ own, waiting: done.pending, row: { id: done.id, at: Math.floor(Date.now() / 1000), kind: "transfer", amount: -sum, after: left - done.fee, note: note.trim() || null, number: target.number, person: target.person || to.name || null, fee: done.fee, place: null } });
+    ondone({ own, waiting: done.pending, row: { id: done.id, at: Math.floor(Date.now() / 1000), kind: "transfer", amount: -sum, after: left - done.fee, note: note.trim() || null, number: target.number, person: (to.by === "sign" && to.name) || target.person || to.name || null, fee: done.fee, place: null } });
   }
   const title = $derived(to.name || who?.person || (who ? account(who.number) : to.by === "phone" ? number(to.value) : account(to.value)));
   const under = $derived(who ? [who.person !== title && who.person, account(who.number)].filter(Boolean).join("  ") : "");
 </script>
 
-<Page title={t(to.fixed ? "bill_do" : "bank_send")} onback={onclose}>
+<Page title={t(to.fixed || to.by === "sign" ? "bill_do" : "bank_send")} onback={onclose}>
   <div class="pay">
     <div class="to">
-      <Avatar name={to.name || who?.person || ""} picture={to.picture} icon="bank" size={56} />
+      {#if to.by === "sign"}<i class="rnd shop"><Icon name="shop" size={28} /></i>{:else}<Avatar name={to.name || who?.person || ""} picture={to.picture} icon="bank" size={56} />{/if}
       <span><b class="cut">{title}</b><small class="cut" class:bad={lost}>{lost || under || t("bank_looking")}</small></span>
     </div>
 
@@ -93,14 +105,16 @@
         {#snippet lead()}<i class="chip" style:--c={mine?.color}></i>{/snippet}
       </Row>
       {#if !to.fixed}<label class="note"><Icon name="edit" size={20} /><input bind:value={note} maxlength={bank.note} placeholder={t("bank_note_hint")} disabled={busy} /></label>
+        {#if repeats}<div class="repeat"><Row icon="repeat" label={t("repeat_it")} value={every ? [t(`repeat_${every}`), times && t("repeat_count", times)].filter(Boolean).join(", ") : t("repeat_never")} go disabled={busy} onclick={() => (timing = true)} /></div>{/if}
       {:else if note}<Row icon="note" label={note} />{/if}
     </div>
 
-    {#if !to.fixed}<Keys bind:value={typed} still={busy} />{/if}
-    <Slide label={amount ? t("bank_slide", money(amount)) : t("bank_amount")} disabled={!ready} {busy} onsend={send} />
+    {#if !to.fixed}<Keys bind:value={typed} still={busy} low={!!repeats} />{/if}
+    <Slide label={amount ? t(every ? "repeat_slide" : "bank_slide", money(amount)) : t("bank_amount")} disabled={!ready} {busy} onsend={send} />
   </div>
 </Page>
 
+{#if timing}<Every bind:every bind:times onclose={() => (timing = false)} />{/if}
 {#if choosing}<PickAccount title={t("bank_from")} at={from} onpick={(v) => (from = v)} onclose={() => (choosing = false)} />{/if}
 
 <style>
@@ -148,6 +162,16 @@
     padding: 0 16px 0 23px;
     border-top: 1px solid var(--line);
     color: var(--tx3);
+  }
+  .repeat {
+    border-top: 1px solid var(--line);
+  }
+  .shop {
+    flex: none;
+    width: 56px;
+    height: 56px;
+    color: #fff;
+    background: linear-gradient(#36bcff, #0a7fd6);
   }
   .note input {
     padding-left: 9px;

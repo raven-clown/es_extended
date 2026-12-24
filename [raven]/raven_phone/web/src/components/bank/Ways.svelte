@@ -7,17 +7,22 @@
   import Skeleton from "../Skeleton.svelte";
   import Icon from "../Icon.svelte";
   import Scan from "../share/Scan.svelte";
-  import { account, bank, money, nameOf } from "../../lib/bank.svelte.js";
+  import { account, bank, canSign, money, nameOf } from "../../lib/bank.svelte.js";
   import { targetsOf } from "../../lib/money.js";
   import { faceOf, loadPeople, people } from "../../lib/people.svelte.js";
   import { can, number, phone, t } from "../../lib/phone.svelte.js";
   import { digits } from "../../lib/rules.js";
 
-  // onpick gets { by: "account" | "phone", value, name, picture }
+  // onpick gets { by: "account" | "phone" | "sign", value, name, picture }
   let { onpick, onclose } = $props();
   let find = $state("");
   let scanning = $state(false);
   onMount(() => bank.phones && loadPeople());
+
+  function toSign({ place, name, person, amount }) {
+    scanning = false;
+    onpick({ by: "sign", value: place, name, person, amount, fixed: !!amount });
+  }
 
   const text = $derived(find.trim().toLowerCase());
   const num = $derived(digits(find));
@@ -29,7 +34,7 @@
 </script>
 
 <Page title={t("bank_send")} onback={onclose}>
-  {#snippet right()}{#if can("codes")}<button class="rnd bar press" style="width:46px;height:46px" onclick={() => (scanning = true)} aria-label={t("scan")}><Icon name="scan" size={24} /></button>{/if}{/snippet}
+  {#snippet right()}{#if can("codes") || canSign()}<button class="rnd bar press" style="width:46px;height:46px" onclick={() => (scanning = true)} aria-label={t("scan")}><Icon name="scan" size={24} /></button>{/if}{/snippet}
   <Search bind:value={find} />
   <p class="hint tight">{t(bank.phones ? "bank_find" : "bank_find_account")}</p>
   {#if typed.length}
@@ -49,13 +54,13 @@
       {#each own as a (a.number)}<Row label={nameOf(a)} text={account(a.number)} value={phone.settings.cover ? "" : money(a.balance)} onclick={() => onpick({ by: "account", value: a.number, name: nameOf(a) })}>{#snippet lead()}<i class="chip" style:--c={a.color}></i>{/snippet}</Row>{/each}
     </div>
   {/if}
-  {#if bank.phones && !people.list}<div style="margin-top:22px"><Skeleton rows={5} height={62} /></div>
+  {#if bank.phones && !people.list}<Skeleton rows={5} height={63} top={57} />
   {:else if list.length}
     <p class="lead">{t("app_contacts")}</p>
     <div class="group">{#each list as c (c.number)}<Row label={c.name} text={number(c.number)} onclick={() => onpick({ by: "phone", value: c.number, name: c.name, picture: faceOf(c.number) })}>{#snippet lead()}<Avatar name={c.name} picture={faceOf(c.number)} size={42} />{/snippet}</Row>{/each}</div>
   {:else if find && !typed.length && !recent.length && !own.length}<p class="hint">{t("nothing_found")}</p>{/if}
 </Page>
-{#if scanning}<Scan onclose={() => (scanning = false)} />{/if}
+{#if scanning}<Scan onclose={() => (scanning = false)} onsign={canSign() ? toSign : null} />{/if}
 
 <style>
   .tight {

@@ -91,6 +91,13 @@ local function write(person, chat, kind, text)
     return room
 end
 
+Bills.write = write
+
+--@ One more in this hour
+function Bills.count(person)
+    sent.add(person.uid, GetGameTimer())
+end
+
 --@ The number of an own account as a card. Whose it is, everybody sees by who wrote it
 function ASK.account(person, chat, number)
     local account, why = Bank.owned(person, number)
