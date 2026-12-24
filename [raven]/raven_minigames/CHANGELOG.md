@@ -2,6 +2,11 @@
 
 All notable changes to raven_minigames. Versions follow [semantic versioning](https://semver.org).
 
+## [1.1.1] - 2026-12-24
+
+### Fixed
+- Zones, arcs, lit pads, placed crates, the seam and the targets use colours the browser of the game knows. It dropped the old ones, so they were missing or had the wrong colour
+
 ## [1.1.0] - 2026-12-23
 
 ### Added

@@ -100,6 +100,8 @@ exports = setmetatable({
         isIssued = function() return world.issued end,
         isLocked = function() return false end,
         isShell = function() return false end,
+        keyHolder = function(_, plate) return world.holders[plate] end,
+        groupOf = function(_, plate) return world.holders[plate] and "gang:1" or nil end,
     },
 }, { __call = function(_, name, fn) world.api[name] = fn end })
 
@@ -114,7 +116,7 @@ end
 local function load(tweak)
     world = {
         time = 100000, handlers = {}, events = {}, sent = {}, logs = {}, saved = {}, api = {}, running = {},
-        owners = { ["ABC 123"] = "char:one" }, issued = true, peds = { [1] = 101, [2] = 102 }, net = { [7] = 500 },
+        holders = {}, owners = { ["ABC 123"] = "char:one" }, issued = true, peds = { [1] = 101, [2] = 102 }, net = { [7] = 500 },
         players = { [1] = player(1, "char:one"), [2] = player(2, "char:two") },
         entities = {
             [101] = { coords = vector3(0.0, 0.0, 0.0) },
@@ -215,6 +217,37 @@ test("a_forged_plate_is_refused_and_logged", function()
     fire(2, "raven_trunk:open", 7)
     eq(last("raven_trunk:opened"), nil)
     eq(world.logs[#world.logs][1], "Trunk copy")
+end)
+
+test("a_gang_vehicle_opens_only_for_who_took_it_out_last", function()
+    load(function() Config.Access.unlocked = true end)
+    world.running.raven_garage = true
+    world.holders["ABC 123"] = "char:two"
+    fire(1, "raven_trunk:open", 7)
+    eq({ last("raven_trunk:opened"), notices() }, { nil, { Config.Locale.no_access } })
+    fire(2, "raven_trunk:open", 7)
+    eq(last("raven_trunk:opened")[2], 2)
+    world.holders["ABC 123"] = "gang:1"
+    world.api.forgetOwner("ABC 123")
+    eq(last("raven_trunk:closed")[2], 2)
+    world.sent = {}
+    fire(2, "raven_trunk:open", 7)
+    eq(last("raven_trunk:opened"), nil)
+end)
+
+test("admins_and_police_search_a_gang_vehicle_until_it_is_off", function()
+    load()
+    world.running.raven_garage = true
+    world.holders["ABC 123"] = "gang:1"
+    world.players[2].job = { name = "police", grade = 0 }
+    fire(2, "raven_trunk:open", 7)
+    eq(last("raven_trunk:opened")[2], 2)
+    fire(2, "raven_trunk:close")
+    world.sent = {}
+    Config.Access.gangs = false
+    world.players[2].admin = true
+    fire(2, "raven_trunk:open", 7)
+    eq(last("raven_trunk:opened"), nil)
 end)
 
 test("too_far_wrong_bucket_and_in_a_vehicle_are_refused", function()

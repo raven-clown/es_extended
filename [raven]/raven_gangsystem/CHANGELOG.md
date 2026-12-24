@@ -1,0 +1,85 @@
+# Changelog
+
+All notable changes to raven_gangsystem. Versions follow [semantic versioning](https://semver.org).
+
+## [1.4.0] - 2026-12-24
+
+### Added
+- The right `bank_bill` to pay bills from the account of a gang, apart from taking money out. The leader and the rank below have it. It is there while raven_banking and raven_billing both run
+- The switch `bankBills`, for everybody, a type or a tier
+- `resource` of an entry in `Config.Rights` can be a list, then all of them have to run
+
+### Fixed
+- With `cars` off for a type or a tier the rights `car_rules` and `car_lock` are off there too
+
+raven_banking and raven_billing do not pay bills for gangs yet. Until versions that do are there the right can be set and does nothing. With a config of an older version copy the switch, the right, the ranks in `Config.Defaults` and `config/types` and the text over. Ranks a leader changed in the game have the new right off.
+
+## [1.3.0] - 2026-12-24
+
+### Added
+- The rights `bank_see`, `bank_in`, `bank_out` and `bank_manage` for the account of a gang, on the page with the ranks while raven_banking runs. The leader has all four, the rank below sees, puts in and takes out, members see and put in. Reserves and prospects have none
+- The switch `bank`, for everybody, a type or a tier
+
+### Changed
+- The names of the ranks stay on top while the rights below them scroll
+
+### Fixed
+- With the switch `ranks` off, names and rights a leader set before do not count any more, only the config does. They are kept for when it is on again
+- An open window follows when a resource with rights starts or stops
+- A right that is in `Config.Rights` twice is named in the console
+
+raven_banking 1.3.0 has no accounts for gangs yet. Until a version that has them is there the rights can be set and do nothing. With a config of an older version copy the switch, the rights, the ranks in `Config.Defaults` and `config/types` and the texts over. If you had turned on the example `bank_see` in `Config.Rights`, take that line out. Ranks a leader changed in the game keep their rights, the new ones are off there until somebody turns them on.
+
+## [1.2.1] - 2026-12-24
+
+### Changed
+- The win rate is smaller. On the board it is beside the number of members and says what it is. With a config of 1.2.0 copy the text `rate_card`, without it the card has only the number
+
+## [1.2.0] - 2026-12-24
+
+### Added
+- Vehicles a gang uses together, with raven_garage 3.4.0. Members lend a vehicle or give it to the gang, and the others take it out at the garages. Only the person who took it out last locks it and opens its trunk
+- A tab Vehicles on the page of the gang and for the council: where each one is, who has it since when, who had it before, its condition and its history
+- The rights `car_take`, `car_put`, `car_remove`, `car_rules` and `car_lock`. A vehicle can be for a rank and those above it, or for single members
+- Vehicles locked to the gang, which only an admin unlocks
+- `cars` in a tier for how many vehicles fit, `config/config.garage.lua` and the switches `cars`, `carLend`, `carGive`, `carRules`, `carLock` and `carHistory`
+- The exports `getCars` and `lockCar`, and the hook `WillPutCar`
+
+### Changed
+- A leader can not disband while a vehicle of the gang is outside
+- Pages and tabs of the window stay when another one opens, with their scroll position and what was typed, and glide over each other
+- Rights that belong to another resource appear and go in an open window when that resource starts or stops
+
+Two new tables are made when the resource starts. With a config of an older version copy `config/config.garage.lua`, `config/functions/config.garage.server.lua`, the new queries in `config/config.database.lua`, the switches, rights, `cars` of the tiers and texts over. Ranks a leader changed in the game keep their rights, the new ones are off there until somebody turns them on.
+
+## [1.1.0] - 2026-12-24
+
+### Added
+- Stories, fights between two gangs over some days. The council draws up a contract with a name, fights, how points count, points to win, a place, start, end and stake. A story starts and ends by itself, can be paused, ended early or cancelled, and its points can be corrected later
+- A page for stories that everybody can look at, with the contract and who set which points
+- A win rate with the last results on the page of the gang, the board and the page of the council. The board can be sorted by it, and a press shows each result
+- A bar on top of the screen for a start, new points and an end, for the two gangs or everybody
+- The rights `story` and `score` for the grades of the council
+- The switches `story`, `winrate`, `banner` and `stake`, and `config/config.story.lua`
+- The exports `getStory`, `getStories`, `getRecord`, `addScore` and `setScores`, and the events `storyStarted`, `scoreChanged` and `storyEnded`
+
+### Changed
+- A leader can not disband a gang with an open story. When the council disbands it, the story is cancelled
+
+Two new tables are made when the resource starts. With a config of an older version copy `config/config.story.lua`, the new switches, council rights and texts over.
+
+## [1.0.0] - 2026-12-24
+
+### Added
+- Types of gangs, one file each, with their own tiers, ranks, room for members and conditions. Gang, family, MC and women come with it
+- Ranks with rights the leader changes in the game, reserves with a limit of their own, giving the lead away
+- Invitations with a yes or no on the screen, leaving, taking out with a reason, days to wait before joining again
+- A filter for members who were away for long
+- A board with all gangs by type and tier
+- A council with gangs, waits, its members and a log. Each grade of a job has its own rights
+- A history for each gang and the earlier gangs of a player
+- Disbanding, and bringing a gang back with its members for some days
+- Protection until a date, marks, badges made of tag, shape and colour, and logos
+- Items and a job for members
+- One switch for each feature. What is off is not in the window and the server refuses it. A type or a tier can turn off more
+- Exports, events and hooks for other resources

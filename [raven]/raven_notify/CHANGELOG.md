@@ -2,6 +2,11 @@
 
 All notable changes to raven_notify. Versions follow [semantic versioning](https://semver.org).
 
+## [1.3.1] - 2026-12-24
+
+### Fixed
+- The round progress is as wide as its content in the browser of the game too, it was as wide as the bar
+
 ## [1.3.0] - 2026-12-23
 
 ### Added

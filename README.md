@@ -25,6 +25,7 @@ The optional raven resources live in [`[raven]`](%5Braven%5D). Put that folder n
 | [raven_radiolist](%5Braven%5D/raven_radiolist/README.md) | The radio for pma-voice: type a channel to join it, channels for jobs, and a list of who is on it and who talks |
 | [raven_minigames](%5Braven%5D/raven_minigames/README.md) | Sixteen short games a script starts and waits for, from the client or the server: locks, wires, welding, codes and more |
 | [raven_phone](%5Braven%5D/raven_phone/README.md) | A phone with messages, calls, a calendar, contacts, photos from outside the game, clock, weather, notes, a world chat, a bank app and an app store other resources add their apps to |
+| [raven_gangsystem](%5Braven%5D/raven_gangsystem/README.md) | Gangs, families and clubs next to the job, with tiers, ranks and rights, invitations, a board, stories between two gangs with a win rate, vehicles they use together, a council that looks after them and a history |
 | [raven_inventory](%5Braven%5D/raven_inventory/README.md) | Inventory UI, hotbar and player search: install, config, exports |
 | [raven_vault](%5Braven%5D/raven_vault/README.md) | Personal, family and job vaults with upgrades, sharing and history, shown in the inventory |
 | [raven_trunk](%5Braven%5D/raven_trunk/README.md) | Vehicle trunks shown in the inventory, linked trunks for job scripts |
@@ -37,6 +38,7 @@ The optional raven resources live in [`[raven]`](%5Braven%5D). Put that folder n
 | [raven_fashions](%5Braven%5D/raven_fashions/README.md) | Props worn through items, with job, grade, slot and cap checks on the server |
 | [raven_alljob](%5Braven%5D/raven_alljob/README.md) | Gathering jobs by hand with levels, perks, VIP and level gates and trunk delivery |
 | [raven_economy](%5Braven%5D/raven_economy/README.md) | Shops, sell points, item exchanges and daily missions per shop point, with limits and shared stock |
+| [raven_banking](%5Braven%5D/raven_banking/README.md) | The bank: accounts with numbers, also shared ones and for jobs, ATMs and branches, transfers also to players who are away, signs to pay at, envelopes, ATMs you place in the game, a window for staff, and a history of all of it |
 | [raven_optimize](%5Braven%5D/raven_optimize/README.md) | Old rows deleted from the database bit by bit, and props on players without objects of the network |
 | [Security](SECURITY.md) | Reporting a vulnerability |
 | [tools](tools) | The load test and SQL benchmark used for the numbers, not part of the resource |

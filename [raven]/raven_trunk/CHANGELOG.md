@@ -2,6 +2,17 @@
 
 All notable changes to raven_trunk. Versions follow [semantic versioning](https://semver.org).
 
+## [1.13.0] - 2026-12-24
+
+A config from before works, but the vehicles of a gang need the new one: in a config you already changed, copy `GetOwner` and `CanOpen` from the new `config.functions.server.lua`.
+
+### Added
+- Vehicles of a gang, with raven_garage 3.4.0: the trunk opens only for the person who took the vehicle out last, and for nobody while it is parked. It closes when somebody else takes the vehicle out or it is parked
+- `Config.Access.gangs`: admins and the jobs of `Config.Access.jobs` open the trunk of a gang vehicle too. It is on
+
+### Fixed
+- A vehicle that changes its owner while its trunk is still loading does not open for the one before
+
 ## [1.12.0] - 2026-12-23
 
 A config from before works. In one you already changed, copy `Config.FrameworkDead` from the new `config.framework.server.lua`, without it only the game of the player checks that they are alive.

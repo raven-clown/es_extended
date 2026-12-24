@@ -1,0 +1,342 @@
+# raven_gangsystem
+
+Gangs, families, clubs and other groups next to the job. Each has a tier, ranks with rights, a badge, a history and a page of its own. A council looks after all of them from the same window, and other scripts ask who is in which gang and what they may do.
+
+```lua
+if exports.raven_gangsystem:hasRight(playerId, "kick") then ... end
+```
+
+## Features
+
+- Types of gangs, one small file each: gang, family, MC and women come with it. A type has its own tiers, ranks, room for members and conditions, such as only women
+- Tiers with room for members and reserves. The council can give a single gang more or less room
+- Ranks with rights. The leader changes the names and rights of the ranks in the game
+- Invitations with a yes or no on the screen. The server checks everything again when the answer comes
+- Leaving, being taken out, giving the lead away, reserves with a limit of their own
+- Days to wait before joining a gang again, different for leaving, being taken out and a gang that was disbanded
+- A filter for members who were away for 7, 14 or 30 days
+- A board with every gang by type and tier, with search
+- A council with four pages: gangs, who has to wait, who is in the council with what each grade can do, and a log nobody can delete in the game
+- Stories: fights two gangs agree on, with a contract, points and an end of their own. The council draws them up, everybody can look at them
+- A win rate with the last results on the page of the gang, the board and the page of the council
+- A bar on top of the screen for a start, new points and an end
+- Vehicles the gang uses together, lent by a member or given to the gang, with who has which one, who may take it and what happened to it
+- A history for each gang: who came, left, was moved up and changed what. The gangs a player was in before
+- Disbanded gangs can be brought back with their members for some days
+- Protection until a date and marks such as a blacklist, for other scripts to ask about
+- Badges made of the tag, a shape and a colour. Logos from a folder or from sites you allow are possible
+- Items and a job for members, for scripts that go by those
+- One switch for each of these in `config/config.general.lua`. What is off is nowhere in the window, the server refuses it and nothing of it runs. A type or a tier can turn off more
+- Changes show up in open windows at once. Nobody has to close and open them
+
+A vault, a map, a shop and a bank account are not part of this version.
+
+## Requirements
+
+- raven_core 3.8.0 or newer
+- [raven_lib](../../[core]/raven_lib/README.md) 1.10.0 or newer
+- oxmysql
+
+[raven_logs](../raven_logs/README.md) is used when it runs. Without it the logs go to the Discord logs of the core.
+
+Vehicles need [raven_garage](../raven_garage/README.md) 3.4.0 or newer. Without it their tab, rights and history are not in the window. [raven_keys](../raven_keys/README.md) 1.7.0 and [raven_trunk](../raven_trunk/README.md) 1.13.0 see to it that only the person who took a vehicle out last locks it and opens its trunk.
+
+## Install
+
+1. Start it after raven_lib. The tables are made when it starts, `sql/raven_gangsystem.sql` is only needed when the database user may not create tables
+
+```
+ensure raven_lib
+ensure raven_gangsystem
+```
+
+2. Make a job `council` with the grades 0 to 3, or write another job into `Config.Council.jobs`. Admins of the core can do everything of the council without it
+3. Open the window with `K` or `/gang`, go to Council and found the first gang. Players change the key in the key bindings of FiveM
+
+For a colour and a time to keep of its own in raven_logs add a line to `Config.Categories` there:
+
+```lua
+gang = { webhook = "raven_logs_gang", color = "orange", keep = 180 },
+```
+
+## Turning things off
+
+`Config.Features` in `config/config.general.lua` has one switch for each feature. Off counts for everybody:
+
+| Off | What is gone |
+| --- | --- |
+| `window` | The whole window with its key and command. The exports still work |
+| `board`, `council` | The page |
+| `create`, `disband`, `invite`, `leave` | The button and the request |
+| `kick`, `promote` | The buttons of the members. The council still can, when its grade has the right |
+| `ranks` | Changing names and rights in the game. The ranks of the config still count |
+| `reserve` | Reserves. Those there were are full members until it is on again |
+| `wait` | Nobody has to wait, and the page of the council for it |
+| `notice`, `history`, `profile`, `seen` | The text, the page, the earlier gangs, when somebody was here |
+| `protect`, `marks` | Protection and marks, also from what the exports say |
+| `story` | Stories, with their page, exports and everything below. The clock has nothing to do for them |
+| `winrate` | The win rate, the last results and sorting the board by it |
+| `banner` | The bar on top of the screen |
+| `stake` | The stake in the contract |
+| `cars` | Vehicles of the gang, with everything below. Lent ones go back to their owners |
+| `carLend`, `carGive` | One way of putting a vehicle in. With both off none go in, and those that are there stay |
+| `carRules` | Setting who may take which vehicle. Everybody with the right takes every one |
+| `carLock` | Locking a vehicle to the gang |
+| `carHistory` | What happened to each vehicle |
+| `bank` | The rights for the account of the gang, with the one below |
+| `bankBills` | The right to pay bills from it |
+| `logo`, `logoLink`, `cards`, `job` | Off from the start |
+
+A type turns off more for itself, and so does a tier:
+
+```lua
+AddType("crew", {
+    label = "Crew",
+    features = { reserve = false },
+    tiers = {
+        { name = "Big", members = 20 },
+        { name = "Small", members = 6, features = { history = false } },
+    },
+})
+```
+
+`story` works for a type or a tier too: their gangs get no new story then, and one that is open goes on until it is over. It can not turn on what is off in `Config.Features`. A value that does not work is named in the console when the resource starts, and never gives anybody more rights.
+
+## Add a type
+
+Put a file into `config/types`. Everything it leaves out comes from `Config.Defaults` in `config/config.types.lua`:
+
+```lua
+AddType("club", {
+    label = "Club",
+    most = 10,
+    require = { sex = "f" },
+    tiers = { { name = "Open", members = 12, reserve = 2 } },
+    ranks = {
+        { name = "leader", label = "Chair", rights = "all" },
+        { name = "member", label = "Member", rights = { "seen" } },
+    },
+})
+```
+
+The names of a type, a tier and a rank are saved in the database. Change the `label` as often as you like, and keep the `name` once gangs exist. The first rank is the leader, the last one is for new members.
+
+## Rights
+
+| Right | What it allows |
+| --- | --- |
+| `invite` | Ask somebody to join |
+| `kick` | Take out members with a lower rank |
+| `rank` | Move members up and down, up to one below the own rank |
+| `reserve` | Make members with a lower rank reserves, and back |
+| `seen` | See when members were here |
+| `notice` | Write the notice |
+| `edit` | Change name, tag, badge and colour |
+| `history` | Read the history |
+| `car_take` | Take out vehicles of the gang |
+| `car_put` | Put own vehicles into the gang |
+| `car_remove` | Take vehicles out of the gang |
+| `car_rules` | Set who may take which vehicle |
+| `car_lock` | Lock a vehicle to the gang |
+| `bank_see` | See the account of the gang |
+| `bank_in` | Put money in |
+| `bank_out` | Take money out, also by a transfer |
+| `bank_bill` | Pay bills from the account. It does not allow taking money out |
+| `bank_manage` | Change the name, colour, notices and PIN of the account. It does not allow taking money out |
+
+The rights for vehicles are there while raven_garage runs, the ones for the account while raven_banking runs. The account itself belongs to raven_banking, which asks for the rights. `bank_bill` needs raven_billing next to it. Until there are versions of both that know gangs, these rights can be set and do nothing. Giving the lead away, the page with the ranks and disbanding belong to the leader. Add a right for your own script to `Config.Rights`, it shows up on the page with the ranks while the resource runs. With a list like `{ "my_shop", "my_bank" }` all of them have to run:
+
+```lua
+{ group = "gang", name = "shop", label = "Use the shop", resource = "my_shop" },
+```
+
+```lua
+if exports.raven_gangsystem:hasRight(playerId, "shop") then ... end
+```
+
+## Stories
+
+A story is a fight between two gangs over some days. The council draws up the contract on the page Stories: both gangs, a name, how many fights, how points count, the points to win, the place of the first fight, start, end and a stake. The stake is only written down, no money moves.
+
+It starts at its time and is over when a gang reaches the points to win or when the time is up. Then the higher score wins, and the same score is a draw. The council pauses it, ends it early or cancels it, and a pause moves the end by as much. Points can be corrected later too, the results of both gangs follow, and the history has who changed what.
+
+- A gang has one story at a time, `most` allows more
+- A protected gang can not be drawn into one
+- The leader can not disband with an open story. When the council disbands, the story is cancelled
+- `lock` keeps members from joining or leaving during a story, it is off at the start
+
+The win rate is won stories out of those won and lost. Draws and cancelled ones are in the row of results only. `rate.days` counts the last days instead of all, `rate.least` hides it until there are enough.
+
+Points from another script, such as one that sees who is still standing:
+
+```lua
+exports.raven_gangsystem:addScore(storyId, { [gangId] = 1 }, "round:" .. roundId)
+```
+
+The last argument is a number or text of your own. The same one again for the same story does not count twice, so it is safe to send it again after an error.
+
+## Vehicles
+
+Members put their own vehicles into the gang on the tab Vehicles, and take them out and store them at any garage like their own.
+
+- Lent: it stays the property of the member, who takes it back whenever they want, also while somebody drives it. It goes back when they leave
+- Given: it belongs to the gang and stays when they leave
+- Only the person who took a vehicle out last locks it and opens its trunk. That ends when it is stored, when somebody else takes it out and when they leave the gang
+- Who may take a vehicle is everybody with the right, or a rank and those above it, with single members beside them
+- A given vehicle can be locked to the gang. Then nobody takes it out of the gang, the leader neither, until an admin unlocks it
+- A rented vehicle can not go in, and one with an end date can only be lent. While a vehicle is in a gang it can not be sold, rented out or given to anybody
+- The leader can not disband while a vehicle is outside
+
+When a gang is disbanded, lent vehicles go back at once. Given ones wait as long as the gang can be brought back, then `Config.Garage.gone` says whether the last leader gets them or they are deleted. Locked ones wait for an admin, who finds them below the gang on the page of the council.
+
+`cars` in a tier says how many fit. Garages for certain gangs only, and whether a trunk has to be empty, are set in raven_garage.
+
+## The council
+
+`Config.Council.jobs` says which grade of which job can do what. A grade has everything the grades below it have.
+
+| Right | What it allows |
+| --- | --- |
+| `see` | The page itself, every gang and its members |
+| `create`, `edit` | Found gangs, change name, tier, room, badge and marks |
+| `add`, `kick`, `rank` | Take members in and out, change ranks and leaders |
+| `wait` | End the days somebody has to wait |
+| `protect` | Protect a gang until a date |
+| `disband`, `restore` | Disband a gang and bring it back |
+| `story` | Draw up a contract, change it, start, pause, end and cancel a story |
+| `score` | Set the points of a story |
+| `log` | Read what the council did |
+
+A member of the council can not change the gang they are in, found one for themselves, take themselves in, end their own wait, touch a story their gang is in or disband the gang on the other side of it. `ownGang` allows it, and admins may. `at` limits the page to a place, `duty` to people on duty.
+
+## Exports
+
+### Server
+
+`player` is a player id or an identifier, `gangId` the number of a gang. What changes something returns `true` or a number, or `false` and the key of a text in `config.locale.lua` that says why. These exports ask for no rights. Who joins still has to fit the rules, such as the room in the gang.
+
+| Export | What it does |
+| --- | --- |
+| `isReady()` | True once all gangs were read. The event `raven_gangsystem:ready` says the same |
+| `getGang(player, type)` | The gang somebody is in with their rank, or `nil`. `type` is optional |
+| `hasRight(player, right)` | |
+| `hasRightIn(player, gangId, right)` | For `Config.OnePerType`, where somebody can be in more than one |
+| `areTogether(a, b)` | Whether two players are in the same gang |
+| `getInfo(gangId)`, `findGang(tag)` | |
+| `getGangs(type)` | All gangs, or those of one type |
+| `getMembers(gangId)` | All members, the highest rank first |
+| `getOnline(gangId)` | Player ids of the members who are here |
+| `isProtected(gangId)`, `hasMark(gangId, mark)` | |
+| `getWait(player)`, `clearWait(player, by)` | Until when somebody can not join, and ending it |
+| `create({ type, tier, name, tag, color, shape, most }, leader, by)` | Gives the number of the gang |
+| `addMember(gangId, player, by)` | |
+| `removeMember(gangId, player, reason, days, by)` | |
+| `setRank(gangId, player, rank, by)` | `rank` is a number, 2 is the one below the leader, or its name |
+| `setLeader(gangId, player, by)`, `setReserve(gangId, player, on, by)` | |
+| `edit(gangId, fields, by)`, `setTier(gangId, tier, by)` | |
+| `protect(gangId, till, by)` | `till` is a unix time, `nil` ends it |
+| `disband(gangId, by)`, `restore(gangId, by)` | |
+| `getStory(storyId)`, `getStories(gangId)` | One story, or all that are not over. `gangId` is optional |
+| `getRecord(gangId)` | `won`, `lost`, `draw`, `cancelled`, `last` such as `"wwld"` and `rate` from 0.0 to 1.0, `nil` without a result |
+| `addScore(storyId, points, ref, by)` | More points while a story runs. `points` is `{ [gangId] = 1 }`, for one gang or both |
+| `setScores(storyId, points, ref, by)` | The points as they are now, also for a story that is over |
+| `getTypes()` | Types with their tiers and ranks |
+| `getCars(gangId)` | The vehicles of a gang with `plate`, `state` (`garage`, `out` or `pound`), `place`, `given`, `locked`, `with`, `since`, `last` and `by` |
+| `lockCar(gangId, plate, on, by)` | Locks a given vehicle to the gang, `false` unlocks it. The gang may be a disbanded one |
+| `getCarGangs(identifier)`, `mayTakeCar(gangId, identifier, plate)` | What raven_garage asks |
+
+`by` is a name for the history and can be left out.
+
+A gang is a table with `id`, `type`, `tier`, `name`, `tag`, `color`, `shape`, `logo`, `members`, `reserves`, `leader`, `created`, `protected` and `marks`. `getGang` adds `rank`, `rankName`, `rankLabel`, `reserve`, `joined` and `isLeader`.
+
+A story is a table with `id`, `name`, `state` (`waiting`, `running`, `paused`, `ended` or `cancelled`), `a` and `b` with `id`, `type`, `name` and `tag`, `scoreA`, `scoreB`, `winner` (the number of the gang), `fights`, `need`, `count`, `place`, `stake`, `from`, `till`, `ended` and `by`.
+
+### Client
+
+| Export | What it does |
+| --- | --- |
+| `open(page)`, `close()`, `isOpen()` | `page` is `mine`, `board`, `story` or `council` |
+| `block(on)` | Keeps the window shut, for a cutscene. Every resource lifts only its own |
+| `getGang(type)` | The own gang, or `nil`. For showing something, rules belong on the server |
+
+### Events on the server
+
+| Event | Arguments |
+| --- | --- |
+| `raven_gangsystem:ready` | |
+| `raven_gangsystem:created`, `disbanded`, `restored`, `removed` | gang |
+| `raven_gangsystem:joined` | gang, identifier, player id or `nil` |
+| `raven_gangsystem:left` | gang, identifier, player id or `nil`, `left`, `kicked` or `disbanded` |
+| `raven_gangsystem:rankChanged` | gang, identifier, player id or `nil`, rank, reserve |
+| `raven_gangsystem:changed` | gang, what changed |
+| `raven_gangsystem:storyStarted` | story |
+| `raven_gangsystem:scoreChanged` | story, the points before as `{ a, b }` |
+| `raven_gangsystem:storyEnded` | story, also when it was cancelled |
+
+On the client `raven_gangsystem:gang` comes with the own gang, or `nil`, whenever it changes.
+
+## Your own rules
+
+`config/functions/config.functions.server.lua` has a function for each moment. `WillJoin`, `WillLeave`, `WillCreate`, `WillName`, `WillDisband` and `WillPutCar` run before it happens and can say no with a reason:
+
+```lua
+Config.Hooks.WillName = function(actor, name, tag, gang)
+    if name:lower():find("police", 1, true) then
+        return false, "That name is taken by the police"
+    end
+    return true
+end
+```
+
+## How much it costs
+
+Measured outside the game with 500 gangs, 15,000 members, 4,000 stories that are over, 150 that run and 2,000 players online:
+
+| What | Cost |
+| --- | --- |
+| Reading everything at the start, without the time of the database | about 0.1 seconds |
+| Memory on the server | about 14 MB |
+| `hasRight`, `areTogether`, `getGang` | under 0.005 ms, they read memory only |
+| Opening the window | under 0.1 ms, about 2 KB |
+| The whole board with 500 gangs | under 1 ms, about 73 KB, once. After that only what changed |
+| The page Stories with 150 running ones | under 1 ms, about 29 KB |
+| New points while 200 players look at the stories | about 1 ms, about 50 KB for all of them together |
+| A change while 200 players look at the board | about 1 ms, about 26 KB for all of them together |
+
+Nothing runs on the client while the window is closed, unless `Config.Places` has places in it. The server sleeps until the next story, protection or disbanded gang is due, ten minutes at most.
+
+## Config
+
+| File | What is in it |
+| --- | --- |
+| `config/config.general.lua` | The switches, key, places, colours, names, badges, marks, founding, how long things are kept, logs |
+| `config/config.members.lua` | Invitations, days to wait, who hears about what |
+| `config/config.council.lua` | Who is in the council and what they can do |
+| `config/config.story.lua` | What a contract starts with, locks, the bar, the win rate |
+| `config/config.garage.lua` | Vehicles: how many fit, what happens to them after a gang, pictures |
+| `config/config.types.lua` | Rights, and what a type has when its file does not say it |
+| `config/types/*.lua` | One type each |
+| `config/config.locale.lua` | All texts |
+| `config/config.events.lua` | Event names of the framework |
+| `config/config.database.lua` | Tables and queries |
+| `config/functions` | Framework and your own rules |
+
+## Build the page
+
+`html/` is ready to use. To change the page:
+
+```
+cd web
+npm ci
+npm run dev
+npm run build
+```
+
+`npm run dev` is the window in the browser with made up data. `?page=board`, `?page=story`, `?page=council`, `?as=member`, `?as=alone`, `?wait`, `?invite`, `?banner=1`, `?view`, `?council=0`, `?admin`, `?types=1`, `?theme=%23e5484d` and `?off=history,reserve` (features turned off) change what it shows.
+
+## Tests
+
+```
+node tools/unit/run.js "[raven]/raven_gangsystem/tests/domain_test.lua" "[raven]/raven_gangsystem/tests/server_test.lua" "[raven]/raven_gangsystem/tests/story_test.lua"
+node --test "[[]raven]/raven_gangsystem/web/tests/*.test.mjs"
+```

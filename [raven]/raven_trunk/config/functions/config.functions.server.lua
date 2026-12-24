@@ -1,11 +1,15 @@
 Config.Hooks = Config.Hooks or {}
 local ESX = exports.raven_core:getSharedObject()
 
---@ Returns the identifier that owns a plate, or nil. Uses raven_garage when it runs,
---@ otherwise Config.DatabaseVehicleOwner. Results are cached for Config.OwnerCache ms
+--@ Returns the identifier that owns a plate, or nil. A vehicle of a gang counts as the one of who took it out last, and as
+--@ nobody's while it is parked. Uses raven_garage when it runs, otherwise Config.DatabaseVehicleOwner. Results are cached for Config.OwnerCache ms
 Config.Hooks.GetOwner = function(plate)
     if GetResourceState("raven_garage") == "started" then
-        return exports.raven_garage:ownerOf(plate)
+        --@ raven_garage before 3.4.0 has no vehicles of gangs
+        local ok, holder = pcall(function()
+            return exports.raven_garage:keyHolder(plate)
+        end)
+        return ok and holder or exports.raven_garage:ownerOf(plate)
     end
     return Config.DatabaseVehicleOwner(plate)
 end
@@ -22,7 +26,8 @@ end
 --@ Last check before a trunk opens, asked again every second while it is open. Return false to refuse.
 --@ via is "owner", "admin", "job", "unlocked" or "remote" (opened from a garage menu).
 --@ The default keeps rented vehicles closed to everyone but admins, and expired vehicles
---@ can only be emptied from the garage menu
+--@ can only be emptied from the garage menu. A vehicle of a gang opens for who took it out last, and for the admins and jobs
+--@ of Config.Access while Config.Access.gangs is on
 Config.Hooks.CanOpen = function(playerId, plate, owner, via)
     if GetResourceState("raven_garage") ~= "started" then
         return true
@@ -30,6 +35,14 @@ Config.Hooks.CanOpen = function(playerId, plate, owner, via)
     if exports.raven_garage:isLocked(plate) or (via ~= "remote" and exports.raven_garage:isShell(plate)) then
         local xPlayer = ESX.GetPlayerFromId(playerId, "isAdmin")
         return xPlayer ~= nil and xPlayer.isAdmin()
+    end
+    if via ~= "owner" then
+        local ok, group = pcall(function()
+            return exports.raven_garage:groupOf(plate)
+        end)
+        if ok and group then
+            return (via == "admin" or via == "job") and Config.Access.gangs ~= false
+        end
     end
     return true
 end

@@ -1,6 +1,8 @@
 local L = Config.Locale
 
 local job = nil
+--@ The groups of this player, the server sends them when a garage is for some groups only
+local groups = {}
 local uiOpen = false
 
 RavenPoints.showText = Config.Hooks.ShowText or RavenPoints.showText
@@ -41,6 +43,9 @@ local function labelOf(name)
 end
 
 local function canSee(def)
+    if def.groups ~= nil and not GroupRules.opens(def.groups, groups) then
+        return false
+    end
     if not def.jobs then
         return true
     end
@@ -205,6 +210,11 @@ end)
 
 RegisterNetEvent(Config.EventRoute.setJob, function(newJob)
     job = Config.FrameworkJob(newJob)
+    RavenPoints.refreshBlips()
+end)
+
+RegisterNetEvent("raven_garage:groups", function(list)
+    groups = type(list) == "table" and list or {}
     RavenPoints.refreshBlips()
 end)
 

@@ -39,7 +39,7 @@ end
 Config.Hooks.OnSpawned = function(playerId, plate, entity, kind, def)
 end
 
---@ owner is false when the player only rents the vehicle
+--@ owner is false when the player only rents the vehicle, or when it is one of their group
 Config.Hooks.WillStore = function(playerId, plate, entity, def, owner)
     return true
 end

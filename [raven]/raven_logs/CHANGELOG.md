@@ -2,6 +2,14 @@
 
 All notable changes to raven_logs. Versions follow [semantic versioning](https://semver.org).
 
+## [1.12.0] - 2026-12-24
+
+In a config you already changed:
+- Copy the line `banking` of `Config.Categories` from `config/config.general.lua` when you use raven_banking
+
+### Added
+- Category `banking` for raven_banking
+
 ## [1.11.0] - 2026-12-24
 
 In a config you already changed:

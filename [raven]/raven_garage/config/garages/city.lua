@@ -1,6 +1,8 @@
 --@ name     garage id stored in owned_vehicles.parking (keep it short and unique)
 --@ type     owned_vehicles.type this garage handles: car, boat, aircraft, heli ...
 --@ jobs     job name -> lowest grade. nil lets everyone use it
+--@ groups   gangs that may use it, by tag, type or id: { "HWK", "mc" }. true is every gang. nil lets everyone use it. Works
+--@          in config/pounds and config/stores too
 --@ options  true = free, a number = price, false or nil = hidden
 --@          transfer lets players take out vehicles parked in another garage of the same type
 --@ points   where players open the garage menu

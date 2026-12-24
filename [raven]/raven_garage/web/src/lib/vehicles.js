@@ -66,7 +66,8 @@ export function actionsFor(v, kind, options) {
     if (price != null) out.push({ id, price, value, target });
   };
 
-  const renter = v.role === "renter";
+  if (v.no) return out;
+  const renter = v.role === "renter" || v.role === "group";
   if (v.shell) {
     if (kind === "garage" && v.state === "here" && v.trunk) add("trunk", 0);
     return out;
@@ -112,10 +113,38 @@ export function formatDate(unix) {
   return `${p(d.getDate())}/${p(d.getMonth() + 1)}/${d.getFullYear()} ${p(d.getHours())}:${p(d.getMinutes())}`;
 }
 
+function groupBadge(v, t) {
+  if (v.role !== "group" || !v.group) return null;
+  let sub = "";
+  if (v.with) sub = sc(t.with).replace("%s", v.with);
+  else if (v.lent) sub = sc(t.lent_by).replace("%s", v.lent);
+  return { kind: "group", text: v.group, sub };
+}
+
+const REFUSED = { right: "no_right", away: "away" };
+
+export function refusedText(v, t) {
+  return REFUSED[v.no] ? sc(t[REFUSED[v.no]]) : "";
+}
+
+export function groupsOf(list) {
+  const out = new Map();
+  for (const v of list) if (v.role === "group" && v.group) out.set(v.group, (out.get(v.group) || 0) + 1);
+  return [...out].map(([name, count]) => ({ name, count })).sort((a, b) => a.name.localeCompare(b.name));
+}
+
+export function inTab(v, tab, favorites, ready) {
+  if (tab === "fav") return favorites.has(v.plate);
+  if (tab === "ready") return ready;
+  if (tab === "mine") return v.role !== "group";
+  if (tab.startsWith("group:")) return v.role === "group" && v.group === tab.slice(6);
+  return true;
+}
+
 export function badgeOf(v, t, now, warn) {
   if (v.shell) return { kind: "expired", text: sc(t.expired), sub: sc(t.expired_hint), soon: true };
   const at = v.rentUntil || v.expires;
-  if (!at) return null;
+  if (!at) return groupBadge(v, t);
   const left = Math.max(0, at - now);
   let label = sc(v.rentUntil ? (v.role === "renter" ? t.rented : t.rented_out) : t.expires);
   if (v.rentUntil && v.other) label = sc(v.role === "renter" ? t.rented_from : t.rented_to).replace("%s", v.other);
@@ -152,7 +181,7 @@ export function garageText(v, t) {
 
 export function matches(v, q) {
   if (!q) return true;
-  const hay = `${v.plate} ${v.name || ""} ${v.label || ""} ${v.display || ""}`.toLowerCase();
+  const hay = `${v.plate} ${v.name || ""} ${v.label || ""} ${v.display || ""} ${v.group || ""} ${v.with || ""}`.toLowerCase();
   return q
     .toLowerCase()
     .split(/\s+/)

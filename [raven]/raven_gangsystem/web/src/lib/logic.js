@@ -1,0 +1,453 @@
+// What is shown and what can be pressed. The server checks everything again
+
+export const fill = (text, values = {}) => String(text ?? "").replace(/\{(\w+)\}/g, (all, key) => String(values[key] ?? ""));
+
+export const typeOf = (config, name) => config.types.find((k) => k.name === name) || config.types[0];
+
+// A tier that left the config counts as the last one, like on the server
+export const tierOf = (type, name) => type.tiers.find((k) => k.name === name) || type.tiers[type.tiers.length - 1];
+
+const isOff = (list, name) => Array.isArray(list) && list.includes(name);
+
+export function on(config, feature, gang) {
+  if (!config.features[feature]) return false;
+  if (!gang) return true;
+  const type = typeOf(config, gang.type);
+  return !isOff(type.off, feature) && !isOff(tierOf(type, gang.tier)?.off, feature);
+}
+
+const bit = (mask, place) => place >= 0 && Math.floor((mask || 0) / 2 ** place) % 2 === 1;
+
+export function has(config, mask, name) {
+  const right = config.rights.find((r) => r.name === name);
+  return !!right && bit(mask, right.bit);
+}
+
+export const office = (config, mask, name) => bit(mask, config.council.rights.indexOf(name));
+
+export function pagesOf(config, council) {
+  const out = ["mine"];
+  if (config.features.board) out.push("board");
+  if (config.features.story) out.push("story");
+  if (config.features.council && (council > 0 || config.council.public)) out.push("council");
+  return out;
+}
+
+// The gang only says how many vehicles fit while the garage runs
+export const hasCars = (config, gang) => gang.cars != null && !!config.cars && on(config, "cars", gang);
+
+export function tabsOf(config, gang, me) {
+  const out = ["members"];
+  if (hasCars(config, gang)) out.push("cars");
+  if (on(config, "history", gang) && has(config, me.mask, "history")) out.push("history");
+  if (on(config, "ranks", gang) && me.rank === 1) out.push("ranks");
+  return out;
+}
+
+export function officeTabs(config, mask) {
+  if (!office(config, mask, "see")) return ["staff"];
+  const out = ["gangs"];
+  if (config.features.wait) out.push("waits");
+  out.push("staff");
+  if (office(config, mask, "log")) out.push("log");
+  return out;
+}
+
+const place = (type, m) => (m.reserve ? type.ranks.length + 1 : m.rank);
+
+export const above = (type, a, b) => a.n !== b.n && place(type, a) < place(type, b);
+
+export function rankLabel(config, gang, rank) {
+  const entry = typeOf(config, gang.type).ranks[rank - 1];
+  return entry ? gang.ranks?.[entry.name]?.label || entry.label : "";
+}
+
+export const standing = (config, gang, member, t) => (member.reserve ? t.reserve : rankLabel(config, gang, member.rank));
+
+function moves(config, gang, member, may, top) {
+  const type = typeOf(config, gang.type);
+  const out = [];
+  if (member.rank === 1 && !member.reserve) return out;
+  if (may.rank && !member.reserve) {
+    if (member.rank - 1 > top) out.push({ id: "rank", to: member.rank - 1, up: true });
+    if (member.rank + 1 <= type.ranks.length) out.push({ id: "rank", to: member.rank + 1, up: false });
+  }
+  if (may.reserve && !member.reserve && gang.spares > 0) out.push({ id: "reserve", to: true, full: gang.spare >= gang.spares });
+  if (may.reserve && member.reserve) out.push({ id: "reserve", to: false, full: gang.main >= gang.most });
+  if (may.lead) out.push({ id: "lead", full: !!member.reserve && gang.main >= gang.most });
+  if (may.kick) out.push({ id: "kick" });
+  return out;
+}
+
+export function memberActions(config, gang, me, member) {
+  if (!above(typeOf(config, gang.type), me, member)) return [];
+  const promote = on(config, "promote", gang);
+  return moves(config, gang, member, {
+    rank: promote && has(config, me.mask, "rank"),
+    reserve: on(config, "reserve", gang) && has(config, me.mask, "reserve"),
+    lead: promote && me.rank === 1 && !me.reserve,
+    kick: on(config, "kick", gang) && has(config, me.mask, "kick"),
+  }, me.rank);
+}
+
+export function officeActions(config, mask, gang, member) {
+  const rank = office(config, mask, "rank");
+  return moves(config, gang, member, { rank, reserve: rank && on(config, "reserve", gang), lead: rank, kick: office(config, mask, "kick") }, 1);
+}
+
+export const rightLabel = (right, t) => right.label || t[`right_${right.name}`] || right.name;
+
+const shownRights = (config, gang) => config.rights.filter((r) => (!r.feature || on(config, r.feature, gang)) && (!r.whole || on(config, r.whole, gang)));
+
+// The rights of one member in words
+export function rightsOf(config, gang, member, t) {
+  const type = typeOf(config, gang.type);
+  const rank = member.reserve ? null : type.ranks[member.rank - 1];
+  const own = gang.ranks?.[rank ? rank.name : "reserve"]?.rights;
+  const list = member.rank === 1 && !member.reserve ? type.ranks[0].rights : own || (rank ? rank.rights : type.reserve);
+  return shownRights(config, gang).filter((r) => list.includes(r.name)).map((r) => rightLabel(r, t));
+}
+
+const order = (a, b) => a.joined - b.joined || a.n - b.n;
+
+export function groupsOf(config, gang, members, t) {
+  const type = typeOf(config, gang.type);
+  const out = type.ranks.map((rank, i) => ({
+    key: rank.name,
+    label: rankLabel(config, gang, i + 1),
+    rows: members.filter((m) => !m.reserve && m.rank === i + 1).sort(order),
+  }));
+  out.push({ key: "reserve", label: t.reserves, most: gang.spares, rows: members.filter((m) => m.reserve).sort(order) });
+  return out.filter((g) => g.rows.length > 0);
+}
+
+export const isAway = (member, days, now) => !member.on && member.seen > 0 && now - member.seen >= days * 86400;
+
+export const awaySteps = (members, now) => [7, 14, 30].filter((days) => members.some((m) => isAway(m, days, now)));
+
+const startOfDay = (at) => new Date(at * 1000).setHours(0, 0, 0, 0);
+
+export const daysBetween = (from, to) => Math.round((startOfDay(to) - startOfDay(from)) / 86400000);
+
+export function seenText(member, now, t) {
+  if (member.on) return t.online;
+  if (!member.seen) return member.seen === 0 ? t.never_seen : "";
+  const days = daysBetween(member.seen, now);
+  if (days <= 0) return t.today;
+  if (days === 1) return t.yesterday;
+  return fill(t.days_ago, { days });
+}
+
+export function datesOf(tag) {
+  const make = (options) => {
+    let format;
+    try {
+      format = new Intl.DateTimeFormat(tag, options);
+    } catch {
+      format = new Intl.DateTimeFormat("en-GB", options);
+    }
+    return (at) => (at ? format.format(new Date(at * 1000)) : "");
+  };
+  const day = make({ day: "numeric", month: "short" });
+  const time = make({ hour: "2-digit", minute: "2-digit", hour12: false });
+  return {
+    day,
+    time,
+    week: make({ weekday: "short", day: "numeric", month: "short" }),
+    full: make({ day: "numeric", month: "short", year: "numeric" }),
+    stamp: (at) => (at ? `${day(at)} ${time(at)}` : ""),
+  };
+}
+
+export function applyChange(view, change, me) {
+  if (!view || view.gang.id !== change.id) return view;
+  if (change.over) return null;
+  const members = new Map(view.members.map((m) => [m.n, m]));
+  for (const n of change.gone || []) members.delete(n);
+  for (const row of change.rows || []) members.set(row.n, row);
+  return { ...view, gang: change.head || view.gang, me: me || view.me, members: [...members.values()] };
+}
+
+export function applyBoard(board, answer) {
+  const rows = new Map(answer.whole || !board ? [] : board.rows);
+  for (const row of answer.rows || []) rows.set(row.id, row);
+  for (const id of answer.gone || []) rows.delete(id);
+  return { epoch: answer.epoch, rev: answer.rev, rows };
+}
+
+const plain = (text) => String(text || "").toLowerCase().replace(/\s+/g, "");
+
+export function matches(query, ...texts) {
+  const wanted = plain(query);
+  return !wanted || texts.some((text) => plain(text).includes(wanted));
+}
+
+const byName = (a, b) => a.name.localeCompare(b.name);
+
+// Without a rate a gang comes after all others
+const byRate = (config) => (a, b) => (rateOf(config, b.record) ?? -1) - (rateOf(config, a.record) ?? -1) || (b.record?.won || 0) - (a.record?.won || 0) || byName(a, b);
+
+export function boardOf(config, rows, typeName, query, sort) {
+  const order = sort === "rate" ? byRate(config) : byName;
+  const type = typeOf(config, typeName);
+  const list = rows.filter((g) => g.type === type.name && matches(query, g.name, g.tag));
+  return type.tiers
+    .map((tier) => ({ tier: tier.name, color: tier.color, rows: list.filter((g) => g.tier === tier.name).sort(order) }))
+    .filter((group) => group.rows.length > 0);
+}
+
+const EMPTY = { most: "deed_most_none", marks: "deed_marks_none" };
+
+export const markLabel = (config, name) => config.marks.find((k) => k.name === name)?.label || name;
+
+// "need:5" of the history of a contract
+function contractValue(text, t, dates) {
+  const [, key, value] = String(text || "").match(/^(\w+):([\s\S]*)$/) || [];
+  if (key === "from" || key === "till") return dates.stamp(Number(value));
+  if (key === "stake") return money(value, t.date_locale);
+  if (key === "need") return value || "0";
+  return value || t.story_empty;
+}
+
+export function deedText(config, row, t, dates) {
+  const name = config.deeds[row.what - 1];
+  let after = row.after;
+  if (name === "marks") after = String(after || "").split(", ").filter(Boolean).map((m) => markLabel(config, m)).join(", ");
+  else if (name === "protected") after = dates.stamp(Number(after));
+  else if (name === "story_edit") {
+    const what = t[`story_field_${String(after).split(":")[0]}`] || "";
+    return fill(t.deed_story_edit, { who: row.who, what, before: contractValue(row.before, t, dates), after: contractValue(after, t, dates) });
+  }
+  const key = EMPTY[name] && !after ? EMPTY[name] : `deed_${name}`;
+  return fill(t[key] || name, { who: row.who, before: row.before, after });
+}
+
+export const deedNote = (config, row) => (["kicked", "left", "notice"].includes(config.deeds[row.what - 1]) ? row.after || "" : "");
+
+export const byText = (row, t) => (row.council ? fill(t.by_council, { name: row.by }) : row.by || t.by_script);
+
+export function protectText(till, now, t) {
+  const days = daysBetween(now, till);
+  return days <= 0 ? t.protected_today : fill(t.protected_days, { days });
+}
+
+export const waitText = (days, t, name, values = {}) => fill(days > 0 ? t[`${name}_text`] : t[`${name}_text_now`], { ...values, days });
+
+export const money = (amount, tag) => `$${Number(amount || 0).toLocaleString(tag || "en-GB")}`;
+
+// "ce702e" as "206, 112, 46"
+export function toneOf(hex) {
+  const n = parseInt(String(hex || "").replace("#", ""), 16);
+  return Number.isFinite(n) ? `${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}` : "138, 146, 160";
+}
+
+// White letters on a light accent can not be read
+export function onAccent(hex) {
+  const [r, g, b] = toneOf(hex).split(", ").map((v) => {
+    const c = Number(v) / 255;
+    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.45 ? "#10131b" : "#ffffff";
+}
+
+export const SHAPES = {
+  shield: "M60 6 108 20V58C108 86 88 104 60 114 32 104 12 86 12 58V20z",
+  hex: "M60 5 109 32V88L60 115 11 88V32z",
+  diamond: "M60 4 116 60 60 116 4 60z",
+  disc: "M60 6a54 54 0 1 1 0 108 54 54 0 0 1 0-108z",
+  flag: "M12 10H108V84L60 112 12 84z",
+  cut: "M30 8H90L112 30V90L90 112H30L8 90V30z",
+};
+
+export const letterSize = (tag) => (tag.length > 3 ? 26 : tag.length > 2 ? 32 : 42);
+
+// What the leader set for the ranks, ready to change
+export function rankDraft(config, gang) {
+  const type = typeOf(config, gang.type);
+  const out = type.ranks.map((r, i) => ({
+    name: r.name,
+    label: gang.ranks?.[r.name]?.label || r.label,
+    rights: [...((i > 0 && gang.ranks?.[r.name]?.rights) || r.rights)],
+  }));
+  if (on(config, "reserve", gang) && gang.spares > 0) out.push({ name: "reserve", label: null, rights: [...(gang.ranks?.reserve?.rights || type.reserve)] });
+  return out;
+}
+
+export function rankRows(config, gang) {
+  const groups = [];
+  for (const right of shownRights(config, gang)) {
+    let group = groups.find((g) => g.name === right.group);
+    if (!group) groups.push((group = { name: right.group, rights: [] }));
+    group.rights.push(right);
+  }
+  return groups;
+}
+
+export function draftOf(draft) {
+  const out = {};
+  for (const rank of draft) out[rank.name] = { label: rank.label ?? undefined, rights: rank.rights };
+  return out;
+}
+
+const asText = (value) => JSON.stringify(Array.isArray(value) ? [...value].sort() : value);
+
+// Only what is different goes to the server. Tier, room and marks are for the council
+export function changesOf(before, after, council) {
+  const out = {};
+  for (const key of ["name", "tag", "color", "shape", "logo", ...(council ? ["tier", "most", "marks"] : [])]) {
+    const value = key === "name" ? after.name.trim() : after[key];
+    if (asText(value) !== asText(before[key])) out[key] = value;
+  }
+  return out;
+}
+
+// One gang of the board changed or is gone. What is older than the board is in it already
+export function boardChange(board, { id, gang, rev }) {
+  if (rev < board.rev) return board;
+  return applyBoard(board, { epoch: board.epoch, rev, rows: gang ? [gang] : [], gone: gang ? [] : [id] });
+}
+
+// Only the one right changes. A right of a script that started later is not known here and stays as it is
+export const withRight = (rights, name, on) => [...rights.filter((right) => right !== name), ...(on ? [name] : [])];
+
+const sorted = (draft, shown) => JSON.stringify(draft.map((rank) => ({ ...rank, rights: rank.rights.filter((right) => !shown || shown.includes(right)).sort() })));
+
+// shown: the rights that are on the page now, the server leaves the others as they are
+export const sameDraft = (a, b, shown) => sorted(a, shown) === sorted(b, shown);
+
+// Stories. The states have the numbers of the server
+export const [WAITING, RUNNING, PAUSED, ENDED, CANCELLED] = [1, 2, 3, 4, 5];
+
+// In percent, null while there are not enough results
+export function rateOf(config, record) {
+  const counted = record ? record.won + record.lost : 0;
+  return counted > 0 && counted >= (config.story?.least || 1) ? Math.round((record.won / counted) * 100) : null;
+}
+
+export function resultOf(story, gang) {
+  if (story.state === CANCELLED) return "cancelled";
+  if (story.state !== ENDED) return null;
+  if (story.sa === story.sb) return "draw";
+  return story.sa > story.sb === (story.a.id === gang) ? "won" : "lost";
+}
+
+export function storiesOf(list, tab) {
+  if (tab === "waiting") return list.filter((s) => s.state === WAITING).sort((a, b) => a.from - b.from || a.id - b.id);
+  return list.filter((s) => s.state === RUNNING || s.state === PAUSED).sort((a, b) => a.till - b.till || a.id - b.id);
+}
+
+export function storyWhen(story, t, dates) {
+  if (story.state === WAITING) return fill(t.story_starts, { date: dates.stamp(story.from) });
+  if (story.state === RUNNING) return fill(t.story_ends, { date: dates.stamp(story.till) });
+  if (story.state === PAUSED) return t.state_paused;
+  if (story.state === CANCELLED) return t.state_cancelled;
+  return fill(t.story_ended_on, { date: dates.stamp(story.at) });
+}
+
+// How it stands, or who won
+export function storyEnd(story, t) {
+  if (story.state === ENDED) return story.sa === story.sb ? t.story_draw : fill(t.story_winner, { gang: (story.sa > story.sb ? story.a : story.b).name });
+  return { [WAITING]: t.state_waiting, [RUNNING]: t.state_running, [PAUSED]: t.state_paused, [CANCELLED]: t.state_cancelled }[story.state];
+}
+
+export const bannerText = ({ story, what }, t) => (what === "end" ? storyEnd(story, t) : t[`banner_${what}`]);
+
+export function storyActions(story, now) {
+  const go = { id: "start", text: story.state === WAITING ? "story_start" : "story_resume" };
+  const rest = [{ id: "edit", text: "change" }, { id: "cancel", text: "story_cancel" }];
+  const finish = { id: "finish", text: "story_finish" };
+  if (story.state === WAITING) return [go, ...rest];
+  if (story.state === RUNNING) return [{ id: "pause", text: "story_pause" }, finish, ...rest];
+  if (story.state === PAUSED) return [go, finish, ...rest];
+  const decided = story.need && Math.max(story.sa, story.sb) >= story.need;
+  return story.state === ENDED && !decided && story.till > now ? [go] : [];
+}
+
+// What the contract sends: everything for a new one, for a story only what is different. null when it can not work
+export function contractOf(config, form, story) {
+  const name = form.name.trim();
+  const fights = Number(form.fights);
+  if (name.length < 2 || !(fights > 0) || (!form.now && form.till <= form.from)) return null;
+  const all = { name, fights, need: Number(form.need) || 0, count: form.count.trim(), place: form.place.trim(), from: form.now ? false : form.from, till: form.till };
+  if (config.features.stake) all.stake = Number(form.stake) || 0;
+  if (!story) return all;
+  const before = { ...story, need: story.need || 0, count: story.count || "", place: story.place || "", stake: story.stake || 0 };
+  return Object.fromEntries(Object.entries(all).filter(([key, value]) => value !== before[key]));
+}
+
+const two = (n) => String(n).padStart(2, "0");
+
+export function clockOf(at) {
+  const date = new Date(at * 1000);
+  return `${two(date.getHours())}:${two(date.getMinutes())}`;
+}
+
+// "20:30", "2030" or "8.05" on the same day
+export function atTime(at, text) {
+  const [, hours, minutes] = String(text).trim().match(/^(\d{1,2})[:.]?(\d{2})$/) || [];
+  if (hours === undefined || Number(hours) > 23 || Number(minutes) > 59) return null;
+  return Math.floor(new Date(at * 1000).setHours(Number(hours), Number(minutes), 0, 0) / 1000);
+}
+
+export function moveDay(at, by) {
+  const date = new Date(at * 1000);
+  return Math.floor(date.setDate(date.getDate() + by) / 1000);
+}
+
+export function storyMap(before, story) {
+  const out = new Map(before);
+  if (story.state <= PAUSED) out.set(story.id, story);
+  else out.delete(story.id);
+  return out;
+}
+
+// The first page of a list again, newest first. Older pages that were opened stay below it
+export function joined(old, next) {
+  const first = old.rows[0];
+  if (!first || !next.rows.some((row) => row.id === first.id)) return { rows: next.rows, more: next.more };
+  const last = next.rows[next.rows.length - 1].id;
+  const older = old.rows.filter((row) => row.id < last);
+  return { rows: [...next.rows, ...older], more: older.length > 0 ? old.more : next.more };
+}
+
+// Vehicles
+export const carName = (car) => car.name || car.label || car.plate;
+
+// Whoever has it now, or had it last
+export function carNow(car, t, dates) {
+  if (car.state === "out") return { top: car.with || t.car_out, small: car.with ? dates.stamp(car.since) : car.last ? fill(t.car_last_was, { name: car.last }) : "", out: true };
+  return { top: car.state === "pound" ? t.car_pound : t.car_in, small: car.last ? fill(t.car_last_was, { name: car.last }) : car.place || "" };
+}
+
+export function carWho(config, gang, car, t) {
+  if (!car.least) return t.car_who_all;
+  const count = car.people?.length || 0;
+  if (car.least === 1) return count ? fill(t.car_who_leader_more, { count }) : t.car_who_leader;
+  return fill(count ? t.car_who_more : t.car_who_rank, { rank: rankLabel(config, gang, car.least), count });
+}
+
+// The ones a rule leaves out, so they can be chosen beside it
+export const carOthers = (members, least) => (least ? members.filter((m) => m.reserve || m.rank > least).sort((a, b) => a.rank - b.rank || order(a, b)) : []);
+
+export function carActions(config, gang, me, car) {
+  const may = (right) => !!me && has(config, me.mask, right);
+  return {
+    rules: on(config, "carRules", gang) && may("car_rules"),
+    lock: on(config, "carLock", gang) && may("car_lock") && !!car.given && !car.locked,
+    back: !car.locked && (!!car.mine || may("car_remove")) && (!car.given || car.state === "garage"),
+  };
+}
+
+export const mayPut = (config, gang, me) => has(config, me.mask, "car_put") && (on(config, "carLend", gang) || on(config, "carGive", gang));
+
+const RIDE_WHY = ["left", "disbanded", "expired", "off"];
+
+export function rideText(config, row, t) {
+  const what = config.cars.list[row.what - 1];
+  // Why the garage took it out of the gang is a word, a place is a name
+  const place = what === "back" ? (RIDE_WHY.includes(row.place) ? t[`ride_why_${row.place}`] : "") : row.place;
+  const numbers = ["out", "in"].includes(what) && row.engine != null ? fill(t.car_shape, row) : "";
+  return { text: fill(t[`ride_${what}`] || what, { who: row.who || "" }), small: [place, numbers].filter(Boolean).join(", ") };
+}
+
+export const carPictures = (config, car) => (config.cars.images && car.code ? [...new Set([car.code, car.code.toLowerCase()])].map((code) => `${config.cars.images}${encodeURIComponent(code)}${config.cars.ext}`) : []);
