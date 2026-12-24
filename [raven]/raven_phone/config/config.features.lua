@@ -48,6 +48,10 @@ Config.Features = {
     codes = true,
     shareAccount = true,
 
+    --@ Players set up a shop anywhere: the code of their account pinned to a place for some hours, for everybody who scans there. The rules are in
+    --@ config.shops.lua. Needs transfer
+    shops = false,
+
     --@ Money in a chat: sending it, asking for it, and asking several people of a group at once. Paying needs transfer,
     --@ sending needs phoneNumber too
     chatMoney = true,

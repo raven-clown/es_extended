@@ -30,6 +30,8 @@ export const phone = $state({
   bank: false,
   // Whether that bank has envelopes, null when nobody asked it yet
   wraps: false,
+  // Whether players set up shops here
+  shops: false,
   job: null,
   badges: {},
   notices: [],

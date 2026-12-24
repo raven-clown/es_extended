@@ -9,6 +9,7 @@
   import { forgetBills, onBill } from "./lib/bills.svelte.js";
   import { forgetEnvelopes, onEnvelope } from "./lib/envelopes.svelte.js";
   import { forgetShare, onShare } from "./lib/share.svelte.js";
+  import { aim, forgetShops } from "./lib/shops.svelte.js";
   import { forgetFeed, onFeed } from "./lib/feed.svelte.js";
   import { forgetMusic, hearMusic, holdMusic, music, musicVolume, stopMusic } from "./lib/music.svelte.js";
   import { forgetStories } from "./lib/stories.svelte.js";
@@ -17,6 +18,7 @@
   import { forgetPeople } from "./lib/people.svelte.js";
   import { moves } from "./lib/motion.js";
   import { hearNear, onShake } from "./lib/sound.js";
+  import Aim from "./components/share/Aim.svelte";
   import Screen from "./shell/Screen.svelte";
 
   let height = $state(window.innerHeight);
@@ -33,6 +35,7 @@
     phone.peek = false;
     phone.banner = null;
     calls.big = true;
+    if (aim.waits) return;
     if (away && Date.now() - away < phone.cfg.lockAfter * 1000) return;
     goHome();
     lockPhone();
@@ -61,6 +64,7 @@
     forgetBills();
     forgetEnvelopes();
     forgetShare();
+    forgetShops();
     forgetFeed();
     forgetStories();
     forgetMusic();
@@ -101,6 +105,7 @@
       phone.me = { uid, number, name, about: about || "", picture: picture || null, named: named || null, code: code || null };
       phone.bank = data.bank === true;
       phone.wraps = data.wraps === true;
+      phone.shops = data.shops === true;
       if (data.sign) bank.sign = data.sign;
       if (data.format) bank.format = data.format;
       phone.booted = true;
@@ -148,6 +153,7 @@
       forgetEnvelopes();
     },
     goto: goTo,
+    aim: (m) => Object.assign(aim, { on: m.on === true, ok: m.ok === true }),
     refresh: (m) => (phone.refresh = { ...m, seq: Math.random() }),
     near: (m) => hearNear(phone.cfg.tones, m),
     music: hearMusic,
@@ -197,6 +203,7 @@
 
 <svelte:window bind:innerHeight={height} onkeydown={key} onfocusin={(e) => isText(e.target) && typing(true)} onfocusout={(e) => isText(e.target) && typing(false)} />
 
+{#if phone.ready}<Aim size={Math.max(0.8, height / 1080)} />{/if}
 {#if phone.ready && finish}
   <div class="stand {phone.device.side}" class:off={!phone.shown} style:--k={scale}>
     <div class="shaker" bind:this={shaker}>

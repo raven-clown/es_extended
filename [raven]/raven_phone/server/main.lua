@@ -1,7 +1,7 @@
 local People, Pictures, ServerApps, Use = PhonePeople, PhonePictures, PhoneServerApps, PhoneUse
 local Chats, Calls, Outbox, Chat, Plans, Around, Bank = PhoneChats, PhoneCalls, PhoneOutbox, PhoneChat, PhonePlans, PhoneAround, PhoneBank
 local Bills, Envelopes, Share, Feed, Stories = PhoneBills, PhoneEnvelopes, PhoneShare, PhoneFeed, PhoneStories
-local Music = PhoneMusic
+local Music, Shops = PhoneMusic, PhoneShops
 local Text, Number, Settings, Picture = PhoneText, PhoneNumber, PhoneSettings, PhonePicture
 local LIMITS <const> = Config.Limits
 
@@ -68,6 +68,7 @@ local function boot(person)
         sign = sign,
         format = format,
         wraps = Config.Features.envelopes and wraps or nil,
+        shops = Shops.enabled() or nil,
         now = os.time(),
     }
 end
@@ -341,6 +342,7 @@ SELF.wipe = inTurn(function(person, value)
     Feed.wiped(person)
     Stories.wiped(person)
     Config.DatabaseWipeMusic(person.uid)
+    Shops.wiped(person)
     Chats.wiped(person)
     Pictures.wiped(rows)
     person.codeSize = 0
@@ -446,6 +448,12 @@ if Bank.enabled() then
             Envelopes.ASK[what] = Envelopes.ASK[what] and inTurn(Envelopes.ASK[what])
         end
         Config.FrameworkEvent("raven_phone:envelope", Config.Rates.envelope, { args = 10, string = 1000 }, Config.WhileDead, answering(Envelopes.ASK))
+    end
+    if Config.Features.shops then
+        for _, what in ipairs({ "put", "change", "move", "drop" }) do
+            Shops.ASK[what] = inTurn(Shops.ASK[what])
+        end
+        Config.FrameworkEvent("raven_phone:shop", Config.Rates.shop, { args = 9, string = 400 }, Config.WhileDead, answering(Shops.ASK))
     end
     Config.BankWatch(Bank.changed)
     AddEventHandler("onResourceStart", function(name)
@@ -553,6 +561,8 @@ Config.DatabaseReady(function()
         Config.DatabaseCreateFeed()
         Config.DatabaseCreateStories()
         Config.DatabaseCreateMusic()
+        Config.DatabaseCreateShops()
+        Shops.start()
     end)
     if not ok then
         return Console.error("database", "the tables of raven_phone could not be made: %s", tostring(err))
@@ -664,6 +674,7 @@ CreateThread(function()
         Feed.tidy()
         Stories.tidy()
         Music.tidy(GetGameTimer())
+        Shops.tidy()
         local now = os.date("*t")
         local at = ("%02d:%02d"):format(now.hour, now.min)
         --@ The first time also catches a server that starts after it
@@ -867,6 +878,43 @@ end
 exports("removePost", function(id, by)
     return People.ready and removePost(id, by or GetInvokingResource() or "script")
 end)
+
+--@ Pins a shop for a player, with every rule of the phone: value = { coords, name, account, price, hours }, price = nil when it is typed
+---@return integer|false id, string|nil why
+exports("addShop", function(playerId, value)
+    local person = Shops.enabled() and People.get(tonumber(playerId))
+    local at = type(value) == "table" and value.coords
+    if not person or not at then
+        return false, "failed"
+    end
+    if person.named == nil and not boot(person) then
+        return false, "failed"
+    end
+    local row, why = Shops.ASK.put(person, at.x, at.y, at.z, value.name, tostring(value.account), value.price or false, value.hours)
+    return row and row[1] or false, why
+end)
+
+--@ Shops there are right now, of one player or all: { { id, uid, account, name, price, coords, till }, ... }
+exports("getShops", function(playerId)
+    return Shops.list(playerId ~= nil and (tonumber(playerId) or 0) or nil)
+end)
+
+exports("removeShop", function(id, by)
+    return Shops.enabled() and Shops.remove(id, by or GetInvokingResource() or "script")
+end)
+
+--@ Without a number the one the member of the staff stands at
+RegisterCommand("phoneshop", function(source, args)
+    local id = args[2] or source > 0 and Shops.at(source) or nil
+    if args[1] ~= "remove" or not id and source <= 0 then
+        return Console.reply("phoneshop remove <number of the shop>")
+    end
+    local done = Shops.enabled() and Shops.remove(id, source > 0 and Config.FrameworkIdentifier(source) or "console")
+    if source > 0 then
+        return Config.FrameworkNotify(source, done and "shop_removed" or "shop_gone", done and "success" or "error")
+    end
+    Console.reply(done and "the shop is gone" or "there is no such shop")
+end, true)
 
 RegisterCommand("phonepost", function(source, args)
     if args[1] ~= "remove" or not tonumber(args[2]) then

@@ -37,7 +37,7 @@ function GetPlayerPed(id) return world.players[id] and id or 0 end
 local POINT = {}
 POINT.__sub = function(a, b) return setmetatable({ x = a.x - b.x }, POINT) end
 POINT.__len = function(a) return math.abs(a.x) end
-function GetEntityCoords(id) return setmetatable({ x = world.at and world.at[id] or 0.0 }, POINT) end
+function GetEntityCoords(id) return setmetatable({ x = world.at and world.at[id] or 0.0, y = 0.0, z = 0.0 }, POINT) end
 function GetPlayerRoutingBucket(id) return world.bucket and world.bucket[id] or 0 end
 function GetEntityHealth(id) return world.dead[id] and 0 or 200 end
 function Player(id)
@@ -273,6 +273,31 @@ local function talk(D, by)
     function D.Pins(chat, pins) rooms[chat].pins = pins ~= "" and pins or nil end
     function D.DropRoom(chat) rooms[chat] = nil end
     local plans = world.db.plans
+    db.shops = db.shops or {}
+    local function copyOf(s, id)
+        return { id = id, uid = s.uid, account = s.account, name = s.name, price = s.price or 0, x = s.x, y = s.y, z = s.z, till = s.till }
+    end
+    function D.CreateShops() end
+    function D.Shops(now)
+        return sorted(db.shops, function(s) return s.till > now end)
+    end
+    function D.AddShop(s)
+        Wait(5)
+        db.shops[#db.shops + 1] = copyOf(s, #db.shops + 1)
+        return #db.shops
+    end
+    function D.SaveShop(s)
+        Wait(5)
+        db.shops[s.id] = copyOf(s, s.id)
+        return 1
+    end
+    function D.DropShop(id) db.shops[id].till = 0 return 1 end
+    function D.WipeShops(uid)
+        for _, s in ipairs(db.shops) do
+            s.till = s.uid == uid and 0 or s.till
+        end
+    end
+    function D.CleanShops() end
     function D.CreatePlans() end
     function D.Plans(uid, since)
         return sorted(plans, function(p) return (p.chat == 0 and p.owner == uid or p.chat ~= 0 and member(p.chat, uid) ~= nil) and (p.again > 0 or p.at >= since) end)
@@ -1242,7 +1267,7 @@ local function start(before)
             [2] = { identifier = "char:two", items = {}, job = { name = "none", grade = 0 } },
         },
     }
-    for _, name in ipairs({ "Config", "PhoneText", "PhoneNumber", "PhoneSettings", "PhoneApps", "PhonePicture", "PhoneSecret", "PhonePeople", "PhonePictures", "PhoneServerApps", "PhoneChat", "PhoneCall", "PhoneQuota", "PhoneUse", "PhoneOutbox", "PhoneChats", "PhoneCalls", "PhonePlan", "PhonePlans", "PhoneAround", "PhoneBank", "PhoneMoney", "PhoneBills", "PhoneOrders", "PhoneEnvelopes", "PhoneShare", "PhonePost", "PhoneFeed", "PhoneSong", "PhoneCircle", "PhoneMusic", "PhonePlaylists", "PhoneStories" }) do
+    for _, name in ipairs({ "Config", "PhoneText", "PhoneNumber", "PhoneSettings", "PhoneApps", "PhonePicture", "PhoneSecret", "PhonePeople", "PhonePictures", "PhoneServerApps", "PhoneChat", "PhoneCall", "PhoneQuota", "PhoneUse", "PhoneOutbox", "PhoneChats", "PhoneCalls", "PhonePlan", "PhonePlans", "PhoneAround", "PhoneBank", "PhoneMoney", "PhoneBills", "PhoneOrders", "PhoneEnvelopes", "PhoneShare", "PhonePost", "PhoneFeed", "PhoneSong", "PhoneCircle", "PhoneMusic", "PhonePlaylists", "PhoneStories", "PhoneShop", "PhoneShops" }) do
         _G[name] = nil
     end
     local manifest = __read("raven_phone/fxmanifest.lua")
@@ -3225,6 +3250,309 @@ local function post(id, text, ...)
     pass(15000)
     return made and made[1], why, made
 end
+
+--@ A town where players can set up shops. The clock of the server can be moved with world.now
+local function market(before)
+    return town(function()
+        Config.Features.shops = true
+        if before then
+            before()
+        end
+    end)
+end
+
+local function shop(id, ...)
+    local value, why = ask(id, "shop", ...)
+    local answer = last("answer", id)
+    return value, why, answer and answer[6]
+end
+
+local function later(hours, run)
+    local real = os.time
+    os.time = function(...)
+        return real(...) + (... == nil and hours * 3600 or 0)
+    end
+    local ok, why = pcall(run)
+    os.time = real
+    if not ok then
+        error(why, 0)
+    end
+end
+
+test("a_shop_is_pinned_found_and_paid_while_the_owner_is_away", function()
+    market()
+    local mine = shop(2, "mine")
+    eq(mine, { 1, { 1, 3, 6, 12, 24 }, {} })
+    local row = shop(2, "put", 1.0, 0.0, 0.0, " Som tam ", TWO, 40, 6)
+    eq({ row[1], row[2], row[3], row[4], row[5] }, { 1, "Som tam", TWO, 40, 21600 })
+    eq(world.logs[#world.logs]:sub(1, 11), "Shop pinned")
+    eq(shop(1, "scan"), { { 1, 1.0, 0.0, 0.0, false, "Som tam", 40 } })
+    eq(shop(2, "scan")[1][5], true)
+    leave(2)
+    eq(bank(1, "who", ONE, "shop", 1, 40), { TWO, "char:2", false, 3 })
+    eq(bank(1, "pay", ONE, "shop", 1, 40, "", REF, TWO)[2], false)
+    eq({ world.bank.money["char:one"], world.bank.money["char:2"] }, { 4960, 140 })
+    eq(world.bank.asked[1][4], "Som tam")
+end)
+
+test("a_shop_that_changed_its_account_is_looked_at_again_before_anybody_pays", function()
+    market()
+    shop(2, "put", 0.0, 0.0, 0.0, "Fruit", TWO, 40, 3)
+    eq(bank(1, "who", ONE, "shop", 1, 40)[1], TWO)
+    for _, seen in ipairs({ "1000000003", false, 5 }) do
+        eq(select(2, bank(1, "pay", ONE, "shop", 1, 40, "", REF, seen)), "shop_changed")
+    end
+    eq({ #world.bank.asked, world.bank.money["char:one"] }, { 0, 5000 })
+    eq(bank(1, "pay", ONE, "shop", 1, 40, "", REF, TWO)[2], false)
+end)
+
+test("a_payment_at_a_shop_that_is_sent_again_is_the_same_one_whatever_happened_since", function()
+    market()
+    local told = {}
+    Config.Hooks.ShopPaid = function(_, value, amount) told[#told + 1] = { value.name, value.price, amount } end
+    shop(2, "put", 0.0, 0.0, 0.0, "Fruit", TWO, 40, 3)
+    local pay = function() return ask(1, "bank", "pay", ONE, "shop", 1, 40, "", REF, TWO) end
+    local first = pay()
+    eq(first[2], false)
+    world.at = { [1] = 200.0 }
+    eq(pay()[1], first[1])
+    world.at = nil
+    shop(2, "change", 1, "Drinks", TWO, 50)
+    eq(pay()[1], first[1])
+    shop(2, "drop", 1)
+    eq(pay()[1], first[1])
+    eq({ world.bank.money["char:one"], told }, { 4960, { { "Fruit", 40, 40 } } })
+    eq(select(2, ask(1, "bank", "pay", ONE, "shop", 2, 40, "", REF, TWO)), "bank_ref_used")
+    eq(select(2, ask(1, "bank", "pay", ONE, "shop", 1, 41, "", REF, TWO)), "bank_ref_used")
+    eq(select(2, ask(1, "bank", "pay", ONE, "shop", 1, 40, "", "b" .. REF:sub(2), TWO)), "shop_gone")
+end)
+
+test("a_refused_payment_at_a_shop_is_looked_at_again", function()
+    market()
+    shop(2, "put", 0.0, 0.0, 0.0, "Fruit", TWO, 40, 3)
+    world.bank.why = "no_money"
+    eq(select(2, bank(1, "pay", ONE, "shop", 1, 40, "", REF, TWO)), "bank_no_money")
+    world.bank.why = nil
+    world.at = { [1] = 200.0 }
+    eq(select(2, bank(1, "pay", ONE, "shop", 1, 40, "", REF, TWO)), "shop_away")
+    world.at, world.bank.why = nil, "database"
+    eq(select(2, bank(1, "pay", ONE, "shop", 1, 40, "", REF, TWO)), "bank_database")
+    world.at, world.bank.why = { [1] = 200.0 }, nil
+    eq(bank(1, "pay", ONE, "shop", 1, 40, "", REF, TWO)[2], false)
+end)
+
+test("a_shop_whose_account_is_closed_ends_by_itself", function()
+    market()
+    local gone = {}
+    Config.Hooks.ShopGone = function(value, why) gone[#gone + 1] = { value.id, why } end
+    shop(2, "put", 0.0, 0.0, 0.0, "Fruit", TWO, 40, 3)
+    local who = Config.BankWho
+    Config.BankWho = function() return nil, "bad_number" end
+    eq(select(2, bank(1, "who", ONE, "shop", 1, 40)), "shop_gone")
+    Config.BankWho = who
+    eq({ gone, world.db.shops[1].till, shop(1, "scan") }, { { { 1, "account" } }, 0, {} })
+    eq(world.logs[#world.logs]:sub(1, 12), "Shop removed")
+end)
+
+test("a_shop_that_is_taken_away_is_in_the_log", function()
+    market()
+    shop(2, "put", 0.0, 0.0, 0.0, "Fruit", TWO, 40, 3)
+    shop(2, "drop", 1)
+    eq(world.logs[#world.logs]:sub(1, 12), "Shop removed")
+end)
+
+test("where_nobody_pays_to_a_number_nobody_pins_a_shop", function()
+    market()
+    world.bank.has = { typed = false }
+    eq(select(2, shop(2, "put", 0.0, 0.0, 0.0, "Fruit", TWO, 40, 3)), "bank_refused")
+end)
+
+test("a_dot_has_no_name_until_somebody_is_close_and_is_not_there_from_far", function()
+    market()
+    shop(2, "put", 0.0, 0.0, 0.0, "Fruit", TWO, false, 1)
+    world.at = { [1] = 20.0 }
+    eq(shop(1, "scan"), { { 1, 0.0, 0.0, 0.0, false, false, false } })
+    eq(select(2, bank(1, "who", ONE, "shop", 1, 5)), "shop_away")
+    eq(select(2, bank(1, "pay", ONE, "shop", 1, 5, "", REF)), "shop_away")
+    world.at = { [1] = 26.0 }
+    eq(shop(1, "scan"), {})
+    world.at = { [1] = -2.0 }
+    eq(shop(1, "scan")[1][6], "Fruit")
+    world.bucket = { [1] = 7 }
+    eq(shop(1, "scan"), {})
+    eq(select(2, bank(1, "pay", ONE, "shop", 1, 5, "", REF)), "shop_away")
+    eq(#world.bank.asked, 0)
+end)
+
+test("a_shop_only_takes_its_price_and_ends_with_its_time", function()
+    market()
+    shop(2, "put", 0.0, 0.0, 0.0, "Fruit", TWO, 40, 3)
+    eq({ select(2, bank(1, "pay", ONE, "shop", 1, 39, "", REF)) }, { "shop_price", 40 })
+    eq({ select(2, bank(1, "who", ONE, "shop", 1, 41)) }, { "shop_price", 40 })
+    for _, bad in ipairs({ "1", 2, 1.5, {}, false }) do
+        eq(select(2, bank(1, "pay", ONE, "shop", bad, 40, "", REF)), "shop_gone")
+    end
+    eq(select(2, bank(1, "again", ONE, "shop", 1, 40, "daily", 0, "")), "failed")
+    later(2, function()
+        eq(bank(1, "who", ONE, "shop", 1, 40)[1], TWO)
+    end)
+    later(3, function()
+        local gone
+        Config.Hooks.ShopGone = function(value, why) gone = { value.id, why } end
+        eq(select(2, bank(1, "pay", ONE, "shop", 1, 40, "", REF)), "shop_gone")
+        eq({ shop(1, "scan"), shop(2, "mine")[3] }, { {}, {} })
+        pass(60000)
+        eq(gone, { 1, "time" })
+    end)
+    eq(#world.bank.asked, 0)
+end)
+
+test("what_can_not_be_a_shop_is_refused", function()
+    market(function()
+        Config.Shops.closed = { { x = 50.0, y = 0.0, z = 0.0, radius = 5.0 } }
+        Config.Shops.changes = 3
+    end)
+    local nan = 0 / 0
+    for _, bad in ipairs({ { nan, 0.0, 0.0 }, { math.huge, 0.0, 0.0 }, { "1", 0.0, 0.0 }, { 0.0, 0.0, false }, { 9.0, 0.0, 0.0 } }) do
+        eq(select(2, shop(1, "put", bad[1], bad[2], bad[3], "Fruit", ONE, 5, 1)), "shop_far")
+    end
+    for _, name in ipairs({ "", "   ", ("x"):rep(25), 5 }) do
+        eq(select(2, shop(1, "put", 0.0, 0.0, 0.0, name, ONE, 5, 1)), "shop_name")
+    end
+    eq(select(2, shop(1, "put", 0.0, 0.0, 0.0, "Fruit", TWO, 5, 1)), "bank_not_yours")
+    for _, price in ipairs({ 0, -5, 1.5, "5" }) do
+        eq(select(2, shop(1, "put", 0.0, 0.0, 0.0, "Fruit", ONE, price, 1)), "bank_bad_amount")
+    end
+    for _, hours in ipairs({ 2, 48, "1", false }) do
+        eq(select(2, shop(1, "put", 0.0, 0.0, 0.0, "Fruit", ONE, 5, hours)), "failed")
+    end
+    world.at = { [1] = 47.0 }
+    eq(select(2, shop(1, "put", 47.0, 0.0, 0.0, "Fruit", ONE, 5, 1)), "shop_here")
+    world.at, world.bucket = nil, { [1] = 3 }
+    eq(select(2, shop(1, "put", 0.0, 0.0, 0.0, "Fruit", ONE, 5, 1)), "shop_here")
+    world.bucket = nil
+    world.bank.shop = "bakery"
+    eq(select(2, shop(1, "put", 0.0, 0.0, 0.0, "Fruit", ONE, 5, 1)), "shop_sign")
+    world.bank.shop = nil
+    Config.Hooks.WillPinShop = function(_, value) return value.name ~= "Rude", "shop_name" end
+    eq(select(2, shop(1, "put", 0.0, 0.0, 0.0, "Rude", ONE, 5, 1)), "shop_name")
+    eq(#world.db.shops, 0)
+    eq(shop(1, "put", 0.0, 0.0, 0.0, "Fruit", ONE, 5, 1)[1], 1)
+    eq({ select(2, shop(1, "put", 3.0, 0.0, 0.0, "Fruit", ONE, 5, 1)) }, { "shop_most", 1 })
+    eq(select(2, shop(2, "put", 1.0, 0.0, 0.0, "Drinks", TWO, 5, 1)), "shop_close")
+    eq(shop(2, "put", 2.0, 0.0, 0.0, "Drinks", TWO, 5, 1)[1], 2)
+    eq({ shop(1, "move", 1, -0.5, 0.0, 0.0)[1], shop(1, "move", 1, 0.0, 0.0, 0.0)[1] }, { 1, 1 })
+    eq(select(2, shop(1, "move", 1, 0.0, 0.0, 0.0)), "shop_many")
+    eq(select(2, shop(1, "change", 1, "Fruit", ONE, 6)), "shop_many")
+end)
+
+test("two_shops_at_the_same_moment_are_one_for_a_player_and_for_a_place", function()
+    market()
+    pass(1000)
+    world.sent = {}
+    for i = 1, 3 do
+        world.net.shop[2](1, i, "put", 0.0, 0.0, 0.0, "Fruit", ONE, 5, 1)
+        world.net.shop[2](2, i, "put", 0.5, 0.0, 0.0, "Drinks", TWO, 5, 1)
+    end
+    pass(20000)
+    eq(#world.db.shops, 1)
+end)
+
+test("only_the_owner_moves_changes_or_ends_a_shop", function()
+    market()
+    shop(2, "put", 0.0, 0.0, 0.0, "Fruit", TWO, 40, 6)
+    eq({ select(2, shop(1, "move", 1, 1.0, 0.0, 0.0)), select(2, shop(1, "change", 1, "Mine", ONE, 5)), select(2, shop(1, "drop", 1)) }, { "shop_gone", "shop_gone", "shop_gone" })
+    eq(select(2, shop(2, "change", 1, "Fruit", ONE, 5)), "bank_not_yours")
+    local row = shop(2, "change", 1, "Fresh fruit", TWO, false)
+    eq({ row[2], row[4] }, { "Fresh fruit", false })
+    eq(select(2, shop(2, "move", 1, 9.0, 0.0, 0.0)), "shop_far")
+    world.at = { [2] = 60.0 }
+    shop(2, "move", 1, 61.0, 0.0, 0.0)
+    eq({ shop(1, "scan"), shop(2, "scan")[1][2], world.db.shops[1].x }, { {}, 61.0, 61.0 })
+    world.dbDown = true
+    eq(select(2, shop(2, "move", 1, 59.0, 0.0, 0.0)), "failed")
+    world.dbDown = nil
+    eq(shop(2, "scan")[1][2], 61.0)
+    eq(shop(2, "drop", 1), true)
+    eq({ shop(2, "scan"), world.db.shops[1].till, select(2, shop(2, "drop", 1)) }, { {}, 0, "shop_gone" })
+end)
+
+test("where_the_sign_of_a_shop_can_be_paid_no_shop_of_a_player_can", function()
+    market()
+    shop(2, "put", 1.0, 0.0, 0.0, "Fruit", TWO, 40, 6)
+    world.bank.shop = "bakery"
+    eq(shop(1, "scan"), { { 1, 1.0, 0.0, 0.0, false, false, false } })
+    eq(select(2, bank(1, "who", ONE, "shop", 1, 40)), "shop_sign")
+    eq(select(2, bank(1, "pay", ONE, "shop", 1, 40, "", REF)), "shop_sign")
+    eq(world.bank.money["char:one"], 5000)
+    Config.Shops.signs = false
+    eq(shop(1, "scan")[1][6], "Fruit")
+    Config.Shops.signs = true
+    world.bank.shop = nil
+    eq(shop(1, "scan")[1][6], "Fruit")
+end)
+
+test("shops_are_still_there_after_a_restart", function()
+    market()
+    shop(2, "put", 1.0, 0.0, 0.0, "Fruit", TWO, 40, 6)
+    PhoneShops.start()
+    eq(shop(1, "scan"), { { 1, 1.0, 0.0, 0.0, false, "Fruit", 40 } })
+    eq(select(2, shop(2, "put", 3.0, 0.0, 0.0, "Fruit", TWO, 40, 6)), "shop_most")
+end)
+
+test("a_job_or_a_group_gets_more_shops_and_more_time", function()
+    market(function()
+        Config.Shops.most = 0
+        Config.Shops.more = { { job = "taxi", grade = 1, most = 2, hours = { 48 } }, { job = "taxi", grade = 2, most = 9 }, { group = "vip", most = 3 } }
+    end)
+    eq({ shop(1, "mine")[1], shop(1, "mine")[2] }, { 2, { 1, 3, 6, 12, 24, 48 } })
+    eq(shop(2, "mine")[1], 0)
+    eq({ select(2, shop(2, "put", 0.0, 0.0, 0.0, "Fruit", TWO, 5, 1)) }, { "shop_most", 0 })
+    world.players[2].group = "vip"
+    eq(shop(2, "mine")[1], 3)
+end)
+
+test("the_staff_and_other_resources_reach_shops_too", function()
+    market()
+    local got = {}
+    Config.Hooks.ShopPinned = function(id, value) got.pinned = { id, value.name } end
+    Config.Hooks.ShopPaid = function(id, value, amount) got.paid = (got.paid or 0) + amount end
+    Config.Hooks.ShopGone = function(_, why) got.gone = why end
+    CreateThread(function()
+        got.id = world.api.addShop(1, { coords = { x = 0.0, y = 0.0, z = 0.0 }, name = "Fruit", account = ONE, hours = 1 })
+    end)
+    pass(1000)
+    eq({ got.id, got.pinned }, { 1, { 1, "Fruit" } })
+    eq({ #world.api.getShops(), #world.api.getShops(1), #world.api.getShops(2), world.api.getShops(1)[1].name }, { 1, 1, 0, "Fruit" })
+    world.bank.money["char:2"] = 100
+    bank(2, "pay", TWO, "shop", 1, 7, "", REF, ONE)
+    bank(2, "pay", TWO, "shop", 1, 7, "", REF, ONE)
+    eq(got.paid, 7)
+    world.commands.phoneshop(1, { "remove" })
+    eq({ got.gone, #world.api.getShops() }, { "staff", 0 })
+    eq(world.logs[#world.logs]:sub(1, 12), "Shop removed")
+    world.commands.phoneshop(0, { "remove", "1" })
+    eq(world.console[#world.console], "there is no such shop")
+end)
+
+test("shops_are_off_until_somebody_turns_them_on", function()
+    town()
+    eq({ world.net.shop, select(2, bank(1, "who", ONE, "shop", 1, 5)), #world.api.getShops() }, { nil, "shop_gone", 0 })
+    fire(1, "open", true, 1, false, true)
+    eq(last("open", 1)[5].shops, nil)
+    market(function() Config.Features.transfer = false end)
+    eq(select(2, shop(1, "mine")), "failed")
+    market(function() Config.Shops.hours = {} end)
+    eq(select(2, shop(1, "mine")), "failed")
+    eq(world.console[1]:find("Config.Shops.hours", 1, true) ~= nil, true)
+end)
+
+test("erasing_a_phone_ends_its_shops", function()
+    market()
+    shop(1, "put", 0.0, 0.0, 0.0, "Fruit", ONE, 5, 1)
+    ask(1, "self", "wipe", "")
+    eq({ shop(1, "mine")[3], world.db.shops[1].till }, { {}, 0 })
+end)
 
 test("a_post_is_read_by_everybody_under_the_name_of_the_profile", function()
     town()

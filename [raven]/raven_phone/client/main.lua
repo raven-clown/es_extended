@@ -1,4 +1,4 @@
-local Hand, ClientApps, Settings, Around = PhoneHand, PhoneClientApps, PhoneSettings, PhoneAround
+local Hand, ClientApps, Settings, Around, Dots = PhoneHand, PhoneClientApps, PhoneSettings, PhoneAround, PhoneDots
 local L = Config.Locale
 local notice = RavenNotice.new(L)
 local RESOURCE <const> = GetCurrentResourceName()
@@ -173,6 +173,7 @@ function close(quiet)
         return
     end
     shown, typing = false, false
+    Dots.hide()
     focus()
     send("close")
     if talking then
@@ -276,7 +277,7 @@ end
 
 RegisterNetEvent("raven_phone:answer", finish)
 
-local EVENTS <const> = { self = true, plan = true, bank = true, share = true, bill = true, envelope = Config.Features.envelopes, feed = true, story = Config.Features.stories, music = true, picture = true, app = true, chat = true, call = Config.Calls.enable }
+local EVENTS <const> = { self = true, plan = true, bank = true, share = true, shop = Config.Features.shops, bill = true, envelope = Config.Features.envelopes, feed = true, story = Config.Features.stories, music = true, picture = true, app = true, chat = true, call = Config.Calls.enable }
 
 --@ { event, what, args, count }. Empty places in args are false, a list with holes does not survive the way
 RegisterNUICallback("ask", function(data, cb)
@@ -295,6 +296,17 @@ RegisterNUICallback("ask", function(data, cb)
     if data.event == "share" and (data.what == "near" or data.what == "scan") then
         local S = Config.Share
         args, data.count = { Around.near(data.what == "near" and S.range or S.scan, S.most) }, 1
+    end
+    --@ Where they are is for the dots, the page only gets those the player can pay at
+    if data.event == "shop" and data.what == "scan" then
+        local answer = cb
+        Dots.want()
+        cb = function(got)
+            if got.value then
+                got.value = Dots.show(got.value)
+            end
+            answer(got)
+        end
     end
     lastId = lastId + 1
     local id = lastId
@@ -315,6 +327,26 @@ end)
 RegisterNUICallback("close", function(_, cb)
     cb({})
     close()
+end)
+
+RegisterNUICallback("scanned", function(_, cb)
+    cb({})
+    Dots.hide()
+end)
+
+--@ The phone goes away while the player chooses the place of a shop and comes back with it
+RegisterNUICallback("aim", function(_, cb)
+    if not Config.Features.shops or not shown then
+        return cb({})
+    end
+    CreateThread(function()
+        close()
+        local spot = Dots.place(function()
+            return shown or next(blocked) ~= nil or not Config.FrameworkLoaded()
+        end)
+        open()
+        cb(spot or {})
+    end)
 end)
 
 RegisterNUICallback("typing", function(data, cb)
@@ -454,7 +486,7 @@ RegisterNUICallback("ready", function(_, cb)
             messages = { length = M.length, page = M.page, unsend = M.unsend, people = M.people, groupName = M.groupName, nick = M.nick, themes = M.themes, pins = M.pins, mute = M.mute },
             features = Config.Features, plans = Config.Plans, vibrate = Config.Vibrate, around = Config.Around, quiet = Config.Quiet, alarm = Config.Alarm, motion = Config.Motion,
             calls = { enable = Config.Calls.enable, people = Config.Calls.people, hide = Config.Calls.hide, speaker = Config.Calls.speaker.enable, services = services },
-            share = { wait = Config.Share.wait, minutes = Config.Share.minutes }, bills = { note = Config.Bills.note }, envelopes = Config.Envelopes, feed = { length = Config.Feed.length, pictures = Config.Feed.pictures },
+            share = { wait = Config.Share.wait, minutes = Config.Share.minutes }, bills = { note = Config.Bills.note }, shops = { name = Config.Shops.name }, envelopes = Config.Envelopes, feed = { length = Config.Feed.length, pictures = Config.Feed.pictures },
             stories = { length = S.length, seconds = S.seconds, papers = S.papers, hours = S.hours }, music = { clips = T.clips, player = T.player, cover = T.cover, large = T.large, name = T.name, volume = T.speaker.volume },
             pictures = {
                 enable = P.enable, ways = P.ways, hosts = P.hosts, side = P.side, size = P.size, linkSize = P.linkSize, quality = P.quality, smallSide = P.smallSide, smallSize = P.smallSize,
@@ -691,6 +723,7 @@ AddEventHandler("onClientResourceStop", function(name)
             SetNuiFocus(false, false)
         end
         shown, talking = false, false
+        Dots.stop()
         hearCalls()
         Around.reset()
         Hand.lower()

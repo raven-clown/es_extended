@@ -27,9 +27,22 @@ local function reason(why)
 end
 Bank.reason = reason
 
---@ Where the money goes: the number of an account, a phone number, or the sign of a shop
+--@ Set by server/shops.lua: the account of a shop a player pinned, paying there, and that the bank does not know its account any more
+function Bank.shop()
+    return nil, "bank_refused"
+end
+function Bank.order()
+    return false, "bank_refused"
+end
+function Bank.lost()
+end
+
+--@ Where the money goes: the number of an account, a phone number, the sign of a shop, or the shop of a player
 ---@return string|table|nil to, string|nil why, any extra
-local function target(person, by, value)
+local function target(person, by, value, amount)
+    if by == "shop" then
+        return Bank.shop(person, value, amount)
+    end
     if by == "account" then
         local number = Money.account(value)
         return number, not number and "bank_bad_number" or nil
@@ -105,26 +118,30 @@ function ASK.past(person, number, before)
     return out
 end
 
----@param by string "account" or "phone"
+---@param by string "account", "phone", "sign" or "shop"
 ---@param amount integer|false What it would cost is only known with an amount
 function ASK.who(person, from, by, value, amount)
     from = Money.account(from)
     if not from or amount and not Money.amount(amount) then
         return false, "bank_bad_amount"
     end
-    local to, why, extra = target(person, by, value)
+    local to, why, extra = target(person, by, value, amount)
     if not to then
         return false, why, extra
     end
     local who, no, more = Config.BankWho(person.source, from, to, amount or nil)
     if not who then
+        if by == "shop" and no == "bad_number" then
+            Bank.lost(value)
+            return false, "shop_gone"
+        end
         return false, reason(no), more
     end
     return { tostring(who.number), who.person or false, who.own == true, who.fee or 0 }
 end
 
 --@ An account of this player, whatever number a page sends
----@return table|nil account, string|nil whyOrFormat
+---@return table|nil account, string|nil whyOrFormat, table|nil bank
 function Bank.owned(person, number)
     number = Money.account(number)
     if not number then
@@ -136,7 +153,7 @@ function Bank.owned(person, number)
     local bank, why = Config.BankLook(person.source)
     for _, account in ipairs(bank and bank.accounts or {}) do
         if tostring(account.number) == number then
-            return account, bank.format
+            return account, bank.format, bank
         end
     end
     return nil, bank and "bank_not_yours" or reason(why)
@@ -171,7 +188,8 @@ function Bank.move(person, from, to, amount, note, ref)
 end
 
 ---@param ref string The page makes one for every payment, so sending it again never pays twice
-function ASK.pay(person, from, by, value, amount, note, ref)
+---@param seen string|nil Only for the shop of a player: the account the page showed
+function ASK.pay(person, from, by, value, amount, note, ref, seen)
     amount = Money.amount(amount)
     note = Text.clean(note or "", NOTE)
     if not amount then
@@ -180,7 +198,10 @@ function ASK.pay(person, from, by, value, amount, note, ref)
     if not note or not Money.isRef(ref) then
         return false, "failed"
     end
-    local to, why, extra = target(person, by, value)
+    if by == "shop" then
+        return Bank.order(person, from, value, amount, note, ref, seen)
+    end
+    local to, why, extra = target(person, by, value, amount)
     if not to then
         return false, why, extra
     end

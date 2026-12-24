@@ -50,7 +50,7 @@ function ASK.again(person, from, by, value, amount, every, times, note)
     if not from or not amount then
         return false, "bank_bad_amount"
     end
-    if not note or not EVERY[every] or by == "sign" or math.type(times) ~= "integer" or times < 0 then
+    if not note or not EVERY[every] or by == "sign" or by == "shop" or math.type(times) ~= "integer" or times < 0 then
         return false, "failed"
     end
     local to, why, extra = Bank.target(person, by, value)

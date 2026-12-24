@@ -114,14 +114,15 @@ export async function settle(from, request) {
   changed(from);
   return { id, pending, fee, message, body };
 }
-export const pay = (from, to, amount, note, ref) => settle(from, () => ask("bank", "pay", from, to.by, to.value, amount, note, ref));
+// seen is the account that was shown, the shop of a player may take the money to another one by now
+export const pay = (from, to, amount, note, ref, seen) => settle(from, () => ask("bank", "pay", from, to.by, to.value, amount, note, ref, to.by === "shop" ? seen : null));
 
 // The sign of a shop next to the player
 export const canSign = () => canPay() && can("signs") && bank.signs;
 export async function nearSign() {
   const { value } = await ask("bank", "sign");
   const [one] = Array.isArray(value) ? value : [];
-  return one ? { place: one[0], name: one[1] || t("scan_shop"), person: or(one[2]), amount: or(one[3]) } : null;
+  return one ? { by: "sign", place: one[0], name: one[1] || t("scan_shop"), person: or(one[2]), amount: or(one[3]) } : null;
 }
 
 // Transfers that repeat. The bank knows no reference for them, so one without an answer is never sent again by itself

@@ -244,6 +244,41 @@ test("only_whole_amounts_account_numbers_and_refs_go_to_the_bank", function()
     end
 end)
 
+local Shop = load_module("raven_phone/shared/domain/shop.lua") or PhoneShop
+
+test("shops_are_found_on_both_sides_of_a_line_and_the_closest_first", function()
+    local grid = Shop.grid(25)
+    local a, b, c = { x = -1.0, y = -1.0, z = 0.0 }, { x = 24.0, y = 1.0, z = 0.0 }, { x = 1.0, y = 1.0, z = 60.0 }
+    for _, shop in ipairs({ a, b, c }) do
+        grid.add(shop)
+    end
+    local at = { x = 1.0, y = 1.0, z = 0.0 }
+    local found = grid.near(at, 25)
+    eq({ #found, found[1][1] == a, found[2][1] == b, found[2][2] }, { 2, true, true, 23.0 })
+    eq(#grid.near(at, 25, 1), 1)
+    a.x = 900.0
+    grid.add(a)
+    grid.remove(b)
+    grid.remove(b)
+    eq(#grid.near(at, 25), 0)
+    eq(#grid.near({ x = 901.0, y = 0.0, z = 0.0 }, 25), 1)
+end)
+
+test("the_config_of_shops_says_what_is_wrong", function()
+    local function wrong(change)
+        local config = { most = 1, hours = { 1 }, reach = 3, see = 25, pay = 3, apart = 1.5 }
+        for key, value in pairs(change) do
+            config[key] = value
+        end
+        return Shop.problem(config) or false
+    end
+    eq({ wrong({}), wrong({ more = { { job = "taxi", most = 2 } }, closed = { { x = 1.0, y = 1, z = 1, radius = 2 } } }) }, { false, false })
+    eq(Shop.problem(nil) ~= nil, true)
+    for _, bad in ipairs({ { most = "1" }, { most = 1.5 }, { hours = {} }, { hours = { "1" } }, { hours = { 0 } }, { see = 0 }, { pay = "3" }, { more = { { most = 2 } } }, { more = { { job = "a", hours = 5 } } }, { closed = { { x = 1 } } } }) do
+        eq(type(wrong(bad)), "string")
+    end
+end)
+
 test("the_pictures_of_a_post_are_each_there_once", function()
     local Post = load_module("raven_phone/shared/domain/post.lua")
     local isName = function(v) return type(v) == "string" and #v == 3 end

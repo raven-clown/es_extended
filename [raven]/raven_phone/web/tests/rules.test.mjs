@@ -8,6 +8,14 @@ test("a number is shown like the pattern", () => {
   assert.equal(R.fill("%s of %s", 3, 60), "3 of 60");
 });
 
+test("what is left of a shop", () => {
+  assert.deepEqual(R.restOf(3600000), [1, 0]);
+  assert.deepEqual(R.restOf(3601200), [1, 0]);
+  assert.deepEqual(R.restOf(5.2 * 3600000), [5, 12]);
+  assert.deepEqual(R.restOf(61 * 60000), [1, 1]);
+  assert.deepEqual(R.restOf(500), [0, 1]);
+});
+
 test("clocks and spans", () => {
   assert.equal(R.clockText(1367), "22:47");
   assert.equal(R.clockText(1367, false), "10:47");

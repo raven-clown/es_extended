@@ -111,6 +111,7 @@ Config.Rates = {
     bill = { burst = 8, refill = 800 },
     envelope = { burst = 8, refill = 800 },
     share = { burst = 10, refill = 700 },
+    shop = { burst = 8, refill = 800 },
     feed = { burst = 10, refill = 500 },
     story = { burst = 12, refill = 500 },
     music = { burst = 10, refill = 500 },
@@ -130,4 +131,7 @@ Config.Logs = {
     ["Story reported"] = true,
     ["Story removed"] = true,
     ["Listened in"] = true,
+    ["Shop pinned"] = true,
+    ["Shop changed"] = true,
+    ["Shop removed"] = true,
 }
