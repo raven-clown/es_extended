@@ -12,7 +12,7 @@
   import { account, bank, byNumber, lookUp, money, nameOf, newRef, pay, repeat, unsure, waits, whyText } from "../../lib/bank.svelte.js";
   import { can, number, phone, say, t } from "../../lib/phone.svelte.js";
 
-  // to = { by, value, name, picture, amount, note, fixed, run }. fixed: only this amount, run pays another way than the bank app. ondone gets the payment as a row of the history, or { repeats, next }
+  // to = { by, value, name, picture, amount, note, fixed, run }. fixed: only this amount, run pays another way than the bank app. ondone gets the payment as a row of the history, or { repeats, next, own, waiting }
   let { to, ondone, onclose } = $props();
   let from = $state(bank.at);
   let typed = $state(to.amount ? String(to.amount) : "");
@@ -27,6 +27,8 @@
   let times = $state(0);
   let timing = $state(false);
   let ref = newRef();
+  // The money may have left with this one, so whatever is said afterwards it stays the same payment
+  let doubt = null;
   // Paid from where the player stands, at a sign or at the shop of a player
   const stands = to.by === "sign" || to.by === "shop";
   const repeats = $derived(can("schedules") && bank.schedule && !to.fixed && !to.run && !stands);
@@ -38,8 +40,10 @@
 
   // The bank says who it is, what it costs and whether it is allowed. The last question wins
   let turn = 0;
+  let looks = $state(0);
   $effect(() => {
     const [account_, sum] = [from, amount];
+    looks;
     const mineTurn = ++turn;
     const known = untrack(() => who);
     ref = newRef();
@@ -71,19 +75,21 @@
     const left = mine.balance - sum;
     if (every) {
       const got = await repeat(own, to, sum, note.trim(), every, times);
-      if (!got.why) return ondone({ repeats: true, next: got.next });
+      if (!got.why) return ondone({ repeats: true, next: got.next, own, waiting: got.pending });
       busy = false;
       say(got.text, !waits(got.why));
       return waits(got.why) && onclose();
     }
-    const done = await (to.run ? to.run(own, sum, note.trim(), ref) : pay(own, to, sum, note.trim(), ref));
+    const done = await (to.run ? to.run(own, sum, note.trim(), ref) : pay(own, to, sum, note.trim(), ref, target.number));
     if (done.why) {
       busy = false;
       if (waits(done.why)) {
         say(done.text);
         return onclose();
       }
-      if (!unsure(done.why)) ref = newRef();
+      if (unsure(done.why)) doubt = ref;
+      else if (done.why === "shop_changed") looks += 1;
+      else if (doubt !== ref) ref = newRef();
       return say(done.text, true);
     }
     ondone({ own, waiting: done.pending, row: { id: done.id, at: Math.floor(Date.now() / 1000), kind: "transfer", amount: -sum, after: left - done.fee, note: note.trim() || null, number: target.number, person: (stands && to.name) || target.person || to.name || null, fee: done.fee, place: null } });

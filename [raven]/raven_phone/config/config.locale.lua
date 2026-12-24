@@ -667,6 +667,7 @@ Config.Locale = {
     bank_kind_fee = "Fee",
     bank_kind_envelope = "Envelope",
     bank_kind_refund = "Envelope came back",
+    bank_kind_wage = "Wage",
     bank_came = "%s came in",
     bank_went = "%s went out",
     bank_from_person = "From %s",
@@ -734,6 +735,7 @@ Config.Locale = {
     shop_gone = "This shop is not there any more",
     shop_away = "You are too far away from the shop",
     shop_price = "The price is %s now",
+    shop_changed = "This shop takes the money to another account now. Look at who gets it and pay again",
     shop_removed = "The shop is gone",
 
     scan = "Scan a code",

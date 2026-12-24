@@ -2,7 +2,7 @@
   import Cover from "./Cover.svelte";
   import Icon from "../Icon.svelte";
   import { money } from "../../lib/bank.svelte.js";
-  import { envelopes, needEnvelope, stateNow } from "../../lib/envelopes.svelte.js";
+  import { envelopes, mayOpen, needEnvelope, stateNow } from "../../lib/envelopes.svelte.js";
   import { fade, leave } from "../../lib/motion.js";
   import { t } from "../../lib/phone.svelte.js";
 
@@ -19,7 +19,7 @@
     if (state === "waiting") return t("envelope_waiting");
     if (state === "empty") return t(one.shares > 1 ? "envelope_empty" : "envelope_opened");
     if (state === "over") return t("envelope_over");
-    if (one.mine === null && !one.own) return t(one.shares > 1 ? "envelope_tap_left" : "envelope_tap", one.left, one.shares);
+    if (one.mine === null && mayOpen(one)) return t(one.shares > 1 ? "envelope_tap_left" : "envelope_tap", one.left, one.shares);
     return one.shares > 1 ? t("envelope_left", one.left, one.shares) : t("envelope_not_yet");
   });
 </script>

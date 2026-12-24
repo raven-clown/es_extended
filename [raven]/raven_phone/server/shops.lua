@@ -12,8 +12,10 @@ local SLACK <const> = 2.0
 local changes = PhoneQuota.new(S.changes, 3600000)
 --@ { [id] = shop }, a shop is { id, uid, account, name, price, x, y, z, till }. In the grid it is from the moment somebody pins it
 local byId, grid = {}, nil
---@ Payments that were told to the hook already, one that is sent again after a break is the same
-local paid = {}
+--@ Payments on their way and those that went through: { [uid:ref] = { at, id, from, amount, note, shop = as it was, paid } }.
+--@ One that is sent again is the same payment, whatever became of the shop or of the player meanwhile
+local orders = {}
+local ORDER_MS <const> = 2 * 3600000
 
 local ASK = {}
 Shops.ASK = ASK
@@ -83,9 +85,13 @@ local function read(person, name, number, price)
     if price and not Money.amount(price) then
         return nil, "bank_bad_amount"
     end
-    local account, why = Bank.owned(person, number)
+    local account, why, bank = Bank.owned(person, number)
     if not account then
         return nil, why
+    end
+    if bank.typed == false then
+        --@ The bank takes no payments to the number of an account
+        return nil, "bank_refused"
     end
     return { name = name, account = tostring(account.number), price = price and Money.amount(price) or nil }
 end
@@ -271,6 +277,7 @@ function ASK.drop(person, id)
         return false, "failed"
     end
     forget(shop, "owner")
+    log("Shop removed", person, shop)
     return true
 end
 
@@ -295,7 +302,7 @@ function ASK.scan(person)
 end
 
 --@ Asked for every look and every payment: is it still there, is the player still there, is it still the price
----@return string|nil account, string|nil why, any extra, table|nil shop
+---@return string|nil account, string|nil why, any extra
 function Bank.shop(person, id, amount)
     if Shops.enabled() and atSign(person) then
         return nil, "shop_sign"
@@ -311,14 +318,60 @@ function Bank.shop(person, id, amount)
     if shop.price and amount and amount ~= shop.price then
         return nil, "shop_price", shop.price
     end
-    return shop.account, nil, nil, shop
+    return shop.account
 end
 
-function Bank.sold(person, shop, amount, payment)
-    if not paid[payment[1]] then
-        paid[payment[1]] = true
-        RavenHooks.run("ShopPaid", person.source, view(shop), amount, payment[2])
+--@ The bank does not know the account any more, so nobody can pay there
+function Bank.lost(id)
+    local shop = byId[id]
+    if not shop then
+        return
     end
+    if not pcall(Config.DatabaseDropShop, id) then
+        Console.error("database", "shop %d has no account any more and could not be deleted", id)
+    end
+    if byId[id] == shop then
+        forget(shop, "account")
+        log("Shop removed", nil, shop, "bank")
+    end
+end
+
+---@param seen string The account the player was shown
+---@return table|false value Like Bank.move, string|nil why, any extra
+function Bank.order(person, from, id, amount, note, ref, seen)
+    local key = ("%d:%s"):format(person.uid, ref)
+    local order = orders[key]
+    if order and (order.id ~= id or order.from ~= from or order.amount ~= amount) then
+        return false, "bank_ref_used"
+    end
+    if not order then
+        local account, why, extra = Bank.shop(person, id, amount)
+        if not account then
+            return false, why, extra
+        end
+        if seen ~= account then
+            return false, "shop_changed"
+        end
+        --@ The owner reads in the history which shop it was
+        order = { at = GetGameTimer(), id = id, from = from, amount = amount, note = note ~= "" and note or byId[id].name, shop = view(byId[id]) }
+        orders[key] = order
+    end
+    local done, why, extra = Bank.move(person, from, order.shop.account, amount, order.note, ref)
+    if done then
+        if not order.paid then
+            order.paid = true
+            RavenHooks.run("ShopPaid", person.source, order.shop, amount, done[2], done[1])
+        end
+        return done
+    end
+    if why ~= "bank_database" and not order.paid then
+        orders[key] = nil
+    end
+    if why == "bank_bad_number" then
+        Bank.lost(id)
+        return false, "shop_gone"
+    end
+    return false, why, extra
 end
 
 ---@param playerId integer|nil Only those of a player
@@ -364,6 +417,7 @@ function Shops.wiped(person)
     Config.DatabaseWipeShops(person.uid)
     for _, shop in ipairs(grid and mine(person.uid) or {}) do
         forget(shop, "owner")
+        log("Shop removed", person, shop)
     end
 end
 
@@ -389,6 +443,11 @@ end
 
 function Shops.tidy()
     changes.tidy(GetGameTimer())
+    for key, order in pairs(orders) do
+        if GetGameTimer() - order.at > ORDER_MS then
+            orders[key] = nil
+        end
+    end
     local now, over = os.time(), false
     for _, shop in pairs(grid and byId or {}) do
         if now >= shop.till then

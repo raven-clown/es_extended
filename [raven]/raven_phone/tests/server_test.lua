@@ -1173,8 +1173,8 @@ local function fakeBank()
     end
     Config.BankEnvelope = function(id, number)
         local e = bank.envelopes[number]
-        if not e or bank.blind then
-            return nil
+        if not e or bank.blind or bank.unread then
+            return nil, bank.unread
         end
         local out, people = {}, {}
         for name, value in pairs(e) do
@@ -2791,7 +2791,7 @@ test("an_envelope_is_known_by_its_message_after_a_restart_too", function()
     eq(ask(2, "chat", "clear", room), 0)
     eq(ask(2, "envelope", "look", room, { message }), {})
     world.bank.on = false
-    eq(ask(1, "envelope", "look", room, { message }), {})
+    eq({ ask(1, "envelope", "look", room, { message }) }, { false, "bank_not_ready" })
     eq(select(2, ask(1, "envelope", "open", room, message)), "bank_not_ready")
 end)
 
@@ -2813,7 +2813,21 @@ test("an_envelope_that_is_sent_again_is_the_same_one_with_one_message", function
     local message, _, made = wrapped(room, 90, 1)
     eq({ #world.bank.asked, world.bank.money["char:one"], message ~= nil }, { 2, 4910, true })
     local again = select(3, wrapped(room, 90, 1))
-    eq({ again[1], again[4] == nil, world.bank.money["char:one"], #pushed(2, "message") }, { made[1], true, 4910, 0 })
+    eq({ again[1], again[4], again[5], world.bank.money["char:one"], #pushed(2, "message") }, { made[1], message, made[5], 4910, 0 })
+end)
+
+test("an_envelope_nobody_can_read_right_now_is_not_told_as_gone", function()
+    local n = town()
+    local room = chatting(n)
+    local message = wrapped(room, 90, 1)
+    for _, why in ipairs({ "database", "not_ready" }) do
+        world.bank.unread = why
+        eq({ ask(2, "envelope", "look", room, { message }) }, { false, "bank_" .. why })
+    end
+    world.bank.unread = "envelope_gone"
+    eq(ask(2, "envelope", "look", room, { message }), {})
+    world.bank.unread = nil
+    eq(#ask(2, "envelope", "look", room, { message }), 1)
 end)
 
 test("an_envelope_the_bank_refuses_leaves_no_message", function()
@@ -3154,9 +3168,81 @@ test("a_shop_is_pinned_found_and_paid_while_the_owner_is_away", function()
     eq(shop(2, "scan")[1][5], true)
     leave(2)
     eq(bank(1, "who", ONE, "shop", 1, 40), { TWO, "char:2", false, 3 })
-    eq(bank(1, "pay", ONE, "shop", 1, 40, "", REF)[2], false)
+    eq(bank(1, "pay", ONE, "shop", 1, 40, "", REF, TWO)[2], false)
     eq({ world.bank.money["char:one"], world.bank.money["char:2"] }, { 4960, 140 })
     eq(world.bank.asked[1][4], "Som tam")
+end)
+
+test("a_shop_that_changed_its_account_is_looked_at_again_before_anybody_pays", function()
+    market()
+    shop(2, "put", 0.0, 0.0, 0.0, "Fruit", TWO, 40, 3)
+    eq(bank(1, "who", ONE, "shop", 1, 40)[1], TWO)
+    for _, seen in ipairs({ "1000000003", false, 5 }) do
+        eq(select(2, bank(1, "pay", ONE, "shop", 1, 40, "", REF, seen)), "shop_changed")
+    end
+    eq({ #world.bank.asked, world.bank.money["char:one"] }, { 0, 5000 })
+    eq(bank(1, "pay", ONE, "shop", 1, 40, "", REF, TWO)[2], false)
+end)
+
+test("a_payment_at_a_shop_that_is_sent_again_is_the_same_one_whatever_happened_since", function()
+    market()
+    local told = {}
+    Config.Hooks.ShopPaid = function(_, value, amount) told[#told + 1] = { value.name, value.price, amount } end
+    shop(2, "put", 0.0, 0.0, 0.0, "Fruit", TWO, 40, 3)
+    local pay = function() return ask(1, "bank", "pay", ONE, "shop", 1, 40, "", REF, TWO) end
+    local first = pay()
+    eq(first[2], false)
+    world.at = { [1] = 200.0 }
+    eq(pay()[1], first[1])
+    world.at = nil
+    shop(2, "change", 1, "Drinks", TWO, 50)
+    eq(pay()[1], first[1])
+    shop(2, "drop", 1)
+    eq(pay()[1], first[1])
+    eq({ world.bank.money["char:one"], told }, { 4960, { { "Fruit", 40, 40 } } })
+    eq(select(2, ask(1, "bank", "pay", ONE, "shop", 2, 40, "", REF, TWO)), "bank_ref_used")
+    eq(select(2, ask(1, "bank", "pay", ONE, "shop", 1, 41, "", REF, TWO)), "bank_ref_used")
+    eq(select(2, ask(1, "bank", "pay", ONE, "shop", 1, 40, "", "b" .. REF:sub(2), TWO)), "shop_gone")
+end)
+
+test("a_refused_payment_at_a_shop_is_looked_at_again", function()
+    market()
+    shop(2, "put", 0.0, 0.0, 0.0, "Fruit", TWO, 40, 3)
+    world.bank.why = "no_money"
+    eq(select(2, bank(1, "pay", ONE, "shop", 1, 40, "", REF, TWO)), "bank_no_money")
+    world.bank.why = nil
+    world.at = { [1] = 200.0 }
+    eq(select(2, bank(1, "pay", ONE, "shop", 1, 40, "", REF, TWO)), "shop_away")
+    world.at, world.bank.why = nil, "database"
+    eq(select(2, bank(1, "pay", ONE, "shop", 1, 40, "", REF, TWO)), "bank_database")
+    world.at, world.bank.why = { [1] = 200.0 }, nil
+    eq(bank(1, "pay", ONE, "shop", 1, 40, "", REF, TWO)[2], false)
+end)
+
+test("a_shop_whose_account_is_closed_ends_by_itself", function()
+    market()
+    local gone = {}
+    Config.Hooks.ShopGone = function(value, why) gone[#gone + 1] = { value.id, why } end
+    shop(2, "put", 0.0, 0.0, 0.0, "Fruit", TWO, 40, 3)
+    local who = Config.BankWho
+    Config.BankWho = function() return nil, "bad_number" end
+    eq(select(2, bank(1, "who", ONE, "shop", 1, 40)), "shop_gone")
+    Config.BankWho = who
+    eq({ gone, world.db.shops[1].till, shop(1, "scan") }, { { { 1, "account" } }, 0, {} })
+    eq(world.logs[#world.logs]:sub(1, 12), "Shop removed")
+end)
+
+test("a_shop_that_is_taken_away_is_in_the_log", function()
+    market()
+    shop(2, "put", 0.0, 0.0, 0.0, "Fruit", TWO, 40, 3)
+    shop(2, "drop", 1)
+    eq(world.logs[#world.logs]:sub(1, 12), "Shop removed")
+end)
+
+test("where_nobody_pays_to_a_number_nobody_pins_a_shop", function()
+    market()
+    world.bank.has = { typed = false }
+    eq(select(2, shop(2, "put", 0.0, 0.0, 0.0, "Fruit", TWO, 40, 3)), "bank_refused")
 end)
 
 test("a_dot_has_no_name_until_somebody_is_close_and_is_not_there_from_far", function()
@@ -3317,8 +3403,8 @@ test("the_staff_and_other_resources_reach_shops_too", function()
     eq({ got.id, got.pinned }, { 1, { 1, "Fruit" } })
     eq({ #world.api.getShops(), #world.api.getShops(1), #world.api.getShops(2), world.api.getShops(1)[1].name }, { 1, 1, 0, "Fruit" })
     world.bank.money["char:2"] = 100
-    bank(2, "pay", TWO, "shop", 1, 7, "", REF)
-    bank(2, "pay", TWO, "shop", 1, 7, "", REF)
+    bank(2, "pay", TWO, "shop", 1, 7, "", REF, ONE)
+    bank(2, "pay", TWO, "shop", 1, 7, "", REF, ONE)
     eq(got.paid, 7)
     world.commands.phoneshop(1, { "remove" })
     eq({ got.gone, #world.api.getShops() }, { "staff", 0 })

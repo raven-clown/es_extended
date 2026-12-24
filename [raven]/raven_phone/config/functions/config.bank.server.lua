@@ -105,10 +105,12 @@ function Config.BankOpen(playerId, id)
     return exports[BANK]:openEnvelope(playerId, id)
 end
 
----@return table|nil envelope { state = "waiting", "open", "empty" or "over", left, shares, amount, random, own, mine, till, wish, design,
+--@ not_ready and database say that nobody knows at the moment, everything else that it is gone
+---@return table|nil envelope, string|nil why { state = "waiting", "open", "empty" or "over", left, shares, amount, random, own, mine, till, wish, design,
 ---@   people = { { person, amount, at, me, best }, ... } }
 function Config.BankEnvelope(playerId, id)
-    return exports[BANK]:getEnvelope(id, playerId) or nil
+    local envelope, why = exports[BANK]:getEnvelope(id, playerId)
+    return envelope or nil, why
 end
 
 --@ A transfer that repeats, the first one goes out now

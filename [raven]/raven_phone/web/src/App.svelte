@@ -148,7 +148,10 @@
       if (run) run(m.args, m.has);
       else onLive(m);
     },
-    banks: (m) => onBanks(m.on === true),
+    banks(m) {
+      onBanks(m.on === true);
+      forgetEnvelopes();
+    },
     goto: goTo,
     aim: (m) => Object.assign(aim, { on: m.on === true, ok: m.ok === true }),
     refresh: (m) => (phone.refresh = { ...m, seq: Math.random() }),
