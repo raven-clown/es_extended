@@ -15,7 +15,7 @@ local function getTransferTarget(playerId, target)
     end
 
     local targetXPlayer = ESX.Players[target]
-    if not targetXPlayer then
+    if not targetXPlayer or targetXPlayer.dropping then
         return nil
     end
 
@@ -44,17 +44,15 @@ local function moneyMayLeave(playerId, xPlayer, account, count, target, targetXP
         return true
     end
 
-    if ESX.Players[playerId] ~= xPlayer or targetXPlayer and getTransferTarget(playerId, target) ~= targetXPlayer then
+    --@ Asks other resources too, so it comes before everything that has to be true when the money moves
+    local locked = not blocked and Core.ItemGuarded(playerId)
+
+    if ESX.Players[playerId] ~= xPlayer or xPlayer.dropping or targetXPlayer and getTransferTarget(playerId, target) ~= targetXPlayer then
         return false
     end
 
-    if blocked then
-        xPlayer.showNotification(text or TranslateCap("money_guarded"))
-        return false
-    end
-
-    if Core.ItemGuarded(playerId) then
-        xPlayer.showNotification(TranslateCap("inventory_locked"))
+    if blocked or locked then
+        xPlayer.showNotification(blocked and text or TranslateCap(blocked and "money_guarded" or "inventory_locked"))
         return false
     end
 
@@ -143,7 +141,7 @@ RegisterNetEvent("esx:giveInventoryItem", function(target, itemType, itemName, i
     end
 
     local sourceXPlayer = ESX.Players[playerId]
-    local targetXPlayer = sourceXPlayer and getTransferTarget(playerId, target)
+    local targetXPlayer = sourceXPlayer and not sourceXPlayer.dropping and getTransferTarget(playerId, target)
 
     if not targetXPlayer then
         return
@@ -281,7 +279,7 @@ RegisterNetEvent("esx:removeInventoryItem", function(itemType, itemName, itemCou
     end
 
     local xPlayer = ESX.Players[playerId]
-    if not xPlayer then
+    if not xPlayer or xPlayer.dropping then
         return
     end
 

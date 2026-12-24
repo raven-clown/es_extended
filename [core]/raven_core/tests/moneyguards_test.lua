@@ -1,4 +1,41 @@
-local net, events, registered, resources, states, caller, clock, asked, told, moved
+local net, events, registered, resources, states, caller, clock, asked, told, moved, timers, hanging, printed
+
+--@ Threads and promises of the server. A thread that waits is in hanging
+local function threads()
+    timers, hanging, printed = {}, {}, {}
+    promise = { new = function()
+        return { resolve = function(self, value)
+            if self.done then return end
+            self.done, self.value = true, value
+            if self.thread then assert(coroutine.resume(self.thread)) end
+        end }
+    end }
+    Citizen = {
+        CreateThreadNow = function(run)
+            local thread = coroutine.create(run)
+            assert(coroutine.resume(thread))
+            if coroutine.status(thread) ~= "dead" then hanging[#hanging + 1] = thread end
+        end,
+        Await = function(waiting)
+            if not waiting.done then
+                waiting.thread = coroutine.running()
+                coroutine.yield()
+            end
+            return waiting.value
+        end,
+    }
+    SetTimeout = function(ms, run) timers[#timers + 1] = { at = clock + ms, run = run } end
+    Console = { warning = function(part, text, ...) printed[#printed + 1] = part .. " " .. text:format(...) end }
+end
+
+local function pass(ms)
+    clock = clock + ms
+    local due = timers
+    timers = {}
+    for _, timer in ipairs(due) do
+        if timer.at <= clock then timer.run() else timers[#timers + 1] = timer end
+    end
+end
 
 local function player(id, name, money)
     local self = { source = id, name = name, inventory = {} }
@@ -34,9 +71,14 @@ local function boot(guards)
         ItemGuarded = function() return false end,
         ToCount = function(value)
             value = tonumber(value)
-            return value and value >= 1 and math.floor(value) or nil
+            return value and value >= 1 and value <= 2147483647 and math.floor(value) or nil
+        end,
+        ToMoney = function(value)
+            value = tonumber(value)
+            return value and value > 0 and value <= 1e15 and value or nil
         end,
     }
+    threads()
     ESX = { Players = {}, Math = { GroupDigits = tostring } }
     TranslateCap = function(key) return key end
     GetResourceState = function(name) return states[name] or "missing" end
@@ -189,10 +231,10 @@ test("a resource is asked once, and can stop it", function()
     eq({ registered.setMoneyGuard("") }, { false, "bad" })
 end)
 
---@ Gives in a thread and answers later
+--@ Gives in a thread, and what comes back lets the guard answer later
 local function later(run)
-    local thread = coroutine.create(run)
-    assert(coroutine.resume(thread))
+    assert(coroutine.resume(coroutine.create(run)))
+    local thread = hanging[#hanging]
     return function(...) assert(coroutine.resume(thread, ...)) end
 end
 
@@ -240,22 +282,95 @@ test("somebody who was locked while a guard waited keeps the money", function()
     end
 end)
 
-test("a guard that never answers does not block for ever, and its late answer moves nothing", function()
+test("a guard that never answers keeps the money once and is left out for a minute, its late answer moves nothing", function()
     boot({})
-    local wait = true
-    guard("bills", function()
-        if wait then return coroutine.yield() end
-        return false
-    end)
+    guard("bills", function() return coroutine.yield() end)
     local answer = later(function() give(600) end)
-    clock, wait = 9999, false
+    pass(9999)
     give(100)
-    eq(has(1), 1000)
-    clock = 10000
-    give(100)
-    eq({ has(1), has(2) }, { 900, 100 })
+    eq({ has(1), told, #asked }, { 1000, { { 1, "money_guarded" } }, 1 })
+    pass(1)
+    eq({ has(1), told, #printed }, { 1000, { { 1, "money_guarded" }, { 1, "money_guarded" } }, 1 })
     answer(false)
-    eq({ has(1), has(2) }, { 900, 100 })
+    eq({ has(1), has(2) }, { 1000, 0 })
+    give(100)
+    eq({ has(1), has(2), #asked }, { 900, 100, 1 })
+    pass(60000)
+    later(function() give(100) end)
+    eq({ has(1), #asked }, { 900, 2 })
+end)
+
+test("a guard that starts again is asked again at once", function()
+    boot({})
+    guard("bills", function() return coroutine.yield() end)
+    later(function() give(600) end)
+    pass(10000)
+    guard("bills", keeps)
+    give(700)
+    eq({ has(1), told[#told] }, { 1000, { 1, "bills first" } })
+end)
+
+test("an answer in time leaves nothing behind", function()
+    boot({})
+    guard("bills", function() return coroutine.yield() end)
+    local answer = later(function() give(100) end)
+    answer(false)
+    pass(10000)
+    eq({ has(1), #told, #printed }, { 900, 2, 0 })
+end)
+
+test("nobody is skipped when another guard registers again meanwhile", function()
+    boot({})
+    guard("first", function() return false end)
+    guard("slow", function() return coroutine.yield() end)
+    guard("last", function() return true, "no" end)
+    local answer = later(function() give(600) end)
+    caller = "first"
+    registered.setMoneyGuard("keeps")
+    answer(false)
+    eq({ has(1), told[#told] }, { 1000, { 1, "no" } })
+end)
+
+test("a guard in the list that also asks for it itself is asked once", function()
+    boot({ { resource = "bills", export = "keeps" } })
+    guard("bills", function() return false end)
+    give(1)
+    eq({ #asked, has(1) }, { 1, 999 })
+end)
+
+test("nothing leaves or reaches somebody who is logging out", function()
+    for _, leaving in ipairs({ 1, 2 }) do
+        boot({})
+        ESX.Players[leaving].dropping = true
+        give(100)
+        eq({ has(1), has(2) }, { 1000, 0 })
+        boot({})
+        guard("bills", function() return coroutine.yield() end)
+        local answer = later(function() give(600) end)
+        ESX.Players[leaving].dropping = true
+        answer(false)
+        eq({ has(1), has(2) }, { 1000, 0 })
+    end
+    boot({})
+    guard("bills", function() return coroutine.yield() end)
+    local answer = later(function() drop(600) end)
+    ESX.Players[1].dropping = true
+    answer(false)
+    drop(5)
+    eq(has(1), 1000)
+end)
+
+test("what an item guard changes is seen before the money moves", function()
+    boot({})
+    guard("bills", function() return false end)
+    local count = 0
+    Core.ItemGuarded = function()
+        count = count + 1
+        if count == 2 then ESX.Players[1].dropping = true end
+        return false
+    end
+    give(600)
+    eq({ has(1), has(2) }, { 1000, 0 })
 end)
 
 test("somebody who can not take it leaves the money with the giver", function()
@@ -271,6 +386,7 @@ test("the export answers for resources that move cash on their own", function()
     eq({ registered.isMoneyGuarded(1, "money", 1000) }, { false })
     guard("bills", keeps)
     eq({ registered.isMoneyGuarded(1, "money", 601) }, { true, "bills first" })
+    eq({ registered.isMoneyGuarded(1, "money", 3000000000) }, { true, "bills first" })
     eq({ registered.isMoneyGuarded("1", "money", 600, 2) }, { false })
     eq({ registered.isMoneyGuarded(nil, "money", 600), registered.isMoneyGuarded(1, nil, 600), registered.isMoneyGuarded(1, "money", -5) }, { false, false, false })
 end)

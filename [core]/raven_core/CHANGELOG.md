@@ -8,6 +8,9 @@ All notable changes to this core. Versions follow [semantic versioning](https://
 - Another resource can be asked before a player gives or drops money, and refuse with a text of its own: export `setMoneyGuard` or the list `Config.MoneyGuards` in `config/server/inventory.lua`. It gets who, which account, how much and for whom. Nothing changes until a resource asks for it, and `false` turns it off. See [the manual](docs/configuration.md#money-guards)
 - Export `isMoneyGuarded` for resources that move cash of a player on their own
 
+### Fixed
+- Giving and dropping stops as soon as one of the players is logging out
+
 ## [3.9.0] - 2026-12-24
 
 ### Added

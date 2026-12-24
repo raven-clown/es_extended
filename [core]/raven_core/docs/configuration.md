@@ -106,7 +106,11 @@ end)
 exports.raven_core:setMoneyGuard("keepsMoney")
 ```
 
-Nobody is asked and nothing changes until somebody asks for it. A stopped resource is skipped and a guard that throws an error never blocks. Answer without waiting: while a guard waits the player can move no other money, and afterwards the core looks again at who is here and how much they have. `Config.MoneyGuards = false` asks nobody at all. Resources that move cash on their own ask the same guards through the `isMoneyGuarded` export.
+Nobody is asked and nothing changes until somebody asks for it. A resource in the list that also asks for it itself is asked once. A stopped resource is skipped and a guard that throws an error never blocks.
+
+Answer without waiting: while a guard waits the player can move no other money, and afterwards the core looks again at who is here and how much they have. Without an answer after 10 seconds the money stays where it is, the console names the guard, and it is left out for a minute or until it calls `setMoneyGuard` again. A restart of the core forgets what was asked for with `setMoneyGuard`, so call it again when `raven_core` starts.
+
+`Config.MoneyGuards = false` asks nobody at all. With `Config.CustomInventory` the core has no giving and dropping of its own, then only `isMoneyGuarded` asks. Resources that move cash on their own ask the same guards through the `isMoneyGuarded` export.
 
 ### Function toggles
 

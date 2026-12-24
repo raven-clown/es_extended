@@ -1,40 +1,87 @@
----@ Milliseconds after that a question nobody answered counts as refused, and the player can try again
+---@ Milliseconds an answer is waited for. After that the money stays and the guard is left out for a while
 local PATIENCE <const> = 10000
+local REST <const> = 60000
 
----@ Resources that asked for it while they run: { resource, export }, one for each resource
+---@ Resources that asked for it while they run: { resource, export }, one for each resource. Replaced, never changed in place
 local registered = {}
----@ Players whose last question is not answered yet: { [playerId] = { at } }
+---@ Guards that did not answer: { [resource] = when they are asked again }
+local resting = {}
+---@ Players whose question is not answered yet: { [playerId] = question }
 local asking = {}
+
+---Adds the guards of a list that can be asked now, each resource with an export only once
+local function add(guards, seen, list)
+    for i = 1, #list do
+        local guard = list[i]
+
+        if type(guard) == "table" and type(guard.resource) == "string" and type(guard.export) == "string" then
+            local name = guard.resource .. ":" .. guard.export
+
+            if not seen[name] and GetResourceState(guard.resource) == "started" and GetGameTimer() >= (resting[guard.resource] or 0) then
+                seen[name] = true
+                guards[#guards + 1] = guard
+            end
+        end
+    end
+end
 
 local function ask(guard, playerId, account, amount, target)
     local proxy = exports[guard.resource]
     return proxy[guard.export](proxy, playerId, account, amount, target)
 end
 
+---@return boolean blocked, string|nil text
 local function askAll(guards, playerId, account, amount, target)
-    local asked = false
+    local waiting, current, over, blocked, text = nil, nil, false, false, nil
 
-    for i = 1, #guards do
-        local guard = guards[i]
+    local function finish(isBlocked, why)
+        over, blocked, text = true, isBlocked, why
 
-        if type(guard) == "table" and type(guard.resource) == "string" and type(guard.export) == "string" and GetResourceState(guard.resource) == "started" then
-            asked = true
-            local ok, blocked, text = pcall(ask, guard, playerId, account, amount, target)
-
-            if ok and blocked == true then
-                return true, type(text) == "string" and text ~= "" and text or nil, true
-            end
+        if waiting then
+            waiting:resolve(true)
         end
     end
 
-    return false, nil, asked
+    Citizen.CreateThreadNow(function()
+        for i = 1, #guards do
+            current = guards[i]
+
+            if GetResourceState(current.resource) == "started" then
+                local ok, isBlocked, why = pcall(ask, current, playerId, account, amount, target)
+
+                if over then
+                    return
+                elseif ok and isBlocked == true then
+                    return finish(true, type(why) == "string" and why ~= "" and why or nil)
+                end
+            end
+        end
+
+        finish(false)
+    end)
+
+    if not over then
+        waiting = promise.new()
+
+        SetTimeout(PATIENCE, function()
+            if not over then
+                resting[current.resource] = GetGameTimer() + REST
+                Console.warning("money", "%s did not answer %s within %d s and is not asked for %d s", current.resource, current.export, PATIENCE // 1000, REST // 1000)
+                finish(true)
+            end
+        end)
+
+        Citizen.Await(waiting)
+    end
+
+    return blocked, text
 end
 
 ---Whether a started guard says that this money may not leave the player now. See Config.MoneyGuards.
 ---A guard that is stopped, missing or throws an error never blocks.
 ---@param playerId number
 ---@param account string
----@param amount integer
+---@param amount number
 ---@param target number? who gets it, nil when it is dropped
 ---@return boolean blocked, string|nil text, boolean asked false when there was nobody to ask, then no time went by
 function Core.MoneyGuarded(playerId, account, amount, target)
@@ -50,28 +97,29 @@ function Core.MoneyGuarded(playerId, account, amount, target)
         return false, nil, false
     end
 
+    local guards, seen = {}, {}
+    add(guards, seen, listed)
+    add(guards, seen, registered)
+
+    if not guards[1] then
+        return false, nil, false
+    end
+
     --@ While a guard thinks, a second amount could leave that it does not know of
-    local now, open = GetGameTimer(), asking[playerId]
-    if open and now - open.at < PATIENCE then
+    if asking[playerId] then
         return true, nil, true
     end
 
-    local question = { at = now }
+    local question = {}
     asking[playerId] = question
-    local blocked, text, asked = askAll(listed, playerId, account, amount, target)
-
-    if not blocked then
-        local more
-        blocked, text, more = askAll(registered, playerId, account, amount, target)
-        asked = asked or more
-    end
+    local blocked, text = askAll(guards, playerId, account, amount, target)
 
     if asking[playerId] ~= question then
         return true, nil, true
     end
 
     asking[playerId] = nil
-    return blocked, text, asked
+    return blocked, text, true
 end
 
 AddEventHandler("playerDropped", function()
@@ -88,11 +136,15 @@ exports("setMoneyGuard", function(export)
         return false, "bad"
     end
 
-    for i = #registered, 1, -1 do
-        if registered[i].resource == resource then
-            table.remove(registered, i)
+    local list = {}
+
+    for i = 1, #registered do
+        if registered[i].resource ~= resource then
+            list[#list + 1] = registered[i]
         end
     end
+
+    registered, resting[resource] = list, nil
 
     if not export then
         return true
@@ -102,14 +154,14 @@ exports("setMoneyGuard", function(export)
         return false, "off"
     end
 
-    registered[#registered + 1] = { resource = resource, export = export }
+    list[#list + 1] = { resource = resource, export = export }
     return true
 end)
 
 ---The same question for resources that move money of a player on their own.
 ---@return boolean blocked, string|nil text
 exports("isMoneyGuarded", function(playerId, account, amount, target)
-    playerId, amount = tonumber(playerId), Core.ToCount(amount)
+    playerId, amount = tonumber(playerId), Core.ToMoney(amount)
 
     if not playerId or type(account) ~= "string" or not amount then
         return false
