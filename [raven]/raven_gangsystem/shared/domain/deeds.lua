@@ -28,10 +28,19 @@ local LIST <const> = {
     { "protected", "gang" },
     { "unprotected", "gang" },
     { "wait_cleared", "people" },
+    { "story_new", "stories" },
+    { "story_edit", "stories" },
+    { "story_start", "stories" },
+    { "story_pause", "stories" },
+    { "story_resume", "stories" },
+    { "story_end", "stories" },
+    { "story_cancel", "stories" },
+    { "score", "stories" },
 }
 
 --@ The switch an entry belongs to
 local FEATURE <const> = { notice = "notice", marks = "marks", protected = "protect", unprotected = "protect", reserve = "reserve", main = "reserve", rights = "ranks", wait_cleared = "wait" }
+local GROUP_FEATURE <const> = { stories = "story" }
 
 --@ Why somebody is not in a gang any more, saved with their past
 Deeds.WHY = { "left", "kicked", "disbanded", "removed" }
@@ -56,14 +65,26 @@ function Deeds.why(name)
     return whys[name]
 end
 
-Deeds.GROUPS = { "people", "ranks", "gang" }
+Deeds.GROUPS = { "people", "ranks", "gang", "stories" }
+
+---@return string[] groups with something to show
+function Deeds.groups(features)
+    local out = {}
+    for _, group in ipairs(Deeds.GROUPS) do
+        if #Deeds.of(group, features) > 0 then
+            out[#out + 1] = group
+        end
+    end
+    return out
+end
 
 ---@param features table<string, boolean>
 ---@return integer[]|nil ids of a filter, nil is all of them
 function Deeds.of(group, features)
     local out = {}
     for i, entry in ipairs(LIST) do
-        if (group == nil or entry[2] == group) and (not FEATURE[entry[1]] or features[FEATURE[entry[1]]]) then
+        local feature = FEATURE[entry[1]] or GROUP_FEATURE[entry[2]]
+        if (group == nil or entry[2] == group) and (not feature or features[feature]) then
             out[#out + 1] = i
         end
     end

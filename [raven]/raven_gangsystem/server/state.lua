@@ -1,4 +1,4 @@
-GangState = { ready = false, waits = {}, gone = {} }
+GangState = { ready = false, waits = {}, gone = {}, faces = {} }
 
 --@ What the server knows: the types, every gang and member, who is here, who waits, and the line all changes go through
 
@@ -10,6 +10,7 @@ local kinds, problems = Kinds.build(Config)
 table.move(wrong, 1, #wrong, #problems + 1, problems)
 State.kinds, State.problems = kinds, problems
 State.book = GangBook.new(Text.same)
+State.ledger = GangStory.ledger()
 
 local book = State.book
 --@ { [player id] = { source, identifier, name, sex, watch } }
@@ -51,6 +52,38 @@ function State.inTurn(run, ...)
         return nil, "failed"
     end
     return table.unpack(out, 2, out.n)
+end
+
+---@param check fun(): string|nil Why not, asked before the hook and again when it is their turn
+---@param will nil|fun(): boolean, any
+function State.change(check, will, run)
+    local why = check()
+    if why then
+        return nil, why
+    end
+    if will then
+        local allowed, reason = will()
+        if not allowed then
+            return nil, reason or "cannot"
+        end
+    end
+    return State.inTurn(function()
+        why = check()
+        if why then
+            return nil, why
+        end
+        return run()
+    end)
+end
+
+--@ Name and badge of a gang, also of one that is gone. Its stories stay with the gangs it fought
+function State.known(id)
+    return book.gangs[id] or State.gone[id] or State.faces[id] or { id = id, type = "", name = "-", tag = "-", color = "8a92a0", shape = "shield" }
+end
+
+--@ Its type left the config for now
+function State.hidden(id)
+    return State.faces[id] ~= nil and kinds.of[State.faces[id].type] == nil
 end
 
 function State.person(playerId)
@@ -208,6 +241,7 @@ function State.load()
             unknown[row.type] = (unknown[row.type] or 0) + 1
             --@ Nobody takes its name and tag while it is hidden
             book:hold(row)
+            State.faces[row.id] = { id = row.id, type = row.type, name = row.name, tag = row.tag, color = row.color, shape = row.shape }
         elseif row.gone then
             State.gone[row.id] = State.readGang(row)
             book:hold(State.gone[row.id])
@@ -269,13 +303,16 @@ function State.tell(name, ...)
     TriggerEvent("raven_gangsystem:" .. name, ...)
 end
 
----@param entry table { target, before, after, title, kind, fields }
+---@param entry table { target, before, after, title, log, reason, second } second is the other gang of the same deed
 function State.write(what, gang, actor, entry)
     entry = entry or {}
     Config.DatabaseWrite({
-        gang = gang.id, at = os.time(), what = GangDeeds.id(what), council = actor.council, actor = actor.identifier, actorName = actor.name,
+        gang = gang.id, at = os.time(), what = GangDeeds.id(what), council = not actor.council and 0 or entry.second and 2 or 1, actor = actor.identifier, actorName = actor.name,
         target = entry.target, before = entry.before, after = entry.after,
     })
+    if entry.second then
+        return
+    end
     local fields = { { name = "Gang", value = ("%s (%s, %d)"):format(gang.name, gang.tag, gang.id) } }
     if entry.target then
         fields[#fields + 1] = { name = "Player", value = entry.target }

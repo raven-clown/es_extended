@@ -1,5 +1,5 @@
 import { ask, send } from "./nui.js";
-import { applyBoard, applyChange, boardChange, datesOf, has, on, onAccent, pagesOf, toneOf } from "./logic.js";
+import { applyBoard, applyChange, boardChange, datesOf, has, on, onAccent, pagesOf, storyMap, toneOf } from "./logic.js";
 
 const seconds = () => Math.floor(Date.now() / 1000);
 
@@ -19,6 +19,12 @@ class Store {
   office = $state.raw(null);
   // Counts up when a list of the council has to be read again
   turn = $state(0);
+  // Stories that are not over, and the one that is looked at
+  stories = $state.raw(null);
+  story = $state(null);
+  // Counts up when a story that is over may have changed
+  storyTurn = $state(0);
+  banner = $state.raw(null);
   dialog = $state.raw(null);
   invite = $state.raw(null);
   toast = $state.raw(null);
@@ -28,6 +34,7 @@ class Store {
   timer = 0;
   // Changes of the board that come while it is being read
   early = null;
+  earlyStories = null;
 
   get now() {
     return this.clock + this.offset;
@@ -66,7 +73,7 @@ class Store {
     this.take(message.data);
     this.viewOnly = message.viewOnly === true;
     this.page = this.pages.includes(message.page) ? message.page : this.pages[0];
-    this.dialog = this.toast = this.office = null;
+    this.dialog = this.toast = this.office = this.stories = this.story = null;
     this.busy = false;
     this.shown = true;
     clearInterval(this.timer);
@@ -157,6 +164,30 @@ class Store {
     if (before && !this.office) this.turn++;
   }
 
+  async readStories() {
+    const early = (this.earlyStories = []);
+    const answer = await this.look("stories");
+    if (this.earlyStories !== early) return;
+    this.earlyStories = null;
+    let stories = new Map((answer?.rows || []).map((story) => [story.id, story]));
+    for (const story of early) stories = storyMap(stories, story);
+    this.stories = stories;
+  }
+
+  storyChanged({ story }) {
+    if (this.earlyStories) this.earlyStories.push(story);
+    else if (this.stories) this.stories = storyMap(this.stories, story);
+    if (story.state > 3 || story.id === this.story) this.storyTurn++;
+  }
+
+  // Also while the window is shut
+  showBanner({ story, what }) {
+    const banner = (this.banner = { story, what });
+    setTimeout(() => {
+      if (this.banner === banner) this.banner = null;
+    }, this.config.story.seconds * 1000);
+  }
+
   // A big board comes slower than the changes after it, so those wait for it
   boardChanged(change) {
     if (this.early) this.early.push(change);
@@ -176,6 +207,7 @@ class Store {
   logout() {
     this.close();
     this.own = this.board = this.office = this.invite = this.wait = this.early = null;
+    this.stories = this.story = this.earlyStories = this.banner = null;
     this.gangs = [];
     this.council = 0;
   }

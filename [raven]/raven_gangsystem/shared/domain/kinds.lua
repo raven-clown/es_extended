@@ -6,7 +6,7 @@ GangKinds = {}
 local Kinds = GangKinds
 
 --@ A switch that does nothing without another one
-local NEEDS <const> = { logoLink = "logo", council = "window", board = "window" }
+local NEEDS <const> = { logoLink = "logo", council = "window", board = "window", winrate = "story", banner = "story", stake = "story" }
 
 local function whole(value, least)
     return math.type(value) == "integer" and value >= least and value or nil
@@ -161,7 +161,7 @@ function Kinds.build(config)
     for name, other in pairs(NEEDS) do
         if features[name] and not features[other] then
             features[name] = false
-            if other ~= "window" then
+            if other ~= "window" and name ~= "banner" and name ~= "stake" then
                 say("Config.Features.%s does nothing without %s, it is off", name, other)
             end
         end

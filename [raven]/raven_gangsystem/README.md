@@ -17,6 +17,9 @@ if exports.raven_gangsystem:hasRight(playerId, "kick") then ... end
 - A filter for members who were away for 7, 14 or 30 days
 - A board with every gang by type and tier, with search
 - A council with four pages: gangs, who has to wait, who is in the council with what each grade can do, and a log nobody can delete in the game
+- Stories: fights two gangs agree on, with a contract, points and an end of their own. The council draws them up, everybody can look at them
+- A win rate with the last results on the page of the gang, the board and the page of the council
+- A bar on top of the screen for a start, new points and an end
 - A history for each gang: who came, left, was moved up and changed what. The gangs a player was in before
 - Disbanded gangs can be brought back with their members for some days
 - Protection until a date and marks such as a blacklist, for other scripts to ask about
@@ -25,7 +28,7 @@ if exports.raven_gangsystem:hasRight(playerId, "kick") then ... end
 - One switch for each of these in `config/config.general.lua`. What is off is nowhere in the window, the server refuses it and nothing of it runs. A type or a tier can turn off more
 - Changes show up in open windows at once. Nobody has to close and open them
 
-Gang wars, a gang garage, a vault, a map, a shop and a bank account are not part of this version.
+A gang garage, a vault, a map, a shop and a bank account are not part of this version.
 
 ## Requirements
 
@@ -68,6 +71,10 @@ gang = { webhook = "raven_logs_gang", color = "orange", keep = 180 },
 | `wait` | Nobody has to wait, and the page of the council for it |
 | `notice`, `history`, `profile`, `seen` | The text, the page, the earlier gangs, when somebody was here |
 | `protect`, `marks` | Protection and marks, also from what the exports say |
+| `story` | Stories, with their page, exports and everything below. The clock has nothing to do for them |
+| `winrate` | The win rate, the last results and sorting the board by it |
+| `banner` | The bar on top of the screen |
+| `stake` | The stake in the contract |
 | `logo`, `logoLink`, `cards`, `job` | Off from the start |
 
 A type turns off more for itself, and so does a tier:
@@ -83,7 +90,7 @@ AddType("crew", {
 })
 ```
 
-It can not turn on what is off in `Config.Features`. A value that does not work is named in the console when the resource starts, and never gives anybody more rights.
+`story` works for a type or a tier too, their gangs are in no story then. It can not turn on what is off in `Config.Features`. A value that does not work is named in the console when the resource starts, and never gives anybody more rights.
 
 ## Add a type
 
@@ -127,6 +134,27 @@ Giving the lead away, the page with the ranks and disbanding belong to the leade
 if exports.raven_gangsystem:hasRight(playerId, "shop") then ... end
 ```
 
+## Stories
+
+A story is a fight between two gangs over some days. The council draws up the contract on the page Stories: both gangs, a name, how many fights, how points count, the points to win, the place of the first fight, start, end and a stake. The stake is only written down, no money moves.
+
+It starts at its time and is over when a gang reaches the points to win or when the time is up. Then the higher score wins, and the same score is a draw. The council pauses it, ends it early or cancels it, and a pause moves the end by as much. Points can be corrected later too, the results of both gangs follow, and the history has who changed what.
+
+- A gang has one story at a time, `most` allows more
+- A protected gang can not be drawn into one
+- The leader can not disband with an open story. When the council disbands, the story is cancelled
+- `lock` keeps members from joining or leaving during a story, it is off at the start
+
+The win rate is won stories out of those won and lost. Draws and cancelled ones are in the row of results only. `rate.days` counts the last days instead of all, `rate.least` hides it until there are enough.
+
+Points from another script, such as one that sees who is still standing:
+
+```lua
+exports.raven_gangsystem:addScore(storyId, { [gangId] = 1 }, "round:" .. roundId)
+```
+
+The last argument is a number or text of your own. The same one again for the same story does not count twice, so it is safe to send it again after an error.
+
 ## The council
 
 `Config.Council.jobs` says which grade of which job can do what. A grade has everything the grades below it have.
@@ -139,9 +167,11 @@ if exports.raven_gangsystem:hasRight(playerId, "shop") then ... end
 | `wait` | End the days somebody has to wait |
 | `protect` | Protect a gang until a date |
 | `disband`, `restore` | Disband a gang and bring it back |
+| `story` | Draw up a contract, change it, start, pause, end and cancel a story |
+| `score` | Set the points of a story |
 | `log` | Read what the council did |
 
-A member of the council can not change the gang they are in, found one for themselves, take themselves in or end their own wait. `ownGang` allows it, and admins may. `at` limits the page to a place, `duty` to people on duty.
+A member of the council can not change the gang they are in, found one for themselves, take themselves in, end their own wait or touch a story their gang is in. `ownGang` allows it, and admins may. `at` limits the page to a place, `duty` to people on duty.
 
 ## Exports
 
@@ -170,17 +200,23 @@ A member of the council can not change the gang they are in, found one for thems
 | `edit(gangId, fields, by)`, `setTier(gangId, tier, by)` | |
 | `protect(gangId, till, by)` | `till` is a unix time, `nil` ends it |
 | `disband(gangId, by)`, `restore(gangId, by)` | |
+| `getStory(storyId)`, `getStories(gangId)` | One story, or all that are not over. `gangId` is optional |
+| `getRecord(gangId)` | `won`, `lost`, `draw`, `cancelled`, `last` such as `"wwld"` and `rate` from 0.0 to 1.0, `nil` without a result |
+| `addScore(storyId, points, ref, by)` | More points while a story runs. `points` is `{ [gangId] = 1 }`, for one gang or both |
+| `setScores(storyId, points, ref, by)` | The points as they are now, also for a story that is over |
 | `getTypes()` | Types with their tiers and ranks |
 
 `by` is a name for the history and can be left out.
 
 A gang is a table with `id`, `type`, `tier`, `name`, `tag`, `color`, `shape`, `logo`, `members`, `reserves`, `leader`, `created`, `protected` and `marks`. `getGang` adds `rank`, `rankName`, `rankLabel`, `reserve`, `joined` and `isLeader`.
 
+A story is a table with `id`, `name`, `state` (`waiting`, `running`, `paused`, `ended` or `cancelled`), `a` and `b` with `id`, `type`, `name` and `tag`, `scoreA`, `scoreB`, `winner` (the number of the gang), `fights`, `need`, `count`, `place`, `stake`, `from`, `till`, `ended` and `by`.
+
 ### Client
 
 | Export | What it does |
 | --- | --- |
-| `open(page)`, `close()`, `isOpen()` | `page` is `mine`, `board` or `council` |
+| `open(page)`, `close()`, `isOpen()` | `page` is `mine`, `board`, `story` or `council` |
 | `block(on)` | Keeps the window shut, for a cutscene. Every resource lifts only its own |
 | `getGang(type)` | The own gang, or `nil`. For showing something, rules belong on the server |
 
@@ -194,6 +230,9 @@ A gang is a table with `id`, `type`, `tier`, `name`, `tag`, `color`, `shape`, `l
 | `raven_gangsystem:left` | gang, identifier, player id or `nil`, `left`, `kicked` or `disbanded` |
 | `raven_gangsystem:rankChanged` | gang, identifier, player id or `nil`, rank, reserve |
 | `raven_gangsystem:changed` | gang, what changed |
+| `raven_gangsystem:storyStarted` | story |
+| `raven_gangsystem:scoreChanged` | story, the points before as `{ a, b }` |
+| `raven_gangsystem:storyEnded` | story, also when it was cancelled |
 
 On the client `raven_gangsystem:gang` comes with the own gang, or `nil`, whenever it changes.
 
@@ -212,18 +251,20 @@ end
 
 ## How much it costs
 
-Measured outside the game with 500 gangs, 15,000 members and 2,000 players online:
+Measured outside the game with 500 gangs, 15,000 members, 4,000 stories that are over, 150 that run and 2,000 players online:
 
 | What | Cost |
 | --- | --- |
 | Reading everything at the start, without the time of the database | about 0.1 seconds |
-| Memory on the server | about 11 MB |
+| Memory on the server | about 14 MB |
 | `hasRight`, `areTogether`, `getGang` | under 0.005 ms, they read memory only |
 | Opening the window | under 0.1 ms, about 2 KB |
-| The whole board with 500 gangs | under 1 ms, about 54 KB, once. After that only what changed |
+| The whole board with 500 gangs | under 1 ms, about 73 KB, once. After that only what changed |
+| The page Stories with 150 running ones | under 1 ms, about 29 KB |
+| New points while 200 players look at the stories | about 1 ms, about 50 KB for all of them together |
 | A change while 200 players look at the board | about 1 ms, about 26 KB for all of them together |
 
-Nothing runs on the client while the window is closed, unless `Config.Places` has places in it. The server sleeps until the next protection or disbanded gang is over, ten minutes at most.
+Nothing runs on the client while the window is closed, unless `Config.Places` has places in it. The server sleeps until the next story, protection or disbanded gang is due, ten minutes at most.
 
 ## Config
 
@@ -232,6 +273,7 @@ Nothing runs on the client while the window is closed, unless `Config.Places` ha
 | `config/config.general.lua` | The switches, key, places, colours, names, badges, marks, founding, how long things are kept, logs |
 | `config/config.members.lua` | Invitations, days to wait, who hears about what |
 | `config/config.council.lua` | Who is in the council and what they can do |
+| `config/config.story.lua` | What a contract starts with, locks, the bar, the win rate |
 | `config/config.types.lua` | Rights, and what a type has when its file does not say it |
 | `config/types/*.lua` | One type each |
 | `config/config.locale.lua` | All texts |
@@ -250,11 +292,11 @@ npm run dev
 npm run build
 ```
 
-`npm run dev` is the window in the browser with made up data. `?page=board`, `?page=council`, `?as=member`, `?as=alone`, `?wait`, `?invite`, `?view`, `?council=0`, `?types=1`, `?theme=%23e5484d` and `?off=history,reserve` (features turned off) change what it shows.
+`npm run dev` is the window in the browser with made up data. `?page=board`, `?page=story`, `?page=council`, `?as=member`, `?as=alone`, `?wait`, `?invite`, `?banner=1`, `?view`, `?council=0`, `?types=1`, `?theme=%23e5484d` and `?off=history,reserve` (features turned off) change what it shows.
 
 ## Tests
 
 ```
-node tools/unit/run.js "[raven]/raven_gangsystem/tests/domain_test.lua" "[raven]/raven_gangsystem/tests/server_test.lua"
+node tools/unit/run.js "[raven]/raven_gangsystem/tests/domain_test.lua" "[raven]/raven_gangsystem/tests/server_test.lua" "[raven]/raven_gangsystem/tests/story_test.lua"
 node --test "[[]raven]/raven_gangsystem/web/tests/*.test.mjs"
 ```

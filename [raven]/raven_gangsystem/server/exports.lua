@@ -1,7 +1,7 @@
 --@ For other resources. player is a server id or an identifier, gangId the number of a gang. What changes something returns true or a
 --@ number, or false and the key of a text that says why. They do not ask for rights, but the rules of the config still count
 
-local State = GangState
+local State, Stories = GangState, GangStories
 local book = State.book
 
 local function script(name)
@@ -238,6 +238,84 @@ end)
 exports("restore", function(gangId, name)
     return answer(Gangs.restore(script(name), tonumber(gangId) or 0))
 end)
+
+---@return table|nil story { id, name, state, a, b, scoreA, scoreB, winner, fights, need, count, place, stake, from, till, ended, by }
+exports("getStory", function(storyId)
+    local story = Stories.whole(tonumber(storyId) or 0)
+    return story and Stories.info(story) or nil
+end)
+
+--@ Stories that wait, run or are paused, of one gang or all
+exports("getStories", function(gangId)
+    local out = {}
+    for _, story in pairs(gangId and State.ledger:of(tonumber(gangId) or 0).open or State.ledger.open) do
+        out[#out + 1] = Stories.info(story)
+    end
+    table.sort(out, function(a, b)
+        return a.id < b.id
+    end)
+    return out
+end)
+
+---@return table|nil record { won, lost, draw, cancelled, rate, last }, rate is 0.0 to 1.0 or nil without a result
+exports("getRecord", function(gangId)
+    local gang = gangOf(gangId)
+    if not gang or not State.on("winrate", gang) then
+        return nil
+    end
+    local out = State.ledger:record(gang.id, Config.Story.rate, os.time())
+    return { won = out.won, lost = out.lost, draw = out.draw, cancelled = out.cancelled, rate = out.rate, last = out.last }
+end)
+
+--@ { [gang id] = points } as points of a and b
+local function pointsOf(story, given)
+    local a, b
+    for key, value in pairs(type(given) == "table" and given or {}) do
+        local id = tonumber(key)
+        value = tonumber(value) and math.tointeger(tonumber(value))
+        if not value then
+            return nil
+        elseif id == story.a then
+            a = value
+        elseif id == story.b then
+            b = value
+        else
+            return nil
+        end
+    end
+    return a, b, a ~= nil or b ~= nil
+end
+
+local function score(make)
+    return function(storyId, given, ref, name)
+        ref = ref ~= nil and tostring(ref) or nil
+        if ref and (#ref == 0 or #ref > 80 or not utf8.len(ref)) then
+            return false, "bad_score"
+        end
+        return answer(Stories.score(script(name), math.tointeger(tonumber(storyId)) or 0, function(story)
+            local a, b, fine = pointsOf(story, given)
+            if not fine then
+                return nil, nil, "bad_score"
+            end
+            return make(story, a, b)
+        end, ref))
+    end
+end
+
+--@ More points while the story runs. ref is a number of your own, the same one again does not count
+---@param given table { [gang id] = points }, one gang or both
+exports("addScore", score(function(story, a, b)
+    if story.state ~= GangStory.RUNNING then
+        return nil, nil, story.state == GangStory.WAITING and "story_waits" or "story_state"
+    end
+    local most = story.need or 999
+    return math.max(0, math.min(most, story.sa + (a or 0))), math.max(0, math.min(most, story.sb + (b or 0)))
+end))
+
+--@ The points as they are now, also to correct a story that is over
+exports("setScores", score(function(story, a, b)
+    return a or story.sa, b or story.sb
+end))
 
 --@ Everything a script needs to show a gang the way this window does
 exports("getTypes", function()

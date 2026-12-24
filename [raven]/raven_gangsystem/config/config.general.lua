@@ -40,6 +40,15 @@ Config.Features = {
     protect = true,
     marks = true,
 
+    --@ Fights two gangs agree on, with points and an end. See config.story.lua
+    story = true,
+    --@ Won and lost stories on the page of a gang and on the board
+    winrate = true,
+    --@ A bar on the screen when a story starts, has new points or ends
+    banner = true,
+    --@ What the gangs play for, written into the contract
+    stake = true,
+
     --@ Logos from html/logos, and from a link. Without them every gang has a badge of its tag, a shape and a colour
     logo = false,
     logoLink = false,
@@ -52,7 +61,7 @@ Config.Features = {
 --@ Opens the window. Players change the key in the FiveM key bindings. command = false registers none
 Config.Open = { command = "gang", key = "K" }
 
---@ Places that open the window as well. page is "mine", "board" or "council". ped, object, marker, title and blip are optional
+--@ Places that open the window as well. page is "mine", "board", "story" or "council". ped, object, marker, title and blip are optional
 Config.Places = {
     -- { coords = vector3(-544.5, -204.8, 38.2), radius = 2.0, page = "board", marker = { distance = 10.0 } },
 }
@@ -137,4 +146,5 @@ Config.Logs = {
     leader = true,
     changed = true,
     council = true,
+    story = true,
 }

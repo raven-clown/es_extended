@@ -3,7 +3,7 @@ GangViews = {}
 --@ What players get to see, and who hears about a change. Only people with the window open are told, and only what changed
 
 local Views = GangViews
-local State, Kinds, Rules = GangState, GangKinds, GangRules
+local State, Kinds, Rules, Story = GangState, GangKinds, GangRules, GangStory
 local book, kinds = State.book, State.kinds
 local FLUSH_MS <const> = 200
 
@@ -26,13 +26,51 @@ local function protected(gang)
     return State.on("protect", gang) and gang.protect and gang.protect > os.time() and gang.protect or nil
 end
 
+--@ nil until there is a result
+local function record(gang)
+    if not State.on("winrate", gang) then
+        return nil
+    end
+    local out = State.ledger:record(gang.id, Config.Story.rate, os.time())
+    return (out.won + out.lost + out.draw > 0 or out.last ~= "") and { won = out.won, lost = out.lost, draw = out.draw, last = out.last } or nil
+end
+
 --@ One line of the board. Everybody may see this
 function Views.line(gang, council)
     local most, spares = Rules.room(kinds, gang)
     return {
         id = gang.id, type = gang.type, tier = Kinds.tier(State.kind(gang), gang.tier).name, name = gang.name, tag = gang.tag, color = gang.color, shape = gang.shape,
         logo = Views.logo(gang), count = gang.main + gang.spare, most = most, spares = spares, marks = known(gang.marks, council), protect = protected(gang), created = gang.created,
+        record = record(gang),
     }
+end
+
+local function face(id)
+    local gang = State.known(id)
+    return {
+        id = id, name = gang.name, tag = gang.tag, color = gang.color, shape = gang.shape, logo = kinds.of[gang.type] and Views.logo(gang) or nil,
+        gone = not book.gangs[id] or nil,
+    }
+end
+
+--@ One line of the stories. Everybody may see this
+function Views.card(story)
+    return {
+        id = story.id, state = story.state, a = face(story.a), b = face(story.b), sa = story.sa, sb = story.sb, name = story.name, fights = story.fights, need = story.need,
+        from = story.from, till = Story.till(story, os.time()), at = story.at,
+    }
+end
+
+--@ The contract, and who set the points
+function Views.contract(story)
+    local out = Views.card(story)
+    out.count, out.place, out.by, out.created = story.count, story.place, story.by, story.created
+    out.stake = State.on("stake") and story.stake > 0 and story.stake or nil
+    out.points = {}
+    for i, row in ipairs(Config.DatabasePoints(story.id, 30)) do
+        out.points[i] = { at = row.at, a = row.sa, b = row.sb, by = row.by_name, council = tonumber(row.council) == 1 or nil }
+    end
+    return out
 end
 
 --@ A logo stops to show when its switch or its host is taken away
@@ -164,9 +202,50 @@ end
 
 --@ { [gang id] = { head, rows = { [member id] = true }, gone = { member id, ... }, over } }
 local dirty, waiting = {}, false
+--@ { [story id] = { story, banner } }
+local stories = {}
+
+--@ The bar on the screen, for both gangs or everybody
+local function banner(story, card, what)
+    local shows, to = false, {}
+    for _, id in ipairs({ story.a, story.b }) do
+        local gang = book.gangs[id]
+        if gang and State.on("banner", gang) then
+            shows = true
+            for _, member in pairs(gang.members) do
+                if member.source then
+                    to[member.source] = true
+                end
+            end
+        end
+    end
+    if shows and Config.Story.banner.who == "all" then
+        return TriggerClientEvent("raven_gangsystem:banner", -1, card, what)
+    end
+    for playerId in pairs(to) do
+        TriggerClientEvent("raven_gangsystem:banner", playerId, card, what)
+    end
+end
+
+local function flushStories()
+    local now = stories
+    stories = {}
+    for _, entry in pairs(now) do
+        local card = Views.card(entry.story)
+        if entry.banner then
+            banner(entry.story, card, entry.banner)
+        end
+        for playerId, person in pairs(State.here) do
+            if person.watch and person.watch.story then
+                TriggerClientEvent("raven_gangsystem:story", playerId, card)
+            end
+        end
+    end
+end
 
 local function flush()
     waiting = false
+    flushStories()
     local now = dirty
     dirty = {}
     local cache = {}
@@ -220,17 +299,31 @@ local function flush()
     end
 end
 
+local function soon()
+    if not waiting then
+        waiting = true
+        SetTimeout(FLUSH_MS, flush)
+    end
+end
+
 local function mark(gang)
     local change = dirty[gang.id]
     if not change then
         change = { rows = {}, gone = {} }
         dirty[gang.id] = change
     end
-    if not waiting then
-        waiting = true
-        SetTimeout(FLUSH_MS, flush)
-    end
+    soon()
     return change
+end
+
+---@param what string|nil "start", "score" or "end" also shows on the screen
+function Views.story(story, what)
+    local entry = stories[story.id] or {}
+    entry.story = story
+    --@ A start and points right after it are one bar, the last one
+    entry.banner = what or entry.banner
+    stories[story.id] = entry
+    soon()
 end
 
 --@ Something everybody can see changed: name, badge, tier, how many members

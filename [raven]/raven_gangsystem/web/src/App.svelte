@@ -1,5 +1,6 @@
 <script>
   import { onMount } from "svelte";
+  import Banner from "./components/Banner.svelte";
   import Icon from "./components/Icon.svelte";
   import Invitation from "./components/Invitation.svelte";
   import Tabs from "./components/Tabs.svelte";
@@ -7,6 +8,7 @@
   import Board from "./pages/Board.svelte";
   import Council from "./pages/Council.svelte";
   import Mine from "./pages/Mine.svelte";
+  import Stories from "./pages/Stories.svelte";
   import { app } from "./lib/store.svelte.js";
   import { fade, pop, rise } from "./lib/motion.js";
   import { inGame, onGame, send } from "./lib/nui.js";
@@ -22,6 +24,8 @@
     office: (m) => app.officeChanged(m),
     board: (m) => app.boardChanged(m),
     mine: (m) => app.mine(m),
+    story: (m) => app.storyChanged(m),
+    banner: (m) => app.showBanner(m),
     invite: (m) => (app.invite = m.gang ? m : null),
   };
 
@@ -62,6 +66,8 @@
             <div class="page" in:rise>
               {#if app.page === "board"}
                 <Board />
+              {:else if app.page === "story"}
+                <Stories />
               {:else if app.page === "council"}
                 <Council />
               {:else}
@@ -80,6 +86,8 @@
     </div>
   </div>
 {/if}
+
+<Banner />
 
 {#if app.invite}
   <Invitation />

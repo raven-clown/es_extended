@@ -160,7 +160,7 @@ function Office.page(gangId, group, before, council)
         end
         if not hide or was ~= is then
             out[#out + 1] = {
-                id = row.id, at = row.at, what = row.what, council = tonumber(row.council) == 1 or nil, by = row.actor_name, who = row.target, before = was, after = is,
+                id = row.id, at = row.at, what = row.what, council = (tonumber(row.council) or 0) > 0 or nil, by = row.actor_name, who = row.target, before = was, after = is,
                 tag = not gangId and row.tag or nil, gang = not gangId and row.gang_name or nil,
             }
         end

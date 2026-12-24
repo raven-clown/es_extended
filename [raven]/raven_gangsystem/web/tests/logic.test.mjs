@@ -214,3 +214,87 @@ test("texts are filled in once and stay text", () => {
   assert.equal(L.fill("{name} {none}", { name: "{days}" }), "{days} ");
   assert.equal(L.waitText(0, { kick_text: "after {days}", kick_text_now: "now {name}" }, "kick", { name: "Ann" }), "now Ann");
 });
+
+// Stories
+const T = {
+  date_locale: "en-GB", story_draw: "Draw", story_winner: "{gang} won", state_waiting: "Not started", state_running: "Running", state_paused: "Paused", state_cancelled: "Cancelled",
+  story_starts: "Starts {date}", story_ends: "Ends {date}", story_ended_on: "Over since {date}", story_empty: "nothing", story_field_need: "Points to win", story_field_stake: "Stake", story_field_place: "Place",
+  deed_story_edit: "{who}, {what}: {before} to {after}", banner_start: "Started", banner_score: "New points",
+};
+const RULES = { features: { stake: true }, story: { least: 3 } };
+const tale = (more = {}) => ({ id: 1, a: { id: 10, name: "Hawks" }, b: { id: 20, name: "Exiles" }, state: 2, sa: 0, sb: 0, name: "Debts", fights: 9, need: 5, from: 1000, till: 9000, ...more });
+const does = (story, now = 2000) => L.storyActions(story, now).map((a) => a.id);
+
+test("the page of stories is there with its switch only", () => {
+  const config = make();
+  config.features.story = true;
+  assert.deepEqual(L.pagesOf(config, 0), ["mine", "board", "story", "council"]);
+});
+
+test("a win rate needs enough results, draws do not count", () => {
+  assert.equal(L.rateOf(RULES, undefined), null);
+  assert.equal(L.rateOf(RULES, { won: 2, lost: 0, draw: 5 }), null);
+  assert.equal(L.rateOf(RULES, { won: 2, lost: 1, draw: 5 }), 67);
+  assert.equal(L.rateOf({ story: { least: 0 } }, { won: 0, lost: 0, draw: 1 }), null);
+  assert.equal(L.rateOf(RULES, { won: 0, lost: 3, draw: 0 }), 0);
+});
+
+test("the board goes by win rate inside a tier, without one at the end", () => {
+  const config = { ...make(), story: { least: 1 } };
+  const row = (id, name, tier, won, lost) => ({ id, name, tag: name, type: "gang", tier, record: won === undefined ? undefined : { won, lost, draw: 0 } });
+  const rows = [row(1, "A", "A"), row(2, "B", "A", 0, 2), row(3, "C", "A", 1, 1), row(4, "D", "A", 3, 3), row(5, "E", "F", 9, 0)];
+  const order = (sort) => L.boardOf(config, rows, "gang", "", sort).map((t) => t.rows.map((g) => g.name).join(""));
+  assert.deepEqual(order("rate"), ["DCBA", "E"]);
+  assert.deepEqual(order("name"), ["ABCD", "E"]);
+});
+
+test("how a story ended, seen from both sides", () => {
+  const over = tale({ state: 4, sa: 5, sb: 2, at: 5000 });
+  assert.deepEqual([L.resultOf(over, 10), L.resultOf(over, 20), L.storyEnd(over, T)], ["won", "lost", "Hawks won"]);
+  assert.deepEqual([L.resultOf(tale({ state: 4, sa: 2, sb: 2 }), 10), L.storyEnd(tale({ state: 4 }), T)], ["draw", "Draw"]);
+  assert.deepEqual([L.resultOf(tale({ state: 5, sa: 4 }), 10), L.resultOf(tale(), 10)], ["cancelled", null]);
+  assert.deepEqual([L.bannerText({ story: over, what: "end" }, T), L.bannerText({ story: over, what: "score" }, T)], ["Hawks won", "New points"]);
+});
+
+test("the council sees only what works with a story", () => {
+  assert.deepEqual(does(tale({ state: 1 })), ["start", "edit", "cancel"]);
+  assert.deepEqual(does(tale()), ["pause", "finish", "edit", "cancel"]);
+  assert.deepEqual(does(tale({ state: 3 })), ["start", "finish", "edit", "cancel"]);
+  assert.deepEqual(does(tale({ state: 4, sa: 2 })), ["start"]);
+  assert.deepEqual([does(tale({ state: 4, sa: 5 })), does(tale({ state: 4 }), 9000), does(tale({ state: 5 }))], [[], [], []]);
+});
+
+test("a contract sends all of a new story and only the changes of an old one", () => {
+  const form = { name: " Debts ", fights: "9", need: "5", count: "", place: "", stake: "0", from: 1000, till: 9000, now: false };
+  assert.deepEqual(L.contractOf(RULES, { ...form, now: true }), { name: "Debts", fights: 9, need: 5, count: "", place: "", stake: 0, from: false, till: 9000 });
+  assert.deepEqual(L.contractOf(RULES, form, tale()), {});
+  assert.deepEqual(L.contractOf(RULES, { ...form, need: "0", place: "Pier" }, tale()), { need: 0, place: "Pier" });
+  assert.equal("stake" in L.contractOf({ features: {} }, form), false);
+  for (const wrong of [{ name: "x" }, { fights: "" }, { fights: "0" }, { till: 1000 }]) assert.equal(L.contractOf(RULES, { ...form, ...wrong }), null);
+});
+
+test("a time is typed with or without the colon", () => {
+  const day = Math.floor(new Date(2026, 11, 24, 10, 5).getTime() / 1000);
+  assert.equal(L.clockOf(day), "10:05");
+  assert.deepEqual(["20:30", "2030", "8.05", " 0:00 "].map((x) => L.clockOf(L.atTime(day, x))), ["20:30", "20:30", "08:05", "00:00"]);
+  assert.deepEqual(["24:00", "12:60", "x", "", "7"].map((x) => L.atTime(day, x)), [null, null, null, null, null]);
+  assert.equal(new Date(L.moveDay(day, 8) * 1000).getDate(), 1);
+  assert.equal(L.clockOf(L.moveDay(day, 200)), "10:05");
+});
+
+test("a change of a contract is shown with its name and value", () => {
+  const dates = L.datesOf("en-GB");
+  const say = (before, after) => L.deedText({ ...make(), deeds: ["story_edit"] }, { what: 1, who: "Exiles", before, after }, T, dates);
+  assert.equal(say("need:5", "need:7"), "Exiles, Points to win: 5 to 7");
+  assert.equal(say("stake:0", "stake:25000"), "Exiles, Stake: $0 to $25,000");
+  assert.equal(say("place:", "place:Pier: north"), "Exiles, Place: nothing to Pier: north");
+});
+
+test("a story that is over leaves the open ones", () => {
+  const open = L.storyMap(new Map(), tale());
+  assert.equal(L.storyMap(open, tale({ sa: 3 })).get(1).sa, 3);
+  assert.equal(L.storyMap(open, tale({ state: 4 })).size, 0);
+  assert.equal(open.size, 1);
+  const list = [tale({ id: 1, till: 9 }), tale({ id: 2, till: 5, state: 3 }), tale({ id: 3, state: 1 })];
+  assert.deepEqual([L.storiesOf(list, "running").map((s) => s.id), L.storiesOf(list, "waiting").map((s) => s.id)], [[2, 1], [3]]);
+});

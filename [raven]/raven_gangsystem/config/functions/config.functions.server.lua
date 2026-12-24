@@ -4,7 +4,7 @@ Config.Hooks = Config.Hooks or {}
 --@ return false, "cannot". The other hooks run after it happened. gang = { id, type, name, tag, color, tier, members, leader },
 --@ actor = { source, identifier, name, council, script }, source is nil for a script
 
---@ Before the window opens. page is "mine", "board" or "council"
+--@ Before the window opens. page is "mine", "board", "story" or "council"
 Config.Hooks.CanOpen = function(playerId, page)
     return true
 end

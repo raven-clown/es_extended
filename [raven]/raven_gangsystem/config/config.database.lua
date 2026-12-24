@@ -4,10 +4,12 @@ local MEMBERS <const> = "raven_gangsystem_members"
 local PAST <const> = "raven_gangsystem_past"
 local HISTORY <const> = "raven_gangsystem_history"
 local CARDS <const> = "raven_gangsystem_cards"
+local STORIES <const> = "raven_gangsystem_stories"
+local POINTS <const> = "raven_gangsystem_points"
 local USERS <const> = "users"
 
 local function sql(text)
-    return (text:gsub("%$(%w+)", { gangs = GANGS, members = MEMBERS, past = PAST, history = HISTORY, cards = CARDS, users = USERS }))
+    return (text:gsub("%$(%w+)", { gangs = GANGS, members = MEMBERS, past = PAST, history = HISTORY, cards = CARDS, stories = STORIES, points = POINTS, users = USERS }))
 end
 
 function Config.DatabaseReady(run)
@@ -105,6 +107,45 @@ function Config.DatabaseCreate()
             `item` VARCHAR(60) NOT NULL,
             `count` INT UNSIGNED NOT NULL,
             PRIMARY KEY (`identifier`, `item`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin
+    ]]))
+    --@ a and b are the gangs, sa and sb their points. need is empty when only the time ends it, at is when it was over
+    MySQL.query.await(sql([[
+        CREATE TABLE IF NOT EXISTS `$stories` (
+            `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+            `a` INT UNSIGNED NOT NULL,
+            `b` INT UNSIGNED NOT NULL,
+            `state` TINYINT UNSIGNED NOT NULL,
+            `sa` SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+            `sb` SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+            `name` VARCHAR(60) NOT NULL,
+            `fights` SMALLINT UNSIGNED NOT NULL,
+            `need` SMALLINT UNSIGNED NULL,
+            `count` VARCHAR(255) NOT NULL,
+            `place` VARCHAR(255) NOT NULL,
+            `stake` BIGINT UNSIGNED NOT NULL DEFAULT 0,
+            `from` INT UNSIGNED NOT NULL,
+            `till` INT UNSIGNED NOT NULL,
+            `paused` INT UNSIGNED NULL,
+            `by_name` VARCHAR(80) NULL,
+            `created` INT UNSIGNED NOT NULL,
+            `at` INT UNSIGNED NULL,
+            PRIMARY KEY (`id`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin
+    ]]))
+    --@ Every change of the points. ref is the number a script gave it, so the same one never counts twice
+    MySQL.query.await(sql([[
+        CREATE TABLE IF NOT EXISTS `$points` (
+            `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+            `story` INT UNSIGNED NOT NULL,
+            `at` INT UNSIGNED NOT NULL,
+            `sa` SMALLINT UNSIGNED NOT NULL,
+            `sb` SMALLINT UNSIGNED NOT NULL,
+            `council` TINYINT UNSIGNED NOT NULL DEFAULT 0,
+            `by_name` VARCHAR(80) NULL,
+            `ref` VARCHAR(80) NULL,
+            PRIMARY KEY (`id`),
+            UNIQUE KEY `ref` (`story`, `ref`)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin
     ]]))
 end
@@ -244,10 +285,11 @@ function Config.DatabaseClearWait(identifier, now)
     return MySQL.update.await(sql("UPDATE `$past` SET `wait` = 0 WHERE `identifier` = ? AND `wait` > ?"), { identifier, now }) ~= nil
 end
 
+--@ council is 1 for what the council did and 2 for the same deed in the history of the second gang, so its log has it once
 ---@param entry table { gang, at, what, council, actor, actorName, target, before, after }
 function Config.DatabaseWrite(entry)
     MySQL.insert(sql("INSERT INTO `$history` (`gang`, `at`, `what`, `council`, `actor`, `actor_name`, `target`, `before`, `after`) VALUES (?, ?, ?, ?, NULLIF(?, ''), NULLIF(?, ''), NULLIF(?, ''), NULLIF(?, ''), NULLIF(?, ''))"), {
-        entry.gang, entry.at, entry.what, entry.council and 1 or 0, entry.actor or "", entry.actorName or "", entry.target or "", entry.before or "", entry.after or "",
+        entry.gang, entry.at, entry.what, entry.council or 0, entry.actor or "", entry.actorName or "", entry.target or "", entry.before or "", entry.after or "",
     })
 end
 
@@ -304,7 +346,7 @@ end
 --@ Deletes old history bit by bit
 ---@return integer rows
 function Config.DatabaseCleanHistory(council, before, limit)
-    return MySQL.update.await(sql("DELETE FROM `$history` WHERE `council` = ? AND `at` < ? LIMIT ?"), { council and 1 or 0, before, limit }) or 0
+    return MySQL.update.await(sql("DELETE FROM `$history` WHERE `council` ") .. (council and "> 0" or "= 0") .. " AND `at` < ? LIMIT ?", { before, limit }) or 0
 end
 
 ---@return table<string, integer>
@@ -322,4 +364,81 @@ function Config.DatabaseSetCard(identifier, item, count)
     else
         MySQL.query.await(sql("DELETE FROM `$cards` WHERE `identifier` = ? AND `item` = ?"), { identifier, item })
     end
+end
+
+local COLUMNS_STORY <const> = {
+    state = true, sa = true, sb = true, name = true, fights = true, need = true, count = true, place = true, stake = true, from = true, till = true, paused = true, at = true,
+}
+local STORY <const> = "`id`, `a`, `b`, `state`, `sa`, `sb`, `name`, `fights`, `need`, `count`, `place`, `stake`, `from`, `till`, `paused`, `by_name`, `created`, `at`"
+
+--@ Open stories whole, the others only with what the win rate needs, and the gangs that are gone for good but fought in one
+function Config.DatabaseLoadStories()
+    return {
+        open = MySQL.query.await(sql("SELECT " .. STORY .. " FROM `$stories` WHERE `state` < 4")) or {},
+        over = MySQL.query.await(sql("SELECT `id`, `a`, `b`, `state`, `sa`, `sb`, `need`, `at` FROM `$stories` WHERE `state` > 3 ORDER BY `at`, `id`")) or {},
+        gone = MySQL.query.await(sql([[SELECT `id`, `type`, `name`, `tag`, `tier`, `color`, `shape`, `logo` FROM `$gangs`
+            WHERE `removed` = 1 AND `id` IN (SELECT `a` FROM `$stories` UNION SELECT `b` FROM `$stories`)]])) or {},
+    }
+end
+
+---@param ids integer[]
+function Config.DatabaseStories(ids)
+    if #ids == 0 then
+        return {}
+    end
+    return MySQL.query.await(sql("SELECT " .. STORY .. " FROM `$stories` WHERE `id` IN (?)"), { ids }) or {}
+end
+
+---@param story table { a, b, state, name, fights, need, count, place, stake, from, till, by, created }
+---@return integer|nil id
+function Config.DatabaseAddStory(story)
+    return MySQL.insert.await(sql([[INSERT INTO `$stories` (`a`, `b`, `state`, `name`, `fights`, `need`, `count`, `place`, `stake`, `from`, `till`, `by_name`, `created`)
+        VALUES (?, ?, ?, ?, ?, NULLIF(?, 0), ?, ?, ?, ?, ?, NULLIF(?, ''), ?)]]), {
+        story.a, story.b, story.state, story.name, story.fights, story.need or 0, story.count, story.place, story.stake, story.from, story.till, story.by or "", story.created,
+    })
+end
+
+local function storyChanges(id, changes)
+    local sets, values = {}, {}
+    for key, value in pairs(changes) do
+        assert(COLUMNS_STORY[key], key)
+        sets[#sets + 1] = ("`%s` = %s"):format(key, value == false and "NULL" or "?")
+        if value ~= false then
+            values[#values + 1] = value
+        end
+    end
+    values[#values + 1] = id
+    return sql("UPDATE `$stories` SET ") .. table.concat(sets, ", ") .. " WHERE `id` = ?", values
+end
+
+---@param changes table { [column] = value }, false empties it
+---@return boolean
+function Config.DatabaseSetStory(id, changes)
+    local query, values = storyChanges(id, changes)
+    return MySQL.update.await(query, values) ~= nil
+end
+
+--@ The points and who set them are saved together or not at all
+---@param entry table { at, sa, sb, council, by, ref }
+---@param changes table As in DatabaseSetStory
+---@return boolean
+function Config.DatabaseScore(id, entry, changes)
+    local query, values = storyChanges(id, changes)
+    return MySQL.transaction.await({
+        {
+            query = sql("INSERT INTO `$points` (`story`, `at`, `sa`, `sb`, `council`, `by_name`, `ref`) VALUES (?, ?, ?, ?, ?, NULLIF(?, ''), NULLIF(?, ''))"),
+            values = { id, entry.at, entry.sa, entry.sb, entry.council and 1 or 0, entry.by or "", entry.ref or "" },
+        },
+        { query = query, values = values },
+    }) == true
+end
+
+---@return boolean counted Whether points with this number of a script are in already
+function Config.DatabaseScored(id, ref)
+    return MySQL.single.await(sql("SELECT `id` FROM `$points` WHERE `story` = ? AND `ref` = ?"), { id, ref }) ~= nil
+end
+
+--@ The last changes of the points, the newest first
+function Config.DatabasePoints(id, limit)
+    return MySQL.query.await(sql("SELECT `at`, `sa`, `sb`, `council`, `by_name` FROM `$points` WHERE `story` = ? ORDER BY `id` DESC LIMIT ?"), { id, limit }) or {}
 end

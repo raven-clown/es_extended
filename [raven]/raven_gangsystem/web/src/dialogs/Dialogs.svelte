@@ -1,10 +1,13 @@
 <script>
   import Confirm from "./Confirm.svelte";
+  import Contract from "./Contract.svelte";
+  import EndStory from "./EndStory.svelte";
   import Form from "./Form.svelte";
   import Notice from "./Notice.svelte";
   import Past from "./Past.svelte";
   import People from "./People.svelte";
   import Protect from "./Protect.svelte";
+  import Results from "./Results.svelte";
   import { app } from "../lib/store.svelte.js";
   import { fade, rise } from "../lib/motion.js";
 
@@ -16,6 +19,9 @@
     notice: Notice,
     past: Past,
     protect: Protect,
+    contract: Contract,
+    story: EndStory,
+    results: Results,
     kick: Confirm,
     lead: Confirm,
     leave: Confirm,
@@ -23,7 +29,7 @@
   };
 
   const Kind = $derived(app.dialog && KINDS[app.dialog.kind]);
-  const big = $derived(Kind === Form);
+  const big = $derived(Kind === Form || Kind === Contract);
 </script>
 
 {#if Kind}

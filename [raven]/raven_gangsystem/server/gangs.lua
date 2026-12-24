@@ -4,31 +4,9 @@ Gangs = {}
 --@ actor = { source, identifier, name, council, script, may }. may() says why somebody may not do this, it is asked again when it is
 --@ their turn, because rights can change while they wait
 
-local State, Views, Cards = GangState, GangViews, GangCards
+local State, Views, Cards, Stories = GangState, GangViews, GangCards, GangStories
 local Kinds, Rules, Text, Deeds = GangKinds, GangRules, GangText, GangDeeds
-local book, kinds = State.book, State.kinds
-
----@param check fun(): string|nil Why not, asked before the hook and again when it is their turn
----@param will nil|fun(): boolean, any
-local function change(check, will, run)
-    local why = check()
-    if why then
-        return nil, why
-    end
-    if will then
-        local allowed, reason = will()
-        if not allowed then
-            return nil, reason or "cannot"
-        end
-    end
-    return State.inTurn(function()
-        why = check()
-        if why then
-            return nil, why
-        end
-        return run()
-    end)
-end
+local book, kinds, change = State.book, State.kinds, State.change
 
 local function may(actor)
     return actor.may and actor.may() or nil
@@ -277,7 +255,7 @@ function Gangs.join(actor, gang, who)
         if no then
             return no
         end
-        no = elsewhere(who)
+        no = elsewhere(who) or Stories.locked(actor, gang, "join")
         if no then
             return no
         end
@@ -322,7 +300,7 @@ function Gangs.take(actor, member, why, reason, days)
     end
     reason = reason ~= nil and reason ~= "" and Text.clean(reason, 1, Config.ReasonLength) or nil
     return change(function()
-        return alive(gang) or present(member) or may(actor) or (member.rank == 1 and (why == "left" and "leader_stays" or "is_leader") or nil)
+        return alive(gang) or present(member) or may(actor) or (member.rank == 1 and (why == "left" and "leader_stays" or "is_leader") or nil) or Stories.locked(actor, gang, "leave")
     end, function()
         return RavenHooks.allow("WillLeave", State.info(gang), member.identifier, why, State.actor(actor))
     end, function()
@@ -681,7 +659,9 @@ end
 
 function Gangs.disband(actor, gang)
     return change(function()
-        return alive(gang) or may(actor)
+        local no = alive(gang) or may(actor)
+        --@ Nobody runs away from a story. The council still can, it is cancelled then
+        return no or not actor.council and not actor.script and State.ledger:busy(gang.id) > 0 and "story_open" or nil
     end, function()
         return RavenHooks.allow("WillDisband", State.info(gang), State.actor(actor))
     end, function()
@@ -697,6 +677,7 @@ function Gangs.disband(actor, gang)
         if not Config.DatabaseDisband(gang.id, now, saved, Deeds.why("disbanded"), actor.name, till) then
             return nil, "failed"
         end
+        Stories.cancelAll(actor, gang)
         local info = State.info(gang)
         for _, member in ipairs(list) do
             book:dropMember(member)
@@ -798,6 +779,7 @@ function Gangs.remove(id)
             return nil, "failed"
         end
         State.gone[id] = nil
+        State.faces[id] = { id = id, type = gang.type, name = gang.name, tag = gang.tag, color = gang.color, shape = gang.shape, logo = gang.logo, tier = gang.tier }
         book:free(gang)
         local info = State.info(gang)
         Config.FrameworkLog("removed", "Gang removed", ("%s (%s, %d) is gone for good"):format(gang.name, gang.tag, gang.id), nil, nil, { gang = gang.id, tag = gang.tag })
