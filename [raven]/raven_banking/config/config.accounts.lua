@@ -10,13 +10,32 @@ Config.Colors = {
 
 --@ Kinds of accounts. The key is saved in the database, letters, numbers and _ only. Do not rename one that is in use
 
---@ prefix   the first digits of its numbers, 1 to 4, not starting with 0. Accounts that exist keep their number
---@ color    a name of Config.Colors
---@ create   how a player opens one, without it nobody can:
---@          most    how many of this kind one player has at the same time, 0 is no limit
---@          price   { account = "bank", count = 5000 }, "bank" or "money". Without it opening is free
---@          jobs    { police = 2 } only for police from grade 2 up, { police = true } for everyone there
---@          require what the player needs, for example { groups = { vip = true } }, see meetsRequirement of raven_core
+--@ enable    false: this kind does not exist. Accounts of it keep their money and come back with it
+--@ prefix    the first digits of its numbers, 1 to 4, not starting with 0. Accounts that exist keep their number
+--@ color     a name of Config.Colors
+--@ create    how a player opens one, without it nobody can:
+--@           most    how many of this kind one player owns at the same time, 0 is no limit
+--@           price   { account = "bank", count = 5000 }, "bank" or "money". Without it opening is free
+--@           jobs    { police = 2 } only for police from grade 2 up, { police = true } for everyone there
+--@           require what the player needs, for example { groups = { vip = true } }, see meetsRequirement of raven_core
+--@ share     other players can be members:
+--@           most       people in it, the owner too
+--@           default    a set of config.rights.lua, what a new member starts with
+--@           ask        false adds them at once, without an invitation they have to accept
+--@           perPlayer  in how many of this kind one player is, their own included, 0 is no limit
+--@           equal      true: an account of two, and both of them may do everything
+--@ close     only for equal ones:
+--@           both    the other one has to agree
+--@           split   what is left goes to both, one half each. Without it the one who closes gets it
+--@           days    when the other one does not answer for this long, it can be closed without them. false waits forever
+--@ jobs      the account belongs to a job and not to a player. It is made at the start and nobody can close it:
+--@           label   its name, what others read when it pays them
+--@           most    accounts of this job, whoever has the right people can open more. 1 when left out
+--@           grades  from which grade on somebody has which set of config.rights.lua
+--@           limits  from which grade on somebody can take out how much: { [3] = { once = 50000, day = 200000 } }, {} is no limit
+--@           duty    true: money only leaves while they are on duty
+--@           change  false: rights and limits of the grades stay as they are here. Otherwise whoever has the right people changes them
+--@           give    a set, the most that can be given to grades and members in the game. The right people only comes from here
 --@ main is the account every player has. Its money is the bank account of the framework
 
 Config.Accounts = {
@@ -32,6 +51,58 @@ Config.Accounts = {
         create = {
             most = 2,
             price = { account = "bank", count = 5000 },
+        },
+    },
+    couple = {
+        enable = true,
+        label = "Couple account",
+        prefix = "120",
+        color = "rose",
+        create = { most = 1, price = { account = "bank", count = 5000 } },
+        share = { equal = true, perPlayer = 1 },
+        close = { both = true, split = true, days = 7 },
+    },
+    family = {
+        enable = true,
+        label = "Family account",
+        prefix = "130",
+        color = "green",
+        create = { most = 1, price = { account = "bank", count = 10000 } },
+        share = { most = 15, default = "deposit", perPlayer = 1 },
+    },
+    shared = {
+        enable = true,
+        label = "Shared account",
+        prefix = "140",
+        color = "violet",
+        create = { most = 2, price = { account = "bank", count = 5000 } },
+        share = { most = 5, default = "member" },
+    },
+    agency = {
+        enable = true,
+        label = "Agency account",
+        prefix = "200",
+        color = "slate",
+        share = { most = 20, default = "deposit" },
+        jobs = {
+            police = {
+                label = "Police",
+                most = 3,
+                grades = { [0] = "deposit", [2] = "view", [3] = "spend", [4] = "manager" },
+                limits = { [3] = { once = 50000, day = 200000 }, [4] = {} },
+                duty = true,
+            },
+            ambulance = {
+                label = "Ambulance",
+                most = 3,
+                grades = { [0] = "deposit", [2] = "spend", [3] = "manager" },
+                limits = { [2] = { once = 50000, day = 200000 }, [3] = {} },
+                duty = true,
+            },
+            mechanic = {
+                label = "Mechanic",
+                grades = { [0] = "deposit", [3] = "spend", [4] = "manager" },
+            },
         },
     },
 }

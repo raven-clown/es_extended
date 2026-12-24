@@ -298,6 +298,9 @@ ensure raven_economy
 ## Bank: accounts, ATMs, branches and transfers. Replaces esx_banking, stop that one first. Needs oxmysql and raven_lib.
 ## /bankscan saves the ATMs of added maps, for whoever has this ace:
 # add_ace group.admin command.bankscan allow
+## /bankfreeze and /bankunfreeze stop money from leaving an account:
+# add_ace group.admin command.bankfreeze allow
+# add_ace group.admin command.bankunfreeze allow
 ensure raven_banking
 
 ## A phone with messages, calls, contacts, photos, clock, weather, notes and an app store. Optional. Add the item of sql/raven_phone.sql

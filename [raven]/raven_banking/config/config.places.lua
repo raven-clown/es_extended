@@ -17,7 +17,7 @@
 --@ accounts  { "personal" } only these kinds of accounts
 --@ hours     { from = "08:00", to = "20:00", days = { "mon", "tue" } } or a list of them, in the time of the server
 --@ bucket    only in this dimension
---@ deposit, withdraw, transfer, history, open, close, settings   fields of the channel that are different here:
+--@ deposit, withdraw, transfer, history, open, close, settings, members, features   fields of the channel that are different here:
 --@           withdraw = { most = 20000, fee = { flat = 50 } }
 
 local BLIP <const> = { sprite = 108, color = 2, scale = 0.8 }

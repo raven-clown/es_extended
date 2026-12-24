@@ -11,8 +11,8 @@
 
   let { close } = $props();
 
-  const modes = $derived(["withdraw", "deposit", "transfer", "history"].filter((name) => bank.rules[name]));
   const account = $derived(chosen());
+  const modes = $derived(["withdraw", "deposit", "transfer", "history"].filter((name) => bank.rules[name] && (name === "history" || !account?.can || account.can[name])));
   const number = $derived(account?.number);
   const place = $derived(Math.max(0, bank.accounts.findIndex((entry) => entry.number === account?.number)));
 

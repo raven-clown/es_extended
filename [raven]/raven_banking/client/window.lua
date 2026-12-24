@@ -2,7 +2,7 @@ BankWindow = {}
 
 --@ The window. It gets the texts, kinds and places from here and sends back what the player wants
 
-local Window, Wire, Move, Number, Things = BankWindow, BankWire, BankMove, BankNumber, RavenThings
+local Window, Wire, Move, Number, Rights = BankWindow, BankWire, BankMove, BankNumber, BankRights
 local L <const> = Config.Locale
 --@ $%s in a text is an amount of money, with the sign of the config
 for key, text in pairs(L) do
@@ -48,12 +48,35 @@ function Window.shown()
 end
 
 local function accountsOf(rows)
-    local out = {}
+    local out, features = {}, open.rules.features
     for i, account in ipairs(Wire.accounts.unpackAll(rows)) do
         local kind = Window.book.kinds[account.kind]
+        local rights, can = account.rights or Rights.ALL, {}
+        for _, name in ipairs(Rights.names(rights)) do
+            can[name] = true
+        end
+        --@ The account of a job is called like the job
+        local label = kind.jobs and account.person or kind.label
         out[i] = {
             number = account.number, text = Number.show(account.number, Config.NumberFormat), color = account.color, balance = account.balance,
-            name = account.name ~= "" and account.name or kind.label, own = account.name, main = kind.name == "main", kind = kind.index, label = kind.label,
+            name = account.name ~= "" and account.name or label, own = account.name, main = kind.name == "main", kind = kind.index, label = label,
+            role = account.role or "owner", rights = rights, can = can, once = account.once, day = account.day, till = account.till, person = account.person,
+            frozen = account.frozen, closing = account.closing, notice = account.notice, why = account.why and L[account.why] or nil,
+            many = kind.share ~= nil or kind.jobs ~= nil, equal = kind.share ~= nil and kind.share.equal, job = kind.jobs ~= nil,
+            invite = open.rules.members and features.share and kind.share ~= nil and can.people == true, both = kind.close.both == true, split = kind.close.split == true,
+            start = kind.share and kind.share.rights or 0,
+        }
+    end
+    return out
+end
+
+local function invitesOf(rows)
+    local out = {}
+    for i, row in ipairs(Wire.invites.unpackAll(rows or {})) do
+        local kind = Window.book.kinds[row.kind]
+        out[i] = {
+            number = row.number, name = row.name ~= "" and row.name or kind.label, person = row.person, till = row.till,
+            rights = not kind.share.equal and row.rights or nil,
         }
     end
     return out
@@ -67,28 +90,42 @@ end
 local function kindsOf()
     local out, job = {}, Window.job()
     for _, kind in ipairs(open.rules.open and Window.book.kinds or {}) do
-        local create = kind.create
-        if create and (not open.place or Window.book.takes(open.place, kind.name)) and Things.jobOk(create.jobs, job and job.name, job and job.grade) then
-            out[#out + 1] = { index = kind.index, label = kind.label, color = kind.color, most = create.most, price = create.price }
+        local most = (not open.place or Window.book.takes(open.place, kind.name)) and Window.book.opens(kind, open.rules.features, job and job.name, job and job.grade)
+        if most then
+            out[#out + 1] = {
+                index = kind.index, label = kind.label, color = kind.color, most = most, price = kind.create and kind.create.price, job = kind.jobs ~= nil,
+                people = kind.share and kind.share.most or nil, room = kind.share and not kind.jobs and kind.share.perPlayer > 0 and kind.share.perPlayer or nil,
+            }
         end
     end
     return out
 end
 
+--@ What somebody can be allowed, and the sets to choose from
+local function rightsOf()
+    local list = {}
+    for i, name in ipairs(Rights.LIST) do
+        list[i] = { name = name, label = L.rights[name], bit = Rights.BIT[name] }
+    end
+    return { list = list, sets = Window.book.sets, out = Rights.OUT, people = Rights.BIT.people }
+end
+
 ---@param place table|nil
 ---@param pointIndex integer
-function Window.open(place, pointIndex, channel, accounts, cash)
+function Window.open(place, pointIndex, channel, accounts, cash, invites)
     local again = open ~= nil
     open = { place = place, point = pointIndex, channel = channel, rules = place and place.rules or channel.rules }
     local rules = open.rules
     send("open", {
-        screen = channel.screen, title = place and place.named and place.label or channel.label, accounts = accountsOf(accounts), cash = cash,
+        screen = channel.screen, title = place and place.named and place.label or channel.label, accounts = accountsOf(accounts), invites = invitesOf(invites), cash = cash,
         quick = channel.quick, colors = Config.Colors, kinds = kindsOf(), locale = L.ui, months = L.months, currency = Config.Currency,
         idle = tonumber(Config.IdleSeconds) or nil, format = Config.NumberFormat, nameMost = Config.NameMost, noteMost = Config.NoteMost, most = Config.AmountMost,
         rules = {
             deposit = rule(rules.deposit), withdraw = rule(rules.withdraw), transfer = rule(rules.transfer),
-            history = rules.history, open = rules.open, close = rules.close, settings = rules.settings,
+            history = rules.history, open = rules.open, close = rules.close, settings = rules.settings, members = rules.members,
         },
+        features = { number = rules.features.number ~= false, playerId = rules.features.playerId ~= false, notice = rules.features.notice ~= false },
+        rights = rightsOf(),
     })
     if not again then
         SetNuiFocus(true, true)
@@ -121,9 +158,9 @@ function Window.close()
     return true
 end
 
-function Window.accounts(rows, cash)
+function Window.accounts(rows, cash, invites)
     if open then
-        send("accounts", { accounts = accountsOf(rows), cash = cash })
+        send("accounts", { accounts = accountsOf(rows), invites = invitesOf(invites), cash = cash, kinds = kindsOf() })
     end
 end
 
@@ -216,6 +253,33 @@ on("number", function(data, cb)
     end, Wire.READS.number, tostring(number))
 end)
 
+on("player", function(data, cb)
+    ask("raven_banking:read", cb, function(number, name, id)
+        return { ok = true, number = number, text = Number.show(number, Config.NumberFormat), name = name, id = id }
+    end, Wire.READS.player, whole(data.id))
+end)
+
+on("members", function(data, cb)
+    ask("raven_banking:read", cb, function(rows, grades, give)
+        return { ok = true, rows = Wire.members.unpackAll(rows), grades = Wire.grades.unpackAll(grades), give = give }
+    end, Wire.READS.members, whole(data.number))
+end)
+
+on("log", function(data, cb)
+    ask("raven_banking:read", cb, function(rows)
+        local out = {}
+        for i, row in ipairs(Wire.log.unpackAll(rows)) do
+            local name = Move.DEEDS[row.kind]
+            --@ 0 is the player who reads, nobody at all is a script or the console
+            out[i] = {
+                id = row.id, at = Move.at(row.id), kind = name, label = L.log[name] or "", who = row.who ~= 0 and row.who or row.who == 0 and L.ui.you or nil,
+                person = row.person == 0 and L.ui.you or row.person, rights = row.rights ~= 0 and row.rights or nil, text = row.text,
+            }
+        end
+        return { ok = true, rows = out }
+    end, Wire.READS.log, whole(data.number))
+end)
+
 on("people", function(_, cb)
     ask("raven_banking:read", cb, function(near, recent)
         local function list(rows)
@@ -230,11 +294,16 @@ on("people", function(_, cb)
 end)
 
 --@ What went well comes back with a text for the window
-local DONE <const> = { deposit = "deposited", withdraw = "withdrawn", transfer = "transferred", open = "opened", close = "closed_account", settings = "settings_saved" }
+local DONE <const> = {
+    deposit = "deposited", withdraw = "withdrawn", transfer = "transferred", open = "opened", close = "closed_account", settings = "settings_saved", invite = "added",
+    answer = "declined", member = "member_saved", remove = "removed", leave = "left", owner = "owner_given", grade = "member_saved", keep = "kept",
+}
+--@ The same when the server says so with its second value. For money that is still on its way it is checking
+local ELSE <const> = { close = "close_sent", invite = "invited", answer = "joined" }
 
 local function act(name, cb, ...)
     ask("raven_banking:move", cb, function(id, pending, amount, fee)
-        local done = L[pending and "checking" or DONE[name]]
+        local done = L[pending and (ELSE[name] or "checking") or DONE[name]]
         return { ok = true, id = id, pending = pending == true, amount = amount, fee = fee, text = done:find("%s", 1, true) and done:format(Window.money(amount)) or done }
     end, Wire.DOES[name], ...)
 end
@@ -260,8 +329,36 @@ on("closeAccount", function(data, cb)
 end)
 
 on("settings", function(data, cb)
-    act("settings", cb, whole(data.number), whole(data.color), text(data.name))
+    act("settings", cb, whole(data.number), whole(data.color), text(data.name), whole(data.notice))
 end)
+
+on("invite", function(data, cb)
+    act("invite", cb, whole(data.number), tostring(whole(data.to) or ""), whole(data.rights), whole(data.once), whole(data.day), whole(data.days))
+end)
+
+on("answer", function(data, cb)
+    act("answer", cb, whole(data.number), data.yes == true)
+end)
+
+on("member", function(data, cb)
+    act("member", cb, whole(data.number), whole(data.uid), whole(data.rights), whole(data.once), whole(data.day), whole(data.days))
+end)
+
+on("grade", function(data, cb)
+    act("grade", cb, whole(data.number), whole(data.grade), whole(data.rights), whole(data.once), whole(data.day))
+end)
+
+for _, name in ipairs({ "remove", "owner" }) do
+    on(name, function(data, cb)
+        act(name, cb, whole(data.number), whole(data.uid))
+    end)
+end
+
+for _, name in ipairs({ "leave", "keep" }) do
+    on(name, function(data, cb)
+        act(name, cb, whole(data.number))
+    end)
+end
 
 RegisterNUICallback("close", function(data, cb)
     cb({ ok = true })

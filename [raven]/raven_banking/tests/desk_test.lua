@@ -303,7 +303,7 @@ test("opening costs, has a limit and gives back nothing it should not", function
     W.players[2].bank = 10
     eq({ move(2, "open", kind, 3) }, { false, "no_money", "error" })
     eq(#W.call(W.out.getAccounts, 2), 2)
-    eq(#W.accounts, 5, "the account that was not paid for is gone")
+    eq(#W.accounts, 5 + 3, "the account that was not paid for is gone, the three of the jobs stay")
 end)
 
 test("many at once do not get more accounts than allowed", function()

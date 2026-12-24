@@ -9,6 +9,11 @@ CREATE TABLE IF NOT EXISTS `raven_banking_accounts` (
     `base` BIGINT NOT NULL DEFAULT 0,
     `state` TINYINT UNSIGNED NOT NULL DEFAULT 1,
     `created` INT UNSIGNED NOT NULL,
+    `frozen` INT UNSIGNED NOT NULL DEFAULT 0,
+    `reason` VARCHAR(255) NOT NULL DEFAULT '',
+    `notice` BIGINT UNSIGNED NOT NULL DEFAULT 0,
+    `asker` INT UNSIGNED NOT NULL DEFAULT 0,
+    `asked` INT UNSIGNED NOT NULL DEFAULT 0,
     PRIMARY KEY (`id`),
     UNIQUE KEY `number` (`number`),
     KEY `owner` (`owner`, `kind`)
@@ -75,4 +80,40 @@ CREATE TABLE IF NOT EXISTS `raven_banking_places` (
     `z` DOUBLE NOT NULL,
     `identifier` VARCHAR(64) NOT NULL DEFAULT '',
     PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
+
+CREATE TABLE IF NOT EXISTS `raven_banking_members` (
+    `account` INT UNSIGNED NOT NULL,
+    `uid` INT UNSIGNED NOT NULL,
+    `state` TINYINT UNSIGNED NOT NULL,
+    `rights` SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+    `once` BIGINT UNSIGNED NOT NULL DEFAULT 0,
+    `day` BIGINT UNSIGNED NOT NULL DEFAULT 0,
+    `till` INT UNSIGNED NOT NULL DEFAULT 0,
+    `bound` TINYINT UNSIGNED NOT NULL DEFAULT 0,
+    `giver` INT UNSIGNED NOT NULL DEFAULT 0,
+    `since` INT UNSIGNED NOT NULL,
+    PRIMARY KEY (`account`, `uid`),
+    KEY `uid` (`uid`, `state`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
+
+CREATE TABLE IF NOT EXISTS `raven_banking_grades` (
+    `account` INT UNSIGNED NOT NULL,
+    `grade` INT UNSIGNED NOT NULL,
+    `rights` SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+    `once` BIGINT UNSIGNED NOT NULL DEFAULT 0,
+    `day` BIGINT UNSIGNED NOT NULL DEFAULT 0,
+    PRIMARY KEY (`account`, `grade`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
+
+CREATE TABLE IF NOT EXISTS `raven_banking_log` (
+    `account` INT UNSIGNED NOT NULL,
+    `id` BIGINT UNSIGNED NOT NULL,
+    `kind` TINYINT UNSIGNED NOT NULL,
+    `uid` INT UNSIGNED NOT NULL DEFAULT 0,
+    `person` INT UNSIGNED NOT NULL DEFAULT 0,
+    `rights` SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+    `text` VARCHAR(255) NOT NULL DEFAULT '',
+    PRIMARY KEY (`account`, `id`),
+    KEY `id` (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;

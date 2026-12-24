@@ -8,6 +8,8 @@ local PART <const> = 500
 --@ A finished move is only needed while somebody could send its reference again
 local MOVES_DAYS <const> = 30
 local TELL_MOST <const> = 20
+--@ Members whose time is over still show in the list for this long
+local ENDED_DAYS <const> = 30
 
 local function each(run)
     local total = 0
@@ -34,6 +36,12 @@ function Clean.old()
     local moves = each(function()
         return Config.DatabaseCleanMoves(M.from(os.time() - MOVES_DAYS * 86400), batch)
     end)
+    if days and days > 0 then
+        each(function()
+            return Config.DatabaseCleanLog(M.from(os.time() - math.floor(days * 86400)), batch)
+        end)
+    end
+    Config.DatabaseCleanMembers(BankMembers.oldest(), os.time() - ENDED_DAYS * 86400)
     Config.DatabaseDropPending(nil, os.time() - 3600)
     return rows, moves
 end

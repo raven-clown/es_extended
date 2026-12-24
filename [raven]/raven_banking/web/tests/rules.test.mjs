@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { afterwards, feeOf, mostOf, problem } from "../src/lib/rules.js";
+import { afterwards, counted, feeOf, isFull, mostOf, problem } from "../src/lib/rules.js";
 import { digits, initial, rgb, shape, when } from "../src/lib/format.js";
 
 test("the fee is the one of the server", () => {
@@ -9,6 +9,18 @@ test("the fee is the one of the server", () => {
   assert.equal(feeOf({ fee: { flat: 0, percent: 1 } }, 50), 1);
   assert.equal(feeOf({ fee: { flat: 0, percent: 1 } }, 49), 0);
   assert.equal(feeOf({ fee: { flat: 10, percent: 0 } }, 0), 0);
+});
+
+test("accounts of others only count where the kind says in how many somebody can be", () => {
+  const others = [{ kind: 4, role: "member" }, { kind: 4, role: "member" }];
+  assert.equal(counted(others, 4), 0);
+  assert.equal(isFull(others, { index: 4, most: 2 }), false);
+  assert.equal(isFull(others, { index: 4, most: 2, room: 2 }), true);
+  assert.equal(isFull([{ kind: 4, role: "owner" }, { kind: 4 }], { index: 4, most: 2 }), true);
+  assert.equal(isFull([{ kind: 2, role: "job" }], { index: 2, most: 1 }), true);
+  assert.equal(isFull([{ kind: 3, role: "partner" }], { index: 3, most: 0, room: 1 }), true);
+  assert.equal(isFull([{ kind: 3, role: "partner" }], { index: 3, most: 1 }), false);
+  assert.equal(isFull([], undefined), false);
 });
 
 test("all is as much as still leaves room for the fee", () => {

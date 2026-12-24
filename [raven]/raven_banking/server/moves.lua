@@ -25,7 +25,7 @@ local later = {}
 --@ When somebody left: { [uid] = os.time() }. Their row can still be saved for a while after that
 local gone = {}
 
---@ Set by server/main.lua. Runs when money arrived with somebody: { move, identifier, cash }
+--@ Set by server/main.lua. Runs when money arrived with somebody: move, the owner, and the id of an account of the table
 Moves.arrived = nil
 
 local function playerOf(person)
@@ -96,9 +96,9 @@ local function stateOf(id)
     return ok, row
 end
 
-local function arrived(move, identifier)
+local function arrived(move, identifier, account)
     if Moves.arrived and identifier and move.amount > 0 then
-        local ok, problem = pcall(Moves.arrived, move, identifier)
+        local ok, problem = pcall(Moves.arrived, move, identifier, account)
         if not ok then
             Console.error("moves", "%s", tostring(problem))
         end
@@ -230,7 +230,7 @@ local function pay(move, from, to)
             return false, "target_gone"
         end
     elseif to and to.account then
-        arrived(move, to.account.owner)
+        arrived(move, to.account.owner, to.account.id)
     end
     return true, move.id
 end
@@ -250,7 +250,7 @@ local function send(move, to)
     if now.state == M.OWED then
         hand(now, to.person)
     elseif to and to.account then
-        arrived(move, to.account.owner)
+        arrived(move, to.account.owner, to.account.id)
     end
     return true, move.id
 end
@@ -309,16 +309,27 @@ end
 ---@param from table|nil
 ---@param to table|nil
 ---@param amount integer
----@param info table { kind, fee, uid = who did it, channel, place, x, y, note, ref, whole = true closes the account it comes from }
+---@param info table { kind, fee, uid = who did it, channel, place, x, y, note, ref, whole = true closes the account it comes from,
+--@   held = true when whoever calls has the locks of the accounts already,
+--@   check = asked once nobody else can touch the accounts any more, what it answers stops the move and comes back }
 ---@return boolean ok, string|integer why A key of config.locale.lua, or the number of the move
----@return boolean|nil pending The money left, but it is not sure yet that it arrived
+---@return boolean|integer|nil pending The money left, but it is not sure yet that it arrived. After false what belongs to why
 function Moves.run(from, to, amount, info)
+    local function stopped()
+        if info.check then
+            return info.check()
+        end
+    end
     if from and from.person and to and to.person and from.person.uid == to.person.uid then
+        local why, extra = stopped()
+        if why then
+            return false, why, extra
+        end
         return swap(from, to, amount, info)
     end
     local keys = {}
     for _, side in pairs({ from = from, to = to }) do
-        if side.account and not side.person then
+        if side.account and not side.person and not info.held then
             keys[#keys + 1] = "account:" .. side.account.id
         end
     end
@@ -326,6 +337,10 @@ function Moves.run(from, to, amount, info)
         keys[#keys + 1] = "ref:" .. info.ref
     end
     return Locks.run(keys, function()
+        local why, extra = stopped()
+        if why then
+            return false, why, extra
+        end
         local move = {
             kind = info.kind, amount = amount, fee = info.fee or 0, uid = info.uid, channel = info.channel, place = info.place, x = small(info.x), y = small(info.y),
             note = info.note, ref = info.ref, whole = info.whole,

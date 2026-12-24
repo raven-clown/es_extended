@@ -2,7 +2,7 @@ BankAccounts = {}
 
 --@ The accounts themselves: finding, opening and closing them. Money is moved in server/moves.lua
 
-local Accounts, Number, Locks, M = BankAccounts, BankNumber, BankLocks, BankMove
+local Accounts, Number, Locks, M, Rights = BankAccounts, BankNumber, BankLocks, BankMove, BankRights
 local book <const> = BankBook.new(Config, function(what, text)
     Console.warning("config", "%s %s", what, text)
 end)
@@ -20,14 +20,19 @@ function Accounts.balance(account)
     return player and player.money(false) or nil
 end
 
-local function tidy(row)
+--@ The numbers of a row as whole numbers
+function Accounts.tidy(row)
     if not row then
         return nil
     end
     row.id, row.number, row.color = math.tointeger(row.id), math.tointeger(row.number), math.tointeger(row.color) or 1
-    row.balance, row.state = math.tointeger(row.balance), math.tointeger(row.state)
+    row.balance, row.state, row.uid = math.tointeger(row.balance), math.tointeger(row.state), row.uid and math.tointeger(row.uid)
+    for _, name in ipairs({ "frozen", "notice", "asker", "asked" }) do
+        row[name] = row[name] and math.tointeger(row[name]) or 0
+    end
     return row
 end
+local tidy <const> = Accounts.tidy
 
 --@ A new account with a number nobody has
 ---@return table account
@@ -37,7 +42,7 @@ function Accounts.add(owner, kind, name, color, state)
     for try = 1, TRIES do
         local number = Number.make(entry.prefix, math.random(0, room - 1))
         if not Config.DatabaseNumber(number) then
-            local account = { number = number, kind = kind, owner = owner, name = name or "", color = color or entry.color, balance = 0, state = state or M.OPEN }
+            local account = { number = number, kind = kind, owner = owner, name = name or "", color = color or entry.color, balance = 0, state = state or M.OPEN, frozen = 0, reason = "", notice = 0, asker = 0, asked = 0 }
             local ok, id = pcall(Config.DatabaseAddAccount, account)
             if not ok or not id then
                 --@ It may be there although the answer got lost. Only a number somebody else took is worth another try
@@ -78,11 +83,31 @@ end
 
 --@ An open account with its owner: uid and person come with it
 function Accounts.find(number)
-    local row = tidy(Config.DatabaseAccount(number))
-    if row then
-        row.uid = math.tointeger(row.uid)
+    return tidy(Config.DatabaseAccount(number))
+end
+
+--@ The open accounts of a job, the one that was made at the start first
+function Accounts.ofJob(job)
+    local kind, out = book.kindOfJob(job), {}
+    for _, row in ipairs(kind and Config.DatabaseAccounts(Rights.jobOwner(job)) or {}) do
+        if row.kind == kind.name then
+            out[#out + 1] = tidy(row)
+        end
     end
-    return row
+    return out
+end
+
+--@ Every job in the config gets its account, once
+function Accounts.jobs()
+    for _, kind in ipairs(book.features.agency and book.kinds or {}) do
+        for job in pairs(kind.jobs or {}) do
+            if not Config.FrameworkGrades(job) then
+                Console.warning("config", "Config.Accounts.%s: there is no job %s on this server, it gets no account", kind.name, job)
+            elseif Config.DatabaseCountAccounts(Rights.jobOwner(job), kind.name) == 0 then
+                Accounts.add(Rights.jobOwner(job), kind.name)
+            end
+        end
+    end
 end
 
 return Accounts

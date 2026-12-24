@@ -96,6 +96,8 @@ Config.Logs = {
     ["Transfer"] = "blue",
     ["Account opened"] = "blue",
     ["Account closed"] = "yellow",
+    ["Members"] = "blue",
+    ["Account frozen"] = "red",
     ["Script"] = false,
     ["Balance is wrong"] = "red",
 }

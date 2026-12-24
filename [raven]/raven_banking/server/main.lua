@@ -1,30 +1,34 @@
 local Accounts, Moves, Places, People, Main, History = BankAccounts, BankMoves, BankPlaces, BankPeople, BankMain, BankHistory
-local M, Limits, Number, Wire, Locks = BankMove, BankLimits, BankNumber, BankWire, BankLocks
+local M, Limits, Number, Wire, Locks, Rights, Members = BankMove, BankLimits, BankNumber, BankWire, BankLocks, BankRights, BankMembers
 local book <const> = Accounts.book
 
 local AMOUNT_MOST <const> = tonumber(Config.AmountMost) or 1000000000
 local PAGE <const> = math.max(5, math.min(100, tonumber(Config.History.page) or 30))
 local ANSWERS <const> = 8
+--@ How long changes of others are collected before a window hears about them. The page reads up to two lists each time
+local TOGETHER <const> = 1000
+--@ A number they got from us without the name that belongs to it
+local NAMELESS <const> = "nameless"
 
 BankDesk = {}
 
 --@ Everybody with a character whose main account is known: { person, main = account }
 local members = {}
---@ Who has the window open: { spot, channel, answers, order }
+--@ Who has the window open: { spot, channel, answers, order, has = ids of the accounts in it, known = numbers they got from us }
 local sessions = {}
 --@ Whose move is running right now, by identifier and not by window: closing it and opening it again does not start a second one
 local busy = {}
 --@ Wrong numbers by identifier, so joining again does not start over: { count, untilAt }
 local wrong = {}
+--@ Whose window gets something new in a moment
+local soon = {}
 local ready = false
 
 local function shown(account)
     return { id = account.id, number = account.number, kind = account.kind, owner = account.owner, name = account.name, balance = Accounts.balance(account) or 0 }
 end
 
-local function named(name)
-    return Config.Recipients.fullName and name or Wire.short(name)
-end
+local named <const> = Members.named
 
 --@ For what nobody waits for: it says what went wrong and that is all
 local function aside(run, ...)
@@ -51,6 +55,8 @@ local function join(playerId)
         end
         local person = People.join(player.identifier, player.name() or "")
         local main = Accounts.main(player.identifier)
+        main.access = { role = "owner", rights = Rights.ALL }
+        Config.DatabaseUnbind(person.uid, Members.who(person, player).jobOwner)
         --@ They may have left while the database answered
         local now = Config.FrameworkPlayer(playerId)
         if not now or now.identifier ~= player.identifier then
@@ -104,7 +110,7 @@ end
 --@ The accounts the player can use here, with what they have right now
 local function listOf(session, member, player)
     local out = {}
-    for _, account in ipairs(Accounts.of(member.person.identifier)) do
+    for _, account in ipairs(Members.reach(Members.who(member.person, player), rulesOf(session).features)) do
         if takes(session, account.kind) then
             if account.kind == "main" then
                 account.balance = player.money(false)
@@ -115,12 +121,51 @@ local function listOf(session, member, player)
     return out
 end
 
-local function packed(list)
-    local out = {}
+--@ Who wants to close an account of two: "mine", "theirs", or "ready" when the other one had time enough to answer
+local function closingOf(account, uid)
+    if account.asker == 0 then
+        return nil
+    end
+    if account.asker ~= uid then
+        return "theirs"
+    end
+    local days = book.kind(account.kind).close.days
+    return days and os.time() - account.asked >= days * 86400 and "ready" or "mine"
+end
+
+local function packed(session, member, list)
+    local out, features = {}, rulesOf(session).features
+    session.has = {}
     for i, account in ipairs(list) do
+        local access, closing = account.access, closingOf(account, member.person.uid)
+        local owner, sees = access.role == "owner", Rights.has(access.rights, "see")
+        local asker = closing == "theirs" and People.of(account.asker)
+        session.has[account.id], session.known[account.number] = true, true
         out[i] = Wire.accounts.pack({
-            number = account.number, kind = book.kind(account.kind).index, color = account.color, balance = account.balance, name = account.name,
+            number = account.number, kind = book.kind(account.kind).index, color = account.color, balance = sees and account.balance or nil, name = account.name,
+            role = not owner and access.role or nil, rights = not owner and access.rights or nil, once = access.once, day = access.day,
+            till = (access.till or 0) > 0 and access.till or nil, person = not owner and Members.whose(account.kind, account.owner, account.person) or asker and named(asker.name) or nil,
+            frozen = Members.frozen(account, features) and account.reason or nil, closing = closing,
+            notice = account.notice > 0 and Rights.has(access.rights, "settings") and account.notice or nil, why = access.why,
         })
+    end
+    return out
+end
+
+--@ Invitations that wait for an answer of the player
+local function invited(session, member)
+    local rules, out = rulesOf(session), {}
+    if not rules.members or not rules.features.share then
+        return out
+    end
+    local lasts = os.time() - Members.oldest()
+    for _, row in ipairs(Config.DatabaseInvites(member.person.uid, Members.oldest())) do
+        local kind = book.kind(row.kind)
+        if kind and kind.share and takes(session, row.kind) and (not kind.jobs or rules.features.agency) then
+            out[#out + 1] = Wire.invites.pack({
+                number = math.tointeger(row.number), kind = kind.index, name = row.name, person = Members.whose(row.kind, row.owner, row.person), rights = row.rights, till = row.since + lasts,
+            })
+        end
     end
     return out
 end
@@ -129,7 +174,45 @@ end
 local function refresh(playerId)
     local session, member, player = sessions[playerId], members[playerId], Config.FrameworkPlayer(playerId)
     if session and member and player then
-        TriggerClientEvent("raven_banking:accounts", playerId, packed(listOf(session, member, player)), player.money(true))
+        local list = packed(session, member, listOf(session, member, player))
+        TriggerClientEvent("raven_banking:accounts", playerId, list, player.money(true), invited(session, member))
+    end
+end
+
+--@ Many changes in a short time are shown together
+local function refreshSoon(playerId)
+    if soon[playerId] then
+        return
+    end
+    soon[playerId] = true
+    aside(function()
+        Wait(TOGETHER)
+        soon[playerId] = nil
+        local member = members[playerId]
+        if member and not busy[member.person.identifier] then
+            refresh(playerId)
+        end
+    end)
+end
+
+--@ Everybody else who has the account open sees what changed. Whoever is moving something gets it with their answer
+---@param id integer
+---@param except integer|nil
+local function touched(id, except)
+    for playerId, session in pairs(sessions) do
+        if playerId ~= except and session.has[id] then
+            refreshSoon(playerId)
+        end
+    end
+end
+
+--@ Everybody at the job sees that there is another account
+local function touchedJob(job, except)
+    for playerId in pairs(sessions) do
+        local player = playerId ~= except and Config.FrameworkPlayer(playerId)
+        if player and player.job == job then
+            refreshSoon(playerId)
+        end
     end
 end
 
@@ -151,8 +234,10 @@ local function open(playerId, spot, channel)
     if not allowed then
         return reason or "refused"
     end
-    local session = { spot = spot, channel = channel, rules = channel.rules, answers = {}, order = {} }
-    local ok, accounts = pcall(listOf, session, member, player)
+    local session = { spot = spot, channel = channel, rules = channel.rules, answers = {}, order = {}, has = {}, known = {} }
+    local ok, accounts, invites = pcall(function()
+        return packed(session, member, listOf(session, member, player)), invited(session, member)
+    end)
     if not ok then
         Console.error("open", "%s", tostring(accounts))
         return "database"
@@ -161,7 +246,7 @@ local function open(playerId, spot, channel)
         return "not_yours"
     end
     sessions[playerId] = session
-    TriggerClientEvent("raven_banking:show", playerId, spot and spot.place.index or 0, spot and spot.point or 0, channel.index, packed(accounts), player.money(true))
+    TriggerClientEvent("raven_banking:show", playerId, spot and spot.place.index or 0, spot and spot.point or 0, channel.index, accounts, player.money(true), invites)
     RavenHooks.run("Opened", playerId, placeOf(session))
     return nil
 end
@@ -212,14 +297,19 @@ local function answer(playerId, request, ok, ...)
     TriggerClientEvent("raven_banking:answer", playerId, request, ok, ...)
 end
 
---@ An account of the player by its number, for reading and moving
-local function mine(session, member, number)
+--@ An account the player gets at by its number, with their access. Their rights are read again every time
+---@param right string|nil What they need for it, nil when it is only about having the account
+---@return table|nil account, string|nil why
+local function mine(session, member, player, number, right)
     if math.type(number) ~= "integer" then
-        return nil
+        return nil, "not_yours"
     end
-    local account = number == member.main.number and member.main or Accounts.find(number)
-    if not account or account.owner ~= member.person.identifier or not takes(session, account.kind) or not book.kind(account.kind) then
-        return nil
+    local account = number == member.main.number and member.main or Members.find(number, Members.who(member.person, player), rulesOf(session).features)
+    if not account or not takes(session, account.kind) then
+        return nil, "not_yours"
+    end
+    if right and not Rights.has(account.access.rights, right) then
+        return nil, account.access.why and Rights.OUT & Rights.BIT[right] ~= 0 and account.access.why or "no_right"
     end
     return account
 end
@@ -251,6 +341,26 @@ local function wrongNumber(playerId, identifier)
     end
 end
 
+--@ The account a player wants to send something to. What we gave them ourselves works too while typing numbers is off
+---@return table|nil account, string|nil why, any
+local function targetOf(playerId, session, member, value)
+    local identifier = member.person.identifier
+    local left, minutes = numbersLeft(identifier)
+    if not left then
+        return nil, "wrong_numbers", minutes
+    end
+    local whole = Number.read(value)
+    if not rulesOf(session).features.number and not (whole and session.known[whole]) then
+        return nil, "not_here"
+    end
+    local account = whole and Accounts.find(whole)
+    if not account then
+        wrongNumber(playerId, identifier)
+        return nil, "bad_number"
+    end
+    return account
+end
+
 --@ Reading
 
 local reads = {}
@@ -274,13 +384,13 @@ local function graphOf(account, newest)
 end
 
 --@ Which rows, and the days of the graph with the first page
-function reads.history(playerId, session, member, _, number, before)
+function reads.history(playerId, session, member, player, number, before)
     if not rulesOf(session).history then
         return false, "not_here"
     end
-    local account = mine(session, member, number)
+    local account, why = mine(session, member, player, number)
     if not account then
-        return false, "not_yours"
+        return false, why
     end
     if before ~= nil and (math.type(before) ~= "integer" or before < 1) then
         odd(playerId, "history before", before)
@@ -289,44 +399,73 @@ function reads.history(playerId, session, member, _, number, before)
     if account.kind == "main" then
         History.flush(true)
     end
+    --@ Without the right they read what they did themselves
     local rows, uid, newest = {}, member.person.uid, nil
-    for i, row in ipairs(Config.DatabaseHistory(account.id, before, PAGE)) do
+    local all, sees = Rights.has(account.access.rights, "history"), Rights.has(account.access.rights, "see")
+    for i, row in ipairs(Config.DatabaseHistory(account.id, before, PAGE, not all and uid or nil)) do
         newest = newest or math.tointeger(row.id)
         local place = book.place(row.place)
         rows[i] = Wire.history.pack({
-            id = math.tointeger(row.id), kind = math.tointeger(row.kind), amount = math.tointeger(row.amount), after = row.after and math.tointeger(row.after),
+            id = math.tointeger(row.id), kind = math.tointeger(row.kind), amount = math.tointeger(row.amount), after = sees and row.after and math.tointeger(row.after) or nil,
             channel = math.tointeger(row.channel), place = place and place.index or 0, x = math.tointeger(row.x), y = math.tointeger(row.y),
             who = row.uid and (math.tointeger(row.uid) == uid and 0 or named(row.who) or "") or nil,
-            other = row.number and math.tointeger(row.number), person = row.owner and row.owner ~= member.person.identifier and named(row.person) or nil,
+            other = row.number and math.tointeger(row.number), person = row.owner and row.owner ~= member.person.identifier and Members.whose(nil, row.owner, row.person, row.title) or nil,
             note = row.note ~= "" and row.note or nil,
         })
     end
-    if before then
+    if before or not all or not sees then
         return true, rows, #rows == PAGE
     end
     return true, rows, #rows == PAGE, graphOf(account, newest)
 end
 
 --@ Who a number belongs to, before anything is sent
-function reads.number(playerId, _, member, _, number)
-    local left, minutes = numbersLeft(member.person.identifier)
-    if not left then
-        return false, "wrong_numbers", minutes
-    end
-    local whole = Number.read(number)
-    local account = whole and Accounts.find(whole)
+function reads.number(playerId, session, member, _, number)
+    local account, why, extra = targetOf(playerId, session, member, number)
     if not account then
-        wrongNumber(playerId, member.person.identifier)
-        return false, "bad_number"
+        return false, why, extra
     end
     if account.owner == member.person.identifier then
         return true, account.number, account.name, book.kind(account.kind) and book.kind(account.kind).index or 0
     end
-    return true, account.number, named(account.person) or ""
+    if session.known[account.number] == NAMELESS then
+        return true, account.number, ""
+    end
+    return true, account.number, Members.whose(account.kind, account.owner, account.person, account.name) or ""
 end
 
-local function nearby(playerId)
-    local out, reach = {}, tonumber(Config.Recipients.nearby)
+--@ The main account of a player by the id they have on the server. A wrong id counts like a wrong number
+function reads.player(playerId, session, member, _, id)
+    local rule = rulesOf(session).features.playerId
+    if not rule then
+        return false, "not_here"
+    end
+    if math.type(id) ~= "integer" then
+        odd(playerId, "player id", id)
+        return false, "refused"
+    end
+    local left, minutes = numbersLeft(member.person.identifier)
+    if not left then
+        return false, "wrong_numbers", minutes
+    end
+    local other = id ~= playerId and members[id]
+    if other and rule.distance then
+        local ped, otherPed = GetPlayerPed(playerId), GetPlayerPed(id)
+        if ped == 0 or otherPed == 0 or #(GetEntityCoords(ped) - GetEntityCoords(otherPed)) > rule.distance or GetPlayerRoutingBucket(playerId) ~= GetPlayerRoutingBucket(id) then
+            other = nil
+        end
+    end
+    if not other then
+        wrongNumber(playerId, member.person.identifier)
+        return false, "bad_player"
+    end
+    local name = rule.name == "full" and other.person.name or rule.name == "short" and Wire.short(other.person.name) or ""
+    session.known[other.main.number] = session.known[other.main.number] or (name == "" and NAMELESS or true)
+    return true, other.main.number, name, id
+end
+
+local function nearby(playerId, session)
+    local out, reach = {}, rulesOf(session).features.nearby and tonumber(Config.Recipients.nearby)
     local ped = GetPlayerPed(playerId)
     if not reach or ped == 0 then
         return out
@@ -336,6 +475,7 @@ local function nearby(playerId)
         if otherId ~= playerId then
             local other = GetPlayerPed(otherId)
             if other ~= 0 and #(GetEntityCoords(other) - here) <= reach and GetPlayerRoutingBucket(otherId) == bucket and RavenHooks.allow("CanBeSeen", playerId, otherId) then
+                session.known[member.main.number] = true
                 out[#out + 1] = Wire.people.pack({ number = member.main.number, person = named(member.person.name) or "" })
             end
         end
@@ -343,22 +483,24 @@ local function nearby(playerId)
     return out
 end
 
-function reads.people(playerId, session, member)
+function reads.people(playerId, session, member, player)
     local ids, recent = {}, {}
-    local most = tonumber(Config.Recipients.recent)
+    local most = rulesOf(session).features.recent and tonumber(Config.Recipients.recent)
     if most and most > 0 then
-        for _, account in ipairs(Accounts.of(member.person.identifier)) do
-            if takes(session, account.kind) then
+        for _, account in ipairs(listOf(session, member, player)) do
+            if Rights.has(account.access.rights, "history") then
                 ids[#ids + 1] = account.id
             end
         end
         if #ids > 0 then
             for i, row in ipairs(Config.DatabaseRecent(ids, member.person.identifier, most)) do
-                recent[i] = Wire.people.pack({ number = math.tointeger(row.number), person = named(row.person) or "" })
+                local number = math.tointeger(row.number)
+                session.known[number] = true
+                recent[i] = Wire.people.pack({ number = number, person = Members.whose(nil, row.owner, row.person, row.title) or "" })
             end
         end
     end
-    return true, nearby(playerId), recent
+    return true, nearby(playerId, session), recent
 end
 
 --@ A request that fails on its way is answered too, or the window would wait forever
@@ -392,28 +534,70 @@ end)
 
 --@ Moving
 
---@ Whether the amount and the limits of the place let it through
----@return integer|nil fee, string|nil why, any
-local function price(playerId, session, action, account, amount)
-    local rule = rulesOf(session)[action]
+--@ What stops a move: a frozen account, the limits of whoever does it, and the limits of the place
+---@param sums boolean With what was moved today already. That only says something while nobody else can move anything
+---@return string|nil why, any
+local function heldBack(session, member, account, action, amount, sums)
+    local rule, access = rulesOf(session)[action], account.access
     if not rule then
-        return nil, "not_here"
+        return "not_here"
+    end
+    if action ~= "deposit" then
+        if Members.frozen(account, rulesOf(session).features) then
+            return "frozen"
+        end
+        local why, number = Rights.problem(access, amount, sums and access.day and Config.DatabaseTook(account.id, member.person.uid, today()) or 0)
+        if why then
+            return why, number
+        end
     end
     local used = nil
-    if rule.day then
+    if sums and rule.day then
         if account.kind == "main" then
             History.flush(true)
         end
         used = Config.DatabaseUsed(account.id, M.KIND[action], session.channel.index, today())
     end
-    local why, number = Limits.problem(rule, amount, used)
-    if why then
-        return nil, why, number
+    return Limits.problem(rule, amount, used)
+end
+
+--@ The same once more when it is their turn. Others with the same account may have been faster, or somebody took their rights away
+local function lastLook(playerId, session, member, number, action, amount)
+    return function()
+        local player = Config.FrameworkPlayer(playerId)
+        if not player then
+            return "offline"
+        end
+        local account, why = mine(session, member, player, number, action)
+        if not account then
+            return why
+        end
+        return heldBack(session, member, account, action, amount, true)
     end
-    local fee = Limits.fee(rule, amount)
+end
+
+---@return integer fee
+local function price(playerId, session, action, account, amount)
+    local fee = Limits.fee(rulesOf(session)[action], amount)
     fee = RavenHooks.ask("Fee", fee, playerId, action, shown(account), amount, fee)
-    fee = type(fee) == "number" and fee == fee and math.tointeger(math.max(0, math.min(AMOUNT_MOST, math.floor(fee)))) or 0
-    return fee
+    return type(fee) == "number" and fee == fee and math.tointeger(math.max(0, math.min(AMOUNT_MOST, math.floor(fee)))) or 0
+end
+
+--@ Whoever does not see the balance does not learn it from what went wrong either
+local function quietly(account, why)
+    return why == "no_money" and not Rights.has(account.access.rights, "see") and "ask_owner" or why
+end
+
+--@ Tells whoever looks after an account that somebody else took a lot out of it
+local function tellTaken(playerId, session, member, account, amount)
+    if account.notice == 0 or amount < account.notice or not rulesOf(session).features.notice then
+        return
+    end
+    for _, bossId in ipairs(Members.bosses(account)) do
+        if bossId ~= playerId then
+            Config.FrameworkNotify(bossId, "taken", "info", named(member.person.name) or "", amount, account.name ~= "" and account.name or book.kind(account.kind).label)
+        end
+    end
 end
 
 local function amountOf(playerId, value)
@@ -466,19 +650,20 @@ end
 local does = {}
 
 local function cashMove(action, title)
-    return function(playerId, session, member, _, number, value)
-        local account = mine(session, member, number)
+    return function(playerId, session, member, player, number, value)
+        local account, barred = mine(session, member, player, number, action)
         if not account then
-            return false, "not_yours"
+            return false, barred
         end
         local amount = amountOf(playerId, value)
         if not amount then
             return false, "bad_amount"
         end
-        local fee, why, extra = price(playerId, session, action, account, amount)
-        if not fee then
-            return false, why, extra
+        local held, number_left = heldBack(session, member, account, action, amount, false)
+        if held then
+            return false, held, number_left
         end
+        local fee = price(playerId, session, action, account, amount)
         local ok, reason = allowed("WillMove", playerId, action, shown(account), amount, nil)
         if not ok then
             return false, reason
@@ -488,10 +673,16 @@ local function cashMove(action, title)
         if action == "deposit" then
             from, to = cash, own
         end
-        local done, id, pending = Moves.run(from, to, amount, infoOf(session, member, action, fee))
+        local info = infoOf(session, member, action, fee)
+        info.check = lastLook(playerId, session, member, number, action, amount)
+        local done, id, pending = Moves.run(from, to, amount, info)
         if not done then
-            return false, id == "no_money" and action == "deposit" and "no_cash" or id
+            return false, id == "no_money" and action == "deposit" and "no_cash" or quietly(account, id), pending
         end
+        if action == "withdraw" then
+            aside(tellTaken, playerId, session, member, account, amount)
+        end
+        touched(account.id, playerId)
         log(title, playerId, member, account, amount, fee)
         RavenHooks.run("Moved", playerId, action, shown(account), amount, fee, nil)
         return true, id, pending, amount, fee
@@ -501,10 +692,10 @@ end
 does.deposit = cashMove("deposit", "Deposit")
 does.withdraw = cashMove("withdraw", "Withdrawal")
 
-function does.transfer(playerId, session, member, _, number, value, target, note)
-    local account = mine(session, member, number)
+function does.transfer(playerId, session, member, player, number, value, target, note)
+    local account, barred = mine(session, member, player, number, "transfer")
     if not account then
-        return false, "not_yours"
+        return false, barred
     end
     local amount = amountOf(playerId, value)
     if not amount then
@@ -514,23 +705,18 @@ function does.transfer(playerId, session, member, _, number, value, target, note
         odd(playerId, "note", note)
         return false, "refused"
     end
-    local left, minutes = numbersLeft(member.person.identifier)
-    if not left then
-        return false, "wrong_numbers", minutes
-    end
-    local whole = Number.read(target)
-    local other = whole and Accounts.find(whole)
+    local other, wrongly, minutes = targetOf(playerId, session, member, target)
     if not other then
-        wrongNumber(playerId, member.person.identifier)
-        return false, "bad_number"
+        return false, wrongly, minutes
     end
     if other.id == account.id then
         return false, "same_account"
     end
-    local fee, why, extra = price(playerId, session, "transfer", account, amount)
-    if not fee then
-        return false, why, extra
+    local held, number_left = heldBack(session, member, account, "transfer", amount, false)
+    if held then
+        return false, held, number_left
     end
+    local fee = price(playerId, session, "transfer", account, amount)
     local ok, reason = allowed("WillMove", playerId, "transfer", shown(account), amount, shown(other))
     if not ok then
         return false, reason
@@ -542,12 +728,16 @@ function does.transfer(playerId, session, member, _, number, value, target, note
             return false, "bad_number"
         end
     end
-    local done, id, pending = Moves.run(endOf(member, account), to, amount, infoOf(session, member, "transfer", fee, Wire.text(note, Config.NoteMost)))
+    local info = infoOf(session, member, "transfer", fee, Wire.text(note, Config.NoteMost))
+    info.check = lastLook(playerId, session, member, number, "transfer", amount)
+    local done, id, pending = Moves.run(endOf(member, account), to, amount, info)
     if not done then
-        return false, id
+        return false, quietly(account, id), pending
     end
+    aside(tellTaken, playerId, session, member, account, amount)
+    touched(account.id, playerId)
     log("Transfer", playerId, member, account, amount, fee, {
-        { name = "To", value = ("%s, %s"):format(Number.show(other.number, Config.NumberFormat), other.person or "") },
+        { name = "To", value = ("%s, %s"):format(Number.show(other.number, Config.NumberFormat), other.person or Members.whose(other.kind, other.owner, nil, other.name)) },
     })
     RavenHooks.run("Moved", playerId, "transfer", shown(account), amount, fee, shown(other))
     return true, id, pending, amount, fee
@@ -559,25 +749,31 @@ function does.open(playerId, session, member, player, kindIndex, color, name)
         return false, "not_here"
     end
     local kind = math.type(kindIndex) == "integer" and book.kinds[kindIndex]
-    if not kind or not kind.create or math.type(color) ~= "integer" or not book.colors[color] then
+    if not kind or not kind.create and not kind.jobs or math.type(color) ~= "integer" or not book.colors[color] then
         odd(playerId, "open", kindIndex)
         return false, "refused"
     end
-    local create, identifier = kind.create, member.person.identifier
-    if not takes(session, kind.name) or not RavenThings.jobOk(create.jobs, player.job, player.grade)
-        or create.require and not Config.FrameworkAllowed(playerId, create.require) then
+    local create, owner = kind.create or {}, kind.jobs and Rights.jobOwner(player.job or "") or member.person.identifier
+    local most = book.opens(kind, rulesOf(session).features, player.job, player.grade)
+    if not takes(session, kind.name) or not most or create.require and not Config.FrameworkAllowed(playerId, create.require) then
         return false, "no_access"
     end
     local ok, reason = allowed("WillCreate", playerId, kind.name)
     if not ok then
         return false, reason
     end
-    return Locks.run({ "open:" .. identifier }, function()
-        if create.most > 0 and Config.DatabaseCountAccounts(identifier, kind.name) >= create.most then
+    return Locks.run({ "open:" .. owner }, function()
+        if most > 0 and Config.DatabaseCountAccounts(owner, kind.name) >= most then
             return false, "kind_most"
         end
+        if kind.share and not Members.hasRoom(kind, member.person) then
+            return false, "joined_most"
+        end
         local cost = create.price
-        local account = Accounts.add(identifier, kind.name, Wire.text(name, Config.NameMost), color, cost and M.PENDING or M.OPEN)
+        if cost and not cost.cash and Members.frozen(member.main, rulesOf(session).features) then
+            return false, "frozen"
+        end
+        local account = Accounts.add(owner, kind.name, Wire.text(name, Config.NameMost), color, cost and M.PENDING or M.OPEN)
         local pending = nil
         if cost then
             local from = { person = member.person, cash = cost.cash or nil, account = not cost.cash and member.main or nil }
@@ -588,61 +784,45 @@ function does.open(playerId, session, member, player, kindIndex, color, name)
             end
             pending = wait
         end
+        if kind.share or kind.jobs then
+            Members.log(account, "opened", member.person.uid, nil, nil, account.name)
+        end
+        if kind.jobs then
+            touchedJob(player.job, playerId)
+        end
         log("Account opened", playerId, member, account, 0, cost and cost.count or 0)
         RavenHooks.run("Created", playerId, shown(account))
         return true, account.number, pending, 0, cost and cost.count or 0
     end)
 end
 
-function does.close(playerId, session, member, _, number)
-    if not rulesOf(session).close then
-        return false, "not_here"
-    end
-    local account = mine(session, member, number)
-    if not account then
-        return false, "not_yours"
-    end
-    if account.kind == "main" then
-        return false, "account_main"
-    end
-    local ok, reason = allowed("WillClose", playerId, shown(account))
-    if not ok then
-        return false, reason
-    end
-    local rest = account.balance
-    if rest > 0 then
-        local info = infoOf(session, member, "close", 0)
-        info.whole = true
-        local done, why = Moves.run({ account = account }, { person = member.person, account = member.main }, rest, info)
-        if not done then
-            --@ More came in, or something is still on its way to it
-            return false, why == "no_money" and "account_busy" or why
-        end
-    elseif not Config.DatabaseClose(account.id) then
-        return false, "account_busy"
-    end
-    log("Account closed", playerId, member, account, rest, 0)
-    RavenHooks.run("ClosedAccount", playerId, shown(account))
-    return true, account.number, nil, rest, 0
-end
-
-function does.settings(playerId, session, member, _, number, color, name)
+---@param notice integer|nil Taking out this much or more tells whoever looks after a shared account, 0 is never
+function does.settings(playerId, session, member, player, number, color, name, notice)
     if not rulesOf(session).settings then
         return false, "not_here"
     end
-    local account = mine(session, member, number)
+    local account, why = mine(session, member, player, number, "settings")
     if not account then
-        return false, "not_yours"
+        return false, why
+    end
+    if notice == nil then
+        notice = account.notice
+    elseif math.type(notice) ~= "integer" or notice < 0 then
+        odd(playerId, "notice", notice)
+        return false, "refused"
+    elseif notice > AMOUNT_MOST then
+        return false, "bad_amount"
     end
     if math.type(color) ~= "integer" or not book.colors[color] then
         odd(playerId, "color", color)
         return false, "refused"
     end
-    Config.DatabaseSettings(account.id, Wire.text(name, Config.NameMost) or "", color)
-    account.color = color
-    account.name = Wire.text(name, Config.NameMost) or ""
-    if account.id == member.main.id then
-        member.main.color, member.main.name = account.color, account.name
+    account.color, account.name, account.notice = color, Wire.text(name, Config.NameMost) or "", notice
+    Config.DatabaseSettings(account.id, account.name, color, notice)
+    local kind = book.kind(account.kind)
+    if kind.share or kind.jobs then
+        Members.log(account, "settings", member.person.uid, nil, nil, account.name)
+        touched(account.id, playerId)
     end
     return true, account.number, nil, 0, 0
 end
@@ -715,7 +895,10 @@ local function received(playerId, move)
 end
 
 --@ Money came in from somebody else
-Moves.arrived = function(move, identifier)
+Moves.arrived = function(move, identifier, account)
+    if account then
+        touched(account)
+    end
     local player = Config.FrameworkPlayerOf(identifier)
     if not player then
         return
@@ -724,7 +907,7 @@ Moves.arrived = function(move, identifier)
     if move.uid ~= (members[playerId] and members[playerId].person.uid) and not move.payee_cash then
         aside(received, playerId, move)
     end
-    if sessions[playerId] and not busy[identifier] then
+    if not account and sessions[playerId] and not busy[identifier] then
         aside(refresh, playerId)
     end
 end
@@ -736,6 +919,20 @@ function BankDesk.refresh(identifier)
         aside(refresh, player.source)
     end
 end
+
+--@ The main account of somebody who is here is kept in memory, so it has to hear about this
+function BankDesk.frozen(account, at, reason)
+    for _, member in pairs(members) do
+        if member.main.id == account.id then
+            member.main.frozen, member.main.reason = at, reason
+        end
+    end
+end
+
+--@ What server/sharing.lua and server/closing.lua build on
+BankDesk.reads, BankDesk.does, BankDesk.mine, BankDesk.targetOf = reads, does, mine, targetOf
+BankDesk.rulesOf, BankDesk.infoOf, BankDesk.allowed, BankDesk.shown = rulesOf, infoOf, allowed, shown
+BankDesk.odd, BankDesk.log, BankDesk.touched, BankDesk.today = odd, log, touched, today
 
 function BankDesk.ready()
     return ready
@@ -754,6 +951,26 @@ AddEventHandler(Config.EventRoute.serverPlayerLoaded, function(playerId)
         CreateThread(function()
             tryJoin(playerId)
         end)
+    end
+end)
+
+--@ Another job or another grade: what they got with the old one is gone at once, also from an open window
+AddEventHandler(Config.EventRoute.serverSetJob, function(playerId)
+    local member = members[playerId]
+    if member then
+        aside(function()
+            local player = Config.FrameworkPlayer(playerId)
+            if player then
+                Config.DatabaseUnbind(member.person.uid, Members.who(member.person, player).jobOwner)
+                refresh(playerId)
+            end
+        end)
+    end
+end)
+
+AddEventHandler(Config.EventRoute.serverSetDuty, function(playerId)
+    if sessions[playerId] then
+        aside(refresh, playerId)
     end
 end)
 
@@ -796,9 +1013,11 @@ end)
 
 Config.DatabaseReady(function()
     Config.DatabaseCreate()
+    Config.DatabaseUpgrade()
     History.start(Config.DatabaseLast())
     local found = Places.start()
     Config.DatabaseDropPending(nil, os.time() + 1)
+    Accounts.jobs()
     ready = true
     local points = 0
     for _, place in ipairs(book.places) do

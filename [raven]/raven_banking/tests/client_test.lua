@@ -53,7 +53,7 @@ local function boot(change)
     for _, file in ipairs({ "shared/domain/notice", "shared/domain/row", "shared/domain/things", "adapters/hooks" }) do
         load_module("raven_lib/" .. file .. ".lua")
     end
-    for _, file in ipairs({ "general", "locale", "events", "accounts", "channels" }) do
+    for _, file in ipairs({ "general", "locale", "events", "features", "rights", "accounts", "channels" }) do
         load_module("raven_banking/config/config." .. file .. ".lua")
     end
     Config.Places = {
@@ -63,7 +63,7 @@ local function boot(change)
     if change then
         change(Config)
     end
-    for _, file in ipairs({ "number", "limits", "move", "wire", "book" }) do
+    for _, file in ipairs({ "number", "limits", "move", "wire", "features", "rights", "book" }) do
         load_module("raven_banking/shared/domain/" .. file .. ".lua")
     end
     RavenPoints = {
@@ -85,7 +85,7 @@ end
 local MAIN <const>, OWN <const> = 1000482033, 1100332113
 
 local function pack(balance)
-    return { BankWire.accounts.pack({ number = MAIN, kind = 1, color = 1, balance = balance or 500, name = "" }), BankWire.accounts.pack({ number = OWN, kind = 2, color = 3, balance = 70, name = "Boat" }) }
+    return { BankWire.accounts.pack({ number = MAIN, kind = 1, color = 1, balance = balance or 500, name = "" }), BankWire.accounts.pack({ number = OWN, kind = BankBook.new(Config).kind("personal").index, color = 3, balance = 70, name = "Boat" }) }
 end
 
 local function open()
@@ -236,4 +236,128 @@ test("the scan sends what stands around", function()
     world.objects = { { model = "prop_atm_01", coords = vector3(5.0, 0.0, 1.0) }, { model = "prop_atm_01", coords = vector3(500.0, 0.0, 1.0) }, { model = "prop_bin", coords = vector3(1.0, 0.0, 1.0) } }
     world.handlers["raven_banking:scan"]()
     eq(last()[2], { 1, 5.0, 0.0, 2.0 })
+end)
+
+local function kindOf(name)
+    return BankBook.new(Config).kind(name).index
+end
+
+local SHARED <const>, POLICE <const> = 1400000008, 2000000006
+
+local function show(accounts, invites, place)
+    world.active = world.points[place or 2]
+    world.press(world.active)
+    world.handlers["raven_banking:show"](place or 2, 1, 2, accounts, 900, invites)
+    return world.page[#world.page]
+end
+
+test("an account of somebody else has their name and only what the member may do", function()
+    boot()
+    local R = BankRights
+    local page = show({
+        pack()[1],
+        BankWire.accounts.pack({ number = SHARED, kind = kindOf("shared"), color = 4, name = "", role = "member", rights = R.of({ "deposit", "withdraw" }), once = 500, day = 900, till = 1800000000, person = "Omar B." }),
+        BankWire.accounts.pack({ number = POLICE, kind = kindOf("agency"), color = 6, balance = 10, name = "", role = "job", rights = R.of({ "see" }), person = "Police", why = "off_duty", frozen = "Tax" }),
+    }, { BankWire.invites.pack({ number = SHARED, kind = kindOf("couple"), name = "", person = "Sara B.", rights = 127, till = 5 }) })
+    local own, member, police = page.accounts[1], page.accounts[2], page.accounts[3]
+    eq({ own.role, own.rights, own.many, own.invite }, { "owner", R.ALL, false, false })
+    eq({ member.balance == nil, member.name, member.person, member.once, member.day }, { true, "Shared account", "Omar B.", 500, 900 })
+    eq(member.can, { deposit = true, withdraw = true })
+    eq({ member.many, member.equal, member.job, member.invite }, { true, false, false, false })
+    eq({ police.name, police.job, police.frozen, police.why }, { "Police", true, "Tax", Config.Locale.off_duty })
+    local invite = page.invites[1]
+    eq({ #page.invites, invite.name, invite.person, invite.rights == nil }, { 1, "Couple account", "Sara B.", true }, "an account of two has no rights to read")
+    eq(page.features, { number = true, playerId = true, notice = true })
+    eq({ #page.rights.list, page.rights.out, page.rights.people, #page.rights.sets }, { #R.LIST, R.OUT, R.BIT.people, #Config.RightSets })
+end)
+
+test("a feature that is off is off in the window", function()
+    boot(function(config)
+        config.Features.playerId = false
+        config.Features.share = false
+        config.Features.number = false
+    end)
+    local page = show(pack())
+    eq(page.features, { number = false, playerId = false, notice = true })
+    for _, kind in ipairs(page.kinds) do
+        eq(kind.people, nil, "nothing with members can be opened")
+    end
+end)
+
+test("members, grades and events come with names for the numbers", function()
+    boot()
+    show(pack())
+    local box = world.nui.members({ number = SHARED })
+    eq({ last()[1], last()[3], last()[4] }, { "raven_banking:read", BankWire.READS.members, SHARED })
+    world.handlers["raven_banking:answer"](last()[2], true, {
+        BankWire.members.pack({ uid = 1, person = "Sara B.", role = "owner", fixed = true, me = true, into = 5 }),
+        BankWire.members.pack({ uid = 2, person = "Omar B.", role = "invited", rights = 4 }),
+    }, { BankWire.grades.pack({ grade = 0, name = "Recruit", rights = 4 }) }, 95)
+    eq({ #box.value.rows, box.value.rows[1].role, box.value.rows[1].me, box.value.rows[2].role }, { 2, "owner", true, "invited" })
+    eq({ box.value.grades[1].name, box.value.give }, { "Recruit", 95 })
+
+    box = world.nui.log({ number = SHARED })
+    world.handlers["raven_banking:answer"](last()[2], true, {
+        BankWire.log.pack({ id = 170000000000002, kind = BankMove.DEED.invited, who = 0, person = "Omar B.", rights = 4 }),
+        BankWire.log.pack({ id = 170000000000001, kind = BankMove.DEED.frozen, rights = 0, text = "Tax" }),
+        BankWire.log.pack({ id = 170000000000000, kind = BankMove.DEED.removed, who = "Omar B.", person = 0, rights = 0 }),
+    })
+    local rows = box.value.rows
+    eq({ rows[1].kind, rows[1].who, rows[1].person, rows[1].rights, rows[1].at }, { "invited", "You", "Omar B.", 4, 1700000000 })
+    eq({ rows[2].label, rows[2].who == nil, rows[2].rights == nil, rows[2].text }, { Config.Locale.log.frozen, true, true, "Tax" })
+    eq({ rows[3].who, rows[3].person }, { "Omar B.", "You" })
+end)
+
+test("what the page sends about members", function()
+    boot()
+    show(pack())
+    local function asked()
+        local ask = last()
+        return { table.unpack(ask, 3, ask.n) }
+    end
+    local DOES = BankWire.DOES
+    world.nui.invite({ number = SHARED, to = OWN, rights = 12, once = 5, day = 6, days = 7 })
+    eq(asked(), { DOES.invite, SHARED, tostring(OWN), 12, 5, 6, 7 })
+    world.nui.answer({ number = SHARED, yes = "true" })
+    eq(asked(), { DOES.answer, SHARED, false }, "only a real yes is one")
+    world.nui.member({ number = SHARED, uid = 3, rights = {}, once = 1.5, day = "x" })
+    local ask = last()
+    eq({ ask[3], ask[5], ask[6] == nil, ask[7] == nil, ask[8] == nil, ask[9] == nil }, { DOES.member, 3, true, true, true, true })
+    world.nui.grade({ number = POLICE, grade = 2, rights = 0, once = 0, day = 0 })
+    eq(asked(), { DOES.grade, POLICE, 2, 0, 0, 0 })
+    for _, name in ipairs({ "remove", "owner" }) do
+        world.nui[name]({ number = SHARED, uid = 3 })
+        eq(asked(), { DOES[name], SHARED, 3 })
+    end
+    for _, name in ipairs({ "leave", "keep" }) do
+        world.nui[name]({ number = SHARED })
+        eq(asked(), { DOES[name], SHARED })
+    end
+    world.nui.player({ id = "12" })
+    eq(asked(), { BankWire.READS.player, 12 })
+end)
+
+test("what was done has its own text, also when somebody has to agree first", function()
+    boot()
+    show(pack())
+    local L <const> = Config.Locale
+    local function text(name, data, second)
+        local box = world.nui[name](data)
+        world.handlers["raven_banking:answer"](last()[2], true, SHARED, second)
+        return box.value.text
+    end
+    eq({ text("invite", { number = SHARED }, true), text("invite", { number = SHARED }) }, { L.invited, L.added })
+    eq({ text("answer", { number = SHARED, yes = true }, true), text("answer", { number = SHARED }) }, { L.joined, L.declined })
+    eq({ text("closeAccount", { number = SHARED }, true), text("closeAccount", { number = SHARED }) }, { L.close_sent, L.closed_account })
+    eq({ text("remove", { number = SHARED }), text("leave", { number = SHARED }), text("owner", { number = SHARED }) }, { L.removed, L.left, L.owner_given })
+    eq({ text("keep", { number = SHARED }), text("grade", { number = SHARED }), text("member", { number = SHARED }) }, { L.kept, L.member_saved, L.member_saved })
+end)
+
+test("a change while the window is open brings the invitations and the kinds along", function()
+    boot()
+    show(pack())
+    world.handlers["raven_banking:accounts"](pack(700), 50, { BankWire.invites.pack({ number = SHARED, kind = kindOf("shared"), name = "Trip", person = "Omar B.", rights = 3 }) })
+    local page = world.page[#world.page]
+    eq({ page.action, page.cash, page.accounts[1].balance, page.invites[1].name, page.invites[1].rights }, { "accounts", 50, 700, "Trip", 3 })
+    assert(#page.kinds > 0)
 end)

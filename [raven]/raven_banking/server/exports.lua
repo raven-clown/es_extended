@@ -1,8 +1,9 @@
---@ For other scripts. account is the number of an account, with or without the signs in it, or "main:<identifier>".
+--@ For other scripts. account is the number of an account, with or without the signs in it, "main:<identifier>" or "job:police" for
+--@ the first account of a job.
 --@ player is a player id or an identifier. What moves money answers true and a number, or false and a key of config.locale.lua
 
 local Accounts, Moves, People, History, Desk = BankAccounts, BankMoves, BankPeople, BankHistory, BankDesk
-local M, Number, Wire = BankMove, BankNumber, BankWire
+local M, Number, Wire, Rights, Members = BankMove, BankNumber, BankWire, BankRights, BankMembers
 local book <const> = Accounts.book
 
 local HARD_MOST <const> = 1000000000000
@@ -21,6 +22,10 @@ local function accountOf(value)
     if type(value) == "string" and value:sub(1, 5) == "main:" then
         local person = People.find(value:sub(6))
         return person and Accounts.main(person.identifier) or nil
+    end
+    local job = type(value) == "string" and Rights.jobOf(value)
+    if job then
+        return Accounts.ofJob(job)[1]
     end
     local number = Number.read(value)
     return number and Accounts.find(number) or nil
@@ -82,6 +87,7 @@ local function move(caller, from, to, amount, options)
     if ok then
         for _, account in pairs({ from, to }) do
             Desk.refresh(account.owner)
+            Desk.touched(account.id)
         end
         Config.FrameworkLog("Script", ("%s %d"):format(caller, value), nil, {
             { name = "From", value = from and tostring(from.number) or "-" },
@@ -146,7 +152,7 @@ end)
 ---@return boolean ok, integer|string number
 open("create", function(_, player, kind, options)
     local identifier, entry = identifierOf(player), type(kind) == "string" and book.kind(kind)
-    if not entry or kind == "main" then
+    if not entry or kind == "main" or entry.jobs then
         return false, "no_access"
     end
     local person = identifier and People.find(identifier)
@@ -175,7 +181,110 @@ open("close", function(_, account)
     if not Config.DatabaseClose(account.id) then
         return false, "account_busy"
     end
+    Config.DatabaseForget(account.id)
     Desk.refresh(account.owner)
+    Desk.touched(account.id)
+    return true, account.number
+end)
+
+--@ Whether a player may do something with an account right now: "see", "history", "deposit", "withdraw", "transfer", "people" or "settings".
+--@ Somebody who is not here only has what they were given by name, not what comes with a job
+---@return boolean can, integer|nil once, integer|nil day What they can take out at once and a day, nil is no limit
+open("can", function(_, player, account, right)
+    local identifier = identifierOf(player)
+    account = accountOf(account)
+    local person = identifier and account and Rights.BIT[right] and People.find(identifier)
+    if not person then
+        return false
+    end
+    local found = Members.find(account.number, Members.who(person, Config.FrameworkPlayerOf(identifier) or {}), book.features)
+    if not found or not Rights.has(found.access.rights, right) then
+        return false
+    end
+    if Rights.BIT[right] & Rights.OUT ~= 0 and Members.frozen(found, book.features) then
+        return false
+    end
+    return true, found.access.once, found.access.day
+end)
+
+--@ reason is what the owner reads, false lets the money go again. add, remove and transfer of this file still work
+open("freeze", function(caller, account, reason)
+    account = accountOf(account)
+    if not account then
+        return false, "bad_number"
+    end
+    return BankFreeze.set(account, reason ~= false and tostring(reason or ""), nil, caller)
+end)
+
+--@ Adds a member to a shared account or changes them, without asking them and without the limits of the kind
+---@param options table|nil { set = a name of Config.RightSets, rights = { "see", ... }, once, day, days }
+open("setMember", function(_, account, player, options)
+    local identifier = identifierOf(player)
+    account = accountOf(account)
+    local kind, person = account and book.kind(account.kind), identifier and People.find(identifier)
+    if not kind or not person then
+        return false, "bad_number"
+    end
+    if not kind.share or person.identifier == account.owner then
+        return false, "no_access"
+    end
+    options = type(options) == "table" and options or {}
+    local rights = kind.share.rights
+    if options.rights ~= nil then
+        rights = type(options.rights) == "table" and Rights.of(options.rights)
+    elseif options.set ~= nil then
+        rights = book.set(options.set) and book.set(options.set).rights
+    end
+    local grant, why = Rights.grant({ role = "owner", rights = Rights.ALL }, {
+        rights = kind.share.equal and Rights.ALL or rights or nil, once = options.once, day = options.day, days = options.days or 0,
+    }, nil, 0, os.time())
+    if not grant then
+        return false, why
+    end
+    local ok, reason = BankLocks.run({ "share:" .. account.id, "account:" .. account.id }, function()
+        for _, row in ipairs(kind.share.equal and Members.rows(account) or {}) do
+            if row.uid ~= person.uid then
+                return false, "members_full"
+            end
+        end
+        Config.DatabaseSetMember(account.id, {
+            uid = person.uid, state = Rights.MEMBER, rights = grant.rights, once = grant.once, day = grant.day, till = grant.till, bound = false, giver = 0, since = os.time(),
+        })
+        return true
+    end)
+    if not ok then
+        return false, reason
+    end
+    Members.log(account, "added", nil, person.uid, grant.rights)
+    Desk.refresh(person.identifier)
+    Desk.touched(account.id)
+    return true, account.number
+end)
+
+open("removeMember", function(_, account, player)
+    local identifier = identifierOf(player)
+    account = accountOf(account)
+    local person = identifier and People.find(identifier)
+    if not account or not person then
+        return false, "bad_number"
+    end
+    local gone = BankLocks.run({ "share:" .. account.id, "account:" .. account.id }, function()
+        if not Config.DatabaseRemoveMember(account.id, person.uid) then
+            return false
+        end
+        --@ Nobody is left who could want to close it together, whoever comes next starts anew
+        local kind = book.kind(account.kind)
+        if kind and kind.share and kind.share.equal then
+            Config.DatabaseAsk(account.id, 0, os.time())
+        end
+        return true
+    end)
+    if not gone then
+        return false, "member_gone"
+    end
+    Members.log(account, "removed", nil, person.uid)
+    Desk.refresh(person.identifier)
+    Desk.touched(account.id)
     return true, account.number
 end)
 

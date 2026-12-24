@@ -3,9 +3,9 @@ game "gta5"
 lua54 "yes"
 
 name "raven_banking"
-description "A bank: main and savings accounts with numbers, ATMs and branches, deposits, withdrawals and transfers that survive a crash, a history of all of it and exports for other scripts"
+description "A bank: main, savings, shared and job accounts with numbers, members and rights, ATMs and branches, deposits, withdrawals and transfers that survive a crash, a history of all of it and exports for other scripts"
 author "raven-clown"
-version "1.0.0"
+version "1.1.0"
 
 dependencies {
     "raven_core",
@@ -21,6 +21,8 @@ shared_scripts {
     "config/config.general.lua",
     "config/config.locale.lua",
     "config/config.events.lua",
+    "config/config.features.lua",
+    "config/config.rights.lua",
     "config/config.accounts.lua",
     "config/config.channels.lua",
     "config/config.atms.lua",
@@ -29,6 +31,8 @@ shared_scripts {
     "shared/domain/limits.lua",
     "shared/domain/move.lua",
     "shared/domain/wire.lua",
+    "shared/domain/features.lua",
+    "shared/domain/rights.lua",
     "shared/domain/book.lua",
 }
 
@@ -56,7 +60,11 @@ server_scripts {
     "server/main_account.lua",
     "server/moves.lua",
     "server/places.lua",
+    "server/members.lua",
     "server/main.lua",
+    "server/sharing.lua",
+    "server/closing.lua",
+    "server/freeze.lua",
     "server/exports.lua",
     "server/clean.lua",
 }

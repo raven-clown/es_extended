@@ -30,5 +30,10 @@ export function afterwards(action, balance, amount, fee) {
 }
 
 export function counted(accounts, kind) {
-  return accounts.filter((account) => account.kind === kind).length;
+  return accounts.filter((account) => account.kind === kind && (!account.role || account.role === "owner" || account.role === "job")).length;
+}
+
+export function isFull(accounts, kind) {
+  if (!kind) return false;
+  return (kind.most > 0 && counted(accounts, kind.index) >= kind.most) || (kind.room > 0 && accounts.filter((account) => account.kind === kind.index).length >= kind.room);
 }

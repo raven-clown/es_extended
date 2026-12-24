@@ -3,7 +3,7 @@ BankBook = {}
 --@ Reads the kinds, channels and places of the config. The server and the client read the same files and get the same numbers, so
 --@ only numbers travel between them
 
-local Things, Limits, Number = RavenThings, BankLimits, BankNumber
+local Things, Limits, Number, Rights, Features = RavenThings, BankLimits, BankNumber, BankRights, BankFeatures
 local listOf, whole = Things.listOf, Things.whole
 
 local RADIUS <const> = 1.5
@@ -13,21 +13,24 @@ BankBook.FOUND = 100000
 BankBook.LOOSE = 99999
 
 BankBook.AMOUNTS = { "deposit", "withdraw", "transfer" }
-BankBook.SWITCHES = { "history", "open", "close", "settings" }
+BankBook.SWITCHES = { "history", "open", "close", "settings", "members" }
 
 local PLACE <const>, CHANNEL <const>, KIND <const> = {}, {}, {}
 for _, name in ipairs({
     "name", "enable", "channel", "label", "points", "radius", "models", "object", "ped", "marker", "blip", "title", "text", "jobs",
-    "require", "accounts", "hours", "bucket", "deposit", "withdraw", "transfer", "history", "open", "close", "settings",
+    "require", "accounts", "hours", "bucket", "deposit", "withdraw", "transfer", "history", "open", "close", "settings", "members", "features",
 }) do
     PLACE[name] = true
 end
-for _, name in ipairs({ "screen", "label", "quick", "deposit", "withdraw", "transfer", "history", "open", "close", "settings" }) do
+for _, name in ipairs({ "screen", "label", "quick", "deposit", "withdraw", "transfer", "history", "open", "close", "settings", "members", "features" }) do
     CHANNEL[name] = true
 end
-for _, name in ipairs({ "label", "prefix", "color", "create" }) do
+for _, name in ipairs({ "enable", "label", "prefix", "color", "create", "share", "close", "jobs" }) do
     KIND[name] = true
 end
+
+local SHARE <const> = { most = true, default = true, ask = true, perPlayer = true, equal = true }
+local CLOSE <const> = { both = true, split = true, days = true }
 
 local function sorted(list)
     local names = {}
@@ -62,15 +65,71 @@ function BankBook.new(config, warn)
         end
     end
 
+    self.features = Features.read(config.Features, sayer("Config.Features"))
+    local bySet
+    self.sets, bySet = Rights.sets(config.RightSets, sayer("Config.RightSets"))
+
     for i, color in ipairs(config.Colors or {}) do
         self.colors[i] = color
         byColor[color.name] = i
+    end
+
+    --@ Who else can use accounts of the kind. nil when only the owner does
+    local function readShare(raw, say)
+        local share = raw.share
+        if not share then
+            return nil
+        end
+        if type(share) ~= "table" then
+            return say("share has to be a table")
+        end
+        known(share, SHARE, function(text, ...)
+            say("share " .. text, ...)
+        end)
+        local out = { equal = share.equal == true, ask = share.ask ~= false, perPlayer = whole(share.perPlayer or 0, 0, 1000) or 1 }
+        out.most = out.equal and 2 or whole(share.most or 5, 2, 200)
+        if out.equal and share.most and share.most ~= 2 then
+            say("share.equal is for two, most is not used")
+        end
+        if not out.most then
+            say("share.most has to be a whole number from 2 to 200, 2 is used")
+            out.most = 2
+        end
+        if out.equal then
+            out.rights, out.ask = Rights.ALL, true
+        else
+            local set = bySet[share.default]
+            if not set then
+                say("share.default is %s, which is not in Config.RightSets. New members start without rights", tostring(share.default))
+            end
+            out.rights, out.default = set and set.rights or 0, set and set.name or nil
+        end
+        return out
+    end
+
+    local function readClose(raw, say, share)
+        local close = raw.close
+        if not close then
+            return {}
+        end
+        if type(close) ~= "table" or not share or not share.equal then
+            say("close is only for kinds with share = { equal = true }, it is not used")
+            return {}
+        end
+        known(close, CLOSE, function(text, ...)
+            say("close " .. text, ...)
+        end)
+        local days = close.days ~= false and (whole(close.days or 7, 1, 365) or 7) or nil
+        return { both = close.both == true, split = close.split == true, days = days }
     end
 
     local function readKind(name)
         local raw, say = config.Accounts[name], sayer("Config.Accounts." .. name)
         if not name:match("^[%w_]+$") or #name > 16 then
             return say("needs a name of letters, numbers and _, 16 at most")
+        end
+        if raw.enable == false and name ~= "main" then
+            return
         end
         known(raw, KIND, say)
         if not Number.prefixOk(raw.prefix) then
@@ -100,6 +159,22 @@ function BankBook.new(config, warn)
                     require = create.require,
                 }
             end
+        end
+        if name ~= "main" then
+            kind.share = readShare(raw, say)
+            kind.close = readClose(raw, say, kind.share)
+            if raw.jobs then
+                kind.jobs, kind.create = {}, nil
+                if kind.share and kind.share.equal then
+                    say("an account of a job can not be equal, only the job uses it")
+                    kind.share = nil
+                end
+                for job, entry in pairs(type(raw.jobs) == "table" and raw.jobs or {}) do
+                    kind.jobs[job] = type(job) == "string" and #job <= 50 and Rights.job(job, entry, bySet, say) or nil
+                end
+            end
+        else
+            kind.close = {}
         end
         self.kinds[kind.index], byKind[name] = kind, kind
     end
@@ -142,6 +217,7 @@ function BankBook.new(config, warn)
             end
             out[action] = value == true
         end
+        out.features = Features.read(raw.features, say, base and base.features or self.features)
         return out
     end
 
@@ -153,11 +229,12 @@ function BankBook.new(config, warn)
             say("screen has to be \"atm\" or \"branch\"")
             screen = "branch"
         end
-        local channel = { index = #self.channels + 1, name = name, label = raw.label or name, screen = screen, raw = raw, quick = {} }
+        local channel = { index = #self.channels + 1, name = name, label = raw.label or name, screen = screen, quick = {} }
         for i, amount in ipairs(raw.quick or {}) do
             channel.quick[i] = whole(amount, 1, 1000000000000)
         end
         channel.rules = rules(raw, say)
+        channel.base = setmetatable({ features = channel.rules.features }, { __index = raw })
         self.channels[channel.index], byChannel[name] = channel, channel
     end
 
@@ -207,7 +284,7 @@ function BankBook.new(config, warn)
                 index = #self.places + 1, name = name, channel = channel, label = raw.label or channel.label, named = raw.label ~= nil,
                 points = readPoints(raw.points, radius, say), radius = radius, at = {}, found = {}, models = listOf(raw.models), object = raw.object, ped = raw.ped,
                 marker = raw.marker, blip = raw.blip, title = raw.title, text = raw.text, jobs = raw.jobs, require = raw.require, bucket = raw.bucket,
-                rules = rules(raw, say, channel.raw),
+                rules = rules(raw, say, channel.base),
             }
             for _, point in ipairs(place.points) do
                 place.at[point.index] = point
@@ -240,6 +317,33 @@ function BankBook.new(config, warn)
 
     function self.kind(name)
         return byKind[name]
+    end
+
+    function self.set(name)
+        return bySet[name]
+    end
+
+    --@ The kind whose accounts belong to this job
+    function self.kindOfJob(job)
+        for _, kind in ipairs(self.kinds) do
+            if kind.jobs and kind.jobs[job] then
+                return kind
+            end
+        end
+        return nil
+    end
+
+    --@ Whether a player can open accounts of the kind at all, and how many
+    ---@return integer|nil most 0 is no limit
+    function self.opens(kind, features, job, grade)
+        if kind.jobs then
+            local entry = job and kind.jobs[job]
+            return features.agency and entry and entry.most > 1 and entry.manages(grade or 0) and entry.most or nil
+        end
+        if not kind.create or kind.share and not features.share or not Things.jobOk(kind.create.jobs, job, grade) then
+            return nil
+        end
+        return kind.create.most
     end
 
     function self.place(name)
