@@ -18,14 +18,15 @@ end
 --@ Who is on the other side of a row, for others to read
 ---@param row table of DatabaseHistory
 ---@param reader string|nil The identifier of whoever reads, their own accounts have no person
-function Changes.person(row, reader)
+---@param full boolean|nil
+function Changes.person(row, reader, full)
     if not hasOther(row.kind) then
-        return row.amount > 0 and row.kind == M.KIND.envelope and row.who and Members.named(row.who) or nil
+        return row.amount > 0 and row.kind == M.KIND.envelope and row.who and Members.named(row.who, full) or nil
     end
     if row.owner then
-        return row.owner ~= reader and Members.whose(nil, row.owner, row.person, row.title) or nil
+        return row.owner ~= reader and Members.whose(nil, row.owner, row.person, row.title, full) or nil
     end
-    return row.who and row.who ~= "" and Members.named(row.who) or nil
+    return row.who and row.who ~= "" and Members.named(row.who, full) or nil
 end
 
 function Changes.number(row)

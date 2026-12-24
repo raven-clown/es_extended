@@ -47,6 +47,11 @@ function Window.shown()
     return open ~= nil
 end
 
+--@ The window of staff belongs to no place, so walking away from one does not close it
+function Window.staffed()
+    return open ~= nil and open.staff == true
+end
+
 local function accountsOf(rows)
     local out, features = {}, open.rules.features
     for i, account in ipairs(Wire.accounts.unpackAll(rows)) do
@@ -168,6 +173,20 @@ function Window.open(place, pointIndex, channel, accounts, cash, invites, payee,
     end
 end
 
+--@ The window of staff. It has no place, no channel and no accounts of the player
+function Window.staff(features)
+    local again = open ~= nil
+    open = { staff = true, channel = { screen = "admin" } }
+    send("open", {
+        screen = "admin", title = L.ui.admin, colors = Config.Colors, locale = L.ui, months = L.months, currency = Config.Currency, format = Config.NumberFormat,
+        rights = rightsOf(), rules = { history = true }, features = features,
+    })
+    if not again then
+        SetNuiFocus(true, true)
+        RavenHooks.run("Opened", nil, "admin")
+    end
+end
+
 --@ Everybody who waits hears that nothing comes any more
 local function drop()
     local left = waiting
@@ -194,7 +213,7 @@ function Window.close()
 end
 
 function Window.accounts(rows, cash, invites, approvals)
-    if open then
+    if open and not open.staff then
         send("accounts", { accounts = accountsOf(rows), invites = invitesOf(invites), approvals = approvalsOf(approvals), cash = cash, kinds = kindsOf() })
     end
 end
@@ -211,7 +230,7 @@ local function ask(event, cb, shape, ...)
     SetTimeout(ANSWER_MS, function()
         if waiting[request] then
             waiting[request] = nil
-            cb({ ok = false, text = L.database })
+            cb({ ok = false, text = Window.staffed() and L.staff_database or L.database })
         end
     end)
 end
@@ -264,9 +283,10 @@ local function text(value)
     return type(value) == "string" and value or nil
 end
 
-local function on(name, run)
+---@param staff boolean|nil For the window of staff
+local function on(name, run, staff)
     RegisterNUICallback(name, function(data, cb)
-        if not open or type(data) ~= "table" then
+        if not open or type(data) ~= "table" or (open.staff == true) ~= (staff == true) then
             return cb({ ok = false })
         end
         run(data, cb)
@@ -305,19 +325,23 @@ end)
 --@ Events whose text is an amount
 local SUMS <const> = { waits = true, approved = true, denied = true, payall = true, schedule = true, unschedule = true }
 
+local function logOf(rows)
+    local out = {}
+    for i, row in ipairs(Wire.log.unpackAll(rows)) do
+        local name = Move.DEEDS[row.kind]
+        --@ 0 is the player who reads, nobody at all is a script or the console
+        out[i] = {
+            id = row.id, at = Move.at(row.id), kind = name, label = L.log[name] or "", who = row.who ~= 0 and row.who or row.who == 0 and L.ui.you or nil,
+            person = row.person == 0 and L.ui.you or row.person, rights = row.rights ~= 0 and row.rights or nil,
+            text = SUMS[name] and tonumber(row.text) and Config.Currency .. Window.money(math.tointeger(tonumber(row.text))) or row.text,
+        }
+    end
+    return out
+end
+
 on("log", function(data, cb)
     ask("raven_banking:read", cb, function(rows)
-        local out = {}
-        for i, row in ipairs(Wire.log.unpackAll(rows)) do
-            local name = Move.DEEDS[row.kind]
-            --@ 0 is the player who reads, nobody at all is a script or the console
-            out[i] = {
-                id = row.id, at = Move.at(row.id), kind = name, label = L.log[name] or "", who = row.who ~= 0 and row.who or row.who == 0 and L.ui.you or nil,
-                person = row.person == 0 and L.ui.you or row.person, rights = row.rights ~= 0 and row.rights or nil,
-                text = SUMS[name] and tonumber(row.text) and Config.Currency .. Window.money(math.tointeger(tonumber(row.text))) or row.text,
-            }
-        end
-        return { ok = true, rows = out }
+        return { ok = true, rows = logOf(rows) }
     end, Wire.READS.log, whole(data.number))
 end)
 
@@ -448,6 +472,9 @@ for _, name in ipairs({ "leave", "keep" }) do
         act(name, cb, whole(data.number))
     end)
 end
+
+--@ What client/admin.lua builds on
+Window.ask, Window.on, Window.whole, Window.text, Window.rowsOf, Window.logOf = ask, on, whole, text, rowsOf, logOf
 
 RegisterNUICallback("close", function(data, cb)
     cb({ ok = true })

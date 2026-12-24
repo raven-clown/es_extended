@@ -76,7 +76,7 @@ local function boot(change)
     Config.Hooks.PlaceName = function() return "Vespucci Boulevard" end
     Config.FrameworkLoaded = function() return true end
     Config.FrameworkJob = function(job) return job or { name = "none", grade = 0 } end
-    for _, file in ipairs({ "window", "scan", "place", "main" }) do
+    for _, file in ipairs({ "window", "admin", "scan", "place", "main" }) do
         load_module("raven_banking/client/" .. file .. ".lua")
     end
     world.handlers.onClientResourceStart("raven_banking")
@@ -383,6 +383,82 @@ test("what was done has its own text, also when somebody has to agree first", fu
     eq({ text("closeAccount", { number = SHARED }, true), text("closeAccount", { number = SHARED }) }, { L.close_sent, L.closed_account })
     eq({ text("remove", { number = SHARED }), text("leave", { number = SHARED }), text("owner", { number = SHARED }) }, { L.removed, L.left, L.owner_given })
     eq({ text("keep", { number = SHARED }), text("grade", { number = SHARED }), text("member", { number = SHARED }) }, { L.kept, L.member_saved, L.member_saved })
+end)
+
+local function staffed(config)
+    config.Features.admin = true
+end
+
+test("the window of staff gets its own answers, and the bank ones are quiet meanwhile", function()
+    boot(staffed)
+    world.handlers["raven_banking:admin"]()
+    local page = world.page[#world.page]
+    eq({ page.action, page.screen, page.title, page.features, world.focus }, { "open", "admin", Config.Locale.ui.admin, { holds = true, freeze = true, slip = false, pin = false }, true })
+
+    local count = #world.sent
+    eq(world.nui.deposit({ number = MAIN, amount = 5 }).value, { ok = false })
+    eq(#world.sent, count)
+    world.handlers["raven_banking:accounts"](pack(700), 50)
+    eq(world.page[#world.page], page, "a change of their own accounts does not reach it")
+
+    local box = world.nui.adminFind({ text = "sara" })
+    eq({ last()[1], last()[3], last()[4] }, { "raven_banking:adminAsk", BankWire.ADMINS.find, "sara" })
+    world.handlers["raven_banking:answer"](last()[2], true, {
+        BankWire.found.pack({ number = MAIN, kind = 1, color = 1, balance = 5, person = "Sara Berg", owner = "sara", id = 4, frozen = "Tax", since = 9 }),
+        BankWire.found.pack({ number = OWN, kind = BankBook.new(Config).kindOfJob("police").index, color = 1, balance = 5, owner = "job:police" }),
+    }, true)
+    local rows = box.value.rows
+    eq({ rows[1].text, rows[1].label, rows[1].person, rows[1].job, rows[1].frozen, box.value.more }, { BankNumber.show(MAIN, Config.NumberFormat), "Main account", "Sara Berg", nil, "Tax", true })
+    eq({ rows[2].job, rows[2].person }, { "police", BankBook.new(Config).kindOfJob("police").jobs.police.label })
+
+    box = world.nui.adminLook({ number = MAIN })
+    world.handlers["raven_banking:answer"](last()[2], true, BankWire.found.pack({ number = MAIN, kind = 1, color = 1, owner = "sara" }),
+        { BankWire.members.pack({ uid = 1, person = "Sara Berg", role = "owner", fixed = true }) }, {},
+        { BankWire.log.pack({ id = 170000000000001, kind = BankMove.DEED.frozen, who = "Kim Berg", rights = 0, text = "Tax" }) },
+        { BankWire.history.pack({ id = 170000000000001, kind = 1, amount = 5, after = 9, channel = 0, place = 0, x = 0, y = 0 }) }, false, { 0, 5, 0 }, 30, 1000)
+    eq({ box.value.account.number, box.value.account.balance, box.value.people[1].person, box.value.log[1].who, box.value.rows[1].amount, box.value.count }, { MAIN, nil, "Sara Berg", "Kim Berg", 5, 30 })
+
+    world.nui.adminHistory({ number = MAIN, before = "17" })
+    eq({ last()[3], last()[4], last()[5] }, { BankWire.ADMINS.history, MAIN, 17 })
+    box = world.nui.adminFreeze({ number = MAIN, reason = "Tax" })
+    eq({ last()[3], last()[4], last()[5] }, { BankWire.ADMINS.freeze, MAIN, "Tax" })
+    world.handlers["raven_banking:answer"](last()[2], false, "freeze_why", "error")
+    eq(box.value.ok, false)
+    box = world.nui.adminFreeze({ number = MAIN, reason = "Tax" })
+    world.handlers["raven_banking:answer"](last()[2], true)
+    eq(box.value, { ok = true }, "done, and the server could not read it again")
+    box = world.nui.adminLook({ number = MAIN })
+    world.late[#world.late]()
+    eq(box.value, { ok = false, text = Config.Locale.staff_database }, "no answer, and no word about a balance of their own")
+    world.nui.close({})
+    eq({ last()[1], world.focus }, { "raven_banking:leave", false })
+end)
+
+test("the window of staff stays closed while a script keeps it closed or the feature is off", function()
+    boot(staffed)
+    eq(world.nui.adminFind({ text = "sara" }).value, { ok = false })
+    open()
+    eq(world.nui.adminFind({ text = "sara" }).value, { ok = false }, "the window of a player has no answers for it")
+    boot(staffed)
+    world.caller = "my_cuffs"
+    world.out.block(true)
+    world.handlers["raven_banking:admin"]()
+    eq({ #world.page, last()[1] }, { 0, "raven_banking:leave" })
+    boot(function(config)
+        config.Features.admin = false
+    end)
+    world.handlers["raven_banking:admin"]()
+    eq(#world.page, 0)
+end)
+
+test("walking away from an ATM closes the bank, not the window of staff", function()
+    boot(staffed)
+    open()
+    world.points[1].onExit(world.points[1])
+    eq(world.out.isOpen(), false)
+    world.handlers["raven_banking:admin"]()
+    world.points[1].onExit(world.points[1])
+    eq(world.out.isOpen(), true)
 end)
 
 test("a change while the window is open brings the invitations and the kinds along", function()

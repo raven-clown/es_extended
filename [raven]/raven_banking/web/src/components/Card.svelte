@@ -2,6 +2,7 @@
   import Icon from "./Icon.svelte";
   import SubtleNumber from "./SubtleNumber.svelte";
   import { bank, money, t } from "../lib/bank.svelte.js";
+  import { copyText } from "../lib/copy.js";
   import { rgb } from "../lib/format.js";
 
   let { account, edit = null, plain = false, folded = false, room = 0 } = $props();
@@ -19,12 +20,7 @@
   });
 
   function copy() {
-    const field = document.createElement("textarea");
-    field.value = account.text;
-    document.body.append(field);
-    field.select();
-    document.execCommand("copy");
-    field.remove();
+    copyText(account.text);
     copied = true;
   }
 </script>

@@ -26,8 +26,14 @@
 --@            own        true lets the sender open one of their own parts
 --@            dates      { from = "12-24", to = "01-05" } only in this season, false is the whole year
 
---@ The next five are off until you turn them on, and with them off a player can do everything as before. true takes the defaults
+--@ The next six are off until you turn them on, and with them off a player can do everything as before. true takes the defaults
 
+--@ admin      the window of staff, see Config.AdminCommand in config.general.lua. Players never see it. Whoever has the ace sees every
+--@            balance, and a group with the ace "command" for everything has it too. It is for the whole server, a channel or a place
+--@            can not change it
+--@            freeze     false only lets staff look
+--@            looks      writes down in the logs who looked into which account
+--@            most       accounts one search shows, 5 to 50
 --@ card       an ATM opens only for a player who carries one of these items. A card is not tied to an account, any one will do.
 --@            Sell it in a shop of yours, the bank does not hand it out
 --@            items      name of an item or a list of them, for example { "bank_card", "gold_card" }
@@ -68,6 +74,7 @@ Config.Features = {
     signs = { reach = 10.0, tell = 25.0 },
     envelope = { most = 100000, shares = 20, day = 10, hours = 24, random = true, own = false, dates = false },
 
+    admin = false,      --@ { freeze = true, looks = true, most = 25 }
     card = false,       --@ { items = { "bank_card" } }
     pin = false,        --@ { digits = 4, tries = 3, minutes = 15, must = false }
     approve = false,    --@ { from = 50000, split = true, hours = 24, shared = false, bosses = false, open = 5 }

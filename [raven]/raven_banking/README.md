@@ -21,7 +21,7 @@ The bank of a server on raven_core: a main account for every player, savings acc
 - A receipt for every row of the history
 - Envelopes with money for several people, in even or random parts. What nobody took comes back
 - Staff place ATMs in the game with `/bankplace`, no file to edit
-- If you want them: a card to use an ATM, a PIN for an account, a second person who confirms large amounts of a job, paying everybody of a job at once, and transfers that repeat
+- If you want them: a card to use an ATM, a PIN for an account, a second person who confirms large amounts of a job, paying everybody of a job at once, transfers that repeat, and a window for staff to find any account, look into it and freeze it
 - Every one of these can be turned off, for the whole server, for a kind of place or for a single one
 - Exports for other scripts, hooks for your own rules, and logs with every account number
 
@@ -100,7 +100,7 @@ Turning off shared or job accounts deletes nothing. The accounts and their membe
 
 ### Things that start turned off
 
-These five are `false` until you want them. `true` takes the defaults, a table changes them, and every option is explained in `config.features.lua`.
+These six are `false` until you want them. `true` takes the defaults, a table changes them, and every option is explained in `config.features.lua`.
 
 | Switch | What it does |
 | --- | --- |
@@ -109,6 +109,7 @@ These five are `false` until you want them. `true` takes the defaults, a table c
 | `approve` | A large withdrawal or transfer from the account of a job waits for a second person. The money stays in the account until they confirm it at a branch. Nobody confirms their own or more than they could take out themselves, and after 24 hours it is over. An account it holds for can not be closed with that much in it |
 | `payAll` | Whoever manages the account of a job pays everybody of that job at once: who is on duty, who is on the server, or all of them. After a crash it goes on where it stopped, and nobody is paid twice. It counts as a transfer for every limit, but costs no fee. Who left the job in the meantime gets nothing |
 | `schedule` | A transfer that repeats every day, week or month. The first one goes out right away. Dates that went by while the server was off are paid once, and after 3 dates in a row without a payment it stops |
+| `admin` | The window of staff, for whoever has the ace. See below |
 
 ```lua
 card = true,
@@ -170,6 +171,20 @@ add_ace group.admin command.bankunfreeze allow
 
 `/bankfreeze 110-0-33211-3 Tax debt` or `/bankfreeze 12 Tax debt` for the main account of the player with the id 12, and `/bankunfreeze` with the same number. Jobs that can do it too are in `Config.Freeze`. Fines and what other scripts take still work.
 
+### The window of staff
+
+It is off until you set `admin = true` in `config.features.lua`. Then whoever has the ace gets it, also a group with the ace `command` for everything:
+
+```
+add_ace group.admin command.bankadmin allow
+```
+
+`/bankadmin` opens it from anywhere. Search for the number of an account or a part of it, for the name, the ID or the identifier of a player, for the name of an account or for a job. Before you type it shows every account that is frozen. An account has its balance, also when the owner is not here, its members or grades, the money of the last days, the history and the events.
+
+It freezes accounts and lets them go again, and freezing needs a reason that the owner reads. It does not change a balance, a member or a right. The ace is checked for every request, and it is enough for freezing there, `command.bankfreeze` is only for the command. Who looked into which account and who froze it is in the logs.
+
+`Config.AdminCommand` renames the command or takes it away. The ace has the name of the command, so with another name give that one. `admin` can be a table with the rest: `freeze = false` for staff who only look, `looks = false` to leave the looks out of the logs, `most` for the accounts one search shows. Another admin menu can open the window with the export `openAdmin`.
+
 ### ATMs of an added map
 
 The server does not see the props of a map, so it only accepts ATMs it knows. Give yourself the right in the server.cfg, walk to the ATMs and use the command:
@@ -212,6 +227,8 @@ local ok, why = exports.raven_banking:add(number, 500, { note = "Refund", ref = 
 | `freeze(account, reason)` | Nothing leaves it through the bank any more, `false` as the reason ends that |
 | `getHistory(account, options)` | The newest rows, `options` is `{ count, before }`. With `player` and `channel` only what that player may read |
 | `open(playerId, channel)` | Opens the window anywhere, for a ped or menu of your own |
+| `openAdmin(playerId)` | Opens the window of staff. The player needs the ace of the command all the same |
+| `findAccounts(text)` | What staff find with the same text, `nil` for every frozen account: `{ number, kind, name, owner, person, balance, frozen, closed, source }` |
 
 What moves money answers `true` and the number of the payment, or `false` and why:
 
@@ -283,7 +300,7 @@ It has `{ id, at, account, owner, identifier, kind, amount, fee, after, note, nu
 
 ## Logs
 
-Deposits, withdrawals, transfers, opened, closed and frozen accounts and changes of members go to raven_logs under `banking`, or to the Discord logs of the core. Each kind can be turned off in `Config.Logs`. For Discord, set `raven_logs_banking` in the server.cfg.
+Deposits, withdrawals, transfers, opened, closed and frozen accounts, changes of members and what staff looked into go to raven_logs under `banking`, or to the Discord logs of the core. Each kind can be turned off in `Config.Logs`. For Discord, set `raven_logs_banking` in the server.cfg.
 
 The console shows cheats, payments that went on after a crash, and balances that are wrong.
 

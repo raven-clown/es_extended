@@ -11,7 +11,7 @@ for _, file in ipairs({ "general", "locale", "events", "features", "rights", "ac
 end
 
 load_module("raven_banking/config/config.places.lua")
-for _, file in ipairs({ "number", "limits", "move", "office", "wire", "envelope", "features", "rights", "book" }) do
+for _, file in ipairs({ "number", "limits", "move", "office", "wire", "envelope", "features", "rights", "book", "search" }) do
     load_module("raven_banking/shared/domain/" .. file .. ".lua")
 end
 
@@ -225,7 +225,8 @@ test("features: true, false and options, and what is off stays off below", funct
     local said, say = complaints()
     local all = F.read(Config.Features, say)
     eq(said, {})
-    eq(#F.NAMES, 16)
+    eq(#F.NAMES, 17)
+    eq({ all.admin, F.read({ admin = true }, say).admin }, { false, { freeze = true, looks = true, most = 25 } })
     eq({ all.card, all.pin, all.approve, all.payAll, all.schedule }, { false, false, false, false, false })
     eq(all.playerId, { distance = false, name = "short" })
     local some = F.read({ playerId = { distance = 10 }, share = false }, say)
@@ -254,6 +255,27 @@ test("features: the ones that change how a bank is used are off until somebody t
     eq(said, {})
     F.read({ card = { items = {} }, pin = { digits = 3 }, payAll = { who = "nobody" } }, say)
     eq(#said, 3)
+end)
+
+test("search: what staff typed can be an id, a number or a part of one, or a name", function()
+    local function read(value)
+        return BankSearch.read(value, Wire.text)
+    end
+    for _, nothing in ipairs({ "", "   ", 5, {} }) do
+        eq(read(nothing), nil)
+    end
+    eq(read(nil), nil)
+    eq(read(" 12 "), { text = "12", id = 12 })
+    eq(read("1234"), { text = "1234", id = 1234, digits = "1234" })
+    eq(read("12-34").digits, "1234")
+    eq(read("12-34").id, nil)
+    eq(read("1234567").id, nil)
+    local number = Number.make("110", 77)
+    eq(read(Number.show(tonumber(number), Config.NumberFormat)).number, tonumber(number))
+    eq(read("12345678901").digits, nil)
+    eq(read("Omar 12"), { text = "Omar 12" })
+    eq(BankSearch.jobs(Book.new(Config).kinds, "POLI"), { "job:police" })
+    eq(BankSearch.jobs(Book.new(Config).kinds, "%"), {})
 end)
 
 test("office: dates of a transfer that repeats", function()

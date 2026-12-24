@@ -168,7 +168,54 @@ const schedulesOf = () => [
 
 const wait = (ms) => new Promise((done) => setTimeout(done, ms));
 
+const full = [["เมย์ กาญจนา", "May Kovac"], ["ธีรภัทร วงศ์สว่าง", "Theo Walker"], ["ตงตง ลิ้มเจริญ", "Tony Lombardi"], ["พิมพ์ชนก สุวรรณรัตนโชติกุลชัย", "Penelope Featherstonehaugh-Montgomery"], ["ศิริพร มั่นคง", "Siri Monroe"], ["สุรชัย ใจดี", "Sam Jensen"], ["อรทัย บุญมี", "Ora Bishop"]].map(([th, en]) => pick(th, en));
+const REASONS = [["ค้างภาษีสามเดือน", "Three months of unpaid tax"], ["กำลังตรวจสอบเงินที่มาจากการปล้นธนาคารแปซิฟิก รอผลจากแผนกสืบสวน อย่าเพิ่งปลดจนกว่าจะแจ้ง", "Money from the Pacific robbery is being looked into. Wait for the detectives and do not let it go before they say so"]].map(([th, en]) => pick(th, en));
+const staff = full.flatMap((person, i) => {
+  const owner = `char1:4f9c2e81a7b3d60${i}c5e2a94b7d1f3806e5a9c2b`;
+  const here = i % 3 !== 1 ? 14 + i * 9 : undefined;
+  return [
+    { number: 1004820317 + i * 11007, kind: 1, label: label[0], balance: i === 5 ? undefined : 84250 + i * 193700, opened: now() - (90 + i * 31) * day, id: here, person, owner, frozen: i === 1 ? REASONS[0] : undefined },
+    { number: 1109033211 + i * 20011, kind: 2, label: label[1], name: [pick("ค่าเรือ", "Boat"), pick("บ้านริมหาด", "Beach house")][i % 2], balance: i === 2 ? 0 : 310000 * (i + 1), opened: now() - (40 + i * 12) * day, id: here, person, owner, closed: i === 2 || undefined },
+  ];
+});
+staff.push(
+  { number: 1302260418, kind: 4, label: pick("บัญชีครอบครัว", "Family account"), name: pick("บ้านใหญ่", "The big house"), balance: 742900, opened: now() - 200 * day, id: 14, person: full[0], owner: staff[0].owner, frozen: REASONS[1] },
+  { number: 2003304417, kind: 6, label: pick("บัญชีหน่วยงาน", "Department account"), balance: 4185000, opened: now() - 300 * day, person: pick("ตำรวจ", "Police"), owner: "job:police", job: "police" },
+);
+for (const [i, row] of staff.entries()) Object.assign(row, { text: shape(row.number, FORMAT), color: (i % 6) + 1, coded: i % 2 === 0 || undefined, since: row.frozen ? now() - 30 * 3600 : undefined });
+
+function adminAnswer(name, body) {
+  const row = staff.find((entry) => entry.number === body.number);
+  if (name === "adminFind") {
+    const text = (body.text ?? "").toLowerCase();
+    if (text === "error") return { ok: false, text: locale.staff_database };
+    const digits = text.replace(/\D/g, "");
+    const rows = staff.filter((entry) => (text ? `${entry.person} ${entry.name ?? ""} ${entry.job ?? ""}`.toLowerCase().includes(text) || String(entry.id) === text || (digits.length > 2 && String(entry.number).includes(digits)) : entry.frozen));
+    return { ok: true, rows: structuredClone(rows), more: rows.length > 12 };
+  }
+  if (name === "adminLook") {
+    const team = teams[row.number];
+    const owner = { uid: 1, person: row.person, role: "owner", fixed: true, into: 420000, out: 35000 };
+    const people = team ? team.rows.map((entry) => ({ ...entry, me: undefined, fixed: true, person: entry.me ? row.person : entry.person })) : [owner];
+    const rows = bookOf(row.balance == null ? { ...row, balance: 0 } : row);
+    return { ok: true, account: { ...row }, people, grades: (team?.grades ?? []).map((grade) => ({ ...grade, fixed: true })), log: (row.log ?? (row.kind > 2 || row.frozen ? logs() : [])).map((entry) => ({ ...entry, who: entry.who === locale.ui.you ? row.person : entry.who })), rows: rows.slice(0, 15), more: rows.length > 15, ...daysOf(row.balance == null ? { ...row, balance: 0 } : row) };
+  }
+  if (name === "adminHistory") {
+    const rows = bookOf(row);
+    const from = rows.findIndex((entry) => entry.id === body.before) + 1;
+    return { ok: true, rows: rows.slice(from, from + 15), more: rows.length > from + 15 };
+  }
+  if (body.reason === "no") return { ok: false, text: locale.staff_database };
+  Object.assign(row, { frozen: body.reason, since: body.reason ? now() : undefined });
+  row.log = [{ id: ++serial, at: now(), kind: body.reason ? "frozen" : "thawed", label: locale.log[body.reason ? "frozen" : "thawed"], who: me, text: body.reason }, ...(row.log ?? logs())];
+  return { ok: true, account: { ...row }, log: row.log };
+}
+
 export function mockOpen(screen, many = 0, asked = new URLSearchParams()) {
+  if (screen === "admin") {
+    if (asked.get("none")) for (const row of staff) row.frozen = undefined;
+    return { action: "open", screen, title: locale.ui.admin, locale: locale.ui, months: locale.months, currency: "$", format: FORMAT, rights, rules: { history: true }, features: { holds: true, freeze: asked.get("freeze") !== "off", slip: false, pin: asked.get("pin") !== "off" }, colors: [] };
+  }
   const accounts = structuredClone(asked.get("set") === "own" ? world.accounts : [world.accounts[0], world.accounts[1], ...more]);
   if (asked.get("set") === "own") world.invites = [];
   if (asked.get("frozen")) Object.assign(accounts[3], { frozen: pick("ค้างภาษี", "Tax debt") });
@@ -212,6 +259,10 @@ export function mockAnswer(receive, rules) {
   const say = (key, ...args) => locale[key].replace(/%s/g, () => String(args.shift()));
   const fresh = () => receive({ action: "accounts", accounts: structuredClone(world.shown), invites: structuredClone(world.invites), approvals: structuredClone(world.approvals ?? []), cash: world.cash });
   return async (name, body) => {
+    if (name.startsWith("admin")) {
+      await wait(Number(new URLSearchParams(location.search).get("lag")) || 120);
+      return adminAnswer(name, body);
+    }
     await wait(name === "history" ? 350 : 500);
     const account = world.shown.find((a) => a.number === body.number);
     if (name === "history") {

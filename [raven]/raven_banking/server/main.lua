@@ -254,6 +254,9 @@ local function touchedJob(job, except)
     end
 end
 
+--@ The window of staff is not there any more. server/admin.lua takes this over
+function BankDesk.left() end
+
 ---@param channel table A channel of the book
 local function open(playerId, spot, channel)
     if not ready then
@@ -297,6 +300,7 @@ local function open(playerId, spot, channel)
         return "not_here"
     end
     sessions[playerId] = session
+    BankDesk.left(playerId)
     TriggerClientEvent("raven_banking:show", playerId, spot and spot.place.index or 0, spot and spot.point or 0, channel.index, accounts, player.money(true), invites, payee, approvals)
     RavenHooks.run("Opened", playerId, placeOf(session))
     return nil
@@ -315,6 +319,7 @@ end)
 
 Config.FrameworkEvent("raven_banking:leave", function(playerId)
     leave(playerId)
+    BankDesk.left(playerId)
 end, nil, true)
 
 --@ For other scripts and the exports: a channel without a place, so nobody has to stand anywhere
@@ -442,6 +447,32 @@ local function graphOf(account, newest)
     return newest and Config.DatabaseDays(account.id, last - (count - 1) * day, newest, day) or {}, count, M.at(last)
 end
 
+--@ One page of the history as it goes to a window, and the days of the graph with the first one
+---@param reader table { uid, identifier, all, sees, full }: without all they read what they did themselves, sees is about the balance,
+---@   full is for whole names
+---@return table[] rows, boolean more, integer[]|nil days, integer|nil count, integer|nil today
+function BankDesk.pageOf(account, before, reader)
+    if account.kind == "main" then
+        History.flush(true)
+    end
+    local rows, newest = {}, nil
+    for i, row in ipairs(Config.DatabaseHistory(account.id, before, PAGE, not reader.all and reader.uid or nil)) do
+        newest = newest or math.tointeger(row.id)
+        local place = book.place(row.place)
+        rows[i] = Wire.history.pack({
+            id = math.tointeger(row.id), kind = math.tointeger(row.kind), amount = math.tointeger(row.amount), after = reader.sees and row.after and math.tointeger(row.after) or nil,
+            channel = math.tointeger(row.channel), place = place and place.index or 0, x = math.tointeger(row.x), y = math.tointeger(row.y),
+            who = row.uid and (math.tointeger(row.uid) == reader.uid and 0 or named(row.who, reader.full) or "") or nil,
+            other = Changes.number(row), person = row.owner and Changes.person(row, reader.identifier, reader.full) or nil,
+            note = row.note ~= "" and row.note or nil,
+        })
+    end
+    if before or not reader.all or not reader.sees then
+        return rows, #rows == PAGE
+    end
+    return rows, #rows == PAGE, graphOf(account, newest)
+end
+
 --@ Which rows, and the days of the graph with the first page
 function reads.history(playerId, session, member, player, number, before)
     if not rulesOf(session).history then
@@ -455,27 +486,9 @@ function reads.history(playerId, session, member, player, number, before)
         odd(playerId, "history before", before)
         return false, "refused"
     end
-    if account.kind == "main" then
-        History.flush(true)
-    end
-    --@ Without the right they read what they did themselves
-    local rows, uid, newest = {}, member.person.uid, nil
-    local all, sees = Rights.has(account.access.rights, "history"), Rights.has(account.access.rights, "see")
-    for i, row in ipairs(Config.DatabaseHistory(account.id, before, PAGE, not all and uid or nil)) do
-        newest = newest or math.tointeger(row.id)
-        local place = book.place(row.place)
-        rows[i] = Wire.history.pack({
-            id = math.tointeger(row.id), kind = math.tointeger(row.kind), amount = math.tointeger(row.amount), after = sees and row.after and math.tointeger(row.after) or nil,
-            channel = math.tointeger(row.channel), place = place and place.index or 0, x = math.tointeger(row.x), y = math.tointeger(row.y),
-            who = row.uid and (math.tointeger(row.uid) == uid and 0 or named(row.who) or "") or nil,
-            other = Changes.number(row), person = row.owner and Changes.person(row, member.person.identifier) or nil,
-            note = row.note ~= "" and row.note or nil,
-        })
-    end
-    if before or not all or not sees then
-        return true, rows, #rows == PAGE
-    end
-    return true, rows, #rows == PAGE, graphOf(account, newest)
+    return true, BankDesk.pageOf(account, before, {
+        uid = member.person.uid, identifier = member.person.identifier, all = Rights.has(account.access.rights, "history"), sees = Rights.has(account.access.rights, "see"),
+    })
 end
 
 --@ Who a number belongs to, before anything is sent
@@ -1054,6 +1067,8 @@ BankDesk.odd, BankDesk.log, BankDesk.touched, BankDesk.today = odd, log, touched
 BankDesk.transfer, BankDesk.listOf, BankDesk.heldBack, BankDesk.lastLook = transfer, listOf, heldBack, lastLook
 BankDesk.price, BankDesk.endOf, BankDesk.quietly, BankDesk.join = price, endOf, quietly, tryJoin
 BankDesk.aside, BankDesk.amountOf = aside, amountOf
+--@ And server/admin.lua
+BankDesk.away = leave
 
 --@ One request of a player that moves money at a time, wherever it comes from
 ---@return boolean ok, string|any why
