@@ -114,11 +114,11 @@ local function names(playerId, mine, list)
     end
 end
 
---@ What changed about the gangs of this player, and only that. Nothing here waits
-function Together.settle(person)
-    if not State.ready or State.here[person.source] ~= person then
-        return
-    end
+local function used()
+    return State.on("map") or State.on("radio") or State.on("names")
+end
+
+local function settle(person)
     local mine = has[person.source]
     if not mine then
         mine = { map = {}, radio = {} }
@@ -136,6 +136,17 @@ function Together.settle(person)
     end
     if Config.TogetherOn("Names") then
         names(person.source, mine, list)
+    end
+end
+
+--@ What changed about the gangs of this player, and only that. Nothing here waits, and a mistake in the config stays here
+function Together.settle(person)
+    if not used() or not State.ready or State.here[person.source] ~= person then
+        return
+    end
+    local ok, err = pcall(settle, person)
+    if not ok then
+        once("settle", "the map, the radio or the names of the gangs do not work: %s", tostring(err))
     end
 end
 
@@ -190,7 +201,7 @@ local function forget(part)
 end
 
 function Together.start()
-    if not State.on("map") and not State.on("radio") and not State.on("names") then
+    if not used() then
         return
     end
     if Config.Radio.last < Config.Radio.first then

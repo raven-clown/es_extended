@@ -632,6 +632,22 @@ test("radiolist server: a hook that brings others along", function()
     eq({ world.exported.getChannel(2), told(), #world.said }, { 1, "", 0 })
 end)
 
+test("radiolist server: a script that takes a channel back also ends that it put the player there", function()
+    boot()
+    ready(2)
+    world.invoking = "gang"
+    world.exported.allowChannel(2, 1)
+    eq(world.exported.setChannel(2, 1), true)
+    world.exported.allowChannel(2, 1, false)
+    tick()
+    eq({ world.voice[2], told() }, { nil, "lost_channel" })
+    eq(world.exported.setChannel(2, 1), true)
+    world.invoking = "event"
+    world.exported.allowChannel(2, 1, false)
+    tick()
+    eq(world.voice[2], 1)
+end)
+
 test("radiolist server: a script that lets a player in counts more than a hook that still waits", function()
     for _, export in ipairs({ "allowChannel", "setChannel" }) do
         local waiting

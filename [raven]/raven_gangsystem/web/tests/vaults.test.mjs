@@ -28,6 +28,11 @@ test("who may open a vault in words", () => {
   assert.equal(L.vaultWho(make(), gang, { least: 1 }, t), "Only the leader");
 });
 
+test("a vault without a limit says only what is in it", () => {
+  assert.equal(L.usedText(1200, 3000, t), "1,200 of 3,000");
+  assert.equal(L.usedText(23, undefined, t), "23");
+});
+
 test("how full a vault is stays between nothing and all", () => {
   assert.deepEqual([L.fullOf(30, 60), L.fullOf(90, 60), L.fullOf(-1, 60), L.fullOf(5, 0), L.fullOf(undefined, 60)], [0.5, 1, 0, 0, 0]);
 });

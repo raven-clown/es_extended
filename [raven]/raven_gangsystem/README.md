@@ -231,7 +231,7 @@ vaults = {
 - With `vaultLimit` on, `Config.Vault.perDay` says how much a rank takes out by hand in a day of the server, all vaults of the gang together. Leaving and coming back does not start a new day. Crafting does not count
 - With `vaultAnywhere` on, the window has a button that opens the vault where the player stands. `Config.Vault.blocked` has the places where it does not
 - The council sees every vault of a gang and its history, and opens none
-- The leader can not disband while something is in a vault. When the council disbands, the vaults wait as long as the gang can be brought back, and then they are deleted with what is in them
+- The leader can not disband while something is in a vault, or while raven_vault is stopped for a moment. When the council disbands, the vaults wait as long as the gang can be brought back, and then they are deleted with what is in them
 
 ## Map, radio and tag
 

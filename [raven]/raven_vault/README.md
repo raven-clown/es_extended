@@ -283,7 +283,7 @@ Server:
 | `setLevel(storageId, level)` | Sets the upgrade, `0` is the start |
 | `addMember(storageId, identifier, name, rights)` | Lets someone in. `rights` is a sum of 1 put, 2 take, 4 history, 8 manage and 16 craft |
 | `removeMember(storageId, identifier)` | Takes them out and closes it for them |
-| `getHistory(storageId, before, identifier)` | The newest lines first, one page. `before` is the `n` of the last line you have. `act` of a line is 1 put, 2 take, 3 used by a script, 4 given back by one |
+| `getHistory(storageId, before, identifier)` | The newest lines first, one page, and as a second value how many lines a full page has. `before` is the `n` of the last line you have. `act` of a line is 1 put, 2 take, 3 used by a script, 4 given back by one |
 | `fits(storageId, kind, name, amount, vaultName)` | True when the vault would take it (rules, slots, capacity) |
 | `getVault(storageId)` | Copy of `{ items, accounts, weapons }` |
 | `addItem(storageId, kind, name, amount, extra)` | Add to a vault. kind is `items`, `accounts` or `weapon` (`extra` = `{ ammo, tint, components }`) |

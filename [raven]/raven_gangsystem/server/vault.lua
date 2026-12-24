@@ -26,6 +26,10 @@ local there = nil
 --@ { [gang id] = { [identifier] = { items, weapons, accounts } } } of the day
 local taken, day = {}, 0
 
+--@ The newest lines of a vault, read once for everybody who looks: { [gang id:vault] = { at, done, stale, rows, size } }
+local newest = {}
+local EVERY <const>, KEEP <const> = 2000, 10000
+
 local function today()
     return tonumber(os.date("%Y%m%d", os.time()))
 end
@@ -190,7 +194,11 @@ function Vaults.start()
     if not State.on("vault") then
         return
     end
-    Config.VaultWatch(function(gangId)
+    Config.VaultWatch(function(gangId, key)
+        local entry = newest[gangId .. ":" .. key]
+        if entry and entry.at then
+            entry.stale = true
+        end
         if State.ready and book.gangs[gangId] then
             Views.vault(gangId)
         end
@@ -254,22 +262,56 @@ local function idOf(gang, key)
     end
 end
 
+--@ While things are moved all the time, one read every two seconds is enough for everybody
+local function newestOf(name, id)
+    local entry = newest[name]
+    if not entry or entry.stale then
+        local last = entry and entry.at
+        entry = {}
+        newest[name] = entry
+        while last and GetGameTimer() - last < EVERY do
+            Wait(50)
+        end
+        entry.at = GetGameTimer()
+        local ok, rows, size = pcall(Config.VaultHistory, id)
+        entry.rows, entry.size, entry.done = ok and rows or nil, size, true
+        entry.stale = entry.stale or not entry.rows
+        SetTimeout(KEEP, function()
+            if newest[name] == entry then
+                newest[name] = nil
+            end
+        end)
+    end
+    while not entry.done do
+        Wait(50)
+    end
+    return entry.rows, entry.size
+end
+
 --@ One page of who moved what. No identifier goes to a player
 ---@return table|nil page more is the id to go on from, or false
 function Vaults.history(gang, key, before)
     local id = idOf(gang, key)
-    local rows = id and Config.VaultHistory(id, before)
+    if not id then
+        return nil, "no_vault"
+    end
+    local rows, full
+    if before then
+        rows, full = Config.VaultHistory(id, before)
+    else
+        rows, full = newestOf(gang.id .. ":" .. key, id)
+    end
     if not rows then
         return nil, "no_vault"
     end
-    local size, out = Config.Vault.rows, {}
-    for i = 1, math.min(size, #rows) do
+    local size, out = math.min(Config.Vault.rows, #rows), {}
+    for i = 1, size do
         local row = rows[i]
         out[i] = {
             id = row.n, at = row.at, by = row.name ~= "" and row.name or nil, staff = row.identifier == "@staff" or nil, act = row.act, kind = row.kind, item = row.item, amount = row.amount,
         }
     end
-    return { rows = out, more = #rows > size and rows[size].n }
+    return { rows = out, more = size > 0 and (#rows > size or #rows == full) and rows[size].n }
 end
 
 local function blocked(playerId)
@@ -309,7 +351,9 @@ end
 --@ Why the leader can not disband now
 function Vaults.holds(gang)
     if not Vaults.on(gang) then
-        return nil
+        --@ Stopped for a moment, nobody knows what is in them
+        local waits = State.on("vault", gang) and #State.kind(gang).vaults > 0 and not Config.VaultOn() and not Config.VaultMissing()
+        return waits and "no_vault" or nil
     end
     local list = Config.VaultList(gang.id)
     if not list then

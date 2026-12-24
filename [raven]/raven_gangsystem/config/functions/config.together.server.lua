@@ -31,7 +31,8 @@ end
 function Config.MapCreate(gangId, tag, color)
     --@ One of the same name can be left from before
     ask("Map", "removeSquad", squad(gangId))
-    return ask("Map", "createSquad", squad(gangId), { like = Config.Map.like, label = (Config.Map.label or "[%s]"):format(tag), color = color }) == true
+    local label = tostring(Config.Map.label or "[%s]"):gsub("%%s", tag)
+    return ask("Map", "createSquad", squad(gangId), { like = Config.Map.like, label = label, color = color }) == true
 end
 
 function Config.MapRemove(gangId)

@@ -2,7 +2,7 @@
   import Icon from "./Icon.svelte";
   import ItemArt from "./ItemArt.svelte";
   import { app } from "../lib/store.svelte.js";
-  import { amountOf, dayLeft, fill, fullOf, joined, storedText, vaultWho } from "../lib/logic.js";
+  import { dayLeft, fullOf, joined, storedText, usedText, vaultWho } from "../lib/logic.js";
   import { fade } from "../lib/motion.js";
 
   // The vaults of one gang and who moved what in the chosen one. office: seen by the council, which only looks
@@ -58,8 +58,8 @@
 {#snippet full(label, used, most)}
   <span class="fill">
     <span>{label}</span>
-    <i><b style="transform:scaleX({fullOf(used, most)})"></b></i>
-    <span class="end">{fill(t.count_of, { count: amountOf(used, t.date_locale), most: amountOf(most, t.date_locale) })}</span>
+    <i class:open={!most}><b style="transform:scaleX({fullOf(used, most)})"></b></i>
+    <span class="end">{usedText(used, most, t, t.date_locale)}</span>
   </span>
 {/snippet}
 
@@ -289,6 +289,10 @@
     overflow: hidden;
     border-radius: 0.3rem;
     background: rgba(0, 0, 0, 0.36);
+  }
+
+  .fill .open {
+    visibility: hidden;
   }
 
   .fill b {

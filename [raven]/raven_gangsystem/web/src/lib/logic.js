@@ -461,6 +461,9 @@ export const amountOf = (value, tag) => Number(value || 0).toLocaleString(tag ||
 
 export const fullOf = (used, most) => (most > 0 ? Math.min(1, Math.max(0, (used || 0) / most)) : 0);
 
+// A vault without a limit only says how much is in it
+export const usedText = (used, most, t, tag) => (most > 0 ? fill(t.count_of, { count: amountOf(used, tag), most: amountOf(most, tag) }) : amountOf(used, tag));
+
 export const vaultWho = (config, gang, vault, t) => (vault.least ? carWho(config, gang, { least: vault.least }, t) : t.vault_who_all);
 
 const STORED = ["put", "take", "used", "given"];

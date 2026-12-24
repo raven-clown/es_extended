@@ -23,14 +23,39 @@ local function ask(name, ...)
     return out[2], out[3]
 end
 
+--@ knows: whether the one that runs has vaults for gangs, asked once after each start. ran: it was started since this resource was
+local knows, ran = nil, GetResourceState(RESOURCE) == "started"
+local since <const> = GetGameTimer()
+
+AddEventHandler("onServerResourceStart", function(name)
+    if name == RESOURCE then
+        knows, ran = nil, true
+    end
+end)
+
 function Config.VaultOn()
-    return GetResourceState(RESOURCE) == "started"
+    if GetResourceState(RESOURCE) ~= "started" then
+        return false
+    end
+    if knows == nil then
+        local ok, export = pcall(function()
+            return exports[RESOURCE].groupKinds
+        end)
+        knows = ok and export ~= nil
+        if not knows and Config.Features.vault then
+            Console.warning("vault", "%s has no vaults for gangs. raven_vault has them from 2.13.0 on", RESOURCE)
+        end
+    end
+    return knows
 end
 
---@ True when it is not on this server at all, so nobody waits for it
+--@ True when nobody has to wait for it: it is not on this server, has no vaults for gangs, or was not started in the first ten minutes
 function Config.VaultMissing()
     local state = GetResourceState(RESOURCE)
-    return state == "missing" or state == "unknown"
+    if state == "started" then
+        return not Config.VaultOn()
+    end
+    return state == "missing" or state == "unknown" or not ran and GetGameTimer() - since > 600000
 end
 
 --@ The vaults a gang can have: { [name] = { label, icon, levels } }, nil when it does not answer
@@ -55,9 +80,10 @@ end
 --@ 4 given back by one, kind 1 items, 2 accounts, 3 weapon
 ---@param id string As in Config.VaultList
 ---@param before integer|nil n of the last line
+---@return table|nil rows, integer|nil page How many lines a full page has
 function Config.VaultHistory(id, before)
-    local rows = ask("getHistory", id, before or 0)
-    return type(rows) == "table" and rows or nil
+    local rows, page = ask("getHistory", id, before or 0)
+    return type(rows) == "table" and rows or nil, page
 end
 
 --@ Opens it where the player stands. It tells the player itself why not

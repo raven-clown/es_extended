@@ -7,6 +7,9 @@ All notable changes to raven_radiolist. Versions follow [semantic versioning](ht
 ### Changed
 - The channels 900 to 949 are private in `config/config.channels.lua`, raven_gangsystem 1.5.0 gives one to every gang. Take the line out when you have no gangs. In a config you already changed copy it over
 
+### Fixed
+- `allowChannel` with `false` also takes a player off when the same script put them on the channel with `setChannel`
+
 ## [1.0.0] - 2026-12-24
 
 ### Added

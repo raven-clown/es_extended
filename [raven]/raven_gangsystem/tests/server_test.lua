@@ -256,7 +256,9 @@ end
 
 --@ raven_vault, raven_squad, raven_radiolist and raven_playersname as far as the gangs know them
 local function vaults()
-    local V = {}
+    --@ The game stops a script that asks for an export which is not there
+    local V = setmetatable({}, { __index = function(_, name) error("No such export " .. name .. " in resource raven_vault") end })
+    if world.vault.old then return V end
     function V.groupKinds() return world.vault.kinds end
     function V.groupVaults(_, group)
         if world.vault.mute then return nil end
@@ -275,12 +277,13 @@ local function vaults()
     end
     function V.getHistory(_, id, before)
         world.vault.asked = { id, before }
-        local out = {}
+        world.vault.reads = (world.vault.reads or 0) + 1
+        local out, page = {}, world.vault.page or 30
         for n = (before > 0 and before or #world.vault.lines + 1) - 1, 1, -1 do
             local line = world.vault.lines[n]
-            if #out < 30 then out[#out + 1] = { n = n, at = n, identifier = line[1], name = line[2], act = line[3], kind = 1, item = "bread", amount = 1 } end
+            if #out < page then out[#out + 1] = { n = n, at = n, identifier = line[1], name = line[2], act = line[3], kind = 1, item = "bread", amount = 1 } end
         end
-        return out
+        return out, page
     end
     function V.openVault(_, player, key, id) world.vault.opened = { player, key, id } return true end
     return V
@@ -343,7 +346,7 @@ local function boot(players, change, db)
     GetInvokingResource = function() return "other" end
     GetConvar = function(_, fallback) return fallback end
     world.garage = { state = "started", ready = true, cars = db and db.cars_there or {} }
-    world.vault = { state = "started", kinds = { gang = { label = "Gang vault", icon = "users", levels = 4 }, gang_boss = { label = "Leaders' vault", levels = 4 } }, used = {}, lines = {} }
+    world.vault = { state = db and db.vault_state or "started", kinds = { gang = { label = "Gang vault", icon = "users", levels = 4 }, gang_boss = { label = "Leaders' vault", levels = 4 } }, used = {}, lines = {} }
     world.squad, world.radio, world.tags = { state = "started", list = {} }, { state = "started", may = {}, on = {} }, {}
     local states = { raven_garage = world.garage, raven_vault = world.vault, raven_squad = world.squad, raven_radiolist = world.radio }
     GetResourceState = function(name) return states[name] and states[name].state or (name == "raven_logs" or name == "raven_playersname") and "started" or "missing" end
@@ -2122,6 +2125,66 @@ test("a_server_without_vaults_does_not_wait_for_them", function()
     eq(Gangs.remove(id), true)
 end)
 
+test("an_older_raven_vault_has_no_vaults_and_keeps_no_gang", function()
+    for _, on in ipairs({ true, false }) do
+        local id = safe(function(config)
+            config.Features.vault = on
+            world.vault.old = true
+        end)
+        eq({ #world.said, look(1, "own", id).own.gang.vault, look(1, "vaults", id) }, { on and 1 or 0, nil, nil, on and "no_vault" or "no_right" })
+        eq(act(1, "disband", id, "HWK"), true)
+        eq({ Gangs.remove(id), #world.said }, { true, on and 1 or 0 })
+    end
+    local id = safe(function() world.vault.old = true end)
+    world.vault.old = nil
+    for _, fn in ipairs(world.events.onServerResourceStart) do fn("raven_vault") end
+    eq(#look(1, "vaults", id).rows, 2)
+end)
+
+test("the_leader_waits_while_the_vaults_are_stopped", function()
+    local id = safe()
+    world.vault.state = "stopped"
+    world.ms = world.ms + 3600000
+    eq({ act(1, "disband", id, "HWK") }, { nil, "no_vault" })
+    api("disband", id)
+    eq({ Gangs.remove(id) }, { nil, "failed" })
+end)
+
+test("vaults_nobody_ever_started_hold_no_gang_back", function()
+    local id = safe()
+    local db = world.db
+    db.vault_state = "stopped"
+    boot(PEOPLE(), nil, db)
+    api("disband", id)
+    eq({ Gangs.remove(id) }, { nil, "failed" })
+    world.ms = world.ms + 700000
+    eq(Gangs.remove(id), true)
+end)
+
+test("a_short_page_of_raven_vault_does_not_end_the_history", function()
+    local id = safe(function() world.vault.page = 2 end)
+    local page = look(1, "stored", id, "gang")
+    eq({ #page.rows, page.more }, { 2, 2 })
+    page = look(1, "stored", id, "gang", page.more)
+    eq({ #page.rows, page.more }, { 1, false })
+end)
+
+test("everybody_who_looks_shares_one_read_of_the_history", function()
+    local id = safe()
+    for _, who in ipairs({ 1, 2, 3, 9 }) do eq(#look(who, "stored", id, "gang").rows, 3) end
+    eq(world.vault.reads, 1)
+    world.vault.lines[4] = { "char1", "Ann", 1 }
+    world.events["raven_vault:group"][1]("gang:" .. id, "gang")
+    local pages = {}
+    for _, who in ipairs({ 1, 2 }) do
+        CreateThread(function() pages[who] = GangVaults.history(GangState.book.gangs[id], "gang") end)
+    end
+    eq({ #pages, world.vault.reads }, { 0, 1 })
+    world.ms = world.ms + 2000
+    run(3)
+    eq({ #pages, #pages[1].rows, #pages[2].rows, world.vault.reads }, { 2, 4, 4, 2 })
+end)
+
 test("somebody_who_looks_at_the_vaults_hears_of_a_change", function()
     local id = safe()
     look(1, "vaults", id)
@@ -2191,6 +2254,23 @@ test("the_tag_shows_only_with_its_switch", function()
     eq(world.tags, { "HWK#ce702e", "HWK#ce702e", "HWK#ce702e" })
     act(3, "leave", id)
     eq(world.tags[3], nil)
+end)
+
+test("a_mistake_in_the_label_of_the_map_changes_nothing_else", function()
+    boot(PEOPLE(), function(config) config.Map.label = "100% [%s]" end)
+    local id = found(1)
+    eq(mapOf(id), "100% [HWK]1")
+    boot(PEOPLE(), function(config) config.MapCreate = function() error("mine") end end)
+    id = found(1)
+    eq({ api("getGang", 1).id, #world.said }, { id, 1 })
+end)
+
+test("a_config_without_the_new_files_shares_nothing", function()
+    boot(PEOPLE(), function(config)
+        config.Features.map, config.Features.radio, config.Features.names, config.TogetherOn = nil, nil, nil, nil
+    end)
+    eq(api("getGang", 1), nil)
+    eq(api("getGang", (found(1) and 1)).name, "The Hawks")
 end)
 
 test("nothing_is_shared_without_the_other_resources", function()

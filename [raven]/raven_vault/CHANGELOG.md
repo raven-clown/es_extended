@@ -11,6 +11,7 @@ A config from before works. For the vaults of gangs copy `config/functions/confi
 - `config/functions/config.groups.server.lua` with the hooks `GroupsOf`, `GroupRights`, `GroupLevel`, `LeftInGroup` and `TookFromGroup`
 - Exports `groupKinds`, `groupVaults` and `dropGroup`, and the event `raven_vault:group` when something was moved in one
 - The vaults `gang` and `gang_boss`, in the list of the bank
+- `getHistory` gives the number of lines of a full page as a second value
 
 ## [2.12.0] - 2026-12-23
 

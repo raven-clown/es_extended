@@ -1059,11 +1059,11 @@ exports("dropGroup", function(group)
 end)
 
 --@ The newest lines first: { n, at, identifier, name, act (1 put, 2 take, 3 used by a script, 4 given back by one), kind (1 items, 2 accounts, 3 weapon), item, amount }.
---@ before is the n of the last line you have, nil for the first page
+--@ before is the n of the last line you have, nil for the first page. The second value is how many lines a full page has
 exports("getHistory", function(id, before, identifier)
     before = math.tointeger(before) or 0
     if type(id) ~= "string" then
         return nil
     end
-    return History.read(id, math.max(before, 0), identifier)
+    return History.read(id, math.max(before, 0), identifier), History.PAGE
 end)
