@@ -27,11 +27,14 @@ local NUMBERS <const> = {
     { "Story.rate.days", 0, 3650, 0, true },
     { "Story.rate.least", 1, 1000, 1, true },
     { "Story.rate.last", 0, 20, 7, true },
+    { "Garage.most", 0, 1000, 0, true },
+    { "Garage.page", 1, 100, 20, true },
 }
 
 --@ { path, what it can be, value for a wrong one }
 local CHOICES <const> = {
     { "Story.banner.who", { gangs = true, all = true }, "gangs" },
+    { "Garage.gone", { leader = true, delete = true }, "leader" },
 }
 
 --@ Only true or false, false for a wrong one

@@ -6,7 +6,12 @@ GangKinds = {}
 local Kinds = GangKinds
 
 --@ A switch that does nothing without another one
-local NEEDS <const> = { logoLink = "logo", council = "window", board = "window", winrate = "story", banner = "story", stake = "story" }
+local NEEDS <const> = {
+    logoLink = "logo", council = "window", board = "window", winrate = "story", banner = "story", stake = "story",
+    carLend = "cars", carGive = "cars", carRules = "cars", carLock = "cars", carHistory = "cars",
+}
+--@ Not a word about the others, they are parts that go off with the whole
+local TELL <const> = { logoLink = true, winrate = true }
 
 local function whole(value, least)
     return math.type(value) == "integer" and value >= least and value or nil
@@ -92,10 +97,14 @@ local function tiers(list, known, say, where)
             if not most then
                 say("%s: members has to be a whole number from 1", spot)
             end
+            if given.cars ~= nil and not whole(given.cars, 0) then
+                say("%s: cars has to be a whole number, no vehicles until it is", spot)
+            end
             out[#out + 1] = {
                 name = name,
                 members = most or 1,
                 reserve = whole(given.reserve, 0) or 0,
+                cars = given.cars ~= nil and (whole(given.cars, 0) or 0) or nil,
                 color = given.color,
                 features = switches(given.features, known, say, spot),
                 cards = cards(given.cards, say, spot .. ", cards"),
@@ -161,7 +170,7 @@ function Kinds.build(config)
     for name, other in pairs(NEEDS) do
         if features[name] and not features[other] then
             features[name] = false
-            if other ~= "window" and name ~= "banner" and name ~= "stake" then
+            if TELL[name] then
                 say("Config.Features.%s does nothing without %s, it is off", name, other)
             end
         end

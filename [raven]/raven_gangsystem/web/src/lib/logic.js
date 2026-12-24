@@ -33,8 +33,12 @@ export function pagesOf(config, council) {
   return out;
 }
 
+// The gang only says how many vehicles fit while the garage runs
+export const hasCars = (config, gang) => gang.cars != null && !!config.cars && on(config, "cars", gang);
+
 export function tabsOf(config, gang, me) {
   const out = ["members"];
+  if (hasCars(config, gang)) out.push("cars");
   if (on(config, "history", gang) && has(config, me.mask, "history")) out.push("history");
   if (on(config, "ranks", gang) && me.rank === 1) out.push("ranks");
   return out;
@@ -394,3 +398,45 @@ export function storyMap(before, story) {
   else out.delete(story.id);
   return out;
 }
+
+// Vehicles
+export const carName = (car) => car.name || car.label || car.plate;
+
+// Whoever has it now, or had it last
+export function carNow(car, t, dates) {
+  if (car.state === "out") return { top: car.with || t.car_out, small: car.with ? dates.stamp(car.since) : car.last ? fill(t.car_last_was, { name: car.last }) : "", out: true };
+  return { top: car.state === "pound" ? t.car_pound : t.car_in, small: car.last ? fill(t.car_last_was, { name: car.last }) : car.place || "" };
+}
+
+export function carWho(config, gang, car, t) {
+  if (!car.least) return t.car_who_all;
+  const count = car.people?.length || 0;
+  if (car.least === 1) return count ? fill(t.car_who_leader_more, { count }) : t.car_who_leader;
+  return fill(count ? t.car_who_more : t.car_who_rank, { rank: rankLabel(config, gang, car.least), count });
+}
+
+// The ones a rule leaves out, so they can be chosen beside it
+export const carOthers = (members, least) => (least ? members.filter((m) => m.reserve || m.rank > least).sort((a, b) => a.rank - b.rank || order(a, b)) : []);
+
+export function carActions(config, gang, me, car) {
+  const may = (right) => !!me && has(config, me.mask, right);
+  return {
+    rules: on(config, "carRules", gang) && may("car_rules"),
+    lock: on(config, "carLock", gang) && may("car_lock") && !!car.given && !car.locked,
+    back: !car.locked && (!!car.mine || may("car_remove")) && (!car.given || car.state === "garage"),
+  };
+}
+
+export const mayPut = (config, gang, me) => has(config, me.mask, "car_put") && (on(config, "carLend", gang) || on(config, "carGive", gang));
+
+const RIDE_WHY = ["left", "disbanded", "expired", "off"];
+
+export function rideText(config, row, t) {
+  const what = config.cars.list[row.what - 1];
+  // Why the garage took it out of the gang is a word, a place is a name
+  const place = what === "back" ? (RIDE_WHY.includes(row.place) ? t[`ride_why_${row.place}`] : "") : row.place;
+  const numbers = ["out", "in"].includes(what) && row.engine != null ? fill(t.car_shape, row) : "";
+  return { text: fill(t[`ride_${what}`] || what, { who: row.who || "" }), small: [place, numbers].filter(Boolean).join(", ") };
+}
+
+export const carPictures = (config, car) => (config.cars.images && car.code ? [...new Set([car.code, car.code.toLowerCase()])].map((code) => `${config.cars.images}${encodeURIComponent(code)}${config.cars.ext}`) : []);

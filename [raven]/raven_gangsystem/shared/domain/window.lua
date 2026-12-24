@@ -90,6 +90,24 @@ function Window.build(config, kinds, runs)
         }
     end
 
+    --@ Without the garage all of it is off here
+    local cars
+    local groups = GangDeeds.groups(on)
+    if on.cars and not runs(config.Garage.resource) then
+        for name in pairs(features) do
+            if name:find("^car%u") or name == "cars" then
+                features[name] = false
+            end
+        end
+        for i = #groups, 1, -1 do
+            if groups[i] == "cars" then
+                table.remove(groups, i)
+            end
+        end
+    elseif on.cars then
+        cars = { images = config.Garage.images, ext = config.Garage.ext or ".png", list = GangCar.LIST }
+    end
+
     local councilOff = {}
     for right, feature in pairs(GangCouncil.FEATURE) do
         if not on[feature] then
@@ -116,7 +134,7 @@ function Window.build(config, kinds, runs)
         invite = on.invite and { id = config.Invite.id == true, distance = config.Invite.distance } or nil,
         wait = on.wait and config.Wait or nil, leaderPast = on.profile and config.LeaderSeesPast == true,
         council = { rights = GangCouncil.RIGHTS, off = councilOff, public = config.Council.public == true, ownGang = config.Council.ownGang == true },
-        deeds = deeds, groups = GangDeeds.groups(on), story = story, whys = GangDeeds.WHY,
+        deeds = deeds, groups = groups, story = story, cars = cars, whys = GangDeeds.WHY,
     }
 end
 

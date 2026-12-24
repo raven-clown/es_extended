@@ -116,3 +116,32 @@ CREATE TABLE IF NOT EXISTS `raven_gangsystem_points` (
     PRIMARY KEY (`id`),
     UNIQUE KEY `ref` (`story`, `ref`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
+
+CREATE TABLE IF NOT EXISTS `raven_gangsystem_cars` (
+    `plate` VARCHAR(20) NOT NULL,
+    `gang` INT UNSIGNED NOT NULL,
+    `given` TINYINT UNSIGNED NOT NULL DEFAULT 0,
+    `by_name` VARCHAR(80) NULL,
+    `least` VARCHAR(20) NULL,
+    `people` TEXT NULL,
+    `locked` TINYINT UNSIGNED NOT NULL DEFAULT 0,
+    PRIMARY KEY (`plate`),
+    KEY `gang` (`gang`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
+
+CREATE TABLE IF NOT EXISTS `raven_gangsystem_rides` (
+    `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    `gang` INT UNSIGNED NOT NULL,
+    `plate` VARCHAR(20) NOT NULL,
+    `at` INT UNSIGNED NOT NULL,
+    `what` TINYINT UNSIGNED NOT NULL,
+    `by_name` VARCHAR(80) NULL,
+    `who` VARCHAR(80) NULL,
+    `place` VARCHAR(80) NULL,
+    `fuel` TINYINT UNSIGNED NULL,
+    `engine` TINYINT UNSIGNED NULL,
+    `body` TINYINT UNSIGNED NULL,
+    PRIMARY KEY (`id`),
+    KEY `car` (`gang`, `plate`, `id`),
+    KEY `at` (`at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;

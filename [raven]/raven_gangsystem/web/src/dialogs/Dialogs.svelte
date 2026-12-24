@@ -1,4 +1,8 @@
 <script>
+  import CarConfirm from "./CarConfirm.svelte";
+  import CarPut from "./CarPut.svelte";
+  import CarRules from "./CarRules.svelte";
+  import CarUnlock from "./CarUnlock.svelte";
   import Confirm from "./Confirm.svelte";
   import Contract from "./Contract.svelte";
   import EndStory from "./EndStory.svelte";
@@ -22,6 +26,11 @@
     contract: Contract,
     story: EndStory,
     results: Results,
+    car_put: CarPut,
+    car_rules: CarRules,
+    car_unlock: CarUnlock,
+    car_back: CarConfirm,
+    car_lock: CarConfirm,
     kick: Confirm,
     lead: Confirm,
     leave: Confirm,

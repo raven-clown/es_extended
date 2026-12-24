@@ -61,6 +61,11 @@ end
 Config.Hooks.Removed = function(gang)
 end
 
+--@ Before a vehicle goes into a gang. give is true when it will belong to the gang
+Config.Hooks.WillPutCar = function(gang, plate, give, actor)
+    return true
+end
+
 --@ True when the player is dead
 Config.Hooks.IsDead = function(playerId)
     if Player(playerId).state.isDead == true then

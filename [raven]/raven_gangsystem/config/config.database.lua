@@ -6,10 +6,12 @@ local HISTORY <const> = "raven_gangsystem_history"
 local CARDS <const> = "raven_gangsystem_cards"
 local STORIES <const> = "raven_gangsystem_stories"
 local POINTS <const> = "raven_gangsystem_points"
+local CARS <const> = "raven_gangsystem_cars"
+local RIDES <const> = "raven_gangsystem_rides"
 local USERS <const> = "users"
 
 local function sql(text)
-    return (text:gsub("%$(%w+)", { gangs = GANGS, members = MEMBERS, past = PAST, history = HISTORY, cards = CARDS, stories = STORIES, points = POINTS, users = USERS }))
+    return (text:gsub("%$(%w+)", { gangs = GANGS, members = MEMBERS, past = PAST, history = HISTORY, cards = CARDS, stories = STORIES, points = POINTS, cars = CARS, rides = RIDES, users = USERS }))
 end
 
 function Config.DatabaseReady(run)
@@ -146,6 +148,39 @@ function Config.DatabaseCreate()
             `ref` VARCHAR(80) NULL,
             PRIMARY KEY (`id`),
             UNIQUE KEY `ref` (`story`, `ref`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin
+    ]]))
+    --@ Vehicles of a gang. The garage keeps the vehicle itself. least is the rank from which on somebody may take it, people who else
+    MySQL.query.await(sql([[
+        CREATE TABLE IF NOT EXISTS `$cars` (
+            `plate` VARCHAR(20) NOT NULL,
+            `gang` INT UNSIGNED NOT NULL,
+            `given` TINYINT UNSIGNED NOT NULL DEFAULT 0,
+            `by_name` VARCHAR(80) NULL,
+            `least` VARCHAR(20) NULL,
+            `people` TEXT NULL,
+            `locked` TINYINT UNSIGNED NOT NULL DEFAULT 0,
+            PRIMARY KEY (`plate`),
+            KEY `gang` (`gang`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin
+    ]]))
+    --@ What happened to each of them, with its condition in percent
+    MySQL.query.await(sql([[
+        CREATE TABLE IF NOT EXISTS `$rides` (
+            `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+            `gang` INT UNSIGNED NOT NULL,
+            `plate` VARCHAR(20) NOT NULL,
+            `at` INT UNSIGNED NOT NULL,
+            `what` TINYINT UNSIGNED NOT NULL,
+            `by_name` VARCHAR(80) NULL,
+            `who` VARCHAR(80) NULL,
+            `place` VARCHAR(80) NULL,
+            `fuel` TINYINT UNSIGNED NULL,
+            `engine` TINYINT UNSIGNED NULL,
+            `body` TINYINT UNSIGNED NULL,
+            PRIMARY KEY (`id`),
+            KEY `car` (`gang`, `plate`, `id`),
+            KEY `at` (`at`)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin
     ]]))
 end
@@ -347,6 +382,54 @@ end
 ---@return integer rows
 function Config.DatabaseCleanHistory(council, before, limit)
     return MySQL.update.await(sql("DELETE FROM `$history` WHERE `council` ") .. (council and "> 0" or "= 0") .. " AND `at` < ? LIMIT ?", { before, limit }) or 0
+end
+
+function Config.DatabaseLoadCars()
+    return MySQL.query.await(sql("SELECT `plate`, `gang`, `given`, `by_name`, `least`, `people`, `locked` FROM `$cars`")) or {}
+end
+
+--@ A new one, also when the same vehicle was in a gang before
+---@param car table { plate, gang, given, by }
+function Config.DatabaseAddCar(car)
+    MySQL.query(sql("REPLACE INTO `$cars` (`plate`, `gang`, `given`, `by_name`) VALUES (?, ?, ?, NULLIF(?, ''))"), { car.plate, car.gang, car.given and 1 or 0, car.by or "" })
+end
+
+---@param people string|nil
+---@return boolean
+function Config.DatabaseSetCar(plate, least, people, locked)
+    return MySQL.update.await(sql("UPDATE `$cars` SET `least` = NULLIF(?, ''), `people` = NULLIF(?, ''), `locked` = ? WHERE `plate` = ?"), { least or "", people or "", locked and 1 or 0, plate }) ~= nil
+end
+
+function Config.DatabaseDropCar(plate, gang)
+    MySQL.query(sql("DELETE FROM `$cars` WHERE `plate` = ? AND `gang` = ?"), { plate, gang })
+end
+
+function Config.DatabaseDropCars(gang)
+    MySQL.query(sql("DELETE FROM `$cars` WHERE `gang` = ?"), { gang })
+end
+
+---@param ride table { gang, plate, at, what, by, who, place, fuel, engine, body }
+function Config.DatabaseRide(ride)
+    local function percent(value)
+        return math.max(-1, math.min(100, math.floor(tonumber(value) or -1)))
+    end
+    MySQL.insert(sql([[INSERT INTO `$rides` (`gang`, `plate`, `at`, `what`, `by_name`, `who`, `place`, `fuel`, `engine`, `body`)
+        VALUES (?, ?, ?, ?, NULLIF(?, ''), NULLIF(?, ''), NULLIF(?, ''), NULLIF(?, -1), NULLIF(?, -1), NULLIF(?, -1))]]), {
+        ride.gang, ride.plate, ride.at, ride.what, ride.by or "", ride.who or "", ride.place or "", percent(ride.fuel), percent(ride.engine), percent(ride.body),
+    })
+end
+
+--@ One page of the history of a vehicle, the newest first
+---@param before integer|nil Only what is older than this number
+function Config.DatabaseRides(gang, plate, before, limit)
+    return MySQL.query.await(sql("SELECT `id`, `at`, `what`, `by_name`, `who`, `place`, `fuel`, `engine`, `body` FROM `$rides` WHERE `gang` = ? AND `plate` = ? AND (? = 0 OR `id` < ?) ORDER BY `id` DESC LIMIT ?"), {
+        gang, plate, before or 0, before or 0, limit,
+    }) or {}
+end
+
+---@return integer rows
+function Config.DatabaseCleanRides(before, limit)
+    return MySQL.update.await(sql("DELETE FROM `$rides` WHERE `at` < ? LIMIT ?"), { before, limit }) or 0
 end
 
 ---@return table<string, integer>

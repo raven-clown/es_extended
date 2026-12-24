@@ -46,7 +46,10 @@ local function look()
         end
     end
     for _, id in ipairs(over) do
-        Gangs.remove(id)
+        --@ Its vehicles first. A locked one, or a garage that does not run, holds it up
+        if not Gangs.remove(id) then
+            wait(now + 3600)
+        end
     end
     local story = State.on("story") and GangStories.look()
     if story then
@@ -113,10 +116,16 @@ function Clock.clean()
     CreateThread(function()
         Wait(LONGEST_MS)
         while true do
-            for _, part in ipairs({ { false, Config.History.days }, { true, Config.History.council } }) do
+            for _, part in ipairs({ { "history", Config.History.days }, { "council", Config.History.council }, { "rides", Config.History.days } }) do
                 local days = tonumber(part[2]) or 0
                 while days > 0 do
-                    local ok, rows = pcall(Config.DatabaseCleanHistory, part[1], os.time() - math.floor(days * DAY), 1000)
+                    local ok, rows = pcall(function()
+                        local before = os.time() - math.floor(days * DAY)
+                        if part[1] == "rides" then
+                            return Config.DatabaseCleanRides(before, 1000)
+                        end
+                        return Config.DatabaseCleanHistory(part[1] == "council", before, 1000)
+                    end)
                     if not ok or rows < 1000 then
                         break
                     end

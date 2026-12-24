@@ -1,7 +1,7 @@
 --@ For other resources. player is a server id or an identifier, gangId the number of a gang. What changes something returns true or a
 --@ number, or false and the key of a text that says why. They do not ask for rights, but the rules of the config still count
 
-local State, Stories = GangState, GangStories
+local State, Stories, Cars = GangState, GangStories, GangCars
 local book = State.book
 
 local function script(name)
@@ -316,6 +316,33 @@ end))
 exports("setScores", score(function(story, a, b)
     return a or story.sa, b or story.sb
 end))
+
+--@ For the garage: the gangs of a character that have vehicles, nil until every gang was read
+exports("getCarGangs", function(identifier)
+    return Cars.gangsOf(identifier)
+end)
+
+--@ For the garage: may this member take the vehicle out now
+---@return boolean may, string|nil text why not
+exports("mayTakeCar", function(gangId, identifier, plate)
+    local why = Cars.barred(tonumber(gangId), identifier, plate)
+    return why == nil, why and Config.Locale[why] or nil
+end)
+
+--@ { plate, state, place, given, locked, with, since, last, by, ... } of every vehicle, an empty list without the garage
+exports("getCars", function(gangId)
+    local gang = gangOf(gangId)
+    return gang and Cars.on(gang) and Cars.rows(gang, "") or {}
+end)
+
+--@ Locks a vehicle that was given to the gang, or unlocks it
+exports("lockCar", function(gangId, plate, on, name)
+    local gang = gangOf(gangId) or State.gone[tonumber(gangId) or 0]
+    if not gang then
+        return false, "no_gang"
+    end
+    return answer(Cars.lock(script(name), gang, plate, on ~= false))
+end)
 
 --@ Everything a script needs to show a gang the way this window does
 exports("getTypes", function()

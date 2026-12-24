@@ -63,6 +63,17 @@ local function ask(event, cb, what, ...)
     end)
 end
 
+--@ The server only knows the model. Its name and kind are in the game
+local function dress(list)
+    for _, car in ipairs(list) do
+        local model = math.tointeger(tonumber(car.model)) or joaat(tostring(car.model))
+        local code = GetDisplayNameFromVehicleModel(model)
+        local label = GetLabelText(code)
+        car.code, car.label = code, label ~= "NULL" and label or code
+        car.class = IsModelInCdimage(model) and GetVehicleClassFromName(model) or nil
+    end
+end
+
 local function close()
     asked = false
     if not shown then
@@ -78,7 +89,31 @@ local function close()
     RavenHooks.run("Closed")
 end
 
+--@ Which resources a right belongs to run now, as one text
+local function running()
+    local out = {}
+    for i = 1, #kinds.rights do
+        local name = kinds.rights[i].resource
+        out[i] = name and GetResourceState(name) == "started" and name or ""
+    end
+    return table.concat(out, ",")
+end
+
+local function windowConfig()
+    return GangWindow.build(Config, kinds, function(resource)
+        return GetResourceState(resource) == "started"
+    end)
+end
+
+local others = nil
+
 local function show(name, data, viewOnly)
+    --@ The garage or another resource with rights started or stopped after the page was made
+    local now = running()
+    if now ~= others then
+        others = now
+        send("config", { config = windowConfig() })
+    end
     shown = true
     SetNuiFocus(true, true)
     if Config.Blur then
@@ -183,6 +218,9 @@ RegisterNUICallback("ask", function(data, cb)
         end
     end
     ask(data.event, function(value, why)
+        if value and (data.what == "cars" or data.what == "choices") then
+            dress(value.rows)
+        end
         cb({ value = value, why = why })
     end, data.what, table.unpack(args, 1, count))
 end)
@@ -209,9 +247,8 @@ end
 
 RegisterNUICallback("ready", function(_, cb)
     page = true
-    cb({ locale = L, config = GangWindow.build(Config, kinds, function(resource)
-        return GetResourceState(resource) == "started"
-    end) })
+    others = running()
+    cb({ locale = L, config = windowConfig() })
 end)
 
 if on.window and on.invite then
@@ -279,6 +316,12 @@ end)
 RegisterNetEvent("raven_gangsystem:board", function(id, gang, rev)
     if shown then
         send("board", { id = id, gang = gang, rev = rev })
+    end
+end)
+
+RegisterNetEvent("raven_gangsystem:cars", function(gangId)
+    if shown then
+        send("cars", { id = gangId })
     end
 end)
 

@@ -16,6 +16,11 @@ Config.Rights = {
     { group = "gang", name = "notice", feature = "notice" },
     { group = "gang", name = "edit" },
     { group = "gang", name = "history", feature = "history" },
+    { group = "cars", name = "car_take", feature = "cars", resource = "raven_garage" },
+    { group = "cars", name = "car_put", feature = "cars", resource = "raven_garage" },
+    { group = "cars", name = "car_remove", feature = "cars", resource = "raven_garage" },
+    { group = "cars", name = "car_rules", feature = "carRules", resource = "raven_garage" },
+    { group = "cars", name = "car_lock", feature = "carLock", resource = "raven_garage" },
     --@ Rights of another resource. They are shown while it runs. label is the text of the window
     -- { group = "bank", name = "bank_see", resource = "raven_banking", label = "See the account" },
 }
@@ -31,21 +36,21 @@ Config.Defaults = {
     features = {},
 
     --@ From the best to the lowest. members and reserve are how many fit in, the council can change members for a single gang.
-    --@ A tier can have features, color, cards and job of its own
+    --@ cars is how many vehicles, without it Config.Garage.most counts. A tier can have features, color, cards and job of its own
     tiers = {
-        { name = "S", members = 20, reserve = 4 },
-        { name = "A", members = 20, reserve = 4 },
-        { name = "B", members = 20, reserve = 2 },
-        { name = "C", members = 15, reserve = 0 },
-        { name = "F", members = 10, reserve = 0 },
+        { name = "S", members = 20, reserve = 4, cars = 10 },
+        { name = "A", members = 20, reserve = 4, cars = 8 },
+        { name = "B", members = 20, reserve = 2, cars = 6 },
+        { name = "C", members = 15, reserve = 0, cars = 4 },
+        { name = "F", members = 10, reserve = 0, cars = 2 },
     },
 
     --@ From the highest to the lowest. The first one is the leader, there is always one. New members get the last one.
     --@ name never changes once gangs exist, label is what players read. "all" is every right
     ranks = {
         { name = "leader", label = "Leader", rights = "all" },
-        { name = "deputy", label = "Deputy", rights = { "invite", "kick", "rank", "reserve", "seen", "notice", "history" } },
-        { name = "member", label = "Member", rights = { "invite", "seen", "history" } },
+        { name = "deputy", label = "Deputy", rights = { "invite", "kick", "rank", "reserve", "seen", "notice", "history", "car_take", "car_put", "car_rules" } },
+        { name = "member", label = "Member", rights = { "invite", "seen", "history", "car_take", "car_put" } },
     },
     --@ The rights of a reserve, whatever their rank is
     reserve = { "seen" },

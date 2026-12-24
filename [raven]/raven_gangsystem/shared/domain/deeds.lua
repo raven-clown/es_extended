@@ -36,11 +36,18 @@ local LIST <const> = {
     { "story_end", "stories" },
     { "story_cancel", "stories" },
     { "score", "stories" },
+    { "car_lent", "cars" },
+    { "car_given", "cars" },
+    { "car_back", "cars" },
+    { "car_gone", "cars" },
+    { "car_lock", "cars" },
+    { "car_unlock", "cars" },
+    { "car_rules", "cars" },
 }
 
 --@ The switch an entry belongs to
-local FEATURE <const> = { notice = "notice", marks = "marks", protected = "protect", unprotected = "protect", reserve = "reserve", main = "reserve", rights = "ranks", wait_cleared = "wait" }
-local GROUP_FEATURE <const> = { stories = "story" }
+local FEATURE <const> = { notice = "notice", marks = "marks", protected = "protect", unprotected = "protect", car_lock = "carLock", car_unlock = "carLock", car_rules = "carRules", reserve = "reserve", main = "reserve", rights = "ranks", wait_cleared = "wait" }
+local GROUP_FEATURE <const> = { stories = "story", cars = "cars" }
 
 --@ Why somebody is not in a gang any more, saved with their past
 Deeds.WHY = { "left", "kicked", "disbanded", "removed" }
@@ -65,7 +72,7 @@ function Deeds.why(name)
     return whys[name]
 end
 
-Deeds.GROUPS = { "people", "ranks", "gang", "stories" }
+Deeds.GROUPS = { "people", "ranks", "gang", "stories", "cars" }
 
 ---@return string[] groups with something to show
 function Deeds.groups(features)

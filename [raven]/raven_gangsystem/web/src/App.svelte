@@ -25,6 +25,8 @@
     board: (m) => app.boardChanged(m),
     mine: (m) => app.mine(m),
     story: (m) => app.storyChanged(m),
+    cars: () => app.carsChanged(),
+    config: (m) => app.reconfigure(m),
     banner: (m) => app.showBanner(m),
     invite: (m) => (app.invite = m.gang ? m : null),
   };

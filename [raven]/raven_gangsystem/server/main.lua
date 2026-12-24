@@ -1,4 +1,5 @@
 local State, Views, Office, Clock, Cards, Stories = GangState, GangViews, GangOffice, GangClock, GangCards, GangStories
+local Cars = GangCars
 local Rules, Council, Story = GangRules, GangCouncil, GangStory
 local book = State.book
 local notice = RavenNotice.new(Config.Locale)
@@ -90,7 +91,7 @@ local function first(person, gangId)
     end
     return {
         own = gang and Views.own(gang, member) or nil, gangs = #ids > 1 and ids or nil, wait = waitOf(person), create = canCreate(person),
-        council = Council.mask(Office.rights(person.source)), now = os.time(),
+        council = Council.mask(Office.rights(person.source)), now = os.time(), admin = State.on("carLock") and Config.FrameworkIsAdmin(person.source) or nil,
     }
 end
 
@@ -260,6 +261,59 @@ function LOOK.story(_, id)
     return Views.contract(story)
 end
 
+--@ The vehicles of a gang are for its members and the council. Admins see those of a gang that is gone too, to unlock them
+---@return table|nil gang, string|nil why
+local function garageOf(person, gangId)
+    local gang = book.gangs[gangId or 0] or Config.FrameworkIsAdmin(person.source) and State.gone[gangId or 0]
+    if not gang then
+        return nil, "no_gang"
+    end
+    if not book:memberIn(person.identifier, gang.id) and not Config.FrameworkIsAdmin(person.source) and Office.barred(person.source, "see") then
+        return nil, "no_right"
+    end
+    if not Cars.on(gang) then
+        return nil, "no_garage"
+    end
+    return gang
+end
+
+function LOOK.cars(person, gangId)
+    person.watch = person.watch or {}
+    person.watch.cars = nil
+    local gang, why = garageOf(person, gangId)
+    if not gang then
+        return nil, why
+    end
+    person.watch.cars = gang.id
+    local rows, no = Cars.rows(gang, person.identifier)
+    return rows and { rows = rows, most = Cars.room(gang) }, no
+end
+
+function LOOK.rides(person, gangId, plate, before)
+    local gang, why = garageOf(person, gangId)
+    if not gang or not State.on("carHistory", gang) or type(plate) ~= "string" then
+        return nil, why or "cannot"
+    end
+    return Cars.history(gang, plate, math.type(before) == "integer" and before or nil)
+end
+
+--@ What this member could put in
+function LOOK.choices(person, gangId)
+    local gang, _, actor = asMember(person, gangId, "car_put", "cars")
+    local why = not gang and "no_gang" or actor.may() or not Cars.on(gang) and "no_garage"
+    if why then
+        return nil, why
+    end
+    local lend, give, out = State.on("carLend", gang), State.on("carGive", gang), {}
+    for i, car in ipairs(Config.GarageChoices(person.identifier)) do
+        out[i] = {
+            plate = car.plate, model = car.model, name = car.name, type = car.type, place = car.garageLabel, expires = car.expires,
+            lend = lend and car.lend or nil, give = give and car.give or nil,
+        }
+    end
+    return { rows = out }
+end
+
 LOOK.waits = listed("see", Office.waits)
 LOOK.gone = listed("see", Office.gone)
 LOOK.log = listed("log", function(before)
@@ -413,6 +467,51 @@ function ACT.disband(person, gangId, tag)
         return nil, "bad_confirm"
     end
     return Gangs.disband(onlyLeader(actor, me), gang)
+end
+
+function ACT.car_put(person, gangId, plate, give)
+    local gang, _, actor = asMember(person, gangId, "car_put", "cars")
+    if not gang or type(plate) ~= "string" then
+        return nil, "no_gang"
+    end
+    return Cars.put(actor, gang, plate, give == true)
+end
+
+function ACT.car_back(person, gangId, plate)
+    local gang, _, actor = asMember(person, gangId, nil, "cars")
+    if not gang then
+        return nil, "no_gang"
+    end
+    return Cars.back(actor, gang, plate)
+end
+
+function ACT.car_rules(person, gangId, plate, given)
+    local gang, _, actor = asMember(person, gangId, "car_rules", "cars")
+    if not gang then
+        return nil, "no_gang"
+    end
+    return Cars.rules(actor, gang, plate, given)
+end
+
+function ACT.car_lock(person, gangId, plate)
+    local gang, _, actor = asMember(person, gangId, "car_lock", "cars")
+    if not gang then
+        return nil, "no_gang"
+    end
+    return Cars.lock(actor, gang, plate, true)
+end
+
+--@ No right of a rank or of the council does this
+function ACT.car_unlock(person, gangId, plate)
+    local gang = book.gangs[gangId or 0] or State.gone[gangId or 0]
+    local actor = { source = person.source, identifier = person.identifier, name = person.name, council = true }
+    function actor.may()
+        return not Config.FrameworkIsAdmin(person.source) and "only_admin" or nil
+    end
+    if not gang then
+        return nil, actor.may() or "no_gang"
+    end
+    return Cars.lock(actor, gang, plate, false)
 end
 
 --@ The council does not use its rights for itself: no gang, no place in one and no end of a wait. Admins may
@@ -694,6 +793,8 @@ Config.DatabaseReady(function()
         Config.DatabaseSlots(Config.OnePerType == true)
         State.load()
         Stories.load()
+        Cars.load()
+        Cars.start()
         State.ready = true
     end)
     if not ok then

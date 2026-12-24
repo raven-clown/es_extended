@@ -20,10 +20,14 @@ test("every text of the page is in the locale", () => {
 test("texts that are put together exist too", () => {
   const need = [];
   for (const id of ["mine", "board", "story", "council"]) need.push(`page_${id}`);
-  for (const id of ["members", "history", "ranks", "gangs", "waits", "staff", "log"]) need.push(`tab_${id}`);
-  for (const id of ["people", "ranks", "gang", "stories"]) need.push(`history_${id}`);
-  for (const id of ["people", "gang"]) need.push(`group_${id}`);
+  for (const id of ["members", "cars", "history", "ranks", "gangs", "waits", "staff", "log"]) need.push(`tab_${id}`);
+  for (const id of ["people", "ranks", "gang", "stories", "cars"]) need.push(`history_${id}`);
+  for (const id of ["people", "gang", "cars"]) need.push(`group_${id}`);
   for (const id of ["kick", "leave", "lead", "disband"]) need.push(`${id}_title`, `${id}_text`);
+  for (const id of ["back", "lock"]) need.push(`car_${id}_title`);
+  for (const id of ["lend", "give"]) need.push(`car_${id}`, `car_${id}_text`);
+  for (const id of ["left", "disbanded", "expired", "off"]) need.push(`ride_why_${id}`);
+  for (const [, id] of lua("shared/domain/cars.lua").match(/LIST <const> = \{(.+)\}/)[1].matchAll(/"(\w+)"/g)) need.push(`ride_${id}`);
   for (const id of ["money", "bank", "black_money"]) need.push(`account_${id}`);
   for (const id of ["waiting", "running", "paused", "cancelled"]) need.push(`state_${id}`);
   for (const id of ["running", "waiting", "over"]) need.push(`story_none_${id}`, `story_${id}`);

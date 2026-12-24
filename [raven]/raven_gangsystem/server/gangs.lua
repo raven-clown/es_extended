@@ -4,7 +4,7 @@ Gangs = {}
 --@ actor = { source, identifier, name, council, script, may }. may() says why somebody may not do this, it is asked again when it is
 --@ their turn, because rights can change while they wait
 
-local State, Views, Cards, Stories = GangState, GangViews, GangCards, GangStories
+local State, Views, Cards, Stories, Cars = GangState, GangViews, GangCards, GangStories, GangCars
 local Kinds, Rules, Text, Deeds = GangKinds, GangRules, GangText, GangDeeds
 local book, kinds, change = State.book, State.kinds, State.change
 
@@ -310,6 +310,7 @@ function Gangs.take(actor, member, why, reason, days)
             return nil, "failed"
         end
         book:dropMember(member)
+        Cars.left(gang, member.identifier)
         State.setWait(member.identifier, { till = till, gang = gang.id, at = now, why = Deeds.why(why), name = member.name })
         State.write(why, gang, actor, { target = member.name, after = reason, reason = reason, title = why == "left" and "Left a gang" or "Taken out of a gang", log = "left" })
         Views.head(gang)
@@ -629,6 +630,7 @@ function Gangs.edit(actor, gang, given)
                 Views.member(gang, member)
                 Cards.settle(member.identifier)
             end
+            Cars.settle(gang)
         end
         local info = State.info(gang)
         State.tell("changed", info, changed)
@@ -664,7 +666,10 @@ function Gangs.disband(actor, gang)
     return change(function()
         local no = alive(gang) or may(actor)
         --@ Nobody runs away from a story. The council still can, it is cancelled then
-        return no or not actor.council and not actor.script and State.ledger:busy(gang.id) > 0 and "story_open" or nil
+        if no or actor.council or actor.script then
+            return no
+        end
+        return State.ledger:busy(gang.id) > 0 and "story_open" or Cars.outside(gang)
     end, function()
         return RavenHooks.allow("WillDisband", State.info(gang), State.actor(actor))
     end, function()
@@ -716,7 +721,7 @@ function Gangs.restore(actor, id)
     local kind = State.kind(gang)
     local back
     return change(function()
-        local no = State.gone[id] ~= gang and "no_gang" or may(actor) or kind.most and (book.kinds[kind.name] or 0) >= kind.most and "type_full"
+        local no = (State.gone[id] ~= gang or gang.closing) and "no_gang" or may(actor) or kind.most and (book.kinds[kind.name] or 0) >= kind.most and "type_full"
         if no then
             return no
         end
@@ -773,15 +778,31 @@ end
 
 --@ The days to bring it back are over
 function Gangs.remove(id)
+    local leaving = State.gone[id]
+    if not leaving or leaving.closing then
+        return nil, "no_gang"
+    end
+    --@ Nobody brings it back while its vehicles go to somebody else
+    leaving.closing = true
+    local ok, done = pcall(Cars.clear, leaving)
+    if not ok or not done then
+        if not ok then
+            Console.error("cars", "%s", tostring(done))
+        end
+        leaving.closing = nil
+        return nil, "failed"
+    end
     return State.inTurn(function()
         local gang = State.gone[id]
         if not gang then
             return nil, "no_gang"
         end
         if not Config.DatabaseRemoveGang(id) then
+            gang.closing = nil
             return nil, "failed"
         end
         State.gone[id] = nil
+        Cars.drop(gang)
         State.faces[id] = { id = id, type = gang.type, name = gang.name, tag = gang.tag, color = gang.color, shape = gang.shape, logo = gang.logo, tier = gang.tier }
         book:free(gang)
         local info = State.info(gang)

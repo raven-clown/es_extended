@@ -117,9 +117,11 @@ end
 function Office.gone()
     local out = {}
     for _, gang in pairs(State.gone) do
+        local locked = GangCars.waiting(gang)
         out[#out + 1] = {
             id = gang.id, type = gang.type, name = gang.name, tag = gang.tag, color = gang.color, shape = gang.shape, logo = Views.logo(gang),
             at = gang.gone, till = gang.gone + Config.KeepDisbanded * 86400, count = #(State.decode(gang.roster) or {}),
+            cars = locked > 0 and locked or nil,
         }
     end
     table.sort(out, function(a, b)

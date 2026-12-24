@@ -1,6 +1,7 @@
 <script>
   import Alone from "./Alone.svelte";
   import Badge from "../components/Badge.svelte";
+  import Cars from "../components/Cars.svelte";
   import Deeds from "../components/Deeds.svelte";
   import Icon from "../components/Icon.svelte";
   import Marks from "../components/Marks.svelte";
@@ -79,6 +80,8 @@
         <div class="main scroll" in:rise>
           {#if at === "history"}
             <Deeds {gang} />
+          {:else if at === "cars"}
+            <Cars {view} />
           {:else if at === "ranks"}
             <Ranks {gang} />
           {:else}

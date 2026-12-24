@@ -24,6 +24,10 @@ class Store {
   story = $state(null);
   // Counts up when a story that is over may have changed
   storyTurn = $state(0);
+  // Counts up when something happened to a vehicle of the gang that is looked at
+  carTurn = $state(0);
+  carTimer = 0;
+  admin = $state(false);
   banner = $state.raw(null);
   dialog = $state.raw(null);
   invite = $state.raw(null);
@@ -59,12 +63,18 @@ class Store {
     root.style.setProperty("--on-accent", onAccent(config.theme));
   }
 
+  // A resource with rights of its own started or stopped
+  reconfigure({ config }) {
+    this.config = config;
+  }
+
   take(data) {
     this.own = data.own || null;
     this.gangs = Array.isArray(data.gangs) ? data.gangs : [];
     this.wait = data.wait || null;
     this.create = data.create === true;
     this.council = data.council || 0;
+    this.admin = data.admin === true;
     this.clock = seconds();
     if (data.now) this.offset = data.now - this.clock;
   }
@@ -180,6 +190,15 @@ class Store {
     if (this.earlyStories) this.earlyStories.push(story);
     else if (this.stories) this.stories = storyMap(this.stories, story);
     if (back || story.state > 3 || story.id === this.story) this.storyTurn++;
+  }
+
+  // A gang that is busy with its vehicles is read once a second at most
+  carsChanged() {
+    if (this.carTimer) return;
+    this.carTimer = setTimeout(() => {
+      this.carTimer = 0;
+      this.carTurn++;
+    }, 800);
   }
 
   // Also while the window is shut
