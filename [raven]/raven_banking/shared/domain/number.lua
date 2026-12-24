@@ -4,6 +4,7 @@ BankNumber = {}
 
 local Number = BankNumber
 local DIGITS <const> = 10
+Number.DIGITS = DIGITS
 
 --@ The digit that makes the whole number right (Luhn)
 local function check(body)

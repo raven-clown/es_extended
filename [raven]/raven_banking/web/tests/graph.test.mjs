@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { daysOf, scaleOf, short } from "../src/lib/graph.js";
+import { barsOf, daysOf, scaleOf, short } from "../src/lib/graph.js";
 
 test("the balance of each day is counted back from today", () => {
   const rows = daysOf({ count: 4, today: 1000000, days: [1, 500, 0, 3, 100, 250] }, 1000);
@@ -29,6 +29,13 @@ test("the scale starts at zero and ends above the highest", () => {
     const { to, ticks } = scaleOf([n]);
     assert.ok(to >= n && ticks.length >= 2 && ticks.length <= 5, String(n));
   }
+});
+
+test("bars share one scale, and a small amount can still be seen", () => {
+  const bars = barsOf([{ into: 1000, out: 500 }, { into: 0, out: 1 }]);
+  assert.deepEqual(bars, [{ into: 1, out: 0.5 }, { into: 0, out: 0.03 }]);
+  assert.deepEqual(barsOf([{ into: 0, out: 0 }]), [{ into: 0, out: 0 }]);
+  assert.deepEqual(barsOf([]), []);
 });
 
 test("short numbers", () => {

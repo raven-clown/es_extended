@@ -16,7 +16,7 @@ local WAGES <const> = "raven_banking_wages"
 local SCHEDULES <const> = "raven_banking_schedules"
 
 --@ Where the framework keeps its characters, the marks of raven_banking are in their metadata
-local USERS <const> = { table = "users", identifier = "identifier", metadata = "metadata", job = "job", grade = "job_grade" }
+local USERS <const> = { table = "users", identifier = "identifier", metadata = "metadata", accounts = "accounts", job = "job", grade = "job_grade" }
 local MARKS <const> = "raven_banking"
 
 local M <const> = BankMove
@@ -462,6 +462,67 @@ end
 
 function Config.DatabaseMain(owner)
     return ask("single", ("SELECT %s FROM `%s` WHERE `owner` = ? AND `kind` = 'main' ORDER BY `id` LIMIT 1"):format(ACCOUNT, ACCOUNTS), { owner })
+end
+
+--@ Accounts for staff, closed ones too, whoever fits exactly first. The names do not care about big and small letters
+---@param want table|nil { text = part of a name or a whole identifier, digits = part of a number, number, owner = whose accounts come first,
+---@   owners = whose come too }. nil is every frozen account
+---@param kinds string[] Accounts of another kind are left out
+---@return table[] rows Like DatabaseAccount, and created
+function Config.DatabaseFind(want, kinds, most)
+    local marks, values = {}, {}
+    for i, kind in ipairs(kinds) do
+        marks[i], values[i] = "?", kind
+    end
+    values[#values + 1] = M.PENDING
+    local where, order = "a.`frozen` > 0 AND a.`state` = " .. M.OPEN, "a.`frozen` DESC"
+    if want then
+        local like = "%" .. want.text:gsub("[!%%_]", "!%0") .. "%"
+        local owners = { "?" }
+        table.move({ like, like, want.text }, 1, 3, #values + 1, values)
+        for i, owner in ipairs(want.owners or {}) do
+            owners[i + 1], values[#values + 1] = "?", owner
+        end
+        where = ("(p.`name` COLLATE utf8mb4_general_ci LIKE ? ESCAPE '!' OR a.`name` COLLATE utf8mb4_general_ci LIKE ? ESCAPE '!' OR a.`owner` IN (%s)")
+            :format(table.concat(owners, ", "))
+        if want.owner then
+            where, values[#values + 1] = where .. " OR a.`owner` = ?", want.owner
+        end
+        if want.digits then
+            where, values[#values + 1] = where .. " OR a.`number` LIKE ?", "%" .. want.digits .. "%"
+        end
+        where = where .. ")"
+        order = "(a.`number` = ?) DESC, (a.`owner` = ?) DESC, a.`state` = " .. M.CLOSED .. ", p.`name`, a.`owner`, a.`kind` = 'main' DESC"
+        values[#values + 1], values[#values + 2] = want.number or 0, want.owner or want.text
+    end
+    values[#values + 1] = most
+    return ask("query", ("SELECT %s, a.`created` FROM `%s` a LEFT JOIN `%s` p ON p.`identifier` = a.`owner` WHERE a.`kind` IN (%s) AND a.`state` <> ? AND %s ORDER BY %s, a.`id` LIMIT ?")
+        :format(VIEW, ACCOUNTS, PEOPLE, table.concat(marks, ", "), where, order), values) or {}
+end
+
+--@ One account by its number for staff, closed ones too
+function Config.DatabaseSeen(number)
+    return ask("single", ("SELECT %s, a.`created` FROM `%s` a LEFT JOIN `%s` p ON p.`identifier` = a.`owner` WHERE a.`number` = ? AND a.`state` <> ?")
+        :format(VIEW, ACCOUNTS, PEOPLE), { number, M.PENDING })
+end
+
+--@ What is in the main accounts of characters who are not here, from their saved rows: { [identifier] = amount }
+---@param identifiers string[]
+function Config.DatabaseMoney(identifiers)
+    local marks, out = {}, {}
+    if #identifiers == 0 then
+        return out
+    end
+    for i = 1, #identifiers do
+        marks[i] = "?"
+    end
+    for _, row in ipairs(ask("query", ("SELECT `%s` AS `identifier`, `%s` AS `accounts` FROM `%s` WHERE `%s` IN (%s)")
+        :format(USERS.identifier, USERS.accounts, USERS.table, USERS.identifier, table.concat(marks, ", ")), identifiers) or {}) do
+        local ok, accounts = pcall(json.decode, row.accounts or "")
+        local amount = ok and type(accounts) == "table" and tonumber(accounts[Config.Money.main])
+        out[row.identifier] = amount and math.tointeger(math.floor(amount)) or nil
+    end
+    return out
 end
 
 --@ { id, owner } of whoever has the number, closed accounts too

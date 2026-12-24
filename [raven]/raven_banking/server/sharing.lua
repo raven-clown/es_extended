@@ -84,33 +84,33 @@ end
 --@ Reading
 
 --@ Everybody in the account, what they paid in and took out in the days of the graph, and the grades of a job
-function reads.members(_, session, member, player, number)
-    local account, kind = managed(session, member, player, number)
-    if not account then
-        return false, kind
-    end
+---@param reader table { uid, access, full }: uid is whoever reads, without access nothing can be changed, full is for whole names
+---@param shares boolean Members are shown
+---@return table[] rows, table[] grades, integer|nil give
+function Desk.peopleOf(account, kind, reader, shares)
     local days = math.max(1, math.min(90, math.floor(tonumber(Config.History.graph) or 30)))
-    local shares, uid = Config.DatabaseShares(account.id, Desk.today() - (days - 1) * M.from(86400)), member.person.uid
-    local rows, access = {}, account.access
+    local sums, access = Config.DatabaseShares(account.id, Desk.today() - (days - 1) * M.from(86400)), reader.access
+    local rows = {}
     local function add(row)
-        local share = shares[row.uid] or {}
-        shares[row.uid] = nil
-        row.into, row.out, row.me, row.person = share.into, share.out, row.uid == uid or nil, Members.named(row.person) or ""
+        local sum = sums[row.uid] or {}
+        sums[row.uid] = nil
+        row.into, row.out, row.me, row.person = sum.into, sum.out, row.uid == reader.uid or nil, Members.named(row.person, reader.full) or ""
         rows[#rows + 1] = Wire.members.pack(row)
     end
     if account.uid then
         add({ uid = account.uid, person = account.person, role = "owner", fixed = true })
     end
-    for _, row in ipairs(kind.share and here(session) and Desk.rulesOf(session).features.share and Members.rows(account) or {}) do
+    for _, row in ipairs(kind.share and shares and Members.rows(account) or {}) do
         local waits = row.state == Rights.INVITED
         add({
             uid = row.uid, person = row.person, role = waits and "invited" or kind.share.equal and "partner" or "member", rights = row.rights, once = row.once > 0 and row.once or nil,
-            day = row.day > 0 and row.day or nil, till = row.till > 0 and row.till or nil, fixed = not Rights.touches(access, row) or kind.share.equal and not waits or nil,
+            day = row.day > 0 and row.day or nil, till = row.till > 0 and row.till or nil,
+            fixed = not access or not Rights.touches(access, row) or kind.share.equal and not waits or nil,
         })
     end
     local others = {}
-    for id, share in pairs(shares) do
-        others[#others + 1] = { uid = id, person = share.person, all = share.into + share.out }
+    for id, sum in pairs(sums) do
+        others[#others + 1] = { uid = id, person = sum.person, all = sum.into + sum.out }
     end
     table.sort(others, function(a, b)
         return a.all > b.all or a.all == b.all and a.uid < b.uid
@@ -133,11 +133,32 @@ function reads.members(_, session, member, player, number)
                 has = { rights = own.rights & entry.give, once = own.once > 0 and own.once or nil, day = own.day > 0 and own.day or nil }
             end
             grades[i] = Wire.grades.pack({
-                grade = row.grade, name = row.label, rights = has.rights, once = has.once, day = has.day, fixed = (manages or not entry.change) or nil,
+                grade = row.grade, name = row.label, rights = has.rights, once = has.once, day = has.day, fixed = (not access or manages or not entry.change) or nil,
             })
         end
     end
-    return true, rows, grades, entry and entry.give or nil
+    return rows, grades, entry and entry.give or nil
+end
+
+function reads.members(_, session, member, player, number)
+    local account, kind = managed(session, member, player, number)
+    if not account then
+        return false, kind
+    end
+    return true, Desk.peopleOf(account, kind, { uid = member.person.uid, access = account.access }, Desk.rulesOf(session).features.share ~= false)
+end
+
+---@param reader table { uid, full }
+function Desk.logOf(account, reader)
+    local out = {}
+    for i, row in ipairs(Config.DatabaseLogs(account.id, LOG_COUNT)) do
+        out[i] = Wire.log.pack({
+            id = math.tointeger(row.id), kind = math.tointeger(row.kind), who = math.tointeger(row.uid) == reader.uid and 0 or Members.named(row.who, reader.full),
+            person = math.tointeger(row.about) == reader.uid and 0 or Members.named(row.person, reader.full), rights = math.tointeger(row.rights),
+            text = row.text ~= "" and row.text or nil,
+        })
+    end
+    return out
 end
 
 --@ What happened to the account besides money, the newest first
@@ -149,14 +170,7 @@ function reads.log(_, session, member, player, number)
     if not account then
         return false, why
     end
-    local uid, out = member.person.uid, {}
-    for i, row in ipairs(Config.DatabaseLogs(account.id, LOG_COUNT)) do
-        out[i] = Wire.log.pack({
-            id = math.tointeger(row.id), kind = math.tointeger(row.kind), who = math.tointeger(row.uid) == uid and 0 or Members.named(row.who),
-            person = math.tointeger(row.about) == uid and 0 or Members.named(row.person), rights = math.tointeger(row.rights), text = row.text ~= "" and row.text or nil,
-        })
-    end
-    return true, out
+    return true, Desk.logOf(account, { uid = member.person.uid })
 end
 
 --@ Members

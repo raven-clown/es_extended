@@ -80,6 +80,12 @@ Config.Placing = {
     keys = { place = 38, cancel = 177, left = 174, right = 175, up = 172, down = 173, model = 47 },
 }
 
+--@ The window of staff: finds any account by its number, its owner or its job, shows what is in it and who did what, and freezes it.
+--@ It works from everywhere, once Config.Features.admin is on. For whoever has the ace command.bankadmin, and that is enough to freeze
+--@ accounts there as well. Another name here is another ace: "bank" needs command.bank. false takes the command away, then only the
+--@ export openAdmin opens it, with the ace command.bankadmin
+Config.AdminCommand = "bankadmin"
+
 --@ Meters from the ATM or the counter the server still accepts, for lag
 Config.DistanceSlack = 1.5
 --@ Further away than this many meters it is written to the console as a cheat
@@ -114,6 +120,7 @@ Config.Logs = {
     ["Envelope"] = "blue",
     ["Members"] = "blue",
     ["Account frozen"] = "red",
+    ["Account looked at"] = "blue",
     ["Approval"] = "yellow",
     ["Payroll"] = "blue",
     ["Script"] = false,

@@ -7,7 +7,7 @@
   import { nameOf } from "../../lib/people.js";
   import { more } from "../../lib/scroll.js";
 
-  let { account, book, chosen = null, choose, pay = null, paying = false } = $props();
+  let { account, book, chosen = null, choose, pay = null, paying = false, still = false } = $props();
 
   const brief = (n) => tight(n, 1e6);
   const words = $derived({ none: t("no_rights"), own: t("own_rights") });
@@ -29,12 +29,12 @@
     {#if !grade && (row.into || row.out)}
       <span class="sums">{#if row.into}<i class="into" title="{t('paid_in')} {money(row.into)}">+{brief(row.into)}</i>{/if}{#if row.out}<i title="{t('took_out')} {money(row.out)}">-{brief(row.out)}</i>{/if}</span>
     {/if}
-    <span class="go">{#if !(row.fixed || (account.equal && row.role !== "invited"))}<Icon name="right" size={14} />{/if}</span>
+    {#if !still}<span class="go">{#if !(row.fixed || (account.equal && row.role !== "invited"))}<Icon name="right" size={14} />{/if}</span>{/if}
   </button>
 {/snippet}
 
 {#key account?.number}
-  <div class="rows" use:more in:dissolve>
+  <div class="rows" class:still use:more in:dissolve>
     {#if !book?.ready}
       {#each { length: 5 } as _, i (i)}<div class="row ghost" style="--i:{i}"><i class="ic"></i><i></i><i class="short"></i></div>{/each}
     {:else if book.error}
@@ -86,6 +86,9 @@
   }
   h4:first-child {
     margin-top: 0;
+  }
+  .still .row {
+    grid-template-columns: calc(34 * var(--u)) minmax(0, 1fr) auto;
   }
   .row {
     width: 100%;

@@ -1,5 +1,6 @@
 <script>
   import { tick as paint } from "svelte";
+  import Admin from "./components/admin/Admin.svelte";
   import Atm from "./components/atm/Atm.svelte";
   import Branch from "./components/branch/Branch.svelte";
   import Sign from "./components/sign/Sign.svelte";
@@ -79,7 +80,7 @@
   {#key session}
     <div class="stage t-scrim" class:is-open={bank.visible} class:is-closing={bank.closing}>
       <div class="t-modal" class:is-open={bank.visible} class:is-closing={bank.closing} bind:this={frame} inert={!!bank.slip}>
-        {#if bank.screen === "atm"}<Atm {close} />{:else if bank.screen === "sign"}<Sign {close} />{:else}<Branch {close} />{/if}
+        {#if bank.screen === "atm"}<Atm {close} />{:else if bank.screen === "sign"}<Sign {close} />{:else if bank.screen === "admin"}<Admin {close} />{:else}<Branch {close} />{/if}
       </div>
       {#if bank.slip}<Slip bind:this={paper} slip={bank.slip} close={() => (bank.slip = null)} />{/if}
     </div>

@@ -97,9 +97,14 @@ local OPTIONS <const> = {
             return value == false or type(value) == "table" and Envelope.dayOf(value.from) ~= nil and Envelope.dayOf(value.to) ~= nil
         end, "has to be false or look like { from = \"12-24\", to = \"01-05\" }" },
     },
+    admin = {
+        freeze = { true, yes, "has to be true or false" },
+        looks = { true, yes, "has to be true or false" },
+        most = { 25, count(5, 50), "has to be a whole number from 5 to 50" },
+    },
 }
---@ These change how a bank is used, so a config without them has them off
-local OFF <const> = { card = true, pin = true, approve = true, payAll = true, schedule = true }
+--@ These change how a bank is used or who sees it, so a config without them has them off
+local OFF <const> = { admin = true, card = true, pin = true, approve = true, payAll = true, schedule = true }
 Features.NAMES = {}
 for name in pairs(OPTIONS) do
     Features.NAMES[#Features.NAMES + 1] = name

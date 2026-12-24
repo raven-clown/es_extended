@@ -8,8 +8,9 @@ local book <const> = Accounts.book
 local HOUR <const> = 3600
 
 --@ A name for other players to read
-function Members.named(name)
-    return Config.Recipients.fullName and name or Wire.short(name)
+---@param full boolean|nil Staff reads the whole name
+function Members.named(name, full)
+    return (full or Config.Recipients.fullName) and name or Wire.short(name)
 end
 
 ---@param player table of FrameworkPlayer
@@ -67,10 +68,10 @@ function Members.frozen(account, features)
 end
 
 --@ Whose account it is, for others to read: the name of a person, or the label of a job
-function Members.whose(kind, owner, person, name)
+function Members.whose(kind, owner, person, name, full)
     local job = Rights.jobOf(owner)
     if not job then
-        return Members.named(person)
+        return Members.named(person, full)
     end
     kind = kind and book.kind(kind) or book.kindOfJob(job)
     local entry = kind and kind.jobs and kind.jobs[job]

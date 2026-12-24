@@ -5,7 +5,7 @@
   import { dissolve } from "../lib/motion.js";
   import { more } from "../lib/scroll.js";
 
-  let { book, number } = $props();
+  let { book, number, older = () => read(number, true) } = $props();
 
   const now = $derived.by(() => {
     void book?.rows;
@@ -22,7 +22,7 @@
 
   function roll(e) {
     const node = e.currentTarget;
-    if (node.scrollHeight - node.clientHeight - node.scrollTop < 240) read(number, true);
+    if (node.scrollHeight - node.clientHeight - node.scrollTop < 240) older();
   }
 
   const show = (row) => (bank.slip = { row, account: bank.accounts.find((account) => account.number === number) });

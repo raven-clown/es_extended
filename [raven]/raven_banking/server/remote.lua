@@ -101,6 +101,8 @@ open("getInfo", function(_, channelName)
         end
         features[name] = out
     end
+    --@ The window of staff is nothing a player gets at
+    features.admin = nil
     if features.envelope then
         features.envelope.now = Envelope.inSeason(features.envelope.dates, os.time())
     end

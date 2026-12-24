@@ -2,6 +2,19 @@
 
 All notable changes to raven_banking. Versions follow [semantic versioning](https://semver.org).
 
+## [1.4.0] - 2026-12-24
+
+### Added
+- `admin`: `/bankadmin` opens a window for staff with the ace `command.bankadmin`. It finds any account by its number or a part of it, by the name, the ID or the identifier of the owner, by the name of the account or by a job, and shows every frozen one before you type
+- For each account it shows the balance, also of a player who is away, the owner, the members or grades and what they may do, the money of the last days, the whole history and the events
+- Freezing and unfreezing from there. Freezing needs a reason, the owner reads it
+- `freeze = false` in the switch only lets staff look, `looks` and `most` are for the logs and the length of a list
+- Every look into an account and every freeze is in the logs with who did it
+- Exports `openAdmin` and `findAccounts`
+
+### Changed
+- The switch `admin` is off until you turn it on, so an update changes nothing. A group that has the ace `command` for everything gets the window as soon as it is on
+
 ## [1.3.0] - 2026-12-24
 
 ### Added

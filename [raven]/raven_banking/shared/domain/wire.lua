@@ -7,12 +7,17 @@ local Wire = BankWire
 --@ What a player can ask for. The place in the list is what is sent
 Wire.DO = { "deposit", "withdraw", "transfer", "open", "close", "settings", "invite", "answer", "member", "remove", "leave", "owner", "grade", "keep", "unlock", "code", "judge", "payall", "schedule", "unschedule" }
 Wire.READ = { "history", "number", "people", "player", "members", "log", "schedules", "staff" }
-Wire.DOES, Wire.READS = {}, {}
+--@ What staff can ask for in their own window
+Wire.ADMIN = { "find", "look", "history", "freeze" }
+Wire.DOES, Wire.READS, Wire.ADMINS = {}, {}, {}
 for i, name in ipairs(Wire.DO) do
     Wire.DOES[name] = i
 end
 for i, name in ipairs(Wire.READ) do
     Wire.READS[name] = i
+end
+for i, name in ipairs(Wire.ADMIN) do
+    Wire.ADMINS[name] = i
 end
 
 --@ number, kind and color are numbers of the book, name is what the player called it. balance is nil without the right to see it.
@@ -45,6 +50,10 @@ Wire.log = RavenRow.new({ "id", "kind", "who", "person", "rights", "text" })
 Wire.history = RavenRow.new({ "id", "kind", "amount", "after", "channel", "place", "x", "y", "who", "other", "person", "note" })
 
 Wire.people = RavenRow.new({ "number", "person" })
+
+--@ An account for staff. owner is an identifier or a job, id is the server id of the owner while they are here, frozen is the reason and
+--@ since when that was, opened is when the account was made
+Wire.found = RavenRow.new({ "number", "kind", "color", "balance", "name", "person", "owner", "id", "frozen", "since", "opened", "coded", "closed" })
 
 --@ Text of a player without signs that do harm or do not show, and not longer than most letters
 ---@return string|nil nil when nothing is left

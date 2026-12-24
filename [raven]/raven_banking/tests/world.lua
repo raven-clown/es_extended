@@ -528,6 +528,63 @@ function W.database()
             end
         end)
     end
+    local function forStaff(row)
+        row = copy(row)
+        local who = person(row.owner)
+        row.uid, row.person, row.created = who and who.uid, who and who.name, row.created or os.time()
+        return row
+    end
+    function Config.DatabaseSeen(number)
+        return step(function()
+            local row = find(W.accounts, "number", number)
+            return row and row.state ~= M.PENDING and forStaff(row) or nil
+        end)
+    end
+    function Config.DatabaseFind(want, kinds, most)
+        return step(function()
+            local out, known = {}, {}
+            for _, kind in ipairs(kinds) do
+                known[kind] = true
+            end
+            local function has(text, part)
+                return text and text:lower():find(part:lower(), 1, true) ~= nil
+            end
+            for _, plain in ipairs(W.accounts) do
+                local row = forStaff(plain)
+                local fits = not want and row.frozen > 0 and row.state == M.OPEN
+                if want then
+                    fits = has(row.person, want.text) or has(row.name, want.text) or row.owner == want.text or want.owner == row.owner
+                        or want.digits and has(tostring(row.number), want.digits)
+                    for _, owner in ipairs(want.owners or {}) do
+                        fits = fits or row.owner == owner
+                    end
+                end
+                if fits and known[row.kind] and row.state ~= M.PENDING then
+                    row.first = want and (row.number == want.number and 2 or row.owner == (want.owner or want.text) and 1) or 0
+                    out[#out + 1] = row
+                end
+            end
+            table.sort(out, function(a, b)
+                if a.first ~= b.first then
+                    return a.first > b.first
+                end
+                return a.id < b.id
+            end)
+            for i = most + 1, #out do
+                out[i] = nil
+            end
+            return out
+        end)
+    end
+    function Config.DatabaseMoney(identifiers)
+        return step(function()
+            local out = {}
+            for _, identifier in ipairs(identifiers) do
+                out[identifier] = W.users[identifier] and W.users[identifier].bank
+            end
+            return out
+        end)
+    end
     function Config.DatabaseAccountOf(id)
         return step(function()
             local row = find(W.accounts, "id", id)
@@ -1545,9 +1602,9 @@ end
 
 local FILES <const> = {
     "shared/domain/number", "shared/domain/limits", "shared/domain/move", "shared/domain/office", "shared/domain/wire", "shared/domain/envelope", "shared/domain/features", "shared/domain/rights",
-    "shared/domain/book",
+    "shared/domain/book", "shared/domain/search",
 }
-local SERVER <const> = { "locks", "people", "accounts", "history", "members", "changes", "main_account", "moves", "places", "main", "remote", "envelopes", "pin", "approvals", "payroll", "schedules", "sharing", "closing", "freeze", "exports", "clean" }
+local SERVER <const> = { "locks", "people", "accounts", "history", "members", "changes", "main_account", "moves", "places", "main", "remote", "envelopes", "pin", "approvals", "payroll", "schedules", "sharing", "closing", "freeze", "admin", "exports", "clean" }
 
 function W.boot(change)
     handlers, threads = {}, {}

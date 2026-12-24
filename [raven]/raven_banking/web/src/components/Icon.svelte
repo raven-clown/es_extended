@@ -49,6 +49,8 @@
     <path d="M12 4 3 19.500h18zM12 10v4.500M12 17h.01" />
   {:else if name === "repeat"}
     <path d="M4.500 11V9.500a3 3 0 0 1 3-3h11M15.500 3.500l3 3-3 3M19.500 13v1.500a3 3 0 0 1-3 3h-11M8.500 20.500l-3-3 3-3" />
+  {:else if name === "search"}
+    <circle cx="10.500" cy="10.500" r="6" /><path d="m15 15 5 5" />
   {:else if name === "copy"}
     <rect x="8.500" y="8.500" width="11" height="11" rx="2" /><path d="M15.500 5.500a1 1 0 0 0-1-1h-9a1 1 0 0 0-1 1v9a1 1 0 0 0 1 1" />
   {/if}

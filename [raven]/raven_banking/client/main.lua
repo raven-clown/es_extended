@@ -80,7 +80,9 @@ local function add(place, point)
             return not Place.busy() and Things.jobOk(place.jobs, job and job.name, job and job.grade)
         end,
         onExit = function()
-            Window.close()
+            if not Window.staffed() then
+                Window.close()
+            end
         end,
     })
 end
@@ -194,6 +196,14 @@ RegisterNetEvent("raven_banking:place", function(placeIndex)
         Window.close()
         Place.start(place)
     end
+end)
+
+RegisterNetEvent("raven_banking:admin", function()
+    if next(blocked) or Place.busy() then
+        TriggerServerEvent("raven_banking:leave")
+        return tell("refused", "error")
+    end
+    Window.admin()
 end)
 
 Window.book = book

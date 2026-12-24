@@ -18,6 +18,12 @@ export function daysOf(book, now) {
   return rows;
 }
 
+export function barsOf(days, least = 0.03) {
+  const high = Math.max(0, ...days.flatMap((day) => [day.into, day.out]));
+  const part = (n) => (n > 0 ? Math.max(least, n / high) : 0);
+  return days.map((day) => ({ into: part(day.into), out: part(day.out) }));
+}
+
 export function scaleOf(values) {
   const high = Math.max(0, ...values);
   if (!high) return { to: 1, ticks: [0] };

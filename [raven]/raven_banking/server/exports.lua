@@ -284,3 +284,18 @@ end)
 open("open", function(_, playerId, channel)
     return Desk.open(tonumber(playerId), channel)
 end)
+
+--@ Opens the window of staff, for an admin menu. The player needs the ace of the command all the same
+open("openAdmin", function(_, playerId)
+    return BankAdmin.open(tonumber(playerId))
+end)
+
+--@ Accounts by a number or a part of it, the name, the identifier or the server id of the owner, or a job. Without a text every frozen one:
+--@ { { number, kind, name, owner, person, balance, frozen = reason, closed, source = server id of the owner }, ... }. false, "not_here"
+--@ while Config.Features.admin is off
+open("findAccounts", function(_, text)
+    if not book.features.admin then
+        return false, "not_here"
+    end
+    return BankAdmin.find(text ~= nil and tostring(text) or nil)
+end)
