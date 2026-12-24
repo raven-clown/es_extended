@@ -1,0 +1,382 @@
+BillWindow = {}
+
+--@ The page. It gets words and labels from here and sends back what the player wants
+
+local Window, Wire, Bill, Issue = BillWindow, BillWire, BillBill, BillIssue
+local L <const> = Config.Locale
+--@ $%s in a text is an amount of money, with the sign of the config
+for key, text in pairs(L) do
+    if type(text) == "string" then
+        L[key] = text:gsub("%$%%s", function()
+            return tostring(Config.Currency):gsub("%%", "%%%%") .. "%s"
+        end)
+    end
+end
+local ANSWER_MS <const> = 30000
+--@ How often the pad looks who is close, and how many it asks the server about at most
+local NEAR_MS <const>, NEAR_MOST <const> = 700, 16
+
+--@ { name, place, agency, grade } while a window is open
+local open = nil
+--@ Requests the server has not answered yet: { [number] = cb }
+local waiting, last = {}, 0
+
+--@ main.lua fills these in
+Window.book = nil
+Window.read = function(...) end
+Window.closed = function() end
+
+local function send(action, data)
+    data = data or {}
+    data.action = action
+    SendNUIMessage(data)
+end
+
+--@ The key that closed the window would open the pause menu
+local function holdPause()
+    CreateThread(function()
+        local stop = GetGameTimer() + 350
+        while GetGameTimer() < stop do
+            DisableControlAction(0, 199, true)
+            DisableControlAction(0, 200, true)
+            Wait(0)
+        end
+    end)
+end
+
+---@return string|nil name "bills" or "pad"
+function Window.shown()
+    return open and open.name
+end
+
+---@return string|nil name of the place of config.places.lua it was opened at
+function Window.place()
+    return open and open.place
+end
+
+--@ 25000 as 25,000
+function Window.money(value)
+    local digits = tostring(value)
+    if math.type(value) ~= "integer" then
+        return digits
+    end
+    local sign, rest = digits:match("^(%-?)(%d+)$")
+    return sign .. rest:reverse():gsub("(%d%d%d)", "%1,"):reverse():gsub("^,", "")
+end
+
+local function placeName(x, y)
+    if not x or not y then
+        return nil
+    end
+    local name = RavenHooks.ask("PlaceName", nil, x, y)
+    return type(name) == "string" and name ~= "" and name or nil
+end
+
+--@ What a bill is called when no agency wrote it
+local function senderOf(row)
+    local agency = type(row.agency) == "number" and Window.book.agencies[row.agency] or nil
+    if agency then
+        return agency.label, agency
+    end
+    return type(row.agency) == "string" and row.agency or L.ui[Bill.KINDS[row.kind]] or "", nil
+end
+
+local function billsOf(rows)
+    local out = {}
+    for i, row in ipairs(Wire.bills.unpackAll(rows or {})) do
+        local sender, agency = senderOf(row)
+        local lines = {}
+        for place, line in ipairs(row.lines or {}) do
+            local template = agency and type(line[1]) == "number" and agency.templates[line[1]]
+            lines[place] = { label = template and template.label or tostring(line[1] or sender), amount = line[2] }
+        end
+        out[i] = {
+            id = row.id, kind = Bill.KINDS[row.kind], sender = sender, amount = row.amount, paid = row.paid, held = row.held or 0, state = Bill.STATES[row.state], left = row.left,
+            who = row.issuer, where = placeName(row.x, row.y), at = row.created, lines = lines, note = row.note, closed = row.closed, auto = row.how == Bill.AUTO,
+        }
+    end
+    return out
+end
+
+local function look(name)
+    local set = Config.Look or {}
+    return { scale = tonumber(set.scale) or 1, side = set[name] or "center", top = set.slipTop == true, seconds = tonumber(set.slipSeconds) or 9 }
+end
+
+local function common(name)
+    return {
+        locale = L.ui, months = L.months, currency = Config.Currency, look = look(name), idle = tonumber(Config.IdleSeconds) or nil,
+        most = Config.AmountMost,
+    }
+end
+
+--@ Everybody who waits hears that nothing comes any more
+local function drop()
+    local left = waiting
+    waiting = {}
+    for _, cb in pairs(left) do
+        cb({ ok = false })
+    end
+end
+
+local function show(name, place, data)
+    local again = open ~= nil
+    if again then
+        drop()
+    end
+    open = { name = name, place = place, agency = data.agency, grade = data.grade }
+    local message = common(name)
+    message.screen = name
+    for key, value in pairs(data.page) do
+        message[key] = value
+    end
+    send("open", message)
+    if not again then
+        SetNuiFocus(true, true)
+    end
+    RavenHooks.run("Opened", name)
+end
+
+function Window.bills(place, data)
+    local features = Window.book.features
+    local accounts = {}
+    for i, account in ipairs(Wire.accounts.unpackAll(data[6] or {})) do
+        accounts[i] = { number = tostring(account.number), name = account.name, balance = account.balance }
+    end
+    show("bills", place, { page = {
+        bills = billsOf(data[1]), cash = data[2], bank = data[3], over = billsOf(data[4]), more = data[5] == true, accounts = accounts, order = Window.book.order,
+        rules = {
+            pay = features.pay ~= false, part = features.pay and features.pay.part, all = features.pay and features.pay.all, choose = features.pay and features.pay.choose,
+            history = features.history ~= false, collect = features.collect ~= false and (features.collect.due or features.collect.income or features.collect.sweep),
+        },
+    } })
+end
+
+--@ Who is close, the nearest first. The server decides who really shows up
+---@return integer[] ids, table<string, number> apart
+local function close(distance)
+    local me, mine = PlayerId(), GetEntityCoords(PlayerPedId())
+    local list, apart = {}, {}
+    for _, player in ipairs(GetActivePlayers()) do
+        local ped = player ~= me and GetPlayerPed(player) or 0
+        if ped ~= 0 then
+            local meters = #(mine - GetEntityCoords(ped))
+            if meters <= distance then
+                list[#list + 1] = { id = GetPlayerServerId(player), meters = meters }
+            end
+        end
+    end
+    table.sort(list, function(a, b)
+        return a.meters < b.meters
+    end)
+    local ids = {}
+    for i = 1, math.min(#list, NEAR_MOST) do
+        ids[i] = list[i].id
+        apart[tostring(list[i].id)] = math.floor(list[i].meters * 10 + 0.5) / 10
+    end
+    return ids, apart
+end
+
+local function keyOf(ids)
+    local sorted = {}
+    for i, id in ipairs(ids) do
+        sorted[i] = id
+    end
+    table.sort(sorted)
+    return table.concat(sorted, ",")
+end
+
+--@ Asks the server and answers cb when it did
+---@param shape fun(...): table What the page gets from the values of the server
+local function ask(event, cb, shape, ...)
+    last = last + 1
+    local request = last
+    waiting[request] = function(data, ...)
+        cb(data or shape(...))
+    end
+    TriggerServerEvent(event, request, ...)
+    SetTimeout(ANSWER_MS, function()
+        if waiting[request] then
+            waiting[request] = nil
+            cb({ ok = false, text = L.database })
+        end
+    end)
+end
+
+--@ Runs only while the pad is open. The server is asked when somebody came or went, how far they are the client knows itself
+local function watch(session)
+    CreateThread(function()
+        local known, told = nil, nil
+        while open == session do
+            local ids, apart = close(session.agency.distance)
+            local key = keyOf(ids)
+            if key ~= known then
+                known = key
+                if #ids == 0 then
+                    send("people", { people = {} })
+                else
+                    ask("raven_billing:read", function(data)
+                        if open ~= session or not data.ok then
+                            return
+                        end
+                        send("people", { people = data.people })
+                    end, function(rows)
+                        return { ok = true, people = Wire.people.unpackAll(rows) }
+                    end, Wire.READS.near, ids)
+                end
+            end
+            local text = json.encode(apart)
+            if text ~= told then
+                told = text
+                send("apart", { apart = apart })
+            end
+            Wait(NEAR_MS)
+        end
+    end)
+end
+
+function Window.pad(place, data)
+    local book = Window.book
+    local agency, grade = book.agencies[data[1]], data[2]
+    if not agency then
+        return
+    end
+    local templates, kinds = {}, {}
+    for i, template in ipairs(agency.templates) do
+        templates[i] = { index = template.index, label = template.label, min = template.min, max = template.max }
+    end
+    for i, kind in ipairs(book.writes(agency)) do
+        local seconds, asks = book.terms(kind, agency)
+        kinds[i] = { index = kind, name = Bill.KINDS[kind], label = L.ui[Bill.KINDS[kind]], minutes = seconds // 60, asks = asks, answer = book.kinds[kind].answer }
+    end
+    local coords = GetEntityCoords(PlayerPedId())
+    show("pad", place, { agency = agency, grade = grade, page = {
+        agency = agency.label, templates = templates, kinds = kinds, custom = Issue.reaches(agency.custom, grade), rankMost = Issue.most(agency, grade) or 0,
+        lines = tonumber(Config.LinesMost) or 6, noteMost = tonumber(Config.NoteMost) or 120, reasonMost = tonumber(Config.ReasonMost) or 60, where = placeName(coords.x, coords.y),
+        collect = book.features.collect ~= false,
+    } })
+    watch(open)
+end
+
+---@return boolean closed
+function Window.close()
+    if not open then
+        return false
+    end
+    local was = open
+    open = nil
+    send("close")
+    SetNuiFocus(false, false)
+    holdPause()
+    drop()
+    Window.closed()
+    RavenHooks.run("Closed", was.name)
+    return true
+end
+
+function Window.update(rows, cash, bank)
+    if open and open.name == "bills" then
+        send("bills", { bills = billsOf(rows), cash = cash, bank = bank })
+    end
+end
+
+--@ Money was taken by itself
+function Window.slip(money, bank, other, owed, left)
+    if not RavenHooks.allow("ShowSlip", { money = money, bank = bank, other = other, owed = owed, left = left }) then
+        return
+    end
+    local message = common("slip")
+    message.slip = { money = money, bank = bank, other = other, owed = owed, left = left }
+    send("slip", message)
+end
+
+function Window.answer(request, ok, ...)
+    local cb = waiting[request]
+    if not cb then
+        return
+    end
+    waiting[request] = nil
+    if ok then
+        return cb(nil, ...)
+    end
+    local line, kind = Window.read(...)
+    cb({ ok = false, text = line, waits = kind == "info" or nil })
+end
+
+local function whole(value)
+    value = tonumber(value)
+    return value and math.tointeger(value) or nil
+end
+
+local function on(name, screen, run)
+    RegisterNUICallback(name, function(data, cb)
+        if not open or open.name ~= screen or type(data) ~= "table" then
+            return cb({ ok = false })
+        end
+        run(data, cb)
+    end)
+end
+
+--@ "cash" and "bank" travel as 1 and 2, an account as its number
+local function fromOf(value)
+    return value == "cash" and 1 or value == "bank" and 2 or type(value) == "string" and value ~= "" and value or nil
+end
+
+local function act(name, cb, shape, ...)
+    ask("raven_billing:do", cb, shape, Wire.DOES[name], ...)
+end
+
+local function paid(amount)
+    return { ok = true, amount = amount }
+end
+
+local function fine()
+    return { ok = true }
+end
+
+on("pay", "bills", function(data, cb)
+    act("pay", cb, paid, whole(data.id), whole(data.amount), fromOf(data.from))
+end)
+
+on("payAll", "bills", function(data, cb)
+    act("payAll", cb, paid, fromOf(data.from))
+end)
+
+on("accept", "bills", function(data, cb)
+    act("accept", cb, fine, whole(data.id))
+end)
+
+on("decline", "bills", function(data, cb)
+    act("decline", cb, fine, whole(data.id))
+end)
+
+on("history", "bills", function(data, cb)
+    ask("raven_billing:read", cb, function(rows, more)
+        return { ok = true, rows = billsOf(rows), more = more == true }
+    end, Wire.READS.history, whole(data.before) or 0)
+end)
+
+on("issue", "pad", function(data, cb)
+    local lines = {}
+    for i, line in ipairs(type(data.lines) == "table" and data.lines or {}) do
+        lines[i] = { whole(line.index) or 0, whole(line.amount), type(line.text) == "string" and line.text or nil }
+    end
+    act("issue", cb, function(id)
+        return { ok = true, id = id }
+    end, whole(data.kind), whole(data.target), lines, type(data.note) == "string" and data.note ~= "" and data.note or nil)
+end)
+
+RegisterNUICallback("close", function(data, cb)
+    cb({ ok = true })
+    if Window.close() and type(data) == "table" and data.idle then
+        Config.Hooks.Notify(L.idle_closed, "info", "idle_closed")
+    end
+end)
+
+AddEventHandler("onResourceStop", function(name)
+    if name == GetCurrentResourceName() and open then
+        SetNuiFocus(false, false)
+    end
+end)
+
+return Window

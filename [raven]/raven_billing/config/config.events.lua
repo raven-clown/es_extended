@@ -1,0 +1,23 @@
+--@ Event names of your framework
+Config.EventRoute = {
+    --@ client
+    notify = "esx:showNotification",
+    playerLoaded = "esx:playerLoaded",
+    setJob = "esx:setJob",
+    playerLogout = "esx:onPlayerLogout",
+    --@ server
+    serverPlayerLoaded = "esx:playerLoaded",
+    playerDropped = "esx:playerDropped",
+    moneyAdded = "esx:addAccountMoney",
+    moneyRemoved = "esx:removeAccountMoney",
+    moneySet = "esx:setAccountMoney",
+    itemGiven = "esx:onGiveInventoryItem",
+    serverSetJob = "esx:setJob",
+    serverSetDuty = "esx:setDuty",
+}
+
+--@ What raven_billing tells other scripts on the server, bill is a table like the export getBills gives:
+--@   raven_billing:created     (bill)
+--@   raven_billing:paid        (bill, amount, byItself)      every time something was paid, bill.state is "paid" with the last of it
+--@   raven_billing:overdue     (bill)                        its time is over
+--@   raven_billing:cancelled   (bill, reason, refund)
