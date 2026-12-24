@@ -716,7 +716,10 @@ button.box:hover {
 }
 
 .can {
+  padding-bottom: 3rem;
   line-height: 1.75;
+  -webkit-mask-image: linear-gradient(#000 calc(100% - 4rem), transparent);
+  mask-image: linear-gradient(#000 calc(100% - 4rem), transparent);
 }
 
 .lines {
@@ -769,6 +772,13 @@ button.box:hover {
 .ranks th {
   padding: 0 0.8rem 1.4rem;
   font-weight: 400;
+}
+
+.ranks.stays th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: #131722;
 }
 
 .ranks th .field {

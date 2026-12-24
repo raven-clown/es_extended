@@ -21,8 +21,12 @@ Config.Rights = {
     { group = "cars", name = "car_remove", feature = "cars", resource = "raven_garage" },
     { group = "cars", name = "car_rules", feature = "carRules", resource = "raven_garage" },
     { group = "cars", name = "car_lock", feature = "carLock", resource = "raven_garage" },
-    --@ Rights of another resource. They are shown while it runs. label is the text of the window
-    -- { group = "bank", name = "bank_see", resource = "raven_banking", label = "See the account" },
+    { group = "bank", name = "bank_see", feature = "bank", resource = "raven_banking" },
+    { group = "bank", name = "bank_in", feature = "bank", resource = "raven_banking" },
+    { group = "bank", name = "bank_out", feature = "bank", resource = "raven_banking" },
+    { group = "bank", name = "bank_manage", feature = "bank", resource = "raven_banking" },
+    --@ Rights of your own script. They are shown while it runs. label is the text of the window
+    -- { group = "gang", name = "shop", resource = "my_shop", label = "Use the shop" },
 }
 
 Config.Defaults = {
@@ -49,8 +53,8 @@ Config.Defaults = {
     --@ name never changes once gangs exist, label is what players read. "all" is every right
     ranks = {
         { name = "leader", label = "Leader", rights = "all" },
-        { name = "deputy", label = "Deputy", rights = { "invite", "kick", "rank", "reserve", "seen", "notice", "history", "car_take", "car_put", "car_rules" } },
-        { name = "member", label = "Member", rights = { "invite", "seen", "history", "car_take", "car_put" } },
+        { name = "deputy", label = "Deputy", rights = { "invite", "kick", "rank", "reserve", "seen", "notice", "history", "car_take", "car_put", "car_rules", "bank_see", "bank_in", "bank_out" } },
+        { name = "member", label = "Member", rights = { "invite", "seen", "history", "car_take", "car_put", "bank_see", "bank_in" } },
     },
     --@ The rights of a reserve, whatever their rank is
     reserve = { "seen" },

@@ -310,8 +310,10 @@ export function boardChange(board, { id, gang, rev }) {
 // Only the one right changes. A right of a script that started later is not known here and stays as it is
 export const withRight = (rights, name, on) => [...rights.filter((right) => right !== name), ...(on ? [name] : [])];
 
-const sorted = (draft) => JSON.stringify(draft.map((rank) => ({ ...rank, rights: [...rank.rights].sort() })));
-export const sameDraft = (a, b) => sorted(a) === sorted(b);
+const sorted = (draft, shown) => JSON.stringify(draft.map((rank) => ({ ...rank, rights: rank.rights.filter((right) => !shown || shown.includes(right)).sort() })));
+
+// shown: the rights that are on the page now, the server leaves the others as they are
+export const sameDraft = (a, b, shown) => sorted(a, shown) === sorted(b, shown);
 
 // Stories. The states have the numbers of the server
 export const [WAITING, RUNNING, PAUSED, ENDED, CANCELLED] = [1, 2, 3, 4, 5];

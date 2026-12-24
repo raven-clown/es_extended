@@ -7,7 +7,7 @@ AddType("family", {
     },
     ranks = {
         { name = "leader", label = "Head", rights = "all" },
-        { name = "elder", label = "Elder", rights = { "invite", "kick", "rank", "seen", "notice", "history", "car_take", "car_put", "car_rules" } },
-        { name = "member", label = "Relative", rights = { "seen", "history", "car_take", "car_put" } },
+        { name = "elder", label = "Elder", rights = { "invite", "kick", "rank", "seen", "notice", "history", "car_take", "car_put", "car_rules", "bank_see", "bank_in", "bank_out" } },
+        { name = "member", label = "Relative", rights = { "seen", "history", "car_take", "car_put", "bank_see", "bank_in" } },
     },
 })
