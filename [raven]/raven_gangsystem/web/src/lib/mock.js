@@ -1,0 +1,307 @@
+// The page in a browser without the game: made-up gangs and a small stand-in for the server.
+// ?page=board  ?off=history,reserve  ?as=alone|member|leader  ?view  ?invite  ?theme=#e5484d
+import locale from "virtual:mock-locale";
+import { setMock } from "./nui.js";
+
+const query = new URLSearchParams(location.search);
+const off = (query.get("off") || "").split(",").filter(Boolean);
+const as = query.get("as") || "leader";
+const NOW = query.get("now") ? Number(query.get("now")) : Math.floor(Date.now() / 1000);
+const DAY = 86400;
+
+const RIGHTS = [
+  ["invite", "people", "invite"],
+  ["kick", "people", "kick"],
+  ["rank", "people", "promote"],
+  ["reserve", "people", "reserve"],
+  ["seen", "people", "seen"],
+  ["notice", "gang", "notice"],
+  ["edit", "gang"],
+  ["history", "gang", "history"],
+];
+const ALL = RIGHTS.map((r) => r[0]);
+const COUNCIL = ["see", "create", "edit", "disband", "restore", "add", "kick", "rank", "wait", "protect", "log"];
+const DEEDS = "created disbanded restored joined added left kicked rank leader reserve main rights notice name tag look tier most marks protected unprotected wait_cleared".split(" ");
+
+const names = "window board council create disband invite kick leave promote ranks reserve wait notice history profile seen protect marks logo logoLink cards job".split(" ");
+const features = Object.fromEntries(names.map((name) => [name, !["logo", "logoLink", "cards", "job"].includes(name) && !off.includes(name)]));
+const on = (name) => features[name];
+
+const tiers = (list) => list.map(([name, members, reserve]) => ({ name, members, reserve: on("reserve") ? reserve : 0, off: [] }));
+const letters = tiers([["S", 20, 4], ["A", 20, 4], ["B", 20, 2], ["C", 15, 0], ["F", 10, 0]]);
+const ranks = [
+  { name: "leader", label: "Leader", rights: ALL },
+  { name: "deputy", label: "Deputy", rights: ["invite", "kick", "rank", "reserve", "seen", "notice", "history"] },
+  { name: "member", label: "Member", rights: ["invite", "seen", "history"] },
+];
+const kind = (name, label, more = {}) => ({ name, label, tiers: letters, ranks, reserve: ["seen"], off: [], ...more });
+
+const config = {
+  features,
+  theme: query.get("theme") || "#0aaffb",
+  scale: Number(query.get("scale")) || 1,
+  sounds: false,
+  columns: { joined: true, seen: on("seen"), sex: query.has("sex") },
+  name: { least: 2, most: 24 },
+  tag: { least: 2, most: 4 },
+  notice: 200,
+  reason: 80,
+  editHours: 24,
+  colors: ["ce702e", "d8a52c", "5ca854", "2c968c", "3f78c8", "7a62ce", "c25594", "8a92a0", "c4443c", "4a4f5c"],
+  shapes: ["shield", "hex", "diamond", "disc", "flag", "cut"],
+  logos: [],
+  logoBy: "council",
+  marks: on("marks") ? [{ name: "blacklist", label: "Blacklist", color: "red" }] : [],
+  rights: RIGHTS.map(([name, group, feature], bit) => ({ name, bit, group, feature })).filter((r) => !r.feature || on(r.feature)),
+  types: [
+    kind("gang", "Gang"),
+    kind("family", "Family", { tiers: tiers([["Gold", 20, 0], ["Silver", 15, 0], ["Bronze", 10, 0]]) }),
+    kind("mc", "MC"),
+    kind("lady", "Women"),
+  ].slice(0, Number(query.get("types")) || 4),
+  create: on("create") ? { price: 50000, account: "bank", types: ["gang", "family"] } : null,
+  perType: false,
+  keep: 7,
+  invite: on("invite") ? { id: true, distance: 5 } : null,
+  wait: on("wait") ? { kick: 7, leave: 14, disband: 0 } : null,
+  leaderPast: on("profile"),
+  council: { rights: COUNCIL, public: query.get("public") !== "0", ownGang: false },
+  deeds: DEEDS,
+  groups: ["people", "ranks", "gang"],
+  whys: ["left", "kicked", "disbanded", "removed"],
+};
+
+const GANGS = [
+  ["gang", "A", "Harbour Hawks", "HWK", "ce702e", "shield"],
+  ["gang", "S", "Vinewood Exiles", "VX", "7a62ce", "hex", 18, ["blacklist"]],
+  ["gang", "S", "Kings of Davis", "KNG", "d8a52c", "cut", 22],
+  ["gang", "A", "Grove Runners", "GRV", "5ca854", "flag", 17, null, 5],
+  ["gang", "A", "Northside Crew", "NSC", "3f78c8", "disc", 12],
+  ["gang", "B", "Salt Tide", "SALT", "2c968c", "hex", 9],
+  ["gang", "B", "Rosewood", "RSW", "c25594", "diamond", 14],
+  ["gang", "B", "Old Town", "OLD", "8a92a0", "disc", 11],
+  ["gang", "C", "Ember", "EMB", "c4443c", "flag", 7],
+  ["gang", "F", "Night Shift", "NS", "4a4f5c", "shield", 4],
+  ["family", "Gold", "Casa Moretti", "MOR", "c4443c", "shield", 16],
+  ["family", "Bronze", "The Lindqvists", "LND", "3f78c8", "flag", 6],
+  ["mc", "A", "Iron Saints", "ISMC", "8a92a0", "disc", 15],
+  ["lady", "B", "Black Orchids", "ORC", "7a62ce", "diamond", 8],
+];
+
+const tierOf = (type, name) => config.types.find((k) => k.name === type)?.tiers.find((k) => k.name === name);
+const board = new Map();
+GANGS.forEach(([type, tier, name, tag, color, shape, count, marks, protect], i) => {
+  const room = tierOf(type, tier);
+  if (!room) return;
+  board.set(i + 1, {
+    id: i + 1, type, tier, name, tag, color, shape, count: count || 0, most: room.members, spares: room.reserve, created: NOW - (60 - i) * DAY,
+    marks: on("marks") ? marks || undefined : undefined, protect: on("protect") && protect ? NOW + protect * DAY : undefined,
+  });
+});
+
+const person = (n, name, rank, joined, by, seen, more = {}) => ({ n, name, rank, joined: NOW - joined * DAY, by, sex: n % 3 ? "m" : "f", on: seen === 0 || undefined, seen: on("seen") ? (seen === 0 ? NOW : NOW - seen * DAY) : undefined, ...more });
+let members = [
+  person(1, "Gavin Porter", 1, 52, null, 0),
+  person(2, "May Sutherland", 2, 52, "Gavin Porter", 0),
+  person(3, "Theo Barnes", 2, 45, "Gavin Porter", 1),
+  person(4, "Tom Tanner", 3, 33, "May Sutherland", 0),
+  person(5, "Noah Reed", 3, 30, "May Sutherland", 0),
+  person(6, "Pim Chandler", 3, 23, "Theo Barnes", 3),
+  person(7, "Banks Goodwin", 3, 21, "Theo Barnes", 12),
+  person(8, "Mara Lindholm", 3, 17, "May Sutherland", 16),
+  person(9, "Fay Waters", 3, 4, "May Sutherland", 0, { reserve: true }),
+  person(10, "Oak Mercer", 3, 2, "May Sutherland", 2, { reserve: true }),
+];
+if (!on("reserve")) members = members.map(({ reserve, ...m }) => m);
+
+let notice = on("notice") ? { text: "Eight o'clock at the harbour tonight. Bring two vans.", by: "May Sutherland", at: NOW - 7200 } : undefined;
+let own = {};
+const me = { leader: 1, member: 4 }[as];
+let nextDeed = 40;
+let rev = 1;
+
+function head(id) {
+  const line = board.get(id);
+  if (id !== 1) return { ...line, main: line.count, spare: 0, tierSet: line.tier };
+  const spare = members.filter((m) => m.reserve).length;
+  Object.assign(line, { count: members.length });
+  return { ...line, main: members.length - spare, spare, notice, ranks: on("ranks") ? own : undefined, tierSet: line.tier };
+}
+
+const maskOf = (list) => RIGHTS.reduce((sum, [name, , feature], i) => sum + (list.includes(name) && (!feature || on(feature)) ? 2 ** i : 0), 0);
+
+function mine() {
+  const m = members.find((k) => k.n === me);
+  if (!m) return null;
+  const rank = ranks[m.rank - 1];
+  return { n: m.n, rank: m.rank, mask: maskOf((m.rank > 1 && own[rank.name]?.rights) || rank.rights) };
+}
+
+const councilMask = on("council") && query.get("council") !== "0" ? 2 ** COUNCIL.length - 1 : 0;
+const wait = on("wait") && as === "alone" && query.has("wait") ? { till: NOW + 4 * DAY, why: 2 } : undefined;
+const first = () => ({
+  own: mine() ? { gang: head(1), me: mine(), members } : undefined,
+  create: on("create") && !mine() ? true : undefined,
+  council: councilMask,
+  wait,
+  now: NOW,
+});
+
+const post = (action, data) => setTimeout(() => window.postMessage({ action, ...data }, "*"), 60);
+
+function moved(gone = [], rows = []) {
+  const change = { id: 1, gone, head: head(1), rows };
+  post("changed", { change, me: mine() });
+  post("office", { change });
+  post("board", { id: 1, gang: board.get(1), rev: ++rev });
+}
+
+const deed = (id, hours, what, by, who, before, after, council) => ({ id, at: NOW - hours * 3600, what: DEEDS.indexOf(what) + 1, by, who, before, after, council, tag: "HWK", gang: "Harbour Hawks" });
+let deeds = [
+  deed(30, 1, "reserve", "May Sutherland", "Oak Mercer"),
+  deed(29, 2, "notice", "May Sutherland", null, null, "Eight o'clock at the harbour tonight. Bring two vans."),
+  deed(28, 22, "kicked", "Gavin Porter", "Paul Windsor", null, "Sold our van"),
+  deed(27, 30, "left", "Mint Dawson", "Mint Dawson"),
+  deed(26, 52, "joined", "May Sutherland", "Oak Mercer"),
+  deed(25, 75, "rank", "Gavin Porter", "May Sutherland", "Member", "Deputy"),
+  deed(24, 99, "joined", "May Sutherland", "Fay Waters"),
+  deed(23, 122, "tier", "Navin Sax", null, "B", "A", true),
+  deed(22, 170, "rights", "Gavin Porter"),
+  deed(21, 240, "marks", "Navin Sax", null, null, "", true),
+  deed(20, 300, "name", "Gavin Porter", null, "Dock Hawks", "Harbour Hawks"),
+  deed(19, 700, "joined", "Theo Barnes", "Banks Goodwin"),
+];
+const GROUP = { people: "joined added left kicked wait_cleared", ranks: "rank leader reserve main rights", gang: "created disbanded restored notice name tag look tier most marks protected unprotected" };
+
+const past = [
+  { type: "gang", name: "Harbour Hawks", tag: "HWK", color: "ce702e", shape: "shield", joined: NOW - 51 * DAY, left: NOW - DAY, why: 2, reason: "Sold our van" },
+  { type: "gang", name: "Grove Runners", tag: "GRV", color: "5ca854", shape: "flag", joined: NOW - 103 * DAY, left: NOW - 67 * DAY, why: 1 },
+  { type: "gang", name: "Old Town", tag: "OLD", color: "8a92a0", shape: "disc", joined: NOW - 144 * DAY, left: NOW - 106 * DAY, why: 3 },
+];
+let waits = [
+  { key: 1, name: "Paul Windsor", till: NOW + 6 * DAY, at: NOW - DAY, why: 2, tag: "HWK", gang: "Harbour Hawks" },
+  { key: 2, name: "Mint Dawson", till: NOW + 13 * DAY, at: NOW - 2 * DAY, why: 1, tag: "HWK", gang: "Harbour Hawks" },
+];
+let gone = [{ id: 90, type: "gang", name: "Paper Tigers", tag: "PT", color: "d8a52c", shape: "diamond", at: NOW - 3 * DAY, till: NOW + 4 * DAY, count: 6 }];
+
+const other = (id) => Array.from({ length: board.get(id).count }, (_, i) => person(id * 100 + i, `${["Alex", "Sam", "Robin", "Kim", "Lee", "Chris", "Toni"][(id + i) % 7]} ${["Stone", "Marsh", "Vega", "Holt", "Pike"][(id * 3 + i) % 5]}`, i === 0 ? 1 : i < 3 ? 2 : 3, 40 - i, null, i % 4));
+
+const LOOK = {
+  own: () => first(),
+  board: () => ({ epoch: 1, rev, whole: true, rows: [...board.values()], gone: [] }),
+  history: (id, group) => ({ rows: deeds.filter((d) => !group || GROUP[group].split(" ").includes(DEEDS[d.what - 1])), more: false }),
+  log: () => ({ rows: deeds.filter((d) => d.council), more: false }),
+  near: () => [{ id: 212, name: "Ivy Marlowe" }, { id: 87, name: "Dean Falk" }],
+  past: (what, id) => {
+    const waiting = what === "wait" && waits.find((w) => w.key === id);
+    const member = what === "member" && members.find((m) => m.n === id);
+    const now = member || (what === "me" && mine()) ? [{ ...board.get(1), joined: NOW - 33 * DAY, rank: "Member" }] : [];
+    return { name: waiting?.name || member?.name || "Dean Falk", rows: past.slice(now.length), now, wait: waiting ? { till: waiting.till, why: waiting.why, key: waiting.key } : undefined };
+  },
+  staff: () => ({
+    people: [
+      { name: "Navin Sax", grade: "Head of the council", on: true, last: { at: NOW - 3600, what: DEEDS.indexOf("tier") + 1, before: "B", after: "A", tag: "HWK" } },
+      { name: "Aruni Page", grade: "Senior", on: true, last: { at: NOW - 8000, what: 1, who: "Sana Ode", tag: "SALT" } },
+      { name: "Chad Merry", grade: "Officer", last: { at: NOW - DAY, what: 22, who: "Paul Windsor" } },
+      { name: "Lalit Gold", grade: "Clerk" },
+    ],
+    grades: [["Clerk", 1], ["Officer", 481], ["Senior", 2023], ["Head", 2047]].map(([label, mask], grade) => ({ job: "council", grade, label, mask })),
+  }),
+  office: (id) => ({ gang: head(id), members: id === 1 ? members : other(id) }),
+  waits: () => waits,
+  gone: () => gone,
+};
+
+const edit = (n, change) => {
+  members = members.map((m) => (m.n === n ? { ...m, ...change } : m));
+  moved([], members.filter((m) => m.n === n));
+  return true;
+};
+
+const ACT = {
+  invite: () => true,
+  kick(id, n) {
+    members = members.filter((m) => m.n !== n);
+    moved([n]);
+    return true;
+  },
+  leave() {
+    members = members.filter((m) => m.n !== me);
+    post("changed", { change: { id: 1, over: true } });
+    return true;
+  },
+  rank: (id, n, rank) => edit(n, { rank }),
+  reserve: (id, n, reserve) => edit(n, { reserve: reserve || undefined }),
+  lead(id, n) {
+    const old = members.find((m) => m.rank === 1);
+    members = members.map((m) => (m.n === n ? { ...m, rank: 1, reserve: undefined } : m === old ? { ...m, rank: 2 } : m));
+    moved([], members);
+    return true;
+  },
+  notice(id, text) {
+    notice = text ? { text, by: "Gavin Porter", at: NOW } : undefined;
+    moved();
+    return true;
+  },
+  ranks(id, given) {
+    own = given;
+    moved();
+    return true;
+  },
+  edit(id, given) {
+    const line = { ...board.get(id), ...given };
+    if (given.most === false) line.most = tierOf(line.type, line.tier).members;
+    board.set(id, line);
+    if (id === 1) moved();
+    else {
+      post("board", { id, gang: line, rev: ++rev });
+      post("office", { change: { id, head: head(id) } });
+    }
+    return true;
+  },
+  disband(id) {
+    const line = board.get(id);
+    board.delete(id);
+    if (id === 1) members = [];
+    gone = [{ ...line, at: NOW, till: NOW + 7 * DAY }, ...gone];
+    post("board", { id, rev: ++rev });
+    post("office", { change: { id, over: true } });
+    post("changed", { change: { id, over: true } });
+    return true;
+  },
+  create(given) {
+    const id = Math.max(...board.keys()) + 1;
+    const room = tierOf(given.type, given.tier) || config.types.find((k) => k.name === given.type).tiers.slice(-1)[0];
+    board.set(id, { ...given, id, tier: room.name, count: 1, most: given.most || room.members, spares: room.reserve, created: NOW });
+    post("board", { id, gang: board.get(id), rev: ++rev });
+    return id;
+  },
+  o_add: () => true,
+  o_protect: (id, till) => ACT.edit(id, { protect: till || undefined }),
+  o_restore(id) {
+    const line = gone.find((g) => g.id === id);
+    gone = gone.filter((g) => g !== line);
+    board.set(id, { ...line, tier: "F", most: 10, spares: 0, created: NOW });
+    post("board", { id, gang: board.get(id), rev: ++rev });
+    return true;
+  },
+  o_wait(key) {
+    waits = waits.filter((w) => w.key !== key);
+    return true;
+  },
+};
+
+export function start() {
+  document.body.style.background = "radial-gradient(120% 90% at 30% 10%, #2a3546, #11151d 70%)";
+  setMock((name, given) => {
+    const body = JSON.parse(JSON.stringify(given));
+    if (name === "ready") return { locale, config };
+    if (name !== "ask") return {};
+    const list = body.event === "look" ? LOOK : ACT;
+    const run = list[body.what] || list[String(body.what).replace(/^o_/, "")];
+    const value = run?.(...(body.args || []));
+    return value === undefined ? { why: "failed" } : { value: JSON.parse(JSON.stringify(value)) };
+  });
+  if (!query.has("closed")) post("open", { page: query.get("page") || "mine", data: first(), viewOnly: query.has("view") });
+  if (query.has("invite")) post("invite", { gang: board.get(6), by: "Fay Waters", seconds: 30, yes: "Y", no: "N" });
+}

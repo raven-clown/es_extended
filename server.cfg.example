@@ -298,6 +298,10 @@ ensure raven_economy
 ## first. Players load its pictures through the port of this server. Resources with apps for it start after it.
 ensure raven_phone
 
+## Gangs, families and clubs next to the job. Optional. Its tables are made when it starts. The first gang is founded by an admin or by the job
+## "council" from its window, see Config.Council.
+ensure raven_gangsystem
+
 ## Old rows deleted from the database on a schedule, and props in the hand or on the back without objects of the network.
 ## Nothing is deleted until its config says so.
 ensure raven_optimize

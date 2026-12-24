@@ -1,0 +1,107 @@
+GangWindow = {}
+
+--@ What the page needs from the config. What is off is not in here, so the page can not draw it by mistake
+
+local Window = GangWindow
+
+local THEMES <const> = {
+    red = "#e5484d", green = "#2fb673", blue = "#3b82f6", yellow = "#e2b714", purple = "#8b5cf6", orange = "#f2762e", pink = "#e5579b",
+    white = "#e6e9f0", black = "#3a4152", gray = "#8a92a0", cyan = "#0aaffb",
+}
+
+local function hex(value)
+    return type(value) == "string" and value:match("^#%x%x%x%x%x%x$") and value:lower() or nil
+end
+
+---@return string color "#0aaffb", boolean known
+function Window.theme(value)
+    local color = THEMES[value] or hex(value)
+    return color or THEMES.cyan, color ~= nil
+end
+
+local function off(features)
+    local out = {}
+    for name in pairs(features) do
+        out[#out + 1] = name
+    end
+    table.sort(out)
+    return out
+end
+
+---@param kinds table From GangKinds.build
+---@param runs fun(resource: string): boolean
+function Window.build(config, kinds, runs)
+    local on = kinds.features
+    local rights = {}
+    for i = 1, #kinds.rights do
+        local right = kinds.rights[i]
+        if (right.feature == nil or on[right.feature]) and (right.resource == nil or runs(right.resource)) then
+            rights[#rights + 1] = { name = right.name, bit = i - 1, group = right.group, label = right.label, feature = right.feature }
+        end
+    end
+
+    local types = {}
+    for i, kind in ipairs(kinds.list) do
+        local tiers, ranks = {}, {}
+        for n, tier in ipairs(kind.tiers) do
+            tiers[n] = { name = tier.name, members = tier.members, reserve = on.reserve and tier.reserve or 0, color = hex(tier.color), off = off(tier.features) }
+        end
+        local function names(set)
+            local out = {}
+            for n = 1, #kinds.rights do
+                if set[kinds.rights[n].name] then
+                    out[#out + 1] = kinds.rights[n].name
+                end
+            end
+            return out
+        end
+        for n, rank in ipairs(kind.ranks) do
+            ranks[n] = { name = rank.name, label = rank.label, rights = names(rank.rights) }
+        end
+        types[i] = { name = kind.name, label = kind.label, tiers = tiers, ranks = ranks, reserve = names(kind.reserve), off = off(kind.features) }
+    end
+
+    local marks = {}
+    if on.marks then
+        for name, mark in pairs(config.Marks or {}) do
+            marks[#marks + 1] = { name = name, label = mark.label or name, color = mark.color }
+        end
+        table.sort(marks, function(a, b)
+            return a.name < b.name
+        end)
+    end
+
+    local features = {}
+    for name, state in pairs(on) do
+        features[name] = state
+    end
+
+    local create
+    if on.create then
+        create = { price = math.max(0, math.floor(tonumber(config.Create.price) or 0)), account = config.Create.account, types = config.Create.types, tier = config.Create.tier }
+    end
+
+    local colors = {}
+    for _, color in ipairs(config.Colors) do
+        colors[#colors + 1] = hex(color) and hex(color):sub(2) or nil
+    end
+
+    local deeds = {}
+    while GangDeeds.name(#deeds + 1) do
+        deeds[#deeds + 1] = GangDeeds.name(#deeds + 1)
+    end
+
+    return {
+        features = features, theme = (Window.theme(config.Theme)), scale = tonumber(config.Scale) or 1.0, sounds = config.Sounds == true,
+        columns = { joined = config.Columns.joined == true, seen = config.Columns.seen == true and on.seen, sex = config.Columns.sex == true },
+        name = config.Name, tag = config.Tag, notice = config.NoticeLength, reason = config.ReasonLength, editHours = config.EditHours,
+        colors = colors, shapes = config.Shapes, logos = on.logo and config.Logos or {}, logoBy = config.LogoBy,
+        marks = marks, rights = rights, types = types, create = create, perType = config.OnePerType == true, keep = config.KeepDisbanded,
+        invite = on.invite and { id = config.Invite.id == true, distance = config.Invite.distance } or nil,
+        wait = on.wait and config.Wait or nil, leaderPast = on.profile and config.LeaderSeesPast == true,
+        council = { rights = GangCouncil.RIGHTS, public = config.Council.public == true, ownGang = config.Council.ownGang == true },
+        deeds = deeds, groups = GangDeeds.GROUPS, whys = GangDeeds.WHY,
+    }
+end
+
+return Window

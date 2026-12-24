@@ -1,0 +1,325 @@
+--@ Every database call of raven_gangsystem goes through this file. Change a query here to use other tables or columns
+local GANGS <const> = "raven_gangsystem"
+local MEMBERS <const> = "raven_gangsystem_members"
+local PAST <const> = "raven_gangsystem_past"
+local HISTORY <const> = "raven_gangsystem_history"
+local CARDS <const> = "raven_gangsystem_cards"
+local USERS <const> = "users"
+
+local function sql(text)
+    return (text:gsub("%$(%w+)", { gangs = GANGS, members = MEMBERS, past = PAST, history = HISTORY, cards = CARDS, users = USERS }))
+end
+
+function Config.DatabaseReady(run)
+    MySQL.ready(run)
+end
+
+--@ Runs once when the resource starts. sql/raven_gangsystem.sql has the same statements
+function Config.DatabaseCreate()
+    --@ gone is when it was disbanded, roster who was in it then. A gang that is gone for good keeps its row for the past of players
+    MySQL.query.await(sql([[
+        CREATE TABLE IF NOT EXISTS `$gangs` (
+            `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+            `type` VARCHAR(20) NOT NULL,
+            `name` VARCHAR(60) NOT NULL,
+            `tag` VARCHAR(8) NOT NULL,
+            `tier` VARCHAR(20) NOT NULL,
+            `most` SMALLINT UNSIGNED NULL,
+            `color` CHAR(6) CHARACTER SET ascii NOT NULL,
+            `shape` VARCHAR(10) NOT NULL,
+            `logo` VARCHAR(255) NULL,
+            `notice` VARCHAR(500) NULL,
+            `notice_by` VARCHAR(80) NULL,
+            `notice_at` INT UNSIGNED NULL,
+            `marks` VARCHAR(255) NULL,
+            `protect` INT UNSIGNED NULL,
+            `ranks` TEXT NULL,
+            `created` INT UNSIGNED NOT NULL,
+            `edited` INT UNSIGNED NULL,
+            `gone` INT UNSIGNED NULL,
+            `removed` TINYINT UNSIGNED NOT NULL DEFAULT 0,
+            `roster` MEDIUMTEXT NULL,
+            PRIMARY KEY (`id`),
+            KEY `removed` (`removed`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin
+    ]]))
+    --@ slot is empty, or the type with Config.OnePerType, so the database refuses a second gang as well
+    MySQL.query.await(sql([[
+        CREATE TABLE IF NOT EXISTS `$members` (
+            `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+            `identifier` VARCHAR(64) NOT NULL,
+            `slot` VARCHAR(20) NOT NULL DEFAULT '',
+            `gang` INT UNSIGNED NOT NULL,
+            `name` VARCHAR(80) NOT NULL,
+            `sex` CHAR(1) NULL,
+            `rank` VARCHAR(20) NOT NULL,
+            `reserve` TINYINT UNSIGNED NOT NULL DEFAULT 0,
+            `joined` INT UNSIGNED NOT NULL,
+            `by_name` VARCHAR(80) NULL,
+            `seen` INT UNSIGNED NOT NULL DEFAULT 0,
+            PRIMARY KEY (`id`),
+            UNIQUE KEY `character` (`identifier`, `slot`),
+            KEY `gang` (`gang`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin
+    ]]))
+    --@ wait is until when somebody can not join another gang, 0 is not at all
+    MySQL.query.await(sql([[
+        CREATE TABLE IF NOT EXISTS `$past` (
+            `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+            `identifier` VARCHAR(64) NOT NULL,
+            `gang` INT UNSIGNED NOT NULL,
+            `name` VARCHAR(80) NOT NULL,
+            `joined` INT UNSIGNED NOT NULL,
+            `left_at` INT UNSIGNED NOT NULL,
+            `why` TINYINT UNSIGNED NOT NULL,
+            `by_name` VARCHAR(80) NULL,
+            `reason` VARCHAR(255) NULL,
+            `wait` INT UNSIGNED NOT NULL DEFAULT 0,
+            PRIMARY KEY (`id`),
+            KEY `identifier` (`identifier`, `id`),
+            KEY `wait` (`wait`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin
+    ]]))
+    MySQL.query.await(sql([[
+        CREATE TABLE IF NOT EXISTS `$history` (
+            `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+            `gang` INT UNSIGNED NOT NULL,
+            `at` INT UNSIGNED NOT NULL,
+            `what` TINYINT UNSIGNED NOT NULL,
+            `council` TINYINT UNSIGNED NOT NULL DEFAULT 0,
+            `actor` VARCHAR(64) NULL,
+            `actor_name` VARCHAR(80) NULL,
+            `target` VARCHAR(80) NULL,
+            `before` VARCHAR(255) NULL,
+            `after` VARCHAR(255) NULL,
+            PRIMARY KEY (`id`),
+            KEY `gang` (`gang`, `id`),
+            KEY `council` (`council`, `id`),
+            KEY `at` (`at`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin
+    ]]))
+    --@ What a character got from a gang and has not given back
+    MySQL.query.await(sql([[
+        CREATE TABLE IF NOT EXISTS `$cards` (
+            `identifier` VARCHAR(64) NOT NULL,
+            `item` VARCHAR(60) NOT NULL,
+            `count` INT UNSIGNED NOT NULL,
+            PRIMARY KEY (`identifier`, `item`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin
+    ]]))
+end
+
+--@ Follows Config.OnePerType after it was changed. Who is in two gangs already stays in both
+function Config.DatabaseSlots(perType)
+    MySQL.query.await(sql("UPDATE IGNORE `$members` m JOIN `$gangs` g ON g.`id` = m.`gang` SET m.`slot` = IF(?, g.`type`, '') WHERE m.`slot` <> IF(?, g.`type`, '')"), { perType, perType })
+end
+
+function Config.DatabaseLoad(now)
+    return {
+        gangs = MySQL.query.await(sql("SELECT * FROM `$gangs` WHERE `removed` = 0")) or {},
+        members = MySQL.query.await(sql("SELECT `id`, `identifier`, `gang`, `name`, `sex`, `rank`, `reserve`, `joined`, `by_name`, `seen` FROM `$members`")) or {},
+        waits = MySQL.query.await(sql("SELECT `identifier`, `gang`, `name`, `why`, `left_at`, `wait` FROM `$past` WHERE `wait` > ? ORDER BY `wait`"), { now }) or {},
+    }
+end
+
+---@param gang table { type, name, tag, tier, most, color, shape, logo, created }
+---@return integer|nil id
+function Config.DatabaseAddGang(gang)
+    return MySQL.insert.await(sql("INSERT INTO `$gangs` (`type`, `name`, `tag`, `tier`, `most`, `color`, `shape`, `logo`, `created`) VALUES (?, ?, ?, ?, NULLIF(?, 0), ?, ?, NULLIF(?, ''), ?)"), {
+        gang.type, gang.name, gang.tag, gang.tier, gang.most or 0, gang.color, gang.shape, gang.logo or "", gang.created,
+    })
+end
+
+--@ Only for a gang whose first member could not be saved
+function Config.DatabaseUndoGang(id)
+    MySQL.query.await(sql("DELETE FROM `$gangs` WHERE `id` = ?"), { id })
+end
+
+--@ The columns the server changes, so a wrong name can never reach a query
+local COLUMNS <const> = {
+    name = true, tag = true, tier = true, most = true, color = true, shape = true, logo = true, notice = true, notice_by = true,
+    notice_at = true, marks = true, protect = true, ranks = true, edited = true,
+}
+
+---@param changes table[] { { column, value }, ... }, value nil empties it
+---@return boolean
+function Config.DatabaseSetGang(id, changes)
+    local sets, values = {}, {}
+    for i, change in ipairs(changes) do
+        assert(COLUMNS[change[1]], change[1])
+        if change[2] == nil then
+            sets[i] = ("`%s` = NULL"):format(change[1])
+        else
+            sets[i] = ("`%s` = ?"):format(change[1])
+            values[#values + 1] = change[2]
+        end
+    end
+    values[#values + 1] = id
+    return MySQL.update.await(sql("UPDATE `$gangs` SET ") .. table.concat(sets, ", ") .. " WHERE `id` = ?", values) ~= nil
+end
+
+---@param member table { identifier, gang, name, sex, rankName, reserve, joined, by, seen }
+---@param slot string
+---@return integer|nil id nil when this character is in a gang already
+function Config.DatabaseAddMember(member, slot)
+    local id = MySQL.insert.await(sql("INSERT IGNORE INTO `$members` (`identifier`, `slot`, `gang`, `name`, `sex`, `rank`, `reserve`, `joined`, `by_name`, `seen`) VALUES (?, ?, ?, ?, NULLIF(?, ''), ?, ?, ?, NULLIF(?, ''), ?)"), {
+        member.identifier, slot, member.gang, member.name, member.sex or "", member.rankName, member.reserve and 1 or 0, member.joined, member.by or "", member.seen,
+    })
+    return id and id > 0 and id or nil
+end
+
+function Config.DatabaseSetMember(id, rankName, reserve)
+    return MySQL.update.await(sql("UPDATE `$members` SET `rank` = ?, `reserve` = ? WHERE `id` = ?"), { rankName, reserve and 1 or 0, id }) ~= nil
+end
+
+--@ The old leader and the new one change together or not at all
+function Config.DatabaseSetLeader(oldId, oldRank, newId, newRank)
+    local queries = { { query = sql("UPDATE `$members` SET `rank` = ?, `reserve` = 0 WHERE `id` = ?"), values = { newRank, newId } } }
+    if oldId then
+        queries[2] = { query = sql("UPDATE `$members` SET `rank` = ? WHERE `id` = ?"), values = { oldRank, oldId } }
+    end
+    return MySQL.transaction.await(queries) == true
+end
+
+function Config.DatabaseMemberName(id, name, sex)
+    MySQL.update(sql("UPDATE `$members` SET `name` = ?, `sex` = NULLIF(?, '') WHERE `id` = ?"), { name, sex or "", id })
+end
+
+--@ When many members were here last, in one query
+function Config.DatabaseSeen(ids, now)
+    MySQL.update.await(sql("UPDATE `$members` SET `seen` = ? WHERE `id` IN (?)"), { now, ids })
+end
+
+---@param past table { at, why, by, reason, wait }
+function Config.DatabaseTakeMember(member, past)
+    return MySQL.transaction.await({
+        { query = sql("DELETE FROM `$members` WHERE `id` = ?"), values = { member.id } },
+        {
+            query = sql("INSERT INTO `$past` (`identifier`, `gang`, `name`, `joined`, `left_at`, `why`, `by_name`, `reason`, `wait`) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)"),
+            values = { member.identifier, member.gang, member.name, member.joined, past.at, past.why, past.by or "", past.reason or "", past.wait or 0 },
+        },
+    }) == true
+end
+
+--@ roster is text, it brings the members back when the council restores the gang
+function Config.DatabaseDisband(id, now, roster, why, by, wait)
+    return MySQL.transaction.await({
+        { query = sql("UPDATE `$gangs` SET `gone` = ?, `roster` = ? WHERE `id` = ?"), values = { now, roster, id } },
+        {
+            query = sql([[INSERT INTO `$past` (`identifier`, `gang`, `name`, `joined`, `left_at`, `why`, `by_name`, `reason`, `wait`)
+                SELECT `identifier`, `gang`, `name`, `joined`, ?, ?, ?, '', ? FROM `$members` WHERE `gang` = ?]]),
+            values = { now, why, by or "", wait or 0, id },
+        },
+        { query = sql("DELETE FROM `$members` WHERE `gang` = ?"), values = { id } },
+    }) == true
+end
+
+--@ Members who are in another gang by now are skipped by the database as well
+---@param back table[] { { member, slot }, ... } the first one is the leader
+---@return table[] rows of the members who are back
+function Config.DatabaseRestore(id, gone, back)
+    local queries = { { query = sql("UPDATE `$gangs` SET `gone` = NULL, `roster` = NULL WHERE `id` = ?"), values = { id } } }
+    for _, entry in ipairs(back) do
+        local m = entry[1]
+        queries[#queries + 1] = {
+            query = sql("INSERT IGNORE INTO `$members` (`identifier`, `slot`, `gang`, `name`, `rank`, `reserve`, `joined`, `by_name`, `seen`) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)"),
+            values = { m.identifier, entry[2], id, m.name, m.rankName, m.reserve and 1 or 0, m.joined, m.by or "", m.seen or 0 },
+        }
+        queries[#queries + 1] = {
+            query = sql("DELETE FROM `$past` WHERE `identifier` = ? AND `gang` = ? AND `left_at` = ?"),
+            values = { m.identifier, id, gone },
+        }
+    end
+    if MySQL.transaction.await(queries) ~= true then
+        return nil
+    end
+    return MySQL.query.await(sql("SELECT `id`, `identifier`, `gang`, `name`, `sex`, `rank`, `reserve`, `joined`, `by_name`, `seen` FROM `$members` WHERE `gang` = ?"), { id })
+end
+
+function Config.DatabaseRemoveGang(id)
+    return MySQL.update.await(sql("UPDATE `$gangs` SET `removed` = 1, `roster` = NULL WHERE `id` = ?"), { id }) ~= nil
+end
+
+function Config.DatabaseClearWait(identifier, now)
+    return MySQL.update.await(sql("UPDATE `$past` SET `wait` = 0 WHERE `identifier` = ? AND `wait` > ?"), { identifier, now }) ~= nil
+end
+
+---@param entry table { gang, at, what, council, actor, actorName, target, before, after }
+function Config.DatabaseWrite(entry)
+    MySQL.insert(sql("INSERT INTO `$history` (`gang`, `at`, `what`, `council`, `actor`, `actor_name`, `target`, `before`, `after`) VALUES (?, ?, ?, ?, NULLIF(?, ''), NULLIF(?, ''), NULLIF(?, ''), NULLIF(?, ''), NULLIF(?, ''))"), {
+        entry.gang, entry.at, entry.what, entry.council and 1 or 0, entry.actor or "", entry.actorName or "", entry.target or "", entry.before or "", entry.after or "",
+    })
+end
+
+--@ One page, the newest first. gang nil is everything the council did
+---@param whats integer[] What the filter lets through
+---@param before integer|nil Only what is older than this number
+function Config.DatabaseHistory(gang, whats, before, limit)
+    local where, values = "h.`council` = 1", {}
+    if gang then
+        where, values = "h.`gang` = ?", { gang }
+    end
+    where = where .. " AND h.`what` IN (?)"
+    values[#values + 1] = whats
+    if before then
+        where = where .. " AND h.`id` < ?"
+        values[#values + 1] = before
+    end
+    values[#values + 1] = limit
+    return MySQL.query.await(sql("SELECT h.`id`, h.`at`, h.`what`, h.`council`, h.`actor_name`, h.`target`, h.`before`, h.`after`, g.`tag`, g.`name` AS gang_name FROM `$history` h LEFT JOIN `$gangs` g ON g.`id` = h.`gang` WHERE ")
+        .. where .. " ORDER BY h.`id` DESC LIMIT ?", values) or {}
+end
+
+--@ The gangs somebody was in before, the last one first
+function Config.DatabasePast(identifier, limit)
+    return MySQL.query.await(sql([[SELECT p.`joined`, p.`left_at`, p.`why`, p.`by_name`, p.`reason`, g.`type`, g.`name`, g.`tag`, g.`color`, g.`shape`, g.`logo`
+        FROM `$past` p JOIN `$gangs` g ON g.`id` = p.`gang` WHERE p.`identifier` = ? ORDER BY p.`id` DESC LIMIT ?]]), { identifier, limit }) or {}
+end
+
+--@ Everybody with a job of the council, also while they are away
+function Config.DatabaseWorkers(jobs, limit)
+    return MySQL.query.await(sql("SELECT `identifier`, `firstname`, `lastname`, `job`, `job_grade` FROM `$users` WHERE `job` IN (?) ORDER BY `job_grade` DESC LIMIT ?"), { jobs, limit }) or {}
+end
+
+--@ The last thing each of them did for the council
+function Config.DatabaseLastDone(identifiers)
+    if #identifiers == 0 then
+        return {}
+    end
+    return MySQL.query.await(sql([[SELECT h.`actor`, h.`at`, h.`what`, h.`target`, h.`before`, h.`after`, g.`tag` FROM `$history` h
+        JOIN (SELECT MAX(`id`) AS id FROM `$history` WHERE `council` = 1 AND `actor` IN (?) GROUP BY `actor`) last ON last.id = h.`id`
+        LEFT JOIN `$gangs` g ON g.`id` = h.`gang`]]), { identifiers }) or {}
+end
+
+--@ The name of a character who is away
+function Config.DatabaseName(identifier)
+    local row = MySQL.single.await(sql("SELECT `firstname`, `lastname`, `sex` FROM `$users` WHERE `identifier` = ?"), { identifier })
+    if not row then
+        return nil
+    end
+    local name = ("%s %s"):format(row.firstname or "", row.lastname or ""):gsub("^%s+", ""):gsub("%s+$", "")
+    return name, row.sex
+end
+
+--@ Deletes old history bit by bit
+---@return integer rows
+function Config.DatabaseCleanHistory(council, before, limit)
+    return MySQL.update.await(sql("DELETE FROM `$history` WHERE `council` = ? AND `at` < ? LIMIT ?"), { council and 1 or 0, before, limit }) or 0
+end
+
+---@return table<string, integer>
+function Config.DatabaseCards(identifier)
+    local out = {}
+    for _, row in ipairs(MySQL.query.await(sql("SELECT `item`, `count` FROM `$cards` WHERE `identifier` = ?"), { identifier }) or {}) do
+        out[row.item] = row.count
+    end
+    return out
+end
+
+function Config.DatabaseSetCard(identifier, item, count)
+    if count > 0 then
+        MySQL.query.await(sql("INSERT INTO `$cards` (`identifier`, `item`, `count`) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE `count` = VALUES(`count`)"), { identifier, item, count })
+    else
+        MySQL.query.await(sql("DELETE FROM `$cards` WHERE `identifier` = ? AND `item` = ?"), { identifier, item })
+    end
+end

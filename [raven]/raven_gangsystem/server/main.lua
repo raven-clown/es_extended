@@ -1,0 +1,592 @@
+local State, Views, Office, Clock, Cards = GangState, GangViews, GangOffice, GangClock, GangCards
+local Rules, Council = GangRules, GangCouncil
+local book = State.book
+local notice = RavenNotice.new(Config.Locale)
+local AGAIN_MS <const> = 60000
+local MOST_NEAR <const> = 24
+local BOARD_BPS <const> = 200000
+
+--@ { [player id of who is asked] = { gang, by, till } }
+local invites = {}
+--@ { ["player id:gang"] = when they said no }
+local refused = {}
+
+--@ The membership a request is about. The player names the gang, the server looks whether they are in it
+local function mine(person, gangId)
+    local gang = book.gangs[gangId or 0]
+    local member = gang and book:memberIn(person.identifier, gang.id)
+    if not member then
+        return nil
+    end
+    return gang, member
+end
+
+---@param right string|nil
+---@param feature string|nil
+local function asMember(person, gangId, right, feature)
+    local gang, me = mine(person, gangId)
+    if not gang then
+        return nil
+    end
+    local actor = { source = person.source, identifier = person.identifier, name = person.name }
+    function actor.may()
+        if book.members[me.id] ~= me then
+            return "no_member"
+        end
+        if feature and not State.on(feature, gang) or right and not State.can(gang, me, right) then
+            return "no_right"
+        end
+    end
+    return gang, me, actor
+end
+
+local function asCouncil(person, gangId, right)
+    local gang = gangId and book.gangs[gangId] or nil
+    local actor = { source = person.source, identifier = person.identifier, name = person.name, council = true }
+    function actor.may()
+        return Office.barred(person.source, right, gang)
+    end
+    return gang, actor
+end
+
+--@ The council asks with a number of a member, which has to be one of this gang
+local function memberOf(gang, n)
+    return gang and math.type(n) == "integer" and gang.members[n] or nil
+end
+
+local function near(playerId, otherId, most)
+    local a, b = GetPlayerPed(playerId), GetPlayerPed(otherId)
+    if a == 0 or b == 0 or GetPlayerRoutingBucket(playerId) ~= GetPlayerRoutingBucket(otherId) then
+        return false
+    end
+    return most <= 0 or #(GetEntityCoords(a) - GetEntityCoords(b)) <= most
+end
+
+local function waitOf(person)
+    local wait = State.wait(person.identifier)
+    return wait and { till = wait.till, why = wait.why } or nil
+end
+
+local function canCreate(person)
+    if not State.on("create") then
+        return nil
+    end
+    local list = book:of(person.identifier)
+    return (#list == 0 or Config.OnePerType) and true or nil
+end
+
+--@ What the window shows first: the gangs of this player, one of them in full, and the rights of the council
+local function first(person, gangId)
+    local list = book:of(person.identifier)
+    local gang, member = mine(person, gangId)
+    if not gang and list[1] then
+        gang, member = book.gangs[list[1].gang], list[1]
+    end
+    person.watch = person.watch or {}
+    person.watch.own = gang and gang.id
+    local ids = {}
+    for i, m in ipairs(list) do
+        ids[i] = { id = m.gang, name = book.gangs[m.gang].name }
+    end
+    return {
+        own = gang and Views.own(gang, member) or nil, gangs = #ids > 1 and ids or nil, wait = waitOf(person), create = canCreate(person),
+        council = Council.mask(Office.rights(person.source)), now = os.time(),
+    }
+end
+
+local LOOK <const> = {}
+
+function LOOK.open(person, page, gangId)
+    if not Config.WhileDead and RavenHooks.blocks("IsDead", person.source) then
+        return nil, "dead"
+    end
+    local allowed, why = RavenHooks.allow("CanOpen", person.source, (page == "board" or page == "council") and page or "mine")
+    if not allowed then
+        return nil, why or "cannot"
+    end
+    person.watch = {}
+    return first(person, gangId)
+end
+
+function LOOK.own(person, gangId)
+    return first(person, gangId)
+end
+
+function LOOK.board(person, epoch, rev)
+    if not State.on("board") and not Office.rights(person.source) then
+        return nil, "cannot"
+    end
+    local council = Office.rights(person.source) ~= nil
+    person.watch = person.watch or {}
+    person.watch.board, person.watch.council = true, council
+    return Views.board(epoch, rev, council)
+end
+
+function LOOK.history(person, gangId, group, before)
+    local gang = book.gangs[gangId or 0]
+    if not gang then
+        return nil, "no_gang"
+    end
+    local _, me = mine(person, gangId)
+    if not (me and State.can(gang, me, "history")) and Office.barred(person.source, "see") then
+        return nil, "no_right"
+    end
+    if not State.on("history", gang) then
+        return nil, "no_right"
+    end
+    return Office.page(gang.id, type(group) == "string" and group or nil, math.type(before) == "integer" and before or nil)
+end
+
+--@ The client says who is around, the server looks whether they are and who can be asked
+function LOOK.near(person, ids)
+    local out = {}
+    for i = 1, math.min(MOST_NEAR, type(ids) == "table" and #ids or 0) do
+        local other = State.person(ids[i])
+        if other and other ~= person and near(person.source, other.source, math.max(Config.Invite.distance, 1.0)) then
+            out[#out + 1] = { id = other.source, name = other.name }
+        end
+    end
+    return out
+end
+
+--@ Whose past somebody may read: their own, and the council that of everybody. what is "me", "member", "player" or "wait"
+function LOOK.past(person, what, id)
+    if not State.on("profile") then
+        return nil, "cannot"
+    end
+    local identifier, name = person.identifier, person.name
+    if what ~= "me" then
+        local other
+        if what == "member" then
+            other = math.type(id) == "integer" and book.members[id]
+        elseif what == "player" then
+            other = State.person(id)
+        elseif what == "wait" then
+            identifier = Office.waitOf(id)
+            other = identifier and { identifier = identifier, name = State.waits[identifier].name }
+        end
+        if not other then
+            return nil, "no_member"
+        end
+        if other.identifier ~= person.identifier and Office.barred(person.source, "see") then
+            local leads = false
+            for _, member in ipairs(book:of(person.identifier)) do
+                leads = leads or member.rank == 1
+            end
+            --@ A leader looks at somebody who stands there, not at everybody on the server
+            if not (Config.LeaderSeesPast and leads and what == "player" and near(person.source, id, math.max(Config.Invite.distance, 1.0))) then
+                return nil, "no_right"
+            end
+        end
+        identifier, name = other.identifier, other.name
+    end
+    local out = {}
+    for i, row in ipairs(Config.DatabasePast(identifier, 20)) do
+        out[i] = {
+            type = row.type, name = row.name, tag = row.tag, color = row.color, shape = row.shape, logo = State.kinds.of[row.type] and Views.logo(row) or nil,
+            joined = row.joined, left = row.left_at, why = row.why, by = row.by_name, reason = row.reason ~= "" and row.reason or nil,
+        }
+    end
+    local wait = State.wait(identifier)
+    local now = {}
+    for i, member in ipairs(book:of(identifier)) do
+        local gang = book.gangs[member.gang]
+        now[i] = { name = gang.name, tag = gang.tag, color = gang.color, shape = gang.shape, logo = Views.logo(gang), joined = member.joined, rank = Gangs.label(gang, member.rank) }
+    end
+    return { name = name, rows = out, now = now, wait = wait and { till = wait.till, why = wait.why, key = wait.key } or nil }
+end
+
+function LOOK.staff(person)
+    local council = Office.rights(person.source) ~= nil
+    if not council and not (Config.Council.public and State.on("council")) then
+        return nil, "cannot"
+    end
+    return Office.staff(council)
+end
+
+function LOOK.office(person, gangId)
+    local why = Office.barred(person.source, "see")
+    if why then
+        return nil, why
+    end
+    local gang = book.gangs[gangId or 0]
+    person.watch = person.watch or {}
+    person.watch.office = gang and gang.id
+    if not gang then
+        return nil, "no_gang"
+    end
+    return Views.office(gang)
+end
+
+local function listed(right, read)
+    return function(person, ...)
+        local why = Office.barred(person.source, right)
+        if why then
+            return nil, why
+        end
+        return read(...)
+    end
+end
+
+LOOK.waits = listed("see", Office.waits)
+LOOK.gone = listed("see", Office.gone)
+LOOK.log = listed("log", function(before)
+    return Office.page(nil, nil, math.type(before) == "integer" and before or nil)
+end)
+
+local ACT <const> = {}
+
+function ACT.create(person, given)
+    local make = Config.Create
+    local free = false
+    for _, name in ipairs(make.types or {}) do
+        free = free or type(given) == "table" and given.type == name and State.kinds.of[name] ~= nil
+    end
+    if not State.on("create") or not free or not State.on("create", { type = given.type }) then
+        return nil, "cannot"
+    end
+    local actor = { source = person.source, identifier = person.identifier, name = person.name }
+    local kind = State.kinds.of[given.type]
+    local fields = { type = given.type, name = given.name, tag = given.tag, color = given.color, shape = given.shape, logo = given.logo, tier = kind.tierOf[make.tier or ""] and make.tier or nil }
+    return Gangs.create(actor, fields, person, { account = make.account, price = math.max(0, math.floor(tonumber(make.price) or 0)) })
+end
+
+function ACT.invite(person, gangId, otherId)
+    local gang, me, actor = asMember(person, gangId, "invite", "invite")
+    if not gang then
+        return nil, "no_gang"
+    end
+    local other = State.person(otherId)
+    local why = actor.may() or other == person and "yourself" or not other and "offline" or nil
+    if why then
+        return nil, why
+    end
+    if not near(person.source, other.source, Config.Invite.distance) then
+        return nil, "too_far"
+    end
+    local now = GetGameTimer()
+    local open = invites[other.source]
+    if open and open.till > now then
+        return nil, "asked_already"
+    end
+    local no = refused[other.identifier .. ":" .. gang.id]
+    if no and now - no < AGAIN_MS then
+        return nil, "said_no"
+    end
+    why = Rules.join(gang, book:of(other.identifier), State.wait(other.identifier), Config.OnePerType, os.time()) or Gangs.unfit(State.kind(gang), other.source, actor) or (Rules.full(State.kinds, gang))
+    if why then
+        return nil, why
+    end
+    invites[other.source] = { gang = gang, by = me, actor = actor, till = now + Config.Invite.seconds * 1000 + 1000, identifier = other.identifier }
+    TriggerClientEvent("raven_gangsystem:invited", other.source, Views.line(gang), person.name, Config.Invite.seconds)
+    return true
+end
+
+function ACT.answer(person, yes)
+    local open = invites[person.source]
+    invites[person.source] = nil
+    if not open or open.till < GetGameTimer() or open.identifier ~= person.identifier then
+        return nil, "invite_over"
+    end
+    local from = open.actor.source
+    local there = from and State.person(from) and State.person(from).identifier == open.actor.identifier
+    if yes ~= true then
+        refused[person.identifier .. ":" .. open.gang.id] = GetGameTimer()
+        if there then
+            Config.FrameworkNotify(from, "invite_no", "info", person.name)
+        end
+        return true
+    end
+    local id, why = Gangs.join(open.actor, open.gang, person)
+    if not id and there then
+        Config.FrameworkNotify(from, "invite_failed", "error", person.name)
+    end
+    return id and true or nil, why
+end
+
+function ACT.leave(person, gangId)
+    local gang, me, actor = asMember(person, gangId, nil, "leave")
+    if not gang then
+        return nil, "no_gang"
+    end
+    return Gangs.take(actor, me, "left", nil, Config.Wait.leave)
+end
+
+local function onMember(right, feature, run)
+    return function(person, gangId, n, ...)
+        local gang, me, actor = asMember(person, gangId, right, feature)
+        local member = memberOf(gang, n)
+        if not member then
+            return nil, gang and "no_member" or "no_gang"
+        end
+        return run(actor, me, member, ...)
+    end
+end
+
+ACT.kick = onMember("kick", "kick", function(actor, me, member, reason)
+    local may = actor.may
+    function actor.may()
+        return may() or not Rules.above(State.kind(member), me, member) and "too_high" or nil
+    end
+    return Gangs.take(actor, member, "kicked", reason, Config.Wait.kick)
+end)
+ACT.rank = onMember("rank", "promote", Gangs.rank)
+ACT.reserve = onMember("reserve", "reserve", function(actor, me, member, on)
+    return Gangs.reserve(actor, me, member, on == true)
+end)
+
+--@ Only the leader does these, no right gives them to somebody else
+local function onlyLeader(actor, me)
+    local may = actor.may
+    function actor.may()
+        return may() or me.rank ~= 1 and "only_leader" or nil
+    end
+    return actor
+end
+
+ACT.lead = onMember(nil, "promote", function(actor, me, member)
+    return Gangs.lead(onlyLeader(actor, me), member)
+end)
+
+function ACT.notice(person, gangId, text)
+    local gang, _, actor = asMember(person, gangId, "notice", "notice")
+    if not gang then
+        return nil, "no_gang"
+    end
+    return Gangs.notice(actor, gang, text)
+end
+
+function ACT.edit(person, gangId, given)
+    local gang, _, actor = asMember(person, gangId, "edit")
+    if not gang then
+        return nil, "no_gang"
+    end
+    return Gangs.edit(actor, gang, given)
+end
+
+function ACT.ranks(person, gangId, given)
+    local gang, me, actor = asMember(person, gangId, nil, "ranks")
+    if not gang then
+        return nil, "no_gang"
+    end
+    return Gangs.ranks(onlyLeader(actor, me), gang, given)
+end
+
+function ACT.disband(person, gangId, tag)
+    local gang, me, actor = asMember(person, gangId, nil, "disband")
+    if not gang then
+        return nil, "no_gang"
+    end
+    if tag ~= gang.tag then
+        return nil, "bad_confirm"
+    end
+    return Gangs.disband(onlyLeader(actor, me), gang)
+end
+
+--@ The council
+function ACT.o_create(person, given, leaderId)
+    local _, actor = asCouncil(person, nil, "create")
+    local leader = State.person(leaderId)
+    local why = actor.may() or not leader and "offline" or nil
+    if why then
+        return nil, why
+    end
+    return Gangs.create(actor, given, leader)
+end
+
+local function onGang(right, run)
+    return function(person, gangId, ...)
+        local gang, actor = asCouncil(person, gangId, right)
+        if not gang then
+            return nil, actor.may() or "no_gang"
+        end
+        return run(actor, gang, ...)
+    end
+end
+
+local function onTheirs(right, run)
+    return onGang(right, function(actor, gang, n, ...)
+        local member = memberOf(gang, n)
+        if not member then
+            return nil, actor.may() or "no_member"
+        end
+        return run(actor, member, ...)
+    end)
+end
+
+ACT.o_edit = onGang("edit", Gangs.edit)
+ACT.o_notice = onGang("edit", function(actor, gang)
+    return Gangs.notice(actor, gang, "")
+end)
+ACT.o_add = onGang("add", function(actor, gang, playerId)
+    local person = State.person(playerId)
+    if not person then
+        return nil, actor.may() or "offline"
+    end
+    return Gangs.join(actor, gang, person)
+end)
+ACT.o_kick = onTheirs("kick", function(actor, member, reason)
+    return Gangs.take(actor, member, "kicked", reason, Config.Wait.kick)
+end)
+ACT.o_rank = onTheirs("rank", function(actor, member, to)
+    return Gangs.rank(actor, nil, member, to)
+end)
+ACT.o_reserve = onTheirs("rank", function(actor, member, on)
+    return Gangs.reserve(actor, nil, member, on == true)
+end)
+ACT.o_lead = onTheirs("rank", Gangs.lead)
+ACT.o_protect = onGang("protect", function(actor, gang, till)
+    if not State.on("protect", gang) then
+        return nil, "cannot"
+    end
+    return Gangs.protect(actor, gang, till ~= false and till or nil)
+end)
+ACT.o_disband = onGang("disband", function(actor, gang, tag)
+    if tag ~= gang.tag then
+        return nil, "bad_confirm"
+    end
+    return Gangs.disband(actor, gang)
+end)
+
+function ACT.o_restore(person, gangId)
+    local _, actor = asCouncil(person, nil, "restore")
+    local gang = State.gone[gangId or 0]
+    if not gang then
+        return nil, actor.may() or "no_gang"
+    end
+    --@ Somebody who was in it does not bring back their own gang either
+    local may = actor.may
+    function actor.may()
+        local why = may()
+        local _, _, admin = Office.rights(person.source)
+        if why or admin or Config.Council.ownGang then
+            return why
+        end
+        for _, m in ipairs(State.decode(gang.roster) or {}) do
+            if m.identifier == person.identifier then
+                return "own_gang"
+            end
+        end
+    end
+    return Gangs.restore(actor, gang.id)
+end
+
+function ACT.o_wait(person, key)
+    local _, actor = asCouncil(person, nil, "wait")
+    local identifier = Office.waitOf(key)
+    if not identifier then
+        return nil, actor.may() or "no_wait"
+    end
+    local own = actor.may
+    function actor.may()
+        local _, _, admin = Office.rights(person.source)
+        return own() or identifier == person.identifier and not admin and not Config.Council.ownGang and "own_gang" or nil
+    end
+    return Gangs.clearWait(actor, identifier)
+end
+
+--@ Each request has a number of the client, the answer goes back with it: a value, or false and why
+local function serve(name, list, payload)
+    Config.FrameworkEvent("raven_gangsystem:" .. name, Config.Rates[name], payload, function(playerId, id, what, ...)
+        local run = type(what) == "string" and list[what]
+        local person = State.person(playerId)
+        if math.type(id) ~= "integer" or not run then
+            return
+        end
+        if not State.ready or not person then
+            return TriggerClientEvent("raven_gangsystem:answer", playerId, id, false, notice.id("failed"))
+        end
+        if not State.on("window") then
+            return TriggerClientEvent("raven_gangsystem:answer", playerId, id, false, notice.id("cannot"))
+        end
+        local ok, value, why = pcall(run, person, ...)
+        if not ok then
+            Console.error("events", "%s of %s failed: %s", what, person.name, tostring(value))
+            value, why = nil, "failed"
+        end
+        if why == "no_council" and not value then
+            Office.report(person, what)
+        end
+        --@ The first board of a big server is some 50 kB, which goes out in pieces beside everything else
+        if value and what == "board" and value.whole and #value.rows > 60 then
+            return TriggerLatentClientEvent("raven_gangsystem:answer", playerId, BOARD_BPS, id, value)
+        end
+        TriggerClientEvent("raven_gangsystem:answer", playerId, id, value or false, not value and (notice.id(why) or why) or nil)
+    end)
+end
+
+serve("look", LOOK, { args = 6, string = 64, depth = 2, entries = 40 })
+serve("act", ACT, { args = 6, string = 1024, depth = 4, entries = 120 })
+
+RegisterNetEvent("raven_gangsystem:close", function()
+    local person = State.person(source)
+    if person then
+        person.watch = nil
+    end
+end)
+
+local function arrive(playerId)
+    local person = State.arrive(playerId)
+    if not person or not State.ready then
+        return
+    end
+    for _, member in ipairs(book:of(person.identifier)) do
+        member.source = playerId
+        if member.name ~= person.name or member.sex ~= person.sex then
+            member.name, member.sex = person.name, person.sex
+            Config.DatabaseMemberName(member.id, person.name, person.sex)
+        end
+        Views.member(book.gangs[member.gang], member)
+    end
+    Views.mine(person)
+    Cards.settle(person.identifier)
+end
+
+local function gone(playerId)
+    local person = State.leave(playerId)
+    invites[playerId] = nil
+    if not person then
+        return
+    end
+    for _, member in ipairs(book:of(person.identifier)) do
+        if member.source == playerId then
+            member.source, member.seen = nil, os.time()
+            Clock.seen(member)
+            Views.member(book.gangs[member.gang], member)
+        end
+    end
+end
+
+AddEventHandler(Config.EventRoute.playerLoaded, function(playerId)
+    arrive(tonumber(playerId))
+end)
+
+AddEventHandler(Config.EventRoute.playerDropped, function(playerId)
+    gone(tonumber(playerId))
+end)
+
+AddEventHandler("playerDropped", function()
+    gone(source)
+end)
+
+Config.DatabaseReady(function()
+    for _, text in ipairs(State.problems) do
+        Console.warning("config", "%s", text)
+    end
+    local ok, err = pcall(function()
+        Config.DatabaseCreate()
+        Config.DatabaseSlots(Config.OnePerType == true)
+        State.load()
+    end)
+    if not ok then
+        State.ready = false
+        return Console.error("start", "the gangs could not be read, nobody can change one: %s", tostring(err))
+    end
+    Views.start()
+    for _, playerId in ipairs(Config.FrameworkPlayers()) do
+        arrive(playerId)
+    end
+    Clock.plan()
+    Clock.clean()
+    State.tell("ready")
+end)
