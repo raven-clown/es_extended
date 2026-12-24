@@ -67,7 +67,7 @@ gang = { webhook = "raven_logs_gang", color = "orange", keep = 180 },
 | `reserve` | Reserves. Those there were are full members until it is on again |
 | `wait` | Nobody has to wait, and the page of the council for it |
 | `notice`, `history`, `profile`, `seen` | The text, the page, the earlier gangs, when somebody was here |
-| `protect`, `marks` | Protection and marks, and the exports for them say no |
+| `protect`, `marks` | Protection and marks, also from what the exports say |
 | `logo`, `logoLink`, `cards`, `job` | Off from the start |
 
 A type turns off more for itself, and so does a tier:
@@ -141,7 +141,7 @@ if exports.raven_gangsystem:hasRight(playerId, "shop") then ... end
 | `disband`, `restore` | Disband a gang and bring it back |
 | `log` | Read what the council did |
 
-A member of the council can not change the gang they are in, `ownGang` allows it. `at` limits the page to a place, `duty` to people on duty.
+A member of the council can not change the gang they are in, found one for themselves, take themselves in or end their own wait. `ownGang` allows it, and admins may. `at` limits the page to a place, `duty` to people on duty.
 
 ## Exports
 
@@ -223,7 +223,7 @@ Measured outside the game with 500 gangs, 15,000 members and 2,000 players onlin
 | The whole board with 500 gangs | under 1 ms, about 54 KB, once. After that only what changed |
 | A change while 200 players look at the board | about 1 ms, about 26 KB for all of them together |
 
-Nothing runs on the client while the window is closed, unless `Config.Places` has places in it. The server sleeps until the next protection, wait or disbanded gang is over, ten minutes at most.
+Nothing runs on the client while the window is closed, unless `Config.Places` has places in it. The server sleeps until the next protection or disbanded gang is over, ten minutes at most.
 
 ## Config
 

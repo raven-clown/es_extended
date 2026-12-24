@@ -23,6 +23,7 @@ shared_scripts {
     "config/types/*.lua",
     "config/config.locale.lua",
     "config/config.events.lua",
+    "shared/domain/limits.lua",
     "shared/domain/text.lua",
     "shared/domain/kinds.lua",
     "shared/domain/deeds.lua",

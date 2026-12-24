@@ -42,7 +42,7 @@
     <label class="field">
       <input
         type="text"
-        maxlength={kind === "kick" ? app.config.reason : 4}
+        maxlength={kind === "kick" ? app.config.reason : app.config.tag.most}
         placeholder={kind === "kick" ? t.kick_reason : gang.tag}
         spellcheck="false"
         bind:value={text}

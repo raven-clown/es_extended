@@ -299,7 +299,11 @@ export function start() {
     if (name !== "ask") return {};
     const list = body.event === "look" ? LOOK : ACT;
     const run = list[body.what] || list[String(body.what).replace(/^o_/, "")];
-    const value = run?.(...(body.args || []));
+    // The server takes numbers, texts and small lists, never a whole gang
+    const args = body.args || [];
+    if (args.some((arg) => arg && typeof arg === "object" && arg.members !== undefined)) return { why: "no_gang" };
+    if (typeof args[0] !== "number" && ["history", "office"].includes(body.what)) return { why: "no_gang" };
+    const value = run?.(...args);
     return value === undefined ? { why: "failed" } : { value: JSON.parse(JSON.stringify(value)) };
   });
   if (!query.has("closed")) post("open", { page: query.get("page") || "mine", data: first(), viewOnly: query.has("view") });

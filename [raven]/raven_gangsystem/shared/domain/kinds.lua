@@ -199,6 +199,10 @@ function Kinds.build(config)
                 say("%s: require has to be a table, nobody can join until it is", where)
                 kind.closed = true
             end
+            if take("most") ~= nil and not kind.most then
+                say("%s: most has to be a whole number, no more gangs of this type until it is", where)
+                kind.most = 0
+            end
             kind.tiers, kind.tierOf = tiers(take("tiers"), features, say, where)
             kind.ranks, kind.rankOf = ranks(take("ranks"), rights, say, where)
             if #kind.tiers == 0 then

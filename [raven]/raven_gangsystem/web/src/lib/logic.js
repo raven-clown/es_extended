@@ -277,3 +277,15 @@ export function changesOf(before, after, council) {
   }
   return out;
 }
+
+// One gang of the board changed or is gone. What is older than the board is in it already
+export function boardChange(board, { id, gang, rev }) {
+  if (rev < board.rev) return board;
+  return applyBoard(board, { epoch: board.epoch, rev, rows: gang ? [gang] : [], gone: gang ? [] : [id] });
+}
+
+// Only the one right changes. A right of a script that started later is not known here and stays as it is
+export const withRight = (rights, name, on) => [...rights.filter((right) => right !== name), ...(on ? [name] : [])];
+
+const sorted = (draft) => JSON.stringify(draft.map((rank) => ({ ...rank, rights: [...rank.rights].sort() })));
+export const sameDraft = (a, b) => sorted(a) === sorted(b);

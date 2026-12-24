@@ -90,8 +90,8 @@ function Config.DatabaseCreate()
             `actor` VARCHAR(64) NULL,
             `actor_name` VARCHAR(80) NULL,
             `target` VARCHAR(80) NULL,
-            `before` VARCHAR(255) NULL,
-            `after` VARCHAR(255) NULL,
+            `before` VARCHAR(500) NULL,
+            `after` VARCHAR(500) NULL,
             PRIMARY KEY (`id`),
             KEY `gang` (`gang`, `id`),
             KEY `council` (`council`, `id`),
@@ -185,9 +185,9 @@ function Config.DatabaseMemberName(id, name, sex)
     MySQL.update(sql("UPDATE `$members` SET `name` = ?, `sex` = NULLIF(?, '') WHERE `id` = ?"), { name, sex or "", id })
 end
 
---@ When many members were here last, in one query
+--@ When many members were here last, in one query. Nothing waits for it, it also runs while the server stops
 function Config.DatabaseSeen(ids, now)
-    MySQL.update.await(sql("UPDATE `$members` SET `seen` = ? WHERE `id` IN (?)"), { now, ids })
+    MySQL.update(sql("UPDATE `$members` SET `seen` = ? WHERE `id` IN (?)"), { now, ids })
 end
 
 ---@param past table { at, why, by, reason, wait }

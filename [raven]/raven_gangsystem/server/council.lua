@@ -13,9 +13,11 @@ for _, text in ipairs(problems) do
     State.problems[#State.problems + 1] = text
 end
 
+local places, misplaced = GangLimits.places(Config.Council.at)
+State.problems[#State.problems + 1] = misplaced
+
 local function there(playerId)
-    local places = Config.Council.at
-    if type(places) ~= "table" or #places == 0 then
+    if not places then
         return true
     end
     local ped = GetPlayerPed(playerId)
@@ -24,7 +26,7 @@ local function there(playerId)
     end
     local at = GetEntityCoords(ped)
     for _, place in ipairs(places) do
-        if #(at - place.coords) <= (tonumber(place.radius) or 10.0) then
+        if #(at - place.coords) <= place.radius then
             return true
         end
     end
@@ -127,18 +129,43 @@ function Office.gone()
 end
 
 --@ One page of the history with short names, the way the window reads it
-function Office.page(gangId, group, before)
+--@ Marks for the council only are not in the history others read
+local function publicMarks(text)
+    local out = {}
+    for name in (text or ""):gmatch("[^,%s]+") do
+        local mark = Config.Marks[name]
+        if mark and mark.who ~= "council" then
+            out[#out + 1] = name
+        end
+    end
+    return #out > 0 and table.concat(out, ", ") or nil
+end
+
+---@param council boolean|nil Whether the reader is in the council
+---@return table page more is the id to go on from, or false
+function Office.page(gangId, group, before, council)
     local size = Config.History.page
-    local rows = Config.DatabaseHistory(gangId, Deeds.of(group, State.kinds.features), before, size + 1)
+    local whats = Deeds.of(group, State.kinds.features)
+    if #whats == 0 then
+        return { rows = {}, more = false }
+    end
+    local rows = Config.DatabaseHistory(gangId, whats, before, size + 1)
     local out = {}
     for i = 1, math.min(size, #rows) do
         local row = rows[i]
-        out[i] = {
-            id = row.id, at = row.at, what = row.what, council = tonumber(row.council) == 1 or nil, by = row.actor_name, who = row.target, before = row.before, after = row.after,
-            tag = not gangId and row.tag or nil, gang = not gangId and row.gang_name or nil,
-        }
+        local was, is = row.before, row.after
+        local hide = row.what == Deeds.id("marks") and not council
+        if hide then
+            was, is = publicMarks(was), publicMarks(is)
+        end
+        if not hide or was ~= is then
+            out[#out + 1] = {
+                id = row.id, at = row.at, what = row.what, council = tonumber(row.council) == 1 or nil, by = row.actor_name, who = row.target, before = was, after = is,
+                tag = not gangId and row.tag or nil, gang = not gangId and row.gang_name or nil,
+            }
+        end
     end
-    return { rows = out, more = #rows > size }
+    return { rows = out, more = #rows > size and rows[size].id }
 end
 
 local staff, steps, staffAt = nil, nil, -STAFF_MS

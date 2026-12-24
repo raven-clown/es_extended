@@ -1,5 +1,5 @@
 import { ask, send } from "./nui.js";
-import { applyBoard, applyChange, datesOf, on, onAccent, pagesOf, toneOf } from "./logic.js";
+import { applyBoard, applyChange, boardChange, datesOf, has, on, onAccent, pagesOf, toneOf } from "./logic.js";
 
 const seconds = () => Math.floor(Date.now() / 1000);
 
@@ -26,6 +26,8 @@ class Store {
   clock = $state(seconds());
   offset = $state(0);
   timer = 0;
+  // Changes of the board that come while it is being read
+  early = null;
 
   get now() {
     return this.clock + this.offset;
@@ -122,8 +124,13 @@ class Store {
   }
 
   async readBoard() {
+    const early = (this.early = []);
     const answer = await this.look("board", this.board?.epoch ?? null, this.board?.rev ?? null);
-    if (answer) this.board = applyBoard(this.board, answer);
+    if (this.early !== early) return;
+    this.early = null;
+    let board = answer ? applyBoard(this.board, answer) : this.board;
+    if (board) for (const change of early) board = boardChange(board, change);
+    this.board = board;
   }
 
   changed({ change, me }) {
@@ -131,6 +138,9 @@ class Store {
     this.own = applyChange(this.own, change, me);
     if (before && !this.own) {
       this.dialog = null;
+      this.reload();
+    } else if (before && has(this.config, before.me.mask, "seen") !== has(this.config, this.own.me.mask, "seen")) {
+      // Who is here and when they were is in every line, a change only brings some of them
       this.reload();
     }
   }
@@ -147,9 +157,10 @@ class Store {
     if (before && !this.office) this.turn++;
   }
 
-  boardChanged({ id, gang, rev }) {
-    if (!this.board) return;
-    this.board = applyBoard(this.board, { epoch: this.board.epoch, rev: Math.max(rev, this.board.rev), rows: gang ? [gang] : [], gone: gang ? [] : [id] });
+  // A big board comes slower than the changes after it, so those wait for it
+  boardChanged(change) {
+    if (this.early) this.early.push(change);
+    else if (this.board) this.board = boardChange(this.board, change);
   }
 
   ask(dialog) {
@@ -164,7 +175,7 @@ class Store {
 
   logout() {
     this.close();
-    this.own = this.board = this.office = this.invite = this.wait = null;
+    this.own = this.board = this.office = this.invite = this.wait = this.early = null;
     this.gangs = [];
     this.council = 0;
   }

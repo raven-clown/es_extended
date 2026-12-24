@@ -1,7 +1,7 @@
 <script>
   import Switch from "./Switch.svelte";
   import { app } from "../lib/store.svelte.js";
-  import { draftOf, rankDraft, rankRows, rightLabel } from "../lib/logic.js";
+  import { draftOf, rankDraft, rankRows, rightLabel, sameDraft, withRight } from "../lib/logic.js";
 
   let { gang } = $props();
 
@@ -20,11 +20,11 @@
     }
   });
 
-  const changed = $derived(draft.length > 0 && JSON.stringify(draft) !== saved);
+  const changed = $derived(draft.length > 0 && !sameDraft(draft, JSON.parse(saved)));
 
   function turn(rank, right, on) {
     app.sound();
-    rank.rights = app.config.rights.map((r) => r.name).filter((name) => (name === right ? on : rank.rights.includes(name)));
+    rank.rights = withRight(rank.rights, right, on);
   }
 </script>
 

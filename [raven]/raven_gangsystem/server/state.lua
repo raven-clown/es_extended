@@ -5,7 +5,9 @@ GangState = { ready = false, waits = {}, gone = {} }
 local State = GangState
 local Kinds, Rules, Text = GangKinds, GangRules, GangText
 
+local wrong = GangLimits.fix(Config)
 local kinds, problems = Kinds.build(Config)
+table.move(wrong, 1, #wrong, #problems + 1, problems)
 State.kinds, State.problems = kinds, problems
 State.book = GangBook.new(Text.same)
 
@@ -106,7 +108,9 @@ end
 --@ Numbers for the window, so no identifier ever goes to a player
 local lastKey = 0
 function State.setWait(identifier, wait)
-    if wait and wait.till then
+    local before = State.waits[identifier]
+    --@ The longest one counts, as it does after a restart
+    if wait and wait.till and not (before and before.till > wait.till) then
         lastKey = lastKey + 1
         wait.key, wait.identifier = lastKey, identifier
         State.waits[identifier] = wait
@@ -245,14 +249,14 @@ end
 --@ What hooks, events and exports get. Never the table of the server itself
 function State.info(gang)
     local marks = {}
-    for name in pairs(gang.marks or {}) do
+    for name in pairs(State.on("marks", gang) and gang.marks or {}) do
         marks[#marks + 1] = name
     end
     table.sort(marks)
     return {
         id = gang.id, type = gang.type, name = gang.name, tag = gang.tag, tier = gang.tier, color = gang.color, shape = gang.shape, logo = gang.logo,
         members = gang.main or 0, reserves = gang.spare or 0, leader = gang.leader and gang.leader.identifier or nil, created = gang.created,
-        protected = gang.protect and gang.protect > os.time() and gang.protect or nil, marks = marks,
+        protected = State.on("protect", gang) and gang.protect and gang.protect > os.time() and gang.protect or nil, marks = marks,
     }
 end
 

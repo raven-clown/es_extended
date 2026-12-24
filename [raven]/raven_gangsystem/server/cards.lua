@@ -42,9 +42,17 @@ local busy = {}
 
 local function settle(person)
     local items, job = wanted(person.identifier)
+    --@ While the database answers they can change to another character, which must not get any of this. The rest follows when the
+    --@ first one is back
+    local function away()
+        return State.personOf(person.identifier) ~= person
+    end
     if State.on("cards") then
         local held = Config.DatabaseCards(person.identifier)
         for item, count in pairs(held) do
+            if away() then
+                return
+            end
             local over = count - (items[item] or 0)
             if over > 0 then
                 local taken = Config.FrameworkTake(person.source, item, over, "gang left")
@@ -54,6 +62,9 @@ local function settle(person)
             end
         end
         for item, count in pairs(items) do
+            if away() then
+                return
+            end
             local missing = count - (held[item] or 0)
             if missing > 0 then
                 local added = Config.FrameworkGive(person.source, item, missing, "gang joined")
@@ -63,7 +74,7 @@ local function settle(person)
             end
         end
     end
-    if State.on("job") then
+    if State.on("job") and not away() then
         local now, grade = Config.FrameworkJob(person.source)
         if job and (now ~= job.name or grade ~= job.grade) then
             if not Config.FrameworkSetJob(person.source, job.name, job.grade) then

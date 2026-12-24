@@ -40,6 +40,7 @@ local function database(db)
     function D.DatabaseUndoGang(which) db.gangs[which] = nil end
     function D.DatabaseSetGang(which, changes)
         pause()
+        if world.onSet then world.onSet(which) end
         for _, c in ipairs(changes) do db.gangs[which][c[1]] = c[2] end
         return not world.broken
     end
@@ -123,7 +124,7 @@ local function database(db)
     function D.DatabaseLastDone() return {} end
     function D.DatabaseName(identifier) return world.names[identifier] end
     function D.DatabaseCleanHistory() return 0 end
-    function D.DatabaseCards(identifier) return copy(db.cards[identifier] or {}) end
+    function D.DatabaseCards(identifier) pause() return copy(db.cards[identifier] or {}) end
     function D.DatabaseSetCard(identifier, item, count)
         db.cards[identifier] = db.cards[identifier] or {}
         db.cards[identifier][item] = count > 0 and count or nil
@@ -206,7 +207,7 @@ local function boot(players, change, db)
             if name == "raven_logs" then return { log = function(_, entry) world.logs[#world.logs + 1] = entry end } end
             return {
                 getSharedObject = function() return ESX end,
-                secureEvent = function(_, event, _, run) world.events[event] = { run } return true end,
+                secureEvent = function(_, event, given, run) world.events[event] = { run } world.limits = world.limits or {} world.limits[event:match(":(.+)$")] = given.payload return true end,
                 getIdentifier = function(_, id) return world.players[id] and "char" .. (world.players[id].char or id) end,
                 getName = function(_, id) return world.players[id].name end,
                 getJob = function(_, id) return { name = world.players[id].job, grade = world.players[id].grade } end,
@@ -220,7 +221,7 @@ local function boot(players, change, db)
         "raven_lib/shared/domain/notice.lua", "raven_lib/adapters/hooks.lua", "raven_gangsystem/config/config.general.lua", "raven_gangsystem/config/config.members.lua",
         "raven_gangsystem/config/config.council.lua", "raven_gangsystem/config/config.types.lua", "raven_gangsystem/config/types/family.lua", "raven_gangsystem/config/types/gang.lua",
         "raven_gangsystem/config/types/lady.lua", "raven_gangsystem/config/types/mc.lua", "raven_gangsystem/config/config.locale.lua", "raven_gangsystem/config/config.events.lua",
-        "raven_gangsystem/shared/domain/text.lua", "raven_gangsystem/shared/domain/kinds.lua", "raven_gangsystem/shared/domain/deeds.lua", "raven_gangsystem/shared/domain/council.lua",
+        "raven_gangsystem/shared/domain/limits.lua", "raven_gangsystem/shared/domain/text.lua", "raven_gangsystem/shared/domain/kinds.lua", "raven_gangsystem/shared/domain/deeds.lua", "raven_gangsystem/shared/domain/council.lua",
         "raven_gangsystem/shared/domain/window.lua", "raven_gangsystem/config/functions/config.framework.server.lua", "raven_gangsystem/config/functions/config.functions.server.lua",
         "raven_gangsystem/shared/domain/book.lua", "raven_gangsystem/shared/domain/rules.lua",
     }) do
@@ -432,6 +433,150 @@ test("reserves_have_places_and_rights_of_their_own", function()
     eq({ act(1, "reserve", id, memberNo(id, "Ann"), true) }, { nil, "is_leader" })
 end)
 
+test("marks_for_the_council_are_not_in_the_history_of_the_gang", function()
+    boot(PEOPLE(), function(config)
+        config.Marks.watched = { label = "Watched", color = "plain", who = "council" }
+        config.History.page = 1
+    end)
+    local id = found(1)
+    act(9, "o_edit", id, { marks = { "blacklist" } })
+    act(9, "o_edit", id, { marks = { "blacklist", "watched" } })
+    local page = look(1, "history", id)
+    eq(page.rows, {})
+    page = look(1, "history", id, nil, page.more)
+    eq({ #page.rows, page.rows[1].before, page.rows[1].after }, { 1, nil, "blacklist" })
+    eq({ look(9, "history", id).rows[1].after, look(9, "log").rows[1].after }, { "blacklist, watched", "blacklist, watched" })
+end)
+
+test("being_here_is_saved_on_the_way_in_and_when_the_server_stops", function()
+    boot(PEOPLE())
+    local id = found(1)
+    join(id, 1, 2)
+    local ann, bob = memberNo(id, "Ann"), memberNo(id, "Bob")
+    local db = world.db
+    db.members[ann].seen, db.members[bob].seen = 5, 5
+    boot(PEOPLE(), nil, db)
+    timers()
+    eq({ db.members[ann].seen, db.members[bob].seen }, { NOW, NOW })
+    world.clock = NOW + 7200
+    world.events["esx:playerDropped"][1](2)
+    world.clock = NOW + 7230
+    for _, fn in ipairs(world.events["onResourceStop"]) do fn("other") end
+    eq(db.members[ann].seen, NOW)
+    for _, fn in ipairs(world.events["onResourceStop"]) do fn("raven_gangsystem") end
+    eq({ db.members[ann].seen, db.members[bob].seen }, { NOW + 7230, NOW + 7230 })
+end)
+
+test("the_limits_of_an_event_grow_with_the_config", function()
+    boot(PEOPLE())
+    eq({ world.limits.act.entries, world.limits.act.string }, { 120, 1024 })
+    boot(PEOPLE(), function(config)
+        for i = 1, 40 do config.Rights[#config.Rights + 1] = { group = "x", name = "right" .. i } end
+        config.NoticeLength = 500
+    end)
+    eq({ world.limits.act.entries >= 6 * 50, world.limits.act.string >= 2000 }, { true, true })
+end)
+
+test("wrong_numbers_and_places_give_nobody_more", function()
+    boot(PEOPLE(), function(config)
+        config.Council.at = { coords = { x = 0.0 }, radius = 30.0 }
+        config.Wait.kick = "seven"
+        config.Tag.most = 40
+        config.Defaults.most = "1"
+    end)
+    eq({ #GangState.problems > 3, Config.Wait.kick, Config.Tag.most }, { true, 14, 4 })
+    eq({ look(9, "waits") }, { nil, "council_place" })
+    eq({ world.exported.create({ type = "gang", name = "Any", tag = "ANY" }, 1) }, { false, "type_full" })
+    eq({ GangLimits.places(nil), GangLimits.places({}) }, { nil, nil })
+    eq(#GangLimits.places({ { coords = { x = 1.0 } }, { radius = 3.0 } }), 1)
+    eq(#GangLimits.places("everywhere"), 0)
+end)
+
+test("items_never_go_to_another_character_of_the_player", function()
+    boot(PEOPLE(), function(config)
+        config.Features.cards = true
+        config.Defaults.cards = { gang_card = 1 }
+    end)
+    world.slow = true
+    CreateThread(function() world.exported.create({ type = "gang", tier = "A", name = "The Hawks", tag = "HWK" }, 1) end)
+    for _ = 1, 40 do
+        if next(world.db.members) then break end
+        run(1)
+    end
+    world.players[1].char = 77
+    for _, fn in ipairs(world.events["esx:playerLoaded"]) do CreateThread(function() fn(1) end) end
+    run(60)
+    eq({ world.players[1].items.gang_card or 0, world.db.cards.char1 }, { 0, nil })
+end)
+
+test("only_the_character_who_asked_pays_for_a_gang", function()
+    boot(PEOPLE(), function(config)
+        config.Features.create = true
+        config.Create.price = 500
+    end)
+    world.players[1].bank = 900
+    world.slow = true
+    CreateThread(function() world.exported.create({ type = "gang", tier = "A", name = "First", tag = "ONE" }, 2) end)
+    CreateThread(function() world.events["raven_gangsystem:act"][1](1, 900, "create", { type = "gang", name = "Second", tag = "TWO" }) end)
+    world.players[1].char = 77
+    for _, fn in ipairs(world.events["esx:playerLoaded"]) do CreateThread(function() fn(1) end) end
+    run(60)
+    eq({ world.players[1].bank, world.exported.getGang(1), world.exported.findGang("TWO"), world.exported.findGang("ONE") ~= nil }, { 900, nil, nil, true })
+end)
+
+test("the_longest_wait_counts_before_and_after_a_restart", function()
+    boot(PEOPLE())
+    local id = found(1)
+    join(id, 1, 2)
+    act(2, "leave", id)
+    act(9, "o_add", id, 2)
+    act(1, "kick", id, memberNo(id, "Bob"))
+    eq(world.exported.getWait(2), NOW + 14 * 86400)
+    boot(PEOPLE(), nil, world.db)
+    eq(world.exported.getWait(2), NOW + 14 * 86400)
+end)
+
+test("bringing_a_gang_back_keeps_to_the_most_of_its_type", function()
+    boot(PEOPLE(), function(config) config.Defaults.most = 1 end)
+    local id = found(1)
+    eq({ world.exported.disband(id) }, { true })
+    assert(world.exported.create({ type = "gang", name = "Other", tag = "OTH" }, 2))
+    eq({ world.exported.restore(id) }, { false, "type_full" })
+end)
+
+test("new_protection_is_not_ended_with_the_old_one", function()
+    boot(PEOPLE())
+    local a, b = found(1), nil
+    b = assert(world.exported.create({ type = "gang", name = "Other", tag = "OTH" }, 2))
+    world.exported.protect(a, NOW + 60)
+    world.exported.protect(b, NOW + 60)
+    world.clock = NOW + 100
+    local other
+    world.onSet = function(which)
+        world.onSet = nil
+        other = which == a and b or a
+        GangState.book.gangs[other].protect = NOW + 9000
+    end
+    run(2)
+    eq({ other ~= nil, GangState.book.gangs[other].protect, world.exported.isProtected(other) }, { true, NOW + 9000, true })
+end)
+
+test("a_filter_that_does_not_exist_reads_nothing", function()
+    boot(PEOPLE())
+    local id = found(1)
+    Config.DatabaseHistory = function() error("asked") end
+    eq({ look(1, "history", id, "x") }, { { rows = {}, more = false } })
+end)
+
+test("protection_and_marks_that_are_off_are_not_in_the_exports", function()
+    boot(PEOPLE(), function(config) config.Features.protect, config.Features.marks = false, false end)
+    local id = found(1)
+    GangState.book.gangs[id].marks, GangState.book.gangs[id].protect = { blacklist = true }, NOW + 500
+    local info = world.exported.getInfo(id)
+    eq({ info.protected, info.marks }, { nil, {} })
+    eq({ world.exported.protect(id, NOW + 900) }, { false, "cannot" })
+end)
+
 test("without_the_feature_nobody_is_a_reserve", function()
     boot(PEOPLE())
     local id = found(1)
@@ -507,6 +652,18 @@ test("the_council_has_only_the_rights_of_its_grade", function()
     local log = look(9, "log")
     eq({ #log.rows, log.rows[1].council, log.rows[1].by }, { 3, true, "Nina" })
     eq({ look(1, "log") }, { nil, "no_council" })
+end)
+
+test("the_council_takes_nobody_in_for_itself", function()
+    boot(PEOPLE())
+    local id = found(1)
+    eq({ act(9, "o_add", id, 9) }, { nil, "own_gang" })
+    eq({ act(9, "o_create", { type = "gang", name = "Mine", tag = "MIN" }, 9) }, { nil, "own_gang" })
+    eq(act(9, "o_add", id, 2) ~= nil, true)
+    eq({ act(9, "o_add", 9999, 3) }, { nil, "no_gang" })
+    eq(act(10, "o_add", id, 10) ~= nil, true)
+    boot(PEOPLE(), function(config) config.Council.ownGang = true end)
+    eq(act(9, "o_add", found(1), 9) ~= nil, true)
 end)
 
 test("the_council_does_not_change_its_own_gang", function()

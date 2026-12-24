@@ -23,12 +23,18 @@ local function look()
         end
     end
     for _, gang in ipairs(ended) do
-        gang.protect = nil
-        Config.DatabaseSetGang(gang.id, { { "protect", nil } })
-        if State.book.gangs[gang.id] == gang then
-            Views.head(gang)
-            State.tell("changed", State.info(gang), { protect = {} })
-        end
+        State.inTurn(function()
+            --@ Protected again while the ones before it were saved
+            if not gang.protect or gang.protect > os.time() then
+                return
+            end
+            gang.protect = nil
+            Config.DatabaseSetGang(gang.id, { { "protect", nil } })
+            if State.book.gangs[gang.id] == gang then
+                Views.head(gang)
+                State.tell("changed", State.info(gang), { protect = {} })
+            end
+        end)
     end
     local over = {}
     for id, gang in pairs(State.gone) do
@@ -66,22 +72,37 @@ end
 
 local seen, waiting = {}, false
 
---@ Members who left the server are written down together, once a minute
-function Clock.seen(member)
-    seen[#seen + 1] = member.id
-    if waiting then
-        return
+local function saveSeen()
+    local ids = {}
+    for id in pairs(seen) do
+        ids[#ids + 1] = id
     end
-    waiting = true
-    SetTimeout(60000, function()
-        waiting = false
-        local ids = seen
-        seen = {}
-        local ok, err = pcall(Config.DatabaseSeen, ids, os.time())
-        if not ok then
-            Console.error("clock", "%d times could not be saved: %s", #ids, tostring(err))
+    seen = {}
+    if #ids > 0 then
+        Config.DatabaseSeen(ids, os.time())
+    end
+end
+
+--@ Members who came or left are written down together, once a minute
+function Clock.seen(member)
+    seen[member.id] = true
+    if not waiting then
+        waiting = true
+        SetTimeout(60000, function()
+            waiting = false
+            saveSeen()
+        end)
+    end
+end
+
+--@ The server stops: everybody who is here was here until now
+function Clock.stop()
+    for _, person in pairs(State.here) do
+        for _, member in ipairs(State.book:of(person.identifier)) do
+            seen[member.id] = true
         end
-    end)
+    end
+    saveSeen()
 end
 
 function Clock.clean()

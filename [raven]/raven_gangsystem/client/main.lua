@@ -4,6 +4,7 @@ local RESOURCE <const> = GetCurrentResourceName()
 local ANSWER_MS <const> = 12000
 local NEAR_MOST <const> = 24
 
+GangLimits.fix(Config)
 local kinds = GangKinds.build(Config)
 local on = kinds.features
 

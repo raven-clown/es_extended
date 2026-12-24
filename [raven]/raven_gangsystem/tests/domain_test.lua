@@ -41,6 +41,10 @@ test("a name is one clean line, letters of any language count as one", function(
     eq(Text.clean(12, 2, 24), nil)
     eq(Text.clean("\255\254", 1, 24), nil)
     eq(Text.same("The Hawks"), Text.same("the  hawks"))
+    eq({ Text.clean("Haw\u{AD}ks\u{2066}", 2, 24), Text.clean("\u{3164}\u{3164}", 2, 24), Text.clean("\u{200D}\u{200D}", 2, 24) }, { "Hawks", nil, nil })
+    eq(Text.clean("The\u{A0}Hawks", 2, 24), "The Hawks")
+    eq(Text.same("\u{41C}\u{418}\u{420}"), Text.same("\u{43C}\u{438}\u{440}"))
+    eq(Text.same("\u{C9}toile"), Text.same("\u{E9}toile"))
 end)
 
 test("a tag has only letters the map can show", function()

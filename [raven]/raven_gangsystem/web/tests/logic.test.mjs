@@ -152,6 +152,21 @@ test("the board takes only what is newer", () => {
   assert.equal(L.applyBoard(board, { epoch: 2, rev: 1, whole: true, rows: [] }).rows.size, 0);
 });
 
+test("a change that came before the board is not lost, an older one changes nothing", () => {
+  const board = L.applyBoard(null, { epoch: 1, rev: 5, whole: true, rows: [{ id: 1, name: "A" }, { id: 2, name: "B" }] });
+  assert.equal(L.boardChange(board, { id: 1, rev: 4 }), board);
+  const next = L.boardChange(L.boardChange(board, { id: 1, rev: 6 }), { id: 3, gang: { id: 3, name: "C" }, rev: 7 });
+  assert.deepEqual([[...next.rows.keys()], next.rev], [[2, 3], 7]);
+});
+
+test("changing one right keeps the others, also one the page does not know", () => {
+  assert.deepEqual(L.withRight(["invite", "shop"], "kick", true), ["invite", "shop", "kick"]);
+  assert.deepEqual(L.withRight(["invite", "shop"], "invite", false), ["shop"]);
+  const draft = (rights) => [{ name: "deputy", label: "Deputy", rights }];
+  assert.equal(L.sameDraft(draft(["a", "b"]), draft(["b", "a"])), true);
+  assert.equal(L.sameDraft(draft(["a"]), draft(["b"])), false);
+});
+
 test("the board is sorted by tier, then by name, and can be searched", () => {
   const rows = [{ id: 1, type: "gang", tier: "F", name: "Zed", tag: "ZZ" }, { id: 2, type: "gang", tier: "A", name: "Bay", tag: "BAY" }, { id: 3, type: "gang", tier: "A", name: "Ace High", tag: "ACE" }, { id: 4, type: "family", tier: "Gold", name: "Kin", tag: "KIN" }];
   assert.deepEqual(L.boardOf(make(), rows, "gang", "").map((g) => [g.tier, g.rows.map((r) => r.id)]), [["A", [3, 2]], ["F", [1]]]);

@@ -38,6 +38,11 @@ local function alive(gang)
     return book.gangs[gang.id] ~= gang and "no_gang" or nil
 end
 
+--@ A player who left or changed the character while a question was open
+local function elsewhere(who)
+    return who.source and (State.person(who.source) or {}).identifier ~= who.identifier and "offline" or nil
+end
+
 local function present(member)
     return book.members[member.id] ~= member and "no_member" or nil
 end
@@ -185,6 +190,7 @@ function Gangs.create(actor, given, leader, pay)
         return book:taken(plan.name, plan.tag)
             or Rules.join({ type = kind.name }, book:of(leader.identifier), State.wait(leader.identifier), Config.OnePerType, os.time(), (actor.council and Config.Council.skipWait) or actor.script ~= nil)
             or Gangs.unfit(kind, leader.source, actor)
+            or elsewhere(leader)
     end
     return change(check, function()
         local ok, reason = RavenHooks.allow("WillName", State.actor(actor), plan.name, plan.tag)
@@ -271,9 +277,9 @@ function Gangs.join(actor, gang, who)
         if no then
             return no
         end
-        --@ A player who left while the question was open
-        if who.source and (State.person(who.source) or {}).identifier ~= who.identifier then
-            return "offline"
+        no = elsewhere(who)
+        if no then
+            return no
         end
         no, reserve = Rules.full(kinds, gang)
         return no
@@ -655,6 +661,9 @@ function Gangs.protect(actor, gang, till)
     if till ~= nil and (math.type(till) ~= "integer" or till <= os.time() or till > os.time() + 3650 * 86400) then
         return nil, "bad_date"
     end
+    if till and not State.on("protect", gang) then
+        return nil, "cannot"
+    end
     return change(function()
         return alive(gang) or may(actor) or gang.protect == till and "same" or nil
     end, nil, function()
@@ -723,7 +732,7 @@ function Gangs.restore(actor, id)
     local kind = State.kind(gang)
     local back
     return change(function()
-        local no = State.gone[id] ~= gang and "no_gang" or may(actor)
+        local no = State.gone[id] ~= gang and "no_gang" or may(actor) or kind.most and (book.kinds[kind.name] or 0) >= kind.most and "type_full"
         if no then
             return no
         end

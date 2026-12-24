@@ -41,6 +41,12 @@ test("the browser of the game knows everything the page uses", () => {
   assert.doesNotMatch(source, /\.(toSorted|toReversed|findLast|structuredClone)\(/);
 });
 
+test("a request names a gang by its number", () => {
+  const calls = [...source.matchAll(/app\.(?:look|act)\(((?:[^()]|\([^()]*\))*)\)/g)].map((m) => m[1]);
+  assert.ok(calls.length > 25);
+  assert.deepEqual(calls.filter((args) => /(^|[\s,(])(gang|member|dialog\.gang|office\.gang|app\.own)\s*(,|\)|$)/.test(args)), []);
+});
+
 test("names of players never become markup", () => {
   assert.doesNotMatch(source, /\{@html|innerHTML|insertAdjacentHTML/);
 });

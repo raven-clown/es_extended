@@ -18,7 +18,7 @@
 
   async function read(before) {
     const mine = ++turn;
-    const page = gang ? await app.look("history", gang, group === "all" ? null : group, before) : await app.look("log", before);
+    const page = gang ? await app.look("history", gang.id, group === "all" ? null : group, before) : await app.look("log", before);
     if (mine !== turn) return;
     ready = true;
     if (!page) return;
@@ -48,6 +48,6 @@
     <p class="empty">{ready ? t.history_empty : ""}</p>
   {/each}
   {#if more}
-    <button type="button" class="btn slim" onclick={() => read(rows[rows.length - 1].id)}>{t.more}</button>
+    <button type="button" class="btn slim" onclick={() => read(more)}>{t.more}</button>
   {/if}
 </div>

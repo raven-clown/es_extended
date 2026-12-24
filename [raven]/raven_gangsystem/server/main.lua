@@ -134,7 +134,7 @@ function LOOK.history(person, gangId, group, before)
     if not State.on("history", gang) then
         return nil, "no_right"
     end
-    return Office.page(gang.id, type(group) == "string" and group or nil, math.type(before) == "integer" and before or nil)
+    return Office.page(gang.id, type(group) == "string" and group or nil, math.type(before) == "integer" and before or nil, not Office.barred(person.source, "see"))
 end
 
 --@ The client says who is around, the server looks whether they are and who can be asked
@@ -231,7 +231,7 @@ end
 LOOK.waits = listed("see", Office.waits)
 LOOK.gone = listed("see", Office.gone)
 LOOK.log = listed("log", function(before)
-    return Office.page(nil, nil, math.type(before) == "integer" and before or nil)
+    return Office.page(nil, nil, math.type(before) == "integer" and before or nil, true)
 end)
 
 local ACT <const> = {}
@@ -383,10 +383,22 @@ function ACT.disband(person, gangId, tag)
     return Gangs.disband(onlyLeader(actor, me), gang)
 end
 
+--@ The council does not use its rights for itself: no gang, no place in one and no end of a wait. Admins may
+local function notForSelf(person, actor, identifier)
+    local may = actor.may
+    function actor.may()
+        local why = may()
+        local _, _, admin = Office.rights(person.source)
+        return why or identifier == person.identifier and not admin and not Config.Council.ownGang and "own_gang" or nil
+    end
+    return actor
+end
+
 --@ The council
 function ACT.o_create(person, given, leaderId)
     local _, actor = asCouncil(person, nil, "create")
     local leader = State.person(leaderId)
+    notForSelf(person, actor, leader and leader.identifier)
     local why = actor.may() or not leader and "offline" or nil
     if why then
         return nil, why
@@ -418,13 +430,14 @@ ACT.o_edit = onGang("edit", Gangs.edit)
 ACT.o_notice = onGang("edit", function(actor, gang)
     return Gangs.notice(actor, gang, "")
 end)
-ACT.o_add = onGang("add", function(actor, gang, playerId)
-    local person = State.person(playerId)
-    if not person then
-        return nil, actor.may() or "offline"
+function ACT.o_add(person, gangId, playerId)
+    local gang, actor = asCouncil(person, gangId, "add")
+    local other = State.person(playerId)
+    if not gang or not other then
+        return nil, actor.may() or gang and "offline" or "no_gang"
     end
-    return Gangs.join(actor, gang, person)
-end)
+    return Gangs.join(notForSelf(person, actor, other.identifier), gang, other)
+end
 ACT.o_kick = onTheirs("kick", function(actor, member, reason)
     return Gangs.take(actor, member, "kicked", reason, Config.Wait.kick)
 end)
@@ -477,12 +490,7 @@ function ACT.o_wait(person, key)
     if not identifier then
         return nil, actor.may() or "no_wait"
     end
-    local own = actor.may
-    function actor.may()
-        local _, _, admin = Office.rights(person.source)
-        return own() or identifier == person.identifier and not admin and not Config.Council.ownGang and "own_gang" or nil
-    end
-    return Gangs.clearWait(actor, identifier)
+    return Gangs.clearWait(notForSelf(person, actor, identifier), identifier)
 end
 
 --@ Each request has a number of the client, the answer goes back with it: a value, or false and why
@@ -516,7 +524,15 @@ local function serve(name, list, payload)
 end
 
 serve("look", LOOK, { args = 6, string = 64, depth = 2, entries = 40 })
-serve("act", ACT, { args = 6, string = 1024, depth = 4, entries = 120 })
+--@ The page of the ranks sends every right of every rank, the notice is the longest text
+local widest = 0
+for _, kind in ipairs(State.kinds.list) do
+    widest = math.max(widest, #kind.ranks)
+end
+serve("act", ACT, {
+    args = 6, string = math.max(1024, Config.NoticeLength * 4 + 64), depth = 4,
+    entries = math.max(120, (widest + 1) * (#State.kinds.rights + 3) + 10),
+})
 
 RegisterNetEvent("raven_gangsystem:close", function()
     local person = State.person(source)
@@ -536,6 +552,7 @@ local function arrive(playerId)
             member.name, member.sex = person.name, person.sex
             Config.DatabaseMemberName(member.id, person.name, person.sex)
         end
+        Clock.seen(member)
         Views.member(book.gangs[member.gang], member)
     end
     Views.mine(person)
@@ -567,6 +584,14 @@ end)
 
 AddEventHandler("playerDropped", function()
     gone(source)
+end)
+
+AddEventHandler("txAdmin:events:serverShuttingDown", Clock.stop)
+
+AddEventHandler("onResourceStop", function(name)
+    if name == GetCurrentResourceName() then
+        Clock.stop()
+    end
 end)
 
 Config.DatabaseReady(function()

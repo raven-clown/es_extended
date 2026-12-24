@@ -15,7 +15,8 @@ Config.Council = {
     --@ Only while on duty
     duty = false,
 
-    --@ A council member may not change the gang they are in. Admins may
+    --@ A council member may not change the gang they are in, nor found one for themselves, take themselves in or end their own wait.
+    --@ Admins may
     ownGang = false,
     --@ The council may take somebody in who waits or does not fit the conditions of the type
     skipWait = true,
