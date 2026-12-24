@@ -42,6 +42,30 @@ Config.Cycle = {
     },
 }
 
+--@ The weather of a real place. It rains in the game while it rains there. The cycle waits as long as this is on
+--@ The data comes from Open-Meteo.com, free without a key when a server does not earn money with it. Only the coordinates are sent
+--@ The clock of the game is not changed by this
+Config.Real = {
+    Enabled = true,
+    Latitude = 34.0522,
+    Longitude = -118.2437,
+    --@ Minutes between two questions, and how many hours ahead (24 to 168)
+    Minutes = 10,
+    Hours = 168,
+    --@ Minutes a weather set by staff or another script stays before the real one is back
+    Hold = 60,
+    Url = "https://api.open-meteo.com/v1/forecast",
+    --@ Weather codes of the service. XMAS is the only weather of the game with snow on the ground
+    Codes = {
+        [0] = "EXTRASUNNY", [1] = "CLEAR", [2] = "CLOUDS", [3] = "OVERCAST",
+        [45] = "FOGGY", [48] = "FOGGY",
+        [51] = "CLEARING", [53] = "CLEARING", [55] = "RAIN", [56] = "RAIN", [57] = "RAIN",
+        [61] = "RAIN", [63] = "RAIN", [65] = "RAIN", [66] = "RAIN", [67] = "RAIN", [80] = "RAIN", [81] = "RAIN", [82] = "RAIN",
+        [71] = "SNOWLIGHT", [77] = "SNOWLIGHT", [85] = "SNOWLIGHT", [73] = "XMAS", [75] = "XMAS", [86] = "XMAS",
+        [95] = "THUNDER", [96] = "THUNDER", [99] = "THUNDER",
+    },
+}
+
 --@ Areas that always show one time, for example interiors or event maps far from the city
 --@ coords and radius in metres, hour and minute shown inside
 Config.FixedTime = {

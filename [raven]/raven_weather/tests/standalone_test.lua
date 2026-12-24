@@ -1,5 +1,8 @@
 local running, events, feed, sent, commands, net, logged, printed, allowed
 
+local asked = {}
+local clock, thread
+
 local function reset()
     running, events, feed, sent, commands, net, logged, printed, allowed = {}, {}, {}, {}, {}, {}, {}, {}, true
 end
@@ -156,6 +159,7 @@ local function shared()
     exports = function() end
     json = { encode = function() return "" end }
     GlobalState = {}
+    function PerformHttpRequest(url, run) asked[#asked + 1] = { url = url, run = run } end
     Config = nil
     load_module("raven_weather/config/config.general.lua")
     load_module("raven_weather/config/config.locale.lua")
@@ -169,6 +173,7 @@ local function server()
     end
     load_module("raven_weather/shared/domain/state.lua")
     load_module("raven_weather/shared/domain/cycle.lua")
+    load_module("raven_weather/shared/domain/real.lua")
     load_module("raven_weather/server/main.lua")
 end
 
@@ -197,4 +202,114 @@ end)
 
 test("the_old_name_is_left_free_for_its_own_resource", function()
     eq(__read("raven_weather/fxmanifest.lua"):match("provide"), nil)
+end)
+
+local function answer(code, degrees, at)
+    local out = { current = { weather_code = code, temperature_2m = degrees }, hourly = { time = {}, temperature_2m = {}, weather_code = {}, precipitation_probability = {} } }
+    for i = 1, 3 do
+        out.hourly.time[i], out.hourly.temperature_2m[i], out.hourly.weather_code[i], out.hourly.precipitation_probability[i] = at + (i - 1) * 3600, 10.0 + i, i == 2 and 61 or 0, i * 10
+    end
+    return out
+end
+
+--@ Runs the server with its own clock. pass(seconds) lets the loop go on
+local function real(off)
+    local before, api, told = os.time, {}, {}
+    asked, clock = {}, 1000000
+    os.time = function() return clock end
+    shared()
+    exports = function(name, run) api[name] = run end
+    CreateThread = function(run) thread = coroutine.wrap(run) end
+    Wait = coroutine.yield
+    json = { encode = function() return "" end, decode = function(value) return value end }
+    Config.Log = function() end
+    Config.Clock.Freeze = true
+    Config.Real.Enabled = not off
+    local kept = Console
+    Console = setmetatable({ warn = function(...) told[#told + 1] = { ... } end }, { __index = function() return function() end end })
+    load_module("raven_weather/shared/domain/state.lua")
+    load_module("raven_weather/shared/domain/cycle.lua")
+    load_module("raven_weather/shared/domain/real.lua")
+    load_module("raven_weather/server/main.lua")
+    thread()
+    return api, told, function(seconds)
+        clock = clock + seconds
+        thread()
+    end, function()
+        os.time, Console = before, kept
+    end
+end
+
+test("it_rains_in_the_game_while_it_rains_there", function()
+    local api, told, pass, done = real()
+    eq(#asked, 1)
+    eq(asked[1].url:find("latitude=34.0522&longitude=-118.2437", 1, true) ~= nil, true)
+    asked[1].run(200, answer(61, 12.6, clock))
+    eq({ GlobalState.raven_weather.weather, GlobalState.raven_degrees }, { "RAIN", 13 })
+    pass(600)
+    eq(#asked, 2)
+    asked[2].run(200, answer(73, -1.2, clock))
+    eq({ GlobalState.raven_weather.weather, GlobalState.raven_degrees }, { "XMAS", -1 })
+
+    eq(api.setWeather("CLEAR"), true)
+    pass(1200)
+    eq(GlobalState.raven_weather.weather, "CLEAR")
+    asked[3].run(200, answer(61, 9, clock))
+    eq({ GlobalState.raven_weather.weather, GlobalState.raven_degrees }, { "CLEAR", 9 })
+    pass(2400)
+    asked[4].run(200, answer(61, 9, clock))
+    eq(GlobalState.raven_weather.weather, "RAIN")
+    eq(told, {})
+    done()
+end)
+
+test("without_the_real_weather_nothing_is_asked", function()
+    local api, _, pass, done = real(true)
+    pass(90000)
+    eq({ #asked, api.getForecast(), GlobalState.raven_degrees }, { 0 })
+    eq(api.getState().real, nil)
+    done()
+end)
+
+test("without_an_answer_the_last_forecast_goes_on", function()
+    local api, told, pass, done = real()
+    asked[1].run(0, nil)
+    asked[1].run(500, "broken")
+    eq({ #told, GlobalState.raven_weather.weather, api.getForecast() }, { 1, "EXTRASUNNY" })
+    asked[1].run(200, answer(3, 20, clock))
+    eq(GlobalState.raven_weather.weather, "OVERCAST")
+    pass(3700)
+    eq({ GlobalState.raven_weather.weather, GlobalState.raven_degrees }, { "RAIN", 12 })
+    pass(3600)
+    eq(GlobalState.raven_weather.weather, "EXTRASUNNY")
+    pass(36000)
+    eq(GlobalState.raven_weather.weather, "EXTRASUNNY")
+    done()
+end)
+
+test("a_strange_answer_changes_nothing", function()
+    shared()
+    local Real = load_module("raven_weather/shared/domain/real.lua")
+    local codes, valid = Config.Real.Codes, { RAIN = true, EXTRASUNNY = true }
+    for _, value in ipairs({ "x", {}, { current = {} }, { current = { weather_code = 61 } }, { current = { weather_code = 3, temperature_2m = 5 } }, { current = { weather_code = "a", temperature_2m = {} } } }) do
+        eq(Real.read(value, codes, valid, 1), nil)
+    end
+    local gap = answer(61, 5, 3600)
+    gap.hourly.time[3] = 90000
+    eq(#Real.read(gap, codes, valid, 1).sky, 2)
+    eq(Real.read({ current = { weather_code = 61, temperature_2m = 5 } }, codes, valid, 1).sky, {})
+    local first = answer(61, 5, 3600)
+    first.hourly.time[1] = "soon"
+    eq(Real.read(first, codes, valid, 1).sky, {})
+end)
+
+test("every_code_is_a_weather_the_server_accepts", function()
+    shared()
+    local known = {}
+    for _, name in ipairs(Config.Types) do
+        known[name] = true
+    end
+    for _, name in pairs(Config.Real.Codes) do
+        eq(known[name], true)
+    end
 end)
