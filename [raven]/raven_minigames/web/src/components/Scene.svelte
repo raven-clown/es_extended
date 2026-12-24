@@ -15,7 +15,7 @@
 {#snippet about(where, style)}
   <div class="about {where}" {style}>
     {#if parts.rounds && note.rounds > 1}
-      <div class="steps">{#each { length: note.rounds } as _, i (i)}<i class:on={i < view.round}></i>{/each}</div>
+      <div class="steps" style="--step:{Math.min(20, 150 / note.rounds)}">{#each { length: note.rounds } as _, i (i)}<i class:on={i < view.round}></i>{/each}</div>
     {/if}
     {#if parts.misses && left !== null}
       <div class="chip" class:last={left <= 0}><i></i>{note.left || (setup.texts.left ?? "")} {Math.max(0, left)}</div>

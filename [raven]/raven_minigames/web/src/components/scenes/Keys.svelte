@@ -11,7 +11,7 @@
   });
   const wide = (x, y, w, key) => ({ key, x, y, w, text: 15, label: labelOf(key) });
   // The others only show when a game asks for one
-  const more = $derived([wide(196, 322, 200, "SPACE"), wide(66, 279, 66, "SHIFT"), wide(28, 193, 46, "TAB"), wide(536, 236, 66, "ENTER")]
+  const more = $derived([wide(196, 322, 200, "SPACE"), wide(8, 279, 66, "SHIFT"), wide(28, 193, 46, "TAB"), wide(554, 236, 60, "ENTER")]
     .filter((one) => note.keys.includes(one.key))
     .concat(["LEFT", "DOWN", "RIGHT", "UP"].filter((key) => note.keys.includes(key)).map((key) => wide({ LEFT: 446, DOWN: 494, RIGHT: 542, UP: 494 }[key], key === "UP" ? 279 : 322, 44, key))));
   // Room for the row below

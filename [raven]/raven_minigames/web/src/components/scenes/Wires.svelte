@@ -8,8 +8,9 @@
   const SIGNS = ["bolt", "star", "heart", "water", "flag", "key", "bell", "gift"];
   const JACKET = "M8 146H76Q92 146 92 162V230Q92 246 76 246H8Q0 246 0 238V154Q0 146 8 146Z";
   const count = $derived(view.left.length);
-  const gap = $derived(Math.min(56, 300 / count));
-  const y = (i) => 196 + (i - (count - 1) / 2) * gap;
+  const gap = $derived(Math.min(56, 288 / count));
+  // Many wires move up, away from the words
+  const y = (i) => 196 - Math.max(0, count - 6) * 9 + (i - (count - 1) / 2) * gap;
   const root = (i) => 196 + (i - (count - 1) / 2) * Math.min(13, 72 / count);
   const small = $derived(Math.min(1, gap / 40));
   const now = (kind) => view.at === kind && !view.joined.has(kind);

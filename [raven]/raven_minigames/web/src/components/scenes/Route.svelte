@@ -13,9 +13,11 @@
 </script>
 
 {#snippet chip(x, y, lit)}
-  {#each times(5) as i (i)}<path class="l" style:stroke-width="3.400" d="M{x - 38} {y - 26 + i * 13}h76" />{/each}
-  <path class="d" d={box(x - 30, y - 38, 60, 76, 5)} />
-  {#if lit}<path class="z" d={box(x - 18, y - 24, 36, 48, 4)} />{:else}<circle class="fill-l dim" cx={x - 20} cy={y - 26} r="3" />{/if}
+  <!-- The chip stays on the board, its line can leave above or below the middle -->
+  {@const c = Math.min(FIELD - 42, Math.max(34, y))}
+  {#each times(5) as i (i)}<path class="l" style:stroke-width="3.400" d="M{x - 38} {c - 26 + i * 13}h76" />{/each}
+  <path class="d" d={box(x - 30, c - 38, 60, 76, 5)} />
+  {#if lit}<path class="z" d={box(x - 18, c - 24, 36, 48, 4)} />{:else}<circle class="fill-l dim" cx={x - 20} cy={c - 26} r="3" />{/if}
 {/snippet}
 
 <svg class="art" class:touch={note.mouse} viewBox="0 0 600 400" aria-hidden="true">
