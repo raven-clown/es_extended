@@ -1,4 +1,5 @@
 <script>
+  import { box } from "../../lib/draw.js";
   import { MARK } from "../../lib/games/timing.js";
   import Count from "../Count.svelte";
   import Key from "../Key.svelte";
@@ -17,6 +18,7 @@
 
 <svg class="art" viewBox="0 0 600 400" aria-hidden="true">
   <circle class="lamp" cx="130" cy="200" r="130" />
+  {#if view.half * 580 > 58}<path class="z" d={box(X(MARK - view.half), 180, view.half * 1160, 40, 8)} />{/if}
   <g class="heart" class:throb={view.held.length > 0}>
     <path class="b kindly" d={HEART} />
     <clipPath id="{uid}-heart"><path d={HEART} /></clipPath>

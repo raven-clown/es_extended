@@ -22,7 +22,7 @@
   class:mouse={note.mouse}
   style="--kind:{at.color}"
 >
-  {#if words.title || words.hint}
+  {#if note.parts.title || note.parts.hint}
     <header>
       <div class="tile">
         {#if icon?.includes("/") && !badIcon}

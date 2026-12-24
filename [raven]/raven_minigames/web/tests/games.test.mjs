@@ -407,6 +407,30 @@ test("every game has a stage for the card and a scene", () => {
   assert.deepEqual([...new Set(names("../src/components/stages/index.js", "STAGES"))].sort(), games);
 });
 
+test("a scene only draws what its game tells", () => {
+  const files = readFileSync(new URL("../src/components/scenes/index.js", import.meta.url), "utf8");
+  for (const [game, make] of Object.entries(GAMES)) {
+    const file = files.match(new RegExp(`^  ${game}: (\\w+),`, "m"))[1];
+    const source = readFileSync(new URL(`../src/components/scenes/${file}.svelte`, import.meta.url), "utf8");
+    const world = play({ game, pass: 1000, first: 0.35, gap: 0.22, length: 4, show: 500, hold: 2000, pull: 1, power: 10, drain: 10, grid: 4, slack: 900, keys: ["1", "2", "3", "4", "5"] });
+    const told = Object.keys(world.view());
+    const asked = [...new Set([...source.matchAll(/\bview\.(\w+)/g)].map((found) => found[1]))];
+    assert.ok(typeof make === "function" && asked.length > 0);
+    assert.deepEqual(asked.filter((name) => !told.includes(name)), [], game);
+  }
+});
+
+test("less motion: no rule of a scene is stronger, and what flies away is gone", () => {
+  const css = readFileSync(new URL("../src/styles/scenes.css", import.meta.url), "utf8");
+  const [moving, still] = css.split("@media (prefers-reduced-motion: reduce)");
+  assert.match(still, /\.scene :not\(\.clock\) > \*[^{]*\{ animation: none !important; transition: none !important; \}/);
+  for (const [, name, body] of moving.matchAll(/@keyframes (\w+) \{([\s\S]*?)\n\}/g)) {
+    if (!/(?:to|100%) \{[^}]*opacity: 0;/.test(body)) continue;
+    const who = moving.match(new RegExp(`\\.scene (\\.\\w+) \\{[^}]*animation: ${name} `))[1];
+    assert.match(still, new RegExp(`\\${who}\\b[^{]*\\{ opacity: 0; \\}`), name);
+  }
+});
+
 test("the time runs out, also while the window was asleep", () => {
   const world = play({ game: "code", pass: 280, length: 3, time: 3000 });
   world.run(5000);

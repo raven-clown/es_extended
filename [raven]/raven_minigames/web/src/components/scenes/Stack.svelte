@@ -47,9 +47,11 @@
     </g>
   </g>
   {#if view.phase !== "over"}
-    <Line w={2.2} d="M{middle - 26} 58L{load.x + Math.min(20, load.w / 4)} 98M{middle + 26} 58L{load.x + load.w - Math.min(20, load.w / 4)} 98" />
+    {#if view.phase !== "pause"}
+      <Line w={2.2} d="M{middle - 26} 58L{load.x + Math.min(20, load.w / 4)} 98M{middle + 26} 58L{load.x + load.w - Math.min(20, load.w / 4)} 98" />
+      {@render container(load.x, 98, load.w, "now")}
+    {/if}
     <rect class="b" x={middle - 30} y="44" width="60" height="16" rx="5" />
-    {@render container(load.x, 98, load.w, "now")}
   {/if}
 </svg>
 <Key x={300} y={382} key={note.keys[0]} down={view.held.length > 0} now />

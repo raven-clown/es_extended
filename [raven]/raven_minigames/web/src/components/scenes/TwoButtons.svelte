@@ -30,6 +30,8 @@
     }
     return presses;
   });
+  // Beside the words while there is room, below them otherwise
+  const caps = $derived(note.keys.length < 3 ? [300, 364] : note.keys.length < 4 ? [329, 364] : [240, 426]);
 </script>
 
 <svg class="art" viewBox="0 0 600 400" aria-hidden="true">
@@ -63,6 +65,6 @@
   {/if}
 </svg>
 {#each note.keys as key, i (key)}
-  <Key x={300 + (i - (note.keys.length - 1) / 2) * 50} y={364} {key} now={view.key === key && view.phase === "play"} down={view.held.includes(key)} />
+  <Key x={caps[0] + (i - (note.keys.length - 1) / 2) * 50} y={caps[1]} {key} now={view.key === key && view.phase === "play"} down={view.held.includes(key)} />
 {/each}
 <Progress x={572} y={note.object === "reel" ? 40 : 64} value={view.fill} text="{Math.round(view.fill * 100)}%" />

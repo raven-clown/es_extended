@@ -31,4 +31,4 @@
 </svg>
 <Key x={130} y={250} key={note.keys[0]} down={view.held.includes(note.keys[0])} now />
 <Key x={470} y={250} key={note.keys[1]} down={view.held.includes(note.keys[1])} now />
-<Progress x={572} y={150} value={view.done} text="{seconds} {texts.seconds ?? ""}" />
+<Progress x={572} y={150} value={view.done} text="{seconds} {texts.seconds ?? "s"}" />

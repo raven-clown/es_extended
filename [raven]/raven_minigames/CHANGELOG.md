@@ -2,7 +2,7 @@
 
 All notable changes to raven_minigames. Versions follow [semantic versioning](https://semver.org).
 
-## [1.2.0] - 2026-12-24
+## [1.2.0] - 2026-12-25
 
 ### Added
 - A new look for all sixteen games. Every game draws its own thing straight on the picture of the game, without a frame or a background: a padlock with discs, a spanner on a beam, a car on a jack, a gauge on a pipe, a crane with containers, a circuit board, a cable that was cut and more
@@ -14,6 +14,7 @@ All notable changes to raven_minigames. Versions follow [semantic versioning](ht
 
 ### Changed
 - The new look is on after the update. `style = "card"` brings the old one back
+- New lines in the config: `Config.Texts.left` and `seconds`, and `object = "reel"` in the preset `fishing`. An older config works without them
 
 ## [1.1.1] - 2026-12-24
 

@@ -71,8 +71,9 @@ Config.TestCommand = false
 --@ style: "scene" draws the thing itself straight on the picture of the game, without a frame or a background. "card" puts it on a
 --@ card with a header. A game, a preset and a script can have its own look = "card".
 --@ parts: what stands around a game, false leaves it out. title and hint are the two lines, rounds how many are done, misses how
---@ many mistakes are left, time the time that is left, cancel the key that gives up. parts = { hint = false } works for a game,
---@ a preset and a script too, whatever is not named stays as it is here
+--@ many mistakes are left, time the time that is left, cancel the key that gives up. The title is also where the result is
+--@ written at the end. parts = { hint = false } works for a game, a preset and a script too, whatever is not named stays as it
+--@ is here
 --@ Size and colours. scale 1.0 is the normal size. A colour left out keeps its own value.
 --@ Colours: accent, success, warning, danger, text, panel, written like "#0aaffb" or "rgba(12, 15, 23, 0.86)"
 Config.Look = {

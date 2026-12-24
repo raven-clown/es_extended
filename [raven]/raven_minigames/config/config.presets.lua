@@ -1,6 +1,7 @@
 --@ Games with a name of their own: exports.raven_minigames:start("lockpick"). game is one of config.games.lua, instead the one that
---@ is played while game is switched off in config.features.lua. Everything else is like in config.games.lua. From the server only the number of the name travels. A script can still change single values:
---@ exports.raven_minigames:start("lockpick", { difficulty = "hard" })
+--@ is played while game is switched off in config.features.lua. The numbers, keys and hint for game do not go to instead.
+--@ Everything else is like in config.games.lua. From the server only the number of the name travels. A script can still change
+--@ single values: exports.raven_minigames:start("lockpick", { difficulty = "hard" })
 Config.Presets = {
     lockpick = {
         game = "ring",

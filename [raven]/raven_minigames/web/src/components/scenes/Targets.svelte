@@ -23,20 +23,22 @@
   </g>
 {/snippet}
 
-<!-- svelte-ignore a11y_no_static_element_interactions -->
-<svg class="art touch aim" viewBox="0 0 600 400" aria-hidden="true" onpointerdown={(event) => click(event.target.closest(".lens") ? view.target.id : null)}>
+<svg class="art" viewBox="0 0 600 400" aria-hidden="true">
   <clipPath id="{uid}-lens"><circle r="100" /></clipPath>
-  <rect class="hit" width="600" height="380" />
-  <path class="edge" style:stroke-width="6" d="M10 36V10H36M564 10H590V36M590 344V370H564M36 370H10V344" /><path class="l" d="M10 36V10H36M564 10H590V36M590 344V370H564M36 370H10V344" />
-  {#if past}
-    {#key past.id}
-      <g transform="translate({past.x} {past.y})"><g class="shut">{@render lens(at.r, 4)}<path class="answer" class:bad={!past.good} d={past.good ? "M-11 1L-3 9L12 -9" : "M-9 -9L9 9M9 -9L-9 9"} /></g></g>
-    {/key}
-  {/if}
-  {#if view.phase !== "over"}
-    {#key view.target.id}
-      <g transform="translate({at.x} {at.y})"><g class="lens come"><circle class="lamp" r={at.r * 1.9} />{@render lens(at.r, 6 + 88 * Math.max(0, view.target.left))}</g></g>
-    {/key}
-  {/if}
+  <!-- svelte-ignore a11y_no_static_element_interactions -->
+  <g class="aim" onpointerdown={(event) => click(event.target.closest(".lens") ? view.target.id : null)}>
+    <rect class="hit" width="600" height="372" />
+    <path class="edge" style:stroke-width="6" d="M10 36V10H36M564 10H590V36M590 344V370H564M36 370H10V344" /><path class="l" d="M10 36V10H36M564 10H590V36M590 344V370H564M36 370H10V344" />
+    {#if past}
+      {#key past.id}
+        <g transform="translate({past.x} {past.y})"><g class="shut">{@render lens(at.r, 4)}<path class="answer" class:bad={!past.good} d={past.good ? "M-11 1L-3 9L12 -9" : "M-9 -9L9 9M9 -9L-9 9"} /></g></g>
+      {/key}
+    {/if}
+    {#if view.phase !== "over" && past?.id !== view.target.id}
+      {#key view.target.id}
+        <g transform="translate({at.x} {at.y})"><g class="lens come"><circle class="lamp" r={at.r * 1.9} />{@render lens(at.r, 6 + 88 * Math.max(0, view.target.left))}</g></g>
+      {/key}
+    {/if}
+  </g>
 </svg>
-<Count x={572} y={24} now={view.done} all={view.length} />
+<Count x={440} y={386} now={view.done} all={view.length} />

@@ -10,15 +10,17 @@
   const spots = $derived(spotsOf(note.game));
   const place = ([x, y, , w]) => `left:calc(${x} * var(--u));top:calc(${y} * var(--u));${w ? `width:calc(${w} * var(--u))` : ""}`;
   const parts = $derived(note.parts);
+  // A step and the gap behind it are as wide as one and a quarter
+  const step = $derived(Math.min(20, (spots.state ? 187 : Math.min(187, spots.words[3])) / note.rounds / 1.25));
 </script>
 
 {#snippet about(where, style)}
   <div class="about {where}" {style}>
     {#if parts.rounds && note.rounds > 1}
-      <div class="steps" style="--step:{Math.min(20, 150 / note.rounds)}">{#each { length: note.rounds } as _, i (i)}<i class:on={i < view.round}></i>{/each}</div>
+      <div class="steps" style="--step:{step}">{#each { length: note.rounds } as _, i (i)}<i class:on={i < view.round}></i>{/each}</div>
     {/if}
     {#if parts.misses && left !== null}
-      <div class="chip" class:last={left <= 0}><i></i>{note.left || (setup.texts.left ?? "")} {Math.max(0, left)}</div>
+      <div class="chip" class:last={left <= 0}><i></i>{note.left || (setup.texts.left ?? "Mistakes left")} {Math.max(0, left)}</div>
     {/if}
     {#if parts.time && note.time > 0}
       <div class="clock" class:still={at.over}><i style="animation-duration:{note.time}ms;animation-delay:{note.delay}ms"></i></div>

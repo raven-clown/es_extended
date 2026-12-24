@@ -81,6 +81,9 @@ test("options_come_out_on_the_other_side_as_they_went_in", function()
     local name, options = games.unpack(place, packed)
     eq({ name, options }, { "lockpick", { rounds = 3, label = "x", sound = false, prop = { model = "p" } } })
     eq(games.unpack("x", nil), nil)
+    local look = { look = "card", object = "reel", parts = { hint = false }, left = "Bites left" }
+    _, options = games.unpack(games.pack("fishing", look))
+    eq(options, look)
 end)
 
 test("the_arguments_of_older_scripts", function()
@@ -189,6 +192,16 @@ test("the_scene_of_a_game_shows_what_the_preset_says", function()
     eq({ games.read("fishing", { object = "boat" }).object, games.read("bar", { object = "reel" }).object }, { "jack" })
 end)
 
+test("a_preset_from_before_the_scenes_still_reels_in_a_fish", function()
+    boot(function(config)
+        config.Presets.fishing.object = nil
+        config.Texts.left, config.Texts.seconds = nil, nil
+    end)
+    eq(games.read("fishing").object, "reel")
+    eq({ games.read("fishing", { object = "jack" }).object, games.read("twobuttons", { icon = "fish" }).object, games.read("bar", { icon = "fish" }).object }, { "jack", "reel" })
+    eq(games.problems(), {})
+end)
+
 test("a_game_that_is_off_does_not_start_and_a_preset_takes_the_other_one", function()
     boot(function(config)
         config.Features.ring = false
@@ -196,8 +209,11 @@ test("a_game_that_is_off_does_not_start_and_a_preset_takes_the_other_one", funct
     end)
     eq({ games.read("ring"), games.pick("ring"), games.off("ring"), games.off("bar"), games.off("nothing") }, { nil, nil, true, false, false })
     eq({ games.read("lockpick"), games.off("lockpick") }, { nil, true })
-    local note, act = games.read("door", { misses = 3 })
-    eq({ note.name, note.game, note.keys, note.rounds, note.label, note.misses, act.freeze }, { "door", "bar", { "E" }, 3, "Door", 3, true })
+    local bar = games.read("bar")
+    local note, act = games.read("door", { misses = 9, rounds = 8, zone = 14, keys = { "S" }, hint = "Press when the needle is in the zone", left = "Picks left", difficulty = "hard", delay = 0, color = "danger" })
+    eq({ note.name, note.game, note.keys, note.rounds, note.label, note.misses, act.freeze }, { "door", "bar", { "E" }, 3, "Door", bar.misses, true })
+    eq({ note.hint, note.left, note.zone, note.delay, note.color }, { bar.hint, nil, bar.zone * 0.8, 0, "danger" }, "what a script sets for a lock does not fit a beam")
+    eq({ games.off({ "ring", "lockpick" }), games.off({ "ring", "bar" }), games.off({ "nothing" }), games.off({}) }, { true, false, false, false })
     for _ = 1, 20 do
         eq(games.pick({ "ring", "bar", "lockpick" }), "bar")
     end

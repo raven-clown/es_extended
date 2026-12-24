@@ -286,11 +286,19 @@ end)
 test("the_server_refuses_a_game_that_is_off", function()
     boot("server", function(config) config.Features.bar = false end)
     world.invoking = "robbery"
-    eq({ world.exported.start(4, "bar"), world.exported.start(4, "repair"), world.sent }, { nil, nil, {} })
+    json = { encode = function(list) return table.concat(list, "+") end }
+    eq({ world.exported.start(4, "bar"), world.exported.start(4, "repair"), world.exported.start(4, { "bar", "repair" }), world.sent }, { nil, nil, nil, {} })
     eq(world.told, {
         "games: robbery asked for the game bar, which is switched off",
         "games: robbery asked for the game repair, which is switched off",
+        "games: robbery asked for the game bar+repair, which is switched off",
     })
+end)
+
+test("the_client_does_not_open_a_game_that_is_off", function()
+    boot("client", function(config) config.Features.bar = false end)
+    local result = run(function() return world.exported.start("bar") end)
+    eq({ result.done, result.won, world.exported.isPlaying(), world.focus }, { true, nil, false, {} })
 end)
 
 test("a_name_that_is_not_there_is_told_with_the_script_that_asked", function()

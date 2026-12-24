@@ -224,6 +224,17 @@ function RavenGames.new(config)
         return POSITIONS[value] and value or nil
     end
 
+    --@ What means the same in every game
+    local function shared(entry)
+        local rest = {}
+        for field, value in pairs(entry) do
+            if field == "delay" or not (LIMITS[field] or OWN_FIELDS[field]) then
+                rest[field] = value
+            end
+        end
+        return rest
+    end
+
     ---@param name string | string[] A game or a preset, one of a list is picked
     ---@param options? table
     ---@return table? note nil when there is no such game
@@ -235,21 +246,15 @@ function RavenGames.new(config)
         end
         local preset = not defaults[name] and presets[name] or {}
         local game = gameOf(name)
-        --@ The numbers and keys that were set for one game do not fit the other
-        if preset.game and preset.game ~= game then
-            local rest = {}
-            for field, value in pairs(preset) do
-                if field == "delay" or not (LIMITS[field] or OWN_FIELDS[field]) then
-                    rest[field] = value
-                end
-            end
-            preset = rest
-        end
         local base, needs = defaults[game], NEEDS[game]
         if type(base) ~= "table" or not needs then
             return nil
         end
         options = type(options) == "table" and options or {}
+        --@ The numbers and keys that were set for one game do not fit the other
+        if preset.game and preset.game ~= game then
+            preset, options = shared(preset), shared(options)
+        end
 
         local function ask(field)
             if options[field] ~= nil then
@@ -279,7 +284,13 @@ function RavenGames.new(config)
         }
         local objects = OBJECTS[game]
         if objects then
-            note.object = has(objects, ask("object")) and ask("object") or objects[1]
+            local object = options.object or preset.object
+            --@ Presets from before there were objects
+            if object == nil and note.icon == "fish" then
+                object = "reel"
+            end
+            object = object or base.object
+            note.object = has(objects, object) and object or objects[1]
         end
         for i = 1, #PARTS do
             local part = PARTS[i]
@@ -430,9 +441,13 @@ function RavenGames.new(config)
 
     self.pick = pick
 
-    --@ In the config, but switched off
+    --@ In the config, but switched off. A list when that goes for all that are known
     function self.off(name)
-        return type(name) ~= "table" and name ~= nil and names[name] ~= nil and gameOf(name) == nil
+        local list, known = type(name) == "table" and name or { name }, false
+        for i = 1, #list do
+            known = known or names[list[i]] ~= nil
+        end
+        return known and not pick(name)
     end
 
     --@ The arguments older scripts use: { text, speed, success, failed, position, sound }. success is how often it has to work,

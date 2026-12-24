@@ -115,8 +115,8 @@ Every value of a game in `config.games.lua` can be an option, and so can these:
 | `move` | `Config.Move` | The player can walk meanwhile |
 | `look` | `Config.Look.style` | `"scene"` or `"card"` |
 | `parts` | `Config.Look.parts` | What stands around the game: `title`, `hint`, `rounds`, `misses`, `time`, `cancel`. `{ hint = false }` leaves one out |
-| `left` | `Config.Texts.left` | The words in front of the number of mistakes that are left |
-| `object` | from the game | `twobuttons` only: `"jack"` or `"reel"` |
+| `left` | `Config.Texts.left` | The words in front of the number of mistakes that are left. Only in the scene, the card shows dots |
+| `object` | from the game | `twobuttons` only: `"jack"` or `"reel"`. Only in the scene |
 | `sound` | `true` | `false` for silence |
 | `anim`, `scenario`, `prop`, `freeze` | | What the player does meanwhile: `anim = { dict, clip, flag }`, `prop = { model, bone, pos, rot }` |
 
@@ -144,7 +144,7 @@ Config.Features = {
 }
 ```
 
-`start("code")` answers `nil` then, and a list of names picks one of the others. A preset can name another game for that case: `safe = { game = "code", instead = "ring" }` keeps working with the texts of `safe` and the numbers of `ring`. A switch that is not in the file counts as on. With `scene` or `card` off, every game shows in the other look.
+`start("code")` answers `nil` then, and a list of names picks one of the others. A preset can name another game for that case: `safe = { game = "code", instead = "ring" }` keeps working with the name of `safe` and the numbers, keys and hint of `ring`. Numbers and keys a script passes for `safe` are left out then too, `difficulty`, `delay`, `label` and the look still count. A switch that is not in the file counts as on. With `scene` or `card` off, every game shows in the other look.
 
 ## Build the page
 

@@ -273,7 +273,7 @@
 .scene .sign .hit { stroke: none; }
 
 /* targets */
-.scene .art.aim { pointer-events: auto; cursor: crosshair; }
+.scene .aim { pointer-events: auto; cursor: crosshair; }
 .scene .thinner { stroke-width: 5; }
 .scene .glassy { fill: var(--kind); fill-opacity: 0.75; }
 .scene .blade { fill: #2b303c; stroke: var(--line-out); stroke-width: 3; transition: none; }
@@ -287,6 +287,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .scene *, .scene *::before { animation-duration: 1ms; transition: none; }
-  .clock i { animation-duration: inherit; }
+  .scene > *, .scene :not(.clock) > *, .scene .cap::before { animation: none !important; transition: none !important; }
+  .scene .falling, .scene .shut { opacity: 0; }
 }
