@@ -43,6 +43,8 @@ Server side, called as `exports.raven_core:name(...)`. The compat resource does 
 | `getOfflinePlayerStats` | `identifier, cb` | Same, read from the database |
 | `getItemLimit` | `name` | Most of the item one player may hold, a whole number, or `nil` when the item has no limit or does not exist. `Config.ItemLimits` already applied |
 | `flushInventory` | `playerId` | Sends the player's waiting item changes now. Call it after giving items when your next client event needs the client to see them, see [Inventory sync](#inventory-sync) |
+| `setPaycheckPayer` | `run, options?` | Your resource pays the paychecks instead of the core, see [Paid by another resource](status-paycheck-duty-ranks.md#paid-by-another-resource). Returns `true`, or `false` and `"off"`, `"bad"` or `"taken"` |
+| `finishPaycheck` | `playerId, ticket, amount` | Your resource is done with a paycheck it took. Returns `false` for a ticket that is not waiting |
 | `getPlayerSkin` / `getPlayerAppearance` | `playerId` | |
 | `setPlayerSkin` / `updatePlayerSkin` | `playerId, skin, save?` | |
 | `openSkinSession` / `closeSkinSession` / `isSkinSessionOpen` | `playerId, options?` | Lets the client submit a skin, see [Skin and outfits](skin-and-outfits.md) |
@@ -148,7 +150,7 @@ Server events the core fires (listen with `AddEventHandler`):
 | `esx:commandUsed` | `playerId, command, typed, targetId`. A command that is not open to players was used by staff in the game. `typed` is only the name for commands in `Secret` of `config/console.lua`, `targetId` the first player among its arguments or `nil` |
 | `esx:dimensionChanged` | `playerId, bucket, previousBucket, name` |
 | `esx:skin:changed` | `playerId, kind, outfitName?` (`kind` is `skin`, `outfit` or `clientOutfit`) |
-| `esx:onPaycheck` | `playerId, money, jobName, items` |
+| `esx:onPaycheck` | `playerId, money, jobName, items`. When another resource pays, once it is done and with what the player got |
 | `esx:onWeaponCosmetics` / `esx:onRollWeaponSkin` | weapon skin details |
 | `esx:playerFlagged` | `playerId, reason, detail, action?` (`action` is set when the flag carries its own, as secured events do) |
 | `esx:massTeleport` | `coords, players` |

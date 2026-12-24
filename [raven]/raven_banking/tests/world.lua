@@ -186,14 +186,14 @@ function W.character(identifier, cash, bank)
 end
 
 local function save(identifier, live)
-    W.users[identifier] = { cash = live.cash, bank = live.bank, marks = copy(live.marks), job = live.job, grade = live.grade }
+    W.users[identifier] = { cash = live.cash, bank = live.bank, marks = copy(live.marks), job = live.job, grade = live.grade, meta = copy(live.meta) }
 end
 
 function W.enter(playerId, identifier)
     local row = W.users[identifier]
     W.players[playerId] = {
         source = playerId, identifier = identifier, cash = row.cash, bank = row.bank, marks = copy(row.marks),
-        coords = vector3(0.0, 0.0, 0.0), job = row.job or "none", grade = row.grade or 0, items = {},
+        coords = vector3(0.0, 0.0, 0.0), job = row.job or "none", grade = row.grade or 0, items = {}, meta = copy(row.meta or {}),
     }
     W.fire("esx:playerLoaded", playerId)
 end
@@ -400,6 +400,11 @@ function W.framework()
         table.sort(out)
         return out
     end
+    --@ salary_test.lua puts the module of the core here
+    function Config.FrameworkPaychecks()
+        return true
+    end
+    function Config.FrameworkPaid() end
     function Config.FrameworkAllowed()
         return W.allowed ~= false
     end
@@ -503,6 +508,17 @@ function W.database()
         return step(function()
             return W.users[identifier] and copy(W.users[identifier].marks)
         end)
+    end
+    function Config.DatabaseNoted(identifier, since)
+        return step(function()
+            local meta = W.users[identifier] and W.users[identifier].meta or {}
+            for _, open in ipairs(meta.paycheck and meta.paycheck.open or {}) do
+                if open.since == since then
+                    return true
+                end
+            end
+            return "no"
+        end) == true
     end
     function Config.DatabaseKnows(identifier)
         return W.users[identifier] ~= nil
@@ -1604,7 +1620,7 @@ local FILES <const> = {
     "shared/domain/number", "shared/domain/limits", "shared/domain/move", "shared/domain/office", "shared/domain/wire", "shared/domain/envelope", "shared/domain/features", "shared/domain/rights",
     "shared/domain/book", "shared/domain/search",
 }
-local SERVER <const> = { "locks", "people", "accounts", "history", "members", "changes", "main_account", "moves", "places", "main", "remote", "envelopes", "pin", "approvals", "payroll", "schedules", "sharing", "closing", "freeze", "admin", "exports", "clean" }
+local SERVER <const> = { "locks", "people", "accounts", "history", "members", "changes", "main_account", "moves", "places", "main", "remote", "envelopes", "pin", "approvals", "payroll", "schedules", "salaries", "sharing", "closing", "freeze", "admin", "exports", "clean" }
 
 function W.boot(change)
     handlers, threads = {}, {}
