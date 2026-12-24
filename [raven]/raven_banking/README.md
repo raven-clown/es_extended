@@ -190,7 +190,7 @@ What moves money answers `true` and the number of the payment, or `false` and wh
 - a key of `config.locale.lua`, such as `no_money` or `bad_number`
 - `database`, it gave no answer in time. The payment can still have been written, so ask again with the same `ref` before you do anything else
 - `offline`, the owner of the main account is not here
-- `ref_used`, the same `ref` was already used for another amount, account or player
+- `ref_used`, the same `ref` was already used for another amount, account or player. Pay with the number from `lookup` then, the id of a player says nothing any more once they left
 
 A third `true` says that the money left, and the bank is still working on the rest.
 

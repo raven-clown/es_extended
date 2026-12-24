@@ -248,6 +248,76 @@ test("pay: the same reference after an error pays once", function()
     end
 end)
 
+--@ The payment is written, but the answer is lost before the money leaves
+local function lose(run)
+    local begin = Config.DatabaseBegin
+    Config.DatabaseBegin = function(move)
+        begin(move)
+        error("the answer got lost", 0)
+    end
+    eq({ run() }, { false, "database" })
+    Config.DatabaseBegin = begin
+end
+
+test("pay: a payment nobody can be sure about is not called paid", function()
+    start()
+    local mine = mainOf("sara")
+    local function remove()
+        return out("remove", mine, 400, { ref = "a" })
+    end
+    lose(remove)
+    W.quit(SARA)
+    W.run(1000)
+    eq({ remove() }, { false, "database" })
+    W.enter(SARA, "sara")
+    W.run(5000)
+    eq({ (remove()), bank(SARA) }, { true, 99600 })
+
+    start()
+    mine = mainOf("sara")
+    lose(remove)
+    W.boot()
+    W.run(1000)
+    eq({ remove() }, { false, "database" }, "after a crash, while they are not here")
+    W.enter(SARA, "sara")
+    W.run(5000)
+    eq({ (remove()), bank(SARA) }, { true, 99600 })
+end)
+
+test("pay: the same reference while the bank takes the first try back", function()
+    local ways = {
+        function(mine)
+            return out("pay", SARA, mine, "main:omar", 400, { ref = "a" })
+        end,
+        function(mine)
+            return out("remove", mine, 400, { ref = "a" })
+        end,
+        function(mine)
+            return out("makeEnvelope", SARA, mine, 400, { shares = 2, ref = "a" })
+        end,
+    }
+    for i, way in ipairs(ways) do
+        start()
+        local mine = mainOf("sara")
+        lose(function()
+            return way(mine)
+        end)
+        local cancel = Config.DatabaseCancel
+        Config.DatabaseCancel = function(id)
+            Wait(8000)
+            return cancel(id)
+        end
+        CreateThread(BankMoves.work)
+        W.run(100)
+        eq({ way(mine) }, { false, "database" }, "way " .. i)
+        W.run(20000)
+        Config.DatabaseCancel = cancel
+        eq({ (way(mine)), bank(SARA) }, { true, 99600 }, "way " .. i)
+        W.run(100000)
+        eq(W.unfinished(), 0)
+    end
+end)
+
 test("pay: money that waits for somebody arrives although the database was away when they came", function()
     start()
     W.quit(OMAR)

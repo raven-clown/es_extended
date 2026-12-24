@@ -168,6 +168,8 @@ local function madeBefore(before, member, from, amount, options)
             return true, before.id, nil, move and move.fee or 0
         elseif not move then
             return nil
+        elseif not Moves.took(move) then
+            return false, "database"
         end
         local now = step(before.id)
         if not now then

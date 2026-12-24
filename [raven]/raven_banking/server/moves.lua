@@ -305,15 +305,24 @@ local function swap(from, to, amount, info)
 end
 
 --@ The same reference again does nothing and answers like the first time
----@return integer|boolean|nil id false when it stood for something else, nil when there was nothing
----@return boolean|nil begun Nobody knows yet whether the money left
+---@return table|boolean|nil move false when it stood for something else, nil when there was nothing
 local function again(ref, move)
     local before = Config.DatabaseMoveOf(ref)
     if not before then
         return nil
     end
     local same = before.amount == move.amount and before.source == move.source and before.target == move.target and before.kind == move.kind
-    return same and before.id or false, before.state == M.BEGUN
+    return same and before or false
+end
+
+--@ Whether the money of a move left for sure. One that is only begun can still be taken back, so what the payer carries counts
+function Moves.took(move)
+    if move.state ~= M.BEGUN then
+        return true
+    end
+    local person = People.of(move.payer)
+    local player = person and playerOf(person)
+    return player ~= nil and M.has(player.marks(), move.id)
 end
 
 local function small(value)
@@ -375,13 +384,13 @@ function Moves.run(from, to, amount, info)
             payee = to and to.person and to.person.uid, payee_cash = to ~= nil and to.cash == true,
         }
         if info.ref then
-            local ok, before, begun = pcall(again, info.ref, move)
+            local ok, before = pcall(again, info.ref, move)
             if not ok then
                 return false, "database"
-            elseif before and begun then
+            elseif before and before.state == M.BEGUN then
                 return nil, before
             elseif before then
-                return true, before
+                return true, before.id
             elseif before == false then
                 return false, "ref_used"
             end
@@ -398,11 +407,14 @@ function Moves.run(from, to, amount, info)
     local ok, id, pending = Locks.run(keys, run)
     if ok == nil then
         --@ Without the locks, bringing it on needs them itself
-        Moves.settle(id)
+        Moves.settle(id.id)
         ok, id, pending = Locks.run(keys, run)
     end
     if ok == nil then
-        return true, id, true
+        if Moves.took(id) then
+            return true, id.id, true
+        end
+        return false, "database"
     end
     return ok, id, pending
 end

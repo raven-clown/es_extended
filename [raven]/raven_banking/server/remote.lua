@@ -283,6 +283,9 @@ local function before(ref, member, playerId, from, to, value, options)
     if asked and goal ~= move.target then
         return false, "ref_used"
     end
+    if not Moves.took(move) then
+        return false, "database"
+    end
     return true, move.id, move.state == M.BEGUN or nil, move.fee, move.source and Config.DatabaseRowOf(move.source, move.id) or nil
 end
 
