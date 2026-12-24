@@ -7,6 +7,7 @@
     <radialGradient id="g-white"><stop offset="0" stop-color="#dff4ff" stop-opacity="0.6" /><stop offset="0.45" stop-color="#dff4ff" stop-opacity="0.18" /><stop offset="1" stop-color="#dff4ff" stop-opacity="0" /></radialGradient>
     <radialGradient id="g-lamp"><stop offset="0" stop-color="#fff" stop-opacity="0.55" /><stop offset="0.45" stop-color="#fff" stop-opacity="0.17" /><stop offset="1" stop-color="#fff" stop-opacity="0" /></radialGradient>
     <mask id="m-lamp" maskContentUnits="objectBoundingBox"><rect width="1" height="1" fill="url(#g-lamp)" /></mask>
+    <linearGradient id="g-shank" gradientUnits="userSpaceOnUse" x1="-14" y1="0" x2="110" y2="0"><stop offset="0" stop-color="#fff" stop-opacity="0" /><stop offset="1" stop-color="#fff" /></linearGradient>
     <linearGradient id="g-ends"><stop offset="0" stop-color="#fff" stop-opacity="0" /><stop offset="0.14" stop-color="#fff" /><stop offset="0.86" stop-color="#fff" /><stop offset="1" stop-color="#fff" stop-opacity="0" /></linearGradient>
   </defs>
 </svg>

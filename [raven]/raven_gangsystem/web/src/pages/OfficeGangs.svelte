@@ -10,8 +10,9 @@
   import Search from "../components/Search.svelte";
   import Stay from "../components/Stay.svelte";
   import Tabs from "../components/Tabs.svelte";
+  import Vaults from "../components/Vaults.svelte";
   import { app } from "../lib/store.svelte.js";
-  import { fill, hasCars, matches, office, officeActions, toneOf, typeOf } from "../lib/logic.js";
+  import { fill, hasCars, hasVault,matches, office, officeActions, toneOf, typeOf } from "../lib/logic.js";
   import { rise } from "../lib/motion.js";
 
   let { shown = true } = $props();
@@ -28,7 +29,7 @@
   const lost = $derived(gone.filter((g) => matches(query, g.name, g.tag)));
   const view = $derived(app.office);
   const gang = $derived(view?.gang);
-  const tabs = $derived(gang ? ["members", ...(hasCars(app.config, gang) ? ["cars"] : []), ...(app.on("history", gang) ? ["history"] : [])] : []);
+  const tabs = $derived(gang ? ["members", ...(hasCars(app.config, gang) ? ["cars"] : []), ...(hasVault(app.config, gang) ? ["vault"] : []), ...(app.on("history", gang) ? ["history"] : [])] : []);
   const at = $derived(tabs.includes(tab) ? tab : "members");
 
   onMount(() => app.readBoard());
@@ -122,6 +123,8 @@
               <Deeds {gang} shown={shown && open} />
             {:else if id === "cars"}
               <Cars {view} office shown={shown && open} />
+            {:else if id === "vault"}
+              <Vaults {view} office shown={shown && open} />
             {:else}
               <Members {view} office actions={(m) => officeActions(app.config, app.council, gang, m)} />
             {/if}

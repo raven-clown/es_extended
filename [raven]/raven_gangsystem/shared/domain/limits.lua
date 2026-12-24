@@ -29,6 +29,9 @@ local NUMBERS <const> = {
     { "Story.rate.last", 0, 20, 7, true },
     { "Garage.most", 0, 1000, 0, true },
     { "Garage.page", 1, 100, 20, true },
+    { "Vault.rows", 1, 29, 20, true },
+    { "Radio.first", 1, 9999, 900, true },
+    { "Radio.last", 1, 9999, 949, true },
 }
 
 --@ { path, what it can be, value for a wrong one }

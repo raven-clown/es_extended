@@ -107,7 +107,7 @@ local function rulesAt(v, level, rights)
             capacity = capacity,
             slots = slots,
             --@ Bound items stay out of a vault others can be let into, also while sharing is turned off
-            personal = not v.cfg.shared and not v.cfg.share,
+            personal = not v.cfg.shared and not v.cfg.share and not v.kind.group,
             exact = exact,
             canPut = Owned.has(rights, "put"),
             canTake = Owned.has(rights, "take"),
@@ -119,7 +119,7 @@ end
 
 --@ How much goes into a vault, whoever looks
 local function roomOf(v, id)
-    local record = v.kind.kept and Registry.get(id) or nil
+    local record = v.kind.group and Groups.any(v, id) or v.kind.kept and Registry.get(id) or nil
     return rulesAt(v, Owned.level(v.kind, record), ALL)
 end
 
@@ -127,6 +127,10 @@ Vault.roomOf = roomOf
 
 --@ nil for a kind of vault nobody has without creating it
 local function storageId(player, v)
+    if v.kind.group then
+        local record = Groups.record(v, player.identifier)
+        return record and record.id
+    end
     if not v.kind.automatic then
         return nil
     end
@@ -233,7 +237,9 @@ local function accessError(playerId, player, v, s)
     if err or s.admin then
         return err
     end
-    if s.record and Registry.get(s.id) ~= s.record then
+    if v.kind.group then
+        Groups.look(v, s.record, player.identifier)
+    elseif s.record and Registry.get(s.id) ~= s.record then
         return "no_access"
     end
     return rightsOf(player, v, s.record) == nil and "no_access" or nil
@@ -261,7 +267,7 @@ Vault.log = log
 --@ The owner of an open vault that belongs to someone else, so it shows in the history of the owner too
 local function hostOf(player, s)
     local record = s.record
-    if record and not vaults[s.key].cfg.shared and record.owner ~= player.identifier then
+    if record and not record.group and not vaults[s.key].cfg.shared and record.owner ~= player.identifier then
         return record.owner
     end
 end
@@ -272,10 +278,10 @@ Vault.hostOf = hostOf
 local function describe(player, s)
     local v, record = vaults[s.key], s.record
     local mine = record and record.owner == player.identifier
-    s.shown = shownRights(player, s)
+    s.shown, s.level = shownRights(player, s), Owned.level(v.kind, record)
     return {
         r = s.shown,
-        l = Owned.level(v.kind, record),
+        l = s.level,
         m = record and record.name or nil,
         o = record and not v.cfg.shared and not mine and not s.admin and record.ownerName or nil,
         q = mine or nil,
@@ -366,12 +372,19 @@ local function begin(playerId, key, opts)
         return others ~= nil
     end
 
-    s.id = opts.id or storageId(player, v)
+    if v.kind.group then
+        s.record = s.admin and Groups.any(v, opts.id) or not s.admin and Groups.record(v, player.identifier, opts.id) or nil
+        s.id = s.record and s.record.id
+    else
+        s.id = opts.id or storageId(player, v)
+    end
     if not s.id then
         notify(playerId, "no_access")
         return false
     end
-    if v.kind.kept and not s.admin then
+    if v.kind.group then
+        --@ Known already, nothing about it is in the registry
+    elseif v.kind.kept and not s.admin then
         if not know(playerId, player) then
             notify(playerId, "unavailable")
             return false
@@ -456,7 +469,7 @@ local function begin(playerId, key, opts)
     info.n = s.n
     TriggerClientEvent("raven_vault:opened", playerId, s.id, key, store:compact(s.id), store:capacityText(s.id, roomOf(v, s.id)), s.admin or nil, s.title, info)
     local host = hostOf(player, s)
-    if not s.admin and (host or v.cfg.shared) then
+    if not s.admin and (host or v.cfg.shared or v.kind.group) then
         log("Vault open", ("%s [%d] opened %s"):format(player.name(), playerId, s.id), playerId, s.id, host, false)
     end
     RavenHooks.run("OnOpened", playerId, key, s.id)
@@ -599,6 +612,7 @@ end
 
 local function record(player, s, act, kind, name, amount)
     local v = vaults[s.key]
+    Groups.moved(v, s.id)
     if not v.kind.history or s.admin and Config.History and Config.History.staff == false then
         return
     end
@@ -609,6 +623,31 @@ end
 local function announce(s)
     --@ Only the count: every viewer keeps the header they opened with
     store:broadcast(s.id, store:capacityText(s.id, roomOf(vaults[s.key], s.id)))
+end
+
+local function plainName(kind, name)
+    return kind == "weapon" and type(name) == "string" and name:upper() or name
+end
+
+--@ What a member may take out of the vault of their group by hand. Nothing waits between this and the move
+---@return any amount, boolean|string|nil fewer nil with the reason when nothing may go out
+local function allowance(player, v, s, kind, name, amount)
+    if not Owned.has(rightsOf(player, v, s.record), "take") or not RavenStorage.validName(name) then
+        --@ The storage says why not
+        return amount, false
+    end
+    local left = Groups.left(s.record, player.identifier, kind, plainName(kind, name))
+    if not left then
+        return amount, false
+    end
+    if left < 1 then
+        return nil, "day_limit"
+    end
+    local wanted = RavenStorage.toAmount(amount)
+    if kind == "weapon" or not wanted or wanted <= left then
+        return amount, false
+    end
+    return left, true
 end
 
 --@ One move with its rules, hooks and history. The caller tells the player, the viewers and the log
@@ -639,6 +678,14 @@ local function shift(playerId, s, to, act, kind, name, amount, opts)
     local function wrap(rules)
         return opts.later and later(rules) or rules
     end
+    local counted = v.kind.group and not s.admin and out == "take"
+    local fewer = false
+    if counted then
+        amount, fewer = allowance(player, v, s, kind, name, amount)
+        if not amount then
+            return false, fewer
+        end
+    end
     local ok, why, moved
     if to then
         ok, why, moved = store:pass(player.raw, s.id, to.id, kind, name, amount, wrap(rulesFor(player, v, s, "take")), wrap(rulesFor(player, vaults[to.key], to, "put")), opts.part)
@@ -651,11 +698,14 @@ local function shift(playerId, s, to, act, kind, name, amount, opts)
     end
     RavenHooks.run("OnMove", playerId, s.key, s.id, out, kind, name, moved)
     record(player, s, out, kind, name, moved)
+    if counted then
+        Groups.took(s.record, player.identifier, kind, plainName(kind, name), kind == "weapon" and 1 or moved)
+    end
     if to then
         RavenHooks.run("OnMove", playerId, to.key, to.id, "put", kind, name, moved)
         record(player, to, "put", kind, name, moved)
     end
-    return true, why, moved, player
+    return true, why or fewer and "day_part" or nil, moved, player
 end
 
 local function movedText(player, playerId, s, to, act, what)
@@ -696,7 +746,7 @@ RegisterNetEvent("raven_vault:action", function(act, kind, name, amount, n, part
         announce(target)
     end
     if why then
-        Config.FrameworkNotify(playerId, "part_moved", "info", moved, name)
+        Config.FrameworkNotify(playerId, why == "day_part" and why or "part_moved", "info", moved, name)
     end
     log("Vault " .. (target and "take" or act), movedText(player, playerId, s, target, act, ("%s x%s"):format(name, moved)),
         playerId, { s.id, target and target.id }, hostOf(player, s))
@@ -842,8 +892,13 @@ local function recheck(playerId)
     for _, s in ipairs({ mine[1], mine[2] }) do
         local player = still(playerId, s, CHECK_FIELDS)
         --@ Another grade may do more or less with the same vault
-        if player and shownRights(player, s) ~= s.shown then
+        local level = player and Owned.level(vaults[s.key].kind, s.record)
+        if player and (shownRights(player, s) ~= s.shown or level ~= s.level) then
+            local grown = level ~= s.level
             TriggerClientEvent("raven_vault:info", playerId, s.n, describe(player, s))
+            if grown and s.record.group then
+                Vault.rebroadcast(s.id)
+            end
         end
     end
 end
@@ -931,7 +986,14 @@ if Config.AdminCommand and Config.AdminCommand ~= "" then
         if not target or not v or v.cfg.shared then
             return notify(admin.source, "no_access")
         end
-        local ids = { storageId(target, v) }
+        local ids, whose = { storageId(target, v) }, target.name()
+        if v.kind.group then
+            local records = Groups.records(v, target.identifier)
+            for i, known in ipairs(records) do
+                ids[i] = known.id
+            end
+            whose = records[number or 1] and records[number or 1].name or whose
+        end
         if v.kind.made then
             if not know(target.source, target) then
                 return notify(admin.source, "unavailable")
@@ -947,7 +1009,7 @@ if Config.AdminCommand and Config.AdminCommand ~= "" then
         open(admin.source, key, {
             admin = true,
             id = id,
-            title = ("%s - %s"):format(v.cfg.label, target.name()),
+            title = ("%s - %s"):format(v.cfg.label, whose),
         })
         log("Vault inspect", ("%s [%d] opened the %s vault %sof %s [%d]"):format(admin.name(), admin.source, key, (number or 1) > 1 and id .. " " or "", target.name(), target.source),
             admin.source, id, target.source)
@@ -983,6 +1045,10 @@ exports("getStorageId", function(playerId, key)
 end)
 
 local function usable(playerId, player, v, id)
+    if v.kind.group then
+        local known = Groups.record(v, player.identifier, id)
+        return known ~= nil and not accessError(playerId, player, v, { id = id, record = known }) and Owned.has(rightsOf(player, v, known), "craft")
+    end
     local record = v.kind.kept and Registry.get(id) or nil
     local own = id == storageId(player, v)
     if not own and not record or record and record.key ~= v.key and (record.made or not own) then
@@ -1053,7 +1119,10 @@ exports("usableVaults", function(playerId, key)
     if not player then
         return {}
     end
-    local ids, out = { storageId(player, v) }, {}
+    local ids, out, groups = { storageId(player, v) }, {}, {}
+    for i, record in ipairs(Groups.records(v, player.identifier)) do
+        ids[i], groups[record.id] = record.id, record
+    end
     if (v.kind.made or v.kind.share) and know(playerId, player) then
         local owned, shared = Registry.of(Owned.owner(v.cfg.shared, v.key, player.identifier), v.key)
         for _, list in ipairs({ owned, shared }) do
@@ -1065,7 +1134,7 @@ exports("usableVaults", function(playerId, key)
     local own = storageId(player, v)
     for i, id in ipairs(ids) do
         if reach(playerId, v.key, id) and RavenHooks.allow("CanOpen", playerId, v.key, id) then
-            local record = Registry.get(id)
+            local record = groups[id] or Registry.get(id)
             local label = record and record.name
             if not label and id ~= own and record then
                 label = not v.cfg.shared and record.owner ~= player.identifier and record.ownerName or ("%s %d"):format(v.cfg.label, i)
@@ -1080,6 +1149,7 @@ end)
 local function moved(playerId, key, id, act, kind, name, amount, by, logged)
     rebroadcast(id)
     RavenHooks.run("OnMove", playerId, key, id, act, kind, name, amount)
+    Groups.moved(vaults[key], id)
     local player = vaults[key].kind.history and Config.FrameworkPlayer(playerId, { "identifier", "getName" })
     if player then
         History.add(id, player.identifier, player.name(), act == "put" and "back" or "use", kind, name, amount)

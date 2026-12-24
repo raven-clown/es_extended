@@ -22,7 +22,10 @@ test("texts that are put together exist too", () => {
   for (const id of ["mine", "board", "story", "council"]) need.push(`page_${id}`);
   for (const id of ["members", "cars", "history", "ranks", "gangs", "waits", "staff", "log"]) need.push(`tab_${id}`);
   for (const id of ["people", "ranks", "gang", "stories", "cars"]) need.push(`history_${id}`);
-  for (const id of ["people", "gang", "cars", "bank"]) need.push(`group_${id}`);
+  for (const id of ["people", "gang", "cars", "vault", "bank"]) need.push(`group_${id}`);
+  need.push("tab_vault");
+  for (const id of ["put", "take", "used", "given"]) need.push(`stored_${id}`);
+  for (const [, id] of lua("shared/domain/vault.lua").match(/PARTS = \{(.+)\}/)[1].matchAll(/"(\w+)"/g)) need.push(`day_${id}`);
   for (const id of ["kick", "leave", "lead", "disband"]) need.push(`${id}_title`, `${id}_text`);
   for (const id of ["back", "lock"]) need.push(`car_${id}_title`);
   for (const id of ["lend", "give"]) need.push(`car_${id}`, `car_${id}_text`);

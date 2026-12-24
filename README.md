@@ -23,11 +23,11 @@ The optional raven resources live in [`[raven]`](%5Braven%5D). Put that folder n
 | [raven_gameshop](%5Braven%5D/raven_gameshop/README.md) | The shop of a server: a store front with packages, promotions and a top up, and boxes, draws and prize machines in sixteen looks, some of them in 3D |
 | [raven_squad](%5Braven%5D/raven_squad/README.md) | Members of a job or a team on the map for each other, with vehicle, heading and who is down, read by the server |
 | [raven_radiolist](%5Braven%5D/raven_radiolist/README.md) | The radio for pma-voice: type a channel to join it, channels for jobs, and a list of who is on it and who talks |
-| [raven_minigames](%5Braven%5D/raven_minigames/README.md) | Sixteen short games a script starts and waits for, from the client or the server: locks, wires, welding, codes and more |
+| [raven_minigames](%5Braven%5D/raven_minigames/README.md) | Twenty four short games a script starts and waits for, from the client or the server: locks, safes, hacking, wires, welding and more |
 | [raven_phone](%5Braven%5D/raven_phone/README.md) | A phone with messages, calls, a calendar, contacts, photos from outside the game, clock, weather, notes, a world chat, a bank app, shops players set up themselves and an app store other resources add their apps to |
-| [raven_gangsystem](%5Braven%5D/raven_gangsystem/README.md) | Gangs, families and clubs next to the job, with tiers, ranks and rights, invitations, a board, stories between two gangs with a win rate, vehicles they use together, a council that looks after them and a history |
+| [raven_gangsystem](%5Braven%5D/raven_gangsystem/README.md) | Gangs, families and clubs next to the job, with tiers, ranks and rights, invitations, a board, stories between two gangs with a win rate, vehicles and vaults they use together, members on the map, a radio channel, a council that looks after them and a history |
 | [raven_inventory](%5Braven%5D/raven_inventory/README.md) | Inventory UI, hotbar and player search: install, config, exports |
-| [raven_vault](%5Braven%5D/raven_vault/README.md) | Personal, family and job vaults with upgrades, sharing and history, shown in the inventory |
+| [raven_vault](%5Braven%5D/raven_vault/README.md) | Personal, family, job and gang vaults with upgrades, sharing and history, shown in the inventory |
 | [raven_trunk](%5Braven%5D/raven_trunk/README.md) | Vehicle trunks shown in the inventory, linked trunks for job scripts |
 | [raven_garage](%5Braven%5D/raven_garage/README.md) | Garages, impound lot and police impound on `owned_vehicles` |
 | [raven_logs](%5Braven%5D/raven_logs/README.md) | Central logs: SQL first, Discord copy, screenshots, search page |
