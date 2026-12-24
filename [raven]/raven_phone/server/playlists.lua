@@ -46,7 +46,13 @@ function ASK.make(person, name, song)
     if #Config.DatabasePlaylists(person.uid) >= M.lists then
         return false, "list_many"
     end
-    song = song and Music.get(song)
+    local why
+    if song then
+        song, why = Music.get(song, person)
+        if why then
+            return false, why
+        end
+    end
     local id = int(Config.DatabaseMakePlaylist(person.uid, name))
     if id == 0 then
         return false, "failed"
@@ -81,12 +87,13 @@ function ASK.add(person, id, song)
     if not owns(person, id) then
         return false, "list_gone"
     end
-    song = Music.get(song)
-    if not song then
-        return false, "song_none"
-    end
     if Config.DatabaseCountSongs(id) >= M.songs then
         return false, "list_full"
+    end
+    local why
+    song, why = Music.get(song, person)
+    if not song then
+        return false, why or "song_none"
     end
     if not Config.DatabaseAddSong(id, song.id) then
         return false, "list_has"

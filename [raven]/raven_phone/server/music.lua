@@ -45,8 +45,9 @@ local function remember(id, song)
 end
 
 --@ A song by its number. The title is always from the site, never from the page of a player
----@return table|nil song { id, title, artist, seconds }
-function Music.get(id)
+---@param person table|nil Who it counts for when the site has to be asked
+---@return table|nil song { id, title, artist, seconds }, string|nil why
+function Music.get(id, person)
     if not Song.isId(id) then
         return nil
     end
@@ -58,6 +59,12 @@ function Music.get(id)
     --@ Asked again long before it would be deleted, so a story never loses its song
     if row and os.time() - (tonumber(row.found) or 0) < M.keep * 43200 then
         return remember(id, { id = row.id, title = row.title, artist = row.artist, seconds = math.tointeger(tonumber(row.seconds)) or 0 })
+    end
+    if person then
+        if quota.asks.full(person.uid, GetGameTimer()) then
+            return nil, "song_many"
+        end
+        quota.asks.add(person.uid, GetGameTimer())
     end
     local about = Config.MusicAbout(id)
     local song = about and clean(id, about.title, about.artist, row and math.tointeger(tonumber(row.seconds))) or false

@@ -176,6 +176,14 @@ function ASK.thread(person, id, after)
     return { show(person, { post }, true)[1], show(person, rows), next_(rows, C.answers, "id"), staff(person) }
 end
 
+--@ Somebody who answered a post may not see it any more
+local function answered(uid, person, top_, text)
+    local other = People.ofUid(uid)
+    if other and Post.sees(Circle.level(other, int(top_.author)), int(top_.audience), int(top_.open) == 1) then
+        tell(uid, person, nil, "answer", int(top_.id), person.name, person.picture or false, text)
+    end
+end
+
 ---@param names string[]|false Pictures of the player
 ---@param to integer|false The post or answer this is an answer to
 ---@param audience integer|false Who it is for, an answer is for whoever sees the post
@@ -188,9 +196,11 @@ function ASK.post(person, text, names, to, audience)
     if not text or not names or not audience or text == "" and #names == 0 then
         return false, "post_bad"
     end
-    local above
+    local above, top_
     if to then
-        above = F.feedReplies and find(person, to)
+        if F.feedReplies then
+            above, top_ = find(person, to)
+        end
         if not above then
             return false, "post_gone"
         end
@@ -238,10 +248,9 @@ function ASK.post(person, text, names, to, audience)
         end
     else
         changed()
-        tell(int(above.author), person, nil, "answer", root, person.name, person.picture or false, text)
-        local writer = post.parent ~= root and Config.DatabasePost(root)
-        if writer and int(writer.author) ~= int(above.author) then
-            tell(int(writer.author), person, nil, "answer", root, person.name, person.picture or false, text)
+        answered(int(above.author), person, top_, text)
+        if int(top_.author) ~= int(above.author) then
+            answered(int(top_.author), person, top_, text)
         end
     end
     RavenHooks.run("Posted", person.source, { id = post.id, text = text, pictures = names, root = root ~= 0 and root or nil, audience = audience })

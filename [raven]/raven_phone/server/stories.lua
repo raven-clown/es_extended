@@ -157,9 +157,12 @@ function ASK.post(person, name, text, paper, place, audience, song, start, clip)
     local tune, seconds = nil, 0
     if song then
         seconds = Config.Music.clips[clip]
-        tune = seconds and within(start, 0, 36000) and Music.get(song) or nil
+        local no
+        if seconds and within(start, 0, 36000) then
+            tune, no = Music.get(song, person)
+        end
         if not tune then
-            return false, "song_none"
+            return false, no or "song_none"
         end
     end
     local allowed, why = RavenHooks.allow("WillStory", person.source, { text = text, picture = name or nil, song = tune and tune.id, title = tune and tune.title, audience = audience })
