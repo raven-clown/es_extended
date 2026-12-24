@@ -63,7 +63,7 @@ function Remote.enter(playerId, channelName)
     end
     local mine = sessions[playerId] or {}
     sessions[playerId] = mine
-    mine[channel.name] = mine[channel.name] or { channel = channel, rules = channel.rules, answers = {}, order = {}, has = {}, known = {} }
+    mine[channel.name] = mine[channel.name] or { channel = channel, rules = channel.rules, answers = {}, order = {}, has = {}, known = {}, script = true }
     return mine[channel.name], member, player
 end
 
@@ -102,7 +102,10 @@ open("getInfo", function(_, channelName)
         features[name] = out
     end
     --@ The window of staff is nothing a player gets at
-    features.admin, features.salary = nil, nil
+    features.admin, features.salary, features.slipItem = nil, nil, nil
+    if features.privacy and not BankPrivacy.on() then
+        features.privacy = false
+    end
     if features.envelope then
         features.envelope.now = Envelope.inSeason(features.envelope.dates, os.time())
     end
@@ -130,6 +133,7 @@ function Remote.accounts(playerId, channelName)
             label = kind.jobs and Members.whose(account.kind, account.owner) or kind.label, color = book.colors[account.color] and book.colors[account.color].hex,
             role = access.role, rights = rights, once = access.once, day = access.day, frozen = Members.frozen(account, session.rules.features) and account.reason or nil,
             person = access.role ~= "owner" and Members.whose(account.kind, account.owner, account.person) or nil,
+            goal = rights.see and BankGoals.of(session.rules.features, account) or nil,
         }
     end
     return out
@@ -214,7 +218,9 @@ local function atSign(playerId, session, sign)
         return nil, "too_far"
     end
     local spot = { place = place, coords = coords, radius = place.rules.features.signs.reach }
-    return setmetatable({ payee = account.number, sum = place.amount, spot = spot, channel = place.channel, rules = place.rules }, { __index = session }), account
+    return setmetatable({
+        payee = account.number, sum = place.amount, spot = spot, channel = place.channel, rules = place.rules, sure = session.rules.features.confirm ~= false,
+    }, { __index = session }), account
 end
 
 --@ Who gets the money, before it is sent. Wrong numbers and ids count, and too many of them close this for a while
@@ -295,9 +301,10 @@ end
 ---@param from integer|string The number of an account they may send from
 ---@param to string|integer|table|nil Like lookup, nil at a sign
 ---@param options table|nil { note, channel, ref = the same payment again does nothing and answers like the first time,
----@   sign = the place of getSign pays at that sign, true at the closest one }
+---@   sign = the place of getSign pays at that sign, true at the closest one, confirm = true after the player held a button, or their PIN }
 ---@return boolean ok, integer|string why, boolean|nil pending, integer|nil fee, integer|nil row After false what belongs to why.
----@   row is the one in the history of from, for getSlip. It is missing while the payment is pending
+---@   row is the one in the history of from, for getSlip. It is missing while the payment is pending.
+---@   false, "confirm", { with = "hold", seconds } or { with = "pin", digits } moved nothing: ask the player and call it again with confirm
 open("pay", function(caller, playerId, from, to, amount, options)
     playerId, options = tonumber(playerId), type(options) == "table" and options or {}
     local ref, fine = Remote.refOf(caller, options.ref)
@@ -346,7 +353,7 @@ open("pay", function(caller, playerId, from, to, amount, options)
         end
         --@ A note that is no text is a mistake of the script, not of the player
         local note = type(options.note) == "string" and options.note or nil
-        local done, moved, more, _, cost = Desk.transfer(playerId, session, member, player, numberOf(from), value, number, note, ref)
+        local done, moved, more, _, cost = Desk.transfer(playerId, session, member, player, numberOf(from), value, number, note, ref, options.confirm)
         if not done then
             return false, moved, more
         end
@@ -368,6 +375,25 @@ open("getSign", function(_, playerId)
         place = place.name, label = place.label, number = account.number, person = Members.whose(account.kind, account.owner, account.person, account.name), amount = place.amount,
     } or nil
 end)
+
+--@ A row of the history that somebody may show to others, out of an account they get at
+---@param own integer|nil Only when this uid did it
+---@return table|nil row
+function Remote.rowOf(account, id, own)
+    if account.kind == "main" then
+        History.flush(true)
+    end
+    local row = id and Changes.read({ id })[1]
+    return row and row.account_id == account.id and (not own or row.uid == own) and row or nil
+end
+
+--@ Both sides of a receipt that anybody can read: short names and half of the numbers
+---@return table mine { person, number }, table theirs
+function Remote.sides(row)
+    local other = Changes.number(row)
+    return { person = Members.whose(row.account_kind, row.holder, row.holder_person, row.account_name), number = Number.masked(row.account, Config.NumberFormat) },
+        { person = Changes.person(row), number = other and Number.masked(other, Config.NumberFormat) or nil }
+end
 
 --@ One row of the history as a receipt that anybody can read: short names, half of the numbers, and never a balance
 ---@param player integer|nil Whose receipt it is. Without the right to read that row they get nothing
@@ -392,17 +418,12 @@ open("getSlip", function(_, account, id, player, channelName)
         return false, why
     end
     id = math.tointeger(tonumber(id))
-    if found.kind == "main" then
-        History.flush(true)
-    end
-    local row = id and Changes.read({ id })[1]
-    if not row or row.account_id ~= found.id or own and row.uid ~= own then
+    local row = Remote.rowOf(found, id, own)
+    if not row then
         return false, "refused"
     end
-    local place, channel, other = book.place(row.place), book.channels[row.channel], Changes.number(row)
-    local mine = { person = Members.whose(row.account_kind, row.holder, row.holder_person, row.account_name), number = Number.masked(row.account, Config.NumberFormat) }
-    local theirs = { person = Changes.person(row), number = other and Number.masked(other, Config.NumberFormat) or nil }
-    local out = row.amount < 0
+    local place, channel, out = book.place(row.place), book.channels[row.channel], row.amount < 0
+    local mine, theirs = Remote.sides(row)
     return {
         id = id, at = M.at(id), kind = M.KINDS[row.kind], amount = math.abs(row.amount), fee = row.fee, from = out and mine or theirs, to = out and theirs or mine,
         note = row.note ~= "" and row.note or nil, place = place and place.label or channel and channel.label or nil,

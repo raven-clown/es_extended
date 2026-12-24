@@ -2,6 +2,21 @@
 
 All notable changes to raven_banking. Versions follow [semantic versioning](https://semver.org).
 
+## [1.6.0] - 2026-12-25
+
+### Added
+- `confirm`: a transfer or an envelope from $50,000 on only leaves after the button was held, or after the PIN of the account was typed. The amount, the way and the seconds are in the config
+- `favorites`: players pin who they pay often and give them a nickname. Pinned people are at the top of the list
+- `goal`: an amount to save for, with a bar on the card of the account
+- `privacy`: players choose who may ask them for money and who may send them an envelope. It shows while raven_phone runs
+- `slipItem`: receipts as items, printed at an ATM or a branch. Off until you turn it on, and the item has to be added first
+- Exports `getFavorites`, `setFavorite`, `setGoal`, `getPrivacy`, `setPrivacy` and `accepts`. `getAccounts` has `goal`, and `pay`, `makeEnvelope` and `addSchedule` take `confirm`
+- Hook `WillPrint`
+
+### Changed
+- `confirm`, `favorites`, `goal` and `privacy` are on. With `confirm = false` large transfers leave with one click as before. For the channel `phone` it is off until the phone can ask
+- New tables and columns are made on the first start
+
 ## [1.5.0] - 2026-12-24
 
 ### Added

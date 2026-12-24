@@ -62,7 +62,7 @@
       e.preventDefault();
       if (bank.slip && paper) paper.shut();
       else close();
-    }
+    } else if (bank.screen === "slip" && (e.key === "ArrowLeft" || e.key === "ArrowRight")) paper?.turn(e.key === "ArrowLeft" ? -1 : 1);
   }
 
   if (import.meta.env.DEV && !inGame) {
@@ -79,10 +79,14 @@
 {#if bank.shown}
   {#key session}
     <div class="stage t-scrim" class:is-open={bank.visible} class:is-closing={bank.closing}>
-      <div class="t-modal" class:is-open={bank.visible} class:is-closing={bank.closing} bind:this={frame} inert={!!bank.slip}>
-        {#if bank.screen === "atm"}<Atm {close} />{:else if bank.screen === "sign"}<Sign {close} />{:else if bank.screen === "admin"}<Admin {close} />{:else}<Branch {close} />{/if}
-      </div>
-      {#if bank.slip}<Slip bind:this={paper} slip={bank.slip} close={() => (bank.slip = null)} />{/if}
+      {#if bank.screen === "slip"}
+        {#if bank.slips.length}<Slip bind:this={paper} slips={bank.slips} bare {close} />{/if}
+      {:else}
+        <div class="t-modal" class:is-open={bank.visible} class:is-closing={bank.closing} bind:this={frame} inert={!!bank.slip}>
+          {#if bank.screen === "atm"}<Atm {close} />{:else if bank.screen === "sign"}<Sign {close} />{:else if bank.screen === "admin"}<Admin {close} />{:else}<Branch {close} />{/if}
+        </div>
+        {#if bank.slip}<Slip bind:this={paper} slips={[bank.slip]} close={() => (bank.slip = null)} />{/if}
+      {/if}
     </div>
   {/key}
 {/if}

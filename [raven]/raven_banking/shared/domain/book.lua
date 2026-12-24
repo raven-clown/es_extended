@@ -192,6 +192,11 @@ function BankBook.new(config, warn)
             readKind(name)
         end
     end
+    for _, name in pairs(self.features.goal and self.features.goal.kinds or {}) do
+        if not byKind[name] then
+            sayer("Config.Features")("goal.kinds has %s, which is not in Config.Accounts", name)
+        end
+    end
 
     local function rules(raw, say, base)
         local out = {}

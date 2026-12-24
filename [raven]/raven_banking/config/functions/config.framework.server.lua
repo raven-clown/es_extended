@@ -156,6 +156,32 @@ function Config.FrameworkHas(playerId, items)
     return false
 end
 
+--@ How many of an item the player carries
+---@return integer
+function Config.FrameworkCount(playerId, item)
+    local xPlayer = ESX.GetPlayerFromId(playerId)
+    local held = xPlayer and xPlayer.getInventoryItem(item)
+    return held and math.tointeger(tonumber(held.count)) or 0
+end
+
+--@ Gives one of an item, when there is room for it
+---@return boolean given
+function Config.FrameworkGiveItem(playerId, item, reason)
+    local xPlayer = ESX.GetPlayerFromId(playerId)
+    return xPlayer ~= nil and xPlayer.canCarryItem(item, 1) and xPlayer.addInventoryItem(item, 1, reason) == true
+end
+
+--@ Calls run(playerId) when the player uses the item
+---@return boolean ok false when there is no such item
+function Config.FrameworkUsable(item, run)
+    local known = ESX.GetItems()
+    if type(known) ~= "table" or not known[item] then
+        return false
+    end
+    ESX.RegisterUsableItem(item, run)
+    return true
+end
+
 --@ An event of the client that is checked before run(playerId, ...) gets it: not too often, not too big, with a character, alive
 ---@param entries integer|nil How many entries a table that is sent may have
 ---@param always boolean|nil Also while they are dead

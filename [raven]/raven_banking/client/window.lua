@@ -47,9 +47,9 @@ function Window.shown()
     return open ~= nil
 end
 
---@ The window of staff belongs to no place, so walking away from one does not close it
-function Window.staffed()
-    return open ~= nil and open.staff == true
+--@ The window of staff and a receipt belong to no place, so walking away from one does not close them
+function Window.free()
+    return open ~= nil and (open.staff or open.slips) == true
 end
 
 local function accountsOf(rows)
@@ -69,7 +69,7 @@ local function accountsOf(rows)
             frozen = account.frozen, closing = account.closing, notice = account.notice, why = account.why and L[account.why] or nil,
             many = kind.share ~= nil or kind.jobs ~= nil, equal = kind.share ~= nil and kind.share.equal, job = kind.jobs ~= nil,
             invite = open.rules.members and features.share and kind.share ~= nil and can.people == true, both = kind.close.both == true, split = kind.close.split == true,
-            start = kind.share and kind.share.rights or 0, lock = account.lock,
+            start = kind.share and kind.share.rights or 0, lock = account.lock, goal = account.goal, ask = account.ask, envelope = account.envelope,
         }
     end
     return out
@@ -105,8 +105,8 @@ end
 
 --@ What the page has to know about the switches
 local function featuresOf(features)
-    local pin, payall, schedule = features.pin, features.payAll, features.schedule
-    local every = {}
+    local pin, payall, schedule, confirm = features.pin, features.payAll, features.schedule, features.confirm
+    local every, screen = {}, open.channel.screen
     for i, name in ipairs(schedule and Office.EVERY or {}) do
         if schedule[name] then
             every[#every + 1] = { index = i, name = name }
@@ -116,6 +116,8 @@ local function featuresOf(features)
         number = features.number ~= false, playerId = features.playerId ~= false, notice = features.notice ~= false, slip = features.slip ~= false,
         pin = pin and { digits = pin.digits, must = pin.must } or false, payAll = payall and { most = payall.most } or false,
         schedule = schedule and #every > 0 and { every = every, least = schedule.least } or false,
+        confirm = confirm and { from = confirm.from, with = confirm.with, seconds = confirm.seconds, own = confirm.own } or false,
+        favorites = features.favorites ~= false, print = features.slipItem ~= false and features.slip ~= false and (screen == "atm" or screen == "branch"),
     }
 end
 
@@ -187,6 +189,21 @@ function Window.staff(features)
     end
 end
 
+--@ Receipts a player holds in their hands. Like the window of staff it belongs to no place
+---@param rows table[] rows of Wire.slips, packed
+function Window.slips(rows)
+    if open then
+        return
+    end
+    open = { slips = true, channel = { screen = "slip" } }
+    send("open", {
+        screen = "slip", title = L.ui.receipt, slips = Window.slipsOf(rows), colors = Config.Colors, locale = L.ui, months = L.months, currency = Config.Currency,
+        format = Config.NumberFormat, rules = {}, features = {},
+    })
+    SetNuiFocus(true, true)
+    RavenHooks.run("Opened", nil, "slip")
+end
+
 --@ Everybody who waits hears that nothing comes any more
 local function drop()
     local left = waiting
@@ -213,7 +230,7 @@ function Window.close()
 end
 
 function Window.accounts(rows, cash, invites, approvals)
-    if open and not open.staff then
+    if open and not Window.free() then
         send("accounts", { accounts = accountsOf(rows), invites = invitesOf(invites), approvals = approvalsOf(approvals), cash = cash, kinds = kindsOf() })
     end
 end
@@ -230,7 +247,7 @@ local function ask(event, cb, shape, ...)
     SetTimeout(ANSWER_MS, function()
         if waiting[request] then
             waiting[request] = nil
-            cb({ ok = false, text = Window.staffed() and L.staff_database or L.database })
+            cb({ ok = false, text = Window.free() and L.staff_database or L.database })
         end
     end)
 end
@@ -245,8 +262,8 @@ function Window.answer(request, ok, ...)
         return cb(nil, ...)
     end
     local line, _, code = Window.read(...)
-    --@ Nothing left yet, but it is on its way to a second person
-    cb({ ok = false, text = line, asked = code == "approval_asked" or nil })
+    --@ asked: nothing left yet, but it is on its way to a second person. ask: what the player has to do first
+    cb({ ok = false, text = line, asked = code == "approval_asked" or nil, ask = code == "confirm" and "hold" or code == "confirm_pin" and "pin" or nil })
 end
 
 --@ Where something happened: the name of the place, or its channel and the street
@@ -274,6 +291,21 @@ local function rowsOf(rows)
     return out
 end
 
+function Window.slipsOf(rows)
+    local out = {}
+    for i, row in ipairs(Wire.slips.unpackAll(rows)) do
+        out[i] = {
+            row = {
+                id = row.id, at = Move.at(row.id), label = L.history[Move.KINDS[row.kind]] or "", kind = Move.KINDS[row.kind], amount = row.amount, fee = row.fee,
+                where = row.place ~= 0 and whereOf(row) or nil, other = row.other and Number.show(row.other, Config.NumberFormat),
+                person = row.to, note = row.note,
+            },
+            account = { name = row.person, text = Number.show(row.number, Config.NumberFormat) },
+        }
+    end
+    return out
+end
+
 local function whole(value)
     value = tonumber(value)
     return value and math.tointeger(value) or nil
@@ -286,7 +318,7 @@ end
 ---@param staff boolean|nil For the window of staff
 local function on(name, run, staff)
     RegisterNUICallback(name, function(data, cb)
-        if not open or type(data) ~= "table" or (open.staff == true) ~= (staff == true) then
+        if not open or open.slips or type(data) ~= "table" or (open.staff == true) ~= (staff == true) then
             return cb({ ok = false })
         end
         run(data, cb)
@@ -346,15 +378,15 @@ on("log", function(data, cb)
 end)
 
 on("people", function(_, cb)
-    ask("raven_banking:read", cb, function(near, recent)
+    ask("raven_banking:read", cb, function(near, recent, pinned)
         local function list(rows)
             local out = {}
             for i, row in ipairs(Wire.people.unpackAll(rows)) do
-                out[i] = { number = row.number, text = Number.show(row.number, Config.NumberFormat), name = row.person }
+                out[i] = { number = row.number, text = Number.show(row.number, Config.NumberFormat), name = row.person, nick = row.name }
             end
             return out
         end
-        return { ok = true, nearby = list(near), recent = list(recent) }
+        return { ok = true, nearby = list(near), recent = list(recent), pinned = list(pinned) }
     end, Wire.READS.people)
 end)
 
@@ -385,6 +417,7 @@ local DONE <const> = {
     deposit = "deposited", withdraw = "withdrawn", transfer = "transferred", open = "opened", close = "closed_account", settings = "settings_saved", invite = "added",
     answer = "declined", member = "member_saved", remove = "removed", leave = "left", owner = "owner_given", grade = "member_saved", keep = "kept",
     unlock = "pin_right", code = "pin_saved", judge = "approval_done", payall = "payall_started", schedule = "schedule_added", unschedule = "schedule_ended",
+    favorite = "favorite_saved", print = "slip_printed",
 }
 --@ The same when the server says so with its second value. For money that is still on its way it is checking
 local ELSE <const> = { close = "close_sent", invite = "invited", answer = "joined" }
@@ -404,8 +437,25 @@ on("withdraw", function(data, cb)
     act("withdraw", cb, whole(data.number), whole(data.amount))
 end)
 
+--@ true after the button was held, false when it just went down, or the PIN
+local function sure(value)
+    if type(value) == "boolean" then
+        return value
+    end
+    return text(value)
+end
+
 on("transfer", function(data, cb)
-    act("transfer", cb, whole(data.number), whole(data.amount), tostring(whole(data.to) or ""), text(data.note))
+    act("transfer", cb, whole(data.number), whole(data.amount), tostring(whole(data.to) or ""), text(data.note), sure(data.confirm))
+end)
+
+--@ name is what the player calls them, false takes them off the list
+on("favorite", function(data, cb)
+    act("favorite", cb, whole(data.to), data.name ~= false and (text(data.name) or ""))
+end)
+
+on("print", function(data, cb)
+    act("print", cb, whole(data.number), whole(data.id))
 end)
 
 on("unlock", function(data, cb)
@@ -426,7 +476,8 @@ on("payall", function(data, cb)
 end)
 
 on("schedule", function(data, cb)
-    act("schedule", cb, whole(data.number), whole(data.amount), tostring(whole(data.to) or ""), text(data.note), whole(data.every), whole(data.times))
+    act("schedule", cb, whole(data.number), whole(data.amount), tostring(whole(data.to) or ""), text(data.note), whole(data.every), whole(data.times),
+        sure(data.confirm))
 end)
 
 on("unschedule", function(data, cb)
@@ -441,8 +492,13 @@ on("closeAccount", function(data, cb)
     act("close", cb, whole(data.number))
 end)
 
+local WHO <const> = {}
+for i, name in ipairs(Wire.WHO) do
+    WHO[name] = i
+end
+
 on("settings", function(data, cb)
-    act("settings", cb, whole(data.number), whole(data.color), text(data.name), whole(data.notice))
+    act("settings", cb, whole(data.number), whole(data.color), text(data.name), whole(data.notice), whole(data.goal), WHO[data.ask], WHO[data.envelope])
 end)
 
 on("invite", function(data, cb)

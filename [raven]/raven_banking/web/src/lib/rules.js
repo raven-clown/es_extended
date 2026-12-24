@@ -29,6 +29,17 @@ export function afterwards(action, balance, amount, fee) {
   return action === "deposit" ? balance + amount : balance - amount - fee;
 }
 
+export function sureWay(confirm, amount, own, coded) {
+  if (!confirm || !(amount >= confirm.from) || (own && !confirm.own)) return null;
+  return confirm.with === "pin" && coded ? "pin" : "hold";
+}
+
+export function reached(balance, goal) {
+  if (!(goal > 0) || balance == null) return null;
+  const part = Math.min(1, Math.max(0, balance / goal));
+  return { part, percent: Math.floor(part * 100), done: balance >= goal };
+}
+
 export function payout(each, people, balance, most) {
   const total = each * people;
   const why = !(each > 0) || !(people > 0) ? "empty" : each > most ? "most" : balance != null && total > balance ? "no_money" : null;

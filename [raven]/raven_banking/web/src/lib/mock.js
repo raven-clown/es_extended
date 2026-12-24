@@ -234,10 +234,24 @@ export function mockOpen(screen, many = 0, asked = new URLSearchParams()) {
     ].slice(0, Number(office));
   }
   world.shown = accounts;
+  if (screen === "slip") {
+    const slips = accounts.slice(0, Number(asked.get("slips")) || 1).map((account, i) => {
+      const { after, who, ...row } = bookOf({ ...account, balance: 900000 })[[1, 4, 0, 2, 9][i % 5]];
+      return { row, account: { name: [people[2].name, me, people[0].name][i % 3], text: account.text } };
+    });
+    return { action: "open", screen, title: locale.ui.receipt, slips, colors: [], locale: locale.ui, months: locale.months, currency: "$", format: FORMAT, rules: {}, features: {} };
+  }
+  if (asked.get("goal") !== "off") for (const account of accounts) if (account.kind === 2) account.goal = { 1109033211: 500000, 1101740834: 1000000 }[account.number] ?? 0;
+  if (asked.get("privacy") !== "off") Object.assign(accounts[0], { ask: "all", envelope: "known" });
+  world.sure = asked.get("confirm") !== "off" && { from: 50000, with: asked.get("confirm") || "hold", seconds: 1.2, own: false };
+  if (world.sure?.with === "pin") accounts[0].lock = "has";
+  world.pins = asked.get("pins") === "none" ? [] : [{ ...people[3], nick: pick("พี่พิม บ้านเช่า", "Pim, the landlord") }, { ...people[0] }];
+  if (asked.get("pins") === "many") for (let i = 0; i < 14; i += 1) world.pins.push({ number: 1002000000 + i, text: shape(1002000000 + i, FORMAT), name: full[i % 7], nick: i % 2 ? `${full[(i + 3) % 7]} ${i}` : undefined });
   return {
     action: "open", screen, title: screen === "atm" ? "ATM" : screen === "sign" ? garage.title : pick("สาขาลีเจียนสแควร์", "Fleeca, Legion Square"), accounts, invites: screen !== "branch" || office ? [] : world.invites, approvals: world.approvals ?? [], cash: world.cash, rights,
     features: {
-      number: true, playerId: true, notice: true, slip: asked.get("slip") !== "off", pin: (office || asked.get("pin")) && { digits: 4, must: false }, payAll: office && { most: 50000 },
+      number: true, playerId: true, notice: true, slip: asked.get("slip") !== "off", pin: (office || asked.get("pin") || world.sure?.with === "pin") && { digits: 4, must: false },
+      confirm: world.sure, favorites: asked.get("favorites") !== "off", print: Boolean(asked.get("print")), payAll: office && { most: 50000 },
       schedule: office && { every: ["daily", "weekly", "monthly"].map((name, i) => ({ index: i + 1, name })), least: 1 },
     },
     payee: screen === "sign" ? { ...garage, amount: Number(asked.get("sum")) || undefined } : undefined,
@@ -291,6 +305,20 @@ export function mockAnswer(receive, rules) {
       return { ok: true, text: say("approval_done") };
     }
     if (name === "payall") return { ok: false, asked: true, text: say("approval_asked") };
+    if (world.sure && (name === "schedule" || name === "transfer") && body.amount >= world.sure.from && !world.shown.some((a) => a.number === body.to && a.role !== "member" && a.role !== "job")) {
+      const coded = world.sure.with === "pin" && account.lock === "has";
+      if (coded && body.confirm && body.confirm !== "1234") return { ok: false, text: say("pin_wrong", 2) };
+      if (coded ? !body.confirm : body.confirm !== true) return { ok: false, ask: coded ? "pin" : "hold", text: say(coded ? "confirm_pin" : "confirm") };
+    }
+    if (name === "favorite") {
+      const known = [...people, garage].find((p) => p.number === body.to);
+      if (body.name !== false && world.pins.length > 19) return { ok: false, text: say("favorite_most", 20) };
+      if (body.name === false) world.pins = world.pins.filter((p) => p.number !== body.to);
+      else if (world.pins.some((p) => p.number === body.to)) world.pins.find((p) => p.number === body.to).nick = body.name || undefined;
+      else world.pins.push({ ...known, nick: body.name || undefined });
+      return { ok: true, text: say("favorite_saved") };
+    }
+    if (name === "print") return (world.printed = (world.printed ?? 0) + 1) > 2 ? { ok: false, text: say("slip_full") } : { ok: true, text: say("slip_printed") };
     if (name === "schedule") {
       const other = people.find((p) => p.number === body.to);
       (world.schedules ??= schedulesOf()).push({ id: ++serial, amount: body.amount, other: other?.text, person: other?.name, mine: true, every: ["daily", "weekly", "monthly"][body.every - 1], due: now() + day, times: body.times, note: body.note });
@@ -333,7 +361,7 @@ export function mockAnswer(receive, rules) {
       fresh();
       return { ok: true, text: say(name === "leave" ? "left" : "kept") };
     }
-    if (name === "people") return { ok: true, nearby: people.slice(0, 2), recent: people.slice(1) };
+    if (name === "people") return { ok: true, nearby: people.slice(0, 2), recent: people.slice(1), pinned: structuredClone(world.pins) };
     if (name === "number") {
       const found = people.find((p) => p.number === Number(body.number)) ?? world.shown.find((a) => a.number === Number(body.number));
       if (!found) return { ok: false, text: say("bad_number") };
@@ -381,7 +409,7 @@ export function mockAnswer(receive, rules) {
       return { ok: true, amount: 0, fee: 0, text: say("closed_account") };
     }
     if (name === "settings") {
-      Object.assign(account, { color: body.color, notice: body.notice, own: body.name ?? "", name: body.name || account.label });
+      Object.assign(account, { color: body.color, notice: body.notice, own: body.name ?? "", name: body.name || account.label, goal: body.goal ?? account.goal, ask: body.ask ?? account.ask, envelope: body.envelope ?? account.envelope });
       fresh();
       return { ok: true, text: say("settings_saved") };
     }

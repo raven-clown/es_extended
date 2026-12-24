@@ -5,9 +5,9 @@ BankPeople = {}
 local People = BankPeople
 local byIdentifier, byUid = {}, {}
 
+--@ ask and envelope are who they want to hear from, see server/privacy.lua
 local function keep(row, identifier)
-    local person = { uid = math.tointeger(row.uid), identifier = identifier, name = row.name }
-    return person
+    return { uid = math.tointeger(row.uid), identifier = identifier, name = row.name, ask = math.tointeger(row.ask) or 0, envelope = math.tointeger(row.envelope) or 0 }
 end
 
 --@ Players on the server stay in memory
@@ -48,7 +48,7 @@ function People.of(uid)
         return byUid[uid]
     end
     local row = Config.DatabasePersonOf(uid)
-    return row and keep({ uid = uid, name = row.name }, row.identifier) or nil
+    return row and keep({ uid = uid, name = row.name, ask = row.ask, envelope = row.envelope }, row.identifier) or nil
 end
 
 return People

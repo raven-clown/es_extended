@@ -2,6 +2,7 @@ import { untrack } from "svelte";
 import { fetchNui, inGame } from "./nui.js";
 import { fill, num } from "./format.js";
 import { short } from "./graph.js";
+import { pinnedAfter } from "./recipients.js";
 import { afterwards, feeOf, mostOf, problem } from "./rules.js";
 
 export const bank = $state({
@@ -37,6 +38,8 @@ export const bank = $state({
   view: "history",
   payee: null,
   slip: null,
+  slips: [],
+  pins: null,
 });
 
 export const mock = { answer: null };
@@ -70,6 +73,8 @@ export function load(msg) {
   bank.idle = msg.idle ?? null;
   bank.payee = msg.payee ?? null;
   bank.slip = null;
+  bank.slips = Array.isArray(msg.slips) ? msg.slips : [];
+  bank.pins = null;
   bank.accounts = Array.isArray(msg.accounts) ? msg.accounts : [];
   bank.invites = Array.isArray(msg.invites) ? msg.invites : [];
   bank.approvals = Array.isArray(msg.approvals) ? msg.approvals : [];
@@ -179,6 +184,12 @@ export async function send(name, body) {
   const answer = await call(name, body);
   bank.busy = false;
   return answer?.asked ? { ...answer, ok: true } : (answer ?? { ok: false });
+}
+
+export async function pin(row, nick) {
+  const answer = await call("favorite", { to: row.number, name: nick });
+  if (answer?.ok) bank.pins = pinnedAfter(bank.pins ?? [], row, nick);
+  return answer ?? { ok: false };
 }
 
 export function sumOf(action, amount, account = chosen()) {

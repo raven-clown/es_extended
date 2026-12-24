@@ -5,7 +5,7 @@ lua54 "yes"
 name "raven_banking"
 description "A bank: main, savings, shared and job accounts with numbers, members and rights, ATMs and branches, deposits, withdrawals and transfers that survive a crash, a history of all of it and exports for other scripts"
 author "raven-clown"
-version "1.5.0"
+version "1.6.0"
 
 dependencies {
     "raven_core",
@@ -70,6 +70,11 @@ server_scripts {
     "server/remote.lua",
     "server/envelopes.lua",
     "server/pin.lua",
+    "server/confirm.lua",
+    "server/goals.lua",
+    "server/favorites.lua",
+    "server/privacy.lua",
+    "server/slips.lua",
     "server/approvals.lua",
     "server/payroll.lua",
     "server/schedules.lua",

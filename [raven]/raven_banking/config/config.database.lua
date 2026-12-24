@@ -14,6 +14,8 @@ local APPROVALS <const> = "raven_banking_approvals"
 local PAYROLLS <const> = "raven_banking_payrolls"
 local WAGES <const> = "raven_banking_wages"
 local SCHEDULES <const> = "raven_banking_schedules"
+local FAVORITES <const> = "raven_banking_favorites"
+local SLIPS <const> = "raven_banking_slips"
 
 --@ Where the framework keeps its characters, the marks of raven_banking are in their metadata
 local USERS <const> = { table = "users", identifier = "identifier", metadata = "metadata", accounts = "accounts", job = "job", grade = "job_grade" }
@@ -81,6 +83,7 @@ function Config.DatabaseCreate()
             `pin` VARCHAR(128) NOT NULL DEFAULT '',
             `tries` TINYINT UNSIGNED NOT NULL DEFAULT 0,
             `locked` INT UNSIGNED NOT NULL DEFAULT 0,
+            `goal` BIGINT UNSIGNED NOT NULL DEFAULT 0,
             PRIMARY KEY (`id`),
             UNIQUE KEY `number` (`number`),
             KEY `owner` (`owner`, `kind`)
@@ -91,6 +94,8 @@ function Config.DatabaseCreate()
             `uid` INT UNSIGNED NOT NULL AUTO_INCREMENT,
             `identifier` VARCHAR(64) NOT NULL,
             `name` VARCHAR(100) NOT NULL DEFAULT '',
+            `ask` TINYINT UNSIGNED NOT NULL DEFAULT 0,
+            `envelope` TINYINT UNSIGNED NOT NULL DEFAULT 0,
             PRIMARY KEY (`uid`),
             UNIQUE KEY `identifier` (`identifier`)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin
@@ -292,6 +297,29 @@ function Config.DatabaseCreate()
             KEY `uid` (`uid`, `state`)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin
     ]]):format(SCHEDULES))
+    ask("query", ([[
+        CREATE TABLE IF NOT EXISTS `%s` (
+            `uid` INT UNSIGNED NOT NULL,
+            `account` INT UNSIGNED NOT NULL,
+            `name` VARCHAR(64) NOT NULL DEFAULT '',
+            `nameless` TINYINT UNSIGNED NOT NULL DEFAULT 0,
+            `at` INT UNSIGNED NOT NULL,
+            PRIMARY KEY (`uid`, `account`),
+            KEY `account` (`account`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin
+    ]]):format(FAVORITES))
+    ask("query", ([[
+        CREATE TABLE IF NOT EXISTS `%s` (
+            `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+            `uid` INT UNSIGNED NOT NULL,
+            `row` BIGINT UNSIGNED NOT NULL,
+            `made` INT UNSIGNED NOT NULL,
+            `at` INT UNSIGNED NOT NULL,
+            PRIMARY KEY (`id`),
+            KEY `uid` (`uid`, `at`, `id`),
+            KEY `made` (`made`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin
+    ]]):format(SLIPS))
 end
 
 --@ Columns that came with a later version, for tables that are there already
@@ -305,6 +333,9 @@ function Config.DatabaseUpgrade()
         { ACCOUNTS, "pin", "VARCHAR(128) NOT NULL DEFAULT ''" },
         { ACCOUNTS, "tries", "TINYINT UNSIGNED NOT NULL DEFAULT 0" },
         { ACCOUNTS, "locked", "INT UNSIGNED NOT NULL DEFAULT 0" },
+        { ACCOUNTS, "goal", "BIGINT UNSIGNED NOT NULL DEFAULT 0" },
+        { PEOPLE, "ask", "TINYINT UNSIGNED NOT NULL DEFAULT 0" },
+        { PEOPLE, "envelope", "TINYINT UNSIGNED NOT NULL DEFAULT 0" },
         { PLACES, "heading", "DOUBLE NOT NULL DEFAULT 0" },
         { PLACES, "model", "VARCHAR(64) NOT NULL DEFAULT ''" },
     }) do
@@ -326,9 +357,9 @@ end
 
 --@ People
 
---@ { uid, name } or nil
+--@ { uid, name, ask, envelope } or nil. The last two are who they want to hear from, 0 when they never chose
 function Config.DatabasePerson(identifier)
-    return ask("single", ("SELECT `uid`, `name` FROM `%s` WHERE `identifier` = ?"):format(PEOPLE), { identifier })
+    return ask("single", ("SELECT `uid`, `name`, `ask`, `envelope` FROM `%s` WHERE `identifier` = ?"):format(PEOPLE), { identifier })
 end
 
 function Config.DatabaseAddPerson(identifier, name)
@@ -340,9 +371,56 @@ function Config.DatabaseNamePerson(uid, name)
     ask("update", ("UPDATE `%s` SET `name` = ? WHERE `uid` = ?"):format(PEOPLE), { name, uid })
 end
 
---@ { identifier, name } or nil
+--@ { identifier, name, ask, envelope } or nil
 function Config.DatabasePersonOf(uid)
-    return ask("single", ("SELECT `identifier`, `name` FROM `%s` WHERE `uid` = ?"):format(PEOPLE), { uid })
+    return ask("single", ("SELECT `identifier`, `name`, `ask`, `envelope` FROM `%s` WHERE `uid` = ?"):format(PEOPLE), { uid })
+end
+
+function Config.DatabasePrivacy(uid, asks, envelope)
+    ask("update", ("UPDATE `%s` SET `ask` = ?, `envelope` = ? WHERE `uid` = ?"):format(PEOPLE), { asks, envelope, uid })
+end
+
+--@ Whether somebody paid the other one before, pinned one of their accounts, or is in an account together with them
+---@param who table { uid, identifier } Who has to know them
+---@param other table { uid, identifier }
+function Config.DatabaseKnown(who, other)
+    return ask("scalar", ([[
+        SELECT 1 FROM `%s` h JOIN `%s` a ON a.`id` = h.`account` JOIN `%s` o ON o.`id` = h.`other`
+        WHERE a.`owner` = ? AND o.`owner` = ? AND h.`uid` = ? AND h.`kind` = ? AND h.`amount` < 0 LIMIT 1
+    ]]):format(HISTORY, ACCOUNTS, ACCOUNTS), { who.identifier, other.identifier, who.uid, M.KIND.transfer }) ~= nil
+        or ask("scalar", ("SELECT 1 FROM `%s` f JOIN `%s` a ON a.`id` = f.`account` WHERE f.`uid` = ? AND a.`owner` = ? LIMIT 1"):format(FAVORITES, ACCOUNTS), { who.uid, other.identifier }) ~= nil
+        or ask("scalar", ([[
+            SELECT 1 FROM `%s` m JOIN `%s` a ON a.`id` = m.`account` LEFT JOIN `%s` n ON n.`account` = m.`account` AND n.`uid` = ? AND n.`state` = %d
+            WHERE m.`uid` = ? AND m.`state` = %d AND a.`state` = %d AND (a.`owner` = ? OR n.`uid` IS NOT NULL) LIMIT 1
+        ]]):format(MEMBERS, ACCOUNTS, MEMBERS, R.MEMBER, R.MEMBER, M.OPEN), { other.uid, who.uid, other.identifier }) ~= nil
+        or ask("scalar", ([[
+            SELECT 1 FROM `%s` m JOIN `%s` a ON a.`id` = m.`account` WHERE m.`uid` = ? AND m.`state` = %d AND a.`state` = %d AND a.`owner` = ? LIMIT 1
+        ]]):format(MEMBERS, ACCOUNTS, R.MEMBER, M.OPEN), { other.uid, who.identifier }) ~= nil
+end
+
+--@ Who a player pinned: { number, owner, title, person, name = what the player calls them, nameless = they never saw whose it is }
+function Config.DatabaseFavorites(uid)
+    local rows = ask("query", ([[
+        SELECT a.`number`, a.`owner`, a.`name` AS `title`, p.`name` AS `person`, f.`name`, f.`nameless`
+        FROM `%s` f JOIN `%s` a ON a.`id` = f.`account` LEFT JOIN `%s` p ON p.`identifier` = a.`owner`
+        WHERE f.`uid` = ? AND a.`state` = %d ORDER BY f.`at`, f.`account`
+    ]]):format(FAVORITES, ACCOUNTS, PEOPLE, M.OPEN), { uid }) or {}
+    for i = 1, #rows do
+        rows[i].number, rows[i].nameless = whole(rows[i].number), whole(rows[i].nameless) == 1
+    end
+    return rows
+end
+
+--@ Pins an account or gives it another name. Whoever saw the name once keeps it
+function Config.DatabaseSetFavorite(uid, account, name, nameless, at)
+    ask("update", ([[
+        INSERT INTO `%s` (`uid`, `account`, `name`, `nameless`, `at`) VALUES (?, ?, ?, ?, ?)
+        ON DUPLICATE KEY UPDATE `name` = VALUES(`name`), `nameless` = LEAST(`nameless`, VALUES(`nameless`))
+    ]]):format(FAVORITES), { uid, account, name, nameless and 1 or 0, at })
+end
+
+function Config.DatabaseDropFavorite(uid, account)
+    ask("update", ("DELETE FROM `%s` WHERE `uid` = ? AND `account` = ?"):format(FAVORITES), { uid, account })
 end
 
 ---@return table|nil data nil without a row
@@ -402,10 +480,10 @@ end
 
 --@ Accounts
 
-local ACCOUNT <const> = "`id`, `number`, `kind`, `owner`, `name`, `color`, `balance`, `state`, `frozen`, `reason`, `notice`, `asker`, `asked`, (`pin` <> '') AS `coded`"
+local ACCOUNT <const> = "`id`, `number`, `kind`, `owner`, `name`, `color`, `balance`, `state`, `frozen`, `reason`, `notice`, `asker`, `asked`, `goal`, (`pin` <> '') AS `coded`"
 --@ The same with the owner as uid and person
 local VIEW <const> = [[
-    a.`id`, a.`number`, a.`kind`, a.`owner`, a.`name`, a.`color`, a.`balance`, a.`state`, a.`frozen`, a.`reason`, a.`notice`, a.`asker`, a.`asked`,
+    a.`id`, a.`number`, a.`kind`, a.`owner`, a.`name`, a.`color`, a.`balance`, a.`state`, a.`frozen`, a.`reason`, a.`notice`, a.`asker`, a.`asked`, a.`goal`,
     (a.`pin` <> '') AS `coded`, p.`uid`, p.`name` AS `person`
 ]]
 --@ And with what the table says about one player: their row as a member, and the row of their grade
@@ -564,6 +642,11 @@ function Config.DatabaseSettings(id, name, color, notice)
     return ask("update", ("UPDATE `%s` SET `name` = ?, `color` = ?, `notice` = ? WHERE `id` = ?"):format(ACCOUNTS), { name, color, notice or 0, id }) ~= nil
 end
 
+--@ What they save for, 0 is nothing
+function Config.DatabaseGoal(id, goal)
+    ask("update", ("UPDATE `%s` SET `goal` = ? WHERE `id` = ?"):format(ACCOUNTS), { goal, id })
+end
+
 --@ at = 0 lets the money go again
 function Config.DatabaseFreeze(id, at, reason)
     ask("update", ("UPDATE `%s` SET `frozen` = ?, `reason` = ? WHERE `id` = ?"):format(ACCOUNTS), { at, reason or "", id })
@@ -647,8 +730,9 @@ function Config.DatabaseCleanMembers(since, till)
     ask("update", ("DELETE FROM `%s` WHERE `state` = ? AND `since` <= ? OR `till` > 0 AND `till` <= ?"):format(MEMBERS), { R.INVITED, since, till })
 end
 
---@ Members and invitations of a closed account, and what its grades had
+--@ Members and invitations of a closed account, what its grades had, and that somebody pinned it
 function Config.DatabaseForget(account)
+    ask("update", ("DELETE FROM `%s` WHERE `account` = ?"):format(FAVORITES), { account })
     ask("update", ("DELETE FROM `%s` WHERE `account` = ?"):format(MEMBERS), { account })
     ask("update", ("DELETE FROM `%s` WHERE `account` = ?"):format(GRADES), { account })
 end
@@ -1245,6 +1329,46 @@ function Config.DatabaseWrong(after, most)
         GROUP BY a.`id` HAVING `sum` <> a.`balance`
     ]]):format(ACCOUNTS, HISTORY), { after, last }) or {}
     return rows, last
+end
+
+--@ Printed receipts. The item itself knows nothing, so the table says who has which
+
+---@param row integer The row of the history it shows
+---@return integer id
+function Config.DatabaseAddSlip(uid, row, at)
+    return whole(ask("insert", ("INSERT INTO `%s` (`uid`, `row`, `made`, `at`) VALUES (?, ?, ?, ?)"):format(SLIPS), { uid, row, at, at }))
+end
+
+function Config.DatabaseDropSlip(id)
+    ask("update", ("DELETE FROM `%s` WHERE `id` = ?"):format(SLIPS), { id })
+end
+
+--@ The rows of the history on the slips somebody has, the one they got last first
+---@param since integer Older ones can not be read any more
+---@return integer[]
+function Config.DatabaseSlips(uid, since, most)
+    local out = {}
+    for i, row in ipairs(ask("query", ("SELECT `row` FROM `%s` WHERE `uid` = ? AND `made` > ? ORDER BY `at` DESC, `id` DESC LIMIT ?"):format(SLIPS), { uid, since, most }) or {}) do
+        out[i] = whole(row.row)
+    end
+    return out
+end
+
+--@ The slips somebody got last belong to somebody else now
+function Config.DatabaseGiveSlips(from, to, count, at)
+    ask("update", ("UPDATE `%s` SET `uid` = ?, `at` = ? WHERE `uid` = ? ORDER BY `at` DESC, `id` DESC LIMIT %d"):format(SLIPS, count), { to, at, from })
+end
+
+--@ Only the last ones of a player stay
+function Config.DatabaseTrimSlips(uid, most)
+    local edge = ask("single", ("SELECT `id`, `at` FROM `%s` WHERE `uid` = ? ORDER BY `at` DESC, `id` DESC LIMIT 1 OFFSET ?"):format(SLIPS), { uid, most })
+    if edge then
+        ask("update", ("DELETE FROM `%s` WHERE `uid` = ? AND (`at` < ? OR `at` = ? AND `id` <= ?)"):format(SLIPS), { uid, edge.at, edge.at, edge.id })
+    end
+end
+
+function Config.DatabaseCleanSlips(before, count)
+    return ask("update", ("DELETE FROM `%s` WHERE `made` < ? LIMIT %d"):format(SLIPS, count), { before }) or 0
 end
 
 --@ PIN
