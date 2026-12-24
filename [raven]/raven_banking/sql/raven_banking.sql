@@ -17,6 +17,7 @@ CREATE TABLE IF NOT EXISTS `raven_banking_accounts` (
     `pin` VARCHAR(128) NOT NULL DEFAULT '',
     `tries` TINYINT UNSIGNED NOT NULL DEFAULT 0,
     `locked` INT UNSIGNED NOT NULL DEFAULT 0,
+    `goal` BIGINT UNSIGNED NOT NULL DEFAULT 0,
     PRIMARY KEY (`id`),
     UNIQUE KEY `number` (`number`),
     KEY `owner` (`owner`, `kind`)
@@ -26,6 +27,8 @@ CREATE TABLE IF NOT EXISTS `raven_banking_people` (
     `uid` INT UNSIGNED NOT NULL AUTO_INCREMENT,
     `identifier` VARCHAR(64) NOT NULL,
     `name` VARCHAR(100) NOT NULL DEFAULT '',
+    `ask` TINYINT UNSIGNED NOT NULL DEFAULT 0,
+    `envelope` TINYINT UNSIGNED NOT NULL DEFAULT 0,
     PRIMARY KEY (`uid`),
     UNIQUE KEY `identifier` (`identifier`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
@@ -213,4 +216,25 @@ CREATE TABLE IF NOT EXISTS `raven_banking_schedules` (
     KEY `due` (`state`, `away`, `due`),
     KEY `account` (`account`, `state`),
     KEY `uid` (`uid`, `state`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
+
+CREATE TABLE IF NOT EXISTS `raven_banking_favorites` (
+    `uid` INT UNSIGNED NOT NULL,
+    `account` INT UNSIGNED NOT NULL,
+    `name` VARCHAR(64) NOT NULL DEFAULT '',
+    `nameless` TINYINT UNSIGNED NOT NULL DEFAULT 0,
+    `at` INT UNSIGNED NOT NULL,
+    PRIMARY KEY (`uid`, `account`),
+    KEY `account` (`account`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
+
+CREATE TABLE IF NOT EXISTS `raven_banking_slips` (
+    `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    `uid` INT UNSIGNED NOT NULL,
+    `row` BIGINT UNSIGNED NOT NULL,
+    `made` INT UNSIGNED NOT NULL,
+    `at` INT UNSIGNED NOT NULL,
+    PRIMARY KEY (`id`),
+    KEY `uid` (`uid`, `at`, `id`),
+    KEY `made` (`made`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;

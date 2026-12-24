@@ -80,7 +80,7 @@ local function add(place, point)
             return not Place.busy() and Things.jobOk(place.jobs, job and job.name, job and job.grade)
         end,
         onExit = function()
-            if not Window.staffed() then
+            if not Window.free() then
                 Window.close()
             end
         end,
@@ -180,6 +180,13 @@ end)
 
 RegisterNetEvent("raven_banking:answer", function(request, ok, ...)
     Window.answer(request, ok, ...)
+end)
+
+RegisterNetEvent("raven_banking:slips", function(rows)
+    if next(blocked) or Place.busy() then
+        return tell("refused", "error")
+    end
+    Window.slips(rows)
 end)
 
 RegisterNetEvent("raven_banking:close", function()

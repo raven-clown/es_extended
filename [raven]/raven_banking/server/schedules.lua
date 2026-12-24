@@ -207,8 +207,10 @@ end
 --@ The first one goes out at once, and only when that works it repeats
 ---@param every integer A place in Office.EVERY
 ---@param times integer|nil How often altogether, nil or 0 until somebody stops it
+---@param given any How the player confirmed it, see server/confirm.lua
 ---@return boolean ok, integer|string id or why, any, integer|nil amount, integer|nil fee, integer|nil next date
-function Schedules.add(playerId, session, member, player, number, value, target, note, every, times)
+function Schedules.add(playerId, session, member, player, number, value, target, note, every, times, given)
+    local came = GetGameTimer()
     local rule = featureOf(session)
     if not rule then
         return false, "not_here"
@@ -247,6 +249,10 @@ function Schedules.add(playerId, session, member, player, number, value, target,
     local approve = Desk.rulesOf(session).features.approve
     if Config.DatabaseCountSchedules(member.person.uid, os.time() - (approve and approve.hours or 0) * 3600) >= rule.perPlayer then
         return false, "schedule_most", rule.perPlayer
+    end
+    local sure, unsure, how = BankConfirm.passes(playerId, session, member, player, { action = "schedule", account = account, other = other, amount = amount }, given, came)
+    if not sure then
+        return false, unsure, how
     end
     local asks = Approvals.needs(session, member, account, amount, Office.ASK.schedule)
     local id, now, text = History.stamp(), os.time(), Wire.text(note, Config.NoteMost)
@@ -387,7 +393,7 @@ end
 
 --@ For a phone. It has to name the account, the rest is like pay
 ---@param to string|integer The number of an account
----@param options table { every = "daily", "weekly" or "monthly", times, note, channel }
+---@param options table { every = "daily", "weekly" or "monthly", times, note, channel, confirm like pay }
 BankRemote.export("addSchedule", function(_, playerId, from, to, amount, options)
     playerId, options = tonumber(playerId), type(options) == "table" and options or {}
     local session, member, player = BankRemote.enter(playerId, options.channel)
@@ -412,7 +418,7 @@ BankRemote.export("addSchedule", function(_, playerId, from, to, amount, options
     end
     return Desk.alone(member.person.identifier, function()
         local ok, id, more, _, _, next = Schedules.add(playerId, session, member, player, source.number, value, to, type(options.note) == "string" and options.note or nil, every,
-            math.tointeger(tonumber(options.times)))
+            math.tointeger(tonumber(options.times)), options.confirm)
         Desk.refresh(member.person.identifier)
         return ok, id, more, next
     end)

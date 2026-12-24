@@ -3,7 +3,8 @@
   import SubtleNumber from "./SubtleNumber.svelte";
   import { bank, money, t } from "../lib/bank.svelte.js";
   import { copyText } from "../lib/copy.js";
-  import { rgb } from "../lib/format.js";
+  import { fill, rgb } from "../lib/format.js";
+  import { reached } from "../lib/rules.js";
 
   let { account, edit = null, plain = false, folded = false, room = 0 } = $props();
 
@@ -12,6 +13,7 @@
   const tone = $derived(rgb(bank.colors[(account?.color ?? 1) - 1]?.hex));
   const hidden = $derived(account?.balance == null);
   const frozen = $derived(account?.frozen != null);
+  const goal = $derived(reached(account?.balance, account?.goal));
   const long = $derived(money(account?.balance ?? 0).length);
 
   $effect(() => {
@@ -32,8 +34,9 @@
     {#if edit}<button type="button" class="tool" tabindex={folded ? -1 : 0} onclick={edit} aria-label={t("settings")}><Icon name="settings" size={15} /></button>{/if}
   </div>
   <div class="low">
-    <span class="cap" class:frozen>{t(frozen ? "frozen" : "balance")}</span>
+    <span class="cap"><span class:frozen>{t(frozen ? "frozen" : "balance")}</span>{#if goal}<span class="aim">{#if goal.done}<Icon name="check" size={13} />{t("goal_done")}{:else}{fill(t("goal_of"), `${goal.percent}%`, money(account.goal))}{/if}</span>{/if}</span>
     <span class="sum" style="--fit:{long > 15 ? 21 : long > 11 ? 26 : 31}">{#if hidden}<i>{t("hidden")}</i>{:else}{#key account?.number}<SubtleNumber value={account.balance} format={money} />{/key}{/if}</span>
+    {#if account?.goal !== undefined && !hidden}<span class="bar" class:off={!goal} role="progressbar" aria-label={t("goal")} aria-valuemin="0" aria-valuemax="100" aria-valuenow={goal?.percent ?? 0}><i style="transform:scaleX({goal?.part ?? 0})"></i></span>{/if}
     {#if account?.role && account.role !== "owner" && account.person && account.person !== account.name}<span class="whose">{account.person}</span>{/if}
     {#if plain}
       <span class="number">{account?.text ?? ""}</span>
@@ -114,6 +117,11 @@
     transition: opacity var(--dur) var(--ease);
   }
   .cap {
+    width: 100%;
+    display: flex;
+    justify-content: space-between;
+    gap: calc(10 * var(--u));
+    white-space: nowrap;
     font-size: calc(12 * var(--u));
     line-height: 1.5;
     color: rgba(255, 255, 255, 0.66);
@@ -137,8 +145,34 @@
     font-weight: 500;
     color: rgba(255, 255, 255, 0.6);
   }
-  .cap.frozen {
+  .cap .frozen {
     color: #ff9c9c;
+  }
+  .aim {
+    display: inline-flex;
+    align-items: center;
+    gap: calc(4 * var(--u));
+    color: rgba(255, 255, 255, 0.82);
+  }
+  .bar {
+    width: 100%;
+    height: calc(5 * var(--u));
+    margin: calc(6 * var(--u)) 0 calc(7 * var(--u));
+    overflow: hidden;
+    border-radius: calc(3 * var(--u));
+    background: rgba(5, 8, 14, 0.42);
+    transition: opacity var(--dur) var(--ease);
+  }
+  .bar.off {
+    opacity: 0;
+  }
+  .bar i {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: linear-gradient(90deg, rgba(255, 255, 255, 0.62), #fff);
+    transform-origin: 0 50%;
+    transition: transform var(--dur) var(--ease);
   }
   .whose {
     position: absolute;
@@ -185,6 +219,8 @@
   @media (prefers-reduced-motion: reduce) {
     .short,
     .low,
+    .bar,
+    .bar i,
     .tool {
       transition: none;
     }
