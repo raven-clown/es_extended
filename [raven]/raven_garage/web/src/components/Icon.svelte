@@ -24,6 +24,10 @@
     <path fill="currentColor" d="m12 3.8 2.5 5.1 5.6.8-4 3.9.9 5.6-5-2.6-5 2.6.9-5.6-4-3.9 5.6-.8z" />
   {:else if name === "key"}
     <circle cx="8" cy="15" r="4" /><path d="m11 12 9-9M17 6l2.5 2.5M14.5 8.5 17 11" />
+  {:else if name === "group"}
+    <circle cx="9" cy="8.5" r="3.2" /><path d="M3 19c.4-3.4 2.8-5.4 6-5.4s5.6 2 6 5.4M15.5 5.6a3.1 3.1 0 0 1 0 5.8M17.6 14.2c2 .8 3.2 2.5 3.4 4.8" />
+  {:else if name === "lock"}
+    <rect x="5" y="10.5" width="14" height="9.5" rx="2" /><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5" />
   {:else if name === "timer"}
     <circle cx="12" cy="13.5" r="7" /><path d="M12 10v3.5l2.2 1.5M10 3h4M12 3v3.5" />
   {:else if name === "timer-off"}

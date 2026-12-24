@@ -5,6 +5,7 @@ Vehicle trunks for raven_core, split out of the old raven_garage. The trunk open
 ## Features
 
 - Press `H` behind a vehicle to open its trunk. The boot opens while it is in use
+- A vehicle of a gang (raven_garage 3.4.0) opens for the person who took it out last, and for admins and jobs while `Config.Access.gangs` is on
 - Who can open: the owner, admins, jobs (any vehicle or only unlocked ones), anyone for unlocked vehicles, vehicles nobody owns. Each one can be turned on or off
 - Capacity per plate, per model, per vehicle type or a default, by count or by weight
 - Slot limit per plate, model, vehicle type or a default, shown with how many slots are used
@@ -125,7 +126,7 @@ Who may use it is decided by `Config.Hooks.CanStore(xPlayer, plate, name, count)
 - Distance and access are checked again on every move and every second; losing the job or admin closes the trunk
 - Moves are validated by the raven_lib storage library
 - A job or unlocked trunk of an owned plate opens only through the vehicle raven_garage spawned (`Config.Hooks.IsReal`), so a client-made copy with a forged plate cannot reach someone else's trunk
-- `Config.Hooks.CanOpen(playerId, plate, owner, via)` runs on open and again every second while the trunk is open. By default rented vehicles stay closed and an expired shell can only be emptied from the garage menu
+- `Config.Hooks.CanOpen(playerId, plate, owner, via)` runs on open and again every second while the trunk is open. By default rented vehicles stay closed and an expired shell can only be emptied from the garage menu. For a vehicle of a gang `owner` is who took it out last, or the gang itself
 - When a vehicle changes hands, is rented out or expires, raven_garage calls `forgetOwner(plate)`, which closes every open session and link on that plate except admin ones
 - Actions are rate limited and logged to the core's Discord log as `Trunk`
 

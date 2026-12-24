@@ -142,6 +142,7 @@ function Expiry.expire(plate)
         local t = Timers[plate] or {}
         local first = not t.shell
         if first then
+            Groups.expired(row)
             Vehicles.despawn(row.plate)
             Vehicles.forget(row.plate)
         end

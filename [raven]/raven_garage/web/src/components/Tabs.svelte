@@ -49,7 +49,7 @@
 <div class="t-tabs seg" role="tablist" bind:this={bar}>
   <span class="t-tabs-pill" aria-hidden="true" bind:this={pill}></span>
   {#each items as item (item.id)}
-    <button class="t-tab" role="tab" aria-selected={value === item.id ? "true" : "false"} onclick={() => onchange(item.id)}>
+    <button class="t-tab" class:starred={item.icon === "star-fill"} role="tab" aria-selected={value === item.id ? "true" : "false"} onclick={() => onchange(item.id)}>
       {#if item.icon}<Icon name={item.icon} />{/if}
       <span>{item.label}</span>
       {#if item.count != null}<span class="tab-count">{item.count}</span>{/if}

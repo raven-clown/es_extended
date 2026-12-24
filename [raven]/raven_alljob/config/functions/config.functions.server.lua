@@ -18,7 +18,7 @@ Config.Hooks.CanUseTrunk = function(player, job, info)
     return info.vip == true
 end
 
---@ Identifier that owns a plate, or nil. Only the owner's trunk is used
+--@ Identifier that owns a plate, or nil. Only the owner's trunk is used.
 Config.Hooks.OwnerOf = function(plate)
     if GetResourceState("raven_garage") == "started" then
         return exports.raven_garage:ownerOf(plate)
@@ -35,7 +35,8 @@ local function garageRow(row)
         kind = row.type,
         garage = row.parking,
         stored = row.stored == true and not row.pound,
-        renter = row.renter,
+        --@ One that is with a gang is in the hands of somebody else, the way a rented one is
+        renter = row.renter or row.group,
     }
 end
 

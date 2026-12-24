@@ -16,6 +16,7 @@ test("a_vehicle_card_comes_back_whole", function()
         rentUntil = 1700003600, other = "Somchai", noRent = true,
     })
     same("vehicle", { plate = "ABC 123", state = "here", role = "owner" })
+    same("vehicle", { plate = "ABC 123", state = "out", role = "group", group = "HWK", with = "Somchai", lent = "Malee", no = "held" })
 end)
 
 test("a_key_and_a_rental_come_back_whole", function()

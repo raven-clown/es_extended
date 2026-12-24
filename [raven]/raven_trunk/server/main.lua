@@ -191,6 +191,10 @@ local function begin(playerId, player, s)
         notify(playerId, "unavailable")
         return false
     end
+    if s.via ~= "remote" and ownerOf(s.plate) ~= s.owner then
+        notify(playerId, "no_access")
+        return false
+    end
     --@ The hook or the database may have taken a while
     if sessions[playerId] then
         return false

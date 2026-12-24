@@ -65,12 +65,13 @@ local function load()
             DiscordLog = function() end,
         }
     end, isItemGuarded = function() return false end } }
+    setmetatable(exports, { __call = function() end })
 
     Config = nil
     for _, path in ipairs({
         "raven_lib/shared/domain/notice.lua", "raven_lib/adapters/hooks.lua", "raven_lib/shared/domain/row.lua",
         "raven_garage/shared/domain/wire.lua", "raven_garage/config/config.general.lua", "raven_garage/config/config.locale.lua",
-        "raven_garage/config/config.events.lua", "raven_garage/shared/domain/garage.lua",
+        "raven_garage/config/config.events.lua", "raven_garage/shared/domain/garage.lua", "raven_garage/shared/domain/groups.lua",
         "raven_garage/config/functions/config.framework.server.lua", "raven_garage/config/functions/config.functions.server.lua",
     }) do
         load_module(path)
@@ -104,6 +105,7 @@ local function load()
         isIssued = function() return true end, sameModel = function() return true end,
         save = function(_, fields) world.saved[#world.saved + 1] = table.concat(fields, ",") return true end,
     }
+    load_module("raven_garage/server/groups.lua")
     load_module("raven_garage/server/main.lua")
 end
 

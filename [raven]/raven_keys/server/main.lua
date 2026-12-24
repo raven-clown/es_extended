@@ -21,7 +21,7 @@ local function identifierOf(who)
     return id and Config.FrameworkIdentifier(id) or nil
 end
 
----@return boolean ok, string|nil why the reason when not, else what let them: "owner", "renter", "given" or "hook"
+---@return boolean ok, string|nil why the reason when not, else what let them: "owner", "renter", "holder", "given" or "hook"
 local function allowed(src, identifier, entity, plate, now)
     if Rights.granted(granted, identifier, plate, now) then
         return true, "given"

@@ -26,6 +26,11 @@ test("renter_has_the_key_until_the_rental_ends", function()
     eq({ Rights.role(key, NOW) }, { nil, "rent_over" })
 end)
 
+test("who_took_a_vehicle_of_a_group_out_last_has_its_key", function()
+    eq(Rights.role({ role = "holder", owner = "gang:1" }, NOW), "holder")
+    eq({ Rights.role({ role = "holder", owner = "a", expires = NOW }, NOW) }, { nil, "expired" })
+end)
+
 test("expired_vehicle_opens_for_nobody", function()
     eq({ Rights.role({ role = "owner", owner = "a", expires = NOW }, NOW) }, { nil, "expired" })
     eq(Rights.role({ role = "owner", owner = "a", expires = NOW + 1 }, NOW), "owner")

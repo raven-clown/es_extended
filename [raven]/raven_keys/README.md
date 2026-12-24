@@ -7,7 +7,8 @@ Vehicle locks. Press U near your vehicle to lock or unlock it. It replaces the o
 - U (players can rebind it in the FiveM key bindings) locks or unlocks the nearest vehicle you hold a key for, within `Config.Distance` (8 m). The client sends the few vehicles closest to you and the server takes the first one you may use, so a crowded car park still finds your car
 - Inside a vehicle the key works on that vehicle first
 - Who holds a key:
-  - the owner, unless the vehicle is rented out right now
+  - the owner, unless the vehicle is rented out right now or with a gang
+  - for a vehicle of a gang (raven_garage 3.4.0) only the person who took it out last
   - the renter, until the rental ends
   - anyone given a key with the `giveKey` export, for example a job or a rental shop
   - anyone `Config.Hooks.CanUse` allows, for example police on police cars
@@ -80,7 +81,7 @@ Server:
 | --- | --- |
 | `giveKey(playerOrIdentifier, plate, seconds?)` | Give a key. Without seconds it lasts until removed or the server restarts |
 | `removeKey(playerOrIdentifier, plate?)` | Take one key back, or every given key without a plate |
-| `hasKey(playerOrIdentifier, plate)` | True for a given key, an owner or a renter |
+| `hasKey(playerOrIdentifier, plate)` | True for a given key, an owner, a renter or who took a vehicle of a gang out last |
 | `setLocked(entity, locked)` | Lock or unlock a vehicle from a script, with sound and flash |
 | `isLocked(entity)` | Lock state |
 

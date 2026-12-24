@@ -256,6 +256,10 @@ kbd {
 .seg .t-tab .icon-svg {
   width: calc(12 * var(--u));
   height: calc(12 * var(--u));
+  color: inherit;
+}
+
+.seg .t-tab.starred .icon-svg {
   color: var(--warn);
 }
 
@@ -922,6 +926,10 @@ kbd {
 .where .icon-svg {
   width: calc(13 * var(--u));
   height: calc(13 * var(--u));
+  color: var(--muted);
+}
+
+.where.refused {
   color: var(--muted);
 }
 

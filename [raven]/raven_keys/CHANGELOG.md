@@ -2,6 +2,11 @@
 
 All notable changes to raven_keys. Versions follow [semantic versioning](https://semver.org).
 
+## [1.7.0] - 2026-12-24
+
+### Added
+- Vehicles of a gang, with raven_garage 3.4.0: only the person who took one out last locks and unlocks it. Nothing in the config changes
+
 ## [1.6.0] - 2026-12-23
 
 ### Added

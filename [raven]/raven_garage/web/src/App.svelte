@@ -8,7 +8,7 @@
   import SubtleNumber from "./components/SubtleNumber.svelte";
   import Icon from "./components/Icon.svelte";
   import { fetchNui, onNuiMessage, inGame } from "./lib/nui.js";
-  import { sortVehicles, actionsFor, reconcile, actionLabel, actionPrice, showPrice, matches, sc } from "./lib/vehicles.js";
+  import { sortVehicles, actionsFor, reconcile, actionLabel, actionPrice, showPrice, matches, groupsOf, inTab, sc } from "./lib/vehicles.js";
   import { shuffle, tileIn, tileOut, fade, cssMs } from "./lib/motion.js";
   import { mockOpen, mockLocale, mockOffer } from "./lib/mock.js";
 
@@ -83,19 +83,25 @@
   const favCount = $derived(vehicles.filter((v) => favorites.has(v.plate)).length);
   const list = $derived(
     sorted.filter((v) => {
-      if (filter === "fav" && !favorites.has(v.plate)) return false;
-      if (filter === "ready" && !(actionMap.get(v.plate)?.length > 0)) return false;
+      if (!inTab(v, filter, favorites, actionMap.get(v.plate)?.length > 0)) return false;
       return matches(v, query.trim());
     })
   );
   const countParts = $derived(sc(t.count).split("%d"));
   const readyParts = $derived(sc(t.ready).split("%d"));
   const readyWord = $derived(sc(String(t.ready).replace("%d", "").trim()));
+  const groups = $derived(groupsOf(vehicles));
   const tabs = $derived([
     { id: "all", label: sc(t.all), count: vehicles.length },
+    ...(groups.length ? [{ id: "mine", label: sc(t.mine), count: vehicles.filter((v) => v.role !== "group").length }] : []),
+    ...groups.map((g) => ({ id: `group:${g.name}`, label: g.name, icon: "group", count: g.count })),
     { id: "ready", label: readyWord.charAt(0).toUpperCase() + readyWord.slice(1), count: readyCount },
     { id: "fav", label: sc(t.favorites), icon: "star-fill", count: favCount },
   ]);
+
+  $effect(() => {
+    if (!tabs.some((x) => x.id === filter)) filter = "all";
+  });
 
   function toggleFavorite(v, on) {
     const next = new Set(favorites);

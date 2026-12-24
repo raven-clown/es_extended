@@ -11,6 +11,10 @@ local owned = {}
 local plateOwner = {}
 local rented = {}
 local plateRenter = {}
+local grouped = {}
+local plateGroup = {}
+--@ Counts every vehicle that goes into a group or leaves it
+local turns = 0
 Timers = {}
 local lookups = {}
 local LOOKUP_TTL <const> = 60000
@@ -46,7 +50,11 @@ local function decodeProps(raw)
     return props
 end
 
+--@ Whether there are groups with vehicles, see config.groups.server.lua. Without them the columns of a group are not looked at
+Vehicles.groups = false
+
 local function rowFrom(db)
+    local group = Vehicles.groups and db.group_id or nil
     return {
         plate = Vehicles.plate(db.plate) or db.plate,
         dbPlate = db.plate,
@@ -63,6 +71,12 @@ local function rowFrom(db)
         rentGarage = db.rent_garage,
         locks = math.tointeger(tonumber(db.locks)) or 0,
         vid = math.tointeger(tonumber(db.vid)),
+        group = group,
+        groupBy = group and db.group_by or nil,
+        holder = group and db.holder or nil,
+        holderName = group and db.holder_name or nil,
+        holderAt = group and tonumber(db.holder_at) or nil,
+        holderLast = group and db.holder_last or nil,
     }
 end
 
@@ -79,7 +93,68 @@ function Vehicles.cached(plate)
     if renter and rented[renter] and rented[renter][plate] then
         return rented[renter][plate]
     end
-    return nil
+    local group = plateGroup[plate]
+    return group and grouped[group] and grouped[group][plate] or nil
+end
+
+--@ The vehicles of a group. The same row as the one of an owner who is here
+function Vehicles.loadGroup(group)
+    if grouped[group] then
+        return grouped[group]
+    end
+    local rows, turn
+    repeat
+        turn = turns
+        rows = Config.DatabaseVehiclesOfGroup(group)
+        --@ Somebody else asked for it at the same time
+        if grouped[group] then
+            return grouped[group]
+        end
+    until turn == turns
+    local list = {}
+    for i = 1, #rows do
+        local fresh = rowFrom(rows[i])
+        local row = Vehicles.cached(fresh.plate) or fresh
+        if row.group == group then
+            list[row.plate], plateGroup[row.plate] = row, group
+        end
+    end
+    grouped[group] = list
+    return list
+end
+
+function Vehicles.unloadGroup(group)
+    for plate in pairs(grouped[group] or {}) do
+        plateGroup[plate] = nil
+    end
+    grouped[group] = nil
+end
+
+--@ Only in memory, server/groups.lua saves it
+function Vehicles.setGroup(row, group)
+    local old = row.group
+    turns = turns + 1
+    if old and grouped[old] then
+        grouped[old][row.plate] = nil
+    end
+    plateGroup[row.plate] = nil
+    row.group = group
+    if group and grouped[group] then
+        grouped[group][row.plate], plateGroup[row.plate] = row, group
+    end
+end
+
+function Vehicles.setOwner(row, owner)
+    local old = row.owner
+    if old and owned[old] then
+        owned[old][row.plate] = nil
+    end
+    plateOwner[row.plate] = nil
+    row.owner = owner
+    if owned[owner] then
+        owned[owner][row.plate] = row
+        plateOwner[row.plate] = owner
+    end
 end
 
 function Vehicles.track(row)
@@ -311,6 +386,8 @@ local function copy(row, owner)
         rentGarage = row.rentGarage,
         locks = row.locks,
         vid = row.vid,
+        group = row.group,
+        holder = row.holder,
     }
 end
 
@@ -337,6 +414,7 @@ end
 
 Config.DatabaseReady(function()
     Config.DatabaseCreate()
+    Vehicles.groups = (Config.Groups or {}).enabled ~= false and RavenHooks.ask("HasGroups", false) == true
     local okVid, maxVid = Config.DatabaseMaxVid()
     if okVid then
         History.seed(maxVid)
@@ -348,10 +426,15 @@ Config.DatabaseReady(function()
             Timers[plate] = { expires = tonumber(timed[i].expires_at), rentUntil = tonumber(timed[i].rent_until) }
         end
     end
+    local together = Vehicles.groups and Config.DatabaseGroupVehicles() or {}
     ready = true
+    Groups.start(together)
     Console.loaded(#Config.Garages, "garages")
     Console.loaded(#Config.Pounds, "pounds")
     Console.loaded(#timed, "vehicles with a time")
+    if Vehicles.groups then
+        Console.loaded(#together, "vehicles of groups")
+    end
     for _, playerId in ipairs(Config.FrameworkOnline()) do
         local player = Config.FrameworkPlayer(playerId, "identifier")
         if player then
@@ -371,6 +454,7 @@ AddEventHandler(Config.EventRoute.playerDropped, function(playerId)
     local player = Config.FrameworkPlayer(playerId, "identifier")
     if player then
         Vehicles.unload(player.identifier)
+        Groups.unlook(player.identifier)
     end
 end)
 
@@ -487,6 +571,9 @@ function Vehicles.remove(plate, why)
     Vehicles.setRenter(row, nil)
     plateOwner[row.plate] = nil
     Timers[row.plate] = nil
+    local group = row.group
+    Vehicles.setGroup(row, nil)
+    Groups.gone(row, group)
     Vehicles.forget(row.plate)
     notifyOwner(owner, "raven_garage:changed")
     notifyOwner(renter, "raven_garage:changed")
@@ -516,7 +603,7 @@ exports("removeVehicle", function(a, b)
 end)
 
 function Vehicles.locked(row)
-    return row ~= nil and (row.expires ~= nil or row.renter ~= nil)
+    return row ~= nil and (row.expires ~= nil or row.renter ~= nil or row.group ~= nil)
 end
 
 exports("changeOwner", function(plate, newOwner, expectedOwner)
@@ -538,19 +625,11 @@ function Vehicles.changeOwner(plate, newOwner, extra)
     if not ok or not changed or changed < 1 then
         return false
     end
-    if owner and owned[owner] then
-        owned[owner][row.plate] = nil
-    end
-    plateOwner[row.plate] = nil
     local before = row.owner
-    row.owner = newOwner
+    Vehicles.setOwner(row, newOwner)
     extra = type(extra) == "table" and extra or {}
     extra.other = before
     History.add(row, "owner", extra)
-    if owned[newOwner] then
-        owned[newOwner][row.plate] = row
-        plateOwner[row.plate] = newOwner
-    end
     Vehicles.forget(row.plate)
     notifyOwner(owner, "raven_garage:changed")
     notifyOwner(newOwner, "raven_garage:changed")
@@ -578,6 +657,10 @@ exports("setExpiry", function(plate, unix)
         return false
     end
     return Vehicles.guarded(plate, function(row)
+        --@ Nobody would be told when a vehicle of a group is gone
+        if unix and row.group and row.owner == row.group then
+            return false
+        end
         local before = row.expires
         row.expires = unix
         if not Vehicles.save(row, { "expires" }) then
@@ -646,6 +729,7 @@ exports("changeVehicleAll", function(oldOwner, newOwner)
             if live then
                 live.owner = newOwner
             end
+            Groups.mark(live or row)
             History.add(row, "owner", { other = oldOwner, reason = "all vehicles moved" })
         end
     end
@@ -693,6 +777,9 @@ exports("setGarage", function(plate, garage)
         local pound = row.pound
         row.stored, row.parking, row.pound = true, garage, nil
         local saved = Vehicles.save(row, { "stored", "parking", "pound" })
+        if saved then
+            Groups.drop(row)
+        end
         if saved and pound then
             History.add(row, "release", { prev = pound, reason = "script", detail = History.place(garage, nil, nil) })
         end
@@ -708,6 +795,7 @@ exports("impound", function(plate, reason)
         local saved = Vehicles.save(row, { "stored", "pound" })
         if saved then
             History.add(row, "impound", { reason = reason })
+            Groups.drop(row, "pound", { reason = reason })
         end
         return saved
     end)
@@ -781,6 +869,10 @@ exports("keyOf", function(identifier, plate)
     plate = Vehicles.plate(plate)
     if type(identifier) ~= "string" or not plate then
         return nil
+    end
+    local shared = Groups.keyOf(identifier, plate)
+    if shared ~= false then
+        return shared
     end
     local row, role = Vehicles.mine(identifier, plate)
     if not row then

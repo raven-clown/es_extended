@@ -6,11 +6,12 @@ if not TABLE:match("^[%w_]+$") then
 end
 local VEHICLES <const> = "`" .. TABLE .. "`"
 
-local SELECT <const> = "SELECT `owner`, `plate`, `vehicle`, `type`, `stored`, `parking`, `pound`, `name`, `expires_at`, `renter`, `rent_until`, `rent_garage`, `locks`, `vid` FROM " .. VEHICLES
+local SELECT <const> = "SELECT `owner`, `plate`, `vehicle`, `type`, `stored`, `parking`, `pound`, `name`, `expires_at`, `renter`, `rent_until`, `rent_garage`, `locks`, `vid`, `group_id`, `group_by`, `holder`, `holder_name`, `holder_at`, `holder_last` FROM " .. VEHICLES
 
 local COLUMNS <const> = {
     stored = "stored", parking = "parking", pound = "pound", name = "name", props = "vehicle", owner = "owner",
     expires = "expires_at", renter = "renter", rentUntil = "rent_until", rentGarage = "rent_garage", locks = "locks",
+    holder = "holder", holderName = "holder_name", holderAt = "holder_at", holderLast = "holder_last",
 }
 
 function Config.DatabaseReady(fn)
@@ -68,6 +69,37 @@ function Config.DatabaseCreate()
     pcall(MySQL.query.await, ("ALTER TABLE %s ADD INDEX IF NOT EXISTS `rent_until` (`rent_until`)"):format(VEHICLES))
     pcall(MySQL.query.await, "ALTER TABLE `raven_garage_rentals` ADD INDEX IF NOT EXISTS `ended_at` (`ended_at`)")
     pcall(MySQL.query.await, ("ALTER TABLE %s ADD COLUMN IF NOT EXISTS `vid` BIGINT UNSIGNED NULL DEFAULT NULL, ADD UNIQUE INDEX IF NOT EXISTS `vid` (`vid`)"):format(VEHICLES))
+    --@ Vehicles of a group: which one, the name of who put it in, and who took it out last
+    pcall(MySQL.query.await, ([[
+        ALTER TABLE %s
+            ADD COLUMN IF NOT EXISTS `group_id` VARCHAR(60) NULL DEFAULT NULL,
+            ADD COLUMN IF NOT EXISTS `group_by` VARCHAR(100) NULL DEFAULT NULL,
+            ADD COLUMN IF NOT EXISTS `holder` VARCHAR(60) NULL DEFAULT NULL,
+            ADD COLUMN IF NOT EXISTS `holder_name` VARCHAR(100) NULL DEFAULT NULL,
+            ADD COLUMN IF NOT EXISTS `holder_at` INT NULL DEFAULT NULL,
+            ADD COLUMN IF NOT EXISTS `holder_last` VARCHAR(100) NULL DEFAULT NULL,
+            ADD INDEX IF NOT EXISTS `group_id` (`group_id`)
+    ]]):format(VEHICLES))
+end
+
+---@return table[] plate, owner, group_id and holder of every vehicle in a group
+function Config.DatabaseGroupVehicles()
+    return MySQL.query.await(("SELECT `plate`, `owner`, `group_id`, `holder` FROM %s WHERE `group_id` IS NOT NULL"):format(VEHICLES)) or {}
+end
+
+---@return table[] rows
+function Config.DatabaseVehiclesOfGroup(group)
+    return MySQL.query.await(SELECT .. " WHERE `group_id` = ?", { group }) or {}
+end
+
+--@ Puts a vehicle into a group or takes it out (group is nil then). Nothing changes when the owner or group is another one by now
+---@return boolean done
+function Config.DatabaseSetGroup(dbPlate, expectedOwner, expectedGroup, owner, group, by)
+    local ok, changed = pcall(MySQL.update.await,
+        ("UPDATE %s SET `owner` = ?, `group_id` = NULLIF(?, ''), `group_by` = NULLIF(?, ''), `holder` = NULL, `holder_name` = NULL, `holder_at` = NULL, `holder_last` = NULL WHERE `plate` = ? AND `owner` = ? AND COALESCE(`group_id`, '') = ?")
+            :format(VEHICLES),
+        { owner, group or "", by or "", dbPlate, expectedOwner, expectedGroup or "" })
+    return ok and (tonumber(changed) or 0) > 0
 end
 
 ---@return boolean ok, any highest vehicle id handed out so far
@@ -103,7 +135,7 @@ function Config.DatabasePlateTaken(plate)
 end
 
 ---@param dbPlate string
----@param changes table[] { key, value } pairs, a nil value writes NULL. key is a row field: stored, parking, pound, name, props, owner, expires, renter, rentUntil, rentGarage, locks
+---@param changes table[] { key, value } pairs, a nil value writes NULL. key is a row field: stored, parking, pound, name, props, owner, expires, renter, rentUntil, rentGarage, locks, holder, holderName, holderAt, holderLast
 ---@return boolean ok, any error
 function Config.DatabaseSaveVehicle(dbPlate, changes)
     local sets, params = {}, {}
