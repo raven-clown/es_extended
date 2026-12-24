@@ -1,0 +1,291 @@
+// What is shown and what can be pressed. The server checks everything again
+
+export const fill = (text, values = {}) => String(text ?? "").replace(/\{(\w+)\}/g, (all, key) => String(values[key] ?? ""));
+
+export const typeOf = (config, name) => config.types.find((k) => k.name === name) || config.types[0];
+
+// A tier that left the config counts as the last one, like on the server
+export const tierOf = (type, name) => type.tiers.find((k) => k.name === name) || type.tiers[type.tiers.length - 1];
+
+const isOff = (list, name) => Array.isArray(list) && list.includes(name);
+
+export function on(config, feature, gang) {
+  if (!config.features[feature]) return false;
+  if (!gang) return true;
+  const type = typeOf(config, gang.type);
+  return !isOff(type.off, feature) && !isOff(tierOf(type, gang.tier)?.off, feature);
+}
+
+const bit = (mask, place) => place >= 0 && Math.floor((mask || 0) / 2 ** place) % 2 === 1;
+
+export function has(config, mask, name) {
+  const right = config.rights.find((r) => r.name === name);
+  return !!right && bit(mask, right.bit);
+}
+
+export const office = (config, mask, name) => bit(mask, config.council.rights.indexOf(name));
+
+export function pagesOf(config, council) {
+  const out = ["mine"];
+  if (config.features.board) out.push("board");
+  if (config.features.council && (council > 0 || config.council.public)) out.push("council");
+  return out;
+}
+
+export function tabsOf(config, gang, me) {
+  const out = ["members"];
+  if (on(config, "history", gang) && has(config, me.mask, "history")) out.push("history");
+  if (on(config, "ranks", gang) && me.rank === 1) out.push("ranks");
+  return out;
+}
+
+export function officeTabs(config, mask) {
+  if (!office(config, mask, "see")) return ["staff"];
+  const out = ["gangs"];
+  if (config.features.wait) out.push("waits");
+  out.push("staff");
+  if (office(config, mask, "log")) out.push("log");
+  return out;
+}
+
+const place = (type, m) => (m.reserve ? type.ranks.length + 1 : m.rank);
+
+export const above = (type, a, b) => a.n !== b.n && place(type, a) < place(type, b);
+
+export function rankLabel(config, gang, rank) {
+  const entry = typeOf(config, gang.type).ranks[rank - 1];
+  return entry ? gang.ranks?.[entry.name]?.label || entry.label : "";
+}
+
+export const standing = (config, gang, member, t) => (member.reserve ? t.reserve : rankLabel(config, gang, member.rank));
+
+function moves(config, gang, member, may, top) {
+  const type = typeOf(config, gang.type);
+  const out = [];
+  if (member.rank === 1 && !member.reserve) return out;
+  if (may.rank && !member.reserve) {
+    if (member.rank - 1 > top) out.push({ id: "rank", to: member.rank - 1, up: true });
+    if (member.rank + 1 <= type.ranks.length) out.push({ id: "rank", to: member.rank + 1, up: false });
+  }
+  if (may.reserve && !member.reserve && gang.spares > 0) out.push({ id: "reserve", to: true, full: gang.spare >= gang.spares });
+  if (may.reserve && member.reserve) out.push({ id: "reserve", to: false, full: gang.main >= gang.most });
+  if (may.lead) out.push({ id: "lead", full: !!member.reserve && gang.main >= gang.most });
+  if (may.kick) out.push({ id: "kick" });
+  return out;
+}
+
+export function memberActions(config, gang, me, member) {
+  if (!above(typeOf(config, gang.type), me, member)) return [];
+  const promote = on(config, "promote", gang);
+  return moves(config, gang, member, {
+    rank: promote && has(config, me.mask, "rank"),
+    reserve: on(config, "reserve", gang) && has(config, me.mask, "reserve"),
+    lead: promote && me.rank === 1 && !me.reserve,
+    kick: on(config, "kick", gang) && has(config, me.mask, "kick"),
+  }, me.rank);
+}
+
+export function officeActions(config, mask, gang, member) {
+  const rank = office(config, mask, "rank");
+  return moves(config, gang, member, { rank, reserve: rank && on(config, "reserve", gang), lead: rank, kick: office(config, mask, "kick") }, 1);
+}
+
+export const rightLabel = (right, t) => right.label || t[`right_${right.name}`] || right.name;
+
+const shownRights = (config, gang) => config.rights.filter((r) => !r.feature || on(config, r.feature, gang));
+
+// The rights of one member in words
+export function rightsOf(config, gang, member, t) {
+  const type = typeOf(config, gang.type);
+  const rank = member.reserve ? null : type.ranks[member.rank - 1];
+  const own = gang.ranks?.[rank ? rank.name : "reserve"]?.rights;
+  const list = member.rank === 1 && !member.reserve ? type.ranks[0].rights : own || (rank ? rank.rights : type.reserve);
+  return shownRights(config, gang).filter((r) => list.includes(r.name)).map((r) => rightLabel(r, t));
+}
+
+const order = (a, b) => a.joined - b.joined || a.n - b.n;
+
+export function groupsOf(config, gang, members, t) {
+  const type = typeOf(config, gang.type);
+  const out = type.ranks.map((rank, i) => ({
+    key: rank.name,
+    label: rankLabel(config, gang, i + 1),
+    rows: members.filter((m) => !m.reserve && m.rank === i + 1).sort(order),
+  }));
+  out.push({ key: "reserve", label: t.reserves, most: gang.spares, rows: members.filter((m) => m.reserve).sort(order) });
+  return out.filter((g) => g.rows.length > 0);
+}
+
+export const isAway = (member, days, now) => !member.on && member.seen > 0 && now - member.seen >= days * 86400;
+
+export const awaySteps = (members, now) => [7, 14, 30].filter((days) => members.some((m) => isAway(m, days, now)));
+
+const startOfDay = (at) => new Date(at * 1000).setHours(0, 0, 0, 0);
+
+export const daysBetween = (from, to) => Math.round((startOfDay(to) - startOfDay(from)) / 86400000);
+
+export function seenText(member, now, t) {
+  if (member.on) return t.online;
+  if (!member.seen) return member.seen === 0 ? t.never_seen : "";
+  const days = daysBetween(member.seen, now);
+  if (days <= 0) return t.today;
+  if (days === 1) return t.yesterday;
+  return fill(t.days_ago, { days });
+}
+
+export function datesOf(tag) {
+  const make = (options) => {
+    let format;
+    try {
+      format = new Intl.DateTimeFormat(tag, options);
+    } catch {
+      format = new Intl.DateTimeFormat("en-GB", options);
+    }
+    return (at) => (at ? format.format(new Date(at * 1000)) : "");
+  };
+  const day = make({ day: "numeric", month: "short" });
+  const time = make({ hour: "2-digit", minute: "2-digit", hour12: false });
+  return {
+    day,
+    time,
+    full: make({ day: "numeric", month: "short", year: "numeric" }),
+    stamp: (at) => (at ? `${day(at)} ${time(at)}` : ""),
+  };
+}
+
+export function applyChange(view, change, me) {
+  if (!view || view.gang.id !== change.id) return view;
+  if (change.over) return null;
+  const members = new Map(view.members.map((m) => [m.n, m]));
+  for (const n of change.gone || []) members.delete(n);
+  for (const row of change.rows || []) members.set(row.n, row);
+  return { ...view, gang: change.head || view.gang, me: me || view.me, members: [...members.values()] };
+}
+
+export function applyBoard(board, answer) {
+  const rows = new Map(answer.whole || !board ? [] : board.rows);
+  for (const row of answer.rows || []) rows.set(row.id, row);
+  for (const id of answer.gone || []) rows.delete(id);
+  return { epoch: answer.epoch, rev: answer.rev, rows };
+}
+
+const plain = (text) => String(text || "").toLowerCase().replace(/\s+/g, "");
+
+export function matches(query, ...texts) {
+  const wanted = plain(query);
+  return !wanted || texts.some((text) => plain(text).includes(wanted));
+}
+
+const byName = (a, b) => a.name.localeCompare(b.name);
+
+export function boardOf(config, rows, typeName, query) {
+  const type = typeOf(config, typeName);
+  const list = rows.filter((g) => g.type === type.name && matches(query, g.name, g.tag));
+  return type.tiers
+    .map((tier) => ({ tier: tier.name, color: tier.color, rows: list.filter((g) => g.tier === tier.name).sort(byName) }))
+    .filter((group) => group.rows.length > 0);
+}
+
+const EMPTY = { most: "deed_most_none", marks: "deed_marks_none" };
+
+export const markLabel = (config, name) => config.marks.find((k) => k.name === name)?.label || name;
+
+export function deedText(config, row, t, dates) {
+  const name = config.deeds[row.what - 1];
+  let after = row.after;
+  if (name === "marks") after = String(after || "").split(", ").filter(Boolean).map((m) => markLabel(config, m)).join(", ");
+  else if (name === "protected") after = dates.stamp(Number(after));
+  const key = EMPTY[name] && !after ? EMPTY[name] : `deed_${name}`;
+  return fill(t[key] || name, { who: row.who, before: row.before, after });
+}
+
+export const deedNote = (config, row) => (["kicked", "left", "notice"].includes(config.deeds[row.what - 1]) ? row.after || "" : "");
+
+export const byText = (row, t) => (row.council ? fill(t.by_council, { name: row.by }) : row.by || t.by_script);
+
+export function protectText(till, now, t) {
+  const days = daysBetween(now, till);
+  return days <= 0 ? t.protected_today : fill(t.protected_days, { days });
+}
+
+export const waitText = (days, t, name, values = {}) => fill(days > 0 ? t[`${name}_text`] : t[`${name}_text_now`], { ...values, days });
+
+export const money = (amount, tag) => `$${Number(amount || 0).toLocaleString(tag || "en-GB")}`;
+
+// "ce702e" as "206, 112, 46"
+export function toneOf(hex) {
+  const n = parseInt(String(hex || "").replace("#", ""), 16);
+  return Number.isFinite(n) ? `${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}` : "138, 146, 160";
+}
+
+// White letters on a light accent can not be read
+export function onAccent(hex) {
+  const [r, g, b] = toneOf(hex).split(", ").map((v) => {
+    const c = Number(v) / 255;
+    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.45 ? "#10131b" : "#ffffff";
+}
+
+export const SHAPES = {
+  shield: "M60 6 108 20V58C108 86 88 104 60 114 32 104 12 86 12 58V20z",
+  hex: "M60 5 109 32V88L60 115 11 88V32z",
+  diamond: "M60 4 116 60 60 116 4 60z",
+  disc: "M60 6a54 54 0 1 1 0 108 54 54 0 0 1 0-108z",
+  flag: "M12 10H108V84L60 112 12 84z",
+  cut: "M30 8H90L112 30V90L90 112H30L8 90V30z",
+};
+
+export const letterSize = (tag) => (tag.length > 3 ? 26 : tag.length > 2 ? 32 : 42);
+
+// What the leader set for the ranks, ready to change
+export function rankDraft(config, gang) {
+  const type = typeOf(config, gang.type);
+  const out = type.ranks.map((r, i) => ({
+    name: r.name,
+    label: gang.ranks?.[r.name]?.label || r.label,
+    rights: [...((i > 0 && gang.ranks?.[r.name]?.rights) || r.rights)],
+  }));
+  if (on(config, "reserve", gang) && gang.spares > 0) out.push({ name: "reserve", label: null, rights: [...(gang.ranks?.reserve?.rights || type.reserve)] });
+  return out;
+}
+
+export function rankRows(config, gang) {
+  const groups = [];
+  for (const right of shownRights(config, gang)) {
+    let group = groups.find((g) => g.name === right.group);
+    if (!group) groups.push((group = { name: right.group, rights: [] }));
+    group.rights.push(right);
+  }
+  return groups;
+}
+
+export function draftOf(draft) {
+  const out = {};
+  for (const rank of draft) out[rank.name] = { label: rank.label ?? undefined, rights: rank.rights };
+  return out;
+}
+
+const asText = (value) => JSON.stringify(Array.isArray(value) ? [...value].sort() : value);
+
+// Only what is different goes to the server. Tier, room and marks are for the council
+export function changesOf(before, after, council) {
+  const out = {};
+  for (const key of ["name", "tag", "color", "shape", "logo", ...(council ? ["tier", "most", "marks"] : [])]) {
+    const value = key === "name" ? after.name.trim() : after[key];
+    if (asText(value) !== asText(before[key])) out[key] = value;
+  }
+  return out;
+}
+
+// One gang of the board changed or is gone. What is older than the board is in it already
+export function boardChange(board, { id, gang, rev }) {
+  if (rev < board.rev) return board;
+  return applyBoard(board, { epoch: board.epoch, rev, rows: gang ? [gang] : [], gone: gang ? [] : [id] });
+}
+
+// Only the one right changes. A right of a script that started later is not known here and stays as it is
+export const withRight = (rights, name, on) => [...rights.filter((right) => right !== name), ...(on ? [name] : [])];
+
+const sorted = (draft) => JSON.stringify(draft.map((rank) => ({ ...rank, rights: [...rank.rights].sort() })));
+export const sameDraft = (a, b) => sorted(a) === sorted(b);

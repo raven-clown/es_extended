@@ -1,0 +1,43 @@
+<script module>
+  let next = 0;
+</script>
+
+<script>
+  import { SHAPES, letterSize, toneOf } from "../lib/logic.js";
+
+  // gang = { tag, color, shape, logo }. size is in units of the window
+  let { gang, size = 52, lift = false } = $props();
+
+  const id = `badge${++next}`;
+  let broken = $state(null);
+
+  const path = $derived(SHAPES[gang.shape] || SHAPES.shield);
+  const tone = $derived(toneOf(gang.color));
+  const dark = $derived(tone.split(", ").map((v) => Math.round(v * 0.56)).join(", "));
+  const tag = $derived(gang.tag || "");
+  const logo = $derived(gang.logo && gang.logo !== broken ? (gang.logo.includes("://") ? gang.logo : `logos/${gang.logo}`) : null);
+</script>
+
+{#if logo}
+  <img class="badge" class:lift src={logo} alt="" style="--size:{size}" referrerpolicy="no-referrer" onerror={() => (broken = gang.logo)} />
+{:else}
+  <svg class="badge" class:lift viewBox="0 0 120 120" style="--size:{size}" aria-hidden="true">
+    <defs>
+      <linearGradient id="{id}a" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="rgb({tone})" />
+        <stop offset="1" stop-color="rgb({dark})" />
+      </linearGradient>
+      <pattern id="{id}b" width="3" height="3" patternUnits="userSpaceOnUse" patternTransform="rotate(35)">
+        <rect width="1.1" height="3" fill="rgba(0,0,0,.13)" />
+      </pattern>
+    </defs>
+    <path d={path} fill="#12151e" />
+    <g transform="translate(60 60) scale(.93) translate(-60 -60)">
+      <path d={path} fill="url(#{id}a)" />
+      <path d={path} fill="url(#{id}b)" />
+    </g>
+    <path d={path} transform="translate(60 60) scale(.83) translate(-60 -60)" fill="none" stroke="rgba(255,255,255,.62)" stroke-width="1.8" stroke-dasharray="5 3.2" stroke-linecap="round" />
+    <path d={path} fill="none" stroke="rgba(255,255,255,.2)" />
+    <text x="60" y={gang.shape === "shield" || gang.shape === "flag" ? 56 : 61} dy=".35em" text-anchor="middle" font-size={letterSize(tag)}>{tag}</text>
+  </svg>
+{/if}

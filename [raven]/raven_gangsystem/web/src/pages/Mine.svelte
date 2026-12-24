@@ -1,0 +1,91 @@
+<script>
+  import Alone from "./Alone.svelte";
+  import Badge from "../components/Badge.svelte";
+  import Deeds from "../components/Deeds.svelte";
+  import Icon from "../components/Icon.svelte";
+  import Marks from "../components/Marks.svelte";
+  import Members from "../components/Members.svelte";
+  import Ranks from "../components/Ranks.svelte";
+  import Tabs from "../components/Tabs.svelte";
+  import { app } from "../lib/store.svelte.js";
+  import { fill, has, memberActions, tabsOf, toneOf, typeOf } from "../lib/logic.js";
+  import { rise } from "../lib/motion.js";
+
+  const t = $derived(app.t);
+  const view = $derived(app.own);
+  const gang = $derived(view?.gang);
+  const may = (right) => !app.viewOnly && has(app.config, view.me.mask, right);
+  const leads = $derived(view?.me.rank === 1 && !view.me.reserve);
+
+  let tab = $state("members");
+  const tabs = $derived(view ? tabsOf(app.config, gang, view.me) : []);
+  const at = $derived(tabs.includes(tab) ? tab : "members");
+
+  const invite = $derived(view && app.config.invite && app.on("invite", gang) && may("invite"));
+  const write = $derived(view && app.on("notice", gang) && may("notice"));
+  const edit = $derived(view && may("edit"));
+  const leave = $derived(view && !app.viewOnly && !leads && app.on("leave", gang));
+  const disband = $derived(view && !app.viewOnly && leads && app.on("disband", gang));
+
+  function turn(id) {
+    app.sound();
+    tab = id;
+  }
+</script>
+
+{#snippet notice()}
+  <div class="scroll wrap">{gang.notice.text}</div>
+  <small>{gang.notice.by} {app.dates.stamp(gang.notice.at)}</small>
+{/snippet}
+
+{#if view}
+  <div class="page" style="--tone:{toneOf(gang.color)}">
+    <aside class="side">
+      {#if app.gangs.length > 1}
+        <Tabs items={app.gangs.map((g) => ({ id: g.id, label: g.name }))} value={gang.id} onchange={(id) => app.reload(id)} />
+      {/if}
+      <Badge {gang} size={168} lift />
+      <h2>{gang.name}</h2>
+      <div class="soft">{fill(t.type_tier, { type: typeOf(app.config, gang.type).label, tier: gang.tier })}</div>
+      <div class="soft">{fill(t.online_of, { on: view.members.filter((m) => m.on).length, count: gang.count, most: gang.most + gang.spares })}</div>
+      <Marks {gang} />
+      {#if gang.notice && write}
+        <button type="button" class="box" onclick={() => app.ask({ kind: "notice", gang })}>{@render notice()}</button>
+      {:else if gang.notice}
+        <div class="box">{@render notice()}</div>
+      {:else if write}
+        <button type="button" class="box soft" onclick={() => app.ask({ kind: "notice", gang })}>{t.notice_write}</button>
+      {/if}
+      {#if edit || leave || disband}
+        <div class="stack bottom">
+          {#if edit}<button type="button" class="btn" onclick={() => app.ask({ kind: "edit", gang })}><Icon name="pen" />{t.edit}</button>{/if}
+          {#if leave}<button type="button" class="btn" onclick={() => app.ask({ kind: "leave", gang })}><Icon name="door" />{t.leave}</button>{/if}
+          {#if disband}<button type="button" class="btn bad" onclick={() => app.ask({ kind: "disband", gang, prefix: "" })}>{t.disband}</button>{/if}
+        </div>
+      {/if}
+    </aside>
+    <section class="main">
+      {#if tabs.length > 1 || invite}
+        <div class="bar">
+          <Tabs items={tabs.map((id) => ({ id, label: t[`tab_${id}`] }))} value={at} onchange={turn} look="plain" />
+          {#if invite}
+            <div class="right"><button type="button" class="btn main-one" onclick={() => app.ask({ kind: "invite", gang })}><Icon name="plus" />{t.invite}</button></div>
+          {/if}
+        </div>
+      {/if}
+      {#key `${gang.id}${at}`}
+        <div class="main scroll" in:rise>
+          {#if at === "history"}
+            <Deeds {gang} />
+          {:else if at === "ranks"}
+            <Ranks {gang} />
+          {:else}
+            <Members {view} actions={(m) => memberActions(app.config, gang, view.me, m)} />
+          {/if}
+        </div>
+      {/key}
+    </section>
+  </div>
+{:else}
+  <Alone />
+{/if}

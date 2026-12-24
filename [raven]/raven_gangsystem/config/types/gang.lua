@@ -1,0 +1,3 @@
+AddType("gang", {
+    label = "Gang",
+})

@@ -1,0 +1,260 @@
+# raven_gangsystem
+
+Gangs, families, clubs and other groups next to the job. Each has a tier, ranks with rights, a badge, a history and a page of its own. A council looks after all of them from the same window, and other scripts ask who is in which gang and what they may do.
+
+```lua
+if exports.raven_gangsystem:hasRight(playerId, "kick") then ... end
+```
+
+## Features
+
+- Types of gangs, one small file each: gang, family, MC and women come with it. A type has its own tiers, ranks, room for members and conditions, such as only women
+- Tiers with room for members and reserves. The council can give a single gang more or less room
+- Ranks with rights. The leader changes the names and rights of the ranks in the game
+- Invitations with a yes or no on the screen. The server checks everything again when the answer comes
+- Leaving, being taken out, giving the lead away, reserves with a limit of their own
+- Days to wait before joining a gang again, different for leaving, being taken out and a gang that was disbanded
+- A filter for members who were away for 7, 14 or 30 days
+- A board with every gang by type and tier, with search
+- A council with four pages: gangs, who has to wait, who is in the council with what each grade can do, and a log nobody can delete in the game
+- A history for each gang: who came, left, was moved up and changed what. The gangs a player was in before
+- Disbanded gangs can be brought back with their members for some days
+- Protection until a date and marks such as a blacklist, for other scripts to ask about
+- Badges made of the tag, a shape and a colour. Logos from a folder or from sites you allow are possible
+- Items and a job for members, for scripts that go by those
+- One switch for each of these in `config/config.general.lua`. What is off is nowhere in the window, the server refuses it and nothing of it runs. A type or a tier can turn off more
+- Changes show up in open windows at once. Nobody has to close and open them
+
+Gang wars, a gang garage, a vault, a map, a shop and a bank account are not part of this version.
+
+## Requirements
+
+- raven_core 3.8.0 or newer
+- [raven_lib](../../[core]/raven_lib/README.md) 1.10.0 or newer
+- oxmysql
+
+[raven_logs](../raven_logs/README.md) is used when it runs. Without it the logs go to the Discord logs of the core.
+
+## Install
+
+1. Start it after raven_lib. The tables are made when it starts, `sql/raven_gangsystem.sql` is only needed when the database user may not create tables
+
+```
+ensure raven_lib
+ensure raven_gangsystem
+```
+
+2. Make a job `council` with the grades 0 to 3, or write another job into `Config.Council.jobs`. Admins of the core can do everything of the council without it
+3. Open the window with `K` or `/gang`, go to Council and found the first gang. Players change the key in the key bindings of FiveM
+
+For a colour and a time to keep of its own in raven_logs add a line to `Config.Categories` there:
+
+```lua
+gang = { webhook = "raven_logs_gang", color = "orange", keep = 180 },
+```
+
+## Turning things off
+
+`Config.Features` in `config/config.general.lua` has one switch for each feature. Off counts for everybody:
+
+| Off | What is gone |
+| --- | --- |
+| `window` | The whole window with its key and command. The exports still work |
+| `board`, `council` | The page |
+| `create`, `disband`, `invite`, `leave` | The button and the request |
+| `kick`, `promote` | The buttons of the members. The council still can, when its grade has the right |
+| `ranks` | Changing names and rights in the game. The ranks of the config still count |
+| `reserve` | Reserves. Those there were are full members until it is on again |
+| `wait` | Nobody has to wait, and the page of the council for it |
+| `notice`, `history`, `profile`, `seen` | The text, the page, the earlier gangs, when somebody was here |
+| `protect`, `marks` | Protection and marks, also from what the exports say |
+| `logo`, `logoLink`, `cards`, `job` | Off from the start |
+
+A type turns off more for itself, and so does a tier:
+
+```lua
+AddType("crew", {
+    label = "Crew",
+    features = { reserve = false },
+    tiers = {
+        { name = "Big", members = 20 },
+        { name = "Small", members = 6, features = { history = false } },
+    },
+})
+```
+
+It can not turn on what is off in `Config.Features`. A value that does not work is named in the console when the resource starts, and never gives anybody more rights.
+
+## Add a type
+
+Put a file into `config/types`. Everything it leaves out comes from `Config.Defaults` in `config/config.types.lua`:
+
+```lua
+AddType("club", {
+    label = "Club",
+    most = 10,
+    require = { sex = "f" },
+    tiers = { { name = "Open", members = 12, reserve = 2 } },
+    ranks = {
+        { name = "leader", label = "Chair", rights = "all" },
+        { name = "member", label = "Member", rights = { "seen" } },
+    },
+})
+```
+
+The names of a type, a tier and a rank are saved in the database. Change the `label` as often as you like, and keep the `name` once gangs exist. The first rank is the leader, the last one is for new members.
+
+## Rights
+
+| Right | What it allows |
+| --- | --- |
+| `invite` | Ask somebody to join |
+| `kick` | Take out members with a lower rank |
+| `rank` | Move members up and down, up to one below the own rank |
+| `reserve` | Make members with a lower rank reserves, and back |
+| `seen` | See when members were here |
+| `notice` | Write the notice |
+| `edit` | Change name, tag, badge and colour |
+| `history` | Read the history |
+
+Giving the lead away, the page with the ranks and disbanding belong to the leader. Add a right for your own script to `Config.Rights`, it shows up on the page with the ranks:
+
+```lua
+{ group = "gang", name = "shop", label = "Use the shop", resource = "my_shop" },
+```
+
+```lua
+if exports.raven_gangsystem:hasRight(playerId, "shop") then ... end
+```
+
+## The council
+
+`Config.Council.jobs` says which grade of which job can do what. A grade has everything the grades below it have.
+
+| Right | What it allows |
+| --- | --- |
+| `see` | The page itself, every gang and its members |
+| `create`, `edit` | Found gangs, change name, tier, room, badge and marks |
+| `add`, `kick`, `rank` | Take members in and out, change ranks and leaders |
+| `wait` | End the days somebody has to wait |
+| `protect` | Protect a gang until a date |
+| `disband`, `restore` | Disband a gang and bring it back |
+| `log` | Read what the council did |
+
+A member of the council can not change the gang they are in, found one for themselves, take themselves in or end their own wait. `ownGang` allows it, and admins may. `at` limits the page to a place, `duty` to people on duty.
+
+## Exports
+
+### Server
+
+`player` is a player id or an identifier, `gangId` the number of a gang. What changes something returns `true` or a number, or `false` and the key of a text in `config.locale.lua` that says why. These exports ask for no rights. Who joins still has to fit the rules, such as the room in the gang.
+
+| Export | What it does |
+| --- | --- |
+| `isReady()` | True once all gangs were read. The event `raven_gangsystem:ready` says the same |
+| `getGang(player, type)` | The gang somebody is in with their rank, or `nil`. `type` is optional |
+| `hasRight(player, right)` | |
+| `hasRightIn(player, gangId, right)` | For `Config.OnePerType`, where somebody can be in more than one |
+| `areTogether(a, b)` | Whether two players are in the same gang |
+| `getInfo(gangId)`, `findGang(tag)` | |
+| `getGangs(type)` | All gangs, or those of one type |
+| `getMembers(gangId)` | All members, the highest rank first |
+| `getOnline(gangId)` | Player ids of the members who are here |
+| `isProtected(gangId)`, `hasMark(gangId, mark)` | |
+| `getWait(player)`, `clearWait(player, by)` | Until when somebody can not join, and ending it |
+| `create({ type, tier, name, tag, color, shape, most }, leader, by)` | Gives the number of the gang |
+| `addMember(gangId, player, by)` | |
+| `removeMember(gangId, player, reason, days, by)` | |
+| `setRank(gangId, player, rank, by)` | `rank` is a number, 2 is the one below the leader, or its name |
+| `setLeader(gangId, player, by)`, `setReserve(gangId, player, on, by)` | |
+| `edit(gangId, fields, by)`, `setTier(gangId, tier, by)` | |
+| `protect(gangId, till, by)` | `till` is a unix time, `nil` ends it |
+| `disband(gangId, by)`, `restore(gangId, by)` | |
+| `getTypes()` | Types with their tiers and ranks |
+
+`by` is a name for the history and can be left out.
+
+A gang is a table with `id`, `type`, `tier`, `name`, `tag`, `color`, `shape`, `logo`, `members`, `reserves`, `leader`, `created`, `protected` and `marks`. `getGang` adds `rank`, `rankName`, `rankLabel`, `reserve`, `joined` and `isLeader`.
+
+### Client
+
+| Export | What it does |
+| --- | --- |
+| `open(page)`, `close()`, `isOpen()` | `page` is `mine`, `board` or `council` |
+| `block(on)` | Keeps the window shut, for a cutscene. Every resource lifts only its own |
+| `getGang(type)` | The own gang, or `nil`. For showing something, rules belong on the server |
+
+### Events on the server
+
+| Event | Arguments |
+| --- | --- |
+| `raven_gangsystem:ready` | |
+| `raven_gangsystem:created`, `disbanded`, `restored`, `removed` | gang |
+| `raven_gangsystem:joined` | gang, identifier, player id or `nil` |
+| `raven_gangsystem:left` | gang, identifier, player id or `nil`, `left`, `kicked` or `disbanded` |
+| `raven_gangsystem:rankChanged` | gang, identifier, player id or `nil`, rank, reserve |
+| `raven_gangsystem:changed` | gang, what changed |
+
+On the client `raven_gangsystem:gang` comes with the own gang, or `nil`, whenever it changes.
+
+## Your own rules
+
+`config/functions/config.functions.server.lua` has a function for each moment. `WillJoin`, `WillLeave`, `WillCreate`, `WillName` and `WillDisband` run before it happens and can say no with a reason:
+
+```lua
+Config.Hooks.WillName = function(actor, name, tag, gang)
+    if name:lower():find("police", 1, true) then
+        return false, "That name is taken by the police"
+    end
+    return true
+end
+```
+
+## How much it costs
+
+Measured outside the game with 500 gangs, 15,000 members and 2,000 players online:
+
+| What | Cost |
+| --- | --- |
+| Reading everything at the start, without the time of the database | about 0.1 seconds |
+| Memory on the server | about 11 MB |
+| `hasRight`, `areTogether`, `getGang` | under 0.005 ms, they read memory only |
+| Opening the window | under 0.1 ms, about 2 KB |
+| The whole board with 500 gangs | under 1 ms, about 54 KB, once. After that only what changed |
+| A change while 200 players look at the board | about 1 ms, about 26 KB for all of them together |
+
+Nothing runs on the client while the window is closed, unless `Config.Places` has places in it. The server sleeps until the next protection or disbanded gang is over, ten minutes at most.
+
+## Config
+
+| File | What is in it |
+| --- | --- |
+| `config/config.general.lua` | The switches, key, places, colours, names, badges, marks, founding, how long things are kept, logs |
+| `config/config.members.lua` | Invitations, days to wait, who hears about what |
+| `config/config.council.lua` | Who is in the council and what they can do |
+| `config/config.types.lua` | Rights, and what a type has when its file does not say it |
+| `config/types/*.lua` | One type each |
+| `config/config.locale.lua` | All texts |
+| `config/config.events.lua` | Event names of the framework |
+| `config/config.database.lua` | Tables and queries |
+| `config/functions` | Framework and your own rules |
+
+## Build the page
+
+`html/` is ready to use. To change the page:
+
+```
+cd web
+npm ci
+npm run dev
+npm run build
+```
+
+`npm run dev` is the window in the browser with made up data. `?page=board`, `?page=council`, `?as=member`, `?as=alone`, `?wait`, `?invite`, `?view`, `?council=0`, `?types=1`, `?theme=%23e5484d` and `?off=history,reserve` (features turned off) change what it shows.
+
+## Tests
+
+```
+node tools/unit/run.js "[raven]/raven_gangsystem/tests/domain_test.lua" "[raven]/raven_gangsystem/tests/server_test.lua"
+node --test "[[]raven]/raven_gangsystem/web/tests/*.test.mjs"
+```
