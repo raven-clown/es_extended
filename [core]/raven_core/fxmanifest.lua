@@ -3,7 +3,7 @@ fx_version 'cerulean'
 game 'gta5'
 description 'raven_core, a framework core based on ESX Legacy'
 lua54 'yes'
-version '3.8.0'
+version '3.9.0'
 
 shared_scripts {
     'locale.lua',

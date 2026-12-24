@@ -45,6 +45,36 @@ Configured in `config/server/paycheck.lua`. The server counts play time per play
 - `Afk`: no time counts while the player stays within `MinDistance` meters for `Minutes`.
 - `OffDutyRate`: how fast time counts off duty, for jobs listed in `Config.Duty.Jobs`.
 - `Rules`: per job and grade rewards (money and items), payment hours, and weekday or hour bonuses.
+- `OthersPay`: `false` does not let another resource pay, see below.
+
+### Paid by another resource
+
+The core makes the money of a paycheck from nothing. A resource that wants it to come from somewhere takes over with `setPaycheckPayer`. raven_banking does that with `Config.Features.salary`. Items always come from the core.
+
+```lua
+exports.raven_core:setPaycheckPayer(function(paycheck)
+    if paycheck.job ~= "police" then
+        return nil
+    end
+    queue[#queue + 1] = paycheck
+    return true
+end, { gone = "pay" })
+```
+
+`paycheck` is `{ ticket, playerId, identifier, job, grade, amount, account, since, again }`. What the function returns decides:
+
+| Returns | |
+| --- | --- |
+| `true` | Your resource pays. Give the money yourself, then call `finishPaycheck(playerId, ticket, amount)` with what the player got, `0` for nothing. The notification and `esx:onPaycheck` come then |
+| `false` | Nobody pays this one |
+| `nil` | The core pays as before |
+
+- The function is called for everybody who is paid in that round, one after the other. Write it down and pay later, do not wait inside of it.
+- `identifier` and `since` together are the reference of one paycheck. A paycheck that got no answer is asked for again with the same `since` and `again = true`: after five minutes, after a restart of your resource, and after a crash of the server. Look up whether you paid it already before you pay, also when `again` is `false`: a crash can forget that you were asked. `since` is `0` for time that was counted before 3.9.0.
+- Never return `nil` or `false` for one you already paid.
+- The next paycheck of that player waits until the one before is answered.
+- `gone` is what happens while your resource is stopped: `"pay"` has the core pay, `"skip"` has nobody pay. One that you took and did not answer waits for you in both cases.
+- One resource at a time. `setPaycheckPayer(nil)` gives it back to the core.
 
 ## Duty
 
