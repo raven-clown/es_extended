@@ -51,6 +51,10 @@
     } else if (stale) untrack(loadBank);
   });
   $effect(() => {
+    if (owing && !phone.dues) owing = null;
+    else if (here && dues.stale && !owing) untrack(reopenDues);
+  });
+  $effect(() => {
     if (here && bank.at && (!book || book.stale)) readBook(bank.at);
   });
   $effect(() => {

@@ -4,6 +4,7 @@
   import Sheet from "../Sheet.svelte";
   import Skeleton from "../Skeleton.svelte";
   import { money } from "../../lib/bank.svelte.js";
+  import { isPayable } from "../../lib/due.js";
   import { aboutText, dues, fromText, loadDues, sendDue } from "../../lib/dues.svelte.js";
   import { t } from "../../lib/phone.svelte.js";
 
@@ -12,7 +13,7 @@
   let busy = $state(false);
   const waited = !dues.list;
   onMount(loadDues);
-  const list = $derived((dues.list || []).filter((bill) => bill.state === "open"));
+  const list = $derived((dues.list || []).filter(isPayable));
 
   async function pick(bill) {
     if (busy) return;

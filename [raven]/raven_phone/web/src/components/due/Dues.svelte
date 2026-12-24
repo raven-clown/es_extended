@@ -7,7 +7,7 @@
   import One from "./One.svelte";
   import PayDue from "./PayDue.svelte";
   import { money } from "../../lib/bank.svelte.js";
-  import { isSoon } from "../../lib/due.js";
+  import { isMoving, isPayable, isSoon } from "../../lib/due.js";
   import { aboutText, dues, fromText, leftText, loadDues, loadPast, openSum, payDue, reopenDues } from "../../lib/dues.svelte.js";
   import { byDay } from "../../lib/money.js";
   import { fade, fold } from "../../lib/motion.js";
@@ -19,7 +19,7 @@
   let all = $state(false);
 
   const list = $derived(dues.list || []);
-  const payable = $derived(list.filter((bill) => bill.state === "open"));
+  const payable = $derived(list.filter(isPayable));
   const days = $derived(byDay(dues.past || []));
 
   let seen = false;
@@ -36,9 +36,15 @@
   $effect(() => {
     if (here && dues.list && can("billingHistory") && !dues.past) untrack(() => loadPast());
   });
+  // Bills that are just starting are there in a moment
+  $effect(() => {
+    if (!here || !dues.later || dues.list) return;
+    const timer = setTimeout(loadDues, 3000);
+    return () => clearTimeout(timer);
+  });
   let opened = -1;
   $effect(() => {
-    if (!at || seq === opened || !dues.list || dues.stale) return;
+    if (!at || seq === opened || !dues.list || dues.stale || dues.loading) return;
     opened = seq;
     const wanted = dues.list.find((bill) => bill.id === at);
     if (wanted) one = wanted;
@@ -82,10 +88,11 @@
         <button class="ticket press" onclick={() => (one = bill)}>
           <span class="stub" class:soon={isSoon(bill, phone.now)}>
             {#if bill.state === "asked"}<Icon name="bell" size={22} /><small>{t("dues_asks")}</small>
+            {:else if isMoving(bill)}<Icon name="clock" size={22} /><small>{t("due_moving")}</small>
             {:else if bill.until !== null}<Icon name="clock" size={22} /><small>{leftText(bill.until)}</small>
             {:else}<Icon name="due" size={26} />{/if}
           </span>
-          <span class="what"><b class="cut">{fromText(bill)}</b><small class="cut">{aboutText(bill)}</small><strong>{money(bill.owed)}</strong></span>
+          <span class="what"><b class="cut">{fromText(bill)}</b><small class="cut">{aboutText(bill)}</small><strong>{money(bill.owed || bill.amount)}</strong></span>
           <Icon name="next1" size={18} width={2.1} />
         </button>
       </div>

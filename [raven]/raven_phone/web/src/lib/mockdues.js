@@ -1,5 +1,5 @@
 // Bills of agencies in the browser. ?nobills is a server without them, ?oldbills one where nobody can pay for somebody else,
-// ?paid has nothing open, ?duewhy= is the answer to every payment, ?many a lot of them
+// ?paid has nothing open, ?duewaits is a bank that works on every payment for a while, ?duewhy= is the answer to every payment, ?many a lot of them
 export function duesOf({ thai, push, q, chat }) {
   const now = Math.floor(Date.now() / 1000);
   const old = q.has("oldbills");
@@ -36,6 +36,7 @@ export function duesOf({ thai, push, q, chat }) {
   const pay = (bill, amount) => {
     const part = Math.min(amount || bill[4], bill[4]);
     bill[4] -= part;
+    if (q.has("duewaits")) return part;
     if (!bill[4]) {
       bill[2] = "paid";
       bill[5] = false;
@@ -51,7 +52,7 @@ export function duesOf({ thai, push, q, chat }) {
     past: (before) => structuredClone(newest(past).filter((b) => !before || b[0] < before).slice(0, 20)),
     pay: (n, amount) => {
       if (why) return [false, why];
-      if (n) return [pay(open.find((b) => b[0] === n), amount), false];
+      if (n) return [pay(open.find((b) => b[0] === n), amount), q.has("duewaits")];
       return [open.filter((b) => b[2] === "open").reduce((sum, b) => sum + pay(b), 0), false];
     },
     answer: (n, yes) => {

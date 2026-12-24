@@ -209,9 +209,9 @@ One shop for each character and 24 hours at most is how it comes. `config/config
 
 ## Bills
 
-The page shows what the player has to pay, the most urgent part in red, and below it what is over. A bill opens as a paper with every reason and its amount. From there it is paid, all of it or a part, from cash, the main account or another account. Which of them a phone may use is `Config.Billing.from` in `config/config.billing.lua`, and raven_billing decides whether this player may take money from it. An invoice that asks first can be taken or refused.
+The page shows what the player has to pay, the most urgent part in red, and below it what is over. A bill opens as a paper with every reason and its amount. From there it is paid, all of it or a part, from cash, the main account or another account. Which of them a phone may use is `Config.Billing.from` in `config/config.billing.lua`, and raven_billing decides whether this player may take money from it. When raven_billing leaves players no choice there, the phone shows none and the money is taken in the order of raven_billing. An invoice that asks first can be taken or refused. A bill the bank still works on stays in the list without a button to pay.
 
-`billingChat` in `config/config.features.lua` is off until it is turned on. Then a bill can be sent to one person or a group, and anybody in that chat can pay it or a part of it. The card changes for everybody when somebody paid, and shows their names. A payment carries a number of its own, so sending it again pays nothing twice. raven_billing remembers whose money it was and gives it back to them when the bill is cancelled.
+`billingChat` in `config/config.features.lua` is off until it is turned on. Then a bill can be sent to one person or a group, and anybody in that chat can pay it or a part of it. When somebody pays with their phone, the card changes for everybody in the chat and shows their names. A bill that is paid somewhere else shows on the card the next time the chat is opened. An answer that got lost can be asked for again for ten minutes without paying twice. raven_billing remembers whose money it was and gives it back to them when the bill is cancelled.
 
 Nothing of it is on the phone while raven_billing does not run. It comes back by itself when that starts.
 
@@ -352,7 +352,7 @@ npm run dev
 npm run build
 ```
 
-`npm run dev` is a phone in the browser with made up data. `?theme=light`, `?weather=RAIN`, `?minute=720`, `?finish=steel`, `?addons`, `?code=1234`, `?noreal` (no forecast), `?silent`, `?still`, `?off=quiet,groups` (features turned off), `?nokey` (no search for music), `?real` (plays real songs), `?second` (payments wait for a second person) `?around` (two shops next to the player), `?own=1` (a shop is pinned already), `?nobills` (no raven_billing), `?oldbills` (a raven_billing without the newer exports), `?paid` and `?many` (no open bills, or a lot of them) and `?empty` change what it shows.
+`npm run dev` is a phone in the browser with made up data. `?theme=light`, `?weather=RAIN`, `?minute=720`, `?finish=steel`, `?addons`, `?code=1234`, `?noreal` (no forecast), `?silent`, `?still`, `?off=quiet,groups` (features turned off), `?nokey` (no search for music), `?real` (plays real songs), `?second` (payments wait for a second person) `?around` (two shops next to the player), `?own=1` (a shop is pinned already), `?nobills` (no raven_billing), `?oldbills` (a raven_billing without the newer exports), `?paid` and `?many` (no open bills, or a lot of them), `?duewaits` (a bank that is still working on the payment) and `?empty` change what it shows.
 
 ## Tests
 

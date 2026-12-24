@@ -4,7 +4,8 @@ PhoneDue = {}
 
 local Due = PhoneDue
 
-Due.CASH, Due.MAIN = "money", "bank"
+--@ ANY is the order the bills resource takes money in by itself
+Due.CASH, Due.MAIN, Due.ANY = "money", "bank", "any"
 
 --@ The message in a chat: the number of the bill, what was open when it was sent, and who wrote it
 ---@param label string|nil
@@ -26,7 +27,7 @@ function Due.sources(list, allowed)
     local out = {}
     for _, source in ipairs(list) do
         local kind = source.id == Due.CASH and "cash" or source.id == Due.MAIN and "main" or "accounts"
-        if allowed[kind] then
+        if source.id == Due.ANY or allowed[kind] then
             out[#out + 1] = source
         end
     end

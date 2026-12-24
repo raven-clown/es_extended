@@ -12,6 +12,8 @@ local KNOWN_MS <const> = 600000
 local cards = PhoneCards.new(Chat.DUE, Due.idOf)
 --@ { [uid:ref] = { at, value } }
 local done = {}
+--@ Bills somebody paid for somebody else while the bank still works on it: { [bill] = { { uid, ref, amount, name }, ... } }
+local waits = {}
 
 local ASK = {}
 Billing.ASK = ASK
@@ -87,8 +89,12 @@ function ASK.look(person)
     for i, source in ipairs(can.pay and sourcesOf(person) or {}) do
         sources[i] = { source.id, source.name or false, source.balance or false }
     end
+    local bills, why = Config.BillingBills(person.source)
+    if not bills then
+        return false, reason(why)
+    end
     can.pair, can.group, can.chat = can.chat and C.chats.pair or false, can.chat and C.chats.group or false, nil
-    return { bills = packAll(Config.BillingBills(person.source)), sources = sources, can = can, page = C.page }
+    return { bills = packAll(bills), sources = sources, can = can, page = C.page }
 end
 
 function ASK.past(person, before)
@@ -101,7 +107,11 @@ function ASK.past(person, before)
     if not able().history then
         return false, "due_refused"
     end
-    return packAll(Config.BillingBills(person.source, { count = C.page, before = before or nil }))
+    local bills, why = Config.BillingBills(person.source, { count = C.page, before = before or nil })
+    if not bills then
+        return false, reason(why)
+    end
+    return packAll(bills)
 end
 
 --@ What every payment goes through. The same ref counts once
@@ -179,8 +189,11 @@ end
 ---@return table[] cards { message, state, amount, owed, label, first reason, how many reasons, payers = { { uid or 0, amount }, ... }, note }
 function ASK.cards(person, chat, messages)
     local wanted, out, bills, ids = cards.wanted(messages), {}, {}, {}
-    if #wanted == 0 or not Config.BillingReady() then
+    if #wanted == 0 then
         return out
+    end
+    if not Config.BillingReady() then
+        return false, "due_not_ready"
     end
     for message, card in pairs(cards.find(person, chat, wanted) or {}) do
         local bill = Config.BillingBill(card.id)
@@ -239,6 +252,7 @@ end
 --@ The phone of who has the bill. what is a word of the page, name who did it
 ---@return boolean told The phone shows it to them
 local function tell(identifier, what, bill, notify, amount, name)
+    --@ A phone that was not open yet knows neither the sign of the money nor which app has the bills
     local playerId = identifier and Config.FrameworkPlayerOf(identifier)
     local person = playerId and People.known(playerId)
     if not person then
@@ -246,7 +260,7 @@ local function tell(identifier, what, bill, notify, amount, name)
     end
     notify = notify and Use.carries(playerId) ~= nil
     if notify or person.open then
-        TriggerClientEvent("raven_phone:push", playerId, "due", what, bill.id, amount or bill.owed, bill.label or false, name or false, notify)
+        TriggerClientEvent("raven_phone:push", playerId, "due", what, bill.id, amount or bill.owed, bill.label or false, name or false, notify, notify and Config.BillingInfo().sign or false, notify and app("bank") and Config.BankReady() or false)
     end
     return notify
 end
@@ -279,8 +293,14 @@ function ASK.cover(person, chat, message, amount, from, ref)
     end
     --@ It is paid already, so what goes wrong from here on is no reason to say no
     local fine, shown = pcall(function()
-        if not own and not known and not value[2] then
-            Config.DatabaseAddPayer(person.uid, ref, bill.id, value[1], os.time())
+        if not own and not known then
+            if value[2] then
+                local list = waits[bill.id] or {}
+                waits[bill.id] = list
+                list[#list + 1] = { uid = person.uid, ref = ref, amount = amount or bill.owed, name = person.name or false }
+            else
+                Config.DatabaseAddPayer(person.uid, ref, bill.id, value[1], os.time())
+            end
         end
         local members = Chats.members(chat)
         local now = Config.BillingBill(bill.id) or bill
@@ -291,7 +311,7 @@ function ASK.cover(person, chat, message, amount, from, ref)
                     Chats.push(uid, "duecard", mine)
                 end
             end
-            if not own then
+            if not own and not value[2] then
                 tell(bill.player, "covered", now, C.notify.covered, value[1], person.name or false)
             end
         end
@@ -303,9 +323,30 @@ function ASK.cover(person, chat, message, amount, from, ref)
     return { value[1], value[2], fine and shown or false }
 end
 
+--@ The bank is done with a payment somebody made for somebody else
+local function through(bill, amount)
+    local list = waits[bill.id]
+    for i, one in ipairs(list or {}) do
+        if one.amount == amount then
+            table.remove(list, i)
+            waits[bill.id] = #list > 0 and list or nil
+            CreateThread(function()
+                Config.DatabaseAddPayer(one.uid, one.ref, bill.id, amount, os.time())
+            end)
+            return tell(bill.player, "covered", bill, C.notify.covered, amount, one.name)
+        end
+    end
+end
+
 --@ Something happened to a bill, in the phone or anywhere else
+---@param amount integer|nil What was paid just now
 ---@return boolean told
-function Billing.changed(what, bill)
+function Billing.changed(what, bill, amount)
+    if what == "cancelled" then
+        waits[bill.id] = nil
+    elseif what == "paid" then
+        through(bill, amount)
+    end
     if what == "new" then
         return tell(bill.player, bill.state == "asked" and "asked" or "new", bill, C.notify.new, bill.amount)
     elseif what == "cancelled" then

@@ -2975,7 +2975,7 @@ test("a_bill_in_a_chat_is_paid_by_somebody_there_and_never_twice", function()
     eq({ value[1], value[2], value[3][4], value[3][8] }, { 200, false, 300, { { 2, 200 } } })
     eq(#pushed(3, "duecard"), 1)
     eq({ pushed(3, "duecard")[1][4][4], #pushed(4, "duecard") }, { 300, 0 })
-    eq({ select(4, table.unpack(pushed(1, "due")[1])) }, { "covered", 1, 200, "Police", "Name 2", true })
+    eq({ select(4, table.unpack(pushed(1, "due")[1])) }, { "covered", 1, 200, "Police", "Name 2", true, "$", true })
     eq(due(2, "cover", room, message, 200, "bank", REF)[1], 200)
     eq({ world.billing.bills[1].owed, #world.db.payers, #pushed(1, "due") }, { 300, 1, 0 })
     eq(due(3, "cover", room, message, false, "bank", REF)[1], 300)
@@ -2990,6 +2990,51 @@ test("the_owner_pays_a_bill_of_a_chat_like_every_other", function()
     local sent = due(1, "send", n[2], 1)
     eq(due(1, "cover", sent[1], sent[2], false, "bank", REF)[1], 500)
     eq({ #world.db.payers, world.billing.asked[1][1] }, { 0, "pay" })
+end)
+
+test("somebody_who_paid_is_told_and_written_down_when_the_bank_is_done", function()
+    local n = town()
+    ask(2, "self", "profile", "Name 2", "", false)
+    local bill = world.billing.add(1, "char:one", 500)
+    local sent = due(1, "send", n[2], 1)
+    fire(1, "open", true, 1, false, false)
+    world.sent, world.billing.why = {}, "pay_waits"
+    eq(due(2, "cover", sent[1], sent[2], 200, "bank", REF)[2], true)
+    eq({ #pushed(1, "due"), #(world.db.payers or {}) }, { 0, 0 })
+    world.billing.changed("paid", bill, 50)
+    eq(#(world.db.payers or {}), 0)
+    world.sent = {}
+    world.billing.changed("paid", bill, 200)
+    pass(100)
+    eq({ #world.db.payers, pushed(1, "due")[1][4], pushed(1, "due")[1][6] }, { 1, "covered", 200 })
+    world.sent = {}
+    world.billing.changed("paid", bill, 200)
+    pass(100)
+    eq({ #world.db.payers, pushed(1, "due")[1][4] }, { 1, "changed" })
+end)
+
+test("bills_that_can_not_be_read_right_now_are_no_empty_list", function()
+    local n = town()
+    world.billing.add(1, "char:one", 500)
+    local sent = due(1, "send", n[2], 1)
+    Config.BillingBills = function() return nil, "not_ready" end
+    eq({ select(2, due(1, "look")), select(2, due(1, "past")) }, { "due_not_ready", "due_not_ready" })
+    world.billing.on = false
+    eq(select(2, due(1, "cards", sent[1], { sent[2] })), "due_not_ready")
+end)
+
+test("phones_hear_of_the_bills_once_they_have_really_started", function()
+    town()
+    world.billing.on = false
+    world.sent = {}
+    for _, run in ipairs(world.handlers.onResourceStart) do
+        run(Config.BillingResource)
+    end
+    pass(300)
+    eq(#pushed(1, "dues"), 0)
+    world.billing.on = true
+    pass(300)
+    eq(pushed(-1, "dues")[1][4].sign, "$")
 end)
 
 test("who_paid_has_no_name_in_a_chat_they_are_not_in", function()
@@ -3026,7 +3071,7 @@ test("a_new_bill_is_told_by_the_phone_or_by_the_bills_and_not_by_both", function
     local bill = world.billing.add(1, "char:one", 500)
     world.sent = {}
     eq(world.billing.changed("new", bill), true)
-    eq({ select(4, table.unpack(pushed(1, "due")[1])) }, { "new", 1, 500, "Police", false, true })
+    eq({ select(4, table.unpack(pushed(1, "due")[1])) }, { "new", 1, 500, "Police", false, true, "$", true })
     eq(world.billing.changed("paid", bill), false)
     eq(#pushed(1, "due"), 1)
     world.players[1].items = {}

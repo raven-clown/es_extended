@@ -4,6 +4,7 @@
   import PayDue from "./PayDue.svelte";
   import { money } from "../../lib/bank.svelte.js";
   import { whoIs } from "../../lib/chats.svelte.js";
+  import { isMoving, isPayable } from "../../lib/due.js";
   import { coverDue, dueCards, dues, loadDues } from "../../lib/dues.svelte.js";
   import { can, phone, say, t } from "../../lib/phone.svelte.js";
 
@@ -13,7 +14,7 @@
   if (!dues.list) loadDues();
   const card = $derived(dueCards[message]);
   const who = $derived(whoIs(room, sender));
-  const open = $derived(card.state === "open" && can("billingPay") && !!phone.dues);
+  const open = $derived(isPayable(card) && can("billingPay") && !!phone.dues);
   const payers = $derived(card.payers.map((one) => ({ ...one, ...(one.uid ? whoIs(room, one.uid) : { name: t("due_payer_other"), picture: null }) })));
 
   function paid(value) {
@@ -26,14 +27,14 @@
 {#if !paying}<Sheet {onclose}>
   <div class="head">
     <p>{who.me ? t("due_card_mine") : t("due_asks_for", who.name)}</p>
-    <strong>{money(card.state === "open" ? card.owed : card.amount)}</strong>
+    <strong>{money(isPayable(card) ? card.owed : card.amount)}</strong>
     <p class="what">{[card.label, card.first && card.count > 1 ? `${card.first} ${t("due_more", card.count - 1)}` : card.first].filter(Boolean).join("  ")}</p>
     {#if card.note}<small>{card.note}</small>{/if}
-    {#if card.state === "open"}{#if card.owed < card.amount}<small>{t("due_was", money(card.amount))}</small>{/if}{:else}<small class:ok={card.state === "paid"}>{t(`due_state_${card.state}`)}</small>{/if}
+    {#if isMoving(card)}<small>{t("due_waits")}</small>{:else if card.state === "open"}{#if card.owed < card.amount}<small>{t("due_was", money(card.amount))}</small>{/if}{:else}<small class:ok={card.state === "paid"}>{t(`due_state_${card.state}`)}</small>{/if}
   </div>
   {#if payers.length}
     <p class="lead">{t("due_payers")}</p>
-    <div class="group people">{#each payers as one (one.uid)}<div class="one"><Avatar name={one.me ? phone.me.name : one.name} picture={one.picture} size={38} /><b class="cut">{one.name}</b><span>{money(one.amount)}</span></div>{/each}</div>
+    <div class="group people">{#each payers as one, i (i)}<div class="one"><Avatar name={one.me ? phone.me.name : one.name} picture={one.picture} size={38} /><b class="cut">{one.name}</b><span>{money(one.amount)}</span></div>{/each}</div>
   {/if}
   {#if open}<p class="hint">{t("due_back")}</p><button class="btn main press" onclick={() => (paying = true)}>{t("due_pay")}</button>{/if}
 </Sheet>{/if}

@@ -471,7 +471,16 @@ if Billing.enabled() then
     Config.BillingWatch(Billing.changed)
     AddEventHandler("onResourceStart", function(name)
         if name == Config.BillingResource then
-            TriggerClientEvent("raven_phone:push", -1, "dues", Billing.shown() or false)
+            --@ It is still starting while this event runs
+            CreateThread(function()
+                for _ = 1, 100 do
+                    if Config.BillingReady() then
+                        break
+                    end
+                    Wait(100)
+                end
+                TriggerClientEvent("raven_phone:push", -1, "dues", Billing.shown() or false)
+            end)
         end
     end)
 end

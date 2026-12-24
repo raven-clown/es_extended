@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { isOver, isSoon, partOf, readCard, readDue, renew, sumOf, timeLeft } from "../src/lib/due.js";
+import { isMoving, isOver, isPayable, isSoon, partOf, readCard, readDue, renew, sumOf, timeLeft } from "../src/lib/due.js";
 import { DUE, readBody } from "../src/lib/talk.js";
 
 const raw = [4, "fine", "open", 500, 400, 600, 1000, false, "Police", "Sam", [["Speeding", 500], ["Red light", false]], false];
@@ -20,7 +20,7 @@ test("the time left has days, hours and minutes and ends", () => {
 });
 
 test("only an open bill with little time warns", () => {
-  assert.equal(isSoon({ state: "open", until: 60000 }, 0), true);
+  assert.equal(isSoon({ state: "open", owed: 5, until: 60000 }, 0), true);
   assert.equal(isSoon({ state: "open", until: 6000000 }, 0), false);
   assert.equal(isSoon({ state: "open", until: null }, 0), false);
   assert.equal(isSoon({ state: "asked", until: 60000 }, 0), false);
@@ -29,6 +29,12 @@ test("only an open bill with little time warns", () => {
 test("what waits for an answer is not owed yet", () => {
   assert.equal(sumOf([{ state: "open", owed: 5 }, { state: "asked", owed: 7 }, { state: "open", owed: 1 }]), 6);
   assert.deepEqual(["open", "asked", "paid", "cancelling"].map((state) => isOver({ state })), [false, false, true, true]);
+});
+
+test("a bill the bank still works on is open with nothing to pay", () => {
+  const moving = { state: "open", owed: 0, until: 60000 };
+  assert.deepEqual([isMoving(moving), isPayable(moving), isSoon(moving, 0)], [true, false, false]);
+  assert.deepEqual([isMoving({ state: "asked", owed: 0 }), isPayable({ state: "open", owed: 5 }), isMoving({ state: "paid", owed: 0 })], [false, true, false]);
 });
 
 test("a part is never more than what is open", () => {

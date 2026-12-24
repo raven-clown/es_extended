@@ -11,6 +11,10 @@ export const readCard = ([message, state, amount, owed, label, first, count, pay
   message, state, amount, owed, label: or(label), first: or(first), count, note: or(note), payers: (Array.isArray(payers) ? payers : []).map(([uid, sum]) => ({ uid, amount: sum })),
 });
 
+// The bank still works on the money for it, so there is nothing to pay right now
+export const isMoving = (bill) => bill.state === "open" && bill.owed <= 0;
+export const isPayable = (bill) => bill.state === "open" && bill.owed > 0;
+
 // Days, hours and minutes, never less than a minute as long as there is time
 export function timeLeft(until, now) {
   if (until <= now) return null;
@@ -19,7 +23,7 @@ export function timeLeft(until, now) {
 }
 
 export const SOON_MS = 600000;
-export const isSoon = (bill, now) => bill.state === "open" && bill.until !== null && bill.until - now < SOON_MS;
+export const isSoon = (bill, now) => isPayable(bill) && bill.until !== null && bill.until - now < SOON_MS;
 
 export const isOver = (bill) => bill.state !== "open" && bill.state !== "asked";
 export const sumOf = (list) => list.reduce((sum, bill) => sum + (bill.state === "open" ? bill.owed : 0), 0);
