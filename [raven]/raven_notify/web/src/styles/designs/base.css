@@ -1,0 +1,277 @@
+/* What the designs without a panel share. The dark edge around letters and icons is what makes them readable on a bright day */
+:root {
+  --outline: 1;
+  --letter-edge:
+    calc(1 * var(--u)) 0 calc(1 * var(--u)) rgba(5, 7, 12, calc(0.62 * var(--outline))),
+    calc(-1 * var(--u)) 0 calc(1 * var(--u)) rgba(5, 7, 12, calc(0.62 * var(--outline))),
+    0 calc(1 * var(--u)) calc(1 * var(--u)) rgba(5, 7, 12, calc(0.72 * var(--outline))),
+    0 calc(-1 * var(--u)) calc(1 * var(--u)) rgba(5, 7, 12, calc(0.62 * var(--outline))),
+    0 0 calc(5 * var(--u)) rgba(5, 7, 12, calc(0.6 * var(--outline))),
+    0 calc(1 * var(--u)) calc(12 * var(--u)) rgba(5, 7, 12, calc(0.5 * var(--outline)));
+  --icon-edge:
+    drop-shadow(0 0 calc(0.8 * var(--u)) rgba(5, 7, 12, calc(0.85 * var(--outline))))
+    drop-shadow(0 calc(1 * var(--u)) calc(2 * var(--u)) rgba(5, 7, 12, calc(0.66 * var(--outline))));
+  --line-edge: 0 0 calc(3 * var(--u)) rgba(5, 7, 12, calc(0.75 * var(--outline)));
+  --rail: rgba(236, 238, 243, 0.78);
+}
+
+.free {
+  --mark: calc(30 * var(--u));
+  position: relative;
+  display: grid;
+  align-items: center;
+  column-gap: calc(12 * var(--u));
+  text-shadow: var(--letter-edge);
+}
+.free .title,
+.free .body > .text:first-child,
+.free .name {
+  font-family: var(--font-head);
+  font-size: calc(17 * var(--u));
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--text);
+}
+.free .text {
+  font-weight: 600;
+  color: #e6e9ef;
+}
+.free .title + .text { font-size: calc(13.5 * var(--u)); color: #e6e9ef; }
+.free .bold { font-weight: 600; }
+.free .body { gap: 0; }
+
+/* The icon is next to the edge of the screen, the text on its inner side */
+.free.note {
+  grid-template-columns: auto minmax(0, auto) auto;
+  justify-content: start;
+}
+.free.note > :first-child:not(.body) { grid-column: 1; grid-row: 1; }
+.free.note > .body { grid-column: 2; grid-row: 1; }
+.free.note > .chip { grid-column: 3; grid-row: 1; }
+.free.note > .photo { grid-column: 2; grid-row: 2; }
+.free.note > .time { grid-column: 2; grid-row: 3; }
+[data-x="right"] .free.note { justify-content: end; }
+[data-x="right"] .free.note > :first-child:not(.body) { grid-column: 3; }
+[data-x="right"] .free.note > .chip { grid-column: 1; }
+[data-x="right"] .free.note > .body { text-align: right; }
+[data-x="right"] .free.note > .photo { justify-self: end; }
+[data-x="center"] .free.note { justify-content: center; }
+[data-x="right"] .free .line { transform-origin: 100% 50%; }
+[data-x="center"] .banner.free .line,
+[data-x="center"] .timer.free .drain { transform-origin: 50% 50%; }
+
+.free .mark { color: var(--kind); }
+.free .mark svg {
+  width: var(--mark);
+  height: var(--mark);
+  filter: var(--icon-edge);
+}
+.free .mark img { width: var(--mark); height: var(--mark); }
+.free .chip {
+  height: auto;
+  padding: 0;
+  font-size: calc(17 * var(--u));
+}
+.free .chip::before { content: none; }
+.free .photo {
+  width: calc(260 * var(--u));
+  max-width: 100%;
+  border-radius: calc(8 * var(--u));
+}
+.free .pic {
+  background: none;
+  box-shadow: none;
+  color: var(--text);
+}
+.free .pic img { filter: var(--icon-edge); }
+.free .time {
+  height: calc(3 * var(--u));
+  margin-top: calc(6 * var(--u));
+  background: rgba(8, 10, 15, 0.55);
+}
+.free .list { gap: calc(2 * var(--u)); margin-top: calc(3 * var(--u)); }
+.free .entry {
+  padding: 0;
+  background: none;
+  box-shadow: none;
+  grid-template-columns: auto auto auto;
+  justify-content: start;
+}
+[data-x="right"] .free .entry { justify-content: end; }
+.free .entry .name,
+.free .entry .chip { font-size: calc(14 * var(--u)); }
+
+.free.item {
+  grid-template-columns: auto minmax(0, auto) auto;
+  column-gap: calc(9 * var(--u));
+  justify-content: start;
+}
+[data-x="right"] .free.item { justify-content: end; }
+[data-x="center"] .free.item { justify-content: center; }
+
+/* announcement */
+.free.banner {
+  justify-items: center;
+  text-align: center;
+}
+.free .from {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: calc(15 * var(--u));
+}
+.free .by { color: #d3d7e0; }
+.free.banner .text {
+  font-family: var(--font-head);
+  line-height: 1.3;
+  color: var(--text);
+}
+.free.banner .letters-big { font-size: calc(28 * var(--u)); }
+.free.banner .letters-mid { font-size: calc(21 * var(--u)); }
+.free.banner .letters-long { font-size: calc(17 * var(--u)); line-height: 1.45; }
+.free.banner.strip {
+  --mark: calc(20 * var(--u));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.free.banner.strip > :not(.text) { flex: none; }
+.free.banner.strip .text { font-size: calc(17 * var(--u)); text-align: left; }
+.free.banner.strip .from { align-self: center; }
+.free.banner.strip > .time { display: none; }
+
+/* countdown and progress */
+.free .clock { font-size: calc(24 * var(--u)); }
+.free .percent { font-size: calc(19 * var(--u)); }
+.free .hint {
+  justify-content: center;
+  color: #d3d7e0;
+}
+.free .hint .cap { text-shadow: none; }
+.free .time.wide { background: rgba(8, 10, 15, 0.6); }
+
+/* prompt */
+.free.prompt {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: calc(6 * var(--u)) calc(16 * var(--u));
+}
+.free.prompt .cap { text-shadow: none; }
+.free.prompt .text {
+  font-family: var(--font-head);
+  font-size: calc(17 * var(--u));
+  color: var(--text);
+}
+.free.prompt .mark { --mark: calc(26 * var(--u)); }
+.free .pair + .pair,
+.free .text + .pair { padding-left: 0; box-shadow: none; }
+.free .text > .cap:not(:first-child) { margin-left: calc(14 * var(--u)); }
+.free.prompt .text > .cap:only-child { margin-right: 0; }
+.free .hold-hint {
+  font-size: calc(13 * var(--u));
+  font-weight: 600;
+  color: #e6e9ef;
+}
+.free .around .rail { stroke: rgba(8, 10, 15, 0.7); }
+.free.prompt > .time { flex: 0 0 100%; margin: 0; }
+
+/* A line with a stop that moves along it */
+.path {
+  position: relative;
+  height: calc(2 * var(--u));
+  border-radius: 999px;
+  background: var(--rail);
+  box-shadow: var(--line-edge);
+}
+.go {
+  position: absolute;
+  inset: calc(-1 * var(--u)) 0;
+  border-radius: 999px;
+  background: var(--kind);
+  transform-origin: 0 50%;
+  animation: fill linear both;
+}
+.ride {
+  position: absolute;
+  inset: 0;
+  animation: ride linear both;
+}
+.path.drain .go { animation-name: line; }
+.path.drain .ride { animation-name: ride-back; }
+@keyframes ride {
+  from { transform: translateX(-100%); }
+}
+@keyframes ride-back {
+  to { transform: translateX(-100%); }
+}
+.stop {
+  position: absolute;
+  top: 50%;
+  right: calc(-7 * var(--u));
+  width: calc(14 * var(--u));
+  height: calc(14 * var(--u));
+  margin-top: calc(-7 * var(--u));
+  border-radius: 50%;
+  background: var(--kind);
+}
+.stop,
+.dot {
+  box-shadow:
+    0 0 0 calc(4 * var(--u)) rgba(10, 12, 18, 0.92),
+    0 0 0 calc(5 * var(--u)) rgba(255, 255, 255, 0.2);
+}
+.stop.holds {
+  display: grid;
+  place-items: center;
+  right: calc(-17 * var(--u));
+  width: calc(34 * var(--u));
+  height: calc(34 * var(--u));
+  margin-top: calc(-17 * var(--u));
+  background: #11141c;
+  box-shadow: 0 0 0 calc(1 * var(--u)) rgba(255, 255, 255, 0.22);
+}
+.free .stop .mark { --mark: calc(19 * var(--u)); }
+.free .stop .mark svg { filter: none; }
+
+/* The preview in the form is smaller than the real thing, the form is narrow */
+.stand {
+  --small: calc(0.74 * var(--u));
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: center;
+  height: calc(150 * var(--u));
+  overflow: hidden;
+}
+.stand > .lane { max-width: 100%; }
+.stand > .lane:not(.d-card) { --u: var(--small); margin: 0 auto; }
+.stand .free { text-shadow: none; }
+.stand.blank .free.banner .text { color: var(--faint); }
+.stand.blank .ink { display: none; }
+/* Room above the first line, a Thai letter can carry two marks */
+.stand .free .text {
+  display: -webkit-box;
+  max-height: none;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+  margin-top: -0.3em;
+  padding-top: 0.3em;
+}
+/* The marks of the line that is cut away reach into the last one */
+.stand .free .letters-long {
+  line-height: 1.62;
+  clip-path: inset(0 0 0.16em);
+}
+
+@keyframes appear {
+  from { opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .shade,
+  .lane::before { animation: none !important; transition: none !important; }
+  .edge-bar,
+  .clock,
+  .hint,
+  .arc,
+  .fill { transition: none !important; }
+}

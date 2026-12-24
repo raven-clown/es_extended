@@ -5,7 +5,7 @@ lua54 "yes"
 name "raven_minigames"
 description "Sixteen short games other scripts start and wait for: won or lost"
 author "raven-clown"
-version "1.1.1"
+version "1.2.0"
 
 dependencies {
     "raven_lib",
@@ -16,6 +16,7 @@ shared_scripts {
     "@raven_lib/shared/domain/row.lua",
     "@raven_lib/adapters/hooks.lua",
     "config/config.general.lua",
+    "config/config.features.lua",
     "config/config.games.lua",
     "config/config.presets.lua",
     "shared/domain/games.lua",

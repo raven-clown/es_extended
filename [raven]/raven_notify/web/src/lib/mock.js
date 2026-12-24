@@ -2,7 +2,11 @@
 
 export function start(configure, handlers) {
   const params = new URLSearchParams(location.search);
+  // ?design=rail for everything, or ?design=rail&in-items=medal&in-prompt=card
+  const all = params.get("design") || "medal";
+  const parts = ["messages", "items", "announce", "countdown", "prompt", "progress"];
   configure({
+    designs: Object.fromEntries(parts.map((part) => [part, params.get(`in-${part}`) || all])),
     kinds: {
       info: { icon: "info", color: "accent" },
       success: { icon: "check", color: "success" },
@@ -17,7 +21,7 @@ export function start(configure, handlers) {
     whenFull: "wait",
     group: true,
     timeLine: true,
-    items: { max: 6, merge: true, images: "", ext: "png" },
+    items: { max: 6, merge: true, images: params.get("images") || "", ext: "png" },
     panels: {
       announce: {
         max: 2,
@@ -53,7 +57,7 @@ export function start(configure, handlers) {
       },
       cancelKey: "BACK",
     },
-    look: { scale: Number(params.get("scale")) || 1, colors: params.get("accent") ? { accent: params.get("accent") } : {} },
+    look: { outline: params.get("outline") ?? 1, scale: Number(params.get("scale")) || 1, colors: params.get("accent") ? { accent: params.get("accent") } : {} },
   });
   if (!params.has("clear")) document.body.style.background = "linear-gradient(160deg, #8fa3b5 0%, #5d6b58 55%, #3a3f38 100%)";
 

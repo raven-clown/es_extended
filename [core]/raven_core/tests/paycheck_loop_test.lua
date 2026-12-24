@@ -17,6 +17,7 @@ local function boot(players)
     Config = { Paycheck = { Default = { interval = 0 }, Afk = { Enabled = false }, Notify = false } }
     ESX = { Players = players }
     AddEventHandler = function() end
+    exports = function() end
     TriggerEvent = function() end
     CreateThread = function(fn) thread = coroutine.create(fn) end
     Wait = function() coroutine.yield() end

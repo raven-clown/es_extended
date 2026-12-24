@@ -102,10 +102,30 @@ Config.Items = {
 --@ A command that shows one message of every kind, to look at your colours. false turns it off
 Config.TestCommand = false
 
---@ Size and colours. scale 1.0 is the normal size. A colour left out keeps its own value.
---@ Colours: accent, success, warning, danger, text, panel, written like "#0aaffb" or "rgba(12, 15, 23, 0.86)"
+--@ How everything looks. The designs:
+--@   "medal"  a round medal with the icon, the time runs around it
+--@   "float"  only the icon and the text, a thin line under them for the time
+--@   "rail"   messages hang on a line at the edge of the screen, the time runs along it
+--@   "type"   large letters without icons, the time and progress run through the letters
+--@   "shade"  a soft shade that comes from the edge of the screen, progress along the whole edge
+--@   "card"   a panel with a frame behind everything
 Config.Look = {
+    design = "medal",
+    --@ A part can have a design of its own, the others keep the one above
+    designs = {
+        -- messages = "rail",
+        -- items = "medal",
+        -- announce = "type",
+        -- countdown = "medal",
+        -- prompt = "float",
+        -- progress = "shade",
+    },
+    --@ How dark the edge around texts without a panel is, 0.0 to 1.5. More makes them easier to read on a bright day
+    outline = 1.0,
+    --@ 1.0 is the normal size
     scale = 1.0,
+    --@ accent, success, warning, danger, text and panel, written like "#0aaffb" or "rgba(12, 15, 23, 0.86)".
+    --@ A colour left out keeps its own value. panel is only behind the design "card"
     colors = {
         accent = "#0aaffb",
     },
