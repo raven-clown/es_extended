@@ -1,8 +1,7 @@
 <script>
   import { onMount, untrack } from "svelte";
-  import Cap from "./Cap.svelte";
-  import Icon from "./Icon.svelte";
-  import { STAGES, SIDE } from "./stages/index.js";
+  import Card from "./Card.svelte";
+  import Scene from "./Scene.svelte";
   import { nameOf } from "../lib/keys.js";
   import { colorOf } from "../lib/look.js";
   import { createMatch } from "../lib/match.js";
@@ -15,7 +14,6 @@
 
   let open = $state(false);
   let leaving = $state(false);
-  let badIcon = $state(false);
 
   const match = untrack(() => createMatch(note, performance.now(), { sound: onsound, over: finish }));
   let view = $state.raw(match.view());
@@ -24,10 +22,9 @@
   const over = $derived(view.phase === "over");
   const won = $derived(view.reason === "won");
   const color = $derived(over ? `var(${won ? "--ok" : "--red"})` : colorOf(note.color));
-  const Stage = $derived(STAGES[note.game]);
-  const icon = $derived(over ? (won ? "check" : "close") : note.icon);
   const title = $derived(over ? (won ? (view.perfect === note.rounds ? texts.perfect : texts.won) : view.reason === "time" ? texts.time : texts.lost) : note.label);
-  const lives = $derived(NO_LIVES.includes(note.game) ? 0 : note.misses + 1);
+  const left = $derived(NO_LIVES.includes(note.game) ? null : note.misses - view.misses);
+  const Look = $derived(note.look === "card" ? Card : Scene);
 
   let timer = 0;
   function leave() {
@@ -84,49 +81,4 @@
 
 <svelte:window onkeydown={down} onkeyup={up} onblur={() => view.held.forEach((key) => match.release(key))} />
 
-<section
-  class="card t-modal {view.mark}"
-  data-game={note.game}
-  class:side={SIDE.includes(note.game)}
-  class:is-open={open && !leaving}
-  class:is-closing={leaving}
-  class:over
-  class:mouse={note.mouse}
-  style="--kind:{color}"
->
-  <header>
-    <div class="tile">
-      {#if icon?.includes("/") && !badIcon}
-        <img src={icon} alt="" onerror={() => (badIcon = true)} />
-      {:else}
-        <Icon name={icon} />
-      {/if}
-    </div>
-    <div class="words">
-      {#if title}<div class="title">{title}</div>{/if}
-      {#if note.hint}<div class="hint">{note.hint}</div>{/if}
-    </div>
-  </header>
-
-  <div class="stage"><Stage {view} {note} {texts} {click} /></div>
-
-  <footer>
-    {#if note.rounds > 1}
-      <div class="pips">
-        {#each { length: note.rounds } as _, i (i)}<i class:on={i < view.round}></i>{/each}
-      </div>
-    {/if}
-    {#if lives > 8}
-      <div class="lives few"><i></i>{Math.max(0, lives - view.misses)}</div>
-    {:else if lives}
-      <div class="lives">
-        {#each { length: lives } as _, i (i)}<i class:gone={i >= lives - view.misses}></i>{/each}
-      </div>
-    {/if}
-    {#if note.cancel}<div class="give"><Cap key={setup.cancelKey} small />{texts.cancel}</div>{/if}
-  </footer>
-
-  {#if note.time > 0}
-    <div class="time" class:still={over}><div style="animation-duration:{note.time}ms;animation-delay:{note.delay}ms"></div></div>
-  {/if}
-</section>
+<Look {note} {setup} {view} {title} {left} {click} state={{ open, leaving, over, won, color }} />

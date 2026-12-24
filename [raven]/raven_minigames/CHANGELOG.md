@@ -2,6 +2,20 @@
 
 All notable changes to raven_minigames. Versions follow [semantic versioning](https://semver.org).
 
+## [1.2.0] - 2026-12-25
+
+### Added
+- A new look for all sixteen games. Every game draws its own thing straight on the picture of the game, without a frame or a background: a padlock with discs, a spanner on a beam, a car on a jack, a gauge on a pipe, a crane with containers, a circuit board, a cable that was cut and more
+- `Config.Look.style`: `"scene"` for the new look, `"card"` for the one before. A game, a preset and a script can choose their own with `look`
+- `Config.Look.parts` leaves out the title, the hint, the rounds, the mistakes, the time or the key that gives up, for all games or for one
+- `config/config.features.lua` turns single games and looks off. A preset can name a game that plays `instead` when its own is off
+- `twobuttons` can show a car on a jack or a fish on a line, with `object = "jack"` or `"reel"`
+- `left` changes the words in front of the number of mistakes for one game
+
+### Changed
+- The new look is on after the update. `style = "card"` brings the old one back
+- New lines in the config: `Config.Texts.left` and `seconds`, and `object = "reel"` in the preset `fishing`. An older config works without them
+
 ## [1.1.1] - 2026-12-24
 
 ### Fixed

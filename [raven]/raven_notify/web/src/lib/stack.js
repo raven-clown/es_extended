@@ -4,9 +4,11 @@ const same = (a, b) => a.kind === b.kind && a.title === b.title && a.text === b.
 const stays = (note) => !note.duration;
 // Of one card that counts up, only this many messages can still be removed on their own
 const KEEP = 20;
+// How long a message that closes stays on the page, its row has to be folded by then
+export const EXIT_TIME = 390;
 
 export function createStack(options) {
-  const { changed = () => {}, gone = () => {}, exitTime = 390 } = options;
+  const { changed = () => {}, gone = () => {}, exitTime = EXIT_TIME } = options;
   const clock = options.now || (() => performance.now());
   const later = options.setTimer || ((fn, ms) => setTimeout(fn, ms));
   const cancel = options.clearTimer || ((timer) => clearTimeout(timer));

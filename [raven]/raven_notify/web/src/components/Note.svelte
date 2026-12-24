@@ -1,29 +1,37 @@
 <script>
   import ItemPic from "./ItemPic.svelte";
+  import Letters from "./Letters.svelte";
+  import Mark from "./Mark.svelte";
   import Row from "./Row.svelte";
   import SubtleNumber from "./SubtleNumber.svelte";
   import Text from "./Text.svelte";
-  import Tile from "./Tile.svelte";
+  import { sizeOf } from "../lib/letters.js";
   import { colorOf } from "../lib/look.js";
 
-  let { entry, setup } = $props();
+  let { entry, setup, design } = $props();
   let bad = $state(null);
 
   const note = $derived(entry.note);
   const color = $derived(colorOf(setup.kinds?.[note.kind]?.color));
   const signed = (n) => `${n > 0 ? "+" : "-"}${Math.abs(n).toLocaleString("en-US")}`;
+  const time = $derived(setup.timeLine !== false && note.duration ? note.duration : 0);
+  const beside = $derived(note.item && (design.name === "medal" || design.name === "float"));
 </script>
 
-<Row {entry} {color} kind={note.item ? "item" : ""}>
+<Row {entry} {color} {design} kind={note.item ? "item" : "note"} side={beside ? "width" : "height"}>
   {#if note.item}
-    <ItemPic item={note.item} images={setup.items} />
+    {#if !design.letters}<ItemPic item={note.item} images={setup.items} />{/if}
     <div class="name">{note.item.label}</div>
     <div class="chip"><SubtleNumber value={note.item.count} format={signed} /></div>
   {:else}
-    <Tile icon={note.icon} />
+    <Mark icon={note.icon} how={design.mark} length={time} run={entry.run} />
     <div class="body">
-      {#if note.title}<div class="title"><Text text={note.title} /></div>{/if}
-      {#if note.text}<div class="text"><Text text={note.text} /></div>{/if}
+      {#if design.letters}
+        <div class="letters-{sizeOf(note.title || note.text)}"><Letters text={note.title || note.text} length={time} run={entry.run} /></div>
+      {:else if note.title}
+        <div class="title"><Text text={note.title} /></div>
+      {/if}
+      {#if note.text && (note.title || !design.letters)}<div class="text"><Text text={note.text} /></div>{/if}
       {#if note.items}
         <div class="list">
           {#each note.items as item}
@@ -40,8 +48,8 @@
       <img class="photo" src={note.image} alt="" onerror={() => (bad = note.image)} />
     {/if}
     {#if entry.count > 1}<div class="chip"><SubtleNumber value={entry.count} format={(n) => `x${n}`} /></div>{/if}
-    {#if note.duration && setup.timeLine !== false}
-      {#key entry.run}<div class="time"><div class="line" style="animation-duration:{note.duration}ms"></div></div>{/key}
+    {#if time && design.line}
+      {#key entry.run}<div class="time"><div class="line" style="animation-duration:{time}ms"></div></div>{/key}
     {/if}
   {/if}
 </Row>

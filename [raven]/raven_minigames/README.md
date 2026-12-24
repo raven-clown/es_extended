@@ -10,7 +10,9 @@ end
 
 ## Features
 
-- Sixteen games in one look, all with their own keys, rounds, mistakes, time, speed and texts
+- Sixteen games, each drawn as its own thing straight on the picture of the game, without a frame or a background. A plain card is there as a second look
+- All with their own keys, rounds, mistakes, time, speed and texts. The words around a game can be left out one by one
+- Every game and every look can be switched off
 - Presets: a game with its settings, texts and animation under a name of your own
 - Four difficulties, add as many as you like
 - The answer has more than won or lost: why it ended, how many hits were perfect, how many mistakes, how long it took
@@ -25,20 +27,20 @@ end
 
 | Name | What the player does | Default keys |
 | --- | --- | --- |
-| `bar` | Presses when the marker is inside the zone of a bar | `E` |
-| `ring` | Presses the shown key when the needle is inside the zone of a ring | `W` `A` `S` `D` |
-| `twobuttons` | Presses two keys in turn to fill a bar that drains | `A` `D` |
+| `bar` | Presses when the spanner on a beam is inside the zone | `E` |
+| `ring` | Presses the shown key when the needle in a padlock is inside the zone | `W` `A` `S` `D` |
+| `twobuttons` | Presses two keys in turn to jack up a car or to pull in a fish, both sink again | `A` `D` |
 | `keys` | Enters a row of letters from left to right | letters |
 | `hold` | Holds a key and lets go inside the zone | `SPACE` |
-| `balance` | Keeps a needle inside the zone that something pulls away | `A` `D` |
+| `balance` | Keeps a flask upright that tips to the sides | `A` `D` |
 | `memory` | Watches an order and repeats it | arrows |
-| `code` | Stops running digits on the right one | `E` |
-| `pulse` | Presses on every beat that runs over the mark | `SPACE` |
-| `stack` | Drops sliding crates on a tower, what hangs over is cut off | `SPACE` |
+| `code` | Stops the wheels of a combination lock on the right digits | `E` |
+| `pulse` | Presses on every beat that runs through the heart | `SPACE` |
+| `stack` | Drops containers from a crane on a tower, what hangs over is lost | `SPACE` |
 | `weld` | Follows a seam up and down with the torch | `W` `S` |
-| `align` | Turns a needle into a moving sector and keeps it there until it locks | `A` `D` |
+| `align` | Turns a compass to a moving sector and keeps it there until it locks | `A` `D` |
 | `pressure` | Lets tanks off before they burst, not too early | `1` to `4` |
-| `route` | Turns tiles until a signal gets through | mouse, or `W` `A` `S` `D` `SPACE` |
+| `route` | Turns the lines of a circuit board until a signal gets through | mouse, or `W` `A` `S` `D` `SPACE` |
 | `wires` | Connects the ends with the same sign | mouse, or `1` to `6` |
 | `targets` | Clicks targets before they close | mouse |
 
@@ -111,6 +113,10 @@ Every value of a game in `config.games.lua` can be an option, and so can these:
 | `delay` | `Config.Delay` | ms to look at the game before it begins |
 | `cancel` | `Config.Cancel` | `false` takes giving up away |
 | `move` | `Config.Move` | The player can walk meanwhile |
+| `look` | `Config.Look.style` | `"scene"` or `"card"` |
+| `parts` | `Config.Look.parts` | What stands around the game: `title`, `hint`, `rounds`, `misses`, `time`, `cancel`. `{ hint = false }` leaves one out |
+| `left` | `Config.Texts.left` | The words in front of the number of mistakes that are left. Only in the scene, the card shows dots |
+| `object` | from the game | `twobuttons` only: `"jack"` or `"reel"`. Only in the scene |
 | `sound` | `true` | `false` for silence |
 | `anim`, `scenario`, `prop`, `freeze` | | What the player does meanwhile: `anim = { dict, clip, flag }`, `prop = { model, bone, pos, rot }` |
 
@@ -120,13 +126,25 @@ Numbers are kept inside sensible limits, and a mistake in the config is named in
 
 | File | What is in it |
 | --- | --- |
-| `config/config.general.lua` | Position, delay, difficulties, giving up, what ends a game, walking, sounds, colours, texts |
+| `config/config.general.lua` | Position, delay, difficulties, giving up, what ends a game, walking, sounds, look, colours, texts |
+| `config/config.features.lua` | Which games and looks there are |
 | `config/config.games.lua` | The defaults of every game |
 | `config/config.presets.lua` | Games under your own names |
 | `config/functions/config.functions.client.lua` | `WillStart`, `OnOver`, `PlaySound` |
 | `config/functions/config.functions.server.lua` | `WillStart`, `OnOver`, `OnRefused` |
 
 The server reads the same files, so change them on the server and restart the resource.
+
+### Switching games off
+
+```lua
+--@ config/config.features.lua
+Config.Features = {
+    code = false,
+}
+```
+
+`start("code")` answers `nil` then, and a list of names picks one of the others. A preset can name another game for that case: `safe = { game = "code", instead = "ring" }` keeps working with the name of `safe` and the numbers, keys and hint of `ring`. Numbers and keys a script passes for `safe` are left out then too, `difficulty`, `delay`, `label` and the look still count. A switch that is not in the file counts as on. With `scene` or `card` off, every game shows in the other look.
 
 ## Build the page
 
@@ -139,7 +157,7 @@ npm run dev
 npm run build
 ```
 
-`npm run dev` shows every game at once in the browser, `?game=ring` plays one.
+`npm run dev` shows every game at once in the browser, `?game=ring` plays one, `?note={"look":"card"}` changes a value.
 
 ## Tests
 

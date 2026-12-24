@@ -8,6 +8,11 @@ for _ in pairs(Config.Templates) do
 end
 Console.loaded(templateCount, "templates")
 
+local _, problems = RavenLook.designs(Config.Look)
+for i = 1, #problems do
+    Console.warning("config", "%s", problems[i])
+end
+
 --@ A plain text goes out as it is, everything else without its field names
 local function pack(options)
     if type(options) ~= "table" then
