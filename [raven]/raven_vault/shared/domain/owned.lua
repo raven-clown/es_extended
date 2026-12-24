@@ -165,6 +165,19 @@ function Owned.read(cfg, say, features)
             default = readRights(cfg.share.default, Owned.bits({ "put", "take", "history" }), say, "share default") & offer,
         }
     end
+    if cfg.group == true and out.shared then
+        say("a shared vault belongs to its jobs, group does nothing here")
+    elseif cfg.group == true then
+        --@ The group says who gets in and how big it is, so there is nothing to create, share or keep here
+        for _, name in ipairs({ "create", "share" }) do
+            if cfg[name] then
+                say("%s does nothing for the vault of a group", name)
+            end
+        end
+        out.group, out.automatic, out.made, out.rename, out.delete = true, false, false, false, false
+        out.create, out.share, out.perPlayer, out.kept = nil, nil, nil, false
+        return out
+    end
     if not out.automatic and not out.made then
         say("nobody can get one: automatic is off and there is no create")
     end
@@ -200,7 +213,13 @@ end
 ---@return integer|nil rights nil when they may not even open it
 function Owned.rights(kind, cfg, key, who, record)
     local rights
-    if kind.shared then
+    if kind.group then
+        --@ server/groups.lua asked the group for them a moment ago
+        if not record or not record.rights then
+            return nil
+        end
+        rights = record.rights & ~RIGHTS.manage
+    elseif kind.shared then
         --@ Two shared vaults of the config may store under one id, a created one belongs to a single type
         if record and record.made and record.owner ~= Owned.owner(true, key) then
             return nil
