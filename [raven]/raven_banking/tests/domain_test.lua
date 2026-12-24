@@ -156,6 +156,15 @@ local function small(change)
     end), said
 end
 
+test("a kind that does not exist is reported wherever the goal has it", function()
+    local _, said = small(function(config)
+        config.Features = { goal = true }
+        config.Channels.desk.features = { goal = { kinds = { "personel" } } }
+    end)
+    eq(#said, 1)
+    assert(said[1]:find("goal.kinds has personel", 1, true), said[1])
+end)
+
 test("a place changes single fields of its channel", function()
     local book, said = small(function(config)
         config.Places[1].withdraw = { most = 50 }

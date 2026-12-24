@@ -384,11 +384,8 @@ end
 ---@param who table { uid, identifier } Who has to know them
 ---@param other table { uid, identifier }
 function Config.DatabaseKnown(who, other)
-    return ask("scalar", ([[
-        SELECT 1 FROM `%s` h JOIN `%s` a ON a.`id` = h.`account` JOIN `%s` o ON o.`id` = h.`other`
-        WHERE a.`owner` = ? AND o.`owner` = ? AND h.`uid` = ? AND h.`kind` = ? AND h.`amount` < 0 LIMIT 1
-    ]]):format(HISTORY, ACCOUNTS, ACCOUNTS), { who.identifier, other.identifier, who.uid, M.KIND.transfer }) ~= nil
-        or ask("scalar", ("SELECT 1 FROM `%s` f JOIN `%s` a ON a.`id` = f.`account` WHERE f.`uid` = ? AND a.`owner` = ? LIMIT 1"):format(FAVORITES, ACCOUNTS), { who.uid, other.identifier }) ~= nil
+    --@ The history comes last. For a stranger it reads all of it
+    return ask("scalar", ("SELECT 1 FROM `%s` f JOIN `%s` a ON a.`id` = f.`account` WHERE f.`uid` = ? AND a.`owner` = ? LIMIT 1"):format(FAVORITES, ACCOUNTS), { who.uid, other.identifier }) ~= nil
         or ask("scalar", ([[
             SELECT 1 FROM `%s` m JOIN `%s` a ON a.`id` = m.`account` LEFT JOIN `%s` n ON n.`account` = m.`account` AND n.`uid` = ? AND n.`state` = %d
             WHERE m.`uid` = ? AND m.`state` = %d AND a.`state` = %d AND (a.`owner` = ? OR n.`uid` IS NOT NULL) LIMIT 1
@@ -396,6 +393,10 @@ function Config.DatabaseKnown(who, other)
         or ask("scalar", ([[
             SELECT 1 FROM `%s` m JOIN `%s` a ON a.`id` = m.`account` WHERE m.`uid` = ? AND m.`state` = %d AND a.`state` = %d AND a.`owner` = ? LIMIT 1
         ]]):format(MEMBERS, ACCOUNTS, R.MEMBER, M.OPEN), { other.uid, who.identifier }) ~= nil
+        or ask("scalar", ([[
+            SELECT 1 FROM `%s` h JOIN `%s` a ON a.`id` = h.`account` JOIN `%s` o ON o.`id` = h.`other`
+            WHERE a.`owner` = ? AND o.`owner` = ? AND h.`uid` = ? AND h.`kind` = ? AND h.`amount` < 0 LIMIT 1
+        ]]):format(HISTORY, ACCOUNTS, ACCOUNTS), { who.identifier, other.identifier, who.uid, M.KIND.transfer }) ~= nil
 end
 
 --@ Who a player pinned: { number, owner, title, person, name = what the player calls them, nameless = they never saw whose it is }
@@ -1334,9 +1335,14 @@ end
 --@ Printed receipts. The item itself knows nothing, so the table says who has which
 
 ---@param row integer The row of the history it shows
----@return integer id
+---@return integer id Nobody can read it before DatabaseHandSlip
 function Config.DatabaseAddSlip(uid, row, at)
-    return whole(ask("insert", ("INSERT INTO `%s` (`uid`, `row`, `made`, `at`) VALUES (?, ?, ?, ?)"):format(SLIPS), { uid, row, at, at }))
+    return whole(ask("insert", ("INSERT INTO `%s` (`uid`, `row`, `made`, `at`) VALUES (?, ?, 0, ?)"):format(SLIPS), { uid, row, at }))
+end
+
+--@ The player has the item for it now
+function Config.DatabaseHandSlip(id, at)
+    ask("update", ("UPDATE `%s` SET `made` = ? WHERE `id` = ?"):format(SLIPS), { at, id })
 end
 
 function Config.DatabaseDropSlip(id)
@@ -1356,19 +1362,19 @@ end
 
 --@ The slips somebody got last belong to somebody else now
 function Config.DatabaseGiveSlips(from, to, count, at)
-    ask("update", ("UPDATE `%s` SET `uid` = ?, `at` = ? WHERE `uid` = ? ORDER BY `at` DESC, `id` DESC LIMIT %d"):format(SLIPS, count), { to, at, from })
+    ask("update", ("UPDATE `%s` SET `uid` = ?, `at` = ? WHERE `uid` = ? AND `made` > 0 ORDER BY `at` DESC, `id` DESC LIMIT %d"):format(SLIPS, count), { to, at, from })
 end
 
 --@ Only the last ones of a player stay
 function Config.DatabaseTrimSlips(uid, most)
-    local edge = ask("single", ("SELECT `id`, `at` FROM `%s` WHERE `uid` = ? ORDER BY `at` DESC, `id` DESC LIMIT 1 OFFSET ?"):format(SLIPS), { uid, most })
+    local edge = ask("single", ("SELECT `id`, `at` FROM `%s` WHERE `uid` = ? AND `made` > 0 ORDER BY `at` DESC, `id` DESC LIMIT 1 OFFSET ?"):format(SLIPS), { uid, most })
     if edge then
         ask("update", ("DELETE FROM `%s` WHERE `uid` = ? AND (`at` < ? OR `at` = ? AND `id` <= ?)"):format(SLIPS), { uid, edge.at, edge.at, edge.id })
     end
 end
 
 function Config.DatabaseCleanSlips(before, count)
-    return ask("update", ("DELETE FROM `%s` WHERE `made` < ? LIMIT %d"):format(SLIPS, count), { before }) or 0
+    return ask("update", ("DELETE FROM `%s` WHERE `made` < ? AND `at` < ? LIMIT %d"):format(SLIPS, count), { before, before }) or 0
 end
 
 --@ PIN

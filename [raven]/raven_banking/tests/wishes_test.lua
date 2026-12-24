@@ -309,6 +309,97 @@ test("confirm: a second person is asked after the first one is sure, and confirm
     clean(ALL + 100000)
 end)
 
+test("confirm: what a second person was asked about only stands for exactly that", function()
+    start({ confirm = HOLD.confirm, approve = { from = 5000 } }, phone({}))
+    W.hire(SARA, "police", 4, true)
+    W.hire(OMAR, "police", 4, true)
+    W.run(300)
+    W.saveAll()
+    local number = out("getAccount", "job:police").number
+    assert(out("add", number, 100000))
+    eq((select(2, out("pay", SARA, number, mainOf("may"), 6000, { ref = "a" }))), "confirm")
+    W.run(1300)
+    eq((select(2, out("pay", SARA, number, mainOf("may"), 6000, { ref = "a", confirm = true }))), "approval_asked")
+    eq((select(2, out("pay", SARA, number, mainOf("may"), 6000, { ref = "a" }))), "approval_asked", "the same one again only says how it stands")
+    eq({ (out("pay", SARA, number, mainOf("may"), 4000, { ref = "a" })) }, { false }, "another amount")
+    eq({ (out("pay", SARA, number, mainOf("omar"), 6000, { ref = "a" })) }, { false }, "somebody else")
+    eq({ (out("pay", SARA, mainOf("sara"), mainOf("may"), 4000, { ref = "a" })) }, { false }, "another account")
+    eq({ bank(MAY), bank(OMAR) }, { 500000, 500000 })
+    clean(ALL + 100000)
+end)
+
+test("a reference that waits for a second person is not free for anything else, and the yes still sends the money", function()
+    start({ confirm = false, approve = { from = 5000 } })
+    W.hire(SARA, "police", 4, true)
+    W.hire(OMAR, "police", 4, true)
+    W.run(300)
+    W.saveAll()
+    local number = out("getAccount", "job:police").number
+    assert(out("add", number, 100000))
+    eq({ out("pay", SARA, number, mainOf("may"), 6000, { ref = "a" }) }, { false, "approval_asked" })
+    eq({ out("pay", SARA, mainOf("sara"), mainOf("omar"), 100, { ref = "a" }) }, { false, "ref_used" })
+    eq({ out("pay", OMAR, mainOf("omar"), mainOf("may"), 100, { ref = "a" }) }, { false, "ref_used" })
+    open(OMAR)
+    local _, id = count(W.approvals)
+    assert(move(OMAR, "judge", id, true))
+    eq({ bank(MAY), bank(OMAR), bank(SARA) }, { 506000, 500000, 500000 })
+    clean(ALL + 100000)
+end)
+
+test("a yes is only taken for paid when that very payment was made", function()
+    start({ confirm = false, approve = { from = 5000 } })
+    W.hire(SARA, "police", 4, true)
+    W.hire(OMAR, "police", 4, true)
+    W.run(300)
+    W.saveAll()
+    local number = out("getAccount", "job:police").number
+    assert(out("add", number, 100000))
+    eq({ out("pay", SARA, number, mainOf("may"), 6000, { ref = "a" }) }, { false, "approval_asked" })
+    assert(out("add", mainOf("sara"), 50, { ref = "a" }))
+    open(OMAR)
+    local _, id = count(W.approvals)
+    eq((move(OMAR, "judge", id, true)), false)
+    assert(said(OMAR, "ref_used"))
+    eq(bank(MAY), 500000)
+    eq(W.approvals[id].state, BankOffice.WAITING)
+end)
+
+test("confirm: money of a job or of somebody else is asked about, also on the way to the own account", function()
+    start({ confirm = HOLD.confirm })
+    W.hire(SARA, "police", 4, true)
+    W.run(300)
+    W.saveAll()
+    local number = out("getAccount", "job:police").number
+    assert(out("add", number, 100000))
+    open(SARA)
+    eq((move(SARA, "transfer", number, 90000, mainOf("sara"))), false)
+    assert(said(SARA, "confirm"))
+    eq(bank(SARA), 500000)
+    assert(move(SARA, "transfer", number, 90000, mainOf("sara"), nil, true))
+    clean(ALL + 100000)
+end)
+
+test("confirm: false never sends anything, also where nobody is asked", function()
+    start(HOLD)
+    local mine, theirs = mainOf("sara"), mainOf("omar")
+    local ok, why, how = out("pay", SARA, mine, theirs, 5000, { confirm = false })
+    eq({ ok, why, how.with, how.seconds }, { false, "confirm", "hold", 0 })
+    eq((out("makeEnvelope", SARA, mine, 3000, { shares = 1, confirm = false })), false)
+    eq(bank(OMAR), 500000)
+    assert(out("pay", SARA, mine, theirs, 5000, { confirm = true }))
+    clean()
+end)
+
+test("confirm: closing the window forgets a button that is held", function()
+    start(HOLD)
+    local mine, theirs = mainOf("sara"), mainOf("omar")
+    eq((move(SARA, "transfer", mine, 5000, theirs, nil, false)), false)
+    W.events["raven_banking:leave"](SARA)
+    open(SARA)
+    eq((move(SARA, "transfer", mine, 5000, theirs, nil, true)), false)
+    eq(bank(OMAR), 500000)
+end)
+
 --@ Pinned people
 
 local function pinned(playerId)
@@ -486,6 +577,24 @@ test("privacy: nothing to choose without a phone, and everybody is heard", funct
     eq((out("accepts", OMAR, "sara", "ask")), false, "what the config says until they choose")
 end)
 
+test("privacy: a place that has it off neither shows nor saves it", function()
+    start({ privacy = { needs = false } }, function(config)
+        config.Channels.branch.features = { privacy = false }
+    end)
+    local main = mainOf("sara")
+    eq(shown(SARA, main).ask, nil)
+    eq((move(SARA, "settings", main, 1, "", 0, nil, 3, 3)), false)
+    eq(out("getPrivacy", SARA), { ask = "all", envelope = "all" })
+end)
+
+test("privacy: saving something else leaves what the config says", function()
+    start({ privacy = { needs = false } })
+    assert(move(SARA, "settings", mainOf("sara"), 2, "", 0))
+    for _, person in pairs(W.people) do
+        eq({ person.ask or 0, person.envelope or 0 }, { 0, 0 })
+    end
+end)
+
 --@ Receipts as items
 
 local SLIP <const> = { slipItem = { item = "bank_slip", most = 3, days = 14 } }
@@ -572,6 +681,24 @@ test("slip item: a database that fails gives no item", function()
         eq(W.players[SARA].items.bank_slip or 0, ok and 1 or 0)
         eq(#W.slips, ok and 1 or 0, "step " .. step)
     end
+end)
+
+test("slip item: a row that came without its item is never read", function()
+    start(SLIP)
+    local mine, first, second = mainOf("sara"), paid(SARA, 700, "omar"), paid(SARA, 800, "omar")
+    assert(move(SARA, "print", mine, first))
+    W.run(1100)
+    W.full = true
+    local drop = Config.DatabaseDropSlip
+    Config.DatabaseDropSlip = function()
+        error("the database is away")
+    end
+    eq((move(SARA, "print", mine, second)), false)
+    Config.DatabaseDropSlip = drop
+    W.full = nil
+    eq(use(SARA)[1].id, first)
+    hand(SARA, MAY, 1)
+    eq(use(MAY)[1].id, first)
 end)
 
 test("slip item: who holds two reads the last two, and handing one over hands over the newest", function()

@@ -15,6 +15,16 @@ local function key(uid)
     return "slips:" .. uid
 end
 
+--@ The item is out already while the database was away
+local function late(slip, at)
+    for _ = 1, TRIES do
+        Wait(AGAIN)
+        if pcall(Config.DatabaseHandSlip, slip, at) then
+            return
+        end
+    end
+end
+
 ---@param number integer
 ---@param id integer The row of the history
 function Desk.does.print(playerId, session, member, player, number, id)
@@ -45,6 +55,9 @@ function Desk.does.print(playerId, session, member, player, number, id)
         if not Config.FrameworkGiveItem(playerId, rule.item, "Printed receipt") then
             Config.DatabaseDropSlip(slip)
             return false, "slip_full"
+        end
+        if not pcall(Config.DatabaseHandSlip, slip, os.time()) then
+            Desk.aside(late, slip, os.time())
         end
         pcall(Config.DatabaseTrimSlips, uid, rule.most)
         return true, id, nil, 0, 0

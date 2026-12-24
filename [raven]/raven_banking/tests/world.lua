@@ -599,7 +599,7 @@ function W.database()
     local function slipsOf(uid)
         local out = {}
         for _, row in ipairs(W.slips) do
-            if row.uid == uid then
+            if row.uid == uid and row.made > 0 then
                 out[#out + 1] = row
             end
         end
@@ -619,8 +619,13 @@ function W.database()
     function Config.DatabaseAddSlip(uid, row, at)
         return step(function()
             W.lastSlip = (W.lastSlip or 0) + 1
-            W.slips[#W.slips + 1] = { id = W.lastSlip, uid = uid, row = row, made = at, at = at }
+            W.slips[#W.slips + 1] = { id = W.lastSlip, uid = uid, row = row, made = 0, at = at }
             return W.lastSlip
+        end)
+    end
+    function Config.DatabaseHandSlip(id, at)
+        step(function()
+            find(W.slips, "id", id).made = at
         end)
     end
     function Config.DatabaseDropSlip(id)

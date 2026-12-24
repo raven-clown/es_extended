@@ -1,42 +1,20 @@
 <script>
+  import { onDestroy } from "svelte";
+  import { bank } from "../lib/bank.svelte.js";
+  import { holder } from "../lib/hold.js";
+
   let { seconds, disabled = false, label, begin, finish, early } = $props();
 
   let held = $state(false);
   let full = $state(false);
-  let turn = 0;
-  let timer = 0;
+  const hold = holder({ seconds: () => seconds, begin: () => begin(), finish: () => finish(), early: () => early(), show: (down, done) => ([held, full] = [down, done]) });
+  const { release } = hold;
+  const press = () => disabled || hold.press();
 
-  async function press() {
-    if (disabled || held) return;
-    const mine = ++turn;
-    held = true;
-    const time = new Promise((done) => {
-      timer = setTimeout(() => {
-        if (mine === turn) full = true;
-        done();
-      }, seconds * 1000);
-    });
-    const go = await begin();
-    if (mine !== turn) return;
-    if (go) {
-      await time;
-      if (mine !== turn) return;
-      await finish();
-    }
-    stop();
-  }
-
-  function stop() {
-    clearTimeout(timer);
-    turn += 1;
-    held = full = false;
-  }
-
-  function release() {
-    if (!held || full) return;
-    stop();
-    early();
-  }
+  $effect(() => {
+    if (bank.closing) hold.stop();
+  });
+  onDestroy(hold.stop);
 
   function down(e) {
     if (e.button !== 0) return;

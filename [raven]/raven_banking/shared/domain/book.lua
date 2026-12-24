@@ -192,11 +192,14 @@ function BankBook.new(config, warn)
             readKind(name)
         end
     end
-    for _, name in pairs(self.features.goal and self.features.goal.kinds or {}) do
-        if not byKind[name] then
-            sayer("Config.Features")("goal.kinds has %s, which is not in Config.Accounts", name)
+    local function goals(features, say)
+        for _, name in pairs(features.goal and features.goal.kinds or {}) do
+            if not byKind[name] then
+                say("goal.kinds has %s, which is not in Config.Accounts", name)
+            end
         end
     end
+    goals(self.features, sayer("Config.Features"))
 
     local function rules(raw, say, base)
         local out = {}
@@ -228,6 +231,9 @@ function BankBook.new(config, warn)
             out[action] = value == true
         end
         out.features = Features.read(raw.features, say, base and base.features or self.features)
+        if type(raw.features) == "table" and type(raw.features.goal) == "table" then
+            goals(out.features, say)
+        end
         return out
     end
 

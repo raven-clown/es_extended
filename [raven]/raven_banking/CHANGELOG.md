@@ -15,7 +15,11 @@ All notable changes to raven_banking. Versions follow [semantic versioning](http
 
 ### Changed
 - `confirm`, `favorites`, `goal` and `privacy` are on. With `confirm = false` large transfers leave with one click as before. For the channel `phone` it is off until the phone can ask
+- Scripts of yours that call `pay`, `makeEnvelope` or `addSchedule` with another channel than `phone` get `false, "confirm"` from $50,000 on. Answer it, or set `features = { confirm = false }` in that channel. If you keep your old `config.channels.lua`, do the same for `phone`
 - New tables and columns are made on the first start
+
+### Fixed
+- The reference of a transfer that waits for a second person can not be used for another payment any more
 
 ## [1.5.0] - 2026-12-24
 

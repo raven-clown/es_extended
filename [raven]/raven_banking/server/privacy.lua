@@ -29,8 +29,8 @@ end
 
 --@ What the window shows for the main account of whoever looks at it
 ---@return string|nil ask, string|nil envelope
-function Privacy.shown(member, account)
-    local own = account.kind == "main" and account.owner == member.person.identifier and rule()
+function Privacy.shown(session, member, account)
+    local own = Desk.rulesOf(session).features.privacy and account.kind == "main" and account.owner == member.person.identifier and rule()
     if own then
         return choice(own, member.person, "ask"), choice(own, member.person, "envelope")
     end
@@ -50,8 +50,8 @@ end
 ---@param ask integer|nil A place in Wire.WHO
 ---@param envelope integer|nil
 ---@return boolean ok, string|nil why
-function Privacy.choose(playerId, member, account, ask, envelope)
-    if not Privacy.shown(member, account) then
+function Privacy.choose(playerId, session, member, account, ask, envelope)
+    if not Privacy.shown(session, member, account) then
         return false, "not_here"
     end
     for _, value in pairs({ ask = ask, envelope = envelope }) do

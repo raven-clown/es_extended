@@ -34,6 +34,9 @@ export function sureWay(confirm, amount, own, coded) {
   return confirm.with === "pin" && coded ? "pin" : "hold";
 }
 
+// Only what somebody changed is sent, so saving a colour chooses nothing else
+export const touched = (value, before) => (value === before ? undefined : value);
+
 export function reached(balance, goal) {
   if (!(goal > 0) || balance == null) return null;
   const part = Math.min(1, Math.max(0, balance / goal));

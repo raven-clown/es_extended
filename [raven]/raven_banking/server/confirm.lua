@@ -18,32 +18,28 @@ local function ruleOf(session)
 end
 
 --@ Whether a transfer has to be confirmed at all
----@param other table|nil The account it goes to
-function Confirm.needs(session, member, other, amount)
-    local rule = ruleOf(session)
-    if not rule or session.approved or amount < rule.from then
+---@param move table { account, other = the account it goes to, amount }
+function Confirm.needs(session, member, move)
+    local rule, me, other = ruleOf(session), member.person.identifier, move.other
+    if not rule or session.approved or move.amount < rule.from then
         return false
     end
-    return rule.own or not other or other.owner ~= member.person.identifier
+    return rule.own or not other or other.owner ~= me or move.account.owner ~= me
 end
 
----@param move table { action, account, other, amount, ref }
+---@param move table { action, account, other, amount }
 ---@param given any true after the button was held, the PIN as text, nil the first time, false for a button that just went down and sends nothing yet
 ---@param came integer GetGameTimer of when the request came in
 ---@return boolean ok, string|nil why, any
 function Confirm.passes(playerId, session, member, player, move, given, came)
-    if not Confirm.needs(session, member, move.other, move.amount) then
-        local rule = given == false and ruleOf(session)
-        if rule then
-            return false, "confirm", { with = "hold", seconds = rule.seconds }
+    local rule = ruleOf(session)
+    if not Confirm.needs(session, member, move) then
+        if given == false then
+            return false, "confirm", { with = "hold", seconds = rule and rule.seconds or 0 }
         end
         return true
     end
-    --@ It was confirmed when a second person was asked. The answer is only what became of that
-    if move.ref and Config.DatabaseApprovalOf(move.ref) then
-        return true
-    end
-    local rule, pin, account = ruleOf(session), Desk.rulesOf(session).features.pin, move.account
+    local pin, account = Desk.rulesOf(session).features.pin, move.account
     --@ An account without a PIN can only ask for the button
     if rule.with == "pin" and pin and account.coded then
         if type(given) == "string" then
@@ -51,10 +47,10 @@ function Confirm.passes(playerId, session, member, player, move, given, came)
         end
         return false, "confirm", { with = "pin", digits = pin.digits }
     end
-    local before = asked[playerId]
+    local last = asked[playerId]
     local key = table.concat({ member.person.uid, session.channel.index, move.action, account.id, move.other and move.other.id or 0, move.amount }, ":")
-    local again = before and before.key == key and came - before.at <= LASTS
-    if again and given == true and came - before.at >= rule.seconds * 1000 - SLACK then
+    local again = last and last.key == key and came - last.at <= LASTS
+    if again and given == true and came - last.at >= rule.seconds * 1000 - SLACK then
         asked[playerId] = nil
         return true
     end
@@ -64,8 +60,11 @@ function Confirm.passes(playerId, session, member, player, move, given, came)
     return false, "confirm", { with = "hold", seconds = rule.seconds }
 end
 
-AddEventHandler(Config.EventRoute.playerDropped, function(playerId)
+--@ A button that was held when the window closed counts for nothing
+function Confirm.forget(playerId)
     asked[playerId] = nil
-end)
+end
+
+AddEventHandler(Config.EventRoute.playerDropped, Confirm.forget)
 
 return Confirm

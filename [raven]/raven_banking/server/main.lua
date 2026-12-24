@@ -95,6 +95,7 @@ local function leave(playerId, tell, ...)
         return
     end
     sessions[playerId] = nil
+    BankConfirm.forget(playerId)
     RavenHooks.run("Closed", playerId, placeOf(session))
     if tell then
         TriggerClientEvent("raven_banking:close", playerId)
@@ -172,7 +173,7 @@ local function packed(session, member, list)
         local owner, sees = access.role == "owner", Rights.has(access.rights, "see") and lock ~= "ask" and lock ~= "none"
         local asker = closing == "theirs" and People.of(account.asker)
         session.has[account.id], session.known[account.number] = true, true
-        local ask, envelope = BankPrivacy.shown(member, account)
+        local ask, envelope = BankPrivacy.shown(session, member, account)
         out[i] = Wire.accounts.pack({
             number = account.number, kind = book.kind(account.kind).index, color = account.color, balance = sees and account.balance or nil, name = account.name,
             role = not owner and access.role or nil, rights = not owner and access.rights or nil, once = access.once, day = access.day,
@@ -824,7 +825,12 @@ local function transfer(playerId, session, member, player, number, value, target
     if not ok then
         return false, reason
     end
-    local sure, unsure, how = BankConfirm.passes(playerId, session, member, player, { action = "transfer", account = account, other = other, amount = amount, ref = ref }, given, came)
+    --@ It was confirmed when a second person was asked. The answer is only what became of that
+    local became = not session.approved and BankApprovals.became(ref, member, account, amount, other)
+    if became then
+        return false, became
+    end
+    local sure, unsure, how = BankConfirm.passes(playerId, session, member, player, { action = "transfer", account = account, other = other, amount = amount }, given, came)
     if not sure then
         return false, unsure, how
     end
@@ -948,7 +954,7 @@ function does.settings(playerId, session, member, player, number, color, name, n
         end
     end
     if ask ~= nil or envelope ~= nil then
-        local fits, wrongly = BankPrivacy.choose(playerId, member, account, ask, envelope)
+        local fits, wrongly = BankPrivacy.choose(playerId, session, member, account, ask, envelope)
         if not fits then
             return false, wrongly
         end

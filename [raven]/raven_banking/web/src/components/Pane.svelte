@@ -16,7 +16,7 @@
   import { dissolve } from "../lib/motion.js";
   import { more } from "../lib/scroll.js";
   import { has } from "../lib/people.js";
-  import { counted, isFull, sureWay } from "../lib/rules.js";
+  import { counted, isFull, sureWay, touched } from "../lib/rules.js";
 
   let { mode, account, brief = false, leave = null, payee = null, done = null } = $props();
 
@@ -37,6 +37,7 @@
   let typing = $state(false);
   let code = $state("");
   let asked = null;
+  let was = {};
   let said = $state(null);
   let field = $state();
   let timer = 0;
@@ -70,7 +71,8 @@
   const hears = $derived(mode === "settings" && account?.ask);
   const changed = $derived(name.trim() !== account?.own || color !== account?.color || notice !== (account?.notice ?? 0) || (saves && aim !== account.goal) || (hears && (ask !== account.ask || envelope !== account.envelope)));
   const ready = $derived(!bank.busy && (moves ? !sum.why && (mode !== "transfer" || (goal && goal.number !== account?.number)) : mode === "create" ? kind && !full && !poor : changed));
-  const between = $derived(bank.accounts.some((a) => a.number === goal?.number && (!a.role || a.role === "owner")));
+  const isMine = (number) => bank.accounts.some((a) => a.number === number && (!a.role || a.role === "owner"));
+  const between = $derived(isMine(number) && isMine(goal?.number));
   const way = $derived(mode === "transfer" ? (forced ?? sureWay(bank.features.confirm, amount, between, account?.lock === "has")) : null);
   const order = $derived(`${mode}:${number}:${goal?.number}:${amount}:${every}`);
   const pinSize = $derived(bank.features.pin?.digits ?? 4);
@@ -101,6 +103,19 @@
       envelope = chosen()?.envelope ?? null;
       name = editing ? (chosen()?.own ?? "") : "";
       color = editing ? (chosen()?.color ?? 1) : (bank.kinds[0]?.color ?? 1);
+    });
+  });
+
+  // What nobody touched here follows the account, somebody else may change it meanwhile
+  $effect(() => {
+    const now = { goal: account?.goal, ask: account?.ask, envelope: account?.envelope };
+    untrack(() => {
+      if (mode === "settings") {
+        if (aim === (was.goal ?? 0)) aim = now.goal ?? 0;
+        if (ask === (was.ask ?? null)) ask = now.ask ?? null;
+        if (envelope === (was.envelope ?? null)) envelope = now.envelope ?? null;
+      }
+      was = now;
     });
   });
 
@@ -175,7 +190,7 @@
     if (mode === "transfer") answer = await send(again ? "schedule" : "transfer", wish(confirm));
     else if (moves) answer = await send(mode, { number: own, amount });
     else if (mode === "create") answer = await send("create", { kind: kind.index, color, name: name.trim() || undefined });
-    else answer = await send("settings", { number: own, color, name: name.trim() || undefined, notice: account.many ? notice : undefined, goal: saves ? aim : undefined, ask: hears ? ask : undefined, envelope: hears ? envelope : undefined });
+    else answer = await send("settings", { number: own, color, name: name.trim() || undefined, notice: account.many ? notice : undefined, goal: saves ? touched(aim, account.goal) : undefined, ask: hears ? touched(ask, account.ask) : undefined, envelope: hears ? touched(envelope, account.envelope) : undefined });
     if (answer.ask) forced = answer.ask;
     settle(answer, did, own, target, count);
   }
