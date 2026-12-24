@@ -11,7 +11,7 @@
   const t = $derived(app.t);
   let tab = $state("running");
   let over = $state.raw([]);
-  let more = $state(false);
+  let more = $state.raw(false);
   let ready = $state(false);
   let turn = 0;
 

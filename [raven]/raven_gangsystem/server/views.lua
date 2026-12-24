@@ -205,22 +205,33 @@ local dirty, waiting = {}, false
 --@ { [story id] = { story, banner } }
 local stories = {}
 
+local function shows(id)
+    return book.gangs[id] ~= nil and State.on("banner", book.gangs[id])
+end
+
+--@ Whether the members of this gang get the bar of the story
+function Views.bar(story, gang)
+    return shows(gang.id) or Config.Story.banner.who == "all" and (shows(story.a) or shows(story.b))
+end
+
 --@ The bar on the screen, for both gangs or everybody
 local function banner(story, card, what)
-    local shows, to = false, {}
+    if Config.Story.banner.who == "all" then
+        if shows(story.a) or shows(story.b) then
+            TriggerClientEvent("raven_gangsystem:banner", -1, card, what)
+        end
+        return
+    end
+    local to = {}
     for _, id in ipairs({ story.a, story.b }) do
         local gang = book.gangs[id]
-        if gang and State.on("banner", gang) then
-            shows = true
+        if shows(id) then
             for _, member in pairs(gang.members) do
                 if member.source then
                     to[member.source] = true
                 end
             end
         end
-    end
-    if shows and Config.Story.banner.who == "all" then
-        return TriggerClientEvent("raven_gangsystem:banner", -1, card, what)
     end
     for playerId in pairs(to) do
         TriggerClientEvent("raven_gangsystem:banner", playerId, card, what)

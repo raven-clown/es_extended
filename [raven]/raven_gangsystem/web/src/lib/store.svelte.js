@@ -175,9 +175,11 @@ class Store {
   }
 
   storyChanged({ story }) {
+    // One that was over goes on
+    const back = this.stories && !this.stories.has(story.id);
     if (this.earlyStories) this.earlyStories.push(story);
     else if (this.stories) this.stories = storyMap(this.stories, story);
-    if (story.state > 3 || story.id === this.story) this.storyTurn++;
+    if (back || story.state > 3 || story.id === this.story) this.storyTurn++;
   }
 
   // Also while the window is shut

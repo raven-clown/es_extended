@@ -34,6 +34,9 @@ local CHOICES <const> = {
     { "Story.banner.who", { gangs = true, all = true }, "gangs" },
 }
 
+--@ Only true or false, false for a wrong one
+local SWITCHES <const> = { "Story.lock.join", "Story.lock.leave" }
+
 --@ The table an entry is in, and its name there. A table that is not there is made, so an old config folder still starts
 local function find(config, path)
     local at, key = config, path
@@ -73,8 +76,13 @@ function Limits.fix(config)
             at[key] = entry[3]
         end
     end
-    --@ Only true locks
-    find(config, "Story.lock.join")
+    for _, path in ipairs(SWITCHES) do
+        local at, key = find(config, path)
+        if type(at[key]) ~= "boolean" then
+            problems[#problems + 1] = ("Config.%s has to be true or false, false is used"):format(path)
+            at[key] = false
+        end
+    end
     return problems
 end
 

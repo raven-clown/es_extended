@@ -29,7 +29,8 @@ function Stories.whole(id)
 end
 
 ---@param wanted table<integer, boolean>|nil Only stories with one of these gangs
----@return table[] stories, integer|boolean more
+---@param last table|nil What the page before gave as more
+---@return table[] stories, table|boolean more
 function Stories.over(wanted, last)
     local ids, more = ledger:page(wanted, last, Config.History.page)
     local rows, out = {}, {}
@@ -39,7 +40,7 @@ function Stories.over(wanted, last)
     for _, id in ipairs(ids) do
         out[#out + 1] = rows[id]
     end
-    return out, more and ids[#ids]
+    return out, more
 end
 
 --@ What events and exports get
@@ -71,13 +72,14 @@ local function points(story, second)
     return second and ("%d : %d"):format(story.sb, story.sa) or ("%d : %d"):format(story.sa, story.sb)
 end
 
-local function say(story, key)
+---@param seen boolean|nil The bar on the screen says it already, to those who get it
+local function say(story, key, seen)
     if not Config.Tell.story then
         return
     end
     for _, side in ipairs(sides(story)) do
         local gang = book.gangs[side[1]]
-        for _, member in pairs(gang and gang.members or {}) do
+        for _, member in pairs(gang and not (seen and Views.bar(story, gang)) and gang.members or {}) do
             if member.source then
                 Config.FrameworkNotify(member.source, key, "info", State.known(side[2]).name)
             end
@@ -120,9 +122,7 @@ local function told(actor, before, story)
         return { after = what == "story_end" and points(story, second) or nil }
     end)
     local banner = BANNER[what]
-    if not (banner and State.on("banner")) then
-        say(story, SAY[what])
-    end
+    say(story, SAY[what], banner ~= nil)
     Views.story(story, banner)
     if not (Story.isOpen(before) and Story.isOpen(story)) then
         counted(story)
@@ -349,14 +349,17 @@ function Stories.score(actor, id, make, ref)
     end)
 end
 
---@ The gang is disbanded. Only while it is somebody's turn
+--@ The gang is disbanded. Only while it is somebody's turn. What can not be saved now is done by the clock
 function Stories.cancelAll(actor, gang)
     local list = {}
     for _, story in pairs(ledger:of(gang.id).open) do
         list[#list + 1] = story
     end
     for _, story in ipairs(list) do
-        go(actor, story, Story.CANCELLED)
+        local ok, err = pcall(go, actor, story, Story.CANCELLED)
+        if not ok then
+            Console.error("stories", "%s", tostring(err))
+        end
     end
 end
 
@@ -416,6 +419,9 @@ function Stories.look()
         elseif story and Story.next(story) then
             wait((Story.next(story)))
         end
+    end
+    if not State.on("winrate") then
+        return next
     end
     --@ A result that is too old for the win rate now changes it as well
     for _, gangId in ipairs(ledger:aged(Config.Story.rate, now)) do

@@ -1,4 +1,5 @@
 <script>
+  import { onDestroy } from "svelte";
   import Badge from "../components/Badge.svelte";
   import Icon from "../components/Icon.svelte";
   import { app } from "../lib/store.svelte.js";
@@ -33,6 +34,8 @@
       else app.story = null;
     });
   });
+
+  onDestroy(() => turn++);
 
   // Points of somebody else count, not the ones on the way
   let seen = "";

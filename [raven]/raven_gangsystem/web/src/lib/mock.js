@@ -260,8 +260,8 @@ const LOOK = {
     if (!on("story")) return undefined;
     if (!over) return { rows: tales.filter((s) => s.state < 4).map(cardOf) };
     const rows = tales.filter((s) => s.state > 3 && (!gang || s.a.id === gang || s.b.id === gang)).sort((a, b) => b.at - a.at);
-    const from = last ? rows.findIndex((s) => s.id === last) + 1 : 0;
-    return { rows: rows.slice(from, from + 20).map(cardOf), more: rows.length > from + 20 && rows[from + 19].id };
+    const from = last ? rows.findIndex((s) => s.id === last.id) + 1 : 0;
+    return { rows: rows.slice(from, from + 20).map(cardOf), more: rows.length > from + 20 && { at: rows[from + 19].at, id: rows[from + 19].id } };
   },
   story: (id) => tales.find((s) => s.id === id),
   gone: () => gone,

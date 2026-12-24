@@ -90,7 +90,7 @@ AddType("crew", {
 })
 ```
 
-`story` works for a type or a tier too, their gangs are in no story then. It can not turn on what is off in `Config.Features`. A value that does not work is named in the console when the resource starts, and never gives anybody more rights.
+`story` works for a type or a tier too: their gangs get no new story then, and one that is open goes on until it is over. It can not turn on what is off in `Config.Features`. A value that does not work is named in the console when the resource starts, and never gives anybody more rights.
 
 ## Add a type
 
@@ -171,7 +171,7 @@ The last argument is a number or text of your own. The same one again for the sa
 | `score` | Set the points of a story |
 | `log` | Read what the council did |
 
-A member of the council can not change the gang they are in, found one for themselves, take themselves in, end their own wait or touch a story their gang is in. `ownGang` allows it, and admins may. `at` limits the page to a place, `duty` to people on duty.
+A member of the council can not change the gang they are in, found one for themselves, take themselves in, end their own wait, touch a story their gang is in or disband the gang on the other side of it. `ownGang` allows it, and admins may. `at` limits the page to a place, `duty` to people on duty.
 
 ## Exports
 

@@ -11,7 +11,7 @@ Story.WAITING, Story.RUNNING, Story.PAUSED, Story.ENDED, Story.CANCELLED = WAITI
 --@ The number is saved and sent
 Story.STATES = { "waiting", "running", "paused", "ended", "cancelled" }
 
-local YEAR <const> = 365 * 86400
+local YEAR <const> = 366 * 86400
 local LATE <const> = 300
 local MOST_POINTS <const> = 999
 local MOST_FIGHTS <const> = 99
@@ -57,11 +57,13 @@ function Story.moved(story, to, now)
     if to == RUNNING then
         if story.state == WAITING then
             out.from = math.min(story.from, now)
-        elseif story.state == PAUSED then
-            out.till = Story.till(story, now)
-        elseif story.till <= now then
+        elseif story.state == ENDED and story.till <= now then
             return out, "story_late"
         end
+    end
+    --@ Also when it ends: a correction may let it go on
+    if story.state == PAUSED then
+        out.till = Story.till(story, now)
     end
     out.paused = to == PAUSED and now or false
     out.at = to >= ENDED and now or false
@@ -149,12 +151,13 @@ function Story.read(given, story, rules, now, clean)
     end
     for _, key in ipairs({ "count", "place" }) do
         local text = take(key)
-        out[key] = text == "" and "" or clean(text, 1, rules.text)
+        --@ What was agreed on stays, also when the config allows less now
+        out[key] = (text == "" or story and text == story[key]) and text or clean(text, 1, rules.text)
         if not out[key] then
             return nil, "bad_story_text"
         end
     end
-    out.stake = whole(take("stake"), 0, rules.stake)
+    out.stake = whole(take("stake"), 0, math.max(rules.stake, story and story.stake or 0))
     if not out.stake then
         return nil, "bad_stake"
     end
@@ -334,19 +337,18 @@ end
 
 --@ One page of the ones that are over, the newest first
 ---@param wanted table<integer, boolean>|nil Only stories with one of these gangs
----@param last integer|nil The id the page before ended with
----@return integer[] ids, boolean more
+---@param last table|nil What the page before gave as more
+---@return integer[] ids, table|boolean more { at, id } of the last one, false at the end
 function Ledger:page(wanted, last, size)
-    local out, started = {}, last == nil
+    local out, till = {}, nil
     for i = #self.list, 1, -1 do
         local entry = self.list[i]
-        if started and (not wanted or wanted[entry.a] or wanted[entry.b]) then
+        if (not last or before(entry, last)) and (not wanted or wanted[entry.a] or wanted[entry.b]) then
             if #out == size then
-                return out, true
+                return out, { at = till.at, id = till.id }
             end
-            out[#out + 1] = entry.id
+            out[#out + 1], till = entry.id, entry
         end
-        started = started or entry.id == last
     end
     return out, false
 end

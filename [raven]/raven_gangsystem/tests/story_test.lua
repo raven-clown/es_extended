@@ -65,6 +65,24 @@ test("a pause moves the end by as much", function()
     eq(select(2, Story.moved(made({ state = Story.ENDED }), Story.RUNNING, NOW + 5 * HOUR)), "story_late")
 end)
 
+test("a paused story that ends keeps the time of its pause", function()
+    local story = made({ state = Story.PAUSED, paused = NOW + HOUR })
+    eq((Story.moved(story, Story.ENDED, NOW + 9 * HOUR)), { state = Story.ENDED, till = story.till + 8 * HOUR, paused = false, at = NOW + 9 * HOUR })
+end)
+
+test("lower limits in the config do not stop a change of an old contract", function()
+    local story, less = made({ stake = 5000, place = ("x"):rep(100) }), {}
+    for key, value in pairs(rules) do less[key] = value end
+    less.stake, less.text = 1000, 50
+    eq(Story.read({ name = "New name" }, story, less, NOW, Text.clean).name, "New name")
+    eq(select(2, Story.read({ stake = 5001 }, story, less, NOW, Text.clean)), "bad_stake")
+    eq(select(2, Story.read({ place = ("y"):rep(51) }, story, less, NOW, Text.clean)), "bad_story_text")
+end)
+
+test("the longest time of the config fits into a contract", function()
+    eq(read({ name = "Debts", from = false, till = NOW + 3600 + 365 * 86400 }) ~= nil, true)
+end)
+
 test("a story starts and ends by itself, a paused one does not", function()
     eq({ Story.next(made({ state = Story.WAITING, from = NOW + 9 })) }, { NOW + 9, Story.RUNNING })
     eq({ Story.next(made()) }, { NOW + 4 * HOUR, Story.ENDED })
@@ -138,8 +156,12 @@ end)
 test("pages go from the newest to the oldest without a gap", function()
     local ledger = Story.ledger()
     for i = 1, 5 do ledger:put(over(i, 5, 1, { b = i == 3 and 30 or 20 })) end
-    eq({ ledger:page(nil, nil, 2) }, { { 5, 4 }, true })
-    eq({ ledger:page(nil, 4, 2) }, { { 3, 2 }, true })
-    eq({ ledger:page(nil, 2, 2) }, { { 1 }, false })
-    eq({ ledger:page({ [20] = true }, 4, 5) }, { { 2, 1 }, false })
+    local function at(id) return { at = NOW + id, id = id } end
+    eq({ ledger:page(nil, nil, 2) }, { { 5, 4 }, at(4) })
+    eq({ ledger:page(nil, at(4), 2) }, { { 3, 2 }, at(2) })
+    eq({ ledger:page(nil, at(2), 2) }, { { 1 }, false })
+    eq({ ledger:page({ [20] = true }, at(4), 5) }, { { 2, 1 }, false })
+    --@ The last one of the page goes on in the meantime
+    ledger:put(made({ id = 4 }))
+    eq({ ledger:page(nil, at(4), 5) }, { { 3, 2, 1 }, false })
 end)

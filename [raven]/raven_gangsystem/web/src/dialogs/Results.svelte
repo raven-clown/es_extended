@@ -10,11 +10,13 @@
   const t = $derived(app.t);
   const { gang } = dialog;
   let rows = $state.raw(null);
-  let more = $state(false);
+  let more = $state.raw(false);
+  let turn = 0;
 
   async function read(last) {
+    const mine = ++turn;
     const page = await app.look("stories", true, last, gang.id);
-    if (!page) return;
+    if (!page || mine !== turn) return;
     rows = last ? [...rows, ...page.rows] : page.rows;
     more = page.more;
   }

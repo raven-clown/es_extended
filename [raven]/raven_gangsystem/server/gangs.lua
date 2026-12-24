@@ -616,6 +616,9 @@ function Gangs.edit(actor, gang, given)
             gang.edited = os.time()
         end
         Views.head(gang)
+        for _, story in pairs(State.ledger:of(gang.id).open) do
+            Views.story(story)
+        end
         everyBrief(gang)
         if tier then
             local reserves = State.on("reserve", gang)
@@ -677,7 +680,6 @@ function Gangs.disband(actor, gang)
         if not Config.DatabaseDisband(gang.id, now, saved, Deeds.why("disbanded"), actor.name, till) then
             return nil, "failed"
         end
-        Stories.cancelAll(actor, gang)
         local info = State.info(gang)
         for _, member in ipairs(list) do
             book:dropMember(member)
@@ -699,6 +701,7 @@ function Gangs.disband(actor, gang)
         end
         State.tell("disbanded", info)
         RavenHooks.run("Disbanded", info, State.actor(actor))
+        Stories.cancelAll(actor, gang)
         GangClock.plan()
         return true
     end)

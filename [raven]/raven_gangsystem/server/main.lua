@@ -238,7 +238,7 @@ function LOOK.stories(person, over, last, gangId)
     local out = { rows = {} }
     if over == true then
         local list
-        list, out.more = Stories.over(math.type(gangId) == "integer" and { [gangId] = true } or nil, math.type(last) == "integer" and last or nil)
+        list, out.more = Stories.over(math.type(gangId) == "integer" and { [gangId] = true } or nil, type(last) == "table" and math.type(last.at) == "integer" and math.type(last.id) == "integer" and last or nil)
         for i, story in ipairs(list) do
             out.rows[i] = Views.card(story)
         end
@@ -490,6 +490,15 @@ ACT.o_disband = onGang("disband", function(actor, gang, tag)
     if tag ~= gang.tag then
         return nil, "bad_confirm"
     end
+    --@ Nor out of a story their own gang is in
+    local may = actor.may
+    function actor.may()
+        local why = may()
+        for _, story in pairs(State.ledger:of(gang.id).open) do
+            why = why or Office.barred(actor.source, "disband", State.known(story.a == gang.id and story.b or story.a))
+        end
+        return why
+    end
     return Gangs.disband(actor, gang)
 end)
 
@@ -685,6 +694,7 @@ Config.DatabaseReady(function()
         Config.DatabaseSlots(Config.OnePerType == true)
         State.load()
         Stories.load()
+        State.ready = true
     end)
     if not ok then
         State.ready = false

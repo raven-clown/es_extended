@@ -1241,6 +1241,88 @@ test("nobody_disbands_out_of_a_story", function()
     eq({ look(2, "stories", true).rows[1].a.name, look(2, "stories", true).rows[1].a.gone }, { "The Hawks", true })
 end)
 
+test("the_council_does_not_disband_the_other_side_of_its_own_story", function()
+    local a, b = fight()
+    local id = drawn(a, b)
+    world.exported.addMember(a, C)
+    eq({ act(C, "o_disband", b, "VX") }, { nil, "own_gang" })
+    eq(stateOf(id), "running")
+    eq({ act(ROOT, "o_disband", b, "VX") }, { true })
+    eq(stateOf(id), "cancelled")
+end)
+
+test("a_story_that_can_not_be_cancelled_does_not_stop_a_disband", function()
+    local a, b = fight()
+    local id = drawn(a, b)
+    local real = Config.DatabaseSetStory
+    Config.DatabaseSetStory = function() error("lost connection") end
+    eq({ act(C, "o_disband", a, "HWK") }, { true })
+    eq({ world.exported.getInfo(a), stateOf(id), world.db.gangs[a].gone }, { nil, "running", NOW })
+    Config.DatabaseSetStory = real
+    world.clock = NOW + 60
+    run()
+    eq({ stateOf(id), world.exported.getRecord(b).last }, { "cancelled", "c" })
+end)
+
+test("the_time_of_a_pause_is_there_after_a_correction", function()
+    local a, b = fight()
+    local id = drawn(a, b, { till = NOW + 4 * 86400 })
+    world.clock = NOW + 86400
+    act(C, "s_move", id, "pause")
+    world.clock = NOW + 5 * 86400
+    act(C, "s_score", id, { 5, 0 }, { 0, 0 })
+    eq({ act(C, "s_score", id, { 1, 0 }, { 5, 0 }) }, { true })
+    eq({ act(C, "s_move", id, "start") }, { true })
+    eq({ stateOf(id), world.exported.getStory(id).till }, { "running", NOW + 8 * 86400 })
+end)
+
+test("who_gets_no_bar_gets_a_message", function()
+    local a, b = fight(function(c) for _, t in ipairs(c.Types) do if t.name == "gang" then t.def.features = { banner = false } end end end)
+    drawn(a, b)
+    timers()
+    eq({ #sent("banner"), #sent("notify", 1) > 0, #sent("notify", 2) > 0 }, { 0, true, true })
+    a, b = fight()
+    world.sent = {}
+    local id = drawn(a, b)
+    local before = #sent("notify", 1)
+    act(C, "s_move", id, "finish")
+    timers()
+    eq({ #sent("notify", 1) - before, #sent("banner", 1) }, { 0, 1 })
+end)
+
+test("a_new_name_is_on_the_page_of_stories_at_once", function()
+    local a, b = fight()
+    drawn(a, b)
+    look(3, "open", "story")
+    look(3, "stories")
+    timers()
+    world.sent = {}
+    act(C, "o_edit", a, { name = "Falcons" })
+    timers()
+    eq(sent("story", 3)[1][1].a.name, "Falcons")
+end)
+
+test("scripts_wait_until_the_stories_are_read", function()
+    local a, b = fight()
+    drawn(a, b)
+    local early
+    boot(PEOPLE(), function(c)
+        local real = c.DatabaseLoadStories
+        c.DatabaseLoadStories = function() early = GangState.ready return real() end
+    end, world.db)
+    eq({ early, world.exported.isReady() }, { false, true })
+end)
+
+test("old_results_wake_nobody_without_the_win_rate", function()
+    for _, on in ipairs({ true, false }) do
+        local a, b = fight(function(c) c.Features.winrate = on c.Story.rate.days = 30 end)
+        act(C, "s_score", drawn(a, b), { 5, 0 }, { 0, 0 })
+        world.threads = {}
+        GangClock.plan()
+        eq(#world.threads, on and 1 or 0)
+    end
+end)
+
 test("the_locks_hold_members_but_not_the_council", function()
     local a, b = fight(function(c) c.Story.lock = { join = true, leave = true } end)
     join(a, 1, 3)
@@ -1361,6 +1443,8 @@ end)
 test("wrong_values_for_stories_are_told", function()
     boot(PEOPLE(), function(c) c.Story.most = 0 c.Story.banner.who = "nobody" c.Story.need = 2.5 end)
     eq({ Config.Story.most, Config.Story.banner.who, Config.Story.need, #world.said }, { 1, "gangs", 5, 3 })
+    boot(PEOPLE(), function(c) c.Story.lock = { join = "yes", leave = true } end)
+    eq({ Config.Story.lock, #world.said }, { { join = false, leave = true }, 1 })
 end)
 
 --@ The real queries: as many values as question marks, and no hole in the list

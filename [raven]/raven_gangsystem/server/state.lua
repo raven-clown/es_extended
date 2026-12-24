@@ -276,7 +276,6 @@ function State.load()
         count = count + 1
         State.crown(gang)
     end
-    State.ready = true
     Console.loaded(count, "gangs")
 end
 
