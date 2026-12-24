@@ -353,7 +353,7 @@
     <div class="pin">{#key `${code.step}${code.first}`}<Pad title={codeTitle} size={code.step === "old" ? phone.me.code : 4} check={codeCheck} oncancel={() => (code = null)} />{/key}</div>
   </Page>
 {/if}
-{#if picking}<PickPicture onclose={() => (picking = null)} onpick={(name) => change({ [picking]: `p:${name}` })} />{/if}
+{#if picking}<PickPicture fit="screen" onclose={() => (picking = null)} onpick={(name) => change({ [picking]: `p:${name}` })} />{/if}
 {#if asking}<Confirm text={t("wipe_text")} yes={t("wipe_do")} onyes={() => (phone.me.code ? startCode("wipe") : wipe())} onclose={() => (asking = false)} />{/if}
 
 <style>

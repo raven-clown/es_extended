@@ -14,7 +14,7 @@ Config.Feed = {
     replies = 90,
     --@ The same text again within so many minutes
     same = { times = 2, within = 30 },
-    --@ Likes and reposts, and reports, within an hour
+    --@ Likes, reposts and follows, and reports, within an hour
     marks = 300,
     reports = 10,
 
@@ -24,6 +24,12 @@ Config.Feed = {
     --@ Seconds until readers hear there are new posts, and in which likes are put together into one notification
     fresh = 5,
     collect = 20,
+
+    --@ People one player can follow, and names that load at once in the lists of them
+    follows = 500,
+    names = 40,
+    --@ Close friends of one player
+    close = 100,
 
     --@ People one player can hide from their own feed
     hidden = 200,

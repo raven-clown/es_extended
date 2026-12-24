@@ -48,10 +48,29 @@ Config.Features = {
     bills = true,
     split = true,
 
-    --@ In the world chat: pictures, answers, likes, bringing a post up again, and reporting a post to the staff
+    --@ In the world chat: pictures, answers, likes, bringing a post up again, following people, and reporting a post to the staff
     feedPictures = true,
     feedReplies = true,
     feedLikes = true,
     feedReposts = true,
+    feedFollow = true,
     feedReport = true,
+
+    --@ Private accounts, choosing who a post or a story is for, and close friends as one of the choices. All three need feedFollow
+    feedPrivate = true,
+    feedAudience = true,
+    feedClose = true,
+
+    --@ Stories that are gone after a day, hearts for them, and who saw the own ones
+    stories = true,
+    storyHearts = true,
+    storySeen = true,
+    storySongs = true,
+
+    --@ In the music app: playlists, letting people nearby hear it, and going on while the phone is put away.
+    --@ Searching by name needs a key: config.music.lua
+    playlists = true,
+    musicSpeaker = true,
+    musicAway = true,
+    musicSearch = true,
 }

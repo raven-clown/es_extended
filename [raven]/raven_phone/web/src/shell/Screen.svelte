@@ -17,7 +17,7 @@
   import Window from "./Window.svelte";
 
   const inApp = $derived(!phone.locked && phone.app && !phone.panel && !phone.ring && !onScreen());
-  const ink = $derived(inApp && !isDark() && !["weather", "photos"].includes(phone.app) ? "#14171f" : "#fff");
+  const ink = $derived(inApp && !isDark() && !["weather", "photos"].includes(phone.app) && !phone.over[phone.app] ? "#14171f" : "#fff");
 
   function bar(by, { moved }) {
     if (moved && by.y > -20) return;

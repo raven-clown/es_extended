@@ -4,7 +4,8 @@
   import Shots from "./Shots.svelte";
   import { mark } from "../../lib/feed.svelte.js";
   import { can, phone, t } from "../../lib/phone.svelte.js";
-  import { ago, isLoud, LIKE, REPOST } from "../../lib/post.js";
+  import { audienceIcon, audienceName } from "./audience.js";
+  import { ago, isLoud, LIKE, REPOST, short } from "../../lib/post.js";
 
   let { post, listed = false, whole = false, onopen = null, onwho, onmenu, onanswer, onpicture } = $props();
   const minute = $derived(Math.floor(phone.now / 30000) * 30000);
@@ -15,7 +16,7 @@
   });
   const exact = $derived(new Date(post.at).toLocaleString(t("date_locale"), { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }));
   const name = $derived(post.name || t("feed_nobody"));
-  const short = (n) => (n > 999 ? n.toLocaleString(t("date_locale"), { notation: "compact", maximumFractionDigits: 1 }) : n || "");
+  const count = (n) => (n ? short(n, t("date_locale")) : "");
   const answers = $derived(can("feedReplies"));
   let hit = $state(false);
   const like = () => {
@@ -32,15 +33,15 @@
   {#if listed && post.by}<p class="by cut"><Icon name="repost" size={16} width={2} />{t("feed_by", post.by)}</p>{/if}
   <header>
     <button class="press" onclick={stop(() => onwho(post.author))} aria-label={name}><Avatar name={post.name} picture={post.picture} size={post.root ? 38 : 46} /></button>
-    <span><b class="cut">{name}</b><small class="cut">{whole ? exact : when}{#if post.to}<i>{t("feed_to", post.to)}</i>{/if}</small></span>
+    <span><b class="cut">{name}</b><small class="cut">{whole ? exact : when}{#if post.audience && !post.root}<em title={t(audienceName(post.audience))}><Icon name={audienceIcon(post.audience)} size={15} width={2} /></em>{/if}{#if post.to}<i>{t("feed_to", post.to)}</i>{/if}</small></span>
     <button class="dots press" onclick={stop(() => onmenu(post))} aria-label={t("feed_more")}><Icon name="more" size={23} width={2.6} /></button>
   </header>
   {#if post.body}<p class="text" class:loud={isLoud(post)}>{post.body}</p>{/if}
   {#if post.pictures.length}<div class="pics"><Shots pictures={post.pictures} onopen={(i) => onpicture(post.pictures, i)} /></div>{/if}
   <footer>
-    {#if can("feedLikes")}<button class="press" class:liked={post.liked} onclick={stop(like)} aria-label={t(post.liked ? "feed_unlike" : "feed_like")}>{#key post.liked}<i class:beat={hit && post.liked}><Icon name="heart" size={21} solid={post.liked} /></i>{/key}{short(post.likes)}</button>{/if}
-    {#if answers}<button class="press" onclick={stop(() => onanswer(post))} aria-label={t("feed_answer")}><i><Icon name="chat" size={21} /></i>{short(post.replies)}</button>{/if}
-    {#if can("feedReposts") && !post.root && (post.author !== phone.me.uid || post.reposts > 0)}<button class="press" class:again={post.reposted} disabled={post.author === phone.me.uid} onclick={stop(() => mark(post.id, REPOST))} aria-label={t("feed_repost")}><i><Icon name="repost" size={21} width={post.reposted ? 2.3 : 1.8} /></i>{short(post.reposts)}</button>{/if}
+    {#if can("feedLikes")}<button class="press" class:liked={post.liked} onclick={stop(like)} aria-label={t(post.liked ? "feed_unlike" : "feed_like")}>{#key post.liked}<i class:beat={hit && post.liked}><Icon name="heart" size={21} solid={post.liked} /></i>{/key}{count(post.likes)}</button>{/if}
+    {#if answers}<button class="press" onclick={stop(() => onanswer(post))} aria-label={t("feed_answer")}><i><Icon name="chat" size={21} /></i>{count(post.replies)}</button>{/if}
+    {#if can("feedReposts") && !post.root && !post.audience && (post.author !== phone.me.uid || post.reposts > 0)}<button class="press" class:again={post.reposted} disabled={post.author === phone.me.uid} onclick={stop(() => mark(post.id, REPOST))} aria-label={t("feed_repost")}><i><Icon name="repost" size={21} width={post.reposted ? 2.3 : 1.8} /></i>{count(post.reposts)}</button>{/if}
   </footer>
 </article>
 
@@ -99,6 +100,12 @@
     margin-left: 9px;
     font-style: normal;
     color: var(--link);
+  }
+  small em {
+    display: inline-grid;
+    margin-left: 8px;
+    vertical-align: -2px;
+    color: var(--tx3);
   }
   .dots {
     display: grid;

@@ -1,6 +1,7 @@
 local People, Pictures, ServerApps, Use = PhonePeople, PhonePictures, PhoneServerApps, PhoneUse
 local Chats, Calls, Outbox, Chat, Plans, Around, Bank = PhoneChats, PhoneCalls, PhoneOutbox, PhoneChat, PhonePlans, PhoneAround, PhoneBank
-local Bills, Share, Feed = PhoneBills, PhoneShare, PhoneFeed
+local Bills, Share, Feed, Stories = PhoneBills, PhoneShare, PhoneFeed, PhoneStories
+local Music = PhoneMusic
 local Text, Number, Settings, Picture = PhoneText, PhoneNumber, PhoneSettings, PhonePicture
 local LIMITS <const> = Config.Limits
 
@@ -332,6 +333,8 @@ SELF.wipe = inTurn(function(person, value)
     Config.DatabaseWipePlans(person.uid)
     Config.DatabaseWipePosts(person.uid)
     Feed.wiped(person)
+    Stories.wiped(person)
+    Config.DatabaseWipeMusic(person.uid)
     Chats.wiped(person)
     Pictures.wiped(rows)
     person.codeSize = 0
@@ -444,13 +447,26 @@ if Config.Features.near or Config.Features.codes then
 end
 if Feed.enabled() then
     Feed.ASK.post = inTurn(Feed.ASK.post)
+    for _, what in ipairs({ "follow", "private", "allow", "setClose" }) do
+        Feed.ASK[what] = Feed.ASK[what] and inTurn(Feed.ASK[what])
+    end
     Config.FrameworkEvent("raven_phone:feed", Config.Rates.feed, { args = 6, string = Config.Feed.length * 4 + 100 }, Config.WhileDead, answering(Feed.ASK))
+    if Config.Features.stories then
+        Stories.ASK.post = inTurn(Stories.ASK.post)
+        Config.FrameworkEvent("raven_phone:story", Config.Rates.story, { args = 10, string = Config.Stories.length * 4 + 100 }, Config.WhileDead, answering(Stories.ASK))
+    end
+end
+if Music.app() or Feed.enabled() and Config.Features.stories and Config.Features.storySongs then
+    for _, what in ipairs({ "make", "add" }) do
+        Music.ASK[what] = Music.ASK[what] and inTurn(Music.ASK[what])
+    end
+    Config.FrameworkEvent("raven_phone:music", Config.Rates.music, { args = 5, string = 320 }, Config.WhileDead, answering(Music.ASK))
 end
 if Config.Calls.enable then
     Config.FrameworkEvent("raven_phone:call", Config.Rates.call, { args = 5, string = 32 }, Config.WhileDead, answering(Calls.ASK))
 end
 
-if Config.Around.enable or Config.Calls.speaker.enable then
+if Config.Around.enable or Config.Calls.speaker.enable or Config.Features.musicSpeaker then
     Config.FrameworkEvent("raven_phone:around", Config.Rates.around, { args = 5, string = 400 }, true, Around.say)
 end
 
@@ -523,6 +539,8 @@ Config.DatabaseReady(function()
         Config.DatabaseCreatePlans()
         Config.DatabaseCreateBills()
         Config.DatabaseCreateFeed()
+        Config.DatabaseCreateStories()
+        Config.DatabaseCreateMusic()
     end)
     if not ok then
         return Console.error("database", "the tables of raven_phone could not be made: %s", tostring(err))
@@ -605,6 +623,20 @@ local function clean()
             return Console.error("database", "old posts could not be deleted: %s", tostring(gone))
         end
     end
+    local ok, gone
+    repeat
+        ok, gone = pcall(Config.DatabaseCleanStories, Chat.idOf(os.time() - Config.Stories.hours * 3600), 200)
+        Wait(250)
+    until not ok or (tonumber(gone) or 0) < 200
+    if ok then
+        ok, gone = pcall(Music.renew)
+    end
+    if ok then
+        ok, gone = pcall(Config.DatabaseCleanSongs, os.time() - Config.Music.keep * 86400)
+    end
+    if not ok then
+        return Console.error("database", "old stories and songs could not be deleted: %s", tostring(gone))
+    end
 end
 
 CreateThread(function()
@@ -617,6 +649,8 @@ CreateThread(function()
         Bills.tidy()
         Share.tidy()
         Feed.tidy()
+        Stories.tidy()
+        Music.tidy(GetGameTimer())
         local now = os.date("*t")
         local at = ("%02d:%02d"):format(now.hour, now.min)
         --@ The first time also catches a server that starts after it
@@ -813,16 +847,19 @@ exports("removePicture", function(name, by)
     return People.ready and Pictures.remove(nil, name, by or GetInvokingResource() or "script")
 end)
 
---@ For the staff: a post of the world chat with everything below it. The number is in the log of a report
+--@ For the staff: a post of the world chat with everything below it, or a story. The number is in the log of a report
+local function removePost(id, by)
+    return Feed.remove(id, by) or Stories.remove(id, by)
+end
 exports("removePost", function(id, by)
-    return People.ready and Feed.remove(id, by or GetInvokingResource() or "script")
+    return People.ready and removePost(id, by or GetInvokingResource() or "script")
 end)
 
 RegisterCommand("phonepost", function(source, args)
     if args[1] ~= "remove" or not tonumber(args[2]) then
         return Console.reply("phonepost remove <number of the post>")
     end
-    local done = Feed.remove(args[2], source > 0 and Config.FrameworkIdentifier(source) or "console")
+    local done = removePost(args[2], source > 0 and Config.FrameworkIdentifier(source) or "console")
     if source > 0 then
         return Config.FrameworkNotify(source, done and "post_removed" or "post_gone", done and "success" or "error")
     end

@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as P from "../src/lib/post.js";
 
-const row = [256 * 60000, 7, "May", false, "Hello", "k3f0x9a2m7qd 900 1200,a1b2c3d4e5f6 1200 900", 4, 1, 2, 3, false, 0, false];
+const row = [256 * 60000, 7, "May", false, "Hello", "k3f0x9a2m7qd 900 1200,a1b2c3d4e5f6 1200 900", 4, 1, 2, 3, false, 0, false, 0];
 
 test("a post of the server is read", () => {
   const p = P.readPost(row);
@@ -10,6 +10,13 @@ test("a post of the server is read", () => {
   assert.equal(p.at, 1767225600000 + 60000);
   assert.deepEqual(p.pictures, [{ name: "k3f0x9a2m7qd", width: 900, height: 1200 }, { name: "a1b2c3d4e5f6", width: 1200, height: 900 }]);
   assert.deepEqual(P.readPictures(""), []);
+  assert.deepEqual([p.audience, P.readPost(row.with(13, 2)).audience], [P.FOR_ALL, P.FOR_CLOSE]);
+});
+
+test("somebody the player follows is marked, and big numbers get short", () => {
+  const p = P.readPost(row.with(9, 5));
+  assert.deepEqual([p.liked, p.reposted, p.followed], [true, false, true]);
+  assert.deepEqual([P.short(0, "en"), P.short(999, "en"), P.short(1840, "en")], ["0", "999", "1.8K"]);
 });
 
 test("the time says how long ago, and a date after a week", () => {

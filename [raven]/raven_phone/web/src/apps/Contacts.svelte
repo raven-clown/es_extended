@@ -165,7 +165,7 @@
 {#if sharing}<Share what="contact" value={sharing.number} title={sharing.name} name={sharing.name} picture={sharing.picture} onclose={() => (sharing = null)} />{/if}
 {#if scanning}<Scan onclose={() => (scanning = false)} />{/if}
 {#if mine}<Profile onback={() => (mine = false)} />{/if}
-{#if picking}<PickPicture none={!!form.picture} onclose={() => (picking = false)} onpick={(name) => (form.picture = name)} />{/if}
+{#if picking}<PickPicture fit="face" none={!!form.picture} onclose={() => (picking = false)} onpick={(name) => (form.picture = name)} />{/if}
 {#if blocking}<Confirm text={t("chat_block_text", one?.name)} yes={t("chat_block")} onyes={shut} onclose={() => (blocking = false)} />{/if}
 {#if asking}<Confirm text={t("contact_delete")} yes={t("delete")} onyes={drop} onclose={() => (asking = false)} />{/if}
 

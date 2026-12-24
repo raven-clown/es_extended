@@ -3,7 +3,7 @@ PhoneAround = {}
 --@ What is loud here is told to the people next to this player, and what is loud next to them is heard here
 
 local Around = PhoneAround
-local A <const>, S <const> = Config.Around, Config.Calls.speaker
+local A <const>, S <const>, M <const> = Config.Around, Config.Calls.speaker, Config.Music.speaker
 local FOLLOW_MS <const> = 200
 
 --@ Set by client/main.lua: to the page of the phone
@@ -46,16 +46,19 @@ local function tell(kind, one)
     local ids = near(one.range, one.most)
     if ids ~= one.sent then
         one.sent = ids
-        TriggerServerEvent("raven_phone:around", kind, ids, table.unpack(one.args, 1, 2))
+        --@ Music tells how far into the song it is by now
+        local at = one.args[3] and one.args[3] + (GetGameTimer() - one.since) / 1000
+        TriggerServerEvent("raven_phone:around", kind, ids, one.args[1], one.args[2], at)
     end
 end
 
----@param kind string "call", "alarm" or "speaker"
+---@param kind string "call", "alarm", "speaker" or "music". Music that goes on with another song does not stop in between
 function Around.start(kind, range, most, ...)
-    if mine[kind] then
+    local before = mine[kind]
+    if before and kind ~= "music" then
         Around.stop(kind)
     end
-    mine[kind] = { range = range, most = most, sent = "", args = { ... } }
+    mine[kind] = { range = range, most = most, sent = before and before.sent ~= "" and kind == "music" and "?" or "", args = { ... }, since = GetGameTimer() }
     tell(kind, mine[kind])
     if telling then
         return
@@ -118,8 +121,9 @@ local function follow()
                     voice[talker] = math.max(voice[talker] or 0.0, loud)
                 end
             else
-                local loud, side = level(id, A.range)
-                rings[#rings + 1] = { key = id .. kind, loud = loud * A.volume, side = side, detail = detail }
+                local from = kind == "music" and M or A
+                local loud, side = level(id, from.range)
+                rings[#rings + 1] = { key = id .. kind, loud = loud * from.volume, side = side, detail = detail, music = kind == "music" }
             end
         end
     end
@@ -127,21 +131,31 @@ local function follow()
     table.sort(rings, function(a, b)
         return a.loud > b.loud
     end)
-    local now = {}
-    for i, ring in ipairs(rings) do
-        if i <= A.heard and ring.loud > 0.01 then
+    local now, songs, others = {}, 0, 0
+    for _, ring in ipairs(rings) do
+        if ring.music then
+            songs = songs + 1
+        else
+            others = others + 1
+        end
+        if ring.loud > 0.01 and (ring.music and songs <= M.heard or not ring.music and others <= A.heard) then
             now[ring.key] = true
             local was = played[ring.key]
-            if not was or math.abs(was[1] - ring.loud) > 0.02 or math.abs(was[2] - ring.side) > 0.08 then
-                played[ring.key] = { ring.loud, ring.side }
-                Around.send("near", { id = ring.key, level = ring.loud, side = ring.side, tone = ring.detail[1], volume = ring.detail[2] })
+            if not was or was[3] ~= ring.detail or math.abs(was[1] - ring.loud) > 0.02 or math.abs(was[2] - ring.side) > 0.08 then
+                played[ring.key] = { ring.loud, ring.side, ring.detail }
+                if ring.music then
+                    local detail = ring.detail
+                    Around.send("music", { id = ring.key, level = ring.loud, song = detail[1], volume = detail[2], at = detail[3] + (GetGameTimer() - detail.got) / 1000 })
+                else
+                    Around.send("near", { id = ring.key, level = ring.loud, side = ring.side, tone = ring.detail[1], volume = ring.detail[2] })
+                end
             end
         end
     end
     for key in pairs(played) do
         if not now[key] then
             played[key] = nil
-            Around.send("near", { id = key, level = 0 })
+            Around.send(key:find("music", 1, true) and "music" or "near", { id = key, level = 0 })
         end
     end
     for id, loud in pairs(voice) do
@@ -182,6 +196,9 @@ RegisterNetEvent("raven_phone:near", function(id, kind, detail)
             Around.send("near", { id = id .. kind, once = true, level = loud * A.volume, side = side, tone = detail[1], volume = detail[2] })
         end
         return
+    end
+    if kind == "music" and detail then
+        detail.got = GetGameTimer()
     end
     local kinds = heard[id] or {}
     kinds[kind] = detail or nil

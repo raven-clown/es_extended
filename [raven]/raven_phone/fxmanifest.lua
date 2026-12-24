@@ -3,7 +3,7 @@ game "gta5"
 lua54 "yes"
 
 name "raven_phone"
-description "A phone: lock and home screen, calls, messages, contacts, pictures from outside the game, clock, calendar, notes, weather, calculator, a world chat, a bank app for raven_banking and an app store other resources add their apps to"
+description "A phone: lock and home screen, calls, messages, contacts, pictures from outside the game, clock, calendar, notes, weather, calculator, a world chat with stories, music, a bank app for raven_banking and an app store other resources add their apps to"
 author "raven-clown"
 version "1.3.0"
 
@@ -27,6 +27,8 @@ shared_scripts {
     "config/config.bank.lua",
     "config/config.share.lua",
     "config/config.feed.lua",
+    "config/config.stories.lua",
+    "config/config.music.lua",
     "config/config.sounds.lua",
     "config/config.motion.lua",
     "config/config.weather.lua",
@@ -61,17 +63,23 @@ server_scripts {
     "config/config.database.plans.lua",
     "config/config.database.bills.lua",
     "config/config.database.feed.lua",
+    "config/config.database.stories.lua",
+    "config/config.database.music.lua",
     "config/functions/config.framework.server.lua",
     "config/functions/config.functions.server.lua",
     "config/functions/config.storage.server.lua",
     "config/functions/config.voice.server.lua",
     "config/functions/config.bank.server.lua",
+    "config/functions/config.music.server.lua",
     "shared/domain/picture.lua",
+    "shared/domain/song.lua",
     "shared/domain/secret.lua",
     "shared/domain/quota.lua",
     "server/use.lua",
     "server/people.lua",
     "server/outbox.lua",
+    "server/music.lua",
+    "server/playlists.lua",
     "server/chats.lua",
     "server/calls.lua",
     "server/around.lua",
@@ -79,7 +87,9 @@ server_scripts {
     "server/bank.lua",
     "server/bills.lua",
     "server/share.lua",
+    "server/circle.lua",
     "server/feed.lua",
+    "server/stories.lua",
     "server/pictures.lua",
     "server/apps.lua",
     "server/main.lua",

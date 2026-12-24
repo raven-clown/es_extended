@@ -1,10 +1,10 @@
 PhoneAround = {}
 
---@ What people next to a phone hear of it: that it rings, and the others of a call on speaker.
+--@ What people next to a phone hear of it: that it rings, the others of a call on speaker, and music.
 --@ The game of the owner says who is near, here it is checked where everybody really is
 
-local Around, Calls, People, Use = PhoneAround, PhoneCalls, PhonePeople, PhoneUse
-local A <const>, S <const> = Config.Around, Config.Calls.speaker
+local Around, Calls, People, Use, Music = PhoneAround, PhoneCalls, PhonePeople, PhoneUse, PhoneMusic
+local A <const>, S <const>, M <const> = Config.Around, Config.Calls.speaker, Config.Music.speaker
 --@ A player walks a little while the message is on its way
 local SLACK <const> = 6.0
 local KINDS <const> = { call = "calls", alarm = "alarms", ping = "notices" }
@@ -103,6 +103,11 @@ local function speak(holder, before, talkers, ids)
     end
 end
 
+--@ Music is told with how far it is by now
+local function detail_(detail)
+    return detail.since and { detail[1], detail[2], (GetGameTimer() - detail.since) / 1000 } or detail
+end
+
 --@ ids = nil: it is quiet again
 local function set(playerId, kind, ids, detail, changed)
     local mine = loud[playerId] or {}
@@ -117,7 +122,7 @@ local function set(playerId, kind, ids, detail, changed)
     end
     for id in pairs(ids or {}) do
         if changed or not (was and was.ids[id]) then
-            TriggerClientEvent("raven_phone:near", id, playerId, kind, detail)
+            TriggerClientEvent("raven_phone:near", id, playerId, kind, detail_(detail))
         end
     end
     mine[kind] = ids and { ids = ids, detail = detail, key = was and was.key or {} } or nil
@@ -155,8 +160,9 @@ function Around.gone(playerId)
 end
 
 ---@param text string The ids of who is near, "" when it is quiet again
----@param tone string|nil A name of Config.Tones
-function Around.say(playerId, kind, text, tone, volume)
+---@param tone string|nil A name of Config.Tones, or the number of a song
+---@param at number|nil Seconds into the song
+function Around.say(playerId, kind, text, tone, volume, at)
     if type(text) ~= "string" then
         return
     end
@@ -172,6 +178,19 @@ function Around.say(playerId, kind, text, tone, volume)
         if talkers then
             set(playerId, kind, outside(person, near(playerId, text, S.range, S.most)), talkers)
         end
+        return
+    end
+    if kind == "music" then
+        volume, at = tonumber(volume), tonumber(at)
+        --@ Only songs somebody found on a phone, so nobody plays anything else to the street
+        if not Config.Features.musicSpeaker or not volume or volume ~= volume or not at or at ~= at or at < 0 or at > 86400 or not Music.knows(tone) or not Use.carries(playerId) then
+            return
+        end
+        volume = math.floor(math.max(0, math.min(100, volume)))
+        local detail, was = { tone, volume, since = GetGameTimer() - at * 1000 }, loud[playerId] and loud[playerId].music
+        local before = was and was.detail
+        local changed = not before or before[1] ~= tone or before[2] ~= volume or math.abs(before.since - detail.since) > 1500
+        set(playerId, kind, near(playerId, text, M.range, M.most), changed and detail or before, changed)
         return
     end
     if not A.enable or not KINDS[kind] or not A[KINDS[kind]] or type(tone) ~= "string" or not tones[kind == "ping" and "pings" or "rings"][tone] then

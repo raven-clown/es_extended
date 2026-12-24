@@ -860,6 +860,14 @@ function ASK.block(person, number, on)
     end
     Config.DatabaseBlock(person.uid, card.uid, on == true)
     person.hidden = nil
+    if on == true then
+        Config.DatabaseUnfollow(person.uid, card.uid)
+        local other = People.ofUid(card.uid)
+        person.follows = nil
+        if other then
+            other.follows = nil
+        end
+    end
     local pair = Chat.pair(person.uid, card.uid)
     for _, room in pairs(rooms) do
         if room.pair == pair then

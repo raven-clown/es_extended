@@ -155,6 +155,8 @@ CREATE TABLE IF NOT EXISTS `raven_phone_posts` (
     `parent` BIGINT UNSIGNED NOT NULL DEFAULT 0,
     `shown` BIGINT UNSIGNED NOT NULL DEFAULT 0,
     `shower` INT UNSIGNED NOT NULL DEFAULT 0,
+    `audience` TINYINT UNSIGNED NOT NULL DEFAULT 0,
+    `open` TINYINT UNSIGNED NOT NULL DEFAULT 1,
     `body` TEXT NOT NULL,
     `pictures` VARCHAR(255) CHARACTER SET ascii NOT NULL DEFAULT '',
     `likes` INT UNSIGNED NOT NULL DEFAULT 0,
@@ -162,6 +164,7 @@ CREATE TABLE IF NOT EXISTS `raven_phone_posts` (
     `replies` INT UNSIGNED NOT NULL DEFAULT 0,
     PRIMARY KEY (`id`),
     KEY `shown` (`shown`),
+    KEY `open` (`open`, `shown`),
     KEY `root` (`root`, `id`),
     KEY `author` (`author`, `root`, `id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
@@ -177,6 +180,83 @@ CREATE TABLE IF NOT EXISTS `raven_phone_post_hidden` (
     `owner` INT UNSIGNED NOT NULL,
     `uid` INT UNSIGNED NOT NULL,
     PRIMARY KEY (`owner`, `uid`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
+
+CREATE TABLE IF NOT EXISTS `raven_phone_post_follows` (
+    `owner` INT UNSIGNED NOT NULL,
+    `uid` INT UNSIGNED NOT NULL,
+    PRIMARY KEY (`owner`, `uid`),
+    KEY `uid` (`uid`, `owner`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
+
+CREATE TABLE IF NOT EXISTS `raven_phone_post_private` (
+    `uid` INT UNSIGNED NOT NULL,
+    PRIMARY KEY (`uid`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
+
+CREATE TABLE IF NOT EXISTS `raven_phone_post_requests` (
+    `owner` INT UNSIGNED NOT NULL,
+    `uid` INT UNSIGNED NOT NULL,
+    PRIMARY KEY (`owner`, `uid`),
+    KEY `uid` (`uid`, `owner`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
+
+CREATE TABLE IF NOT EXISTS `raven_phone_post_close` (
+    `owner` INT UNSIGNED NOT NULL,
+    `uid` INT UNSIGNED NOT NULL,
+    PRIMARY KEY (`owner`, `uid`),
+    KEY `uid` (`uid`, `owner`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
+
+CREATE TABLE IF NOT EXISTS `raven_phone_stories` (
+    `id` BIGINT UNSIGNED NOT NULL,
+    `author` INT UNSIGNED NOT NULL,
+    `audience` TINYINT UNSIGNED NOT NULL DEFAULT 0,
+    `open` TINYINT UNSIGNED NOT NULL DEFAULT 1,
+    `picture` VARCHAR(60) CHARACTER SET ascii NOT NULL DEFAULT '',
+    `body` TEXT NOT NULL,
+    `paper` TINYINT UNSIGNED NOT NULL DEFAULT 1,
+    `place` TINYINT UNSIGNED NOT NULL DEFAULT 50,
+    `song` CHAR(11) CHARACTER SET ascii COLLATE ascii_bin NOT NULL DEFAULT '',
+    `start` SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+    `clip` TINYINT UNSIGNED NOT NULL DEFAULT 0,
+    PRIMARY KEY (`id`),
+    KEY `author` (`author`, `id`),
+    KEY `open` (`open`, `id`, `author`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
+
+CREATE TABLE IF NOT EXISTS `raven_phone_story_seen` (
+    `story` BIGINT UNSIGNED NOT NULL,
+    `uid` INT UNSIGNED NOT NULL,
+    `heart` TINYINT UNSIGNED NOT NULL DEFAULT 0,
+    PRIMARY KEY (`story`, `uid`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
+
+CREATE TABLE IF NOT EXISTS `raven_phone_songs` (
+    `id` CHAR(11) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    `title` VARCHAR(120) NOT NULL,
+    `artist` VARCHAR(80) NOT NULL,
+    `seconds` SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+    `used` INT UNSIGNED NOT NULL,
+    `found` INT UNSIGNED NOT NULL,
+    PRIMARY KEY (`id`),
+    KEY `used` (`used`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `raven_phone_playlists` (
+    `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    `owner` INT UNSIGNED NOT NULL,
+    `name` VARCHAR(60) NOT NULL,
+    PRIMARY KEY (`id`),
+    KEY `owner` (`owner`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
+
+CREATE TABLE IF NOT EXISTS `raven_phone_playlist_songs` (
+    `list` INT UNSIGNED NOT NULL,
+    `song` CHAR(11) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    `place` INT UNSIGNED NOT NULL,
+    PRIMARY KEY (`list`, `song`),
+    KEY `song` (`song`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
 
 INSERT IGNORE INTO `items` (`name`, `label`, `weight`) VALUES

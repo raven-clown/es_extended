@@ -2,25 +2,25 @@ PhoneFeed = {}
 
 --@ The world chat. Everybody reads the same list, so its first page is asked for once for all of them. Nobody sees a phone number here
 
-local Feed, Post, Chat = PhoneFeed, PhonePost, PhoneChat
-local People, Chats, Outbox, Text, Picture = PhonePeople, PhoneChats, PhoneOutbox, PhoneText, PhonePicture
+local Feed, Post, Chat, Circle = PhoneFeed, PhonePost, PhoneChat, PhoneCircle
+local People, Outbox, Text, Picture = PhonePeople, PhoneOutbox, PhoneText, PhonePicture
+local push, tell, hidden, follows, sign, told = Circle.push, Circle.tell, Circle.hidden, Circle.follows, Circle.sign, Circle.told
 local C <const>, F <const> = Config.Feed, Config.Features
 local HOUR <const> = 3600000
 local NEWEST <const> = 1 << 53
 --@ How long the first page is the same for everybody
 local SAME_MS <const> = 2000
 
-local quota = { posts = PhoneQuota.new(C.posts, HOUR), replies = PhoneQuota.new(C.replies, HOUR), marks = PhoneQuota.new(C.marks, HOUR), reports = PhoneQuota.new(C.reports, HOUR) }
+local quota = { posts = PhoneQuota.new(C.posts, HOUR), replies = PhoneQuota.new(C.replies, HOUR), reports = PhoneQuota.new(C.reports, HOUR) }
 local gap = PhoneQuota.new(1, C.gap * 1000)
 local same = PhoneQuota.new(C.same.times, C.same.within * 60000)
---@ Who already heard that somebody likes or reposted a post, or who reported it. On and off again is no second time
-local told = PhoneQuota.new(1, HOUR)
 
 --@ People with the list on their screen, and how often something new came to its top
 local readers, top, planned = {}, 0, false
 local first, firstAt, loading = nil, -SAME_MS, nil
 
-local ASK = {}
+--@ What is asked about people is in the same event
+local ASK = Circle.ASK
 Feed.ASK = ASK
 
 local STAFF <const> = {}
@@ -45,28 +45,11 @@ end
 local function staff(person)
     return STAFF[Config.FrameworkGroup(person.source) or ""] == true
 end
-
-local function push(person, ...)
-    if person and People.known(person.source) == person then
-        TriggerClientEvent("raven_phone:push", person.source, "feed", ...)
-    end
-end
-
---@ Whose posts this player does not want to see
-local function hidden(person, again)
-    if again or not person.hidden then
-        local out = {}
-        for _, row in ipairs(Config.DatabaseHidden(person.uid)) do
-            out[int(row.uid)] = true
-        end
-        person.hidden = out
-    end
-    return person.hidden
-end
+Feed.staff = staff
 
 --@ Rows of the database for one player: without the people they hid, and with what they did themselves
 local function show(person, rows, all)
-    local ids, own, out, away = {}, {}, {}, all and {} or hidden(person)
+    local ids, own, out, away, followed = {}, {}, {}, all and {} or hidden(person), follows(person)
     for _, row in ipairs(rows) do
         if not away[int(row.author)] then
             ids[#ids + 1] = int(row.id)
@@ -78,8 +61,9 @@ local function show(person, rows, all)
     end
     for i, row in ipairs(out) do
         out[i] = {
-            ids[i], int(row.author), row.name or false, row.picture or false, row.body, row.pictures, int(row.likes), int(row.reposts), int(row.replies), own[ids[i]] or 0,
+            ids[i], int(row.author), row.name or false, row.picture or false, row.body, row.pictures, int(row.likes), int(row.reposts), int(row.replies), (own[ids[i]] or 0) | (followed[int(row.author)] and Post.FOLLOWED or 0),
             not away[int(row.shower)] and row.shower_name or false, int(row.root), row.parent_name or false,
+            Post.reach(int(row.audience), int(row.open) == 1),
         }
     end
     return out
@@ -140,12 +124,20 @@ local function next_(rows, most, key)
     return #rows >= most and int(rows[#rows][key]) or false
 end
 
---@ A page of posts: of everybody, or of one person
+--@ A page of posts: of everybody, of one person, or of the people this player follows
 ---@param before integer|false What came last time to go on
+---@param of integer|string|nil A uid, or "follows"
 ---@return table { posts, next, top, staff }
-function ASK.list(person, before, uid)
-    if math.type(uid) == "integer" then
-        local rows = Config.DatabasePostsOf(uid, cursor(before, NEWEST), C.page) or {}
+function ASK.list(person, before, of)
+    if of == "follows" then
+        if not F.feedFollow then
+            return false, "failed"
+        end
+        local rows = Config.DatabaseFeedOf(Circle.near(person), Circle.inner(person), cursor(before, NEWEST), C.page) or {}
+        return { show(person, rows), next_(rows, C.page, "shown"), 0, staff(person) }
+    end
+    if math.type(of) == "integer" then
+        local rows = Config.DatabasePostsOf(of, Circle.level(person, of), cursor(before, NEWEST), C.page) or {}
         return { show(person, rows, true), next_(rows, C.page, "id"), 0, staff(person) }
     end
     local rows, at
@@ -164,12 +156,19 @@ function ASK.leave(person)
     return true
 end
 
+--@ A post or an answer this player may see. An answer is seen by whoever sees the post above it
+---@return table|nil post, table top The post above it, or itself
+local function find(person, id)
+    local post = Chat.isId(id) and Config.DatabasePost(id)
+    local top_ = post and int(post.root) ~= 0 and Config.DatabasePost(int(post.root)) or post
+    if top_ and Post.sees(Circle.level(person, int(top_.author)), int(top_.audience), int(top_.open) == 1) then
+        return post, top_
+    end
+end
+
 --@ A post with its answers. The one of an answer is the post above it
 function ASK.thread(person, id, after)
-    local post = Chat.isId(id) and Config.DatabasePost(id)
-    if post and int(post.root) ~= 0 then
-        post = Config.DatabasePost(int(post.root))
-    end
+    local _, post = find(person, id)
     if not post then
         return false, "post_gone"
     end
@@ -177,48 +176,21 @@ function ASK.thread(person, id, after)
     return { show(person, { post }, true)[1], show(person, rows), next_(rows, C.answers, "id"), staff(person) }
 end
 
---@ Somebody who never changed the profile writes under the name of the character, it can still be changed at once
-local function sign(person)
-    if not person.name then
-        local name = Text.clean(Config.FrameworkName(person.source) or "", Config.Limits.profileName)
-        if not name or name == "" then
-            return false
-        end
-        Config.DatabaseProfile(person.uid, name, person.about, person.picture, 0)
-        person.name = name
-        Chats.changed(person)
-    end
-    return true
-end
-
---@ Tells the writer of a post what somebody did with it, unless they do not want to hear of them
----@param once string|nil Tells it once an hour at most
-local function tell(uid, person, once, ...)
-    local other = uid ~= person.uid and People.ofUid(uid)
-    if not other or once and told.full(once, GetGameTimer()) then
-        return
-    end
-    if once then
-        told.add(once, GetGameTimer())
-    end
-    if not hidden(other)[person.uid] then
-        push(other, ...)
-    end
-end
-
 ---@param names string[]|false Pictures of the player
 ---@param to integer|false The post or answer this is an answer to
+---@param audience integer|false Who it is for, an answer is for whoever sees the post
 ---@return table|false post
-function ASK.post(person, text, names, to)
+function ASK.post(person, text, names, to, audience)
     local now = GetGameTimer()
     text = Text.clean(text or "", C.length, true)
     names = Post.names(names, F.feedPictures and C.pictures or 0, Picture.isName)
-    if not text or not names or text == "" and #names == 0 then
+    audience = Post.audience(not to and audience, F)
+    if not text or not names or not audience or text == "" and #names == 0 then
         return false, "post_bad"
     end
     local above
     if to then
-        above = F.feedReplies and Chat.isId(to) and Config.DatabasePost(to)
+        above = F.feedReplies and find(person, to)
         if not above then
             return false, "post_gone"
         end
@@ -243,14 +215,15 @@ function ASK.post(person, text, names, to)
         pictures[i] = { name = name, width = size.width, height = size.height }
     end
     local root = above and (int(above.root) ~= 0 and int(above.root) or int(above.id)) or 0
-    local allowed, why = RavenHooks.allow("WillPost", person.source, { text = text, pictures = names, root = root ~= 0 and root or nil })
+    local allowed, why = RavenHooks.allow("WillPost", person.source, { text = text, pictures = names, root = root ~= 0 and root or nil, audience = audience })
     if not allowed then
         return false, why or "post_bad"
     end
     if not sign(person) then
         return false, "name_bad"
     end
-    local post = { id = Outbox.id(GetGameTimer()), author = person.uid, root = root, parent = above and int(above.id) or 0, body = text, pictures = Post.pictures(pictures) }
+    local open = audience == Post.ALL and (root ~= 0 or not Circle.private(person))
+    local post = { id = Outbox.id(GetGameTimer()), author = person.uid, root = root, parent = above and int(above.id) or 0, audience = audience, open = open, body = text, pictures = Post.pictures(pictures) }
     if not Config.DatabaseSavePost(post) then
         return false, "failed"
     end
@@ -260,7 +233,9 @@ function ASK.post(person, text, names, to)
         same.add(again, now)
     end
     if root == 0 then
-        came()
+        if open then
+            came()
+        end
     else
         changed()
         tell(int(above.author), person, nil, "answer", root, person.name, person.picture or false, text)
@@ -269,8 +244,8 @@ function ASK.post(person, text, names, to)
             tell(int(writer.author), person, nil, "answer", root, person.name, person.picture or false, text)
         end
     end
-    RavenHooks.run("Posted", person.source, { id = post.id, text = text, pictures = names, root = root ~= 0 and root or nil })
-    return { post.id, person.uid, person.name, person.picture or false, text, post.pictures, 0, 0, 0, 0, false, root, above and post.parent ~= root and above.name or false }
+    RavenHooks.run("Posted", person.source, { id = post.id, text = text, pictures = names, root = root ~= 0 and root or nil, audience = audience })
+    return { post.id, person.uid, person.name, person.picture or false, text, post.pictures, 0, 0, 0, 0, false, root, above and post.parent ~= root and above.name or false, Post.reach(audience, open) }
 end
 
 --@ Likes that wait to be told: { [writer] = { [post] = { count, name, picture, root } } }
@@ -311,16 +286,16 @@ function ASK.mark(person, id, kind, on)
         return false, "failed"
     end
     local now = GetGameTimer()
-    if quota.marks.full(person.uid, now) then
+    if Circle.marks.full(person.uid, now) then
         return false, "post_many"
     end
-    quota.marks.add(person.uid, now)
-    local post = Chat.isId(id) and Config.DatabasePost(id)
+    Circle.marks.add(person.uid, now)
+    local post = find(person, id)
     if not post then
         return false, "post_gone"
     end
     local writer, root = int(post.author), int(post.root)
-    if kind == Post.REPOST and (writer == person.uid or root ~= 0) then
+    if kind == Post.REPOST and (writer == person.uid or root ~= 0 or on and int(post.open) ~= 1) then
         return false, "failed"
     end
     if not Config.DatabaseMarkPost(person.uid, id, kind, on) then
@@ -367,7 +342,7 @@ function ASK.drop(person, id)
         return false, "post_gone"
     end
     if not drop(post, not own and person.identifier or nil) then
-        return false, "failed"
+        return false, "post_gone"
     end
     return true
 end
@@ -380,13 +355,12 @@ function Feed.remove(id, by)
     return post ~= nil and post ~= false and drop(post, by)
 end
 
-function ASK.report(person, id)
+--@ Sends something somebody wrote to the staff, each player once
+---@param title string "Post reported" or "Story reported"
+---@param what table { id, author, text, pictures, song }
+function Feed.reported(person, title, what)
     local now = GetGameTimer()
-    local post = Chat.isId(id) and Config.DatabasePost(id)
-    if not post or int(post.author) == person.uid then
-        return false, "post_gone"
-    end
-    local once = ("%d:%d:3"):format(id, person.uid)
+    local once = ("%d:%d:3"):format(what.id, person.uid)
     if told.full(once, now) then
         return true
     end
@@ -395,53 +369,42 @@ function ASK.report(person, id)
     end
     told.add(once, now)
     quota.reports.add(person.uid, now)
-    local writer = (Config.DatabaseCards("uid", { int(post.author) }) or {})[1] or {}
-    Config.FrameworkLog("Post reported", post.body, person.identifier, {
+    local writer = (Config.DatabaseCards("uid", { what.author }) or {})[1] or {}
+    local story = title == "Story reported"
+    Config.FrameworkLog(title, what.text, person.identifier, {
         { name = "Written by", value = ("%s, %s"):format(writer.name or "?", writer.number or "?") },
-        { name = "Pictures", value = post.pictures ~= "" and post.pictures or "0" },
-        { name = "Delete it", value = ("phonepost remove %d"):format(id) },
-    }, { post = id, author = int(post.author), number = writer.number })
-    RavenHooks.run("PostReported", person.source, { id = id, text = post.body, pictures = post.pictures, number = writer.number })
+        { name = "Pictures", value = what.pictures ~= "" and what.pictures or "0" },
+        { name = "Delete it", value = ("phonepost remove %d"):format(what.id) },
+    }, { post = what.id, author = what.author, number = writer.number, song = what.song })
+    RavenHooks.run("PostReported", person.source, { id = what.id, text = what.text, pictures = what.pictures, number = writer.number, song = what.song, story = story })
     return true
 end
 
---@ The page of somebody. Their phone number is not on it
-function ASK.who(person, uid)
-    local card = math.type(uid) == "integer" and Config.DatabaseAuthor(uid)
-    if not card then
+function ASK.report(person, id)
+    local post = find(person, id)
+    if not post or int(post.author) == person.uid then
         return false, "post_gone"
     end
-    local away, blocked = false, false
-    for _, row in ipairs(Config.DatabaseHidden(person.uid)) do
-        if int(row.uid) == uid then
-            away, blocked = away or int(row.blocked) == 0, blocked or int(row.blocked) == 1
-        end
-    end
-    return { uid, card.name or false, card.picture or false, card.about or false, int(card.posts), away, blocked }
+    return Feed.reported(person, "Post reported", { id = id, author = int(post.author), text = post.body, pictures = post.pictures })
 end
 
---@ Takes the posts of somebody out of the own list. They do not hear of it
-function ASK.hide(person, uid, on)
-    if math.type(uid) ~= "integer" or uid == person.uid then
+--@ Turns the own account private or back. Whoever waited follows when it is open again
+function ASK.private(person, on)
+    on = on == true
+    local now = GetGameTimer()
+    if Circle.marks.full(person.uid, now) then
+        return false, "post_many"
+    end
+    Circle.marks.add(person.uid, now)
+    if not Config.DatabaseSetPrivate(person.uid, on) then
         return false, "failed"
     end
-    if on == true and not (Config.DatabaseCards("uid", { uid }) or {})[1] then
-        return false, "post_gone"
+    if F.stories then
+        Config.DatabaseOpenStories(person.uid, not on)
     end
-    if on == true and #Config.DatabaseHiddenCards(person.uid) >= C.hidden then
-        return false, "post_hidden_full"
-    end
-    Config.DatabaseHide(person.uid, uid, on == true)
-    hidden(person, true)
+    Circle.turned(person, on)
+    changed()
     return true
-end
-
-function ASK.away(person)
-    local out = {}
-    for i, card in ipairs(Config.DatabaseHiddenCards(person.uid)) do
-        out[i] = { int(card.uid), card.name or false, card.picture or false }
-    end
-    return out
 end
 
 function Feed.gone(person)
@@ -449,7 +412,7 @@ function Feed.gone(person)
 end
 
 function Feed.wiped(person)
-    person.hidden = nil
+    Circle.wiped(person)
     changed()
 end
 
@@ -460,10 +423,13 @@ function Feed.tidy()
     end
     gap.tidy(now)
     same.tidy(now)
-    told.tidy(now)
+    Circle.tidy(now)
 end
 
 --@ What config.features.lua turns off is a request nobody knows
+if not F.feedFollow or not F.feedPrivate then
+    ASK.private = nil
+end
 if not F.feedReport then
     ASK.report = nil
 end

@@ -1,11 +1,18 @@
 import { timeOf } from "./talk.js";
 
 // Posts of the world chat without the page
+// 1840 is 1.8K, in the words of the language
+export const short = (n, locale) => (n > 999 ? n.toLocaleString(locale, { notation: "compact", maximumFractionDigits: 1 }) : String(n));
 export const LIKE = 1;
 export const REPOST = 2;
+const FOLLOWED = 4;
+// Who a post or a story is for
+export const FOR_ALL = 0;
+export const FOR_FOLLOWERS = 1;
+export const FOR_CLOSE = 2;
 
-export const readPost = ([id, author, name, picture, body, pictures, likes, reposts, replies, own, by, root, to]) => ({
-  id, author, name: name || "", picture: picture || null, body: body || "", pictures: readPictures(pictures), likes, reposts, replies, liked: (own & LIKE) > 0, reposted: (own & REPOST) > 0, by: by || "", root, to: to || "", at: timeOf(id),
+export const readPost = ([id, author, name, picture, body, pictures, likes, reposts, replies, own, by, root, to, audience]) => ({
+  id, author, name: name || "", picture: picture || null, body: body || "", pictures: readPictures(pictures), likes, reposts, replies, liked: (own & LIKE) > 0, reposted: (own & REPOST) > 0, followed: (own & FOLLOWED) > 0, by: by || "", root, to: to || "", audience: audience || FOR_ALL, at: timeOf(id),
 });
 
 export const readPictures = (text) =>

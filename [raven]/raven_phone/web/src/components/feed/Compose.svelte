@@ -5,12 +5,16 @@
   import Page from "../Page.svelte";
   import PickPicture from "../PickPicture.svelte";
   import Shots from "./Shots.svelte";
+  import Audience from "./Audience.svelte";
   import Left from "./Left.svelte";
-  import { feed, publish } from "../../lib/feed.svelte.js";
+  import Who from "./Who.svelte";
+  import { reaches } from "./audience.js";
+  import { draftOf, feed, posts, publish } from "../../lib/feed.svelte.js";
   import { photos } from "../../lib/photos.svelte.js";
   import { can, phone, say, t } from "../../lib/phone.svelte.js";
 
-  let { onback, ondone } = $props();
+  let { onback, ondone, onfriends } = $props();
+  let choosing = $state(false);
   let picking = $state(false);
   let busy = $state(false);
   let box = $state();
@@ -34,11 +38,11 @@
   async function send() {
     if (!ready) return;
     busy = true;
-    const id = await publish(draft.text, draft.pictures.map((p) => p.name));
+    const id = await publish(draft.text, draft.pictures.map((p) => p.name), null, reaches(draft.audience));
     busy = false;
     if (!id) return;
-    feed.draft = { text: "", pictures: [] };
-    say(t("feed_posted"));
+    feed.draft = draftOf();
+    say(t(posts[id].audience ? "feed_posted_some" : "feed_posted"));
     ondone();
   }
 </script>
@@ -51,11 +55,12 @@
       <button class="btn main press" onclick={send} disabled={!ready}>{t("feed_post")}</button>
     </div>
   {/snippet}
-  <div class="who"><Avatar name={phone.me.name} picture={phone.me.picture} size={46} /><span><b class="cut">{phone.me.name}</b><small>{t("feed_seen")}</small></span></div>
+  <div class="who"><Avatar name={phone.me.name} picture={phone.me.picture} size={46} /><span><b class="cut">{phone.me.name}</b><Audience value={draft.audience} onclick={() => (choosing = true)} /></span></div>
   <textarea bind:this={box} bind:value={draft.text} oninput={grow} rows="4" maxlength={length} placeholder={t("feed_text")}></textarea>
   {#if draft.pictures.length}<Shots pictures={draft.pictures} ondrop={(i) => draft.pictures.splice(i, 1)} />{/if}
 </Page>
-{#if picking}<PickPicture onclose={() => (picking = false)} onpick={add} />{/if}
+{#if choosing}<Who value={draft.audience} onpick={(value) => (draft.audience = value)} onclose={() => (choosing = false)} {onfriends} />{/if}
+{#if picking}<PickPicture fit="post" onclose={() => (picking = false)} onpick={add} />{/if}
 
 <style>
   .who {
@@ -69,12 +74,8 @@
   }
   b {
     display: block;
+    margin-bottom: 4px;
     font: 600 calc(16.5px * var(--t)) / 1.4 var(--head);
-  }
-  small {
-    display: block;
-    font-size: calc(13.5px * var(--t));
-    color: var(--tx2);
   }
   textarea {
     display: block;

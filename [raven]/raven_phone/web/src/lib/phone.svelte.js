@@ -41,6 +41,8 @@ export const phone = $state({
   city: { minute: null, length: 2000, weather: null, blackout: false, degrees: null },
   device: { size: 100, side: "right", volume: 60, brightness: 100 },
   refresh: 0,
+  // Apps with something dark over the whole screen, the clock is white there
+  over: {},
 });
 
 // What config.features.lua lets the phone do
@@ -273,6 +275,11 @@ export function putAway() {
   document.activeElement?.blur?.();
   if (!phone.ring && !phone.tone) hush();
   send("close");
+}
+
+export function darkens(node, id) {
+  phone.over[id] = (phone.over[id] || 0) + 1;
+  return { destroy: () => (phone.over[id] -= 1) };
 }
 
 export const setLight = (on) => {

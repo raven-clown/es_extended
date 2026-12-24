@@ -3,7 +3,7 @@
   import { awake } from "../../lib/awake.js";
   import { drag } from "../../lib/drag.js";
   import { pop } from "../../lib/motion.js";
-  import { pictureUrl, t } from "../../lib/phone.svelte.js";
+  import { darkens, pictureUrl, t } from "../../lib/phone.svelte.js";
 
   let { pictures, start = 0, onclose } = $props();
   let at = $state(start);
@@ -22,7 +22,7 @@
 </script>
 
 <svelte:window onkeydowncapture={key} />
-<div class="view" bind:this={node} transition:pop={{}} use:drag={{ start: (e) => !e.target.closest("button"), move: (by) => (shift = by.x), end: (by) => { shift = 0; if (Math.abs(by.x) > 70) turn(by.x < 0 ? 1 : -1); else if (by.y > 120) onclose(); } }}>
+<div class="view" bind:this={node} use:darkens={"feed"} transition:pop={{}} use:drag={{ start: (e) => !e.target.closest("button"), move: (by) => (shift = by.x), end: (by) => { shift = 0; if (Math.abs(by.x) > 70) turn(by.x < 0 ? 1 : -1); else if (by.y > 120) onclose(); } }}>
   {#key at}<img src={pictureUrl(pictures[at].name)} alt="" style:transform="translateX({shift}px)" />{/key}
   <button class="rnd gd press" onclick={onclose} aria-label={t("back")}><Icon name="back" size={26} width={2} /></button>
   {#if pictures.length > 1}<p aria-hidden="true">{#each pictures as p, i (p.name)}<i class:on={i === at}></i>{/each}</p>{/if}

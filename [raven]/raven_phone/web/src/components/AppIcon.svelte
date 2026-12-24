@@ -10,6 +10,7 @@
     contacts: ["#f3efe8", "#cfc8bd"],
     feed: ["#ffb545", "#ee5f1f"],
     photos: ["#ffffff", "#eceef2"],
+    music: ["#ff6f91", "#c2255c"],
     clock: ["#1b1d22", "#08090b"],
     bank: ["#23806a", "#0a3c37"],
     calendar: ["#ffffff", "#e9ecf2"],
@@ -50,6 +51,10 @@
           <rect x="9" y="12" width="46" height="40" fill="#ff9d6c" /><rect x="9" y="12" width="46" height="13" fill="#7a78d8" />
           <circle cx="40" cy="28" r="7" fill="#fff0b8" /><path d="M4 54 22 30l12 15 8-8 18 18z" fill="#3a3f86" /><path d="M-2 56 16 40l22 16z" fill="#1fa9a0" />
         </g>
+      {:else if app.id === "music"}
+        <circle cx="37" cy="32" r="19" fill="#23131b" /><g fill="none" stroke="#fff" stroke-opacity=".2" stroke-width="1.2"><circle cx="37" cy="32" r="15" /><circle cx="37" cy="32" r="11.500" /></g><circle cx="37" cy="32" r="6" fill="#ffd3a8" />
+        <rect x="9" y="13" width="30" height="38" rx="5" fill="#fff" />
+        <path d="M19.500 41.500V25l12-2.600v15.800" fill="none" stroke="#c2255c" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" /><circle cx="16.500" cy="41.500" r="3.700" fill="#c2255c" /><circle cx="28.500" cy="38.500" r="3.700" fill="#c2255c" />
       {:else if app.id === "clock"}
         <circle cx="32" cy="32" r="23" fill="#fbfbfc" />
         <path d="M32 12.5v4M32 47.5v4M12.5 32h4M47.5 32h4" stroke="#23262c" stroke-width="2.6" stroke-linecap="round" />

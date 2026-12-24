@@ -114,7 +114,7 @@
     {#if next}<button class="btn press more" onclick={() => load(next)}>{t("feed_rest")}</button>{/if}
   {:else if can("feedReplies")}<p class="none">{t("feed_answers_none")}</p>{/if}
 </Page>
-{#if picking}<PickPicture onclose={() => (picking = false)} onpick={add} />{/if}
+{#if picking}<PickPicture fit="post" onclose={() => (picking = false)} onpick={add} />{/if}
 
 <style>
   .one {
