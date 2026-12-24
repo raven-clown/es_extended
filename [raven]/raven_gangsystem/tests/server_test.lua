@@ -182,6 +182,17 @@ local function database(db)
         return out
     end
     function D.DatabaseCleanRides() return 0 end
+    db.took = db.took or {}
+    function D.DatabaseLoadTook(day)
+        local out = {}
+        for _, t in pairs(db.took) do if t.day == day then out[#out + 1] = copy(t) end end
+        return out
+    end
+    function D.DatabaseTook(gang, identifier, day, entry)
+        db.took[gang .. identifier .. day] = { gang = gang, identifier = identifier, day = day, items = entry.items, weapons = entry.weapons, accounts = entry.accounts }
+    end
+    function D.DatabaseDropTook(gang) for key, t in pairs(copy(db.took)) do if t.gang == gang then db.took[key] = nil end end end
+    function D.DatabaseCleanTook() end
     function D.DatabaseWorkers() return { { identifier = "char9", firstname = "Nina", lastname = "Vale", job = "council", job_grade = 3 } } end
     function D.DatabaseLastDone() return {} end
     function D.DatabaseName(identifier) return world.names[identifier] end
@@ -243,6 +254,76 @@ local function garage()
     return G
 end
 
+--@ raven_vault, raven_squad, raven_radiolist and raven_playersname as far as the gangs know them
+local function vaults()
+    local V = {}
+    function V.groupKinds() return world.vault.kinds end
+    function V.groupVaults(_, group)
+        if world.vault.mute then return nil end
+        local out = {}
+        for key in pairs(world.vault.kinds) do
+            local used = world.vault.used[group .. key] or 0
+            out[#out + 1] = { key = key, id = key .. ":" .. group, empty = used == 0, used = used, capacity = 100, slotsUsed = used, slots = 10 }
+        end
+        table.sort(out, function(a, b) return a.key < b.key end)
+        return out
+    end
+    function V.dropGroup(_, group)
+        if world.vault.mute then return false end
+        world.vault.dropped = group
+        return true
+    end
+    function V.getHistory(_, id, before)
+        world.vault.asked = { id, before }
+        local out = {}
+        for n = (before > 0 and before or #world.vault.lines + 1) - 1, 1, -1 do
+            local line = world.vault.lines[n]
+            if #out < 30 then out[#out + 1] = { n = n, at = n, identifier = line[1], name = line[2], act = line[3], kind = 1, item = "bread", amount = 1 } end
+        end
+        return out
+    end
+    function V.openVault(_, player, key, id) world.vault.opened = { player, key, id } return true end
+    return V
+end
+
+local function squads()
+    local S = {}
+    local list = world.squad.list
+    function S.createSquad(_, name, options)
+        if list[name] or world.squad.mute then return false end
+        list[name] = { label = options.label, color = options.color, like = options.like, members = {} }
+        return true
+    end
+    function S.removeSquad(_, name) local was = list[name] list[name] = nil return was ~= nil end
+    function S.addMember(_, name, player) if not list[name] then return false end list[name].members[player] = true return true end
+    function S.removeMember(_, name, player) if not list[name] then return false end list[name].members[player] = nil return true end
+    return S
+end
+
+local function radios()
+    local R = {}
+    local radio = world.radio
+    function R.allowChannel(_, player, channel, value) radio.may[player .. ":" .. channel] = value ~= false or nil return true end
+    function R.getChannel(_, player) return radio.on[player] or 0 end
+    function R.setChannel(_, player, channel)
+        if channel > 0 and not radio.may[player .. ":" .. channel] then return false end
+        radio.on[player] = channel > 0 and channel or nil
+        return true
+    end
+    return R
+end
+
+local function tags()
+    return { set = function(_, player, options) world.tags[player] = options.tag and options.tag .. (options.color or "") or nil return true end }
+end
+
+local function mapOf(id)
+    local squad, out = world.squad.list["gang:" .. id], {}
+    for player in pairs(squad and squad.members or {}) do out[#out + 1] = player end
+    table.sort(out)
+    return squad and squad.label .. table.concat(out, " ") or nil
+end
+
 local NOW <const> = 1800000000
 local real_time = os.time
 
@@ -262,7 +343,10 @@ local function boot(players, change, db)
     GetInvokingResource = function() return "other" end
     GetConvar = function(_, fallback) return fallback end
     world.garage = { state = "started", ready = true, cars = db and db.cars_there or {} }
-    GetResourceState = function(name) return name == "raven_logs" and "started" or name == "raven_garage" and world.garage.state or "missing" end
+    world.vault = { state = "started", kinds = { gang = { label = "Gang vault", icon = "users", levels = 4 }, gang_boss = { label = "Leaders' vault", levels = 4 } }, used = {}, lines = {} }
+    world.squad, world.radio, world.tags = { state = "started", list = {} }, { state = "started", may = {}, on = {} }, {}
+    local states = { raven_garage = world.garage, raven_vault = world.vault, raven_squad = world.squad, raven_radiolist = world.radio }
+    GetResourceState = function(name) return states[name] and states[name].state or (name == "raven_logs" or name == "raven_playersname") and "started" or "missing" end
     AddEventHandler = function(name, fn)
         world.events[name] = world.events[name] or {}
         table.insert(world.events[name], fn)
@@ -318,7 +402,8 @@ local function boot(players, change, db)
     exports = setmetatable({}, {
         __call = function(_, name, fn) world.exported[name] = fn end,
         __index = function(_, name)
-            if name == "raven_garage" then return garage() end
+            local others = { raven_garage = garage, raven_vault = vaults, raven_squad = squads, raven_radiolist = radios, raven_playersname = tags }
+            if others[name] then return others[name]() end
             if name == "raven_logs" then return { log = function(_, entry) world.logs[#world.logs + 1] = entry end } end
             return {
                 getSharedObject = function() return ESX end,
@@ -334,17 +419,18 @@ local function boot(players, change, db)
     })
     for _, path in ipairs({
         "raven_lib/shared/domain/notice.lua", "raven_lib/adapters/hooks.lua", "raven_gangsystem/config/config.general.lua", "raven_gangsystem/config/config.members.lua",
-        "raven_gangsystem/config/config.council.lua", "raven_gangsystem/config/config.story.lua", "raven_gangsystem/config/config.garage.lua", "raven_gangsystem/config/config.types.lua", "raven_gangsystem/config/types/family.lua", "raven_gangsystem/config/types/gang.lua",
+        "raven_gangsystem/config/config.council.lua", "raven_gangsystem/config/config.story.lua", "raven_gangsystem/config/config.garage.lua", "raven_gangsystem/config/config.vault.lua", "raven_gangsystem/config/config.together.lua", "raven_gangsystem/config/config.types.lua", "raven_gangsystem/config/types/family.lua", "raven_gangsystem/config/types/gang.lua",
         "raven_gangsystem/config/types/lady.lua", "raven_gangsystem/config/types/mc.lua", "raven_gangsystem/config/config.locale.lua", "raven_gangsystem/config/config.events.lua",
         "raven_gangsystem/shared/domain/limits.lua", "raven_gangsystem/shared/domain/text.lua", "raven_gangsystem/shared/domain/kinds.lua", "raven_gangsystem/shared/domain/deeds.lua", "raven_gangsystem/shared/domain/council.lua", "raven_gangsystem/shared/domain/story.lua", "raven_gangsystem/shared/domain/cars.lua",
         "raven_gangsystem/shared/domain/window.lua", "raven_gangsystem/config/functions/config.framework.server.lua", "raven_gangsystem/config/functions/config.functions.server.lua", "raven_gangsystem/config/functions/config.garage.server.lua",
-        "raven_gangsystem/shared/domain/book.lua", "raven_gangsystem/shared/domain/rules.lua",
+        "raven_gangsystem/config/functions/config.vault.server.lua", "raven_gangsystem/config/functions/config.together.server.lua",
+        "raven_gangsystem/shared/domain/book.lua", "raven_gangsystem/shared/domain/rules.lua", "raven_gangsystem/shared/domain/vault.lua", "raven_gangsystem/shared/domain/together.lua",
     }) do
         load_module(path)
     end
     for name, fn in pairs(database(world.db)) do Config[name] = fn end
     if change then change(Config) end
-    for _, name in ipairs({ "state", "views", "cards", "stories", "cars", "gangs", "council", "clock", "main", "exports" }) do
+    for _, name in ipairs({ "state", "views", "cards", "stories", "cars", "vault", "together", "gangs", "council", "clock", "main", "exports" }) do
         load_module("raven_gangsystem/server/" .. name .. ".lua")
     end
     world.sent = {}
@@ -584,7 +670,7 @@ end)
 
 test("the_limits_of_an_event_grow_with_the_config", function()
     boot(PEOPLE())
-    eq({ world.limits.act.entries, world.limits.act.string }, { 136, 1024 })
+    eq({ world.limits.act.entries, world.limits.act.string }, { 160, 1024 })
     boot(PEOPLE(), function(config)
         for i = 1, 40 do config.Rights[#config.Rights + 1] = { group = "x", name = "right" .. i } end
         config.NoticeLength = 500
@@ -1207,7 +1293,7 @@ end)
 test("every_text_the_server_names_is_in_the_locale", function()
     boot(PEOPLE())
     local missing = {}
-    for _, path in ipairs({ "server/gangs.lua", "server/main.lua", "server/council.lua", "server/stories.lua", "server/cars.lua", "shared/domain/cars.lua", "shared/domain/story.lua", "shared/domain/rules.lua", "shared/domain/book.lua", "shared/domain/text.lua" }) do
+    for _, path in ipairs({ "server/gangs.lua", "server/main.lua", "server/council.lua", "server/stories.lua", "server/cars.lua", "server/vault.lua", "server/together.lua", "shared/domain/cars.lua", "shared/domain/story.lua", "shared/domain/rules.lua", "shared/domain/book.lua", "shared/domain/text.lua" }) do
         local code = __read("raven_gangsystem/" .. path)
         for key in code:gmatch('return nil, "([%w_]+)"') do if not Config.Locale[key] then missing[#missing + 1] = key end end
         for key in code:gmatch('FrameworkNotify%([^"\n]-"([%w_]+)"') do if not Config.Locale[key] and key ~= "info" then missing[#missing + 1] = key end end
@@ -1883,6 +1969,238 @@ test("only_who_may_put_one_in_reads_their_own_vehicles", function()
     eq({ #rows, rows[1].plate, rows[1].lend, rows[1].give }, { 1, "BOB 1", true, "Rented" })
 end)
 
+local api = function(name, ...) return world.exported[name](...) end
+
+--@ Ann leads, Bob is the deputy, Cat is a member
+local function safe(change, db)
+    local id = motor(change, db)
+    world.vault.lines = { { "char1", "Ann", 1 }, { "char2", "Bob", 2 }, { "@staff", "", 2 } }
+    return id
+end
+
+test("the_vaults_ask_the_gang_who_may_do_what", function()
+    local id = safe()
+    eq(api("getVaultGangs", "char2"), { { id = id, name = "The Hawks", vaults = { "gang", "gang_boss" } } })
+    eq(api("getVaultGangs", "char3")[1].vaults, { "gang" })
+    eq({ api("getVaultGangs", "char4"), api("getVaultGangs", nil) }, { {}, nil })
+    eq(api("vaultRights", id, "char2", "gang_boss"), { "put", "take", "craft", "history" })
+    eq(api("vaultRights", id, "char3", "gang"), { "put", "history" })
+    eq({ api("vaultRights", id, "char3", "gang_boss"), api("vaultRights", id, "char4", "gang"), api("vaultRights", id, "char1", "other"), api("vaultRights", 999, "char1", "gang"), api("vaultRights", nil, "char1", "gang") }, {})
+    eq({ api("vaultLevel", id, "gang"), api("vaultLevel", 999, "gang") }, { 3, 0 })
+    act(1, "ranks", id, { member = { label = "Crew", rights = { "seen" } } })
+    eq({ api("vaultRights", id, "char3", "gang"), api("getVaultGangs", "char3") }, { nil, {} })
+    act(2, "leave", id)
+    eq({ api("vaultRights", id, "char2", "gang") }, {})
+end)
+
+test("without_the_switch_or_before_the_gangs_were_read_no_vault_opens", function()
+    local id = safe(function(config) config.Features.vault = false end)
+    eq({ api("getVaultGangs", "char1"), api("vaultRights", id, "char1", "gang"), api("vaultLeft", id, "char1", "gang", "items", "bread") }, { {}, nil, 0 })
+    eq({ look(1, "vaults", id) }, { nil, "no_right" })
+    id = safe(function(config) config.Defaults.tiers[2].features = { vault = false } end)
+    eq({ #api("getVaultGangs", "char1"), look(1, "own", id).own.gang.vault }, { 0, nil })
+    GangState.ready = false
+    eq({ api("getVaultGangs", "char1"), api("vaultRights", id, "char1", "gang") }, {})
+end)
+
+test("the_window_shows_the_vaults_a_member_may_open", function()
+    local id = safe()
+    world.vault.used["gang:" .. id .. "gang"] = 12
+    eq(look(1, "own", id).own.gang.vault, true)
+    local page = look(2, "vaults", id)
+    eq({ #page.rows, page.rows[1].key, page.rows[1].label, page.rows[1].used, page.rows[1].capacity, page.rows[2].least, page.day }, { 2, "gang", "Gang vault", 12, 100, 2, nil })
+    eq({ #look(3, "vaults", id).rows, look(4, "vaults", id) }, { 1, nil, "no_right" })
+    eq(#look(9, "vaults", id).rows, 2)
+    world.vault.mute = true
+    eq({ look(1, "vaults", id) }, { nil, "no_vault" })
+    world.vault.mute, world.vault.state = nil, "stopped"
+    eq({ look(1, "own", id).own.gang.vault, look(1, "vaults", id) }, { nil, nil, "no_right" })
+end)
+
+test("the_history_of_a_vault_names_nobody_by_identifier", function()
+    local id = safe(function(config) config.Vault.rows = 2 end)
+    local page = look(3, "stored", id, "gang")
+    eq({ page.rows[1].staff, page.rows[1].by, page.rows[2].by, page.rows[2].act, page.more }, { true, nil, "Bob", 2, 2 })
+    for _, row in ipairs(page.rows) do eq(row.identifier, nil) end
+    page = look(3, "stored", id, "gang", page.more)
+    eq({ #page.rows, page.rows[1].by, page.more, world.vault.asked[1] }, { 1, "Ann", false, "gang:gang:" .. id })
+    eq({ look(3, "stored", id, "gang_boss") }, { nil, "no_right" })
+    eq({ look(3, "stored", id, "personal") }, { nil, "no_right" })
+    eq({ look(4, "stored", id, "gang") }, { nil, "no_right" })
+    eq(#look(9, "stored", id, "gang_boss").rows, 2)
+end)
+
+test("history_of_the_vault_has_a_switch", function()
+    local id = safe(function(config) config.Features.vaultHistory = false end)
+    eq({ api("vaultRights", id, "char3", "gang"), look(3, "stored", id, "gang") }, { { "put" }, nil, "no_right" })
+end)
+
+local function limited(config)
+    config.Features.vaultLimit = true
+    config.Vault.perDay = { deputy = { items = 5, weapons = 1 }, member = { items = 0 } }
+end
+
+test("a_member_takes_out_as_much_as_the_day_allows", function()
+    local id = safe(limited)
+    eq({ api("vaultLeft", id, "char2", "gang", "items", "bread"), api("vaultLeft", id, "char2", "gang", "accounts", "money"), api("vaultLeft", id, "char1", "gang", "items", "bread") }, { 5, false, false })
+    api("tookFromVault", id, "char2", "gang", "items", "bread", 3)
+    api("tookFromVault", id, "char2", "gang_boss", "items", "water", 1)
+    api("tookFromVault", id, "char2", "gang", "weapon", "WEAPON_BAT", 1)
+    eq({ api("vaultLeft", id, "char2", "gang", "items", "water"), api("vaultLeft", id, "char2", "gang", "weapon", "WEAPON_BAT") }, { 1, 0 })
+    eq(look(2, "vaults", id).day, { { what = "items", most = 5, left = 1 }, { what = "weapons", most = 1, left = 0 } })
+    eq({ api("vaultLeft", id, "char4", "gang", "items", "bread"), api("vaultLeft", id, "char2", "gang", "else", "bread") }, { 0, 0 })
+    local db = world.db
+    boot(PEOPLE(), limited, db)
+    eq(api("vaultLeft", id, "char2", "gang", "items", "bread"), 1)
+    world.clock = world.clock + 86400
+    eq(api("vaultLeft", id, "char2", "gang", "items", "bread"), 5)
+end)
+
+test("who_leaves_and_comes_back_does_not_get_a_new_day", function()
+    local id = safe(limited)
+    api("tookFromVault", id, "char2", "gang", "items", "bread", 5)
+    api("removeMember", id, 2, nil, 0)
+    api("addMember", id, 2)
+    api("setRank", id, 2, 2)
+    eq(api("vaultLeft", id, "char2", "gang", "items", "bread"), 0)
+end)
+
+test("wrong_limits_let_nothing_out_and_are_told", function()
+    local id = safe(function(config)
+        config.Features.vaultLimit = true
+        config.Vault.perDay = { deputy = { items = "many", food = 1 }, boss = { items = 1 }, member = 5 }
+    end)
+    eq({ api("vaultLeft", id, "char2", "gang", "items", "bread"), api("vaultLeft", id, "char3", "gang", "accounts", "money") }, { 0, 0 })
+    eq(#world.said, 4)
+    id = safe(function(config) config.Features.vaultLimit, config.Vault.perDay = true, 5 end)
+    eq({ api("vaultLeft", id, "char1", "gang", "items", "bread"), #world.said }, { 0, 1 })
+end)
+
+test("a_vault_opens_from_the_window_only_with_the_switch_and_not_in_a_closed_place", function()
+    local id = safe()
+    eq({ act(1, "vault_open", id, "gang") }, { nil, "no_right" })
+    id = safe(function(config)
+        config.Features.vaultAnywhere = true
+        config.Vault.blocked = { { coords = { x = 100.0 }, radius = 10.0 } }
+    end)
+    eq({ act(3, "vault_open", id, "gang"), act(3, "vault_open", id, "gang_boss") }, { true, nil, "no_right" })
+    eq(world.vault.opened, { 3, "gang", "gang:gang:" .. id })
+    world.players[3].x = 95.0
+    eq({ act(3, "vault_open", id, "gang") }, { nil, "vault_not_here" })
+    eq({ act(4, "vault_open", id, "gang") }, { nil, "no_gang" })
+    id = safe(function(config) config.Features.vaultAnywhere, config.Vault.blocked = true, { coords = { x = 1.0 } } end)
+    eq({ act(3, "vault_open", id, "gang"), #world.said }, { nil, 1 })
+end)
+
+test("a_gang_with_something_in_its_vaults_is_not_disbanded_by_its_leader", function()
+    local id = safe()
+    world.vault.used["gang:" .. id .. "gang_boss"] = 1
+    eq({ act(1, "disband", id, "HWK") }, { nil, "vault_full" })
+    world.vault.mute = true
+    eq({ act(1, "disband", id, "HWK") }, { nil, "no_vault" })
+    world.vault.mute, world.vault.used = nil, {}
+    eq(act(1, "disband", id, "HWK"), true)
+    eq({ api("vaultRights", id, "char1", "gang") }, {})
+end)
+
+test("the_vaults_of_a_gang_go_when_it_is_gone_for_good", function()
+    local id = safe(limited)
+    api("tookFromVault", id, "char2", "gang", "items", "bread", 5)
+    api("disband", id)
+    world.clock = world.clock + 8 * 86400
+    world.vault.mute = true
+    eq({ Gangs.remove(id) }, { nil, "failed" })
+    eq({ world.vault.dropped, GangState.gone[id] ~= nil }, { nil, true })
+    world.vault.mute = nil
+    eq({ Gangs.remove(id), world.vault.dropped, next(world.db.took) }, { true, "gang:" .. id, nil })
+end)
+
+test("a_server_without_vaults_does_not_wait_for_them", function()
+    local id = safe()
+    world.vault.state = "missing"
+    api("disband", id)
+    eq(Gangs.remove(id), true)
+end)
+
+test("somebody_who_looks_at_the_vaults_hears_of_a_change", function()
+    local id = safe()
+    look(1, "vaults", id)
+    look(2, "own", id)
+    world.sent = {}
+    world.events["raven_vault:group"][1]("gang:" .. id, "gang")
+    world.events["raven_vault:group"][1]("family:1", "gang")
+    timers()
+    eq({ #sent("vault", 1), #sent("vault", 2), #sent("vault", 3) }, { 1, 0, 0 })
+end)
+
+test("a_vault_the_config_names_wrong_is_told_and_not_shown", function()
+    local id = safe(function(config) config.Defaults.vaults = { { name = "gang" }, { name = "cellar" }, { name = "gang" }, 5 } end)
+    eq({ #look(1, "vaults", id).rows, #world.said }, { 1, 9 })
+end)
+
+test("members_who_are_here_share_the_map", function()
+    local id = motor()
+    eq({ mapOf(id), world.squad.list["gang:" .. id].color, world.squad.list["gang:" .. id].like }, { "[HWK]1 2 3", 0xce702eff, "gang" })
+    act(2, "leave", id)
+    eq(mapOf(id), "[HWK]1 3")
+    api("edit", id, { tag = "NEW", color = "2c968c" })
+    eq({ mapOf(id), world.squad.list["gang:" .. id].color }, { "[NEW]1 3", 0x2c968cff })
+    source = 3
+    world.events.playerDropped[1]()
+    source = nil
+    eq(mapOf(id), "[NEW]1")
+    api("disband", id)
+    eq(world.squad.list["gang:" .. id], nil)
+    api("restore", id)
+    eq(mapOf(id), "[NEW]1")
+end)
+
+test("the_map_comes_back_with_its_resource", function()
+    local id = motor()
+    world.squad.state, world.squad.list = "stopped", {}
+    act(2, "leave", id)
+    world.squad.state = "started"
+    for _, fn in ipairs(world.events.onServerResourceStart) do fn("raven_squad") end
+    eq(mapOf(id), "[HWK]1 3")
+end)
+
+test("a_tier_without_the_map_or_the_radio_ends_them", function()
+    local id = motor(function(config) config.Defaults.tiers[5].features = { map = false, radio = false } end)
+    eq({ mapOf(id), next(world.radio.may) ~= nil }, { "[HWK]1 2 3", true })
+    api("setTier", id, "F")
+    eq({ mapOf(id), next(world.radio.may), api("getRadio", id) }, {})
+end)
+
+test("every_gang_has_a_channel_of_its_own", function()
+    local id = motor(function(config) config.Radio.last = 901 end)
+    local channel = api("getRadio", id)
+    eq({ channel, look(1, "own", id).own.gang.radio, look(9, "office", id).gang.radio }, { 900 + (id - 1) % 2, channel, nil })
+    eq({ act(2, "radio", id), world.radio.on[2] }, { true, channel })
+    eq({ act(4, "radio", id) }, { nil, "no_gang" })
+    act(2, "leave", id)
+    eq({ world.radio.on[2], world.radio.may["2:" .. channel], world.radio.may["1:" .. channel] }, { nil, nil, true })
+    local other = api("create", { type = "gang", name = "Owls", tag = "OWL" }, 4)
+    local third = api("create", { type = "mc", name = "Bears", tag = "BRS" }, 9)
+    eq({ api("getRadio", other) == channel, api("getRadio", third), #world.said }, { false, nil, 1 })
+end)
+
+test("the_tag_shows_only_with_its_switch", function()
+    motor()
+    eq(world.tags, {})
+    local id = motor(function(config) config.Features.names = true end)
+    eq(world.tags, { "HWK#ce702e", "HWK#ce702e", "HWK#ce702e" })
+    act(3, "leave", id)
+    eq(world.tags[3], nil)
+end)
+
+test("nothing_is_shared_without_the_other_resources", function()
+    boot(PEOPLE())
+    world.squad.state, world.radio.state = "missing", "missing"
+    local id = found(1)
+    eq({ next(world.squad.list), look(1, "own", id).own.gang.radio, #world.said }, { nil, nil, 0 })
+    eq({ act(1, "radio", id) }, { nil, "no_radio" })
+end)
+
 test("every_query_gets_as_many_values_as_it_asks_for", function()
     local wrong, asked = {}, 0
     local function check(query, values)
@@ -1928,6 +2246,10 @@ test("every_query_gets_as_many_values_as_it_asks_for", function()
     Config.DatabaseWorkers({ "council" }, 10)
     Config.DatabaseLastDone({ "a" })
     Config.DatabaseName("a")
+    Config.DatabaseLoadTook(20261225)
+    Config.DatabaseTook(1, "a", 20261225, { items = 1, weapons = 0, accounts = 0 })
+    Config.DatabaseDropTook(1)
+    Config.DatabaseCleanTook(20261225)
     Config.DatabaseCleanHistory(true, 1, 10)
     Config.DatabaseLoadStories()
     Config.DatabaseStories({ 1, 2 })

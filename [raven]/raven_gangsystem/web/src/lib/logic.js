@@ -36,9 +36,13 @@ export function pagesOf(config, council) {
 // The gang only says how many vehicles fit while the garage runs
 export const hasCars = (config, gang) => gang.cars != null && !!config.cars && on(config, "cars", gang);
 
+// The gang only says that it has vaults while raven_vault runs
+export const hasVault = (config, gang) => !!gang.vault && !!config.vault && on(config, "vault", gang);
+
 export function tabsOf(config, gang, me) {
   const out = ["members"];
   if (hasCars(config, gang)) out.push("cars");
+  if (hasVault(config, gang) && has(config, me.mask, "vault_open")) out.push("vault");
   if (on(config, "history", gang) && has(config, me.mask, "history")) out.push("history");
   if (on(config, "ranks", gang) && me.rank === 1) out.push("ranks");
   return out;
@@ -451,3 +455,28 @@ export function rideText(config, row, t) {
 }
 
 export const carPictures = (config, car) => (config.cars.images && car.code ? [...new Set([car.code, car.code.toLowerCase()])].map((code) => `${config.cars.images}${encodeURIComponent(code)}${config.cars.ext}`) : []);
+
+// Vaults
+export const amountOf = (value, tag) => Number(value || 0).toLocaleString(tag || "en-GB");
+
+export const fullOf = (used, most) => (most > 0 ? Math.min(1, Math.max(0, (used || 0) / most)) : 0);
+
+export const vaultWho = (config, gang, vault, t) => (vault.least ? carWho(config, gang, { least: vault.least }, t) : t.vault_who_all);
+
+const STORED = ["put", "take", "used", "given"];
+
+// One line of who moved what: { text, count, add, by }
+export function storedText(row, t, tag) {
+  const what = STORED[row.act - 1];
+  const add = what === "put" || what === "given";
+  return { text: t[`stored_${what}`] || "", count: `${add ? "+" : "-"}${row.kind === 2 ? money(row.amount, tag) : amountOf(row.amount, tag)}`, add, by: row.staff ? t.stored_staff : row.by || t.by_script };
+}
+
+// What a member may still take out today
+export const dayLeft = (day, t, tag) =>
+  (day || []).map(({ what, most, left }) => {
+    const text = (value) => (what === "accounts" ? money(value, tag) : amountOf(value, tag));
+    return { what, label: t[`day_${what}`], text: fill(t.count_of, { count: text(left), most: text(most) }), none: !left };
+  });
+
+export const itemPictures = (config, item) => (config.vault?.images && item ? [...new Set([item, item.toLowerCase()])].map((name) => `${config.vault.images}${encodeURIComponent(name)}${config.vault.ext}`) : []);
