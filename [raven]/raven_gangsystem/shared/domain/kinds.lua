@@ -140,14 +140,19 @@ local function resources(given)
     if type(given) ~= "table" then
         given = { given }
     end
-    local out = {}
-    for i, name in ipairs(given) do
+    local count, out = 0, {}
+    for _ in pairs(given) do
+        count = count + 1
+    end
+    --@ A gap or a key with a name is one entry less here, a name must not get lost
+    for i = 1, count do
+        local name = given[i]
         if type(name) ~= "string" or name == "" then
             return nil
         end
         out[i] = name
     end
-    return #out > 0 and out or nil
+    return count > 0 and out or nil
 end
 
 local function rightsOf(list, features, say)

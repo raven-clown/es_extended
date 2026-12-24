@@ -188,8 +188,20 @@ test("nobody pays bills for the gang without the bank, the bills or their switch
     end
 end)
 
+test("rights for vehicles go with the vehicles of a type and a tier", function()
+    local function can(change)
+        local kinds = config(change)
+        local kind, out = kinds.of.gang, {}
+        for _, name in ipairs({ "car_take", "car_rules", "car_lock" }) do out[#out + 1] = Kinds.has(kinds, name, kind, kind.tiers[1], yes) end
+        return out
+    end
+    eq(can(), { true, true, true })
+    eq(can(function(c) c.Types[1].def.features = { cars = false } end), { false, false, false })
+    eq(can(function(c) c.Defaults.tiers[1].features = { cars = false } end), { false, false, false })
+end)
+
 test("a right that names its resources wrong is left out", function()
-    for _, wrong in ipairs({ 5, {}, { "raven_banking", 7 } }) do
+    for _, wrong in ipairs({ 5, false, {}, { "raven_banking", 7 }, { "raven_banking", nil, "raven_billing" }, { "raven_banking", bills = "raven_billing" } }) do
         local kinds, problems = config(function(c) c.Rights[#c.Rights + 1] = { group = "gang", name = "shop", resource = wrong } end)
         eq({ kinds.rights.known.shop, problems }, { nil, { "Config.Rights: resource of shop has to be a name or a list of names" } })
     end

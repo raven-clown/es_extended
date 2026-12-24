@@ -144,7 +144,7 @@ The names of a type, a tier and a rank are saved in the database. Change the `la
 | `bank_bill` | Pay bills from the account. It does not allow taking money out |
 | `bank_manage` | Change the name, colour, notices and PIN of the account. It does not allow taking money out |
 
-The rights for vehicles are there while raven_garage runs, the ones for the account while raven_banking runs. The account itself belongs to raven_banking, which asks for the rights. Version 1.3.0 of it has no accounts for gangs yet. `bank_bill` needs raven_billing next to it, and a version of both that knows gangs. Giving the lead away, the page with the ranks and disbanding belong to the leader. Add a right for your own script to `Config.Rights`, it shows up on the page with the ranks:
+The rights for vehicles are there while raven_garage runs, the ones for the account while raven_banking runs. The account itself belongs to raven_banking, which asks for the rights. `bank_bill` needs raven_billing next to it. Until there are versions of both that know gangs, these rights can be set and do nothing. Giving the lead away, the page with the ranks and disbanding belong to the leader. Add a right for your own script to `Config.Rights`, it shows up on the page with the ranks while the resource runs. With a list like `{ "my_shop", "my_bank" }` all of them have to run:
 
 ```lua
 { group = "gang", name = "shop", label = "Use the shop", resource = "my_shop" },

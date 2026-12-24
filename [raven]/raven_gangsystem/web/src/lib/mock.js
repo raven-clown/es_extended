@@ -29,6 +29,7 @@ const RIGHTS = [
   ["bank_bill", "bank", "bankBills"],
   ["bank_manage", "bank", "bank"],
 ];
+const WHOLE = { carRules: "cars", carLock: "cars", bankBills: "bank" };
 const ALL = RIGHTS.map((r) => r[0]);
 const COUNCIL = ["see", "create", "edit", "disband", "restore", "add", "kick", "rank", "wait", "protect", "log", "story", "score"];
 const DEEDS = "created disbanded restored joined added left kicked rank leader reserve main rights notice name tag look tier most marks protected unprotected wait_cleared story_new story_edit story_start story_pause story_resume story_end story_cancel score car_lent car_given car_back car_gone car_lock car_unlock car_rules".split(" ");
@@ -66,7 +67,7 @@ const config = {
   logos: [],
   logoBy: "council",
   marks: on("marks") ? [{ name: "blacklist", label: "Blacklist", color: "red" }] : [],
-  rights: RIGHTS.map(([name, group, feature], bit) => ({ name, bit, group, feature })).filter((r) => !r.feature || on(r.feature)),
+  rights: RIGHTS.map(([name, group, feature], bit) => ({ name, bit, group, feature, whole: WHOLE[feature] })).filter((r) => !r.feature || on(r.feature)),
   types: [
     kind("gang", "Gang"),
     kind("family", "Family", { tiers: tiers([["Gold", 20, 0], ["Silver", 15, 0], ["Bronze", 10, 0]]) }),
