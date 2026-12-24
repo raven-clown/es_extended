@@ -60,7 +60,7 @@ end
 
 ---@param account string|nil
 function Config.DatabaseBillFrom(id, uid, account, tries)
-    return MySQL.update.await(("UPDATE `%s` SET `account` = ?, `tries` = ? WHERE `bill` = ? AND `uid` = ?"):format(PEOPLE), { account, tries, id, uid })
+    return MySQL.update.await(("UPDATE `%s` SET `account` = NULLIF(?, ''), `tries` = ? WHERE `bill` = ? AND `uid` = ?"):format(PEOPLE), { account or "", tries, id, uid })
 end
 
 function Config.DatabaseCloseBill(id)
