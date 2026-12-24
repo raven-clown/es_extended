@@ -50,7 +50,7 @@ export async function loadBank() {
   const { accounts, recent, sign, format, note, phones, page, sends, typed, signs, envelope, schedule, approvals } = value;
   const list = Array.isArray(accounts) ? accounts : [];
   Object.assign(bank, {
-    accounts: list.map(([number, name, label, color, balance]) => ({ number, name: name || null, label: label || null, color: /^#[0-9a-f]{6}$/i.test(color) ? color : "#0aaffb", balance })),
+    accounts: list.map(([number, name, label, color, balance]) => ({ number, name: name || null, label: label || null, color: /^#[0-9a-f]{6}$/i.test(color) ? color : "#0aaffb", balance: balance === false ? null : balance })),
     recent: (Array.isArray(recent) ? recent : []).map(([number, person]) => ({ number, person: person || null })),
     sign: sign || "", format: format || "", note: note || 60, phones, page, sends: sends !== false, typed: typed !== false, signs: signs === true, envelope: envelope || null, schedule: schedule || null, waits: approvals ? (Array.isArray(approvals) ? approvals : []).map(readWait) : null, failed: null,
   });

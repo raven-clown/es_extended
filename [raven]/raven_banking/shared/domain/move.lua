@@ -28,6 +28,9 @@ for i, name in ipairs(Move.DEEDS) do
     Move.DEED[name] = i
 end
 
+--@ A finished move is only needed while somebody could send its reference again
+Move.KEEP_DAYS = 30
+
 --@ States of an account
 Move.OPEN, Move.CLOSED, Move.PENDING = 1, 2, 3
 

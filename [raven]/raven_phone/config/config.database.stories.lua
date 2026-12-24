@@ -126,8 +126,9 @@ function Config.DatabaseSeenBy(id, after, most)
 end
 
 --@ After an account became private, or is not any more
+---@return table query For DatabaseSetPrivate
 function Config.DatabaseOpenStories(uid, open)
-    return MySQL.update.await(("UPDATE `%s` SET `open` = ? WHERE `author` = ? AND `audience` = 0"):format(STORIES), { open and 1 or 0, uid })
+    return { query = ("UPDATE `%s` SET `open` = ? WHERE `author` = ? AND `audience` = 0"):format(STORIES), values = { open and 1 or 0, uid } }
 end
 
 function Config.DatabaseWipeStories(uid)

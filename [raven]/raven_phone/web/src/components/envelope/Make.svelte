@@ -36,7 +36,7 @@
   const amount = $derived(Number(typed) || 0);
   const problem = $derived.by(() => {
     if (amount > rule.most) return t("bank_most", money(rule.most));
-    if (mine && amount + fee > mine.balance) return t("bank_no_money");
+    if (mine && mine.balance !== null && amount + fee > mine.balance) return t("bank_no_money");
     return amount && amount < shares ? t("envelope_least", money(shares)) : "";
   });
   let turn = 0;
@@ -94,7 +94,7 @@
         </div>
       {/if}
       <label class="note"><Icon name="edit" size={20} /><input bind:value={wish} maxlength={letters} placeholder={t("envelope_wish_hint")} disabled={busy} /></label>
-      <Row label={mine ? nameOf(mine) : ""} text={mine ? account(mine.number) : ""} value={mine && !phone.settings.cover ? money(mine.balance) : ""} go={bank.accounts.length > 1} onclick={bank.accounts.length > 1 ? () => (choosing = true) : null}>{#snippet lead()}<i class="chip" style:--c={mine?.color}></i>{/snippet}</Row>
+      <Row label={mine ? nameOf(mine) : ""} text={mine ? account(mine.number) : ""} value={mine && !phone.settings.cover && mine.balance !== null ? money(mine.balance) : ""} go={bank.accounts.length > 1} onclick={bank.accounts.length > 1 ? () => (choosing = true) : null}>{#snippet lead()}<i class="chip" style:--c={mine?.color}></i>{/snippet}</Row>
     </div>
     <Keys bind:value={typed} still={busy} low />
   </div>

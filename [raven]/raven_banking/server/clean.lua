@@ -5,8 +5,6 @@ BankClean = {}
 local Clean, M = BankClean, BankMove
 local REST <const> = 250
 local PART <const> = 500
---@ A finished move is only needed while somebody could send its reference again
-local MOVES_DAYS <const> = 30
 --@ Approvals, payrolls and schedules that are over
 local OFFICE_DAYS <const> = 60
 --@ An envelope can be open for 30 days, after that it can still be read for a while
@@ -38,7 +36,7 @@ function Clean.old()
         end)
     end
     local moves = each(function()
-        return Config.DatabaseCleanMoves(M.from(os.time() - MOVES_DAYS * 86400), batch)
+        return Config.DatabaseCleanMoves(M.from(os.time() - M.KEEP_DAYS * 86400), batch)
     end)
     each(function()
         return Config.DatabaseCleanEnvelopes(M.from(os.time() - ENVELOPES_DAYS * 86400), 500)

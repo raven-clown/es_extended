@@ -137,7 +137,7 @@ Voice is in `config/functions/config.voice.server.lua` and `config.voice.client.
 | --- | --- |
 | Everybody | The whole city. With a private account it is for followers |
 | Followers | Who follows the writer |
-| Close friends | Who the writer put on the list, out of the followers. Nobody is told that they are on it |
+| Close friends | Who the writer put on the list, out of the followers. Nobody is told when they are put on it, a star is on what was written for them |
 
 - Whoever wants to follow a private account asks for it, and the owner lets them or not. Until then they see the name, the picture and the numbers, no posts and no stories
 - Turning the account back lets everybody in who asked

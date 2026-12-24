@@ -3,10 +3,12 @@
   import Announcement from "./components/Announcement.svelte";
   import Compose from "./components/Compose.svelte";
   import Countdown from "./components/Countdown.svelte";
+  import EdgeBar from "./components/EdgeBar.svelte";
   import Note from "./components/Note.svelte";
   import Progress from "./components/Progress.svelte";
   import Prompt from "./components/Prompt.svelte";
-  import { applyLook } from "./lib/look.js";
+  import { designOf } from "./lib/designs.js";
+  import { applyLook, atEdge } from "./lib/look.js";
   import { fetchNui, inGame, onNuiMessage } from "./lib/nui.js";
   import { createPanels } from "./lib/panels.js";
   import { createSounds } from "./lib/sound.js";
@@ -80,6 +82,16 @@
     return [...map.values()];
   });
 
+  const designs = $derived(Object.fromEntries(PARTS.map(([part]) => [part, designOf(setup, part)])));
+  const bars = $derived(shown.filter(({ part, entry }) => part === "progress" && atEdge(designs.progress, entry.note.position)));
+
+  // The shade behind a position goes with the last thing that needs it
+  const shadeOf = (zone) => {
+    const list = PARTS.flatMap(([part]) => (designs[part].shade && zone[part]) || []);
+    return list.length ? (list.some((entry) => entry.open) ? "on" : "off") : "";
+  };
+  const narrow = (part, list) => part === "progress" && designs.progress.panel && list.some((entry) => entry.note.style === "ring");
+
   const handlers = {
     show: ({ note, serial, own }) => stack.push(note, serial, own),
     remove: ({ serial }) => stack.remove(serial),
@@ -133,11 +145,17 @@
 <div class="screen" class:is-hidden={hidden}>
   {#each zones as zone (zone.position)}
     <div class="zone" data-x={zone.x} data-y={zone.y} style={zone.room}>
+      {#if shadeOf(zone)}<div class="shade {shadeOf(zone)}"></div>{/if}
       {#each PARTS as [part, Card] (part)}
         {#if zone[part]}
-          <div class="lane {part}" class:narrow={part === "progress" && zone[part].some((entry) => entry.note.style === "ring")} class:up={(zone.y === "bottom") !== !!setup.newestAtEdge}>
+          <div
+            class="lane {part} d-{designs[part].name}"
+            class:narrow={narrow(part, zone[part])}
+            class:empty={!zone[part].some((entry) => entry.open)}
+            class:up={(zone.y === "bottom") !== !!setup.newestAtEdge}
+          >
             {#each zone[part] as entry (entry.key)}
-              <Card {entry} {setup} down={holding} />
+              <Card {entry} {setup} design={designs[part]} down={holding} />
             {/each}
           </div>
         {/if}
@@ -145,12 +163,15 @@
     </div>
   {/each}
   <div class="afloat-at out" bind:this={afloat}>
-    <div class="lane prompt">
+    <div class="lane prompt d-{designs.prompt.name}">
       {#each floating as { entry } (entry.key)}
-        <Prompt {entry} {setup} down={holding} />
+        <Prompt {entry} {setup} design={designs.prompt} down={holding} />
       {/each}
     </div>
   </div>
+  {#each bars as { entry } (entry.key)}
+    <EdgeBar {entry} {setup} at={atEdge(designs.progress, entry.note.position)} />
+  {/each}
 </div>
 
 <Compose

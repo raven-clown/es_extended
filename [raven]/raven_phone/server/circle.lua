@@ -211,13 +211,30 @@ function ASK.follow(person, uid, on)
     if #Circle.near(person) - 1 + int(Config.DatabaseCountAsks(person.uid).sent) >= C.follows then
         return false, "follow_full"
     end
+    --@ Blocked while this was read. The block took away what was there before it, not what comes after
+    local function late()
+        if not Config.DatabaseWhoBlocked(person.uid, { uid })[uid] then
+            return false
+        end
+        Config.DatabaseUnfollow(person.uid, uid)
+        forget(person.uid)
+        return true
+    end
     if isPrivate(uid) then
-        if Config.DatabaseAskFollow(person.uid, uid, true) then
+        local new = Config.DatabaseAskFollow(person.uid, uid, true)
+        if late() then
+            return false, "follow_no"
+        end
+        if new then
             tell(uid, person, ("%d:%d:5"):format(uid, person.uid), "asks", card(person))
         end
         return 2
     end
-    if Config.DatabaseFollow(person.uid, uid, true) then
+    local new = Config.DatabaseFollow(person.uid, uid, true)
+    if late() then
+        return false, "follow_no"
+    end
+    if new then
         forget(person.uid)
         tell(uid, person, ("%d:%d:4"):format(uid, person.uid), "follow", card(person))
     end

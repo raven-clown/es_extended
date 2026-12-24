@@ -78,7 +78,7 @@ function ASK.look(person)
     looking[person.identifier] = person
     local accounts, recent = {}, {}
     for i, a in ipairs(bank.accounts) do
-        accounts[i] = { tostring(a.number), a.name or false, a.label or false, a.color or false, a.balance or 0 }
+        accounts[i] = { tostring(a.number), a.name or false, a.label or false, a.color or false, a.balance or false }
     end
     local sends = F.transfer and bank.sends ~= false
     for i, r in ipairs(sends and F.recent and bank.recent or {}) do
@@ -159,25 +159,15 @@ function Bank.move(person, from, to, amount, note, ref)
     if not ok and id == "database" then
         --@ Nobody knows whether it was written. The same payment again is not paid twice
         ok, id, more, fee = Config.BankPay(person.source, from, to, amount, note, ref)
+        --@ Said before the bank looked for the payment, so it tells nothing about the first one
+        if not ok and (id == "not_ready" or id == "not_here") then
+            id = "database"
+        end
     end
     if not ok then
         return false, reason(id), more
     end
     return { id, more == true, fee or 0 }
-end
-
---@ A payment that was made from another account of the player. Asked with its own account the bank only says how it went
----@return table|false|nil value, string|nil why Like Bank.move. nil when none of them made it
-function Bank.elsewhere(person, from, to, amount, note, ref)
-    local bank = Config.BankLook(person.source)
-    for _, account in ipairs(bank and bank.accounts or {}) do
-        if tostring(account.number) ~= from then
-            local value, why, extra = Bank.move(person, account.number, to, amount, note, ref)
-            if value or why ~= "bank_ref_used" then
-                return value, why, extra
-            end
-        end
-    end
 end
 
 ---@param ref string The page makes one for every payment, so sending it again never pays twice

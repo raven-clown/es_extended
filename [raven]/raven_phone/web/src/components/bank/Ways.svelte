@@ -51,7 +51,7 @@
   {#if own.length}
     <p class="lead">{t("bank_own")}</p>
     <div class="group">
-      {#each own as a (a.number)}<Row label={nameOf(a)} text={account(a.number)} value={phone.settings.cover ? "" : money(a.balance)} onclick={() => onpick({ by: "account", value: a.number, name: nameOf(a) })}>{#snippet lead()}<i class="chip" style:--c={a.color}></i>{/snippet}</Row>{/each}
+      {#each own as a (a.number)}<Row label={nameOf(a)} text={account(a.number)} value={phone.settings.cover || a.balance === null ? "" : money(a.balance)} onclick={() => onpick({ by: "account", value: a.number, name: nameOf(a) })}>{#snippet lead()}<i class="chip" style:--c={a.color}></i>{/snippet}</Row>{/each}
     </div>
   {/if}
   {#if bank.phones && !people.list}<Skeleton rows={5} height={63} top={57} />
