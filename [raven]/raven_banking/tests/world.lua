@@ -525,6 +525,12 @@ function W.database()
             return row and row.state == M.OPEN and copy(row) or nil
         end)
     end
+    function Config.DatabaseOwnerOf(id)
+        return step(function()
+            local row = find(W.accounts, "id", id)
+            return row and row.owner
+        end)
+    end
     function Config.DatabaseRows(ids)
         return step(function()
             local out = {}
@@ -535,7 +541,8 @@ function W.database()
                         local other, who = row.other and find(W.accounts, "id", row.other), row.uid and W.people[row.uid]
                         line.account_id, line.account, line.account_kind, line.account_name, line.holder = a.id, a.number, a.kind, a.name or "", a.owner
                         line.holder_person, line.who = person(a.owner) and person(a.owner).name, who and who.name
-                        line.fee = row.amount < 0 and row.move and W.moves[row.move] and W.moves[row.move].fee or 0
+                        local move = row.move and W.moves[row.move]
+                        line.fee = move and row.amount < 0 and row.kind == move.kind and move.amount > 0 and move.fee or 0
                         line.number, line.owner, line.title = other and other.number, other and other.owner, other and other.name
                         line.person = other and person(other.owner) and person(other.owner).name
                         out[#out + 1] = line
@@ -674,7 +681,9 @@ function W.database()
         end)
     end
     function Config.DatabaseNumber(number)
-        return copy(find(W.accounts, "number", number))
+        return step(function()
+            return copy(find(W.accounts, "number", number))
+        end)
     end
     function Config.DatabaseCountAccounts(owner, kind)
         return step(function()
@@ -1147,7 +1156,7 @@ function W.database()
     function Config.DatabaseUsed(account, kind, channel, from)
         local sum = 0
         for _, row in ipairs(W.history) do
-            if row.account == account and row.id >= from and row.kind == kind and row.channel == channel and (row.amount < 0 or kind == M.KIND.deposit) then
+            if row.account == account and row.id >= from and (row.kind == kind or kind == M.KIND.transfer and row.kind == M.KIND.envelope) and row.channel == channel and (row.amount < 0 or kind == M.KIND.deposit) then
                 sum = sum + math.abs(row.amount)
             end
         end

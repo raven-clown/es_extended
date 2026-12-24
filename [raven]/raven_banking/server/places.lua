@@ -65,12 +65,13 @@ function Places.spot(playerId, placeIndex, pointIndex)
 end
 
 --@ The closest sign a player can scan from where they are
+---@param name string|nil Only this one
 ---@return table|nil place, vector3|nil coords
-function Places.sign(playerId)
+function Places.sign(playerId, name)
     local ped = GetPlayerPed(playerId)
     local here, best, at, closest = ped ~= 0 and GetEntityCoords(ped), nil, nil, nil
     for _, place in ipairs(here and book.places or {}) do
-        local signs = place.pays and place.rules.features.signs
+        local signs = place.pays and (not name or place.name == name) and place.rules.features.signs
         for _, point in ipairs(signs and (not place.bucket or GetPlayerRoutingBucket(playerId) == place.bucket) and place.points or {}) do
             local coords = vector3(point.coords.x, point.coords.y, point.coords.z)
             local gap = #(here - coords)

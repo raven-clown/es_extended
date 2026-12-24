@@ -354,6 +354,12 @@ function Config.DatabaseAccountOf(id)
     return ask("single", ("SELECT %s FROM `%s` WHERE `id` = ? AND `state` = ?"):format(ACCOUNT, ACCOUNTS), { id, M.OPEN })
 end
 
+--@ Whose account it is, closed ones too
+---@return string|nil
+function Config.DatabaseOwnerOf(id)
+    return ask("scalar", ("SELECT `owner` FROM `%s` WHERE `id` = ?"):format(ACCOUNTS), { id })
+end
+
 function Config.DatabaseMain(owner)
     return ask("single", ("SELECT %s FROM `%s` WHERE `owner` = ? AND `kind` = 'main' ORDER BY `id` LIMIT 1"):format(ACCOUNT, ACCOUNTS), { owner })
 end
@@ -828,7 +834,7 @@ function Config.DatabaseRows(ids)
     end
     return ask("query", ([[
         SELECT h.`id`, h.`kind`, h.`amount`, h.`after`, h.`uid`, h.`channel`, h.`place`, h.`x`, h.`y`, h.`note`, w.`name` AS `who`,
-            IF(h.`amount` < 0, COALESCE(m.`fee`, 0), 0) AS `fee`,
+            IF(h.`amount` < 0 AND h.`kind` = m.`kind` AND m.`amount` > 0, m.`fee`, 0) AS `fee`,
             a.`id` AS `account_id`, a.`number` AS `account`, a.`kind` AS `account_kind`, a.`name` AS `account_name`, a.`owner` AS `holder`, b.`name` AS `holder_person`,
             o.`number`, o.`owner`, o.`name` AS `title`, p.`name` AS `person`
         FROM `%s` h
@@ -863,10 +869,11 @@ function Config.DatabaseDays(account, from, to, long)
     return out
 end
 
---@ How much one action moved over one channel since the given number. It is counted from the account that pays or gets it
+--@ How much one action moved over one channel since the given number. It is counted from the account that pays or gets it.
+--@ An envelope counts like a transfer
 function Config.DatabaseUsed(account, kind, channel, from)
-    return whole(ask("scalar", ("SELECT COALESCE(SUM(ABS(`amount`)), 0) FROM `%s` WHERE `account` = ? AND `id` >= ? AND `kind` = ? AND `channel` = ? AND (`amount` < 0 OR `kind` = %d)")
-        :format(HISTORY, M.KIND.deposit), { account, from, kind, channel })) or 0
+    return whole(ask("scalar", ("SELECT COALESCE(SUM(ABS(`amount`)), 0) FROM `%s` WHERE `account` = ? AND `id` >= ? AND `kind` IN (?, ?) AND `channel` = ? AND (`amount` < 0 OR `kind` = %d)")
+        :format(HISTORY, M.KIND.deposit), { account, from, kind, kind == M.KIND.transfer and M.KIND.envelope or kind, channel })) or 0
 end
 
 --@ Who got the last transfers of these accounts: { number, person, owner, title }, the newest first

@@ -130,6 +130,9 @@ function BankBook.new(config, warn)
         if not name:match("^[%w_]+$") or #name > 16 then
             return say("needs a name of letters, numbers and _, 16 at most")
         end
+        if name == BankEnvelope.KIND then
+            return say("has a name the bank uses itself, take another one")
+        end
         if raw.enable == false and name ~= "main" then
             return
         end

@@ -3,7 +3,7 @@ BankRemote = {}
 --@ The bank without its window: what a phone or another script asks for a player. The same rights, limits and hooks hold as at an ATM,
 --@ with the rules of the channel it names
 
-local Remote, Accounts, Desk, Members, Changes, Places, History = BankRemote, BankAccounts, BankDesk, BankMembers, BankChanges, BankPlaces, BankHistory
+local Remote, Accounts, Desk, Members, Changes, Places, History, Moves = BankRemote, BankAccounts, BankDesk, BankMembers, BankChanges, BankPlaces, BankHistory, BankMoves
 local M, Number, Rights, Envelope = BankMove, BankNumber, BankRights, BankEnvelope
 local book <const> = Accounts.book
 
@@ -71,6 +71,19 @@ local function numberOf(value)
     local account = type(value) == "string" and value:find(":", 1, true) and Accounts.read(value) or nil
     return account and account.number or Number.read(value)
 end
+
+--@ The id of an account, closed ones too, for comparing with what was done before
+---@return integer|nil
+function Remote.idOf(value)
+    if type(value) == "string" and value:find(":", 1, true) then
+        local account = Accounts.read(value)
+        return account and account.id
+    end
+    local number = Number.read(value)
+    local row = number and Config.DatabaseNumber(number)
+    return row and math.tointeger(row.id) or nil
+end
+local idOf <const> = Remote.idOf
 
 local function rule(raw)
     return raw and { most = raw.most, least = raw.least, day = raw.day, fee = raw.fee and { flat = raw.fee.flat, percent = raw.fee.percent } } or false
@@ -189,9 +202,22 @@ local function find(playerId, session, member, player, to)
     return ok and number or nil, ok and person or number, person
 end
 
+--@ At a sign everything is like at the sign itself: its account, its amount, its rules, and the accounts it takes
+---@param sign boolean|string true is the closest one, or the place of getSign
+---@return table|nil session, string|table why or account
+local function atSign(playerId, session, sign)
+    local place, coords = Places.sign(playerId, type(sign) == "string" and sign or nil)
+    local account = place and Accounts.read(place.pays)
+    if not account then
+        return nil, "too_far"
+    end
+    local spot = { place = place, coords = coords, radius = place.rules.features.signs.reach }
+    return setmetatable({ payee = account.number, sum = place.amount, spot = spot, channel = place.channel, rules = place.rules }, { __index = session }), account
+end
+
 --@ Who gets the money, before it is sent. Wrong numbers and ids count, and too many of them close this for a while
 ---@param to string|integer|table The number of an account, "main:<identifier>", "job:police", or { id = 12 } for the id of a player
----@param options table|nil { from = number, amount, channel }. With from and amount the fee comes too
+---@param options table|nil { from = number, amount, channel, sign = place of getSign, or true for the closest one }. With from and amount the fee comes too
 ---@return table|false found { number, person, own = one of their own, fee }, string|nil why, any
 open("lookup", function(_, playerId, to, options)
     playerId, options = tonumber(playerId), type(options) == "table" and options or {}
@@ -199,7 +225,16 @@ open("lookup", function(_, playerId, to, options)
     if not session then
         return false, member
     end
-    local number, person, extra = find(playerId, session, member, player, to)
+    local number, person, extra
+    if options.sign then
+        local there, account = atSign(playerId, session, options.sign)
+        if not there then
+            return false, account
+        end
+        session, number, person = there, account.number, Members.whose(account.kind, account.owner, account.person, account.name)
+    else
+        number, person, extra = find(playerId, session, member, player, to)
+    end
     if not number then
         return false, person, extra
     end
@@ -213,10 +248,24 @@ open("lookup", function(_, playerId, to, options)
     return { number = number, person = person, own = own, fee = fee }
 end)
 
---@ What the same reference did before
+--@ Where a payment would go. A player who left and a sign out of reach can not be asked any more
+---@return integer|nil id, boolean asked
+local function goalOf(playerId, to, options)
+    if options.sign then
+        local place = type(options.sign) == "string" and book.place(options.sign) or options.sign == true and Places.sign(playerId) or nil
+        local account = place and place.pays and Accounts.read(place.pays)
+        return account and account.id or nil, account ~= nil or type(options.sign) == "string"
+    elseif type(to) == "table" then
+        local other = Desk.member(math.tointeger(tonumber(to.id)) or 0)
+        return other and other.main.id, other ~= nil
+    end
+    return idOf(to), true
+end
+
+--@ What the same reference did before. For anything else than the same payment it can not be used again
 ---@return boolean|nil ok nil when there was nothing, string|integer why or id, boolean|nil pending, integer|nil fee, integer|nil row
-local function before(ref, member)
-    local move = ref and Config.DatabaseMoveOf(ref)
+local function before(ref, member, playerId, from, to, value, options)
+    local move = ref and Moves.of(ref)
     if not move then
         return nil
     end
@@ -227,14 +276,21 @@ local function before(ref, member)
     if move.payer and move.payee == move.payer then
         return false, "target_gone"
     end
+    if move.kind ~= M.KIND.transfer or move.amount ~= value or move.source ~= idOf(from) then
+        return false, "ref_used"
+    end
+    local goal, asked = goalOf(playerId, to, options)
+    if asked and goal ~= move.target then
+        return false, "ref_used"
+    end
     return true, move.id, move.state == M.BEGUN or nil, move.fee, move.source and Config.DatabaseRowOf(move.source, move.id) or nil
 end
 
 --@ A transfer of a player, like the window does it
 ---@param from integer|string The number of an account they may send from
 ---@param to string|integer|table|nil Like lookup, nil at a sign
----@param options table|nil { note, channel, ref = the same one again does nothing and answers like the first time,
----@   sign = true pays at the sign they stand at }
+---@param options table|nil { note, channel, ref = the same payment again does nothing and answers like the first time,
+---@   sign = the place of getSign pays at that sign, true at the closest one }
 ---@return boolean ok, integer|string why, boolean|nil pending, integer|nil fee, integer|nil row After false what belongs to why.
 ---@   row is the one in the history of from, for getSlip. It is missing while the payment is pending
 open("pay", function(caller, playerId, from, to, amount, options)
@@ -248,47 +304,52 @@ open("pay", function(caller, playerId, from, to, amount, options)
         return false, member
     end
     return Desk.alone(member.person.identifier, function()
-        local ok, id, pending, fee, row = before(ref, member)
-        if ok ~= nil then
-            return ok, id, pending, fee, row
-        end
         local value = math.tointeger(tonumber(amount))
         if not value or value < 1 then
             return false, "bad_amount"
         end
-        local place, coords
-        if options.sign then
-            place, coords = Places.sign(playerId)
+        local ok, id, pending, fee, row = before(ref, member, playerId, from, to, value, options)
+        if ok ~= nil then
+            return ok, id, pending, fee, row
         end
-        local why, minutes = Places.barred(playerId, player, place and { place = place, coords = coords, radius = place.rules.features.signs.reach } or nil)
+        --@ Off for the phone is off, whatever a sign allows
+        if not session.rules.transfer then
+            return false, "not_here"
+        end
+        local there, sign
+        if options.sign then
+            there, sign = atSign(playerId, session, options.sign)
+        end
+        local why, minutes = Places.barred(playerId, player, there and there.spot or nil)
         if why then
             return false, why, minutes
         end
         local number, reason, extra
         if options.sign then
-            local account = place and Accounts.read(place.pays)
-            if not account then
-                return false, "too_far"
+            if not there then
+                return false, sign
             end
-            if place.amount and place.amount ~= value then
+            if there.sum and there.sum ~= value then
                 return false, "bad_amount"
             end
-            number = account.number
-            session = setmetatable({ payee = number, sum = place.amount, mark = { place = place, coords = coords } }, { __index = session })
+            number, session = sign.number, there
         else
             number, reason, extra = find(playerId, session, member, player, to)
         end
         if not number then
             return false, reason, extra
         end
-        local done, moved, more, _, cost = Desk.transfer(playerId, session, member, player, numberOf(from), value, number, options.note, ref)
+        --@ A note that is no text is a mistake of the script, not of the player
+        local note = type(options.note) == "string" and options.note or nil
+        local done, moved, more, _, cost = Desk.transfer(playerId, session, member, player, numberOf(from), value, number, note, ref)
         if not done then
             return false, moved, more
         end
         Desk.refresh(member.person.identifier)
         --@ The money is gone already, so a database that fails here must not say no
-        local source = Accounts.read(numberOf(from))
-        local fine, line = pcall(Config.DatabaseRowOf, source and source.id or 0, moved)
+        local fine, line = pcall(function()
+            return Config.DatabaseRowOf(idOf(from), moved)
+        end)
         return true, moved, more, cost, fine and line or nil
     end)
 end)

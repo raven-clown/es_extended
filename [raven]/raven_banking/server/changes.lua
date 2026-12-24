@@ -7,6 +7,9 @@ local Changes, Accounts, Members, People, Rights, M, Envelope = BankChanges, Ban
 local book <const> = Accounts.book
 
 local EVENT <const> = "raven_banking:changed"
+--@ The money moved already, so the message is worth another try when the database is away
+local READS <const>, AGAIN <const> = 3, 2000
+
 --@ Money of an envelope has no other side to show
 local function hasOther(kind)
     return kind ~= M.KIND.envelope and kind ~= M.KIND.refund
@@ -48,6 +51,15 @@ local function tellSign(row, players)
     end
 end
 
+--@ What came back from an envelope is news for whoever sent it
+local function tellSender(row, canceled)
+    local person = row.uid and People.of(row.uid)
+    local player = person and not (canceled and person.identifier == row.holder) and Config.FrameworkPlayerOf(person.identifier)
+    if player then
+        Config.FrameworkNotify(player.source, "envelope_back", "info", row.amount)
+    end
+end
+
 local function tellOwner(row)
     if row.amount < 1 or row.kind == M.KIND.envelope then
         return
@@ -56,9 +68,6 @@ local function tellOwner(row)
     local person = owner and People.find(row.holder)
     if not person then
         return
-    end
-    if row.kind == M.KIND.refund then
-        return Config.FrameworkNotify(owner.source, "envelope_back", "info", row.amount)
     end
     if row.uid == person.uid then
         return
@@ -81,9 +90,12 @@ local function tell(row)
         id = row.id, at = row.id and M.at(row.id) or os.time(), account = row.account, owner = row.holder, identifier = not Rights.jobOf(row.holder) and row.holder or nil,
         kind = M.KINDS[row.kind], amount = row.amount, fee = row.fee or 0, after = row.after, note = row.note ~= "" and row.note or nil,
         number = Changes.number(row), person = Changes.person(row, row.holder), players = players,
-        own = holder ~= nil and holder.uid == row.uid,
+        own = holder ~= nil and holder.uid == row.uid and row.kind ~= M.KIND.refund,
     })
-    if not WasEventCanceled() then
+    local canceled = WasEventCanceled()
+    if row.kind == M.KIND.refund then
+        tellSender(row, canceled)
+    elseif not canceled then
         tellOwner(row)
     end
     tellSign(row, players)
@@ -121,13 +133,24 @@ end
 ---@param ids integer[]
 function Changes.rows(ids)
     aside(function()
-        for _, row in ipairs(Changes.read(ids)) do
+        local ok, rows
+        for try = 1, READS do
+            ok, rows = pcall(Changes.read, ids)
+            if ok then
+                break
+            end
+            Wait(AGAIN * try)
+        end
+        if not ok then
+            error(rows, 0)
+        end
+        for _, row in ipairs(rows) do
             if row.amount < 0 and row.after then
                 row.after = row.after - (row.fee or 0)
             end
             --@ One that fails must not take the next one with it
-            local ok, problem = pcall(tell, row)
-            if not ok then
+            local told, problem = pcall(tell, row)
+            if not told then
                 Console.error("changes", "%s", tostring(problem))
             end
         end

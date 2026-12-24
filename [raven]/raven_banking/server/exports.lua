@@ -2,7 +2,7 @@
 --@ the first account of a job.
 --@ player is a player id or an identifier. What moves money answers true and a number, or false and a key of config.locale.lua
 
-local Accounts, Moves, People, History, Desk, Remote = BankAccounts, BankMoves, BankPeople, BankHistory, BankDesk, BankRemote
+local Accounts, Moves, People, Desk, Remote = BankAccounts, BankMoves, BankPeople, BankDesk, BankRemote
 local M, Wire, Rights, Members = BankMove, BankWire, BankRights, BankMembers
 local book <const>, open <const>, accountOf <const> = Accounts.book, Remote.export, Accounts.read
 

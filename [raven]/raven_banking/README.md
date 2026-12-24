@@ -115,11 +115,11 @@ The config has one more as an example, with `enable = false`. How far a phone re
 
 ### Phones
 
-The channel `phone` has the limits and the fee for everything that comes through the exports, and `transfer = false` there turns payments off. [raven_phone](../raven_phone/README.md) is not needed, any script can use the exports.
+The channel `phone` has the limits and the fee for everything that comes through the exports, and `transfer = false` there turns payments off. At a sign the limits, the fee and the accounts are those of the sign. An envelope counts in the limit of the day like a transfer. [raven_phone](../raven_phone/README.md) is not needed, any script can use the exports.
 
 ### Envelopes
 
-The money leaves the account of the sender at once and waits at the bank. The parts are fixed at that moment, so nobody can get more by being fast or by asking again. After `hours` the rest goes back to the account it came from, also when the server was off in between. With `dates` they are only there in a season. Turn them off, and nobody makes a new one, while the ones that are out still work.
+The money leaves the account of the sender at once and waits at the bank. The parts are fixed at that moment, so nobody can get more by being fast or by asking again. After `hours` the rest goes back to the account it came from, also when the server was off in between. When that account is closed, its owner gets it. With `dates` they are only there in a season. Turn them off, and nobody makes a new one, while the ones that are out still work.
 
 The bank has no window for them. A phone or a script of yours shows them, and decides who may open one, for example everybody in a chat.
 
@@ -187,9 +187,10 @@ local ok, why = exports.raven_banking:add(number, 500, { note = "Refund", ref = 
 
 What moves money answers `true` and the number of the payment, or `false` and why:
 
-- a key of `config.locale.lua`, such as `no_money`, `bad_number` or `database`
+- a key of `config.locale.lua`, such as `no_money` or `bad_number`
+- `database`, it gave no answer in time. The payment can still have been written, so ask again with the same `ref` before you do anything else
 - `offline`, the owner of the main account is not here
-- `ref_used`, the same `ref` was already used for something else
+- `ref_used`, the same `ref` was already used for another amount, account or player
 
 A third `true` says that the money left, and the bank is still working on the rest.
 
@@ -215,9 +216,9 @@ These act for a player, with their rights and limits. `channel` is `"phone"` whe
 | `getInfo(channel)` | Currency, format of a number, longest note, limits, and what is on |
 | `getAccounts(player, { channel })` | Shared and job accounts too, with `role`, `rights`, `once`, `day` and `frozen`. Without the right to see it there is no balance |
 | `getRecent(player, channel)` | Who got their last transfers: `{ number, person }` |
-| `lookup(player, to, options)` | Whose account it is, before the money leaves: `{ number, person, own, fee }`. `options` is `{ from, amount, channel }` |
-| `pay(player, from, to, amount, options)` | Sends money. `options` is `{ note, ref, channel, sign }`. Answers `true`, the number of the payment, whether it is pending, the fee, and the row in the history |
-| `getSign(player)` | The sign they can scan from where they are. Pay there with `sign = true` and without `to` |
+| `lookup(player, to, options)` | Whose account it is, before the money leaves: `{ number, person, own, fee }`. `options` is `{ from, amount, channel }`, or with `sign` like in `pay` that sign |
+| `pay(player, from, to, amount, options)` | Sends money. `options` is `{ note, ref, channel, sign }`. `sign` is the `place` of `getSign`, or `true` for the closest one. Answers `true`, the number of the payment, whether it is pending, the fee, and the row in the history |
+| `getSign(player)` | The sign they can scan from where they are. Pay there with `sign = place` and without `to`, so it is the one they saw |
 | `getSlip(account, row, player, channel)` | A receipt that others may read: short names, the end of the numbers, never a balance |
 | `makeEnvelope(player, from, amount, options)` | `options` is `{ shares, random, wish, design, ref, channel }`. Answers `true`, its id, whether it is pending, and the fee |
 | `openEnvelope(player, id)` | Answers `true`, what was in it, and `true` when they had opened it before |

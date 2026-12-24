@@ -14,7 +14,12 @@ All notable changes to raven_banking. Versions follow [semantic versioning](http
 
 ### Changed
 - `getAccounts` can list shared and job accounts for a channel, and `getHistory` can answer for a player with their rights
+- A payment that comes again with its `ref` has to be the same one, with the same amount and accounts
 - The tables `raven_banking_envelopes` and `raven_banking_parts` are made on the first start
+
+### Fixed
+- Money that waited for a player stayed away until they joined again when the database did not answer while they came
+- After an error of the database the same `ref` could say that a payment was made although no money had left
 
 ## [1.1.0] - 2026-12-24
 

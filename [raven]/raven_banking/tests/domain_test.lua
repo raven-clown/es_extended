@@ -11,7 +11,7 @@ for _, file in ipairs({ "general", "locale", "events", "features", "rights", "ac
 end
 
 load_module("raven_banking/config/config.places.lua")
-for _, file in ipairs({ "number", "limits", "move", "wire", "features", "rights", "book" }) do
+for _, file in ipairs({ "number", "limits", "move", "wire", "envelope", "features", "rights", "book" }) do
     load_module("raven_banking/shared/domain/" .. file .. ".lua")
 end
 

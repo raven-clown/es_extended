@@ -105,11 +105,29 @@ function Accounts.read(value)
     return number and Accounts.find(number) or nil
 end
 
---@ The account of the bank itself that holds money of this kind, made when there is none
+local holders = {}
+
+--@ The account of the bank itself that holds money of this kind, made when there is none. Everybody uses the same one, so nobody
+--@ waits for it: the database looks at its balance when money leaves it, see server/moves.lua
 function Accounts.held(kind)
-    return Locks.run({ "main:" .. kind }, function()
-        return tidy(Config.DatabaseAccounts(kind)[1]) or Accounts.add(kind, kind)
-    end)
+    if not holders[kind] then
+        holders[kind] = Locks.run({ "main:" .. kind }, function()
+            local row = holders[kind] or tidy(Config.DatabaseAccounts(kind)[1]) or Accounts.add(kind, kind)
+            row.held = true
+            return row
+        end)
+    end
+    return holders[kind]
+end
+
+--@ Where money goes that belongs to an account, also after it was closed: the main account of its owner, or the first one of the job
+---@return table|nil account
+function Accounts.instead(id)
+    local owner = Config.DatabaseOwnerOf(id)
+    if owner and Rights.jobOf(owner) then
+        return tidy(Config.DatabaseAccounts(owner)[1])
+    end
+    return owner and People.find(owner) and Accounts.main(owner) or nil
 end
 
 --@ The open accounts of a job, the one that was made at the start first

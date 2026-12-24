@@ -610,6 +610,10 @@ local function tellTaken(playerId, session, member, account, amount)
     end
 end
 
+function BankDesk.taken(...)
+    aside(tellTaken, ...)
+end
+
 local function amountOf(playerId, value)
     local amount = Limits.amount(value, AMOUNT_MOST)
     if not amount then
@@ -624,7 +628,7 @@ end
 
 local function infoOf(session, member, kind, fee, note)
     local info = { kind = M.KIND[kind], fee = fee, uid = member.person.uid, note = note, channel = session.channel.index }
-    local spot = session.spot or session.mark
+    local spot = session.spot
     if spot then
         info.place, info.x, info.y = spot.place.name, spot.coords.x, spot.coords.y
     end
@@ -949,7 +953,7 @@ BankDesk.rulesOf, BankDesk.infoOf, BankDesk.allowed, BankDesk.shown = rulesOf, i
 BankDesk.odd, BankDesk.log, BankDesk.touched, BankDesk.today = odd, log, touched, today
 --@ And server/remote.lua and server/envelopes.lua
 BankDesk.transfer, BankDesk.listOf, BankDesk.heldBack, BankDesk.lastLook = transfer, listOf, heldBack, lastLook
-BankDesk.price, BankDesk.endOf, BankDesk.quietly, BankDesk.amountOf, BankDesk.join = price, endOf, quietly, amountOf, tryJoin
+BankDesk.price, BankDesk.endOf, BankDesk.quietly, BankDesk.join = price, endOf, quietly, tryJoin
 
 --@ One request of a player that moves money at a time, wherever it comes from
 ---@return boolean ok, string|any why

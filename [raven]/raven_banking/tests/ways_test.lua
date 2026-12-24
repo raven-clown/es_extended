@@ -184,6 +184,135 @@ test("pay: the same reference after a restart", function()
     clean(ALL)
 end)
 
+test("pay: a reference only stands for the same payment", function()
+    start()
+    local mine = mainOf("sara")
+    local _, other = out("create", SARA, "personal", {})
+    eq((out("pay", SARA, mine, { id = OMAR }, 10, { ref = "a" })), true)
+    eq({ out("pay", SARA, mine, "main:omar", 90000, { ref = "a" }) }, { false, "ref_used" })
+    eq({ out("pay", SARA, mine, "main:may", 10, { ref = "a" }) }, { false, "ref_used" })
+    eq({ out("pay", SARA, mine, { id = MAY }, 10, { ref = "a" }) }, { false, "ref_used" })
+    eq({ out("pay", SARA, other, "main:omar", 10, { ref = "a" }) }, { false, "ref_used" })
+    eq({ out("pay", SARA, mine, 12345, 10, { ref = "a" }) }, { false, "ref_used" })
+    eq((out("pay", SARA, mine, tostring(mainOf("omar")), 10, { ref = "a" })), true)
+    W.run(3000)
+    W.quit(OMAR)
+    W.run(1000)
+    eq((out("pay", SARA, mine, { id = OMAR }, 10, { ref = "a" })), true, "nobody has the id any more, the payment stands")
+    eq({ bank(SARA), bank(MAY) }, { 99990, 100000 })
+end)
+
+test("pay: money that arrived is never answered with no", function()
+    for _, how in ipairs({ "before", "after" }) do
+        start()
+        local before = W.steps
+        out("pay", SARA, mainOf("sara"), "main:omar", 400)
+        for at = 1, W.steps - before do
+            start()
+            local mine = mainOf("sara")
+            W.failAt, W.failHow = W.steps + at, how
+            local ok = out("pay", SARA, mine, "main:omar", 400)
+            eq({ ok, bank(SARA) }, ok and { true, 99600 } or { false, 100000 }, ("%s at %d"):format(how, at))
+            W.run(1000000)
+            clean(ALL)
+        end
+    end
+end)
+
+test("pay: the same reference after an error pays once", function()
+    local function first(mine, name)
+        if name == "pay" then
+            return (out("pay", SARA, mine, "main:omar", 400, { ref = "a" }))
+        end
+        return (out("remove", mine, 400, { ref = "a" }))
+    end
+    for _, name in ipairs({ "pay", "remove" }) do
+        for _, how in ipairs({ "before", "after" }) do
+            start()
+            local own = mainOf("sara")
+            local before = W.steps
+            first(own, name)
+            for at = 1, W.steps - before do
+                local where = ("%s, %s at %d"):format(name, how, at)
+                start()
+                local mine = mainOf("sara")
+                W.failAt, W.failHow = W.steps + at, how
+                local ok = first(mine, name)
+                eq({ ok, bank(SARA) }, ok and { true, 99600 } or { false, 100000 }, where)
+                W.failAt = nil
+                eq({ first(mine, name), bank(SARA) }, { true, 99600 }, where)
+                W.run(200000)
+                eq({ first(mine, name), bank(SARA), W.unfinished() }, { true, 99600, 0 }, where)
+            end
+        end
+    end
+end)
+
+test("pay: money that waits for somebody arrives although the database was away when they came", function()
+    start()
+    W.quit(OMAR)
+    W.run(1000)
+    eq((out("pay", SARA, mainOf("sara"), "main:omar", 400)), true)
+    W.run(3000)
+    local ask = Config.DatabaseUnfinishedOf
+    Config.DatabaseUnfinishedOf = function()
+        error("the database is away", 0)
+    end
+    W.enter(OMAR, "omar")
+    W.run(1000)
+    Config.DatabaseUnfinishedOf = ask
+    eq(bank(OMAR), 100000)
+    W.run(120000)
+    eq({ bank(OMAR), W.unfinished() }, { 100400, 0 })
+end)
+
+test("pay: a note that is no text is left out, and nobody is called a cheater", function()
+    start()
+    eq((out("pay", SARA, mainOf("sara"), "main:omar", 400, { note = 12 })), true)
+    eq(W.flags, {})
+end)
+
+test("changed: an answer that got lost is told later", function()
+    start()
+    local before = W.steps
+    out("pay", SARA, mainOf("sara"), "main:omar", 400)
+    W.run(3000)
+    for at = 1, W.steps - before do
+        start()
+        local mine = mainOf("sara")
+        W.failAt, W.failHow = W.steps + at, "before"
+        local ok = out("pay", SARA, mine, "main:omar", 400)
+        W.run(1000000)
+        local count = 0
+        for _, change in ipairs(heard()) do
+            count = count + 1
+        end
+        if ok and #W.errors == 0 then
+            eq({ count, said(OMAR, "received") ~= nil }, { 2, true }, "at " .. at)
+        end
+        eq(count <= 2, true, "at " .. at)
+        W.errors = {}
+    end
+end)
+
+test("changed: the price of an account is a change too, and its slip has no fee on top", function()
+    start()
+    W.enterBank = nil
+    W.players[SARA].coords = vector3(0.0, 0.0, 0.0)
+    use(SARA, 2)
+    local index
+    for i, kind in ipairs(BankAccounts.book.kinds) do
+        index = kind.name == "personal" and i or index
+    end
+    local price = BankAccounts.book.kinds[index].create.price.count
+    eq((send("raven_banking:move", SARA, DOES.open, index, 1, "Mine")), true)
+    W.run(3000)
+    local change = heard()[1]
+    eq({ #heard(), change.kind, change.amount, change.fee, change.after }, { 1, "open", -price, 0, 100000 - price })
+    local slip = out("getSlip", mainOf("sara"), change.id, SARA)
+    eq({ slip.amount, slip.fee }, { price, 0 })
+end)
+
 test("pay: rights, limits and what a script sends wrong", function()
     start()
     local mine, theirs = mainOf("sara"), mainOf("omar")
@@ -400,6 +529,51 @@ test("sign: a phone scans it from close by, and the shop hears it", function()
     eq({ out("pay", SARA, mainOf("sara"), nil, 300, { sign = true }) }, { false, "too_far" })
 end)
 
+test("sign: a phone pays the sign it showed, not the one that is closer now", function()
+    start(function(config)
+        config.Places[#config.Places + 1] = { name = "clinic", channel = "sign", label = "Clinic", pays = "job:ambulance", points = vector3(62.0, 0.0, 0.0) }
+    end)
+    W.players[SARA].coords = vector3(55.0, 0.0, 0.0)
+    local sign = out("getSign", SARA)
+    eq(sign.place, "garage")
+    W.players[SARA].coords = vector3(57.0, 0.0, 0.0)
+    eq(out("lookup", SARA, nil, { sign = sign.place }).number, sign.number)
+    eq((out("pay", SARA, mainOf("sara"), nil, 300, { sign = sign.place, ref = "s" })), true)
+    eq({ out("getBalance", "job:mechanic"), out("getBalance", "job:ambulance") }, { 300, 0 })
+    eq({ out("pay", SARA, mainOf("sara"), nil, 300, { sign = "clinic", ref = "s" }) }, { false, "ref_used" })
+    W.players[SARA].coords = vector3(500.0, 0.0, 0.0)
+    eq((out("pay", SARA, mainOf("sara"), nil, 300, { sign = sign.place, ref = "s" })), true)
+    eq({ out("pay", SARA, mainOf("sara"), nil, 300, { sign = sign.place }) }, { false, "too_far" })
+    eq({ out("pay", SARA, mainOf("sara"), nil, 300, { sign = "bank" }) }, { false, "too_far" })
+    clean(ALL)
+end)
+
+test("sign: with a phone the rules of the sign hold, and the phone has to be on", function()
+    start(function(config)
+        local sign = {}
+        for key, value in pairs(GARAGE) do
+            sign[key] = value
+        end
+        sign.accounts, sign.transfer = { "main" }, { most = 500, fee = { flat = 5 } }
+        config.Places[#config.Places] = sign
+    end)
+    local _, number = out("create", SARA, "personal", {})
+    out("add", number, 5000)
+    W.players[SARA].coords = vector3(55.0, 0.0, 0.0)
+    eq({ out("pay", SARA, number, nil, 100, { sign = true }) }, { false, "not_yours" })
+    eq({ out("pay", SARA, mainOf("sara"), nil, 501, { sign = true }) }, { false, "most", 500 })
+    local shop = out("getAccount", "job:mechanic").number
+    eq(out("lookup", SARA, nil, { sign = true, from = mainOf("sara"), amount = 100 }), { number = shop, person = "Mechanic", own = false, fee = 5 })
+    local ok, _, _, fee = out("pay", SARA, mainOf("sara"), nil, 100, { sign = true })
+    eq({ ok, fee, bank(SARA) }, { true, 5, 99895 })
+    clean(ALL + 5000)
+    start(function(config)
+        config.Channels.phone.transfer = false
+    end)
+    W.players[SARA].coords = vector3(55.0, 0.0, 0.0)
+    eq({ out("pay", SARA, mainOf("sara"), nil, 100, { sign = true }) }, { false, "not_here" })
+end)
+
 test("sign: off is off", function()
     start(function(config)
         config.Features.signs = false
@@ -498,6 +672,145 @@ test("envelope: it comes back to somebody who is not here, and to the main accou
     W.run(5000)
     eq(bank(SARA), 100000)
     clean(ALL)
+end)
+
+test("envelope: money of a shared account that is closed goes to its owner, not to whoever sent it", function()
+    start()
+    local _, number = out("create", SARA, "shared", {})
+    out("transfer", mainOf("sara"), number, 1000)
+    out("setMember", number, OMAR, { rights = { "see", "transfer" } })
+    local _, id = out("makeEnvelope", OMAR, number, 1000, { shares = 2 })
+    eq((out("close", number)), true)
+    W.run(24 * 3600 * 1000 + 120000)
+    eq({ W.envelopes[id].state, bank(SARA), bank(OMAR) }, { E.DONE, 100000, 100000 })
+    clean(ALL)
+end)
+
+test("envelope: money of a closed account of a job goes to the first account of the job", function()
+    start()
+    W.hire(POLL, "police", 4, true)
+    W.run(1000)
+    local second = W.call(function()
+        local row = BankAccounts.add("job:police", "agency")
+        return row.number
+    end)
+    out("add", second, 1000)
+    local ok, id = out("makeEnvelope", POLL, second, 1000, { shares = 2 })
+    eq(ok, true)
+    eq((out("close", second)), true)
+    W.run(24 * 3600 * 1000 + 120000)
+    eq({ W.envelopes[id].state, out("getBalance", "job:police"), bank(POLL) }, { E.DONE, 1000, 100000 })
+end)
+
+test("envelope: it counts in the limit of the day like a transfer", function()
+    start(function(config)
+        config.Channels.phone.transfer = { day = 1000 }
+    end)
+    eq((make({ shares = 2 }, 600)), true)
+    W.run(1000)
+    eq({ make({ shares = 2 }, 600) }, { false, "day", 400 })
+    eq({ out("pay", SARA, mainOf("sara"), "main:omar", 500) }, { false, "day", 400 })
+    eq((out("pay", SARA, mainOf("sara"), "main:omar", 300)), true)
+    W.run(1000)
+    eq({ make({ shares = 2 }, 200) }, { false, "day", 100 })
+    clean(ALL)
+end)
+
+test("envelope: a reference only stands for the same envelope", function()
+    start()
+    local ok, id = make({ shares = 1, ref = "e" }, 10)
+    eq(ok, true)
+    eq({ make({ shares = 5, ref = "e" }, 5000) }, { false, "ref_used" })
+    eq({ make({ shares = 2, ref = "e" }, 10) }, { false, "ref_used" })
+    eq({ out("makeEnvelope", OMAR, mainOf("omar"), 10, { shares = 1, ref = "e" }) }, { false, "ref_used" })
+    eq({ make({ shares = 1, ref = "e" }, 10) }, { true, id, nil, 0 })
+    eq(bank(SARA), 99990)
+end)
+
+test("envelope: the same reference after an error pays it once, and never answers no for one that is paid", function()
+    for _, how in ipairs({ "before", "after" }) do
+        start()
+        local before = W.steps
+        make({ shares = 2, ref = "e" })
+        for at = 1, W.steps - before do
+            local where = ("%s at %d"):format(how, at)
+            start(function(config)
+                config.Features.envelope = { most = 5000, shares = 5, day = 1 }
+            end)
+            local mine = mainOf("sara")
+            W.failAt, W.failHow = W.steps + at, how
+            local ok = out("makeEnvelope", SARA, mine, 1000, { shares = 2, ref = "e" })
+            eq({ ok, bank(SARA) }, ok and { true, 99000 } or { false, 100000 }, where)
+            W.failAt = nil
+            local again, id = out("makeEnvelope", SARA, mine, 1000, { shares = 2, ref = "e" })
+            eq({ again, bank(SARA) }, { true, 99000 }, where)
+            W.run(200000)
+            eq({ W.envelopes[id].state, bank(SARA) }, { E.OPEN, 99000 }, where)
+            eq((out("openEnvelope", OMAR, id)), true, where)
+            W.errors = {}
+            clean(ALL)
+        end
+    end
+end)
+
+test("envelope: somebody who is saved slowly holds up nobody else", function()
+    start()
+    local _, id = make({ shares = 3 })
+    W.run(3000)
+    local save = Config.FrameworkSave
+    Config.FrameworkSave = function(playerId)
+        if playerId == SARA then
+            Wait(10000)
+        end
+        return save(playerId)
+    end
+    CreateThread(function()
+        W.out.makeEnvelope(SARA, BankAccounts.main("sara").number, 500, { shares = 2 })
+    end)
+    W.run(100)
+    local began = GetGameTimer()
+    eq((out("openEnvelope", OMAR, id)), true)
+    eq(GetGameTimer() - began < 2000, true)
+    W.run(60000)
+    clean(ALL)
+end)
+
+test("envelope: what comes back is told to whoever sent it", function()
+    start()
+    local _, number = out("create", SARA, "shared", {})
+    out("transfer", mainOf("sara"), number, 1000)
+    out("setMember", number, OMAR, { rights = { "see", "transfer" } })
+    eq((out("makeEnvelope", OMAR, number, 1000, { shares = 2 })), true)
+    W.run(1000)
+    W.heard, W.said = {}, {}
+    W.run(24 * 3600 * 1000 + 120000)
+    eq({ said(OMAR, "envelope_back").args, said(SARA, "envelope_back") }, { { 1000 } })
+    eq({ out("getBalance", number), heard()[1].own }, { 1000, false })
+end)
+
+test("envelope: no kind of the config can have its name", function()
+    start(function(config)
+        config.Accounts.envelope = { prefix = "77", label = "Mine", create = { most = 3 } }
+    end)
+    make()
+    eq(BankAccounts.book.kind("envelope"), nil)
+    eq(#out("getAccounts", "envelope"), 0)
+end)
+
+test("envelope: whoever looks after a shared account hears about a large one", function()
+    start()
+    local _, number = out("create", SARA, "shared", { name = "Boat" })
+    out("add", number, 5000)
+    out("setMember", number, OMAR, { rights = { "see", "transfer" } })
+    W.call(function()
+        Config.DatabaseSettings(BankAccounts.find(number).id, "Boat", 1, 1000)
+    end)
+    eq((out("makeEnvelope", OMAR, number, 900, { shares = 2 })), true)
+    W.run(1000)
+    eq(said(SARA, "taken"), nil)
+    eq((out("makeEnvelope", OMAR, number, 1500, { shares = 2 })), true)
+    W.run(1000)
+    eq(said(SARA, "taken").args, { "omar B.", 1500, "Boat" })
 end)
 
 test("envelope: what stops one from being made", function()

@@ -12,6 +12,9 @@ local EVERY <const> = math.max(10, tonumber(Config.Settle.every) or 60)
 local FRESH <const> = 60
 local WORK_MOST <const> = 200
 
+--@ When a payment got no answer from the database. It can still be written for a while after that
+local unsure = {}
+
 local function key(id)
     return "envelope:" .. id
 end
@@ -44,26 +47,27 @@ local function payOut(envelope, part)
     return true
 end
 
---@ What nobody took goes back to the account it came from, or to the main account of who sent it
+--@ What nobody took goes back to the account it came from. When that is closed, to the main account of its owner or the first one of the job
 ---@return boolean ok
 local function payBack(envelope, rest)
-    local person, main = mainOf(envelope.uid)
-    if not main then
-        return false
-    end
-    local info = { kind = M.KIND.refund, note = envelope.wish, ref = refOf(envelope.id, "back") }
+    local info = { kind = M.KIND.refund, uid = envelope.uid, note = envelope.wish, ref = refOf(envelope.id, "back") }
     if Config.DatabaseMoveOf(info.ref) then
         return true
     end
     local held = { account = Accounts.held(Envelope.KIND) }
-    local source = envelope.account ~= main.id and Config.DatabaseAccountOf(envelope.account)
-    if source then
+    local source = Config.DatabaseAccountOf(envelope.account)
+    if source and source.kind ~= "main" then
         local ok, why = Moves.run(held, { account = source }, rest, info)
         if ok or why == "database" then
             return ok
         end
     end
-    return (Moves.run(held, { person = person, account = main }, rest, info))
+    local to = Accounts.instead(envelope.account)
+    if not to then
+        Console.warning("envelopes", "%d of envelope %d have no account to go back to, it is tried again", rest, envelope.id)
+        return false
+    end
+    return (Moves.run(held, { person = to.kind == "main" and People.find(to.owner) or nil, account = to }, rest, info))
 end
 
 --@ Brings an envelope as far as it gets right now. Whoever calls has its lock
@@ -77,12 +81,14 @@ local function step(id)
         if move and move.state == M.DONE and move.target == Accounts.held(Envelope.KIND).id then
             envelope.state = Envelope.OPEN
             Config.DatabaseEnvelopeState(id, envelope.state)
-        elseif move and move.state == M.BEGUN or not move and os.time() - M.at(id) < FRESH then
+        elseif move and move.state == M.BEGUN or not move and os.time() - math.max(M.at(id), unsure[id] or 0) < FRESH then
             return envelope
         else
             Config.DatabaseDropEnvelope(id)
+            unsure[id] = nil
             return nil
         end
+        unsure[id] = nil
     end
     if envelope.state == Envelope.OPEN and envelope.till <= os.time() then
         envelope.state = Envelope.BACK
@@ -131,8 +137,9 @@ local function whole(value)
 end
 
 --@ What stops somebody from making one
+---@param counted boolean Whether this one is in the count of the day already
 ---@return string|nil why, any
-local function barred(rule, member, amount, shares)
+local function barred(rule, member, amount, shares, counted)
     if not Envelope.inSeason(rule.dates, os.time()) then
         return "envelope_season"
     end
@@ -142,10 +149,32 @@ local function barred(rule, member, amount, shares)
     if amount > rule.most then
         return "most", rule.most
     end
-    if Config.DatabaseCountEnvelopes(member.person.uid, Desk.today()) >= rule.day then
+    if not counted and Config.DatabaseCountEnvelopes(member.person.uid, Desk.today()) >= rule.day then
         return "envelope_day", rule.day
     end
     return nil
+end
+
+--@ What was made with the same reference and is paid. One nobody paid for yet answers nothing, then it is paid now
+---@return boolean|nil ok, integer|string|nil id, boolean|nil pending, integer|nil fee
+local function madeBefore(before, member, from, amount, options)
+    if before.uid ~= member.person.uid or before.amount ~= amount or before.shares ~= whole(options.shares) or before.random and options.random ~= true
+        or before.account ~= Remote.idOf(from) then
+        return false, "ref_used"
+    end
+    return Locks.run({ key(before.id) }, function()
+        local move = Moves.of(refOf(before.id, "in"))
+        if before.state ~= Envelope.NEW then
+            return true, before.id, nil, move and move.fee or 0
+        elseif not move then
+            return nil
+        end
+        local now = step(before.id)
+        if not now then
+            return false, "envelope_gone"
+        end
+        return true, before.id, now.state == Envelope.NEW or nil, move.fee
+    end)
 end
 
 --@ The money leaves the account at once and waits at the bank
@@ -164,24 +193,23 @@ open("makeEnvelope", function(caller, playerId, from, amount, options)
         return false, member
     end
     return Desk.alone(member.person.identifier, function()
-        local before = ref and Config.DatabaseEnvelopeOf(ref)
-        if before then
-            if before.uid ~= member.person.uid then
-                return false, "ref_used"
-            end
-            local move = Config.DatabaseMoveOf(refOf(before.id, "in"))
-            return true, before.id, before.state == Envelope.NEW or nil, move and move.fee or 0
-        end
         local rule, value = session.rules.features.envelope, whole(amount)
-        if not rule or not session.rules.transfer then
-            return false, "not_here"
-        end
         if not value or value < 1 then
             return false, "bad_amount"
         end
+        local before = ref and Config.DatabaseEnvelopeOf(ref)
+        if before then
+            local made, answer, waits, cost = madeBefore(before, member, from, value, options)
+            if made ~= nil then
+                return made, answer, waits, cost
+            end
+        end
+        if not rule or not session.rules.transfer then
+            return false, "not_here"
+        end
         local why, extra = Places.barred(playerId, player, nil)
         if not why then
-            why, extra = barred(rule, member, value, whole(options.shares))
+            why, extra = barred(rule, member, value, whole(options.shares), before ~= nil)
         end
         if why then
             return false, why, extra
@@ -200,14 +228,15 @@ open("makeEnvelope", function(caller, playerId, from, amount, options)
         if not ok then
             return false, no
         end
-        local id = History.stamp()
+        local id = before and before.id or History.stamp()
         local envelope = {
             id = id, ref = ref, uid = member.person.uid, account = account.id, amount = value, shares = whole(options.shares), random = rule.random and options.random == true,
             own = rule.own, wish = Wire.text(options.wish, Config.NoteMost), design = type(options.design) == "string" and options.design:sub(1, 32) or nil,
             till = os.time() + rule.hours * 3600,
         }
         return Locks.run({ key(id) }, function()
-            if not Config.DatabaseAddEnvelope(envelope, Envelope.split(value, envelope.shares, envelope.random and math.random or nil)) and not Config.DatabaseEnvelope(id) then
+            local there = before and Config.DatabaseEnvelope(id)
+            if not there and not Config.DatabaseAddEnvelope(envelope, Envelope.split(value, envelope.shares, envelope.random and math.random or nil)) and not Config.DatabaseEnvelope(id) then
                 return false, "database"
             end
             local info = Desk.infoOf(session, member, "envelope", fee, envelope.wish)
@@ -217,12 +246,16 @@ open("makeEnvelope", function(caller, playerId, from, amount, options)
                 --@ Without an answer of the database nobody knows, then the worker looks at it later
                 if answer ~= "database" then
                     Config.DatabaseDropEnvelope(id)
+                else
+                    unsure[id] = os.time()
                 end
                 return false, Desk.quietly(account, answer), pending
             end
+            --@ It is paid, so nothing that goes wrong from here on may say no. The worker opens it later
             if not pending then
-                Config.DatabaseEnvelopeState(id, Envelope.OPEN)
+                pending = not pcall(Config.DatabaseEnvelopeState, id, Envelope.OPEN) or nil
             end
+            Desk.taken(playerId, session, member, account, value)
             Desk.touched(account.id)
             Desk.refresh(member.person.identifier)
             Desk.log("Envelope", playerId, member, account, value, fee, { { name = "Shares", value = tostring(envelope.shares) } })
@@ -295,7 +328,7 @@ local STATES <const> = { [Envelope.NEW] = "waiting", [Envelope.OPEN] = "open", [
 --@ What an envelope looks like, for whoever draws it
 ---@param playerId integer|nil What this player got is in mine, and me is true in their row
 ---@return table|nil envelope { id, at, till, state = "waiting", "open", "empty" or "over", amount, shares, left, random, wish, design, person, own = they sent it,
----@   mine, people = { { person, amount, at, me, best }, ... } }. Amounts of others are only there once it is not open any more
+---@   mine, people = { { person, amount, at, me, best }, ... } }. What others got from a random one is only there once it is not open any more
 open("getEnvelope", function(_, id, playerId)
     id = whole(id)
     local envelope = id and Config.DatabaseEnvelope(id)
