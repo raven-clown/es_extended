@@ -52,11 +52,12 @@ function Rules.canPut(row, identifier, give, listed, now)
 end
 
 --@ Why a vehicle can not leave its group now. The owner of a lent one gets it back wherever it is
+---@param force boolean|nil Also from outside or the pound, for a group that is gone
 ---@return string|nil why
-function Rules.canLeave(row, group)
+function Rules.canLeave(row, group, force)
     if not row or row.group ~= group then
         return "not_owner"
-    elseif Rules.isGiven(row) and (not row.stored or row.pound) then
+    elseif not force and Rules.isGiven(row) and (not row.stored or row.pound) then
         return "not_stored"
     end
 end

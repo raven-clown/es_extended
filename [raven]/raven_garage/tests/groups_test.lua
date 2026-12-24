@@ -328,6 +328,38 @@ test("a_save_that_fails_leaves_the_vehicle_with_its_holder", function()
     eq({ key("char:1", "GNG 111"), call.keyHolder("GNG 111"), db["GNG 111"].stored }, { "holder", "char:1", 0 })
 end)
 
+test("somebody_who_leaves_while_it_comes_out_does_not_keep_it", function()
+    load()
+    local save = Vehicles.save
+    Vehicles.save = function(...)
+        members["char:1"] = {}
+        return save(...)
+    end
+    take(1, "GNG 111")
+    Vehicles.save = save
+    eq({ call.keyHolder("GNG 111"), db["GNG 111"].holder }, { "gang:1", nil })
+    eq(heard(), { "out GNG 111", "drop GNG 111" })
+end)
+
+test("who_lent_a_vehicle_takes_it_out_without_the_right", function()
+    load()
+    Vehicles.load("char:1")
+    call.groupPut("OWN 111", "gang:1", "char:1", {})
+    rights["char:1OWN 111"], rights["char:2OWN 111"] = false, false
+    take(2, "OWN 111")
+    eq({ said(), call.keyHolder("OWN 111") }, { { "group_no_right" }, "gang:1" })
+    take(1, "OWN 111")
+    eq(call.keyHolder("OWN 111"), "char:1")
+end)
+
+test("a_group_that_is_gone_gives_back_what_is_outside", function()
+    load()
+    take(1, "GNG 111")
+    eq({ call.groupBack("GNG 111", "gang:1", "char:2", {}) }, { false, Config.Locale.not_stored })
+    eq({ call.groupsReady(), call.groupBack("GNG 111", "gang:1", "char:2", { force = true }) }, { true, true })
+    eq({ db["GNG 111"].owner, db["GNG 111"].group_id, db["GNG 111"].stored, call.keyHolder("GNG 111") }, { "char:2", nil, 0, nil })
+end)
+
 test("a_member_without_the_right_sees_it_but_can_not_take_it", function()
     load()
     rights["char:2GNG 111"] = false

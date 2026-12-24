@@ -11,7 +11,7 @@ A config from before works. Six columns are added to `owned_vehicles`, nothing i
 - `Config.Groups`: turn it off, whether a trunk has to be empty, whether a vehicle somebody has right now can be collected at the pound, and models that can not go in
 - `config/functions/config.groups.server.lua`: where the gangs come from, for another gang script
 - `groups` in a garage, pound or store point: only these gangs use it
-- Exports `groupPut`, `groupBack`, `groupVehicles`, `groupCount`, `groupChoices`, `groupOf` and `keyHolder`, and the server event `raven_garage:group`
+- Exports `groupPut`, `groupBack`, `groupVehicles`, `groupCount`, `groupChoices`, `groupsReady`, `groupOf` and `keyHolder`, and the server event `raven_garage:group`
 
 ### Changed
 - `changeOwner` and `changePlate` refuse a vehicle that is with a gang

@@ -96,7 +96,7 @@ The default fuel hooks use the game's own fuel level. If you run a fuel script, 
 A vehicle is put into a gang by the gang script, with the exports below. raven_garage shows it, hands it out and remembers who has it.
 
 - A lent vehicle still belongs to the player who put it in. They get it back wherever it is, and at once when they leave the gang. A given one belongs to the gang (`owner` is `gang:12`)
-- Members see the vehicles on a tab with the tag of the gang, take them out and store them at the same points as their own, and pay the same prices. A member without the right sees why there is no button
+- Members see the vehicles on a tab with the tag of the gang, take them out and store them at the same points as their own, and pay the same prices. A member without the right sees why there is no button. Who lent a vehicle can always take it out
 - Who took a vehicle out last holds it. Only they lock it and open its trunk, not the leader and not the owner who lent it. Somebody else takes it out: the right moves and an open trunk closes. It ends when the vehicle is stored or goes to the pound, and when they leave the gang. It is saved, so it is still there after a restart
 - A member collects a vehicle that was lost or impounded at the pound and pays for it. While the one who has it is on the server and the vehicle stands somewhere, nobody takes it from them (`Config.Groups.fetchHeld`)
 - While a vehicle is with a gang it is not given away, rented out or sold, and gets no new plate. A rented vehicle can not be put in, one with an end date can only be lent
@@ -164,7 +164,8 @@ For a gang script. `group` is the id its `GroupsOf` hook gives, a refusal is `fa
 | Export | Use |
 | --- | --- |
 | `groupPut(plate, group, identifier, { give, name })` | Put a vehicle of this owner into a group. `give = true` makes it belong to the group, `name` is who did it |
-| `groupBack(plate, group, to, { name, reason, patient })` | Take it out. A lent one goes to its owner, a given one to the identifier in `to`. `patient` waits a moment while somebody is at it |
+| `groupBack(plate, group, to, { name, reason, patient, force })` | Take it out. A lent one goes to its owner, a given one to the identifier in `to`. `patient` waits a moment while somebody is at it, `force` also takes a given one out that is outside or in the pound |
+| `groupsReady()` | True once every vehicle of a group is known. False while `Config.Groups` is off |
 | `groupVehicles(group)`, `groupCount(group)` | Every vehicle with its state, garage, condition, owner and holder, or only how many |
 | `groupChoices(identifier)` | The vehicles a player who is here could put in: `lend` and `give` are true or a text that says why not |
 | `groupOf(plate)` | The group a vehicle is with, or nil |

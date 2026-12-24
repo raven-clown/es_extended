@@ -10,6 +10,7 @@ local HOLD <const> = { "holder", "holderName", "holderAt", "holderLast" }
 --@ [plate] = { group, owner, holder } of every vehicle of a group, also of the ones nobody has loaded
 local index = {}
 local byGroup = {}
+local started = false
 --@ [group] = { [identifier] = true }, who looks at it. The last one who leaves the server takes the rows out of memory
 local lookers = {}
 local onChange
@@ -99,8 +100,12 @@ function Groups.find(identifier, plate)
     return row, row and "group" or nil, "not_owner"
 end
 
+--@ Who lent it can take it back any time, so they can take it out as well
 ---@return boolean may, string|nil why
 function Groups.may(identifier, row)
+    if row.owner == identifier then
+        return true
+    end
     return RavenHooks.allow("MayTake", identifier, row.group, row.plate)
 end
 
@@ -168,6 +173,10 @@ function Groups.held(row, what, info)
     Groups.mark(row)
     Vehicles.forget(row.plate)
     told(what, row, row.group, info)
+    --@ They left the group while the vehicle was coming out, so nobody took the right from them yet
+    if row.holder and memberIn(row.holder, row.group) == false then
+        Groups.drop(row)
+    end
 end
 
 --@ Nobody holds it any more, it did not come back into a garage. Only while the vehicle is busy
@@ -306,10 +315,10 @@ local function release(row, to, opts)
 end
 
 --@ Takes a vehicle out of its group. One that was lent goes to its owner, one that was given to the identifier in to
----@param opts table { name, reason, patient }
+---@param opts table { name, reason, patient, force } force also takes a given one out that is not in a garage
 function Groups.back(plate, group, to, opts)
     return alone(plate, opts.patient, function(row)
-        local why = Rules.canLeave(row, group)
+        local why = Rules.canLeave(row, group, opts.force == true)
         if why then
             return false, why
         end
@@ -403,6 +412,7 @@ function Groups.start(rows)
             Groups.mark({ group = db.group_id, owner = db.owner, holder = db.holder }, plate)
         end
     end
+    started = Vehicles.groups
     RavenHooks.run("WatchGroups", Groups.places, Groups.left, function()
         settle()
         everybody()
@@ -455,6 +465,11 @@ function Groups.keyOf(identifier, plate)
     local timer = Timers[plate]
     return { role = "holder", owner = entry.owner, expires = timer and timer.expires or nil }
 end
+
+--@ Whether groups are on and every vehicle of one is known, so an empty list is really empty
+exports("groupsReady", function()
+    return started
+end)
 
 exports("groupCount", function(group)
     return Groups.count(group)
