@@ -5,7 +5,7 @@
 --@           costs the collect fee plus send.price. Only garages of the same type are offered
 --@ spawns    vector4 spawn spots, the first free one is used
 --@ condition lowest state a vehicle leaves in, in percent: { engine = 50, body = 50, fuel = 30 }. nil leaves it as it is
---@ account, title, object, ped, marker and blip work like in config/garages
+--@ jobs, groups, account, title, object, ped, marker and blip work like in config/garages
 
 AddPound({
     name = "city_pound",

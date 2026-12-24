@@ -2,7 +2,7 @@
   import { untrack } from "svelte";
   import Icon from "./Icon.svelte";
   import CarImage from "./CarImage.svelte";
-  import { imageList, garageText, chipOf, badgeOf, actionLabel, actionPrice, showPrice, sc } from "../lib/vehicles.js";
+  import { imageList, garageText, chipOf, badgeOf, actionLabel, actionPrice, showPrice, refusedText, sc } from "../lib/vehicles.js";
   import { kindOf, showsTyres } from "../lib/art.js";
   import { fade } from "../lib/motion.js";
 
@@ -27,6 +27,7 @@
 
   const badge = $derived(badgeOf(v, t, now, warn));
   const chip = $derived(chipOf(v, t));
+  const refused = $derived(refusedText(v, t));
   const ready = $derived(actions.length > 0);
   const primary = $derived(actions.find((a) => a.id !== "rename") || null);
   const sources = $derived(imageList(images, v));
@@ -103,10 +104,10 @@
     </button>
     {#if badge}
       <div class="badge {badge.kind}" class:soon={badge.soon}>
-        <span class="badge-icon"><Icon name={badge.kind === "rent" ? "key" : badge.kind === "expired" ? "timer-off" : "timer"} /></span>
+        <span class="badge-icon"><Icon name={badge.kind === "rent" ? "key" : badge.kind === "group" ? "group" : badge.kind === "expired" ? "timer-off" : "timer"} /></span>
         <div class="badge-text">
           <span>{badge.text}</span>
-          <small>{badge.sub}</small>
+          {#if badge.sub}<small>{badge.sub}</small>{/if}
         </div>
       </div>
     {/if}
@@ -162,7 +163,7 @@
   </div>
 
   <div class="card-foot">
-    <div class="where"><Icon name="pin" /><span>{garageText(v, t)}</span></div>
+    <div class="where" class:refused><Icon name={refused ? "lock" : "pin"} /><span>{refused || garageText(v, t)}</span></div>
     {#if primary}
       <button class="act go" disabled={!!progress} onclick={(e) => { e.stopPropagation(); onrun(v, primary); }} ondblclick={(e) => e.stopPropagation()}>
         <span>{actionLabel(primary, t)}</span>

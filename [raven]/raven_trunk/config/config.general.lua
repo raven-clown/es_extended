@@ -27,6 +27,7 @@ Config.Access = {
     jobs = {                -- job -> "locked" (any vehicle) or "unlocked" (only unlocked vehicles)
         police = "locked",
     },
+    gangs = true,           -- admins and these jobs open the vehicles of a gang too (raven_garage 3.4.0)
 }
 
 --@ Which vehicles have a trunk that can be used

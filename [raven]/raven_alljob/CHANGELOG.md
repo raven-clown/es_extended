@@ -2,6 +2,11 @@
 
 All notable changes to raven_alljob. Versions follow [semantic versioning](https://semver.org).
 
+## [2.1.2] - 2026-12-24
+
+### Changed
+- A vehicle that is with a gang in raven_garage 3.4.0 is not used as a job trunk, the way a rented one is not. In a config you already changed, copy `garageRow` from the new `config.functions.server.lua`
+
 ## [2.1.1] - 2026-12-23
 
 ### Changed

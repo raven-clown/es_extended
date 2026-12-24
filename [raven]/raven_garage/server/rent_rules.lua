@@ -34,6 +34,9 @@ function Rent.validate(row, owner, garage, hours, price, cfg, now)
     if row.renter or (row.rentUntil and row.rentUntil > now) then
         return false, "rented_out"
     end
+    if row.group then
+        return false, "in_group"
+    end
     if row.expires then
         return false, "expiring_cannot"
     end
@@ -75,6 +78,9 @@ function Rent.canGive(row, identifier, cfg, now)
         end
         if row.renter then
             return false, "rented_out"
+        end
+        if row.group then
+            return false, "in_group"
         end
         if row.expires then
             return false, "expiring_cannot"

@@ -58,6 +58,15 @@ Config.Locale = {
     key_failed = "The vehicle could not be given, try again",
     key_cooldown = "This vehicle just changed hands, wait %s seconds",
     guarded = "You cannot do this right now",
+    in_group = "This vehicle is with your gang, take it out of the gang first",
+    group_away = "The vehicles of gangs are not available right now",
+    group_cannot = "You cannot do this with a vehicle of the gang",
+    group_no_right = "You may not take this vehicle out",
+    group_held = "%s has this vehicle right now",
+    group_trunk = "Empty the trunk first",
+    group_blocked = "This vehicle cannot go into a gang",
+    group_busy = "Somebody is doing something with this vehicle, try again",
+    expiring_group = "This vehicle has an end date, it can only be lent",
 
     UI = {
         empty = "NO VEHICLES",
@@ -128,5 +137,10 @@ Config.Locale = {
         hours = "%dh %dm",
         minutes = "%dm",
         under_minute = "<1m",
+        mine = "MINE",
+        with = "WITH %s",
+        lent_by = "LENT BY %s",
+        no_right = "NOT FOR YOUR RANK",
+        away = "NOT AVAILABLE RIGHT NOW",
     },
 }

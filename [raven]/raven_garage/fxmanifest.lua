@@ -5,7 +5,7 @@ lua54 "yes"
 name "raven_garage"
 description "Garages, pounds, store points, rentals and vehicle keys"
 author "raven-clown"
-version "3.3.0"
+version "3.4.0"
 
 dependencies {
     "raven_core",
@@ -19,6 +19,7 @@ shared_scripts {
     "@raven_lib/adapters/hooks.lua",
     "@raven_lib/shared/domain/row.lua",
     "shared/domain/wire.lua",
+    "shared/domain/groups.lua",
     "config/config.general.lua",
     "config/config.locale.lua",
     "config/config.events.lua",
@@ -43,8 +44,10 @@ server_scripts {
     "shared/domain/garage.lua",
     "config/functions/config.framework.server.lua",
     "config/functions/config.functions.server.lua",
+    "config/functions/config.groups.server.lua",
     "server/history.lua",
     "server/vehicles.lua",
+    "server/groups.lua",
     "server/vault_route.lua",
     "server/rent_rules.lua",
     "server/expiry.lua",

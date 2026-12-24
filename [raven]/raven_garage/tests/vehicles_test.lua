@@ -14,7 +14,10 @@ function GetGameTimer() return 1000 end
 function GetInvokingResource() return invoked end
 function GetResourceState() return "missing" end
 function CreateThread() end
-function AddEventHandler(name, fn) handlers[name] = fn end
+function AddEventHandler(name, fn)
+    local before = handlers[name]
+    handlers[name] = before and function(...) before(...) fn(...) end or fn
+end
 function TriggerClientEvent(name, target, ...) sent[#sent + 1] = { name, target, ... } end
 function GetEntityType() return 2 end
 function DoesEntityExist() return false end
@@ -149,7 +152,11 @@ local notified = {}
 Config.FrameworkNotify = function(id, text, kind) notified[#notified + 1] = { id, text, kind } end
 
 load_module("raven_garage/shared/domain/garage.lua")
+Config.FrameworkLog = function() end
+load_module("raven_lib/adapters/hooks.lua")
+load_module("raven_garage/shared/domain/groups.lua")
 load_module("raven_garage/server/vehicles.lua")
+load_module("raven_garage/server/groups.lua")
 
 local function row(owner, plate, extra)
     local r = {

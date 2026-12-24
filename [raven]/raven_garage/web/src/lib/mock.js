@@ -69,6 +69,11 @@ export const mockLocale = {
   hours: "%dh %dm",
   minutes: "%dm",
   under_minute: "<1m",
+  mine: "MINE",
+  with: "WITH %s",
+  lent_by: "LENT BY %s",
+  no_right: "NOT FOR YOUR RANK",
+  away: "NOT AVAILABLE RIGHT NOW",
 };
 
 const NOW = Math.floor(Date.now() / 1000);
@@ -94,6 +99,13 @@ const vehicles = [
   { plate: "EVT 121", model: 10, display: "COMET2", label: "Comet", role: "owner", expires: NOW - 60, shell: true, state: "here", garage: "main", parking: "Legion garage", fuel: 70, engine: 90, body: 90, tyres: four("ok", "ok", "ok", "ok"), trunk: { used: 6, capacity: 40 } },
   { plate: "RNT 300", model: 11, display: "ZENTORNO", label: "Zentorno", role: "renter", rentUntil: NOW + 3 * 86400, other: "Prasert Wongsa", state: "here", garage: "main", parking: "Legion garage", fuel: 80, engine: 100, body: 95, tyres: four("ok", "ok", "ok", "ok"), trunk: { used: 3, capacity: 30 } },
   { plate: "RVN 812", model: 12, display: "ADDER", label: "Adder", role: "owner", rentUntil: NOW + 20 * 3600, other: "Malee Srisuk", state: "out", fuel: 60, engine: 100, body: 100, tyres: four("ok", "ok", "ok", "ok"), trunk: { used: 0, capacity: 30 } },
+];
+
+const together = [
+  { plate: "HWK 001", model: 13, display: "GRANGER", label: "Granger", role: "group", group: "HWK", state: "here", garage: "main", parking: "Legion garage", fuel: 92, engine: 100, body: 100, tyres: four("ok", "ok", "ok", "ok"), trunk: { used: 0, capacity: 200 } },
+  { plate: "HWK 014", model: 14, display: "SULTAN", label: "Sultan", role: "group", group: "HWK", lent: "Malee Srisuk", state: "here", garage: "main", parking: "Legion garage", fuel: 51, engine: 90, body: 84, tyres: four("ok", "ok", "ok", "ok"), trunk: { used: 0, capacity: 50 } },
+  { plate: "HWK 022", model: 15, display: "BALLER", label: "Baller", role: "group", group: "HWK", no: "right", state: "here", garage: "main", parking: "Legion garage", fuel: 100, engine: 100, body: 100, tyres: four("ok", "ok", "ok", "ok"), trunk: { used: 0, capacity: 120 } },
+  { plate: "HWK 031", model: 16, display: "SPEEDO", label: "Speedo", role: "group", group: "HWK", with: "Prasert Wongsa", no: "held", state: "out", fuel: 66, engine: 95, body: 71, tyres: four("ok", "ok", "ok", "ok") },
 ];
 
 export const mockOffer = {
@@ -126,7 +138,7 @@ function kindVehicles() {
 export function mockOpen() {
   const params = new URLSearchParams(location.search);
   const pound = params.has("pound");
-  const list = params.has("kinds") ? kindVehicles() : vehicles;
+  const list = params.has("kinds") ? kindVehicles() : params.has("alone") ? vehicles : [...vehicles, ...together];
   return {
     action: "open",
     delay: params.has("fast") ? 0 : 3000,

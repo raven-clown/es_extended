@@ -3,9 +3,10 @@ GarageWire = {
     vehicle = RavenRow.new({
         "plate", "model", "state", "role", "name", "garage", "fuel", "engine", "body", "tyres", "trunk",
         "free", "shell", "expires", "rentUntil", "other", "noRent",
+        "group", "with", "lent", "no",
     }, {
         state = { "here", "elsewhere", "out", "impounded" },
-        role = { "owner", "renter" },
+        role = { "owner", "renter", "group" },
     }),
     key = RavenRow.new({
         "plate", "model", "state", "role", "name", "garage", "expires", "rentUntil", "give", "giveWhy", "rent", "rentWhy",

@@ -34,6 +34,10 @@ function Rights.role(key, now)
         end
         return "owner"
     end
+    --@ A vehicle of a group, and this is who took it out last
+    if key.role == "holder" then
+        return "holder"
+    end
     if key.role == "renter" then
         if renting then
             return "renter"

@@ -136,6 +136,20 @@ Config.Transfer = {
     cooldown = 60,
 }
 
+--@ Vehicles a gang uses together, with raven_gangsystem 1.2.0. Members see them in the garage window next to their own. Who took one
+--@ out last is the only one who locks it and opens its trunk. Which script the groups come from: functions/config.groups.server.lua
+--@ enabled false: a vehicle somebody lent is one like any other again, one that was given waits until this is on again
+--@ emptyFirst: the trunk has to be empty before a vehicle goes into a group. emptyStore: before a vehicle of a group is parked too
+--@ fetchHeld: members collect a vehicle at the pound while the one who took it out is on the server and it stands somewhere
+--@ blacklist: models that cannot go into a group
+Config.Groups = {
+    enabled = true,
+    emptyFirst = true,
+    emptyStore = false,
+    fetchHeld = false,
+    blacklist = {},
+}
+
 --@ Log garage actions to the raven_core Discord log under this name (see Config.DiscordLogs in the core)
 Config.LogName = "Garage"
 
@@ -150,6 +164,7 @@ Config.Logs = {
     -- ["Pound"] = false,
     -- ["Pound send"] = false,
     -- ["Give"] = false,
+    -- ["Group vehicle"] = false,
     -- ["Rent"] = false,
     -- ["Rent offer"] = false,
     -- ["Rent pass"] = false,
