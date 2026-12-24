@@ -2,10 +2,10 @@
   import Cap from "./Cap.svelte";
   import { parse } from "../lib/text.js";
 
-  // ring goes to the first key of the text: { hold, fill, down }
-  let { text, keys = false, ring = {} } = $props();
+  // read is a text that parse went over already. ring goes to the first key of the text: { hold, fill, down }
+  let { text = "", keys = false, ring = {}, read = null } = $props();
 
-  const parts = $derived(parse(text, keys));
+  const parts = $derived(read || parse(text, keys));
   const first = $derived(parts.find((part) => part.key));
 </script>
 

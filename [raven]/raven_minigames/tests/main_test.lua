@@ -1,6 +1,6 @@
 local world
 
-local function boot(side)
+local function boot(side, change)
     world = { exported = {}, events = {}, nui = {}, page = {}, sent = {}, timers = {}, now = 0, threads = {}, focus = {}, off = {}, sounds = {}, health = 200, told = {} }
     GetCurrentResourceName = function() return "raven_minigames" end
     GetInvokingResource = function() return world.invoking end
@@ -45,10 +45,13 @@ local function boot(side)
     Config = nil
     for _, path in ipairs({
         "raven_lib/shared/domain/notice.lua", "raven_lib/shared/domain/row.lua", "raven_lib/adapters/hooks.lua", "raven_lib/adapters/act.lua",
-        "raven_minigames/config/config.general.lua", "raven_minigames/config/config.games.lua", "raven_minigames/config/config.presets.lua",
+        "raven_minigames/config/config.general.lua", "raven_minigames/config/config.features.lua", "raven_minigames/config/config.games.lua", "raven_minigames/config/config.presets.lua",
         "raven_minigames/shared/domain/games.lua", ("raven_minigames/config/functions/config.functions.%s.lua"):format(side),
         ("raven_minigames/%s/main.lua"):format(side),
     }) do
+        if path == "raven_minigames/shared/domain/games.lua" and change then
+            change(Config)
+        end
         load_module(path)
     end
     if side == "client" then
@@ -278,6 +281,24 @@ test("nobody_waits_forever", function()
     fire("onResourceStop", nil, "raven_minigames")
     pass(10)
     eq({ result.done, result.won, result.stats }, { true }, "a restart of the games is not a loss")
+end)
+
+test("the_server_refuses_a_game_that_is_off", function()
+    boot("server", function(config) config.Features.bar = false end)
+    world.invoking = "robbery"
+    json = { encode = function(list) return table.concat(list, "+") end }
+    eq({ world.exported.start(4, "bar"), world.exported.start(4, "repair"), world.exported.start(4, { "bar", "repair" }), world.sent }, { nil, nil, nil, {} })
+    eq(world.told, {
+        "games: robbery asked for the game bar, which is switched off",
+        "games: robbery asked for the game repair, which is switched off",
+        "games: robbery asked for the game bar+repair, which is switched off",
+    })
+end)
+
+test("the_client_does_not_open_a_game_that_is_off", function()
+    boot("client", function(config) config.Features.bar = false end)
+    local result = run(function() return world.exported.start("bar") end)
+    eq({ result.done, result.won, world.exported.isPlaying(), world.focus }, { true, nil, false, {} })
 end)
 
 test("a_name_that_is_not_there_is_told_with_the_script_that_asked", function()

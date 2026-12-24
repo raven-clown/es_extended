@@ -58,8 +58,12 @@ export function stack(note, play) {
   let at = 0;
   let way = 1;
   let wide = START;
+  // What the last one lost, for the scene
+  let cut = null;
+  let cuts = 0;
 
   const top = () => tower.at(-1);
+  const drop = (from, size, level, left) => (cut = { id: (cuts += 1), from, size, level, left });
   const lift = () => {
     way = tower.length % 2 ? 1 : -1;
     at = way > 0 ? 0 : 1 - wide;
@@ -69,6 +73,7 @@ export function stack(note, play) {
     next(fresh) {
       if (fresh) {
         wide = START;
+        cut = null;
         tower = [{ from: (1 - START) / 2, size: START }];
       }
       lift();
@@ -86,13 +91,18 @@ export function stack(note, play) {
       // Nearly exact loses nothing
       const exact = Math.abs(at - below.from) <= EDGE;
       if (exact) [from, size] = [below.from, below.size];
-      else if (size < 0.015) return play.miss();
+      else if (size < 0.015) {
+        drop(at, wide, tower.length + 1, at < below.from);
+        return play.miss();
+      }
+      if (exact) cut = null;
+      else drop(at < below.from ? at : from + size, wide - size, tower.length + 1, at < below.from);
       wide = size;
       tower.push({ from, size, exact });
       if (tower.length > note.length) return play.hit(tower.slice(1).every((block) => block.exact));
       play.step();
       lift();
     },
-    view: () => ({ tower: [...tower], at, wide, length: note.length }),
+    view: () => ({ tower: [...tower], at, wide, cut, length: note.length }),
   };
 }

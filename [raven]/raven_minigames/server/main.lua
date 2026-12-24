@@ -42,7 +42,8 @@ local function start(player, name, options)
     local picked = games.pick(name)
     local note = picked and games.read(picked, options)
     if not note then
-        Console.warning("games", "%s asked for the game %s, which is not in the config", owner or OWN, type(name) == "table" and json.encode(name) or tostring(name))
+        Console.warning("games", "%s asked for the game %s, which is %s", owner or OWN, type(name) == "table" and json.encode(name) or tostring(name),
+            games.off(name) and "switched off" or "not in the config")
         return nil
     end
     if playing[player] or not RavenHooks.allow("WillStart", player, note) or playing[player] or not GetPlayerName(player) then
