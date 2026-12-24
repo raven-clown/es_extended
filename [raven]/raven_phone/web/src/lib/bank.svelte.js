@@ -130,7 +130,7 @@ export async function repeat(from, to, amount, note, every, times) {
   if (why) return unsure(why) ? { why: "bank_repeat_unknown", text: t("bank_repeat_unknown") } : { why, text: whyText(why, extra) };
   bank.stale = true;
   changed(from);
-  return { id: value[0], pending: value[1], next: value[3] };
+  return { id: value[0], pending: value[1], next: value[3], own: from };
 }
 export async function repeatsOf(number) {
   const { value, why, extra } = await ask("bank", "repeats", number);
@@ -172,5 +172,7 @@ export function onBanks(on) {
   if (!on && phone.app === "bank") goHome();
   if (!on) phone.opened = phone.opened.filter((id) => id !== "bank");
   phone.bank = on;
+  // Another season or other rules, the bank tells when it is asked
+  phone.wraps = null;
   forgetBank();
 }

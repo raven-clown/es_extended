@@ -1,4 +1,4 @@
-import { bank, settle, whyText } from "./bank.svelte.js";
+import { bank, lookUp, settle, whyText } from "./bank.svelte.js";
 import { canMoney } from "./bills.svelte.js";
 import { written } from "./chats.svelte.js";
 import { ask } from "./nui.js";
@@ -8,6 +8,9 @@ import { ENVELOPE, readEnvelope, stateOf } from "./talk.js";
 // { [message]: envelope }, false for one that is not there any more
 export const envelopes = $state({});
 const wanted = new Map();
+// How often a message was asked for without an answer
+const tries = new Map();
+const TRIES = 6;
 let turn = 0;
 const AT_ONCE = 20;
 const LATE = ["bank_envelope_empty", "bank_envelope_over"];
@@ -15,11 +18,19 @@ const LATE = ["bank_envelope_empty", "bank_envelope_over"];
 export function forgetEnvelopes() {
   turn += 1;
   wanted.clear();
+  tries.clear();
   for (const key of Object.keys(envelopes)) delete envelopes[key];
 }
 
 // Before the bank was asked for the first time the start of the phone tells whether it has envelopes
 export const canWrap = () => canMoney() && can("envelopes") && can("transfer") && (bank.accounts ? !!bank.envelope : phone.wraps);
+// Whoever sent it may only open it where the bank says so
+export const mayOpen = (one) => !one.own || !!bank.envelope?.own;
+// What the bank takes for it, null when it does not say
+export async function feeOf(from, amount) {
+  const { value, why } = await lookUp(from, { by: "account", value: from }, amount);
+  return why ? null : value[3];
+}
 export const stateNow = (one) => stateOf(one, phone.now);
 
 export function needEnvelope(room, message, again = false) {
@@ -38,7 +49,13 @@ async function read(room, list) {
     const part = all.slice(i, i + AT_ONCE);
     const { value, why } = await ask("envelope", "look", room, part);
     if (mine !== turn) return;
-    if (why) continue;
+    if (why) {
+      // The bank may only be away for a moment
+      const open = part.filter((message) => !(message in envelopes) && (tries.get(message) || 0) < TRIES);
+      for (const message of open) tries.set(message, (tries.get(message) || 0) + 1);
+      setTimeout(() => mine === turn && open.forEach((message) => needEnvelope(room, message)), 5000);
+      continue;
+    }
     const got = new Map((Array.isArray(value) ? value : []).map((raw) => [raw[0], readEnvelope(raw)]));
     for (const message of part) envelopes[message] = got.get(message) || false;
   }

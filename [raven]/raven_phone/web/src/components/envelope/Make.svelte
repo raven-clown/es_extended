@@ -9,7 +9,7 @@
   import Cover from "./Cover.svelte";
   import { account, bank, byNumber, money, nameOf, newRef, unsure, waits } from "../../lib/bank.svelte.js";
   import { others } from "../../lib/chats.svelte.js";
-  import { wrap } from "../../lib/envelopes.svelte.js";
+  import { feeOf, wrap } from "../../lib/envelopes.svelte.js";
   import { phone, say, t } from "../../lib/phone.svelte.js";
   import { GROUP } from "../../lib/talk.js";
 
@@ -27,14 +27,34 @@
   let choosing = $state(false);
   let busy = $state(false);
   let ref = newRef();
+  // The money may have left with this one, so whatever is said afterwards it stays the same envelope
+  let doubt = null;
+  let fee = $state(0);
+  let asking = $state(false);
 
   const mine = $derived(byNumber(from));
   const amount = $derived(Number(typed) || 0);
   const problem = $derived.by(() => {
     if (amount > rule.most) return t("bank_most", money(rule.most));
-    if (mine && amount > mine.balance) return t("bank_no_money");
+    if (mine && amount + fee > mine.balance) return t("bank_no_money");
     return amount && amount < shares ? t("envelope_least", money(shares)) : "";
   });
+  let turn = 0;
+  $effect(() => {
+    const [account_, sum] = [from, amount];
+    const now = ++turn;
+    asking = sum > 0;
+    if (!sum) fee = 0;
+    const timer = setTimeout(async () => {
+      if (!sum) return;
+      const got = await feeOf(account_, sum);
+      if (now !== turn) return;
+      fee = got || 0;
+      asking = false;
+    }, 320);
+    return () => clearTimeout(timer);
+  });
+  const costs = $derived(amount && fee ? `${t("bank_fee")} ${money(fee)}` : "");
   const says = $derived.by(() => {
     if (amount && shares > 1 && !random) return t(amount % shares ? "envelope_each_about" : "envelope_each", money(Math.floor(amount / shares)));
     return shares > 1 && random ? t("envelope_random_text") : t("envelope_back", rule.hours);
@@ -51,18 +71,19 @@
     if (!got.why) return onclose();
     say(got.text, !waits(got.why));
     if (waits(got.why)) onclose();
-    else if (!unsure(got.why)) ref = newRef();
+    else if (unsure(got.why)) doubt = ref;
+    else if (doubt !== ref) ref = newRef();
   }
 </script>
 
 <Page title={t("envelope")} onback={onclose}>
-  {#snippet foot()}<Slide label={amount ? t("envelope_slide", money(amount)) : t("bank_amount")} disabled={!amount || !!problem} {busy} onsend={send} />{/snippet}
+  {#snippet foot()}<Slide label={amount ? t("envelope_slide", money(amount)) : t("bank_amount")} disabled={!amount || !!problem || asking} {busy} onsend={send} />{/snippet}
   <div class="make">
     <div class="show"><Cover {design} wide={group ? 262 : 318} open={!busy} paper={money(amount)} blank={!amount}><b class="cut" class:none={!wish}>{wish || t("envelope_wish")}</b></Cover></div>
     {#if designs.length > 1}<div class="looks" role="radiogroup" aria-label={t("envelope_look")}>
       {#each designs as one (one)}<button class="press" class:on={design === one} role="radio" aria-checked={design === one} aria-label={t(`envelope_look_${one}`)} onclick={() => (design = one)}><Cover design={one} wide={62} paper={null} /></button>{/each}
     </div>{/if}
-    <p class="says" class:bad={problem}>{problem || says}</p>
+    <p class="says" class:bad={problem}>{problem || [says, costs].filter(Boolean).join("  ")}</p>
     <div class="group">
       {#if group && most > 1}
         <div class="share">

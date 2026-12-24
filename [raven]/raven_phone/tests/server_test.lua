@@ -1148,8 +1148,8 @@ local function fakeBank()
     end
     Config.BankEnvelope = function(id, number)
         local e = bank.envelopes[number]
-        if not e or bank.blind then
-            return nil
+        if not e or bank.blind or bank.unread then
+            return nil, bank.unread
         end
         local out, people = {}, {}
         for name, value in pairs(e) do
@@ -2766,7 +2766,7 @@ test("an_envelope_is_known_by_its_message_after_a_restart_too", function()
     eq(ask(2, "chat", "clear", room), 0)
     eq(ask(2, "envelope", "look", room, { message }), {})
     world.bank.on = false
-    eq(ask(1, "envelope", "look", room, { message }), {})
+    eq({ ask(1, "envelope", "look", room, { message }) }, { false, "bank_not_ready" })
     eq(select(2, ask(1, "envelope", "open", room, message)), "bank_not_ready")
 end)
 
@@ -2788,7 +2788,21 @@ test("an_envelope_that_is_sent_again_is_the_same_one_with_one_message", function
     local message, _, made = wrapped(room, 90, 1)
     eq({ #world.bank.asked, world.bank.money["char:one"], message ~= nil }, { 2, 4910, true })
     local again = select(3, wrapped(room, 90, 1))
-    eq({ again[1], again[4] == nil, world.bank.money["char:one"], #pushed(2, "message") }, { made[1], true, 4910, 0 })
+    eq({ again[1], again[4], again[5], world.bank.money["char:one"], #pushed(2, "message") }, { made[1], message, made[5], 4910, 0 })
+end)
+
+test("an_envelope_nobody_can_read_right_now_is_not_told_as_gone", function()
+    local n = town()
+    local room = chatting(n)
+    local message = wrapped(room, 90, 1)
+    for _, why in ipairs({ "database", "not_ready" }) do
+        world.bank.unread = why
+        eq({ ask(2, "envelope", "look", room, { message }) }, { false, "bank_" .. why })
+    end
+    world.bank.unread = "envelope_gone"
+    eq(ask(2, "envelope", "look", room, { message }), {})
+    world.bank.unread = nil
+    eq(#ask(2, "envelope", "look", room, { message }), 1)
 end)
 
 test("an_envelope_the_bank_refuses_leaves_no_message", function()

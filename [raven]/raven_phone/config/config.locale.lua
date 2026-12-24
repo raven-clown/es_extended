@@ -667,6 +667,7 @@ Config.Locale = {
     bank_kind_fee = "Fee",
     bank_kind_envelope = "Envelope",
     bank_kind_refund = "Envelope came back",
+    bank_kind_wage = "Wage",
     bank_came = "%s came in",
     bank_went = "%s went out",
     bank_from_person = "From %s",

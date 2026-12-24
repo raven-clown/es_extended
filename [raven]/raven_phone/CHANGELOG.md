@@ -14,7 +14,7 @@ All notable changes to raven_phone. Versions follow [semantic versioning](https:
 
 ### Changed
 - Pages change without a jump: what loads has the size of what comes, only shows when it takes long enough to see, and fades. A slip covers the page it came from
-- These parts need raven_banking 1.3.0. With 1.2.0 the bank app works as before without them
+- Envelopes and signs need raven_banking 1.2.0, repeating transfers and approvals 1.3.0. Without them the bank app works as before
 
 ## [1.3.0] - 2026-12-24
 
