@@ -35,7 +35,7 @@ local function getTransferTarget(playerId, target)
     return targetXPlayer
 end
 
----Asks Config.MoneyGuards and tells the player why not. A guard may have waited, so whoever is here and how much they have is looked at again
+---Asks Config.MoneyGuards and tells the player why not. A guard may have waited, so everything is looked at again
 ---@return boolean
 local function moneyMayLeave(playerId, xPlayer, account, count, target, targetXPlayer)
     local blocked, text, asked = Core.MoneyGuarded(playerId, account, count, target)
@@ -50,6 +50,11 @@ local function moneyMayLeave(playerId, xPlayer, account, count, target, targetXP
 
     if blocked then
         xPlayer.showNotification(text or TranslateCap("money_guarded"))
+        return false
+    end
+
+    if Core.ItemGuarded(playerId) then
+        xPlayer.showNotification(TranslateCap("inventory_locked"))
         return false
     end
 

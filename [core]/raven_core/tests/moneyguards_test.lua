@@ -228,6 +228,18 @@ test("after waiting the amount, the player and the other one are looked at again
     eq({ ada.getAccount("money").money, #moved }, { 599, 0 })
 end)
 
+test("somebody who was locked while a guard waited keeps the money", function()
+    boot({})
+    guard("bills", function() return coroutine.yield() end)
+    for _, move in ipairs({ give, drop }) do
+        Core.ItemGuarded = function() return false end
+        local answer = later(function() move(600) end)
+        Core.ItemGuarded = function() return true end
+        answer(false)
+        eq({ has(1), has(2), told[#told] }, { 1000, 0, { 1, "inventory_locked" } })
+    end
+end)
+
 test("a guard that never answers does not block for ever, and its late answer moves nothing", function()
     boot({})
     local wait = true
