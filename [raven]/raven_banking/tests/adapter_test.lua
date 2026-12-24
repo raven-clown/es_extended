@@ -146,18 +146,18 @@ end)
 test("salaries: what the core answers, and a core that does not know them", function()
     boot()
     local run, got = function() end, nil
-    eq({ Config.FrameworkPaychecks(run) }, { false, "it needs raven_core 3.9.0 or newer" })
+    eq({ Config.FrameworkPaychecks(run, {}) }, { false, "it needs raven_core 3.9.0 or newer" })
     local answer = { true }
     exports.raven_core.setPaycheckPayer = function(_, fn, options)
-        got = { fn, options.gone }
+        got = { fn, options.gone, options.finish }
         return table.unpack(answer)
     end
-    eq({ Config.FrameworkPaychecks(run, true) }, { true })
-    eq(got, { run, "skip" })
-    Config.FrameworkPaychecks(nil)
-    eq(got, { nil, "pay" })
+    eq({ Config.FrameworkPaychecks(run, { skip = true }) }, { true })
+    eq(got, { run, "skip", false })
+    Config.FrameworkPaychecks(run, { finish = true })
+    eq(got, { run, "pay", true })
     answer = { false, "off" }
-    eq({ Config.FrameworkPaychecks(run, false) }, { false, "Config.Paycheck of raven_core does not allow it" })
+    eq({ Config.FrameworkPaychecks(run, {}) }, { false, "Config.Paycheck of raven_core does not allow it" })
     exports.raven_core.finishPaycheck = function(_, ...) got = { ... } end
     Config.FrameworkPaid(7, 3, 500)
     eq(got, { 7, 3, 500 })

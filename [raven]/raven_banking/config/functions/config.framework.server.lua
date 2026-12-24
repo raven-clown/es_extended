@@ -116,14 +116,15 @@ function Config.FrameworkAtJob(job)
 end
 
 --@ Lets the bank pay the salaries, for Config.Features.salary. The framework still counts the time and says how much.
---@ run gets { ticket, playerId, identifier, job, amount, account, since, again }, and since stays the same when the same paycheck is
---@ asked for again. It answers true when the bank pays, which tells Config.FrameworkPaid later, and nil when the framework has to
----@param run function|nil nil: the framework pays everything again
----@param skip boolean|nil Nobody pays while the bank is stopped
+--@ run gets { ticket, playerId, identifier, job, amount, account, since, at, again }. since stays the same when the same paycheck is
+--@ asked for again, at is when it was asked for first. It answers true when the bank pays, which tells Config.FrameworkPaid later, and
+--@ nil when the framework has to. Until the bank is done with it, the framework keeps it in the row it saves the money of the player in,
+--@ see Config.DatabaseNoted
+---@param options table { skip = nobody pays while the bank is stopped, finish = only ask again for what the bank is not done with }
 ---@return boolean ok, string|nil why
-function Config.FrameworkPaychecks(run, skip)
+function Config.FrameworkPaychecks(run, options)
     local there, ok, why = pcall(function()
-        return exports.raven_core:setPaycheckPayer(run, { gone = skip and "skip" or "pay" })
+        return exports.raven_core:setPaycheckPayer(run, { gone = options.skip and "skip" or "pay", finish = options.finish == true })
     end)
     if not there then
         return false, "it needs raven_core 3.9.0 or newer"

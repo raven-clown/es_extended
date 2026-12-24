@@ -12,6 +12,8 @@ end
 
 --@ Seconds until a paycheck that was taken over and never answered is asked for again
 local PATIENCE <const> = 300
+--@ Paychecks of one player that wait for an answer
+local OPEN_MOST <const> = 100
 
 local defaults = settings.Default or {}
 local rules = settings.Rules or {}
@@ -19,7 +21,9 @@ local afk = settings.Afk or {}
 local trackers = {}
 --@ Who pays instead of the core: { resource, run, gone }. run is nil while that resource is stopped
 local payer = nil
---@ Paychecks somebody else pays right now: { [playerId] = { ticket, identifier, at, job, given } }
+--@ Every resource that answers for what it took, also when it takes no new ones: { [resource] = the same as payer }
+local payers = {}
+--@ Paychecks somebody else pays right now: { [playerId] = { identifier, list = { [since] = { ticket, at, job, given, payer } } } }
 local asked = {}
 local lastTicket = 0
 local late = { paid = 0, total = 0 }
@@ -86,25 +90,38 @@ local function tell(xPlayer, money, jobName, given)
     TriggerEvent("esx:onPaycheck", xPlayer.source, money, jobName, given)
 end
 
---@ The paycheck that was handed over stays in the metadata until it is answered, it is saved together with the money of the player.
---@ So it is asked for again after a crash or a restart, with the same since, and never paid by the core on top
----@param open table { since, money, job, grade, account, by = the resource it was handed to }
+local function waitingOf(xPlayer)
+    local mine = asked[xPlayer.source]
+
+    if not mine or mine.identifier ~= xPlayer.identifier then
+        mine = { identifier = xPlayer.identifier, list = {} }
+        asked[xPlayer.source] = mine
+    end
+
+    return mine.list
+end
+
+local function forget(progress, since)
+    local left = {}
+
+    for _, open in ipairs(progress.open or {}) do
+        if open.since ~= since then
+            left[#left + 1] = open
+        end
+    end
+
+    progress.open = #left > 0 and left or nil
+end
+
+---@param by table One of payers
+---@param open table { since, money, job, grade, account, by = the resource it was handed to, at = when }
 ---@return string "core" the core pays | "none" nobody does | "theirs" finishPaycheck comes later or came already
-local function ask(xPlayer, progress, open, given, again)
-    if not payer then
-        return "core"
-    end
-
-    if not payer.run then
-        return payer.gone == "skip" and "none" or "core"
-    end
-
+local function ask(by, xPlayer, progress, open, given, again)
+    local waiting = waitingOf(xPlayer)
     lastTicket = lastTicket + 1
-    open.by = payer.resource
-    asked[xPlayer.source] = { ticket = lastTicket, identifier = xPlayer.identifier, at = os.time(), job = open.job, given = given }
-    progress.open = open
+    waiting[open.since] = { ticket = lastTicket, at = os.time(), job = open.job, given = given, payer = by }
 
-    local ok, answer = pcall(payer.run, {
+    local ok, answer = pcall(by.run, {
         ticket = lastTicket,
         playerId = xPlayer.source,
         identifier = xPlayer.identifier,
@@ -113,11 +130,12 @@ local function ask(xPlayer, progress, open, given, again)
         amount = open.money,
         account = open.account,
         since = open.since,
+        at = open.at,
         again = again == true,
     })
 
     if not ok then
-        Console.error("paycheck", "%s could not take over the paycheck of %s (id %s), it is asked again: %s", tostring(payer.resource), xPlayer.name, xPlayer.source, tostring(answer))
+        Console.error("paycheck", "%s could not take over the paycheck of %s (id %s), it is asked again: %s", tostring(by.resource), xPlayer.name, xPlayer.source, tostring(answer))
         return "theirs"
     end
 
@@ -125,30 +143,54 @@ local function ask(xPlayer, progress, open, given, again)
         return "theirs"
     end
 
-    asked[xPlayer.source] = nil
-    progress.open = nil
+    waiting[open.since] = nil
+    forget(progress, open.since)
 
     return answer == false and "none" or "core"
 end
 
---@ A paycheck nobody answered yet
+--@ Paychecks nobody answered yet
 local function askAgain(xPlayer, progress, now)
-    local open, waiting = progress.open, asked[xPlayer.source]
+    local waiting, paid = waitingOf(xPlayer), 0
 
-    if not payer or not payer.run or payer.resource ~= open.by then
-        return 0
-    elseif waiting and waiting.identifier == xPlayer.identifier and now - waiting.at < PATIENCE then
-        return 0
+    for _, open in ipairs(progress.open) do
+        local by, before = payers[open.by], waiting[open.since]
+
+        if by and by.run and not (before and before.payer == by and now - before.at < PATIENCE) then
+            if ask(by, xPlayer, progress, open, before and before.given, true) == "core" then
+                xPlayer.addAccountMoney(open.account, open.money, "Paycheck")
+                tell(xPlayer, open.money, open.job)
+                paid = paid + open.money
+            end
+        end
     end
 
-    if ask(xPlayer, progress, open, waiting and waiting.given, true) ~= "core" then
-        return 0
+    return paid
+end
+
+--@ A new paycheck, for whoever pays now. What was handed over stays in the metadata until it is answered, and that is saved together
+--@ with the money of the player. So it is asked for again after a crash or a restart, and never paid by the core on top
+---@return string who The same as ask
+local function handOver(xPlayer, progress, open, given)
+    if not payer then
+        return "core"
     end
 
-    xPlayer.addAccountMoney(open.account, open.money, "Paycheck")
-    tell(xPlayer, open.money, open.job)
+    local full = progress.open and #progress.open >= OPEN_MOST
 
-    return open.money
+    if full then
+        Console.error("paycheck", "%s did not answer %d paychecks of %s (id %s), it gets no more of them", tostring(payer.resource), OPEN_MOST, xPlayer.name, xPlayer.source)
+    end
+
+    if full or not payer.run then
+        return payer.gone == "skip" and "none" or "core"
+    end
+
+    open.by, open.at = payer.resource, os.time()
+    progress.open = progress.open or {}
+    progress.open[#progress.open + 1] = open
+
+    return ask(payer, xPlayer, progress, open, given, false)
 end
 
 ---@param playerId number
@@ -156,23 +198,32 @@ end
 ---@param amount number What the player got, 0 for nothing
 ---@return boolean known false for a ticket that was answered or is not there any more
 exports("finishPaycheck", function(playerId, ticket, amount)
-    local waiting = asked[playerId]
-    local xPlayer = ESX.Players[playerId]
+    local mine, xPlayer = asked[playerId], ESX.Players[playerId]
+    local resource = GetInvokingResource()
 
-    if not waiting or waiting.ticket ~= ticket or not payer or payer.resource ~= GetInvokingResource() then
+    if not mine or not xPlayer or xPlayer.identifier ~= mine.identifier then
         return false
     end
 
-    asked[playerId] = nil
+    local since, waiting
 
-    if not xPlayer or xPlayer.identifier ~= waiting.identifier then
+    for key, entry in pairs(mine.list) do
+        if entry.ticket == ticket and entry.payer.resource == resource then
+            since, waiting = key, entry
+            break
+        end
+    end
+
+    if not waiting then
         return false
     end
+
+    mine.list[since] = nil
 
     local progress = xPlayer.metadata.paycheck
 
     if type(progress) == "table" then
-        progress.open = nil
+        forget(progress, since)
         Core.MarkPlayerDirty(playerId)
     end
 
@@ -188,33 +239,45 @@ exports("finishPaycheck", function(playerId, ticket, amount)
 end)
 
 ---@param run function|nil Called with every paycheck that has money in it. Returns true to pay it, false to have nobody pay it, nil to leave it to the core. Without it the core pays again
----@param options? { gone?: "pay"|"skip" } What the core does while the resource is stopped
----@return boolean ok, string|nil why "off" | "bad" | "taken"
+---@param options? { gone?: "pay"|"skip", finish?: boolean } gone is what the core does while the resource is stopped. With finish it is only asked
+---again for what it took earlier and did not answer, new ones stay with the core or with whoever pays now
+---@return boolean ok, string|nil why "off" | "bad" | "taken". With "off" and "taken" it is still asked for what it took earlier
 exports("setPaycheckPayer", function(run, options)
     local resource = GetInvokingResource()
-
-    if settings.OthersPay == false then
-        return false, "off"
-    end
 
     if run ~= nil and not ESX.IsFunctionReference(run) then
         return false, "bad"
     end
 
-    if payer and payer.resource ~= resource and (payer.run or not run) then
+    options = type(options) == "table" and options or {}
+
+    local record = run and { resource = resource, run = run, gone = options.gone == "skip" and "skip" or "pay" } or nil
+    payers[resource] = record
+
+    if payer and payer.resource == resource then
+        payer = nil
+    end
+
+    if options.finish or not run then
+        return true
+    end
+
+    if settings.OthersPay == false then
+        return false, "off"
+    end
+
+    if payer and payer.run then
         return false, "taken"
     end
 
-    asked = {}
-    payer = run and { resource = resource, run = run, gone = type(options) == "table" and options.gone == "skip" and "skip" or "pay" } or nil
+    payer = record
 
     return true
 end)
 
 AddEventHandler("onResourceStop", function(resource)
-    if payer and payer.resource == resource then
-        payer.run = nil
-        asked = {}
+    if payers[resource] then
+        payers[resource].run = nil
     end
 end)
 
@@ -227,6 +290,13 @@ local function pay(xPlayer, job, rule, reward, hour, day, progress, since)
         money = math.floor(money * (1 + bonusRate(rule, hour, day)))
     end
 
+    local account = rule.account or defaults.account or "bank"
+    local others = payer ~= nil
+
+    if money > 0 and not others then
+        xPlayer.addAccountMoney(account, money, "Paycheck")
+    end
+
     if reward.items and inHours(reward.itemHours, hour) then
         for itemName, count in pairs(reward.items) do
             if xPlayer.canCarryItem(itemName, count) and xPlayer.addInventoryItem(itemName, count) then
@@ -236,21 +306,8 @@ local function pay(xPlayer, job, rule, reward, hour, day, progress, since)
         end
     end
 
-    if money > 0 then
-        local account = rule.account or defaults.account or "bank"
-        local who = "core"
-
-        --@ The resource it was handed to does not pay any more. Nobody can say whether it did, so it is not paid again
-        if progress.open and payer and payer.resource ~= progress.open.by then
-            progress.open = nil
-        end
-
-        --@ While that resource is stopped its open one stays, it is asked for again when the resource is back
-        if not progress.open then
-            who = ask(xPlayer, progress, { since = since, money = money, job = job.name, grade = job.grade, account = account }, given)
-        elseif payer and payer.gone == "skip" then
-            who = "none"
-        end
+    if money > 0 and others then
+        local who = handOver(xPlayer, progress, { since = since, money = money, job = job.name, grade = job.grade, account = account }, given)
 
         if who == "theirs" then
             return 0
@@ -345,12 +402,6 @@ local function tick(xPlayer, now, hour, day)
     progress.sec = (tonumber(progress.sec) or 0) + elapsed
 
     if progress.sec < needed then
-        return settled
-    end
-
-    --@ This one waits until the one before is answered
-    if progress.open and payer and payer.run and payer.resource == progress.open.by then
-        progress.sec = needed
         return settled
     end
 

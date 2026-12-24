@@ -134,7 +134,9 @@ salary = { short = "part", jobs = { "police", "ambulance" } },
 | `"part"` | The player gets what is left | Nothing | Nothing |
 | `"none"` | Nothing | Nothing | Nothing |
 
-What was not paid is not owed later. When the database does not answer nobody loses anything, the salary is tried again after a few minutes. Limits and a second person are for what players do, a salary asks neither.
+What was not paid is not owed later. When the database does not answer nobody loses anything, every salary is written down with the player and tried again after a few minutes. When you turn the switch off, or take a job out of `jobs`, the ones that were begun are still paid, in full and not from the account. One that waited for more than 29 days, because the player was away, can not be looked up any more. It is not paid and the console says so. Limits and a second person are for what players do, a salary asks neither.
+
+raven_core only knows that the bank is stopped when the bank ran before. If it can not start at all after a start of the server, salaries are paid as before.
 
 Put enough money into the accounts before you turn it on with `"part"` or `"none"`, a new account is empty.
 

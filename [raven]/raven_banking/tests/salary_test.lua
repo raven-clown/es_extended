@@ -40,14 +40,14 @@ local function core()
     end)
     W.invoking = "raven_banking"
     load_module("raven_core/server/modules/paycheck.lua")
-    function Config.FrameworkPaychecks(run, skip)
+    function Config.FrameworkPaychecks(run, options)
         if old then
             return false, "it needs raven_core 3.9.0 or newer"
         end
-        return W.out.setPaycheckPayer(run and function(paycheck)
+        return W.out.setPaycheckPayer(function(paycheck)
             asked[#asked + 1] = paycheck
             return run(paycheck)
-        end, { gone = skip and "skip" or "pay" })
+        end, { gone = options.skip and "skip" or "pay", finish = options.finish })
     end
     function Config.FrameworkPaid(...)
         W.out.finishPaycheck(...)
@@ -235,9 +235,16 @@ test("salary: somebody who leaves before it is their turn gets it when they come
     clean()
 end)
 
+--@ One that the core has written down for sara, for asking the bank by hand
+local function one()
+    local open = { since = 5, money = 300, job = "police", account = "bank", by = "somebody", at = os.time() }
+    W.players[SARA].meta.paycheck.open = { open }
+    return { ticket = 90, playerId = SARA, identifier = "sara", job = "police", amount = 300, account = "bank", since = 5, at = open.at }
+end
+
 test("salary: the same one asked twice before it is paid is one payment", function()
     start(true)
-    local paycheck = { ticket = 90, playerId = SARA, identifier = "sara", job = "police", amount = 300, account = "bank", since = 5 }
+    local paycheck = one()
     BankSalaries.ask(W.copy(paycheck))
     paycheck.ticket, paycheck.again = 91, true
     BankSalaries.ask(paycheck)
@@ -249,7 +256,7 @@ end)
 
 test("salary: asked again with another amount, or when the account is empty by then, it stays the first one", function()
     start({ short = "core" }, 300)
-    local paycheck = { ticket = 90, playerId = SARA, identifier = "sara", job = "police", amount = 300, account = "bank", since = 5 }
+    local paycheck = one()
     BankSalaries.ask(W.copy(paycheck))
     W.run(1000)
     paycheck.amount, paycheck.again = 900, true
@@ -259,6 +266,118 @@ test("salary: asked again with another amount, or when the account is empty by t
     BankSalaries.ask(paycheck)
     W.run(1000)
     eq({ #wages(), W.players[SARA].bank, balance() }, { 1, 300, 0 })
+end)
+
+test("salary: no money moves before the player is saved with it", function()
+    start(true)
+    W.noSave = true
+    W.run(3 * MINUTE)
+    eq({ balance(), #wages(), W.players[SARA].bank }, { 10000, 0, 0 })
+    W.noSave = nil
+    W.run(6 * MINUTE)
+    eq({ banks(), balance() }, { { 3 * WAGE, 3 * WAGE, 210 }, 10000 - 6 * WAGE }, "late, and none is lost")
+    clean()
+end)
+
+test("salary: turned off, or off for this job, after a crash in the middle: each one once and none lost", function()
+    for name, after in pairs({ off = false, others = { short = "none", jobs = { "ambulance" } } }) do
+        local over = false
+        for at = 1, 200 do
+            start({ short = "none" }, 10000)
+            local before = { W.users.sara.meta.paycheck.since, W.users.omar.meta.paycheck.since }
+            W.run(2 * MINUTE - 2000)
+            W.crashAt = W.steps + at
+            W.run(4000)
+            local down = W.down
+            if not down then
+                W.saveAll()
+            end
+            --@ What the saved row says they earned, and the three minutes that are counted after the restart
+            local earned = {}
+            for id, who in ipairs({ "sara", "omar" }) do
+                local row = W.users[who].meta.paycheck
+                earned[id] = (row.since ~= before[id] and 1 or 0) + (row.sec + 180) // 180
+            end
+            boot(after)
+            W.run(4 * MINUTE + 30000)
+            for _, id in ipairs({ SARA, OMAR }) do
+                local live = W.players[id]
+                eq(live.bank, earned[id] * WAGE, ("%s step %d, %d"):format(name, at, id))
+                eq(live.meta.paycheck.open, nil)
+            end
+            clean()
+            if not down then
+                over = true
+                break
+            end
+        end
+        eq(over, true, "it never came through")
+    end
+end)
+
+test("salary: turned off while one was not paid yet, it is still paid, and not from the account", function()
+    start({ short = "none" })
+    W.failRate = 1
+    W.run(3 * MINUTE)
+    W.failRate = nil
+    W.saveAll()
+    eq(#W.players[SARA].meta.paycheck.open, 1)
+    boot(false)
+    W.run(2 * MINUTE + 30000)
+    eq({ banks(), balance() }, { { WAGE, WAGE, 70 }, 10000 })
+    clean()
+end)
+
+test("salary: nobody can look it up any more after a month, so it is not paid again", function()
+    start(true)
+    local paycheck = one()
+    BankSalaries.ask(W.copy(paycheck))
+    W.run(1000)
+    eq(W.players[SARA].bank, 300)
+    for id, move in pairs(W.moves) do
+        W.moves[id] = move.state ~= M.DONE and move or nil
+    end
+    paycheck.at, paycheck.again = os.time() - 40 * 86400, true
+    BankSalaries.ask(paycheck)
+    W.run(1000)
+    eq({ W.players[SARA].bank, balance() }, { 300, 9700 })
+end)
+
+test("salary: a long time without the database loses none of them", function()
+    for _, short in ipairs({ "core", "none" }) do
+        start({ short = short }, 100000)
+        W.failRate = 1
+        W.run(30 * MINUTE)
+        eq(W.players[SARA].bank, 0)
+        W.failRate = nil
+        W.run(15 * MINUTE)
+        eq({ banks(), balance() }, { { 15 * WAGE, 15 * WAGE, 15 * 70 }, 100000 - 30 * WAGE }, short)
+        eq(W.players[SARA].meta.paycheck.open, nil)
+        eq({ W.wrong(), W.unfinished() }, { {}, 0 })
+    end
+end)
+
+test("salary: one that comes while the last ones are paid does not stay behind", function()
+    start(true, 100000)
+    local paid = {}
+    function Config.FrameworkPaid(_, ticket)
+        paid[ticket] = true
+    end
+    local open = {}
+    W.players[SARA].meta.paycheck.open = open
+    local function add(since)
+        open[#open + 1] = { since = since, by = "somebody" }
+        BankSalaries.ask({ ticket = since, playerId = SARA, identifier = "sara", job = "police", amount = 1, account = "bank", since = since, at = os.time() })
+    end
+    for round = 0, 5 do
+        for i = 1, 40 do
+            add(round * 100 + i)
+        end
+        W.run(500 + round * 137)
+        add(round * 100 + 50)
+        W.run(10000)
+        eq({ paid[round * 100 + 40], paid[round * 100 + 50] }, { true, true }, "round " .. round)
+    end
 end)
 
 test("salary: the power goes at any moment, and everybody has each one once", function()
@@ -319,7 +438,7 @@ test("salary: the database fails now and then", function()
         end
         eq(W.players[SARA].bank + W.players[OMAR].bank, paid)
         eq(balance(), 100000 - paid)
-        eq(#wages() >= 20, true)
+        eq(#wages(), 36)
         eq({ W.wrong(), W.errors }, { {}, {} })
     end
 end)

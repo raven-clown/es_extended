@@ -401,13 +401,10 @@ function W.framework()
         return out
     end
     --@ salary_test.lua puts the module of the core here
-    function Config.FrameworkPaychecks(run, skip)
-        W.paychecks = { run = run, skip = skip }
+    function Config.FrameworkPaychecks()
         return true
     end
-    function Config.FrameworkPaid(...)
-        W.paid[#W.paid + 1] = { ... }
-    end
+    function Config.FrameworkPaid() end
     function Config.FrameworkAllowed()
         return W.allowed ~= false
     end
@@ -511,6 +508,17 @@ function W.database()
         return step(function()
             return W.users[identifier] and copy(W.users[identifier].marks)
         end)
+    end
+    function Config.DatabaseNoted(identifier, since)
+        return step(function()
+            local meta = W.users[identifier] and W.users[identifier].meta or {}
+            for _, open in ipairs(meta.paycheck and meta.paycheck.open or {}) do
+                if open.since == since then
+                    return true
+                end
+            end
+            return "no"
+        end) == true
     end
     function Config.DatabaseKnows(identifier)
         return W.users[identifier] ~= nil
@@ -1618,7 +1626,7 @@ function W.boot(change)
     handlers, threads = {}, {}
     W.down, W.players, W.leaving = false, {}, {}
     W.events, W.sent, W.said, W.flags, W.logs, W.commands, W.decoys, W.out, W.aces = {}, {}, {}, {}, {}, {}, {}, {}, {}
-    W.heard, W.cancels, W.paid = {}, nil, {}
+    W.heard, W.cancels = {}, nil
     W.crashAt, W.failAt, W.failHow, W.failRate, W.refuse, W.noSave, W.steps = nil, nil, nil, nil, nil, nil, 0
     GlobalState = {}
     exports = setmetatable({}, { __call = function(_, name, fn)
