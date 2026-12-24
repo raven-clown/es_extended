@@ -1,0 +1,96 @@
+Config.Hooks = Config.Hooks or {}
+
+--@ Who the gangs with an account are and what their members may do there. Out of the box these are the gangs of raven_gangsystem.
+--@ For another gang or family script change the functions here, nothing else has to change. An id is a whole number that is never
+--@ used again for another gang
+
+local RESOURCE <const> = "raven_gangsystem"
+
+local function ask(name, ...)
+    if GetResourceState(RESOURCE) ~= "started" then
+        return nil
+    end
+    local args = table.pack(...)
+    local ok, value = pcall(function()
+        return exports[RESOURCE][name](exports[RESOURCE], table.unpack(args, 1, args.n))
+    end)
+    if ok then
+        return value
+    end
+end
+
+--@ Whether every gang is known by now. Until then nobody gets at an account of a gang, and no gang counts as gone
+Config.Hooks.GangsReady = function()
+    return ask("isReady") == true
+end
+
+--@ The gangs somebody is in, here or not
+---@return integer[]
+Config.Hooks.GangsOf = function(identifier)
+    local first, out = ask("getGang", identifier), {}
+    if not first then
+        return out
+    end
+    local seen = { [first.id] = true }
+    out[1] = first.id
+    for _, kind in ipairs(ask("getTypes") or {}) do
+        local gang = kind.name ~= first.type and ask("getGang", identifier, kind.name)
+        if gang and not seen[gang.id] then
+            seen[gang.id], out[#out + 1] = true, gang.id
+        end
+    end
+    return out
+end
+
+--@ What a gang is called and who leads it, nil when there is no such gang (any more)
+---@return table|nil gang { name, leader = identifier, type }
+Config.Hooks.Gang = function(id)
+    local gang = ask("getInfo", id)
+    return gang and { name = gang.name, leader = gang.leader, type = gang.type } or nil
+end
+
+--@ What a member may do with the account of their gang. It is asked for every request
+---@return table|nil may { see, put, out, manage, bill, rank = 1 is the leader, type }, nil for somebody who is not in it
+Config.Hooks.GangMay = function(identifier, id)
+    local gang = ask("getGang", identifier)
+    if gang and gang.id ~= id then
+        local info = ask("getInfo", id)
+        gang = info and ask("getGang", identifier, info.type)
+    end
+    if not gang or gang.id ~= id then
+        return nil
+    end
+    local function has(right)
+        return ask("hasRightIn", identifier, id, right) == true
+    end
+    return {
+        see = has("bank_see"), put = has("bank_in"), out = has("bank_out"), manage = has("bank_manage"), bill = has("bank_bill"),
+        rank = gang.rank, type = gang.type,
+    }
+end
+
+--@ The ids of the members who are on the server
+---@return integer[]
+Config.Hooks.GangOnline = function(id)
+    return ask("getOnline", id) or {}
+end
+
+--@ raven_banking gives you functions to call: member(id, identifier, playerId) when somebody joined, left or got another rank,
+--@ changed(id) when the name or the rights of a gang changed, disbanded(id, leader) when it can still come back, restored(id),
+--@ removed(id) when it is gone for good, and ready() once the functions above can answer. They only tell it to look again
+Config.Hooks.WatchGangs = function(on)
+    for _, name in ipairs({ "joined", "left", "rankChanged" }) do
+        AddEventHandler(("%s:%s"):format(RESOURCE, name), function(gang, identifier, playerId)
+            on.member(gang.id, identifier, playerId)
+        end)
+    end
+    AddEventHandler(RESOURCE .. ":disbanded", function(gang)
+        on.disbanded(gang.id, gang.leader)
+    end)
+    for _, name in ipairs({ "changed", "restored", "removed" }) do
+        AddEventHandler(("%s:%s"):format(RESOURCE, name), function(gang)
+            on[name](gang.id)
+        end)
+    end
+    AddEventHandler(RESOURCE .. ":ready", on.ready)
+end

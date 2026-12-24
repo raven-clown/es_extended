@@ -97,7 +97,7 @@ function Desk.peopleOf(account, kind, reader, shares)
         row.into, row.out, row.me, row.person = sum.into, sum.out, row.uid == reader.uid or nil, Members.named(row.person, reader.full) or ""
         rows[#rows + 1] = Wire.members.pack(row)
     end
-    if account.uid then
+    if account.uid and not kind.gangs then
         add({ uid = account.uid, person = account.person, role = "owner", fixed = true })
     end
     for _, row in ipairs(kind.share and shares and Members.rows(account) or {}) do
@@ -181,7 +181,7 @@ local function personOf(playerId, session, member, target)
     if not other then
         return nil, why, extra
     end
-    local person = not Rights.jobOf(other.owner) and People.find(other.owner)
+    local person = People.find(other.owner)
     if not person then
         return nil, "bad_number"
     end

@@ -60,14 +60,14 @@ local function accountsOf(rows)
         for _, name in ipairs(Rights.names(rights)) do
             can[name] = true
         end
-        --@ The account of a job is called like the job
-        local label = kind.jobs and account.person or kind.label
+        --@ The account of a job is called like the job, the one of a gang like the gang
+        local label = (kind.jobs or kind.gangs) and account.person or kind.label
         out[i] = {
             number = account.number, text = Number.show(account.number, Config.NumberFormat), color = account.color, balance = account.balance,
             name = account.name ~= "" and account.name or label, own = account.name, main = kind.name == "main", kind = kind.index, label = label,
             role = account.role or "owner", rights = rights, can = can, once = account.once, day = account.day, till = account.till, person = account.person,
             frozen = account.frozen, closing = account.closing, notice = account.notice, why = account.why and L[account.why] or nil,
-            many = kind.share ~= nil or kind.jobs ~= nil, equal = kind.share ~= nil and kind.share.equal, job = kind.jobs ~= nil,
+            many = kind.share ~= nil or kind.jobs ~= nil or kind.gangs ~= nil, equal = kind.share ~= nil and kind.share.equal, job = kind.jobs ~= nil,
             invite = open.rules.members and features.share and kind.share ~= nil and can.people == true, both = kind.close.both == true, split = kind.close.split == true,
             start = kind.share and kind.share.rights or 0, lock = account.lock, goal = account.goal, ask = account.ask, envelope = account.envelope,
         }

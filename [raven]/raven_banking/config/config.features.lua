@@ -42,7 +42,7 @@
 --@                            pinned, or share an account with
 --@            needs      the settings only show while this resource runs, false always shows them
 
---@ The next eight are off until you turn them on, and with them off a player can do everything as before. true takes the defaults
+--@ The next nine are off until you turn them on, and with them off a player can do everything as before. true takes the defaults
 
 --@ admin      the window of staff, see Config.AdminCommand in config.general.lua. Players never see it. Whoever has the ace sees every
 --@            balance, and a group with the ace "command" for everything has it too. It is for the whole server, a channel or a place
@@ -90,6 +90,9 @@
 --@            item       name of the item
 --@            most       how many one player can carry and read, 50 at most
 --@            days       until a receipt can not be read any more
+--@ gang       every gang of raven_gangsystem gets an account. Who sees it, puts money in, takes money out, pays bills from it and sets it
+--@            up is chosen for each rank in the window of the gang. Limits and what happens when a gang is gone are in
+--@            config.accounts.lua. Off, or without raven_gangsystem: nobody gets at the accounts, nothing in them is lost
 
 Config.Features = {
     number = true,
@@ -116,4 +119,5 @@ Config.Features = {
     schedule = false,   --@ { daily = true, weekly = true, monthly = true, perPlayer = 5, least = 1, misses = 3 }
     salary = false,     --@ { short = "core", jobs = false }
     slipItem = false,   --@ { item = "bank_slip", most = 10, days = 14 }
+    gang = false,
 }

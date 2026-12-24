@@ -2,6 +2,24 @@
 
 All notable changes to raven_banking. Versions follow [semantic versioning](https://semver.org).
 
+## [1.7.0] - 2026-12-25
+
+### Added
+- `gang`: an account for every gang of raven_gangsystem. Who sees it, puts money in, takes money out, pays bills from it and sets it up is chosen for each rank in the gang, and the bank asks again every time. Limits for each rank and the types of gangs are in `config.accounts.lua`
+- A gang that is gone for good: what is left goes to its last leader, to an account you name, or stays. While it can still come back the money waits for it
+- Export `payBill` takes the money for a bill out of an account a player may pay from, once for each `ref`. `getAccounts` for a phone says with `bill` which ones these are, and `can` knows the right `"bill"`
+- `config/functions/config.gangs.server.lua` for another gang script
+- `"gang:12"` as an account in every export
+
+### Changed
+- The switch `gang` is off until you turn it on, so an update changes nothing
+- The hook `WillMove` also gets the action `"bill"`, and asks raven_billing while it runs whether somebody with open bills may send money to others. If you keep your old `config.functions.server.lua`, copy that part over
+- An old `config.accounts.lua` has no kind for gangs. Copy `gang` over before you turn the switch on
+
+### Fixed
+- The last account in the list stayed faded after choosing it when there were many
+- The overview showed $0 for a moment while the numbers of an account were on their way
+
 ## [1.6.0] - 2026-12-25
 
 ### Added

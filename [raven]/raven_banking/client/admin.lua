@@ -11,7 +11,7 @@ local function accountOf(packed)
     row.text = Number.show(row.number, Config.NumberFormat)
     row.label = kind.label
     row.person = job and (entry and entry.label or job) or row.person
-    row.job, row.equal = job, kind.share ~= nil and kind.share.equal or nil
+    row.job, row.gang, row.equal = job, kind.gangs ~= nil or nil, kind.share ~= nil and kind.share.equal or nil
     return row
 end
 

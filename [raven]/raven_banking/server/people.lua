@@ -31,10 +31,13 @@ function People.leave(identifier)
     end
 end
 
---@ Somebody who may not be here. nil when there is no such character
+--@ Somebody who may not be here. nil when there is no such character. A gang has a row for its name, but it is nobody
 function People.find(identifier)
     if byIdentifier[identifier] then
         return byIdentifier[identifier]
+    end
+    if BankRights.isGroup(identifier) then
+        return nil
     end
     local row = Config.DatabasePerson(identifier)
     if not row and Config.DatabaseKnows(identifier) then

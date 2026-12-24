@@ -92,7 +92,45 @@ function Accounts.find(number)
     return row and not HELD[row.kind] and row or nil
 end
 
---@ What a script calls an account: a number, "main:<identifier>" or "job:police"
+--@ The account of a gang, made when there is none. Its name is a row like the name of a player, so a gang that is gone keeps it
+---@return table|nil account
+function Accounts.ofGang(id)
+    local kind, owner = book.features.gang and book.gangs, Rights.gangOwner(id)
+    if not kind then
+        return nil
+    end
+    return tidy(Config.DatabaseAccounts(owner)[1]) or Locks.run({ "main:" .. owner }, function()
+        local gang = RavenHooks.ask("Gang", nil, id)
+        local row = tidy(Config.DatabaseAccounts(owner)[1])
+        if row or not gang or kind.gangs.types and not kind.gangs.types[gang.type] then
+            return row
+        end
+        if not Config.DatabasePerson(owner) then
+            Config.DatabaseAddPerson(owner, gang.name or "")
+        end
+        local account, leader = Accounts.add(owner, kind.name), gang.leader and People.find(gang.leader)
+        if leader then
+            Config.DatabaseAsk(account.id, leader.uid, 0)
+            account.asker = leader.uid
+        end
+        account.person = gang.name
+        return account
+    end)
+end
+
+--@ Who gets what a gang leaves behind
+---@param uid integer Who led it last, 0 when nobody knows
+---@return table|nil account
+function Accounts.heir(uid)
+    local rest = book.gangs and book.gangs.gangs.rest
+    if rest and rest ~= "leader" then
+        return Accounts.read(rest)
+    end
+    local person = rest and uid > 0 and People.of(uid)
+    return person and Accounts.main(person.identifier) or nil
+end
+
+--@ What a script calls an account: a number, "main:<identifier>", "job:police" or "gang:12"
 ---@return table|nil account
 function Accounts.read(value)
     if type(value) == "string" and value:sub(1, 5) == "main:" then
@@ -102,6 +140,10 @@ function Accounts.read(value)
     local job = type(value) == "string" and Rights.jobOf(value)
     if job then
         return Accounts.ofJob(job)[1]
+    end
+    local gang = type(value) == "string" and Rights.gangOf(value)
+    if gang then
+        return Accounts.ofGang(gang)
     end
     local number = Number.read(value)
     return number and Accounts.find(number) or nil
@@ -122,12 +164,13 @@ function Accounts.held(kind)
     return holders[kind]
 end
 
---@ Where money goes that belongs to an account, also after it was closed: the main account of its owner, or the first one of the job
+--@ Where money goes that belongs to an account, also after it was closed: the main account of its owner, the first one of the job, or
+--@ whoever got the rest of the gang
 ---@return table|nil account
 function Accounts.instead(id)
-    local owner = Config.DatabaseOwnerOf(id)
-    if owner and Rights.jobOf(owner) then
-        return tidy(Config.DatabaseAccounts(owner)[1])
+    local owner, asker = Config.DatabaseOwnerOf(id)
+    if owner and Rights.isGroup(owner) then
+        return tidy(Config.DatabaseAccounts(owner)[1]) or Rights.gangOf(owner) and Accounts.heir(math.tointeger(asker) or 0) or nil
     end
     return owner and People.find(owner) and Accounts.main(owner) or nil
 end
