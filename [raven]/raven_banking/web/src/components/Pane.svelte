@@ -1,13 +1,16 @@
 <script>
   import { tick, untrack } from "svelte";
-  import Icon from "./Icon.svelte";
+  import Digits from "./Digits.svelte";
+  import Said from "./Said.svelte";
+  import Sure from "./Sure.svelte";
   import Card from "./Card.svelte";
   import Look from "./Look.svelte";
   import Recipient from "./Recipient.svelte";
-  import { bank, chosen, money, send, sumOf, t, whyText } from "../lib/bank.svelte.js";
+  import { bank, chosen, dateOf, money, readPeople, send, sumOf, t, whyText } from "../lib/bank.svelte.js";
   import { digits, fill, num } from "../lib/format.js";
   import { dissolve } from "../lib/motion.js";
-  import { counted } from "../lib/rules.js";
+  import { has } from "../lib/people.js";
+  import { counted, isFull } from "../lib/rules.js";
 
   let { mode, account, brief = false, leave = null } = $props();
 
@@ -17,7 +20,8 @@
   let name = $state("");
   let color = $state(1);
   let kindIndex = $state(null);
-  let closing = $state(false);
+  let asking = $state(null);
+  let notice = $state(0);
   let said = $state(null);
   let field = $state();
   let timer = 0;
@@ -26,11 +30,24 @@
   const moves = $derived(["deposit", "withdraw", "transfer"].includes(mode));
   const amount = $derived(Number(typed) || 0);
   const sum = $derived(moves ? sumOf(mode, amount, account) : null);
-  const why = $derived(moves ? whyText(sum) : "");
+  const why = $derived(moves ? whyText(sum, account) : "");
+  const owns = $derived(!account?.role || account.role === "owner" || account.role === "partner");
+  const change = $derived(bank.rules.settings && (!account?.can || account.can.settings));
+  const mayClose = $derived(bank.rules.close && !account?.main && (account?.job ? account.can.people : owns));
+  const mayLeave = $derived(bank.rules.members && (account?.role === "member" || account?.role === "partner"));
+  const people = $derived(bank.people[account?.number]);
+  const known = $derived(Boolean(people?.ready && !people.error));
+  const pair = $derived(Boolean(account?.equal && (account.role === "partner" || account.closing || (known && people.rows.some((row) => row.role === "partner")))));
+  const maybe = $derived(Boolean(account?.equal && (account.both || account.split) && !pair && !known));
+  const both = $derived(Boolean(account?.both && pair && !account.closing));
+
+  $effect(() => {
+    if (mode === "settings" && account?.equal && bank.rules.members) untrack(() => readPeople(account.number));
+  });
   const kind = $derived(bank.kinds.find((k) => k.index === kindIndex) ?? bank.kinds[0]);
-  const full = $derived(mode === "create" && kind && kind.most > 0 && counted(bank.accounts, kind.index) >= kind.most);
+  const full = $derived(mode === "create" && isFull(bank.accounts, kind));
   const poor = $derived(mode === "create" && kind?.price && (kind.price.cash ? bank.cash : (bank.accounts.find((a) => a.main)?.balance ?? Infinity)) < kind.price.count);
-  const ready = $derived(!bank.busy && (moves ? !sum.why && (mode !== "transfer" || (to && to.number !== account?.number)) : mode === "create" ? kind && !full && !poor : name.trim() !== account?.own || color !== account?.color));
+  const ready = $derived(!bank.busy && (moves ? !sum.why && (mode !== "transfer" || (to && to.number !== account?.number)) : mode === "create" ? kind && !full && !poor : name.trim() !== account?.own || color !== account?.color || notice !== (account?.notice ?? 0)));
   const amounts = $derived(moves ? bank.quick.slice(0, 5) : []);
   const face = $derived(
     mode === "create"
@@ -38,7 +55,10 @@
       : { ...account, name: name.trim() || account?.label, color },
   );
   const rule = $derived(bank.rules[mode] || {});
-  const limit = $derived(moves && rule.most ? fill(t("most_once"), money(rule.most)) : moves && rule.day ? fill(t("most_day"), money(rule.day)) : "");
+  const own = $derived(mode === "deposit" ? {} : { once: account?.once, day: account?.day });
+  const atOnce = $derived(Math.min(rule.most || Infinity, own.once || Infinity));
+  const aDay = $derived(Math.min(rule.day || Infinity, own.day || Infinity));
+  const limit = $derived(moves && atOnce < Infinity ? fill(t("most_once"), money(atOnce)) : moves && aDay < Infinity ? fill(t("most_day"), money(aDay)) : "");
   const line = $derived(said ?? (why ? { text: why, bad: true } : full ? { text: t("full"), bad: true } : poor ? { text: t(kind.price.cash ? "no_cash" : "no_money"), bad: true } : null));
 
   $effect(() => {
@@ -46,8 +66,9 @@
     void number;
     untrack(() => {
       typed = "";
-      closing = false;
+      asking = null;
       said = null;
+      notice = editing ? (chosen()?.notice ?? 0) : 0;
       name = editing ? (chosen()?.own ?? "") : "";
       color = editing ? (chosen()?.color ?? 1) : (bank.kinds[0]?.color ?? 1);
     });
@@ -90,7 +111,7 @@
     let answer;
     if (moves) answer = await send(mode, { number: own, amount, to: to?.number, note: note.trim() || undefined });
     else if (mode === "create") answer = await send("create", { kind: kind.index, color, name: name.trim() || undefined });
-    else answer = await send("settings", { number: own, color, name: name.trim() || undefined });
+    else answer = await send("settings", { number: own, color, name: name.trim() || undefined, notice: account.many ? notice : undefined });
     if (answer.ok && did === "transfer" && to?.number === target) {
       to = null;
       note = "";
@@ -103,11 +124,15 @@
     say(answer);
   }
 
-  async function shut() {
-    const answer = await send("closeAccount", { number: account.number });
-    closing = false;
+  async function run(name) {
+    const answer = await send(name, { number: account.number });
+    asking = null;
     say(answer);
   }
+
+  const closeText = $derived(
+    both ? t(account.split ? "ask_split" : "ask_both") : maybe ? t(account.both ? "ask_maybe" : "close_empty") : pair && account.split && account.balance > 0 ? t("close_split") : account?.balance > 0 ? fill(t("close_sure"), money(account.balance)) : t("close_empty"),
+  );
 
   const button = $derived(
     moves ? fill(t(`do_${mode}`), amount > 0 ? money(amount) : "").trim() : t(mode === "create" ? "do_open" : "save"),
@@ -136,11 +161,11 @@
           {/if}
           <dl>
             <div><dt>{t("fee")}</dt><dd>{sum.fee > 0 ? money(sum.fee) : t("no_fee")}</dd></div>
-            <div><dt>{t("after")}</dt><dd>{money(sum.why ? (account?.balance ?? 0) : sum.after)}</dd></div>
+            {#if account?.balance != null}<div><dt>{t("after")}</dt><dd>{money(sum.why ? account.balance : sum.after)}</dd></div>{/if}
           </dl>
         {/if}
       {:else}
-        <h2>{t(mode === "create" ? "new" : "settings")}</h2>
+        <h2>{t(mode === "create" ? "new" : change ? "settings" : "about")}</h2>
         <Card account={face} plain />
         {#if mode === "create" && bank.kinds.length > 1}
           <div class="kinds">
@@ -149,9 +174,23 @@
             {/each}
           </div>
         {/if}
-        <Look bind:name bind:color label={mode === "create" ? kind?.label : account?.label} />
+        {#if mode === "create" || change}<Look bind:name bind:color label={mode === "create" ? kind?.label : account?.label} />{/if}
+        {#if mode === "settings"}
+          {#if change && account?.many && bank.features.notice}<Digits bind:value={notice} label={t("notice")} hint={t("notice_never")} top={bank.most} money />{/if}
+          {#if account?.role && account.role !== "owner" && !account.equal}
+            <dl class="mine">
+              <div><dt>{t("belongs")}</dt><dd>{account.person}</dd></div>
+              <div><dt>{t("my_rights")}</dt><dd class="long">{bank.rights.list.filter((right) => has(account.rights, right.bit)).map((right) => right.label).join(", ")}</dd></div>
+              {#if account.once}<div><dt>{t("once")}</dt><dd>{money(account.once)}</dd></div>{/if}
+              {#if account.day}<div><dt>{t("a_day")}</dt><dd>{money(account.day)}</dd></div>{/if}
+              {#if account.till}<div><dt>{t("until_day")}</dt><dd>{dateOf(account.till)}</dd></div>{/if}
+            </dl>
+          {/if}
+          {#if account?.closing === "mine" || account?.closing === "ready"}<span class="wait">{t(account.closing === "ready" ? "closing_ready" : "closing_mine")}</span>{/if}
+        {/if}
         {#if mode === "create"}
           <dl>
+            {#if kind?.job}<div><dt>{t("for_job")}</dt></div>{:else if kind?.people}<div><dt>{fill(t("up_to"), kind.people)}</dt></div>{/if}
             {#if kind?.most > 0}<div><dt>{kind.label}</dt><dd>{fill(t("new_count"), counted(bank.accounts, kind.index), kind.most)}</dd></div>{/if}
             <div><dt>{t("price")}{#if kind?.price}<em>{t(kind.price.cash ? "from_cash" : "from_bank")}</em>{/if}</dt><dd>{kind?.price ? money(kind.price.count) : t("free")}</dd></div>
           </dl>
@@ -160,21 +199,21 @@
     </div>
   {/key}
   <footer>
-    <p class:bad={line?.bad} class:in={line} role="status">{#if line}<Icon name={line.bad ? "alert" : "check"} size={16} /><span>{line.text}</span>{/if}</p>
-    {#if closing}
-      <div class="sure" in:dissolve>
-        <span>{account.balance > 0 ? fill(t("close_sure"), money(account.balance)) : t("close_empty")}</span>
-        <button type="button" class="act bad" disabled={bank.busy} onclick={shut}>{t("do_close")}</button>
-        <button type="button" class="act" onclick={() => (closing = false)}>{t("keep")}</button>
-      </div>
+    <Said {line} />
+    {#if asking === "close"}
+      <Sure text={closeText} yes={t(both ? "do_ask" : "do_close")} no={t("keep")} run={() => run("closeAccount")} back={() => (asking = null)} />
+    {:else if asking === "leave"}
+      <Sure text={t("leave_sure")} yes={t("do_leave")} run={() => run("leave")} back={() => (asking = null)} />
     {:else}
-      {#if mode === "settings" && bank.rules.close && !account?.main}
-        <button type="button" class="act" onclick={() => ((closing = true), (said = null))}>{t("close_account")}</button>
+      {#if mode === "settings"}
+        {#if bank.rules.close && (account?.closing === "mine" || account?.closing === "ready")}<button type="button" class="act" disabled={bank.busy} onclick={() => run("keep")}>{t("stay")}</button>{/if}
+        {#if mayLeave}<button type="button" class="act" onclick={() => ((asking = "leave"), (said = null))}>{t("leave")}</button>{/if}
+        {#if mayClose && account.closing !== "mine"}<button type="button" class="act" onclick={() => ((asking = "close"), (said = null))}>{t("close_account")}</button>{/if}
       {/if}
       {#if mode !== "transfer" || to}
         <div class="last">
-          {#if !moves && leave}<button type="button" class="act" onclick={leave}>{t("back")}</button>{/if}
-          <button type="submit" class="act go" disabled={!ready}>{button}</button>
+          {#if !moves && leave}<button type="button" class="act" class:wide={mode === "settings" && !change} onclick={leave}>{t("back")}</button>{/if}
+          {#if mode !== "settings" || change}<button type="submit" class="act go" disabled={!ready}>{button}</button>{/if}
         </div>
       {/if}
     {/if}
@@ -337,30 +376,21 @@
     display: grid;
     gap: calc(8 * var(--u));
   }
-  p {
-    display: flex;
-    gap: calc(8 * var(--u));
-    margin: 0;
+  dl.mine {
+    margin-top: 0;
+  }
+  dl.mine dt {
+    flex-shrink: 0;
+  }
+  .long {
+    text-align: right;
+    font-size: calc(12.5 * var(--u));
+    line-height: 1.6;
+    padding-top: calc(2 * var(--u));
+  }
+  .wait {
     font-size: calc(13 * var(--u));
-    line-height: 1.5;
-    color: var(--money);
-    opacity: 0;
-    transition: opacity var(--dur) var(--ease);
-  }
-  p :global(svg) {
-    margin-top: calc(2 * var(--u));
-  }
-  p.in {
-    opacity: 1;
-  }
-  p.bad {
-    color: #ff9c9c;
-  }
-  .sure {
-    display: grid;
-    gap: calc(8 * var(--u));
-    font-size: calc(13 * var(--u));
-    line-height: 1.55;
+    line-height: 1.6;
     color: var(--text-2);
   }
   .last {
@@ -372,13 +402,15 @@
     height: calc(46 * var(--u));
     font-size: calc(15 * var(--u));
   }
+  .wide {
+    flex: 1 1 0;
+  }
   .last .act:not(.go) {
     height: calc(46 * var(--u));
   }
   @media (prefers-reduced-motion: reduce) {
     .amount,
-    .quick button,
-    p {
+    .quick button {
       transition: none;
     }
   }

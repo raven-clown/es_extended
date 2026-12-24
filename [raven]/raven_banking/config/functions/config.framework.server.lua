@@ -8,6 +8,8 @@ local SAVE_MOST <const> = 15000
 
 local function read(xPlayer)
     local self = { source = xPlayer.source, identifier = xPlayer.identifier, job = xPlayer.job and xPlayer.job.name, grade = xPlayer.job and xPlayer.job.grade }
+    --@ Jobs without duty are always on duty
+    self.duty = xPlayer.job ~= nil and xPlayer.job.onDuty ~= false
 
     function self.name()
         return xPlayer.getName()
@@ -90,6 +92,27 @@ function Config.FrameworkSave(playerId)
     exports.raven_core:SavePlayer(playerId, finish)
     SetTimeout(SAVE_MOST, finish)
     Citizen.Await(done)
+end
+
+--@ The grades of a job, the lowest first: { { grade, label }, ... }. nil when there is no such job
+function Config.FrameworkGrades(job)
+    local entry = ESX.GetJobs()[job]
+    if not entry then
+        return nil
+    end
+    local out = {}
+    for grade, row in pairs(entry.grades or {}) do
+        out[#out + 1] = { grade = math.tointeger(tonumber(grade)) or 0, label = row.label or row.name or tostring(grade) }
+    end
+    table.sort(out, function(a, b)
+        return a.grade < b.grade
+    end)
+    return out
+end
+
+--@ The ids of everybody here with the job
+function Config.FrameworkAtJob(job)
+    return ESX.GetExtendedPlayers("job", job, true)
 end
 
 --@ True when the player meets the require field of a place or a kind of account, for example { groups = { vip = true }, duty = true }

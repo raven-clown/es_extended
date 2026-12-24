@@ -6,12 +6,12 @@ vector3, vector4 = vector, vector
 Config = nil
 load_module("raven_lib/shared/domain/things.lua")
 load_module("raven_lib/shared/domain/row.lua")
-for _, file in ipairs({ "general", "locale", "events", "accounts", "channels", "atms" }) do
+for _, file in ipairs({ "general", "locale", "events", "features", "rights", "accounts", "channels", "atms" }) do
     load_module("raven_banking/config/config." .. file .. ".lua")
 end
 
 load_module("raven_banking/config/config.places.lua")
-for _, file in ipairs({ "number", "limits", "move", "wire", "book" }) do
+for _, file in ipairs({ "number", "limits", "move", "wire", "features", "rights", "book" }) do
     load_module("raven_banking/shared/domain/" .. file .. ".lua")
 end
 
@@ -207,4 +207,56 @@ test("sql/raven_banking.sql makes the same tables as config.database.lua", funct
         return (value:gsub(";", " "):gsub("%s+", " "):gsub("^ ", ""):gsub(" $", ""))
     end
     eq(plain(text), plain(table.concat(asked, " ")))
+end)
+
+local function complaints()
+    local said = {}
+    return said, function(text, ...)
+        said[#said + 1] = text:format(...)
+    end
+end
+
+test("features: true, false and options, and what is off stays off below", function()
+    local F = BankFeatures
+    local said, say = complaints()
+    local all = F.read(Config.Features, say)
+    eq(said, {})
+    eq(#F.NAMES, 8)
+    eq(all.playerId, { distance = false, name = "short" })
+    local some = F.read({ playerId = { distance = 10 }, share = false }, say)
+    eq({ some.playerId.distance, some.playerId.name, some.share, some.agency }, { 10, "short", false, {} })
+    local place = F.read({ share = true, playerId = { name = "full" }, freeze = false }, say, some)
+    eq({ place.share, place.playerId.distance, place.playerId.name, place.freeze }, { false, 10, "full", false })
+    eq(said, {})
+    local wrong = F.read({ number = "yes", playerId = { distance = -1, name = "both", far = 1 }, robbery = true }, say)
+    eq({ wrong.number, wrong.playerId.distance, wrong.playerId.name }, { false, false, "short" })
+    eq(#said, 5)
+end)
+
+test("rights: a set with a mistake is left out, and a grade without one gets nothing", function()
+    local R = BankRights
+    local said, say = complaints()
+    local list, sets = R.sets({ { name = "a", rights = { "see" } }, { name = "b", rights = { "steal" } }, { name = "a", rights = {} } }, say)
+    eq({ #list, sets.a.rights, sets.b }, { 1, R.BIT.see })
+    eq(#said, 2)
+    local job = R.job("police", { grades = { [2] = "a", [5] = "gone" }, limits = { [2] = { once = "x" } } }, sets, say)
+    eq({ job.at(1).rights, job.at(2).rights, job.at(4).rights, job.at(9).rights }, { 0, R.BIT.see, R.BIT.see, 0 })
+    eq(job.at(3).once, 0, "a limit nobody can read takes nothing out")
+    eq(R.has(job.give, "people"), false)
+end)
+
+test("rights: who gives what to whom", function()
+    local R = BankRights
+    local owner, now = { role = "owner", rights = R.ALL }, 1000000
+    eq(R.grant(owner, { rights = R.ALL, days = 2 }, nil, 0, now), { rights = R.ALL, once = 0, day = 0, till = now + 2 * 86400 })
+    local boss = { role = "member", rights = R.ALL, once = 100, day = 300, till = now + 50 }
+    eq(select(2, R.grant(boss, { rights = R.BIT.people }, nil, 0, now)), "too_much")
+    eq(select(2, R.grant(boss, { rights = R.BIT.withdraw }, nil, 0, now)), "too_much_money")
+    eq(select(2, R.grant(boss, { rights = R.BIT.withdraw, once = 100, day = 301 }, nil, 0, now)), "too_much_money")
+    eq(R.grant(boss, { rights = R.BIT.withdraw, once = 100, day = 300, days = 9 }, nil, 0, now).till, now + 50, "never longer than they are in it themselves")
+    eq(R.grant(boss, { rights = R.BIT.see }, nil, 0, now).rights, R.BIT.see)
+    eq(select(2, R.grant(owner, { rights = R.BIT.see | R.BIT.deposit }, R.BIT.see, 0, now)), "too_much")
+    for _, wrong in ipairs({ { rights = 0 }, { rights = 128 }, { rights = 1.5 }, { rights = 1, once = -1 }, { rights = 1, day = 0.5 }, { rights = 1, days = 9999 } }) do
+        eq(select(2, R.grant(owner, wrong, nil, 0, now)), "refused")
+    end
 end)

@@ -5,12 +5,16 @@ local PEOPLE <const> = "raven_banking_people"
 local MOVES <const> = "raven_banking_moves"
 local HISTORY <const> = "raven_banking_history"
 local PLACES <const> = "raven_banking_places"
+local MEMBERS <const> = "raven_banking_members"
+local GRADES <const> = "raven_banking_grades"
+local LOG <const> = "raven_banking_log"
 
 --@ Where the framework keeps its characters, the marks of raven_banking are in their metadata
 local USERS <const> = { table = "users", identifier = "identifier", metadata = "metadata" }
 local MARKS <const> = "raven_banking"
 
 local M <const> = BankMove
+local R <const> = BankRights
 
 local function whole(value)
     return math.tointeger(tonumber(value))
@@ -61,6 +65,11 @@ function Config.DatabaseCreate()
             `base` BIGINT NOT NULL DEFAULT 0,
             `state` TINYINT UNSIGNED NOT NULL DEFAULT 1,
             `created` INT UNSIGNED NOT NULL,
+            `frozen` INT UNSIGNED NOT NULL DEFAULT 0,
+            `reason` VARCHAR(255) NOT NULL DEFAULT '',
+            `notice` BIGINT UNSIGNED NOT NULL DEFAULT 0,
+            `asker` INT UNSIGNED NOT NULL DEFAULT 0,
+            `asked` INT UNSIGNED NOT NULL DEFAULT 0,
             PRIMARY KEY (`id`),
             UNIQUE KEY `number` (`number`),
             KEY `owner` (`owner`, `kind`)
@@ -133,11 +142,66 @@ function Config.DatabaseCreate()
             PRIMARY KEY (`id`)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin
     ]]):format(PLACES))
+    ask("query", ([[
+        CREATE TABLE IF NOT EXISTS `%s` (
+            `account` INT UNSIGNED NOT NULL,
+            `uid` INT UNSIGNED NOT NULL,
+            `state` TINYINT UNSIGNED NOT NULL,
+            `rights` SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+            `once` BIGINT UNSIGNED NOT NULL DEFAULT 0,
+            `day` BIGINT UNSIGNED NOT NULL DEFAULT 0,
+            `till` INT UNSIGNED NOT NULL DEFAULT 0,
+            `bound` TINYINT UNSIGNED NOT NULL DEFAULT 0,
+            `giver` INT UNSIGNED NOT NULL DEFAULT 0,
+            `since` INT UNSIGNED NOT NULL,
+            PRIMARY KEY (`account`, `uid`),
+            KEY `uid` (`uid`, `state`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin
+    ]]):format(MEMBERS))
+    ask("query", ([[
+        CREATE TABLE IF NOT EXISTS `%s` (
+            `account` INT UNSIGNED NOT NULL,
+            `grade` INT UNSIGNED NOT NULL,
+            `rights` SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+            `once` BIGINT UNSIGNED NOT NULL DEFAULT 0,
+            `day` BIGINT UNSIGNED NOT NULL DEFAULT 0,
+            PRIMARY KEY (`account`, `grade`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin
+    ]]):format(GRADES))
+    ask("query", ([[
+        CREATE TABLE IF NOT EXISTS `%s` (
+            `account` INT UNSIGNED NOT NULL,
+            `id` BIGINT UNSIGNED NOT NULL,
+            `kind` TINYINT UNSIGNED NOT NULL,
+            `uid` INT UNSIGNED NOT NULL DEFAULT 0,
+            `person` INT UNSIGNED NOT NULL DEFAULT 0,
+            `rights` SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+            `text` VARCHAR(255) NOT NULL DEFAULT '',
+            PRIMARY KEY (`account`, `id`),
+            KEY `id` (`id`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin
+    ]]):format(LOG))
+end
+
+--@ Columns that came with a later version, for tables that are there already
+function Config.DatabaseUpgrade()
+    for _, column in ipairs({
+        { "frozen", "INT UNSIGNED NOT NULL DEFAULT 0" },
+        { "reason", "VARCHAR(255) NOT NULL DEFAULT ''" },
+        { "notice", "BIGINT UNSIGNED NOT NULL DEFAULT 0" },
+        { "asker", "INT UNSIGNED NOT NULL DEFAULT 0" },
+        { "asked", "INT UNSIGNED NOT NULL DEFAULT 0" },
+    }) do
+        local there = ask("scalar", "SELECT 1 FROM `information_schema`.`COLUMNS` WHERE `TABLE_SCHEMA` = DATABASE() AND `TABLE_NAME` = ? AND `COLUMN_NAME` = ?", { ACCOUNTS, column[1] })
+        if not there then
+            ask("query", ("ALTER TABLE `%s` ADD COLUMN `%s` %s"):format(ACCOUNTS, column[1], column[2]))
+        end
+    end
 end
 
 --@ The highest number given to a move or a row of the history
 function Config.DatabaseLast()
-    return whole(ask("scalar", ("SELECT GREATEST(COALESCE((SELECT MAX(`id`) FROM `%s`), 0), COALESCE((SELECT MAX(`id`) FROM `%s`), 0))"):format(MOVES, HISTORY))) or 0
+    return whole(ask("scalar", ("SELECT GREATEST(COALESCE((SELECT MAX(`id`) FROM `%s`), 0), COALESCE((SELECT MAX(`id`) FROM `%s`), 0), COALESCE((SELECT MAX(`id`) FROM `%s`), 0))"):format(MOVES, HISTORY, LOG))) or 0
 end
 
 --@ People
@@ -182,19 +246,70 @@ end
 
 --@ Accounts
 
-local ACCOUNT <const> = "`id`, `number`, `kind`, `owner`, `name`, `color`, `balance`, `state`"
+local ACCOUNT <const> = "`id`, `number`, `kind`, `owner`, `name`, `color`, `balance`, `state`, `frozen`, `reason`, `notice`, `asker`, `asked`"
+--@ The same with the owner as uid and person
+local VIEW <const> = [[
+    a.`id`, a.`number`, a.`kind`, a.`owner`, a.`name`, a.`color`, a.`balance`, a.`state`, a.`frozen`, a.`reason`, a.`notice`, a.`asker`, a.`asked`,
+    p.`uid`, p.`name` AS `person`
+]]
+--@ And with what the table says about one player: their row as a member, and the row of their grade
+local REACH <const> = VIEW .. [[,
+    m.`state` AS `m_state`, m.`rights` AS `m_rights`, m.`once` AS `m_once`, m.`day` AS `m_day`, m.`till` AS `m_till`, m.`bound` AS `m_bound`,
+    g.`rights` AS `g_rights`, g.`once` AS `g_once`, g.`day` AS `g_day`
+]]
+local JOINS <const> = ([[
+    LEFT JOIN `%s` p ON p.`identifier` = a.`owner`
+    LEFT JOIN `%s` m ON m.`account` = a.`id` AND m.`uid` = ?
+    LEFT JOIN `%s` g ON g.`account` = a.`id` AND g.`grade` = ? AND a.`owner` = ?
+]]):format(PEOPLE, MEMBERS, GRADES)
 
---@ The open accounts of a player, the main one too
+--@ One row with member and grade as tables, nil when there is none
+local function reachOf(row)
+    if not row then
+        return nil
+    end
+    if row.m_state then
+        row.member = {
+            state = whole(row.m_state), rights = whole(row.m_rights), once = whole(row.m_once), day = whole(row.m_day), till = whole(row.m_till), bound = whole(row.m_bound) == 1,
+        }
+    end
+    if row.g_rights then
+        row.grade = { rights = whole(row.g_rights), once = whole(row.g_once), day = whole(row.g_day) }
+    end
+    return row
+end
+
+--@ Every open account a player has something to do with: their own, the ones of their job, and the ones they are a member of
+---@param who table { identifier, uid, jobOwner = owner of the accounts of their job or "", grade }
+function Config.DatabaseReach(who)
+    local rows = ask("query", ([[
+        SELECT %s FROM (
+            SELECT `id` FROM `%s` WHERE `owner` = ?
+            UNION SELECT `id` FROM `%s` WHERE `owner` = ?
+            UNION SELECT `account` FROM `%s` WHERE `uid` = ? AND `state` = %d
+        ) i JOIN `%s` a ON a.`id` = i.`id` %s WHERE a.`state` = ? ORDER BY a.`id`
+    ]]):format(REACH, ACCOUNTS, ACCOUNTS, MEMBERS, R.MEMBER, ACCOUNTS, JOINS), { who.identifier, who.jobOwner, who.uid, who.uid, who.grade, who.jobOwner, M.OPEN }) or {}
+    for i = 1, #rows do
+        reachOf(rows[i])
+    end
+    return rows
+end
+
+--@ One open account and what the table says about the player
+function Config.DatabaseAccess(number, who)
+    return reachOf(ask("single", ("SELECT %s FROM `%s` a %s WHERE a.`number` = ? AND a.`state` = ?"):format(REACH, ACCOUNTS, JOINS),
+        { who.uid, who.grade, who.jobOwner, number, M.OPEN }))
+end
+
+--@ The open accounts that belong to a player or a job, the main one too
 function Config.DatabaseAccounts(owner)
     return ask("query", ("SELECT %s FROM `%s` WHERE `owner` = ? AND `state` = ? ORDER BY `id`"):format(ACCOUNT, ACCOUNTS), { owner, M.OPEN }) or {}
 end
 
 --@ One open account by its number, with the name of its owner as person
 function Config.DatabaseAccount(number)
-    return ask("single", ([[
-        SELECT a.`id`, a.`number`, a.`kind`, a.`owner`, a.`name`, a.`color`, a.`balance`, a.`state`, p.`uid`, p.`name` AS `person`
-        FROM `%s` a LEFT JOIN `%s` p ON p.`identifier` = a.`owner` WHERE a.`number` = ? AND a.`state` = ?
-    ]]):format(ACCOUNTS, PEOPLE), { number, M.OPEN })
+    return ask("single", ("SELECT %s FROM `%s` a LEFT JOIN `%s` p ON p.`identifier` = a.`owner` WHERE a.`number` = ? AND a.`state` = ?")
+        :format(VIEW, ACCOUNTS, PEOPLE), { number, M.OPEN })
 end
 
 function Config.DatabaseMain(owner)
@@ -217,8 +332,149 @@ function Config.DatabaseAddAccount(account)
         { account.number, account.kind, account.owner, account.name or "", account.color, account.state, os.time() }))
 end
 
-function Config.DatabaseSettings(id, name, color)
-    return ask("update", ("UPDATE `%s` SET `name` = ?, `color` = ? WHERE `id` = ?"):format(ACCOUNTS), { name, color, id }) ~= nil
+function Config.DatabaseSettings(id, name, color, notice)
+    return ask("update", ("UPDATE `%s` SET `name` = ?, `color` = ?, `notice` = ? WHERE `id` = ?"):format(ACCOUNTS), { name, color, notice or 0, id }) ~= nil
+end
+
+--@ at = 0 lets the money go again
+function Config.DatabaseFreeze(id, at, reason)
+    ask("update", ("UPDATE `%s` SET `frozen` = ?, `reason` = ? WHERE `id` = ?"):format(ACCOUNTS), { at, reason or "", id })
+end
+
+--@ Who wants to close an account of two, and since when. 0 and 0 take it back
+function Config.DatabaseAsk(id, uid, at)
+    ask("update", ("UPDATE `%s` SET `asker` = ?, `asked` = ? WHERE `id` = ?"):format(ACCOUNTS), { uid, at, id })
+end
+
+--@ Members
+
+local function memberOf(row)
+    if not row then
+        return nil
+    end
+    for _, name in ipairs({ "uid", "state", "rights", "once", "day", "till", "giver", "since" }) do
+        row[name] = whole(row[name])
+    end
+    row.bound = whole(row.bound) == 1
+    return row
+end
+
+--@ { uid, state, rights, once, day, till, bound, giver, since, identifier, person }
+function Config.DatabaseMembers(account)
+    local rows = ask("query", ([[
+        SELECT m.`uid`, m.`state`, m.`rights`, m.`once`, m.`day`, m.`till`, m.`bound`, m.`giver`, m.`since`, p.`identifier`, p.`name` AS `person`
+        FROM `%s` m JOIN `%s` p ON p.`uid` = m.`uid` WHERE m.`account` = ? ORDER BY m.`state`, m.`since`, m.`uid`
+    ]]):format(MEMBERS, PEOPLE), { account }) or {}
+    for i = 1, #rows do
+        memberOf(rows[i])
+    end
+    return rows
+end
+
+function Config.DatabaseMember(account, uid)
+    return memberOf(ask("single", ("SELECT `uid`, `state`, `rights`, `once`, `day`, `till`, `bound`, `giver`, `since` FROM `%s` WHERE `account` = ? AND `uid` = ?"):format(MEMBERS), { account, uid }))
+end
+
+--@ Adds a member or changes them
+---@param row table { uid, state, rights, once, day, till, bound, giver, since }
+function Config.DatabaseSetMember(account, row)
+    ask("update", ([[
+        INSERT INTO `%s` (`account`, `uid`, `state`, `rights`, `once`, `day`, `till`, `bound`, `giver`, `since`) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ON DUPLICATE KEY UPDATE `state` = VALUES(`state`), `rights` = VALUES(`rights`), `once` = VALUES(`once`), `day` = VALUES(`day`), `till` = VALUES(`till`),
+            `bound` = VALUES(`bound`), `giver` = VALUES(`giver`), `since` = VALUES(`since`)
+    ]]):format(MEMBERS), { account, row.uid, row.state, row.rights, row.once or 0, row.day or 0, row.till or 0, row.bound and 1 or 0, row.giver or 0, row.since })
+end
+
+function Config.DatabaseRemoveMember(account, uid)
+    return (ask("update", ("DELETE FROM `%s` WHERE `account` = ? AND `uid` = ?"):format(MEMBERS), { account, uid }) or 0) > 0
+end
+
+--@ Invitations a player did not answer yet, not older than since
+function Config.DatabaseInvites(uid, since)
+    local rows = ask("query", ([[
+        SELECT %s, m.`rights`, m.`since` FROM `%s` m JOIN `%s` a ON a.`id` = m.`account` LEFT JOIN `%s` p ON p.`identifier` = a.`owner`
+        WHERE m.`uid` = ? AND m.`state` = ? AND m.`since` > ? AND a.`state` = ? ORDER BY m.`since` LIMIT 20
+    ]]):format(VIEW, MEMBERS, ACCOUNTS, PEOPLE), { uid, R.INVITED, since, M.OPEN }) or {}
+    for i = 1, #rows do
+        rows[i].rights, rows[i].since = whole(rows[i].rights), whole(rows[i].since)
+    end
+    return rows
+end
+
+--@ In how many open accounts of the kind a player is, their own and those of others
+function Config.DatabaseCountJoined(identifier, uid, kind)
+    return whole(ask("scalar", ([[
+        SELECT (SELECT COUNT(*) FROM `%s` WHERE `owner` = ? AND `kind` = ? AND `state` <> ?)
+            + (SELECT COUNT(*) FROM `%s` m JOIN `%s` a ON a.`id` = m.`account` WHERE m.`uid` = ? AND m.`state` = ? AND a.`kind` = ? AND a.`state` <> ?)
+    ]]):format(ACCOUNTS, MEMBERS, ACCOUNTS), { identifier, kind, M.CLOSED, uid, R.MEMBER, kind, M.CLOSED })) or 0
+end
+
+--@ Rows somebody got as part of a job they do not have any more. jobOwner is the owner of the accounts of the job they have now
+function Config.DatabaseUnbind(uid, jobOwner)
+    ask("update", ("DELETE m FROM `%s` m JOIN `%s` a ON a.`id` = m.`account` WHERE m.`uid` = ? AND m.`bound` = 1 AND a.`owner` <> ?"):format(MEMBERS, ACCOUNTS), { uid, jobOwner })
+end
+
+--@ Invitations nobody answered, and members whose time was over long ago
+function Config.DatabaseCleanMembers(since, till)
+    ask("update", ("DELETE FROM `%s` WHERE `state` = ? AND `since` <= ? OR `till` > 0 AND `till` <= ?"):format(MEMBERS), { R.INVITED, since, till })
+end
+
+--@ Members and invitations of a closed account, and what its grades had
+function Config.DatabaseForget(account)
+    ask("update", ("DELETE FROM `%s` WHERE `account` = ?"):format(MEMBERS), { account })
+    ask("update", ("DELETE FROM `%s` WHERE `account` = ?"):format(GRADES), { account })
+end
+
+--@ What was changed for a grade in the game: { grade, rights, once, day }
+function Config.DatabaseGrades(account)
+    local rows = ask("query", ("SELECT `grade`, `rights`, `once`, `day` FROM `%s` WHERE `account` = ? ORDER BY `grade`"):format(GRADES), { account }) or {}
+    for _, row in ipairs(rows) do
+        for name, value in pairs(row) do
+            row[name] = whole(value)
+        end
+    end
+    return rows
+end
+
+function Config.DatabaseSetGrade(account, grade, row)
+    ask("update", ([[
+        INSERT INTO `%s` (`account`, `grade`, `rights`, `once`, `day`) VALUES (?, ?, ?, ?, ?)
+        ON DUPLICATE KEY UPDATE `rights` = VALUES(`rights`), `once` = VALUES(`once`), `day` = VALUES(`day`)
+    ]]):format(GRADES), { account, grade, row.rights, row.once or 0, row.day or 0 })
+end
+
+--@ What happened to an account besides money
+---@param entry table { id, kind, uid, person, rights, text }
+function Config.DatabaseAddLog(account, entry)
+    ask("update", ("INSERT INTO `%s` (`account`, `id`, `kind`, `uid`, `person`, `rights`, `text`) VALUES (?, ?, ?, ?, ?, ?, ?)"):format(LOG),
+        { account, entry.id, entry.kind, entry.uid or 0, entry.person or 0, entry.rights or 0, entry.text or "" })
+end
+
+--@ The newest first: { id, kind, uid, about, rights, text, who, person }, who and person are the names of uid and about
+function Config.DatabaseLogs(account, count)
+    return ask("query", ([[
+        SELECT l.`id`, l.`kind`, l.`uid`, l.`person` AS `about`, l.`rights`, l.`text`, w.`name` AS `who`, p.`name` AS `person`
+        FROM `%s` l LEFT JOIN `%s` w ON w.`uid` = l.`uid` LEFT JOIN `%s` p ON p.`uid` = l.`person`
+        WHERE l.`account` = ? ORDER BY l.`id` DESC LIMIT ?
+    ]]):format(LOG, PEOPLE, PEOPLE), { account, count }) or {}
+end
+
+--@ What everybody paid in and took out since the given number: { [uid] = { into, out, person = name } }, 200 people at most
+function Config.DatabaseShares(account, from)
+    local out = {}
+    for _, row in ipairs(ask("query", ([[
+        SELECT h.`uid`, MAX(p.`name`) AS `person`, SUM(IF(h.`amount` > 0, h.`amount`, 0)) AS `into`, SUM(IF(h.`amount` < 0, -h.`amount`, 0)) AS `out`
+        FROM `%s` h JOIN `%s` p ON p.`uid` = h.`uid` WHERE h.`account` = ? AND h.`id` >= ? GROUP BY h.`uid` ORDER BY `out` DESC LIMIT 200
+    ]]):format(HISTORY, PEOPLE), { account, from }) or {}) do
+        out[whole(row.uid)] = { into = whole(row.into) or 0, out = whole(row.out) or 0, person = row.person }
+    end
+    return out
+end
+
+--@ What one person took out of an account since the given number, without fees
+function Config.DatabaseTook(account, uid, from)
+    return whole(ask("scalar", ("SELECT COALESCE(SUM(-`amount`), 0) FROM `%s` WHERE `account` = ? AND `id` >= ? AND `uid` = ? AND `amount` < 0 AND `kind` <> ?"):format(HISTORY),
+        { account, from, uid, M.KIND.fee })) or 0
 end
 
 --@ Closes an empty account nothing is on the way to
@@ -286,6 +542,32 @@ end
 local function run(list)
     local ok, done = pcall(ask, "transaction", list)
     return ok and done == true
+end
+
+--@ Another owner. The one before stays in it as a member with every right, both at once
+---@param from table person who has it now
+---@param to table person, a member of it
+---@return boolean ok
+function Config.DatabaseHandOver(id, from, to)
+    local mine = ("EXISTS (SELECT 1 FROM `%s` a WHERE a.`id` = ? AND a.`owner` = ?)"):format(ACCOUNTS)
+    run({
+        { query = ("UPDATE `%s` SET `owner` = ?, `asker` = 0, `asked` = 0 WHERE `id` = ? AND `owner` = ? AND `state` = ?"):format(ACCOUNTS), values = { to.identifier, id, from.identifier, M.OPEN } },
+        { query = ("DELETE FROM `%s` WHERE `account` = ? AND `uid` = ? AND %s"):format(MEMBERS, mine), values = { id, to.uid, id, to.identifier } },
+        {
+            query = ([[
+                INSERT INTO `%s` (`account`, `uid`, `state`, `rights`, `giver`, `since`)
+                SELECT a.`id`, ?, ?, ?, ?, ? FROM `%s` a WHERE a.`id` = ? AND a.`owner` = ?
+                ON DUPLICATE KEY UPDATE `rights` = VALUES(`rights`)
+            ]]):format(MEMBERS, ACCOUNTS),
+            values = { from.uid, R.MEMBER, R.ALL, to.uid, os.time(), id, to.identifier },
+        },
+    })
+    return ask("scalar", ("SELECT `owner` FROM `%s` WHERE `id` = ?"):format(ACCOUNTS), { id }) == to.identifier
+end
+
+--@ Whether money of somebody is still on its way to the account
+function Config.DatabaseComing(id)
+    return ask("scalar", ("SELECT 1 FROM `%s` WHERE `target` = ? AND `state` = ? LIMIT 1"):format(MOVES), { id, M.BEGUN }) ~= nil
 end
 
 --@ A player pays: only the row of the move, the money is still with them. Nothing is written when the target is not there any more
@@ -475,17 +757,23 @@ function Config.DatabaseWriteHistory(rows)
         :format(HISTORY, table.concat(marks, ", ")), values)
 end
 
---@ One page, the newest first. before = nil begins at the top. number and person are of the other account, who is the name of uid
-function Config.DatabaseHistory(account, before, count)
+--@ One page, the newest first. before = nil begins at the top. number, title and person are of the other account, title is its name
+--@ and person its owner. who is the name of uid
+---@param uid integer|nil Only the rows of this person
+function Config.DatabaseHistory(account, before, count, uid)
+    local values = { account, before or 9007199254740991, count }
+    if uid then
+        table.insert(values, 3, uid)
+    end
     return ask("query", ([[
         SELECT h.`id`, h.`kind`, h.`amount`, h.`after`, h.`uid`, h.`channel`, h.`place`, h.`x`, h.`y`, h.`note`, w.`name` AS `who`,
-            o.`number`, o.`owner`, p.`name` AS `person`
+            o.`number`, o.`owner`, o.`name` AS `title`, p.`name` AS `person`
         FROM `%s` h
         LEFT JOIN `%s` w ON w.`uid` = h.`uid`
         LEFT JOIN `%s` o ON o.`id` = h.`other`
         LEFT JOIN `%s` p ON p.`identifier` = o.`owner`
-        WHERE h.`account` = ? AND h.`id` < ? ORDER BY h.`id` DESC LIMIT ?
-    ]]):format(HISTORY, PEOPLE, ACCOUNTS, PEOPLE), { account, before or 9007199254740991, count }) or {}
+        WHERE h.`account` = ? AND h.`id` < ? %s ORDER BY h.`id` DESC LIMIT ?
+    ]]):format(HISTORY, PEOPLE, ACCOUNTS, PEOPLE, uid and "AND h.`uid` = ?" or ""), values) or {}
 end
 
 --@ What came in and went out on each day from one number to another, days without a row are left out
@@ -509,7 +797,7 @@ function Config.DatabaseUsed(account, kind, channel, from)
         :format(HISTORY, M.KIND.deposit), { account, from, kind, channel })) or 0
 end
 
---@ Who got the last transfers of these accounts: { number, person }, the newest first
+--@ Who got the last transfers of these accounts: { number, person, owner, title }, the newest first
 function Config.DatabaseRecent(accounts, owner, most)
     local marks, values = {}, {}
     for i, id in ipairs(accounts) do
@@ -517,10 +805,10 @@ function Config.DatabaseRecent(accounts, owner, most)
     end
     values[#values + 1], values[#values + 2], values[#values + 3], values[#values + 4] = M.KIND.transfer, M.OPEN, owner, most
     return ask("query", ([[
-        SELECT o.`number`, p.`name` AS `person`, MAX(h.`id`) AS `last`
+        SELECT o.`number`, o.`owner`, o.`name` AS `title`, p.`name` AS `person`, MAX(h.`id`) AS `last`
         FROM `%s` h JOIN `%s` o ON o.`id` = h.`other` LEFT JOIN `%s` p ON p.`identifier` = o.`owner`
         WHERE h.`account` IN (%s) AND h.`kind` = ? AND h.`amount` < 0 AND o.`state` = ? AND o.`owner` <> ?
-        GROUP BY o.`number`, p.`name` ORDER BY `last` DESC LIMIT ?
+        GROUP BY o.`number`, o.`owner`, o.`name`, p.`name` ORDER BY `last` DESC LIMIT ?
     ]]):format(HISTORY, ACCOUNTS, PEOPLE, table.concat(marks, ", ")), values) or {}
 end
 
@@ -549,6 +837,11 @@ end
 --@ Finished moves nobody needs any more
 function Config.DatabaseCleanMoves(before, count)
     return ask("update", ("DELETE FROM `%s` WHERE `id` < ? AND `state` IN (?, ?) ORDER BY `id` LIMIT %d"):format(MOVES, count), { before, M.DONE, M.CANCELLED }) or 0
+end
+
+--@ What happened to accounts long ago
+function Config.DatabaseCleanLog(before, count)
+    return ask("update", ("DELETE FROM `%s` WHERE `id` < ? ORDER BY `id` LIMIT %d"):format(LOG, count), { before }) or 0
 end
 
 --@ Accounts whose balance is not what their history says: { number, owner, balance, sum }. after and most go through the table in parts

@@ -5,8 +5,8 @@ BankWire = {}
 local Wire = BankWire
 
 --@ What a player can ask for. The place in the list is what is sent
-Wire.DO = { "deposit", "withdraw", "transfer", "open", "close", "settings" }
-Wire.READ = { "history", "number", "people" }
+Wire.DO = { "deposit", "withdraw", "transfer", "open", "close", "settings", "invite", "answer", "member", "remove", "leave", "owner", "grade", "keep" }
+Wire.READ = { "history", "number", "people", "player", "members", "log" }
 Wire.DOES, Wire.READS = {}, {}
 for i, name in ipairs(Wire.DO) do
     Wire.DOES[name] = i
@@ -15,13 +15,29 @@ for i, name in ipairs(Wire.READ) do
     Wire.READS[name] = i
 end
 
---@ number, kind and color are numbers of the book, name is what the player called it
-Wire.accounts = RavenRow.new({ "number", "kind", "color", "balance", "name" })
+--@ number, kind and color are numbers of the book, name is what the player called it. balance is nil without the right to see it.
+--@ role is nil for the owner, everybody else gets rights, their limits and whose it is. frozen is the reason, closing says that
+--@ closing it waits for the other one
+Wire.accounts = RavenRow.new({ "number", "kind", "color", "balance", "name", "role", "rights", "once", "day", "till", "person", "frozen", "closing", "notice", "why" }, {
+    role = { "partner", "member", "job" },
+    closing = { "mine", "theirs", "ready" },
+    why = { "off_duty" },
+})
+
+--@ Invitations of the player
+Wire.invites = RavenRow.new({ "number", "kind", "name", "person", "rights", "till" })
+
+--@ into and out are what they paid in and took out in the days of the graph. me is true for the one who reads
+Wire.members = RavenRow.new({ "uid", "person", "role", "rights", "once", "day", "till", "into", "out", "fixed", "me" }, { role = { "owner", "partner", "member", "invited" } })
+Wire.grades = RavenRow.new({ "grade", "name", "rights", "once", "day", "fixed" })
+
+--@ What happened to an account besides money. who did it, person is who it was done to
+Wire.log = RavenRow.new({ "id", "kind", "who", "person", "rights", "text" })
 
 --@ who is nil when it was the player, other is the number of the other account and person who it belongs to
 Wire.history = RavenRow.new({ "id", "kind", "amount", "after", "channel", "place", "x", "y", "who", "other", "person", "note" })
 
-Wire.people = RavenRow.new({ "number", "person", "id" })
+Wire.people = RavenRow.new({ "number", "person" })
 
 --@ Text of a player without signs that do harm or do not show, and not longer than most letters
 ---@return string|nil nil when nothing is left

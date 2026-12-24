@@ -64,7 +64,7 @@
     import("./lib/mock.js").then(({ mockAnswer, mockOpen }) => {
       const asked = new URLSearchParams(location.search);
       mock.answer = mockAnswer(receive, () => bank.rules);
-      open(mockOpen(asked.get("screen") || "branch", Number(asked.get("many")) || 0));
+      open(mockOpen(asked.get("screen") || "branch", Number(asked.get("many")) || 0, asked));
     });
   }
 </script>

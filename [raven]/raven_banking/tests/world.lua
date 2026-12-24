@@ -131,6 +131,7 @@ end
 
 function W.fresh()
     W.users, W.accounts, W.moves, W.history, W.people, W.places = {}, {}, {}, {}, {}, {}
+    W.members, W.grades, W.deeds = {}, {}, {}
     W.nextId = 1
     W.steps, W.crashAt, W.failAt, W.failHow = 0, nil, nil, nil
     W.errors = {}
@@ -289,6 +290,15 @@ end
 function Player(id)
     return { state = { isDead = W.players[id] and W.players[id].dead } }
 end
+function IsPlayerAceAllowed(id, ace)
+    return W.aces[id] == ace
+end
+--@ Another job, like the core does it
+function W.hire(playerId, job, grade, duty)
+    local live = W.players[playerId]
+    live.job, live.grade, live.duty = job, grade, duty
+    W.fire("esx:setJob", playerId)
+end
 function RegisterCommand(name, fn)
     W.commands[name] = fn
 end
@@ -299,7 +309,7 @@ end
 --@ The framework
 
 local function reader(live)
-    local self = { source = live.source, identifier = live.identifier, job = live.job, grade = live.grade }
+    local self = { source = live.source, identifier = live.identifier, job = live.job, grade = live.grade, duty = live.duty }
     local function key(cash)
         return cash and "cash" or "bank"
     end
@@ -359,6 +369,25 @@ function W.framework()
                 save(live.identifier, live)
             end
         end)
+    end
+    function Config.FrameworkGrades(job)
+        if job == "police" or job == "ambulance" or job == "mechanic" then
+            local out = {}
+            for grade = 0, 4 do
+                out[#out + 1] = { grade = grade, label = "Grade " .. grade }
+            end
+            return out
+        end
+    end
+    function Config.FrameworkAtJob(job)
+        local out = {}
+        for id, live in pairs(W.players) do
+            if live.job == job then
+                out[#out + 1] = id
+            end
+        end
+        table.sort(out)
+        return out
     end
     function Config.FrameworkAllowed()
         return W.allowed ~= false
@@ -420,9 +449,10 @@ function W.database()
         CreateThread(run)
     end
     function Config.DatabaseCreate() end
+    function Config.DatabaseUpgrade() end
     function Config.DatabaseLast()
         local last = 0
-        for _, list in ipairs({ W.moves, W.history }) do
+        for _, list in ipairs({ W.moves, W.history, W.deeds }) do
             for _, row in pairs(list) do
                 last = math.max(last, row.id)
             end
@@ -510,11 +540,219 @@ function W.database()
             return row.id
         end)
     end
-    function Config.DatabaseSettings(id, name, color)
+    function Config.DatabaseSettings(id, name, color, notice)
         step(function()
             local row = find(W.accounts, "id", id)
-            row.name, row.color = name, color
+            row.name, row.color, row.notice = name, color, notice
         end)
+    end
+    function Config.DatabaseFreeze(id, at, reason)
+        step(function()
+            local row = find(W.accounts, "id", id)
+            row.frozen, row.reason = at, reason or ""
+        end)
+    end
+    function Config.DatabaseAsk(id, uid, at)
+        step(function()
+            local row = find(W.accounts, "id", id)
+            row.asker, row.asked = uid, at
+        end)
+    end
+
+    local function memberRow(account, uid)
+        for i, row in ipairs(W.members) do
+            if row.account == account and row.uid == uid then
+                return row, i
+            end
+        end
+    end
+    local function reached(row, who)
+        row = copy(row)
+        local owner = person(row.owner)
+        row.uid, row.person = owner and owner.uid, owner and owner.name
+        row.member = copy(memberRow(row.id, who.uid))
+        for _, grade in ipairs(W.grades) do
+            if grade.account == row.id and grade.grade == who.grade and row.owner == who.jobOwner then
+                row.grade = copy(grade)
+            end
+        end
+        return row
+    end
+    function Config.DatabaseReach(who)
+        return step(function()
+            local out = {}
+            for _, row in ipairs(W.accounts) do
+                local member = memberRow(row.id, who.uid)
+                if row.state == M.OPEN and (row.owner == who.identifier or row.owner == who.jobOwner or member and member.state == BankRights.MEMBER) then
+                    out[#out + 1] = reached(row, who)
+                end
+            end
+            return out
+        end)
+    end
+    function Config.DatabaseAccess(number, who)
+        return step(function()
+            local row = find(W.accounts, "number", number)
+            return row and row.state == M.OPEN and reached(row, who) or nil
+        end)
+    end
+    function Config.DatabaseMembers(account)
+        return step(function()
+            local out = {}
+            for _, row in ipairs(W.members) do
+                if row.account == account then
+                    local line = copy(row)
+                    line.identifier, line.person = W.people[row.uid].identifier, W.people[row.uid].name
+                    out[#out + 1] = line
+                end
+            end
+            table.sort(out, function(a, b)
+                return a.state < b.state or a.state == b.state and a.uid < b.uid
+            end)
+            return out
+        end)
+    end
+    function Config.DatabaseMember(account, uid)
+        return step(function()
+            return copy((memberRow(account, uid)))
+        end)
+    end
+    function Config.DatabaseSetMember(account, row)
+        step(function()
+            local _, place = memberRow(account, row.uid)
+            W.members[place or #W.members + 1] = {
+                account = account, uid = row.uid, state = row.state, rights = row.rights, once = row.once or 0, day = row.day or 0, till = row.till or 0,
+                bound = row.bound == true, giver = row.giver or 0, since = row.since,
+            }
+        end)
+    end
+    function Config.DatabaseRemoveMember(account, uid)
+        return step(function()
+            local _, place = memberRow(account, uid)
+            if place then
+                table.remove(W.members, place)
+            end
+            return place ~= nil
+        end)
+    end
+    function Config.DatabaseInvites(uid, since)
+        return step(function()
+            local out = {}
+            for _, row in ipairs(W.members) do
+                local account = find(W.accounts, "id", row.account)
+                if row.uid == uid and row.state == BankRights.INVITED and row.since > since and account.state == M.OPEN then
+                    local line = copy(account)
+                    line.person, line.rights, line.since = person(account.owner) and person(account.owner).name, row.rights, row.since
+                    out[#out + 1] = line
+                end
+            end
+            return out
+        end)
+    end
+    function Config.DatabaseCountJoined(identifier, uid, kind)
+        return step(function()
+            local count = 0
+            for _, row in ipairs(W.accounts) do
+                local member = memberRow(row.id, uid)
+                if row.kind == kind and row.state ~= M.CLOSED and (row.owner == identifier or member and member.state == BankRights.MEMBER) then
+                    count = count + 1
+                end
+            end
+            return count
+        end)
+    end
+    local function without(list, keep)
+        local out = {}
+        for _, row in ipairs(list) do
+            if keep(row) then
+                out[#out + 1] = row
+            end
+        end
+        return out
+    end
+    function Config.DatabaseUnbind(uid, jobOwner)
+        step(function()
+            W.members = without(W.members, function(row)
+                return row.uid ~= uid or not row.bound or find(W.accounts, "id", row.account).owner == jobOwner
+            end)
+        end)
+    end
+    function Config.DatabaseForget(account)
+        step(function()
+            local function other(row)
+                return row.account ~= account
+            end
+            W.members, W.grades = without(W.members, other), without(W.grades, other)
+        end)
+    end
+    function Config.DatabaseHandOver(id, from, to)
+        return step(function()
+            local row = find(W.accounts, "id", id)
+            row.owner, row.asker, row.asked = to.identifier, 0, 0
+            local _, place = memberRow(id, to.uid)
+            table.remove(W.members, place)
+            W.members[#W.members + 1] = {
+                account = id, uid = from.uid, state = BankRights.MEMBER, rights = BankRights.ALL, once = 0, day = 0, till = 0, bound = false, giver = to.uid, since = os.time(),
+            }
+            return true
+        end)
+    end
+    function Config.DatabaseGrades(account)
+        return copy(without(W.grades, function(row)
+            return row.account == account
+        end))
+    end
+    function Config.DatabaseSetGrade(account, grade, row)
+        step(function()
+            W.grades = without(W.grades, function(old)
+                return old.account ~= account or old.grade ~= grade
+            end)
+            W.grades[#W.grades + 1] = { account = account, grade = grade, rights = row.rights, once = row.once or 0, day = row.day or 0 }
+        end)
+    end
+    function Config.DatabaseAddLog(account, entry)
+        step(function()
+            W.deeds[#W.deeds + 1] = { account = account, id = entry.id, kind = entry.kind, uid = entry.uid or 0, about = entry.person or 0, rights = entry.rights or 0, text = entry.text or "" }
+        end)
+    end
+    function Config.DatabaseLogs(account, count)
+        local out = {}
+        for i = #W.deeds, 1, -1 do
+            local row = copy(W.deeds[i])
+            if row.account == account and #out < count then
+                row.who, row.person = W.people[row.uid] and W.people[row.uid].name, W.people[row.about] and W.people[row.about].name
+                out[#out + 1] = row
+            end
+        end
+        return out
+    end
+    function Config.DatabaseShares(account, from)
+        local out = {}
+        for _, row in ipairs(W.history) do
+            if row.account == account and row.id >= from and row.uid then
+                local share = out[row.uid] or { into = 0, out = 0, person = W.people[row.uid].name }
+                share.into, share.out = share.into + math.max(0, row.amount), share.out + math.max(0, -row.amount)
+                out[row.uid] = share
+            end
+        end
+        return out
+    end
+    function Config.DatabaseTook(account, uid, from)
+        local sum = 0
+        for _, row in ipairs(W.history) do
+            if row.account == account and row.id >= from and row.uid == uid and row.amount < 0 and row.kind ~= M.KIND.fee then
+                sum = sum - row.amount
+            end
+        end
+        return sum
+    end
+    function Config.DatabaseComing(id)
+        for _, move in pairs(W.moves) do
+            if move.target == id and move.state == M.BEGUN then
+                return true
+            end
+        end
+        return false
     end
     local function begun(id)
         for _, move in pairs(W.moves) do
@@ -717,15 +955,15 @@ function W.database()
             end
         end)
     end
-    function Config.DatabaseHistory(account, before, count)
+    function Config.DatabaseHistory(account, before, count, uid)
         return step(function()
             local out = {}
             for _, row in ipairs(W.history) do
-                if row.account == account and row.id < (before or math.maxinteger) then
+                if row.account == account and row.id < (before or math.maxinteger) and (not uid or row.uid == uid) then
                     local line = copy(row)
                     local other, who = row.other and find(W.accounts, "id", row.other), row.uid and W.people[row.uid]
                     line.number, line.owner, line.who = other and other.number, other and other.owner, who and who.name
-                    line.person = other and person(other.owner) and person(other.owner).name
+                    line.person, line.title = other and person(other.owner) and person(other.owner).name, other and other.name
                     out[#out + 1] = line
                 end
             end
@@ -768,7 +1006,7 @@ function W.database()
                 local other = row.account == id and row.kind == M.KIND.transfer and row.amount < 0 and row.other and find(W.accounts, "id", row.other)
                 if other and other.owner ~= owner and not seen[other.id] and #out < most then
                     seen[other.id] = true
-                    out[#out + 1] = { number = other.number, person = person(other.owner).name }
+                    out[#out + 1] = { number = other.number, owner = other.owner, title = other.name, person = person(other.owner) and person(other.owner).name }
                 end
             end
         end
@@ -780,6 +1018,10 @@ function W.database()
     function Config.DatabaseCleanMoves()
         return 0
     end
+    function Config.DatabaseCleanLog()
+        return 0
+    end
+    function Config.DatabaseCleanMembers() end
     function Config.DatabaseWrong()
         return {}, nil
     end
@@ -857,14 +1099,15 @@ end
 --@ Starts the resource on what the tables have
 
 local FILES <const> = {
-    "shared/domain/number", "shared/domain/limits", "shared/domain/move", "shared/domain/wire", "shared/domain/book",
+    "shared/domain/number", "shared/domain/limits", "shared/domain/move", "shared/domain/wire", "shared/domain/features", "shared/domain/rights",
+    "shared/domain/book",
 }
-local SERVER <const> = { "locks", "people", "accounts", "history", "main_account", "moves", "places", "main", "exports", "clean" }
+local SERVER <const> = { "locks", "people", "accounts", "history", "main_account", "moves", "places", "members", "main", "sharing", "closing", "freeze", "exports", "clean" }
 
 function W.boot(change)
     handlers, threads = {}, {}
     W.down, W.players, W.leaving = false, {}, {}
-    W.events, W.sent, W.said, W.flags, W.logs, W.commands, W.decoys, W.out = {}, {}, {}, {}, {}, {}, {}, {}
+    W.events, W.sent, W.said, W.flags, W.logs, W.commands, W.decoys, W.out, W.aces = {}, {}, {}, {}, {}, {}, {}, {}, {}
     W.crashAt, W.failAt, W.failHow, W.failRate, W.refuse, W.noSave, W.steps = nil, nil, nil, nil, nil, nil, 0
     GlobalState = {}
     exports = setmetatable({}, { __call = function(_, name, fn)
@@ -880,6 +1123,8 @@ function W.boot(change)
     load_module("raven_banking/config/config.general.lua")
     load_module("raven_banking/config/config.locale.lua")
     load_module("raven_banking/config/config.events.lua")
+    load_module("raven_banking/config/config.features.lua")
+    load_module("raven_banking/config/config.rights.lua")
     load_module("raven_banking/config/config.accounts.lua")
     load_module("raven_banking/config/config.channels.lua")
     Config.Places = {

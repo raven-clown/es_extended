@@ -21,6 +21,13 @@ for i, name in ipairs(Move.KINDS) do
     Move.KIND[name] = i
 end
 
+--@ What happens to an account besides money. The numbers are saved, only add new ones at the end
+Move.DEEDS = { "invited", "joined", "declined", "added", "changed", "removed", "left", "owner", "grade", "settings", "frozen", "thawed", "asked", "kept", "opened" }
+Move.DEED = {}
+for i, name in ipairs(Move.DEEDS) do
+    Move.DEED[name] = i
+end
+
 --@ States of an account
 Move.OPEN, Move.CLOSED, Move.PENDING = 1, 2, 3
 

@@ -1,5 +1,6 @@
 <script>
   import Card from "../Card.svelte";
+  import Asked from "./Asked.svelte";
   import Icon from "../Icon.svelte";
   import SubtleNumber from "../SubtleNumber.svelte";
   import { bank, t, tight } from "../../lib/bank.svelte.js";
@@ -8,28 +9,40 @@
   import { more } from "../../lib/scroll.js";
 
   let { choose, create, edit, creating } = $props();
+  let list = $state();
 
   const OPEN = 168;
   const FOLDED = 48;
   const GAP = 8;
 
+  const mine = (account) => !account.role || account.role === "owner" || account.role === "partner";
   const chosen = $derived(Math.max(0, bank.accounts.findIndex((account) => account.number === bank.chosen)));
-  const all = $derived(bank.accounts.reduce((sum, account) => sum + (account.balance ?? 0), 0));
+  const all = $derived(bank.accounts.reduce((sum, account) => sum + (mine(account) ? (account.balance ?? 0) : 0), 0));
   const kind = $derived(bank.kinds.length === 1 ? bank.kinds[0] : null);
   const brief = (n) => tight(n, 1e8);
+  $effect(() => {
+    const top = chosen * (FOLDED + GAP);
+    const u = list.clientWidth / 274;
+    const from = list.scrollTop / u;
+    const room = list.clientHeight / u;
+    if (top < from) list.scrollTo({ top: top * u, behavior: "smooth" });
+    else if (top + OPEN > from + room) list.scrollTo({ top: (top + OPEN - room) * u, behavior: "smooth" });
+  });
+
   const place = (i) => i * (FOLDED + GAP) + (i > chosen ? OPEN - FOLDED : 0);
 </script>
 
 <aside class="pane">
   <div class="head">
     <h2>{t("accounts")}</h2>
-    {#if bank.accounts.length > 1}<span class="all">{t("all_accounts")} <b><SubtleNumber value={all} format={brief} /></b></span>{/if}
+    {#if bank.accounts.filter(mine).length > 1}<span class="all">{t("all_accounts")} <b><SubtleNumber value={all} format={brief} /></b></span>{/if}
   </div>
-  <div class="list" use:more>
-    <div class="stack" style="height:calc({place(bank.accounts.length) - GAP + (chosen >= bank.accounts.length - 1 ? OPEN - FOLDED : 0)} * var(--u))">
+  <Asked />
+  <div class="list" use:more bind:this={list}>
+    <div class="stack" style="height:calc({place(bank.accounts.length) - GAP} * var(--u))">
       {#each bank.accounts as account, i (account.number)}
         <div class="spot" class:folded={i !== chosen} style="transform:translateY(calc({place(i)} * var(--u)))">
-          <Card {account} folded={i !== chosen} edit={bank.rules.settings ? edit : null} />
+          <Card {account} folded={i !== chosen} edit={bank.rules.settings || (bank.rules.members && account.many) ? edit : null} />
           {#if i !== chosen}<button type="button" class="pick" aria-label={account.name} onclick={() => choose(account.number)}></button>{/if}
         </div>
       {/each}

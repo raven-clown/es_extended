@@ -133,18 +133,18 @@ end
 
 RavenPoints.input(Config.Interact.command, L.open_key, Config.Interact.key, ask)
 
-RegisterNetEvent("raven_banking:show", function(placeIndex, pointIndex, channelIndex, accounts, cash)
+RegisterNetEvent("raven_banking:show", function(placeIndex, pointIndex, channelIndex, accounts, cash, invites)
     local place, channel = book.places[placeIndex], book.channels[channelIndex]
     local point = RavenPoints.active()
     --@ The player may have walked on before the server answered
     if not channel or next(blocked) or place and (not point or point.key ~= place.name or point.index ~= pointIndex) then
         return TriggerServerEvent("raven_banking:leave")
     end
-    Window.open(place, pointIndex, channel, accounts, cash)
+    Window.open(place, pointIndex, channel, accounts, cash, invites)
 end)
 
-RegisterNetEvent("raven_banking:accounts", function(accounts, cash)
-    Window.accounts(accounts, cash)
+RegisterNetEvent("raven_banking:accounts", function(accounts, cash, invites)
+    Window.accounts(accounts, cash, invites)
 end)
 
 RegisterNetEvent("raven_banking:answer", function(request, ok, ...)

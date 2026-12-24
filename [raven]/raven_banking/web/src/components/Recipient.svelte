@@ -1,19 +1,24 @@
 <script>
   import Face from "./Face.svelte";
+  import Segmented from "./Segmented.svelte";
   import { bank, call, t } from "../lib/bank.svelte.js";
-  import { shape } from "../lib/format.js";
+  import { digits, shape } from "../lib/format.js";
   import { more } from "../lib/scroll.js";
 
-  let { to = $bindable(), account, onpick } = $props();
+  let { to = $bindable(), account, onpick, own: mine = true } = $props();
 
   let typed = $state("");
   let looking = $state(false);
   let error = $state("");
   let near = $state([]);
   let recent = $state([]);
+  let byId = $state(false);
   let turn = 0;
 
-  const own = $derived(bank.accounts.filter((a) => a.number !== account?.number).map((a) => ({ number: a.number, text: a.text, name: a.name, color: bank.colors[a.color - 1]?.hex })));
+  const ways = $derived([bank.features.number !== false && { name: "number", label: t("by_number") }, bank.features.playerId && { name: "id", label: t("by_id") }].filter(Boolean));
+  const ids = $derived(ways.length > 1 ? byId : ways[0]?.name === "id");
+
+  const own = $derived((mine ? bank.accounts : []).filter((a) => a.number !== account?.number).map((a) => ({ number: a.number, text: a.text, name: a.name, color: bank.colors[a.color - 1]?.hex })));
   const groups = $derived(
     [
       { key: "nearby", rows: near },
@@ -42,8 +47,37 @@
     setTimeout(onpick, 0);
   }
 
+  function change(name) {
+    turn += 1;
+    byId = name === "id";
+    typed = "";
+    error = "";
+    looking = false;
+  }
+
+  async function find() {
+    const id = Number(typed);
+    if (!id || looking) return;
+    const asked = ++turn;
+    looking = true;
+    error = "";
+    const answer = await call("player", { id });
+    if (asked !== turn) return;
+    looking = false;
+    if (answer?.ok) pick({ number: answer.number, text: answer.text, name: answer.name, id });
+    else error = answer?.text ?? "";
+  }
+
   async function type(e) {
-    const mine = ++turn;
+    if (ids) {
+      turn += 1;
+      looking = false;
+      error = "";
+      typed = digits(e.currentTarget.value, 5);
+      e.currentTarget.value = typed;
+      return;
+    }
+    const asked = ++turn;
     typed = shape(e.currentTarget.value.replace(/\D/g, "").slice(0, 10), bank.format);
     e.currentTarget.value = typed;
     error = "";
@@ -53,7 +87,7 @@
     if (Number(plain) === account?.number) return void (error = t("same"));
     looking = true;
     const answer = await call("number", { number: plain });
-    if (mine !== turn) return;
+    if (asked !== turn) return;
     looking = false;
     if (answer?.ok) pick({ number: answer.number, text: answer.text, name: answer.name });
     else error = answer?.text ?? "";
@@ -63,11 +97,19 @@
 {#if to}
   <button type="button" class="to" onclick={() => (to = null)}>
     <Face name={to.name} color={to.color} size={34} />
-    <span class="both"><b>{to.name || to.text}</b>{#if to.name}<em>{to.text}</em>{/if}</span>
+    <span class="both"><b>{to.name || to.text}</b>{#if to.name}<em>{to.id ? `ID ${to.id}, ` : ""}{to.text}</em>{/if}</span>
     <span class="swap">{t("change")}</span>
   </button>
 {:else}
-  <input class="field" inputmode="numeric" placeholder="{t('number_hint')} {bank.format.replaceAll('#', '0')}" aria-label={t("number_hint")} value={typed} oninput={type} onkeydown={(e) => e.key === "Enter" && e.preventDefault()} />
+  {#if ways.length > 1}<Segmented small items={ways} value={ids ? "id" : "number"} onchange={change} />{/if}
+  {#if ids}
+    <div class="find">
+      <input class="field" inputmode="numeric" placeholder={t("id_hint")} aria-label={t("id_hint")} value={typed} oninput={type} onkeydown={(e) => e.key === "Enter" && (e.preventDefault(), find())} />
+      <button type="button" class="act" disabled={!typed || looking} onclick={find}>{t("find")}</button>
+    </div>
+  {:else if ways.length}
+    <input class="field" inputmode="numeric" placeholder="{t('number_hint')} {bank.format.replaceAll('#', '0')}" aria-label={t("number_hint")} value={typed} oninput={type} onkeydown={(e) => e.key === "Enter" && e.preventDefault()} />
+  {/if}
   {#if error || looking}<p class:bad={error}>{error || t("looking")}</p>{/if}
   <div class="people" use:more>
     {#each groups as group (group.key)}
@@ -107,7 +149,17 @@
     line-height: 1.7;
     color: var(--muted);
   }
-  button {
+  .find {
+    flex-shrink: 0;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: calc(8 * var(--u));
+  }
+  .find .act {
+    height: calc(42 * var(--u));
+  }
+  .to,
+  .people button {
     width: 100%;
     display: flex;
     align-items: center;
@@ -122,7 +174,8 @@
     cursor: pointer;
     transition: background-color var(--dur-fast) var(--ease);
   }
-  button:hover {
+  .to:hover,
+  .people button:hover {
     background: rgba(255, 255, 255, 0.07);
   }
   .to {

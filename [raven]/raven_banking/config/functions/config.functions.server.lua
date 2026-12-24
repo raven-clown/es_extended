@@ -27,6 +27,11 @@ Config.Hooks.WillClose = function(playerId, account)
     return true
 end
 
+--@ Before somebody is invited to an account. rights is a list of names, see config.rights.lua
+Config.Hooks.WillInvite = function(playerId, account, identifier, rights)
+    return true
+end
+
 --@ What an action costs, on top of the amount. fee is what the config says. Example: VIPs pay nothing
 --@   return exports.raven_core:getGroup(playerId) == "vip" and 0 or fee
 Config.Hooks.Fee = function(playerId, action, account, amount, fee)
@@ -52,6 +57,10 @@ Config.Hooks.Created = function(playerId, account)
 end
 
 Config.Hooks.ClosedAccount = function(playerId, account)
+end
+
+--@ A player said yes to an invitation
+Config.Hooks.Joined = function(playerId, account, rights)
 end
 
 --@ True when the player is dead

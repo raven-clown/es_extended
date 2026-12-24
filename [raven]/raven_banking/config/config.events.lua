@@ -11,4 +11,6 @@ Config.EventRoute = {
     moneyAdded = "esx:addAccountMoney",
     moneyRemoved = "esx:removeAccountMoney",
     moneySet = "esx:setAccountMoney",
+    serverSetJob = "esx:setJob",
+    serverSetDuty = "esx:setDuty",
 }

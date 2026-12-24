@@ -2,6 +2,25 @@
 
 All notable changes to raven_banking. Versions follow [semantic versioning](https://semver.org).
 
+## [1.1.0] - 2026-12-24
+
+### Added
+- Accounts with members: one for two who own it together, one for a family and one for friends. Members have rights, limits for once and for a day, and an end
+- Accounts of jobs, with rights and limits by grade that the boss can change in the game
+- Invitations, leaving, giving an account to somebody else, and closing an account of two with both of them
+- A list of the members with what they paid in and took out, and a list of what happened to the account
+- Transfers and invitations by the server id of a player
+- Freezing accounts with `/bankfreeze` and `/bankunfreeze`, for staff and for jobs
+- A notice when a large amount left a shared account
+- `config.features.lua` with a switch for each of these, for the server, a channel or a place
+- `config.rights.lua` with the sets of rights
+- Exports `can`, `setMember`, `removeMember` and `freeze`, and `"job:police"` as an account
+- Hooks `WillInvite` and `Joined`
+
+### Changed
+- Accounts, rights and limits are read from the database for every request
+- Tables of 1.0.0 get their new columns on the first start
+
 ## [1.0.0] - 2026-12-24
 
 ### Added

@@ -9,6 +9,8 @@
   let copied = $state(false);
 
   const tone = $derived(rgb(bank.colors[(account?.color ?? 1) - 1]?.hex));
+  const hidden = $derived(account?.balance == null);
+  const frozen = $derived(account?.frozen != null);
   const long = $derived(money(account?.balance ?? 0).length);
 
   $effect(() => {
@@ -30,12 +32,13 @@
 <div class="card" class:folded style="--tone:{tone};--room:{folded ? 0 : edit ? 28 : room}">
   <div class="top">
     <span class="name">{account?.name ?? ""}</span>
-    <span class="short">{money(account?.balance ?? 0)}</span>
+    <span class="short" class:hidden>{hidden ? t("hidden") : money(account.balance)}</span>
     {#if edit}<button type="button" class="tool" tabindex={folded ? -1 : 0} onclick={edit} aria-label={t("settings")}><Icon name="settings" size={15} /></button>{/if}
   </div>
   <div class="low">
-    <span class="cap">{t("balance")}</span>
-    <span class="sum" style="--fit:{long > 15 ? 21 : long > 11 ? 26 : 31}">{#key account?.number}<SubtleNumber value={account?.balance ?? 0} format={money} />{/key}</span>
+    <span class="cap" class:frozen>{t(frozen ? "frozen" : "balance")}</span>
+    <span class="sum" style="--fit:{long > 15 ? 21 : long > 11 ? 26 : 31}">{#if hidden}<i>{t("hidden")}</i>{:else}{#key account?.number}<SubtleNumber value={account.balance} format={money} />{/key}{/if}</span>
+    {#if account?.role && account.role !== "owner" && account.person && account.person !== account.name}<span class="whose">{account.person}</span>{/if}
     {#if plain}
       <span class="number">{account?.text ?? ""}</span>
     {:else}
@@ -126,6 +129,32 @@
     line-height: calc(40 * var(--u));
     letter-spacing: -0.015em;
     white-space: nowrap;
+  }
+  .sum i {
+    font-style: normal;
+    font-size: calc(20 * var(--u));
+    letter-spacing: 0;
+    color: rgba(255, 255, 255, 0.6);
+  }
+  .short.hidden {
+    font-size: calc(12.5 * var(--u));
+    font-weight: 500;
+    color: rgba(255, 255, 255, 0.6);
+  }
+  .cap.frozen {
+    color: #ff9c9c;
+  }
+  .whose {
+    position: absolute;
+    right: calc(16 * var(--u));
+    bottom: calc(14 * var(--u));
+    max-width: calc(110 * var(--u));
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: calc(12.5 * var(--u));
+    line-height: calc(24 * var(--u));
+    color: rgba(255, 255, 255, 0.74);
   }
   .number {
     display: inline-flex;
