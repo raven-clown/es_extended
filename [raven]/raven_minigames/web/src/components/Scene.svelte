@@ -4,7 +4,7 @@
   import { SCENES, spotsOf } from "./scenes/index.js";
 
   // The look "scene": the thing itself on the picture of the game, the words beside it
-  let { note, setup, view, state: at, title, left, click } = $props();
+  let { note, setup, view, state: at, title, left, click, aim } = $props();
 
   const Drawing = $derived(SCENES[note.game]);
   const spots = $derived(spotsOf(note.game));
@@ -37,7 +37,7 @@
   class:over={at.over}
   style="--kind:{at.color}"
 >
-  <Drawing {view} {note} texts={setup.texts} {click} />
+  <Drawing {view} {note} texts={setup.texts} {click} {aim} />
 
   <div class="say {spots.words[2]}" style={place(spots.words)}>
     {#if parts.title && title}
