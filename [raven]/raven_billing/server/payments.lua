@@ -4,7 +4,7 @@ BillPayments = {}
 --@ tell what happened to it: the player carries its number in the row with their money, and the bank knows its reference.
 --@ The rules are in shared/domain/marks.lua of raven_lib, the queries in config.database.lua
 
-local Payments, M, Bill, Split, People = BillPayments, RavenMarks, BillBill, BillSplit, BillPeople
+local Payments, M, Bill, Split, People, Bank = BillPayments, RavenMarks, BillBill, BillSplit, BillPeople, BillBank
 
 local PATIENCE <const> = math.max(60, tonumber(Config.Settle.giveUp) or 900)
 local EVERY <const> = math.max(10, tonumber(Config.Settle.every) or 60)
@@ -23,9 +23,17 @@ local later = {}
 local gone = {}
 --@ Who may have a refund nobody could read yet: { [uid] = person }
 local owing = {}
+--@ Payments that reached the bills, or will, and nobody was told so yet
+local untold = {}
+--@ Payments the bank was never asked about: only then is every no of it a sure one
+local fresh = {}
+--@ Payments that wait for the bank for long, and the console knows
+local said = {}
 
 --@ Set by server/debtors.lua. Runs when a payment that was left behind is over, so the bills of the player have to be read again
 Payments.changed = nil
+--@ Set by server/collect.lua: told(person, payment), a payment that was finished later
+Payments.told = nil
 
 local wallet = RavenWallet.new({
     player = function(identifier)
@@ -73,16 +81,6 @@ local function alone(id, work, ...)
         return nil, "database"
     end
     return table.unpack(result, 2, result.n)
-end
-
---@ The answer of the bank, nil when nobody knows
-local function change(account, amount, ref, note)
-    local ok, answer = pcall(Config.Bank.change, account, amount, ref, note)
-    if not ok then
-        Console.error("payments", "the bank failed at %s: %s", ref, tostring(answer))
-        return nil
-    end
-    return answer
 end
 
 local function undo(id)
@@ -188,7 +186,7 @@ local function take(person, bills, sum, places, options)
         end) == true
         if left then
             if not done then
-                later[id] = later[id] or 0
+                later[id], untold[id] = later[id] or 0, true
             end
             apply(bills, parts, done)
             return { taken = taken, total = total, parts = parts, done = done }
@@ -211,7 +209,7 @@ local function takeOther(person, bills, sum, account, options)
         return nil, "database"
     end
     local answer, done = alone(id, function()
-        local answer = change(number, -total, "pay:" .. id, options.note)
+        local answer = Bank.change(number, -total, "pay:" .. id, options.note, false)
         if answer == false then
             undo(id)
         end
@@ -222,7 +220,7 @@ local function takeOther(person, bills, sum, account, options)
     end
     --@ Without an answer nobody knows whether the account paid, the worker asks again
     if not done then
-        later[id] = later[id] or 0
+        later[id], untold[id] = later[id] or 0, true
     end
     apply(bills, parts, done)
     return { taken = { { name = "accounts", amount = total } }, total = total, parts = parts, done = done == true, unsure = answer == nil }
@@ -264,7 +262,24 @@ end
 
 local steps = {}
 
+--@ Whether the bank was asked about this payment before, or could have been
+local function again(id)
+    local first = fresh[id]
+    fresh[id] = nil
+    return not first
+end
+
+--@ The bank gives no answer, the payment waits. Somebody has to look after an hour, so it is said once
+local function waits(payment)
+    if not said[payment.id] and os.time() - M.at(payment.id) > 3600 then
+        said[payment.id] = true
+        Console.error("payments", "payment %d waits for the bank for more than an hour, account %s, %d", payment.id, payment.account, math.max(payment.bank, payment.money))
+    end
+    return false
+end
+
 --@ The money of a player, on its way out or back
+---@return boolean over, boolean|nil worked for money on its way out: whether the bills got it
 local function own(payment, person)
     local id = payment.id
     --@ Before their row is read, or it could be saved in between
@@ -283,7 +298,7 @@ local function own(payment, person)
             return false
         end
         wallet.unmark(person.identifier, id)
-        return true
+        return true, true
     elseif what == "give" or what == "close" then
         return give(payment, person)
     end
@@ -294,17 +309,19 @@ end
 steps[Bill.TAKE], steps[Bill.REFUND] = own, own
 
 steps[Bill.ACCOUNT] = function(payment)
-    local answer = change(payment.account, -payment.bank, "pay:" .. payment.id)
-    if answer == false then
+    local answer = Bank.change(payment.account, -payment.bank, "pay:" .. payment.id, Config.Locale.pay_note, true)
+    if answer == nil then
+        return waits(payment)
+    elseif not answer then
         return Config.DatabaseCancel(payment.id)
     end
-    return answer == true and credit(payment.id)
+    return credit(payment.id), true
 end
 
 steps[Bill.PAYOUT] = function(payment)
-    local answer = change(payment.account, payment.money, "payout:" .. payment.id, Config.Locale.payout_note)
+    local answer = Bank.change(payment.account, payment.money, "payout:" .. payment.id, Config.Locale.payout_note, again(payment.id))
     if answer == nil then
-        return false
+        return waits(payment)
     end
     if answer then
         return Config.DatabaseFinish(payment.id), true
@@ -314,14 +331,36 @@ end
 
 --@ The agency gives money back for a bill that is being cancelled
 steps[Bill.CLAW] = function(payment)
-    local answer = change(payment.account, -payment.money, "claw:" .. payment.id, Config.Locale.claw_note)
+    local answer = Bank.change(payment.account, -payment.money, "claw:" .. payment.id, Config.Locale.claw_note, again(payment.id))
     if answer == nil then
-        return false
+        return waits(payment)
     end
     if not answer then
         return Config.DatabaseUnclaw(payment.id, payment.bill), false
     end
     return Config.DatabaseRefund(payment.bill, Bill.TURNING, { id = stamp() }, payment.id, nil, os.time()), true
+end
+
+--@ Scripts and hooks hear about a payment that reached the bills late, once
+local function tell(person, payment)
+    if not untold[payment.id] then
+        return
+    end
+    untold[payment.id] = nil
+    if payment.state == M.CANCELLED or not Payments.told then
+        return
+    end
+    CreateThread(function()
+        local ok, problem
+        for _ = 1, LOOKS do
+            ok, problem = pcall(Payments.told, person, payment)
+            if ok then
+                return
+            end
+            Wait(EVERY * 1000)
+        end
+        Console.error("payments", "nobody could be told about payment %d: %s", payment.id, tostring(problem))
+    end)
 end
 
 --@ Looks at a payment that is not finished and does the next step
@@ -333,9 +372,16 @@ local function step(id)
     end
     if not payment then
         later[id] = later[id] and later[id] < LOOKS and later[id] + 1 or nil
+        if not later[id] then
+            untold[id], fresh[id] = nil, nil
+        end
         return
     end
     later[id] = nil
+    local taking = payment.kind == Bill.TAKE or payment.kind == Bill.ACCOUNT
+    if taking and payment.state == M.BEGUN then
+        untold[id] = true
+    end
     local uid = payment.uid
     if payment.kind == Bill.CLAW then
         local bill = Config.DatabaseBill(payment.bill)
@@ -349,6 +395,7 @@ local function step(id)
         elseif person then
             wallet.unmark(person.identifier, id)
             wallet.unmark(person.identifier, M.given(id))
+            tell(person, payment)
         end
         return true, person
     end
@@ -358,6 +405,9 @@ local function step(id)
     local over, worked = steps[payment.kind](payment, person)
     if not over then
         later[id] = 0
+    elseif taking then
+        payment.state = worked and M.DONE or M.CANCELLED
+        tell(person, payment)
     elseif worked and person then
         Payments.due(person)
     end
@@ -377,12 +427,26 @@ function Payments.settle(id, quiet)
     return over, worked
 end
 
---@ What somebody still has to get, right now when they are here
-function Payments.owed(person)
-    if Config.FrameworkPlayerOf(person.identifier) then
-        for _, row in ipairs(Config.DatabaseUnfinishedOf({ person.identifier })) do
-            Payments.settle(row.id, true)
+--@ Brings on what waits for players who are here. Nobody waits for the bank meanwhile, their bills are read again when it answered
+---@param rows table[] of Config.DatabaseUnfinishedOf
+---@param quiet boolean Their bills are read right after this
+local function bring(rows, quiet)
+    for _, row in ipairs(rows) do
+        if row.kind == Bill.ACCOUNT then
+            CreateThread(function()
+                Payments.settle(row.id)
+            end)
+        else
+            Payments.settle(row.id, quiet or row.kind == Bill.REFUND)
         end
+    end
+end
+
+--@ What somebody still has to get, right now when they are here
+---@param quiet boolean|nil Their bills are read right after this
+function Payments.owed(person, quiet)
+    if Config.FrameworkPlayerOf(person.identifier) then
+        bring(Config.DatabaseUnfinishedOf({ person.identifier }), quiet == true)
     end
 end
 
@@ -416,6 +480,7 @@ function Payments.payout(agency, account, before)
     elseif not payment then
         return 0
     end
+    fresh[id] = true
     local over, worked = Payments.settle(id)
     return over and worked and payment.money or nil
 end
@@ -431,6 +496,7 @@ function Payments.claw(bill, money, account, why)
         later[id] = 0
         return nil
     end
+    fresh[id] = true
     local over, worked = Payments.settle(id, true)
     if not over then
         return nil
@@ -457,11 +523,11 @@ function Payments.join(players)
         --@ In this order. A mark that is there now has its payment in the table already
         marks[player.identifier] = player.marks()
     end
-    local needed = {}
-    for _, row in ipairs(Config.DatabaseUnfinishedOf(identifiers)) do
+    local needed, rows = {}, Config.DatabaseUnfinishedOf(identifiers)
+    for _, row in ipairs(rows) do
         needed[row.id] = true
-        Payments.settle(row.id, true)
     end
+    bring(rows, true)
     for identifier, list in pairs(marks) do
         for _, mark in ipairs(list) do
             local id = math.abs(mark)

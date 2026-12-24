@@ -43,6 +43,9 @@ end
 --@   reasons = { { code = "speeding", amount = 500 }, { label = "Broken window", amount = 200 } } instead of amount and reason }
 ---@return boolean ok, integer|string number of the bill
 open("create", function(caller, target, data)
+    if not Debtors.book.features.script then
+        return false, "not_here"
+    end
     local person = personOf(target)
     if not person then
         return false, "bad_player"
@@ -134,6 +137,35 @@ open("getBills", function(_, player, filter)
         end
     end
     return out
+end)
+
+--@ One bill like in getBills, whoever it belongs to. Who may see it is up to the script that asks
+---@return table|nil
+open("getBill", function(_, bill)
+    local id = RavenThings.whole(bill, 1, 4294967295)
+    local row = id and Config.DatabaseBill(id)
+    local person = row and Config.DatabasePersonOf(row.uid)
+    local found = person and Config.FrameworkPlayerOf(person.identifier)
+    local debtor = found and Debtors.known(found.source) and Debtors.of(found.source)
+    --@ In memory the time that is left is the right one
+    return row and Debtors.shown(debtor and debtor.bills[id] or row, person) or nil
+end)
+
+--@ Where a player can pay from: { { id = "money", "bank" or the number of an account, name, balance }, ... }. id is from in the export pay
+open("getSources", function(_, player)
+    local found = type(player) == "number" and Config.FrameworkPlayer(player) or type(player) == "string" and Config.FrameworkPlayerOf(player)
+    return found and Collect.sources(found.source) or {}
+end)
+
+--@ What a window of another script should offer. The export pay itself does not look at the switches
+---@return table { currency, history, others, pay = false or { part, all, choose } }
+exports("getInfo", function()
+    local features = Debtors.book.features
+    local pay = features.pay
+    return {
+        currency = Config.Currency, history = features.history ~= false, others = false,
+        pay = pay and { part = pay.part == true, all = pay.all == true, choose = pay.choose == true } or false,
+    }
 end)
 
 --@ Whether a player who owes something may move money away: "vault", "trunk" or "bank". The second value is a text that says why not

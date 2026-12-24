@@ -54,6 +54,7 @@ server_scripts {
     "config/functions/config.framework.server.lua",
     "config/functions/config.functions.server.lua",
     "server/people.lua",
+    "server/bank.lua",
     "server/payments.lua",
     "server/debtors.lua",
     "server/collect.lua",

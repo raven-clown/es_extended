@@ -343,6 +343,30 @@ test("a window that is turned off opens at its place and nowhere else", function
     eq(#sentTo(1, "window"), 1)
 end)
 
+test("other scripts write nothing at all when that is off", function()
+    start(function(config)
+        config.Features.script = false
+    end)
+    for _, kind in ipairs({ false, "fine", "invoice", "admin" }) do
+        eq({ W.call(W.out.create, 1, { amount = 5, reason = "Test", kind = kind or nil }) }, { false, "not_here" })
+    end
+    eq(next(W.bills), nil)
+end)
+
+test("a command without the right for it reaches no table", function()
+    start()
+    local id = bill(500)
+    W.run(1000)
+    W.character("ben", 100, 100)
+    W.enter(4, "ben")
+    W.run(3000)
+    local queries, people = W.queries, #W.people
+    W.commands.cancelbill(4, { tostring(id), "no" })
+    W.commands.adminbill(4, { "1", "500", "no" })
+    W.run(500)
+    eq({ said(4), W.queries - queries, #W.people - people }, { { "no_access", "no_access" }, 0, 0 })
+end)
+
 test("a guard that is off lets everything through", function()
     start(function(config)
         config.Features.guard = { vault = false }
@@ -541,6 +565,54 @@ test("other scripts read and answer", function()
     eq({ W.call(W.out.create, "sara", { amount = 5, accept = true }) }, { false, "offline" })
     eq({ W.call(W.out.create, "sara") }, { false, "bad_amount" })
     W.invoking = nil
+end)
+
+test("a phone gets what it needs for a screen of its own", function()
+    start()
+    eq(W.call(W.out.getInfo), { currency = "$", history = true, others = false, pay = { part = true, all = true, choose = true } })
+    local function ids(list)
+        local out = {}
+        for i, source in ipairs(list) do
+            out[i] = { source.id, source.balance }
+        end
+        return out
+    end
+    eq(ids(W.call(W.out.getSources, 1)), { { "money", 1000 }, { "bank", 3000 }, { 1101, 4000 } })
+    eq(W.call(W.out.getSources, "nobody"), {})
+    local _, id = W.call(W.out.create, 1, { amount = 700, reason = "Rent", minutes = 60 })
+    open(1)
+    W.run(HOUR // 2)
+    local row = W.call(W.out.getBill, id)
+    eq({ row.id, row.owed, row.player, row.state }, { id, 700, "sara", "open" })
+    assert(row.left <= 1800, "the time of somebody who is here runs")
+    eq({ W.call(W.out.pay, 1, id, 700, W.call(W.out.getSources, 1)[3].id) }, { true, 700 })
+    W.quit(1)
+    W.run(100)
+    eq(W.call(W.out.getBill, id).state, "paid", "also when they are not here")
+    eq({ W.call(W.out.getBill, 9999), W.call(W.out.getBill, "x") }, {})
+end)
+
+test("the windows that are off are named for other scripts", function()
+    start(function(config)
+        config.Features.pay, config.Features.history, config.Features.accounts = false, false, false
+    end)
+    local info = W.call(W.out.getInfo)
+    eq({ info.pay, info.history }, { false, false })
+    eq(#W.call(W.out.getSources, 1), 2)
+end)
+
+test("a message somebody else shows is not shown twice", function()
+    start()
+    W.takes = { ["raven_billing:created"] = true }
+    local _, id = W.call(W.out.create, 1, { amount = 700, reason = "Rent" })
+    eq(said(1), {})
+    W.call(W.out.cancel, id, "wrong")
+    eq(said(1), { "bill_cancelled" })
+    W.takes = { ["raven_billing:cancelled"] = true }
+    _, id = W.call(W.out.create, 1, { amount = 700, reason = "Rent" })
+    W.call(W.out.cancel, id, "wrong")
+    W.takes = nil
+    eq(#said(1), 2, "only the new bill")
 end)
 
 test("hooks can refuse", function()

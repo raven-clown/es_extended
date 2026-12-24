@@ -73,6 +73,7 @@ function Cancel.run(id, reason, who)
     bill.state, bill.closed = Bill.CANCELLED, os.time()
     local shown = Debtors.shown(bill, person)
     TriggerEvent("raven_billing:cancelled", shown, text, answer)
+    local taken = WasEventCanceled()
     RavenHooks.run("Cancelled", shown, text, answer)
     Config.FrameworkLog("Bill cancelled", who and who.name or "a script", who and who.playerId, {
         { name = "Bill", value = tostring(id) },
@@ -82,7 +83,7 @@ function Cancel.run(id, reason, who)
         { name = "Reason", value = text ~= "" and text or "-" },
     }, { bill = id, amount = bill.amount, refund = answer, player = person.identifier })
     local player = Config.FrameworkPlayerOf(person.identifier)
-    if player then
+    if player and not taken then
         Config.FrameworkNotify(player.source, "bill_cancelled", "success", id)
     end
     return true, answer

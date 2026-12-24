@@ -30,7 +30,7 @@ Config.Currency = "$"
 --@ The most one bill can be, whatever a grade may write
 Config.AmountMost = 100000000
 
---@ Letters in a note, in a reason of its own, and how many reasons one bill can have
+--@ Letters in a note, in a reason of its own, and how many reasons one bill can have, 12 at most
 Config.NoteMost = 120
 Config.ReasonMost = 60
 Config.LinesMost = 6

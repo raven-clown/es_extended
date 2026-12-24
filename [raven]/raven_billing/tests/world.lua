@@ -252,7 +252,13 @@ function W.fire(name, ...)
 end
 function TriggerEvent(name, ...)
     W.heard[#W.heard + 1] = { name = name, args = table.pack(...) }
+    W.lastEvent = name
     W.fire(name, ...)
+end
+
+--@ W.takes[name] = true: another script shows the message for it
+function WasEventCanceled()
+    return W.takes ~= nil and W.takes[W.lastEvent] == true
 end
 
 function vector3(x, y, z)
@@ -674,6 +680,7 @@ function W.database()
             for _, part in ipairs(partsOf("payment", id)) do
                 local bill = W.bills[part.bill]
                 bill.paid, bill.how = bill.paid + part.amount, W.payments[id].how
+                bill.seen = bill.seen == 0 and now or bill.seen
                 if bill.state == B.OPEN and bill.paid >= bill.amount then
                     bill.state, bill.closed = B.PAID, now
                 end
@@ -702,7 +709,7 @@ function W.database()
                 local who = person(identifier)
                 for id, payment in pairs(W.payments) do
                     if who and payment.uid == who.uid and (payment.state == M.BEGUN or payment.state == M.OWED) then
-                        out[#out + 1] = { id = id, identifier = identifier }
+                        out[#out + 1] = { id = id, kind = payment.kind, identifier = identifier }
                     end
                 end
             end
@@ -722,12 +729,24 @@ function W.database()
         end)
     end
 
-    function Config.DatabaseHeld(before)
+    function Config.DatabasePartsOf(id)
         return step(function()
-            local sums, out = {}, {}
+            local out = {}
+            for i, part in ipairs(partsOf("payment", id)) do
+                out[i] = { bill = part.bill, amount = part.amount }
+            end
+            return out
+        end)
+    end
+    function Config.DatabaseHeld(before, agencies)
+        return step(function()
+            local sums, out, asked = {}, {}, {}
+            for _, agency in ipairs(agencies) do
+                asked[agency] = true
+            end
             for _, part in ipairs(W.parts) do
                 local bill = W.bills[part.bill]
-                if part.released == B.HELD and W.payments[part.payment].state == M.DONE and bill.seen > 0 and bill.seen <= before and bill.state ~= B.TURNING then
+                if asked[bill.agency] and part.released == B.HELD and W.payments[part.payment].state == M.DONE and bill.seen > 0 and bill.seen <= before and bill.state ~= B.TURNING then
                     sums[bill.agency] = (sums[bill.agency] or 0) + part.amount
                 end
             end
@@ -787,12 +806,11 @@ function W.database()
     function Config.DatabaseClaw(claw, state, why)
         return try(function()
             local bill = W.bills[claw.bill]
-            if bill.state == state then
-                bill.back, bill.state, bill.judge, bill.why = bill.state, B.TURNING, why.judge, why.text
+            if bill.state ~= state then
+                error("bill can not be null")
             end
-            if bill.state == B.TURNING then
-                add({ id = claw.id, kind = B.CLAW, state = M.BEGUN, bill = claw.bill, money = claw.money, account = claw.account })
-            end
+            bill.back, bill.state, bill.judge, bill.why = bill.state, B.TURNING, why.judge, why.text
+            add({ id = claw.id, kind = B.CLAW, state = M.BEGUN, bill = claw.bill, money = claw.money, account = claw.account })
         end)
     end
     function Config.DatabaseUnclaw(id, billId)
@@ -813,6 +831,9 @@ function W.database()
                 end
                 bill.state = B.TURNING
             end
+            if claw then
+                move(claw, M.BEGUN, M.DONE)
+            end
             if bill.state ~= B.TURNING then
                 return
             end
@@ -821,9 +842,6 @@ function W.database()
             end
             for _, part in ipairs(partsOf("bill", billId)) do
                 part.released = B.BACK
-            end
-            if claw then
-                move(claw, M.BEGUN, M.DONE)
             end
             bill.state, bill.closed = B.CANCELLED, now
         end)
@@ -852,16 +870,23 @@ function W.bankOf()
     Config.Bank.has = function(account)
         return W.bank[account] ~= nil
     end
-    Config.Bank.change = function(number, amount, ref)
+    --@ Like raven_banking: the account first, then the reference, then the money
+    Config.Bank.change = function(number, amount, ref, _, again)
         if W.bankGone then
             return nil
         end
         local ok, answer = pcall(step, function()
+            local account = W.bank[tonumber(number) or number]
+            if not account then
+                if again then
+                    return nil
+                end
+                return false
+            end
             if W.refs[ref] then
                 return true
             end
-            local account = W.bank[tonumber(number) or number]
-            if not account or account.balance + amount < 0 then
+            if account.balance + amount < 0 then
                 return false
             end
             account.balance = account.balance + amount
@@ -945,7 +970,7 @@ end
 --@ Starts the resource on what the tables have
 
 local FILES <const> = { "bill", "split", "grace", "issue", "features", "wire", "book" }
-local SERVER <const> = { "people", "payments", "debtors", "collect", "payout", "cancel", "issue", "desk", "commands", "exports", "clean", "main" }
+local SERVER <const> = { "people", "bank", "payments", "debtors", "collect", "payout", "cancel", "issue", "desk", "commands", "exports", "clean", "main" }
 
 function W.boot(change)
     handlers, threads = {}, {}

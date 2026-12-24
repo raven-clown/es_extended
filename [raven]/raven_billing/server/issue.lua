@@ -9,7 +9,7 @@ local AMOUNT_MOST <const> = math.tointeger(Config.AmountMost) or 100000000
 local SMALL_MOST <const> = 32000
 local REF_MOST <const> = 80
 local LIMITS <const> = {
-    lines = math.tointeger(Config.LinesMost) or 6, text = math.min(120, math.tointeger(Config.ReasonMost) or 60), most = AMOUNT_MOST,
+    lines = math.min(12, math.tointeger(Config.LinesMost) or 6), text = math.min(120, math.tointeger(Config.ReasonMost) or 60), most = AMOUNT_MOST,
 }
 local NOTE_MOST <const> = math.min(255, math.tointeger(Config.NoteMost) or 120)
 local AGAIN <const> = 15
@@ -62,6 +62,8 @@ local function write(person, bill, writer)
     bill.id = id
     local shown = Debtors.shown(bill, person)
     TriggerEvent("raven_billing:created", shown)
+    --@ Somebody else shows it, a phone for example
+    local taken = WasEventCanceled()
     RavenHooks.run("Issued", writer and writer.playerId, shown)
     Config.FrameworkLog("Bill written", writer and (writer.person and ("%s, %s"):format(writer.person.name, writer.person.identifier) or writer.name) or "a script", writer and writer.playerId, {
         { name = "Bill", value = tostring(bill.id) },
@@ -73,7 +75,9 @@ local function write(person, bill, writer)
     player = Config.FrameworkPlayerOf(person.identifier)
     if player then
         Debtors.add(person, player.source, bill)
-        Config.FrameworkNotify(player.source, bill.asks and "new_invoice" or bill.seconds > 0 and "new_bill" or "new_bill_now", "info", bill.amount, bill.id, bill.asks and book.kinds[bill.kind].answer or math.ceil(bill.seconds / 60))
+        if not taken then
+            Config.FrameworkNotify(player.source, bill.asks and "new_invoice" or bill.seconds > 0 and "new_bill" or "new_bill_now", "info", bill.amount, bill.id, bill.asks and book.kinds[bill.kind].answer or math.ceil(bill.seconds / 60))
+        end
     end
     return true, bill
 end

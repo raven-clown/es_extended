@@ -18,8 +18,8 @@ local TOGETHER <const> = 200
 local AGAIN <const> = 15
 
 local byUid, byPlayer = {}, {}
---@ Players who came and were not read yet: { [playerId] = true }
-local coming, reading = {}, false
+--@ Players who came and were not read yet: { [playerId] = number of the visit }. The next character on an id is another visit
+local coming, reading, visits = {}, false, 0
 --@ Who is being read right now, true once their bills changed meanwhile: { [identifier] = boolean }
 local dirty = {}
 local ticking, active = false, 0
@@ -87,9 +87,10 @@ end
 
 --@ Time
 
---@ Writes down how much time is left. Only what is less than the last time it was written
-local function saveTime(debtor)
-    local list, now = {}, os.time()
+--@ How much time is left. Only what is less than the last time it was written
+---@param list table[] { bill, seconds }, what is found comes to it
+local function timeOf(debtor, list)
+    local now = os.time()
     for _, bill in pairs(debtor.bills) do
         if bill.due and Bill.isOpen(bill) then
             local left = math.min(bill.left, Grace.left(bill.due, now))
@@ -99,6 +100,11 @@ local function saveTime(debtor)
             end
         end
     end
+    return list
+end
+
+local function saveTime(debtor)
+    local list = timeOf(debtor, {})
     if #list > 0 then
         local ok, problem = pcall(Config.DatabaseLeft, list)
         if not ok then
@@ -354,9 +360,15 @@ function Debtors.reload(person)
         if not player or coming[player.source] then
             return touched(person.identifier)
         end
-        Payments.owed(person)
-        put(person, player.source, Config.DatabaseOpenBills({ person.identifier }))
-        show(player.source)
+        Payments.owed(person, true)
+        local rows = Config.DatabaseOpenBills({ person.identifier })
+        local now = Config.FrameworkPlayerOf(person.identifier)
+        --@ They left meanwhile, and are read on their own when they are back
+        if not now or now.source ~= player.source or coming[now.source] then
+            return touched(person.identifier)
+        end
+        put(person, now.source, rows)
+        show(now.source)
     end)
 end
 
@@ -382,16 +394,22 @@ end
 --@ Coming and going
 
 --@ Reads the bills of several players with two queries
+---@param ids table<integer, integer> { [playerId] = number of the visit }
 local function readAll(ids)
     local players, here, identifiers = {}, {}, {}
     dirty = {}
-    for _, playerId in ipairs(ids) do
+    local function over(playerId)
+        if coming[playerId] == ids[playerId] then
+            coming[playerId] = nil
+        end
+    end
+    for playerId in pairs(ids) do
         local player = Config.FrameworkPlayer(playerId)
         if player then
             players[#players + 1], here[player.identifier] = player, playerId
             identifiers[#identifiers + 1], dirty[player.identifier] = player.identifier, false
         else
-            coming[playerId] = nil
+            over(playerId)
         end
     end
     if #players == 0 then
@@ -411,7 +429,7 @@ local function readAll(ids)
             if list and player and player.source == playerId then
                 put(People.known(playerId, list[1].uid, identifier, list[1].owner_name), playerId, list, start)
             end
-            coming[playerId] = nil
+            over(playerId)
             show(playerId)
         end
     end
@@ -425,17 +443,17 @@ local function gather()
     CreateThread(function()
         while next(coming) do
             Wait(GATHER)
-            local ids = {}
-            for playerId in pairs(coming) do
-                ids[#ids + 1] = playerId
-                if #ids == TOGETHER then
+            local ids, count = {}, 0
+            for playerId, visit in pairs(coming) do
+                ids[playerId], count = visit, count + 1
+                if count == TOGETHER then
                     break
                 end
             end
             local ok, problem = pcall(readAll, ids)
             dirty = {}
             if not ok then
-                Console.error("bills", "the bills of %d players could not be read, they are tried again: %s", #ids, tostring(problem))
+                Console.error("bills", "the bills of %d players could not be read, they are tried again: %s", count, tostring(problem))
                 Wait(AGAIN * 1000)
             end
         end
@@ -444,7 +462,8 @@ local function gather()
 end
 
 function Debtors.join(playerId)
-    coming[playerId] = true
+    visits = visits + 1
+    coming[playerId] = visits
     if ready then
         gather()
     end
@@ -477,10 +496,20 @@ function Debtors.income(playerId, account, amount)
     end
 end
 
---@ The server stops: what is left of the time of everybody
+--@ The server stops: what is left of the time of everybody. Nothing goes on after the first answer, so everything is sent at once
 function Debtors.save()
+    local list = {}
     for _, debtor in pairs(byUid) do
-        saveTime(debtor)
+        timeOf(debtor, list)
+    end
+    for from = 1, #list, TOGETHER do
+        local some = table.move(list, from, math.min(#list, from + TOGETHER - 1), 1, {})
+        Citizen.CreateThreadNow(function()
+            local ok, problem = pcall(Config.DatabaseLeft, some)
+            if not ok then
+                Console.error("bills", "the time of %d bills could not be saved: %s", #some, tostring(problem))
+            end
+        end)
     end
 end
 

@@ -21,10 +21,15 @@ local function register(name, run)
                     return say("not_ready", "error")
                 end
                 local player = playerId > 0 and Config.FrameworkPlayer(playerId) or nil
-                local person = player and People.here(player) or nil
-                local who = { playerId = playerId > 0 and playerId or nil, person = person }
-                who.name = person and ("%s, %s"):format(person.name, person.identifier) or playerId > 0 and GetPlayerName(playerId) or "console"
-                run(say, who, args, playerId == 0 or IsPlayerAceAllowed(playerId, "command." .. name), player)
+                --@ Only once it is known that they may do it, it asks the database
+                local function me()
+                    local person = player and People.here(player) or nil
+                    return {
+                        playerId = playerId > 0 and playerId or nil, person = person,
+                        name = person and ("%s, %s"):format(person.name, person.identifier) or playerId > 0 and GetPlayerName(playerId) or "console",
+                    }
+                end
+                run(say, me, args, playerId == 0 or IsPlayerAceAllowed(playerId, "command." .. name), player)
             end)
             if not ok then
                 Console.error("commands", "%s: %s", name, tostring(problem))
@@ -45,10 +50,11 @@ local function personOf(value)
 end
 
 if book.features.admin and type(Config.Admin) == "table" then
-    register(Config.Admin.create, function(say, who, args, staff)
+    register(Config.Admin.create, function(say, me, args, staff)
         if not staff then
             return say("no_access", "error")
         end
+        local who = me()
         local person, amount = personOf(args[1]), math.tointeger(tonumber(args[2]))
         if not person or not amount then
             return say("admin_usage", "error", Config.Admin.create)
@@ -64,18 +70,19 @@ if book.features.admin and type(Config.Admin) == "table" then
 end
 
 if type(Config.Admin) == "table" then
-    register(Config.Admin.cancel, function(say, who, args, staff, player)
+    register(Config.Admin.cancel, function(say, me, args, staff, player)
+        local agency = not staff and player and player.job and book.agency(player.job) or nil
+        if not staff and (not agency or not Issue.reaches(agency.cancel, player.grade) or agency.duty and not player.duty) then
+            return say("no_access", "error")
+        end
         local id = math.tointeger(tonumber((tostring(args[1] or ""):gsub("^#", ""))))
         local bill = id and id > 0 and id < 4294967296 and Config.DatabaseBill(id) or nil
-        if not staff then
-            local agency = player and player.job and book.agency(player.job)
-            if not agency or not Issue.reaches(agency.cancel, player.grade) or agency.duty and not player.duty then
-                return say("no_access", "error")
-            end
-            if bill and bill.agency ~= agency.name then
+        local who = me()
+        if bill and agency then
+            if bill.agency ~= agency.name then
                 return say("not_your_agency", "error")
             end
-            if bill and bill.uid == who.person.uid then
+            if bill.uid == who.person.uid then
                 Config.FrameworkFlag(who.playerId, ("tried to cancel their own bill %d"):format(id))
                 return say("not_yourself", "error")
             end

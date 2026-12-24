@@ -2,7 +2,7 @@ BillCollect = {}
 
 --@ Paying: by the player, or by itself once the time of a bill is over
 
-local Collect, Debtors, Payments, Bill, Split, People = BillCollect, BillDebtors, BillPayments, BillBill, BillSplit, BillPeople
+local Collect, Debtors, Payments, Bill, Split, People, Bank = BillCollect, BillDebtors, BillPayments, BillBill, BillSplit, BillPeople, BillBank
 
 local book <const> = Debtors.book
 local features <const> = book.features
@@ -14,14 +14,30 @@ local ALL <const> = book.collect.accounts
 
 ---@return table[] { number, name, balance }
 function Collect.accounts(playerId)
-    if next(ALL) == nil then
-        return {}
+    return next(ALL) and Bank.accounts(playerId, ALL) or {}
+end
+
+---@param bill table as it is now, with the amount on it
+local function heard(bill, person, amount, byItself)
+    local shown = Debtors.shown(bill, person)
+    TriggerEvent("raven_billing:paid", shown, amount, byItself)
+    RavenHooks.run("Paid", shown, amount, byItself)
+end
+
+--@ A payment that was finished after everybody stopped waiting for it
+Payments.told = function(person, payment)
+    local list, sum = {}, 0
+    for i, part in ipairs(Config.DatabasePartsOf(payment.id)) do
+        list[i], sum = { bill = Config.DatabaseBill(part.bill), amount = part.amount }, sum + part.amount
     end
-    local ok, list = pcall(Config.Bank.accounts, playerId, ALL)
-    if not ok then
-        Console.error("payments", "the accounts of %d could not be read: %s", playerId, tostring(list))
+    for _, entry in ipairs(list) do
+        if entry.bill then
+            heard(entry.bill, person, entry.amount, payment.how == Bill.AUTO)
+        end
     end
-    return ok and type(list) == "table" and list or {}
+    Config.FrameworkLog("Payment finished later", ("%s, %s"):format(person.name, person.identifier), nil, {
+        { name = "Amount", value = Config.Currency .. sum },
+    }, { amount = sum, payment = payment.id, player = person.identifier })
 end
 
 --@ What follows when money arrived on bills: the ones that are paid go, and everybody hears about it
@@ -29,7 +45,7 @@ local function settled(debtor, results, how)
     local sums = { money = 0, bank = 0, other = 0 }
     local byItself = how == Bill.AUTO
     for _, result in ipairs(results) do
-        --@ Without an answer of the bank nobody knows yet, it is told once it is sure
+        --@ Without an answer of the bank nobody knows yet, see Payments.told
         if not result.unsure then
             for _, entry in ipairs(result.taken) do
                 local name = entry.name == book.names.money and "money" or entry.name == book.names.bank and "bank" or "other"
@@ -44,9 +60,7 @@ local function settled(debtor, results, how)
                     bill.state, bill.closed = Bill.PAID, os.time()
                     Debtors.remove(debtor, bill)
                 end
-                local shown = Debtors.shown(bill, debtor.person)
-                TriggerEvent("raven_billing:paid", shown, part.amount, byItself)
-                RavenHooks.run("Paid", shown, part.amount, byItself)
+                heard(bill, debtor.person, part.amount, byItself)
             end
         end
     end
@@ -135,6 +149,21 @@ local function sourceOf(playerId, from)
         end
     end
     return nil, "account_gone"
+end
+
+--@ Where a player can pay from right now, in the order it would be taken: { { id = what Collect.pay takes, name, balance }, ... }
+function Collect.sources(playerId)
+    local player, out = Config.FrameworkPlayer(playerId), {}
+    if not player then
+        return out
+    end
+    for i, key in ipairs(book.order) do
+        out[i] = { id = key, name = Config.Locale.ui[key == "money" and "cash" or "bank"], balance = player.money(book.names[key]) }
+    end
+    for _, account in ipairs(features.accounts and features.accounts.self and Collect.accounts(playerId) or {}) do
+        out[#out + 1] = { id = account.number, name = account.name, balance = account.balance }
+    end
+    return out
 end
 
 ---@param id integer|nil The number of the bill, nil pays all of them

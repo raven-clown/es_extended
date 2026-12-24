@@ -252,7 +252,7 @@ function Window.pad(place, data)
     local coords = GetEntityCoords(PlayerPedId())
     show("pad", place, { agency = agency, grade = grade, page = {
         agency = agency.label, templates = templates, kinds = kinds, custom = Issue.reaches(agency.custom, grade), rankMost = Issue.most(agency, grade) or 0,
-        lines = tonumber(Config.LinesMost) or 6, noteMost = tonumber(Config.NoteMost) or 120, reasonMost = tonumber(Config.ReasonMost) or 60, where = placeName(coords.x, coords.y),
+        lines = math.min(12, tonumber(Config.LinesMost) or 6), noteMost = tonumber(Config.NoteMost) or 120, reasonMost = tonumber(Config.ReasonMost) or 60, where = placeName(coords.x, coords.y),
         collect = book.features.collect ~= false,
     } })
     watch(open)

@@ -330,13 +330,25 @@ function Config.DatabasePayment(id)
     return paymentOf(ask("single", ("SELECT %s FROM `%s` WHERE `id` = ?"):format(PAYMENT, PAYMENTS), { id }))
 end
 
---@ The money left the player for sure: every bill gets its part. Counts only once
+--@ What a payment is for: { { bill, amount }, ... }
+function Config.DatabasePartsOf(id)
+    local rows = ask("query", ("SELECT `bill`, `amount` FROM `%s` WHERE `payment` = ? ORDER BY `bill`"):format(PARTS), { id }) or {}
+    for _, row in ipairs(rows) do
+        row.bill, row.amount = whole(row.bill), whole(row.amount) or 0
+    end
+    return rows
+end
+
+--@ The money left the player for sure: every bill gets its part. Counts only once. Who pays a bill has seen it
 ---@return boolean ok
 function Config.DatabaseTaken(id, now)
     local mine = ("JOIN `%s` p ON p.`bill` = b.`id` AND p.`payment` = ? JOIN `%s` y ON y.`id` = p.`payment` AND y.`state` = ?"):format(PARTS, PAYMENTS)
     return run({
         move(id, M.BEGUN, M.TURNING),
-        { query = ("UPDATE `%s` b %s SET b.`paid` = b.`paid` + p.`amount`, b.`how` = y.`how`"):format(BILLS, mine), values = { id, M.TURNING } },
+        {
+            query = ("UPDATE `%s` b %s SET b.`paid` = b.`paid` + p.`amount`, b.`how` = y.`how`, b.`seen` = IF(b.`seen` = 0, ?, b.`seen`)"):format(BILLS, mine),
+            values = { id, M.TURNING, now },
+        },
         {
             query = ("UPDATE `%s` b %s SET b.`state` = ?, b.`closed` = ? WHERE b.`state` = ? AND b.`paid` >= b.`amount`"):format(BILLS, mine),
             values = { id, M.TURNING, B.PAID, now, B.OPEN },
@@ -363,12 +375,12 @@ function Config.DatabaseGiven(id)
     return run({ move(id, M.OWED, M.DONE) })
 end
 
---@ What is not finished, of several players at once: { { id, uid }, ... }
+--@ What is not finished, of several players at once: { { id, kind, identifier }, ... }
 function Config.DatabaseUnfinishedOf(identifiers)
-    local rows = ask("query", ("SELECT y.`id`, o.`identifier` FROM `%s` o JOIN `%s` y ON y.`uid` = o.`uid` AND y.`state` IN (?, ?) WHERE o.`identifier` IN (%s) ORDER BY y.`id`")
+    local rows = ask("query", ("SELECT y.`id`, y.`kind`, o.`identifier` FROM `%s` o JOIN `%s` y ON y.`uid` = o.`uid` AND y.`state` IN (?, ?) WHERE o.`identifier` IN (%s) ORDER BY y.`id`")
         :format(PEOPLE, PAYMENTS, marksFor(identifiers)), join(M.BEGUN, M.OWED, identifiers)) or {}
     for _, row in ipairs(rows) do
-        row.id = whole(row.id)
+        row.id, row.kind = whole(row.id), whole(row.kind)
     end
     return rows
 end
@@ -385,13 +397,14 @@ end
 --@ Money that goes on to an agency
 
 --@ What waits here: { { agency, amount }, ... }, only of bills that were seen before that second. Bills that are being cancelled wait
-function Config.DatabaseHeld(before)
+---@param agencies string[]
+function Config.DatabaseHeld(before, agencies)
     local rows = ask("query", ([[
         SELECT b.`agency`, SUM(p.`amount`) AS `amount` FROM `%s` p
         JOIN `%s` y ON y.`id` = p.`payment` AND y.`state` = ?
         JOIN `%s` b ON b.`id` = p.`bill` AND b.`seen` > 0 AND b.`seen` <= ? AND b.`state` <> ?
-        WHERE p.`released` = ? GROUP BY b.`agency`
-    ]]):format(PARTS, PAYMENTS, BILLS), { M.DONE, before, B.TURNING, B.HELD }) or {}
+        WHERE p.`released` = %d AND b.`agency` IN (%s) GROUP BY b.`agency`
+    ]]):format(PARTS, PAYMENTS, BILLS, B.HELD, marksFor(agencies)), join(M.DONE, before, B.TURNING, agencies)) or {}
     for _, row in ipairs(rows) do
         row.amount = whole(row.amount) or 0
     end
@@ -464,20 +477,22 @@ function Config.DatabaseParts(bill)
     return rows
 end
 
---@ The agency has some of the money already, so it is asked first. Nothing is paid on the bill any more meanwhile
+--@ The agency has some of the money already, so it is asked first. Nothing is paid on the bill any more meanwhile.
+--@ When the bill is not in this state any more it has no number for the payment, and the database refuses all of it
 ---@param claw table { id, bill, money, account }
 ---@param why table { judge, text }
 ---@return boolean ok
 function Config.DatabaseClaw(claw, state, why)
     return run({
         {
-            query = ("UPDATE `%s` SET `back` = `state`, `state` = ?, `judge` = ?, `why` = ? WHERE `id` = ? AND `state` = ?"):format(BILLS),
-            values = { B.TURNING, why.judge, why.text, claw.bill, state },
+            query = ("UPDATE `%s` SET `back` = `state`, `judge` = ?, `why` = ? WHERE `id` = ? AND `state` = ?"):format(BILLS),
+            values = { why.judge, why.text, claw.bill, state },
         },
         {
-            query = ("INSERT INTO `%s` (`id`, `kind`, `state`, `bill`, `money`, `account`) SELECT ?, ?, ?, b.`id`, ?, ? FROM `%s` b WHERE b.`id` = ? AND b.`state` = ?"):format(PAYMENTS, BILLS),
-            values = { claw.id, B.CLAW, M.BEGUN, claw.money, claw.account, claw.bill, B.TURNING },
+            query = ("INSERT INTO `%s` (`id`, `kind`, `state`, `bill`, `money`, `account`) VALUES (?, ?, ?, (SELECT `id` FROM `%s` WHERE `id` = ? AND `state` = ?), ?, ?)"):format(PAYMENTS, BILLS),
+            values = { claw.id, B.CLAW, M.BEGUN, claw.bill, state, claw.money, claw.account },
         },
+        { query = ("UPDATE `%s` SET `state` = ? WHERE `id` = ? AND `state` = ?"):format(BILLS), values = { B.TURNING, claw.bill, state } },
     })
 end
 
@@ -531,8 +546,9 @@ function Config.DatabaseCleanBills(before, most)
     local ids = {}
     for i, row in ipairs(ask("query", ([[
         SELECT b.`id` FROM `%s` b WHERE b.`closed` > 0 AND b.`closed` < ? AND b.`state` IN (?, ?, ?)
-        AND NOT EXISTS (SELECT 1 FROM `%s` p LEFT JOIN `%s` o ON o.`id` = p.`released` WHERE p.`bill` = b.`id` AND (p.`released` = ? OR o.`state` = ?)) LIMIT ?
-    ]]):format(BILLS, PARTS, PAYMENTS), { before, B.PAID, B.CANCELLED, B.DECLINED, B.HELD, M.BEGUN, most }) or {}) do
+        AND NOT EXISTS (SELECT 1 FROM `%s` p WHERE p.`bill` = b.`id` AND p.`released` = ?)
+        AND NOT EXISTS (SELECT 1 FROM `%s` p JOIN `%s` o ON o.`id` = p.`released` WHERE p.`bill` = b.`id` AND o.`state` = ?) LIMIT ?
+    ]]):format(BILLS, PARTS, PARTS, PAYMENTS), { before, B.PAID, B.CANCELLED, B.DECLINED, B.HELD, M.BEGUN, most }) or {}) do
         ids[i] = whole(row.id)
     end
     if #ids == 0 then

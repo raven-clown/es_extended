@@ -79,9 +79,12 @@ Config.Bank.has = function(account)
 end
 
 --@ Changes an account. amount below zero takes. The same ref again has to do nothing and answer like the first time, that is how the
---@ money is safe when an answer gets lost
+--@ money is safe when an answer gets lost.
+--@ again is true when this ref may have been sent before. Then a no only counts when it is sure that the bank did nothing the first
+--@ time either. raven_banking looks at the ref before it looks at the money, so that is no_money, and only that: an account that was
+--@ closed meanwhile is a no as well, although it may have paid
 ---@return boolean|nil ok nil when nobody knows, then it is asked again with the same ref
-Config.Bank.change = function(account, amount, ref, note)
+Config.Bank.change = function(account, amount, ref, note, again)
     if not bank() then
         return nil
     end
@@ -94,7 +97,7 @@ Config.Bank.change = function(account, amount, ref, note)
     if ok then
         return true
     end
-    if why == "database" or why == "not_ready" or why == nil then
+    if why == "database" or why == "not_ready" or why == nil or again and why ~= "no_money" then
         return nil
     end
     return false
