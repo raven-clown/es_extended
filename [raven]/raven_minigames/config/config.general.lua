@@ -105,4 +105,11 @@ Config.Texts = {
     left = "Mistakes left",
     --@ Behind the seconds that are left to hold out
     seconds = "s",
+    --@ Around the scenes of drill, signal, terminal and breach
+    heat = "Heat",
+    strength = "Strength",
+    frequency = "Frequency",
+    tryIt = "Try it",
+    inPlace = "in place",
+    wanted = "Take these",
 }

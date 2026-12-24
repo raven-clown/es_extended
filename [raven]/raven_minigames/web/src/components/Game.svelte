@@ -10,7 +10,7 @@
 
   const LEAVE_MS = 160;
   // A mistake costs nothing or only time in these
-  const NO_LIVES = ["twobuttons", "align", "route"];
+  const NO_LIVES = ["twobuttons", "align", "route", "signal", "print"];
 
   let open = $state(false);
   let leaving = $state(false);
@@ -81,4 +81,4 @@
 
 <svelte:window onkeydown={down} onkeyup={up} onblur={() => view.held.forEach((key) => match.release(key))} />
 
-<Look {note} {setup} {view} {title} {left} {click} state={{ open, leaving, over, won, color }} />
+<Look {note} {setup} {view} {title} {left} {click} aim={match.aim} state={{ open, leaving, over, won, color }} />

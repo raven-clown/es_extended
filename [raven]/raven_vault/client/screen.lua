@@ -144,7 +144,8 @@ local function infoOf(vault, raw)
         delete = raw.d == true and kind.delete and (raw.q == true or kind.shared and manages),
         level = raw.l or 0,
         start = { capacity = kind.capacity, slots = kind.slots },
-        levels = levelsOf(kind),
+        --@ The group decides how big its vault is, nobody buys a level there
+        levels = not kind.group and levelsOf(kind) or nil,
     }
 end
 
