@@ -2,6 +2,18 @@
 
 All notable changes to raven_phone. Versions follow [semantic versioning](https://semver.org).
 
+## [1.6.0] - 2026-12-25
+
+### Added
+- Bills of agencies, jobs and other scripts in the phone: what is open, from whom, why, and how long until it is taken, and the ones that are over. A new bill and a cancelled one are notifications
+- Paying a bill by phone, all of it or a part, or everything at once, from the accounts the config and raven_billing allow. Yes or no to an invoice that asks first
+- A bill in a chat with one person or a group, so somebody else can pay it. The card shows who paid, and money of a cancelled bill goes back to them
+- Bills are a page of the bank app, and an app of their own where there is no bank. Without raven_billing they are nowhere on the phone
+- Switches `billing`, `billingPay`, `billingPart`, `billingAll`, `billingAnswer`, `billingHistory` and `billingChat`, which is off until it is turned on, and `config/config.billing.lua`
+- `config/functions/config.billing.server.lua` for bills of another resource
+- Export `sendBill`
+- Table `raven_phone_bill_payers`, it is made when the resource starts
+
 ## [1.5.0] - 2026-12-24
 
 ### Added

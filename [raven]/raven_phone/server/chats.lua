@@ -906,7 +906,7 @@ function ASK.report(person, id, message)
 end
 
 --@ For the calendar and for money, which belong to rooms
-Chats.enter, Chats.shape, Chats.post, Chats.event, Chats.push = enter, shape, post, event, push
+Chats.enter, Chats.shape, Chats.between, Chats.post, Chats.event, Chats.push = enter, shape, between, post, event, push
 
 ---@return table<integer, table> members by uid, empty when the room is gone
 function Chats.members(id)

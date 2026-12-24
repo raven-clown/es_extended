@@ -40,6 +40,12 @@ function Config.FrameworkJob(playerId)
     return job and job.name, job and job.grade or 0
 end
 
+--@ The name of a job as players read it
+function Config.FrameworkJobLabel(name)
+    local job = (ESX.GetJobs() or {})[name]
+    return job and job.label or name
+end
+
 --@ The players of some jobs: { police = 0 } is everybody of the police from grade 0 up
 ---@param duty boolean|nil true: only who is on duty
 ---@return integer[] playerIds

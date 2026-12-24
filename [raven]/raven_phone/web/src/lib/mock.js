@@ -1,6 +1,7 @@
 import texts from "virtual:mock-locale";
 import { bankOf } from "./mockbank.js";
 import { shopsOf } from "./mockshops.js";
+import { duesOf } from "./mockdues.js";
 import { handOf } from "./mockhand.js";
 import { feedOf } from "./mockfeed.js";
 import { coverOf, musicOf } from "./mockmusic.js";
@@ -73,7 +74,7 @@ export function start(setMock, push) {
   ];
   const tone = (name, voice, notesText) => ({ name, voice, notes: notesText });
   const config = {
-    apps: [["calls", 1, "people"], ["messages", 1, "people"], ["contacts", 1, "people"], ["photos", 1, "people"], ["feed", 0, "city"], ["music", 0, "fun"], ["clock", 1, "tools"], ["calendar", 0, "tools"], ["bank", 0, "money"], ["weather", 0, "tools"], ["notes", 0, "tools"], ["calculator", 0, "tools"], ["store", 1, "tools"], ["settings", 1, "tools"]].map(([id, k, category]) => ({ id, keep: !!k, preinstalled: !k, category })),
+    apps: [["calls", 1, "people"], ["messages", 1, "people"], ["contacts", 1, "people"], ["photos", 1, "people"], ["feed", 0, "city"], ["music", 0, "fun"], ["clock", 1, "tools"], ["calendar", 0, "tools"], ["bank", 0, "money"], ["bills", 0, "money"], ["weather", 0, "tools"], ["notes", 0, "tools"], ["calculator", 0, "tools"], ["store", 1, "tools"], ["settings", 1, "tools"]].map(([id, k, category]) => ({ id, keep: !!k, preinstalled: !k, category })),
     categories: ["people", "city", "money", "work", "fun", "tools"], store: true, wallpapers: ["wine", "dawn", "forest", "violet", "sand", "graphite"],
     defaults: { size: Number(q.get("size")) || 100, side: q.get("side") || "right", volume: 60, brightness: 100 },
     finishes: [{ name: "wine", edge: "#54222d", light: "#d79aa4", dark: "#3b151e" }, { name: "steel", edge: "#86837c", light: "#f1efe9", dark: "#5d5a54" }, { name: "ink", edge: "#2b2f38", light: "#8f96a5", dark: "#14161b" }, { name: "tide", edge: "#24465f", light: "#93bdd6", dark: "#122635" }],
@@ -96,10 +97,10 @@ export function start(setMock, push) {
   config.defaults.call = "harbor";
   const settings = {
     theme: q.get("theme") || "dark", clock: "real", hour24: true, text: 1, lock: q.get("lock") || "wine", home: q.get("home") || "wine", ring: "drift", ping: "drop", call: "harbor", hide: false, finish: q.get("finish") || "wine", silent: q.has("silent"), vibrate: "silent", around: true, still: q.has("still"),
-    quiet: { on: false, until: 0, from: 0, to: 0, days: 127, calls: 1, again: true, apps: [] }, peek: true, widgets: true, pages: [["feed", "music", "clock", "calendar", "bank", "weather", "notes", "calculator", "store", "settings"]], dock: ["calls", "messages", "contacts", "photos"], apps: q.has("addons") ? ["taxi", "races"] : [], gone: [], away: [], mute: [], cover: q.has("cover"),
+    quiet: { on: false, until: 0, from: 0, to: 0, days: 127, calls: 1, again: true, apps: [] }, peek: true, widgets: true, pages: [["feed", "music", "clock", "calendar", "bank", "bills", "weather", "notes", "calculator", "store", "settings"]], dock: ["calls", "messages", "contacts", "photos"], apps: q.has("addons") ? ["taxi", "races"] : [], gone: [], away: [], mute: [], cover: q.has("cover"),
   };
   const me = { uid: 1, number: "0891127743", name: thai ? "เฟิร์น วรัญญา" : "Fern Waranya", about: "", picture: pictures[5]?.[1] };
-  const boot = () => ({ ...me, settings: structuredClone(settings), bank: !q.has("nobank"), sign: q.has("nobank") ? undefined : "$", format: "###-#-#####-#", wraps: true, shops: !(q.get("off") || "").includes("shops"), code: code ? code.length : undefined });
+  const boot = () => ({ ...me, settings: structuredClone(settings), bank: !q.has("nobank"), sign: q.has("nobank") ? undefined : "$", format: "###-#-#####-#", wraps: true, dues: q.has("nobills") ? undefined : { pair: !q.has("oldbills"), group: !q.has("oldbills"), sign: "$" }, shops: !(q.get("off") || "").includes("shops"), code: code ? code.length : undefined });
 
   const page = (name, data) => ({
     home: { title: thai ? "แท็กซี่" : "Taxi", text: thai ? "เลือกปลายทาง คนขับที่ใกล้ที่สุดจะเห็นก่อน" : "Pick where to go. The nearest driver sees it first.", rows: [{ head: true, title: thai ? "ไปบ่อย" : "Often" }, { title: thai ? "โรงพยาบาลกลาง" : "Central hospital", text: "2.4 km", value: "$180", action: "ride", data: 1, confirm: thai ? "เรียกรถไปโรงพยาบาลกลาง ราคา $180" : "A ride to the central hospital for $180?" }, { title: thai ? "หาดเวสปุชชี" : "Vespucci beach", text: "4.1 km", value: "$260", action: "ride", data: 2 }, { head: true, title: thai ? "เดินทางแล้ว" : "Before" }, { title: thai ? "ประวัติการเดินทาง" : "Your rides", page: "past" }] },
@@ -120,6 +121,7 @@ export function start(setMock, push) {
   Object.assign(forecast.now, { degrees: forecast.degrees[0], feels: forecast.degrees[0] - 2 });
   const { chat, call, plan, badges } = talk({ thai, pictures, push, empty: q.has("empty"), people: { me: me.name, picture: me.picture || false } });
   const shops = shopsOf({ thai, push, q });
+  const billing = duesOf({ thai, push, q, chat });
   const bank = bankOf({ thai, empty: q.has("empty"), push });
   const { bill, envelope, share } = handOf({ thai, pictures, push, chat, bank, alone: q.has("alone") });
   const feed = feedOf({ thai, pictures, push, me, empty: q.has("empty"), staff: q.has("staff"), locked: q.has("locked") });
@@ -131,6 +133,7 @@ export function start(setMock, push) {
     bank,
     bill,
     envelope,
+    billing,
     feed,
     story: feed.story,
     music: music.answers,

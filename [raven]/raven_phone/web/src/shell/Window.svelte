@@ -14,6 +14,7 @@
     music: () => import("../apps/Music.svelte"),
     clock: () => import("../apps/Clock.svelte"),
     bank: () => import("../apps/Bank.svelte"),
+    bills: () => import("../apps/Bills.svelte"),
     calendar: () => import("../apps/Calendar.svelte"),
     weather: () => import("../apps/Weather.svelte"),
     notes: () => import("../apps/Notes.svelte"),

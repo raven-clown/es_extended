@@ -30,6 +30,8 @@ export const phone = $state({
   bank: false,
   // Whether that bank has envelopes
   wraps: false,
+  // Whether there are bills, and which chats one can be sent to: { pair, group }
+  dues: null,
   // Whether players set up shops here
   shops: false,
   job: null,
@@ -56,9 +58,13 @@ export const number = (digits) => showNumber(digits, phone.cfg?.number || "");
 export const pictureUrl = (name, small) => (name ? `${phone.cfg.pictures.files}/${name}${small ? "_s" : ""}.webp` : null);
 export const wallUrl = (value, small) => (value?.startsWith("p:") ? pictureUrl(value.slice(2), small) : `./img/wall-${value || "wine"}.webp`);
 
+const bankHere = () => phone.bank && phone.cfg.apps.some((app) => app.id === "bank" && app.enable !== false);
+const duesHere = () => !!phone.dues && can("billing");
+// Bills are a page of the bank app, and an app of their own where there is no bank
+export const duesApp = () => (bankHere() ? "bank" : "bills");
 const everyApp = $derived.by(() => {
   if (!phone.cfg) return [];
-  const own = phone.cfg.apps.filter((app) => app.enable !== false && (app.id !== "calls" || phone.cfg.calls.enable) && (app.id !== "bank" || phone.bank)).map((app) => ({ ...app, builtin: true, label: t(`app_${app.id}`), about: t(`about_${app.id}`) }));
+  const own = phone.cfg.apps.filter((app) => app.enable !== false && (app.id !== "calls" || phone.cfg.calls.enable) && (app.id !== "bank" || phone.bank) && (app.id !== "bills" || (duesHere() && !bankHere()))).map((app) => ({ ...app, builtin: true, label: t(`app_${app.id}`), about: t(`about_${app.id}`) }));
   return [...own, ...(phone.cfg.store ? phone.addons : [])].filter((app) => jobOk(app.jobs, phone.job));
 });
 const installed = $derived(phone.settings ? everyApp.filter((app) => isInstalled(app, phone.settings)) : []);

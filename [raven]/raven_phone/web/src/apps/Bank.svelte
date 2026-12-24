@@ -11,12 +11,14 @@
   import Pay from "../components/bank/Pay.svelte";
   import Repeats from "../components/bank/Repeats.svelte";
   import Waits from "../components/bank/Waits.svelte";
+  import Dues from "../components/due/Dues.svelte";
   import Shops from "../components/bank/Shops.svelte";
   import Slip from "../components/bank/Slip.svelte";
   import Stack from "../components/bank/Stack.svelte";
   import Ways from "../components/bank/Ways.svelte";
   import { account, bank, books, byNumber, canPay, dateOf, loadBank, money, nameOf, readBook, reopen } from "../lib/bank.svelte.js";
   import { copyText } from "../lib/copy.js";
+  import { dues, openSum, reopenDues } from "../lib/dues.svelte.js";
   import { byDay } from "../lib/money.js";
   import { fold, ms } from "../lib/motion.js";
   import { can, change, number, phone, say, t } from "../lib/phone.svelte.js";
@@ -31,6 +33,7 @@
   let listing = $state(false);
   let judging = $state(false);
   let shopping = $state(false);
+  let owing = $state(null);
 
   const here = $derived(active && phone.shown && !phone.locked);
   const book = $derived(bank.at ? books[bank.at] : null);
@@ -44,13 +47,19 @@
     else if (!seen) {
       seen = true;
       untrack(reopen);
+      untrack(reopenDues);
     } else if (stale) untrack(loadBank);
   });
   $effect(() => {
     if (here && bank.at && (!book || book.stale)) readBook(bank.at);
   });
   $effect(() => {
-    if (phone.go?.id !== "bank" || !bank.accounts) return;
+    if (phone.go?.id !== "bank" || phone.go.page !== "dues") return;
+    owing = { at: phone.go.data?.id || null, seq: phone.go.seq };
+    phone.go = null;
+  });
+  $effect(() => {
+    if (phone.go?.id !== "bank" || phone.go.page === "dues" || !bank.accounts) return;
     const { page, data } = $state.snapshot(phone.go);
     phone.go = null;
     slip = null;
@@ -110,21 +119,23 @@
   }
 </script>
 
+{#snippet bills()}<Row icon="due" label={t("dues")} text={dues.list?.length ? t("dues_open", dues.list.length) : dues.list ? t("dues_none") : " "} value={openSum() ? (covered ? "•••" : money(openSum())) : ""} go onclick={() => (owing = { at: null })} />{/snippet}
 <Page title={t("app_bank")}>
   {#snippet right()}{#if bank.accounts}<button class="rnd bar press" style="width:46px;height:46px" onclick={() => change({ cover: !covered })} aria-label={t(covered ? "bank_uncover" : "bank_cover")}><Icon name={covered ? "hidden" : "eye"} size={23} /></button>{/if}{/snippet}
 
   {#if !bank.accounts}
-    {#if bank.failed}<Empty icon="bank" title={t("bank_closed")} text={bank.failed}><button class="btn main press" onclick={() => { bank.failed = null; loadBank(); }}>{t("try_again")}</button></Empty>
+    {#if bank.failed}<Empty icon="bank" title={t("bank_closed")} text={bank.failed}><button class="btn main press" onclick={() => { bank.failed = null; loadBank(); }}>{t("try_again")}</button></Empty>{#if can("billing") && phone.dues}<div class="group">{@render bills()}</div>{/if}
     {:else}<Skeleton rows={1} height={206} /><Skeleton rows={6} height={63} top={143} />{/if}
-  {:else if !bank.accounts.length}<Empty icon="bank" title={t("bank_none")} />
+  {:else if !bank.accounts.length}<Empty icon="bank" title={t("bank_none")} />{#if can("billing") && phone.dues}<div class="group">{@render bills()}</div>{/if}
   {:else}
     <Stack />
     <div class="do" class:one={!canPay()}>
       {#if canPay()}<button class="btn main press" onclick={() => (picking = true)}><Icon name="send" size={21} />{t("bank_send")}</button>{/if}
       <button class="btn press" onclick={() => (sharing = true)}><Icon name="in" size={21} />{t("bank_get")}</button>
     </div>
-    {#if (can("approvals") && bank.waits) || (canPay() && can("schedules") && bank.schedule)}
+    {#if (can("billing") && phone.dues) || (can("approvals") && bank.waits) || (canPay() && can("schedules") && bank.schedule)}
       <div class="group extra">
+        {#if can("billing") && phone.dues}<div>{@render bills()}</div>{/if}
         {#if waiting}<div transition:fold={{}}><Row icon="people" label={t("waits")} text={t("waits_text")} value={waiting} go onclick={() => (judging = true)} /></div>{/if}
         {#if canPay() && can("schedules") && bank.schedule}<div><Row icon="repeat" label={t("repeats")} go onclick={() => (listing = true)} /></div>{/if}
       </div>
@@ -157,6 +168,7 @@
 {#if listing && byNumber(bank.at)}<Repeats onclose={() => (listing = false)} />{/if}
 {#if judging && bank.accounts}<Waits onclose={() => (judging = false)} />{/if}
 {#if shopping && bank.accounts?.length}<Shops onclose={() => (shopping = false)} />{/if}
+{#if owing}<Dues at={owing.at} seq={owing.seq} {here} onback={() => (owing = null)} />{/if}
 {#if slip}
   <Page title={t("bank_slip")} onback={() => (slip = null)}>
     <Slip row={slip.row} own={slip.own} waiting={slip.waiting} fresh={slip.fresh} />

@@ -10,6 +10,7 @@ export const ACCOUNT = 7;
 export const BILL = 8;
 export const PAID = 9;
 export const ENVELOPE = 10;
+export const DUE = 11;
 export const PAIR = 1;
 export const GROUP = 2;
 export const SERVICE = 3;
@@ -38,6 +39,10 @@ export function readBody(kind, body) {
   }
   if (kind === ACCOUNT) return { number: text };
   if (kind === ENVELOPE) return { id: Number(text) };
+  if (kind === DUE) {
+    const [id, amount, ...rest] = text.split(" ");
+    return { id: Number(id), amount: Number(amount) || 0, label: rest.join(" ") };
+  }
   if (kind === BILL) {
     const [id, amount, count, ...rest] = text.split(" ");
     return { id: Number(id), amount: Number(amount) || 0, count: Number(count) || 1, note: rest.join(" ") };

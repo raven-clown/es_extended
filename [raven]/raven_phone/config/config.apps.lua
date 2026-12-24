@@ -13,6 +13,8 @@ Config.Apps = {
     { id = "clock", keep = true, category = "tools" },
     { id = "calendar", preinstalled = true, category = "tools" },
     { id = "bank", preinstalled = true, category = "money" },
+    --@ Only on phones without a bank app, with one the bills are a page there. See config.billing.lua
+    { id = "bills", preinstalled = true, category = "money" },
     { id = "weather", preinstalled = true, category = "tools" },
     { id = "notes", preinstalled = true, category = "tools" },
     { id = "calculator", preinstalled = true, category = "tools" },
