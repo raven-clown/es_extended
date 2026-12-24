@@ -1,5 +1,5 @@
 local State, Views, Office, Clock, Cards, Stories = GangState, GangViews, GangOffice, GangClock, GangCards, GangStories
-local Cars = GangCars
+local Cars, Vaults, Together = GangCars, GangVaults, GangTogethers
 local Rules, Council, Story = GangRules, GangCouncil, GangStory
 local book = State.book
 local notice = RavenNotice.new(Config.Locale)
@@ -314,6 +314,50 @@ function LOOK.choices(person, gangId)
     return { rows = out }
 end
 
+--@ The vaults of a gang are for its members with the right, and the council looks at them
+---@return table|nil gang, table|nil member nil for the council, string|nil why
+local function vaultOf(person, gangId)
+    local gang, member = mine(person, gangId)
+    if member and not State.can(gang, member, "vault_open") then
+        member = nil
+    end
+    if not member then
+        gang = book.gangs[gangId or 0]
+        if not gang then
+            return nil, nil, "no_gang"
+        end
+        if Office.barred(person.source, "see") then
+            return nil, nil, "no_right"
+        end
+    end
+    if not Vaults.on(gang) then
+        return nil, nil, "no_vault"
+    end
+    return gang, member
+end
+
+function LOOK.vaults(person, gangId)
+    person.watch = person.watch or {}
+    person.watch.vault = nil
+    local gang, member, why = vaultOf(person, gangId)
+    if not gang then
+        return nil, why
+    end
+    person.watch.vault = gang.id
+    return Vaults.rows(gang, member)
+end
+
+function LOOK.stored(person, gangId, key, before)
+    local gang, member, why = vaultOf(person, gangId)
+    if not gang then
+        return nil, why
+    end
+    if not State.on("vaultHistory", gang) or not Vaults.shows(gang, member, key) then
+        return nil, "no_right"
+    end
+    return Vaults.history(gang, key, math.type(before) == "integer" and before or nil)
+end
+
 LOOK.waits = listed("see", Office.waits)
 LOOK.gone = listed("see", Office.gone)
 LOOK.log = listed("log", function(before)
@@ -512,6 +556,24 @@ function ACT.car_unlock(person, gangId, plate)
         return nil, actor.may() or "no_gang"
     end
     return Cars.lock(actor, gang, plate, false)
+end
+
+function ACT.vault_open(person, gangId, key)
+    local gang, me, actor = asMember(person, gangId, "vault_open", "vaultAnywhere")
+    local why = not gang and "no_gang" or actor.may()
+    if why then
+        return nil, why
+    end
+    return Vaults.open(gang, me, key)
+end
+
+function ACT.radio(person, gangId)
+    local gang, _, actor = asMember(person, gangId, nil, "radio")
+    local why = not gang and "no_gang" or actor.may()
+    if why then
+        return nil, why
+    end
+    return Together.join(person, gang)
 end
 
 --@ The council does not use its rights for itself: no gang, no place in one and no end of a wait. Admins may
@@ -752,6 +814,7 @@ end
 local function gone(playerId)
     local person = State.leave(playerId)
     invites[playerId] = nil
+    Together.left(playerId)
     if not person then
         return
     end
@@ -795,6 +858,7 @@ Config.DatabaseReady(function()
         Stories.load()
         Cars.load()
         Cars.start()
+        Vaults.load()
         State.ready = true
     end)
     if not ok then
@@ -802,6 +866,8 @@ Config.DatabaseReady(function()
         return Console.error("start", "the gangs could not be read, nobody can change one: %s", tostring(err))
     end
     Views.start()
+    Vaults.start()
+    Together.start()
     for _, playerId in ipairs(Config.FrameworkPlayers()) do
         arrive(playerId)
     end

@@ -29,6 +29,9 @@ class Store {
   // Counts up when something happened to a vehicle of the gang that is looked at
   carTurn = $state(0);
   carTimer = 0;
+  // Counts up when something was moved in a vault of the gang that is looked at
+  vaultTurn = $state(0);
+  vaultTimer = 0;
   admin = $state(false);
   banner = $state.raw(null);
   dialog = $state.raw(null);
@@ -201,6 +204,14 @@ class Store {
     this.carTimer = setTimeout(() => {
       this.carTimer = 0;
       this.carTurn++;
+    }, 800);
+  }
+
+  vaultChanged() {
+    if (this.vaultTimer) return;
+    this.vaultTimer = setTimeout(() => {
+      this.vaultTimer = 0;
+      this.vaultTurn++;
     }, 800);
   }
 

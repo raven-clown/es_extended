@@ -10,6 +10,8 @@
   import Ranks from "../components/Ranks.svelte";
   import Stay from "../components/Stay.svelte";
   import Tabs from "../components/Tabs.svelte";
+  import Tune from "../components/Tune.svelte";
+  import Vaults from "../components/Vaults.svelte";
   import { app } from "../lib/store.svelte.js";
   import { fill, has, memberActions, tabsOf, toneOf, typeOf } from "../lib/logic.js";
 
@@ -54,6 +56,7 @@
       <div class="soft">{fill(t.online_of, { on: view.members.filter((m) => m.on).length, count: gang.count, most: gang.most + gang.spares })}</div>
       <Marks {gang} />
       <Rate {gang} />
+      {#if gang.radio && app.on("radio", gang)}{#key gang.id}<Tune {gang} />{/key}{/if}
       {#if gang.notice && write}
         <button type="button" class="box" onclick={() => app.ask({ kind: "notice", gang })}>{@render notice()}</button>
       {:else if gang.notice}
@@ -85,6 +88,8 @@
               <Deeds {gang} shown={shown && open} />
             {:else if id === "cars"}
               <Cars {view} shown={shown && open} />
+            {:else if id === "vault"}
+              <Vaults {view} shown={shown && open} />
             {:else if id === "ranks"}
               <Ranks {gang} />
             {:else}

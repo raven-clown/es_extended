@@ -132,6 +132,9 @@ function Clock.clean()
                     Wait(1000)
                 end
             end
+            if State.on("vaultLimit") then
+                pcall(Config.DatabaseCleanTook, tonumber(os.date("%Y%m%d", os.time())))
+            end
             Wait(DAY * 1000)
         end
     end)

@@ -18,13 +18,21 @@ const GAMES = {
   pressure: { label: "Hold the pressure", hint: "Let a tank off before it bursts", icon: "water", keys: ["1", "2", "3", "4"], misses: 2, length: 4, power: 55, hold: 14000 },
   route: { label: "Route the signal", hint: "Turn the tiles until both ends are connected", icon: "radio", keys: ["W", "A", "S", "D", "SPACE"], mouse: true, misses: 0, time: 60000, grid: 4 },
   wires: { label: "Splice the wires", hint: "Connect the ends with the same sign", icon: "bolt", keys: ["1", "2", "3", "4", "5"], mouse: true, length: 5 },
+  pins: { label: "Pick the lock", hint: "Lift every pin to the line and let go", icon: "lock", keys: ["A", "D", "W"], misses: 2, left: "Picks left", length: 5, zone: 14, pass: 1600 },
+  tension: { label: "Turn the lock", hint: "Find the angle with the mouse, then turn. Let go when it shakes", icon: "lock", keys: ["D"], mouse: true, misses: 2, left: "Picks left", zone: 8, slack: 1100, pass: 900 },
+  dial: { label: "Open the safe", hint: "Turn until the line jumps, then turn back", icon: "vault", keys: ["A", "D"], misses: 2, length: 3, zone: 4, pass: 5200 },
+  drill: { label: "Drill the safe", hint: "Hold to drill, let it cool before it breaks", icon: "tool", keys: ["W"], left: "Bits left", length: 3, hold: 9000, power: 26, drain: 45 },
+  terminal: { label: "Guess the password", hint: "Find the word that fits every clue", icon: "key", keys: ["W", "S", "E"], misses: 3, left: "Tries left", time: 60000, length: 5, choices: 8, words: ["CABLE", "TABLE", "CARGO", "CHAIN", "CHAIR", "CLOCK", "CLOUD", "CRANE", "CRATE", "DRAIN", "TRAIN", "PLATE", "PLANE", "MODEL", "METAL"] },
+  breach: { label: "Break in", hint: "Take the codes from the lit line", icon: "radio", keys: ["W", "A", "S", "D", "SPACE"], mouse: true, misses: 2, time: 60000, grid: 5, length: 4 },
+  signal: { label: "Copy the signal", hint: "Bring the blue line onto the white one", icon: "radio", keys: ["A", "D", "W", "S"], rounds: 2, misses: 0, zone: 12, hold: 900, pull: 0.5 },
+  print: { label: "Match the print", hint: "Slide every slice until the lines meet", icon: "user", keys: ["A", "D"], misses: 0, length: 4, zone: 12, pass: 1600 },
   targets: { label: "Clear the targets", hint: "Click every target before it closes", icon: "pin", keys: [], mouse: true, misses: 2, length: 10, show: 1300, zone: 20 },
 };
 
 export function start(configure, handlers) {
   const params = new URLSearchParams(location.search);
   configure({
-    texts: { won: "Done", perfect: "Perfect", lost: "Failed", time: "Out of time", cancel: "Give up", watch: "Watch", repeatIt: "Your turn", left: "Mistakes left", seconds: "s" },
+    texts: { won: "Done", perfect: "Perfect", lost: "Failed", time: "Out of time", cancel: "Give up", watch: "Watch", repeatIt: "Your turn", left: "Mistakes left", seconds: "s", heat: "Heat", strength: "Strength", frequency: "Frequency", tryIt: "Try it", inPlace: "in place", wanted: "Take these" },
     margin: { x: 40, y: 120 },
     cancelKey: "ESCAPE",
     resultTime: Number(params.get("result")) || 800,

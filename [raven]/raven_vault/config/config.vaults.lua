@@ -42,6 +42,9 @@
 --@ history   false keeps none. For a shared vault also job name -> lowest grade that can read it. See Config.History
 --@ rename    false: no names. true: also a vault without create can be named by its owner
 --@ delete    false: a created vault can not be deleted by its owner
+--@ group     true: one vault for each group, such as a gang of raven_gangsystem. The group says who opens it, who takes out and which
+--@           of `levels` it has, see config/functions/config.groups.server.lua. Those levels have no price. create, share, manage
+--@           and rename do nothing here. Without a script for groups nobody has one
 
 --@ title   text floating over the points: { text = "Vault", distance = 12.0, offset = 0.85, scale = 0.35, font = 4,
 --@          outline = true, idle = { 103, 177, 186 }, active = { 62, 199, 88 } }
@@ -74,7 +77,7 @@ Config.Vaults = {
             { capacity = 1500, price = { { account = "money", count = 150000 } } },
         },
         locations = {
-            { coords = vector3(-1082.07, -247.79, 37.76), radius = 1.5, vaults = { "family" } },
+            { coords = vector3(-1082.07, -247.79, 37.76), radius = 1.5, vaults = { "family", "gang", "gang_boss" } },
         },
         marker = { sprite = 27, size = 1.2, distance = 12.0, offset = -0.95 },
         blip = { enable = true, name = "Vault", sprite = 587, color = 5, scale = 0.7 },
@@ -104,6 +107,46 @@ Config.Vaults = {
             { capacity = 2000, slots = 60, price = { { account = "money", count = 200000 } } },
             { capacity = 4000, slots = 100, price = { { account = "money", count = 500000 } } },
             { capacity = 8000, slots = 0, price = { { account = "money", count = 1200000 } } },
+        },
+        rules = {
+            items = { type = "blacklist", list = {} },
+            weapons = { type = "blacklist", list = {} },
+            accounts = { type = "whitelist", list = { "black_money" } },
+        },
+    },
+
+    --@ One for every gang. Which gangs have it and who may open it is set in raven_gangsystem
+    gang = {
+        label = "Gang vault",
+        icon = "users",
+        group = true,
+        capacity = 1000,
+        slots = 40,
+        levels = {
+            { capacity = 2000, slots = 60 },
+            { capacity = 3000, slots = 80 },
+            { capacity = 4500, slots = 100 },
+            { capacity = 6000, slots = 120 },
+        },
+        rules = {
+            items = { type = "blacklist", list = {} },
+            weapons = { type = "blacklist", list = {} },
+            accounts = { type = "whitelist", list = { "black_money" } },
+        },
+    },
+
+    --@ A second one for those who run the gang
+    gang_boss = {
+        label = "Leaders' vault",
+        icon = "lucide:vault",
+        group = true,
+        capacity = 500,
+        slots = 20,
+        levels = {
+            { capacity = 750, slots = 30 },
+            { capacity = 1000, slots = 40 },
+            { capacity = 1500, slots = 50 },
+            { capacity = 2000, slots = 60 },
         },
         rules = {
             items = { type = "blacklist", list = {} },

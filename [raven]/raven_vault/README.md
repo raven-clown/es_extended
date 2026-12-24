@@ -1,12 +1,13 @@
 # raven_vault
 
-Personal, family and job vaults for raven_core. They open inside [raven_inventory](../raven_inventory/README.md), next to the player's own items.
+Personal, family, gang and job vaults for raven_core. They open inside [raven_inventory](../raven_inventory/README.md), next to the player's own items.
 
 ## Features
 
 - Personal vaults (one per player) and shared vaults (one per job or group), any number of each
 - Vaults players create themselves for a price, one, several or as many as they like
 - Family vaults: the owner picks who gets in and what each may do: only put in, only take out, only use it at crafting tables, or any mix
+- Gang vaults, one or several for each gang of [raven_gangsystem](../raven_gangsystem/README.md) or of your own script
 - Upgrades with more room, names, and a history of who took what and when
 - Places that open one kind of vault or several, two vaults next to each other
 - Every one of these is a setting per vault. Leave them out and a vault is the plain one
@@ -68,6 +69,7 @@ Your vaults, their ids and what is in them stay as they are, and a config you ch
 | `functions/config.inventory.client.lua` | The inventory screen a vault opens in |
 | `functions/config.functions.client.lua` | Hooks: messages, text UI, progress bar, stepping into and out of a point, can a vault open, opened, closed, before a move |
 | `functions/config.functions.server.lua` | Hooks: last check before opening, opened, closed, before and after every move |
+| `functions/config.groups.server.lua` | Who the groups are that have a vault of their own, for `group = true` |
 
 A vault entry:
 
@@ -133,6 +135,7 @@ family = {
 | `history` | `false` keeps none. Shared vaults: job and lowest grade that can read it |
 | `rename` | `false`: no names. `true`: also a vault without `create` can get one |
 | `delete` | `false`: a created vault cannot be deleted by its owner |
+| `group` | `true`: one for each group such as a gang. See [Vaults of a group](#vaults-of-a-group) |
 
 `Config.Features` in `config.general.lua` turns creating, sharing, levels, names, crafting, deleting and the `users` limit off for all vaults at once. What is off has no page, button or text on the screen. Nothing is deleted: created vaults, members and names are there again when it is turned on, and players keep opening the vaults they created meanwhile.
 
@@ -155,6 +158,33 @@ A new member has no `craft` until the owner turns it on, or you add it to `defau
 An owner can delete a vault they created once it is empty. The price does not come back.
 
 Whoever is let in is asked first and accepts with the key or command of `Config.Invite`. `share = { ask = false }` adds them at once. `Config.Hooks.Invited` shows the question, put a window of your own there if you have one.
+
+### Vaults of a group
+
+```lua
+gang = {
+    label = "Gang vault",
+    group = true,
+    capacity = 1000,
+    slots = 40,
+    levels = { { capacity = 2000, slots = 60 }, { capacity = 3000, slots = 80 } },
+    rules = { items = { type = "blacklist", list = {} } },
+},
+```
+
+Every group has one vault of each such kind, and several kinds are several vaults for each group. Out of the box a group is a gang of raven_gangsystem 1.5.0 or newer, where you set which gangs have which vault, who may open it, put in, take out and craft, which entry of `levels` a tier has, and how much a member may take out in a day. Without it nobody has a vault of this kind.
+
+Everything is asked from the group again for each move and once a second while the vault is open, so somebody who leaves loses the window at once. `create`, `share`, `manage`, `rename` and a price on a level do nothing here. `users`, `craft = false`, `history = false`, `item`, `jobs`, `cost`, `bucket` and `rules` work as for any vault.
+
+For another gang script change the five functions in `config/functions/config.groups.server.lua`:
+
+| Hook | What it answers |
+| --- | --- |
+| `GroupsOf(identifier)` | The groups of a character: `{ { id = "gang:12", name, vaults = { "gang" } } }` |
+| `GroupRights(group, identifier, vaultName)` | What they may do: a list of `put`, `take`, `craft` and `history`, `nil` when they may not open it |
+| `GroupLevel(group, vaultName)` | Which entry of `levels` it has, `0` is the size it starts with |
+| `LeftInGroup(group, identifier, vaultName, kind, name)` | How much they may still take out by hand, `false` for no limit |
+| `TookFromGroup(group, identifier, vaultName, kind, name, amount)` | Runs after they took something out by hand |
 
 ### Limits
 
@@ -253,7 +283,7 @@ Server:
 | `setLevel(storageId, level)` | Sets the upgrade, `0` is the start |
 | `addMember(storageId, identifier, name, rights)` | Lets someone in. `rights` is a sum of 1 put, 2 take, 4 history, 8 manage and 16 craft |
 | `removeMember(storageId, identifier)` | Takes them out and closes it for them |
-| `getHistory(storageId, before, identifier)` | The newest lines first, one page. `before` is the `n` of the last line you have. `act` of a line is 1 put, 2 take, 3 used by a script, 4 given back by one |
+| `getHistory(storageId, before, identifier)` | The newest lines first, one page, and as a second value how many lines a full page has. `before` is the `n` of the last line you have. `act` of a line is 1 put, 2 take, 3 used by a script, 4 given back by one |
 | `fits(storageId, kind, name, amount, vaultName)` | True when the vault would take it (rules, slots, capacity) |
 | `getVault(storageId)` | Copy of `{ items, accounts, weapons }` |
 | `addItem(storageId, kind, name, amount, extra)` | Add to a vault. kind is `items`, `accounts` or `weapon` (`extra` = `{ ammo, tint, components }`) |
@@ -262,7 +292,12 @@ Server:
 | `wipeVault(storageId)` | Empty a vault |
 | `moveVault(oldId, newId)` | Give a vault a new id, for example after an identifier change |
 | `moveOwner(oldIdentifier, newIdentifier)` | After an identifier change: the vaults a player created and the ones they are a member of go to the new identifier. Returns how many, `false` when it could not be done. Move the vault they have without creating it with `moveVault` |
+| `groupKinds()` | `{ [name] = { label, icon, levels } }` of every vault with `group = true` |
+| `groupVaults(group)` | `{ { key, id, empty, used, capacity, slotsUsed, slots }, ... }` of one group. `nil` when it could not be read |
+| `dropGroup(group)` | For a group that is gone for good: deletes its vaults, everything in them and their history. `false` when it could not be read, then nothing is deleted |
 | `flush()` | Write changed vaults now |
+
+The server event `raven_vault:group` (group, vault name) runs when a player or a script like raven_crafting moved something in the vault of a group.
 
 Old export names: `addInventoryFormSerial(serial, name, amount, kind)` is now `addItem(storageId, kind, name, amount)`, `GetVault` is `getVault`, `changeVault` is `moveVault`, `RemoveVaultData` is `wipeVault`. The client `actionItems` and `closevault` exports are gone: raven_inventory sends moves itself.
 
@@ -271,6 +306,7 @@ Old export names: `addInventoryFormSerial(serial, name, amount, kind)` is now `a
 - The server checks the location distance, routing bucket, job, grade, item and the `CanOpen` hook before opening, and checks them again on every move and every second
 - Moves are validated by the raven_lib storage library: whole amounts only, the vault's rules, capacity, slots and what the player really has
 - Taking out needs the `take` grade on shared vaults and the `take` right on vaults of others, using things at a crafting table the `craft` right
+- The vault of a group opens only when the script behind it answers, and without an answer about the limit nothing goes out
 - Rights are read again on every move, also after a hook that waited
 - Without a database answer nothing opens, nothing is paid and nobody is let in
 - Actions are rate limited and logged to the core's Discord log as `Vault`
