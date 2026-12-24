@@ -130,10 +130,14 @@ local function decide(id, verdict, amount, text, judge)
     end
     answer = 0
     if verdict == "keep" then
-        ok = People.alone(bill.uid, function()
-            return Config.DatabaseKeep(id, judge.person and judge.person.uid or 0, text, os.time())
+        ok, answer = People.alone(bill.uid, function()
+            local now = Config.DatabaseBill(id)
+            if now and now.state == Bill.TURNING then
+                return false, "cancel_waits"
+            end
+            local kept = Config.DatabaseKeep(id, judge.person and judge.person.uid or 0, text, os.time())
+            return kept, kept and 0 or "dispute_over"
         end)
-        answer = ok and 0 or "dispute_over"
         if ok then
             remember(bill, Dispute.KEPT, text)
         end

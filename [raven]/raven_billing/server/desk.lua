@@ -488,7 +488,7 @@ function Desk.blocks(playerId, act, amount)
         if not blocked then
             return false
         end
-        return true, textOf("blocked_" .. act, owed, days)
+        return true, owed and textOf("blocked_" .. act, owed, days) or Config.Locale.not_ready
     end
     local guard = features.guard
     if not guard or guard[act] ~= true or act == "given" then

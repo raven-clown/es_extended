@@ -169,6 +169,30 @@ test("two judges at once decide once", function()
     end
 end)
 
+test("nobody can say that a bill stays while its money is on the way back", function()
+    start(function(config)
+        config.Features.hold = false
+    end)
+    open(1)
+    local id = fine(700)
+    ask(1, "pay", id)
+    W.run(400 * 1000)
+    eq(W.bank["job:police"].balance, 700)
+    ask(1, "dispute", id, "No")
+    W.run(1000)
+    local before, real = W.total(), Config.Bank.change
+    Config.Bank.change = function()
+        return nil
+    end
+    eq({ W.call(W.out.judge, id, "cancel", nil, "") }, { false, "cancel_waits" })
+    eq({ W.call(W.out.judge, id, "keep", nil, "") }, { false, "cancel_waits" })
+    Config.Bank.change = real
+    W.run(400 * 1000)
+    eq({ W.bills[id].state, W.disputes[id].state }, { BillBill.CANCELLED, BillDispute.CANCELLED })
+    eq({ W.call(W.out.judge, id, "keep", nil, "") }, { false, "dispute_over" })
+    H.check(before, "in the end")
+end)
+
 test("what nobody decided goes to staff, and the agency can not decide any more", function()
     start(function(config)
         config.Features.dispute = { staff = 1 }

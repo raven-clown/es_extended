@@ -203,6 +203,23 @@ test("no vehicle and no trade after days, and why", function()
     eq({ W.out.isBlocked(1, "shops", "weapons") }, { false })
 end)
 
+test("coming back does not open the garage, not even for a moment", function()
+    poor(function(config)
+        config.Features.garage, config.Features.shops = { days = 1 }, { days = 1 }
+    end)
+    bill(500, { minutes = 0 })
+    W.run(70 * 1000)
+    morrow()
+    W.quit(1)
+    W.run(1000)
+    W.enter(1, "sara")
+    for moment = 0, 80 do
+        eq({ (W.out.isBlocked(1, "garage")), (W.out.isBlocked(1, "shops", "food")) }, { true, true }, "moment " .. moment)
+        W.run(100)
+    end
+    eq((W.out.isBlocked(1, "garage")), true)
+end)
+
 test("instalments end the days and the penalties", function()
     poor(function(config)
         small(config)

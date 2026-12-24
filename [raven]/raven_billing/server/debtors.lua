@@ -110,7 +110,8 @@ end
 
 --@ Whether a bill has to be paid since a while: its time is over, and no instalments are paid for it
 local function overdue(bill)
-    return bill.over == true and not bill.plan and Bill.isOpen(bill) and Split.owed(bill) > 0
+    --@ over is set once the server looked at it, which waits a moment after somebody came
+    return (bill.over == true or (bill.left or 1) < 1) and not bill.plan and Bill.isOpen(bill) and Split.owed(bill) > 0
 end
 
 ---@return table[]

@@ -93,14 +93,17 @@ end
 --@ Whether somebody gets no vehicle or can not trade because of what they owe
 ---@param act string "garage" or "shops"
 ---@param name string|nil the id of the shop
----@return boolean blocked, integer|nil owed, integer|nil days
+---@return boolean blocked, integer|nil owed nil while nobody knows yet, integer|nil days
 function Days.blocks(player, act, name)
     local rule, debtor = features[act], Debtors.of(player.source)
-    if not rule or not debtor or debtor.stale or act == "shops" and #rule.only > 0 and not has(rule.only, name) then
+    if not rule or act == "shops" and #rule.only > 0 and not has(rule.only, name) then
         return false
     end
     if rule.duty and player.duty and player.job and book.agency(player.job) then
         return false
+    end
+    if not debtor then
+        return not Debtors.known(player.source)
     end
     local owed = Split.total(Debtors.overdue(debtor))
     if not Penalty.on(rule, debtor.days, owed) then
