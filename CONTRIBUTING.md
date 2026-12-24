@@ -53,7 +53,7 @@ Tests live in a `tests` folder inside each resource, in files named `*_test.lua`
 
 ## Interfaces
 
-- Resources with a `web` folder ship a built `html` folder. After editing `web`, run `npm ci` and `npm run build` there and commit `html` with it.
+- Resources with a `web/package.json` ship a built `html` folder. After editing `web`, run `npm ci` and `npm run build` there and commit `html` with it.
 - Follow the look of `raven_inventory` and `raven_garage`: same accent, fonts, glass panels and card sizes. Red is for warnings.
 - Motion uses transform and opacity on `cubic-bezier(0.22, 1, 0.36, 1)` for about 250 ms, without bounce, and respects `prefers-reduced-motion`.
 - Write data with `textContent`, never as HTML. FiveM's browser is based on Chrome 103, so avoid newer CSS such as `:has()` and `color-mix`.
