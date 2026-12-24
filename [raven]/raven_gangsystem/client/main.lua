@@ -93,8 +93,9 @@ end
 local function running()
     local out = {}
     for i = 1, #kinds.rights do
-        local name = kinds.rights[i].resource
-        out[i] = name and GetResourceState(name) == "started" and name or ""
+        for _, name in ipairs(kinds.rights[i].resources) do
+            out[#out + 1] = GetResourceState(name) == "started" and name or ""
+        end
     end
     return table.concat(out, ",")
 end

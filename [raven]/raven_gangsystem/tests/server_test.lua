@@ -584,7 +584,7 @@ end)
 
 test("the_limits_of_an_event_grow_with_the_config", function()
     boot(PEOPLE())
-    eq({ world.limits.act.entries, world.limits.act.string }, { 130, 1024 })
+    eq({ world.limits.act.entries, world.limits.act.string }, { 136, 1024 })
     boot(PEOPLE(), function(config)
         for i = 1, 40 do config.Rights[#config.Rights + 1] = { group = "x", name = "right" .. i } end
         config.NoticeLength = 500
@@ -1154,6 +1154,30 @@ test("the_rights_for_the_account_come_and_go_with_the_bank_and_stay_as_the_leade
     eq({ has(2), world.exported.hasRight(2, "bank_out"), world.exported.hasRight(2, "bank_in") }, { "see out", true, false })
     eq({ act(1, "reserve", id, memberNo(id, "Bob"), true) }, { true })
     eq(has(2), "")
+end)
+
+test("who_may_pay_bills_does_not_take_money_out_with_it", function()
+    boot(PEOPLE())
+    local id = found(1)
+    world.exported.addMember(id, 2)
+    local on = { raven_banking = true, raven_billing = true }
+    GetResourceState = function(name) return on[name] and "started" or "missing" end
+    local function shown()
+        for _, right in ipairs(GangWindow.build(Config, GangState.kinds, function(name) return on[name] == true end).rights) do
+            if right.name == "bank_bill" then return true end
+        end
+        return false
+    end
+    local function pays(player) return world.exported.hasRightIn(player, id, "bank_bill") end
+    eq({ pays(1), pays(2), pays(3), shown() }, { true, false, false, true })
+    eq({ act(1, "ranks", id, { member = { rights = { "bank_bill" } } }) }, { true })
+    eq({ pays(2), world.exported.hasRight(2, "bank_out"), world.exported.hasRight(2, "bank_see") }, { true, false, false })
+    on.raven_billing = false
+    eq({ pays(1), pays(2), shown(), world.exported.hasRight(1, "bank_out") }, { false, false, false, true })
+    on.raven_billing, on.raven_banking = true, false
+    eq({ pays(1), pays(2), shown() }, { false, false, false })
+    on.raven_banking = true
+    eq({ pays(1), pays(2) }, { true, true })
 end)
 
 test("ranks_from_before_the_account_give_no_right_for_it", function()
