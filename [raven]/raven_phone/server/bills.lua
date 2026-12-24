@@ -10,7 +10,7 @@ local WAITS <const>, PAID <const>, REFUSED <const> = 0, 1, 2
 local AT_ONCE <const> = 40
 
 local sent = PhoneQuota.new(C.hour, 3600000)
---@ Payments that have their slip in a chat already: { [uid:ref] = { at, message, body } }. RUN keeps a request of before the last start from being the same payment
+--@ Payments that have their slip in a chat already: { [uid:ref] = { at, message, body } }, true after a while. RUN keeps a request of before the last start from being the same payment
 local slips, RUN <const> = {}, ("%x%x"):format(os.time(), math.random(0, 0xFFFF))
 
 local SLIP_MS <const> = 3600000
@@ -311,8 +311,9 @@ function ASK.send(person, chat, uid, from, amount, note, ref)
         sent.add(person.uid, GetGameTimer())
         slips[key].message = Chats.post(room, person.uid, Chat.PAID, body)
     end
-    if slips[key] then
-        value[4], value[5] = slips[key].message, slips[key].body
+    local slip = slips[key]
+    if type(slip) == "table" then
+        value[4], value[5] = slip.message, slip.body
     end
     return value
 end
@@ -320,8 +321,9 @@ end
 function Bills.tidy()
     sent.tidy(GetGameTimer())
     for key, one in pairs(slips) do
-        if GetGameTimer() - one.at > SLIP_MS then
-            slips[key] = nil
+        --@ The bank still knows the payment, so that there was a slip is never forgotten
+        if one ~= true and GetGameTimer() - one.at > SLIP_MS then
+            slips[key] = true
         end
     end
     for key, one in pairs(moving) do
