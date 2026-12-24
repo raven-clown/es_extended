@@ -100,7 +100,7 @@ A vehicle is put into a gang by the gang script, with the exports below. raven_g
 - Who took a vehicle out last holds it. Only they lock it and open its trunk, not the leader and not the owner who lent it. Somebody else takes it out: the right moves and an open trunk closes. It ends when the vehicle is stored or goes to the pound, and when they leave the gang. It is saved, so it is still there after a restart
 - A member collects a vehicle that was lost or impounded at the pound and pays for it. While the one who has it is on the server and the vehicle stands somewhere, nobody takes it from them (`Config.Groups.fetchHeld`)
 - While a vehicle is with a gang it is not given away, rented out or sold, and gets no new plate. A rented vehicle can not be put in, one with an end date can only be lent
-- `Config.Groups.enabled = false` turns all of it off. Lent vehicles are back with their owners then, given ones wait until it is on again
+- `Config.Groups.enabled = false` turns all of it off. Lent vehicles are back with their owners then, given ones wait until it is on again. A lent one that was given away or rented out in the meantime is not in the gang any more
 
 `groups = { "HWK", "mc" }` in a garage, pound or store point opens it for the gangs with that tag, type or id only.
 

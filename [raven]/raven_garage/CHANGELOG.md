@@ -4,7 +4,7 @@ All notable changes to raven_garage. Versions follow [semantic versioning](https
 
 ## [3.4.0] - 2026-12-24
 
-A config from before works. Six columns are added to `owned_vehicles`, nothing in it changes.
+A config folder from before works as it is, without vehicles of gangs. To have them, copy `config/functions/config.groups.server.lua`, `Config.Groups` from `config.general.lua`, the new texts of `config.locale.lua` and the new `config.database.lua`. Only the first one is not enough: vehicles of gangs stay off then and the console says so. Six columns are added to `owned_vehicles`, nothing in it changes.
 
 ### Added
 - Vehicles a gang uses together, with raven_gangsystem 1.2.0: lent by a member or given to the gang. They have a tab in the garage window, are taken out and stored like any other, and only the person who took one out last locks it and opens its trunk (raven_keys 1.7.0 and raven_trunk 1.13.0)

@@ -112,7 +112,7 @@ end
 --@ The holder is here and the vehicle stands somewhere: nobody takes it away from them through the pound
 function Groups.heldByOther(row, identifier)
     return not cfg.fetchHeld and row.group ~= nil and row.holder ~= nil and row.holder ~= identifier
-        and Vehicles.isIssued(Spawned[row.plate], row.plate) and Config.FrameworkPlayerByIdentifier(row.holder) ~= nil
+        and Config.FrameworkPlayerByIdentifier(row.holder) ~= nil and Vehicles.entity(row.plate) ~= nil
 end
 
 local function trunkEmpty(plate)
@@ -167,6 +167,24 @@ function Groups.hold(row, player, fields)
     end
 end
 
+--@ Somebody who is gone still has something of the group, because the vehicle was busy or the database away
+local late = {}
+local function again(group, identifier)
+    local key = group .. " " .. identifier
+    if late[key] then
+        return
+    end
+    late[key] = true
+    Console.each("error", "groups", "a vehicle of somebody who left %s could not be taken from them, trying again", group)
+    CreateThread(function()
+        Wait(30000)
+        late[key] = nil
+        if memberIn(identifier, group) == false then
+            Groups.left(group, identifier)
+        end
+    end)
+end
+
 --@ After it was saved. The trunk closes for everybody who had it open
 ---@param what string "out", "in" or "pound"
 function Groups.held(row, what, info)
@@ -174,24 +192,27 @@ function Groups.held(row, what, info)
     Vehicles.forget(row.plate)
     told(what, row, row.group, info)
     --@ They left the group while the vehicle was coming out, so nobody took the right from them yet
-    if row.holder and memberIn(row.holder, row.group) == false then
-        Groups.drop(row)
+    if row.holder and memberIn(row.holder, row.group) == false and not Groups.drop(row) then
+        again(row.group, row.holder)
     end
 end
 
 --@ Nobody holds it any more, it did not come back into a garage. Only while the vehicle is busy
 ---@param what string|nil "pound" when that is why
+---@return boolean done
 function Groups.drop(row, what, info)
     if not row.group then
-        return
+        return true
     end
     if row.holder then
         local fields, undo = Groups.hold(row, nil, {})
         if not Vehicles.save(row, fields) then
-            return undo()
+            undo()
+            return false
         end
     end
     Groups.held(row, what or "drop", info)
+    return true
 end
 
 --@ One thing at a time with a vehicle. Waits a moment when somebody else is at it
@@ -234,17 +255,21 @@ local function move(row, group, owner, by)
     if not Config.DatabaseSetGroup(row.dbPlate or row.plate, before, was, owner, group, by) then
         return false
     end
-    if was then
-        Vehicles.setGroup(row, nil)
+    --@ Its owner may have joined while it was saved, and then holds another copy of the row
+    local live = Vehicles.cached(row.plate) or row
+    for _, one in ipairs(live ~= row and { row, live } or { row }) do
+        if one.group then
+            Vehicles.setGroup(one, nil)
+        end
+        if owner ~= one.owner then
+            Vehicles.setOwner(one, owner)
+        end
+        one.groupBy, one.holder, one.holderName, one.holderAt, one.holderLast = by, nil, nil, nil, nil
+        if group then
+            Vehicles.setGroup(one, group)
+        end
     end
-    if owner ~= before then
-        Vehicles.setOwner(row, owner)
-    end
-    row.groupBy, row.holder, row.holderName, row.holderAt, row.holderLast = by, nil, nil, nil, nil
-    if group then
-        Vehicles.setGroup(row, group)
-    end
-    Groups.mark(row)
+    Groups.mark(live)
     Vehicles.forget(row.plate)
     Vehicles.tell(before, "raven_garage:changed")
     if owner ~= before then
@@ -341,19 +366,39 @@ function Groups.left(group, identifier)
             list[#list + 1] = plate
         end
     end
+    local missed = false
     for _, plate in ipairs(list) do
-        alone(plate, true, function(row)
+        local done, why = alone(plate, true, function(row)
             if row.group ~= group then
                 return true
             elseif row.owner == identifier then
                 return release(row, nil, { reason = "left" })
-            elseif row.holder == identifier then
-                Groups.drop(row)
+            elseif row.holder == identifier and not Groups.drop(row) then
+                return false, "group_busy"
             end
             return true
         end)
+        missed = missed or not done and why == "group_busy"
+    end
+    if missed then
+        again(group, identifier)
     end
     Groups.places(identifier)
+end
+
+--@ After vehicles moved to another owner, who may be in none of their groups
+function Groups.check(identifier)
+    local list = {}
+    for _, entry in pairs(index) do
+        if entry.owner == identifier then
+            list[entry.group] = true
+        end
+    end
+    for group in pairs(list) do
+        if memberIn(identifier, group) == false then
+            Groups.left(group, identifier)
+        end
+    end
 end
 
 --@ Members can leave while raven_garage is not running
@@ -404,13 +449,19 @@ local function everybody()
     end
 end
 
----@param rows table[] { plate, owner, group_id, holder }
+---@param rows table[] { plate, owner, group_id, holder, renter }
 function Groups.start(rows)
+    local hired = {}
     for _, db in ipairs(rows) do
         local plate = Vehicles.plate(db.plate)
         if plate then
             Groups.mark({ group = db.group_id, owner = db.owner, holder = db.holder }, plate)
+            hired[#hired + 1] = db.renter and plate or nil
         end
+    end
+    --@ Until now the owner was the answer, also for a trunk that is open
+    for plate in pairs(index) do
+        Vehicles.forget(plate)
     end
     started = Vehicles.groups
     RavenHooks.run("WatchGroups", Groups.places, Groups.left, function()
@@ -418,6 +469,12 @@ function Groups.start(rows)
         everybody()
     end)
     CreateThread(function()
+        --@ Rented out while groups were off
+        for _, plate in ipairs(hired) do
+            alone(plate, true, function(row)
+                return not row.group or release(row, nil, { reason = "rented" })
+            end)
+        end
         settle()
         everybody()
     end)

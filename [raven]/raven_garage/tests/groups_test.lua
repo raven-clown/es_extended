@@ -53,7 +53,8 @@ local function rows(wanted)
 end
 
 ---@param before function|nil Fills the database before the garage starts
-local function load(before)
+---@param set function|nil Changes the config
+local function load(before, set)
     world = { time = 100000, handlers = {}, sent = {}, events = {}, at = {}, alive = {}, seats = {}, forgot = {}, empty = true, next = 900, trunk = "started", gang = "started" }
     db, call, people, rights = {}, {}, {}, {}
     members = { ["char:1"] = { HWK }, ["char:2"] = { HWK } }
@@ -197,6 +198,9 @@ local function load(before)
     History = { add = function() end, place = function() end, ensure = function() end, seed = function() end }
     Rentals = { finish = function() end, nameOf = tostring, offer = function() end }
     Watch = nil
+    if set then
+        set()
+    end
     load_module("raven_garage/server/vehicles.lua")
     load_module("raven_garage/server/groups.lua")
     Expiry = { isShell = function(row) return row.expires ~= nil and row.expires <= os.time() end }
@@ -277,6 +281,7 @@ end
 test("a_member_takes_a_vehicle_of_the_group_and_only_they_hold_it", function()
     load()
     eq({ key("char:1", "GNG 111"), call.keyHolder("GNG 111") }, { nil, "gang:1" })
+    world.forgot = {}
     take(1, "GNG 111")
     eq({ key("char:1", "GNG 111"), key("char:2", "GNG 111"), call.keyHolder("GNG 111") }, { "holder", nil, "char:1" })
     eq({ db["GNG 111"].holder, db["GNG 111"].holder_name, db["GNG 111"].stored }, { "char:1", "Anan", 0 })
@@ -482,6 +487,7 @@ end)
 test("without_groups_a_lent_vehicle_is_one_like_any_other", function()
     load(function()
         car("LNT 111", "char:1", { group_id = "gang:1" })
+    end, function()
         Config.Groups.enabled = false
     end)
     eq({ key("char:1", "LNT 111"), call.groupOf("LNT 111"), shown(1)["GNG 111"] }, { "owner", nil, nil })
@@ -509,6 +515,125 @@ test("a_vehicle_that_is_removed_leaves_the_group", function()
     load()
     eq({ call.groupCount("gang:1"), call.removeVehicle("GNG 111"), call.groupCount("gang:1"), call.groupOf("GNG 111") }, { 1, true, 0, nil })
     eq(heard(), { "gone GNG 111" })
+end)
+
+test("a_vehicle_asked_for_while_the_garage_starts_keeps_its_group", function()
+    load(function()
+        car("LNT 111", "char:1", { group_id = "gang:1" })
+        eq({ #call.getVehicles("char:1"), Vehicles.isLoaded("char:1") }, { 0, false })
+    end)
+    eq({ #call.groupVehicles("gang:1"), shown(2)["LNT 111"] ~= nil }, { 2, true })
+    eq({ call.changeOwner("LNT 111", "char:3"), call.groupBack("LNT 111", "gang:1", "char:1", {}) }, { false, true })
+end)
+
+test("a_lent_vehicle_goes_home_later_when_the_database_was_away", function()
+    load()
+    Vehicles.load("char:1")
+    call.groupPut("OWN 111", "gang:1", "char:1", {})
+    take(1, "GNG 111")
+    local waiting = {}
+    CreateThread = function(fn) waiting[#waiting + 1] = fn end
+    world.down, members["char:1"] = true, {}
+    world.handlers["raven_gangsystem:left"]({ id = 1 }, "char:1")
+    world.handlers["raven_gangsystem:left"]({ id = 1 }, "char:1")
+    eq({ db["OWN 111"].group_id, call.keyHolder("GNG 111"), #waiting }, { "gang:1", "char:1", 1 })
+    waiting[1]()
+    eq({ db["OWN 111"].group_id, #waiting }, { "gang:1", 2 })
+    world.down = false
+    waiting[2]()
+    eq({ db["OWN 111"].group_id, db["GNG 111"].holder, call.keyHolder("GNG 111"), #waiting }, { nil, nil, "gang:1", 2 })
+end)
+
+test("a_lent_vehicle_that_moves_to_somebody_outside_leaves_the_group", function()
+    load()
+    Vehicles.load("char:1")
+    call.groupPut("OWN 111", "gang:1", "char:1", {})
+    Config.DatabaseVehiclesOwnedBy = function(owner) return rows(function(row) return row.owner == owner end) end
+    Config.DatabaseMoveVehicles = function(from, to)
+        local moved = rows(function(row) return row.owner == from end)
+        for _, row in ipairs(moved) do
+            row.owner = to
+        end
+        return #moved
+    end
+    eq(call.changeVehicleAll("char:1", "char:2"), 1)
+    eq({ db["OWN 111"].owner, db["OWN 111"].group_id }, { "char:2", "gang:1" })
+    eq(call.changeVehicleAll("char:2", "char:3"), 1)
+    eq({ db["OWN 111"].owner, db["OWN 111"].group_id, call.groupOf("OWN 111") }, { "char:3", nil, nil })
+end)
+
+test("the_trunk_asks_again_once_the_garage_knows_its_groups", function()
+    load()
+    eq(world.forgot, { "GNG 111" })
+end)
+
+test("a_vehicle_rented_out_while_groups_were_off_leaves_its_group", function()
+    load(function()
+        car("LNT 111", "char:1", { group_id = "gang:1", renter = "char:3", rent_until = 2000000 })
+    end)
+    eq({ db["LNT 111"].group_id, db["LNT 111"].owner, key("char:3", "LNT 111") }, { nil, "char:1", "renter" })
+end)
+
+test("a_new_owner_does_not_get_the_group_of_the_old_one", function()
+    local asked
+    MySQL = { update = { await = function(sql) asked = sql return 1 end } }
+    Config = { VehicleTable = "owned_vehicles" }
+    load_module("raven_garage/config/config.database.lua")
+    eq({ Config.DatabaseSetOwner("OWN 111", "char:3", "char:1") }, { true, 1 })
+    for _, column in ipairs({ "group_id", "group_by", "holder", "holder_name", "holder_at", "holder_last" }) do
+        eq({ column, asked:find("`" .. column .. "` = NULL", 1, true) ~= nil }, { column, true })
+    end
+end)
+
+test("a_database_config_from_before_only_turns_groups_off", function()
+    load(nil, function() Config.DatabaseGroupVehicles = nil end)
+    eq({ call.groupsReady(), Vehicles.isLoaded("char:1"), shown(1)["OWN 111"] ~= nil }, { false, true, true })
+end)
+
+test("a_vehicle_that_leaves_its_group_while_its_owner_joins_is_free", function()
+    local function lent() car("LNT 111", "char:1", { group_id = "gang:1" }) end
+    local function snapshot(id)
+        return rows(function(row) return row.owner == id end)
+    end
+    load(lent)
+    Vehicles.unload("char:1")
+    local once = true
+    Config.DatabaseVehiclesFor = function(id)
+        local out = {}
+        for i, row in ipairs(snapshot(id)) do
+            out[i] = {}
+            for name, value in pairs(row) do
+                out[i][name] = value
+            end
+        end
+        if once then
+            once = false
+            eq(call.groupBack("LNT 111", "gang:1", "char:1", {}), true)
+        end
+        return out
+    end
+    Vehicles.load("char:1")
+    eq(Vehicles.cached("LNT 111").group, nil)
+
+    load(lent)
+    Vehicles.unload("char:1")
+    local save = Config.DatabaseSetGroup
+    Config.DatabaseSetGroup = function(...)
+        Vehicles.load("char:1")
+        return save(...)
+    end
+    eq(call.groupBack("LNT 111", "gang:1", "char:1", {}), true)
+    eq({ Vehicles.cached("LNT 111").group, call.groupOf("LNT 111") }, { nil, nil })
+end)
+
+test("the_pound_leaves_a_vehicle_with_its_holder_after_a_restart", function()
+    load(function()
+        db["GNG 111"].holder, db["GNG 111"].holder_name, db["GNG 111"].stored = "char:1", "Anan", 0
+        world.alive[500], world.at[500] = "GNG 111", vec(90.0, 0.0, 0.0)
+    end)
+    eq(shown(2, "pound")["GNG 111"].no, "held")
+    fire(2, "action", "retrieve", "GNG 111")
+    eq({ said(), db["GNG 111"].holder }, { { "group_held" }, "char:1" })
 end)
 
 test("the_last_one_who_looks_takes_the_vehicles_out_of_memory", function()
