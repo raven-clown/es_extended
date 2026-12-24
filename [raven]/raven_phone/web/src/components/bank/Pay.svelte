@@ -23,10 +23,12 @@
   let busy = $state(false);
   let choosing = $state(false);
   let ref = newRef();
+  // The money may have left with this one, so whatever is said afterwards it stays the same payment
+  let doubt = null;
 
   const mine = $derived(byNumber(from));
   const amount = $derived(Number(typed) || 0);
-  const short = $derived(!!mine && amount + (fee || 0) > mine.balance);
+  const short = $derived(!!mine && mine.balance !== null && amount + (fee || 0) > mine.balance);
   const ready = $derived(!!who && amount > 0 && fee !== null && !problem && !short && !lost);
 
   // The bank says who it is, what it costs and whether it is allowed. The last question wins
@@ -61,7 +63,7 @@
     if (!ready || busy) return;
     busy = true;
     const [sum, target, own] = [amount, who, from];
-    const left = mine.balance - sum;
+    const left = mine.balance === null ? null : mine.balance - sum;
     const done = await (to.run ? to.run(own, sum, note.trim(), ref) : pay(own, to, sum, note.trim(), ref));
     busy = false;
     if (done.why) {
@@ -69,10 +71,11 @@
         say(done.text);
         return onclose();
       }
-      if (!unsure(done.why)) ref = newRef();
+      if (unsure(done.why)) doubt = ref;
+      else if (doubt !== ref) ref = newRef();
       return say(done.text, true);
     }
-    ondone({ own, waiting: done.pending, row: { id: done.id, at: Math.floor(Date.now() / 1000), kind: "transfer", amount: -sum, after: left - done.fee, note: note.trim() || null, number: target.number, person: target.person || to.name || null, fee: done.fee, place: null } });
+    ondone({ own, waiting: done.pending, row: { id: done.id, at: Math.floor(Date.now() / 1000), kind: "transfer", amount: -sum, after: left === null ? null : left - done.fee, note: note.trim() || null, number: target.number, person: target.person || to.name || null, fee: done.fee, place: null } });
   }
   const title = $derived(to.name || who?.person || (who ? account(who.number) : to.by === "phone" ? number(to.value) : account(to.value)));
   const under = $derived(who ? [who.person !== title && who.person, account(who.number)].filter(Boolean).join("  ") : "");
@@ -89,7 +92,7 @@
     <p class="says" class:bad={problem || short}>{problem || (short ? t("bank_no_money") : amount && fee !== null ? (fee ? `${t("bank_fee")} ${money(fee)}` : t("bank_free")) : "")}</p>
 
     <div class="group">
-      <Row label={mine ? nameOf(mine) : ""} text={mine ? account(mine.number) : ""} value={mine && !phone.settings.cover ? money(mine.balance) : ""} go={bank.accounts.length > 1} onclick={bank.accounts.length > 1 ? () => (choosing = true) : null}>
+      <Row label={mine ? nameOf(mine) : ""} text={mine ? account(mine.number) : ""} value={mine && !phone.settings.cover && mine.balance !== null ? money(mine.balance) : ""} go={bank.accounts.length > 1} onclick={bank.accounts.length > 1 ? () => (choosing = true) : null}>
         {#snippet lead()}<i class="chip" style:--c={mine?.color}></i>{/snippet}
       </Row>
       {#if !to.fixed}<label class="note"><Icon name="edit" size={20} /><input bind:value={note} maxlength={bank.note} placeholder={t("bank_note_hint")} disabled={busy} /></label>

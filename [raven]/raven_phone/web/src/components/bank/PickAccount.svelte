@@ -8,7 +8,7 @@
 
 <Sheet {title} {onclose}>
   <div class="group">
-    {#each bank.accounts as a (a.number)}<Row label={nameOf(a)} text={account(a.number)} value={phone.settings.cover ? "" : money(a.balance)} check={a.number === at} onclick={() => { onclose(); onpick(a.number); }}>{#snippet lead()}<i class="chip" style:--c={a.color}></i>{/snippet}</Row>{/each}
+    {#each bank.accounts as a (a.number)}<Row label={nameOf(a)} text={account(a.number)} value={phone.settings.cover || a.balance === null ? "" : money(a.balance)} check={a.number === at} onclick={() => { onclose(); onpick(a.number); }}>{#snippet lead()}<i class="chip" style:--c={a.color}></i>{/snippet}</Row>{/each}
   </div>
 </Sheet>
 

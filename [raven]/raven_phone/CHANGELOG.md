@@ -35,7 +35,7 @@ All notable changes to raven_phone. Versions follow [semantic versioning](https:
 ## [1.2.0] - 2026-12-24
 
 ### Added
-- Bank app: every account with its balance and history, money for a phone number, a contact or the number of an account, what it costs before it is sent, and a slip for everything that came or went
+- Bank app: every account the bank lets the player use by phone, with its balance and history, money for a phone number, a contact or the number of an account, what it costs before it is sent, and a slip for everything that came or went
 - Money leaves with a slide to the end. A payment that is sent twice counts once
 - A notification when somebody sends money, `Config.Bank.notify`
 - Balances can be hidden, and stay hidden until the player shows them again

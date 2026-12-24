@@ -148,8 +148,10 @@ export async function publish(text, pictures, to = null, audience = FOR_ALL) {
   if (posts[id].root) {
     if (posts[posts[id].root]) posts[posts[id].root].replies += 1;
   } else {
-    feed.top += 1;
-    for (const list of [feed, feed.near]) if (list.ids) list.ids = [id, ...list.ids];
+    // The server only counts what everybody reads, and only that is in the list of everybody
+    const open = posts[id].audience === FOR_ALL;
+    if (open) feed.top += 1;
+    for (const list of [...(open ? [feed] : []), feed.near]) if (list.ids) list.ids = [id, ...list.ids];
   }
   return id;
 }

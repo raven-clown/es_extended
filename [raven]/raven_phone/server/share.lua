@@ -132,7 +132,11 @@ function ASK.reply(person, id, yes)
     return true
 end
 
+--@ The last time each phone wanted to show one
+local showing = setmetatable({}, { __mode = "k" })
+
 local function hide(person)
+    showing[person] = nil
     local token = codeOf[person]
     if token then
         codes[token], codeOf[person] = nil, nil
@@ -151,12 +155,18 @@ end
 
 --@ What a code on the screen stands for. There is one for each phone, the page takes it away again
 function ASK.show(person, what, value, amount)
+    local turn = {}
+    showing[person] = turn
     local card, why = read(person, what, value, amount or nil)
     if not card then
         return false, why
     end
-    hide(person)
     local token = draw()
+    --@ The page was closed while this was read
+    if showing[person] ~= turn then
+        return token
+    end
+    hide(person)
     codes[token], codeOf[person] = { person = person, card = card, till = GetGameTimer() + S.minutes * 60000 }, token
     return token
 end

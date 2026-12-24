@@ -20,7 +20,7 @@ function Config.BankSign()
 end
 
 --@ Everything for the first page of the app
----@return table|nil bank { accounts = { { number, name, label, color, balance }, ... }, recent = { { number, person }, ... }, sign, format, note = letters or nil,
+---@return table|nil bank { accounts = { { number, name, label, color, balance = nil when they may not see it }, ... }, recent = { { number, person }, ... }, sign, format, note = letters or nil,
 ---@   sends = false when nobody sends money by phone, typed = false when nobody types the number of an account }, string|nil why
 function Config.BankLook(playerId)
     local bank = exports[BANK]
@@ -29,7 +29,7 @@ function Config.BankLook(playerId)
         return nil, why
     end
     local accounts, recent = {}, {}
-    for i, a in ipairs(bank:getAccounts(playerId) or {}) do
+    for i, a in ipairs(bank:getAccounts(playerId, { channel = CHANNEL }) or {}) do
         accounts[i] = { number = a.number, name = a.name, label = a.label, color = a.color, balance = a.balance }
     end
     for i, r in ipairs(bank:getRecent(playerId) or {}) do

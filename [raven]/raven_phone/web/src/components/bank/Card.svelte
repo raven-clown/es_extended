@@ -6,7 +6,7 @@
   let { one, front = true, onclick = null } = $props();
   const hidden = $derived(phone.settings?.cover);
   const lines = $derived(band(one.number, 408, 206));
-  const sum = $derived(hidden ? "•••••" : money(one.balance));
+  const sum = $derived(hidden || one.balance === null ? "•••••" : money(one.balance));
 </script>
 
 <button class="card" class:front style:--c={one.color} {onclick} aria-pressed={front}>

@@ -7,5 +7,5 @@ export const audienceName = (audience) => ({ [FOR_FOLLOWERS]: "feed_followers", 
 
 const isPrivate = () => can("feedPrivate") && feed.me.private === true;
 // What a private account writes for all is for its followers
-export const reaches = (audience) => (audience === FOR_ALL && isPrivate() ? FOR_FOLLOWERS : audience);
-export const audiences = () => [...(isPrivate() ? [] : [FOR_ALL]), ...(canChoose() ? [FOR_FOLLOWERS] : []), ...(canChoose() && canClose() ? [FOR_CLOSE] : [])];
+export const reaches = (audience) => (audience === FOR_ALL && isPrivate() && canChoose() ? FOR_FOLLOWERS : audience);
+export const audiences = () => [...(isPrivate() && canChoose() ? [] : [FOR_ALL]), ...(canChoose() ? [FOR_FOLLOWERS] : []), ...(canChoose() && canClose() ? [FOR_CLOSE] : [])];
