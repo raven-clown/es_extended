@@ -15,6 +15,7 @@ While it runs, raven_core sends its notifications, prompts and bars here: `ESX.S
 - Countdowns as a bar or a ring. Players who join later see the time that is left
 - Key prompts (`[E] Open`), on the screen or floating over a place in the world, with keys that have to be held, and progress bars or rings with animation, prop, blocked controls and a cancel key
 - Sounds by name: game sounds or your own files, also looped or at a place in the world
+- Six designs, five of them without any panel, for everything or for each part on its own
 - Send to one player, a list, everyone, a job, or everyone around a place
 - Texts the server sends often travel as one number (`config.templates.lua`), other messages from the server without their field names
 - Game colour codes (`~r~`, `~g~`, `~n~`), `<br>` and `<b>` from older scripts work. Texts are never put on the page as HTML
@@ -177,7 +178,7 @@ A key in square brackets becomes a key cap. The table takes `text`, `keys` (up t
 | `coords` or `entity` | The place it belongs to, a `vector3` or an entity of the client |
 | `place` | `"world"` floats over that place, `"screen"` stays at `position`. `Config.Prompt.place` when it is not given |
 | `offset`, `distance` | Metres above the place, and how far away it can still be seen |
-| `style` | `"card"` with a panel, `"plain"` only the text and its key |
+| `style` | In the design `"card"`: `"card"` with a panel, `"plain"` only the text and its key |
 | `hold` | ms the key has to be held. A line runs around the key while it is down |
 | `fill` | ms that run by themselves, around the key or under the text |
 
@@ -242,12 +243,38 @@ Nothing makes a sound by itself. Give a kind, the items, a sender or the panels 
 
 | File | What it sets |
 | --- | --- |
-| `config.general.lua` | Position and margins (also while driving), times, limits, queue or replace, counters, kinds, items, sounds on or off, size and colours |
+| `config.general.lua` | Position and margins (also while driving), times, limits, queue or replace, counters, kinds, items, sounds on or off, design, size and colours |
 | `config.panels.lua` | Announcements, senders, the automatic list, countdowns, prompts, progress bars and every text of theirs |
 | `config.sounds.lua` | Sounds by name, volume and distance |
 | `config.templates.lua` | Texts the server sends as a number |
 | `functions/config.functions.client.lua` | `WillShow`, `OnShown`, `OnRemoved`, `PlaySound`, `ItemImage`, `Hidden`, `InVehicle`, `WillShowAnnounce`, `OnCountdownMark`, `OnCountdownEnd`, `CanStartProgress`, `OnProgressEnd` |
 | `functions/config.functions.server.lua` | `WillSend`, `OnSent`, `JobPlayers`, `CanAnnounce`, `WillAnnounce`, `OnAnnounced` |
+
+### Designs
+
+`Config.Look.design` in `config.general.lua` changes how everything looks:
+
+| Design | Messages and items | Announcements, countdowns and progress |
+| --- | --- | --- |
+| `"medal"` | A round medal with the icon, the time runs around it. Items are round pictures next to each other | The medal stands in the middle, clock and percent are inside |
+| `"float"` | Only the icon and the text, a thin line under them for the time | Text in the middle with a thin line |
+| `"rail"` | They hang on a line at the edge of the screen, the time runs along it to the next one | A line with a stop that moves along it |
+| `"type"` | Large letters without icons, the colour leaves the first word with the time | A large clock, progress fills the letters |
+| `"shade"` | A soft shade comes from the edge of the screen | Progress runs along the whole edge of the screen |
+| `"card"` | A panel with a clear edge | A panel with a bar or a ring |
+
+```lua
+Config.Look = {
+    design = "medal",
+    designs = { items = "float", progress = "shade" },   --@ these two differ from the rest
+    outline = 1.0,                                       --@ the dark edge that keeps texts readable on a bright day
+}
+```
+
+- The parts are `messages`, `items`, `announce`, `countdown`, `prompt` and `progress`. A name that does not exist is reported in the console and the part takes the next best
+- A config without `design` keeps the panels of the versions before 1.4.0
+- `style` chooses between the two shapes of a panel. In the other designs a countdown and a progress have one shape, a prompt has no panel anyway, and an announcement with `style = "line"` is a smaller one on one line
+- Scripts do not need to know the design, every export stays the same
 
 Item pictures come from the replicated convar `raven_item_images` (default `nui://raven_inventory/html/img/items`). The first letter of the name shows when a picture is missing.
 
@@ -264,7 +291,7 @@ npm run build     # writes ../html
 npm run dev       # browser preview with samples
 ```
 
-In the browser preview `?show=notes`, `?show=panels` and `?show=form` pick what you see, and `?position=bottom-left`, `?scale=1.2`, `?accent=%23b48cff`, `?bar=ring` and `?stay=60000` change it.
+In the browser preview `?show=notes`, `?show=panels` and `?show=form` pick what you see, `?design=rail` the design and `?in-items=medal` that of one part, and `?position=bottom-left`, `?scale=1.2`, `?accent=%23b48cff`, `?bar=ring` and `?stay=60000` change it.
 
 ## Tests
 

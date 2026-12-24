@@ -1,6 +1,6 @@
 <script module>
   // Drawn on a 24 by 24 grid. The README lists the names
-  const PATHS = {
+  export const ICONS = {
     info: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 11v5.5M12 7.6h.01",
     check: "m5 12.5 4.5 4.5L19 7.5",
     close: "M6.5 6.5l11 11M17.5 6.5l-11 11",
@@ -43,5 +43,5 @@
 </script>
 
 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-  <path d={PATHS[name] || PATHS.info} />
+  <path d={ICONS[name] || ICONS.info} />
 </svg>

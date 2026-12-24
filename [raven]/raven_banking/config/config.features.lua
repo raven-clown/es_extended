@@ -26,7 +26,7 @@
 --@            own        true lets the sender open one of their own parts
 --@            dates      { from = "12-24", to = "01-05" } only in this season, false is the whole year
 
---@ The next six are off until you turn them on, and with them off a player can do everything as before. true takes the defaults
+--@ The next seven are off until you turn them on, and with them off a player can do everything as before. true takes the defaults
 
 --@ admin      the window of staff, see Config.AdminCommand in config.general.lua. Players never see it. Whoever has the ace sees every
 --@            balance, and a group with the ace "command" for everything has it too. It is for the whole server, a channel or a place
@@ -60,6 +60,14 @@
 --@            perPlayer  how many one player can have
 --@            least      the smallest amount
 --@            misses     dates in a row without a payment until it stops, for example because there is no money
+--@ salary     salaries of jobs that have an account come out of that account and are not made from nothing any more. How much and how
+--@            often stays in config/server/paycheck.lua of raven_core. Jobs without an account are paid as before. It is for the whole
+--@            server, a channel or a place can not change it
+--@            short      when the account has too little money or is frozen:
+--@                       "core"  the player gets everything as before, not from the account. Also while the bank is stopped
+--@                       "part"  the player gets what is there. Nothing from a frozen account or while the bank is stopped
+--@                       "none"  the player gets nothing for that time. Also while the bank is stopped
+--@            jobs       only these, for example { "police" }. false is every job with an account
 
 Config.Features = {
     number = true,
@@ -80,4 +88,5 @@ Config.Features = {
     approve = false,    --@ { from = 50000, split = true, hours = 24, shared = false, bosses = false, open = 5 }
     payAll = false,     --@ { most = 50000, people = 100, who = "all", self = true }
     schedule = false,   --@ { daily = true, weekly = true, monthly = true, perPlayer = 5, least = 1, misses = 3 }
+    salary = false,     --@ { short = "core", jobs = false }
 }

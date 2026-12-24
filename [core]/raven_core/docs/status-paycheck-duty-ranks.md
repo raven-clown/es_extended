@@ -45,6 +45,38 @@ Configured in `config/server/paycheck.lua`. The server counts play time per play
 - `Afk`: no time counts while the player stays within `MinDistance` meters for `Minutes`.
 - `OffDutyRate`: how fast time counts off duty, for jobs listed in `Config.Duty.Jobs`.
 - `Rules`: per job and grade rewards (money and items), payment hours, and weekday or hour bonuses.
+- `OthersPay`: `false` does not let another resource pay, see below. One that did before is still asked about what it took.
+
+### Paid by another resource
+
+The core makes the money of a paycheck from nothing. A resource that wants it to come from somewhere takes over with `setPaycheckPayer`. raven_banking does that with `Config.Features.salary`. Items always come from the core.
+
+```lua
+exports.raven_core:setPaycheckPayer(function(paycheck)
+    if paycheck.job ~= "police" then
+        return nil
+    end
+    queue[#queue + 1] = paycheck
+    return true
+end, { gone = "pay" })
+```
+
+`paycheck` is `{ ticket, playerId, identifier, job, grade, amount, account, since, at, again }`. What the function returns decides:
+
+| Returns | |
+| --- | --- |
+| `true` | Your resource pays. Give the money yourself, then call `finishPaycheck(playerId, ticket, amount)` with what the player got, `0` for nothing. The notification and `esx:onPaycheck` come then |
+| `false` | Nobody pays this one |
+| `nil` | The core pays as before |
+
+- The function is called for everybody who is paid in that round, one after the other. Write it down and pay later, do not wait inside of it.
+- `identifier` and `since` together are the reference of one paycheck, `at` is when it was handed to you. One that got no answer is asked for again with the same `since` and `again = true`: after five minutes, after a restart of your resource, and after a crash of the server. Look up whether you paid it already before you pay. `since` is `0` for time that was counted before 3.9.0.
+- What you took and did not answer is in the metadata of the player, `paycheck.open`, and is saved with their money. Save the player with `SavePlayer` before you move any money, then a crash can not forget that you were asked.
+- Never return `nil` or `false` for one you already paid.
+- A player can have several open ones, for example while your database is away. After 100 the core gives you no more of that player and says so in the console.
+- `gone` is what happens while your resource is stopped: `"pay"` has the core pay, `"skip"` has nobody pay. What you took and did not answer waits for you in both cases. The core knows this once your resource called the export after a start of the server.
+- One resource at a time. With `finish = true` you get no new ones and keep nobody else out, but you are still asked again for what you took earlier. Call it that way when your feature is turned off.
+- `setPaycheckPayer(nil)` takes your resource out completely.
 
 ## Duty
 

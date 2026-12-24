@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { createMatch } from "../src/lib/match.js";
+import { GAMES } from "../src/lib/games/index.js";
 import { nameOf } from "../src/lib/keys.js";
 
 const BASE = { delay: 500, pause: 300, rounds: 1, misses: 0, time: 20000, speed: 1, faster: 1, keys: ["E"], zone: 20, perfect: 25 };
@@ -260,6 +262,23 @@ const steer = (world, keys, wish) => {
   }
 };
 
+test("stack: tells what the last crate lost and how high it was", () => {
+  const cut = play({ game: "stack", pass: 1500, length: 4 });
+  assert.equal(cut.view().cut, null);
+  const base = cut.view().tower[0];
+  assert.ok(cut.run(5000, (view) => view.at > base.from + 0.05 && view.at < base.from + 0.15));
+  const { at, wide } = cut.view();
+  cut.tap();
+  const lost = cut.view().cut;
+  assert.equal(lost.left, false);
+  assert.equal(lost.level, 2);
+  assert.ok(Math.abs(lost.from - (base.from + base.size)) < 1e-9 && Math.abs(lost.size - (at - base.from)) < 1e-9);
+  assert.ok(Math.abs(cut.view().tower[1].size + lost.size - wide) < 1e-9, "nothing goes missing");
+  assert.ok(cut.run(5000, (view) => Math.abs(view.at - view.tower[1].from) < 0.008));
+  cut.tap();
+  assert.equal(cut.view().cut, null, "an exact one loses nothing");
+});
+
 test("weld: can be followed by hand, and is lost without", () => {
   for (let seed = 1; seed <= 20; seed += 1) {
     const note = { game: "weld", keys: ["W", "S"], zone: 22, hold: 8000, slack: 1800, time: 40000 };
@@ -368,6 +387,48 @@ test("targets: the click has to be in time and on it", () => {
   const beside = play({ game: "targets", keys: [], length: 5, show: 1200, zone: 20 });
   beside.match.click(null);
   assert.equal(beside.over.reason, "lost");
+});
+
+test("targets: the last one stays known with its answer", () => {
+  const world = play({ game: "targets", keys: [], length: 5, show: 1200, zone: 20, misses: 2 });
+  assert.equal(world.view().last, null);
+  const first = world.view().target;
+  world.match.click(first.id);
+  assert.deepEqual([world.view().last.id, world.view().last.good], [first.id, true]);
+  const second = world.view().target;
+  world.run(1300, (view) => view.mark === "miss");
+  assert.deepEqual([world.view().last.id, world.view().last.good], [second.id, false]);
+});
+
+test("every game has a stage for the card and a scene", () => {
+  const names = (file, list) => readFileSync(new URL(file, import.meta.url), "utf8").match(new RegExp(`${list} = \\{([^}]*)\\}`))[1].match(/\w+(?=:|,)/g).map((name) => name.toLowerCase());
+  const games = Object.keys(GAMES).sort();
+  assert.deepEqual([...new Set(names("../src/components/scenes/index.js", "SCENES"))].sort(), games);
+  assert.deepEqual([...new Set(names("../src/components/stages/index.js", "STAGES"))].sort(), games);
+});
+
+test("a scene only draws what its game tells", () => {
+  const files = readFileSync(new URL("../src/components/scenes/index.js", import.meta.url), "utf8");
+  for (const [game, make] of Object.entries(GAMES)) {
+    const file = files.match(new RegExp(`^  ${game}: (\\w+),`, "m"))[1];
+    const source = readFileSync(new URL(`../src/components/scenes/${file}.svelte`, import.meta.url), "utf8");
+    const world = play({ game, pass: 1000, first: 0.35, gap: 0.22, length: 4, show: 500, hold: 2000, pull: 1, power: 10, drain: 10, grid: 4, slack: 900, keys: ["1", "2", "3", "4", "5"] });
+    const told = Object.keys(world.view());
+    const asked = [...new Set([...source.matchAll(/\bview\.(\w+)/g)].map((found) => found[1]))];
+    assert.ok(typeof make === "function" && asked.length > 0);
+    assert.deepEqual(asked.filter((name) => !told.includes(name)), [], game);
+  }
+});
+
+test("less motion: no rule of a scene is stronger, and what flies away is gone", () => {
+  const css = readFileSync(new URL("../src/styles/scenes.css", import.meta.url), "utf8");
+  const [moving, still] = css.split("@media (prefers-reduced-motion: reduce)");
+  assert.match(still, /\.scene :not\(\.clock\) > \*[^{]*\{ animation: none !important; transition: none !important; \}/);
+  for (const [, name, body] of moving.matchAll(/@keyframes (\w+) \{([\s\S]*?)\n\}/g)) {
+    if (!/(?:to|100%) \{[^}]*opacity: 0;/.test(body)) continue;
+    const who = moving.match(new RegExp(`\\.scene (\\.\\w+) \\{[^}]*animation: ${name} `))[1];
+    assert.match(still, new RegExp(`\\${who}\\b[^{]*\\{ opacity: 0; \\}`), name);
+  }
 });
 
 test("the time runs out, also while the window was asleep", () => {

@@ -379,6 +379,7 @@ RegisterNUICallback("ready", function(_, cb)
         timeLine = Config.TimeLine,
         items = { max = Config.Items.max, merge = Config.Items.merge, images = Config.Items.images, ext = Config.Items.ext },
         look = Config.Look,
+        designs = (RavenLook.designs(Config.Look)),
         panels = page.setup,
     })
     ready = true
