@@ -145,3 +145,13 @@ CREATE TABLE IF NOT EXISTS `raven_gangsystem_rides` (
     KEY `car` (`gang`, `plate`, `id`),
     KEY `at` (`at`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
+
+CREATE TABLE IF NOT EXISTS `raven_gangsystem_took` (
+    `gang` INT UNSIGNED NOT NULL,
+    `identifier` VARCHAR(64) NOT NULL,
+    `day` INT UNSIGNED NOT NULL,
+    `items` BIGINT UNSIGNED NOT NULL DEFAULT 0,
+    `weapons` BIGINT UNSIGNED NOT NULL DEFAULT 0,
+    `accounts` BIGINT UNSIGNED NOT NULL DEFAULT 0,
+    PRIMARY KEY (`day`, `gang`, `identifier`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;

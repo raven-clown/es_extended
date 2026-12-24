@@ -435,8 +435,12 @@ exports("allowChannel", function(playerId, channel, value)
     if not playerId or not channel then
         return false
     end
+    local owner, place = GetInvokingResource() or GetCurrentResourceName(), placed[playerId]
     let[playerId] = let[playerId] or {}
-    let[playerId][channel] = value ~= false and (GetInvokingResource() or GetCurrentResourceName()) or nil
+    let[playerId][channel] = value ~= false and owner or nil
+    if value == false and place and place.channel == channel and place.owner == owner then
+        placed[playerId] = nil
+    end
     mark(playerId)
     return true
 end)

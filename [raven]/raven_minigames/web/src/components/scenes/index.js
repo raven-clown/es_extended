@@ -1,16 +1,24 @@
 import Align from "./Align.svelte";
 import Balance from "./Balance.svelte";
 import Bar from "./Bar.svelte";
+import Breach from "./Breach.svelte";
 import Code from "./Code.svelte";
+import Dial from "./Dial.svelte";
+import Drill from "./Drill.svelte";
 import Hold from "./Hold.svelte";
 import Keys from "./Keys.svelte";
 import Memory from "./Memory.svelte";
+import Pins from "./Pins.svelte";
 import Pressure from "./Pressure.svelte";
+import Print from "./Print.svelte";
 import Pulse from "./Pulse.svelte";
 import Ring from "./Ring.svelte";
 import Route from "./Route.svelte";
+import Signal from "./Signal.svelte";
 import Stack from "./Stack.svelte";
 import Targets from "./Targets.svelte";
+import Tension from "./Tension.svelte";
+import Terminal from "./Terminal.svelte";
 import TwoButtons from "./TwoButtons.svelte";
 import Weld from "./Weld.svelte";
 import Wires from "./Wires.svelte";
@@ -19,16 +27,24 @@ export const SCENES = {
   align: Align,
   balance: Balance,
   bar: Bar,
+  breach: Breach,
   code: Code,
+  dial: Dial,
+  drill: Drill,
   hold: Hold,
   keys: Keys,
   memory: Memory,
+  pins: Pins,
   pressure: Pressure,
+  print: Print,
   pulse: Pulse,
   ring: Ring,
   route: Route,
+  signal: Signal,
   stack: Stack,
   targets: Targets,
+  tension: Tension,
+  terminal: Terminal,
   twobuttons: TwoButtons,
   weld: Weld,
   wires: Wires,
@@ -48,6 +64,13 @@ const OWN = {
   pressure: { words: [30, 350, "left", 180], state: [572, 350, "right"] },
   weld: { words: [30, 350, "left", 300], state: [572, 350, "right"] },
   route: { words: [52, 350, "left", 220], state: [552, 350, "right"] },
+  pins: { words: [30, 340, "left", 220], state: [572, 342, "right"] },
+  tension: { words: [372, 262, "left", 220], state: null },
+  dial: { words: [14, 24, "left", 176], state: [580, 74, "right"] },
+  drill: { words: [14, 302, "left", 148], state: [14, 20, "left"] },
+  terminal: { words: [30, 340, "left", 320], state: [572, 340, "right"] },
+  signal: { words: [14, 346, "left", 200], state: [572, 350, "right"] },
+  print: { words: [452, 84, "left", 148], state: null },
   targets: { words: [10, 384, "left", 300], state: [590, 384, "right"] },
 };
 export const spotsOf = (game) => ({ ...USUAL, ...OWN[game] });

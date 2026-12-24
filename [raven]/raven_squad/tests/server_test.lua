@@ -65,6 +65,8 @@ local function boot(players, change, present)
     }) do
         load_module(path)
     end
+    --@ The numbers below are places in the list of these squads
+    world.gang, Config.Squads.gang = Config.Squads.gang, nil
     Config.Hooks.OnMember = function(...) world.members[#world.members + 1] = { ... } end
     if change then change(Config) end
     for _, path in ipairs({ "look", "squads", "main" }) do
@@ -253,6 +255,15 @@ test("a_script_makes_a_squad_and_it_ends_with_the_script", function()
     fire("onResourceStop", 0, "arena")
     eq(got("hide"), { 4, 4 })
     eq({ world.exported.getMembers("red"), world.exported.removeSquad("red") }, { {}, false })
+end)
+
+test("gangs_have_a_squad_to_make_theirs_from", function()
+    boot({ { job = "unemployed", name = "Ann" }, { job = "unemployed", name = "Bob" } }, function(config) config.Squads.gang = world.gang end)
+    ready(1, 2)
+    world.invoking = "raven_gangsystem"
+    eq(world.exported.createSquad("gang:1", { like = "gang", label = "[HWK]", color = 17 }), true)
+    eq({ world.exported.addMember("gang:1", 1), world.exported.addMember("gang:1", 2) }, { true, true })
+    eq({ world.exported.getSquads(1), world.exported.getMembers("gang:1") }, { { "gang:1" }, { 1, 2 } })
 end)
 
 test("a_script_does_not_take_away_what_the_job_gives", function()

@@ -222,9 +222,23 @@ RegisterNUICallback("ask", function(data, cb)
             args[i] = math.tointeger(args[i]) or args[i]
         end
     end
+    --@ The inventory takes the mouse, so this window has to be shut before the vault opens
+    if data.what == "vault_open" then
+        cb({ value = true })
+        close()
+        return ask("act", function(value, why)
+            if not value then
+                say(why or "failed", "error")
+            end
+        end, "vault_open", table.unpack(args, 1, count))
+    end
     ask(data.event, function(value, why)
         if value and (data.what == "cars" or data.what == "choices") then
             dress(value.rows)
+        elseif value and data.what == "stored" then
+            for _, row in ipairs(value.rows) do
+                row.label = Config.FrameworkItemLabel(row.item)
+            end
         end
         cb({ value = value, why = why })
     end, data.what, table.unpack(args, 1, count))
@@ -327,6 +341,12 @@ end)
 RegisterNetEvent("raven_gangsystem:cars", function(gangId)
     if shown then
         send("cars", { id = gangId })
+    end
+end)
+
+RegisterNetEvent("raven_gangsystem:vault", function(gangId)
+    if shown then
+        send("vault", { id = gangId })
     end
 end)
 

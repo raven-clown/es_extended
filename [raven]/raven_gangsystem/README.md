@@ -21,6 +21,8 @@ if exports.raven_gangsystem:hasRight(playerId, "kick") then ... end
 - A win rate with the last results on the page of the gang, the board and the page of the council
 - A bar on top of the screen for a start, new points and an end
 - Vehicles the gang uses together, lent by a member or given to the gang, with who has which one, who may take it and what happened to it
+- Vaults for each gang, with rights by rank, a size by tier, who put in and took out what, and a limit for a day when you want one
+- Members see each other on the map, and every gang has a radio channel nobody else gets on. The tag of the gang above the head is possible
 - A history for each gang: who came, left, was moved up and changed what. The gangs a player was in before
 - Disbanded gangs can be brought back with their members for some days
 - Protection until a date and marks such as a blacklist, for other scripts to ask about
@@ -29,7 +31,7 @@ if exports.raven_gangsystem:hasRight(playerId, "kick") then ... end
 - One switch for each of these in `config/config.general.lua`. What is off is nowhere in the window, the server refuses it and nothing of it runs. A type or a tier can turn off more
 - Changes show up in open windows at once. Nobody has to close and open them
 
-A vault, a map, a shop and a bank account are not part of this version.
+A shop and a bank account are not part of this version.
 
 ## Requirements
 
@@ -40,6 +42,15 @@ A vault, a map, a shop and a bank account are not part of this version.
 [raven_logs](../raven_logs/README.md) is used when it runs. Without it the logs go to the Discord logs of the core.
 
 Vehicles need [raven_garage](../raven_garage/README.md) 3.4.0 or newer. Without it their tab, rights and history are not in the window. [raven_keys](../raven_keys/README.md) 1.7.0 and [raven_trunk](../raven_trunk/README.md) 1.13.0 see to it that only the person who took a vehicle out last locks it and opens its trunk.
+
+These are used when they run, and what needs them is not there without them:
+
+| Resource | For what |
+| --- | --- |
+| [raven_vault](../raven_vault/README.md) 2.13.0 | Vaults of the gang |
+| [raven_squad](../raven_squad/README.md) 1.1.0 | Members on the map |
+| [raven_radiolist](../raven_radiolist/README.md) 1.1.0 | The radio channel |
+| [raven_playersname](../raven_playersname/README.md) | The tag above the head, off at the start |
 
 ## Install
 
@@ -83,6 +94,13 @@ gang = { webhook = "raven_logs_gang", color = "orange", keep = 180 },
 | `carRules` | Setting who may take which vehicle. Everybody with the right takes every one |
 | `carLock` | Locking a vehicle to the gang |
 | `carHistory` | What happened to each vehicle |
+| `vault` | Vaults of the gang, with everything below. What is in them stays until it is on again |
+| `vaultHistory` | Who put in and took out what |
+| `vaultLimit` | How much a member takes out in a day. Off at the start |
+| `vaultAnywhere` | Opening a vault from the window, wherever the player is. Off at the start |
+| `map` | Members on the map for each other |
+| `radio` | The channel of the gang |
+| `names` | The tag above the head. Off at the start |
 | `bank` | The rights for the account of the gang, with the one below |
 | `bankBills` | The right to pay bills from it |
 | `logo`, `logoLink`, `cards`, `job` | Off from the start |
@@ -138,13 +156,17 @@ The names of a type, a tier and a rank are saved in the database. Change the `la
 | `car_remove` | Take vehicles out of the gang |
 | `car_rules` | Set who may take which vehicle |
 | `car_lock` | Lock a vehicle to the gang |
+| `vault_open` | Open the vaults, and see how full they are and who moved what. The three below need it |
+| `vault_put` | Put things in |
+| `vault_take` | Take things out |
+| `vault_craft` | Use what is in them at a crafting table, without taking it out |
 | `bank_see` | See the account of the gang |
 | `bank_in` | Put money in |
 | `bank_out` | Take money out, also by a transfer |
 | `bank_bill` | Pay bills from the account. It does not allow taking money out |
 | `bank_manage` | Change the name, colour, notices and PIN of the account. It does not allow taking money out |
 
-The rights for vehicles are there while raven_garage runs, the ones for the account while raven_banking runs. The account itself belongs to raven_banking, which asks for the rights. `bank_bill` needs raven_billing next to it. Until there are versions of both that know gangs, these rights can be set and do nothing. Giving the lead away, the page with the ranks and disbanding belong to the leader. Add a right for your own script to `Config.Rights`, it shows up on the page with the ranks while the resource runs. With a list like `{ "my_shop", "my_bank" }` all of them have to run:
+The rights for vehicles are there while raven_garage runs, the ones for the vaults while raven_vault runs, the ones for the account while raven_banking runs. The account itself belongs to raven_banking, which asks for the rights. `bank_bill` needs raven_billing next to it. Until there are versions of both that know gangs, these rights can be set and do nothing. Giving the lead away, the page with the ranks and disbanding belong to the leader. Add a right for your own script to `Config.Rights`, it shows up on the page with the ranks while the resource runs. With a list like `{ "my_shop", "my_bank" }` all of them have to run:
 
 ```lua
 { group = "gang", name = "shop", label = "Use the shop", resource = "my_shop" },
@@ -190,6 +212,34 @@ Members put their own vehicles into the gang on the tab Vehicles, and take them 
 When a gang is disbanded, lent vehicles go back at once. Given ones wait as long as the gang can be brought back, then `Config.Garage.gone` says whether the last leader gets them or they are deleted. Locked ones wait for an admin, who finds them below the gang on the page of the council.
 
 `cars` in a tier says how many fit. Garages for certain gangs only, and whether a trunk has to be empty, are set in raven_garage.
+
+## Vaults
+
+raven_vault keeps what is in them and shows them in the inventory. This resource says whose they are and what each member may do. The vaults `gang` and `gang_boss` come with it and stand at the places of the bank in `config/config.vaults.lua` there. Add one like this:
+
+1. A vault with `group = true` in `config/config.vaults.lua` of raven_vault, with its places, size and `levels`
+2. Its name in `vaults` in `config/config.types.lua`, or in the file of one type. `least` leaves it to a rank and those above it
+
+```lua
+vaults = {
+    { name = "gang" },
+    { name = "gang_boss", least = "deputy" },
+},
+```
+
+- `vault` in a tier is which entry of `levels` counts, 0 is the size a vault starts with. When a gang goes down a tier nothing is lost: what is over the size can be taken out
+- With `vaultLimit` on, `Config.Vault.perDay` says how much a rank takes out by hand in a day of the server, all vaults of the gang together. Leaving and coming back does not start a new day. Crafting does not count
+- With `vaultAnywhere` on, the window has a button that opens the vault where the player stands. `Config.Vault.blocked` has the places where it does not
+- The council sees every vault of a gang and its history, and opens none
+- The leader can not disband while something is in a vault, or while raven_vault is stopped for a moment. When the council disbands, the vaults wait as long as the gang can be brought back, and then they are deleted with what is in them
+
+## Map, radio and tag
+
+Members who are on the server see each other on the map, with the tag and the colour of the gang. How they look is the squad `gang` in `config/squads/teams.lua` of raven_squad.
+
+Every gang has a channel from `Config.Radio.first` to `last`, in the order they were founded. Only its members get on it, and who leaves the gang is taken off. The same channels have to be `private` in `config/config.channels.lua` of raven_radiolist, as they are there from the start. The page of the gang shows the number, a click goes to it.
+
+`names` puts the tag above the head with raven_playersname. Everybody who sees the name then sees which gang they are in, so it is off at the start.
 
 ## The council
 
@@ -244,6 +294,8 @@ A member of the council can not change the gang they are in, found one for thems
 | `getCars(gangId)` | The vehicles of a gang with `plate`, `state` (`garage`, `out` or `pound`), `place`, `given`, `locked`, `with`, `since`, `last` and `by` |
 | `lockCar(gangId, plate, on, by)` | Locks a given vehicle to the gang, `false` unlocks it. The gang may be a disbanded one |
 | `getCarGangs(identifier)`, `mayTakeCar(gangId, identifier, plate)` | What raven_garage asks |
+| `getRadio(gangId)` | The radio channel of a gang, or `nil` |
+| `getVaultGangs(identifier)`, `vaultRights(gangId, identifier, vault)`, `vaultLevel(gangId, vault)`, `vaultLeft(gangId, identifier, vault, kind, name)`, `tookFromVault(gangId, identifier, vault, kind, name, amount)` | What raven_vault asks and tells |
 
 `by` is a name for the history and can be left out.
 
@@ -314,6 +366,8 @@ Nothing runs on the client while the window is closed, unless `Config.Places` ha
 | `config/config.council.lua` | Who is in the council and what they can do |
 | `config/config.story.lua` | What a contract starts with, locks, the bar, the win rate |
 | `config/config.garage.lua` | Vehicles: how many fit, what happens to them after a gang, pictures |
+| `config/config.vault.lua` | Vaults: lines of the history, the limit for a day, where the window opens none |
+| `config/config.together.lua` | The map, the radio channels and the tag |
 | `config/config.types.lua` | Rights, and what a type has when its file does not say it |
 | `config/types/*.lua` | One type each |
 | `config/config.locale.lua` | All texts |
