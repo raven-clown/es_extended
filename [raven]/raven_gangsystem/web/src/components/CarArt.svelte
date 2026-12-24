@@ -1,3 +1,8 @@
+<script module>
+  // Which address had the picture, so one that was seen once is there at once
+  const found = new Map();
+</script>
+
 <script>
   import { app } from "../lib/store.svelte.js";
   import { ART, drawingOf } from "../lib/art.js";
@@ -11,11 +16,21 @@
   let missing = $state(0);
   let shown = $state(false);
 
-  $effect(() => {
-    key;
-    missing = 0;
-    shown = false;
+  $effect.pre(() => {
+    missing = found.get(key) || 0;
+    shown = found.has(key) && missing < pictures.length;
   });
+
+  function there() {
+    shown = true;
+    found.set(key, missing);
+  }
+
+  function next() {
+    shown = false;
+    missing++;
+    if (missing >= pictures.length) found.set(key, missing);
+  }
 </script>
 
 <span class="car-art">
@@ -31,7 +46,7 @@
   </svg>
   {#if pictures[missing]}
     {#key pictures[missing]}
-      <img src={pictures[missing]} alt="" class:shown onload={() => (shown = true)} onerror={() => missing++} />
+      <img src={pictures[missing]} alt="" class:shown onload={there} onerror={next} />
     {/key}
   {/if}
 </span>

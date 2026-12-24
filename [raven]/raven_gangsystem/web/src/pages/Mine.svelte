@@ -8,10 +8,12 @@
   import Members from "../components/Members.svelte";
   import Rate from "../components/Rate.svelte";
   import Ranks from "../components/Ranks.svelte";
+  import Stay from "../components/Stay.svelte";
   import Tabs from "../components/Tabs.svelte";
   import { app } from "../lib/store.svelte.js";
   import { fill, has, memberActions, tabsOf, toneOf, typeOf } from "../lib/logic.js";
-  import { rise } from "../lib/motion.js";
+
+  let { shown = true } = $props();
 
   const t = $derived(app.t);
   const view = $derived(app.own);
@@ -76,18 +78,20 @@
           {/if}
         </div>
       {/if}
-      {#key `${gang.id}${at}`}
-        <div class="main scroll" in:rise>
-          {#if at === "history"}
-            <Deeds {gang} />
-          {:else if at === "cars"}
-            <Cars {view} />
-          {:else if at === "ranks"}
-            <Ranks {gang} />
-          {:else}
-            <Members {view} actions={(m) => memberActions(app.config, gang, view.me, m)} />
-          {/if}
-        </div>
+      {#key gang.id}
+        <Stay ids={tabs} {at}>
+          {#snippet page(id, open)}
+            {#if id === "history"}
+              <Deeds {gang} shown={shown && open} />
+            {:else if id === "cars"}
+              <Cars {view} shown={shown && open} />
+            {:else if id === "ranks"}
+              <Ranks {gang} />
+            {:else}
+              <Members {view} actions={(m) => memberActions(app.config, gang, view.me, m)} />
+            {/if}
+          {/snippet}
+        </Stay>
       {/key}
     </section>
   </div>

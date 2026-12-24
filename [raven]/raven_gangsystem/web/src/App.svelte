@@ -3,6 +3,7 @@
   import Banner from "./components/Banner.svelte";
   import Icon from "./components/Icon.svelte";
   import Invitation from "./components/Invitation.svelte";
+  import Stay from "./components/Stay.svelte";
   import Tabs from "./components/Tabs.svelte";
   import Dialogs from "./dialogs/Dialogs.svelte";
   import Board from "./pages/Board.svelte";
@@ -64,19 +65,21 @@
           <button type="button" class="btn square" aria-label={t.close} onclick={() => app.close(true)}><Icon name="x" /></button>
         </header>
         <div class="body">
-          {#key app.page}
-            <div class="page" in:rise>
-              {#if app.page === "board"}
-                <Board />
-              {:else if app.page === "story"}
-                <Stories />
-              {:else if app.page === "council"}
-                <Council />
-              {:else}
-                <Mine />
-              {/if}
-            </div>
-          {/key}
+          <Stay ids={app.pages} at={app.page}>
+            {#snippet page(id, shown)}
+              <div class="page">
+                {#if id === "board"}
+                  <Board />
+                {:else if id === "story"}
+                  <Stories {shown} />
+                {:else if id === "council"}
+                  <Council {shown} />
+                {:else}
+                  <Mine {shown} />
+                {/if}
+              </div>
+            {/snippet}
+          </Stay>
         </div>
         <Dialogs />
         {#if app.toast}

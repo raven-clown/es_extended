@@ -178,6 +178,11 @@ let cars = [
   auto("SEA 9", "Tide", "Dinghy", 14, "out", { given: true, by: "Theo Barnes", with: "Theo Barnes", since: NOW - HOUR, last: "Mara Lindholm", least: 1 }),
   auto("OLD 71", null, "Sabre Turbo", 4, "garage", { by: "Mara Lindholm", place: "Paleto Bay", expires: NOW + 6 * DAY }),
 ];
+if (query.get("fill") === "none") cars = [];
+if (query.get("fill") === "much") {
+  const long = "The one that Bartholomew Featherstonehaugh keeps behind the harbour";
+  cars = Array.from({ length: 5 }, (_, i) => cars.map((c) => ({ ...c, plate: `${c.plate.slice(0, 6)}${i}`, name: i === 1 ? long : c.name, with: c.with && i === 1 ? "Bartholomew Featherstonehaugh" : c.with }))).flat();
+}
 const garage = [
   auto("GVN 01", null, "Schafter", 1, "garage", { lend: true, give: true }),
   auto("RNT 55", null, "Buffalo", 4, "garage", { lend: true, give: "It has an end date and can only be lent" }),

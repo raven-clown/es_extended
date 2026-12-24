@@ -45,6 +45,7 @@
     const view = await app.look("office", gang.id);
     if (!view) return;
     app.office = view;
+    app.desk = "gangs";
     app.page = "council";
   }
 </script>

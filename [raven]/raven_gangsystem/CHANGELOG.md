@@ -14,6 +14,7 @@ All notable changes to raven_gangsystem. Versions follow [semantic versioning](h
 
 ### Changed
 - A leader can not disband while a vehicle of the gang is outside
+- Pages and tabs of the window stay when another one opens, with their scroll position and what was typed, and glide over each other
 - Rights that belong to another resource appear and go in an open window when that resource starts or stops
 
 Two new tables are made when the resource starts. With a config of an older version copy `config/config.garage.lua`, `config/functions/config.garage.server.lua`, the new queries in `config/config.database.lua`, the switches, rights, `cars` of the tiers and texts over. Ranks a leader changed in the game keep their rights, the new ones are off there until somebody turns them on.

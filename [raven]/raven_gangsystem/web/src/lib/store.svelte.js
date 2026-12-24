@@ -17,6 +17,8 @@ class Store {
   council = $state(0);
   board = $state.raw(null);
   office = $state.raw(null);
+  // The page of the council that is open
+  desk = $state("gangs");
   // Counts up when a list of the council has to be read again
   turn = $state(0);
   // Stories that are not over, and the one that is looked at
@@ -85,6 +87,7 @@ class Store {
     this.page = this.pages.includes(message.page) ? message.page : this.pages[0];
     this.dialog = this.toast = this.office = this.stories = this.story = null;
     this.busy = false;
+    this.desk = "gangs";
     this.shown = true;
     clearInterval(this.timer);
     this.timer = setInterval(() => (this.clock = seconds()), 1000);

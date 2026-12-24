@@ -8,10 +8,13 @@
   import Members from "../components/Members.svelte";
   import Rate from "../components/Rate.svelte";
   import Search from "../components/Search.svelte";
+  import Stay from "../components/Stay.svelte";
   import Tabs from "../components/Tabs.svelte";
   import { app } from "../lib/store.svelte.js";
   import { fill, hasCars, matches, office, officeActions, toneOf, typeOf } from "../lib/logic.js";
   import { rise } from "../lib/motion.js";
+
+  let { shown = true } = $props();
 
   const MOST = 60;
   const t = $derived(app.t);
@@ -34,8 +37,14 @@
   $effect(() => {
     app.turn;
     app.board?.rows.size;
-    app.look("gone").then((rows) => (gone = rows || []));
+    if (shown) app.look("gone").then((rows) => (gone = rows || gone));
   });
+
+  async function locked(lostOne) {
+    const answer = await app.look("cars", lostOne.id);
+    const cars = (answer?.rows || []).filter((car) => car.locked);
+    if (cars.length > 0) app.ask({ kind: "car_unlock", gang: lostOne, cars });
+  }
 
   async function pick(id) {
     if (id === gang?.id) return;
@@ -71,7 +80,7 @@
             {#if may("restore")}<button type="button" class="btn slim" disabled={app.busy} onclick={() => restore(g.id)}>{t.restore}</button>{/if}
           </div>
           {#if g.cars && app.admin && !app.viewOnly}
-            <button type="button" class="held" onclick={() => app.ask({ kind: "car_unlock", gang: g })}><Icon name="lock" />{fill(t.car_unlock_count, { count: g.cars })}</button>
+            <button type="button" class="held" onclick={() => locked(g)}><Icon name="lock" />{fill(t.car_unlock_count, { count: g.cars })}</button>
           {/if}
         {/each}
       {/if}
@@ -107,13 +116,17 @@
             {/if}
           </div>
         {/if}
-        {#if at === "history"}
-          <Deeds {gang} />
-        {:else if at === "cars"}
-          <Cars {view} office />
-        {:else}
-          <Members {view} office actions={(m) => officeActions(app.config, app.council, gang, m)} />
-        {/if}
+        <Stay ids={tabs} {at}>
+          {#snippet page(id, open)}
+            {#if id === "history"}
+              <Deeds {gang} shown={shown && open} />
+            {:else if id === "cars"}
+              <Cars {view} office shown={shown && open} />
+            {:else}
+              <Members {view} office actions={(m) => officeActions(app.config, app.council, gang, m)} />
+            {/if}
+          {/snippet}
+        </Stay>
       </section>
     {/key}
   {:else}

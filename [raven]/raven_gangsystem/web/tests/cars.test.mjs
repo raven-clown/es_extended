@@ -91,3 +91,13 @@ test("pictures are looked up like in the garage, and every class has a drawing",
   assert.equal(drawingOf({ type: "heli" }), "heli");
   assert.equal(drawingOf({}), "sedan");
 });
+
+test("reading a list again keeps the older pages that were opened", () => {
+  const rows = (...ids) => ids.map((id) => ({ id }));
+  const old = { rows: rows(9, 8, 7, 6, 5, 4), more: 4 };
+  assert.deepEqual(L.joined(old, { rows: rows(10, 9, 8), more: 8 }), { rows: rows(10, 9, 8, 7, 6, 5, 4), more: 4 });
+  assert.deepEqual(L.joined({ rows: rows(9, 8), more: 8 }, { rows: rows(9, 8), more: 8 }), { rows: rows(9, 8), more: 8 });
+  // More came than fit on a page, so there would be a hole
+  assert.deepEqual(L.joined(old, { rows: rows(30, 29, 28), more: 28 }), { rows: rows(30, 29, 28), more: 28 });
+  assert.deepEqual(L.joined({ rows: [], more: false }, { rows: [], more: false }), { rows: [], more: false });
+});

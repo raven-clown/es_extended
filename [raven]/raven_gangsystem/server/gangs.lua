@@ -778,12 +778,17 @@ end
 
 --@ The days to bring it back are over
 function Gangs.remove(id)
-    local leaving = State.gone[id]
-    if not leaving or leaving.closing then
+    --@ Nobody brings it back while its vehicles go to somebody else. In turn, because it may be coming back right now
+    local leaving = State.inTurn(function()
+        local gang = State.gone[id]
+        if gang and not gang.closing then
+            gang.closing = true
+            return gang
+        end
+    end)
+    if not leaving then
         return nil, "no_gang"
     end
-    --@ Nobody brings it back while its vehicles go to somebody else
-    leaving.closing = true
     local ok, done = pcall(Cars.clear, leaving)
     if not ok or not done then
         if not ok then

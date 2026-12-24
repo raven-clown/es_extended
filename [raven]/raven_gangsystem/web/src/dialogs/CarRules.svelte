@@ -2,6 +2,7 @@
   import Switch from "../components/Switch.svelte";
   import { app } from "../lib/store.svelte.js";
   import { carName, carOthers, fill, rankLabel, standing, typeOf } from "../lib/logic.js";
+  import { fade, shuffle } from "../lib/motion.js";
 
   // Who may take one vehicle: everybody with the right, or from a rank up and some members beside them
   let { dialog } = $props();
@@ -33,22 +34,20 @@
       <button type="button" class="pick" class:chosen={step.id === least} onclick={() => (least = step.id)}>{step.label}</button>
     {/each}
   </div>
-  {#if least}
-    <div>
-      <div class="label">{t.car_who_people}</div>
-      <div class="scroll others">
-        {#each others as m (m.n)}
-          <div class="person">
-            <span class="cut">{m.name} <span class="muted">{standing(app.config, gang, m, t)}</span></span>
-            <i></i>
-            <Switch on={people.includes(m.n)} label={m.name} onchange={(on) => turn(m.n, on)} />
-          </div>
-        {:else}
-          <p class="muted">{t.car_who_none}</p>
-        {/each}
-      </div>
+  <div>
+    <div class="label">{t.car_who_people}</div>
+    <div class="scroll others">
+      {#each others as m (m.n)}
+        <div class="person" animate:shuffle in:fade>
+          <span class="cut">{m.name} <span class="muted">{standing(app.config, gang, m, t)}</span></span>
+          <i></i>
+          <Switch on={people.includes(m.n)} label={m.name} onchange={(on) => turn(m.n, on)} />
+        </div>
+      {:else}
+        <p class="muted" in:fade>{t.car_who_none}</p>
+      {/each}
     </div>
-  {/if}
+  </div>
 </div>
 <div class="ends">
   <button type="button" class="btn" onclick={() => app.back()}>{t.cancel}</button>
@@ -57,7 +56,7 @@
 
 <style>
   .others {
-    max-height: 34rem;
+    height: 32rem;
   }
 
   .person {

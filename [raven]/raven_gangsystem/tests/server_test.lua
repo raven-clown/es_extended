@@ -1703,6 +1703,27 @@ test("nobody_brings_a_gang_back_while_its_vehicles_go", function()
     eq({ act(9, "o_restore", id) }, { nil, "no_gang" })
 end)
 
+test("a_gang_that_comes_back_at_the_last_moment_keeps_its_vehicles", function()
+    local id, group = motor()
+    act(1, "car_put", id, "ANN 1", true)
+    act(1, "disband", id, "HWK")
+    local restore = Config.DatabaseRestore
+    Config.DatabaseRestore = function(...)
+        Wait(0)
+        Wait(0)
+        return restore(...)
+    end
+    act(9, "o_restore", id)
+    world.clock = world.clock + 8 * 86400
+    run()
+    eq({ GangState.book.gangs[id] ~= nil, GangState.gone[id], GangState.book.gangs[id].closing }, { true, nil, nil })
+    eq({ world.garage.cars["ANN 1"].owner, world.garage.cars["ANN 1"].group }, { group, group })
+    eq({ act(1, "disband", id, "HWK") }, { true })
+    eq({ act(9, "o_restore", id) }, { nil, nil })
+    run()
+    eq(GangState.book.gangs[id] ~= nil, true)
+end)
+
 test("vehicles_and_their_rules_are_there_after_a_restart", function()
     local id = motor()
     act(1, "car_put", id, "ANN 1", true)

@@ -399,6 +399,15 @@ export function storyMap(before, story) {
   return out;
 }
 
+// The first page of a list again, newest first. Older pages that were opened stay below it
+export function joined(old, next) {
+  const first = old.rows[0];
+  if (!first || !next.rows.some((row) => row.id === first.id)) return { rows: next.rows, more: next.more };
+  const last = next.rows[next.rows.length - 1].id;
+  const older = old.rows.filter((row) => row.id < last);
+  return { rows: [...next.rows, ...older], more: older.length > 0 ? old.more : next.more };
+}
+
 // Vehicles
 export const carName = (car) => car.name || car.label || car.plate;
 

@@ -3,16 +3,18 @@
   import { app } from "../lib/store.svelte.js";
   import { fill, matches, office } from "../lib/logic.js";
 
+  let { shown = true } = $props();
+
   const t = $derived(app.t);
   let query = $state("");
   let rows = $state.raw(null);
 
-  const shown = $derived((rows || []).filter((w) => w.till > app.now && matches(query, w.name, w.gang, w.tag)));
+  const found = $derived((rows || []).filter((w) => w.till > app.now && matches(query, w.name, w.gang, w.tag)));
   const clear = $derived(!app.viewOnly && office(app.config, app.council, "wait"));
 
   $effect(() => {
     app.turn;
-    app.look("waits").then((answer) => (rows = answer || []));
+    if (shown) app.look("waits").then((answer) => (rows = answer || rows || []));
   });
 
   async function end(key) {
@@ -26,7 +28,7 @@
   <div class="bar"><Search bind:value={query} hint={t.search_waits} /></div>
 {/if}
 <div class="scroll lines">
-  {#each shown as w (w.key)}
+  {#each found as w (w.key)}
     <div class="row waiting">
       <div class="cut">{w.name}<small class="cut">{[t[`why_${app.config.whys[w.why - 1]}`], w.gang].filter(Boolean).join(", ")}</small></div>
       <span class="muted">{fill(t.wait_until, { date: app.dates.stamp(w.till) })}</span>
