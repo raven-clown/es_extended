@@ -3,9 +3,9 @@ game "gta5"
 lua54 "yes"
 
 name "raven_weather"
-description "Weather, blackout and a day and night clock kept in GlobalState, with an automatic weather cycle"
+description "Weather, blackout and a day and night clock kept in GlobalState, with the weather of a real place or an automatic cycle"
 author "raven-clown"
-version "1.5.0"
+version "1.6.0"
 
 shared_scripts {
     "config/config.general.lua",
@@ -18,6 +18,7 @@ server_scripts {
     "config/functions/config.functions.server.lua",
     "shared/domain/state.lua",
     "shared/domain/cycle.lua",
+    "shared/domain/real.lua",
     "server/main.lua",
 }
 

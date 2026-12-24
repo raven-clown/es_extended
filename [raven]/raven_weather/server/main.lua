@@ -1,9 +1,14 @@
-local State, Cycle = WeatherState, WeatherCycle
+local State, Cycle, Real = WeatherState, WeatherCycle, WeatherReal
 local L = Config.Locale
 local _, ordered = State.types(Config.Types)
 local blend = math.max(0, tonumber(Config.Blend) or 15)
 local s
 local nextChange = 0
+local R <const> = Config.Real or {}
+local real <const> = R.Enabled == true
+local every <const> = math.max(5, tonumber(R.Minutes) or 10) * 60
+local forecast
+local askAt, heldUntil, failed = 0, 0, false
 
 local function now()
     return os.time()
@@ -27,6 +32,40 @@ local function schedule()
     nextChange = now() + Cycle.seconds(entryOf(s.weather), 30, math.random)
 end
 
+--@ The weather of the real place, unless somebody set another one a short while ago
+---@return boolean known
+local function follow()
+    local name, degrees = Real.at(forecast, now(), every * 3)
+    if not name then
+        return false
+    end
+    if GlobalState.raven_degrees ~= degrees then
+        GlobalState.raven_degrees = degrees
+    end
+    if now() >= heldUntil then
+        local _, changed = State.setWeather(s, name)
+        if changed then
+            publish()
+        end
+    end
+    return true
+end
+
+local function ask()
+    askAt = now() + every
+    PerformHttpRequest(Real.url(R), function(status, body)
+        local ok, value = pcall(json.decode, body or "")
+        local got = status == 200 and ok and Real.read(value, R.Codes, s.valid, now())
+        if got then
+            forecast, failed = got, false
+            follow()
+        elseif not failed then
+            failed = true
+            Console.warn("weather", "The real weather did not come (%s). The last forecast is used until it does", tostring(status))
+        end
+    end, "GET", "", { Accept = "application/json" })
+end
+
 local Weather = {}
 
 function Weather.setWeather(name)
@@ -34,6 +73,9 @@ function Weather.setWeather(name)
     if ok and changed then
         publish()
         schedule()
+    end
+    if ok then
+        heldUntil = now() + (tonumber(R.Hold) or 60) * 60
     end
     return ok == true
 end
@@ -76,6 +118,12 @@ function Weather.setCycle(value)
     return true
 end
 
+--@ The real weather and the hours after it. nil while it is off or did not come yet
+--@ degrees, rain (chance in percent) and sky (a place in names) have one entry for every hour from first
+function Weather.getForecast()
+    return forecast
+end
+
 function Weather.getState()
     return State.public(s, now(), ordered)
 end
@@ -97,10 +145,17 @@ Console.loaded(#ordered, "weather types")
 
 CreateThread(function()
     local saveAt = now() + 60
+    if real then
+        ask()
+    end
     while true do
         Wait(10000)
         local t = now()
-        if s.cycle and t >= nextChange then
+        if real and t >= askAt then
+            ask()
+        end
+        local known = real and follow()
+        if s.cycle and not known and t >= nextChange then
             local nextName = Cycle.pick(s.weather, entryOf(s.weather), s.valid, math.random)
             local _, changed = State.setWeather(s, nextName)
             if changed then
@@ -214,4 +269,5 @@ exports("setTime", Weather.setTime)
 exports("setFreeze", Weather.setFreeze)
 exports("setBlackout", Weather.setBlackout)
 exports("setCycle", Weather.setCycle)
+exports("getForecast", Weather.getForecast)
 exports("weatherUpdate", Weather.setWeather)

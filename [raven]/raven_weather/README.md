@@ -8,7 +8,9 @@ Weather, blackout and the game clock for every player, kept in one `GlobalState`
 - Each client works out the time itself from that starting point. Day and night run at their own speed (`Config.Clock`), and the game's own clock ticks between checks, so time moves smoothly instead of jumping each sync
 - A client asks the server for its time once when it starts, then measures with its own timer, so a wrong clock on the player's PC does not move the sky
 - A weather change blends in over `Config.Blend` seconds, only when the weather really changes. Joining players get the current weather at once
-- Automatic weather cycle on the server (`Config.Cycle`). Each weather stays for a random time in its range, then the next one is drawn from its weights
+- The weather of a real place (`Config.Real`), Los Angeles as it comes. When it rains or snows there, it does in the game, and the forecast of the next seven days goes with it. The clock of the game stays as it is
+- When the weather service is away, the hours of the last forecast go on. A weather set by staff or a script stays for `Config.Real.Hold` minutes
+- Automatic weather cycle on the server (`Config.Cycle`), for servers without the real weather. Each weather stays for a random time in its range, then the next one is drawn from its weights
 - Weather, blackout, frozen time, cycle on or off and the running time are saved and survive a restart
 - Areas that always show one time (`Config.FixedTime`), as in raven_syns
 - `/myweather` lets a player pick a weather for their own screen from a short list, as in raven_syns
@@ -41,7 +43,7 @@ Weather, blackout and the game clock for every player, kept in one `GlobalState`
 
 | File | What it sets |
 | --- | --- |
-| `config.general.lua` | Weather types, blend time, clock start and speeds, blackout, cycle, fixed time areas, personal weather, commands, ACE, log category |
+| `config.general.lua` | Weather types, blend time, clock start and speeds, blackout, cycle, the real place, fixed time areas, personal weather, commands, ACE, log category |
 | `config.locale.lua` | Messages |
 | `functions/config.functions.client.lua` | `Config.Notify(text, kind, code)`, how a player sees a message. Put another notification script here |
 | `functions/config.functions.server.lua` | `Config.Log`, where admin changes are recorded |
@@ -73,6 +75,7 @@ Server:
 | `setFreeze(on)` | Stop or run the clock |
 | `setBlackout(on)` | City lights off or on |
 | `setCycle(on)` | Automatic weather cycle |
+| `getForecast()` | `{ at, now = { weather, degrees, feels, humidity, wind }, first, names, sky, degrees, rain }`, or nil without the real weather. `sky`, `degrees` and `rain` have one entry for every hour from `first` (Unix time), `sky` is a place in `names` |
 | `weatherUpdate(name)` | Old name for `setWeather` |
 
 Client:
@@ -81,6 +84,12 @@ Client:
 | --- | --- |
 | `pause(on)` | Stop applying weather and time, for cutscenes or interiors that set their own. Resumes with the current values |
 | `getWeather()` | The server weather |
+
+`GlobalState.raven_degrees` is how warm it is now, while the real weather is on.
+
+## Real weather
+
+The server asks [Open-Meteo.com](https://open-meteo.com) every ten minutes, players ask nothing. Its data is free without a key for servers that do not earn money ([terms](https://open-meteo.com/en/terms)) and licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), so say where it is from when you show it. Only the coordinates in `Config.Real` are sent. It is your choice: with `Enabled = false` the server asks nothing, the cycle or a fixed weather goes on as before and `getForecast()` is nil.
 
 ## raven_admin
 

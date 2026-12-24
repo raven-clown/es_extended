@@ -1,0 +1,43 @@
+# Changelog
+
+All notable changes to raven_phone. Versions follow [semantic versioning](https://semver.org).
+
+## [1.1.0] - 2026-12-24
+
+### Added
+- Messages: chats with one person and groups with admins. Text, pictures, places, contact cards, replies, six reactions, forwarding, search, pin, mute, block and report
+- Nicknames and seven colours for a chat, seen by everybody in it. Both of two people set them, in a group the admins
+- Pinned messages at the top of a chat, seen by everybody in it
+- A chat can be muted for an hour, eight hours, a week or until it is turned on again
+- Calendar with appointments for one player or a chat: repeat, reminder, and a note that can come from the notes app. In a chat it is a card that opens it
+- Do not disturb for an hour, until seven in the morning or by a plan with days of the week. Settings for who still rings, a second call within three minutes, and apps that still notify
+- Each app has its own switches: notifications, sound, banner, and the text on them
+- The real weather with the next 24 hours and seven days, when raven_weather 1.6.0 follows a real place
+- Sent, delivered and read, and who is typing
+- Phone: calls with a list, a keypad and services. A second call, hold, merge, mute and a hidden number
+- A limit for new people one player puts into groups within an hour, `Config.Messages.invites`
+- A muted player's game sends the others of the call no voice at all
+- Speaker in a call. People next to the phone hear the others, quieter with the distance
+- People nearby hear the ringtone, quieter with every step away, until the call is answered or over. Each kind of sound has its own switch in the config
+- A silent phone vibrates and is heard by nobody else. Vibrating always, when silent or never is in the settings
+- `config.features.lua`: one switch for each feature. What is off is not shown and the server refuses it
+- `config.motion.lua`: the length and curve of every movement, or none at all. Players can turn movements off
+- An incoming call opens at the top of the phone while somebody uses it, fills the screen when it is locked, and shows at the edge of the screen while the phone is put away. A call that was made small stays at the top of the phone
+- Ringtone, hidden number and blocked people in the settings
+- Exports `message`, `call`, `endCall` and `isInCall`, and hooks for messages and calls
+
+### Changed
+- The weather app goes by the time of the player
+- The dock starts with Phone, Messages, Contacts and Photos
+
+## [1.0.0] - 2026-12-23
+
+### Added
+- The phone as an item, with lock screen, home screen, control centre, notifications, search and a passcode the server checks
+- A number for every character, kept when the phone is lost
+- Eight apps: contacts, photos, clock, weather, notes, calculator, app store and settings
+- Pictures from outside the game by link, from the clipboard or from a file. The server keeps its own copy under a name of twelve letters, so the length of a link does not matter and a link that runs out takes nothing with it
+- Pictures as wallpaper, on the profile others see and for contacts
+- The time where the player lives and the time in the city, next to each other. Alarms for both, they ring while the phone is put away
+- `addApp`: other resources add apps that show up in the app store, made of rows or with a web page of their own. A sample is in `example`
+- Notifications, badges and numbers for other scripts through exports
