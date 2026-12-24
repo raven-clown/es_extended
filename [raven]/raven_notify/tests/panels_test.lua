@@ -58,7 +58,7 @@ local function boot(side)
         "raven_lib/shared/domain/notice.lua", "raven_lib/adapters/hooks.lua", "raven_lib/shared/domain/row.lua",
         "raven_notify/config/config.general.lua", "raven_notify/config/config.templates.lua", "raven_notify/config/config.panels.lua",
         "raven_notify/config/config.sounds.lua", "raven_notify/shared/domain/calls.lua",
-        "raven_notify/shared/domain/note.lua", "raven_notify/shared/domain/panels.lua", "raven_notify/shared/domain/sound.lua",
+        "raven_notify/shared/domain/note.lua", "raven_notify/shared/domain/look.lua", "raven_notify/shared/domain/panels.lua", "raven_notify/shared/domain/sound.lua",
         ("raven_notify/config/functions/config.functions.%s.lua"):format(side),
     }) do
         load_module(path)

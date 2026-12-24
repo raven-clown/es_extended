@@ -7,10 +7,18 @@ export function applyLook(look, margin) {
   for (const [name, value] of Object.entries(look?.colors || {})) {
     if (VARS[name] && typeof value === "string" && CSS.supports("color", value)) root.setProperty(VARS[name], value);
   }
+  const outline = Number(look?.outline ?? NaN);
+  if (outline >= 0) root.setProperty("--outline", String(Math.min(1.5, outline)));
   for (const [axis, name] of [["x", "--mx"], ["y", "--my"]]) {
     const value = Number(margin?.[axis]);
     if (Number.isFinite(value)) root.setProperty(name, String(value));
   }
+}
+
+// "top" or "bottom" when the progress of a design runs along the edge of the screen, else ""
+export function atEdge(design, position) {
+  const side = String(position).split("-")[0];
+  return design.shade && side !== "middle" ? side : "";
 }
 
 export function colorOf(value) {

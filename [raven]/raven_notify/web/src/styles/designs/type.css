@@ -1,0 +1,74 @@
+/* Large letters. A colour runs through them with the time */
+.word {
+  position: relative;
+  display: inline-block;
+}
+.ink {
+  position: absolute;
+  inset: 0;
+  color: var(--kind);
+  clip-path: inset(-20% 0 -20% 0);
+  text-shadow: none;
+}
+.ink.out { animation: ink-out linear both; }
+.ink.in { animation: ink-in linear both; }
+@keyframes ink-out {
+  to { clip-path: inset(-20% 100% -20% 0); }
+}
+@keyframes ink-in {
+  from { clip-path: inset(-20% 100% -20% 0); }
+}
+.lane.text.d-type { width: calc(420 * var(--u)); }
+.d-type .letters-big,
+.d-type .letters-mid,
+.d-type .letters-long {
+  font-family: var(--font-head);
+  font-weight: 600;
+  color: var(--text);
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+[data-x="center"] .d-type .free.note .body { text-align: center; }
+[data-x="center"] .d-type .free .entry { justify-content: center; }
+.d-type .note .letters-big { font-size: calc(28 * var(--u)); line-height: 1.2; }
+.d-type .note .letters-mid { font-size: calc(20 * var(--u)); line-height: 1.3; }
+.d-type .note .letters-long { font-size: calc(16 * var(--u)); line-height: 1.4; }
+.d-type .note .text { font-size: calc(14 * var(--u)); line-height: 1.5; }
+
+.lane.items.d-type { width: calc(420 * var(--u)); }
+.d-type .free.item { grid-template-columns: auto minmax(0, auto); align-items: baseline; }
+.d-type .item .chip { order: -1; font-size: calc(38 * var(--u)); line-height: 1.15; }
+
+.lane.announce.d-type { width: calc(960 * var(--u)); }
+.d-type .free.banner:not(.strip) .from { order: 2; margin-top: calc(3 * var(--u)); }
+.d-type .free.banner .letters-big { font-size: calc(48 * var(--u)); line-height: 1.18; }
+.d-type .free.banner .letters-mid { font-size: calc(31 * var(--u)); line-height: 1.25; }
+.d-type .free.banner .letters-long { font-size: calc(21 * var(--u)); line-height: 1.4; }
+.d-type .free.banner.strip .text { font-size: calc(21 * var(--u)); }
+
+.stand > .lane.d-type { --u: calc(0.74 * var(--small)); }
+.stand .d-type .from { font-size: calc(22 * var(--u)); }
+
+.lane.countdown.d-type,
+.lane.progress.d-type { width: calc(620 * var(--u)); }
+.d-type .timer { justify-items: center; text-align: center; }
+.d-type .timer .clock { grid-row: 1; font-size: calc(62 * var(--u)); }
+.d-type .work { display: flex; flex-wrap: wrap; justify-content: center; text-align: center; }
+.d-type .work .body { display: contents; }
+.d-type .work [class^="letters-"] { flex: 0 0 100%; }
+.d-type .work .letters-big { font-size: calc(38 * var(--u)); line-height: 1.3; }
+.d-type .work .letters-mid { font-size: calc(24 * var(--u)); line-height: 1.3; }
+.d-type .work .letters-long { font-size: calc(17 * var(--u)); line-height: 1.4; }
+.d-type .work .percent { order: 1; font-size: calc(15 * var(--u)); }
+.d-type .work .hint { order: 2; margin: 0; }
+
+.d-type .cap:not(.small) {
+  min-width: calc(38 * var(--u));
+  height: calc(38 * var(--u));
+  border-radius: calc(8 * var(--u));
+  font-size: calc(19 * var(--u));
+}
+.d-type .around rect { rx: calc(10 * var(--u)); }
+.d-type .free.prompt .text { font-size: calc(22 * var(--u)); }
+.d-type .text > .cap { margin-right: calc(9 * var(--u)); }
+.d-type .text > .cap.ringed { margin-right: calc(13 * var(--u)); }

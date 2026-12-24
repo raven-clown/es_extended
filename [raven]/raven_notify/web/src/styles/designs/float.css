@@ -1,0 +1,27 @@
+/* Only the icon and the text, with a thin line for the time */
+.d-float .free.note { row-gap: 0; }
+.d-float .note > .mark { align-self: start; }
+.d-float .free.item { column-gap: calc(8 * var(--u)); }
+.d-float .item .pic { width: calc(32 * var(--u)); height: calc(32 * var(--u)); }
+.lane.items.d-float .slot { width: max-content; padding: calc(var(--room) / 2) calc(11 * var(--u)); }
+[data-x="right"] .lane.items.d-float { margin-right: calc(-3 * var(--u)); }
+[data-x="left"] .lane.items.d-float { margin-left: calc(-3 * var(--u)); }
+
+.lane.announce.d-float { width: calc(760 * var(--u)); }
+.d-float .free.banner { row-gap: calc(1 * var(--u)); --mark: calc(26 * var(--u)); }
+.d-float .free.banner:not(.strip) .time { grid-column: 1; width: calc(150 * var(--u)); margin-top: calc(8 * var(--u)); }
+
+.d-float .timer {
+  grid-template-columns: auto auto;
+  justify-content: center;
+  text-align: center;
+}
+.d-float .timer .time { justify-self: stretch; height: calc(3 * var(--u)); }
+
+.lane.progress.d-float { width: calc(320 * var(--u)); }
+.d-float .work { grid-template-columns: minmax(0, 1fr) auto; }
+.d-float .work .body { display: contents; }
+.d-float .work .title { grid-row: 1; grid-column: 1; }
+.d-float .work .percent { grid-row: 1; grid-column: 2; }
+.d-float .work .time { grid-row: 2; }
+.d-float .work .hint { grid-row: 3; grid-column: 1 / -1; margin-top: calc(9 * var(--u)); }

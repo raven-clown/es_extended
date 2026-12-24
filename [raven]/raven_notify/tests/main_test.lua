@@ -19,7 +19,8 @@ local function base()
     for _, path in ipairs({
         "raven_lib/shared/domain/notice.lua", "raven_lib/adapters/hooks.lua", "raven_lib/shared/domain/row.lua",
         "raven_notify/config/config.general.lua", "raven_notify/config/config.templates.lua", "raven_notify/config/config.sounds.lua",
-        "raven_notify/shared/domain/calls.lua", "raven_notify/shared/domain/note.lua", "raven_notify/shared/domain/sound.lua",
+        "raven_notify/shared/domain/calls.lua", "raven_notify/shared/domain/note.lua", "raven_notify/shared/domain/look.lua",
+        "raven_notify/shared/domain/sound.lua",
     }) do
         load_module(path)
     end
@@ -55,6 +56,11 @@ local function actions()
     end
     return out
 end
+
+test("the_page_gets_the_design_of_every_part", function()
+    client()
+    eq(world.setup.designs, { messages = "medal", items = "medal", announce = "medal", countdown = "medal", prompt = "medal", progress = "medal" })
+end)
 
 test("messages_from_before_the_page_is_ready_are_kept", function()
     client(true)

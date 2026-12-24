@@ -6,6 +6,11 @@ import { test } from "node:test";
 const UNKNOWN = /color-mix\(|:has\(|(?<![\w.-])(?:translate|rotate|scale)\s*:\s/;
 const src = new URL("../src/", import.meta.url);
 
+test("rows make room in a way the browser of the game can animate", () => {
+  const motion = readFileSync(new URL("styles/motion.css", src), "utf8");
+  assert.doesNotMatch(motion, /transition:[^;]*grid-template/);
+});
+
 test("the styles only use what the browser of the game knows", () => {
   const files = readdirSync(src, { recursive: true }).filter((name) => /\.(css|svelte)$/.test(name));
   assert.ok(files.length > 0);

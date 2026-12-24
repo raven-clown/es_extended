@@ -1,0 +1,144 @@
+/* Messages hang on a line at the edge of the screen, the time runs along it to the next one */
+.lane.text.d-rail,
+.lane.items.d-rail { position: relative; --dots: calc(28 * var(--u)); }
+.lane.text.d-rail::before,
+.lane.items.d-rail::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: calc(var(--room) + var(--dots) / 2 - 1 * var(--u));
+  width: calc(2 * var(--u));
+  background: linear-gradient(180deg, rgba(236, 238, 243, 0), var(--rail) calc(12 * var(--u)), var(--rail) calc(100% - 26 * var(--u)), rgba(236, 238, 243, 0));
+  box-shadow: 0 0 calc(3 * var(--u)) rgba(5, 7, 12, calc(0.35 * var(--outline)));
+  animation: appear var(--dur) var(--ease) both;
+  transition: opacity var(--dur) var(--ease);
+}
+[data-x="right"] .lane.text.d-rail::before,
+[data-x="right"] .lane.items.d-rail::before { left: auto; right: calc(var(--room) + var(--dots) / 2 - 1 * var(--u)); }
+.lane.d-rail.empty::before { opacity: 0; }
+
+.d-rail .dot {
+  justify-self: center;
+  align-self: start;
+  width: calc(13 * var(--u));
+  height: calc(13 * var(--u));
+  margin-top: calc(5 * var(--u));
+  border-radius: 50%;
+  background: var(--kind);
+}
+.d-rail .strip .dot { align-self: center; margin: 0 calc(5 * var(--u)) 0 0; }
+.d-rail .free.note,
+[data-x="center"] .d-rail .free.note {
+  grid-template-columns: var(--dots) minmax(0, auto) auto;
+  justify-content: start;
+  align-items: start;
+  min-height: calc(56 * var(--u));
+}
+[data-x="right"] .d-rail .free.note {
+  grid-template-columns: auto minmax(0, auto) var(--dots);
+  justify-content: end;
+}
+.d-rail .free.note > .time {
+  position: absolute;
+  grid-area: auto;
+  top: calc(26 * var(--u));
+  bottom: calc(-6 * var(--u));
+  left: calc(var(--dots) / 2 - 2 * var(--u));
+  width: calc(4 * var(--u));
+  height: auto;
+  margin: 0;
+  background: none;
+  overflow: visible;
+}
+[data-x="right"] .d-rail .note > .time { left: auto; right: calc(var(--dots) / 2 - 2 * var(--u)); }
+.d-rail .note > .time .line,
+[data-x="right"] .d-rail .note > .time .line {
+  transform-origin: 50% 0;
+  animation-name: rail-time;
+  box-shadow: var(--line-edge);
+}
+@keyframes rail-time {
+  to { transform: scaleY(0); }
+}
+
+/* the picture of an item is the stop */
+.d-rail .free.item,
+[data-x="center"] .d-rail .free.item {
+  grid-template-columns: var(--dots) minmax(0, auto) auto;
+  column-gap: calc(12 * var(--u));
+  justify-content: start;
+}
+[data-x="right"] .d-rail .free.item {
+  grid-template-columns: minmax(0, auto) auto var(--dots);
+  justify-content: end;
+}
+[data-x="right"] .d-rail .free.item .pic { grid-row: 1; grid-column: 3; }
+.d-rail .free.item .chip { margin-left: calc(-4 * var(--u)); }
+.d-rail .free.item .pic {
+  width: calc(28 * var(--u));
+  height: calc(28 * var(--u));
+  border-radius: 50%;
+  background: #11141c;
+  box-shadow: 0 0 0 calc(1 * var(--u)) rgba(255, 255, 255, 0.22);
+  font-size: calc(13 * var(--u));
+  text-shadow: none;
+}
+.d-rail .item .pic img { width: 76%; height: 76%; filter: none; }
+
+/* a line on both sides of the sender */
+.lane.announce.d-rail { width: calc(720 * var(--u)); }
+.d-rail .free.banner:not(.strip) .body { align-self: stretch; justify-self: stretch; }
+.d-rail .free .from { font-size: calc(16 * var(--u)); gap: calc(14 * var(--u)); }
+.d-rail .by { margin: 0; }
+.wing {
+  position: relative;
+  flex: none;
+  width: calc(150 * var(--u));
+  height: calc(2 * var(--u));
+}
+.wing::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, rgba(236, 238, 243, 0), var(--rail));
+}
+.wing .line {
+  position: absolute;
+  inset: calc(-1 * var(--u)) 0;
+  height: auto;
+  background: linear-gradient(90deg, transparent, var(--kind) 60%);
+}
+.wing.right { transform: scaleX(-1); }
+[data-x] .d-rail .wing .line { transform-origin: 100% 50%; }
+.wing .line.still { animation: none; }
+
+.lane.countdown.d-rail { width: calc(390 * var(--u)); }
+.d-rail .timer,
+.d-rail .work { grid-template-columns: minmax(0, 1fr) auto; align-items: end; row-gap: calc(12 * var(--u)); }
+.d-rail .timer .path { grid-row: 1; grid-column: 1 / -1; margin: calc(9 * var(--u)) calc(6 * var(--u)) 0; }
+.d-rail .timer { align-items: start; }
+
+.lane.progress.d-rail { width: calc(440 * var(--u)); }
+.d-rail .work .body { display: contents; }
+.d-rail .work .title { grid-row: 1; grid-column: 1; }
+.d-rail .work .hint { grid-row: 1; grid-column: 2; }
+.d-rail .work .percent { display: none; }
+.d-rail .work .path { grid-row: 2; grid-column: 1 / -1; margin: calc(8 * var(--u)) calc(6 * var(--u)) calc(14 * var(--u)); }
+
+/* a short line from the key to what it does */
+.d-rail .cap:not(.small) { position: relative; }
+.d-rail .text > .cap:first-child,
+.d-rail .text > .cap.ringed:first-child { margin-right: calc(56 * var(--u)); }
+.d-rail .pair { gap: calc(54 * var(--u)); }
+.d-rail .text > .cap:first-child::after,
+.d-rail .pair .cap::after {
+  content: "";
+  position: absolute;
+  left: calc(100% + 10 * var(--u));
+  width: calc(34 * var(--u));
+  height: calc(2 * var(--u));
+  background: linear-gradient(90deg, var(--rail), rgba(236, 238, 243, 0));
+  box-shadow: 0 0 calc(3 * var(--u)) rgba(5, 7, 12, calc(0.35 * var(--outline)));
+}
+.d-rail .pair .cap:last-child::after { content: none; }

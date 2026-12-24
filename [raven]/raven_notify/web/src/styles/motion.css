@@ -6,12 +6,6 @@
   --toast-scale: 0.97;
   --toast-ease: cubic-bezier(0.22, 1, 0.36, 1);
 
-  --rows-enter: 250ms;
-  --rows-exit: 150ms;
-  --rows-collapse: 200ms;
-  --rows-distance: 4px;
-  --rows-ease: cubic-bezier(0.22, 1, 0.36, 1);
-
   --subtle-dur: 455ms;
   --subtle-distance: 0.14em;
   --subtle-blur: 0.042em;
@@ -122,19 +116,8 @@
 }
 
 /* 48 list row enter and exit */
-.t-row {
-  display: grid;
-  grid-template-rows: 1fr;
-  transition: grid-template-rows var(--rows-enter) var(--rows-ease);
-}
-.t-row[data-state="closed"] {
-  grid-template-rows: 0fr;
-  transition: grid-template-rows var(--rows-collapse) var(--rows-ease) var(--rows-exit);
-}
-.t-row-clip {
-  min-height: 0;
-  overflow: hidden;
-}
+.t-row { flex: none; }
+.t-row.folding { overflow: hidden; }
 
 /* 36 number subtle change */
 .t-subtle-number {
@@ -168,7 +151,6 @@
 
 @media (prefers-reduced-motion: reduce) {
   .t-toast,
-  .t-row,
   .t-modal,
   .t-tabs-pill,
   .t-tab { transition: none !important; }

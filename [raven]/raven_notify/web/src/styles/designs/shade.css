@@ -1,0 +1,108 @@
+/* A soft shade from the edge of the screen. It has to be gone before its box ends, else the box can be seen */
+.zone { isolation: isolate; }
+.shade {
+  --dark:
+    rgba(10, 12, 18, 0.9) 0%,
+    rgba(10, 12, 18, 0.9) 7.1%,
+    rgba(10, 12, 18, 0.898) 14.3%,
+    rgba(10, 12, 18, 0.871) 21.4%,
+    rgba(10, 12, 18, 0.816) 28.6%,
+    rgba(10, 12, 18, 0.739) 35.7%,
+    rgba(10, 12, 18, 0.646) 42.9%,
+    rgba(10, 12, 18, 0.541) 50%,
+    rgba(10, 12, 18, 0.432) 57.1%,
+    rgba(10, 12, 18, 0.324) 64.3%,
+    rgba(10, 12, 18, 0.223) 71.4%,
+    rgba(10, 12, 18, 0.134) 78.6%,
+    rgba(10, 12, 18, 0.063) 85.7%,
+    rgba(10, 12, 18, 0.017) 92.9%,
+    rgba(10, 12, 18, 0) 100%;
+  --reach: calc(300 * var(--u));
+  position: absolute;
+  z-index: -1;
+  pointer-events: none;
+  animation: appear 350ms var(--ease) both;
+  transition: opacity var(--dur) var(--ease);
+}
+.shade.off { opacity: 0; }
+[data-x="right"] > .shade {
+  inset: calc(-1 * var(--reach)) calc(var(--room) - var(--mx) * var(--u)) calc(-1 * var(--reach)) calc(-1 * var(--reach));
+  background: radial-gradient(100% 50% at 100% 50%, var(--dark));
+}
+[data-x="left"] > .shade {
+  inset: calc(-1 * var(--reach)) calc(-1 * var(--reach)) calc(-1 * var(--reach)) calc(var(--room) - var(--mx) * var(--u));
+  background: radial-gradient(100% 50% at 0 50%, var(--dark));
+}
+[data-x="center"][data-y="top"] > .shade {
+  inset: calc(var(--room) / 2 - var(--my) * var(--u)) calc(-0.8 * var(--reach)) calc(-0.62 * var(--reach));
+  background: radial-gradient(50% 100% at 50% 0, var(--dark));
+}
+[data-x="center"][data-y="bottom"] > .shade {
+  inset: calc(-0.62 * var(--reach)) calc(-0.8 * var(--reach)) calc(var(--room) / 2 - var(--my) * var(--u));
+  background: radial-gradient(50% 100% at 50% 100%, var(--dark));
+}
+
+.lane.text.d-shade { width: calc(400 * var(--u)); }
+.d-shade .free.note { --mark: calc(25 * var(--u)); }
+.d-shade .note > .time {
+  grid-column: 1 / -1;
+  height: calc(2 * var(--u));
+  margin-top: calc(8 * var(--u));
+  background: none;
+  overflow: visible;
+}
+/* from the icon out to the edge of the screen */
+[data-x="right"] .d-shade .note > .time { margin-right: calc(var(--mx) * -1 * var(--u)); }
+[data-x="left"] .d-shade .note > .time { margin-left: calc(var(--mx) * -1 * var(--u)); }
+[data-x="right"] .d-shade .note .line { background: linear-gradient(270deg, var(--kind), transparent); }
+.d-shade .note .line { background: linear-gradient(90deg, var(--kind), transparent); }
+
+.d-shade .item .pic { width: calc(32 * var(--u)); height: calc(32 * var(--u)); }
+[data-x="right"] .d-shade .free.item { grid-template-columns: minmax(0, auto) auto auto; }
+[data-x="right"] .d-shade .item .pic { order: 3; }
+
+.lane.announce.d-shade { width: calc(700 * var(--u)); }
+.d-shade .free.banner:not(.strip) {
+  --mark: calc(38 * var(--u));
+  grid-template-columns: auto minmax(0, auto);
+  justify-content: center;
+  column-gap: calc(18 * var(--u));
+  text-align: left;
+}
+.d-shade .free.banner:not(.strip) .from { order: 2; justify-content: flex-start; }
+.d-shade .banner .time { height: calc(2 * var(--u)); background: none; justify-self: stretch; }
+.d-shade .banner .line { background: linear-gradient(90deg, transparent, var(--kind) 30%, var(--kind) 70%, transparent); }
+
+.d-shade .timer {
+  --mark: calc(24 * var(--u));
+  grid-template-columns: auto minmax(0, auto) auto;
+  justify-content: center;
+}
+.d-shade .timer .time.wide { height: calc(2 * var(--u)); background: none; }
+.d-shade .timer .drain { background: linear-gradient(90deg, transparent, var(--kind) 30%, var(--kind) 70%, transparent); }
+
+.lane.progress.d-shade { width: max-content; max-width: calc(620 * var(--u)); }
+.d-shade .work {
+  --mark: calc(27 * var(--u));
+  grid-template-columns: auto auto auto auto;
+  column-gap: calc(14 * var(--u));
+}
+.d-shade .work .body { display: contents; }
+.d-shade .work .percent { order: 1; color: var(--kind); font-size: calc(22 * var(--u)); }
+.d-shade .work .hint { order: 2; }
+.d-shade .work .time { order: 3; }
+
+/* progress along the whole edge of the screen */
+.edge-bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: calc(4 * var(--u));
+  background: rgba(8, 10, 15, 0.6);
+  opacity: 0;
+  transition: opacity var(--dur) var(--ease);
+}
+.edge-bar.on { opacity: 1; }
+.edge-bar.top { top: 0; }
+.edge-bar.bottom { bottom: 0; }
+.edge-bar .fill { border-radius: 0; background: linear-gradient(90deg, transparent -20%, var(--kind)); }
