@@ -11,7 +11,7 @@
   width: calc(2 * var(--u));
   background: linear-gradient(180deg, rgba(236, 238, 243, 0), var(--rail) calc(12 * var(--u)), var(--rail) calc(100% - 26 * var(--u)), rgba(236, 238, 243, 0));
   box-shadow: 0 0 calc(3 * var(--u)) rgba(5, 7, 12, calc(0.35 * var(--outline)));
-  animation: appear var(--dur) var(--ease) both;
+  animation: appear var(--dur) var(--ease) backwards;
   transition: opacity var(--dur) var(--ease);
 }
 [data-x="right"] .lane.text.d-rail::before,
@@ -128,10 +128,9 @@
 
 /* a short line from the key to what it does */
 .d-rail .cap:not(.small) { position: relative; }
-.d-rail .text > .cap:first-child,
-.d-rail .text > .cap.ringed:first-child { margin-right: calc(56 * var(--u)); }
+.d-rail .text > .cap:first-child:not(:only-child) { margin-right: calc(56 * var(--u)); }
 .d-rail .pair { gap: calc(54 * var(--u)); }
-.d-rail .text > .cap:first-child::after,
+.d-rail .text > .cap:first-child:not(:only-child)::after,
 .d-rail .pair .cap::after {
   content: "";
   position: absolute;

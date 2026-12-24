@@ -25,7 +25,7 @@
   });
 </script>
 
-<div class="t-row" bind:this={row} style="--kind:{color}">
+<div class="t-row" class:beside={side === "width"} bind:this={row} style="--kind:{color}">
   <div class="slot">
     <div class="{design.panel ? 'card' : 'free'} t-toast {kind}" class:is-open={open}>
       {@render children()}

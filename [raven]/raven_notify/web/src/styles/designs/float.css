@@ -4,6 +4,8 @@
 .d-float .free.item { column-gap: calc(8 * var(--u)); }
 .d-float .item .pic { width: calc(32 * var(--u)); height: calc(32 * var(--u)); }
 .lane.items.d-float .slot { width: max-content; padding: calc(var(--room) / 2) calc(11 * var(--u)); }
+/* six items next to each other still fit on the screen */
+.lane.items.d-float .name { max-width: min(calc(190 * var(--u)), calc(100vw / 6 - 134 * var(--u))); }
 [data-x="right"] .lane.items.d-float { margin-right: calc(-3 * var(--u)); }
 [data-x="left"] .lane.items.d-float { margin-left: calc(-3 * var(--u)); }
 

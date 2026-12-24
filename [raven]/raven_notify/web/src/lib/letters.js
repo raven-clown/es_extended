@@ -18,6 +18,13 @@ function segmenter() {
   return words;
 }
 
+// The same for a text that parse has read. One that starts with a key or has colours of its own stays whole
+export function firstPart(parts) {
+  if (!parts[0]?.text || parts.some((part) => part.color)) return ["", parts];
+  const [word, rest] = firstWord(parts[0].text);
+  return [word, rest ? [{ ...parts[0], text: rest }, ...parts.slice(1)] : parts.slice(1)];
+}
+
 // The first word and what comes after it. Thai has no spaces, so the browser says where a word ends
 export function firstWord(text, tool = segmenter()) {
   const source = String(text ?? "");

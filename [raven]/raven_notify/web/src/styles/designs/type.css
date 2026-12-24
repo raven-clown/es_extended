@@ -10,6 +10,7 @@
   clip-path: inset(-20% 0 -20% 0);
   text-shadow: none;
 }
+.ink .bold { color: inherit; }
 .ink.out { animation: ink-out linear both; }
 .ink.in { animation: ink-in linear both; }
 @keyframes ink-out {
@@ -29,6 +30,7 @@
   white-space: pre-line;
 }
 [data-x="center"] .d-type .free.note .body { text-align: center; }
+[data-x="center"] .d-type .free.note > .photo { justify-self: center; }
 [data-x="center"] .d-type .free .entry { justify-content: center; }
 .d-type .note .letters-big { font-size: calc(28 * var(--u)); line-height: 1.2; }
 .d-type .note .letters-mid { font-size: calc(20 * var(--u)); line-height: 1.3; }

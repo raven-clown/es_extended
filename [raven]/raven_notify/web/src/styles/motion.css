@@ -117,7 +117,9 @@
 
 /* 48 list row enter and exit */
 .t-row { flex: none; }
-.t-row.folding { overflow: hidden; }
+/* cuts only the way the row folds, a line can reach out of it to the edge of the screen */
+.t-row.folding { clip-path: inset(0 -100vw); }
+.t-row.beside.folding { clip-path: inset(-100vh 0); }
 
 /* 36 number subtle change */
 .t-subtle-number {

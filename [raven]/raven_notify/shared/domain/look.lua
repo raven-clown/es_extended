@@ -37,7 +37,13 @@ function RavenLook.designs(look)
 
     --@ A config from before there was a choice keeps the panels it had
     local all = read(look.design, "Config.Look.design", "card")
-    local own = type(look.designs) == "table" and look.designs or {}
+    local own = look.designs
+    if type(own) ~= "table" then
+        if own ~= nil then
+            problems[#problems + 1] = ("Config.Look.designs is %s, it has to be a table with a design for each part"):format(quoted(own))
+        end
+        own = {}
+    end
     local out = {}
     for i = 1, #PARTS do
         out[PARTS[i]] = read(own[PARTS[i]], "Config.Look.designs." .. PARTS[i], all)

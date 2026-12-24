@@ -2,7 +2,7 @@
 
 All notable changes to raven_notify. Versions follow [semantic versioning](https://semver.org).
 
-## [1.4.0] - 2026-12-24
+## [1.4.0] - 2026-12-25
 
 ### Added
 - Six designs for everything on the screen, chosen with `Config.Look.design`: `"medal"`, `"float"`, `"rail"`, `"type"` and `"shade"` have no panel, `"card"` is the one from before
@@ -13,7 +13,7 @@ All notable changes to raven_notify. Versions follow [semantic versioning](https
 ### Changed
 - The config that comes with this version uses `design = "medal"`. A config from before has no design and keeps its panels, `design = "card"` brings them back in a new one
 - The corners of the panels are as round as those of the inventory
-- The preview in the announcement form shows the design in use, and the form keeps its size when the sender changes
+- The preview in the announcement form shows the design in use, and the form keeps its size with every sender and text
 
 ### Fixed
 - Messages that close make room softly in the browser of the game too, the ones below jumped

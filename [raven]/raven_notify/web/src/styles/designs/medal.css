@@ -94,6 +94,7 @@
 .d-medal .work .track circle { stroke-width: 3.2; }
 .d-medal .work .hint { margin-top: calc(5 * var(--u)); }
 .d-medal .clock { font-size: calc(21 * var(--u)); }
+.d-medal .clock.hours { font-size: calc(17 * var(--u)); }
 .d-medal .work .percent { font-size: calc(24 * var(--u)); }
 .d-medal .work .core svg { width: calc(34 * var(--u)); height: calc(34 * var(--u)); }
 

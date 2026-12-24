@@ -33,7 +33,7 @@
   });
 </script>
 
-{#snippet time()}<div class="clock">{clock(left ?? note.seconds)}</div>{/snippet}
+{#snippet time()}<div class="clock" class:hours={(left ?? note.seconds) >= 3600}>{clock(left ?? note.seconds)}</div>{/snippet}
 
 <Row {entry} {color} {design} kind="timer {round ? 'round' : ''}">
   {#if design.mark === "ring"}

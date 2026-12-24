@@ -1,7 +1,7 @@
 // Makes room for a row and takes it away again. The browser of the game can not animate the rows of a grid
 
 const EASE = "cubic-bezier(0.22, 1, 0.36, 1)";
-export const OPEN = 250;
+const OPEN = 250;
 export const WAIT = 150;
 export const CLOSE = 200;
 

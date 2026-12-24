@@ -36,8 +36,11 @@ local function client(early)
     end
 end
 
-local function server()
+local function server(change)
     base()
+    if change then
+        change()
+    end
     load_module("raven_notify/config/functions/config.functions.server.lua")
     load_module("raven_notify/server/send.lua")
     load_module("raven_notify/server/main.lua")
@@ -60,6 +63,16 @@ end
 test("the_page_gets_the_design_of_every_part", function()
     client()
     eq(world.setup.designs, { messages = "medal", items = "medal", announce = "medal", countdown = "medal", prompt = "medal", progress = "medal" })
+end)
+
+test("the_console_says_what_is_wrong_with_the_look", function()
+    local said, before = {}, Console
+    Console = setmetatable({ warning = function(_, fmt, ...) said[#said + 1] = fmt:format(...) end }, { __index = before })
+    server()
+    eq(#said, 0)
+    server(function() Config.Look.designs = { items = "glass" } end)
+    Console = before
+    eq(said, { 'Config.Look.designs.items is "glass", use one of: medal, float, rail, type, shade, card' })
 end)
 
 test("messages_from_before_the_page_is_ready_are_kept", function()

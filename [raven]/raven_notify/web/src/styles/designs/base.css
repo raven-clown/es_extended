@@ -54,6 +54,7 @@
 [data-x="right"] .free.note > :first-child:not(.body) { grid-column: 3; }
 [data-x="right"] .free.note > .chip { grid-column: 1; }
 [data-x="right"] .free.note > .body { text-align: right; }
+[data-x="right"] .free.note > .photo { justify-self: end; }
 [data-x="center"] .free.note { justify-content: center; }
 [data-x="right"] .free .line { transform-origin: 100% 50%; }
 [data-x="center"] .banner.free .line,
@@ -134,7 +135,9 @@
   align-items: center;
   justify-content: center;
 }
+.free.banner.strip > :not(.text) { flex: none; }
 .free.banner.strip .text { font-size: calc(17 * var(--u)); text-align: left; }
+.free.banner.strip .from { align-self: center; }
 .free.banner.strip > .time { display: none; }
 
 /* countdown and progress */
@@ -164,6 +167,7 @@
 .free .pair + .pair,
 .free .text + .pair { padding-left: 0; box-shadow: none; }
 .free .text > .cap:not(:first-child) { margin-left: calc(14 * var(--u)); }
+.free.prompt .text > .cap:only-child { margin-right: 0; }
 .free .hold-hint {
   font-size: calc(13 * var(--u));
   font-weight: 600;
@@ -236,16 +240,27 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   align-content: center;
-  min-height: calc(112 * var(--u));
+  height: calc(150 * var(--u));
+  overflow: hidden;
 }
 .stand > .lane { max-width: 100%; }
 .stand > .lane:not(.d-card) { --u: var(--small); margin: 0 auto; }
 .stand .free { text-shadow: none; }
+.stand.blank .free.banner .text { color: var(--faint); }
+.stand.blank .ink { display: none; }
 /* Room above the first line, a Thai letter can carry two marks */
 .stand .free .text {
-  max-height: calc(120 * var(--u));
+  display: -webkit-box;
+  max-height: none;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
   margin-top: -0.3em;
   padding-top: 0.3em;
+}
+/* The marks of the line that is cut away reach into the last one */
+.stand .free .letters-long {
+  line-height: 1.62;
+  clip-path: inset(0 0 0.16em);
 }
 
 @keyframes appear {
@@ -254,4 +269,9 @@
 @media (prefers-reduced-motion: reduce) {
   .shade,
   .lane::before { animation: none !important; transition: none !important; }
+  .edge-bar,
+  .clock,
+  .hint,
+  .arc,
+  .fill { transition: none !important; }
 }

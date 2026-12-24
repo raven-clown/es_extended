@@ -125,7 +125,7 @@ Config.Look = {
     --@ 1.0 is the normal size
     scale = 1.0,
     --@ accent, success, warning, danger, text and panel, written like "#0aaffb" or "rgba(12, 15, 23, 0.86)".
-    --@ A colour left out keeps its own value. panel is only behind the design "card" and the form
+    --@ A colour left out keeps its own value. panel is only behind the design "card"
     colors = {
         accent = "#0aaffb",
     },

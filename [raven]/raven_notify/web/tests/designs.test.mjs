@@ -2,8 +2,11 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { designOf } from "../src/lib/designs.js";
-import { firstWord, sizeOf } from "../src/lib/letters.js";
+import { CLOSE, WAIT } from "../src/lib/fold.js";
+import { firstPart, firstWord, sizeOf } from "../src/lib/letters.js";
 import { atEdge } from "../src/lib/look.js";
+import { EXIT_TIME } from "../src/lib/stack.js";
+import { parse } from "../src/lib/text.js";
 
 const lua = readFileSync(new URL("../../shared/domain/look.lua", import.meta.url), "utf8");
 const listed = (name) => [...lua.match(new RegExp(`${name} <const> = \\{([^}]*)\\}`))[1].matchAll(/"(\w+)"/g)].map((m) => m[1]);
@@ -34,6 +37,21 @@ test("the first word and the rest are the whole text again", () => {
   assert.deepEqual(firstWord('"Hi" there')[0], '"Hi');
   assert.deepEqual(firstWord(""), ["", ""]);
   for (const text of ["เบิกยานพาหนะสำเร็จ", "  two spaces", "!!!", "$3,000 paid"]) assert.equal(firstWord(text).join(""), text);
+});
+
+test("keys and bold words behind the first word stay in the text", () => {
+  const parts = parse("Press ~INPUT_CONTEXT~ to <b>open</b>");
+  assert.deepEqual(firstPart(parts), ["Press", [{ ...parts[0], text: " " }, ...parts.slice(1)]]);
+  assert.ok(firstPart(parts)[1].some((part) => part.key === "E"));
+  assert.deepEqual(firstPart(parse("One")), ["One", []]);
+});
+
+test("a text that starts with a key or has colours of its own is not split", () => {
+  for (const text of ["~INPUT_CONTEXT~ opens it", "It costs ~g~$50", ""]) assert.deepEqual(firstPart(parse(text)), ["", parse(text)]);
+});
+
+test("a row is closed before it is taken away", () => {
+  assert.ok(WAIT + CLOSE < EXIT_TIME);
 });
 
 test("a text without a place to split does not become one long coloured word", () => {
