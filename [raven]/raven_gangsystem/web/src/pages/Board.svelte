@@ -69,7 +69,7 @@
               <Badge gang={g} size={64} />
               <div class="grow">
                 <strong class="cut">{g.name}</strong>
-                <div class="muted cut">{fill(t.count_of, { count: g.count, most: g.most + g.spares })}{#if rate !== null}<span class="won">{fill(t.rate_card, { rate })}</span>{/if}</div>
+                <div class="muted cut">{fill(t.count_of, { count: g.count, most: g.most + g.spares })}{#if rate !== null}<span class="won">{fill(t.rate_card || "{rate}%", { rate })}</span>{/if}</div>
                 <Marks gang={{ marks: g.marks, protect: g.protect }} mine={own.has(g.id)} />
               </div>
             </button>
