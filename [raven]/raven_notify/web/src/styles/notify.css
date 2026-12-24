@@ -365,7 +365,7 @@ body {
   grid-template-columns: auto minmax(0, 1fr) auto;
   gap: 0 calc(12 * var(--u));
 }
-.lane.progress:has(.round) { width: max-content; }
+.lane.narrow { width: max-content; }
 .ring {
   position: relative;
   width: calc(54 * var(--u));

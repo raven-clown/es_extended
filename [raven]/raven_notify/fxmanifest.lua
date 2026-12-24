@@ -5,7 +5,7 @@ lua54 "yes"
 name "raven_notify"
 description "Notifications in one place: messages, items, announcements, countdowns, key prompts, progress bars and sounds"
 author "raven-clown"
-version "1.3.0"
+version "1.3.1"
 
 dependencies {
     "raven_lib",

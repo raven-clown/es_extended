@@ -135,7 +135,7 @@
     <div class="zone" data-x={zone.x} data-y={zone.y} style={zone.room}>
       {#each PARTS as [part, Card] (part)}
         {#if zone[part]}
-          <div class="lane {part}" class:up={(zone.y === "bottom") !== !!setup.newestAtEdge}>
+          <div class="lane {part}" class:narrow={part === "progress" && zone[part].some((entry) => entry.note.style === "ring")} class:up={(zone.y === "bottom") !== !!setup.newestAtEdge}>
             {#each zone[part] as entry (entry.key)}
               <Card {entry} {setup} down={holding} />
             {/each}
