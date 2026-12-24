@@ -1,0 +1,66 @@
+BankWire = {}
+
+--@ What travels between server and client: numbers and what a player wrote, no texts of ours
+
+local Wire = BankWire
+
+--@ What a player can ask for. The place in the list is what is sent
+Wire.DO = { "deposit", "withdraw", "transfer", "open", "close", "settings" }
+Wire.READ = { "history", "number", "people" }
+Wire.DOES, Wire.READS = {}, {}
+for i, name in ipairs(Wire.DO) do
+    Wire.DOES[name] = i
+end
+for i, name in ipairs(Wire.READ) do
+    Wire.READS[name] = i
+end
+
+--@ number, kind and color are numbers of the book, name is what the player called it
+Wire.accounts = RavenRow.new({ "number", "kind", "color", "balance", "name" })
+
+--@ who is nil when it was the player, other is the number of the other account and person who it belongs to
+Wire.history = RavenRow.new({ "id", "kind", "amount", "after", "channel", "place", "x", "y", "who", "other", "person", "note" })
+
+Wire.people = RavenRow.new({ "number", "person", "id" })
+
+--@ Text of a player without signs that do harm or do not show, and not longer than most letters
+---@return string|nil nil when nothing is left
+function Wire.text(value, most)
+    if type(value) ~= "string" or #value > most * 4 then
+        return nil
+    end
+    if not utf8.len(value) then
+        return nil
+    end
+    local out, count = {}, 0
+    for _, code in utf8.codes(value) do
+        local hidden = code < 32 or code >= 127 and code < 160 or code >= 0x200B and code <= 0x200F or code >= 0x2028 and code <= 0x202E
+            or code >= 0x2060 and code <= 0x206F or code == 0xFEFF
+        if not hidden then
+            count = count + 1
+            if count > most then
+                break
+            end
+            out[count] = utf8.char(code)
+        end
+    end
+    local text = table.concat(out):gsub("%s+", " "):gsub("^ ", ""):gsub(" $", "")
+    return text ~= "" and text or nil
+end
+
+--@ "Sara Berg" as "Sara B."
+function Wire.short(name)
+    if type(name) ~= "string" then
+        return nil
+    end
+    local first, rest = name:match("^(%S+)%s+(%S.*)$")
+    if not first or not utf8.len(rest) then
+        return name
+    end
+    --@ A Thai vowel in front of its consonant says nothing alone
+    local code = utf8.codepoint(rest, 1)
+    local letters = code >= 0x0E40 and code <= 0x0E44 and utf8.len(rest) > 1 and 2 or 1
+    return ("%s %s."):format(first, rest:sub(1, utf8.offset(rest, letters + 1) - 1))
+end
+
+return Wire

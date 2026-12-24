@@ -1,0 +1,908 @@
+--@ A server in memory for the tests: threads, a clock, players who are saved now and then, and the tables of the bank.
+--@ W.crash() ends everything that is not in the tables, W.boot() starts the resource again on what is left
+
+local W = {}
+_G.W = W
+
+local realTime, realDate = os.time, os.date
+local threads, nowMs, tick = {}, 0, 0
+local M
+
+--@ Threads and time
+
+os.time = function(t)
+    if t then
+        return realTime(t)
+    end
+    return W.epoch + nowMs // 1000
+end
+W.epoch = realTime({ year = 2026, month = 12, day = 24, hour = 12 })
+
+os.date = function(format, t)
+    return realDate(format, t or os.time())
+end
+
+function GetGameTimer()
+    return nowMs
+end
+
+local function resume(thread, ...)
+    W.turn = (W.turn or 0) + 1
+    local ok, wake = coroutine.resume(thread.co, ...)
+    if not ok then
+        W.errors[#W.errors + 1] = tostring(wake)
+        return
+    end
+    if coroutine.status(thread.co) ~= "dead" then
+        thread.wake = wake
+        threads[#threads + 1] = thread
+    end
+end
+
+function CreateThread(fn)
+    threads[#threads + 1] = { co = coroutine.create(fn), wake = nowMs }
+end
+
+function Wait(ms)
+    coroutine.yield(nowMs + (ms or 0))
+end
+
+function SetTimeout(ms, fn)
+    CreateThread(function()
+        Wait(ms)
+        fn()
+    end)
+end
+
+promise = {}
+function promise.new()
+    local self = {}
+    function self:resolve(value)
+        if not self.done then
+            self.done, self.value = true, value
+        end
+    end
+    return self
+end
+
+Citizen = { CreateThreadNow = function(fn)
+    resume({ co = coroutine.create(fn) })
+end }
+function Citizen.Await(waiting)
+    while not waiting.done do
+        coroutine.yield(waiting)
+    end
+    return waiting.value
+end
+
+--@ Runs until nothing is left to do for ms
+function W.run(ms)
+    local stop = nowMs + (ms or 0)
+    while true do
+        local list, next_at, ran = threads, nil, false
+        threads = {}
+        for _, thread in ipairs(list) do
+            local wake = thread.wake
+            if type(wake) == "table" and wake.done or type(wake) == "number" and wake <= nowMs then
+                if not W.down then
+                    ran = true
+                    resume(thread)
+                end
+            else
+                threads[#threads + 1] = thread
+                if type(wake) == "number" then
+                    next_at = next_at and math.min(next_at, wake) or wake
+                end
+            end
+        end
+        if W.down then
+            threads = {}
+            return
+        end
+        tick = tick + 1
+        if not ran and #threads == #list then
+            if not next_at or next_at > stop then
+                nowMs = stop
+                return
+            end
+            nowMs = next_at
+        end
+    end
+end
+
+--@ Runs fn in a thread to its end and returns what it returned
+function W.call(fn, ...)
+    local args, out = table.pack(...), nil
+    CreateThread(function()
+        out = table.pack(fn(table.unpack(args, 1, args.n)))
+    end)
+    for _ = 1, 400 do
+        W.run(100)
+        if out or W.down then
+            break
+        end
+    end
+    if out then
+        return table.unpack(out, 1, out.n)
+    end
+end
+
+--@ What survives
+
+function W.fresh()
+    W.users, W.accounts, W.moves, W.history, W.people, W.places = {}, {}, {}, {}, {}, {}
+    W.nextId = 1
+    W.steps, W.crashAt, W.failAt, W.failHow = 0, nil, nil, nil
+    W.errors = {}
+    W.players, W.leaving = {}, {}
+    threads = {}
+end
+
+--@ Every place where the power can go: before something is written and after it. failAt makes the database say that it did not work,
+--@ failHow = "after" does that although it was written
+local function step(write)
+    W.steps = W.steps + 1
+    if W.crashAt == W.steps then
+        W.down = true
+        Wait(0)
+    end
+    Wait(1)
+    local fails = W.failAt == W.steps or W.failRate and math.random() < W.failRate
+    if fails and (W.failHow or "before") == "before" then
+        error("the database is away", 0)
+    end
+    local result = write and write()
+    W.steps = W.steps + 1
+    if W.crashAt == W.steps then
+        W.down = true
+        Wait(0)
+    end
+    Wait(1)
+    if fails then
+        error("the answer got lost", 0)
+    end
+    return result
+end
+
+--@ Players. What they have is in memory, saving writes the money and the marks together
+
+local function copy(value)
+    if type(value) ~= "table" then
+        return value
+    end
+    local out = {}
+    for k, v in pairs(value) do
+        out[k] = copy(v)
+    end
+    return out
+end
+W.copy = copy
+
+function W.character(identifier, cash, bank)
+    W.users[identifier] = { cash = cash, bank = bank, marks = {} }
+end
+
+local function save(identifier, live)
+    W.users[identifier] = { cash = live.cash, bank = live.bank, marks = copy(live.marks) }
+end
+
+function W.enter(playerId, identifier)
+    local row = W.users[identifier]
+    W.players[playerId] = {
+        source = playerId, identifier = identifier, cash = row.cash, bank = row.bank, marks = copy(row.marks),
+        coords = vector3(0.0, 0.0, 0.0), job = "none", grade = 0,
+    }
+    W.fire("esx:playerLoaded", playerId)
+end
+
+--@ unsaved = true: the server could not save them
+function W.quit(playerId, unsaved)
+    local live = W.players[playerId]
+    W.fire("esx:playerDropped", playerId)
+    W.players[playerId] = nil
+    if not unsaved then
+        save(live.identifier, live)
+    end
+end
+
+--@ The player is gone, but the core is still trying to save them. W.landed writes it
+function W.slowQuit(playerId)
+    local live = W.players[playerId]
+    W.leaving[live.identifier] = live
+    W.fire("esx:playerDropped", playerId)
+    W.players[playerId] = nil
+end
+
+function W.landed(identifier)
+    save(identifier, W.leaving[identifier])
+    W.leaving[identifier] = nil
+end
+
+function W.saveAll()
+    for _, live in pairs(W.players) do
+        save(live.identifier, live)
+    end
+end
+
+--@ Events and what the game would do
+
+local handlers = {}
+function AddEventHandler(name, fn)
+    handlers[name] = handlers[name] or {}
+    table.insert(handlers[name], fn)
+end
+function RegisterNetEvent(name, fn)
+    if fn then
+        AddEventHandler(name, fn)
+    end
+end
+function W.fire(name, ...)
+    for _, fn in ipairs(handlers[name] or {}) do
+        fn(...)
+    end
+end
+
+function vector3(x, y, z)
+    return setmetatable({ x = x, y = y, z = z }, {
+        __sub = function(a, b)
+            return vector3(a.x - b.x, a.y - b.y, a.z - b.z)
+        end,
+        __len = function(v)
+            return math.sqrt(v.x * v.x + v.y * v.y + v.z * v.z)
+        end,
+    })
+end
+
+function GetPlayers()
+    local out = {}
+    for id in pairs(W.players) do
+        out[#out + 1] = tostring(id)
+    end
+    table.sort(out)
+    return out
+end
+function GetPlayerPed(id)
+    return W.players[tonumber(id)] and 1000 + tonumber(id) or 0
+end
+function GetEntityCoords(ped)
+    return W.players[ped - 1000].coords
+end
+function GetPlayerRoutingBucket(id)
+    return W.players[tonumber(id)].bucket or 0
+end
+function GetPlayerName(id)
+    return "nick" .. id
+end
+function GetEntityHealth()
+    return 200
+end
+function GetCurrentResourceName()
+    return "raven_banking"
+end
+--@ Like the game: only known until the export waits for the first time
+function GetInvokingResource()
+    return W.exporting == W.turn and W.invoking or nil
+end
+function GetResourceState()
+    return "missing"
+end
+function Player(id)
+    return { state = { isDead = W.players[id] and W.players[id].dead } }
+end
+function RegisterCommand(name, fn)
+    W.commands[name] = fn
+end
+function TriggerClientEvent(name, playerId, ...)
+    W.sent[#W.sent + 1] = { name = name, to = playerId, args = table.pack(...) }
+end
+
+--@ The framework
+
+local function reader(live)
+    local self = { source = live.source, identifier = live.identifier, job = live.job, grade = live.grade }
+    local function key(cash)
+        return cash and "cash" or "bank"
+    end
+    local function change(cash, amount, reason)
+        live[key(cash)] = live[key(cash)] + amount
+        W.fire(amount < 0 and "esx:removeAccountMoney" or "esx:addAccountMoney", live.source, cash and "money" or "bank", math.abs(amount), reason)
+        return true
+    end
+    function self.name()
+        return live.name or ("%s Berg"):format(live.identifier)
+    end
+    function self.money(cash)
+        return live[key(cash)]
+    end
+    function self.take(cash, amount, reason)
+        if W.refuse == "take" then
+            return false
+        end
+        return change(cash, -amount, reason)
+    end
+    function self.give(cash, amount, reason)
+        if W.refuse == "give" then
+            return false
+        end
+        return change(cash, amount, reason)
+    end
+    function self.marks()
+        return M.read(live.marks)
+    end
+    function self.mark(marks)
+        live.marks = copy(marks)
+    end
+    return self
+end
+
+function W.framework()
+    function Config.FrameworkPlayer(id)
+        return W.players[id] and reader(W.players[id]) or nil
+    end
+    function Config.FrameworkMain(id)
+        return W.players[id] and W.players[id].bank
+    end
+    function Config.FrameworkPlayerOf(identifier)
+        for _, live in pairs(W.players) do
+            if live.identifier == identifier then
+                return reader(live)
+            end
+        end
+    end
+    function Config.FrameworkLeaving(identifier)
+        return W.leaving[identifier] ~= nil
+    end
+    function Config.FrameworkSave(id)
+        local live = W.players[id]
+        pcall(step, function()
+            if live and W.players[id] == live and not W.noSave then
+                save(live.identifier, live)
+            end
+        end)
+    end
+    function Config.FrameworkAllowed()
+        return W.allowed ~= false
+    end
+    function Config.FrameworkEvent(name, run)
+        W.events[name] = function(playerId, ...)
+            local args = table.pack(...)
+            CreateThread(function()
+                run(playerId, table.unpack(args, 1, args.n))
+            end)
+        end
+    end
+    function Config.FrameworkDecoy(name)
+        W.decoys[name] = true
+    end
+    function Config.FrameworkFlag(id, detail)
+        W.flags[#W.flags + 1] = { id = id, detail = detail }
+    end
+    function Config.FrameworkMessage(key, kind, ...)
+        return key, kind, ...
+    end
+    function Config.FrameworkNotify(id, key, kind, ...)
+        W.said[#W.said + 1] = { to = id, key = key, kind = kind, args = { ... } }
+    end
+    function Config.FrameworkLog(title)
+        W.logs[#W.logs + 1] = title
+    end
+end
+
+--@ The tables. The functions do what the queries of config.database.lua do
+
+local function find(list, field, value)
+    for _, row in pairs(list) do
+        if row[field] == value then
+            return row
+        end
+    end
+end
+
+local function person(identifier)
+    return find(W.people, "identifier", identifier)
+end
+
+local function record(account, id, kind, amount, after, move, other)
+    W.history[#W.history + 1] = {
+        account = account, id = id, kind = kind, amount = amount, after = after, uid = move.uid, other = other, channel = move.channel or 0, place = move.place or "",
+        x = move.x or 0, y = move.y or 0, note = move.note or "",
+    }
+end
+
+--@ A transaction: true when it was written, false when it was not or nobody knows
+local function try(write)
+    local ok, result = pcall(step, write)
+    return ok and result ~= false
+end
+
+function W.database()
+    function Config.DatabaseReady(run)
+        CreateThread(run)
+    end
+    function Config.DatabaseCreate() end
+    function Config.DatabaseLast()
+        local last = 0
+        for _, list in ipairs({ W.moves, W.history }) do
+            for _, row in pairs(list) do
+                last = math.max(last, row.id)
+            end
+        end
+        return last
+    end
+    function Config.DatabasePerson(identifier)
+        return step(function()
+            return copy(person(identifier))
+        end)
+    end
+    function Config.DatabaseAddPerson(identifier, name)
+        step(function()
+            if not person(identifier) then
+                W.people[#W.people + 1] = { uid = #W.people + 1, identifier = identifier, name = name }
+            end
+        end)
+        return copy(person(identifier))
+    end
+    function Config.DatabaseNamePerson(uid, name)
+        W.people[uid].name = name
+    end
+    function Config.DatabasePersonOf(uid)
+        return step(function()
+            return copy(W.people[uid])
+        end)
+    end
+    function Config.DatabaseMarks(identifier)
+        return step(function()
+            return W.users[identifier] and copy(W.users[identifier].marks)
+        end)
+    end
+    function Config.DatabaseKnows(identifier)
+        return W.users[identifier] ~= nil
+    end
+    function Config.DatabaseAccounts(owner)
+        return step(function()
+            local out = {}
+            for _, row in ipairs(W.accounts) do
+                if row.owner == owner and row.state == M.OPEN then
+                    out[#out + 1] = copy(row)
+                end
+            end
+            return out
+        end)
+    end
+    function Config.DatabaseAccount(number)
+        return step(function()
+            local row = copy(find(W.accounts, "number", number))
+            if row and row.state == M.OPEN then
+                local who = person(row.owner)
+                row.uid, row.person = who and who.uid, who and who.name
+                return row
+            end
+        end)
+    end
+    function Config.DatabaseMain(owner)
+        return step(function()
+            for _, row in ipairs(W.accounts) do
+                if row.owner == owner and row.kind == "main" then
+                    return copy(row)
+                end
+            end
+        end)
+    end
+    function Config.DatabaseNumber(number)
+        return copy(find(W.accounts, "number", number))
+    end
+    function Config.DatabaseCountAccounts(owner, kind)
+        return step(function()
+            local count = 0
+            for _, row in ipairs(W.accounts) do
+                count = count + (row.owner == owner and row.kind == kind and row.state ~= M.CLOSED and 1 or 0)
+            end
+            return count
+        end)
+    end
+    function Config.DatabaseAddAccount(account)
+        return step(function()
+            assert(not find(W.accounts, "number", account.number), "taken")
+            local row = copy(account)
+            row.id, row.balance, row.created = W.nextId, 0, os.time()
+            W.nextId = W.nextId + 1
+            W.accounts[#W.accounts + 1] = row
+            return row.id
+        end)
+    end
+    function Config.DatabaseSettings(id, name, color)
+        step(function()
+            local row = find(W.accounts, "id", id)
+            row.name, row.color = name, color
+        end)
+    end
+    local function begun(id)
+        for _, move in pairs(W.moves) do
+            if move.target == id and move.state == M.BEGUN then
+                return true
+            end
+        end
+        return false
+    end
+    local function usable(id)
+        local row = find(W.accounts, "id", id)
+        return row ~= nil and row.state ~= M.CLOSED
+    end
+    local function drop(row)
+        for i, other in ipairs(W.accounts) do
+            if other == row then
+                table.remove(W.accounts, i)
+                return
+            end
+        end
+    end
+    function Config.DatabaseClose(id)
+        return step(function()
+            local row = find(W.accounts, "id", id)
+            if row.state ~= M.OPEN or row.balance ~= 0 or begun(id) then
+                return false
+            end
+            row.state = M.CLOSED
+            return true
+        end)
+    end
+    function Config.DatabaseDropPending(id, before)
+        step(function()
+            for _, row in ipairs(copy(W.accounts)) do
+                if row.state == M.PENDING and (id and row.id == id or not id and row.created < before) and not begun(row.id) then
+                    drop(find(W.accounts, "id", row.id))
+                end
+            end
+        end)
+    end
+
+    local function put(move, state)
+        assert(not W.moves[move.id], "the number is taken")
+        assert(not move.ref or not find(W.moves, "ref", move.ref), "the reference is taken")
+        local row = copy(move)
+        row.state, row.whole = state, nil
+        W.moves[move.id] = row
+        return row
+    end
+    local function credit(row)
+        local target = find(W.accounts, "id", row.target)
+        target.balance = target.balance + row.amount
+        if target.state == M.PENDING then
+            target.state = M.OPEN
+        end
+        return target
+    end
+
+    function Config.DatabaseBegin(move)
+        return step(function()
+            local target = move.target and find(W.accounts, "id", move.target)
+            if move.target and (not target or target.state == M.CLOSED) then
+                return false
+            end
+            put(move, M.BEGUN)
+            return true
+        end)
+    end
+    function Config.DatabaseSend(move, stamps)
+        return try(function()
+            local inside = move.target and not move.payee
+            local source, target = move.source and find(W.accounts, "id", move.source), inside and find(W.accounts, "id", move.target)
+            local whole = move.amount + move.fee
+            if move.source and (not source or source.state ~= M.OPEN or source.balance < whole or move.whole and (source.balance ~= move.amount or begun(source.id))) then
+                return
+            end
+            if inside and (not target or target.state ~= M.OPEN) then
+                return
+            end
+            local row = put(move, move.payee and M.OWED or M.DONE)
+            if source then
+                source.balance = source.balance - whole
+                record(source.id, stamps.source, move.kind, -move.amount, source.balance + move.fee, move, move.target)
+                if move.fee > 0 then
+                    record(source.id, stamps.fee, M.KIND.fee, -move.fee, source.balance, move, move.target)
+                end
+                if move.whole and source.balance == 0 then
+                    source.state = M.CLOSED
+                end
+            end
+            if inside then
+                record(credit(row).id, stamps.target, move.kind, move.amount, target.balance, move, move.source)
+            end
+        end)
+    end
+    function Config.DatabaseTaken(move, stamps, after)
+        return try(function()
+            local row = W.moves[move.id]
+            if not row or row.state ~= M.BEGUN or row.target and not usable(row.target) then
+                return
+            end
+            if row.source and not row.payer_cash then
+                if row.amount > 0 then
+                    record(row.source, stamps.source, row.kind, -row.amount, after and after + row.fee, row, row.target)
+                end
+                if row.fee > 0 then
+                    record(row.source, stamps.fee, row.amount > 0 and M.KIND.fee or row.kind, -row.fee, after, row, row.target)
+                end
+            end
+            if row.target and not row.payee then
+                local target = credit(row)
+                if row.amount > 0 then
+                    record(target.id, stamps.target, row.kind, row.amount, target.balance, row, row.source)
+                end
+            end
+            row.state = row.payee and M.OWED or M.DONE
+        end)
+    end
+    function Config.DatabaseGiven(move, stamps, after)
+        return try(function()
+            local row = W.moves[move.id]
+            if not row or row.state ~= M.OWED then
+                return
+            end
+            if row.target and not row.payee_cash then
+                record(row.target, stamps.target, row.kind, row.amount, after, row, row.source)
+            end
+            row.state = M.DONE
+        end)
+    end
+    function Config.DatabaseCancel(id)
+        return try(function()
+            local row = W.moves[id]
+            if row and row.state == M.BEGUN then
+                row.state, row.ref = M.CANCELLED, nil
+                local target = row.target and find(W.accounts, "id", row.target)
+                if target and target.state == M.PENDING then
+                    drop(target)
+                end
+            end
+        end)
+    end
+    function Config.DatabaseReturn(id)
+        return step(function()
+            local row = W.moves[id]
+            if not row or row.state ~= M.BEGUN or usable(row.target) then
+                return false
+            end
+            row.state, row.payee, row.payee_cash, row.amount, row.fee, row.target = M.OWED, row.payer, row.payer_cash, row.amount + row.fee, 0, row.source
+            return true
+        end)
+    end
+    function Config.DatabaseMove(id)
+        return step(function()
+            return copy(W.moves[id])
+        end)
+    end
+    function Config.DatabaseMoveOf(ref)
+        return step(function()
+            return copy(find(W.moves, "ref", ref))
+        end)
+    end
+    function Config.DatabaseUnfinishedOf(uid)
+        return step(function()
+            local out = {}
+            for id, row in pairs(W.moves) do
+                if row.payer == uid and row.state == M.BEGUN or row.payee == uid and row.state == M.OWED then
+                    out[#out + 1] = id
+                end
+            end
+            table.sort(out)
+            return out
+        end)
+    end
+    function Config.DatabaseUnfinished(before)
+        return step(function()
+            local out = {}
+            for id, row in pairs(W.moves) do
+                if row.state == M.BEGUN and id < before then
+                    out[#out + 1] = id
+                end
+            end
+            table.sort(out)
+            return out
+        end)
+    end
+    function Config.DatabaseWriteHistory(rows)
+        step(function()
+            for _, r in ipairs(rows) do
+                local there = false
+                for _, row in ipairs(W.history) do
+                    there = there or row.account == r[1] and row.id == r[2]
+                end
+                if not there then
+                    W.history[#W.history + 1] = {
+                        account = r[1], id = r[2], kind = r[3], amount = r[4], after = r[5], uid = r[6] ~= 0 and r[6] or nil, other = r[7] ~= 0 and r[7] or nil,
+                        channel = r[8], place = r[9], x = r[10], y = r[11], note = r[12],
+                    }
+                end
+            end
+        end)
+    end
+    function Config.DatabaseHistory(account, before, count)
+        return step(function()
+            local out = {}
+            for _, row in ipairs(W.history) do
+                if row.account == account and row.id < (before or math.maxinteger) then
+                    local line = copy(row)
+                    local other, who = row.other and find(W.accounts, "id", row.other), row.uid and W.people[row.uid]
+                    line.number, line.owner, line.who = other and other.number, other and other.owner, who and who.name
+                    line.person = other and person(other.owner) and person(other.owner).name
+                    out[#out + 1] = line
+                end
+            end
+            table.sort(out, function(a, b)
+                return a.id > b.id
+            end)
+            return { table.unpack(out, 1, count) }
+        end)
+    end
+    function Config.DatabaseDays(account, from, to, long)
+        local days, out = {}, {}
+        for _, row in ipairs(W.history) do
+            if row.account == account and row.id >= from and row.id <= to then
+                local day = (row.id - from) // long
+                days[day] = days[day] or { 0, 0 }
+                days[day][1], days[day][2] = days[day][1] + math.max(0, row.amount), days[day][2] + math.max(0, -row.amount)
+            end
+        end
+        for day = 0, 100 do
+            if days[day] then
+                table.move({ day, days[day][1], days[day][2] }, 1, 3, #out + 1, out)
+            end
+        end
+        return out
+    end
+    function Config.DatabaseUsed(account, kind, channel, from)
+        local sum = 0
+        for _, row in ipairs(W.history) do
+            if row.account == account and row.id >= from and row.kind == kind and row.channel == channel and (row.amount < 0 or kind == M.KIND.deposit) then
+                sum = sum + math.abs(row.amount)
+            end
+        end
+        return sum
+    end
+    function Config.DatabaseRecent(accounts, owner, most)
+        local out, seen = {}, {}
+        for i = #W.history, 1, -1 do
+            local row = W.history[i]
+            for _, id in ipairs(accounts) do
+                local other = row.account == id and row.kind == M.KIND.transfer and row.amount < 0 and row.other and find(W.accounts, "id", row.other)
+                if other and other.owner ~= owner and not seen[other.id] and #out < most then
+                    seen[other.id] = true
+                    out[#out + 1] = { number = other.number, person = person(other.owner).name }
+                end
+            end
+        end
+        return out
+    end
+    function Config.DatabaseCleanHistory()
+        return 0
+    end
+    function Config.DatabaseCleanMoves()
+        return 0
+    end
+    function Config.DatabaseWrong()
+        return {}, nil
+    end
+    function Config.DatabasePlaces()
+        return copy(W.places)
+    end
+    function Config.DatabaseAddPlace(place, x, y, z)
+        W.places[#W.places + 1] = { id = #W.places + 1, place = place, x = x, y = y, z = z }
+        return #W.places
+    end
+end
+
+--@ All the money there is, on whoever and wherever it is. begun = true counts what is on the way of a player who paid already
+function W.total()
+    local sum = 0
+    for _, row in ipairs(W.accounts) do
+        if row.kind ~= "main" then
+            sum = sum + row.balance
+        end
+    end
+    local live = {}
+    for _, player in pairs(W.players) do
+        live[player.identifier] = player
+    end
+    for identifier, row in pairs(W.users) do
+        local now = live[identifier] or row
+        sum = sum + now.cash + now.bank
+        for id, move in pairs(W.moves) do
+            if move.state == M.BEGUN and W.people[move.payer].identifier == identifier and M.has(now.marks, id) then
+                sum = sum + move.amount + move.fee
+            elseif move.state == M.OWED and W.people[move.payee].identifier == identifier and not M.has(now.marks, M.given(id)) then
+                sum = sum + move.amount
+            end
+        end
+    end
+    return sum
+end
+
+--@ What fees and prices took out of the world
+function W.fees()
+    local sum = 0
+    for _, move in pairs(W.moves) do
+        if move.state == M.OWED or move.state == M.DONE then
+            sum = sum + move.fee
+        end
+    end
+    return sum
+end
+
+--@ Accounts whose rows do not add up
+function W.wrong()
+    local out = {}
+    for _, account in ipairs(W.accounts) do
+        if account.kind ~= "main" then
+            local sum = 0
+            for _, row in ipairs(W.history) do
+                sum = sum + (row.account == account.id and row.amount or 0)
+            end
+            if sum ~= account.balance or account.balance < 0 then
+                out[#out + 1] = ("%d has %d, the history says %d"):format(account.number, account.balance, sum)
+            end
+        end
+    end
+    return out
+end
+
+function W.unfinished()
+    local count = 0
+    for _, move in pairs(W.moves) do
+        count = count + ((move.state == M.BEGUN or move.state == M.OWED) and 1 or 0)
+    end
+    return count
+end
+
+--@ Starts the resource on what the tables have
+
+local FILES <const> = {
+    "shared/domain/number", "shared/domain/limits", "shared/domain/move", "shared/domain/wire", "shared/domain/book",
+}
+local SERVER <const> = { "locks", "people", "accounts", "history", "main_account", "moves", "places", "main", "exports", "clean" }
+
+function W.boot(change)
+    handlers, threads = {}, {}
+    W.down, W.players, W.leaving = false, {}, {}
+    W.events, W.sent, W.said, W.flags, W.logs, W.commands, W.decoys, W.out = {}, {}, {}, {}, {}, {}, {}, {}
+    W.crashAt, W.failAt, W.failHow, W.failRate, W.refuse, W.noSave, W.steps = nil, nil, nil, nil, nil, nil, 0
+    GlobalState = {}
+    exports = setmetatable({}, { __call = function(_, name, fn)
+        W.out[name] = function(...)
+            W.exporting = W.turn
+            return fn(...)
+        end
+    end })
+    Config = nil
+    load_module("raven_lib/shared/domain/things.lua")
+    load_module("raven_lib/shared/domain/row.lua")
+    load_module("raven_lib/adapters/hooks.lua")
+    load_module("raven_banking/config/config.general.lua")
+    load_module("raven_banking/config/config.locale.lua")
+    load_module("raven_banking/config/config.events.lua")
+    load_module("raven_banking/config/config.accounts.lua")
+    load_module("raven_banking/config/config.channels.lua")
+    Config.Places = {
+        { name = "atm", channel = "atm", points = { vector3(0.0, 0.0, 0.0), vector3(100.0, 0.0, 0.0) }, models = { "prop_atm_01" } },
+        { name = "bank", channel = "branch", label = "The bank", points = vector3(0.0, 0.0, 0.0) },
+    }
+    if change then
+        change(Config)
+    end
+    for _, file in ipairs(FILES) do
+        load_module("raven_banking/" .. file .. ".lua")
+    end
+    M = BankMove
+    W.framework()
+    W.database()
+    load_module("raven_banking/config/functions/config.functions.server.lua")
+    if W.hooks then
+        W.hooks(Config.Hooks)
+    end
+    for _, file in ipairs(SERVER) do
+        load_module("raven_banking/server/" .. file .. ".lua")
+    end
+    W.run(10)
+end
+
+return W

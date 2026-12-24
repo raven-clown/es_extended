@@ -152,6 +152,7 @@ set raven_logs_crafting ""                                              # raven_
 set raven_logs_stealjobs ""                                             # raven_stealjobs, SQL only unless discord = true in raven_logs
 set raven_logs_gameshop ""                                               # raven_gameshop, SQL only unless discord = true in raven_logs
 set raven_logs_radio ""                                                  # raven_radiolist, SQL only unless discord = true in raven_logs
+set raven_logs_banking ""                                                # raven_banking, SQL only unless discord = true in raven_logs
 ## Key for the log page at http://<server>:30120/raven_logs/ (24 characters or more, empty keeps it closed).
 set raven_logs_token ""
 ## Public address of the log page, so Discord can show screenshots and link videos.
@@ -293,6 +294,11 @@ ensure raven_fashions
 ## Item pictures come from raven_inventory unless you point this replicated convar elsewhere:
 # setr raven_item_images "nui://my_images/items"
 ensure raven_economy
+
+## Bank: accounts, ATMs, branches and transfers. Replaces esx_banking, stop that one first. Needs oxmysql and raven_lib.
+## /bankscan saves the ATMs of added maps, for whoever has this ace:
+# add_ace group.admin command.bankscan allow
+ensure raven_banking
 
 ## A phone with messages, calls, contacts, photos, clock, weather, notes and an app store. Optional. Add the item of sql/raven_phone.sql
 ## first. Players load its pictures through the port of this server. Resources with apps for it start after it.

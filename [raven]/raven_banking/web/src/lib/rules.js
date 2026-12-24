@@ -1,0 +1,34 @@
+export function feeOf(rule, amount) {
+  const fee = rule?.fee;
+  if (!fee || !(amount > 0)) return 0;
+  return fee.flat + Math.floor((amount * fee.percent) / 100 + 0.5);
+}
+
+export function mostOf(rule, have, hard) {
+  let amount = Math.max(0, Math.min(hard, rule?.most ?? hard, have));
+  const fits = (n) => n === 0 || n + feeOf(rule, n) <= have;
+  if (fits(amount)) return amount;
+  let low = 0;
+  while (low < amount) {
+    const middle = Math.ceil((low + amount) / 2);
+    if (fits(middle)) low = middle;
+    else amount = middle - 1;
+  }
+  return low;
+}
+
+export function problem(action, rule, amount, have, hard) {
+  if (!(amount > 0)) return "empty";
+  if (rule?.least && amount < rule.least) return "least";
+  if (amount > Math.min(hard, rule?.most ?? hard)) return "most";
+  if (amount + feeOf(rule, amount) > have) return action === "deposit" ? "no_cash" : "no_money";
+  return null;
+}
+
+export function afterwards(action, balance, amount, fee) {
+  return action === "deposit" ? balance + amount : balance - amount - fee;
+}
+
+export function counted(accounts, kind) {
+  return accounts.filter((account) => account.kind === kind).length;
+}
