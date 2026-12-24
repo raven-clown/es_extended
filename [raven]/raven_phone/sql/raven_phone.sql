@@ -129,5 +129,24 @@ CREATE TABLE IF NOT EXISTS `raven_phone_plans` (
     KEY `due` (`due`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
 
+CREATE TABLE IF NOT EXISTS `raven_phone_bills` (
+    `id` BIGINT UNSIGNED NOT NULL,
+    `chat` BIGINT UNSIGNED NOT NULL,
+    `owner` INT UNSIGNED NOT NULL,
+    `account` VARCHAR(20) NOT NULL,
+    `amount` BIGINT UNSIGNED NOT NULL,
+    `note` VARCHAR(240) NOT NULL DEFAULT '',
+    `closed` TINYINT UNSIGNED NOT NULL DEFAULT 0,
+    PRIMARY KEY (`id`),
+    KEY `chat` (`chat`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
+
+CREATE TABLE IF NOT EXISTS `raven_phone_bill_people` (
+    `bill` BIGINT UNSIGNED NOT NULL,
+    `uid` INT UNSIGNED NOT NULL,
+    `state` TINYINT UNSIGNED NOT NULL DEFAULT 0,
+    PRIMARY KEY (`bill`, `uid`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
+
 INSERT IGNORE INTO `items` (`name`, `label`, `weight`) VALUES
     ('phone_pro_max', 'R18 Pro Max', 1);

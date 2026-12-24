@@ -16,6 +16,9 @@ exports.raven_phone:notify(playerId, { app = "contacts", title = "Garage", text 
 - Calls with a second call on hold, merging into one call, a hidden number, and numbers of services that ring at everybody on duty
 - Speaker in a call, so people next to the phone hear the others
 - People nearby hear a phone ring, quieter with every step away. A silent phone vibrates and is heard by nobody else
+- The accounts of the bank with their history, and money for a phone number, a contact or an account. Every payment has a slip
+- A contact or the number of an account for somebody nearby, offered to one of them or as a code the others scan. An account can carry the amount that is asked for
+- Money in a chat: send it, ask for it, split a sum in a group and see who paid, or share the number of an account. The slip is written by the server after the bank said yes
 - Two clocks on every screen: the time where the player lives and the time in the city
 - Pictures by link, with Ctrl and V, or from a file. The server loads a link once, checks it and keeps its own copy
 - The picture and the name of a profile are what everybody sees who has the number
@@ -25,7 +28,7 @@ exports.raven_phone:notify(playerId, { app = "contacts", title = "Garage", text 
 - Everything is in `config`: items, numbers, limits, sites, sounds, movements, texts. What is turned off there is nowhere on the phone, and the server refuses it
 - Nothing runs on the server while nobody uses a phone, and nothing is drawn while it is put away
 
-The camera, the world feed and the bank are not part of this version.
+The camera and the world feed are not part of this version.
 
 ## The apps
 
@@ -37,6 +40,7 @@ The camera, the world feed and the bank are not part of this version.
 | Photos | The pictures of the player. Add one, look at it, use it as wallpaper or profile picture |
 | Clock | Alarms, timers and a stopwatch with laps |
 | Calendar | A month, what is on each day, appointments that come again, reminders, notes from the notes app |
+| Bank | The accounts of the player and what came and went, sending money, slips, a notification when somebody pays. It is only there while a bank runs |
 | Weather | How warm it is, the next hours and days, and whether the power is out |
 | Notes | Saved while typing, can be pinned |
 | Calculator | Knows multiplication before addition, percent, and what was calculated before. Works with the keyboard |
@@ -50,6 +54,8 @@ The camera, the world feed and the bank are not part of this version.
 - oxmysql
 
 [raven_weather](../raven_weather/README.md) and [raven_logs](../raven_logs/README.md) are used when they run. They are not needed. Without raven_weather, or with its real weather switched off in its config, the weather app shows the weather of the game and no forecast. Another weather script goes into the hooks `Weather` and `Forecast`. Calls need pma-voice, without it a call connects but nobody hears anything.
+
+The bank app is for raven_banking with its exports `getInfo`, `getAccounts`, `getAccount`, `getHistory`, `getRecent`, `lookup` and `pay`, and its event `raven_banking:changed`. Without a bank the app is nowhere on the phone. The bank moves the money and decides who may send how much and what it costs, the phone only asks. Another bank goes into `config/functions/config.bank.server.lua`, nothing else has to change. The cards with money in a chat need it too, and are not in the menu without it.
 
 ## Install
 
@@ -214,12 +220,14 @@ From a client script `addApp` is the same without `playerId` in the functions.
 | `config/config.messages.lua` | Lengths, groups, colours of chats, limits, how long messages are kept |
 | `config/config.calls.lua` | Ringing, people in a call, speaker, services, how long calls are kept |
 | `config/config.plans.lua` | How many appointments, reminders to choose from, how long old ones are kept |
+| `config/config.bank.lua` | Rows that load at once, which money shows a notification, wrong numbers |
+| `config/config.share.lua` | How near somebody has to be, how long an offer and a code last, how many somebody can hand out, requests for money in chats |
 | `config/config.pictures.lua` | Ways to add a picture, sites, sizes, limits |
 | `config/config.sounds.lua` | Ring tones and notification sounds, written as notes, vibrating, what people nearby hear, alarms, do not disturb |
 | `config/config.weather.lua` | What each weather looks like and how warm it is |
 | `config/config.locale.lua` | All texts |
-| `config/config.database.lua`, `config/config.database.talk.lua`, `config/config.database.plans.lua` | Tables and queries |
-| `config/functions` | Framework, voice, hooks and where pictures are stored |
+| `config/config.database.lua`, `config/config.database.talk.lua`, `config/config.database.plans.lua`, `config/config.database.bills.lua` | Tables and queries |
+| `config/functions` | Framework, voice, bank, hooks and where pictures are stored |
 
 The style of the page can be changed in `html/custom.css`, without building.
 

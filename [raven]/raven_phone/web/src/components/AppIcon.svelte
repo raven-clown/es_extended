@@ -1,4 +1,5 @@
 <script>
+  import { rosette } from "../lib/money.js";
   import Icon from "./Icon.svelte";
   import { phone, t } from "../lib/phone.svelte.js";
 
@@ -9,6 +10,7 @@
     contacts: ["#f3efe8", "#cfc8bd"],
     photos: ["#ffffff", "#eceef2"],
     clock: ["#1b1d22", "#08090b"],
+    bank: ["#23806a", "#0a3c37"],
     calendar: ["#ffffff", "#e9ecf2"],
     weather: ["#2f8fe8", "#8fd0ff"],
     notes: ["#fffdf4", "#f4ead0"],
@@ -50,6 +52,10 @@
         <path d="M32 32V20.5" transform="rotate({hour} 32 32)" stroke="#15171b" stroke-width="4" stroke-linecap="round" />
         <path d="M32 32V16" transform="rotate({minute} 32 32)" stroke="#15171b" stroke-width="2.8" stroke-linecap="round" />
         <path d="M32 36V14.5" transform="rotate(200 32 32)" stroke="#0aaffb" stroke-width="1.6" /><circle cx="32" cy="32" r="2.4" fill="#0aaffb" />
+      {:else if app.id === "bank"}
+        <path d={rosette("bank", 25)} transform="translate(7 7)" fill="none" stroke="#9fe0c8" stroke-width=".9" stroke-opacity=".85" />
+        <circle cx="32" cy="32" r="11.5" fill="#f4e3b2" /><circle cx="32" cy="32" r="8.6" fill="none" stroke="#b98f3a" stroke-width="1.3" />
+        <path d="M28.300 34.800 32 27.500l3.700 7.300zM27.800 36.800h8.400" fill="#8a6420" stroke="#8a6420" stroke-width="1.300" stroke-linejoin="round" stroke-linecap="round" />
       {:else if app.id === "calendar"}
         <text x="32" y="20.5" text-anchor="middle" fill="#0a8be4" font-size="12.5" font-weight="600">{weekday}</text>
         <text x="32" y="51" text-anchor="middle" fill="#1b1e26" font-size="34" font-weight="500" letter-spacing="-1">{now.getDate()}</text>

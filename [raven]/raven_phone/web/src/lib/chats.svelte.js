@@ -1,7 +1,8 @@
 import { ask, send as tell } from "./nui.js";
 import { can, complain, notify, phone, t } from "./phone.svelte.js";
+import { money } from "./bank.svelte.js";
 import { faceOf, loadPeople, nameOf } from "./people.svelte.js";
-import { DATE, EVENT, GONE, GROUP, MUTED, PAIR, PICTURE, PLACE, CARD, SERVICE, merge, readBody, timeOf } from "./talk.js";
+import { ACCOUNT, BILL, DATE, EVENT, GONE, PAID, GROUP, MUTED, PAIR, PICTURE, PLACE, CARD, SERVICE, merge, readBody, timeOf } from "./talk.js";
 
 const NAME_MS = 1500;
 const TYPING_MS = 5000;
@@ -54,6 +55,9 @@ export function brief(kind, body) {
   if (kind === PLACE) return t("chat_place");
   if (kind === CARD) return t("chat_card", v.name);
   if (kind === DATE) return t("chat_date", v.title);
+  if (kind === ACCOUNT) return t("chat_account");
+  if (kind === BILL) return [t("chat_bill_line", money(v.amount)), v.note].filter(Boolean).join("  ");
+  if (kind === PAID) return [t("chat_paid_line", money(v.amount)), v.note].filter(Boolean).join("  ");
   if (kind === EVENT) return ["name", "add", "kick", "plan", "unplan"].includes(v.what) ? t(`event_${v.what}`, v.name) : v.what === "leave" ? t("event_leave", v.name) : t(`event_${v.what}`);
   return v.text;
 }
@@ -172,6 +176,14 @@ export async function sendTo(room, kind, body, ref = null, again = null) {
   }
   toList(id, { last: message, sender: phone.me.uid, what: kind, body: clean, unread: 0, ...(room.id || rowOf(id) ? {} : { number: room.number, name: room.name, picture: room.picture, uid: room.uid }) });
   return id;
+}
+
+// A message the server wrote for this player: money cards are not made by the page
+export function written(id, message, kind, body) {
+  const room = chats.rooms[id];
+  const sender = phone.me.uid;
+  if (room) room.messages = merge(room.messages, [{ id: message, key: message, at: timeOf(message), sender, kind, body, ref: null }]);
+  toList(id, { last: message, sender, what: kind, body, unread: 0 });
 }
 
 async function announce(id, [, sender, kind, body], [what, name, picture, number, shown, face, nick]) {

@@ -332,6 +332,47 @@ local function talk(D, by)
         world.cleaned = (world.cleaned or "") .. "plans "
         return 0
     end
+    world.db.bills = {}
+    function D.CreateBills() end
+    function D.SaveBill(b)
+        Wait(5)
+        local people = {}
+        for _, uid in ipairs(b.people) do
+            people[uid] = 0
+        end
+        world.db.bills[b.id] = { id = b.id, chat = b.chat, owner = b.owner, account = b.account, amount = b.amount, note = b.note, closed = 0, people = people }
+        return true
+    end
+    function D.Bills(ids)
+        local bills, rows = {}, {}
+        for _, id in ipairs(ids) do
+            local b = world.db.bills[id]
+            bills[#bills + 1] = b
+            for uid, state in pairs(b and b.people or {}) do
+                --@ The way the driver gives numbers back
+                rows[#rows + 1] = { bill = id + 0.0, uid = uid, state = state }
+            end
+        end
+        return bills, rows
+    end
+    function D.BillState(id, uid, state)
+        local b = world.db.bills[id]
+        if b.people[uid] ~= 1 then
+            b.people[uid] = state
+        end
+    end
+    function D.CloseBill(id) world.db.bills[id].closed = 1 end
+    function D.DropBills(chat)
+        for id, b in pairs(world.db.bills) do
+            if b.chat == chat then
+                world.db.bills[id] = nil
+            end
+        end
+    end
+    function D.CleanBills()
+        world.cleaned = (world.cleaned or "") .. "bills "
+        return 0
+    end
     function D.Messages(chat, uid, from, to, most)
         return cut(sorted(messages, function(m)
             local hidden = reaction(chat, m.id, uid)
@@ -590,18 +631,73 @@ local function database()
     end
 end
 
+--@ A bank with an account for each character, all it is asked for is in world.bank.asked
+local function fakeBank()
+    local bank = { on = true, asked = {}, refs = {}, money = { ["char:one"] = 5000, ["char:2"] = 100 } }
+    local numbers = { ["char:one"] = "1000000001", ["char:2"] = "1000000002", ["char:3"] = "1000000003" }
+    world.bank = bank
+    local function find(to)
+        for identifier, number in pairs(numbers) do
+            if type(to) == "table" and to.identifier == identifier or to == number then
+                return identifier, number
+            end
+        end
+    end
+    Config.BankReady = function() return bank.on end
+    Config.BankSign = function() return "$" end
+    Config.BankLook = function(id)
+        local identifier = world.players[id].identifier
+        return { accounts = { { number = numbers[identifier], label = "Main", color = "#0aaffb", balance = bank.money[identifier] } }, recent = {}, sign = "$", format = "###", note = 60 }
+    end
+    Config.BankHistory = function(_, identifier, number, before, count)
+        bank.asked[#bank.asked + 1] = { "past", number, before or false, count }
+        if numbers[identifier] ~= number then
+            return nil, "not_yours"
+        end
+        return { { id = 7, at = 1, kind = "transfer", amount = -5, after = 10, number = 1000000002 } }
+    end
+    Config.BankWho = function(_, _, to, amount)
+        local identifier, number = find(to)
+        if not identifier then
+            return nil, "bad_number"
+        end
+        return { number = number, person = identifier, own = false, fee = amount and 3 or 0 }
+    end
+    Config.BankPay = function(id, from, to, amount, note, ref)
+        Wait(50)
+        bank.asked[#bank.asked + 1] = { "pay", from, amount, note or false, ref }
+        if bank.why then
+            return false, bank.why, bank.extra
+        end
+        if bank.refs[ref] then
+            return true, bank.refs[ref], false, 3
+        end
+        local payer, target = world.players[id].identifier, find(to)
+        if bank.money[payer] < amount then
+            return false, "no_money"
+        end
+        bank.money[payer] = bank.money[payer] - amount
+        bank.money[target] = bank.money[target] + amount
+        bank.refs[ref] = 100 + #bank.asked
+        return true, bank.refs[ref], false, 3
+    end
+    Config.BankWatch = function(change) bank.change = change end
+end
+
 local function run(manifest, block)
     for path in manifest:match(block .. "%s*(%b{})"):gmatch('"([^"]+)"') do
         if path ~= "@oxmysql/lib/MySQL.lua" and path ~= "@raven_core/console.lua" then
             load_module(path:sub(1, 1) == "@" and path:sub(2) or "raven_phone/" .. path)
         end
-        if path == "config/config.database.plans.lua" then
+        if path == "config/config.database.bills.lua" then
             database()
         elseif path == "config/functions/config.voice.server.lua" then
             world.voice = {}
             Config.VoiceReady = function() return true end
             Config.VoiceStart = function(id, channel) world.voice[id] = channel end
             Config.VoiceStop = function(id) world.voice[id] = nil end
+        elseif path == "config/functions/config.bank.server.lua" then
+            fakeBank()
         end
     end
 end
@@ -615,7 +711,7 @@ local function start(before)
             [2] = { identifier = "char:two", items = {}, job = { name = "none", grade = 0 } },
         },
     }
-    for _, name in ipairs({ "Config", "PhoneText", "PhoneNumber", "PhoneSettings", "PhoneApps", "PhonePicture", "PhoneSecret", "PhonePeople", "PhonePictures", "PhoneServerApps", "PhoneChat", "PhoneCall", "PhoneQuota", "PhoneUse", "PhoneOutbox", "PhoneChats", "PhoneCalls", "PhonePlan", "PhonePlans", "PhoneAround" }) do
+    for _, name in ipairs({ "Config", "PhoneText", "PhoneNumber", "PhoneSettings", "PhoneApps", "PhonePicture", "PhoneSecret", "PhonePeople", "PhonePictures", "PhoneServerApps", "PhoneChat", "PhoneCall", "PhoneQuota", "PhoneUse", "PhoneOutbox", "PhoneChats", "PhoneCalls", "PhonePlan", "PhonePlans", "PhoneAround", "PhoneBank", "PhoneMoney", "PhoneBills", "PhoneShare" }) do
         _G[name] = nil
     end
     local manifest = __read("raven_phone/fxmanifest.lua")
@@ -1878,5 +1974,307 @@ test("old_messages_and_calls_are_cleaned_once_a_day", function()
     town()
     Config.CleanAt = "00:00"
     pass(200000)
-    eq(world.cleaned, "messages reactions calls plans ")
+    eq(world.cleaned, "messages reactions calls plans bills ")
+end)
+
+local function bank(id, what, ...)
+    world.sent = {}
+    fire(id, "bank", 5, what, ...)
+    local answer = last("answer", id)
+    if not answer then
+        return "silent"
+    end
+    return answer[4], key(answer[5]), answer[6]
+end
+
+local REF <const> = "abcdefgh12345678"
+
+test("the_bank_app_shows_accounts_and_their_history", function()
+    town()
+    local look = bank(1, "look")
+    eq(look.accounts, { { "1000000001", false, "Main", "#0aaffb", 5000 } })
+    eq({ look.sign, look.phones, look.page }, { "$", true, 25 })
+    eq(bank(1, "past", "1000000001")[1], { 7, 1, "transfer", -5, 10, false, "1000000002", false, false, false })
+    eq(world.bank.asked[1], { "past", "1000000001", false, 25 })
+    eq(select(2, bank(1, "past", "1000000002")), "bank_not_yours")
+    for _, bad in ipairs({ "", "1 or 1", ("1"):rep(21), {}, 5 }) do
+        eq(select(2, bank(1, "past", bad)), "failed")
+    end
+    eq(select(2, bank(1, "past", "1000000001", "x")), "failed")
+    world.bank.on = false
+    eq(select(2, bank(1, "look")), "bank_not_ready")
+end)
+
+test("money_goes_to_a_phone_number_or_an_account_once", function()
+    local n = town()
+    eq(bank(1, "who", "1000000001", "phone", n[2], 500), { "1000000002", "char:2", false, 3 })
+    eq(bank(1, "who", "1000000001", "account", "1000000002"), { "1000000002", "char:2", false, 0 })
+    local paid = bank(1, "pay", "1000000001", "phone", n[2], 500, " lunch ", REF)
+    eq({ paid[2], paid[3], world.bank.money["char:one"], world.bank.money["char:2"] }, { false, 3, 4500, 600 })
+    eq(world.bank.asked[1][4], "lunch")
+    eq(bank(1, "pay", "1000000001", "phone", n[2], 500, "lunch", REF)[1], paid[1])
+    eq(world.bank.money["char:one"], 4500)
+    eq(bank(2, "pay", "1000000002", "phone", n[1], 1, "", REF)[1] ~= paid[1], true)
+end)
+
+test("amounts_and_refs_that_no_page_sends_never_reach_the_bank", function()
+    local n = town()
+    for _, bad in ipairs({ 0, -5, 1.5, 0 / 0, math.huge, "5", 1e13, {}, true }) do
+        eq(select(2, bank(1, "pay", "1000000001", "phone", n[2], bad, "", REF)), "bank_bad_amount")
+    end
+    for _, bad in ipairs({ "", "short", "has space 123", ("a"):rep(33), 5 }) do
+        eq(select(2, bank(1, "pay", "1000000001", "phone", n[2], 5, "", bad)), "failed")
+    end
+    eq(select(2, bank(1, "pay", "1000000001", "char", "char:2", 5, "", REF)), "bank_refused")
+    eq(select(2, bank(1, "pay", "1000000001", "account", "main:char:2", 5, "", REF)), "bank_bad_number")
+    eq(#world.bank.asked, 0)
+end)
+
+test("the_bank_says_no_with_a_number_or_its_own_words", function()
+    local n = town()
+    world.bank.why, world.bank.extra = "most", 300
+    local _, why, extra = bank(1, "pay", "1000000001", "phone", n[2], 500, "", REF)
+    eq({ why, extra }, { "bank_most", 300 })
+    world.bank.why, world.bank.extra = "something_new", nil
+    eq(select(2, bank(1, "pay", "1000000001", "phone", n[2], 500, "", REF)), "bank_refused")
+    world.bank.why = "The vault is on fire"
+    eq(select(2, bank(1, "pay", "1000000001", "phone", n[2], 500, "", REF)), "The vault is on fire")
+end)
+
+test("guessing_phone_numbers_ends", function()
+    town()
+    for _ = 1, Config.Bank.wrong.most do
+        eq(select(2, bank(1, "who", "1000000001", "phone", "0000000000")), "number_none")
+    end
+    local _, why, extra = bank(1, "who", "1000000001", "phone", "0000000000")
+    eq({ why, extra }, { "bank_wrong_numbers", 5 })
+end)
+
+test("money_that_comes_in_is_told_and_the_rest_only_to_an_open_phone", function()
+    town()
+    local function change(identifier, kind, amount)
+        world.sent = {}
+        world.bank.change({ identifier = identifier, number = 1000000002, kind = kind, amount = amount, after = 9, person = "Player 1" })
+        return last("push", 2)
+    end
+    local push = change("char:2", "transfer", 50)
+    eq({ push[3], push[4], push[5], push[6], push[7], push[8], push[10], push[11] }, { "bank", "1000000002", "transfer", 50, 9, "Player 1", true, "$" })
+    eq(change("char:2", "script", 50), nil)
+    eq(change("char:2", "transfer", -50), nil)
+    eq(change("char:nobody", "transfer", 50), nil)
+    fire(2, "open", true, 1, false, true)
+    bank(2, "look")
+    eq(change("char:2", "script", 50)[10], false)
+    fire(2, "open", false, 1, false)
+    eq(change("char:2", "script", 50), nil)
+end)
+
+test("a_phone_can_pay_accounts_only_or_have_no_bank_at_all", function()
+    local n = town(function() Config.Features.phoneNumber = false end)
+    eq(select(2, bank(1, "who", "1000000001", "phone", n[2])), "bank_refused")
+    eq(bank(1, "look").phones, false)
+    town(function()
+        for _, app in ipairs(Config.Apps) do
+            if app.id == "bank" then
+                app.enable = false
+            end
+        end
+    end)
+    eq(world.net.bank, nil)
+    n = town(function() Config.Features.transfer = false end)
+    eq(bank(1, "look").accounts[1][1], "1000000001")
+    eq(bank(1, "who", "1000000001", "phone", n[2]), "silent")
+    eq(bank(1, "pay", "1000000001", "phone", n[2], 5, "", REF), "silent")
+end)
+
+--@ With a room of two, or of everybody given
+local function chatting(n, group)
+    if group then
+        return (ask(1, "chat", "group", "Trip", nil, group))
+    end
+    return ask(1, "chat", "send", n[2], 1, "hello")[1]
+end
+
+local ONE <const>, TWO <const> = "1000000001", "1000000002"
+
+test("asking_for_money_in_a_chat_is_paid_once_and_everybody_sees_it", function()
+    local n = town()
+    local room = chatting(n)
+    local made = ask(1, "bill", "make", room, ONE, 40, " noodles ", false)
+    eq(made[2]:match("^%d+ (.+)$"), "40 1 noodles")
+    local arrived = pushed(2, "message")[1]
+    eq({ arrived[5][3], arrived[5][4] }, { 8, made[2] })
+    local id = math.tointeger(made[2]:match("^%d+"))
+    eq(ask(2, "bill", "look", { id + 0.0 })[1], { id, 1, ONE, 40, "noodles", false, { { 2, 0 } } })
+    eq(select(2, ask(3, "bill", "pay", id, "1000000001")), "bill_gone")
+    eq(ask(3, "bill", "look", { id }), {})
+    eq(select(2, ask(1, "bill", "pay", id, ONE)), "bill_gone")
+    eq(ask(2, "bill", "pay", id, TWO)[2], false)
+    eq({ world.bank.money["char:one"], world.bank.money["char:2"] }, { 5040, 60 })
+    eq({ select(4, table.unpack(pushed(1, "bill")[1])) }, { id, 2, 1 })
+    eq(select(2, ask(2, "bill", "pay", id, TWO)), "bill_paid")
+    eq(select(2, ask(2, "bill", "refuse", id)), "bill_gone")
+    eq(world.bank.money["char:2"], 60)
+end)
+
+test("a_bill_the_bank_paid_but_nobody_wrote_down_is_not_paid_twice", function()
+    local n = town()
+    local room = chatting(n)
+    ask(1, "bill", "make", room, ONE, 40, "", false)
+    local id, bill = next(world.db.bills)
+    ask(2, "bill", "pay", id, TWO)
+    bill.people[2] = 0
+    ask(2, "bill", "pay", id, TWO)
+    eq({ bill.people[2], world.bank.money["char:2"] }, { 1, 60 })
+end)
+
+test("money_the_bank_still_works_on_is_not_paid_yet", function()
+    local n = town()
+    local room = chatting(n)
+    ask(1, "bill", "make", room, ONE, 40, "", false)
+    local id, bill = next(world.db.bills)
+    Config.BankPay = function() return true, 7, true, 0 end
+    eq(ask(2, "bill", "pay", id, TWO)[2], true)
+    eq(bill.people[2], 0)
+    eq(#ask(1, "bill", "send", room, 2, ONE, 5, "", REF), 3)
+    eq(#pushed(2, "message"), 0)
+end)
+
+test("a_group_shares_a_bill_and_who_asked_can_take_it_back", function()
+    local n = town()
+    local room = chatting(n, { n[2], n[3], n[4] })
+    eq(select(2, ask(1, "bill", "make", room, ONE, 10, "", {})), "bill_nobody")
+    eq(select(2, ask(1, "bill", "make", room, ONE, 10, "", { 1, 5, 99 })), "bill_nobody")
+    ask(1, "bill", "make", room, ONE, 10, "", { 2, 3.0, 3, 5, "x" })
+    local id, bill = next(world.db.bills)
+    eq(bill.people, { [2] = 0, [3] = 0 })
+    eq(ask(3, "bill", "refuse", id), true)
+    eq(#pushed(4, "bill"), 1)
+    eq(select(2, ask(4, "bill", "pay", id, "1000000004")), "bill_gone")
+    eq(select(2, ask(2, "bill", "close", id)), "bill_gone")
+    eq(ask(1, "bill", "close", id), true)
+    eq(select(2, ask(2, "bill", "pay", id, TWO)), "bill_gone")
+    town(function() Config.Features.split = false end)
+end)
+
+test("only_an_own_account_and_a_real_amount_can_be_asked_for", function()
+    local n = town()
+    local room = chatting(n)
+    eq(select(2, ask(1, "bill", "make", room, TWO, 10, "", false)), "bank_not_yours")
+    for _, bad in ipairs({ 0, -4, 1.5, "10", false, 1e15 }) do
+        eq(select(2, ask(1, "bill", "make", room, ONE, bad, "", false)), "bank_bad_amount")
+    end
+    eq(select(2, ask(3, "bill", "make", room, "1000000003", 10, "", false)), "chat_gone")
+    eq(select(2, ask(1, "bill", "account", room, TWO)), "bank_not_yours")
+    eq(ask(1, "bill", "account", room, ONE)[2], ONE)
+    eq(select(2, ask(1, "chat", "send", room, 8, "5 5 1 fake")), "chat_bad")
+    eq(select(2, ask(1, "chat", "send", room, 9, "5 2 100 fake")), "chat_bad")
+    eq(next(world.db.bills), nil)
+end)
+
+test("money_sent_in_a_chat_leaves_one_slip", function()
+    local n = town()
+    local room = chatting(n)
+    local paid = ask(1, "bill", "send", room, 2, ONE, 30, "taxi", REF)
+    eq(paid[5], paid[1] .. " 2 30 taxi")
+    eq(#pushed(2, "message"), 1)
+    ask(1, "bill", "send", room, 2, ONE, 30, "taxi", "zzzzzzzz12345678")
+    local again = ask(1, "bill", "send", room, 2, ONE, 30, "taxi", REF)
+    eq({ again[1], again[4], #pushed(2, "message"), world.bank.money["char:2"] }, { paid[1], nil, 0, 160 })
+    eq(select(2, ask(1, "bill", "send", room, 3, ONE, 30, "", "yyyyyyyy12345678")), "chat_gone")
+    eq(select(2, ask(1, "bill", "send", room, 1, ONE, 30, "", "yyyyyyyy12345678")), "chat_gone")
+    eq(ask(2, "chat", "block", n[1], true), true)
+    eq(select(2, ask(1, "bill", "send", room, 2, ONE, 30, "", "xxxxxxxx12345678")), "chat_blocked")
+    eq(world.bank.money["char:2"], 160)
+end)
+
+test("bills_have_a_limit_and_every_part_can_be_off", function()
+    local n = town(function() Config.Bills.hour = 2 end)
+    local room = chatting(n)
+    ask(1, "bill", "make", room, ONE, 1, "", false)
+    ask(1, "bill", "make", room, ONE, 1, "", false)
+    eq(select(2, ask(1, "bill", "make", room, ONE, 1, "", false)), "bill_many")
+    n = town(function()
+        local F = Config.Features
+        F.shareAccount, F.bills, F.chatMoney = false, false, false
+    end)
+    room = chatting(n)
+    eq(ask(1, "bill", "account", room, ONE), "silent")
+    eq(ask(1, "bill", "make", room, ONE, 1, "", false), "silent")
+    eq(ask(1, "bill", "send", room, 2, ONE, 1, "", REF), "silent")
+end)
+
+local function share(id, ...)
+    return ask(id, "share", ...)
+end
+
+test("a_contact_goes_to_somebody_nearby_who_says_yes", function()
+    local n = town()
+    world.at = { [1] = 0.0, [2] = 3.0, [3] = 9.0, [4] = 4.0 }
+    world.bucket = { [4] = 7 }
+    fire(2, "open", true, 1, false, true)
+    eq(share(1, "near", "2,3,4,99"), { { 2, false, false, 3 } })
+    ask(2, "self", "profile", "May", "", nil)
+    eq(share(1, "near", "2,3,4,99"), { { 2, "May", false, 3 } })
+    local id = share(1, "give", 2, "contact", n[1])
+    local offer = pushed(2, "share")[1]
+    eq({ offer[4], offer[5], offer[6], offer[8] }, { "offer", id, "Player 1", { "contact", n[1], "Player 1", false } })
+    eq(select(2, share(3, "reply", id, true)), "share_late")
+    eq(share(2, "reply", id, true), true)
+    eq({ select(4, table.unpack(pushed(1, "share")[1])) }, { "answer", id, true })
+    eq(select(2, share(2, "reply", id, true)), "share_late")
+    eq(select(2, share(1, "give", 3, "contact", n[1])), "share_far")
+    eq(select(2, share(1, "give", 1, "contact", n[1])), "share_far")
+    eq(select(2, share(1, "give", 2, "contact", n[3])), "share_gone")
+end)
+
+test("who_does_not_want_it_or_blocked_somebody_gets_nothing", function()
+    local n = town()
+    fire(2, "open", true, 1, false, true)
+    ask(2, "self", "settings", json.encode({ near = false }))
+    eq(share(1, "near", "2,3"), { { 3, false, false, 0 } })
+    eq(select(2, share(1, "give", 2, "contact", n[1])), "share_far")
+    ask(3, "chat", "block", n[1], true)
+    eq(share(1, "near", "2,3"), {})
+    eq(math.type(share(1, "give", 3, "contact", n[1])), "integer")
+    eq(#pushed(3, "share"), 0)
+    n = town(function() Config.Share.offers = 2 end)
+    share(1, "give", 4, "contact", n[1])
+    share(1, "give", 4, "contact", n[1])
+    eq(select(2, share(1, "give", 4, "contact", n[1])), "share_many")
+end)
+
+test("a_code_is_only_read_next_to_the_phone_that_shows_it", function()
+    local n = town()
+    world.at = { [1] = 0.0, [2] = 2.0, [3] = 5.0 }
+    eq(select(2, share(1, "show", "account", TWO)), "bank_not_yours")
+    eq(select(2, share(1, "show", "account", ONE, 0)), "bank_bad_amount")
+    local token = share(1, "show", "account", ONE, 250)
+    eq(#token, 16)
+    eq(share(2, "scan", "1"), {})
+    fire(1, "open", true, 1, false, true)
+    eq(share(2, "scan", "1,3"), { { token, "account", false, false } })
+    eq(share(3, "scan", "1"), {})
+    eq(select(2, share(3, "take", token)), "share_far")
+    eq(select(2, share(2, "take", "x")), "share_far")
+    eq(share(2, "take", token), { "account", ONE, "Player 1", false, "###", 250 })
+    eq(pushed(1, "share")[1][5], false)
+    local next = share(1, "show", "contact", n[1])
+    eq(select(2, share(2, "take", token)), "share_far")
+    share(1, "hide")
+    eq(select(2, share(2, "take", next)), "share_far")
+    share(1, "show", "contact", n[1])
+    pass((Config.Share.minutes + 2) * 60000)
+    eq(share(2, "scan", "1"), {})
+end)
+
+test("sharing_can_be_off_and_hide_who_people_are", function()
+    local n = town(function() Config.Share.names = false end)
+    eq(share(1, "near", "2"), { { 2, false, false, 0 } })
+    n = town(function() Config.Features.near = false end)
+    eq({ share(1, "near", "2"), share(1, "give", 2, "contact", n[1]), #share(1, "show", "contact", n[1]) }, { "silent", "silent", 16 })
+    n = town(function() Config.Features.codes = false end)
+    eq({ share(1, "show", "contact", n[1]), share(1, "scan", "2") }, { "silent", "silent" })
+    town(function() Config.Features.near, Config.Features.codes = false, false end)
+    eq(world.net.share, nil)
 end)

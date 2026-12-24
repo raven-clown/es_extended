@@ -264,17 +264,17 @@ if Config.Open.command then
     RegisterKeyMapping(Config.Open.command, L.key_open, "keyboard", Config.Open.key)
 end
 
-local function finish(id, value, why)
+local function finish(id, value, why, extra)
     local cb = pending[id]
     if cb then
         pending[id] = nil
-        cb({ value = value, why = reason(why) })
+        cb({ value = value, why = reason(why), extra = extra })
     end
 end
 
 RegisterNetEvent("raven_phone:answer", finish)
 
-local EVENTS <const> = { self = true, plan = true, picture = true, app = true, chat = true, call = Config.Calls.enable }
+local EVENTS <const> = { self = true, plan = true, bank = true, share = true, bill = true, picture = true, app = true, chat = true, call = Config.Calls.enable }
 
 --@ { event, what, args, count }. Empty places in args are false, a list with holes does not survive the way
 RegisterNUICallback("ask", function(data, cb)
@@ -288,6 +288,11 @@ RegisterNUICallback("ask", function(data, cb)
             cb({ value = value, why = why })
         end)
         return
+    end
+    --@ Who is next to the player is something the page can not know
+    if data.event == "share" and (data.what == "near" or data.what == "scan") then
+        local S = Config.Share
+        args, data.count = { Around.near(data.what == "near" and S.range or S.scan, S.most) }, 1
     end
     lastId = lastId + 1
     local id = lastId
@@ -438,6 +443,7 @@ RegisterNUICallback("ready", function(_, cb)
             messages = { length = M.length, page = M.page, unsend = M.unsend, people = M.people, groupName = M.groupName, nick = M.nick, themes = M.themes, pins = M.pins, mute = M.mute },
             features = Config.Features, plans = Config.Plans, vibrate = Config.Vibrate, around = Config.Around, quiet = Config.Quiet, alarm = Config.Alarm, motion = Config.Motion,
             calls = { enable = Config.Calls.enable, people = Config.Calls.people, hide = Config.Calls.hide, speaker = Config.Calls.speaker.enable, services = services },
+            share = { wait = Config.Share.wait, minutes = Config.Share.minutes }, bills = { note = Config.Bills.note },
             pictures = {
                 enable = P.enable, ways = P.ways, hosts = P.hosts, side = P.side, size = P.size, quality = P.quality, smallSide = P.smallSide, smallSize = P.smallSize,
                 most = P.most, api = address(), files = P.public or address() .. "/p",
@@ -568,11 +574,13 @@ local function notify(value)
 end
 
 --@ Of messages, for a page that shows them right away
-local LIVE <const> = { message = true, read = true, typing = true, react = true, unsent = true, room = true, gone = true, plan = true }
+local LIVE <const> = { message = true, read = true, typing = true, react = true, unsent = true, room = true, gone = true, plan = true, bank = true, bill = true, share = true }
 
 RegisterNetEvent("raven_phone:push", function(what, a, b, ...)
     if what == "notice" then
         notify(a)
+    elseif what == "banks" then
+        send("banks", { on = a })
     elseif what == "number" then
         send("number", { number = a })
     elseif LIVE[what] then
@@ -582,7 +590,7 @@ RegisterNetEvent("raven_phone:push", function(what, a, b, ...)
         elseif what == "gone" then
             badges.messages = b
         end
-        send("live", { what = what, args = { a, b, ... }, has = what ~= "message" and what ~= "plan" or carries() })
+        send("live", { what = what, args = { a, b, ... }, has = what ~= "message" and what ~= "plan" and what ~= "bank" and what ~= "share" or carries() })
     elseif what == "waiting" then
         badges.messages, badges.calls = a, b
         send("badge", { id = "messages", count = a })

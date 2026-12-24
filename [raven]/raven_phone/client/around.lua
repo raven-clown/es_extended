@@ -40,6 +40,8 @@ local function near(range, most)
     return table.concat(ids, ",")
 end
 
+Around.near = near
+
 local function tell(kind, one)
     local ids = near(one.range, one.most)
     if ids ~= one.sent then

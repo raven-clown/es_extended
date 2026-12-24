@@ -10,6 +10,7 @@ Config.Apps = {
     { id = "photos", keep = true, category = "people" },
     { id = "clock", keep = true, category = "tools" },
     { id = "calendar", preinstalled = true, category = "tools" },
+    { id = "bank", preinstalled = true, category = "money" },
     { id = "weather", preinstalled = true, category = "tools" },
     { id = "notes", preinstalled = true, category = "tools" },
     { id = "calculator", preinstalled = true, category = "tools" },

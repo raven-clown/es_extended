@@ -5,6 +5,9 @@
   import { applyMotion, can, dropUnsaved, goHome, isDark, lockPhone, notify, phone, putAway, t, visit } from "./lib/phone.svelte.js";
   import { calls, front, onCalls, RINGING, tone } from "./lib/calls.svelte.js";
   import { forgetChats, onLive, onPlanned } from "./lib/chats.svelte.js";
+  import { bank, forgetBank, onBank, onBanks } from "./lib/bank.svelte.js";
+  import { forgetBills, onBill } from "./lib/bills.svelte.js";
+  import { forgetShare, onShare } from "./lib/share.svelte.js";
   import { forgetPlans, onPlan, plansChanged } from "./lib/plans.svelte.js";
   import { forgetPeople } from "./lib/people.svelte.js";
   import { moves } from "./lib/motion.js";
@@ -49,6 +52,9 @@
     forgetPeople();
     forgetChats();
     forgetPlans();
+    forgetBank();
+    forgetBills();
+    forgetShare();
   }
   onPlanned(plansChanged);
 
@@ -71,6 +77,8 @@
       const { settings, uid, number, name, about, picture, named, code } = data;
       phone.settings = { ...settings, mute: Array.isArray(settings.mute) ? {} : settings.mute };
       phone.me = { uid, number, name, about: about || "", picture: picture || null, named: named || null, code: code || null };
+      phone.bank = data.bank === true;
+      if (data.sign) bank.sign = data.sign;
       phone.booted = true;
       phone.opened = [];
       phone.app = null;
@@ -106,7 +114,12 @@
     badge: (m) => (phone.badges = { ...phone.badges, [m.id]: m.count }),
     notice: (m) => notify(m.notice),
     calls: onCalls,
-    live: (m) => (m.what === "plan" ? onPlan(m.args, m.has) : onLive(m)),
+    live(m) {
+      const run = { plan: onPlan, bank: onBank, bill: onBill, share: onShare }[m.what];
+      if (run) run(m.args, m.has);
+      else onLive(m);
+    },
+    banks: (m) => onBanks(m.on === true),
     goto: goTo,
     refresh: (m) => (phone.refresh = { ...m, seq: Math.random() }),
     near: (m) => hearNear(phone.cfg.tones, m),

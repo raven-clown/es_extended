@@ -21,7 +21,7 @@ export async function send(name, body = {}) {
 // A list with empty places does not survive the way to the game, so they travel as false
 export async function ask(event, what, ...args) {
   const answer = await send("ask", { event, what, args: args.map((v) => v ?? false), count: args.length });
-  return { value: answer?.value, why: answer?.why || (answer?.value === undefined || answer?.value === false ? "failed" : null) };
+  return { value: answer?.value, extra: answer?.extra, why: answer?.why || (answer?.value === undefined || answer?.value === false ? "failed" : null) };
 }
 
 // Frames of apps can post messages too. Only the game and the page itself are listened to here

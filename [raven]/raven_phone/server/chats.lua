@@ -841,6 +841,7 @@ function ASK.leave(person, id)
         rooms[id] = nil
         Config.DatabaseDropRoom(id)
         Config.DatabaseDropPlans(id)
+        Config.DatabaseDropBills(id)
         return person.unread or 0
     end
     if not admins then
@@ -895,7 +896,7 @@ function ASK.report(person, id, message)
     return true
 end
 
---@ For the calendar, whose appointments belong to rooms
+--@ For the calendar and for money, which belong to rooms
 Chats.enter, Chats.shape, Chats.post, Chats.event, Chats.push = enter, shape, post, event, push
 
 ---@return table<integer, table> members by uid, empty when the room is gone

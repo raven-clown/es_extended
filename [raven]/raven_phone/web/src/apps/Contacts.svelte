@@ -9,18 +9,23 @@
   import Row from "../components/Row.svelte";
   import Search from "../components/Search.svelte";
   import Skeleton from "../components/Skeleton.svelte";
+  import Scan from "../components/share/Scan.svelte";
+  import Share from "../components/share/Share.svelte";
   import Profile from "./Profile.svelte";
   import { dial } from "../lib/calls.svelte.js";
   import { block } from "../lib/chats.svelte.js";
   import { copyText } from "../lib/copy.js";
   import { loadPeople, people } from "../lib/people.svelte.js";
-  import { number, openApp, phone, pictureUrl, request, say, t } from "../lib/phone.svelte.js";
+  import { can, installedApps, number, openApp, phone, pictureUrl, request, say, t } from "../lib/phone.svelte.js";
   import { byLetter, digits } from "../lib/rules.js";
 
   let find = $state("");
   let open = $state(null);
   let form = $state(null);
   let mine = $state(false);
+  let scanning = $state(false);
+  let sharing = $state(null);
+  const shares = can("near") || can("codes");
   let asking = $state(false);
   let picking = $state(false);
   let busy = $state(false);
@@ -85,14 +90,17 @@
 </script>
 
 <Page title={t("app_contacts")}>
-  {#snippet right()}<button class="rnd bar press" style="width:46px;height:46px" onclick={() => edit(null)} aria-label={t("contact_new")} disabled={!list}><Icon name="plus" size={25} width={2} /></button>{/snippet}
+  {#snippet right()}<span class="two">{#if can("codes")}<button class="rnd bar press" style="width:46px;height:46px" onclick={() => (scanning = true)} aria-label={t("scan")}><Icon name="scan" size={23} /></button>{/if}<button class="rnd bar press" style="width:46px;height:46px" onclick={() => edit(null)} aria-label={t("contact_new")} disabled={!list}><Icon name="plus" size={25} width={2} /></button></span>{/snippet}
 
+  <div class="own">
   <button class="me press" onclick={() => (mine = true)}>
     {#if phone.me.picture}<img src={pictureUrl(phone.me.picture, true)} alt="" />{/if}
     <Avatar name={phone.me.name} picture={phone.me.picture} size={66} />
     <span><b class="cut">{phone.me.name}</b>{number(phone.me.number)}</span>
-    <em>{t("me")}</em>
+    {#if !shares}<em>{t("me")}</em>{/if}
   </button>
+  {#if shares}<button class="rnd give press" onclick={() => (sharing = { number: phone.me.number, name: phone.me.name, picture: phone.me.picture })} aria-label={t("share")}><Icon name="share" size={23} /></button>{/if}
+  </div>
 
   {#if !list}
     <Skeleton rows={7} height={66} />
@@ -129,9 +137,11 @@
     <div class="do">
       {#if phone.cfg.calls.enable}<button class="press" onclick={() => dial(one.number)}><i class="rnd blue"><Icon name="phone" size={25} solid /></i>{t("do_call")}</button>{/if}
       <button class="press" onclick={() => openApp("messages", { page: "chat", data: { number: one.number, name: one.shown, picture: one.face } })}><i class="rnd blue"><Icon name="chat" size={25} /></i>{t("do_write")}</button>
+      {#if can("transfer") && can("phoneNumber") && installedApps().some((app) => app.id === "bank")}<button class="press" onclick={() => openApp("bank", { page: "pay", data: { number: one.number, name: one.name, picture: face(one) } })}><i class="rnd blue"><Icon name="send" size={25} /></i>{t("do_pay")}</button>{/if}
     </div>
     <div class="group">
       <Row icon="copy" label={t("contact_copy")} onclick={() => copy(number(one.number))} />
+      {#if shares}<Row icon="share" label={t("share_contact")} onclick={() => (sharing = { number: one.number, name: one.name, picture: face(one) })} />{/if}
       <Row icon="star" label={t(one.star ? "contact_unstar" : "contact_star")} onclick={() => save({ ...one, before: one.number, star: !one.star })} />
       <Row icon="block" label={t("chat_block")} onclick={() => (blocking = true)} />
     </div>
@@ -152,12 +162,31 @@
   </Page>
 {/if}
 
+{#if sharing}<Share what="contact" value={sharing.number} title={sharing.name} name={sharing.name} picture={sharing.picture} onclose={() => (sharing = null)} />{/if}
+{#if scanning}<Scan onclose={() => (scanning = false)} />{/if}
 {#if mine}<Profile onback={() => (mine = false)} />{/if}
 {#if picking}<PickPicture none={!!form.picture} onclose={() => (picking = false)} onpick={(name) => (form.picture = name)} />{/if}
 {#if blocking}<Confirm text={t("chat_block_text", one?.name)} yes={t("chat_block")} onyes={shut} onclose={() => (blocking = false)} />{/if}
 {#if asking}<Confirm text={t("contact_delete")} yes={t("delete")} onyes={drop} onclose={() => (asking = false)} />{/if}
 
 <style>
+  .two {
+    display: flex;
+    gap: 8px;
+  }
+  .own {
+    position: relative;
+  }
+  .give {
+    position: absolute;
+    right: 18px;
+    top: 27px;
+    width: 48px;
+    height: 48px;
+    color: #fff;
+    background: rgba(255, 255, 255, 0.2);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3);
+  }
   .me {
     position: relative;
     display: flex;

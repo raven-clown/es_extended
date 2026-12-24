@@ -29,4 +29,22 @@ Config.Features = {
     typing = true,
     read = true,
     report = true,
+
+    --@ In the bank app: sending money, to a phone number and not only to the number of an account, the people of the last transfers,
+    --@ and a slip for everything that came or went
+    transfer = true,
+    phoneNumber = true,
+    recent = true,
+    slip = true,
+
+    --@ Giving a contact to somebody nearby, or as a code others scan. The same for the number of an account
+    near = true,
+    codes = true,
+    shareAccount = true,
+
+    --@ Money in a chat: sending it, asking for it, and asking several people of a group at once. Paying needs transfer,
+    --@ sending needs phoneNumber too
+    chatMoney = true,
+    bills = true,
+    split = true,
 }

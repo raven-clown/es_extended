@@ -47,7 +47,7 @@ end)
 test("a_new_phone_has_every_app_once", function()
     local s = Settings.fresh(Config)
     eq(s.dock, { "calls", "messages", "contacts", "photos" })
-    eq(s.pages, { { "clock", "calendar", "weather", "notes", "calculator", "store", "settings" } })
+    eq(s.pages, { { "clock", "calendar", "bank", "weather", "notes", "calculator", "store", "settings" } })
     eq(Settings.clean(nil, Config), s)
     eq(Settings.clean(s, Config), s)
 end)
@@ -227,4 +227,19 @@ test("a_quota_forgets_after_its_time", function()
     quota.add("a", 0)
     quota.add("a", 500)
     eq({ quota.full("a", 900), quota.full("b", 900), quota.full("a", 1000) }, { true, false, false })
+end)
+
+local Money = load_module("raven_phone/shared/domain/money.lua") or PhoneMoney
+
+test("only_whole_amounts_account_numbers_and_refs_go_to_the_bank", function()
+    eq({ Money.amount(5), Money.amount(5.0), Money.account("1000000001"), Money.isRef("abcdefgh1") }, { 5, 5, "1000000001", true })
+    for _, bad in ipairs({ 0, -1, 1.5, 0 / 0, math.huge, 1e13, "5", true, {} }) do
+        eq(Money.amount(bad), nil)
+    end
+    for _, bad in ipairs({ "", "12a", "main:x", ("1"):rep(21), 5, {} }) do
+        eq(Money.account(bad), nil)
+    end
+    for _, bad in ipairs({ "short", "with space", ("a"):rep(33), 5 }) do
+        eq(Money.isRef(bad), false)
+    end
 end)

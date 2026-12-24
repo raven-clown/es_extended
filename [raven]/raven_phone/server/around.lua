@@ -22,23 +22,33 @@ for _, list in ipairs({ "rings", "pings" }) do
     end
 end
 
+---@return boolean near Both are in the same world and not further apart than this
+function Around.within(playerId, id, range)
+    local me, ped = GetPlayerPed(playerId), GetPlayerPed(id)
+    return me ~= 0 and ped ~= 0 and GetPlayerRoutingBucket(id) == GetPlayerRoutingBucket(playerId) and #(GetEntityCoords(ped) - GetEntityCoords(me)) <= range
+end
+
 ---@param text string "12,40,7"
 local function near(playerId, text, range, most)
     local out, count = {}, 0
-    local at, bucket = GetEntityCoords(GetPlayerPed(playerId)), GetPlayerRoutingBucket(playerId)
     for word in text:gmatch("%d+") do
         local id = math.tointeger(tonumber(word))
         if count >= most then
             break
         end
         if id and id ~= playerId and not out[id] and People.known(id) then
-            local ped = GetPlayerPed(id)
-            if ped ~= 0 and GetPlayerRoutingBucket(id) == bucket and #(GetEntityCoords(ped) - at) <= range + SLACK then
+            if Around.within(playerId, id, range + SLACK) then
                 out[id], count = true, count + 1
             end
         end
     end
     return out
+end
+
+--@ Without the slack, for what players hand to each other
+---@return table<integer, true> ids
+function Around.near(playerId, text, range, most)
+    return near(playerId, text, range - SLACK, most)
 end
 
 --@ Who is in the call hears it anyway

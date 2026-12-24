@@ -2,6 +2,24 @@
 
 All notable changes to raven_phone. Versions follow [semantic versioning](https://semver.org).
 
+## [1.2.0] - 2026-12-24
+
+### Added
+- Bank app: every account with its balance and history, money for a phone number, a contact or the number of an account, what it costs before it is sent, and a slip for everything that came or went
+- Money leaves with a slide to the end. A payment that is sent twice counts once
+- A notification when somebody sends money, `Config.Bank.notify`
+- Balances can be hidden, and stay hidden until the player shows them again
+- Send money from a contact
+- Share a contact or the number of an account with people nearby. They are asked first, and a setting turns it off
+- A code on the screen others nearby scan, for a contact or an account, with an amount if there is one
+- Money in chats: send it to somebody in the chat, ask one person or a group for it, split a sum, and share the number of an account. A request shows who paid, and can be refused or taken back
+- Switches `near`, `codes`, `shareAccount`, `chatMoney`, `bills` and `split` in `config.features.lua`, and distances and limits in `config.share.lua`
+- Tables `raven_phone_bills` and `raven_phone_bill_people`
+- The bank app comes and goes with the bank resource. `config/functions/config.bank.server.lua` is the place for another bank
+
+### Fixed
+- The letter on a profile without a picture is the first consonant in Thai, not the vowel in front of it
+
 ## [1.1.0] - 2026-12-24
 
 ### Added

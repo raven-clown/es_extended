@@ -1,5 +1,6 @@
 local People, Pictures, ServerApps, Use = PhonePeople, PhonePictures, PhoneServerApps, PhoneUse
-local Chats, Calls, Outbox, Chat, Plans, Around = PhoneChats, PhoneCalls, PhoneOutbox, PhoneChat, PhonePlans, PhoneAround
+local Chats, Calls, Outbox, Chat, Plans, Around, Bank = PhoneChats, PhoneCalls, PhoneOutbox, PhoneChat, PhonePlans, PhoneAround, PhoneBank
+local Bills, Share = PhoneBills, PhoneShare
 local Text, Number, Settings, Picture = PhoneText, PhoneNumber, PhoneSettings, PhonePicture
 local LIMITS <const> = Config.Limits
 
@@ -45,6 +46,9 @@ local function boot(person)
     local ok, saved = pcall(json.decode, row.settings or "")
     person.name, person.about, person.picture, person.named = row.name, row.about, row.picture, tonumber(row.named) or 0
     person.codeSize = Config.Features.passcode and tonumber(row.code_size) or 0
+    local settings = Settings.clean(ok and saved or nil, Config)
+    person.near = settings.near
+    local bank = Bank.enabled() and Config.BankReady()
     return {
         uid = person.uid,
         number = person.number,
@@ -53,11 +57,15 @@ local function boot(person)
         picture = row.picture,
         named = person.named > 0 and person.named or nil,
         code = person.codeSize > 0 and person.codeSize or nil,
-        settings = Settings.clean(ok and saved or nil, Config),
+        settings = settings,
         apps = ServerApps.list(),
+        bank = bank,
+        sign = bank and Config.BankSign() or nil,
         now = os.time(),
     }
 end
+
+Share.boot = boot
 
 --@ The same for the phone in the hand and for its light alone
 ---@return string|nil why, integer|nil model
@@ -145,11 +153,13 @@ function SELF.settings(person, text)
     if not ok or type(raw) ~= "table" then
         return false, "failed"
     end
-    local saved = json.encode(Settings.clean(raw, Config))
+    local clean = Settings.clean(raw, Config)
+    local saved = json.encode(clean)
     if #saved > Settings.MOST then
         return false, "settings_big"
     end
     Config.DatabaseSettings(person.uid, saved)
+    person.near = clean.near
     return true
 end
 
@@ -373,7 +383,7 @@ local function answering(table_)
             if not person then
                 return TriggerClientEvent("raven_phone:answer", playerId, id, false, code(why or "failed"))
             end
-            local ok, value, reason = pcall(function()
+            local ok, value, reason, extra = pcall(function()
                 --@ The name and the passcode have to be known here before anything asks for them
                 if person.named == nil and not boot(person) then
                     return false, "failed"
@@ -382,9 +392,9 @@ local function answering(table_)
             end)
             if not ok then
                 Console.error("phone", "%s of %s failed: %s", what, person.identifier, tostring(value))
-                value, reason = false, "failed"
+                value, reason, extra = false, "failed", nil
             end
-            TriggerClientEvent("raven_phone:answer", playerId, id, value, code(reason))
+            TriggerClientEvent("raven_phone:answer", playerId, id, value, code(reason), extra)
         end)
     end
 end
@@ -411,6 +421,25 @@ Config.FrameworkEvent("raven_phone:app", Config.Rates.app, { args = 6, string = 
 Config.FrameworkEvent("raven_phone:chat", Config.Rates.chat, { args = 8, string = 2400 }, Config.WhileDead, answering(Chats.ASK))
 Plans.ASK.save = inTurn(Plans.ASK.save)
 Config.FrameworkEvent("raven_phone:plan", Config.Rates.plan, { args = 10, string = 8200 }, Config.WhileDead, answering(Plans.ASK))
+if Bank.enabled() then
+    if Bank.ASK.pay then
+        Bank.ASK.pay = inTurn(Bank.ASK.pay)
+    end
+    Config.FrameworkEvent("raven_phone:bank", Config.Rates.bank, { args = 8, string = 1000 }, Config.WhileDead, answering(Bank.ASK))
+    for _, what in ipairs({ "make", "pay", "send" }) do
+        Bills.ASK[what] = Bills.ASK[what] and inTurn(Bills.ASK[what])
+    end
+    Config.FrameworkEvent("raven_phone:bill", Config.Rates.bill, { args = 9, string = 1000 }, Config.WhileDead, answering(Bills.ASK))
+    Config.BankWatch(Bank.changed)
+    AddEventHandler("onResourceStart", function(name)
+        if name == Config.BankResource then
+            TriggerClientEvent("raven_phone:push", -1, "banks", true)
+        end
+    end)
+end
+if Config.Features.near or Config.Features.codes then
+    Config.FrameworkEvent("raven_phone:share", Config.Rates.share, { args = 6, string = 200 }, Config.WhileDead, answering(Share.ASK))
+end
 if Config.Calls.enable then
     Config.FrameworkEvent("raven_phone:call", Config.Rates.call, { args = 5, string = 32 }, Config.WhileDead, answering(Calls.ASK))
 end
@@ -462,6 +491,8 @@ local function gone(playerId)
     if not person then
         return
     end
+    Bank.gone(person)
+    Share.gone(person)
     if person.uid then
         Calls.drop(person.uid)
         Chats.left(person)
@@ -483,6 +514,7 @@ Config.DatabaseReady(function()
         Config.DatabaseCreate()
         Config.DatabaseCreateTalk()
         Config.DatabaseCreatePlans()
+        Config.DatabaseCreateBills()
     end)
     if not ok then
         return Console.error("database", "the tables of raven_phone could not be made: %s", tostring(err))
@@ -498,6 +530,9 @@ Config.DatabaseReady(function()
 end)
 
 AddEventHandler("onResourceStop", function(name)
+    if name == Config.BankResource and Bank.enabled() then
+        TriggerClientEvent("raven_phone:push", -1, "banks", false)
+    end
     if name ~= GetCurrentResourceName() then
         return
     end
@@ -538,6 +573,16 @@ local function clean()
         end
         Wait(250)
     end
+    while Config.Bills.keep > 0 do
+        local ok, gone = pcall(Config.DatabaseCleanBills, Chat.idOf(os.time() - Config.Bills.keep * 86400), 1000)
+        if not ok then
+            return Console.error("database", "old bills could not be deleted: %s", tostring(gone))
+        end
+        if (tonumber(gone) or 0) < 1000 then
+            break
+        end
+        Wait(250)
+    end
 end
 
 CreateThread(function()
@@ -546,6 +591,9 @@ CreateThread(function()
         Wait(60000)
         Chats.tidy()
         Calls.tidy()
+        Bank.tidy()
+        Bills.tidy()
+        Share.tidy()
         local now = os.date("*t")
         local at = ("%02d:%02d"):format(now.hour, now.min)
         --@ The first time also catches a server that starts after it

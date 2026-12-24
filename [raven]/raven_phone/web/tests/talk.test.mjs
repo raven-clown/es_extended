@@ -61,3 +61,10 @@ test("pictures keep their shape and pinned chats stay on top", () => {
   assert.deepEqual(T.frame(1920, 1080), { width: 250, height: 141 });
   assert.deepEqual(T.pinnedFirst([{ flags: 0, last: 9 }, { flags: 2, last: 1 }, { flags: 1, last: 10 }]).map((r) => r.last), [1, 10, 9]);
 });
+
+test("money cards are read", () => {
+  assert.deepEqual(T.readBody(T.ACCOUNT, "1004827153"), { number: "1004827153" });
+  assert.deepEqual(T.readBody(T.BILL, "8123456789 350 4 noodles for two"), { id: 8123456789, amount: 350, count: 4, note: "noodles for two" });
+  assert.deepEqual(T.readBody(T.BILL, "8123456789 350 1 "), { id: 8123456789, amount: 350, count: 1, note: "" });
+  assert.deepEqual(T.readBody(T.PAID, "481973 3 1200 fuel"), { ref: "481973", uid: 3, amount: 1200, note: "fuel" });
+});
