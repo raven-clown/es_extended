@@ -186,14 +186,14 @@ function W.character(identifier, cash, bank)
 end
 
 local function save(identifier, live)
-    W.users[identifier] = { cash = live.cash, bank = live.bank, marks = copy(live.marks), job = live.job, grade = live.grade }
+    W.users[identifier] = { cash = live.cash, bank = live.bank, marks = copy(live.marks), job = live.job, grade = live.grade, meta = copy(live.meta) }
 end
 
 function W.enter(playerId, identifier)
     local row = W.users[identifier]
     W.players[playerId] = {
         source = playerId, identifier = identifier, cash = row.cash, bank = row.bank, marks = copy(row.marks),
-        coords = vector3(0.0, 0.0, 0.0), job = row.job or "none", grade = row.grade or 0, items = {},
+        coords = vector3(0.0, 0.0, 0.0), job = row.job or "none", grade = row.grade or 0, items = {}, meta = copy(row.meta or {}),
     }
     W.fire("esx:playerLoaded", playerId)
 end
@@ -399,6 +399,14 @@ function W.framework()
         end
         table.sort(out)
         return out
+    end
+    --@ salary_test.lua puts the module of the core here
+    function Config.FrameworkPaychecks(run, skip)
+        W.paychecks = { run = run, skip = skip }
+        return true
+    end
+    function Config.FrameworkPaid(...)
+        W.paid[#W.paid + 1] = { ... }
     end
     function Config.FrameworkAllowed()
         return W.allowed ~= false
@@ -1604,13 +1612,13 @@ local FILES <const> = {
     "shared/domain/number", "shared/domain/limits", "shared/domain/move", "shared/domain/office", "shared/domain/wire", "shared/domain/envelope", "shared/domain/features", "shared/domain/rights",
     "shared/domain/book", "shared/domain/search",
 }
-local SERVER <const> = { "locks", "people", "accounts", "history", "members", "changes", "main_account", "moves", "places", "main", "remote", "envelopes", "pin", "approvals", "payroll", "schedules", "sharing", "closing", "freeze", "admin", "exports", "clean" }
+local SERVER <const> = { "locks", "people", "accounts", "history", "members", "changes", "main_account", "moves", "places", "main", "remote", "envelopes", "pin", "approvals", "payroll", "schedules", "salaries", "sharing", "closing", "freeze", "admin", "exports", "clean" }
 
 function W.boot(change)
     handlers, threads = {}, {}
     W.down, W.players, W.leaving = false, {}, {}
     W.events, W.sent, W.said, W.flags, W.logs, W.commands, W.decoys, W.out, W.aces = {}, {}, {}, {}, {}, {}, {}, {}, {}
-    W.heard, W.cancels = {}, nil
+    W.heard, W.cancels, W.paid = {}, nil, {}
     W.crashAt, W.failAt, W.failHow, W.failRate, W.refuse, W.noSave, W.steps = nil, nil, nil, nil, nil, nil, 0
     GlobalState = {}
     exports = setmetatable({}, { __call = function(_, name, fn)

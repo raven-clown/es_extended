@@ -38,7 +38,7 @@ One setting belongs to the database, not to this resource. With `innodb_flush_lo
 
 ## Requirements
 
-- raven_core 3.8.0 or newer
+- raven_core 3.8.0 or newer, 3.9.0 for salaries from the account of a job
 - [raven_lib](../../[core]/raven_lib/README.md) 1.11.0 or newer
 - oxmysql
 - Optional: [raven_notify](../raven_notify/README.md) for the text at an ATM, [raven_logs](../raven_logs/README.md) for searching in the logs
@@ -100,7 +100,7 @@ Turning off shared or job accounts deletes nothing. The accounts and their membe
 
 ### Things that start turned off
 
-These six are `false` until you want them. `true` takes the defaults, a table changes them, and every option is explained in `config.features.lua`.
+These seven are `false` until you want them. `true` takes the defaults, a table changes them, and every option is explained in `config.features.lua`.
 
 | Switch | What it does |
 | --- | --- |
@@ -110,12 +110,33 @@ These six are `false` until you want them. `true` takes the defaults, a table ch
 | `payAll` | Whoever manages the account of a job pays everybody of that job at once: who is on duty, who is on the server, or all of them. After a crash it goes on where it stopped, and nobody is paid twice. It counts as a transfer for every limit, but costs no fee. Who left the job in the meantime gets nothing |
 | `schedule` | A transfer that repeats every day, week or month. The first one goes out right away. Dates that went by while the server was off are paid once, and after 3 dates in a row without a payment it stops |
 | `admin` | The window of staff, for whoever has the ace. See below |
+| `salary` | The salaries of a job with an account come out of that account. See below |
 
 ```lua
 card = true,
 pin = { digits = 6, must = true },
 approve = { from = 100000, shared = true },
 ```
+
+### Salaries
+
+raven_core makes the money of every salary from nothing. With `salary` the police are paid by the police: the money leaves the account of the job, the first one when it has several, and shows in its history. The amount, the time and the bonuses stay in `config/server/paycheck.lua` of raven_core, and so do items. A job without an account in `config.accounts.lua` is paid as before.
+
+```lua
+salary = { short = "part", jobs = { "police", "ambulance" } },
+```
+
+`short` is for an account with too little money, a frozen one, and while the bank is stopped:
+
+| | Too little money | Frozen | Bank stopped |
+| --- | --- | --- | --- |
+| `"core"` | Paid in full as before, not from the account | The same | Paid as before |
+| `"part"` | The player gets what is left | Nothing | Nothing |
+| `"none"` | Nothing | Nothing | Nothing |
+
+What was not paid is not owed later. When the database does not answer nobody loses anything, the salary is tried again after a few minutes. Limits and a second person are for what players do, a salary asks neither.
+
+Put enough money into the accounts before you turn it on with `"part"` or `"none"`, a new account is empty.
 
 ### Signs to pay at
 

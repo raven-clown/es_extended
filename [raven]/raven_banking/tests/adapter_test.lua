@@ -143,6 +143,26 @@ test("the marks are saved with the player and gone when there are none", functio
     player.mark({})
 end)
 
+test("salaries: what the core answers, and a core that does not know them", function()
+    boot()
+    local run, got = function() end, nil
+    eq({ Config.FrameworkPaychecks(run) }, { false, "it needs raven_core 3.9.0 or newer" })
+    local answer = { true }
+    exports.raven_core.setPaycheckPayer = function(_, fn, options)
+        got = { fn, options.gone }
+        return table.unpack(answer)
+    end
+    eq({ Config.FrameworkPaychecks(run, true) }, { true })
+    eq(got, { run, "skip" })
+    Config.FrameworkPaychecks(nil)
+    eq(got, { nil, "pay" })
+    answer = { false, "off" }
+    eq({ Config.FrameworkPaychecks(run, false) }, { false, "Config.Paycheck of raven_core does not allow it" })
+    exports.raven_core.finishPaycheck = function(_, ...) got = { ... } end
+    Config.FrameworkPaid(7, 3, 500)
+    eq(got, { 7, 3, 500 })
+end)
+
 test("events run with the player and what was sent, holes too", function()
     boot()
     local got
