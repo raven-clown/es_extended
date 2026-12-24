@@ -314,12 +314,14 @@ end
 ---@return boolean ok
 function Config.DatabaseBegin(payment, parts)
     local list = { add(payment) }
-    local rows, values = {}, {}
+    --@ A bill that is over, or owes less than that, has no number here. That is an error and nothing at all is written. One query for each
+    --@ part, because a database that is not strict takes an empty number in a list of rows
     for i, part in ipairs(parts) do
-        rows[i] = "(?, ?, ?)"
-        values[#values + 1], values[#values + 2], values[#values + 3] = payment.id, part.bill, part.amount
+        list[i + 1] = {
+            query = ("INSERT INTO `%s` (`payment`, `bill`, `amount`) VALUES (?, (SELECT `id` FROM `%s` WHERE `id` = ? AND `state` = ? AND `amount` - `paid` >= ?), ?)"):format(PARTS, BILLS),
+            values = { payment.id, part.bill, B.OPEN, part.amount, part.amount },
+        }
     end
-    list[2] = { query = ("INSERT INTO `%s` (`payment`, `bill`, `amount`) VALUES %s"):format(PARTS, table.concat(rows, ", ")), values = values }
     return run(list)
 end
 

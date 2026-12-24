@@ -328,6 +328,25 @@ local function put(person, playerId, rows, start)
     end
 end
 
+--@ A bill was cancelled, also of somebody whose bills are being read right now
+function Debtors.cancelled(person, id)
+    touched(person.identifier)
+    local debtor = byUid[person.uid]
+    local bill = debtor and debtor.bills[id]
+    if bill then
+        bill.state = Bill.CANCELLED
+        Debtors.remove(debtor, bill)
+    end
+end
+
+--@ The same when nobody knows how it ended
+function Debtors.unclear(person)
+    touched(person.identifier)
+    if byUid[person.uid] then
+        Debtors.unsure(byUid[person.uid])
+    end
+end
+
 --@ Reads the bills of somebody again, after something was finished that was left behind or nobody knows how something ended
 function Debtors.reload(person)
     People.alone(person.uid, function()

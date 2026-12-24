@@ -181,6 +181,37 @@ test("the server takes cash first, then the bank, then savings, and leaves the m
     eq(W.bills[id].state, BillBill.OPEN)
 end)
 
+test("a bill cancelled while the player comes in is never paid", function()
+    for at = 0, 1200, 4 do
+        start()
+        W.quit(1)
+        W.run(3000)
+        local ok, id = W.call(W.out.create, "sara", { amount = 400, reason = "Test", agency = "police", minutes = 0 })
+        assert(ok, tostring(id))
+        local before = W.total()
+        W.enter(1, "sara")
+        W.run(at)
+        local cancelled = W.call(W.out.cancel, id, "no")
+        W.run(120 * 1000)
+        if cancelled then
+            eq({ W.bills[id].state, W.players[1].cash + W.players[1].bank }, { BillBill.CANCELLED, 4000 }, "cancelled after " .. at)
+            eq(BillDebtors.of(1), nil, "still known after " .. at)
+        end
+        check(before, "after " .. at)
+    end
+end)
+
+test("a payment for a bill that is over is not written", function()
+    start()
+    local id = bill(400, { minutes = 60 })
+    W.run(1000)
+    W.bills[id].state = BillBill.CANCELLED
+    eq({ W.call(W.out.pay, 1, id) }, { false, "database" })
+    W.run(30 * 1000)
+    eq({ W.bills[id].paid, W.players[1].cash + W.players[1].bank, BillDebtors.of(1) }, { 0, 4000 })
+    eq(W.unfinished(), 0)
+end)
+
 test("money spent while the payment is written still leaves the minimum", function()
     start()
     W.bank[1101] = nil

@@ -1,7 +1,8 @@
 Config = Config or {}
 
 --@ How the windows open. key is a key of the keyboard, "" leaves it to the player to choose one in the game settings.
---@ command = false takes the command and the key away
+--@ command = false takes the command and the key away, scripts on the client can still open it. pad = false: only at a place of
+--@ config.places.lua, with an item, or with the export of the server
 Config.Open = {
     bills = { command = "bills", key = "" },        --@ what you owe and what you paid
     pad = { command = "writebill", key = "" },      --@ writing a bill, only for the jobs of config.agencies.lua

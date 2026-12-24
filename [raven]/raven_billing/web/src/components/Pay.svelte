@@ -1,5 +1,5 @@
 <script>
-  import { tick } from "svelte";
+  import { tick, untrack } from "svelte";
   import { money, send, t, ui } from "../lib/ui.svelte.js";
   import { digits, fill, num } from "../lib/format.js";
   import { owed, payment, sources, titleOf } from "../lib/rules.js";
@@ -15,6 +15,20 @@
   let stuck = $state(false);
   let field = $state();
   let confirm = $state();
+
+  let going = 0;
+  // Opened again while it was still closing
+  $effect.pre(() => {
+    void what;
+    untrack(() => {
+      if (!leaving) return;
+      clearTimeout(going);
+      leaving = stuck = false;
+      typed = from = null;
+      error = "";
+      open = true;
+    });
+  });
 
   const live = $derived(what.all ? bills : bills.filter((bill) => bill.id === what.id));
   let shown = $state([]);
@@ -49,7 +63,7 @@
     if (leaving) return;
     leaving = true;
     open = false;
-    setTimeout(close, 150);
+    going = setTimeout(close, 150);
   }
 
   function choose(place) {
@@ -148,6 +162,9 @@
     place-items: center;
     border-radius: inherit;
     background: rgba(5, 8, 14, 0.74);
+  }
+  .over.is-closing {
+    pointer-events: none;
   }
   .slip {
     width: calc(400 * var(--u));

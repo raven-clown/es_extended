@@ -200,6 +200,8 @@ Config.FrameworkEvent("raven_billing:open", function(playerId, index, place)
         if not player or not RavenThings.jobOk(point.jobs, player.job, player.grade) then
             return Config.FrameworkNotify(playerId, "no_access", "error")
         end
+    elseif type(Config.Open) == "table" and Config.Open[Wire.WINDOW[index]] == false then
+        return Config.FrameworkNotify(playerId, "no_access", "error")
     end
     Desk.open(playerId, index)
 end)
@@ -386,15 +388,19 @@ function Desk.blocks(playerId, act, amount)
     if not guard or guard[act] ~= true or act == "given" then
         return false
     end
+    local player = playerId and Config.FrameworkPlayer(playerId)
+    if not player then
+        return false
+    end
+    --@ Until their bills were read nobody knows what they owe
+    if not Debtors.known(playerId) then
+        return true, Config.Locale.not_ready
+    end
     local debt = Debtors.debt(Debtors.of(playerId))
     if debt < 1 then
         return false
     end
-    local player = Config.FrameworkPlayer(playerId)
-    local cash, bank = 0, 0
-    if player then
-        cash, bank = moneyOf(player)
-    end
+    local cash, bank = moneyOf(player)
     if Split.mayLeave(cash + bank, math.max(0, math.floor(tonumber(amount) or 0)), debt) then
         return false
     end

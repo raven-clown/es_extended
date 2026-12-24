@@ -139,7 +139,7 @@ end)
 --@ Whether a player who owes something may move money away: "vault", "trunk" or "bank". The second value is a text that says why not
 ---@param amount integer|nil
 ---@return boolean blocked, string|nil text
-open("isBlocked", function(_, player, act, amount)
+exports("isBlocked", function(player, act, amount)
     return Desk.blocks(tonumber(player), act, amount)
 end)
 

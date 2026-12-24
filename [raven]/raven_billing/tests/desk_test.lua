@@ -315,6 +315,34 @@ test("money can not be hidden, but what is not needed for the bills is free", fu
     eq((W.call(W.out.isBlocked, 99, "vault", 5)), false)
 end)
 
+test("nothing is moved away while nobody knows what a player owes", function()
+    start()
+    bill(1500, { minutes = 60 })
+    W.run(1000)
+    W.quit(1)
+    W.run(3000)
+    W.enter(1, "sara")
+    eq({ W.call(W.out.isBlocked, 1, "vault", 4000) }, { true, Config.Locale.not_ready })
+    eq((W.call(W.out.isBlocked, 1, "given", 4000)), false)
+    W.run(3000)
+    eq((W.call(W.out.isBlocked, 1, "vault", 2500)), false)
+    eq((W.call(W.out.isBlocked, 1, "vault", 4000)), true)
+end)
+
+test("a window that is turned off opens at its place and nowhere else", function()
+    start(function(config)
+        config.Open = { bills = false, pad = { command = false } }
+        config.Points = { { name = "desk", window = "bills", points = vector3(1.0, 0.0, 0.0) } }
+    end)
+    W.sent = {}
+    W.events["raven_billing:open"](1, 1)
+    W.run(500)
+    eq({ said(1), #sentTo(1, "window") }, { { "no_access" }, 0 })
+    W.events["raven_billing:open"](1, 1, 1)
+    W.run(500)
+    eq(#sentTo(1, "window"), 1)
+end)
+
 test("a guard that is off lets everything through", function()
     start(function(config)
         config.Features.guard = { vault = false }

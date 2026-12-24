@@ -649,6 +649,12 @@ function W.database()
 
     function Config.DatabaseBegin(payment, parts)
         return try(function()
+            for _, part in ipairs(parts) do
+                local bill = W.bills[part.bill]
+                if not bill or bill.state ~= B.OPEN or bill.amount - bill.paid < part.amount then
+                    return false
+                end
+            end
             add(payment)
             for _, part in ipairs(parts) do
                 W.parts[#W.parts + 1] = { payment = payment.id, bill = part.bill, amount = part.amount, released = B.HELD }

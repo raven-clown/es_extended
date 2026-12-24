@@ -49,7 +49,6 @@ function Cancel.run(id, reason, who)
         if not allowed then
             return false, why or "refused"
         end
-        local debtor = Debtors.ofPerson(bill.uid)
         local note, done = { judge = judge, text = text }, nil
         if released > 0 then
             done = Payments.claw(bill, released, account, note)
@@ -62,16 +61,10 @@ function Cancel.run(id, reason, who)
         --@ Also when nobody knows yet: whatever happened is read again
         Payments.due(person)
         if not done then
-            if debtor then
-                Debtors.unsure(debtor)
-            end
+            Debtors.unclear(person)
             return false, "cancel_waits"
         end
-        local known = debtor and debtor.bills[id]
-        if known then
-            known.state = Bill.CANCELLED
-            Debtors.remove(debtor, known)
-        end
+        Debtors.cancelled(person, id)
         return true, bill.paid
     end)
     if not ok then

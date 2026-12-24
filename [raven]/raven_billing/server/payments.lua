@@ -129,6 +129,20 @@ local function fits(player, places, taken, keep)
     return all - out >= keep
 end
 
+--@ Writes down what is going to be paid. When that is refused the bills are not what the memory says, or nobody knows, so they are
+--@ read again
+local function begin(person, payment, parts)
+    running[payment.id] = true
+    if Config.DatabaseBegin(payment, parts) then
+        return true
+    end
+    running[payment.id], later[payment.id] = nil, 0
+    if Payments.changed then
+        Payments.changed(person)
+    end
+    return false
+end
+
 ---@param places string[] Accounts of the framework, in this order
 ---@param options table { how, keep, exact = all of it or nothing }
 ---@return table|nil what { taken = { { name, amount } }, total, parts, done }, string|nil why
@@ -155,9 +169,7 @@ local function take(person, bills, sum, places, options)
         local payment = {
             id = id, kind = Bill.TAKE, state = M.BEGUN, uid = person.uid, how = options.how, money = own[Config.Money.cash] or 0, bank = own[Config.Money.main] or 0,
         }
-        running[id] = true
-        if not Config.DatabaseBegin(payment, parts) then
-            running[id], later[id] = nil, 0
+        if not begin(person, payment, parts) then
             return nil, "database"
         end
         local left = false
@@ -195,9 +207,7 @@ local function takeOther(person, bills, sum, account, options)
     end
     local parts, id = Split.parts(bills, total), stamp()
     local number = tostring(account.number)
-    running[id] = true
-    if not Config.DatabaseBegin({ id = id, kind = Bill.ACCOUNT, state = M.BEGUN, uid = person.uid, how = options.how, bank = total, account = number }, parts) then
-        running[id], later[id] = nil, 0
+    if not begin(person, { id = id, kind = Bill.ACCOUNT, state = M.BEGUN, uid = person.uid, how = options.how, bank = total, account = number }, parts) then
         return nil, "database"
     end
     local answer, done = alone(id, function()

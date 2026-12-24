@@ -162,6 +162,7 @@ test("the command asks the server, and the page gets words for the numbers", fun
     eq(bill.lines, { { label = Config.Agencies.police.templates[1].label, amount = 800 }, { label = "Own words", amount = 500 } })
     eq({ page.over[1].state, page.over[1].auto }, { "paid", true })
     eq(page.accounts, { { number = "1101", name = "Boat", balance = 70 } })
+    eq(page.order, { "money", "bank" })
     eq(world.focus, true)
 end)
 
