@@ -28,6 +28,7 @@ export const office = (config, mask, name) => bit(mask, config.council.rights.in
 export function pagesOf(config, council) {
   const out = ["mine"];
   if (config.features.board) out.push("board");
+  if (config.features.story) out.push("story");
   if (config.features.council && (council > 0 || config.council.public)) out.push("council");
   return out;
 }
@@ -148,6 +149,7 @@ export function datesOf(tag) {
   return {
     day,
     time,
+    week: make({ weekday: "short", day: "numeric", month: "short" }),
     full: make({ day: "numeric", month: "short", year: "numeric" }),
     stamp: (at) => (at ? `${day(at)} ${time(at)}` : ""),
   };
@@ -178,11 +180,15 @@ export function matches(query, ...texts) {
 
 const byName = (a, b) => a.name.localeCompare(b.name);
 
-export function boardOf(config, rows, typeName, query) {
+// Without a rate a gang comes after all others
+const byRate = (config) => (a, b) => (rateOf(config, b.record) ?? -1) - (rateOf(config, a.record) ?? -1) || (b.record?.won || 0) - (a.record?.won || 0) || byName(a, b);
+
+export function boardOf(config, rows, typeName, query, sort) {
+  const order = sort === "rate" ? byRate(config) : byName;
   const type = typeOf(config, typeName);
   const list = rows.filter((g) => g.type === type.name && matches(query, g.name, g.tag));
   return type.tiers
-    .map((tier) => ({ tier: tier.name, color: tier.color, rows: list.filter((g) => g.tier === tier.name).sort(byName) }))
+    .map((tier) => ({ tier: tier.name, color: tier.color, rows: list.filter((g) => g.tier === tier.name).sort(order) }))
     .filter((group) => group.rows.length > 0);
 }
 
@@ -190,11 +196,24 @@ const EMPTY = { most: "deed_most_none", marks: "deed_marks_none" };
 
 export const markLabel = (config, name) => config.marks.find((k) => k.name === name)?.label || name;
 
+// "need:5" of the history of a contract
+function contractValue(text, t, dates) {
+  const [, key, value] = String(text || "").match(/^(\w+):([\s\S]*)$/) || [];
+  if (key === "from" || key === "till") return dates.stamp(Number(value));
+  if (key === "stake") return money(value, t.date_locale);
+  if (key === "need") return value || "0";
+  return value || t.story_empty;
+}
+
 export function deedText(config, row, t, dates) {
   const name = config.deeds[row.what - 1];
   let after = row.after;
   if (name === "marks") after = String(after || "").split(", ").filter(Boolean).map((m) => markLabel(config, m)).join(", ");
   else if (name === "protected") after = dates.stamp(Number(after));
+  else if (name === "story_edit") {
+    const what = t[`story_field_${String(after).split(":")[0]}`] || "";
+    return fill(t.deed_story_edit, { who: row.who, what, before: contractValue(row.before, t, dates), after: contractValue(after, t, dates) });
+  }
   const key = EMPTY[name] && !after ? EMPTY[name] : `deed_${name}`;
   return fill(t[key] || name, { who: row.who, before: row.before, after });
 }
@@ -289,3 +308,89 @@ export const withRight = (rights, name, on) => [...rights.filter((right) => righ
 
 const sorted = (draft) => JSON.stringify(draft.map((rank) => ({ ...rank, rights: [...rank.rights].sort() })));
 export const sameDraft = (a, b) => sorted(a) === sorted(b);
+
+// Stories. The states have the numbers of the server
+export const [WAITING, RUNNING, PAUSED, ENDED, CANCELLED] = [1, 2, 3, 4, 5];
+
+// In percent, null while there are not enough results
+export function rateOf(config, record) {
+  const counted = record ? record.won + record.lost : 0;
+  return counted > 0 && counted >= (config.story?.least || 1) ? Math.round((record.won / counted) * 100) : null;
+}
+
+export function resultOf(story, gang) {
+  if (story.state === CANCELLED) return "cancelled";
+  if (story.state !== ENDED) return null;
+  if (story.sa === story.sb) return "draw";
+  return story.sa > story.sb === (story.a.id === gang) ? "won" : "lost";
+}
+
+export function storiesOf(list, tab) {
+  if (tab === "waiting") return list.filter((s) => s.state === WAITING).sort((a, b) => a.from - b.from || a.id - b.id);
+  return list.filter((s) => s.state === RUNNING || s.state === PAUSED).sort((a, b) => a.till - b.till || a.id - b.id);
+}
+
+export function storyWhen(story, t, dates) {
+  if (story.state === WAITING) return fill(t.story_starts, { date: dates.stamp(story.from) });
+  if (story.state === RUNNING) return fill(t.story_ends, { date: dates.stamp(story.till) });
+  if (story.state === PAUSED) return t.state_paused;
+  if (story.state === CANCELLED) return t.state_cancelled;
+  return fill(t.story_ended_on, { date: dates.stamp(story.at) });
+}
+
+// How it stands, or who won
+export function storyEnd(story, t) {
+  if (story.state === ENDED) return story.sa === story.sb ? t.story_draw : fill(t.story_winner, { gang: (story.sa > story.sb ? story.a : story.b).name });
+  return { [WAITING]: t.state_waiting, [RUNNING]: t.state_running, [PAUSED]: t.state_paused, [CANCELLED]: t.state_cancelled }[story.state];
+}
+
+export const bannerText = ({ story, what }, t) => (what === "end" ? storyEnd(story, t) : t[`banner_${what}`]);
+
+export function storyActions(story, now) {
+  const go = { id: "start", text: story.state === WAITING ? "story_start" : "story_resume" };
+  const rest = [{ id: "edit", text: "change" }, { id: "cancel", text: "story_cancel" }];
+  const finish = { id: "finish", text: "story_finish" };
+  if (story.state === WAITING) return [go, ...rest];
+  if (story.state === RUNNING) return [{ id: "pause", text: "story_pause" }, finish, ...rest];
+  if (story.state === PAUSED) return [go, finish, ...rest];
+  const decided = story.need && Math.max(story.sa, story.sb) >= story.need;
+  return story.state === ENDED && !decided && story.till > now ? [go] : [];
+}
+
+// What the contract sends: everything for a new one, for a story only what is different. null when it can not work
+export function contractOf(config, form, story) {
+  const name = form.name.trim();
+  const fights = Number(form.fights);
+  if (name.length < 2 || !(fights > 0) || (!form.now && form.till <= form.from)) return null;
+  const all = { name, fights, need: Number(form.need) || 0, count: form.count.trim(), place: form.place.trim(), from: form.now ? false : form.from, till: form.till };
+  if (config.features.stake) all.stake = Number(form.stake) || 0;
+  if (!story) return all;
+  const before = { ...story, need: story.need || 0, count: story.count || "", place: story.place || "", stake: story.stake || 0 };
+  return Object.fromEntries(Object.entries(all).filter(([key, value]) => value !== before[key]));
+}
+
+const two = (n) => String(n).padStart(2, "0");
+
+export function clockOf(at) {
+  const date = new Date(at * 1000);
+  return `${two(date.getHours())}:${two(date.getMinutes())}`;
+}
+
+// "20:30", "2030" or "8.05" on the same day
+export function atTime(at, text) {
+  const [, hours, minutes] = String(text).trim().match(/^(\d{1,2})[:.]?(\d{2})$/) || [];
+  if (hours === undefined || Number(hours) > 23 || Number(minutes) > 59) return null;
+  return Math.floor(new Date(at * 1000).setHours(Number(hours), Number(minutes), 0, 0) / 1000);
+}
+
+export function moveDay(at, by) {
+  const date = new Date(at * 1000);
+  return Math.floor(date.setDate(date.getDate() + by) / 1000);
+}
+
+export function storyMap(before, story) {
+  const out = new Map(before);
+  if (story.state <= PAUSED) out.set(story.id, story);
+  else out.delete(story.id);
+  return out;
+}

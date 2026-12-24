@@ -8,6 +8,8 @@ GangLimits.fix(Config)
 local kinds = GangKinds.build(Config)
 local on = kinds.features
 
+local PAGES <const> = { board = "board", council = "council", story = "story" }
+
 local page, shown, asked = false, false, false
 local mine, blocked = {}, {}
 --@ Requests of the page: { [id] = callback }
@@ -94,7 +96,7 @@ local function show(name, data, viewOnly)
     end)
 end
 
----@param name string|nil "mine", "board" or "council"
+---@param name string|nil "mine", "board", "story" or "council"
 ---@param viewOnly boolean|nil Without buttons
 ---@return boolean asked
 local function open(name, viewOnly)
@@ -104,7 +106,7 @@ local function open(name, viewOnly)
     if not Config.WhileDead and IsEntityDead(PlayerPedId()) then
         return false
     end
-    name = (name == "board" or name == "council") and name or "mine"
+    name = PAGES[name] and name or "mine"
     local allowed, why = RavenHooks.allow("CanOpen", name)
     if not allowed then
         say(why or "cannot", "error")
@@ -280,13 +282,25 @@ RegisterNetEvent("raven_gangsystem:board", function(id, gang, rev)
     end
 end)
 
+RegisterNetEvent("raven_gangsystem:story", function(story)
+    if shown then
+        send("story", { story = story })
+    end
+end)
+
+if on.banner then
+    RegisterNetEvent("raven_gangsystem:banner", function(story, what)
+        if page and Config.FrameworkLoaded() then
+            send("banner", { story = story, what = what })
+        end
+    end)
+end
+
 AddEventHandler(Config.EventRoute.playerLogout, function()
     close()
     mine, invited = {}, nil
     send("logout")
 end)
-
-local PAGES <const> = { board = "board", council = "council" }
 
 if on.window and #Config.Places > 0 then
     RavenPoints.showText = Config.Hooks.ShowText or RavenPoints.showText

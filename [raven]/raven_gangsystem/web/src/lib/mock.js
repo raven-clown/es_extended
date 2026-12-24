@@ -1,5 +1,5 @@
 // The page in a browser without the game: made-up gangs and a small stand-in for the server.
-// ?page=board  ?off=history,reserve  ?as=alone|member|leader  ?view  ?invite  ?theme=#e5484d
+// ?page=board  ?off=history,reserve  ?as=alone|member|leader  ?view  ?invite  ?banner=1  ?theme=#e5484d
 import locale from "virtual:mock-locale";
 import { setMock } from "./nui.js";
 
@@ -20,11 +20,12 @@ const RIGHTS = [
   ["history", "gang", "history"],
 ];
 const ALL = RIGHTS.map((r) => r[0]);
-const COUNCIL = ["see", "create", "edit", "disband", "restore", "add", "kick", "rank", "wait", "protect", "log"];
-const DEEDS = "created disbanded restored joined added left kicked rank leader reserve main rights notice name tag look tier most marks protected unprotected wait_cleared".split(" ");
+const COUNCIL = ["see", "create", "edit", "disband", "restore", "add", "kick", "rank", "wait", "protect", "log", "story", "score"];
+const DEEDS = "created disbanded restored joined added left kicked rank leader reserve main rights notice name tag look tier most marks protected unprotected wait_cleared story_new story_edit story_start story_pause story_resume story_end story_cancel score".split(" ");
 
-const names = "window board council create disband invite kick leave promote ranks reserve wait notice history profile seen protect marks logo logoLink cards job".split(" ");
+const names = "window board council create disband invite kick leave promote ranks reserve wait notice history profile seen protect marks story winrate banner stake logo logoLink cards job".split(" ");
 const features = Object.fromEntries(names.map((name) => [name, !["logo", "logoLink", "cards", "job"].includes(name) && !off.includes(name)]));
+if (!features.story) features.winrate = features.banner = features.stake = false;
 const on = (name) => features[name];
 
 const tiers = (list) => list.map(([name, members, reserve]) => ({ name, members, reserve: on("reserve") ? reserve : 0, off: [] }));
@@ -65,9 +66,10 @@ const config = {
   invite: on("invite") ? { id: true, distance: 5 } : null,
   wait: on("wait") ? { kick: 7, leave: 14, disband: 0 } : null,
   leaderPast: on("profile"),
-  council: { rights: COUNCIL, public: query.get("public") !== "0", ownGang: false },
+  story: on("story") ? { fights: 9, need: 5, days: 4, text: 120, stake: on("stake") ? 1000000000 : undefined, seconds: 5, least: 1, rateDays: 0 } : undefined,
+  council: { rights: COUNCIL, off: on("story") ? [] : ["story", "score"], public: query.get("public") !== "0", ownGang: false },
   deeds: DEEDS,
-  groups: ["people", "ranks", "gang"],
+  groups: ["people", "ranks", "gang", ...(on("story") ? ["stories"] : [])],
   whys: ["left", "kicked", "disbanded", "removed"],
 };
 
@@ -98,6 +100,50 @@ GANGS.forEach(([type, tier, name, tag, color, shape, count, marks, protect], i) 
     marks: on("marks") ? marks || undefined : undefined, protect: on("protect") && protect ? NOW + protect * DAY : undefined,
   });
 });
+
+const LAST = { 1: "wwlwdww", 2: "wwwwlw", 3: "wlwwlwc", 4: "llwd", 5: "lw", 6: "llll", 13: "wwl" };
+const count = (text, letter) => text.split(letter).length - 1;
+function record(id) {
+  const line = board.get(id);
+  if (line && on("winrate") && LAST[id]) line.record = { won: count(LAST[id], "w"), lost: count(LAST[id], "l"), draw: count(LAST[id], "d"), last: LAST[id].slice(-7) };
+}
+for (const id of board.keys()) record(id);
+
+const face = (id) => {
+  const { name, tag, color, shape } = board.get(id);
+  return { id, name, tag, color, shape };
+};
+const tale = (id, a, b, state, sa, sb, name, from, till, more = {}) => ({
+  id, a: face(a), b: face(b), state, sa, sb, name, fights: 9, need: 5, from: NOW + from * 3600, till: NOW + till * 3600, at: state > 3 ? NOW + till * 3600 : undefined,
+  count: "Everybody of the other gang is down, one point", place: "Terminal, the harbour", stake: on("stake") ? 250000 : undefined, by: "Navin Sax", created: NOW + (from - 20) * 3600,
+  points: sa + sb > 0 ? [{ at: NOW - 3600, a: sa, b: sb, by: "Aruni Page", council: true }, { at: NOW - 9000, a: Math.max(0, sa - 1), b: sb, by: "Navin Sax", council: true }] : [], ...more,
+});
+let tales = !on("story") ? [] : [
+  tale(1, 1, 4, 2, 3, 1, "The dock war", -30, 52),
+  tale(2, 2, 3, 2, 2, 4, "Crown and exile", -50, 20),
+  tale(3, 5, 7, 3, 1, 1, "River line", -12, 80),
+  tale(4, 6, 8, 1, 0, 0, "Old town by night", 28, 124),
+  tale(5, 1, 2, 4, 5, 2, "First blood", -300, -200),
+  tale(6, 3, 1, 4, 3, 5, "Davis nights", -420, -340),
+  tale(7, 1, 5, 4, 2, 2, "Fog", -700, -600),
+  tale(8, 4, 1, 4, 5, 1, "Runners", -900, -820),
+  tale(9, 3, 6, 5, 1, 0, "Unfinished", -990, -940),
+];
+const cardOf = ({ count: none, place, stake, by, created, points, ...rest }) => rest;
+function told(story, what) {
+  tales = tales.map((s) => (s.id === story.id ? story : s));
+  if (story.state === 4 && what === "end") {
+    for (const [gang, us, them] of [[story.a.id, story.sa, story.sb], [story.b.id, story.sb, story.sa]]) {
+      LAST[gang] = (LAST[gang] || "") + (us > them ? "w" : us < them ? "l" : "d");
+      record(gang);
+      post("board", { id: gang, gang: { ...board.get(gang) }, rev: ++rev });
+      if (gang === 1) moved();
+    }
+  }
+  post("story", { story: cardOf(story) });
+  if (what && on("banner")) post("banner", { story: cardOf(story), what });
+  return true;
+}
 
 const person = (n, name, rank, joined, by, seen, more = {}) => ({ n, name, rank, joined: NOW - joined * DAY, by, sex: n % 3 ? "m" : "f", on: seen === 0 || undefined, seen: on("seen") ? (seen === 0 ? NOW : NOW - seen * DAY) : undefined, ...more });
 let members = [
@@ -171,7 +217,8 @@ let deeds = [
   deed(20, 300, "name", "Gavin Porter", null, "Dock Hawks", "Harbour Hawks"),
   deed(19, 700, "joined", "Theo Barnes", "Banks Goodwin"),
 ];
-const GROUP = { people: "joined added left kicked wait_cleared", ranks: "rank leader reserve main rights", gang: "created disbanded restored notice name tag look tier most marks protected unprotected" };
+deeds.unshift(deed(33, 1, "score", "Aruni Page", "Grove Runners", "2 : 1", "3 : 1", true), deed(32, 5, "story_edit", "Navin Sax", "Grove Runners", "need:4", "need:5", true), deed(31, 30, "story_start", null, "Grove Runners"));
+const GROUP = { stories: "story_new story_edit story_start story_pause story_resume story_end story_cancel score", people: "joined added left kicked wait_cleared", ranks: "rank leader reserve main rights", gang: "created disbanded restored notice name tag look tier most marks protected unprotected" };
 
 const past = [
   { type: "gang", name: "Harbour Hawks", tag: "HWK", color: "ce702e", shape: "shield", joined: NOW - 51 * DAY, left: NOW - DAY, why: 2, reason: "Sold our van" },
@@ -209,6 +256,14 @@ const LOOK = {
   }),
   office: (id) => ({ gang: head(id), members: id === 1 ? members : other(id) }),
   waits: () => waits,
+  stories(over, last, gang) {
+    if (!on("story")) return undefined;
+    if (!over) return { rows: tales.filter((s) => s.state < 4).map(cardOf) };
+    const rows = tales.filter((s) => s.state > 3 && (!gang || s.a.id === gang || s.b.id === gang)).sort((a, b) => b.at - a.at);
+    const from = last ? rows.findIndex((s) => s.id === last.id) + 1 : 0;
+    return { rows: rows.slice(from, from + 20).map(cardOf), more: rows.length > from + 20 && { at: rows[from + 19].at, id: rows[from + 19].id } };
+  },
+  story: (id) => tales.find((s) => s.id === id),
   gone: () => gone,
 };
 
@@ -285,6 +340,24 @@ const ACT = {
     post("board", { id, gang: board.get(id), rev: ++rev });
     return true;
   },
+  s_new(a, b, given) {
+    const id = Math.max(...tales.map((s) => s.id)) + 1;
+    const story = { id, a: face(a), b: face(b), state: given.from ? 1 : 2, sa: 0, sb: 0, by: "Navin Sax", created: NOW, points: [], ...given, from: given.from || NOW, need: given.need || undefined };
+    tales = [...tales, story];
+    told(story, given.from ? null : "start");
+    return id;
+  },
+  s_edit: (id, given) => told({ ...LOOK.story(id), ...given }),
+  s_move(id, to) {
+    const state = { start: 2, pause: 3, finish: 4, cancel: 5 }[to];
+    return told({ ...LOOK.story(id), state, at: state > 3 ? NOW : undefined }, { start: "start", finish: "end" }[to]);
+  },
+  s_score(id, [sa, sb], seen) {
+    const story = LOOK.story(id);
+    if (seen[0] !== story.sa || seen[1] !== story.sb) return undefined;
+    const ends = story.state < 4 && story.need && Math.max(sa, sb) >= story.need;
+    return told({ ...story, sa, sb, state: ends ? 4 : story.state, at: ends ? NOW : story.at, points: [{ at: NOW, a: sa, b: sb, by: "Navin Sax", council: true }, ...story.points] }, ends ? "end" : "score");
+  },
   o_wait(key) {
     waits = waits.filter((w) => w.key !== key);
     return true;
@@ -302,10 +375,11 @@ export function start() {
     // The server takes numbers, texts and small lists, never a whole gang
     const args = body.args || [];
     if (args.some((arg) => arg && typeof arg === "object" && arg.members !== undefined)) return { why: "no_gang" };
-    if (typeof args[0] !== "number" && ["history", "office"].includes(body.what)) return { why: "no_gang" };
+    if (typeof args[0] !== "number" && ["history", "office", "story", "s_new", "s_edit", "s_move", "s_score"].includes(body.what)) return { why: "no_gang" };
     const value = run?.(...args);
     return value === undefined ? { why: "failed" } : { value: JSON.parse(JSON.stringify(value)) };
   });
   if (!query.has("closed")) post("open", { page: query.get("page") || "mine", data: first(), viewOnly: query.has("view") });
+  if (query.has("banner")) post("banner", { story: cardOf(tales.find((s) => s.id === Number(query.get("banner") || 1))), what: query.get("what") || "score" });
   if (query.has("invite")) post("invite", { gang: board.get(6), by: "Fay Waters", seconds: 30, yes: "Y", no: "N" });
 }

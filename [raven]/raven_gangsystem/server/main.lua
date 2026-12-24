@@ -1,5 +1,5 @@
-local State, Views, Office, Clock, Cards = GangState, GangViews, GangOffice, GangClock, GangCards
-local Rules, Council = GangRules, GangCouncil
+local State, Views, Office, Clock, Cards, Stories = GangState, GangViews, GangOffice, GangClock, GangCards, GangStories
+local Rules, Council, Story = GangRules, GangCouncil, GangStory
 local book = State.book
 local notice = RavenNotice.new(Config.Locale)
 local AGAIN_MS <const> = 60000
@@ -95,12 +95,13 @@ local function first(person, gangId)
 end
 
 local LOOK <const> = {}
+local PAGES <const> = { board = true, council = true, story = true }
 
 function LOOK.open(person, page, gangId)
     if not Config.WhileDead and RavenHooks.blocks("IsDead", person.source) then
         return nil, "dead"
     end
-    local allowed, why = RavenHooks.allow("CanOpen", person.source, (page == "board" or page == "council") and page or "mine")
+    local allowed, why = RavenHooks.allow("CanOpen", person.source, PAGES[page] and page or "mine")
     if not allowed then
         return nil, why or "cannot"
     end
@@ -228,6 +229,37 @@ local function listed(right, read)
     end
 end
 
+--@ Everybody may look at stories. Open ones come at once, the others in pages
+---@param gangId integer|nil Only the results of one gang
+function LOOK.stories(person, over, last, gangId)
+    if not State.on("story") then
+        return nil, "cannot"
+    end
+    local out = { rows = {} }
+    if over == true then
+        local list
+        list, out.more = Stories.over(math.type(gangId) == "integer" and { [gangId] = true } or nil, type(last) == "table" and math.type(last.at) == "integer" and math.type(last.id) == "integer" and last or nil)
+        for i, story in ipairs(list) do
+            out.rows[i] = Views.card(story)
+        end
+        return out
+    end
+    person.watch = person.watch or {}
+    person.watch.story = true
+    for _, story in pairs(State.ledger.open) do
+        out.rows[#out.rows + 1] = Views.card(story)
+    end
+    return out
+end
+
+function LOOK.story(_, id)
+    local story = State.on("story") and Stories.whole(id or 0)
+    if not story then
+        return nil, "no_story_here"
+    end
+    return Views.contract(story)
+end
+
 LOOK.waits = listed("see", Office.waits)
 LOOK.gone = listed("see", Office.gone)
 LOOK.log = listed("log", function(before)
@@ -273,7 +305,7 @@ function ACT.invite(person, gangId, otherId)
     if no and now - no < AGAIN_MS then
         return nil, "said_no"
     end
-    why = Rules.join(gang, book:of(other.identifier), State.wait(other.identifier), Config.OnePerType, os.time()) or Gangs.unfit(State.kind(gang), other.source, actor) or (Rules.full(State.kinds, gang))
+    why = Stories.locked(actor, gang, "join") or Rules.join(gang, book:of(other.identifier), State.wait(other.identifier), Config.OnePerType, os.time()) or Gangs.unfit(State.kind(gang), other.source, actor) or (Rules.full(State.kinds, gang))
     if why then
         return nil, why
     end
@@ -458,6 +490,15 @@ ACT.o_disband = onGang("disband", function(actor, gang, tag)
     if tag ~= gang.tag then
         return nil, "bad_confirm"
     end
+    --@ Nor out of a story their own gang is in
+    local may = actor.may
+    function actor.may()
+        local why = may()
+        for _, story in pairs(State.ledger:of(gang.id).open) do
+            why = why or Office.barred(actor.source, "disband", State.known(story.a == gang.id and story.b or story.a))
+        end
+        return why
+    end
     return Gangs.disband(actor, gang)
 end)
 
@@ -493,6 +534,56 @@ function ACT.o_wait(person, key)
     return Gangs.clearWait(notForSelf(person, actor, identifier), identifier)
 end
 
+--@ The council of a story, which is in neither of the two gangs
+local function asJudge(person, right, a, b)
+    local actor = { source = person.source, identifier = person.identifier, name = person.name, council = true }
+    function actor.may()
+        if not State.on("story") then
+            return "cannot"
+        end
+        return Office.barred(person.source, right, a and State.known(a)) or Office.barred(person.source, right, b and State.known(b))
+    end
+    return actor
+end
+
+function ACT.s_new(person, a, b, given)
+    return Stories.create(asJudge(person, "story", a, b), book.gangs[a or 0], book.gangs[b or 0], given)
+end
+
+local function onStory(right, run)
+    return function(person, id, ...)
+        local story = math.type(id) == "integer" and State.ledger:find(id)
+        local actor = asJudge(person, right, story and story.a, story and story.b)
+        if not story then
+            return nil, actor.may() or "no_story_here"
+        end
+        return run(actor, id, ...)
+    end
+end
+
+ACT.s_edit = onStory("story", Stories.edit)
+
+local MOVES <const> = { start = Story.RUNNING, pause = Story.PAUSED, finish = Story.ENDED, cancel = Story.CANCELLED }
+ACT.s_move = onStory("story", function(actor, id, to)
+    if not MOVES[to] then
+        return nil, "failed"
+    end
+    return Stories.move(actor, id, MOVES[to])
+end)
+
+--@ seen are the points they looked at, so two of the council at once do not count the same fight twice
+ACT.s_score = onStory("score", function(actor, id, points, seen)
+    if type(points) ~= "table" or type(seen) ~= "table" then
+        return nil, "bad_score"
+    end
+    return Stories.score(actor, id, function(story)
+        if seen[1] ~= story.sa or seen[2] ~= story.sb then
+            return nil, nil, "score_changed"
+        end
+        return points[1], points[2]
+    end)
+end)
+
 --@ Each request has a number of the client, the answer goes back with it: a value, or false and why
 local function serve(name, list, payload)
     Config.FrameworkEvent("raven_gangsystem:" .. name, Config.Rates[name], payload, function(playerId, id, what, ...)
@@ -516,7 +607,7 @@ local function serve(name, list, payload)
             Office.report(person, what)
         end
         --@ The first board of a big server is some 50 kB, which goes out in pieces beside everything else
-        if value and what == "board" and value.whole and #value.rows > 60 then
+        if value and (what == "board" or what == "stories") and #value.rows > 60 then
             return TriggerLatentClientEvent("raven_gangsystem:answer", playerId, BOARD_BPS, id, value)
         end
         TriggerClientEvent("raven_gangsystem:answer", playerId, id, value or false, not value and (notice.id(why) or why) or nil)
@@ -602,6 +693,8 @@ Config.DatabaseReady(function()
         Config.DatabaseCreate()
         Config.DatabaseSlots(Config.OnePerType == true)
         State.load()
+        Stories.load()
+        State.ready = true
     end)
     if not ok then
         State.ready = false

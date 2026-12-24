@@ -81,6 +81,22 @@ function Window.build(config, kinds, runs)
         create = { price = math.max(0, math.floor(tonumber(config.Create.price) or 0)), account = config.Create.account, types = config.Create.types, tier = config.Create.tier }
     end
 
+    local story
+    if on.story then
+        local rules = config.Story
+        story = {
+            fights = rules.fights, need = rules.need, days = rules.days, text = rules.text, stake = on.stake and rules.stake or nil,
+            seconds = rules.banner.seconds, least = rules.rate.least, rateDays = rules.rate.days, states = GangStory.STATES,
+        }
+    end
+
+    local councilOff = {}
+    for right, feature in pairs(GangCouncil.FEATURE) do
+        if not on[feature] then
+            councilOff[#councilOff + 1] = right
+        end
+    end
+
     local colors = {}
     for _, color in ipairs(config.Colors) do
         colors[#colors + 1] = hex(color) and hex(color):sub(2) or nil
@@ -99,8 +115,8 @@ function Window.build(config, kinds, runs)
         marks = marks, rights = rights, types = types, create = create, perType = config.OnePerType == true, keep = config.KeepDisbanded,
         invite = on.invite and { id = config.Invite.id == true, distance = config.Invite.distance } or nil,
         wait = on.wait and config.Wait or nil, leaderPast = on.profile and config.LeaderSeesPast == true,
-        council = { rights = GangCouncil.RIGHTS, public = config.Council.public == true, ownGang = config.Council.ownGang == true },
-        deeds = deeds, groups = GangDeeds.GROUPS, whys = GangDeeds.WHY,
+        council = { rights = GangCouncil.RIGHTS, off = councilOff, public = config.Council.public == true, ownGang = config.Council.ownGang == true },
+        deeds = deeds, groups = GangDeeds.groups(on), story = story, whys = GangDeeds.WHY,
     }
 end
 

@@ -19,12 +19,19 @@ test("every text of the page is in the locale", () => {
 
 test("texts that are put together exist too", () => {
   const need = [];
-  for (const id of ["mine", "board", "council"]) need.push(`page_${id}`);
+  for (const id of ["mine", "board", "story", "council"]) need.push(`page_${id}`);
   for (const id of ["members", "history", "ranks", "gangs", "waits", "staff", "log"]) need.push(`tab_${id}`);
-  for (const id of ["people", "ranks", "gang"]) need.push(`history_${id}`);
+  for (const id of ["people", "ranks", "gang", "stories"]) need.push(`history_${id}`);
   for (const id of ["people", "gang"]) need.push(`group_${id}`);
   for (const id of ["kick", "leave", "lead", "disband"]) need.push(`${id}_title`, `${id}_text`);
   for (const id of ["money", "bank", "black_money"]) need.push(`account_${id}`);
+  for (const id of ["waiting", "running", "paused", "cancelled"]) need.push(`state_${id}`);
+  for (const id of ["running", "waiting", "over"]) need.push(`story_none_${id}`, `story_${id}`);
+  for (const id of ["won", "lost", "draw", "cancelled"]) need.push(`result_${id}`);
+  for (const id of ["start", "score"]) need.push(`banner_${id}`);
+  for (const id of ["finish", "cancel"]) need.push(`${id}_title`, `${id}_text`, `story_${id}`);
+  for (const id of ["start", "resume", "pause"]) need.push(`story_${id}`);
+  for (const id of ["name", "fights", "need", "count", "place", "stake", "from", "till"]) need.push(`story_field_${id}`);
   for (const [, id] of lua("shared/domain/deeds.lua").matchAll(/^ {4}\{ "(\w+)", "/gm)) need.push(`deed_${id}`);
   for (const [, id] of lua("config/config.types.lua").matchAll(/^ {4}\{ group = "\w+", name = "(\w+)"/gm)) need.push(`right_${id}`);
   for (const [, id] of lua("shared/domain/council.lua").match(/RIGHTS = \{(.+)\}/)[1].matchAll(/"(\w+)"/g)) need.push(`council_${id}`);
@@ -44,7 +51,7 @@ test("the browser of the game knows everything the page uses", () => {
 test("a request names a gang by its number", () => {
   const calls = [...source.matchAll(/app\.(?:look|act)\(((?:[^()]|\([^()]*\))*)\)/g)].map((m) => m[1]);
   assert.ok(calls.length > 25);
-  assert.deepEqual(calls.filter((args) => /(^|[\s,(])(gang|member|dialog\.gang|office\.gang|app\.own)\s*(,|\)|$)/.test(args)), []);
+  assert.deepEqual(calls.filter((args) => /(^|[\s,(])(gang|member|dialog\.gang|office\.gang|app\.own|story|sides)\s*(,|\)|$)/.test(args)), []);
 });
 
 test("names of players never become markup", () => {

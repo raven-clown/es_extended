@@ -18,5 +18,5 @@ Config.Wait = {
 --@ A leader sees which gangs somebody was in before inviting them. Without it only the council does
 Config.LeaderSeesPast = false
 
---@ Members who are online read it when somebody joins, leaves, is taken out or changes the rank
-Config.Tell = { joined = true, left = true, rank = true }
+--@ Members who are online read it when somebody joins, leaves, is taken out or changes the rank, and about a story of the gang
+Config.Tell = { joined = true, left = true, rank = true, story = true }

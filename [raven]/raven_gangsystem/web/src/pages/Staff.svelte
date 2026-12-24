@@ -9,8 +9,7 @@
   onMount(async () => (data = (await app.look("staff")) || { people: [], grades: [] }));
 
   // A right of something that is off is not in the table
-  const NEEDS = { wait: "wait", protect: "protect" };
-  const rights = $derived(app.config.council.rights.filter((name) => !NEEDS[name] || app.on(NEEDS[name])));
+  const rights = $derived(app.config.council.rights.filter((name) => !app.config.council.off.includes(name)));
 
   const last = (p) => (p.last ? [deedText(app.config, p.last, t, app.dates), p.last.tag, app.dates.stamp(p.last.at)].filter(Boolean).join(", ") : t.staff_none);
 </script>

@@ -1,6 +1,6 @@
 GangClock = {}
 
---@ What ends by itself: protection, and the days a disbanded gang can come back. One timer that sleeps until the next of them
+--@ What goes on by itself: protection, stories, and the days a disbanded gang can come back. One timer that sleeps until the next of them
 
 local Clock = GangClock
 local State, Views = GangState, GangViews
@@ -47,6 +47,10 @@ local function look()
     end
     for _, id in ipairs(over) do
         Gangs.remove(id)
+    end
+    local story = State.on("story") and GangStories.look()
+    if story then
+        wait(story)
     end
     return next
 end

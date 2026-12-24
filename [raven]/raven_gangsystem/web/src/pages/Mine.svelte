@@ -5,6 +5,7 @@
   import Icon from "../components/Icon.svelte";
   import Marks from "../components/Marks.svelte";
   import Members from "../components/Members.svelte";
+  import Rate from "../components/Rate.svelte";
   import Ranks from "../components/Ranks.svelte";
   import Tabs from "../components/Tabs.svelte";
   import { app } from "../lib/store.svelte.js";
@@ -49,6 +50,7 @@
       <div class="soft">{fill(t.type_tier, { type: typeOf(app.config, gang.type).label, tier: gang.tier })}</div>
       <div class="soft">{fill(t.online_of, { on: view.members.filter((m) => m.on).length, count: gang.count, most: gang.most + gang.spares })}</div>
       <Marks {gang} />
+      <Rate {gang} />
       {#if gang.notice && write}
         <button type="button" class="box" onclick={() => app.ask({ kind: "notice", gang })}>{@render notice()}</button>
       {:else if gang.notice}

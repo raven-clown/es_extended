@@ -5,6 +5,7 @@
   import Icon from "../components/Icon.svelte";
   import Marks from "../components/Marks.svelte";
   import Members from "../components/Members.svelte";
+  import Rate from "../components/Rate.svelte";
   import Search from "../components/Search.svelte";
   import Tabs from "../components/Tabs.svelte";
   import { app } from "../lib/store.svelte.js";
@@ -84,6 +85,7 @@
             <div class="muted">{fill(t.type_tier, { type: typeOf(app.config, gang.type).label, tier: gang.tier })}, {fill(t.count_of, { count: gang.main, most: gang.most })}</div>
           </div>
           <Marks {gang} />
+          <Rate {gang} slim />
           <div class="right">
             {#if may("add")}<button type="button" class="btn slim" onclick={() => app.ask({ kind: "add", gang })}><Icon name="plus" />{t.add}</button>{/if}
             {#if may("edit")}<button type="button" class="btn slim" onclick={() => app.ask({ kind: "edit", gang, office: true })}><Icon name="pen" />{t.change}</button>{/if}
