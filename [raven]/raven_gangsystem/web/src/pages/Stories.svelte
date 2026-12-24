@@ -8,6 +8,8 @@
   import { office, storyWhen, storiesOf } from "../lib/logic.js";
   import { rise } from "../lib/motion.js";
 
+  let { shown = true } = $props();
+
   const t = $derived(app.t);
   let tab = $state("running");
   let over = $state.raw([]);
@@ -37,7 +39,7 @@
   // Read again when one is over
   $effect(() => {
     app.storyTurn;
-    if (tab === "over") read(null);
+    if (shown && tab === "over") read(null);
   });
 
   function change(id) {
@@ -75,6 +77,6 @@
 </section>
 {#if app.story}
   {#key app.story}
-    <Story id={app.story} />
+    <Story id={app.story} {shown} />
   {/key}
 {/if}

@@ -7,7 +7,7 @@
   import { rise } from "../lib/motion.js";
 
   // The contract with its points, and what the council does with it
-  let { id } = $props();
+  let { id, shown = true } = $props();
 
   const t = $derived(app.t);
   let whole = $state.raw(null);
@@ -27,6 +27,7 @@
   $effect(() => {
     line;
     app.storyTurn;
+    if (!shown) return;
     const mine = ++turn;
     app.look("story", id).then((answer) => {
       if (mine !== turn) return;

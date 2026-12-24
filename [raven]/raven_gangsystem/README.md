@@ -20,6 +20,7 @@ if exports.raven_gangsystem:hasRight(playerId, "kick") then ... end
 - Stories: fights two gangs agree on, with a contract, points and an end of their own. The council draws them up, everybody can look at them
 - A win rate with the last results on the page of the gang, the board and the page of the council
 - A bar on top of the screen for a start, new points and an end
+- Vehicles the gang uses together, lent by a member or given to the gang, with who has which one, who may take it and what happened to it
 - A history for each gang: who came, left, was moved up and changed what. The gangs a player was in before
 - Disbanded gangs can be brought back with their members for some days
 - Protection until a date and marks such as a blacklist, for other scripts to ask about
@@ -28,7 +29,7 @@ if exports.raven_gangsystem:hasRight(playerId, "kick") then ... end
 - One switch for each of these in `config/config.general.lua`. What is off is nowhere in the window, the server refuses it and nothing of it runs. A type or a tier can turn off more
 - Changes show up in open windows at once. Nobody has to close and open them
 
-A gang garage, a vault, a map, a shop and a bank account are not part of this version.
+A vault, a map, a shop and a bank account are not part of this version.
 
 ## Requirements
 
@@ -37,6 +38,8 @@ A gang garage, a vault, a map, a shop and a bank account are not part of this ve
 - oxmysql
 
 [raven_logs](../raven_logs/README.md) is used when it runs. Without it the logs go to the Discord logs of the core.
+
+Vehicles need [raven_garage](../raven_garage/README.md) 3.4.0 or newer. Without it their tab, rights and history are not in the window. [raven_keys](../raven_keys/README.md) 1.7.0 and [raven_trunk](../raven_trunk/README.md) 1.13.0 see to it that only the person who took a vehicle out last locks it and opens its trunk.
 
 ## Install
 
@@ -75,6 +78,11 @@ gang = { webhook = "raven_logs_gang", color = "orange", keep = 180 },
 | `winrate` | The win rate, the last results and sorting the board by it |
 | `banner` | The bar on top of the screen |
 | `stake` | The stake in the contract |
+| `cars` | Vehicles of the gang, with everything below. Lent ones go back to their owners |
+| `carLend`, `carGive` | One way of putting a vehicle in. With both off none go in, and those that are there stay |
+| `carRules` | Setting who may take which vehicle. Everybody with the right takes every one |
+| `carLock` | Locking a vehicle to the gang |
+| `carHistory` | What happened to each vehicle |
 | `logo`, `logoLink`, `cards`, `job` | Off from the start |
 
 A type turns off more for itself, and so does a tier:
@@ -123,8 +131,13 @@ The names of a type, a tier and a rank are saved in the database. Change the `la
 | `notice` | Write the notice |
 | `edit` | Change name, tag, badge and colour |
 | `history` | Read the history |
+| `car_take` | Take out vehicles of the gang |
+| `car_put` | Put own vehicles into the gang |
+| `car_remove` | Take vehicles out of the gang |
+| `car_rules` | Set who may take which vehicle |
+| `car_lock` | Lock a vehicle to the gang |
 
-Giving the lead away, the page with the ranks and disbanding belong to the leader. Add a right for your own script to `Config.Rights`, it shows up on the page with the ranks:
+The rights for vehicles are there while raven_garage runs. Giving the lead away, the page with the ranks and disbanding belong to the leader. Add a right for your own script to `Config.Rights`, it shows up on the page with the ranks:
 
 ```lua
 { group = "gang", name = "shop", label = "Use the shop", resource = "my_shop" },
@@ -154,6 +167,22 @@ exports.raven_gangsystem:addScore(storyId, { [gangId] = 1 }, "round:" .. roundId
 ```
 
 The last argument is a number or text of your own. The same one again for the same story does not count twice, so it is safe to send it again after an error.
+
+## Vehicles
+
+Members put their own vehicles into the gang on the tab Vehicles, and take them out and store them at any garage like their own.
+
+- Lent: it stays the property of the member, who takes it back whenever they want, also while somebody drives it. It goes back when they leave
+- Given: it belongs to the gang and stays when they leave
+- Only the person who took a vehicle out last locks it and opens its trunk. That ends when it is stored, when somebody else takes it out and when they leave the gang
+- Who may take a vehicle is everybody with the right, or a rank and those above it, with single members beside them
+- A given vehicle can be locked to the gang. Then nobody takes it out of the gang, the leader neither, until an admin unlocks it
+- A rented vehicle can not go in, and one with an end date can only be lent. While a vehicle is in a gang it can not be sold, rented out or given to anybody
+- The leader can not disband while a vehicle is outside
+
+When a gang is disbanded, lent vehicles go back at once. Given ones wait as long as the gang can be brought back, then `Config.Garage.gone` says whether the last leader gets them or they are deleted. Locked ones wait for an admin, who finds them below the gang on the page of the council.
+
+`cars` in a tier says how many fit. Garages for certain gangs only, and whether a trunk has to be empty, are set in raven_garage.
 
 ## The council
 
@@ -205,6 +234,9 @@ A member of the council can not change the gang they are in, found one for thems
 | `addScore(storyId, points, ref, by)` | More points while a story runs. `points` is `{ [gangId] = 1 }`, for one gang or both |
 | `setScores(storyId, points, ref, by)` | The points as they are now, also for a story that is over |
 | `getTypes()` | Types with their tiers and ranks |
+| `getCars(gangId)` | The vehicles of a gang with `plate`, `state` (`garage`, `out` or `pound`), `place`, `given`, `locked`, `with`, `since`, `last` and `by` |
+| `lockCar(gangId, plate, on, by)` | Locks a given vehicle to the gang, `false` unlocks it. The gang may be a disbanded one |
+| `getCarGangs(identifier)`, `mayTakeCar(gangId, identifier, plate)` | What raven_garage asks |
 
 `by` is a name for the history and can be left out.
 
@@ -238,7 +270,7 @@ On the client `raven_gangsystem:gang` comes with the own gang, or `nil`, wheneve
 
 ## Your own rules
 
-`config/functions/config.functions.server.lua` has a function for each moment. `WillJoin`, `WillLeave`, `WillCreate`, `WillName` and `WillDisband` run before it happens and can say no with a reason:
+`config/functions/config.functions.server.lua` has a function for each moment. `WillJoin`, `WillLeave`, `WillCreate`, `WillName`, `WillDisband` and `WillPutCar` run before it happens and can say no with a reason:
 
 ```lua
 Config.Hooks.WillName = function(actor, name, tag, gang)
@@ -274,6 +306,7 @@ Nothing runs on the client while the window is closed, unless `Config.Places` ha
 | `config/config.members.lua` | Invitations, days to wait, who hears about what |
 | `config/config.council.lua` | Who is in the council and what they can do |
 | `config/config.story.lua` | What a contract starts with, locks, the bar, the win rate |
+| `config/config.garage.lua` | Vehicles: how many fit, what happens to them after a gang, pictures |
 | `config/config.types.lua` | Rights, and what a type has when its file does not say it |
 | `config/types/*.lua` | One type each |
 | `config/config.locale.lua` | All texts |
@@ -292,7 +325,7 @@ npm run dev
 npm run build
 ```
 
-`npm run dev` is the window in the browser with made up data. `?page=board`, `?page=story`, `?page=council`, `?as=member`, `?as=alone`, `?wait`, `?invite`, `?banner=1`, `?view`, `?council=0`, `?types=1`, `?theme=%23e5484d` and `?off=history,reserve` (features turned off) change what it shows.
+`npm run dev` is the window in the browser with made up data. `?page=board`, `?page=story`, `?page=council`, `?as=member`, `?as=alone`, `?wait`, `?invite`, `?banner=1`, `?view`, `?council=0`, `?admin`, `?types=1`, `?theme=%23e5484d` and `?off=history,reserve` (features turned off) change what it shows.
 
 ## Tests
 

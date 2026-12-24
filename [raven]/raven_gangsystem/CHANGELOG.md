@@ -2,6 +2,23 @@
 
 All notable changes to raven_gangsystem. Versions follow [semantic versioning](https://semver.org).
 
+## [1.2.0] - 2026-12-24
+
+### Added
+- Vehicles a gang uses together, with raven_garage 3.4.0. Members lend a vehicle or give it to the gang, and the others take it out at the garages. Only the person who took it out last locks it and opens its trunk
+- A tab Vehicles on the page of the gang and for the council: where each one is, who has it since when, who had it before, its condition and its history
+- The rights `car_take`, `car_put`, `car_remove`, `car_rules` and `car_lock`. A vehicle can be for a rank and those above it, or for single members
+- Vehicles locked to the gang, which only an admin unlocks
+- `cars` in a tier for how many vehicles fit, `config/config.garage.lua` and the switches `cars`, `carLend`, `carGive`, `carRules`, `carLock` and `carHistory`
+- The exports `getCars` and `lockCar`, and the hook `WillPutCar`
+
+### Changed
+- A leader can not disband while a vehicle of the gang is outside
+- Pages and tabs of the window stay when another one opens, with their scroll position and what was typed, and glide over each other
+- Rights that belong to another resource appear and go in an open window when that resource starts or stops
+
+Two new tables are made when the resource starts. With a config of an older version copy `config/config.garage.lua`, `config/functions/config.garage.server.lua`, the new queries in `config/config.database.lua`, the switches, rights, `cars` of the tiers and texts over. Ranks a leader changed in the game keep their rights, the new ones are off there until somebody turns them on.
+
 ## [1.1.0] - 2026-12-24
 
 ### Added

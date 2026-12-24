@@ -160,6 +160,28 @@ local function database(db)
         for i = #db.points, 1, -1 do if db.points[i].story == which then out[#out + 1] = copy(db.points[i]) end end
         return out
     end
+    db.cars, db.rides = db.cars or {}, db.rides or {}
+    function D.DatabaseLoadCars() local out = {} for _, c in pairs(db.cars) do out[#out + 1] = copy(c) end return out end
+    function D.DatabaseAddCar(c) db.cars[c.plate] = { plate = c.plate, gang = c.gang, given = c.given and 1 or 0, by_name = c.by, locked = 0 } end
+    function D.DatabaseSetCar(plate, least, people, locked)
+        pause()
+        if world.broken then return false end
+        local c = db.cars[plate]
+        if c then c.least, c.people, c.locked = least, people, locked and 1 or 0 end
+        return true
+    end
+    function D.DatabaseDropCar(plate, gang) if db.cars[plate] and db.cars[plate].gang == gang then db.cars[plate] = nil end end
+    function D.DatabaseDropCars(gang) for plate, c in pairs(copy(db.cars)) do if c.gang == gang then db.cars[plate] = nil end end end
+    function D.DatabaseRide(r) r = copy(r) r.id, r.by_name = #db.rides + 1, r.by db.rides[r.id] = r end
+    function D.DatabaseRides(gang, plate, before, limit)
+        local out = {}
+        for i = #db.rides, 1, -1 do
+            local r = db.rides[i]
+            if #out < limit and r.gang == gang and r.plate == plate and (not before or i < before) then out[#out + 1] = copy(r) end
+        end
+        return out
+    end
+    function D.DatabaseCleanRides() return 0 end
     function D.DatabaseWorkers() return { { identifier = "char9", firstname = "Nina", lastname = "Vale", job = "council", job_grade = 3 } } end
     function D.DatabaseLastDone() return {} end
     function D.DatabaseName(identifier) return world.names[identifier] end
@@ -170,6 +192,55 @@ local function database(db)
         db.cards[identifier][item] = count > 0 and count or nil
     end
     return D
+end
+
+--@ raven_garage as far as the gangs know it. It does what its own tests say it does
+local function garage()
+    local G = {}
+    local cars = world.garage.cars
+    local function tell(what, plate, car, group, info)
+        info.plate, info.group, info.name, info.engine = plate, group, car.name, 90
+        for _, fn in ipairs(world.events["raven_garage:group"] or {}) do fn(what, info) end
+    end
+    local function row(plate, car)
+        return { plate = plate, model = 1, name = car.name, type = "car", garageLabel = "Legion", state = car.state or "garage", owner = car.owner, given = car.owner == car.group, by = car.by, holder = car.holder, holderName = car.holder, engine = 90 }
+    end
+    function G.groupsReady() return world.garage.ready end
+    function G.groupVehicles(_, group)
+        local out = {}
+        for plate, car in pairs(cars) do if car.group == group then out[#out + 1] = row(plate, car) end end
+        table.sort(out, function(a, b) return a.plate < b.plate end)
+        return out
+    end
+    function G.groupCount(_, group) return #G.groupVehicles(nil, group) end
+    function G.groupChoices(_, identifier)
+        local out = {}
+        for plate, car in pairs(cars) do if car.owner == identifier and not car.group then out[#out + 1] = row(plate, car) out[#out].lend, out[#out].give = true, "Rented" end end
+        return out
+    end
+    function G.groupPut(_, plate, group, identifier, opts)
+        local car = cars[plate]
+        if not car or car.owner ~= identifier or car.group then return false, "Not yours" end
+        car.group, car.by, car.owner = group, opts.name, opts.give and group or identifier
+        tell("put", plate, car, group, { identifier = identifier, by = opts.name, given = opts.give })
+        return true
+    end
+    function G.groupBack(_, plate, group, to, opts)
+        local car = cars[plate]
+        if not car or car.group ~= group then return false, "Not here" end
+        local given = car.owner == group
+        if given and car.state and not opts.force then return false, "Not stored" end
+        car.group, car.holder, car.owner = nil, nil, given and to or car.owner
+        tell("back", plate, car, group, { identifier = car.owner, by = opts.name, given = given, reason = opts.reason })
+        return true
+    end
+    function G.removeVehicle(_, plate) local car = cars[plate] cars[plate] = nil tell("gone", plate, car, car.group, {}) return true end
+    function G.out(plate, identifier)
+        local car = cars[plate]
+        car.state, car.holder = "out", identifier
+        tell("out", plate, car, car.group, { identifier = identifier, by = identifier, place = "Legion" })
+    end
+    return G
 end
 
 local NOW <const> = 1800000000
@@ -189,7 +260,9 @@ local function boot(players, change, db)
     Citizen, Config = nil, nil
     GetCurrentResourceName = function() return "raven_gangsystem" end
     GetInvokingResource = function() return "other" end
-    GetResourceState = function(name) return name == "raven_logs" and "started" or "missing" end
+    GetConvar = function(_, fallback) return fallback end
+    world.garage = { state = "started", ready = true, cars = db and db.cars_there or {} }
+    GetResourceState = function(name) return name == "raven_logs" and "started" or name == "raven_garage" and world.garage.state or "missing" end
     AddEventHandler = function(name, fn)
         world.events[name] = world.events[name] or {}
         table.insert(world.events[name], fn)
@@ -206,7 +279,8 @@ local function boot(players, change, db)
     GetEntityHealth = function() return 200 end
     GetPlayerRoutingBucket = function(id) return world.players[id].bucket or 0 end
     Player = function() return { state = {} } end
-    local saved = {}
+    local saved = world.db.json or {}
+    world.db.json = saved
     json = {
         encode = function(value) saved[#saved + 1] = copy(value) return "json" .. #saved end,
         decode = function(text) return copy((world.json or saved)[tonumber(text:match("%d+") or 0)]) end,
@@ -244,6 +318,7 @@ local function boot(players, change, db)
     exports = setmetatable({}, {
         __call = function(_, name, fn) world.exported[name] = fn end,
         __index = function(_, name)
+            if name == "raven_garage" then return garage() end
             if name == "raven_logs" then return { log = function(_, entry) world.logs[#world.logs + 1] = entry end } end
             return {
                 getSharedObject = function() return ESX end,
@@ -259,17 +334,17 @@ local function boot(players, change, db)
     })
     for _, path in ipairs({
         "raven_lib/shared/domain/notice.lua", "raven_lib/adapters/hooks.lua", "raven_gangsystem/config/config.general.lua", "raven_gangsystem/config/config.members.lua",
-        "raven_gangsystem/config/config.council.lua", "raven_gangsystem/config/config.story.lua", "raven_gangsystem/config/config.types.lua", "raven_gangsystem/config/types/family.lua", "raven_gangsystem/config/types/gang.lua",
+        "raven_gangsystem/config/config.council.lua", "raven_gangsystem/config/config.story.lua", "raven_gangsystem/config/config.garage.lua", "raven_gangsystem/config/config.types.lua", "raven_gangsystem/config/types/family.lua", "raven_gangsystem/config/types/gang.lua",
         "raven_gangsystem/config/types/lady.lua", "raven_gangsystem/config/types/mc.lua", "raven_gangsystem/config/config.locale.lua", "raven_gangsystem/config/config.events.lua",
-        "raven_gangsystem/shared/domain/limits.lua", "raven_gangsystem/shared/domain/text.lua", "raven_gangsystem/shared/domain/kinds.lua", "raven_gangsystem/shared/domain/deeds.lua", "raven_gangsystem/shared/domain/council.lua", "raven_gangsystem/shared/domain/story.lua",
-        "raven_gangsystem/shared/domain/window.lua", "raven_gangsystem/config/functions/config.framework.server.lua", "raven_gangsystem/config/functions/config.functions.server.lua",
+        "raven_gangsystem/shared/domain/limits.lua", "raven_gangsystem/shared/domain/text.lua", "raven_gangsystem/shared/domain/kinds.lua", "raven_gangsystem/shared/domain/deeds.lua", "raven_gangsystem/shared/domain/council.lua", "raven_gangsystem/shared/domain/story.lua", "raven_gangsystem/shared/domain/cars.lua",
+        "raven_gangsystem/shared/domain/window.lua", "raven_gangsystem/config/functions/config.framework.server.lua", "raven_gangsystem/config/functions/config.functions.server.lua", "raven_gangsystem/config/functions/config.garage.server.lua",
         "raven_gangsystem/shared/domain/book.lua", "raven_gangsystem/shared/domain/rules.lua",
     }) do
         load_module(path)
     end
     for name, fn in pairs(database(world.db)) do Config[name] = fn end
     if change then change(Config) end
-    for _, name in ipairs({ "state", "views", "cards", "stories", "gangs", "council", "clock", "main", "exports" }) do
+    for _, name in ipairs({ "state", "views", "cards", "stories", "cars", "gangs", "council", "clock", "main", "exports" }) do
         load_module("raven_gangsystem/server/" .. name .. ".lua")
     end
     world.sent = {}
@@ -1048,7 +1123,7 @@ end)
 test("every_text_the_server_names_is_in_the_locale", function()
     boot(PEOPLE())
     local missing = {}
-    for _, path in ipairs({ "server/gangs.lua", "server/main.lua", "server/council.lua", "server/stories.lua", "shared/domain/story.lua", "shared/domain/rules.lua", "shared/domain/book.lua", "shared/domain/text.lua" }) do
+    for _, path in ipairs({ "server/gangs.lua", "server/main.lua", "server/council.lua", "server/stories.lua", "server/cars.lua", "shared/domain/cars.lua", "shared/domain/story.lua", "shared/domain/rules.lua", "shared/domain/book.lua", "shared/domain/text.lua" }) do
         local code = __read("raven_gangsystem/" .. path)
         for key in code:gmatch('return nil, "([%w_]+)"') do if not Config.Locale[key] then missing[#missing + 1] = key end end
         for key in code:gmatch('FrameworkNotify%([^"\n]-"([%w_]+)"') do if not Config.Locale[key] and key ~= "info" then missing[#missing + 1] = key end end
@@ -1058,7 +1133,11 @@ test("every_text_the_server_names_is_in_the_locale", function()
     for _, right in ipairs(Config.Rights) do if not Config.Locale["right_" .. right.name] then missing[#missing + 1] = right.name end end
     for _, right in ipairs(GangCouncil.RIGHTS) do if not Config.Locale["council_" .. right] then missing[#missing + 1] = right end end
     for _, why in ipairs(GangDeeds.WHY) do if not Config.Locale["why_" .. why] then missing[#missing + 1] = why end end
-    for i = 1, 30 do if not Config.Locale["deed_" .. GangDeeds.name(i)] then missing[#missing + 1] = GangDeeds.name(i) end end
+    for i = 1, 100 do
+        local name = GangDeeds.name(i)
+        if name and not Config.Locale["deed_" .. name] then missing[#missing + 1] = name end
+    end
+    for _, name in ipairs(GangCar.LIST) do if not Config.Locale["ride_" .. name] then missing[#missing + 1] = "ride_" .. name end end
     eq(missing, {})
 end)
 
@@ -1407,7 +1486,7 @@ test("stories_that_are_off_are_nowhere", function()
     eq({ look(1, "story", 1) }, { nil, "no_story_here" })
     eq({ world.exported.getRecord(a), world.exported.getStories() }, { nil, {} })
     local page = GangWindow.build(Config, GangState.kinds, function() return true end)
-    eq({ page.story, page.features.story, table.concat(page.groups, " "), table.concat(page.council.off, " ") ~= "" }, { nil, false, "people ranks gang", true })
+    eq({ page.story, page.features.story, table.concat(page.groups, " "), table.concat(page.council.off, " ") ~= "" }, { nil, false, "people ranks gang cars", true })
 end)
 
 test("the_stake_is_gone_with_its_switch", function()
@@ -1448,6 +1527,278 @@ test("wrong_values_for_stories_are_told", function()
 end)
 
 --@ The real queries: as many values as question marks, and no hole in the list
+--@ A gang with a leader, a deputy and a member, and vehicles of all three
+local function motor(change, db)
+    boot(PEOPLE(), change, db)
+    local id = db and next(GangState.book.gangs) or found(1)
+    if not db then
+        join(id, 1, 2)
+        join(id, 1, 3)
+        world.exported.setRank(id, 2, 2)
+        world.garage.cars["ANN 1"], world.garage.cars["BOB 1"], world.garage.cars["CAT 1"] = { owner = "char1", name = "Van" }, { owner = "char2" }, { owner = "char3" }
+    end
+    return id, "gang:" .. id
+end
+
+local function carOf(player, id, plate)
+    for _, car in ipairs((look(player, "cars", id) or { rows = {} }).rows) do
+        if car.plate == plate then return car end
+    end
+end
+
+local function takes(id, player, plate)
+    return (world.exported.mayTakeCar(id, "char" .. player, plate))
+end
+
+test("a_member_lends_a_vehicle_and_takes_it_back", function()
+    local id, group = motor()
+    eq({ act(3, "car_put", id, "CAT 1", false) }, { true })
+    eq({ world.garage.cars["CAT 1"].owner, world.garage.cars["CAT 1"].group }, { "char3", group })
+    local mine, theirs = carOf(3, id, "CAT 1"), carOf(1, id, "CAT 1")
+    eq({ mine.mine, mine.given, mine.by, theirs.mine, theirs.owner, theirs.holder }, { true, nil, "Cat", nil, nil, nil })
+    eq(world.db.cars["CAT 1"].gang, id)
+    eq({ act(2, "car_back", id, "CAT 1") }, { nil, "no_right" })
+    garage().out("CAT 1", "char2")
+    eq({ act(3, "car_back", id, "CAT 1") }, { true })
+    eq({ world.garage.cars["CAT 1"].group, world.db.cars["CAT 1"] }, { nil, nil })
+    eq({ act(1, "car_put", id, "BOB 1", false) }, { nil, "Not yours" })
+end)
+
+test("a_given_vehicle_goes_to_who_takes_it_out_of_the_gang", function()
+    local id, group = motor()
+    eq({ act(2, "car_put", id, "BOB 1", true) }, { true })
+    eq(world.garage.cars["BOB 1"].owner, group)
+    eq({ act(2, "car_back", id, "BOB 1") }, { nil, "no_right" })
+    garage().out("BOB 1", "char3")
+    eq({ act(1, "car_back", id, "BOB 1") }, { nil, "Not stored" })
+    world.garage.cars["BOB 1"].state = nil
+    eq({ act(1, "car_back", id, "BOB 1") }, { true })
+    eq(world.garage.cars["BOB 1"].owner, "char1")
+end)
+
+test("the_history_of_a_vehicle_has_everything_in_order", function()
+    local id = motor(function(config) config.Garage.page = 2 end)
+    act(1, "car_put", id, "ANN 1", true)
+    garage().out("ANN 1", "char3")
+    act(1, "car_rules", id, "ANN 1", { least = 2 })
+    local page = look(3, "rides", id, "ANN 1")
+    eq({ GangCar.LIST[page.rows[1].what], GangCar.LIST[page.rows[2].what], page.rows[2].by, page.rows[2].engine, page.more }, { "rules", "out", "char3", 90, 2 })
+    page = look(3, "rides", id, "ANN 1", page.more)
+    eq({ GangCar.LIST[page.rows[1].what], page.rows[1].by, page.more }, { "given", "Ann", false })
+    eq({ look(4, "rides", id, "ANN 1") }, { nil, "no_right" })
+    local whole = look(1, "history", id, "cars").rows
+    eq({ #whole, whole[2].who, whole[2].after }, { 2, "Ann", "Van (ANN 1)" })
+end)
+
+test("the_tier_says_how_many_vehicles_fit", function()
+    local id = motor(function(config) config.Defaults.tiers[2].cars = 1 end)
+    eq(look(1, "cars", id).most, 1)
+    act(1, "car_put", id, "ANN 1", false)
+    eq({ act(2, "car_put", id, "BOB 1", false) }, { nil, "cars_full" })
+    act(1, "car_back", id, "ANN 1")
+    world.slow = true
+    act(1, "car_put", id, "ANN 1", false)
+    act(2, "car_put", id, "BOB 1", false)
+    run()
+    eq(garage().groupCount(nil, "gang:" .. id), 1)
+end)
+
+test("who_may_take_a_vehicle_follows_the_rule_and_the_right", function()
+    local id = motor()
+    act(1, "car_put", id, "ANN 1", true)
+    eq({ takes(id, 1, "ANN 1"), takes(id, 2, "ANN 1"), takes(id, 3, "ANN 1"), takes(id, 4, "ANN 1") }, { true, true, true, false })
+    eq({ act(3, "car_rules", id, "ANN 1", {}) }, { nil, "no_right" })
+    eq({ act(2, "car_rules", id, "ANN 1", { least = 2 }) }, { true })
+    eq({ takes(id, 1, "ANN 1"), takes(id, 2, "ANN 1"), takes(id, 3, "ANN 1") }, { true, true, false })
+    eq({ world.exported.mayTakeCar(id, "char3", "ANN 1") }, { false, Config.Locale.car_not_you })
+    eq({ act(2, "car_rules", id, "ANN 1", { least = 1, people = { memberNo(id, "Cat"), 999999 } }) }, { true })
+    eq({ takes(id, 1, "ANN 1"), takes(id, 2, "ANN 1"), takes(id, 3, "ANN 1") }, { true, false, true })
+    local car = carOf(3, id, "ANN 1")
+    eq({ car.least, car.people }, { 1, { memberNo(id, "Cat") } })
+    eq({ act(2, "car_rules", id, "ANN 1", { least = 9 }) }, { nil, "bad_rank" })
+    eq({ act(2, "car_rules", id, "ANN 1", "all") }, { nil, "failed" })
+    act(1, "ranks", id, { member = { rights = { "seen" } } })
+    eq(takes(id, 3, "ANN 1"), false)
+end)
+
+test("a_chosen_member_who_left_is_not_chosen_when_they_come_back", function()
+    local id = motor(function(config) config.Features.wait = false end)
+    act(1, "car_put", id, "ANN 1", true)
+    act(1, "car_rules", id, "ANN 1", { least = 1, people = { memberNo(id, "Cat"), memberNo(id, "Bob") } })
+    act(3, "leave", id)
+    world.exported.addMember(id, 3)
+    eq({ takes(id, 2, "ANN 1"), takes(id, 3, "ANN 1") }, { true, false })
+end)
+
+test("only_an_admin_unlocks_a_vehicle_of_the_gang", function()
+    local id = motor()
+    act(1, "car_put", id, "ANN 1", true)
+    act(3, "car_put", id, "CAT 1", false)
+    eq({ act(1, "car_lock", id, "CAT 1") }, { nil, "car_lent" })
+    eq({ act(2, "car_lock", id, "ANN 1") }, { nil, "no_right" })
+    eq({ act(1, "car_lock", id, "ANN 1") }, { true })
+    eq({ carOf(3, id, "ANN 1").locked, world.db.cars["ANN 1"].locked }, { true, 1 })
+    eq({ act(1, "car_back", id, "ANN 1") }, { nil, "car_locked" })
+    eq({ act(1, "car_unlock", id, "ANN 1") }, { nil, "only_admin" })
+    eq({ act(9, "car_unlock", id, "ANN 1") }, { nil, "only_admin" })
+    eq({ act(10, "car_unlock", id, "ANN 1") }, { true })
+    eq({ act(1, "car_back", id, "ANN 1") }, { true })
+end)
+
+test("nobody_disbands_while_a_vehicle_is_outside", function()
+    local id = motor()
+    act(1, "car_put", id, "ANN 1", true)
+    garage().out("ANN 1", "char2")
+    eq({ act(1, "disband", id, "HWK") }, { nil, "car_outside" })
+    world.garage.cars["ANN 1"].state = nil
+    eq({ act(1, "disband", id, "HWK") }, { true })
+end)
+
+test("the_last_leader_gets_what_was_given_once_the_gang_is_gone_for_good", function()
+    local id, group = motor()
+    act(2, "car_put", id, "BOB 1", true)
+    act(1, "car_put", id, "ANN 1", true)
+    act(1, "car_lock", id, "ANN 1")
+    act(1, "disband", id, "HWK")
+    eq({ world.garage.cars["BOB 1"].owner, look(9, "gone")[1].cars }, { group, 1 })
+    world.clock = world.clock + 8 * 86400
+    run()
+    eq({ world.garage.cars["BOB 1"].owner, world.garage.cars["ANN 1"].owner, GangState.gone[id] ~= nil }, { "char1", group, true })
+    eq({ look(9, "cars", id) }, { nil, "no_gang" })
+    eq(#look(10, "cars", id).rows, 1)
+    eq({ act(10, "car_unlock", id, "ANN 1") }, { true })
+    run()
+    eq({ world.garage.cars["ANN 1"].owner, world.garage.cars["ANN 1"].group, GangState.gone[id], next(world.db.cars) }, { "char1", nil, nil, nil })
+end)
+
+test("a_gang_that_is_gone_can_take_its_vehicles_with_it", function()
+    local id = motor(function(config) config.Garage.gone = "delete" end)
+    act(2, "car_put", id, "BOB 1", true)
+    act(3, "car_put", id, "CAT 1", false)
+    act(1, "disband", id, "HWK")
+    world.clock = world.clock + 8 * 86400
+    run()
+    eq({ world.garage.cars["BOB 1"], world.garage.cars["CAT 1"].owner, world.garage.cars["CAT 1"].group, GangState.gone[id] }, { nil, "char3", nil, nil })
+end)
+
+test("a_gang_waits_for_a_garage_that_does_not_answer", function()
+    local id = motor()
+    act(1, "car_put", id, "ANN 1", true)
+    act(1, "disband", id, "HWK")
+    world.garage.ready = false
+    world.clock = world.clock + 8 * 86400
+    run()
+    eq(GangState.gone[id] ~= nil, true)
+    world.garage.ready = true
+    world.clock = world.clock + 3600
+    run()
+    eq({ GangState.gone[id], world.garage.cars["ANN 1"].owner }, { nil, "char1" })
+end)
+
+test("nobody_brings_a_gang_back_while_its_vehicles_go", function()
+    local id = motor()
+    act(1, "car_put", id, "ANN 1", true)
+    act(1, "disband", id, "HWK")
+    GangState.gone[id].closing = true
+    eq({ act(9, "o_restore", id) }, { nil, "no_gang" })
+end)
+
+test("a_gang_that_comes_back_at_the_last_moment_keeps_its_vehicles", function()
+    local id, group = motor()
+    act(1, "car_put", id, "ANN 1", true)
+    act(1, "disband", id, "HWK")
+    local restore = Config.DatabaseRestore
+    Config.DatabaseRestore = function(...)
+        Wait(0)
+        Wait(0)
+        return restore(...)
+    end
+    act(9, "o_restore", id)
+    world.clock = world.clock + 8 * 86400
+    run()
+    eq({ GangState.book.gangs[id] ~= nil, GangState.gone[id], GangState.book.gangs[id].closing }, { true, nil, nil })
+    eq({ world.garage.cars["ANN 1"].owner, world.garage.cars["ANN 1"].group }, { group, group })
+    eq({ act(1, "disband", id, "HWK") }, { true })
+    eq({ act(9, "o_restore", id) }, { nil, nil })
+    run()
+    eq(GangState.book.gangs[id] ~= nil, true)
+end)
+
+test("vehicles_and_their_rules_are_there_after_a_restart", function()
+    local id = motor()
+    act(1, "car_put", id, "ANN 1", true)
+    act(1, "car_rules", id, "ANN 1", { least = 2, people = { memberNo(id, "Cat") } })
+    act(1, "car_lock", id, "ANN 1")
+    local db = world.db
+    db.cars_there = world.garage.cars
+    world.garage.cars["CAT 1"].group = "gang:" .. id
+    motor(nil, db)
+    local car = carOf(1, id, "ANN 1")
+    eq({ car.locked, car.least, #car.people, takes(id, 3, "ANN 1") }, { true, 2, 1, true })
+    eq({ carOf(1, id, "CAT 1") ~= nil, world.db.cars["CAT 1"].gang }, { true, id })
+end)
+
+test("the_garage_learns_nothing_before_every_gang_was_read", function()
+    local id = motor()
+    local list = world.exported.getCarGangs("char1")
+    eq({ #list, list[1].id, list[1].tag }, { 1, id, "HWK" })
+    eq(world.exported.getCarGangs("char4"), {})
+    GangState.ready = false
+    eq({ world.exported.getCarGangs("char1"), world.exported.mayTakeCar(id, "char1", "ANN 1") }, { nil, false, Config.Locale.no_gang })
+end)
+
+test("vehicles_that_are_off_are_nowhere", function()
+    local id = motor(function(config) config.Features.cars = false end)
+    eq({ look(1, "cars", id) }, { nil, "no_garage" })
+    eq({ act(1, "car_put", id, "ANN 1", false) }, { nil, "no_right" })
+    eq({ world.exported.getCarGangs("char1"), takes(id, 1, "ANN 1"), GangViews.office(GangState.book.gangs[id]).gang.cars }, { {}, false, nil })
+    id = motor(function(config) config.Features.carGive, config.Features.carLock, config.Features.carRules, config.Features.carHistory = false, false, false, false end)
+    eq({ act(1, "car_put", id, "ANN 1", true) }, { nil, "cannot" })
+    eq({ act(1, "car_put", id, "ANN 1", false) }, { true })
+    eq({ act(1, "car_rules", id, "ANN 1", { least = 1 }), act(1, "car_lock", id, "ANN 1") }, { nil, nil, "no_right" })
+    eq({ look(1, "rides", id, "ANN 1") }, { nil, "cannot" })
+    eq(#world.db.rides, 0)
+end)
+
+test("without_the_garage_there_is_no_tab_and_no_right", function()
+    local id = motor()
+    eq(look(1, "own", id).own.gang.cars, 8)
+    world.garage.state = "missing"
+    eq({ look(1, "own", id).own.gang.cars, look(1, "cars", id) }, { nil, nil, "no_garage" })
+    local page = GangWindow.build(Config, GangState.kinds, function() return false end)
+    eq({ page.cars, page.features.cars, page.features.carLend, page.features.cards, table.concat(page.groups, " ") }, { nil, false, false, false, "people ranks gang stories" })
+    eq({ GangState.kinds.features.cars, #page.rights }, { true, 8 })
+    eq({ act(1, "car_put", id, "ANN 1", false) }, { nil, "no_right" })
+end)
+
+test("a_type_without_vehicles_sends_the_lent_ones_home", function()
+    local id = motor(function(config) config.Defaults.tiers[5].features = { cars = false } end)
+    act(3, "car_put", id, "CAT 1", false)
+    act(1, "car_put", id, "ANN 1", true)
+    eq(world.exported.setTier(id, "F"), true)
+    run()
+    eq({ world.garage.cars["CAT 1"].group, world.garage.cars["ANN 1"].group }, { nil, "gang:" .. id })
+end)
+
+test("who_looks_at_the_vehicles_hears_that_something_happened", function()
+    local id = motor()
+    look(3, "open", "mine")
+    look(3, "cars", id)
+    look(2, "open", "mine")
+    timers()
+    world.sent = {}
+    act(1, "car_put", id, "ANN 1", false)
+    timers()
+    eq({ sent("cars", 3), #sent("cars", 2) }, { { { id } }, 0 })
+end)
+
+test("only_who_may_put_one_in_reads_their_own_vehicles", function()
+    local id = motor(function(config) config.Defaults.ranks[3].rights = { "seen" } end)
+    eq({ look(3, "choices", id) }, { nil, "no_right" })
+    local rows = look(2, "choices", id).rows
+    eq({ #rows, rows[1].plate, rows[1].lend, rows[1].give }, { 1, "BOB 1", true, "Rented" })
+end)
+
 test("every_query_gets_as_many_values_as_it_asks_for", function()
     local wrong, asked = {}, 0
     local function check(query, values)
@@ -1501,6 +1852,14 @@ test("every_query_gets_as_many_values_as_it_asks_for", function()
     Config.DatabaseScore(1, { at = 1, sa = 1, sb = 0 }, { sa = 1, sb = 0 })
     Config.DatabaseScored(1, "x")
     Config.DatabasePoints(1, 30)
+    Config.DatabaseLoadCars()
+    Config.DatabaseAddCar({ plate = "A", gang = 1, given = true })
+    Config.DatabaseSetCar("A", nil, nil, true)
+    Config.DatabaseDropCar("A", 1)
+    Config.DatabaseDropCars(1)
+    Config.DatabaseRide({ gang = 1, plate = "A", at = 1, what = 1 })
+    Config.DatabaseRides(1, "A", nil, 20)
+    Config.DatabaseCleanRides(1, 10)
     Config.DatabaseCards("a")
     Config.DatabaseSetCard("a", "b", 1)
     Config.DatabaseSetCard("a", "b", 0)

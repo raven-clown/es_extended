@@ -18,22 +18,29 @@ const RIGHTS = [
   ["notice", "gang", "notice"],
   ["edit", "gang"],
   ["history", "gang", "history"],
+  ["car_take", "cars", "cars"],
+  ["car_put", "cars", "cars"],
+  ["car_remove", "cars", "cars"],
+  ["car_rules", "cars", "carRules"],
+  ["car_lock", "cars", "carLock"],
 ];
 const ALL = RIGHTS.map((r) => r[0]);
 const COUNCIL = ["see", "create", "edit", "disband", "restore", "add", "kick", "rank", "wait", "protect", "log", "story", "score"];
-const DEEDS = "created disbanded restored joined added left kicked rank leader reserve main rights notice name tag look tier most marks protected unprotected wait_cleared story_new story_edit story_start story_pause story_resume story_end story_cancel score".split(" ");
+const DEEDS = "created disbanded restored joined added left kicked rank leader reserve main rights notice name tag look tier most marks protected unprotected wait_cleared story_new story_edit story_start story_pause story_resume story_end story_cancel score car_lent car_given car_back car_gone car_lock car_unlock car_rules".split(" ");
+const RIDES = "lent given back out in pound drop gone lock unlock rules".split(" ");
 
-const names = "window board council create disband invite kick leave promote ranks reserve wait notice history profile seen protect marks story winrate banner stake logo logoLink cards job".split(" ");
+const names = "window board council create disband invite kick leave promote ranks reserve wait notice history profile seen protect marks story winrate banner stake cars carLend carGive carRules carLock carHistory logo logoLink cards job".split(" ");
 const features = Object.fromEntries(names.map((name) => [name, !["logo", "logoLink", "cards", "job"].includes(name) && !off.includes(name)]));
 if (!features.story) features.winrate = features.banner = features.stake = false;
+if (!features.cars) features.carLend = features.carGive = features.carRules = features.carLock = features.carHistory = false;
 const on = (name) => features[name];
 
 const tiers = (list) => list.map(([name, members, reserve]) => ({ name, members, reserve: on("reserve") ? reserve : 0, off: [] }));
 const letters = tiers([["S", 20, 4], ["A", 20, 4], ["B", 20, 2], ["C", 15, 0], ["F", 10, 0]]);
 const ranks = [
   { name: "leader", label: "Leader", rights: ALL },
-  { name: "deputy", label: "Deputy", rights: ["invite", "kick", "rank", "reserve", "seen", "notice", "history"] },
-  { name: "member", label: "Member", rights: ["invite", "seen", "history"] },
+  { name: "deputy", label: "Deputy", rights: ["invite", "kick", "rank", "reserve", "seen", "notice", "history", "car_take", "car_put", "car_rules"] },
+  { name: "member", label: "Member", rights: ["invite", "seen", "history", "car_take", "car_put"] },
 ];
 const kind = (name, label, more = {}) => ({ name, label, tiers: letters, ranks, reserve: ["seen"], off: [], ...more });
 
@@ -69,7 +76,8 @@ const config = {
   story: on("story") ? { fights: 9, need: 5, days: 4, text: 120, stake: on("stake") ? 1000000000 : undefined, seconds: 5, least: 1, rateDays: 0 } : undefined,
   council: { rights: COUNCIL, off: on("story") ? [] : ["story", "score"], public: query.get("public") !== "0", ownGang: false },
   deeds: DEEDS,
-  groups: ["people", "ranks", "gang", ...(on("story") ? ["stories"] : [])],
+  groups: ["people", "ranks", "gang", ...(on("story") ? ["stories"] : []), ...(on("cars") ? ["cars"] : [])],
+  cars: on("cars") ? { images: "", ext: ".png", list: RIDES } : undefined,
   whys: ["left", "kicked", "disbanded", "removed"],
 };
 
@@ -160,6 +168,36 @@ let members = [
 ];
 if (!on("reserve")) members = members.map(({ reserve, ...m }) => m);
 
+const HOUR = 3600;
+const auto = (plate, name, label, kind, state, more = {}) => ({ plate, name, label, class: kind, type: "automobile", state, place: "Legion Square", fuel: 80, engine: 96, body: 91, ...more });
+let cars = [
+  auto("HWK 001", null, "Sultan RS", 6, "out", { given: true, by: "Gavin Porter", with: "Tom Tanner", since: NOW - 2 * HOUR, last: "May Sutherland", engine: 94, body: 88, least: 2, people: [4, 5] }),
+  auto("DOCK 88", "The Van", "Burrito", 12, "garage", { given: true, by: "May Sutherland", last: "Noah Reed", locked: on("carLock") || undefined }),
+  auto("44 PMC", null, "Bati 801", 8, "garage", { by: "Tom Tanner", last: "Tom Tanner", mine: as === "member" || undefined }),
+  auto("KRM 210", null, "Baller", 2, "pound", { by: "Gavin Porter", last: "Theo Barnes", mine: as === "leader" || undefined, engine: 41, body: 37 }),
+  auto("SEA 9", "Tide", "Dinghy", 14, "out", { given: true, by: "Theo Barnes", with: "Theo Barnes", since: NOW - HOUR, last: "Mara Lindholm", least: 1 }),
+  auto("OLD 71", null, "Sabre Turbo", 4, "garage", { by: "Mara Lindholm", place: "Paleto Bay", expires: NOW + 6 * DAY }),
+];
+if (query.get("fill") === "none") cars = [];
+if (query.get("fill") === "much") {
+  const long = "The one that Bartholomew Featherstonehaugh keeps behind the harbour";
+  cars = Array.from({ length: 5 }, (_, i) => cars.map((c) => ({ ...c, plate: `${c.plate.slice(0, 6)}${i}`, name: i === 1 ? long : c.name, with: c.with && i === 1 ? "Bartholomew Featherstonehaugh" : c.with }))).flat();
+}
+const garage = [
+  auto("GVN 01", null, "Schafter", 1, "garage", { lend: true, give: true }),
+  auto("RNT 55", null, "Buffalo", 4, "garage", { lend: true, give: "It has an end date and can only be lent" }),
+  auto("TMP 7", "Weekend", "Zentorno", 7, "pound", { lend: "Get it from the pound first", give: "Get it from the pound first" }),
+];
+const ride = (id, hours, what, by, more = {}) => ({ id, at: NOW - hours * HOUR, what: RIDES.indexOf(what) + 1, by, ...more });
+let rides = [
+  ride(9, 2, "out", "Tom Tanner", { place: "Legion Square", engine: 94, body: 88, fuel: 80 }),
+  ride(8, 5, "in", "May Sutherland", { place: "Legion Square", engine: 94, body: 88, fuel: 82 }),
+  ride(7, 7, "out", "May Sutherland", { place: "Pillbox", engine: 100, body: 100, fuel: 90 }),
+  ride(6, 30, "pound", null, { place: "Pillbox" }),
+  ride(5, 52, "rules", "Gavin Porter"),
+  ride(4, 220, "given", "Gavin Porter"),
+];
+
 let notice = on("notice") ? { text: "Eight o'clock at the harbour tonight. Bring two vans.", by: "May Sutherland", at: NOW - 7200 } : undefined;
 let own = {};
 const me = { leader: 1, member: 4 }[as];
@@ -168,6 +206,7 @@ let rev = 1;
 
 function head(id) {
   const line = board.get(id);
+  line.cars = on("cars") ? 8 : undefined;
   if (id !== 1) return { ...line, main: line.count, spare: 0, tierSet: line.tier };
   const spare = members.filter((m) => m.reserve).length;
   Object.assign(line, { count: members.length });
@@ -189,6 +228,7 @@ const first = () => ({
   own: mine() ? { gang: head(1), me: mine(), members } : undefined,
   create: on("create") && !mine() ? true : undefined,
   council: councilMask,
+  admin: query.has("admin") || undefined,
   wait,
   now: NOW,
 });
@@ -218,7 +258,8 @@ let deeds = [
   deed(19, 700, "joined", "Theo Barnes", "Banks Goodwin"),
 ];
 deeds.unshift(deed(33, 1, "score", "Aruni Page", "Grove Runners", "2 : 1", "3 : 1", true), deed(32, 5, "story_edit", "Navin Sax", "Grove Runners", "need:4", "need:5", true), deed(31, 30, "story_start", null, "Grove Runners"));
-const GROUP = { stories: "story_new story_edit story_start story_pause story_resume story_end story_cancel score", people: "joined added left kicked wait_cleared", ranks: "rank leader reserve main rights", gang: "created disbanded restored notice name tag look tier most marks protected unprotected" };
+deeds.splice(6, 0, deed(40, 40, "car_given", "Gavin Porter", "Gavin Porter", null, "HWK 001"), deed(41, 41, "car_lock", "Gavin Porter", null, null, "DOCK 88"));
+const GROUP = { cars: "car_lent car_given car_back car_gone car_lock car_unlock car_rules", stories: "story_new story_edit story_start story_pause story_resume story_end story_cancel score", people: "joined added left kicked wait_cleared", ranks: "rank leader reserve main rights", gang: "created disbanded restored notice name tag look tier most marks protected unprotected" };
 
 const past = [
   { type: "gang", name: "Harbour Hawks", tag: "HWK", color: "ce702e", shape: "shield", joined: NOW - 51 * DAY, left: NOW - DAY, why: 2, reason: "Sold our van" },
@@ -229,7 +270,7 @@ let waits = [
   { key: 1, name: "Paul Windsor", till: NOW + 6 * DAY, at: NOW - DAY, why: 2, tag: "HWK", gang: "Harbour Hawks" },
   { key: 2, name: "Mint Dawson", till: NOW + 13 * DAY, at: NOW - 2 * DAY, why: 1, tag: "HWK", gang: "Harbour Hawks" },
 ];
-let gone = [{ id: 90, type: "gang", name: "Paper Tigers", tag: "PT", color: "d8a52c", shape: "diamond", at: NOW - 3 * DAY, till: NOW + 4 * DAY, count: 6 }];
+let gone = [{ id: 90, type: "gang", name: "Paper Tigers", tag: "PT", color: "d8a52c", shape: "diamond", at: NOW - 3 * DAY, till: NOW + 4 * DAY, count: 6, cars: on("carLock") ? 1 : undefined }];
 
 const other = (id) => Array.from({ length: board.get(id).count }, (_, i) => person(id * 100 + i, `${["Alex", "Sam", "Robin", "Kim", "Lee", "Chris", "Toni"][(id + i) % 7]} ${["Stone", "Marsh", "Vega", "Holt", "Pike"][(id * 3 + i) % 5]}`, i === 0 ? 1 : i < 3 ? 2 : 3, 40 - i, null, i % 4));
 
@@ -265,7 +306,16 @@ const LOOK = {
   },
   story: (id) => tales.find((s) => s.id === id),
   gone: () => gone,
+  cars: (id) => ({ rows: id === 1 ? cars : id === 90 ? [cars[1]] : [], most: 8 }),
+  rides: () => ({ rows: rides, more: false }),
+  choices: () => ({ rows: garage.map(({ lend, give, ...car }) => ({ ...car, lend: on("carLend") ? lend : undefined, give: on("carGive") ? give : undefined })) }),
 };
+
+function driven(plate, change) {
+  cars = change ? cars.map((c) => (c.plate === plate ? { ...c, ...change } : c)) : cars.filter((c) => c.plate !== plate);
+  post("cars", { id: 1 });
+  return true;
+}
 
 const edit = (n, change) => {
   members = members.map((m) => (m.n === n ? { ...m, ...change } : m));
@@ -275,6 +325,18 @@ const edit = (n, change) => {
 
 const ACT = {
   invite: () => true,
+  car_put(id, plate, give) {
+    const { lend, give: may, ...car } = garage.splice(garage.findIndex((c) => c.plate === plate), 1)[0];
+    cars = [...cars, { ...car, given: give || undefined, by: "Gavin Porter", mine: !give || undefined }];
+    return driven(plate, {});
+  },
+  car_back: (id, plate) => driven(plate),
+  car_rules: (id, plate, { least, people }) => driven(plate, { least: least || undefined, people }),
+  car_lock: (id, plate) => driven(plate, { locked: true }),
+  car_unlock(id, plate) {
+    if (id === 90) gone = gone.map((g) => ({ ...g, cars: undefined }));
+    return driven(plate, { locked: undefined });
+  },
   kick(id, n) {
     members = members.filter((m) => m.n !== n);
     moved([n]);
@@ -375,7 +437,7 @@ export function start() {
     // The server takes numbers, texts and small lists, never a whole gang
     const args = body.args || [];
     if (args.some((arg) => arg && typeof arg === "object" && arg.members !== undefined)) return { why: "no_gang" };
-    if (typeof args[0] !== "number" && ["history", "office", "story", "s_new", "s_edit", "s_move", "s_score"].includes(body.what)) return { why: "no_gang" };
+    if (typeof args[0] !== "number" && ["history", "office", "story", "s_new", "s_edit", "s_move", "s_score", "cars", "rides", "choices", "car_put"].includes(body.what)) return { why: "no_gang" };
     const value = run?.(...args);
     return value === undefined ? { why: "failed" } : { value: JSON.parse(JSON.stringify(value)) };
   });

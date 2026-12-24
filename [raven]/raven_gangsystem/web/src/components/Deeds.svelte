@@ -1,11 +1,11 @@
 <script>
   import Tabs from "./Tabs.svelte";
   import { app } from "../lib/store.svelte.js";
-  import { byText, deedNote, deedText } from "../lib/logic.js";
+  import { byText, deedNote, deedText, joined } from "../lib/logic.js";
   import { fade } from "../lib/motion.js";
 
   // The history of one gang, or without gang the log of the council
-  let { gang = null } = $props();
+  let { gang = null, shown = true } = $props();
 
   const t = $derived(app.t);
   let group = $state("all");
@@ -13,6 +13,8 @@
   let more = $state(false);
   let ready = $state(false);
   let turn = 0;
+  // The filter the rows were read with
+  let of = "all";
 
   const groups = $derived([{ id: "all", label: t.history_all }, ...app.config.groups.map((id) => ({ id, label: t[`history_${id}`] || id }))]);
 
@@ -22,14 +24,16 @@
     if (mine !== turn) return;
     ready = true;
     if (!page) return;
-    rows = before ? [...rows, ...page.rows] : page.rows;
-    more = page.more;
+    const next = before ? { rows: [...rows, ...page.rows], more: page.more } : of === group ? joined({ rows, more }, page) : page;
+    of = group;
+    rows = next.rows;
+    more = next.more;
   }
 
   $effect(() => {
     gang;
     group;
-    read(null);
+    if (shown) read(null);
   });
 </script>
 

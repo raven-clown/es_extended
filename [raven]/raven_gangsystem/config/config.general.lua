@@ -49,6 +49,19 @@ Config.Features = {
     --@ What the gangs play for, written into the contract
     stake = true,
 
+    --@ Vehicles of the gang, with raven_garage. See config.garage.lua
+    cars = true,
+    --@ Members lend a vehicle: it stays theirs and comes back whenever they want, or when they leave
+    carLend = true,
+    --@ Members give a vehicle to the gang for good
+    carGive = true,
+    --@ Who may take a vehicle, set for each one
+    carRules = true,
+    --@ Vehicles that nobody takes out of the gang, only an admin unlocks them
+    carLock = true,
+    --@ Who took a vehicle, stored it and so on
+    carHistory = true,
+
     --@ Logos from html/logos, and from a link. Without them every gang has a badge of its tag, a shape and a colour
     logo = false,
     logoLink = false,
@@ -147,4 +160,5 @@ Config.Logs = {
     changed = true,
     council = true,
     story = true,
+    car = true,
 }

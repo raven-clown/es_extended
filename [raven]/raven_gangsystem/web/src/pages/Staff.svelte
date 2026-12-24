@@ -1,12 +1,15 @@
 <script>
-  import { onMount } from "svelte";
   import { app } from "../lib/store.svelte.js";
   import { deedText, office } from "../lib/logic.js";
+
+  let { shown = true } = $props();
 
   const t = $derived(app.t);
   let data = $state.raw(null);
 
-  onMount(async () => (data = (await app.look("staff")) || { people: [], grades: [] }));
+  $effect(() => {
+    if (shown) app.look("staff").then((answer) => (data = answer || data || { people: [], grades: [] }));
+  });
 
   // A right of something that is off is not in the table
   const rights = $derived(app.config.council.rights.filter((name) => !app.config.council.off.includes(name)));

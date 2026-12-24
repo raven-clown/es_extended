@@ -1,16 +1,20 @@
 <script>
   import { onMount } from "svelte";
   import Badge from "../components/Badge.svelte";
+  import Cars from "../components/Cars.svelte";
   import Deeds from "../components/Deeds.svelte";
   import Icon from "../components/Icon.svelte";
   import Marks from "../components/Marks.svelte";
   import Members from "../components/Members.svelte";
   import Rate from "../components/Rate.svelte";
   import Search from "../components/Search.svelte";
+  import Stay from "../components/Stay.svelte";
   import Tabs from "../components/Tabs.svelte";
   import { app } from "../lib/store.svelte.js";
-  import { fill, matches, office, officeActions, toneOf, typeOf } from "../lib/logic.js";
+  import { fill, hasCars, matches, office, officeActions, toneOf, typeOf } from "../lib/logic.js";
   import { rise } from "../lib/motion.js";
+
+  let { shown = true } = $props();
 
   const MOST = 60;
   const t = $derived(app.t);
@@ -24,7 +28,8 @@
   const lost = $derived(gone.filter((g) => matches(query, g.name, g.tag)));
   const view = $derived(app.office);
   const gang = $derived(view?.gang);
-  const history = $derived(gang && app.on("history", gang));
+  const tabs = $derived(gang ? ["members", ...(hasCars(app.config, gang) ? ["cars"] : []), ...(app.on("history", gang) ? ["history"] : [])] : []);
+  const at = $derived(tabs.includes(tab) ? tab : "members");
 
   onMount(() => app.readBoard());
 
@@ -32,8 +37,14 @@
   $effect(() => {
     app.turn;
     app.board?.rows.size;
-    app.look("gone").then((rows) => (gone = rows || []));
+    if (shown) app.look("gone").then((rows) => (gone = rows || gone));
   });
+
+  async function locked(lostOne) {
+    const answer = await app.look("cars", lostOne.id);
+    const cars = (answer?.rows || []).filter((car) => car.locked);
+    if (cars.length > 0) app.ask({ kind: "car_unlock", gang: lostOne, cars });
+  }
 
   async function pick(id) {
     if (id === gang?.id) return;
@@ -68,6 +79,9 @@
             <span class="cut"><strong class="cut">{g.name}</strong><small class="cut">{fill(t.gone_until, { date: app.dates.day(g.till) })}</small></span>
             {#if may("restore")}<button type="button" class="btn slim" disabled={app.busy} onclick={() => restore(g.id)}>{t.restore}</button>{/if}
           </div>
+          {#if g.cars && app.admin && !app.viewOnly}
+            <button type="button" class="held" onclick={() => locked(g)}><Icon name="lock" />{fill(t.car_unlock_count, { count: g.cars })}</button>
+          {/if}
         {/each}
       {/if}
     </div>
@@ -93,23 +107,44 @@
             {#if may("disband")}<button type="button" class="btn slim bad" onclick={() => app.ask({ kind: "disband", gang, prefix: "o_" })}>{t.disband}</button>{/if}
           </div>
         </div>
-        {#if history || gang.notice}
+        {#if tabs.length > 1 || gang.notice}
           <div class="bar">
-            {#if history}<Tabs items={[{ id: "members", label: t.tab_members }, { id: "history", label: t.tab_history }]} value={tab} onchange={(id) => (tab = id)} />{/if}
-            {#if gang.notice && tab === "members"}
+            <Tabs items={tabs.map((id) => ({ id, label: t[`tab_${id}`] }))} value={at} onchange={(id) => (tab = id)} />
+            {#if gang.notice && at === "members"}
               <span class="muted cut" title={gang.notice.text}>{t.notice}: {gang.notice.text}</span>
               {#if may("edit")}<div class="right"><button type="button" class="btn slim" disabled={app.busy} onclick={() => app.act("o_notice", gang.id)}>{t.notice_remove}</button></div>{/if}
             {/if}
           </div>
         {/if}
-        {#if history && tab === "history"}
-          <Deeds {gang} />
-        {:else}
-          <Members {view} office actions={(m) => officeActions(app.config, app.council, gang, m)} />
-        {/if}
+        <Stay ids={tabs} {at}>
+          {#snippet page(id, open)}
+            {#if id === "history"}
+              <Deeds {gang} shown={shown && open} />
+            {:else if id === "cars"}
+              <Cars {view} office shown={shown && open} />
+            {:else}
+              <Members {view} office actions={(m) => officeActions(app.config, app.council, gang, m)} />
+            {/if}
+          {/snippet}
+        </Stay>
       </section>
     {/key}
   {:else}
     <p class="alone muted">{t.pick_gang}</p>
   {/if}
 </div>
+
+<style>
+  .held {
+    display: flex;
+    align-items: center;
+    gap: 0.8rem;
+    margin: 0 1rem 0.8rem 6.8rem;
+    color: var(--text-2);
+    font-size: 1.45rem;
+  }
+
+  .held:hover {
+    color: var(--text);
+  }
+</style>
