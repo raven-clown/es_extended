@@ -2,6 +2,11 @@
 
 All notable changes to raven_gangsystem. Versions follow [semantic versioning](https://semver.org).
 
+## [1.2.1] - 2026-12-24
+
+### Changed
+- The win rate is smaller. On the board it is beside the number of members and says what it is. With a config of 1.2.0 copy the text `rate_card`, without it the card has only the number
+
 ## [1.2.0] - 2026-12-24
 
 ### Added

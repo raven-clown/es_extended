@@ -64,14 +64,14 @@
         <h3 class:long={group.tier.length > 2} style={group.color ? `color:${group.color}` : ""}>{group.tier}</h3>
         <div class="cards">
           {#each group.rows as g (g.id)}
+            {@const rate = rateOf(app.config, g.record)}
             <button type="button" class="card" class:chosen={g.id === chosen} style="--tone:{toneOf(g.color)}" onclick={() => pick(g.id)}>
               <Badge gang={g} size={64} />
               <div class="grow">
                 <strong class="cut">{g.name}</strong>
-                <div class="muted cut">{fill(t.count_of, { count: g.count, most: g.most + g.spares })}</div>
+                <div class="muted cut">{fill(t.count_of, { count: g.count, most: g.most + g.spares })}{#if rate !== null}<span class="won">{fill(t.rate_card || "{rate}%", { rate })}</span>{/if}</div>
                 <Marks gang={{ marks: g.marks, protect: g.protect }} mine={own.has(g.id)} />
               </div>
-              {#if rateOf(app.config, g.record) !== null}<span class="percent" title={t.rate}>{rateOf(app.config, g.record)}%</span>{/if}
             </button>
           {/each}
         </div>
