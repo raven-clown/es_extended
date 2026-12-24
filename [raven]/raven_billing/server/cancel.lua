@@ -81,6 +81,7 @@ function Cancel.run(id, reason, who)
     local text = Bill.text(reason, TEXT_MOST) or ""
     local judge = who and who.person and who.person.uid or 0
     local ok, answer = People.locks.run({ "uid:" .. bill.uid, "agency:" .. bill.agency }, function()
+        --@ Before the bill, so a payment that is done in between is in what was paid
         local spread = Payments.spread(id)
         bill = Config.DatabaseBill(id)
         if not bill or bill.state ~= Bill.ASKED and bill.state ~= Bill.OPEN and bill.state ~= Bill.PAID then

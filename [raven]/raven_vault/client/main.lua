@@ -119,7 +119,7 @@ local function build()
                 name = cfg.label,
                 openTime = cfg.openTime,
                 --@ A place with one plain vault opens it, the others may have a list to show
-                where = Inventory.picker and (#keys > 1 or kinds[key].kept) and key or nil,
+                where = Inventory.picker and (#keys > 1 or kinds[key].kept or kinds[key].group) and key or nil,
                 canSee = function()
                     return hasAny(keys)
                 end,

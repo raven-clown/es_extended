@@ -3,9 +3,9 @@ game "gta5"
 lua54 "yes"
 
 name "raven_vault"
-description "Personal, family and job vaults for raven_core, shown in raven_inventory"
+description "Personal, family, gang and job vaults for raven_core, shown in raven_inventory"
 author "raven-clown"
-version "2.13.0"
+version "2.14.0"
 
 dependencies {
     "raven_core",
@@ -48,8 +48,10 @@ server_scripts {
     "@raven_lib/storage.lua",
     "config/functions/config.framework.server.lua",
     "config/functions/config.functions.server.lua",
+    "config/functions/config.groups.server.lua",
     "server/registry.lua",
     "server/history.lua",
+    "server/groups.lua",
     "server/seats.lua",
     "server/main.lua",
     "server/manage.lua",

@@ -5,7 +5,7 @@ lua54 "yes"
 name "raven_squad"
 description "Shows the members of a job or a team to each other on the map, with their vehicle, heading and who is down"
 author "raven-clown"
-version "1.0.0"
+version "1.1.0"
 
 dependencies {
     "raven_core",

@@ -27,6 +27,6 @@ All notable changes to raven_billing. Versions follow [semantic versioning](http
 - A slip in the corner says what was taken and what is left
 - What was paid waits before the agency gets it, and a cancelled bill gives it back, also to a player who is away
 - `/adminbill` and `/cancelbill` for staff, and cancelling for the right grade of an agency
-- Somebody who owes money can not hide it in raven_vault 2.13.0 or raven_trunk 1.14.0, and a bank can ask the same way
+- Somebody who owes money can not hide it in raven_vault 2.14.0 or raven_trunk 1.14.0, and a bank can ask the same way
 - Exports `create`, `cancel`, `pay`, `accept`, `getDebt`, `getBills`, `getBill`, `getSources`, `getInfo`, `isBlocked` and `open`, events and hooks
 - A phone can show new and cancelled bills itself, then the message of raven_billing is left out

@@ -286,7 +286,97 @@
   to { opacity: 0; }
 }
 
+.art .t.left { text-anchor: start; }
+.art .t.sure { fill: var(--ok); }
+.art .mark { fill: var(--kind); stroke: var(--rim); stroke-width: 1.6; }
+.art .knob { fill: #fff; stroke: var(--kind); stroke-width: 3.4; }
+
+/* pins */
+.scene .springy { vector-effect: non-scaling-stroke; transition: transform var(--dur) var(--ease); }
+.scene .driver { transition: transform var(--dur) var(--ease); }
+.scene .pin-way.moving .springy, .scene .pin-way.moving .driver { transition: none; }
+.scene .key-pin { fill: url(#g-body); stroke: var(--line-out); stroke-width: 2.4; }
+.scene .pin-way.now .key-pin { fill: #12699a; stroke: var(--kind); }
+.scene .pin-way.set .key-pin { stroke: var(--ok); }
+
+/* tension */
+.scene .lever { transform-origin: 232px 112px; transition: transform var(--dur) var(--ease); }
+.scene .lever.open { transform: rotate(16deg); }
+.scene .shake { animation: shake 90ms linear infinite alternate; }
+@keyframes shake {
+  from { transform: translate(-1.2px, 0.8px); }
+  to { transform: translate(1.2px, -0.8px); }
+}
+
+/* dial */
+.scene .core { fill: #1c202b; stroke: var(--line-out); stroke-width: 2.2; }
+.scene .later { fill: #7b8192; }
+.scene .asked { fill: var(--kind); }
+.scene .later.sure { fill: var(--ok); }
+
+/* drill */
+.scene .sheet { fill: url(#g-body); stroke: var(--line-out); stroke-width: 2.6; }
+.scene .sheet.back { fill: #1c202b; stroke-width: 2.2; }
+.scene .sheet.now { fill: #12384f; stroke: var(--kind); }
+.scene .sheet.back.now { fill: #1c202b; }
+.scene .pit { fill: var(--hole); stroke: var(--kind); stroke-width: 2.2; }
+.scene .groove { fill: #171b25; stroke: #171b25; stroke-width: 1.6; }
+.scene .pale { stroke: #c9cedb; }
+.scene[data-game="drill"] .sparks { opacity: 0; }
+.scene[data-game="drill"] .sparks.hot { opacity: 1; }
+.scene .heat { font-family: var(--font-head); font-size: calc(17 * var(--u)); font-weight: 600; white-space: nowrap; color: #c6cbd7; }
+.scene .heat.warm { color: var(--warn); }
+.scene .heat.high { color: var(--red); }
+
+/* terminal */
+.scene .drum-word { transition: transform var(--dur) var(--ease), opacity var(--dur) var(--ease); }
+.scene .drum-word text { fill: #c6cbd7; transition: fill var(--dur-fast) var(--ease); }
+.scene .drum-word.clue text { fill: #a7aebd; }
+.scene .drum-word.clue .same { fill: #5ccbff; }
+.scene .drum-word.picked text { fill: #fff; }
+.scene .drum-word.won text { fill: var(--ok); }
+.scene .tally-bit { fill: #3a404e; stroke: var(--rim); stroke-width: 1.2; }
+.scene .tally-bit.on { fill: var(--ok); }
+
+/* breach */
+.scene .code circle { fill: url(#g-body); stroke: var(--line-out); stroke-width: 1.8; }
+.scene .code text { fill: #c6cbd7; }
+.scene .art .band-line { fill: #0c2c40; fill-opacity: 0.82; stroke-width: 2; }
+.scene .code.open circle { stroke: var(--kind); }
+.scene .code.open text { fill: #fff; }
+.scene .code.taken circle { fill: #0c2c40; stroke: var(--kind); stroke-width: 2.6; }
+.scene .code.taken text { fill: #5ccbff; }
+.scene .code.at circle { fill: var(--kind); stroke: #9fe0ff; stroke-width: 2.6; }
+.scene .art.touch .code.open { pointer-events: auto; cursor: pointer; }
+.scene .art.touch .code.open:hover circle { stroke: #fff; }
+.scene .want { fill: #858b9c; }
+.scene .want.next { fill: #fff; }
+.scene .want.sure { fill: var(--ok); }
+.scene .next-mark { transition: transform var(--dur) var(--ease); }
+
+/* signal */
+.scene .between { fill: rgba(14, 74, 112, 0.42); transition: none; }
+.scene .strands { fill: none; stroke: #9fe0ff; stroke-width: 1.3; stroke-opacity: 0.55; transition: none; }
+.scene .knob.locked { fill: var(--ok); }
+
+/* print */
+.scene .slice { color: #dfe3ec; }
+.scene .slice .face { fill: url(#g-body); }
+.scene .slice .rim { fill: none; stroke: var(--line-out); stroke-width: 6; }
+.scene .slice.off { color: #8f95a3; }
+.scene .slice.off .rim { stroke: var(--line-dim); }
+.scene .slice.now { color: #7fd6ff; }
+.scene .slice.now .face { fill: #0c2c40; }
+.scene .slice.now .rim { stroke: var(--kind); }
+.scene .aims { transition: transform var(--dur) var(--ease); }
+
+/* the drawing of a game without a stage of its own, on the card */
+.inset { width: calc(450 * var(--u)); height: calc(300 * var(--u)); }
+.inset .scene { transform: scale(0.75); transform-origin: 0 0; }
+.card.drawn { width: calc(488 * var(--u)); }
+
 @media (prefers-reduced-motion: reduce) {
   .scene > *, .scene :not(.clock) > *, .scene .cap::before { animation: none !important; transition: none !important; }
   .scene .falling, .scene .shut { opacity: 0; }
+  .scene .shake .lit { stroke: var(--red); }
 }
