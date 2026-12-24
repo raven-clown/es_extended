@@ -1,6 +1,6 @@
 # raven_minigames
 
-Sixteen short games for the screen. A script starts one, waits, and gets back whether the player won: picking a lock, repairing a car, cooking, fishing. From the client or from the server.
+Twenty four short games for the screen. A script starts one, waits, and gets back whether the player won: picking a lock, cracking a safe, breaking into a computer, repairing a car, cooking, fishing. From the client or from the server.
 
 ```lua
 if exports.raven_minigames:start("lockpick") then
@@ -10,7 +10,7 @@ end
 
 ## Features
 
-- Sixteen games, each drawn as its own thing straight on the picture of the game, without a frame or a background. A plain card is there as a second look
+- Twenty four games, each drawn as its own thing straight on the picture of the game, without a frame or a background. A plain card is there as a second look
 - All with their own keys, rounds, mistakes, time, speed and texts. The words around a game can be left out one by one
 - Every game and every look can be switched off
 - Presets: a game with its settings, texts and animation under a name of your own
@@ -43,8 +43,16 @@ end
 | `route` | Turns the lines of a circuit board until a signal gets through | mouse, or `W` `A` `S` `D` `SPACE` |
 | `wires` | Connects the ends with the same sign | mouse, or `1` to `6` |
 | `targets` | Clicks targets before they close | mouse |
+| `pins` | Lifts every pin of a lock and lets go on the line, too far breaks the pick | `A` `D` `W` |
+| `tension` | Looks for the right angle of a pick and turns the lock, lets go when it shakes | mouse and `D` |
+| `dial` | Turns the dial of a safe until a line jumps, then turns back | `A` `D` |
+| `drill` | Drills through steel plates and lets the bit cool down in between | `W` |
+| `terminal` | Finds the password among words, every try tells how many letters are in the right place | `W` `S` `E` |
+| `breach` | Takes the wanted codes from a board, from a row and a column in turn | mouse, or `W` `A` `S` `D` `SPACE` |
+| `signal` | Brings the strength and frequency of one wave onto the other | `A` `D` `W` `S` |
+| `print` | Slides the slices of a fingerprint until the lines meet | `A` `D` |
 
-Presets that come with it: `lockpick`, `hotwire`, `safe`, `repair`, `fishing`, `firstaid`.
+Presets that come with it: `lockpick` (`pins`), `hotwire` (`keys`), `safe` (`dial`), `repair` (`bar`), `fishing` (`twobuttons`), `firstaid` (`balance`).
 
 ## Requirements
 
@@ -117,6 +125,7 @@ Every value of a game in `config.games.lua` can be an option, and so can these:
 | `parts` | `Config.Look.parts` | What stands around the game: `title`, `hint`, `rounds`, `misses`, `time`, `cancel`. `{ hint = false }` leaves one out |
 | `left` | `Config.Texts.left` | The words in front of the number of mistakes that are left. Only in the scene, the card shows dots |
 | `object` | from the game | `twobuttons` only: `"jack"` or `"reel"`. Only in the scene |
+| `words`, `choices` | from the game | `terminal` only: the words, 3 to 10 letters or digits each, and how many there are to choose from. All words of one round have `length` letters |
 | `sound` | `true` | `false` for silence |
 | `anim`, `scenario`, `prop`, `freeze` | | What the player does meanwhile: `anim = { dict, clip, flag }`, `prop = { model, bone, pos, rot }` |
 
@@ -140,11 +149,11 @@ The server reads the same files, so change them on the server and restart the re
 ```lua
 --@ config/config.features.lua
 Config.Features = {
-    code = false,
+    dial = false,
 }
 ```
 
-`start("code")` answers `nil` then, and a list of names picks one of the others. A preset can name another game for that case: `safe = { game = "code", instead = "ring" }` keeps working with the name of `safe` and the numbers, keys and hint of `ring`. Numbers and keys a script passes for `safe` are left out then too, `difficulty`, `delay`, `label` and the look still count. A switch that is not in the file counts as on. With `scene` or `card` off, every game shows in the other look.
+`start("dial")` answers `nil` then, and a list of names picks one of the others. A preset can name another game for that case: `safe = { game = "dial", instead = "code" }` keeps working with the name of `safe` and the numbers, keys and hint of `code`. Numbers and keys a script passes for `safe` are left out then too, `difficulty`, `delay`, `label` and the look still count. A switch that is not in the file counts as on. With `scene` or `card` off, every game shows in the other look.
 
 ## Build the page
 

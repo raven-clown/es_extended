@@ -301,7 +301,7 @@
 
 /* tension */
 .scene .lever { transform-origin: 232px 112px; transition: transform var(--dur) var(--ease); }
-.scene .lever.open { transform: rotate(24deg); }
+.scene .lever.open { transform: rotate(16deg); }
 .scene .shake { animation: shake 90ms linear infinite alternate; }
 @keyframes shake {
   from { transform: translate(-1.2px, 0.8px); }

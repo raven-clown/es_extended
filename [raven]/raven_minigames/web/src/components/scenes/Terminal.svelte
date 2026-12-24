@@ -40,7 +40,7 @@
       </g>
     {/if}
   {/each}
-  <Line d="M{X - (long * pitch) / 2} {Y + size * 0.52}h{long * pitch}" w={3} kind="k" />
+  <Line d="M{X - (long * pitch) / 2} {Y + size * 0.6}h{long * pitch}" w={3} kind="k" />
   <text class="t out left" x="462" y={Y + 5} font-size="15">{texts.tryIt ?? ""}</text>
   {#each clues as one, k (one.word)}
     {@const y = Y + (k ? 82 : -82)}

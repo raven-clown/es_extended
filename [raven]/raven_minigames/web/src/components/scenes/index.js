@@ -67,10 +67,10 @@ const OWN = {
   pins: { words: [30, 340, "left", 220], state: [572, 342, "right"] },
   tension: { words: [372, 262, "left", 220], state: null },
   dial: { words: [14, 24, "left", 176], state: [580, 74, "right"] },
-  drill: { words: [14, 14, "left", 134], state: [14, 306, "left"] },
+  drill: { words: [14, 302, "left", 148], state: [14, 20, "left"] },
   terminal: { words: [30, 340, "left", 320], state: [572, 340, "right"] },
-  signal: { words: [14, 334, "left", 190], state: [572, 350, "right"] },
-  print: { words: [440, 84, "left", 160], state: null },
+  signal: { words: [14, 346, "left", 200], state: [572, 350, "right"] },
+  print: { words: [452, 84, "left", 148], state: null },
   targets: { words: [10, 384, "left", 300], state: [590, 384, "right"] },
 };
 export const spotsOf = (game) => ({ ...USUAL, ...OWN[game] });

@@ -6,7 +6,7 @@
   const uid = $props.id();
 
   // A fingerprint cut into slices. The lowest one stands still
-  const [X, Y, TOP, HIGH, WIDE] = [214, 188, 12, 352, 100];
+  const [X, Y, TOP, HIGH, WIDE] = [200, 188, 12, 352, 80];
   const count = $derived(view.slices.length + 1);
   const high = $derived(HIGH / count);
   const oval = `M${X - 138} ${Y}A138 174 0 1 1 ${X + 138} ${Y}A138 174 0 1 1 ${X - 138} ${Y}Z`;
@@ -33,8 +33,8 @@
     </g>
   {/each}
   {#if now >= 0}
-    <g class="aims" style="transform:translateY({middle}px)"><path class="mark" d="M26 0l16 -12v24z" /><path class="mark" d="M402 0l-16 -12v24z" /></g>
+    <g class="aims" style="transform:translateY({middle}px)"><path class="mark" d="M{X - 164 + away(now)} 0l16 -12v24z" /><path class="mark" d="M{X + 164 + away(now)} 0l-16 -12v24z" /></g>
   {/if}
 </svg>
-<Key x={192} y={390} key={note.keys[0]} down={view.held.includes(note.keys[0])} now />
-<Key x={236} y={390} key={note.keys[1]} down={view.held.includes(note.keys[1])} now />
+<Key x={X - 22} y={390} key={note.keys[0]} down={view.held.includes(note.keys[0])} now />
+<Key x={X + 22} y={390} key={note.keys[1]} down={view.held.includes(note.keys[1])} now />

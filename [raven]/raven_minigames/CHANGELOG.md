@@ -2,6 +2,18 @@
 
 All notable changes to raven_minigames. Versions follow [semantic versioning](https://semver.org).
 
+## [1.3.0] - 2026-12-25
+
+### Added
+- Four games for locks and safes: `pins` lifts the pins of a lock to the line, `tension` finds the angle for a pick and turns the lock, `dial` turns the dial of a safe to its numbers, `drill` goes through steel plates before the bit gets too hot
+- Four games for computers: `terminal` finds a password from the letters that are in the right place, `breach` takes codes from a board by row and by column, `signal` brings one wave onto the other, `print` puts the slices of a fingerprint back together
+- A switch for each of them in `config/config.features.lua`
+- `words` and `choices` for `terminal`: your own words and how many there are to choose from
+- New texts in `Config.Texts`: `heat`, `strength`, `frequency`, `tryIt`, `inPlace` and `wanted`
+
+### Changed
+- The preset `lockpick` plays `pins` and `safe` plays `dial`. With those switched off they play `ring` and `code` like before. `game = "ring"` and `game = "code"` in `config/config.presets.lua` bring the old ones back for good
+
 ## [1.2.0] - 2026-12-25
 
 ### Added

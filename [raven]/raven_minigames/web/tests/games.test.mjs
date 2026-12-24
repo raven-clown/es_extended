@@ -628,7 +628,7 @@ test("a scene only draws what its game tells", () => {
   for (const [game, make] of Object.entries(GAMES)) {
     const file = files.match(new RegExp(`^  ${game}: (\\w+),`, "m"))[1];
     const source = readFileSync(new URL(`../src/components/scenes/${file}.svelte`, import.meta.url), "utf8");
-    const world = play({ game, pass: 1000, first: 0.35, gap: 0.22, length: 4, show: 500, hold: 2000, pull: 1, power: 10, drain: 10, grid: 4, slack: 900, keys: ["1", "2", "3", "4", "5"] });
+    const world = play({ game, pass: 1000, first: 0.35, gap: 0.22, length: 4, show: 500, hold: 2000, pull: 1, power: 10, drain: 10, grid: 4, slack: 900, words: LIST, choices: 4, keys: ["1", "2", "3", "4", "5"] });
     const told = Object.keys(world.view());
     const asked = [...new Set([...source.matchAll(/\bview\.(\w+)/g)].map((found) => found[1]))];
     assert.ok(typeof make === "function" && asked.length > 0);

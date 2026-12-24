@@ -43,6 +43,6 @@
   <g transform="rotate({view.aim} {X} {Y})">
     <g class:shake={view.stuck}><Line d="M{X} {Y - 4}V{Y - 180}q0 -13 10 -13t10 13V{Y - 60}" w={5} kind={view.strain > 0.55 ? "l bad" : "lit"} /></g>
   </g>
-  <g transform="translate(362 196)"><path class="b" d={box(-11, -16, 22, 32, 11)} /><path class="k" d="M0 -9V-3" /></g>
+  <g transform="translate(383 232)"><path class="b" d={box(-11, -16, 22, 32, 11)} /><path class="k" d="M0 -9V-3" /></g>
 </svg>
-<Key x={404} y={196} key={note.keys[0]} down={view.held.includes(note.keys[0])} now />
+<Key x={415} y={232} key={note.keys[0]} down={view.held.includes(note.keys[0])} now />

@@ -25,6 +25,7 @@
   });
 
   const row = $derived(times(view.length).map((i) => view.found[i] ?? "?"));
+  const apart = $derived(Math.min(44, 150 / Math.max(1, view.length - 1)));
   const mirror = $derived(view.way > 0 ? "" : `translate(${2 * X} 0) scale(-1 1)`);
 </script>
 
@@ -54,7 +55,7 @@
   <g mask="url(#{uid}-ends)"><Line d={trace} w={3} kind="lit" /></g>
   <path class="k" style:opacity="0.55" stroke-dasharray="3 6" d="M{X} 108V136" />
   {#each row as number, i (i)}
-    <text class="t out later" class:sure={i < view.found.length} class:asked={i === view.found.length} x={562 - (row.length - 1 - i) * 36} y="52" font-size="26">{number}</text>
+    <text class="t out later" class:sure={i < view.found.length} class:asked={i === view.found.length} x={562 - (row.length - 1 - i) * apart} y="52" font-size={Math.min(26, apart * 0.7)}>{number}</text>
   {/each}
 </svg>
 <Key x={252} y={322} key={note.keys[0]} down={view.held.includes(note.keys[0])} now={view.key === note.keys[0]} />

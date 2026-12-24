@@ -9,7 +9,7 @@
   const [LINE, REST, TRAVEL] = [192, 290, 80];
   const count = $derived(view.row.length);
   const gap = $derived(count > 1 ? Math.min(66, 316 / (count - 1)) : 0);
-  const x = (i) => 178 + i * gap;
+  const x = (i) => 310 + (i - (count - 1) / 2) * gap;
   const thin = $derived(count > 1 ? Math.min(1, gap / 54) : 1);
   const long = (pin) => REST - LINE - pin.need * TRAVEL;
   const foot = (pin, i) => (pin.set ? LINE + long(pin) : REST - (i === view.at && (view.lifting || view.broken) ? view.lift * TRAVEL : 0));
