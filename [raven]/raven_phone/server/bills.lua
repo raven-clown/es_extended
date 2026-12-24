@@ -55,10 +55,17 @@ local function show(bill)
     return { bill.id, bill.owner, bill.account, bill.amount, bill.note, bill.closed, people }
 end
 
+--@ Who came into the group later, or emptied the chat, sees no bill of before. Who asked or has to pay always does
+local function visible(bill, uid, member)
+    return bill.id > member.clear or bill.owner == uid or bill.people[uid] ~= nil
+end
+
 --@ uid and state of who answered, or 0 when it was closed
 local function tell(bill, who, state)
-    for uid in pairs(Chats.members(bill.chat)) do
-        Chats.push(uid, "bill", bill.id, who, state)
+    for uid, member in pairs(Chats.members(bill.chat)) do
+        if visible(bill, uid, member) then
+            Chats.push(uid, "bill", bill.id, who, state)
+        end
     end
 end
 
@@ -153,7 +160,8 @@ function ASK.look(person, ids)
     end
     local out = {}
     for _, bill in pairs(#wanted > 0 and read(wanted) or {}) do
-        if Chats.enter(person, bill.chat) then
+        local _, me = Chats.enter(person, bill.chat)
+        if me and visible(bill, person.uid, me) then
             out[#out + 1] = show(bill)
         end
     end
