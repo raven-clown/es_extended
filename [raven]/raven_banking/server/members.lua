@@ -2,7 +2,7 @@ BankMembers = {}
 
 --@ Which accounts a player gets at and what they may do there. It is read from the table for every request, nothing is kept
 
-local Members, Accounts, Rights, Wire, M, History = BankMembers, BankAccounts, BankRights, BankWire, BankMove, BankHistory
+local Members, Accounts, Rights, Wire, M, History, People = BankMembers, BankAccounts, BankRights, BankWire, BankMove, BankHistory, BankPeople
 local book <const> = Accounts.book
 
 local HOUR <const> = 3600
@@ -122,6 +122,47 @@ function Members.bosses(account)
         if player then
             out[#out + 1] = player.source
         end
+    end
+    return out
+end
+
+--@ The ids of the players who are here and see what is in an account
+---@param account table { id, kind, owner }
+---@return integer[]
+function Members.watchers(account)
+    local kind, job, features = book.kind(account.kind), Rights.jobOf(account.owner), book.features
+    local entry = job and kind and kind.jobs and kind.jobs[job]
+    if not kind or job and not (entry and features.agency) then
+        return {}
+    end
+    local rows, byUid, changed, seen, out = kind.share and features.share and Config.DatabaseMembers(account.id) or {}, {}, {}, {}, {}
+    for _, row in ipairs(rows) do
+        byUid[row.uid] = row
+    end
+    local function look(player)
+        if not player or seen[player.source] then
+            return
+        end
+        seen[player.source] = true
+        local person = People.find(player.identifier)
+        local row = { owner = account.owner, member = person and byUid[person.uid], grade = changed[player.grade or 0] }
+        local access = person and Rights.access(kind, row, Members.who(person, player), features, os.time())
+        if access and Rights.has(access.rights, "see") then
+            out[#out + 1] = player.source
+        end
+    end
+    if job then
+        for _, row in ipairs(entry.change and Config.DatabaseGrades(account.id) or {}) do
+            changed[row.grade] = row
+        end
+        for _, playerId in ipairs(Config.FrameworkAtJob(job)) do
+            look(Config.FrameworkPlayer(playerId))
+        end
+    else
+        look(Config.FrameworkPlayerOf(account.owner))
+    end
+    for _, row in ipairs(rows) do
+        look(Config.FrameworkPlayerOf(row.identifier))
     end
     return out
 end

@@ -132,6 +132,7 @@ end
 function W.fresh()
     W.users, W.accounts, W.moves, W.history, W.people, W.places = {}, {}, {}, {}, {}, {}
     W.members, W.grades, W.deeds = {}, {}, {}
+    W.envelopes, W.parts = {}, {}
     W.nextId = 1
     W.steps, W.crashAt, W.failAt, W.failHow = 0, nil, nil, nil
     W.errors = {}
@@ -241,6 +242,15 @@ function W.fire(name, ...)
     for _, fn in ipairs(handlers[name] or {}) do
         fn(...)
     end
+end
+
+--@ Events other scripts can hear. W.cancels makes them say that they show it themselves
+function TriggerEvent(name, ...)
+    W.heard[#W.heard + 1] = { name = name, args = table.pack(...) }
+    W.fire(name, ...)
+end
+function WasEventCanceled()
+    return W.cancels == true
 end
 
 function vector3(x, y, z)
@@ -434,7 +444,7 @@ end
 local function record(account, id, kind, amount, after, move, other)
     W.history[#W.history + 1] = {
         account = account, id = id, kind = kind, amount = amount, after = after, uid = move.uid, other = other, channel = move.channel or 0, place = move.place or "",
-        x = move.x or 0, y = move.y or 0, note = move.note or "",
+        x = move.x or 0, y = move.y or 0, note = move.note or "", move = move.id,
     }
 end
 
@@ -452,7 +462,7 @@ function W.database()
     function Config.DatabaseUpgrade() end
     function Config.DatabaseLast()
         local last = 0
-        for _, list in ipairs({ W.moves, W.history, W.deeds }) do
+        for _, list in ipairs({ W.moves, W.history, W.deeds, W.envelopes }) do
             for _, row in pairs(list) do
                 last = math.max(last, row.id)
             end
@@ -509,6 +519,158 @@ function W.database()
             end
         end)
     end
+    function Config.DatabaseAccountOf(id)
+        return step(function()
+            local row = find(W.accounts, "id", id)
+            return row and row.state == M.OPEN and copy(row) or nil
+        end)
+    end
+    function Config.DatabaseOwnerOf(id)
+        return step(function()
+            local row = find(W.accounts, "id", id)
+            return row and row.owner
+        end)
+    end
+    function Config.DatabaseRows(ids)
+        return step(function()
+            local out = {}
+            for _, row in ipairs(W.history) do
+                for _, id in pairs(ids) do
+                    if row.id == id then
+                        local line, a = copy(row), find(W.accounts, "id", row.account)
+                        local other, who = row.other and find(W.accounts, "id", row.other), row.uid and W.people[row.uid]
+                        line.account_id, line.account, line.account_kind, line.account_name, line.holder = a.id, a.number, a.kind, a.name or "", a.owner
+                        line.holder_person, line.who = person(a.owner) and person(a.owner).name, who and who.name
+                        local move = row.move and W.moves[row.move]
+                        line.fee = move and row.amount < 0 and row.kind == move.kind and move.amount > 0 and move.fee or 0
+                        line.number, line.owner, line.title = other and other.number, other and other.owner, other and other.name
+                        line.person = other and person(other.owner) and person(other.owner).name
+                        out[#out + 1] = line
+                    end
+                end
+            end
+            return out
+        end)
+    end
+    function Config.DatabaseRowOf(account, move)
+        return step(function()
+            local found
+            for _, row in ipairs(W.history) do
+                if row.account == account and row.move == move and (not found or row.id < found) then
+                    found = row.id
+                end
+            end
+            return found
+        end)
+    end
+    local function part(id, place)
+        for _, row in ipairs(W.parts) do
+            if row.envelope == id and row.place == place then
+                return row
+            end
+        end
+    end
+    function Config.DatabaseAddEnvelope(envelope, parts)
+        return try(function()
+            assert(not envelope.ref or not find(W.envelopes, "ref", envelope.ref), "the reference is taken")
+            local row = copy(envelope)
+            row.state, row.wish, row.design, row.own, row.random = BankEnvelope.NEW, row.wish or "", row.design or "", row.own == true, row.random == true
+            W.envelopes[row.id] = row
+            for i, amount in ipairs(parts) do
+                W.parts[#W.parts + 1] = { envelope = row.id, place = i, amount = amount, state = 0, at = 0 }
+            end
+        end)
+    end
+    function Config.DatabaseEnvelope(id)
+        return step(function()
+            local row = copy(W.envelopes[id])
+            if row then
+                row.person = W.people[row.uid].name
+            end
+            return row
+        end)
+    end
+    function Config.DatabaseEnvelopeOf(ref)
+        return step(function()
+            return copy(find(W.envelopes, "ref", ref))
+        end)
+    end
+    function Config.DatabaseEnvelopeState(id, state)
+        step(function()
+            W.envelopes[id].state = state
+        end)
+    end
+    function Config.DatabaseDropEnvelope(id)
+        step(function()
+            if W.envelopes[id] and W.envelopes[id].state == BankEnvelope.NEW then
+                W.envelopes[id] = nil
+                for i = #W.parts, 1, -1 do
+                    if W.parts[i].envelope == id then
+                        table.remove(W.parts, i)
+                    end
+                end
+            end
+        end)
+    end
+    function Config.DatabaseCountEnvelopes(uid, from)
+        return step(function()
+            local count = 0
+            for id, row in pairs(W.envelopes) do
+                count = count + (row.uid == uid and id >= from and 1 or 0)
+            end
+            return count
+        end)
+    end
+    function Config.DatabaseParts(id)
+        return step(function()
+            local out = {}
+            for _, row in ipairs(W.parts) do
+                if row.envelope == id then
+                    local line = copy(row)
+                    line.person = row.uid and W.people[row.uid].name
+                    out[#out + 1] = line
+                end
+            end
+            return out
+        end)
+    end
+    function Config.DatabaseTakePart(id, place, uid, at)
+        return step(function()
+            for _, row in ipairs(W.parts) do
+                assert(row.envelope ~= id or row.uid ~= uid, "twice")
+            end
+            local row = part(id, place)
+            if row.state ~= BankEnvelope.FREE then
+                return false
+            end
+            row.state, row.uid, row.at = BankEnvelope.TAKEN, uid, at
+            return true
+        end)
+    end
+    function Config.DatabasePaidPart(id, place)
+        step(function()
+            part(id, place).state = BankEnvelope.PAID
+        end)
+    end
+    function Config.DatabaseWaitingEnvelopes(now)
+        return step(function()
+            local out, seen = {}, {}
+            for id, row in pairs(W.envelopes) do
+                seen[id] = row.state == BankEnvelope.NEW or row.state == BankEnvelope.BACK or row.state == BankEnvelope.OPEN and row.till <= now or nil
+            end
+            for _, row in ipairs(W.parts) do
+                seen[row.envelope] = seen[row.envelope] or row.state == BankEnvelope.TAKEN or nil
+            end
+            for id in pairs(seen) do
+                out[#out + 1] = id
+            end
+            table.sort(out)
+            return out
+        end)
+    end
+    function Config.DatabaseCleanEnvelopes()
+        return 0
+    end
     function Config.DatabaseMain(owner)
         return step(function()
             for _, row in ipairs(W.accounts) do
@@ -519,7 +681,9 @@ function W.database()
         end)
     end
     function Config.DatabaseNumber(number)
-        return copy(find(W.accounts, "number", number))
+        return step(function()
+            return copy(find(W.accounts, "number", number))
+        end)
     end
     function Config.DatabaseCountAccounts(owner, kind)
         return step(function()
@@ -992,7 +1156,7 @@ function W.database()
     function Config.DatabaseUsed(account, kind, channel, from)
         local sum = 0
         for _, row in ipairs(W.history) do
-            if row.account == account and row.id >= from and row.kind == kind and row.channel == channel and (row.amount < 0 or kind == M.KIND.deposit) then
+            if row.account == account and row.id >= from and (row.kind == kind or kind == M.KIND.transfer and row.kind == M.KIND.envelope) and row.channel == channel and (row.amount < 0 or kind == M.KIND.deposit) then
                 sum = sum + math.abs(row.amount)
             end
         end
@@ -1099,15 +1263,16 @@ end
 --@ Starts the resource on what the tables have
 
 local FILES <const> = {
-    "shared/domain/number", "shared/domain/limits", "shared/domain/move", "shared/domain/wire", "shared/domain/features", "shared/domain/rights",
+    "shared/domain/number", "shared/domain/limits", "shared/domain/move", "shared/domain/wire", "shared/domain/envelope", "shared/domain/features", "shared/domain/rights",
     "shared/domain/book",
 }
-local SERVER <const> = { "locks", "people", "accounts", "history", "main_account", "moves", "places", "members", "main", "sharing", "closing", "freeze", "exports", "clean" }
+local SERVER <const> = { "locks", "people", "accounts", "history", "members", "changes", "main_account", "moves", "places", "main", "remote", "envelopes", "sharing", "closing", "freeze", "exports", "clean" }
 
 function W.boot(change)
     handlers, threads = {}, {}
     W.down, W.players, W.leaving = false, {}, {}
     W.events, W.sent, W.said, W.flags, W.logs, W.commands, W.decoys, W.out, W.aces = {}, {}, {}, {}, {}, {}, {}, {}, {}
+    W.heard, W.cancels = {}, nil
     W.crashAt, W.failAt, W.failHow, W.failRate, W.refuse, W.noSave, W.steps = nil, nil, nil, nil, nil, nil, 0
     GlobalState = {}
     exports = setmetatable({}, { __call = function(_, name, fn)

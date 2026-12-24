@@ -16,6 +16,10 @@ The bank of a server on raven_core: a main account for every player, savings acc
 - Branches with opening hours, jobs, requirements, props, peds, markers and blips
 - The history says when, where, who and what for, and a graph shows the balance of the last 30 days with what came in and went out
 - Accounts can be frozen by staff or by jobs you choose: money comes in, nothing goes out
+- Payments from a phone or a script of yours, with the rights, the limits and the fee of the bank
+- Signs to pay at in front of a shop. The money goes to the account of the job, and everybody at work there hears it
+- A receipt for every row of the history
+- Envelopes with money for several people, in even or random parts. What nobody took comes back
 - Every one of these can be turned off, for the whole server, for a kind of place or for a single one
 - Exports for other scripts, hooks for your own rules, and logs with every account number
 
@@ -57,7 +61,7 @@ Every player gets the number of their main account the first time they join. Mon
 | `config.features.lua` | What is on and what is off |
 | `config.accounts.lua` | Kinds of accounts, their price and colors, who shares them, jobs |
 | `config.rights.lua` | Sets of rights, invitations, who can freeze |
-| `config.channels.lua` | What an ATM and a branch can do, limits and fees |
+| `config.channels.lua` | What an ATM, a branch, a sign and a phone can do, limits and fees |
 | `config.places.lua` | Where they are, opening hours, jobs, props and peds |
 | `config.atms.lua` | The ATMs of the game map |
 | `config.locale.lua` | Every text |
@@ -84,13 +88,40 @@ What is wrong in the config is left out and named in the console at the start. A
 
 ### Turning things off
 
-`config.features.lua` has a switch for typing a number, players close by, the last recipients, server ids, shared accounts, job accounts, freezing and notices. What is off has no button, and the server refuses it. A channel or a place can turn off more for itself:
+`config.features.lua` has a switch for typing a number, players close by, the last recipients, server ids, shared accounts, job accounts, freezing, notices, receipts, signs and envelopes. What is off has no button, and the server refuses it. A channel or a place can turn off more for itself:
 
 ```lua
 { name = "atm", channel = "atm", features = { playerId = false } },
 ```
 
 Turning off shared or job accounts deletes nothing. The accounts and their members are back when it is on again.
+
+### Signs to pay at
+
+A place with `pays` is a sign. Players pay with the key, or scan it with a phone from a few meters away. With `amount` it takes only that amount, without it the player types one:
+
+```lua
+{
+    name = "carwash",
+    channel = "sign",
+    label = "Car wash",
+    pays = "job:mechanic",
+    amount = 250,
+    points = vector3(26.5, -1392.0, 29.4),
+},
+```
+
+The config has one more as an example, with `enable = false`. How far a phone reaches and who hears a payment is in `Config.Features.signs`.
+
+### Phones
+
+The channel `phone` has the limits and the fee for everything that comes through the exports, and `transfer = false` there turns payments off. At a sign the limits, the fee and the accounts are those of the sign. An envelope counts in the limit of the day like a transfer. [raven_phone](../raven_phone/README.md) is not needed, any script can use the exports.
+
+### Envelopes
+
+The money leaves the account of the sender at once and waits at the bank. The parts are fixed at that moment, so nobody can get more by being fast or by asking again. After `hours` the rest goes back to the account it came from, also when the server was off in between. When that account is closed, its owner gets it. With `dates` they are only there in a season. Turn them off, and nobody makes a new one, while the ones that are out still work.
+
+The bank has no window for them. A phone or a script of yours shows them, and decides who may open one, for example everybody in a chat.
 
 ### Shared accounts
 
@@ -151,14 +182,15 @@ local ok, why = exports.raven_banking:add(number, 500, { note = "Refund", ref = 
 | `setMember(account, player, options)` | Adds a member or changes them, `options` is `{ set, rights, once, day, days }` |
 | `removeMember(account, player)` | Takes them out |
 | `freeze(account, reason)` | Nothing leaves it through the bank any more, `false` as the reason ends that |
-| `getHistory(account, options)` | The newest rows, `options` is `{ count, before }` |
+| `getHistory(account, options)` | The newest rows, `options` is `{ count, before }`. With `player` and `channel` only what that player may read |
 | `open(playerId, channel)` | Opens the window anywhere, for a ped or menu of your own |
 
 What moves money answers `true` and the number of the payment, or `false` and why:
 
-- a key of `config.locale.lua`, such as `no_money`, `bad_number` or `database`
+- a key of `config.locale.lua`, such as `no_money` or `bad_number`
+- `database`, it gave no answer in time. The payment can still have been written, so ask again with the same `ref` before you do anything else
 - `offline`, the owner of the main account is not here
-- `ref_used`, the same `ref` was already used for something else
+- `ref_used`, the same `ref` was already used for another amount, account or player. Pay with the number from `lookup` then, the id of a player says nothing any more once they left
 
 A third `true` says that the money left, and the bank is still working on the rest.
 
@@ -174,6 +206,39 @@ On the client:
 | `close()` | Closes the window |
 | `isOpen()` | Whether it is open |
 | `block(state)` | Keeps it closed until you give it free or your resource stops |
+
+### For a phone
+
+These act for a player, with their rights and limits. `channel` is `"phone"` when you leave it out. They answer `false` and why when the bank says no, also `not_ready` while it starts.
+
+| Export | What it does |
+| --- | --- |
+| `getInfo(channel)` | Currency, format of a number, longest note, limits, and what is on |
+| `getAccounts(player, { channel })` | Shared and job accounts too, with `role`, `rights`, `once`, `day` and `frozen`. Without the right to see it there is no balance |
+| `getRecent(player, channel)` | Who got their last transfers: `{ number, person }` |
+| `lookup(player, to, options)` | Whose account it is, before the money leaves: `{ number, person, own, fee }`. `options` is `{ from, amount, channel }`, or with `sign` like in `pay` that sign |
+| `pay(player, from, to, amount, options)` | Sends money. `options` is `{ note, ref, channel, sign }`. `sign` is the `place` of `getSign`, or `true` for the closest one. Answers `true`, the number of the payment, whether it is pending, the fee, and the row in the history |
+| `getSign(player)` | The sign they can scan from where they are. Pay there with `sign = place` and without `to`, so it is the one they saw |
+| `getSlip(account, row, player, channel)` | A receipt that others may read: short names, the end of the numbers, never a balance |
+| `makeEnvelope(player, from, amount, options)` | `options` is `{ shares, random, wish, design, ref, channel }`. Answers `true`, its id, whether it is pending, and the fee |
+| `openEnvelope(player, id)` | Answers `true`, what was in it, and `true` when they had opened it before |
+| `getEnvelope(id, player)` | What to draw: `state`, `amount`, `shares`, `left`, `wish`, `design`, `person`, `mine`, `people` |
+
+`to` is a number, `"main:" .. identifier`, `"job:police"`, or `{ id = 12 }` for the id of a player. Wrong numbers and ids that a player types count, after a few of them they have to wait. Look up yourself whether a player is allowed to open an envelope at all, the bank does not know your chats.
+
+### When money moves
+
+`raven_banking:changed` is a server event for every change of an account:
+
+```lua
+AddEventHandler("raven_banking:changed", function(change)
+    if change.amount > 0 and not change.own and showOnPhone(change) then
+        CancelEvent()
+    end
+end)
+```
+
+It has `{ id, at, account, owner, identifier, kind, amount, fee, after, note, number, person, own, players }`. `amount` is below 0 when money left. `own` says that the owner did it themself. `players` are the ids of everybody here who may see the balance. `CancelEvent()` keeps the bank from showing its own message, call it before anything that waits.
 
 ## Hooks
 

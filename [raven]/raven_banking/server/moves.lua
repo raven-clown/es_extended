@@ -7,7 +7,7 @@ BankMoves = {}
 --@   { account = account }                  any other account
 --@   nil                                    a script, the money comes from nowhere or is gone
 
-local Moves, M, Locks, History, Main, People = BankMoves, BankMove, BankLocks, BankHistory, BankMain, BankPeople
+local Moves, M, Locks, History, Main, People, Changes = BankMoves, BankMove, BankLocks, BankHistory, BankMain, BankPeople, BankChanges
 
 local PATIENCE <const> = math.max(60, tonumber(Config.Settle.giveUp) or 900)
 local EVERY <const> = math.max(10, tonumber(Config.Settle.every) or 60)
@@ -22,6 +22,10 @@ local running = {}
 local handed = {}
 --@ Moves that could not be finished and are tried again: { [id] = times it was not found }
 local later = {}
+--@ Rows that may be written although nobody could read it, so nobody heard about them yet: { [id of the move] = numbers of the rows }
+local untold = {}
+--@ Players who came while the database could not say what waits for them: { [uid] = person }
+local unread = {}
 --@ When somebody left: { [uid] = os.time() }. Their row can still be saved for a while after that
 local gone = {}
 
@@ -108,6 +112,9 @@ end
 --@ The row of the player says that the money left them: brings it on
 ---@return table|nil move as it is now, nil when it is not finished
 local function bring(move, person, stamps, after)
+    --@ Opening an account has only its price
+    local rows = move.amount > 0 and { stamps.source, stamps.target } or { stamps.fee }
+    untold[move.id] = rows
     Config.DatabaseTaken(move, stamps, after)
     local ok, now = stateOf(move.id)
     if ok and now and now.state == M.BEGUN and move.target and Config.DatabaseReturn(move.id) then
@@ -117,7 +124,9 @@ local function bring(move, person, stamps, after)
     if not ok or not now or now.state == M.BEGUN then
         return nil
     end
+    untold[move.id] = nil
     unmark(person, move.id)
+    Changes.rows(rows)
     return now
 end
 
@@ -148,9 +157,12 @@ end
 local function close(move, person, stamp, after)
     local mark = M.given(move.id)
     if saved(person, mark) then
+        untold[move.id] = { stamp }
         Config.DatabaseGiven(move, { target = stamp }, after)
         local ok, now = stateOf(move.id)
         if ok and now and now.state == M.DONE then
+            untold[move.id] = nil
+            Changes.rows({ stamp })
             return unmark(person, mark)
         end
     end
@@ -242,11 +254,12 @@ local function send(move, to)
     local ok, now = stateOf(move.id)
     if not ok or not now then
         if not sent or not ok then
-            later[move.id] = 0
+            later[move.id], untold[move.id] = 0, { stamps.source, stamps.target }
             return false, "database"
         end
         return false, "no_money"
     end
+    Changes.rows({ stamps.source, stamps.target })
     if now.state == M.OWED then
         hand(now, to.person)
     elseif to and to.account then
@@ -277,33 +290,54 @@ local function swap(from, to, amount, info)
     end
     local after = player.money(false)
     local function row(kind, value, left)
-        History.add((from.account or to.account).id, {
+        return History.add((from.account or to.account).id, {
             kind = kind, amount = value, after = left, uid = info.uid, channel = info.channel, place = info.place, x = info.x, y = info.y, note = info.note,
         })
     end
-    if from.account then
-        row(info.kind, -amount, after + fee)
-        if fee > 0 then
-            row(M.KIND.fee, -fee, after)
-        end
-    else
-        row(info.kind, amount, after)
+    local id = row(info.kind, from.account and -amount or amount, from.account and after + fee or after)
+    if from.account and fee > 0 then
+        row(M.KIND.fee, -fee, after)
     end
+    Main.changed(player.source, {
+        id = id, kind = info.kind, amount = from.account and -amount or amount, after = after, fee = from.account and fee or 0, note = info.note or "", uid = info.uid,
+    })
     return true, History.stamp()
 end
 
 --@ The same reference again does nothing and answers like the first time
+---@return table|boolean|nil move false when it stood for something else, nil when there was nothing
 local function again(ref, move)
     local before = Config.DatabaseMoveOf(ref)
     if not before then
         return nil
     end
     local same = before.amount == move.amount and before.source == move.source and before.target == move.target and before.kind == move.kind
-    return same and before.id or false
+    return same and before or false
+end
+
+--@ Whether the money of a move left for sure. One that is only begun can still be taken back, so what the payer carries counts
+function Moves.took(move)
+    if move.state ~= M.BEGUN then
+        return true
+    end
+    local person = People.of(move.payer)
+    local player = person and playerOf(person)
+    return player ~= nil and M.has(player.marks(), move.id)
 end
 
 local function small(value)
     return math.max(-SMALL_MOST, math.min(SMALL_MOST, math.floor(tonumber(value) or 0)))
+end
+
+--@ What a reference did. A payment that stopped before the money left is taken back first, then there is nothing and it can be made again
+---@return table|nil move
+function Moves.of(ref)
+    local move = Config.DatabaseMoveOf(ref)
+    if move and move.state == M.BEGUN and not running[move.id] then
+        Moves.settle(move.id)
+        return Config.DatabaseMoveOf(ref)
+    end
+    return move
 end
 
 ---@param from table|nil
@@ -329,14 +363,15 @@ function Moves.run(from, to, amount, info)
     end
     local keys = {}
     for _, side in pairs({ from = from, to = to }) do
-        if side.account and not side.person and not info.held then
+        --@ The accounts of the bank itself are used by everybody at once. Nothing is counted there, and the database looks at the balance
+        if side.account and not side.person and not side.account.held and not info.held then
             keys[#keys + 1] = "account:" .. side.account.id
         end
     end
     if info.ref then
         keys[#keys + 1] = "ref:" .. info.ref
     end
-    return Locks.run(keys, function()
+    local function run()
         local why, extra = stopped()
         if why then
             return false, why, extra
@@ -352,8 +387,10 @@ function Moves.run(from, to, amount, info)
             local ok, before = pcall(again, info.ref, move)
             if not ok then
                 return false, "database"
+            elseif before and before.state == M.BEGUN then
+                return nil, before
             elseif before then
-                return true, before
+                return true, before.id
             elseif before == false then
                 return false, "ref_used"
             end
@@ -366,7 +403,20 @@ function Moves.run(from, to, amount, info)
             return alone(move.id, pay, move, from, to)
         end
         return alone(move.id, send, move, to)
-    end)
+    end
+    local ok, id, pending = Locks.run(keys, run)
+    if ok == nil then
+        --@ Without the locks, bringing it on needs them itself
+        Moves.settle(id.id)
+        ok, id, pending = Locks.run(keys, run)
+    end
+    if ok == nil then
+        if Moves.took(id) then
+            return true, id.id, true
+        end
+        return false, "database"
+    end
+    return ok, id, pending
 end
 
 local function sweep(uid, mark)
@@ -380,13 +430,19 @@ end
 local function step(id)
     local ok, move = stateOf(id)
     if not ok then
+        later[id] = later[id] or 0
         return
     end
     if not move then
         later[id] = later[id] and later[id] < LOOKS and later[id] + 1 or nil
+        untold[id] = later[id] and untold[id]
         return
     end
     later[id] = nil
+    if untold[id] and move.state ~= M.BEGUN then
+        Changes.rows(untold[id])
+        untold[id] = nil
+    end
     --@ Somebody else finished it, or nobody could read that it is finished
     if move.state ~= M.BEGUN and move.payer then
         sweep(move.payer, id)
@@ -447,6 +503,7 @@ function Moves.join(person)
     if not player then
         return
     end
+    unread[person.uid] = person
     --@ In this order. A mark that is there now has its move in the table already
     local marks = player.marks()
     local waiting, needed = Config.DatabaseUnfinishedOf(person.uid), {}
@@ -462,10 +519,22 @@ function Moves.join(person)
             unmark(person, mark)
         end
     end
+    unread[person.uid] = nil
 end
 
 --@ Everything that was left behind
 function Moves.work()
+    local came = {}
+    for _, person in pairs(unread) do
+        came[#came + 1] = person
+    end
+    for _, person in ipairs(came) do
+        unread[person.uid] = nil
+        local ok, problem = pcall(Moves.join, person)
+        if not ok then
+            Console.error("moves", "what waits for %s could not be read, it is tried again: %s", person.identifier, tostring(problem))
+        end
+    end
     for uid, at in pairs(gone) do
         if os.time() - at > PATIENCE then
             gone[uid] = nil

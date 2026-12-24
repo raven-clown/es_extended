@@ -91,7 +91,7 @@ local function build()
     seen, built = {}, true
     addFound(GlobalState[STATE])
     for _, place in ipairs(book.places) do
-        for _, point in ipairs(place.points) do
+        for _, point in ipairs(book.stands(place) and place.points or {}) do
             if not seen[point.index] or point.index < BankBook.FOUND then
                 add(place, point)
             end
@@ -133,14 +133,14 @@ end
 
 RavenPoints.input(Config.Interact.command, L.open_key, Config.Interact.key, ask)
 
-RegisterNetEvent("raven_banking:show", function(placeIndex, pointIndex, channelIndex, accounts, cash, invites)
+RegisterNetEvent("raven_banking:show", function(placeIndex, pointIndex, channelIndex, accounts, cash, invites, payee)
     local place, channel = book.places[placeIndex], book.channels[channelIndex]
     local point = RavenPoints.active()
     --@ The player may have walked on before the server answered
     if not channel or next(blocked) or place and (not point or point.key ~= place.name or point.index ~= pointIndex) then
         return TriggerServerEvent("raven_banking:leave")
     end
-    Window.open(place, pointIndex, channel, accounts, cash, invites)
+    Window.open(place, pointIndex, channel, accounts, cash, invites, payee)
 end)
 
 RegisterNetEvent("raven_banking:accounts", function(accounts, cash, invites)

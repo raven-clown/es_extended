@@ -11,7 +11,7 @@ for _, file in ipairs({ "general", "locale", "events", "features", "rights", "ac
 end
 
 load_module("raven_banking/config/config.places.lua")
-for _, file in ipairs({ "number", "limits", "move", "wire", "features", "rights", "book" }) do
+for _, file in ipairs({ "number", "limits", "move", "wire", "envelope", "features", "rights", "book" }) do
     load_module("raven_banking/shared/domain/" .. file .. ".lua")
 end
 
@@ -132,7 +132,11 @@ test("the config that comes with it has nothing to complain about", function()
     end)
     eq(said, {})
     eq(book.kinds[1].name, "main")
-    eq(#book.places, #Config.Places)
+    local on = 0
+    for _, place in ipairs(Config.Places) do
+        on = on + (place.enable == false and 0 or 1)
+    end
+    eq(#book.places, on)
     assert(#book.place("atm").points > 100)
     eq(#book.channel("atm").quick, 5)
 end)
@@ -221,7 +225,7 @@ test("features: true, false and options, and what is off stays off below", funct
     local said, say = complaints()
     local all = F.read(Config.Features, say)
     eq(said, {})
-    eq(#F.NAMES, 8)
+    eq(#F.NAMES, 11)
     eq(all.playerId, { distance = false, name = "short" })
     local some = F.read({ playerId = { distance = 10 }, share = false }, say)
     eq({ some.playerId.distance, some.playerId.name, some.share, some.agency }, { 10, "short", false, {} })

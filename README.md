@@ -38,7 +38,7 @@ The optional raven resources live in [`[raven]`](%5Braven%5D). Put that folder n
 | [raven_fashions](%5Braven%5D/raven_fashions/README.md) | Props worn through items, with job, grade, slot and cap checks on the server |
 | [raven_alljob](%5Braven%5D/raven_alljob/README.md) | Gathering jobs by hand with levels, perks, VIP and level gates and trunk delivery |
 | [raven_economy](%5Braven%5D/raven_economy/README.md) | Shops, sell points, item exchanges and daily missions per shop point, with limits and shared stock |
-| [raven_banking](%5Braven%5D/raven_banking/README.md) | The bank: accounts with numbers, also shared ones and for jobs, ATMs and branches, transfers also to players who are away, and a history of all of it |
+| [raven_banking](%5Braven%5D/raven_banking/README.md) | The bank: accounts with numbers, also shared ones and for jobs, ATMs and branches, transfers also to players who are away, signs to pay at, envelopes, and a history of all of it |
 | [raven_optimize](%5Braven%5D/raven_optimize/README.md) | Old rows deleted from the database bit by bit, and props on players without objects of the network |
 | [Security](SECURITY.md) | Reporting a vulnerability |
 | [tools](tools) | The load test and SQL benchmark used for the numbers, not part of the resource |

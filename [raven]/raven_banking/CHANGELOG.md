@@ -2,6 +2,25 @@
 
 All notable changes to raven_banking. Versions follow [semantic versioning](https://semver.org).
 
+## [1.2.0] - 2026-12-24
+
+### Added
+- Payments for a phone or a script of yours: exports `getInfo`, `getRecent`, `lookup` and `pay`, with the rights, the limits and the fee of the channel `phone`
+- The event `raven_banking:changed` for every change of an account. A script that shows the message itself keeps the bank from showing its own
+- Signs to pay at in front of a shop, with an amount of their own if you want one. Everybody at work there hears a payment, and a phone can scan them with `getSign`
+- A receipt for every row of the history, in the window and with `getSlip`
+- Envelopes with money for several people: `makeEnvelope`, `openEnvelope` and `getEnvelope`. What nobody took comes back
+- Channels `phone` and `sign`, and the switches `slip`, `signs` and `envelope`
+
+### Changed
+- `getAccounts` can list shared and job accounts for a channel, and `getHistory` can answer for a player with their rights
+- A payment that comes again with its `ref` has to be the same one, with the same amount and accounts
+- The tables `raven_banking_envelopes` and `raven_banking_parts` are made on the first start
+
+### Fixed
+- Money that waited for a player stayed away until they joined again when the database did not answer while they came
+- After an error of the database the same `ref` could say that a payment was made although no money had left
+
 ## [1.1.0] - 2026-12-24
 
 ### Added

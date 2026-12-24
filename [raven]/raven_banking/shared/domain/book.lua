@@ -19,6 +19,7 @@ local PLACE <const>, CHANNEL <const>, KIND <const> = {}, {}, {}
 for _, name in ipairs({
     "name", "enable", "channel", "label", "points", "radius", "models", "object", "ped", "marker", "blip", "title", "text", "jobs",
     "require", "accounts", "hours", "bucket", "deposit", "withdraw", "transfer", "history", "open", "close", "settings", "members", "features",
+    "pays", "amount",
 }) do
     PLACE[name] = true
 end
@@ -29,6 +30,7 @@ for _, name in ipairs({ "enable", "label", "prefix", "color", "create", "share",
     KIND[name] = true
 end
 
+local SCREENS <const> = { atm = true, branch = true, sign = true }
 local SHARE <const> = { most = true, default = true, ask = true, perPlayer = true, equal = true }
 local CLOSE <const> = { both = true, split = true, days = true }
 
@@ -128,6 +130,9 @@ function BankBook.new(config, warn)
         if not name:match("^[%w_]+$") or #name > 16 then
             return say("needs a name of letters, numbers and _, 16 at most")
         end
+        if name == BankEnvelope.KIND then
+            return say("has a name the bank uses itself, take another one")
+        end
         if raw.enable == false and name ~= "main" then
             return
         end
@@ -225,11 +230,11 @@ function BankBook.new(config, warn)
         local raw, say = config.Channels[name], sayer("Config.Channels." .. name)
         known(raw, CHANNEL, say)
         local screen = raw.screen
-        if screen ~= "atm" and screen ~= "branch" then
-            say("screen has to be \"atm\" or \"branch\"")
+        if screen ~= false and not SCREENS[screen] then
+            say("screen has to be \"atm\", \"branch\", \"sign\" or false")
             screen = "branch"
         end
-        local channel = { index = #self.channels + 1, name = name, label = raw.label or name, screen = screen, quick = {} }
+        local channel = { index = #self.channels + 1, name = name, label = raw.label or name, screen = screen or nil, quick = {} }
         for i, amount in ipairs(raw.quick or {}) do
             channel.quick[i] = whole(amount, 1, 1000000000000)
         end
@@ -279,12 +284,24 @@ function BankBook.new(config, warn)
             if not channel then
                 return say("has the channel %s, which is not in Config.Channels", tostring(raw.channel))
             end
+            if not channel.screen then
+                return say("has the channel %s, which has no screen", raw.channel)
+            end
+            if (channel.screen == "sign") ~= (raw.pays ~= nil) then
+                return say("needs a channel with the screen \"sign\" and pays together")
+            end
+            if raw.pays ~= nil and type(raw.pays) ~= "string" then
+                return say("pays has to be \"job:mechanic\" or the number of an account as a text")
+            end
+            if raw.amount ~= nil and not whole(raw.amount, 1, 1000000000000) then
+                return say("amount has to be a whole number from 1")
+            end
             local radius = tonumber(raw.radius) or RADIUS
             local place = {
                 index = #self.places + 1, name = name, channel = channel, label = raw.label or channel.label, named = raw.label ~= nil,
                 points = readPoints(raw.points, radius, say), radius = radius, at = {}, found = {}, models = listOf(raw.models), object = raw.object, ped = raw.ped,
                 marker = raw.marker, blip = raw.blip, title = raw.title, text = raw.text, jobs = raw.jobs, require = raw.require, bucket = raw.bucket,
-                rules = rules(raw, say, channel.base),
+                rules = rules(raw, say, channel.base), pays = raw.pays, amount = raw.amount and whole(raw.amount, 1, 1000000000000) or nil,
             }
             for _, point in ipairs(place.points) do
                 place.at[point.index] = point
@@ -344,6 +361,11 @@ function BankBook.new(config, warn)
             return nil
         end
         return kind.create.most
+    end
+
+    --@ A sign is only there while signs are on
+    function self.stands(place)
+        return not place.pays or place.rules.features.signs ~= false
     end
 
     function self.place(name)

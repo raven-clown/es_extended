@@ -2,11 +2,14 @@
   import { tick as paint } from "svelte";
   import Atm from "./components/atm/Atm.svelte";
   import Branch from "./components/branch/Branch.svelte";
+  import Sign from "./components/sign/Sign.svelte";
+  import Slip from "./components/Slip.svelte";
   import { bank, load, mock, setAccounts } from "./lib/bank.svelte.js";
   import { fetchNui, inGame, onNuiMessage } from "./lib/nui.js";
 
   let session = $state(0);
   let frame = $state();
+  let paper = $state();
   let closeTimer = 0;
   let touched = 0;
 
@@ -56,7 +59,8 @@
   function onkey(e) {
     if (e.key === "Escape") {
       e.preventDefault();
-      close();
+      if (bank.slip && paper) paper.shut();
+      else close();
     }
   }
 
@@ -74,9 +78,10 @@
 {#if bank.shown}
   {#key session}
     <div class="stage t-scrim" class:is-open={bank.visible} class:is-closing={bank.closing}>
-      <div class="t-modal" class:is-open={bank.visible} class:is-closing={bank.closing} bind:this={frame}>
-        {#if bank.screen === "atm"}<Atm {close} />{:else}<Branch {close} />{/if}
+      <div class="t-modal" class:is-open={bank.visible} class:is-closing={bank.closing} bind:this={frame} inert={!!bank.slip}>
+        {#if bank.screen === "atm"}<Atm {close} />{:else if bank.screen === "sign"}<Sign {close} />{:else}<Branch {close} />{/if}
       </div>
+      {#if bank.slip}<Slip bind:this={paper} slip={bank.slip} close={() => (bank.slip = null)} />{/if}
     </div>
   {/key}
 {/if}

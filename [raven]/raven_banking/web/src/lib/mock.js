@@ -61,6 +61,8 @@ const people = [
   { number: 1007745012, name: pick("พิม ส.", "Pim S.") },
 ].map((p) => ({ ...p, text: shape(p.number, FORMAT) }));
 
+const garage = { number: 8800215374, text: shape(8800215374, FORMAT), person: pick("อู่ซ่อมรถ", "Mechanic"), title: pick("อู่ซ่อมรถเบนนี่", "Benny's Garage") };
+
 const label = pick(["บัญชีหลัก", "บัญชีเงินเก็บ"], ["Main account", "Savings account"]);
 const world = {
   cash: 27400,
@@ -89,6 +91,7 @@ function bookOf(account) {
     ["deposit", 200000, 41, branch, null],
     ["withdraw", -50000, 66, atm, null],
     ["transfer", 12700, 90, atm, people[2]],
+    ["envelope", 888, 100, pick("โทรศัพท์", "Phone"), people[3], pick("สวัสดีปีใหม่", "Happy new year")],
     ["script", 2500, 120, null, false],
   ];
   const rows = [];
@@ -167,16 +170,18 @@ export function mockOpen(screen, many = 0, asked = new URLSearchParams()) {
   for (let i = 0; i < many; i += 1) accounts.push({ ...accounts[1], number: 1101740900 + i, text: shape(1101740900 + i, FORMAT), name: `${accounts[1].name} ${i + 2}`, color: (i % 6) + 1 });
   world.shown = accounts;
   return {
-    action: "open", screen, title: screen === "atm" ? "ATM" : pick("สาขาลีเจียนสแควร์", "Fleeca, Legion Square"), accounts, invites: screen === "atm" ? [] : world.invites, cash: world.cash, rights, features: { number: true, playerId: true, notice: true },
+    action: "open", screen, title: screen === "atm" ? "ATM" : screen === "sign" ? garage.title : pick("สาขาลีเจียนสแควร์", "Fleeca, Legion Square"), accounts, invites: screen !== "branch" ? [] : world.invites, cash: world.cash, rights, features: { number: true, playerId: true, notice: true, slip: asked.get("slip") !== "off" },
+    payee: screen === "sign" ? { ...garage, amount: Number(asked.get("sum")) || undefined } : undefined,
     quick: [1000, 5000, 10000, 20000, 50000],
     colors: ["#0aaffb", "#2fb380", "#e0a53c", "#8a78f0", "#e06a96", "#8590a8"].map((hex, i) => ({ name: String(i), hex })),
-    kinds: screen === "atm" ? [] : [
+    kinds: screen !== "branch" ? [] : [
       { index: 2, label: label[1], color: 3, most: 3, price: { cash: false, count: 5000 } },
       ...(asked.get("set") === "own" ? [] : more.slice(0, 3).map((a, i) => ({ index: a.kind, label: a.label, color: a.color, most: i === 2 ? 2 : 1, people: [2, 15, 5][i], price: { cash: false, count: 5000 } }))),
     ],
     locale: locale.ui, months: locale.months, currency: "$", format: FORMAT, idle: 180, nameMost: 24, noteMost: 60, most: 1e9,
     rules: screen === "atm"
       ? { deposit: { most: 100000 }, withdraw: { most: 50000 }, transfer: {}, history: true }
+      : screen === "sign" ? { deposit: false, withdraw: false, transfer: { most: 100000 }, history: false }
       : { deposit: {}, withdraw: {}, transfer: { fee: { flat: 10, percent: 0 } }, history: true, open: true, close: true, settings: true, members: true },
   };
 }
@@ -248,10 +253,10 @@ export function mockAnswer(receive, rules) {
       account.balance -= amount + fee;
       const own = world.shown.find((a) => a.number === body.to);
       if (own) own.balance += amount;
-      const other = people.find((p) => p.number === body.to) ?? own;
+      const other = people.find((p) => p.number === body.to) ?? own ?? { name: garage.person, text: garage.text };
       log({ amount: -amount, person: other.name, other: other.text, note: body.note || undefined });
       fresh();
-      return { ok: true, amount, fee, text: say("transferred", amount.toLocaleString("en-US")) };
+      return { ok: true, id: 9e14 + serial, amount, fee, text: say("transferred", amount.toLocaleString("en-US")) };
     }
     if (name === "create") {
       const number = 1105550001 + ++serial;

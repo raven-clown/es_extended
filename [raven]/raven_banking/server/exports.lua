@@ -2,9 +2,9 @@
 --@ the first account of a job.
 --@ player is a player id or an identifier. What moves money answers true and a number, or false and a key of config.locale.lua
 
-local Accounts, Moves, People, History, Desk = BankAccounts, BankMoves, BankPeople, BankHistory, BankDesk
-local M, Number, Wire, Rights, Members = BankMove, BankNumber, BankWire, BankRights, BankMembers
-local book <const> = Accounts.book
+local Accounts, Moves, People, Desk, Remote = BankAccounts, BankMoves, BankPeople, BankDesk, BankRemote
+local M, Wire, Rights, Members = BankMove, BankWire, BankRights, BankMembers
+local book <const>, open <const>, accountOf <const> = Accounts.book, Remote.export, Accounts.read
 
 local HARD_MOST <const> = 1000000000000
 local REF_MOST <const> = 80
@@ -17,20 +17,6 @@ local function identifierOf(player)
     return type(player) == "string" and player ~= "" and player or nil
 end
 
----@return table|nil account
-local function accountOf(value)
-    if type(value) == "string" and value:sub(1, 5) == "main:" then
-        local person = People.find(value:sub(6))
-        return person and Accounts.main(person.identifier) or nil
-    end
-    local job = type(value) == "string" and Rights.jobOf(value)
-    if job then
-        return Accounts.ofJob(job)[1]
-    end
-    local number = Number.read(value)
-    return number and Accounts.find(number) or nil
-end
-
 local function endOf(account)
     if account.kind == "main" then
         local person = People.find(account.owner)
@@ -40,24 +26,11 @@ local function endOf(account)
 end
 
 local function shown(account)
-    return { id = account.id, number = account.number, kind = account.kind, owner = account.owner, name = account.name, balance = Accounts.balance(account) }
-end
-
---@ run gets the name of the resource that called first, it is only known until something waits.
---@ An error in here never reaches the script that called, it gets false and "database"
-local function open(name, run)
-    exports(name, function(...)
-        local caller = GetInvokingResource() or GetCurrentResourceName()
-        if not Desk.ready() then
-            return false, "not_ready"
-        end
-        local result = table.pack(pcall(run, caller, ...))
-        if not result[1] then
-            Console.error("exports", "%s for %s: %s", name, caller, tostring(result[2]))
-            return false, "database"
-        end
-        return table.unpack(result, 2, result.n)
-    end)
+    local kind = book.kind(account.kind)
+    return {
+        id = account.id, number = account.number, kind = account.kind, owner = account.owner, name = account.name, balance = Accounts.balance(account),
+        label = kind and kind.label or account.kind, color = book.colors[account.color] and book.colors[account.color].hex,
+    }
 end
 
 ---@param options table|nil { note = text in the history, ref = the same one again does nothing and answers like the first time }
@@ -98,8 +71,13 @@ local function move(caller, from, to, amount, options)
     return ok, id, pending
 end
 
---@ { { id, number, kind, owner, name, balance }, ... }. balance of a main account is nil while its owner is not here
-open("getAccounts", function(_, player)
+--@ { { id, number, kind, owner, name, balance, label, color }, ... }. balance of a main account is nil while its owner is not here
+---@param options table|nil { channel = "phone" } also the ones of others the player gets at there, with role, rights = { transfer = true, ... } and
+---@   what of them is frozen. balance is only there with the right to see it. The player has to be here
+open("getAccounts", function(_, player, options)
+    if type(options) == "table" and options.channel then
+        return Remote.accounts(tonumber(player), options.channel)
+    end
     local identifier = identifierOf(player)
     local out = {}
     for i, account in ipairs(identifier and Accounts.of(identifier) or {}) do
@@ -288,27 +266,17 @@ open("removeMember", function(_, account, player)
     return true, account.number
 end)
 
---@ The newest first: { { id, at = os.time(), kind, amount, after, note, number = the other account }, ... }
----@param options table|nil { count = 30, before = id of the last row you have }
+--@ The newest first: { { id, at = os.time(), kind, amount, after, note, number = the other account, person, who, channel, place }, ... }.
+--@ person is who the other account belongs to, who is the one who did it
+---@param options table|nil { count = 30, before = id of the last row you have, player = only what this player may read, a player id,
+---@   channel = "phone" where they read it }
 open("getHistory", function(_, account, options)
-    account = accountOf(account)
-    if not account then
-        return nil
-    end
     options = type(options) == "table" and options or {}
-    if account.kind == "main" then
-        History.flush(true)
+    if options.player ~= nil then
+        return Remote.history(tonumber(options.player), account, options)
     end
-    local out = {}
-    local count = math.tointeger(tonumber(options.count)) or 30
-    for i, row in ipairs(Config.DatabaseHistory(account.id, math.tointeger(tonumber(options.before)), math.max(1, math.min(200, count)))) do
-        local id = math.tointeger(row.id)
-        out[i] = {
-            id = id, at = M.at(id), kind = M.KINDS[math.tointeger(row.kind)], amount = math.tointeger(row.amount), after = row.after and math.tointeger(row.after),
-            note = row.note, number = row.number and math.tointeger(row.number),
-        }
-    end
-    return out
+    account = accountOf(account)
+    return account and Remote.rows(account, options, account.owner) or nil
 end)
 
 --@ Opens the window from anywhere, for a menu or somebody of your own to talk to

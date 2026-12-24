@@ -25,6 +25,8 @@
     if (node.scrollHeight - node.clientHeight - node.scrollTop < 240) read(number, true);
   }
 
+  const show = (row) => (bank.slip = { row, account: bank.accounts.find((account) => account.number === number) });
+
   const under = (row) => [row.time, row.person ?? row.other, row.who !== row.person && row.who, row.note, row.where].filter(Boolean).join(", ");
 </script>
 
@@ -37,11 +39,11 @@
     {:else}
       {#each rows as row (row.id)}
         {#if row.first}<h4>{row.day}</h4>{/if}
-        <div class="row" class:into={row.amount >= 0}>
+        <svelte:element this={bank.features.slip ? "button" : "div"} type={bank.features.slip ? "button" : undefined} class="row" class:into={row.amount >= 0} onclick={bank.features.slip ? () => show(row) : undefined} role={bank.features.slip ? undefined : "listitem"}>
           <span class="ic"><Icon name={row.kind === "transfer" && row.amount >= 0 ? "deposit" : row.kind} /></span>
           <span class="what"><b>{row.label}</b><em title={under(row)}>{under(row)}</em></span>
           <span class="sum"><b>{row.amount >= 0 ? "+" : "-"}{num(Math.abs(row.amount))}</b>{#if row.after != null}<em>{t("left")} {money(row.after)}</em>{/if}</span>
-        </div>
+        </svelte:element>
       {:else}
         <p>{t("no_history")}</p>
       {/each}
@@ -74,6 +76,12 @@
     margin-top: 0;
   }
   .row {
+    width: 100%;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: left;
     display: grid;
     grid-template-columns: calc(34 * var(--u)) minmax(0, 1fr) auto;
     align-items: center;
@@ -82,6 +90,9 @@
     padding: 0 calc(8 * var(--u));
     border-radius: calc(10 * var(--u));
     transition: background-color var(--dur-fast) var(--ease);
+  }
+  button.row {
+    cursor: pointer;
   }
   .row:hover {
     background: rgba(255, 255, 255, 0.045);
