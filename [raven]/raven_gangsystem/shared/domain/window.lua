@@ -108,6 +108,17 @@ function Window.build(config, kinds, runs)
         cars = { images = config.Garage.images, ext = config.Garage.ext or ".png", list = GangCar.LIST }
     end
 
+    local vault
+    if on.vault and runs(config.Vault.resource) then
+        vault = { images = (tostring(config.Vault.images or ""):gsub("/*$", "/")), ext = config.Vault.ext or ".png" }
+    else
+        for name in pairs(features) do
+            if name:find("^vault%u") or name == "vault" then
+                features[name] = false
+            end
+        end
+    end
+
     local councilOff = {}
     for right, feature in pairs(GangCouncil.FEATURE) do
         if not on[feature] then
@@ -134,7 +145,7 @@ function Window.build(config, kinds, runs)
         invite = on.invite and { id = config.Invite.id == true, distance = config.Invite.distance } or nil,
         wait = on.wait and config.Wait or nil, leaderPast = on.profile and config.LeaderSeesPast == true,
         council = { rights = GangCouncil.RIGHTS, off = councilOff, public = config.Council.public == true, ownGang = config.Council.ownGang == true },
-        deeds = deeds, groups = groups, story = story, cars = cars, whys = GangDeeds.WHY,
+        deeds = deeds, groups = groups, story = story, cars = cars, vault = vault, whys = GangDeeds.WHY,
     }
 end
 
