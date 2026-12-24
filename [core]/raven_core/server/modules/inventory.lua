@@ -35,6 +35,32 @@ local function getTransferTarget(playerId, target)
     return targetXPlayer
 end
 
+---Asks Config.MoneyGuards and tells the player why not. A guard may have waited, so whoever is here and how much they have is looked at again
+---@return boolean
+local function moneyMayLeave(playerId, xPlayer, account, count, target, targetXPlayer)
+    local blocked, text, asked = Core.MoneyGuarded(playerId, account, count, target)
+
+    if not asked then
+        return true
+    end
+
+    if ESX.Players[playerId] ~= xPlayer or targetXPlayer and getTransferTarget(playerId, target) ~= targetXPlayer then
+        return false
+    end
+
+    if blocked then
+        xPlayer.showNotification(text or TranslateCap("money_guarded"))
+        return false
+    end
+
+    if xPlayer.getAccount(account).money < count then
+        xPlayer.showNotification(TranslateCap("imp_invalid_amount"))
+        return false
+    end
+
+    return true
+end
+
 local function copyList(list)
     local copy = {}
 
@@ -161,6 +187,10 @@ RegisterNetEvent("esx:giveInventoryItem", function(target, itemType, itemName, i
 
         itemName = account.name
 
+        if not moneyMayLeave(playerId, sourceXPlayer, itemName, count, target, targetXPlayer) then
+            return
+        end
+
         if not sourceXPlayer.removeAccountMoney(itemName, count, "Gave to " .. targetXPlayer.name) then
             return sourceXPlayer.showNotification(TranslateCap("imp_invalid_amount"))
         end
@@ -281,6 +311,10 @@ RegisterNetEvent("esx:removeInventoryItem", function(itemType, itemName, itemCou
         end
 
         itemName = account.name
+
+        if not moneyMayLeave(playerId, xPlayer, itemName, count) then
+            return
+        end
 
         if not xPlayer.removeAccountMoney(itemName, count, "Threw away") then
             return xPlayer.showNotification(TranslateCap("imp_invalid_amount"))

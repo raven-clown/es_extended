@@ -1,0 +1,264 @@
+local net, events, registered, resources, states, caller, clock, asked, told, moved
+
+local function player(id, name, money)
+    local self = { source = id, name = name, inventory = {} }
+    local accounts = {
+        money = { name = "money", label = "Cash", money = money },
+        black_money = { name = "black_money", label = "Dirty cash", money = money },
+        bank = { name = "bank", label = "Bank", money = money },
+    }
+
+    self.getAccount = function(account) return accounts[account] end
+    self.removeAccountMoney = function(account, amount)
+        if accounts[account].money < amount then return false end
+        accounts[account].money = accounts[account].money - amount
+        moved[#moved + 1] = { id, -amount }
+        return true
+    end
+    self.addAccountMoney = function(account, amount)
+        if self.full then return false end
+        accounts[account].money = accounts[account].money + amount
+        moved[#moved + 1] = { id, amount }
+        return true
+    end
+    self.showNotification = function(text) told[#told + 1] = { id, text } end
+    ESX.Players[id] = self
+    return self
+end
+
+local function boot(guards)
+    net, events, registered, resources, states, clock, asked, told, moved = {}, {}, {}, {}, {}, 0, {}, {}, {}
+    Config = { RateLimits = {}, DistanceGive = 3.0, NonTransferableAccounts = { bank = true }, MoneyGuards = guards }
+    Core = {
+        Limit = function() return true end,
+        ItemGuarded = function() return false end,
+        ToCount = function(value)
+            value = tonumber(value)
+            return value and value >= 1 and math.floor(value) or nil
+        end,
+    }
+    ESX = { Players = {}, Math = { GroupDigits = tostring } }
+    TranslateCap = function(key) return key end
+    GetResourceState = function(name) return states[name] or "missing" end
+    GetInvokingResource = function() return caller end
+    GetGameTimer = function() return clock end
+    GetPlayerPed = function(id) return id end
+    GetPlayerRoutingBucket = function() return 0 end
+    GetEntityCoords = function(ped)
+        return setmetatable({ ped }, { __sub = function() return setmetatable({}, { __len = function() return 1.0 end }) end })
+    end
+    TriggerEvent = function(name, ...) events[#events + 1] = { name, ... } end
+    AddEventHandler = function(name, fn) net[name] = fn end
+    RegisterNetEvent = function(name, fn) net[name] = fn end
+    exports = setmetatable({}, {
+        __index = function(_, name) return resources[name] or {} end,
+        __call = function(_, name, fn) registered[name] = fn end,
+    })
+    load_module("raven_core/server/modules/moneyguards.lua")
+    load_module("raven_core/server/modules/inventory.lua")
+    player(1, "Ada", 1000)
+    player(2, "May", 0)
+end
+
+local function guard(name, run)
+    states[name] = "started"
+    resources[name] = { keeps = function(_, ...)
+        asked[#asked + 1] = { ... }
+        return run(...)
+    end }
+    caller = name
+    return registered.setMoneyGuard("keeps")
+end
+
+local function give(amount, account, target)
+    source = 1
+    net["esx:giveInventoryItem"](target or 2, "item_account", account or "money", amount)
+end
+
+local function drop(amount, account)
+    source = 1
+    net["esx:removeInventoryItem"]("item_account", account or "money", amount)
+end
+
+local function has(id, account)
+    return ESX.Players[id].getAccount(account or "money").money
+end
+
+--@ Keeps 400 of the cash
+local function keeps(playerId, account, amount)
+    if account == "money" and has(playerId) - amount < 400 then
+        return true, "bills first"
+    end
+    return false
+end
+
+test("without a guard nobody is asked and money moves as before", function()
+    for _, guards in ipairs({ {}, "nil", false }) do
+        boot(guards ~= "nil" and guards or nil)
+        give(1000)
+        eq({ has(1), has(2), #asked }, { 0, 1000, 0 })
+        drop(5)
+        eq(told[#told], { 1, "imp_invalid_amount" })
+    end
+end)
+
+test("below and at the limit goes, above is refused with the text of the guard", function()
+    boot({})
+    eq(guard("bills", keeps), true)
+    give(500)
+    eq({ has(1), has(2) }, { 500, 500 })
+    give(100)
+    eq({ has(1), has(2) }, { 400, 600 })
+    give(1)
+    eq({ has(1), has(2), told[#told] }, { 400, 600, { 1, "bills first" } })
+    drop(1)
+    eq({ has(1), told[#told] }, { 400, { 1, "bills first" } })
+    give(1000, "black_money")
+    eq({ has(1, "black_money"), has(2, "black_money") }, { 0, 1000 })
+end)
+
+test("the guard hears who, which account, how much and for whom", function()
+    boot({})
+    guard("bills", function() return false end)
+    give(7)
+    drop(3)
+    eq(asked, { { 1, "money", 7, 2 }, { 1, "money", 3 } })
+end)
+
+test("nobody is asked about something that is refused anyway", function()
+    boot({})
+    guard("bills", function() return false end)
+    give(5000)
+    give(5, "bank")
+    give(5, "money", 9)
+    give("x")
+    drop(5000)
+    drop(5, "bank")
+    eq({ #asked, #moved }, { 0, 0 })
+end)
+
+test("a refusal without a text has one of the core", function()
+    boot({})
+    guard("bills", function() return true, 5 end)
+    give(1)
+    eq({ told[#told], has(1) }, { { 1, "money_guarded" }, 1000 })
+end)
+
+test("a guard that is stopped, missing or throws neither blocks nor moves anything twice", function()
+    boot({ { resource = "gone", export = "keeps" }, "nonsense", { resource = "bills" } })
+    guard("bills", function() error("boom") end)
+    give(100)
+    eq({ has(1), has(2), #asked }, { 900, 100, 1 })
+    states.bills = "stopped"
+    give(100)
+    eq({ has(1), has(2), #asked }, { 800, 200, 1 })
+    resources.bills, states.bills = nil, "started"
+    give(100)
+    eq({ has(1), has(2), #moved }, { 700, 300, 6 })
+end)
+
+test("one that throws does not hide the next one", function()
+    boot({ { resource = "broken", export = "keeps" } })
+    states.broken, resources.broken = "started", { keeps = function() error("boom") end }
+    guard("bills", keeps)
+    give(700)
+    eq(has(1), 1000)
+end)
+
+test("the list in the config asks too, and false asks nobody", function()
+    boot({ { resource = "bills", export = "keeps" } })
+    states.bills, resources.bills = "started", { keeps = function(_, ...) return keeps(...) end }
+    give(700)
+    eq(has(1), 1000)
+    boot(false)
+    eq({ guard("bills", keeps) }, { false, "off" })
+    give(700)
+    eq({ has(1), #asked }, { 300, 0 })
+end)
+
+test("a resource is asked once, and can stop it", function()
+    boot({})
+    guard("bills", keeps)
+    guard("bills", keeps)
+    give(1)
+    eq(#asked, 1)
+    eq(registered.setMoneyGuard(nil), true)
+    give(999)
+    eq({ #asked, has(1) }, { 1, 0 })
+    eq({ registered.setMoneyGuard(5) }, { false, "bad" })
+    eq({ registered.setMoneyGuard("") }, { false, "bad" })
+end)
+
+--@ Gives in a thread and answers later
+local function later(run)
+    local thread = coroutine.create(run)
+    assert(coroutine.resume(thread))
+    return function(...) assert(coroutine.resume(thread, ...)) end
+end
+
+test("while a guard waits the player moves no other money", function()
+    boot({})
+    guard("bills", function() return coroutine.yield() end)
+    local answer = later(function() give(600) end)
+    give(600)
+    drop(600)
+    eq({ has(1), #asked }, { 1000, 1 })
+    answer(false)
+    eq({ has(1), has(2) }, { 400, 600 })
+end)
+
+test("after waiting the amount, the player and the other one are looked at again", function()
+    boot({})
+    guard("bills", function() return coroutine.yield() end)
+    local answer = later(function() give(600) end)
+    ESX.Players[1].getAccount("money").money = 599
+    answer(false)
+    eq({ has(1), has(2), told[#told] }, { 599, 0, { 1, "imp_invalid_amount" } })
+
+    answer = later(function() give(100) end)
+    local may = ESX.Players[2]
+    ESX.Players[2] = nil
+    answer(false)
+    eq({ has(1), may.getAccount("money").money }, { 599, 0 })
+
+    answer = later(function() drop(100) end)
+    local ada = ESX.Players[1]
+    ESX.Players[1] = nil
+    answer(false)
+    eq({ ada.getAccount("money").money, #moved }, { 599, 0 })
+end)
+
+test("a guard that never answers does not block for ever, and its late answer moves nothing", function()
+    boot({})
+    local wait = true
+    guard("bills", function()
+        if wait then return coroutine.yield() end
+        return false
+    end)
+    local answer = later(function() give(600) end)
+    clock, wait = 9999, false
+    give(100)
+    eq(has(1), 1000)
+    clock = 10000
+    give(100)
+    eq({ has(1), has(2) }, { 900, 100 })
+    answer(false)
+    eq({ has(1), has(2) }, { 900, 100 })
+end)
+
+test("somebody who can not take it leaves the money with the giver", function()
+    boot({})
+    guard("bills", function() return false end)
+    ESX.Players[2].full = true
+    give(100)
+    eq({ has(1), has(2) }, { 1000, 0 })
+end)
+
+test("the export answers for resources that move cash on their own", function()
+    boot({})
+    eq({ registered.isMoneyGuarded(1, "money", 1000) }, { false })
+    guard("bills", keeps)
+    eq({ registered.isMoneyGuarded(1, "money", 601) }, { true, "bills first" })
+    eq({ registered.isMoneyGuarded("1", "money", 600, 2) }, { false })
+    eq({ registered.isMoneyGuarded(nil, "money", 600), registered.isMoneyGuarded(1, nil, 600), registered.isMoneyGuarded(1, "money", -5) }, { false, false, false })
+end)

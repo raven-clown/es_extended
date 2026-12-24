@@ -86,6 +86,28 @@ Config.ItemGuards = {
 
 Before `esx:useItem`, `esx:giveInventoryItem` (checked for the giver) and `esx:removeInventoryItem` do anything, the core calls `exports[resource][export](playerId)` on every listed resource that is started. If one returns `true`, the action is refused with the `inventory_locked` notice. This covers items, money, weapons and ammo. A stopped resource is skipped and a guard that throws an error never blocks. With raven_inventory, players with their hands up or being searched or robbed cannot use, hand over or drop anything. Set it to `{}` to turn guards off. Other resources ask the same guards through the `isItemGuarded` export.
 
+### Money guards
+
+```lua
+Config.MoneyGuards = {}
+```
+
+Before a player gives or drops money with `esx:giveInventoryItem` or `esx:removeInventoryItem`, every listed resource that is started is asked: `exports[resource][export](playerId, account, amount, target)`. `target` is `nil` when the money is dropped. `true` refuses, and a text as the second answer is shown to the player instead of the `money_guarded` notice. The list looks like `{ { resource = "my_script", export = "keepsMoney" } }`.
+
+A resource can also ask for it itself when it starts, then it needs no line in the list:
+
+```lua
+exports("keepsMoney", function(playerId, account, amount, target)
+    if account == "money" and amount > 5000 then
+        return true, "Not more than $5,000 at once"
+    end
+    return false
+end)
+exports.raven_core:setMoneyGuard("keepsMoney")
+```
+
+Nobody is asked and nothing changes until somebody asks for it. A stopped resource is skipped and a guard that throws an error never blocks. Answer without waiting: while a guard waits the player can move no other money, and afterwards the core looks again at who is here and how much they have. `Config.MoneyGuards = false` asks nobody at all. Resources that move cash on their own ask the same guards through the `isMoneyGuarded` export.
+
 ### Function toggles
 
 `config/functions.lua` lists every `ESX.*` server function and every `xPlayer.*` function. Setting one to `false` stops it from loading. Functions marked `required` are used by the core itself and must stay on.
