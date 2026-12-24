@@ -207,6 +207,7 @@ end
 --@ Takes the picture off everything that shows it and then away
 function Config.DatabaseDropPicture(owner, name)
     return MySQL.transaction.await({
+        { query = ("DELETE FROM `raven_phone_album_media` WHERE `media` = (SELECT `id` FROM `%s` WHERE `owner` = ? AND `name` = ?)"):format(MEDIA), values = { owner, name } },
         { query = ("UPDATE `%s` SET `picture` = NULL WHERE `uid` = ? AND `picture` = ?"):format(USERS), values = { owner, name } },
         { query = ("UPDATE `%s` SET `picture` = NULL WHERE `owner` = ? AND `picture` = ?"):format(CONTACTS), values = { owner, name } },
         { query = ("DELETE FROM `%s` WHERE `owner` = ? AND `name` = ?"):format(MEDIA), values = { owner, name } },

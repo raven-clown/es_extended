@@ -16,6 +16,14 @@ Config.Features = {
     --@ A second call while one waits, and both made into one
     twoCalls = true,
 
+    --@ The camera shows the game inside the phone and saves pictures of it. More of it is in config.camera.lua, and it needs Config.Pictures
+    camera = false,
+    --@ In the photos app: albums with favourites, cutting, turning and colouring a picture, and the trash. Without the trash a
+    --@ deleted picture is gone at once
+    albums = true,
+    edit = true,
+    trash = true,
+
     --@ In messages: groups, marks on a message, nicknames, colours, pinned messages, sending a place, a contact or an appointment,
     --@ "is writing", whether somebody read it, and reporting a message to the staff
     groups = true,

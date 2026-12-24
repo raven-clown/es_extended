@@ -45,6 +45,12 @@ Config.Pictures = {
     --@ Links one character may load within an hour, with those that were looked at and not kept
     links = 40,
 
+    --@ Albums of one character and the letters of a name
+    albums = 20,
+    albumName = 40,
+    --@ Days a deleted picture can come back, see trash in config.features.lua. Nobody but its owner sees it meanwhile
+    trashDays = 7,
+
     --@ The folder in this resource, see config.storage.server.lua to keep them somewhere else
     folder = "pictures",
 

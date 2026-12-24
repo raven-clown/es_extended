@@ -227,6 +227,97 @@ local function accept(ticket, body)
     return row
 end
 
+function Pictures.dropFiles(name)
+    Config.StorageRemove(name .. ".webp")
+    Config.StorageRemove(name .. "_s.webp")
+end
+
+--@ The same files under another name. The old ones stay
+---@return boolean copied
+local function copy(from, to)
+    for _, ending in ipairs({ ".webp", "_s.webp" }) do
+        local data = Config.StorageRead(from .. ending)
+        if not data or not Config.StorageSave(to .. ending, data) then
+            Pictures.dropFiles(to)
+            return false
+        end
+    end
+    return true
+end
+
+--@ Deleted for good
+---@param rows table[] { { id, hidden }, ... }
+---@return boolean done
+function Pictures.forget(rows)
+    local ids = {}
+    for i, row in ipairs(rows) do
+        ids[i] = row.id
+    end
+    if not Config.DatabaseDropTrash(ids) then
+        return false
+    end
+    for _, row in ipairs(rows) do
+        Pictures.dropFiles(row.hidden)
+    end
+    return true
+end
+
+--@ Into the trash. The files get a new name first, then the rows change, then the old files go: whatever stops in between, a picture
+--@ is in one of both places and never lost
+---@return boolean done
+function Pictures.trash(uid, name)
+    if not Picture.isName(name) or not Config.DatabasePicture(uid, name) then
+        return false
+    end
+    local full = Config.DatabaseTrash(uid)
+    if #full >= P.most then
+        Pictures.forget({ full[#full] })
+    end
+    local hidden = PhoneSecret.short(key())
+    if not copy(name, hidden) then
+        --@ Without its file there is nothing to bring back
+        return Config.StorageRead(name .. ".webp") == nil and Pictures.remove(uid, name)
+    end
+    pcall(Config.DatabaseTrashPicture, uid, name, hidden, os.time())
+    --@ Asked instead of trusting the answer: the staff may have removed it, or the answer got lost. When nobody knows both copies stay
+    local sure, row = pcall(Config.DatabaseTrashOf, name)
+    if not sure then
+        return false
+    end
+    Pictures.dropFiles(row and name or hidden)
+    return row ~= nil
+end
+
+--@ Out of the trash, with the name it had, so chats and posts show it again
+---@return table|nil row, string|nil why
+function Pictures.untrash(person, id)
+    local row
+    for _, one in ipairs(Config.DatabaseTrash(person.uid)) do
+        if tonumber(one.id) == id then
+            row = one
+        end
+    end
+    if not row then
+        return nil, "picture_gone"
+    end
+    if Config.DatabaseCountPictures(person.uid, 0) >= P.most then
+        return nil, "picture_most"
+    end
+    if not copy(row.hidden, row.name) then
+        return nil, "failed"
+    end
+    pcall(Config.DatabaseUntrashPicture, person.uid, row.id)
+    local sure, there = pcall(Config.DatabasePicture, person.uid, row.name)
+    if not sure then
+        return nil, "failed"
+    end
+    Pictures.dropFiles(there and row.hidden or row.name)
+    if not there then
+        return nil, "failed"
+    end
+    return row
+end
+
 ---@param uid integer|nil nil for the staff, who may remove everybody's
 ---@return boolean removed
 function Pictures.remove(uid, name, by)
@@ -234,11 +325,19 @@ function Pictures.remove(uid, name, by)
         return false
     end
     local owner = Config.DatabaseOwnsPicture(uid, name)
-    if not owner or not Config.DatabaseDropPicture(owner, name) then
-        return false
+    if owner then
+        if not Config.DatabaseDropPicture(owner, name) then
+            return false
+        end
+        Pictures.dropFiles(name)
+    else
+        --@ What the staff removes does not come back out of the trash
+        local row = not uid and Config.DatabaseTrashOf(name)
+        if not row or not Pictures.forget({ row }) then
+            return false
+        end
+        owner = row.owner
     end
-    Config.StorageRemove(name .. ".webp")
-    Config.StorageRemove(name .. "_s.webp")
     if by then
         Config.FrameworkLog("Picture removed", name, by, nil, { picture = name, owner = owner })
     end
@@ -247,8 +346,7 @@ end
 
 function Pictures.wiped(rows)
     for _, row in ipairs(rows) do
-        Config.StorageRemove(row.name .. ".webp")
-        Config.StorageRemove(row.name .. "_s.webp")
+        Pictures.dropFiles(row.name)
     end
 end
 

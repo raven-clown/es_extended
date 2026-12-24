@@ -1,4 +1,4 @@
-local People, Pictures, ServerApps, Use = PhonePeople, PhonePictures, PhoneServerApps, PhoneUse
+local People, Pictures, Albums, ServerApps, Use = PhonePeople, PhonePictures, PhoneAlbums, PhoneServerApps, PhoneUse
 local Chats, Calls, Outbox, Chat, Plans, Around, Bank = PhoneChats, PhoneCalls, PhoneOutbox, PhoneChat, PhonePlans, PhoneAround, PhoneBank
 local Bills, Envelopes, Share, Feed, Stories = PhoneBills, PhoneEnvelopes, PhoneShare, PhoneFeed, PhoneStories
 local Music, Shops, Billing = PhoneMusic, PhoneShops, PhoneBilling
@@ -346,6 +346,7 @@ SELF.wipe = inTurn(function(person, value)
     Shops.wiped(person)
     Chats.wiped(person)
     Pictures.wiped(rows)
+    Albums.wiped(person)
     person.codeSize = 0
     return boot(person)
 end)
@@ -374,14 +375,8 @@ function PICTURE.ticket(person, bytes, small)
     return key or false, why
 end
 
-function PICTURE.drop(person, name)
-    if not Pictures.remove(person.uid, name) then
-        return false, "picture_gone"
-    end
-    if person.picture == name then
-        person.picture = nil
-    end
-    return true
+for what, run in pairs(Albums.ASK) do
+    PICTURE[what] = what == "shelf" and run or inTurn(run)
 end
 
 --@ The phone in the hand of somebody else, dead or in handcuffs does nothing. Every request asks again
@@ -576,6 +571,7 @@ Config.DatabaseReady(function()
         Config.DatabaseCreateMusic()
         Config.DatabaseCreateShops()
         Config.DatabaseCreateBilling()
+        Config.DatabaseCreateAlbums()
         Shops.start()
     end)
     if not ok then
@@ -685,6 +681,10 @@ local function clean()
     end
     if not ok then
         return Console.error("database", "old stories and songs could not be deleted: %s", tostring(gone))
+    end
+    ok, gone = pcall(Albums.clean)
+    if not ok then
+        return Console.error("database", "deleted pictures could not be cleared: %s", tostring(gone))
     end
 end
 
