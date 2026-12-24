@@ -12,8 +12,8 @@ local INCOME_DAYS <const>, WRITER_DAYS <const>, DAY <const> = 14, 30, 86400
 --@ Sums over many bills are read at most once in so many seconds for each agency
 local KEEP <const> = 45
 
---@ { [agency] = { at, ... } }
-local sums = {}
+--@ { [agency] = { at, ... } }, and the first page of who does not pay the same way
+local sums, firsts = {}, {}
 
 ---@return table|nil who { player, person, agency, grade }, string|nil why
 function Office.reader(playerId)
@@ -61,9 +61,17 @@ function Office.debtors(agency, from)
     if not rule then
         return false, false
     end
-    local rows = Config.DatabaseDebtors(agency.name, rule.days, rule.amount, from, PAGE + 1)
+    local known, rows = firsts[agency.name], nil
+    if from == 0 and known and os.time() - known.at < KEEP then
+        rows = known.rows
+    else
+        rows = Config.DatabaseDebtors(agency.name, rule.days, rule.amount, from, PAGE + 1)
+        if from == 0 then
+            firsts[agency.name] = { at = os.time(), rows = rows }
+        end
+    end
     local more = #rows > PAGE
-    rows[PAGE + 1] = nil
+    rows = table.move(rows, 1, math.min(#rows, PAGE), 1, {})
     for _, row in ipairs(rows) do
         row.here = Debtors.ofPerson(row.uid) and true or nil
     end

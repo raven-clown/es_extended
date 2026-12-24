@@ -81,6 +81,75 @@ test("one that can not be paid ends it, everything is due", function()
     eq({ W.bills[id].paid, money() }, { 2800, 2000 }, "and is taken like before")
 end)
 
+test("a problem of the server ends no instalments, the missed one is spread over the others", function()
+    local function planned()
+        start(small)
+        open(1)
+        local id = bill(4000, { minutes = 600 })
+        eq(answer(ask(1, "plan", 0, 4)), { true, 1000 })
+        W.players[1].bank = 100000
+        local who = W.people[W.bills[id].uid]
+        who.plan_next, BillDebtors.of(1).plan.next = os.time(), os.time()
+        return id, who
+    end
+    local function goes_on(id, who, what)
+        eq({ W.bills[id].paid, W.bills[id].plan, who.plan_left }, { 1000, true, 2 }, what)
+        eq(said(1, "plan_ended"), nil, what)
+        W.run(DAY + 20000)
+        eq({ W.bills[id].paid, who.plan_left }, { 2500, 1 }, what .. ", a day later")
+    end
+
+    local id, who = planned()
+    W.bank[1101].balance = 0
+    local begin, count = Config.DatabaseBegin, 0
+    Config.DatabaseBegin = function(...)
+        count = count + 1
+        if count == 1 then
+            Wait(5)
+            return false
+        end
+        return begin(...)
+    end
+    W.run(20 * 1000)
+    goes_on(id, who, "the payment could not be written")
+
+    id, who = planned()
+    local step = Config.DatabasePlanStep
+    Config.DatabasePlanStep = function(...)
+        local ok = step(...)
+        W.quit(1)
+        return ok
+    end
+    W.run(5000)
+    Config.DatabasePlanStep = step
+    W.enter(1, "sara")
+    W.run(20 * 1000)
+    goes_on(id, who, "they left in that moment")
+
+    id, who = planned()
+    W.players[1].cash, W.players[1].bank, W.bank[1101].balance = 0, 0, 50000
+    local accounts, asked = Config.Bank.accounts, 0
+    Config.Bank.accounts = function(...)
+        asked = asked + 1
+        if asked == 1 then
+            error("no answer")
+        end
+        return accounts(...)
+    end
+    W.run(20 * 1000)
+    goes_on(id, who, "the bank gave no answer")
+end)
+
+test("midnight is not the same second for everybody", function()
+    local at = os.time({ year = 2026, month = 12, day = 25, hour = 0 })
+    local first, all = 0, 0
+    for uid = 1, 6000 do
+        first = first + (BillPenalty.day(at, uid) == 20261225 and 1 or 0)
+        all = all + (BillPenalty.day(at + 600, uid) == 20261225 and 1 or 0)
+    end
+    eq({ first, all }, { 10, 6000 })
+end)
+
 test("days away do not pile up instalments, and a crash in between takes none twice", function()
     start(small)
     open(1)

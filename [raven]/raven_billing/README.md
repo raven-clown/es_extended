@@ -29,7 +29,7 @@ Bills for a server on raven_core: fines, invoices, bills of staff and of other s
 - The money of an agency and a refund have a number too. Asking the bank again with the same one does nothing
 - A bank that does not answer holds nobody up. The payment waits and is asked again, and the console says so after an hour
 - Somebody who is away gets a refund when they come back
-- When a bill gets cheaper, what still waits here goes back first. Only the rest is asked from the agency, and when it does not have that much nothing changes and the judge is told
+- When a bill gets cheaper, what still waits here goes back first. Only the rest is asked from the agency, and when it does not have that much nothing changes and the judge is told. When the bank takes long to answer, both hear it as soon as it did
 - The server checks the distance, the job, the grade, the reason, the price and the limits. The window only sends which reason and how much
 
 ## Requirements
@@ -143,7 +143,7 @@ end
 
 ### Disputes
 
-A player has `dispute.hours` after they saw a bill to say what is wrong with it, once for each bill, also when it is paid already. The money is still taken meanwhile, and it stays here at least that long, and until somebody decided. Nobody decides about a bill they wrote or have to pay. After `dispute.staff` hours without an answer only staff can decide, and bills without an agency go to staff at once.
+A player has `dispute.hours` after they saw a bill to say what is wrong with it, once for each bill, also when it is paid already. The money is still taken meanwhile, and it stays here at least that long, and until somebody decided. Nobody decides about a bill they wrote or have to pay, staff neither. Only the console and other scripts can. After `dispute.staff` hours without an answer only staff can decide, and bills without an agency go to staff at once.
 
 ### Instalments
 
@@ -182,7 +182,7 @@ end
 
 ### Another bank
 
-`Config.Bank` in `config.functions.server.lua` has three functions: the accounts of a player, whether an account exists, and changing one. The last one gets a reference, and the same reference again must do nothing and answer like the first time. Its fifth value `again` is true when the reference may have been sent before. Answer `nil` when you do not know what happened to it, then it is asked again. `false` means that no money moved.
+`Config.Bank` in `config.functions.server.lua` has three functions: the accounts of a player, whether an account exists, and changing one. The first one answers `nil` when the bank can not say it right now, then instalments go on and the missed one is spread over the others. The last one gets a reference, and the same reference again must do nothing and answer like the first time. Its fifth value `again` is true when the reference may have been sent before. Answer `nil` when you do not know what happened to it, then it is asked again. `false` means that no money moved.
 
 ## Exports
 

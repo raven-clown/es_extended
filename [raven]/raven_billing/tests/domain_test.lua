@@ -277,6 +277,9 @@ test("nobody decides about their own bill", function()
     eq({ barred(about, judge, 5), barred(about, judge, false), barred(about, { uid = 3, agency = 6, grade = 9 }, 0) }, { "no_access", "no_access", "not_your_agency" })
     eq({ barred(about, { uid = 2, agency = 5, grade = 9 }, 0), barred(about, { uid = 1, agency = 5, grade = 9 }, 0) }, { "judge_own", "not_yourself" })
     eq(barred({ uid = 1, issuer = 2, agency = 5, passed = true }, judge, 0), "dispute_passed")
+    about.passed = true
+    eq({ barred(about, { staff = true, uid = 1 }, false), barred(about, { staff = true, uid = 2 }, false) }, { "not_yourself", "judge_own" })
+    eq({ barred(about, { staff = true, uid = 3 }, false), barred(about, { staff = true }, false) }, {})
 end)
 
 test("twenty thousand random cuts: exactly the sum goes back, what still waits here first", function()

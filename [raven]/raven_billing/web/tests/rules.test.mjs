@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { addSlip, arranged, caseAt, debt, draft, heights, instalments, judged, merge, owed, payable, payment, sorted, sources, splits, titleOf } from "../src/lib/rules.js";
+import { addSlip, arranged, caseAt, debt, draft, extras, heights, instalments, judged, merge, owed, payable, payment, sorted, sources, splits, titleOf } from "../src/lib/rules.js";
 import { countdown, digits, fill, num, when } from "../src/lib/format.js";
 
 const bill = (id, state = "open", left = 100, rest = {}) => ({ id, state, left, amount: 500, paid: 0, held: 0, lines: [], ...rest });
@@ -84,6 +84,14 @@ test("only a debt over the limit is split, one bill alone when it is over it too
   assert.deepEqual(splits([big], false, "All"), []);
   assert.deepEqual(splits([big], rule, "All"), [{ key: 0, name: "Speeding", have: 1500 }]);
   assert.deepEqual(splits([big, bill(2), bill(3, "asked")], rule, "All"), [{ key: 0, name: "All", have: 2000 }, { key: 1, name: "Speeding", have: 1500 }]);
+});
+
+test("the lines of a bill add up with the fee and what was taken off", () => {
+  const lines = [{ label: "Parking", amount: 12000 }, { label: "Tow", amount: 1000 }];
+  assert.deepEqual(extras({ ...bill(1), amount: 13000, lines }), { late: 0, off: 0 });
+  assert.deepEqual(extras({ ...bill(1), amount: 13500, fee: 500, lines }), { late: 500, off: 0 });
+  assert.deepEqual(extras({ ...bill(1), amount: 7000, fee: 1000, lines }), { late: 1000, off: 7000 });
+  assert.deepEqual(extras(bill(1)), { late: 0, off: 0 });
 });
 
 test("a decided case makes room for the next one", () => {

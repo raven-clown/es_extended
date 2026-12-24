@@ -833,14 +833,20 @@ function W.database()
             return out
         end)
     end
-    function Config.DatabaseClaw(claw, state, why)
+    --@ Without this the number of the bill is null, and the database refuses all of it
+    local function same(bill, held)
+        local row, waits = W.bills[bill.id], 0
+        for _, part in ipairs(partsOf("bill", bill.id)) do
+            waits = waits + (part.released == B.HELD and part.amount or 0)
+        end
+        assert(row.state == bill.state and row.amount == bill.amount and row.paid == bill.paid and waits == held, "bill can not be null")
+        return row
+    end
+    function Config.DatabaseClaw(claw, bill, held, why)
         return try(function()
-            local bill = W.bills[claw.bill]
-            if bill.state ~= state then
-                error("bill can not be null")
-            end
-            bill.back, bill.state, bill.judge, bill.why, bill.turn = bill.state, B.TURNING, why.judge, why.text, why.to or 0
-            add({ id = claw.id, kind = B.CLAW, state = M.BEGUN, bill = claw.bill, money = claw.money, account = claw.account })
+            local row = same(bill, held)
+            row.back, row.state, row.judge, row.why, row.turn = row.state, B.TURNING, why.judge, why.text, why.to or 0
+            add({ id = claw.id, kind = B.CLAW, state = M.BEGUN, bill = bill.id, money = claw.money, account = claw.account })
         end)
     end
     function Config.DatabaseUnclaw(id, billId)
@@ -852,39 +858,29 @@ function W.database()
             end
         end)
     end
-    function Config.DatabaseRefund(billId, state, refund, claw, why, now)
+    function Config.DatabaseRefund(bill, refund, held, claw, why, now)
         return try(function()
-            local bill = W.bills[billId]
-            if bill.state == state then
-                if why then
-                    bill.judge, bill.why = why.judge, why.text
-                end
-                bill.state = B.TURNING
+            local row = same(bill, held)
+            if why then
+                row.judge, row.why = why.judge, why.text
             end
+            if refund.sum > 0 then
+                add({ id = refund.id, kind = B.REFUND, state = M.OWED, uid = row.uid, bill = row.id, bank = refund.sum })
+            end
+            for _, part in ipairs(partsOf("bill", row.id)) do
+                part.released = B.BACK
+            end
+            row.state, row.closed = B.CANCELLED, now
+            close(row.id, D.CANCELLED, row.judge, row.why, now)
             if claw then
                 move(claw, M.BEGUN, M.DONE)
             end
-            if bill.state ~= B.TURNING then
-                return
-            end
-            if bill.paid > 0 then
-                add({ id = refund.id, kind = B.REFUND, state = M.OWED, uid = bill.uid, bill = billId, bank = bill.paid })
-            end
-            for _, part in ipairs(partsOf("bill", billId)) do
-                part.released = B.BACK
-            end
-            bill.state, bill.closed = B.CANCELLED, now
-            close(billId, D.CANCELLED, bill.judge, bill.why, now)
         end)
     end
 
-    function Config.DatabaseLower(bill, to, refund, cuts, claw, why, now)
+    function Config.DatabaseLower(bill, to, refund, cuts, held, claw, why, now)
         return try(function()
-            local row = W.bills[bill.id]
-            local same = row.state == bill.state and row.amount == bill.amount and row.paid == bill.paid
-            if refund.sum > 0 then
-                assert(same, "bill can not be null")
-            end
+            local row = same(bill, held)
             if refund.sum > 0 then
                 add({ id = refund.id, kind = B.REFUND, state = M.OWED, uid = bill.uid, bill = bill.id, bank = refund.sum })
             end
@@ -898,18 +894,14 @@ function W.database()
                     return true
                 end)
             end
-            if same then
-                if why then
-                    row.judge, row.why = why.judge, why.text
-                end
-                row.paid = math.min(bill.paid, to)
-                row.state = row.paid >= to and B.PAID or B.OPEN
-                row.closed = row.state == B.PAID and (row.closed == 0 and now or row.closed) or 0
-                row.amount, row.fee, row.turn = to, 0, 0
+            if why then
+                row.judge, row.why = why.judge, why.text
             end
-            if row.amount == to then
-                close(bill.id, D.LOWERED, row.judge, row.why, now)
-            end
+            row.paid = math.min(bill.paid, to)
+            row.state = row.paid >= to and B.PAID or B.OPEN
+            row.closed = row.state == B.PAID and (row.closed == 0 and now or row.closed) or 0
+            row.amount, row.fee, row.turn = to, 0, 0
+            close(bill.id, D.LOWERED, row.judge, row.why, now)
             if claw then
                 move(claw, M.BEGUN, M.DONE)
             end
@@ -951,13 +943,21 @@ function W.database()
         return step(function()
             local out = {}
             for id, dispute in pairs(W.disputes) do
-                if dispute.state == D.OPEN and (agency and dispute.agency == agency or not agency and dispute.passed) and #out < most then
+                if dispute.state == D.OPEN and (agency and dispute.agency == agency or not agency and dispute.passed) then
                     local row = billRow(W.bills[id])
                     row.name, row.text, row.passed, row.asked = W.people[row.uid].name, dispute.text, dispute.passed, dispute.asked
                     out[#out + 1] = row
                 end
             end
-            return sorted(out)
+            table.sort(out, function(a, b)
+                if a.passed ~= b.passed then
+                    return b.passed
+                elseif a.asked ~= b.asked then
+                    return a.asked < b.asked
+                end
+                return a.id < b.id
+            end)
+            return table.move(out, 1, math.min(#out, most), 1, {})
         end)
     end
     function Config.DatabasePlan(uid, ids, left, next)

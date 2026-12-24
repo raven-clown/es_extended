@@ -36,7 +36,8 @@
   let shown = $state([]);
   $effect.pre(() => {
     if (leaving) return;
-    if (live.length && !ui.plan) shown = live;
+    // A chosen bill that is paid or gone never turns into all bills
+    if (live.length && !ui.plan && (!id || live.some((item) => item.key === id))) shown = live;
     else shut();
   });
 
@@ -56,9 +57,10 @@
   async function run() {
     if (poor || ui.busy || leaving || stuck) return;
     error = "";
+    const { next } = parts;
     const answer = await send("plan", { id: debt.key, count, from: ui.rules.choose ? chosen.from : null });
     if (answer.ok) {
-      done(answer, parts.next);
+      done(answer, next);
       shut();
     } else {
       error = answer.text ?? "";

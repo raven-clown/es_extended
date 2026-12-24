@@ -210,13 +210,16 @@ end
 
 --@ Counts the days, once for each one somebody is here with an overdue bill
 ---@param late integer|nil since when the oldest one is overdue
-local function count(debtor, late, now, today)
+local function count(debtor, late, now)
     if not Debtors.daily then
         return
     end
     --@ Most bills are paid the moment their time is over, those need no day
-    if late and debtor.day ~= today and late + SETTLES <= now then
-        local before = debtor.day
+    if late and late + SETTLES <= now then
+        local before, today = debtor.day, Penalty.day(now, debtor.person.uid)
+        if before == today then
+            return
+        end
         debtor.day = today
         aside(Debtors.daily, debtor, today, before)
     elseif not late and debtor.day > 0 then
@@ -225,8 +228,7 @@ local function count(debtor, late, now, today)
     end
 end
 
----@param today integer see BillPenalty.day
-local function look(debtor, now, today)
+local function look(debtor, now)
     if debtor.stale then
         if debtor.stale <= now then
             debtor.stale = now + AGAIN
@@ -263,7 +265,7 @@ local function look(debtor, now, today)
             late = math.min(late or bill.due, bill.due)
         end
     end
-    count(debtor, late, now, today)
+    count(debtor, late, now)
     local due = features.collect and instalments and debtor.plan and debtor.plan.next <= now
     if due then
         why = why or "plan"
@@ -304,12 +306,11 @@ local function tick()
     CreateThread(function()
         while next(byUid) do
             local now, list = os.time(), {}
-            local today = Penalty.day(now)
             for _, debtor in pairs(byUid) do
                 list[#list + 1] = debtor
             end
             for _, debtor in ipairs(list) do
-                local ok, problem = pcall(look, debtor, now, today)
+                local ok, problem = pcall(look, debtor, now)
                 if not ok then
                     Console.error("bills", "%s", tostring(problem))
                 end

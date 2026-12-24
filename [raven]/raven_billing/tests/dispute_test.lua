@@ -197,33 +197,170 @@ test("what nobody decided goes to staff, and the agency can not decide any more"
     start(function(config)
         config.Features.dispute = { staff = 1 }
     end)
-    W.aces[1] = "command.judgebill"
+    W.character("lena", 0, 0)
+    W.enter(3, "lena")
+    W.aces[3] = "command.judgebill"
     open(1)
     local id = fine(500, { minutes = 600 })
     ask(1, "dispute", id, "No")
     W.run(500)
-    eq(said(1, "dispute_new"), nil)
+    eq(said(3, "dispute_new"), nil)
     W.run(2 * HOUR)
-    eq(said(1, "dispute_staff"), { id })
+    eq(said(3, "dispute_staff"), { id })
     open(2, "office")
     eq(answer(ask(2, "judge", id, KEEP, nil, "")), { false, "dispute_passed", "error" })
     W.commands.judgebill(2, { tostring(id), "keep" })
     W.run(1000)
     eq(said(2, "no_access"), {})
     W.said = {}
-    W.commands.judgebill(1, {})
+    W.commands.judgebill(3, {})
     W.run(1000)
-    eq(said(1, "judge_list"), { id, 500, "sara Berg", "No" })
-    W.commands.judgebill(1, { tostring(id), "perhaps" })
+    eq(said(3, "judge_list"), { id, 500, "sara Berg", "No" })
+    W.commands.judgebill(3, { tostring(id), "perhaps" })
     W.run(1000)
-    eq(said(1, "judge_usage"), { "judgebill" })
-    W.commands.judgebill(1, { "#" .. id, "300", "Half", "of", "it" })
+    eq(said(3, "judge_usage"), { "judgebill" })
+    W.commands.judgebill(3, { "#" .. id, "300", "Half", "of", "it" })
     W.run(1000)
     eq({ W.bills[id].amount, W.disputes[id].answer }, { 300, "Half of it" })
     W.said = {}
-    W.commands.judgebill(1, {})
+    W.commands.judgebill(3, {})
     W.run(1000)
-    eq(said(1, "judge_none"), {})
+    eq(said(3, "judge_none"), {})
+end)
+
+test("staff does not decide about a bill of their own either, the console does", function()
+    start()
+    open(1)
+    open(2)
+    W.aces[1], W.aces[2] = "command.judgebill", "command.judgebill"
+    local id = fine(3000, { minutes = 600 })
+    W.bills[id].issuer = W.call(BillPeople.here, Config.FrameworkPlayer(2)).uid
+    ask(1, "dispute", id, "No")
+    W.run(500)
+    W.commands.judgebill(1, { tostring(id), "1" })
+    W.run(1000)
+    eq(said(1, "not_yourself"), {})
+    W.commands.judgebill(2, { tostring(id), "keep" })
+    W.run(1000)
+    eq(said(2, "judge_own"), {})
+    eq({ W.bills[id].amount, W.disputes[id].state }, { 3000, BillDispute.OPEN })
+    W.commands.judgebill(0, { tostring(id), "1000" })
+    W.run(1000)
+    eq(W.bills[id].amount, 1000)
+end)
+
+test("the leaders see what they can decide before what waits for staff", function()
+    start()
+    open(1)
+    local ids = {}
+    for i = 1, 62 do
+        ids[i] = fine(10 + i)
+        W.disputes[ids[i]] = { bill = ids[i], agency = "police", state = BillDispute.OPEN, passed = i < 62, text = "No", judge = 0, answer = "", asked = os.time() - 100 + i, closed = 0 }
+    end
+    open(2, "office")
+    local rows = lastSent(2, "window")[2][2]
+    eq({ #rows, BillWire.disputes.unpack(rows[1]).id }, { 60, ids[62] })
+end)
+
+local function names(list, key)
+    local out = {}
+    for _, row in ipairs(list) do
+        out[row[key] or row] = (out[row[key] or row] or 0) + 1
+    end
+    return out
+end
+
+test("a decision the bank answers late is announced once it is done, or that nothing came of it", function()
+    local function late(verdict, amount, poor, crash)
+        start(function(config)
+            config.Features.hold = false
+        end)
+        open(1)
+        local id = fine(700)
+        ask(1, "pay", id)
+        W.run(400 * 1000)
+        ask(1, "dispute", id, "No")
+        W.run(1000)
+        open(2, "office")
+        local before, real = W.total(), Config.Bank.change
+        Config.Bank.change = function()
+            return nil
+        end
+        eq(answer(ask(2, "judge", id, verdict, amount, "Looked at it")), { false, "cancel_waits", "info" })
+        if poor then
+            W.bank["job:police"].balance, before = 0, before - 700
+        end
+        W.heard, W.said, W.logs, W.sent = {}, {}, {}, {}
+        if crash then
+            W.saveAll()
+            H.recover()
+        else
+            Config.Bank.change = real
+            W.run(400 * 1000)
+        end
+        H.check(before, "in the end")
+        return id, names(W.heard, "name"), names(W.logs, "")
+    end
+
+    for _, crash in ipairs({ false, true }) do
+        local id, heard, logs = late(LOWER, 200, false, crash)
+        eq({ W.bills[id].amount, W.disputes[id].state }, { 200, BillDispute.LOWERED })
+        eq({ heard["raven_billing:judged"], heard["raven_billing:cancelled"], logs["Dispute decided"] }, { 1, nil, 1 })
+        eq(said(1, "dispute_lowered"), { id, 200 })
+        for _, event in ipairs(W.heard) do
+            if event.name == "raven_billing:judged" then
+                eq({ event.args[1].id, event.args[1].dispute, event.args[2], event.args[3], event.args[4] }, { id, "lowered", "lower", "Looked at it", 500 })
+            end
+        end
+        if not crash then
+            eq(lastSent(2, "disputes")[1], {}, "the window of the leaders")
+        end
+    end
+
+    local id, heard, logs = late(CANCEL)
+    eq({ W.bills[id].state, W.disputes[id].state }, { BillBill.CANCELLED, BillDispute.CANCELLED })
+    eq({ heard["raven_billing:judged"], heard["raven_billing:cancelled"], logs["Dispute decided"], logs["Bill cancelled"] }, { 1, 1, 1, 1 })
+    eq(said(1, "bill_cancelled"), { id })
+
+    id, heard = late(LOWER, 200, true)
+    eq({ W.bills[id].amount, W.disputes[id].state, heard["raven_billing:judged"] }, { 700, BillDispute.OPEN, nil })
+    eq(said(2, "agency_poor"), {})
+end)
+
+test("a payment that is finished in the same moment makes no decision that is not written", function()
+    for _, verdict in ipairs({ "lower", "cancel" }) do
+        for read = 1, 3 do
+            start()
+            open(1)
+            local id = fine(700, { minutes = 600 })
+            ask(1, "dispute", id, "No")
+            W.run(1000)
+            local taken, settle, parts = Config.DatabaseTaken, BillPayments.settle, Config.DatabaseParts
+            Config.DatabaseTaken = function()
+                Wait(1)
+                return false
+            end
+            ask(1, "pay", id, 100)
+            W.run(3000)
+            Config.DatabaseTaken = taken
+            local before, payment, reads = W.total(), next(W.payments), 0
+            BillPayments.settle = function() end
+            Config.DatabaseParts = function(...)
+                reads = reads + 1
+                if reads == read then
+                    Config.DatabaseTaken(payment, os.time())
+                end
+                return parts(...)
+            end
+            local ok = W.call(W.out.judge, id, verdict, 300, "")
+            BillPayments.settle, Config.DatabaseParts = settle, parts
+            local bill, what = W.bills[id], ("%s, read %d"):format(verdict, read)
+            eq(bill.state == BillBill.CANCELLED or bill.amount == 300, ok, what)
+            eq(W.disputes[id].state ~= BillDispute.OPEN, ok, what)
+            W.run(400 * 1000)
+            H.check(before, what)
+        end
+    end
 end)
 
 test("a bill without an agency, or one that lets nobody decide, is for staff at once", function()

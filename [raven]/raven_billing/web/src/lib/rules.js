@@ -22,6 +22,13 @@ export function titleOf(bill) {
   return names.length ? names.join(", ") : bill.sender;
 }
 
+// What makes the lines of a bill add up to what it costs now: a fee for paying late, and what a decision took off
+export function extras(bill) {
+  const late = bill.fee || 0;
+  const sum = bill.lines.reduce((all, line) => all + line.amount, 0);
+  return { late, off: Math.max(0, sum - (bill.amount - late)) };
+}
+
 export function merge(known, fresh) {
   const ids = new Set(fresh.map((row) => row.id));
   return [...fresh, ...known.filter((row) => !ids.has(row.id))].sort((a, b) => b.id - a.id);

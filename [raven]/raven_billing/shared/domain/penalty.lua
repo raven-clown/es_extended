@@ -4,11 +4,15 @@ BillPenalty = {}
 
 local Penalty = BillPenalty
 
+--@ Midnight is spread over so many seconds, so not everybody is written in the same one
+local SPREAD <const> = 600
+
 --@ The day as one number, 20261224
 ---@param now integer os.time()
+---@param uid integer|nil whose day it is
 ---@return integer
-function Penalty.day(now)
-    return math.tointeger(tonumber(os.date("%Y%m%d", now)))
+function Penalty.day(now, uid)
+    return math.tointeger(tonumber(os.date("%Y%m%d", now - (uid or 0) % SPREAD)))
 end
 
 ---@param rule table|false { days, amount }

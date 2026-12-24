@@ -5,7 +5,7 @@
   import { money, places, send, t, ui } from "../lib/ui.svelte.js";
   import { readNumber } from "../lib/field.js";
   import { fill, num } from "../lib/format.js";
-  import { owed, payment, titleOf } from "../lib/rules.js";
+  import { extras, owed, payment, titleOf } from "../lib/rules.js";
   import { more } from "../lib/scroll.js";
 
   let { what, bills, done, close } = $props();
@@ -49,6 +49,7 @@
       : (shown[0]?.lines ?? []).map((line, i) => ({ id: i, label: line.label, amount: line.amount })),
   );
   const before = $derived(what.all ? 0 : (shown[0]?.amount ?? 0) - need);
+  const extra = $derived(what.all || !shown[0] ? { late: 0, off: 0 } : extras(shown[0]));
   const hint = $derived(error || (plan.why === "poor" ? t("poor") : plan.why === "over" ? fill(t("most"), money(need)) : ""));
 
   export function shut() {
@@ -88,6 +89,8 @@
 >
   <dl class="fade" use:more>
     {#each lines as line (line.id)}<div><dt class="cut">{line.label}</dt><dd>{money(line.amount)}</dd></div>{/each}
+    {#if extra.off > 0}<div class="minus"><dt>{t("lowered")}</dt><dd>-{money(extra.off)}</dd></div>{/if}
+    {#if extra.late > 0}<div><dt>{t("late")}</dt><dd>{money(extra.late)}</dd></div>{/if}
     {#if before > 0}<div class="minus"><dt>{t("already")}</dt><dd>-{money(before)}</dd></div>{/if}
   </dl>
   <hr />

@@ -28,21 +28,24 @@ function Dispute.left(bill, now, rules)
     return left > 0 and left or nil
 end
 
---@ Whether somebody of the agency can decide about it
+--@ Whether somebody can not decide about it
 ---@param about table { uid, issuer, agency, passed }
----@param judge table { uid, agency, grade }
+---@param judge table { uid = nil for the console and scripts, agency, grade, staff = any agency and any time }
 ---@param from integer|false the lowest grade that decides
 ---@return string|nil why
 function Dispute.barred(about, judge, from)
-    if about.agency ~= judge.agency then
-        return "not_your_agency"
-    elseif type(from) ~= "number" or judge.grade < from then
-        return "no_access"
-    elseif about.issuer == judge.uid then
+    if not judge.staff then
+        if about.agency ~= judge.agency then
+            return "not_your_agency"
+        elseif type(from) ~= "number" or judge.grade < from then
+            return "no_access"
+        end
+    end
+    if judge.uid and about.issuer == judge.uid then
         return "judge_own"
-    elseif about.uid == judge.uid then
+    elseif judge.uid and about.uid == judge.uid then
         return "not_yourself"
-    elseif about.passed then
+    elseif about.passed and not judge.staff then
         return "dispute_passed"
     end
     return nil

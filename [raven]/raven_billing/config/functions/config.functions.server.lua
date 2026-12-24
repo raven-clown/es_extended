@@ -85,10 +85,17 @@ end
 
 --@ The accounts a player owns next to the main account: { { number, name, balance }, ... }
 ---@param kinds table<string, boolean> The ones of Config.Collect.accounts
+---@return table[]|nil accounts nil when the bank can not say it right now
 Config.Bank.accounts = function(playerId, kinds)
     local out = {}
+    if GetResourceState("raven_banking") == "missing" then
+        return out
+    end
     local list = bank() and bank():getAccounts(playerId)
-    for _, account in ipairs(type(list) == "table" and list or {}) do
+    if type(list) ~= "table" then
+        return nil
+    end
+    for _, account in ipairs(list) do
         if kinds[account.kind] and type(account.balance) == "number" then
             out[#out + 1] = { number = account.number, name = account.name ~= "" and account.name or account.label, balance = account.balance }
         end

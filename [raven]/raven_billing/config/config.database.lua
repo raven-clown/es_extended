@@ -22,7 +22,8 @@ end
 local PATIENCE <const> = 20000
 
 ---@param method string of oxmysql
-local function ask(method, query, values)
+---@param patient boolean|nil waits as long as it takes
+local function ask(method, query, values, patient)
     local waiting, over = promise.new(), false
     local function finish(ok, result)
         if not over then
@@ -33,7 +34,7 @@ local function ask(method, query, values)
     Citizen.CreateThreadNow(function()
         finish(pcall(MySQL[method].await, query, values))
     end)
-    if not over then
+    if not over and not patient then
         SetTimeout(PATIENCE, function()
             finish(false, "the database did not answer")
         end)
@@ -168,6 +169,10 @@ end
 
 --@ What came with a later version, for tables that are there already
 function Config.DatabaseUpgrade()
+    --@ A table with millions of rows needs its time
+    local function change(query)
+        ask("query", query, nil, true)
+    end
     for _, column in ipairs({
         { PEOPLE, "days", "SMALLINT UNSIGNED NOT NULL DEFAULT 0" },
         { PEOPLE, "day", "INT UNSIGNED NOT NULL DEFAULT 0" },
@@ -178,11 +183,11 @@ function Config.DatabaseUpgrade()
         { BILLS, "turn", "BIGINT UNSIGNED NOT NULL DEFAULT 0" },
     }) do
         if not ask("scalar", "SELECT 1 FROM `information_schema`.`COLUMNS` WHERE `TABLE_SCHEMA` = DATABASE() AND `TABLE_NAME` = ? AND `COLUMN_NAME` = ?", { column[1], column[2] }) then
-            ask("query", ("ALTER TABLE `%s` ADD COLUMN `%s` %s"):format(column[1], column[2], column[3]))
+            change(("ALTER TABLE `%s` ADD COLUMN `%s` %s"):format(column[1], column[2], column[3]))
         end
     end
     if not ask("scalar", "SELECT 1 FROM `information_schema`.`STATISTICS` WHERE `TABLE_SCHEMA` = DATABASE() AND `TABLE_NAME` = ? AND `INDEX_NAME` = 'written' LIMIT 1", { BILLS }) then
-        ask("query", ("ALTER TABLE `%s` ADD KEY `written` (`agency`, `created`)"):format(BILLS))
+        change(("ALTER TABLE `%s` ADD KEY `written` (`agency`, `created`)"):format(BILLS))
     end
 end
 
@@ -528,22 +533,51 @@ function Config.DatabaseParts(bill)
     return rows
 end
 
---@ The agency has some of the money already, so it is asked first. Nothing is paid on the bill any more meanwhile.
---@ When the bill is not in this state any more it has no number for the payment, and the database refuses all of it
----@param claw table { id, bill, money, account }
+--@ The number of a bill that is still what the caller read, with the same money waiting here. A bill that is not has no number for the
+--@ payment, and the database refuses everything that is written with it. The parts are locked first, so a payout that is written right
+--@ now is over by then
+local SAME <const> = ([[(SELECT b.`id` FROM `%s` b WHERE b.`id` = ? AND b.`state` = ? AND b.`amount` = ? AND b.`paid` = ?
+    AND (SELECT COALESCE(SUM(p.`amount`), 0) FROM `%s` p WHERE p.`bill` = b.`id` AND p.`released` = %d) = ?)]]):format(BILLS, PARTS, B.HELD)
+
+local function lock(bill)
+    return { query = ("UPDATE `%s` SET `amount` = `amount` WHERE `bill` = ?"):format(PARTS), values = { bill.id } }
+end
+
+--@ The payment for what goes back to the player. It is written with nothing in it too, because it is what refuses, and leaves again
+---@param refund table { id, sum }
+local function owe(refund, bill, held)
+    return {
+        query = ("INSERT INTO `%s` (`id`, `kind`, `state`, `uid`, `bill`, `bank`) VALUES (?, ?, ?, ?, %s, ?)"):format(PAYMENTS, SAME),
+        values = { refund.id, B.REFUND, M.OWED, bill.uid, bill.id, bill.state, bill.amount, bill.paid, held, refund.sum },
+    }, { query = ("DELETE FROM `%s` WHERE `id` = ? AND `bank` = 0"):format(PAYMENTS), values = { refund.id } }
+end
+
+--@ The dispute of a bill is over with it
+local function settle(bill, state, now)
+    return {
+        query = ("UPDATE `%s` d JOIN `%s` b ON b.`id` = d.`bill` SET d.`state` = ?, d.`judge` = b.`judge`, d.`answer` = b.`why`, d.`closed` = ? WHERE d.`bill` = ? AND d.`state` = ?")
+            :format(DISPUTES, BILLS),
+        values = { state, now, bill.id, D.OPEN },
+    }
+end
+
+--@ The agency has some of the money already, so it is asked first. Nothing is paid on the bill any more meanwhile
+---@param claw table { id, money, account }
+---@param bill table { id, state, amount, paid } as the caller read it
+---@param held integer what waits here for the bill
 ---@param why table { judge, text, to = what the bill costs afterwards, 0 when it is cancelled }
 ---@return boolean ok
-function Config.DatabaseClaw(claw, state, why)
+function Config.DatabaseClaw(claw, bill, held, why)
     return run({
+        lock(bill),
         {
-            query = ("UPDATE `%s` SET `back` = `state`, `judge` = ?, `why` = ?, `turn` = ? WHERE `id` = ? AND `state` = ?"):format(BILLS),
-            values = { why.judge, why.text, why.to or 0, claw.bill, state },
+            query = ("INSERT INTO `%s` (`id`, `kind`, `state`, `bill`, `money`, `account`) VALUES (?, ?, ?, %s, ?, ?)"):format(PAYMENTS, SAME),
+            values = { claw.id, B.CLAW, M.BEGUN, bill.id, bill.state, bill.amount, bill.paid, held, claw.money, claw.account },
         },
         {
-            query = ("INSERT INTO `%s` (`id`, `kind`, `state`, `bill`, `money`, `account`) VALUES (?, ?, ?, (SELECT `id` FROM `%s` WHERE `id` = ? AND `state` = ?), ?, ?)"):format(PAYMENTS, BILLS),
-            values = { claw.id, B.CLAW, M.BEGUN, claw.bill, state, claw.money, claw.account },
+            query = ("UPDATE `%s` SET `back` = ?, `state` = ?, `judge` = ?, `why` = ?, `turn` = ? WHERE `id` = ?"):format(BILLS),
+            values = { bill.state, B.TURNING, why.judge, why.text, why.to or 0, bill.id },
         },
-        { query = ("UPDATE `%s` SET `state` = ? WHERE `id` = ? AND `state` = ?"):format(BILLS), values = { B.TURNING, claw.bill, state } },
     })
 end
 
@@ -559,38 +593,29 @@ function Config.DatabaseUnclaw(id, bill)
     })
 end
 
---@ The bill is over, and what was paid on it is owed to the player
----@param state integer What the bill has to be right now
----@param refund table { id }
+--@ The bill is over, and what was paid on it is owed to the player. Only when the bill is still what the caller read
+---@param bill table { id, uid, state, amount, paid }
+---@param refund table { id, sum } sum 0 when nothing goes back
+---@param held integer what waits here for the bill
 ---@param claw integer|nil The payment that got the money back from the agency
 ---@param why table|nil { judge, text }, nil when it is written already
 ---@return boolean ok
-function Config.DatabaseRefund(bill, state, refund, claw, why, now)
-    local list = {}
+function Config.DatabaseRefund(bill, refund, held, claw, why, now)
+    local first, last = owe(refund, bill, held)
+    local list = {
+        lock(bill),
+        first,
+        { query = ("UPDATE `%s` SET `released` = ? WHERE `bill` = ?"):format(PARTS), values = { B.BACK, bill.id } },
+        { query = ("UPDATE `%s` SET `state` = ?, `closed` = ? WHERE `id` = ?"):format(BILLS), values = { B.CANCELLED, now, bill.id } },
+    }
     if why then
-        list[1] = { query = ("UPDATE `%s` SET `judge` = ?, `why` = ? WHERE `id` = ? AND `state` = ?"):format(BILLS), values = { why.judge, why.text, bill, state } }
+        list[#list + 1] = { query = ("UPDATE `%s` SET `judge` = ?, `why` = ? WHERE `id` = ?"):format(BILLS), values = { why.judge, why.text, bill.id } }
     end
-    if state ~= B.TURNING then
-        list[#list + 1] = { query = ("UPDATE `%s` SET `state` = ? WHERE `id` = ? AND `state` = ?"):format(BILLS), values = { B.TURNING, bill, state } }
-    end
-    list[#list + 1] = {
-        query = ("INSERT INTO `%s` (`id`, `kind`, `state`, `uid`, `bill`, `bank`) SELECT ?, ?, ?, b.`uid`, b.`id`, b.`paid` FROM `%s` b WHERE b.`id` = ? AND b.`state` = ? AND b.`paid` > 0")
-            :format(PAYMENTS, BILLS),
-        values = { refund.id, B.REFUND, M.OWED, bill, B.TURNING },
-    }
-    list[#list + 1] = {
-        query = ("UPDATE `%s` p JOIN `%s` b ON b.`id` = p.`bill` AND b.`state` = ? SET p.`released` = ? WHERE p.`bill` = ?"):format(PARTS, BILLS),
-        values = { B.TURNING, B.BACK, bill },
-    }
+    list[#list + 1] = settle(bill, D.CANCELLED, now)
     if claw then
         list[#list + 1] = move(claw, M.BEGUN, M.DONE)
     end
-    list[#list + 1] = { query = ("UPDATE `%s` SET `state` = ?, `closed` = ? WHERE `id` = ? AND `state` = ?"):format(BILLS), values = { B.CANCELLED, now, bill, B.TURNING } }
-    list[#list + 1] = {
-        query = ("UPDATE `%s` d JOIN `%s` b ON b.`id` = d.`bill` AND b.`state` = ? SET d.`state` = ?, d.`judge` = b.`judge`, d.`answer` = b.`why`, d.`closed` = ? WHERE d.`bill` = ? AND d.`state` = ?")
-            :format(DISPUTES, BILLS),
-        values = { B.CANCELLED, D.CANCELLED, now, bill, D.OPEN },
-    }
+    list[#list + 1] = last
     return run(list)
 end
 
@@ -599,41 +624,30 @@ end
 ---@param to integer what it costs now
 ---@param refund table { id, sum } sum 0 when nothing goes back
 ---@param cuts table[] { payment, amount, all } the parts the money comes from
+---@param held integer what waits here for the bill
 ---@param claw integer|nil The payment that got money back from the agency
 ---@param why table|nil { judge, text }, nil when it is written already
 ---@return boolean ok
-function Config.DatabaseLower(bill, to, refund, cuts, claw, why, now)
-    local list, paid = {}, math.min(bill.paid, to)
-    if refund.sum > 0 then
-        list[1] = {
-            query = ("INSERT INTO `%s` (`id`, `kind`, `state`, `uid`, `bill`, `bank`) VALUES (?, ?, ?, ?, (SELECT `id` FROM `%s` WHERE `id` = ? AND `state` = ? AND `amount` = ? AND `paid` = ?), ?)")
-                :format(PAYMENTS, BILLS),
-            values = { refund.id, B.REFUND, M.OWED, bill.uid, bill.id, bill.state, bill.amount, bill.paid, refund.sum },
-        }
-    end
+function Config.DatabaseLower(bill, to, refund, cuts, held, claw, why, now)
+    local paid = math.min(bill.paid, to)
+    local first, last = owe(refund, bill, held)
+    local list = { lock(bill), first }
     for _, cut in ipairs(cuts) do
         list[#list + 1] = cut.all and { query = ("DELETE FROM `%s` WHERE `payment` = ? AND `bill` = ?"):format(PARTS), values = { cut.payment, bill.id } }
             or { query = ("UPDATE `%s` SET `amount` = `amount` - ? WHERE `payment` = ? AND `bill` = ?"):format(PARTS), values = { cut.amount, cut.payment, bill.id } }
     end
     if why then
-        list[#list + 1] = {
-            query = ("UPDATE `%s` SET `judge` = ?, `why` = ? WHERE `id` = ? AND `state` = ? AND `amount` = ? AND `paid` = ?"):format(BILLS),
-            values = { why.judge, why.text, bill.id, bill.state, bill.amount, bill.paid },
-        }
+        list[#list + 1] = { query = ("UPDATE `%s` SET `judge` = ?, `why` = ? WHERE `id` = ?"):format(BILLS), values = { why.judge, why.text, bill.id } }
     end
     list[#list + 1] = {
-        query = ("UPDATE `%s` SET `state` = ?, `closed` = IF(? = 1, IF(`closed` = 0, ?, `closed`), 0), `paid` = ?, `fee` = 0, `turn` = 0, `amount` = ? WHERE `id` = ? AND `state` = ? AND `amount` = ? AND `paid` = ?")
-            :format(BILLS),
-        values = { paid >= to and B.PAID or B.OPEN, paid >= to and 1 or 0, now, paid, to, bill.id, bill.state, bill.amount, bill.paid },
+        query = ("UPDATE `%s` SET `state` = ?, `closed` = IF(? = 1, IF(`closed` = 0, ?, `closed`), 0), `paid` = ?, `fee` = 0, `turn` = 0, `amount` = ? WHERE `id` = ?"):format(BILLS),
+        values = { paid >= to and B.PAID or B.OPEN, paid >= to and 1 or 0, now, paid, to, bill.id },
     }
-    list[#list + 1] = {
-        query = ("UPDATE `%s` d JOIN `%s` b ON b.`id` = d.`bill` AND b.`amount` = ? SET d.`state` = ?, d.`judge` = b.`judge`, d.`answer` = b.`why`, d.`closed` = ? WHERE d.`bill` = ? AND d.`state` = ?")
-            :format(DISPUTES, BILLS),
-        values = { to, D.LOWERED, now, bill.id, D.OPEN },
-    }
+    list[#list + 1] = settle(bill, D.LOWERED, now)
     if claw then
         list[#list + 1] = move(claw, M.BEGUN, M.DONE)
     end
+    list[#list + 1] = last
     return run(list)
 end
 
@@ -682,12 +696,12 @@ function Config.DatabasePassed(before, most)
     return ids
 end
 
---@ What waits for a decision, the oldest first. The bill, with name of the player, asked, text and passed of the dispute
+--@ What waits for a decision, the oldest first and what the agency can not decide any more last. The bill, with name of the player, asked, text and passed of the dispute
 ---@param agency string|nil nil for what staff has to decide
 function Config.DatabaseDisputes(agency, most)
     local rows = billsOf(ask("query", ([[
         SELECT %s, 0 AS `held`, o.`name` AS `name`, d.`text`, d.`passed`, d.`created` AS `asked` FROM `%s` b %s JOIN `%s` o ON o.`uid` = b.`uid`
-        WHERE d.`state` = ? AND %s ORDER BY d.`created` LIMIT ?
+        WHERE d.`state` = ? AND %s ORDER BY d.`passed`, d.`created` LIMIT ?
     ]]):format(BILL, BILLS, WRITER, PEOPLE, agency and "d.`agency` = ?" or "d.`passed` = ?"), { D.OPEN, agency or 1, most }))
     for _, row in ipairs(rows) do
         row.asked, row.passed = whole(row.asked) or 0, whole(row.passed) == 1

@@ -12,9 +12,12 @@ for i, name in ipairs(book.order) do
 end
 local ALL <const> = book.collect.accounts
 
----@return table[] { number, name, balance }
+---@return table[] accounts { number, name, balance }, boolean known false when the bank could not say it
 function Collect.accounts(playerId)
-    return next(ALL) and Bank.accounts(playerId, ALL) or {}
+    if not next(ALL) then
+        return {}, true
+    end
+    return Bank.accounts(playerId, ALL)
 end
 
 ---@param bill table as it is now, with the amount on it
@@ -95,21 +98,28 @@ end
 --@ Takes up to sum for the bills, never the last of the money
 ---@param results table[] what was taken comes to it
 ---@param others boolean whether the other accounts are looked at too
----@return integer taken
+---@return integer taken, boolean sure false when it was not the money that was missing
 local function gather(debtor, bills, sum, others, results)
     local options = { how = Bill.AUTO, keep = book.collect.keep, note = Config.Locale.pay_note }
-    local left = sum
+    local left, sure = sum, true
     local function from(places)
-        local result = Payments.take(debtor.person, bills, left, places, options)
+        local result, why = Payments.take(debtor.person, bills, left, places, options)
         if result then
             results[#results + 1], left = result, left - result.total
+        elseif why ~= "no_money" then
+            sure = false
         end
     end
     from(OWN)
     if others and left > 0 and book.others and features.accounts and features.accounts.auto then
         local player = Config.FrameworkPlayer(debtor.playerId)
-        local stays = player and book.collect.keep - player.money(book.names.money) - player.money(book.names.bank) or 0
-        for _, account in ipairs(player and Collect.accounts(debtor.playerId) or {}) do
+        if not player then
+            return sum - left, false
+        end
+        local stays = book.collect.keep - player.money(book.names.money) - player.money(book.names.bank)
+        local accounts, known = Collect.accounts(debtor.playerId)
+        sure = sure and known
+        for _, account in ipairs(accounts) do
             local spare = account.balance - math.max(0, stays)
             stays = stays - account.balance
             if spare > 0 and left > 0 then
@@ -117,11 +127,11 @@ local function gather(debtor, bills, sum, others, results)
             end
         end
     end
-    return sum - left
+    return sum - left, sure
 end
 
 --@ The next instalment. It is counted before the money is taken, so a crash in between makes the others larger and takes none twice.
---@ One that can not be paid ends it
+--@ One that can not be paid ends it. When something else went wrong the others get larger too, but the last one is only asked for twice
 ---@return boolean ended
 local function instalment(debtor, plan, results)
     local left, next = math.max(0, plan.left - 1), os.time() + (features.plan and features.plan.hours or 24) * 3600
@@ -130,7 +140,8 @@ local function instalment(debtor, plan, results)
         return false
     end
     debtor.plan.left, debtor.plan.next = left, next
-    if gather(debtor, plan.bills, plan.amount, true, results) >= plan.amount or debtor.stale then
+    local taken, sure = gather(debtor, plan.bills, plan.amount, true, results)
+    if taken >= plan.amount or debtor.stale or not sure and plan.left > 0 then
         return false
     end
     if not Config.DatabasePlanEnd(debtor.person.uid) then

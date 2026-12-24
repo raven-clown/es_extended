@@ -21,14 +21,17 @@ local function changed(agency)
 end
 
 --@ Everybody who can decide as staff and is here
-local function tellStaff(key, ...)
+---@param ids integer[] of bills
+local function tellStaff(key, ids)
     local command = type(Config.Admin) == "table" and Config.Admin.judge
-    if type(command) ~= "string" or command == "" then
+    if type(command) ~= "string" or command == "" or #ids == 0 then
         return
     end
     for _, playerId in ipairs(GetPlayers()) do
         if IsPlayerAceAllowed(playerId, "command." .. command) then
-            Config.FrameworkNotify(tonumber(playerId), key, "info", ...)
+            for _, id in ipairs(ids) do
+                Config.FrameworkNotify(tonumber(playerId), key, "info", id)
+            end
         end
     end
 end
@@ -99,13 +102,35 @@ function Court.open(person, playerId, id, text)
             { name = "Text", value = text },
         }, { bill = id, agency = bill.agency, amount = bill.amount, player = person.identifier })
         if passed then
-            tellStaff("dispute_new", id)
+            tellStaff("dispute_new", { id })
         else
             tellAgency(agency, bill)
         end
         changed(bill.agency)
         return true
     end)
+end
+
+--@ Everybody hears what was decided
+---@param bill table as it is now
+local function decided(bill, person, verdict, amount, text, back, judge)
+    local shown = Debtors.shown(bill, person)
+    TriggerEvent("raven_billing:judged", shown, verdict, text, back)
+    RavenHooks.run("Judged", shown, verdict, text, back)
+    Config.FrameworkLog("Dispute decided", judge.name or "a script", judge.playerId, {
+        { name = "Bill", value = tostring(bill.id) },
+        { name = "Player", value = ("%s, %s"):format(person.name, person.identifier) },
+        { name = "Decision", value = verdict == "lower" and ("%s %s%d"):format(verdict, Config.Currency, amount) or verdict },
+        { name = "Back to the player", value = Config.Currency .. back },
+        { name = "Answer", value = text ~= "" and text or "-" },
+    }, { bill = bill.id, agency = bill.agency, refund = back, player = person.identifier })
+    local player = verdict ~= "cancel" and Config.FrameworkPlayerOf(person.identifier)
+    if player and verdict == "keep" then
+        Config.FrameworkNotify(player.source, "dispute_kept", "info", bill.id)
+    elseif player then
+        Config.FrameworkNotify(player.source, "dispute_lowered", "success", bill.id, amount)
+    end
+    changed(bill.agency)
 end
 
 local function decide(id, verdict, amount, text, judge)
@@ -115,16 +140,13 @@ local function decide(id, verdict, amount, text, judge)
     if not person or dispute.state ~= Dispute.OPEN then
         return false, "dispute_over"
     end
-    if not judge.staff then
-        local agency = book.agency(bill.agency)
-        local why = Dispute.barred({ uid = bill.uid, issuer = bill.issuer, agency = bill.agency, passed = dispute.passed },
-            { uid = judge.person.uid, agency = judge.agency, grade = judge.grade }, agency and agency.judge or false)
-        if why then
-            return false, why
-        end
+    local agency = book.agency(bill.agency)
+    local why = Dispute.barred({ uid = bill.uid, issuer = bill.issuer, agency = bill.agency, passed = dispute.passed },
+        { uid = judge.person and judge.person.uid, agency = judge.agency, grade = judge.grade, staff = judge.staff }, agency and agency.judge or false)
+    if why then
+        return false, why
     end
-    local shown = Debtors.shown(bill, person)
-    local ok, answer = RavenHooks.allow("WillJudge", judge.playerId, shown, verdict, amount)
+    local ok, answer = RavenHooks.allow("WillJudge", judge.playerId, Debtors.shown(bill, person), verdict, amount)
     if not ok then
         return false, answer or "refused"
     end
@@ -162,24 +184,17 @@ local function decide(id, verdict, amount, text, judge)
         bill.state = Bill.CANCELLED
     end
     bill.fight = verdict == "keep" and Dispute.KEPT or verdict == "cancel" and Dispute.CANCELLED or Dispute.LOWERED
-    shown = Debtors.shown(bill, person)
-    TriggerEvent("raven_billing:judged", shown, verdict, text, answer)
-    RavenHooks.run("Judged", shown, verdict, text, answer)
-    Config.FrameworkLog("Dispute decided", judge.name or "a script", judge.playerId, {
-        { name = "Bill", value = tostring(id) },
-        { name = "Player", value = ("%s, %s"):format(person.name, person.identifier) },
-        { name = "Decision", value = verdict == "lower" and ("%s %s%d"):format(verdict, Config.Currency, amount) or verdict },
-        { name = "Back to the player", value = Config.Currency .. answer },
-        { name = "Answer", value = text ~= "" and text or "-" },
-    }, { bill = id, agency = bill.agency, refund = answer, player = person.identifier })
-    local player = verdict ~= "cancel" and Config.FrameworkPlayerOf(person.identifier)
-    if player and verdict == "keep" then
-        Config.FrameworkNotify(player.source, "dispute_kept", "info", id)
-    elseif player then
-        Config.FrameworkNotify(player.source, "dispute_lowered", "success", id, amount)
-    end
-    changed(bill.agency)
+    decided(bill, person, verdict, amount, text, answer, judge)
     return true, answer
+end
+
+--@ The bank answered late, so the decision is only known now
+Cancel.judged = function(before, bill, person, back, judge)
+    if bill then
+        decided(bill, person, before.turn > 0 and "lower" or "cancel", before.turn, before.why, back, judge or {})
+    else
+        changed(before.agency)
+    end
 end
 
 ---@param verdict string "keep", "lower" or "cancel"
@@ -205,9 +220,7 @@ end
 ---@return integer
 function Court.pass()
     local ids = Config.DatabasePassed(os.time() - (rules and rules.staff * 3600 or 0), AT_ONCE)
-    for _, id in ipairs(ids) do
-        tellStaff("dispute_staff", id)
-    end
+    tellStaff("dispute_staff", ids)
     return #ids
 end
 
