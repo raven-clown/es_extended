@@ -2800,6 +2800,9 @@ test("an_envelope_that_is_sent_again_is_the_same_one_with_one_message", function
     eq({ #world.bank.asked, world.bank.money["char:one"], message ~= nil }, { 2, 4910, true })
     local again = select(3, wrapped(room, 90, 1))
     eq({ again[1], again[4], again[5], world.bank.money["char:one"], #pushed(2, "message") }, { made[1], message, made[5], 4910, 0 })
+    pass(3 * 3600000)
+    again = select(3, wrapped(room, 90, 1))
+    eq({ again[1], again[4], world.bank.money["char:one"], #pushed(2, "message") }, { made[1], nil, 4910, 0 })
 end)
 
 test("an_envelope_nobody_can_read_right_now_is_not_told_as_gone", function()
