@@ -215,6 +215,7 @@ Config.Locale = {
     right_bank_see = "See the account",
     right_bank_in = "Put money in",
     right_bank_out = "Take out and transfer money",
+    right_bank_bill = "Pay bills for the gang",
     right_bank_manage = "Set up the account",
     ranks_hint = "The leader always has every right",
     ranks_name = "Name of the rank",

@@ -97,7 +97,7 @@ export function officeActions(config, mask, gang, member) {
 
 export const rightLabel = (right, t) => right.label || t[`right_${right.name}`] || right.name;
 
-const shownRights = (config, gang) => config.rights.filter((r) => !r.feature || on(config, r.feature, gang));
+const shownRights = (config, gang) => config.rights.filter((r) => (!r.feature || on(config, r.feature, gang)) && (!r.whole || on(config, r.whole, gang)));
 
 // The rights of one member in words
 export function rightsOf(config, gang, member, t) {

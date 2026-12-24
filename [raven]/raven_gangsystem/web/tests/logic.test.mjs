@@ -167,6 +167,16 @@ test("changing one right keeps the others, also one the page does not know", () 
   assert.equal(L.sameDraft(draft(["a"]), draft(["b"])), false);
 });
 
+test("a right goes with the feature its own one belongs to", () => {
+  const config = make([], { rights: [{ name: "bank_bill", bit: 0, group: "bank", feature: "bankBills", whole: "bank" }] });
+  Object.assign(config.features, { bank: true, bankBills: true });
+  assert.equal(L.rankRows(config, gang).length, 1);
+  config.types[0].off = ["bank"];
+  assert.equal(L.rankRows(config, gang).length, 0);
+  config.types[0].off = ["bankBills"];
+  assert.equal(L.rankRows(config, gang).length, 0);
+});
+
 test("a right that left the page is nothing to save", () => {
   const draft = (rights, label = "Deputy") => [{ name: "deputy", label, rights }];
   const shown = ["invite", "kick"];
