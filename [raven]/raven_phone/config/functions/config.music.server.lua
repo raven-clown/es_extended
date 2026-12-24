@@ -61,8 +61,8 @@ function Config.MusicSearch(query, most)
 end
 
 --@ A clip that is gone, private or not to be shown on other sites has none
----@return table|nil song { title, artist }
+---@return table|nil song { title, artist }, boolean|nil away true when the site did not answer
 function Config.MusicAbout(id)
-    local body = get("https://www.youtube.com/oembed?format=json&url=" .. escape("https://www.youtube.com/watch?v=" .. id))
-    return body and { title = body.title, artist = body.author_name }
+    local body, status = get("https://www.youtube.com/oembed?format=json&url=" .. escape("https://www.youtube.com/watch?v=" .. id))
+    return body and { title = body.title, artist = body.author_name } or nil, status == 0 or status == 429 or status >= 500
 end

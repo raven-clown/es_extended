@@ -7,6 +7,7 @@
   import PayDue from "./PayDue.svelte";
   import { money } from "../../lib/bank.svelte.js";
   import { chats, loadChats, roomFace, roomName } from "../../lib/chats.svelte.js";
+  import { isPayable } from "../../lib/due.js";
   import { answerDue, dues, fromText, payDue, sendDue } from "../../lib/dues.svelte.js";
   import { phone, say, t } from "../../lib/phone.svelte.js";
   import { GROUP } from "../../lib/talk.js";
@@ -16,7 +17,7 @@
   let sending = $state(false);
   let sure = $state(false);
   let busy = $state(false);
-  const open = $derived(bill.state === "open");
+  const open = $derived(isPayable(bill));
   const sends = $derived(open && (phone.dues?.pair || phone.dues?.group));
   const groups = $derived(phone.dues?.group ? (chats.list || []).filter((r) => r.kind === GROUP).map((r) => ({ ...r, name: roomName(r), picture: roomFace(r) })) : []);
   onMount(() => phone.dues?.group && !chats.list && loadChats());

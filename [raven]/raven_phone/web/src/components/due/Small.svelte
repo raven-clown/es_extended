@@ -2,6 +2,7 @@
   import { onMount } from "svelte";
   import Icon from "../Icon.svelte";
   import { money } from "../../lib/bank.svelte.js";
+  import { isMoving, isPayable } from "../../lib/due.js";
   import { dueCards, needDue } from "../../lib/dues.svelte.js";
   import { whoIs } from "../../lib/chats.svelte.js";
   import { can, phone, t } from "../../lib/phone.svelte.js";
@@ -11,11 +12,12 @@
   onMount(() => room.id && message && needDue(room.id, message));
   const card = $derived(message ? dueCards[message] : null);
   const paid = $derived(card?.state === "paid");
-  const calls = $derived(!!card && card.state === "open" && !mine && can("billingPay"));
+  const calls = $derived(!!card && isPayable(card) && !mine && can("billingPay"));
   const nameOf = (one) => (one.uid ? whoIs(room, one.uid).name : t("due_payer_other"));
   const line = $derived.by(() => {
     if (card === false) return t("due_bill_gone");
     if (!card) return " ";
+    if (isMoving(card)) return t("due_moving");
     if (card.state === "open") return calls ? t("due_help") : card.owed < card.amount ? t("due_part_left", money(card.owed)) : t("due_state_open");
     if (!paid || !card.payers.length) return t(`due_state_${card.state}`);
     const first = t("due_payer", nameOf(card.payers[0]));
@@ -25,7 +27,7 @@
 
 <span class="shade"><span class="ticket">
   <span class="top"><Icon name="due" size={18} /><b class="cut">{v.label || t("dues")}</b></span>
-  <strong>{money(card?.state === "open" ? card.owed : card?.amount || v.amount)}</strong>
+  <strong>{money(card && isPayable(card) ? card.owed : card?.amount || v.amount)}</strong>
   <span class="about cut">{card?.first || t(mine ? "due_card_mine" : "due_card")}</span>
   <span class="state" class:calls class:paid><b class="cut">{line}</b>{#if calls}<Icon name="next1" size={16} width={2.4} />{:else if paid}<Icon name="check" size={18} width={2.8} />{/if}</span>
 </span></span>

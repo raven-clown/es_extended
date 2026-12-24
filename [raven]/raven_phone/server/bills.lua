@@ -10,8 +10,18 @@ local WAITS <const>, PAID <const>, REFUSED <const> = 0, 1, 2
 local AT_ONCE <const> = 40
 
 local sent = PhoneQuota.new(C.hour, 3600000)
---@ Payments that have their slip in a chat already. RUN keeps a request of before the last start from being the same payment
+--@ Payments that have their slip in a chat already: { [uid:ref] = { at, message, body } }, true after a while. RUN keeps a request of before the last start from being the same payment
 local slips, RUN <const> = {}, ("%x%x"):format(os.time(), math.random(0, 0xFFFF))
+
+local SLIP_MS <const> = 3600000
+--@ Payments the bank still works on: { [bill:uid] = { person, id } }
+local moving = {}
+--@ After these nobody knows whether the money left, or it may still leave
+local OPEN <const> = { bank_database = true, bank_approval_asked = true }
+--@ The bank keeps saying this to the same payment, so the next try is a new one
+local OVER <const> = { bank_approval_refused = true, bank_approval_over = true, bank_target_gone = true }
+--@ Said before the bank looked for the payment
+local EARLY <const> = { bank_not_ready = true, bank_not_here = true }
 
 local ASK = {}
 Bills.ASK = ASK
@@ -25,12 +35,13 @@ local function read(ids)
     local out = {}
     local rows, people = Config.DatabaseBills(ids)
     for _, row in ipairs(rows) do
-        out[int(row.id)] = { id = int(row.id), chat = int(row.chat), owner = int(row.owner), account = tostring(row.account), amount = int(row.amount), note = row.note, closed = int(row.closed) == 1, people = {} }
+        out[int(row.id)] = { id = int(row.id), chat = int(row.chat), owner = int(row.owner), account = tostring(row.account), amount = int(row.amount), note = row.note, closed = int(row.closed) == 1, people = {}, tried = {} }
     end
     for _, p in ipairs(people) do
         local bill = out[int(p.bill)]
         if bill then
             bill.people[int(p.uid)] = int(p.state)
+            bill.tried[int(p.uid)] = { from = p.account and tostring(p.account) or nil, times = int(p.tries) or 0 }
         end
     end
     return out
@@ -175,7 +186,17 @@ function ASK.look(person, ids)
     return out
 end
 
---@ The bank knows the payment by the bill and the player, so a second try after a break costs nothing
+local function paid(bill, uid)
+    Config.DatabaseBillState(bill.id, uid, PAID)
+    tell(bill, uid, PAID)
+end
+
+local function refOf(id, times)
+    return times == 0 and ("bill:%d"):format(id) or ("bill:%d:%d"):format(id, times)
+end
+
+--@ The bank knows the payment by the bill and the player, so a second try after a break costs nothing.
+--@ A try nobody knows the end of is asked about with its own account first, whatever account was chosen now
 function ASK.pay(person, id, from)
     local bill = find(person, id)
     local state = bill and bill.people[person.uid]
@@ -185,32 +206,66 @@ function ASK.pay(person, id, from)
     if state == PAID then
         return false, "bill_paid"
     end
-    local ref, other = ("bill:%d"):format(id), nil
-    local value, why, extra = Bank.move(person, from, bill.account, bill.amount, bill.note, ref)
-    if why == "bank_ref_used" then
-        local no, more
-        value, no, more = Bank.elsewhere(person, from, bill.account, bill.amount, bill.note, ref)
-        why, extra = no or why, more
-        other = value and (value[2] and "bank_busy" or "bill_paid")
+    from = Money.account(from)
+    if not from then
+        return false, "bank_bad_number"
     end
-    if not value then
-        return false, why, extra
+    local uid, tried = person.uid, bill.tried[person.uid]
+    while true do
+        local account, again = tried.from or from, tried.from ~= nil
+        if not again then
+            Config.DatabaseBillFrom(id, uid, account, tried.times)
+        end
+        local value, why, extra = Bank.move(person, account, bill.account, bill.amount, bill.note, refOf(id, tried.times))
+        if value then
+            --@ Money the bank still works on is not there yet
+            if value[2] then
+                moving[("%d:%d"):format(id, uid)] = { person = person, id = id }
+            else
+                paid(bill, uid)
+            end
+            if account ~= from then
+                return false, value[2] and "bank_busy" or "bill_paid"
+            end
+            return value
+        end
+        if OPEN[why] or again and EARLY[why] then
+            return false, why, extra
+        end
+        tried = { times = tried.times + (OVER[why] and 1 or 0) }
+        Config.DatabaseBillFrom(id, uid, nil, tried.times)
+        if account == from then
+            return false, why, extra
+        end
     end
-    --@ Money the bank still works on is not there yet. Pressed again later it is the same payment
-    if not value[2] then
-        Config.DatabaseBillState(id, person.uid, PAID)
-        tell(bill, person.uid, PAID)
+end
+
+--@ How a payment went the bank was still working on. It has the reference, so asking moves nothing
+local function settle(one)
+    local uid = one.person.uid
+    local bill = read({ one.id })[one.id]
+    local tried = bill and bill.people[uid] == WAITS and bill.tried[uid]
+    if not tried or not tried.from then
+        return true
     end
-    if other then
-        return false, other
+    local value, why = Bank.move(one.person, tried.from, bill.account, bill.amount, bill.note, refOf(one.id, tried.times))
+    if value and not value[2] then
+        paid(bill, uid)
+        return true
+    elseif OVER[why] then
+        Config.DatabaseBillFrom(one.id, uid, nil, tried.times + 1)
+        return true
     end
-    return value
+    return false
 end
 
 function ASK.refuse(person, id)
     local bill = find(person, id)
     if not bill or bill.closed or bill.people[person.uid] ~= WAITS then
         return false, "bill_gone"
+    end
+    if bill.tried[person.uid].from then
+        return false, "bill_moving"
     end
     Config.DatabaseBillState(id, person.uid, REFUSED)
     tell(bill, person.uid, REFUSED)
@@ -257,17 +312,42 @@ function ASK.send(person, chat, uid, from, amount, note, ref)
         return false, no, extra
     end
     local body = ("%s %d %d %s"):format(value[1], uid, amount, note)
-    if not value[2] and not slips[value[1]] then
-        slips[value[1]] = true
+    local key = ("%d:%s"):format(person.uid, ref)
+    if not value[2] and not slips[key] then
+        slips[key] = { at = GetGameTimer(), body = body }
         sent.add(person.uid, GetGameTimer())
-        value[4] = Chats.post(room, person.uid, Chat.PAID, body)
-        value[5] = body
+        slips[key].message = Chats.post(room, person.uid, Chat.PAID, body)
+    end
+    local slip = slips[key]
+    if type(slip) == "table" then
+        value[4], value[5] = slip.message, slip.body
     end
     return value
 end
 
 function Bills.tidy()
     sent.tidy(GetGameTimer())
+    for key, one in pairs(slips) do
+        --@ The bank still knows the payment, so that there was a slip is never forgotten
+        if one ~= true and GetGameTimer() - one.at > SLIP_MS then
+            slips[key] = true
+        end
+    end
+    for key, one in pairs(moving) do
+        if People.known(one.person.source) ~= one.person then
+            moving[key] = nil
+        elseif not one.asked and Config.BankReady() then
+            --@ On its own, a bank that stops meanwhile never answers
+            one.asked = true
+            CreateThread(function()
+                local ok, over = pcall(settle, one)
+                one.asked = nil
+                if ok and over and moving[key] == one then
+                    moving[key] = nil
+                end
+            end)
+        end
+    end
 end
 
 --@ What config.features.lua turns off is a request nobody knows

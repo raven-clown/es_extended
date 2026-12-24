@@ -1,5 +1,5 @@
 <script>
-  import { onMount } from "svelte";
+  import { untrack } from "svelte";
   import Avatar from "../Avatar.svelte";
   import Icon from "../Icon.svelte";
   import Page from "../Page.svelte";
@@ -20,14 +20,18 @@
   const dots = canShop() && !!onsign;
 
   async function look() {
-    if (!phone.shown || card || busy) return;
+    if (card || busy) return;
     const [codes, sign, near] = await Promise.all([can("codes") ? ask("share", "scan") : { value: [] }, onsign && canSign() && nearSign(), dots ? shopsNear() : []]);
     const signs = [...(sign ? [sign] : []), ...near];
     if (codes.why && !signs.length) return;
     found = [...signs.map((one) => ({ token: `${one.by}${one.place}`, what: "shop", name: one.name, sign: one })), ...(Array.isArray(codes.value) ? codes.value : []).map(([token, what, name, picture]) => ({ token, what, name: name || null, picture: picture || null }))];
   }
-  onMount(() => {
-    look();
+  // Nobody looks for anything behind another app or a locked screen
+  const app = phone.app;
+  const here = $derived(phone.shown && !phone.locked && phone.app === app);
+  $effect(() => {
+    if (!here) return;
+    untrack(look);
     const timer = setInterval(look, LOOK_MS);
     return () => {
       clearInterval(timer);

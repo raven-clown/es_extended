@@ -80,12 +80,13 @@ end
 Config.Hooks.ShopPinned = function(playerId, shop)
 end
 
---@ why is "time", "owner" or "staff"
+--@ why is "time", "owner", "staff" or "account" when the bank does not know the account any more
 Config.Hooks.ShopGone = function(shop, why)
 end
 
---@ Somebody paid at a shop. waits is true while the bank still works on it
-Config.Hooks.ShopPaid = function(playerId, shop, amount, waits)
+--@ Somebody paid at a shop. shop is what it was when they paid, waits is true while the bank still works on it, id is the number of the payment.
+--@ A script that gives something for it writes the id down, after a restart of the phone the same payment may be told once more
+Config.Hooks.ShopPaid = function(playerId, shop, amount, waits, id)
 end
 
 --@ Before a player calls a number, digits only

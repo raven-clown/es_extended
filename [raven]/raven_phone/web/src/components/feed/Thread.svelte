@@ -11,7 +11,7 @@
   import { ask } from "../../lib/nui.js";
   import { photos } from "../../lib/photos.svelte.js";
   import { can, complain, phone, t } from "../../lib/phone.svelte.js";
-  import { join } from "../../lib/post.js";
+  import { join, newest } from "../../lib/post.js";
 
   let { id, top, write = null, onback, onwho, onmenu, onpicture } = $props();
   let root = $state(id);
@@ -26,7 +26,8 @@
   const { length, pictures: most } = phone.cfg.feed;
   const post = $derived(posts[root]);
   const list = $derived(ids && alive(ids));
-  const last = $derived(ids?.at(-1));
+  // The newest answer the server told. The own one that was just sent can be newer than answers nobody loaded yet
+  let told = 0;
 
   async function load(after = null) {
     const { value, why } = await ask("feed", "thread", root, after);
@@ -36,7 +37,9 @@
       return;
     }
     root = keep(value[0]);
-    ids = join(after ? ids : [], keepAll(value[1])).sort((a, b) => a - b);
+    const got = keepAll(value[1]);
+    told = newest(got, after || 0);
+    ids = join(after ? ids : [], got).sort((a, b) => a - b);
     next = value[2];
     feed.staff = value[3];
   }
@@ -52,7 +55,7 @@
   $effect(() => {
     if (feed.poke === poke) return;
     poke = feed.poke;
-    if (top) untrack(() => ids && !next && load(last || null));
+    if (top) untrack(() => ids && !next && load(told || null));
   });
   $effect(() => {
     if (post?.gone) onback();

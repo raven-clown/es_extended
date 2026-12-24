@@ -56,7 +56,7 @@ Config.Announce = {
 --@ Time that runs out, for a restart or an event. Everyone who joins later sees the time that is left
 Config.Countdown = {
     position = "top-center",
-    --@ "bar" or "ring"
+    --@ "bar" or "ring", only in the design "card"
     style = "bar",
     kind = "warning",
     icon = "clock",
@@ -94,7 +94,7 @@ Config.Prompt = {
     --@ "screen" shows it at position, "world" lets it float over the place it belongs to. That is for every script that says where
     --@ it is, like all raven resources with points. A script can choose for its own prompt with place = "world"
     place = "screen",
-    --@ "card" has a panel behind the text, "plain" is only the text and its key
+    --@ In the design "card": "card" has a panel behind the text, "plain" is only the text and its key
     style = "card",
     --@ In the world: metres above the place, and how far away it can still be seen
     offset = 0.3,
@@ -108,7 +108,7 @@ Config.Prompt = {
 --@ The bar while the player does something
 Config.Progress = {
     position = "bottom-center",
-    --@ "bar" or "ring"
+    --@ "bar" or "ring", only in the design "card"
     style = "bar",
     kind = "info",
     icon = "clock",

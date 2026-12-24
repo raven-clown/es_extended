@@ -243,10 +243,12 @@ function Config.DatabaseIsPrivate(uid)
 end
 
 --@ Only the posts for all of them change
-function Config.DatabaseSetPrivate(uid, on)
+---@param more table|nil A query of the stories that has to happen together with it
+function Config.DatabaseSetPrivate(uid, on, more)
     return MySQL.transaction.await({
         { query = (on and "INSERT IGNORE INTO `%s` (`uid`) VALUES (?)" or "DELETE FROM `%s` WHERE `uid` = ?"):format(PRIVATE), values = { uid } },
         { query = ("UPDATE `%s` SET `open` = ? WHERE `author` = ? AND `audience` = 0 AND `root` = 0"):format(POSTS), values = { on and 0 or 1, uid } },
+        more,
     }) == true
 end
 

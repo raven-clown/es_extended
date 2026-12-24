@@ -1,13 +1,13 @@
 import { account, bank, byNumber, money, nameOf } from "./bank.svelte.js";
 import { loadChats, written } from "./chats.svelte.js";
-import { readCard, readDue, renew, sumOf, timeLeft } from "./due.js";
+import { isPayable, readCard, readDue, renew, sumOf, timeLeft } from "./due.js";
 import { mergeRows } from "./money.js";
 import { ask } from "./nui.js";
 import { can, complain, duesApp, goHome, notify, phone, say, t } from "./phone.svelte.js";
 import { DUE } from "./talk.js";
 
 // Bills of agencies and jobs. list is what is open, past what is over
-export const dues = $state({ list: null, past: null, more: false, sources: [], can: {}, page: 20, failed: null, stale: false, seen: false });
+export const dues = $state({ list: null, past: null, more: false, sources: [], can: {}, page: 20, failed: null, later: 0, loading: false, stale: false, seen: false });
 // { [message]: a bill in a chat }, false for one that is gone
 export const dueCards = $state({});
 let turn = 0;
@@ -20,7 +20,7 @@ export function forgetDues() {
   turn += 1;
   going = reading = false;
   wanted.clear();
-  Object.assign(dues, { list: null, past: null, more: false, sources: [], can: {}, failed: null, stale: false });
+  Object.assign(dues, { list: null, past: null, more: false, sources: [], can: {}, failed: null, later: 0, loading: false, stale: false });
   for (const key of Object.keys(dueCards)) delete dueCards[key];
 }
 
@@ -37,6 +37,7 @@ export function leftText(until) {
 }
 // Cash, the main account, or the number of another account
 export function sourceOf(source) {
+  if (source.id === "any") return { icon: "bank", name: t("due_from_any"), text: "" };
   if (source.id === "money" || source.id === "bank") return { icon: source.id === "money" ? "cash" : "bank", name: t(`due_from_${source.id}`), text: "" };
   const known = byNumber(source.id);
   return { icon: "bank", name: source.name || (known ? nameOf(known) : account(source.id)), text: source.name || known ? account(source.id) : "" };
@@ -45,14 +46,15 @@ export function sourceOf(source) {
 export async function loadDues() {
   if (going) return;
   const mine = turn;
-  going = true;
+  going = dues.loading = true;
   dues.stale = false;
   const { value, why } = await ask("billing", "look");
   if (mine !== turn) return;
-  going = false;
+  going = dues.loading = false;
   if (why) {
     if (dues.list) complain(why);
     else dues.failed = t(why);
+    if (why === "due_not_ready") dues.later += 1;
     return;
   }
   const now = Date.now();
@@ -110,13 +112,16 @@ function settleOne(bill, paid) {
 
 // bill is null for all of them
 export async function payDue(bill, amount, from, ref) {
+  const before = bill?.owed;
+  const all = openSum();
   const { value, why } = await ask("billing", "pay", bill?.id, amount, from, ref);
   if (why) return { why, text: t(why) };
   const [paid, waits] = value;
   bank.stale = true;
   if (!waits) {
-    if (bill) settleOne(bill, paid);
-    else for (const one of dues.list) if (one.state === "open" && paid >= openSum()) settleOne(one, one.owed);
+    // The news of the bill may be here before this answer
+    if (bill) settleOne(bill, Math.max(0, paid - (before - bill.owed)));
+    else if (paid >= all) for (const one of dues.list) if (isPayable(one)) settleOne(one, one.owed);
   }
   dues.stale = true;
   return { paid, waits };
@@ -181,7 +186,12 @@ export function onDueCard([raw]) {
   if (card.message in dueCards) dueCards[card.message] = card;
 }
 
-export function onDue([what, id, amount, label, name, tell], has) {
+export function onDue([what, id, amount, label, name, tell, sign, inBank], has) {
+  if (!phone.booted && tell) {
+    phone.dues ||= {};
+    phone.bank = inBank === true;
+    if (sign) bank.sign = sign;
+  }
   const bill = dues.list?.find((one) => one.id === id);
   if (bill && what === "cancelled") Object.assign(bill, { state: "cancelled", until: null });
   else if (bill && what === "changed") Object.assign(bill, amount > 0 ? { owed: amount } : { owed: 0, state: "paid", until: null });
@@ -198,4 +208,6 @@ export function onDues(on) {
   if (!on && phone.app === "bills") goHome();
   if (!on) phone.opened = phone.opened.filter((id) => id !== "bills");
   forgetDues();
+  // A page that is open reads them again
+  dues.stale = !!on;
 }

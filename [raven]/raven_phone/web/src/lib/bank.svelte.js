@@ -50,7 +50,7 @@ export async function loadBank() {
   const { accounts, recent, sign, format, note, phones, page, sends, typed, signs, envelope, schedule, approvals } = value;
   const list = Array.isArray(accounts) ? accounts : [];
   Object.assign(bank, {
-    accounts: list.map(([number, name, label, color, balance]) => ({ number, name: name || null, label: label || null, color: /^#[0-9a-f]{6}$/i.test(color) ? color : "#0aaffb", balance })),
+    accounts: list.map(([number, name, label, color, balance]) => ({ number, name: name || null, label: label || null, color: /^#[0-9a-f]{6}$/i.test(color) ? color : "#0aaffb", balance: balance === false ? null : balance })),
     recent: (Array.isArray(recent) ? recent : []).map(([number, person]) => ({ number, person: person || null })),
     sign: sign || "", format: format || "", note: note || 60, phones, page, sends: sends !== false, typed: typed !== false, signs: signs === true, envelope: envelope || null, schedule: schedule || null, waits: approvals ? (Array.isArray(approvals) ? approvals : []).map(readWait) : null, failed: null,
   });
@@ -114,7 +114,8 @@ export async function settle(from, request) {
   changed(from);
   return { id, pending, fee, message, body };
 }
-export const pay = (from, to, amount, note, ref) => settle(from, () => ask("bank", "pay", from, to.by, to.value, amount, note, ref));
+// seen is the account that was shown, the shop of a player may take the money to another one by now
+export const pay = (from, to, amount, note, ref, seen) => settle(from, () => ask("bank", "pay", from, to.by, to.value, amount, note, ref, to.by === "shop" ? seen : null));
 
 // The sign of a shop next to the player
 export const canSign = () => canPay() && can("signs") && bank.signs;
@@ -130,7 +131,7 @@ export async function repeat(from, to, amount, note, every, times) {
   if (why) return unsure(why) ? { why: "bank_repeat_unknown", text: t("bank_repeat_unknown") } : { why, text: whyText(why, extra) };
   bank.stale = true;
   changed(from);
-  return { id: value[0], pending: value[1], next: value[3] };
+  return { id: value[0], pending: value[1], next: value[3], own: from };
 }
 export async function repeatsOf(number) {
   const { value, why, extra } = await ask("bank", "repeats", number);
@@ -172,5 +173,7 @@ export function onBanks(on) {
   if (!on && phone.app === "bank") goHome();
   if (!on) phone.opened = phone.opened.filter((id) => id !== "bank");
   phone.bank = on;
+  // Another season or other rules, the bank tells when it is asked
+  phone.wraps = null;
   forgetBank();
 }

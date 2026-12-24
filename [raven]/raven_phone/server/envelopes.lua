@@ -6,10 +6,12 @@ PhoneEnvelopes = {}
 local Envelopes, Chat, Money = PhoneEnvelopes, PhoneChat, PhoneMoney
 local Chats, Text, Bank, Bills = PhoneChats, PhoneText, PhoneBank, PhoneBills
 local E <const>, F <const> = Config.Envelopes, Config.Features
+--@ How long the message of an envelope is told again to a phone that did not hear of it
+local POSTED_MS <const> = 3600000
 local cards = PhoneCards.new(Chat.ENVELOPE, function(body)
     return math.tointeger(tonumber(body))
 end)
---@ Envelopes that have their message already
+--@ Envelopes that have their message already: { [id] = { at, message } }, true after a while
 local posted = {}
 
 local DESIGNS <const> = {}
@@ -34,13 +36,19 @@ end
 ---@return table[] cards { message, state, left, shares, amount, own, mine, till, wish, design, random }
 function ASK.look(person, chat, messages)
     local wanted, out = cards.wanted(messages), {}
-    if #wanted == 0 or not Config.BankReady() then
+    if #wanted == 0 then
         return out
     end
+    if not Config.BankReady() then
+        return false, "bank_not_ready"
+    end
     for message, card in pairs(cards.find(person, chat, wanted) or {}) do
-        local e = Config.BankEnvelope(person.source, card.id)
+        local e, why = Config.BankEnvelope(person.source, card.id)
         if e then
             out[#out + 1] = show(message, e)
+        elseif why == "not_ready" or why == "database" then
+            --@ Gone is what stays gone, this does not
+            return false, Bank.reason(why)
         end
     end
     return out
@@ -119,13 +127,25 @@ function ASK.make(person, chat, from, amount, shares, random, wish, design, ref)
     end
     local value, body = { id, extra == true, fee or 0 }, tostring(id)
     if not posted[id] then
-        posted[id] = true
+        posted[id] = { at = GetGameTimer() }
         Bills.count(person)
-        value[4] = Chats.post(room, person.uid, Chat.ENVELOPE, body)
-        value[5] = body
-        cards.remember(value[4], room.id, id, person.uid)
+        posted[id].message = Chats.post(room, person.uid, Chat.ENVELOPE, body)
+        cards.remember(posted[id].message, room.id, id, person.uid)
+    end
+    if posted[id] ~= true then
+        value[4], value[5] = posted[id].message, body
     end
     return value
+end
+
+function Envelopes.tidy()
+    local before = GetGameTimer() - POSTED_MS
+    for id, one in pairs(posted) do
+        --@ The bank still knows the envelope, so that it was sent is never forgotten
+        if one ~= true and one.at < before then
+            posted[id] = true
+        end
+    end
 end
 
 --@ What config.features.lua turns off is a request nobody knows

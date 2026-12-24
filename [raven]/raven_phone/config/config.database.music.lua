@@ -64,9 +64,9 @@ function Config.DatabaseSong(id)
     return MySQL.single.await(("SELECT `id`, `title`, `artist`, `seconds`, `found` FROM `%s` WHERE `id` = ?"):format(SONGS), { id })
 end
 
---@ Songs of playlists the site was not asked for since then: { id }
+--@ Songs of playlists the site was not asked for since then, the oldest first: { id }
 function Config.DatabaseOldSongs(found, most)
-    return MySQL.query.await(("SELECT s.`id` FROM `%s` s WHERE s.`found` < ? AND EXISTS (SELECT 1 FROM `%s` i WHERE i.`song` = s.`id`) LIMIT ?"):format(SONGS, IN), { found, most }) or {}
+    return MySQL.query.await(("SELECT s.`id` FROM `%s` s WHERE s.`found` < ? AND EXISTS (SELECT 1 FROM `%s` i WHERE i.`song` = s.`id`) ORDER BY s.`found` LIMIT ?"):format(SONGS, IN), { found, most }) or {}
 end
 
 --@ Songs nobody asked the site for since then

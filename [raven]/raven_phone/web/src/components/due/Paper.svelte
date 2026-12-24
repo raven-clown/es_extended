@@ -1,6 +1,6 @@
 <script>
   import { money } from "../../lib/bank.svelte.js";
-  import { isSoon } from "../../lib/due.js";
+  import { isMoving, isSoon } from "../../lib/due.js";
   import { fromText, kindText, leftText } from "../../lib/dues.svelte.js";
   import { fold, stamp } from "../../lib/motion.js";
   import { phone, t } from "../../lib/phone.svelte.js";
@@ -9,7 +9,8 @@
   let { bill } = $props();
   const date = $derived(new Date(bill.at * 1000).toLocaleString(t("date_locale"), { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", hour12: phone.settings?.hour24 === false }));
   const over = $derived(bill.state !== "open" && bill.state !== "asked");
-  const paid = $derived(bill.amount - bill.owed);
+  const moving = $derived(isMoving(bill));
+  const paid = $derived(moving ? 0 : bill.amount - bill.owed);
 </script>
 
 <div class="paper">
@@ -23,11 +24,11 @@
     </ul>
     {#if bill.note}<p>{bill.note}</p>{/if}
     <div class="total">
-      {#if over}<div class="stamp" class:paid={bill.state === "paid"} in:stamp={{}}>{t(`due_state_${bill.state}`)}</div>{:else}<span>{t("dues_total")}</span>{/if}
-      <span><strong>{money(over ? bill.amount : bill.owed)}</strong>{#if !over && paid > 0}<small out:fold={{}}>{t("due_was", money(bill.amount))}</small>{/if}</span>
+      {#if over}<div class="stamp" class:paid={bill.state === "paid"} in:stamp={{}}>{t(`due_state_${bill.state}`)}</div>{:else}<span>{t(moving ? "due_waits" : "dues_total")}</span>{/if}
+      <span><strong>{money(over || moving ? bill.amount : bill.owed)}</strong>{#if !over && paid > 0}<small out:fold={{}}>{t("due_was", money(bill.amount))}</small>{/if}</span>
     </div>
     <dl>
-      {#if bill.until !== null && !over}<div out:fold={{}} class:soon={isSoon(bill, phone.now)}><dt>{t("due_left")}</dt><dd>{leftText(bill.until)}</dd></div>{/if}
+      {#if bill.until !== null && !over && !moving}<div out:fold={{}} class:soon={isSoon(bill, phone.now)}><dt>{t("due_left")}</dt><dd>{leftText(bill.until)}</dd></div>{/if}
       {#if !over && paid > 0}<div out:fold={{}}><dt>{t("due_paid_part")}</dt><dd>{money(paid)}</dd></div>{/if}
       {#if bill.issuer}<div><dt>{t("due_by")}</dt><dd>{bill.issuer}</dd></div>{/if}
       <div><dt>{t("due_date")}</dt><dd>{date}</dd></div>

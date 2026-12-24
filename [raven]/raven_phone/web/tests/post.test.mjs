@@ -50,3 +50,8 @@ test("a picture is not too narrow or too flat, a list has each post once", () =>
   assert.equal(P.shape({ width: 1000, height: 1000 }), 1);
   assert.deepEqual(P.join([1, 2], [2, 3]), [1, 2, 3]);
 });
+
+test("answers are asked for from the newest one the server told", () => {
+  assert.equal(P.newest([5, 9, 7], 0), 9);
+  assert.equal(P.newest([], 9), 9);
+});

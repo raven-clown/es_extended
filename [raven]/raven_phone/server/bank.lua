@@ -27,15 +27,18 @@ local function reason(why)
 end
 Bank.reason = reason
 
---@ Set by server/shops.lua: the account of a shop a player pinned, and that somebody paid there
+--@ Set by server/shops.lua: the account of a shop a player pinned, paying there, and that the bank does not know its account any more
 function Bank.shop()
     return nil, "bank_refused"
 end
-function Bank.sold()
+function Bank.order()
+    return false, "bank_refused"
+end
+function Bank.lost()
 end
 
 --@ Where the money goes: the number of an account, a phone number, the sign of a shop, or the shop of a player
----@return string|table|nil to, string|nil why, any extra, table|nil shop
+---@return string|table|nil to, string|nil why, any extra
 local function target(person, by, value, amount)
     if by == "shop" then
         return Bank.shop(person, value, amount)
@@ -88,7 +91,7 @@ function ASK.look(person)
     looking[person.identifier] = person
     local accounts, recent = {}, {}
     for i, a in ipairs(bank.accounts) do
-        accounts[i] = { tostring(a.number), a.name or false, a.label or false, a.color or false, a.balance or 0 }
+        accounts[i] = { tostring(a.number), a.name or false, a.label or false, a.color or false, a.balance or false }
     end
     local sends = F.transfer and bank.sends ~= false
     for i, r in ipairs(sends and F.recent and bank.recent or {}) do
@@ -128,13 +131,17 @@ function ASK.who(person, from, by, value, amount)
     end
     local who, no, more = Config.BankWho(person.source, from, to, amount or nil)
     if not who then
+        if by == "shop" and no == "bad_number" then
+            Bank.lost(value)
+            return false, "shop_gone"
+        end
         return false, reason(no), more
     end
     return { tostring(who.number), who.person or false, who.own == true, who.fee or 0 }
 end
 
 --@ An account of this player, whatever number a page sends
----@return table|nil account, string|nil whyOrFormat
+---@return table|nil account, string|nil whyOrFormat, table|nil bank
 function Bank.owned(person, number)
     number = Money.account(number)
     if not number then
@@ -146,7 +153,7 @@ function Bank.owned(person, number)
     local bank, why = Config.BankLook(person.source)
     for _, account in ipairs(bank and bank.accounts or {}) do
         if tostring(account.number) == number then
-            return account, bank.format
+            return account, bank.format, bank
         end
     end
     return nil, bank and "bank_not_yours" or reason(why)
@@ -169,6 +176,10 @@ function Bank.move(person, from, to, amount, note, ref)
     if not ok and id == "database" then
         --@ Nobody knows whether it was written. The same payment again is not paid twice
         ok, id, more, fee = Config.BankPay(person.source, from, to, amount, note, ref)
+        --@ Said before the bank looked for the payment, so it tells nothing about the first one
+        if not ok and (id == "not_ready" or id == "not_here") then
+            id = "database"
+        end
     end
     if not ok then
         return false, reason(id), more
@@ -176,22 +187,9 @@ function Bank.move(person, from, to, amount, note, ref)
     return { id, more == true, fee or 0 }
 end
 
---@ A payment that was made from another account of the player. Asked with its own account the bank only says how it went
----@return table|false|nil value, string|nil why Like Bank.move. nil when none of them made it
-function Bank.elsewhere(person, from, to, amount, note, ref)
-    local bank = Config.BankLook(person.source)
-    for _, account in ipairs(bank and bank.accounts or {}) do
-        if tostring(account.number) ~= from then
-            local value, why, extra = Bank.move(person, account.number, to, amount, note, ref)
-            if value or why ~= "bank_ref_used" then
-                return value, why, extra
-            end
-        end
-    end
-end
-
 ---@param ref string The page makes one for every payment, so sending it again never pays twice
-function ASK.pay(person, from, by, value, amount, note, ref)
+---@param seen string|nil Only for the shop of a player: the account the page showed
+function ASK.pay(person, from, by, value, amount, note, ref, seen)
     amount = Money.amount(amount)
     note = Text.clean(note or "", NOTE)
     if not amount then
@@ -200,19 +198,14 @@ function ASK.pay(person, from, by, value, amount, note, ref)
     if not note or not Money.isRef(ref) then
         return false, "failed"
     end
-    local to, why, extra, shop = target(person, by, value, amount)
+    if by == "shop" then
+        return Bank.order(person, from, value, amount, note, ref, seen)
+    end
+    local to, why, extra = target(person, by, value, amount)
     if not to then
         return false, why, extra
     end
-    if not shop then
-        return Bank.move(person, from, to, amount, note, ref)
-    end
-    --@ The owner reads in the history which shop it was
-    local done, no, more = Bank.move(person, from, to, amount, note ~= "" and note or shop.name, ref)
-    if done then
-        Bank.sold(person, shop, amount, done)
-    end
-    return done, no, more
+    return Bank.move(person, from, to, amount, note, ref)
 end
 
 --@ What config.features.lua turns off is a request nobody knows

@@ -51,6 +51,10 @@
     } else if (stale) untrack(loadBank);
   });
   $effect(() => {
+    if (owing && !phone.dues) owing = null;
+    else if (here && dues.stale && !owing) untrack(reopenDues);
+  });
+  $effect(() => {
     if (here && bank.at && (!book || book.stale)) readBook(bank.at);
   });
   $effect(() => {
@@ -103,7 +107,8 @@
   function done(value) {
     leaveWay();
     if (value.repeats) {
-      say(value.next ? t("repeat_set", dateOf(value.next)) : t("bank_sent"));
+      say(value.waiting ? t("bank_waiting") : value.next ? t("repeat_set", dateOf(value.next)) : t("bank_sent"));
+      bank.at = value.own;
       listing = value.next > 0;
     } else if (can("slip")) slip = { ...value, fresh: true };
     else say(t(value.waiting ? "bank_waiting" : "bank_sent"));

@@ -2,6 +2,12 @@
 
 All notable changes to this core. Versions follow [semantic versioning](https://semver.org).
 
+## [3.9.0] - 2026-12-24
+
+### Added
+- Another resource can pay the paychecks instead of the core, for example a bank that takes them from the account of a job: exports `setPaycheckPayer` and `finishPaycheck`. The core still counts the time and says how much. Nothing changes until a resource asks for it. See [the manual](docs/status-paycheck-duty-ranks.md#paid-by-another-resource)
+- `OthersPay` in `config/server/paycheck.lua`: `false` keeps the core paying in any case
+
 ## [3.8.0] - 2026-12-23
 
 ### Added

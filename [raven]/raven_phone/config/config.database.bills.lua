@@ -20,12 +20,14 @@ function Config.DatabaseCreateBills()
             KEY `chat` (`chat`)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin
     ]]):format(BILLS))
-    --@ state: 0 waits, 1 paid, 2 said no
+    --@ state: 0 waits, 1 paid, 2 said no. account is the one a payment was tried from as long as nobody knows how it went, tries counts those that are over for good
     MySQL.query.await(([[
         CREATE TABLE IF NOT EXISTS `%s` (
             `bill` BIGINT UNSIGNED NOT NULL,
             `uid` INT UNSIGNED NOT NULL,
             `state` TINYINT UNSIGNED NOT NULL DEFAULT 0,
+            `account` VARCHAR(20) DEFAULT NULL,
+            `tries` SMALLINT UNSIGNED NOT NULL DEFAULT 0,
             PRIMARY KEY (`bill`, `uid`)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin
     ]]):format(PEOPLE))
@@ -45,15 +47,20 @@ function Config.DatabaseSaveBill(b)
     }) == true
 end
 
----@return table bills, table people { { bill, uid, state }, ... }
+---@return table bills, table people { { bill, uid, state, account, tries }, ... }
 function Config.DatabaseBills(ids)
     local bills = MySQL.query.await(("SELECT `id`, `chat`, `owner`, `account`, `amount`, `note`, `closed` FROM `%s` WHERE `id` IN (%s)"):format(BILLS, marks(#ids)), ids) or {}
-    local people = MySQL.query.await(("SELECT `bill`, `uid`, `state` FROM `%s` WHERE `bill` IN (%s)"):format(PEOPLE, marks(#ids)), ids) or {}
+    local people = MySQL.query.await(("SELECT `bill`, `uid`, `state`, `account`, `tries` FROM `%s` WHERE `bill` IN (%s)"):format(PEOPLE, marks(#ids)), ids) or {}
     return bills, people
 end
 
 function Config.DatabaseBillState(id, uid, state)
     return MySQL.update.await(("UPDATE `%s` SET `state` = ? WHERE `bill` = ? AND `uid` = ? AND `state` <> 1"):format(PEOPLE), { state, id, uid })
+end
+
+---@param account string|nil
+function Config.DatabaseBillFrom(id, uid, account, tries)
+    return MySQL.update.await(("UPDATE `%s` SET `account` = NULLIF(?, ''), `tries` = ? WHERE `bill` = ? AND `uid` = ?"):format(PEOPLE), { account or "", tries, id, uid })
 end
 
 function Config.DatabaseCloseBill(id)

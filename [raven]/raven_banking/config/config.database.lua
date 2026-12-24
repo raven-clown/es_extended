@@ -345,9 +345,8 @@ function Config.DatabasePersonOf(uid)
     return ask("single", ("SELECT `identifier`, `name` FROM `%s` WHERE `uid` = ?"):format(PEOPLE), { uid })
 end
 
---@ The marks in the saved row of a player: the numbers of the moves whose money is in that row, or missing from it. nil without a row.
---@ This is the only proof that a change to the money of a player was written
-function Config.DatabaseMarks(identifier)
+---@return table|nil data nil without a row
+local function metadataOf(identifier)
     local text = ask("scalar", ("SELECT COALESCE(`%s`, '') FROM `%s` WHERE `%s` = ?"):format(USERS.metadata, USERS.table, USERS.identifier), { identifier })
     if text == nil then
         return nil
@@ -356,7 +355,27 @@ function Config.DatabaseMarks(identifier)
     if not ok then
         error(("the metadata of %s can not be read"):format(identifier))
     end
-    return M.read(type(data) == "table" and data[MARKS] or nil)
+    return type(data) == "table" and data or {}
+end
+
+--@ The marks in the saved row of a player: the numbers of the moves whose money is in that row, or missing from it. nil without a row.
+--@ This is the only proof that a change to the money of a player was written
+function Config.DatabaseMarks(identifier)
+    local data = metadataOf(identifier)
+    return data and M.read(data[MARKS]) or nil
+end
+
+--@ Whether the saved row of a player says that the bank was asked for this paycheck and is not done with it
+---@param since integer Which one, see Config.FrameworkPaychecks
+function Config.DatabaseNoted(identifier, since)
+    local data = metadataOf(identifier)
+    local paycheck = data and data.paycheck
+    for _, open in ipairs(type(paycheck) == "table" and type(paycheck.open) == "table" and paycheck.open or {}) do
+        if math.tointeger(tonumber(open.since)) == since then
+            return true
+        end
+    end
+    return false
 end
 
 --@ Whether there is such a character

@@ -466,7 +466,16 @@ if Billing.enabled() then
     Config.BillingWatch(Billing.changed)
     AddEventHandler("onResourceStart", function(name)
         if name == Config.BillingResource then
-            TriggerClientEvent("raven_phone:push", -1, "dues", Billing.shown() or false)
+            --@ It is still starting while this event runs
+            CreateThread(function()
+                for _ = 1, 100 do
+                    if Config.BillingReady() then
+                        break
+                    end
+                    Wait(100)
+                end
+                TriggerClientEvent("raven_phone:push", -1, "dues", Billing.shown() or false)
+            end)
         end
     end)
 end
@@ -695,6 +704,7 @@ CreateThread(function()
         Chats.tidy()
         Calls.tidy()
         Bank.tidy()
+        Envelopes.tidy()
         Bills.tidy()
         Billing.tidy()
         Share.tidy()
@@ -707,7 +717,7 @@ CreateThread(function()
         --@ The first time also catches a server that starts after it
         if People.ready and done ~= now.yday and at >= Config.CleanAt then
             done = now.yday
-            clean()
+            CreateThread(clean)
         end
     end
 end)
