@@ -1,0 +1,292 @@
+/* The look "scene": thin light outline, graphite body, one pane of the accent. No frame and no background */
+.scene {
+  --line-out: #8f95a3;
+  --line-dim: #5b6070;
+  --hole: #0b0d15;
+  --rim: rgba(11, 13, 21, 0.8);
+  position: relative;
+  width: calc(600 * var(--u));
+  height: calc(400 * var(--u));
+  text-shadow:
+    calc(1.4 * var(--u)) 0 0 var(--rim), calc(-1.4 * var(--u)) 0 0 var(--rim), 0 calc(1.4 * var(--u)) 0 var(--rim), 0 calc(-1.4 * var(--u)) 0 var(--rim),
+    calc(1 * var(--u)) calc(1 * var(--u)) 0 var(--rim), calc(-1 * var(--u)) calc(1 * var(--u)) 0 var(--rim), calc(1 * var(--u)) calc(-1 * var(--u)) 0 var(--rim), calc(-1 * var(--u)) calc(-1 * var(--u)) 0 var(--rim),
+    0 calc(1 * var(--u)) calc(5 * var(--u)) rgba(9, 11, 18, 0.5);
+}
+.scene.is-open { pointer-events: none; }
+.scene.miss:not(.over) .art, .scene.miss:not(.over) .cap.down { --kind: var(--red); }
+.scene.hit:not(.over) .art, .scene.perfect:not(.over) .art { --kind: var(--ok); }
+.defs { position: absolute; width: 0; height: 0; }
+
+.art {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  text-shadow: none;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.art path, .art circle, .art rect { transition: stroke var(--dur-fast) var(--ease), fill var(--dur-fast) var(--ease), fill-opacity var(--dur-fast) var(--ease), stroke-opacity var(--dur-fast) var(--ease); }
+.art .touch, .art.touch .sign, .art.touch .tile { pointer-events: auto; cursor: pointer; }
+
+.art .floor { fill: url(#g-floor); }
+.art .lamp { fill: var(--kind); mask: url(#m-lamp); pointer-events: none; }
+.art .b { fill: url(#g-body); stroke: var(--line-out); stroke-width: 2.6; }
+.art .b.thin { stroke-width: 0.85; }
+.art .d { fill: var(--hole); stroke: var(--line-dim); stroke-width: 1.8; }
+.art .g { fill: var(--accent); fill-opacity: 0.32; }
+.art .z { fill: var(--kind); fill-opacity: 0.24; stroke: var(--kind); stroke-width: 2.4; }
+.art .best, .art .k-fill { fill: var(--kind); fill-opacity: 0.4; }
+.art .l { fill: none; stroke: var(--line-out); stroke-width: 2.6; }
+.art .k { fill: none; stroke: var(--kind); stroke-width: 2.6; }
+.art .lit { fill: none; stroke: var(--text); }
+.art .l.dim { stroke: var(--line-dim); }
+.art .l.good { stroke: var(--ok); }
+.art .l.bad { stroke: var(--red); }
+.art .edge { fill: none; stroke: var(--rim); }
+.art .flat { fill: none; stroke-linecap: butt; }
+.art .kind { stroke: var(--kind); }
+.art .kind.half { stroke-opacity: 0.5; }
+.art .kind.half.hot { stroke-opacity: 1; }
+.art .fill-l { fill: var(--line-out); }
+.art .fill-l.dim { fill: var(--line-dim); }
+.art .hand { fill: none; stroke: #fff; stroke-width: 4.5; transition: none; }
+.art .shine { fill: none; stroke: rgba(255, 255, 255, 0.4); stroke-width: 4; }
+.art .nut { fill: #434958; stroke: var(--line-out); stroke-width: 2.6; }
+.art .hole { fill: var(--hole); }
+.art .joint { fill: var(--hole); stroke: var(--kind); stroke-width: 2.6; }
+.art .wheel { fill: var(--hole); stroke: var(--line-out); stroke-width: 0.85; }
+.art .come { animation: scene-come var(--dur) var(--ease); }
+.art .t { font-family: var(--font-head); font-weight: 600; fill: var(--text); text-anchor: middle; font-variant-numeric: tabular-nums; }
+.art .t.out { paint-order: stroke; stroke: var(--rim); stroke-width: 3px; }
+.art .t.faint { fill: var(--line-dim); }
+.art .t.soft { fill: #c6cbd7; }
+.art .arrow { fill: none; stroke: #c6cbd7; stroke-width: 3; }
+@keyframes scene-come {
+  from { opacity: 0; }
+}
+
+/* the words */
+.scene .say { position: absolute; }
+.scene .title {
+  display: flex;
+  align-items: center;
+  gap: calc(6 * var(--u));
+  font-size: calc(20 * var(--u));
+  line-height: 1.25;
+}
+.scene .title svg { flex: none; width: calc(20 * var(--u)); height: calc(20 * var(--u)); stroke: var(--kind); stroke-width: 3; filter: drop-shadow(0 0 calc(1.5 * var(--u)) var(--rim)); }
+.scene .hint { margin-top: calc(3 * var(--u)); font-size: calc(15 * var(--u)); font-weight: 600; line-height: 1.35; color: var(--text); }
+.scene .about { position: absolute; display: grid; justify-items: start; gap: calc(8 * var(--u)); width: max-content; }
+.scene .about.right { justify-items: end; transform: translateX(-100%); }
+.scene .about.below { position: static; margin-top: calc(14 * var(--u)); }
+.scene .give { display: flex; align-items: center; gap: calc(6 * var(--u)); margin: 0; font-size: calc(13 * var(--u)); font-weight: 600; color: #d8dce6; }
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: calc(7 * var(--u));
+  height: calc(26 * var(--u));
+  padding: 0 calc(11 * var(--u)) 0 calc(10 * var(--u));
+  border-radius: 999px;
+  background: rgba(11, 13, 19, 0.92);
+  box-shadow: inset 0 0 0 calc(1.3 * var(--u)) var(--chip-line, rgba(255, 255, 255, 0.3));
+  font-family: var(--font-head);
+  font-size: calc(13 * var(--u));
+  font-weight: 600;
+  white-space: nowrap;
+  text-shadow: none;
+  color: #c6cbd7;
+}
+.chip i { width: calc(7 * var(--u)); height: calc(7 * var(--u)); border-radius: 50%; background: currentColor; }
+.chip.last { color: var(--red); --chip-line: rgba(var(--red-rgb), 0.5); }
+.chip.on { color: var(--kind); --chip-line: var(--kind); }
+.scene .steps { display: flex; justify-content: center; gap: calc(var(--step, 20) * 0.25 * var(--u)); }
+.scene .steps i { width: calc(var(--step, 20) * var(--u)); height: calc(6 * var(--u)); border-radius: calc(3 * var(--u)); background: #5b6070; box-shadow: 0 0 0 calc(1.4 * var(--u)) rgba(11, 13, 21, 0.7); transition: background var(--dur) var(--ease); }
+.scene .steps i.on { background: var(--kind); }
+.clock, .gauge > i {
+  display: block;
+  width: calc(120 * var(--u));
+  height: calc(6 * var(--u));
+  border-radius: calc(3 * var(--u));
+  background: #2b303c;
+  box-shadow: 0 0 0 calc(1.4 * var(--u)) rgba(11, 13, 21, 0.7);
+  overflow: hidden;
+}
+.clock i, .gauge i i { display: block; height: 100%; border-radius: inherit; background: #dfe3ec; transform-origin: 0 50%; }
+.clock i { animation: empty linear both; }
+.clock.still i { animation-play-state: paused; }
+
+/* things of the page that stand in the drawing */
+.at { position: absolute; }
+.at.center { transform: translate(-50%, -50%); }
+.at.right { transform: translateX(-100%); }
+.at .steps { margin-top: calc(9 * var(--u)); }
+.at.gauge > i { width: 100%; }
+.at.gauge i i { background: var(--kind); }
+.at.gauge b { display: block; margin-bottom: calc(4 * var(--u)); font-family: var(--font-head); font-size: calc(30 * var(--u)); font-weight: 600; line-height: 1.1; text-align: right; white-space: nowrap; }
+.at.gauge.center b { text-align: center; font-size: calc(36 * var(--u)); }
+.at.tally { font-family: var(--font-head); font-size: calc(42 * var(--u)); font-weight: 600; line-height: 1; white-space: nowrap; }
+.at.tally small { margin-left: calc(7 * var(--u)); font-size: calc(20 * var(--u)); color: #c6cbd7; }
+.scene .cap {
+  position: relative;
+  height: calc(34 * var(--u));
+  border-radius: calc(7 * var(--u));
+  background: #0e1118;
+  box-shadow: inset 0 0 0 calc(1.6 * var(--u)) #4a5060;
+  text-shadow: none;
+  color: var(--text);
+}
+.scene .cap::before { content: ""; position: absolute; inset: 0; border-radius: inherit; background: var(--kind); opacity: 0; transition: opacity var(--dur-fast) var(--ease); }
+.scene .cap.now { color: var(--kind); box-shadow: inset 0 0 0 calc(2 * var(--u)) var(--kind); }
+.scene .cap.now::before { opacity: 0.18; }
+.scene .cap.down { transform: translateY(calc(2 * var(--u))); }
+.scene .cap.down::before { opacity: 0.45; }
+.scene .cap.small { height: calc(20 * var(--u)); border-radius: calc(5 * var(--u)); color: #c6cbd7; }
+
+/* bar */
+.scene .spanner { transform: rotate(14deg); }
+.scene.hit .spanner, .scene.perfect .spanner { transform: rotate(74deg); transition: transform var(--dur) var(--ease); }
+
+/* ring */
+.scene .shackle { transition: transform var(--dur) var(--ease); }
+.scene .shackle.open { transform: translateY(-34px); }
+.scene .disc { transition: transform var(--dur) var(--ease); }
+
+/* twobuttons */
+.scene .handle { transform-origin: 474px 250px; transition: transform var(--dur) var(--ease); }
+
+/* keys */
+.scene .keycap path { fill: #12151e; stroke: #363b48; stroke-width: 1.4; }
+.scene .keycap text { fill: #5b6070; }
+.scene .keycap.used > path:first-child { fill: url(#g-body); stroke: var(--line-out); stroke-width: 2; }
+.scene .keycap.used text { fill: var(--text); }
+.scene .keycap.now > path:first-child { fill: #0c2c40; stroke: var(--kind); stroke-width: 2.6; }
+.scene .keycap.now text { fill: var(--kind); }
+.scene .keycap .arrow { fill: none; stroke: #5b6070; stroke-width: 3; }
+.scene .keycap.used .arrow { stroke: var(--text); }
+.scene .keycap.now .arrow { stroke: var(--kind); }
+.scene .letter text { fill: #c6cbd7; }
+.scene .letter.now text { fill: #fff; }
+.scene .letter.ok text { fill: var(--ok); }
+.scene .letter.bad text { fill: var(--red); }
+.scene .letter .arrow { stroke: #c6cbd7; stroke-width: 2.6; filter: drop-shadow(0 0 1.5px var(--rim)) drop-shadow(0 0 1px var(--rim)); }
+.scene .letter.now .arrow { stroke: #fff; }
+.scene .letter.ok .arrow { stroke: var(--ok); }
+.scene .letter.bad .arrow { stroke: var(--red); }
+.scene .cursor { fill: var(--kind); stroke: var(--rim); stroke-width: 1.4; transition: transform var(--dur-fast) var(--ease); }
+
+/* memory */
+.scene .block .side { fill: #1c202b; stroke: var(--line-out); stroke-width: 2.6; }
+.scene .block .top { transition: transform var(--dur-fast) var(--ease); }
+.scene .block .arrow { stroke-width: 5; }
+.scene .block .glowing { fill: var(--kind); stroke: var(--kind); stroke-width: 2.6; opacity: 0; transition: opacity var(--dur-fast) var(--ease); }
+.scene .block .lamp { opacity: 0; transition: opacity var(--dur-fast) var(--ease); }
+.scene .block.lit { --line-out: var(--kind); }
+.scene .block.lit.bad { --kind: var(--red); }
+.scene .block.lit .top { transform: translateY(22px); }
+.scene .block.lit .glowing { opacity: 0.6; }
+.scene .block.lit .lamp { opacity: 1; }
+.scene .block.lit .arrow { stroke: #fff; }
+.scene[data-game="memory"] .at { display: grid; justify-items: center; }
+
+/* code */
+.scene .wheel .face { fill: #1c202b; }
+.scene .wheel .window { fill: none; stroke: transparent; stroke-width: 2.4; }
+.scene .wheel.now .window { fill: var(--kind); fill-opacity: 0.2; stroke: var(--kind); }
+.scene .wheel .want { fill: #c6cbd7; }
+.scene .wheel.now .want { fill: var(--kind); }
+.scene .wheel.done .want, .scene .wheel.done .t:not(.faint) { fill: var(--ok); }
+.scene .wheel.bad .t:not(.faint) { fill: var(--red); }
+
+/* pulse */
+.scene .kindly { stroke: var(--kind); }
+.scene .heart { transform-origin: 130px 200px; transition: transform var(--dur-fast) var(--ease); }
+.scene .heart.throb { transform: scale(1.05); }
+
+/* stack */
+.scene .tower { transition: transform var(--dur) var(--ease); }
+.scene .container rect { fill: url(#g-body); stroke: var(--line-out); stroke-width: 2.6; }
+.scene .container path { fill: none; stroke: var(--line-dim); stroke-width: 2.4; }
+.scene .container.base rect { fill: #1c202b; }
+.scene .container.exact rect { stroke: var(--ok); }
+.scene .container.now rect { fill: #17384e; stroke: var(--kind); transition: none; }
+.scene .container.now path { stroke: var(--kind); stroke-opacity: 0.6; }
+.scene .landed { animation: landed var(--dur) var(--ease) both; }
+.scene .falling { --way: 46px; --lean: 14deg; transform-box: fill-box; transform-origin: 50% 50%; animation: falling 620ms linear both; }
+.scene .falling.left { --way: -46px; --lean: -14deg; }
+@keyframes landed {
+  from { transform: translateY(var(--fall)); }
+}
+@keyframes falling {
+  0% { transform: translateY(var(--fall)); animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1); }
+  40% { transform: none; opacity: 1; animation-timing-function: cubic-bezier(0.4, 0, 1, 1); }
+  100% { transform: translate(var(--way), 120px) rotate(var(--lean)); opacity: 0; }
+}
+
+/* weld */
+.scene .band { fill: var(--kind); fill-opacity: 0.18; }
+.scene .art .gap { stroke: var(--hole); }
+.scene .art .bead { stroke: #c6cbd7; stroke-linecap: butt; }
+.scene .sparks { opacity: 0.12; transition: opacity var(--dur-fast) var(--ease); }
+.scene .sparks.hot { opacity: 1; }
+.scene .spark { stroke: #9fe0ff; stroke-width: 2.4; fill: none; }
+.scene .sparks.hot .spark { animation: spark 260ms linear infinite alternate; }
+.scene .sparks.hot .spark:nth-of-type(2n) { animation-delay: -130ms; }
+@keyframes spark {
+  from { opacity: 0.25; }
+}
+
+/* align */
+.scene .tip { fill: #fff; stroke: var(--hole); stroke-width: 2; }
+
+/* pressure */
+.scene .tank { --level: var(--accent); }
+.scene .tank.warm { --level: var(--warn); }
+.scene .tank.high, .scene .tank.bad { --level: var(--red); }
+.scene .tank .level { fill: var(--level); fill-opacity: 0.42; }
+.scene .tank .top { fill: none; stroke: var(--level); stroke-width: 3; }
+.scene .tank.bad .shell { stroke: var(--red); }
+.scene .valve { transition: transform var(--dur-fast) var(--ease); }
+.scene .valve.open { transform: translateY(-7px); }
+
+/* route */
+.scene .pin { fill: none; stroke: #c6cbd7; stroke-width: 4.5; }
+.scene .tile .hit, .scene .art .hit { fill: transparent; stroke: none; }
+.scene .tile .frame { fill: none; stroke: transparent; stroke-width: 1.7; }
+.scene .tile:hover .frame { stroke: var(--line-out); }
+.scene .tile.at .frame { fill: var(--kind); fill-opacity: 0.2; stroke: var(--kind); }
+.scene .tile .turn { transition: transform var(--dur-fast) var(--ease); }
+.scene .tile .turn path { fill: none; stroke: var(--line-dim); stroke-width: 4.2; stroke-linecap: butt; }
+.scene .tile circle { fill: var(--hole); stroke: var(--line-out); stroke-width: 1.7; }
+.scene .tile.lit .turn path, .scene .tile.lit circle { stroke: var(--kind); }
+
+/* wires */
+.scene .art .wire { stroke: var(--line-out); stroke-linecap: round; }
+.scene .art .wire.now { stroke: var(--kind); }
+.scene .art .wire.done { stroke: var(--ok); }
+.scene .sign circle { fill: var(--hole); stroke: var(--line-out); stroke-width: 2; }
+.scene .sign path { fill: none; stroke: #dfe3ec; stroke-width: 2.4; }
+.scene .sign:hover circle:not(.hit) { stroke: #fff; }
+.scene .sign.now circle, .scene .sign.now path { stroke: var(--kind); }
+.scene .sign.done circle, .scene .sign.done path { stroke: var(--ok); }
+.scene .sign .hit { stroke: none; }
+
+/* targets */
+.scene .aim { pointer-events: auto; cursor: crosshair; }
+.scene .thinner { stroke-width: 5; }
+.scene .glassy { fill: var(--kind); fill-opacity: 0.75; }
+.scene .blade { fill: #2b303c; stroke: var(--line-out); stroke-width: 3; transition: none; }
+.scene .blade.odd { fill: #353b49; }
+.scene .answer { fill: none; stroke: var(--ok); stroke-width: 4; filter: drop-shadow(0 0 1.5px var(--rim)); }
+.scene .answer.bad { stroke: var(--red); }
+.scene .shut { animation: shut 520ms var(--ease) both; }
+@keyframes shut {
+  40% { opacity: 1; }
+  to { opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .scene > *, .scene :not(.clock) > *, .scene .cap::before { animation: none !important; transition: none !important; }
+  .scene .falling, .scene .shut { opacity: 0; }
+}

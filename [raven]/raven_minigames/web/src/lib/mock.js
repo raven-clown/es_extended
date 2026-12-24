@@ -1,11 +1,11 @@
 // Browser preview only: npm run dev. ?game=ring plays one, without it all of them show at once
 
-const EVERY = { color: "accent", position: "bottom-center", cancel: true, delay: 800, pause: 380, speed: 1, faster: 1, rounds: 1, misses: 1, time: 30000 };
+const EVERY = { color: "accent", position: "bottom-center", cancel: true, delay: 800, pause: 380, speed: 1, faster: 1, rounds: 1, misses: 1, time: 30000, look: "scene", parts: { title: true, hint: true, rounds: true, misses: true, time: true, cancel: true } };
 
 const GAMES = {
   bar: { label: "Hit the mark", hint: "Press the key inside the zone", icon: "bolt", keys: ["E"], rounds: 3, faster: 1.1, zone: 18, perfect: 25, pass: 1300 },
   ring: { label: "Pick the lock", hint: "Press the key when the needle is in the zone", icon: "lock", keys: ["W", "A", "S", "D"], rounds: 4, faster: 1.08, zone: 14, perfect: 30, pass: 2200, first: 0.35 },
-  twobuttons: { label: "Keep going", hint: "Press the keys in turn", icon: "tool", keys: ["A", "D"], misses: 0, power: 5, drain: 12 },
+  twobuttons: { label: "Keep going", hint: "Press the keys in turn", icon: "tool", keys: ["A", "D"], object: "jack", misses: 0, power: 5, drain: 12 },
   keys: { label: "Enter the sequence", hint: "Press the letters from left to right", icon: "key", keys: ["Q", "W", "E", "R", "A", "S", "D", "F"], rounds: 2, length: 6, grow: 1 },
   hold: { label: "Find the right pressure", hint: "Hold the key and let go inside the zone", icon: "water", keys: ["SPACE"], rounds: 3, faster: 1.1, zone: 16, perfect: 30, pass: 1500, first: 0.35 },
   balance: { label: "Keep it steady", hint: "Hold the needle inside the zone", icon: "heart", keys: ["A", "D"], zone: 34, hold: 6000, pull: 1 },
@@ -24,7 +24,7 @@ const GAMES = {
 export function start(configure, handlers) {
   const params = new URLSearchParams(location.search);
   configure({
-    texts: { won: "Done", perfect: "Perfect", lost: "Failed", time: "Out of time", cancel: "Give up", watch: "Watch", repeatIt: "Your turn" },
+    texts: { won: "Done", perfect: "Perfect", lost: "Failed", time: "Out of time", cancel: "Give up", watch: "Watch", repeatIt: "Your turn", left: "Mistakes left", seconds: "s" },
     margin: { x: 40, y: 120 },
     cancelKey: "ESCAPE",
     resultTime: Number(params.get("result")) || 800,
