@@ -111,15 +111,54 @@ test("a right goes with its switch for the server, a type, a tier and another re
     local kinds = config(function(c)
         c.Defaults.tiers[5].features = { invite = false }
         c.Types[2].def.features = { kick = false }
-        c.Rights[#c.Rights + 1] = { group = "bank", name = "bank_see", resource = "raven_banking" }
+        c.Rights[#c.Rights + 1] = { group = "shop", name = "till", resource = "my_shop" }
     end)
     local gang, family = kinds.of.gang, kinds.of.family
     eq(Kinds.has(kinds, "invite", gang, gang.tiers[1], yes), true)
     eq(Kinds.has(kinds, "invite", gang, gang.tiers[5], yes), false)
     eq(Kinds.has(kinds, "kick", family, family.tiers[1], yes), false)
-    eq(Kinds.has(kinds, "bank_see", gang, gang.tiers[1], yes), true)
-    eq(Kinds.has(kinds, "bank_see", gang, gang.tiers[1], function() return false end), false)
+    eq(Kinds.has(kinds, "till", gang, gang.tiers[1], yes), true)
+    eq(Kinds.has(kinds, "till", gang, gang.tiers[1], function() return false end), false)
     eq(Kinds.has(kinds, "fly", gang, gang.tiers[1], yes), false)
+end)
+
+local MONEY <const> = { "bank_see", "bank_in", "bank_out", "bank_manage" }
+
+local function money(kinds, set, kind, running)
+    local out = {}
+    for _, name in ipairs(MONEY) do
+        out[#out + 1] = set[name] and Kinds.has(kinds, name, kind, kind.tiers[1], running) and name:sub(6) or nil
+    end
+    return table.concat(out, " ")
+end
+
+test("the rights for the account of the gang go to the ranks as agreed", function()
+    local kinds = config()
+    local got = {}
+    for _, kind in ipairs(kinds.list) do
+        for _, rank in ipairs(kind.ranks) do
+            got[kind.name .. " " .. rank.name] = money(kinds, rank.rights, kind, yes)
+        end
+        got[kind.name .. " reserve"] = money(kinds, kind.reserve, kind, yes)
+    end
+    eq(got, {
+        ["gang leader"] = "see in out manage", ["gang deputy"] = "see in out", ["gang member"] = "see in", ["gang reserve"] = "",
+        ["family leader"] = "see in out manage", ["family elder"] = "see in out", ["family member"] = "see in", ["family reserve"] = "",
+        ["mc leader"] = "see in out manage", ["mc deputy"] = "see in out", ["mc sergeant"] = "see in", ["mc member"] = "see in", ["mc prospect"] = "", ["mc reserve"] = "",
+        ["lady leader"] = "see in out manage", ["lady deputy"] = "see in out", ["lady member"] = "see in", ["lady reserve"] = "",
+    })
+end)
+
+test("nobody has a right for the account without the bank or with the switch off", function()
+    local function leader(change, running)
+        local kinds = config(change)
+        local kind = kinds.of.gang
+        return money(kinds, kind.ranks[1].rights, kind, running)
+    end
+    eq(leader(nil, yes), "see in out manage")
+    eq(leader(nil, function(name) return name ~= "raven_banking" end), "")
+    eq(leader(function(c) c.Features.bank = false end, yes), "")
+    eq(leader(function(c) c.Types[1].def.features = { bank = false } end, yes), "")
 end)
 
 test("a tier that left the config counts as the last one", function()

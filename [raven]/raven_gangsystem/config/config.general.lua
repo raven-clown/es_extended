@@ -62,6 +62,9 @@ Config.Features = {
     --@ Who took a vehicle, stored it and so on
     carHistory = true,
 
+    --@ Rights for the account of the gang, with raven_banking
+    bank = true,
+
     --@ Logos from html/logos, and from a link. Without them every gang has a badge of its tag, a shape and a colour
     logo = false,
     logoLink = false,

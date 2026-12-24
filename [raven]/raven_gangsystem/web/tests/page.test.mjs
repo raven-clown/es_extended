@@ -22,7 +22,7 @@ test("texts that are put together exist too", () => {
   for (const id of ["mine", "board", "story", "council"]) need.push(`page_${id}`);
   for (const id of ["members", "cars", "history", "ranks", "gangs", "waits", "staff", "log"]) need.push(`tab_${id}`);
   for (const id of ["people", "ranks", "gang", "stories", "cars"]) need.push(`history_${id}`);
-  for (const id of ["people", "gang", "cars"]) need.push(`group_${id}`);
+  for (const id of ["people", "gang", "cars", "bank"]) need.push(`group_${id}`);
   for (const id of ["kick", "leave", "lead", "disband"]) need.push(`${id}_title`, `${id}_text`);
   for (const id of ["back", "lock"]) need.push(`car_${id}_title`);
   for (const id of ["lend", "give"]) need.push(`car_${id}`, `car_${id}_text`);

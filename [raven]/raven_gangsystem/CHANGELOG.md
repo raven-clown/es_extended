@@ -2,6 +2,17 @@
 
 All notable changes to raven_gangsystem. Versions follow [semantic versioning](https://semver.org).
 
+## [1.3.0] - 2026-12-24
+
+### Added
+- The rights `bank_see`, `bank_in`, `bank_out` and `bank_manage` for the account of a gang, on the page with the ranks while raven_banking runs. The leader has all four, the rank below sees, puts in and takes out, members see and put in. Reserves and prospects have none
+- The switch `bank`, for everybody, a type or a tier
+
+### Changed
+- The names of the ranks stay on top while the rights below them scroll
+
+raven_banking 1.3.0 has no accounts for gangs yet. Until a version that has them is there the rights can be set and do nothing. With a config of an older version copy the switch, the rights, the ranks in `Config.Defaults` and `config/types` and the texts over. Ranks a leader changed in the game keep their rights, the new ones are off there until somebody turns them on.
+
 ## [1.2.1] - 2026-12-24
 
 ### Changed

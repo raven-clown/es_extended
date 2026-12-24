@@ -584,7 +584,7 @@ end)
 
 test("the_limits_of_an_event_grow_with_the_config", function()
     boot(PEOPLE())
-    eq({ world.limits.act.entries, world.limits.act.string }, { 120, 1024 })
+    eq({ world.limits.act.entries, world.limits.act.string }, { 130, 1024 })
     boot(PEOPLE(), function(config)
         for i = 1, 40 do config.Rights[#config.Rights + 1] = { group = "x", name = "right" .. i } end
         config.NoticeLength = 500
@@ -1106,18 +1106,52 @@ end)
 test("a_wrong_theme_and_rights_of_others_stay_out_of_the_page", function()
     boot(PEOPLE(), function(config)
         config.Theme = "rainbow"
-        config.Rights[#config.Rights + 1] = { group = "bank", name = "bank_see", resource = "raven_banking", label = "See" }
+        config.Rights[#config.Rights + 1] = { group = "shop", name = "till", resource = "my_shop", label = "See" }
     end)
     local function names(runs)
         local out = {}
         for _, right in ipairs(GangWindow.build(Config, GangState.kinds, function() return runs end).rights) do out[right.name] = true end
-        return out.bank_see
+        return out.till
     end
     eq({ names(false), names(true), GangWindow.theme("rainbow") }, { nil, true, "#0aaffb", false })
     local id = found(1)
-    eq(world.exported.hasRightIn(1, id, "bank_see"), false)
+    eq(world.exported.hasRightIn(1, id, "till"), false)
     GetResourceState = function() return "started" end
-    eq(world.exported.hasRightIn(1, id, "bank_see"), true)
+    eq(world.exported.hasRightIn(1, id, "till"), true)
+end)
+
+test("the_rights_for_the_account_come_and_go_with_the_bank_and_stay_as_the_leader_set_them", function()
+    boot(PEOPLE())
+    local id = found(1)
+    world.exported.addMember(id, 2)
+    local function has(player)
+        local out = {}
+        for _, name in ipairs({ "bank_see", "bank_in", "bank_out", "bank_manage" }) do
+            out[#out + 1] = world.exported.hasRightIn(player, id, name) and name:sub(6) or nil
+        end
+        return table.concat(out, " ")
+    end
+    local state = "missing"
+    GetResourceState = function(name) return name == "raven_banking" and state or "missing" end
+    eq({ has(1), has(2) }, { "", "" })
+    local function shown()
+        local out = {}
+        for _, right in ipairs(GangWindow.build(Config, GangState.kinds, function(name) return GetResourceState(name) == "started" end).rights) do
+            if right.group == "bank" then out[#out + 1] = right.name end
+        end
+        return #out
+    end
+    eq(shown(), 0)
+    state = "started"
+    eq({ has(1), has(2), shown() }, { "see in out manage", "see in", 4 })
+    eq({ act(2, "ranks", id, { member = { rights = { "bank_out" } } }) }, { nil, "only_leader" })
+    eq({ act(1, "ranks", id, { member = { rights = { "bank_see", "bank_out" } } }) }, { true })
+    eq(has(2), "see out")
+    state = "stopped"
+    act(1, "ranks", id, { member = { rights = { "seen" } } })
+    eq(has(2), "")
+    state = "started"
+    eq(has(2), "see out")
 end)
 
 test("every_text_the_server_names_is_in_the_locale", function()

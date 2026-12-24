@@ -23,13 +23,17 @@ const RIGHTS = [
   ["car_remove", "cars", "cars"],
   ["car_rules", "cars", "carRules"],
   ["car_lock", "cars", "carLock"],
+  ["bank_see", "bank", "bank"],
+  ["bank_in", "bank", "bank"],
+  ["bank_out", "bank", "bank"],
+  ["bank_manage", "bank", "bank"],
 ];
 const ALL = RIGHTS.map((r) => r[0]);
 const COUNCIL = ["see", "create", "edit", "disband", "restore", "add", "kick", "rank", "wait", "protect", "log", "story", "score"];
 const DEEDS = "created disbanded restored joined added left kicked rank leader reserve main rights notice name tag look tier most marks protected unprotected wait_cleared story_new story_edit story_start story_pause story_resume story_end story_cancel score car_lent car_given car_back car_gone car_lock car_unlock car_rules".split(" ");
 const RIDES = "lent given back out in pound drop gone lock unlock rules".split(" ");
 
-const names = "window board council create disband invite kick leave promote ranks reserve wait notice history profile seen protect marks story winrate banner stake cars carLend carGive carRules carLock carHistory logo logoLink cards job".split(" ");
+const names = "window board council create disband invite kick leave promote ranks reserve wait notice history profile seen protect marks story winrate banner stake cars carLend carGive carRules carLock carHistory bank logo logoLink cards job".split(" ");
 const features = Object.fromEntries(names.map((name) => [name, !["logo", "logoLink", "cards", "job"].includes(name) && !off.includes(name)]));
 if (!features.story) features.winrate = features.banner = features.stake = false;
 if (!features.cars) features.carLend = features.carGive = features.carRules = features.carLock = features.carHistory = false;
@@ -39,8 +43,8 @@ const tiers = (list) => list.map(([name, members, reserve]) => ({ name, members,
 const letters = tiers([["S", 20, 4], ["A", 20, 4], ["B", 20, 2], ["C", 15, 0], ["F", 10, 0]]);
 const ranks = [
   { name: "leader", label: "Leader", rights: ALL },
-  { name: "deputy", label: "Deputy", rights: ["invite", "kick", "rank", "reserve", "seen", "notice", "history", "car_take", "car_put", "car_rules"] },
-  { name: "member", label: "Member", rights: ["invite", "seen", "history", "car_take", "car_put"] },
+  { name: "deputy", label: "Deputy", rights: ["invite", "kick", "rank", "reserve", "seen", "notice", "history", "car_take", "car_put", "car_rules", "bank_see", "bank_in", "bank_out"] },
+  { name: "member", label: "Member", rights: ["invite", "seen", "history", "car_take", "car_put", "bank_see", "bank_in"] },
 ];
 const kind = (name, label, more = {}) => ({ name, label, tiers: letters, ranks, reserve: ["seen"], off: [], ...more });
 
