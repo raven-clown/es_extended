@@ -13,12 +13,14 @@
   });
   const bill = $derived(kind === BILL ? bills[v.id] : null);
   const states = $derived(bill ? Object.values(bill.people) : []);
+  // As many as the message says until the bill is there, so the card keeps its height
+  const parts = $derived(bill === null || bill === undefined ? Array(v.count || 1).fill(null) : states);
   const paid = $derived(states.filter((s) => s === DONE).length);
   const own = $derived(bill?.people[phone.me.uid]);
   const calls = $derived(!!bill && own === 0 && !bill.closed && canMoney() && can("transfer"));
   const line = $derived.by(() => {
     if (bill === false) return t("bill_old");
-    if (!bill) return " ";
+    if (!bill) return "\u00a0";
     if (paid === states.length) return t(paid > 1 ? "bill_all" : "bill_done");
     if (own === DONE) return t("bill_done");
     if (bill.closed) return t("bill_closed");
@@ -40,7 +42,7 @@
     <strong>{money(v.amount)}</strong>
     {#if v.note}<span class="note">{v.note}</span>{/if}
     <span class="state" class:calls class:over={paid && paid === states.length}>
-      {#if states.length > 1 && states.length <= 12}<i class="parts">{#each states as s, i (i)}<em class:on={s === DONE} class:off={s === REFUSED}></em>{/each}</i>{/if}
+      {#if parts.length > 1 && parts.length <= 12}<i class="parts">{#each parts as s, i (i)}<em class:on={s === DONE} class:off={s === REFUSED}></em>{/each}</i>{/if}
       <b>{line}</b>{#if calls}<Icon name="next1" size={16} width={2.4} />{/if}
     </span>
   </span>

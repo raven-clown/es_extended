@@ -2,6 +2,20 @@
 
 All notable changes to raven_phone. Versions follow [semantic versioning](https://semver.org).
 
+## [1.4.0] - 2026-12-24
+
+### Added
+- Envelopes with money in a chat, for one person or for several of a group. The money is split evenly or at random, with a wish and one of four looks. Everybody in the chat sees how many are left, and who got how much when it is empty
+- The sign of a shop is scanned in the bank app and paid there, with the amount of the sign when it has one
+- A transfer can repeat every day, week or month, with or without an end. They are listed in the bank app and ended there
+- What waits for a second person is in the bank app, with yes, no and taking it back
+- Switches `envelopes`, `signs`, `schedules` and `approvals`. What raven_banking has switched off has no button on the phone
+- Wishes and looks of envelopes in `Config.Envelopes` in `config.share.lua`
+
+### Changed
+- Pages change without a jump: what loads has the size of what comes, only shows when it takes long enough to see, and fades. A slip covers the page it came from
+- Envelopes and signs need raven_banking 1.2.0, repeating transfers and approvals 1.3.0. Without them the bank app works as before
+
 ## [1.3.0] - 2026-12-24
 
 ### Added
@@ -28,6 +42,8 @@ All notable changes to raven_phone. Versions follow [semantic versioning](https:
 
 ### Fixed
 - Money between two own accounts is no notification any more
+- Only somebody who still sees a post is told about an answer to it
+- Songs that are added to a playlist or a story by a link count for the searches of a day
 - When the bank does not answer in time it is asked once more for the same payment, and a request that was paid from another account shows as paid
 - Who joins a group or empties a chat no longer gets the requests for money of before
 - What a player wrote can not look like a line of its own in the logs

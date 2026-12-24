@@ -81,7 +81,7 @@
   {#snippet right()}<button class="rnd bar press" style="width:46px;height:46px" onclick={() => (step = "new")} aria-label={t("chat_new")}><Icon name="edit" size={23} /></button>{/snippet}
   {#if chats.failed}
     <Empty icon="chat" title={t("failed")}><button class="btn main press" onclick={loadChats}>{t("try_again")}</button></Empty>
-  {:else if !chats.list}<Skeleton rows={8} height={72} />
+  {:else if !chats.list}<Skeleton rows={7} height={77} top={60} />
   {:else if !chats.list.length}
     <Empty icon="chat" title={t("chats_none")} text={t("chats_none_text")}><button class="btn main press" onclick={() => (step = "new")}>{t("chat_new")}</button></Empty>
   {:else}

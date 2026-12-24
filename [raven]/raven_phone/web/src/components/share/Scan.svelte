@@ -6,10 +6,12 @@
   import Got from "./Got.svelte";
   import { fade, pop } from "../../lib/motion.js";
   import { ask } from "../../lib/nui.js";
-  import { phone, request, t } from "../../lib/phone.svelte.js";
+  import { money, nearSign } from "../../lib/bank.svelte.js";
+  import { can, phone, request, t } from "../../lib/phone.svelte.js";
   import { readCard } from "../../lib/share.svelte.js";
 
-  let { onclose } = $props();
+  // onsign gets the sign of a shop, without it nobody looks for one
+  let { onclose, onsign = null } = $props();
   const LOOK_MS = 1400;
   let found = $state([]);
   let card = $state(null);
@@ -17,8 +19,9 @@
 
   async function look() {
     if (!phone.shown || card || busy) return;
-    const { value, why } = await ask("share", "scan");
-    if (!why) found = (Array.isArray(value) ? value : []).map(([token, what, name, picture]) => ({ token, what, name: name || null, picture: picture || null }));
+    const [codes, sign] = await Promise.all([can("codes") ? ask("share", "scan") : { value: [] }, onsign && nearSign()]);
+    if (codes.why && !sign) return;
+    found = [...(sign ? [{ token: "sign", what: "shop", name: sign.name, sign }] : []), ...(Array.isArray(codes.value) ? codes.value : []).map(([token, what, name, picture]) => ({ token, what, name: name || null, picture: picture || null }))];
   }
   onMount(() => {
     look();
@@ -27,6 +30,7 @@
   });
   async function take(one) {
     if (busy) return;
+    if (one.sign) return onsign(one.sign);
     busy = true;
     const got = await request("share", "take", one.token);
     busy = false;
@@ -40,11 +44,11 @@
     {#if !found.length}<div class="sweep" transition:fade={{}}></div><span class="ghost" transition:fade={{}}><Icon name="scan" size={64} width={1.1} /></span>{/if}
     <div class="found">
       {#each found.slice(0, 4) as one (one.token)}
-        <button class="press" onclick={() => take(one)} in:pop={{}}><Avatar name={one.name || ""} picture={one.picture} size={54} /><span><b class="cut">{one.name || t("share_somebody")}</b>{t(`scan_${one.what}`)}</span><Icon name="next1" size={19} width={2.2} /></button>
+        <button class="press" onclick={() => take(one)} in:pop={{}}>{#if one.sign}<i class="rnd shop"><Icon name="shop" size={27} /></i>{:else}<Avatar name={one.name || ""} picture={one.picture} size={54} />{/if}<span><b class="cut">{one.name || t("share_somebody")}</b>{one.sign?.amount ? t("bill_pay_sum", money(one.sign.amount)) : t(`scan_${one.what}`)}</span><Icon name="next1" size={19} width={2.2} /></button>
       {/each}
     </div>
   </div>
-  <p class="says">{t(found.length ? "scan_found" : "scan_text")}</p>
+  <p class="says">{t(found.length ? (onsign ? "scan_pick" : "scan_found") : !onsign ? "scan_text" : can("codes") ? "scan_text_both" : "scan_text_shop")}</p>
 </Page>
 {#if card}<Got {card} title={t(`scan_${card.what}`)} no={t("cancel")} onno={() => (card = null)} onyes={() => { card = null; onclose(); }} onclose={() => (card = null)} />{/if}
 
@@ -128,6 +132,13 @@
     color: #17202e;
     background: linear-gradient(#fff, #eaf0f7);
     box-shadow: 0 18px 30px -16px rgba(0, 0, 0, 0.8);
+  }
+  .shop {
+    flex: none;
+    width: 54px;
+    height: 54px;
+    color: #fff;
+    background: linear-gradient(#36bcff, #0a7fd6);
   }
   button span {
     flex: 1;

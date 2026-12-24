@@ -1053,6 +1053,12 @@ local function fakeBank()
     local numbers = { ["char:one"] = "1000000001", ["char:2"] = "1000000002", ["char:3"] = "1000000003" }
     world.bank = bank
     local function find(to)
+        if type(to) == "table" and to.sign then
+            if to.sign ~= bank.shop then
+                return
+            end
+            to = numbers["char:2"]
+        end
         for identifier, number in pairs(numbers) do
             if type(to) == "table" and to.identifier == identifier or to == number then
                 return identifier, number
@@ -1060,10 +1066,14 @@ local function fakeBank()
         end
     end
     Config.BankReady = function() return bank.on end
-    Config.BankSign = function() return "$" end
+    Config.BankSign = function() return "$", bank.wrapping, "###" end
     Config.BankLook = function(id)
         local identifier = world.players[id].identifier
-        return { accounts = { { number = numbers[identifier], label = "Main", color = "#0aaffb", balance = bank.money[identifier] } }, recent = {}, sign = "$", format = "###", note = 60 }
+        local out = { accounts = { { number = numbers[identifier], label = "Main", color = "#0aaffb", balance = bank.money[identifier] } }, recent = {}, sign = "$", format = "###", note = 60 }
+        for name, value in pairs(bank.has or {}) do
+            out[name] = value
+        end
+        return out
     end
     Config.BankHistory = function(id, number, before, count)
         local identifier = world.players[id].identifier
@@ -1076,7 +1086,7 @@ local function fakeBank()
     Config.BankWho = function(_, _, to, amount)
         local identifier, number = find(to)
         if not identifier then
-            return nil, "bad_number"
+            return nil, type(to) == "table" and to.sign and "too_far" or "bad_number"
         end
         return { number = number, person = identifier, own = false, fee = amount and 3 or 0 }
     end
@@ -1094,6 +1104,9 @@ local function fakeBank()
             return true, bank.refs[ref], false, 3
         end
         local payer, target = world.players[id].identifier, find(to)
+        if not target then
+            return false, "too_far"
+        end
         if bank.money[payer] < amount then
             return false, "no_money"
         end
@@ -1103,6 +1116,90 @@ local function fakeBank()
         return true, bank.refs[ref], false, 3
     end
     Config.BankWatch = function(change) bank.change = change end
+    Config.BankShop = function() return bank.shop and { place = bank.shop, label = "Shop", person = "Two", amount = bank.price } or nil end
+
+    bank.envelopes, bank.wraps, bank.repeats = {}, {}, {}
+    Config.BankWrap = function(id, from, amount, what)
+        Wait(20)
+        bank.asked[#bank.asked + 1] = { "wrap", from, amount, what.ref }
+        if bank.why then
+            return false, bank.why, bank.extra
+        end
+        if not bank.wraps[what.ref] then
+            local payer = world.players[id].identifier
+            bank.money[payer] = bank.money[payer] - amount
+            bank.wraps[what.ref] = 700 + #bank.asked
+            bank.envelopes[bank.wraps[what.ref]] = { state = "open", left = what.shares, shares = what.shares, amount = amount, random = what.random, wish = what.wish, design = what.design, till = 99, by = id, people = {} }
+        end
+        if bank.lost then
+            bank.lost = nil
+            return false, "database"
+        end
+        return true, bank.wraps[what.ref], bank.slow, 0
+    end
+    Config.BankOpen = function(id, number)
+        Wait(20)
+        local e = bank.envelopes[number]
+        for _, p in ipairs(e.people) do
+            if p.by == id then
+                return true, p.amount, true
+            end
+        end
+        if e.by == id then
+            return false, "envelope_own"
+        end
+        if e.left == 0 then
+            return false, "envelope_empty"
+        end
+        e.left = e.left - 1
+        e.state = e.left == 0 and "empty" or "open"
+        e.people[#e.people + 1] = { by = id, person = "P" .. id, amount = e.amount // e.shares, at = 5 }
+        return true, e.amount // e.shares, false
+    end
+    Config.BankEnvelope = function(id, number)
+        local e = bank.envelopes[number]
+        if not e or bank.blind or bank.unread then
+            return nil, bank.unread
+        end
+        local out, people = {}, {}
+        for name, value in pairs(e) do
+            out[name] = value
+        end
+        for i, p in ipairs(e.people) do
+            people[i] = { person = p.person, amount = p.amount, at = p.at, me = p.by == id or nil }
+            out.mine = p.by == id and p.amount or out.mine
+        end
+        out.people, out.own = people, e.by == id
+        return out
+    end
+    Config.BankRepeat = function(id, from, to, amount, what)
+        bank.asked[#bank.asked + 1] = { "repeat", from, type(to) == "table" and to.identifier or to, amount, what.every, what.times, what.note or false }
+        if bank.why then
+            return false, bank.why, bank.extra
+        end
+        bank.repeats[#bank.repeats + 1] = { id = 40 + #bank.repeats, amount = amount, number = 1000000002, person = "Two", mine = true, every = what.every, due = 77 }
+        return true, bank.repeats[#bank.repeats].id, nil, 77
+    end
+    Config.BankRepeats = function(id, number)
+        if numbers[world.players[id].identifier] ~= number then
+            return false, "not_yours"
+        end
+        return bank.repeats
+    end
+    Config.BankRepeatStop = function(_, id)
+        if id ~= 40 then
+            return false, "schedule_gone"
+        end
+        bank.repeats = {}
+        return true
+    end
+    Config.BankAnswer = function(_, id, yes)
+        bank.asked[#bank.asked + 1] = { "answer", id, yes }
+        if bank.why then
+            return false, bank.why, bank.extra
+        end
+        return true, id
+    end
 end
 
 local function run(manifest, block)
@@ -1145,7 +1242,7 @@ local function start(before)
             [2] = { identifier = "char:two", items = {}, job = { name = "none", grade = 0 } },
         },
     }
-    for _, name in ipairs({ "Config", "PhoneText", "PhoneNumber", "PhoneSettings", "PhoneApps", "PhonePicture", "PhoneSecret", "PhonePeople", "PhonePictures", "PhoneServerApps", "PhoneChat", "PhoneCall", "PhoneQuota", "PhoneUse", "PhoneOutbox", "PhoneChats", "PhoneCalls", "PhonePlan", "PhonePlans", "PhoneAround", "PhoneBank", "PhoneMoney", "PhoneBills", "PhoneShare", "PhonePost", "PhoneFeed", "PhoneSong", "PhoneCircle", "PhoneMusic", "PhonePlaylists", "PhoneStories" }) do
+    for _, name in ipairs({ "Config", "PhoneText", "PhoneNumber", "PhoneSettings", "PhoneApps", "PhonePicture", "PhoneSecret", "PhonePeople", "PhonePictures", "PhoneServerApps", "PhoneChat", "PhoneCall", "PhoneQuota", "PhoneUse", "PhoneOutbox", "PhoneChats", "PhoneCalls", "PhonePlan", "PhonePlans", "PhoneAround", "PhoneBank", "PhoneMoney", "PhoneBills", "PhoneOrders", "PhoneEnvelopes", "PhoneShare", "PhonePost", "PhoneFeed", "PhoneSong", "PhoneCircle", "PhoneMusic", "PhonePlaylists", "PhoneStories" }) do
         _G[name] = nil
     end
     local manifest = __read("raven_phone/fxmanifest.lua")
@@ -2620,6 +2717,205 @@ test("a_bill_that_was_paid_from_another_account_is_paid", function()
     pending = false
     eq(select(2, ask(2, "bill", "pay", id, "1000000009")), "bill_paid")
     eq({ bill.people[2], tried }, { 1, { TWO, TWO } })
+end)
+
+--@ An envelope of player 1, the number of its message and what the page got
+local function wrapped(room, amount, shares, random)
+    local made, why = ask(1, "envelope", "make", room, ONE, amount, shares, random, "Good luck", "sun", REF)
+    return made and made[4], why, made
+end
+
+test("a_phone_knows_how_its_bank_writes_before_the_app_is_opened", function()
+    local function first(wrapping, enabled)
+        start(function()
+            Config.Features.envelopes = enabled
+        end)
+        world.bank.wrapping = wrapping
+        fire(1, "open", true, 1, false, true)
+        local data = last("open", 1)[5]
+        return { data.bank, data.sign, data.format, data.wraps or false }
+    end
+    eq(first(true, true), { true, "$", "###", true })
+    eq(first(false, true), { true, "$", "###", false })
+    eq(first(true, false), { true, "$", "###", false })
+end)
+
+test("an_envelope_in_a_chat_is_opened_once_by_whoever_is_in_it", function()
+    local n = town()
+    local room = chatting(n)
+    local message, _, made = wrapped(room, 90, 5, true)
+    eq({ made[5], pushed(2, "message")[1][5][3], pushed(2, "message")[1][5][4] }, { tostring(made[1]), 10, made[5] })
+    eq({ world.bank.envelopes[made[1]].shares, world.bank.envelopes[made[1]].random, world.bank.money["char:one"] }, { 1, false, 4910 })
+    eq(ask(2, "envelope", "look", room, { message + 0.0 }), { { message, "open", 1, 1, 90, false, false, 99, "Good luck", "sun", false } })
+    eq(ask(3, "envelope", "look", room, { message }), {})
+    eq(select(2, ask(3, "envelope", "open", room, message)), "bank_envelope_gone")
+    eq(select(2, ask(3, "envelope", "one", room, message)), "bank_envelope_gone")
+    eq(select(2, ask(1, "envelope", "open", room, message)), "bank_envelope_own")
+    local got = ask(2, "envelope", "open", room, message)
+    eq({ got[1], got[2], got[3][2], got[3][7] }, { 90, false, "empty", 90 })
+    eq({ select(4, table.unpack(pushed(1, "envelope")[1])) }, { room, message, 0, "empty" })
+    eq({ ask(2, "envelope", "open", room, message)[2], #pushed(1, "envelope") }, { true, 0 })
+    eq(ask(1, "envelope", "one", room, message)[2], { { "P2", 90, 5, false, false } })
+end)
+
+test("an_envelope_is_known_by_its_message_after_a_restart_too", function()
+    local n = town()
+    local room = chatting(n)
+    local other = ask(1, "chat", "send", n[3], 1, "hello")[1]
+    local message, _, made = wrapped(room, 90, 1)
+    pass(5000)
+    local text = ask(1, "chat", "send", n[2], 1, made[5])[2]
+    pass(5000)
+    --@ The same envelope in a message nobody remembers
+    CreateThread(function() message = PhoneChats.post(PhoneChats.enter({ uid = 1 }, room), 1, 10, made[5]) end)
+    pass(5000)
+    for _ = 1, 2 do
+        eq(#ask(2, "envelope", "look", room, { message, text, 7, "x", {} }), 1)
+    end
+    eq(ask(1, "envelope", "look", other, { message }), {})
+    eq(select(2, ask(3, "envelope", "open", other, message)), "bank_envelope_gone")
+    eq(ask(2, "chat", "clear", room), 0)
+    eq(ask(2, "envelope", "look", room, { message }), {})
+    world.bank.on = false
+    eq({ ask(1, "envelope", "look", room, { message }) }, { false, "bank_not_ready" })
+    eq(select(2, ask(1, "envelope", "open", room, message)), "bank_not_ready")
+end)
+
+test("an_envelope_for_a_group_hides_how_much_is_in_it_until_it_is_empty", function()
+    local n = town()
+    local room = chatting(n, { n[2], n[3] })
+    local message = wrapped(room, 90, 2, true)
+    eq({ ask(1, "envelope", "look", room, { message })[1][5], ask(2, "envelope", "look", room, { message })[1][5] }, { 90, false })
+    ask(2, "envelope", "open", room, message)
+    eq({ #pushed(1, "envelope"), #pushed(3, "envelope"), pushed(3, "envelope")[1][6] }, { 1, 1, 1 })
+    ask(3, "envelope", "open", room, message)
+    eq(ask(2, "envelope", "look", room, { message })[1][5], 90)
+end)
+
+test("an_envelope_that_is_sent_again_is_the_same_one_with_one_message", function()
+    local n = town()
+    local room = chatting(n)
+    world.bank.lost = true
+    local message, _, made = wrapped(room, 90, 1)
+    eq({ #world.bank.asked, world.bank.money["char:one"], message ~= nil }, { 2, 4910, true })
+    local again = select(3, wrapped(room, 90, 1))
+    eq({ again[1], again[4], again[5], world.bank.money["char:one"], #pushed(2, "message") }, { made[1], message, made[5], 4910, 0 })
+    pass(3 * 3600000)
+    again = select(3, wrapped(room, 90, 1))
+    eq({ again[1], again[4], world.bank.money["char:one"], #pushed(2, "message") }, { made[1], nil, 4910, 0 })
+end)
+
+test("an_envelope_nobody_can_read_right_now_is_not_told_as_gone", function()
+    local n = town()
+    local room = chatting(n)
+    local message = wrapped(room, 90, 1)
+    for _, why in ipairs({ "database", "not_ready" }) do
+        world.bank.unread = why
+        eq({ ask(2, "envelope", "look", room, { message }) }, { false, "bank_" .. why })
+    end
+    world.bank.unread = "envelope_gone"
+    eq(ask(2, "envelope", "look", room, { message }), {})
+    world.bank.unread = nil
+    eq(#ask(2, "envelope", "look", room, { message }), 1)
+end)
+
+test("an_envelope_the_bank_refuses_leaves_no_message", function()
+    local n = town()
+    local room = chatting(n)
+    for _, one in ipairs({ { "envelope_day", 10, "bank_envelope_day" }, { "approval_transfer", nil, "bank_approval_transfer" }, { "database", nil, "bank_database" } }) do
+        world.bank.why, world.bank.extra = one[1], one[2]
+        eq(select(2, wrapped(room, 90, 1)), one[3])
+        eq(#pushed(2, "message"), 0)
+    end
+    world.bank.why = nil
+    eq(select(2, ask(1, "envelope", "make", room, ONE, 0, 1, false, "", "sun", REF)), "bank_bad_amount")
+    eq(select(2, ask(1, "envelope", "make", room, ONE, 5, 1, false, "", "sun", "x")), "failed")
+    eq(select(2, ask(1, "envelope", "make", room, ONE, 5, 1, false, ("x"):rep(61), "sun", REF)), "failed")
+    eq(select(2, ask(3, "envelope", "make", room, "1000000003", 5, 1, false, "", "sun", REF)), "chat_gone")
+    local made = ask(1, "envelope", "make", room, ONE, 5, 1, false, "", "<b>", REF)
+    eq({ world.bank.envelopes[made[1]].design, world.bank.envelopes[made[1]].wish == nil }, { "wave", true })
+    eq(select(2, ask(1, "chat", "send", n[2], 10, tostring(made[1]))), "chat_bad")
+end)
+
+test("what_somebody_got_is_theirs_even_when_the_card_can_not_be_read", function()
+    local n = town()
+    local room = chatting(n)
+    local message = wrapped(room, 90, 1)
+    world.bank.blind = true
+    eq(ask(2, "envelope", "open", room, message), { 90, false, false })
+end)
+
+test("the_sign_of_a_shop_is_scanned_and_paid", function()
+    town()
+    world.bank.has = { signs = true }
+    eq({ bank(1, "look").signs, bank(1, "sign") }, { true, {} })
+    world.bank.shop, world.bank.price = "bakery", 40
+    eq(bank(1, "sign"), { { "bakery", "Shop", "Two", 40 } })
+    eq(bank(1, "who", ONE, "sign", "bakery", 40), { TWO, "char:2", false, 3 })
+    eq(bank(1, "pay", ONE, "sign", "bakery", 40, "", REF)[2], false)
+    eq({ world.bank.money["char:one"], world.bank.money["char:2"] }, { 4960, 140 })
+    world.bank.shop = "garage"
+    eq(select(2, bank(1, "who", ONE, "sign", "bakery", 40)), "bank_too_far")
+    eq(select(2, bank(1, "pay", ONE, "sign", "bakery", 40, "", REF .. "b")), "bank_too_far")
+    eq(select(2, bank(1, "pay", ONE, "sign", {}, 40, "", REF .. "c")), "bank_refused")
+end)
+
+test("a_transfer_repeats_until_somebody_ends_it", function()
+    local n = town()
+    world.bank.has = { schedule = { daily = true, weekly = false, monthly = true, least = 5 } }
+    eq(bank(1, "look").schedule, world.bank.has.schedule)
+    eq(bank(1, "again", ONE, "phone", n[2], 50, "monthly", 0, " rent "), { 40, false, 0, 77 })
+    eq(world.bank.asked[1], { "repeat", ONE, "char:2", 50, "monthly", 0, "rent" })
+    eq(bank(1, "repeats", ONE), { { 40, 50, TWO, "Two", false, true, "monthly", 77, false, false, false } })
+    eq(select(2, bank(1, "repeats", TWO)), "bank_not_yours")
+    eq(select(2, bank(1, "stop", 41)), "bank_schedule_gone")
+    eq({ bank(1, "stop", 40), #bank(1, "repeats", ONE) }, { true, 0 })
+    for _, bad in ipairs({ { "hourly", 0 }, { "daily", -1 }, { "daily", 1.5 }, { 1, 0 } }) do
+        eq(select(2, bank(1, "again", ONE, "phone", n[2], 50, bad[1], bad[2], "")), "failed")
+    end
+    eq(select(2, bank(1, "again", ONE, "sign", "bakery", 50, "daily", 0, "")), "failed")
+    eq(#world.bank.asked, 1)
+    --@ The bank has no reference for these, so without an answer it must not be sent again
+    world.bank.why = "database"
+    eq(select(2, bank(1, "again", ONE, "account", TWO, 50, "daily", 3, "")), "bank_repeat_unknown")
+    eq(#world.bank.asked, 2)
+    world.bank.why, world.bank.extra = "schedule_most", 5
+    eq({ select(2, bank(1, "again", ONE, "account", TWO, 50, "daily", 3, "")) }, { "bank_schedule_most", 5 })
+end)
+
+test("what_waits_for_a_second_person_is_answered_on_the_phone", function()
+    town()
+    eq(bank(1, "look").approvals, false)
+    world.bank.has = { approvals = { { id = 9, kind = "transfer", number = 1000000001, amount = 60000, who = "Two", other = 1000000002, person = "Three", till = 88 }, { id = 10, kind = "payall", number = 1000000001, amount = 5, me = true, people = 4, till = 89 } } }
+    eq(bank(1, "look").approvals, {
+        { 9, "transfer", ONE, 60000, "Two", false, TWO, false, "Three", false, false, 88 }, { 10, "payall", ONE, 5, false, true, false, 4, false, false, false, 89 },
+    })
+    eq(bank(1, "judge", 9, true), true)
+    eq(world.bank.asked[1], { "answer", 9, true })
+    eq({ select(2, bank(1, "judge", 9, 1)), select(2, bank(1, "judge", "9", true)) }, { "failed", "failed" })
+    world.bank.why = "approval_gone"
+    eq(select(2, bank(1, "judge", 9, false)), "bank_approval_gone")
+end)
+
+test("envelopes_signs_repeating_and_approvals_have_a_switch_each", function()
+    local has = { signs = true, envelope = { most = 1, shares = 2 }, schedule = { daily = true }, approvals = {} }
+    local n = town(function()
+        for _, name in ipairs({ "envelopes", "signs", "schedules", "approvals" }) do
+            Config.Features[name] = false
+        end
+    end)
+    world.bank.has = has
+    local look = bank(1, "look")
+    eq({ look.signs, look.envelope, look.schedule, look.approvals }, { false, false, false, false })
+    eq({ bank(1, "sign"), bank(1, "repeats", ONE), bank(1, "again", ONE, "phone", n[2], 5, "daily", 0, ""), bank(1, "stop", 1), bank(1, "judge", 1, true) },
+        { "silent", "silent", "silent", "silent", "silent" })
+    eq(select(2, bank(1, "who", ONE, "sign", "bakery")), "bank_refused")
+    eq(world.net.envelope, nil)
+    n = town(function() Config.Features.transfer = false end)
+    world.bank.has = has
+    look = bank(1, "look")
+    eq({ look.signs, look.envelope, look.schedule, look.approvals }, { false, false, false, {} })
+    eq({ bank(1, "sign"), ask(1, "envelope", "make", 1, ONE, 5, 1, false, "", "sun", REF) }, { "silent", "silent" })
 end)
 
 test("without_an_answer_the_bank_is_asked_once_more_with_the_same_ref", function()

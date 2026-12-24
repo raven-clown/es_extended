@@ -276,7 +276,7 @@ end
 
 RegisterNetEvent("raven_phone:answer", finish)
 
-local EVENTS <const> = { self = true, plan = true, bank = true, share = true, bill = true, feed = true, story = Config.Features.stories, music = true, picture = true, app = true, chat = true, call = Config.Calls.enable }
+local EVENTS <const> = { self = true, plan = true, bank = true, share = true, bill = true, envelope = Config.Features.envelopes, feed = true, story = Config.Features.stories, music = true, picture = true, app = true, chat = true, call = Config.Calls.enable }
 
 --@ { event, what, args, count }. Empty places in args are false, a list with holes does not survive the way
 RegisterNUICallback("ask", function(data, cb)
@@ -454,7 +454,7 @@ RegisterNUICallback("ready", function(_, cb)
             messages = { length = M.length, page = M.page, unsend = M.unsend, people = M.people, groupName = M.groupName, nick = M.nick, themes = M.themes, pins = M.pins, mute = M.mute },
             features = Config.Features, plans = Config.Plans, vibrate = Config.Vibrate, around = Config.Around, quiet = Config.Quiet, alarm = Config.Alarm, motion = Config.Motion,
             calls = { enable = Config.Calls.enable, people = Config.Calls.people, hide = Config.Calls.hide, speaker = Config.Calls.speaker.enable, services = services },
-            share = { wait = Config.Share.wait, minutes = Config.Share.minutes }, bills = { note = Config.Bills.note }, feed = { length = Config.Feed.length, pictures = Config.Feed.pictures },
+            share = { wait = Config.Share.wait, minutes = Config.Share.minutes }, bills = { note = Config.Bills.note }, envelopes = Config.Envelopes, feed = { length = Config.Feed.length, pictures = Config.Feed.pictures },
             stories = { length = S.length, seconds = S.seconds, papers = S.papers, hours = S.hours }, music = { clips = T.clips, player = T.player, cover = T.cover, large = T.large, name = T.name, volume = T.speaker.volume },
             pictures = {
                 enable = P.enable, ways = P.ways, hosts = P.hosts, side = P.side, size = P.size, linkSize = P.linkSize, quality = P.quality, smallSide = P.smallSide, smallSize = P.smallSize,
@@ -587,7 +587,7 @@ local function notify(value)
 end
 
 --@ Of messages, for a page that shows them right away
-local LIVE <const> = { message = true, read = true, typing = true, react = true, unsent = true, room = true, gone = true, plan = true, bank = true, bill = true, share = true, feed = true }
+local LIVE <const> = { message = true, read = true, typing = true, react = true, unsent = true, room = true, gone = true, plan = true, bank = true, bill = true, envelope = true, share = true, feed = true }
 
 RegisterNetEvent("raven_phone:push", function(what, a, b, ...)
     if what == "notice" then

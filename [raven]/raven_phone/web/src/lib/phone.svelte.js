@@ -28,6 +28,8 @@ export const phone = $state({
   addons: [],
   // Whether a bank runs, without one there is no bank app
   bank: false,
+  // Whether that bank has envelopes, null when nobody asked it yet
+  wraps: false,
   job: null,
   badges: {},
   notices: [],

@@ -9,6 +9,7 @@ export const DATE = 6;
 export const ACCOUNT = 7;
 export const BILL = 8;
 export const PAID = 9;
+export const ENVELOPE = 10;
 export const PAIR = 1;
 export const GROUP = 2;
 export const SERVICE = 3;
@@ -36,6 +37,7 @@ export function readBody(kind, body) {
     return { id: Number(id), at: Number(at) || 0, title: rest.join(" ") };
   }
   if (kind === ACCOUNT) return { number: text };
+  if (kind === ENVELOPE) return { id: Number(text) };
   if (kind === BILL) {
     const [id, amount, count, ...rest] = text.split(" ");
     return { id: Number(id), amount: Number(amount) || 0, count: Number(count) || 1, note: rest.join(" ") };
@@ -55,6 +57,12 @@ export function readBody(kind, body) {
   }
   return { text };
 }
+
+const or = (v) => (v === false || v === undefined ? null : v);
+// An envelope the way the server packs it. mine is what I got out of it, amount is unknown as long as it is a secret
+export const readEnvelope = ([message, state, left, shares, amount, own, mine, till, wish, design, random]) => ({ message, state, left, shares, amount: or(amount), own, mine: or(mine), till, wish: wish || "", design: design || null, random });
+// Nobody is told when its time is over
+export const stateOf = (one, now) => ((one.state === "open" || one.state === "waiting") && one.till * 1000 <= now ? "over" : one.state);
 
 const day = (at) => new Date(at).toDateString();
 

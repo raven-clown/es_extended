@@ -9,12 +9,15 @@
   import Skeleton from "../components/Skeleton.svelte";
   import Share from "../components/share/Share.svelte";
   import Pay from "../components/bank/Pay.svelte";
+  import Repeats from "../components/bank/Repeats.svelte";
+  import Waits from "../components/bank/Waits.svelte";
   import Slip from "../components/bank/Slip.svelte";
   import Stack from "../components/bank/Stack.svelte";
   import Ways from "../components/bank/Ways.svelte";
-  import { account, bank, books, byNumber, canPay, loadBank, money, nameOf, readBook, reopen } from "../lib/bank.svelte.js";
+  import { account, bank, books, byNumber, canPay, dateOf, loadBank, money, nameOf, readBook, reopen } from "../lib/bank.svelte.js";
   import { copyText } from "../lib/copy.js";
   import { byDay } from "../lib/money.js";
+  import { fold, ms } from "../lib/motion.js";
   import { can, change, number, phone, say, t } from "../lib/phone.svelte.js";
   import { clockOf } from "../lib/rules.js";
 
@@ -23,9 +26,12 @@
   let to = $state(null);
   let slip = $state(null);
   let sharing = $state(false);
+  let listing = $state(false);
+  let judging = $state(false);
 
   const here = $derived(active && phone.shown && !phone.locked);
   const book = $derived(bank.at ? books[bank.at] : null);
+  const waiting = $derived((can("approvals") && bank.waits?.length) || 0);
   const days = $derived(byDay(book?.rows || []));
 
   let seen = false;
@@ -72,10 +78,22 @@
   const subOf = (r) => [clockOf(r.at * 1000, phone.settings.hour24 !== false), r.kind === "script" ? null : r.note || r.place].filter(Boolean).join("  ");
   const covered = $derived(phone.settings?.cover);
 
+  // The page of what was done covers the way there, which leaves unseen
+  function leaveWay() {
+    const was = to;
+    setTimeout(() => {
+      if (to !== was) return;
+      to = null;
+      picking = false;
+    }, ms("page"));
+  }
   function done(value) {
-    to = null;
-    picking = false;
-    if (can("slip")) slip = { ...value, fresh: true };
+    leaveWay();
+    if (value.repeats) {
+      say(value.waiting ? t("bank_waiting") : value.next ? t("repeat_set", dateOf(value.next)) : t("bank_sent"));
+      bank.at = value.own;
+      listing = value.next > 0;
+    } else if (can("slip")) slip = { ...value, fresh: true };
     else say(t(value.waiting ? "bank_waiting" : "bank_sent"));
   }
   function again() {
@@ -94,7 +112,7 @@
 
   {#if !bank.accounts}
     {#if bank.failed}<Empty icon="bank" title={t("bank_closed")} text={bank.failed}><button class="btn main press" onclick={() => { bank.failed = null; loadBank(); }}>{t("try_again")}</button></Empty>
-    {:else}<Skeleton rows={1} height={206} /><div style="margin-top:86px"><Skeleton rows={6} height={64} /></div>{/if}
+    {:else}<Skeleton rows={1} height={206} /><Skeleton rows={6} height={63} top={143} />{/if}
   {:else if !bank.accounts.length}<Empty icon="bank" title={t("bank_none")} />
   {:else}
     <Stack />
@@ -102,9 +120,15 @@
       {#if canPay()}<button class="btn main press" onclick={() => (picking = true)}><Icon name="send" size={21} />{t("bank_send")}</button>{/if}
       <button class="btn press" onclick={() => (sharing = true)}><Icon name="in" size={21} />{t("bank_get")}</button>
     </div>
+    {#if (can("approvals") && bank.waits) || (canPay() && can("schedules") && bank.schedule)}
+      <div class="group extra">
+        {#if waiting}<div transition:fold={{}}><Row icon="people" label={t("waits")} text={t("waits_text")} value={waiting} go onclick={() => (judging = true)} /></div>{/if}
+        {#if canPay() && can("schedules") && bank.schedule}<div><Row icon="repeat" label={t("repeats")} go onclick={() => (listing = true)} /></div>{/if}
+      </div>
+    {/if}
     {#key bank.at}
       {#if book?.failed && !book.rows}<p class="hint">{book.failed}</p>
-      {:else if !book?.rows}<Skeleton rows={6} height={64} />
+      {:else if !book?.rows}<Skeleton rows={6} height={63} top={57} />
       {:else if !days.length}<Empty icon="note" title={t("bank_nothing")} text={t("bank_nothing_text")} />
       {:else}
         {#each days as day (day.day)}
@@ -127,6 +151,8 @@
 
 {#if picking && bank.accounts}<Ways onclose={() => (picking = false)} onpick={(value) => (to = value)} />{/if}
 {#if to && bank.accounts}<Pay {to} onclose={() => (to = null)} ondone={done} />{/if}
+{#if listing && byNumber(bank.at)}<Repeats onclose={() => (listing = false)} />{/if}
+{#if judging && bank.accounts}<Waits onclose={() => (judging = false)} />{/if}
 {#if slip}
   <Page title={t("bank_slip")} onback={() => (slip = null)}>
     <Slip row={slip.row} own={slip.own} waiting={slip.waiting} fresh={slip.fresh} />
@@ -160,6 +186,12 @@
   .do .btn:not(.main) {
     background: var(--card);
     box-shadow: var(--card-hi);
+  }
+  .extra {
+    margin-top: 14px;
+  }
+  .extra > div + div {
+    border-top: 1px solid var(--line);
   }
   .one {
     grid-template-columns: 1fr;

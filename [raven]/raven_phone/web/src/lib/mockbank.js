@@ -22,20 +22,38 @@ export function bankOf({ thai, empty, push }) {
     ats.forEach((at, i) => add("1004827153", at, ...kinds[(61 - i) % kinds.length]));
     add("1107730942", now - 90000, "transfer", 50000, { note: thai ? "ออมเดือนนี้" : "This month" });
   }
-  const find = (by, value) => (by === "phone" ? phones[value] : people[value] || accounts.some((a) => a[0] === value) ? (by === "phone" ? phones[value] : value) : null);
+  const find = (by, value) => (by === "sign" ? "1001112223" : by === "phone" ? phones[value] : people[value] || accounts.some((a) => a[0] === value) ? (by === "phone" ? phones[value] : value) : null);
   const fee = (own, amount) => (own || !amount ? 0 : 10);
   const check = (from, by, value, amount) => {
     const to = find(by, value);
     if (!to) return [false, by === "phone" ? "number_none" : "bank_bad_number"];
-    if (to === from) return [false, "bank_same_account"];
+    if (to === from) return [to, false, true, amount ? 10 : 0];
     if (amount > 100000) return [false, "bank_most", 100000];
     const own = accounts.some((a) => a[0] === to);
     return [to, people[to] || false, own, fee(own, amount)];
   };
+  const has = (name) => !new URLSearchParams(location.search).get("bankoff")?.split(",").includes(name);
+  const more = () => ({
+    signs: has("signs"), envelope: has("envelope") && { most: 100000, shares: 20, random: true, hours: 24, own: new URLSearchParams(location.search).has("ownpart") },
+    schedule: has("schedule") && { daily: true, weekly: true, monthly: true, least: 1 }, approvals: has("approvals") && waits,
+  });
+  const day = 86400;
+  let waits = empty ? [] : [[31, "transfer", "1105518260", 60000, names[1], false, "1007778889", false, names[2], false, thai ? "ค่าหลังคา" : "The roof", now + day], [32, "withdraw", "1105518260", 25000, false, true, false, false, false, false, false, now + day / 2], [33, "payall", "1105518260", 48000, names[3], false, false, 6, false, false, false, now + day / 3]];
+  let repeats = empty ? [] : [[41, 12000, "1001112223", names[0], false, true, "monthly", now + 9 * day, false, false, thai ? "ค่าเช่าร้าน" : "Rent of the shop"], [42, 500, "1002223334", names[3], names[1], false, "weekly", now + 3 * day, 6, 1, false]];
   return {
-    look: () => ({ accounts: accounts.map((a) => [...a]), recent: empty ? [] : Object.entries(people).map(([number, person]) => [number, person]), sign: "$", format: "###-#-#####-#", note: 60, phones: true, page: 25 }),
+    look: () => ({ accounts: accounts.map((a) => [...a]), recent: empty ? [] : Object.entries(people).map(([number, person]) => [number, person]), sign: "$", format: "###-#-#####-#", note: 60, phones: true, page: 25, ...more() }),
     past: (number, before) => (books[number] || []).filter((r) => !before || r[0] < before).sort((a, b) => b[0] - a[0]).slice(0, 25),
     who: check,
+    sign: () => (new URLSearchParams(location.search).has("nosign") ? [] : [["bakery", thai ? "ร้านขนมปังหัวมุม" : "The corner bakery", names[0], new URLSearchParams(location.search).has("price") ? 240 : false]]),
+    repeats: () => repeats,
+    again: (from, by, value, amount, every, times, note) => {
+      const [to, person] = check(from, by, value, amount);
+      if (!to) return [to, person];
+      repeats = [...repeats, [(id += 1), amount, to, person, false, true, every, now + { daily: 1, weekly: 7, monthly: 30 }[every] * day, times > 1 ? times - 1 : false, false, note || false]];
+      return [id, false, 0, repeats.at(-1)[7]];
+    },
+    stop: (n) => ((repeats = repeats.filter((r) => r[0] !== n)), true),
+    judge: (n) => ((waits = waits.filter((w) => w[0] !== n)), true),
     pay: (from, by, value, amount, note) => {
       const [to, person, own, cost] = check(from, by, value, amount);
       if (!to) return [to, person, own];

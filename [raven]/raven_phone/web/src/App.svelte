@@ -7,6 +7,7 @@
   import { forgetChats, onLive, onPlanned } from "./lib/chats.svelte.js";
   import { bank, forgetBank, onBank, onBanks } from "./lib/bank.svelte.js";
   import { forgetBills, onBill } from "./lib/bills.svelte.js";
+  import { forgetEnvelopes, onEnvelope } from "./lib/envelopes.svelte.js";
   import { forgetShare, onShare } from "./lib/share.svelte.js";
   import { forgetFeed, onFeed } from "./lib/feed.svelte.js";
   import { forgetMusic, hearMusic, holdMusic, music, musicVolume, stopMusic } from "./lib/music.svelte.js";
@@ -58,6 +59,7 @@
     forgetPlans();
     forgetBank();
     forgetBills();
+    forgetEnvelopes();
     forgetShare();
     forgetFeed();
     forgetStories();
@@ -98,7 +100,9 @@
       phone.settings = { ...settings, mute: Array.isArray(settings.mute) ? {} : settings.mute };
       phone.me = { uid, number, name, about: about || "", picture: picture || null, named: named || null, code: code || null };
       phone.bank = data.bank === true;
+      phone.wraps = data.wraps === true;
       if (data.sign) bank.sign = data.sign;
+      if (data.format) bank.format = data.format;
       phone.booted = true;
       phone.opened = [];
       phone.app = null;
@@ -135,11 +139,14 @@
     notice: (m) => notify(m.notice),
     calls: onCalls,
     live(m) {
-      const run = { plan: onPlan, bank: onBank, bill: onBill, share: onShare, feed: onFeed }[m.what];
+      const run = { plan: onPlan, bank: onBank, bill: onBill, envelope: onEnvelope, share: onShare, feed: onFeed }[m.what];
       if (run) run(m.args, m.has);
       else onLive(m);
     },
-    banks: (m) => onBanks(m.on === true),
+    banks(m) {
+      onBanks(m.on === true);
+      forgetEnvelopes();
+    },
     goto: goTo,
     refresh: (m) => (phone.refresh = { ...m, seq: Math.random() }),
     near: (m) => hearNear(phone.cfg.tones, m),

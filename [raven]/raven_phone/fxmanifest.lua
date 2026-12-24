@@ -5,7 +5,7 @@ lua54 "yes"
 name "raven_phone"
 description "A phone: lock and home screen, calls, messages, contacts, pictures from outside the game, clock, calendar, notes, weather, calculator, a world chat with stories, music, a bank app for raven_banking and an app store other resources add their apps to"
 author "raven-clown"
-version "1.3.0"
+version "1.4.0"
 
 dependencies {
     "raven_core",
@@ -85,7 +85,9 @@ server_scripts {
     "server/around.lua",
     "server/plans.lua",
     "server/bank.lua",
+    "server/orders.lua",
     "server/bills.lua",
+    "server/envelopes.lua",
     "server/share.lua",
     "server/circle.lua",
     "server/feed.lua",
