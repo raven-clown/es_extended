@@ -63,7 +63,7 @@ local function boot(change)
     if change then
         change(Config)
     end
-    for _, file in ipairs({ "number", "limits", "move", "wire", "features", "rights", "book" }) do
+    for _, file in ipairs({ "number", "limits", "move", "wire", "envelope", "features", "rights", "book" }) do
         load_module("raven_banking/shared/domain/" .. file .. ".lua")
     end
     RavenPoints = {
@@ -109,6 +109,24 @@ test("the key asks the server, and the page gets words for the numbers", functio
     eq(page.kinds, {}, "nothing can be opened at an ATM")
     eq(page.rules.open, false)
     eq(world.focus, true)
+end)
+
+test("a sign shows who gets the money, and is gone when signs are off", function()
+    local function sign(config)
+        config.Places[3] = { name = "garage", channel = "sign", label = "Garage", pays = "job:mechanic", amount = 250, points = vector3(5.0, 0.0, 0.0) }
+    end
+    boot(sign)
+    eq(#world.points, 3)
+    eq(world.points[3].text, Config.Locale.press_sign)
+    world.active = world.points[3]
+    world.handlers["raven_banking:show"](3, 1, BankBook.new(Config).channel("sign").index, pack(), 900, nil, { OWN, "Mechanic" })
+    local page = world.page[1]
+    eq({ page.screen, page.title, page.payee.number, page.payee.person, page.payee.amount, page.features.slip }, { "sign", "Garage", OWN, "Mechanic", 250, true })
+    boot(function(config)
+        sign(config)
+        config.Features.signs = false
+    end)
+    eq(#world.points, 2)
 end)
 
 test("a player who walked on does not get the window", function()
@@ -267,7 +285,7 @@ test("an account of somebody else has their name and only what the member may do
     eq({ police.name, police.job, police.frozen, police.why }, { "Police", true, "Tax", Config.Locale.off_duty })
     local invite = page.invites[1]
     eq({ #page.invites, invite.name, invite.person, invite.rights == nil }, { 1, "Couple account", "Sara B.", true }, "an account of two has no rights to read")
-    eq(page.features, { number = true, playerId = true, notice = true })
+    eq(page.features, { number = true, playerId = true, notice = true, slip = true })
     eq({ #page.rights.list, page.rights.out, page.rights.people, #page.rights.sets }, { #R.LIST, R.OUT, R.BIT.people, #Config.RightSets })
 end)
 
@@ -278,7 +296,7 @@ test("a feature that is off is off in the window", function()
         config.Features.number = false
     end)
     local page = show(pack())
-    eq(page.features, { number = false, playerId = false, notice = true })
+    eq(page.features, { number = false, playerId = false, notice = true, slip = true })
     for _, kind in ipairs(page.kinds) do
         eq(kind.people, nil, "nothing with members can be opened")
     end

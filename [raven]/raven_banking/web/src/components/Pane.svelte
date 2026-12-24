@@ -12,7 +12,7 @@
   import { has } from "../lib/people.js";
   import { counted, isFull } from "../lib/rules.js";
 
-  let { mode, account, brief = false, leave = null } = $props();
+  let { mode, account, brief = false, leave = null, payee = null, done = null } = $props();
 
   let typed = $state("");
   let to = $state(null);
@@ -28,7 +28,9 @@
 
   const number = $derived(account?.number);
   const moves = $derived(["deposit", "withdraw", "transfer"].includes(mode));
-  const amount = $derived(Number(typed) || 0);
+  const set = $derived(payee?.amount ?? null);
+  const goal = $derived(payee ?? to);
+  const amount = $derived(set ?? (Number(typed) || 0));
   const sum = $derived(moves ? sumOf(mode, amount, account) : null);
   const why = $derived(moves ? whyText(sum, account) : "");
   const owns = $derived(!account?.role || account.role === "owner" || account.role === "partner");
@@ -47,7 +49,7 @@
   const kind = $derived(bank.kinds.find((k) => k.index === kindIndex) ?? bank.kinds[0]);
   const full = $derived(mode === "create" && isFull(bank.accounts, kind));
   const poor = $derived(mode === "create" && kind?.price && (kind.price.cash ? bank.cash : (bank.accounts.find((a) => a.main)?.balance ?? Infinity)) < kind.price.count);
-  const ready = $derived(!bank.busy && (moves ? !sum.why && (mode !== "transfer" || (to && to.number !== account?.number)) : mode === "create" ? kind && !full && !poor : name.trim() !== account?.own || color !== account?.color || notice !== (account?.notice ?? 0)));
+  const ready = $derived(!bank.busy && (moves ? !sum.why && (mode !== "transfer" || (goal && goal.number !== account?.number)) : mode === "create" ? kind && !full && !poor : name.trim() !== account?.own || color !== account?.color || notice !== (account?.notice ?? 0)));
   const amounts = $derived(moves ? bank.quick.slice(0, 5) : []);
   const face = $derived(
     mode === "create"
@@ -75,7 +77,7 @@
   });
 
   $effect(() => {
-    if (mode === "deposit" || mode === "withdraw") tick().then(() => field?.focus());
+    if (mode === "deposit" || mode === "withdraw" || (payee && set === null)) tick().then(() => field?.focus());
   });
 
   function put(value) {
@@ -107,9 +109,10 @@
     if (!ready) return;
     const own = number;
     const did = mode;
-    const target = to?.number;
+    const target = goal?.number;
+    const count = amount;
     let answer;
-    if (moves) answer = await send(mode, { number: own, amount, to: to?.number, note: note.trim() || undefined });
+    if (moves) answer = await send(mode, { number: own, amount, to: target, note: note.trim() || undefined });
     else if (mode === "create") answer = await send("create", { kind: kind.index, color, name: name.trim() || undefined });
     else answer = await send("settings", { number: own, color, name: name.trim() || undefined, notice: account.many ? notice : undefined });
     if (answer.ok && did === "transfer" && to?.number === target) {
@@ -122,6 +125,7 @@
       if (did === "deposit" || did === "withdraw") tick().then(() => field?.focus());
     }
     say(answer);
+    if (answer.ok) done?.(answer, count);
   }
 
   async function run(name) {
@@ -135,7 +139,7 @@
   );
 
   const button = $derived(
-    moves ? fill(t(`do_${mode}`), amount > 0 ? money(amount) : "").trim() : t(mode === "create" ? "do_open" : "save"),
+    moves ? fill(t(payee ? "do_pay" : `do_${mode}`), amount > 0 ? money(amount) : "").trim() : t(mode === "create" ? "do_open" : "save"),
   );
 </script>
 
@@ -143,8 +147,10 @@
   {#key mode}
     <div class="inner" in:dissolve>
       {#if moves}
-        {#if mode === "transfer"}<Recipient bind:to {account} onpick={() => field?.focus()} />{/if}
-        {#if mode !== "transfer" || to}
+        {#if mode === "transfer" && !payee}<Recipient bind:to {account} onpick={() => field?.focus()} />{/if}
+        {#if set !== null}
+          <div class="amount set" class:bad={why}><span>{t("amount")}</span><span class="big"><span>{money(set)}</span></span><em></em></div>
+        {:else if mode !== "transfer" || goal}
           <label class="amount" class:bad={why} style="--fit:{typed.length > 10 ? 25 : typed.length > 7 ? 31 : 38}">
             <span>{t("amount")}</span>
             <span class="big"><i class:on={typed}>{bank.currency}</i><span class="fit"><u>{typed ? num(typed) : "0"}</u><input bind:this={field} inputmode="numeric" maxlength="16" placeholder="0" aria-label={t("amount")} value={typed ? num(typed) : ""} oninput={type} /></span></span>
@@ -159,6 +165,8 @@
           {#if mode === "transfer" && !brief}
             <input class="field" maxlength={bank.noteMost} placeholder={t("note")} aria-label={t("note")} bind:value={note} />
           {/if}
+        {/if}
+        {#if mode !== "transfer" || goal}
           <dl>
             <div><dt>{t("fee")}</dt><dd>{sum.fee > 0 ? money(sum.fee) : t("no_fee")}</dd></div>
             {#if account?.balance != null}<div><dt>{t("after")}</dt><dd>{money(sum.why ? account.balance : sum.after)}</dd></div>{/if}
@@ -210,7 +218,7 @@
         {#if mayLeave}<button type="button" class="act" onclick={() => ((asking = "leave"), (said = null))}>{t("leave")}</button>{/if}
         {#if mayClose && account.closing !== "mine"}<button type="button" class="act" onclick={() => ((asking = "close"), (said = null))}>{t("close_account")}</button>{/if}
       {/if}
-      {#if mode !== "transfer" || to}
+      {#if mode !== "transfer" || goal}
         <div class="last">
           {#if !moves && leave}<button type="button" class="act" class:wide={mode === "settings" && !change} onclick={leave}>{t("back")}</button>{/if}
           {#if mode !== "settings" || change}<button type="submit" class="act go" disabled={!ready}>{button}</button>{/if}
@@ -246,6 +254,13 @@
     color: var(--muted);
     cursor: text;
     transition: box-shadow var(--dur-fast) var(--ease);
+  }
+  .amount.set {
+    --fit: 38;
+    cursor: default;
+  }
+  .set .big {
+    color: var(--text);
   }
   .amount:focus-within {
     box-shadow: var(--hi), 0 0 0 calc(1 * var(--u)) var(--accent-line);

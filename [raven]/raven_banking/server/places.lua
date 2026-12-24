@@ -50,7 +50,7 @@ end
 ---@return table|nil spot { place, point = number, coords, radius }
 function Places.spot(playerId, placeIndex, pointIndex)
     local place = math.type(placeIndex) == "integer" and book.places[placeIndex]
-    if not place or math.type(pointIndex) ~= "integer" then
+    if not place or math.type(pointIndex) ~= "integer" or not book.stands(place) then
         return nil
     end
     if pointIndex == BankBook.LOOSE then
@@ -62,6 +62,24 @@ function Places.spot(playerId, placeIndex, pointIndex)
     end
     local point = place.at[pointIndex]
     return point and { place = place, point = pointIndex, coords = vector3(point.coords.x, point.coords.y, point.coords.z), radius = point.radius } or nil
+end
+
+--@ The closest sign a player can scan from where they are
+---@return table|nil place, vector3|nil coords
+function Places.sign(playerId)
+    local ped = GetPlayerPed(playerId)
+    local here, best, at, closest = ped ~= 0 and GetEntityCoords(ped), nil, nil, nil
+    for _, place in ipairs(here and book.places or {}) do
+        local signs = place.pays and place.rules.features.signs
+        for _, point in ipairs(signs and (not place.bucket or GetPlayerRoutingBucket(playerId) == place.bucket) and place.points or {}) do
+            local coords = vector3(point.coords.x, point.coords.y, point.coords.z)
+            local gap = #(here - coords)
+            if gap <= signs.reach and (not closest or gap < closest) then
+                best, at, closest = place, coords, gap
+            end
+        end
+    end
+    return best, at
 end
 
 --@ Why the bank can not be used here and now

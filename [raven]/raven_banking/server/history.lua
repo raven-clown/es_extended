@@ -41,7 +41,7 @@ end
 
 function History.add(account, entry)
     growing[account] = nil
-    return add(account, entry)
+    return add(account, entry)[2]
 end
 
 --@ The next row of this account stands on its own

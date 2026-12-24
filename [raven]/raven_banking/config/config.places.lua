@@ -17,6 +17,8 @@
 --@ accounts  { "personal" } only these kinds of accounts
 --@ hours     { from = "08:00", to = "20:00", days = { "mon", "tue" } } or a list of them, in the time of the server
 --@ bucket    only in this dimension
+--@ pays      "job:mechanic" or "110-2-34567-8", the account a sign is for. Only with a channel that has the screen "sign"
+--@ amount    the only amount a sign takes, for example the price of an entry. Without it the player types one
 --@ deposit, withdraw, transfer, history, open, close, settings, members, features   fields of the channel that are different here:
 --@           withdraw = { most = 20000, fee = { flat = 50 } }
 
@@ -24,6 +26,12 @@ local BLIP <const> = { sprite = 108, color = 2, scale = 0.8 }
 local MARKER <const> = { sprite = 27, size = 1.0, distance = 8.0 }
 
 Config.Places = {
+    --@ A sign to pay at. Take enable away and put it where your shop is
+    {
+        name = "mechanic_sign", enable = false, channel = "sign", label = "Mechanic", pays = "job:mechanic", points = vector3(-347.3, -133.3, 39.0), radius = 1.5, marker = MARKER,
+        title = { text = "Pay here", offset = 0.85 },
+    },
+
     { name = "atm", channel = "atm", radius = 1.6, points = Config.AtmPoints, models = { "prop_atm_01", "prop_atm_02", "prop_atm_03", "prop_fleeca_atm" } },
 
     { name = "legion", channel = "branch", label = "Fleeca, Legion Square", points = vector3(149.9, -1040.5, 29.37), blip = BLIP, marker = MARKER },

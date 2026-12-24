@@ -12,7 +12,7 @@ Config.Hooks.WillOpen = function(playerId, place)
     return true
 end
 
---@ Before money moves. action is "deposit", "withdraw" or "transfer", target is the account a transfer goes to
+--@ Before money moves. action is "deposit", "withdraw", "transfer" or "envelope", target is the account a transfer goes to
 Config.Hooks.WillMove = function(playerId, action, account, amount, target)
     return true
 end
@@ -49,7 +49,7 @@ end
 Config.Hooks.Closed = function(playerId, place)
 end
 
---@ A player moved money. target is nil for deposit and withdraw
+--@ A player moved money. target is only there for a transfer
 Config.Hooks.Moved = function(playerId, action, account, amount, fee, target)
 end
 

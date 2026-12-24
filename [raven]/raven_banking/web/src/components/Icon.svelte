@@ -33,6 +33,14 @@
     <path d="M12 3.500 19 6v5.500c0 4.300-2.900 7.400-7 9-4.100-1.600-7-4.700-7-9V6zM9 11.800l2.200 2.200 4-4.200" />
   {:else if name === "left"}
     <path d="m14.500 6-6 6 6 6" />
+  {:else if name === "down"}
+    <path d="M12 5v13M6.500 12.500 12 18l5.500-5.500" />
+  {:else if name === "qr"}
+    <rect x="4" y="4" width="6" height="6" rx="1" /><rect x="14" y="4" width="6" height="6" rx="1" /><rect x="4" y="14" width="6" height="6" rx="1" /><path d="M14 14h2.500v2.500M20 14v.01M14 20v-.01M17 20h3v-3" />
+  {:else if name === "envelope"}
+    <rect x="6" y="3.500" width="12" height="17" rx="1.500" /><path d="M6 8.500c3.500 2.600 8.500 2.600 12 0" /><circle cx="12" cy="11" r="1.700" />
+  {:else if name === "refund"}
+    <path d="M9 13.500 4.500 9 9 4.500M4.500 9H15a4.800 4.800 0 0 1 0 9.500H9" />
   {:else if name === "right"}
     <path d="m9.500 6 6 6-6 6" />
   {:else if name === "check"}

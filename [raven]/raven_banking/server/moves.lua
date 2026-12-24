@@ -7,7 +7,7 @@ BankMoves = {}
 --@   { account = account }                  any other account
 --@   nil                                    a script, the money comes from nowhere or is gone
 
-local Moves, M, Locks, History, Main, People = BankMoves, BankMove, BankLocks, BankHistory, BankMain, BankPeople
+local Moves, M, Locks, History, Main, People, Changes = BankMoves, BankMove, BankLocks, BankHistory, BankMain, BankPeople, BankChanges
 
 local PATIENCE <const> = math.max(60, tonumber(Config.Settle.giveUp) or 900)
 local EVERY <const> = math.max(10, tonumber(Config.Settle.every) or 60)
@@ -118,6 +118,7 @@ local function bring(move, person, stamps, after)
         return nil
     end
     unmark(person, move.id)
+    Changes.rows({ stamps.source, stamps.target })
     return now
 end
 
@@ -151,6 +152,7 @@ local function close(move, person, stamp, after)
         Config.DatabaseGiven(move, { target = stamp }, after)
         local ok, now = stateOf(move.id)
         if ok and now and now.state == M.DONE then
+            Changes.rows({ stamp })
             return unmark(person, mark)
         end
     end
@@ -247,6 +249,7 @@ local function send(move, to)
         end
         return false, "no_money"
     end
+    Changes.rows({ stamps.source, stamps.target })
     if now.state == M.OWED then
         hand(now, to.person)
     elseif to and to.account then
@@ -277,18 +280,17 @@ local function swap(from, to, amount, info)
     end
     local after = player.money(false)
     local function row(kind, value, left)
-        History.add((from.account or to.account).id, {
+        return History.add((from.account or to.account).id, {
             kind = kind, amount = value, after = left, uid = info.uid, channel = info.channel, place = info.place, x = info.x, y = info.y, note = info.note,
         })
     end
-    if from.account then
-        row(info.kind, -amount, after + fee)
-        if fee > 0 then
-            row(M.KIND.fee, -fee, after)
-        end
-    else
-        row(info.kind, amount, after)
+    local id = row(info.kind, from.account and -amount or amount, from.account and after + fee or after)
+    if from.account and fee > 0 then
+        row(M.KIND.fee, -fee, after)
     end
+    Main.changed(player.source, {
+        id = id, kind = info.kind, amount = from.account and -amount or amount, after = after, fee = from.account and fee or 0, note = info.note or "", uid = info.uid,
+    })
     return true, History.stamp()
 end
 

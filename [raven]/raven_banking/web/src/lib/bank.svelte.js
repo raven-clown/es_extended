@@ -33,6 +33,8 @@ export const bank = $state({
   people: {},
   events: {},
   view: "history",
+  payee: null,
+  slip: null,
 });
 
 export const mock = { answer: null };
@@ -64,6 +66,8 @@ export function load(msg) {
   for (const key of ["colors", "kinds", "months"]) if (!Array.isArray(bank[key])) bank[key] = [];
   bank.quick = Array.isArray(msg.quick) ? msg.quick : [];
   bank.idle = msg.idle ?? null;
+  bank.payee = msg.payee ?? null;
+  bank.slip = null;
   bank.accounts = Array.isArray(msg.accounts) ? msg.accounts : [];
   bank.invites = Array.isArray(msg.invites) ? msg.invites : [];
   if (!Array.isArray(bank.rights.sets)) bank.rights.sets = [];

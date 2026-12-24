@@ -8,6 +8,8 @@ local PLACES <const> = "raven_banking_places"
 local MEMBERS <const> = "raven_banking_members"
 local GRADES <const> = "raven_banking_grades"
 local LOG <const> = "raven_banking_log"
+local ENVELOPES <const> = "raven_banking_envelopes"
+local PARTS <const> = "raven_banking_parts"
 
 --@ Where the framework keeps its characters, the marks of raven_banking are in their metadata
 local USERS <const> = { table = "users", identifier = "identifier", metadata = "metadata" }
@@ -15,6 +17,7 @@ local MARKS <const> = "raven_banking"
 
 local M <const> = BankMove
 local R <const> = BankRights
+local E <const> = BankEnvelope
 
 local function whole(value)
     return math.tointeger(tonumber(value))
@@ -181,6 +184,39 @@ function Config.DatabaseCreate()
             KEY `id` (`id`)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin
     ]]):format(LOG))
+    ask("query", ([[
+        CREATE TABLE IF NOT EXISTS `%s` (
+            `id` BIGINT UNSIGNED NOT NULL,
+            `ref` VARCHAR(128) NULL,
+            `state` TINYINT UNSIGNED NOT NULL,
+            `uid` INT UNSIGNED NOT NULL,
+            `account` INT UNSIGNED NOT NULL,
+            `amount` BIGINT UNSIGNED NOT NULL,
+            `shares` SMALLINT UNSIGNED NOT NULL,
+            `random` TINYINT UNSIGNED NOT NULL DEFAULT 0,
+            `own` TINYINT UNSIGNED NOT NULL DEFAULT 0,
+            `wish` VARCHAR(255) NOT NULL DEFAULT '',
+            `design` VARCHAR(32) NOT NULL DEFAULT '',
+            `till` INT UNSIGNED NOT NULL,
+            PRIMARY KEY (`id`),
+            UNIQUE KEY `ref` (`ref`),
+            KEY `state` (`state`, `till`),
+            KEY `uid` (`uid`, `id`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin
+    ]]):format(ENVELOPES))
+    ask("query", ([[
+        CREATE TABLE IF NOT EXISTS `%s` (
+            `envelope` BIGINT UNSIGNED NOT NULL,
+            `place` SMALLINT UNSIGNED NOT NULL,
+            `amount` BIGINT UNSIGNED NOT NULL,
+            `state` TINYINT UNSIGNED NOT NULL DEFAULT 0,
+            `uid` INT UNSIGNED NULL,
+            `at` INT UNSIGNED NOT NULL DEFAULT 0,
+            PRIMARY KEY (`envelope`, `place`),
+            UNIQUE KEY `once` (`envelope`, `uid`),
+            KEY `state` (`state`, `envelope`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin
+    ]]):format(PARTS))
 end
 
 --@ Columns that came with a later version, for tables that are there already
@@ -201,7 +237,8 @@ end
 
 --@ The highest number given to a move or a row of the history
 function Config.DatabaseLast()
-    return whole(ask("scalar", ("SELECT GREATEST(COALESCE((SELECT MAX(`id`) FROM `%s`), 0), COALESCE((SELECT MAX(`id`) FROM `%s`), 0), COALESCE((SELECT MAX(`id`) FROM `%s`), 0))"):format(MOVES, HISTORY, LOG))) or 0
+    return whole(ask("scalar", ("SELECT GREATEST(COALESCE((SELECT MAX(`id`) FROM `%s`), 0), COALESCE((SELECT MAX(`id`) FROM `%s`), 0), COALESCE((SELECT MAX(`id`) FROM `%s`), 0), COALESCE((SELECT MAX(`id`) FROM `%s`), 0))")
+        :format(MOVES, HISTORY, LOG, ENVELOPES))) or 0
 end
 
 --@ People
@@ -310,6 +347,11 @@ end
 function Config.DatabaseAccount(number)
     return ask("single", ("SELECT %s FROM `%s` a LEFT JOIN `%s` p ON p.`identifier` = a.`owner` WHERE a.`number` = ? AND a.`state` = ?")
         :format(VIEW, ACCOUNTS, PEOPLE), { number, M.OPEN })
+end
+
+--@ One open account by its id
+function Config.DatabaseAccountOf(id)
+    return ask("single", ("SELECT %s FROM `%s` WHERE `id` = ? AND `state` = ?"):format(ACCOUNT, ACCOUNTS), { id, M.OPEN })
 end
 
 function Config.DatabaseMain(owner)
@@ -776,6 +818,36 @@ function Config.DatabaseHistory(account, before, count, uid)
     ]]):format(HISTORY, PEOPLE, ACCOUNTS, PEOPLE, uid and "AND h.`uid` = ?" or ""), values) or {}
 end
 
+--@ Rows of the history by their numbers, with both sides: account, account_id, account_kind, account_name, holder and holder_person are the
+--@ account of the row, number, owner, title and person the other one. fee is what the move cost on top, only for whoever paid
+---@param ids integer[]
+function Config.DatabaseRows(ids)
+    local marks = {}
+    for i = 1, #ids do
+        marks[i] = "?"
+    end
+    return ask("query", ([[
+        SELECT h.`id`, h.`kind`, h.`amount`, h.`after`, h.`uid`, h.`channel`, h.`place`, h.`x`, h.`y`, h.`note`, w.`name` AS `who`,
+            IF(h.`amount` < 0, COALESCE(m.`fee`, 0), 0) AS `fee`,
+            a.`id` AS `account_id`, a.`number` AS `account`, a.`kind` AS `account_kind`, a.`name` AS `account_name`, a.`owner` AS `holder`, b.`name` AS `holder_person`,
+            o.`number`, o.`owner`, o.`name` AS `title`, p.`name` AS `person`
+        FROM `%s` h
+        JOIN `%s` a ON a.`id` = h.`account`
+        LEFT JOIN `%s` b ON b.`identifier` = a.`owner`
+        LEFT JOIN `%s` m ON m.`id` = h.`move`
+        LEFT JOIN `%s` w ON w.`uid` = h.`uid`
+        LEFT JOIN `%s` o ON o.`id` = h.`other`
+        LEFT JOIN `%s` p ON p.`identifier` = o.`owner`
+        WHERE h.`id` IN (%s) ORDER BY h.`id`
+    ]]):format(HISTORY, ACCOUNTS, PEOPLE, MOVES, PEOPLE, ACCOUNTS, PEOPLE, table.concat(marks, ", ")), ids) or {}
+end
+
+--@ The row a move left in the account it came from. Rows are always younger than their move
+---@return integer|nil
+function Config.DatabaseRowOf(account, move)
+    return whole(ask("scalar", ("SELECT `id` FROM `%s` WHERE `account` = ? AND `id` > ? AND `move` = ? ORDER BY `id` LIMIT 1"):format(HISTORY), { account, move, move }))
+end
+
 --@ What came in and went out on each day from one number to another, days without a row are left out
 ---@param long integer How far the numbers go on in one day
 ---@return integer[] { day, into, out, day, into, out, ... }, 0 is the first day
@@ -812,7 +884,125 @@ function Config.DatabaseRecent(accounts, owner, most)
     ]]):format(HISTORY, ACCOUNTS, PEOPLE, table.concat(marks, ", ")), values) or {}
 end
 
+--@ Envelopes. The rules are in shared/domain/envelope.lua, the money waits in an account of the bank
+
+local function envelopeOf(row)
+    if not row then
+        return nil
+    end
+    for _, name in ipairs({ "id", "state", "uid", "account", "amount", "shares", "till" }) do
+        row[name] = whole(row[name])
+    end
+    row.random, row.own = whole(row.random) == 1, whole(row.own) == 1
+    return row
+end
+
+--@ An envelope and its parts, both at once
+---@param envelope table { id, ref, uid, account = id of the one it was paid from, amount, shares, random, own, wish, design, till }
+---@param parts integer[]
+---@return boolean ok false says nothing about what was written, ask DatabaseEnvelope
+function Config.DatabaseAddEnvelope(envelope, parts)
+    local marks, values = {}, {}
+    for i, amount in ipairs(parts) do
+        marks[i] = "(?, ?, ?)"
+        values[#values + 1], values[#values + 2], values[#values + 3] = envelope.id, i, amount
+    end
+    return run({
+        {
+            query = ([[
+                INSERT INTO `%s` (`id`, `ref`, `state`, `uid`, `account`, `amount`, `shares`, `random`, `own`, `wish`, `design`, `till`)
+                VALUES (?, NULLIF(?, ''), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ]]):format(ENVELOPES),
+            values = {
+                envelope.id, envelope.ref or "", E.NEW, envelope.uid, envelope.account, envelope.amount, envelope.shares, envelope.random and 1 or 0, envelope.own and 1 or 0,
+                envelope.wish or "", envelope.design or "", envelope.till,
+            },
+        },
+        { query = ("INSERT INTO `%s` (`envelope`, `place`, `amount`) VALUES %s"):format(PARTS, table.concat(marks, ", ")), values = values },
+    })
+end
+
+local ENVELOPE <const> = "e.`id`, e.`ref`, e.`state`, e.`uid`, e.`account`, e.`amount`, e.`shares`, e.`random`, e.`own`, e.`wish`, e.`design`, e.`till`"
+
+--@ One envelope with the name of who sent it as person, nil when it is not there
+function Config.DatabaseEnvelope(id)
+    return envelopeOf(ask("single", ("SELECT %s, p.`name` AS `person` FROM `%s` e LEFT JOIN `%s` p ON p.`uid` = e.`uid` WHERE e.`id` = ?"):format(ENVELOPE, ENVELOPES, PEOPLE), { id }))
+end
+
+function Config.DatabaseEnvelopeOf(ref)
+    return envelopeOf(ask("single", ("SELECT %s FROM `%s` e WHERE e.`ref` = ?"):format(ENVELOPE, ENVELOPES), { ref }))
+end
+
+function Config.DatabaseEnvelopeState(id, state)
+    ask("update", ("UPDATE `%s` SET `state` = ? WHERE `id` = ?"):format(ENVELOPES), { state, id })
+end
+
+--@ One nobody paid for
+function Config.DatabaseDropEnvelope(id)
+    ask("update", ("DELETE e, p FROM `%s` e LEFT JOIN `%s` p ON p.`envelope` = e.`id` WHERE e.`id` = ? AND e.`state` = ?"):format(ENVELOPES, PARTS), { id, E.NEW })
+end
+
+--@ How many somebody made since the given number
+function Config.DatabaseCountEnvelopes(uid, from)
+    return whole(ask("scalar", ("SELECT COUNT(*) FROM `%s` WHERE `uid` = ? AND `id` >= ?"):format(ENVELOPES), { uid, from })) or 0
+end
+
+--@ The parts of an envelope in their order: { place, amount, state, uid, at, person }
+function Config.DatabaseParts(id)
+    local rows = ask("query", ([[
+        SELECT s.`place`, s.`amount`, s.`state`, s.`uid`, s.`at`, p.`name` AS `person`
+        FROM `%s` s LEFT JOIN `%s` p ON p.`uid` = s.`uid` WHERE s.`envelope` = ? ORDER BY s.`place`
+    ]]):format(PARTS, PEOPLE), { id }) or {}
+    for _, row in ipairs(rows) do
+        for _, name in ipairs({ "place", "amount", "state", "uid", "at" }) do
+            row[name] = row[name] and whole(row[name]) or nil
+        end
+    end
+    return rows
+end
+
+--@ Somebody takes a part. The table lets nobody have two of the same envelope
+---@return boolean ok
+function Config.DatabaseTakePart(id, place, uid, at)
+    return (ask("update", ("UPDATE `%s` SET `state` = ?, `uid` = ?, `at` = ? WHERE `envelope` = ? AND `place` = ? AND `state` = ?"):format(PARTS),
+        { E.TAKEN, uid, at, id, place, E.FREE }) or 0) > 0
+end
+
+function Config.DatabasePaidPart(id, place)
+    ask("update", ("UPDATE `%s` SET `state` = ? WHERE `envelope` = ? AND `place` = ? AND `state` = ?"):format(PARTS), { E.PAID, id, place, E.TAKEN })
+end
+
+--@ The numbers of envelopes something has to be done with: not paid yet, over, or with a part that did not arrive
+function Config.DatabaseWaitingEnvelopes(now, most)
+    local out = {}
+    for _, row in ipairs(ask("query", ([[
+        SELECT `id` FROM `%s` WHERE `state` IN (?, ?)
+        UNION SELECT `id` FROM `%s` WHERE `state` = ? AND `till` <= ?
+        UNION SELECT `envelope` FROM `%s` WHERE `state` = ?
+        ORDER BY `id` LIMIT ?
+    ]]):format(ENVELOPES, ENVELOPES, PARTS), { E.NEW, E.BACK, E.OPEN, now, E.TAKEN, most }) or {}) do
+        out[#out + 1] = whole(row.id)
+    end
+    return out
+end
+
 --@ Clean up
+
+--@ Envelopes that were over long ago, with their parts
+function Config.DatabaseCleanEnvelopes(before, count)
+    local ids = ask("query", ("SELECT `id` FROM `%s` WHERE `id` < ? AND `state` = ? ORDER BY `id` LIMIT ?"):format(ENVELOPES), { before, E.DONE, count }) or {}
+    if #ids == 0 then
+        return 0
+    end
+    local marks, values = {}, {}
+    for i, row in ipairs(ids) do
+        marks[i], values[i] = "?", row.id
+    end
+    local list = table.concat(marks, ", ")
+    ask("update", ("DELETE FROM `%s` WHERE `envelope` IN (%s)"):format(PARTS, list), values)
+    ask("update", ("DELETE FROM `%s` WHERE `id` IN (%s)"):format(ENVELOPES, list), values)
+    return #ids
+end
 
 --@ Deletes rows of the history older than the given number, count at most. What they added up to stays in base, so the balance can
 --@ still be checked

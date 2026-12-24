@@ -15,7 +15,7 @@ Move.BEGUN, Move.OWED, Move.DONE, Move.CANCELLED = 1, 2, 3, 4
 Move.TURNING = 9
 
 --@ What a move is. The numbers are saved, only add new ones at the end
-Move.KINDS = { "deposit", "withdraw", "transfer", "open", "script", "close", "fee" }
+Move.KINDS = { "deposit", "withdraw", "transfer", "open", "script", "close", "fee", "envelope", "refund" }
 Move.KIND = {}
 for i, name in ipairs(Move.KINDS) do
     Move.KIND[name] = i

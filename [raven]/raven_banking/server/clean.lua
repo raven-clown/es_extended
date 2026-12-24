@@ -7,6 +7,8 @@ local REST <const> = 250
 local PART <const> = 500
 --@ A finished move is only needed while somebody could send its reference again
 local MOVES_DAYS <const> = 30
+--@ An envelope can be open for 30 days, after that it can still be read for a while
+local ENVELOPES_DAYS <const> = 60
 local TELL_MOST <const> = 20
 --@ Members whose time is over still show in the list for this long
 local ENDED_DAYS <const> = 30
@@ -35,6 +37,9 @@ function Clean.old()
     end
     local moves = each(function()
         return Config.DatabaseCleanMoves(M.from(os.time() - MOVES_DAYS * 86400), batch)
+    end)
+    each(function()
+        return Config.DatabaseCleanEnvelopes(M.from(os.time() - ENVELOPES_DAYS * 86400), 500)
     end)
     if days and days > 0 then
         each(function()

@@ -1,5 +1,5 @@
 local Accounts, Moves, Places, People, Main, History = BankAccounts, BankMoves, BankPlaces, BankPeople, BankMain, BankHistory
-local M, Limits, Number, Wire, Locks, Rights, Members = BankMove, BankLimits, BankNumber, BankWire, BankLocks, BankRights, BankMembers
+local M, Limits, Number, Wire, Locks, Rights, Members, Changes = BankMove, BankLimits, BankNumber, BankWire, BankLocks, BankRights, BankMembers, BankChanges
 local book <const> = Accounts.book
 
 local AMOUNT_MOST <const> = tonumber(Config.AmountMost) or 1000000000
@@ -14,7 +14,8 @@ BankDesk = {}
 
 --@ Everybody with a character whose main account is known: { person, main = account }
 local members = {}
---@ Who has the window open: { spot, channel, answers, order, has = ids of the accounts in it, known = numbers they got from us }
+--@ Who has the window open: { spot, channel, answers, order, has = ids of the accounts in it, known = numbers they got from us,
+--@   payee = number of the account a sign is for, sum = the only amount it takes }
 local sessions = {}
 --@ Whose move is running right now, by identifier and not by window: closing it and opening it again does not start a second one
 local busy = {}
@@ -65,7 +66,7 @@ local function join(playerId)
         end
         member = { person = person, main = main }
         members[playerId] = member
-        Main.join(playerId, main.id, now.money(false))
+        Main.join(playerId, main, now.money(false))
         Moves.join(person)
         return member
     end)
@@ -235,7 +236,13 @@ local function open(playerId, spot, channel)
         return reason or "refused"
     end
     local session = { spot = spot, channel = channel, rules = channel.rules, answers = {}, order = {}, has = {}, known = {} }
+    local pays, payee = spot and spot.place.pays, nil
     local ok, accounts, invites = pcall(function()
+        local to = pays and Accounts.read(pays)
+        if to then
+            session.payee, session.sum = to.number, spot.place.amount
+            payee = { to.number, Members.whose(to.kind, to.owner, to.person, to.name) or "" }
+        end
         return packed(session, member, listOf(session, member, player)), invited(session, member)
     end)
     if not ok then
@@ -245,8 +252,11 @@ local function open(playerId, spot, channel)
     if #accounts == 0 then
         return "not_yours"
     end
+    if (channel.screen == "sign") ~= (payee ~= nil) then
+        return "not_here"
+    end
     sessions[playerId] = session
-    TriggerClientEvent("raven_banking:show", playerId, spot and spot.place.index or 0, spot and spot.point or 0, channel.index, accounts, player.money(true), invites)
+    TriggerClientEvent("raven_banking:show", playerId, spot and spot.place.index or 0, spot and spot.point or 0, channel.index, accounts, player.money(true), invites, payee)
     RavenHooks.run("Opened", playerId, placeOf(session))
     return nil
 end
@@ -269,7 +279,7 @@ end, nil, true)
 --@ For other scripts and the exports: a channel without a place, so nobody has to stand anywhere
 function BankDesk.open(playerId, channelName)
     local channel = book.channel(channelName or "branch")
-    if not channel then
+    if not channel or not channel.screen then
         return false, "not_here"
     end
     local why = open(playerId, nil, channel)
@@ -409,7 +419,7 @@ function reads.history(playerId, session, member, player, number, before)
             id = math.tointeger(row.id), kind = math.tointeger(row.kind), amount = math.tointeger(row.amount), after = sees and row.after and math.tointeger(row.after) or nil,
             channel = math.tointeger(row.channel), place = place and place.index or 0, x = math.tointeger(row.x), y = math.tointeger(row.y),
             who = row.uid and (math.tointeger(row.uid) == uid and 0 or named(row.who) or "") or nil,
-            other = row.number and math.tointeger(row.number), person = row.owner and row.owner ~= member.person.identifier and Members.whose(nil, row.owner, row.person, row.title) or nil,
+            other = Changes.number(row), person = row.owner and Changes.person(row, member.person.identifier) or nil,
             note = row.note ~= "" and row.note or nil,
         })
     end
@@ -614,8 +624,9 @@ end
 
 local function infoOf(session, member, kind, fee, note)
     local info = { kind = M.KIND[kind], fee = fee, uid = member.person.uid, note = note, channel = session.channel.index }
-    if session.spot then
-        info.place, info.x, info.y = session.spot.place.name, session.spot.coords.x, session.spot.coords.y
+    local spot = session.spot or session.mark
+    if spot then
+        info.place, info.x, info.y = spot.place.name, spot.coords.x, spot.coords.y
     end
     return info
 end
@@ -692,7 +703,9 @@ end
 does.deposit = cashMove("deposit", "Deposit")
 does.withdraw = cashMove("withdraw", "Withdrawal")
 
-function does.transfer(playerId, session, member, player, number, value, target, note)
+---@param target any What was typed, a sign knows it itself
+---@param ref string|nil The same one again does nothing. It never comes from a window
+local function transfer(playerId, session, member, player, number, value, target, note, ref)
     local account, barred = mine(session, member, player, number, "transfer")
     if not account then
         return false, barred
@@ -705,9 +718,18 @@ function does.transfer(playerId, session, member, player, number, value, target,
         odd(playerId, "note", note)
         return false, "refused"
     end
-    local other, wrongly, minutes = targetOf(playerId, session, member, target)
+    local other, wrongly, minutes = nil, "target_gone", nil
+    if session.payee then
+        other = Accounts.find(session.payee)
+    else
+        other, wrongly, minutes = targetOf(playerId, session, member, target)
+    end
     if not other then
         return false, wrongly, minutes
+    end
+    if session.sum and session.sum ~= amount then
+        odd(playerId, "amount at a sign", amount)
+        return false, "bad_amount"
     end
     if other.id == account.id then
         return false, "same_account"
@@ -729,7 +751,7 @@ function does.transfer(playerId, session, member, player, number, value, target,
         end
     end
     local info = infoOf(session, member, "transfer", fee, Wire.text(note, Config.NoteMost))
-    info.check = lastLook(playerId, session, member, number, "transfer", amount)
+    info.check, info.ref = lastLook(playerId, session, member, number, "transfer", amount), ref
     local done, id, pending = Moves.run(endOf(member, account), to, amount, info)
     if not done then
         return false, quietly(account, id), pending
@@ -741,6 +763,10 @@ function does.transfer(playerId, session, member, player, number, value, target,
     })
     RavenHooks.run("Moved", playerId, "transfer", shown(account), amount, fee, shown(other))
     return true, id, pending, amount, fee
+end
+
+function does.transfer(playerId, session, member, player, number, value, target, note)
+    return transfer(playerId, session, member, player, number, value, target, note)
 end
 
 ---@param kindIndex integer
@@ -885,17 +911,8 @@ Config.FrameworkEvent("raven_banking:move", function(playerId, request, what, ..
     answer(playerId, request, table.unpack(reply, 1, reply.n))
 end)
 
-local function received(playerId, move)
-    local from = move.uid and People.of(move.uid)
-    if from and from.name ~= "" then
-        Config.FrameworkNotify(playerId, "received", "success", move.amount, named(from.name))
-    else
-        Config.FrameworkNotify(playerId, "received_nameless", "success", move.amount)
-    end
-end
-
---@ Money came in from somebody else
-Moves.arrived = function(move, identifier, account)
+--@ Money came in from somebody else. What the player reads about it comes from server/changes.lua
+Moves.arrived = function(_, identifier, account)
     if account then
         touched(account)
     end
@@ -904,9 +921,6 @@ Moves.arrived = function(move, identifier, account)
         return
     end
     local playerId = player.source
-    if move.uid ~= (members[playerId] and members[playerId].person.uid) and not move.payee_cash then
-        aside(received, playerId, move)
-    end
     if not account and sessions[playerId] and not busy[identifier] then
         aside(refresh, playerId)
     end
@@ -933,6 +947,24 @@ end
 BankDesk.reads, BankDesk.does, BankDesk.mine, BankDesk.targetOf = reads, does, mine, targetOf
 BankDesk.rulesOf, BankDesk.infoOf, BankDesk.allowed, BankDesk.shown = rulesOf, infoOf, allowed, shown
 BankDesk.odd, BankDesk.log, BankDesk.touched, BankDesk.today = odd, log, touched, today
+--@ And server/remote.lua and server/envelopes.lua
+BankDesk.transfer, BankDesk.listOf, BankDesk.heldBack, BankDesk.lastLook = transfer, listOf, heldBack, lastLook
+BankDesk.price, BankDesk.endOf, BankDesk.quietly, BankDesk.amountOf, BankDesk.join = price, endOf, quietly, amountOf, tryJoin
+
+--@ One request of a player that moves money at a time, wherever it comes from
+---@return boolean ok, string|any why
+function BankDesk.alone(identifier, run, ...)
+    if busy[identifier] then
+        return false, "busy"
+    end
+    busy[identifier] = {}
+    local result = table.pack(pcall(run, ...))
+    busy[identifier] = nil
+    if not result[1] then
+        error(result[2], 0)
+    end
+    return table.unpack(result, 2, result.n)
+end
 
 function BankDesk.ready()
     return ready
@@ -1028,4 +1060,5 @@ Config.DatabaseReady(function()
         tryJoin(tonumber(playerId))
     end
     Moves.start()
+    BankEnvelopes.start()
 end)

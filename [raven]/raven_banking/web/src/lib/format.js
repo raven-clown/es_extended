@@ -24,10 +24,17 @@ export function shape(number, format) {
   return out + text.slice(place);
 }
 
+export function hide(text, shown = 5) {
+  let left = (String(text ?? "").match(/\d/g) ?? []).length - shown;
+  return String(text ?? "").replace(/\d/g, (digit) => (left-- > 0 ? "x" : digit));
+}
+
+export const clock = (date) => `${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`;
+
 export function when(at, now, months = [], words = {}) {
   const then = new Date(at * 1000);
   const today = new Date(now * 1000);
-  const time = `${String(then.getHours()).padStart(2, "0")}:${String(then.getMinutes()).padStart(2, "0")}`;
+  const time = clock(then);
   const day = (d) => Math.round(new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime() / 86400000);
   const gap = day(today) - day(then);
   if (gap <= 0) return { day: words.today ?? "", time, today: true };

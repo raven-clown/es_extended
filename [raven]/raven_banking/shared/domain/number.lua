@@ -76,4 +76,13 @@ function Number.show(number, format)
     end))
 end
 
+--@ The same for others to read, only the last five digits are there
+function Number.masked(number, format)
+    local text, hidden = Number.show(number, format), #tostring(number) - 5
+    return (text:gsub("%d", function()
+        hidden = hidden - 1
+        return hidden >= 0 and "x" or nil
+    end))
+end
+
 return Number

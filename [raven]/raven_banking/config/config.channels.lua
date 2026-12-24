@@ -1,6 +1,8 @@
 --@ What can be done where. Every place in config.places.lua names one of these, and can change single fields for itself
 
---@ screen    "atm" or "branch", how the window looks
+--@ phone is what raven_phone and other scripts use with the exports, it has no window. sign is for places with pays
+
+--@ screen    "atm", "branch" or "sign", how the window looks. false has none
 --@ label     in the history: "ATM, Legion Square"
 --@ quick     amounts on the buttons, up to five of them
 --@ history   shows the history
@@ -39,5 +41,17 @@ Config.Channels = {
         close = true,
         settings = true,
         members = true,
+    },
+    phone = {
+        screen = false,
+        label = "Phone",
+        history = true,
+        transfer = { most = 100000, day = 500000 },
+    },
+    sign = {
+        screen = "sign",
+        label = "Sign",
+        quick = { 100, 500, 1000, 5000, 10000 },
+        transfer = { most = 100000 },
     },
 }

@@ -117,3 +117,34 @@ CREATE TABLE IF NOT EXISTS `raven_banking_log` (
     PRIMARY KEY (`account`, `id`),
     KEY `id` (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
+
+CREATE TABLE IF NOT EXISTS `raven_banking_envelopes` (
+    `id` BIGINT UNSIGNED NOT NULL,
+    `ref` VARCHAR(128) NULL,
+    `state` TINYINT UNSIGNED NOT NULL,
+    `uid` INT UNSIGNED NOT NULL,
+    `account` INT UNSIGNED NOT NULL,
+    `amount` BIGINT UNSIGNED NOT NULL,
+    `shares` SMALLINT UNSIGNED NOT NULL,
+    `random` TINYINT UNSIGNED NOT NULL DEFAULT 0,
+    `own` TINYINT UNSIGNED NOT NULL DEFAULT 0,
+    `wish` VARCHAR(255) NOT NULL DEFAULT '',
+    `design` VARCHAR(32) NOT NULL DEFAULT '',
+    `till` INT UNSIGNED NOT NULL,
+    PRIMARY KEY (`id`),
+    UNIQUE KEY `ref` (`ref`),
+    KEY `state` (`state`, `till`),
+    KEY `uid` (`uid`, `id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
+
+CREATE TABLE IF NOT EXISTS `raven_banking_parts` (
+    `envelope` BIGINT UNSIGNED NOT NULL,
+    `place` SMALLINT UNSIGNED NOT NULL,
+    `amount` BIGINT UNSIGNED NOT NULL,
+    `state` TINYINT UNSIGNED NOT NULL DEFAULT 0,
+    `uid` INT UNSIGNED NULL,
+    `at` INT UNSIGNED NOT NULL DEFAULT 0,
+    PRIMARY KEY (`envelope`, `place`),
+    UNIQUE KEY `once` (`envelope`, `uid`),
+    KEY `state` (`state`, `envelope`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;

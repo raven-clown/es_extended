@@ -2,11 +2,21 @@ BankFeatures = {}
 
 --@ The switches of Config.Features. Each one is false or a table with its options, so whoever asks needs no second check
 
-local Features = BankFeatures
+local Features, Envelope = BankFeatures, BankEnvelope
 
 local function meters(value)
     value = tonumber(value)
     return value and value > 0 and value or nil
+end
+
+local function count(least, most)
+    return function(value)
+        return math.type(value) == "integer" and value >= least and value <= most
+    end
+end
+
+local function yes(value)
+    return type(value) == "boolean"
 end
 
 --@ What a feature has when the config says only true
@@ -26,6 +36,26 @@ local OPTIONS <const> = {
     agency = {},
     freeze = {},
     notice = {},
+    slip = {},
+    signs = {
+        reach = { 10.0, function(value)
+            return meters(value) ~= nil
+        end, "has to be a number of meters" },
+        tell = { 25.0, function(value)
+            return value == false or meters(value) ~= nil
+        end, "has to be false or a number of meters" },
+    },
+    envelope = {
+        most = { 100000, count(1, 1000000000000), "has to be a whole number from 1" },
+        shares = { 20, count(1, 200), "has to be a whole number from 1 to 200" },
+        day = { 10, count(1, 1000), "has to be a whole number from 1 to 1000" },
+        hours = { 24, count(1, 720), "has to be a whole number from 1 to 720" },
+        random = { true, yes, "has to be true or false" },
+        own = { false, yes, "has to be true or false" },
+        dates = { false, function(value)
+            return value == false or type(value) == "table" and Envelope.dayOf(value.from) ~= nil and Envelope.dayOf(value.to) ~= nil
+        end, "has to be false or look like { from = \"12-24\", to = \"01-05\" }" },
+    },
 }
 Features.NAMES = {}
 for name in pairs(OPTIONS) do

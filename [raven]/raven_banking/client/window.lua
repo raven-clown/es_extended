@@ -112,7 +112,8 @@ end
 
 ---@param place table|nil
 ---@param pointIndex integer
-function Window.open(place, pointIndex, channel, accounts, cash, invites)
+---@param payee table|nil { number, person } at a sign
+function Window.open(place, pointIndex, channel, accounts, cash, invites, payee)
     local again = open ~= nil
     open = { place = place, point = pointIndex, channel = channel, rules = place and place.rules or channel.rules }
     local rules = open.rules
@@ -124,8 +125,9 @@ function Window.open(place, pointIndex, channel, accounts, cash, invites)
             deposit = rule(rules.deposit), withdraw = rule(rules.withdraw), transfer = rule(rules.transfer),
             history = rules.history, open = rules.open, close = rules.close, settings = rules.settings, members = rules.members,
         },
-        features = { number = rules.features.number ~= false, playerId = rules.features.playerId ~= false, notice = rules.features.notice ~= false },
+        features = { number = rules.features.number ~= false, playerId = rules.features.playerId ~= false, notice = rules.features.notice ~= false, slip = rules.features.slip ~= false },
         rights = rightsOf(),
+        payee = payee and { number = payee[1], person = payee[2], text = Number.show(payee[1], Config.NumberFormat), amount = place and place.amount } or nil,
     })
     if not again then
         SetNuiFocus(true, true)
