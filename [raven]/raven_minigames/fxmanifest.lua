@@ -16,6 +16,7 @@ shared_scripts {
     "@raven_lib/shared/domain/row.lua",
     "@raven_lib/adapters/hooks.lua",
     "config/config.general.lua",
+    "config/config.features.lua",
     "config/config.games.lua",
     "config/config.presets.lua",
     "shared/domain/games.lua",

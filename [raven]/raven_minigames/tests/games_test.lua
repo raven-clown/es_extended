@@ -4,7 +4,7 @@ local function boot(change)
     Config = nil
     for _, path in ipairs({
         "raven_lib/shared/domain/notice.lua", "raven_lib/shared/domain/row.lua", "raven_minigames/config/config.general.lua",
-        "raven_minigames/config/config.games.lua", "raven_minigames/config/config.presets.lua",
+        "raven_minigames/config/config.features.lua", "raven_minigames/config/config.games.lua", "raven_minigames/config/config.presets.lua",
     }) do
         load_module(path)
     end
@@ -157,21 +157,78 @@ test("targets_always_has_the_mouse_and_the_mark_of_pulse_stays_on_the_line", fun
     eq(games.read("pulse", { zone = 60 }).zone, 36)
 end)
 
+test("a_look_and_its_parts_come_from_the_script_the_preset_the_game_and_the_config", function()
+    boot(function(config)
+        config.Look.parts.time = false
+        config.Games.bar.parts = { hint = false }
+        config.Presets.repair.parts = { hint = true, title = false }
+    end)
+    eq(games.read("ring").look, "scene")
+    eq(games.read("ring", { look = "card" }).look, "card")
+    eq(games.read("ring", { look = "neon" }).look, "scene")
+    eq(games.read("bar").parts, { title = true, hint = false, rounds = true, misses = true, time = false, cancel = true })
+    eq(games.read("repair", { parts = { time = true } }).parts, { title = false, hint = true, rounds = true, misses = true, time = true, cancel = true })
+    eq(games.read("bar", { parts = "none", left = "Tries left" }).left, "Tries left")
+end)
+
+test("a_look_that_is_off_is_not_used", function()
+    boot(function(config) config.Features.card = false end)
+    eq(games.read("bar", { look = "card" }).look, "scene")
+    boot(function(config) config.Features.scene = false end)
+    eq(games.read("bar").look, "card")
+    boot(function(config) config.Features.scene, config.Features.card = false, false end)
+    eq(games.read("bar").look, "scene")
+    eq(games.problems(), { "Config.Features: both looks are off, the scene is used" })
+    boot(function(config) config.Features, config.Look = nil, nil end)
+    eq({ games.read("bar").look, games.read("bar").parts.time }, { "scene", true })
+end)
+
+test("the_scene_of_a_game_shows_what_the_preset_says", function()
+    boot()
+    eq({ games.read("twobuttons").object, games.read("fishing").object }, { "jack", "reel" })
+    eq({ games.read("fishing", { object = "boat" }).object, games.read("bar", { object = "reel" }).object }, { "jack" })
+end)
+
+test("a_game_that_is_off_does_not_start_and_a_preset_takes_the_other_one", function()
+    boot(function(config)
+        config.Features.ring = false
+        config.Presets.door = { game = "ring", instead = "bar", keys = { "W", "A" }, rounds = 9, label = "Door", freeze = true }
+    end)
+    eq({ games.read("ring"), games.pick("ring"), games.off("ring"), games.off("bar"), games.off("nothing") }, { nil, nil, true, false, false })
+    eq({ games.read("lockpick"), games.off("lockpick") }, { nil, true })
+    local note, act = games.read("door", { misses = 3 })
+    eq({ note.name, note.game, note.keys, note.rounds, note.label, note.misses, act.freeze }, { "door", "bar", { "E" }, 3, "Door", 3, true })
+    for _ = 1, 20 do
+        eq(games.pick({ "ring", "bar", "lockpick" }), "bar")
+    end
+    eq({ games.pick({ "ring" }), { games.count() } }, { nil, { 15, 6 } })
+    eq(games.problems(), {})
+end)
+
 test("mistakes_in_the_config_are_named", function()
     boot(function(config)
         config.Difficulty = "easier"
         config.Games.bar.keys = { "F13" }
         config.Games.bar.zone = "wide"
-        config.Presets = { ring = { game = "ring" }, door = { game = "knock", difficulty = "wild", position = "up" } }
+        config.Presets = { ring = { game = "ring" }, door = { game = "knock", difficulty = "wild", position = "up", instead = "push" } }
+        config.Features.knock = true
+        config.Look.style = "neon"
+        config.Games.ring.object = "reel"
+        config.Games.ring.parts = { titel = false }
     end)
     eq(games.problems(), {
         "Config.Difficulty: easier is not in Config.Difficulties",
+        "Config.Features: there is no game or look knock",
+        "Config.Look: there is no look neon",
         "bar: these keys can not be used: F13",
         "bar: zone has to be a number from 2 to 60",
         "preset door: the difficulty wild is not in Config.Difficulties",
         "preset door: there is no game knock",
+        "preset door: there is no game push for instead",
         "preset door: there is no position up",
         "preset ring has the name of a game and is not used",
+        "ring: there is no object reel",
+        "ring: there is no part titel",
     })
     eq(games.read("door"), nil)
 end)

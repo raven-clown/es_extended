@@ -37,6 +37,8 @@ local WHOLE <const> = { rounds = true, misses = true, time = true, delay = true,
 local MOST_LETTERS <const> = 10
 
 local FLAGS <const> = { "restart", "reverse", "mouse" }
+--@ What only makes sense for one game, next to its numbers
+local OWN_FIELDS <const> = { keys = true, object = true, restart = true, reverse = true, mouse = true, left = true, hint = true }
 --@ One of these takes the place of the others
 local POSES <const> = { "anim", "animation", "scenario" }
 
@@ -61,6 +63,15 @@ local NEEDS <const> = {
     targets = { length = 10, show = 1300, zone = 20, keys = {} },
 }
 
+--@ How a game is drawn: straight on the picture of the game, or on a card
+local LOOKS <const> = { "scene", "card" }
+
+--@ What the scene of a game shows, for games with more than one. The first one is the usual
+local OBJECTS <const> = { twobuttons = { "jack", "reel" } }
+
+--@ What can be left out around a game
+local PARTS <const> = { "title", "hint", "rounds", "misses", "time", "cancel" }
+
 --@ More of these needs more time
 local LONGER <const> = { "rounds", "length", "hold" }
 
@@ -68,7 +79,7 @@ local LONGER <const> = { "rounds", "length", "hold" }
 local FIELDS <const> = {
     "difficulty", "rounds", "misses", "time", "speed", "faster", "zone", "perfect", "length", "grow", "show", "hold", "pull",
     "power", "drain", "keys", "label", "hint", "icon", "color", "position", "delay", "cancel", "move", "sound", "restart", "reverse",
-    "anim", "animation", "scenario", "prop", "freeze", "grid", "slack", "mouse",
+    "anim", "animation", "scenario", "prop", "freeze", "grid", "slack", "mouse", "look", "object", "parts", "left",
 }
 
 local LEAST_KEYS <const> = { balance = 2, memory = 2, weld = 2, align = 2, pressure = 2, wires = 2, route = 5, targets = 0 }
@@ -92,6 +103,15 @@ for _, y in ipairs({ "top", "middle", "bottom" }) do
     for _, x in ipairs({ "left", "center", "right" }) do
         POSITIONS[y .. "-" .. x] = true
     end
+end
+
+local function has(list, value)
+    for i = 1, #list do
+        if list[i] == value then
+            return true
+        end
+    end
+    return false
 end
 
 local function number(value)
@@ -145,6 +165,8 @@ function RavenGames.new(config)
     local defaults = type(config.Games) == "table" and config.Games or {}
     local presets = type(config.Presets) == "table" and config.Presets or {}
     local levels = type(config.Difficulties) == "table" and config.Difficulties or {}
+    local features = type(config.Features) == "table" and config.Features or {}
+    local style = type(config.Look) == "table" and config.Look or {}
     local row = RavenRow.new(FIELDS)
 
     local names = {}
@@ -158,11 +180,40 @@ function RavenGames.new(config)
 
     local self = { reasons = REASONS }
 
+    --@ The game behind a name, or the one instead of it while that is off. nil when nothing is left
+    local function gameOf(name)
+        if defaults[name] then
+            return features[name] ~= false and name or nil
+        end
+        local preset = presets[name] or {}
+        for _, game in ipairs({ preset.game or false, preset.instead or false }) do
+            if game and defaults[game] and features[game] ~= false then
+                return game
+            end
+        end
+    end
+
     local function pick(name)
         if type(name) == "table" then
-            name = #name > 0 and name[math.random(#name)] or nil
+            local on = {}
+            for i = 1, #name do
+                if names[name[i]] and gameOf(name[i]) then
+                    on[#on + 1] = name[i]
+                end
+            end
+            return on[1] and on[math.random(#on)] or nil
         end
-        return name ~= nil and names[name] and name or nil
+        return name ~= nil and names[name] and gameOf(name) and name or nil
+    end
+
+    --@ The first look that is there and on
+    local function lookOf(...)
+        for _, look in ipairs({ ... }) do
+            if has(LOOKS, look) and features[look] ~= false then
+                return look
+            end
+        end
+        return LOOKS[1]
     end
 
     local function position(value)
@@ -183,7 +234,17 @@ function RavenGames.new(config)
             return nil
         end
         local preset = not defaults[name] and presets[name] or {}
-        local game = defaults[name] and name or preset.game
+        local game = gameOf(name)
+        --@ The numbers and keys that were set for one game do not fit the other
+        if preset.game and preset.game ~= game then
+            local rest = {}
+            for field, value in pairs(preset) do
+                if field == "delay" or not (LIMITS[field] or OWN_FIELDS[field]) then
+                    rest[field] = value
+                end
+            end
+            preset = rest
+        end
         local base, needs = defaults[game], NEEDS[game]
         if type(base) ~= "table" or not needs then
             return nil
@@ -214,7 +275,22 @@ function RavenGames.new(config)
             position = position(ask("position")) or position(config.Position) or "bottom-center",
             cancel = flag("cancel", config.Cancel), move = flag("move", config.Move),
             sound = ask("sound") ~= false and config.Sounds ~= false,
+            look = lookOf(ask("look") or false, style.style or false, "scene", "card"), left = cut(ask("left"), 40), parts = {},
         }
+        local objects = OBJECTS[game]
+        if objects then
+            note.object = has(objects, ask("object")) and ask("object") or objects[1]
+        end
+        for i = 1, #PARTS do
+            local part = PARTS[i]
+            note.parts[part] = true
+            for _, from in ipairs({ options, preset, base, style }) do
+                if type(from.parts) == "table" and from.parts[part] ~= nil then
+                    note.parts[part] = from.parts[part] and true or false
+                    break
+                end
+            end
+        end
 
         for field in pairs(LIMITS) do
             local least = needs[field] or ALL_NEED[field]
@@ -354,6 +430,11 @@ function RavenGames.new(config)
 
     self.pick = pick
 
+    --@ In the config, but switched off
+    function self.off(name)
+        return type(name) ~= "table" and name ~= nil and names[name] ~= nil and gameOf(name) == nil
+    end
+
     --@ The arguments older scripts use: { text, speed, success, failed, position, sound }. success is how often it has to work,
     --@ failed the mistake that loses
     function self.old(options)
@@ -390,6 +471,18 @@ function RavenGames.new(config)
                     lines[#lines + 1] = ("%s: these keys can not be used: %s"):format(where, table.concat(unknown, ", "))
                 end
             end
+            if entry.look ~= nil and not has(LOOKS, entry.look) then
+                lines[#lines + 1] = ("%s: there is no look %s"):format(where, tostring(entry.look))
+            end
+            local objects = OBJECTS[defaults[entry.game] and entry.game or where]
+            if entry.object ~= nil and not (objects and has(objects, entry.object)) then
+                lines[#lines + 1] = ("%s: there is no object %s"):format(where, tostring(entry.object))
+            end
+            for part in pairs(type(entry.parts) == "table" and entry.parts or {}) do
+                if not has(PARTS, part) then
+                    lines[#lines + 1] = ("%s: there is no part %s"):format(where, tostring(part))
+                end
+            end
             for field, limit in pairs(LIMITS) do
                 local value = entry[field]
                 if value ~= nil and not (field == "time" and (value == false or value == 0)) then
@@ -421,8 +514,20 @@ function RavenGames.new(config)
             elseif not defaults[entry.game] then
                 lines[#lines + 1] = ("preset %s: there is no game %s"):format(name, tostring(entry.game))
             end
+            if entry.instead ~= nil and not defaults[entry.instead] then
+                lines[#lines + 1] = ("preset %s: there is no game %s for instead"):format(name, tostring(entry.instead))
+            end
             check(("preset %s"):format(name), entry)
         end
+        for name in pairs(features) do
+            if not NEEDS[name] and not has(LOOKS, name) then
+                lines[#lines + 1] = ("Config.Features: there is no game or look %s"):format(tostring(name))
+            end
+        end
+        if features.scene == false and features.card == false then
+            lines[#lines + 1] = "Config.Features: both looks are off, the scene is used"
+        end
+        check("Config.Look", { look = style.style, parts = style.parts })
         if not select(2, self.cancelKey()) then
             lines[#lines + 1] = ("Config.CancelKey: %s can not be used, it is ESCAPE now"):format(tostring(config.CancelKey))
         end
@@ -435,11 +540,11 @@ function RavenGames.new(config)
 
     function self.count()
         local games, own = 0, 0
-        for _ in pairs(defaults) do
-            games = games + 1
+        for name in pairs(defaults) do
+            games = games + (gameOf(name) and 1 or 0)
         end
         for name in pairs(presets) do
-            own = own + (defaults[name] and 0 or 1)
+            own = own + (not defaults[name] and gameOf(name) and 1 or 0)
         end
         return games, own
     end

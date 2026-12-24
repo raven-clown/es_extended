@@ -68,9 +68,23 @@ Config.LogCategory = "anticheat"
 --@ A command to try the games: /minigame ring hard. false turns it off
 Config.TestCommand = false
 
+--@ style: "scene" draws the thing itself straight on the picture of the game, without a frame or a background. "card" puts it on a
+--@ card with a header. A game, a preset and a script can have its own look = "card".
+--@ parts: what stands around a game, false leaves it out. title and hint are the two lines, rounds how many are done, misses how
+--@ many mistakes are left, time the time that is left, cancel the key that gives up. parts = { hint = false } works for a game,
+--@ a preset and a script too, whatever is not named stays as it is here
 --@ Size and colours. scale 1.0 is the normal size. A colour left out keeps its own value.
 --@ Colours: accent, success, warning, danger, text, panel, written like "#0aaffb" or "rgba(12, 15, 23, 0.86)"
 Config.Look = {
+    style = "scene",
+    parts = {
+        title = true,
+        hint = true,
+        rounds = true,
+        misses = true,
+        time = true,
+        cancel = true,
+    },
     scale = 1.0,
     colors = {
         accent = "#0aaffb",
@@ -86,4 +100,6 @@ Config.Texts = {
     cancel = "Give up",
     watch = "Watch",
     repeatIt = "Your turn",
+    --@ In front of the number of mistakes a player can still make. A game can have its own: left = "Picks left"
+    left = "Mistakes left",
 }
