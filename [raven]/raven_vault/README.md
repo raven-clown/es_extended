@@ -67,7 +67,7 @@ Your vaults, their ids and what is in them stay as they are, and a config you ch
 | `functions/config.framework.client.lua` | The character's job, loaded state and notifications |
 | `functions/config.inventory.client.lua` | The inventory screen a vault opens in |
 | `functions/config.functions.client.lua` | Hooks: messages, text UI, progress bar, stepping into and out of a point, can a vault open, opened, closed, before a move |
-| `functions/config.functions.server.lua` | Hooks: last check before opening, opened, closed, before and after every move |
+| `functions/config.functions.server.lua` | Hooks: last check before opening, opened, closed, before and after every move. With raven_billing the default keeps cash that open bills need out of the vaults |
 
 A vault entry:
 

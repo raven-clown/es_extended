@@ -15,8 +15,19 @@ end
 Config.Hooks.OnClosed = function(playerId, vaultKey, storageId)
 end
 
---@ act is "put" or "take", kind is "items", "accounts" or "weapon". Keep it quick, it runs for every move
+--@ act is "put" or "take", kind is "items", "accounts" or "weapon". Keep it quick, it runs for every move.
+--@ The default asks raven_billing when it runs: cash that is needed for open bills goes into no vault, from another vault neither.
+--@ Config.Features.guard there turns it off
 Config.Hooks.WillMove = function(playerId, vaultKey, storageId, act, kind, name, amount)
+    if act ~= "put" or kind ~= "accounts" or name ~= "money" or GetResourceState("raven_billing") ~= "started" then
+        return true
+    end
+    local ok, blocked, text = pcall(function()
+        return exports.raven_billing:isBlocked(playerId, "vault", amount)
+    end)
+    if ok and blocked then
+        return false, text
+    end
     return true
 end
 

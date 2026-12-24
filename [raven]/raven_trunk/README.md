@@ -50,7 +50,7 @@ The `raven_trunk` table is created on start. It uses the same `plate`, `items`, 
 | `functions/config.framework.client.lua` | The key binding |
 | `functions/config.inventory.client.lua` | The inventory screen a trunk opens in |
 | `functions/config.functions.client.lua` | Hooks: messages, can a trunk open, opened, closed, before a move |
-| `functions/config.functions.server.lua` | Hooks: who owns a plate, is a vehicle the real one, last check before opening, opened, closed, linked trunk rule, before and after every move |
+| `functions/config.functions.server.lua` | Hooks: who owns a plate, is a vehicle the real one, last check before opening, opened, closed, linked trunk rule, before and after every move. With raven_billing the default keeps cash that open bills need out of the trunks |
 
 Capacity is looked up in this order: plate, model spawn name, vehicle type, default. `0` means the vehicle has no trunk.
 
