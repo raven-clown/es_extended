@@ -9,6 +9,7 @@ local Kinds = GangKinds
 local NEEDS <const> = {
     logoLink = "logo", council = "window", board = "window", winrate = "story", banner = "story", stake = "story",
     carLend = "cars", carGive = "cars", carRules = "cars", carLock = "cars", carHistory = "cars",
+    vaultHistory = "vault", vaultLimit = "vault", vaultAnywhere = "vault",
     bankBills = "bank",
 }
 --@ Not a word about the others, they are parts that go off with the whole
@@ -101,11 +102,15 @@ local function tiers(list, known, say, where)
             if given.cars ~= nil and not whole(given.cars, 0) then
                 say("%s: cars has to be a whole number, no vehicles until it is", spot)
             end
+            if given.vault ~= nil and not whole(given.vault, 0) then
+                say("%s: vault has to be a whole number, the vaults have the size they start with until it is", spot)
+            end
             out[#out + 1] = {
                 name = name,
                 members = most or 1,
                 reserve = whole(given.reserve, 0) or 0,
                 cars = given.cars ~= nil and (whole(given.cars, 0) or 0) or nil,
+                vault = whole(given.vault, 0) or 0,
                 color = given.color,
                 features = switches(given.features, known, say, spot),
                 cards = cards(given.cards, say, spot .. ", cards"),
@@ -129,6 +134,33 @@ local function ranks(list, rights, say, where)
                 label = type(given.label) == "string" and given.label or name,
                 rights = setOf(given.rights, rights, say, ("%s, rank %s"):format(where, name)),
             }
+            of[name] = #out
+        end
+    end
+    return out, of
+end
+
+--@ The vaults of a type: { { name, least } }, least is the number of the lowest rank that opens it, nil is every rank
+local function vaults(list, rankOf, say, where)
+    local out, of = {}, {}
+    if list ~= nil and type(list) ~= "table" then
+        say("%s has to be a list like { { name = \"gang\" } }", where)
+        return out, of
+    end
+    for _, given in ipairs(list or {}) do
+        local name = type(given) == "table" and given.name
+        if type(name) ~= "string" or name == "" or of[name] then
+            say("%s has a vault without a name of its own", where)
+        else
+            local least = nil
+            if given.least ~= nil then
+                least = rankOf[given.least]
+                if not least then
+                    say("%s: %s has a least that is no rank, only the leader opens it until it is", where, name)
+                    least = 1
+                end
+            end
+            out[#out + 1] = { name = name, least = least }
             of[name] = #out
         end
     end
@@ -242,6 +274,7 @@ function Kinds.build(config)
             end
             kind.tiers, kind.tierOf = tiers(take("tiers"), features, say, where)
             kind.ranks, kind.rankOf = ranks(take("ranks"), rights, say, where)
+            kind.vaults, kind.vaultOf = vaults(take("vaults"), kind.rankOf, say, where .. ", vaults")
             if #kind.tiers == 0 then
                 say("%s has no tier and is left out", where)
             elseif #kind.ranks < 2 then

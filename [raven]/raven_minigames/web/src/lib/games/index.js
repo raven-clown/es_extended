@@ -1,10 +1,12 @@
 import { balance } from "./balance.js";
+import { breach, print, signal, terminal } from "./hack.js";
+import { dial, drill, pins, tension } from "./locks.js";
 import { route, targets, wires } from "./puzzle.js";
 import { align, pressure, weld } from "./steer.js";
 import { pulse, stack } from "./timing.js";
 import { createZone } from "./zone.js";
 
-// Every game: next(fresh) begins a round, fresh is false after a mistake. tick(ms), press(key), release(key), click(what), and view() for the card.
+// Every game: next(fresh) begins a round, fresh is false after a mistake. tick(ms), press(key), release(key), click(what), aim(degrees) and view() for the picture.
 // play has random, speed(), round(), held(key), step(), hit(perfect) and miss()
 
 const pick = (list, random) => list[Math.min(list.length - 1, Math.floor(random() * list.length))];
@@ -203,4 +205,4 @@ function code(note, play) {
   };
 }
 
-export const GAMES = { bar, ring, hold, twobuttons, keys, memory, code, balance, pulse, stack, weld, align, pressure, route, wires, targets };
+export const GAMES = { bar, ring, hold, twobuttons, keys, memory, code, balance, pulse, stack, weld, align, pressure, route, wires, targets, pins, tension, dial, drill, terminal, breach, signal, print };

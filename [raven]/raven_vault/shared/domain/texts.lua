@@ -34,6 +34,8 @@ local NEW <const> = {
     deleted = "The vault is gone",
     left_vault = "You left the vault",
     renamed = "The vault has a new name",
+    day_limit = "You can not take more of %s out today",
+    day_part = "You took %d of %s, that is all for today",
 }
 
 for key, text in pairs(NEW) do

@@ -3,9 +3,9 @@ game "gta5"
 lua54 "yes"
 
 name "raven_minigames"
-description "Sixteen short games other scripts start and wait for: won or lost"
+description "Twenty four short games other scripts start and wait for: won or lost"
 author "raven-clown"
-version "1.2.0"
+version "1.3.0"
 
 dependencies {
     "raven_lib",

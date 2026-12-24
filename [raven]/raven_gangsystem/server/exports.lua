@@ -344,6 +344,37 @@ exports("lockCar", function(gangId, plate, on, name)
     return answer(Cars.lock(script(name), gang, plate, on ~= false))
 end)
 
+--@ For the vaults: the gangs of a character and the vaults they may open there, nil until every gang was read
+---@return table[]|nil gangs { { id, name, vaults = { "gang", ... } } }
+exports("getVaultGangs", function(identifier)
+    return GangVaults.gangsOf(identifier)
+end)
+
+--@ What this member may do in a vault now: a list of "put", "take", "craft" and "history", nil when they may not open it
+exports("vaultRights", function(gangId, identifier, vault)
+    return GangVaults.rights(tonumber(gangId), identifier, vault)
+end)
+
+--@ The size, from the tier
+exports("vaultLevel", function(gangId)
+    return GangVaults.level(tonumber(gangId))
+end)
+
+--@ How much they may still take out by hand today, false for no limit. kind is "items", "accounts" or "weapon"
+exports("vaultLeft", function(gangId, identifier, _, kind)
+    return GangVaults.left(tonumber(gangId), identifier, kind)
+end)
+
+exports("tookFromVault", function(gangId, identifier, _, kind, _, amount)
+    GangVaults.took(tonumber(gangId), identifier, kind, amount)
+end)
+
+---@return integer|nil channel The radio channel of a gang, nil without one
+exports("getRadio", function(gangId)
+    local gang = gangOf(gangId)
+    return gang and GangTogethers.channel(gang) or nil
+end)
+
 --@ Everything a script needs to show a gang the way this window does
 exports("getTypes", function()
     local out = {}

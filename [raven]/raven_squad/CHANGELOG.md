@@ -2,6 +2,11 @@
 
 All notable changes to raven_squad. Versions follow [semantic versioning](https://semver.org).
 
+## [1.1.0] - 2026-12-25
+
+### Added
+- The squad `gang` in `config/squads/teams.lua`, which raven_gangsystem 1.5.0 makes its squads from. In a config you already changed copy it over
+
 ## [1.0.0] - 2026-12-23
 
 ### Added
