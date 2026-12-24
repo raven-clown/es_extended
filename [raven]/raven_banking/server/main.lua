@@ -15,6 +15,7 @@ BankDesk = {}
 --@ Everybody with a character whose main account is known: { person, main = account }
 local members = {}
 --@ Who has the window open: { spot, channel, answers, order, has = ids of the accounts in it, known = numbers they got from us,
+--@   unlocked = ids of the accounts whose PIN they typed here, approved = reference of a move a second person said yes to,
 --@   payee = number of the account a sign is for, sum = the only amount it takes }
 local sessions = {}
 --@ Whose move is running right now, by identifier and not by window: closing it and opening it again does not start a second one
@@ -68,6 +69,7 @@ local function join(playerId)
         members[playerId] = member
         Main.join(playerId, main, now.money(false))
         Moves.join(person)
+        aside(BankSchedules.back, person)
         return member
     end)
 end
@@ -108,6 +110,33 @@ local function takes(session, kind)
     return not session.spot or book.takes(session.spot.place, kind)
 end
 
+--@ What the PIN of an account means here: "has" it is fine, "ask" it has to be typed first, "none" the account needs one first
+---@return string|nil nil without one
+local function lockOf(session, account)
+    local rule = rulesOf(session).features.pin
+    if not rule then
+        return nil
+    end
+    if session.channel.screen ~= "atm" then
+        return account.coded and "has" or nil
+    end
+    if account.coded then
+        return session.unlocked and session.unlocked[account.id] and "has" or "ask"
+    end
+    return rule.must and "none" or nil
+end
+
+local function shut(session, account)
+    local lock = lockOf(session, account)
+    return (lock == "ask" or lock == "none") and lock or nil
+end
+
+--@ An ATM wants to see a card
+local function cardless(playerId, session)
+    local rule = session.channel.screen == "atm" and rulesOf(session).features.card
+    return rule and not Config.FrameworkHas(playerId, type(rule.items) == "table" and rule.items or { rule.items })
+end
+
 --@ The accounts the player can use here, with what they have right now
 local function listOf(session, member, player)
     local out = {}
@@ -139,7 +168,8 @@ local function packed(session, member, list)
     session.has = {}
     for i, account in ipairs(list) do
         local access, closing = account.access, closingOf(account, member.person.uid)
-        local owner, sees = access.role == "owner", Rights.has(access.rights, "see")
+        local lock = lockOf(session, account)
+        local owner, sees = access.role == "owner", Rights.has(access.rights, "see") and lock ~= "ask" and lock ~= "none"
         local asker = closing == "theirs" and People.of(account.asker)
         session.has[account.id], session.known[account.number] = true, true
         out[i] = Wire.accounts.pack({
@@ -148,6 +178,7 @@ local function packed(session, member, list)
             till = (access.till or 0) > 0 and access.till or nil, person = not owner and Members.whose(account.kind, account.owner, account.person) or asker and named(asker.name) or nil,
             frozen = Members.frozen(account, features) and account.reason or nil, closing = closing,
             notice = account.notice > 0 and Rights.has(access.rights, "settings") and account.notice or nil, why = access.why,
+            lock = lock,
         })
     end
     return out
@@ -171,12 +202,18 @@ local function invited(session, member)
     return out
 end
 
+--@ What waits for a second person. Only a branch shows it
+local function waiting(session, member, list)
+    return session.channel.screen == "branch" and Wire.approvals.packAll(BankApprovals.of(session, member, list)) or {}
+end
+
 --@ The window shows what there is now
 local function refresh(playerId)
     local session, member, player = sessions[playerId], members[playerId], Config.FrameworkPlayer(playerId)
     if session and member and player then
-        local list = packed(session, member, listOf(session, member, player))
-        TriggerClientEvent("raven_banking:accounts", playerId, list, player.money(true), invited(session, member))
+        local list = listOf(session, member, player)
+        local accounts, invites = packed(session, member, list), invited(session, member)
+        TriggerClientEvent("raven_banking:accounts", playerId, accounts, player.money(true), invites, waiting(session, member, list))
     end
 end
 
@@ -235,15 +272,19 @@ local function open(playerId, spot, channel)
     if not allowed then
         return reason or "refused"
     end
-    local session = { spot = spot, channel = channel, rules = channel.rules, answers = {}, order = {}, has = {}, known = {} }
+    local session = { spot = spot, channel = channel, rules = channel.rules, answers = {}, order = {}, has = {}, known = {}, unlocked = {} }
+    if cardless(playerId, session) then
+        return "no_card"
+    end
     local pays, payee = spot and spot.place.pays, nil
-    local ok, accounts, invites = pcall(function()
+    local ok, accounts, invites, approvals = pcall(function()
         local to = pays and Accounts.read(pays)
         if to then
             session.payee, session.sum = to.number, spot.place.amount
             payee = { to.number, Members.whose(to.kind, to.owner, to.person, to.name) or "" }
         end
-        return packed(session, member, listOf(session, member, player)), invited(session, member)
+        local list = listOf(session, member, player)
+        return packed(session, member, list), invited(session, member), waiting(session, member, list)
     end)
     if not ok then
         Console.error("open", "%s", tostring(accounts))
@@ -256,7 +297,7 @@ local function open(playerId, spot, channel)
         return "not_here"
     end
     sessions[playerId] = session
-    TriggerClientEvent("raven_banking:show", playerId, spot and spot.place.index or 0, spot and spot.point or 0, channel.index, accounts, player.money(true), invites, payee)
+    TriggerClientEvent("raven_banking:show", playerId, spot and spot.place.index or 0, spot and spot.point or 0, channel.index, accounts, player.money(true), invites, payee, approvals)
     RavenHooks.run("Opened", playerId, placeOf(session))
     return nil
 end
@@ -296,6 +337,9 @@ local function gate(playerId)
         return nil
     end
     local why, number = Places.barred(playerId, player, session.spot)
+    if not why and cardless(playerId, session) then
+        why = "no_card"
+    end
     if why then
         leave(playerId, why, number)
         return nil
@@ -309,8 +353,9 @@ end
 
 --@ An account the player gets at by its number, with their access. Their rights are read again every time
 ---@param right string|nil What they need for it, nil when it is only about having the account
+---@param locked boolean|nil Also while it waits for its PIN
 ---@return table|nil account, string|nil why
-local function mine(session, member, player, number, right)
+local function mine(session, member, player, number, right, locked)
     if math.type(number) ~= "integer" then
         return nil, "not_yours"
     end
@@ -320,6 +365,10 @@ local function mine(session, member, player, number, right)
     end
     if right and not Rights.has(account.access.rights, right) then
         return nil, account.access.why and Rights.OUT & Rights.BIT[right] ~= 0 and account.access.why or "no_right"
+    end
+    local lock = not locked and shut(session, account)
+    if lock then
+        return nil, lock == "ask" and "pin_first" or "pin_missing"
     end
     return account
 end
@@ -498,7 +547,7 @@ function reads.people(playerId, session, member, player)
     local most = rulesOf(session).features.recent and tonumber(Config.Recipients.recent)
     if most and most > 0 then
         for _, account in ipairs(listOf(session, member, player)) do
-            if Rights.has(account.access.rights, "history") then
+            if Rights.has(account.access.rights, "history") and not shut(session, account) then
                 ids[#ids + 1] = account.id
             end
         end
@@ -664,6 +713,12 @@ end
 
 local does = {}
 
+--@ Whether a second person has to say yes first. server/approvals.lua takes this over
+---@return boolean waits, string|nil why, any
+function BankDesk.second()
+    return false
+end
+
 local function cashMove(action, title)
     return function(playerId, session, member, player, number, value)
         local account, barred = mine(session, member, player, number, action)
@@ -683,13 +738,19 @@ local function cashMove(action, title)
         if not ok then
             return false, reason
         end
+        if action == "withdraw" then
+            local waits, wait, extra = BankDesk.second(playerId, session, member, account, action, amount)
+            if waits then
+                return false, wait, extra
+            end
+        end
         local cash, own = { person = member.person, cash = true }, endOf(member, account)
         local from, to = own, cash
         if action == "deposit" then
             from, to = cash, own
         end
         local info = infoOf(session, member, action, fee)
-        info.check = lastLook(playerId, session, member, number, action, amount)
+        info.check, info.ref = lastLook(playerId, session, member, number, action, amount), session.approved
         local done, id, pending = Moves.run(from, to, amount, info)
         if not done then
             return false, id == "no_money" and action == "deposit" and "no_cash" or quietly(account, id), pending
@@ -747,6 +808,11 @@ local function transfer(playerId, session, member, player, number, value, target
     if not ok then
         return false, reason
     end
+    local text = Wire.text(note, Config.NoteMost)
+    local waits, wait, extra = BankDesk.second(playerId, session, member, account, "transfer", amount, other, text, ref)
+    if waits then
+        return false, wait, extra
+    end
     local to = { account = other }
     if other.kind == "main" then
         to.person = other.owner == member.person.identifier and member.person or People.find(other.owner)
@@ -754,7 +820,7 @@ local function transfer(playerId, session, member, player, number, value, target
             return false, "bad_number"
         end
     end
-    local info = infoOf(session, member, "transfer", fee, Wire.text(note, Config.NoteMost))
+    local info = infoOf(session, member, "transfer", fee, text)
     info.check, info.ref = lastLook(playerId, session, member, number, "transfer", amount), ref
     local done, id, pending = Moves.run(endOf(member, account), to, amount, info)
     if not done then
@@ -800,8 +866,13 @@ function does.open(playerId, session, member, player, kindIndex, color, name)
             return false, "joined_most"
         end
         local cost = create.price
-        if cost and not cost.cash and Members.frozen(member.main, rulesOf(session).features) then
-            return false, "frozen"
+        if cost and not cost.cash then
+            local lock = shut(session, member.main)
+            if lock then
+                return false, lock == "ask" and "pin_first" or "pin_missing"
+            elseif Members.frozen(member.main, rulesOf(session).features) then
+                return false, "frozen"
+            end
         end
         local account = Accounts.add(owner, kind.name, Wire.text(name, Config.NameMost), color, cost and M.PENDING or M.OPEN)
         local pending = nil
@@ -866,6 +937,11 @@ local function keep(session, request, result)
     end
 end
 
+--@ Waiting for a second person is news and not a mistake
+local function toneOf(why)
+    return why == "approval_asked" and "info" or "error"
+end
+
 Config.FrameworkEvent("raven_banking:move", function(playerId, request, what, ...)
     local run = math.type(what) == "integer" and does[Wire.DO[what]]
     if math.type(request) ~= "integer" or not run then
@@ -896,13 +972,13 @@ Config.FrameworkEvent("raven_banking:move", function(playerId, request, what, ..
     if result[1] then
         reply = table.pack(true, table.unpack(result, 2, result.n))
     else
-        reply = table.pack(false, Config.FrameworkMessage(result[2], "error", result[3]))
+        reply = table.pack(false, Config.FrameworkMessage(result[2], toneOf(result[2]), result[3]))
     end
     keep(session, request, reply)
     if sessions[playerId] ~= session then
         --@ The window is gone, the player still wants to know
         if not result[1] then
-            Config.FrameworkNotify(playerId, result[2], "error", result[3])
+            Config.FrameworkNotify(playerId, result[2], toneOf(result[2]), result[3])
         end
         --@ Another one may be open already
         aside(refresh, playerId)
@@ -947,6 +1023,29 @@ function BankDesk.frozen(account, at, reason)
     end
 end
 
+--@ An account got a PIN, another one, or none any more. Every ATM asks for it again
+function BankDesk.coded(id, coded)
+    for _, member in pairs(members) do
+        if member.main.id == id then
+            member.main.coded = coded
+        end
+    end
+    for _, session in pairs(sessions) do
+        if session.unlocked then
+            session.unlocked[id] = nil
+        end
+    end
+end
+
+--@ An ATM was taken away while somebody used it
+Places.gone = function(place, pointIndex)
+    for playerId, session in pairs(sessions) do
+        if session.spot and session.spot.place == place and session.spot.point == pointIndex then
+            leave(playerId, "refused")
+        end
+    end
+end
+
 --@ What server/sharing.lua and server/closing.lua build on
 BankDesk.reads, BankDesk.does, BankDesk.mine, BankDesk.targetOf = reads, does, mine, targetOf
 BankDesk.rulesOf, BankDesk.infoOf, BankDesk.allowed, BankDesk.shown = rulesOf, infoOf, allowed, shown
@@ -954,6 +1053,7 @@ BankDesk.odd, BankDesk.log, BankDesk.touched, BankDesk.today = odd, log, touched
 --@ And server/remote.lua and server/envelopes.lua
 BankDesk.transfer, BankDesk.listOf, BankDesk.heldBack, BankDesk.lastLook = transfer, listOf, heldBack, lastLook
 BankDesk.price, BankDesk.endOf, BankDesk.quietly, BankDesk.join = price, endOf, quietly, tryJoin
+BankDesk.aside, BankDesk.amountOf = aside, amountOf
 
 --@ One request of a player that moves money at a time, wherever it comes from
 ---@return boolean ok, string|any why
@@ -1059,10 +1159,12 @@ Config.DatabaseReady(function()
     for _, place in ipairs(book.places) do
         points = points + #place.points
     end
-    Console.loaded(points, found > 0 and ("places, %d of them from /%s"):format(found, Config.ScanCommand or "bankscan") or "places")
+    Console.loaded(points, found > 0 and ("places, %d of them added in the game"):format(found) or "places")
     for _, playerId in ipairs(GetPlayers()) do
         tryJoin(tonumber(playerId))
     end
     Moves.start()
     BankEnvelopes.start()
+    BankPayroll.start()
+    BankSchedules.start()
 end)

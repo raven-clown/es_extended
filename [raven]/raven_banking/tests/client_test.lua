@@ -46,7 +46,7 @@ function GetEntityCoords(entity) return entity == 1 and vector3(0.0, 0.0, 0.0) o
 function AddStateBagChangeHandler(_, _, fn) world.bag = fn end
 
 local function boot(change)
-    world = { handlers = {}, sent = {}, late = {}, page = {}, nui = {}, out = {}, points = {}, notes = {}, objects = {} }
+    world = { handlers = {}, sent = {}, late = {}, page = {}, nui = {}, out = {}, points = {}, notes = {}, objects = {}, gone = {} }
     GlobalState = {}
     exports = setmetatable({}, { __call = function(_, name, fn) world.out[name] = fn end })
     Config = nil
@@ -63,11 +63,11 @@ local function boot(change)
     if change then
         change(Config)
     end
-    for _, file in ipairs({ "number", "limits", "move", "wire", "envelope", "features", "rights", "book" }) do
+    for _, file in ipairs({ "number", "limits", "move", "office", "wire", "envelope", "features", "rights", "book" }) do
         load_module("raven_banking/shared/domain/" .. file .. ".lua")
     end
     RavenPoints = {
-        add = function(p) world.points[#world.points + 1] = p return p end, remove = function() end, clear = function() world.points = {} end,
+        add = function(p) world.points[#world.points + 1] = p return p end, remove = function(p) world.gone[#world.gone + 1] = p end, clear = function() world.points = {} end,
         refreshBlips = function() end, active = function() return world.active end,
         input = function(_, _, _, fn) world.press = fn end,
     }
@@ -76,7 +76,7 @@ local function boot(change)
     Config.Hooks.PlaceName = function() return "Vespucci Boulevard" end
     Config.FrameworkLoaded = function() return true end
     Config.FrameworkJob = function(job) return job or { name = "none", grade = 0 } end
-    for _, file in ipairs({ "window", "scan", "main" }) do
+    for _, file in ipairs({ "window", "scan", "place", "main" }) do
         load_module("raven_banking/client/" .. file .. ".lua")
     end
     world.handlers.onClientResourceStart("raven_banking")
@@ -236,7 +236,8 @@ end)
 test("ATMs staff found show up once", function()
     boot()
     world.bag(nil, nil, { { 1, 4, 30.0, 0.0, 0.0 } })
-    world.bag(nil, nil, { { 1, 4, 30.0, 0.0, 0.0 }, { 1, 5, 60.0, 0.0, 0.0 }, { 77, 6, 0.0, 0.0, 0.0 } })
+    GlobalState.raven_banking = { { 1, 4, 30.0, 0.0, 0.0 }, { 1, 5, 60.0, 0.0, 0.0 }, { 77, 6, 0.0, 0.0, 0.0 } }
+    world.bag(nil, nil, GlobalState.raven_banking)
     eq(#world.points, 4)
     world.handlers["esx:playerLoaded"]({ job = { name = "police", grade = 1 } })
     eq(#world.points, 4)
@@ -247,6 +248,19 @@ test("ATMs staff found show up once", function()
         bank = point.key == "bank" and point or bank
     end
     eq(bank.canSee(), false)
+end)
+
+test("an ATM staff placed brings its prop, and goes when they take it away", function()
+    boot(function(config)
+        config.Places[1].object = { model = "prop_bench" }
+    end)
+    world.bag(nil, nil, { { 1, 4, 30.0, 0.0, 5.0, 90.0, 1 }, { 1, 5, 60.0, 0.0, 0.0 } })
+    eq(world.points[3].object, { model = "prop_atm_01", heading = 90.0, offset = -1.0 })
+    eq(world.points[4].object, nil, "one of the map has its prop already")
+    world.bag(nil, nil, { { 1, 5, 60.0, 0.0, 0.0 } })
+    eq({ #world.gone, world.gone[1] == world.points[3] }, { 1, true })
+    world.bag(nil, nil, { { 1, 5, 60.0, 0.0, 0.0 }, { 1, 9, 30.0, 0.0, 5.0, 10.0, 1 } })
+    eq({ #world.points, world.points[5].object.heading }, { 5, 10.0 })
 end)
 
 test("the scan sends what stands around", function()
@@ -285,7 +299,7 @@ test("an account of somebody else has their name and only what the member may do
     eq({ police.name, police.job, police.frozen, police.why }, { "Police", true, "Tax", Config.Locale.off_duty })
     local invite = page.invites[1]
     eq({ #page.invites, invite.name, invite.person, invite.rights == nil }, { 1, "Couple account", "Sara B.", true }, "an account of two has no rights to read")
-    eq(page.features, { number = true, playerId = true, notice = true, slip = true })
+    eq(page.features, { number = true, playerId = true, notice = true, slip = true, pin = false, payAll = false, schedule = false })
     eq({ #page.rights.list, page.rights.out, page.rights.people, #page.rights.sets }, { #R.LIST, R.OUT, R.BIT.people, #Config.RightSets })
 end)
 
@@ -296,7 +310,7 @@ test("a feature that is off is off in the window", function()
         config.Features.number = false
     end)
     local page = show(pack())
-    eq(page.features, { number = false, playerId = false, notice = true, slip = true })
+    eq(page.features, { number = false, playerId = false, notice = true, slip = true, pin = false, payAll = false, schedule = false })
     for _, kind in ipairs(page.kinds) do
         eq(kind.people, nil, "nothing with members can be opened")
     end

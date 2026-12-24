@@ -7,7 +7,7 @@
   import { nameOf } from "../../lib/people.js";
   import { more } from "../../lib/scroll.js";
 
-  let { account, book, chosen = null, choose } = $props();
+  let { account, book, chosen = null, choose, pay = null, paying = false } = $props();
 
   const brief = (n) => tight(n, 1e6);
   const words = $derived({ none: t("no_rights"), own: t("own_rights") });
@@ -40,6 +40,13 @@
     {:else if book.error}
       <p class="bad">{book.error}</p>
     {:else}
+      {#if pay}
+        <button type="button" class="row" class:on={paying} onclick={pay}>
+          <span class="ic"><Icon name="people" /></span>
+          <span class="what"><b>{t("pay_all")}</b></span>
+          <span class="go"><Icon name="right" size={14} /></span>
+        </button>
+      {/if}
       {#if book.grades.length}
         <h4>{t("grades")}</h4>
         {#each book.grades as row (row.grade)}{@render line(row, true)}{/each}

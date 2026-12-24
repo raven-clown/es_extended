@@ -32,6 +32,8 @@ export const bank = $state({
   rights: { list: [], sets: [], out: 0, people: 0 },
   people: {},
   events: {},
+  schedules: {},
+  approvals: [],
   view: "history",
   payee: null,
   slip: null,
@@ -70,11 +72,13 @@ export function load(msg) {
   bank.slip = null;
   bank.accounts = Array.isArray(msg.accounts) ? msg.accounts : [];
   bank.invites = Array.isArray(msg.invites) ? msg.invites : [];
+  bank.approvals = Array.isArray(msg.approvals) ? msg.approvals : [];
   if (!Array.isArray(bank.rights.sets)) bank.rights.sets = [];
   bank.chosen = bank.accounts[0]?.number ?? null;
   bank.view = "history";
   bank.people = {};
   bank.events = {};
+  bank.schedules = {};
   bank.history = {};
   bank.busy = false;
 }
@@ -85,6 +89,8 @@ export function setAccounts(msg) {
   bank.accounts = Array.isArray(msg.accounts) ? msg.accounts : [];
   bank.cash = msg.cash ?? bank.cash;
   if (Array.isArray(msg.invites)) bank.invites = msg.invites;
+  if (Array.isArray(msg.approvals)) bank.approvals = msg.approvals;
+  else if (msg.approvals) bank.approvals = [];
   if (msg.kinds) bank.kinds = Array.isArray(msg.kinds) ? msg.kinds : [];
   if (!bank.accounts.some((account) => account.number === bank.chosen)) bank.chosen = bank.accounts[0]?.number ?? null;
   for (const { number, balance } of bank.accounts) {
@@ -111,9 +117,12 @@ function store(place, number, name, shape) {
 export const readPeople = (number) => store("people", number, "members", { rows: [], grades: [], give: null });
 export const readEvents = (number) => store("events", number, "log", { rows: [] });
 
+export const readSchedules = (number) => store("schedules", number, "schedules", { rows: [] });
+
 export function tabsOf(account) {
   const shared = bank.rules.members && account?.many;
-  return [bank.rules.history && "history", shared && account.can?.people && "members", shared && account.can?.history && "events"].filter(Boolean);
+  const repeats = bank.features.schedule && bank.rules.transfer && account && (!account.can || account.can.transfer || account.can.history);
+  return [bank.rules.history && "history", repeats && "schedules", shared && account.can?.people && "members", shared && account.can?.history && "events"].filter(Boolean);
 }
 
 export function viewOf(account) {
@@ -126,6 +135,7 @@ export function look() {
   const view = viewOf(account);
   if (view === "members") readPeople(account.number);
   else if (view === "events") readEvents(account.number);
+  else if (view === "schedules") readSchedules(account.number);
 }
 
 let turn = 0;
@@ -168,7 +178,7 @@ export async function send(name, body) {
   bank.busy = true;
   const answer = await call(name, body);
   bank.busy = false;
-  return answer ?? { ok: false };
+  return answer?.asked ? { ...answer, ok: true } : (answer ?? { ok: false });
 }
 
 export function sumOf(action, amount, account = chosen()) {

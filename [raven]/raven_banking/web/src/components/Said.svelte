@@ -4,7 +4,7 @@
   let { line } = $props();
 </script>
 
-<p class:bad={line?.bad} class:in={line} role="status">{#if line}<Icon name={line.bad ? "alert" : "check"} size={16} /><span>{line.text}</span>{/if}</p>
+<p class:bad={line?.bad} class:waits={line?.waits} class:in={line} role="status">{#if line}<Icon name={line.bad ? "alert" : line.waits ? "history" : "check"} size={16} /><span>{line.text}</span>{/if}</p>
 
 <style>
   p {
@@ -22,6 +22,9 @@
   }
   p.in {
     opacity: 1;
+  }
+  p.waits {
+    color: var(--text-2);
   }
   p.bad {
     color: #ff9c9c;

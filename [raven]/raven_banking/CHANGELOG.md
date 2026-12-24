@@ -2,6 +2,21 @@
 
 All notable changes to raven_banking. Versions follow [semantic versioning](https://semver.org).
 
+## [1.3.0] - 2026-12-24
+
+### Added
+- `/bankplace` places an ATM in the game and `/bankplace remove` takes it away. Everybody sees it at once and it is there after a restart
+- `card`: an ATM opens only for a player who carries a card
+- `pin`: a PIN for an account, asked by every ATM and set at a branch
+- `approve`: a large withdrawal or transfer from the account of a job waits until a second person confirms it
+- `payAll`: whoever manages the account of a job pays everybody of that job at once
+- `schedule`: transfers that repeat every day, week or month
+- Exports `getApprovals`, `answerApproval`, `addSchedule`, `stopSchedule` and `getSchedules`
+
+### Changed
+- The five switches are off until you turn them on, so an update changes nothing for your players
+- New tables for approvals, payrolls and schedules, and new columns for PINs and placed ATMs. They are made on the first start
+
 ## [1.2.0] - 2026-12-24
 
 ### Added

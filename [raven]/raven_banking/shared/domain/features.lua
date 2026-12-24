@@ -21,6 +21,47 @@ end
 
 --@ What a feature has when the config says only true
 local OPTIONS <const> = {
+    card = {
+        items = { { "bank_card" }, function(value)
+            local list = type(value) == "table" and value or { value }
+            for _, name in pairs(list) do
+                if type(name) ~= "string" or name == "" then
+                    return false
+                end
+            end
+            return next(list) ~= nil
+        end, "has to be the name of an item or a list of them" },
+    },
+    pin = {
+        digits = { 4, count(4, 8), "has to be a whole number from 4 to 8" },
+        tries = { 3, count(1, 20), "has to be a whole number from 1 to 20" },
+        minutes = { 15, count(1, 1440), "has to be a whole number from 1 to 1440" },
+        must = { false, yes, "has to be true or false" },
+    },
+    approve = {
+        from = { 50000, count(1, 1000000000000), "has to be a whole number from 1" },
+        hours = { 24, count(1, 720), "has to be a whole number from 1 to 720" },
+        split = { true, yes, "has to be true or false" },
+        shared = { false, yes, "has to be true or false" },
+        bosses = { false, yes, "has to be true or false" },
+        open = { 5, count(1, 100), "has to be a whole number from 1 to 100" },
+    },
+    payAll = {
+        most = { 50000, count(1, 1000000000000), "has to be a whole number from 1" },
+        people = { 100, count(1, 1000), "has to be a whole number from 1 to 1000" },
+        who = { "all", function(value)
+            return value == "duty" or value == "online" or value == "all"
+        end, "has to be \"duty\", \"online\" or \"all\"" },
+        self = { true, yes, "has to be true or false" },
+    },
+    schedule = {
+        perPlayer = { 5, count(1, 100), "has to be a whole number from 1 to 100" },
+        daily = { true, yes, "has to be true or false" },
+        weekly = { true, yes, "has to be true or false" },
+        monthly = { true, yes, "has to be true or false" },
+        least = { 1, count(1, 1000000000000), "has to be a whole number from 1" },
+        misses = { 3, count(1, 100), "has to be a whole number from 1 to 100" },
+    },
     number = {},
     nearby = {},
     recent = {},
@@ -57,6 +98,8 @@ local OPTIONS <const> = {
         end, "has to be false or look like { from = \"12-24\", to = \"01-05\" }" },
     },
 }
+--@ These change how a bank is used, so a config without them has them off
+local OFF <const> = { card = true, pin = true, approve = true, payAll = true, schedule = true }
 Features.NAMES = {}
 for name in pairs(OPTIONS) do
     Features.NAMES[#Features.NAMES + 1] = name
@@ -85,7 +128,7 @@ function Features.read(raw, say, base)
             say("features.%s has to be true, false or a table, it is turned off", name)
             value = false
         end
-        if value == false or base and not under then
+        if value == false or base and not under or not base and value == nil and OFF[name] then
             out[name] = false
         else
             local entry = {}

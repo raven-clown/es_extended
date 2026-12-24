@@ -128,6 +128,10 @@ function does.close(playerId, session, member, player, number)
         end
         local uid = member.person.uid
         local partner = kind.share and kind.share.equal and Members.partner(account, uid) or nil
+        --@ What a second person has to agree to does not leave this way either. An account of two can have its own rule for that
+        if not first and not (partner and kind.close.both) and BankApprovals.needs(session, member, account, account.balance, BankOffice.ASK.transfer) then
+            return false, "approval_transfer"
+        end
         if partner and kind.close.both then
             local waited = kind.close.days and account.asked > 0 and os.time() - account.asked >= kind.close.days * DAY
             if account.asker ~= uid and account.asker ~= partner.uid then

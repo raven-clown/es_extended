@@ -160,6 +160,12 @@ const teams = {
 const logs = () => [["changed", 0, people[1].name, 31], ["joined", people[2].name, null, 4], ["invited", 0, people[3].name, 4], ["frozen", null, null, null, pick("ค้างภาษี", "Tax debt")], ["thawed", null, null], ["settings", people[0].name, null], ["opened", 0, null]]
   .map(([kind, who, person, mask, text], i) => ({ id: 900 - i, at: now() - 3600 * (2 + i * 21), kind, label: locale.log[kind], who: who === 0 ? locale.ui.you : (who ?? undefined), person: person ?? undefined, rights: mask ?? undefined, text }));
 
+const schedulesOf = () => [
+  { id: 1, amount: 3500, other: garage.text, person: garage.person, mine: true, every: "weekly", due: now() + 3 * day, note: pick("ค่าเช่าอู่", "Garage rent") },
+  { id: 2, amount: 500, other: people[3].text, person: people[3].name, mine: true, every: "daily", due: now() + day, times: 6 },
+  { id: 3, amount: 12000, other: people[0].text, person: people[0].name, who: people[1].name, mine: true, every: "monthly", due: now() + 24 * day, misses: 1 },
+];
+
 const wait = (ms) => new Promise((done) => setTimeout(done, ms));
 
 export function mockOpen(screen, many = 0, asked = new URLSearchParams()) {
@@ -168,9 +174,25 @@ export function mockOpen(screen, many = 0, asked = new URLSearchParams()) {
   if (asked.get("frozen")) Object.assign(accounts[3], { frozen: pick("ค้างภาษี", "Tax debt") });
   if (asked.get("closing")) Object.assign(accounts[2], { closing: asked.get("closing"), person: people[0].name });
   for (let i = 0; i < many; i += 1) accounts.push({ ...accounts[1], number: 1101740900 + i, text: shape(1101740900 + i, FORMAT), name: `${accounts[1].name} ${i + 2}`, color: (i % 6) + 1 });
+  if (screen === "atm" && asked.get("pin")) accounts[0].lock = asked.get("pin");
+  if (screen === "atm" && asked.get("pin") === "ask") accounts[0].hidden = accounts[0].balance;
+  if (accounts[0].lock) accounts[0].balance = undefined;
+  const office = asked.get("office");
+  if (office) {
+    const police = 2003304417;
+    accounts[1].lock = "has";
+    world.approvals = [
+      { id: 1, kind: "withdraw", label: locale.asks.withdraw, number: police, amount: 250000, who: people[1].name, till: now() + 20 * 3600 },
+      { id: 2, kind: "transfer", label: locale.asks.transfer, number: police, amount: 80000, me: true, person: garage.person, other: garage.text, note: pick("ค่าซ่อมรถสายตรวจ", "Patrol car repair"), till: now() + 9 * 3600 },
+    ].slice(0, Number(office));
+  }
   world.shown = accounts;
   return {
-    action: "open", screen, title: screen === "atm" ? "ATM" : screen === "sign" ? garage.title : pick("สาขาลีเจียนสแควร์", "Fleeca, Legion Square"), accounts, invites: screen !== "branch" ? [] : world.invites, cash: world.cash, rights, features: { number: true, playerId: true, notice: true, slip: asked.get("slip") !== "off" },
+    action: "open", screen, title: screen === "atm" ? "ATM" : screen === "sign" ? garage.title : pick("สาขาลีเจียนสแควร์", "Fleeca, Legion Square"), accounts, invites: screen !== "branch" || office ? [] : world.invites, approvals: world.approvals ?? [], cash: world.cash, rights,
+    features: {
+      number: true, playerId: true, notice: true, slip: asked.get("slip") !== "off", pin: (office || asked.get("pin")) && { digits: 4, must: false }, payAll: office && { most: 50000 },
+      schedule: office && { every: ["daily", "weekly", "monthly"].map((name, i) => ({ index: i + 1, name })), least: 1 },
+    },
     payee: screen === "sign" ? { ...garage, amount: Number(asked.get("sum")) || undefined } : undefined,
     quick: [1000, 5000, 10000, 20000, 50000],
     colors: ["#0aaffb", "#2fb380", "#e0a53c", "#8a78f0", "#e06a96", "#8590a8"].map((hex, i) => ({ name: String(i), hex })),
@@ -188,7 +210,7 @@ export function mockOpen(screen, many = 0, asked = new URLSearchParams()) {
 
 export function mockAnswer(receive, rules) {
   const say = (key, ...args) => locale[key].replace(/%s/g, () => String(args.shift()));
-  const fresh = () => receive({ action: "accounts", accounts: structuredClone(world.shown), invites: structuredClone(world.invites), cash: world.cash });
+  const fresh = () => receive({ action: "accounts", accounts: structuredClone(world.shown), invites: structuredClone(world.invites), approvals: structuredClone(world.approvals ?? []), cash: world.cash });
   return async (name, body) => {
     await wait(name === "history" ? 350 : 500);
     const account = world.shown.find((a) => a.number === body.number);
@@ -199,6 +221,36 @@ export function mockAnswer(receive, rules) {
       return { ok: true, rows: rows.slice(from, from + 15), more: rows.length > from + 15, ...(body.before || !sees ? {} : daysOf(account)) };
     }
     if (name === "members") return { ok: true, ...structuredClone(teams[body.number] ?? { rows: [], grades: [] }) };
+    if (name === "schedules") return { ok: true, rows: structuredClone((world.schedules ??= schedulesOf())) };
+    if (name === "staff") return { ok: true, rows: [["duty", 6], ["online", 9], ["all", 23]].map(([who, count], i) => ({ who: i + 1, label: locale.ui[`who_${who}`], count })) };
+    if (name === "unlock") {
+      if (body.code !== "1234") return { ok: false, text: say("pin_wrong", 2) };
+      Object.assign(account, { lock: "has", balance: account.hidden });
+      fresh();
+      return { ok: true, text: say("pin_right") };
+    }
+    if (name === "code") {
+      account.lock = body.code ? "has" : undefined;
+      fresh();
+      return { ok: true, text: say("pin_saved") };
+    }
+    if (name === "judge") {
+      world.approvals = world.approvals.filter((row) => row.id !== body.id);
+      fresh();
+      return { ok: true, text: say("approval_done") };
+    }
+    if (name === "payall") return { ok: false, asked: true, text: say("approval_asked") };
+    if (name === "schedule") {
+      const other = people.find((p) => p.number === body.to);
+      (world.schedules ??= schedulesOf()).push({ id: ++serial, amount: body.amount, other: other?.text, person: other?.name, mine: true, every: ["daily", "weekly", "monthly"][body.every - 1], due: now() + day, times: body.times, note: body.note });
+      fresh();
+      return { ok: true, text: say("schedule_added", body.amount.toLocaleString("en-US")) };
+    }
+    if (name === "unschedule") {
+      world.schedules = world.schedules.filter((row) => row.id !== body.id);
+      fresh();
+      return { ok: true, text: say("schedule_ended") };
+    }
     if (name === "log") return { ok: true, rows: logs() };
     if (name === "player") return body.id === 12 ? { ok: true, number: people[3].number, text: people[3].text, name: people[3].name, id: 12 } : { ok: false, text: say("bad_player") };
     if (name === "answer") {

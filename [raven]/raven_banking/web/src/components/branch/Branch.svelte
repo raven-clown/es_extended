@@ -9,7 +9,9 @@
   import Events from "./Events.svelte";
   import Members from "./Members.svelte";
   import Overview from "./Overview.svelte";
+  import Payall from "./Payall.svelte";
   import Person from "./Person.svelte";
+  import Schedules from "./Schedules.svelte";
   import Wallet from "./Wallet.svelte";
   import { bank, chosen, look, money, t, tabsOf, viewOf, want } from "../../lib/bank.svelte.js";
 
@@ -29,8 +31,9 @@
   let wanted = $state("deposit");
   let who = $state(null);
   const row = $derived(who === null ? null : (typeof who === "string" ? team?.grades.find((entry) => `g${entry.grade}` === who) : team?.rows.find((entry) => entry.uid === who)) ?? null);
+  const paying = $derived(view === "members" && bank.features.payAll && bank.rules.transfer && account.job && account.can.people && account.can.transfer);
   const settle = $derived(bank.rules.settings || members);
-  const forms = $derived([...moves, settle && "settings", bank.kinds.length && "create", view === "members" && account.invite && "invite", view === "members" && row && "person"].filter(Boolean));
+  const forms = $derived([...moves, settle && "settings", bank.kinds.length && "create", view === "members" && account.invite && "invite", view === "members" && row && "person", paying && "payall"].filter(Boolean));
   const mode = $derived(forms.includes(wanted) ? wanted : (moves[0] ?? null));
   const columns = $derived([302, tabs.length && 520, (offered.length || mode) && 348].filter(Boolean).map((wide) => `calc(${wide} * var(--u))`).join(" "));
 
@@ -53,7 +56,7 @@
   function turn(name) {
     bank.view = name;
     who = null;
-    if (wanted === "invite" || wanted === "person") wanted = offered[0];
+    if (wanted === "invite" || wanted === "person" || wanted === "payall") wanted = offered[0];
   }
 
   function pick(entry) {
@@ -79,8 +82,9 @@
             {#if tabs.length > 1}<Segmented small items={tabs.map((name) => ({ name, label: t(name) }))} value={view} onchange={turn} />{:else}<h2>{t(view)}</h2>{/if}
             {#if view === "members" && account.invite}<button type="button" class="act add" class:on={mode === "invite"} onclick={() => ((who = null), (wanted = "invite"))}><Icon name="plus" size={14} />{t("invite")}</button>{/if}
           </div>
-          {#if view === "members"}<Members {account} book={team} chosen={mode === "person" ? who : null} choose={pick} />
+          {#if view === "members"}<Members {account} book={team} chosen={mode === "person" ? who : null} choose={pick} pay={paying ? () => ((who = null), (wanted = "payall")) : null} paying={mode === "payall"} />
           {:else if view === "events"}<Events {account} book={bank.events[number]} />
+          {:else if view === "schedules"}<Schedules {account} book={bank.schedules[number]} />
           {:else}<History {book} number={account?.number} />{/if}
         </section>
       </div>
@@ -92,6 +96,8 @@
         {/if}
         {#if mode === "invite" || mode === "person"}
           <Person {account} who={mode === "person" ? row : null} give={team?.give ?? null} leave={back} />
+        {:else if mode === "payall"}
+          <Payall {account} leave={back} />
         {:else if mode}
           <Pane {mode} {account} leave={moves.length ? back : null} />
         {:else}

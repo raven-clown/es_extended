@@ -29,6 +29,12 @@ export function afterwards(action, balance, amount, fee) {
   return action === "deposit" ? balance + amount : balance - amount - fee;
 }
 
+export function payout(each, people, balance, most) {
+  const total = each * people;
+  const why = !(each > 0) || !(people > 0) ? "empty" : each > most ? "most" : balance != null && total > balance ? "no_money" : null;
+  return { total, why };
+}
+
 export function counted(accounts, kind) {
   return accounts.filter((account) => account.kind === kind && (!account.role || account.role === "owner" || account.role === "job")).length;
 }

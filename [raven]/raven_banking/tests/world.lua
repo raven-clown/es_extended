@@ -133,6 +133,7 @@ function W.fresh()
     W.users, W.accounts, W.moves, W.history, W.people, W.places = {}, {}, {}, {}, {}, {}
     W.members, W.grades, W.deeds = {}, {}, {}
     W.envelopes, W.parts = {}, {}
+    W.approvals, W.payrolls, W.wages, W.schedules = {}, {}, {}, {}
     W.nextId = 1
     W.steps, W.crashAt, W.failAt, W.failHow = 0, nil, nil, nil
     W.errors = {}
@@ -185,14 +186,14 @@ function W.character(identifier, cash, bank)
 end
 
 local function save(identifier, live)
-    W.users[identifier] = { cash = live.cash, bank = live.bank, marks = copy(live.marks) }
+    W.users[identifier] = { cash = live.cash, bank = live.bank, marks = copy(live.marks), job = live.job, grade = live.grade }
 end
 
 function W.enter(playerId, identifier)
     local row = W.users[identifier]
     W.players[playerId] = {
         source = playerId, identifier = identifier, cash = row.cash, bank = row.bank, marks = copy(row.marks),
-        coords = vector3(0.0, 0.0, 0.0), job = "none", grade = 0,
+        coords = vector3(0.0, 0.0, 0.0), job = row.job or "none", grade = row.grade or 0, items = {},
     }
     W.fire("esx:playerLoaded", playerId)
 end
@@ -402,6 +403,14 @@ function W.framework()
     function Config.FrameworkAllowed()
         return W.allowed ~= false
     end
+    function Config.FrameworkHas(id, items)
+        for _, name in ipairs(items) do
+            if (W.players[id].items[name] or 0) > 0 then
+                return true
+            end
+        end
+        return false
+    end
     function Config.FrameworkEvent(name, run)
         W.events[name] = function(playerId, ...)
             local args = table.pack(...)
@@ -462,7 +471,7 @@ function W.database()
     function Config.DatabaseUpgrade() end
     function Config.DatabaseLast()
         local last = 0
-        for _, list in ipairs({ W.moves, W.history, W.deeds, W.envelopes }) do
+        for _, list in ipairs({ W.moves, W.history, W.deeds, W.envelopes, W.approvals, W.payrolls, W.schedules }) do
             for _, row in pairs(list) do
                 last = math.max(last, row.id)
             end
@@ -901,8 +910,16 @@ function W.database()
         end
         return out
     end
-    function Config.DatabaseTook(account, uid, from)
+    local function owed(by, account, value)
         local sum = 0
+        for _, wage in ipairs(W.wages) do
+            local row = W.payrolls[wage.payroll]
+            sum = sum + (row and wage.state == BankOffice.UNPAID and row.state == BankOffice.ON and row.account == account and row[by] == value and row.amount or 0)
+        end
+        return sum
+    end
+    function Config.DatabaseTook(account, uid, from)
+        local sum = owed("uid", account, uid)
         for _, row in ipairs(W.history) do
             if row.account == account and row.id >= from and row.uid == uid and row.amount < 0 and row.kind ~= M.KIND.fee then
                 sum = sum - row.amount
@@ -1154,9 +1171,9 @@ function W.database()
         return out
     end
     function Config.DatabaseUsed(account, kind, channel, from)
-        local sum = 0
+        local sum = kind == M.KIND.transfer and owed("channel", account, channel) or 0
         for _, row in ipairs(W.history) do
-            if row.account == account and row.id >= from and (row.kind == kind or kind == M.KIND.transfer and row.kind == M.KIND.envelope) and row.channel == channel and (row.amount < 0 or kind == M.KIND.deposit) then
+            if row.account == account and row.id >= from and (row.kind == kind or kind == M.KIND.transfer and (row.kind == M.KIND.envelope or row.kind == M.KIND.wage)) and row.channel == channel and (row.amount < 0 or kind == M.KIND.deposit) then
                 sum = sum + math.abs(row.amount)
             end
         end
@@ -1192,9 +1209,273 @@ function W.database()
     function Config.DatabasePlaces()
         return copy(W.places)
     end
-    function Config.DatabaseAddPlace(place, x, y, z)
-        W.places[#W.places + 1] = { id = #W.places + 1, place = place, x = x, y = y, z = z }
-        return #W.places
+    function Config.DatabaseAddPlace(place, x, y, z, _, heading, model)
+        return step(function()
+            W.lastPlace = (W.lastPlace or 0) + 1
+            W.places[#W.places + 1] = { id = W.lastPlace, place = place, x = x, y = y, z = z, heading = heading or 0, model = model or "" }
+            return W.lastPlace
+        end)
+    end
+    function Config.DatabaseRemovePlace(id)
+        return step(function()
+            for i, row in ipairs(W.places) do
+                if row.id == id then
+                    table.remove(W.places, i)
+                    return true
+                end
+            end
+            return false
+        end)
+    end
+
+    function Config.DatabasePin(id)
+        return step(function()
+            local row = find(W.accounts, "id", id)
+            return row and { pin = row.pin or "", tries = row.tries or 0, locked = row.locked or 0 }
+        end)
+    end
+    function Config.DatabaseSavePin(id, pin)
+        step(function()
+            local row = find(W.accounts, "id", id)
+            row.pin, row.coded, row.tries, row.locked = pin, pin ~= "", 0, 0
+        end)
+    end
+    function Config.DatabaseSaveTries(id, tries, locked)
+        step(function()
+            local row = find(W.accounts, "id", id)
+            row.tries, row.locked = tries, locked
+        end)
+    end
+
+    function Config.DatabaseJobOf(identifier)
+        return step(function()
+            local row = W.users[identifier]
+            return row and { job = row.job or "none", grade = row.grade or 0 }
+        end)
+    end
+    function Config.DatabaseWorkers(job, most)
+        local names, out = {}, {}
+        for identifier, row in pairs(W.users) do
+            if row.job == job then
+                names[#names + 1] = identifier
+            end
+        end
+        table.sort(names)
+        for i = 1, math.min(most, #names) do
+            out[i] = { uid = Config.DatabaseAddPerson(names[i], "").uid, identifier = names[i] }
+        end
+        return out
+    end
+
+    local O <const> = BankOffice
+    local function goal(line, target)
+        local to = find(W.accounts, "number", target)
+        line.to_kind, line.to_owner, line.to_name, line.to_person = to and to.kind, to and to.owner, to and to.name, to and person(to.owner) and person(to.owner).name
+        return line
+    end
+    function Config.DatabaseAddApproval(row)
+        step(function()
+            assert(not row.ref or not find(W.approvals, "ref", row.ref), "the reference is taken")
+            local line = copy(row)
+            line.state, line.target, line.about, line.note, line.channel, line.place, line.judge = O.WAITING, row.target or 0, row.about or 0, row.note or "", row.channel or "", row.place or "", 0
+            W.approvals[row.id] = line
+        end)
+    end
+    function Config.DatabaseApproval(id)
+        return step(function()
+            return copy(W.approvals[id])
+        end)
+    end
+    function Config.DatabaseApprovalOf(ref)
+        return step(function()
+            return copy(find(W.approvals, "ref", ref))
+        end)
+    end
+    function Config.DatabaseApprovals(accounts, now, most)
+        return step(function()
+            local out = {}
+            for _, row in pairs(W.approvals) do
+                for _, id in ipairs(accounts) do
+                    if row.account == id and row.state == O.WAITING and row.till > now and #out < most then
+                        local line = goal(copy(row), row.target)
+                        line.number, line.asker = find(W.accounts, "id", id).number, W.people[row.uid].name
+                        line.every = W.schedules[row.about] and W.schedules[row.about].every
+                        out[#out + 1] = line
+                    end
+                end
+            end
+            table.sort(out, function(a, b)
+                return a.id < b.id
+            end)
+            return out
+        end)
+    end
+    function Config.DatabaseCountApprovals(account, uid, now)
+        return step(function()
+            local count = 0
+            for _, row in pairs(W.approvals) do
+                count = count + (row.account == account and row.uid == uid and row.state == O.WAITING and row.till > now and 1 or 0)
+            end
+            return count
+        end)
+    end
+    function Config.DatabaseJudge(id, state, uid)
+        return step(function()
+            local row = W.approvals[id]
+            if row.state ~= O.WAITING then
+                return false
+            end
+            row.state, row.judge = state, uid
+            return true
+        end)
+    end
+
+    function Config.DatabaseAddPayroll(row, people)
+        return try(function()
+            local line = copy(row)
+            line.note = row.note or ""
+            W.payrolls[row.id] = line
+            for _, uid in ipairs(people) do
+                W.wages[#W.wages + 1] = { payroll = row.id, uid = uid, state = O.UNPAID }
+            end
+        end)
+    end
+    function Config.DatabasePayroll(id)
+        return step(function()
+            return copy(W.payrolls[id])
+        end)
+    end
+    function Config.DatabaseWages(id)
+        return step(function()
+            local out = {}
+            for _, row in ipairs(W.wages) do
+                if row.payroll == id then
+                    out[#out + 1] = copy(row)
+                end
+            end
+            return out
+        end)
+    end
+    function Config.DatabaseWage(id, uid, state)
+        step(function()
+            for _, row in ipairs(W.wages) do
+                if row.payroll == id and row.uid == uid then
+                    row.state = state
+                end
+            end
+        end)
+    end
+    local function turn(list, id, from, to)
+        return step(function()
+            if list[id].state ~= from then
+                return false
+            end
+            list[id].state = to
+            return true
+        end)
+    end
+    function Config.DatabasePayrollState(id, from, to)
+        return turn(W.payrolls, id, from, to)
+    end
+    function Config.DatabasePayrolls()
+        return step(function()
+            local out = {}
+            for id, row in pairs(W.payrolls) do
+                if row.state == O.ON then
+                    out[#out + 1] = id
+                end
+            end
+            table.sort(out)
+            return out
+        end)
+    end
+
+    function Config.DatabaseAddSchedule(row)
+        step(function()
+            local line = copy(row)
+            line.note, line.misses, line.away = row.note or "", 0, 0
+            W.schedules[row.id] = line
+        end)
+    end
+    function Config.DatabaseSchedule(id)
+        return step(function()
+            return copy(W.schedules[id])
+        end)
+    end
+    function Config.DatabaseSchedules(account)
+        return step(function()
+            local out = {}
+            for _, row in pairs(W.schedules) do
+                if row.account == account and row.state == O.ON then
+                    local line = goal(copy(row), row.target)
+                    line.maker = W.people[row.uid].name
+                    out[#out + 1] = line
+                end
+            end
+            table.sort(out, function(a, b)
+                return a.due < b.due or a.due == b.due and a.id < b.id
+            end)
+            return out
+        end)
+    end
+    function Config.DatabaseCountSchedules(uid, since)
+        return step(function()
+            local count = 0
+            for _, row in pairs(W.schedules) do
+                count = count + (row.uid == uid and (row.state == O.ON or row.state == O.ASKED and row.first > since) and 1 or 0)
+            end
+            return count
+        end)
+    end
+    function Config.DatabaseSumSchedules(account, uid, before)
+        return step(function()
+            local sum = 0
+            for _, row in pairs(W.schedules) do
+                sum = sum + (row.account == account and row.uid == uid and row.state == O.ON and row.due < (before or math.huge) and row.amount or 0)
+            end
+            return sum
+        end)
+    end
+    function Config.DatabaseDue(now, after, most)
+        return step(function()
+            local out = {}
+            for _, row in pairs(W.schedules) do
+                if row.state == O.ON and row.away == 0 and row.due <= now and (row.due > after.due or row.due == after.due and row.id > after.id) then
+                    out[#out + 1] = { id = row.id, due = row.due }
+                end
+            end
+            table.sort(out, function(a, b)
+                return a.due < b.due or a.due == b.due and a.id < b.id
+            end)
+            return { table.unpack(out, 1, most) }
+        end)
+    end
+    function Config.DatabaseTurnSchedule(id, was, new)
+        return step(function()
+            local row = W.schedules[id]
+            if row.state ~= O.ON or row.due ~= was then
+                return false
+            end
+            row.state, row.due, row.times, row.misses = new.state, new.due, new.times, new.misses
+            return true
+        end)
+    end
+    function Config.DatabaseScheduleState(id, from, to)
+        return turn(W.schedules, id, from, to)
+    end
+    function Config.DatabaseAway(uid, id)
+        step(function()
+            for _, row in pairs(W.schedules) do
+                if id and row.id == id then
+                    row.away = 1
+                elseif not id and row.uid == uid then
+                    row.away = 0
+                end
+            end
+        end)
+    end
+    function Config.DatabaseCleanOffice()
+        return 0
     end
 end
 
@@ -1263,10 +1544,10 @@ end
 --@ Starts the resource on what the tables have
 
 local FILES <const> = {
-    "shared/domain/number", "shared/domain/limits", "shared/domain/move", "shared/domain/wire", "shared/domain/envelope", "shared/domain/features", "shared/domain/rights",
+    "shared/domain/number", "shared/domain/limits", "shared/domain/move", "shared/domain/office", "shared/domain/wire", "shared/domain/envelope", "shared/domain/features", "shared/domain/rights",
     "shared/domain/book",
 }
-local SERVER <const> = { "locks", "people", "accounts", "history", "members", "changes", "main_account", "moves", "places", "main", "remote", "envelopes", "sharing", "closing", "freeze", "exports", "clean" }
+local SERVER <const> = { "locks", "people", "accounts", "history", "members", "changes", "main_account", "moves", "places", "main", "remote", "envelopes", "pin", "approvals", "payroll", "schedules", "sharing", "closing", "freeze", "exports", "clean" }
 
 function W.boot(change)
     handlers, threads = {}, {}

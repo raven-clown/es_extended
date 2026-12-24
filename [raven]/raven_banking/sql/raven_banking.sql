@@ -14,6 +14,9 @@ CREATE TABLE IF NOT EXISTS `raven_banking_accounts` (
     `notice` BIGINT UNSIGNED NOT NULL DEFAULT 0,
     `asker` INT UNSIGNED NOT NULL DEFAULT 0,
     `asked` INT UNSIGNED NOT NULL DEFAULT 0,
+    `pin` VARCHAR(128) NOT NULL DEFAULT '',
+    `tries` TINYINT UNSIGNED NOT NULL DEFAULT 0,
+    `locked` INT UNSIGNED NOT NULL DEFAULT 0,
     PRIMARY KEY (`id`),
     UNIQUE KEY `number` (`number`),
     KEY `owner` (`owner`, `kind`)
@@ -79,6 +82,8 @@ CREATE TABLE IF NOT EXISTS `raven_banking_places` (
     `y` DOUBLE NOT NULL,
     `z` DOUBLE NOT NULL,
     `identifier` VARCHAR(64) NOT NULL DEFAULT '',
+    `heading` DOUBLE NOT NULL DEFAULT 0,
+    `model` VARCHAR(64) NOT NULL DEFAULT '',
     PRIMARY KEY (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
 
@@ -147,4 +152,65 @@ CREATE TABLE IF NOT EXISTS `raven_banking_parts` (
     PRIMARY KEY (`envelope`, `place`),
     UNIQUE KEY `once` (`envelope`, `uid`),
     KEY `state` (`state`, `envelope`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
+
+CREATE TABLE IF NOT EXISTS `raven_banking_approvals` (
+    `id` BIGINT UNSIGNED NOT NULL,
+    `kind` TINYINT UNSIGNED NOT NULL,
+    `state` TINYINT UNSIGNED NOT NULL,
+    `account` INT UNSIGNED NOT NULL,
+    `uid` INT UNSIGNED NOT NULL,
+    `amount` BIGINT UNSIGNED NOT NULL,
+    `target` BIGINT UNSIGNED NOT NULL DEFAULT 0,
+    `about` BIGINT UNSIGNED NOT NULL DEFAULT 0,
+    `note` VARCHAR(255) NOT NULL DEFAULT '',
+    `channel` VARCHAR(32) NOT NULL DEFAULT '',
+    `place` VARCHAR(48) NOT NULL DEFAULT '',
+    `till` INT UNSIGNED NOT NULL,
+    `judge` INT UNSIGNED NOT NULL DEFAULT 0,
+    `ref` VARCHAR(128) NULL,
+    PRIMARY KEY (`id`),
+    UNIQUE KEY `ref` (`ref`),
+    KEY `account` (`account`, `state`),
+    KEY `state` (`state`, `till`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
+
+CREATE TABLE IF NOT EXISTS `raven_banking_payrolls` (
+    `id` BIGINT UNSIGNED NOT NULL,
+    `state` TINYINT UNSIGNED NOT NULL,
+    `account` INT UNSIGNED NOT NULL,
+    `uid` INT UNSIGNED NOT NULL,
+    `amount` BIGINT UNSIGNED NOT NULL,
+    `note` VARCHAR(255) NOT NULL DEFAULT '',
+    `channel` TINYINT UNSIGNED NOT NULL DEFAULT 0,
+    PRIMARY KEY (`id`),
+    KEY `state` (`state`, `id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
+
+CREATE TABLE IF NOT EXISTS `raven_banking_wages` (
+    `payroll` BIGINT UNSIGNED NOT NULL,
+    `uid` INT UNSIGNED NOT NULL,
+    `state` TINYINT UNSIGNED NOT NULL DEFAULT 0,
+    PRIMARY KEY (`payroll`, `uid`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
+
+CREATE TABLE IF NOT EXISTS `raven_banking_schedules` (
+    `id` BIGINT UNSIGNED NOT NULL,
+    `state` TINYINT UNSIGNED NOT NULL,
+    `account` INT UNSIGNED NOT NULL,
+    `uid` INT UNSIGNED NOT NULL,
+    `target` BIGINT UNSIGNED NOT NULL,
+    `amount` BIGINT UNSIGNED NOT NULL,
+    `note` VARCHAR(255) NOT NULL DEFAULT '',
+    `every` TINYINT UNSIGNED NOT NULL,
+    `first` INT UNSIGNED NOT NULL,
+    `due` INT UNSIGNED NOT NULL,
+    `times` SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+    `misses` TINYINT UNSIGNED NOT NULL DEFAULT 0,
+    `away` TINYINT UNSIGNED NOT NULL DEFAULT 0,
+    `channel` VARCHAR(32) NOT NULL DEFAULT '',
+    PRIMARY KEY (`id`),
+    KEY `due` (`state`, `away`, `due`),
+    KEY `account` (`account`, `state`),
+    KEY `uid` (`uid`, `state`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;

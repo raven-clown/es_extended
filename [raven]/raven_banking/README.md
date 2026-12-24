@@ -20,10 +20,12 @@ The bank of a server on raven_core: a main account for every player, savings acc
 - Signs to pay at in front of a shop. The money goes to the account of the job, and everybody at work there hears it
 - A receipt for every row of the history
 - Envelopes with money for several people, in even or random parts. What nobody took comes back
+- Staff place ATMs in the game with `/bankplace`, no file to edit
+- If you want them: a card to use an ATM, a PIN for an account, a second person who confirms large amounts of a job, paying everybody of a job at once, and transfers that repeat
 - Every one of these can be turned off, for the whole server, for a kind of place or for a single one
 - Exports for other scripts, hooks for your own rules, and logs with every account number
 
-Cards with a PIN and payments on a schedule are not part of this version. There is no billing and no robbery in it either.
+There is no billing and no robbery in it.
 
 ## Money does not get lost
 
@@ -96,6 +98,24 @@ What is wrong in the config is left out and named in the console at the start. A
 
 Turning off shared or job accounts deletes nothing. The accounts and their members are back when it is on again.
 
+### Things that start turned off
+
+These five are `false` until you want them. `true` takes the defaults, a table changes them, and every option is explained in `config.features.lua`.
+
+| Switch | What it does |
+| --- | --- |
+| `card` | An ATM opens only for a player who carries a card. It is an item of your server, `bank_card` by default, so add it and sell it in a shop first. The bank hands none out |
+| `pin` | An ATM asks for the PIN of an account before it shows anything. The PIN is set at a branch. After 3 wrong tries every ATM is closed for that account for 15 minutes, a new PIN at a branch opens it again. Keep `digits` the same at every place, after a change everybody sets a new PIN. The database only has a hash of it |
+| `approve` | A large withdrawal or transfer from the account of a job waits for a second person. The money stays in the account until they confirm it at a branch. Nobody confirms their own or more than they could take out themselves, and after 24 hours it is over. An account it holds for can not be closed with that much in it |
+| `payAll` | Whoever manages the account of a job pays everybody of that job at once: who is on duty, who is on the server, or all of them. After a crash it goes on where it stopped, and nobody is paid twice. It counts as a transfer for every limit, but costs no fee. Who left the job in the meantime gets nothing |
+| `schedule` | A transfer that repeats every day, week or month. The first one goes out right away. Dates that went by while the server was off are paid once, and after 3 dates in a row without a payment it stops |
+
+```lua
+card = true,
+pin = { digits = 6, must = true },
+approve = { from = 100000, shared = true },
+```
+
 ### Signs to pay at
 
 A place with `pays` is a sign. Players pay with the key, or scan it with a phone from a few meters away. With `amount` it takes only that amount, without it the player types one:
@@ -160,6 +180,14 @@ add_ace group.admin command.bankscan allow
 
 Every ATM prop close by that is new is saved, and everybody can use it at once. With `Config.Strict = false` every ATM prop works without that, see the comment in `config.general.lua`.
 
+### ATMs anywhere
+
+```
+add_ace group.admin command.bankplace allow
+```
+
+`/bankplace` shows an ATM where you look. Turn it, move it up or down, pick another model and place it. Everybody sees it at once, and it is still there after a restart. `/bankplace remove` takes the closest one away, also one that came from `/bankscan`. Keys and distances are in `Config.Placing`.
+
 ## Exports
 
 On the server. An account is its number, `"main:" .. identifier` for a main account, or `"job:police"` for the first account of a job. A player is a player id or an identifier.
@@ -223,6 +251,13 @@ These act for a player, with their rights and limits. `channel` is `"phone"` whe
 | `makeEnvelope(player, from, amount, options)` | `options` is `{ shares, random, wish, design, ref, channel }`. Answers `true`, its id, whether it is pending, and the fee |
 | `openEnvelope(player, id)` | Answers `true`, what was in it, and `true` when they had opened it before |
 | `getEnvelope(id, player)` | What to draw: `state`, `amount`, `shares`, `left`, `wish`, `design`, `person`, `mine`, `people` |
+| `getApprovals(player, channel)` | What waits for a second person and what they asked for themself |
+| `answerApproval(player, id, yes, channel)` | Confirms it, or refuses it with `false`. Whoever asked can only take it back |
+| `addSchedule(player, from, to, amount, options)` | Pays now and again on every date. `options` is `{ every, times, note, channel }`, and `every` is `"daily"`, `"weekly"` or `"monthly"` |
+| `stopSchedule(player, id, channel)` | Ends one |
+| `getSchedules(player, account, channel)` | The ones of an account |
+
+With `approve` on, `pay` can answer `false, "approval_asked"`: nothing went wrong, the payment waits for a second person. An envelope can not wait, so `makeEnvelope` answers `approval_transfer` for such an amount.
 
 `to` is a number, `"main:" .. identifier`, `"job:police"`, or `{ id = 12 }` for the id of a player. Wrong numbers and ids that a player types count, after a few of them they have to wait. Look up yourself whether a player is allowed to open an envelope at all, the bank does not know your chats.
 

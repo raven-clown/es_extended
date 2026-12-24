@@ -20,6 +20,19 @@ function Members.who(person, player)
     }
 end
 
+--@ What somebody has right now, also while they are not here. Duty does not count
+---@param player table|nil Of the framework, when they are here
+---@return table|nil who
+function Members.lately(person, player)
+    if player then
+        local who = Members.who(person, player)
+        who.duty = true
+        return who
+    end
+    local job = Config.DatabaseJobOf(person.identifier)
+    return job and Members.who(person, { job = job.job, grade = job.grade, duty = true }) or nil
+end
+
 local function judge(row, who, features)
     local kind = row and book.kind(row.kind)
     if not kind then
@@ -126,10 +139,11 @@ function Members.bosses(account)
     return out
 end
 
---@ The ids of the players who are here and see what is in an account
+--@ The ids of the players who are here and see what is in an account, or have another right on it
 ---@param account table { id, kind, owner }
+---@param right string|nil
 ---@return integer[]
-function Members.watchers(account)
+function Members.watchers(account, right)
     local kind, job, features = book.kind(account.kind), Rights.jobOf(account.owner), book.features
     local entry = job and kind and kind.jobs and kind.jobs[job]
     if not kind or job and not (entry and features.agency) then
@@ -147,7 +161,7 @@ function Members.watchers(account)
         local person = People.find(player.identifier)
         local row = { owner = account.owner, member = person and byUid[person.uid], grade = changed[player.grade or 0] }
         local access = person and Rights.access(kind, row, Members.who(person, player), features, os.time())
-        if access and Rights.has(access.rights, "see") then
+        if access and Rights.has(access.rights, right or "see") then
             out[#out + 1] = player.source
         end
     end

@@ -1,4 +1,4 @@
-local Window, Scan, Things = BankWindow, BankScan, RavenThings
+local Window, Scan, Place, Things = BankWindow, BankScan, BankPlace, RavenThings
 local L <const> = Config.Locale
 local book <const> = BankBook.new(Config)
 local STATE <const> = "raven_banking"
@@ -10,8 +10,10 @@ end)
 local job = nil
 local built = false
 local blocked = {}
---@ Points that belong to an ATM staff found with /bankscan and are on the map already
+--@ ATMs staff added in the game that are on the map already: { [index of the point] = point of RavenPoints }
 local seen = {}
+--@ A prop has its origin at its feet, a point is at the hips of a player
+local FEET <const> = -1.0
 
 RavenPoints.showText = Config.Hooks.ShowText or RavenPoints.showText
 RavenPoints.hideText = Config.Hooks.HideText or RavenPoints.hideText
@@ -53,6 +55,14 @@ local function turned(look, point)
     return out
 end
 
+--@ The prop of an ATM staff placed, or the one of config.places.lua
+local function objectOf(place, point)
+    if point.model then
+        return { model = point.model, heading = point.heading, offset = FEET }
+    end
+    return point.index < BankBook.LOOSE and turned(place.object, point) or nil
+end
+
 local function blipOf(place)
     local look = place.blip
     if type(look) ~= "table" then
@@ -64,10 +74,10 @@ end
 local function add(place, point)
     return RavenPoints.add({
         key = place.name, index = point.index, coords = vector3(point.coords.x, point.coords.y, point.coords.z), radius = point.radius,
-        marker = place.marker, blip = blipOf(place), title = place.title, object = turned(place.object, point), ped = turned(place.ped, point),
+        marker = place.marker, blip = blipOf(place), title = place.title, object = objectOf(place, point), ped = turned(place.ped, point),
         vehicle = false, text = place.text or L["press_" .. place.channel.screen],
         canSee = function()
-            return Things.jobOk(place.jobs, job and job.name, job and job.grade)
+            return not Place.busy() and Things.jobOk(place.jobs, job and job.name, job and job.grade)
         end,
         onExit = function()
             Window.close()
@@ -75,13 +85,29 @@ local function add(place, point)
     })
 end
 
+--@ Adds what is new and takes away what is gone
 local function addFound(rows)
+    local there = {}
     for _, row in ipairs(type(rows) == "table" and rows or {}) do
-        local place = book.places[row[1]]
-        local point = place and book.found(place.name, row[2], row[3], row[4], row[5])
-        if point and built and not seen[point.index] then
-            seen[point.index] = true
-            add(place, point)
+        local place, index = book.places[row[1]], BankBook.FOUND + row[2]
+        if place then
+            there[index] = true
+            local point = place.at[index] or book.found(place.name, row[2], row[3], row[4], row[5], row[6], row[7])
+            if built and not seen[index] then
+                seen[index] = add(place, point)
+            end
+        end
+    end
+    for _, place in ipairs(book.places) do
+        for i = #place.points, 1, -1 do
+            local index = place.points[i].index
+            if index >= BankBook.FOUND and not there[index] then
+                book.lost(place.name, index)
+                if seen[index] then
+                    RavenPoints.remove(seen[index])
+                    seen[index] = nil
+                end
+            end
         end
     end
 end
@@ -92,7 +118,7 @@ local function build()
     addFound(GlobalState[STATE])
     for _, place in ipairs(book.places) do
         for _, point in ipairs(book.stands(place) and place.points or {}) do
-            if not seen[point.index] or point.index < BankBook.FOUND then
+            if point.index < BankBook.FOUND then
                 add(place, point)
             end
         end
@@ -102,6 +128,9 @@ end
 
 AddStateBagChangeHandler(STATE, "global", function(_, _, value)
     addFound(value)
+    if built then
+        RavenPoints.refreshBlips()
+    end
 end)
 
 RegisterNetEvent(Config.EventRoute.playerLoaded, function(data)
@@ -119,7 +148,7 @@ RegisterNetEvent(Config.EventRoute.playerLogout, function()
 end)
 
 local function ask(point)
-    if next(blocked) or Window.shown() then
+    if next(blocked) or Window.shown() or Place.busy() then
         return false
     end
     local allowed, why = RavenHooks.allow("CanOpen", point.key)
@@ -133,18 +162,18 @@ end
 
 RavenPoints.input(Config.Interact.command, L.open_key, Config.Interact.key, ask)
 
-RegisterNetEvent("raven_banking:show", function(placeIndex, pointIndex, channelIndex, accounts, cash, invites, payee)
+RegisterNetEvent("raven_banking:show", function(placeIndex, pointIndex, channelIndex, accounts, cash, invites, payee, approvals)
     local place, channel = book.places[placeIndex], book.channels[channelIndex]
     local point = RavenPoints.active()
     --@ The player may have walked on before the server answered
     if not channel or next(blocked) or place and (not point or point.key ~= place.name or point.index ~= pointIndex) then
         return TriggerServerEvent("raven_banking:leave")
     end
-    Window.open(place, pointIndex, channel, accounts, cash, invites, payee)
+    Window.open(place, pointIndex, channel, accounts, cash, invites, payee, approvals)
 end)
 
-RegisterNetEvent("raven_banking:accounts", function(accounts, cash, invites)
-    Window.accounts(accounts, cash, invites)
+RegisterNetEvent("raven_banking:accounts", function(accounts, cash, invites, approvals)
+    Window.accounts(accounts, cash, invites, approvals)
 end)
 
 RegisterNetEvent("raven_banking:answer", function(request, ok, ...)
@@ -157,6 +186,14 @@ end)
 
 RegisterNetEvent("raven_banking:scan", function()
     Scan.send()
+end)
+
+RegisterNetEvent("raven_banking:place", function(placeIndex)
+    local place = book.places[placeIndex]
+    if place then
+        Window.close()
+        Place.start(place)
+    end
 end)
 
 Window.book = book

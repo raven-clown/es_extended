@@ -5,8 +5,8 @@ BankWire = {}
 local Wire = BankWire
 
 --@ What a player can ask for. The place in the list is what is sent
-Wire.DO = { "deposit", "withdraw", "transfer", "open", "close", "settings", "invite", "answer", "member", "remove", "leave", "owner", "grade", "keep" }
-Wire.READ = { "history", "number", "people", "player", "members", "log" }
+Wire.DO = { "deposit", "withdraw", "transfer", "open", "close", "settings", "invite", "answer", "member", "remove", "leave", "owner", "grade", "keep", "unlock", "code", "judge", "payall", "schedule", "unschedule" }
+Wire.READ = { "history", "number", "people", "player", "members", "log", "schedules", "staff" }
 Wire.DOES, Wire.READS = {}, {}
 for i, name in ipairs(Wire.DO) do
     Wire.DOES[name] = i
@@ -17,8 +17,9 @@ end
 
 --@ number, kind and color are numbers of the book, name is what the player called it. balance is nil without the right to see it.
 --@ role is nil for the owner, everybody else gets rights, their limits and whose it is. frozen is the reason, closing says that
---@ closing it waits for the other one
-Wire.accounts = RavenRow.new({ "number", "kind", "color", "balance", "name", "role", "rights", "once", "day", "till", "person", "frozen", "closing", "notice", "why" }, {
+--@ closing it waits for the other one. lock is about the PIN: it has one, this ATM has to hear it first, or it needs one first
+Wire.accounts = RavenRow.new({ "number", "kind", "color", "balance", "name", "role", "rights", "once", "day", "till", "person", "frozen", "closing", "notice", "why", "lock" }, {
+    lock = { "has", "ask", "none" },
     role = { "partner", "member", "job" },
     closing = { "mine", "theirs", "ready" },
     why = { "off_duty" },
@@ -26,6 +27,12 @@ Wire.accounts = RavenRow.new({ "number", "kind", "color", "balance", "name", "ro
 
 --@ Invitations of the player
 Wire.invites = RavenRow.new({ "number", "kind", "name", "person", "rights", "till" })
+
+--@ What waits for a second person. number is the account it leaves, me is true for whoever asked, people is how many are paid
+Wire.approvals = RavenRow.new({ "id", "kind", "number", "amount", "who", "me", "other", "person", "people", "every", "note", "till" }, { kind = BankOffice.ASKS, every = BankOffice.EVERY })
+
+--@ Transfers that repeat. who is nil when the player made it, mine is true when they can stop it, times is how many are left
+Wire.schedules = RavenRow.new({ "id", "amount", "other", "person", "who", "mine", "every", "due", "times", "misses", "note" }, { every = BankOffice.EVERY })
 
 --@ into and out are what they paid in and took out in the days of the graph. me is true for the one who reads
 Wire.members = RavenRow.new({ "uid", "person", "role", "rights", "once", "day", "till", "into", "out", "fixed", "me" }, { role = { "owner", "partner", "member", "invited" } })
