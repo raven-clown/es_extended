@@ -13,7 +13,7 @@ local POSTED_MS <const> = 3600000
 
 --@ Messages with an envelope: { [message] = { chat, id } }. older are those before them
 local known, older, count = {}, {}, 0
---@ Envelopes that have their message already: { [id] = { at, message } }
+--@ Envelopes that have their message already: { [id] = { at, message } }, true after a while
 local posted = {}
 
 local DESIGNS <const> = {}
@@ -179,15 +179,18 @@ function ASK.make(person, chat, from, amount, shares, random, wish, design, ref)
         posted[id].message = Chats.post(room, person.uid, Chat.ENVELOPE, body)
         remember(posted[id].message, room.id, id)
     end
-    value[4], value[5] = posted[id].message, body
+    if posted[id] ~= true then
+        value[4], value[5] = posted[id].message, body
+    end
     return value
 end
 
 function Envelopes.tidy()
     local before = GetGameTimer() - POSTED_MS
     for id, one in pairs(posted) do
-        if one.at < before then
-            posted[id] = nil
+        --@ The bank still knows the envelope, so that it was sent is never forgotten
+        if one ~= true and one.at < before then
+            posted[id] = true
         end
     end
 end
