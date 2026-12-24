@@ -174,7 +174,7 @@ local function rowsOf(rows)
     for i, row in ipairs(Wire.history.unpackAll(rows)) do
         out[i] = {
             id = row.id, at = Move.at(row.id), label = L.history[Move.KINDS[row.kind]] or "", kind = Move.KINDS[row.kind], amount = row.amount, after = row.after,
-            where = row.place ~= 0 and whereOf(row) or nil, who = row.who == 0 and L.ui.you or row.who or nil, mine = row.who == 0,
+            where = row.place ~= 0 and whereOf(row) or nil, who = row.who ~= 0 and row.who or nil,
             other = row.other and Number.show(row.other, Config.NumberFormat) or nil, person = row.person, note = row.note,
         }
     end
@@ -200,8 +200,8 @@ local function on(name, run)
 end
 
 on("history", function(data, cb)
-    ask("raven_banking:read", cb, function(rows, more, into, out)
-        return { ok = true, rows = rowsOf(rows), more = more == true, into = into, out = out }
+    ask("raven_banking:read", cb, function(rows, more, days, count, today)
+        return { ok = true, rows = rowsOf(rows), more = more == true, days = days, count = count, today = today }
     end, Wire.READS.history, whole(data.number), whole(data.before))
 end)
 

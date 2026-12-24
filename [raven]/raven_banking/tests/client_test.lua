@@ -185,12 +185,12 @@ test("the history has places, streets and people", function()
         pack_row({ id = 170000000000001, kind = BankMove.KIND.withdraw, amount = -50, after = 10, channel = 1, place = 1, x = 5, y = 6, who = 0 }),
         pack_row({ id = 170000000000000, kind = BankMove.KIND.transfer, amount = 50, after = 60, channel = 2, place = 2, x = 0, y = 0, who = "Omar B.", other = OWN, person = "Omar B.", note = "rent" }),
         pack_row({ id = 169000000000000, kind = BankMove.KIND.script, amount = 5, channel = 0, place = 0, x = 0, y = 0 }),
-    }, true, 55, 50)
+    }, true, { 6, 55, 50 }, 7, 1798000000)
     local rows = box.value.rows
-    eq({ rows[1].where, rows[1].who, rows[1].mine, rows[1].at }, { "ATM, Vespucci Boulevard", "You", true, 1700000000 })
+    eq({ rows[1].where, rows[1].who == nil, rows[1].at }, { "ATM, Vespucci Boulevard", true, 1700000000 })
     eq({ rows[2].where, rows[2].who, rows[2].other, rows[2].note }, { "The bank", "Omar B.", "110-0-33211-3", "rent" })
     eq({ rows[3].where, rows[3].who, rows[3].after }, {})
-    eq({ box.value.more, box.value.into, box.value.out }, { true, 55, 50 })
+    eq({ box.value.more, box.value.days, box.value.count, box.value.today }, { true, { 6, 55, 50 }, 7, 1798000000 })
 end)
 
 test("closing answers everybody who waits and tells the server", function()

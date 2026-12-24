@@ -12,7 +12,7 @@ The bank of a server on raven_core: a main account for every player, savings acc
 - Transfers to somebody who is not here. They get it when they come back
 - The ATMs of the map work from the start. `/bankscan` adds the ones of your own maps
 - Branches with opening hours, jobs, requirements, props, peds, markers and blips
-- The history says when, where, who and what for, with the sums of the month
+- The history says when, where, who and what for, and a graph shows the balance of the last 30 days with what came in and went out
 - Exports for other scripts, hooks for your own rules, and logs with every account number
 
 Groups, cards with a PIN and payments on a schedule are not part of this version. There is no billing and no robbery in it either.

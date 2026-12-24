@@ -1,5 +1,7 @@
+import { untrack } from "svelte";
 import { fetchNui, inGame } from "./nui.js";
 import { fill, num } from "./format.js";
+import { short } from "./graph.js";
 import { afterwards, feeOf, mostOf, problem } from "./rules.js";
 
 export const bank = $state({
@@ -34,6 +36,7 @@ export function t(key) {
 }
 
 export const money = (n) => `${bank.currency}${num(n)}`;
+export const tight = (n, most) => (n >= most ? `${bank.currency}${short(n)}` : money(n));
 
 export function call(name, body = {}) {
   return inGame ? fetchNui(name, body) : mock.answer?.(name, body) ?? { ok: false };
@@ -44,10 +47,11 @@ export function chosen() {
 }
 
 export function load(msg) {
-  for (const key of ["screen", "title", "quick", "colors", "kinds", "rules", "locale", "months", "currency", "format", "nameMost", "noteMost", "most", "cash"]) {
+  for (const key of ["screen", "title", "colors", "kinds", "rules", "locale", "months", "currency", "format", "nameMost", "noteMost", "most", "cash"]) {
     if (msg[key] !== undefined) bank[key] = msg[key];
   }
-  for (const key of ["quick", "colors", "kinds", "months"]) if (!Array.isArray(bank[key])) bank[key] = [];
+  for (const key of ["colors", "kinds", "months"]) if (!Array.isArray(bank[key])) bank[key] = [];
+  bank.quick = Array.isArray(msg.quick) ? msg.quick : [];
   bank.idle = msg.idle ?? null;
   bank.accounts = Array.isArray(msg.accounts) ? msg.accounts : [];
   bank.chosen = bank.accounts[0]?.number ?? null;
@@ -69,10 +73,11 @@ let turn = 0;
 
 export async function read(number, more = false) {
   if (!bank.rules.history || !number) return;
-  bank.history[number] ??= { rows: [], more: false, into: null, out: null, ready: false, error: null, turn: 0, loading: false };
+  bank.history[number] ??= { rows: [], more: false, days: null, count: 0, today: 0, balance: null, ready: false, error: null, turn: 0, loading: false };
   const book = bank.history[number];
   if (more && (book.loading || !book.more)) return;
   const mine = ++turn;
+  const had = bank.accounts.find((account) => account.number === number)?.balance ?? null;
   book.turn = mine;
   book.loading = true;
   const answer = await call("history", { number, before: more ? book.rows.at(-1)?.id : undefined });
@@ -87,8 +92,16 @@ export async function read(number, more = false) {
   book.error = null;
   book.rows = more ? [...book.rows, ...rows] : rows;
   book.more = answer.more === true;
-  if (!more) Object.assign(book, { into: answer.into, out: answer.out });
+  if (!more) Object.assign(book, { days: answer.days ?? null, count: answer.count ?? 0, today: answer.today ?? 0, balance: rows.length ? (rows[0].after ?? null) : had });
   book.ready = true;
+}
+
+export function want(number) {
+  if (!number) return;
+  const book = bank.history[number];
+  untrack(() => {
+    if (!book || (book.error && !book.loading)) read(number);
+  });
 }
 
 export async function send(name, body) {
@@ -109,7 +122,7 @@ export function sumOf(action, amount, account = chosen()) {
 
 export function whyText(sum) {
   if (!sum.why || sum.why === "empty") return "";
-  if (sum.why === "least") return fill(t("atm_least"), money(sum.limit));
-  if (sum.why === "most") return fill(t("atm_most"), money(sum.limit));
+  if (sum.why === "least") return fill(t("least_once"), money(sum.limit));
+  if (sum.why === "most") return fill(t("most_once"), money(sum.limit));
   return t(sum.why);
 }

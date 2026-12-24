@@ -12,6 +12,7 @@ All notable changes to raven_banking. Versions follow [semantic versioning](http
 - Payments that go on after a crash or a restart, once
 - A window for the ATM and one for the branch
 - A history with the balance after every row, the place, the person and a note, also for what other scripts do to the main account
+- A graph of the balance over the last 30 days, with what came in and went out on each day
 - The ATMs of the game map, eight branches, and `/bankscan` for added maps
 - Places with opening hours, jobs, requirements, dimensions, props, peds, markers and blips
 - Exports for accounts, balances, payments and history, with `ref` for calls that may come twice

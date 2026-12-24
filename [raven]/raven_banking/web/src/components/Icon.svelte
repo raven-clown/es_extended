@@ -5,7 +5,7 @@
 <svg style="width:calc({size} * var(--u));height:calc({size} * var(--u))" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
   {#if name === "x"}
     <path d="M6 6l12 12M18 6 6 18" />
-  {:else if name === "plus" || name === "create"}
+  {:else if name === "plus" || name === "open"}
     <path d="M12 5v14M5 12h14" />
   {:else if name === "deposit"}
     <path d="M12 4v10.500M7 10l5 5 5-5M4.500 19.500h15" />
@@ -15,6 +15,22 @@
     <path d="M4 8.500h15M15 4.500l4 4-4 4M20 15.500H5M9 11.500l-4 4 4 4" />
   {:else if name === "settings"}
     <path d="M4.500 19.500h4L19 9a2.100 2.100 0 0 0 0-3l-1-1a2.100 2.100 0 0 0-3 0L4.500 15.500zM13.500 6.500l4 4" />
+  {:else if name === "bank"}
+    <path d="M3.500 9.500 12 4.500l8.500 5zM6 12.500v5M10 12.500v5M14 12.500v5M18 12.500v5M3.500 20h17" />
+  {:else if name === "atm"}
+    <path d="M4 5h16a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1h-2M6 13H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1M6 9h12" /><rect x="7.500" y="9" width="9" height="11" rx="1" /><circle cx="12" cy="14.500" r="1.800" />
+  {:else if name === "history"}
+    <path d="M4 12a8 8 0 1 0 2.500-5.800L4 8.500M4 4.500v4h4M12 8v4.500l3 1.800" />
+  {:else if name === "fee"}
+    <path d="M7 3.500h10a1 1 0 0 1 1 1V20l-3-1.800L12 20l-3-1.800L6 20V4.500a1 1 0 0 1 1-1zM9.500 8.500h5M9.500 12.500h5" />
+  {:else if name === "close"}
+    <rect x="5.500" y="10.500" width="13" height="9.500" rx="1.500" /><path d="M8.500 10.500V8a3.500 3.500 0 0 1 7 0v2.500M12 14v2.500" />
+  {:else if name === "script"}
+    <rect x="6.500" y="6.500" width="11" height="11" rx="2" /><path d="M10 3.500v3M14 3.500v3M10 17.500v3M14 17.500v3M3.500 10h3M3.500 14h3M17.500 10h3M17.500 14h3" />
+  {:else if name === "left"}
+    <path d="m14.500 6-6 6 6 6" />
+  {:else if name === "right"}
+    <path d="m9.500 6 6 6-6 6" />
   {:else if name === "check"}
     <path d="m5 12.500 4.500 4.500L19 7.500" />
   {:else if name === "alert"}

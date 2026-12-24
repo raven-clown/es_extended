@@ -488,14 +488,19 @@ function Config.DatabaseHistory(account, before, count)
     ]]):format(HISTORY, PEOPLE, ACCOUNTS, PEOPLE), { account, before or 9007199254740991, count }) or {}
 end
 
---@ What came in and went out since the given number
----@return integer into, integer out
-function Config.DatabaseSums(account, from)
-    local row = ask("single", ([[
-        SELECT COALESCE(SUM(IF(`amount` > 0, `amount`, 0)), 0) AS `into`, COALESCE(SUM(IF(`amount` < 0, -`amount`, 0)), 0) AS `out`
-        FROM `%s` WHERE `account` = ? AND `id` >= ?
-    ]]):format(HISTORY), { account, from }) or {}
-    return whole(row["into"]) or 0, whole(row.out) or 0
+--@ What came in and went out on each day from one number to another, days without a row are left out
+---@param long integer How far the numbers go on in one day
+---@return integer[] { day, into, out, day, into, out, ... }, 0 is the first day
+function Config.DatabaseDays(account, from, to, long)
+    local out = {}
+    for _, row in ipairs(ask("query", ([[
+        SELECT (`id` - ?) DIV ? AS `day`, SUM(IF(`amount` > 0, `amount`, 0)) AS `into`, SUM(IF(`amount` < 0, -`amount`, 0)) AS `out`
+        FROM `%s` WHERE `account` = ? AND `id` BETWEEN ? AND ? GROUP BY `day` ORDER BY `day`
+    ]]):format(HISTORY), { from, long, account, from, to }) or {}) do
+        local at = #out
+        out[at + 1], out[at + 2], out[at + 3] = whole(row.day) or 0, whole(row["into"]) or 0, whole(row.out) or 0
+    end
+    return out
 end
 
 --@ How much one action moved over one channel since the given number. It is counted from the account that pays or gets it

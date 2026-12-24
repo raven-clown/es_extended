@@ -93,13 +93,25 @@ function bookOf(account) {
     if (after - amount < 0) continue;
     rows.push({
       id: 9e14 - i, at: now() - Math.floor((hours + Math.floor(i / steps.length) * 140) * 3600), kind, label: locale.history[kind], amount, after,
-      where: where ?? undefined, who: other === false ? undefined : amount > 0 && other ? other.name : locale.ui.you, mine: other !== false && !(amount > 0 && other),
+      where: where ?? undefined, who: amount > 0 && other ? other.name : undefined,
       other: other ? other.text : undefined, person: other ? other.name : undefined, note,
     });
     after -= amount;
   }
   books.set(account.number, rows);
   return rows;
+}
+
+function daysOf(account) {
+  const days = [];
+  let seed = account.number % 9973;
+  const some = () => (seed = (seed * 7919 + 13) % 9973) / 9973;
+  for (let day = 0; day < 30; day += 1) {
+    const into = some() > 0.45 ? Math.round(some() * account.balance * 0.13) : 0;
+    const out = some() > 0.5 ? Math.round(some() * account.balance * 0.11) : 0;
+    if (into || out) days.push(day, into, out);
+  }
+  return { days, count: 30, today: Math.floor(new Date().setHours(0, 0, 0, 0) / 1000) };
 }
 
 const wait = (ms) => new Promise((done) => setTimeout(done, ms));
@@ -129,7 +141,7 @@ export function mockAnswer(receive, rules) {
     if (name === "history") {
       const rows = account ? bookOf(account) : [];
       const from = body.before ? rows.findIndex((r) => r.id === body.before) + 1 : 0;
-      return { ok: true, rows: rows.slice(from, from + 15), more: rows.length > from + 15, into: 912400, out: 386150 };
+      return { ok: true, rows: rows.slice(from, from + 15), more: rows.length > from + 15, ...(body.before ? {} : daysOf(account)) };
     }
     if (name === "people") return { ok: true, nearby: people.slice(0, 2), recent: people.slice(1) };
     if (name === "number") {
@@ -139,7 +151,7 @@ export function mockAnswer(receive, rules) {
     }
     const amount = body.amount ?? 0;
     const fee = feeOf(rules()[name], amount);
-    const log = (row) => bookOf(account).unshift({ id: 9e14 + ++serial, at: now(), kind: name, label: locale.history[name], who: locale.ui.you, mine: true, where: "ATM", after: account.balance, ...row });
+    const log = (row) => bookOf(account).unshift({ id: 9e14 + ++serial, at: now(), kind: name, label: locale.history[name], where: "ATM", after: account.balance, ...row });
     if (name === "deposit" || name === "withdraw") {
       const sign = name === "deposit" ? 1 : -1;
       if ((sign > 0 ? world.cash : account.balance) < amount + fee) return { ok: false, text: say(sign > 0 ? "no_cash" : "no_money") };

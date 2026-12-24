@@ -354,8 +354,8 @@ test("the history of an account", function()
     open(1)
     local own, theirs = numberOf(1, 2), numberOf(2, 1)
     eq(move(1, "transfer", own, 1200, tostring(theirs), "  rent \n of May "), true)
-    local ok, rows, further, into, out = read(1, "history", own)
-    eq({ ok, further, into, out }, { true, false, 5000, 1200 })
+    local ok, rows, further, days, count = read(1, "history", own)
+    eq({ ok, further, days, count }, { true, false, { 29, 5000, 1200 }, 30 })
     local row = BankWire.history.unpack(rows[1])
     eq({ row.amount, row.after, row.who, row.other, row.person, row.note }, { -1200, 3800, 0, theirs, "omar B.", "rent of May" })
     eq(M.KINDS[row.kind], "transfer")
@@ -363,8 +363,46 @@ test("the history of an account", function()
     row = BankWire.history.unpack(select(2, read(2, "history", theirs))[1])
     eq({ row.amount, row.after, row.who, row.person }, { 1200, 9200, "sara B.", "sara B." })
     local _, page, _, nothing = read(1, "history", own, row.id)
-    eq(nothing, nil, "sums only come with the first page")
+    eq(nothing, nil, "the days only come with the first page")
     assert(#page >= 1)
+end)
+
+test("the days of the graph", function()
+    start(function(config)
+        config.History.graph = 7
+    end)
+    open(1)
+    local own = numberOf(1, 2)
+    assert(W.call(W.out.remove, own, 300))
+    W.epoch = W.epoch + 2 * 86400
+    assert(W.call(W.out.add, own, 50))
+    open(1)
+    local _, _, _, days, count, today = read(1, "history", own)
+    eq({ days, count }, { { 4, 5000, 300, 6, 50, 0 }, 7 })
+    eq(os.date("%H:%M:%S", today), "00:00:00")
+    W.epoch = W.epoch - 2 * 86400
+    Config.History.graph = false
+    eq({ select(4, read(1, "history", own)) }, {})
+    Config.History.graph, Config.History.days = 30, 5
+    eq(select(5, read(1, "history", own)), 5, "not longer than the rows are kept")
+    Config.History.others = false
+    eq({ select(4, read(1, "history", numberOf(1, 1))) }, {}, "a balance that cannot be counted back")
+end)
+
+test("a row that is written while the history is read waits for the next time", function()
+    start()
+    open(1)
+    local own = numberOf(1, 2)
+    local plain = Config.DatabaseHistory
+    function Config.DatabaseHistory(account, ...)
+        local rows = plain(account, ...)
+        W.history[#W.history + 1] = { account = account, id = rows[1].id + 1, kind = M.KIND.deposit, amount = 7, after = 5007 }
+        return rows
+    end
+    local _, rows, _, days = read(1, "history", own)
+    Config.DatabaseHistory = plain
+    eq({ BankWire.history.unpack(rows[1]).after, days }, { 5000, { 29, 5000, 0 } })
+    eq(select(4, read(1, "history", own)), { 29, 5007, 0 })
 end)
 
 test("what other scripts do to the main account is in its history", function()

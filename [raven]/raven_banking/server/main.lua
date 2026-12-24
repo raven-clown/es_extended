@@ -255,7 +255,25 @@ end
 
 local reads = {}
 
---@ Which rows, and what came in and went out this month with the first page
+--@ Midnight, in the time of the server
+local function today()
+    local date = os.date("*t")
+    return M.from(os.time({ year = date.year, month = date.month, day = date.day, hour = 0 }))
+end
+
+--@ What the graph of an account needs. The page counts back from what the newest row left, so later rows are not in it
+---@return integer[]|nil days, integer|nil count, integer|nil today When the last day began, in seconds
+---@param newest integer|nil The number of the newest row, nil when there is none
+local function graphOf(account, newest)
+    local count = math.floor(math.min(90, tonumber(Config.History.graph) or 0, tonumber(Config.History.days) or 90))
+    if count < 1 or account.kind == "main" and not Config.History.others then
+        return nil
+    end
+    local last, day = today(), M.from(86400)
+    return newest and Config.DatabaseDays(account.id, last - (count - 1) * day, newest, day) or {}, count, M.at(last)
+end
+
+--@ Which rows, and the days of the graph with the first page
 function reads.history(playerId, session, member, _, number, before)
     if not rulesOf(session).history then
         return false, "not_here"
@@ -271,8 +289,9 @@ function reads.history(playerId, session, member, _, number, before)
     if account.kind == "main" then
         History.flush(true)
     end
-    local rows, uid = {}, member.person.uid
+    local rows, uid, newest = {}, member.person.uid, nil
     for i, row in ipairs(Config.DatabaseHistory(account.id, before, PAGE)) do
+        newest = newest or math.tointeger(row.id)
         local place = book.place(row.place)
         rows[i] = Wire.history.pack({
             id = math.tointeger(row.id), kind = math.tointeger(row.kind), amount = math.tointeger(row.amount), after = row.after and math.tointeger(row.after),
@@ -285,9 +304,7 @@ function reads.history(playerId, session, member, _, number, before)
     if before then
         return true, rows, #rows == PAGE
     end
-    local month = os.date("*t")
-    local into, out = Config.DatabaseSums(account.id, M.from(os.time({ year = month.year, month = month.month, day = 1, hour = 0 })))
-    return true, rows, #rows == PAGE, into, out
+    return true, rows, #rows == PAGE, graphOf(account, newest)
 end
 
 --@ Who a number belongs to, before anything is sent
@@ -374,12 +391,6 @@ Config.FrameworkEvent("raven_banking:read", function(playerId, request, what, ..
 end)
 
 --@ Moving
-
---@ Midnight, in the time of the server
-local function today()
-    local date = os.date("*t")
-    return M.from(os.time({ year = date.year, month = date.month, day = date.day, hour = 0 }))
-end
 
 --@ Whether the amount and the limits of the place let it through
 ---@return integer|nil fee, string|nil why, any

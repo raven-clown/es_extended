@@ -73,7 +73,7 @@
 
 {#if bank.shown}
   {#key session}
-    <div class="stage t-scrim" class:is-open={bank.visible} class:is-closing={bank.closing} class:clear={bank.screen === "atm"}>
+    <div class="stage t-scrim" class:is-open={bank.visible} class:is-closing={bank.closing}>
       <div class="t-modal" class:is-open={bank.visible} class:is-closing={bank.closing} bind:this={frame}>
         {#if bank.screen === "atm"}<Atm {close} />{:else}<Branch {close} />{/if}
       </div>

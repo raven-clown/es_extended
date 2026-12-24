@@ -2,7 +2,7 @@
 
 --@ screen    "atm" or "branch", how the window looks
 --@ label     in the history: "ATM, Legion Square"
---@ quick     amounts on the buttons of the ATM, five of them
+--@ quick     amounts on the buttons, up to five of them
 --@ history   shows the history
 --@ open, close, settings   opening an account, closing one, changing its name and color
 --@ deposit, withdraw, transfer   false turns it off, true has no limits, or:
@@ -27,6 +27,7 @@ Config.Channels = {
     branch = {
         screen = "branch",
         label = "Branch",
+        quick = { 1000, 5000, 10000, 50000, 100000 },
         history = true,
         deposit = true,
         withdraw = true,

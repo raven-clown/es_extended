@@ -1,8 +1,8 @@
 <script>
-  import Face from "../Face.svelte";
-  import { bank, call, t } from "../../lib/bank.svelte.js";
-  import { shape } from "../../lib/format.js";
-  import { more } from "../../lib/scroll.js";
+  import Face from "./Face.svelte";
+  import { bank, call, t } from "../lib/bank.svelte.js";
+  import { shape } from "../lib/format.js";
+  import { more } from "../lib/scroll.js";
 
   let { to = $bindable(), account, onpick } = $props();
 
@@ -61,16 +61,14 @@
 </script>
 
 {#if to}
-  <span class="cap">{t("to")}</span>
   <button type="button" class="to" onclick={() => (to = null)}>
     <Face name={to.name} color={to.color} size={34} />
     <span class="both"><b>{to.name || to.text}</b>{#if to.name}<em>{to.text}</em>{/if}</span>
     <span class="swap">{t("change")}</span>
   </button>
 {:else}
-  <label class="cap" for="number">{t("number_hint")}</label>
-  <input id="number" class="field" inputmode="numeric" placeholder={bank.format.replaceAll("#", "0")} value={typed} oninput={type} onkeydown={(e) => e.key === "Enter" && e.preventDefault()} />
-  <p class:bad={error}>{error || (looking ? t("looking") : "")}</p>
+  <input class="field" inputmode="numeric" placeholder="{t('number_hint')} {bank.format.replaceAll('#', '0')}" aria-label={t("number_hint")} value={typed} oninput={type} onkeydown={(e) => e.key === "Enter" && e.preventDefault()} />
+  {#if error || looking}<p class:bad={error}>{error || t("looking")}</p>{/if}
   <div class="people" use:more>
     {#each groups as group (group.key)}
       <h4>{t(group.key)}</h4>
@@ -83,10 +81,8 @@
 
 <style>
   p {
-    margin: 0;
-    min-height: calc(24 * var(--u));
-    padding-top: calc(5 * var(--u));
-    font-size: calc(13 * var(--u));
+    margin: calc(-4 * var(--u)) calc(4 * var(--u)) 0;
+    font-size: calc(12.5 * var(--u));
     line-height: 1.5;
     color: var(--muted);
   }
@@ -105,8 +101,9 @@
   }
   h4 {
     margin: calc(6 * var(--u)) calc(8 * var(--u)) calc(2 * var(--u));
-    font-size: calc(13 * var(--u));
-    font-weight: 400;
+    font-family: var(--font-head);
+    font-size: calc(12 * var(--u));
+    font-weight: 600;
     line-height: 1.7;
     color: var(--muted);
   }
@@ -115,10 +112,10 @@
     display: flex;
     align-items: center;
     gap: calc(11 * var(--u));
-    height: calc(52 * var(--u));
+    height: calc(48 * var(--u));
     padding: 0 calc(8 * var(--u));
     border: 0;
-    border-radius: calc(4 * var(--u));
+    border-radius: calc(10 * var(--u));
     background: transparent;
     color: var(--text);
     text-align: left;
@@ -130,9 +127,10 @@
   }
   .to {
     flex-shrink: 0;
-    height: calc(56 * var(--u));
-    padding: 0 calc(12 * var(--u));
-    background: rgba(4, 6, 11, 0.6);
+    height: calc(52 * var(--u));
+    padding: 0 calc(12 * var(--u)) 0 calc(9 * var(--u));
+    background: var(--glass-card);
+    box-shadow: var(--hi), 0 0 0 calc(1 * var(--u)) var(--line);
   }
   .both {
     flex: 1 1 0;
@@ -147,12 +145,12 @@
     line-height: 1.5;
   }
   b {
-    font-size: calc(14.5 * var(--u));
+    font-size: calc(13.5 * var(--u));
     font-weight: 500;
   }
   em {
     font-style: normal;
-    font-size: calc(12.5 * var(--u));
+    font-size: calc(12 * var(--u));
     color: var(--muted);
   }
   .swap {

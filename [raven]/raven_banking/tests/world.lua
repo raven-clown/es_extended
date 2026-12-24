@@ -735,14 +735,21 @@ function W.database()
             return { table.unpack(out, 1, count) }
         end)
     end
-    function Config.DatabaseSums(account, from)
-        local into, out = 0, 0
+    function Config.DatabaseDays(account, from, to, long)
+        local days, out = {}, {}
         for _, row in ipairs(W.history) do
-            if row.account == account and row.id >= from then
-                into, out = into + math.max(0, row.amount), out + math.max(0, -row.amount)
+            if row.account == account and row.id >= from and row.id <= to then
+                local day = (row.id - from) // long
+                days[day] = days[day] or { 0, 0 }
+                days[day][1], days[day][2] = days[day][1] + math.max(0, row.amount), days[day][2] + math.max(0, -row.amount)
             end
         end
-        return into, out
+        for day = 0, 100 do
+            if days[day] then
+                table.move({ day, days[day][1], days[day][2] }, 1, 3, #out + 1, out)
+            end
+        end
+        return out
     end
     function Config.DatabaseUsed(account, kind, channel, from)
         local sum = 0

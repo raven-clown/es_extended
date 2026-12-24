@@ -43,6 +43,7 @@ Config.History = {
     others = true,      --@ what other scripts add to and take from the main account shows too
     merge = 60,         --@ seconds in which the same change of the main account is added to one row
     days = 180,         --@ older rows are deleted, false keeps everything
+    graph = 30,         --@ days of the graph in a branch, 90 at most, false takes the graph away. The main account has none without others
     batch = 1000,       --@ rows deleted at once
     at = "05:15",       --@ when that happens, in the time of the server
 }
