@@ -1,0 +1,115 @@
+/* A round medal, the time runs around it */
+.d-medal .ring {
+  width: calc(54 * var(--u));
+  height: calc(54 * var(--u));
+}
+.d-medal .core,
+.d-medal .item .pic {
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 28%, #2a3143, #11141c 72%);
+  box-shadow:
+    inset 0 calc(1 * var(--u)) 0 rgba(255, 255, 255, 0.16),
+    inset 0 0 0 calc(1 * var(--u)) rgba(255, 255, 255, 0.09);
+  text-shadow: none;
+}
+.d-medal .core { inset: 9.5%; }
+.d-medal .track { filter: drop-shadow(0 0 calc(1.5 * var(--u)) rgba(5, 7, 12, 0.6)); }
+.d-medal .track circle { stroke: rgba(20, 24, 35, 0.82); stroke-width: 4; }
+.d-medal .track .arc { stroke: var(--kind); }
+.d-medal .core svg { width: calc(22 * var(--u)); height: calc(22 * var(--u)); filter: none; }
+.d-medal .core img { width: calc(26 * var(--u)); height: calc(26 * var(--u)); }
+
+.lane.text.d-medal { width: calc(400 * var(--u)); }
+
+/* items stand next to each other */
+.lane.items.d-medal,
+.lane.items.d-float {
+  flex-direction: row;
+  width: max-content;
+}
+[data-x="right"] .lane.items.d-medal,
+[data-x="right"] .lane.items.d-float { flex-direction: row-reverse; }
+.d-medal .free.item {
+  grid-template-columns: calc(82 * var(--u));
+  justify-items: center;
+  justify-content: center;
+}
+.d-medal .item .pic {
+  width: calc(58 * var(--u));
+  height: calc(58 * var(--u));
+}
+.d-medal .item .pic img { width: 66%; height: 66%; filter: none; }
+.d-medal .item .chip { grid-row: 2; margin-top: calc(6 * var(--u)); line-height: 1.2; }
+.d-medal .item .name {
+  grid-row: 3;
+  max-width: 100%;
+  font-family: var(--font-body);
+  font-size: calc(13 * var(--u));
+}
+.lane.items.d-medal .slot { width: max-content; padding: calc(var(--room) / 2) calc(5 * var(--u)); }
+
+/* announcement, the sender on one side and the text on the other */
+.lane.announce.d-medal { width: calc(800 * var(--u)); }
+.d-medal .free.banner {
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  column-gap: calc(22 * var(--u));
+}
+.d-medal .free.banner .body { display: contents; }
+.d-medal .free.banner .ring {
+  order: 2;
+  width: calc(82 * var(--u));
+  height: calc(82 * var(--u));
+}
+.d-medal .free.banner .core svg { width: calc(34 * var(--u)); height: calc(34 * var(--u)); }
+.d-medal .free.banner .from {
+  order: 1;
+  justify-self: end;
+  flex-direction: column;
+  align-items: flex-end;
+  font-size: calc(24 * var(--u));
+  line-height: 1.25;
+}
+.d-medal .free.banner .by { margin: 0; font-size: calc(14.5 * var(--u)); }
+.d-medal .free.banner .text { order: 3; justify-self: start; text-align: left; }
+.d-medal .free.banner .letters-big { font-size: calc(24 * var(--u)); }
+.d-medal .free.banner .letters-mid { font-size: calc(18 * var(--u)); }
+.d-medal .free.banner .letters-long { font-size: calc(15 * var(--u)); }
+.d-medal .free.banner.strip .ring { order: 0; width: calc(38 * var(--u)); height: calc(38 * var(--u)); }
+.d-medal .free.banner.strip .core svg { width: calc(16 * var(--u)); height: calc(16 * var(--u)); }
+.d-medal .free.banner.strip .from { order: 0; flex-direction: row; align-items: center; align-self: center; font-size: calc(17 * var(--u)); }
+.d-medal .free.banner.strip .text { font-size: calc(17 * var(--u)); }
+
+/* countdown and progress, the number is in the medal */
+.lane.countdown.d-medal,
+.lane.progress.d-medal { width: calc(360 * var(--u)); }
+.d-medal .timer,
+.d-medal .work {
+  justify-items: center;
+  row-gap: calc(5 * var(--u));
+  text-align: center;
+}
+.d-medal .timer .ring { width: calc(98 * var(--u)); height: calc(98 * var(--u)); }
+.d-medal .work .ring { width: calc(90 * var(--u)); height: calc(90 * var(--u)); }
+.d-medal .timer .track circle,
+.d-medal .work .track circle { stroke-width: 3.2; }
+.d-medal .work .hint { margin-top: calc(5 * var(--u)); }
+.d-medal .clock { font-size: calc(21 * var(--u)); }
+.d-medal .clock.hours { font-size: calc(17 * var(--u)); }
+.d-medal .work .percent { font-size: calc(24 * var(--u)); }
+.d-medal .work .core svg { width: calc(34 * var(--u)); height: calc(34 * var(--u)); }
+
+/* prompt, round keys */
+.d-medal .cap:not(.small) {
+  min-width: calc(38 * var(--u));
+  height: calc(38 * var(--u));
+  border-radius: 999px;
+  background: radial-gradient(circle at 50% 28%, #2a3143, #11141c 72%);
+  box-shadow:
+    inset 0 calc(1 * var(--u)) 0 rgba(255, 255, 255, 0.16),
+    inset 0 0 0 calc(1 * var(--u)) rgba(255, 255, 255, 0.1),
+    0 0 calc(4 * var(--u)) rgba(5, 7, 12, 0.5);
+  font-size: calc(16 * var(--u));
+}
+.d-medal .around rect { rx: calc(22 * var(--u)); }
+.d-medal .text > .cap { margin-right: calc(9 * var(--u)); }
+.d-medal .text > .cap.ringed { margin-right: calc(13 * var(--u)); }
