@@ -22,7 +22,7 @@ export function bankOf({ thai, empty, push }) {
     ats.forEach((at, i) => add("1004827153", at, ...kinds[(61 - i) % kinds.length]));
     add("1107730942", now - 90000, "transfer", 50000, { note: thai ? "ออมเดือนนี้" : "This month" });
   }
-  const find = (by, value) => (by === "sign" ? "1001112223" : by === "phone" ? phones[value] : people[value] || accounts.some((a) => a[0] === value) ? (by === "phone" ? phones[value] : value) : null);
+  const find = (by, value) => (by === "sign" || by === "shop" ? "1001112223" : by === "phone" ? phones[value] : people[value] || accounts.some((a) => a[0] === value) ? (by === "phone" ? phones[value] : value) : null);
   const fee = (own, amount) => (own || !amount ? 0 : 10);
   const check = (from, by, value, amount) => {
     const to = find(by, value);

@@ -6,27 +6,33 @@
   import Got from "./Got.svelte";
   import { fade, pop } from "../../lib/motion.js";
   import { ask } from "../../lib/nui.js";
-  import { money, nearSign } from "../../lib/bank.svelte.js";
+  import { canSign, money, nearSign } from "../../lib/bank.svelte.js";
   import { can, phone, request, t } from "../../lib/phone.svelte.js";
   import { readCard } from "../../lib/share.svelte.js";
+  import { canShop, endScan, shopsNear } from "../../lib/shops.svelte.js";
 
-  // onsign gets the sign of a shop, without it nobody looks for one
+  // onsign gets the sign of a shop or the shop of a player, without it nobody looks for one
   let { onclose, onsign = null } = $props();
   const LOOK_MS = 1400;
   let found = $state([]);
   let card = $state(null);
   let busy = false;
+  const dots = canShop() && !!onsign;
 
   async function look() {
     if (!phone.shown || card || busy) return;
-    const [codes, sign] = await Promise.all([can("codes") ? ask("share", "scan") : { value: [] }, onsign && nearSign()]);
-    if (codes.why && !sign) return;
-    found = [...(sign ? [{ token: "sign", what: "shop", name: sign.name, sign }] : []), ...(Array.isArray(codes.value) ? codes.value : []).map(([token, what, name, picture]) => ({ token, what, name: name || null, picture: picture || null }))];
+    const [codes, sign, near] = await Promise.all([can("codes") ? ask("share", "scan") : { value: [] }, onsign && canSign() && nearSign(), dots ? shopsNear() : []]);
+    const signs = [...(sign ? [sign] : []), ...near];
+    if (codes.why && !signs.length) return;
+    found = [...signs.map((one) => ({ token: `${one.by}${one.place}`, what: "shop", name: one.name, sign: one })), ...(Array.isArray(codes.value) ? codes.value : []).map(([token, what, name, picture]) => ({ token, what, name: name || null, picture: picture || null }))];
   }
   onMount(() => {
     look();
     const timer = setInterval(look, LOOK_MS);
-    return () => clearInterval(timer);
+    return () => {
+      clearInterval(timer);
+      if (dots) endScan();
+    };
   });
   async function take(one) {
     if (busy) return;
@@ -42,13 +48,13 @@
   <div class="view">
     <i class="c a"></i><i class="c b"></i><i class="c d"></i><i class="c e"></i>
     {#if !found.length}<div class="sweep" transition:fade={{}}></div><span class="ghost" transition:fade={{}}><Icon name="scan" size={64} width={1.1} /></span>{/if}
-    <div class="found">
-      {#each found.slice(0, 4) as one (one.token)}
+    <div class="found" class:many={found.length > 4}>
+      {#each found as one (one.token)}
         <button class="press" onclick={() => take(one)} in:pop={{}}>{#if one.sign}<i class="rnd shop"><Icon name="shop" size={27} /></i>{:else}<Avatar name={one.name || ""} picture={one.picture} size={54} />{/if}<span><b class="cut">{one.name || t("share_somebody")}</b>{one.sign?.amount ? t("bill_pay_sum", money(one.sign.amount)) : t(`scan_${one.what}`)}</span><Icon name="next1" size={19} width={2.2} /></button>
       {/each}
     </div>
   </div>
-  <p class="says">{t(found.length ? (onsign ? "scan_pick" : "scan_found") : !onsign ? "scan_text" : can("codes") ? "scan_text_both" : "scan_text_shop")}</p>
+  <p class="says">{t(found.length ? (onsign ? "scan_pick" : "scan_found") : !onsign ? "scan_text" : dots ? "scan_text_dots" : can("codes") ? "scan_text_both" : "scan_text_shop")}</p>
 </Page>
 {#if card}<Got {card} title={t(`scan_${card.what}`)} no={t("cancel")} onno={() => (card = null)} onyes={() => { card = null; onclose(); }} onclose={() => (card = null)} />{/if}
 
@@ -121,6 +127,13 @@
     display: grid;
     gap: 10px;
     width: 290px;
+    max-height: 402px;
+  }
+  .many {
+    padding: 26px 0;
+    overflow: hidden auto;
+    -webkit-mask-image: linear-gradient(transparent, #000 26px calc(100% - 26px), transparent);
+    mask-image: linear-gradient(transparent, #000 26px calc(100% - 26px), transparent);
   }
   button {
     display: flex;

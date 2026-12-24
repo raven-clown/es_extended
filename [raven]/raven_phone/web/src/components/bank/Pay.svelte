@@ -27,7 +27,9 @@
   let times = $state(0);
   let timing = $state(false);
   let ref = newRef();
-  const repeats = $derived(can("schedules") && bank.schedule && !to.fixed && !to.run && to.by !== "sign");
+  // Paid from where the player stands, at a sign or at the shop of a player
+  const stands = to.by === "sign" || to.by === "shop";
+  const repeats = $derived(can("schedules") && bank.schedule && !to.fixed && !to.run && !stands);
 
   const mine = $derived(byNumber(from));
   const amount = $derived(Number(typed) || 0);
@@ -84,16 +86,16 @@
       if (!unsure(done.why)) ref = newRef();
       return say(done.text, true);
     }
-    ondone({ own, waiting: done.pending, row: { id: done.id, at: Math.floor(Date.now() / 1000), kind: "transfer", amount: -sum, after: left - done.fee, note: note.trim() || null, number: target.number, person: (to.by === "sign" && to.name) || target.person || to.name || null, fee: done.fee, place: null } });
+    ondone({ own, waiting: done.pending, row: { id: done.id, at: Math.floor(Date.now() / 1000), kind: "transfer", amount: -sum, after: left - done.fee, note: note.trim() || null, number: target.number, person: (stands && to.name) || target.person || to.name || null, fee: done.fee, place: null } });
   }
   const title = $derived(to.name || who?.person || (who ? account(who.number) : to.by === "phone" ? number(to.value) : account(to.value)));
   const under = $derived(who ? [who.person !== title && who.person, account(who.number)].filter(Boolean).join("  ") : "");
 </script>
 
-<Page title={t(to.fixed || to.by === "sign" ? "bill_do" : "bank_send")} onback={onclose}>
+<Page title={t(to.fixed || stands ? "bill_do" : "bank_send")} onback={onclose}>
   <div class="pay">
     <div class="to">
-      {#if to.by === "sign"}<i class="rnd shop"><Icon name="shop" size={28} /></i>{:else}<Avatar name={to.name || who?.person || ""} picture={to.picture} icon="bank" size={56} />{/if}
+      {#if stands}<i class="rnd shop"><Icon name="shop" size={28} /></i>{:else}<Avatar name={to.name || who?.person || ""} picture={to.picture} icon="bank" size={56} />{/if}
       <span><b class="cut">{title}</b><small class="cut" class:bad={lost}>{lost || under || t("bank_looking")}</small></span>
     </div>
 

@@ -2,6 +2,18 @@
 
 All notable changes to raven_phone. Versions follow [semantic versioning](https://semver.org).
 
+## [1.5.0] - 2026-12-24
+
+### Added
+- Shops of players: the code of an account, pinned to a place for 1, 3, 6, 12 or 24 hours, with a name and a fixed price or an amount the customer types. The owner chooses the place by looking at it, and can move, change or remove the shop at any time
+- Small dots show the shops nearby while somebody scans, and are gone when the page closes. Next to one the shop is on the phone and can be paid, with the real name of the owner of the account shown first
+- Switch `shops`, off until it is turned on, and `config/config.shops.lua` with how many and how long for everybody, a job or a group, distances, closed places, dots and keys
+- Exports `addShop`, `getShops` and `removeShop`, the command `phoneshop remove`, the hooks `WillPinShop`, `ShopPinned`, `ShopGone` and `ShopPaid`, and lines in the log
+- Table `raven_phone_shops`, it is made when the resource starts
+
+### Changed
+- The scan page lists everything that is near instead of the first four
+
 ## [1.4.0] - 2026-12-24
 
 ### Added

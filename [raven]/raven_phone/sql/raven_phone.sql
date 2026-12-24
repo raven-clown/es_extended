@@ -259,5 +259,20 @@ CREATE TABLE IF NOT EXISTS `raven_phone_playlist_songs` (
     KEY `song` (`song`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
 
+CREATE TABLE IF NOT EXISTS `raven_phone_shops` (
+    `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    `uid` INT UNSIGNED NOT NULL,
+    `account` VARCHAR(20) NOT NULL,
+    `name` VARCHAR(160) NOT NULL,
+    `price` BIGINT UNSIGNED NOT NULL DEFAULT 0,
+    `x` DOUBLE NOT NULL,
+    `y` DOUBLE NOT NULL,
+    `z` DOUBLE NOT NULL,
+    `till` INT UNSIGNED NOT NULL,
+    PRIMARY KEY (`id`),
+    KEY `uid` (`uid`),
+    KEY `till` (`till`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
+
 INSERT IGNORE INTO `items` (`name`, `label`, `weight`) VALUES
     ('phone_pro_max', 'R18 Pro Max', 1);

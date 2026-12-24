@@ -121,7 +121,7 @@ export const canSign = () => canPay() && can("signs") && bank.signs;
 export async function nearSign() {
   const { value } = await ask("bank", "sign");
   const [one] = Array.isArray(value) ? value : [];
-  return one ? { place: one[0], name: one[1] || t("scan_shop"), person: or(one[2]), amount: or(one[3]) } : null;
+  return one ? { by: "sign", place: one[0], name: one[1] || t("scan_shop"), person: or(one[2]), amount: or(one[3]) } : null;
 }
 
 // Transfers that repeat. The bank knows no reference for them, so one without an answer is never sent again by itself

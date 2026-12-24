@@ -27,9 +27,19 @@ local function reason(why)
 end
 Bank.reason = reason
 
---@ Where the money goes: the number of an account, a phone number, or the sign of a shop
----@return string|table|nil to, string|nil why, any extra
-local function target(person, by, value)
+--@ Set by server/shops.lua: the account of a shop a player pinned, and that somebody paid there
+function Bank.shop()
+    return nil, "bank_refused"
+end
+function Bank.sold()
+end
+
+--@ Where the money goes: the number of an account, a phone number, the sign of a shop, or the shop of a player
+---@return string|table|nil to, string|nil why, any extra, table|nil shop
+local function target(person, by, value, amount)
+    if by == "shop" then
+        return Bank.shop(person, value, amount)
+    end
     if by == "account" then
         local number = Money.account(value)
         return number, not number and "bank_bad_number" or nil
@@ -105,14 +115,14 @@ function ASK.past(person, number, before)
     return out
 end
 
----@param by string "account" or "phone"
+---@param by string "account", "phone", "sign" or "shop"
 ---@param amount integer|false What it would cost is only known with an amount
 function ASK.who(person, from, by, value, amount)
     from = Money.account(from)
     if not from or amount and not Money.amount(amount) then
         return false, "bank_bad_amount"
     end
-    local to, why, extra = target(person, by, value)
+    local to, why, extra = target(person, by, value, amount)
     if not to then
         return false, why, extra
     end
@@ -190,11 +200,19 @@ function ASK.pay(person, from, by, value, amount, note, ref)
     if not note or not Money.isRef(ref) then
         return false, "failed"
     end
-    local to, why, extra = target(person, by, value)
+    local to, why, extra, shop = target(person, by, value, amount)
     if not to then
         return false, why, extra
     end
-    return Bank.move(person, from, to, amount, note, ref)
+    if not shop then
+        return Bank.move(person, from, to, amount, note, ref)
+    end
+    --@ The owner reads in the history which shop it was
+    local done, no, more = Bank.move(person, from, to, amount, note ~= "" and note or shop.name, ref)
+    if done then
+        Bank.sold(person, shop, amount, done)
+    end
+    return done, no, more
 end
 
 --@ What config.features.lua turns off is a request nobody knows

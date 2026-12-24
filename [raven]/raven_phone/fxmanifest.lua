@@ -5,7 +5,7 @@ lua54 "yes"
 name "raven_phone"
 description "A phone: lock and home screen, calls, messages, contacts, pictures from outside the game, clock, calendar, notes, weather, calculator, a world chat with stories, music, a bank app for raven_banking and an app store other resources add their apps to"
 author "raven-clown"
-version "1.4.0"
+version "1.5.0"
 
 dependencies {
     "raven_core",
@@ -26,6 +26,7 @@ shared_scripts {
     "config/config.plans.lua",
     "config/config.bank.lua",
     "config/config.share.lua",
+    "config/config.shops.lua",
     "config/config.feed.lua",
     "config/config.stories.lua",
     "config/config.music.lua",
@@ -43,6 +44,7 @@ shared_scripts {
     "shared/domain/plan.lua",
     "shared/domain/money.lua",
     "shared/domain/post.lua",
+    "shared/domain/shop.lua",
 }
 
 client_scripts {
@@ -51,6 +53,7 @@ client_scripts {
     "config/functions/config.voice.client.lua",
     "client/hand.lua",
     "client/around.lua",
+    "client/shops.lua",
     "client/apps.lua",
     "client/main.lua",
 }
@@ -64,6 +67,7 @@ server_scripts {
     "config/config.database.bills.lua",
     "config/config.database.feed.lua",
     "config/config.database.stories.lua",
+    "config/config.database.shops.lua",
     "config/config.database.music.lua",
     "config/functions/config.framework.server.lua",
     "config/functions/config.functions.server.lua",
@@ -89,6 +93,7 @@ server_scripts {
     "server/bills.lua",
     "server/envelopes.lua",
     "server/share.lua",
+    "server/shops.lua",
     "server/circle.lua",
     "server/feed.lua",
     "server/stories.lua",

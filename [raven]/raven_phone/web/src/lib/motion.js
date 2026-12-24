@@ -43,6 +43,7 @@ export const sheet = () => move("sheet", (t, u) => `transform:translateY(${u * 1
 export const fade = () => move("fade", (t) => `opacity:${t}`);
 export const pop = () => move("normal", (t, u) => `opacity:${t};transform:scale(${1 - 0.04 * u})`);
 export const drop = () => move("banner", (t, u) => `opacity:${Math.min(1, t * 1.5)};transform:translateY(${u * -28}px) scale(${1 - 0.03 * u})`);
+export const rise = () => move("banner", (t, u) => `opacity:${Math.min(1, t * 1.5)};transform:translateY(${u * 24}px)`);
 export const fold = (node) => {
   const height = node.offsetHeight;
   return move("normal", (t) => `opacity:${t};height:${height * t}px;overflow:hidden`);

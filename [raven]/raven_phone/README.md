@@ -20,6 +20,7 @@ exports.raven_phone:notify(playerId, { app = "contacts", title = "Garage", text 
 - A contact or the number of an account for somebody nearby, offered to one of them or as a code the others scan. An account can carry the amount that is asked for
 - Transfers that repeat every day, week or month, and yes or no to payments that wait for a second person
 - The sign of a shop, scanned and paid where the player stands
+- Shops of players: a player pins the code of an account to a place for up to a day. Others see small dots while they scan, come closer and pay
 - Envelopes with money in a chat, split evenly or at random, first come first served
 - Money in a chat: send it, ask for it, split a sum in a group and see who paid, or share the number of an account. The slip is written by the server after the bank said yes
 - Two clocks on every screen: the time where the player lives and the time in the city
@@ -192,6 +193,16 @@ The ringtone gets quieter with the distance, is gone at the edge of the range, a
 - Reminders come for players who are in the game. Muted chats and do not disturb count for them as well
 - One that comes again keeps its hour in the time zone it was made in. The 31st is the last day of a shorter month
 
+## Shops of players
+
+Off until `shops` in `config/config.features.lua` is `true`. In the bank app, under the number of an account, a player gives the shop a name, chooses the account the money goes to, a fixed price or an amount the customer types, and how long it stays. The phone goes away, a dot follows what the player looks at, and a click pins it there. The same page moves it, changes it or takes it away.
+
+Nobody sees anything of it in the city until they scan. Then the shops within 25 metres are small dots, and the ones within 3 metres are on the phone. Before paying, the customer sees the real name of the owner of the account next to the name of the shop.
+
+One shop for each character and 24 hours at most is how it comes. `config/config.shops.lua` changes that for everybody, a job or a group, and has the distances, places where nobody can pin, and the look of the dots. A shop takes money until its time is up, also while its owner is away or not in the game, and it is still there after a restart. The server checks the place, the account, the price and the time with every payment. Where the sign of a real shop can be paid, no shop of a player can be pinned or paid.
+
+`phoneshop remove` takes away the shop a member of the staff stands at. Who pinned, changed and removed what is in the log. `WillPinShop` in `config/functions/config.functions.server.lua` can refuse one, `ShopPinned`, `ShopGone` and `ShopPaid` tell what happened. The client export `openApp("bank", "shops")` opens the page.
+
 ## Add an app
 
 An app of rows needs no web page. The phone asks for a page, your script answers, the phone draws it:
@@ -265,6 +276,9 @@ From a client script `addApp` is the same without `playerId` in the functions.
 | `refreshApp(playerId, id, page)` | Loads a page again when the player looks at it |
 | `removePicture(name, by)` | Takes a picture away from everybody |
 | `removePost(id, by)` | Deletes a post of the world chat and what is below it, or a story |
+| `addShop(playerId, { coords, name, account, price, hours })` | Pins a shop for a player with every rule of the phone. Without `price` the customer types it. Gives the id, or `false` and why |
+| `getShops(playerId)` | The shops there are now, of one player or of all: `id`, `uid`, `account`, `name`, `price`, `coords`, `till` |
+| `removeShop(id, by)` | Takes a shop away |
 
 ### Client
 
@@ -281,6 +295,7 @@ From a client script `addApp` is the same without `playerId` in the functions.
 
 | Command | Who |
 | --- | --- |
+| `phoneshop remove [number]` | Console and `command.phoneshop`. Without a number the shop the player stands at |
 | `phonepost remove <number>` | Console and `command.phonepost` |
 | `phonepicture remove <name>` | Console and `command.phonepicture` |
 | `phonenumber <player id> <number>` | Console and `command.phonenumber` |
@@ -299,6 +314,7 @@ From a client script `addApp` is the same without `playerId` in the functions.
 | `config/config.plans.lua` | How many appointments, reminders to choose from, how long old ones are kept |
 | `config/config.bank.lua` | Rows that load at once, which money shows a notification, wrong numbers |
 | `config/config.share.lua` | How near somebody has to be, how long an offer and a code last, how many somebody can hand out, requests for money in chats, wishes and looks of envelopes |
+| `config/config.shops.lua` | Shops of players: how many, how long, distances, places where nobody can pin, dots, keys |
 | `config/config.feed.lua` | Length and pictures of a post, how often somebody can write, like and report, who can delete, how long posts are kept |
 | `config/config.stories.lua` | How long stories stay, how many, their length and colours |
 | `config/config.music.lua` | Searches a day, playlists, how far the speaker is heard, where songs and covers come from |
@@ -306,7 +322,7 @@ From a client script `addApp` is the same without `playerId` in the functions.
 | `config/config.sounds.lua` | Ring tones and notification sounds, written as notes, vibrating, what people nearby hear, alarms, do not disturb |
 | `config/config.weather.lua` | What each weather looks like and how warm it is |
 | `config/config.locale.lua` | All texts |
-| `config/config.database.lua`, `config/config.database.talk.lua`, `config/config.database.plans.lua`, `config/config.database.bills.lua`, `config/config.database.feed.lua`, `config/config.database.stories.lua`, `config/config.database.music.lua` | Tables and queries |
+| `config/config.database.lua`, `config/config.database.talk.lua`, `config/config.database.plans.lua`, `config/config.database.bills.lua`, `config/config.database.feed.lua`, `config/config.database.stories.lua`, `config/config.database.music.lua`, `config/config.database.shops.lua` | Tables and queries |
 | `config/functions` | Framework, voice, bank, hooks and where pictures are stored |
 
 The style of the page can be changed in `html/custom.css`, without building.
@@ -322,11 +338,11 @@ npm run dev
 npm run build
 ```
 
-`npm run dev` is a phone in the browser with made up data. `?theme=light`, `?weather=RAIN`, `?minute=720`, `?finish=steel`, `?addons`, `?code=1234`, `?noreal` (no forecast), `?silent`, `?still`, `?off=quiet,groups` (features turned off), `?nokey` (no search for music), `?real` (plays real songs), `?second` (payments wait for a second person) and `?empty` change what it shows.
+`npm run dev` is a phone in the browser with made up data. `?theme=light`, `?weather=RAIN`, `?minute=720`, `?finish=steel`, `?addons`, `?code=1234`, `?noreal` (no forecast), `?silent`, `?still`, `?off=quiet,groups` (features turned off), `?nokey` (no search for music), `?real` (plays real songs), `?second` (payments wait for a second person) `?around` (two shops next to the player), `?own=1` (a shop is pinned already) and `?empty` change what it shows.
 
 ## Tests
 
 ```
-node tools/unit/run.js "[raven]/raven_phone/tests/domain_test.lua" "[raven]/raven_phone/tests/server_test.lua" "[raven]/raven_phone/tests/around_test.lua" "[raven]/raven_phone/tests/song_test.lua"
+node tools/unit/run.js "[raven]/raven_phone/tests/domain_test.lua" "[raven]/raven_phone/tests/server_test.lua" "[raven]/raven_phone/tests/around_test.lua" "[raven]/raven_phone/tests/song_test.lua" "[raven]/raven_phone/tests/shops_test.lua"
 node --test "[[]raven]/raven_phone/web/tests/*.test.mjs"
 ```

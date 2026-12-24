@@ -11,6 +11,7 @@
   import Pay from "../components/bank/Pay.svelte";
   import Repeats from "../components/bank/Repeats.svelte";
   import Waits from "../components/bank/Waits.svelte";
+  import Shops from "../components/bank/Shops.svelte";
   import Slip from "../components/bank/Slip.svelte";
   import Stack from "../components/bank/Stack.svelte";
   import Ways from "../components/bank/Ways.svelte";
@@ -20,6 +21,7 @@
   import { fold, ms } from "../lib/motion.js";
   import { can, change, number, phone, say, t } from "../lib/phone.svelte.js";
   import { clockOf } from "../lib/rules.js";
+  import { canShop } from "../lib/shops.svelte.js";
 
   let { active } = $props();
   let picking = $state(false);
@@ -28,6 +30,7 @@
   let sharing = $state(false);
   let listing = $state(false);
   let judging = $state(false);
+  let shopping = $state(false);
 
   const here = $derived(active && phone.shown && !phone.locked);
   const book = $derived(bank.at ? books[bank.at] : null);
@@ -55,6 +58,7 @@
     to = page !== "pay" || !canPay() ? null
       : data?.account ? { by: "account", value: data.account, name: data.name, picture: data.picture, amount: data.amount }
       : data?.number && bank.phones ? { by: "phone", value: data.number, name: data.name, picture: data.picture } : null;
+    shopping = page === "shops" && canShop();
     if (page === "account" && byNumber(data?.number)) {
       bank.at = data.number;
       if (books[bank.at]) books[bank.at].stale = true;
@@ -152,6 +156,7 @@
 {#if to && bank.accounts}<Pay {to} onclose={() => (to = null)} ondone={done} />{/if}
 {#if listing && byNumber(bank.at)}<Repeats onclose={() => (listing = false)} />{/if}
 {#if judging && bank.accounts}<Waits onclose={() => (judging = false)} />{/if}
+{#if shopping && bank.accounts?.length}<Shops onclose={() => (shopping = false)} />{/if}
 {#if slip}
   <Page title={t("bank_slip")} onback={() => (slip = null)}>
     <Slip row={slip.row} own={slip.own} waiting={slip.waiting} fresh={slip.fresh} />
@@ -166,6 +171,7 @@
   {@const mine = byNumber(bank.at)}
   {#snippet copies()}
     <div class="group">
+      {#if canShop()}<Row icon="shop" label={t("shop_setup")} text={t("shop_row_text")} go onclick={() => { sharing = false; shopping = true; }} />{/if}
       <Row icon="bank" label={account(mine.number)} text={nameOf(mine)} onclick={() => copy(account(mine.number))} />
       {#if bank.phones}<Row icon="phone" label={number(phone.me.number)} text={t("bank_get_phone")} onclick={() => copy(number(phone.me.number))} />{/if}
     </div>

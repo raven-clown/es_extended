@@ -70,6 +70,24 @@ end
 Config.Hooks.PostReported = function(playerId, report)
 end
 
+--@ Before a player pins a shop, moves or changes it. shop = { id, name, account, price, coords }, id is nil for a new one, price is nil when
+--@ whoever pays types it. The place for words nobody may use and for land that belongs to somebody
+Config.Hooks.WillPinShop = function(playerId, shop)
+    return true
+end
+
+--@ shop = { id, uid, name, account, price, coords, till }
+Config.Hooks.ShopPinned = function(playerId, shop)
+end
+
+--@ why is "time", "owner" or "staff"
+Config.Hooks.ShopGone = function(shop, why)
+end
+
+--@ Somebody paid at a shop. waits is true while the bank still works on it
+Config.Hooks.ShopPaid = function(playerId, shop, amount, waits)
+end
+
 --@ Before a player calls a number, digits only
 Config.Hooks.WillCall = function(playerId, number)
     return true

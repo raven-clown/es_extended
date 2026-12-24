@@ -10,18 +10,19 @@
   import { account, bank, canSign, money, nameOf } from "../../lib/bank.svelte.js";
   import { targetsOf } from "../../lib/money.js";
   import { faceOf, loadPeople, people } from "../../lib/people.svelte.js";
+  import { canShop } from "../../lib/shops.svelte.js";
   import { can, number, phone, t } from "../../lib/phone.svelte.js";
   import { digits } from "../../lib/rules.js";
 
-  // onpick gets { by: "account" | "phone" | "sign", value, name, picture }
+  // onpick gets { by: "account" | "phone" | "sign" | "shop", value, name, picture }
   let { onpick, onclose } = $props();
   let find = $state("");
   let scanning = $state(false);
   onMount(() => bank.phones && loadPeople());
 
-  function toSign({ place, name, person, amount }) {
+  function toSign({ by, place, name, person, amount }) {
     scanning = false;
-    onpick({ by: "sign", value: place, name, person, amount, fixed: !!amount });
+    onpick({ by, value: place, name, person, amount, fixed: !!amount });
   }
 
   const text = $derived(find.trim().toLowerCase());
@@ -34,7 +35,7 @@
 </script>
 
 <Page title={t("bank_send")} onback={onclose}>
-  {#snippet right()}{#if can("codes") || canSign()}<button class="rnd bar press" style="width:46px;height:46px" onclick={() => (scanning = true)} aria-label={t("scan")}><Icon name="scan" size={24} /></button>{/if}{/snippet}
+  {#snippet right()}{#if can("codes") || canSign() || canShop()}<button class="rnd bar press" style="width:46px;height:46px" onclick={() => (scanning = true)} aria-label={t("scan")}><Icon name="scan" size={24} /></button>{/if}{/snippet}
   <Search bind:value={find} />
   <p class="hint tight">{t(bank.phones ? "bank_find" : "bank_find_account")}</p>
   {#if typed.length}
@@ -60,7 +61,7 @@
     <div class="group">{#each list as c (c.number)}<Row label={c.name} text={number(c.number)} onclick={() => onpick({ by: "phone", value: c.number, name: c.name, picture: faceOf(c.number) })}>{#snippet lead()}<Avatar name={c.name} picture={faceOf(c.number)} size={42} />{/snippet}</Row>{/each}</div>
   {:else if find && !typed.length && !recent.length && !own.length}<p class="hint">{t("nothing_found")}</p>{/if}
 </Page>
-{#if scanning}<Scan onclose={() => (scanning = false)} onsign={canSign() ? toSign : null} />{/if}
+{#if scanning}<Scan onclose={() => (scanning = false)} onsign={canSign() || canShop() ? toSign : null} />{/if}
 
 <style>
   .tight {
