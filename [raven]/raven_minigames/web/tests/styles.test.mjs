@@ -3,11 +3,11 @@ import { readFileSync, readdirSync } from "node:fs";
 import { test } from "node:test";
 
 // The game's browser drops a whole declaration or rule when it does not know one of these
-const UNKNOWN = /color-mix\(|:has\(|(?<![\w-])(?:translate|rotate|scale)\s*:/;
+const UNKNOWN = /color-mix\(|:has\(|(?<![\w.-])(?:translate|rotate|scale)\s*:\s/;
 const src = new URL("../src/", import.meta.url);
 
 test("the styles only use what the browser of the game knows", () => {
-  const files = readdirSync(src, { recursive: true }).filter((name) => /\.css$/.test(name));
+  const files = readdirSync(src, { recursive: true }).filter((name) => /\.(css|svelte)$/.test(name));
   assert.ok(files.length > 0);
   for (const name of files) {
     readFileSync(new URL(name.replaceAll("\\", "/"), src), "utf8")

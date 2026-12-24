@@ -443,13 +443,12 @@ footer {
   border-radius: inherit;
   background-color: var(--kind);
   opacity: 0;
-  transition: opacity var(--dur-fast) var(--ease);
 }
 .pad .cap { background: none; box-shadow: none; color: var(--muted); }
 .pad.lit {
   box-shadow: inset 0 0 0 calc(1.5 * var(--u)) var(--kind);
 }
-.pad.lit::before { opacity: 0.75; }
+.pad.lit::before { opacity: 0.75; transition: opacity var(--dur-fast) var(--ease); }
 .pad.lit .cap { color: #fff; }
 .pad.lit.bad::before { background-color: var(--red); opacity: 0.68; }
 .under {
