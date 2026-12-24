@@ -22,10 +22,17 @@ local PAUSE <const> = 380
 --@ A key press can not follow another one sooner, and what has to be found first takes longer
 local PRESS_MS <const> = 20
 local FIND_MS <const> = { wires = 100, targets = 120, breach = 60 }
---@ One word can be right at once, however long it is
-local WORD_MS <const> = 100
 --@ The least part of a pass every pin, slice and number needs, up to the near side of the zone
 local FAR <const> = { pins = 0.35, print = 0.25, dial = 0.2 }
+--@ The time a player gets is at least this much of the least time. How far pins, slices and numbers are is luck
+local ROOM <const> = 1.4
+local ROOM_FAR <const> = 6
+
+--@ A bit has to last long enough to let go of the key, and to get cold again
+local HOTTEST <const> = 70
+local COLDEST <const> = 10
+--@ How hard the plates are on average
+local PLATE <const> = 1.1
 
 --@ With more than this there is no room left for the zone or for the pieces
 local WIDEST <const> = { pulse = 36, pins = 30, print = 30, dial = 10, tension = 30, signal = 30 }
@@ -413,7 +420,10 @@ function RavenGames.new(config)
             note.show = math.max(100, math.floor(note.show / note.speed + 0.5))
         end
         --@ The bit cools down at its own pace
-        if note.drain and game ~= "drill" then
+        if game == "drill" then
+            note.power = math.min(note.power, HOTTEST / note.speed)
+            note.drain = math.max(note.drain, COLDEST)
+        elseif note.drain then
             note.drain = note.drain * note.speed
         end
 
@@ -429,7 +439,11 @@ function RavenGames.new(config)
                 end
             end
             --@ Never less than it takes to win
-            note.time = math.floor(math.max(note.time, (self.fastest(note) - note.delay) * 1.4))
+            local room = FAR[game] and ROOM_FAR or ROOM
+            if game == "drill" then
+                room = room * (1 + PLATE * note.power * note.speed / note.drain)
+            end
+            note.time = math.floor(math.max(note.time, (self.fastest(note) - note.delay) * room))
         end
 
         local act = { prop = ask("prop"), freeze = ask("freeze") }
@@ -469,7 +483,10 @@ function RavenGames.new(config)
             elseif note.game == "tension" then
                 ms = ms + note.pass / faster
             elseif note.game == "terminal" then
-                ms = ms + WORD_MS
+                --@ The first word can be the right one
+                ms = ms + 0
+            elseif note.game == "breach" then
+                ms = ms + (letters - 1) * FIND_MS.breach
             elseif note.game == "stack" then
                 ms = ms + letters * 0.1 * note.pass / faster
             else

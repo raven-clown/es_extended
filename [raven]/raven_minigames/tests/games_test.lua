@@ -221,7 +221,7 @@ test("a_game_that_is_off_does_not_start_and_a_preset_takes_the_other_one", funct
     eq(games.problems(), {})
 end)
 
-test("lockpick_and_safe_go_on_with_the_game_they_had_before", function()
+test("lockpick_and_safe_take_ring_and_code_when_their_game_is_off", function()
     boot(function(config) config.Features.pins, config.Features.dial = false, false end)
     local lock, safe = games.read("lockpick"), games.read("safe")
     eq({ lock.game, lock.length, lock.keys, lock.label }, { "ring", nil, { "W", "A", "S", "D" }, "Pick the lock" })
@@ -271,9 +271,34 @@ test("the_least_time_of_the_new_games_is_the_shortest_way_through", function()
         math.floor(5 * 1600 * (0.35 - 0.07) * 0.9), math.floor(3 * 5200 * (0.2 - 0.02) * 0.9), math.floor(4 * 1600 * (0.25 - 0.06) * 0.9),
     })
     eq({ least("tension"), least("drill"), least("signal"), least("breach"), least("terminal") }, {
-        810, 8100, math.floor((1800 + 380) * 0.9), 216, 90,
+        810, 8100, math.floor((1800 + 380) * 0.9), 162, 0,
     })
-    eq(least("terminal", { length = 6 }), 90, "a longer word can be right at once as well")
+    eq({ least("breach", { length = 1 }), least("terminal", { rounds = 3 }) }, { 0, 684 }, "the first key can already be the right one")
+end)
+
+test("a_new_game_leaves_the_time_it_takes_to_win", function()
+    boot()
+    local function played(name, options)
+        local note = games.read(name, options)
+        return note.time - (games.fastest(note) - note.delay) * 5.9 > 0
+    end
+    eq({ played("pins", { time = 1000 }), played("dial", { time = 1000 }), played("print", { time = 1000 }) }, { true, true, true })
+    eq({ played("pins", { speed = 0.1 }), played("dial", { speed = 0.1 }), played("print", { speed = 0.1 }) }, { true, true, true })
+end)
+
+test("a_drill_can_always_get_through", function()
+    boot()
+    eq({ games.read("drill", { drain = 0 }).drain, games.read("drill", { drain = 5 }).drain }, { 10, 10 })
+    local fast = games.read("drill", { power = 100, difficulty = "extreme" })
+    eq(fast.power * fast.speed <= 70, true, "a bit lasts long enough to let go")
+    local plain = games.read("drill")
+    eq({ plain.power, plain.drain, plain.time }, { 26, 45, 40000 })
+    for _, options in ipairs({ { time = 1000 }, { drain = 0 }, { hold = 30000, time = 5000 }, { power = 100, difficulty = "extreme" }, { rounds = 3, time = 1000 } }) do
+        local note = games.read("drill", options)
+        local cooling = note.hold * 1.1 * note.power * note.speed / note.drain
+        eq(note.time > (note.hold + cooling) * note.rounds, true)
+    end
+    eq(games.read("twobuttons", { drain = 0 }).drain, 0)
 end)
 
 test("words_that_can_not_be_used_are_named", function()

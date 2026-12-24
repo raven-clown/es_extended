@@ -36,7 +36,7 @@
     {#if view.words.includes(word) || view.tried.some((one) => one.word === word)}
       {@const row = rowOf(word)}
       <g class="drum-word" class:clue={row.clue} class:picked={word === picked} class:won={won && word === picked} style="transform:translate({X}px, {Y + row.y}px) scale({row.k});opacity:{row.show}">
-        {#each letters(word) as letter, i (i)}<text class="t out" class:same={row.clue && picked[i] === word[i]} x={(i - (long - 1) / 2) * pitch} y={size * 0.35} font-size={size}>{letter}</text>{/each}
+        <text class="t out" y={size * 0.35} font-size={size} letter-spacing={size * 0.05}>{#each letters(word) as letter, i (i)}<tspan class:same={row.clue && picked[i] === word[i]}>{letter}</tspan>{/each}</text>
       </g>
     {/if}
   {/each}

@@ -12,7 +12,8 @@ All notable changes to raven_minigames. Versions follow [semantic versioning](ht
 - New texts in `Config.Texts`: `heat`, `strength`, `frequency`, `tryIt`, `inPlace` and `wanted`
 
 ### Changed
-- The preset `lockpick` plays `pins` and `safe` plays `dial`. With those switched off they play `ring` and `code` like before. `game = "ring"` and `game = "code"` in `config/config.presets.lua` bring the old ones back for good
+- The preset `lockpick` plays `pins` and `safe` plays `dial`. With those switched off they play `ring` and `code`. To keep the old ones for good set `game = "ring"`, and `game = "code"` with `length = 5`, in `config/config.presets.lua`
+- `rounds` for `lockpick` and `safe` now means whole locks and whole combinations. `rounds = 5` was five hits of a needle and is five locks of five pins now, so look at scripts that pass it, or `success` with `Minigame`. `length` sets the number of pins
 
 ## [1.2.0] - 2026-12-25
 

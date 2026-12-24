@@ -99,7 +99,7 @@ local won, stats = exports.raven_minigames:start("ring", { rounds = 3, difficult
 The same with the player in front:
 
 ```lua
-local won, stats = exports.raven_minigames:start(playerId, "lockpick", { rounds = 5 })
+local won, stats = exports.raven_minigames:start(playerId, "lockpick", { length = 4 })
 ```
 
 Start a game on the server when its answer gives something. The player's game still decides whether it was won, so keep your own checks for distance, items and time between tries.
@@ -117,7 +117,7 @@ Every value of a game in `config.games.lua` can be an option, and so can these:
 | `keys` | from the game | `"E"` or a list. Letters, digits, `SPACE`, `ENTER`, `UP`, `DOWN`, `LEFT`, `RIGHT` and more |
 | `rounds` | from the game | Rounds to win |
 | `misses` | from the game | Mistakes that are forgiven. 0 means the first one loses |
-| `time` | from the game | ms for the whole game. `false` for no limit, it still ends after 10 minutes. Without it, more `rounds`, `length` or `hold` than usual bring more time, and a game never gets less than it takes to win |
+| `time` | from the game | ms for the whole game. `false` for no limit, it still ends after 10 minutes. Without it, more `rounds`, `length` or `hold` than usual bring more time, and a game never gets less than the quickest way to win it takes |
 | `delay` | `Config.Delay` | ms to look at the game before it begins |
 | `cancel` | `Config.Cancel` | `false` takes giving up away |
 | `move` | `Config.Move` | The player can walk meanwhile |
@@ -125,7 +125,7 @@ Every value of a game in `config.games.lua` can be an option, and so can these:
 | `parts` | `Config.Look.parts` | What stands around the game: `title`, `hint`, `rounds`, `misses`, `time`, `cancel`. `{ hint = false }` leaves one out |
 | `left` | `Config.Texts.left` | The words in front of the number of mistakes that are left. Only in the scene, the card shows dots |
 | `object` | from the game | `twobuttons` only: `"jack"` or `"reel"`. Only in the scene |
-| `words`, `choices` | from the game | `terminal` only: the words, 3 to 10 letters or digits each, and how many there are to choose from. All words of one round have `length` letters |
+| `words`, `choices` | from the game | `terminal` only: the words, 3 to 10 letters or digits each, and how many there are to choose from. All words of a game are equally long, `length` letters when there are two of that length |
 | `sound` | `true` | `false` for silence |
 | `anim`, `scenario`, `prop`, `freeze` | | What the player does meanwhile: `anim = { dict, clip, flag }`, `prop = { model, bone, pos, rot }` |
 

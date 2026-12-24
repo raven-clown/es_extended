@@ -361,7 +361,7 @@ Config.Games = {
         length = 3,
         --@ ms of drilling for all plates
         hold = 9000,
-        --@ Percent it gets hotter in a second, and percent it cools down
+        --@ Percent it gets hotter in a second, 70 at most, and percent it cools down, 10 at least
         power = 26,
         drain = 45,
     },

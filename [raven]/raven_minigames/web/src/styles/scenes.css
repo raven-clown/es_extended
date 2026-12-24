@@ -378,4 +378,5 @@
 @media (prefers-reduced-motion: reduce) {
   .scene > *, .scene :not(.clock) > *, .scene .cap::before { animation: none !important; transition: none !important; }
   .scene .falling, .scene .shut { opacity: 0; }
+  .scene .shake .lit { stroke: var(--red); }
 }
