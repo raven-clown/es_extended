@@ -17,6 +17,7 @@
   import { setPlayer } from "./lib/tube.js";
   import { forgetPlans, onPlan, plansChanged } from "./lib/plans.svelte.js";
   import { forgetPeople } from "./lib/people.svelte.js";
+  import { forgetPhotos } from "./lib/photos.svelte.js";
   import { moves } from "./lib/motion.js";
   import { hearNear, onShake } from "./lib/sound.js";
   import Aim from "./components/share/Aim.svelte";
@@ -70,6 +71,7 @@
     forgetFeed();
     forgetStories();
     forgetMusic();
+    forgetPhotos();
   }
   onPlanned(plansChanged);
 
@@ -161,6 +163,7 @@
     refresh: (m) => (phone.refresh = { ...m, seq: Math.random() }),
     near: (m) => hearNear(phone.cfg.tones, m),
     music: hearMusic,
+    camera: (m) => window.dispatchEvent(new CustomEvent("phone:camera", { detail: m })),
     // The phone is not in the bag any more
     gone: () => music.song && stopMusic(),
     toApp: (m) => window.dispatchEvent(new CustomEvent("phone:to-app", { detail: m })),

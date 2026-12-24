@@ -7,6 +7,7 @@ function GetCurrentResourceName() return "raven_phone" end
 function GetInvokingResource() return world.invoking end
 function GetResourceState() return "missing" end
 function GetResourcePath() return "/res" end
+function GetConvar(name, value) return world.convars and world.convars[name] or value end
 function RegisterCommand(name, fn) world.commands[name] = fn end
 function SaveResourceFile(_, path, data) world.files[path] = data return 1 end
 function LoadResourceFile(_, path) return world.files[path] end
@@ -1074,8 +1075,10 @@ local function database()
     function D.CountPictures(uid) return #D.Pictures(uid), #D.Pictures(uid) end
     function D.AddPicture(uid, p)
         p.owner = uid
+        world.db.lastMedia = (world.db.lastMedia or 6) + 1
+        p.id = p.id or world.db.lastMedia
         media[p.name] = p
-        return 7
+        return p.id
     end
     function D.OwnsPicture(uid, name)
         local m = media[name]
@@ -1083,6 +1086,129 @@ local function database()
     end
     function D.PictureSize(uid, name) return D.OwnsPicture(uid, name) and { width = media[name].width, height = media[name].height } or nil end
     function D.DropPicture(_, name) media[name] = nil return true end
+    local albums, inside, trash = {}, {}, {}
+    world.db.albums, world.db.inside, world.db.trash = albums, inside, trash
+    function D.CreateAlbums() end
+    function D.Albums(uid)
+        local out = {}
+        for id, a in pairs(albums) do
+            if a.owner == uid then
+                out[#out + 1] = { id = id, name = a.name }
+            end
+        end
+        table.sort(out, function(a, b) return a.id < b.id end)
+        return out
+    end
+    function D.AlbumMedia(uid)
+        local out = {}
+        for _, row in ipairs(inside) do
+            local there
+            for _, m in pairs(media) do
+                there = there or m.id == row.media and m.owner == uid
+            end
+            if row.owner == uid and there then
+                out[#out + 1] = { album = row.album, media = row.media }
+            end
+        end
+        return out
+    end
+    function D.AddAlbum(uid, name) albums[#albums + 1] = { owner = uid, name = name } return #albums end
+    function D.NameAlbum(uid, id, name) if albums[id].owner == uid then albums[id].name = name end return 1 end
+    local function unfill(run)
+        for i = #inside, 1, -1 do
+            if run(inside[i]) then
+                table.remove(inside, i)
+            end
+        end
+    end
+    function D.DropAlbum(uid, id)
+        unfill(function(r) return r.owner == uid and r.album == id end)
+        if albums[id] and albums[id].owner == uid then
+            albums[id] = { owner = 0 }
+        end
+        return true
+    end
+    function D.FillAlbum(uid, album, ids, on)
+        for _, id in ipairs(ids) do
+            unfill(function(r) return r.owner == uid and r.album == album and r.media == id end)
+            for _, m in pairs(media) do
+                if on and m.id == id and m.owner == uid then
+                    inside[#inside + 1] = { owner = uid, album = album, media = id }
+                end
+            end
+        end
+        return #ids
+    end
+    function D.Picture(uid, name) return media[name] and media[name].owner == uid and media[name] or nil end
+    function D.PictureBytes(uid)
+        local sum = 0
+        for _, list in ipairs({ media, trash }) do
+            for _, m in pairs(list) do
+                sum = sum + (m.owner == uid and m.bytes or 0)
+            end
+        end
+        return sum
+    end
+    function D.Trash(uid)
+        local out = {}
+        for _, m in pairs(trash) do
+            if m.owner == uid then
+                out[#out + 1] = m
+            end
+        end
+        table.sort(out, function(a, b) return a.gone > b.gone or a.gone == b.gone and a.id > b.id end)
+        return out
+    end
+    function D.TrashPicture(uid, name, hidden, now)
+        local m = D.Picture(uid, name)
+        if m then
+            media[name] = nil
+            trash[m.id] = { id = m.id, owner = uid, name = name, hidden = hidden, bytes = m.bytes, width = m.width, height = m.height, created = m.created, gone = now }
+        end
+        return true
+    end
+    function D.UntrashPicture(uid, id)
+        local m = trash[id]
+        if m and m.owner == uid then
+            trash[id] = nil
+            media[m.name] = { id = id, owner = uid, name = m.name, bytes = m.bytes, width = m.width, height = m.height, created = m.created }
+        end
+        return true
+    end
+    function D.TrashOf(name)
+        for _, m in pairs(trash) do
+            if m.name == name then
+                return m
+            end
+        end
+    end
+    function D.OldTrash(before, most)
+        local out = {}
+        for _, m in pairs(trash) do
+            if m.gone < before and #out < most then
+                out[#out + 1] = m
+            end
+        end
+        return out
+    end
+    function D.DropTrash(ids)
+        for _, id in ipairs(ids) do
+            trash[id] = nil
+            unfill(function(r) return r.media == id end)
+        end
+        return true
+    end
+    function D.WipeAlbums(uid)
+        local rows = D.Trash(uid)
+        for _, m in ipairs(rows) do
+            trash[m.id] = nil
+        end
+        unfill(function(r) return r.owner == uid end)
+        for _, a in pairs(albums) do
+            a.owner = a.owner == uid and 0 or a.owner
+        end
+        return rows
+    end
     function D.Wipe(uid)
         local rows = D.Pictures(uid)
         for _, m in ipairs(rows) do
@@ -1326,7 +1452,7 @@ local function run(manifest, block)
         if path ~= "@oxmysql/lib/MySQL.lua" and path ~= "@raven_core/console.lua" then
             load_module(path:sub(1, 1) == "@" and path:sub(2) or "raven_phone/" .. path)
         end
-        if path == "config/config.database.music.lua" then
+        if path == "config/config.database.pictures.lua" then
             database()
         elseif path == "config/functions/config.voice.server.lua" then
             world.voice = {}
@@ -1363,7 +1489,7 @@ local function start(before)
             [2] = { identifier = "char:two", items = {}, job = { name = "none", grade = 0 } },
         },
     }
-    for _, name in ipairs({ "Config", "PhoneText", "PhoneNumber", "PhoneSettings", "PhoneApps", "PhonePicture", "PhoneSecret", "PhonePeople", "PhonePictures", "PhoneServerApps", "PhoneChat", "PhoneCall", "PhoneQuota", "PhoneUse", "PhoneOutbox", "PhoneChats", "PhoneCalls", "PhonePlan", "PhonePlans", "PhoneAround", "PhoneBank", "PhoneMoney", "PhoneBills", "PhoneOrders", "PhoneEnvelopes", "PhoneShare", "PhonePost", "PhoneFeed", "PhoneSong", "PhoneCircle", "PhoneMusic", "PhonePlaylists", "PhoneStories", "PhoneShop", "PhoneShops", "PhoneDue", "PhoneCards", "PhoneBilling" }) do
+    for _, name in ipairs({ "Config", "PhoneText", "PhoneNumber", "PhoneSettings", "PhoneApps", "PhonePicture", "PhoneSecret", "PhonePeople", "PhonePictures", "PhoneServerApps", "PhoneChat", "PhoneCall", "PhoneQuota", "PhoneUse", "PhoneOutbox", "PhoneChats", "PhoneCalls", "PhonePlan", "PhonePlans", "PhoneAround", "PhoneBank", "PhoneMoney", "PhoneBills", "PhoneOrders", "PhoneEnvelopes", "PhoneShare", "PhonePost", "PhoneFeed", "PhoneSong", "PhoneCircle", "PhoneMusic", "PhonePlaylists", "PhoneStories", "PhoneShop", "PhoneShops", "PhoneDue", "PhoneCards", "PhoneBilling", "PhoneAlbums", "PhoneSign" }) do
         _G[name] = nil
     end
     local manifest = __read("raven_phone/fxmanifest.lua")
@@ -1629,6 +1755,206 @@ test("a_link_becomes_a_picture_of_the_server_and_the_link_is_gone", function()
     eq({ ask(1, "picture", "drop", "k3f0x9a2m7qd") }, { false, "picture_gone" })
     eq(world.api.removePicture(row.name), true)
     eq(next(world.files), nil)
+end)
+
+--@ A picture of a player with its files
+---@return table picture
+local function shot(id, own)
+    local big, small = lossy(900, 1200, 900), lossy(192, 256, 60)
+    local got = request("POST", "/up/" .. ask(id, "picture", "ticket", #big, #small, own), big .. small)
+    eq(got.status, 200)
+    return world.texts[tonumber(got.body:sub(2))]
+end
+
+local function files()
+    local out = 0
+    for _ in pairs(world.files) do
+        out = out + 1
+    end
+    return out
+end
+
+test("albums_and_favourites_hold_own_pictures_only", function()
+    start()
+    world.players[2].items.phone_pro_max = 1
+    fire(1, "open", true, 1, false, true)
+    fire(2, "open", true, 1, false, true)
+    local a, b, theirs = shot(1), shot(1), shot(2)
+    local album = ask(1, "picture", "album", false, "  Harbour ")
+    eq(ask(1, "picture", "fill", album, ("%d,%d,%d"):format(a.id, b.id, theirs.id), true), true)
+    eq(ask(1, "picture", "fill", 0, tostring(b.id), true), true)
+    local shelf = ask(1, "picture", "shelf")
+    eq({ shelf.favourites, shelf.albums, shelf.trash }, { { b.id }, { { album, "Harbour", { a.id, b.id } } }, 0 })
+    eq(shelf.bytes, a.bytes + b.bytes)
+    eq({ ask(2, "picture", "fill", album, tostring(theirs.id), true) }, { false, "album_gone" })
+    eq({ ask(2, "picture", "album", album, "Mine") }, { false, "album_gone" })
+    ask(2, "picture", "unalbum", album)
+    eq(#ask(1, "picture", "shelf").albums, 1)
+    eq({ ask(1, "picture", "album", false, "   ") }, { false, "album_name" })
+    for _, bad in ipairs({ "", "1;2", ",", "0", "99999999999", 5, {} }) do
+        eq({ ask(1, "picture", "fill", 0, bad, true) }, { false, "failed" })
+    end
+    eq(ask(1, "picture", "album", album, "Pier"), album)
+    ask(1, "picture", "fill", album, tostring(a.id), false)
+    eq(ask(1, "picture", "shelf").albums, { { album, "Pier", { b.id } } })
+    Config.Pictures.albums = 1
+    eq({ ask(1, "picture", "album", false, "Two") }, { false, "album_most" })
+    eq(ask(1, "picture", "unalbum", album), true)
+    eq({ #ask(1, "picture", "shelf").albums, #ask(1, "picture", "list") }, { 0, 2 })
+end)
+
+test("a_deleted_picture_is_seen_by_nobody_and_comes_back_as_it_was", function()
+    start()
+    fire(1, "open", true, 1, false, true)
+    local a = shot(1)
+    ask(1, "picture", "fill", 0, tostring(a.id), true)
+    ask(1, "self", "profile", "Fern", "", a.name)
+    local full = world.files["pictures/" .. a.name .. ".webp"]
+    eq(ask(1, "picture", "drop", a.name), true)
+    eq({ request("GET", "/p/" .. a.name .. ".webp").status, #ask(1, "picture", "list"), files() }, { 404, 0, 2 })
+    local row = ask(1, "picture", "trash")[1]
+    eq({ row[1], row[3], row[4], row[6] }, { a.id, 900, 1200, 7 * 86400 })
+    eq(row[2] ~= a.name, true)
+    eq(request("GET", "/p/" .. row[2] .. ".webp").body, full)
+    eq({ ask(1, "picture", "back", 99) }, { false, "picture_gone" })
+    eq({ ask(1, "picture", "back", "x") }, { false, "picture_gone" })
+    eq(ask(1, "picture", "back", a.id)[2], a.name)
+    eq({ request("GET", "/p/" .. a.name .. ".webp").body, request("GET", "/p/" .. row[2] .. ".webp").status, files() }, { full, 404, 2 })
+    eq(ask(1, "picture", "shelf").favourites, { a.id })
+end)
+
+test("the_trash_empties_by_hand_by_time_and_when_it_is_full", function()
+    start()
+    world.players[2].items.phone_pro_max = 1
+    fire(1, "open", true, 1, false, true)
+    fire(2, "open", true, 1, false, true)
+    local a, b = shot(1), shot(1)
+    eq(ask(1, "picture", "drops", a.name .. "," .. b.name .. ",nothing"), 2)
+    eq({ ask(1, "picture", "drops", "nothing") }, { false, "picture_gone" })
+    eq({ ask(2, "picture", "forget", a.id) }, { false, "picture_gone" })
+    eq({ ask(2, "picture", "back", a.id) }, { false, "picture_gone" })
+    eq(ask(1, "picture", "forget", a.id), true)
+    eq({ #ask(1, "picture", "trash"), files() }, { 1, 2 })
+    eq(ask(1, "picture", "forget", false), true)
+    eq({ files(), ask(1, "picture", "shelf").bytes }, { 0, 0 })
+
+    Config.Pictures.most = 1
+    local c = shot(1)
+    ask(1, "picture", "drop", c.name)
+    local d = shot(1)
+    ask(1, "picture", "drop", d.name)
+    local rows = ask(1, "picture", "trash")
+    eq({ #rows, rows[1][1], files() }, { 1, d.id, 2 })
+    local e_ = shot(1)
+    eq({ ask(1, "picture", "back", d.id) }, { false, "picture_most" })
+    eq(files(), 4)
+    world.db.trash[d.id].gone = os.time() - 8 * 86400
+    local over
+    CreateThread(function()
+        PhoneAlbums.clean()
+        over = true
+    end)
+    pass(2000)
+    eq({ over, #ask(1, "picture", "trash"), files() }, { true, 0, 2 })
+    eq(ask(1, "picture", "list")[1][2], e_.name)
+end)
+
+--@ Whatever stops in between, one good copy of both files is where the row says
+test("a_picture_is_never_lost_on_its_way_into_the_trash_or_out", function()
+    local function whole()
+        local row = next(world.db.media) or select(2, next(world.db.trash)).hidden
+        return world.files["pictures/" .. row .. ".webp"] ~= nil and world.files["pictures/" .. row .. "_s.webp"] ~= nil
+    end
+    for _, way in ipairs({ "drop", "back" }) do
+        for step = 1, 12 do
+            start()
+            fire(1, "open", true, 1, false, true)
+            local a = shot(1)
+            if way == "back" then
+                ask(1, "picture", "drop", a.name)
+            end
+            local left, dead = step, false
+            local function counted(fn, after)
+                return function(...)
+                    if dead then
+                        coroutine.yield(1e9)
+                    end
+                    left = left - 1
+                    if left == 0 then
+                        dead = true
+                        if after then
+                            fn(...)
+                        end
+                        coroutine.yield(1e9)
+                    end
+                    return fn(...)
+                end
+            end
+            Config.StorageSave, Config.StorageRemove = counted(Config.StorageSave, step % 2 == 0), counted(Config.StorageRemove, step % 2 == 0)
+            Config.DatabaseTrashPicture, Config.DatabaseUntrashPicture = counted(Config.DatabaseTrashPicture, step % 2 == 0), counted(Config.DatabaseUntrashPicture, step % 2 == 0)
+            ask(1, "picture", way, way == "drop" and a.name or a.id)
+            eq({ way, step, whole() }, { way, step, true })
+        end
+    end
+end)
+
+test("the_store_or_the_database_failing_leaves_the_picture_where_it_was", function()
+    start()
+    fire(1, "open", true, 1, false, true)
+    local a = shot(1)
+    local save = Config.StorageSave
+    Config.StorageSave = function() return false end
+    eq({ ask(1, "picture", "drop", a.name) }, { false, "picture_gone" })
+    eq({ #ask(1, "picture", "list"), files() }, { 1, 2 })
+    Config.StorageSave = save
+    local move = Config.DatabaseTrashPicture
+    Config.DatabaseTrashPicture = function() error("no database") end
+    eq({ ask(1, "picture", "drop", a.name) }, { false, "picture_gone" })
+    eq({ #ask(1, "picture", "list"), files() }, { 1, 2 })
+    Config.DatabaseTrashPicture = move
+    ask(1, "picture", "drop", a.name)
+    local back = Config.DatabaseUntrashPicture
+    Config.DatabaseUntrashPicture = function() return false end
+    eq({ ask(1, "picture", "back", a.id) }, { false, "failed" })
+    eq({ #ask(1, "picture", "trash"), files() }, { 1, 2 })
+    Config.DatabaseUntrashPicture = back
+    eq(ask(1, "picture", "back", a.id)[2], a.name)
+end)
+
+test("what_the_staff_removes_stays_gone_and_a_wiped_phone_keeps_nothing", function()
+    start()
+    fire(1, "open", true, 1, false, true)
+    local a, b, c = shot(1), shot(1), shot(1)
+    ask(1, "picture", "album", false, "Harbour")
+    ask(1, "picture", "drop", a.name)
+    ask(1, "picture", "drop", b.name)
+    eq(world.api.removePicture(a.name), true)
+    eq({ ask(1, "picture", "back", a.id) }, { false, "picture_gone" })
+    eq(#ask(1, "picture", "trash"), 1)
+    ask(1, "self", "wipe", false)
+    eq({ files(), next(world.db.trash), #Config.DatabaseAlbums(1), c.id > 0 }, { 0, nil, 0, true })
+end)
+
+test("what_is_switched_off_is_refused", function()
+    start(function()
+        Config.Features.trash, Config.Features.albums, Config.Features.edit = false, false, false
+        Config.Pictures.ways = { link = false, paste = false, file = false }
+    end)
+    fire(1, "open", true, 1, false, true)
+    for _, what in ipairs({ "album", "unalbum", "fill", "trash", "back", "forget" }) do
+        eq({ what, ask(1, "picture", what, 1, "x", true) }, { what, "silent" })
+    end
+    eq({ ask(1, "picture", "ticket", 100, 100) }, { false, "picture_off" })
+    eq({ ask(1, "picture", "ticket", 100, 100, true) }, { false, "picture_off" })
+    start(function()
+        Config.Features.trash, Config.Features.camera = false, true
+        Config.Pictures.ways = { link = false, paste = false, file = false }
+    end)
+    fire(1, "open", true, 1, false, true)
+    eq({ ask(1, "picture", "ticket", 100, 100) }, { false, "picture_off" })
+    local a = shot(1, true)
+    eq(ask(1, "picture", "drop", a.name), true)
+    eq({ files(), next(world.db.trash) }, { 0, nil })
 end)
 
 test("links_and_files_that_are_no_pictures_are_refused", function()

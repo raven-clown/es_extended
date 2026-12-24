@@ -4,7 +4,7 @@ PhonePictures = {}
 --@ works once. What arrives is read again before it is kept, a player can send anything
 
 local Pictures, Picture = PhonePictures, PhonePicture
-local P <const> = Config.Pictures
+local P <const>, F <const> = Config.Pictures, Config.Features
 local HOLD_MS <const> = 60000
 local TICKET_MS <const> = 30000
 local HOLD_BYTES <const> = 64 * 1024 * 1024
@@ -163,9 +163,11 @@ function Pictures.link(person, url)
 end
 
 --@ A ticket for one picture and its small one, sent in one piece
+---@param own boolean|nil Made with the phone: by its camera or out of a picture that is there already
 ---@return string|nil key, string|nil why
-function Pictures.ticket(person, bytes, small)
-    if not P.enable then
+function Pictures.ticket(person, bytes, small, own)
+    local may = own == true and (F.camera or F.edit) or own ~= true and (P.ways.link or P.ways.paste or P.ways.file)
+    if not P.enable or not may then
         return nil, "picture_off"
     end
     if math.type(bytes) ~= "integer" or math.type(small) ~= "integer" or bytes < 32 or small < 32 or bytes > P.size * 1024 or small > P.smallSize * 1024 then

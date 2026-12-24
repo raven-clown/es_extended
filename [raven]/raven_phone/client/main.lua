@@ -1,4 +1,4 @@
-local Hand, ClientApps, Settings, Around, Dots = PhoneHand, PhoneClientApps, PhoneSettings, PhoneAround, PhoneDots
+local Hand, ClientApps, Settings, Around, Dots, Camera = PhoneHand, PhoneClientApps, PhoneSettings, PhoneAround, PhoneDots, PhoneCamera
 local L = Config.Locale
 local notice = RavenNotice.new(L)
 local RESOURCE <const> = GetCurrentResourceName()
@@ -27,7 +27,7 @@ local function send(action, data)
     SendNUIMessage(data)
 end
 
-Around.send = send
+Around.send, Camera.send = send, send
 
 local function reason(why)
     if type(why) == "number" then
@@ -174,6 +174,7 @@ function close(quiet)
     end
     shown, typing = false, false
     Dots.hide()
+    Camera.stop()
     focus()
     send("close")
     if talking then
@@ -334,6 +335,14 @@ RegisterNUICallback("scanned", function(_, cb)
     Dots.hide()
 end)
 
+RegisterNUICallback("camera", function(data, cb)
+    if data.on == true and shown and Config.Features.camera then
+        return cb({ on = Camera.start(data.front == true) })
+    end
+    Camera.stop()
+    cb({ on = false })
+end)
+
 --@ The phone goes away while the player chooses the place of a shop and comes back with it
 RegisterNUICallback("aim", function(_, cb)
     if not Config.Features.shops or not shown then
@@ -471,8 +480,11 @@ end
 
 RegisterNUICallback("ready", function(_, cb)
     page = true
-    local P, M, S, T = Config.Pictures, Config.Messages, Config.Stories, Config.Music
-    local services = {}
+    local P, M, S, T, C = Config.Pictures, Config.Messages, Config.Stories, Config.Music, Config.Camera
+    local services, poses = {}, {}
+    for i, pose in ipairs(C.poses) do
+        poses[i] = pose.name
+    end
     for i, service in ipairs(Config.Services or {}) do
         services[i] = { name = service.name, number = service.number }
     end
@@ -488,8 +500,11 @@ RegisterNUICallback("ready", function(_, cb)
             calls = { enable = Config.Calls.enable, people = Config.Calls.people, hide = Config.Calls.hide, speaker = Config.Calls.speaker.enable, services = services },
             share = { wait = Config.Share.wait, minutes = Config.Share.minutes }, bills = { note = Config.Bills.note }, shops = { name = Config.Shops.name }, envelopes = Config.Envelopes, feed = { length = Config.Feed.length, pictures = Config.Feed.pictures },
             stories = { length = S.length, seconds = S.seconds, papers = S.papers, hours = S.hours }, music = { clips = T.clips, player = T.player, cover = T.cover, large = T.large, name = T.name, volume = T.speaker.volume },
+            camera = {
+                fps = C.fps, front = C.front, zoom = C.zoom, timers = C.timers, shapes = C.shapes, grid = C.grid, light = C.light, flash = C.flash.enable, looks = C.looks, poses = poses,
+            },
             pictures = {
-                enable = P.enable, ways = P.ways, hosts = P.hosts, side = P.side, size = P.size, linkSize = P.linkSize, quality = P.quality, smallSide = P.smallSide, smallSize = P.smallSize,
+                albumName = P.albumName, albums = P.albums, days = P.trashDays, enable = P.enable, ways = P.ways, hosts = P.hosts, side = P.side, size = P.size, linkSize = P.linkSize, quality = P.quality, smallSide = P.smallSide, smallSize = P.smallSize,
                 most = P.most, api = address(), files = P.public or address() .. "/p",
             },
         },
@@ -679,6 +694,10 @@ exports("isOpen", function()
     return shown
 end)
 
+exports("isCameraOpen", function()
+    return Camera.isOn()
+end)
+
 --@ Opens an app, and a page of it. Takes the phone out when it is put away
 exports("openApp", function(id, name, data)
     local go = { id = id, page = name, data = data }
@@ -726,6 +745,7 @@ AddEventHandler("onClientResourceStop", function(name)
         end
         shown, talking = false, false
         Dots.stop()
+        Camera.stop()
         hearCalls()
         Around.reset()
         Hand.lower()

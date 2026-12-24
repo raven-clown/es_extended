@@ -370,8 +370,8 @@ function PICTURE.link(person, url)
     return key or false, why
 end
 
-function PICTURE.ticket(person, bytes, small)
-    local key, why = Pictures.ticket(person, bytes, small)
+function PICTURE.ticket(person, bytes, small, own)
+    local key, why = Pictures.ticket(person, bytes, small, own)
     return key or false, why
 end
 
@@ -415,7 +415,7 @@ Config.FrameworkEvent("raven_phone:open", Config.Rates.open, { args = 4, string 
     end)
 end)
 Config.FrameworkEvent("raven_phone:self", Config.Rates.self, { args = 9, string = 8400 }, Config.WhileDead, answering(SELF))
-Config.FrameworkEvent("raven_phone:picture", Config.Rates.picture, { args = 4, string = 1000 }, Config.WhileDead, answering(PICTURE))
+Config.FrameworkEvent("raven_phone:picture", Config.Rates.picture, { args = 5, string = 1000 }, Config.WhileDead, answering(PICTURE))
 Config.FrameworkEvent("raven_phone:app", Config.Rates.app, { args = 6, string = 800 }, Config.WhileDead, answering({
     page = function(person, id, name, data)
         local page, why = ServerApps.run(person.source, id, "page", name, data)

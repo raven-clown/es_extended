@@ -287,5 +287,37 @@ CREATE TABLE IF NOT EXISTS `raven_phone_bill_payers` (
     KEY `at` (`at`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
 
+CREATE TABLE IF NOT EXISTS `raven_phone_albums` (
+    `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    `owner` INT UNSIGNED NOT NULL,
+    `name` VARCHAR(160) NOT NULL,
+    PRIMARY KEY (`id`),
+    KEY `owner` (`owner`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
+
+CREATE TABLE IF NOT EXISTS `raven_phone_album_media` (
+    `owner` INT UNSIGNED NOT NULL,
+    `album` INT UNSIGNED NOT NULL,
+    `media` INT UNSIGNED NOT NULL,
+    PRIMARY KEY (`owner`, `album`, `media`),
+    KEY `media` (`media`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
+
+CREATE TABLE IF NOT EXISTS `raven_phone_trash` (
+    `id` INT UNSIGNED NOT NULL,
+    `owner` INT UNSIGNED NOT NULL,
+    `name` CHAR(12) CHARACTER SET ascii NOT NULL,
+    `hidden` CHAR(12) CHARACTER SET ascii NOT NULL,
+    `bytes` INT UNSIGNED NOT NULL,
+    `width` SMALLINT UNSIGNED NOT NULL,
+    `height` SMALLINT UNSIGNED NOT NULL,
+    `created` INT UNSIGNED NOT NULL,
+    `gone` INT UNSIGNED NOT NULL,
+    PRIMARY KEY (`id`),
+    KEY `owner` (`owner`, `gone`),
+    KEY `name` (`name`),
+    KEY `gone` (`gone`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
+
 INSERT IGNORE INTO `items` (`name`, `label`, `weight`) VALUES
     ('phone_pro_max', 'R18 Pro Max', 1);

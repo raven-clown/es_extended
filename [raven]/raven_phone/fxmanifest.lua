@@ -48,6 +48,7 @@ shared_scripts {
     "shared/domain/post.lua",
     "shared/domain/shop.lua",
     "shared/domain/due.lua",
+    "shared/domain/view.lua",
 }
 
 client_scripts {

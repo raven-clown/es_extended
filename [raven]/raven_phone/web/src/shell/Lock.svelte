@@ -54,7 +54,8 @@
   </div>
   <div class="quick">
     {#if can("light")}<button class="rnd gl press" class:lit={phone.light} onclick={() => setLight(!phone.light)} aria-label={t("torch")} aria-pressed={phone.light}><Icon name="torch" size={28} solid={phone.light} /></button>{:else}<span></span>{/if}
-    {#if appById("notes")}<button class="rnd gl press" onclick={() => unlock(() => openApp("notes", { page: "new" }))} aria-label={t("note_new")}><Icon name="edit" size={27} /></button>{/if}
+    {#if appById("camera")}<button class="rnd gl press" onclick={() => unlock(() => openApp("camera"))} aria-label={t("app_camera")}><Icon name="camera" size={28} /></button>
+    {:else if appById("notes")}<button class="rnd gl press" onclick={() => unlock(() => openApp("notes", { page: "new" }))} aria-label={t("note_new")}><Icon name="edit" size={27} /></button>{/if}
   </div>
   <p class="hint2">{t("unlock_hint")}</p>
   <i class="hb"></i>

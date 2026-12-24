@@ -120,6 +120,7 @@ function ASK.drops(person, names)
         if ASK.drop(person, name) then
             dropped = dropped + 1
         end
+        Wait(0)
     end
     if dropped == 0 then
         return false, "picture_gone"

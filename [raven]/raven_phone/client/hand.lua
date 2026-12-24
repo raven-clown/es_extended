@@ -4,6 +4,8 @@ PhoneHand = {}
 
 local Hand = PhoneHand
 local Hold <const> = Config.Hold
+--@ What the arm does instead while the camera is open: { dict, name }
+local other = nil
 
 --@ { [server id] = number }, and what is drawn here: { [server id] = { object, ped, value } }
 local holders, shown = {}, {}
@@ -173,8 +175,8 @@ function Hand.raise(ear)
     end
     CreateThread(function()
         local ped = PlayerPedId()
-        local set = IsPedInAnyVehicle(ped, false) and Hold.car or Hold.foot
-        local name = ear and Hold.call or set.idle
+        local set = other or IsPedInAnyVehicle(ped, false) and Hold.car or Hold.foot
+        local name = other and other.name or ear and Hold.call or set.idle
         if playing and playing.set == set and playing.name == name and IsEntityPlayingAnim(ped, set.dict, name, 3) then
             return
         end
@@ -183,9 +185,18 @@ function Hand.raise(ear)
     end)
 end
 
+--@ Holds the phone in another way until it is called with nothing
+---@param arm table|nil { dict, name }
+function Hand.other(arm)
+    other = arm
+    if playing then
+        Hand.raise()
+    end
+end
+
 function Hand.lower()
     local was = playing
-    playing = nil
+    playing, other = nil, nil
     if not was then
         return
     end
