@@ -14,4 +14,5 @@ Closes #
 - [ ] The four checks in CONTRIBUTING.md pass
 - [ ] Each changed resource has a new version, and a CHANGELOG entry if it has a CHANGELOG
 - [ ] Docs are updated if a config key, export or event changed
-- [ ] If the admin UI source changed, the built `html` folder is committed
+- [ ] A new feature can be switched off in the config, and the server refuses it when it is off
+- [ ] If a `web` folder changed, the built `html` folder is committed and screenshots are attached
