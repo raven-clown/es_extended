@@ -24,6 +24,11 @@ function Config.FrameworkName(playerId)
     return exports.raven_core:getName(playerId)
 end
 
+--@ The group of the player, for example "admin"
+function Config.FrameworkGroup(playerId)
+    return exports.raven_core:getGroup(playerId)
+end
+
 --@ How many of each item the player has: { phone_pro_max = 1 }
 function Config.FrameworkCounts(playerId, names)
     return exports.raven_core:getItemCounts(playerId, names) or {}

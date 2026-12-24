@@ -1,6 +1,7 @@
 import texts from "virtual:mock-locale";
 import { bankOf } from "./mockbank.js";
 import { handOf } from "./mockhand.js";
+import { feedOf } from "./mockfeed.js";
 import { talk } from "./mocktalk.js";
 
 // A phone in the browser, for working on the page. It is not part of the build
@@ -67,13 +68,13 @@ export function start(setMock, push) {
   ];
   const tone = (name, voice, notesText) => ({ name, voice, notes: notesText });
   const config = {
-    apps: [["calls", 1, "people"], ["messages", 1, "people"], ["contacts", 1, "people"], ["photos", 1, "people"], ["clock", 1, "tools"], ["calendar", 0, "tools"], ["bank", 0, "money"], ["weather", 0, "tools"], ["notes", 0, "tools"], ["calculator", 0, "tools"], ["store", 1, "tools"], ["settings", 1, "tools"]].map(([id, k, category]) => ({ id, keep: !!k, preinstalled: !k, category })),
+    apps: [["calls", 1, "people"], ["messages", 1, "people"], ["contacts", 1, "people"], ["photos", 1, "people"], ["feed", 0, "city"], ["clock", 1, "tools"], ["calendar", 0, "tools"], ["bank", 0, "money"], ["weather", 0, "tools"], ["notes", 0, "tools"], ["calculator", 0, "tools"], ["store", 1, "tools"], ["settings", 1, "tools"]].map(([id, k, category]) => ({ id, keep: !!k, preinstalled: !k, category })),
     categories: ["people", "city", "money", "work", "fun", "tools"], store: true, wallpapers: ["wine", "dawn", "forest", "violet", "sand", "graphite"],
     defaults: { size: Number(q.get("size")) || 100, side: q.get("side") || "right", volume: 60, brightness: 100 },
     finishes: [{ name: "wine", edge: "#54222d", light: "#d79aa4", dark: "#3b151e" }, { name: "steel", edge: "#86837c", light: "#f1efe9", dark: "#5d5a54" }, { name: "ink", edge: "#2b2f38", light: "#8f96a5", dark: "#14161b" }, { name: "tide", edge: "#24465f", light: "#93bdd6", dark: "#122635" }],
     tones: { rings: [tone("drift", "bell", "E5:180 G#5:180 B5:360 -:600"), tone("harbor", "soft", "C4+G4:420 E4+B4:840"), tone("signal", "pluck", "A5:90 -:60 E6:180 -:700"), tone("lantern", "bell", "D5:240 A5:240 D6:480 -:800")], pings: [tone("drop", "bell", "B5:70 E6:200"), tone("tap", "pluck", "G5:60 -:40 G5:90"), tone("glass", "bell", "E6+G#6:260"), tone("low", "soft", "A3+E4:260")], line: [tone("wait", "soft", "A4+C#5:1000 -:3000"), tone("busy", "soft", "A4+C#5:300 -:300 A4+C#5:300 -:300 A4+C#5:300")] },
     weather: { hours: 24, days: 7, every: 10, types: { EXTRASUNNY: { sky: "sun", low: 24, high: 36 }, CLOUDS: { sky: "cloud", low: 20, high: 29 }, RAIN: { sky: "rain", low: 17, high: 24 }, THUNDER: { sky: "storm", low: 16, high: 23 }, FOGGY: { sky: "fog", low: 14, high: 21 }, XMAS: { sky: "snow", low: -5, high: 2 } } },
-    share: { wait: 45, minutes: 10 }, bills: { note: 60 },
+    share: { wait: 45, minutes: 10 }, bills: { note: 60 }, feed: { length: 280, pictures: 4 },
     limits: { contacts: 200, contactName: 40, contactNote: 200, notes: 100, noteTitle: 80, noteBody: 2000, profileName: 30, profileAbout: 120, alarms: 20, timers: 5 },
     notices: { duration: 5000, keep: 30, peek: true, title: 60, text: 200 }, number: "08#-###-####", nameHours: 24, lockAfter: 60, model: "R18 Pro Max", key: "F1",
     pictures: { enable: true, ways: { link: true, paste: true, file: true }, hosts: ["imgur.com", "discordapp.com", "discordapp.net", "ibb.co", "unsplash.com"], side: 2048, size: 2048, quality: 92, smallSide: 512, smallSize: 96, most: 60, api: "", files: "mock://files" },
@@ -89,7 +90,7 @@ export function start(setMock, push) {
   config.defaults.call = "harbor";
   const settings = {
     theme: q.get("theme") || "dark", clock: "real", hour24: true, text: 1, lock: q.get("lock") || "wine", home: q.get("home") || "wine", ring: "drift", ping: "drop", call: "harbor", hide: false, finish: q.get("finish") || "wine", silent: q.has("silent"), vibrate: "silent", around: true, still: q.has("still"),
-    quiet: { on: false, until: 0, from: 0, to: 0, days: 127, calls: 1, again: true, apps: [] }, peek: true, widgets: true, pages: [["clock", "calendar", "bank", "weather", "notes", "calculator", "store", "settings"]], dock: ["calls", "messages", "contacts", "photos"], apps: q.has("addons") ? ["taxi", "races"] : [], gone: [], away: [], mute: [], cover: q.has("cover"),
+    quiet: { on: false, until: 0, from: 0, to: 0, days: 127, calls: 1, again: true, apps: [] }, peek: true, widgets: true, pages: [["feed", "clock", "calendar", "bank", "weather", "notes", "calculator", "store", "settings"]], dock: ["calls", "messages", "contacts", "photos"], apps: q.has("addons") ? ["taxi", "races"] : [], gone: [], away: [], mute: [], cover: q.has("cover"),
   };
   const me = { uid: 1, number: "0891127743", name: thai ? "เฟิร์น วรัญญา" : "Fern Waranya", about: "", picture: pictures[5]?.[1] };
   const boot = () => ({ ...me, settings: structuredClone(settings), bank: !q.has("nobank"), sign: q.has("nobank") ? undefined : "$", code: code ? code.length : undefined });
@@ -114,10 +115,12 @@ export function start(setMock, push) {
   const { chat, call, plan, badges } = talk({ thai, pictures, push, empty: q.has("empty"), people: { me: me.name, picture: me.picture || false } });
   const bank = bankOf({ thai, empty: q.has("empty"), push });
   const { bill, share } = handOf({ thai, pictures, push, chat, bank, alone: q.has("alone") });
+  const feed = feedOf({ thai, pictures, push, me, empty: q.has("empty"), staff: q.has("staff") });
   window.phoneMoney = bank.come;
   const answers = {
     bank,
     bill,
+    feed,
     share,
     chat,
     call,

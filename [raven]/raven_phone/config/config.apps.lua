@@ -7,6 +7,7 @@ Config.Apps = {
     { id = "calls", keep = true, category = "people" },
     { id = "messages", keep = true, category = "people" },
     { id = "contacts", keep = true, category = "people" },
+    { id = "feed", preinstalled = true, category = "city" },
     { id = "photos", keep = true, category = "people" },
     { id = "clock", keep = true, category = "tools" },
     { id = "calendar", preinstalled = true, category = "tools" },

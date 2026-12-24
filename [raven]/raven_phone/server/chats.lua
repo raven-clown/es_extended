@@ -859,6 +859,7 @@ function ASK.block(person, number, on)
         return false, "number_none"
     end
     Config.DatabaseBlock(person.uid, card.uid, on == true)
+    person.hidden = nil
     local pair = Chat.pair(person.uid, card.uid)
     for _, room in pairs(rooms) do
         if room.pair == pair then

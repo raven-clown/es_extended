@@ -8,6 +8,7 @@
   import { bank, forgetBank, onBank, onBanks } from "./lib/bank.svelte.js";
   import { forgetBills, onBill } from "./lib/bills.svelte.js";
   import { forgetShare, onShare } from "./lib/share.svelte.js";
+  import { forgetFeed, onFeed } from "./lib/feed.svelte.js";
   import { forgetPlans, onPlan, plansChanged } from "./lib/plans.svelte.js";
   import { forgetPeople } from "./lib/people.svelte.js";
   import { moves } from "./lib/motion.js";
@@ -55,6 +56,7 @@
     forgetBank();
     forgetBills();
     forgetShare();
+    forgetFeed();
   }
   onPlanned(plansChanged);
 
@@ -115,7 +117,7 @@
     notice: (m) => notify(m.notice),
     calls: onCalls,
     live(m) {
-      const run = { plan: onPlan, bank: onBank, bill: onBill, share: onShare }[m.what];
+      const run = { plan: onPlan, bank: onBank, bill: onBill, share: onShare, feed: onFeed }[m.what];
       if (run) run(m.args, m.has);
       else onLive(m);
     },

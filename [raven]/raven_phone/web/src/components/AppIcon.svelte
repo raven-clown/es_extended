@@ -8,6 +8,7 @@
     calls: ["#41d6a3", "#0a8f78"],
     messages: ["#35c1ff", "#0a62d8"],
     contacts: ["#f3efe8", "#cfc8bd"],
+    feed: ["#ffb545", "#ee5f1f"],
     photos: ["#ffffff", "#eceef2"],
     clock: ["#1b1d22", "#08090b"],
     bank: ["#23806a", "#0a3c37"],
@@ -40,6 +41,9 @@
         <path d="M18 21h21M18 28.5h13" stroke="#1c86e6" stroke-width="3" stroke-linecap="round" />
       {:else if app.id === "contacts"}
         <circle cx="32" cy="25" r="9.5" fill="#7a7267" /><path d="M13 54c1.5-12 9-17 19-17s17.5 5 19 17z" fill="#7a7267" />
+      {:else if app.id === "feed"}
+        <path d="M32 11a21 21 0 1 1-9.500 39.700L13 53l2.600-8.600A21 21 0 0 1 32 11z" fill="#fff" />
+        <g fill="none" stroke="#ee6a22" stroke-width="2.700" stroke-linecap="round"><ellipse cx="32" cy="32" rx="7.500" ry="14.500" /><path d="M32 17.500v29M17.500 32h29M20.300 24.200h23.400M20.300 39.800h23.400" /></g>
       {:else if app.id === "photos"}
         <clipPath id="photo-cut"><rect x="9" y="12" width="46" height="40" rx="7" /></clipPath>
         <g clip-path="url(#photo-cut)">

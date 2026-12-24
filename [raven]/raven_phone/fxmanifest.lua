@@ -3,9 +3,9 @@ game "gta5"
 lua54 "yes"
 
 name "raven_phone"
-description "A phone: lock and home screen, calls, messages, contacts, pictures from outside the game, clock, calendar, notes, weather, calculator, a bank app for raven_banking and an app store other resources add their apps to"
+description "A phone: lock and home screen, calls, messages, contacts, pictures from outside the game, clock, calendar, notes, weather, calculator, a world chat, a bank app for raven_banking and an app store other resources add their apps to"
 author "raven-clown"
-version "1.2.0"
+version "1.3.0"
 
 dependencies {
     "raven_core",
@@ -26,6 +26,7 @@ shared_scripts {
     "config/config.plans.lua",
     "config/config.bank.lua",
     "config/config.share.lua",
+    "config/config.feed.lua",
     "config/config.sounds.lua",
     "config/config.motion.lua",
     "config/config.weather.lua",
@@ -39,6 +40,7 @@ shared_scripts {
     "shared/domain/call.lua",
     "shared/domain/plan.lua",
     "shared/domain/money.lua",
+    "shared/domain/post.lua",
 }
 
 client_scripts {
@@ -58,6 +60,7 @@ server_scripts {
     "config/config.database.talk.lua",
     "config/config.database.plans.lua",
     "config/config.database.bills.lua",
+    "config/config.database.feed.lua",
     "config/functions/config.framework.server.lua",
     "config/functions/config.functions.server.lua",
     "config/functions/config.storage.server.lua",
@@ -76,6 +79,7 @@ server_scripts {
     "server/bank.lua",
     "server/bills.lua",
     "server/share.lua",
+    "server/feed.lua",
     "server/pictures.lua",
     "server/apps.lua",
     "server/main.lua",

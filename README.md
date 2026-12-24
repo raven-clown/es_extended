@@ -24,7 +24,7 @@ The optional raven resources live in [`[raven]`](%5Braven%5D). Put that folder n
 | [raven_squad](%5Braven%5D/raven_squad/README.md) | Members of a job or a team on the map for each other, with vehicle, heading and who is down, read by the server |
 | [raven_radiolist](%5Braven%5D/raven_radiolist/README.md) | The radio for pma-voice: type a channel to join it, channels for jobs, and a list of who is on it and who talks |
 | [raven_minigames](%5Braven%5D/raven_minigames/README.md) | Sixteen short games a script starts and waits for, from the client or the server: locks, wires, welding, codes and more |
-| [raven_phone](%5Braven%5D/raven_phone/README.md) | A phone with messages, calls, a calendar, contacts, photos from outside the game, clock, weather, notes, a bank app and an app store other resources add their apps to |
+| [raven_phone](%5Braven%5D/raven_phone/README.md) | A phone with messages, calls, a calendar, contacts, photos from outside the game, clock, weather, notes, a world chat, a bank app and an app store other resources add their apps to |
 | [raven_inventory](%5Braven%5D/raven_inventory/README.md) | Inventory UI, hotbar and player search: install, config, exports |
 | [raven_vault](%5Braven%5D/raven_vault/README.md) | Personal, family and job vaults with upgrades, sharing and history, shown in the inventory |
 | [raven_trunk](%5Braven%5D/raven_trunk/README.md) | Vehicle trunks shown in the inventory, linked trunks for job scripts |

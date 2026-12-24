@@ -1,6 +1,6 @@
 local People, Pictures, ServerApps, Use = PhonePeople, PhonePictures, PhoneServerApps, PhoneUse
 local Chats, Calls, Outbox, Chat, Plans, Around, Bank = PhoneChats, PhoneCalls, PhoneOutbox, PhoneChat, PhonePlans, PhoneAround, PhoneBank
-local Bills, Share = PhoneBills, PhoneShare
+local Bills, Share, Feed = PhoneBills, PhoneShare, PhoneFeed
 local Text, Number, Settings, Picture = PhoneText, PhoneNumber, PhoneSettings, PhonePicture
 local LIMITS <const> = Config.Limits
 
@@ -330,6 +330,8 @@ SELF.wipe = inTurn(function(person, value)
         return false, "failed"
     end
     Config.DatabaseWipePlans(person.uid)
+    Config.DatabaseWipePosts(person.uid)
+    Feed.wiped(person)
     Chats.wiped(person)
     Pictures.wiped(rows)
     person.codeSize = 0
@@ -440,6 +442,10 @@ end
 if Config.Features.near or Config.Features.codes then
     Config.FrameworkEvent("raven_phone:share", Config.Rates.share, { args = 6, string = 200 }, Config.WhileDead, answering(Share.ASK))
 end
+if Feed.enabled() then
+    Feed.ASK.post = inTurn(Feed.ASK.post)
+    Config.FrameworkEvent("raven_phone:feed", Config.Rates.feed, { args = 6, string = Config.Feed.length * 4 + 100 }, Config.WhileDead, answering(Feed.ASK))
+end
 if Config.Calls.enable then
     Config.FrameworkEvent("raven_phone:call", Config.Rates.call, { args = 5, string = 32 }, Config.WhileDead, answering(Calls.ASK))
 end
@@ -493,6 +499,7 @@ local function gone(playerId)
     end
     Bank.gone(person)
     Share.gone(person)
+    Feed.gone(person)
     if person.uid then
         Calls.drop(person.uid)
         Chats.left(person)
@@ -515,6 +522,7 @@ Config.DatabaseReady(function()
         Config.DatabaseCreateTalk()
         Config.DatabaseCreatePlans()
         Config.DatabaseCreateBills()
+        Config.DatabaseCreateFeed()
     end)
     if not ok then
         return Console.error("database", "the tables of raven_phone could not be made: %s", tostring(err))
@@ -583,6 +591,20 @@ local function clean()
         end
         Wait(250)
     end
+    if Config.Feed.keep > 0 then
+        local before = Chat.idOf(os.time() - Config.Feed.keep * 86400)
+        local ok, gone
+        repeat
+            ok, gone = pcall(Config.DatabaseCleanPosts, before, 200)
+            Wait(250)
+        until not ok or (tonumber(gone) or 0) < 200
+        if ok then
+            ok, gone = pcall(Config.DatabaseCleanMarks, before)
+        end
+        if not ok then
+            return Console.error("database", "old posts could not be deleted: %s", tostring(gone))
+        end
+    end
 end
 
 CreateThread(function()
@@ -594,6 +616,7 @@ CreateThread(function()
         Bank.tidy()
         Bills.tidy()
         Share.tidy()
+        Feed.tidy()
         local now = os.date("*t")
         local at = ("%02d:%02d"):format(now.hour, now.min)
         --@ The first time also catches a server that starts after it
@@ -789,6 +812,22 @@ end)
 exports("removePicture", function(name, by)
     return People.ready and Pictures.remove(nil, name, by or GetInvokingResource() or "script")
 end)
+
+--@ For the staff: a post of the world chat with everything below it. The number is in the log of a report
+exports("removePost", function(id, by)
+    return People.ready and Feed.remove(id, by or GetInvokingResource() or "script")
+end)
+
+RegisterCommand("phonepost", function(source, args)
+    if args[1] ~= "remove" or not tonumber(args[2]) then
+        return Console.reply("phonepost remove <number of the post>")
+    end
+    local done = Feed.remove(args[2], source > 0 and Config.FrameworkIdentifier(source) or "console")
+    if source > 0 then
+        return Config.FrameworkNotify(source, done and "post_removed" or "post_gone", done and "success" or "error")
+    end
+    Console.reply(done and "the post is gone" or "there is no such post")
+end, true)
 
 RegisterCommand("phonepicture", function(source, args)
     if args[1] ~= "remove" or not Picture.isName(args[2]) then

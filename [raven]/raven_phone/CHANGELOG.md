@@ -2,6 +2,21 @@
 
 All notable changes to raven_phone. Versions follow [semantic versioning](https://semver.org).
 
+## [1.3.0] - 2026-12-24
+
+### Added
+- World chat: posts everybody in the city reads, under the name and picture of the profile and without an account. Up to four pictures, answers, likes and reposts
+- New posts are counted at the top and load when the player wants them. Answers, likes and reposts of the own posts are notifications
+- A page for each person with their posts, and hiding somebody without them knowing
+- Limits for posts, answers, likes and reports, in `config.feed.lua`
+- Reports go to the hook `PostReported` and to the log. Groups in `Config.Feed.staff` delete posts on their phone, `phonepost remove` and the export `removePost` do it from outside
+- Hooks `WillPost` and `Posted`
+- Switches `feedPictures`, `feedReplies`, `feedLikes`, `feedReposts` and `feedReport`
+- Tables `raven_phone_posts`, `raven_phone_post_marks` and `raven_phone_post_hidden`
+
+### Fixed
+- Who joins a group or empties a chat no longer gets the requests for money of before
+
 ## [1.2.0] - 2026-12-24
 
 ### Added

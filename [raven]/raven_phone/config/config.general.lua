@@ -110,6 +110,7 @@ Config.Rates = {
     bank = { burst = 6, refill = 1000 },
     bill = { burst = 8, refill = 800 },
     share = { burst = 10, refill = 700 },
+    feed = { burst = 10, refill = 500 },
     around = { burst = 12, refill = 300 },
 }
 
@@ -121,5 +122,7 @@ Config.Logs = {
     ["Profile changed"] = true,
     ["Number changed"] = true,
     ["Message reported"] = true,
+    ["Post reported"] = true,
+    ["Post removed"] = true,
     ["Listened in"] = true,
 }

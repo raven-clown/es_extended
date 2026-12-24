@@ -47,6 +47,20 @@ end
 Config.Hooks.Reported = function(playerId, report)
 end
 
+--@ Before a post or an answer in the world chat. post = { text, pictures, root }, root is the post an answer is below.
+--@ The place for a list of words nobody may use, or for people who may not write
+Config.Hooks.WillPost = function(playerId, post)
+    return true
+end
+
+--@ post = { id, text, pictures, root }
+Config.Hooks.Posted = function(playerId, post)
+end
+
+--@ Somebody reported a post: { id, text, pictures, number }. number is who wrote it
+Config.Hooks.PostReported = function(playerId, report)
+end
+
 --@ Before a player calls a number, digits only
 Config.Hooks.WillCall = function(playerId, number)
     return true

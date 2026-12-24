@@ -28,7 +28,7 @@ exports.raven_phone:notify(playerId, { app = "contacts", title = "Garage", text 
 - Everything is in `config`: items, numbers, limits, sites, sounds, movements, texts. What is turned off there is nowhere on the phone, and the server refuses it
 - Nothing runs on the server while nobody uses a phone, and nothing is drawn while it is put away
 
-The camera and the world feed are not part of this version.
+The camera is not part of this version.
 
 ## The apps
 
@@ -37,6 +37,7 @@ The camera and the world feed are not part of this version.
 | Phone | Calls that came and went, a keypad, and the services of the city |
 | Messages | Chats and groups with the picture and name everybody chose. Search, pin, mute for a while, block, report |
 | Contacts | Names, numbers, notes, pictures and favourites, and the own profile. Shows the name and picture the other person chose |
+| World chat | What everybody in the city writes, with up to four pictures. Answers, likes, reposts, a page for each person, hiding somebody, reporting. No account to make, posts have the name and picture of the profile |
 | Photos | The pictures of the player. Add one, look at it, use it as wallpaper or profile picture |
 | Clock | Alarms, timers and a stopwatch with laps |
 | Calendar | A month, what is on each day, appointments that come again, reminders, notes from the notes app |
@@ -98,6 +99,20 @@ Players reach the files through the port of the server. Behind a proxy set `url`
 A service is a number that rings at everybody with a job. Add one in `config.calls.lua` and its name as `service_<name>` in `config.locale.lua`.
 
 Voice is in `config/functions/config.voice.server.lua` and `config.voice.client.lua`. Change them for another voice resource. A player who puts themselves into the channel of a call they are not part of is taken out and written to the log, see `Config.VoiceWatch`.
+
+## World chat
+
+- A post has the name and the picture of the profile, never the phone number. When somebody changes them their old posts change too
+- One post every 10 seconds and 20 an hour, 90 answers an hour, and not the same text over and over. All of it is in `config.feed.lua`
+- A repost brings a post to the top for everybody, at most every 30 minutes
+- Who hides or blocks somebody does not see their posts and hears nothing of their answers and likes
+- The writer hears of answers and reposts at once, and of likes together. Readers see how many posts are new, and load them when they want to
+- Players in a group of `Config.Feed.staff` can delete every post on their phone. `phonepost remove <number>` does it from the console, the number is in the log of the report
+- A report goes to the hook `PostReported` and to the log. `Config.Hooks.WillPost` can refuse a post, for example for words nobody may use
+- Posts nobody brought up for 30 days are deleted at the time of `Config.CleanAt`
+- `feedPictures`, `feedReplies`, `feedLikes`, `feedReposts` and `feedReport` in `config.features.lua` turn parts off, `enable = false` at `feed` in `config.apps.lua` turns all of it off
+
+The newest posts are asked for once for everybody who opens the app at the same moment, and new ones are told only to phones that show the list, together every five seconds.
 
 ## Sounds around a phone
 
@@ -189,6 +204,7 @@ From a client script `addApp` is the same without `playerId` in the functions.
 | `addApp(app)`, `removeApp(id)` | |
 | `refreshApp(playerId, id, page)` | Loads a page again when the player looks at it |
 | `removePicture(name, by)` | Takes a picture away from everybody |
+| `removePost(id, by)` | Deletes a post of the world chat and what is below it |
 
 ### Client
 
@@ -205,6 +221,7 @@ From a client script `addApp` is the same without `playerId` in the functions.
 
 | Command | Who |
 | --- | --- |
+| `phonepost remove <number>` | Console and `command.phonepost` |
 | `phonepicture remove <name>` | Console and `command.phonepicture` |
 | `phonenumber <player id> <number>` | Console and `command.phonenumber` |
 
@@ -222,11 +239,12 @@ From a client script `addApp` is the same without `playerId` in the functions.
 | `config/config.plans.lua` | How many appointments, reminders to choose from, how long old ones are kept |
 | `config/config.bank.lua` | Rows that load at once, which money shows a notification, wrong numbers |
 | `config/config.share.lua` | How near somebody has to be, how long an offer and a code last, how many somebody can hand out, requests for money in chats |
+| `config/config.feed.lua` | Length and pictures of a post, how often somebody can write, like and report, who can delete, how long posts are kept |
 | `config/config.pictures.lua` | Ways to add a picture, sites, sizes, limits |
 | `config/config.sounds.lua` | Ring tones and notification sounds, written as notes, vibrating, what people nearby hear, alarms, do not disturb |
 | `config/config.weather.lua` | What each weather looks like and how warm it is |
 | `config/config.locale.lua` | All texts |
-| `config/config.database.lua`, `config/config.database.talk.lua`, `config/config.database.plans.lua`, `config/config.database.bills.lua` | Tables and queries |
+| `config/config.database.lua`, `config/config.database.talk.lua`, `config/config.database.plans.lua`, `config/config.database.bills.lua`, `config/config.database.feed.lua` | Tables and queries |
 | `config/functions` | Framework, voice, bank, hooks and where pictures are stored |
 
 The style of the page can be changed in `html/custom.css`, without building.

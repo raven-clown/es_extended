@@ -131,6 +131,7 @@ exports = setmetatable({
         getName = function(_, id) return "Player " .. id end,
         getItemCounts = function(_, id) return world.players[id] and world.players[id].items end,
         getJob = function(_, id) return world.players[id].job end,
+        getGroup = function(_, id) return world.players[id] and world.players[id].group or "user" end,
         isItemGuarded = function(_, id) return world.guarded[id] == true end,
     },
 }, { __call = function(_, name, fn) world.api[name] = fn end })
@@ -330,6 +331,122 @@ local function talk(D, by)
     end
     function D.CleanPlans()
         world.cleaned = (world.cleaned or "") .. "plans "
+        return 0
+    end
+    local posts, marked, away = {}, {}, {}
+    db.posts, db.marked, db.away = posts, marked, away
+    function D.CreateFeed() end
+    local function rows(run, key, up, most)
+        Wait(3)
+        world.reads = world.reads + 1
+        local out = {}
+        for _, p in pairs(posts) do
+            if run(p) then
+                local parent = p.parent ~= p.root and posts[p.parent] or nil
+                local row = { name = db.users[p.author].name, picture = db.users[p.author].picture, shower_name = (db.users[p.shower] or {}).name, parent_name = parent and db.users[parent.author].name }
+                for k, v in pairs(p) do
+                    row[k] = v
+                end
+                --@ The way the driver gives numbers back
+                row.id = p.id + 0.0
+                out[#out + 1] = row
+            end
+        end
+        table.sort(out, function(a, b) return (a[key] < b[key]) == up and a[key] ~= b[key] end)
+        return cut(out, most)
+    end
+    function D.Feed(before, most) return rows(function(p) return p.shown > 0 and p.shown < before end, "shown", false, most) end
+    function D.PostsOf(uid, before, most) return rows(function(p) return p.author == uid and p.root == 0 and p.id < before end, "id", false, most) end
+    function D.Answers(root, after, most) return rows(function(p) return p.root == root and p.id > after end, "id", true, most) end
+    function D.Post(id) return rows(function(p) return p.id == id end, "id", true, 1)[1] end
+    function D.SavePost(p)
+        Wait(3)
+        posts[p.id] = { id = p.id, author = p.author, root = p.root, parent = p.parent, shown = p.root == 0 and p.id or 0, shower = 0, body = p.body, pictures = p.pictures, likes = 0, reposts = 0, replies = 0 }
+        if p.root ~= 0 then
+            posts[p.root].replies = posts[p.root].replies + 1
+        end
+        return true
+    end
+    function D.DropPost(id, root)
+        posts[id] = nil
+        if root ~= 0 then
+            posts[root].replies = posts[root].replies - 1
+        end
+        for key, p in pairs(posts) do
+            if p.root == id then
+                posts[key] = nil
+            end
+        end
+        return true
+    end
+    function D.PostMarks(uid, ids)
+        local out = {}
+        for _, id in ipairs(ids) do
+            for kind = 1, 2 do
+                if marked[id .. ":" .. kind .. ":" .. uid] then
+                    out[#out + 1] = { post = id, kind = kind }
+                end
+            end
+        end
+        return out
+    end
+    function D.MarkPost(uid, id, kind, on)
+        local key = id .. ":" .. kind .. ":" .. uid
+        if (marked[key] or false) == on then
+            return false
+        end
+        marked[key] = on or nil
+        local count = kind == 1 and "likes" or "reposts"
+        posts[id][count] = posts[id][count] + (on and 1 or -1)
+        return true
+    end
+    function D.ShowPost(id, shown, uid, before)
+        local p = posts[id]
+        if p.shown == 0 or p.shown >= before then
+            return false
+        end
+        p.shown, p.shower = shown, uid
+        return true
+    end
+    function D.Author(uid)
+        local u = db.users[uid]
+        return u and { name = u.name, about = u.about, picture = u.picture, posts = #D.PostsOf(uid, 1 << 53, 999) }
+    end
+    function D.Hide(owner, uid, on) away[owner .. ":" .. uid] = on or nil end
+    function D.Hidden(owner)
+        local out = {}
+        for uid = 1, 9 do
+            if away[owner .. ":" .. uid] then
+                out[#out + 1] = { uid = uid, blocked = 0 }
+            end
+            if D.Blocks(owner, uid) then
+                out[#out + 1] = { uid = uid, blocked = 1 }
+            end
+        end
+        return out
+    end
+    function D.HiddenCards(owner)
+        local out = {}
+        for uid = 1, 9 do
+            if away[owner .. ":" .. uid] then
+                out[#out + 1] = { uid = uid, name = db.users[uid].name, picture = db.users[uid].picture }
+            end
+        end
+        return out
+    end
+    function D.WipePosts(uid)
+        for id, p in pairs(posts) do
+            if p.author == uid then
+                posts[id] = nil
+            end
+        end
+    end
+    function D.CleanPosts()
+        world.cleaned = (world.cleaned or "") .. "posts "
+        return 0
+    end
+    function D.CleanMarks()
+        world.cleaned = (world.cleaned or "") .. "marks "
         return 0
     end
     world.db.bills = {}
@@ -689,7 +806,7 @@ local function run(manifest, block)
         if path ~= "@oxmysql/lib/MySQL.lua" and path ~= "@raven_core/console.lua" then
             load_module(path:sub(1, 1) == "@" and path:sub(2) or "raven_phone/" .. path)
         end
-        if path == "config/config.database.bills.lua" then
+        if path == "config/config.database.feed.lua" then
             database()
         elseif path == "config/functions/config.voice.server.lua" then
             world.voice = {}
@@ -711,7 +828,7 @@ local function start(before)
             [2] = { identifier = "char:two", items = {}, job = { name = "none", grade = 0 } },
         },
     }
-    for _, name in ipairs({ "Config", "PhoneText", "PhoneNumber", "PhoneSettings", "PhoneApps", "PhonePicture", "PhoneSecret", "PhonePeople", "PhonePictures", "PhoneServerApps", "PhoneChat", "PhoneCall", "PhoneQuota", "PhoneUse", "PhoneOutbox", "PhoneChats", "PhoneCalls", "PhonePlan", "PhonePlans", "PhoneAround", "PhoneBank", "PhoneMoney", "PhoneBills", "PhoneShare" }) do
+    for _, name in ipairs({ "Config", "PhoneText", "PhoneNumber", "PhoneSettings", "PhoneApps", "PhonePicture", "PhoneSecret", "PhonePeople", "PhonePictures", "PhoneServerApps", "PhoneChat", "PhoneCall", "PhoneQuota", "PhoneUse", "PhoneOutbox", "PhoneChats", "PhoneCalls", "PhonePlan", "PhonePlans", "PhoneAround", "PhoneBank", "PhoneMoney", "PhoneBills", "PhoneShare", "PhonePost", "PhoneFeed" }) do
         _G[name] = nil
     end
     local manifest = __read("raven_phone/fxmanifest.lua")
@@ -1974,7 +2091,7 @@ test("old_messages_and_calls_are_cleaned_once_a_day", function()
     town()
     Config.CleanAt = "00:00"
     pass(200000)
-    eq(world.cleaned, "messages reactions calls plans bills ")
+    eq(world.cleaned, "messages reactions calls plans bills posts marks ")
 end)
 
 local function bank(id, what, ...)
@@ -2277,4 +2394,265 @@ test("sharing_can_be_off_and_hide_who_people_are", function()
     eq({ share(1, "show", "contact", n[1]), share(1, "scan", "2") }, { "silent", "silent" })
     town(function() Config.Features.near, Config.Features.codes = false, false end)
     eq(world.net.share, nil)
+end)
+
+test("a_bill_from_before_somebody_came_is_not_shown_to_them", function()
+    local n = town()
+    local room = chatting(n, { n[2], n[3] })
+    ask(1, "bill", "make", room, ONE, 10, "", { 2 })
+    local id = next(world.db.bills)
+    ask(1, "chat", "add", room, { n[4] })
+    eq({ ask(4, "bill", "look", { id }), #ask(3, "bill", "look", { id }), #ask(2, "bill", "look", { id }) }, { {}, 1, 1 })
+    ask(2, "bill", "refuse", id)
+    eq({ #pushed(4, "bill"), #pushed(3, "bill") }, { 0, 1 })
+end)
+
+local function named(before)
+    local n = town(before)
+    for i = 1, 5 do
+        ask(i, "self", "profile", "Name " .. i, "", false)
+    end
+    world.logs = {}
+    return n
+end
+
+local function post(id, text, ...)
+    local made, why = ask(id, "feed", "post", text, ...)
+    pass(15000)
+    return made and made[1], why, made
+end
+
+test("a_post_is_read_by_everybody_under_the_name_of_the_profile", function()
+    town()
+    fire(2, "open", true, 1, false, true)
+    eq(ask(2, "feed", "list"), { {}, false, 0, false })
+    local id, _, made = post(1, "  Hello city\n\n\n\nbye ")
+    eq({ made[3], made[5], made[2] }, { "Player 1", "Hello city\n\nbye", 1 })
+    eq(world.db.users[1].named, 0)
+    eq({ #pushed(2, "feed"), select(4, table.unpack(pushed(2, "feed")[1])) }, { 1, "fresh", 1 })
+    eq(#pushed(3, "feed"), 0)
+    local list = ask(3, "feed", "list")
+    eq({ list[1][1], list[2], list[3] }, { { id, 1, "Player 1", false, "Hello city\n\nbye", "", 0, 0, 0, 0, false, 0, false }, false, 1 })
+end)
+
+test("readers_who_left_the_list_or_the_game_hear_nothing", function()
+    named()
+    for i = 2, 4 do
+        fire(i, "open", true, 1, false, true)
+        ask(i, "feed", "list")
+    end
+    ask(2, "feed", "leave")
+    fire(3, "open", false, 1, false)
+    leave(4)
+    world.sent = {}
+    post(1, "one")
+    eq({ #pushed(2, "feed"), #pushed(3, "feed"), #pushed(4, "feed") }, { 0, 0, 0 })
+end)
+
+test("many_readers_at_once_are_one_query", function()
+    named()
+    post(1, "one")
+    local before = world.reads
+    for i = 1, 5 do
+        world.net.feed[2](i, 1, "list")
+    end
+    pass(1000)
+    eq(world.reads - before, 1)
+end)
+
+test("what_can_not_be_a_post_is_refused", function()
+    named()
+    local size = Config.Feed.length
+    for _, bad in ipairs({ "", "   ", ("x"):rep(size + 1), 5, "\xff" }) do
+        eq(select(2, post(1, bad)), "post_bad")
+    end
+    eq(select(2, post(1, "x", { "not a name" })), "post_bad")
+    eq(select(2, post(1, "x", "k3f0x9a2m7qd")), "post_bad")
+    eq(select(2, post(1, "x", { "k3f0x9a2m7qd" })), "picture_gone")
+    Config.DatabaseAddPicture(2, { name = "k3f0x9a2m7qd", width = 900, height = 1200 })
+    eq(select(2, post(1, "", { "k3f0x9a2m7qd" })), "picture_gone")
+    local _, _, made = post(2, "", { "k3f0x9a2m7qd", "k3f0x9a2m7qd" })
+    eq({ made[5], made[6] }, { "", "k3f0x9a2m7qd 900 1200" })
+    eq(select(2, post(1, "x", false, 12345)), "post_gone")
+    eq(select(2, post(1, "x", false, "abc")), "post_gone")
+end)
+
+test("nobody_floods_the_city", function()
+    named()
+    world.net.feed[2](1, 1, "post", "one")
+    pass(5000)
+    world.net.feed[2](1, 2, "post", "two")
+    pass(500)
+    eq(key(last("answer", 1)[5]), "post_wait")
+    pass(15000)
+    eq(type(post(1, "one")), "number")
+    eq(select(2, post(1, "one")), "post_same")
+    named(function() Config.Feed.posts = 2 end)
+    post(1, "a")
+    post(1, "b")
+    eq(select(2, post(1, "c")), "post_many")
+    eq(type(post(2, "c")), "number")
+end)
+
+test("two_posts_sent_at_the_same_moment_are_one", function()
+    named()
+    world.net.feed[2](1, 1, "post", "a")
+    world.net.feed[2](1, 2, "post", "b")
+    pass(3000)
+    local count = 0
+    for _ in pairs(world.db.posts) do
+        count = count + 1
+    end
+    eq(count, 1)
+end)
+
+test("answers_stay_below_their_post_and_tell_who_is_meant", function()
+    named()
+    local id = post(1, "Who sells tyres?")
+    local first = ask(2, "feed", "post", "I do", false, id)
+    eq(select(4, table.unpack(pushed(1, "feed")[1])), "answer")
+    eq({ select(5, table.unpack(pushed(1, "feed")[1])) }, { id, "Name 2", false, "I do" })
+    pass(15000)
+    local second = ask(3, "feed", "post", "How much?", false, first[1])
+    eq({ second[12], second[13], #pushed(1, "feed"), #pushed(2, "feed") }, { id, "Name 2", 1, 1 })
+    local thread = ask(4, "feed", "thread", first[1])
+    eq({ thread[1][1], thread[1][9], #thread[2], thread[2][1][1], thread[2][2][13] }, { id, 2, 2, first[1], "Name 2" })
+    eq(#ask(4, "feed", "list")[1], 1)
+    eq(ask(2, "feed", "drop", first[1]), true)
+    eq(ask(4, "feed", "thread", id)[1][9], 1)
+end)
+
+test("likes_are_counted_once_and_told_together", function()
+    named()
+    local id = post(1, "one")
+    world.sent = {}
+    for i = 2, 4 do
+        world.net.feed[2](i, 1, "mark", id, 1, true)
+        pass(600)
+        world.net.feed[2](i, 2, "mark", id, 1, true)
+        pass(600)
+    end
+    pass(25000)
+    eq(#pushed(1, "feed"), 1)
+    eq({ select(4, table.unpack(pushed(1, "feed")[1])) }, { "likes", id, "Name 4", false, 3 })
+    eq({ ask(2, "feed", "list")[1][1][7], ask(2, "feed", "list")[1][1][10], ask(5, "feed", "list")[1][1][10] }, { 3, 1, 0 })
+    ask(2, "feed", "mark", id, 1, false)
+    ask(2, "feed", "mark", id, 1, true)
+    pass(25000)
+    eq(#pushed(1, "feed"), 0)
+    eq(select(2, ask(2, "feed", "mark", id, 3, true)), "failed")
+    eq(select(2, ask(2, "feed", "mark", 77777, 1, true)), "post_gone")
+end)
+
+test("a_repost_brings_an_old_post_up_again", function()
+    named()
+    local old = post(1, "old")
+    post(2, "new")
+    eq(ask(3, "feed", "mark", old, 2, true), 1)
+    eq(ask(4, "feed", "list")[1][1][5], "new")
+    pass(Config.Feed.again * 60000 + 1000)
+    eq(ask(4, "feed", "mark", old, 2, true), 2)
+    eq({ select(4, table.unpack(pushed(1, "feed")[1])) }, { "repost", old, "Name 4", false })
+    local list = ask(5, "feed", "list")
+    eq({ list[1][1][5], list[1][1][8], list[1][1][11] }, { "old", 2, "Name 4" })
+    eq(select(2, ask(1, "feed", "mark", old, 2, true)), "failed")
+end)
+
+test("only_the_writer_or_the_staff_delete_a_post", function()
+    named(function() world.players[5].group = "admin" end)
+    local id = post(1, "one")
+    eq(select(2, ask(2, "feed", "drop", id)), "post_gone")
+    eq({ ask(2, "feed", "list")[4], ask(5, "feed", "list")[4] }, { false, true })
+    eq(#world.logs, 0)
+    eq(ask(5, "feed", "drop", id), true)
+    eq({ #world.logs, world.logs[1]:find("Post removed", 1, true) ~= nil }, { 1, true })
+    eq(ask(2, "feed", "list")[1], {})
+    id = post(1, "two")
+    local done
+    CreateThread(function() done = world.api.removePost(id, "test") end)
+    pass(1000)
+    eq({ done, next(world.db.posts) }, { true })
+    world.commands.phonepost(0, { "remove", "123" })
+    pass(1000)
+    eq(world.console[#world.console], "there is no such post")
+end)
+
+test("a_reported_post_reaches_the_staff_once", function()
+    local n = named()
+    local id = post(1, "bad words")
+    eq(ask(2, "feed", "report", id), true)
+    eq(ask(2, "feed", "report", id), true)
+    eq({ #world.logs, world.logs[1]:find("bad words", 1, true) ~= nil, world.logs[1]:find("phonepost remove " .. id, 1, true) ~= nil, world.logs[1]:find(n[1], 1, true) ~= nil }, { 1, true, true, true })
+    eq(select(2, ask(1, "feed", "report", id)), "post_gone")
+end)
+
+test("nobody_sees_who_they_hid_or_blocked", function()
+    local n = named()
+    local id = post(1, "one")
+    post(3, "two")
+    eq(ask(2, "feed", "hide", 1, true), true)
+    eq(#ask(2, "feed", "list")[1], 1)
+    eq({ ask(2, "feed", "who", 1)[6], ask(2, "feed", "away")[1][2] }, { true, "Name 1" })
+    eq(#ask(2, "feed", "list", false, 1)[1], 1)
+    local mine = post(2, "mine")
+    ask(1, "feed", "post", "answer", false, mine)
+    eq(#pushed(2, "feed"), 0)
+    ask(1, "feed", "mark", mine, 1, true)
+    pass(30000)
+    eq(#pushed(2, "feed"), 0)
+    ask(2, "feed", "hide", 1, false)
+    ask(2, "chat", "block", n[1], true)
+    ask(1, "feed", "post", "from a blocked one", false, mine)
+    eq(#pushed(2, "feed"), 0)
+    eq(#ask(2, "feed", "list")[1], 2)
+    eq({ ask(2, "feed", "who", 1)[6], ask(2, "feed", "who", 1)[7] }, { false, true })
+    eq(select(2, ask(2, "feed", "hide", 99, true)), "post_gone")
+    eq(ask(2, "feed", "who", 1)[8], nil)
+    eq(id ~= nil, true)
+end)
+
+test("a_long_list_comes_in_pages", function()
+    named(function() Config.Feed.page = 2 end)
+    for i = 1, 5 do
+        post(i, "post " .. i)
+    end
+    local list = ask(1, "feed", "list")
+    eq({ list[1][1][5], list[1][2][5] }, { "post 5", "post 4" })
+    list = ask(1, "feed", "list", list[2])
+    eq({ list[1][1][5], list[1][2][5] }, { "post 3", "post 2" })
+    list = ask(1, "feed", "list", list[2])
+    eq({ list[1][1][5], list[2] }, { "post 1", false })
+end)
+
+test("every_part_of_the_world_chat_can_be_off", function()
+    named(function()
+        local F = Config.Features
+        F.feedPictures, F.feedReplies, F.feedLikes, F.feedReposts, F.feedReport = false, false, false, false, false
+    end)
+    Config.DatabaseAddPicture(1, { name = "k3f0x9a2m7qd", width = 900, height = 1200 })
+    eq(select(2, post(1, "x", { "k3f0x9a2m7qd" })), "post_bad")
+    local id = post(1, "x")
+    eq(select(2, post(2, "y", false, id)), "post_gone")
+    eq({ ask(2, "feed", "mark", id, 1, true), ask(2, "feed", "report", id) }, { "silent", "silent" })
+    named(function() Config.Features.feedLikes = false end)
+    id = post(1, "x")
+    eq(select(2, ask(2, "feed", "mark", id, 1, true)), "failed")
+    town(function()
+        for _, app in ipairs(Config.Apps) do
+            if app.id == "feed" then
+                app.enable = false
+            end
+        end
+    end)
+    eq(world.net.feed, nil)
+end)
+
+test("a_hook_reads_a_post_first_and_an_empty_phone_has_none", function()
+    named()
+    Config.Hooks.WillPost = function(_, p) return p.text ~= "rude", "Not like that" end
+    eq(select(2, post(1, "rude")), "Not like that")
+    post(1, "nice")
+    ask(1, "self", "wipe")
+    eq(next(world.db.posts), nil)
+    eq(ask(2, "feed", "list")[1], {})
 end)

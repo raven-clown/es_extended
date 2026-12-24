@@ -148,5 +148,36 @@ CREATE TABLE IF NOT EXISTS `raven_phone_bill_people` (
     PRIMARY KEY (`bill`, `uid`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
 
+CREATE TABLE IF NOT EXISTS `raven_phone_posts` (
+    `id` BIGINT UNSIGNED NOT NULL,
+    `author` INT UNSIGNED NOT NULL,
+    `root` BIGINT UNSIGNED NOT NULL DEFAULT 0,
+    `parent` BIGINT UNSIGNED NOT NULL DEFAULT 0,
+    `shown` BIGINT UNSIGNED NOT NULL DEFAULT 0,
+    `shower` INT UNSIGNED NOT NULL DEFAULT 0,
+    `body` TEXT NOT NULL,
+    `pictures` VARCHAR(255) CHARACTER SET ascii NOT NULL DEFAULT '',
+    `likes` INT UNSIGNED NOT NULL DEFAULT 0,
+    `reposts` INT UNSIGNED NOT NULL DEFAULT 0,
+    `replies` INT UNSIGNED NOT NULL DEFAULT 0,
+    PRIMARY KEY (`id`),
+    KEY `shown` (`shown`),
+    KEY `root` (`root`, `id`),
+    KEY `author` (`author`, `root`, `id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
+
+CREATE TABLE IF NOT EXISTS `raven_phone_post_marks` (
+    `post` BIGINT UNSIGNED NOT NULL,
+    `kind` TINYINT UNSIGNED NOT NULL,
+    `uid` INT UNSIGNED NOT NULL,
+    PRIMARY KEY (`post`, `kind`, `uid`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
+
+CREATE TABLE IF NOT EXISTS `raven_phone_post_hidden` (
+    `owner` INT UNSIGNED NOT NULL,
+    `uid` INT UNSIGNED NOT NULL,
+    PRIMARY KEY (`owner`, `uid`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
+
 INSERT IGNORE INTO `items` (`name`, `label`, `weight`) VALUES
     ('phone_pro_max', 'R18 Pro Max', 1);

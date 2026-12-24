@@ -47,4 +47,11 @@ Config.Features = {
     chatMoney = true,
     bills = true,
     split = true,
+
+    --@ In the world chat: pictures, answers, likes, bringing a post up again, and reporting a post to the staff
+    feedPictures = true,
+    feedReplies = true,
+    feedLikes = true,
+    feedReposts = true,
+    feedReport = true,
 }

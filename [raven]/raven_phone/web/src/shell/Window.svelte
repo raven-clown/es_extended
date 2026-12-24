@@ -9,6 +9,7 @@
     calls: () => import("../apps/Calls.svelte"),
     messages: () => import("../apps/Messages.svelte"),
     contacts: () => import("../apps/Contacts.svelte"),
+    feed: () => import("../apps/Feed.svelte"),
     photos: () => import("../apps/Photos.svelte"),
     clock: () => import("../apps/Clock.svelte"),
     bank: () => import("../apps/Bank.svelte"),
