@@ -6,7 +6,7 @@
   import { colorOf } from "../lib/look.js";
   import { parse } from "../lib/text.js";
 
-  let { entry, setup, down = false } = $props();
+  let { entry, setup, design, down = false } = $props();
 
   const note = $derived(entry.note);
   const color = $derived(colorOf(setup.kinds?.[note.kind]?.color));
@@ -17,8 +17,8 @@
   const line = $derived((note.fill || (note.hold && !note.keys)) && !inText);
 </script>
 
-<Row {entry} {color} kind="prompt {note.style || ''} {line ? 'timed' : ''}">
-  {#if note.icon}<Tile icon={note.icon} />{/if}
+<Row {entry} {color} {design} kind="prompt {note.style || ''} {line ? 'timed' : ''}">
+  {#if note.icon}<Tile icon={note.icon} bare={!design.panel} />{/if}
   {#if note.text}<div class="text"><Text text={note.text} keys {ring} /></div>{/if}
   {#each note.keys || [] as { key, text }, i (i)}
     <div class="pair">

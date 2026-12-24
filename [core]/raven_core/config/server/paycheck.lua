@@ -15,6 +15,9 @@ Config.Paycheck = {
     Notify = true,
     --@ Post a payout summary to Discord (log named Paycheck) every round. Default | false @boolean
     Log = false,
+    --@ Another resource may pay instead of the core (export setPaycheckPayer), for example a bank that takes it from the account of the job.
+    --@ Changes nothing until a resource asks for it. false = the core always pays. Default | true @boolean
+    OthersPay = true,
 
     --@ How fast time counts while off duty (jobs set in Config.Duty)
     --@ 0 = stops | 0.5 = half speed | 1 = normal. Default | 0 @number

@@ -115,6 +115,29 @@ function Config.FrameworkAtJob(job)
     return ESX.GetExtendedPlayers("job", job, true)
 end
 
+--@ Lets the bank pay the salaries, for Config.Features.salary. The framework still counts the time and says how much.
+--@ run gets { ticket, playerId, identifier, job, amount, account, since, at, again }. since stays the same when the same paycheck is
+--@ asked for again, at is when it was asked for first. It answers true when the bank pays, which tells Config.FrameworkPaid later, and
+--@ nil when the framework has to. Until the bank is done with it, the framework keeps it in the row it saves the money of the player in,
+--@ see Config.DatabaseNoted
+---@param options table { skip = nobody pays while the bank is stopped, finish = only ask again for what the bank is not done with }
+---@return boolean ok, string|nil why
+function Config.FrameworkPaychecks(run, options)
+    local there, ok, why = pcall(function()
+        return exports.raven_core:setPaycheckPayer(run, { gone = options.skip and "skip" or "pay", finish = options.finish == true })
+    end)
+    if not there then
+        return false, "it needs raven_core 3.9.0 or newer"
+    end
+    local WHY <const> = { off = "Config.Paycheck of raven_core does not allow it", taken = "another resource pays them already" }
+    return ok == true, WHY[why] or why
+end
+
+--@ The bank is done with a paycheck. amount is what the player got, 0 for nothing
+function Config.FrameworkPaid(playerId, ticket, amount)
+    exports.raven_core:finishPaycheck(playerId, ticket, amount)
+end
+
 --@ True when the player meets the require field of a place or a kind of account, for example { groups = { vip = true }, duty = true }
 function Config.FrameworkAllowed(playerId, require)
     return exports.raven_core:meetsRequirement(playerId, require) == true

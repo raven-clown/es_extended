@@ -1,5 +1,6 @@
 <script>
   import { onMount } from "svelte";
+  import Defs from "./components/Defs.svelte";
   import Game from "./components/Game.svelte";
   import { applyLook } from "./lib/look.js";
   import { fetchNui, inGame, onNuiMessage } from "./lib/nui.js";
@@ -41,6 +42,7 @@
   });
 </script>
 
+<Defs />
 <div class="screen" class:gallery>
   {#each cards as card (card.serial)}
     {@const [y, x] = card.note.position.split("-")}

@@ -862,11 +862,8 @@ function ASK.block(person, number, on)
     person.hidden = nil
     if on == true then
         Config.DatabaseUnfollow(person.uid, card.uid)
-        local other = People.ofUid(card.uid)
-        person.follows = nil
-        if other then
-            other.follows = nil
-        end
+        PhoneCircle.forget(person.uid)
+        PhoneCircle.forget(card.uid)
     end
     local pair = Chat.pair(person.uid, card.uid)
     for _, room in pairs(rooms) do

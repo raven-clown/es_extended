@@ -5,6 +5,8 @@ PhoneMusic = {}
 local Music, Song, Text = PhoneMusic, PhoneSong, PhoneText
 local M <const>, F <const> = Config.Music, Config.Features
 local HOUR <const> = 3600000
+--@ Songs of playlists that are looked at again in one night
+local RENEW <const> = 3000
 
 local quota = { asks = PhoneQuota.new(M.asks, HOUR), searches = PhoneQuota.new(M.hourly, HOUR), day = PhoneQuota.new(M.day, 24 * HOUR) }
 --@ Clips looked at lately: { [id] = { song = song or false, at = ms } }. false can not be shown. older are those before them
@@ -66,12 +68,12 @@ function Music.get(id, person)
         end
         quota.asks.add(person.uid, GetGameTimer())
     end
-    local about = Config.MusicAbout(id)
+    local about, away = Config.MusicAbout(id)
     local song = about and clean(id, about.title, about.artist, row and math.tointeger(tonumber(row.seconds))) or false
     if song then
         Config.DatabaseKeepSongs({ song })
     end
-    return remember(id, song) or nil
+    return remember(id, song) or nil, away and "song_away" or nil
 end
 
 --@ Whether somebody found this song here, without asking anybody
@@ -154,11 +156,16 @@ function Music.tidy(now)
     end
 end
 
---@ Asks the site again for songs of playlists before their titles are too old to be kept
+--@ Asks the site again for songs of playlists before their titles are too old to be kept. A site that is down gets asked tomorrow
 function Music.renew()
-    for _, row in ipairs(Config.DatabaseOldSongs(os.time() - M.keep * 43200, 300)) do
+    local away = 0
+    for _, row in ipairs(Config.DatabaseOldSongs(os.time() - M.keep * 43200, RENEW)) do
         known[row.id], older[row.id] = nil, nil
-        Music.get(row.id)
+        local _, why = Music.get(row.id)
+        away = why and away + 1 or 0
+        if away >= 5 then
+            return
+        end
         Wait(250)
     end
 end

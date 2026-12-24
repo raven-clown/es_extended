@@ -10,6 +10,9 @@
 --@   label, hint the two lines on the card, false for none
 --@   icon        a name from the list in the README or the address of a picture
 --@   color       accent, success, warning, danger, or your own like "#b48cff"
+--@   look        "scene" or "card", see Config.Look
+--@   parts       what stands around it, for example { hint = false, time = false }
+--@   left        the words in front of the mistakes that are left
 --@ position, delay, difficulty, cancel, move, freeze, anim, scenario and prop work here too, see the README
 Config.Games = {
     --@ A marker runs from side to side. Press the key while it is in the zone
@@ -60,6 +63,8 @@ Config.Games = {
         --@ Percent one press adds, and percent that is lost every second
         power = 5,
         drain = 12,
+        --@ What the scene shows: "jack", a car on a jack, or "reel", a fish on a line
+        object = "jack",
     },
 
     --@ Press the letters in order

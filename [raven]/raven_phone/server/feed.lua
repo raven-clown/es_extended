@@ -17,7 +17,7 @@ local same = PhoneQuota.new(C.same.times, C.same.within * 60000)
 
 --@ People with the list on their screen, and how often something new came to its top
 local readers, top, planned = {}, 0, false
-local first, firstAt, loading = nil, -SAME_MS, nil
+local first, firstAt, loading, turn = nil, -SAME_MS, nil, 0
 
 --@ What is asked about people is in the same event
 local ASK = Circle.ASK
@@ -78,20 +78,21 @@ local function newest()
         return first, top
     end
     loading = true
-    local before = top
+    local before, was = top, turn
     local ok, rows = pcall(Config.DatabaseFeed, NEWEST, C.page)
     loading = nil
     if not ok then
         error(rows, 0)
     end
-    --@ Something new that came in between would be missing for a while
-    if before == top then
+    --@ Something new that came in between would be missing for a while, and what was taken away would still be there
+    if before == top and was == turn then
         first, firstAt = rows or {}, GetGameTimer()
     end
     return rows or {}, before
 end
 
 local function changed()
+    turn = turn + 1
     first = nil
 end
 
@@ -405,11 +406,8 @@ function ASK.private(person, on)
         return false, "post_many"
     end
     Circle.marks.add(person.uid, now)
-    if not Config.DatabaseSetPrivate(person.uid, on) then
+    if not Config.DatabaseSetPrivate(person.uid, on, F.stories and Config.DatabaseOpenStories(person.uid, not on) or nil) then
         return false, "failed"
-    end
-    if F.stories then
-        Config.DatabaseOpenStories(person.uid, not on)
     end
     Circle.turned(person, on)
     changed()

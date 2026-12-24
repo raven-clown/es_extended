@@ -34,6 +34,7 @@ Config.Locale = {
     share_gone = "There is nothing to share here any more",
     bill_gone = "Nobody asks for this any more",
     bill_paid = "You paid this already",
+    bill_moving = "A payment for this is still on its way",
     bill_many = "That was a lot in one hour, try again later",
     bill_nobody = "Choose who should pay",
     plan_other = "Only who made it, or an admin of the group, can change it",

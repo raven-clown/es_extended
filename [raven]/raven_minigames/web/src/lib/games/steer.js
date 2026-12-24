@@ -72,6 +72,7 @@ export function weld(note, play) {
     view: () => ({
       at,
       half,
+      way,
       done: Math.min(1, done),
       inside: inside(),
       off: Math.min(1, off / note.slack),

@@ -364,7 +364,9 @@ function Bank.order(person, from, id, amount, note, ref, seen)
         end
         return done
     end
-    if why ~= "bank_database" and not order.paid then
+    if why == "bank_database" then
+        order.unsure = true
+    elseif not order.paid and not (order.unsure and (why == "bank_not_ready" or why == "bank_not_here")) then
         orders[key] = nil
     end
     if why == "bank_bad_number" then

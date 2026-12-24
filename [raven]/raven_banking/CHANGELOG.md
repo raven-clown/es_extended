@@ -2,6 +2,15 @@
 
 All notable changes to raven_banking. Versions follow [semantic versioning](https://semver.org).
 
+## [1.5.0] - 2026-12-24
+
+### Added
+- `salary`: the salaries of jobs that have an account come out of that account. How much and how often stays in raven_core, jobs without an account are paid as before. Every salary is in the history of the account and paid once, also after a crash or while the database does not answer
+- `short` says what happens when the account has too little money or is frozen, or while the bank is stopped: paid as before, paid as far as the money goes, or not paid. `jobs` limits it to some jobs
+
+### Changed
+- The switch is off until you turn it on, so an update changes nothing. It needs raven_core 3.9.0, with an older one salaries stay as they are and the console says so
+
 ## [1.4.0] - 2026-12-24
 
 ### Added
