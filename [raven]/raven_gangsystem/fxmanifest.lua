@@ -5,7 +5,7 @@ lua54 "yes"
 name "raven_gangsystem"
 description "Gangs, families and other groups next to the job: tiers, ranks with rights, invitations, a board, vehicles, a council that looks after them, and a history of who came and left"
 author "raven-clown"
-version "1.2.0"
+version "1.2.1"
 
 dependencies {
     "raven_core",

@@ -419,6 +419,7 @@ Config.Locale = {
     ride_why_off = "The tier has no vehicles",
 
     rate = "Win rate",
+    rate_card = "{rate}% won",
     rate_none = "No results yet",
     rate_count = "{won} won, {lost} lost",
     rate_draws = ", {draw} drawn",

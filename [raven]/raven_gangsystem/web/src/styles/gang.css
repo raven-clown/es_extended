@@ -889,6 +889,10 @@ button.box:hover {
   font: 600 1.75rem/1.4 var(--font-ui);
 }
 
+.card .won {
+  margin-left: 1.2rem;
+}
+
 .card .marks {
   flex-wrap: nowrap;
   overflow: hidden;
@@ -1140,8 +1144,8 @@ button.box.rate {
 .rate .share {
   display: flex;
   align-items: baseline;
-  gap: 0.8rem;
-  font: 600 2.4rem/1.3 var(--font-ui);
+  gap: 0.7rem;
+  font: 600 1.6rem/1.3 var(--font-ui);
 }
 
 .rate small {
@@ -1157,32 +1161,32 @@ button.box.rate {
   align-items: center;
   gap: 0.4rem;
   min-height: 0;
-  height: 2.8rem;
+  height: 2rem;
 }
 
 .rate .runs i {
-  width: 0.8rem;
-  height: 1.2rem;
+  width: 0.5rem;
+  height: 0.8rem;
   border-radius: 0.2rem;
 }
 
 .rate .won {
   background: rgb(var(--ok-rgb));
-  transform: translateY(-0.7rem);
+  transform: translateY(-0.45rem);
 }
 
 .rate .lost {
   background: rgba(255, 255, 255, 0.4);
-  transform: translateY(0.7rem);
+  transform: translateY(0.45rem);
 }
 
 .rate .runs .draw {
-  height: 0.4rem;
+  height: 0.3rem;
   background: rgba(255, 255, 255, 0.7);
 }
 
 .rate .runs .cancelled {
-  height: 0.8rem;
+  height: 0.5rem;
   border-radius: 50%;
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.4);
 }
@@ -1195,12 +1199,6 @@ button.box.rate {
 
 .grow {
   flex: 1;
-}
-
-.percent {
-  flex: none;
-  color: rgba(255, 255, 255, 0.86);
-  font: 600 1.9rem var(--font-ui);
 }
 
 /* Council */
