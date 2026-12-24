@@ -4,7 +4,8 @@
 --@ single values: exports.raven_minigames:start("lockpick", { difficulty = "hard" })
 Config.Presets = {
     lockpick = {
-        game = "ring",
+        game = "pins",
+        instead = "ring",
         anim = { dict = "veh@break_in@0h@p_m_one@", clip = "low_force_entry_ds", flag = 17 },
         freeze = true,
     },
@@ -16,9 +17,9 @@ Config.Presets = {
         length = 5,
     },
     safe = {
-        game = "code",
+        game = "dial",
+        instead = "code",
         label = "Open the safe",
-        length = 5,
     },
     repair = {
         game = "bar",

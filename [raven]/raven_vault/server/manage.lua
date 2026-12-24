@@ -60,6 +60,9 @@ local function entriesOf(player, place)
             end
         end
         if VaultRules.gradeOk(v.cfg.jobs, player.job, player.grade) then
+            for _, record in ipairs(Groups.records(v, player.identifier)) do
+                out[#out + 1] = { key = key, id = record.id, record = record }
+            end
             if v.kind.automatic then
                 add(VaultRules.storageId(v.cfg, key, player.identifier))
             end
@@ -982,12 +985,85 @@ exports("removeMember", function(id, identifier)
     return true
 end)
 
+--@ The vaults of config.vaults.lua with group = true: { [name] = { label, icon, levels } }, levels is how many there are
+exports("groupKinds", function()
+    local out = {}
+    for key, v in pairs(vaults) do
+        if v.kind.group then
+            out[key] = { label = v.cfg.label, icon = v.cfg.icon, levels = v.kind.levels and #v.kind.levels or 0 }
+        end
+    end
+    return out
+end)
+
+---@return table[]|nil list { v, id, data }, nil when one of them can not be read
+local function vaultsOfGroup(group)
+    if type(group) ~= "string" or group == "" then
+        return nil
+    end
+    local out = {}
+    for _, v in pairs(vaults) do
+        if v.kind.group then
+            local id = Groups.id(v, group)
+            local data = store:load(id)
+            if not data then
+                return nil
+            end
+            out[#out + 1] = { v = v, id = id, data = data }
+        end
+    end
+    table.sort(out, function(a, b)
+        return a.id < b.id
+    end)
+    return out
+end
+
+--@ How full the vaults of a group are, also the ones it never used: { { key, id, empty, used, capacity, slotsUsed, slots }, ... }.
+--@ nil when that could not be read
+exports("groupVaults", function(group)
+    local list = vaultsOfGroup(group)
+    for i, entry in ipairs(list or {}) do
+        local v = entry.v
+        local rules = Vault.roomOf(v, entry.id)
+        list[i] = {
+            key = v.key,
+            id = entry.id,
+            empty = RavenStorageRules.isEmpty(entry.data),
+            used = round(store:used(entry.data, rules.mode)),
+            capacity = rules.capacity,
+            slotsUsed = store:slotsUsed(entry.data),
+            slots = rules.slots,
+        }
+    end
+    return list
+end)
+
+--@ For a group that is gone for good: closes its vaults and deletes them with everything in them and their history.
+--@ false when one could not be read, then nothing happened
+exports("dropGroup", function(group)
+    local list = vaultsOfGroup(group)
+    if not list then
+        return false
+    end
+    for _, entry in ipairs(list) do
+        closeFor(entry.id)
+        local empty = RavenStorageRules.isEmpty(entry.data)
+        store:wipe(entry.id)
+        store:drop(entry.id)
+        History.forget(entry.id)
+        if not empty then
+            Vault.log("Vault wipe", ("%s of a group that is gone was deleted by %s"):format(entry.id, GetInvokingResource() or "?"), nil, entry.id)
+        end
+    end
+    return true
+end)
+
 --@ The newest lines first: { n, at, identifier, name, act (1 put, 2 take, 3 used by a script, 4 given back by one), kind (1 items, 2 accounts, 3 weapon), item, amount }.
---@ before is the n of the last line you have, nil for the first page
+--@ before is the n of the last line you have, nil for the first page. The second value is how many lines a full page has
 exports("getHistory", function(id, before, identifier)
     before = math.tointeger(before) or 0
     if type(id) ~= "string" then
         return nil
     end
-    return History.read(id, math.max(before, 0), identifier)
+    return History.read(id, math.max(before, 0), identifier), History.PAGE
 end)

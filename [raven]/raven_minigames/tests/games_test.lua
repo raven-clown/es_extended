@@ -19,7 +19,7 @@ test("the_shipped_config_has_nothing_wrong_and_every_game_reads", function()
     boot()
     eq(games.problems(), {})
     local count, presets = games.count()
-    eq({ count, presets }, { 16, 6 })
+    eq({ count, presets }, { 24, 6 })
     for name in pairs(Config.Games) do
         local note = games.read(name)
         eq({ note.name, note.game, note.position }, { name, name, "bottom-center" })
@@ -31,7 +31,7 @@ end)
 test("a_preset_and_the_options_of_a_script_come_before_the_defaults", function()
     boot()
     local note, act = games.read("lockpick", { rounds = 2, label = "Open it" })
-    eq({ note.name, note.game, note.rounds, note.label, note.keys }, { "lockpick", "ring", 2, "Open it", { "W", "A", "S", "D" } })
+    eq({ note.name, note.game, note.rounds, note.label, note.keys }, { "lockpick", "pins", 2, "Open it", { "A", "D", "W" } })
     eq({ act.freeze, act.anim.dict }, { true, "veh@break_in@0h@p_m_one@" })
     eq(games.read("nothing"), nil)
     eq(games.read(nil), nil)
@@ -204,7 +204,7 @@ end)
 
 test("a_game_that_is_off_does_not_start_and_a_preset_takes_the_other_one", function()
     boot(function(config)
-        config.Features.ring = false
+        config.Features.ring, config.Features.pins = false, false
         config.Presets.door = { game = "ring", instead = "bar", keys = { "W", "A" }, rounds = 9, label = "Door", freeze = true }
     end)
     eq({ games.read("ring"), games.pick("ring"), games.off("ring"), games.off("bar"), games.off("nothing") }, { nil, nil, true, false, false })
@@ -217,8 +217,100 @@ test("a_game_that_is_off_does_not_start_and_a_preset_takes_the_other_one", funct
     for _ = 1, 20 do
         eq(games.pick({ "ring", "bar", "lockpick" }), "bar")
     end
-    eq({ games.pick({ "ring" }), { games.count() } }, { nil, { 15, 6 } })
+    eq({ games.pick({ "ring" }), { games.count() } }, { nil, { 22, 6 } })
     eq(games.problems(), {})
+end)
+
+test("lockpick_and_safe_take_ring_and_code_when_their_game_is_off", function()
+    boot(function(config) config.Features.pins, config.Features.dial = false, false end)
+    local lock, safe = games.read("lockpick"), games.read("safe")
+    eq({ lock.game, lock.length, lock.keys, lock.label }, { "ring", nil, { "W", "A", "S", "D" }, "Pick the lock" })
+    eq({ safe.game, safe.label, safe.length }, { "code", "Open the safe", 4 })
+    eq(games.problems(), {})
+end)
+
+test("a_word_list_gives_words_of_one_length", function()
+    boot()
+    local note = games.read("terminal")
+    eq({ note.length, note.choices, #note.words >= 8 }, { 5, 8, true })
+    for i = 1, #note.words do
+        eq(#note.words[i], 5)
+    end
+    eq({ games.read("terminal", { length = 6 }).length, games.read("terminal", { length = 9 }).length }, { 6, 5 })
+    note = games.read("terminal", { words = { "gold", "Bold", "gold", "a b", "silver", 1234 }, length = 6 })
+    eq({ note.words, note.length, note.choices }, { { "GOLD", "BOLD", "1234" }, 4, 3 })
+    eq(#games.read("terminal", { words = { "ONE" } }).words >= 8, true)
+    eq(games.read("bar", { words = { "GOLD", "BOLD" } }).words, nil)
+end)
+
+test("the_words_and_choices_travel_from_the_server", function()
+    boot()
+    local _, options = games.unpack(games.pack("terminal", { words = { "GOLD", "BOLD" }, choices = 3 }))
+    eq(options, { words = { "GOLD", "BOLD" }, choices = 3 })
+end)
+
+test("the_new_games_keep_to_what_their_scenes_can_show", function()
+    boot()
+    local function field(name, key, options)
+        return games.read(name, options)[key]
+    end
+    eq({ field("pins", "length", { length = 10 }), field("print", "length", { length = 10 }), field("dial", "length", { length = 10 }), field("drill", "length", { length = 10 }) }, { 8, 8, 6, 5 })
+    eq({ field("pins", "zone", { zone = 60 }), field("dial", "zone", { zone = 60 }), field("tension", "zone", { zone = 60 }) }, { 30, 10, 30 })
+    eq({ field("breach", "length", { length = 9, grid = 3 }), field("breach", "length", { length = 9 }) }, { 5, 7 })
+    eq({ field("tension", "mouse", { mouse = false }), field("breach", "mouse", { mouse = false }), field("pins", "mouse") }, { true, false, nil })
+    eq(field("drill", "drain", { speed = 2 }), 45, "the bit cools down at its own pace")
+end)
+
+test("the_least_time_of_the_new_games_is_the_shortest_way_through", function()
+    boot()
+    local function least(name, options)
+        local note = games.read(name, options)
+        return games.fastest(note) - note.delay
+    end
+    eq({ least("pins"), least("dial"), least("print") }, {
+        math.floor(5 * 1600 * (0.35 - 0.07) * 0.9), math.floor(3 * 5200 * (0.2 - 0.02) * 0.9), math.floor(4 * 1600 * (0.25 - 0.06) * 0.9),
+    })
+    eq({ least("tension"), least("drill"), least("signal"), least("breach"), least("terminal") }, {
+        810, 8100, math.floor((1800 + 380) * 0.9), 162, 0,
+    })
+    eq({ least("breach", { length = 1 }), least("terminal", { rounds = 3 }) }, { 0, 684 }, "the first key can already be the right one")
+end)
+
+test("a_new_game_leaves_the_time_it_takes_to_win", function()
+    boot()
+    local function played(name, options)
+        local note = games.read(name, options)
+        return note.time - (games.fastest(note) - note.delay) * 5.9 > 0
+    end
+    eq({ played("pins", { time = 1000 }), played("dial", { time = 1000 }), played("print", { time = 1000 }) }, { true, true, true })
+    eq({ played("pins", { speed = 0.1 }), played("dial", { speed = 0.1 }), played("print", { speed = 0.1 }) }, { true, true, true })
+end)
+
+test("a_drill_can_always_get_through", function()
+    boot()
+    eq({ games.read("drill", { drain = 0 }).drain, games.read("drill", { drain = 5 }).drain }, { 10, 10 })
+    local fast = games.read("drill", { power = 100, difficulty = "extreme" })
+    eq(fast.power * fast.speed <= 70, true, "a bit lasts long enough to let go")
+    local plain = games.read("drill")
+    eq({ plain.power, plain.drain, plain.time }, { 26, 45, 40000 })
+    for _, options in ipairs({ { time = 1000 }, { drain = 0 }, { hold = 30000, time = 5000 }, { power = 100, difficulty = "extreme" }, { rounds = 3, time = 1000 } }) do
+        local note = games.read("drill", options)
+        local cooling = note.hold * 1.1 * note.power * note.speed / note.drain
+        eq(note.time > (note.hold + cooling) * note.rounds, true)
+    end
+    eq(games.read("twobuttons", { drain = 0 }).drain, 0)
+end)
+
+test("words_that_can_not_be_used_are_named", function()
+    boot(function(config)
+        config.Games.terminal.words = { "GOLD", "two words", "BOLD" }
+        config.Presets.vault = { game = "terminal", words = { "ONE", "FOUR" } }
+    end)
+    eq(games.problems(), {
+        "preset vault: words needs at least two of the same length",
+        "terminal: a word has 3 to 10 letters and digits, these are left out: two words",
+    })
+    eq(games.read("vault").words, { "GOLD", "BOLD" })
 end)
 
 test("mistakes_in_the_config_are_named", function()

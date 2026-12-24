@@ -12,3 +12,13 @@ Config.Squads.team = {
     blip = { color = 2 },
     dead = { show = true },
 }
+
+--@ raven_gangsystem makes one like this for every gang with members on the server, with the tag and the color of the gang
+Config.Squads.gang = {
+    label = "[GANG]",
+    name = true,
+    priority = 1,
+    update = 2000,
+    blip = {},
+    dead = { show = true },
+}

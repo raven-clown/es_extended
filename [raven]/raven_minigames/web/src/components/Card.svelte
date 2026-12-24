@@ -1,13 +1,15 @@
 <script>
   import Cap from "./Cap.svelte";
   import Icon from "./Icon.svelte";
+  import { SCENES } from "./scenes/index.js";
   import { STAGES, SIDE } from "./stages/index.js";
 
   // The look "card": everything on a card with a header
-  let { note, setup, view, state: at, title, left, click } = $props();
+  let { note, setup, view, state: at, title, left, click, aim } = $props();
 
   let badIcon = $state(false);
   const Stage = $derived(STAGES[note.game]);
+  const Drawing = $derived(SCENES[note.game]);
   const icon = $derived(at.over ? (at.won ? "check" : "close") : note.icon);
   const words = $derived({ title: note.parts.title && title, hint: note.parts.hint && note.hint });
 </script>
@@ -16,6 +18,7 @@
   class="card t-modal {view.mark}"
   data-game={note.game}
   class:side={SIDE.includes(note.game)}
+  class:drawn={!Stage}
   class:is-open={at.open && !at.leaving}
   class:is-closing={at.leaving}
   class:over={at.over}
@@ -38,7 +41,10 @@
     </header>
   {/if}
 
-  <div class="stage"><Stage {view} {note} texts={setup.texts} {click} /></div>
+  <div class="stage">
+    {#if Stage}<Stage {view} {note} texts={setup.texts} {click} />
+    {:else}<div class="inset"><div class="scene {view.mark}" class:over={at.over} data-game={note.game}><Drawing {view} {note} texts={setup.texts} {click} {aim} /></div></div>{/if}
+  </div>
 
   <footer>
     {#if note.parts.rounds && note.rounds > 1}

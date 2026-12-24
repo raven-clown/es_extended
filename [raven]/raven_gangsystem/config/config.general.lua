@@ -62,6 +62,22 @@ Config.Features = {
     --@ Who took a vehicle, stored it and so on
     carHistory = true,
 
+    --@ Vaults of the gang, with raven_vault. See config.vault.lua
+    vault = true,
+    --@ Who took what out and put what in
+    vaultHistory = true,
+    --@ How much a member takes out in a day, for each rank
+    vaultLimit = false,
+    --@ A button in the window opens a vault, wherever the player is. Without it only the places of raven_vault do
+    vaultAnywhere = false,
+
+    --@ Members see each other on the map, with raven_squad. See config.together.lua
+    map = true,
+    --@ A radio channel for every gang, with raven_radiolist
+    radio = true,
+    --@ The tag above the head, with raven_playersname. It tells everybody who is in which gang
+    names = false,
+
     --@ Rights for the account of the gang, with raven_banking
     bank = true,
     --@ A right to pay bills from it, with raven_billing

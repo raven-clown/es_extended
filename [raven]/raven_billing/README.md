@@ -110,7 +110,7 @@ taxi = {
 
 `guard` in `config.features.lua` has a switch for each way. Giving cash to somebody works by itself: whoever does it while they owe something loses the time they had left.
 
-[raven_vault](../raven_vault/README.md) 2.13.0 and [raven_trunk](../raven_trunk/README.md) 1.14.0 ask by themselves before cash goes in. Black money and items stay free, and so does cash as long as the rest covers what is owed. With an older one, or a config of your own, copy `Config.Hooks.WillMove` from their new `config.functions.server.lua`.
+[raven_vault](../raven_vault/README.md) 2.14.0 and [raven_trunk](../raven_trunk/README.md) 1.14.0 ask by themselves before cash goes in. Black money and items stay free, and so does cash as long as the rest covers what is owed. With an older one, or a config of your own, copy `Config.Hooks.WillMove` from their new `config.functions.server.lua`.
 
 A bank asks the same way. For raven_banking put this into its `config.functions.server.lua`:
 

@@ -371,6 +371,36 @@ test("a cancelled bill gives money back once, however often it is asked", functi
     eq(W.players[1].cash + W.players[1].bank, 4000)
 end)
 
+test("a payment that is finished while its bill is cancelled goes back and is counted", function()
+    for read = 1, 2 do
+        start()
+        open(1)
+        local id = bill(700, { agency = "police" })
+        local taken, settle, parts = Config.DatabaseTaken, BillPayments.settle, Config.DatabaseParts
+        Config.DatabaseTaken = function()
+            Wait(1)
+            return false
+        end
+        ask(1, "pay", id)
+        W.run(3000)
+        Config.DatabaseTaken = taken
+        local before, payment, reads = W.total(), next(W.payments), 0
+        BillPayments.settle = function() end
+        Config.DatabaseParts = function(...)
+            reads = reads + 1
+            if reads == read then
+                Config.DatabaseTaken(payment, os.time())
+            end
+            return parts(...)
+        end
+        eq({ W.call(W.out.cancel, id) }, { true, 700 }, "read " .. read)
+        BillPayments.settle, Config.DatabaseParts = settle, parts
+        W.run(400 * 1000)
+        check(before, "read " .. read)
+        eq(W.players[1].cash + W.players[1].bank, 4000)
+    end
+end)
+
 test("a refund waits for somebody who is not here", function()
     start()
     open(1)

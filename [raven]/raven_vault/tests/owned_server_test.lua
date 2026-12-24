@@ -125,6 +125,32 @@ exports = setmetatable({
         meetsRequirement = function(_, playerId, require) return require.groups.vip == nil or world.vip[playerId] == true end,
     },
     raven_inventory = { isLocked = function() return false end },
+    --@ world.gangs = { [id] = { name, level, people = { [identifier] = rights }, left = { [thing] = how many } } }
+    raven_gangsystem = {
+        getVaultGangs = function(_, identifier)
+            local out = {}
+            for id, gang in pairs(world.gangs or {}) do
+                if gang.people[identifier] then
+                    out[#out + 1] = { id = id, name = gang.name, vaults = { "gang" } }
+                end
+            end
+            return out
+        end,
+        vaultRights = function(_, id, identifier) return world.gangs[id].people[identifier] end,
+        vaultLevel = function(_, id) return world.gangs[id].level end,
+        vaultLeft = function(_, id, _, _, _, name)
+            local left = world.gangs[id].left
+            if left == "broken" then
+                error("no answer")
+            end
+            return left and left[name] or false
+        end,
+        tookFromVault = function(_, id, ...)
+            local gang = world.gangs[id]
+            gang.took = gang.took or {}
+            gang.took[#gang.took + 1] = { ... }
+        end,
+    },
 }, { __call = function(_, name, fn) world.api[name] = fn end })
 
 --@ Rows by id, so a second start of the resource reads what the first one saved
@@ -297,6 +323,7 @@ local function vaults()
             locations = { { coords = vector3(table.unpack(HERE)), radius = 2.0 } },
         },
         plain = { label = "Plain", shared = false, id = "plain", capacity = 5, rules = copy(OPEN) },
+        gang = { label = "Gang vault", group = true, capacity = 10, levels = { { capacity = 30 } }, rules = copy(OPEN) },
     }
 end
 
@@ -317,7 +344,7 @@ local function boot(tweak)
     local manifest = __read("raven_vault/fxmanifest.lua")
     blocks(manifest, "shared_scripts")
     Config.Vaults = vaults()
-    Config.Points = { { label = "Storage", vaults = { "personal", "family", "police" }, coords = vector3(table.unpack(HERE)), radius = 2.0 } }
+    Config.Points = { { label = "Storage", vaults = { "personal", "family", "police", "gang" }, coords = vector3(table.unpack(HERE)), radius = 2.0 } }
     Config.Mode = "count"
     if tweak then
         tweak()
@@ -1611,4 +1638,207 @@ test("what_nobody_needs_is_let_go_and_read_again", function()
     eq(Registry.get(box.id), nil)
     fire(1, "visit", false, 1)
     eq(last("list", 1)[3][2].m, "Home")
+end)
+
+local FULL <const> = { "put", "take", "craft", "history" }
+
+--@ One gang with two members, and a second one with one
+local function gangs(tweak)
+    start(tweak)
+    world.gangs = {
+        [5] = { name = "Hawks", level = 0, people = { ["char:one"] = FULL, ["char:two"] = { "put" } } },
+        [8] = { name = "Moths", level = 0, people = { ["char:three"] = FULL } },
+    }
+end
+
+local function gangVault(id)
+    fire(id, "visit", false, 1)
+    local list = last("list", id)
+    for i, row in ipairs(list and list[3] or {}) do
+        if row.k == "gang" then
+            fire(id, "pick", i, 1)
+        end
+    end
+    local now = opened(id)
+    return now and now.key == "gang" and now or nil
+end
+
+test("members_of_a_group_open_the_same_vault_and_others_do_not", function()
+    gangs()
+    hold(1, "bread", 4)
+    local one = gangVault(1)
+    eq({ one.id, one.info.m, one.info.r }, { "gang:gang:5", "Hawks", 23 })
+    fire(1, "action", "put", "items", "bread", 3, one.n)
+    local two = gangVault(2)
+    eq({ two.id, two.info.r, two.count }, { "gang:gang:5", 1, "3 / 10" })
+    eq({ gangVault(3).id, gangVault(4) }, { "gang:gang:8", nil })
+    eq({ world.api.openVault(4, "gang"), world.api.openVault(3, "gang", "gang:gang:5"), world.api.openVault(3, "gang") }, { false, false, true })
+    eq({ next(world.db.owned), world.api.getVault("gang:gang:5").items.bread }, { nil, 3 })
+end)
+
+test("the_rights_of_a_group_count_for_every_move_and_end_at_once", function()
+    gangs()
+    world.api.addItem("gang:gang:5", "items", "bread", 5)
+    local two = gangVault(2)
+    fire(2, "action", "take", "items", "bread", 1, two.n)
+    eq({ told(2), world.players[2].items.bread }, { "not_allowed", nil })
+    world.gangs[5].people["char:two"] = { "take" }
+    fire(2, "action", "take", "items", "bread", 1, two.n)
+    eq(world.players[2].items.bread, 1)
+    world.gangs[5].people["char:two"] = nil
+    fire(2, "action", "take", "items", "bread", 1, two.n)
+    eq({ world.players[2].items.bread, why(last("closed", 2)[3]) }, { 1, "no_access" })
+end)
+
+test("nobody_runs_the_vault_of_a_group", function()
+    gangs()
+    world.gangs[5].people["char:one"] = { "put", "take", "manage", "nonsense" }
+    local one = gangVault(1)
+    eq(one.info.r, 3)
+    for _, call in ipairs({ { "upgrade", 0 }, { "rename", "Mine" }, { "delete" } }) do
+        fire(1, "manage", one.n, table.unpack(call))
+        eq(told(1), "not_yours", call[1])
+    end
+end)
+
+test("the_group_says_how_big_its_vault_is", function()
+    gangs()
+    hold(1, "bread", 100)
+    local one = gangVault(1)
+    fire(1, "action", "put", "items", "bread", 11, one.n)
+    eq({ told(1), one.info.l }, { "storage_full", 0 })
+    world.gangs[5].level = 1
+    fire(1, "action", "put", "items", "bread", 11, one.n)
+    eq(world.api.getVault(one.id).items.bread, 11)
+    world.gangs[5].level = 99
+    eq(world.api.groupVaults("gang:5")[1].capacity, 30)
+    world.gangs[5].level = "wrong"
+    eq(world.api.groupVaults("gang:5")[1].capacity, 10)
+end)
+
+test("an_open_vault_hears_of_a_new_size", function()
+    gangs()
+    gangVault(1)
+    world.gangs[5].level = 1
+    world.handlers[Config.EventRoute.setJob](1)
+    eq({ last("info", 1)[4].l, last("info", 1)[4].r }, { 1, 23 })
+    local before = count("info")
+    world.handlers[Config.EventRoute.setJob](1)
+    eq(count("info"), before)
+end)
+
+test("a_limit_of_a_day_stops_what_is_taken_by_hand", function()
+    gangs()
+    world.api.addItem("gang:gang:5", "items", "bread", 9)
+    world.api.addItem("gang:gang:5", "weapon", "WEAPON_BAT", 1)
+    world.gangs[5].left = { bread = 3, WEAPON_BAT = 0 }
+    local one = gangVault(1)
+    fire(1, "action", "take", "items", "bread", 5, one.n)
+    eq({ world.players[1].items.bread, told(1), world.gangs[5].took }, { 3, "day_part", { { "char:one", "gang", "items", "bread", 3 } } })
+    world.gangs[5].left.bread = 0
+    fire(1, "action", "take", "items", "bread", 1, one.n)
+    eq({ world.players[1].items.bread, told(1) }, { 3, "day_limit" })
+    fire(1, "all", "take", { { 1, "bread" }, { 3, "weapon_bat" } }, one.n)
+    eq({ world.players[1].items.bread, world.players[1].weapons.WEAPON_BAT, #world.gangs[5].took }, { 3, nil, 1 })
+    world.gangs[5].left = nil
+    fire(1, "action", "take", "weapon", "WEAPON_BAT", 1, one.n)
+    eq({ world.players[1].weapons.WEAPON_BAT ~= nil, world.gangs[5].took[2] }, { true, { "char:one", "gang", "weapon", "WEAPON_BAT", 1 } })
+end)
+
+test("a_move_into_another_vault_counts_for_the_limit_too", function()
+    gangs()
+    world.api.addItem("gang:gang:5", "items", "bread", 9)
+    world.gangs[5].left = { bread = 2 }
+    fire(1, "visit", false, 1)
+    fire(1, "pick", 1, 1)
+    local bag = opened(1)
+    fire(1, "pick", 2, 2)
+    local box = opened(1)
+    eq({ bag.key, box.key }, { "personal", "gang" })
+    fire(1, "action", "pass", "items", "bread", 5, box.n, nil, bag.n)
+    eq({ world.api.getVault(bag.id).items.bread, world.gangs[5].took[1][5] }, { 2, 2 })
+end)
+
+test("a_limit_that_does_not_answer_lets_nothing_out", function()
+    gangs()
+    world.api.addItem("gang:gang:5", "items", "bread", 9)
+    local one = gangVault(1)
+    world.gangs[5].left = "broken"
+    fire(1, "action", "take", "items", "bread", 5, one.n)
+    eq(world.players[1].items.bread, nil)
+end)
+
+test("bound_things_stay_out_of_the_vault_of_a_group", function()
+    gangs()
+    world.bound = "gold"
+    hold(1, "gold", 1)
+    local one = gangVault(1)
+    fire(1, "action", "put", "items", "gold", 1, one.n)
+    eq(told(1), "bound")
+end)
+
+test("a_craft_uses_the_vault_of_a_group_with_the_right_for_it", function()
+    gangs()
+    world.api.addItem("gang:gang:5", "items", "wood", 1)
+    eq({ world.api.usableVaults(1, "gang"), world.api.usableVaults(2, "gang") }, { { { id = "gang:gang:5", label = "Hawks" } }, {} })
+    eq({ world.api.canTake(1, "gang"), world.api.canTake(2, "gang") }, { "gang:gang:5", nil })
+    world.gangs[5].left = { wood = 0 }
+    eq({ world.api.takeFor(2, "gang", "gang:gang:5", "items", "wood", 1), world.api.takeFor(3, "gang", "gang:gang:5", "items", "wood", 1) }, { false, false })
+    eq(world.api.takeFor(1, "gang", "gang:gang:5", "items", "wood", 1), true)
+end)
+
+test("a_group_that_is_gone_leaves_no_vault_behind", function()
+    gangs()
+    eq({ world.api.groupVaults("gang:5")[1].empty, world.api.groupKinds().gang.label }, { true, "Gang vault" })
+    hold(1, "bread", 4)
+    local one = gangVault(1)
+    fire(1, "action", "put", "items", "bread", 4, one.n)
+    local row = world.api.groupVaults("gang:5")[1]
+    eq({ row.id, row.key, row.used, row.empty }, { "gang:gang:5", "gang", 4, false })
+    world.api.flush()
+    eq({ #world.db.history, world.db.store["gang:gang:5"] ~= nil }, { 1, true })
+    threads()
+    eq(world.api.dropGroup("gang:5"), true)
+    eq({ last("closed", 1) ~= nil, world.db.store["gang:gang:5"], world.api.groupVaults("gang:5")[1].empty }, { true, nil, true })
+    for _, thread in ipairs(threads()) do
+        thread()
+    end
+    eq({ #world.db.history, world.api.dropGroup(nil), world.api.dropGroup("") }, { 0, false, false })
+end)
+
+test("a_group_whose_vault_can_not_be_read_keeps_it", function()
+    gangs()
+    world.db.down = true
+    eq({ world.api.groupVaults("gang:5"), world.api.dropGroup("gang:5") }, { nil, false })
+end)
+
+test("staff_look_into_the_vault_of_a_group", function()
+    gangs()
+    world.players[4].admin = true
+    world.command(world.players[4], { playerId = world.players[1], vault = "gang" })
+    local four = opened(4)
+    eq({ four.id, last("opened", 4)[8] }, { "gang:gang:5", "Gang vault - Hawks" })
+    world.api.addItem("gang:gang:5", "items", "bread", 2)
+    world.gangs[5].left = { bread = 0 }
+    fire(4, "action", "take", "items", "bread", 2, four.n)
+    eq(world.players[4].items.bread, 2)
+end)
+
+test("the_vault_of_a_group_leaves_out_what_does_not_go_with_it", function()
+    gangs(function()
+        Config.Vaults.gang.create, Config.Vaults.gang.share = { most = 1 }, { most = 2 }
+        Config.Vaults.police.group = true
+    end)
+    eq(#world.errors, 3)
+    eq({ gangVault(1).id, world.api.createVault("gang", "char:one") }, { "gang:gang:5", nil })
+end)
+
+test("without_a_script_for_groups_there_is_no_vault_of_a_group", function()
+    gangs(function()
+        Config.Vaults.personal.create = nil
+    end)
+    local state = GetResourceState
+    GetResourceState = function(name) return name == "raven_gangsystem" and "missing" or "started" end
+    eq({ gangVault(1), world.api.openVault(1, "gang"), world.api.usableVaults(1, "gang") }, { nil, false, {} })
+    GetResourceState = state
 end)
