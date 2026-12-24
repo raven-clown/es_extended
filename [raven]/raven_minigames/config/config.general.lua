@@ -102,4 +102,6 @@ Config.Texts = {
     repeatIt = "Your turn",
     --@ In front of the number of mistakes a player can still make. A game can have its own: left = "Picks left"
     left = "Mistakes left",
+    --@ Behind the seconds that are left to hold out
+    seconds = "s",
 }

@@ -199,7 +199,7 @@ function code(note, play) {
       play.step();
       roll();
     },
-    view: () => ({ target, at, digit }),
+    view: () => ({ target, at, digit, shown }),
   };
 }
 

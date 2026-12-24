@@ -154,6 +154,8 @@ export function targets(note, play) {
   let at = null;
   let serial = 0;
   let done = 0;
+  // The one before and whether it was hit, for the scene
+  let last = null;
 
   function place() {
     serial += 1;
@@ -174,16 +176,19 @@ export function targets(note, play) {
     },
     tick(ms) {
       at.left -= (ms * play.speed()) / note.show;
-      if (at.left <= 0) play.miss();
+      if (at.left > 0) return;
+      last = { ...at, good: false };
+      play.miss();
     },
     press() {},
     click(id) {
       if (id !== at.id) return play.miss();
+      last = { ...at, good: true };
       done += 1;
       if (done === note.length) return play.hit();
       play.step();
       place();
     },
-    view: () => ({ target: { ...at }, size: note.zone / 100, done, length: note.length }),
+    view: () => ({ target: { ...at }, last, size: note.zone / 100, done, length: note.length }),
   };
 }
