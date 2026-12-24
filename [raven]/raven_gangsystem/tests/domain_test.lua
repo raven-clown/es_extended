@@ -162,6 +162,39 @@ test("nobody has a right for the account without the bank or with the switch off
     eq(leader(function(c) c.Defaults.tiers[1].features = { bank = false } end, yes), "")
 end)
 
+test("paying bills is a right apart from taking money out, for the leader and who comes after them", function()
+    local kinds = config()
+    local got = {}
+    for _, kind in ipairs(kinds.list) do
+        for _, rank in ipairs(kind.ranks) do
+            if rank.rights.bank_bill then got[#got + 1] = kind.name .. " " .. rank.name end
+        end
+        eq(kind.reserve.bank_bill, nil)
+    end
+    eq(got, { "gang leader", "gang deputy", "family leader", "family elder", "mc leader", "mc deputy", "lady leader", "lady deputy" })
+end)
+
+test("nobody pays bills for the gang without the bank, the bills or their switches", function()
+    local function can(change, missing)
+        local kinds = config(change)
+        local kind = kinds.of.gang
+        return Kinds.has(kinds, "bank_bill", kind, kind.tiers[1], function(name) return name ~= missing end)
+    end
+    eq({ can(), can(nil, "raven_banking"), can(nil, "raven_billing") }, { true, false, false })
+    eq({ can(function(c) c.Features.bankBills = false end), can(function(c) c.Features.bank = false end) }, { false, false })
+    for _, name in ipairs({ "bank", "bankBills" }) do
+        eq(can(function(c) c.Types[1].def.features = { [name] = false } end), false, name)
+        eq(can(function(c) c.Defaults.tiers[1].features = { [name] = false } end), false, name)
+    end
+end)
+
+test("a right that names its resources wrong is left out", function()
+    for _, wrong in ipairs({ 5, {}, { "raven_banking", 7 } }) do
+        local kinds, problems = config(function(c) c.Rights[#c.Rights + 1] = { group = "gang", name = "shop", resource = wrong } end)
+        eq({ kinds.rights.known.shop, problems }, { nil, { "Config.Rights: resource of shop has to be a name or a list of names" } })
+    end
+end)
+
 test("a right that is in the config twice is told by its name", function()
     local _, problems = config(function(c) table.insert(c.Rights, 1, { group = "bank", name = "bank_see", resource = "raven_banking" }) end)
     eq(problems, { "Config.Rights has bank_see twice, only the first one counts" })

@@ -35,8 +35,8 @@ function Window.build(config, kinds, runs)
     local rights = {}
     for i = 1, #kinds.rights do
         local right = kinds.rights[i]
-        if (right.feature == nil or on[right.feature]) and (right.resource == nil or runs(right.resource)) then
-            rights[#rights + 1] = { name = right.name, bit = i - 1, group = right.group, label = right.label, feature = right.feature }
+        if GangKinds.live(kinds, right, nil, nil, runs) then
+            rights[#rights + 1] = { name = right.name, bit = i - 1, group = right.group, label = right.label, feature = right.feature, whole = right.whole }
         end
     end
 

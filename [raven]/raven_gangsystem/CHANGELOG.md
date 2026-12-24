@@ -2,6 +2,18 @@
 
 All notable changes to raven_gangsystem. Versions follow [semantic versioning](https://semver.org).
 
+## [1.4.0] - 2026-12-24
+
+### Added
+- The right `bank_bill` to pay bills from the account of a gang, apart from taking money out. The leader and the rank below have it. It is there while raven_banking and raven_billing both run
+- The switch `bankBills`, for everybody, a type or a tier
+- `resource` of an entry in `Config.Rights` can be a list, then all of them have to run
+
+### Fixed
+- With `cars` off for a type or a tier the rights `car_rules` and `car_lock` are off there too
+
+raven_banking and raven_billing do not pay bills for gangs yet. Until versions that do are there the right can be set and does nothing. With a config of an older version copy the switch, the right, the ranks in `Config.Defaults` and `config/types` and the text over. Ranks a leader changed in the game have the new right off.
+
 ## [1.3.0] - 2026-12-24
 
 ### Added

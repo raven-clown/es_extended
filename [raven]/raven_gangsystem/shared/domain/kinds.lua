@@ -9,6 +9,7 @@ local Kinds = GangKinds
 local NEEDS <const> = {
     logoLink = "logo", council = "window", board = "window", winrate = "story", banner = "story", stake = "story",
     carLend = "cars", carGive = "cars", carRules = "cars", carLock = "cars", carHistory = "cars",
+    bankBills = "bank",
 }
 --@ Not a word about the others, they are parts that go off with the whole
 local TELL <const> = { logoLink = true, winrate = true }
@@ -134,6 +135,21 @@ local function ranks(list, rights, say, where)
     return out, of
 end
 
+--@ The resources a right needs, all of them have to run
+local function resources(given)
+    if type(given) ~= "table" then
+        given = { given }
+    end
+    local out = {}
+    for i, name in ipairs(given) do
+        if type(name) ~= "string" or name == "" then
+            return nil
+        end
+        out[i] = name
+    end
+    return #out > 0 and out or nil
+end
+
 local function rightsOf(list, features, say)
     local out = { known = {}, index = {} }
     for _, given in ipairs(type(list) == "table" and list or {}) do
@@ -145,8 +161,13 @@ local function rightsOf(list, features, say)
             say("Config.Rights has more than 48 rights, %s is left out", given.name)
         elseif given.feature ~= nil and features[given.feature] == nil then
             say("Config.Rights: %s has a feature that does not exist: %s", given.name, tostring(given.feature))
+        elseif given.resource ~= nil and not resources(given.resource) then
+            say("Config.Rights: resource of %s has to be a name or a list of names", given.name)
         else
-            out[#out + 1] = { name = given.name, group = given.group, feature = given.feature, resource = given.resource, label = given.label }
+            out[#out + 1] = {
+                name = given.name, group = given.group, label = given.label, feature = given.feature, whole = NEEDS[given.feature],
+                resources = given.resource ~= nil and resources(given.resource) or {},
+            }
             out.known[given.name] = true
             out.index[given.name] = #out
         end
@@ -243,11 +264,26 @@ function Kinds.on(kinds, feature, kind, tier)
     return kinds.features[feature] == true and not (kind and kind.features[feature] == false) and not (tier and tier.features[feature] == false)
 end
 
+--@ Whether everything a right is for is on and runs. Without a type and tier it counts for the whole server
+---@param right table An entry of kinds.rights
+---@param running fun(resource: string): boolean
+function Kinds.live(kinds, right, kind, tier, running)
+    if right.feature and not Kinds.on(kinds, right.feature, kind, tier) or right.whole and not Kinds.on(kinds, right.whole, kind, tier) then
+        return false
+    end
+    for i = 1, #right.resources do
+        if not running(right.resources[i]) then
+            return false
+        end
+    end
+    return true
+end
+
 --@ Whether a right means anything for this type and tier now
 ---@param running fun(resource: string): boolean
 function Kinds.has(kinds, name, kind, tier, running)
     local right = kinds.rights[kinds.rights.index[name] or 0]
-    return right ~= nil and (right.feature == nil or Kinds.on(kinds, right.feature, kind, tier)) and (right.resource == nil or running(right.resource))
+    return right ~= nil and Kinds.live(kinds, right, kind, tier, running)
 end
 
 return Kinds

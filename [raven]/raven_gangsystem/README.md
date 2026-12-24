@@ -83,7 +83,8 @@ gang = { webhook = "raven_logs_gang", color = "orange", keep = 180 },
 | `carRules` | Setting who may take which vehicle. Everybody with the right takes every one |
 | `carLock` | Locking a vehicle to the gang |
 | `carHistory` | What happened to each vehicle |
-| `bank` | The rights for the account of the gang |
+| `bank` | The rights for the account of the gang, with the one below |
+| `bankBills` | The right to pay bills from it |
 | `logo`, `logoLink`, `cards`, `job` | Off from the start |
 
 A type turns off more for itself, and so does a tier:
@@ -140,9 +141,10 @@ The names of a type, a tier and a rank are saved in the database. Change the `la
 | `bank_see` | See the account of the gang |
 | `bank_in` | Put money in |
 | `bank_out` | Take money out, also by a transfer |
+| `bank_bill` | Pay bills from the account. It does not allow taking money out |
 | `bank_manage` | Change the name, colour, notices and PIN of the account. It does not allow taking money out |
 
-The rights for vehicles are there while raven_garage runs, the ones for the account while raven_banking runs. The account itself belongs to raven_banking, which asks for the rights. Version 1.3.0 of it has no accounts for gangs yet. Giving the lead away, the page with the ranks and disbanding belong to the leader. Add a right for your own script to `Config.Rights`, it shows up on the page with the ranks:
+The rights for vehicles are there while raven_garage runs, the ones for the account while raven_banking runs. The account itself belongs to raven_banking, which asks for the rights. Version 1.3.0 of it has no accounts for gangs yet. `bank_bill` needs raven_billing next to it, and a version of both that knows gangs. Giving the lead away, the page with the ranks and disbanding belong to the leader. Add a right for your own script to `Config.Rights`, it shows up on the page with the ranks:
 
 ```lua
 { group = "gang", name = "shop", label = "Use the shop", resource = "my_shop" },

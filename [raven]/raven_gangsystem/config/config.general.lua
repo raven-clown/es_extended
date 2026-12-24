@@ -64,6 +64,8 @@ Config.Features = {
 
     --@ Rights for the account of the gang, with raven_banking
     bank = true,
+    --@ A right to pay bills from it, with raven_billing
+    bankBills = true,
 
     --@ Logos from html/logos, and from a link. Without them every gang has a badge of its tag, a shape and a colour
     logo = false,
