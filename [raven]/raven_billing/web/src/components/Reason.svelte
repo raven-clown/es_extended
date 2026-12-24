@@ -1,7 +1,8 @@
 <script>
   import { tick } from "svelte";
   import { ui } from "../lib/ui.svelte.js";
-  import { digits, num } from "../lib/format.js";
+  import { readNumber } from "../lib/field.js";
+  import { num } from "../lib/format.js";
 
   let { label, hint = "", on = false, full = false, fixed = false, bad = false, amount = 0, start = 0, toggle, change, most = 0, words = "", say = null } = $props();
 
@@ -15,18 +16,6 @@
     await tick();
     (say ? text : price)?.focus({ preventScroll: true });
     if (!say) price?.select();
-  }
-
-  function type(e) {
-    const node = e.currentTarget;
-    const after = node.value.slice(node.selectionEnd).replace(/\D/g, "").length;
-    const plain = digits(node.value);
-    change(Number(plain) || 0);
-    const shown = plain ? num(plain) : "";
-    node.value = shown;
-    let place = shown.length;
-    for (let left = after; left > 0 && place > 0; place -= 1) if (/\d/.test(shown[place - 1])) left -= 1;
-    node.setSelectionRange(place, place);
   }
 </script>
 
@@ -46,7 +35,7 @@
     {#if fixed}
       <b>{num(start)}</b>
     {:else}
-      <span class="fit"><u>{num(on ? amount : start)}</u><input bind:this={price} inputmode="numeric" maxlength="15" tabindex={on ? 0 : -1} readonly={!on} placeholder="0" aria-label={label} value={on ? (amount ? num(amount) : "") : num(start)} oninput={type} /></span>
+      <span class="fit"><u>{num(on ? amount : start)}</u><input bind:this={price} inputmode="numeric" maxlength="15" tabindex={on ? 0 : -1} readonly={!on} placeholder="0" aria-label={label} value={on ? (amount ? num(amount) : "") : num(start)} oninput={(e) => change(readNumber(e.currentTarget))} /></span>
     {/if}
   </span>
 </div>

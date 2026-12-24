@@ -3,7 +3,7 @@ BillDebtors = {}
 --@ Everybody who is here and has a bill, with their bills in memory. Players without one are in no list, so money that comes in
 --@ costs them one look into a table and nothing else
 
-local Debtors, Bill, Split, Grace, People, Payments = BillDebtors, BillBill, BillSplit, BillGrace, BillPeople, BillPayments
+local Debtors, Bill, Split, Grace, Plan, Penalty, People, Payments = BillDebtors, BillBill, BillSplit, BillGrace, BillPlan, BillPenalty, BillPeople, BillPayments
 
 local book <const> = BillBook.new(Config, function(what, text)
     Console.warning("config", "%s %s", what, text)
@@ -16,6 +16,8 @@ local GATHER <const> = 500
 local TOGETHER <const> = 200
 --@ How long until bills that could not be read are tried again, in seconds
 local AGAIN <const> = 15
+--@ How long a bill is overdue before its days count, in seconds
+local SETTLES <const> = 60
 
 local byUid, byPlayer = {}, {}
 --@ Players who came and were not read yet: { [playerId] = number of the visit }. The next character on an id is another visit
@@ -31,6 +33,8 @@ Debtors.collect = nil
 Debtors.show = nil
 --@ Set by server/issue.lua: nobody accepted an invoice in time
 Debtors.expired = nil
+--@ Set by server/days.lua: another day with an overdue bill, and somebody with bills who came
+Debtors.daily, Debtors.arrived = nil, nil
 
 local function show(playerId)
     if playerId and Debtors.show then
@@ -52,11 +56,68 @@ function Debtors.known(playerId)
     return ready and not coming[playerId] and not (debtor and debtor.stale)
 end
 
+---@param over boolean|nil only the ones that can be taken by itself now. What is paid in instalments is not one of them
 ---@return table[] the bills that have to be paid, the ones that waited longest first
 function Debtors.open(debtor, over)
     local out, now = {}, os.time()
     for _, bill in pairs(debtor.bills) do
-        if Bill.isOpen(bill) and Split.owed(bill) > 0 and (not over or not debtor.start and Grace.over(bill, now)) then
+        if Bill.isOpen(bill) and Split.owed(bill) > 0 and (not over or not debtor.start and not bill.plan and Grace.over(bill, now)) then
+            out[#out + 1] = bill
+        end
+    end
+    return Split.sort(out)
+end
+
+--@ The instalments of somebody, nil without any
+---@return table|nil { left, next, bills, owed, amount = the next one }
+function Debtors.plan(debtor)
+    local bills = {}
+    if not debtor or not debtor.plan then
+        return nil
+    end
+    for _, bill in pairs(debtor.bills) do
+        if bill.plan and Bill.isOpen(bill) and Split.owed(bill) > 0 then
+            bills[#bills + 1] = bill
+        end
+    end
+    if #bills == 0 then
+        return nil
+    end
+    local owed = Split.total(bills)
+    return { left = debtor.plan.left, next = debtor.plan.next, bills = Split.sort(bills), owed = owed, amount = Plan.part(owed, debtor.plan.left) }
+end
+
+---@param bills table[] what is paid in instalments from now on
+function Debtors.planned(debtor, bills, left, next)
+    debtor.plan = { left = left, next = next }
+    for _, bill in ipairs(bills) do
+        bill.plan = true
+    end
+    show(debtor.playerId)
+end
+
+--@ No instalments any more, everything they were for is due
+function Debtors.planOver(debtor)
+    local now = os.time()
+    debtor.plan = nil
+    for _, bill in pairs(debtor.bills) do
+        if bill.plan then
+            bill.plan, bill.due, bill.left, bill.over = false, now, 0, nil
+        end
+    end
+    show(debtor.playerId)
+end
+
+--@ Whether a bill has to be paid since a while: its time is over, and no instalments are paid for it
+local function overdue(bill)
+    return bill.over == true and not bill.plan and Bill.isOpen(bill) and Split.owed(bill) > 0
+end
+
+---@return table[]
+function Debtors.overdue(debtor)
+    local out = {}
+    for _, bill in pairs(debtor.bills) do
+        if overdue(bill) then
             out[#out + 1] = bill
         end
     end
@@ -92,7 +153,7 @@ end
 local function timeOf(debtor, list)
     local now = os.time()
     for _, bill in pairs(debtor.bills) do
-        if bill.due and Bill.isOpen(bill) then
+        if bill.due and not bill.plan and Bill.isOpen(bill) then
             local left = math.min(bill.left, Grace.left(bill.due, now))
             if left < bill.left then
                 bill.left = left
@@ -131,6 +192,9 @@ local function begin(debtor)
     if #unseen > 0 then
         Config.DatabaseSeen(unseen, now)
     end
+    if Debtors.arrived then
+        Debtors.arrived(debtor)
+    end
 end
 
 local function aside(run, ...)
@@ -143,7 +207,25 @@ local function aside(run, ...)
     end)
 end
 
-local function look(debtor, now)
+--@ Counts the days, once for each one somebody is here with an overdue bill
+---@param late integer|nil since when the oldest one is overdue
+local function count(debtor, late, now, today)
+    if not Debtors.daily then
+        return
+    end
+    --@ Most bills are paid the moment their time is over, those need no day
+    if late and debtor.day ~= today and late + SETTLES <= now then
+        local before = debtor.day
+        debtor.day = today
+        aside(Debtors.daily, debtor, today, before)
+    elseif not late and debtor.day > 0 then
+        debtor.day, debtor.days = 0, 0
+        aside(Debtors.daily, debtor, 0, 0)
+    end
+end
+
+---@param today integer see BillPenalty.day
+local function look(debtor, now, today)
     if debtor.stale then
         if debtor.stale <= now then
             debtor.stale = now + AGAIN
@@ -160,13 +242,15 @@ local function look(debtor, now)
         aside(begin, debtor)
         why = features.collect and features.collect.join and "join"
     end
+    local late, instalments = nil, false
     for _, bill in pairs(debtor.bills) do
+        instalments = instalments or bill.plan and Bill.isOpen(bill)
         if bill.state == Bill.ASKED then
             if bill.answer and bill.answer <= now then
                 bill.answer = nil
                 aside(Debtors.expired, debtor, bill)
             end
-        elseif not bill.over and Bill.isOpen(bill) and Grace.over(bill, now) then
+        elseif not bill.over and not bill.plan and Bill.isOpen(bill) and Grace.over(bill, now) then
             bill.over = true
             if not why then
                 why = features.collect and features.collect.due and "due"
@@ -174,6 +258,14 @@ local function look(debtor, now)
             TriggerEvent("raven_billing:overdue", Debtors.shown(bill, debtor.person))
             show(debtor.playerId)
         end
+        if overdue(bill) then
+            late = math.min(late or bill.due, bill.due)
+        end
+    end
+    count(debtor, late, now, today)
+    local due = features.collect and instalments and debtor.plan and debtor.plan.next <= now
+    if due then
+        why = why or "plan"
     end
     if debtor.income and debtor.income <= now then
         debtor.income = nil
@@ -188,7 +280,7 @@ local function look(debtor, now)
     if debtor.want and Debtors.collect and not debtor.busy and active < collect.atOnce then
         local reason = debtor.want
         debtor.want = nil
-        if #Debtors.open(debtor, true) == 0 then
+        if not due and #Debtors.open(debtor, true) == 0 then
             return
         end
         debtor.busy, active = true, active + 1
@@ -211,11 +303,12 @@ local function tick()
     CreateThread(function()
         while next(byUid) do
             local now, list = os.time(), {}
+            local today = Penalty.day(now)
             for _, debtor in pairs(byUid) do
                 list[#list + 1] = debtor
             end
             for _, debtor in ipairs(list) do
-                local ok, problem = pcall(look, debtor, now)
+                local ok, problem = pcall(look, debtor, now, today)
                 if not ok then
                     Console.error("bills", "%s", tostring(problem))
                 end
@@ -248,7 +341,7 @@ local function debtorOf(person, playerId)
     if debtor then
         return debtor
     end
-    debtor = { person = person, playerId = playerId, bills = {}, sweep = os.time() + collect.sweep }
+    debtor = { person = person, playerId = playerId, bills = {}, sweep = os.time() + collect.sweep, day = 0, days = 0 }
     byUid[person.uid], byPlayer[playerId] = debtor, debtor
     tick()
     return debtor
@@ -292,11 +385,27 @@ function Debtors.remove(debtor, bill)
     show(debtor.playerId)
 end
 
---@ All the time that was left is gone
+--@ A bill costs less now, see BillCancel.lower
+function Debtors.lowered(person, now)
+    touched(person.identifier)
+    local debtor = byUid[person.uid]
+    local bill = debtor and debtor.bills[now.id]
+    if not bill then
+        return
+    end
+    bill.amount, bill.paid, bill.fee, bill.fight, bill.state = now.amount, now.paid, now.fee, now.fight, now.state
+    if bill.state == Bill.PAID then
+        Debtors.remove(debtor, bill)
+    else
+        show(debtor.playerId)
+    end
+end
+
+--@ All the time that was left is gone. Instalments go on
 function Debtors.now(debtor)
     local now, list = os.time(), {}
     for _, bill in pairs(debtor.bills) do
-        if Bill.isOpen(bill) and not Grace.over(bill, now) then
+        if Bill.isOpen(bill) and not bill.plan and not Grace.over(bill, now) then
             bill.due, bill.left = now, 0
             list[#list + 1] = { bill.id, 0 }
         end
@@ -320,6 +429,9 @@ local function put(person, playerId, rows, start)
     local debtor = debtorOf(person, playerId)
     local old = debtor.bills
     debtor.stale, debtor.bills = nil, {}
+    local about = rows[1]
+    debtor.day, debtor.days = tonumber(about.day) or 0, tonumber(about.days) or 0
+    debtor.plan = (tonumber(about.plan_next) or 0) > 0 and { left = tonumber(about.plan_left) or 0, next = tonumber(about.plan_next) } or nil
     if start then
         debtor.start = start
     end
@@ -327,7 +439,8 @@ local function put(person, playerId, rows, start)
         debtor.bills[bill.id] = bill
         local known = old[bill.id]
         if known and known.state == bill.state and known.due then
-            bill.due, bill.over, bill.left = known.due, known.over, math.min(bill.left, known.left)
+            bill.left = math.min(bill.left, known.left)
+            bill.due, bill.over = math.min(known.due, Grace.due(bill.left, math.max(os.time(), debtor.start or 0))), known.over
         else
             clock(debtor, bill)
         end
@@ -534,6 +647,8 @@ function Debtors.shown(bill, person)
         id = bill.id, kind = Bill.KINDS[bill.kind], agency = bill.agency ~= "" and bill.agency or nil, amount = bill.amount, paid = bill.paid, owed = Bill.isOpen(bill) and Split.owed(bill) or 0,
         state = Bill.STATES[bill.state], player = person and person.identifier, issuer = bill.issuer_name, reasons = reasons, note = bill.note ~= "" and bill.note or nil,
         created = bill.created, closed = bill.closed ~= 0 and bill.closed or nil, left = Bill.isOpen(bill) and (bill.due and Grace.left(bill.due, os.time()) or bill.left) or nil,
+        fee = (bill.fee or 0) > 0 and bill.fee or nil, instalments = bill.plan == true or nil, dispute = BillDispute.STATES[bill.fight or 0],
+        verdict = bill.verdict ~= "" and bill.verdict or nil,
     }
 end
 

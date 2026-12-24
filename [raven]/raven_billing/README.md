@@ -14,7 +14,11 @@ Bills for a server on raven_core: fines, invoices, bills of staff and of other s
 - A slip in the corner says how much was taken from where, what is still owed and what is left
 - What was paid waits before the agency gets it, until two days after the player saw the bill, so a cancelled one can give it back
 - Staff can write and cancel any bill, an agency its own ones from the grade you choose
+- A player can say once that a bill is wrong. A leader of the agency decides, never the one who wrote it: the bill stays, costs less or is gone, and what was paid too much goes back
+- A large debt can be paid in instalments, the first one at once
+- A window for the leaders of an agency: disputes, who does not pay, what came in day by day, and who writes how many bills
 - Whoever owes money can not hide it in a vault, a trunk or with a friend
+- Whoever does not pay for days can lose more: no vehicle out of the garage, no trade in shops, a fee for each day, and the agency hears when they come to the server. These four are off until you turn them on
 - Every one of these can be turned off
 - Exports, events and hooks for other scripts, and logs of everything
 
@@ -25,6 +29,7 @@ Bills for a server on raven_core: fines, invoices, bills of staff and of other s
 - The money of an agency and a refund have a number too. Asking the bank again with the same one does nothing
 - A bank that does not answer holds nobody up. The payment waits and is asked again, and the console says so after an hour
 - Somebody who is away gets a refund when they come back
+- When a bill gets cheaper, what still waits here goes back first. Only the rest is asked from the agency, and when it does not have that much nothing changes and the judge is told
 - The server checks the distance, the job, the grade, the reason, the price and the limits. The window only sends which reason and how much
 
 ## Requirements
@@ -45,13 +50,16 @@ ensure raven_banking
 ensure raven_billing
 ```
 
-The tables are made on the first start, or run `sql/raven_billing.sql` yourself. Bills of another script are not taken over.
+The tables are made on the first start, or run `sql/raven_billing.sql` yourself. Bills of another script are not taken over. A newer version adds its columns by itself.
+
+Coming from 1.0.0 with your own config: disputes, instalments, the window of the leaders and everything about debtors stay off until `config.features.lua` names them, and the new texts have to be in your `config.locale.lua`.
 
 Staff need these rights. A group with the ace `command` has them already.
 
 ```
 add_ace group.admin command.adminbill allow
 add_ace group.admin command.cancelbill allow
+add_ace group.admin command.judgebill allow
 ```
 
 ## Commands
@@ -60,8 +68,11 @@ add_ace group.admin command.cancelbill allow
 | --- | --- | --- |
 | `/bills` | everybody | What they owe and what is over |
 | `/writebill` | the jobs in `config.agencies.lua` | The pad |
+| `/billoffice` | the grade `office` of an agency | Disputes, debtors, income and writers |
 | `/adminbill <player id or identifier> <amount> <reason>` | staff, the console | The money is taken at once, or with the next that comes in |
 | `/cancelbill <number> <reason>` | staff, the console, and the grade `cancel` of an agency for its own bills | Removes a bill of any agency. What was paid goes back to the player |
+| `/judgebill` | staff, the console | The disputes nobody decided yet |
+| `/judgebill <number> <keep, cancel or the new amount> <reason>` | staff, the console | Decides about one of them |
 
 The number stands on every bill and in the logs. Nobody cancels a bill of their own through an agency. The names and keys are in `config.general.lua`.
 
@@ -97,6 +108,8 @@ taxi = {
     },
     account = "job:taxi",
     cancel = 2,
+    judge = 2,      -- decides about disputes, the same as cancel when it is left out
+    office = 2,     -- opens the window of the leaders, the same as cancel when it is left out
 },
 ```
 
@@ -128,6 +141,45 @@ Config.Hooks.WillMove = function(playerId, action, account, amount, target)
 end
 ```
 
+### Disputes
+
+A player has `dispute.hours` after they saw a bill to say what is wrong with it, once for each bill, also when it is paid already. The money is still taken meanwhile, and it stays here at least that long, and until somebody decided. Nobody decides about a bill they wrote or have to pay. After `dispute.staff` hours without an answer only staff can decide, and bills without an agency go to staff at once.
+
+### Instalments
+
+Only for more than `plan.least`, for all bills together or for one that is large enough alone. The first part is paid at once and the others follow every `plan.hours`, by themselves. Bills in instalments are not overdue. When one can not be paid the agreement ends and everything is due.
+
+### Who does not pay
+
+A day counts when the player was in the game while a bill was overdue. `debtors`, `garage`, `shops`, `arrive` and `late` in `config.features.lua` start after the number of days you choose, and are over once the player paid or pays in instalments.
+
+`garage` and `shops` answer other scripts. For raven_garage put this into its `config.functions.server.lua`:
+
+```lua
+Config.Hooks.CanUse = function(playerId, kind, def)
+    if kind == "garage" and GetResourceState("raven_billing") == "started" then
+        local ok, blocked = pcall(function()
+            return exports.raven_billing:isBlocked(playerId, "garage")
+        end)
+        return not (ok and blocked)
+    end
+    return true
+end
+```
+
+The garage only says that they have no access, so tell them why yourself when you like. For raven_economy put this before the last `return true` of `Config.Hooks.CanTrade`:
+
+```lua
+if GetResourceState("raven_billing") == "started" then
+    local ok, blocked, text = pcall(function()
+        return exports.raven_billing:isBlocked(playerId, "shops", shop.id)
+    end)
+    if ok and blocked then
+        return false, text
+    end
+end
+```
+
 ### Another bank
 
 `Config.Bank` in `config.functions.server.lua` has three functions: the accounts of a player, whether an account exists, and changing one. The last one gets a reference, and the same reference again must do nothing and answer like the first time. Its fifth value `again` is true when the reference may have been sent before. Answer `nil` when you do not know what happened to it, then it is asked again. `false` means that no money moved.
@@ -141,14 +193,18 @@ On the server. A player is a player id, or an identifier also for somebody who i
 | `create(player, data)` | Writes a bill, answers its number |
 | `cancel(bill, reason)` | What was paid goes back, answers how much |
 | `pay(player, bill, amount, from)` | `bill` nil pays all of them, `amount` nil what is left. `from` is `"money"`, `"bank"` or the number of an account, nil takes the order of the config. The player has to be here |
+| `dispute(player, bill, text)` | Says that a bill is wrong. The player has to be here |
+| `judge(bill, verdict, amount, reason)` | Decides about it like staff does: `"keep"`, `"lower"` with the new amount, or `"cancel"`. Answers what goes back |
+| `plan(player, bill, count, from)` | Pays the first of several instalments, `bill` nil is everything they owe. The player has to be here |
+| `getPlan(player)` | `{ left, next, amount, owed, bills }`, nil when there are none |
 | `accept(player, bill, accepted)` | Answers an invoice, `false` declines it |
 | `getDebt(player)` | What they have to pay |
 | `getBills(player, filter)` | `filter` is `{ state = "open" or "closed", count = 20, before = number }` |
 | `getBill(bill)` | One of them, whoever it belongs to. Who may see it is up to you |
 | `getSources(player)` | Where they can pay from: `{ { id, name, balance }, ... }`. `id` is `from` in `pay` |
-| `getInfo()` | What the config offers, for a window of your own: `{ currency, history, others, pay }`, `pay` is `false` or `{ part, all, choose }` |
-| `isBlocked(player, act, amount)` | Whether they may put money into a `"vault"` or `"trunk"` or send it with the `"bank"`, and a text that says why not |
-| `open(player, window)` | `"bills"` or `"pad"` |
+| `getInfo()` | What the config offers, for a window of your own: `{ currency, history, others, pay, dispute, plan }`. `pay` is `false` or `{ part, all, choose }`, `dispute` is `false` or `{ hours, letters }`, `plan` is `false` or `{ least, most, hours }` |
+| `isBlocked(player, act, amount)` | Whether they may put money into a `"vault"` or `"trunk"` or send it with the `"bank"`, whether they get no vehicle (`"garage"`) or can not trade (`"shops"`, `amount` is the id of the shop), and a text that says why not |
+| `open(player, window)` | `"bills"`, `"pad"` or `"office"` |
 
 ```lua
 local ok, number = exports.raven_billing:create(source, {
@@ -173,12 +229,14 @@ On the server. `bill` is a table like the ones of `getBills`.
 | `raven_billing:paid` | `bill, amount, byItself` |
 | `raven_billing:overdue` | `bill` |
 | `raven_billing:cancelled` | `bill, reason, refund` |
+| `raven_billing:disputed` | `bill, text` |
+| `raven_billing:judged` | `bill, verdict, text, refund` |
 
 `pay` can answer `pay_waits`: the bank did not say what happened. It is finished or taken back later, and `raven_billing:paid` comes when it was paid. A phone that shows a new or a cancelled bill itself calls `CancelEvent()` in the event, then the message of raven_billing is left out.
 
 ### Hooks
 
-In `config/functions/`. `WillIssue`, `WillPay` and `WillCancel` can refuse, `CanCollect` holds back taking money by itself, `Issued`, `Paid` and `Cancelled` tell what happened.
+In `config/functions/`. `WillIssue`, `WillPay`, `WillPlan`, `WillDispute`, `WillJudge` and `WillCancel` can refuse, `CanCollect` holds back taking money by itself, `Issued`, `Paid`, `Disputed`, `Judged` and `Cancelled` tell what happened.
 
 ## Tests
 
@@ -187,4 +245,4 @@ cd ../../tools/loadtest && npm install
 node ../unit/run.js "[raven]/raven_billing/tests/money_test.lua"
 ```
 
-`money_test` stops the server at every step of a payment, a refund and a payout. `random_test` runs tens of thousands of random moves and compares the money before and after.
+The files that start with `money` stop the server at every step of a payment, an instalment, a decision, a refund and a payout. The ones that start with `random` run tens of thousands of random moves, also with a failing bank and with crashes, and compare the money before and after.

@@ -7,7 +7,7 @@ for _, file in ipairs({ "general", "locale", "features", "agencies", "collect", 
     end
     load_module("raven_billing/config/config." .. file .. ".lua")
 end
-for _, file in ipairs({ "bill", "split", "grace", "features", "wire", "issue", "book" }) do
+for _, file in ipairs({ "bill", "split", "grace", "dispute", "plan", "penalty", "features", "wire", "issue", "book" }) do
     load_module("raven_billing/shared/domain/" .. file .. ".lua")
 end
 
@@ -231,6 +231,108 @@ test("switches", function()
         config.Features.fine, config.Features.points = false, false
     end)
     eq({ off.writes(off.agency("police")), off.has(1), #off.points }, { {}, false, 0 })
+end)
+
+test("what a config of an older version does not name stays off", function()
+    local out = Features.read({}, function() end)
+    eq({ out.dispute, out.plan, out.office, out.debtors, out.garage, out.shops, out.arrive, out.late }, { false, false, false, false, false, false, false, false })
+    out = Features.read({ garage = true, late = { percent = 10 }, plan = true }, function() end)
+    eq({ out.garage, out.late, out.plan }, { { days = 3, amount = 0, duty = true }, { percent = 10, most = 50 }, { least = 50000, most = 5, hours = 24 } })
+end)
+
+test("disputes and instalments fit to the rest of the config", function()
+    local book, said = read(function(config)
+        config.Features.hold, config.Features.dispute = { hours = 10 }, { hours = 30, kinds = { "fine", "tax" } }
+        config.Features.collect = false
+        config.Agencies.police.judge, config.Agencies.police.office = nil, "boss"
+    end)
+    eq({ book.features.hold.hours, book.features.dispute.kinds, book.features.plan }, { 30, { true }, false })
+    local police = book.agency("police")
+    eq({ police.judge, police.office }, { police.cancel, false })
+    local all = table.concat(said, "\n")
+    for _, part in ipairs({ "dispute.kinds does not know tax", "hold.hours is shorter", "plan needs collect" }) do
+        assert(all:find(part, 1, true), "nothing said about: " .. part .. "\n" .. all)
+    end
+end)
+
+test("how long a bill can be disputed", function()
+    local rules = { hours = 2, kinds = { [1] = true } }
+    local function left(change)
+        local bill = { kind = 1, state = Bill.OPEN, seen = 19000 }
+        for k, v in pairs(change) do
+            bill[k] = v
+        end
+        return BillDispute.left(bill, 20000, rules)
+    end
+    eq({ left({}), left({ seen = 0 }), left({ state = Bill.PAID }) }, { 6200, 7200, 6200 })
+    eq({ left({ seen = 12800 }) or "none", left({ seen = 12801 }), left({ kind = 2 }) or "none", left({ fight = 2 }) or "none", left({ state = Bill.CANCELLED }) or "none", left({ state = Bill.ASKED }) or "none" },
+        { "none", 1, "none", "none", "none", "none" })
+    eq(BillDispute.left({ kind = 1, state = Bill.OPEN }, 20000, false), nil)
+end)
+
+test("nobody decides about their own bill", function()
+    local about, judge = { uid = 1, issuer = 2, agency = 5 }, { uid = 3, agency = 5, grade = 4 }
+    local barred = BillDispute.barred
+    eq(barred(about, judge, 4), nil)
+    eq({ barred(about, judge, 5), barred(about, judge, false), barred(about, { uid = 3, agency = 6, grade = 9 }, 0) }, { "no_access", "no_access", "not_your_agency" })
+    eq({ barred(about, { uid = 2, agency = 5, grade = 9 }, 0), barred(about, { uid = 1, agency = 5, grade = 9 }, 0) }, { "judge_own", "not_yourself" })
+    eq(barred({ uid = 1, issuer = 2, agency = 5, passed = true }, judge, 0), "dispute_passed")
+end)
+
+test("twenty thousand random cuts: exactly the sum goes back, what still waits here first", function()
+    math.randomseed(20261225)
+    for _ = 1, 20000 do
+        local parts, all, here = {}, 0, 0
+        for i = 1, math.random(0, 6) do
+            local amount, out = math.random(1, 9000), math.random(2) == 1
+            parts[i], all, here = { payment = i, amount = amount, out = out }, all + amount, here + (out and 0 or amount)
+        end
+        local sum = math.random(0, all + 50)
+        local cuts, claw = BillDispute.cuts(parts, sum)
+        if sum > all then
+            eq(cuts, nil)
+        else
+            local cut, seen = 0, {}
+            for _, row in ipairs(cuts) do
+                local part = parts[row.payment]
+                assert(not seen[row.payment] and row.amount > 0 and row.amount <= part.amount)
+                eq(row.all, row.amount == part.amount)
+                cut, seen[row.payment] = cut + row.amount, true
+            end
+            eq({ cut, claw }, { sum, math.max(0, sum - here) })
+        end
+    end
+end)
+
+test("instalments always end at nothing, whatever is paid in between", function()
+    local rules = { least = 1000, most = 5 }
+    eq({ BillPlan.barred(1000, 2, rules), BillPlan.barred(1001, 1, rules), BillPlan.barred(1001, 6, rules), BillPlan.barred(1001, 2.0, rules), BillPlan.barred(1001, "2", rules) },
+        { "plan_small", "refused", "refused", "refused", "refused" })
+    eq(BillPlan.barred(1001, 5, rules), nil)
+    for _ = 1, 20000 do
+        local owed, count, last = math.random(1001, 10 ^ math.random(4, 11) // 1), math.random(2, 30), math.huge
+        for left = count, 1, -1 do
+            local part = BillPlan.part(owed, left)
+            assert(part >= 0 and part <= owed and part <= last)
+            owed, last = owed - part, part
+            if math.random(5) == 1 then
+                owed = owed - math.random(0, owed)
+            end
+        end
+        eq(owed, 0)
+    end
+end)
+
+test("days, limits and the fee of a late bill", function()
+    eq(BillPenalty.day(os.time({ year = 2026, month = 12, day = 5, hour = 12 })), 20261205)
+    local rule = { days = 3, amount = 500 }
+    eq({ BillPenalty.on(rule, 3, 500), BillPenalty.on(rule, 2, 500), BillPenalty.on(rule, 3, 499), BillPenalty.on(false, 9, 999), BillPenalty.on({ days = 0, amount = 0 }, 0, 0) }, { true, false, false, false, false })
+    local bill, late = { amount = 1010, fee = 0 }, { percent = 20, most = 50 }
+    for _ = 1, 10 do
+        local more = BillPenalty.fee(bill, late)
+        bill.amount, bill.fee = bill.amount + more, bill.fee + more
+    end
+    eq({ bill.fee, bill.amount }, { 505, 1515 })
 end)
 
 test("rows travel and come back the same", function()

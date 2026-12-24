@@ -40,6 +40,38 @@ export function payment({ need, have, typed, part }) {
   return { amount, why };
 }
 
+// The same sums as shared/domain/plan.lua
+export function instalments(owes, count) {
+  const first = Math.ceil(owes / count);
+  return { first, next: count > 1 ? Math.ceil((owes - first) / (count - 1)) : 0 };
+}
+
+export function splits(bills, rule, all) {
+  const open = bills.filter(payable);
+  const have = debt(open);
+  if (!rule || have <= rule.least) return [];
+  if (open.length === 1) return [{ key: 0, name: titleOf(open[0]), have }];
+  return [{ key: 0, name: all, have }, ...open.filter((bill) => owed(bill) > rule.least).map((bill) => ({ key: bill.id, name: titleOf(bill), have: owed(bill) }))];
+}
+
+// The case that is shown stays. When it is gone the one that took its place comes, or the last one
+export function caseAt(cases, id, before) {
+  const place = cases.findIndex((entry) => entry.id === id);
+  return place >= 0 ? place : Math.max(0, Math.min(before, cases.length - 1));
+}
+
+export function judged(entry, verdict, amount) {
+  if (!entry || !verdict) return { back: 0, why: "none" };
+  if (verdict === "keep") return { back: 0, why: null };
+  if (verdict === "cancel") return { back: entry.paid, why: null };
+  return { back: Math.max(0, entry.paid - amount), why: amount < 1 ? "empty" : amount >= entry.amount ? "over" : null };
+}
+
+export function heights(values) {
+  const most = Math.max(...values, 0);
+  return values.map((value) => (most > 0 && value > 0 ? Math.max(0.02, value / most) : 0));
+}
+
 export function draft(page, picked, own) {
   const lines = [];
   const wrong = new Set();

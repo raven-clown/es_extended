@@ -21,7 +21,7 @@ local function told(name)
 end
 
 local function short(config)
-    config.Features.hold = { hours = 1 }
+    config.Features.hold, config.Features.dispute = { hours = 1 }, { hours = 1 }
 end
 
 test("a bill that is paid before its time started still reaches the agency", function()

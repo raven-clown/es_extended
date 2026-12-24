@@ -22,6 +22,22 @@ Config.Hooks.WillCancel = function(playerId, bill, reason)
     return true
 end
 
+--@ Before a player disputes a bill, text is what they wrote
+Config.Hooks.WillDispute = function(playerId, bill, text)
+    return true
+end
+
+--@ Before somebody decides about it. verdict is "keep", "lower" or "cancel", amount what the bill would cost with "lower".
+--@ playerId is nil when a script or the console does it
+Config.Hooks.WillJudge = function(playerId, bill, verdict, amount)
+    return true
+end
+
+--@ Before a player pays the first of several instalments. bills is a list of them, amount the first instalment
+Config.Hooks.WillPlan = function(playerId, bills, count, amount)
+    return true
+end
+
 --@ Whether the money of a player can be taken by itself right now. Return false to wait, it is tried again with the next look.
 --@ Example: not during an event of yours
 Config.Hooks.CanCollect = function(playerId)
@@ -41,6 +57,13 @@ Config.Hooks.Paid = function(bill, amount, byItself)
 end
 
 Config.Hooks.Cancelled = function(bill, reason, refund)
+end
+
+Config.Hooks.Disputed = function(bill, text)
+end
+
+--@ refund is what goes back to the player
+Config.Hooks.Judged = function(bill, verdict, text, refund)
 end
 
 --@ True when the player is dead

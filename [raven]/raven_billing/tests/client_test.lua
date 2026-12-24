@@ -97,7 +97,7 @@ local function boot(change)
     if change then
         change(Config)
     end
-    for _, file in ipairs({ "bill", "split", "grace", "features", "wire", "issue", "book" }) do
+    for _, file in ipairs({ "bill", "split", "grace", "issue", "dispute", "plan", "penalty", "features", "wire", "book" }) do
         load_module("raven_billing/shared/domain/" .. file .. ".lua")
     end
     RavenPoints = {
@@ -297,6 +297,59 @@ test("changes reach the window of the bills only", function()
     openPad()
     world.handlers["raven_billing:bills"]({}, 800, 4000)
     eq(#messages("bills"), 1)
+end)
+
+test("a bill says what became of its dispute, and instalments show when the next one is due", function()
+    boot(function(config)
+        config.DisputeMost = 90
+    end)
+    world.commands.bills()
+    local rows = { row({ argue = 500, fee = 40 }), row({ id = 8, fight = BillDispute.LOWERED, verdict = "Half of it", plan = true }) }
+    world.handlers["raven_billing:window"](1, { rows, 1, 2, {}, false, {}, { 3, 86000, 250 } })
+    local page = world.page[1]
+    eq({ page.bills[1].argue, page.bills[1].fight, page.bills[1].fee, page.bills[2].fight, page.bills[2].verdict, page.bills[2].plan }, { 500, nil, 40, "lowered", "Half of it", true })
+    eq({ page.plan, page.letters, page.rules.split }, { { left = 3, seconds = 86000, amount = 250 }, 90, { least = 50000, most = 5, seconds = 86400 } })
+    world.handlers["raven_billing:bills"]({}, 1, 2, false)
+    eq(messages("bills")[1].plan, false)
+    world.nui.dispute({ id = 7, text = "I was not there" })
+    eq({ last()[3], last()[4], last()[5] }, { BillWire.DOES.dispute, 7, "I was not there" })
+    world.nui.dispute({ id = 7, text = {} })
+    eq(last()[5], nil)
+    world.nui.plan({ count = 4, from = "bank" })
+    eq({ last()[3], last()[4], last()[5], last()[6] }, { BillWire.DOES.plan, 0, 4, 2 })
+end)
+
+test("the window of the leaders", function()
+    boot()
+    world.commands.billoffice()
+    eq({ last()[1], last()[2] }, { "raven_billing:open", BillWire.WINDOWS.office })
+    local case = BillWire.disputes.pack({ id = 9, kind = 1, amount = 800, paid = 100, issuer = "Omar B.", name = "Sara Berg", asked = 1700000000, text = "No", lines = { { 1, 800 } }, x = 1, y = 2, created = 1700000000 })
+    local debtor = BillWire.debtors.pack({ uid = 4, name = "Sara Berg", days = 2, count = 1, owed = 700, since = 1700000000, here = true })
+    local writer = BillWire.writers.pack({ name = "Omar B.", count = 5, sum = 4000, cancelled = 1, lowered = 0 })
+    world.handlers["raven_billing:window"](BillWire.WINDOWS.office, { police(), { case }, { debtor }, true, { 5, 6 }, 1700000000, 50, 700, { writer }, true })
+    local page = world.page[1]
+    eq({ page.screen, page.agency, page.more, page.income, page.held, page.open, page.judge }, { "office", Config.Agencies.police.label, true, { 5, 6 }, 50, 700, true })
+    eq({ page.disputes[1].text, page.disputes[1].kind, page.disputes[1].lines[1].label, page.disputes[1].where }, { "No", "fine", Config.Agencies.police.templates[1].label, "Vespucci Boulevard" })
+    eq({ page.debtors[1].owed, page.debtors[1].here, page.writers[1].cancelled }, { 700, true, 1 })
+    world.handlers["raven_billing:disputes"]({})
+    eq(messages("disputes")[1].disputes, {})
+    local box = world.nui.judge({ id = 9, verdict = 2, amount = 300, text = "Half" })
+    eq({ last()[3], last()[4], last()[5], last()[6], last()[7] }, { BillWire.DOES.judge, 9, 2, 300, "Half" })
+    world.handlers["raven_billing:answer"](last()[2], true, 100)
+    eq({ box.value.ok, box.value.amount }, { true, 100 })
+    box = world.nui.debtors({ from = 30 })
+    eq({ last()[1], last()[3], last()[4] }, { "raven_billing:read", BillWire.READS.debtors, 30 })
+    world.handlers["raven_billing:answer"](last()[2], true, { debtor }, false)
+    eq({ box.value.rows[1].name, box.value.more }, { "Sara Berg", false })
+    eq(world.nui.pay({ id = 7 }).value.ok, false, "not from this window")
+end)
+
+test("a part of the office that is off is false for the page", function()
+    boot()
+    world.commands.billoffice()
+    world.handlers["raven_billing:window"](BillWire.WINDOWS.office, { police(), false, false, false, false, 0, 0, 0, false, false })
+    local page = world.page[1]
+    eq({ page.disputes, page.debtors, page.income, page.writers, page.judge }, { false, false, false, false, false })
 end)
 
 test("closing answers everybody who waits and tells the server", function()

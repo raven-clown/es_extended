@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { addSlip, arranged, debt, draft, merge, owed, payable, payment, sorted, sources, titleOf } from "../src/lib/rules.js";
+import { addSlip, arranged, caseAt, debt, draft, heights, instalments, judged, merge, owed, payable, payment, sorted, sources, splits, titleOf } from "../src/lib/rules.js";
 import { countdown, digits, fill, num, when } from "../src/lib/format.js";
 
 const bill = (id, state = "open", left = 100, rest = {}) => ({ id, state, left, amount: 500, paid: 0, held: 0, lines: [], ...rest });
@@ -61,6 +61,53 @@ test("a draft knows its lines, its range and the limit of the rank", () => {
   assert.equal(draft({ ...page, rankMost: 0 }, { 1: 450, 2: 300 }, none).why, null);
   assert.equal(draft(page, {}, { on: true, text: "  ", amount: 5 }).why, "range");
   assert.deepEqual(draft(page, {}, { on: true, text: " Door ", amount: 5 }).lines, [{ index: 0, amount: 5, text: "Door" }]);
+});
+
+test("instalments cover the whole debt", () => {
+  assert.deepEqual(instalments(75200, 3), { first: 25067, next: 25067 });
+  assert.deepEqual(instalments(10, 4), { first: 3, next: 3 });
+  for (const owes of [50001, 75200, 99999999]) {
+    for (let count = 2; count <= 12; count += 1) {
+      let left = owes;
+      for (let n = count; n > 0; n -= 1) left -= Math.ceil(left / n);
+      assert.equal(left, 0);
+      const { first, next } = instalments(owes, count);
+      assert.ok(first + next * (count - 1) >= owes && next <= first);
+    }
+  }
+});
+
+test("only a debt over the limit is split, one bill alone when it is over it too", () => {
+  const rule = { least: 1000, most: 5 };
+  const big = { ...bill(1), amount: 1500, lines: [{ label: "Speeding" }] };
+  assert.deepEqual(splits([bill(1), bill(2)], rule, "All"), []);
+  assert.deepEqual(splits([big], false, "All"), []);
+  assert.deepEqual(splits([big], rule, "All"), [{ key: 0, name: "Speeding", have: 1500 }]);
+  assert.deepEqual(splits([big, bill(2), bill(3, "asked")], rule, "All"), [{ key: 0, name: "All", have: 2000 }, { key: 1, name: "Speeding", have: 1500 }]);
+});
+
+test("a decided case makes room for the next one", () => {
+  const cases = [{ id: 7 }, { id: 5 }, { id: 9 }];
+  assert.equal(caseAt(cases, 5, 0), 1);
+  assert.equal(caseAt([{ id: 7 }, { id: 9 }], 5, 1), 1);
+  assert.equal(caseAt([{ id: 7 }], 9, 1), 0);
+  assert.equal(caseAt([], 7, 0), 0);
+});
+
+test("a verdict knows what goes back to the player", () => {
+  const entry = { amount: 500, paid: 400 };
+  assert.deepEqual(judged(entry, null, 0), { back: 0, why: "none" });
+  assert.deepEqual(judged(entry, "keep", 0), { back: 0, why: null });
+  assert.deepEqual(judged(entry, "cancel", 0), { back: 400, why: null });
+  assert.deepEqual(judged(entry, "lower", 100), { back: 300, why: null });
+  assert.deepEqual(judged(entry, "lower", 450), { back: 0, why: null });
+  assert.equal(judged(entry, "lower", 500).why, "over");
+  assert.equal(judged(entry, "lower", 0).why, "empty");
+});
+
+test("bars of a day without money stay flat", () => {
+  assert.deepEqual(heights([0, 0]), [0, 0]);
+  assert.deepEqual(heights([50, 100, 0, 1]), [0.5, 1, 0, 0.02]);
 });
 
 test("a second slip adds up what was taken and shows the newest rest", () => {

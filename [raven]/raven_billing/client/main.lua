@@ -40,7 +40,7 @@ local function free(name)
     return allowed
 end
 
----@param name string "bills" or "pad"
+---@param name string "bills", "pad" or "office"
 ---@param point table|nil of the book
 ---@return boolean asked
 local function ask(name, point)
@@ -129,8 +129,12 @@ RegisterNetEvent("raven_billing:window", function(index, data)
     Window[name](place, data)
 end)
 
-RegisterNetEvent("raven_billing:bills", function(rows, cash, bank)
-    Window.update(rows, cash, bank)
+RegisterNetEvent("raven_billing:bills", function(rows, cash, bank, plan)
+    Window.update(rows, cash, bank, plan)
+end)
+
+RegisterNetEvent("raven_billing:disputes", function(rows)
+    Window.disputes(rows)
 end)
 
 RegisterNetEvent("raven_billing:answer", function(request, ok, ...)
@@ -168,7 +172,7 @@ AddEventHandler("onClientResourceStart", function(name)
     end
 end)
 
----@param name string|nil "bills" when left out, or "pad"
+---@param name string|nil "bills" when left out, "pad" or "office"
 ---@return boolean asked The server has to say yes as well
 exports("open", function(name)
     return ask(name or "bills")

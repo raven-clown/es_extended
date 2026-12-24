@@ -73,15 +73,21 @@ export function start(receive, mock, asked) {
   const world = {
     cash: has("poor") ? 120 : 3150,
     bank: has("poor") ? 900 : 84250,
-    bills: has("empty") ? [] : [
-      bill(4182, police, [[words.speeding, 3000], [words.weapon, 20000]], { paid: 9400, who: pick("Nolan P.", "ร.ต.อ. นนท์"), where: place, note: pick("Checkpoint, 184 in an 80 zone", "ตรวจที่ด่าน ขับ 184 ในเขต 80") }),
+    plan: has("plan") ? { left: 2, seconds: 81000, amount: 24800 } : false,
+    bills: has("empty") ? [] : has("rich") || has("plan") ? [
+      bill(4182, police, [[words.speeding, 5000], [words.weapon, 50000]], { paid: has("plan") ? 24800 : 0, argue: has("nodispute") ? null : 158400, plan: has("plan"), who: pick("Nolan P.", "ร.ต.อ. นนท์"), where: place, note: pick("Checkpoint, 184 in an 80 zone", "ตรวจที่ด่าน ขับ 184 ในเขต 80") }),
+      bill(4179, doctor, [[words.treatment, 6400]], { kind: "invoice", left: 1100, plan: has("plan"), fight: "open", who: pick("Dr. Pim S.", "หมอพิม"), where: place }),
+      bill(4177, police, [[words.parking, 12000]], { left: 0, plan: has("plan"), fight: "lowered", fee: 1000, verdict: pick("The camera had the wrong lane, so it costs half", "กล้องจับผิดเลน เลยลดให้ครึ่งหนึ่ง"), who: pick("Nolan P.", "ร.ต.อ. นนท์"), where: place }),
+      bill(4170, garage, [[words.repair, 1800]], { kind: "invoice", plan: has("plan"), left: 1500, fight: "kept", who: pick("Benny K.", "ช่างเบน"), where: place }),
+    ] : [
+      bill(4182, police, [[words.speeding, 3000], [words.weapon, 20000]], { paid: 9400, argue: 158400, who: pick("Nolan P.", "ร.ต.อ. นนท์"), where: place, note: pick("Checkpoint, 184 in an 80 zone", "ตรวจที่ด่าน ขับ 184 ในเขต 80") }),
       bill(4179, doctor, [[words.treatment, 2500]], { kind: "invoice", left: 1100, who: pick("Dr. Pim S.", "หมอพิม"), where: place }),
       bill(4185, garage, [[words.repair, 1800], [words.tow, 600]], { kind: "invoice", state: "asked", left: 96, who: pick("Benny K.", "ช่างเบน"), where: place }),
     ],
     over: has("empty") ? [] : [
       bill(4101, garage, [[words.repair, 1800]], { state: "paid", closed: now() - 3 * 86400 }),
-      bill(4077, police, [[words.parking, 500]], { state: "paid", auto: true, closed: now() - 5 * 86400 }),
-      bill(4052, doctor, [[words.treatment, 2500]], { state: "paid", closed: now() - 6 * 86400 }),
+      bill(4077, police, [[words.parking, 500]], { state: "paid", auto: true, argue: 40000, closed: now() - 5 * 86400 }),
+      bill(4052, doctor, [[words.treatment, 2500]], { state: "paid", closed: now() - 6 * 86400, fight: "kept", verdict: pick("The doctor was on the way for twenty minutes", "หมอออกไปรับถึงที่ ใช้เวลายี่สิบนาที") }),
       bill(4020, police, [[words.speeding, 3000]], { state: "cancelled", closed: now() - 8 * 86400 }),
       bill(3990, garage, [[words.tow, 700]], { state: "declined", closed: now() - 9 * 86400 }),
     ],
@@ -94,7 +100,7 @@ export function start(receive, mock, asked) {
     world.over = Array.from({ length: 20 }, (_, i) => bill(4900 - i, police, [[i % 6 ? words.parking : long, 500 + i]], { state: "paid", auto: i % 2 === 0, closed: now() - i * 40000 }));
   }
   const accounts = has("poor") ? [] : Array.from({ length: many ? 5 : 1 }, (_, i) => ({ number: String(1109033211 + i), name: i ? pick(`Savings ${i}`, `ออมทรัพย์ ${i}`) : pick("Boat", "ค่าเรือ"), balance: 310000 + i }));
-  const update = () => receive({ action: "bills", bills: world.bills.map((b) => ({ ...b })), cash: world.cash, bank: world.bank });
+  const update = () => receive({ action: "bills", bills: world.bills.map((b) => ({ ...b })), cash: world.cash, bank: world.bank, plan: world.plan });
 
   function pay(row, amount, from) {
     let left = amount;
@@ -118,6 +124,19 @@ export function start(receive, mock, asked) {
     { id: 44, name: pick("Maximiliana Featherstonehaugh-Montgomery", "เมธัสวรรณลักษณ์ กาญจนพิสุทธิ์วรกุล"), owes: 4 },
     ...Array.from({ length: many }, (_, i) => ({ id: 60 + i, name: `Player ${i + 1}`, owes: i % 3 })),
   ].slice(0, has("one") ? 1 : 99);
+
+  const longName = pick("Maximiliana Featherstonehaugh-Montgomery", "เมธัสวรรณลักษณ์ กาญจนพิสุทธิ์วรกุล");
+  const dispute = (id, name, lines, text, rest) => ({ ...bill(id, police, lines), name, text, who: pick("Nolan P.", "ร.ต.อ. นนท์"), where: place, asked: 5000, mine: false, passed: false, ...rest });
+  let cases = has("empty") ? [] : [
+    dispute(4182, pick("Theo Winter", "ธีรภัทร วงศ์สว่าง"), [[words.speeding, 3000], [words.weapon, 20000]], pick("I was not armed. The officer took the bag of my passenger and wrote it on me.", "ผมไม่ได้พกอาวุธ เจ้าหน้าที่ค้นกระเป๋าของคนนั่งข้างแล้วมาเขียนใส่ชื่อผม"), { paid: 21000, note: pick("Checkpoint, 184 in an 80 zone", "ตรวจที่ด่าน ขับ 184 ในเขต 80") }),
+    dispute(4180, pick("May Kessler", "เมย์ เกษม"), [[words.parking, 500]], pick("There was no sign.", "ตรงนั้นไม่มีป้าย"), { mine: true }),
+    dispute(4166, longName, Array.from({ length: 6 }, (_, i) => [words.parking, 99999 + i]), pick("Everything is wrong here. ", "ผิดหมดทุกอย่างเลยครับ ").repeat(8), { paid: 300000, note: pick("Third time this week in front of the hospital, was asked to leave twice", "ครั้งที่สามในสัปดาห์นี้หน้าโรงพยาบาล เตือนให้ย้ายแล้วสองรอบ") }),
+    dispute(4150, "Ada Moss", [[words.speeding, 3000]], pick("My car was at the workshop.", "รถผมอยู่ที่อู่"), { passed: true }),
+  ];
+  const debtors = has("empty") ? [] : [
+    [pick("Theo Winter", "ธีรภัทร วงศ์สว่าง"), 6, 4, 184500, true], [longName, 12, 19, 99999999, false], [pick("May Kessler", "เมย์ เกษม"), 3, 2, 42000, true], ["Ada Moss", 1, 1, 12500, false],
+    [pick("Jonas Reed", "จอม ริมทาง"), 0, 3, 9300, true], ...Array.from({ length: many || 3 }, (_, i) => [`Player ${i + 1}`, i % 9, 1 + (i % 4), 8000 - i * 37, i % 3 === 0]),
+  ].sort((a, b) => b[3] - a[3]).map(([name, days, count, sum, here], i) => ({ uid: i + 1, name, days, count, owed: sum, since: now() - days * 86400 - 3600, here }));
 
   const answers = {
     async pay({ id, amount, from }) {
@@ -159,6 +178,43 @@ export function start(receive, mock, asked) {
       if (!before) return { ok: true, rows: world.over.slice(0, 20), more: false };
       return { ok: true, more: before > 4860, rows: Array.from({ length: 20 }, (_, i) => bill(before - 1 - i, police, [[words.parking, 300]], { state: "paid", closed: now() - 20 * 86400 })) };
     },
+    async plan({ id, count, from }) {
+      await wait(slow);
+      if (has("fail")) return { ok: false, text: locale.no_money };
+      const rows = world.bills.filter((b) => b.state === "open" && (!id || b.id === id));
+      const all = rows.reduce((sum, row) => sum + owed(row), 0);
+      let left = Math.ceil(all / count);
+      const next = Math.ceil((all - left) / (count - 1));
+      const first = left;
+      for (const row of rows) {
+        const part = Math.min(left, owed(row));
+        if (part > 0) pay(row, part, from);
+        left -= part;
+        row.plan = true;
+      }
+      world.plan = { left: count - 1, seconds: 86400, amount: next };
+      setTimeout(update, 50);
+      return { ok: true, amount: first };
+    },
+    async dispute({ id }) {
+      await wait(slow);
+      if (has("fail")) return { ok: false, text: locale.dispute_gone };
+      const row = [...world.bills, ...world.over].find((b) => b.id === id);
+      Object.assign(row, { argue: null, fight: "open" });
+      setTimeout(update, 50);
+      return { ok: true };
+    },
+    async judge({ id }) {
+      await wait(slow);
+      if (has("fail")) return { ok: false, text: locale.agency_poor };
+      cases = cases.filter((entry) => entry.id !== id);
+      setTimeout(() => receive({ action: "disputes", disputes: cases }), 50);
+      return { ok: true, amount: 0 };
+    },
+    async debtors({ from }) {
+      await wait(slow);
+      return { ok: true, rows: debtors.slice(from, from + 20), more: debtors.length > from + 20 };
+    },
     async issue() {
       await wait(slow);
       return has("fail") ? { ok: false, text: locale.again.replace("%s", "9") } : { ok: true, id: 4186 };
@@ -171,6 +227,18 @@ export function start(receive, mock, asked) {
 
   const screen = asked.get("screen") || "bills";
   if (screen === "slip") return slip({ money: 3150, bank: 6250, other: 0, owed: 13600, left: 2000 });
+  if (screen === "office") {
+    const days = [12400, 9100, 18800, 0, 24100, 31900, 27750, 8800, 14300, 16250, 40100, 22900, 19400, 11050];
+    const writers = [[pick("Nolan P.", "ร.ต.อ. นนท์"), 64, 212400, 3, 5], [pick("Iris V.", "ร.ต.ท. ไอริส"), 41, 98700, 0, 1], [longName, 12, 45000, 4, 0], ["Cole D.", 7, 8100, 0, 0]];
+    receive({
+      ...common, action: "open", screen, agency: police, letters: 200, judge: !has("nojudge"),
+      disputes: has("nocases") ? false : cases,
+      debtors: has("nodebtors") ? false : debtors.slice(0, 20), more: debtors.length > 20,
+      income: has("noincome") ? false : days.map((sum) => (has("empty") ? 0 : sum)), since: Math.floor(new Date().setHours(0, 0, 0, 0) / 1000) - 13 * 86400, held: has("empty") ? 0 : 38250, open: has("empty") ? 0 : 100412650,
+      writers: has("nowriters") ? false : has("empty") ? [] : writers.map(([name, count, sum, cancelled, lowered]) => ({ name, count, sum, cancelled, lowered })),
+    });
+    return;
+  }
   if (screen === "pad") {
     const names = pick(
       ["Speeding", "Reckless driving", "Red light", "Wrong parking", "No license", "Disorderly conduct", "Resisting an officer", "Illegal weapon"],
@@ -202,6 +270,7 @@ export function start(receive, mock, asked) {
   }
   receive({
     ...common, action: "open", screen, bills: world.bills.map((b) => ({ ...b })), cash: world.cash, bank: world.bank, over: world.over, more: many > 0, accounts, order: ["money", "bank"],
-    rules: { pay: !has("nopay"), part: !has("nopart"), all: !has("nopay"), choose: !has("nochoose"), history: true, collect: !has("nocollect") },
+    letters: 200, plan: world.plan,
+    rules: { split: has("nosplit") ? false : { least: 50000, most: Number(asked.get("parts")) || 5, seconds: 86400 }, pay: !has("nopay"), part: !has("nopart"), all: !has("nopay"), choose: !has("nochoose"), history: true, collect: !has("nocollect") },
   });
 }

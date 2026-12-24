@@ -3,9 +3,9 @@ game "gta5"
 lua54 "yes"
 
 name "raven_billing"
-description "Bills: fines, invoices, bills of staff and of other scripts, paid in a window or taken by itself when the time is over, never the last money of a player and never twice, with refunds and exports for other scripts"
+description "Bills: fines, invoices, bills of staff and of other scripts, paid in a window or taken by itself when the time is over, never the last money of a player and never twice, with refunds, disputes, instalments, a window for the leaders of an agency and exports for other scripts"
 author "raven-clown"
-version "1.0.0"
+version "1.1.0"
 
 dependencies {
     "raven_core",
@@ -29,6 +29,9 @@ shared_scripts {
     "shared/domain/split.lua",
     "shared/domain/grace.lua",
     "shared/domain/issue.lua",
+    "shared/domain/dispute.lua",
+    "shared/domain/plan.lua",
+    "shared/domain/penalty.lua",
     "shared/domain/features.lua",
     "shared/domain/wire.lua",
     "shared/domain/book.lua",
@@ -61,6 +64,9 @@ server_scripts {
     "server/payout.lua",
     "server/cancel.lua",
     "server/issue.lua",
+    "server/dispute.lua",
+    "server/days.lua",
+    "server/office.lua",
     "server/desk.lua",
     "server/commands.lua",
     "server/exports.lua",

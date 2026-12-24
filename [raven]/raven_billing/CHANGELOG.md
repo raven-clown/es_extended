@@ -2,6 +2,21 @@
 
 All notable changes to raven_billing. Versions follow [semantic versioning](https://semver.org).
 
+## [1.1.0] - 2026-12-25
+
+### Added
+- Disputes: a player says once that a bill is wrong, and a leader of the agency who did not write it decides. It stays, costs less or is gone. What was paid too much goes back, also to a player who is away
+- `/judgebill` for disputes that wait for staff
+- Instalments for a large debt, the first one at once and the others by themselves
+- `/billoffice`, a window for the leaders of an agency: disputes, debtors, income day by day and who writes how many bills
+- Days with an overdue bill are counted while the player is in the game, for the list of debtors and for four penalties that are off by default: no vehicle, no trade in shops, a fee for each day, and a message to the agency when the player comes
+- Exports `dispute`, `judge`, `plan` and `getPlan`, events `raven_billing:disputed` and `raven_billing:judged`, and the hooks `WillDispute`, `WillJudge`, `WillPlan`, `Disputed` and `Judged`
+- `isBlocked` also answers `garage` and `shops`, and `getInfo` what is possible with disputes and instalments
+
+### Changed
+- The database gets new columns and a table on the first start
+- With a config of 1.0.0 everything above stays off
+
 ## [1.0.0] - 2026-12-25
 
 ### Added

@@ -2,7 +2,7 @@ BillCollect = {}
 
 --@ Paying: by the player, or by itself once the time of a bill is over
 
-local Collect, Debtors, Payments, Bill, Split, People, Bank = BillCollect, BillDebtors, BillPayments, BillBill, BillSplit, BillPeople, BillBank
+local Collect, Debtors, Payments, Bill, Split, Plan, People, Bank = BillCollect, BillDebtors, BillPayments, BillBill, BillSplit, BillPlan, BillPeople, BillBank
 
 local book <const> = Debtors.book
 local features <const> = book.features
@@ -92,39 +92,78 @@ local function tell(debtor, total, sums)
     end
 end
 
+--@ Takes up to sum for the bills, never the last of the money
+---@param results table[] what was taken comes to it
+---@param others boolean whether the other accounts are looked at too
+---@return integer taken
+local function gather(debtor, bills, sum, others, results)
+    local options = { how = Bill.AUTO, keep = book.collect.keep, note = Config.Locale.pay_note }
+    local left = sum
+    local function from(places)
+        local result = Payments.take(debtor.person, bills, left, places, options)
+        if result then
+            results[#results + 1], left = result, left - result.total
+        end
+    end
+    from(OWN)
+    if others and left > 0 and book.others and features.accounts and features.accounts.auto then
+        local player = Config.FrameworkPlayer(debtor.playerId)
+        local stays = player and book.collect.keep - player.money(book.names.money) - player.money(book.names.bank) or 0
+        for _, account in ipairs(player and Collect.accounts(debtor.playerId) or {}) do
+            local spare = account.balance - math.max(0, stays)
+            stays = stays - account.balance
+            if spare > 0 and left > 0 then
+                from({ number = account.number, balance = spare })
+            end
+        end
+    end
+    return sum - left
+end
+
+--@ The next instalment. It is counted before the money is taken, so a crash in between makes the others larger and takes none twice.
+--@ One that can not be paid ends it
+---@return boolean ended
+local function instalment(debtor, plan, results)
+    local left, next = math.max(0, plan.left - 1), os.time() + (features.plan and features.plan.hours or 24) * 3600
+    if not Config.DatabasePlanStep(debtor.person.uid, left, next) then
+        Debtors.unsure(debtor)
+        return false
+    end
+    debtor.plan.left, debtor.plan.next = left, next
+    if gather(debtor, plan.bills, plan.amount, true, results) >= plan.amount or debtor.stale then
+        return false
+    end
+    if not Config.DatabasePlanEnd(debtor.person.uid) then
+        Debtors.unsure(debtor)
+        return false
+    end
+    Debtors.planOver(debtor)
+    return true
+end
+
 --@ Takes what is over from a player, never the last of their money
----@param why string "join", "due", "income" or "sweep"
+---@param why string "join", "due", "plan", "income" or "sweep"
 function Collect.run(debtor, why)
     People.alone(debtor.person.uid, function()
         if debtor.stale or Debtors.ofPerson(debtor.person.uid) ~= debtor or not RavenHooks.allow("CanCollect", debtor.playerId) then
             return
         end
-        local bills, results = Debtors.open(debtor, true), {}
-        if #bills == 0 then
-            return
+        local results, ended = {}, false
+        local plan = Debtors.plan(debtor)
+        if plan and plan.next <= os.time() then
+            ended = instalment(debtor, plan, results)
         end
-        local options = { how = Bill.AUTO, keep = book.collect.keep, note = Config.Locale.pay_note }
-        results[1] = Payments.take(debtor.person, bills, Split.total(bills), OWN, options)
         --@ The other accounts are looked at with every other reason, so money that comes in costs no question to the bank
-        if book.others and features.accounts and features.accounts.auto and why ~= "income" and Split.total(bills) > 0 then
-            local player = Config.FrameworkPlayer(debtor.playerId)
-            local stays = player and book.collect.keep - player.money(book.names.money) - player.money(book.names.bank) or 0
-            for _, account in ipairs(player and Collect.accounts(debtor.playerId) or {}) do
-                local spare = account.balance - math.max(0, stays)
-                stays = stays - account.balance
-                if spare > 0 and Split.total(bills) > 0 then
-                    results[#results + 1] = Payments.take(debtor.person, bills, Split.total(bills), { number = account.number, balance = spare }, options)
-                end
-            end
+        local bills = debtor.stale and {} or Debtors.open(debtor, true)
+        if #bills > 0 then
+            gather(debtor, bills, Split.total(bills), why ~= "income", results)
         end
-        if next(results) == nil then
-            return
+        if #results > 0 then
+            tell(debtor, settled(debtor, results, Bill.AUTO))
         end
-        local list = {}
-        for _, result in pairs(results) do
-            list[#list + 1] = result
+        if ended then
+            Config.FrameworkNotify(debtor.playerId, "plan_ended", "error")
         end
-        tell(debtor, settled(debtor, list, Bill.AUTO))
     end)
 end
 
@@ -215,6 +254,85 @@ function Collect.pay(playerId, id, amount, from)
         if result.unsure then
             return false, "pay_waits"
         end
+        return true, result.total
+    end)
+end
+
+--@ Pays the first of several instalments right now. The others are taken one after the other
+---@param id integer|nil The number of the bill, nil is everything
+---@param count integer how many, the first one too
+---@param from integer|string|nil see sourceOf
+---@return boolean ok, integer|string amount or why
+function Collect.plan(playerId, id, count, from)
+    local rules, debtor = features.plan, Debtors.of(playerId)
+    if not rules then
+        return false, "refused"
+    elseif not Debtors.known(playerId) then
+        return false, "not_ready"
+    elseif not debtor then
+        return false, "bill_gone"
+    elseif People.locks.busy("uid:" .. debtor.person.uid) then
+        return false, "busy"
+    end
+    return People.alone(debtor.person.uid, function()
+        if debtor.stale then
+            return false, "bill_gone"
+        elseif Debtors.plan(debtor) then
+            return false, "plan_there"
+        end
+        local bills = {}
+        for _, bill in ipairs(Debtors.open(debtor)) do
+            if not id or bill.id == id then
+                bills[#bills + 1] = bill
+            end
+        end
+        if #bills == 0 then
+            return false, "bill_gone"
+        end
+        local owed = Split.total(bills)
+        local why = Plan.barred(owed, count, rules)
+        if why then
+            return false, why, why == "plan_small" and rules.least or nil
+        end
+        local places, problem = sourceOf(playerId, from)
+        if not places then
+            return false, problem
+        end
+        local first, shown = Plan.part(owed, count), {}
+        for i, bill in ipairs(bills) do
+            shown[i] = Debtors.shown(bill, debtor.person)
+        end
+        local ok, reason = RavenHooks.allow("WillPlan", playerId, shown, count, first)
+        if not ok then
+            return false, reason or "refused"
+        end
+        local result
+        result, problem = Payments.take(debtor.person, bills, first, places, { how = Bill.SELF, exact = true, note = Config.Locale.pay_note })
+        if not result then
+            return false, problem
+        end
+        settled(debtor, { result }, Bill.SELF)
+        if result.unsure then
+            return false, "pay_waits"
+        end
+        local ids, rest = {}, {}
+        for _, bill in ipairs(bills) do
+            if Bill.isOpen(bill) and Split.owed(bill) > 0 then
+                ids[#ids + 1], rest[#rest + 1] = bill.id, bill
+            end
+        end
+        local left, next = count - 1, os.time() + rules.hours * 3600
+        local written, done = pcall(Config.DatabasePlan, debtor.person.uid, ids, left, next)
+        if not written or not done then
+            Debtors.unsure(debtor)
+            return false, "plan_unsaved"
+        end
+        Debtors.planned(debtor, rest, left, next)
+        Config.FrameworkLog("Instalments", ("%s, %s"):format(debtor.person.name, debtor.person.identifier), playerId, {
+            { name = "First", value = Config.Currency .. result.total },
+            { name = "Still owed", value = Config.Currency .. Split.total(rest) },
+            { name = "Left", value = tostring(left) },
+        }, { amount = result.total, owed = Split.total(rest), left = left })
         return true, result.total
     end)
 end

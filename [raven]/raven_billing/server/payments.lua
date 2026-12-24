@@ -4,7 +4,7 @@ BillPayments = {}
 --@ tell what happened to it: the player carries its number in the row with their money, and the bank knows its reference.
 --@ The rules are in shared/domain/marks.lua of raven_lib, the queries in config.database.lua
 
-local Payments, M, Bill, Split, People, Bank = BillPayments, RavenMarks, BillBill, BillSplit, BillPeople, BillBank
+local Payments, M, Bill, Split, Dispute, People, Bank = BillPayments, RavenMarks, BillBill, BillSplit, BillDispute, BillPeople, BillBank
 
 local PATIENCE <const> = math.max(60, tonumber(Config.Settle.giveUp) or 900)
 local EVERY <const> = math.max(10, tonumber(Config.Settle.every) or 60)
@@ -338,6 +338,10 @@ steps[Bill.CLAW] = function(payment)
     if not answer then
         return Config.DatabaseUnclaw(payment.id, payment.bill), false
     end
+    local bill = Config.DatabaseBill(payment.bill)
+    if bill and bill.turn > 0 then
+        return Payments.lower(bill, bill.turn, nil, payment.id) == true, true
+    end
     return Config.DatabaseRefund(payment.bill, Bill.TURNING, { id = stamp() }, payment.id, nil, os.time()), true
 end
 
@@ -485,7 +489,35 @@ function Payments.payout(agency, account, before)
     return over and worked and payment.money or nil
 end
 
---@ Gets money back from an agency for a bill. When it worked the bill is over and the player is owed what they paid
+--@ What of a bill has to go back when it costs less, and where that is
+---@param to integer what the bill costs then
+---@return table[]|nil cuts nil when the money can not be found, integer claw, string|nil account
+function Payments.cuts(bill, to)
+    local parts, account = {}, nil
+    for i, part in ipairs(Config.DatabaseParts(bill.id)) do
+        if part.state == M.BEGUN or part.payout == M.BEGUN then
+            return nil, 0
+        end
+        local out = part.payout == M.DONE
+        parts[i] = { payment = part.payment, amount = part.amount, out = out }
+        account = out and part.account or account
+    end
+    local cuts, claw = Dispute.cuts(parts, math.max(0, bill.paid - to))
+    return cuts, claw, account
+end
+
+--@ The bill costs less, and what was paid too much is owed to the player, see Payments.owed
+---@param why table|nil { judge, text }, nil when it is written already
+---@param claw integer|nil the payment that got the money back from the agency
+---@return boolean ok
+function Payments.lower(bill, to, why, claw)
+    local cuts = Payments.cuts(bill, to)
+    return cuts ~= nil and Config.DatabaseLower(bill, to, { id = stamp(), sum = math.max(0, bill.paid - to) }, cuts, claw, why, os.time())
+end
+
+--@ Gets money back from an agency for a bill. When it worked the bill is over, or costs less when why.to says so, and the player is
+--@ owed the difference
+---@param why table { judge, text, to }
 ---@return boolean|nil ok nil when nobody knows yet
 function Payments.claw(bill, money, account, why)
     local id = stamp()

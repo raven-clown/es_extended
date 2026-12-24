@@ -33,6 +33,10 @@ Config.Limits = {
 --@   account    where the money goes: an account of the bank, for example "job:police". Without that account it waits here until there
 --@              is one. false lets it vanish, which takes money out of the game
 --@   cancel     from this grade up a bill of the agency can be cancelled, false for nobody
+--@   judge      from this grade up a player decides about disputed bills, never about their own ones. false leaves it to staff. The same
+--@              as cancel when it is left out
+--@   office     from this grade up the window with disputes, debtors, income and writers opens, false for nobody. The same as cancel when
+--@              it is left out
 --@   high       from this grade up also for somebody who owes more than Config.Limits.high, false for nobody
 --@   minutes, accept, limits    like above, only for this agency
 --@   enable     false takes it away
@@ -56,6 +60,8 @@ Config.Agencies = {
         custom = 3,
         account = "job:police",
         cancel = 3,
+        judge = 3,
+        office = 3,
         high = 3,
     },
     ambulance = {
@@ -73,6 +79,8 @@ Config.Agencies = {
         custom = 2,
         account = "job:ambulance",
         cancel = 3,
+        judge = 3,
+        office = 3,
         high = 2,
     },
     mechanic = {
@@ -90,6 +98,8 @@ Config.Agencies = {
         custom = 1,
         account = "job:mechanic",
         cancel = 3,
+        judge = 3,
+        office = 3,
         high = 2,
     },
 }

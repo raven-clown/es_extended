@@ -6,7 +6,7 @@ _G.W = W
 
 local realTime, realDate = os.time, os.date
 local threads, nowMs = {}, 0
-local M, B
+local M, B, D
 
 --@ Threads and time
 
@@ -129,7 +129,7 @@ end
 --@ What survives
 
 function W.fresh()
-    W.users, W.people, W.bills, W.payments, W.parts = {}, {}, {}, {}, {}
+    W.users, W.people, W.bills, W.payments, W.parts, W.disputes = {}, {}, {}, {}, {}, {}
     --@ The bank next door has its own tables: { [number] = { owner, kind, balance } } and the references it knows
     W.bank, W.refs = {}, {}
     W.nextBill = 1
@@ -309,7 +309,7 @@ function Player(id)
     return { state = { isDead = W.players[id] and W.players[id].dead } }
 end
 function IsPlayerAceAllowed(id, ace)
-    return W.aces[id] == ace
+    return W.aces[tonumber(id)] == ace
 end
 function W.hire(playerId, job, grade, duty)
     local live = W.players[playerId]
@@ -392,6 +392,16 @@ function W.framework()
         end
         return false
     end
+    function Config.FrameworkAtJob(job)
+        local out = {}
+        for id, live in pairs(W.players) do
+            if live.job == job then
+                out[#out + 1] = id
+            end
+        end
+        table.sort(out)
+        return out
+    end
     function Config.FrameworkUsable(name, run)
         W.usable[name] = run
     end
@@ -470,7 +480,23 @@ local function billRow(bill)
     local out = copy(bill)
     out.held = heldOf(bill.id)
     out.issuer_name = W.people[bill.issuer] and W.people[bill.issuer].name
+    local dispute = W.disputes[bill.id]
+    out.fight, out.verdict = dispute and dispute.state or 0, dispute and dispute.answer or nil
     return out
+end
+
+--@ The dispute of a bill is over
+local function close(id, state, judge, answer, now)
+    local dispute = W.disputes[id]
+    if not dispute or dispute.state ~= D.OPEN then
+        return false
+    end
+    dispute.state, dispute.judge, dispute.answer, dispute.closed = state, judge, answer, now
+    return true
+end
+
+local function unsettled(id)
+    return W.disputes[id] ~= nil and W.disputes[id].state == D.OPEN
 end
 
 local function sorted(list, down)
@@ -502,7 +528,8 @@ end
 local function release(to, agency, before)
     for _, part in ipairs(W.parts) do
         local bill = W.bills[part.bill]
-        if part.released == B.HELD and W.payments[part.payment].state == M.DONE and bill.agency == agency and bill.seen > 0 and bill.seen <= before and bill.state ~= B.TURNING then
+        if part.released == B.HELD and W.payments[part.payment].state == M.DONE and bill.agency == agency and bill.seen > 0 and bill.seen <= before and bill.state ~= B.TURNING
+            and not unsettled(bill.id) then
             part.released = to
         end
     end
@@ -529,7 +556,7 @@ function W.database()
         step(function()
             local row = person(identifier)
             if not row then
-                W.people[#W.people + 1] = { uid = #W.people + 1, identifier = identifier, name = name }
+                W.people[#W.people + 1] = { uid = #W.people + 1, identifier = identifier, name = name, days = 0, day = 0, plan_left = 0, plan_next = 0 }
             elseif name ~= "" then
                 row.name = name
             end
@@ -559,6 +586,7 @@ function W.database()
             W.bills[id] = {
                 id = id, kind = bill.kind, agency = bill.agency, uid = bill.uid, issuer = bill.issuer, amount = bill.amount, paid = 0, state = bill.state, back = 0, left = bill.left,
                 lines = copy(bill.lines), note = bill.note, x = bill.x, y = bill.y, created = bill.created, seen = bill.seen, closed = 0, how = 0, judge = 0, why = "", ref = bill.ref,
+                fee = 0, plan = false, turn = 0,
             }
             return id
         end)
@@ -586,6 +614,7 @@ function W.database()
                     if who and bill.uid == who.uid and (bill.state == B.ASKED or bill.state == B.OPEN or bill.state == B.TURNING) then
                         local row = billRow(bill)
                         row.identifier, row.owner_name = identifier, who.name
+                        row.days, row.day, row.plan_left, row.plan_next = who.days, who.day, who.plan_left, who.plan_next
                         out[#out + 1] = row
                     end
                 end
@@ -746,7 +775,8 @@ function W.database()
             end
             for _, part in ipairs(W.parts) do
                 local bill = W.bills[part.bill]
-                if asked[bill.agency] and part.released == B.HELD and W.payments[part.payment].state == M.DONE and bill.seen > 0 and bill.seen <= before and bill.state ~= B.TURNING then
+                if asked[bill.agency] and part.released == B.HELD and W.payments[part.payment].state == M.DONE and bill.seen > 0 and bill.seen <= before and bill.state ~= B.TURNING
+                    and not unsettled(bill.id) then
                     sums[bill.agency] = (sums[bill.agency] or 0) + part.amount
                 end
             end
@@ -809,7 +839,7 @@ function W.database()
             if bill.state ~= state then
                 error("bill can not be null")
             end
-            bill.back, bill.state, bill.judge, bill.why = bill.state, B.TURNING, why.judge, why.text
+            bill.back, bill.state, bill.judge, bill.why, bill.turn = bill.state, B.TURNING, why.judge, why.text, why.to or 0
             add({ id = claw.id, kind = B.CLAW, state = M.BEGUN, bill = claw.bill, money = claw.money, account = claw.account })
         end)
     end
@@ -818,7 +848,7 @@ function W.database()
             move(id, M.BEGUN, M.CANCELLED)
             local bill = W.bills[billId]
             if W.payments[id].state == M.CANCELLED and bill.state == B.TURNING then
-                bill.state, bill.judge, bill.why = bill.back, 0, ""
+                bill.state, bill.judge, bill.why, bill.turn = bill.back, 0, "", 0
             end
         end)
     end
@@ -844,6 +874,211 @@ function W.database()
                 part.released = B.BACK
             end
             bill.state, bill.closed = B.CANCELLED, now
+            close(billId, D.CANCELLED, bill.judge, bill.why, now)
+        end)
+    end
+
+    function Config.DatabaseLower(bill, to, refund, cuts, claw, why, now)
+        return try(function()
+            local row = W.bills[bill.id]
+            local same = row.state == bill.state and row.amount == bill.amount and row.paid == bill.paid
+            if refund.sum > 0 then
+                assert(same, "bill can not be null")
+            end
+            if refund.sum > 0 then
+                add({ id = refund.id, kind = B.REFUND, state = M.OWED, uid = bill.uid, bill = bill.id, bank = refund.sum })
+            end
+            for _, cut in ipairs(cuts) do
+                drop(W.parts, function(part)
+                    if part.payment == cut.payment and part.bill == bill.id then
+                        part.amount = part.amount - cut.amount
+                        assert(part.amount >= 0 and (part.amount == 0) == cut.all, "a part is not what it was")
+                        return not cut.all
+                    end
+                    return true
+                end)
+            end
+            if same then
+                if why then
+                    row.judge, row.why = why.judge, why.text
+                end
+                row.paid = math.min(bill.paid, to)
+                row.state = row.paid >= to and B.PAID or B.OPEN
+                row.closed = row.state == B.PAID and (row.closed == 0 and now or row.closed) or 0
+                row.amount, row.fee, row.turn = to, 0, 0
+            end
+            if row.amount == to then
+                close(bill.id, D.LOWERED, row.judge, row.why, now)
+            end
+            if claw then
+                move(claw, M.BEGUN, M.DONE)
+            end
+        end)
+    end
+    function Config.DatabaseDispute(id, text, passed, now)
+        return step(function()
+            local bill = W.bills[id]
+            if W.disputes[id] or not bill or bill.state ~= B.OPEN and bill.state ~= B.PAID then
+                return false
+            end
+            W.disputes[id] = { bill = id, agency = bill.agency, state = D.OPEN, passed = passed, text = text, judge = 0, answer = "", asked = now, closed = 0 }
+            return true
+        end)
+    end
+    function Config.DatabaseDisputeOf(id)
+        return step(function()
+            return copy(W.disputes[id])
+        end)
+    end
+    function Config.DatabaseKeep(id, judge, text, now)
+        return step(function()
+            return close(id, D.KEPT, judge, text, now)
+        end)
+    end
+    function Config.DatabasePassed(before, most)
+        return step(function()
+            local out = {}
+            for id, dispute in pairs(W.disputes) do
+                if dispute.state == D.OPEN and not dispute.passed and dispute.asked <= before and #out < most then
+                    out[#out + 1], dispute.passed = id, true
+                end
+            end
+            table.sort(out)
+            return out
+        end)
+    end
+    function Config.DatabaseDisputes(agency, most)
+        return step(function()
+            local out = {}
+            for id, dispute in pairs(W.disputes) do
+                if dispute.state == D.OPEN and (agency and dispute.agency == agency or not agency and dispute.passed) and #out < most then
+                    local row = billRow(W.bills[id])
+                    row.name, row.text, row.passed, row.asked = W.people[row.uid].name, dispute.text, dispute.passed, dispute.asked
+                    out[#out + 1] = row
+                end
+            end
+            return sorted(out)
+        end)
+    end
+    function Config.DatabasePlan(uid, ids, left, next)
+        return try(function()
+            for _, id in ipairs(ids) do
+                W.bills[id].plan = W.bills[id].plan or W.bills[id].uid == uid and W.bills[id].state == B.OPEN
+            end
+            W.people[uid].plan_left, W.people[uid].plan_next = left, next
+        end)
+    end
+    function Config.DatabasePlanStep(uid, left, next)
+        return try(function()
+            W.people[uid].plan_left, W.people[uid].plan_next = left, next
+        end)
+    end
+    function Config.DatabasePlanEnd(uid)
+        return try(function()
+            for _, bill in pairs(W.bills) do
+                if bill.uid == uid and bill.state == B.OPEN and bill.plan then
+                    bill.plan, bill.left = false, 0
+                end
+            end
+            W.people[uid].plan_left, W.people[uid].plan_next = 0, 0
+        end)
+    end
+    function Config.DatabaseDay(uid, today, fees)
+        return try(function()
+            local who = W.people[uid]
+            for _, entry in ipairs(fees) do
+                local bill = W.bills[entry.bill]
+                if who.day > 0 and who.day ~= today and bill.uid == uid and bill.state == B.OPEN and bill.amount == entry.amount then
+                    bill.amount, bill.fee = bill.amount + entry.fee, bill.fee + entry.fee
+                end
+            end
+            if who.day ~= today then
+                who.days, who.day = who.days + (who.day > 0 and 1 or 0), today
+            end
+        end)
+    end
+    function Config.DatabaseDayOver(uid)
+        step(function()
+            W.people[uid].days, W.people[uid].day = 0, 0
+        end)
+    end
+    function Config.DatabaseFresh(uid)
+        step(function()
+            for _, bill in pairs(W.bills) do
+                if bill.uid == uid and (bill.state == B.OPEN or bill.state == B.TURNING) then
+                    return
+                end
+            end
+            local who = W.people[uid]
+            who.days, who.day, who.plan_left, who.plan_next = 0, 0, 0, 0
+        end)
+    end
+    function Config.DatabaseDebtors(agency, days, amount, from, most)
+        return step(function()
+            local byUid, out = {}, {}
+            for _, bill in pairs(W.bills) do
+                local who = W.people[bill.uid]
+                if bill.agency == agency and bill.state == B.OPEN and not bill.plan and who.day > 0 and who.days >= days then
+                    local row = byUid[bill.uid] or { uid = bill.uid, id = bill.uid, name = who.name, days = who.days, count = 0, owed = 0, since = bill.created }
+                    byUid[bill.uid] = row
+                    row.count, row.owed, row.since = row.count + 1, row.owed + bill.amount - bill.paid, math.min(row.since, bill.created)
+                end
+            end
+            for _, row in pairs(byUid) do
+                if row.owed >= math.max(1, amount) then
+                    out[#out + 1] = row
+                end
+            end
+            table.sort(out, function(a, b)
+                return a.owed > b.owed or a.owed == b.owed and a.uid < b.uid
+            end)
+            return table.move(out, from + 1, math.min(#out, from + most), 1, {})
+        end)
+    end
+    function Config.DatabaseIncome(agency, since, piece)
+        return step(function()
+            local out = {}
+            for _, part in ipairs(W.parts) do
+                local at = M.at(part.payment)
+                if W.bills[part.bill].agency == agency and part.released ~= B.BACK and W.payments[part.payment].state == M.DONE and at >= since then
+                    local place = (at - since) // piece
+                    out[place] = (out[place] or 0) + part.amount
+                end
+            end
+            return out
+        end)
+    end
+    function Config.DatabaseWaiting(agency)
+        return table.unpack(step(function()
+            local held, left = 0, 0
+            for _, bill in pairs(W.bills) do
+                left = left + (bill.agency == agency and bill.state == B.OPEN and bill.amount - bill.paid or 0)
+            end
+            for _, part in ipairs(W.parts) do
+                held = held + (W.bills[part.bill].agency == agency and part.released == B.HELD and W.payments[part.payment].state == M.DONE and part.amount or 0)
+            end
+            return { held, left }
+        end))
+    end
+    function Config.DatabaseWriters(agency, since, most)
+        return step(function()
+            local byUid, out = {}, {}
+            for id, bill in pairs(W.bills) do
+                local who = W.people[bill.issuer]
+                if who and bill.agency == agency and bill.created >= since then
+                    local row = byUid[who.uid] or { id = who.uid, name = who.name, count = 0, sum = 0, cancelled = 0, lowered = 0 }
+                    if not byUid[who.uid] then
+                        byUid[who.uid], out[#out + 1] = row, row
+                    end
+                    row.count, row.sum = row.count + 1, row.sum + bill.amount
+                    row.cancelled = row.cancelled + (bill.state == B.CANCELLED and 1 or 0)
+                    row.lowered = row.lowered + (W.disputes[id] and W.disputes[id].state == D.LOWERED and 1 or 0)
+                end
+            end
+            table.sort(out, function(a, b)
+                return a.count > b.count or a.count == b.count and a.id < b.id
+            end)
+            return table.move(out, 1, math.min(#out, most), 1, {})
         end)
     end
     function Config.DatabaseCleanBills()
@@ -969,8 +1204,10 @@ end
 
 --@ Starts the resource on what the tables have
 
-local FILES <const> = { "bill", "split", "grace", "issue", "features", "wire", "book" }
-local SERVER <const> = { "people", "bank", "payments", "debtors", "collect", "payout", "cancel", "issue", "desk", "commands", "exports", "clean", "main" }
+local FILES <const> = { "bill", "split", "grace", "issue", "dispute", "plan", "penalty", "features", "wire", "book" }
+local SERVER <const> = {
+    "people", "bank", "payments", "debtors", "collect", "payout", "cancel", "issue", "dispute", "days", "office", "desk", "commands", "exports", "clean", "main",
+}
 
 function W.boot(change)
     handlers, threads = {}, {}
@@ -997,7 +1234,7 @@ function W.boot(change)
     for _, file in ipairs(FILES) do
         load_module("raven_billing/shared/domain/" .. file .. ".lua")
     end
-    M, B = RavenMarks, BillBill
+    M, B, D = RavenMarks, BillBill, BillDispute
     W.framework()
     W.database()
     load_module("raven_billing/config/functions/config.functions.server.lua")

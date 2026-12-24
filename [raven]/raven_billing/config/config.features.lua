@@ -24,6 +24,32 @@
 --@            trunk      in the trunk of a vehicle
 --@            bank       away from the bank to somebody else, when the bank asks for it
 --@            given      whoever gives cash to somebody while they owe something loses the time they had left. It is logged too
+--@ dispute    a player can say once that a bill is wrong. A leader of the agency decides, never the one who wrote it: the bill stays,
+--@            costs less or is gone, and what was paid too much goes back. The money is still taken meanwhile, the agency gets it after
+--@            hours      how long after the player saw the bill
+--@            staff      after that many hours without an answer only staff decides, see Config.Admin.judge
+--@            kinds      which bills: "fine", "invoice", "admin", "script". Without an agency staff decides at once
+--@ plan       paying a large debt in instalments, the first one at once. One that can not be paid ends it, and everything is due
+--@            least      only when more than this is owed
+--@            most       how many instalments at most
+--@            hours      from one to the next
+--@ office     a window for the leaders of an agency, see office in config.agencies.lua
+--@            income     what came in, day by day
+--@            writers    who writes how many bills, and how many of them were wrong
+--@
+--@ The next ones start after days with a bill whose time is over. Only days the player was in the game count. amount is what they have
+--@ to owe at least. Nothing of it happens to somebody who pays their instalments
+--@ debtors    the leaders of an agency see who does not pay
+--@ garage     no vehicle out of raven_garage
+--@            duty       true: still possible on duty in one of the agencies
+--@ shops      no trade in the shops of raven_economy
+--@            only       the ids of the shops, {} is all of them
+--@ arrive     everybody on duty of the agency hears that the player came to the server
+--@            grade      from this grade up
+--@ late       every day costs more
+--@            percent    of the bill, for each day
+--@            most       percent of the bill all days together can cost
+--@
 --@ summary    the slip in the corner after money was taken. Off: a message instead
 --@ history    bills that are over, in the window
 --@ points     places on the map that open a window, see config.places.lua
@@ -40,6 +66,16 @@ Config.Features = {
     pay = { part = true, all = true, choose = true },
     hold = { hours = 48 },
     guard = { vault = true, trunk = true, bank = true, given = true },
+
+    dispute = { hours = 48, staff = 72, kinds = { "fine", "invoice" } },
+    plan = { least = 50000, most = 5, hours = 24 },
+    office = { income = true, writers = true },
+
+    debtors = { days = 1, amount = 0 },
+    garage = false,             --@ { days = 3, amount = 0, duty = true }
+    shops = false,              --@ { days = 3, amount = 0, only = {} }
+    arrive = false,             --@ { days = 7, amount = 0, grade = 0 }
+    late = false,               --@ { percent = 5, most = 50 }
 
     summary = true,
     history = true,

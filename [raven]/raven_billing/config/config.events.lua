@@ -21,3 +21,5 @@ Config.EventRoute = {
 --@   raven_billing:paid        (bill, amount, byItself)      every time something was paid, bill.state is "paid" with the last of it
 --@   raven_billing:overdue     (bill)                        its time is over
 --@   raven_billing:cancelled   (bill, reason, refund)
+--@   raven_billing:disputed    (bill, text)
+--@   raven_billing:judged      (bill, verdict, text, refund) verdict is "keep", "lower" or "cancel"
