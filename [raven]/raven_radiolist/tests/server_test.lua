@@ -137,7 +137,7 @@ end
 test("radiolist server: players on one channel get each other's names and tags", function()
     boot()
     eq(world.key, "radioChannel")
-    eq(world.loaded[1], 5)
+    eq(world.loaded[1], 6)
     ready(1, 2)
     join(1, 7)
     join(2, 7)
