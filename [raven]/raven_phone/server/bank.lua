@@ -3,7 +3,7 @@ PhoneBank = {}
 --@ The bank app. All money is moved by the bank, here is only what a player asks for and who a phone number belongs to
 
 local Bank = PhoneBank
-local People, Text, Number, Money = PhonePeople, PhoneText, PhoneNumber, PhoneMoney
+local People, Text, Number, Money, Use = PhonePeople, PhoneText, PhoneNumber, PhoneMoney, PhoneUse
 local B <const>, F <const> = Config.Bank, Config.Features
 local NOTE <const> = 200
 
@@ -63,10 +63,12 @@ function ASK.look(person)
     for i, a in ipairs(bank.accounts) do
         accounts[i] = { tostring(a.number), a.name or false, a.label or false, a.color or false, a.balance or 0 }
     end
-    for i, r in ipairs(F.transfer and F.recent and bank.recent or {}) do
+    local sends = F.transfer and bank.sends ~= false
+    for i, r in ipairs(sends and F.recent and bank.recent or {}) do
         recent[i] = { tostring(r.number), r.person or false }
     end
-    return { accounts = accounts, recent = recent, sign = bank.sign, format = bank.format, note = bank.note, phones = F.transfer and F.phoneNumber, page = B.page }
+    return { accounts = accounts, recent = recent, sign = bank.sign, format = bank.format, note = bank.note, phones = sends and F.phoneNumber, page = B.page, sends = sends,
+        typed = bank.typed ~= false }
 end
 
 function ASK.past(person, number, before)
@@ -74,7 +76,7 @@ function ASK.past(person, number, before)
     if not number or before and math.type(before) ~= "integer" then
         return false, "failed"
     end
-    local rows, why = Config.BankHistory(person.source, person.identifier, number, before or nil, B.page)
+    local rows, why = Config.BankHistory(person.source, number, before or nil, B.page)
     if not rows then
         return false, reason(why)
     end
@@ -134,11 +136,30 @@ function Bank.move(person, from, to, amount, note, ref)
     if not Config.BankReady() then
         return false, "bank_not_ready"
     end
-    local ok, id, more, fee = Config.BankPay(person.source, from, to, amount, note ~= "" and note or nil, ("%d:%s"):format(person.uid, ref))
+    note, ref = note ~= "" and note or nil, ("%d:%s"):format(person.uid, ref)
+    local ok, id, more, fee = Config.BankPay(person.source, from, to, amount, note, ref)
+    if not ok and id == "database" then
+        --@ Nobody knows whether it was written. The same payment again is not paid twice
+        ok, id, more, fee = Config.BankPay(person.source, from, to, amount, note, ref)
+    end
     if not ok then
         return false, reason(id), more
     end
     return { id, more == true, fee or 0 }
+end
+
+--@ A payment that was made from another account of the player. Asked with its own account the bank only says how it went
+---@return table|false|nil value, string|nil why Like Bank.move. nil when none of them made it
+function Bank.elsewhere(person, from, to, amount, note, ref)
+    local bank = Config.BankLook(person.source)
+    for _, account in ipairs(bank and bank.accounts or {}) do
+        if tostring(account.number) ~= from then
+            local value, why, extra = Bank.move(person, account.number, to, amount, note, ref)
+            if value or why ~= "bank_ref_used" then
+                return value, why, extra
+            end
+        end
+    end
 end
 
 ---@param ref string The page makes one for every payment, so sending it again never pays twice
@@ -164,6 +185,7 @@ if not F.transfer then
 end
 
 --@ Money came or went. Most of these are pay and fines of somebody who does not look at the phone, they end here
+---@return boolean told The phone shows it to the player
 function Bank.changed(change)
     local person = looking[change.identifier]
     if person and People.known(person.source) ~= person then
@@ -172,17 +194,22 @@ function Bank.changed(change)
     local open = person ~= nil and person.open ~= nil
     local tell = B.notify.others
     if change.kind == "transfer" then
-        tell = B.notify.transfers and change.amount > 0
+        tell = B.notify.transfers and change.amount > 0 and not change.own
     end
     if not open and not tell then
-        return
+        return false
     end
     local playerId = person and person.source or Config.FrameworkPlayerOf(change.identifier)
     if not playerId or not People.known(playerId) then
-        return
+        return false
+    end
+    tell = tell and Use.carries(playerId) ~= nil
+    if not open and not tell then
+        return false
     end
     TriggerClientEvent("raven_phone:push", playerId, "bank", tostring(change.number), change.kind, change.amount, change.after or false, change.person or false,
         change.note or false, tell == true, tell and Config.BankSign() or false)
+    return tell == true
 end
 
 function Bank.gone(person)

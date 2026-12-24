@@ -178,7 +178,14 @@ function ASK.pay(person, id, from)
     if state == PAID then
         return false, "bill_paid"
     end
-    local value, why, extra = Bank.move(person, from, bill.account, bill.amount, bill.note, ("bill:%d"):format(id))
+    local ref, other = ("bill:%d"):format(id), nil
+    local value, why, extra = Bank.move(person, from, bill.account, bill.amount, bill.note, ref)
+    if why == "bank_ref_used" then
+        local no, more
+        value, no, more = Bank.elsewhere(person, from, bill.account, bill.amount, bill.note, ref)
+        why, extra = no or why, more
+        other = value and (value[2] and "bank_busy" or "bill_paid")
+    end
     if not value then
         return false, why, extra
     end
@@ -186,6 +193,9 @@ function ASK.pay(person, id, from)
     if not value[2] then
         Config.DatabaseBillState(id, person.uid, PAID)
         tell(bill, person.uid, PAID)
+    end
+    if other then
+        return false, other
     end
     return value
 end

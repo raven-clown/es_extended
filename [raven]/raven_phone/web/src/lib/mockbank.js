@@ -41,6 +41,7 @@ export function bankOf({ thai, empty, push }) {
       if (!to) return [to, person, own];
       const a = accounts.find((v) => v[0] === from);
       if (a[4] < amount + cost) return [false, "bank_no_money"];
+      if (new URLSearchParams(location.search).has("second")) return [false, "bank_approval_asked"];
       a[4] -= amount + cost;
       add(from, Math.floor(Date.now() / 1000), "transfer", -amount, { number: to, note, place: thai ? "โทรศัพท์" : "Phone" });
       const sent = id;

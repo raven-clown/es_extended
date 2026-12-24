@@ -8,7 +8,7 @@
   import PickAccount from "./PickAccount.svelte";
   import Slide from "./Slide.svelte";
   import Sum from "./Sum.svelte";
-  import { account, bank, byNumber, lookUp, money, nameOf, newRef, pay, unsure, whyText } from "../../lib/bank.svelte.js";
+  import { account, bank, byNumber, lookUp, money, nameOf, newRef, pay, unsure, waits, whyText } from "../../lib/bank.svelte.js";
   import { number, phone, say, t } from "../../lib/phone.svelte.js";
 
   // to = { by, value, name, picture, amount, note, fixed, run }. fixed: only this amount, run pays another way than the bank app. ondone gets the payment as a row of the history
@@ -65,6 +65,10 @@
     const done = await (to.run ? to.run(own, sum, note.trim(), ref) : pay(own, to, sum, note.trim(), ref));
     busy = false;
     if (done.why) {
+      if (waits(done.why)) {
+        say(done.text);
+        return onclose();
+      }
       if (!unsure(done.why)) ref = newRef();
       return say(done.text, true);
     }

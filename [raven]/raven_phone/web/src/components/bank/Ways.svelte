@@ -22,7 +22,7 @@
   const text = $derived(find.trim().toLowerCase());
   const num = $derived(digits(find));
   const hit = (name, value) => !text || (name || "").toLowerCase().includes(text) || (num && value.includes(num));
-  const typed = $derived(num && !/\p{L}/u.test(find) ? targetsOf(num, phone.cfg.number, bank.format, bank.phones) : []);
+  const typed = $derived(num && !/\p{L}/u.test(find) ? targetsOf(num, phone.cfg.number, bank.typed ? bank.format : "", bank.phones) : []);
   const own = $derived(bank.accounts.filter((a) => a.number !== bank.at && hit(nameOf(a), a.number)));
   const recent = $derived(bank.recent.filter((r) => hit(r.person, r.number)));
   const list = $derived(bank.phones ? (people.list || []).filter((c) => c.number !== phone.me.number && hit(c.name, c.number)).sort((a, b) => a.name.localeCompare(b.name, t("date_locale"))) : []);

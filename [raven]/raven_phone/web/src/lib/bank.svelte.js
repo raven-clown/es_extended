@@ -1,8 +1,8 @@
 import { amountText, mergeRows, shape } from "./money.js";
 import { ask } from "./nui.js";
-import { goHome, notify, phone, say, t } from "./phone.svelte.js";
+import { can, goHome, notify, phone, say, t } from "./phone.svelte.js";
 
-export const bank = $state({ accounts: null, recent: [], sign: "", format: "", note: 60, phones: true, page: 25, at: null, failed: null, stale: false });
+export const bank = $state({ accounts: null, recent: [], sign: "", format: "", note: 60, phones: true, sends: true, typed: true, page: 25, at: null, failed: null, stale: false });
 // The history of each account: { rows, more, stale }
 export const books = $state({});
 let turn = 0;
@@ -42,12 +42,12 @@ export async function loadBank() {
     else bank.failed = whyText(why, extra);
     return;
   }
-  const { accounts, recent, sign, format, note, phones, page } = value;
+  const { accounts, recent, sign, format, note, phones, page, sends, typed } = value;
   const list = Array.isArray(accounts) ? accounts : [];
   Object.assign(bank, {
     accounts: list.map(([number, name, label, color, balance]) => ({ number, name: name || null, label: label || null, color: /^#[0-9a-f]{6}$/i.test(color) ? color : "#0aaffb", balance })),
     recent: (Array.isArray(recent) ? recent : []).map(([number, person]) => ({ number, person: person || null })),
-    sign: sign || "", format: format || "", note: note || 60, phones, page, failed: null,
+    sign: sign || "", format: format || "", note: note || 60, phones, page, sends: sends !== false, typed: typed !== false, failed: null,
   });
   if (!byNumber(bank.at)) bank.at = bank.accounts[0]?.number || null;
 }
@@ -97,6 +97,9 @@ export function reopen() {
 
 export const lookUp = (from, to, amount) => ask("bank", "who", from, to.by, to.value, amount || null);
 
+// Whether the bank takes orders from a phone at all
+export const canPay = () => can("transfer") && bank.sends;
+
 // Whatever moves money: request asks the server
 export async function settle(from, request) {
   const { value, why, extra } = await request();
@@ -111,6 +114,8 @@ export const pay = (from, to, amount, note, ref) => settle(from, () => ask("bank
 const UNKNOWN = ["no_answer", "failed", "bank_database"];
 // After these nobody knows whether the money left, so the next try has to be the same payment
 export const unsure = (why) => UNKNOWN.includes(why);
+// Nothing went wrong, a second person has to confirm it. Sent again it would be another payment
+export const waits = (why) => why === "bank_approval_asked";
 export const newRef = () => Array.from({ length: 3 }, () => Math.random().toString(36).slice(2, 9).padEnd(7, "0")).join("");
 
 export function onBank([number, kind, amount, after, person, note, tell, sign], has) {

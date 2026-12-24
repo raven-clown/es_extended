@@ -766,10 +766,11 @@ local function fakeBank()
         local identifier = world.players[id].identifier
         return { accounts = { { number = numbers[identifier], label = "Main", color = "#0aaffb", balance = bank.money[identifier] } }, recent = {}, sign = "$", format = "###", note = 60 }
     end
-    Config.BankHistory = function(_, identifier, number, before, count)
+    Config.BankHistory = function(id, number, before, count)
+        local identifier = world.players[id].identifier
         bank.asked[#bank.asked + 1] = { "past", number, before or false, count }
         if numbers[identifier] ~= number then
-            return nil, "not_yours"
+            return false, "not_yours"
         end
         return { { id = 7, at = 1, kind = "transfer", amount = -5, after = 10, number = 1000000002 } }
     end
@@ -785,6 +786,10 @@ local function fakeBank()
         bank.asked[#bank.asked + 1] = { "pay", from, amount, note or false, ref }
         if bank.why then
             return false, bank.why, bank.extra
+        end
+        if bank.lost then
+            bank.lost = nil
+            return false, "database"
         end
         if bank.refs[ref] then
             return true, bank.refs[ref], false, 3
@@ -2169,21 +2174,46 @@ end)
 
 test("money_that_comes_in_is_told_and_the_rest_only_to_an_open_phone", function()
     town()
-    local function change(identifier, kind, amount)
+    local told
+    local function change(identifier, kind, amount, own)
         world.sent = {}
-        world.bank.change({ identifier = identifier, number = 1000000002, kind = kind, amount = amount, after = 9, person = "Player 1" })
+        told = world.bank.change({ identifier = identifier, number = 1000000002, kind = kind, amount = amount, after = 9, person = "Player 1", own = own })
         return last("push", 2)
     end
     local push = change("char:2", "transfer", 50)
     eq({ push[3], push[4], push[5], push[6], push[7], push[8], push[10], push[11] }, { "bank", "1000000002", "transfer", 50, 9, "Player 1", true, "$" })
+    eq(told, true)
     eq(change("char:2", "script", 50), nil)
+    eq(told, false)
+    eq(change("char:2", "transfer", 50, true), nil)
+    eq(told, false)
+    local carries = Config.FrameworkCounts
+    Config.FrameworkCounts = function() return {} end
+    eq({ change("char:2", "transfer", 50) == nil, told }, { Config.NeedItem == true, Config.NeedItem ~= true })
+    Config.FrameworkCounts = carries
     eq(change("char:2", "transfer", -50), nil)
     eq(change("char:nobody", "transfer", 50), nil)
     fire(2, "open", true, 1, false, true)
     bank(2, "look")
     eq(change("char:2", "script", 50)[10], false)
+    eq(told, false)
+    eq(change("char:2", "transfer", 50, true)[10], false)
     fire(2, "open", false, 1, false)
     eq(change("char:2", "script", 50), nil)
+end)
+
+test("a_bank_that_takes_no_orders_from_a_phone_shows_accounts_only", function()
+    town()
+    local look = Config.BankLook
+    Config.BankLook = function(id)
+        local out = look(id)
+        out.sends, out.typed, out.recent = false, false, { { number = 1000000002 } }
+        return out
+    end
+    local got = bank(1, "look")
+    eq({ got.sends, got.typed, got.phones, #got.recent, #got.accounts }, { false, false, false, 0, 1 })
+    Config.BankLook = function() return nil, "not_ready" end
+    eq(select(2, bank(1, "look")), "bank_not_ready")
 end)
 
 test("a_phone_can_pay_accounts_only_or_have_no_bank_at_all", function()
@@ -2243,6 +2273,63 @@ test("a_bill_the_bank_paid_but_nobody_wrote_down_is_not_paid_twice", function()
     bill.people[2] = 0
     ask(2, "bill", "pay", id, TWO)
     eq({ bill.people[2], world.bank.money["char:2"] }, { 1, 60 })
+end)
+
+test("a_bill_that_was_paid_from_another_account_is_paid", function()
+    local n = town()
+    local room = chatting(n)
+    ask(1, "bill", "make", room, ONE, 40, "", false)
+    local id, bill = next(world.db.bills)
+    local look, pending = Config.BankLook, false
+    Config.BankLook = function(playerId)
+        local out = look(playerId)
+        table.insert(out.accounts, 1, { number = "1000000009", balance = 7 })
+        return out
+    end
+    local tried = {}
+    Config.BankPay = function(_, from)
+        tried[#tried + 1] = tostring(from)
+        if tostring(from) ~= TWO then
+            return false, "ref_used"
+        end
+        if pending == nil then
+            return false, "database"
+        end
+        return true, 7, pending, 0
+    end
+    pending = nil
+    eq(select(2, ask(2, "bill", "pay", id, "1000000009")), "bank_database")
+    eq(bill.people[2], 0)
+    tried = {}
+    pending = true
+    eq(select(2, ask(2, "bill", "pay", id, "1000000009")), "bank_busy")
+    eq(bill.people[2], 0)
+    pending = false
+    eq(select(2, ask(2, "bill", "pay", id, "1000000009")), "bill_paid")
+    eq({ bill.people[2], tried }, { 1, { "1000000009", TWO, "1000000009", TWO } })
+end)
+
+test("without_an_answer_the_bank_is_asked_once_more_with_the_same_ref", function()
+    local n = town()
+    world.bank.lost = true
+    eq(bank(1, "pay", "1000000001", "phone", n[2], 500, "", REF)[2], false)
+    eq({ #world.bank.asked, world.bank.asked[1][5] == world.bank.asked[2][5], world.bank.money["char:one"] }, { 2, true, 4500 })
+    world.bank.asked, world.bank.why = {}, "database"
+    eq(select(2, bank(1, "pay", "1000000001", "phone", n[2], 500, "", REF .. "b")), "bank_database")
+    eq(#world.bank.asked, 2)
+end)
+
+test("a_payment_that_waits_for_a_second_person_is_not_paid_and_says_so", function()
+    local n = town()
+    local room = chatting(n)
+    ask(1, "bill", "make", room, ONE, 40, "", false)
+    local id, bill = next(world.db.bills)
+    for _, why in ipairs({ "approval_asked", "approval_refused", "approval_over", "approval_most" }) do
+        world.bank.why = why
+        eq(select(2, bank(1, "pay", ONE, "phone", n[2], 500, "", REF)), "bank_" .. why)
+        eq(select(2, ask(2, "bill", "pay", id, TWO)), "bank_" .. why)
+    end
+    eq({ bill.people[2], world.bank.money["char:one"] }, { 0, 5000 })
 end)
 
 test("money_the_bank_still_works_on_is_not_paid_yet", function()

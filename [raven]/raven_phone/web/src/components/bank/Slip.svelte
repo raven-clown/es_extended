@@ -37,7 +37,7 @@
     {#if !came && row.kind === "transfer" && row.fee != null}<div><dt>{t("bank_fee")}</dt><dd>{row.fee ? money(row.fee) : t("bank_free")}</dd></div>{/if}
     {#if row.place}<div><dt>{t("bank_place")}</dt><dd>{row.place}</dd></div>{/if}
     {#if row.after != null}<div><dt>{t("bank_after")}</dt><dd>{phone.settings?.cover ? "•••••" : money(row.after)}</dd></div>{/if}
-    <div><dt>{t("bank_ref")}</dt><dd>{row.id}</dd></div>
+    {#if !waiting}<div><dt>{t("bank_ref")}</dt><dd>{row.id}</dd></div>{/if}
   </dl>
 </article>
 </div>

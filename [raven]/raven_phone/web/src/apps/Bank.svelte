@@ -12,7 +12,7 @@
   import Slip from "../components/bank/Slip.svelte";
   import Stack from "../components/bank/Stack.svelte";
   import Ways from "../components/bank/Ways.svelte";
-  import { account, bank, books, byNumber, loadBank, money, nameOf, readBook, reopen } from "../lib/bank.svelte.js";
+  import { account, bank, books, byNumber, canPay, loadBank, money, nameOf, readBook, reopen } from "../lib/bank.svelte.js";
   import { copyText } from "../lib/copy.js";
   import { byDay } from "../lib/money.js";
   import { can, change, number, phone, say, t } from "../lib/phone.svelte.js";
@@ -46,7 +46,7 @@
     phone.go = null;
     slip = null;
     picking = false;
-    to = page !== "pay" || !can("transfer") ? null
+    to = page !== "pay" || !canPay() ? null
       : data?.account ? { by: "account", value: data.account, name: data.name, picture: data.picture, amount: data.amount }
       : data?.number && bank.phones ? { by: "phone", value: data.number, name: data.name, picture: data.picture } : null;
     if (page === "account" && byNumber(data?.number)) {
@@ -98,8 +98,8 @@
   {:else if !bank.accounts.length}<Empty icon="bank" title={t("bank_none")} />
   {:else}
     <Stack />
-    <div class="do" class:one={!can("transfer")}>
-      {#if can("transfer")}<button class="btn main press" onclick={() => (picking = true)}><Icon name="send" size={21} />{t("bank_send")}</button>{/if}
+    <div class="do" class:one={!canPay()}>
+      {#if canPay()}<button class="btn main press" onclick={() => (picking = true)}><Icon name="send" size={21} />{t("bank_send")}</button>{/if}
       <button class="btn press" onclick={() => (sharing = true)}><Icon name="in" size={21} />{t("bank_get")}</button>
     </div>
     {#key bank.at}
@@ -132,7 +132,7 @@
     <Slip row={slip.row} own={slip.own} waiting={slip.waiting} fresh={slip.fresh} />
     <div class="after">
       {#if slip.fresh}<button class="btn main press" onclick={() => (slip = null)}>{t("done")}</button>
-      {:else if can("transfer") && slip.row.kind === "transfer" && slip.row.number && !byNumber(slip.row.number)}<button class="btn press" onclick={again}><Icon name="send" size={20} />{t(slip.row.amount > 0 ? "bank_back" : "bank_again")}</button>{/if}
+      {:else if canPay() && slip.row.kind === "transfer" && slip.row.number && !byNumber(slip.row.number)}<button class="btn press" onclick={again}><Icon name="send" size={20} />{t(slip.row.amount > 0 ? "bank_back" : "bank_again")}</button>{/if}
     </div>
   </Page>
 {/if}
