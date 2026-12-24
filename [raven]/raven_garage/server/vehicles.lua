@@ -51,7 +51,11 @@ local function decodeProps(raw)
 end
 
 --@ Whether there are groups with vehicles, see config.groups.server.lua. Without them the columns of a group are not looked at
-Vehicles.groups = false
+Vehicles.groups = (Config.Groups or {}).enabled ~= false and RavenHooks.ask("HasGroups", false) == true
+if Vehicles.groups and not (Config.DatabaseGroupVehicles and Config.DatabaseVehiclesOfGroup and Config.DatabaseSetGroup) then
+    Vehicles.groups = false
+    Console.warning("groups", "config/config.database.lua is from before 3.4.0, so vehicles of gangs are off. The changelog says what to copy")
+end
 
 local function rowFrom(db)
     local group = Vehicles.groups and db.group_id or nil
@@ -166,7 +170,15 @@ function Vehicles.track(row)
 end
 
 function Vehicles.load(identifier)
-    local rows = Config.DatabaseVehiclesFor(identifier)
+    --@ The start loads everybody who is here
+    if not ready then
+        return {}
+    end
+    local rows, turn
+    repeat
+        turn = turns
+        rows = Config.DatabaseVehiclesFor(identifier)
+    until turn == turns
     local list, borrowed = {}, {}
     for i = 1, #rows do
         local fresh = rowFrom(rows[i])
@@ -414,7 +426,6 @@ end
 
 Config.DatabaseReady(function()
     Config.DatabaseCreate()
-    Vehicles.groups = (Config.Groups or {}).enabled ~= false and RavenHooks.ask("HasGroups", false) == true
     local okVid, maxVid = Config.DatabaseMaxVid()
     if okVid then
         History.seed(maxVid)
@@ -740,6 +751,9 @@ exports("changeVehicleAll", function(oldOwner, newOwner)
     for plate in pairs(lookups) do
         lookups[plate] = nil
     end
+    CreateThread(function()
+        Groups.check(newOwner)
+    end)
     return changed
 end)
 

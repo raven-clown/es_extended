@@ -82,9 +82,9 @@ function Config.DatabaseCreate()
     ]]):format(VEHICLES))
 end
 
----@return table[] plate, owner, group_id and holder of every vehicle in a group
+---@return table[] plate, owner, group_id, holder and renter of every vehicle in a group
 function Config.DatabaseGroupVehicles()
-    return MySQL.query.await(("SELECT `plate`, `owner`, `group_id`, `holder` FROM %s WHERE `group_id` IS NOT NULL"):format(VEHICLES)) or {}
+    return MySQL.query.await(("SELECT `plate`, `owner`, `group_id`, `holder`, `renter` FROM %s WHERE `group_id` IS NOT NULL"):format(VEHICLES)) or {}
 end
 
 ---@return table[] rows
@@ -179,9 +179,13 @@ function Config.DatabaseDeleteVehicle(dbPlate)
     MySQL.update.await(("DELETE FROM %s WHERE `plate` = ?"):format(VEHICLES), { dbPlate })
 end
 
+--@ A vehicle that was lent to a group changes hands only while groups are off, and is not back in it when they are on again
 ---@return boolean ok, integer|nil rows changed, nothing changes when the owner is not the expected one
 function Config.DatabaseSetOwner(dbPlate, newOwner, expectedOwner)
-    return pcall(MySQL.update.await, ("UPDATE %s SET `owner` = ? WHERE `plate` = ? AND `owner` = ?"):format(VEHICLES), { newOwner, dbPlate, expectedOwner })
+    return pcall(MySQL.update.await,
+        ("UPDATE %s SET `owner` = ?, `group_id` = NULL, `group_by` = NULL, `holder` = NULL, `holder_name` = NULL, `holder_at` = NULL, `holder_last` = NULL WHERE `plate` = ? AND `owner` = ?")
+            :format(VEHICLES),
+        { newOwner, dbPlate, expectedOwner })
 end
 
 ---@return integer how many vehicles moved
