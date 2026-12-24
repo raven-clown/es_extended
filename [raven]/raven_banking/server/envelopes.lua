@@ -225,7 +225,7 @@ open("makeEnvelope", function(caller, playerId, from, amount, options)
         if why then
             return false, why, extra
         end
-        if not before and BankApprovals.needs(session, member, account, value) then
+        if BankApprovals.needs(session, member, account, value, BankOffice.ASK.transfer) then
             return false, "approval_transfer"
         end
         local fee = Desk.price(playerId, session, "transfer", account, value)

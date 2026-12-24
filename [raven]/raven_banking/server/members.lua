@@ -20,6 +20,19 @@ function Members.who(person, player)
     }
 end
 
+--@ What somebody has right now, also while they are not here. Duty does not count
+---@param player table|nil Of the framework, when they are here
+---@return table|nil who
+function Members.lately(person, player)
+    if player then
+        local who = Members.who(person, player)
+        who.duty = true
+        return who
+    end
+    local job = Config.DatabaseJobOf(person.identifier)
+    return job and Members.who(person, { job = job.job, grade = job.grade, duty = true }) or nil
+end
+
 local function judge(row, who, features)
     local kind = row and book.kind(row.kind)
     if not kind then

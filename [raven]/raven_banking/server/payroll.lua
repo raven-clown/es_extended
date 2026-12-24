@@ -64,6 +64,13 @@ local function tellMaker(row, code, kind, ...)
     end
 end
 
+--@ Whether somebody has another job by now
+local function left(person, job)
+    local player = Config.FrameworkPlayerOf(person.identifier)
+    local now = player or Config.DatabaseJobOf(person.identifier)
+    return not now or now.job ~= job
+end
+
 --@ Pays who is not paid yet
 ---@return boolean over false when the database has to be asked again later
 local function pay(id)
@@ -84,7 +91,7 @@ local function pay(id)
     for _, wage in ipairs(wages) do
         if wage.state == Office.PAID then
             paid = paid + 1
-        else
+        elseif wage.state == Office.UNPAID then
             local person, ref = People.of(wage.uid), ("payroll:%d:%d"):format(id, wage.uid)
             local before = Moves.of(ref)
             if before and not Moves.took(before) then
@@ -94,9 +101,10 @@ local function pay(id)
                 why = "target_gone"
                 break
             end
-            if not before and person then
+            local gone = not before and (not person or left(person, Rights.jobOf(account.owner)))
+            if not before and not gone then
                 local ok, problem = Moves.run({ account = account }, { person = person, account = Accounts.main(person.identifier) }, row.amount, {
-                    kind = M.KIND.wage, uid = row.uid, note = row.note ~= "" and row.note or nil, ref = ref, check = check,
+                    kind = M.KIND.wage, uid = row.uid, note = row.note ~= "" and row.note or nil, channel = row.channel, ref = ref, check = check,
                 })
                 if not ok and (problem == "database" or problem == "busy") then
                     return false
@@ -106,8 +114,8 @@ local function pay(id)
                 end
                 Wait(REST)
             end
-            Config.DatabaseWage(id, wage.uid, Office.PAID)
-            paid = paid + 1
+            Config.DatabaseWage(id, wage.uid, gone and Office.LEFT or Office.PAID)
+            paid = paid + (gone and 0 or 1)
         end
     end
     if not Config.DatabasePayrollState(id, Office.ON, why and Office.STOPPED or Office.OVER) then
@@ -136,15 +144,43 @@ local function work(id)
     end
 end
 
---@ A second person said yes
-Approvals.starts[Office.ASK.payall] = function(row, account)
-    if account.balance < row.amount then
+--@ Whoever asked has to be allowed to do it now too, here or not
+local function release(row, account)
+    local session, person = Approvals.sessionOf(row, account), People.of(row.uid)
+    if not session then
+        return false, "not_here"
+    end
+    local player = person and Config.FrameworkPlayerOf(person.identifier)
+    local who = person and Members.lately(person, player)
+    local theirs = who and Members.find(math.tointeger(account.number), who, Desk.rulesOf(session).features)
+    if not theirs or not Rights.has(theirs.access.rights, "people") or not Rights.has(theirs.access.rights, "transfer") then
+        return false, "no_right"
+    end
+    local member = { person = person }
+    local why, extra = Desk.heldBack(session, member, theirs, "transfer", row.amount, true)
+    if why then
+        return false, why, extra
+    end
+    if theirs.balance < row.amount then
         return false, Desk.quietly(account, "no_money")
     end
     if not Config.DatabasePayrollState(row.about, Office.ASKED, Office.ON) then
-        local now = Config.DatabasePayroll(row.about)
-        if not now or now.state == Office.STOPPED then
-            return false, "approval_gone"
+        return false, "approval_gone"
+    end
+    Desk.taken(player and player.source, session, member, theirs, row.amount)
+    return true
+end
+
+--@ A second person said yes
+Approvals.starts[Office.ASK.payall] = function(row, account)
+    local now = Config.DatabasePayroll(row.about)
+    if not now or now.state == Office.STOPPED then
+        return false, "approval_gone"
+    end
+    if now.state == Office.ASKED then
+        local ok, why, extra = Locks.run({ "account:" .. account.id }, release, row, account)
+        if not ok then
+            return false, why, extra
         end
     end
     Desk.aside(work, row.about)
@@ -218,10 +254,6 @@ function Desk.does.payall(playerId, session, member, player, number, each, who, 
         return false, "payall_people", rule.people
     end
     local total = amount * #people
-    local why, extra = Desk.heldBack(session, member, account, "transfer", total, true)
-    if why then
-        return false, why, extra
-    end
     if account.balance < total then
         return false, Desk.quietly(account, "no_money")
     end
@@ -229,11 +261,19 @@ function Desk.does.payall(playerId, session, member, player, number, each, who, 
     if not ok then
         return false, reason
     end
-    local asks = Approvals.needs(session, member, account, total)
-    local id, text = History.stamp(), Wire.text(note, Config.NoteMost)
-    local row = { id = id, state = asks and Office.ASKED or Office.ON, account = account.id, uid = member.person.uid, amount = amount, note = text }
-    if not Config.DatabaseAddPayroll(row, people) and not Config.DatabasePayroll(id) then
-        return false, "database"
+    local id, text, asks = History.stamp(), Wire.text(note, Config.NoteMost), false
+    --@ Looked at and written down in one go, so the next one already sees what this one is going to take
+    local put, why, extra = Locks.run({ "account:" .. account.id }, function()
+        local held, number_left = Desk.heldBack(session, member, account, "transfer", total, true)
+        if held then
+            return false, held, number_left
+        end
+        asks = Approvals.needs(session, member, account, total, Office.ASK.payall)
+        local row = { id = id, state = asks and Office.ASKED or Office.ON, account = account.id, uid = member.person.uid, amount = amount, note = text, channel = session.channel.index }
+        return Config.DatabaseAddPayroll(row, people) or Config.DatabasePayroll(id) ~= nil, "database"
+    end)
+    if not put then
+        return false, why, extra
     end
     if asks then
         local _, wait, more = Approvals.ask(playerId, session, member, account, { kind = Office.ASK.payall, amount = total, target = #people, about = id, note = text })
@@ -242,6 +282,7 @@ function Desk.does.payall(playerId, session, member, player, number, each, who, 
         end
         return false, wait, more
     end
+    Desk.taken(playerId, session, member, account, total)
     Members.log(account, "payall", member.person.uid, nil, nil, tostring(total))
     Desk.log("Payroll", playerId, member, account, total, 0, { { name = "People", value = tostring(#people) }, { name = "Each", value = Config.Currency .. amount } })
     Desk.aside(work, id)

@@ -19,6 +19,10 @@
     first = again = "";
   });
 
+  function reach(node) {
+    node.scrollIntoView({ block: "end", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+  }
+
   const type = (e) => (e.currentTarget.value = e.currentTarget.value.replace(/\D/g, "").slice(0, most));
 
   async function save(code) {
@@ -43,7 +47,7 @@
     <button type="button" class="act" onclick={() => ((open = !open), (first = again = ""))}>{t(open ? "back" : "pin_new")}</button>
   </div>
   {#if open}
-    <div class="new" in:dissolve>
+    <div class="new" use:reach in:dissolve>
       <input class="field" type="password" inputmode="numeric" autocomplete="new-password" placeholder={t("pin_new")} aria-label={t("pin_new")} value={first} oninput={(e) => (first = type(e))} onkeydown={onkey} />
       <input class="field" class:wrong={other} type="password" inputmode="numeric" autocomplete="new-password" placeholder={t("pin_again")} aria-label={t("pin_again")} value={again} oninput={(e) => (again = type(e))} onkeydown={onkey} />
       <div class="two">
@@ -59,6 +63,9 @@
   .new {
     display: grid;
     gap: calc(8 * var(--u));
+  }
+  .new {
+    scroll-margin-bottom: calc(48 * var(--u));
   }
   .line {
     display: flex;

@@ -182,6 +182,7 @@ CREATE TABLE IF NOT EXISTS `raven_banking_payrolls` (
     `uid` INT UNSIGNED NOT NULL,
     `amount` BIGINT UNSIGNED NOT NULL,
     `note` VARCHAR(255) NOT NULL DEFAULT '',
+    `channel` TINYINT UNSIGNED NOT NULL DEFAULT 0,
     PRIMARY KEY (`id`),
     KEY `state` (`state`, `id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;

@@ -100,16 +100,12 @@ local function hire()
     W.run(300)
 end
 
-local function start(features, money)
+local function begin(change, money)
     W.fresh()
     for _, name in ipairs(NAMES) do
         W.character(name, 10000, 100000)
     end
-    boot(function(config)
-        for name, value in pairs(features or {}) do
-            config.Features[name] = value
-        end
-    end)
+    boot(change)
     hire()
     W.saveAll()
     local number = out("getAccount", "job:police").number
@@ -119,6 +115,27 @@ local function start(features, money)
     end
     W.said, W.flags = {}, {}
     return number
+end
+
+local function start(features, money)
+    return begin(function(config)
+        for name, value in pairs(features or {}) do
+            config.Features[name] = value
+        end
+    end, money)
+end
+
+--@ The answer as soon as it is there
+local function quick(playerId, action, ...)
+    request = request + 1
+    W.events["raven_banking:move"](playerId, request, DOES[action], ...)
+    for _ = 1, 3000 do
+        W.run(1)
+        if answerOf(request) ~= nil then
+            break
+        end
+    end
+    return answerOf(request)
 end
 
 --@ The power goes and comes back
@@ -449,7 +466,7 @@ test("approve: every rule is looked at again when somebody says yes", function()
     local id = waits(OMAR)[1].id
     W.hire(SARA, "police", 0, true)
     W.run(300)
-    eq(move(OMAR, "judge", id, true), false)
+    eq({ move(OMAR, "judge", id, true) }, { false, "approval_lost", "error" })
     W.hire(SARA, "police", 4, true)
     W.run(300)
     W.quit(SARA)
@@ -666,6 +683,98 @@ test("payall: a large one waits for a second person", function()
     clean()
 end)
 
+test("payall: several in a row count together before the first one is through", function()
+    local number = start({ payAll = true, approve = { from = 5000 } })
+    eq((quick(SARA, "payall", number, 1000, 1)), true)
+    eq(select(2, quick(SARA, "payall", number, 1000, 1)), "approval_asked")
+    eq(select(2, quick(SARA, "withdraw", number, 1000)), "approval_asked")
+    W.run(5000)
+    eq(balance(number), 496000)
+    clean()
+end)
+
+test("payall: counts for the limit of the place and of whoever pays", function()
+    local number = begin(function(config)
+        config.Features.payAll = true
+        config.Channels.branch.transfer = { day = 5000 }
+    end)
+    eq((quick(SARA, "payall", number, 1000, 1)), true)
+    eq({ quick(OMAR, "payall", number, 1000, 1) }, { false, "day", "error", 1000 })
+    W.run(5000)
+    eq(select(2, move(SARA, "transfer", number, 1001, tostring(mainOf("kim")))), "day")
+    assert(move(SARA, "transfer", number, 1000, tostring(mainOf("kim"))))
+    clean()
+end)
+
+test("payall: whoever asked has to be allowed to do it when it is confirmed, and who left the job gets nothing", function()
+    local number = start({ payAll = true, approve = { from = 3000 } })
+    move(SARA, "payall", number, 1000, 1)
+    local id = waits(OMAR)[1].id
+    W.hire(SARA, "unemployed", 0, true)
+    W.run(300)
+    eq({ move(OMAR, "judge", id, true) }, { false, "approval_lost", "error" })
+    W.run(130000)
+    eq(balance(number), 500000)
+    W.hire(SARA, "police", 4, true)
+    W.hire(POLL, "unemployed", 0, true)
+    W.run(300)
+    assert(move(OMAR, "judge", id, true))
+    W.run(5000)
+    eq({ balance(number), bank(POLL), bank(SARA) }, { 497000, 100000, 101000 })
+    clean()
+end)
+
+test("approve: a limit of a day and a limit of nothing hold for whoever confirms", function()
+    for _, limit in ipairs({ { day = 1000 }, { once = 0 } }) do
+        local number = begin(function(config)
+            config.Features.approve = { from = 5000 }
+            config.Accounts.agency.jobs.police.limits = { [3] = limit, [4] = {} }
+        end)
+        W.hire(MAY, "police", 3, true)
+        W.run(300)
+        open(MAY)
+        move(SARA, "withdraw", number, 60000)
+        eq((move(MAY, "judge", waits(MAY)[1].id, true)), false)
+        eq(balance(number), 500000)
+        clean()
+    end
+end)
+
+test("approve: a shared account is not emptied by closing it, and one without anybody else asks nobody", function()
+    start({ approve = { from = 5000, shared = true } })
+    local kind = nil
+    for i, entry in ipairs(BankAccounts.book.kinds) do
+        kind = entry.name == "shared" and i or kind
+    end
+    assert(move(SARA, "open", kind, 1, "Us"))
+    local number = nil
+    for _, row in ipairs(W.accounts) do
+        number = row.kind == "shared" and row.number or number
+    end
+    assert(out("add", number, 50000))
+    open(SARA)
+    assert(move(SARA, "withdraw", number, 6000))
+    assert(move(SARA, "invite", number, tostring(mainOf("kim")), BankRights.ALL & ~BankRights.BIT.people, 0, 0, 0))
+    open(KIM)
+    assert(move(KIM, "answer", number, true))
+    open(SARA)
+    eq(select(2, move(SARA, "withdraw", number, 6000)), "approval_asked")
+    eq({ move(SARA, "close", number) }, { false, "approval_transfer", "error" })
+    eq(balance(number), 44000)
+end)
+
+test("notice: a payment that repeats and one for everybody are told too", function()
+    local number = start({ schedule = true, payAll = true })
+    assert(move(OMAR, "settings", number, 1, "Police", 1000))
+    W.said = {}
+    assert(move(SARA, "schedule", number, 5000, tostring(mainOf("kim")), nil, 1, 1))
+    eq(select(2, said(OMAR, "taken")), 1)
+    assert(move(SARA, "payall", number, 5000, 1))
+    W.run(5000)
+    eq(select(2, said(OMAR, "taken")), 2)
+    clean()
+end)
+
 --@ Again and again
 
 local DAILY <const>, WEEKLY <const>, MONTHLY <const> = 1, 2, 3
@@ -808,6 +917,41 @@ test("schedule: a large one waits for a second person, and small ones add up", f
     clean()
 end)
 
+test("schedule: what still goes out today counts for the second person", function()
+    local number = start({ schedule = true, approve = { from = 5000 } })
+    assert(move(SARA, "schedule", number, 2400, tostring(mainOf("kim")), nil, DAILY))
+    W.run(DAY - 100000)
+    open(SARA)
+    eq(select(2, move(SARA, "withdraw", number, 4900)), "approval_asked")
+    assert(move(SARA, "withdraw", number, 2000))
+    clean()
+end)
+
+test("schedule: a no means nothing repeats, whatever the database did not answer", function()
+    local seen = 0
+    for at = 1, 45 do
+        for _, how in ipairs({ "before", "after" }) do
+            local number = start({ schedule = true })
+            local kim = tostring(mainOf("kim"))
+            W.failAt, W.failHow = W.steps + at, how
+            local ok = move(SARA, "schedule", number, 1000, kim, nil, DAILY)
+            W.failAt = nil
+            W.run(130000)
+            local on = 0
+            for _, row in pairs(W.schedules) do
+                on = on + (row.state == O.ON and 1 or 0)
+            end
+            if ok then
+                eq({ on, balance(number) }, { 1, 499000 }, at .. how)
+            else
+                seen = seen + 1
+                eq({ on, balance(number) }, { 0, 500000 }, at .. how)
+            end
+        end
+    end
+    assert(seen > 0)
+end)
+
 test("schedule: the power goes at any moment of a date", function()
     for at = 1, 80 do
         local police = start({ schedule = true })
@@ -844,7 +988,8 @@ test("schedule: the power goes while it is made", function()
         local down = W.down
         restart({ schedule = true })
         W.run(130000)
-        local made = next(W.schedules) and 1 or 0
+        local id, row = next(W.schedules)
+        local made = id and row.state ~= O.ASKED and 1 or 0
         eq({ bank(KIM), balance(police) }, { 100000 + made * 1000, 500000 - made * 1000 }, "step " .. at)
         clean()
         if not down then

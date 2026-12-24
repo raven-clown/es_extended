@@ -30,18 +30,6 @@ local function tell(player, ...)
     end
 end
 
---@ What whoever made it may do with the account today, also while they are not here
----@return table|nil who
-local function whoOf(person, player)
-    if player then
-        local who = Members.who(person, player)
-        who.duty = true
-        return who
-    end
-    local job = Config.DatabaseJobOf(person.identifier)
-    return job and Members.who(person, { job = job.job, grade = job.grade, duty = true }) or nil
-end
-
 ---@return boolean|nil ok nil when it has to be tried again, string|nil why, any
 local function send(row, person, player, inside)
     local ref = ("schedule:%d:%d"):format(row.id, row.due)
@@ -61,7 +49,7 @@ local function send(row, person, player, inside)
     if not other then
         return false, "target_gone"
     end
-    local who = whoOf(person, player)
+    local who = Members.lately(person, player)
     local features = channel.rules.features
     local mine = who and Members.find(account.number, who, features)
     if not mine or not Rights.has(mine.access.rights, "transfer") then
@@ -118,6 +106,7 @@ local function send(row, person, player, inside)
         })
         RavenHooks.run("Moved", player.source, "transfer", Desk.shown(mine), row.amount, fee, Desk.shown(other))
     end
+    Desk.taken(player and player.source, session, member, mine, row.amount)
     Desk.touched(mine.id)
     return true
 end
@@ -202,6 +191,19 @@ local function featureOf(session)
     return screen ~= "atm" and screen ~= "sign" and rules.transfer and rules.features.schedule or nil
 end
 
+--@ Changes the state of a new one. When the answer is lost it looks, and when that is lost too the new one has to count as on
+---@return boolean done
+local function switch(id, from, to)
+    if pcall(Config.DatabaseScheduleState, id, from, to) then
+        return true
+    end
+    local read, row = pcall(Config.DatabaseSchedule, id)
+    if read then
+        return row ~= nil and row.state ~= from
+    end
+    return to == Office.ON
+end
+
 --@ The first one goes out at once, and only when that works it repeats
 ---@param every integer A place in Office.EVERY
 ---@param times integer|nil How often altogether, nil or 0 until somebody stops it
@@ -246,10 +248,10 @@ function Schedules.add(playerId, session, member, player, number, value, target,
     if Config.DatabaseCountSchedules(member.person.uid, os.time() - (approve and approve.hours or 0) * 3600) >= rule.perPlayer then
         return false, "schedule_most", rule.perPlayer
     end
-    local asks = Approvals.needs(session, member, account, amount, Config.DatabaseSumSchedules(account.id, member.person.uid))
+    local asks = Approvals.needs(session, member, account, amount, Office.ASK.schedule)
     local id, now, text = History.stamp(), os.time(), Wire.text(note, Config.NoteMost)
     Config.DatabaseAddSchedule({
-        id = id, state = asks and Office.ASKED or Office.ON, account = account.id, uid = member.person.uid, target = other.number, amount = amount, note = text,
+        id = id, state = Office.ASKED, account = account.id, uid = member.person.uid, target = other.number, amount = amount, note = text,
         every = every, first = now, due = now, times = times, channel = session.channel.name,
     })
     if asks then
@@ -259,10 +261,19 @@ function Schedules.add(playerId, session, member, player, number, value, target,
         end
         return false, wait, more
     end
-    local ok, why, more = work(id, true)
-    if ok == false then
-        Config.DatabaseScheduleState(id, Office.ON, Office.STOPPED)
-        return false, why, more
+    --@ Until here nothing repeats, whatever the database did not answer. From here on only what surely ended may say no
+    if not switch(id, Office.ASKED, Office.ON) then
+        return false, "database"
+    end
+    local ran, ok, why, more = pcall(work, id, true)
+    if not ran then
+        Console.warning("schedules", "whether the first payment of schedule %d went out is not known yet: %s", id, tostring(ok))
+        ok = nil
+    elseif ok == false then
+        if switch(id, Office.ON, Office.STOPPED) then
+            return false, why, more
+        end
+        ok = nil
     end
     Members.log(account, "schedule", member.person.uid, nil, nil, tostring(amount))
     return true, id, ok == nil or nil, amount, 0, times ~= 1 and Office.at(now, every, 1) or 0

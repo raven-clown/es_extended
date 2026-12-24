@@ -32,18 +32,40 @@ local function rightOf(rule, kind)
     return kind == Office.ASK.withdraw and "withdraw" or "transfer"
 end
 
+--@ An account of players can have nobody else who could say yes, and then nobody is asked
+local function second(rule, features, member, account, amount, kind)
+    if Rights.jobOf(account.owner) or account.owner ~= member.person.identifier then
+        return true
+    end
+    local right = rightOf(rule, kind)
+    for _, row in ipairs(Config.DatabaseMembers(account.id)) do
+        local access = row.state == Rights.MEMBER and Rights.access(book.kind(account.kind), { owner = account.owner, member = row }, { identifier = row.identifier }, features, os.time())
+        if access and Rights.has(access.rights, right) and not Rights.problem(access, amount, 0) then
+            return true
+        end
+    end
+    return false
+end
+
 --@ Whether this much needs a second person
----@param more integer|nil What the same person sends from it anyway
-function Approvals.needs(session, member, account, amount, more)
-    local rule = Desk.rulesOf(session).features.approve
+---@param kind integer A place in Office.ASKS
+function Approvals.needs(session, member, account, amount, kind)
+    local features = Desk.rulesOf(session).features
+    local rule, uid = features.approve, member.person.uid
     if not rule or not covers(rule, account) then
         return false
     end
-    if amount >= rule.from then
-        return true
+    if amount < rule.from then
+        if not rule.split then
+            return false
+        end
+        --@ What repeats counts too: all of it for one more that repeats, otherwise what still goes out today
+        local repeats = Config.DatabaseSumSchedules(account.id, uid, kind ~= Office.ASK.schedule and Office.tomorrow(os.time()) or nil)
+        if amount + repeats + Config.DatabaseTook(account.id, uid, Desk.today()) < rule.from then
+            return false
+        end
     end
-    local taken = rule.split and Config.DatabaseTook(account.id, member.person.uid, Desk.today()) or 0
-    return amount + taken + (rule.split and more or 0) >= rule.from
+    return second(rule, features, member, account, amount, kind)
 end
 
 --@ Everybody here who can say yes hears about it
@@ -86,7 +108,7 @@ end
 --@ Asked by the desk before a withdrawal or a transfer
 ---@return boolean waits, string|nil why, any
 Desk.second = function(playerId, session, member, account, action, amount, other, note, ref)
-    if session.approved or not Approvals.needs(session, member, account, amount) then
+    if session.approved or not Approvals.needs(session, member, account, amount, Office.ASK[action]) then
         return false
     end
     local _, why, extra = Approvals.ask(playerId, session, member, account, { kind = Office.ASK[action], amount = amount, target = other and other.number, note = note, ref = ref })
@@ -124,6 +146,18 @@ function Approvals.of(session, member, list)
     return out
 end
 
+--@ The place it was asked at, as far as its rules go
+---@return table|nil session
+function Approvals.sessionOf(row, account)
+    local channel, place = book.channel(row.channel), book.place(row.place)
+    return channel and {
+        channel = channel, rules = place and place.rules or channel.rules, known = { [row.target] = true }, has = {}, unlocked = { [account.id] = true }, approved = refOf(row),
+    } or nil
+end
+
+--@ What says that whoever asked can not use the account any more. Whoever confirms should not read it as their own
+local LOST <const> = { no_right = true, not_yours = true, off_duty = true }
+
 --@ The withdrawal or the transfer itself, as if whoever asked did it now. Every rule is looked at again
 local function move(row, account)
     local person = People.of(row.uid)
@@ -132,11 +166,10 @@ local function move(row, account)
     if not member then
         return false, "approval_away"
     end
-    local channel, place = book.channel(row.channel), book.place(row.place)
-    if not channel then
+    local session = Approvals.sessionOf(row, account)
+    if not session then
         return false, "not_here"
     end
-    local session = { channel = channel, rules = place and place.rules or channel.rules, known = { [row.target] = true }, has = {}, unlocked = { [account.id] = true }, approved = refOf(row) }
     return Desk.alone(person.identifier, function()
         if row.kind == Office.ASK.withdraw then
             return Desk.does.withdraw(player.source, session, member, player, account.number, row.amount)
@@ -216,14 +249,15 @@ function Approvals.judge(playerId, session, member, player, id, yes)
             return false, "approval_own"
         end
         --@ Nobody can confirm more than they could take out themselves
-        local once = account.access.once or 0
-        if once > 0 and row.amount > once then
-            return false, "most", once
+        local access = account.access
+        local most, number = Rights.problem(access, row.amount, access.day and Config.DatabaseTook(account.id, uid, Desk.today()) or 0)
+        if most then
+            return false, most, number
         end
         local start = Approvals.starts[row.kind]
         local ok, why, extra, _, fee = (start or move)(row, account)
         if not ok then
-            return false, why, extra
+            return false, LOST[why] and "approval_lost" or why, extra
         end
         --@ The money is on its way, so nothing that goes wrong from here on may say no
         local fine, problem = pcall(finish, row, account, uid, true)

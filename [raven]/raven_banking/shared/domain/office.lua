@@ -8,8 +8,8 @@ local Office = BankOffice
 Office.WAITING, Office.YES, Office.NO = 1, 2, 3
 --@ States of a payroll and a schedule: a second person has to confirm it, it goes on, it is finished, or it was stopped
 Office.ASKED, Office.ON, Office.OVER, Office.STOPPED = 1, 2, 3, 4
---@ States of one wage
-Office.UNPAID, Office.PAID = 0, 1
+--@ States of one wage. LEFT is for whoever had another job by then
+Office.UNPAID, Office.PAID, Office.LEFT = 0, 1, 2
 
 --@ What can wait for a second person
 Office.ASKS = { "withdraw", "transfer", "payall", "schedule" }
@@ -23,6 +23,12 @@ Office.EVERY = { "daily", "weekly", "monthly" }
 
 --@ Who is paid when everybody is paid, each one has everybody of the one before
 Office.WHO = { "duty", "online", "all" }
+
+---@return integer seconds When the next day begins
+function Office.tomorrow(now)
+    local date = os.date("*t", now)
+    return os.time({ year = date.year, month = date.month, day = date.day + 1, hour = 0 })
+end
 
 --@ The date at the place count after the first one, at the same time of the day. The 31st is the last day in a shorter month
 ---@param first integer seconds

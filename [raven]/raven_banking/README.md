@@ -105,9 +105,9 @@ These five are `false` until you want them. `true` takes the defaults, a table c
 | Switch | What it does |
 | --- | --- |
 | `card` | An ATM opens only for a player who carries a card. It is an item of your server, `bank_card` by default, so add it and sell it in a shop first. The bank hands none out |
-| `pin` | An ATM asks for the PIN of an account before it shows anything. The PIN is set at a branch. After 3 wrong tries every ATM is closed for that account for 15 minutes, a new PIN at a branch opens it again. The database only has a hash of it |
-| `approve` | A large withdrawal or transfer from the account of a job waits for a second person. The money stays in the account until they confirm it at a branch. Nobody confirms their own, and after 24 hours it is over |
-| `payAll` | Whoever manages the account of a job pays everybody of that job at once: who is on duty, who is on the server, or all of them. After a crash it goes on where it stopped, and nobody is paid twice |
+| `pin` | An ATM asks for the PIN of an account before it shows anything. The PIN is set at a branch. After 3 wrong tries every ATM is closed for that account for 15 minutes, a new PIN at a branch opens it again. Keep `digits` the same at every place, after a change everybody sets a new PIN. The database only has a hash of it |
+| `approve` | A large withdrawal or transfer from the account of a job waits for a second person. The money stays in the account until they confirm it at a branch. Nobody confirms their own or more than they could take out themselves, and after 24 hours it is over. An account it holds for can not be closed with that much in it |
+| `payAll` | Whoever manages the account of a job pays everybody of that job at once: who is on duty, who is on the server, or all of them. After a crash it goes on where it stopped, and nobody is paid twice. It counts as a transfer for every limit, but costs no fee. Who left the job in the meantime gets nothing |
 | `schedule` | A transfer that repeats every day, week or month. The first one goes out right away. Dates that went by while the server was off are paid once, and after 3 dates in a row without a payment it stops |
 
 ```lua

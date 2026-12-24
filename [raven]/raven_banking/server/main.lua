@@ -866,8 +866,13 @@ function does.open(playerId, session, member, player, kindIndex, color, name)
             return false, "joined_most"
         end
         local cost = create.price
-        if cost and not cost.cash and Members.frozen(member.main, rulesOf(session).features) then
-            return false, "frozen"
+        if cost and not cost.cash then
+            local lock = shut(session, member.main)
+            if lock then
+                return false, lock == "ask" and "pin_first" or "pin_missing"
+            elseif Members.frozen(member.main, rulesOf(session).features) then
+                return false, "frozen"
+            end
         end
         local account = Accounts.add(owner, kind.name, Wire.text(name, Config.NameMost), color, cost and M.PENDING or M.OPEN)
         local pending = nil

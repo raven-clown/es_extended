@@ -102,6 +102,7 @@ Config.Locale = {
     approval_gone = "This was answered already",
     approval_own = "Somebody else has to confirm this",
     approval_away = "Whoever asked for this has to be here",
+    approval_lost = "Whoever asked for this may not do it any more",
     approval_most = "Too much of yours is waiting to be confirmed already",
     approval_transfer = "This much needs a second person. Send it as a transfer",
 

@@ -910,8 +910,16 @@ function W.database()
         end
         return out
     end
-    function Config.DatabaseTook(account, uid, from)
+    local function owed(by, account, value)
         local sum = 0
+        for _, wage in ipairs(W.wages) do
+            local row = W.payrolls[wage.payroll]
+            sum = sum + (row and wage.state == BankOffice.UNPAID and row.state == BankOffice.ON and row.account == account and row[by] == value and row.amount or 0)
+        end
+        return sum
+    end
+    function Config.DatabaseTook(account, uid, from)
+        local sum = owed("uid", account, uid)
         for _, row in ipairs(W.history) do
             if row.account == account and row.id >= from and row.uid == uid and row.amount < 0 and row.kind ~= M.KIND.fee then
                 sum = sum - row.amount
@@ -1163,9 +1171,9 @@ function W.database()
         return out
     end
     function Config.DatabaseUsed(account, kind, channel, from)
-        local sum = 0
+        local sum = kind == M.KIND.transfer and owed("channel", account, channel) or 0
         for _, row in ipairs(W.history) do
-            if row.account == account and row.id >= from and (row.kind == kind or kind == M.KIND.transfer and row.kind == M.KIND.envelope) and row.channel == channel and (row.amount < 0 or kind == M.KIND.deposit) then
+            if row.account == account and row.id >= from and (row.kind == kind or kind == M.KIND.transfer and (row.kind == M.KIND.envelope or row.kind == M.KIND.wage)) and row.channel == channel and (row.amount < 0 or kind == M.KIND.deposit) then
                 sum = sum + math.abs(row.amount)
             end
         end
@@ -1419,11 +1427,11 @@ function W.database()
             return count
         end)
     end
-    function Config.DatabaseSumSchedules(account, uid)
+    function Config.DatabaseSumSchedules(account, uid, before)
         return step(function()
             local sum = 0
             for _, row in pairs(W.schedules) do
-                sum = sum + (row.account == account and row.uid == uid and row.state == O.ON and row.amount or 0)
+                sum = sum + (row.account == account and row.uid == uid and row.state == O.ON and row.due < (before or math.huge) and row.amount or 0)
             end
             return sum
         end)

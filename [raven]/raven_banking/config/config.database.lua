@@ -257,6 +257,7 @@ function Config.DatabaseCreate()
             `uid` INT UNSIGNED NOT NULL,
             `amount` BIGINT UNSIGNED NOT NULL,
             `note` VARCHAR(255) NOT NULL DEFAULT '',
+            `channel` TINYINT UNSIGNED NOT NULL DEFAULT 0,
             PRIMARY KEY (`id`),
             KEY `state` (`state`, `id`)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin
@@ -618,10 +619,17 @@ function Config.DatabaseShares(account, from)
     return out
 end
 
---@ What one person took out of an account since the given number, without fees
+--@ What payrolls that are under way still take out of an account
+---@param by string Whose: "uid" or "channel"
+local function owed(by, account, value)
+    return whole(ask("scalar", ("SELECT COALESCE(SUM(p.`amount`), 0) FROM `%s` p JOIN `%s` w ON w.`payroll` = p.`id` AND w.`state` = ? WHERE p.`state` = ? AND p.`account` = ? AND p.`%s` = ?")
+        :format(PAYROLLS, WAGES, by), { O.UNPAID, O.ON, account, value })) or 0
+end
+
+--@ What one person took out of an account since the given number, without fees. Wages that are still being paid count already
 function Config.DatabaseTook(account, uid, from)
-    return whole(ask("scalar", ("SELECT COALESCE(SUM(-`amount`), 0) FROM `%s` WHERE `account` = ? AND `id` >= ? AND `uid` = ? AND `amount` < 0 AND `kind` <> ?"):format(HISTORY),
-        { account, from, uid, M.KIND.fee })) or 0
+    return owed("uid", account, uid) + (whole(ask("scalar", ("SELECT COALESCE(SUM(-`amount`), 0) FROM `%s` WHERE `account` = ? AND `id` >= ? AND `uid` = ? AND `amount` < 0 AND `kind` <> ?"):format(HISTORY),
+        { account, from, uid, M.KIND.fee })) or 0)
 end
 
 --@ Closes an empty account nothing is on the way to
@@ -971,8 +979,10 @@ end
 --@ How much one action moved over one channel since the given number. It is counted from the account that pays or gets it.
 --@ An envelope counts like a transfer
 function Config.DatabaseUsed(account, kind, channel, from)
-    return whole(ask("scalar", ("SELECT COALESCE(SUM(ABS(`amount`)), 0) FROM `%s` WHERE `account` = ? AND `id` >= ? AND `kind` IN (?, ?) AND `channel` = ? AND (`amount` < 0 OR `kind` = %d)")
-        :format(HISTORY, M.KIND.deposit), { account, from, kind, kind == M.KIND.transfer and M.KIND.envelope or kind, channel })) or 0
+    local sends = kind == M.KIND.transfer
+    return (sends and owed("channel", account, channel) or 0)
+        + (whole(ask("scalar", ("SELECT COALESCE(SUM(ABS(`amount`)), 0) FROM `%s` WHERE `account` = ? AND `id` >= ? AND `kind` IN (?, ?, ?) AND `channel` = ? AND (`amount` < 0 OR `kind` = %d)")
+        :format(HISTORY, M.KIND.deposit), { account, from, kind, sends and M.KIND.envelope or kind, sends and M.KIND.wage or kind, channel })) or 0)
 end
 
 --@ Who got the last transfers of these accounts: { number, person, owner, title }, the newest first
@@ -1229,7 +1239,7 @@ end
 
 --@ Paying everybody of a job
 
----@param row table { id, state, account, uid, amount = for each, note }
+---@param row table { id, state, account, uid, amount = for each, note, channel }
 ---@param people integer[] uids
 ---@return boolean written
 function Config.DatabaseAddPayroll(row, people)
@@ -1240,8 +1250,8 @@ function Config.DatabaseAddPayroll(row, people)
     end
     return run({
         {
-            query = ("INSERT INTO `%s` (`id`, `state`, `account`, `uid`, `amount`, `note`) VALUES (?, ?, ?, ?, ?, ?)"):format(PAYROLLS),
-            values = { row.id, row.state, row.account, row.uid, row.amount, row.note or "" },
+            query = ("INSERT INTO `%s` (`id`, `state`, `account`, `uid`, `amount`, `note`, `channel`) VALUES (?, ?, ?, ?, ?, ?, ?)"):format(PAYROLLS),
+            values = { row.id, row.state, row.account, row.uid, row.amount, row.note or "", row.channel or 0 },
         },
         { query = ("INSERT INTO `%s` (`payroll`, `uid`) VALUES %s"):format(WAGES, table.concat(marks, ", ")), values = values },
     })
@@ -1250,7 +1260,7 @@ end
 function Config.DatabasePayroll(id)
     local row = ask("single", ("SELECT * FROM `%s` WHERE `id` = ?"):format(PAYROLLS), { id })
     if row then
-        for _, name in ipairs({ "id", "state", "account", "uid", "amount" }) do
+        for _, name in ipairs({ "id", "state", "account", "uid", "amount", "channel" }) do
             row[name] = whole(row[name])
         end
     end
@@ -1328,8 +1338,10 @@ function Config.DatabaseCountSchedules(uid, since)
 end
 
 --@ What one person sends from an account again and again, for each time
-function Config.DatabaseSumSchedules(account, uid)
-    return whole(ask("scalar", ("SELECT COALESCE(SUM(`amount`), 0) FROM `%s` WHERE `account` = ? AND `uid` = ? AND `state` = ?"):format(SCHEDULES), { account, uid, O.ON })) or 0
+---@param before integer|nil Only what is due before that, in seconds
+function Config.DatabaseSumSchedules(account, uid, before)
+    return whole(ask("scalar", ("SELECT COALESCE(SUM(`amount`), 0) FROM `%s` WHERE `account` = ? AND `uid` = ? AND `state` = ? AND `due` < ?"):format(SCHEDULES),
+        { account, uid, O.ON, before or 4294967295 })) or 0
 end
 
 --@ What is due, the oldest first and after the row { due, id }

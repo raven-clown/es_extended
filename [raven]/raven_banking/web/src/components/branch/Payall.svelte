@@ -20,7 +20,7 @@
   const number = $derived(account.number);
   const group = $derived(staff?.find((row) => row.who === who) ?? null);
   const sum = $derived(payout(Number(typed) || 0, group?.count ?? 0, account.balance, bank.features.payAll.most));
-  const why = $derived(sum.why === "most" ? fill(t("most_once"), money(bank.features.payAll.most)) : sum.why === "no_money" ? t("no_money") : "");
+  const why = $derived(sum.why === "most" ? fill(t("most_once"), money(bank.features.payAll.most)) : account.frozen != null ? (account.frozen ? fill(t("frozen_why"), account.frozen) : t("frozen")) : sum.why === "no_money" ? t("no_money") : "");
   const line = $derived(said ?? (why ? { text: why, bad: true } : null));
   const ready = $derived(!bank.busy && account.frozen == null && !sum.why);
 
@@ -61,7 +61,7 @@
 <form onsubmit={submit} autocomplete="off" in:dissolve>
   <h2>{t("pay_all")}</h2>
   {#if staff?.length > 1}<Segmented small items={staff.map((row) => ({ name: row.who, label: row.label }))} value={who} onchange={(next) => (who = next)} />{/if}
-  <Amount bind:typed label={t("pay_all_each")} bad={why !== ""} oninput={() => (said = null)} />
+  <Amount bind:typed label={t("pay_all_each")} bad={sum.why === "most" || sum.why === "no_money"} oninput={() => (said = null)} />
   <input class="field" maxlength={bank.noteMost} placeholder={t("note")} aria-label={t("note")} bind:value={note} />
   <dl>
     <div><dt>{group?.label ?? t("people")}</dt><dd>{fill(t("for_people"), group?.count ?? 0)}</dd></div>

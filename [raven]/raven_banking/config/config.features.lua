@@ -33,7 +33,7 @@
 --@            items      name of an item or a list of them, for example { "bank_card", "gold_card" }
 --@ pin        ATMs ask for the PIN of an account before they show what is in it. It is set at a branch, by whoever may change the
 --@            settings of the account. Members of a shared account use the same one
---@            digits     4 to 8
+--@            digits     4 to 8. Keep it the same at every place. After a change everybody sets a new PIN at a branch
 --@            tries      wrong ones in a row until every ATM is closed for that account. A new PIN at a branch opens it again
 --@            minutes    how long it stays closed
 --@            must       true: an account without a PIN can not be used at an ATM. false: it works there as before
@@ -41,7 +41,7 @@
 --@            from       this much or more
 --@            split      true counts what the same person took out today, so several small ones are one large one
 --@            hours      how long it waits, 720 at most
---@            shared     true: also for accounts players share
+--@            shared     true: also for accounts players share, as long as somebody else there could say yes
 --@            bosses     true: only who manages the members can say yes. false: everybody who could take that much out alone
 --@            open       how many one person can have waiting for one account
 --@ payAll     whoever manages an account of a job can pay everybody of that job at once, in a branch
