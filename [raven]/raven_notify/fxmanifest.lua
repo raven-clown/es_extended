@@ -5,7 +5,7 @@ lua54 "yes"
 name "raven_notify"
 description "Notifications in one place: messages, items, announcements, countdowns, key prompts, progress bars and sounds"
 author "raven-clown"
-version "1.3.1"
+version "1.4.0"
 
 dependencies {
     "raven_lib",
@@ -21,6 +21,7 @@ shared_scripts {
     "config/config.sounds.lua",
     "shared/domain/calls.lua",
     "shared/domain/note.lua",
+    "shared/domain/look.lua",
     "shared/domain/panels.lua",
     "shared/domain/sound.lua",
 }

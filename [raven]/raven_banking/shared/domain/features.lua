@@ -62,6 +62,24 @@ local OPTIONS <const> = {
         least = { 1, count(1, 1000000000000), "has to be a whole number from 1" },
         misses = { 3, count(1, 100), "has to be a whole number from 1 to 100" },
     },
+    salary = {
+        short = { "core", function(value)
+            return value == "core" or value == "part" or value == "none"
+        end, "has to be \"core\", \"part\" or \"none\"" },
+        jobs = { false, function(value)
+            if value == false then
+                return true
+            elseif type(value) ~= "table" then
+                return false
+            end
+            for _, name in pairs(value) do
+                if type(name) ~= "string" then
+                    return false
+                end
+            end
+            return true
+        end, "has to be false or a list of jobs, for example { \"police\" }" },
+    },
     number = {},
     nearby = {},
     recent = {},
@@ -104,7 +122,7 @@ local OPTIONS <const> = {
     },
 }
 --@ These change how a bank is used or who sees it, so a config without them has them off
-local OFF <const> = { admin = true, card = true, pin = true, approve = true, payAll = true, schedule = true }
+local OFF <const> = { admin = true, card = true, pin = true, approve = true, payAll = true, schedule = true, salary = true }
 Features.NAMES = {}
 for name in pairs(OPTIONS) do
     Features.NAMES[#Features.NAMES + 1] = name

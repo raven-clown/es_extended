@@ -68,7 +68,7 @@ The camera is not part of this version.
 
 The bank app is for raven_banking 1.2.0 or newer with its exports `getInfo`, `getAccounts`, `getHistory`, `getRecent`, `lookup` and `pay`, and its event `raven_banking:changed`. The phone cancels that event when it shows the money itself, so the player reads it once. Without a bank the app is nowhere on the phone. The bank moves the money and decides who may send how much and what it costs, the phone only asks. Another bank goes into `config/functions/config.bank.server.lua`, nothing else has to change. The cards with money in a chat need it too, and are not in the menu without it.
 
-Envelopes, signs, repeating transfers and approvals need raven_banking 1.3.0 with its exports `makeEnvelope`, `openEnvelope`, `getEnvelope`, `getSign`, `addSchedule`, `getSchedules`, `stopSchedule`, `getApprovals` and `answerApproval`. The phone has a switch for each in `config/config.features.lua`, and what the bank has switched off is not on the phone either. Repeating transfers and approvals are off in raven_banking until its owner turns them on. The bank keeps the money of an envelope and gives back what nobody took, the phone decides who is in the chat and may open it.
+Envelopes and signs need the exports `makeEnvelope`, `openEnvelope`, `getEnvelope` and `getSign` of raven_banking 1.2.0. Repeating transfers and approvals need raven_banking 1.3.0 with `addSchedule`, `getSchedules`, `stopSchedule`, `getApprovals` and `answerApproval`. The phone has a switch for each in `config/config.features.lua`, and what the bank has switched off is not on the phone either. Repeating transfers and approvals are off in raven_banking until its owner turns them on. The bank keeps the money of an envelope and gives back what nobody took, the phone decides who is in the chat and may open it.
 
 Bills need raven_billing with its exports `getBills`, `pay` and `accept` and its events `raven_billing:created`, `paid`, `cancelled` and `overdue`. The phone cancels an event when it tells the player itself. `getInfo`, `getSources`, `getBill` and `payFor` are used when they are there: without them everything is paid from the main account, and no bill can be sent to a chat. Another billing resource goes into `config/functions/config.billing.server.lua`.
 
@@ -142,7 +142,7 @@ Voice is in `config/functions/config.voice.server.lua` and `config.voice.client.
 | --- | --- |
 | Everybody | The whole city. With a private account it is for followers |
 | Followers | Who follows the writer |
-| Close friends | Who the writer put on the list, out of the followers. Nobody is told that they are on it |
+| Close friends | Who the writer put on the list, out of the followers. Nobody is told when they are put on it, a star is on what was written for them |
 
 - Whoever wants to follow a private account asks for it, and the owner lets them or not. Until then they see the name, the picture and the numbers, no posts and no stories
 - Turning the account back lets everybody in who asked
@@ -205,7 +205,7 @@ Nobody sees anything of it in the city until they scan. Then the shops within 25
 
 One shop for each character and 24 hours at most is how it comes. `config/config.shops.lua` changes that for everybody, a job or a group, and has the distances, places where nobody can pin, and the look of the dots. A shop takes money until its time is up, also while its owner is away or not in the game, and it is still there after a restart. The server checks the place, the account, the price and the time with every payment. Where the sign of a real shop can be paid, no shop of a player can be pinned or paid.
 
-`phoneshop remove` takes away the shop a member of the staff stands at. Who pinned, changed and removed what is in the log. `WillPinShop` in `config/functions/config.functions.server.lua` can refuse one, `ShopPinned`, `ShopGone` and `ShopPaid` tell what happened. The client export `openApp("bank", "shops")` opens the page.
+`phoneshop remove` takes away the shop a member of the staff stands at. Who pinned, changed and removed what is in the log. `WillPinShop` in `config/functions/config.functions.server.lua` can refuse one, `ShopPinned`, `ShopGone` and `ShopPaid` tell what happened. `ShopPaid` gets the number of the payment, a script that hands something out for it writes that down. A shop whose account the bank does not know any more ends by itself. Shops need a bank that takes transfers to the number of an account. The client export `openApp("bank", "shops")` opens the page.
 
 ## Bills
 

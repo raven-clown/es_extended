@@ -6,7 +6,7 @@
   import Skeleton from "../Skeleton.svelte";
   import Cover from "./Cover.svelte";
   import { money } from "../../lib/bank.svelte.js";
-  import { envelopes, openEnvelope, peopleOf, stateNow } from "../../lib/envelopes.svelte.js";
+  import { envelopes, mayOpen, openEnvelope, peopleOf, stateNow } from "../../lib/envelopes.svelte.js";
   import { fade } from "../../lib/motion.js";
   import { phone, t } from "../../lib/phone.svelte.js";
   import { clockOf } from "../../lib/rules.js";
@@ -19,7 +19,7 @@
   const one = $derived(envelopes[message]);
   const state = $derived(stateNow(one));
   const got = $derived(one.mine !== null);
-  const closed = $derived(!got && !one.own && state === "open");
+  const closed = $derived(!got && mayOpen(one) && state === "open");
 
   async function look() {
     const answer = await peopleOf(room, message);

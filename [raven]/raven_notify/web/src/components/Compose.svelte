@@ -5,6 +5,7 @@
   import Modal from "./Modal.svelte";
   import SubtleNumber from "./SubtleNumber.svelte";
   import Tabs from "./Tabs.svelte";
+  import { designOf } from "../lib/designs.js";
   import { colorOf } from "../lib/look.js";
 
   // answer = { key, at } is what the server said to the last text, at changes with every answer
@@ -12,6 +13,7 @@
 
   const rules = $derived(setup.panels?.announce || {});
   const texts = $derived(setup.panels?.texts || {});
+  const design = $derived(designOf(setup, "announce"));
   const max = $derived(Number(rules.maxLetters) || 300);
   const choices = $derived(rules.choices?.length ? rules.choices : [Number(rules.seconds) || 10]);
   const maxTimes = $derived(Math.max(1, Number(rules.maxTimes) || 1));
@@ -135,7 +137,9 @@
   <div class="field">
     <span class="label">{texts.preview}</span>
     <div class="stand" class:blank={!text.trim()} style="--kind:{sender?.color || 'var(--accent)'}">
-      <div class="card banner" class:strip={preview.style === "line"}><Banner note={preview} timeLine={false} /></div>
+      <div class="lane announce d-{design.name}">
+        <div class="{design.panel ? 'card' : 'free'} banner" class:strip={preview.style === "line"}><Banner note={preview} {design} timeLine={false} /></div>
+      </div>
     </div>
   </div>
 

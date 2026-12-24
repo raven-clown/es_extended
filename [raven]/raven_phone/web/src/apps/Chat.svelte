@@ -178,7 +178,7 @@
   let dueing = $state(false);
   let ticket = $state(null);
   // The sign and the way a number is written are known to the bank
-  const cards = $derived(phone.bank && room?.messages.some((m) => m.kind >= ACCOUNT));
+  const cards = $derived(phone.bank && ((active && phone.wraps === null) || room?.messages.some((m) => m.kind >= ACCOUNT)));
   $effect(() => {
     if (cards && !untrack(() => bank.accounts || bank.failed)) loadBank();
   });

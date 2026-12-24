@@ -396,8 +396,14 @@ local function talk(D, by)
     local private, requests, close = {}, {}, {}
     db.following, db.requests, db.close = following, requests, close
     function D.IsPrivate(uid) return private[uid] == true end
-    function D.SetPrivate(uid, on)
+    function D.SetPrivate(uid, on, more)
+        if world.noPrivate then
+            return false
+        end
         private[uid] = on or nil
+        if more then
+            more()
+        end
         for _, p in pairs(posts) do
             if p.author == uid and p.root == 0 and p.audience == 0 then
                 p.open = on and 0 or 1
@@ -666,9 +672,11 @@ local function talk(D, by)
         return cut(out, most)
     end
     function D.OpenStories(uid, open)
-        for _, one in pairs(stories) do
-            if one.author == uid and one.audience == 0 then
-                one.open = open and 1 or 0
+        return function()
+            for _, one in pairs(stories) do
+                if one.author == uid and one.audience == 0 then
+                    one.open = open and 1 or 0
+                end
             end
         end
     end
@@ -771,7 +779,7 @@ local function talk(D, by)
         for _, uid in ipairs(b.people) do
             people[uid] = 0
         end
-        world.db.bills[b.id] = { id = b.id, chat = b.chat, owner = b.owner, account = b.account, amount = b.amount, note = b.note, closed = 0, people = people }
+        world.db.bills[b.id] = { id = b.id, chat = b.chat, owner = b.owner, account = b.account, amount = b.amount, note = b.note, closed = 0, people = people, tried = {} }
         return true
     end
     function D.Bills(ids)
@@ -781,7 +789,8 @@ local function talk(D, by)
             bills[#bills + 1] = b
             for uid, state in pairs(b and b.people or {}) do
                 --@ The way the driver gives numbers back
-                rows[#rows + 1] = { bill = id + 0.0, uid = uid, state = state }
+                local tried = b.tried[uid] or {}
+                rows[#rows + 1] = { bill = id + 0.0, uid = uid, state = state, account = tried.account, tries = (tried.tries or 0) + 0.0 }
             end
         end
         return bills, rows
@@ -792,6 +801,7 @@ local function talk(D, by)
             b.people[uid] = state
         end
     end
+    function D.BillFrom(id, uid, account, tries) world.db.bills[id].tried[uid] = { account = account, tries = tries } end
     function D.CloseBill(id) world.db.bills[id].closed = 1 end
     function D.DropBills(chat)
         for id, b in pairs(world.db.bills) do
@@ -1204,8 +1214,8 @@ local function fakeBank()
     end
     Config.BankEnvelope = function(id, number)
         local e = bank.envelopes[number]
-        if not e or bank.blind then
-            return nil
+        if not e or bank.blind or bank.unread then
+            return nil, bank.unread
         end
         local out, people = {}, {}
         for name, value in pairs(e) do
@@ -2820,6 +2830,7 @@ test("a_bill_that_was_paid_from_another_account_is_paid", function()
         return true, 7, pending, 0
     end
     pending = nil
+    eq(select(2, ask(2, "bill", "pay", id, TWO)), "bank_database")
     eq(select(2, ask(2, "bill", "pay", id, "1000000009")), "bank_database")
     eq(bill.people[2], 0)
     tried = {}
@@ -2828,7 +2839,7 @@ test("a_bill_that_was_paid_from_another_account_is_paid", function()
     eq(bill.people[2], 0)
     pending = false
     eq(select(2, ask(2, "bill", "pay", id, "1000000009")), "bill_paid")
-    eq({ bill.people[2], tried }, { 1, { "1000000009", TWO, "1000000009", TWO } })
+    eq({ bill.people[2], tried }, { 1, { TWO, TWO } })
 end)
 
 --@ An envelope of player 1, the number of its message and what the page got
@@ -3088,7 +3099,7 @@ test("an_envelope_is_known_by_its_message_after_a_restart_too", function()
     eq(ask(2, "chat", "clear", room), 0)
     eq(ask(2, "envelope", "look", room, { message }), {})
     world.bank.on = false
-    eq(ask(1, "envelope", "look", room, { message }), {})
+    eq({ ask(1, "envelope", "look", room, { message }) }, { false, "bank_not_ready" })
     eq(select(2, ask(1, "envelope", "open", room, message)), "bank_not_ready")
 end)
 
@@ -3110,7 +3121,21 @@ test("an_envelope_that_is_sent_again_is_the_same_one_with_one_message", function
     local message, _, made = wrapped(room, 90, 1)
     eq({ #world.bank.asked, world.bank.money["char:one"], message ~= nil }, { 2, 4910, true })
     local again = select(3, wrapped(room, 90, 1))
-    eq({ again[1], again[4] == nil, world.bank.money["char:one"], #pushed(2, "message") }, { made[1], true, 4910, 0 })
+    eq({ again[1], again[4], again[5], world.bank.money["char:one"], #pushed(2, "message") }, { made[1], message, made[5], 4910, 0 })
+end)
+
+test("an_envelope_nobody_can_read_right_now_is_not_told_as_gone", function()
+    local n = town()
+    local room = chatting(n)
+    local message = wrapped(room, 90, 1)
+    for _, why in ipairs({ "database", "not_ready" }) do
+        world.bank.unread = why
+        eq({ ask(2, "envelope", "look", room, { message }) }, { false, "bank_" .. why })
+    end
+    world.bank.unread = "envelope_gone"
+    eq(ask(2, "envelope", "look", room, { message }), {})
+    world.bank.unread = nil
+    eq(#ask(2, "envelope", "look", room, { message }), 1)
 end)
 
 test("an_envelope_the_bank_refuses_leaves_no_message", function()
@@ -3247,6 +3272,105 @@ test("money_the_bank_still_works_on_is_not_paid_yet", function()
     eq(#pushed(2, "message"), 0)
 end)
 
+--@ A bank with two accounts for player 2, that answers what is next in line and counts the money that really left
+local function twoAccounts(answers)
+    local look, refs = Config.BankLook, {}
+    Config.BankLook = function(playerId)
+        local out = look(playerId)
+        table.insert(out.accounts, { number = "1000000009", balance = 700 })
+        return out
+    end
+    local left = {}
+    Config.BankPay = function(_, from, _, amount, _, ref)
+        local before = refs[ref]
+        if before then
+            if before.from ~= from then
+                return false, "ref_used"
+            elseif before.why then
+                return false, before.why
+            end
+            return true, 9, before.pending, 0
+        end
+        local why = table.remove(answers, 1)
+        if why == "no_money" or why == "not_ready" then
+            return false, why
+        end
+        refs[ref] = { from = from, why = why ~= "paid" and why ~= "pending" and why or nil, pending = why == "pending" }
+        if why == "paid" or why == "pending" then
+            left[#left + 1] = { from, amount }
+        end
+        return Config.BankPay(_, from, _, amount, _, ref)
+    end
+    return left, refs
+end
+
+local function billed()
+    local n = town()
+    local room = chatting(n)
+    ask(1, "bill", "make", room, ONE, 40, "", false)
+    local id, bill = next(world.db.bills)
+    return id, bill, room
+end
+
+test("a_bill_that_waits_for_a_second_person_is_not_paid_from_another_account", function()
+    local id, bill = billed()
+    local left, refs = twoAccounts({ "approval_asked", "paid" })
+    eq(select(2, ask(2, "bill", "pay", id, TWO)), "bank_approval_asked")
+    eq(select(2, ask(2, "bill", "pay", id, "1000000009")), "bank_approval_asked")
+    eq({ left, bill.people[2] }, { {}, 0 })
+    eq(select(2, ask(2, "bill", "refuse", id)), "bill_moving")
+    for _, one in pairs(refs) do
+        one.why = "approval_refused"
+    end
+    eq(ask(2, "bill", "pay", id, "1000000009")[1], 9)
+    eq({ left, bill.people[2] }, { { { "1000000009", 40 } }, 1 })
+end)
+
+test("a_bill_the_second_person_said_no_to_can_be_paid_again", function()
+    local id, bill = billed()
+    local left, refs = twoAccounts({ "approval_asked", "paid" })
+    ask(2, "bill", "pay", id, TWO)
+    for _, one in pairs(refs) do
+        one.why = "approval_over"
+    end
+    eq(select(2, ask(2, "bill", "pay", id, TWO)), "bank_approval_over")
+    eq(ask(2, "bill", "pay", id, TWO)[1], 9)
+    eq({ #left, bill.people[2] }, { 1, 1 })
+end)
+
+test("a_refused_payment_of_a_bill_leaves_the_choice_of_the_account_open", function()
+    local id, bill = billed()
+    local left = twoAccounts({ "no_money", "paid" })
+    eq(select(2, ask(2, "bill", "pay", id, TWO)), "bank_no_money")
+    eq(bill.tried[2].account, nil)
+    eq(ask(2, "bill", "pay", id, "1000000009")[1], 9)
+    eq(left, { { "1000000009", 40 } })
+end)
+
+test("a_payment_the_bank_works_on_is_marked_when_it_went_through", function()
+    local id, bill = billed()
+    local left, refs = twoAccounts({ "pending" })
+    eq(ask(2, "bill", "pay", id, TWO)[2], true)
+    pass(61000)
+    eq({ bill.people[2], select(2, ask(2, "bill", "refuse", id)) }, { 0, "bill_moving" })
+    for _, one in pairs(refs) do
+        one.pending = false
+    end
+    world.sent = {}
+    pass(61000)
+    eq({ bill.people[2], #pushed(1, "bill"), #left }, { 1, 1, 1 })
+end)
+
+test("a_bank_that_is_away_at_the_second_look_says_nothing_about_the_first", function()
+    local n = town()
+    local tries = 0
+    Config.BankPay = function()
+        tries = tries + 1
+        return false, tries == 1 and "database" or "not_ready"
+    end
+    eq(select(2, bank(1, "pay", ONE, "phone", n[2], 5, "", REF)), "bank_database")
+end)
+
 test("a_group_shares_a_bill_and_who_asked_can_take_it_back", function()
     local n = town()
     local room = chatting(n, { n[2], n[3], n[4] })
@@ -3287,7 +3411,7 @@ test("money_sent_in_a_chat_leaves_one_slip", function()
     eq(#pushed(2, "message"), 1)
     ask(1, "bill", "send", room, 2, ONE, 30, "taxi", "zzzzzzzz12345678")
     local again = ask(1, "bill", "send", room, 2, ONE, 30, "taxi", REF)
-    eq({ again[1], again[4], #pushed(2, "message"), world.bank.money["char:2"] }, { paid[1], nil, 0, 160 })
+    eq({ again[1], again[4], again[5], #pushed(2, "message"), world.bank.money["char:2"] }, { paid[1], paid[4], paid[5], 0, 160 })
     eq(select(2, ask(1, "bill", "send", room, 3, ONE, 30, "", "yyyyyyyy12345678")), "chat_gone")
     eq(select(2, ask(1, "bill", "send", room, 1, ONE, 30, "", "yyyyyyyy12345678")), "chat_gone")
     eq(ask(2, "chat", "block", n[1], true), true)
@@ -3369,6 +3493,11 @@ test("a_code_is_only_read_next_to_the_phone_that_shows_it", function()
     local next = share(1, "show", "contact", n[1])
     eq(select(2, share(2, "take", token)), "share_far")
     share(1, "hide")
+    world.sent = {}
+    world.net.share[2](1, 1, "show", "account", ONE)
+    world.net.share[2](1, 2, "hide")
+    pass(1000)
+    eq(share(2, "scan", "1"), {})
     eq(select(2, share(2, "take", next)), "share_far")
     share(1, "show", "contact", n[1])
     pass((Config.Share.minutes + 2) * 60000)
@@ -3451,9 +3580,81 @@ test("a_shop_is_pinned_found_and_paid_while_the_owner_is_away", function()
     eq(shop(2, "scan")[1][5], true)
     leave(2)
     eq(bank(1, "who", ONE, "shop", 1, 40), { TWO, "char:2", false, 3 })
-    eq(bank(1, "pay", ONE, "shop", 1, 40, "", REF)[2], false)
+    eq(bank(1, "pay", ONE, "shop", 1, 40, "", REF, TWO)[2], false)
     eq({ world.bank.money["char:one"], world.bank.money["char:2"] }, { 4960, 140 })
     eq(world.bank.asked[1][4], "Som tam")
+end)
+
+test("a_shop_that_changed_its_account_is_looked_at_again_before_anybody_pays", function()
+    market()
+    shop(2, "put", 0.0, 0.0, 0.0, "Fruit", TWO, 40, 3)
+    eq(bank(1, "who", ONE, "shop", 1, 40)[1], TWO)
+    for _, seen in ipairs({ "1000000003", false, 5 }) do
+        eq(select(2, bank(1, "pay", ONE, "shop", 1, 40, "", REF, seen)), "shop_changed")
+    end
+    eq({ #world.bank.asked, world.bank.money["char:one"] }, { 0, 5000 })
+    eq(bank(1, "pay", ONE, "shop", 1, 40, "", REF, TWO)[2], false)
+end)
+
+test("a_payment_at_a_shop_that_is_sent_again_is_the_same_one_whatever_happened_since", function()
+    market()
+    local told = {}
+    Config.Hooks.ShopPaid = function(_, value, amount) told[#told + 1] = { value.name, value.price, amount } end
+    shop(2, "put", 0.0, 0.0, 0.0, "Fruit", TWO, 40, 3)
+    local pay = function() return ask(1, "bank", "pay", ONE, "shop", 1, 40, "", REF, TWO) end
+    local first = pay()
+    eq(first[2], false)
+    world.at = { [1] = 200.0 }
+    eq(pay()[1], first[1])
+    world.at = nil
+    shop(2, "change", 1, "Drinks", TWO, 50)
+    eq(pay()[1], first[1])
+    shop(2, "drop", 1)
+    eq(pay()[1], first[1])
+    eq({ world.bank.money["char:one"], told }, { 4960, { { "Fruit", 40, 40 } } })
+    eq(select(2, ask(1, "bank", "pay", ONE, "shop", 2, 40, "", REF, TWO)), "bank_ref_used")
+    eq(select(2, ask(1, "bank", "pay", ONE, "shop", 1, 41, "", REF, TWO)), "bank_ref_used")
+    eq(select(2, ask(1, "bank", "pay", ONE, "shop", 1, 40, "", "b" .. REF:sub(2), TWO)), "shop_gone")
+end)
+
+test("a_refused_payment_at_a_shop_is_looked_at_again", function()
+    market()
+    shop(2, "put", 0.0, 0.0, 0.0, "Fruit", TWO, 40, 3)
+    world.bank.why = "no_money"
+    eq(select(2, bank(1, "pay", ONE, "shop", 1, 40, "", REF, TWO)), "bank_no_money")
+    world.bank.why = nil
+    world.at = { [1] = 200.0 }
+    eq(select(2, bank(1, "pay", ONE, "shop", 1, 40, "", REF, TWO)), "shop_away")
+    world.at, world.bank.why = nil, "database"
+    eq(select(2, bank(1, "pay", ONE, "shop", 1, 40, "", REF, TWO)), "bank_database")
+    world.at, world.bank.why = { [1] = 200.0 }, nil
+    eq(bank(1, "pay", ONE, "shop", 1, 40, "", REF, TWO)[2], false)
+end)
+
+test("a_shop_whose_account_is_closed_ends_by_itself", function()
+    market()
+    local gone = {}
+    Config.Hooks.ShopGone = function(value, why) gone[#gone + 1] = { value.id, why } end
+    shop(2, "put", 0.0, 0.0, 0.0, "Fruit", TWO, 40, 3)
+    local who = Config.BankWho
+    Config.BankWho = function() return nil, "bad_number" end
+    eq(select(2, bank(1, "who", ONE, "shop", 1, 40)), "shop_gone")
+    Config.BankWho = who
+    eq({ gone, world.db.shops[1].till, shop(1, "scan") }, { { { 1, "account" } }, 0, {} })
+    eq(world.logs[#world.logs]:sub(1, 12), "Shop removed")
+end)
+
+test("a_shop_that_is_taken_away_is_in_the_log", function()
+    market()
+    shop(2, "put", 0.0, 0.0, 0.0, "Fruit", TWO, 40, 3)
+    shop(2, "drop", 1)
+    eq(world.logs[#world.logs]:sub(1, 12), "Shop removed")
+end)
+
+test("where_nobody_pays_to_a_number_nobody_pins_a_shop", function()
+    market()
+    world.bank.has = { typed = false }
+    eq(select(2, shop(2, "put", 0.0, 0.0, 0.0, "Fruit", TWO, 40, 3)), "bank_refused")
 end)
 
 test("a_dot_has_no_name_until_somebody_is_close_and_is_not_there_from_far", function()
@@ -3614,8 +3815,8 @@ test("the_staff_and_other_resources_reach_shops_too", function()
     eq({ got.id, got.pinned }, { 1, { 1, "Fruit" } })
     eq({ #world.api.getShops(), #world.api.getShops(1), #world.api.getShops(2), world.api.getShops(1)[1].name }, { 1, 1, 0, "Fruit" })
     world.bank.money["char:2"] = 100
-    bank(2, "pay", TWO, "shop", 1, 7, "", REF)
-    bank(2, "pay", TWO, "shop", 1, 7, "", REF)
+    bank(2, "pay", TWO, "shop", 1, 7, "", REF, ONE)
+    bank(2, "pay", TWO, "shop", 1, 7, "", REF, ONE)
     eq(got.paid, 7)
     world.commands.phoneshop(1, { "remove" })
     eq({ got.gone, #world.api.getShops() }, { "staff", 0 })
@@ -3891,6 +4092,70 @@ test("hiding_and_blocking_end_following", function()
     ask(2, "feed", "follow", 3, true)
     ask(2, "feed", "follow", 4, true)
     eq(select(2, ask(2, "feed", "follow", 5, true)), "follow_full")
+end)
+
+test("an_account_is_private_with_everything_or_not_at_all", function()
+    named()
+    local id = ask(1, "story", "post", "hello", false, false, false, 0)
+    world.noPrivate = true
+    eq(select(2, ask(1, "feed", "private", true)), "failed")
+    world.noPrivate = nil
+    local open = 0
+    for _, one in pairs(world.db.stories or {}) do
+        open = open + one.open
+    end
+    eq({ id and open or 1, PhoneCircle.private(PhonePeople.ofUid(1)) }, { 1, false })
+end)
+
+test("a_post_taken_away_while_the_list_is_read_is_not_kept_in_it", function()
+    named()
+    local id = post(1, "hello")
+    local list = Config.DatabaseFeed
+    Config.DatabaseFeed = function(...)
+        local rows = list(...)
+        Wait(300)
+        return rows
+    end
+    world.net.feed[2](2, 1, "list")
+    pass(100)
+    world.net.feed[2](1, 2, "drop", id)
+    pass(400)
+    Config.DatabaseFeed = list
+    eq(#ask(3, "feed", "list")[1], 0)
+end)
+
+test("a_site_that_is_down_is_left_alone_until_tomorrow", function()
+    named()
+    local rows, asked = {}, 0
+    for i = 1, 20 do
+        rows[i] = { id = ("song%07d"):format(i) }
+    end
+    Config.DatabaseOldSongs = function() return rows end
+    Config.DatabaseSong = function() return nil end
+    local away = true
+    Config.MusicAbout = function()
+        asked = asked + 1
+        return nil, away
+    end
+    CreateThread(PhoneMusic.renew)
+    pass(20000)
+    eq(asked, 5)
+    away, asked = false, 0
+    CreateThread(PhoneMusic.renew)
+    pass(20000)
+    eq(asked, 20)
+end)
+
+test("a_block_that_comes_while_somebody_follows_wins", function()
+    local n = named()
+    local cards = Config.DatabaseFollow
+    Config.DatabaseFollow = function(owner, uid, on)
+        PhoneChats.ASK.block(PhonePeople.ofUid(1), n[2], true)
+        return cards(owner, uid, on)
+    end
+    eq(select(2, ask(2, "feed", "follow", 1, true)), "follow_no")
+    Config.DatabaseFollow = cards
+    eq(Config.DatabaseIsFollowed(2, 1), false)
 end)
 
 local CLIP <const>, OTHER <const> = "dQw4w9WgXcQ", "abcDEF_-123"

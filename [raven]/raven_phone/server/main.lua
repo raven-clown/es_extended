@@ -695,6 +695,7 @@ CreateThread(function()
         Chats.tidy()
         Calls.tidy()
         Bank.tidy()
+        Envelopes.tidy()
         Bills.tidy()
         Billing.tidy()
         Share.tidy()
@@ -707,7 +708,7 @@ CreateThread(function()
         --@ The first time also catches a server that starts after it
         if People.ready and done ~= now.yday and at >= Config.CleanAt then
             done = now.yday
-            clean()
+            CreateThread(clean)
         end
     end
 end)

@@ -27,14 +27,14 @@ export function bankOf({ thai, empty, push }) {
   const check = (from, by, value, amount) => {
     const to = find(by, value);
     if (!to) return [false, by === "phone" ? "number_none" : "bank_bad_number"];
-    if (to === from) return [false, "bank_same_account"];
+    if (to === from) return [to, false, true, amount ? 10 : 0];
     if (amount > 100000) return [false, "bank_most", 100000];
     const own = accounts.some((a) => a[0] === to);
     return [to, people[to] || false, own, fee(own, amount)];
   };
   const has = (name) => !new URLSearchParams(location.search).get("bankoff")?.split(",").includes(name);
   const more = () => ({
-    signs: has("signs"), envelope: has("envelope") && { most: 100000, shares: 20, random: true, hours: 24, own: false },
+    signs: has("signs"), envelope: has("envelope") && { most: 100000, shares: 20, random: true, hours: 24, own: new URLSearchParams(location.search).has("ownpart") },
     schedule: has("schedule") && { daily: true, weekly: true, monthly: true, least: 1 }, approvals: has("approvals") && waits,
   });
   const day = 86400;

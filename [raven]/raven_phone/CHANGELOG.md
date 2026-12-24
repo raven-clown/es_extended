@@ -38,7 +38,7 @@ All notable changes to raven_phone. Versions follow [semantic versioning](https:
 
 ### Changed
 - Pages change without a jump: what loads has the size of what comes, only shows when it takes long enough to see, and fades. A slip covers the page it came from
-- These parts need raven_banking 1.3.0. With 1.2.0 the bank app works as before without them
+- Envelopes and signs need raven_banking 1.2.0, repeating transfers and approvals 1.3.0. Without them the bank app works as before
 
 ## [1.3.0] - 2026-12-24
 
@@ -75,7 +75,7 @@ All notable changes to raven_phone. Versions follow [semantic versioning](https:
 ## [1.2.0] - 2026-12-24
 
 ### Added
-- Bank app: every account with its balance and history, money for a phone number, a contact or the number of an account, what it costs before it is sent, and a slip for everything that came or went
+- Bank app: every account the bank lets the player use by phone, with its balance and history, money for a phone number, a contact or the number of an account, what it costs before it is sent, and a slip for everything that came or went
 - Money leaves with a slide to the end. A payment that is sent twice counts once
 - A notification when somebody sends money, `Config.Bank.notify`
 - Balances can be hidden, and stay hidden until the player shows them again

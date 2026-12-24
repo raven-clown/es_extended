@@ -1,4 +1,4 @@
-import { canPay, whyText } from "./bank.svelte.js";
+import { bank, canPay, whyText } from "./bank.svelte.js";
 import { ask, send } from "./nui.js";
 import { phone, t } from "./phone.svelte.js";
 import { restOf } from "./rules.js";
@@ -15,7 +15,7 @@ export function forgetShops() {
   Object.assign(aim, { on: false, ok: false });
 }
 
-export const canShop = () => phone.shops && canPay();
+export const canShop = () => phone.shops && canPay() && bank.typed;
 const MONEY = ["shop_price", "bank_most"];
 const textOf = (why, extra) => (why === "shop_name" ? t(why, phone.cfg.shops.name) : MONEY.includes(why) ? whyText(why, extra) : t(why, extra ?? ""));
 const read = ([id, name, account, price, left]) => ({ id, name, account, price: price || null, until: Date.now() + left * 1000 });
@@ -42,7 +42,8 @@ async function settle(request) {
   const { value, why, extra } = await request();
   if (mine !== turn) return { why: "gone", text: "" };
   if (why) {
-    if (why === "shop_gone") loadShops();
+    // It may be there without this phone having heard of it
+    if (["shop_gone", "shop_most", "no_answer", "failed"].includes(why)) loadShops();
     return { why, text: textOf(why, extra) };
   }
   const row = read(value);
