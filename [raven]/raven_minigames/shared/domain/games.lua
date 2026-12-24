@@ -6,7 +6,9 @@ RavenGames = {}
 local REASONS <const> = { "won", "lost", "time", "cancel", "stopped", "refused" }
 
 --@ ms of one pass at speed 1: from side to side, once round, from empty to full, one digit, across the screen
-local PASS <const> = { bar = 1300, ring = 2200, hold = 1500, code = 280, pulse = 2600, stack = 1500 }
+local PASS <const> = {
+    bar = 1300, ring = 2200, hold = 1500, code = 280, pulse = 2600, stack = 1500, pins = 1600, print = 1600, dial = 5200, tension = 900,
+}
 
 --@ The zone of these never starts before this part of the way
 local FIRST <const> = 0.35
@@ -19,10 +21,16 @@ local PAUSE <const> = 380
 
 --@ A key press can not follow another one sooner, and what has to be found first takes longer
 local PRESS_MS <const> = 20
-local FIND_MS <const> = { wires = 100, targets = 120 }
+local FIND_MS <const> = { wires = 100, targets = 120, breach = 60 }
+--@ One word can be right at once, however long it is
+local WORD_MS <const> = 100
+--@ The least part of a pass every pin, slice and number needs, up to the near side of the zone
+local FAR <const> = { pins = 0.35, print = 0.25, dial = 0.2 }
 
---@ A wider mark would reach over the end of the line
-local PULSE_ZONE <const> = 36
+--@ With more than this there is no room left for the zone or for the pieces
+local WIDEST <const> = { pulse = 36, pins = 30, print = 30, dial = 10, tension = 30, signal = 30 }
+local MOST_PIECES <const> = { pins = 8, print = 8, dial = 6, drill = 5 }
+local MOST_WORDS <const> = 60
 
 local NO_LIMIT_MS <const> = 600000
 
@@ -31,14 +39,14 @@ local LIMITS <const> = {
     speed = { 0.1, 5.0 }, faster = { 0.5, 2.0 }, zone = { 2, 60 }, perfect = { 0, 100 },
     length = { 1, 10 }, grow = { 0, 3 }, show = { 150, 3000 }, hold = { 500, 120000 },
     pull = { 0.0, 4.0 }, power = { 1, 100 }, drain = { 0, 200 },
-    grid = { 3, 6 }, slack = { 200, 30000 },
+    grid = { 3, 6 }, slack = { 200, 30000 }, choices = { 3, 12 },
 }
-local WHOLE <const> = { rounds = true, misses = true, time = true, delay = true, length = true, grow = true, show = true, hold = true, grid = true, slack = true }
+local WHOLE <const> = { rounds = true, misses = true, time = true, delay = true, length = true, grow = true, show = true, hold = true, grid = true, slack = true, choices = true }
 local MOST_LETTERS <const> = 10
 
 local FLAGS <const> = { "restart", "reverse", "mouse" }
 --@ What only makes sense for one game, next to its numbers
-local OWN_FIELDS <const> = { keys = true, object = true, restart = true, reverse = true, mouse = true, left = true, hint = true }
+local OWN_FIELDS <const> = { keys = true, object = true, restart = true, reverse = true, mouse = true, left = true, hint = true, words = true }
 --@ One of these takes the place of the others
 local POSES <const> = { "anim", "animation", "scenario" }
 
@@ -61,7 +69,18 @@ local NEEDS <const> = {
     route = { grid = 4, keys = { "W", "A", "S", "D", "SPACE" } },
     wires = { length = 5, keys = { "1", "2", "3", "4", "5", "6" } },
     targets = { length = 10, show = 1300, zone = 20, keys = {} },
+    pins = { length = 5, zone = 14, keys = { "A", "D", "W" } },
+    tension = { zone = 8, slack = 1100, keys = { "D" } },
+    dial = { length = 3, zone = 4, keys = { "A", "D" } },
+    drill = { length = 3, hold = 9000, power = 26, drain = 45, keys = { "W" } },
+    terminal = { length = 5, choices = 8, keys = { "W", "S", "E" } },
+    breach = { grid = 5, length = 4, keys = { "W", "A", "S", "D", "SPACE" } },
+    signal = { zone = 12, hold = 900, pull = 0.5, keys = { "A", "D", "W", "S" } },
+    print = { length = 4, zone = 12, keys = { "A", "D" } },
 }
+
+--@ For terminal while the config has none
+local WORDS <const> = { "LOCAL", "LABEL", "LEVEL", "LEVER", "RIVER", "ROUTE", "REMOTE", "RESET" }
 
 --@ How a game is drawn: straight on the picture of the game, or on a card
 local LOOKS <const> = { "scene", "card" }
@@ -80,9 +99,13 @@ local FIELDS <const> = {
     "difficulty", "rounds", "misses", "time", "speed", "faster", "zone", "perfect", "length", "grow", "show", "hold", "pull",
     "power", "drain", "keys", "label", "hint", "icon", "color", "position", "delay", "cancel", "move", "sound", "restart", "reverse",
     "anim", "animation", "scenario", "prop", "freeze", "grid", "slack", "mouse", "look", "object", "parts", "left",
+    "choices", "words",
 }
 
-local LEAST_KEYS <const> = { balance = 2, memory = 2, weld = 2, align = 2, pressure = 2, wires = 2, route = 5, targets = 0 }
+local LEAST_KEYS <const> = {
+    balance = 2, memory = 2, weld = 2, align = 2, pressure = 2, wires = 2, route = 5, targets = 0,
+    pins = 3, dial = 2, terminal = 3, breach = 5, signal = 4, print = 2,
+}
 local MOST_KEYS <const> = 8
 local ONE_KEY_EACH <const> = { pressure = true, wires = true }
 local KEYS <const> = {}
@@ -157,6 +180,38 @@ local function keysOf(value)
         end
     end
     return keys, unknown
+end
+
+--@ Letters and digits only, every word once
+---@return string[] words, string[] unknown
+local function wordsOf(value)
+    local words, unknown, seen = {}, {}, {}
+    for _, word in ipairs(type(value) == "table" and value or {}) do
+        local letters = tostring(word):upper()
+        if not letters:find("^%w+$") or #letters < 3 or #letters > MOST_LETTERS then
+            unknown[#unknown + 1] = tostring(word)
+        elseif not seen[letters] and #words < MOST_WORDS then
+            seen[letters] = true
+            words[#words + 1] = letters
+        end
+    end
+    return words, unknown
+end
+
+--@ The words as long as asked, or the length there are the most of. nil with less than two
+local function sameLength(words, length)
+    local groups, most = {}, nil
+    for i = 1, #words do
+        local group = groups[#words[i]] or {}
+        groups[#words[i]] = group
+        group[#group + 1] = words[i]
+        if not most or #group > #most then
+            most = group
+        end
+    end
+    local wanted = groups[length]
+    wanted = wanted and #wanted > 1 and wanted or most
+    return wanted and #wanted > 1 and wanted or nil
 end
 
 ---@param config table
@@ -328,11 +383,18 @@ function RavenGames.new(config)
         if #note.keys < (LEAST_KEYS[game] or 1) then
             note.keys = keysOf(needs.keys)
         end
-        if game == "targets" then
+        if game == "targets" or game == "tension" then
             note.mouse = true
         end
         if note.length then
-            note.length = math.min(note.length, ONE_KEY_EACH[game] and #note.keys or MOST_LETTERS)
+            note.length = math.min(note.length, ONE_KEY_EACH[game] and #note.keys or MOST_PIECES[game] or MOST_LETTERS)
+        end
+        if game == "breach" then
+            note.length = math.min(note.length, note.grid + 2)
+        elseif game == "terminal" then
+            note.words = sameLength(wordsOf(ask("words")), note.length) or sameLength(wordsOf(base.words), note.length) or sameLength(WORDS, note.length)
+            note.length = #note.words[1]
+            note.choices = math.min(note.choices, #note.words)
         end
         note.pause = PAUSE
         if PASS[game] then
@@ -343,12 +405,15 @@ function RavenGames.new(config)
         end
         if game == "pulse" then
             note.gap = GAP
-            note.zone = math.min(note.zone, PULSE_ZONE)
+        end
+        if WIDEST[game] then
+            note.zone = math.min(note.zone, WIDEST[game])
         end
         if note.show then
             note.show = math.max(100, math.floor(note.show / note.speed + 0.5))
         end
-        if note.drain then
+        --@ The bit cools down at its own pace
+        if note.drain and game ~= "drill" then
             note.drain = note.drain * note.speed
         end
 
@@ -399,6 +464,12 @@ function RavenGames.new(config)
             elseif note.game == "code" then
                 --@ A digit begins at least two away from the right one
                 ms = ms + letters * 2 * note.pass / faster
+            elseif FAR[note.game] then
+                ms = ms + letters * note.pass / faster * (FAR[note.game] - note.zone / 200)
+            elseif note.game == "tension" then
+                ms = ms + note.pass / faster
+            elseif note.game == "terminal" then
+                ms = ms + WORD_MS
             elseif note.game == "stack" then
                 ms = ms + letters * 0.1 * note.pass / faster
             else
@@ -484,6 +555,14 @@ function RavenGames.new(config)
                 local _, unknown = keysOf(entry.keys)
                 if #unknown > 0 then
                     lines[#lines + 1] = ("%s: these keys can not be used: %s"):format(where, table.concat(unknown, ", "))
+                end
+            end
+            if entry.words ~= nil then
+                local words, unknown = wordsOf(entry.words)
+                if #unknown > 0 then
+                    lines[#lines + 1] = ("%s: a word has 3 to %d letters and digits, these are left out: %s"):format(where, MOST_LETTERS, table.concat(unknown, ", "))
+                elseif not sameLength(words, 0) then
+                    lines[#lines + 1] = ("%s: words needs at least two of the same length"):format(where)
                 end
             end
             if entry.look ~= nil and not has(LOOKS, entry.look) then

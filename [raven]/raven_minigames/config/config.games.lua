@@ -1,4 +1,4 @@
---@ The sixteen games and what each one uses when a script does not say. Every value can be different in a preset
+--@ The twenty four games and what each one uses when a script does not say. Every value can be different in a preset
 --@ (config.presets.lua) and in the options of a script. In all of them:
 --@   rounds      how many times it has to work
 --@   misses      mistakes that are forgiven. 0 loses with the first one
@@ -289,5 +289,161 @@ Config.Games = {
         show = 1300,
         --@ Size of a target in percent of the height of the field
         zone = 20,
+    },
+
+    --@ A lock cut open. Hold the last key to lift the pin and let go on the line. Too far breaks the pick, too short only lets the
+    --@ pin fall again. The first two keys go to another pin. length is the number of pins, up to 8
+    pins = {
+        label = "Pick the lock",
+        hint = "Lift every pin to the line and let go",
+        icon = "lock",
+        keys = { "A", "D", "W" },
+        rounds = 1,
+        misses = 2,
+        left = "Picks left",
+        time = 45000,
+        speed = 1.0,
+        faster = 1.1,
+        length = 5,
+        --@ How exact it has to be, in percent of the way of a pin, 30 at most
+        zone = 14,
+    },
+
+    --@ Find the angle with the mouse, then hold the key to turn the lock. Far from the right angle it stops early and the pick bends.
+    --@ Always with the mouse
+    tension = {
+        label = "Turn the lock",
+        hint = "Find the angle with the mouse, then turn. Let go when it shakes",
+        icon = "lock",
+        keys = { "D" },
+        mouse = true,
+        rounds = 1,
+        misses = 2,
+        left = "Picks left",
+        time = 45000,
+        speed = 1.0,
+        faster = 1.0,
+        --@ How much of the half circle is right, in percent, 30 at most
+        zone = 8,
+        --@ ms the pick can take in a lock that does not turn
+        slack = 1100,
+    },
+
+    --@ The dial of a safe. Turn the way of the arrow and watch the line: it jumps on the right number. Turning back there sets it,
+    --@ turning back anywhere else is a mistake. The first key turns left, the second right. length is how many numbers, up to 6
+    dial = {
+        label = "Open the safe",
+        hint = "Turn until the line jumps, then turn back",
+        icon = "vault",
+        keys = { "A", "D" },
+        rounds = 1,
+        misses = 2,
+        time = 60000,
+        speed = 1.0,
+        faster = 1.0,
+        length = 3,
+        --@ How many of the 100 numbers count as right, 10 at most
+        zone = 4,
+    },
+
+    --@ Hold the key to drill and let the bit cool down before it breaks. length is the number of plates, up to 5
+    drill = {
+        label = "Drill the safe",
+        hint = "Hold to drill, let it cool before it breaks",
+        icon = "tool",
+        keys = { "W" },
+        rounds = 1,
+        misses = 1,
+        left = "Bits left",
+        time = 40000,
+        speed = 1.0,
+        faster = 1.0,
+        length = 3,
+        --@ ms of drilling for all plates
+        hold = 9000,
+        --@ Percent it gets hotter in a second, and percent it cools down
+        power = 26,
+        drain = 45,
+    },
+
+    --@ One of the words is the password. A wrong one tells how many of its letters are in the right place. Keys: up, down, try
+    terminal = {
+        label = "Guess the password",
+        hint = "Find the word that fits every clue",
+        icon = "key",
+        keys = { "W", "S", "E" },
+        rounds = 1,
+        misses = 3,
+        left = "Tries left",
+        time = 60000,
+        speed = 1.0,
+        faster = 1.0,
+        --@ Letters of a word. Without two words of that length another one is used
+        length = 5,
+        --@ Words to choose from, 3 to 12
+        choices = 8,
+        --@ Your own words, 3 to 10 letters from A to Z and digits
+        words = {
+            "ALARM", "ALERT", "BLADE", "BLAME", "BOARD", "BRAND", "CABLE", "CARGO", "CHAIN", "CHAIR", "CLOCK", "CLOUD", "CRANE", "CRATE",
+            "DRAIN", "DRIVE", "GRADE", "GRAND", "GUARD", "LASER", "LAYER", "METAL", "MODEL", "MOTOR", "PANEL", "PAPER", "PLANE", "PLATE",
+            "POWER", "TOWER", "TRACE", "TRADE", "TRAIN", "TRUCK", "WATER",
+            "CARBON", "BANKER", "BARREL", "BUTTON", "CAMERA", "CASTLE", "HARBOR", "HARDEN", "MARKET", "MASTER", "SENSOR", "SERVER", "SILVER", "SIGNAL",
+            "CODE", "CORE", "DATA", "DISK", "FILE", "GATE", "LINE", "LINK", "LOCK", "NODE",
+        },
+    },
+
+    --@ Take the wanted codes one after another, first from the lit row, then from the column of that code, then from its row and so
+    --@ on. A code that leads nowhere is a mistake too. Keys: up, left, down, right, take. The mouse works too while mouse is true
+    breach = {
+        label = "Break in",
+        hint = "Take the codes from the lit line",
+        icon = "radio",
+        keys = { "W", "A", "S", "D", "SPACE" },
+        mouse = true,
+        rounds = 1,
+        misses = 2,
+        time = 60000,
+        speed = 1.0,
+        faster = 1.0,
+        --@ Codes on every side, 3 to 6
+        grid = 5,
+        --@ Codes to take, two more than the grid at most
+        length = 4,
+    },
+
+    --@ Bring one wave onto the other. Keys: slower, faster, stronger, weaker. There are no mistakes in this one, only the time
+    signal = {
+        label = "Copy the signal",
+        hint = "Bring the blue line onto the white one",
+        icon = "radio",
+        keys = { "A", "D", "W", "S" },
+        rounds = 2,
+        misses = 0,
+        time = 40000,
+        speed = 1.0,
+        faster = 1.1,
+        --@ How close is close enough, in percent, 30 at most
+        zone = 12,
+        --@ ms both have to stay together
+        hold = 900,
+        --@ How much the white line moves, 0 keeps it still
+        pull = 0.5,
+    },
+
+    --@ A print in slices. Slide each one back and let go where the lines meet. There are no mistakes in this one, only the time.
+    --@ length is how many slices are off, up to 8
+    print = {
+        label = "Match the print",
+        hint = "Slide every slice until the lines meet",
+        icon = "user",
+        keys = { "A", "D" },
+        rounds = 1,
+        misses = 0,
+        time = 30000,
+        speed = 1.0,
+        faster = 1.0,
+        length = 4,
+        --@ How exact it has to be, in percent, 30 at most
+        zone = 12,
     },
 }

@@ -400,11 +400,227 @@ test("targets: the last one stays known with its answer", () => {
   assert.deepEqual([world.view().last.id, world.view().last.good], [second.id, false]);
 });
 
-test("every game has a stage for the card and a scene", () => {
+const LOCK = { keys: ["A", "D", "W"], pass: 1600, zone: 14, length: 5 };
+
+// Lifts the pin that is picked until ready says so
+function lift(world, until) {
+  world.match.press("W");
+  world.run(3000, until);
+  world.match.release("W");
+  world.run(20);
+}
+
+test("pins: let go on the line sets a pin, too short only drops it and too far breaks the pick", () => {
+  const good = play({ game: "pins", ...LOCK });
+  for (let i = 0; i < 5; i += 1) lift(good, (view) => view.ready);
+  assert.deepEqual(good.over, { reason: "won", perfect: 1, misses: 0 });
+
+  const world = play({ game: "pins", ...LOCK, misses: 1 });
+  lift(world, (view) => view.lift > 0.1);
+  assert.deepEqual([world.view().misses, world.view().row[0].set, world.view().lift], [0, false, 0]);
+  lift(world, (view) => view.ready);
+  assert.deepEqual([world.view().row[0].set, world.view().at], [true, 1]);
+  world.tap("A");
+  assert.equal(world.view().at, 1, "a pin that is set can not be picked");
+  world.tap("D");
+  assert.equal(world.view().at, 2);
+  lift(world, (view) => view.phase !== "play");
+  assert.deepEqual([world.view().misses, world.view().broken, world.view().row[0].set], [1, true, true]);
+  world.run(1000, (view) => view.phase === "play");
+  for (let i = 0; i < 4; i += 1) lift(world, (view) => view.ready);
+  assert.deepEqual(world.over, { reason: "won", perfect: 0, misses: 1 });
+});
+
+test("tension: turns all the way only on the right angle, the pick breaks anywhere else", () => {
+  const note = { game: "tension", keys: ["D"], pass: 900, zone: 8, slack: 800 };
+  // Turns a little at every angle and stays where it turns the furthest
+  const good = play(note);
+  for (let angle = -90; angle <= 90 && !good.over; angle += 6) {
+    good.match.aim(angle);
+    good.match.press("D");
+    good.run(1200, (view) => view.stuck);
+    good.match.release("D");
+    good.run(400);
+  }
+  assert.equal(good.over?.reason, "won");
+
+  const bad = play({ ...note, misses: 1 });
+  bad.match.press("D");
+  bad.run(5000, (view) => view.strain > 0.5);
+  assert.ok(bad.view().stuck && bad.view().turn < 1);
+  bad.run(9000);
+  assert.deepEqual(bad.over, { reason: "lost", perfect: 0, misses: 2 });
+
+  const early = createMatch({ ...BASE, ...note }, 0, {});
+  early.aim(40);
+  assert.equal(early.view().aim, 40, "the hand moves before the game begins");
+  early.aim(NaN);
+  assert.equal(early.view().aim, 40);
+});
+
+test("dial: turning back on the number sets it, anywhere else is a mistake", () => {
+  const note = { game: "dial", keys: ["A", "D"], pass: 5200, zone: 4, length: 3 };
+  const good = play(note);
+  good.match.press("D");
+  for (const key of ["A", "D", "A"]) {
+    assert.ok(good.run(9000, (view) => view.near(view.at) > 0.85));
+    const from = good.view().key;
+    good.match.press(key);
+    good.match.release(from);
+  }
+  assert.deepEqual(good.over, { reason: "won", perfect: 1, misses: 0 });
+
+  const bad = play(note);
+  bad.tap("A");
+  assert.equal(bad.over.reason, "lost");
+});
+
+test("drill: gets through with rests, a bit without one breaks and a held key does not start the next", () => {
+  const note = { game: "drill", keys: ["W"], hold: 9000, power: 26, drain: 45, length: 3, time: 60000 };
+  const good = play(note);
+  while (!good.over) {
+    good.match.press("W");
+    good.run(9000, (view) => view.heat > 0.8);
+    good.match.release("W");
+    good.run(5000, (view) => view.heat === 0);
+  }
+  assert.deepEqual(good.over, { reason: "won", perfect: 1, misses: 0 });
+
+  const bad = play({ ...note, misses: 1 });
+  bad.match.press("W");
+  bad.run(9000, (view) => view.phase === "pause");
+  const { depth } = bad.view();
+  assert.ok(depth > 0.2 && depth < 0.7);
+  bad.run(5000);
+  assert.deepEqual([bad.view().depth, bad.view().drilling], [depth, false]);
+  bad.match.release("W");
+  bad.run(20);
+  bad.match.press("W");
+  bad.run(9000);
+  assert.deepEqual(bad.over, { reason: "lost", perfect: 0, misses: 2 });
+});
+
+const LIST = ["CABLE", "TABLE", "CARGO", "CHAIN", "CHAIR", "CLOCK", "CRANE", "CRATE"];
+test("terminal: a wrong word tells how many letters are in place, and the clues lead to the right one", () => {
+  const world = play({ game: "terminal", keys: ["W", "S", "E"], words: LIST, choices: 8, misses: 7 });
+  assert.deepEqual([...world.view().words].sort(), [...LIST].sort());
+  const same = (a, b) => [...a].filter((letter, i) => letter === b[i]).length;
+  while (!world.over) {
+    const { words, tried } = world.view();
+    const goal = words.findIndex((word) => tried.every((one) => same(one.word, word) === one.same));
+    assert.ok(goal >= 0);
+    for (let i = 0; i < 9 && world.view().at !== goal; i += 1) world.tap(world.view().at < goal ? "S" : "W");
+    world.tap("E");
+    world.run(1000, (view) => view.phase === "play");
+  }
+  assert.equal(world.over.reason, "won");
+  assert.ok(world.over.misses < 5);
+});
+
+test("breach: a row and a column in turn, only the wanted codes and only where it goes on", () => {
+  // The codes of a way that works, found by trying like a player would
+  const solve = ({ size, codes, wanted, path }) => {
+    const walk = (taken) => {
+      if (taken.length === wanted.length) return taken;
+      const last = taken.at(-1);
+      for (let i = 0; i < codes.length; i += 1) {
+        const open = last === undefined ? i < size : taken.length % 2 ? i % size === last % size : Math.floor(i / size) === Math.floor(last / size);
+        if (!open || taken.includes(i) || codes[i] !== wanted[taken.length]) continue;
+        const whole = walk([...taken, i]);
+        if (whole) return whole;
+      }
+      return null;
+    };
+    return walk(path);
+  };
+  for (let grid = 3; grid <= 6; grid += 1) {
+    for (let seed = 1; seed < 30; seed += 1) {
+      const world = play({ game: "breach", keys: ["W", "A", "S", "D", "SPACE"], grid, length: grid + 2 }, seed);
+      const way = solve(world.view());
+      assert.equal(way?.length, grid + 2);
+      way.forEach((place, i) => {
+        if (seed % 2) return world.match.click(place);
+        for (let k = 0; k < 9 && world.view().at !== place; k += 1) world.tap(i % 2 ? (world.view().at < place ? "S" : "W") : world.view().at < place ? "D" : "A");
+        world.tap("SPACE");
+      });
+      assert.deepEqual(world.over, { reason: "won", perfect: 1, misses: 0 });
+    }
+  }
+  let ends = 0;
+  for (let seed = 1; seed < 60; seed += 1) {
+    const world = play({ game: "breach", keys: ["W", "A", "S", "D", "SPACE"], grid: 4, length: 5 }, seed);
+    const view = world.view();
+    const dead = view.line.find((place) => view.codes[place] === view.wanted[0] && !solve({ ...view, path: [place] }));
+    if (dead === undefined) continue;
+    ends += 1;
+    world.match.click(dead);
+    assert.equal(world.over?.reason, "lost", "a way without an end is a mistake at once");
+  }
+  assert.ok(ends > 0);
+  const bad = play({ game: "breach", keys: ["W", "A", "S", "D", "SPACE"], grid: 5, length: 4 });
+  const { codes, wanted } = bad.view();
+  bad.match.click(24);
+  assert.equal(bad.view().misses, 0, "a code outside the lit line does nothing");
+  bad.match.click(codes.findIndex((code) => code !== wanted[0]));
+  assert.equal(bad.over.reason, "lost");
+});
+
+test("signal: both waves have to stay together", () => {
+  const world = play({ game: "signal", keys: ["A", "D", "W", "S"], zone: 12, hold: 900, pull: 0.5, rounds: 2, time: 60000 });
+  const steer = (more, less, off) => {
+    world.match[off > 0.02 ? "press" : "release"](more);
+    world.match[off < -0.02 ? "press" : "release"](less);
+  };
+  world.run(50000, (view) => {
+    steer("D", "A", view.goal.pitch - view.pitch);
+    steer("W", "S", view.goal.power - view.power);
+    return false;
+  });
+  assert.deepEqual(world.over, { reason: "won", perfect: 0, misses: 0 });
+});
+
+test("print: a slice locks when it is let go in the right place, and only then", () => {
+  const world = play({ game: "print", keys: ["A", "D"], pass: 1600, zone: 12, length: 4 });
+  const key = () => (world.view().slices[world.view().at] > 0 ? "A" : "D");
+  const first = key();
+  world.match.press(first);
+  world.run(50);
+  world.match.release(first);
+  assert.equal(world.view().at, 0);
+  for (let i = 0; i < 4; i += 1) {
+    const way = key();
+    world.match.press(way);
+    assert.ok(world.run(4000, (view) => view.near));
+    world.match.release(way);
+  }
+  assert.deepEqual(world.over, { reason: "won", perfect: 0, misses: 0 });
+});
+
+test("the new games begin with any chance there is and at the edge of their numbers", () => {
+  for (const chance of [0, 0.5, 0.999999]) {
+    for (const note of [
+      { game: "tension", keys: ["D"], pass: 900, zone: 30, slack: 200 },
+      { game: "signal", keys: ["A", "D", "W", "S"], zone: 30, hold: 500, pull: 4 },
+      { game: "pins", keys: ["A", "D", "W"], pass: 1600, zone: 30, length: 1 },
+      { game: "print", keys: ["A", "D"], pass: 1600, zone: 30, length: 8 },
+      { game: "dial", keys: ["A", "D"], pass: 5200, zone: 10, length: 6 },
+      { game: "drill", keys: ["W"], hold: 500, power: 100, drain: 0, length: 5 },
+      { game: "breach", keys: ["W", "A", "S", "D", "SPACE"], grid: 3, length: 1 },
+      { game: "terminal", keys: ["W", "S", "E"], words: ["ABC", "ABD"], choices: 2 },
+    ]) {
+      const match = createMatch({ ...BASE, ...note }, 0, { random: () => chance });
+      for (let now = 0; now < 1000; now += 50) match.tick(now);
+      assert.equal(match.view().phase, "play", note.game);
+    }
+  }
+});
+
+test("every game has a scene, and a stage of its own or its scene on the card", () => {
   const names = (file, list) => readFileSync(new URL(file, import.meta.url), "utf8").match(new RegExp(`${list} = \\{([^}]*)\\}`))[1].match(/\w+(?=:|,)/g).map((name) => name.toLowerCase());
   const games = Object.keys(GAMES).sort();
   assert.deepEqual([...new Set(names("../src/components/scenes/index.js", "SCENES"))].sort(), games);
-  assert.deepEqual([...new Set(names("../src/components/stages/index.js", "STAGES"))].sort(), games);
+  const stages = [...new Set(names("../src/components/stages/index.js", "STAGES"))];
+  assert.ok(stages.length > 0 && stages.every((name) => games.includes(name)));
 });
 
 test("a scene only draws what its game tells", () => {

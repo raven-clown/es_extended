@@ -80,6 +80,10 @@ export function createMatch(note, now, { random = Math.random, over = () => {}, 
     click(what) {
       if (phase === "play") game.click?.(what);
     },
+    // The hand moves before the game begins as well
+    aim(degrees) {
+      if (phase !== "over") game.aim?.(degrees);
+    },
     cancel: () => end("cancel"),
     view: () => ({ phase, mark, round, misses, perfect, reason, begins, held: [...held], ...game.view() }),
   };
