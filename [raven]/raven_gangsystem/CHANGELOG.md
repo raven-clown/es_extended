@@ -11,7 +11,12 @@ All notable changes to raven_gangsystem. Versions follow [semantic versioning](h
 ### Changed
 - The names of the ranks stay on top while the rights below them scroll
 
-raven_banking 1.3.0 has no accounts for gangs yet. Until a version that has them is there the rights can be set and do nothing. With a config of an older version copy the switch, the rights, the ranks in `Config.Defaults` and `config/types` and the texts over. Ranks a leader changed in the game keep their rights, the new ones are off there until somebody turns them on.
+### Fixed
+- With the switch `ranks` off, names and rights a leader set before do not count any more, only the config does. They are kept for when it is on again
+- An open window follows when a resource with rights starts or stops
+- A right that is in `Config.Rights` twice is named in the console
+
+raven_banking 1.3.0 has no accounts for gangs yet. Until a version that has them is there the rights can be set and do nothing. With a config of an older version copy the switch, the rights, the ranks in `Config.Defaults` and `config/types` and the texts over. If you had turned on the example `bank_see` in `Config.Rights`, take that line out. Ranks a leader changed in the game keep their rights, the new ones are off there until somebody turns them on.
 
 ## [1.2.1] - 2026-12-24
 

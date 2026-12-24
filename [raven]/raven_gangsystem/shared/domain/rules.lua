@@ -11,12 +11,21 @@ function Rules.place(kind, member)
     return member.reserve and #kind.ranks + 1 or member.rank
 end
 
+--@ What the leader changed for a rank. With the switch off it is kept, and only the config counts
+---@param name string Of the rank, or "reserve"
+---@return table|nil { label, rights }
+function Rules.own(kinds, gang, name)
+    local kind = kinds.of[gang.type]
+    return gang.ranks and Kinds.on(kinds, "ranks", kind, Kinds.tier(kind, gang.tier)) and gang.ranks[name] or nil
+end
+
 ---@return table<string, boolean> rights what this rank can do in this gang, before switches
-function Rules.rightsOf(kind, gang, rank, reserve)
+function Rules.rightsOf(kinds, gang, rank, reserve)
+    local kind = kinds.of[gang.type]
     if rank == 1 and not reserve then
         return kind.ranks[1].rights
     end
-    local own = gang.ranks and gang.ranks[reserve and "reserve" or kind.ranks[rank].name]
+    local own = Rules.own(kinds, gang, reserve and "reserve" or kind.ranks[rank].name)
     return own and own.rights or reserve and kind.reserve or kind.ranks[rank].rights
 end
 
@@ -24,7 +33,7 @@ end
 ---@param running fun(resource: string): boolean
 function Rules.can(kinds, gang, member, right, running)
     local kind = kinds.of[gang.type]
-    return Rules.rightsOf(kind, gang, member.rank, member.reserve)[right] == true
+    return Rules.rightsOf(kinds, gang, member.rank, member.reserve)[right] == true
         and Kinds.has(kinds, right, kind, Kinds.tier(kind, gang.tier), running)
 end
 
@@ -143,14 +152,14 @@ function Rules.readRanks(kinds, gang, given, clean, shown)
         end
     end
     for i, rank in ipairs(kind.ranks) do
-        local now = Rules.rightsOf(kind, gang, i, false)
+        local now = Rules.rightsOf(kinds, gang, i, false)
         read(rank.name, rank.rights, now, rank.label)
         if i == 1 and out[rank.name] then
             out[rank.name].rights = rank.rights
             out[rank.name] = out[rank.name].label and out[rank.name] or nil
         end
     end
-    read("reserve", kind.reserve, Rules.rightsOf(kind, gang, 1, true))
+    read("reserve", kind.reserve, Rules.rightsOf(kinds, gang, 1, true))
     return next(out) and out or nil
 end
 

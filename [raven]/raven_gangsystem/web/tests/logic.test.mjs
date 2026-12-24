@@ -167,6 +167,14 @@ test("changing one right keeps the others, also one the page does not know", () 
   assert.equal(L.sameDraft(draft(["a"]), draft(["b"])), false);
 });
 
+test("a right that left the page is nothing to save", () => {
+  const draft = (rights, label = "Deputy") => [{ name: "deputy", label, rights }];
+  const shown = ["invite", "kick"];
+  assert.equal(L.sameDraft(draft(["invite", "bank_out"]), draft(["invite"]), shown), true);
+  assert.equal(L.sameDraft(draft(["kick", "bank_out"]), draft(["invite"]), shown), false);
+  assert.equal(L.sameDraft(draft(["invite"], "Second"), draft(["invite"]), shown), false);
+});
+
 test("the board is sorted by tier, then by name, and can be searched", () => {
   const rows = [{ id: 1, type: "gang", tier: "F", name: "Zed", tag: "ZZ" }, { id: 2, type: "gang", tier: "A", name: "Bay", tag: "BAY" }, { id: 3, type: "gang", tier: "A", name: "Ace High", tag: "ACE" }, { id: 4, type: "family", tier: "Gold", name: "Kin", tag: "KIN" }];
   assert.deepEqual(L.boardOf(make(), rows, "gang", "").map((g) => [g.tier, g.rows.map((r) => r.id)]), [["A", [3, 2]], ["F", [1]]]);

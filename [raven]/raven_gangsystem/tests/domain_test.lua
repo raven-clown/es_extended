@@ -159,6 +159,12 @@ test("nobody has a right for the account without the bank or with the switch off
     eq(leader(nil, function(name) return name ~= "raven_banking" end), "")
     eq(leader(function(c) c.Features.bank = false end, yes), "")
     eq(leader(function(c) c.Types[1].def.features = { bank = false } end, yes), "")
+    eq(leader(function(c) c.Defaults.tiers[1].features = { bank = false } end, yes), "")
+end)
+
+test("a right that is in the config twice is told by its name", function()
+    local _, problems = config(function(c) table.insert(c.Rights, 1, { group = "bank", name = "bank_see", resource = "raven_banking" }) end)
+    eq(problems, { "Config.Rights has bank_see twice, only the first one counts" })
 end)
 
 test("a tier that left the config counts as the last one", function()

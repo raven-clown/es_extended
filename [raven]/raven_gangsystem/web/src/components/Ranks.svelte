@@ -20,7 +20,8 @@
     }
   });
 
-  const changed = $derived(draft.length > 0 && !sameDraft(draft, JSON.parse(saved)));
+  const shown = $derived(rows.flatMap((group) => group.rights.map((right) => right.name)));
+  const changed = $derived(draft.length > 0 && !sameDraft(draft, JSON.parse(saved), shown));
 
   function turn(rank, right, on) {
     app.sound();
@@ -29,7 +30,7 @@
 </script>
 
 <div class="scroll lines">
-  <table class="ranks">
+  <table class="ranks stays">
     <thead>
       <tr>
         <th></th>

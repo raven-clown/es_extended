@@ -107,13 +107,17 @@ end
 
 local others = nil
 
-local function show(name, data, viewOnly)
-    --@ The garage or another resource with rights started or stopped after the page was made
+--@ The garage or another resource with rights started or stopped after the page was made
+local function refresh()
     local now = running()
     if now ~= others then
         others = now
         send("config", { config = windowConfig() })
     end
+end
+
+local function show(name, data, viewOnly)
+    refresh()
     shown = true
     SetNuiFocus(true, true)
     if Config.Blur then
@@ -393,6 +397,12 @@ exports("block", function(state)
     end
 end)
 
+AddEventHandler("onClientResourceStart", function()
+    if shown then
+        refresh()
+    end
+end)
+
 AddEventHandler("onClientResourceStop", function(name)
     blocked[name] = nil
     if name == RESOURCE and shown then
@@ -401,5 +411,8 @@ AddEventHandler("onClientResourceStop", function(name)
         if Config.Blur then
             TriggerScreenblurFadeOut(0)
         end
+    elseif shown then
+        --@ It still counts as started while this event runs
+        SetTimeout(500, refresh)
     end
 end)

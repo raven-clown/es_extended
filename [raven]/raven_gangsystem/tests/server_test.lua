@@ -1148,10 +1148,36 @@ test("the_rights_for_the_account_come_and_go_with_the_bank_and_stay_as_the_leade
     eq({ act(1, "ranks", id, { member = { rights = { "bank_see", "bank_out" } } }) }, { true })
     eq(has(2), "see out")
     state = "stopped"
-    act(1, "ranks", id, { member = { rights = { "seen" } } })
-    eq(has(2), "")
+    eq({ act(1, "ranks", id, { member = { rights = { "seen" } } }) }, { true })
+    eq({ has(2), world.exported.hasRight(2, "seen"), world.exported.hasRight(2, "invite") }, { "", true, false })
     state = "started"
-    eq(has(2), "see out")
+    eq({ has(2), world.exported.hasRight(2, "bank_out"), world.exported.hasRight(2, "bank_in") }, { "see out", true, false })
+    eq({ act(1, "reserve", id, memberNo(id, "Bob"), true) }, { true })
+    eq(has(2), "")
+end)
+
+test("ranks_from_before_the_account_give_no_right_for_it", function()
+    boot(PEOPLE())
+    local id = found(1)
+    world.exported.addMember(id, 2)
+    GetResourceState = function() return "started" end
+    local db, old = world.db, json.decode
+    db.gangs[id].ranks = "ranks"
+    boot(PEOPLE(), function() json.decode = function(text) return text == "ranks" and { member = { rights = { "seen" } } } or old(text) end end, db)
+    GetResourceState = function() return "started" end
+    eq({ world.exported.hasRight(2, "seen"), world.exported.hasRight(2, "bank_see"), world.exported.hasRight(1, "bank_manage") }, { true, false, true })
+end)
+
+test("without_the_switch_for_ranks_only_the_config_counts", function()
+    boot(PEOPLE())
+    local id = found(1)
+    world.exported.addMember(id, 2)
+    eq({ act(1, "ranks", id, { member = { label = "Crew", rights = { "kick" } } }) }, { true })
+    eq({ world.exported.hasRight(2, "kick"), world.exported.hasRight(2, "invite"), world.exported.getGang(2).rankLabel }, { true, false, "Crew" })
+    GangState.kinds.features.ranks = false
+    eq({ world.exported.hasRight(2, "kick"), world.exported.hasRight(2, "invite"), world.exported.getGang(2).rankLabel }, { false, true, "Member" })
+    GangState.kinds.features.ranks = true
+    eq({ world.exported.hasRight(2, "kick"), world.exported.getGang(2).rankLabel }, { true, "Crew" })
 end)
 
 test("every_text_the_server_names_is_in_the_locale", function()

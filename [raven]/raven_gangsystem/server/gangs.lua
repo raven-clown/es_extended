@@ -351,7 +351,7 @@ end
 --@ The name players read, also for one the leader changed
 function Gangs.label(gang, rank)
     local entry = State.kind(gang).ranks[rank]
-    local own = gang.ranks and gang.ranks[entry.name]
+    local own = Rules.own(kinds, gang, entry.name)
     return own and own.label or entry.label
 end
 

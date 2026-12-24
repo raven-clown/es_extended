@@ -137,8 +137,10 @@ end
 local function rightsOf(list, features, say)
     local out = { known = {}, index = {} }
     for _, given in ipairs(type(list) == "table" and list or {}) do
-        if type(given) ~= "table" or not named(given.name) or out.known[given.name] then
+        if type(given) ~= "table" or not named(given.name) then
             say("Config.Rights has an entry without a name of its own")
+        elseif out.known[given.name] then
+            say("Config.Rights has %s twice, only the first one counts", given.name)
         elseif #out >= 48 then
             say("Config.Rights has more than 48 rights, %s is left out", given.name)
         elseif given.feature ~= nil and features[given.feature] == nil then
