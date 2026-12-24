@@ -1,11 +1,12 @@
----@ Milliseconds an answer is waited for. After that the money stays and the guard is left out for a while
+---@ Milliseconds an answer is waited for. After that the money stays, and a guard that did it so many times in a row is left out for a while
 local PATIENCE <const> = 10000
+local MISSES <const> = 3
 local REST <const> = 60000
 
 ---@ Resources that asked for it while they run: { resource, export }, one for each resource. Replaced, never changed in place
 local registered = {}
----@ Guards that did not answer: { [resource] = when they are asked again }
-local resting = {}
+---@ Guards that did not answer: how often in a row, and when they are asked again
+local missed, resting = {}, {}
 ---@ Players whose question is not answered yet: { [playerId] = question }
 local asking = {}
 
@@ -32,7 +33,7 @@ end
 
 ---@return boolean blocked, string|nil text
 local function askAll(guards, playerId, account, amount, target)
-    local waiting, current, over, blocked, text = nil, nil, false, false, nil
+    local waiting, current, since, over, blocked, text = nil, nil, 0, false, false, nil
 
     local function finish(isBlocked, why)
         over, blocked, text = true, isBlocked, why
@@ -42,16 +43,42 @@ local function askAll(guards, playerId, account, amount, target)
         end
     end
 
+    --@ Every guard has its own time
+    local function watch()
+        if over then
+            return
+        end
+
+        local now, name = GetGameTimer(), current.resource
+
+        if now - since < PATIENCE then
+            return SetTimeout(PATIENCE - (now - since), watch)
+        end
+
+        missed[name] = (missed[name] or 0) + 1
+
+        if missed[name] >= MISSES then
+            resting[name] = now + REST
+            Console.warning("money", "%s did not answer %s %d times in a row and is not asked for %d s", name, current.export, missed[name], REST // 1000)
+        end
+
+        finish(true)
+    end
+
     Citizen.CreateThreadNow(function()
         for i = 1, #guards do
-            current = guards[i]
+            current, since = guards[i], GetGameTimer()
 
             if GetResourceState(current.resource) == "started" then
                 local ok, isBlocked, why = pcall(ask, current, playerId, account, amount, target)
 
                 if over then
                     return
-                elseif ok and isBlocked == true then
+                end
+
+                missed[current.resource] = nil
+
+                if ok and isBlocked == true then
                     return finish(true, type(why) == "string" and why ~= "" and why or nil)
                 end
             end
@@ -63,14 +90,7 @@ local function askAll(guards, playerId, account, amount, target)
     if not over then
         waiting = promise.new()
 
-        SetTimeout(PATIENCE, function()
-            if not over then
-                resting[current.resource] = GetGameTimer() + REST
-                Console.warning("money", "%s did not answer %s within %d s and is not asked for %d s", current.resource, current.export, PATIENCE // 1000, REST // 1000)
-                finish(true)
-            end
-        end)
-
+        SetTimeout(PATIENCE, watch)
         Citizen.Await(waiting)
     end
 
@@ -144,7 +164,7 @@ exports("setMoneyGuard", function(export)
         end
     end
 
-    registered, resting[resource] = list, nil
+    registered, missed[resource], resting[resource] = list, nil, nil
 
     if not export then
         return true
