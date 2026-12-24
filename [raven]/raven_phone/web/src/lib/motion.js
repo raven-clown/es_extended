@@ -54,4 +54,5 @@ export const leave = (node) => {
   return move("fade", (t) => `position:absolute;width:${width}px;margin-bottom:0;pointer-events:none;opacity:${t}`);
 };
 export const print = () => move("open", (t, u) => `clip-path:inset(0 0 ${u * 100}% 0);transform:translateY(${u * -26}px)`);
+export const stamp = () => move("normal", (t, u) => `opacity:${t * 0.86};transform:rotate(-9deg) scale(${1 + 0.3 * u})`);
 export const lift = () => move("lock", (t, u) => `transform:translateY(${u * -100}%)`);

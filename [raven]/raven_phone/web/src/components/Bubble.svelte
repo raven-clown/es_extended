@@ -4,6 +4,7 @@
   import Leaf from "./Leaf.svelte";
   import Reaction from "./Reaction.svelte";
   import Money from "./bank/Money.svelte";
+  import Ticket from "./due/Small.svelte";
   import Small from "./envelope/Small.svelte";
   import { brief, placeName, whoIs } from "../lib/chats.svelte.js";
   import { hold } from "../lib/hold.js";
@@ -11,7 +12,7 @@
   import { number, phone, pictureUrl, t } from "../lib/phone.svelte.js";
   import { dayOf, hourOf } from "../lib/plans.svelte.js";
   import { clockText } from "../lib/rules.js";
-  import { ACCOUNT, BILL, CARD, DATE, ENVELOPE, GONE, GROUP, PAID, PICTURE, PLACE, TEXT, countReactions, frame, readBody } from "../lib/talk.js";
+  import { ACCOUNT, BILL, CARD, DATE, DUE, ENVELOPE, GONE, GROUP, PAID, PICTURE, PLACE, TEXT, countReactions, frame, readBody } from "../lib/talk.js";
 
   let { room, m, first, last, note = null, onmenu, onopen, onjump, onretry } = $props();
   const mine = $derived(m.sender === phone.me.uid);
@@ -27,7 +28,7 @@
   const menu = () => m.kind !== GONE && !m.failed && m.id && onmenu(m);
   const press = () => {
     if (m.failed) onretry(m);
-    else if ([PICTURE, PLACE, CARD, DATE, ACCOUNT, BILL, ENVELOPE].includes(m.kind)) onopen(m, v);
+    else if ([PICTURE, PLACE, CARD, DATE, ACCOUNT, BILL, ENVELOPE, DUE].includes(m.kind)) onopen(m, v);
     else menu();
   };
 </script>
@@ -54,6 +55,7 @@
         {:else if m.kind === CARD}
           <span class="card"><Avatar name={nameOf(v.number, v.name)} picture={faceOf(v.number)} size={46} /><span><b class="cut">{v.name}</b>{number(v.number)}</span></span>
         {:else if m.kind === ENVELOPE}<Small room={room.id} message={m.id} />
+        {:else if m.kind === DUE}<Ticket {room} message={m.id} {v} {mine} />
         {:else if m.kind >= ACCOUNT && m.kind <= PAID}<Money kind={m.kind} {v} {mine} who={whoIs(room, m.sender)} to={v.uid ? whoIs(room, v.uid).name : ""} />
         {/if}
       </button>
@@ -152,9 +154,14 @@
     box-shadow: inset 0 0 0 1.5px var(--red);
   }
   .bub.k10,
-  .mine .bub.k10 {
+  .bub.k11,
+  .mine .bub.k10,
+  .mine .bub.k11 {
     background: none;
     box-shadow: none;
+  }
+  .bub.k11 {
+    overflow: visible;
   }
   .bub.k0,
   .mine .bub.k0 {

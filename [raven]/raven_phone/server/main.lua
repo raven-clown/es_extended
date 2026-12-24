@@ -1,7 +1,7 @@
 local People, Pictures, ServerApps, Use = PhonePeople, PhonePictures, PhoneServerApps, PhoneUse
 local Chats, Calls, Outbox, Chat, Plans, Around, Bank = PhoneChats, PhoneCalls, PhoneOutbox, PhoneChat, PhonePlans, PhoneAround, PhoneBank
 local Bills, Envelopes, Share, Feed, Stories = PhoneBills, PhoneEnvelopes, PhoneShare, PhoneFeed, PhoneStories
-local Music, Shops = PhoneMusic, PhoneShops
+local Music, Shops, Billing = PhoneMusic, PhoneShops, PhoneBilling
 local Text, Number, Settings, Picture = PhoneText, PhoneNumber, PhoneSettings, PhonePicture
 local LIMITS <const> = Config.Limits
 
@@ -69,6 +69,7 @@ local function boot(person)
         format = format,
         wraps = Config.Features.envelopes and wraps or nil,
         shops = Shops.enabled() or nil,
+        dues = Billing.shown(),
         now = os.time(),
     }
 end
@@ -462,6 +463,27 @@ if Bank.enabled() then
         end
     end)
 end
+if Billing.enabled() then
+    for _, what in ipairs({ "pay", "answer", "send", "cover" }) do
+        Billing.ASK[what] = Billing.ASK[what] and inTurn(Billing.ASK[what])
+    end
+    Config.FrameworkEvent("raven_phone:billing", Config.Rates.billing, { args = 7, string = 400 }, Config.WhileDead, answering(Billing.ASK))
+    Config.BillingWatch(Billing.changed)
+    AddEventHandler("onResourceStart", function(name)
+        if name == Config.BillingResource then
+            --@ It is still starting while this event runs
+            CreateThread(function()
+                for _ = 1, 100 do
+                    if Config.BillingReady() then
+                        break
+                    end
+                    Wait(100)
+                end
+                TriggerClientEvent("raven_phone:push", -1, "dues", Billing.shown() or false)
+            end)
+        end
+    end)
+end
 if Config.Features.near or Config.Features.codes then
     Config.FrameworkEvent("raven_phone:share", Config.Rates.share, { args = 6, string = 200 }, Config.WhileDead, answering(Share.ASK))
 end
@@ -562,6 +584,7 @@ Config.DatabaseReady(function()
         Config.DatabaseCreateStories()
         Config.DatabaseCreateMusic()
         Config.DatabaseCreateShops()
+        Config.DatabaseCreateBilling()
         Shops.start()
     end)
     if not ok then
@@ -580,6 +603,9 @@ end)
 AddEventHandler("onResourceStop", function(name)
     if name == Config.BankResource and Bank.enabled() then
         TriggerClientEvent("raven_phone:push", -1, "banks", false)
+    end
+    if name == Config.BillingResource and Billing.enabled() then
+        TriggerClientEvent("raven_phone:push", -1, "dues", false)
     end
     if name ~= GetCurrentResourceName() then
         return
@@ -631,6 +657,16 @@ local function clean()
         end
         Wait(250)
     end
+    while Config.Billing.keep > 0 do
+        local ok, gone = pcall(Config.DatabaseCleanPayers, os.time() - Config.Billing.keep * 86400, 1000)
+        if not ok then
+            return Console.error("database", "old payments of bills could not be deleted: %s", tostring(gone))
+        end
+        if (tonumber(gone) or 0) < 1000 then
+            break
+        end
+        Wait(250)
+    end
     if Config.Feed.keep > 0 then
         local before = Chat.idOf(os.time() - Config.Feed.keep * 86400)
         local ok, gone
@@ -670,6 +706,7 @@ CreateThread(function()
         Bank.tidy()
         Envelopes.tidy()
         Bills.tidy()
+        Billing.tidy()
         Share.tidy()
         Feed.tidy()
         Stories.tidy()
@@ -892,6 +929,17 @@ exports("addShop", function(playerId, value)
     end
     local row, why = Shops.ASK.put(person, at.x, at.y, at.z, value.name, tostring(value.account), value.price or false, value.hours)
     return row and row[1] or false, why
+end)
+
+--@ Sends an open bill of a player to somebody who can pay it for them, to the number of a chat or a phone number as text
+---@return integer|false chat, string|nil why
+exports("sendBill", function(playerId, bill, chat)
+    local person = Billing.enabled() and Billing.ASK.send and People.get(tonumber(playerId))
+    if not person then
+        return false, "failed"
+    end
+    local value, why = Billing.ASK.send(person, chat, bill)
+    return value and value[1] or false, why
 end)
 
 --@ Shops there are right now, of one player or all: { { id, uid, account, name, price, coords, till }, ... }

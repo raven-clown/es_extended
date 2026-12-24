@@ -276,5 +276,16 @@ CREATE TABLE IF NOT EXISTS `raven_phone_shops` (
     KEY `till` (`till`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
 
+CREATE TABLE IF NOT EXISTS `raven_phone_bill_payers` (
+    `uid` INT UNSIGNED NOT NULL,
+    `ref` VARCHAR(32) NOT NULL,
+    `bill` INT UNSIGNED NOT NULL,
+    `amount` BIGINT UNSIGNED NOT NULL,
+    `at` INT UNSIGNED NOT NULL,
+    PRIMARY KEY (`uid`, `ref`),
+    KEY `bill` (`bill`),
+    KEY `at` (`at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
+
 INSERT IGNORE INTO `items` (`name`, `label`, `weight`) VALUES
     ('phone_pro_max', 'R18 Pro Max', 1);

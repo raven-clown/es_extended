@@ -13,6 +13,7 @@
     music: ["#ff6f91", "#c2255c"],
     clock: ["#1b1d22", "#08090b"],
     bank: ["#23806a", "#0a3c37"],
+    bills: ["#5878ad", "#1c2d52"],
     calendar: ["#ffffff", "#e9ecf2"],
     weather: ["#2f8fe8", "#8fd0ff"],
     notes: ["#fffdf4", "#f4ead0"],
@@ -65,6 +66,10 @@
         <path d={rosette("bank", 25)} transform="translate(7 7)" fill="none" stroke="#9fe0c8" stroke-width=".9" stroke-opacity=".85" />
         <circle cx="32" cy="32" r="11.5" fill="#f4e3b2" /><circle cx="32" cy="32" r="8.6" fill="none" stroke="#b98f3a" stroke-width="1.3" />
         <path d="M28.300 34.800 32 27.500l3.700 7.300zM27.800 36.800h8.400" fill="#8a6420" stroke="#8a6420" stroke-width="1.300" stroke-linejoin="round" stroke-linecap="round" />
+      {:else if app.id === "bills"}
+        <path d="M17 11h30v42l-5-4-5 4-5-4-5 4-5-4-5 4z" fill="#0b1630" fill-opacity=".4" transform="translate(2 2.500)" /><path d="M17 11h30v42l-5-4-5 4-5-4-5 4-5-4-5 4z" fill="#fff" />
+        <path d="M22.500 19h13M22.500 26h19M22.500 32h19" stroke="#a9b6cc" stroke-width="2.600" stroke-linecap="round" />
+        <g transform="rotate(-14 37 41)" fill="none" stroke="#0a94ee" stroke-width="2"><rect x="27" y="36" width="20" height="10" rx="2.500" /><path d="M32 41h10" stroke-linecap="round" /></g>
       {:else if app.id === "calendar"}
         <text x="32" y="20.5" text-anchor="middle" fill="#0a8be4" font-size="12.5" font-weight="600">{weekday}</text>
         <text x="32" y="51" text-anchor="middle" fill="#1b1e26" font-size="34" font-weight="500" letter-spacing="-1">{now.getDate()}</text>

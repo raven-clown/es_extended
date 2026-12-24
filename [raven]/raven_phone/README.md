@@ -22,6 +22,7 @@ exports.raven_phone:notify(playerId, { app = "contacts", title = "Garage", text 
 - The sign of a shop, scanned and paid where the player stands
 - Shops of players: a player pins the code of an account to a place for up to a day. Others see small dots while they scan, come closer and pay
 - Envelopes with money in a chat, split evenly or at random, first come first served
+- Bills of agencies and jobs: what is open and why, paid at once or in part from the accounts that are allowed, and sent to a chat so somebody else can pay
 - Money in a chat: send it, ask for it, split a sum in a group and see who paid, or share the number of an account. The slip is written by the server after the bank said yes
 - Two clocks on every screen: the time where the player lives and the time in the city
 - Pictures by link, with Ctrl and V, or from a file. The server loads a link once, checks it and keeps its own copy
@@ -50,6 +51,7 @@ The camera is not part of this version.
 | Clock | Alarms, timers and a stopwatch with laps |
 | Calendar | A month, what is on each day, appointments that come again, reminders, notes from the notes app |
 | Bank | The accounts of the player and what came and went, sending money, slips, a notification when somebody pays. It is only there while a bank runs |
+| Bills | What is open, what is over, paying and saying yes or no to an invoice. A page of the bank app, and an app only where there is no bank |
 | Weather | How warm it is, the next hours and days, and whether the power is out |
 | Notes | Saved while typing, can be pinned |
 | Calculator | Knows multiplication before addition, percent, and what was calculated before. Works with the keyboard |
@@ -67,6 +69,8 @@ The camera is not part of this version.
 The bank app is for raven_banking 1.2.0 or newer with its exports `getInfo`, `getAccounts`, `getHistory`, `getRecent`, `lookup` and `pay`, and its event `raven_banking:changed`. The phone cancels that event when it shows the money itself, so the player reads it once. Without a bank the app is nowhere on the phone. The bank moves the money and decides who may send how much and what it costs, the phone only asks. Another bank goes into `config/functions/config.bank.server.lua`, nothing else has to change. The cards with money in a chat need it too, and are not in the menu without it.
 
 Envelopes and signs need the exports `makeEnvelope`, `openEnvelope`, `getEnvelope` and `getSign` of raven_banking 1.2.0. Repeating transfers and approvals need raven_banking 1.3.0 with `addSchedule`, `getSchedules`, `stopSchedule`, `getApprovals` and `answerApproval`. The phone has a switch for each in `config/config.features.lua`, and what the bank has switched off is not on the phone either. Repeating transfers and approvals are off in raven_banking until its owner turns them on. The bank keeps the money of an envelope and gives back what nobody took, the phone decides who is in the chat and may open it.
+
+Bills need raven_billing with its exports `getBills`, `pay` and `accept` and its events `raven_billing:created`, `paid`, `cancelled` and `overdue`. The phone cancels an event when it tells the player itself. `getInfo`, `getSources`, `getBill` and `payFor` are used when they are there: without them everything is paid from the main account, and no bill can be sent to a chat. Another billing resource goes into `config/functions/config.billing.server.lua`.
 
 ## Install
 
@@ -203,6 +207,14 @@ One shop for each character and 24 hours at most is how it comes. `config/config
 
 `phoneshop remove` takes away the shop a member of the staff stands at. Who pinned, changed and removed what is in the log. `WillPinShop` in `config/functions/config.functions.server.lua` can refuse one, `ShopPinned`, `ShopGone` and `ShopPaid` tell what happened. `ShopPaid` gets the number of the payment, a script that hands something out for it writes that down. A shop whose account the bank does not know any more ends by itself. Shops need a bank that takes transfers to the number of an account. The client export `openApp("bank", "shops")` opens the page.
 
+## Bills
+
+The page shows what the player has to pay, the most urgent part in red, and below it what is over. A bill opens as a paper with every reason and its amount. From there it is paid, all of it or a part, from cash, the main account or another account. Which of them a phone may use is `Config.Billing.from` in `config/config.billing.lua`, and raven_billing decides whether this player may take money from it. When raven_billing leaves players no choice there, the phone shows none and the money is taken in the order of raven_billing. An invoice that asks first can be taken or refused. A bill the bank still works on stays in the list without a button to pay.
+
+`billingChat` in `config/config.features.lua` is off until it is turned on. Then a bill can be sent to one person or a group, and anybody in that chat can pay it or a part of it. When somebody pays with their phone, the card changes for everybody in the chat and shows their names. A bill that is paid somewhere else shows on the card the next time the chat is opened. An answer that got lost can be asked for again for ten minutes without paying twice. raven_billing remembers whose money it was and gives it back to them when the bill is cancelled.
+
+Nothing of it is on the phone while raven_billing does not run. It comes back by itself when that starts.
+
 ## Add an app
 
 An app of rows needs no web page. The phone asks for a page, your script answers, the phone draws it:
@@ -279,6 +291,7 @@ From a client script `addApp` is the same without `playerId` in the functions.
 | `addShop(playerId, { coords, name, account, price, hours })` | Pins a shop for a player with every rule of the phone. Without `price` the customer types it. Gives the id, or `false` and why |
 | `getShops(playerId)` | The shops there are now, of one player or of all: `id`, `uid`, `account`, `name`, `price`, `coords`, `till` |
 | `removeShop(id, by)` | Takes a shop away |
+| `sendBill(playerId, bill, chat)` | Sends a bill of a player to a chat, by the number of the chat or the phone number of somebody, with every rule of the phone |
 
 ### Client
 
@@ -314,6 +327,7 @@ From a client script `addApp` is the same without `playerId` in the functions.
 | `config/config.plans.lua` | How many appointments, reminders to choose from, how long old ones are kept |
 | `config/config.bank.lua` | Rows that load at once, which money shows a notification, wrong numbers |
 | `config/config.share.lua` | How near somebody has to be, how long an offer and a code last, how many somebody can hand out, requests for money in chats, wishes and looks of envelopes |
+| `config/config.billing.lua` | Bills: what they can be paid from, which chats they can go to, notifications |
 | `config/config.shops.lua` | Shops of players: how many, how long, distances, places where nobody can pin, dots, keys |
 | `config/config.feed.lua` | Length and pictures of a post, how often somebody can write, like and report, who can delete, how long posts are kept |
 | `config/config.stories.lua` | How long stories stay, how many, their length and colours |
@@ -322,8 +336,8 @@ From a client script `addApp` is the same without `playerId` in the functions.
 | `config/config.sounds.lua` | Ring tones and notification sounds, written as notes, vibrating, what people nearby hear, alarms, do not disturb |
 | `config/config.weather.lua` | What each weather looks like and how warm it is |
 | `config/config.locale.lua` | All texts |
-| `config/config.database.lua`, `config/config.database.talk.lua`, `config/config.database.plans.lua`, `config/config.database.bills.lua`, `config/config.database.feed.lua`, `config/config.database.stories.lua`, `config/config.database.music.lua`, `config/config.database.shops.lua` | Tables and queries |
-| `config/functions` | Framework, voice, bank, hooks and where pictures are stored |
+| `config/config.database.lua`, `config/config.database.talk.lua`, `config/config.database.plans.lua`, `config/config.database.bills.lua`, `config/config.database.feed.lua`, `config/config.database.stories.lua`, `config/config.database.music.lua`, `config/config.database.shops.lua`, `config/config.database.billing.lua` | Tables and queries |
+| `config/functions` | Framework, voice, bank, bills, hooks and where pictures are stored |
 
 The style of the page can be changed in `html/custom.css`, without building.
 
@@ -338,11 +352,11 @@ npm run dev
 npm run build
 ```
 
-`npm run dev` is a phone in the browser with made up data. `?theme=light`, `?weather=RAIN`, `?minute=720`, `?finish=steel`, `?addons`, `?code=1234`, `?noreal` (no forecast), `?silent`, `?still`, `?off=quiet,groups` (features turned off), `?nokey` (no search for music), `?real` (plays real songs), `?second` (payments wait for a second person) `?around` (two shops next to the player), `?own=1` (a shop is pinned already) and `?empty` change what it shows.
+`npm run dev` is a phone in the browser with made up data. `?theme=light`, `?weather=RAIN`, `?minute=720`, `?finish=steel`, `?addons`, `?code=1234`, `?noreal` (no forecast), `?silent`, `?still`, `?off=quiet,groups` (features turned off), `?nokey` (no search for music), `?real` (plays real songs), `?second` (payments wait for a second person) `?around` (two shops next to the player), `?own=1` (a shop is pinned already), `?nobills` (no raven_billing), `?oldbills` (a raven_billing without the newer exports), `?paid` and `?many` (no open bills, or a lot of them), `?duewaits` (a bank that is still working on the payment) and `?empty` change what it shows.
 
 ## Tests
 
 ```
-node tools/unit/run.js "[raven]/raven_phone/tests/domain_test.lua" "[raven]/raven_phone/tests/server_test.lua" "[raven]/raven_phone/tests/around_test.lua" "[raven]/raven_phone/tests/song_test.lua" "[raven]/raven_phone/tests/shops_test.lua"
+node tools/unit/run.js "[raven]/raven_phone/tests/domain_test.lua" "[raven]/raven_phone/tests/server_test.lua" "[raven]/raven_phone/tests/around_test.lua" "[raven]/raven_phone/tests/song_test.lua" "[raven]/raven_phone/tests/shops_test.lua" "[raven]/raven_phone/tests/billing_test.lua"
 node --test "[[]raven]/raven_phone/web/tests/*.test.mjs"
 ```

@@ -62,6 +62,18 @@ Config.Features = {
     --@ many, and false there only ends new ones. Making one needs transfer
     envelopes = true,
 
+    --@ Bills of agencies, jobs and scripts in the bank app, for raven_billing. The rest is in config.billing.lua.
+    --@ billingPay is paying them by phone, billingPart only a part of one and billingAll everything at once.
+    --@ billingAnswer is saying yes or no to an invoice, billingHistory the bills that are over.
+    --@ billingChat sends a bill to a chat so somebody else can pay it. It needs the export payFor of raven_billing
+    billing = true,
+    billingPay = true,
+    billingPart = true,
+    billingAll = true,
+    billingAnswer = true,
+    billingHistory = true,
+    billingChat = false,
+
     --@ In the world chat: pictures, answers, likes, bringing a post up again, following people, and reporting a post to the staff
     feedPictures = true,
     feedReplies = true,

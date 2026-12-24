@@ -110,6 +110,7 @@ Config.Rates = {
     bank = { burst = 6, refill = 1000 },
     bill = { burst = 8, refill = 800 },
     envelope = { burst = 8, refill = 800 },
+    billing = { burst = 8, refill = 800 },
     share = { burst = 10, refill = 700 },
     shop = { burst = 8, refill = 800 },
     feed = { burst = 10, refill = 500 },

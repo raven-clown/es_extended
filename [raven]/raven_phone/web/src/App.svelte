@@ -8,6 +8,7 @@
   import { bank, forgetBank, onBank, onBanks } from "./lib/bank.svelte.js";
   import { forgetBills, onBill } from "./lib/bills.svelte.js";
   import { forgetEnvelopes, onEnvelope } from "./lib/envelopes.svelte.js";
+  import { forgetDues, onDue, onDueCard, onDues } from "./lib/dues.svelte.js";
   import { forgetShare, onShare } from "./lib/share.svelte.js";
   import { aim, forgetShops } from "./lib/shops.svelte.js";
   import { forgetFeed, onFeed } from "./lib/feed.svelte.js";
@@ -63,6 +64,7 @@
     forgetBank();
     forgetBills();
     forgetEnvelopes();
+    forgetDues();
     forgetShare();
     forgetShops();
     forgetFeed();
@@ -106,7 +108,8 @@
       phone.bank = data.bank === true;
       phone.wraps = data.wraps === true;
       phone.shops = data.shops === true;
-      if (data.sign) bank.sign = data.sign;
+      phone.dues = data.dues || null;
+      if (data.sign || data.dues?.sign) bank.sign = data.sign || data.dues.sign;
       if (data.format) bank.format = data.format;
       phone.booted = true;
       phone.opened = [];
@@ -144,7 +147,7 @@
     notice: (m) => notify(m.notice),
     calls: onCalls,
     live(m) {
-      const run = { plan: onPlan, bank: onBank, bill: onBill, envelope: onEnvelope, share: onShare, feed: onFeed }[m.what];
+      const run = { plan: onPlan, bank: onBank, bill: onBill, envelope: onEnvelope, due: onDue, duecard: onDueCard, share: onShare, feed: onFeed }[m.what];
       if (run) run(m.args, m.has);
       else onLive(m);
     },
@@ -152,6 +155,7 @@
       onBanks(m.on === true);
       forgetEnvelopes();
     },
+    dues: (m) => onDues(m.on || null),
     goto: goTo,
     aim: (m) => Object.assign(aim, { on: m.on === true, ok: m.ok === true }),
     refresh: (m) => (phone.refresh = { ...m, seq: Math.random() }),

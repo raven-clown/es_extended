@@ -13,10 +13,13 @@
   import Bill from "../components/bank/Bill.svelte";
   import Pay from "../components/bank/Pay.svelte";
   import PickAccount from "../components/bank/PickAccount.svelte";
+  import Asked from "../components/due/Asked.svelte";
+  import PickDue from "../components/due/PickDue.svelte";
   import Make from "../components/envelope/Make.svelte";
   import Opened from "../components/envelope/Opened.svelte";
   import { account, bank, dateOf, loadBank } from "../lib/bank.svelte.js";
   import { bills, canMoney, canSend, payBill, readyBank, sendAccount, sendMoney } from "../lib/bills.svelte.js";
+  import { dueCards } from "../lib/dues.svelte.js";
   import { canWrap, envelopes } from "../lib/envelopes.svelte.js";
   import RoomInfo from "./RoomInfo.svelte";
   import { dial } from "../lib/calls.svelte.js";
@@ -27,7 +30,7 @@
   import { nameOf } from "../lib/people.svelte.js";
   import { can, complain, installedApps, number, openApp, phone, pictureUrl, say, t } from "../lib/phone.svelte.js";
   import { photos } from "../lib/photos.svelte.js";
-  import { ACCOUNT, BILL, CARD, DATE, ENVELOPE, EVENT, GROUP, PAIR, PICTURE, PLACE, SERVICE, TEXT, lines, reached, readBody, timeOf } from "../lib/talk.js";
+  import { ACCOUNT, BILL, CARD, DATE, DUE, ENVELOPE, EVENT, GROUP, PAIR, PICTURE, PLACE, SERVICE, TEXT, lines, reached, readBody, timeOf } from "../lib/talk.js";
 
   // id is a room, fresh is somebody without one: { uid, number, name, picture }
   let { id = null, fresh = null, active, onback, onstart = null } = $props();
@@ -45,6 +48,7 @@
     canSend() && { what: "send", label: "chat_money", icon: "send", color: "#3fc6b4,#0b7f86" },
     canWrap() && { what: "wrap", label: "envelope", icon: "envelope", color: "#8f7cf0,#4b36ad" },
     canMoney() && can("bills") && { what: "ask", label: "chat_bill", icon: "bill", color: "#ffc45c,#d08412" },
+    can("billing") && phone.dues?.[room?.kind === GROUP ? "group" : "pair"] && { what: "due", label: "dues", icon: "due", color: "#5878ad,#1c2d52" },
     canMoney() && can("shareAccount") && { what: "account", label: "chat_account", icon: "bank", color: "#7d90b0,#3b4a66" },
   ].filter(Boolean));
 
@@ -171,6 +175,8 @@
   let asking = $state(false);
   let wrapping = $state(false);
   let opened = $state(null);
+  let dueing = $state(false);
+  let ticket = $state(null);
   // The sign and the way a number is written are known to the bank
   const cards = $derived(phone.bank && ((active && phone.wraps === null) || room?.messages.some((m) => m.kind >= ACCOUNT)));
   $effect(() => {
@@ -185,6 +191,7 @@
   }
   async function money(what) {
     sheet = null;
+    if (what === "due") return (dueing = true);
     if (!(await readyBank())) return;
     if (what === "ask") asking = true;
     else if (what === "wrap" && bank.envelope) wrapping = true;
@@ -223,6 +230,9 @@
     } else if (m.kind === ENVELOPE) {
       if (envelopes[m.id]) opened = { message: m.id, from: whoIs(room, m.sender).name };
       else if (envelopes[m.id] === false) say(t("bank_envelope_gone"));
+    } else if (m.kind === DUE) {
+      if (dueCards[m.id]) ticket = { message: m.id, sender: m.sender };
+      else if (dueCards[m.id] === false) say(t("due_bill_gone"));
     } else if (v.number !== phone.me.number) openApp("contacts", { page: "add", data: v });
   }
 
@@ -347,6 +357,8 @@
 {#if asking}<AskFor {room} onclose={() => (asking = false)} />{/if}
 {#if wrapping}<Make {room} onclose={() => (wrapping = false)} />{/if}
 {#if opened && envelopes[opened.message]}<Opened room={room.id} {...opened} onclose={() => (opened = null)} />{/if}
+{#if dueing}<PickDue {room} onclose={() => (dueing = false)} />{/if}
+{#if ticket && dueCards[ticket.message]}<Asked {room} {...ticket} onclose={() => (ticket = null)} />{/if}
 {#if paying}<Pay to={paying} onclose={() => (paying = null)} ondone={paid} />{/if}
 {#if billing && bills[billing]}<Bill id={billing} {room} onpay={toBill} onclose={() => (billing = null)} />{/if}
 {#if pins && pinned.length}

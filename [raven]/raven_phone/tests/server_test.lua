@@ -810,6 +810,37 @@ local function talk(D, by)
             end
         end
     end
+    local payers = {}
+    world.db.payers = payers
+    function D.AddPayer(uid, ref, bill, amount, at)
+        for _, p in ipairs(payers) do
+            if p.uid == uid and p.ref == ref then
+                return 0
+            end
+        end
+        payers[#payers + 1] = { uid = uid, ref = ref, bill = bill, amount = amount, at = at }
+        return 1
+    end
+    function D.Payers(ids)
+        local out = {}
+        for _, id in ipairs(ids) do
+            local sums = {}
+            for _, p in ipairs(payers) do
+                if p.bill == id and not sums[p.uid] then
+                    sums[p.uid] = { bill = id, uid = p.uid, amount = 0 }
+                    out[#out + 1] = sums[p.uid]
+                end
+                if p.bill == id then
+                    sums[p.uid].amount = sums[p.uid].amount + p.amount
+                end
+            end
+        end
+        return out
+    end
+    function D.CleanPayers()
+        world.cleaned = (world.cleaned or "") .. "payers "
+        return 0
+    end
     function D.CleanBills()
         world.cleaned = (world.cleaned or "") .. "bills "
         return 0
@@ -1227,6 +1258,69 @@ local function fakeBank()
     end
 end
 
+--@ Bills by number. Whoever pays one is in payers, so a refund can be checked
+local function fakeBilling()
+    local billing = { on = true, asked = {}, refs = {}, bills = {}, info = { pay = true, part = true, all = true, history = true, others = true, sign = "$" } }
+    world.billing = billing
+    function billing.add(id, player, amount, more)
+        local bill = { id = id, kind = "fine", state = "open", amount = amount, owed = amount, left = 600, created = 1000 + id, label = "Police", issuer = "Officer", reasons = { { label = "Speeding", amount = amount } }, player = player }
+        for name, value in pairs(more or {}) do
+            bill[name] = value
+        end
+        billing.bills[id] = bill
+        return bill
+    end
+    Config.BillingReady = function() return billing.on end
+    Config.BillingInfo = function() return billing.info end
+    Config.BillingBill = function(id) return billing.bills[id] end
+    Config.BillingBills = function(playerId, closed)
+        billing.asked[#billing.asked + 1] = { "bills", closed and closed.before or false }
+        local out = {}
+        for _, bill in pairs(billing.bills) do
+            local over = bill.state ~= "open" and bill.state ~= "asked"
+            if bill.player == world.players[playerId].identifier and over == (closed ~= nil) then
+                out[#out + 1] = bill
+            end
+        end
+        table.sort(out, function(a, b) return a.id > b.id end)
+        return out
+    end
+    Config.BillingSources = function() return { { id = "money", balance = 50 }, { id = "bank", balance = 900 }, { id = "77", name = "Savings", balance = 5 } } end
+    local function pay(playerId, id, amount, from, ref)
+        Wait(20)
+        billing.asked[#billing.asked + 1] = { "pay", playerId, id or false, amount or false, from, ref }
+        if billing.why then
+            return false, billing.why
+        end
+        local sum = 0
+        for number, bill in pairs(billing.bills) do
+            if (not id or number == id) and bill.state == "open" then
+                local part = math.min(amount or bill.owed, bill.owed)
+                bill.owed, sum = bill.owed - part, sum + part
+                bill.state = bill.owed == 0 and "paid" or "open"
+            end
+        end
+        if sum == 0 then
+            return false, "bill_over"
+        end
+        return true, sum
+    end
+    Config.BillingPay = pay
+    Config.BillingPayFor = function(playerId, ...)
+        billing.asked[#billing.asked + 1] = { "for", playerId }
+        return pay(playerId, ...)
+    end
+    Config.BillingAnswer = function(_, id, yes)
+        local bill = billing.bills[id]
+        if not bill or bill.state ~= "asked" then
+            return false, "bill_gone"
+        end
+        bill.state = yes and "open" or "declined"
+        return true
+    end
+    Config.BillingWatch = function(changed) billing.changed = changed end
+end
+
 local function run(manifest, block)
     for path in manifest:match(block .. "%s*(%b{})"):gmatch('"([^"]+)"') do
         if path ~= "@oxmysql/lib/MySQL.lua" and path ~= "@raven_core/console.lua" then
@@ -1241,6 +1335,8 @@ local function run(manifest, block)
             Config.VoiceStop = function(id) world.voice[id] = nil end
         elseif path == "config/functions/config.bank.server.lua" then
             fakeBank()
+        elseif path == "config/functions/config.billing.server.lua" then
+            fakeBilling()
         elseif path == "config/functions/config.music.server.lua" then
             world.music = { key = true, searches = 0, abouts = 0, found = {}, about = { title = "Night drive", artist = "The Harbour" } }
             Config.MusicSearches = function() return world.music.key end
@@ -1267,11 +1363,13 @@ local function start(before)
             [2] = { identifier = "char:two", items = {}, job = { name = "none", grade = 0 } },
         },
     }
-    for _, name in ipairs({ "Config", "PhoneText", "PhoneNumber", "PhoneSettings", "PhoneApps", "PhonePicture", "PhoneSecret", "PhonePeople", "PhonePictures", "PhoneServerApps", "PhoneChat", "PhoneCall", "PhoneQuota", "PhoneUse", "PhoneOutbox", "PhoneChats", "PhoneCalls", "PhonePlan", "PhonePlans", "PhoneAround", "PhoneBank", "PhoneMoney", "PhoneBills", "PhoneOrders", "PhoneEnvelopes", "PhoneShare", "PhonePost", "PhoneFeed", "PhoneSong", "PhoneCircle", "PhoneMusic", "PhonePlaylists", "PhoneStories", "PhoneShop", "PhoneShops" }) do
+    for _, name in ipairs({ "Config", "PhoneText", "PhoneNumber", "PhoneSettings", "PhoneApps", "PhonePicture", "PhoneSecret", "PhonePeople", "PhonePictures", "PhoneServerApps", "PhoneChat", "PhoneCall", "PhoneQuota", "PhoneUse", "PhoneOutbox", "PhoneChats", "PhoneCalls", "PhonePlan", "PhonePlans", "PhoneAround", "PhoneBank", "PhoneMoney", "PhoneBills", "PhoneOrders", "PhoneEnvelopes", "PhoneShare", "PhonePost", "PhoneFeed", "PhoneSong", "PhoneCircle", "PhoneMusic", "PhonePlaylists", "PhoneStories", "PhoneShop", "PhoneShops", "PhoneDue", "PhoneCards", "PhoneBilling" }) do
         _G[name] = nil
     end
     local manifest = __read("raven_phone/fxmanifest.lua")
     run(manifest, "shared_scripts")
+    world.chatIsOff = not Config.Features.billingChat
+    Config.Features.billingChat = true
     if before then
         before()
     end
@@ -2530,7 +2628,7 @@ test("old_messages_and_calls_are_cleaned_once_a_day", function()
     town()
     Config.CleanAt = "00:00"
     pass(200000)
-    eq(world.cleaned, "messages reactions calls plans bills posts marks stories songs ")
+    eq(world.cleaned, "messages reactions calls plans bills payers posts marks stories songs ")
 end)
 
 local function bank(id, what, ...)
@@ -2749,6 +2847,250 @@ local function wrapped(room, amount, shares, random)
     local made, why = ask(1, "envelope", "make", room, ONE, amount, shares, random, "Good luck", "sun", REF)
     return made and made[4], why, made
 end
+
+local function due(id, ...)
+    return ask(id, "billing", ...)
+end
+
+test("the_bills_page_shows_what_is_open_and_only_the_sources_of_the_config", function()
+    town()
+    world.billing.add(1, "char:one", 500)
+    world.billing.add(2, "char:one", 80, { state = "asked", kind = "invoice", left = false, note = "Oil" })
+    world.billing.add(3, "char:2", 70)
+    world.billing.add(4, "char:one", 90, { state = "paid", owed = 0, closed = 2000 })
+    local look = due(1, "look")
+    eq(look.bills, {
+        { 2, "invoice", "asked", 80, 80, false, 1002, false, "Police", "Officer", { { "Speeding", 80 } }, "Oil" },
+        { 1, "fine", "open", 500, 500, 600, 1001, false, "Police", "Officer", { { "Speeding", 500 } }, false },
+    })
+    eq(look.sources, { { "bank", false, 900 }, { "77", "Savings", 5 } })
+    eq(look.can, { pay = true, part = true, all = true, answer = true, history = true, pair = true, group = true, sign = "$" })
+    eq(due(1, "past")[1][1], 4)
+    eq(due(1, "past", 4) ~= false, true)
+    eq(world.billing.asked[#world.billing.asked], { "bills", 4 })
+    eq(select(2, due(1, "past", "x")), "failed")
+    world.billing.on = false
+    for _, what in ipairs({ "look", "past" }) do
+        eq(select(2, due(1, what)), "due_not_ready")
+    end
+end)
+
+test("a_phone_knows_from_the_start_whether_there_are_bills", function()
+    town()
+    eq(world.chatIsOff, true)
+    local function first(before)
+        town(before)
+        world.sent = {}
+        fire(1, "open", true, 1, false, true)
+        return last("open", 1)[5].dues or false
+    end
+    eq(first(), { pair = true, group = true, sign = "$" })
+    eq(first(function() Config.Billing.chats.pair = false end), { pair = false, group = true, sign = "$" })
+    eq(first(function() Config.Features.billingChat = false end), { pair = false, group = false, sign = "$" })
+    eq(first(function() Config.Features.billing = false end), false)
+end)
+
+test("a_bill_is_paid_once_from_a_source_that_is_allowed", function()
+    town()
+    world.billing.add(1, "char:one", 500)
+    world.billing.add(2, "char:one", 80)
+    eq(select(2, due(1, "pay", 1, false, "money", REF)), "due_account_gone")
+    eq(select(2, due(1, "pay", 1, false, "12345", REF)), "due_account_gone")
+    eq(select(2, due(1, "pay", 1, false, {}, REF)), "due_account_gone")
+    for _, bad in ipairs({ 0, -5, 1.5, "5", 0 / 0 }) do
+        eq(select(2, due(1, "pay", 1, bad, "bank", REF)), "due_bad_amount")
+    end
+    for _, bad in ipairs({ "1", 0, 1.5, {} }) do
+        eq(select(2, due(1, "pay", bad, false, "bank", REF)), "due_bill_gone")
+    end
+    eq(select(2, due(1, "pay", 1, false, "bank", "x")), "failed")
+    eq(#world.billing.asked, 0)
+    eq(due(1, "pay", 1, 200, "bank", REF), { 200, false })
+    eq(due(1, "pay", 1, 200, "bank", REF), { 200, false })
+    eq({ world.billing.bills[1].owed, #world.billing.asked }, { 300, 1 })
+    eq(due(1, "pay", false, false, "77", REF .. "b"), { 380, false })
+    eq(select(2, due(1, "pay", 1, false, "bank", REF .. "c")), "due_bill_over")
+end)
+
+test("a_payment_nobody_is_sure_about_waits_and_is_not_made_again", function()
+    town()
+    world.billing.add(1, "char:one", 500)
+    world.billing.why = "pay_waits"
+    eq(due(1, "pay", 1, 200, "bank", REF), { 200, true })
+    world.billing.why = nil
+    eq(due(1, "pay", 1, 200, "bank", REF), { 200, true })
+    eq(#world.billing.asked, 1)
+    for why, key_ in pairs({ no_money = "due_no_money", something = "due_refused", ["Your card is blocked"] = "Your card is blocked" }) do
+        world.billing.why = why
+        eq(select(2, due(1, "pay", 1, 200, "bank", REF .. "d")), key_)
+    end
+end)
+
+test("the_config_and_the_bills_turn_off_what_a_phone_can_do", function()
+    town()
+    world.billing.add(1, "char:one", 500)
+    world.billing.info.part, world.billing.info.all = false, false
+    eq(select(2, due(1, "pay", 1, 200, "bank", REF)), "due_refused")
+    eq(select(2, due(1, "pay", false, false, "bank", REF)), "due_refused")
+    world.billing.info.pay = false
+    eq(select(2, due(1, "pay", 1, false, "bank", REF)), "due_refused")
+    eq({ due(1, "look").can.pay, #due(1, "look").sources }, { false, 0 })
+    town(function()
+        for _, name in ipairs({ "billingPay", "billingAnswer", "billingHistory" }) do
+            Config.Features[name] = false
+        end
+    end)
+    for _, what in ipairs({ "pay", "send", "cards", "cover", "answer", "past" }) do
+        eq(due(1, what, 1, false, "bank", REF), "silent")
+    end
+    eq(type(due(1, "look")), "table")
+    town(function() Config.Features.billing = false end)
+    eq(world.net.billing, nil)
+end)
+
+test("an_invoice_is_accepted_or_refused", function()
+    town()
+    world.billing.add(1, "char:one", 500, { state = "asked" })
+    world.billing.add(2, "char:one", 500, { state = "asked" })
+    eq({ due(1, "answer", 1, true), due(1, "answer", 2, false) }, { true, true })
+    eq({ world.billing.bills[1].state, world.billing.bills[2].state }, { "open", "declined" })
+    eq(select(2, due(1, "answer", 1, true)), "due_bill_gone")
+    eq(select(2, due(1, "answer", 1, "yes")), "due_bill_gone")
+end)
+
+test("a_bill_in_a_chat_is_paid_by_somebody_there_and_never_twice", function()
+    local n = town()
+    ask(2, "self", "profile", "Name 2", "", false)
+    world.billing.add(1, "char:one", 500)
+    local room = ask(1, "chat", "group", "Friends", false, { n[2], n[3] })
+    eq(select(2, due(2, "send", room, 1)), "due_bill_gone")
+    local sent = due(1, "send", room, 1)
+    local message = sent[2]
+    eq({ sent[1], sent[3] }, { room, "1 500 Police" })
+    eq(due(3, "cards", room, { message + 0.0, "x" }), { { message, "open", 500, 500, "Police", "Speeding", 1, {}, false } })
+    eq(due(4, "cards", room, { message }), {})
+    eq(select(2, due(4, "cover", room, message, false, "bank", REF)), "due_bill_gone")
+    fire(1, "open", true, 1, false, false)
+    local value = due(2, "cover", room, message, 200, "bank", REF)
+    eq({ value[1], value[2], value[3][4], value[3][8] }, { 200, false, 300, { { 2, 200 } } })
+    eq(#pushed(3, "duecard"), 1)
+    eq({ pushed(3, "duecard")[1][4][4], #pushed(4, "duecard") }, { 300, 0 })
+    eq({ select(4, table.unpack(pushed(1, "due")[1])) }, { "covered", 1, 200, "Police", "Name 2", true, "$", true })
+    eq(due(2, "cover", room, message, 200, "bank", REF)[1], 200)
+    eq({ world.billing.bills[1].owed, #world.db.payers, #pushed(1, "due") }, { 300, 1, 0 })
+    eq(due(3, "cover", room, message, false, "bank", REF)[1], 300)
+    eq(select(2, due(2, "cover", room, message, false, "bank", REF .. "b")), "due_bill_over")
+    eq(due(1, "cards", room, { message })[1][8], { { 2, 200 }, { 3, 300 } })
+    eq(select(2, due(1, "send", room, 1)), "due_bill_over")
+end)
+
+test("the_owner_pays_a_bill_of_a_chat_like_every_other", function()
+    local n = town()
+    world.billing.add(1, "char:one", 500)
+    local sent = due(1, "send", n[2], 1)
+    eq(due(1, "cover", sent[1], sent[2], false, "bank", REF)[1], 500)
+    eq({ #world.db.payers, world.billing.asked[1][1] }, { 0, "pay" })
+end)
+
+test("somebody_who_paid_is_told_and_written_down_when_the_bank_is_done", function()
+    local n = town()
+    ask(2, "self", "profile", "Name 2", "", false)
+    local bill = world.billing.add(1, "char:one", 500)
+    local sent = due(1, "send", n[2], 1)
+    fire(1, "open", true, 1, false, false)
+    world.sent, world.billing.why = {}, "pay_waits"
+    eq(due(2, "cover", sent[1], sent[2], 200, "bank", REF)[2], true)
+    eq({ #pushed(1, "due"), #(world.db.payers or {}) }, { 0, 0 })
+    world.billing.changed("paid", bill, 50)
+    eq(#(world.db.payers or {}), 0)
+    world.sent = {}
+    world.billing.changed("paid", bill, 200)
+    pass(100)
+    eq({ #world.db.payers, pushed(1, "due")[1][4], pushed(1, "due")[1][6] }, { 1, "covered", 200 })
+    world.sent = {}
+    world.billing.changed("paid", bill, 200)
+    pass(100)
+    eq({ #world.db.payers, pushed(1, "due")[1][4] }, { 1, "changed" })
+end)
+
+test("bills_that_can_not_be_read_right_now_are_no_empty_list", function()
+    local n = town()
+    world.billing.add(1, "char:one", 500)
+    local sent = due(1, "send", n[2], 1)
+    Config.BillingBills = function() return nil, "not_ready" end
+    eq({ select(2, due(1, "look")), select(2, due(1, "past")) }, { "due_not_ready", "due_not_ready" })
+    world.billing.on = false
+    eq(select(2, due(1, "cards", sent[1], { sent[2] })), "due_not_ready")
+end)
+
+test("phones_hear_of_the_bills_once_they_have_really_started", function()
+    town()
+    world.billing.on = false
+    world.sent = {}
+    for _, run in ipairs(world.handlers.onResourceStart) do
+        run(Config.BillingResource)
+    end
+    pass(300)
+    eq(#pushed(1, "dues"), 0)
+    world.billing.on = true
+    pass(300)
+    eq(pushed(-1, "dues")[1][4].sign, "$")
+end)
+
+test("who_paid_has_no_name_in_a_chat_they_are_not_in", function()
+    local n = town()
+    world.billing.add(1, "char:one", 500)
+    local one, two = due(1, "send", n[2], 1), due(1, "send", n[3], 1)
+    due(2, "cover", one[1], one[2], 200, "bank", REF)
+    eq(due(3, "cards", two[1], { two[2] })[1][8], { { 0, 200 } })
+end)
+
+test("money_that_left_is_never_told_as_a_mistake", function()
+    local n = town()
+    world.billing.add(1, "char:one", 500)
+    local sent = due(1, "send", n[2], 1)
+    Config.DatabaseAddPayer = function() error("no database") end
+    eq(due(2, "cover", sent[1], sent[2], false, "bank", REF), { 500, false, false })
+    eq(world.billing.bills[1].state, "paid")
+end)
+
+test("bills_go_only_to_the_chats_the_config_allows", function()
+    local n = town(function() Config.Billing.chats = { pair = false, group = true } end)
+    world.billing.add(1, "char:one", 500)
+    eq(select(2, due(1, "send", n[2], 1)), "due_refused")
+    local pair = ask(1, "chat", "send", n[2], 1, "hello", false)[1]
+    eq(select(2, due(1, "send", pair, 1)), "due_refused")
+    local room = ask(1, "chat", "group", "Friends", false, { n[2], n[3] })
+    eq(due(1, "send", room, 1)[1], room)
+    world.billing.info.others = false
+    eq(select(2, due(1, "send", room, 1)), "due_refused")
+end)
+
+test("a_new_bill_is_told_by_the_phone_or_by_the_bills_and_not_by_both", function()
+    town()
+    local bill = world.billing.add(1, "char:one", 500)
+    world.sent = {}
+    eq(world.billing.changed("new", bill), true)
+    eq({ select(4, table.unpack(pushed(1, "due")[1])) }, { "new", 1, 500, "Police", false, true, "$", true })
+    eq(world.billing.changed("paid", bill), false)
+    eq(#pushed(1, "due"), 1)
+    world.players[1].items = {}
+    eq(world.billing.changed("new", bill), false)
+    world.players[1].items = { phone_pro_max = 1 }
+    Config.Billing.notify.new = false
+    eq(world.billing.changed("new", bill), false)
+    bill.player = "char:away"
+    eq(world.billing.changed("cancelled", bill), false)
+end)
+
+test("other_resources_send_a_bill_to_a_chat_too", function()
+    local n = town()
+    world.billing.add(1, "char:one", 500)
+    local got
+    CreateThread(function() got = { world.api.sendBill(1, 1, n[2]) } end)
+    pass(2000)
+    eq(got[1] > 0, true)
+end)
 
 test("a_phone_knows_how_its_bank_writes_before_the_app_is_opened", function()
     local function first(wrapping, enabled)
