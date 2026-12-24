@@ -44,3 +44,5 @@ export function toggled(post, kind) {
 
 // Ids in the order they came, each once
 export const join = (first, second) => [...new Set([...first, ...second])];
+
+export const newest = (ids, before) => ids.reduce((most, id) => Math.max(most, id), before);
