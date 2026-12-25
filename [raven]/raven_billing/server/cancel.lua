@@ -90,9 +90,14 @@ local function written(id, same)
     return ok and bill ~= nil and same(bill)
 end
 
---@ Whoever is bound to be fair gets nothing back by what they decide
-local function theirs(who, spread)
-    return who ~= nil and who.fair == true and who.person ~= nil and Dispute.paidBy(spread.parts, who.person.uid)
+--@ Whoever is bound to be fair gets nothing back by what they decide, and nobody ends a dispute over a bill they pay
+local function theirs(who, bill, spread)
+    if not who or not who.person then
+        return false
+    end
+    local uid = who.person.uid
+    local paid = Dispute.paidBy(spread.parts, uid)
+    return who.fair == true and paid or bill.fight == Dispute.OPEN and (paid or bill.uid == uid)
 end
 
 ---@param id integer
@@ -117,7 +122,7 @@ function Cancel.run(id, reason, who, unpaid)
             return false, "bill_over"
         elseif not spread or unpaid and bill.paid > 0 then
             return false, "busy"
-        elseif theirs(who, spread) then
+        elseif theirs(who, bill, spread) then
             return false, "not_yourself"
         end
         local allowed, why = RavenHooks.allow("WillCancel", who and who.playerId, Debtors.shown(bill, person), text)
@@ -177,7 +182,7 @@ function Cancel.lower(id, to, reason, who)
             return false, "judge_amount"
         elseif not spread then
             return false, "busy"
-        elseif theirs(who, spread) then
+        elseif theirs(who, bill, spread) then
             return false, "not_yourself"
         end
         local back = math.max(0, bill.paid - to)
@@ -284,10 +289,14 @@ function Cancel.forgive(id, reason, who)
             ok, answer = Cancel.run(id, reason, who, true)
             answer = ok and bill.amount or answer
         else
-            local now, person, was
-            ok, answer, now, person, was = Cancel.lower(id, nil, reason, who)
+            local text, person, now, was = Bill.text(reason, TEXT_MOST) or "", People.of(bill.uid), nil, nil
+            local allowed, why = RavenHooks.allow("WillChange", who.playerId, Debtors.shown(bill, person), bill.paid, text)
+            if not allowed then
+                return false, why or "refused"
+            end
+            ok, answer, now, person, was = Cancel.lower(id, nil, text, who)
             if ok then
-                Cancel.changed(now, person, was, Bill.text(reason, TEXT_MOST) or "", 0, who)
+                Cancel.changed(now, person, was, text, 0, who)
                 answer = was - now.amount
             end
         end

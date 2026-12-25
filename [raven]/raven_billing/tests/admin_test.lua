@@ -201,3 +201,32 @@ test("a crash at every step of a change", function()
         assert(at > 2, case[1] .. " has steps")
     end
 end)
+
+test("nobody decides about a dispute over a bill they have to pay", function()
+    start()
+    W.aces[1] = "command.billadmin"
+    W.commands.billadmin(1)
+    W.run(500)
+    local id, other = bill(300, { minutes = 60, kind = "fine", agency = "police" }), bill(200, { minutes = 60 })
+    H.open(1)
+    H.ask(1, "dispute", id, "Not me")
+    W.run(2000)
+    W.commands.billadmin(1)
+    W.run(500)
+    eq({ staff(1, "edit", id, 1, "Mine")[1], staff(1, "cancel", id, "Mine")[1] }, { false, false })
+    eq({ staff(1, "clear", "sara", "Mine")[1], W.bills[other].state }, { true, BillBill.CANCELLED })
+    eq({ W.bills[id].state, W.bills[id].amount, W.disputes[id].state }, { BillBill.OPEN, 300, BillDispute.OPEN })
+end)
+
+test("a hook can refuse to clear a bill that is paid in part", function()
+    open()
+    local id = bill(300, { minutes = 60 })
+    W.call(W.out.pay, 1, id, 120, "money")
+    local asked = nil
+    Config.Hooks.WillChange = function(playerId, row, amount, reason)
+        asked = { playerId, row.id, amount, reason }
+        return false
+    end
+    eq(staff(2, "clear", "sara", "Gift")[1], false)
+    eq({ asked, W.bills[id].amount }, { { 2, id, 120, "Gift" }, 300 })
+end)
