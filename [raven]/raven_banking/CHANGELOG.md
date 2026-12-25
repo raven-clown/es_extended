@@ -2,6 +2,14 @@
 
 All notable changes to raven_banking. Versions follow [semantic versioning](https://semver.org).
 
+## [1.7.1] - 2026-12-26
+
+In a config you already changed:
+- Copy `council` of `agency.jobs` from `config/config.accounts.lua` when you use raven_council
+
+### Added
+- An account for the job `council`. Its limits are the ones of the ambulance
+
 ## [1.7.0] - 2026-12-25
 
 ### Added

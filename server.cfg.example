@@ -156,6 +156,7 @@ set raven_logs_banking ""                                                # raven
 set raven_logs_billing ""                                                # raven_billing, SQL only unless discord = true in raven_logs
 set raven_logs_market ""                                                 # raven_market, SQL only unless discord = true in raven_logs
 set raven_logs_agency ""                                                 # raven_agency, SQL only unless discord = true in raven_logs
+set raven_logs_council ""                                                # raven_council, SQL only unless discord = true in raven_logs
 ## Key for the log page at http://<server>:30120/raven_logs/ (24 characters or more, empty keeps it closed).
 set raven_logs_token ""
 ## Public address of the log page, so Discord can show screenshots and link videos.
@@ -339,6 +340,11 @@ ensure raven_ambulance
 ## The jobs people work for together: duty and its hours, invitations, ranks and members. Optional. Needs oxmysql and raven_lib. Its tables are
 ## made when it starts. Each job needs a line in Config.Duty.Jobs of raven_core. The account needs raven_banking.
 ensure raven_agency
+
+## The menu of the job "council", and community service on a beach. Optional. Needs oxmysql and raven_lib. Its tables are made when it starts.
+## The menu needs raven_menu, texts and bars raven_notify. Lines for raven_police, raven_billing, raven_gangsystem and raven_agency are there
+## while these run.
+ensure raven_council
 
 ## Old rows deleted from the database on a schedule, and props in the hand or on the back without objects of the network.
 ## Nothing is deleted until its config says so.
