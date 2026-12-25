@@ -15,6 +15,7 @@ local world
 
 function GetGameTimer() return world.time end
 function GetCurrentResourceName() return "raven_hold" end
+function GetInvokingResource() return world.caller end
 function GetResourceState(name) return world.running[name] and "started" or "missing" end
 function CreateThread(fn)
     local thread = coroutine.create(fn)
@@ -505,7 +506,7 @@ test("one look too far apart is lag, and who is attached is never too far", func
     world.players[1].at = vector3(90.0, 0.0, 0.0)
     pass(2000)
     world.players[1].at = at
-    pass(1000)
+    pass(2000)
     world.players[1].at = vector3(90.0, 0.0, 0.0)
     pass(2000)
     carries(1, 2)
@@ -591,6 +592,255 @@ test("the anti-cheat leaves only the carried player alone, only the movement, an
     eq(world.exempt[2], ends)
     assert(ends < world.time, "ran out by itself")
     eq(world.checks, { movement = true })
+end)
+
+test("who is away again and again is let go", function()
+    load()
+    die(2)
+    send(1, "carry", 2, BODY)
+    pass(6000)
+    local at = world.players[2].at
+    for _ = 1, 4 do
+        world.players[2].at = vector3(90.0, 0.0, 0.0)
+        pass(2000)
+        world.players[2].at = at
+        pass(1000)
+    end
+    carries(1, nil)
+end)
+
+test("the anti-cheat is not held back for who is far away, not even at the start", function()
+    for _, wait in ipairs({ 1000, 6000 }) do
+        load()
+        die(2)
+        send(1, "carry", 2, BODY)
+        pass(wait)
+        local ends = world.exempt[2]
+        world.players[2].at = vector3(3000.0, 0.0, 0.0)
+        pass(3000)
+        eq(world.exempt[2], ends)
+        carries(1, nil)
+        pass(4000)
+        eq({ world.flags[1][1], world.flags[1][2], #world.flags }, { 2, "hold", 1 })
+    end
+end)
+
+test("a carrier who runs off at once is not too far away while the game puts them together", function()
+    load()
+    die(2)
+    send(1, "carry", 2, BODY)
+    for _ = 1, 4 do
+        world.players[1].at = vector3(world.players[1].at.x + 7.0, 0.0, 0.0)
+        pass(1000)
+    end
+    world.players[2].at = world.players[1].at
+    pass(3000)
+    carries(1, 2)
+end)
+
+test("who is far away right after they were put down is reported, everybody else is not", function()
+    local function ends(change, body)
+        load()
+        if body then
+            die(2)
+        end
+        send(1, "carry", 2, body and BODY or ARMS)
+        if not body then
+            send(2, "answer", last("question", 2)[1], true)
+        end
+        pass(5000)
+        send(1, "release")
+        change()
+        pass(4000)
+        return #world.flags
+    end
+    local function jump() world.players[2].at = vector3(3000.0, 0.0, 0.0) end
+    eq(ends(jump), 1)
+    eq(ends(function() end), 0)
+    eq(ends(function() world.players[2].at = vector3(60.0, 0.0, 0.0) end), 0)
+    eq(ends(function() jump() world.players[2].attached = 101 end), 0, "the server has not heard of the end yet")
+    eq(ends(function() jump() world.players[2].bucket = 4 end), 0, "a script moved them")
+    eq(ends(function() jump() world.players[2].health = 200 end, true), 0, "they got up in a hospital")
+    eq(ends(function() drop(2) end), 0)
+end)
+
+test("a body that was just put down is where its carrier stood, also while the server has its old place", function()
+    load()
+    die(2)
+    send(1, "carry", 2, BODY)
+    world.players[2].attached = 101
+    world.players[1].at = vector3(200.0, 0.0, 0.0)
+    pass(5000)
+    send(1, "release")
+    pass(500)
+    send(1, "carry", 2, BODY)
+    carries(1, 2)
+    eq(world.flags, {})
+    send(1, "release")
+    world.players[2].attached = nil
+    world.players[2].at = vector3(200.0, 0.0, 0.0)
+    pass(6000)
+    world.players[1].at = vector3(400.0, 0.0, 0.0)
+    send(1, "carry", 2, BODY)
+    eq(#world.flags, 1, "not for long")
+end)
+
+test("a living player is where they are, whoever just put them down", function()
+    load()
+    world.players[1].job = { name = "police", grade = 0 }
+    send(1, "carry", 2, ARMS)
+    pass(5000)
+    send(1, "release")
+    world.players[2].at = vector3(60.0, 0.0, 0.0)
+    send(1, "carry", 2, ARMS)
+    eq(said(1), "too_far")
+    eq(#world.flags, 0)
+end)
+
+test("a body that wakes up is let go in every pose, a living player who dies stays in one for both", function()
+    load(function(config) config.Poses[1].who = "any" end)
+    die(2)
+    send(1, "carry", 2, BODY)
+    world.players[2].health = 150
+    pass(1000)
+    carries(1, nil)
+    send(1, "carry", 2, BODY)
+    send(2, "answer", last("question", 2)[1], true)
+    die(2)
+    pass(1000)
+    carries(1, 2)
+end)
+
+test("who loses their character while a hook waits does not begin", function()
+    for _, who in ipairs({ 1, 2 }) do
+        load()
+        die(2)
+        Config.Hooks.WillCarry = function() Wait(1000) end
+        CreateThread(function() world.api.carry(1, 2, "body") end)
+        world.players[who].dropping = true
+        pass(2000)
+        eq(world.api.isCarrying(1), false)
+    end
+end)
+
+test("a mistake during a look ends that carrying and the others are still looked after", function()
+    load()
+    die(2)
+    die(4)
+    send(1, "carry", 2, BODY)
+    send(3, "carry", 4, BODY)
+    local attached = GetEntityAttachedTo
+    GetEntityAttachedTo = function(ped)
+        assert(ped ~= 102, "broken")
+        return attached(ped)
+    end
+    pass(2000)
+    GetEntityAttachedTo = attached
+    carries(1, nil)
+    carries(3, 4)
+    eq(#world.warnings, 1)
+    die(3)
+    pass(1000)
+    carries(3, nil)
+end)
+
+test("a question that ended while the hook for the name waits is not shown any more", function()
+    load()
+    Config.Hooks.Name = function() Wait(1000) end
+    CreateThread(function() world.api.carry(1, 2, "arms") end)
+    drop(1)
+    pass(2000)
+    eq(last("question", 2), {})
+end)
+
+local function forbid(caller, id, on)
+    world.caller = caller
+    local done = world.api.forbid(id, on)
+    world.caller = nil
+    return done
+end
+
+test("who is forbidden neither carries nor is carried, not for scripts and not by force", function()
+    load()
+    die(2)
+    eq(forbid("raven_match", 2, true), true)
+    send(1, "carry", 2, BODY)
+    eq(said(1), "forbidden")
+    eq({ world.api.carry(1, 2, "body", { force = true }) }, { false, "forbidden" })
+    die(4)
+    near(4, 1)
+    forbid("raven_match", 1, true)
+    eq({ world.api.carry(1, 4, "body", { force = true }) }, { false, "forbidden" })
+    near(4, 3)
+    send(3, "carry", 4, BODY)
+    carries(3, 4)
+    forbid("raven_match", 1, false)
+    forbid("raven_match", 2, false)
+    send(1, "carry", 2, BODY)
+    carries(1, 2)
+end)
+
+test("forbidding ends what is going on, on both sides", function()
+    for _, who in ipairs({ 1, 2 }) do
+        load()
+        local reason
+        Config.Hooks.Released = function(_, _, what) reason = what.reason end
+        die(2)
+        send(1, "carry", 2, BODY)
+        forbid("raven_match", who, true)
+        carries(1, nil)
+        eq({ last("state", 1), last("state", 2), reason, said(1) }, { { 0 }, { 0 }, "forbidden", "forbidden" })
+        load()
+        send(1, "carry", 2, ARMS)
+        local id = last("question", 2)[1]
+        forbid("raven_match", who, true)
+        eq({ last("question", 2), said(1) }, { {}, "forbidden" })
+        send(2, "answer", id, true)
+        carries(1, nil)
+    end
+end)
+
+test("a player forbidden while a hook waits, with the answer or during a takeover, does not begin", function()
+    load()
+    send(1, "carry", 2, ARMS)
+    Config.Hooks.WillCarry = function() Wait(1000) end
+    CreateThread(function() send(2, "answer", last("question", 2)[1], true) end)
+    forbid("raven_match", 2, true)
+    pass(2000)
+    carries(1, nil)
+    eq(said(1), "forbidden")
+    load(function(config) config.Features.takeover = { pause = 0 } end)
+    die(2)
+    near(3, 1)
+    send(1, "carry", 2, BODY)
+    Config.Hooks.Released = function() forbid("raven_match", 2, true) end
+    send(3, "carry", 2, BODY)
+    carries(3, nil)
+    eq({ said(3), last("state", 2) }, { "forbidden", { 0 } })
+end)
+
+test("every resource takes back only its own, and none stays after a stop or after the player left", function()
+    load()
+    die(2)
+    forbid("one", 2, true)
+    forbid("one", 2, true)
+    forbid("two", 2, true)
+    forbid("one", 2, false)
+    forbid("three", 2, false)
+    eq(select(2, world.api.carry(1, 2)), "forbidden")
+    world.handlers.onResourceStop("one")
+    eq(select(2, world.api.carry(1, 2)), "forbidden")
+    world.handlers.onResourceStop("two")
+    eq(world.api.carry(1, 2), true)
+    world.api.release(1)
+    forbid("one", 2, true)
+    world.handlers["esx:playerLogout"](2)
+    eq(select(2, world.api.carry(1, 2)), "forbidden", "another character of the same player")
+    local player = world.players[2]
+    drop(2)
+    world.players[2] = player
+    eq(world.api.carry(1, 2), true)
+    eq({ forbid("one", 99, true), forbid("one", "x", true) }, { false, false })
 end)
 
 test("nothing runs while nobody is carried, and one loop is enough for many", function()

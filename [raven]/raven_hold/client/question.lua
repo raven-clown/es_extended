@@ -3,7 +3,7 @@
 HoldQuestion = {}
 
 local Question = HoldQuestion
-local living <const> = HoldSetup.features.living
+local living <const>, keys <const> = HoldSetup.features.living, HoldSetup.keys
 
 local open = nil
 
@@ -32,8 +32,8 @@ RegisterNetEvent("raven_hold:question", function(id, index, name)
     end
     local mine = { id = id, till = GetGameTimer() + living.seconds * 1000 }
     open = mine
-    Config.Hooks.ShowQuestion({ name = tostring(name), pose = pose.key, seconds = living.seconds, accept = Config.Keys.accept.key, refuse = Config.Keys.refuse.key })
-    local controls = type(Config.Blocked) == "table" and Config.Blocked.asked or {}
+    Config.Hooks.ShowQuestion({ name = tostring(name), pose = pose.key, seconds = living.seconds, accept = keys.accept.key, refuse = keys.refuse.key })
+    local controls = HoldSetup.blocked.asked
     CreateThread(function()
         while open == mine and GetGameTimer() < mine.till do
             for i = 1, #controls do
@@ -49,11 +49,11 @@ end)
 
 if living then
     for name, yes in pairs({ accept = true, refuse = false }) do
-        local entry = Config.Keys[name]
+        local entry = keys[name]
         RegisterCommand(entry.command, function()
             answer(yes)
         end, false)
-        RegisterKeyMapping(entry.command, Config.Locale["key_" .. name], "keyboard", entry.key or "")
+        RegisterKeyMapping(entry.command, Config.Locale["key_" .. name], "keyboard", entry.key)
     end
 end
 

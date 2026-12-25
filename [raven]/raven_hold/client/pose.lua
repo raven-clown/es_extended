@@ -6,11 +6,13 @@ local function quiet() end
 
 HoldSetup.features = HoldFeatures.read(Config.Features, quiet)
 HoldSetup.poses = HoldPoses.read(Config.Poses, HoldSetup.features, quiet)
+HoldSetup.keys = HoldCheck.keys(Config.Keys, quiet)
+HoldSetup.blocked = HoldCheck.controls(Config.Blocked, quiet)
 
 HoldPose = {}
 
 local Pose = HoldPose
-local blocked <const> = type(Config.Blocked) == "table" and Config.Blocked or {}
+local blocked <const> = HoldSetup.blocked
 
 --@ How often animation and place are looked at. Only while somebody is carried
 local LOOK <const> = 500
@@ -108,7 +110,7 @@ function Pose.carried(pose, carrierId)
     Pose.stop()
     local mine, at = turn, nil
     SetCurrentPedWeapon(PlayerPedId(), UNARMED, true)
-    loop(mine, blocked.carried or {}, function(ped)
+    loop(mine, blocked.carried, function(ped)
         local player = GetPlayerFromServerId(carrierId)
         local carrier = player ~= -1 and GetPlayerPed(player) or 0
         if carrier == 0 or not truthy(DoesEntityExist(carrier)) then
@@ -116,13 +118,18 @@ function Pose.carried(pose, carrierId)
         end
         local place = pose.seat and truthy(IsPedInAnyVehicle(carrier, false)) and pose.seat or pose.carried
         local down = truthy(IsEntityDead(ped))
-        if place ~= at or not truthy(IsEntityAttachedToEntity(ped, carrier)) then
+        --@ A body that got up can be in a hospital by now, and the server ends this in a moment
+        local up = not pose.alive and not RavenHooks.blocks("IsDead", GetPlayerServerId(PlayerId()), ped)
+        if not up and (place ~= at or not truthy(IsEntityAttachedToEntity(ped, carrier))) then
             at = place
             if not held or held.ped ~= ped then
                 ClearPedTasksImmediately(ped)
                 held = { ped = ped, frozen = false }
             end
             attach(ped, carrier, place)
+        end
+        if not held then
+            return
         end
         held.carrier = carrier
         if down ~= held.frozen then

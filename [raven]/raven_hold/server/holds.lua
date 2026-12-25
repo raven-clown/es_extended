@@ -3,13 +3,16 @@
 HoldDesk = {}
 
 local Desk, People, Rules, Setup = HoldDesk, HoldPeople, HoldRules, HoldSetup
-local book <const>, features <const>, limits <const> = Setup.book, Setup.features, Setup.limits
+local book <const>, features <const>, limits <const>, forbidden <const> = Setup.book, Setup.features, Setup.limits, Setup.forbidden
 
 local NONE <const>, CARRIES <const>, CARRIED <const> = 0, 1, 2
 --@ How long the anti-cheat still leaves the movement alone after a look. It ends by itself, also when this resource stops
 local EXEMPT <const> = 4000
---@ The game of both needs a moment to put them together
-local SETTLE <const> = 4000
+--@ Who is put down is looked at once more after this time, and reported when they are further away than anybody gets by then
+local AFTER <const> = 3000
+local JUMP <const> = 150.0
+--@ The ends that count for it. A script that moves somebody calls release first, which is none of them
+local PLAIN <const> = { put_down = true, freed = true, apart = true }
 
 local watching = false
 
@@ -22,7 +25,29 @@ local function tell(playerId, role, who, pose)
     TriggerClientEvent("raven_hold:state", playerId, role, who, pose and pose.index)
 end
 
---@ reason is one of: put_down, freed, carrier_dead, woke_up, died, apart, cuffed, vehicle, zone, taken, left, script
+local function land(hold, reason)
+    local carrier, id = People.ped(hold.carrier), hold.target
+    if not carrier then
+        return
+    end
+    local bucket = GetPlayerRoutingBucket(hold.carrier)
+    local place = People.land(id, GetEntityCoords(carrier), hold.dead)
+    if limits.report <= 0 or not PLAIN[reason] then
+        return
+    end
+    SetTimeout(AFTER, function()
+        local side = People.landed(id) == place and not book.of(id) and People.look(id)
+        if not side or side.dead ~= hold.dead or side.bucket ~= bucket or GetEntityAttachedTo(side.ped) ~= 0 then
+            return
+        end
+        local gap = #(place.at - GetEntityCoords(side.ped))
+        if gap > JUMP then
+            Config.FrameworkFlag(id, ("was %.0f m away from where player %s had put them down"):format(gap, hold.carrier))
+        end
+    end)
+end
+
+--@ reason is one of: put_down, freed, carrier_dead, woke_up, died, apart, cuffed, vehicle, zone, forbidden, taken, left, script
 ---@param moves boolean|nil The body goes to somebody else right now, its game hears only of the new carrier
 ---@return boolean ended
 function Desk.finish(hold, reason, moves)
@@ -32,9 +57,10 @@ function Desk.finish(hold, reason, moves)
     tell(hold.carrier, NONE)
     if not moves then
         tell(hold.target, NONE)
+        land(hold, reason)
     end
-    if reason == "zone" then
-        Config.FrameworkNotify(hold.carrier, "zone", "error")
+    if reason == "zone" or reason == "forbidden" then
+        Config.FrameworkNotify(hold.carrier, reason, "error")
     elseif reason == "taken" then
         Config.FrameworkNotify(hold.carrier, "taken_over", "error")
     end
@@ -49,14 +75,25 @@ local function examine(hold, now)
         return Desk.finish(hold, "left")
     end
     local at = GetEntityCoords(me.ped)
-    local gap = now - hold.since > SETTLE and #(at - GetEntityCoords(other.ped)) or nil
-    local reason = Rules.over(hold, me, other, GetEntityAttachedTo(other.ped) == me.ped, gap, limits.gap, People.inZone(hold.carrier, at))
+    local reason, far = Rules.over(hold, me, other, GetEntityAttachedTo(other.ped) == me.ped, #(at - GetEntityCoords(other.ped)), limits.gap,
+        now - hold.since, People.inZone(hold.carrier, at))
     if reason then
         return Desk.finish(hold, reason)
     end
     hold.dead = other.dead
-    exempt(hold)
+    if not far then
+        exempt(hold)
+    end
     HoldRot.look(hold, now)
+end
+
+--@ A mistake, in an edited config file for example, ends this carrying and not the loop for all of them
+local function safely(hold, now)
+    local ok, err = pcall(examine, hold, now)
+    if not ok then
+        Console.error("carrying", "%s could not be looked after and is put down: %s", hold.target, tostring(err))
+        Desk.finish(hold, "script")
+    end
 end
 
 local function watch()
@@ -70,7 +107,7 @@ local function watch()
             local now = GetGameTimer()
             for _, hold in ipairs(book.list()) do
                 if book.lasts(hold) then
-                    examine(hold, now)
+                    safely(hold, now)
                 end
             end
         end
@@ -82,8 +119,12 @@ end
 function Desk.examine(playerId)
     local hold = book.of(playerId)
     if hold then
-        examine(hold, GetGameTimer())
+        safely(hold, GetGameTimer())
     end
+end
+
+local function isForbidden(playerId, targetId)
+    return forbidden.has(playerId) or forbidden.has(targetId)
 end
 
 --@ Everything that has to be true, read fresh by the server. Asked before the question, and again with the answer
@@ -92,13 +133,18 @@ end
 ---@return table|nil what { pose, dead, takeover }
 ---@return number|nil gap Metres between them
 local function look(playerId, targetId, pose, force)
+    if not Config.FrameworkPerson(playerId) or not Config.FrameworkPerson(targetId) then
+        return "gone"
+    end
     local me, other = People.look(playerId), People.look(targetId)
     if not me or not other then
         return "gone"
     end
     local at = GetEntityCoords(me.ped)
-    local gap = #(at - People.at(targetId))
-    if book.of(playerId) then
+    local gap = People.gap(at, targetId, other)
+    if isForbidden(playerId, targetId) then
+        return "forbidden", nil, gap
+    elseif book.of(playerId) then
         return "busy", nil, gap
     elseif book.carries(targetId) then
         return "target_busy", nil, gap
@@ -122,19 +168,20 @@ local function look(playerId, targetId, pose, force)
 end
 
 ---@param forced boolean A living player was picked up without being asked
----@return boolean begun
+---@return string|nil why nil when it began
 local function begin(playerId, targetId, pose, what, forced)
     local old = book.held(targetId)
     if old then
         Desk.finish(old, "taken", true)
     end
-    local hold = book.begin(playerId, targetId, pose, what.dead, GetGameTimer())
+    local banned = isForbidden(playerId, targetId)
+    local hold = not banned and book.begin(playerId, targetId, pose, what.dead, GetGameTimer())
     if not hold then
         --@ The hook of the one that ended was faster
         if not book.held(targetId) then
             tell(targetId, NONE)
         end
-        return false
+        return banned and "forbidden" or "taken"
     end
     hold.forced = forced
     HoldQuestions.drop(playerId)
@@ -149,7 +196,6 @@ local function begin(playerId, targetId, pose, what, forced)
         HoldRot.look(hold, hold.since)
         watch()
     end
-    return true
 end
 
 --@ how = { agreed = the player said yes, force = a script wants it without a question }
@@ -184,10 +230,22 @@ function Desk.start(playerId, targetId, pose, how)
         return HoldQuestions.ask(playerId, targetId, pose, me)
     end
     now.agreed, now.asks = what.agreed, false
-    if not begin(playerId, targetId, pose, now, not now.dead and not how.agreed) then
-        return false, "taken"
+    local late = begin(playerId, targetId, pose, now, not now.dead and not how.agreed)
+    return late == nil, late
+end
+
+--@ Another resource keeps this player out of carrying, or takes its word back
+---@param owner string The resource
+function Desk.forbid(playerId, owner, on)
+    forbidden.set(playerId, owner, on)
+    if not on then
+        return
     end
-    return true
+    HoldQuestions.drop(playerId, "forbidden")
+    local hold = book.of(playerId)
+    if hold then
+        Desk.finish(hold, "forbidden")
+    end
 end
 
 --@ A player lets go. The carrier always can, who is carried only while they are alive and features.free lets them
@@ -216,5 +274,6 @@ function Desk.leave(playerId)
     end
     HoldQuestions.drop(playerId)
     book.forget(playerId)
+    People.forget(playerId)
     HoldRot.forget(playerId)
 end

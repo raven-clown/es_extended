@@ -39,6 +39,67 @@ function Check.numbers(raw, rules, say)
     return out
 end
 
+local KEYS <const> = {
+    menu = { "carry", "F9" },
+    body = { "carrybody", "" },
+    accept = { "carryaccept", "E" },
+    refuse = { "carryrefuse", "Q" },
+}
+
+---@param raw any Config.Keys
+---@return table<string, { command: string, key: string }>
+function Check.keys(raw, say)
+    local out = {}
+    if type(raw) ~= "table" then
+        say("has to be a table, the defaults are used")
+        raw = {}
+    end
+    for name in pairs(raw) do
+        if not KEYS[name] then
+            say("does not know %s", tostring(name))
+        end
+    end
+    for name, default in pairs(KEYS) do
+        local entry = raw[name]
+        if type(entry) == "table" and type(entry.command) == "string" and entry.command:find("^%S+$") then
+            if entry.key ~= nil and type(entry.key) ~= "string" then
+                say("%s has a key that is no text, the command stays without one", name)
+            end
+            out[name] = { command = entry.command, key = type(entry.key) == "string" and entry.key or "" }
+        else
+            say("%s needs a command, /%s is used", name, default[1])
+            out[name] = { command = default[1], key = default[2] }
+        end
+    end
+    return out
+end
+
+---@param raw any Config.Blocked
+---@return table<string, integer[]> hands, carried and asked
+function Check.controls(raw, say)
+    local out = { hands = {}, carried = {}, asked = {} }
+    if type(raw) ~= "table" then
+        say("has to be a table, nothing is blocked")
+        return out
+    end
+    for name, list in pairs(raw) do
+        if not out[name] then
+            say("does not know %s", tostring(name))
+        elseif type(list) ~= "table" then
+            say("%s has to be a list of numbers, it counts as empty", name)
+        else
+            for _, control in ipairs(list) do
+                if math.type(control) == "integer" and control >= 0 then
+                    out[name][#out[name] + 1] = control
+                else
+                    say("%s has an entry that is no control: %s", name, tostring(control))
+                end
+            end
+        end
+    end
+    return out
+end
+
 ---@return table|nil { x, y, z } of a vector3 or a table
 function Check.xyz(value)
     if type(value) ~= "table" and type(value) ~= "vector3" then

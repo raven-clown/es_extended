@@ -16,12 +16,12 @@ Config.Hooks.Carried = function(playerId, targetId, what)
 end
 
 --@ what = { pose, dead, reason }. reason is "put_down", "freed" (they got off), "carrier_dead", "woke_up", "died", "apart", "cuffed",
---@ "vehicle", "zone", "taken" (somebody took the body), "left" or "script". One of the two may be gone already
+--@ "vehicle", "zone", "forbidden" (by another resource), "taken" (somebody took the body), "left" or "script". One of the two may be gone already
 Config.Hooks.Released = function(playerId, targetId, what)
 end
 
---@ True when the player is down. The state counts only while the resource that sets it on the server runs, otherwise a client could
---@ set it for itself. Without it the health the server sees decides
+--@ True when the player is down. The state counts only while the resource that sets it on the server runs, which also puts back what a
+--@ client changes. Without it the health the server sees decides
 Config.Hooks.IsDead = function(playerId)
     if GetResourceState(Config.DeadState.resource) == "started" then
         return Player(playerId).state[Config.DeadState.name] == true

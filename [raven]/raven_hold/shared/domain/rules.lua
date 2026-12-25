@@ -4,8 +4,11 @@ HoldRules = {}
 
 local Rules, Check, Poses = HoldRules, HoldCheck, HoldPoses
 
---@ This many looks in a row too far apart before it is over, one alone can be lag
+--@ It is over after three looks too far apart, one alone can be lag. A look that is close enough takes back only one of them
 local STRIKES <const> = 3
+--@ The game of both needs a moment to put them together, in ms. The carrier can run off meanwhile, in metres a second
+local SETTLE <const> = 4000
+local RUN <const> = 10
 
 ---@param jobs table<string, number> What HoldCheck.jobs returned
 ---@param person table { job, grade, onDuty }
@@ -56,13 +59,18 @@ end
 
 --@ Whether it is over. hold.strikes counts the looks that were too far apart
 ---@param together boolean The game has the one attached to the other
----@param gap number|nil Metres between them, nil while they are still getting together
+---@param gap number Metres between them
+---@param age number ms since it began
 ---@return string|nil reason
-function Rules.over(hold, me, other, together, gap, most, zone)
+---@return boolean|nil far This look found them too far apart
+function Rules.over(hold, me, other, together, gap, most, age, zone)
     if me.dead then
         return "carrier_dead"
-    elseif other.dead ~= hold.dead and not Poses.fits(hold.pose, other.dead) then
-        return other.dead and "died" or "woke_up"
+    elseif hold.dead and not other.dead then
+        --@ In every pose, nobody has asked them
+        return "woke_up"
+    elseif other.dead and not Poses.fits(hold.pose, true) then
+        return "died"
     elseif me.bucket ~= other.bucket then
         return "apart"
     elseif me.cuffed then
@@ -72,12 +80,15 @@ function Rules.over(hold, me, other, together, gap, most, zone)
     elseif zone then
         return "zone"
     end
-    if together or not gap or gap <= most then
-        hold.strikes = 0
-        return nil
+    if age <= SETTLE then
+        most = most + RUN * age / 1000
+    end
+    if together or gap <= most then
+        hold.strikes = math.max(hold.strikes - 1, 0)
+        return nil, false
     end
     hold.strikes = hold.strikes + 1
-    return hold.strikes >= STRIKES and "apart" or nil
+    return hold.strikes >= STRIKES and "apart" or nil, true
 end
 
 ---@param raw any Config.Zones

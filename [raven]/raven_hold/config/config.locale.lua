@@ -37,6 +37,7 @@ Config.Locale = {
     taken = "Somebody already carries them",
     takeover_wait = "They were just picked up, wait a moment",
     zone = "Nobody is carried here",
+    forbidden = "Nobody is carried right now",
     not_here = "You can not carry them now",
     cannot_free = "You can not get off by yourself",
     taken_over = "Somebody took the body from you",

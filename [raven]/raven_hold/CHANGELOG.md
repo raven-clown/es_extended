@@ -16,4 +16,5 @@ All notable changes to raven_hold. Versions follow [semantic versioning](https:/
 - The anti-cheat of the core leaves the movement of a carried player alone, only for as long as it lasts
 - Every part has a switch in `Config.Features`
 - Exports `carry`, `release`, `isCarrying`, `isCarried` and `getCarried` on both sides, hooks `WillCarry`, `Carried` and `Released`
+- Export `forbid`: another resource keeps a player out of carrying for as long as it wants, for a match or an event
 - Logs for who carried whom

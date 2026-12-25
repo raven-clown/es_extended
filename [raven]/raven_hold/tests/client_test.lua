@@ -44,8 +44,8 @@ local function of(ped) return ped == world.own and world.peds[0] or world.peds[p
 function GetEntityCoords(ped) return of(ped).at end
 function DoesEntityExist(ped) return of(ped) ~= nil and 1 or false end
 function IsEntityDead(ped) return of(ped).dead and 1 or false end
-function IsPedDeadOrDying(ped) return of(ped).dead or false end
-function IsPedInAnyVehicle(ped) return of(ped).vehicle ~= nil end
+function IsPedDeadOrDying(ped) return of(ped).dead and 1 or false end
+function IsPedInAnyVehicle(ped) return of(ped).vehicle and 1 or false end
 function GetVehiclePedIsIn(ped) return of(ped).vehicle or 0 end
 function GetVehiclePedIsTryingToEnter() return world.entering or 0 end
 function IsPedRagdoll() return false end
@@ -289,6 +289,32 @@ test("a body comes out next to the vehicle, and can have a place of its own in t
     eq(world.moved, nil)
     state(0)
     eq(world.moved, 7.0)
+end)
+
+test("a body that got up somewhere else is not pulled back to its carrier", function()
+    load()
+    world.peds[0].dead = true
+    state(2, 2, BODY)
+    step()
+    world.peds[0].dead, world.attached = nil, nil
+    step(2)
+    eq({ world.attached, world.frozen }, { nil, false })
+    load()
+    world.peds[0].state = { isDead = true }
+    state(2, 2, BODY)
+    step()
+    eq(world.attached[1], 100, "down by the state, with health")
+end)
+
+test("a config without keys or controls takes the defaults", function()
+    load(function(config)
+        config.Keys = { menu = { command = "lift" }, accept = 5 }
+        config.Blocked = { hands = "all" }
+    end)
+    eq(world.keys, { lift = "", carrybody = "", carryaccept = "E", carryrefuse = "Q" })
+    state(1, 2, ARMS)
+    step()
+    eq(world.disabled, {})
 end)
 
 test("a body that is taken over hangs on the new carrier", function()

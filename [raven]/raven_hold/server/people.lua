@@ -21,10 +21,19 @@ Setup.limits = HoldCheck.numbers(Config.Limits, {
     report = { 40.0, 0, 100000 },
 }, say("Config.Limits"))
 Setup.book = HoldBook.new()
+Setup.forbidden = HoldForbid.new()
+--@ Only the clients use these two, the mistakes are told here
+HoldCheck.keys(Config.Keys, say("Config.Keys"))
+HoldCheck.controls(Config.Blocked, say("Config.Blocked"))
 
 HoldPeople = {}
 
 local People = HoldPeople
+
+--@ How long the server can still have the old place of somebody who was put down
+local LANDED <const> = 5000
+--@ Where players were put down: { at, dead, till }
+local landed = {}
 
 ---@return integer|nil ped nil while the server has none for this player
 function People.ped(playerId)
@@ -47,11 +56,40 @@ function People.look(playerId)
     }
 end
 
---@ Someone who is carried is where their carrier is, their own place can be an old one
-function People.at(playerId)
+--@ Somebody is put down at this place
+---@return table place
+function People.land(playerId, at, dead)
+    local place = { at = at, dead = dead, till = GetGameTimer() + LANDED }
+    landed[playerId] = place
+    return place
+end
+
+---@return table|nil place Where they were put down a moment ago
+function People.landed(playerId)
+    local place = landed[playerId]
+    if place and GetGameTimer() > place.till then
+        landed[playerId] = nil
+        return nil
+    end
+    return place
+end
+
+function People.forget(playerId)
+    landed[playerId] = nil
+end
+
+--@ Metres from at to a player. Someone who is carried is where their carrier is, and a body that was just put down can be where that
+--@ was, their own place can be an old one
+---@param side table What People.look returned for this player
+function People.gap(at, playerId, side)
     local hold = Setup.book.held(playerId)
-    local ped = hold and People.ped(hold.carrier) or People.ped(playerId)
-    return ped and GetEntityCoords(ped) or nil
+    local ped = hold and People.ped(hold.carrier) or side.ped
+    local gap = #(at - GetEntityCoords(ped))
+    local place = not hold and side.dead and People.landed(playerId)
+    if place and place.dead then
+        gap = math.min(gap, #(at - place.at))
+    end
+    return gap
 end
 
 --@ One of Config.Jobs, on duty when it has to be

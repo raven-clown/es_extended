@@ -40,6 +40,7 @@ server_scripts {
     "config/functions/config.framework.server.lua",
     "config/functions/config.functions.server.lua",
     "shared/domain/book.lua",
+    "shared/domain/forbid.lua",
     "server/people.lua",
     "server/rot.lua",
     "server/holds.lua",

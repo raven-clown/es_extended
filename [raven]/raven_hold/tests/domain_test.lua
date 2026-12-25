@@ -1,6 +1,6 @@
 function vector3(x, y, z) return { x = x, y = y, z = z } end
 
-for _, name in ipairs({ "check", "features", "poses", "rules", "book" }) do
+for _, name in ipairs({ "check", "features", "poses", "rules", "book", "forbid" }) do
     load_module(("raven_hold/shared/domain/%s.lua"):format(name))
 end
 
@@ -124,6 +124,32 @@ test("numbers of the config fall back when they do not fit", function()
     eq(#said, 2)
 end)
 
+test("keys and controls that do not fit are told", function()
+    said = {}
+    local keys = HoldCheck.keys({ menu = { command = "lift", key = 5 }, body = { command = "two words" }, extra = {} }, say)
+    eq(keys.menu, { command = "lift", key = "" })
+    eq(keys.body, { command = "carrybody", key = "" })
+    eq(keys.accept, { command = "carryaccept", key = "E" })
+    eq(#said, 5)
+    said = {}
+    eq(HoldCheck.controls({ hands = { 24, "x", 25 }, carried = 5, feet = {} }, say), { hands = { 24, 25 }, carried = {}, asked = {} })
+    eq(#said, 3)
+end)
+
+test("a player is forbidden until the last resource takes it back", function()
+    local list = HoldForbid.new()
+    list.set(1, "a", true)
+    list.set(1, "b", true)
+    list.set(2, "a", true)
+    list.set(1, "a", false)
+    list.set(3, "a", false)
+    eq({ list.has(1), list.has(2), list.has(3) }, { true, true, false })
+    list.drop("a")
+    eq({ list.has(1), list.has(2) }, { true, false })
+    list.forget(1)
+    eq(list.has(1), false)
+end)
+
 test("the book lets nobody into two carryings or two questions", function()
     local book = HoldBook.new()
     local one = book.begin(1, 2, {}, true, 0)
@@ -150,7 +176,7 @@ test("every code of the rules has a text", function()
         local code = __read("raven_hold/" .. file)
         for _, pattern in ipairs({ 'return "([%w_]+)"', 'return false, "([%w_]+)"', 'return true, "([%w_]+)"', 'say%("([%w_]+)"', 'Notify%([%w_%.]+, "([%w_]+)"' }) do
             for key in code:gmatch(pattern) do
-                local reason = key == "carrier_dead" or key == "vehicle" or key == "apart"
+                local reason = key == "carrier_dead" or key == "vehicle" or key == "apart" or key == "woke_up" or key == "died"
                 assert(texts[key] or reason, ("%s uses %s"):format(file, key))
             end
         end

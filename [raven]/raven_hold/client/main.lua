@@ -1,7 +1,7 @@
 --@ Commands, the list of poses, and what the server says about this player
 
 local Pose, Setup = HoldPose, HoldSetup
-local features <const>, poses <const> = Setup.features, Setup.poses
+local features <const>, poses <const>, keys <const> = Setup.features, Setup.poses, Setup.keys
 local texts <const> = Config.Locale
 local notice = RavenNotice.new(texts)
 
@@ -96,7 +96,7 @@ local function openMenu()
         end
     end)
     if not listed then
-        say("no_menu", "error", Config.Keys.menu.command)
+        say("no_menu", "error", keys.menu.command)
     end
 end
 
@@ -134,10 +134,10 @@ local function command(entry, label, run)
             run(args)
         end
     end, false)
-    RegisterKeyMapping(entry.command, label, "keyboard", entry.key or "")
+    RegisterKeyMapping(entry.command, label, "keyboard", entry.key)
 end
 
-command(Config.Keys.menu, texts.key_menu, function(args)
+command(keys.menu, texts.key_menu, function(args)
     if args and args[1] then
         local pose = poses.byKey[args[1]:lower()]
         if not pose then
@@ -147,12 +147,12 @@ command(Config.Keys.menu, texts.key_menu, function(args)
     elseif features.menu then
         openMenu()
     else
-        say("no_menu", "error", Config.Keys.menu.command)
+        say("no_menu", "error", keys.menu.command)
     end
 end)
 
 if features.quick and features.bodies then
-    command(Config.Keys.body, texts.key_body, function()
+    command(keys.body, texts.key_body, function()
         for _, pose in ipairs(poses.list) do
             if pose.dead then
                 return take(pose)

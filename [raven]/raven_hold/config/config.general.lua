@@ -29,11 +29,12 @@ Config.JobsOnDuty = true
 Config.Limits = {
     --@ Added to the distance of a pose, for players who move while the server hears of it
     room = 1.5,
-    --@ Further apart than this for three looks in a row and the carrying is over
+    --@ Further apart than this again and again, three looks as a rule, and the carrying is over
     gap = 8.0,
     --@ How often the server looks at everyone who carries somebody. Nothing runs while nobody does
     check = 1000,
-    --@ Somebody who wants to carry a player further away than this is reported to the anti-cheat of the core as "hold". 0 reports nobody
+    --@ Somebody who wants to carry a player further away than this is reported to the anti-cheat of the core as "hold",
+    --@ and so is who is suddenly somewhere else after they were put down. 0 reports nobody
     report = 40.0,
 }
 

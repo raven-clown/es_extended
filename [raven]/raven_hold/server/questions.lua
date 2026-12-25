@@ -36,7 +36,12 @@ function Questions.ask(playerId, targetId, pose, me)
     local question = book.ask(playerId, targetId, pose, now + time)
     --@ Counts from the question on, so nobody is asked again and again whatever becomes of it
     book.rest(playerId, targetId, now + time + living.again * 1000)
-    TriggerClientEvent("raven_hold:question", targetId, question.id, pose.index, RavenHooks.ask("Name", me.name, playerId, me))
+    local name = RavenHooks.ask("Name", me.name, playerId, me)
+    --@ The hook may have waited, and one of them left or was forbidden to take part
+    if book.question(targetId) ~= question then
+        return false, "gone"
+    end
+    TriggerClientEvent("raven_hold:question", targetId, question.id, pose.index, name)
     SetTimeout(time, function()
         close(question, "no_answer")
     end)
@@ -62,9 +67,10 @@ function Questions.answer(playerId, id, yes)
 end
 
 --@ The player leaves, or is carried or carries now
-function Questions.drop(playerId)
+---@param why string|nil What the one who asked reads, whichever side the player is on
+function Questions.drop(playerId, why)
     local question = book.question(playerId)
     if question then
-        close(question, question.to == playerId and "no_answer" or nil)
+        close(question, why or question.to == playerId and "no_answer" or nil)
     end
 end

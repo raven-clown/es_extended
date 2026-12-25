@@ -38,7 +38,8 @@ end
 
 --@ True when a player is down, only to find the right one near you. The server looks at it by itself
 Config.Hooks.IsDead = function(serverId, ped)
-    return Player(serverId).state[Config.DeadState.name] == true or IsPedDeadOrDying(ped, true)
+    local down = IsPedDeadOrDying(ped, true)
+    return Player(serverId).state[Config.DeadState.name] == true or down == true or down == 1
 end
 
 --@ Before the server is asked. Return false to stop it, and a text or a key of config.locale.lua to say why. Put rules that must

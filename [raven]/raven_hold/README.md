@@ -44,10 +44,10 @@ Players change the keys in the settings of the game. `raven_playersname` has `F9
 - A living player is asked and has 6 seconds. No answer is a no, and the same player can not ask again right away
 - `Config.Jobs` (police, ambulance and council) carry the living without a question while they are on duty
 - A body can be taken from who carries it, with a pause of 5 seconds in between. Not while the carrier sits in a vehicle
-- Carrying ends by itself when the carrier dies, goes in cuffs or leaves, when the body wakes up or a living player dies, when the two are too far apart or in different dimensions, in a place of `config.zones.lua`, and in a vehicle for every pose but the body
+- Carrying ends by itself when the carrier dies, goes in cuffs or leaves, when the body wakes up or a living player dies, when the two are too far apart or in different dimensions, in a place of `config.zones.lua`, when another resource forbids it, and in a vehicle for every pose but the body
 - Who is carried can get off by themself while they are alive
 
-The server reads distance, death, vehicle, dimension, job and duty on its own, once before the question and again with the answer. While somebody is carried it tells the anti-cheat of the core to leave the movement of that player alone. That is said again every second and runs out a few seconds after it is over.
+The server reads distance, death, vehicle, dimension, job and duty on its own, once before the question and again with the answer. While somebody is carried it tells the anti-cheat of the core to leave the movement of that player alone. That is said again every second while the two are together, and runs out a few seconds after it is over.
 
 ## Config
 
@@ -103,6 +103,7 @@ A mistake in a config file is told in the console on start, and that entry is le
 | --- | --- | --- |
 | `carry(playerId, targetId, pose, options)` | server | All rules count, and a living player is asked. `true` when it began, `true, "asked"` while the answer is to come, `false` and why otherwise. Without `pose` it is the first one that fits. `options = { force = true }` leaves out the question and the pause between two carriers |
 | `release(playerId)` | server | Ends it from either side. `false` when there was nothing to end |
+| `forbid(playerId, on)` | server | `true` keeps a player from carrying and from being carried, also for scripts and with `force`, and ends what they are in at once. `false` takes it back. Every resource has its own word: the player is free when none is left. It is gone when that resource stops or the player leaves the server. `false` when there is no such player |
 | `isCarrying(playerId)` | server | `true` or `false` |
 | `isCarried(playerId)` | server | `true` and the id of the carrier, or `false` |
 | `getCarried(playerId)` | server | The id of who this player carries and the pose, `nil` for nobody |
@@ -116,7 +117,9 @@ if done and why ~= "asked" then
 end
 ```
 
-A script that moves a player who is carried calls `release` first. One that plays an animation on players who are down leaves it out while `isCarried()` is `true` on their client.
+An event or a match calls `forbid` for its players when it begins and takes it back at the end. After a restart of `raven_hold` it has to say it again.
+
+A script that moves a player who is carried calls `release` first, otherwise the anti-cheat can hear of somebody who is suddenly far away. One that plays an animation on players who are down leaves it out while `isCarried()` is `true` on their client.
 
 ## Hooks
 

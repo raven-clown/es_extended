@@ -16,7 +16,7 @@ Config.FrameworkEvent("raven_hold:carry", function(playerId, targetId, index)
         return Config.FrameworkNotify(playerId, "off", "error")
     end
     local done, why, gap = Desk.start(playerId, targetId, pose, {})
-    if gap and limits.report > 0 and gap > limits.report then
+    if gap and limits.report > 0 and gap > limits.report and not HoldPeople.landed(targetId) then
         Config.FrameworkFlag(playerId, ("wanted to carry %s from %.0f m away"):format(targetId, gap))
     end
     if why then
@@ -38,7 +38,13 @@ Config.FrameworkEvent("raven_hold:release", function(playerId)
 end, true)
 
 AddEventHandler("playerDropped", function()
-    Desk.leave(tonumber(source))
+    local playerId = tonumber(source)
+    Desk.leave(playerId)
+    Setup.forbidden.forget(playerId)
+end)
+
+AddEventHandler("onResourceStop", function(name)
+    Setup.forbidden.drop(name)
 end)
 
 AddEventHandler(Config.EventRoute.playerLogout, function(playerId)
@@ -81,6 +87,20 @@ end)
 exports("release", function(playerId)
     local hold = book.of(tonumber(playerId))
     return hold ~= nil and Desk.finish(hold, "script")
+end)
+
+--@ Keeps a player out of carrying on either side, for scripts and with force as well, until the same resource calls it with false.
+--@ What they are in ends at once. It is gone when that resource stops or the player leaves the server, not with a change of character
+---@param on boolean
+---@return boolean done false when there is no such player
+exports("forbid", function(playerId, on)
+    local owner = GetInvokingResource() or GetCurrentResourceName()
+    playerId = math.tointeger(tonumber(playerId))
+    if not playerId or not GetPlayerName(playerId) then
+        return false
+    end
+    Desk.forbid(playerId, owner, on == true)
+    return true
 end)
 
 ---@return boolean carrying
