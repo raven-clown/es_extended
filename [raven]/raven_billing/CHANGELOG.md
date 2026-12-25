@@ -17,8 +17,14 @@ All notable changes to raven_billing. Versions follow [semantic versioning](http
 
 ### Changed
 - Whoever has to pay a disputed bill or paid something on it can not cancel it with `/cancelbill` either
-- The table of payments gets a column on the first start
+- The tables of bills and payments get new columns on the first start
 - With a config of 1.1.0 the window of staff and the channels stay off. `guard.hand` and `guard.others` are on until you turn them off
+- `config.database.lua` and `config.framework.server.lua` of 1.1.0 do not fit any more, take the new ones
+
+### Fixed
+- A bill keeps the name and the reason of the last change when cancelling it fails because the agency does not have the money
+- A long reason or note from a script is cut and not left out, also in alphabets like Thai
+- After a payment that could not be written down nothing is taken until the bills of the player were read again
 
 ## [1.1.0] - 2026-12-25
 

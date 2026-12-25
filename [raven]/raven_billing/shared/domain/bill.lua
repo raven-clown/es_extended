@@ -51,9 +51,10 @@ local function hidden(code)
 end
 
 --@ Text of a player without signs that do harm or do not show, and not longer than most letters
+---@param bytes integer|nil Longer than that is refused, what is below only loses its end. nil is what most letters can have
 ---@return string|nil nil when nothing is left
-function Bill.text(value, most)
-    if type(value) ~= "string" or #value > most * 4 or not utf8.len(value) then
+function Bill.text(value, most, bytes)
+    if type(value) ~= "string" or #value > (bytes or most * 4) or not utf8.len(value) then
         return nil
     end
     local out = {}

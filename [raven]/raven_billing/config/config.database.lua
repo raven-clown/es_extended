@@ -112,6 +112,8 @@ function Config.DatabaseCreate()
             `fee` BIGINT UNSIGNED NOT NULL DEFAULT 0,
             `plan` TINYINT UNSIGNED NOT NULL DEFAULT 0,
             `turn` BIGINT UNSIGNED NOT NULL DEFAULT 0,
+            `was_judge` INT UNSIGNED NOT NULL DEFAULT 0,
+            `was_why` VARCHAR(255) NOT NULL DEFAULT '',
             PRIMARY KEY (`id`),
             UNIQUE KEY `ref` (`ref`),
             KEY `uid` (`uid`, `state`),
@@ -183,6 +185,8 @@ function Config.DatabaseUpgrade()
         { BILLS, "fee", "BIGINT UNSIGNED NOT NULL DEFAULT 0" },
         { BILLS, "plan", "TINYINT UNSIGNED NOT NULL DEFAULT 0" },
         { BILLS, "turn", "BIGINT UNSIGNED NOT NULL DEFAULT 0" },
+        { BILLS, "was_judge", "INT UNSIGNED NOT NULL DEFAULT 0" },
+        { BILLS, "was_why", "VARCHAR(255) NOT NULL DEFAULT ''" },
         { PAYMENTS, "ref", "VARCHAR(128) NULL" },
     }) do
         if not ask("scalar", "SELECT 1 FROM `information_schema`.`COLUMNS` WHERE `TABLE_SCHEMA` = DATABASE() AND `TABLE_NAME` = ? AND `COLUMN_NAME` = ?", { column[1], column[2] }) then
@@ -605,7 +609,7 @@ function Config.DatabaseClaw(claw, bill, held, why)
             values = { claw.id, B.CLAW, M.BEGUN, bill.id, bill.state, bill.amount, bill.paid, held, claw.money, claw.account },
         },
         {
-            query = ("UPDATE `%s` SET `back` = ?, `state` = ?, `judge` = ?, `why` = ?, `turn` = ? WHERE `id` = ?"):format(BILLS),
+            query = ("UPDATE `%s` SET `was_judge` = `judge`, `was_why` = `why`, `back` = ?, `state` = ?, `judge` = ?, `why` = ?, `turn` = ? WHERE `id` = ?"):format(BILLS),
             values = { bill.state, B.TURNING, why.judge, why.text, why.to or 0, bill.id },
         },
     })
@@ -617,7 +621,8 @@ function Config.DatabaseUnclaw(id, bill)
     return run({
         move(id, M.BEGUN, M.CANCELLED),
         {
-            query = ("UPDATE `%s` b JOIN `%s` y ON y.`id` = ? AND y.`state` = ? SET b.`state` = b.`back`, b.`judge` = 0, b.`why` = '', b.`turn` = 0 WHERE b.`id` = ? AND b.`state` = ?"):format(BILLS, PAYMENTS),
+            query = ("UPDATE `%s` b JOIN `%s` y ON y.`id` = ? AND y.`state` = ? SET b.`state` = b.`back`, b.`judge` = b.`was_judge`, b.`why` = b.`was_why`, b.`turn` = 0 WHERE b.`id` = ? AND b.`state` = ?")
+                :format(BILLS, PAYMENTS),
             values = { id, M.CANCELLED, bill, B.TURNING },
         },
     })

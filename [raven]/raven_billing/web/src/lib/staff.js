@@ -13,7 +13,11 @@ export function controls(admin, call, { typing = 300, resting = 220, read = (row
   let asked = null;
   let paging = false;
 
-  const recordOf = (answer) => ({ person: answer.person, open: list(answer.bills).map(read), over: list(answer.over).map(read), more: answer.more === true });
+  // last is where the next page begins. The one bill the answer is about can be further down, the ones in between are still to come
+  function recordOf(answer) {
+    const over = list(answer.over).map(read);
+    return { person: answer.person, open: list(answer.bills).map(read), over: answer.one ? merge(over, [read(answer.one)]) : over, last: over.at(-1)?.id ?? 0, more: answer.more === true };
+  }
 
   function begin() {
     clearTimeout(typed);
@@ -71,7 +75,7 @@ export function controls(admin, call, { typing = 300, resting = 220, read = (row
     if (!admin.looking) return;
     asked = identifier;
     const wanted = admin.rows.find((row) => row.identifier === identifier)?.bill ?? null;
-    const answer = await call("staffLook", { identifier });
+    const answer = await call("staffLook", { identifier, bill: wanted });
     if (mine !== looks) return;
     asked = null;
     admin.looking = false;
@@ -112,10 +116,12 @@ export function controls(admin, call, { typing = 300, resting = 220, read = (row
     const record = admin.record;
     if (paging || !record?.more || admin.busy) return;
     paging = true;
-    const answer = await call("staffOlder", { before: record.over.at(-1)?.id ?? 0 });
+    const answer = await call("staffOlder", { identifier: record.person.identifier, before: record.last });
     paging = false;
     if (!answer?.ok || admin.record !== record) return;
-    record.over = merge(record.over, list(answer.rows).map(read));
+    const rows = list(answer.rows).map(read);
+    record.over = merge(record.over, rows);
+    record.last = rows.at(-1)?.id ?? record.last;
     record.more = answer.more === true;
   }
 
@@ -129,7 +135,7 @@ export function controls(admin, call, { typing = 300, resting = 220, read = (row
     if (!answer.ok || !record || answer.person?.identifier !== record.person.identifier) return answer;
     const next = recordOf(answer);
     // Pages that were read already stay
-    if (record.over.length > next.over.length) next.more = record.more;
+    if (record.last && record.last < next.last) Object.assign(next, { last: record.last, more: record.more });
     next.over = merge(record.over, next.over);
     Object.assign(record, next);
     if (!record.open.some((bill) => bill.id === admin.bill)) admin.bill = null;

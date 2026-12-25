@@ -55,6 +55,16 @@ test("paying: a part, a reference, everything, and for somebody else", function(
     check(before, "paid by phone")
 end)
 
+test("the same reference of two players are two payments", function()
+    phone(ALL)
+    local mine, other, before = bill(300, { minutes = 60 }), bill(200, { who = 2, minutes = 60 }), W.total()
+    eq(request(1, "pay", { bill = mine, from = "bank", ref = "1" }), { true, 300 })
+    eq(request(2, "pay", { bill = other, from = "bank", ref = "1" }), { true, 200 })
+    eq(request(2, "pay", { bill = other, from = "bank", ref = "1" }), { true, 200 })
+    eq({ W.players[1].bank, W.players[2].bank }, { 2700, 300 })
+    check(before, "the same reference")
+end)
+
 test("a channel gets no further than its rules", function()
     phone({ bills = true, pay = { part = false, all = false, choose = false, others = false } })
     local mine, other = bill(300, { minutes = 60 }), bill(200, { who = 2, minutes = 60 })

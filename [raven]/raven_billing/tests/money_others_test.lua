@@ -125,6 +125,30 @@ test("two people pay the same bill at once", function()
     end
 end)
 
+test("a silent bank pays for somebody who joins right then", function()
+    for gap = 0, 10 do
+        H.start()
+        W.bank[1201] = { owner = "omar", kind = "personal", balance = 5000 }
+        W.quit(1)
+        W.run(3000)
+        local _, id = W.call(W.out.create, "sara", { amount = 400, reason = "Test", minutes = 0 })
+        local before, change = W.total(), Config.Bank.change
+        Config.Bank.change = function(...)
+            local answer = change(...)
+            Wait(25000)
+            return answer
+        end
+        W.enter(1, "sara")
+        W.run(495 + gap)
+        pay(id, 400, "1201")
+        W.run(60 * 1000)
+        Config.Bank.change = change
+        W.run(400 * 1000)
+        eq(W.bills[id].paid, 400, "gap " .. gap)
+        check(before, "gap " .. gap)
+    end
+end)
+
 test("two people pay for each other at once", function()
     H.start(function(config)
         config.Features.guard = { others = false }

@@ -54,7 +54,7 @@ ensure raven_billing
 
 The tables are made on the first start, or run `sql/raven_billing.sql` yourself. Bills of another script are not taken over. A newer version adds its columns by itself.
 
-Coming from 1.0.0 with your own config: disputes, instalments, the window of the leaders and everything about debtors stay off until `config.features.lua` names them, and the new texts have to be in your `config.locale.lua`. Coming from 1.1.0 the same goes for `channels` and `staff`. `guard.hand` and `guard.others` are on unless your config turns them off.
+Coming from 1.0.0 with your own config: disputes, instalments, the window of the leaders and everything about debtors stay off until `config.features.lua` names them, and the new texts have to be in your `config.locale.lua`. Coming from 1.1.0 the same goes for `channels` and `staff`. `guard.hand` and `guard.others` are on unless your config turns them off. `config/config.database.lua` and `config/functions/config.framework.server.lua` have to be the new ones, put your own changes in again.
 
 Staff need these rights. A group with the ace `command` has them already.
 
@@ -157,7 +157,7 @@ end
 - `clear` everything somebody still owes. What was paid stays paid
 - `writers` shows who wrote how many bills in the last 30 days, and how many of them were cancelled or lowered
 
-The right for the command is checked again with every click. While a bill is disputed, whoever has to pay it or paid something on it can not change it, staff neither.
+The right for the command is checked again with every click. While a bill is disputed, whoever has to pay it can not change it, and whoever paid something on it can not cancel it or make it cheaper, staff neither.
 
 ### Disputes
 
@@ -259,7 +259,7 @@ local ok, result = exports.raven_billing:request(source, "phone", "pay", { bill 
 | `dispute` | `{ bill, text }` | |
 | `answer` | `{ bill, accept }` | |
 
-After `false` with `pay_waits` or `database` ask again with the same `ref`, then nobody pays twice.
+After `false` with `pay_waits` or `database` ask again with the same `ref`, then nobody pays twice. In `request` a `ref` only counts for the player who sent it. How often a player may ask is up to your phone.
 
 On the client: `open(name)`, `close()`, `isOpen()`, and `block(true)` to keep the windows closed, for example while somebody is handcuffed.
 

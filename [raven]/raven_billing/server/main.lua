@@ -40,7 +40,11 @@ for _, name in ipairs({ Config.EventRoute.serverSetJob, Config.EventRoute.server
 end
 
 if features.guard and features.guard.hand then
-    Config.FrameworkGuard("keepsDebt")
+    if Config.FrameworkGuard then
+        Config.FrameworkGuard("keepsDebt")
+    else
+        Console.warning("config", "config.framework.server.lua is older than 1.2.0 and has no FrameworkGuard, so guard.hand does nothing")
+    end
 end
 
 --@ When the core could not be asked before, cash that is handed to somebody at least does not buy any time

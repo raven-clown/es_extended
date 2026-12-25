@@ -883,6 +883,7 @@ function W.database()
     function Config.DatabaseClaw(claw, bill, held, why)
         return try(function()
             local row = same(bill, held)
+            row.wasJudge, row.wasWhy = row.judge, row.why
             row.back, row.state, row.judge, row.why, row.turn = row.state, B.TURNING, why.judge, why.text, why.to or 0
             add({ id = claw.id, kind = B.CLAW, state = M.BEGUN, bill = bill.id, money = claw.money, account = claw.account })
         end)
@@ -892,7 +893,7 @@ function W.database()
             move(id, M.BEGUN, M.CANCELLED)
             local bill = W.bills[billId]
             if W.payments[id].state == M.CANCELLED and bill.state == B.TURNING then
-                bill.state, bill.judge, bill.why, bill.turn = bill.back, 0, "", 0
+                bill.state, bill.judge, bill.why, bill.turn = bill.back, bill.wasJudge, bill.wasWhy, 0
             end
         end)
     end
@@ -1324,6 +1325,9 @@ function W.boot(change)
     end
     M, B, D = RavenMarks, BillBill, BillDispute
     W.framework()
+    if W.oldFramework then
+        Config.FrameworkGuard = nil
+    end
     W.database()
     load_module("raven_billing/config/functions/config.functions.server.lua")
     W.bankOf()

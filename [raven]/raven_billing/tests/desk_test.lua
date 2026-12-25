@@ -416,6 +416,15 @@ test("the core is not asked to ask when that is off", function()
     end
 end)
 
+test("a framework file of an older version starts too, and the console names it", function()
+    W.oldFramework = true
+    start()
+    W.oldFramework = nil
+    bill(1500, { minutes = 60 })
+    eq({ BillDebtors.ready(), W.guard }, { true })
+    assert(table.concat(H.printed, "\n"):find("config.framework.server.lua", 1, true), "the console names the file")
+end)
+
 test("giving money away costs the time that was left", function()
     start()
     bill(2500, { minutes = 60 })

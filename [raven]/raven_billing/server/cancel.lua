@@ -232,6 +232,8 @@ local function raise(id, to, reason, who)
             return false, "bill_over"
         elseif to <= bill.amount then
             return false, "busy"
+        elseif bill.fight == Dispute.OPEN and who.person and who.person.uid == bill.uid then
+            return false, "not_yourself"
         end
         was = bill.amount
         local asked, done = pcall(Config.DatabaseRaise, bill, to, { judge = who.person and who.person.uid or 0, text = Bill.text(reason, TEXT_MOST) or "" })

@@ -514,9 +514,15 @@ function Debtors.unsure(debtor)
     tick()
 end
 
+--@ Marked right now and not when the thread gets to it, somebody may be waiting to take money for the same bill
 Payments.changed = function(person)
+    touched(person.identifier)
+    local debtor = byUid[person.uid]
+    if debtor then
+        debtor.stale = os.time() + AGAIN
+    end
     aside(function()
-        local debtor = byUid[person.uid]
+        debtor = byUid[person.uid]
         local ok, problem = pcall(Debtors.reload, person)
         if not ok then
             if debtor then

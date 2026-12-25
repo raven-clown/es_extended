@@ -61,6 +61,45 @@ test("a change shows the person as they are now and keeps the pages that were re
   assert.deepEqual([s.admin.record.more, s.admin.record.open.length, s.admin.bill, s.admin.busy], [false, 0, null, false]);
 });
 
+test("older bills are asked for by name, also after a click that was taken back", async () => {
+  const s = setup({
+    staffLook: ({ identifier }) => (identifier === "sara" ? new Promise(() => {}) : looks.staffLook({ identifier })),
+    staffOlder: ({ identifier }) => ({ ok: true, rows: [bill(identifier === "omar" ? 2 : 1, { state: "paid" })], more: false }),
+  });
+  await s.choose("omar");
+  s.choose("sara");
+  await s.choose("omar");
+  await s.older();
+  assert.deepEqual(s.admin.record.over.map((row) => row.id), [3, 2]);
+});
+
+test("a very old bill is chosen, and the pages in between still come", async () => {
+  const s = setup({
+    staffFind: () => ({ ok: true, rows: [{ identifier: "sara", bill: 1, count: 0, owed: 0 }] }),
+    staffLook: ({ identifier, bill: id }) => ({ ...looks.staffLook({ identifier }), one: bill(id, { state: "paid" }) }),
+    staffOlder: ({ before }) => ({ ok: true, rows: [bill(before - 1, { state: "paid" }), bill(1, { state: "paid" })], more: false }),
+  });
+  s.admin.text = "1";
+  await s.enter();
+  assert.deepEqual([s.admin.view, s.admin.bill, s.admin.record.over.map((row) => row.id)], ["over", 1, [3, 1]]);
+  await s.older();
+  assert.deepEqual([s.admin.record.over.map((row) => row.id), s.admin.record.more], [[3, 2, 1], false]);
+});
+
+test("a change of a bill further down shows up there", async () => {
+  const s = setup({
+    ...looks,
+    staffOlder: () => ({ ok: true, rows: [bill(2, { state: "paid" }), bill(1, { state: "paid" })], more: false }),
+    staffCancel: () => ({ ...looks.staffLook({ identifier: "sara" }), value: 0, one: bill(1, { state: "cancelled" }) }),
+  });
+  await s.choose("sara");
+  await s.older();
+  s.admin.bill = 1;
+  await s.run("staffCancel", { id: 1 });
+  assert.deepEqual(s.admin.record.over.map((row) => [row.id, row.state]), [[3, "paid"], [2, "paid"], [1, "cancelled"]]);
+  assert.equal(s.admin.record.more, false);
+});
+
 test("the answer about somebody who is not shown any more changes nothing", async () => {
   const s = setup({ ...looks, staffClear: () => ({ ok: true, value: 5, person: person("omar"), bills: [], over: [] }) });
   await s.choose("sara");

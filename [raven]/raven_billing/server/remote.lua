@@ -64,7 +64,11 @@ function Remote.pay(caller, player, bill, amount, from, ref, others)
         if ref == "" or #ref > REF_MOST then
             return false, "ref_used"
         end
-        ref = ("%s:%s"):format(caller, ref):sub(1, 128)
+        --@ Never cut, two of them could be the same then
+        ref = ("%s:%s"):format(caller, ref)
+        if #ref > 128 then
+            return false, "ref_used"
+        end
     end
     local id = bill ~= nil and (Remote.idOf(bill) or 0) or nil
     from = from == "money" and 1 or from == "bank" and 2 or from
@@ -200,7 +204,8 @@ function does.pay(caller, player, rules, data)
             return false, "refused"
         end
     end
-    return Remote.pay(caller, player.source, data.bill, data.amount, data.from, data.ref, pay.others)
+    --@ The number comes from the phone of a player, so it only counts for them
+    return Remote.pay(("%s:#%d"):format(caller, People.here(player).uid), player.source, data.bill, data.amount, data.from, data.ref, pay.others)
 end
 
 --@ data = { bill, count, from }

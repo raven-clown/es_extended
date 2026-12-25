@@ -245,9 +245,9 @@ export function start(receive, mock, asked) {
       await wait(slow);
       return lookAt(personOf(identifier));
     },
-    async staffOlder({ before }) {
+    async staffOlder({ identifier, before }) {
       await wait(slow);
-      return { ok: true, more: before > 4860, rows: Array.from({ length: 20 }, (_, i) => bill(before - 1 - i, police, [[words.parking, 300]], { state: "paid", closed: now() - 20 * 86400 })) };
+      return { ok: personOf(identifier) !== undefined, more: before > 4860, rows: Array.from({ length: 20 }, (_, i) => bill(before - 1 - i, police, [[words.parking, 300]], { state: "paid", closed: now() - 20 * 86400 })) };
     },
     async staffWrite({ identifier, amount, reason, agency }) {
       await wait(slow);

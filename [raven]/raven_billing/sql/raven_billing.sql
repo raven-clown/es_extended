@@ -35,6 +35,8 @@ CREATE TABLE IF NOT EXISTS `raven_billing_bills` (
     `fee` BIGINT UNSIGNED NOT NULL DEFAULT 0,
     `plan` TINYINT UNSIGNED NOT NULL DEFAULT 0,
     `turn` BIGINT UNSIGNED NOT NULL DEFAULT 0,
+    `was_judge` INT UNSIGNED NOT NULL DEFAULT 0,
+    `was_why` VARCHAR(255) NOT NULL DEFAULT '',
     PRIMARY KEY (`id`),
     UNIQUE KEY `ref` (`ref`),
     KEY `uid` (`uid`, `state`),

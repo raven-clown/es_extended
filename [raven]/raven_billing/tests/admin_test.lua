@@ -150,14 +150,63 @@ test("less for a bill somebody disputes decides it, more does not", function()
     eq({ W.bills[id].amount, W.disputes[id].state, BillDebtors.of(1).bills[id].fight }, { 100, BillDispute.LOWERED, BillDispute.LOWERED })
 end)
 
-test("older bills only of whoever they look at", function()
+local function ids(rows)
+    local out = {}
+    for i, row in ipairs(BillWire.bills.unpackAll(rows or {})) do
+        out[i] = row.id
+    end
+    return out
+end
+
+test("older bills are of whoever is asked for, whoever was looked at last", function()
     open()
-    local id = bill(300, { minutes = 60 })
-    W.call(W.out.pay, 1, id)
-    eq(staff(2, "older", 0)[1], false)
+    local hers, theirs = bill(300, { minutes = 60 }), bill(200, { who = 2, minutes = 60 })
+    W.call(W.out.pay, 1, hers)
+    W.call(W.out.pay, 2, theirs)
     local answer = staff(2, "look", "sara")
-    eq({ answer[1], #answer[3], #answer[4] }, { true, 0, 1 })
-    eq(#staff(2, "older", 0)[2], 1)
+    eq({ answer[1], ids(answer[3]), ids(answer[4]) }, { true, {}, { hers } })
+    eq(ids(staff(2, "older", "omar", 0)[2]), { theirs })
+    eq(ids(staff(2, "older", "sara", 0)[2]), { hers })
+    eq({ staff(2, "older", "nobody", 0)[1], staff(2, "older", 0)[1], staff(2, "older", "sara", "x")[1] }, { false, false, false })
+end)
+
+test("a bill that is older than the first page comes with the answer", function()
+    open(function(config)
+        config.History.page = 5
+    end)
+    local first = bill(300, { minutes = 60 })
+    W.call(W.out.pay, 1, first)
+    for _ = 1, 6 do
+        W.call(W.out.pay, 1, (bill(10, { minutes = 60 })))
+    end
+    local answer = staff(2, "look", "sara", first)
+    eq({ #answer[4], answer[5], ids(answer[6]) }, { 5, true, { first } })
+    eq(staff(2, "look", "sara")[6], nil)
+    eq(staff(2, "look", "omar", first)[6], nil, "only a bill of theirs")
+    answer = staff(2, "cancel", first, "Wrong")
+    eq({ answer[1], answer[3][1], #answer[5], ids(answer[7]) }, { true, "sara", 5, { first } })
+    eq(BillWire.bills.unpackAll(answer[7])[1].why, "Wrong")
+end)
+
+test("a long reason stays whole in the window, and a script loses only the end", function()
+    open()
+    local long, thai = ("a"):rep(120), ("ก"):rep(120)
+    for _, text in ipairs({ long, thai }) do
+        eq(W.bills[staff(2, "write", "sara", 50, text)[2]].lines[1][3], text)
+    end
+    eq(W.bills[bill(50, { reason = thai, minutes = 60 })].lines[1][3], ("ก"):rep(60))
+end)
+
+test("a change that fails keeps the name and the reason of the one before", function()
+    open()
+    local id = bill(300, { minutes = 60, agency = "police" })
+    eq(staff(2, "edit", id, 400, "First")[1], true)
+    W.call(W.out.pay, 1, id, nil, "money")
+    W.run(49 * 3600 * 1000)
+    eq(W.bank["job:police"].balance, 400)
+    W.bank["job:police"].balance = 0
+    eq(staff(2, "cancel", id, "Second")[1], false)
+    eq({ W.bills[id].state, W.people[W.bills[id].judge].identifier, W.bills[id].why }, { BillBill.PAID, "omar", "First" })
 end)
 
 test("the exports", function()
@@ -213,7 +262,7 @@ test("nobody decides about a dispute over a bill they have to pay", function()
     W.run(2000)
     W.commands.billadmin(1)
     W.run(500)
-    eq({ staff(1, "edit", id, 1, "Mine")[1], staff(1, "cancel", id, "Mine")[1] }, { false, false })
+    eq({ staff(1, "edit", id, 1, "Mine")[1], staff(1, "edit", id, 900, "Mine")[1], staff(1, "cancel", id, "Mine")[1] }, { false, false, false })
     eq({ staff(1, "clear", "sara", "Mine")[1], W.bills[other].state }, { true, BillBill.CANCELLED })
     eq({ W.bills[id].state, W.bills[id].amount, W.disputes[id].state }, { BillBill.OPEN, 300, BillDispute.OPEN })
 end)

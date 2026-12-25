@@ -23,7 +23,7 @@ local BILL_MOST <const>, LETTERS_MOST <const> = 4294967295, 64
 local CLEAR_MOST <const> = 100
 local WRITERS_MOST <const>, WRITER_DAYS <const>, DAY <const>, KEEP <const> = 60, 30, 86400, 45
 
---@ Who has the window open: { who, last = number of the last request, looked = identifier, busy = something is being changed }
+--@ Who has the window open: { who, last = number of the last request, busy = something is being changed }
 local open = {}
 --@ Who had it since they joined. A late request of theirs is no cheating, also when the right is gone
 local had = {}
@@ -73,6 +73,7 @@ local function pack(rows, uid)
     return out
 end
 
+---@return table[] rows, boolean more
 local function olderOf(person, before)
     if not person.uid then
         return {}, false
@@ -80,18 +81,30 @@ local function olderOf(person, before)
     local rows = Config.DatabaseHistory(person.uid, before, PAGE + 1)
     local more = #rows > PAGE
     rows[PAGE + 1] = nil
-    return pack(rows, person.uid), more
+    return rows, more
 end
 
----@return boolean ok, table|string person or why, table[] open, table[] older, boolean more
-local function look(identifier)
+local function has(rows, id)
+    for _, row in ipairs(rows) do
+        if row.id == id then
+            return true
+        end
+    end
+    return false
+end
+
+---@param id integer|nil A bill of theirs that has to be in the answer, also when it is on none of its pages
+---@return boolean ok, table|string person or why, table[] open, table[] older, boolean more, table[]|nil one
+local function look(identifier, id)
     local person = personOf(identifier)
     if not person then
         return false, "bad_player"
     end
     local rows = person.uid and Config.DatabaseOpenBills({ identifier }) or {}
     local older, more = olderOf(person, 0)
-    return true, { person.identifier, person.name, person.id }, pack(rows, person.uid), older, more
+    local bill = id and not has(rows, id) and not has(older, id) and Config.DatabaseBill(id)
+    local one = bill and bill.uid == person.uid and pack({ bill }, person.uid) or nil
+    return true, { person.identifier, person.name, person.id }, pack(rows, person.uid), pack(older, person.uid), more, one
 end
 
 ---@return table[] rows, boolean more
@@ -162,22 +175,22 @@ function asks.find(_, text)
     return true, Wire.found.packAll(rows), more
 end
 
-function asks.look(session, identifier)
-    local result = table.pack(look(identifier))
-    session.looked = result[1] and identifier or session.looked
-    return table.unpack(result, 1, result.n)
+---@param id integer|nil the bill that was looked for
+function asks.look(_, identifier, id)
+    return look(identifier, math.type(id) == "integer" and id > 0 and id <= BILL_MOST and id or nil)
 end
 
---@ Only of whoever they look at
-function asks.older(session, before)
-    if math.type(before) ~= "integer" or before < 0 or not session.looked then
+--@ With the name in it, because the window may show somebody else by now than who was asked for last
+function asks.older(_, identifier, before)
+    if math.type(before) ~= "integer" or before < 0 then
         return false, "refused"
     end
-    local person = personOf(session.looked)
+    local person = personOf(identifier)
     if not person then
         return false, "bad_player"
     end
-    return true, olderOf(person, before)
+    local rows, more = olderOf(person, before)
+    return true, pack(rows, person.uid), more
 end
 
 ---@return integer|nil id, string|nil text, string|nil why
@@ -215,10 +228,9 @@ function asks.write(session, identifier, amount, reason, index)
     end
     local ok, answer = Write.create(person, { kind = "admin", amount = amount, reason = text, agency = agency and agency.name }, session.who)
     if ok then
-        session.looked = identifier
         Console.staff("bills", "%s wrote bill %d over %s%d for %s", session.who.name, answer, Config.Currency, amount, identifier)
     end
-    return ok, answer
+    return ok, answer, identifier
 end
 
 function asks.edit(session, id, amount, reason)
@@ -233,7 +245,7 @@ function asks.edit(session, id, amount, reason)
         Console.staff("bills", "%s changed bill %d to %s%d, %s%d go back to the player", session.who.name, id, Config.Currency, amount, Config.Currency, answer)
         shown(id)
     end
-    return ok, answer
+    return ok, answer, nil, id
 end
 
 function asks.cancel(session, id, reason)
@@ -246,7 +258,7 @@ function asks.cancel(session, id, reason)
         Console.staff("bills", "%s cancelled bill %d, %s%d go back to the player", session.who.name, id, Config.Currency, answer)
         shown(id)
     end
-    return ok, answer
+    return ok, answer, nil, id
 end
 
 function asks.clear(session, identifier, reason)
@@ -255,10 +267,7 @@ function asks.clear(session, identifier, reason)
         return false, "say_why"
     end
     local ok, answer = Admin.clear(identifier, text, session.who)
-    if ok then
-        session.looked = identifier
-    end
-    return ok, answer
+    return ok, answer, identifier
 end
 
 --@ Nothing of what somebody owes has to be paid any more. What was paid stays paid
@@ -352,8 +361,14 @@ local function answer(playerId, request, ok, ...)
 end
 
 --@ What the window gets after a change: the answer, and everything about the person as it is now
-local function after(session, value)
-    local result = table.pack(pcall(look, session.looked))
+---@param identifier string|nil nil is whoever has the bill
+---@param id integer|nil the bill that changed
+local function after(value, identifier, id)
+    local result = table.pack(pcall(function()
+        local bill = not identifier and Config.DatabaseBill(id)
+        local owner = bill and Config.DatabasePersonOf(bill.uid)
+        return look(identifier or owner and owner.identifier, id)
+    end))
     if result[1] and result[2] then
         return true, value, table.unpack(result, 3, result.n)
     elseif not result[1] then
@@ -407,7 +422,7 @@ Config.FrameworkEvent("raven_billing:staff", function(playerId, request, what, .
     if not ok then
         return answer(playerId, request, false, Config.FrameworkMessage(why or "refused", WAITS[why] and "info" or "error"))
     elseif CHANGES[name] then
-        return answer(playerId, request, after(session, why))
+        return answer(playerId, request, after(why, result[4], result[5]))
     end
     answer(playerId, request, table.unpack(result, 2, result.n))
 end, nil, true)

@@ -450,11 +450,14 @@ local function staff(name, cb, shape, ...)
 end
 
 ---@param person table|nil { identifier, name, id }
-local function lookOf(person, rows, over, more)
+---@param one table|nil the bill it is about, when it is not in the others
+local function lookOf(person, rows, over, more, one)
     if type(person) ~= "table" then
         return { ok = true }
     end
-    return { ok = true, person = { identifier = person[1], name = person[2], id = person[3] }, bills = billsOf(rows), over = billsOf(over), more = more == true }
+    return {
+        ok = true, person = { identifier = person[1], name = person[2], id = person[3] }, bills = billsOf(rows), over = billsOf(over), more = more == true, one = billsOf(one)[1],
+    }
 end
 
 --@ value is the number of a new bill, or what goes back or does not have to be paid any more
@@ -475,13 +478,13 @@ on("staffFind", "admin", function(data, cb)
 end)
 
 on("staffLook", "admin", function(data, cb)
-    staff("look", cb, lookOf, textOf(data.identifier))
+    staff("look", cb, lookOf, textOf(data.identifier), whole(data.bill))
 end)
 
 on("staffOlder", "admin", function(data, cb)
     staff("older", cb, function(rows, more)
         return { ok = true, rows = billsOf(rows), more = more == true }
-    end, whole(data.before) or 0)
+    end, textOf(data.identifier), whole(data.before) or 0)
 end)
 
 on("staffWrite", "admin", function(data, cb)
