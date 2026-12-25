@@ -19,7 +19,7 @@ Config.EventRoute = {
 --@ { playerId = nil when they are away, name, grade } and what is written next to the event:
 --@   raven_agency:joined         (agency, identifier, who)     by = identifier of who asked them, nil for an admin or a script
 --@   raven_agency:rankChanged    (agency, identifier, who)     before = the old grade, by
---@   raven_agency:left           (agency, identifier, who)     how = "kicked", "quit" or "changed" (an admin or a script), by, reason
+--@   raven_agency:left           (agency, identifier, who)     how = "kicked", "quit" or "changed" (an admin, a script, or yes to another agency), by, reason
 --@   raven_agency:shiftStarted   (agency, identifier, who)     shift = its number, since
 --@   raven_agency:shiftEnded     (agency, identifier, who)     shift, since, till, seconds = what counts of it, why = "off", "gone",
 --@                                                             "left" or "idle"

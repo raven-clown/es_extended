@@ -10,6 +10,8 @@ local settings <const>, features <const> = People.book.settings, People.book.fea
 local write <const> = features.shifts and true or false
 --@ ms the hours wait for what is not in the table yet
 local SETTLE <const> = 5000
+--@ How often hours are read when somebody leaves duty in the middle of it
+local TRIES <const> = 3
 
 --@ { [identifier] = { shift, id, agency, identifier, playerId, name, grade, since, from, counted } } from and id are nil while it does not count
 local open = {}
@@ -140,18 +142,28 @@ end
 ---@return table<string, integer> runs since when it counts for whoever is on duty
 ---@return integer now the moment both of them were true
 function Shifts.closed(filter, spans)
-    if not write or not last or not Writer.settled(SETTLE) then
-        return nil, {}, os.time()
-    end
-    local now, skip, runs = os.time(), {}, {}
-    for identifier, shift in pairs(open) do
-        if shift.from and (not filter.agency or filter.agency == shift.agency) and (not filter.identifier or filter.identifier == identifier) then
-            skip[#skip + 1] = shift.id
-            runs[identifier] = shift.from
+    for try = 1, TRIES do
+        if not write or not last or not Writer.settled(SETTLE) then
+            break
+        end
+        local now, skip, runs, ids = os.time(), {}, {}, {}
+        for identifier, shift in pairs(open) do
+            if shift.from and (not filter.agency or filter.agency == shift.agency) and (not filter.identifier or filter.identifier == identifier) then
+                skip[#skip + 1] = shift.id
+                runs[identifier], ids[identifier] = shift.from, shift.id
+            end
+        end
+        local ok, sums = pcall(Config.DatabaseHours, filter, spans, skip)
+        --@ What ended while it was read is in neither of the two, so it is read again
+        local whole = true
+        for identifier, id in pairs(ids) do
+            whole = whole and open[identifier] ~= nil and open[identifier].id == id
+        end
+        if not ok or whole or try == TRIES then
+            return ok and sums or nil, runs, now
         end
     end
-    local ok, sums = pcall(Config.DatabaseHours, filter, spans, skip)
-    return ok and sums or nil, runs, now
+    return nil, {}, os.time()
 end
 
 --@ Everything that runs is written down as it is now

@@ -151,6 +151,11 @@ function Config.FrameworkHasJob(name, grade)
     return ESX.DoesJobExist(name, grade) == true
 end
 
+---@return boolean
+function Config.FrameworkHasItem(name)
+    return (ESX.GetItems() or {})[name] ~= nil
+end
+
 --@ An event of the client that is checked before run(playerId, ...) gets it: not too often, not too big, with a character
 ---@param down boolean|nil true: also from players who are down
 ---@param longest integer|nil bytes of a text in it, 64 without. A Thai letter has 3

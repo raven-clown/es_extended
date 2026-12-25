@@ -19,6 +19,8 @@
   const L = $derived(config.locale);
   const board = $derived(read.board);
   const sees = $derived(config.shifts && may(board, "hours"));
+  // Not while the phone is not running
+  const phone = $derived(config.phone && board.phone);
   let search = $state("");
   let sort = $state("rank");
   let part = $state(PART);
@@ -60,14 +62,14 @@
 </script>
 
 <div class="grid">
-  <div class="table" style="--cols:1.25fr 1.15fr{config.phone ? ' .85fr' : ''}{sees ? ' .75fr' : ''} 1fr">
+  <div class="table" style="--cols:1.25fr 1.15fr{phone ? ' .85fr' : ''}{sees ? ' .75fr' : ''} 1fr">
     <div class="tools">
-      <label class="find"><Sign name="find" size={20} /><input class="field" type="text" maxlength="40" placeholder={config.phone ? L.search : L.search_name} bind:value={search} /></label>
+      <label class="find"><Sign name="find" size={20} /><input class="field" type="text" maxlength="40" placeholder={phone ? L.search : L.search_name} bind:value={search} /></label>
       <div class="sort"><Pick end value={sort} items={sorts} onpick={(value) => (sort = value)} /></div>
       {#if config.invite && may(board, "invite")}<Ask {config} />{/if}
     </div>
     <div class="names">
-      <span>{L.col_name}</span><span>{L.col_rank}</span>{#if config.phone}<span>{L.col_phone}</span>{/if}{#if sees}<span class="end">{L.col_week}</span>{/if}<span class="end">{config.shifts ? L.col_last : ""}</span>
+      <span>{L.col_name}</span><span>{L.col_rank}</span>{#if phone}<span>{L.col_phone}</span>{/if}{#if sees}<span class="end">{L.col_week}</span>{/if}<span class="end">{config.shifts ? L.col_last : ""}</span>
     </div>
     <div class="lines" bind:this={list} onscroll={scrolled} use:more>
       {#if board.listed}
@@ -75,7 +77,7 @@
           {@const seconds = sees ? week(board, row, win.now) : null}
           <button type="button" class="line" class:picked={picked?.n === row.n} onclick={() => (win.picked = row.n)} in:dissolve animate:glide={{ on: rows.length <= MOVE }}>
             <b>{row.name}</b><span>{rankName(board, row.grade)}</span>
-            {#if config.phone}<span>{row.phone ?? ""}</span>{/if}
+            {#if phone}<span>{row.phone ?? ""}</span>{/if}
             {#if sees}<span class="end hours">{seconds === null ? "" : clock(seconds, L)}</span>{/if}
             <span class="end last" class:on={row.since > 0}>{last(row)}</span>
           </button>

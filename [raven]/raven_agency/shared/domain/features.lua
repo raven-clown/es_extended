@@ -53,6 +53,7 @@ function Features.read(raw, say)
                     say("%s does not know %s", name, tostring(option))
                 end
             end
+            local any = #options == 0
             for _, option in ipairs(options) do
                 local one = given[option]
                 if one ~= nil and type(one) ~= "boolean" then
@@ -60,8 +61,10 @@ function Features.read(raw, say)
                     one = false
                 end
                 entry[option] = one ~= false
+                any = any or entry[option]
             end
-            out[name] = entry
+            --@ Without any of its options there is nothing left of it
+            out[name] = any and entry
         end
     end
     --@ Time that nobody writes down can not stop counting

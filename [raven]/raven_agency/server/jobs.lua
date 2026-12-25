@@ -31,7 +31,33 @@ local function away(identifier, token, choose, act)
     elseif not Config.FrameworkRenew(identifier, token, HOLD) then
         return nil
     end
-    local wrote, changed = pcall(Config.DatabaseJob, identifier, row, job, grade)
+    local told = false
+    local function tell()
+        if told then
+            return
+        end
+        told = true
+        local agency = People.agency(job) and job or nil
+        local name = AgencyBook.line(row.name, 60)
+        local person = { identifier = identifier, agency = agency, grade = grade, name = name }
+        if row.job ~= job then
+            if People.agency(row.job) then
+                Jobs.left({ identifier = identifier, agency = row.job, grade = row.grade, name = name }, act)
+            end
+            if agency then
+                Jobs.joined(person, act)
+            end
+        elseif agency then
+            Jobs.ranked(person, row.grade, act)
+        end
+    end
+    local wrote, changed = pcall(Config.DatabaseJob, identifier, row, job, grade, function(changed)
+        --@ Written after everybody stopped waiting. Whoever came in with something else keeps that
+        local player = Config.FrameworkPlayerOf(identifier)
+        if changed and (not player or player.job == job and player.grade == grade) then
+            tell()
+        end
+    end)
     if not wrote then
         --@ Maybe it was written and only the answer got lost. The hold is left to run out, until then nobody can load the old row
         local read, now = pcall(Config.DatabaseMember, identifier)
@@ -41,19 +67,7 @@ local function away(identifier, token, choose, act)
     elseif not changed then
         return nil
     end
-    local agency = People.agency(job) and job or nil
-    local name = AgencyBook.line(row.name, 60)
-    local person = { identifier = identifier, agency = agency, grade = grade, name = name }
-    if row.job ~= job then
-        if People.agency(row.job) then
-            Jobs.left({ identifier = identifier, agency = row.job, grade = row.grade, name = name }, act)
-        end
-        if agency then
-            Jobs.joined(person, act)
-        end
-    elseif agency then
-        Jobs.ranked(person, row.grade, act)
-    end
+    tell()
     return true
 end
 
@@ -151,7 +165,7 @@ end
 
 ---@return boolean done, string|nil why
 function Jobs.kick(by, agencyName, identifier, reason)
-    local agency = People.agency(agencyName)
+    local agency, job = People.agency(agencyName)
     if not agency then
         return false, "no_agency"
     elseif not features.kick and by then
@@ -166,24 +180,25 @@ function Jobs.kick(by, agencyName, identifier, reason)
         if not ok then
             return nil, why
         end
-        return agency.leave.job, agency.leave.grade
+        return job.leave.job, job.leave.grade
     end, doer(by, "kicked", reason or ""))
 end
 
+---@param script boolean|nil a script does it, also while the feature is off
 ---@return boolean done, string|nil why
-function Jobs.quit(playerId)
+function Jobs.quit(playerId, script)
     local person = People.of(playerId)
-    local agency = person and People.agency(person.agency)
+    local agency, job = People.agency(person and person.agency)
     if not agency then
         return false, "no_agency"
-    elseif not features.quit then
+    elseif not features.quit and not script then
         return false, "not_now"
     end
     return Jobs.change(person.identifier, function(state)
         if state.job ~= agency.name then
             return nil, "no_agency"
         end
-        return agency.leave.job, agency.leave.grade
+        return job.leave.job, job.leave.grade
     end, doer(playerId, "quit"))
 end
 

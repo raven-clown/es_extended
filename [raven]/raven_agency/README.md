@@ -7,7 +7,7 @@ An agency is a job of the framework. Its members are whoever has that job, so th
 ## Features
 
 - Points where members come on duty and leave it, with a circle on the ground and a key every player can change
-- Hours on duty, counted by the server. Leaving the game, changing the character and changing the job end a shift, joining again never counts a second twice, and a crash loses a minute, five at most when you set it that way
+- Hours on duty, counted by the server. Leaving the game, changing the character and changing the job end a shift, joining again never counts a second twice, and a crash loses a minute, five at most when you set it that way. While the database does not answer nothing can be written down, so a crash in that time loses what is not in it yet
 - Time in one place does not count, and can end the shift
 - Items for the time on duty that are taken back afterwards. Off at first
 - A window with three pages. The overview has the members, who is on duty, the hours of seven days and the account. The members have their rank, number, hours of this week and when they were on duty last. The history has the last 90 days
@@ -24,7 +24,8 @@ An agency is a job of the framework. Its members are whoever has that job, so th
 - An invitation is looked at again when the answer comes. Two people who say yes at the same moment never get the same last place
 - The job of somebody who is away is changed in the database while raven_core holds their character, and only when it still is what was read. Whoever joins in that moment waits for it and comes in with the new job
 - Hours come from the server alone, the client never sends any
-- A window only gets what the rank may see: hours of others, the money and the history of others are not sent to somebody without the right
+- A window only gets what the rank may see: how long others worked, the money and the history of others are not sent to somebody without the right. Everybody with `see` gets who is on duty and since when, when each member was on duty last, when they joined and when their rank changed
+- The rank is looked at again after everything was read, so whoever is thrown out in that moment gets nothing
 
 ## Requirements
 
@@ -52,7 +53,7 @@ agency = { webhook = "raven_logs_agency", color = "blue", discord = false, keep 
 1. Put `raven_agency` into your resources and `ensure raven_agency` after raven_core, raven_banking and raven_phone.
 2. Its tables are made at the first start. `sql/raven_agency.sql` has them for a server that may not make tables itself.
 3. Name your agencies in `config/config.agencies.lua`. The name of each is the name of its job. A job that does not exist is left out and named in the console.
-4. Give each of these jobs a line in `Config.Duty.Jobs` in `config/server/duty.lua` of raven_core. A job without one is always on duty: it has no points here and no hours.
+4. Give each of these jobs a line in `Config.Duty.Jobs` in `config/server/duty.lua` of raven_core. A job without one is always on duty: it has no points here, and its hours are the whole time its members are in the game.
 
 ```lua
 Jobs = {
@@ -78,14 +79,14 @@ With `true` the command `/duty` of raven_core works everywhere too. Set `Command
 | `config.events.lua` | Event names of your framework, and the events for other scripts |
 | `functions/` | Hooks, notifications, and how the framework, the bank and the phone are asked |
 
-What is wrong in the config is left out and named in the console at the start. `html/custom.css` is loaded last, for your own colors and sizes.
+What is wrong in the config is left out and named in the console at the start. A feature with all of its options off is off. Exports still work while the feature for players is off, so another script can take its place. `html/custom.css` is loaded last, for your own colors and sizes.
 
 ### Rights
 
 | Right | |
 | --- | --- |
-| `see` | The window: the overview and the members |
-| `hours` | How long the others were on duty. Everybody sees their own time |
+| `see` | The window: the overview, the members, and who is on duty since when |
+| `hours` | How long the others worked this week, this month and in all. Everybody sees their own time |
 | `invite` | Asking somebody to join |
 | `rank` | Changing the rank of somebody below |
 | `kick` | Throwing out somebody below |
@@ -134,9 +135,11 @@ On the server. `identifier` is the character, `who` is `{ playerId, name, grade 
 | `raven_agency:ready` | Everything is loaded. Before it, exports answer `nil`, `false` or an empty list |
 | `raven_agency:joined` | `agency, identifier, who`. `by` is the identifier of who asked them, `nil` for an admin or a script |
 | `raven_agency:rankChanged` | `agency, identifier, who`. `before` is the old grade, `by` |
-| `raven_agency:left` | `agency, identifier, who`. `how` is `"kicked"`, `"quit"` or `"changed"` by an admin or a script, `by`, `reason` |
+| `raven_agency:left` | `agency, identifier, who`. `how` is `"kicked"`, `"quit"`, or `"changed"` when an admin or a script gave them another job or they said yes to another agency, `by`, `reason` |
 | `raven_agency:shiftStarted` | `agency, identifier, who`. `shift` is its number, `since` |
 | `raven_agency:shiftEnded` | `agency, identifier, who`. `shift`, `since`, `till`, `seconds` is what counts of it, `why` is `"off"`, `"gone"`, `"left"` or `"idle"` |
+
+When only this resource starts again, whoever is on duty begins a new shift and nobody is told that the old one ended. Its hours are kept. Whoever pays for time should ask `getHours` and not add up `shiftEnded`.
 
 ```lua
 AddEventHandler("raven_agency:shiftEnded", function(agency, identifier, who)
@@ -152,10 +155,13 @@ In `config/functions/`. On the server `WillInvite` can refuse and say why, `Join
 
 ## Tests
 
+From the root of the repository:
+
 ```sh
-cd ../../tools/loadtest && npm install
-node ../unit/run.js "[raven]/raven_agency/tests/members_test.lua"
-cd "../../[raven]/raven_agency/web" && npm install && node --test
+npm install --prefix tools/loadtest
+node tools/unit/run.js "[raven]/raven_agency/tests/members_test.lua"
+npm install --prefix "[raven]/raven_agency/web"
+node --test "[[]raven]/raven_agency/web/tests/*.test.mjs"
 ```
 
-`members_test.lua` lets members join and leave the game at every moment of a change, `shifts_test.lua` stops the server in the middle of shifts. `npm run dev` in `web/` shows the window in a browser with made up data: `?page=members`, `history` or `?invite`. `npm run build` writes `html/`.
+`edges_test.lua` changes ranks and jobs while a page is read, `members_test.lua` lets members join and leave the game at every moment of a change, `shifts_test.lua` stops the server in the middle of shifts. `npm run dev` in `web/` shows the window in a browser with made up data: `?page=members`, `history` or `?invite`. `npm run build` writes `html/`.

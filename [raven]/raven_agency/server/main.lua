@@ -41,8 +41,9 @@ AddEventHandler(Config.EventRoute.playerDropped, function(playerId)
 end)
 
 for _, name in ipairs(Config.EventRoute.jobsChanged) do
-    AddEventHandler(name, function()
-        if ready then
+    --@ With the name of a job only that one changed
+    AddEventHandler(name, function(job)
+        if ready and (type(job) ~= "string" or People.needs(job)) then
             People.load()
             Duty.publish()
             Board.closeAll()
@@ -62,7 +63,7 @@ Config.FrameworkEvent("raven_agency:ask", function(playerId, token, code, option
     end
     answer(playerId, page ~= nil, why or "not_now", value)
     TriggerClientEvent("raven_agency:answer", playerId, math.tointeger(token) or 0, page or false)
-end, false, settings.kick.most * 4)
+end, false, math.max(200, settings.kick.most * 4))
 
 Config.FrameworkEvent("raven_agency:close", function(playerId)
     Board.close(playerId)
@@ -78,7 +79,7 @@ end
 --@ The keys of an invitation, a script can ask somebody also while the feature is off
 Config.FrameworkEvent("raven_agency:reply", function(playerId, yes)
     answer(playerId, Invites.answer(playerId, yes == true))
-end)
+end, true)
 
 AddEventHandler("onResourceStop", function(name)
     if name == GetCurrentResourceName() then
@@ -108,6 +109,7 @@ end
 
 CreateThread(function()
     Config.FrameworkReady()
+    Gear.check()
     People.load()
     Duty.publish()
     ready = true

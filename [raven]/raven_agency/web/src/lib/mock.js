@@ -68,7 +68,7 @@ function board() {
   const failed = has("failed");
   return {
     setup: { mark: "a", label: has("long") ? pick("Northern Harbour Police Department", "สถานีตำรวจท่าเรือฝั่งเหนือ") : pick("Police", "ตำรวจ"), grades, duty: true, most: has("many") ? 500 : 60, anywhere: has("anywhere"), leaveAnywhere: true },
-    me: [mine, crowd.get(mine).grade, bits, 11], count: failed ? undefined : crowd.size, money: has("low") || has("nobank") ? undefined : has("long") ? 984512849100 : 1284500,
+    phone: !has("nophone"), me: [mine, crowd.get(mine).grade, bits, 11], count: failed ? undefined : crowd.size, money: has("low") || has("nobank") ? undefined : has("long") ? 984512849100 : 1284500,
     hours: { all: !has("low"), sums: failed ? undefined : sums, days: Array.from({ length: 8 }, (_, i) => midnight + (i - 6) * DAY) },
     latest: failed ? undefined : has("empty") ? [] : story.slice(0, 5), crew: [...crowd.values()].filter((row) => row.since > 0).map(({ week, phone, ...row }) => row), now: Math.floor(Date.now() / 1000),
   };

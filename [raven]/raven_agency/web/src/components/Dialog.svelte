@@ -48,7 +48,10 @@
     e.preventDefault();
     if (busy || !enough || !sure) return;
     busy = true;
+    const about = sure;
     const done = await (kick ? ask("kick", { n: shown.row.n, reason: reason.trim() }) : ask("quit"));
+    // It was closed meanwhile, and maybe opened again for somebody else
+    if (sure !== about) return;
     busy = false;
     if (done) onclose();
   }

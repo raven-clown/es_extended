@@ -359,10 +359,11 @@ test("nobody is asked who is a member, away, themselves, or far away when the li
     eq({ invite(1, 4), W.told(1) }, { false, "too_far" })
     W.players[5].bucket = 3
     eq({ invite(1, 5), W.told(1) }, { false, "too_far" })
-    eq(W.ask(1, "near").rows, {})
+    local around = { ids = "3,4,5" }
+    eq(W.ask(1, "near", around).rows, {})
     W.players[5].bucket, W.players[4].coords = nil, vector3(4.0, 0.0, 0.0)
-    eq(W.ask(1, "near").rows, { { 5, "ben" }, { 4, "anna" } })
-    eq(W.ask(3, "near").rows, {})
+    eq(W.ask(1, "near", around).rows, { { 5, "ben" }, { 4, "anna" } })
+    eq(W.ask(3, "near", around).rows, {})
     fine()
 end)
 

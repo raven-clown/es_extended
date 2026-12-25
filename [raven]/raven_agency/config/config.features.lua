@@ -1,5 +1,5 @@
 --@ Every part on its own: true, false, or a table with its options. What is off is gone from the screen, no loop runs for it, and the server
---@ refuses it
+--@ refuses it. Exports for other scripts still work. A table with all of its options off is the same as false
 
 --@ window      the window of the agency
 --@ duty        coming on duty and leaving it. The job needs a line in Config.Duty.Jobs of raven_core, a job without one is always on duty

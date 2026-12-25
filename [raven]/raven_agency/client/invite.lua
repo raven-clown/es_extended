@@ -6,16 +6,38 @@ local Invite, Screen, Keys = AgencyInvite, AgencyScreen, AgencyKeys
 local L <const> = Config.Locale
 
 local keys <const> = type((Config.Invite or {}).keys) == "table" and Config.Invite.keys or {}
-local open = false
+--@ ms before the keys count, somebody may be pressing them for something else when the card comes up. And ms after the answer in which the same
+--@ press does nothing else
+local READ <const>, AFTER <const> = 1000, 500
+local open, since, answered = false, 0, nil
 
----@return boolean
+---@return boolean also right after an answer
 function Invite.open()
-    return open
+    return open or answered ~= nil and GetGameTimer() - answered < AFTER
+end
+
+--@ Who stands around, the nearest first. The server looks at them again
+---@return string "12,7,340"
+function Invite.around()
+    local at, found = GetEntityCoords(PlayerPedId()), {}
+    for _, player in ipairs(GetActivePlayers()) do
+        if player ~= PlayerId() then
+            found[#found + 1] = { id = GetPlayerServerId(player), gap = #(GetEntityCoords(GetPlayerPed(player)) - at) }
+        end
+    end
+    table.sort(found, function(a, b)
+        return a.gap < b.gap
+    end)
+    local out = {}
+    for i = 1, math.min(#found, AgencyWire.AROUND) do
+        out[i] = found[i].id
+    end
+    return table.concat(out, ",")
 end
 
 local function answer(yes)
-    if open then
-        open = false
+    if open and GetGameTimer() - since >= READ then
+        open, answered = false, GetGameTimer()
         Screen.send("invite", false)
         TriggerServerEvent("raven_agency:reply", yes)
     end
@@ -36,7 +58,7 @@ RegisterNetEvent("raven_agency:invited", function(agency, rank, by, seconds)
         Screen.send("invite", false)
         return
     end
-    open = true
+    open, since = true, GetGameTimer()
     Screen.send("invite", { agency = agency, rank = rank, by = by or nil, seconds = seconds, yes = Keys.label("yes"), no = Keys.label("no") })
     RavenHooks.run("OnInvited", agency, rank)
 end)

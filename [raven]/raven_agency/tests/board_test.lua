@@ -114,7 +114,7 @@ test("a slow phone does not hold up the page, and its numbers come the next time
     for _, row in pairs(rows(page.rows)) do
         with = with + (row.phone and 1 or 0)
     end
-    eq(with, 2)
+    eq(with, 1)
     W.phoneMs = nil
     for _, row in pairs(rows(W.ask(2, "members").rows)) do
         eq(row.phone ~= nil, true)

@@ -46,7 +46,7 @@ function Duty.set(playerId, on, script)
         if left > 0 then
             return false, "duty_wait", math.ceil(left / 1000)
         end
-        local free = (feature.button or not feature.points) and (on and agency.anywhere or not on and agency.leaveAnywhere)
+        local free = feature.button and (on and agency.anywhere or not on and agency.leaveAnywhere)
         if not free and not (feature.points and near(playerId, agency.points)) then
             return false, "duty_place"
         end

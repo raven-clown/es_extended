@@ -61,13 +61,15 @@ function Config.Phone.here()
     return GetResourceState("raven_phone") == "started"
 end
 
---@ The number of a character, also when they are away, as it is shown. nil shows none
+--@ The number of a character, also when they are away, as it is shown
 ---@param identifier string
----@return string|nil
+---@return string|false|nil number false when they have none, nil when the phone did not answer
 function Config.Phone.number(identifier)
     local answered, number = Config.Call("raven_phone", "getNumber", identifier)
-    if not answered or not number then
+    if not answered then
         return nil
+    elseif not number then
+        return false
     end
     local told, text = Config.Call("raven_phone", "formatNumber", number)
     return tostring(told and text or number)

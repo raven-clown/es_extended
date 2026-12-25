@@ -1,5 +1,4 @@
 <script>
-  import { untrack } from "svelte";
   import { ask, read, win } from "../lib/agency.svelte.js";
   import { below, may, ranks } from "../lib/board.js";
   import { date, fill, initials, long, when } from "../lib/format.js";
@@ -27,6 +26,7 @@
   // { [n] = what the server knows about them } so somebody who was looked at before is there at once
   let known = $state.raw(new Map());
   const about = $derived(row ? known.get(row.n) : undefined);
+  let asked = false;
 
   async function load(n) {
     const turn = win.turn;
@@ -43,7 +43,11 @@
     // Again when their rank or their time on duty changed
     void [win.turn, row?.grade, row?.from];
     const n = row?.n;
-    if (shown && n !== undefined) untrack(() => load(n));
+    if (!shown || n === undefined) return undefined;
+    // Whoever is only passed on the way to somebody else is not asked for
+    const timer = setTimeout(() => load(n), asked ? 160 : 0);
+    asked = true;
+    return () => clearTimeout(timer);
   });
 
   // Goes on while they are on duty

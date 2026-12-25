@@ -7,6 +7,8 @@ local Roster, People, Shifts, Span = AgencyRoster, AgencyPeople, AgencyShifts, A
 
 local settings <const>, features <const> = People.book.settings, People.book.features
 local FRESH <const> = 10000
+--@ How often everything is read when somebody comes or goes in the middle of it
+local TRIES <const> = 3
 --@ ms a page waits for numbers of the phone, whoever is missing has theirs the next time
 local PHONES <const>, PHONE_FRESH <const> = 3000, 600000
 
@@ -14,7 +16,8 @@ local PHONES <const>, PHONE_FRESH <const> = 3000, 600000
 local kept = {}
 --@ { [agency] = n } goes up with every change, so what was read before one is not kept
 local changes = {}
-local phones = {}
+--@ { [identifier] = { number or false, at } }, and { [agency] = true } while the phone is asked for its members
+local phones, asking = {}, {}
 local locks <const> = RavenLocks.new()
 
 function Roster.forget(agency)
@@ -65,24 +68,27 @@ local function load(agency)
     if entry and GetGameTimer() - entry.at < FRESH then
         return entry
     end
-    local change = changes[agency]
-    local rows = Roster.read(agency)
-    if not rows then
-        return nil
-    end
-    local week, runs, seen = nil, {}, {}
-    if features.shifts then
-        local now = os.time()
-        week, runs = Shifts.closed({ agency = agency }, { { Span.week(now, settings.week), now + 86400 } })
-        local ok, answer = pcall(Config.DatabaseSeen, agency)
-        if not week or not ok then
+    for _ = 1, TRIES do
+        local change = changes[agency]
+        local rows = Roster.read(agency)
+        if not rows then
             return nil
         end
-        seen = answer
-    end
-    entry = { at = GetGameTimer(), rows = rows, week = week, runs = runs, seen = seen }
-    if changes[agency] == change then
-        kept[agency] = entry
+        local week, runs, seen = nil, {}, {}
+        if features.shifts then
+            local now = os.time()
+            week, runs = Shifts.closed({ agency = agency }, { { Span.week(now, settings.week), now + 86400 } })
+            local ok, answer = pcall(Config.DatabaseSeen, agency)
+            if not week or not ok then
+                return nil
+            end
+            seen = answer
+        end
+        entry = { at = GetGameTimer(), rows = rows, week = week, runs = runs, seen = seen }
+        if changes[agency] == change then
+            kept[agency] = entry
+            break
+        end
     end
     return entry
 end
@@ -94,25 +100,48 @@ function Roster.page(agency)
 end
 
 --@ The numbers of the phone, as far as they are known in time
+---@param agency string
 ---@param list table[] { { identifier }, ... }
 ---@return table<string, string>
-function Roster.phones(list)
-    local out = {}
-    if not features.phone or not Config.Phone.here() then
+function Roster.phones(agency, list)
+    local out, todo = {}, {}
+    if not Roster.phone() then
         return out
     end
-    local till = GetGameTimer() + PHONES
     for _, row in ipairs(list) do
         local known = phones[row.identifier]
         if not known or GetGameTimer() - known.at > PHONE_FRESH then
-            if GetGameTimer() < till then
-                known = { number = Config.Phone.number(row.identifier), at = GetGameTimer() }
-                phones[row.identifier] = known
-            end
+            todo[#todo + 1] = row.identifier
         end
+    end
+    if #todo > 0 and not asking[agency] then
+        asking[agency] = true
+        CreateThread(function()
+            for _, identifier in ipairs(todo) do
+                local ok, number = pcall(Config.Phone.number, identifier)
+                --@ Without an answer the others would not get one either
+                if not ok or number == nil then
+                    break
+                end
+                phones[identifier] = { number = number, at = GetGameTimer() }
+            end
+            asking[agency] = nil
+        end)
+    end
+    local till = GetGameTimer() + PHONES
+    while asking[agency] and GetGameTimer() < till do
+        Wait(20)
+    end
+    for _, row in ipairs(list) do
+        local known = phones[row.identifier]
         out[row.identifier] = known and known.number or nil
     end
     return out
+end
+
+---@return boolean the window shows numbers
+function Roster.phone()
+    return features.phone and Config.Phone.here()
 end
 
 --@ Joining, leaving and ranks come from server/jobs.lua, which also knows about whoever is away

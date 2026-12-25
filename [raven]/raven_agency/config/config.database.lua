@@ -8,12 +8,15 @@ local USERS <const> = { table = "users", identifier = "identifier", job = "job",
 Config.DatabasePatience = 20000
 
 ---@param method string of oxmysql
-local function ask(method, query, values)
+---@param inTheEnd fun(result: any)|nil gets an answer that comes when nobody waits any more
+local function ask(method, query, values, inTheEnd)
     local waiting, over = promise.new(), false
     local function finish(ok, result)
         if not over then
             over = true
             waiting:resolve({ ok = ok, result = result })
+        elseif ok and inTheEnd then
+            inTheEnd(result)
         end
     end
     Citizen.CreateThreadNow(function()
@@ -243,8 +246,11 @@ end
 --@ Gives a character who is not in the game another job. Only while Config.FrameworkHold keeps them out, see server/jobs.lua: without it
 --@ somebody who joins at this moment is loaded with the old job, and saving them would bring it back
 ---@param before table { job, grade } what was read. When it is not that any more nothing is changed
+---@param inTheEnd fun(changed: boolean) gets the answer when it comes after Config.DatabasePatience
 ---@return boolean changed
-function Config.DatabaseJob(identifier, before, job, grade)
+function Config.DatabaseJob(identifier, before, job, grade, inTheEnd)
     return int(ask("update", ("UPDATE `%s` SET `%s` = ?, `%s` = ? WHERE `%s` = ? AND `%s` = ? AND `%s` = ?"):format(
-        USERS.table, USERS.job, USERS.grade, USERS.identifier, USERS.job, USERS.grade), { job, grade, identifier, before.job, before.grade })) > 0
+        USERS.table, USERS.job, USERS.grade, USERS.identifier, USERS.job, USERS.grade), { job, grade, identifier, before.job, before.grade }, function(result)
+        inTheEnd(int(result) > 0)
+    end)) > 0
 end

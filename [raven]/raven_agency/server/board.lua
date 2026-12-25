@@ -9,6 +9,8 @@ local settings <const>, features <const> = People.book.settings, People.book.fea
 local DAYS <const>, LATEST <const> = 7, 5
 --@ ms in which everything that happens goes out together
 local TOGETHER <const> = 100
+--@ How often a page is read when the rank changes in the middle of it
+local TRIES <const> = 3
 
 --@ { [playerId] = { agency, identifier, bits } } who has it open
 local viewers = {}
@@ -109,12 +111,17 @@ local function changed(agency, person, last)
     end
 end
 
+--@ What the rank they had when they asked may do
+local function may(person, right)
+    return AgencyRules.has(People.agency(person.agency), person.grade, right)
+end
+
 --@ What was counted on the last days, of everybody or only their own
-local function hours(playerId, person)
+local function hours(person)
     if not features.shifts then
         return nil
     end
-    local all, now = People.may(playerId, "hours"), os.time()
+    local all, now = may(person, "hours"), os.time()
     local days, spans, out = Span.days(now, DAYS), {}, {}
     for i = 1, DAYS do
         spans[i], out[i] = { days[i], days[i + 1] }, 0
@@ -139,32 +146,31 @@ local function lines(rows)
     return out
 end
 
-local ASKS = {}
+--@ READS wait for the database and ask may() for the rights. See reading() for who gets what they read
+local READS, ASKS = {}, {}
 
-function ASKS.open(playerId, person, options)
-    if not features.window then
-        return nil, "not_now"
-    elseif not People.may(playerId, "see") then
-        return nil, "no_right"
-    end
-    local agency, job = People.agency(person.agency)
-    local out, mark = {}, ("%s %d"):format(agency.name, People.revision)
-    if options.have ~= mark then
-        out.setup = { mark = mark, label = People.label(agency.name), grades = job.grades, duty = job.duty, most = agency.most }
-    end
-    if features.bank and agency.account and People.may(playerId, "money") then
-        out.money = Config.Bank.balance(playerId, agency.account)
+function READS.open(person)
+    local agency = People.agency(person.agency)
+    local out = {}
+    if features.bank and agency.account and may(person, "money") then
+        out.money = Config.Bank.balance(person.playerId, agency.account)
     end
     if features.history then
-        local rows = History.page(agency.name, {}, not People.may(playerId, "log") and person.identifier or nil, LATEST)
+        local rows = History.page(agency.name, {}, not may(person, "log") and person.identifier or nil, LATEST)
         out.latest = rows and lines(rows) or nil
     end
-    out.hours = hours(playerId, person)
     out.count = Roster.count(agency.name)
-    --@ Nothing waits after this line, so whatever changes from now on is sent and nothing is missed. They may have been thrown out by now
-    local now = People.of(playerId)
-    if not now or now.identifier ~= person.identifier or now.agency ~= agency.name or not People.may(playerId, "see") then
-        return nil, "not_now"
+    --@ The last one that waits: who is on duty is added right after it, so no hour is missing or there twice
+    out.hours = hours(person)
+    return out
+end
+
+--@ Nothing waits in here, so whatever changes from now on is sent and nothing is missed
+local function opened(playerId, person, out, options)
+    local agency, job = People.agency(person.agency)
+    local mark = ("%s %d"):format(agency.name, People.revision)
+    if options.have ~= mark then
+        out.setup = { mark = mark, label = People.label(agency.name), grades = job.grades, duty = job.duty, most = agency.most }
     end
     out.me = me(playerId)
     viewers[playerId] = { agency = agency.name, identifier = person.identifier, grade = out.me[2], bits = out.me[3] }
@@ -174,22 +180,19 @@ function ASKS.open(playerId, person, options)
             out.crew[#out.crew + 1] = Wire.member.pack(rowOf(member))
         end
     end
+    out.phone = Roster.phone() or nil
     out.now = os.time()
-    return out
 end
 
-function ASKS.members(playerId, person)
-    if not People.may(playerId, "see") then
-        return nil, "no_right"
-    end
+function READS.members(person)
     local page = Roster.page(person.agency)
-    local phones = page and Roster.phones(page.rows) or {}
+    local phones = page and Roster.phones(person.agency, page.rows) or {}
     --@ Somebody may have come or gone while the phones were asked. Without a change this is what was read before
     page = page and Roster.page(person.agency)
     if not page then
         return nil, "no_data"
     end
-    local all, rows = People.may(playerId, "hours"), {}
+    local all, rows = may(person, "hours"), {}
     for i, member in ipairs(page.rows) do
         local sees = all or member.identifier == person.identifier
         local row = rowOf(member, { last = page.seen[member.identifier], phone = phones[member.identifier] })
@@ -202,14 +205,14 @@ function ASKS.members(playerId, person)
 end
 
 --@ One member, more than the list says
-function ASKS.member(playerId, person, options)
+function READS.member(person, options)
     local identifier = People.who(options.n)
-    if not identifier or not People.may(playerId, "see") then
+    if not identifier then
         return nil, "not_here"
     end
     local out = {}
     out.joined, out.rank = History.dates(person.agency, identifier)
-    if features.shifts and (identifier == person.identifier or People.may(playerId, "hours")) then
+    if features.shifts and (identifier == person.identifier or may(person, "hours")) then
         local now = os.time()
         local sums = Shifts.hours({ agency = person.agency, identifier = identifier }, { { Span.month(now), now + 1 }, { 0, now + 1 } })
         if sums then
@@ -219,21 +222,40 @@ function ASKS.member(playerId, person, options)
     return out
 end
 
-function ASKS.log(playerId, person, options)
+function READS.log(person, options)
     if not features.history then
         return nil, "not_now"
-    elseif not People.may(playerId, "see") then
-        return nil, "no_right"
     end
-    local rows, more = History.page(person.agency, options, not People.may(playerId, "log") and person.identifier or nil)
+    local rows, more = History.page(person.agency, options, not may(person, "log") and person.identifier or nil)
     if not rows then
         return nil, "no_data"
     end
     return { rows = lines(rows), more = more }
 end
 
-function ASKS.near(playerId)
-    return { rows = Invites.near(playerId) }
+--@ Somebody can be thrown out or lose their rank while it is read. Then nobody gets it, or it is read again with the rights they have now
+local function reading(name, playerId, person, options)
+    for _ = 1, TRIES do
+        if not may(person, "see") then
+            return nil, "no_right"
+        end
+        local out, why = READS[name](person, options)
+        local now = People.of(playerId)
+        if not now or now.identifier ~= person.identifier or now.agency ~= person.agency then
+            return nil, "not_now"
+        elseif now.grade == person.grade then
+            if out and name == "open" then
+                opened(playerId, person, out, options)
+            end
+            return out, why
+        end
+        person = now
+    end
+    return nil, "not_now"
+end
+
+function ASKS.near(playerId, _, options)
+    return { rows = Invites.near(playerId, options.ids) }
 end
 
 function ASKS.invite(playerId, person, options)
@@ -302,6 +324,10 @@ function Board.ask(playerId, code, options)
             Config.FrameworkFlag(playerId, "asked for something only members of an agency do")
         end
         return nil, "no_agency"
+    elseif not features.window or not People.agency(person.agency) then
+        return nil, "not_now"
+    elseif READS[name] then
+        return reading(name, playerId, person, options)
     end
     return ASKS[name](playerId, person, options)
 end

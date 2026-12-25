@@ -92,8 +92,14 @@ test("the last lines stay five, the newest on top, and none is there twice", () 
   assert.deepEqual(ahead([line(1)], [line(2, "rank"), line(3)], "duty").map((entry) => entry.id), [3, 1]);
 });
 
+test("nobody is found by a number while the phone is not running", () => {
+  const rows = [row(1, { phone: "081 552" })];
+  const found = (phone) => members(listed(opened(EMPTY, page({ phone })), { rows, week: DAYS[3], now: NOW }), { search: "0815" }, NOW).length;
+  assert.deepEqual([found(true), found(undefined)], [1, 0]);
+});
+
 test("sorting and searching", () => {
-  let board = opened(EMPTY, page());
+  let board = opened(EMPTY, page({ phone: true }));
   const rows = [row(1, { name: "Mara Holt", grade: 5, week: 5, phone: "081 552" }), row(2, { name: "Kit Arden", grade: 2, week: 50, last: 100 }), row(3, { name: "Anna 081", grade: 2, week: 7, since: 1, last: 5 })];
   board = listed(board, { rows, week: DAYS[3], now: NOW });
   const names = (options) => members(board, options, NOW).map((entry) => entry.n);

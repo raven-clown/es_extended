@@ -11,7 +11,7 @@ end)
 
 local settings <const> = People.book.settings
 
---@ { [agency] = { label, duty, grades = { { grade, label }, ... }, known = { [grade] = true }, start } } what the framework knows about them
+--@ { [agency] = { label, duty, grades = { { grade, label }, ... }, known = { [grade] = true }, start, leave } } what the framework knows about them
 local jobs = {}
 --@ { [playerId] = { playerId, identifier, agency or nil, name, grade, duty } }, ids finds them by identifier, crews by agency
 local here, ids, crews = {}, {}, {}
@@ -55,6 +55,11 @@ function People.load()
             if agency.start and not job.known[agency.start] then
                 Console.warning("config", "%s has no grade %d, whoever joins starts with %d", name, agency.start, job.start)
             end
+            job.leave = agency.leave
+            if job.leave ~= settings.home and not Config.FrameworkHasJob(job.leave.job, job.leave.grade) then
+                Console.warning("config", "%s: the job %s with the grade %d for whoever leaves does not exist, Config.Home is used", name, job.leave.job, job.leave.grade)
+                job.leave = settings.home
+            end
             jobs[name] = job
         else
             missing[#missing + 1] = name
@@ -66,6 +71,17 @@ function People.load()
     if not Config.FrameworkHasJob(settings.home.job, settings.home.grade) then
         Console.error("config", "the job %s with the grade %d does not exist, nobody can leave an agency. See Config.Home", settings.home.job, settings.home.grade)
     end
+end
+
+--@ Whether anything here depends on a job
+---@return boolean
+function People.needs(job)
+    for name, agency in pairs(settings.agencies) do
+        if job == name or job == agency.leave.job then
+            return true
+        end
+    end
+    return job == settings.home.job
 end
 
 --@ An agency that exists, by the name of its job

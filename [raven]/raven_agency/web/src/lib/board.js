@@ -4,7 +4,7 @@
 const BITS = { see: 1, hours: 2, invite: 4, rank: 8, kick: 16, money: 32, log: 64 };
 const LATEST = 5;
 
-export const EMPTY = { setup: null, me: null, days: [], sums: null, all: false, count: null, money: null, latest: null, rows: new Map(), listed: false, week: 0, stale: false };
+export const EMPTY = { setup: null, me: null, phone: false, days: [], sums: null, all: false, count: null, money: null, latest: null, rows: new Map(), listed: false, week: 0, stale: false };
 
 export const list = (value) => (Array.isArray(value) ? value : []);
 
@@ -34,7 +34,7 @@ export function opened(old, page) {
   const rows = new Map(same ? [...old.rows].map(([n, row]) => [n, { ...row, id: 0, since: 0, from: 0 }]) : []);
   for (const row of list(page.crew)) rows.set(row.n, { ...rows.get(row.n), ...row });
   return {
-    setup, rows, me: readMe(page.me), days: list(page.hours?.days), sums: page.hours?.sums ? list(page.hours.sums) : null, all: page.hours?.all === true,
+    setup, rows, phone: page.phone === true, me: readMe(page.me), days: list(page.hours?.days), sums: page.hours?.sums ? list(page.hours.sums) : null, all: page.hours?.all === true,
     count: page.count ?? null, money: page.money ?? null, latest: page.latest ? list(page.latest) : null, listed: same && old.listed, week: old.week, stale: true,
   };
 }
@@ -95,7 +95,7 @@ const digits = (text) => String(text ?? "").replace(/\D/g, "");
 export function members(board, { search = "", sort = "rank" }, now) {
   const words = plain(search).split(/\s+/).filter(Boolean);
   const number = digits(search);
-  const fits = (row) => words.every((word) => plain(row.name).includes(word)) || (number.length > 1 && /^[\d\s()+-]+$/.test(search.trim()) && digits(row.phone).includes(number));
+  const fits = (row) => words.every((word) => plain(row.name).includes(word)) || (board.phone && number.length > 1 && /^[\d\s()+-]+$/.test(search.trim()) && digits(row.phone).includes(number));
   const name = (a, b) => a.name.localeCompare(b.name) || a.n - b.n;
   const last = (row) => (row.since > 0 ? Infinity : (row.last ?? 0));
   const ways = {

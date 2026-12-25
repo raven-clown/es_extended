@@ -48,11 +48,22 @@ local function back(playerId)
     player.setOwed(left)
 end
 
---@ The server crashed while they were on duty, and they still have it
+--@ The server crashed while they were on duty, or the feature was turned off, and they still have it
 function Gear.join(playerId)
     local person = People.of(playerId)
-    if on and person and not Shifts.of(person.identifier) then
+    if person and not (on and Shifts.of(person.identifier)) then
         back(playerId)
+    end
+end
+
+--@ Names what is in the config and no item of the framework
+function Gear.check()
+    for _, name in ipairs(on and People.book.settings.order or {}) do
+        for _, entry in ipairs(People.book.settings.agencies[name].gear or {}) do
+            if not Config.FrameworkHasItem(entry.item) then
+                Console.warning("config", "the gear of %s has the item %s, which does not exist", name, entry.item)
+            end
+        end
     end
 end
 

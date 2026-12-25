@@ -456,7 +456,10 @@ local function framework()
     function Config.FrameworkHasJob(name, grade)
         return W.jobs[name] ~= nil and W.jobs[name][grade] ~= nil
     end
-    function Config.FrameworkEvent(name, run, _, longest)
+    function Config.FrameworkHasItem(name)
+        return name ~= "armbnad"
+    end
+    function Config.FrameworkEvent(name, run, down, longest)
         --@ The same limits as in config.framework.server.lua
         local function small(value, depth)
             if type(value) == "string" then
@@ -474,7 +477,7 @@ local function framework()
             return true
         end
         W.events[name] = function(id, ...)
-            if not W.players[id] or W.players[id].dropping then
+            if not W.players[id] or W.players[id].dropping or W.players[id].down and not down then
                 return
             end
             for i = 1, select("#", ...) do
@@ -639,7 +642,7 @@ local function database()
             return row and { identifier = identifier, name = row.name, job = row.job, grade = row.grade }
         end)
     end
-    function Config.DatabaseJob(identifier, before, job, grade)
+    function Config.DatabaseJob(identifier, before, job, grade, inTheEnd)
         local function write()
             local row = W.users[identifier]
             if not row or row.job ~= before.job or row.grade ~= before.grade then
@@ -652,7 +655,14 @@ local function database()
         if W.late then
             local late = W.late
             W.late = nil
-            SetTimeout(late, write)
+            --@ With less than what is waited for only the answer is late
+            SetTimeout(late, function()
+                local changed = write()
+                Wait(math.max(0, 21000 - late))
+                if inTheEnd then
+                    inTheEnd(changed)
+                end
+            end)
             Wait(20000)
             error("the database did not answer", 0)
         end

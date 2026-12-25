@@ -13,13 +13,16 @@ Wire.ASKS = { "open", "members", "member", "log", "near", "invite", "rank", "kic
 --@   rank     a the new grade, b the old one
 --@   kicked   b the grade they had, with a reason
 --@   quit     b the grade they had
---@   changed  b the grade they had. An admin or a script gave them another job
+--@   changed  b the grade they had. An admin or a script gave them another job, or they said yes to another agency
 --@   on       a the grade
 --@   off      a the seconds that count, b the place in Wire.WHYS
 Wire.KINDS = { "joined", "rank", "kicked", "quit", "changed", "on", "off" }
 
 --@ Why a shift was over: the player, the game was left, the job is another one, or they stood still for too long
 Wire.WHYS = { "off", "gone", "left", "idle" }
+
+--@ The client sends the ids of so many players who stand close, the nearest first
+Wire.AROUND = 32
 
 --@ What a page of the history shows
 Wire.FILTERS = { "all", "people", "duty" }

@@ -84,7 +84,7 @@ end)
 --@ A player leaves their agency, as if they had pressed the button
 ---@return boolean done, string|nil why
 exports("quit", function(playerId)
-    return Jobs.quit(id(playerId))
+    return Jobs.quit(id(playerId), true)
 end)
 
 --@ Puts a member on duty or takes them off it. No place and no pause between two changes for a script

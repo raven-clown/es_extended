@@ -12,12 +12,13 @@ local PAGES <const> = { overview = true, members = true, history = true }
 local PATIENCE <const>, LONG <const> = 10000, 45000
 local SLOW <const> = { rank = true, kick = true, quit = true }
 
-local open, opening, down = false, false, false
+--@ opening is a table of its own for each try, so an answer to an older one is not taken for it
+local open, opening, down = false, nil, false
 local agency = nil
 --@ The ranks the page has already
 local mark = nil
---@ { [token] = done } what is on its way
-local waiting, last = {}, 0
+--@ { [token] = done } what is on its way, and { [token] = true } the openings that were given up
+local waiting, late, last = {}, {}, 0
 
 local function lines(rows)
     rows = Wire.log.unpackAll(rows)
@@ -44,10 +45,17 @@ local function ask(name, options, done)
     TriggerServerEvent("raven_agency:ask", token, Wire.ASK[name], options)
     SetTimeout(SLOW[name] and LONG or PATIENCE, function()
         if waiting[token] then
-            waiting[token] = nil
+            waiting[token], late[token] = nil, name == "open" or nil
             done(nil)
         end
     end)
+end
+
+--@ The server thinks that the window is open, and it is not
+local function unwanted(board)
+    if board and not open and not opening then
+        TriggerServerEvent("raven_agency:close")
+    end
 end
 
 RegisterNetEvent("raven_agency:answer", function(token, page)
@@ -55,11 +63,14 @@ RegisterNetEvent("raven_agency:answer", function(token, page)
     waiting[token] = nil
     if done then
         done(page or nil)
+    elseif late[token] then
+        late[token] = nil
+        unwanted(page)
     end
 end)
 
 local function shut(told)
-    opening = false
+    opening = nil
     if not open then
         return
     end
@@ -88,18 +99,17 @@ function Window.open(page)
         end
         return false
     end
-    opening = true
-    local name = agency
+    local try, name = {}, agency
+    opening = try
     ask("open", { have = mark }, function(board)
-        if not opening then
+        if opening ~= try then
             --@ It was closed again before the answer was here
-            if board then
-                TriggerServerEvent("raven_agency:close")
-            end
+            unwanted(board)
             return
         end
-        opening = false
+        opening = nil
         if not board or agency ~= name then
+            unwanted(board)
             return
         end
         local rule = book.settings.agencies[name]
@@ -169,7 +179,11 @@ if on then
             done({ failed = true })
             return
         end
-        ask(name, type(data.options) == "table" and data.options or {}, function(page)
+        local options = type(data.options) == "table" and data.options or {}
+        if name == "near" then
+            options = { ids = AgencyInvite.around() }
+        end
+        ask(name, options, function(page)
             if not page then
                 done({ failed = true })
                 return
