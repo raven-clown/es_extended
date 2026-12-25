@@ -1,4 +1,4 @@
-local People, Pictures, ServerApps, Use = PhonePeople, PhonePictures, PhoneServerApps, PhoneUse
+local People, Pictures, Albums, ServerApps, Use = PhonePeople, PhonePictures, PhoneAlbums, PhoneServerApps, PhoneUse
 local Chats, Calls, Outbox, Chat, Plans, Around, Bank = PhoneChats, PhoneCalls, PhoneOutbox, PhoneChat, PhonePlans, PhoneAround, PhoneBank
 local Bills, Envelopes, Share, Feed, Stories = PhoneBills, PhoneEnvelopes, PhoneShare, PhoneFeed, PhoneStories
 local Music, Shops, Billing = PhoneMusic, PhoneShops, PhoneBilling
@@ -334,8 +334,7 @@ SELF.wipe = inTurn(function(person, value)
         return false, wait > 0 and "code_wait" or "code_wrong"
     end
     Outbox.flush()
-    local rows = Config.DatabaseWipe(person.uid)
-    if not rows or not Config.DatabaseWipeTalk(person.uid) then
+    if not Pictures.wipe(person) or not Config.DatabaseWipeTalk(person.uid) then
         return false, "failed"
     end
     Config.DatabaseWipePlans(person.uid)
@@ -345,7 +344,6 @@ SELF.wipe = inTurn(function(person, value)
     Config.DatabaseWipeMusic(person.uid)
     Shops.wiped(person)
     Chats.wiped(person)
-    Pictures.wiped(rows)
     person.codeSize = 0
     return boot(person)
 end)
@@ -369,19 +367,14 @@ function PICTURE.link(person, url)
     return key or false, why
 end
 
-function PICTURE.ticket(person, bytes, small)
-    local key, why = Pictures.ticket(person, bytes, small)
+function PICTURE.ticket(person, bytes, small, own)
+    local key, why = Pictures.ticket(person, bytes, small, own)
     return key or false, why
 end
 
-function PICTURE.drop(person, name)
-    if not Pictures.remove(person.uid, name) then
-        return false, "picture_gone"
-    end
-    if person.picture == name then
-        person.picture = nil
-    end
-    return true
+for what, run in pairs(Albums.ASK) do
+    --@ Bringing one back waits for the store, the rest of the phone does not wait for that
+    PICTURE[what] = (what == "shelf" or what == "trash" or what == "back") and run or inTurn(run)
 end
 
 --@ The phone in the hand of somebody else, dead or in handcuffs does nothing. Every request asks again
@@ -420,7 +413,8 @@ Config.FrameworkEvent("raven_phone:open", Config.Rates.open, { args = 4, string 
     end)
 end)
 Config.FrameworkEvent("raven_phone:self", Config.Rates.self, { args = 9, string = 8400 }, Config.WhileDead, answering(SELF))
-Config.FrameworkEvent("raven_phone:picture", Config.Rates.picture, { args = 4, string = 1000 }, Config.WhileDead, answering(PICTURE))
+--@ The names of all pictures have to fit when they are deleted at once
+Config.FrameworkEvent("raven_phone:picture", Config.Rates.picture, { args = 5, string = math.max(1000, Config.Pictures.most * 13) }, Config.WhileDead, answering(PICTURE))
 Config.FrameworkEvent("raven_phone:app", Config.Rates.app, { args = 6, string = 800 }, Config.WhileDead, answering({
     page = function(person, id, name, data)
         local page, why = ServerApps.run(person.source, id, "page", name, data)
@@ -585,6 +579,8 @@ Config.DatabaseReady(function()
         Config.DatabaseCreateMusic()
         Config.DatabaseCreateShops()
         Config.DatabaseCreateBilling()
+        Config.DatabaseCreateAlbums()
+        Pictures.sweep()
         Shops.start()
     end)
     if not ok then
@@ -595,6 +591,11 @@ Config.DatabaseReady(function()
     end
     People.start()
     Console.loaded(#Config.Apps, "apps")
+    if Config.Features.camera then
+        for _, wrong_ in ipairs(PhoneView.problems(Config.Camera)) do
+            Console.warning("camera", "config.camera.lua: %s", wrong_)
+        end
+    end
     if Config.Calls.enable and not Config.VoiceReady() then
         Console.warning("calls", "the voice resource of config.voice.server.lua does not run, calls have no sound")
     end
@@ -694,6 +695,10 @@ local function clean()
     end
     if not ok then
         return Console.error("database", "old stories and songs could not be deleted: %s", tostring(gone))
+    end
+    ok, gone = pcall(Albums.clean)
+    if not ok then
+        return Console.error("database", "deleted pictures could not be cleared: %s", tostring(gone))
     end
 end
 

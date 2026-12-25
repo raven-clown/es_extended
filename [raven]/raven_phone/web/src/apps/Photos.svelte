@@ -1,186 +1,227 @@
 <script>
-  import { onMount } from "svelte";
+  import { onMount, untrack } from "svelte";
   import AddPicture from "../components/AddPicture.svelte";
   import Confirm from "../components/Confirm.svelte";
   import Empty from "../components/Empty.svelte";
   import Icon from "../components/Icon.svelte";
   import Page from "../components/Page.svelte";
   import Row from "../components/Row.svelte";
+  import Segment from "../components/Segment.svelte";
   import Sheet from "../components/Sheet.svelte";
   import Skeleton from "../components/Skeleton.svelte";
-  import { drag } from "../lib/drag.js";
-  import { pop } from "../lib/motion.js";
-  import { ask } from "../lib/nui.js";
-  import { sizeText } from "../lib/sizes.js";
-  import { change, complain, phone, pictureUrl, say, t } from "../lib/phone.svelte.js";
-  import { added, loadPhotos, photos, removePhoto } from "../lib/photos.svelte.js";
+  import Albums from "../components/photos/Albums.svelte";
+  import Name from "../components/photos/Name.svelte";
+  import PickAlbum from "../components/photos/PickAlbum.svelte";
+  import Tiles from "../components/photos/Tiles.svelte";
+  import Trash from "../components/photos/Trash.svelte";
+  import Viewer from "../components/photos/Viewer.svelte";
+  import { rise } from "../lib/motion.js";
+  import { appById, can, openApp, phone, t } from "../lib/phone.svelte.js";
+  import { added, canAdd, canSee, dropAlbum, inside, loadPhotos, loadShelf, photos, removePhotos, saveAlbum, star, starred } from "../lib/photos.svelte.js";
 
   let { active } = $props();
-  let adding = $state(false);
+  const P = phone.cfg.pictures;
+  let tab = $state("all");
+  // An album that is open, 0 is the favourites
+  let album = $state(null);
+  let trash = $state(false);
   let at = $state(null);
-  let using = $state(false);
-  let asking = $state(false);
-  let shift = $state(0);
-  onMount(loadPhotos);
+  let chosen = $state(null);
+  let layer = $state(null);
+
+  const load = () => {
+    loadPhotos();
+    if (canSee()) loadShelf();
+  };
+  onMount(load);
   $effect(() => {
-    if (active && !photos.list) loadPhotos();
+    if (active && !photos.list && !photos.failed) untrack(load);
+  });
+  $effect(() => {
+    if (phone.go?.id !== "photos" || !photos.list) return;
+    const { page } = phone.go;
+    phone.go = null;
+    if (page !== "last") return;
+    [album, trash, chosen, layer] = [null, false, null, null];
+    tab = "all";
+    at = photos.list[0]?.id ?? null;
   });
 
-  const P = phone.cfg.pictures;
-  const one = $derived(at === null ? null : photos.list?.[at]);
-  const when = $derived(one ? new Date(one.created * 1000).toLocaleString(t("date_locale"), { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" }) : "");
-  const turn = (by) => (at = Math.min(photos.list.length - 1, Math.max(0, at + by)));
-  const key = (e) => {
-    if (!active || at === null || using) return;
-    if (e.key === "ArrowLeft") turn(-1);
-    if (e.key === "ArrowRight") turn(1);
-  };
+  const row = $derived(album === 0 ? { id: 0, name: t("album_stars"), ids: photos.shelf?.stars || [] } : photos.shelf?.albums.find((a) => a.id === album));
+  const list = $derived(album === null ? photos.list || [] : row ? inside(row) : []);
+  const plus = $derived(canAdd() || appById("camera"));
 
-  function wall(values) {
-    const name = `p:${one.name}`;
-    change(Object.fromEntries(values.map((k) => [k, name])));
-    using = false;
-    say(t("photo_set"));
+  function tap(p) {
+    if (!chosen) return (at = p.id);
+    chosen = chosen.includes(p.id) ? chosen.filter((id) => id !== p.id) : [...chosen, p.id];
   }
-  async function profile() {
-    using = false;
-    const { value, why } = await ask("self", "profile", phone.me.name, phone.me.about, one.name);
-    if (why) return complain(why, "");
-    Object.assign(phone.me, { picture: one.name, named: value || null });
-    say(t("photo_set"));
+  const stop = () => {
+    chosen = null;
+    layer = null;
+  };
+  const allStars = $derived(!!chosen?.length && chosen.every(starred));
+  async function stars() {
+    const ids = chosen;
+    const on = !allStars;
+    stop();
+    await star(ids, on);
   }
   async function drop() {
-    if (!(await removePhoto(one.name))) return;
-    if (!photos.list.length) at = null;
-    else turn(0);
+    const names = photos.list.filter((p) => chosen.includes(p.id)).map((p) => p.name);
+    stop();
+    await removePhotos(names);
+  }
+  function choose(value) {
+    tab = value;
+    stop();
   }
 </script>
 
-<svelte:window onkeydown={key} />
-
-<Page title={t("app_photos")}>
-  {#snippet right()}
-    {#if photos.list?.length}<small class="count">{t("photos_count", photos.list.length, P.most)}</small>{/if}
-    {#if P.enable}<button class="rnd bar press" style="width:46px;height:46px" onclick={() => (adding = true)} aria-label={t("photo_add")}><Icon name="plus" size={25} width={2} /></button>{/if}
-  {/snippet}
-  {#if photos.failed}
-    <Empty icon="photo" title={t("no_answer")}><button class="btn press" onclick={loadPhotos}>{t("try_again")}</button></Empty>
-  {:else if !photos.list}
-    <Skeleton rows={12} columns={3} height={144} />
-  {:else if !photos.list.length}
-    <Empty icon="photo" title={t("photos_none")} text={t("photos_none_text")}>{#if P.enable}<button class="btn main press" onclick={() => (adding = true)}>{t("photo_add")}</button>{/if}</Empty>
-  {:else}
-    <div class="grid">
-      {#each photos.list as p, i (p.name)}<button onclick={() => (at = i)} class:tall={i % 7 === 0}><img src={pictureUrl(p.name, i % 7 !== 0)} alt="" loading="lazy" /></button>{/each}
+{#snippet side(shown, more)}
+  <div class="side">
+    <div class="set" class:gone={!!chosen} inert={!!chosen}>
+      <button class="bar text press" class:gone={!shown} inert={!shown} onclick={() => (chosen = [])}>{t("photos_pick")}</button>
+      {@render more()}
+    </div>
+    <div class="set" class:gone={!chosen} inert={!chosen}><button class="bar text press" onclick={stop}>{t("cancel")}</button></div>
+  </div>
+{/snippet}
+{#snippet plusButton()}
+  {#if plus}<button class="rnd bar press add" onclick={() => (layer = canAdd() ? "add" : openApp("camera") && null)} aria-label={t("photo_add")}><Icon name={canAdd() ? "plus" : "camera"} size={25} width={canAdd() ? 2 : 1.8} /></button>{/if}
+{/snippet}
+{#snippet moreButton()}
+  {#if album}<button class="rnd bar press add" onclick={() => (layer = "album")} aria-label={t("chat_more")}><Icon name="more" size={25} width={2.6} /></button>{/if}
+{/snippet}
+{#snippet acts()}
+  {#if chosen}
+    <div class="acts bar" transition:rise={{}}>
+      <span>{t("photos_chosen", chosen.length)}</span>
+      {#if can("albums") && photos.shelf}
+        <button class="rnd press" class:lit={allStars} onclick={stars} disabled={!chosen.length} aria-label={t("photo_star")}><Icon name="heart" size={25} solid={allStars} /></button>
+        <button class="rnd press" onclick={() => (layer = "put")} disabled={!chosen.length} aria-label={t("album_add")}><Icon name="album" size={25} /></button>
+      {/if}
+      <button class="rnd press" onclick={() => (layer = "drop")} disabled={!chosen.length} aria-label={t("delete")}><Icon name="trash" size={24} /></button>
     </div>
   {/if}
+{/snippet}
+
+<Page title={t("app_photos")} foot={album === null ? acts : null}>
+  {#snippet right()}{@render side(tab === "all" && list.length > 0, plusButton)}{/snippet}
+  {#if canSee()}<div class="seg"><Segment options={[{ value: "all", label: t("photos_all") }, { value: "albums", label: t(can("albums") ? "photos_albums" : "photos_space") }]} value={tab} onchange={choose} /></div>{/if}
+  <div class="views">
+    <div class="tab" class:on={tab === "all"} inert={tab !== "all"}>
+      {#if photos.failed}
+        <Empty icon="photo" title={t("no_answer")}><button class="btn press" onclick={load}>{t("try_again")}</button></Empty>
+      {:else if !photos.list}
+        <Skeleton rows={12} columns={3} height={145} />
+      {:else if !photos.list.length}
+        <Empty icon="photo" title={t("photos_none")} text={t(canAdd() ? "photos_none_text" : "photos_none_camera")}>{#if plus}<button class="btn main press" onclick={() => (canAdd() ? (layer = "add") : openApp("camera"))}>{t(canAdd() ? "photo_add" : "app_camera")}</button>{/if}</Empty>
+      {:else}
+        <Tiles list={photos.list} {chosen} onopen={tap} />
+        {#if !canSee()}<p class="hint most">{t("photos_count", photos.list.length, P.most)}</p>{/if}
+      {/if}
+    </div>
+    {#if canSee()}<div class="tab" class:on={tab === "albums"} inert={tab !== "albums"}><Albums onopen={(id) => { stop(); album = id; }} onnew={() => (layer = "new")} ontrash={() => (trash = true)} /></div>{/if}
+  </div>
 </Page>
 
-{#if one}
-  <div class="view" transition:pop={{}} use:drag={{ start: (e) => !e.target.closest("button"), move: (by) => (shift = by.x), end: (by) => { shift = 0; if (Math.abs(by.x) > 70) turn(by.x < 0 ? 1 : -1); else if (by.y > 120) at = null; } }}>
-    <img class="full" src={pictureUrl(one.name)} alt="" style:transform="translateX({shift}px)" />
-    <div class="top">
-      <button class="rnd gd press" onclick={() => (at = null)} aria-label={t("back")}><Icon name="back" size={26} width={2} /></button>
-      <span class="gd">{when}<small>{sizeText(one.width, one.height)}</small></span>
-      <button class="rnd gd press" onclick={() => (asking = true)} aria-label={t("delete")}><Icon name="trash" size={23} /></button>
-    </div>
-    <button class="gd use press" onclick={() => (using = true)}>{t("photo_use")}</button>
-  </div>
+{#if album !== null && row}
+  <Page title={row.name} onback={() => { stop(); album = null; }} foot={acts}>
+    {#snippet right()}{@render side(list.length > 0, moreButton)}{/snippet}
+    {#if list.length}<Tiles {list} {chosen} onopen={tap} />
+    {:else}<Empty icon={album ? "album" : "heart"} title={t(album ? "album_empty" : "album_stars_empty")} text={t(album ? "album_empty_text" : "album_stars_text")} />{/if}
+  </Page>
 {/if}
+{#if trash}<Trash onback={() => (trash = false)} />{/if}
+{#if at !== null && (list.length || photos.list?.length)}<Viewer list={list.some((p) => p.id === at) ? list : photos.list} bind:at onclose={() => (at = null)} onnew={(made) => { added(made); at = made.id; }} />{/if}
 
-{#if using}
-  <Sheet title={t("photo_use")} onclose={() => (using = false)}>
+{#if layer === "add"}<AddPicture onclose={() => (layer = null)} ondone={(made) => { added(made); layer = null; }} />
+{:else if layer === "new"}<Name title={t("album_new")} onsave={async (name) => (await saveAlbum(null, name)) !== null} onclose={() => (layer = null)} />
+{:else if layer === "put"}<PickAlbum ids={chosen || []} ondone={() => (chosen = null)} onclose={() => (layer = null)} />
+{:else if layer === "drop"}<Confirm text={can("trash") ? t("photos_trash", chosen?.length, P.days) : t("photos_delete", chosen?.length)} yes={t("delete")} onyes={drop} onclose={() => (layer = null)} />
+{:else if layer === "album"}
+  <Sheet title={row?.name} onclose={() => (layer = null)}>
     <div class="group">
-      <Row icon="lock" label={t("photo_lock")} onclick={() => wall(["lock"])} />
-      <Row icon="wall" label={t("photo_home")} onclick={() => wall(["home"])} />
-      <Row icon="copy" label={t("photo_both")} onclick={() => wall(["lock", "home"])} />
-      <Row icon="user" label={t("photo_profile")} onclick={profile} />
+      <Row icon="edit" label={t("album_rename")} onclick={() => (layer = "name")} />
+      <Row icon="trash" label={t("album_drop")} text={t("album_drop_text")} bad onclick={() => { const id = album; layer = null; dropAlbum(id).then((done) => done && album === id && (album = null)); }} />
     </div>
   </Sheet>
-{/if}
-{#if asking}<Confirm text={t("photo_delete")} yes={t("delete")} onyes={drop} onclose={() => (asking = false)} />{/if}
-{#if adding}<AddPicture onclose={() => (adding = false)} ondone={(row) => { added(row); adding = false; }} />{/if}
+{:else if layer === "name"}<Name title={t("album_rename")} value={row?.name} onsave={async (name) => (await saveAlbum(album, name)) !== null} onclose={() => (layer = null)} />{/if}
 
 <style>
-  .count {
-    font-size: 14px;
-    color: var(--tx2);
-  }
-  .grid {
+  .side {
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    grid-auto-rows: 145px;
-    grid-auto-flow: dense;
-    gap: 3px;
+    justify-items: end;
+  }
+  .set {
+    grid-area: 1 / 1;
+    display: flex;
+    gap: 8px;
+  }
+  .set,
+  .set .text {
+    transition: opacity var(--dur) var(--ease), visibility var(--dur), transform var(--dur-fast) var(--ease);
+  }
+  .side .gone {
+    opacity: 0;
+    visibility: hidden;
+  }
+  .text {
+    height: 46px;
+    padding: 0 18px;
+    border-radius: 23px;
+    font: 500 calc(15.5px * var(--t)) var(--head);
+  }
+  .add {
+    width: 46px;
+    height: 46px;
+  }
+  .seg {
+    position: relative;
+    z-index: 1;
+    margin-bottom: 14px;
+  }
+  .views {
+    position: relative;
+    min-height: 690px;
     margin: 0 -16px;
+    overflow: clip;
   }
-  .grid button {
-    overflow: hidden;
-    background: var(--card);
-  }
-  .grid .tall {
-    grid-column: span 2;
-    grid-row: span 2;
-  }
-  .grid img {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-    transition: transform var(--dur) var(--ease);
-  }
-  .grid button:hover img {
-    transform: scale(1.03);
-  }
-  .view {
+  .tab {
     position: absolute;
-    inset: 0;
-    z-index: 6;
-    background: #050609;
+    left: 0;
+    right: 0;
+    top: 0;
+    padding: 0 16px;
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity var(--dur) var(--ease), visibility var(--dur);
   }
-  .full {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    object-fit: contain;
+  .tab.on {
+    position: relative;
+    opacity: 1;
+    visibility: visible;
   }
-  .top {
-    position: absolute;
-    left: 16px;
-    right: 16px;
-    top: 62px;
+  .acts {
     display: flex;
     align-items: center;
-    justify-content: space-between;
+    gap: 4px;
+    height: 62px;
+    padding: 0 8px 0 22px;
+    border-radius: 31px;
   }
-  .top .rnd {
-    width: 48px;
-    height: 48px;
+  .acts span {
+    flex: 1;
+    font: 500 calc(16px * var(--t)) var(--head);
   }
-  .top span {
-    padding: 8px 17px;
-    border-radius: 19px;
-    font-size: 14.5px;
-    font-weight: 500;
-    line-height: 1.4;
-    text-align: center;
+  .acts .rnd {
+    width: 46px;
+    height: 46px;
   }
-  .top small {
-    display: block;
-    font-size: 12.5px;
-    font-weight: 400;
-    opacity: 0.8;
+  .lit {
+    color: var(--link);
   }
-  .use {
-    position: absolute;
-    left: 50%;
-    bottom: 44px;
-    height: 50px;
-    padding: 0 28px;
-    border-radius: 25px;
-    font: 600 16.5px var(--head);
-    margin-left: -76px;
-    min-width: 152px;
+  .most {
     text-align: center;
   }
 </style>

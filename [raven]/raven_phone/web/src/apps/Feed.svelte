@@ -67,6 +67,8 @@
     if (page === "post" && data?.id) open("post", data.id);
     if (page === "who" && data?.id) open("who", data.id);
     if (page === "asks") open("asks");
+    if (page === "new") open("new");
+    if (page === "story") open("story", null, { picture: data });
     if (page === "mine") loadBar().then(() => openStories(phone.me.uid));
   });
 
@@ -137,7 +139,7 @@
   {:else if p.kind === "away"}<Away onback={() => back(p.key)} onwho={acts.onwho} />
   {:else if p.kind === "close"}<Close onback={() => back(p.key)} />
   {:else if p.kind === "asks"}<Asks onback={() => back(p.key)} onwho={acts.onwho} />
-  {:else if p.kind === "story"}<Make onback={() => back(p.key)} onfriends={() => open("close")} />
+  {:else if p.kind === "story"}<Make picture={p.picture} onback={() => back(p.key)} onfriends={() => open("close")} />
   {:else if p.kind === "me"}<Profile onback={() => back(p.key)} />
   {:else}<Compose onback={() => back(p.key)} ondone={() => { back(p.key); upTo(); }} onfriends={() => open("close")} />{/if}
 {/each}

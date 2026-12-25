@@ -1,0 +1,207 @@
+import source from "@locale?raw";
+import { owed } from "./rules.js";
+
+function readLua(text) {
+  let i = text.indexOf("{");
+  const skip = () => {
+    for (;;) {
+      const rest = /^(\s+|--[^\n]*)/.exec(text.slice(i, i + 400));
+      if (!rest) return;
+      i += rest[0].length;
+    }
+  };
+  const string = () => {
+    let out = "";
+    for (i += 1; text[i] !== '"'; i += 1) {
+      if (text[i] === "\\") i += 1;
+      out += text[i];
+    }
+    i += 1;
+    return out;
+  };
+  const table = () => {
+    const list = [];
+    const map = {};
+    i += 1;
+    for (;;) {
+      skip();
+      if (text[i] === "}") break;
+      const key = /^(\w+)\s*=/.exec(text.slice(i, i + 60));
+      if (key) i += key[0].length;
+      skip();
+      const value = text[i] === "{" ? table() : string();
+      if (key) map[key[1]] = value;
+      else list.push(value);
+      skip();
+      if (text[i] === ",") i += 1;
+    }
+    i += 1;
+    return list.length ? list : map;
+  };
+  return table();
+}
+
+const locale = readLua(source);
+const thai = /[ก-๛]/.test(locale.key_bills);
+const pick = (en, th) => (thai ? th : en);
+const now = () => Math.floor(Date.now() / 1000);
+const wait = (ms) => new Promise((done) => setTimeout(done, ms));
+
+const police = pick("Police", "กรมตำรวจ");
+const doctor = pick("Medical service", "โรงพยาบาล");
+const garage = pick("Workshop", "อู่ซ่อมรถ");
+const words = {
+  speeding: pick("Speeding", "ขับรถเร็ว"),
+  weapon: pick("Illegal weapon", "พกอาวุธ"),
+  parking: pick("Wrong parking", "จอดในที่ห้ามจอด"),
+  treatment: pick("Treatment", "ค่ารักษา"),
+  repair: pick("Repair", "ซ่อมรถ"),
+  tow: pick("Towing", "ลากรถ"),
+};
+const place = pick("Vespucci Boulevard", "ลีเจียนสแควร์");
+
+function bill(id, sender, lines, rest = {}) {
+  return { id, kind: "fine", sender, lines: lines.map(([label, amount]) => ({ label, amount })), amount: lines.reduce((sum, line) => sum + line[1], 0), paid: 0, held: 0, state: "open", left: 0, at: now() - 900, ...rest };
+}
+
+export function start(receive, mock, asked) {
+  const many = Number(asked.get("many")) || 0;
+  const slow = Number(asked.get("wait")) || 120;
+  const has = (key) => asked.has(key);
+  const common = { locale: locale.ui, months: locale.months, currency: "$", look: { scale: Number(asked.get("scale")) || 1, side: asked.get("side") || "center" }, idle: null, most: 1e8 };
+
+  const world = {
+    cash: has("poor") ? 120 : 3150,
+    bank: has("poor") ? 900 : 84250,
+    bills: has("empty") ? [] : [
+      bill(4182, police, [[words.speeding, 3000], [words.weapon, 20000]], { paid: 9400, who: pick("Nolan P.", "ร.ต.อ. นนท์"), where: place, note: pick("Checkpoint, 184 in an 80 zone", "ตรวจที่ด่าน ขับ 184 ในเขต 80") }),
+      bill(4179, doctor, [[words.treatment, 2500]], { kind: "invoice", left: 1100, who: pick("Dr. Pim S.", "หมอพิม"), where: place }),
+      bill(4185, garage, [[words.repair, 1800], [words.tow, 600]], { kind: "invoice", state: "asked", left: 96, who: pick("Benny K.", "ช่างเบน"), where: place }),
+    ],
+    over: has("empty") ? [] : [
+      bill(4101, garage, [[words.repair, 1800]], { state: "paid", closed: now() - 3 * 86400 }),
+      bill(4077, police, [[words.parking, 500]], { state: "paid", auto: true, closed: now() - 5 * 86400 }),
+      bill(4052, doctor, [[words.treatment, 2500]], { state: "paid", closed: now() - 6 * 86400 }),
+      bill(4020, police, [[words.speeding, 3000]], { state: "cancelled", closed: now() - 8 * 86400 }),
+      bill(3990, garage, [[words.tow, 700]], { state: "declined", closed: now() - 9 * 86400 }),
+    ],
+  };
+  if (many) {
+    const long = pick("Reckless driving in front of the hospital with a vehicle that is not registered", "ขับรถประมาทหวาดเสียวหน้าโรงพยาบาลด้วยรถที่ไม่ได้จดทะเบียนและไม่มีใบขับขี่");
+    world.bills = Array.from({ length: many }, (_, i) =>
+      bill(5000 + i, i % 3 ? police : garage, i % 4 ? [[words.speeding, 3000 + i * 731]] : [[long, 99999999], [words.weapon, 1]], { left: i * 777, paid: i % 5 ? 0 : 1200, held: i === 2 ? 300 : 0, state: i === 3 ? "cancelling" : "open", who: pick("Maximiliana Featherstonehaugh-Montgomery", "เมธัสวรรณลักษณ์ กาญจนพิสุทธิ์วรกุล"), where: place }),
+    );
+    world.over = Array.from({ length: 20 }, (_, i) => bill(4900 - i, police, [[i % 6 ? words.parking : long, 500 + i]], { state: "paid", auto: i % 2 === 0, closed: now() - i * 40000 }));
+  }
+  const accounts = has("poor") ? [] : Array.from({ length: many ? 5 : 1 }, (_, i) => ({ number: String(1109033211 + i), name: i ? pick(`Savings ${i}`, `ออมทรัพย์ ${i}`) : pick("Boat", "ค่าเรือ"), balance: 310000 + i }));
+  const update = () => receive({ action: "bills", bills: world.bills.map((b) => ({ ...b })), cash: world.cash, bank: world.bank });
+
+  function pay(row, amount, from) {
+    let left = amount;
+    const take = (key) => {
+      const part = Math.min(left, world[key]);
+      world[key] -= part;
+      left -= part;
+    };
+    if (from !== "bank") take("cash");
+    if (from !== "cash") take("bank");
+    row.paid += amount;
+    if (row.paid >= row.amount) {
+      world.bills = world.bills.filter((b) => b !== row);
+      world.over.unshift({ ...row, state: "paid", closed: now() });
+    }
+  }
+
+  const people = has("alone") ? [] : [
+    { id: 12, name: pick("Theo Winter", "ธีรภัทร วงศ์สว่าง"), owes: 1 },
+    { id: 31, name: pick("May Kessler", "เมย์ เกษม"), owes: 0 },
+    { id: 44, name: pick("Maximiliana Featherstonehaugh-Montgomery", "เมธัสวรรณลักษณ์ กาญจนพิสุทธิ์วรกุล"), owes: 4 },
+    ...Array.from({ length: many }, (_, i) => ({ id: 60 + i, name: `Player ${i + 1}`, owes: i % 3 })),
+  ].slice(0, has("one") ? 1 : 99);
+
+  const answers = {
+    async pay({ id, amount, from }) {
+      await wait(slow);
+      const row = world.bills.find((b) => b.id === id);
+      if (has("fail")) return { ok: false, text: locale.no_money };
+      if (has("waits")) return { ok: false, waits: true, text: locale.pay_waits };
+      const sum = amount ?? owed(row);
+      pay(row, sum, from);
+      setTimeout(update, 50);
+      return { ok: true, amount: sum };
+    },
+    async payAll({ from }) {
+      await wait(slow);
+      let sum = 0;
+      for (const row of world.bills.filter((b) => b.state === "open")) {
+        sum += owed(row);
+        pay(row, owed(row), from);
+      }
+      setTimeout(update, 50);
+      return { ok: true, amount: sum };
+    },
+    async accept({ id }) {
+      await wait(slow);
+      Object.assign(world.bills.find((b) => b.id === id), { state: "open", left: 1800 });
+      setTimeout(update, 50);
+      return { ok: true };
+    },
+    async decline({ id }) {
+      await wait(slow);
+      const row = world.bills.find((b) => b.id === id);
+      world.bills = world.bills.filter((b) => b !== row);
+      world.over.unshift({ ...row, state: "declined", closed: now() });
+      setTimeout(update, 50);
+      return { ok: true };
+    },
+    async history({ before }) {
+      await wait(slow);
+      if (!before) return { ok: true, rows: world.over.slice(0, 20), more: false };
+      return { ok: true, more: before > 4860, rows: Array.from({ length: 20 }, (_, i) => bill(before - 1 - i, police, [[words.parking, 300]], { state: "paid", closed: now() - 20 * 86400 })) };
+    },
+    async issue() {
+      await wait(slow);
+      return has("fail") ? { ok: false, text: locale.again.replace("%s", "9") } : { ok: true, id: 4186 };
+    },
+  };
+  mock.answer = (name, body) => answers[name]?.(body) ?? { ok: false };
+
+  const slip = (data) => receive({ ...common, action: "slip", look: { side: asked.get("slip") || "right", top: has("top"), seconds: 9 }, slip: data });
+  window.mock = { again: () => start(receive, mock, asked), world, update, receive, slip, near: (list) => receive({ action: "people", people: list }), people };
+
+  const screen = asked.get("screen") || "bills";
+  if (screen === "slip") return slip({ money: 3150, bank: 6250, other: 0, owed: 13600, left: 2000 });
+  if (screen === "pad") {
+    const names = pick(
+      ["Speeding", "Reckless driving", "Red light", "Wrong parking", "No license", "Disorderly conduct", "Resisting an officer", "Illegal weapon"],
+      ["ขับรถเร็ว", "ขับรถประมาท", "ฝ่าไฟแดง", "จอดในที่ห้ามจอด", "ไม่มีใบขับขี่", "ก่อความวุ่นวาย", "ขัดขืนเจ้าหน้าที่", "พกอาวุธ"],
+    );
+    const range = [[500, 5000], [1000, 10000], [500, 500], [300, 300], [1000, 5000], [500, 3000], [2000, 15000], [10000, 50000]];
+    const kinds = [{ index: 1, name: "fine", label: locale.ui.fine, minutes: 10, asks: false, answer: 120 }];
+    if (has("both")) kinds.push({ index: 2, name: "invoice", label: locale.ui.invoice, minutes: 30, asks: true, answer: 120 });
+    if (has("doctor") || has("workshop")) {
+      const list = has("doctor")
+        ? [[words.treatment, 200, 2000], [pick("Surgery", "ผ่าตัด"), 2000, 10000], [pick("Transport", "รับส่งผู้ป่วย"), 500, 500], [pick("Medicine", "ค่ายา"), 50, 1500]]
+        : [[words.repair, 200, 10000], [words.tow, 300, 1500], [pick("Parts", "อะไหล่"), 100, 50000], [pick("Paint", "ทำสี"), 200, 5000]];
+      receive({
+        ...common, action: "open", screen, agency: has("doctor") ? doctor : garage, where: place, collect: true, custom: true, rankMost: 20000, lines: 6, noteMost: 120, reasonMost: 60,
+        kinds: [{ index: 2, name: "invoice", label: locale.ui.invoice, minutes: 30, asks: true, answer: 120 }],
+        templates: list.map(([label, min, max], i) => ({ index: i + 1, label, min, max })),
+      });
+      receive({ action: "apart", apart: { 12: 2.4, 31: 5.1, 44: 8 } });
+      setTimeout(() => receive({ action: "people", people }), slow);
+      return;
+    }
+    receive({
+      ...common, action: "open", screen, agency: police, where: place, collect: true, custom: !has("low"), rankMost: has("low") ? 5000 : 50000, lines: 6, noteMost: 120, reasonMost: 60, kinds,
+      templates: names.map((label, i) => ({ index: i + 1, label, min: range[i][0], max: range[i][1] })),
+    });
+    receive({ action: "apart", apart: { 12: 2.4, 31: 5.1, 44: 8 } });
+    setTimeout(() => receive({ action: "people", people }), slow);
+    return;
+  }
+  receive({
+    ...common, action: "open", screen, bills: world.bills.map((b) => ({ ...b })), cash: world.cash, bank: world.bank, over: world.over, more: many > 0, accounts, order: ["money", "bank"],
+    rules: { pay: !has("nopay"), part: !has("nopart"), all: !has("nopay"), choose: !has("nochoose"), history: true, collect: !has("nocollect") },
+  });
+}

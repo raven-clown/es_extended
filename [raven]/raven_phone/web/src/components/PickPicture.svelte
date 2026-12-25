@@ -4,9 +4,9 @@
   import Icon from "./Icon.svelte";
   import Sheet from "./Sheet.svelte";
   import Skeleton from "./Skeleton.svelte";
-  import { added, loadPhotos, photos } from "../lib/photos.svelte.js";
+  import { added, canAdd, loadPhotos, photos } from "../lib/photos.svelte.js";
   import { FITS, sizeText } from "../lib/sizes.js";
-  import { phone, pictureUrl, t } from "../lib/phone.svelte.js";
+  import { pictureUrl, t } from "../lib/phone.svelte.js";
 
   // onpick gets the name of a picture, or null for none
   let { onclose, onpick, none = false, fit = null } = $props();
@@ -25,7 +25,8 @@
     {#if fit}<p class="fit">{t(...FITS[fit])}</p>{/if}
     {#if photos.list}
       <div class="grid">
-        {#if phone.cfg.pictures.enable}<button class="new press" onclick={() => (adding = true)}><Icon name="plus" size={30} />{t("add")}</button>{/if}
+        {#if canAdd()}<button class="new press" onclick={() => (adding = true)}><Icon name="plus" size={30} />{t("add")}</button>{/if}
+        {#if !photos.list.length && !canAdd()}<p class="hint">{t("photos_none")}</p>{/if}
         {#each photos.list as p (p.name)}<button class="press" onclick={() => pick(p.name)}><img src={pictureUrl(p.name, true)} alt="" loading="lazy" /><small>{sizeText(p.width, p.height)}</small></button>{/each}
       </div>
     {:else}<Skeleton rows={6} columns={3} height={126} />{/if}
