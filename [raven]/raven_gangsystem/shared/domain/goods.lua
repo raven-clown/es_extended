@@ -9,6 +9,8 @@ local Goods = GangGoods
 Goods.ITEM, Goods.MONEY, Goods.WEAPON, Goods.VEHICLE = 1, 2, 3, 4
 local KEYS <const> = { "item", "account", "weapon", "vehicle" }
 local TO <const> = { gang = true, buyer = true, both = true }
+--@ The types raven_garage comes with. A server can have more
+local TYPES <const> = { car = true, boat = true, aircraft = true, heli = true }
 local MOST <const> = 1000000000
 --@ How often the same thing goes in one go
 Goods.TIMES = 100
@@ -98,6 +100,9 @@ function Goods.shop(list, say, where, garage)
             end
             if type(out.garage) ~= "string" or out.garage == "" then
                 return say("%s: garage has to name a garage for the type \"%s\", nobody could take it out", spot, out.type)
+            end
+            if not TYPES[out.type] then
+                say("%s: \"%s\" is not car, boat, aircraft or heli. Only a garage of that type shows it", spot, out.type)
             end
         end
         return out

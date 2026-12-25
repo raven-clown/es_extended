@@ -45,6 +45,15 @@ test("a vehicle without a garage it can stand in is told and not sold", function
     eq(#said, 4)
 end)
 
+test("a type of vehicle raven_garage does not come with is sold, but told", function()
+    local said, say = told()
+    local list = Goods.shop({
+        { vehicle = "dodo", price = 5, type = "plane", garage = "main" }, { vehicle = "dodo", price = 5, type = "aircraft", garage = "field" },
+        { vehicle = "maverick", price = 5, type = "heli", garage = "roof" },
+    }, say, "shop", "main")
+    eq({ #list, #said, said[1]:find("\"plane\"", 1, true) ~= nil }, { 3, 1, true })
+end)
+
 test("a shop without tickets says why it is off", function()
     local kinds, problems = build(function(config) config.Features.shop = true end)
     eq({ kinds.features.shop, #problems }, { false, 1 })
