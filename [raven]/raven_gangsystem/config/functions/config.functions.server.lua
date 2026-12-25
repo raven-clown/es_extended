@@ -66,6 +66,20 @@ Config.Hooks.WillPutCar = function(gang, plate, give, actor)
     return true
 end
 
+--@ Before something is bought for tickets. thing = { kind = "item", "account", "weapon" or "vehicle", name, count, price, to }, to is
+--@ "gang" or "buyer"
+Config.Hooks.WillBuy = function(gang, thing, actor)
+    return true
+end
+
+Config.Hooks.Bought = function(gang, thing, actor)
+end
+
+--@ Before a member signs for the welfare
+Config.Hooks.WillSign = function(gang, identifier, playerId)
+    return true
+end
+
 --@ True when the player is dead
 Config.Hooks.IsDead = function(playerId)
     if Player(playerId).state.isDead == true then

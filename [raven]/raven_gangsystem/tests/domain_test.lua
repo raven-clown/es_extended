@@ -1,4 +1,6 @@
 load_module("raven_gangsystem/shared/domain/text.lua")
+load_module("raven_gangsystem/shared/domain/goods.lua")
+load_module("raven_gangsystem/shared/domain/welfare.lua")
 load_module("raven_gangsystem/shared/domain/kinds.lua")
 load_module("raven_gangsystem/shared/domain/book.lua")
 load_module("raven_gangsystem/shared/domain/rules.lua")
@@ -10,6 +12,8 @@ local Text, Kinds, Book, Rules, Council, Deeds = GangText, GangKinds, GangBook, 
 local function config(change)
     Config = nil
     load_module("raven_gangsystem/config/config.general.lua")
+    load_module("raven_gangsystem/config/config.shop.lua")
+    load_module("raven_gangsystem/config/config.welfare.lua")
     load_module("raven_gangsystem/config/config.types.lua")
     for _, name in ipairs({ "gang", "family", "mc", "lady" }) do
         load_module("raven_gangsystem/config/types/" .. name .. ".lua")

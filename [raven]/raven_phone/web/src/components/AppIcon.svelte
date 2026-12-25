@@ -10,6 +10,7 @@
     contacts: ["#f3efe8", "#cfc8bd"],
     feed: ["#ffb545", "#ee5f1f"],
     photos: ["#ffffff", "#eceef2"],
+    camera: ["#e9ebf0", "#b4bac6"],
     music: ["#ff6f91", "#c2255c"],
     clock: ["#1b1d22", "#08090b"],
     bank: ["#23806a", "#0a3c37"],
@@ -52,6 +53,10 @@
           <rect x="9" y="12" width="46" height="40" fill="#ff9d6c" /><rect x="9" y="12" width="46" height="13" fill="#7a78d8" />
           <circle cx="40" cy="28" r="7" fill="#fff0b8" /><path d="M4 54 22 30l12 15 8-8 18 18z" fill="#3a3f86" /><path d="M-2 56 16 40l22 16z" fill="#1fa9a0" />
         </g>
+      {:else if app.id === "camera"}
+        <path d="M13 20h9l4-6h12l4 6h9a4 4 0 0 1 4 4v22a4 4 0 0 1-4 4H13a4 4 0 0 1-4-4V24a4 4 0 0 1 4-4z" fill="#2b303b" />
+        <circle cx="32" cy="34.500" r="11.500" fill="#0c0e13" /><circle cx="32" cy="34.500" r="8" fill="#1a5f8c" /><circle cx="32" cy="34.500" r="4.200" fill="#0b2c47" /><circle cx="29.200" cy="31.600" r="1.900" fill="#bfe6ff" />
+        <circle cx="48" cy="27" r="2.300" fill="#ffc65c" />
       {:else if app.id === "music"}
         <circle cx="37" cy="32" r="19" fill="#23131b" /><g fill="none" stroke="#fff" stroke-opacity=".2" stroke-width="1.2"><circle cx="37" cy="32" r="15" /><circle cx="37" cy="32" r="11.500" /></g><circle cx="37" cy="32" r="6" fill="#ffd3a8" />
         <rect x="9" y="13" width="30" height="38" rx="5" fill="#fff" />

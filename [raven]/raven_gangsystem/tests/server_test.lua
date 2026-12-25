@@ -193,6 +193,30 @@ local function database(db)
     end
     function D.DatabaseDropTook(gang) for key, t in pairs(copy(db.took)) do if t.gang == gang then db.took[key] = nil end end end
     function D.DatabaseCleanTook() end
+    db.store, db.claims = db.store or {}, db.claims or {}
+    function D.DatabaseLoadStore() local out = {} for _, l in pairs(db.store) do out[#out + 1] = copy(l) end return out end
+    function D.DatabaseLoadClaims(now)
+        local out = {}
+        for _, c in ipairs(db.claims) do if c.till == 0 or c.till > now then out[#out + 1] = copy(c) end end
+        return out
+    end
+    function D.DatabaseStore(gang, lines, claim)
+        pause()
+        if world.broken then
+            if world.broken == "loud" then error("no database") end
+            return false
+        end
+        for _, c in ipairs(claim and db.claims or {}) do
+            if c.round == claim.round and c.slot == claim.slot and c.identifier == claim.identifier then return false end
+        end
+        if claim then db.claims[#db.claims + 1] = copy(claim) end
+        for _, l in ipairs(lines) do
+            db.store[gang .. ":" .. l[1] .. ":" .. l[2]] = l[3] and { gang = gang, kind = l[1], name = l[2], count = l[3] } or nil
+        end
+        return true
+    end
+    function D.DatabaseDropStore(gang) for key, l in pairs(copy(db.store)) do if l.gang == gang then db.store[key] = nil end end end
+    function D.DatabaseCleanClaims(now) for i = #db.claims, 1, -1 do if db.claims[i].till > 0 and db.claims[i].till <= now then table.remove(db.claims, i) end end end
     function D.DatabaseWorkers() return { { identifier = "char9", firstname = "Nina", lastname = "Vale", job = "council", job_grade = 3 } } end
     function D.DatabaseLastDone() return {} end
     function D.DatabaseName(identifier) return world.names[identifier] end
@@ -243,6 +267,12 @@ local function garage()
         if given and car.state and not opts.force then return false, "Not stored" end
         car.group, car.holder, car.owner = nil, nil, given and to or car.owner
         tell("back", plate, car, group, { identifier = car.owner, by = opts.name, given = given, reason = opts.reason })
+        return true
+    end
+    function G.newPlate() world.garage.made = (world.garage.made or 0) + 1 return "NEW " .. world.garage.made end
+    function G.addVehicle(_, owner, plate, model, kind, place)
+        if world.garage.jam then return false end
+        cars[plate] = { owner = owner, name = model, type = kind, place = place }
         return true
     end
     function G.removeVehicle(_, plate) local car = cars[plate] cars[plate] = nil tell("gone", plate, car, car.group, {}) return true end
@@ -331,7 +361,7 @@ local NOW <const> = 1800000000
 local real_time = os.time
 
 local function person(name, more)
-    local p = { name = name, sex = "m", job = "unemployed", grade = 0, x = 0.0, items = {}, bank = 0 }
+    local p = { name = name, sex = "m", job = "unemployed", grade = 0, x = 0.0, items = {}, weapons = {}, bank = 0 }
     for k, v in pairs(more or {}) do p[k] = v end
     return p
 end
@@ -339,7 +369,7 @@ end
 ---@param players table { [player id] = person }, the identifier is "char" and the id
 local function boot(players, change, db)
     world = { players = players, db = db or {}, events = {}, exported = {}, sent = {}, timers = {}, threads = {}, clock = NOW, ms = 100000, cheats = {}, said = {}, logs = {}, told = {}, names = {} }
-    os.time = function() return world.clock end
+    os.time = function(day) return day and real_time(day) or world.clock end
     source = nil
     Citizen, Config = nil, nil
     GetCurrentResourceName = function() return "raven_gangsystem" end
@@ -389,11 +419,15 @@ local function boot(players, change, db)
         GetPlayerFromId = function(id)
             local p = world.players[id]
             return p and {
+                dropping = p.dropping,
                 get = function(key) return p[key] end,
                 getAccount = function() return { money = p.bank } end,
                 removeAccountMoney = function(_, amount) p.bank = p.bank - amount end,
-                addAccountMoney = function(_, amount) p.bank = p.bank + amount end,
-                addInventoryItem = function(item, count) p.items[item] = (p.items[item] or 0) + count end,
+                addAccountMoney = function(_, amount) if p.jam then return false end p.bank = p.bank + amount return true end,
+                addInventoryItem = function(item, count) p.items[item] = (p.items[item] or 0) + (p.jam and math.min(p.jam, count) or count) end,
+                canCarryItem = function(_, count) return count <= (p.room or 1000) end,
+                hasWeapon = function(name) return p.weapons[name] ~= nil end,
+                addWeapon = function(name, ammo) if not p.jam then p.weapons[name] = ammo end end,
                 removeInventoryItem = function(item, count) p.items[item] = p.items[item] - count end,
                 setJob = function(name, grade) p.job, p.grade = name, grade end,
             }
@@ -401,6 +435,9 @@ local function boot(players, change, db)
         GetExtendedPlayers = function() local out = {} for id in pairs(world.players) do out[#out + 1] = id end return out end,
         GetJobs = function() return { council = { label = "Council", grades = { ["0"] = { label = "Clerk" }, ["3"] = { label = "Chair" } } } } end,
         DoesJobExist = function() return true end,
+        GetItems = function() return { bread = {}, scrap = {}, token = {} } end,
+        GetConfig = function() return { { name = "money" }, { name = "bank" }, { name = "black_money" } } end,
+        GetWeaponFromHash = function(name) return name:find("^WEAPON_") and { name = name } or nil end,
     }
     exports = setmetatable({}, {
         __call = function(_, name, fn) world.exported[name] = fn end,
@@ -416,15 +453,28 @@ local function boot(players, change, db)
                 getJob = function(_, id) return { name = world.players[id].job, grade = world.players[id].grade } end,
                 isAdmin = function(_, id) return world.players[id].admin == true end,
                 getItemCount = function(_, id, item) return world.players[id].items[item] or 0 end,
+                getItemCounts = function(_, id, items)
+                    local out = {}
+                    for _, item in ipairs(items) do out[item] = world.players[id].items[item] or 0 end
+                    return out
+                end,
+                report = function(_, ...)
+                    if not world.reports then error("No such export report in resource raven_core") end
+                    if world.held then return false end
+                    world.reports[#world.reports + 1] = { ... }
+                    return true
+                end,
+                isReady = function() return not world.early end,
                 meetsRequirement = function(_, id, need) return need.job == world.players[id].job end,
             }
         end,
     })
     for _, path in ipairs({
         "raven_lib/shared/domain/notice.lua", "raven_lib/adapters/hooks.lua", "raven_gangsystem/config/config.general.lua", "raven_gangsystem/config/config.members.lua",
-        "raven_gangsystem/config/config.council.lua", "raven_gangsystem/config/config.story.lua", "raven_gangsystem/config/config.garage.lua", "raven_gangsystem/config/config.vault.lua", "raven_gangsystem/config/config.together.lua", "raven_gangsystem/config/config.types.lua", "raven_gangsystem/config/types/family.lua", "raven_gangsystem/config/types/gang.lua",
+        "raven_gangsystem/config/config.council.lua", "raven_gangsystem/config/config.story.lua", "raven_gangsystem/config/config.garage.lua", "raven_gangsystem/config/config.vault.lua", "raven_gangsystem/config/config.together.lua",
+        "raven_gangsystem/config/config.shop.lua", "raven_gangsystem/config/config.welfare.lua", "raven_gangsystem/config/config.types.lua", "raven_gangsystem/config/types/family.lua", "raven_gangsystem/config/types/gang.lua",
         "raven_gangsystem/config/types/lady.lua", "raven_gangsystem/config/types/mc.lua", "raven_gangsystem/config/config.locale.lua", "raven_gangsystem/config/config.events.lua",
-        "raven_gangsystem/shared/domain/limits.lua", "raven_gangsystem/shared/domain/text.lua", "raven_gangsystem/shared/domain/kinds.lua", "raven_gangsystem/shared/domain/deeds.lua", "raven_gangsystem/shared/domain/council.lua", "raven_gangsystem/shared/domain/story.lua", "raven_gangsystem/shared/domain/cars.lua",
+        "raven_gangsystem/shared/domain/limits.lua", "raven_gangsystem/shared/domain/text.lua", "raven_gangsystem/shared/domain/goods.lua", "raven_gangsystem/shared/domain/welfare.lua", "raven_gangsystem/shared/domain/kinds.lua", "raven_gangsystem/shared/domain/deeds.lua", "raven_gangsystem/shared/domain/council.lua", "raven_gangsystem/shared/domain/story.lua", "raven_gangsystem/shared/domain/cars.lua",
         "raven_gangsystem/shared/domain/window.lua", "raven_gangsystem/config/functions/config.framework.server.lua", "raven_gangsystem/config/functions/config.functions.server.lua", "raven_gangsystem/config/functions/config.garage.server.lua",
         "raven_gangsystem/config/functions/config.vault.server.lua", "raven_gangsystem/config/functions/config.together.server.lua",
         "raven_gangsystem/shared/domain/book.lua", "raven_gangsystem/shared/domain/rules.lua", "raven_gangsystem/shared/domain/vault.lua", "raven_gangsystem/shared/domain/together.lua",
@@ -433,7 +483,7 @@ local function boot(players, change, db)
     end
     for name, fn in pairs(database(world.db)) do Config[name] = fn end
     if change then change(Config) end
-    for _, name in ipairs({ "state", "views", "cards", "stories", "cars", "vault", "together", "gangs", "council", "clock", "main", "exports" }) do
+    for _, name in ipairs({ "state", "views", "cards", "stories", "cars", "vault", "together", "goods", "shop", "welfare", "gangs", "council", "clock", "main", "exports" }) do
         load_module("raven_gangsystem/server/" .. name .. ".lua")
     end
     world.sent = {}
@@ -614,6 +664,26 @@ test("who_left_waits_and_the_council_ends_it", function()
     eq({ join(id, 1, 2) }, { true })
 end)
 
+test("the_core_hears_of_somebody_outside_the_council_and_the_console_when_it_does_not", function()
+    boot(PEOPLE())
+    world.reports = {}
+    act(2, "o_wait", "x")
+    eq({ world.reports, #world.cheats }, { { { 2, "gangsystem", "asked the council for o_wait without being in it" } }, 0 })
+    world.held = true
+    act(2, "o_wait", "x")
+    eq({ #world.reports, #world.cheats }, { 1, 0 })
+    world.clock = world.clock + 60
+    act(2, "o_wait", "x")
+    act(2, "o_wait", "x")
+    eq({ #world.reports, #world.cheats }, { 1, 1 })
+    act(3, "o_wait", "x")
+    eq(#world.cheats, 2)
+    Config.FrameworkFlag = nil
+    world.clock = world.clock + 60
+    act(2, "o_wait", "x")
+    eq({ #world.reports, #world.cheats }, { 1, 3 })
+end)
+
 test("the_lead_moves_and_there_is_always_one", function()
     boot(PEOPLE())
     local id = found(1)
@@ -673,7 +743,7 @@ end)
 
 test("the_limits_of_an_event_grow_with_the_config", function()
     boot(PEOPLE())
-    eq({ world.limits.act.entries, world.limits.act.string }, { 160, 1024 })
+    eq({ world.limits.act.entries, world.limits.act.string }, { 178, 1024 })
     boot(PEOPLE(), function(config)
         for i = 1, 40 do config.Rights[#config.Rights + 1] = { group = "x", name = "right" .. i } end
         config.NoticeLength = 500
@@ -2281,6 +2351,383 @@ test("nothing_is_shared_without_the_other_resources", function()
     eq({ act(1, "radio", id) }, { nil, "no_radio" })
 end)
 
+--@ A gang with a leader, a deputy and a member, where a tier A has everything and welfare needs one, two and three signatures
+local function store(change, db)
+    boot(PEOPLE(), function(config)
+        config.Features.tickets, config.Features.shop, config.Features.welfare = true, true, true
+        config.Tickets.start, config.Tickets.most = 100, 1000
+        config.Tickets.trade = { { item = "token", count = 2, tickets = 5 } }
+        config.Shop.goods = {
+            { item = "bread", count = 10, price = 5 },
+            { account = "bank", count = 500, price = 10 },
+            { weapon = "WEAPON_BAT", ammo = 7, price = 20 },
+            { vehicle = "sultan", price = 30, to = "both" },
+            { vehicle = "bus", price = 40, to = "gang" },
+            { item = "bread", count = 1, price = 1, level = 9 },
+        }
+        config.Welfare = { round = "week", days = 0, levels = {
+            { signs = 1, goods = { { account = "bank", count = 100 } } },
+            { signs = 2, goods = { { account = "bank", count = 100 }, { weapon = "WEAPON_BAT", count = 2, ammo = 9 } } },
+            { signs = 3, goods = { { item = "bread", count = 20 } } },
+        } }
+        if change then change(config) end
+    end, db)
+    local id = db and next(GangState.book.gangs) or found(1)
+    if not db then
+        join(id, 1, 2)
+        join(id, 1, 3)
+        world.exported.setRank(id, 2, 2)
+    end
+    return id
+end
+
+local function has(id) return world.exported.getTickets(id) end
+local function inStore(id)
+    local out = {}
+    for _, row in ipairs(look(1, "welfare", id).store) do out[row.name] = row.count end
+    return out
+end
+
+test("the_shop_and_the_welfare_are_off_until_somebody_wants_them", function()
+    boot(PEOPLE())
+    local id = found(1)
+    local gang = look(1, "own", id).own.gang
+    eq({ gang.tickets, gang.welfare, has(id) }, { nil, nil, nil })
+    eq({ look(1, "shop", id) }, { nil, "cannot" })
+    eq({ look(1, "welfare", id) }, { nil, "cannot" })
+    eq({ look(1, "taken", id) }, { nil, "cannot" })
+    eq({ act(1, "shop_buy", id, 1, 1) }, { nil, "no_right" })
+    eq({ act(1, "ticket_trade", id, 1, 1) }, { nil, "no_goods" })
+    eq({ act(1, "welfare_sign", id) }, { nil, "no_right" })
+    eq({ act(1, "welfare_take", id, 1, "bread", 1) }, { nil, "no_right" })
+    eq({ world.exported.addTickets(id, 5) }, { false, "cannot" })
+    eq({ next(world.db.store), #world.said }, { nil, 0 })
+end)
+
+test("things_are_bought_with_the_tickets_of_the_gang", function()
+    local id = store()
+    eq({ look(1, "own", id).own.gang.tickets, has(id) }, { 100, 100 })
+    eq({ act(2, "shop_buy", id, 1, 3) }, { {} })
+    eq({ world.players[2].items.bread, has(id), world.db.store[id .. ":0:"].count }, { 30, 85, 85 })
+    eq({ act(2, "shop_buy", id, 2, 1) }, { {} })
+    eq({ act(2, "shop_buy", id, 3, 1) }, { {} })
+    eq({ world.players[2].bank, world.players[2].weapons, has(id) }, { 500, { WEAPON_BAT = 7 }, 55 })
+    eq({ act(2, "shop_buy", id, 3, 1) }, { nil, "have_weapon" })
+    eq({ act(1, "shop_buy", id, 3, 2) }, { nil, "bad_count" })
+    eq({ act(1, "shop_buy", id, 6, 1) }, { nil, "shop_tier" })
+    eq({ act(1, "shop_buy", id, 1, 12) }, { nil, "few_tickets" })
+    eq({ act(3, "shop_buy", id, 1, 1) }, { nil, "no_right" })
+    eq({ act(4, "shop_buy", id, 1, 1) }, { nil, "no_gang" })
+    for _, bad in ipairs({ 0, -1, 1.5, 101, "1", 0 / 0 }) do
+        eq({ act(1, "shop_buy", id, 1, bad) }, { nil, "bad_count" })
+    end
+    for _, bad in ipairs({ 0, 7, 1.5, "1", { 1 } }) do
+        eq({ act(1, "shop_buy", id, bad, 1) }, { nil, "no_goods" })
+    end
+    local rows = look(1, "history", id, "goods").rows
+    eq({ #rows, rows[1].who, rows[1].after, rows[3].who }, { 3, "3:WEAPON_BAT:1", "20", "1:bread:30" })
+end)
+
+test("tickets_come_back_when_the_thing_can_not_be_handed_over", function()
+    local id = store()
+    world.players[2].room = 5
+    eq({ act(2, "shop_buy", id, 1, 1) }, { nil, "no_space" })
+    world.players[2].room, world.players[2].jam = nil, 4
+    eq({ act(2, "shop_buy", id, 1, 1) }, { nil, "not_handed" })
+    eq({ world.players[2].items.bread, has(id), world.db.store[id .. ":0:"].count }, { 0, 100, 100 })
+    eq({ act(2, "shop_buy", id, 2, 1) }, { nil, "not_handed" })
+    eq({ act(2, "shop_buy", id, 3, 1) }, { nil, "not_handed" })
+    world.garage.jam = true
+    eq({ act(2, "shop_buy", id, 4, 1, "buyer") }, { nil, "not_handed" })
+    eq({ has(id), #look(1, "history", id, "goods").rows }, { 100, 0 })
+    world.players[2].jam = nil
+    for _, how in ipairs({ true, "loud" }) do
+        world.broken = how
+        eq({ act(2, "shop_buy", id, 1, 1) }, { nil, "failed" })
+        eq({ world.players[2].items.bread, has(id) }, { 0, 100 })
+    end
+end)
+
+test("a_vehicle_goes_to_the_buyer_or_to_the_gang", function()
+    local id = store()
+    eq({ act(2, "shop_buy", id, 4, 1) }, { nil, "no_garage" })
+    eq({ act(2, "shop_buy", id, 4, 1, "moon") }, { nil, "no_garage" })
+    eq({ act(2, "shop_buy", id, 5, 1, "buyer") }, { nil, "no_garage" })
+    eq({ act(2, "shop_buy", id, 4, 1, "buyer") }, { { plate = "NEW 1", to = "buyer" } })
+    eq({ world.garage.cars["NEW 1"].owner, world.garage.cars["NEW 1"].group, world.garage.cars["NEW 1"].name }, { "char2", nil, "sultan" })
+    eq({ act(2, "shop_buy", id, 4, 1, "gang") }, { { plate = "NEW 2", to = "gang" } })
+    eq({ world.garage.cars["NEW 2"].owner, world.garage.cars["NEW 2"].group, has(id) }, { "gang:" .. id, "gang:" .. id, 40 })
+    eq(look(1, "history", id, "goods").rows[1].who, "4:sultan:NEW 2")
+    world.garage.state = "stopped"
+    eq({ act(2, "shop_buy", id, 5, 1) }, { nil, "no_garage" })
+    local kinds = {}
+    for _, row in ipairs(look(2, "shop", id).rows) do kinds[#kinds + 1] = row.kind end
+    eq({ kinds, has(id) }, { { 1, 2, 3, 1 }, 40 })
+end)
+
+test("two_buyers_at_once_can_not_spend_the_same_tickets", function()
+    local id = store(function(config) config.Tickets.start = 5 end)
+    world.slow = true
+    local first = act(1, "shop_buy", id, 1, 1)
+    local second = act(2, "shop_buy", id, 1, 1)
+    run()
+    eq({ first, second }, { nil, nil })
+    eq({ (world.players[1].items.bread or 0) + (world.players[2].items.bread or 0), has(id) }, { 10, 0 })
+end)
+
+test("members_hand_in_items_for_tickets", function()
+    local id = store()
+    world.players[3].items.token = 5
+    eq(look(3, "shop", id).trades, { { n = 1, name = "token", count = 2, tickets = 5, have = 5 } })
+    eq({ act(3, "ticket_trade", id, 1, 3) }, { nil, "few_items" })
+    eq({ act(3, "ticket_trade", id, 1, 2) }, { 10 })
+    eq({ world.players[3].items.token, has(id) }, { 1, 110 })
+    world.players[3].items.token = 2
+    for _, how in ipairs({ true, "loud" }) do
+        world.broken = how
+        eq({ act(3, "ticket_trade", id, 1, 1) }, { nil, "failed" })
+        eq({ world.players[3].items.token, has(id) }, { 2, 110 })
+    end
+    world.broken = nil
+    eq({ world.exported.addTickets(id, 5000, "Zone held") }, { 1000 })
+    eq({ act(3, "ticket_trade", id, 1, 1) }, { nil, "tickets_full" })
+    eq({ world.exported.addTickets(id, 1) }, { false, "tickets_full" })
+    eq({ world.exported.removeTickets(id, 1001) }, { false, "few_tickets" })
+    eq({ world.exported.removeTickets(id, 1000) }, { 0 })
+    for _, bad in ipairs({ 0, -5, 1.5, "x" }) do
+        eq({ world.exported.addTickets(id, bad) }, { false, "bad_count" })
+    end
+    local rows = look(1, "history", id, "goods").rows
+    eq({ rows[2].who, rows[2].after, rows[3].who }, { "Zone held", "890", "1:token:4" })
+end)
+
+test("signatures_open_the_levels_and_each_counts_once", function()
+    local id = store()
+    eq({ act(3, "welfare_sign", id) }, { 1 })
+    eq({ act(3, "welfare_sign", id) }, { nil, "signed_already" })
+    eq({ act(2, "welfare_sign", id) }, { 2 })
+    eq(inStore(id), { bank = 200, WEAPON_BAT = 2 })
+    local page = look(3, "welfare", id)
+    eq({ page.signs, page.mine, page.why, #page.names, page.levels[2].open, page.levels[3].open }, { 2, true, "signed_already", 2, true, nil })
+    eq({ act(1, "welfare_sign", id) }, { 3 })
+    eq(inStore(id), { bank = 200, WEAPON_BAT = 2, bread = 20 })
+    join(id, 1, 4)
+    eq({ act(4, "welfare_sign", id) }, { nil, "welfare_done" })
+    world.clock = world.clock + 8 * 86400
+    eq({ act(3, "welfare_sign", id) }, { 1 })
+    eq({ inStore(id).bank, world.db.store[id .. ":9:" .. world.db.claims[1].round] }, { 300, nil })
+end)
+
+test("who_changes_the_gang_can_not_sign_again_in_the_same_round", function()
+    local id = store(function(config) config.Wait.leave = 0 end)
+    act(3, "welfare_sign", id)
+    local other = world.exported.create({ type = "gang", tier = "A", name = "The Owls", tag = "OWL" }, 4)
+    eq({ act(3, "leave", id) }, { true })
+    join(other, 4, 3)
+    eq({ act(3, "welfare_sign", other) }, { nil, "signed_already" })
+    eq({ act(4, "welfare_sign", other) }, { 1 })
+    local db = world.db
+    boot(PEOPLE(), function(config) config.Features.welfare = true config.Welfare.levels = { { signs = 1, goods = { { account = "bank", count = 1 } } }, { signs = 2, goods = { { account = "bank", count = 1 } } } } end, db)
+    eq({ act(3, "welfare_sign", other) }, { nil, "signed_already" })
+end)
+
+test("a_signature_the_database_refuses_gives_nothing", function()
+    local id = store()
+    world.broken = true
+    eq({ act(3, "welfare_sign", id) }, { nil, "failed" })
+    world.broken = nil
+    eq({ look(3, "welfare", id).signs, inStore(id) }, { 0, {} })
+    world.slow = true
+    act(3, "welfare_sign", id)
+    act(3, "welfare_sign", id)
+    run()
+    world.slow = nil
+    eq({ look(3, "welfare", id).signs, inStore(id), #world.db.claims }, { 1, { bank = 100 }, 1 })
+end)
+
+test("the_tier_and_the_days_in_the_gang_decide_who_signs_for_what", function()
+    local id = store(function(config) config.Welfare.days = 2 end)
+    eq({ act(3, "welfare_sign", id) }, { nil, "welfare_days" })
+    world.clock = world.clock + 2 * 86400
+    world.exported.setTier(id, "C")
+    eq({ act(3, "welfare_sign", id) }, { 1 })
+    eq({ act(2, "welfare_sign", id) }, { nil, "welfare_done" })
+    eq({ look(2, "welfare", id).levels[2].low, look(2, "welfare", id).levels[2].tier }, { true, "B" })
+    world.exported.setTier(id, "B")
+    eq({ act(2, "welfare_sign", id) }, { 2 })
+    eq({ act(1, "welfare_sign", id) }, { nil, "welfare_done" })
+end)
+
+test("the_welfare_is_handed_out_by_who_has_the_right", function()
+    local id = store()
+    for player = 1, 3 do act(player, "welfare_sign", id) end
+    eq({ act(3, "welfare_take", id, 1, "bread", 5) }, { nil, "no_right" })
+    eq({ act(2, "welfare_take", id, 1, "bread", 5) }, { true })
+    eq({ world.players[2].items.bread, inStore(id).bread }, { 5, 15 })
+    eq({ act(2, "welfare_take", id, 1, "bread", 16) }, { nil, "store_few" })
+    eq({ act(2, "welfare_take", id, 3, "WEAPON_BAT", 2) }, { nil, "bad_count" })
+    eq({ act(2, "welfare_take", id, 3, "WEAPON_BAT", 1) }, { true })
+    eq({ act(2, "welfare_take", id, 3, "WEAPON_BAT", 1) }, { nil, "have_weapon" })
+    eq({ world.players[2].weapons.WEAPON_BAT, inStore(id).WEAPON_BAT }, { 9, 1 })
+    for _, bad in ipairs({ 0, 9, 1.0, "1" }) do
+        eq({ act(2, "welfare_take", id, bad, "", 1) }, { nil, "no_goods" })
+    end
+    for _, bad in ipairs({ 0, -1, 1.5, "1" }) do
+        eq({ act(2, "welfare_take", id, 1, "bread", bad) }, { nil, "bad_count" })
+    end
+    world.players[2].jam = 3
+    eq({ act(2, "welfare_take", id, 1, "bread", 10) }, { nil, "not_handed" })
+    eq({ world.players[2].items.bread, inStore(id).bread, world.db.store[id .. ":1:bread"].count }, { 5, 15, 15 })
+    world.players[2].room = 1
+    eq({ act(2, "welfare_take", id, 1, "bread", 10) }, { nil, "no_space" })
+    world.players[2].jam, world.players[2].room, world.broken = nil, nil, true
+    eq({ act(2, "welfare_take", id, 1, "bread", 10) }, { nil, "failed" })
+    world.broken = nil
+    eq({ act(2, "welfare_take", id, 1, "bread", 15) }, { true })
+    eq({ inStore(id).bread, world.db.store[id .. ":1:bread"] }, { nil, nil })
+    local rows = look(3, "taken", id).rows
+    eq({ rows[1].by, rows[1].who, rows[3].who }, { "Bob", "1:bread:15", "1:bread:5" })
+end)
+
+test("a_leader_empties_the_welfare_store_before_disbanding", function()
+    local id = store(function(config) config.Wait.disband = 0 end)
+    act(1, "welfare_sign", id)
+    eq({ act(1, "disband", id, "HWK") }, { nil, "welfare_full" })
+    eq({ world.exported.disband(id) }, { true })
+    eq({ has(id), (look(1, "welfare", id)) }, {})
+    eq({ act(10, "o_restore", id) }, { true })
+    eq({ has(id), inStore(id) }, { 100, { bank = 100 } })
+    eq({ act(1, "welfare_take", id, 2, "bank", 100) }, { true })
+    eq({ act(1, "disband", id, "HWK") }, { true })
+    eq({ (Gangs.remove(id)), next(world.db.store) }, { true, nil })
+end)
+
+test("the_store_is_the_same_after_a_restart", function()
+    local id = store()
+    act(1, "shop_buy", id, 1, 1)
+    act(3, "welfare_sign", id)
+    store(nil, world.db)
+    eq({ has(id), inStore(id), look(3, "welfare", id).mine }, { 95, { bank = 100 }, true })
+    eq({ act(3, "welfare_sign", id) }, { nil, "signed_already" })
+end)
+
+test("what_the_server_does_not_know_is_left_out_and_told_once", function()
+    local id = store(function(config)
+        config.Shop.goods[1].item = "nothing"
+        config.Tickets.trade[2] = { item = "nobody", count = 1, tickets = 1 }
+        config.Welfare.levels[1].goods[2] = { weapon = "BAT", count = 1 }
+    end)
+    eq(world.said, { "the shop and the welfare leave out what the server does not know: BAT, nobody, nothing" })
+    eq({ look(1, "shop", id).rows[1].n, #look(1, "shop", id).trades, #look(1, "welfare", id).levels[1].goods }, { 2, 1, 1 })
+    eq({ act(1, "shop_buy", id, 1, 1) }, { nil, "no_goods" })
+    eq({ act(1, "ticket_trade", id, 2, 1) }, { nil, "no_goods" })
+    eq({ act(1, "welfare_sign", id) }, { 1 })
+    eq(inStore(id), { bank = 100 })
+    for _, fn in ipairs(world.events["esx:itemsRefreshed"]) do fn() end
+    eq(#world.said, 1)
+end)
+
+test("the_page_hears_about_tickets_and_signatures", function()
+    local id = store()
+    look(1, "own", id)
+    look(1, "welfare", id)
+    look(4, "welfare", id)
+    timers()
+    world.sent = {}
+    act(3, "welfare_sign", id)
+    world.exported.addTickets(id, 7)
+    timers()
+    eq({ sent("welfare", 1), sent("welfare", 4), sent("changed", 1)[1][1].head.tickets }, { { { id } }, {}, 107 })
+end)
+
+local function gone(player)
+    world.players[player].dropping = true
+    for _, fn in ipairs(world.events["esx:playerDropped"]) do fn(player) end
+end
+
+test("who_leaves_while_it_is_saved_gets_nothing_and_nothing_is_used_up", function()
+    local id = store()
+    for player = 1, 3 do act(player, "welfare_sign", id) end
+    world.slow = true
+    act(2, "shop_buy", id, 2, 1)
+    gone(2)
+    run()
+    act(1, "welfare_take", id, 2, "bank", 200)
+    gone(1)
+    run()
+    world.slow = nil
+    eq({ has(id), GangStores.count({ id = id }, 2, "bank") }, { 100, 200 })
+    eq({ world.players[1].bank, world.players[2].bank }, { PEOPLE()[1].bank, PEOPLE()[2].bank })
+end)
+
+test("another_character_does_not_get_what_the_one_before_bought", function()
+    local id = store()
+    world.slow = true
+    act(2, "shop_buy", id, 2, 1)
+    gone(2)
+    world.players[2].char, world.players[2].dropping = 77, nil
+    for _, fn in ipairs(world.events["esx:playerLoaded"]) do fn(2) end
+    run()
+    world.slow = nil
+    eq({ has(id), world.players[2].bank }, { 100, PEOPLE()[2].bank })
+end)
+
+test("a_vehicle_still_comes_when_the_buyer_left", function()
+    local id = store()
+    world.slow = true
+    act(2, "shop_buy", id, 4, 1, "buyer")
+    gone(2)
+    run()
+    world.slow = nil
+    eq({ has(id), world.garage.cars["NEW 1"].owner }, { 70, "char2" })
+end)
+
+test("nothing_goes_to_a_player_the_core_already_saves", function()
+    store()
+    world.players[2].dropping = true
+    local item, money, bat = { kind = 1, name = "bread" }, { kind = 2, name = "bank" }, { kind = 3, name = "WEAPON_BAT" }
+    for _, thing in ipairs({ item, money, bat }) do
+        eq({ Config.FrameworkHolds(2, thing, 1), Config.FrameworkHand(2, thing, 1, "x") }, { "offline", false })
+    end
+    world.players[2].items.bread = 5
+    eq({ Config.FrameworkGive(2, "bread", 1), Config.FrameworkTake(2, "bread", 1) }, { 0, 0 })
+end)
+
+test("a_trade_that_fails_while_the_player_leaves_is_in_the_console", function()
+    local id = store()
+    world.players[3].items.token = 2
+    world.slow, world.broken = true, true
+    act(3, "ticket_trade", id, 1, 1)
+    gone(3)
+    run()
+    eq(world.said[#world.said], "ERROR Cat did not get 2 token back")
+end)
+
+test("levels_of_a_single_time_do_not_open_again_after_weekly_rounds", function()
+    local function how(round) return function(config) config.Welfare.round = round end end
+    local id = store(how("once"))
+    act(1, "welfare_sign", id)
+    act(2, "welfare_sign", id)
+    store(how("week"), world.db)
+    act(1, "welfare_sign", id)
+    eq(inStore(id).bank, 300)
+    store(how("once"), world.db)
+    eq({ act(3, "welfare_sign", id) }, { 3 })
+    eq(inStore(id).bank, 300)
+end)
+
+test("a_hook_can_stop_a_purchase_and_a_signature", function()
+    local asked
+    local id = store(function(config)
+        config.Hooks.WillBuy = function(_, thing) asked = thing return thing.kind ~= "item", "cannot" end
+        config.Hooks.WillSign = function(_, identifier) return identifier ~= "char3" end
+    end)
+    eq({ act(1, "shop_buy", id, 1, 2) }, { nil, "cannot" })
+    eq({ asked, has(id) }, { { kind = "item", name = "bread", count = 20, price = 10 }, 100 })
+    eq({ act(3, "welfare_sign", id) }, { nil, "cannot" })
+    eq({ act(1, "welfare_sign", id) }, { 1 })
+end)
+
 test("every_query_gets_as_many_values_as_it_asks_for", function()
     local wrong, asked = {}, 0
     local function check(query, values)
@@ -2330,6 +2777,11 @@ test("every_query_gets_as_many_values_as_it_asks_for", function()
     Config.DatabaseTook(1, "a", 20261225, { items = 1, weapons = 0, accounts = 0 })
     Config.DatabaseDropTook(1)
     Config.DatabaseCleanTook(20261225)
+    Config.DatabaseLoadStore()
+    Config.DatabaseLoadClaims(1)
+    Config.DatabaseStore(1, { { 0, "", 5 }, { 1, "bread", false } }, { round = 1, slot = "", identifier = "a", gang = 1, type = "gang", name = "Ann", at = 1, till = 0 })
+    Config.DatabaseDropStore(1)
+    Config.DatabaseCleanClaims(1)
     Config.DatabaseCleanHistory(true, 1, 10)
     Config.DatabaseLoadStories()
     Config.DatabaseStories({ 1, 2 })

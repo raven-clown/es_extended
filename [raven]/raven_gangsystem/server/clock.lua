@@ -135,6 +135,9 @@ function Clock.clean()
             if State.on("vaultLimit") then
                 pcall(Config.DatabaseCleanTook, tonumber(os.date("%Y%m%d", os.time())))
             end
+            if State.on("welfare") then
+                pcall(GangWelfares.clean)
+            end
             Wait(DAY * 1000)
         end
     end)

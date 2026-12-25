@@ -631,6 +631,7 @@ function Gangs.edit(actor, gang, given)
                 Cards.settle(member.identifier)
             end
             Cars.settle(gang)
+            Views.welfare(gang.id)
         end
         local info = State.info(gang)
         State.tell("changed", info, changed)
@@ -669,7 +670,7 @@ function Gangs.disband(actor, gang)
         if no or actor.council or actor.script then
             return no
         end
-        return State.ledger:busy(gang.id) > 0 and "story_open" or Cars.outside(gang) or Vaults.holds(gang)
+        return State.ledger:busy(gang.id) > 0 and "story_open" or Cars.outside(gang) or Vaults.holds(gang) or GangWelfares.holds(gang)
     end, function()
         return RavenHooks.allow("WillDisband", State.info(gang), State.actor(actor))
     end, function()
@@ -811,6 +812,8 @@ function Gangs.remove(id)
         State.gone[id] = nil
         Cars.drop(gang)
         Vaults.drop(gang)
+        GangStores.drop(gang)
+        GangWelfares.drop(gang)
         GangTogethers.drop(id)
         State.faces[id] = { id = id, type = gang.type, name = gang.name, tag = gang.tag, color = gang.color, shape = gang.shape, logo = gang.logo, tier = gang.tier }
         book:free(gang)

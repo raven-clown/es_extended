@@ -102,7 +102,7 @@ Config.Notices = {
 Config.Rates = {
     open = { burst = 6, refill = 500 },
     self = { burst = 10, refill = 500 },
-    picture = { burst = 5, refill = 1500 },
+    picture = { burst = 14, refill = 1000 },
     app = { burst = 6, refill = 1000 },
     chat = { burst = 8, refill = 700 },
     call = { burst = 5, refill = 1500 },

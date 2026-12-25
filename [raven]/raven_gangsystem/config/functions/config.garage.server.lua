@@ -67,6 +67,17 @@ function Config.GarageDelete(plate)
     return ask("removeVehicle", plate) == true
 end
 
+--@ A new vehicle that is in a garage and belongs to this player
+---@param opts table { type, garage, reason }
+---@return string|nil plate
+function Config.GarageNew(identifier, model, opts)
+    local plate = ask("newPlate")
+    if type(plate) ~= "string" then
+        return nil
+    end
+    return ask("addVehicle", identifier, plate, model, opts.type, opts.garage, { reason = opts.reason, modelName = model }) == true and plate or nil
+end
+
 --@ Calls run whenever something happened to a vehicle of a gang
 ---@param run fun(what: string, gangId: integer, info: table) what is "put", "back", "out", "in", "pound", "drop" or "gone"
 function Config.GarageWatch(run)

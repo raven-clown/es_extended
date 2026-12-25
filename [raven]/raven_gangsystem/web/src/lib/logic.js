@@ -39,10 +39,14 @@ export const hasCars = (config, gang) => gang.cars != null && !!config.cars && o
 // The gang only says that it has vaults while raven_vault runs
 export const hasVault = (config, gang) => !!gang.vault && !!config.vault && on(config, "vault", gang);
 
+export const hasShop = (config, gang) => gang.tickets != null && on(config, "tickets", gang);
+
 export function tabsOf(config, gang, me) {
   const out = ["members"];
   if (hasCars(config, gang)) out.push("cars");
   if (hasVault(config, gang) && has(config, me.mask, "vault_open")) out.push("vault");
+  if (hasShop(config, gang)) out.push(on(config, "shop", gang) ? "shop" : "tickets");
+  if (gang.welfare && on(config, "welfare", gang)) out.push("welfare");
   if (on(config, "history", gang) && has(config, me.mask, "history")) out.push("history");
   if (on(config, "ranks", gang) && me.rank === 1) out.push("ranks");
   return out;
@@ -201,6 +205,9 @@ export function boardOf(config, rows, typeName, query, sort) {
 }
 
 const EMPTY = { most: "deed_most_none", marks: "deed_marks_none" };
+const TICKETS = ["ticket_trade", "ticket_in", "ticket_out", "bought"];
+// A script can say what the tickets were for
+const WHY = ["ticket_in", "ticket_out"];
 
 export const markLabel = (config, name) => config.marks.find((k) => k.name === name)?.label || name;
 
@@ -222,8 +229,9 @@ export function deedText(config, row, t, dates) {
     const what = t[`story_field_${String(after).split(":")[0]}`] || "";
     return fill(t.deed_story_edit, { who: row.who, what, before: contractValue(row.before, t, dates), after: contractValue(after, t, dates) });
   }
-  const key = EMPTY[name] && !after ? EMPTY[name] : `deed_${name}`;
-  return fill(t[key] || name, { who: row.who, before: row.before, after });
+  else if (TICKETS.includes(name)) after = amountOf(after, t.date_locale);
+  const key = EMPTY[name] && !after ? EMPTY[name] : row.who && WHY.includes(name) ? `deed_${name}_why` : `deed_${name}`;
+  return fill(t[key] || name, { who: row.who, what: row.thing ? thingText(row.thing, t.date_locale) : row.who, before: row.before, after });
 }
 
 export const deedNote = (config, row) => (["kicked", "left", "notice"].includes(config.deeds[row.what - 1]) ? row.after || "" : "");
@@ -454,7 +462,10 @@ export function rideText(config, row, t) {
   return { text: fill(t[`ride_${what}`] || what, { who: row.who || "" }), small: [place, numbers].filter(Boolean).join(", ") };
 }
 
-export const carPictures = (config, car) => (config.cars.images && car.code ? [...new Set([car.code, car.code.toLowerCase()])].map((code) => `${config.cars.images}${encodeURIComponent(code)}${config.cars.ext}`) : []);
+const pictures = (folder, ext, name) => (folder && name ? [...new Set([name, name.toLowerCase()])].map((file) => `${folder}${encodeURIComponent(file)}${ext}`) : []);
+
+// The shop has vehicles and items also without the garage and the vaults
+export const carPictures = (config, car) => pictures(config.cars?.images ?? config.goods?.cars, config.cars?.ext ?? config.goods?.carExt, car.code);
 
 // Vaults
 export const amountOf = (value, tag) => Number(value || 0).toLocaleString(tag || "en-GB");
@@ -482,4 +493,37 @@ export const dayLeft = (day, t, tag) =>
     return { what, label: t[`day_${what}`], text: fill(t.count_of, { count: text(left), most: text(most) }), none: !left };
   });
 
-export const itemPictures = (config, item) => (config.vault?.images && item ? [...new Set([item, item.toLowerCase()])].map((name) => `${config.vault.images}${encodeURIComponent(name)}${config.vault.ext}`) : []);
+export const itemPictures = (config, item) => pictures(config.vault?.images ?? config.goods?.items, config.vault?.ext ?? config.goods?.itemExt, item);
+
+// Things of the shop and the welfare
+export const [ITEM, MONEY, WEAPON, VEHICLE] = [1, 2, 3, 4];
+
+export const goodName = (good) => good.label || good.name;
+
+export const goodCount = (kind, count, tag) => (kind === MONEY ? money(count, tag) : amountOf(count, tag));
+
+// "12 Bread", "$500 Cash", "Baseball Bat" or "Sultan, ABC 123"
+export function thingText(thing, tag) {
+  if (thing.kind === VEHICLE) return [goodName(thing), thing.plate].filter(Boolean).join(", ");
+  return thing.kind === WEAPON && thing.count === 1 ? goodName(thing) : `${goodCount(thing.kind, thing.count, tag)} ${goodName(thing)}`;
+}
+
+// How often it can be bought or handed in with what there is
+export const timesOf = (config, each, has) => Math.max(0, Math.min(config.goods.times, Math.floor(has / each)));
+
+export const mayBuy = (config, gang, me) => on(config, "shop", gang) && has(config, me.mask, "shop_buy");
+
+// Weapons go one by one
+export const outMost = (row) => (row.kind === WEAPON ? 1 : row.count);
+
+// How far the signatures are between the level before and this one
+export function levelFill(levels, i, signs) {
+  const from = i > 0 ? levels[i - 1].signs : 0;
+  return levels[i].open ? 1 : fullOf(signs - from, levels[i].signs - from);
+}
+
+export function levelState(level, signs, t) {
+  if (level.open) return t.welfare_open;
+  if (level.low) return level.tier ? fill(t.shop_from_tier, { tier: level.tier }) : t.welfare_tier;
+  return fill(t.welfare_need, { count: signs, most: level.signs });
+}

@@ -26,6 +26,8 @@ exports.raven_phone:notify(playerId, { app = "contacts", title = "Garage", text 
 - Money in a chat: send it, ask for it, split a sum in a group and see who paid, or share the number of an account. The slip is written by the server after the bank said yes
 - Two clocks on every screen: the time where the player lives and the time in the city
 - Pictures by link, with Ctrl and V, or from a file. The server loads a link once, checks it and keeps its own copy
+- A camera with the whole screen: selfies with poses, zoom, timer, flash, filters and six shapes
+- Pictures in albums and favourites, cut, turned and coloured in the phone, sent to a chat, a post or a story, and a trash they can come back from
 - The picture and the name of a profile are what everybody sees who has the number
 - Alarms in real time or in the time of the city, timers and a stopwatch. They ring while the phone is put away, and the top of the phone looks out at the edge of the screen
 - Apps of other resources: installed and removed by the player, limited to jobs, made of rows or with a web page of their own
@@ -36,8 +38,6 @@ exports.raven_phone:notify(playerId, { app = "contacts", title = "Garage", text 
 - Stories with a picture, words and a song that are gone after a day, private accounts, and close friends
 - Music with playlists, on while the phone is put away, and a loudspeaker for the people nearby
 
-The camera is not part of this version.
-
 ## The apps
 
 | App | What it does |
@@ -47,7 +47,8 @@ The camera is not part of this version.
 | Contacts | Names, numbers, notes, pictures and favourites, and the own profile. Shows the name and picture the other person chose |
 | World chat | What everybody in the city writes, with up to four pictures. Answers, likes, reposts, following people, a page for each person, stories, private accounts, close friends, hiding somebody, reporting. No account to make, posts have the name and picture of the profile |
 | Music | Songs with cover, title and artist, found by name or by a link of YouTube. Playlists, shuffle, repeat, what plays next, and the speaker. It is on the lock screen, in the control centre and at the top of the phone too |
-| Photos | The pictures of the player. Add one, look at it, use it as wallpaper or profile picture |
+| Photos | The pictures of the player in albums. Add, edit and send them, use one as wallpaper, profile picture or for a contact. Deleted ones wait in the trash |
+| Camera | Pictures of the city and selfies. Off until `camera` in `config.features.lua` is `true` |
 | Clock | Alarms, timers and a stopwatch with laps |
 | Calendar | A month, what is on each day, appointments that come again, reminders, notes from the notes app |
 | Bank | The accounts of the player and what came and went, sending money, slips, a notification when somebody pays. It is only there while a bank runs |
@@ -107,9 +108,49 @@ ensure raven_phone
 - A player has 60 pictures and adds 20 an hour. Both are in the config, and so are the sizes
 - `phonepicture remove <name>` takes a picture away from everybody who uses it
 
-The files are in the folder `pictures` of this resource. Keep that folder when you update. To keep them on another machine change the three functions in `config/functions/config.storage.server.lua` and set `public` in `config.pictures.lua`.
+The files are in the folder `pictures` of this resource. Keep that folder when you update. To keep them somewhere else, use a store that speaks the S3 protocol. Write this into `server.cfg` above `ensure raven_phone`:
+
+```
+set raven_phone_store "https://store.example.com"
+set raven_phone_store_bucket "phone"
+set raven_phone_store_region "us-east-1"
+set raven_phone_store_key "..."
+set raven_phone_store_secret "..."
+```
+
+Use `set` and never `setr`, players can read what is written with `setr`. The bucket has to let everybody read, its address goes into `public` in `config.pictures.lua`, and it has to allow `GET` from every origin (CORS) or pictures can not be edited. The key needs the rights to save, read, delete and list: without the last one many stores do not say that a file is missing, and deleted pictures without a file stay in the queue until the trash empties. Pictures that are already on the server do not move there by themselves. Any other store goes into the three functions of `config/functions/config.storage.server.lua`.
 
 Players reach the files through the port of the server. Behind a proxy set `url` in `config.pictures.lua`.
+
+## Camera and photos
+
+The camera is off after an update. `camera = true` in `config/config.features.lua` turns it on, and everything about it is in `config/config.camera.lua`.
+
+Opening the app puts the phone away. The player looks through the camera with the whole screen, aims with the mouse and uses the keyboard. A frame in the middle shows what is on the picture. The phone comes back when they leave.
+
+| Key | What it does |
+| --- | --- |
+| Mouse | Looks around. In a selfie the camera moves around the face |
+| Wheel | Zoom from 0.5 to 10 |
+| `Enter` or the left button | Takes a picture. Again stops the timer |
+| `Up`, `Down` | Camera higher and lower, held |
+| `Q`, `E` | Tilts the camera, held |
+| `G` | Shape: 1:1, 4:3, 3:4, 16:9, 9:16 or the whole screen |
+| `F` | Soft background, sharp is what the middle of the frame shows |
+| `H`, `V`, `R`, `Z` | Flash, timer, filter, lines for the thirds |
+| `C`, `Y` | Selfie, and the pose of a selfie |
+| `Escape` | Back to the phone |
+
+- Every key is in `keys` of `config.camera.lua`. `false` takes the button away together with what it does. A key is a place on the keyboard with its name on an English one, so it stays where it is on others
+- Walking and talking work while the camera is open, everything else of the game is off. Keys that other resources register themselves still work, so choose others when two do something at once
+- The picture is taken with the full height of the screen, also in a small frame, and saved in the size of `Config.Pictures`
+- Only the game is on a picture, nothing that other resources draw as a page. What a resource draws into the game itself, like markers, is on it. Hide that in the hooks `CameraOn` and `CameraOff` of `config/functions/config.functions.client.lua`, or ask the export `isCameraOpen`
+- The camera does not start while somebody swims, falls or while another resource shows a camera of its own, and it stops when they swim or fall
+- A call, an alarm or an offer of somebody nearby brings the phone back with its home screen. The camera goes on when that is over, unless the player did something else on the phone or put it away
+- Pictures of the camera count towards the 60 pictures and the 20 an hour like every other one
+- A filter changes the picture itself. An edited picture is a new one, the old one stays
+- Deleting takes a picture away from everybody: profile, contacts, messages, posts. It waits in the trash for the `trashDays` of `config.pictures.lua` and only the owner sees it there. Its address stops working at once, but whoever looked at it before can have it in the memory of their game for up to a day. When it comes back, messages and posts show it again
+- Pictures in the trash do not count towards the 60. `phonepicture remove` deletes at once
 
 ## Messages and calls
 
@@ -299,6 +340,7 @@ From a client script `addApp` is the same without `playerId` in the functions.
 | --- | --- |
 | `open()`, `close()`, `isOpen()` | |
 | `openApp(id, page, data)` | Takes the phone out and opens the app |
+| `isCameraOpen()` | Whether the camera of the phone shows the game now |
 | `notify(notice)`, `setBadge(id, count)` | |
 | `sendApp(id, data)` | To `Phone.on("data")` of the web page of an app |
 | `block(on)` | Keeps the phone away, for a cutscene. Every resource lifts only its own |
@@ -332,11 +374,12 @@ From a client script `addApp` is the same without `playerId` in the functions.
 | `config/config.feed.lua` | Length and pictures of a post, how often somebody can write, like and report, who can delete, how long posts are kept |
 | `config/config.stories.lua` | How long stories stay, how many, their length and colours |
 | `config/config.music.lua` | Searches a day, playlists, how far the speaker is heard, where songs and covers come from |
-| `config/config.pictures.lua` | Ways to add a picture, sites, sizes, limits |
+| `config/config.pictures.lua` | Ways to add a picture, sites, sizes, limits, albums, days in the trash |
+| `config/config.camera.lua` | Zoom, shapes, timers, flash, looks, poses, where the camera is |
 | `config/config.sounds.lua` | Ring tones and notification sounds, written as notes, vibrating, what people nearby hear, alarms, do not disturb |
 | `config/config.weather.lua` | What each weather looks like and how warm it is |
 | `config/config.locale.lua` | All texts |
-| `config/config.database.lua`, `config/config.database.talk.lua`, `config/config.database.plans.lua`, `config/config.database.bills.lua`, `config/config.database.feed.lua`, `config/config.database.stories.lua`, `config/config.database.music.lua`, `config/config.database.shops.lua`, `config/config.database.billing.lua` | Tables and queries |
+| `config/config.database.lua`, `config/config.database.talk.lua`, `config/config.database.plans.lua`, `config/config.database.bills.lua`, `config/config.database.feed.lua`, `config/config.database.stories.lua`, `config/config.database.music.lua`, `config/config.database.shops.lua`, `config/config.database.billing.lua`, `config/config.database.pictures.lua` | Tables and queries |
 | `config/functions` | Framework, voice, bank, bills, hooks and where pictures are stored |
 
 The style of the page can be changed in `html/custom.css`, without building.

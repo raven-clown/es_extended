@@ -26,13 +26,31 @@ async function shrink(source, side, most, quality) {
   return null;
 }
 
-// Makes a picture ready and keeps it. step is told what happens now. Returns { name, width, height, id, created } or { why }
-export async function savePicture(blob, step = () => {}) {
+// The server keeps one picture of a player at a time, whichever app sends it
+let line = Promise.resolve();
+// Makes a picture ready and keeps it, out of a file or a canvas. step is told what happens now, own is true for what the phone made itself.
+// Returns { name, width, height, id, created, bytes } or { why }
+export function savePicture(...args) {
+  const mine = line.then(() => save(...args));
+  line = mine.catch(() => {});
+  return mine;
+}
+
+const AGAIN = ["no_answer", "picture_busy"];
+async function ticketFor(...args) {
+  for (let left = 2; ; left -= 1) {
+    const got = await ask("picture", "ticket", ...args);
+    if (!left || !AGAIN.includes(got.why)) return got;
+    await new Promise((done) => setTimeout(done, 1200));
+  }
+}
+
+async function save(from, step = () => {}, own = false) {
   const P = phone.cfg.pictures;
   step("photo_shrinking");
   let source;
   try {
-    source = await createImageBitmap(blob);
+    source = await createImageBitmap(from);
   } catch {
     return { why: "picture_bad" };
   }
@@ -41,7 +59,7 @@ export async function savePicture(blob, step = () => {}) {
   source.close?.();
   if (!big || !small) return { why: "picture_big" };
   step("photo_sending");
-  const ticket = await ask("picture", "ticket", big.size, small.size);
+  const ticket = await ticketFor(big.size, small.size, own);
   if (ticket.why) return ticket;
   if (!inGame) return ticket.value(big, small);
   try {
