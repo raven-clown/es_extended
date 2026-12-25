@@ -384,8 +384,9 @@ end
 --@ Whether money may leave a player, see Config.Features.guard
 ---@return boolean blocked, string|nil text
 function Desk.blocks(playerId, act, amount)
-    local guard = features.guard
-    if not guard or guard[act] ~= true or act == "given" then
+    --@ Savings are not in what a player has below, so taking some of them away leaves that as it is
+    local guard, saved = features.guard, act == "savings"
+    if not guard or guard[saved and "bank" or act] ~= true or act == "given" then
         return false
     end
     local player = playerId and Config.FrameworkPlayer(playerId)
@@ -401,7 +402,7 @@ function Desk.blocks(playerId, act, amount)
         return false
     end
     local cash, bank = moneyOf(player)
-    if Split.mayLeave(cash + bank, math.max(0, math.floor(tonumber(amount) or 0)), debt) then
+    if Split.mayLeave(cash + bank, saved and 0 or math.max(0, math.floor(tonumber(amount) or 0)), debt) then
         return false
     end
     local text = Config.Locale.owes_first:gsub("%$", function()

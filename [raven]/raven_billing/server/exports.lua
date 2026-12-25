@@ -168,7 +168,8 @@ exports("getInfo", function()
     }
 end)
 
---@ Whether a player who owes something may move money away: "vault", "trunk" or "bank". The second value is a text that says why not
+--@ Whether a player who owes something may move money away: "vault", "trunk", "bank", or "savings" for money of a savings account that
+--@ goes to somebody else. The second value is a text that says why not
 ---@param amount integer|nil
 ---@return boolean blocked, string|nil text
 exports("isBlocked", function(player, act, amount)

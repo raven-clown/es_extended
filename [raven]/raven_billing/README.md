@@ -147,7 +147,7 @@ On the server. A player is a player id, or an identifier also for somebody who i
 | `getBill(bill)` | One of them, whoever it belongs to. Who may see it is up to you |
 | `getSources(player)` | Where they can pay from: `{ { id, name, balance }, ... }`. `id` is `from` in `pay` |
 | `getInfo()` | What the config offers, for a window of your own: `{ currency, history, others, pay }`, `pay` is `false` or `{ part, all, choose }` |
-| `isBlocked(player, act, amount)` | Whether they may put money into a `"vault"` or `"trunk"` or send it with the `"bank"`, and a text that says why not |
+| `isBlocked(player, act, amount)` | Whether they may put money into a `"vault"` or `"trunk"` or send it with the `"bank"`, also out of `"savings"`, and a text that says why not |
 | `open(player, window)` | `"bills"` or `"pad"` |
 
 ```lua
