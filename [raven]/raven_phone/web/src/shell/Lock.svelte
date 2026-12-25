@@ -5,6 +5,8 @@
   import { fold } from "../lib/motion.js";
   import { appById, can, openApp, phone, realMinute, setLight, t, unlock, wallUrl } from "../lib/phone.svelte.js";
   import { clockText } from "../lib/rules.js";
+  import Small from "../components/music/Small.svelte";
+  import { music } from "../lib/music.svelte.js";
   import Notice from "./Notice.svelte";
 
   let up = $state(0);
@@ -17,7 +19,7 @@
   const date = $derived(new Date(phone.now).toLocaleDateString(t("date_locale"), { weekday: "long", day: "numeric", month: "long" }));
 
   const pull = {
-    start: (e) => !e.target.closest(".quick, .list"),
+    start: (e) => !e.target.closest(".quick, .list, .tune"),
     move: (by) => {
       pulling = true;
       up = Math.min(0, by.y);
@@ -44,7 +46,8 @@
     <strong>{big}</strong>
     {#if other}<span class="gl">{other}</span>{/if}
   </div>
-  <div class="list">
+  {#if music.song}<div class="tune"><Small /></div>{/if}
+  <div class="list" class:short={music.song}>
     {#each phone.notices.slice(0, 12) as notice (notice.id)}
       <div out:fold={{}}><Notice {notice} secret /></div>
     {/each}
@@ -114,6 +117,15 @@
     padding: 40px 0 6px;
     -webkit-mask: linear-gradient(transparent, #000 40px, #000 calc(100% - 14px), transparent);
     mask: linear-gradient(transparent, #000 40px, #000 calc(100% - 14px), transparent);
+  }
+  .tune {
+    position: absolute;
+    left: 14px;
+    right: 14px;
+    bottom: 126px;
+  }
+  .list.short {
+    bottom: 280px;
   }
   .list > div {
     flex: none;

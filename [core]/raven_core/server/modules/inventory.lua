@@ -15,7 +15,7 @@ local function getTransferTarget(playerId, target)
     end
 
     local targetXPlayer = ESX.Players[target]
-    if not targetXPlayer then
+    if not targetXPlayer or targetXPlayer.dropping then
         return nil
     end
 
@@ -33,6 +33,35 @@ local function getTransferTarget(playerId, target)
     end
 
     return targetXPlayer
+end
+
+---Asks Config.MoneyGuards and tells the player why not. A guard may have waited, so everything is looked at again
+---@return boolean
+local function moneyMayLeave(playerId, xPlayer, account, count, target, targetXPlayer)
+    local blocked, text, asked = Core.MoneyGuarded(playerId, account, count, target)
+
+    if not asked then
+        return true
+    end
+
+    --@ Asks other resources too, so it comes before everything that has to be true when the money moves
+    local locked = not blocked and Core.ItemGuarded(playerId)
+
+    if ESX.Players[playerId] ~= xPlayer or xPlayer.dropping or targetXPlayer and getTransferTarget(playerId, target) ~= targetXPlayer then
+        return false
+    end
+
+    if blocked or locked then
+        xPlayer.showNotification(blocked and text or TranslateCap(blocked and "money_guarded" or "inventory_locked"))
+        return false
+    end
+
+    if xPlayer.getAccount(account).money < count then
+        xPlayer.showNotification(TranslateCap("imp_invalid_amount"))
+        return false
+    end
+
+    return true
 end
 
 local function copyList(list)
@@ -112,7 +141,7 @@ RegisterNetEvent("esx:giveInventoryItem", function(target, itemType, itemName, i
     end
 
     local sourceXPlayer = ESX.Players[playerId]
-    local targetXPlayer = sourceXPlayer and getTransferTarget(playerId, target)
+    local targetXPlayer = sourceXPlayer and not sourceXPlayer.dropping and getTransferTarget(playerId, target)
 
     if not targetXPlayer then
         return
@@ -160,6 +189,10 @@ RegisterNetEvent("esx:giveInventoryItem", function(target, itemType, itemName, i
         end
 
         itemName = account.name
+
+        if not moneyMayLeave(playerId, sourceXPlayer, itemName, count, target, targetXPlayer) then
+            return
+        end
 
         if not sourceXPlayer.removeAccountMoney(itemName, count, "Gave to " .. targetXPlayer.name) then
             return sourceXPlayer.showNotification(TranslateCap("imp_invalid_amount"))
@@ -246,7 +279,7 @@ RegisterNetEvent("esx:removeInventoryItem", function(itemType, itemName, itemCou
     end
 
     local xPlayer = ESX.Players[playerId]
-    if not xPlayer then
+    if not xPlayer or xPlayer.dropping then
         return
     end
 
@@ -281,6 +314,10 @@ RegisterNetEvent("esx:removeInventoryItem", function(itemType, itemName, itemCou
         end
 
         itemName = account.name
+
+        if not moneyMayLeave(playerId, xPlayer, itemName, count) then
+            return
+        end
 
         if not xPlayer.removeAccountMoney(itemName, count, "Threw away") then
             return xPlayer.showNotification(TranslateCap("imp_invalid_amount"))

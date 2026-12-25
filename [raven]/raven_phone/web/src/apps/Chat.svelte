@@ -1,5 +1,5 @@
 <script>
-  import { onDestroy, tick } from "svelte";
+  import { onDestroy, tick, untrack } from "svelte";
   import Avatar from "../components/Avatar.svelte";
   import Bubble from "../components/Bubble.svelte";
   import Icon from "../components/Icon.svelte";
@@ -9,6 +9,18 @@
   import Row from "../components/Row.svelte";
   import Sheet from "../components/Sheet.svelte";
   import Skeleton from "../components/Skeleton.svelte";
+  import AskFor from "../components/bank/AskFor.svelte";
+  import Bill from "../components/bank/Bill.svelte";
+  import Pay from "../components/bank/Pay.svelte";
+  import PickAccount from "../components/bank/PickAccount.svelte";
+  import Asked from "../components/due/Asked.svelte";
+  import PickDue from "../components/due/PickDue.svelte";
+  import Make from "../components/envelope/Make.svelte";
+  import Opened from "../components/envelope/Opened.svelte";
+  import { account, bank, dateOf, loadBank } from "../lib/bank.svelte.js";
+  import { bills, canMoney, canSend, payBill, readyBank, sendAccount, sendMoney } from "../lib/bills.svelte.js";
+  import { dueCards } from "../lib/dues.svelte.js";
+  import { canWrap, envelopes } from "../lib/envelopes.svelte.js";
   import RoomInfo from "./RoomInfo.svelte";
   import { dial } from "../lib/calls.svelte.js";
   import { block, brief, chats, hideMessage, loadOlder, loadRoom, markRead, others, pinMessage, react, roomFace, roomName, rowOf, seeing, sendTo, themeOf, unsend, whoIs } from "../lib/chats.svelte.js";
@@ -18,7 +30,7 @@
   import { nameOf } from "../lib/people.svelte.js";
   import { can, complain, installedApps, number, openApp, phone, pictureUrl, say, t } from "../lib/phone.svelte.js";
   import { photos } from "../lib/photos.svelte.js";
-  import { CARD, DATE, EVENT, GROUP, PAIR, PICTURE, PLACE, SERVICE, TEXT, lines, reached, readBody, timeOf } from "../lib/talk.js";
+  import { ACCOUNT, BILL, CARD, DATE, DUE, ENVELOPE, EVENT, GROUP, PAIR, PICTURE, PLACE, SERVICE, TEXT, lines, reached, readBody, timeOf } from "../lib/talk.js";
 
   // id is a room, fresh is somebody without one: { uid, number, name, picture }
   let { id = null, fresh = null, active, onback, onstart = null } = $props();
@@ -31,6 +43,14 @@
 
   const theme = $derived(themeOf(room));
   const dates = $derived(can("plans") && installedApps().some((app) => app.id === "calendar"));
+
+  const moneys = $derived([
+    canSend() && { what: "send", label: "chat_money", icon: "send", color: "#3fc6b4,#0b7f86" },
+    canWrap() && { what: "wrap", label: "envelope", icon: "envelope", color: "#8f7cf0,#4b36ad" },
+    canMoney() && can("bills") && { what: "ask", label: "chat_bill", icon: "bill", color: "#ffc45c,#d08412" },
+    can("billing") && phone.dues?.[room?.kind === GROUP ? "group" : "pair"] && { what: "due", label: "dues", icon: "due", color: "#5878ad,#1c2d52" },
+    canMoney() && can("shareAccount") && { what: "account", label: "chat_account", icon: "bank", color: "#7d90b0,#3b4a66" },
+  ].filter(Boolean));
 
   const key = id || fresh.number;
   let text = $state(chats.drafts[key] || "");
@@ -149,12 +169,70 @@
     text = "";
     grow();
   }
+  // Money in this chat: what is paid now, the bill on the screen, and the pages that ask for it
+  let paying = $state(null);
+  let billing = $state(null);
+  let asking = $state(false);
+  let wrapping = $state(false);
+  let opened = $state(null);
+  let dueing = $state(false);
+  let ticket = $state(null);
+  // The sign and the way a number is written are known to the bank
+  const cards = $derived(phone.bank && ((active && phone.wraps === null) || room?.messages.some((m) => m.kind >= ACCOUNT)));
+  $effect(() => {
+    if (cards && !untrack(() => bank.accounts || bank.failed)) loadBank();
+  });
+  async function toAccount(m, v) {
+    const who = whoIs(room, m.sender);
+    if (who.me || !canMoney() || !can("transfer")) {
+      copyText(account(v.number));
+      say(t("copied"));
+    } else if (await readyBank()) paying = { by: "account", value: v.number, name: who.name, picture: who.picture };
+  }
+  async function money(what) {
+    sheet = null;
+    if (what === "due") return (dueing = true);
+    if (!(await readyBank())) return;
+    if (what === "ask") asking = true;
+    else if (what === "wrap" && bank.envelope) wrapping = true;
+    else if (what === "wrap") complain("bank_envelope_season");
+    else if (what === "send" && room.kind === PAIR) payTo(others(room)[0].uid);
+    else if (what === "account" && bank.accounts.length === 1) sendAccount(room, bank.accounts[0].number);
+    else sheet = what;
+  }
+  function payTo(uid) {
+    const who = whoIs(room, uid);
+    sheet = null;
+    paying = { by: "phone", value: who.number, name: who.name, picture: who.picture, run: sendMoney(room, uid) };
+  }
+  async function toBill() {
+    const bill = bills[billing];
+    const who = whoIs(room, bill.owner);
+    if (!(await readyBank())) return;
+    paying = { by: "account", value: bill.account, name: who.name, picture: who.picture, amount: bill.amount, note: bill.note, fixed: true, run: payBill(billing) };
+    billing = null;
+  }
+  function paid(value) {
+    paying = null;
+    if (value.repeats) return say(value.next ? t("repeat_set", dateOf(value.next)) : t("bank_sent"));
+    say(t(value.waiting ? "bank_waiting" : "bank_sent"));
+  }
   function openIt(m, v) {
     if (m.kind === PICTURE) photo = v;
     else if (m.kind === DATE) openApp("calendar", { page: "one", data: { id: v.id, at: v.at } });
     else if (m.kind === PLACE) {
       send("waypoint", v);
       say(t("chat_marked"));
+    } else if (m.kind === ACCOUNT) toAccount(m, v);
+    else if (m.kind === BILL) {
+      if (bills[v.id]) billing = v.id;
+      else if (bills[v.id] === false) say(t("bill_old"));
+    } else if (m.kind === ENVELOPE) {
+      if (envelopes[m.id]) opened = { message: m.id, from: whoIs(room, m.sender).name };
+      else if (envelopes[m.id] === false) say(t("bank_envelope_gone"));
+    } else if (m.kind === DUE) {
+      if (dueCards[m.id]) ticket = { message: m.id, sender: m.sender };
+      else if (dueCards[m.id] === false) say(t("due_bill_gone"));
     } else if (v.number !== phone.me.number) openApp("contacts", { page: "add", data: v });
   }
 
@@ -228,7 +306,7 @@
       {:else}
         {#if ref}<div class="answer" transition:fold={{}}><div><span><b class="cut">{whoIs(room, ref.sender).name}</b><span class="cut">{brief(ref.kind, ref.body)}</span></span><button onclick={() => (ref = null)} aria-label={t("cancel")}><Icon name="x" size={19} width={2.1} /></button></div></div>{/if}
         <div class="write">
-          {#if phone.cfg.pictures.enable || can("places") || can("contacts") || (id && dates)}<button class="rnd bar press" onclick={() => (sheet = "add")} aria-label={t("add")}><Icon name="plus" size={25} width={2} /></button>{/if}
+          {#if phone.cfg.pictures.enable || can("places") || can("contacts") || (id && (dates || moneys.length))}<button class="rnd bar press" onclick={() => (sheet = "add")} aria-label={t("add")}><Icon name="plus" size={25} width={2} /></button>{/if}
           <label class="bar"><textarea rows="1" bind:this={box} bind:value={text} oninput={typed} onkeydown={keys} maxlength={phone.cfg.messages.length} placeholder={t("chat_write")}></textarea></label>
           <button class="rnd blue press" onclick={submit} disabled={!text.trim()} aria-label={t("chat_send")}><Icon name="up" size={24} width={2.4} /></button>
         </div>
@@ -245,10 +323,11 @@
     <div class="group">
       {#if room.kind !== SERVICE && !room.blocks}<Row icon="reply" label={t("chat_reply")} onclick={shut((m) => { ref = m; box?.focus(); })} />{/if}
       {#if [TEXT, PICTURE].includes(menu.kind) && readBody(menu.kind, menu.body).text}<Row icon="copy" label={t("chat_copy")} onclick={shut((m) => { copyText(readBody(m.kind, m.body).text); say(t("copied")); })} />{/if}
+      {#if menu.kind === ACCOUNT}<Row icon="copy" label={t("share_copy")} onclick={shut((m) => { copyText(account(m.body)); say(t("copied")); })} />{/if}
       {#if can("pins") && room.kind !== SERVICE && !room.blocks}<Row icon="pinned" label={t(isPinned(menu) ? "note_unpin" : "chat_pin_message")} text={isPinned(menu) ? "" : t("chat_pin_text")} onclick={shut((m) => pinMessage(id, m.id, !isPinned(m)))} />{/if}
-      {#if menu.kind !== DATE && (menu.kind !== PICTURE || own)}<Row icon="forward" label={t("chat_pass")} onclick={shut((m) => (passing = m))} />{/if}
+      {#if menu.kind < DATE && (menu.kind !== PICTURE || own)}<Row icon="forward" label={t("chat_pass")} onclick={shut((m) => (passing = m))} />{/if}
       <Row icon="trash" label={t("chat_hide")} onclick={shut((m) => hideMessage(id, m.id))} />
-      {#if own && !late && menu.kind !== DATE}<Row icon="back" label={t("chat_unsend")} text={t("chat_unsend_text")} onclick={shut((m) => unsend(id, m.id))} />{/if}
+      {#if own && !late && menu.kind < DATE}<Row icon="back" label={t("chat_unsend")} text={t("chat_unsend_text")} onclick={shut((m) => unsend(id, m.id))} />{/if}
       {#if can("report") && !own && room.kind !== SERVICE}<Row icon="flag" label={t("chat_report")} text={t("chat_report_text")} onclick={shut(report)} />{/if}
     </div>
     {#if can("read") && own && room.kind === GROUP}<p class="hint">{t("chat_readers", readers, room.members.length - 1)}</p>{/if}
@@ -262,12 +341,26 @@
       {#if can("places")}<button class="press" onclick={place}><i class="rnd" style="background:linear-gradient(#41d6a3,#0a8f78)"><Icon name="pin" size={27} /></i>{t("chat_place_mine")}</button>{/if}
       {#if can("contacts")}<button class="press" onclick={() => (sheet = "card")}><i class="rnd" style="background:linear-gradient(#a58bff,#6240d6)"><Icon name="user" size={27} /></i>{t("chat_contact")}</button>{/if}
       {#if id && dates}<button class="press" onclick={() => { sheet = null; openApp("calendar", { page: "new", data: { chat: id } }); }}><i class="rnd" style="background:linear-gradient(#4cc3ff,#0a84e0)"><Icon name="date" size={27} /></i>{t("plan")}</button>{/if}
+      {#if id}{#each moneys as one (one.what)}<button class="press" onclick={() => money(one.what)}><i class="rnd" style="background:linear-gradient({one.color})"><Icon name={one.icon} size={27} /></i>{t(one.label)}</button>{/each}{/if}
     </div>
   </Sheet>
 {:else if sheet === "photo"}<PickPicture onclose={() => (sheet = null)} onpick={photoOf} />
 {:else if sheet === "card"}
   <PickPeople title={t("chat_contact")} free={false} extra={[{ id: "me", name: phone.me.name, picture: phone.me.picture }]} extraTitle={t("me")} onclose={() => (sheet = null)} onpick={(c) => { sheet = null; post(CARD, c.id === "me" ? `${phone.me.number} ${phone.me.name}` : `${c.number} ${nameOf(c.number, c.name)}`); }} />
 {/if}
+{#if sheet === "account"}<PickAccount title={t("chat_account")} onpick={(v) => sendAccount(room, v)} onclose={() => (sheet = null)} />
+{:else if sheet === "send"}
+  <Sheet title={t("bill_who_gets")} onclose={() => (sheet = null)}>
+    <div class="group">{#each others(room) as one (one.uid)}{@const who = whoIs(room, one.uid)}<Row label={who.name} text={number(who.number)} onclick={() => payTo(one.uid)}>{#snippet lead()}<Avatar name={who.name} picture={who.picture} size={42} />{/snippet}</Row>{/each}</div>
+  </Sheet>
+{/if}
+{#if asking}<AskFor {room} onclose={() => (asking = false)} />{/if}
+{#if wrapping}<Make {room} onclose={() => (wrapping = false)} />{/if}
+{#if opened && envelopes[opened.message]}<Opened room={room.id} {...opened} onclose={() => (opened = null)} />{/if}
+{#if dueing}<PickDue {room} onclose={() => (dueing = false)} />{/if}
+{#if ticket && dueCards[ticket.message]}<Asked {room} {...ticket} onclose={() => (ticket = null)} />{/if}
+{#if paying}<Pay to={paying} onclose={() => (paying = null)} ondone={paid} />{/if}
+{#if billing && bills[billing]}<Bill id={billing} {room} onpay={toBill} onclose={() => (billing = null)} />{/if}
 {#if pins && pinned.length}
   <Sheet title={t("chat_pins")} onclose={() => (pins = false)}>
     <div class="group kept">
@@ -572,6 +665,7 @@
   .adds {
     display: grid;
     grid-template-columns: repeat(4, 1fr);
+    gap: 18px 0;
     padding: 12px 0 10px;
   }
   .adds button {

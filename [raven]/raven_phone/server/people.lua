@@ -146,6 +146,13 @@ function People.ofUid(uid)
     return byUid[uid]
 end
 
+---@param run fun(person: table)
+function People.each(run)
+    for _, person in pairs(byUid) do
+        run(person)
+    end
+end
+
 function People.ofNumber(number)
     return byNumber[number]
 end

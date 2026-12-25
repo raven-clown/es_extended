@@ -43,7 +43,7 @@
   </div>
   {#if hours > 0}<p class="hint">{waits ? t("name_wait", at) : t("profile_name_text", hours)}</p>{/if}
 </Page>
-{#if picking}<PickPicture none={!!picture} onclose={() => (picking = false)} onpick={(v) => (picture = v)} />{/if}
+{#if picking}<PickPicture fit="face" none={!!picture} onclose={() => (picking = false)} onpick={(v) => (picture = v)} />{/if}
 
 <style>
   .card {

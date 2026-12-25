@@ -3,11 +3,13 @@
   import Sheet from "./Sheet.svelte";
   import { awake } from "../lib/awake.js";
   import { fade } from "../lib/motion.js";
+  import { FITS } from "../lib/sizes.js";
   import { phone, t } from "../lib/phone.svelte.js";
   import { pictureOf, saveLink, savePicture } from "../lib/picture.js";
 
-  let { onclose, ondone } = $props();
-  const ways = phone.cfg.pictures.ways;
+  // fit: where the picture goes, a name of FITS
+  let { onclose, ondone, fit = null } = $props();
+  const { ways, side, linkSize } = phone.cfg.pictures;
   let link = $state("");
   let step = $state(null);
   let wrong = $state(null);
@@ -44,6 +46,7 @@
 
 <Sheet title={t("photo_add")} onclose={() => !step && onclose()}>
   <div class="add" bind:this={node}>
+    {#if fit}<p class="fit"><Icon name="photo" size={20} />{t(...FITS[fit])}</p>{/if}
     {#if ways.link}
       <label class="group link">
         <Icon name="link" size={21} />
@@ -59,6 +62,7 @@
         <input bind:this={file} type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden onchange={(e) => { const f = e.currentTarget.files[0]; e.currentTarget.value = ""; if (f) run((s) => savePicture(f, s)); }} />
       {/if}
     </div>
+    <p class="hint most">{t("photo_most", side)}{#if ways.link}{" "}{t("photo_most_link", Math.floor(linkSize / 1024))}{/if}</p>
     {#if ways.link}<p class="hint sites"><b>{t("photo_allowed")}</b> {phone.cfg.pictures.hosts.join(", ")}</p>{/if}
     {#if step}<div class="busy" transition:fade={{}} role="status"><i></i>{t(step)}</div>{/if}
   </div>
@@ -67,6 +71,21 @@
 <style>
   .add {
     position: relative;
+  }
+  .fit {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0 6px 14px;
+    font-size: calc(14.5px * var(--t));
+    line-height: 1.5;
+  }
+  .fit > :global(svg) {
+    flex: none;
+    color: var(--link);
+  }
+  .most {
+    margin-top: 16px;
   }
   .link {
     display: flex;
@@ -113,7 +132,7 @@
     color: var(--tx2);
   }
   .sites {
-    margin-top: 18px;
+    margin-top: 6px;
     font-size: 12.5px;
     overflow-wrap: anywhere;
   }
