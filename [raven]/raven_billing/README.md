@@ -13,14 +13,16 @@ Bills for a server on raven_core: fines, invoices, bills of staff and of other s
 - After that the money is taken by itself, first cash, then the bank, then savings. An amount you choose always stays with them
 - A slip in the corner says how much was taken from where, what is still owed and what is left
 - What was paid waits before the agency gets it, until two days after the player saw the bill, so a cancelled one can give it back
-- Staff can write and cancel any bill, an agency its own ones from the grade you choose
+- A window for staff with the bills of anybody, also of people who are away: write, change the amount, cancel, clear all debts, and who writes how many bills in every agency. Each change needs a reason and keeps the name of who made it
+- An agency cancels its own bills from the grade you choose
+- One player can pay a bill of another, and gets the money back when it is cancelled
 - A player can say once that a bill is wrong. A leader of the agency decides, never the one who wrote it: the bill stays, costs less or is gone, and what was paid too much goes back
 - A large debt can be paid in instalments, the first one at once
 - A window for the leaders of an agency: disputes, who does not pay, what came in day by day, and who writes how many bills
 - Whoever owes money can not hide it in a vault, a trunk or with a friend
 - Whoever does not pay for days can lose more: no vehicle out of the garage, no trade in shops, a fee for each day, and the agency hears when they come to the server. These four are off until you turn them on
 - Every one of these can be turned off
-- Exports, events and hooks for other scripts, and logs of everything
+- Exports, events and hooks for other scripts, a guarded way in for a phone, and logs of everything
 
 ## Money does not get lost
 
@@ -34,7 +36,7 @@ Bills for a server on raven_core: fines, invoices, bills of staff and of other s
 
 ## Requirements
 
-- raven_core 3.8.0 or newer
+- raven_core 3.8.0 or newer. From 3.11.0 on it asks before a player hands over cash, see [Hiding money](#hiding-money)
 - [raven_lib](../../[core]/raven_lib/README.md) 1.12.0 or newer
 - oxmysql
 - Optional: [raven_banking](../raven_banking/README.md) for the accounts of agencies and savings, [raven_notify](../raven_notify/README.md), [raven_logs](../raven_logs/README.md)
@@ -52,7 +54,7 @@ ensure raven_billing
 
 The tables are made on the first start, or run `sql/raven_billing.sql` yourself. Bills of another script are not taken over. A newer version adds its columns by itself.
 
-Coming from 1.0.0 with your own config: disputes, instalments, the window of the leaders and everything about debtors stay off until `config.features.lua` names them, and the new texts have to be in your `config.locale.lua`.
+Coming from 1.0.0 with your own config: disputes, instalments, the window of the leaders and everything about debtors stay off until `config.features.lua` names them, and the new texts have to be in your `config.locale.lua`. Coming from 1.1.0 the same goes for `channels` and `staff`. `guard.hand` and `guard.others` are on unless your config turns them off.
 
 Staff need these rights. A group with the ace `command` has them already.
 
@@ -60,6 +62,7 @@ Staff need these rights. A group with the ace `command` has them already.
 add_ace group.admin command.adminbill allow
 add_ace group.admin command.cancelbill allow
 add_ace group.admin command.judgebill allow
+add_ace group.admin command.billadmin allow
 ```
 
 ## Commands
@@ -69,6 +72,7 @@ add_ace group.admin command.judgebill allow
 | `/bills` | everybody | What they owe and what is over |
 | `/writebill` | the jobs in `config.agencies.lua` | The pad |
 | `/billoffice` | the grade `office` of an agency | Disputes, debtors, income and writers |
+| `/billadmin` | staff | The window with the bills of anybody |
 | `/adminbill <player id or identifier> <amount> <reason>` | staff, the console | The money is taken at once, or with the next that comes in |
 | `/cancelbill <number> <reason>` | staff, the console, and the grade `cancel` of an agency for its own bills | Removes a bill of any agency. What was paid goes back to the player |
 | `/judgebill` | staff, the console | The disputes nobody decided yet |
@@ -84,6 +88,7 @@ The number stands on every bill and in the logs. Nobody cancels a bill of their 
 | `config.features.lua` | What is on and what is off |
 | `config.agencies.lua` | Who writes bills, with which reasons, up to how much, and the limits |
 | `config.collect.lua` | How the money is taken by itself, and what always stays |
+| `config.channels.lua` | What a phone or another script may do for a player |
 | `config.places.lua` | Places on the map that open a window |
 | `config.locale.lua` | Every text |
 | `config.database.lua` | Every query |
@@ -121,7 +126,7 @@ taxi = {
 
 ### Hiding money
 
-`guard` in `config.features.lua` has a switch for each way. Giving cash to somebody works by itself: whoever does it while they owe something loses the time they had left.
+`guard` in `config.features.lua` has a switch for each way. raven_core 3.11.0 and newer asks before a player hands cash to somebody or drops it, and says no while less than the debt would stay with them. With an older one it can not be stopped, but whoever does it loses the time they had left. Paying the bill of somebody else is held back the same way, their own come first.
 
 [raven_vault](../raven_vault/README.md) 2.14.0 and [raven_trunk](../raven_trunk/README.md) 1.14.0 ask by themselves before cash goes in. Black money and items stay free, and so does cash as long as the rest covers what is owed. With an older one, or a config of your own, copy `Config.Hooks.WillMove` from their new `config.functions.server.lua`.
 
@@ -141,6 +146,18 @@ Config.Hooks.WillMove = function(playerId, action, account, amount, target)
     return true
 end
 ```
+
+### The window of staff
+
+`/billadmin` finds people by their name, player id, identifier or the number of a bill, also when they are away. Whoever never had a bill is found by their player id while they are here. `staff` in `config.features.lua` has a switch for each thing it can do:
+
+- `write` a bill, in the name of staff or of an agency
+- `edit` the amount. When less is left than what was paid, the rest goes back. A bill that is paid can only get cheaper
+- `cancel` a bill, everything that was paid goes back to who paid it
+- `clear` everything somebody still owes. What was paid stays paid
+- `writers` shows who wrote how many bills in the last 30 days, and how many of them were cancelled or lowered
+
+The right for the command is checked again with every click. While a bill is disputed, whoever has to pay it or paid something on it can not change it, staff neither.
 
 ### Disputes
 
@@ -193,7 +210,11 @@ On the server. A player is a player id, or an identifier also for somebody who i
 | --- | --- |
 | `create(player, data)` | Writes a bill, answers its number |
 | `cancel(bill, reason)` | What was paid goes back, answers how much |
-| `pay(player, bill, amount, from)` | `bill` nil pays all of them, `amount` nil what is left. `from` is `"money"`, `"bank"` or the number of an account, nil takes the order of the config. The player has to be here |
+| `change(bill, amount, reason)` | Another amount. More only while it is open, less also when it is paid. Answers what goes back |
+| `clear(player, reason)` | Nothing of what they owe has to be paid any more, what was paid stays paid. Answers how much that was, 100 bills at once at most |
+| `find(text)` | People by a name, player id, identifier or the number of a bill: `{ { player, name, source, count, owed, bill }, ... }` |
+| `pay(player, bill, amount, from, ref)` | `bill` nil pays all of them, `amount` nil what is left. `from` is `"money"`, `"bank"` or the number of an account, nil takes the order of the config. The player has to be here. The same `ref` again takes nothing and answers like the first time, for at least 30 days |
+| `payFor(payer, bill, amount, from, ref)` | A player who is here pays the bill of somebody else, who may be away. What goes back later goes to the payer |
 | `dispute(player, bill, text)` | Says that a bill is wrong. The player has to be here |
 | `judge(bill, verdict, amount, reason)` | Decides about it like staff does: `"keep"`, `"lower"` with the new amount, or `"cancel"`. Answers what goes back |
 | `plan(player, bill, count, from)` | Pays the first of several instalments, `bill` nil is everything they owe. The player has to be here |
@@ -203,9 +224,11 @@ On the server. A player is a player id, or an identifier also for somebody who i
 | `getBills(player, filter)` | `filter` is `{ state = "open" or "closed", count = 20, before = number }` |
 | `getBill(bill)` | One of them, whoever it belongs to. Who may see it is up to you |
 | `getSources(player)` | Where they can pay from: `{ { id, name, balance }, ... }`. `id` is `from` in `pay` |
-| `getInfo()` | What the config offers, for a window of your own: `{ currency, history, others, pay, dispute, plan }`. `pay` is `false` or `{ part, all, choose }`, `dispute` is `false` or `{ hours, letters }`, `plan` is `false` or `{ least, most, hours }` |
-| `isBlocked(player, act, amount)` | Whether they may put money into a `"vault"` or `"trunk"` or send it with the `"bank"`, also out of `"savings"`, whether they get no vehicle (`"garage"`) or can not trade (`"shops"`, `amount` is the id of the shop), and a text that says why not |
+| `getInfo(channel)` | What the config offers, for a window of your own. With the name of a channel only what that one may do, `false` when there is no such channel: `{ currency, history, others, pay, dispute, plan }`. `pay` is `false` or `{ part, all, choose }`, `dispute` is `false` or `{ hours, letters }`, `plan` is `false` or `{ least, most, hours }` |
+| `isBlocked(player, act, amount)` | Whether they may put money into a `"vault"` or `"trunk"` or send it with the `"bank"`, also out of `"savings"`, or hand it over (`"hand"`), whether they get no vehicle (`"garage"`) or can not trade (`"shops"`, `amount` is the id of the shop), and a text that says why not |
+| `request(player, channel, action, data)` | The way in for a phone, see [A phone](#a-phone) |
 | `open(player, window)` | `"bills"`, `"pad"` or `"office"` |
+| `openStaff(player)` | The window of staff, only for whoever has the right for its command |
 
 ```lua
 local ok, number = exports.raven_billing:create(source, {
@@ -218,6 +241,26 @@ local ok, number = exports.raven_billing:create(source, {
 })
 ```
 
+### A phone
+
+A phone sends what the player tapped, and that can be anything. Give it to `request` as it came: it only does what `config.channels.lua` allows for the channel, only with the bills of this player, and checks everything in `data`.
+
+```lua
+local ok, result = exports.raven_billing:request(source, "phone", "pay", { bill = 4182, from = "bank", ref = "a number of this payment" })
+```
+
+| Action | `data` | Answers |
+| --- | --- | --- |
+| `info` | | What the channel may do, like `getInfo("phone")` |
+| `bills` | `{ state, count, before }` | Like `getBills` |
+| `sources` | | Like `getSources` |
+| `pay` | `{ bill, amount, from, ref }` | What was paid. With `others` also the bill of somebody else |
+| `plan` | `{ bill, count, from }` | What the first instalment was |
+| `dispute` | `{ bill, text }` | |
+| `answer` | `{ bill, accept }` | |
+
+After `false` with `pay_waits` or `database` ask again with the same `ref`, then nobody pays twice.
+
 On the client: `open(name)`, `close()`, `isOpen()`, and `block(true)` to keep the windows closed, for example while somebody is handcuffed.
 
 ### Events
@@ -227,9 +270,10 @@ On the server. `bill` is a table like the ones of `getBills`.
 | Event | |
 | --- | --- |
 | `raven_billing:created` | `bill` |
-| `raven_billing:paid` | `bill, amount, byItself` |
+| `raven_billing:paid` | `bill, amount, byItself, payer`. `payer` is the identifier of whoever paid the bill of somebody else |
 | `raven_billing:overdue` | `bill` |
 | `raven_billing:cancelled` | `bill, reason, refund` |
+| `raven_billing:changed` | `bill, was, reason, refund`. `was` is the amount before |
 | `raven_billing:disputed` | `bill, text` |
 | `raven_billing:judged` | `bill, verdict, text, refund` |
 
@@ -237,7 +281,7 @@ On the server. `bill` is a table like the ones of `getBills`.
 
 ### Hooks
 
-In `config/functions/`. `WillIssue`, `WillPay`, `WillPlan`, `WillDispute`, `WillJudge` and `WillCancel` can refuse, `CanCollect` holds back taking money by itself, `Issued`, `Paid`, `Disputed`, `Judged` and `Cancelled` tell what happened.
+In `config/functions/`. `WillIssue`, `WillPay`, `WillPlan`, `WillDispute`, `WillJudge`, `WillChange` and `WillCancel` can refuse, `CanCollect` holds back taking money by itself, `Issued`, `Paid`, `Disputed`, `Judged`, `Changed` and `Cancelled` tell what happened.
 
 ## Tests
 
