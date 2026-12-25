@@ -82,11 +82,19 @@ local function mayCraft(playerId, player, method)
     return Rules.jobOk(method.jobs, player.job, player.grade) and (not method.require or Config.FrameworkAllowed(playerId, method.require))
 end
 
+--@ A config from before has no FrameworkFlag
+local function suspect(playerId, text)
+    if not Config.FrameworkFlag or not Config.FrameworkFlag(playerId, text) then
+        Console.cheat("tables", "%s (id %s) %s", GetPlayerName(playerId), playerId, text)
+    end
+end
+
 local function faraway(playerId, entry, point)
     local gap = gapTo(playerId, point)
     if gap and gap > point.radius + SLACK + FAR then
-        Console.cheat("tables", "%s (id %s) asked for the table %s from %d metres away", GetPlayerName(playerId), playerId, entry.name, math.floor(gap))
-        Config.FrameworkLog("Suspicious", ("asked for the table %s from %d metres away"):format(entry.name, math.floor(gap)), playerId)
+        local text = ("asked for the table %s from %d metres away"):format(entry.name, math.floor(gap))
+        suspect(playerId, text)
+        Config.FrameworkLog("Suspicious", text, playerId)
     end
 end
 

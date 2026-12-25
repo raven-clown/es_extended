@@ -429,4 +429,4 @@ Sent to [raven_logs](../raven_logs/README.md) in the category `gameshop`, or to 
 
 The first three say the set with its kind and look, the machine and point or the script that gave it, what was paid and how much of it is left, every prize with its amount and rarity, whether it was guaranteed, points in place of what the player had, how many the server still has, what was off the price, and how far the guarantee is. The same is in the data of the log, to search in it. `Config.Logs` turns a title off.
 
-The console shows mistakes in the config, prizes that could not be given, and openings from far away from a machine. Switch them in the [console settings of the core](../../[core]/raven_core/docs/console.md).
+The console shows mistakes in the config, prizes that could not be given, and openings from far away from a machine when nobody else was told. Those openings, and slips that belong to another player, go to the [anti-cheat of the core](../../[core]/raven_core/docs/anticheat.md) as `gameshop`: a log until its `Actions` say otherwise. Switch the lines in the [console settings of the core](../../[core]/raven_core/docs/console.md).

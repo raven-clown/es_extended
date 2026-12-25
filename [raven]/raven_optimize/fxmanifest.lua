@@ -5,7 +5,7 @@ lua54 "yes"
 name "raven_optimize"
 description "Deletes old rows from the database bit by bit, and shows props on players without creating them over the network"
 author "raven-clown"
-version "1.0.0"
+version "1.1.0"
 
 dependencies {
     "raven_core",
@@ -28,6 +28,7 @@ server_scripts {
     "@raven_lib/adapters/hooks.lua",
     "config/config.clean.lua",
     "config/config.database.lua",
+    "config/functions/config.framework.server.lua",
     "config/functions/config.functions.server.lua",
     "shared/domain/clean.lua",
     "server/clean.lua",
