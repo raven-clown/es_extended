@@ -1,4 +1,5 @@
 import { flip } from "svelte/animate";
+import { msOf } from "./format.js";
 
 export const EASE = "cubic-bezier(0.22, 1, 0.36, 1)";
 
@@ -30,7 +31,7 @@ export const reduced = () => typeof matchMedia === "function" && matchMedia("(pr
 
 export function cssMs(name, fallback) {
   if (typeof document === "undefined") return fallback;
-  const v = parseFloat(getComputedStyle(document.documentElement).getPropertyValue(name));
+  const v = msOf(getComputedStyle(document.documentElement).getPropertyValue(name));
   return Number.isFinite(v) ? v : fallback;
 }
 

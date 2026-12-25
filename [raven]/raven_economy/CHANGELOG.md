@@ -11,10 +11,14 @@ All notable changes to raven_economy. Versions follow [semantic versioning](http
 - While a shop has such an offer, raven_gangsystem 1.7.0 or newer hides its own page for handing in things
 - A commented example in `config/shops/examples.lua`
 
-To use it with a config you already changed, copy `Config.GangTickets`, the new file `config/functions/config.gangs.server.lua` and the new texts in `config.locale.lua` (`no_gang`, `gang_right`, `tickets_full`, `ui.tickets`). Without `Config.GangTickets` offers with tickets stay off.
+To use it with a config you already changed, copy `Config.GangTickets`, the new file `config/functions/config.gangs.server.lua` and the new texts in `config.locale.lua` (`no_gang`, `gang_right`, `tickets_full`, `ui.tickets`, `ui.time_d`, `ui.time_h`, `ui.time_m`, `ui.time_s`). Without `Config.GangTickets` offers with tickets stay off.
 
 ### Fixed
+- The units of a countdown come from `config.locale.lua`, and an item without a picture shows the first consonant of a Thai name
 - A long name in an offer no longer pushes the detail pane past its edge
+- Closing the window, changing the offer and changing texts move at their set speed in the game, before they were almost instant
+- The answer of a trade that arrives while another shop is open no longer changes that shop on the page
+- "Done" on the button stays its full time after two trades in a row
 
 ## [1.6.2] - 2026-12-23
 

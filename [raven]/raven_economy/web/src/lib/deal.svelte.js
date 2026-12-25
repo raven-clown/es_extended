@@ -10,6 +10,7 @@ export function makeDeal(pick, ontrade, ondone = () => {}) {
   let error = $state("");
   let clock = $state(serverNow());
   let lastId = null;
+  let flashTimer = 0;
 
   const offer = $derived(pick());
   const max = $derived(offer ? maxTimes(offer, ui.view) : 0);
@@ -26,7 +27,7 @@ export function makeDeal(pick, ontrade, ondone = () => {}) {
     if (state === "missing" || max < 1) return "text|" + t("not_ready");
     return offer.max > 1 ? "count|" + t("confirm_" + offer.kind) : "text|" + t("confirm_" + offer.kind);
   });
-  const countdown = $derived(offer?.reset ? fill(t("resets"), span(offer.reset - clock)) : "");
+  const countdown = $derived(offer?.reset ? fill(t("resets"), span(offer.reset - clock, t)) : "");
   const leftKey = $derived(offer?.period === "weekly" ? "left_week" : offer?.period === "never" ? "left" : "left_today");
 
   $effect(() => {
@@ -63,13 +64,14 @@ export function makeDeal(pick, ontrade, ondone = () => {}) {
       res = { ok: false };
     }
     working = null;
-    if (offer?.id !== id) return;
-    if (res?.ok) {
+    if (!res || offer?.id !== id) return;
+    if (res.ok) {
       flash = true;
-      setTimeout(() => (flash = false), 1200);
+      clearTimeout(flashTimer);
+      flashTimer = setTimeout(() => (flash = false), 1200);
       ondone(offer, count);
     } else {
-      error = res?.message ?? "";
+      error = res.message ?? "";
     }
   }
 

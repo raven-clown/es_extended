@@ -28,7 +28,7 @@
   let closeTimer = 0;
   let resetting = $state(false);
 
-  const voucher = $derived(ui.mode === "shop" && !!ui.shop?.tickets);
+  const voucher = $derived(ui.mode === "shop" && ui.tickets);
   const offers = $derived(voucher ? ticketsFirst(ui.view?.offers ?? []) : ui.view?.offers ?? []);
   const kinds = $derived(kindsIn(offers));
   const tabs = $derived([
@@ -38,7 +38,7 @@
   const visible = $derived(offers.filter((o) => (tab === "all" || o.kind === tab) && matches(o, query.shop, ui.view, t("tickets"))));
   const selected = $derived(offers.find((o) => o.id === selectedId) ?? null);
   const balances = $derived(Object.entries(ui.view?.accounts ?? {}));
-  const rotates = $derived(ui.shop?.rotates ? fill(t("resets"), span(ui.shop.rotates - clock)) : "");
+  const rotates = $derived(ui.shop?.rotates ? fill(t("resets"), span(ui.shop.rotates - clock, t)) : "");
   const guide = $derived(ui.mode === "guide");
   const title = $derived(sc(ui.shop?.label ?? ""));
   const subtitle = $derived(ui.shop?.description ?? "");
@@ -120,6 +120,7 @@
     if (replay) resetting = true;
     ui.mode = "shop";
     ui.shop = shop;
+    ui.tickets = !!shop.tickets;
     ui.view = null;
     ui.loading = true;
     tab = "all";
@@ -140,6 +141,7 @@
   }
 
   async function trade(offerId, times) {
+    const shopId = ui.shop?.id;
     let res;
     if (inGame) {
       res = await fetchNui("trade", { offer: offerId, times });
@@ -147,6 +149,8 @@
       await new Promise((r) => setTimeout(r, 450));
       res = mockTrade(ui.view, offerId, times);
     }
+    // The player can be in another shop by now
+    if (ui.shop?.id !== shopId || ui.loading) return null;
     if (res?.view) setView(res.view);
     return res;
   }

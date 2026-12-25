@@ -25,8 +25,8 @@
   const still = $derived(!!offer && (deal.state === "locked" || offer.max <= 1));
 
   function sizeOf(o, e) {
-    const length = countOf(e)(e.count * (o.max ?? 1)).length;
-    return length > 8 ? "s" : length > 5 ? "m" : "l";
+    const length = countOf(e)(e.count * (o.max ?? 1)).length + (e.t === "tickets" ? 2 : 0);
+    return length > 10 || (length > 8 && e.t !== "tickets") ? "s" : length > 5 ? "m" : "l";
   }
 
   function tear(o, times) {
@@ -68,7 +68,7 @@
         <span class="shop ell">{title}</span>
         {#if subtitle}<span class="about ell">{subtitle}</span>{/if}
         {#if rotates}<span class="rotates" transition:fadeBlur><Icon name="clock" size={12} /><span>{rotates}</span></span>{/if}
-        {#if offers.length >= SEARCH_FROM}
+        {#if offers.length >= SEARCH_FROM || query.trim()}
           <label class="search" transition:fadeBlur>
             <Icon name="search" size={14} />
             <input type="text" placeholder={t("search")} bind:value={query} spellcheck="false" />
@@ -290,7 +290,6 @@
     text-overflow: ellipsis;
   }
   .shop {
-    flex-shrink: 0;
     max-width: 60%;
     font-family: var(--font-head);
     font-size: calc(14 * var(--u));
@@ -599,7 +598,10 @@
   }
 
   .error {
-    min-height: calc(18 * var(--u));
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    min-height: calc(34 * var(--u));
     margin-bottom: calc(6 * var(--u));
     text-align: center;
     font-size: calc(12 * var(--u));

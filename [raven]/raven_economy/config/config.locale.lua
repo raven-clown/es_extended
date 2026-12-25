@@ -57,6 +57,10 @@ Config.Locale = {
         sold_out = "Sold out",
         done = "Done",
         resets = "Resets in %s",
+        time_d = "%sd",
+        time_h = "%sh",
+        time_m = "%sm",
+        time_s = "%ss",
         locked = "Locked",
         pick = "Choose an offer",
         total = "Total",
@@ -75,6 +79,5 @@ Config.Locale = {
         traded = "Done",
         working = "Working",
         tickets = "Gang tickets",
-        --@ Stands after the name of the gang
     },
 }

@@ -150,6 +150,8 @@ local function openShop(p)
             close()
             return notify(res.message, "error", res.code)
         end
+        --@ Offers with tickets can be hidden today, so the next time this shop opens the right page is there from the start
+        shop.tickets = res.view.shop.tickets
         SendNUIMessage({ action = "view", view = res.view })
     end, shop.id, p.point)
 end

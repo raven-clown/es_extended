@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { afford, entryLabel, faceOf, held, iconOf, matches, opensOn, primary, rewards, stateOf, ticketsFirst, toneOf } from "../src/lib/offers.js";
-import { countOf, fullOf } from "../src/lib/format.js";
+import { countOf, fullOf, initial, msOf, span } from "../src/lib/format.js";
 
 const scrap = { t: "item", name: "scrap", count: 50 };
 const tickets = { t: "tickets", name: "tickets", count: 3 };
@@ -61,6 +61,32 @@ test("a ticket offer is ready by what the player holds, and locked without the r
   assert.equal(afford(offer, view), 2);
   assert.equal(stateOf(offer, view), "ok");
   assert.equal(stateOf({ ...offer, locked: "Your rank cannot earn tickets" }, view), "locked");
+});
+
+test("a countdown takes its units from the texts", () => {
+  const thai = { time_d: "%s วัน", time_h: "%s ชม.", time_m: "%s นาที", time_s: "%s วินาที" };
+  const english = { time_d: "%sd", time_h: "%sh", time_m: "%sm", time_s: "%ss" };
+  assert.equal(span(6960, (k) => english[k]), "1h 56m");
+  assert.equal(span(90061, (k) => english[k]), "1d 1h");
+  assert.equal(span(6960, (k) => thai[k]), "1 ชม. 56 นาที");
+  assert.equal(span(125, (k) => thai[k]), "2 นาที");
+  assert.equal(span(-3, (k) => thai[k]), "0 วินาที");
+});
+
+test("a time from the styles is read in ms, also when the build wrote it in seconds", () => {
+  assert.equal(msOf("250ms"), 250);
+  assert.equal(msOf(" .15s"), 150);
+  assert.equal(msOf("1s"), 1000);
+  assert.ok(Number.isNaN(msOf("")));
+});
+
+test("without a picture the first letter stands there, in Thai the first consonant", () => {
+  assert.equal(initial("scrap"), "S");
+  assert.equal(initial("เศษเหล็ก"), "ศ");
+  assert.equal(initial("แบตเตอรี่"), "บ");
+  assert.equal(initial("ลวด"), "ล");
+  assert.equal(initial(" "), "?");
+  assert.equal(initial("เ"), "เ");
 });
 
 test("the search finds ticket offers by the name of tickets", () => {

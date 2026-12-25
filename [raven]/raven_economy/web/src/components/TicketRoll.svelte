@@ -45,7 +45,7 @@
       {#each offers as offer (offer.id)}
         {@const state = stateOf(offer, ui.view)}
         {@const { pic, main, more } = faceOf(offer)}
-        <div class="piece" animate:shuffle out:tileOut>
+        <div class="piece" animate:shuffle out:tileOut onoutroend={() => setTimeout(edges)}>
           <button type="button" class="stamp {state}" aria-pressed={offer.id === selectedId} title={offer.locked ?? offer.label} onclick={() => onpick?.(offer.id)} in:tileIn>
             <span class="sheet"></span>
             <span class="pic"><Art e={pic} /></span>

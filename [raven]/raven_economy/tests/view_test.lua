@@ -61,6 +61,15 @@ test("the_tickets_of_the_gang_travel_with_its_name", function()
     eq(EconomyView.read(SCRAP, EconomyView.pack(1, false, {}, {}, {}), label, ACCOUNTS, text).gang, nil)
 end)
 
+test("a_shop_only_counts_as_one_with_tickets_while_such_an_offer_is_shown", function()
+    local offers = { SCRAP.offers[1], SHOP.offers[1] }
+    local yard = { id = "yard", label = "Yard", tickets = true, offers = offers }
+    local function read(rows)
+        return EconomyView.read(yard, EconomyView.pack(1, false, rows, {}, {}), label, ACCOUNTS, text).shop.tickets
+    end
+    eq({ read({ { place = 1 }, { place = 2 } }), read({ { place = 2 } }) }, { true, nil })
+end)
+
 test("a_ticket_offer_is_named_after_the_item_in_it", function()
     local tickets = { t = "tickets", name = "tickets", count = 3 }
     eq(EconomyView.label({ trade = "trade", give = { { t = "item", name = "scrap" } }, get = { tickets, { t = "item", name = "water" } } }, label, ACCOUNTS, "Gang tickets"), "WATER")

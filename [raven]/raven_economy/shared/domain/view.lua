@@ -43,6 +43,14 @@ function EconomyView.pack(now, rotates, rows, have, accounts, gang)
     return { n = now, r = rotates or nil, o = ROW.packAll(rows), h = have, a = accounts, g = gang and { gang.tickets, gang.name } or nil }
 end
 
+local function givesTickets(offer)
+    for i = 1, #offer.get do
+        if offer.get[i].t == "tickets" then
+            return true
+        end
+    end
+end
+
 local function sideOf(side)
     local out = {}
     for i = 1, #side do
@@ -61,7 +69,7 @@ end
 function EconomyView.read(shop, packed, itemLabel, accountInfo, reasonText, ticketLabel)
     local view = {
         gang = packed.g and { tickets = packed.g[1], name = packed.g[2] } or nil,
-        shop = { id = shop.id, label = shop.label, description = shop.description, icon = shop.icon, rotates = packed.r, tickets = shop.tickets },
+        shop = { id = shop.id, label = shop.label, description = shop.description, icon = shop.icon, rotates = packed.r },
         now = packed.n,
         offers = {},
         have = {},
@@ -71,6 +79,7 @@ function EconomyView.read(shop, packed, itemLabel, accountInfo, reasonText, tick
     for _, row in ipairs(ROW.unpackAll(packed.o)) do
         local offer = shop.offers[row.place]
         if offer then
+            view.shop.tickets = view.shop.tickets or givesTickets(offer)
             local give, get = sideOf(offer.give), sideOf(offer.get)
             for _, side in ipairs({ give, get }) do
                 for _, e in ipairs(side) do
