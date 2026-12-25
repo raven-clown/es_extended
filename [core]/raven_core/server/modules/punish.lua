@@ -65,9 +65,15 @@ end
 
 AddEventHandler("esx:playerFlagged", function(playerId, reason, detail, override)
     if ESX.DiscordLogFields then
-        ESX.DiscordLogFields("AntiCheat", ("Flag: %s"):format(reason), "red", {
-            { name = "Detail", value = detail or "-" },
-        }, playerId)
+        local fields = { { name = "Detail", value = detail or "-" } }
+        local rows <const> = Core.Trail and Core.Trail.get(playerId)
+
+        --@ raven_logs keeps the rows as data, a plain Discord log only has its fields
+        if rows and #rows > 0 and GetResourceState("raven_logs") ~= "started" then
+            fields[2] = { name = "Before", value = Core.Trail.text(rows) }
+        end
+
+        ESX.DiscordLogFields("AntiCheat", ("Flag: %s"):format(reason), "red", fields, playerId, rows and { data = { trail = rows } } or nil)
     end
 
     if settings.Enabled == false then

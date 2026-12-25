@@ -56,6 +56,43 @@ Config.AntiCheat = {
     --@ Do not log the same check for the same player again within this many ms. Default | 10000 @number
     FlagCooldown = 10000,
 
+    --@ Adds the flags of a player up, for many small ones that mean little alone. Reason score, exports.raven_core:getAntiCheatScore(playerId)
+    --@ Every flag that is written gives points, they fade to nothing within Minutes. Leaving and coming back does not empty it
+    Score = {
+        Enabled = false,
+        --@ At Limit points: 'log' | 'kick'. Never a ban, a score is a guess. Watch it on 'log' for a while first
+        Action = 'log',
+        Limit = 100,
+        Reasons = 3, --@ and at least this many different reasons, 2 or more
+        Repeat = 2, --@ The same reason again counts at most this many times its points
+        Minutes = 30,
+        Default = 20, --@ Points of a reason that is not in the list
+        --@ Points for each reason, 0 = does not count
+        Points = {
+            --@ Guesses that lag or somebody else can cause
+            speed = 10, fly = 10, fastMelee = 10, meleeReach = 10, farmEarly = 10, farmFar = 10,
+            skin = 10, skinReport = 10, weaponskin = 10, weaponskinReport = 10, entityAmbient = 10, captureBlocked = 10,
+            --@ Hardly ever happens to an honest player
+            honeypot = 50, weaponEvent = 40, weaponHit = 30, entityModel = 30, noclip = 30, godmode = 30,
+        },
+        --@ Reasons that come from the client of the player or from other players. Together they give at most ClientMax points, so they never reach Limit alone
+        ClientMax = 40,
+        Client = {
+            guardDecoy = true, guardModifier = true, guardAnim = true, guardWeapon = true, guardBones = true, guardResource = true,
+            guardSilent = true, guardMissing = true, guardDevtools = true,
+            logsStopped = true, captureStopped = true, captureBlocked = true,
+            skin = true, weaponskin = true,
+        },
+    },
+
+    --@ What the server saw of a player before a flag: position, health, armour, weapon, vehicle and dimension of the last scan rounds
+    --@ Goes with every flag to raven_logs as data, without raven_logs the newest ones are in the Discord log. Punishes nobody
+    --@ exports.raven_core:getAntiCheatTrail(playerId) reads it at any time
+    Trail = {
+        Enabled = false,
+        Rounds = 10, --@ Rounds kept for each player, 1 to 30. One round is Scan.Interval
+    },
+
     --@ Scan round over every player on the server
     Scan = {
         Interval = 3000, --@ Time for one full round over all players, ms
