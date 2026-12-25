@@ -83,7 +83,7 @@ end
 
 --@ What the places win, from the config or set in the game
 ---@param list any { { place = 1, goods = {} }, { place = { 3, 5 }, goods = {} } }
----@param garage string|nil
+---@param garage string|table|nil As in Goods.garageFor
 ---@return table[] prizes { from, to, goods }, from the first place on
 function Ranking.prizes(list, say, where, garage)
     local out = {}

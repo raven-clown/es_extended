@@ -3160,10 +3160,31 @@ test("tickets_are_paid_once_and_come_back_once", function()
     eq({ E("payTickets", 1, id, 1, thing) }, { false, "bad_ref" })
     for _, bad in ipairs({ 0, -5, 1.5, "x" }) do eq({ E("payTickets", 1, id, bad, thing, "m-5") }, { false, "bad_count" }) end
     eq({ E("returnTickets", "m-1") }, { true })
-    eq({ E("returnTickets", "m-1") }, { false, "counted" })
-    eq({ E("returnTickets", "m-9") }, { false, "bad_ref" })
-    eq({ E("payTickets", 1, id, 30, thing, "m-1") }, { false, "bad_ref" })
+    eq({ E("returnTickets", "m-1") }, { true, "counted" })
+    eq({ E("returnTickets", "m-9") }, { false, "no_ref" })
+    eq({ E("payTickets", 1, id, 30, thing, "m-1") }, { false, "returned" })
     eq(has(id), 100)
+    local read = Config.DatabasePaid
+    eq({ E("payTickets", 1, id, 10, thing, "m-6") }, { true })
+    Config.DatabasePaid = function() error("gone away") end
+    eq({ E("returnTickets", "m-6") }, { false, "failed" })
+    eq({ E("payTickets", 1, id, 10, thing, "m-7") }, { false, "failed" })
+    Config.DatabasePaid = read
+    eq(has(id), 90)
+    eq({ E("returnTickets", "m-6") }, { true })
+    eq(has(id), 100)
+end)
+
+test("a_vehicle_from_another_shop_comes_with_the_plate_that_was_written_down", function()
+    local id = store()
+    eq({ E("giveGangVehicle", 1, id, "sultan", { plate = "MKT 1" }) }, { "MKT 1" })
+    eq({ world.garage.cars["MKT 1"].group, world.garage.cars["MKT 1"].place }, { "gang:" .. id, "main" })
+    eq({ E("giveGangVehicle", 1, id, "sultan") }, { "NEW 1" })
+    for _, bad in ipairs({ "", " A", "A ", "TOO LONG 1", "A'B", "mkt 1", 5 }) do eq({ E("giveGangVehicle", 1, id, "sultan", { plate = bad }) }, { false, "bad_plate" }) end
+    world.garage.jam = true
+    eq({ E("giveGangVehicle", 1, id, "sultan", { plate = "MKT 2" }) }, { false, "not_handed" })
+    world.garage.state = "stopped"
+    eq({ E("giveGangVehicle", 1, id, "sultan", { plate = "MKT 2" }) }, { false, "no_garage" })
 end)
 
 test("only_who_looks_at_a_board_hears_about_it", function()

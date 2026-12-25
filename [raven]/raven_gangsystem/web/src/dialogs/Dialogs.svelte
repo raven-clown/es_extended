@@ -50,14 +50,14 @@
   };
 
   const Kind = $derived(app.dialog && KINDS[app.dialog.kind]);
-  const big = $derived([Form, Contract, RankPrizes].includes(Kind));
-  const mid = $derived(Kind === RankReward);
+  const big = $derived([Form, Contract].includes(Kind));
+  const wide = $derived([RankPrizes, RankReward].includes(Kind));
 </script>
 
 {#if Kind}
   <div class="scrim" transition:fade onmousedown={(e) => e.target === e.currentTarget && app.back()}>
     {#key app.dialog}
-      <div class="dialog" class:big class:mid role="dialog" in:rise>
+      <div class="dialog" class:big class:wide role="dialog" in:rise>
         <Kind dialog={app.dialog} />
       </div>
     {/key}

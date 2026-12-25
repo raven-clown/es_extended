@@ -117,6 +117,16 @@ exports("marketGangs", function(playerId)
     return out
 end)
 
+---@return boolean ok false when the database does not answer
+---@return table|nil was What was paid under this text
+local function paid(ref)
+    local ok, was = pcall(Config.DatabasePaid, ref)
+    if not ok then
+        Console.error("database", "what was paid could not be read: %s", tostring(was))
+    end
+    return ok, ok and was or nil
+end
+
 --@ Takes the tickets for something another resource hands over
 ---@param thing table { kind, name, count } For the history
 ---@param ref string A text of your own. The same one again takes nothing and answers true
@@ -136,10 +146,14 @@ exports("payTickets", function(playerId, gangId, price, thing, ref)
     return answer(State.change(function()
         return actor.may() or elsewhere(actor) or not Shops.on(gang) and "cannot" or nil
     end, nil, function()
-        local was = Config.DatabasePaid(ref)
-        if was then
-            if was.back or was.gang ~= gang.id then
+        local ok, was = paid(ref)
+        if not ok then
+            return nil, "failed"
+        elseif was then
+            if was.gang ~= gang.id then
                 return nil, "bad_ref"
+            elseif was.back then
+                return nil, "returned"
             end
             return true, "counted"
         elseif Stores.tickets(gang) < price then
@@ -154,16 +168,26 @@ exports("payTickets", function(playerId, gangId, price, thing, ref)
     end))
 end)
 
---@ It could not be handed over. They come back once
+--@ It could not be handed over. They come back once, asking again answers true and "counted"
+---@return boolean back, string|nil why "no_ref": nothing was ever paid, "no_gang": it is gone for good, "failed": ask again later
 exports("returnTickets", function(ref)
-    if not State.ready or type(ref) ~= "string" then
+    if type(ref) ~= "string" or ref == "" or #ref > LONGEST_REF then
+        return false, "bad_ref"
+    elseif not State.ready then
         return false, "failed"
     end
     return answer(State.inTurn(function()
-        local was = Config.DatabasePaid(ref)
-        local gang = was and (book.gangs[was.gang] or State.gone[was.gang])
-        if not gang or was.back then
-            return nil, was and was.back and "counted" or "bad_ref"
+        local ok, was = paid(ref)
+        if not ok then
+            return nil, "failed"
+        elseif not was then
+            return nil, "no_ref"
+        elseif was.back then
+            return true, "counted"
+        end
+        local gang = book.gangs[was.gang] or State.gone[was.gang]
+        if not gang then
+            return nil, "no_gang"
         end
         if not Stores.save(gang, { Stores.ticketLine(gang, was.tickets) }, nil, { ref = ref, back = os.time() }) then
             return nil, "failed"
@@ -176,7 +200,7 @@ exports("returnTickets", function(ref)
     end))
 end)
 
----@param opts table|nil { type, garage }
+---@param opts table|nil { type, garage, plate }, plate is a free one the caller wrote down before
 ---@return string|false plate
 exports("giveGangVehicle", function(playerId, gangId, model, opts)
     opts = type(opts) == "table" and opts or {}
@@ -187,6 +211,10 @@ exports("giveGangVehicle", function(playerId, gangId, model, opts)
     if bad or not good or good.name:find("[^%w_%-]") then
         return false, "no_goods"
     end
+    if opts.plate ~= nil and (type(opts.plate) ~= "string" or #opts.plate > 8 or not opts.plate:match("^[%u%d][%u%d ]*$") or opts.plate:sub(-1) == " ") then
+        return false, "bad_plate"
+    end
+    good.plate = opts.plate
     local actor, gang = member(playerId, gangId, "shop_buy", "shop")
     if not actor then
         return false, gang

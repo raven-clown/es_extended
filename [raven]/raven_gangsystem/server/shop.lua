@@ -75,7 +75,7 @@ end
 --@ A new vehicle for the buyer, who gives it to the gang at once
 ---@return table|nil done { plate, to }
 function Shops.deliver(actor, gang, good, to, reason)
-    local plate = Config.GarageNew(actor.identifier, good.name, { type = good.type, garage = good.garage, reason = reason })
+    local plate = Config.GarageNew(actor.identifier, good.name, { type = good.type, garage = good.garage, reason = reason, plate = good.plate })
     if not plate then
         return nil
     end

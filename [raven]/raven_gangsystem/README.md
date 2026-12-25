@@ -231,7 +231,7 @@ The last argument is a number or text of your own. The same one again for the sa
 
 ### Prizes
 
-`Config.Prizes.places` is what the places win, `prizes` in the file of a type replaces it, and `people` is for the citizens. Admins change it in the game on the page of the council. Everybody sees it beforehand.
+`Config.Prizes.places` is what the places win, `prizes` in the file of a type replaces it, and `people` is for the citizens. Admins change it in the game on the page of the council, where items, money, weapons and vehicles are picked by picture and name. Pictures come from the folders `images` in `config/config.vault.lua` and `config/config.garage.lua`. Only vehicles of a type with a garage in `Config.Prizes.garage` can be picked. Everybody sees the prizes beforehand.
 
 - The points of the month decide, also with `reset = "never"`. When the month is over, the places and what they win are fixed. When the server was off at that moment, it happens at the next start
 - A member with `reward_take` takes it on the page Ranking, once. A vehicle goes to the garage of the gang, the rest to who takes it. What does not fit stays
@@ -397,9 +397,9 @@ raven_market and raven_economy show the shop, the items for tickets, the welfare
 | --- | --- |
 | `takeOver(part)`, `giveBack(part)` | `part` is `shop`, `trade`, `welfare` or `rewards`. It ends by itself when the resource that asked stops |
 | `marketGangs(playerId)` | The gangs of a player with their tickets, `on` for what is on and `may` for what the player may do |
-| `payTickets(playerId, gangId, price, thing, ref)` | Takes the tickets, `thing` is `{ kind, name, count }` for the history. The same `ref` again takes nothing and answers `true, "counted"` |
-| `returnTickets(ref)` | Gives them back once |
-| `giveGangVehicle(playerId, gangId, model, { type, garage })` | A new vehicle for the gang, answers the plate |
+| `payTickets(playerId, gangId, price, thing, ref)` | Takes the tickets, `thing` is `{ kind, name, count }` for the history. The same `ref` again takes nothing and answers `true, "counted"`, or `false, "returned"` when they were given back |
+| `returnTickets(ref)` | Gives them back once, asking again answers `true, "counted"`. `false, "no_ref"` when nothing was paid, `false, "no_gang"` when the gang is gone for good, `false, "failed"` when the database did not answer |
+| `giveGangVehicle(playerId, gangId, model, { type, garage, plate })` | A new vehicle for the gang, answers the plate. With `plate` it gets that one, up to 8 capital letters and numbers that no other vehicle has |
 | `getWelfare(playerId, gangId)`, `signWelfare(playerId, gangId)`, `takeWelfare(playerId, gangId, kind, name, count)` | |
 | `getRewards(playerId, gangId)`, `takeReward(playerId, gangId, id)` | What waits, and handing it over. Without a `gangId` it is what the player won as a citizen |
 
@@ -412,6 +412,7 @@ raven_market and raven_economy show the shop, the items for tickets, the welfare
 | `open(page)`, `close()`, `isOpen()` | `page` is `mine`, `board`, `rank`, `story` or `council` |
 | `block(on)` | Keeps the window shut, for a cutscene. Every resource lifts only its own |
 | `getGang(type)` | The own gang, or `nil`. For showing something, rules belong on the server |
+| `getGangs()` | All of them, for somebody in one of each type |
 
 ### Events on the server
 

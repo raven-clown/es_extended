@@ -68,10 +68,10 @@ function Config.GarageDelete(plate)
 end
 
 --@ A new vehicle that is in a garage and belongs to this player
----@param opts table { type, garage, reason }
+---@param opts table { type, garage, reason, plate }, without a plate the garage makes one up
 ---@return string|nil plate
 function Config.GarageNew(identifier, model, opts)
-    local plate = ask("newPlate")
+    local plate = opts.plate or ask("newPlate")
     if type(plate) ~= "string" then
         return nil
     end

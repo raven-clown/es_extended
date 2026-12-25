@@ -10,11 +10,11 @@ All notable changes to raven_gangsystem. Versions follow [semantic versioning](h
 - A log everybody can read: who got or lost how many points, what for, why and when
 - Points from other scripts with `addPoints`, `removePoints`, `addCitizenPoints` and `removeCitizenPoints`, with a number of your own that counts only once
 - The page Ranking of the council, to give and take points and to reset a board, a kind of points or one gang. New rights of the council: `points`, `reset` and `prize`
-- Prizes for the places of a month, for each type and for the citizens: items, money, weapons and vehicles. They are set in the config or in the game, everybody sees them beforehand, and they are fixed when the month is over. Rewards apart from the places are possible, and everybody reads who won and took what
+- Prizes for the places of a month, for each type and for the citizens: items, money, weapons and vehicles. They are set in the config, or in the game by picking them by picture and name. Everybody sees them beforehand, and they are fixed when the month is over. Rewards apart from the places are possible, and everybody reads who won and took what
 - The right `reward_take` for the ranks
 - The switches `ranking`, `rankLog`, `rankPeople` and `prizes`. `prizes` is off at the start, because it hands out things
 - Exports for a resource that shows the shop, the items for tickets, the welfare or the rewards itself, such as raven_market and raven_economy. The window leaves out what they show, as long as they run
-- Exports `getPoints`, `getCitizenPoints` and `getRanking`, events `raven_gangsystem:points`, `citizenPoints`, `pointsReset`, `month`, `reward` and `market`
+- Exports `getPoints`, `getCitizenPoints` and `getRanking`, `getGangs` on the client, events `raven_gangsystem:points`, `citizenPoints`, `pointsReset`, `month`, `reward` and `market`
 
 It makes seven new tables when it starts. With a config of an older version copy `config.ranking.lua`, `config.database.lua` and `config/functions`, then the switches, `points` and `prizes` of `Config.Logs`, `prizes` of `Config.Tell` in `config.members.lua`, the rights of the council in `config.council.lua`, the right `reward_take` in `config.types.lua`, the ranks in `Config.Defaults` and `config/types` and the texts. Ranks a leader changed in the game have the new right off.
 

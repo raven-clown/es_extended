@@ -39,6 +39,9 @@ class Store {
   shopTurn = $state(0);
   // Counts up when the points, prizes or rewards of a board changed
   rankTurn = $state(0);
+  // What can be picked as a prize: { kind, name, label }. Read again once every time the window opens
+  goods = $state.raw(null);
+  goodsRead = false;
   // Parts another resource has a window for
   away = $state.raw({});
   admin = $state(false);
@@ -99,7 +102,7 @@ class Store {
     this.viewOnly = message.viewOnly === true;
     this.page = this.pages.includes(message.page) ? message.page : this.pages[0];
     this.dialog = this.toast = this.office = this.stories = this.story = null;
-    this.busy = false;
+    this.busy = this.goodsRead = false;
     this.desk = "gangs";
     this.shown = true;
     clearInterval(this.timer);
@@ -154,6 +157,17 @@ class Store {
   async reload(gang) {
     const data = await this.look("own", gang ?? this.own?.gang.id ?? null);
     if (data) this.take(data);
+  }
+
+  async readGoods() {
+    if (this.goodsRead) return;
+    this.goodsRead = true;
+    const { list } = await send("goods");
+    if (Array.isArray(list)) this.goods = list;
+    else {
+      this.goodsRead = false;
+      if (this.shown) this.fail("failed");
+    }
   }
 
   async readBoard() {

@@ -580,22 +580,48 @@ export function holdersOf(type, gangs, month, ever) {
 
 const whole = (text) => (/^\d{1,9}$/.test(String(text).trim()) ? Number(text) : 0);
 
-// Goods as they are typed. A weapon and a vehicle are one, only a weapon has rounds
-export const goodDraft = (good = {}) => ({ kind: good.kind || ITEM, name: good.name || "", count: String(good.count || 1), ammo: String(good.ammo || ""), type: good.type, garage: good.garage, was: good.name });
+// Things that were picked. A weapon and a vehicle are one, only a weapon has rounds
+export const goodDraft = ({ count, ammo, ...good }) => ({ ...good, count: String(count || 1), ammo: String(ammo || "") });
 
-// null when something is missing
+// null when there is nothing, or a number is missing
 export function goodsOf(rows) {
   const out = rows.map((row) => {
-    const name = row.name.trim();
     const count = row.kind >= WEAPON ? 1 : whole(row.count);
-    if (!name || count < 1) return null;
-    const good = { kind: row.kind, name, count };
+    if (count < 1) return null;
+    const good = { kind: row.kind, name: row.name, count };
     if (row.kind === WEAPON && whole(row.ammo)) good.ammo = whole(row.ammo);
-    // The type and the garage belong to the vehicle they were set for
-    if (row.kind === VEHICLE && name === row.was) Object.assign(good, row.type && { type: row.type }, row.garage && { garage: row.garage });
+    if (row.kind === VEHICLE) Object.assign(good, row.type && { type: row.type }, row.garage && { garage: row.garage });
     return good;
   });
   return out.length > 0 && out.every(Boolean) ? out : null;
+}
+
+export const goodKey = (good) => `${good.kind}:${good.name}`;
+
+// "100,000" while it is typed, 100000 for the server
+export const digitsOf = (text, most = 9) => String(text).replace(/\D/g, "").replace(/^0+(?=\d)/, "").slice(0, most);
+
+// Kinds there is something of. What the council may give none of is not offered
+export const kindsOf = (list, limits) =>
+  [["item", ITEM], ["account", MONEY], ["weapon", WEAPON], ["vehicle", VEHICLE]].filter(([key, kind]) => (!limits || limits[key] > 0) && list.some((good) => good.kind === kind)).map(([, kind]) => kind);
+
+// What can be picked, by the name players read. Two with the same one get the name of the server as a hint
+export function pickList(list, kind, query, tag) {
+  const all = list.filter((good) => good.kind === kind);
+  const seen = new Map();
+  for (const good of all) seen.set(goodName(good), (seen.get(goodName(good)) || 0) + 1);
+  const { compare } = new Intl.Collator(tag, { numeric: true });
+  return all
+    .filter((good) => matches(query, goodName(good), good.name))
+    .map((good) => ({ ...good, hint: seen.get(goodName(good)) > 1 ? good.name : "" }))
+    .sort((a, b) => compare(goodName(a), goodName(b)) || compare(a.name, b.name));
+}
+
+// Picks a thing, or lets go of one that was picked
+export function pickGood(rows, good, most) {
+  const rest = rows.filter((row) => goodKey(row) !== goodKey(good));
+  if (rest.length < rows.length) return rest;
+  return rows.length < most ? [...rows, goodDraft(good)] : rows;
 }
 
 // What the places win, ready for the server. null when a place is missing, there twice or wins nothing

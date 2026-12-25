@@ -109,20 +109,53 @@ test("the council sees gangs without points, and does not get a 0 for what it wa
   assert.deepEqual(ids(L.holdersOf("*", gangs, month, { rows: [], count: 0 })), [1]);
 });
 
-test("goods are ready once every line has a name and a count", () => {
+test("goods are ready once every line has a count, and the server gets no texts", () => {
   const goods = (...rows) => L.goodsOf(rows.map((row) => L.goodDraft(row)));
-  assert.deepEqual(goods({ kind: 1, name: " bread ", count: 5 }), [{ kind: 1, name: "bread", count: 5 }]);
-  assert.equal(goods({ kind: 1, name: "", count: 5 }), null);
-  assert.equal(goods({ kind: 1, name: "bread", count: "5.5" }), null);
-  assert.equal(goods({ kind: 1, name: "bread", count: 5 }, {}), null);
+  assert.deepEqual(goods({ kind: 1, name: "bread", label: "Bread", count: 5 }), [{ kind: 1, name: "bread", count: 5 }]);
+  assert.equal(L.goodsOf([{ ...L.goodDraft({ kind: 1, name: "bread" }), count: "" }]), null);
   assert.equal(goods(), null);
   assert.deepEqual(goods({ kind: 3, name: "WEAPON_PISTOL", count: 9, ammo: 30 }), [{ kind: 3, name: "WEAPON_PISTOL", count: 1, ammo: 30 }]);
+  assert.deepEqual(goods({ kind: 4, name: "dinghy", label: "Dinghy", code: "DINGHY", type: "boat", garage: "harbour" }), [{ kind: 4, name: "dinghy", count: 1, type: "boat", garage: "harbour" }]);
 });
 
-test("the garage of a vehicle does not stay with another one", () => {
-  const draft = L.goodDraft({ kind: 4, name: "sultanrs", type: "automobile", garage: "main" });
-  assert.deepEqual(L.goodsOf([draft]), [{ kind: 4, name: "sultanrs", count: 1, type: "automobile", garage: "main" }]);
-  assert.deepEqual(L.goodsOf([{ ...draft, name: "buzzard" }]), [{ kind: 4, name: "buzzard", count: 1 }]);
+const STOCK = [
+  { kind: 1, name: "water", label: "Water" },
+  { kind: 1, name: "bread", label: "Bread" },
+  { kind: 1, name: "bread_old", label: "Bread" },
+  { kind: 1, name: "plain" },
+  { kind: 2, name: "money", label: "Cash" },
+  { kind: 4, name: "sultan", label: "Sultan", type: "car" },
+];
+
+test("things are picked by the name players read, two with the same one get a hint", () => {
+  const all = L.pickList(STOCK, 1, "", "en-GB");
+  assert.deepEqual(all.map((good) => [good.name, good.hint]), [["bread", "bread"], ["bread_old", "bread_old"], ["plain", ""], ["water", ""]]);
+  assert.deepEqual(L.pickList(STOCK, 1, "wat", "en-GB").map((good) => good.name), ["water"]);
+  assert.deepEqual(L.pickList(STOCK, 1, "bread_o", "en-GB").map((good) => [good.name, good.hint]), [["bread_old", "bread_old"]]);
+  assert.deepEqual(L.pickList(STOCK, 2, "bread", "en-GB"), []);
+});
+
+test("only kinds there is something of, and the council may give, are offered", () => {
+  assert.deepEqual(L.kindsOf(STOCK), [1, 2, 4]);
+  assert.deepEqual(L.kindsOf(STOCK, { item: 5, vehicle: 0, weapon: 1 }), [1]);
+  assert.deepEqual(L.kindsOf([]), []);
+});
+
+test("picking again lets go, and nothing goes over the most", () => {
+  const one = L.pickGood([], STOCK[0], 2);
+  assert.deepEqual(one, [{ kind: 1, name: "water", label: "Water", count: "1", ammo: "" }]);
+  const two = L.pickGood(one, STOCK[4], 2);
+  assert.equal(two.length, 2);
+  assert.equal(L.pickGood(two, STOCK[1], 2), two);
+  assert.deepEqual(L.pickGood(two, STOCK[0], 2).map((row) => row.name), ["money"]);
+});
+
+test("numbers are kept without what stands between them", () => {
+  assert.equal(L.digitsOf("100,000"), "100000");
+  assert.equal(L.digitsOf("007"), "7");
+  assert.equal(L.digitsOf("0"), "0");
+  assert.equal(L.digitsOf("ab"), "");
+  assert.equal(L.digitsOf("12345", 4), "1234");
 });
 
 test("a place wins once", () => {

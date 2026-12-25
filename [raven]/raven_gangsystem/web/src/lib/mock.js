@@ -331,6 +331,13 @@ if (on("ranking") && !empty) {
   ];
 }
 const prizeOf = (kindOf, name, label, count = 1, more = {}) => ({ kind: kindOf, name, label, count, ...more });
+const catalog = [
+  ...["Bandage", "Body armour", "Bread", "Burger", "Cocktail", "Coffee", "Diamond ring", "Fishing rod", "Gold bar", "Handcuffs", "Lockpick", "Medikit", "Parachute", "Phone", "Radio", "Repair kit", "Rope", "Scratch card", "Tuning chip", "Water"].map((label) => prizeOf(1, label === "Body armour" ? "armour" : label.toLowerCase().replace(/ /g, "_"), label)),
+  ...Array.from({ length: query.has("many") ? 2000 : 0 }, (_, i) => prizeOf(1, `item_${i}`, `Collector card ${i + 1}`)),
+  prizeOf(2, "money", "Cash"), prizeOf(2, "bank", "Bank"), prizeOf(2, "black_money", "Dirty money"),
+  ...[["BAT", "Baseball Bat"], ["KNIFE", "Knife"], ["PISTOL", "Pistol"], ["COMBATPISTOL", "Combat Pistol"], ["PUMPSHOTGUN", "Pump Shotgun"], ["CARBINERIFLE", "Carbine Rifle"]].map(([name, label]) => prizeOf(3, `WEAPON_${name}`, label, 1, { melee: name === "BAT" || name === "KNIFE" || undefined })),
+  ...[["sultan", "Sultan", 1], ["sultanrs", "Sultan RS", 6], ["baller", "Baller", 2], ["bati", "Bati 801", 8], ["burrito", "Burrito", 12], ["burrito2", "Burrito", 12], ["comet2", "Comet", 6], ["dominator", "Dominator", 4], ["zentorno", "Zentorno", 7], ["mule", "Mule", 20], ["sanchez", "Sanchez", 8], ["felon", "Felon", 3]].map(([name, label, group]) => prizeOf(4, name, label, 1, { class: group, type: "car", code: name })),
+].map(({ count, ...good }) => good);
 let prizesSet = {};
 const prizesConfig = (type) => empty ? [] : type === "*"
   ? [{ from: 1, to: 1, goods: [prizeOf(2, "money", "Cash", 25000)] }, { from: 2, to: 3, goods: [prizeOf(2, "money", "Cash", 10000)] }]
@@ -540,7 +547,8 @@ const ACT = {
     return pointed(type, id, 0, group, reason, 2);
   },
   o_prizes(type, list) {
-    prizesSet = { ...prizesSet, [type]: list || undefined };
+    const named = list && list.map((entry) => ({ ...entry, goods: entry.goods.map((good) => ({ ...catalog.find((one) => one.kind === good.kind && one.name === good.name), ...good })) }));
+    prizesSet = { ...prizesSet, [type]: named || undefined };
     return pointed(type, null, 0, null, null, 3);
   },
   o_reward: () => true,
@@ -681,6 +689,7 @@ export function start() {
   setMock((name, given) => {
     const body = JSON.parse(JSON.stringify(given));
     if (name === "ready") return { locale, config };
+    if (name === "goods") return { list: catalog };
     if (name !== "ask") return {};
     const list = body.event === "look" ? LOOK : ACT;
     const run = list[body.what] || list[String(body.what).replace(/^o_/, "")];

@@ -45,8 +45,9 @@ Config.Prizes = {
     --@ Days to take it, 0 is no end
     days = 30,
 
-    --@ The garage new cars stand in, a name of config/garages in raven_garage
-    garage = "main",
+    --@ The garage new vehicles stand in, by type: a name of config/garages in raven_garage. In the game only vehicles of a type that is
+    --@ named here can be picked: garage = { car = "main", boat = "harbour", heli = "helipad", aircraft = "airport" }
+    garage = { car = "main" },
 
     --@ false: only admins set prizes and give one apart from the places. With a table a council member with the right prize does as well,
     --@ up to these numbers for one place, and for one gang or citizen in a month. What is left out is none:

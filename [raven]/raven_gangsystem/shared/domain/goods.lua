@@ -67,13 +67,34 @@ local function each(list, say, where, read)
     return out
 end
 
+--@ Classes of the game that are no car. A train is nothing to drive home
+local CLASS <const> = { [14] = "boat", [15] = "heli", [16] = "aircraft", [21] = false }
+
+---@param class integer|nil
+---@return string|nil type The type raven_garage has for a class of the game
+function Goods.typeOf(class)
+    if class == nil or CLASS[class] == false then
+        return nil
+    end
+    return CLASS[class] or "car"
+end
+
+---@param garage any A name for cars, or names by type: { car = "main", boat = "harbour" }
+---@return string|nil
+function Goods.garageFor(garage, kind)
+    if type(garage) == "table" then
+        return garage[kind]
+    end
+    return kind == "car" and garage or nil
+end
+
 --@ What a vehicle needs to stand somewhere
 ---@return table|nil out nil when nobody could take it out
 local function park(out, given, garage, say, spot)
     out.name, out.type = out.name:lower(), type(given.type) == "string" and given.type or "car"
     out.garage = given.garage
-    if out.garage == nil and out.type == "car" then
-        out.garage = garage
+    if out.garage == nil then
+        out.garage = Goods.garageFor(garage, out.type)
     end
     if type(out.garage) ~= "string" or out.garage == "" or #out.garage > 60 or #out.type > 20 then
         return say("%s: garage has to name a garage for the type \"%s\", nobody could take it out", spot, out.type)
@@ -85,7 +106,7 @@ local function park(out, given, garage, say, spot)
 end
 
 --@ What a gang wins
----@param garage string|nil Where cars stand that name no garage of their own
+---@param garage string|table|nil Where vehicles stand that name no garage of their own, as in Goods.garageFor
 ---@return table[] goods { kind, name, count, label, ammo, type, garage }
 function Goods.prizes(list, say, where, garage)
     return each(list, say, where, function(given, spot)

@@ -329,6 +329,25 @@ RegisterNUICallback("ask", function(data, cb)
     end, data.what, table.unpack(args, 1, count))
 end)
 
+--@ Everything that can be a prize, with the names players read. The server looks at what was picked again
+RegisterNUICallback("goods", function(_, cb)
+    if not on.prizes then
+        return cb({})
+    end
+    local out, vehicles = Config.FrameworkGoods(), {}
+    for i, name in ipairs(GetAllVehicleModels()) do
+        local kind = GangGoods.typeOf(GetVehicleClassFromName(joaat(name)))
+        if kind and GangGoods.garageFor(Config.Prizes.garage, kind) then
+            vehicles[#vehicles + 1] = { kind = GangGoods.VEHICLE, name = name:lower(), model = name, type = kind }
+        end
+        if i % 200 == 0 then
+            Wait(0)
+        end
+    end
+    dress(vehicles)
+    cb({ list = table.move(vehicles, 1, #vehicles, #out + 1, out) })
+end)
+
 RegisterNUICallback("close", function(_, cb)
     cb({})
     close()
@@ -498,6 +517,11 @@ exports("getGang", function(kind)
             return gang
         end
     end
+end)
+
+--@ All of them, for somebody in one of each type
+exports("getGangs", function()
+    return mine
 end)
 
 exports("open", open)
