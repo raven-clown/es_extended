@@ -1,6 +1,6 @@
 local State, Views, Office, Clock, Cards, Stories = GangState, GangViews, GangOffice, GangClock, GangCards, GangStories
 local Cars, Vaults, Together = GangCars, GangVaults, GangTogethers
-local Stores, Shops, Welfares = GangStores, GangShops, GangWelfares
+local Stores, Shops, Welfares, Logos = GangStores, GangShops, GangWelfares, GangLogos
 local Ranking, Rankings, Rewards, Market = GangRanking, GangRankings, GangRewards, GangMarket
 local Rules, Council, Story, Goods = GangRules, GangCouncil, GangStory, GangGoods
 local book = State.book
@@ -589,6 +589,23 @@ function ACT.edit(person, gangId, given)
     return Gangs.edit(actor, gang, given)
 end
 
+--@ The bytes of a logo do not go through an event, this answers with the ticket for its upload
+function ACT.logo_ticket(person, gangId, big, small)
+    local gang, _, actor = asMember(person, gangId, "edit", "logoUpload")
+    if not gang then
+        return nil, "no_gang"
+    end
+    return Logos.ticket(actor, gang, big, small)
+end
+
+function ACT.logo_back(person, gangId)
+    local gang, _, actor = asMember(person, gangId, "edit", "logoAsk")
+    if not gang then
+        return nil, "no_gang"
+    end
+    return Gangs.logoBack(actor, gang)
+end
+
 function ACT.ranks(person, gangId, given)
     local gang, me, actor = asMember(person, gangId, nil, "ranks")
     if not gang then
@@ -762,6 +779,10 @@ local function onTheirs(right, run)
 end
 
 ACT.o_edit = onGang("edit", Gangs.edit)
+ACT.o_logo_ticket = onGang("edit", Logos.ticket)
+ACT.o_logo = onGang("logo", function(actor, gang, yes, logo)
+    return Gangs.logo(actor, gang, yes == true, logo)
+end)
 ACT.o_notice = onGang("edit", function(actor, gang)
     return Gangs.notice(actor, gang, "")
 end)
@@ -1086,6 +1107,7 @@ Config.DatabaseReady(function()
         Config.DatabaseCreate()
         Config.DatabaseSlots(Config.OnePerType == true)
         State.load()
+        Logos.load()
         Stories.load()
         Cars.load()
         Cars.start()

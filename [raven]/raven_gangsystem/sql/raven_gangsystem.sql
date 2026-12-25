@@ -263,3 +263,20 @@ CREATE TABLE IF NOT EXISTS `raven_gangsystem_paid` (
     PRIMARY KEY (`ref`),
     KEY `at` (`at`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
+
+CREATE TABLE IF NOT EXISTS `raven_gangsystem_logos` (
+    `gang` INT UNSIGNED NOT NULL,
+    `changed` INT UNSIGNED NULL,
+    `wanted` VARCHAR(255) NULL,
+    `asked` INT UNSIGNED NULL,
+    `asked_by` VARCHAR(64) NULL,
+    `asked_name` VARCHAR(80) NULL,
+    PRIMARY KEY (`gang`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
+
+CREATE TABLE IF NOT EXISTS `raven_gangsystem_files` (
+    `name` CHAR(12) CHARACTER SET ascii NOT NULL,
+    `gang` INT UNSIGNED NOT NULL,
+    `at` INT UNSIGNED NOT NULL,
+    PRIMARY KEY (`name`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;

@@ -297,6 +297,14 @@ export const SHAPES = {
   cut: "M30 8H90L112 30V90L90 112H30L8 90V30z",
 };
 
+// A logo is a link, "/" and the name of an uploaded one, or a file in logos. small: the light one for lists
+export function logoAddress(config, logo, small) {
+  if (!logo) return null;
+  if (logo.includes("://")) return logo;
+  if (logo.startsWith("/")) return config?.logo?.base ? `${config.logo.base}${logo}${small ? "_s" : ""}.png` : null;
+  return `logos/${logo}`;
+}
+
 export const letterSize = (tag) => (tag.length > 3 ? 26 : tag.length > 2 ? 32 : 42);
 
 // What the leader set for the ranks, ready to change

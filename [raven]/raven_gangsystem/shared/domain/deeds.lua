@@ -55,12 +55,16 @@ local LIST <const> = {
     { "reward_take", "points" },
     { "month_won", "points" },
     { "ticket_back", "goods" },
+    { "logo_ask", "gang" },
+    { "logo_yes", "gang" },
+    { "logo_no", "gang" },
 }
 
 --@ The switch an entry belongs to
 local FEATURE <const> = { notice = "notice", marks = "marks", protected = "protect", unprotected = "protect", car_lock = "carLock", car_unlock = "carLock", car_rules = "carRules", reserve = "reserve", main = "reserve", rights = "ranks", wait_cleared = "wait",
     ticket_trade = "tickets", ticket_in = "tickets", ticket_out = "tickets", bought = "shop", welfare_open = "welfare", welfare_take = "welfare",
-    reward = "prizes", reward_take = "prizes", ticket_back = "tickets" }
+    reward = "prizes", reward_take = "prizes", ticket_back = "tickets",
+    logo_ask = "logoAsk", logo_yes = "logoAsk", logo_no = "logoAsk" }
 local GROUP_FEATURE <const> = { stories = "story", cars = "cars", points = "ranking" }
 
 --@ Why somebody is not in a gang any more, saved with their past

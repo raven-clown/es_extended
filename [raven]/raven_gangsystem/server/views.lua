@@ -35,10 +35,18 @@ local function record(gang)
     return (out.won + out.lost + out.draw > 0 or out.last ~= "") and { won = out.won, lost = out.lost, draw = out.draw, last = out.last } or nil
 end
 
---@ One line of the board. Everybody may see this
+--@ The logo that waits for the council. Only the gang and the council see it
+local function asks(gang)
+    local entry = GangLogos.asked(gang)
+    local logo = entry and Views.logo(gang, entry.wanted)
+    return logo and { logo = logo, by = entry.name, at = entry.asked } or nil
+end
+
+--@ One line of the board. Everybody may see this, but asks goes to the council alone
 function Views.line(gang, council)
     local most, spares = Rules.room(kinds, gang)
     return {
+        asks = council and asks(gang) or nil,
         id = gang.id, type = gang.type, tier = Kinds.tier(State.kind(gang), gang.tier).name, name = gang.name, tag = gang.tag, color = gang.color, shape = gang.shape,
         logo = Views.logo(gang), count = gang.main + gang.spare, most = most, spares = spares, marks = known(gang.marks, council), protect = protected(gang), created = gang.created,
         record = record(gang),
@@ -74,10 +82,14 @@ function Views.contract(story)
 end
 
 --@ A logo stops to show when its switch or its host is taken away
-function Views.logo(gang)
-    local logo = gang.logo
+---@param logo string|nil Another one than the gang has now
+function Views.logo(gang, logo)
+    logo = logo or gang.logo
     if not logo or not State.on("logo", gang) then
         return nil
+    end
+    if GangLogo.name(logo) then
+        return State.on("logoUpload", gang) and logo or nil
     end
     if logo:find("://", 1, true) then
         return State.on("logoLink", gang) and GangText.link(logo, Config.LogoHosts) or nil
@@ -116,6 +128,7 @@ end
 local function head(gang, council)
     local out = Views.line(gang, council)
     out.main, out.spare = gang.main, gang.spare
+    out.asks, out.logoTill = asks(gang), not council and GangLogos.till(gang) or nil
     out.notice = State.on("notice", gang) and gang.notice or nil
     out.ranks = State.on("ranks", gang) and ranks(gang) or nil
     --@ How many vehicles fit. Without it the page has no tab for them
@@ -156,7 +169,7 @@ function Views.brief(member)
     local gang = book.gangs[member.gang]
     local kind = State.kind(gang)
     return {
-        id = gang.id, type = gang.type, name = gang.name, tag = gang.tag, color = gang.color, tier = gang.tier,
+        id = gang.id, type = gang.type, name = gang.name, tag = gang.tag, color = gang.color, tier = gang.tier, shape = gang.shape, logo = Views.logo(gang),
         rank = member.rank, rankName = kind.ranks[member.rank].name, reserve = member.reserve,
     }
 end

@@ -3,7 +3,8 @@
 </script>
 
 <script>
-  import { SHAPES, letterSize, toneOf } from "../lib/logic.js";
+  import { app } from "../lib/store.svelte.js";
+  import { SHAPES, letterSize, logoAddress, toneOf } from "../lib/logic.js";
 
   // gang = { tag, color, shape, logo }. size is in units of the window
   let { gang, size = 52, lift = false } = $props();
@@ -15,7 +16,7 @@
   const tone = $derived(toneOf(gang.color));
   const dark = $derived(tone.split(", ").map((v) => Math.round(v * 0.56)).join(", "));
   const tag = $derived(gang.tag || "");
-  const logo = $derived(gang.logo && gang.logo !== broken ? (gang.logo.includes("://") ? gang.logo : `logos/${gang.logo}`) : null);
+  const logo = $derived(gang.logo !== broken ? logoAddress(app.config, gang.logo, size <= 80) : null);
 </script>
 
 {#if logo}

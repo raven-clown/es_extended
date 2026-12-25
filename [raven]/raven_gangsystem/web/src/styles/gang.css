@@ -1385,8 +1385,8 @@ button.box.rate {
 }
 
 .color.chosen {
-  outline: 2px solid #fff;
-  outline-offset: 3px;
+  outline: 0.2rem solid #fff;
+  outline-offset: 0.3rem;
 }
 
 .shape {
