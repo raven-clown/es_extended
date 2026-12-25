@@ -457,6 +457,12 @@ local function boot(players, change, db)
                     for _, item in ipairs(items) do out[item] = world.players[id].items[item] or 0 end
                     return out
                 end,
+                report = function(_, ...)
+                    if not world.reports then error("No such export report in resource raven_core") end
+                    if world.held then return false end
+                    world.reports[#world.reports + 1] = { ... }
+                    return true
+                end,
                 isReady = function() return not world.early end,
                 meetsRequirement = function(_, id, need) return need.job == world.players[id].job end,
             }
@@ -655,6 +661,19 @@ test("who_left_waits_and_the_council_ends_it", function()
     eq(#world.cheats, 1)
     eq({ act(9, "o_wait", waits[1].key) }, { true })
     eq({ join(id, 1, 2) }, { true })
+end)
+
+test("the_core_hears_of_somebody_outside_the_council_and_the_console_when_it_does_not", function()
+    boot(PEOPLE())
+    world.reports = {}
+    act(2, "o_wait", "x")
+    eq({ world.reports, #world.cheats }, { { { 2, "gangsystem", "asked the council for o_wait without being in it" } }, 0 })
+    world.held = true
+    act(2, "o_wait", "x")
+    eq({ #world.reports, #world.cheats }, { 1, 1 })
+    Config.FrameworkFlag = nil
+    act(2, "o_wait", "x")
+    eq({ #world.reports, #world.cheats }, { 1, 2 })
 end)
 
 test("the_lead_moves_and_there_is_always_one", function()

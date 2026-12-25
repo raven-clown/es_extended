@@ -84,8 +84,12 @@ end
 
 --@ The window has no button for this, unless they lost the job a moment ago
 function Office.report(person, what)
-    if State.on("council") and os.time() - (person.council or 0) > 300 then
-        Console.cheat("council", "%s (id %d, %s) asked the council for %s without being in it", person.name, person.source, person.identifier, what)
+    if not State.on("council") or os.time() - (person.council or 0) <= 300 then
+        return
+    end
+    local detail = ("asked the council for %s without being in it"):format(what)
+    if not Config.FrameworkFlag or not Config.FrameworkFlag(person.source, detail) then
+        Console.cheat("council", "%s (id %d, %s) %s", person.name, person.source, person.identifier, detail)
     end
 end
 

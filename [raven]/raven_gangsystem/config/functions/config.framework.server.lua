@@ -214,6 +214,15 @@ function Config.FrameworkLog(kind, title, message, actor, fields, data)
     pcall(ESX.DiscordLog, category, title, "default", message, actor)
 end
 
+--@ Tells the anti-cheat of the core. It is only a log there until Actions names "gangsystem"
+---@return boolean told false puts a line in the console instead, also with a raven_core before 3.11.0
+function Config.FrameworkFlag(playerId, detail)
+    local ok, taken = pcall(function()
+        return exports.raven_core:report(playerId, "gangsystem", detail)
+    end)
+    return ok and taken == true
+end
+
 --@ Whether another resource runs, for rights that belong to one
 function Config.FrameworkRuns(resource)
     return GetResourceState(resource) == "started"
