@@ -2,6 +2,10 @@ CREATE TABLE IF NOT EXISTS `raven_billing_people` (
     `uid` INT UNSIGNED NOT NULL AUTO_INCREMENT,
     `identifier` VARCHAR(64) NOT NULL,
     `name` VARCHAR(100) NOT NULL DEFAULT '',
+    `days` SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+    `day` INT UNSIGNED NOT NULL DEFAULT 0,
+    `plan_left` TINYINT UNSIGNED NOT NULL DEFAULT 0,
+    `plan_next` INT UNSIGNED NOT NULL DEFAULT 0,
     PRIMARY KEY (`uid`),
     UNIQUE KEY `identifier` (`identifier`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
@@ -28,14 +32,18 @@ CREATE TABLE IF NOT EXISTS `raven_billing_bills` (
     `judge` INT UNSIGNED NOT NULL DEFAULT 0,
     `why` VARCHAR(255) NOT NULL DEFAULT '',
     `ref` VARCHAR(128) NULL,
+    `fee` BIGINT UNSIGNED NOT NULL DEFAULT 0,
+    `plan` TINYINT UNSIGNED NOT NULL DEFAULT 0,
+    `turn` BIGINT UNSIGNED NOT NULL DEFAULT 0,
     PRIMARY KEY (`id`),
     UNIQUE KEY `ref` (`ref`),
     KEY `uid` (`uid`, `state`),
     KEY `target` (`uid`, `created`),
     KEY `issuer` (`issuer`, `created`),
     KEY `agency` (`agency`, `state`, `id`),
-    KEY `closed` (`closed`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
+    KEY `closed` (`closed`),
+    KEY `written` (`agency`, `created`)
+)ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
 
 CREATE TABLE IF NOT EXISTS `raven_billing_payments` (
     `id` BIGINT UNSIGNED NOT NULL,
@@ -60,4 +68,18 @@ CREATE TABLE IF NOT EXISTS `raven_billing_parts` (
     PRIMARY KEY (`payment`, `bill`),
     KEY `bill` (`bill`),
     KEY `released` (`released`, `bill`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
+
+CREATE TABLE IF NOT EXISTS `raven_billing_disputes` (
+    `bill` INT UNSIGNED NOT NULL,
+    `agency` VARCHAR(48) NOT NULL DEFAULT '',
+    `state` TINYINT UNSIGNED NOT NULL,
+    `passed` TINYINT UNSIGNED NOT NULL DEFAULT 0,
+    `text` VARCHAR(255) NOT NULL DEFAULT '',
+    `judge` INT UNSIGNED NOT NULL DEFAULT 0,
+    `answer` VARCHAR(255) NOT NULL DEFAULT '',
+    `created` INT UNSIGNED NOT NULL,
+    `closed` INT UNSIGNED NOT NULL DEFAULT 0,
+    PRIMARY KEY (`bill`),
+    KEY `state` (`state`, `passed`, `created`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;

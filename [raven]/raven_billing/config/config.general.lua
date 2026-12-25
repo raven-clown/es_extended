@@ -6,6 +6,7 @@ Config = Config or {}
 Config.Open = {
     bills = { command = "bills", key = "" },        --@ what you owe and what you paid
     pad = { command = "writebill", key = "" },      --@ writing a bill, only for the jobs of config.agencies.lua
+    office = { command = "billoffice", key = "" },  --@ disputes, debtors and income, only from the grade office of an agency
 }
 
 --@ Items that open a window when they are used: { pad = { "ticket_book" }, bills = {} }. They have to be in the items of the
@@ -35,6 +36,9 @@ Config.NoteMost = 120
 Config.ReasonMost = 60
 Config.LinesMost = 6
 
+--@ Letters a player can write to dispute a bill, and a judge to answer. 250 at most
+Config.DisputeMost = 200
+
 --@ false shows "Sara B." instead of the whole name of a player close by in the pad
 Config.FullName = true
 
@@ -49,9 +53,12 @@ Config.History = {
 --@ Bills by command, for whoever has the ace command.<name>. false turns one off
 --@   /adminbill <player id or identifier> <amount> <reason>
 --@   /cancelbill <number of the bill> <reason>      also for the grade cancel of an agency, for bills of that agency
+--@   /judgebill                                     disputes that wait for staff
+--@   /judgebill <number of the bill> <keep, cancel or the new amount> <reason>
 Config.Admin = {
     create = "adminbill",
     cancel = "cancelbill",
+    judge = "judgebill",
 }
 
 --@ Where the windows and the slip are. side is "left", "center" or "right", scale 0.8 to 1.3 makes everything smaller or larger
@@ -59,6 +66,7 @@ Config.Look = {
     scale = 1.0,
     bills = "center",
     pad = "center",
+    office = "center",
     slip = "right",         --@ the corner of the slip after money was taken: "left" or "right"
     slipTop = false,        --@ true puts it at the top
     slipSeconds = 9,        --@ how long it stays
@@ -102,4 +110,7 @@ Config.Logs = {
     ["Bill cancelled"] = "red",
     ["Money given away"] = "red",
     ["Paid to agency"] = "green",
+    ["Bill disputed"] = "yellow",
+    ["Dispute decided"] = "blue",
+    ["Instalments"] = "blue",
 }

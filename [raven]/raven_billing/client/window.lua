@@ -2,7 +2,7 @@ BillWindow = {}
 
 --@ The page. It gets words and labels from here and sends back what the player wants
 
-local Window, Wire, Bill, Issue = BillWindow, BillWire, BillBill, BillIssue
+local Window, Wire, Bill, Issue, Dispute = BillWindow, BillWire, BillBill, BillIssue, BillDispute
 local L <const> = Config.Locale
 --@ $%s in a text is an amount of money, with the sign of the config
 for key, text in pairs(L) do
@@ -15,6 +15,9 @@ end
 local ANSWER_MS <const> = 30000
 --@ How often the pad looks who is close, and how many it asks the server about at most
 local NEAR_MS <const>, NEAR_MOST <const> = 700, 16
+
+--@ The same as in server/dispute.lua
+local LETTERS <const> = math.max(20, math.min(250, math.tointeger(Config.DisputeMost) or 200))
 
 --@ { name, place, agency, grade } while a window is open
 local open = nil
@@ -44,7 +47,7 @@ local function holdPause()
     end)
 end
 
----@return string|nil name "bills" or "pad"
+---@return string|nil name "bills", "pad" or "office"
 function Window.shown()
     return open and open.name
 end
@@ -81,21 +84,31 @@ local function senderOf(row)
     return type(row.agency) == "string" and row.agency or L.ui[Bill.KINDS[row.kind]] or "", nil
 end
 
+local function linesOf(row, sender, agency)
+    local lines = {}
+    for place, line in ipairs(row.lines or {}) do
+        local template = agency and type(line[1]) == "number" and agency.templates[line[1]]
+        lines[place] = { label = template and template.label or tostring(line[1] or sender), amount = line[2] }
+    end
+    return lines
+end
+
 local function billsOf(rows)
     local out = {}
     for i, row in ipairs(Wire.bills.unpackAll(rows or {})) do
         local sender, agency = senderOf(row)
-        local lines = {}
-        for place, line in ipairs(row.lines or {}) do
-            local template = agency and type(line[1]) == "number" and agency.templates[line[1]]
-            lines[place] = { label = template and template.label or tostring(line[1] or sender), amount = line[2] }
-        end
         out[i] = {
             id = row.id, kind = Bill.KINDS[row.kind], sender = sender, amount = row.amount, paid = row.paid, held = row.held or 0, state = Bill.STATES[row.state], left = row.left,
-            who = row.issuer, where = placeName(row.x, row.y), at = row.created, lines = lines, note = row.note, closed = row.closed, auto = row.how == Bill.AUTO,
+            who = row.issuer, where = placeName(row.x, row.y), at = row.created, lines = linesOf(row, sender, agency), note = row.note, closed = row.closed, auto = row.how == Bill.AUTO,
+            argue = row.argue, fight = Dispute.STATES[row.fight], verdict = row.verdict, plan = row.plan, fee = row.fee,
         }
     end
     return out
+end
+
+---@param plan table|false|nil { left, seconds, amount }
+local function planOf(plan)
+    return type(plan) == "table" and { left = plan[1], seconds = plan[2], amount = plan[3] } or false
 end
 
 local function look(name)
@@ -148,7 +161,9 @@ function Window.bills(place, data)
         rules = {
             pay = features.pay ~= false, part = features.pay and features.pay.part, all = features.pay and features.pay.all, choose = features.pay and features.pay.choose,
             history = features.history ~= false, collect = features.collect ~= false and (features.collect.due or features.collect.income or features.collect.sweep),
+            split = features.pay and features.plan and { least = features.plan.least, most = features.plan.most, seconds = features.plan.hours * 3600 } or false,
         },
+        letters = LETTERS, plan = planOf(data[7]),
     } })
 end
 
@@ -258,6 +273,34 @@ function Window.pad(place, data)
     watch(open)
 end
 
+local function casesOf(rows, agency)
+    local out = {}
+    for i, row in ipairs(Wire.disputes.unpackAll(rows)) do
+        out[i] = {
+            id = row.id, kind = Bill.KINDS[row.kind], amount = row.amount, paid = row.paid, who = row.issuer, name = row.name, asked = row.asked, text = row.text,
+            lines = linesOf(row, agency.label, agency), note = row.note, where = placeName(row.x, row.y), at = row.created, mine = row.mine, passed = row.passed,
+        }
+    end
+    return out
+end
+
+function Window.office(place, data)
+    local agency = Window.book.agencies[data[1]]
+    if not agency then
+        return
+    end
+    show("office", place, { agency = agency, page = {
+        agency = agency.label, disputes = data[2] and casesOf(data[2], agency) or false, debtors = data[3] and Wire.debtors.unpackAll(data[3]) or false, more = data[4] == true,
+        income = data[5], since = data[6], held = data[7], open = data[8], writers = data[9] and Wire.writers.unpackAll(data[9]) or false, judge = data[10] == true, letters = LETTERS,
+    } })
+end
+
+function Window.disputes(rows)
+    if open and open.name == "office" and type(rows) == "table" then
+        send("disputes", { disputes = casesOf(rows, open.agency) })
+    end
+end
+
 ---@return boolean closed
 function Window.close()
     if not open then
@@ -274,9 +317,9 @@ function Window.close()
     return true
 end
 
-function Window.update(rows, cash, bank)
+function Window.update(rows, cash, bank, plan)
     if open and open.name == "bills" then
-        send("bills", { bills = billsOf(rows), cash = cash, bank = bank })
+        send("bills", { bills = billsOf(rows), cash = cash, bank = bank, plan = planOf(plan) })
     end
 end
 
@@ -348,6 +391,25 @@ end)
 
 on("decline", "bills", function(data, cb)
     act("decline", cb, fine, whole(data.id))
+end)
+
+on("dispute", "bills", function(data, cb)
+    act("dispute", cb, fine, whole(data.id), type(data.text) == "string" and data.text or nil)
+end)
+
+--@ id 0 is everything that is open
+on("plan", "bills", function(data, cb)
+    act("plan", cb, paid, whole(data.id) or 0, whole(data.count), fromOf(data.from))
+end)
+
+on("judge", "office", function(data, cb)
+    act("judge", cb, paid, whole(data.id), whole(data.verdict), whole(data.amount), type(data.text) == "string" and data.text or nil)
+end)
+
+on("debtors", "office", function(data, cb)
+    ask("raven_billing:read", cb, function(rows, more)
+        return { ok = true, rows = Wire.debtors.unpackAll(rows or {}), more = more == true }
+    end, Wire.READS.debtors, whole(data.from) or 0)
 end)
 
 on("history", "bills", function(data, cb)

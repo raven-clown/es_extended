@@ -17,6 +17,18 @@
     <circle cx="12" cy="12" r="8" /><path d="M12 7.500V12l3 2" />
   {:else if name === "down"}
     <path d="m6.500 9.500 5.500 5.500 5.500-5.500" />
+  {:else if name === "left"}
+    <path d="M14.500 6.500 9 12l5.500 5.500" />
+  {:else if name === "right"}
+    <path d="M9.500 6.500 15 12l-5.500 5.500" />
+  {:else if name === "less"}
+    <path d="M6 12h12" />
+  {:else if name === "plus"}
+    <path d="M6 12h12M12 6v12" />
+  {:else if name === "scales"}
+    <path d="M12 4.500v15M8 19.500h8M5 7.500h14M5 7.500l-2.500 6a2.700 2.700 0 0 0 5 0zM19 7.500l-2.500 6a2.700 2.700 0 0 0 5 0z" />
+  {:else if name === "parts"}
+    <path d="M4.500 6.500h15v13h-15zM4.500 10.500h15M8.500 4.500v3.500M15.500 4.500v3.500M8.500 14.500h2M13.500 14.500h2" />
   {:else if name === "person"}
     <circle cx="12" cy="8.500" r="3.500" /><path d="M5 19.500c0-3.300 3.100-5.500 7-5.500s7 2.200 7 5.500" />
   {/if}

@@ -22,6 +22,22 @@ Config.Hooks.WillCancel = function(playerId, bill, reason)
     return true
 end
 
+--@ Before a player disputes a bill, text is what they wrote
+Config.Hooks.WillDispute = function(playerId, bill, text)
+    return true
+end
+
+--@ Before somebody decides about it. verdict is "keep", "lower" or "cancel", amount what the bill would cost with "lower".
+--@ playerId is nil when a script or the console does it
+Config.Hooks.WillJudge = function(playerId, bill, verdict, amount)
+    return true
+end
+
+--@ Before a player pays the first of several instalments. bills is a list of them, amount the first instalment
+Config.Hooks.WillPlan = function(playerId, bills, count, amount)
+    return true
+end
+
 --@ Whether the money of a player can be taken by itself right now. Return false to wait, it is tried again with the next look.
 --@ Example: not during an event of yours
 Config.Hooks.CanCollect = function(playerId)
@@ -43,6 +59,13 @@ end
 Config.Hooks.Cancelled = function(bill, reason, refund)
 end
 
+Config.Hooks.Disputed = function(bill, text)
+end
+
+--@ refund is what goes back to the player
+Config.Hooks.Judged = function(bill, verdict, text, refund)
+end
+
 --@ True when the player is dead
 Config.Hooks.IsDead = function(playerId)
     if Player(playerId).state.isDead == true then
@@ -62,10 +85,17 @@ end
 
 --@ The accounts a player owns next to the main account: { { number, name, balance }, ... }
 ---@param kinds table<string, boolean> The ones of Config.Collect.accounts
+---@return table[]|nil accounts nil when the bank can not say it right now
 Config.Bank.accounts = function(playerId, kinds)
     local out = {}
+    if GetResourceState("raven_banking") == "missing" then
+        return out
+    end
     local list = bank() and bank():getAccounts(playerId)
-    for _, account in ipairs(type(list) == "table" and list or {}) do
+    if type(list) ~= "table" then
+        return nil
+    end
+    for _, account in ipairs(list) do
         if kinds[account.kind] and type(account.balance) == "number" then
             out[#out + 1] = { number = account.number, name = account.name ~= "" and account.name or account.label, balance = account.balance }
         end

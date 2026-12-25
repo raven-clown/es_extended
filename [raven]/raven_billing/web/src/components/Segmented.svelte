@@ -10,15 +10,17 @@
   function moveTo(animate) {
     if (!bar || !pill) return;
     const tab = bar.querySelector('.t-tab[aria-selected="true"]');
+    const was = pill.style.opacity === "1";
     pill.style.opacity = tab ? "1" : "0";
     if (!tab) return;
-    const prev = pill.style.transition;
-    if (!animate) pill.style.transition = "none";
+    // After nothing was selected it fades in where it belongs
+    const stay = !animate || !was;
+    if (stay) pill.style.transition = animate ? "opacity var(--tabs-dur) var(--tabs-ease)" : "none";
     pill.style.transform = `translateX(${tab.offsetLeft}px)`;
     pill.style.width = `${tab.offsetWidth}px`;
-    if (animate) return;
+    if (!stay) return;
     void pill.offsetWidth;
-    pill.style.transition = prev;
+    pill.style.transition = "";
   }
 
   $effect(() => {
@@ -65,6 +67,10 @@
   }
   .t-tabs-pill {
     height: calc(34 * var(--u));
+    transition:
+      transform var(--tabs-dur) var(--tabs-ease),
+      width var(--tabs-dur) var(--tabs-ease),
+      opacity var(--tabs-dur) var(--tabs-ease);
     box-shadow:
       var(--hi),
       0 0 0 calc(1 * var(--u)) var(--line-strong),

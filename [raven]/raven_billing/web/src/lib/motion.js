@@ -43,6 +43,8 @@ export function fold(node) {
   return { duration: reduced() ? 0 : 250, easing: (t) => 1 - glideOut(1 - t), css: (t) => `height:${t * height}px;overflow:hidden;opacity:${t}` };
 }
 
+export const unfold = (node) => ({ ...fold(node), easing: glideOut });
+
 export function tearOff(sheet) {
   if (!sheet || reduced()) return;
   const ghost = sheet.cloneNode(true);

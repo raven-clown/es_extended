@@ -1,7 +1,7 @@
 --@ For other scripts. player is a player id or an identifier, also of somebody who is not here. What changes something answers true and
 --@ a number, or false and a key of config.locale.lua
 
-local Debtors, Collect, Cancel, Write, Desk, People, Bill, Wire = BillDebtors, BillCollect, BillCancel, BillWrite, BillDesk, BillPeople, BillBill, BillWire
+local Debtors, Collect, Cancel, Court, Write, Desk, People, Bill, Wire = BillDebtors, BillCollect, BillCancel, BillCourt, BillWrite, BillDesk, BillPeople, BillBill, BillWire
 
 local ROWS_MOST <const> = 200
 local AMOUNT_MOST <const> = math.tointeger(Config.AmountMost) or 100000000
@@ -82,6 +82,61 @@ open("pay", function(_, player, bill, amount, from)
     return Collect.pay(found.source, bill ~= nil and (RavenThings.whole(bill, 1, 4294967295) or 0) or nil, amount, from)
 end)
 
+--@ A player who is here says that a bill is wrong, once for each bill
+---@param text string what is wrong with it
+---@return boolean ok, string|nil why
+open("dispute", function(_, player, bill, text)
+    local id, person = RavenThings.whole(bill, 1, 4294967295), personOf(player)
+    local found = person and Config.FrameworkPlayerOf(person.identifier)
+    if not id or not found then
+        return false, id and "offline" or "bill_gone"
+    end
+    local ok, why = Court.open(person, found.source, id, text)
+    return ok, why
+end)
+
+--@ Decides about a disputed bill, like staff does
+---@param verdict string "keep", "lower" or "cancel"
+---@param amount integer|nil what it costs from now on, for "lower"
+---@return boolean ok, integer|string what goes back to the player, or why
+open("judge", function(caller, bill, verdict, amount, reason)
+    local id = RavenThings.whole(bill, 1, 4294967295)
+    if not id then
+        return false, "bill_gone"
+    end
+    return Court.judge(id, verdict, amount, reason, { name = caller, staff = true })
+end)
+
+--@ Pays the first of several instalments
+---@param bill integer|nil nil is everything the player owes
+---@param count integer how many, the first one too
+---@param from string|nil like in pay
+---@return boolean ok, integer|string paid
+open("plan", function(_, player, bill, count, from)
+    local found = type(player) == "number" and Config.FrameworkPlayer(player) or type(player) == "string" and Config.FrameworkPlayerOf(player)
+    if not found then
+        return false, "offline"
+    end
+    from = from == "money" and 1 or from == "bank" and 2 or from
+    return Collect.plan(found.source, bill ~= nil and (RavenThings.whole(bill, 1, 4294967295) or 0) or nil, count, from)
+end)
+
+--@ The instalments of a player who is here
+---@return table|nil { left, next = os.time() of the next one, amount, owed, bills = { number, ... } }
+open("getPlan", function(_, player)
+    local identifier = identifierOf(player)
+    local found = identifier and Config.FrameworkPlayerOf(identifier)
+    local plan = found and Debtors.plan(Debtors.of(found.source))
+    if not plan then
+        return nil
+    end
+    local bills = {}
+    for i, bill in ipairs(plan.bills) do
+        bills[i] = bill.id
+    end
+    return { left = plan.left, next = plan.next, amount = plan.amount, owed = plan.owed, bills = bills }
+end)
+
 ---@param accepted boolean|nil false declines it
 open("accept", function(_, player, bill, accepted)
     local id = RavenThings.whole(bill, 1, 4294967295)
@@ -158,25 +213,29 @@ open("getSources", function(_, player)
 end)
 
 --@ What a window of another script should offer. The export pay itself does not look at the switches
----@return table { currency, history, others, pay = false or { part, all, choose } }
+---@return table { currency, history, others, pay = false or { part, all, choose }, dispute = false or { hours, letters },
+---  plan = false or { least, most, hours } }
 exports("getInfo", function()
     local features = Debtors.book.features
-    local pay = features.pay
+    local pay, dispute, plan = features.pay, features.dispute, features.plan
     return {
+        dispute = dispute and { hours = dispute.hours, letters = Config.DisputeMost } or false,
+        plan = plan and { least = plan.least, most = plan.most, hours = plan.hours } or false,
         currency = Config.Currency, history = features.history ~= false, others = false,
         pay = pay and { part = pay.part == true, all = pay.all == true, choose = pay.choose == true } or false,
     }
 end)
 
 --@ Whether a player who owes something may move money away: "vault", "trunk", "bank", or "savings" for money of a savings account that
---@ goes to somebody else. The second value is a text that says why not
----@param amount integer|nil
+--@ goes to somebody else. Or whether they get no vehicle and can not trade after days without paying: "garage" or "shops". The second
+--@ value is a text that says why not
+---@param amount integer|string|nil the money, or the id of the shop
 ---@return boolean blocked, string|nil text
 exports("isBlocked", function(player, act, amount)
     return Desk.blocks(tonumber(player), act, amount)
 end)
 
---@ Opens a window from anywhere: "bills" or "pad"
+--@ Opens a window from anywhere: "bills", "pad" or "office"
 open("open", function(_, player, window)
     local index = Wire.WINDOWS[window or "bills"]
     return index ~= nil and Desk.open(tonumber(player), index)
