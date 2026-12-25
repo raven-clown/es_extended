@@ -1,13 +1,16 @@
 <script>
   import { onMount } from "svelte";
+  import Buttons from "./components/Buttons.svelte";
   import Line from "./components/Line.svelte";
   import Ring from "./components/Ring.svelte";
   import Battle from "./components/Battle.svelte";
-  import { cards } from "./lib/view.js";
-  import { dissolve } from "./lib/motion.js";
+  import { buttons } from "./lib/view.js";
+  import { dissolve, rise } from "./lib/motion.js";
   import { fetchNui, inGame, onNuiMessage } from "./lib/nui.js";
 
   const LOOKS = { line: Line, ring: Ring, battle: Battle };
+  // How wide the panel is, and with more buttons than it was made for
+  const WIDTH = { line: [720, 4, 900], ring: [640, 3, 860], battle: [720, 3, 900] };
 
   let config = $state.raw(null);
   let view = $state.raw(null);
@@ -62,33 +65,53 @@
     return stop;
   });
 
-  const list = $derived(view && config ? cards(view, gone, config, team) : []);
+  const list = $derived(view && config ? buttons(view, gone, config, team) : []);
   const Look = $derived(view ? (LOOKS[view.style] ?? Line) : null);
+  const width = $derived.by(() => {
+    const [usual, many, wide] = WIDTH[view?.style] ?? WIDTH.line;
+    return (view?.mode?.actions.length ?? 0) > many ? wide : usual;
+  });
 </script>
 
 {#if config && view}
   <main class:hidden in:dissolve={{ duration: 400 }} out:dissolve={{ duration: 220 }}>
     {#key view.style}
-      <div class="look" in:dissolve={{ duration: 250 }} out:dissolve={{ duration: 180 }}>
-        <Look {view} {gone} {config} {near} {team} {watched} {hold} {list} />
+      <div class="dock" style:--w={width} in:rise={{ delay: 60 }} out:dissolve={{ duration: 120 }}>
+        <div class="pane">
+          <Look {view} {gone} {config} {near} {team} {watched} />
+          <Buttons {list} keys={view.keys} {hold} />
+        </div>
       </div>
     {/key}
   </main>
 {/if}
 
 <style>
-  main,
-  .look {
+  main {
     position: absolute;
     inset: 0;
-    overflow: hidden;
-  }
-
-  main {
+    background: radial-gradient(70% 75% at 50% 45%, transparent 35%, rgba(5, 7, 12, 0.72)), linear-gradient(0deg, rgba(5, 7, 12, 0.72), transparent 34%);
     transition: opacity 150ms var(--ease);
   }
 
   main.hidden {
     opacity: 0;
+  }
+
+  .dock {
+    position: absolute;
+    left: calc(50% - var(--w) / 2 * var(--u));
+    bottom: calc(54 * var(--u));
+    width: calc(var(--w) * var(--u));
+    padding: calc(6 * var(--u));
+    border-radius: calc(16 * var(--u));
+    background: var(--frame);
+    box-shadow: inset 0 0 0 1px var(--frame-ring), 0 calc(24 * var(--u)) calc(60 * var(--u)) calc(-20 * var(--u)) rgba(0, 0, 0, 0.7);
+  }
+
+  .pane {
+    border-radius: calc(11 * var(--u));
+    overflow: hidden;
+    background: var(--glass-panel);
   }
 </style>

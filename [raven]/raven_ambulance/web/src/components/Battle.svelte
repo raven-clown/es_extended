@@ -1,32 +1,32 @@
 <script>
-  import Cards from "./Cards.svelte";
-  import SubtleNumber from "./SubtleNumber.svelte";
-  import { distance, fill, num } from "../lib/format.js";
+  import Facts from "./Facts.svelte";
+  import { num } from "../lib/format.js";
+  import { lives } from "../lib/view.js";
   import { dissolve } from "../lib/motion.js";
 
-  let { view, config, team, watched, hold, list } = $props();
+  let { view, gone, config, team, watched } = $props();
 
   const L = $derived(config.locale);
-  const about = $derived([view.weapon, view.health ? fill(L.left_health, { n: num(view.health) }) : null].filter(Boolean));
-  const near = $derived(team && team.meters !== false && team.meters !== undefined ? distance(team.meters, L) : null);
 </script>
 
-<div class="shade"></div>
-
-<div class="facts">
-  <section>
+<div class="row">
+  <div class="grow">
     {#if view.killer}
-      <span class="label">{L.killed_by}</span>
-      <b class="name">{view.killer}</b>
-      {#if about.length}
-        <span class="about">{#each about as fact, i (i)}<span>{fact}</span>{/each}</span>
-      {/if}
+      <small>{L.killed_by}</small>
+      <span class="name">{view.killer}</span>
+      <small class="how">
+        {#if view.weapon}<span class="weapon">{view.weapon}</span>{/if}
+        {#if view.health}<span class="hp"><i style:transform="scaleX({Math.min(1, view.health / 100)})"></i></span>{num(view.health)}{/if}
+      </small>
+    {:else}
+      <span class="name">{view.mode.label}</span>
+      <small>{lives(view.mode, L) ?? ""}</small>
     {/if}
-  </section>
-
-  <section class="middle">
-    {#if view.watch}
-      <span class="label">{L.watching}</span>
+  </div>
+  {#if view.watch}
+    <span class="cut"></span>
+    <div class="end">
+      <small>{L.watching}</small>
       <div class="watch">
         <kbd>{view.keys.back}</kbd>
         <span class="who">
@@ -34,87 +34,58 @@
         </span>
         <kbd>{view.keys.next}</kbd>
       </div>
-    {/if}
-  </section>
-
-  <section class="right">
-    {#if near}
-      <span class="label">{L.nearest}</span>
-      <b class="name">{near[0]}<SubtleNumber value={team.meters} format={() => near[1]} />{near[2]}</b>
-      <span class="about">{team.name || ""}</span>
-    {:else if team && team.alive === 0}
-      <span class="label">{L.alone}</span>
-    {/if}
-  </section>
+    </div>
+  {:else}
+    <Facts {L} mode={view.mode} {gone} {team} />
+  {/if}
 </div>
 
-<Cards {list} keys={view.keys} {hold} columns={3} />
-
 <style>
-  .shade {
-    position: absolute;
-    inset: 0;
-    background: radial-gradient(90% 90% at 50% 35%, transparent 50%, rgba(4, 6, 11, 0.6)),
-      linear-gradient(0deg, #04070c 4%, rgba(4, 7, 12, 0.9) 26%, transparent 48%);
+  .row {
+    gap: calc(16 * var(--u));
   }
 
-  .facts {
-    position: absolute;
-    left: var(--edge);
-    right: var(--edge);
-    bottom: calc(222 * var(--u));
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr);
-    align-items: end;
-    gap: calc(40 * var(--u));
+  .how {
+    display: flex;
+    align-items: center;
   }
 
-  section {
+  .weapon {
     min-width: 0;
-  }
-
-  .middle {
-    text-align: center;
-  }
-
-  .right {
-    text-align: right;
-  }
-
-  .label,
-  .about {
-    display: block;
+    margin-right: calc(8 * var(--u));
     overflow: hidden;
     text-overflow: ellipsis;
-    white-space: nowrap;
-    font-size: calc(19 * var(--u));
-    line-height: 1.6;
-    color: var(--text-2);
   }
 
-  .about span + span {
-    margin-left: calc(18 * var(--u));
-  }
-
-  .name {
-    display: block;
+  .hp {
+    flex: none;
+    width: calc(74 * var(--u));
+    height: calc(5 * var(--u));
+    margin-right: calc(8 * var(--u));
+    border-radius: calc(3 * var(--u));
+    background: rgba(255, 255, 255, 0.12);
     overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    font: 600 calc(48 * var(--u)) / 1.35 var(--font-head);
+  }
+
+  .hp i {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: #f0924a;
+    transform-origin: left;
   }
 
   .watch {
     display: flex;
     align-items: center;
-    justify-content: center;
-    gap: calc(24 * var(--u));
+    gap: calc(10 * var(--u));
+    margin-top: calc(5 * var(--u));
   }
 
   .who {
     display: grid;
-    min-width: calc(150 * var(--u));
-    max-width: calc(380 * var(--u));
+    width: calc(130 * var(--u));
+    text-align: center;
   }
 
   .who b {
@@ -122,19 +93,6 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    font: 600 calc(34 * var(--u)) / 1.5 var(--font-head);
-  }
-
-  kbd {
-    flex: none;
-    display: grid;
-    place-items: center;
-    min-width: calc(34 * var(--u));
-    height: calc(34 * var(--u));
-    padding: 0 calc(8 * var(--u));
-    border-radius: calc(6 * var(--u));
-    background: #0c0f16;
-    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.17), inset 0 calc(-3 * var(--u)) 0 rgba(255, 255, 255, 0.07);
-    font: 600 calc(16 * var(--u)) var(--font-head);
+    font: 600 calc(18 * var(--u)) / 1.4 var(--font-head);
   }
 </style>

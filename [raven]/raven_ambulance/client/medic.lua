@@ -11,7 +11,7 @@ local look <const> = type(Config.Menu) == "table" and Config.Menu or {}
 
 local medic = false
 local working = nil
---@ { [case] = blip }
+--@ { [kind of call] = { [case] = blip } }
 local blips = {}
 
 local function tell(key, ...)
@@ -251,11 +251,12 @@ RegisterNetEvent("raven_ambulance:work", function(code, ms, target)
     end
 end)
 
-local function forget(case)
-    if blips[case] and DoesBlipExist(blips[case]) then
-        RemoveBlip(blips[case])
+local function forget(kind, case)
+    local blip = blips[kind][case]
+    if blip and DoesBlipExist(blip) then
+        RemoveBlip(blip)
     end
-    blips[case] = nil
+    blips[kind][case] = nil
 end
 
 RegisterNetEvent("raven_ambulance:call", function(case, code, name, x, y, z, quiet)
@@ -264,7 +265,8 @@ RegisterNetEvent("raven_ambulance:call", function(case, code, name, x, y, z, qui
     if not rule then
         return
     end
-    forget(case)
+    blips[kind] = blips[kind] or {}
+    forget(kind, case)
     if rule.blip then
         local blip = AddBlipForCoord(x, y, z)
         SetBlipSprite(blip, rule.blip.sprite or 153)
@@ -274,11 +276,11 @@ RegisterNetEvent("raven_ambulance:call", function(case, code, name, x, y, z, qui
         BeginTextCommandSetBlipName("STRING")
         AddTextComponentSubstringPlayerName(L["blip_" .. kind])
         EndTextCommandSetBlipName(blip)
-        blips[case] = blip
+        blips[kind][case] = blip
         if kind ~= "medic" then
             SetTimeout(rule.seconds * 1000, function()
-                if blips[case] == blip then
-                    forget(case)
+                if blips[kind][case] == blip then
+                    forget(kind, case)
                 end
             end)
         end
@@ -288,14 +290,16 @@ RegisterNetEvent("raven_ambulance:call", function(case, code, name, x, y, z, qui
     end
 end)
 
---@ nil ends all of them, the medic is not on duty any more
+--@ nil ends all of the medics, this one is not on duty any more
 RegisterNetEvent("raven_ambulance:callEnd", function(case)
     if case then
-        forget(case)
+        for kind in pairs(blips) do
+            forget(kind, case)
+        end
         return
     end
-    for id in pairs(blips) do
-        forget(id)
+    for id in pairs(blips.medic or {}) do
+        forget("medic", id)
     end
 end)
 
@@ -319,8 +323,10 @@ end
 
 AddEventHandler("onResourceStop", function(name)
     if name == GetCurrentResourceName() then
-        for id in pairs(blips) do
-            forget(id)
+        for kind, list in pairs(blips) do
+            for id in pairs(list) do
+                forget(kind, id)
+            end
         end
     end
 end)

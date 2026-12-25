@@ -102,55 +102,39 @@ Config.Locale = {
     key_next = "Down: next teammate",
 }
 
---@ The screen while a player is down. {n} and {all} are numbers, {time} is minutes and seconds, {money} an amount. They can stand anywhere
+--@ The screen while a player is down. {n} and {all} are numbers, {time} is minutes and seconds. They can stand anywhere
 Config.Locale.ui = {
-    --@ Above the big number
-    until_up = "You are down and get up in",
-    waiting = "You are down for",
-    until_back = "You can respawn in",
-    ready = "Now",
-    nearest_medic = "The nearest medic",
+    --@ Above the numbers, keep them short
+    until_up = "You get up in",
+    waiting = "Down for",
+    on_duty = "Medics on duty",
+    nearest_medic = "Nearest medic",
+    people = "{n}",
     meters = "{n} m",
     kilometers = "{n} km",
-    --@ In its place on the right
-    call_first = "Call a medic to get help",
-    no_medics = "No medic is on duty",
-    called = "The medics know where you are",
 
+    --@ The buttons
     call = "Call a medic",
-    call_note = "They see where you are",
-    call_again = "Call a medic again",
     gang = "Call the gang",
-    gang_note = "Sends your place to {n} members",
     move = "Free the body",
-    move_note = "When you are stuck",
     giveup = "Give up",
-    giveup_note = "Hold, the hospital takes {money}",
-    giveup_free = "Hold, you wake up at a hospital",
-    --@ Under a button that has to wait
-    again = "Possible in {time}",
-
+    --@ Behind giving up while it has to wait
+    again = "in {time}",
     respawn = "Respawn",
-    respawn_note = "Back into the event",
     help = "Ask the team",
-    help_note = "They see where you are",
-    help_near = "The nearest is {n} m away",
     leave = "Leave the event",
-    leave_note = "Hold to leave",
-    leave_fee = "Hold, costs {money}",
     custom = "Choose",
-    votes = "{n} of {all}",
+    votes = "{n}/{all}",
 
-    ends = "Ends in",
-    team = "Your team",
-    alive = "{n} of {all}",
+    --@ An event
+    until_back = "Until you can respawn",
+    ready = "You can respawn",
     lives = "Respawns left: {n}",
     no_lives = "No respawns left",
+    team = "Team left",
+    ends = "Ends in",
 
     killed_by = "Taken down by",
-    left_health = "{n} % health left",
-    watching = "You watch",
+    watching = "Watching",
     own = "Yourself",
-    nearest = "The nearest teammate",
-    alone = "Nobody of your team stands",
 }

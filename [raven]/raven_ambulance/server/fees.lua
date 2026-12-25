@@ -93,7 +93,8 @@ local function take(row)
         return
     end
     local amount = math.min(row.fee, player.money(money.cash))
-    if amount <= 0 then
+    --@ The desk helps after it was paid. After a restart nobody stands there any more
+    if amount <= 0 or row.how == MedicWire.END.desk and not (row.ready and row.ready(player)) then
         step(row, Fees.DONE, 0)
         return
     end
@@ -107,6 +108,9 @@ local function take(row)
     end
     row.moved = os.time()
     Config.FrameworkNotify(player.source, "fee_cash", "info", amount)
+    if row.given then
+        row.given(player)
+    end
 end
 
 local function store(row)
@@ -177,7 +181,7 @@ function Fees.settle(row)
 end
 
 --@ The case is written, from now on its fee goes its way
----@param row table { id, patient, patientName, ended, place, how, fee, step }
+---@param row table { id, patient, patientName, ended, place, how, fee, step, ready = fun(player): boolean, given = fun(player) } the last two only from the desk
 function Fees.add(row)
     if row.step == Fees.DONE then
         return

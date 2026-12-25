@@ -1,7 +1,7 @@
 --@ Every part on its own: true, false, or a table with its options. What is off is gone from the screen and from the menu, no loop runs
 --@ for it, and the server refuses it
 
---@ screen      the full screen while a player is down. Off, only the time in a message of raven_notify is left
+--@ screen      the panel while a player is down. Off, only the time in a message of raven_notify is left
 --@             camera     turning the view around the body
 --@             grade      the world behind it loses its colors
 --@             medic      how far the next medic is, once one was called

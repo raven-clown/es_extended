@@ -6,8 +6,8 @@ All notable changes to raven_ambulance. Versions follow [semantic versioning](ht
 
 ### Added
 - Being down is decided by the server from the health it reads itself. It sets `isDead` of the player and keeps the time, also over leaving, joining again and a restart
-- A death screen with a heartbeat line, the time until getting up, how far the next medic is, and buttons for calling a medic, calling the own gang, moving a stuck body and giving up
-- Two more screens for events, a ring and one for team fights. Another script brings its own buttons, places, lives and waiting times with `setMode`
+- A small panel at the bottom of the screen with a heartbeat line, the time until getting up, how many medics are on duty, how far the next one is, and buttons for calling a medic, calling the own gang, moving a stuck body and giving up
+- Two more panels for events, a ring and one for team fights. Another script brings its own buttons, places, lives and waiting times with `setMode`
 - The time depends on how many medics are on duty, and gets shorter when they go off duty
 - A menu for medics: identity card, bringing back one or everybody around, health, a saline drip, writing a bill, carrying, and laying bodies down in front
 - Fees go out as bills of raven_billing for the account of the ambulance, or are taken in cash without it. A fee is written down first and never charged twice

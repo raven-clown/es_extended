@@ -121,9 +121,12 @@ end
 function DoesBlipExist(blip) return world.blips[blip] end
 function RemoveBlip(blip) world.blips[blip] = false end
 function HasCollisionLoadedAroundEntity() return true end
+function DoScreenFadeOut() world.dark = true end
+function DoScreenFadeIn() world.dark = false end
+function FreezeEntityPosition(_, on) world.frozen = on end
 for _, name in ipairs({
     "SetCamFov", "RenderScriptCams", "PointCamAtCoord", "StartExpensiveSynchronousShapeTestLosProbe", "SetTimecycleModifier", "SetTimecycleModifierStrength", "HideHudAndRadarThisFrame",
-    "ClearPedTasksImmediately", "FreezeEntityPosition", "RequestCollisionAtCoord", "ClearPedBloodDamage", "ResetPedVisibleDamage", "DoScreenFadeOut", "DoScreenFadeIn", "TaskTurnPedToFaceEntity",
+    "ClearPedTasksImmediately", "RequestCollisionAtCoord", "ClearPedBloodDamage", "ResetPedVisibleDamage", "TaskTurnPedToFaceEntity",
     "SetBlipSprite", "SetBlipColour", "SetBlipScale", "SetBlipAsShortRange", "BeginTextCommandSetBlipName", "AddTextComponentSubstringPlayerName", "EndTextCommandSetBlipName",
 }) do
     _G[name] = function() end
@@ -183,7 +186,7 @@ local function boot(change)
 end
 
 local function go(row, mode)
-    local full = { left = 180, since = 0, giveup = 180, medics = true, members = 4, call = 0, ring = 0, called = false, expires = true }
+    local full = { left = 180, since = 0, giveup = 180, medics = 3, members = 4, call = 0, ring = 0, called = false, expires = true }
     for key, value in pairs(row or {}) do
         full[key] = value
     end
@@ -245,7 +248,7 @@ test("a button only asks when it can be pressed, and not twice in a moment", fun
     key("call")
     eq(#world.sent, count)
     boot()
-    go({ call = 30, members = 0, medics = true })
+    go({ call = 30, members = 0, medics = 1 })
     key("call")
     key("gang")
     eq(last("ask"), nil)
@@ -323,6 +326,43 @@ test("a refresh keeps the screen and does not start over", function()
     go({ left = 60, giveup = 0 })
     pass(3100)
     eq(last("ask")[2], MedicWire.ASK.giveup)
+end)
+
+test("a button that is held is let go when its place gets another action, and follows its own", function()
+    local a, b, c = { id = "a", kind = "leave", hold = 2 }, { id = "b", kind = "custom" }, { id = "c", kind = "custom", key = "leave", hold = 2 }
+    boot()
+    go({ giveup = false }, { name = "airdrop", actions = { a, b } })
+    key("leave")
+    pass(500)
+    go({ giveup = false }, { name = "airdrop", actions = { c } })
+    eq(told("hold").ms, 0)
+    pass(3000)
+    eq(last("ask"), nil)
+    boot()
+    go({ giveup = false }, { name = "airdrop", actions = { a, b } })
+    key("leave")
+    pass(500)
+    go({ giveup = false }, { name = "airdrop", actions = { b, a } })
+    pass(2000)
+    eq(last("ask")[2], MedicWire.PLUS + 2)
+end)
+
+test("the revive of another script that the server accepts takes the screen away", function()
+    boot()
+    go()
+    world.peds[1].health, world.peds[1].dead = 200, false
+    hear("raven_ambulance:accepted")
+    pass(100)
+    eq({ world.out.isDown(), world.cam, world.page[#world.page].action, world.risen }, { false, false, "hide", nil })
+end)
+
+test("a stop while somebody is moved gives back the picture and the body", function()
+    boot()
+    go()
+    hear("raven_ambulance:up", 100, false, { 300.0, -500.0, 40.0, 90.0 })
+    eq(world.dark, true)
+    hear("onResourceStop", "raven_ambulance")
+    eq({ world.dark, world.frozen }, { false, false })
 end)
 
 test("getting up here gives back the body, the view and the controls", function()
@@ -493,6 +533,17 @@ test("calls stand on the map until they end, those of the gang for a while", fun
     hear("raven_ambulance:call", 9, MedicWire.CALL.medic, "Ivy", 1.0, 2.0, 3.0)
     hear("raven_ambulance:callEnd")
     eq(world.blips[4], false)
+end)
+
+test("a medic whose gang is called as well keeps the call of the medics", function()
+    boot()
+    hear("raven_ambulance:call", 7, MedicWire.CALL.medic, "Ivy", 1.0, 2.0, 3.0)
+    hear("raven_ambulance:call", 7, MedicWire.CALL.gang, "Ivy", 1.0, 2.0, 3.0)
+    pass(Config.Calls.gang.seconds * 1000 + 100)
+    eq({ world.blips[1], world.blips[2] }, { true, false })
+    hear("raven_ambulance:call", 7, MedicWire.CALL.gang, "Ivy", 1.0, 2.0, 3.0)
+    hear("raven_ambulance:callEnd", 7)
+    eq({ world.blips[1], world.blips[3] }, { false, false })
 end)
 
 test("stopping the resource leaves nothing behind", function()

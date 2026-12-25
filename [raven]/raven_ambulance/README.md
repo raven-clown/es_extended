@@ -1,17 +1,17 @@
 # raven_ambulance
 
-Being down and getting up again on raven_core. The server confirms a death and keeps its time, the player sees a full screen with real choices, medics treat for a bill, and every case is written down. Event scripts bring their own buttons and places.
+Being down and getting up again on raven_core. The server confirms a death and keeps its time, the player gets a small panel with what they can do, medics treat for a bill, and every case is written down. Event scripts bring their own buttons and places.
 
 It replaces esx_ambulancejob. Stop that one first.
 
 ## Features
 
-- A death screen with a heartbeat line, the time until getting up, who can be called and how far the next medic is
+- A panel at the bottom of the screen with a heartbeat line, the time until getting up, how many medics are on duty and how far the next one is. A button that has to wait shows its time
 - Calling a medic, calling the own gang, moving a body that is stuck, and giving up to wake up at the nearest hospital. A button that can do nothing is not shown
 - The camera turns around the body, the world behind it loses its colors
 - The time depends on how many medics are on duty. Jobs like the police can have a time of their own
 - Leaving, joining again and a restart keep the state and the time
-- Two screens for events: a ring, and one for team fights with who is alive, the nearest teammate, who did it and watching the others
+- Two more panels for events: one with a ring that runs out, and one for team fights with who is alive, the nearest teammate, who did it and watching the others
 - A menu for medics on duty: identity card, bringing back one person or everybody around, health, a saline drip, writing a bill, carrying, and laying bodies down in front
 - What a revive costs is chosen from a list, the fee goes out as a bill for the account of the ambulance
 - Every case is written down with place, times, medic and fee
@@ -29,7 +29,7 @@ It replaces esx_ambulancejob. Stop that one first.
 
 ## Requirements
 
-- raven_core 3.8.0 or newer with OneSync
+- raven_core 3.11.0 or newer with OneSync
 - [raven_lib](../../[core]/raven_lib/README.md) 1.12.0 or newer
 - oxmysql
 
@@ -89,7 +89,7 @@ On the server. What changes something answers `true`, or `false` and why. Call `
 | Export | |
 | --- | --- |
 | `isDown(player)` | |
-| `getDown(player)` | `nil` or `{ id, playerId, identifier, name, since, till, left, kind, coords, cause, killer, called, mode }` |
+| `getDown(player)` | `nil` or `{ id, playerId, identifier, name, since, till, left, kind, coords, cause, killer, called, mode }`. `killer` is a player id, and only there when the server saw who it was |
 | `revive(player, options)` | Brings somebody back. `options`: `by` a player id, `how` is `"admin"`, `"item"` or `"script"`, `health` and `armour` in percent, `at` a vector4, `place` a text for the case |
 | `heal(player, options)` | For somebody who is not down. `health` in percent on top, `armour` in percent |
 | `setMode(player, mode)` | The buttons and places of an event, see below |
@@ -135,7 +135,20 @@ exports.raven_ambulance:setMode(playerId, {
 | `save` | `false`: not kept over leaving and a restart |
 | `record` | `false`: not written down as a case |
 
-An action has a `kind`: `"respawn"` and `"leave"` move the player, `"help"` calls the team, `"custom"` only tells your script. `wait` counts from the death, `hold` is how long the key is held, `on = false` greys it out, `key` takes another key of `Config.Keys`. There are 6 actions at most.
+An action has a `kind`: `"respawn"` and `"leave"` move the player, `"help"` calls the team, `"custom"` only tells your script. There are 6 actions at most.
+
+| Field of an action | |
+| --- | --- |
+| `id` | Your name for it, comes back in `raven_ambulance:chose` |
+| `label`, `note` | The text on the button, and a short one next to it |
+| `key` | Another key of `Config.Keys` than the usual one of its kind |
+| `wait` | Seconds after the death until it works |
+| `hold` | Seconds the key is held |
+| `on` | `false` fades it and refuses it |
+| `at` | Where the player gets up. `"respawn"` without it is on the spot, `"leave"` at the nearest hospital |
+| `health`, `armour` | Percent after getting up |
+| `fee` | What it costs, as a bill or in cash like every other fee |
+| `count` | `{ 3, 8 }`: how many already chose it, for a vote. Set the mode again when it changes |
 
 Setting a mode with the same `name` again only updates the screen: used lives and the waiting time stay. A mode belongs to the resource that set it and is gone when that resource stops or the player leaves.
 
@@ -167,4 +180,4 @@ node ../unit/run.js "[raven]/raven_ambulance/tests/treat_test.lua"
 cd "../../[raven]/raven_ambulance/web" && npm install && node --test
 ```
 
-`fees_test.lua` stops the server at every step of a fee. `npm run dev` in `web/` shows the screens in a browser with made up data: `?screen=line`, `ring` or `battle`. `npm run build` writes `html/`.
+`fees_test.lua` stops the server at every step of a fee. `npm run dev` in `web/` shows the panels in a browser with made up data: `?screen=line`, `ring` or `battle`. `npm run build` writes `html/`.

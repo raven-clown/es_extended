@@ -1,24 +1,31 @@
-import { clock, fill, num } from "./format.js";
+import { distance, fill, num } from "./format.js";
 
 // Everything the screen says at one moment. gone is how many seconds passed since the game sent the view
 
 const left = (seconds, gone) => Math.max(0, Math.ceil(seconds - gone));
 
+const money = (config, fee) => (fee > 0 ? config.currency + num(fee) : undefined);
+
+// time is how the seconds are written that are missing. Only one button is the one to press now, the first of these that can be pressed
+function button(list, key, seconds, gone, title, more) {
+  list.push({ key, wait: left(seconds, gone), title, time: "{time}", ...more });
+}
+
+function light(list, names) {
+  const found = names.map((name) => list.find((entry) => entry.key === name)).find((entry) => entry && entry.wait === 0);
+  if (found) found.main = true;
+  return list;
+}
+
 function usual(view, gone, config) {
   const L = config.locale;
   const list = [];
-  const add = (key, wait, title, note, more) => {
-    const missing = left(wait, gone);
-    list.push({ key, wait: missing, title, note: missing > 0 ? fill(L.again, { time: clock(missing) }) : note, ...more });
-  };
-  if (view.canCall && view.medics) add("call", view.call, view.called ? L.call_again : L.call, L.call_note);
-  if (view.members > 0) add("gang", view.ring, L.gang, fill(L.gang_note, { n: num(view.members) }));
-  if (view.move) add("move", view.moveIn, L.move, L.move_note);
-  if (view.giveup !== false) {
-    const note = config.giveup > 0 ? fill(L.giveup_note, { money: config.currency + num(config.giveup) }) : L.giveup_free;
-    add("leave", view.giveup, L.giveup, note, { danger: true });
-  }
-  return list;
+  const medics = view.canCall && view.medics > 0;
+  if (medics) button(list, "call", view.call, gone, L.call);
+  if (view.members > 0) button(list, "gang", view.ring, gone, L.gang);
+  if (view.move) button(list, "move", view.moveIn, gone, L.move);
+  if (view.giveup !== false) button(list, "leave", view.giveup, gone, L.giveup, { time: L.again, note: money(config, config.giveup), danger: true });
+  return light(list, medics ? (view.called ? [] : ["call"]) : ["gang"]);
 }
 
 function ofMode(view, gone, config, team) {
@@ -28,33 +35,30 @@ function ofMode(view, gone, config, team) {
   for (const action of mode.actions) {
     const { kind } = action;
     if (!action.on || (kind === "respawn" && mode.lives === 0)) continue;
-    const wait = left(action.wait - view.since, gone);
-    let note = action.note;
+    let { note } = action;
     if (!note && action.count) note = fill(L.votes, { n: action.count[0], all: action.count[1] });
-    if (!note && kind === "help" && team?.meters !== false && team?.meters !== undefined && mode.style !== "battle") note = fill(L.help_near, { n: num(team.meters) });
-    if (!note && kind === "leave" && action.fee > 0) note = fill(L.leave_fee, { money: config.currency + num(action.fee) });
-    if (!note && (kind !== "leave" || action.hold > 0)) note = L[`${kind}_note`];
+    if (!note && kind === "help" && typeof team?.meters === "number") note = distance(team.meters, L).join("");
+    if (!note && kind === "leave") note = money(config, action.fee);
     // The ring already counts down to the respawn
-    if (wait > 0 && (kind !== "respawn" || mode.style !== "ring")) note = fill(L.again, { time: clock(wait) });
-    list.push({ key: action.key, wait, title: action.label ?? L[kind], note, danger: kind === "leave", main: kind === "respawn" });
+    const time = kind === "respawn" && mode.style === "ring" ? undefined : "{time}";
+    button(list, action.key, action.wait - view.since, gone, action.label ?? L[kind], { time, note, danger: kind === "leave" });
   }
-  if (view.canCall && view.medics && mode.call && !list.some((card) => card.key === "call")) {
-    const wait = left(view.call, gone);
-    list.push({ key: "call", wait, title: view.called ? L.call_again : L.call, note: wait > 0 ? fill(L.again, { time: clock(wait) }) : L.call_note });
-  }
-  if (list.length && !list.some((card) => card.main) && !list[0].danger) list[0].main = true;
-  return list;
+  if (view.canCall && view.medics > 0 && mode.call && !list.some((entry) => entry.key === "call")) button(list, "call", view.call, gone, L.call);
+  // Leaving is on the right
+  list.sort((a, b) => Number(a.danger ?? false) - Number(b.danger ?? false));
+  const respawn = mode.actions.find((action) => action.kind === "respawn")?.key;
+  return light(list, [respawn, ...list.filter((entry) => !entry.danger).map((entry) => entry.key)]);
 }
 
-export const cards = (view, gone, config, team) => (view.mode ? ofMode(view, gone, config, team) : usual(view, gone, config));
+export const buttons = (view, gone, config, team) => (view.mode ? ofMode(view, gone, config, team) : usual(view, gone, config));
 
-// The big time: counting down to getting up, or how long the player lies there when nothing ends it
+// The time on the left: counting down to getting up, or how long the player lies there when nothing ends it
 export function big(view, gone) {
   if (view.left === false) return { down: false, seconds: Math.floor(view.since + gone) };
   return { down: true, seconds: left(view.left, gone) };
 }
 
-// The ring in the middle: until the respawn of the mode, or like big without one
+// The ring of an event: until the respawn, or like big without one
 export function ring(view, gone) {
   const action = view.mode.actions.find((entry) => entry.kind === "respawn" && entry.on);
   if (action && view.mode.lives !== 0) {
@@ -65,11 +69,17 @@ export function ring(view, gone) {
   return { kind: time.down ? "until_up" : "waiting", seconds: time.seconds, part: time.down ? time.seconds / Math.max(1, view.since + view.left) : 0 };
 }
 
+export function lives(mode, locale) {
+  if (mode.lives === undefined) return null;
+  return mode.lives > 0 ? fill(locale.lives, { n: num(mode.lives) }) : locale.no_lives;
+}
+
 // Where the medic stands on the line, 0 is next to the player and 1 the far end
 export const along = (meters, most) => Math.max(0, Math.min(1, (Number(meters) || 0) / Math.max(1, most)));
 
-export function side(view, near, locale) {
-  if (near !== false && near !== undefined) return null;
-  if (view.called) return locale.called;
-  return view.medics ? locale.call_first : locale.no_medics;
+// The right side: how far the next medic is once they were called, before that how many are on duty
+export function side(view, near) {
+  if (!view.canCall) return { kind: null, value: 0 };
+  if (view.called && typeof near === "number") return { kind: "near", value: near };
+  return { kind: "duty", value: Number(view.medics) || 0 };
 }

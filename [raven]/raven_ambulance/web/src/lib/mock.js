@@ -19,7 +19,7 @@ const action = (kind, key, more) => ({ kind, key, wait: 0, hold: 0, on: true, fe
 const long = has("long");
 
 const base = {
-  keys, left: value("left", 1906), since: has("wait") ? 40 : 794, called: has("called") || has("near"), medics: !has("nomedic"), members: has("nogang") ? 0 : 11,
+  keys, left: value("left", 1906), since: has("wait") ? 40 : 794, called: has("called") || has("near"), medics: has("nomedic") ? false : 3, members: has("nogang") ? 0 : 11,
   call: has("called") || has("near") ? 112 : 0, ring: 0, giveup: has("wait") ? 140 : 0, move: true, canCall: true, moveIn: 0, watch: false,
 };
 if (has("noexpire")) base.left = false;
@@ -32,7 +32,7 @@ const views = {
       label: long ? pick("The great airdrop of the northern harbour and all its islands", "ศึกชิงกล่องเสบียงกลางอ่าวท่าเรือฝั่งเหนือและหมู่เกาะรอบนอกทั้งหมด") : "Airdrop",
       style: "ring", ends: 200, lives: has("nolives") ? 0 : 2, watch: false, team: true, call: has("many"),
       actions: [
-        action("respawn", "respawn", { wait: has("ready") ? 0 : value("back", 10), note: pick("At the meeting point of your team, full health", "วาปไปจุดรวมพลของทีม เลือดเต็ม") }),
+        action("respawn", "respawn", { wait: has("ready") ? 0 : value("back", 10), note: long ? pick("At the meeting point of your team", "จุดรวมพลของทีม") : "" }),
         action("help", has("many") ? "vote" : "call"),
         action("leave", "leave", { hold: 3 }),
         ...(has("many") ? [action("custom", "gang", { label: pick("Drop your bag", "ทิ้งกระเป๋า"), note: "", count: [1, 3] })] : []),
@@ -45,7 +45,7 @@ const views = {
       label: "Battle", style: "battle", watch: true, team: true, call: false,
       actions: [
         action("help", "respawn", { label: pick("Ask for a revive", "ขอชุบ") }),
-        action("custom", "vote", { label: pick("Vote to give up this round", "โหวตยอมแพ้รอบนี้"), count: [1, 3] }),
+        action("custom", "vote", { label: pick("Give up the round", "ยอมแพ้รอบ"), count: [1, 3] }),
         action("leave", "leave", { hold: 3, label: pick("Leave the match", "ออกจากแมตช์") }),
       ],
     },

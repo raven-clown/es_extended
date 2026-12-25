@@ -18,6 +18,8 @@ local spawned = false
 --@ { [name of a key] = GetGameTimer } when it was used, and the one that is held
 local used, held = {}, nil
 local moveReady = 0
+--@ The picture is dark while they are taken somewhere else
+local moving = false
 --@ Teammates who can be watched: { ids, names }, and the place of the one on the screen, 0 for the own body
 local team, watching = { ids = {}, names = {} }, 0
 
@@ -42,7 +44,7 @@ local function button(name)
                 if not action.on or action.kind == "respawn" and mode.lives == 0 then
                     return nil
                 end
-                return { hold = action.hold, wait = wait, code = Wire.PLUS + i }
+                return { hold = action.hold, wait = wait, code = Wire.PLUS + i, id = ("%s %s %s"):format(action.kind, action.fee, action.label) }
             end
         end
     end
@@ -120,14 +122,17 @@ Keys.listen(function(name, down)
         use(name, found.code)
         return
     end
-    local mine, ms = { name = name }, math.floor(found.hold * 1000)
+    local mine, ms = { name = name, id = found.id }, math.floor(found.hold * 1000)
     held = mine
     Screen.tell("hold", { key = name, ms = ms })
     SetTimeout(ms, function()
         if held == mine and state then
-            held = nil
-            Screen.tell("hold", { key = name, ms = 0 })
-            use(name, found.code)
+            letGo()
+            --@ Its place in the list can be another one by now
+            local still = button(name)
+            if still and still.id == mine.id and still.wait <= 0 then
+                use(name, still.code)
+            end
         end
     end)
 end)
@@ -216,7 +221,8 @@ RegisterNetEvent("raven_ambulance:down", function(row, mode, stamp)
     end
     local before = state
     state = { row = Wire.down.unpack(row), mode = mode and Mode.unpack(mode) or nil, stamp = stamp, at = GetGameTimer(), run = before and before.run or {} }
-    if held and not button(held.name) then
+    local still = held and button(held.name)
+    if held and not (still and still.id == held.id) then
         letGo()
     end
     lieDown()
@@ -265,10 +271,14 @@ local function finish()
     RavenHooks.run("OnUp")
 end
 
+--@ Another script got them up and Config.Death.others allows it
+RegisterNetEvent("raven_ambulance:accepted", finish)
+
 --@ Stands up here or somewhere else. The server told the anti-cheat already
 RegisterNetEvent("raven_ambulance:up", function(health, armour, place)
     local ped = PlayerPedId()
     if place then
+        moving = true
         DoScreenFadeOut(250)
         Wait(300)
     end
@@ -302,6 +312,7 @@ RegisterNetEvent("raven_ambulance:up", function(health, armour, place)
     ResetPedVisibleDamage(ped)
     TriggerServerEvent("raven_ambulance:risen")
     if place then
+        moving = false
         DoScreenFadeIn(400)
     end
 end)
@@ -353,7 +364,14 @@ function Down.logout()
 end
 
 AddEventHandler("onResourceStop", function(name)
-    if name == GetCurrentResourceName() and state then
+    if name ~= GetCurrentResourceName() then
+        return
+    end
+    if moving then
+        FreezeEntityPosition(PlayerPedId(), false)
+        DoScreenFadeIn(0)
+    end
+    if state then
         state = nil
         grade(false)
         Camera.stop(false)

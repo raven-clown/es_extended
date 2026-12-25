@@ -10,13 +10,17 @@ local function answer(playerId, ok, why, value)
     end
 end
 
-AddEventHandler(Config.EventRoute.playerDeath, function(data)
+RegisterNetEvent(Config.EventRoute.playerDeath, function(data)
     local playerId = tonumber(source)
     if playerId and playerId > 0 then
         Down.hint(playerId, data)
     end
 end)
 
+--@ { [playerId] = true } who came before the tables were read
+local early = {}
+
+---@param started boolean|nil they were here before this resource
 local function join(playerId, started)
     playerId = tonumber(playerId)
     local player = playerId and Config.FrameworkPlayer(playerId)
@@ -29,10 +33,14 @@ local function join(playerId, started)
         CreateThread(function()
             Down.join(playerId, started)
         end)
+    else
+        early[playerId] = true
     end
 end
 
-AddEventHandler(Config.EventRoute.serverPlayerLoaded, join)
+AddEventHandler(Config.EventRoute.serverPlayerLoaded, function(playerId)
+    join(playerId)
+end)
 
 for _, name in ipairs({ Config.EventRoute.serverSetJob, Config.EventRoute.serverSetDuty }) do
     AddEventHandler(name, function(playerId)
@@ -43,6 +51,7 @@ end
 --@ They are still in memory when the framework says that they leave
 AddEventHandler(Config.EventRoute.playerDropped, function(playerId)
     playerId = tonumber(playerId)
+    early[playerId] = nil
     Treat.leave(playerId)
     Desk.leave(playerId)
     Down.leave(playerId)
@@ -50,8 +59,8 @@ AddEventHandler(Config.EventRoute.playerDropped, function(playerId)
     Medics.leave(playerId)
 end)
 
-Medics.onChange(function(_, on, count)
-    Down.medicsChanged(on, count)
+Medics.onChange(function(_, _, count)
+    Down.medicsChanged(count)
 end)
 
 --@ The client is ready. Nothing in it is believed, it only gets what it should see
@@ -172,8 +181,9 @@ Calls.start()
 Config.DatabaseReady(function()
     Cases.start(function()
         for _, id in ipairs(GetPlayers()) do
-            join(id, true)
+            join(id, not early[tonumber(id)])
         end
+        early = {}
         TriggerEvent("raven_ambulance:ready")
     end)
 end)

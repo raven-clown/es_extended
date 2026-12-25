@@ -189,7 +189,7 @@ function W.enter(id, identifier, x)
     live.source, live.identifier, live.coords, live.duty, live.health, live.bag = id, identifier, vector3(x or 0.0, 0.0, 0.0), true, 200, {}
     live.status = { hunger = 50, thirst = 50 }
     W.players[id] = live
-    W.fire("esx:playerLoaded", id)
+    W.fire("esx:playerLoaded", id, { source = id, identifier = identifier }, false)
     W.run(100)
     return live
 end
@@ -206,9 +206,16 @@ end
 --@ The game of a player says that they died, and the server sees no health
 function W.kill(id, data)
     W.players[id].health = 0
-    source = id
-    W.fire("esx:onPlayerDeath", data or {})
+    W.client(id, "esx:onPlayerDeath", data or {})
     W.run(50)
+end
+
+--@ An event from the game of a player only arrives where it was registered as one
+function W.client(id, name, ...)
+    if W.net[name] then
+        source = id
+        W.fire(name, ...)
+    end
 end
 
 function W.duty(id, on)
@@ -224,6 +231,7 @@ function AddEventHandler(name, fn)
     table.insert(handlers[name], fn)
 end
 function RegisterNetEvent(name, fn)
+    W.net[name] = true
     if fn then
         AddEventHandler(name, fn)
     end
@@ -301,11 +309,27 @@ end
 function GetPedCauseOfDeath()
     return 0
 end
-function GetPedSourceOfDeath()
-    return 0
+--@ hitBy is the ped 1000 + id or the car 5000 + id of a player
+function GetPedSourceOfDeath(ped)
+    return W.players[ped - 1000].hitBy or 0
 end
-function DoesEntityExist()
-    return false
+function DoesEntityExist(entity)
+    return entity > 1000
+end
+function GetEntityType(entity)
+    return entity > 5000 and 2 or 1
+end
+function GetPedInVehicleSeat(vehicle)
+    return vehicle - 4000
+end
+function IsPedAPlayer(ped)
+    return ped < 5000
+end
+function NetworkGetEntityOwner(ped)
+    return ped - 1000
+end
+function GetPlayerRoutingBucket(id)
+    return W.players[tonumber(id)].bucket or 0
 end
 function GetCurrentResourceName()
     return "raven_ambulance"
@@ -642,7 +666,7 @@ end
 
 function W.boot(change)
     W.down, W.change = nil, change or W.change
-    handlers = {}
+    handlers, W.net = {}, {}
     W.events, W.flags, W.said, W.sent, W.heard, W.logs, W.out, W.exempt, W.console = {}, {}, {}, {}, {}, {}, {}, {}, {}
     Config = nil
     local function say(_, text, ...)

@@ -1,162 +1,174 @@
 <script>
-  import { dissolve } from "../lib/motion.js";
+  import { onMount } from "svelte";
+  import { dissolve, reduced } from "../lib/motion.js";
 
   // at is the place of the medic, 0 to 1, null without one
   let { at = null } = $props();
 
-  const BEAT = "h40l9 -13l9 13h12l7 11l11 -74l12 106l9 -43h15l12 -16l14 16";
-  const trace = `M0 74${BEAT.repeat(16)}`;
+  const PERIOD = 92;
+  const BEATS = 7;
+  const MS = 836;
+  const MIDDLE = 32;
+  const hump = (x, place, width, height) => -height * Math.exp(-(((x - place) / width) ** 2));
+  const beat = (x) => {
+    const t = ((x % PERIOD) + PERIOD) % PERIOD;
+    return hump(t, 22, 3.4, 3.2) + hump(t, 33.5, 1.3, -4.5) + hump(t, 38, 2, 25) + hump(t, 42.8, 1.9, -13) + hump(t, 60, 5.4, 5.6);
+  };
+  const trace = Array.from({ length: PERIOD * BEATS + 1 }, (_, x) => `${x ? "L" : "M"}${x} ${(MIDDLE + beat(x)).toFixed(1)}`).join("");
+
+  let lines = [];
+  let dot;
   let last = $state(1);
   $effect(() => {
     if (at !== null) last = at;
   });
+
+  onMount(() => {
+    if (reduced()) return undefined;
+    const run = { duration: MS, iterations: Infinity };
+    const running = lines.map((line) => line.animate([{ transform: "translateX(0)" }, { transform: `translateX(calc(${-PERIOD} * var(--u)))` }], run));
+    // The same curve as the line, so the dot stays on it
+    running.push(dot.animate(Array.from({ length: PERIOD + 1 }, (_, x) => ({ transform: `translateY(calc(${beat(x).toFixed(2)} * var(--u)))` })), run));
+    const now = document.timeline.currentTime;
+    for (const animation of running) animation.startTime = now;
+    return () => running.forEach((animation) => animation.cancel());
+  });
 </script>
 
-<div class="line">
-  <div class="own">
-    <svg class="trace" viewBox="0 0 2400 130" fill="none">
-      <path d={trace} stroke="rgb(var(--accent-rgb))" stroke-width="4" stroke-linejoin="round" />
-    </svg>
+{#snippet line(i, stroke)}
+  <svg viewBox="0 0 {PERIOD * BEATS} 64" fill="none" bind:this={lines[i]} {stroke} stroke-linejoin="round">
+    <path d={trace} stroke-width="7" opacity="0.18" />
+    <path d={trace} stroke-width="2.2" />
+  </svg>
+{/snippet}
+
+<div class="pulse" class:near={at !== null}>
+  <div class="fade">
+    <div class="own">
+      {@render line(0, "rgb(var(--accent-rgb))")}
+      <div class="bright">{@render line(1, "#d6f3ff")}</div>
+    </div>
   </div>
-  <div class="way"></div>
-  <span class="head"><i></i></span>
+  <div class="head"><i bind:this={dot}></i></div>
   {#if at !== null}
-    <div class="lane" style:--at={last} in:dissolve={{ duration: 250 }} out:dissolve={{ duration: 180 }}>
-      <div class="come"><span class="tail"></span><span class="medic"></span></div>
+    <div class="lane" style:--at={last} in:dissolve={{ duration: 250, delay: 250 }} out:dissolve={{ duration: 150 }}>
+      <div class="clip">
+        <span class="way"></span>
+        <span class="behind"></span>
+      </div>
+      <span class="medic"><i></i></span>
     </div>
   {/if}
 </div>
 
 <style>
-  .line {
-    --start: 41.6vw;
-    --mid: calc(74 * var(--u));
+  .pulse {
+    --end: 100%;
+    position: relative;
+    height: calc(64 * var(--u));
+  }
+
+  .fade,
+  .head {
     position: absolute;
-    left: 0;
-    right: 0;
-    bottom: calc(194 * var(--u));
-    height: calc(130 * var(--u));
+    inset: 0 calc(10 * var(--u)) 0 0;
+  }
+
+  .fade {
+    overflow: hidden;
+    -webkit-mask-image: linear-gradient(90deg, transparent, #000 26%);
+    mask-image: linear-gradient(90deg, transparent, #000 26%);
   }
 
   .own {
     position: absolute;
-    inset: 0 auto 0 0;
-    width: var(--start);
+    inset: 0;
     overflow: hidden;
-    -webkit-mask-image: linear-gradient(90deg, transparent, #000 85%);
-    mask-image: linear-gradient(90deg, transparent, #000 85%);
   }
 
-  .trace {
+  .own,
+  .head {
+    transition: transform 900ms var(--ease);
+  }
+
+  .near .own,
+  .near .head {
+    transform: translateX(-54%);
+  }
+
+  .bright {
+    position: absolute;
+    inset: 0;
+    -webkit-mask-image: linear-gradient(90deg, transparent 55%, #000);
+    mask-image: linear-gradient(90deg, transparent 55%, #000);
+  }
+
+  svg {
     position: absolute;
     top: 0;
-    left: calc(var(--start) - 2250 * var(--u));
-    width: calc(2400 * var(--u));
-    height: calc(130 * var(--u));
-    animation: run 1.9s linear infinite;
+    right: calc(-92 * var(--u));
+    width: calc(644 * var(--u));
+    height: calc(64 * var(--u));
   }
 
-  @keyframes run {
-    to {
-      transform: translateX(calc(-150 * var(--u)));
-    }
-  }
-
-  .head {
-    position: absolute;
-    left: var(--start);
-    top: var(--mid);
-    animation: beat 1.9s linear infinite;
-  }
-
-  .head::before,
   .head i {
-    content: "";
     position: absolute;
+    right: calc(-3 * var(--u));
+    top: calc(29 * var(--u));
+    width: calc(6 * var(--u));
+    height: calc(6 * var(--u));
     border-radius: 50%;
-  }
-
-  .head::before {
-    inset: calc(-18 * var(--u));
-    background: rgba(var(--accent-rgb), 0.3);
-  }
-
-  .head i {
-    inset: calc(-8 * var(--u));
     background: #fff;
-  }
-
-  /* The same corners as the line, so the dot stays on it */
-  @keyframes beat {
-    0%, 26.67% { transform: translateY(0); }
-    32.67% { transform: translateY(calc(-13 * var(--u))); }
-    38.67%, 46.67% { transform: translateY(0); }
-    51.33% { transform: translateY(calc(11 * var(--u))); }
-    58.67% { transform: translateY(calc(-63 * var(--u))); }
-    66.67% { transform: translateY(calc(43 * var(--u))); }
-    72.67%, 82.67% { transform: translateY(0); }
-    90.67% { transform: translateY(calc(-16 * var(--u))); }
-    100% { transform: translateY(0); }
-  }
-
-  .way {
-    position: absolute;
-    left: calc(var(--start) + 24 * var(--u));
-    right: 0;
-    top: calc(var(--mid) - 1.5 * var(--u));
-    height: calc(3 * var(--u));
-    background: repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.28) 0 calc(3 * var(--u)), transparent calc(3 * var(--u)) calc(16 * var(--u)));
+    box-shadow: 0 0 0 calc(4 * var(--u)) rgba(var(--accent-rgb), 0.3);
   }
 
   .lane {
     position: absolute;
-    left: calc(var(--start) + 62 * var(--u));
-    right: calc(var(--edge) + 34 * var(--u));
-    top: var(--mid);
-    height: 0;
+    left: calc(46% + 8 * var(--u));
+    right: 0;
+    top: calc(31 * var(--u));
+    height: calc(2 * var(--u));
   }
 
-  .come {
+  .clip {
     position: absolute;
-    left: 0;
-    width: 100%;
-    transform: translateX(calc(var(--at) * 100%));
+    inset: 0;
+    overflow: hidden;
+  }
+
+  .way,
+  .behind {
+    position: absolute;
+    inset: 0;
     transition: transform 900ms var(--ease);
   }
 
-  .tail {
-    position: absolute;
-    left: 0;
-    width: 100vw;
-    top: calc(-3.5 * var(--u));
-    height: calc(7 * var(--u));
-    background: linear-gradient(#1f8659, #1f8659) center / 100% calc(3 * var(--u)) no-repeat, #04070c;
+  .way {
+    background: repeating-linear-gradient(270deg, transparent 0 calc(7 * var(--u)), rgba(255, 255, 255, 0.3) calc(7 * var(--u)) calc(9 * var(--u)));
+    transform: translateX(calc(var(--at) * 100% - 100% - 13 * var(--u)));
+  }
+
+  .behind {
+    background: rgba(var(--ok-rgb), 0.5);
+    transform: translateX(calc(var(--at) * 100% + 13 * var(--u)));
   }
 
   .medic {
     position: absolute;
-    left: 0;
-    top: 0;
+    left: calc(14 * var(--u));
+    right: calc(14 * var(--u));
+    top: 50%;
+    transform: translateX(calc(var(--at) * 100%));
+    transition: transform 900ms var(--ease);
   }
 
-  .medic::before {
-    content: "";
+  .medic i {
     position: absolute;
-    inset: calc(-34 * var(--u));
+    left: calc(-11 * var(--u));
+    top: calc(-11 * var(--u));
+    width: calc(22 * var(--u));
+    height: calc(22 * var(--u));
     border-radius: 50%;
-    background: radial-gradient(closest-side, var(--ok) 0 61%, #0f3a2a 63% 98%, transparent 100%);
-  }
-
-  .medic::after {
-    content: "";
-    position: absolute;
-    inset: calc(-9 * var(--u));
-    background: linear-gradient(#06281a, #06281a) center / 100% calc(5 * var(--u)) no-repeat, linear-gradient(#06281a, #06281a) center / calc(5 * var(--u)) 100% no-repeat;
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .head {
-      transform: none;
-    }
+    background: linear-gradient(#06281a, #06281a) center / calc(10 * var(--u)) calc(2.6 * var(--u)) no-repeat, linear-gradient(#06281a, #06281a) center / calc(2.6 * var(--u)) calc(10 * var(--u)) no-repeat, var(--ok);
   }
 </style>

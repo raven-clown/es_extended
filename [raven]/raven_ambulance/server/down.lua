@@ -67,6 +67,13 @@ function Down.coords(playerId)
     return ped and ped ~= 0 and GetEntityCoords(ped) or nil
 end
 
+--@ Meters between two players, nil when one has no body or they are in different routing buckets
+---@return number|nil
+function Down.gap(a, b)
+    local at, there = Down.coords(a), Down.coords(b)
+    return at and there and GetPlayerRoutingBucket(a) == GetPlayerRoutingBucket(b) and #(at - there) or nil
+end
+
 local function flag(playerId, value)
     Player(playerId).state:set("isDead", value, true)
 end
@@ -102,10 +109,11 @@ function Down.show(playerId)
     end
     local now, entry = os.time(), Modes.of(playerId)
     local mode = entry and entry.mode
+    local medics = features.call and (not mode or mode.call) and Medics.count() or 0
     local row = {
         left = Time.left(down.till, now), since = Down.lain(down), expires = expires(playerId), called = down.called > 0,
         giveup = not mode and features.giveup and math.max(0, settings.giveup.after - Down.lain(down)) or false,
-        medics = features.call and (not mode or mode.call) and Medics.count() > 0 or false,
+        medics = medics > 0 and medics or false,
         members = not mode and down.members or false,
         call = math.max(0, down.callAgain - now), ring = math.max(0, down.ringAgain - now),
     }
@@ -126,7 +134,7 @@ local function finishLay(playerId, down)
     RavenHooks.run("Downed", playerId, about)
 end
 
---@ data is what the player's game said about it. The server knows the killer and the weapon by itself most of the time
+--@ data is what the player's game said about it. Only the weapon is taken from it, and only when the server does not know it
 local function readKiller(playerId, data)
     local ped = GetPlayerPed(playerId)
     local cause = math.tointeger(GetPedCauseOfDeath(ped)) or 0
@@ -134,11 +142,11 @@ local function readKiller(playerId, data)
         cause = math.tointeger(tonumber(data.deathCause)) or 0
     end
     local source, killer = GetPedSourceOfDeath(ped), nil
+    if source and source ~= 0 and DoesEntityExist(source) and GetEntityType(source) == 2 then
+        source = GetPedInVehicleSeat(source, -1)
+    end
     if source and source ~= 0 and DoesEntityExist(source) then
         killer = IsPedAPlayer(source) and NetworkGetEntityOwner(source) or nil
-    end
-    if not killer and type(data) == "table" and data.killedByPlayer then
-        killer = math.tointeger(tonumber(data.killerServerId))
     end
     if killer == playerId or killer and not GetPlayerName(killer) then
         killer = nil
@@ -238,7 +246,9 @@ function Down.raise(playerId, how, options)
     local send = { options.health or 100, options.armour or false, place and { place.x, place.y, place.z, place.w or 0.0 } or false }
     rising[playerId] = { at = GetGameTimer(), tries = 1, send = send }
     flag(playerId, false)
-    if how ~= "accepted" then
+    if how == "accepted" then
+        TriggerClientEvent("raven_ambulance:accepted", playerId)
+    else
         TriggerClientEvent("raven_ambulance:up", playerId, table.unpack(send, 1, 3))
     end
 
@@ -299,7 +309,9 @@ function Down.giveUp(playerId)
         return false, "too_early"
     end
     local rule = settings.giveup
-    return Down.raise(playerId, "giveup", { place = Down.hospital(down), health = rule.health, least = rule.least, fee = rule.fee })
+    return Down.raise(playerId, "giveup", { place = Down.hospital(down), health = rule.health, least = rule.least, fee = rule.fee, check = function()
+        return not Modes.of(playerId)
+    end })
 end
 
 local function chose(playerId, name, action)
@@ -383,7 +395,13 @@ function Down.join(playerId, started)
     end
     local saved = Cases.of(identifier, here)
     loading[playerId] = nil
-    if not saved or not here() or downs[playerId] then
+    if not here() or downs[playerId] then
+        return
+    elseif not saved then
+        --@ They died while this resource did not run
+        if started then
+            Down.hint(playerId)
+        end
         return
     end
     local now = os.time()
@@ -398,6 +416,10 @@ function Down.join(playerId, started)
         Down.raise(playerId, "accepted", { sure = true })
         rising[playerId] = nil
         return
+    end
+    local till = Time.shorter(settings.wait, down, Medics.count(), now)
+    if till then
+        down.till, down.kind = till, Time.FEW
     end
     Cases.change(down)
     finishLay(playerId, down)
@@ -415,10 +437,9 @@ function Down.leave(playerId)
     rising[playerId], seen[playerId], loading[playerId] = nil, nil, nil
 end
 
---@ Fewer medics are on duty, or the last one went and the first one came
-function Down.medicsChanged(on, count)
+--@ The screen says how many medics are on duty, and with fewer of them the time gets shorter
+function Down.medicsChanged(count)
     local now = os.time()
-    local edge = count == 0 or on and count == 1
     for playerId, down in pairs(downs) do
         local till = Time.shorter(settings.wait, down, count, now)
         if till then
@@ -427,7 +448,8 @@ function Down.medicsChanged(on, count)
                 Cases.change(down)
             end
         end
-        if till or edge then
+        local entry = Modes.of(playerId)
+        if till or features.call and (not entry or entry.mode.call) then
             Down.show(playerId)
         end
     end
@@ -435,7 +457,9 @@ end
 
 local function expire(playerId, down)
     local rule = settings.expire
-    local ok = Down.raise(playerId, "expired", { place = rule.hospital and Down.hospital(down) or nil, health = rule.health, least = rule.least, fee = rule.fee })
+    local ok = Down.raise(playerId, "expired", { place = rule.hospital and Down.hospital(down) or nil, health = rule.health, least = rule.least, fee = rule.fee, check = function()
+        return expires(playerId)
+    end })
     if not ok then
         down.again = os.time() + 5
     end

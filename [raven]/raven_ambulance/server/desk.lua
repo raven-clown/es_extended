@@ -9,6 +9,8 @@ local LAG <const> = 250
 
 --@ { [playerId] = token }
 local busy = {}
+--@ { [identifier] = true } treated as soon as their cash was taken
+local waiting = {}
 
 ---@return boolean ok, string|nil why
 local function possible(player)
@@ -35,7 +37,7 @@ end
 
 function Desk.run(playerId)
     local player, rule = Config.FrameworkPlayer(playerId), settings.desk
-    if not player or busy[playerId] then
+    if not player or busy[playerId] or waiting[player.identifier] then
         return false, "busy"
     end
     local ok, why = possible(player)
@@ -61,14 +63,30 @@ function Desk.run(playerId)
             end
             return
         end
-        local at, now = Down.coords(playerId), os.time()
-        TriggerClientEvent("raven_ambulance:heal", playerId, rule.health)
-        --@ Cash, also with bills: it is taken as soon as the case is written
-        Cases.close(player.identifier, nil, {
-            id = Cases.number(), how = MedicWire.END.desk, patient = player.identifier, patientName = player.name(), since = now, ended = now, x = at.x, y = at.y, z = at.z, fee = rule.price,
-            step = rule.price > 0 and Fees.CASH or Fees.DONE,
+        local at, now, identifier = Down.coords(playerId), os.time(), player.identifier
+        local function given(payer)
+            waiting[identifier] = nil
+            TriggerClientEvent("raven_ambulance:heal", payer.source, rule.health)
+            Config.FrameworkNotify(payer.source, "done_desk", "success")
+        end
+        local free = rule.price <= 0
+        waiting[identifier] = not free or nil
+        --@ Cash, also with bills. They are helped once it was taken
+        Cases.close(identifier, nil, {
+            id = Cases.number(), how = MedicWire.END.desk, patient = identifier, patientName = player.name(), since = now, ended = now, x = at.x, y = at.y, z = at.z, fee = rule.price,
+            step = free and Fees.DONE or Fees.CASH, given = given,
+            ready = function(payer)
+                local still, reason = possible(payer)
+                if not still then
+                    waiting[identifier] = nil
+                    Config.FrameworkNotify(payer.source, reason, "error", reason == "no_money" and rule.price or nil)
+                end
+                return still
+            end,
         })
-        Config.FrameworkNotify(playerId, "done_desk", "success")
+        if free then
+            given(player)
+        end
     end)
     return true
 end

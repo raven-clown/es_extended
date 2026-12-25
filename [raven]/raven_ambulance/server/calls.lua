@@ -173,17 +173,11 @@ Medics.onChange(function(medicId, on)
     end
 end)
 
-local function gap(a, b)
-    local x, y, z = a.x - b.x, a.y - b.y, a.z - b.z
-    return math.sqrt(x * x + y * y + z * z)
-end
-
 --@ Meters to the next medic on duty
-local function nearest(at)
+local function nearest(playerId)
     local best
     for medicId in pairs(Medics.all()) do
-        local there = not Down.of(medicId) and Down.coords(medicId)
-        local meters = there and gap(at, there)
+        local meters = not Down.of(medicId) and Down.gap(playerId, medicId)
         if meters and (not best or meters < best) then
             best = meters
         end
@@ -192,8 +186,7 @@ local function nearest(at)
 end
 
 local function lookMedic(playerId, down)
-    local at = Down.coords(playerId)
-    local meters = at and nearest(at)
+    local meters = nearest(playerId)
     meters = meters and math.floor(meters) or false
     if meters == down.near or meters and down.near and math.abs(meters - down.near) < STEP then
         return
@@ -207,12 +200,11 @@ local function lookTeam(playerId, down, mode)
     if mode.watch then
         Config.FrameworkExemptCamera(playerId, LOOK_MS * 3)
     end
-    local at, alive, best, bestId = Down.coords(playerId), {}, nil, nil
+    local alive, best, bestId = {}, nil, nil
     for _, memberId in ipairs(mode.team) do
-        local there = memberId ~= playerId and not Down.of(memberId) and Down.coords(memberId)
-        if there then
+        if memberId ~= playerId and not Down.of(memberId) and Down.coords(memberId) then
             alive[#alive + 1] = memberId
-            local meters = at and gap(at, there)
+            local meters = Down.gap(playerId, memberId)
             if meters and (not best or meters < best) then
                 best, bestId = meters, memberId
             end

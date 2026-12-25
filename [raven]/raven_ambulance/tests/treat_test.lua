@@ -328,6 +328,42 @@ test("the desk helps while no medic is there, for cash", function()
     eq(W.told(1), "too_far")
 end)
 
+test("the desk helps nobody who can not pay any more, and everybody who paid", function()
+    start(function(config)
+        config.Features.desk = true
+        config.Desk.points = { { coords = vec3(0, 0, 0) } }
+    end)
+    W.duty(11, false)
+    local live = W.players[1]
+    live.health = 120
+    W.events["raven_ambulance:desk"](1)
+    W.dead = true
+    W.seconds(7)
+    eq({ live.health, live.money.money }, { 120, 5000 })
+    live.money.money, W.dead = 100, nil
+    W.seconds(6)
+    eq({ live.health, live.money.money, W.told(1), W.case().paid }, { 120, 100, "no_money", 0 })
+    live.money.money = 5000
+    W.events["raven_ambulance:desk"](1)
+    W.seconds(8)
+    eq({ live.health, live.money.money, W.told(1) }, { 200, 4300, "done_desk" })
+end)
+
+test("nobody is reached in another world of the server", function()
+    start()
+    W.enter(2, "ben", 2.0)
+    W.players[1].bucket = 7
+    W.kill(1)
+    W.kill(2)
+    W.treat(11, "revive", 1, 1)
+    eq({ W.isDead(1), W.told(11), #W.flags }, { true, "too_far", 0 })
+    W.treat(11, "gather", nil, 1)
+    eq({ W.count("lay", 1), W.count("lay", 2) }, { 0, 1 })
+    W.treat(11, "group")
+    eq({ W.isDead(1), W.isDead(2) }, { true, false })
+    eq(W.last("near", 1), nil)
+end)
+
 test("the exports heal and count", function()
     start()
     W.players[1].health = 120

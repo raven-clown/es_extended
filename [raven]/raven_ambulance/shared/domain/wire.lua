@@ -17,7 +17,7 @@ Wire.DO = { "revive", "group", "heal", "saline", "card", "carry", "drop", "gathe
 Wire.ENDS = { "medic", "group", "expired", "giveup", "respawn", "leave", "admin", "item", "script", "heal", "saline", "desk", "accepted" }
 
 --@ Somebody went down, or their screen changed: left and since are seconds, giveup is seconds until it is possible or false, members how
---@ many of the gang are here, medics whether one is on duty, call and ring the seconds until they can be asked again
+--@ many of the gang are here, medics how many are on duty or false, call and ring the seconds until they can be asked again
 Wire.down = RavenRow.new({ "left", "since", "giveup", "medics", "members", "call", "ring", "called", "killer", "weapon", "health", "expires" })
 
 --@ What a call on the map belongs to

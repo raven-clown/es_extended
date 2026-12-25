@@ -19,13 +19,8 @@ local gathered, helped = {}, {}
 --@ What each thing needs: from raise = the patient is down, true or false, nil for both
 local NEEDS <const> = { revive = true, group = true, heal = false }
 
-local function gap(a, b)
-    local at, there = Down.coords(a), Down.coords(b)
-    return at and there and #(at - there) or nil
-end
-
 local function near(medicId, targetId, meters)
-    local distance = gap(medicId, targetId)
+    local distance = Down.gap(medicId, targetId)
     return distance ~= nil and distance <= meters + settings.slack, distance
 end
 

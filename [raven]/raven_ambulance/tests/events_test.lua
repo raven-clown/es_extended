@@ -40,7 +40,8 @@ end
 test("a mode is on the screen, and there is no time to wait for", function()
     start()
     eq({ W.out.setMode(1, battle()) }, { true })
-    W.kill(1, { killedByPlayer = true, killerServerId = 2, deathCause = 453432689 })
+    W.players[1].hitBy = 1002
+    W.kill(1, { deathCause = 453432689 })
     local row, mode = W.screen(1)
     eq({ row.expires, row.giveup, row.killer, row.health, row.weapon }, { false, false, "ben", 100, 453432689 })
     eq({ mode.label, mode.style, mode.lives, #mode.actions, mode.ends }, { "Harbour", "battle", 2, 4, 600 })

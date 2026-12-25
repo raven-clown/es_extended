@@ -35,8 +35,7 @@ end)
 
 test("a game that only says it died changes nothing", function()
     start()
-    source = 1
-    W.fire("esx:onPlayerDeath", {})
+    W.client(1, "esx:onPlayerDeath", {})
     W.seconds(5)
     eq({ W.isDead(1), W.size(W.downs) }, { false, 0 })
 end)
@@ -77,7 +76,7 @@ test("with three medics the time is long, and short again when one leaves", func
     start()
     medics()
     W.kill(1)
-    eq({ W.screen(1).left, W.screen(1).medics }, { 2700, true })
+    eq({ W.screen(1).left, W.screen(1).medics }, { 2700, 3 })
     W.seconds(100)
     W.duty(13, false)
     eq({ W.screen(1).left, W.out.getDown(1).kind, W.downs.anna.kind }, { 180, MedicWait.FEW, MedicWait.FEW })
@@ -91,7 +90,11 @@ test("the last medic takes the button away and the first one brings it", functio
     W.kill(1)
     eq(W.screen(1).medics, false)
     W.enter(11, "doc")
-    eq(W.screen(1).medics, true)
+    eq(W.screen(1).medics, 1)
+    W.enter(12, "dora")
+    eq(W.screen(1).medics, 2)
+    W.duty(12, false)
+    eq(W.screen(1).medics, 1)
     W.duty(11, false)
     eq(W.screen(1).medics, false)
 end)
@@ -223,7 +226,91 @@ test("others = accept takes the revive of another script", function()
     W.kill(1)
     W.players[1].health = 200
     W.seconds(2)
-    eq({ W.isDead(1), W.players[1].health, W.count("up", 1) }, { false, 200, 0 })
+    eq({ W.isDead(1), W.players[1].health, W.count("up", 1), W.count("accepted", 1) }, { false, 200, 0, 1 })
+end)
+
+test("the death a game reports counts without the scan", function()
+    start(function(config)
+        config.Death.scan = 0
+    end)
+    W.kill(1)
+    eq(W.isDead(1), true)
+end)
+
+test("the killer is who the server sees, not who the game names", function()
+    start()
+    W.enter(2, "ben")
+    W.kill(1, { killedByPlayer = true, killerServerId = 2, deathCause = 5 })
+    eq({ W.out.getDown(1).killer, W.out.getDown(1).cause }, { nil, 5 })
+    --@ On foot, and by the car they drove
+    for _, entity in ipairs({ 1002, 5002 }) do
+        W.call(W.out.revive, 1)
+        W.events["raven_ambulance:risen"](1)
+        W.players[1].hitBy = entity
+        W.kill(1)
+        eq(W.out.getDown(1).killer, 2)
+    end
+end)
+
+test("somebody who joins while the tables are not ready is down all the same", function()
+    start()
+    W.kill(1)
+    W.quit(1)
+    W.crash()
+    W.dead = true
+    W.boot()
+    W.seconds(2)
+    W.enter(1, "anna").fresh = true
+    W.dead = nil
+    W.seconds(8)
+    eq({ W.isDead(1), W.size(W.cases) }, { true, 0 })
+end)
+
+test("somebody who died while the resource was away is down after the start", function()
+    start()
+    W.players[1].health = 0
+    W.restart(5)
+    W.seconds(1)
+    eq({ W.isDead(1), W.size(W.downs) }, { true, 1 })
+end)
+
+test("the long time gets shorter for who comes back to a server without medics", function()
+    start()
+    medics()
+    W.kill(1)
+    W.quit(1)
+    for id = 11, 13 do
+        W.duty(id, false)
+    end
+    W.enter(1, "anna").fresh = true
+    W.seconds(1)
+    eq({ W.out.getDown(1).left <= 180, W.downs.anna.kind }, { true, MedicWait.FEW })
+    fine()
+end)
+
+test("a mode that starts while a hook is asked stops giving up and the end of the time", function()
+    for _, pressed in ipairs({ true, false }) do
+        start(function(config)
+            config.GiveUp.after = 0
+        end, function(hooks)
+            hooks.WillRevive = function()
+                Wait(3000)
+                return true
+            end
+        end)
+        W.kill(1)
+        if pressed then
+            CreateThread(function()
+                W.events["raven_ambulance:ask"](1, MedicWire.ASK.giveup)
+            end)
+            W.seconds(1)
+        else
+            W.seconds(182)
+        end
+        eq((W.out.setMode(1, { name = "battle" })), true)
+        W.seconds(4)
+        eq({ W.isDead(1), W.size(W.cases) }, { true, 0 })
+    end
 end)
 
 test("nobody but the server changes isDead", function()
@@ -243,8 +330,7 @@ test("a client that gets up late is told again and not taken for dead", function
     W.kill(1)
     W.players[1].stubborn = true
     W.call(W.out.revive, 1)
-    source = 1
-    W.fire("esx:onPlayerDeath", {})
+    W.client(1, "esx:onPlayerDeath", {})
     W.seconds(6)
     eq({ W.isDead(1), W.count("up", 1) >= 2 }, { false, true })
     W.players[1].stubborn = nil
