@@ -628,8 +628,8 @@ test("the game of who was brought along has a moment to put them together again"
     carrying(BODY)
     world.players[1].at = vector3(3000.0, 0.0, 0.0)
     pass(1000)
-    for i = 1, 3 do
-        world.players[1].at = vector3(3000.0 + i * 8.0, 0.0, 0.0)
+    for i = 1, 4 do
+        world.players[1].at = vector3(3000.0 + i * 8.5, 0.0, 0.0)
         pass(900)
     end
     carries(1, 2)
@@ -711,10 +711,49 @@ test("the old place the server has of who is attached does not leave them alone 
     eq(world.flags, {})
 end)
 
+test("a script that teleports a while after the dimension leaves nobody behind either", function()
+    for _, wait in ipairs({ 2300, 2700, 3600 }) do
+        carrying(BODY)
+        world.players[1].bucket = 7
+        pass(wait - 100)
+        world.players[1].at = vector3(1500.0, 0.0, 0.0)
+        pass(100)
+        send(1, "release")
+        pass(8000)
+        eq({ world.players[2].bucket, world.players[2].at.x }, { 7, 1500.0 }, wait)
+    end
+end)
+
+test("who was put down next to their carrier in the new dimension stays there", function()
+    for _, finish in ipairs({ function() send(1, "release") end, function() world.api.release(1) end }) do
+        carrying(BODY)
+        world.players[1].bucket = 7
+        pass(3000)
+        finish()
+        world.players[1].at = vector3(14.0, 0.0, 0.0)
+        pass(5000)
+        eq({ world.players[2].bucket, world.players[2].at.x }, { 7, 2.0 })
+        eq(world.fetched, {})
+    end
+end)
+
+test("a second portal works while the server has an old place of who is attached", function()
+    carrying(BODY)
+    world.players[2].attached = 101
+    world.players[1].bucket = 7
+    pass(100)
+    world.players[1].at = vector3(60.0, 0.0, 0.0)
+    pass(10000)
+    world.players[1].bucket = 8
+    pass(3000)
+    carries(1, 2)
+    eq(world.players[2].bucket, 8)
+end)
+
 test("the way back is forgotten once both are there", function()
     carrying(BODY)
     world.players[1].bucket = 7
-    pass(4000)
+    pass(7000)
     drop(1)
     pass(5000)
     eq(world.players[2].bucket, 7)

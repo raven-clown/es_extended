@@ -57,8 +57,9 @@ local function examine(hold, now)
     end
     local at = GetEntityCoords(me.ped)
     local gap = #(at - GetEntityCoords(other.ped))
-    HoldFollow.watch(hold, me, other, at, gap, now)
-    local reason, far = Rules.over(hold, me, other, GetEntityAttachedTo(other.ped) == me.ped, gap, limits.gap, now, People.inZone(hold.carrier, at))
+    local together = GetEntityAttachedTo(other.ped) == me.ped
+    HoldFollow.watch(hold, me, other, at, gap, together, now)
+    local reason, far = Rules.over(hold, me, other, together, gap, limits.gap, now, People.inZone(hold.carrier, at))
     if reason == "apart" and HoldFollow.dimension(hold, me, other, now) or far and HoldFollow.fetch(hold, at, now) then
         return
     elseif reason then

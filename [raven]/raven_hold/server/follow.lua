@@ -13,6 +13,10 @@ local LEAST <const> = 30.0
 local LATE <const> = 5000
 --@ How long after a new dimension the server can still have the old place of the carrier, in ms
 local LAND <const> = 1500
+--@ How long a script can take between the new dimension and the new place, behind a black screen for example, in ms
+local SCREEN <const> = 5000
+--@ Being attached proves that they are together only after the game had time for it, in ms
+local SETTLED <const> = 4000
 --@ After these who was carried belongs to where the carrier is now. After any other end they go back
 local WITH <const> = { put_down = true, freed = true, vehicle = true, zone = true, cuffed = true, carrier_dead = true, died = true }
 
@@ -34,15 +38,19 @@ end
 --@ Every look tells where the two are
 ---@param me table What People.look returned for the carrier
 ---@param gap number Metres between them, by their places alone
-function Follow.watch(hold, me, other, at, gap, now)
+---@param together boolean The game has the one attached to the other
+function Follow.watch(hold, me, other, at, gap, together, now)
     local from, since = hold.place or hold.at, hold.stood or hold.seen
     local fast = (me.vehicle or hold.drove) and DRIVE or FOOT
     hold.place, hold.stood, hold.drove = at, now, me.vehicle
-    if gap <= near then
-        hold.lost, hold.leapt = nil, nil
-        if hold.trip and me.bucket == other.bucket and now - hold.trip.since >= LAND then
+    if gap <= near or together and now - (hold.settles or hold.since) >= SETTLED then
+        hold.lost = nil
+        if hold.trip and me.bucket == other.bucket and now - hold.trip.since >= SCREEN then
             hold.trip = nil
         end
+    end
+    if gap <= near then
+        hold.leapt = nil
     elseif #(at - from) > math.max(LEAST, fast * (now - since) / 1000) then
         hold.leapt = now
     end
@@ -85,16 +93,16 @@ function Follow.over(hold, reason)
         if not side or side.bucket ~= trip.to or math.min(#(here - trip.from), #(here - trip.seen)) > LEAST then
             return
         end
-        local me = WITH[reason] and People.look(hold.carrier)
-        if not me or me.bucket ~= trip.to then
+        local me = reason ~= "forbidden" and People.look(hold.carrier)
+        local at = me and me.bucket == trip.to and GetEntityCoords(me.ped)
+        if at and #(at - here) <= LEAST then
+            return
+        elseif not at or not WITH[reason] then
             Config.FrameworkDimension(id, trip.back, true)
             return
         end
-        local at = GetEntityCoords(me.ped)
-        if #(at - here) > near then
-            HoldAfter.moved(id, at)
-            Config.FrameworkExempt(id, Setup.brought)
-            put(id, at)
-        end
+        HoldAfter.moved(id, at)
+        Config.FrameworkExempt(id, Setup.brought)
+        put(id, at)
     end)
 end
