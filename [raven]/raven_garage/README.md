@@ -11,7 +11,7 @@ Garages, an impound lot and police impound for raven_core, on the standard `owne
 - Per garage options, each free, priced or hidden: spawn, refuel, repair, open the trunk, rename, spawn a vehicle parked in another garage
 - Store points: press the key in the zone or store as soon as the driver enters it. Fuel, health, dirt, broken doors and windows and the state of each tyre are kept and put back on spawn
 - Impound lot with three choices: pound only, pound with repair, or send the vehicle to an allowed garage. A cheaper collect price for players holding an item, and free reasons (event vehicles by default)
-- Police `/impound` for the vehicle in front of the officer
+- Police `/impound` for the vehicle in front of the officer, on duty only (`Config.Impound.duty`). raven_police has it in its menu
 - Garages limited to jobs and grades, per vehicle type (car, boat, aircraft, heli)
 - Vehicles spawn on the server through OneSync, with the first free spot and a few seconds of ghost mode
 - Owners are kept in memory while they are online, so opening a garage does not query the database

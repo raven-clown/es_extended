@@ -956,6 +956,8 @@ RegisterNetEvent("raven_garage:impound", function(netId)
     local player = Config.FrameworkPlayer(playerId)
     if not player or not gradeOk(player, cfg.jobs) or not cfg.jobs then
         return notify(playerId, "no_access")
+    elseif cfg.duty == true and player.job.onDuty == false then
+        return notify(playerId, "off_duty")
     end
 
     local entity = NetworkGetEntityFromNetworkId(netId)
