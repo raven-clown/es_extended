@@ -1,22 +1,25 @@
 <script>
   import { onMount, untrack } from "svelte";
   import Empty from "../components/Empty.svelte";
-  import { onScreen } from "../lib/calls.svelte.js";
+  import { onScreen, onTop } from "../lib/calls.svelte.js";
   import { lens } from "../lib/lens.svelte.js";
   import { fade } from "../lib/motion.js";
   import { send } from "../lib/nui.js";
   import { loadPhotos } from "../lib/photos.svelte.js";
   import { goHome, phone, t } from "../lib/phone.svelte.js";
+  import { share } from "../lib/share.svelte.js";
 
   // The phone goes away while the camera is on. What is in here is only seen when the camera can not start
   let { active } = $props();
   let off = $state(false);
-  const here = $derived(active && phone.shown && !phone.locked && !phone.ring && !onScreen());
+  // A call or somebody nearby with an offer needs the phone, the camera waits until that is over
+  const here = $derived(active && phone.shown && !phone.locked && !phone.ring && !onScreen() && !onTop() && !share.offer);
 
   async function start() {
     off = false;
     const got = await send("camera", { on: true });
     if (!here) return;
+    if (got.on === true) lens.run += 1;
     lens.on = got.on === true;
     off = !lens.on;
   }

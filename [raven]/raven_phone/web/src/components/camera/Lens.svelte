@@ -4,7 +4,7 @@
   import Hint from "./Hint.svelte";
   import { glass } from "../../lib/glass.js";
   import { middle, PLAIN, ratio, zoomText } from "../../lib/look.js";
-  import { keyText, pressed } from "../../lib/lens.svelte.js";
+  import { keyText, pressed } from "../../lib/keys.js";
   import { fade, rise } from "../../lib/motion.js";
   import { send } from "../../lib/nui.js";
   import { added, photos } from "../../lib/photos.svelte.js";
@@ -12,7 +12,6 @@
   import { complain, phone, pictureUrl, t } from "../../lib/phone.svelte.js";
 
   const C = phone.cfg.camera;
-  const P = phone.cfg.pictures;
   const K = C.keys;
   const LOOKS = [{ name: "none", ...PLAIN }, ...C.looks];
   const SHAPES = C.shapes.filter((name) => ratio(name, 1));
@@ -124,8 +123,8 @@
       await frames(2);
       const all = view.size();
       const part = middle(all.width, all.height, cut.w / cut.h);
-      const k = Math.min(1, P.side / Math.max(part.w, part.h));
-      const size = { width: Math.round(part.w * k), height: Math.round(part.h * k) };
+      // In full size, making it smaller afterwards is smooth
+      const size = { width: Math.round(part.w), height: Math.round(part.h) };
       view.draw({ ...size, part: { x: all.width / 2, y: all.height / 2, w: part.w, h: part.h }, look: LOOKS[look] });
       picture = document.createElement("canvas");
       Object.assign(picture, size);
@@ -238,7 +237,7 @@
 
 <svelte:window bind:innerWidth={wide} bind:innerHeight={tall} onkeydowncapture={down} onkeyup={up} onblur={still} onphone:camera={told} />
 
-<div class="lens" transition:fade={{}} aria-hidden="true">
+<div class="lens" transition:fade|global={{}} aria-hidden="true">
   <canvas class="look" class:on={look > 0 && !busy} bind:this={canvas} style:clip-path="inset({y * u}px {x * u}px)"></canvas>
   <div class="all" style:width="{W}px" style:height="{H}px" style:transform="scale({u})">
     <i class="shade" style:clip-path="polygon(evenodd, 0 0, 100% 0, 100% 100%, 0 100%, 0 0, {x}px {y}px, {x + cut.w}px {y}px, {x + cut.w}px {y + cut.h}px, {x}px {y + cut.h}px, {x}px {y}px)"></i>

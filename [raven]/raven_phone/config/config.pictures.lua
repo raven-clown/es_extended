@@ -44,6 +44,8 @@ Config.Pictures = {
     hourly = 20,
     --@ Links one character may load within an hour, with those that were looked at and not kept
     links = 40,
+    --@ Pictures one character may move into the trash and back within an hour, each time the server copies the files
+    moves = 200,
 
     --@ Albums of one character and the letters of a name
     albums = 20,

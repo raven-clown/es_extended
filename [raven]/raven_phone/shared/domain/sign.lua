@@ -35,6 +35,21 @@ function Sign.address(url)
     return host, path
 end
 
+local lastFor, lastKey
+
+--@ The key of a day is always the same, only the last one is kept
+local function keyOf(r, day)
+    local mark = table.concat({ r.secret, day, r.region }, "\n")
+    if mark ~= lastFor then
+        local key = Sign.hmac("AWS4" .. r.secret, day)
+        for _, part in ipairs({ r.region, "s3", "aws4_request" }) do
+            key = Sign.hmac(key, part)
+        end
+        lastFor, lastKey = mark, key
+    end
+    return lastKey
+end
+
 --@ The body is not part of the signature, https keeps it safe on its way. A hash over megabytes would hold up the server
 ---@param r table { method, host, path, region, key, secret, now = os.time() }
 ---@return table headers
@@ -45,11 +60,7 @@ function Sign.headers(r)
     local signed = "host;x-amz-content-sha256;x-amz-date"
     local request = table.concat({ r.method, r.path, "", "host:" .. r.host, "x-amz-content-sha256:" .. BODY, "x-amz-date:" .. time, "", signed, BODY }, "\n")
     local text = table.concat({ "AWS4-HMAC-SHA256", time, scope, Secret.sha256(request) }, "\n")
-    local key = Sign.hmac("AWS4" .. r.secret, day)
-    for _, part in ipairs({ r.region, "s3", "aws4_request" }) do
-        key = Sign.hmac(key, part)
-    end
-    local mark = Sign.hmac(key, text):gsub(".", function(c)
+    local mark = Sign.hmac(keyOf(r, day), text):gsub(".", function(c)
         return ("%02x"):format(c:byte())
     end)
     return {

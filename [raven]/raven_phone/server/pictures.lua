@@ -8,6 +8,8 @@ local P <const>, F <const> = Config.Pictures, Config.Features
 local HOLD_MS <const> = 60000
 local TICKET_MS <const> = 30000
 local HOLD_BYTES <const> = 64 * 1024 * 1024
+--@ Files asked for at the same time, only a store lets them wait
+local READS <const> = 32
 
 --@ Loaded links that wait for the player: { [key] = { data, kind, ends } }
 local held = {}
@@ -17,12 +19,14 @@ local tickets = {}
 local loading = 0
 --@ Players whose link or upload is on its way
 local busy = {}
+--@ Characters with an upload that is being saved, and files that are being read for players
+local sending, reading = {}, 0
 --@ Characters whose pictures are changing, and files that are being moved. One after the other for each of them
 local saving, locked = {}, {}
 --@ How often a phone was erased. A ticket from before is worth nothing
 local erased = {}
 --@ When a character loaded links and added pictures within the last hour. Taking a picture away does not give the try back
-local recent = { link = {}, add = {} }
+local recent = { link = {}, add = {}, move = {} }
 
 local seed = { os.time(), os.clock(), GetGameTimer(), tostring({}), tostring(print) }
 for i = 1, 8 do
@@ -175,6 +179,9 @@ function Pictures.ticket(person, bytes, small, own)
     if math.type(bytes) ~= "integer" or math.type(small) ~= "integer" or bytes < 32 or small < 32 or bytes > P.size * 1024 or small > P.smallSize * 1024 then
         return nil, "picture_big"
     end
+    if sending[person.uid] then
+        return nil, "picture_busy"
+    end
     local why = full(person)
     if why then
         return nil, why
@@ -221,12 +228,17 @@ end
 --@ The same files under another name. The old ones stay
 ---@return boolean copied, boolean|nil missing true: it is certain that there is nothing to copy
 local function copy(from, to)
+    local files = {}
     for _, ending in ipairs({ ".webp", "_s.webp" }) do
         local data, missing = Config.StorageRead(from .. ending)
         if not data and (not missing or ending == ".webp") then
             return false, missing
         end
-        if data and not Config.StorageSave(to .. ending, data) then
+        files[ending] = data
+    end
+    Config.DatabaseLeave({ to })
+    for ending, data in pairs(files) do
+        if not Config.StorageSave(to .. ending, data) then
             return false
         end
     end
@@ -234,14 +246,18 @@ local function copy(from, to)
 end
 
 local sweeping, again, planned = false, false, false
+--@ Files just deleted go first, and the ones that failed go last and wait longer each time: { [name] = { at, wait } }
+local first, later = {}, {}
+--@ The name a file gets is the same in every try, or a store that takes nothing leaves a row behind each time
+local newName = {}
 
 --@ A picture in the trash gets a name nobody knows
 ---@return boolean done
 local function hide(row, name)
-    local hidden = PhoneSecret.short(key())
-    locked[hidden] = true
+    local hidden = newName[name] or PhoneSecret.short(key())
+    newName[name] = hidden
+    take(locked, hidden)
     local ok, done = pcall(function()
-        Config.DatabaseLeave({ hidden })
         local copied, missing = copy(name, hidden)
         if missing then
             --@ Without its file there is nothing to bring back
@@ -251,6 +267,9 @@ local function hide(row, name)
         return copied and Config.DatabaseHidePicture(row.id, name, hidden) ~= nil
     end)
     locked[hidden] = nil
+    if ok and done == true then
+        newName[name] = nil
+    end
     --@ The new name was skipped while it was locked. After a failure the next try is later, not now
     again = again or ok and done == true
     return ok and done == true
@@ -269,62 +288,100 @@ local function settle(name)
     if use == nil and not removeFiles(name) then
         return false
     end
+    if type(use) ~= "table" then
+        newName[name] = nil
+    end
     --@ A picture deleted at this moment keeps its row, whoever deleted it looks again
     return type(use) ~= "table" and Config.DatabaseDropLeftover(name, use == true) ~= nil
 end
 
-local AT_ONCE <const>, GIVE_UP <const>, RETRY_MS <const> = 4, 4, 300000
+local AT_ONCE <const>, GIVE_UP <const>, RETRY_MS <const>, WAIT_MOST_MS <const> = 4, 4, 300000, 3600000
 
----@return boolean done false when something has to be tried again
+---@param names string[]
+---@param failed integer So many failed in this pass before
+---@return integer failed
+local function settleAll(names, failed)
+    local place, running = 0, AT_ONCE
+    for _ = 1, AT_ONCE do
+        CreateThread(function()
+            while place < #names and failed < GIVE_UP do
+                place = place + 1
+                local name = names[place]
+                --@ Whoever works with it looks again afterwards
+                if not locked[name] then
+                    locked[name] = true
+                    local ok, done = pcall(settle, name)
+                    locked[name] = nil
+                    if ok and done then
+                        later[name] = nil
+                    else
+                        failed = failed + 1
+                        local wait = later[name] and math.min(later[name].wait * 2, WAIT_MOST_MS) or RETRY_MS
+                        later[name] = { at = GetGameTimer() + wait, wait = wait }
+                    end
+                end
+            end
+            running = running - 1
+        end)
+    end
+    while running > 0 do
+        Wait(20)
+    end
+    return failed
+end
+
+--@ A few files that always fail do not keep the others from their turn
+---@return integer failed, boolean waits true: something is left for a later pass
 local function pass()
-    local failed, after = 0, ""
+    local now = {}
+    for name in pairs(first) do
+        now[#now + 1] = name
+    end
+    first = {}
+    local failed = settleAll(now, 0)
+    local due, after, waits = {}, "", false
     while failed < GIVE_UP do
         local rows = Config.DatabaseLeftovers(after, 50)
         if #rows == 0 then
             break
         end
         after = rows[#rows].name
-        local place, running = 0, AT_ONCE
-        for _ = 1, AT_ONCE do
-            CreateThread(function()
-                while place < #rows and failed < GIVE_UP do
-                    place = place + 1
-                    local name = rows[place].name
-                    --@ Whoever works with it looks again afterwards
-                    if not locked[name] then
-                        locked[name] = true
-                        local ok, done = pcall(settle, name)
-                        locked[name] = nil
-                        if not ok or not done then
-                            failed = failed + 1
-                        end
-                    end
-                end
-                running = running - 1
-            end)
+        local names = {}
+        for _, row in ipairs(rows) do
+            local last = later[row.name]
+            if not last then
+                names[#names + 1] = row.name
+            elseif last.at <= GetGameTimer() then
+                due[#due + 1] = row.name
+            else
+                waits = true
+            end
         end
-        while running > 0 do
-            Wait(20)
-        end
+        failed = settleAll(names, failed)
     end
-    return failed == 0
+    failed = settleAll(due, failed)
+    return failed, waits or failed > 0
 end
 
 --@ Files nobody needs go, and those of deleted pictures get their new name. Nobody waits for that
-function Pictures.sweep()
+---@param name string|nil The one that was just deleted
+function Pictures.sweep(name)
+    if name then
+        first[name] = true
+    end
     again = true
     if sweeping then
         return
     end
     sweeping = true
     CreateThread(function()
-        local ok, done
+        local ok, failed, waits
         repeat
             again = false
-            ok, done = pcall(pass)
-        until not again or not ok or not done
+            ok, failed, waits = pcall(pass)
+        until not again or not ok or failed >= GIVE_UP
         sweeping = false
-        if (not ok or not done) and not planned then
+        if (not ok or waits) and not planned then
             planned = true
             SetTimeout(RETRY_MS, function()
                 planned = false
@@ -377,6 +434,15 @@ local function accept(ticket, body)
     return row
 end
 
+--@ Each way into the trash and out of it copies the files
+local function mayMove(uid)
+    if lately("move", uid) >= (P.moves or 200) then
+        return false
+    end
+    count("move", uid)
+    return true
+end
+
 --@ Deleted for good
 ---@param rows table[] { { id }, ... }
 ---@return boolean done
@@ -393,10 +459,13 @@ function Pictures.forget(rows)
 end
 
 --@ Into the trash. The files follow by themselves
----@return boolean done
+---@return boolean done, string|nil why
 function Pictures.trash(uid, name)
     if not Picture.isName(name) or not Config.DatabasePicture(uid, name) then
         return false
+    end
+    if not mayMove(uid) then
+        return false, "picture_moves"
     end
     pcall(Config.DatabaseTrashPicture, uid, name, os.time())
     --@ Asked instead of trusting the answer: the staff may have removed it, or the answer got lost
@@ -408,7 +477,7 @@ function Pictures.trash(uid, name)
     for i = P.most + 1, #full do
         Pictures.forget({ full[i] })
     end
-    Pictures.sweep()
+    Pictures.sweep(name)
     return true
 end
 
@@ -448,7 +517,6 @@ local function bring(uid, id, name)
         return nil, "picture_most"
     end
     if row.hidden ~= name then
-        Config.DatabaseLeave({ name })
         local copied, missing = copy(row.hidden, name)
         if missing then
             Pictures.forget({ row })
@@ -472,6 +540,9 @@ function Pictures.untrash(person, id)
     local row = trashed(uid, id)
     if not row then
         return nil, "picture_gone"
+    end
+    if not mayMove(uid) then
+        return nil, "picture_moves"
     end
     return alone(uid, function()
         take(locked, row.name)
@@ -560,8 +631,17 @@ local function handle(req, res)
     if req.method == "GET" then
         local file = Picture.file(path)
         if file then
-            local data = Config.StorageRead(file)
-            if not data then
+            --@ Players have the address of the store, only somebody else asks here
+            if Config.StorageOutside and P.public then
+                return reply(res, 404)
+            end
+            if reading >= READS then
+                return reply(res, 503)
+            end
+            reading = reading + 1
+            local ok, data = pcall(Config.StorageRead, file)
+            reading = reading - 1
+            if not ok or not data then
                 return reply(res, 404)
             end
             return reply(res, 200, data, TYPES[Picture.read(data) or "webp"], "public, max-age=86400")
@@ -594,9 +674,16 @@ local function handle(req, res)
     if size ~= ticket.bytes + ticket.small then
         return reply(res, size and 413 or 411)
     end
+    local uid = ticket.person.uid
     req.setDataHandler(function(body)
+        --@ One after the other, or a slow store fills the memory with pictures that wait
+        if sending[uid] then
+            return reply(res, 400, json.encode({ why = "picture_busy" }))
+        end
+        sending[uid] = true
         CreateThread(function()
-            local ok, row, why = pcall(alone, ticket.person.uid, accept, ticket, body)
+            local ok, row, why = pcall(alone, uid, accept, ticket, body)
+            sending[uid] = nil
             if not ok then
                 Console.error("pictures", "an upload failed: %s", tostring(row))
                 row, why = nil, "failed"

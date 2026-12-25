@@ -203,7 +203,8 @@
   const typing = (value) => send("typing", { on: value });
 
   function key(e) {
-    if (!phone.shown || lens.on) return;
+    // Escape still held from leaving the camera does not close the phone as well
+    if (!phone.shown || lens.on || (e.repeat && e.key === "Escape")) return;
     const text = isText(document.activeElement);
     if (e.key === "Escape") {
       if (text) document.activeElement.blur();
@@ -215,7 +216,7 @@
 <svelte:window bind:innerHeight={height} onkeydown={key} onfocusin={(e) => isText(e.target) && typing(true)} onfocusout={(e) => isText(e.target) && typing(false)} />
 
 {#if phone.ready}<Aim size={Math.max(0.8, height / 1080)} />{/if}
-{#if phone.ready && lens.on}<Lens />{/if}
+{#if phone.ready && lens.on}{#key lens.run}<Lens />{/key}{/if}
 {#if phone.ready && finish}
   <div class="stand {phone.device.side}" class:off={!up} style:--k={scale}>
     <div class="shaker" bind:this={shaker}>

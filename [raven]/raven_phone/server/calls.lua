@@ -668,7 +668,10 @@ Config.VoiceWatch(function(playerId, channel)
     if person and person.channel then
         Config.VoiceStart(playerId, person.channel)
     end
-    Console.cheat("calls", "%s (id %s) was taken out of a call they are not in", GetPlayerName(playerId) or "?", playerId)
+    --@ A config from before has no FrameworkFlag
+    if not Config.FrameworkFlag or not Config.FrameworkFlag(playerId, "was in the voice channel of a call of others") then
+        Console.cheat("calls", "%s (id %s) was taken out of a call they are not in", GetPlayerName(playerId) or "?", playerId)
+    end
     Config.FrameworkLog("Listened in", ("id %s"):format(playerId), playerId, nil, { channel = channel })
 end)
 

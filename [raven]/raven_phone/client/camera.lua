@@ -9,6 +9,8 @@ local WORLD <const> = 1 + 2 + 16 + 256
 local HEAD <const> = 31086
 
 local on, cam = false, nil
+--@ The game showed this camera. Before that nobody can have taken the view away
+local seen = false
 local front, zoom, zoomTo = false, 1.0, 1.0
 --@ On foot the direction is the one of the world, in a vehicle it is counted from the front of it
 local turn, turnTo, tilt, tiltTo, vehicle = 0.0, 0.0, 0.0, 0.0, 0
@@ -187,7 +189,7 @@ function Camera.start(selfie)
     if asked ~= try or not able(ped) or GetRenderingCam() ~= -1 then
         return false
     end
-    on, front = true, selfie == true and C.front
+    on, front, seen = true, selfie == true and C.front, false
     zoom, zoomTo, lit, tight, blur = 1.0, 1.0, 0, 1.0, false
     cam = CreateCam("DEFAULT_SCRIPTED_CAMERA", true)
     SetCamNearClip(cam, 0.05)
@@ -201,7 +203,10 @@ function Camera.start(selfie)
     CreateThread(function()
         while on and cam == mine do
             ped = PlayerPedId()
-            if not able(ped) then
+            local shows = GetRenderingCam()
+            seen = seen or shows == mine
+            --@ Another resource shows something of its own now
+            if not able(ped) or seen and shows ~= mine then
                 Camera.stop()
                 Camera.send("camera", { on = false })
                 break
@@ -220,7 +225,10 @@ function Camera.stop()
         return
     end
     on = false
-    RenderScriptCams(false, false, 0, true, false)
+    local shows = GetRenderingCam()
+    if not seen or shows == cam or shows == -1 then
+        RenderScriptCams(false, false, 0, true, false)
+    end
     DestroyCam(cam, false)
     cam = nil
     Hand.other()

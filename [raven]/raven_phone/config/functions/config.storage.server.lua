@@ -9,7 +9,8 @@
 --@   set raven_phone_store_key "..."
 --@   set raven_phone_store_secret "..."
 --@ The bucket has to let everybody read, players load pictures from it: public in config.pictures.lua is its address. To change a
---@ picture in the phone it has to allow GET from every origin (CORS) too
+--@ picture in the phone it has to allow GET from every origin (CORS) too. The key has to be allowed to save, read, delete and list,
+--@ without the last one many stores do not say that a file is missing
 
 local RESOURCE <const> = GetCurrentResourceName()
 local folder = (Config.Pictures.folder or "pictures"):gsub("[^%w_%-]", "")
@@ -36,6 +37,9 @@ if STORE == "" then
     end
     return
 end
+
+--@ The files are not on this server. Set it too when you write a store of your own that answers slowly
+Config.StorageOutside = true
 
 local TIMEOUT_MS <const> = 15000
 local host, path = PhoneSign.address(STORE)

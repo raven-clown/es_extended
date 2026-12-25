@@ -111,32 +111,34 @@ function ASK.drops(person, names)
     if type(names) ~= "string" then
         return false, "failed"
     end
-    local dropped, asked = 0, 0
+    local dropped, asked, why = 0, 0, "picture_gone"
     for name in names:gmatch("[^,]+") do
         asked = asked + 1
         if asked > P.most then
             break
         end
-        if ASK.drop(person, name) then
+        local done, reason = ASK.drop(person, name)
+        if done then
             dropped = dropped + 1
         end
+        why = reason or why
         Wait(0)
     end
     if dropped == 0 then
-        return false, "picture_gone"
+        return false, why
     end
     return dropped
 end
 
 function ASK.drop(person, name)
-    local done
+    local done, why
     if F.trash then
-        done = Pictures.trash(person.uid, name)
+        done, why = Pictures.trash(person.uid, name)
     else
         done = Pictures.remove(person.uid, name)
     end
     if not done then
-        return false, "picture_gone"
+        return false, why or "picture_gone"
     end
     if person.picture == name then
         person.picture = nil

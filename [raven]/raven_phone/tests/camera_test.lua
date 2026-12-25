@@ -18,7 +18,7 @@ function IsPedRagdoll() return false end
 function IsPedStill() return not world.walks end
 function SetEntityHeading(_, value) world.heading = value end
 function SetGameplayCamRelativeHeading(value) world.walk = value end
-function GetRenderingCam() return world.busy and 5 or -1 end
+function GetRenderingCam() return world.busy and 5 or world.renders and 9 or -1 end
 function CreateCam() world.cams = world.cams + 1 return 9 end
 function DestroyCam() world.cams = world.cams - 1 end
 function RenderScriptCams(on) world.renders = on end
@@ -291,6 +291,16 @@ test("who_dies_or_sees_something_else_has_no_camera", function()
     world.dead = true
     frames(2)
     eq({ Camera.isOn(), world.cams, world.told }, { false, 0, { { "camera", { on = false } } } })
+end)
+
+test("a_camera_of_another_resource_gets_the_view_and_keeps_it", function()
+    start()
+    eq(Camera.start(false), true)
+    frames(2)
+    eq(Camera.isOn(), true)
+    world.busy = true
+    frames(2)
+    eq({ Camera.isOn(), world.cams, world.renders, world.told }, { false, 0, true, { { "camera", { on = false } } } })
 end)
 
 test("the_camera_starts_again_right_after_it_stopped_and_not_when_the_phone_is_away", function()

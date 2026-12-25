@@ -153,6 +153,8 @@ if Hold.enable then
 end
 
 local playing = nil
+--@ What the arm really does: { dict, name }. The next one may still be loading
+local moving = nil
 
 ---@param wanted fun(): boolean Asked again once the animation is there, the phone may be away by then
 local function play(wanted, dict, name, flag, time)
@@ -179,18 +181,21 @@ function Hand.raise(ear)
     if not Hold.enable then
         return
     end
+    local ped = PlayerPedId()
+    local set = other or IsPedInAnyVehicle(ped, false) and Hold.car or Hold.foot
+    local name = other and other.name or ear and Hold.call or set.idle
+    if playing and playing.set == set and playing.name == name and IsEntityPlayingAnim(ped, set.dict, name, 3) then
+        return
+    end
+    --@ Known at once, or a phone that is put away in the same moment would come up again
+    local mine = { set = set, name = name }
+    playing = mine
     CreateThread(function()
-        local ped = PlayerPedId()
-        local set = other or IsPedInAnyVehicle(ped, false) and Hold.car or Hold.foot
-        local name = other and other.name or ear and Hold.call or set.idle
-        if playing and playing.set == set and playing.name == name and IsEntityPlayingAnim(ped, set.dict, name, 3) then
-            return
-        end
-        local mine = { set = set, name = name }
-        playing = mine
-        play(function()
+        if play(function()
             return playing == mine
-        end, set.dict, name, 49)
+        end, set.dict, name, 49) then
+            moving = { dict = set.dict, name = name }
+        end
     end)
 end
 
@@ -212,15 +217,17 @@ function Hand.other(arm)
 end
 
 function Hand.lower()
-    local was = playing
-    playing, other = nil, nil
+    local was, last = playing, moving
+    playing, other, moving = nil, nil, nil
     if not was then
         return
     end
     local set = was.set
     CreateThread(function()
         local ped = PlayerPedId()
-        StopAnimTask(ped, set.dict, was.name, 3.0)
+        if last then
+            StopAnimTask(ped, last.dict, last.name, 3.0)
+        end
         if set == Hold.foot and not IsPedInAnyVehicle(ped, false) and not IsEntityDead(ped) then
             play(function()
                 return playing == nil

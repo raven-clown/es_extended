@@ -26,7 +26,7 @@ exports.raven_phone:notify(playerId, { app = "contacts", title = "Garage", text 
 - Money in a chat: send it, ask for it, split a sum in a group and see who paid, or share the number of an account. The slip is written by the server after the bank said yes
 - Two clocks on every screen: the time where the player lives and the time in the city
 - Pictures by link, with Ctrl and V, or from a file. The server loads a link once, checks it and keeps its own copy
-- A camera that shows the game inside the phone: selfies with poses, zoom, timer, flash, looks and three shapes
+- A camera with the whole screen: selfies with poses, zoom, timer, flash, filters and six shapes
 - Pictures in albums and favourites, cut, turned and coloured in the phone, sent to a chat, a post or a story, and a trash they can come back from
 - The picture and the name of a profile are what everybody sees who has the number
 - Alarms in real time or in the time of the city, timers and a stopwatch. They ring while the phone is put away, and the top of the phone looks out at the edge of the screen
@@ -118,7 +118,7 @@ set raven_phone_store_key "..."
 set raven_phone_store_secret "..."
 ```
 
-Use `set` and never `setr`, players can read what is written with `setr`. The bucket has to let everybody read, its address goes into `public` in `config.pictures.lua`, and it has to allow `GET` from every origin (CORS) or pictures can not be edited. Pictures that are already on the server do not move there by themselves. Any other store goes into the three functions of `config/functions/config.storage.server.lua`.
+Use `set` and never `setr`, players can read what is written with `setr`. The bucket has to let everybody read, its address goes into `public` in `config.pictures.lua`, and it has to allow `GET` from every origin (CORS) or pictures can not be edited. The key needs the rights to save, read, delete and list: without the last one many stores do not say that a file is missing, and deleted pictures without a file stay in the queue until the trash empties. Pictures that are already on the server do not move there by themselves. Any other store goes into the three functions of `config/functions/config.storage.server.lua`.
 
 Players reach the files through the port of the server. Behind a proxy set `url` in `config.pictures.lua`.
 
@@ -141,15 +141,15 @@ Opening the app puts the phone away. The player looks through the camera with th
 | `C`, `Y` | Selfie, and the pose of a selfie |
 | `Escape` | Back to the phone |
 
-- Every key is in `keys` of `config.camera.lua`. `false` takes the button away together with what it does
+- Every key is in `keys` of `config.camera.lua`. `false` takes the button away together with what it does. A key is a place on the keyboard with its name on an English one, so it stays where it is on others
 - Walking and talking work while the camera is open, everything else of the game is off. Keys that other resources register themselves still work, so choose others when two do something at once
 - The picture is taken with the full height of the screen, also in a small frame, and saved in the size of `Config.Pictures`
-
 - Only the game is on a picture, nothing that other resources draw as a page. What a resource draws into the game itself, like markers, is on it. Hide that in the hooks `CameraOn` and `CameraOff` of `config/functions/config.functions.client.lua`, or ask the export `isCameraOpen`
 - The camera does not start while somebody swims, falls or while another resource shows a camera of its own, and it stops when they swim or fall
+- A call, an alarm or an offer of somebody nearby brings the phone back. The camera goes on when that is over
 - Pictures of the camera count towards the 60 pictures and the 20 an hour like every other one
 - A filter changes the picture itself. An edited picture is a new one, the old one stays
-- Deleting takes a picture away from everybody: profile, contacts, messages, posts. It waits in the trash for the `trashDays` of `config.pictures.lua` and only the owner sees it there. When it comes back, messages and posts show it again
+- Deleting takes a picture away from everybody: profile, contacts, messages, posts. It waits in the trash for the `trashDays` of `config.pictures.lua` and only the owner sees it there. Its address stops working at once, but whoever looked at it before can have it in the memory of their game for up to a day. When it comes back, messages and posts show it again
 - Pictures in the trash do not count towards the 60. `phonepicture remove` deletes at once
 
 ## Messages and calls

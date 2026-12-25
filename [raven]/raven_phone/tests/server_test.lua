@@ -2016,6 +2016,7 @@ test("a_store_that_is_away_is_not_asked_all_the_time_and_holds_nobody_up", funct
     for i = 1, 12 do
         world.db.media["aaaaaaaaaa" .. (10 + i)] = { id = 50 + i, owner = 1, name = "aaaaaaaaaa" .. (10 + i), bytes = 10, width = 1, height = 1, created = 1 }
     end
+    Config.CleanAt = "99:99"
     local asked = 0
     local function away()
         asked = asked + 1
@@ -2039,6 +2040,113 @@ test("a_store_that_is_away_is_not_asked_all_the_time_and_holds_nobody_up", funct
     pass(200000)
     eq(asked <= 8, true)
     eq(world.time - before > 200000, true)
+end)
+
+test("files_that_always_fail_do_not_keep_a_deleted_picture_open", function()
+    start()
+    Config.CleanAt = "99:99"
+    fire(1, "open", true, 1, false, true)
+    local read, remove = Config.StorageRead, Config.StorageRemove
+    local tries = 0
+    local function broken(name)
+        return name:sub(1, 3) == "000"
+    end
+    Config.StorageRead = function(name)
+        if broken(name) then
+            tries = tries + 1
+            return nil, false
+        end
+        return read(name)
+    end
+    Config.StorageRemove = function(name) return not broken(name) and remove(name) end
+    for i = 10, 21 do
+        local name = "0000000000" .. i
+        world.db.trash[i + 100] = { id = i + 100, owner = 2, name = name, hidden = name, bytes = 1, width = 1, height = 1, created = 1, gone = os.time() }
+        world.db.left[name] = true
+    end
+    PhonePictures.sweep()
+    pass(1000)
+    local a = shot(1)
+    ask(1, "picture", "drop", a.name)
+    pass(1000)
+    eq({ request("GET", "/p/" .. a.name .. ".webp").status, files() }, { 404, 2 })
+    pass(4 * 3600000)
+    local rows = 0
+    for _ in pairs(world.db.left) do
+        rows = rows + 1
+    end
+    eq({ rows, tries < 100 }, { 12, true })
+    Config.StorageRead, Config.StorageRemove = read, remove
+    pass(2 * 3600000)
+    eq({ next(world.db.left), files() }, { nil, 2 })
+end)
+
+test("a_store_that_takes_nothing_leaves_one_name_for_each_picture", function()
+    start()
+    Config.CleanAt = "99:99"
+    fire(1, "open", true, 1, false, true)
+    local a = shot(1)
+    local save, remove = Config.StorageSave, Config.StorageRemove
+    Config.StorageSave = function() return false end
+    Config.StorageRemove = Config.StorageSave
+    ask(1, "picture", "drop", a.name)
+    pass(4 * 3600000)
+    local rows = 0
+    for _ in pairs(world.db.left) do
+        rows = rows + 1
+    end
+    eq(rows, 2)
+    Config.StorageSave, Config.StorageRemove = save, remove
+    pass(2 * 3600000)
+    eq({ world.files["pictures/" .. a.name .. ".webp"], next(world.db.left), files() }, { nil, nil, 2 })
+end)
+
+test("one_upload_of_a_character_is_saved_at_a_time", function()
+    start()
+    fire(1, "open", true, 1, false, true)
+    local big, small = lossy(900, 1200, 900), lossy(192, 256, 60)
+    local ticket = ask(1, "picture", "ticket", #big, #small)
+    local save = Config.StorageSave
+    Config.StorageSave = function(...) Wait(5000) return save(...) end
+    local got = request("POST", "/up/" .. ticket, big .. small)
+    eq(got.status, nil)
+    eq({ ask(1, "picture", "ticket", #big, #small) }, { false, "picture_busy" })
+    pass(20000)
+    eq({ got.status, type(ask(1, "picture", "ticket", #big, #small)) }, { 200, "string" })
+end)
+
+test("a_store_with_an_address_of_its_own_is_not_asked_for_strangers", function()
+    start()
+    local asked = 0
+    Config.StorageRead = function()
+        asked = asked + 1
+        Wait(15000)
+        return "data"
+    end
+    Config.StorageOutside, Config.Pictures.public = true, "https://pictures.example.com"
+    eq({ request("GET", "/p/k3f0x9a2m7qd.webp").status, asked }, { 404, 0 })
+    Config.Pictures.public = nil
+    for _ = 1, 32 do
+        request("GET", "/p/k3f0x9a2m7qd.webp")
+    end
+    eq({ request("GET", "/p/k3f0x9a2m7qd.webp").status, asked }, { 503, 32 })
+    pass(20000)
+    local got = request("GET", "/p/k3f0x9a2m7qd.webp")
+    pass(20000)
+    eq({ got.status, asked }, { 200, 33 })
+    Config.StorageOutside = nil
+end)
+
+test("pictures_move_in_and_out_of_the_trash_so_many_times_an_hour", function()
+    start(function() Config.Pictures.moves = 3 end)
+    fire(1, "open", true, 1, false, true)
+    local a = shot(1)
+    eq(ask(1, "picture", "drop", a.name), true)
+    eq(ask(1, "picture", "back", a.id)[2], a.name)
+    eq(ask(1, "picture", "drops", a.name), 1)
+    eq({ ask(1, "picture", "back", a.id) }, { false, "picture_moves" })
+    pass(3600000)
+    eq(ask(1, "picture", "back", a.id)[2], a.name)
 end)
 
 test("a_picture_deleted_while_its_file_is_looked_at_does_not_keep_its_old_name", function()
@@ -3012,6 +3120,14 @@ test("listening_in_is_seen_and_stopped", function()
     world.bag("player:1", nil, channel)
     world.bag("player:5", nil, 3)
     eq({ world.voice[1], #world.console }, { channel, 1 })
+    --@ The core has its own line, the console only one when the core did not take it
+    local told, takes = {}, true
+    Config.FrameworkFlag = function(playerId, detail) told[#told + 1] = { playerId, type(detail) } return takes end
+    world.bag("player:5", nil, channel)
+    eq({ told, #world.console }, { { { 5, "string" } }, 1 })
+    takes = false
+    world.bag("player:5", nil, channel)
+    eq({ #told, #world.console }, { 2, 2 })
     eq({ tap(3, "answer", id) }, { false, "call_gone" })
     eq({ tap(3, "hang", id) }, { false, "call_gone" })
     eq({ tap(3, "mute", id, true) }, { false, "call_gone" })
