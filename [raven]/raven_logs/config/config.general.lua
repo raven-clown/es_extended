@@ -40,6 +40,7 @@ Config.Categories = {
     market = { webhook = "raven_logs_market", color = "lightgreen", discord = false, keep = 90 },
     ambulance = { webhook = "raven_logs_ambulance", color = "red", discord = false, keep = 90 },
     hold = { webhook = "raven_logs_hold", color = "blue", discord = false, keep = 30 },
+    battleworld = { webhook = "raven_logs_battleworld", color = "blue", discord = false, keep = 90 },
     alljob = { webhook = "raven_logs_alljob", color = "lightgreen", discord = false, keep = 30 },
     chat = { webhook = "raven_logs_chat", color = "white", keep = 30 },
     --@ Characters coming in and leaving with what they hold, jobs, duty, groups and ranks (Config.Record)

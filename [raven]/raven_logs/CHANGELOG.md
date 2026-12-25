@@ -2,6 +2,14 @@
 
 All notable changes to raven_logs. Versions follow [semantic versioning](https://semver.org).
 
+## [1.17.0] - 2026-12-26
+
+In a config you already changed:
+- Copy the line `battleworld` of `Config.Categories` from `config/config.general.lua` when you use raven_battleworld
+
+### Added
+- Category `battleworld` for raven_battleworld
+
 ## [1.15.0] - 2026-12-25
 
 In a config you already changed:
