@@ -141,6 +141,7 @@ Numbers are kept inside sensible limits, and a mistake in the config is named in
 | `config/config.presets.lua` | Games under your own names |
 | `config/functions/config.functions.client.lua` | `WillStart`, `OnOver`, `PlaySound` |
 | `config/functions/config.functions.server.lua` | `WillStart`, `OnOver`, `OnRefused` |
+| `config/functions/config.framework.server.lua` | `FrameworkFlag`: a win that was not possible goes to the anti-cheat of raven_core as `minigames`, when it runs |
 
 The server reads the same files, so change them on the server and restart the resource.
 

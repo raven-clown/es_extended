@@ -600,6 +600,13 @@ RegisterNetEvent("raven_stealjobs:look", function(jobIndex, sent)
     end
 end)
 
+--@ A config from before has no FrameworkFlag
+local function suspect(playerId, text)
+    if not Config.FrameworkFlag or not Config.FrameworkFlag(playerId, text) then
+        Console.cheat("jobs", "%s (id %s) %s", GetPlayerName(playerId), playerId, text)
+    end
+end
+
 RegisterNetEvent("raven_stealjobs:start", function(jobIndex, sent)
     local playerId, job = source, jobAt(jobIndex)
     if not job or limited(playerId, "start") then
@@ -612,8 +619,9 @@ RegisterNetEvent("raven_stealjobs:start", function(jobIndex, sent)
     end
     local gap = gapTo(playerId, job, place)
     if gap and gap > place.radius + SLACK + FAR then
-        Console.cheat("jobs", "%s (id %s) wanted to do %s from %d metres away", GetPlayerName(playerId), playerId, job.name, math.floor(gap))
-        Config.FrameworkLog("Suspicious", ("wanted to do %s from %d metres away"):format(job.name, math.floor(gap)), playerId)
+        local text = ("wanted to do %s from %d metres away"):format(job.name, math.floor(gap))
+        suspect(playerId, text)
+        Config.FrameworkLog("Suspicious", text, playerId)
     end
     local started, why, a, b = begin(playerId, job, place)
     if started then

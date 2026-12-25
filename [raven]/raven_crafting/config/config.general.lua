@@ -101,7 +101,7 @@ Config.UseWhileDead = false
 --@ Extra metres the server allows on top of the radius of a point before it stops the craft
 Config.DistanceSlack = 1.5
 
---@ A start from further away than this many metres past the radius is printed in the console as a cheat
+--@ A start from further away than this many metres past the radius is reported to the anti-cheat of the core
 Config.CheatDistance = 15.0
 
 --@ How often the server looks whether the player is still at the table, alive and in the job (ms)

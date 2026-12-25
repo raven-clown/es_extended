@@ -771,6 +771,10 @@ if entities.Enabled ~= false then
     end
 
     AddEventHandler("entityCreating", function(entity)
+        if Core.Leftovers then
+            Core.Leftovers.forget(entity)
+        end
+
         local model = GetEntityModel(entity)
         local kind = GetEntityType(entity)
         local owner = NetworkGetEntityOwner(entity)
@@ -821,6 +825,10 @@ if entities.Enabled ~= false then
 
         if not Core.RateLimit(owner, "entity", entities.Burst or 20, entities.Refill or 1000) then
             return reject(owner, "entitySpam", tostring(model))
+        end
+
+        if Core.Leftovers then
+            Core.Leftovers.expect(entity, owner)
         end
     end)
 

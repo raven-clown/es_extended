@@ -123,6 +123,27 @@ test("kick_and_ban_are_not_held_back_by_the_log_cooldown", function()
     }, "the second log line is held back")
 end)
 
+test("reports_of_raven_resources_stay_in_the_log_until_they_are_named", function()
+    boot({ Action = "kick" })
+    for _, reason in ipairs({ "crafting", "gameshop", "minigames", "optimize", "stealjobs", "guardDevtools" }) do
+        Core.Flag(7, reason, "x")
+    end
+    eq({ #dropped, #printed }, { 0, 6 })
+    boot({ Action = "log", Actions = { crafting = "kick" } })
+    Core.Flag(7, "crafting", "x")
+    eq(#dropped, 1)
+end)
+
+test("false_ignores_a_check_unless_the_flag_has_its_own_action", function()
+    boot({ Action = "kick", Actions = { crafting = false } })
+    local seen = 0
+    AddEventHandler("esx:playerFlagged", function() seen = seen + 1 end)
+    Core.Flag(7, "crafting", "x")
+    eq({ seen, #printed, #dropped }, { 0, 0, 0 })
+    Core.Flag(7, "crafting", "x", "kick")
+    eq({ seen, #dropped }, { 1, 1 })
+end)
+
 test("switched_off_anticheat_only_logs", function()
     boot({ Enabled = false, Action = "ban" })
     states.raven_admin = "started"

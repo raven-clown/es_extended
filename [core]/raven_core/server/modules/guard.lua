@@ -447,6 +447,7 @@ end
 
 local flagged = {}
 local flagCooldown <const> = Config.AntiCheat and Config.AntiCheat.FlagCooldown or 10000
+local actions <const> = Config.AntiCheat and Config.AntiCheat.Actions or {}
 
 ---@param playerId number
 ---@param reason string
@@ -454,7 +455,7 @@ local flagCooldown <const> = Config.AntiCheat and Config.AntiCheat.FlagCooldown 
 ---@param action? 'log' | 'kick' | 'ban' overrides Config.AntiCheat.Actions for this flag, kick and ban skip the log cooldown
 ---@param key? string log cooldown key, the reason when left out
 function Core.Flag(playerId, reason, detail, action, key)
-    if not playerId or not GetPlayerName(playerId) then
+    if not playerId or not GetPlayerName(playerId) or not action and actions[reason] == false then
         return
     end
 

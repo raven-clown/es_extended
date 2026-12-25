@@ -4,7 +4,7 @@ local function boot(side, change)
     world = { exported = {}, events = {}, nui = {}, page = {}, sent = {}, timers = {}, now = 0, threads = {}, focus = {}, off = {}, sounds = {}, health = 200, told = {} }
     GetCurrentResourceName = function() return "raven_minigames" end
     GetInvokingResource = function() return world.invoking end
-    GetResourceState = function() return "missing" end
+    GetResourceState = function(name) return world.core and name == "raven_core" and "started" or "missing" end
     GetConvar = function(_, fallback) return fallback end
     AddEventHandler = function(name, fn)
         world.events[name] = world.events[name] or {}
@@ -39,7 +39,7 @@ local function boot(side, change)
     PlaySoundFrontend = function(_, name) world.sounds[#world.sounds + 1] = name end
     promise = { new = function() return { resolve = function(self, value) self.value = value end } end }
     Citizen = { Await = function(p) while p.value == nil do coroutine.yield() end return p.value end, CreateThreadNow = function(fn) fn() end }
-    exports = setmetatable({}, { __call = function(_, name, fn) world.exported[name] = fn end })
+    exports = setmetatable({ raven_core = { flag = function(_, ...) world.flag = { ... } end } }, { __call = function(_, name, fn) world.exported[name] = fn end })
     Console.warning = function(part, text, ...) world.told[#world.told + 1] = part .. ": " .. text:format(...) end
     Console.cheat = Console.warning
     Config = nil
@@ -47,6 +47,7 @@ local function boot(side, change)
         "raven_lib/shared/domain/notice.lua", "raven_lib/shared/domain/row.lua", "raven_lib/adapters/hooks.lua", "raven_lib/adapters/act.lua",
         "raven_minigames/config/config.general.lua", "raven_minigames/config/config.features.lua", "raven_minigames/config/config.games.lua", "raven_minigames/config/config.presets.lua",
         "raven_minigames/shared/domain/games.lua", ("raven_minigames/config/functions/config.functions.%s.lua"):format(side),
+        side == "server" and "raven_minigames/config/functions/config.framework.server.lua" or "raven_minigames/shared/domain/games.lua",
         ("raven_minigames/%s/main.lua"):format(side),
     }) do
         if path == "raven_minigames/shared/domain/games.lua" and change then
@@ -232,6 +233,18 @@ test("an_answer_that_comes_too_soon_is_lost_and_told", function()
     eq({ result.won, result.stats.reason, refused[1], refused[3], refused[4] }, { false, "refused", 4, 2000, 6200 })
     eq(world.told, { "games: p4 (id 4) won balance in 2000 ms, it takes at least 6200 ms and counts as lost" })
     eq({ world.logged[1], world.logged[2]:match("^balance won in 2000 ms") }, { 4, "balance won in 2000 ms" })
+end)
+
+test("a_win_that_can_not_be_goes_to_the_anticheat_when_it_runs", function()
+    boot("server")
+    world.core = true
+    Config.Log = function(...) world.logged = { ... } end
+    run(function() return world.exported.start(4, "balance") end)
+    pass(2000)
+    fire("raven_minigames:over", 4, 1, 1, 0, 0)
+    eq(world.told, {})
+    eq(world.flag, { 4, "minigames", "won balance in 2000 ms, it takes at least 6200 ms and counts as lost" })
+    eq({ world.logged[1], world.logged[4] }, { 4, true })
 end)
 
 test("an_answer_that_can_not_be_is_lost", function()

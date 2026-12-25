@@ -1,0 +1,79 @@
+local entities <const> = Config.AntiCheat and Config.AntiCheat.Entities or {}
+
+if entities.Enabled == false or entities.CleanUp ~= true then
+    return
+end
+
+local LAST_SEAT <const> = 14
+local VEHICLE <const> = 2
+
+--@ [entity] = player id. waiting got through the rules and is not in the world yet
+local waiting, owned = {}, {}
+
+Core.Leftovers = {}
+
+---Called for every entity that is about to be created, a handle can be used again
+---@param entity number
+function Core.Leftovers.forget(entity)
+    waiting[entity] = nil
+    owned[entity] = nil
+end
+
+---The client script of a player creates this without a permission of the server
+---@param entity number
+---@param playerId number
+function Core.Leftovers.expect(entity, playerId)
+    waiting[entity] = playerId
+end
+
+AddEventHandler("entityCreated", function(entity)
+    owned[entity] = waiting[entity]
+    waiting[entity] = nil
+end)
+
+AddEventHandler("entityRemoved", Core.Leftovers.forget)
+
+local function carriesOthers(vehicle, playerId)
+    local own <const> = GetPlayerPed(playerId)
+
+    for seat = -1, LAST_SEAT do
+        local ped = GetPedInVehicleSeat(vehicle, seat)
+
+        if ped and ped ~= 0 and ped ~= own and IsPedAPlayer(ped) then
+            return true
+        end
+    end
+
+    return false
+end
+
+---Deletes what the player created, except vehicles somebody else sits in
+---@param playerId number
+---@return integer deleted
+function Core.Leftovers.clear(playerId)
+    playerId = tonumber(playerId)
+
+    local list = {}
+
+    for entity, owner in pairs(owned) do
+        if owner == playerId then
+            list[#list + 1] = entity
+        end
+    end
+
+    local deleted = 0
+
+    for i = 1, #list do
+        local entity = list[i]
+
+        if not DoesEntityExist(entity) then
+            owned[entity] = nil
+        elseif GetEntityType(entity) ~= VEHICLE or not carriesOthers(entity, playerId) then
+            owned[entity] = nil
+            DeleteEntity(entity)
+            deleted = deleted + 1
+        end
+    end
+
+    return deleted
+end

@@ -89,6 +89,9 @@ local function server()
     GetPlayerName = function(id) return id == 5 and "Ann" or nil end
     AddStateBagChangeHandler = function(_, _, fn) world.bag, world.set = fn, fn end
     Console = { loaded = function() end, error = function() end, cheat = function(_, text, ...) world.lines[#world.lines + 1] = text:format(...) end }
+    GetResourceState = function() return world.core and "started" or "missing" end
+    exports.raven_core = { flag = function(_, ...) world.flag = { ... } end }
+    load_module("raven_optimize/config/functions/config.framework.server.lua")
     load_module("raven_optimize/server/props.lua")
 end
 
@@ -122,6 +125,9 @@ test("a list with something else in it changes nothing and is told once", functi
     from(5, "x")
     eq(world.state[5].opt, { { 1 }, {} })
     eq(world.lines, { "Ann (5) sent props that are not allowed" })
+    world.core, world.now = true, 90000
+    from(5, "x")
+    eq({ #world.lines, world.flag }, { 1, { 5, "optimize", "sent props that are not allowed" } })
     from(6, { 1 })
     eq(world.state[6], nil)
 end)

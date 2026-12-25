@@ -170,3 +170,14 @@ function Config.FrameworkLog(title, message, actor)
     end
     pcall(ESX.DiscordLog, category, title, type(how) == "string" and how or "default", message, actor)
 end
+
+--@ Tells the anti-cheat of the core that somebody wanted to steal from far away. What happens then is set there in Actions as "stealjobs".
+--@ Return false when nobody was told, the console then has a line about it
+function Config.FrameworkFlag(playerId, detail)
+    if GetResourceState("raven_core") ~= "started" then
+        return false
+    end
+    return (pcall(function()
+        exports.raven_core:flag(playerId, "stealjobs", detail)
+    end))
+end

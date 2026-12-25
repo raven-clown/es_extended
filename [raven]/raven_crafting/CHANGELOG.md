@@ -2,6 +2,11 @@
 
 All notable changes to raven_crafting. Versions follow [semantic versioning](https://semver.org).
 
+## [1.5.0] - 2026-12-25
+
+### Added
+- Asking for a table from far away reaches the anti-cheat of raven_core and the live feed of raven_admin as `crafting`. It is only logged until `Actions` of the core says otherwise. In a config you already changed, copy `Config.FrameworkFlag` from the new `config.framework.server.lua`, without it the console has a line as before
+
 ## [1.4.0] - 2026-12-23
 
 ### Added

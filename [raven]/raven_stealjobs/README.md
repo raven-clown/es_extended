@@ -107,7 +107,7 @@ show = "prompt"                                     -- the text fills up, "bar" 
 | `config/config.locale.lua` | Every text |
 | `config/config.events.lua` | Event names of the framework |
 | `config/config.database.lua` | Every query |
-| `config/functions/config.framework.*.lua` | Every call to the framework |
+| `config/functions/config.framework.*.lua` | Every call to the framework, and `FrameworkFlag` for the anti-cheat: a start from far away is logged there as `stealjobs` |
 | `config/functions/config.functions.server.lua` | Hooks: rules of your own, chance, duration, dispatch, games |
 | `config/functions/config.functions.client.lua` | Hooks: messages, texts, bar, inventory, sounds |
 

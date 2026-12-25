@@ -87,6 +87,14 @@ exports("isPlaying", function(player)
     return playing[math.tointeger(tonumber(player)) or 0] ~= nil
 end)
 
+local function suspect(playerId, text)
+    if Config.FrameworkFlag(playerId, text) then
+        return true
+    end
+    Console.cheat("games", "%s (id %s) %s", GetPlayerName(playerId), playerId, text)
+    return false
+end
+
 RegisterNetEvent("raven_minigames:over", function(id, place, perfect, misses)
     local player = source
     local mine = playing[player]
@@ -101,19 +109,18 @@ RegisterNetEvent("raven_minigames:over", function(id, place, perfect, misses)
     local note = mine.note
     local stats = { reason = reason, perfect = whole(perfect, note.rounds), misses = whole(misses, note.misses + 1) }
     if reason == "won" then
-        local fastest = games.fastest(note)
+        local fastest, flagged = games.fastest(note), false
         if stats.misses > note.misses then
             stats.reason = "refused"
-            Console.cheat("games", "%s (id %s) won %s with more mistakes than it allows and counts as lost", GetPlayerName(player), player, note.name)
+            flagged = suspect(player, ("won %s with more mistakes than it allows and counts as lost"):format(note.name))
         elseif ms < fastest then
             stats.reason = "refused"
-            Console.cheat("games", "%s (id %s) won %s in %s, it takes at least %s and counts as lost", GetPlayerName(player), player, note.name,
-                Console.time(ms), Console.time(fastest))
+            flagged = suspect(player, ("won %s in %s, it takes at least %s and counts as lost"):format(note.name, Console.time(ms), Console.time(fastest)))
         end
         if stats.reason == "refused" then
             if Config.Log then
                 Config.Log(player, ("%s won in %d ms with %d mistakes, it takes at least %d ms and allows %d"):format(note.name, ms, stats.misses, math.ceil(fastest), note.misses),
-                    { game = note.name, ms = ms, fastest = fastest, misses = stats.misses, allowed = note.misses })
+                    { game = note.name, ms = ms, fastest = fastest, misses = stats.misses, allowed = note.misses }, flagged)
             end
             RavenHooks.run("OnRefused", player, note, ms, fastest)
         end

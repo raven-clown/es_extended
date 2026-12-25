@@ -33,6 +33,16 @@ When `BanResource` is not started, or refuses or fails, the player is kicked wit
 
 Roll bans out like kicks: only for checks you have watched in the logs, never for `speed`, `fly`, `skin`, `fastMelee`, `meleeReach`, `farmEarly` or `farmFar`.
 
+## Turning a check off
+
+`false` in `Actions` ignores a check: no log, no console line and no action. A secured event that sets its own action still counts.
+
+```lua
+Actions = {
+    minigames = false,
+},
+```
+
 ## Checks
 
 | Group | Checks | Notes |
@@ -51,6 +61,7 @@ Roll bans out like kicks: only for checks you have watched in the logs, never fo
 | Appearance | `pedmodel`, `skin`, `skinSubmit`, `skinReport`, `weaponskin`, `weaponskin_self`, `weaponskinReport` | See [Skin and outfits](skin-and-outfits.md) and [Weapon skins](weapon-skins.md) |
 | State bags | `statebag` | Client writes to the skin and weapon skin signature state bags are reverted |
 | Dimensions | `portal` | Portal use is checked against position and access |
+| Raven resources | `crafting`, `gameshop`, `minigames`, `optimize`, `stealjobs` | Raised by the resource with that name through the `flag` export. They stay on `log` until `Actions` names them, whatever `Action` says |
 
 The scan visits every player once per `Scan.Interval` (3 seconds), `Scan.Slice` players per frame, so the cost per frame stays flat as the player count grows.
 
@@ -91,6 +102,12 @@ exports.raven_core:authorizeEntity(playerId, `prop_box`, 3, 30000) -- three with
 ```
 
 `Lockdown = 'relaxed'` goes further and stops clients from creating any script entity in the listed routing buckets. Turn it on only after every garage and shop spawns vehicles on the server with `ESX.OneSync.SpawnVehicle`.
+
+### Cleaning up after a cheater
+
+`Entities.CleanUp = true` deletes the peds, vehicles and objects a player's client scripts created when a check kicks or bans that player. It is off by default. A flag that is only logged deletes nothing, and neither does a kick or ban by staff.
+
+These stay: everything the server created or allowed with `authorizeEntity`, and vehicles another player sits in. Leave it off when one of your scripts creates vehicles that players own on their client without `authorizeEntity`.
 
 ## Melee
 

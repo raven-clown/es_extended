@@ -36,7 +36,9 @@ local function cheat(playerId, entry, what)
     local now = GetGameTimer()
     if not entry.told or now - entry.told > CHEAT_MS then
         entry.told = now
-        Console.cheat("props", "%s (%d) %s", GetPlayerName(playerId), playerId, what)
+        if not Config.FrameworkFlag(playerId, what) then
+            Console.cheat("props", "%s (%d) %s", GetPlayerName(playerId), playerId, what)
+        end
     end
 end
 

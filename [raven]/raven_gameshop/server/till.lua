@@ -508,7 +508,11 @@ end
 local function used(order, ref)
     local other = clash(ref, order.id)
     if other and other.identifier ~= order.identifier then
-        Console.cheat("topup", "%s (%s) sent the slip %s, it was used by %s", order.name, order.identifier, ref, other.identifier)
+        local player = Config.FrameworkFlag and Config.FrameworkPlayerOf(order.identifier)
+        local text = ("sent the slip %s, it was used by %s"):format(ref, other.identifier)
+        if not player or not Config.FrameworkFlag(player.source, text) then
+            Console.cheat("topup", "%s (%s) %s", order.name, order.identifier, text)
+        end
     end
     return other ~= nil
 end
