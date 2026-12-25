@@ -121,6 +121,8 @@ local function head(gang, council)
     --@ How many vehicles fit. Without it the page has no tab for them
     out.cars = GangCars.on(gang) and GangCars.room(gang) or nil
     out.vault = GangVaults.on(gang) or nil
+    out.tickets = State.on("tickets", gang) and GangStores.tickets(gang) or nil
+    out.welfare = GangWelfares.on(gang) or nil
     out.radio = not council and GangTogethers.channel(gang) or nil
     out.own = council and gang.most or nil
     out.tierSet = council and gang.tier or nil
@@ -210,8 +212,8 @@ end
 local dirty, waiting = {}, false
 --@ { [story id] = { story, banner } }
 local stories = {}
---@ { [gang id] = true }, something happened to a vehicle or in a vault
-local cars, vaults = {}, {}
+--@ { [gang id] = true }, something happened to a vehicle, in a vault or with the welfare
+local cars, vaults, welfares = {}, {}, {}
 
 local function shows(id)
     return book.gangs[id] ~= nil and State.on("banner", book.gangs[id])
@@ -265,8 +267,8 @@ end
 local function flush()
     waiting = false
     flushStories()
-    local now, moved, stored = dirty, cars, vaults
-    dirty, cars, vaults = {}, {}, {}
+    local now, moved, stored, signed = dirty, cars, vaults, welfares
+    dirty, cars, vaults, welfares = {}, {}, {}, {}
     local cache = {}
     local function patch(id, change, seen, council)
         local key = ("%d%s%s"):format(id, seen, council)
@@ -301,6 +303,9 @@ local function flush()
             end
             if watch.vault and stored[watch.vault] then
                 TriggerClientEvent("raven_gangsystem:vault", playerId, watch.vault)
+            end
+            if watch.welfare and signed[watch.welfare] then
+                TriggerClientEvent("raven_gangsystem:welfare", playerId, watch.welfare)
             end
             for id, change in pairs(now) do
                 local gang = book.gangs[id]
@@ -359,6 +364,11 @@ end
 
 function Views.vault(gangId)
     vaults[gangId] = true
+    soon()
+end
+
+function Views.welfare(gangId)
+    welfares[gangId] = true
     soon()
 end
 

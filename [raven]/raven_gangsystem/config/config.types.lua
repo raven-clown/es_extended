@@ -30,8 +30,11 @@ Config.Rights = {
     { group = "bank", name = "bank_out", feature = "bank", resource = "raven_banking" },
     { group = "bank", name = "bank_bill", feature = "bankBills", resource = { "raven_banking", "raven_billing" } },
     { group = "bank", name = "bank_manage", feature = "bank", resource = "raven_banking" },
+    { group = "goods", name = "ticket_trade", feature = "tickets" },
+    { group = "goods", name = "shop_buy", feature = "shop" },
+    { group = "goods", name = "welfare_take", feature = "welfare" },
     --@ Rights of your own script. They are shown while it runs, resource can be a list too. label is the text of the window
-    -- { group = "gang", name = "shop", resource = "my_shop", label = "Use the shop" },
+    -- { group = "gang", name = "smuggle", resource = "my_smuggling", label = "Start a smuggling run" },
 }
 
 Config.Defaults = {
@@ -46,14 +49,18 @@ Config.Defaults = {
 
     --@ From the best to the lowest. members and reserve are how many fit in, the council can change members for a single gang.
     --@ cars is how many vehicles, without it Config.Garage.most counts. vault is which entry of `levels` in raven_vault the vaults
-    --@ have, 0 is the size they start with. A tier can have features, color, cards and job of its own
+    --@ have, 0 is the size they start with. shop is the highest `level` it can buy in the shop, welfare how many levels of the
+    --@ welfare it can reach, 0 is none. A tier can have features, color, cards and job of its own
     tiers = {
-        { name = "S", members = 20, reserve = 4, cars = 10, vault = 4 },
-        { name = "A", members = 20, reserve = 4, cars = 8, vault = 3 },
-        { name = "B", members = 20, reserve = 2, cars = 6, vault = 2 },
-        { name = "C", members = 15, reserve = 0, cars = 4, vault = 1 },
-        { name = "F", members = 10, reserve = 0, cars = 2, vault = 0 },
+        { name = "S", members = 20, reserve = 4, cars = 10, vault = 4, shop = 3, welfare = 3 },
+        { name = "A", members = 20, reserve = 4, cars = 8, vault = 3, shop = 3, welfare = 3 },
+        { name = "B", members = 20, reserve = 2, cars = 6, vault = 2, shop = 2, welfare = 2 },
+        { name = "C", members = 15, reserve = 0, cars = 4, vault = 1, shop = 1, welfare = 1 },
+        { name = "F", members = 10, reserve = 0, cars = 2, vault = 0, shop = 0, welfare = 1 },
     },
+    --@ What it sells and its welfare, as in Config.Shop.goods and Config.Welfare. nil is what stands there
+    shop = nil,
+    welfare = nil,
 
     --@ The vaults, by their name in config/config.vaults.lua of raven_vault. With least only this rank and the ones above it open it
     vaults = {
@@ -65,8 +72,8 @@ Config.Defaults = {
     --@ name never changes once gangs exist, label is what players read. "all" is every right
     ranks = {
         { name = "leader", label = "Leader", rights = "all" },
-        { name = "deputy", label = "Deputy", rights = { "invite", "kick", "rank", "reserve", "seen", "notice", "history", "car_take", "car_put", "car_rules", "vault_open", "vault_put", "vault_take", "vault_craft", "bank_see", "bank_in", "bank_out", "bank_bill" } },
-        { name = "member", label = "Member", rights = { "invite", "seen", "history", "car_take", "car_put", "vault_open", "vault_put", "bank_see", "bank_in" } },
+        { name = "deputy", label = "Deputy", rights = { "invite", "kick", "rank", "reserve", "seen", "notice", "history", "car_take", "car_put", "car_rules", "vault_open", "vault_put", "vault_take", "vault_craft", "bank_see", "bank_in", "bank_out", "bank_bill", "ticket_trade", "shop_buy", "welfare_take" } },
+        { name = "member", label = "Member", rights = { "invite", "seen", "history", "car_take", "car_put", "vault_open", "vault_put", "bank_see", "bank_in", "ticket_trade" } },
     },
     --@ The rights of a reserve, whatever their rank is
     reserve = { "seen" },

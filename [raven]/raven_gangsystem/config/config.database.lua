@@ -9,10 +9,12 @@ local POINTS <const> = "raven_gangsystem_points"
 local CARS <const> = "raven_gangsystem_cars"
 local RIDES <const> = "raven_gangsystem_rides"
 local TOOK <const> = "raven_gangsystem_took"
+local STORE <const> = "raven_gangsystem_store"
+local CLAIMS <const> = "raven_gangsystem_claims"
 local USERS <const> = "users"
 
 local function sql(text)
-    return (text:gsub("%$(%w+)", { took = TOOK, gangs = GANGS, members = MEMBERS, past = PAST, history = HISTORY, cards = CARDS, stories = STORIES, points = POINTS, cars = CARS, rides = RIDES, users = USERS }))
+    return (text:gsub("%$(%w+)", { store = STORE, claims = CLAIMS, took = TOOK, gangs = GANGS, members = MEMBERS, past = PAST, history = HISTORY, cards = CARDS, stories = STORIES, points = POINTS, cars = CARS, rides = RIDES, users = USERS }))
 end
 
 function Config.DatabaseReady(run)
@@ -194,6 +196,33 @@ function Config.DatabaseCreate()
             `weapons` BIGINT UNSIGNED NOT NULL DEFAULT 0,
             `accounts` BIGINT UNSIGNED NOT NULL DEFAULT 0,
             PRIMARY KEY (`day`, `gang`, `identifier`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin
+    ]]))
+    --@ What a gang has. kind 0 are its tickets, 1 items, 2 money and 3 weapons of the welfare store, 9 the level its welfare
+    --@ reached in the round that name says
+    MySQL.query.await(sql([[
+        CREATE TABLE IF NOT EXISTS `$store` (
+            `gang` INT UNSIGNED NOT NULL,
+            `kind` TINYINT UNSIGNED NOT NULL,
+            `name` VARCHAR(60) NOT NULL DEFAULT '',
+            `count` BIGINT UNSIGNED NOT NULL,
+            PRIMARY KEY (`gang`, `kind`, `name`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin
+    ]]))
+    --@ Who signed for the welfare in which round, so the database refuses a second time as well. slot is as in the members, till is
+    --@ when the round is over, 0 is never
+    MySQL.query.await(sql([[
+        CREATE TABLE IF NOT EXISTS `$claims` (
+            `round` INT UNSIGNED NOT NULL,
+            `slot` VARCHAR(20) NOT NULL DEFAULT '',
+            `identifier` VARCHAR(64) NOT NULL,
+            `gang` INT UNSIGNED NOT NULL,
+            `type` VARCHAR(20) NOT NULL,
+            `name` VARCHAR(80) NOT NULL,
+            `at` INT UNSIGNED NOT NULL,
+            `till` INT UNSIGNED NOT NULL DEFAULT 0,
+            PRIMARY KEY (`round`, `slot`, `identifier`),
+            KEY `till` (`till`)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin
     ]]))
 end
@@ -465,6 +494,50 @@ end
 --@ Every day before this one
 function Config.DatabaseCleanTook(day)
     MySQL.query(sql("DELETE FROM `$took` WHERE `day` < ?"), { day })
+end
+
+---@return table[] rows { gang, kind, name, count }
+function Config.DatabaseLoadStore()
+    return MySQL.query.await(sql("SELECT `gang`, `kind`, `name`, `count` FROM `$store`")) or {}
+end
+
+--@ The rounds that still run, the first who signed first
+function Config.DatabaseLoadClaims(now)
+    return MySQL.query.await(sql("SELECT `round`, `identifier`, `gang`, `type`, `name`, `at`, `till` FROM `$claims` WHERE `till` = 0 OR `till` > ? ORDER BY `at`"), { now }) or {}
+end
+
+--@ How many there are now, all of them or nothing. With claim a signature is saved with them, which fails when there is one already
+---@param lines table[] { { kind, name, count }, ... } count false takes the line away
+---@param claim table|nil { round, slot, identifier, gang, type, name, at, till }
+---@return boolean
+function Config.DatabaseStore(gang, lines, claim)
+    local queries = {}
+    if claim then
+        queries[1] = {
+            query = sql("INSERT INTO `$claims` (`round`, `slot`, `identifier`, `gang`, `type`, `name`, `at`, `till`) VALUES (?, ?, ?, ?, ?, ?, ?, ?)"),
+            values = { claim.round, claim.slot, claim.identifier, claim.gang, claim.type, claim.name, claim.at, claim.till },
+        }
+    end
+    for _, line in ipairs(lines) do
+        if line[3] then
+            queries[#queries + 1] = {
+                query = sql("INSERT INTO `$store` (`gang`, `kind`, `name`, `count`) VALUES (?, ?, ?, ?) ON DUPLICATE KEY UPDATE `count` = VALUES(`count`)"),
+                values = { gang, line[1], line[2], line[3] },
+            }
+        else
+            queries[#queries + 1] = { query = sql("DELETE FROM `$store` WHERE `gang` = ? AND `kind` = ? AND `name` = ?"), values = { gang, line[1], line[2] } }
+        end
+    end
+    return #queries == 0 or MySQL.transaction.await(queries) == true
+end
+
+function Config.DatabaseDropStore(gang)
+    MySQL.query(sql("DELETE FROM `$store` WHERE `gang` = ?"), { gang })
+end
+
+--@ Rounds that are over
+function Config.DatabaseCleanClaims(now)
+    MySQL.query(sql("DELETE FROM `$claims` WHERE `till` > 0 AND `till` <= ?"), { now })
 end
 
 ---@return table<string, integer>

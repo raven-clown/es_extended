@@ -375,6 +375,31 @@ exports("getRadio", function(gangId)
     return gang and GangTogethers.channel(gang) or nil
 end)
 
+---@return integer|nil tickets nil without the switch
+exports("getTickets", function(gangId)
+    local gang = gangOf(gangId)
+    return gang and State.on("tickets", gang) and GangStores.tickets(gang) or nil
+end)
+
+local function tickets(sign)
+    return function(gangId, amount, reason, name)
+        local gang = gangOf(gangId)
+        amount = math.tointeger(tonumber(amount))
+        if not gang or not amount or amount < 1 then
+            return false, gang and "bad_count" or "no_gang"
+        end
+        return answer(GangShops.add(script(name), gang, sign * amount, reason))
+    end
+end
+
+--@ exports.raven_gangsystem:addTickets(gangId, 5, "Zone held"). What does not fit any more is left out
+---@param reason string|nil For the history
+---@return integer|false tickets The gang has now
+exports("addTickets", tickets(1))
+
+--@ All of them or none
+exports("removeTickets", tickets(-1))
+
 --@ Everything a script needs to show a gang the way this window does
 exports("getTypes", function()
     local out = {}

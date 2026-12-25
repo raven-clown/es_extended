@@ -28,6 +28,7 @@
     story: (m) => app.storyChanged(m),
     cars: () => app.carsChanged(),
     vault: () => app.vaultChanged(),
+    welfare: () => app.welfareChanged(),
     config: (m) => app.reconfigure(m),
     banner: (m) => app.showBanner(m),
     invite: (m) => (app.invite = m.gang ? m : null),

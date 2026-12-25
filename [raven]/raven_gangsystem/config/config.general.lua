@@ -83,6 +83,14 @@ Config.Features = {
     --@ A right to pay bills from it, with raven_billing
     bankBills = true,
 
+    --@ These three hand out things, so look at the prices and amounts before you turn them on.
+    --@ Tickets of the gang, from items members hand in and from other scripts. See config.shop.lua
+    tickets = false,
+    --@ A shop that takes tickets for items, money, weapons and vehicles. It needs tickets = true
+    shop = false,
+    --@ Members sign together and get things for the gang. See config.welfare.lua
+    welfare = false,
+
     --@ Logos from html/logos, and from a link. Without them every gang has a badge of its tag, a shape and a colour
     logo = false,
     logoLink = false,
@@ -182,4 +190,7 @@ Config.Logs = {
     council = true,
     story = true,
     car = true,
+    tickets = true,
+    shop = true,
+    welfare = true,
 }

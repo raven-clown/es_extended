@@ -7,4 +7,6 @@ Config.EventRoute = {
     playerLogout = "esx:onPlayerLogout",
     --@ Server: a character left, by changing it or by leaving the server
     playerDropped = "esx:playerDropped",
+    --@ Server: the items are loaded or changed
+    itemsChanged = { "esx:ready", "esx:itemsRefreshed" },
 }

@@ -8,10 +8,12 @@
   import Members from "../components/Members.svelte";
   import Rate from "../components/Rate.svelte";
   import Ranks from "../components/Ranks.svelte";
+  import Shop from "../components/Shop.svelte";
   import Stay from "../components/Stay.svelte";
   import Tabs from "../components/Tabs.svelte";
   import Tune from "../components/Tune.svelte";
   import Vaults from "../components/Vaults.svelte";
+  import Welfare from "../components/Welfare.svelte";
   import { app } from "../lib/store.svelte.js";
   import { fill, has, memberActions, tabsOf, toneOf, typeOf } from "../lib/logic.js";
 
@@ -90,6 +92,10 @@
               <Cars {view} shown={shown && open} />
             {:else if id === "vault"}
               <Vaults {view} shown={shown && open} />
+            {:else if id === "shop" || id === "tickets"}
+              <Shop {view} shown={shown && open} />
+            {:else if id === "welfare"}
+              <Welfare {view} shown={shown && open} />
             {:else if id === "ranks"}
               <Ranks {gang} />
             {:else}
