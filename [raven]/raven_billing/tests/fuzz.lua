@@ -118,7 +118,8 @@ function H.fuzz(from, to, failRate)
     for seed = from, to do
         fuzz(seed, 1000, failRate)
     end
-    assert(H.did.lowered > 10 and H.did.plans > 10 and H.did.others > 100, ("%d lowered, %d plans, %d for others"):format(H.did.lowered, H.did.plans, H.did.others))
+    local seeds = to - from + 1
+    assert(H.did.lowered > seeds and H.did.plans > seeds and H.did.others > seeds * 4, ("%d lowered, %d plans, %d for others"):format(H.did.lowered, H.did.plans, H.did.others))
 end
 
 --@ The power goes out in the middle of everything
