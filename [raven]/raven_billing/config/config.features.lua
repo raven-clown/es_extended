@@ -17,6 +17,7 @@
 --@            part       true lets the player pay a part of a bill
 --@            all        a button that pays everything at once
 --@            choose     the player chooses where the money comes from, false takes it in the order of Config.Collect
+--@            others     somebody else can pay a bill through another script, for example the phone. It goes back to them when the bill is cancelled
 --@ hold       money of a bill waits before the agency gets it, so there is always something to give back. Off: it goes there at once
 --@            hours      counted from when the player saw the bill
 --@ guard      a player who owes something can not hide money as long as less than the debt would stay with them
@@ -54,6 +55,7 @@
 --@ history    bills that are over, in the window
 --@ points     places on the map that open a window, see config.places.lua
 --@ items      items that open a window, see Config.Items
+--@ channels   what players can do through a phone or another script, see config.channels.lua
 
 Config.Features = {
     fine = true,
@@ -63,7 +65,7 @@ Config.Features = {
 
     collect = { join = true, due = true, income = true, sweep = true },
     accounts = { self = true, auto = true },
-    pay = { part = true, all = true, choose = true },
+    pay = { part = true, all = true, choose = true, others = true },
     hold = { hours = 48 },
     guard = { vault = true, trunk = true, bank = true, given = true },
 
@@ -81,4 +83,5 @@ Config.Features = {
     history = true,
     points = true,
     items = true,
+    channels = true,
 }

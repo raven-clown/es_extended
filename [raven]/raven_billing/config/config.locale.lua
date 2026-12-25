@@ -17,6 +17,7 @@ Config.Locale = {
     taken = "$%s were taken for your bills",
     taken_owed = "$%s were taken for your bills, you still owe $%s",
     refunded = "$%s of bill No. %s went back into your bank account",
+    paid_for_you = "%s paid $%s of your bill No. %s",
     bill_cancelled = "Bill No. %s was cancelled",
     given_due = "You gave money away while you owe some. Your bills are due now",
     owes_first = "You owe $%s. That much has to stay with you until your bills are paid",

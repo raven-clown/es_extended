@@ -106,6 +106,7 @@ Config.LogCategory = "billing"
 Config.Logs = {
     ["Bill written"] = "blue",
     ["Bill paid"] = false,
+    ["Bill paid for somebody"] = "green",
     ["Money taken"] = "yellow",
     ["Bill cancelled"] = "red",
     ["Money given away"] = "red",

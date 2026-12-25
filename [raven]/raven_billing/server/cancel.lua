@@ -1,6 +1,6 @@
 BillCancel = {}
 
---@ Cancelling a bill. What was paid on it goes back to the player, from what waits here or from the account of the agency
+--@ Cancelling a bill. What was paid on it goes back to whoever paid it, from what waits here or from the account of the agency
 
 local Cancel, Debtors, Payments, Bill, Dispute, People, M = BillCancel, BillDebtors, BillPayments, BillBill, BillDispute, BillPeople, RavenMarks
 
@@ -100,13 +100,14 @@ function Cancel.run(id, reason, who)
             return now.state == Bill.CANCELLED
         end) then
             Debtors.unclear(person)
+            Payments.due(id)
             return false, "database"
         end
         if done == false then
             return false, "agency_poor"
         end
         --@ Also when nobody knows yet: whatever happened is read again
-        Payments.due(person)
+        Payments.due(id)
         if not done then
             Debtors.unclear(person)
             return false, "cancel_waits"
@@ -156,12 +157,13 @@ function Cancel.lower(id, to, reason, who)
             return now.amount == to
         end) then
             Debtors.unclear(person)
+            Payments.due(id)
             return false, "database"
         end
         if done == false then
             return false, "agency_poor"
         end
-        Payments.due(person)
+        Payments.due(id)
         if not done then
             Debtors.unclear(person)
             return false, "cancel_waits"

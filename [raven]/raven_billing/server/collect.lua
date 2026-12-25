@@ -21,21 +21,29 @@ function Collect.accounts(playerId)
 end
 
 ---@param bill table as it is now, with the amount on it
-local function heard(bill, person, amount, byItself)
+---@param person table who has to pay it
+---@param payer table|nil who did, when it was somebody else
+local function heard(bill, person, amount, byItself, payer)
     local shown = Debtors.shown(bill, person)
-    TriggerEvent("raven_billing:paid", shown, amount, byItself)
-    RavenHooks.run("Paid", shown, amount, byItself)
+    TriggerEvent("raven_billing:paid", shown, amount, byItself, payer and payer.identifier)
+    local taken = WasEventCanceled()
+    RavenHooks.run("Paid", shown, amount, byItself, payer and payer.identifier)
+    local player = payer and not taken and Config.FrameworkPlayerOf(person.identifier)
+    if player then
+        Config.FrameworkNotify(player.source, "paid_for_you", "success", payer.name, amount, bill.id)
+    end
 end
 
 --@ A payment that was finished after everybody stopped waiting for it
 Payments.told = function(person, payment)
     local list, sum = {}, 0
     for i, part in ipairs(Config.DatabasePartsOf(payment.id)) do
-        list[i], sum = { bill = Config.DatabaseBill(part.bill), amount = part.amount }, sum + part.amount
+        local bill = Config.DatabaseBill(part.bill)
+        list[i], sum = { bill = bill, owner = bill and bill.uid ~= person.uid and People.of(bill.uid), amount = part.amount }, sum + part.amount
     end
     for _, entry in ipairs(list) do
         if entry.bill then
-            heard(entry.bill, person, entry.amount, payment.how == Bill.AUTO)
+            heard(entry.bill, entry.owner or person, entry.amount, payment.how == Bill.AUTO, entry.owner and person or nil)
         end
     end
     Config.FrameworkLog("Payment finished later", ("%s, %s"):format(person.name, person.identifier), nil, {
@@ -201,6 +209,18 @@ local function sourceOf(playerId, from)
     return nil, "account_gone"
 end
 
+--@ The number of a player, who owes nothing any more when only an answer is left to give
+---@return integer|nil
+local function uidOf(playerId, ref)
+    local debtor = Debtors.of(playerId)
+    if debtor or not ref then
+        return debtor and debtor.person.uid
+    end
+    local player = Config.FrameworkPlayer(playerId)
+    local person = player and Config.DatabasePerson(player.identifier)
+    return person and person.uid
+end
+
 --@ Where a player can pay from right now, in the order it would be taken: { { id = what Collect.pay takes, name, balance }, ... }
 function Collect.sources(playerId)
     local player, out = Config.FrameworkPlayer(playerId), {}
@@ -219,21 +239,29 @@ end
 ---@param id integer|nil The number of the bill, nil pays all of them
 ---@param amount integer|nil Only a part, nil pays what is left
 ---@param from integer|string|nil see sourceOf
+---@param ref string|nil The same one again takes nothing and answers like the first time
 ---@return boolean ok, integer|string amount or why
-function Collect.pay(playerId, id, amount, from)
-    local debtor = Debtors.of(playerId)
+function Collect.pay(playerId, id, amount, from, ref)
     if not Debtors.known(playerId) then
         return false, "not_ready"
     end
-    if not debtor then
+    local uid = uidOf(playerId, ref)
+    if not uid then
         return false, "bill_gone"
     end
     --@ Two at once are never meant
-    if People.locks.busy("uid:" .. debtor.person.uid) then
+    if People.locks.busy("uid:" .. uid) then
         return false, "busy"
     end
-    return People.alone(debtor.person.uid, function()
-        local bills = {}
+    return People.alone(uid, function()
+        local done, answer = Payments.before(ref, uid, id)
+        if done ~= nil then
+            return done, answer
+        end
+        local debtor, bills = Debtors.of(playerId), {}
+        if not debtor then
+            return false, "bill_gone"
+        end
         if id then
             local bill = debtor.bills[id]
             bills[1] = bill and Bill.isOpen(bill) and Split.owed(bill) > 0 and bill or nil
@@ -257,7 +285,7 @@ function Collect.pay(playerId, id, amount, from)
                 return false, reason or "refused"
             end
         end
-        local result, problem = Payments.take(debtor.person, bills, sum, places, { how = Bill.SELF, exact = true, note = Config.Locale.pay_note })
+        local result, problem = Payments.take(debtor.person, bills, sum, places, { how = Bill.SELF, exact = true, note = Config.Locale.pay_note, bill = id, ref = ref })
         if not result then
             return false, problem == "no_money" and from == 1 and "no_cash" or problem
         end
@@ -265,6 +293,92 @@ function Collect.pay(playerId, id, amount, from)
         if result.unsure then
             return false, "pay_waits"
         end
+        return true, result.total
+    end)
+end
+
+--@ A bill of somebody else as it is now. From the memory when they are here, their time and their money go on in there
+---@return table|nil bill, table|nil debtor
+local function openOf(owner, id)
+    local debtor = Debtors.ofPerson(owner.uid)
+    if debtor and debtor.stale then
+        return nil
+    end
+    local bill = debtor and debtor.bills[id]
+    if not bill then
+        debtor, bill = nil, Config.DatabaseBill(id)
+    end
+    return bill and Bill.isOpen(bill) and Split.owed(bill) > 0 and bill or nil, debtor
+end
+
+--@ A player pays a bill of somebody else, who may not even be here. When it is cancelled later the money goes back to who paid it
+---@param id integer
+---@param amount integer|nil Only a part, nil pays what is left
+---@param from integer|string|nil see sourceOf
+---@param ref string|nil see Collect.pay
+---@return boolean ok, integer|string amount or why
+function Collect.payFor(playerId, id, amount, from, ref)
+    if not Debtors.known(playerId) then
+        return false, "not_ready"
+    end
+    local player, bill = Config.FrameworkPlayer(playerId), Config.DatabaseBill(id)
+    local payer, owner = player and People.here(player), bill and People.of(bill.uid)
+    if not payer then
+        return false, "offline"
+    elseif not owner then
+        return false, "bill_gone"
+    elseif owner.uid == payer.uid then
+        return Collect.pay(playerId, id, amount, from, ref)
+    elseif not features.pay or not features.pay.others then
+        return false, "refused"
+    elseif People.locks.busy("uid:" .. owner.uid) then
+        return false, "busy"
+    end
+    return People.alone(owner.uid, function()
+        local done, answer = Payments.before(ref, payer.uid, id)
+        if done ~= nil then
+            return done, answer
+        end
+        local now, debtor = openOf(owner, id)
+        if not now then
+            return false, "bill_gone"
+        end
+        local sum = math.min(Split.owed(now), amount or math.maxinteger)
+        local places, why = sourceOf(playerId, from)
+        if not places then
+            return false, why
+        end
+        local ok, reason = RavenHooks.allow("WillPay", playerId, Debtors.shown(now, owner), sum)
+        if not ok then
+            return false, reason or "refused"
+        end
+        local result, problem = Payments.take(payer, { now }, sum, places, { how = Bill.SELF, exact = true, note = Config.Locale.pay_note, owner = owner, bill = id, ref = ref })
+        if not result then
+            return false, problem == "no_money" and from == 1 and "no_cash" or problem
+        end
+        if result.done then
+            now.how = Bill.SELF
+            if now.paid >= now.amount then
+                now.state, now.closed = Bill.PAID, os.time()
+            end
+            heard(now, owner, result.total, false, payer)
+        end
+        if not debtor or Debtors.ofPerson(owner.uid) ~= debtor then
+            --@ They came or left meanwhile, or are being read right now
+            Payments.changed(owner)
+        elseif now.state == Bill.PAID then
+            Debtors.remove(debtor, now)
+        elseif Debtors.show then
+            Debtors.show(debtor.playerId)
+        end
+        if result.unsure then
+            return false, "pay_waits"
+        end
+        Config.FrameworkLog("Bill paid for somebody", ("%s, %s"):format(payer.name, payer.identifier), playerId, {
+            { name = "Bill", value = tostring(id) },
+            { name = "Of", value = ("%s, %s"):format(owner.name, owner.identifier) },
+            { name = "Amount", value = Config.Currency .. result.total },
+        }, { bill = id, amount = result.total, player = owner.identifier })
         return true, result.total
     end)
 end

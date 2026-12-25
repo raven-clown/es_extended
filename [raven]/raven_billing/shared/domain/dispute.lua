@@ -52,16 +52,16 @@ function Dispute.barred(about, judge, from)
 end
 
 --@ Where the money comes from when a bill costs less than what was paid on it: what still waits here first, then the agency
----@param parts table[] { payment, amount, out = true when the agency has it }
+---@param parts table[] { payment, uid, amount, out = true when the agency has it }
 ---@param sum integer
----@return table[]|nil cuts { payment, amount, all }, integer claw what the agency has to give back
+---@return table[]|nil cuts { payment, uid, amount, all }, integer claw what the agency has to give back
 function Dispute.cuts(parts, sum)
     local cuts, claw = {}, 0
     for _, out in ipairs({ false, true }) do
         for _, part in ipairs(parts) do
             local amount = (part.out == true) == out and math.min(sum, part.amount) or 0
             if amount > 0 then
-                cuts[#cuts + 1] = { payment = part.payment, amount = amount, all = amount == part.amount }
+                cuts[#cuts + 1] = { payment = part.payment, uid = part.uid, amount = amount, all = amount == part.amount }
                 sum, claw = sum - amount, claw + (out and amount or 0)
             end
         end
