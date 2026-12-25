@@ -143,6 +143,36 @@ local function aside(run, ...)
     end)
 end
 
+--@ Whoever waits for their turn, and the place of the first one
+local line, first = {}, 1
+
+--@ As many as Config.Collect.atOnce at the same time, the next one starts as soon as one is done
+local function work()
+    while active < collect.atOnce and line[first] do
+        local debtor = line[first]
+        line[first], first = nil, first + 1
+        debtor.inLine = nil
+        local reason = not debtor.busy and not debtor.stale and byUid[debtor.person.uid] == debtor and debtor.want
+        if reason then
+            debtor.want = nil
+        end
+        if reason and #Debtors.open(debtor, true) > 0 then
+            debtor.busy, active = true, active + 1
+            CreateThread(function()
+                local ok, problem = pcall(Debtors.collect, debtor, reason)
+                debtor.busy, active = nil, active - 1
+                if not ok then
+                    Console.error("bills", "the bills of %s could not be collected: %s", debtor.person.identifier, tostring(problem))
+                end
+                work()
+            end)
+        end
+    end
+    if not line[first] then
+        line, first = {}, 1
+    end
+end
+
 local function look(debtor, now)
     if debtor.stale then
         if debtor.stale <= now then
@@ -185,20 +215,10 @@ local function look(debtor, now)
         why = why or features.collect and features.collect.sweep and "sweep"
     end
     debtor.want = why or debtor.want
-    if debtor.want and Debtors.collect and not debtor.busy and active < collect.atOnce then
-        local reason = debtor.want
-        debtor.want = nil
-        if #Debtors.open(debtor, true) == 0 then
-            return
-        end
-        debtor.busy, active = true, active + 1
-        CreateThread(function()
-            local ok, problem = pcall(Debtors.collect, debtor, reason)
-            debtor.busy, active = nil, active - 1
-            if not ok then
-                Console.error("bills", "the bills of %s could not be collected: %s", debtor.person.identifier, tostring(problem))
-            end
-        end)
+    if debtor.want and Debtors.collect and not debtor.busy and not debtor.inLine then
+        debtor.inLine = true
+        line[#line + 1] = debtor
+        work()
     end
 end
 

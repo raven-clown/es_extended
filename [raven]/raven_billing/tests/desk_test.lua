@@ -699,14 +699,23 @@ test("many debtors: collecting stays within what is allowed at once, and everybo
         W.enter(i, "p" .. i)
     end
     W.run(3000)
+    local collect, now, most = BillDebtors.collect, 0, 0
+    BillDebtors.collect = function(...)
+        now = now + 1
+        most = math.max(most, now)
+        collect(...)
+        now = now - 1
+    end
     for i = 3, 80 do
         CreateThread(function()
             W.out.create(i, { amount = 1000, minutes = 0 })
         end)
     end
-    W.run(60 * 1000)
+    --@ 78 players, 4 at once. One round a second would need 20 of them
+    W.run(8 * 1000)
+    local done = 0
     for i = 3, 80 do
-        eq(W.players[i].cash, 4000)
+        done = done + (W.players[i].cash == 4000 and 1 or 0)
     end
-    eq(W.unfinished(), 0)
+    eq({ done, most, W.unfinished() }, { 78, 4, 0 })
 end)
