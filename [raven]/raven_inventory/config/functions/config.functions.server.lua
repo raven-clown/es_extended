@@ -47,11 +47,16 @@ Config.Hooks.IsDead = function(playerId)
     return ped ~= 0 and GetEntityHealth(ped) <= 0
 end
 
---@ True when this player can be robbed. By default that is dead or hands up
---@ Add your own states here, handcuffed or tied up
+--@ True when this player is in handcuffs. They move no items, search and rob nobody, and can be robbed. The default asks raven_police
+Config.Hooks.IsCuffed = function(playerId)
+    return GetResourceState("raven_police") == "started" and exports.raven_police:isCuffed(playerId) == true
+end
+
+--@ True when this player can be robbed. By default that is dead, hands up or in handcuffs
+--@ Add your own states here
 --@ Checked again every second while the robbery lasts, so keep it cheap
 Config.Hooks.CanBeRobbed = function(targetId)
-    return Config.Hooks.IsDead(targetId) or IsHandsUp(targetId)
+    return Config.Hooks.IsDead(targetId) or IsHandsUp(targetId) or Config.Hooks.IsCuffed(targetId)
 end
 
 --@ Runs before a robbery starts, after every rule in Config.Rob passed. Return false to refuse
@@ -60,6 +65,13 @@ Config.Hooks.CanRob = function(robberId, targetId)
     return true
 end
 
---@ Runs when the progress bar ends and the target's inventory opens. Send your police alert here
+--@ Runs when the progress bar ends and the target's inventory opens. Send your police alert here. By default it is a case on the
+--@ board of raven_police
 Config.Hooks.OnRob = function(robberId, targetId)
+    local robber, target = GetPlayerPed(robberId), GetPlayerPed(targetId)
+    if GetResourceState("raven_police") == "started" and robber ~= 0 and target ~= 0 then
+        exports.raven_police:addCase("rob", GetEntityCoords(target), {
+            by = targetId, weapon = GetSelectedPedWeapon(robber), bucket = GetPlayerRoutingBucket(targetId),
+        })
+    end
 end

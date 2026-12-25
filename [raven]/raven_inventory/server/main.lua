@@ -24,6 +24,7 @@ local Rob = Config.Rob or { enabled = false }
 local robTake = Rob.take or {}
 local robPolicy = { items = lookup(robTake.items), weapons = lookup(robTake.weapons), accounts = lookup(robTake.accounts) }
 local robJobs = Rob.jobs and RobRules.set(Rob.jobs) or false
+local robOffDuty = RobRules.set(Rob.offDuty)
 local robWeapons = RobRules.hashes(Rob.weapons, GetHashKey)
 local pending = {}
 
@@ -125,9 +126,13 @@ function IsHandsUp(playerId)
     return raised[tonumber(playerId)] == true
 end
 
+local function cuffed(playerId)
+    return RavenHooks.ask("IsCuffed", false, playerId) == true
+end
+
 local function isLocked(playerId)
     local by = searchedBy[playerId]
-    return RobRules.locked(raised[playerId] == true, by, by and sessions[by], playerId)
+    return RobRules.locked(raised[playerId] == true, by, by and sessions[by], playerId) or cuffed(playerId)
 end
 
 local function dead(playerId)
@@ -182,7 +187,7 @@ local function robCheck(robber, targetId, ongoing)
     local ok, reason = RobRules.canStart({
         enabled = Rob.enabled == true,
         job = player.job.name,
-        jobs = robJobs,
+        jobs = not (player.job.onDuty == false and robOffDuty[player.job.name:lower()]) and robJobs,
         weapon = GetSelectedPedWeapon(ped),
         weapons = robWeapons,
         robberDown = dead(robber) or isLocked(robber),
@@ -237,6 +242,10 @@ end
 
 local log = Config.FrameworkLog
 
+local function mayWork(job)
+    return Config.Search.duty ~= true or job.onDuty ~= false
+end
+
 local function stillAllowed(searcher, s)
     if s.mode == "rob" then
         if GetGameTimer() >= s.untilAt then
@@ -255,7 +264,7 @@ local function stillAllowed(searcher, s)
     end
 
     local job = Config.Search.jobs[s.job]
-    return job ~= nil and player.job.name == s.job and player.job.grade >= (job.minGrade or 0)
+    return job ~= nil and player.job.name == s.job and player.job.grade >= (job.minGrade or 0) and mayWork(player.job)
 end
 
 local function startSession(searcher, targetId, mode, needsAdmin)
@@ -288,6 +297,8 @@ local function startSession(searcher, targetId, mode, needsAdmin)
     if mode == "job" then
         if not job or player.job.grade < (job.minGrade or 0) or not near(searcher, targetId) then
             return notify(searcher, "search_refused")
+        elseif not mayWork(player.job) then
+            return notify(searcher, "search_duty")
         end
         policy = policies[player.job.name]
     elseif mode == "rob" then
@@ -459,7 +470,7 @@ RegisterNetEvent("raven_inventory:handsUp", function(up)
 
     if up then
         local ped = GetPlayerPed(playerId)
-        if ped == 0 or GetVehiclePedIsIn(ped, false) ~= 0 or dead(playerId) or sessions[playerId] or pending[playerId] then
+        if ped == 0 or GetVehiclePedIsIn(ped, false) ~= 0 or dead(playerId) or cuffed(playerId) or sessions[playerId] or pending[playerId] then
             return
         end
     elseif heldByRobber(playerId) then

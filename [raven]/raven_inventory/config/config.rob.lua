@@ -1,8 +1,9 @@
 --@ Robbing other players
---@ A robber holds one of the weapons below, stands next to a player who is dead or has their hands up,
+--@ A robber holds one of the weapons below, stands next to a player who is dead, has their hands up or is in handcuffs,
 --@ presses the key and waits out the progress bar. Then the target's inventory opens like a search
 --@ The server checks every rule again when the bar ends, so a modified client cannot skip any of them
 --@ jobs: who may rob, false lets every job rob
+--@ offDuty: jobs that may rob as well, but only while they are off duty
 --@ weapons: the robber must hold one of these, by weapon name
 --@ zones: places where nobody can be robbed, { coords = vector3(x, y, z), radius = 50.0 }
 --@ maxTime: seconds the target's inventory stays open to the robber
@@ -21,7 +22,8 @@ Config.Rob = {
     maxTime = 60,
     cooldown = 60,
     put = false,
-    jobs = { "unemployed", "offpolice", "offambulance", "offcouncil", "offnightclub" },
+    jobs = { "unemployed" },
+    offDuty = { "police", "ambulance", "council", "nightclub" },
     weapons = { "WEAPON_POOLCUE_LV3", "WEAPON_BOTTLE_LV3", "WEAPON_MACHETE_LV3", "WEAPON_KNUCKLE_LV3" },
     zones = {},
     take = {

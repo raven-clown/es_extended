@@ -2,6 +2,23 @@
 
 All notable changes to raven_inventory. Versions follow [semantic versioning](https://semver.org).
 
+## [1.18.0] - 2026-12-26
+
+A config from before works as it is, only players in handcuffs are missing then. For all of it copy `duty` and `council` of `Config.Search`, `jobs` and `offDuty` of `Config.Rob`, the text `search_duty`, `Config.Hooks.IsCuffed`, `CanBeRobbed` and `OnRob` from `config.functions.server.lua`, and the new `config.framework.server.lua`.
+
+### Added
+- With raven_police: somebody in handcuffs can be robbed, and searches, robs and moves nothing. A robbery is a case on its board
+- `Config.Search.duty`: a job searches only on duty. A search that is open ends with the duty. A job without duty in the core always is
+- `Config.Rob.offDuty`: jobs that may rob, but only while they are off duty
+- The job `council` in `Config.Search.jobs`
+- Hook `IsCuffed` for another handcuff script
+
+### Changed
+- `block` is kept for each resource. One that lets the inventory open again no longer lifts what another one holds back, and a resource that stops holds back nothing
+
+### Fixed
+- `Config.Rob.jobs` had names of jobs that raven_core does not have, so nobody who was off duty could rob
+
 ## [1.16.0] - 2026-12-25
 
 ### Added

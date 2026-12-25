@@ -817,11 +817,20 @@ exports("isOpen", function()
     return Inv.open
 end)
 
+--@ Each resource takes back only its own
+local blockedBy = {}
+
 exports("block", function(state)
-    Inv.blocked = state == true
+    blockedBy[GetInvokingResource() or GetCurrentResourceName()] = state == true or nil
+    Inv.blocked = next(blockedBy) ~= nil
     if Inv.blocked and Inv.open then
         Inv.Close()
     end
+end)
+
+AddEventHandler("onClientResourceStop", function(name)
+    blockedBy[name] = nil
+    Inv.blocked = next(blockedBy) ~= nil
 end)
 
 exports("setImage", function(itemName, src)
