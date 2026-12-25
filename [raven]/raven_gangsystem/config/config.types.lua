@@ -33,6 +33,7 @@ Config.Rights = {
     { group = "goods", name = "ticket_trade", feature = "tickets" },
     { group = "goods", name = "shop_buy", feature = "shop" },
     { group = "goods", name = "welfare_take", feature = "welfare" },
+    { group = "goods", name = "reward_take", feature = "prizes" },
     --@ Rights of your own script. They are shown while it runs, resource can be a list too. label is the text of the window
     -- { group = "gang", name = "smuggle", resource = "my_smuggling", label = "Start a smuggling run" },
 }
@@ -61,6 +62,8 @@ Config.Defaults = {
     --@ What it sells and its welfare, as in Config.Shop.goods and Config.Welfare. nil is what stands there
     shop = nil,
     welfare = nil,
+    --@ What the best gangs of a month win, as in Config.Prizes.places. nil is what stands there, {} is nothing
+    prizes = nil,
 
     --@ The vaults, by their name in config/config.vaults.lua of raven_vault. With least only this rank and the ones above it open it
     vaults = {
@@ -72,7 +75,7 @@ Config.Defaults = {
     --@ name never changes once gangs exist, label is what players read. "all" is every right
     ranks = {
         { name = "leader", label = "Leader", rights = "all" },
-        { name = "deputy", label = "Deputy", rights = { "invite", "kick", "rank", "reserve", "seen", "notice", "history", "car_take", "car_put", "car_rules", "vault_open", "vault_put", "vault_take", "vault_craft", "bank_see", "bank_in", "bank_out", "bank_bill", "ticket_trade", "shop_buy", "welfare_take" } },
+        { name = "deputy", label = "Deputy", rights = { "invite", "kick", "rank", "reserve", "seen", "notice", "history", "car_take", "car_put", "car_rules", "vault_open", "vault_put", "vault_take", "vault_craft", "bank_see", "bank_in", "bank_out", "bank_bill", "ticket_trade", "shop_buy", "welfare_take", "reward_take" } },
         { name = "member", label = "Member", rights = { "invite", "seen", "history", "car_take", "car_put", "vault_open", "vault_put", "bank_see", "bank_in", "ticket_trade" } },
     },
     --@ The rights of a reserve, whatever their rank is

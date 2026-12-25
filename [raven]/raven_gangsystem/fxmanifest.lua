@@ -3,9 +3,9 @@ game "gta5"
 lua54 "yes"
 
 name "raven_gangsystem"
-description "Gangs, families and other groups next to the job: tiers, ranks with rights, invitations, a board, vehicles, vaults, a shop for tickets, a council that looks after them, and a history of who came and left"
+description "Gangs, families and other groups next to the job: tiers, ranks with rights, invitations, a board, vehicles, vaults, a shop for tickets, a ranking with prizes, a council that looks after them, and a history of who came and left"
 author "raven-clown"
-version "1.6.0"
+version "1.7.0"
 
 dependencies {
     "raven_core",
@@ -25,6 +25,7 @@ shared_scripts {
     "config/config.together.lua",
     "config/config.shop.lua",
     "config/config.welfare.lua",
+    "config/config.ranking.lua",
     "config/config.types.lua",
     "config/types/*.lua",
     "config/config.locale.lua",
@@ -33,6 +34,7 @@ shared_scripts {
     "shared/domain/text.lua",
     "shared/domain/goods.lua",
     "shared/domain/welfare.lua",
+    "shared/domain/ranking.lua",
     "shared/domain/kinds.lua",
     "shared/domain/deeds.lua",
     "shared/domain/council.lua",
@@ -73,6 +75,9 @@ server_scripts {
     "server/goods.lua",
     "server/shop.lua",
     "server/welfare.lua",
+    "server/ranking.lua",
+    "server/rewards.lua",
+    "server/market.lua",
     "server/gangs.lua",
     "server/council.lua",
     "server/clock.lua",

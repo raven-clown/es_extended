@@ -200,7 +200,132 @@ local function database(db)
         for _, c in ipairs(db.claims) do if c.till == 0 or c.till > now then out[#out + 1] = copy(c) end end
         return out
     end
-    function D.DatabaseStore(gang, lines, claim)
+    db.people, db.ranks, db.ranklog, db.months, db.prizes, db.rewards, db.paid = db.people or {}, db.ranks or {}, db.ranklog or {}, db.months or {}, db.prizes or {}, db.rewards or {}, db.paid or {}
+    local function rankKey(month, type, holder, group) return ("%d|%s|%d|%s"):format(month, type, holder, group) end
+    local function winnerOf(type, holder)
+        local g = type ~= "*" and db.gangs[holder] or {}
+        for _, p in ipairs(type == "*" and db.people or {}) do if p.id == holder then g = p end end
+        return g
+    end
+    local function log(e) e = copy(e) e.id, e.by_name, e.by = #db.ranklog + 1, e.by, nil db.ranklog[e.id] = e end
+    function D.DatabasePaid(ref) return copy(db.paid[ref]) end
+    function D.DatabaseCleanPaid() end
+    function D.DatabaseLoadPeople() return copy(db.people) end
+    function D.DatabaseAddPerson(identifier, name) pause() db.people[#db.people + 1] = { id = id(), identifier = identifier, name = name } return db.people[#db.people].id end
+    function D.DatabasePersonName(which, name) winnerOf("*", which).name = name end
+    function D.DatabaseLoadRanks(month)
+        local out = {}
+        for _, r in pairs(db.ranks) do if (r.month == 0 or r.month == month) and r.points > 0 then out[#out + 1] = copy(r) end end
+        return out
+    end
+    function D.DatabaseOpenMonths(month)
+        local seen, out = {}, {}
+        for _, r in pairs(db.ranks) do
+            if r.month > 0 and r.month < month and not db.months[r.month] and not seen[r.month] then seen[r.month] = true out[#out + 1] = r.month end
+        end
+        table.sort(out)
+        return out
+    end
+    function D.DatabaseMonths() local out = {} for month in pairs(db.months) do out[#out + 1] = month end table.sort(out, function(a, b) return a > b end) return out end
+    function D.DatabaseRankSums(month)
+        local out = {}
+        for _, r in pairs(db.ranks) do if r.month == month and r.group == "" and r.points > 0 then out[#out + 1] = copy(r) end end
+        return out
+    end
+    function D.DatabaseRankMonth(type, month)
+        local out = {}
+        for _, r in pairs(db.ranks) do
+            local sum = db.ranks[rankKey(r.month, r.type, r.holder, "")]
+            if r.month == month and r.type == type and r.points > 0 and sum.place then
+                local row, g = copy(r), winnerOf(type, r.holder)
+                row.place, row.name, row.tag, row.color, row.shape = sum.place, g.name, g.tag, g.color, g.shape
+                out[#out + 1] = row
+            end
+        end
+        return out
+    end
+    function D.DatabaseRanked(type, holder, ref)
+        for _, e in ipairs(db.ranklog) do if e.type == type and e.holder == holder and e.ref == ref then return true end end
+        return false
+    end
+    function D.DatabaseRank(e, lines)
+        pause()
+        if world.broken then return false end
+        log(e)
+        for _, l in ipairs(lines) do
+            local key = rankKey(l[1], e.type, e.holder, l[2])
+            db.ranks[key] = { month = l[1], type = e.type, holder = e.holder, group = l[2], points = l[3], at = e.at, place = db.ranks[key] and db.ranks[key].place }
+        end
+        return true
+    end
+    function D.DatabaseRankReset(e)
+        pause()
+        if world.broken then return false end
+        log(e)
+        for _, r in pairs(db.ranks) do
+            if r.month == e.month and r.type == e.type and (e.holder == 0 or r.holder == e.holder) and (not e.group or r.group == e.group) then
+                if e.group then local sum = db.ranks[rankKey(r.month, r.type, r.holder, "")] sum.points = math.max(0, sum.points - r.points) end
+                r.points = 0
+            end
+        end
+        return true
+    end
+    function D.DatabaseRankLog(type, before, limit)
+        local out = {}
+        for i = #db.ranklog, 1, -1 do
+            local e = db.ranklog[i]
+            if #out < limit and e.type == type and (not before or i < before) then
+                local row, g = copy(e), winnerOf(type, e.holder)
+                row.name, row.tag, row.color, row.shape = g.name, g.tag, g.color, g.shape
+                out[#out + 1] = row
+            end
+        end
+        return out
+    end
+    function D.DatabaseCleanRankLog() return 0 end
+    function D.DatabaseSetPrizes(e, list) pause() if world.broken then return false end log(e) db.prizes[e.type] = list return true end
+    function D.DatabaseLoadPrizes() local out = {} for type, list in pairs(db.prizes) do out[#out + 1] = { type = type, list = list } end return out end
+    function D.DatabaseAddRewards(list)
+        pause()
+        if world.broken then return false end
+        for _, r in ipairs(list) do r = copy(r) r.id, r.month, r.by_name, r.by = #db.rewards + 1, r.month or 0, r.by, nil db.rewards[r.id] = r end
+        return true
+    end
+    function D.DatabaseCloseMonth(month, now, places, rewards)
+        pause()
+        if world.broken or db.months[month] then return false end
+        db.months[month] = now
+        for _, p in ipairs(places) do db.ranks[rankKey(month, p[1], p[2], "")].place = p[3] end
+        return D.DatabaseAddRewards(rewards)
+    end
+    function D.DatabaseLoadRewards(now)
+        local out = {}
+        for _, r in ipairs(db.rewards) do if not r.taken and (r.till == 0 or r.till > now) then out[#out + 1] = copy(r) end end
+        return out
+    end
+    function D.DatabaseRewards(type, before, limit)
+        local out = {}
+        for i = #db.rewards, 1, -1 do
+            local r = db.rewards[i]
+            if #out < limit and r.type == type and (not before or i < before) then out[#out + 1] = copy(r) out[#out].winner = winnerOf(type, r.holder).name end
+        end
+        return out
+    end
+    function D.DatabaseGiven(type, holder, since)
+        local out = {}
+        for _, r in ipairs(db.rewards) do if r.type == type and r.holder == holder and r.month == 0 and r.who == 1 and r.at >= since then out[#out + 1] = { kind = r.kind, count = tostring(r.count) } end end
+        return out
+    end
+    function D.DatabaseTakeReward(which, now, identifier, name)
+        pause()
+        if world.broken then return false end
+        local r = db.rewards[which]
+        if r.taken then return false end
+        r.taken, r.taken_by, r.taken_name = now, identifier, name
+        return true
+    end
+    function D.DatabaseLeaveReward(which) local r = db.rewards[which] r.taken, r.taken_by, r.taken_name = nil, nil, nil return true end
+    function D.DatabaseStore(gang, lines, claim, paid)
         pause()
         if world.broken then
             if world.broken == "loud" then error("no database") end
@@ -210,6 +335,11 @@ local function database(db)
             if c.round == claim.round and c.slot == claim.slot and c.identifier == claim.identifier then return false end
         end
         if claim then db.claims[#db.claims + 1] = copy(claim) end
+        if paid and paid.back then
+            db.paid[paid.ref].back = paid.back
+        elseif paid then
+            db.paid[paid.ref] = { gang = gang, tickets = paid.tickets, at = paid.at }
+        end
         for _, l in ipairs(lines) do
             db.store[gang .. ":" .. l[1] .. ":" .. l[2]] = l[3] and { gang = gang, kind = l[1], name = l[2], count = l[3] } or nil
         end
@@ -406,6 +536,7 @@ local function boot(players, change, db)
         warning = function(_, text, ...) world.said[#world.said + 1] = text:format(...) end,
         error = function(_, text, ...) world.said[#world.said + 1] = "ERROR " .. text:format(...) end,
         cheat = function(_, text, ...) world.cheats[#world.cheats + 1] = text:format(...) end,
+        info = function() end,
         loaded = function(count, what) world.loaded = { count, what } end,
     }
     CreateThread = function(fn)
@@ -472,9 +603,9 @@ local function boot(players, change, db)
     for _, path in ipairs({
         "raven_lib/shared/domain/notice.lua", "raven_lib/adapters/hooks.lua", "raven_gangsystem/config/config.general.lua", "raven_gangsystem/config/config.members.lua",
         "raven_gangsystem/config/config.council.lua", "raven_gangsystem/config/config.story.lua", "raven_gangsystem/config/config.garage.lua", "raven_gangsystem/config/config.vault.lua", "raven_gangsystem/config/config.together.lua",
-        "raven_gangsystem/config/config.shop.lua", "raven_gangsystem/config/config.welfare.lua", "raven_gangsystem/config/config.types.lua", "raven_gangsystem/config/types/family.lua", "raven_gangsystem/config/types/gang.lua",
+        "raven_gangsystem/config/config.shop.lua", "raven_gangsystem/config/config.welfare.lua", "raven_gangsystem/config/config.ranking.lua", "raven_gangsystem/config/config.types.lua", "raven_gangsystem/config/types/family.lua", "raven_gangsystem/config/types/gang.lua",
         "raven_gangsystem/config/types/lady.lua", "raven_gangsystem/config/types/mc.lua", "raven_gangsystem/config/config.locale.lua", "raven_gangsystem/config/config.events.lua",
-        "raven_gangsystem/shared/domain/limits.lua", "raven_gangsystem/shared/domain/text.lua", "raven_gangsystem/shared/domain/goods.lua", "raven_gangsystem/shared/domain/welfare.lua", "raven_gangsystem/shared/domain/kinds.lua", "raven_gangsystem/shared/domain/deeds.lua", "raven_gangsystem/shared/domain/council.lua", "raven_gangsystem/shared/domain/story.lua", "raven_gangsystem/shared/domain/cars.lua",
+        "raven_gangsystem/shared/domain/limits.lua", "raven_gangsystem/shared/domain/text.lua", "raven_gangsystem/shared/domain/goods.lua", "raven_gangsystem/shared/domain/welfare.lua", "raven_gangsystem/shared/domain/ranking.lua", "raven_gangsystem/shared/domain/kinds.lua", "raven_gangsystem/shared/domain/deeds.lua", "raven_gangsystem/shared/domain/council.lua", "raven_gangsystem/shared/domain/story.lua", "raven_gangsystem/shared/domain/cars.lua",
         "raven_gangsystem/shared/domain/window.lua", "raven_gangsystem/config/functions/config.framework.server.lua", "raven_gangsystem/config/functions/config.functions.server.lua", "raven_gangsystem/config/functions/config.garage.server.lua",
         "raven_gangsystem/config/functions/config.vault.server.lua", "raven_gangsystem/config/functions/config.together.server.lua",
         "raven_gangsystem/shared/domain/book.lua", "raven_gangsystem/shared/domain/rules.lua", "raven_gangsystem/shared/domain/vault.lua", "raven_gangsystem/shared/domain/together.lua",
@@ -483,7 +614,7 @@ local function boot(players, change, db)
     end
     for name, fn in pairs(database(world.db)) do Config[name] = fn end
     if change then change(Config) end
-    for _, name in ipairs({ "state", "views", "cards", "stories", "cars", "vault", "together", "goods", "shop", "welfare", "gangs", "council", "clock", "main", "exports" }) do
+    for _, name in ipairs({ "state", "views", "cards", "stories", "cars", "vault", "together", "goods", "shop", "welfare", "ranking", "rewards", "market", "gangs", "council", "clock", "main", "exports" }) do
         load_module("raven_gangsystem/server/" .. name .. ".lua")
     end
     world.sent = {}
@@ -743,7 +874,7 @@ end)
 
 test("the_limits_of_an_event_grow_with_the_config", function()
     boot(PEOPLE())
-    eq({ world.limits.act.entries, world.limits.act.string }, { 178, 1024 })
+    eq({ world.limits.act.entries, world.limits.act.string }, { 184, 1024 })
     boot(PEOPLE(), function(config)
         for i = 1, 40 do config.Rights[#config.Rights + 1] = { group = "x", name = "right" .. i } end
         config.NoticeLength = 500
@@ -1366,7 +1497,7 @@ end)
 test("every_text_the_server_names_is_in_the_locale", function()
     boot(PEOPLE())
     local missing = {}
-    for _, path in ipairs({ "server/gangs.lua", "server/main.lua", "server/council.lua", "server/stories.lua", "server/cars.lua", "server/vault.lua", "server/together.lua", "shared/domain/cars.lua", "shared/domain/story.lua", "shared/domain/rules.lua", "shared/domain/book.lua", "shared/domain/text.lua" }) do
+    for _, path in ipairs({ "server/gangs.lua", "server/main.lua", "server/ranking.lua", "server/rewards.lua", "server/market.lua", "server/exports.lua", "server/council.lua", "server/stories.lua", "server/cars.lua", "server/vault.lua", "server/together.lua", "shared/domain/cars.lua", "shared/domain/story.lua", "shared/domain/rules.lua", "shared/domain/book.lua", "shared/domain/text.lua" }) do
         local code = __read("raven_gangsystem/" .. path)
         for key in code:gmatch('return nil, "([%w_]+)"') do if not Config.Locale[key] then missing[#missing + 1] = key end end
         for key in code:gmatch('FrameworkNotify%([^"\n]-"([%w_]+)"') do if not Config.Locale[key] and key ~= "info" then missing[#missing + 1] = key end end
@@ -1637,7 +1768,7 @@ end)
 
 test("old_results_wake_nobody_without_the_win_rate", function()
     for _, on in ipairs({ true, false }) do
-        local a, b = fight(function(c) c.Features.winrate = on c.Story.rate.days = 30 end)
+        local a, b = fight(function(c) c.Features.winrate, c.Features.ranking = on, false c.Story.rate.days = 30 end)
         act(C, "s_score", drawn(a, b), { 5, 0 }, { 0, 0 })
         world.threads = {}
         GangClock.plan()
@@ -1729,7 +1860,7 @@ test("stories_that_are_off_are_nowhere", function()
     eq({ look(1, "story", 1) }, { nil, "no_story_here" })
     eq({ world.exported.getRecord(a), world.exported.getStories() }, { nil, {} })
     local page = GangWindow.build(Config, GangState.kinds, function() return true end)
-    eq({ page.story, page.features.story, table.concat(page.groups, " "), table.concat(page.council.off, " ") ~= "" }, { nil, false, "people ranks gang cars", true })
+    eq({ page.story, page.features.story, table.concat(page.groups, " "), table.concat(page.council.off, " ") ~= "" }, { nil, false, "people ranks gang points cars", true })
 end)
 
 test("the_stake_is_gone_with_its_switch", function()
@@ -2009,7 +2140,7 @@ test("without_the_garage_there_is_no_tab_and_no_right", function()
     world.garage.state = "missing"
     eq({ look(1, "own", id).own.gang.cars, look(1, "cars", id) }, { nil, nil, "no_garage" })
     local page = GangWindow.build(Config, GangState.kinds, function() return false end)
-    eq({ page.cars, page.features.cars, page.features.carLend, page.features.cards, table.concat(page.groups, " ") }, { nil, false, false, false, "people ranks gang stories" })
+    eq({ page.cars, page.features.cars, page.features.carLend, page.features.cards, table.concat(page.groups, " ") }, { nil, false, false, false, "people ranks gang stories points" })
     eq({ GangState.kinds.features.cars, #page.rights }, { true, 8 })
     eq({ act(1, "car_put", id, "ANN 1", false) }, { nil, "no_right" })
 end)
@@ -2617,7 +2748,7 @@ test("what_the_server_does_not_know_is_left_out_and_told_once", function()
         config.Tickets.trade[2] = { item = "nobody", count = 1, tickets = 1 }
         config.Welfare.levels[1].goods[2] = { weapon = "BAT", count = 1 }
     end)
-    eq(world.said, { "the shop and the welfare leave out what the server does not know: BAT, nobody, nothing" })
+    eq(world.said, { "the shop, the welfare and the prizes leave out what the server does not know: BAT, nobody, nothing" })
     eq({ look(1, "shop", id).rows[1].n, #look(1, "shop", id).trades, #look(1, "welfare", id).levels[1].goods }, { 2, 1, 1 })
     eq({ act(1, "shop_buy", id, 1, 1) }, { nil, "no_goods" })
     eq({ act(1, "ticket_trade", id, 2, 1) }, { nil, "no_goods" })
@@ -2728,6 +2859,342 @@ test("a_hook_can_stop_a_purchase_and_a_signature", function()
     eq({ act(1, "welfare_sign", id) }, { 1 })
 end)
 
+local function E(name, ...) return world.exported[name](...) end
+local JANUARY <const>, FEBRUARY <const> = 202701, 202702
+
+--@ Two gangs, Ann and Bob lead them. Cat and Dan are citizens. With db it is the same server after a restart
+local function ladder(change, db)
+    local function config(c)
+        c.Features.prizes = true
+        c.Prizes.places = { { place = 1, goods = { { item = "bread", count = 5 }, { vehicle = "sultan" } } }, { place = { 2, 3 }, goods = { { account = "bank", count = 1000 } } } }
+        c.Prizes.people = { { place = 1, goods = { { weapon = "WEAPON_BAT", ammo = 9 } } } }
+        if change then change(c) end
+    end
+    if db then return boot(PEOPLE(), config, db) end
+    return fight(config)
+end
+
+local function nextMonth()
+    world.clock = NOW + 30 * 86400
+    GangRankings.look()
+end
+
+--@ "1 Exiles 20, 2 The Hawks 10", and the whole page
+local function board(player, kind, span, group)
+    local page, why = look(player, "ranking", kind, span or false, group or false)
+    if not page then return nil, why end
+    local out = {}
+    for i, row in ipairs(page.rows) do out[i] = ("%d %s %d"):format(row.place, row.name, row.points) end
+    return table.concat(out, ", "), page
+end
+
+test("points_count_for_the_month_and_for_ever", function()
+    local a = ladder()
+    eq({ E("addPoints", a, 10, "zone", "Zone held") }, { 10 })
+    eq({ E("addPoints", a, 5, "event") }, { 5 })
+    eq({ E("removePoints", a, 20, "event", "Late") }, { -5 })
+    eq({ E("removePoints", a, 1, "event") }, { false, "no_points" })
+    world.ms = world.ms + 60000
+    eq({ E("getPoints", a) }, { 10, 1 })
+    eq({ (E("getPoints", a, "zone")), (E("getPoints", a, "zone", true)), (E("getPoints", a, "story")), (E("getPoints", 77)) }, { 10, 10, 0, 0 })
+    for _, bad in ipairs({ 0, -1, 1.5, "x", 100001 }) do eq({ E("addPoints", a, bad, "zone") }, { false, "bad_points" }) end
+    eq({ E("addPoints", a, 1, "moon") }, { false, "no_group" })
+    eq({ E("addPoints", 77, 1, "zone") }, { false, "no_gang" })
+    eq({ E("addPoints", a, 1, "zone", nil, ("x"):rep(81)) }, { false, "bad_ref" })
+    eq({ world.db.ranks[JANUARY .. "|gang|" .. a .. "|"].points, world.db.ranks["0|gang|" .. a .. "|zone"].points }, { 10, 10 })
+    world.broken = true
+    eq({ E("addPoints", a, 1, "zone") }, { false, "failed" })
+    world.ms = world.ms + 60000
+    eq((E("getPoints", a)), 10)
+end)
+
+test("the_same_number_of_a_script_counts_once", function()
+    local a, b = ladder()
+    eq({ E("addPoints", a, 10, "zone", "Zone held", "zone-1") }, { 10 })
+    eq({ E("addPoints", a, 10, "zone", "Zone held", "zone-1") }, { true, "counted" })
+    eq({ E("addPoints", b, 10, "zone", "Zone held", "zone-1") }, { 10 })
+    eq({ (E("getPoints", a)), (E("getPoints", b)) }, { 10, 10 })
+end)
+
+test("every_type_has_a_board_and_citizens_have_their_own", function()
+    local a, b = ladder()
+    E("addPoints", a, 10, "zone")
+    E("addPoints", b, 20, "event")
+    E("addCitizenPoints", 3, 7, "event", "Race won")
+    E("addCitizenPoints", 4, 9, "event")
+    local text, page = board(1, "gang")
+    eq({ text, page.own.place, page.span, page.months, page.count }, { "1 Exiles 20, 2 The Hawks 10", 2, JANUARY, {}, 2 })
+    eq((board(1, "gang", false, "zone")), "1 The Hawks 10")
+    text, page = board(3, "*")
+    eq({ text, page.own.name, page.own.identifier }, { "1 Dan 9, 2 Cat 7", "Cat", nil })
+    eq((board(1, "family")), "")
+    eq({ look(1, "ranking", "nothing") }, { nil, "cannot" })
+    eq({ look(1, "ranking", "gang", 202612) }, { nil, "no_month" })
+    eq(#E("getRanking", "gang"), 2)
+end)
+
+test("whoever_is_in_a_gang_is_not_on_the_board_of_the_citizens", function()
+    local a = ladder(function(config) config.Wait.leave = 0 end)
+    eq({ E("addCitizenPoints", 1, 5, "event") }, { false, "in_gang" })
+    eq({ E("addCitizenPoints", "nobody", 5, "event") }, { false, "offline" })
+    eq({ E("addCitizenPoints", 3, 5, "event") }, { 5 })
+    eq((board(4, "*")), "1 Cat 5")
+    E("addMember", a, 3)
+    world.ms = world.ms + 60000
+    eq((board(4, "*")), "")
+    eq({ E("addCitizenPoints", 3, 5, "event") }, { false, "in_gang" })
+    act(3, "leave", a)
+    world.ms = world.ms + 60000
+    eq((board(4, "*")), "1 Cat 5")
+end)
+
+test("the_places_and_prizes_are_fixed_when_the_month_ends", function()
+    local a, b = ladder()
+    E("addPoints", a, 10, "zone")
+    E("addPoints", b, 20, "event")
+    E("addCitizenPoints", 3, 7, "event")
+    nextMonth()
+    eq({ (board(1, "gang")), (board(1, "gang", 0)), (board(1, "gang", JANUARY)), (board(1, "gang", JANUARY, "zone")), (board(3, "*", JANUARY)) },
+        { "", "1 Exiles 20, 2 The Hawks 10", "1 Exiles 20, 2 The Hawks 10", "1 The Hawks 10", "1 Cat 7" })
+    eq({ #world.db.rewards, world.db.rewards[1].month }, { 4, JANUARY })
+    local won = look(2, "won").rows
+    eq({ #won, won[1].thing.name, won[1].place, won[1].month, won[1].gang, won[1].may, won[2].thing.name }, { 2, "bread", 1, JANUARY, b, true, "sultan" })
+    eq(look(1, "won").rows[1].thing.name, "bank")
+    eq({ look(3, "won").rows[1].thing.name, look(3, "won").rows[1].gang, #look(4, "won").rows }, { "WEAPON_BAT", nil, 0 })
+    eq(world.told[#world.told][1], "month")
+    GangRankings.look()
+    eq(#world.db.rewards, 4)
+    eq({ E("addPoints", a, 3, "zone") }, { 3 })
+    world.ms = world.ms + 60000
+    eq((board(1, "gang")), "1 The Hawks 3")
+end)
+
+test("a_month_that_ended_while_the_server_was_off_is_closed_once", function()
+    local a = ladder()
+    E("addPoints", a, 10, "zone")
+    local db = world.db
+    for _ = 1, 2 do
+        ladder(function() world.clock = NOW + 30 * 86400 end, db)
+        eq({ #world.db.rewards, #look(1, "ranking", "gang").months }, { 2, 1 })
+    end
+    eq({ (board(1, "gang", FEBRUARY)), (board(1, "gang", JANUARY)), (E("getPoints", a, nil, true)), #look(1, "won").rows }, { "", "1 The Hawks 10", 10, 2 })
+end)
+
+test("the_council_changes_points_with_a_reason_but_not_its_own", function()
+    local a, b = ladder()
+    local function to(id, more)
+        local out = { id = id, points = 5, group = "event", reason = "Won the race" }
+        for k, v in pairs(more or {}) do out[k] = v end
+        return out
+    end
+    eq({ act(1, "o_points", "gang", to(b)) }, { nil, "no_council" })
+    eq({ act(C, "o_points", "gang", to(b)) }, { 5 })
+    eq({ act(C, "o_points", "gang", to(b, { reason = " " })) }, { nil, "need_reason" })
+    eq({ act(C, "o_points", "gang", to(b, { points = 1.5 })) }, { nil, "bad_points" })
+    eq({ act(C, "o_points", "gang", to("1")) }, { nil, "no_gang" })
+    eq({ act(C, "o_points", "gang", "text") }, { nil, "failed" })
+    eq({ act(C, "o_points", "family", to(b)) }, { nil, "no_gang" })
+    eq({ act(C, "o_points", "gang", to(b, { points = -2 })) }, { -2 })
+    local row = look(3, "rank_log", "gang").rows[1]
+    eq({ row.points, row.group, row.who, row.by, row.reason, row.holder.name }, { -2, "event", 1, nil, "Won the race", "Exiles" })
+    eq(look(C, "rank_log", "gang").rows[1].by, "Nina")
+    eq({ look(2, "history", b, "points").rows[1].by, look(C, "history", b, "points").rows[1].by }, { nil, "Nina" })
+    E("addMember", a, C)
+    eq({ act(C, "o_points", "gang", to(a)) }, { nil, "own_gang" })
+    eq({ act(C, "o_points", "gang", to(b)) }, { 5 })
+    eq({ act(C, "o_reset", "gang", { reason = "New start" }) }, { nil, "own_gang" })
+    eq({ act(ROOT, "o_points", "gang", to(a)) }, { 5 })
+    eq(look(3, "rank_log", "gang").rows[1].who, 2)
+end)
+
+test("the_council_gives_citizens_points_but_not_itself", function()
+    ladder()
+    local function to(key, id) return { [key] = id, points = 5, group = "event", reason = "Won the race" } end
+    eq({ act(C, "o_points", "*", to("player", 3)) }, { 5 })
+    eq({ act(C, "o_points", "*", to("player", 1)) }, { nil, "in_gang" })
+    eq({ act(C, "o_points", "*", to("player", 55)) }, { nil, "offline" })
+    eq({ act(C, "o_points", "*", to("player", C)) }, { nil, "own_gang" })
+    eq({ act(C, "o_points", "*", to("id", look(3, "ranking", "*").own.id)) }, { 5 })
+    E("addCitizenPoints", C, 1, "event")
+    world.ms = world.ms + 60000
+    eq({ act(C, "o_points", "*", to("id", look(C, "ranking", "*").own.id)) }, { nil, "own_gang" })
+    eq({ act(C, "o_reset", "*", { reason = "New start" }) }, { nil, "own_gang" })
+    eq({ act(ROOT, "o_reset", "*", { reason = "New start" }) }, { true })
+end)
+
+test("a_reset_takes_one_gang_one_group_or_the_whole_board", function()
+    local a, b = ladder()
+    local function all()
+        world.ms = world.ms + 60000
+        return ("%d %d, %d %d"):format((E("getPoints", a)), (E("getPoints", b)), (E("getPoints", a, nil, true)), (E("getPoints", b, nil, true)))
+    end
+    for _, id in ipairs({ a, b }) do E("addPoints", id, 10, "zone") E("addPoints", id, 1, "event") end
+    eq({ act(C, "o_reset", "gang", { id = a, reason = "x" }) }, { true })
+    eq(all(), "0 11, 11 11")
+    eq({ act(C, "o_reset", "gang", { group = "zone", reason = "x" }) }, { true })
+    eq(all(), "0 1, 11 11")
+    eq({ act(C, "o_reset", "gang", { ever = true, reason = "x" }) }, { true })
+    eq(all(), "0 1, 0 0")
+    eq({ act(C, "o_reset", "gang", { ever = true, reason = "x" }) }, { nil, "no_points" })
+    for _, bad in ipairs({ 0, -1, 1.5, "1" }) do eq({ act(C, "o_reset", "gang", { id = bad, reason = "x" }) }, { nil, "failed" }) end
+    eq({ act(C, "o_reset", "gang", { group = "moon", reason = "x" }) }, { nil, "no_group" })
+    eq({ act(C, "o_reset", "gang", {}) }, { nil, "need_reason" })
+    eq({ #look(3, "rank_log", "gang").rows, look(3, "rank_log", "gang").rows[1].what }, { 7, 2 })
+    world.players[C].grade = 2
+    eq({ act(C, "o_reset", "gang", { reason = "x" }) }, { nil, "no_right" })
+    ladder(nil, world.db)
+    eq(all(), "0 1, 0 0")
+end)
+
+test("prizes_are_for_admins_until_the_config_gives_the_council_a_limit", function()
+    local a, b = ladder()
+    local function first(...) return { { from = 1, to = 1, goods = { ... } } } end
+    local bread, car = { kind = 1, name = "bread", count = 9 }, { kind = 4, name = "sultan", count = 1 }
+    eq({ act(C, "o_prizes", "gang", first(bread)) }, { nil, "no_right" })
+    eq({ act(ROOT, "o_prizes", "gang", first(bread, car)) }, { true })
+    local page = look(3, "prizes", "gang")
+    eq({ page.prizes[1].goods[1].count, page.prizes[1].goods[2].garage, page.set, look(ROOT, "prizes", "gang").prizes[1].goods[2].garage }, { 9, nil, true, "main" })
+    eq({ act(ROOT, "o_prizes", "gang", first({ kind = 1, name = "gold", count = 1 })) }, { nil, "unknown_thing" })
+    eq({ act(ROOT, "o_prizes", "gang", { { from = 2, to = 1, goods = { bread } } }) }, { nil, "bad_prizes" })
+    eq({ act(ROOT, "o_prizes", "gang", { { from = 1, to = 3, goods = { bread } }, { from = 2, to = 4, goods = { bread } } }) }, { nil, "bad_prizes" })
+    eq({ act(ROOT, "o_prizes", "gang", "text") }, { nil, "failed" })
+    ladder(function(config) config.Prizes.council = { item = 10, account = 500 } end, world.db)
+    eq(look(3, "prizes", "gang").prizes[1].goods[1].count, 9)
+    eq({ act(C, "o_prizes", "gang", first(bread)) }, { true })
+    eq({ act(C, "o_prizes", "gang", first(bread, car)) }, { nil, "over_limit" })
+    eq({ act(C, "o_prizes", "gang", first(bread, { kind = 1, name = "scrap", count = 2 })) }, { nil, "over_limit" })
+    eq({ act(C, "o_prizes", "gang", false) }, { true })
+    page = look(3, "prizes", "gang")
+    eq({ page.set, #page.prizes }, { nil, 2 })
+    local extra = { id = b, reason = "Best show", goods = { { kind = 1, name = "bread", count = 6 } } }
+    eq({ act(C, "o_reward", "gang", extra) }, { true })
+    eq({ act(C, "o_reward", "gang", extra) }, { nil, "over_limit" })
+    eq({ act(ROOT, "o_reward", "gang", extra) }, { true })
+    eq({ act(ROOT, "o_reward", "gang", { id = b, goods = extra.goods }) }, { nil, "need_reason" })
+    eq({ act(ROOT, "o_reward", "gang", { id = b, reason = "x", goods = {} }) }, { nil, "bad_prizes" })
+    E("addMember", a, C)
+    eq({ act(C, "o_prizes", "gang", first(bread)) }, { nil, "own_gang" })
+end)
+
+test("a_reward_is_taken_once_by_who_has_the_right", function()
+    local a, b = ladder()
+    E("addMember", b, 3)
+    E("addPoints", b, 20, "event")
+    nextMonth()
+    local rows = look(2, "won").rows
+    eq({ look(3, "won").rows[1].may, act(3, "reward_take", b, rows[1].id) }, { false, nil, "no_right" })
+    eq({ act(1, "reward_take", a, rows[1].id) }, { nil, "reward_gone" })
+    eq({ act(4, "reward_take", false, rows[1].id) }, { nil, "reward_gone" })
+    world.players[2].room = 1
+    eq({ act(2, "reward_take", b, rows[1].id) }, { nil, "no_space" })
+    world.players[2].room, world.players[2].jam = nil, 0
+    eq({ act(2, "reward_take", b, rows[1].id) }, { nil, "not_handed" })
+    eq({ world.db.rewards[rows[1].id].taken, #look(2, "won").rows }, { nil, 2 })
+    world.players[2].jam = nil
+    eq({ act(2, "reward_take", b, rows[1].id) }, { {} })
+    eq({ act(2, "reward_take", b, rows[1].id) }, { nil, "reward_gone" })
+    eq(world.players[2].items.bread, 5)
+    eq({ act(2, "reward_take", b, rows[2].id) }, { { plate = "NEW 1" } })
+    eq(world.garage.cars["NEW 1"].group, "gang:" .. b)
+    local log = look(1, "rewards", "gang").rows
+    eq({ #log, log[1].taker, log[1].holder.name, log[1].place }, { 2, "Bob", "Exiles", 1 })
+end)
+
+test("two_members_can_not_take_the_same_reward", function()
+    local _, b = ladder()
+    E("addMember", b, 3)
+    E("setRank", b, 3, 2)
+    E("addPoints", b, 20, "event")
+    nextMonth()
+    local id = look(2, "won").rows[1].id
+    world.slow = true
+    act(2, "reward_take", b, id)
+    act(3, "reward_take", b, id)
+    run()
+    eq((world.players[2].items.bread or 0) + (world.players[3].items.bread or 0), 5)
+end)
+
+test("a_citizen_takes_what_they_won_and_time_runs_out", function()
+    ladder(function(config) config.Prizes.days = 3 end)
+    E("addCitizenPoints", 3, 7, "event")
+    nextMonth()
+    local id = look(3, "won").rows[1].id
+    world.clock = world.clock + 4 * 86400
+    eq({ act(3, "reward_take", false, id) }, { nil, "reward_gone" })
+    eq({ #look(3, "won").rows, look(1, "rewards", "*").rows[1].over }, { 0, true })
+    eq({ act(ROOT, "o_reward", "*", { player = 3, reason = "Sorry", goods = { { kind = 4, name = "sultan", count = 1 } } }) }, { true })
+    eq({ act(3, "reward_take", false, look(3, "won").rows[1].id) }, { { plate = "NEW 1" } })
+    eq({ world.garage.cars["NEW 1"].owner, world.garage.cars["NEW 1"].group }, { "char3", nil })
+end)
+
+test("a_market_takes_parts_over_and_gives_them_back", function()
+    local id = store(function(config) config.Features.prizes = true end)
+    eq(look(1, "open", "mine").away, nil)
+    world.sent = {}
+    eq({ E("takeOver", "shop"), E("takeOver", "welfare"), E("takeOver", "rewards"), E("takeOver", "moon") }, { true, true, true, false })
+    eq(sent("away", 1)[1], { { shop = true } })
+    eq(look(1, "open", "mine").away, { shop = true, welfare = true, rewards = true })
+    eq({ act(1, "shop_buy", id, 1, 1) }, { nil, "taken_over" })
+    eq({ act(1, "welfare_sign", id) }, { nil, "taken_over" })
+    eq({ act(1, "reward_take", id, 1) }, { nil, "taken_over" })
+    eq({ look(1, "welfare", id) }, { nil, "cannot" })
+    eq({ #look(1, "shop", id).rows, #look(1, "shop", id).trades }, { 0, 1 })
+    eq({ E("signWelfare", 1, id) }, { 1 })
+    eq(#E("getWelfare", 1, id).levels, 3)
+    E("giveBack", "welfare")
+    eq({ act(2, "welfare_sign", id) }, { 2 })
+    for _, fn in ipairs(world.events["onResourceStop"]) do fn("other") end
+    eq(look(1, "open", "mine").away, nil)
+    eq({ act(1, "shop_buy", id, 1, 1) }, { {} })
+end)
+
+test("tickets_are_paid_once_and_come_back_once", function()
+    local id = store()
+    local thing = { kind = 1, name = "bread", count = 3 }
+    eq({ E("payTickets", 1, id, 30, thing, "m-1") }, { true })
+    eq({ E("payTickets", 1, id, 30, thing, "m-1") }, { true, "counted" })
+    eq(has(id), 70)
+    eq({ E("payTickets", 1, id, 71, thing, "m-2") }, { false, "few_tickets" })
+    eq({ E("payTickets", 3, id, 1, thing, "m-3") }, { false, "no_right" })
+    eq({ E("payTickets", 4, id, 1, thing, "m-4") }, { false, "no_gang" })
+    eq({ E("payTickets", 1, id, 1, thing) }, { false, "bad_ref" })
+    for _, bad in ipairs({ 0, -5, 1.5, "x" }) do eq({ E("payTickets", 1, id, bad, thing, "m-5") }, { false, "bad_count" }) end
+    eq({ E("returnTickets", "m-1") }, { true })
+    eq({ E("returnTickets", "m-1") }, { false, "counted" })
+    eq({ E("returnTickets", "m-9") }, { false, "bad_ref" })
+    eq({ E("payTickets", 1, id, 30, thing, "m-1") }, { false, "bad_ref" })
+    eq(has(id), 100)
+end)
+
+test("only_who_looks_at_a_board_hears_about_it", function()
+    local a = ladder()
+    for player = 1, 3 do look(player, "open", "rank") end
+    look(1, "ranking", "gang")
+    look(2, "ranking", "*")
+    timers()
+    world.sent = {}
+    E("addPoints", a, 1, "zone")
+    E("addPoints", a, 1, "zone")
+    timers()
+    eq({ #sent("rank", 1), #sent("rank", 2), #sent("rank", 3) }, { 1, 0, 0 })
+end)
+
+test("a_ranking_that_is_off_is_nowhere", function()
+    local a = ladder(function(config) config.Features.ranking = false end)
+    local on = GangState.kinds.features
+    eq({ on.prizes, on.rankLog, on.rankPeople }, { false, false, false })
+    eq({ E("addPoints", a, 1, "zone") }, { false, "cannot" })
+    for _, what in ipairs({ "ranking", "rank_log", "prizes", "rewards", "won" }) do eq({ look(1, what, "gang") }, { nil, "cannot" }) end
+    eq({ act(ROOT, "o_points", "gang", { id = a, points = 1, group = "zone", reason = "x" }) }, { nil, "cannot" })
+    eq(GangWindow.build(Config, GangState.kinds, function() return true end).ranking, nil)
+    a = ladder(function(config) config.Features.rankLog, config.Features.rankPeople = false, false end)
+    eq({ E("addPoints", a, 1, "zone") }, { 1 })
+    eq({ look(1, "rank_log", "gang") }, { nil, "cannot" })
+    eq(#look(C, "rank_log", "gang").rows, 1)
+    eq({ E("addCitizenPoints", 3, 1, "zone") }, { false, "cannot" })
+    eq({ look(1, "ranking", "*") }, { nil, "cannot" })
+end)
+
 test("every_query_gets_as_many_values_as_it_asks_for", function()
     local wrong, asked = {}, 0
     local function check(query, values)
@@ -2780,6 +3247,38 @@ test("every_query_gets_as_many_values_as_it_asks_for", function()
     Config.DatabaseLoadStore()
     Config.DatabaseLoadClaims(1)
     Config.DatabaseStore(1, { { 0, "", 5 }, { 1, "bread", false } }, { round = 1, slot = "", identifier = "a", gang = 1, type = "gang", name = "Ann", at = 1, till = 0 })
+    Config.DatabaseStore(1, {}, nil, { ref = "a", tickets = 5, at = 1 })
+    Config.DatabaseStore(1, {}, nil, { ref = "a", back = 1 })
+    Config.DatabasePaid("a")
+    Config.DatabaseCleanPaid(1)
+    Config.DatabaseLoadPeople()
+    Config.DatabaseAddPerson("a", "Ann")
+    Config.DatabasePersonName(1, "Ann")
+    Config.DatabaseLoadRanks(JANUARY)
+    Config.DatabaseOpenMonths(JANUARY)
+    Config.DatabaseMonths(24)
+    Config.DatabaseRankSums(JANUARY)
+    Config.DatabaseRankMonth("gang", JANUARY)
+    local line = { type = "gang", holder = 1, at = 1, month = JANUARY, what = 1, points = 5, who = 0 }
+    Config.DatabaseRank(line, { { JANUARY, "zone", 5 }, { 0, "", 5 } })
+    for _, holder in ipairs({ 0, 1 }) do
+        line.holder, line.group = holder, nil
+        Config.DatabaseRankReset(line)
+        line.group = "zone"
+        Config.DatabaseRankReset(line)
+    end
+    Config.DatabaseRanked("gang", 1, "a")
+    Config.DatabaseRankLog("gang", nil, 20)
+    Config.DatabaseCleanRankLog(1, 10)
+    Config.DatabaseSetPrizes(line, "[]")
+    Config.DatabaseSetPrizes(line, nil)
+    Config.DatabaseLoadPrizes()
+    Config.DatabaseCloseMonth(JANUARY, 1, { { "gang", 1, 1 } }, { { type = "gang", holder = 1, kind = 1, name = "bread", count = 1, at = 1 } })
+    Config.DatabaseLoadRewards(1)
+    Config.DatabaseRewards("gang", 5, 20)
+    Config.DatabaseGiven("gang", 1, 1)
+    Config.DatabaseTakeReward(1, 1, "a", "Ann")
+    Config.DatabaseLeaveReward(1)
     Config.DatabaseDropStore(1)
     Config.DatabaseCleanClaims(1)
     Config.DatabaseCleanHistory(true, 1, 10)

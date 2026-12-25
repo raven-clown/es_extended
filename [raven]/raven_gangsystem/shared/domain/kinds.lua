@@ -10,10 +10,10 @@ local NEEDS <const> = {
     logoLink = "logo", council = "window", board = "window", winrate = "story", banner = "story", stake = "story",
     carLend = "cars", carGive = "cars", carRules = "cars", carLock = "cars", carHistory = "cars",
     vaultHistory = "vault", vaultLimit = "vault", vaultAnywhere = "vault",
-    bankBills = "bank", shop = "tickets",
+    bankBills = "bank", shop = "tickets", rankLog = "ranking", rankPeople = "ranking", prizes = "ranking",
 }
 --@ Not a word about the others, they are parts that go off with the whole
-local TELL <const> = { logoLink = true, winrate = true, shop = true }
+local TELL <const> = { logoLink = true, winrate = true, shop = true, prizes = true }
 
 local function whole(value, least)
     return math.type(value) == "integer" and value >= least and value or nil
@@ -250,6 +250,8 @@ function Kinds.build(config)
     local shop = type(config.Shop) == "table" and config.Shop or {}
     local goods = GangGoods.shop(shop.goods, say, "Config.Shop.goods", shop.garage)
     local welfare = config.Welfare ~= nil and GangWelfare.read(config.Welfare, nil, say, "Config.Welfare") or nil
+    local won = type(config.Prizes) == "table" and config.Prizes or {}
+    local prizes = GangRanking.prizes(won.places, say, "Config.Prizes.places", won.garage)
     for _, entry in ipairs(config.Types or {}) do
         local name, def = entry.name, entry.def
         local where = ("config/types: %s"):format(tostring(name))
@@ -286,7 +288,10 @@ function Kinds.build(config)
             kind.tiers, kind.tierOf = tiers(take("tiers"), features, say, where)
             kind.ranks, kind.rankOf = ranks(take("ranks"), rights, say, where)
             kind.vaults, kind.vaultOf = vaults(take("vaults"), kind.rankOf, say, where .. ", vaults")
-            kind.shop, kind.welfare = goods, welfare
+            kind.shop, kind.welfare, kind.prizes = goods, welfare, prizes
+            if take("prizes") ~= nil then
+                kind.prizes = GangRanking.prizes(take("prizes"), say, where .. ", prizes", won.garage)
+            end
             if take("shop") ~= nil then
                 kind.shop = GangGoods.shop(take("shop"), say, where .. ", shop", shop.garage)
             end

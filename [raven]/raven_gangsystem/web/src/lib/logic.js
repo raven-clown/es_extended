@@ -28,6 +28,7 @@ export const office = (config, mask, name) => bit(mask, config.council.rights.in
 export function pagesOf(config, council) {
   const out = ["mine"];
   if (config.features.board) out.push("board");
+  if (boardsOf(config).length > 0) out.push("rank");
   if (config.features.story) out.push("story");
   if (config.features.council && (council > 0 || config.council.public)) out.push("council");
   return out;
@@ -41,12 +42,16 @@ export const hasVault = (config, gang) => !!gang.vault && !!config.vault && on(c
 
 export const hasShop = (config, gang) => gang.tickets != null && on(config, "tickets", gang);
 
-export function tabsOf(config, gang, me) {
+// away: the parts another resource has a window for, like { shop: true }
+export function tabsOf(config, gang, me, away = {}) {
   const out = ["members"];
   if (hasCars(config, gang)) out.push("cars");
   if (hasVault(config, gang) && has(config, me.mask, "vault_open")) out.push("vault");
-  if (hasShop(config, gang)) out.push(on(config, "shop", gang) ? "shop" : "tickets");
-  if (gang.welfare && on(config, "welfare", gang)) out.push("welfare");
+  if (hasShop(config, gang)) {
+    if (on(config, "shop", gang) && !away.shop) out.push("shop");
+    else if (!away.shop || !away.trade) out.push("tickets");
+  }
+  if (gang.welfare && on(config, "welfare", gang) && !away.welfare) out.push("welfare");
   if (on(config, "history", gang) && has(config, me.mask, "history")) out.push("history");
   if (on(config, "ranks", gang) && me.rank === 1) out.push("ranks");
   return out;
@@ -56,10 +61,25 @@ export function officeTabs(config, mask) {
   if (!office(config, mask, "see")) return ["staff"];
   const out = ["gangs"];
   if (config.features.wait) out.push("waits");
+  if (boardsOf(config).length > 0 && KEEPS.some((right) => office(config, mask, right))) out.push("rank");
   out.push("staff");
   if (office(config, mask, "log")) out.push("log");
   return out;
 }
+
+const KEEPS = ["points", "reset", "prize"];
+
+// The board of the citizens, where the others have the type of the gangs
+export const PEOPLE = "*";
+
+export function boardsOf(config, t = {}) {
+  if (!config.features.ranking) return [];
+  const out = config.types.filter((type) => !isOff(type.off, "ranking")).map((type) => ({ id: type.name, label: type.label }));
+  if (config.features.rankPeople) out.push({ id: PEOPLE, label: t.rank_people });
+  return out;
+}
+
+export const hasPrizes = (config, board) => !!config.features.prizes && (board === PEOPLE || !isOff(typeOf(config, board).off, "prizes"));
 
 const place = (type, m) => (m.reserve ? type.ranks.length + 1 : m.rank);
 
@@ -158,7 +178,10 @@ export function datesOf(tag) {
   };
   const day = make({ day: "numeric", month: "short" });
   const time = make({ hour: "2-digit", minute: "2-digit", hour12: false });
+  const month = make({ month: "long", year: "numeric" });
   return {
+    // 202612
+    month: (number) => (number ? month(new Date(Math.floor(number / 100), (number % 100) - 1, 2).getTime() / 1000) : ""),
     day,
     time,
     week: make({ weekday: "short", day: "numeric", month: "short" }),
@@ -205,7 +228,7 @@ export function boardOf(config, rows, typeName, query, sort) {
 }
 
 const EMPTY = { most: "deed_most_none", marks: "deed_marks_none" };
-const TICKETS = ["ticket_trade", "ticket_in", "ticket_out", "bought"];
+const TICKETS = ["ticket_trade", "ticket_in", "ticket_out", "bought", "ticket_back"];
 // A script can say what the tickets were for
 const WHY = ["ticket_in", "ticket_out"];
 
@@ -222,8 +245,10 @@ function contractValue(text, t, dates) {
 
 export function deedText(config, row, t, dates) {
   const name = config.deeds[row.what - 1];
-  let after = row.after;
-  if (name === "marks") after = String(after || "").split(", ").filter(Boolean).map((m) => markLabel(config, m)).join(", ");
+  let { before, after } = row;
+  if (name === "points") after = signed(after, t.date_locale);
+  else if (name === "month_won") before = dates.month(Number(before));
+  else if (name === "marks") after = String(after || "").split(", ").filter(Boolean).map((m) => markLabel(config, m)).join(", ");
   else if (name === "protected") after = dates.stamp(Number(after));
   else if (name === "story_edit") {
     const what = t[`story_field_${String(after).split(":")[0]}`] || "";
@@ -231,12 +256,13 @@ export function deedText(config, row, t, dates) {
   }
   else if (TICKETS.includes(name)) after = amountOf(after, t.date_locale);
   const key = EMPTY[name] && !after ? EMPTY[name] : row.who && WHY.includes(name) ? `deed_${name}_why` : `deed_${name}`;
-  return fill(t[key] || name, { who: row.who, what: row.thing ? thingText(row.thing, t.date_locale) : row.who, before: row.before, after });
+  return fill(t[key] || name, { who: row.who, what: row.thing ? thingText(row.thing, t.date_locale) : row.who, before, after });
 }
 
 export const deedNote = (config, row) => (["kicked", "left", "notice"].includes(config.deeds[row.what - 1]) ? row.after || "" : "");
 
-export const byText = (row, t) => (row.council ? fill(t.by_council, { name: row.by }) : row.by || t.by_script);
+// Who in the council it was is not always for everybody
+export const byText = (row, t) => (row.council ? (row.by ? fill(t.by_council, { name: row.by }) : t.by_council_only) : row.by || t.by_script);
 
 export function protectText(till, now, t) {
   const days = daysBetween(now, till);
@@ -494,6 +520,94 @@ export const dayLeft = (day, t, tag) =>
   });
 
 export const itemPictures = (config, item) => pictures(config.vault?.images ?? config.goods?.items, config.vault?.ext ?? config.goods?.itemExt, item);
+
+// Ranking. The numbers are the ones of the server
+export const [POINTS, RESET, PRIZES] = [1, 2, 3];
+const [COUNCIL, ADMIN] = [1, 2];
+
+export const signed = (value, tag) => `${Number(value) > 0 ? "+" : Number(value) < 0 ? "-" : ""}${amountOf(Math.abs(Number(value)), tag)}`;
+
+// A citizen has no badge, so the first letters of the name stand in one
+export function faceOf(config, row) {
+  if (row.shape) return row;
+  const words = String(row.name || "").split(/\s+/).filter(Boolean);
+  const tag = words.slice(0, 2).map((word) => [...word][0]).join("").toUpperCase();
+  return { tag, color: config.colors[row.id % config.colors.length], shape: "disc" };
+}
+
+export const groupLabel = (config, name) => config.ranking.groups.find((group) => group.name === name)?.label || name;
+
+export const placeText = ({ from, to }, t) => (from === to ? fill(t.rank_place, { from }) : fill(t.rank_places, { from, to }));
+
+export function handText(row, t) {
+  if (row.who === ADMIN) return row.by ? fill(t.by_admin, { name: row.by }) : t.by_admin_only;
+  if (row.who === COUNCIL) return row.by ? fill(t.by_council, { name: row.by }) : t.by_council_only;
+  return row.by || t.by_script;
+}
+
+// One line of the log everybody reads: { amount, title, small }
+export function rankText(config, row, t, dates) {
+  const by = handText(row, t);
+  const group = row.group ? groupLabel(config, row.group) : "";
+  if (row.what === PRIZES) return { title: t.rank_log_prizes, small: by };
+  const span = row.month ? dates.month(row.month) : t.rank_ever;
+  if (row.what === RESET) return { title: row.holder ? row.holder.name : t.rank_log_reset, small: [row.holder && t.rank_log_reset_one, group || t.rank_all, span, by].filter(Boolean).join(", ") };
+  return { amount: signed(row.points, t.date_locale), title: row.holder?.name || "", small: [group, by].filter(Boolean).join(", ") };
+}
+
+// The months that can be looked at, the oldest first, and the one beside another
+export const monthBeside = (page, month, step) => {
+  const all = [...page.months.filter((one) => one < page.month).sort((a, b) => a - b), page.month];
+  return all[all.indexOf(month) + step];
+};
+
+// Everybody on a board with the points of the month and of all time, and the gangs without any. A board only has its best, so what is
+// not on it is null and not 0 while there are more
+export function holdersOf(type, gangs, month, ever) {
+  const out = new Map();
+  for (const row of [...month.rows, ...ever.rows, ...(type === PEOPLE ? [] : gangs.filter((gang) => gang.type === type).sort(byName))]) {
+    if (!out.has(row.id)) out.set(row.id, { id: row.id, name: row.name, tag: row.tag, color: row.color, shape: row.shape, logo: row.logo });
+  }
+  for (const [key, page] of [["month", month], ["ever", ever]]) {
+    const points = new Map(page.rows.map((row) => [row.id, row]));
+    for (const row of out.values()) {
+      row[key] = points.get(row.id)?.points ?? (page.count > page.rows.length ? null : 0);
+      row[`${key}Place`] = points.get(row.id)?.place;
+    }
+  }
+  return [...out.values()];
+}
+
+const whole = (text) => (/^\d{1,9}$/.test(String(text).trim()) ? Number(text) : 0);
+
+// Goods as they are typed. A weapon and a vehicle are one, only a weapon has rounds
+export const goodDraft = (good = {}) => ({ kind: good.kind || ITEM, name: good.name || "", count: String(good.count || 1), ammo: String(good.ammo || ""), type: good.type, garage: good.garage, was: good.name });
+
+// null when something is missing
+export function goodsOf(rows) {
+  const out = rows.map((row) => {
+    const name = row.name.trim();
+    const count = row.kind >= WEAPON ? 1 : whole(row.count);
+    if (!name || count < 1) return null;
+    const good = { kind: row.kind, name, count };
+    if (row.kind === WEAPON && whole(row.ammo)) good.ammo = whole(row.ammo);
+    // The type and the garage belong to the vehicle they were set for
+    if (row.kind === VEHICLE && name === row.was) Object.assign(good, row.type && { type: row.type }, row.garage && { garage: row.garage });
+    return good;
+  });
+  return out.length > 0 && out.every(Boolean) ? out : null;
+}
+
+// What the places win, ready for the server. null when a place is missing, there twice or wins nothing
+export function prizesOf(rows, places) {
+  const out = rows.map((row) => ({ from: whole(row.from), to: whole(row.to) || whole(row.from), goods: goodsOf(row.goods) }));
+  if (out.some((row) => row.from < 1 || row.to < row.from || row.to > places || !row.goods)) return null;
+  out.sort((a, b) => a.from - b.from);
+  return out.some((row, i) => i > 0 && row.from <= out[i - 1].to) ? null : out;
+}
+
+export const limitText = (limits, t, tag) =>
+  [["account", MONEY], ["item", ITEM], ["weapon", WEAPON], ["vehicle", VEHICLE]].map(([key, kind]) => `${t[`rank_kind_${kind}`]} ${goodCount(kind, limits[key] || 0, tag)}`).join(", ");
 
 // Things of the shop and the welfare
 export const [ITEM, MONEY, WEAPON, VEHICLE] = [1, 2, 3, 4];

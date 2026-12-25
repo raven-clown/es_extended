@@ -6,6 +6,8 @@ local Clock = GangClock
 local State, Views = GangState, GangViews
 local LONGEST_MS <const> = 600000
 local DAY <const> = 86400
+--@ How long a purchase of another resource can still be returned
+local PAID_DAYS <const> = 90
 local turn = 0
 
 local function look()
@@ -54,6 +56,9 @@ local function look()
     local story = State.on("story") and GangStories.look()
     if story then
         wait(story)
+    end
+    if State.on("ranking") then
+        wait(GangRankings.look())
     end
     return next
 end
@@ -137,6 +142,16 @@ function Clock.clean()
             end
             if State.on("welfare") then
                 pcall(GangWelfares.clean)
+            end
+            if State.on("tickets") then
+                pcall(Config.DatabaseCleanPaid, os.time() - PAID_DAYS * DAY)
+            end
+            while State.on("ranking") do
+                local ok, rows = pcall(GangRankings.clean, 1000)
+                if not ok or rows < 1000 then
+                    break
+                end
+                Wait(1000)
             end
             Wait(DAY * 1000)
         end

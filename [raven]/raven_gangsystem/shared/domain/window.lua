@@ -119,9 +119,15 @@ function Window.build(config, kinds, runs)
         end
     end
 
+    local ranking
+    if on.ranking then
+        local rules = GangRanking.read(config.Ranking, function() end)
+        ranking = { groups = rules.groups, monthly = rules.reset == "month", most = rules.most, places = GangRanking.PLACES, things = GangRanking.THINGS, reason = GangRanking.REASON }
+    end
+
     --@ What is in the shop and the welfare comes from the server, here is only where the pictures are
     local goods
-    if on.tickets or on.welfare then
+    if on.tickets or on.welfare or on.prizes then
         local function folder(link)
             return (tostring(link or ""):gsub("/*$", "/"))
         end
@@ -157,7 +163,7 @@ function Window.build(config, kinds, runs)
         invite = on.invite and { id = config.Invite.id == true, distance = config.Invite.distance } or nil,
         wait = on.wait and config.Wait or nil, leaderPast = on.profile and config.LeaderSeesPast == true,
         council = { rights = GangCouncil.RIGHTS, off = councilOff, public = config.Council.public == true, ownGang = config.Council.ownGang == true },
-        deeds = deeds, groups = groups, story = story, cars = cars, vault = vault, goods = goods, whys = GangDeeds.WHY,
+        deeds = deeds, groups = groups, story = story, cars = cars, vault = vault, ranking = ranking, goods = goods, whys = GangDeeds.WHY,
     }
 end
 

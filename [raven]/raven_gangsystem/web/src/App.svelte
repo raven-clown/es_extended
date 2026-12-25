@@ -9,6 +9,7 @@
   import Board from "./pages/Board.svelte";
   import Council from "./pages/Council.svelte";
   import Mine from "./pages/Mine.svelte";
+  import Ranking from "./pages/Ranking.svelte";
   import Stories from "./pages/Stories.svelte";
   import { app } from "./lib/store.svelte.js";
   import { fade, pop, rise } from "./lib/motion.js";
@@ -29,6 +30,8 @@
     cars: () => app.carsChanged(),
     vault: () => app.vaultChanged(),
     welfare: () => app.welfareChanged(),
+    rank: () => app.rankChanged(),
+    away: (m) => (app.away = m.parts || {}),
     config: (m) => app.reconfigure(m),
     banner: (m) => app.showBanner(m),
     invite: (m) => (app.invite = m.gang ? m : null),
@@ -72,6 +75,8 @@
               <div class="page">
                 {#if id === "board"}
                   <Board />
+                {:else if id === "rank"}
+                  <Ranking {shown} />
                 {:else if id === "story"}
                   <Stories {shown} />
                 {:else if id === "council"}

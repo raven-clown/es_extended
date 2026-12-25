@@ -14,9 +14,9 @@
   const gang = $derived(view.gang);
   const id = $derived(view.gang.id);
   const tier = $derived(view.gang.tier);
-  const sells = $derived(app.on("shop", gang));
+  const sells = $derived(app.on("shop", gang) && !app.away.shop);
   const buys = $derived(!app.viewOnly && mayBuy(app.config, gang, view.me));
-  const trades = $derived(has(app.config, view.me.mask, "ticket_trade"));
+  const trades = $derived(has(app.config, view.me.mask, "ticket_trade") && !app.away.trade);
 
   let data = $state.raw(null);
   let turn = 0;
@@ -26,6 +26,7 @@
 
   $effect(() => {
     app.shopTurn;
+    app.away;
     tier;
     if (!shown) return;
     const mine = ++turn;

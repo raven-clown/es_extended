@@ -37,22 +37,28 @@ function State.can(gang, member, right)
     return Rules.can(kinds, gang, member, right, State.runs)
 end
 
---@ One change after the other, so two at once can not both take the last place, the same name or the same player
-local ticket, serving = 0, 1
-function State.inTurn(run, ...)
-    ticket = ticket + 1
-    local mine = ticket
-    while serving ~= mine do
-        Wait(5)
+--@ A line where one waits for the other
+---@return fun(run: function, ...): ...
+function State.line()
+    local ticket, serving = 0, 1
+    return function(run, ...)
+        ticket = ticket + 1
+        local mine = ticket
+        while serving ~= mine do
+            Wait(5)
+        end
+        local out = table.pack(pcall(run, ...))
+        serving = serving + 1
+        if not out[1] then
+            Console.error("gangs", "a change failed: %s", tostring(out[2]))
+            return nil, "failed"
+        end
+        return table.unpack(out, 2, out.n)
     end
-    local out = table.pack(pcall(run, ...))
-    serving = serving + 1
-    if not out[1] then
-        Console.error("gangs", "a change failed: %s", tostring(out[2]))
-        return nil, "failed"
-    end
-    return table.unpack(out, 2, out.n)
 end
+
+--@ One change after the other, so two at once can not both take the last place, the same name or the same player
+State.inTurn = State.line()
 
 ---@param check fun(): string|nil Why not, asked before the hook and again when it is their turn
 ---@param will nil|fun(): boolean, any

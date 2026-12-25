@@ -1,5 +1,6 @@
 load_module("raven_gangsystem/shared/domain/goods.lua")
 load_module("raven_gangsystem/shared/domain/welfare.lua")
+load_module("raven_gangsystem/shared/domain/ranking.lua")
 load_module("raven_gangsystem/shared/domain/kinds.lua")
 load_module("raven_gangsystem/shared/domain/deeds.lua")
 
@@ -198,6 +199,6 @@ test("the history of the shop is there only with its switches", function()
         return out
     end
     eq(names({}), {})
-    eq(names({ tickets = true }), { "ticket_trade", "ticket_in", "ticket_out" })
-    eq(names({ tickets = true, shop = true, welfare = true }), { "ticket_trade", "ticket_in", "ticket_out", "bought", "welfare_open", "welfare_take" })
+    eq(names({ tickets = true }), { "ticket_trade", "ticket_in", "ticket_out", "ticket_back" })
+    eq(names({ tickets = true, shop = true, welfare = true }), { "ticket_trade", "ticket_in", "ticket_out", "bought", "welfare_open", "welfare_take", "ticket_back" })
 end)

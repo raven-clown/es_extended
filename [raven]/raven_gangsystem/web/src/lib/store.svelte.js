@@ -37,6 +37,10 @@ class Store {
   welfareTimer = 0;
   // Counts up after something was bought or handed in
   shopTurn = $state(0);
+  // Counts up when the points, prizes or rewards of a board changed
+  rankTurn = $state(0);
+  // Parts another resource has a window for
+  away = $state.raw({});
   admin = $state(false);
   banner = $state.raw(null);
   dialog = $state.raw(null);
@@ -85,6 +89,7 @@ class Store {
     this.create = data.create === true;
     this.council = data.council || 0;
     this.admin = data.admin === true;
+    this.away = data.away || {};
     this.clock = seconds();
     if (data.now) this.offset = data.now - this.clock;
   }
@@ -228,6 +233,11 @@ class Store {
       this.welfareAt = Date.now();
       this.welfareTurn++;
     }, Math.max(0, (this.welfareAt || 0) + 800 - Date.now()));
+  }
+
+  // The server sends this only now and then, and only for the board that is looked at
+  rankChanged() {
+    this.rankTurn++;
   }
 
   // Also while the window is shut

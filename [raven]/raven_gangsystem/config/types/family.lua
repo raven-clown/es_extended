@@ -11,7 +11,7 @@ AddType("family", {
     },
     ranks = {
         { name = "leader", label = "Head", rights = "all" },
-        { name = "elder", label = "Elder", rights = { "invite", "kick", "rank", "seen", "notice", "history", "car_take", "car_put", "car_rules", "vault_open", "vault_put", "vault_take", "vault_craft", "bank_see", "bank_in", "bank_out", "bank_bill", "ticket_trade", "shop_buy", "welfare_take" } },
+        { name = "elder", label = "Elder", rights = { "invite", "kick", "rank", "seen", "notice", "history", "car_take", "car_put", "car_rules", "vault_open", "vault_put", "vault_take", "vault_craft", "bank_see", "bank_in", "bank_out", "bank_bill", "ticket_trade", "shop_buy", "welfare_take", "reward_take" } },
         { name = "member", label = "Relative", rights = { "seen", "history", "car_take", "car_put", "vault_open", "vault_put", "bank_see", "bank_in", "ticket_trade" } },
     },
 })

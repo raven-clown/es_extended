@@ -11,10 +11,17 @@ local RIDES <const> = "raven_gangsystem_rides"
 local TOOK <const> = "raven_gangsystem_took"
 local STORE <const> = "raven_gangsystem_store"
 local CLAIMS <const> = "raven_gangsystem_claims"
+local RANKS <const> = "raven_gangsystem_ranks"
+local RANKLOG <const> = "raven_gangsystem_ranklog"
+local MONTHS <const> = "raven_gangsystem_months"
+local PRIZES <const> = "raven_gangsystem_prizes"
+local REWARDS <const> = "raven_gangsystem_rewards"
+local PEOPLE <const> = "raven_gangsystem_people"
+local PAID <const> = "raven_gangsystem_paid"
 local USERS <const> = "users"
 
 local function sql(text)
-    return (text:gsub("%$(%w+)", { store = STORE, claims = CLAIMS, took = TOOK, gangs = GANGS, members = MEMBERS, past = PAST, history = HISTORY, cards = CARDS, stories = STORIES, points = POINTS, cars = CARS, rides = RIDES, users = USERS }))
+    return (text:gsub("%$(%w+)", { ranks = RANKS, ranklog = RANKLOG, months = MONTHS, prizes = PRIZES, rewards = REWARDS, people = PEOPLE, paid = PAID, store = STORE, claims = CLAIMS, took = TOOK, gangs = GANGS, members = MEMBERS, past = PAST, history = HISTORY, cards = CARDS, stories = STORIES, points = POINTS, cars = CARS, rides = RIDES, users = USERS }))
 end
 
 function Config.DatabaseReady(run)
@@ -223,6 +230,109 @@ function Config.DatabaseCreate()
             `till` INT UNSIGNED NOT NULL DEFAULT 0,
             PRIMARY KEY (`round`, `slot`, `identifier`),
             KEY `till` (`till`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin
+    ]]))
+    --@ Citizens with points. The board of the citizens has type * and their number here, the others the type and number of a gang
+    MySQL.query.await(sql([[
+        CREATE TABLE IF NOT EXISTS `$people` (
+            `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+            `identifier` VARCHAR(64) NOT NULL,
+            `name` VARCHAR(80) NOT NULL,
+            PRIMARY KEY (`id`),
+            UNIQUE KEY `identifier` (`identifier`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin
+    ]]))
+    --@ month looks like 202612, 0 is all of them together. group is a name of Config.Ranking.groups, empty is the sum. place is written
+    --@ on the sum when the month is over
+    MySQL.query.await(sql([[
+        CREATE TABLE IF NOT EXISTS `$ranks` (
+            `month` INT UNSIGNED NOT NULL,
+            `type` VARCHAR(20) NOT NULL,
+            `holder` INT UNSIGNED NOT NULL,
+            `group` VARCHAR(20) NOT NULL DEFAULT '',
+            `points` INT UNSIGNED NOT NULL DEFAULT 0,
+            `at` INT UNSIGNED NOT NULL,
+            `place` SMALLINT UNSIGNED NULL,
+            PRIMARY KEY (`month`, `type`, `holder`, `group`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin
+    ]]))
+    --@ What everybody can read about them. what is 1 for points, 2 for a reset and 3 for new prizes, who is 0 for a script, 1 for the
+    --@ council and 2 for an admin. holder 0 is everybody on the board of the type
+    MySQL.query.await(sql([[
+        CREATE TABLE IF NOT EXISTS `$ranklog` (
+            `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+            `type` VARCHAR(20) NOT NULL,
+            `holder` INT UNSIGNED NOT NULL,
+            `at` INT UNSIGNED NOT NULL,
+            `month` INT UNSIGNED NOT NULL,
+            `what` TINYINT UNSIGNED NOT NULL,
+            `group` VARCHAR(20) NULL,
+            `points` INT NOT NULL DEFAULT 0,
+            `who` TINYINT UNSIGNED NOT NULL DEFAULT 0,
+            `by_name` VARCHAR(80) NULL,
+            `reason` VARCHAR(255) NULL,
+            `ref` VARCHAR(80) NULL,
+            PRIMARY KEY (`id`),
+            UNIQUE KEY `ref` (`type`, `holder`, `ref`),
+            KEY `type` (`type`, `id`),
+            KEY `at` (`at`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin
+    ]]))
+    --@ The months that are over and whose prizes are given
+    MySQL.query.await(sql([[
+        CREATE TABLE IF NOT EXISTS `$months` (
+            `month` INT UNSIGNED NOT NULL,
+            `at` INT UNSIGNED NOT NULL,
+            PRIMARY KEY (`month`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin
+    ]]))
+    --@ Prizes set in the game, they count instead of the ones of the config
+    MySQL.query.await(sql([[
+        CREATE TABLE IF NOT EXISTS `$prizes` (
+            `type` VARCHAR(20) NOT NULL,
+            `list` TEXT NOT NULL,
+            PRIMARY KEY (`type`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin
+    ]]))
+    --@ What was won, a line for each thing. month 0 is one apart from the places. taken is empty while it waits, till 0 is no end
+    MySQL.query.await(sql([[
+        CREATE TABLE IF NOT EXISTS `$rewards` (
+            `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+            `type` VARCHAR(20) NOT NULL,
+            `holder` INT UNSIGNED NOT NULL,
+            `month` INT UNSIGNED NOT NULL DEFAULT 0,
+            `place` SMALLINT UNSIGNED NULL,
+            `kind` TINYINT UNSIGNED NOT NULL,
+            `name` VARCHAR(60) NOT NULL,
+            `count` INT UNSIGNED NOT NULL,
+            `ammo` SMALLINT UNSIGNED NULL,
+            `vehicle` VARCHAR(20) NULL,
+            `garage` VARCHAR(60) NULL,
+            `label` VARCHAR(80) NULL,
+            `at` INT UNSIGNED NOT NULL,
+            `till` INT UNSIGNED NOT NULL DEFAULT 0,
+            `who` TINYINT UNSIGNED NOT NULL DEFAULT 0,
+            `by_name` VARCHAR(80) NULL,
+            `reason` VARCHAR(255) NULL,
+            `taken` INT UNSIGNED NULL,
+            `taken_by` VARCHAR(64) NULL,
+            `taken_name` VARCHAR(80) NULL,
+            PRIMARY KEY (`id`),
+            KEY `type` (`type`, `id`),
+            KEY `holder` (`type`, `holder`),
+            KEY `taken` (`taken`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin
+    ]]))
+    --@ Tickets another resource took for something it sells, by the number it gave them. back is when they were returned
+    MySQL.query.await(sql([[
+        CREATE TABLE IF NOT EXISTS `$paid` (
+            `ref` VARCHAR(80) NOT NULL,
+            `gang` INT UNSIGNED NOT NULL,
+            `tickets` INT UNSIGNED NOT NULL,
+            `at` INT UNSIGNED NOT NULL,
+            `back` INT UNSIGNED NULL,
+            PRIMARY KEY (`ref`),
+            KEY `at` (`at`)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin
     ]]))
 end
@@ -509,13 +619,22 @@ end
 --@ How many there are now, all of them or nothing. With claim a signature is saved with them, which fails when there is one already
 ---@param lines table[] { { kind, name, count }, ... } count false takes the line away
 ---@param claim table|nil { round, slot, identifier, gang, type, name, at, till }
+---@param paid table|nil { ref, tickets, at, back } what another resource sold, or with back that it returns the tickets
 ---@return boolean
-function Config.DatabaseStore(gang, lines, claim)
+function Config.DatabaseStore(gang, lines, claim, paid)
     local queries = {}
     if claim then
         queries[1] = {
             query = sql("INSERT INTO `$claims` (`round`, `slot`, `identifier`, `gang`, `type`, `name`, `at`, `till`) VALUES (?, ?, ?, ?, ?, ?, ?, ?)"),
             values = { claim.round, claim.slot, claim.identifier, claim.gang, claim.type, claim.name, claim.at, claim.till },
+        }
+    end
+    if paid and paid.back then
+        queries[#queries + 1] = { query = sql("UPDATE `$paid` SET `back` = ? WHERE `ref` = ?"), values = { paid.back, paid.ref } }
+    elseif paid then
+        queries[#queries + 1] = {
+            query = sql("INSERT INTO `$paid` (`ref`, `gang`, `tickets`, `at`) VALUES (?, ?, ?, ?)"),
+            values = { paid.ref, gang, paid.tickets, paid.at },
         }
     end
     for _, line in ipairs(lines) do
@@ -632,4 +751,214 @@ end
 --@ The last changes of the points, the newest first
 function Config.DatabasePoints(id, limit)
     return MySQL.query.await(sql("SELECT `at`, `sa`, `sb`, `council`, `by_name` FROM `$points` WHERE `story` = ? ORDER BY `id` DESC LIMIT ?"), { id, limit }) or {}
+end
+
+---@return table|nil paid { gang, tickets, back } What was paid under this number
+function Config.DatabasePaid(ref)
+    return MySQL.single.await(sql("SELECT `gang`, `tickets`, `back` FROM `$paid` WHERE `ref` = ?"), { ref })
+end
+
+function Config.DatabaseCleanPaid(before)
+    MySQL.query(sql("DELETE FROM `$paid` WHERE `at` < ?"), { before })
+end
+
+---@return table[] rows { id, identifier, name }
+function Config.DatabaseLoadPeople()
+    return MySQL.query.await(sql("SELECT `id`, `identifier`, `name` FROM `$people`")) or {}
+end
+
+---@return integer|nil id
+function Config.DatabaseAddPerson(identifier, name)
+    return MySQL.insert.await(sql("INSERT INTO `$people` (`identifier`, `name`) VALUES (?, ?)"), { identifier, name })
+end
+
+function Config.DatabasePersonName(id, name)
+    MySQL.update(sql("UPDATE `$people` SET `name` = ? WHERE `id` = ?"), { name, id })
+end
+
+--@ The points of this month and of all months together, also of gangs that are disbanded
+---@return table[] rows { month, type, holder, group, points, at }
+function Config.DatabaseLoadRanks(month)
+    return MySQL.query.await(sql("SELECT `month`, `type`, `holder`, `group`, `points`, `at` FROM `$ranks` WHERE `month` IN (0, ?) AND `points` > 0"), { month }) or {}
+end
+
+--@ Months before this one that nobody closed yet, the oldest first. More than one after a long pause
+---@return integer[]
+function Config.DatabaseOpenMonths(month)
+    local out = {}
+    for i, row in ipairs(MySQL.query.await(sql("SELECT DISTINCT `month` FROM `$ranks` WHERE `month` > 0 AND `month` < ? AND `month` NOT IN (SELECT `month` FROM `$months`) ORDER BY `month`"), { month }) or {}) do
+        out[i] = row.month
+    end
+    return out
+end
+
+--@ The newest first
+---@return integer[]
+function Config.DatabaseMonths(limit)
+    local out = {}
+    for i, row in ipairs(MySQL.query.await(sql("SELECT `month` FROM `$months` ORDER BY `month` DESC LIMIT ?"), { limit }) or {}) do
+        out[i] = row.month
+    end
+    return out
+end
+
+--@ The sums of a month that is over
+---@return table[] rows { type, holder, points, at }
+function Config.DatabaseRankSums(month)
+    return MySQL.query.await(sql("SELECT `type`, `holder`, `points`, `at` FROM `$ranks` WHERE `month` = ? AND `group` = '' AND `points` > 0"), { month }) or {}
+end
+
+--@ Everybody with a place in a month that was closed, also gangs that are gone for good
+---@return table[] rows { holder, group, points, at, place, name, tag, color, shape, logo }
+function Config.DatabaseRankMonth(type, month)
+    return MySQL.query.await(sql([[SELECT r.`holder`, r.`group`, r.`points`, r.`at`, t.`place`, IFNULL(p.`name`, g.`name`) AS `name`, g.`tag`, g.`color`, g.`shape`, g.`logo`
+        FROM `$ranks` t JOIN `$ranks` r ON r.`month` = t.`month` AND r.`type` = t.`type` AND r.`holder` = t.`holder`
+        LEFT JOIN `$gangs` g ON t.`type` <> '*' AND g.`id` = t.`holder` LEFT JOIN `$people` p ON t.`type` = '*' AND p.`id` = t.`holder`
+        WHERE t.`month` = ? AND t.`type` = ? AND t.`group` = '' AND t.`place` IS NOT NULL AND r.`points` > 0]]), { month, type }) or {}
+end
+
+local function rankLog(entry)
+    return {
+        query = sql([[INSERT INTO `$ranklog` (`type`, `holder`, `at`, `month`, `what`, `group`, `points`, `who`, `by_name`, `reason`, `ref`)
+            VALUES (?, ?, ?, ?, ?, NULLIF(?, ''), ?, ?, NULLIF(?, ''), NULLIF(?, ''), NULLIF(?, ''))]]),
+        values = { entry.type, entry.holder, entry.at, entry.month, entry.what, entry.group or "", entry.points or 0, entry.who, entry.by or "", entry.reason or "", entry.ref or "" },
+    }
+end
+
+--@ The new points and their line in the log together or not at all. A ref that is there already for this holder makes it fail
+---@param entry table { type, holder, at, month, what, group, points, who, by, reason, ref }
+---@param lines table[] { { month, group, points }, ... } how many there are now
+---@return boolean
+function Config.DatabaseRank(entry, lines)
+    local queries = { rankLog(entry) }
+    for _, line in ipairs(lines) do
+        queries[#queries + 1] = {
+            query = sql("INSERT INTO `$ranks` (`month`, `type`, `holder`, `group`, `points`, `at`) VALUES (?, ?, ?, ?, ?, ?) ON DUPLICATE KEY UPDATE `points` = VALUES(`points`), `at` = VALUES(`at`)"),
+            values = { line[1], entry.type, entry.holder, line[2], line[3], entry.at },
+        }
+    end
+    return MySQL.transaction.await(queries) == true
+end
+
+--@ Points back to zero: of a type or one holder of it, of one group or all
+---@param entry table As in DatabaseRank. holder 0 is the whole type, without a group it is every group
+---@return boolean
+function Config.DatabaseRankReset(entry)
+    local where, values = "r.`month` = ? AND r.`type` = ?", { entry.month, entry.type }
+    if entry.holder > 0 then
+        where = where .. " AND r.`holder` = ?"
+        values[3] = entry.holder
+    end
+    local queries = { rankLog(entry) }
+    if entry.group then
+        queries[2] = {
+            query = sql([[UPDATE `$ranks` t JOIN `$ranks` r ON r.`month` = t.`month` AND r.`type` = t.`type` AND r.`holder` = t.`holder`
+                SET t.`points` = IF(t.`points` > r.`points`, t.`points` - r.`points`, 0) WHERE t.`group` = '' AND r.`group` = ? AND ]]) .. where,
+            values = { entry.group, table.unpack(values) },
+        }
+        where = where .. " AND r.`group` = ?"
+        values[#values + 1] = entry.group
+    end
+    queries[#queries + 1] = { query = sql("UPDATE `$ranks` r SET r.`points` = 0 WHERE ") .. where, values = values }
+    return MySQL.transaction.await(queries) == true
+end
+
+---@return boolean counted Whether points with this number are in already
+function Config.DatabaseRanked(type, holder, ref)
+    return MySQL.single.await(sql("SELECT `id` FROM `$ranklog` WHERE `type` = ? AND `holder` = ? AND `ref` = ?"), { type, holder, ref }) ~= nil
+end
+
+--@ One page of the log, the newest first
+---@param before integer|nil Only what is older than this number
+function Config.DatabaseRankLog(type, before, limit)
+    return MySQL.query.await(sql([[SELECT l.`id`, l.`holder`, l.`at`, l.`month`, l.`what`, l.`group`, l.`points`, l.`who`, l.`by_name`, l.`reason`, IFNULL(p.`name`, g.`name`) AS `name`, g.`tag`, g.`color`, g.`shape`
+        FROM `$ranklog` l LEFT JOIN `$gangs` g ON l.`type` <> '*' AND g.`id` = l.`holder` LEFT JOIN `$people` p ON l.`type` = '*' AND p.`id` = l.`holder`
+        WHERE l.`type` = ? AND (? = 0 OR l.`id` < ?) ORDER BY l.`id` DESC LIMIT ?]]), { type, before or 0, before or 0, limit }) or {}
+end
+
+---@return integer rows
+function Config.DatabaseCleanRankLog(before, limit)
+    return MySQL.update.await(sql("DELETE FROM `$ranklog` WHERE `at` < ? LIMIT ?"), { before, limit }) or 0
+end
+
+---@param entry table A line of the log
+---@param list string|nil Text for DatabaseLoadPrizes, nil goes back to the config
+---@return boolean
+function Config.DatabaseSetPrizes(entry, list)
+    return MySQL.transaction.await({
+        rankLog(entry),
+        list and { query = sql("REPLACE INTO `$prizes` (`type`, `list`) VALUES (?, ?)"), values = { entry.type, list } }
+            or { query = sql("DELETE FROM `$prizes` WHERE `type` = ?"), values = { entry.type } },
+    }) == true
+end
+
+---@return table[] rows { type, list }
+function Config.DatabaseLoadPrizes()
+    return MySQL.query.await(sql("SELECT `type`, `list` FROM `$prizes`")) or {}
+end
+
+local function rewardQuery(reward)
+    return {
+        query = sql([[INSERT INTO `$rewards` (`type`, `holder`, `month`, `place`, `kind`, `name`, `count`, `ammo`, `vehicle`, `garage`, `label`, `at`, `till`, `who`, `by_name`, `reason`)
+            VALUES (?, ?, ?, NULLIF(?, 0), ?, ?, ?, NULLIF(?, 0), NULLIF(?, ''), NULLIF(?, ''), NULLIF(?, ''), ?, ?, ?, NULLIF(?, ''), NULLIF(?, ''))]]),
+        values = {
+            reward.type, reward.holder, reward.month or 0, reward.place or 0, reward.kind, reward.name, reward.count, reward.ammo or 0, reward.vehicle or "", reward.garage or "",
+            reward.label or "", reward.at, reward.till or 0, reward.who or 0, reward.by or "", reward.reason or "",
+        },
+    }
+end
+
+--@ A month is over: its places and what they won, once and together
+---@param places table[] { { type, holder, place }, ... }
+---@param rewards table[] { type, holder, month, place, kind, name, count, ammo, vehicle, garage, label, at, till }
+---@return boolean
+function Config.DatabaseCloseMonth(month, now, places, rewards)
+    local queries = { { query = sql("INSERT INTO `$months` (`month`, `at`) VALUES (?, ?)"), values = { month, now } } }
+    for _, entry in ipairs(places) do
+        queries[#queries + 1] = { query = sql("UPDATE `$ranks` SET `place` = ? WHERE `month` = ? AND `type` = ? AND `holder` = ? AND `group` = ''"), values = { entry[3], month, entry[1], entry[2] } }
+    end
+    for _, reward in ipairs(rewards) do
+        queries[#queries + 1] = rewardQuery(reward)
+    end
+    return MySQL.transaction.await(queries) == true
+end
+
+---@return boolean
+function Config.DatabaseAddRewards(rewards)
+    local queries = {}
+    for i, reward in ipairs(rewards) do
+        queries[i] = rewardQuery(reward)
+    end
+    return MySQL.transaction.await(queries) == true
+end
+
+local REWARD <const> = "w.`id`, w.`type`, w.`holder`, w.`month`, w.`place`, w.`kind`, w.`name`, w.`count`, w.`ammo`, w.`vehicle`, w.`garage`, w.`label`, w.`at`, w.`till`, w.`who`, w.`by_name`, w.`reason`, w.`taken`, w.`taken_name`"
+
+--@ What nobody took yet and still can
+function Config.DatabaseLoadRewards(now)
+    return MySQL.query.await(sql("SELECT " .. REWARD .. " FROM `$rewards` w WHERE w.`taken` IS NULL AND (w.`till` = 0 OR w.`till` > ?) ORDER BY w.`id`"), { now }) or {}
+end
+
+--@ One page of everything a type won, the newest first
+---@param before integer|nil Only what is older than this number
+function Config.DatabaseRewards(type, before, limit)
+    return MySQL.query.await(sql("SELECT " .. REWARD .. [[, IFNULL(p.`name`, g.`name`) AS winner, g.`tag`, g.`color`, g.`shape`
+        FROM `$rewards` w LEFT JOIN `$gangs` g ON w.`type` <> '*' AND g.`id` = w.`holder` LEFT JOIN `$people` p ON w.`type` = '*' AND p.`id` = w.`holder` WHERE w.`type` = ? AND (? = 0 OR w.`id` < ?) ORDER BY w.`id` DESC LIMIT ?]]), { type, before or 0, before or 0, limit }) or {}
+end
+
+--@ How much the council gave one holder apart from the places since then
+---@return table[] rows { kind, count }
+function Config.DatabaseGiven(type, holder, since)
+    return MySQL.query.await(sql("SELECT `kind`, SUM(`count`) AS `count` FROM `$rewards` WHERE `type` = ? AND `holder` = ? AND `month` = 0 AND `who` = 1 AND `at` >= ? GROUP BY `kind`"), { type, holder, since }) or {}
+end
+
+---@return boolean taken false when somebody else was first
+function Config.DatabaseTakeReward(id, now, identifier, name)
+    return MySQL.update.await(sql("UPDATE `$rewards` SET `taken` = ?, `taken_by` = ?, `taken_name` = ? WHERE `id` = ? AND `taken` IS NULL"), { now, identifier, name, id }) == 1
+end
+
+--@ It could not be handed over and waits again
+---@return boolean
+function Config.DatabaseLeaveReward(id)
+    return MySQL.update.await(sql("UPDATE `$rewards` SET `taken` = NULL, `taken_by` = NULL, `taken_name` = NULL WHERE `id` = ?"), { id }) == 1
 end

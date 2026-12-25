@@ -8,7 +8,7 @@ GangLimits.fix(Config)
 local kinds = GangKinds.build(Config)
 local on = kinds.features
 
-local PAGES <const> = { board = "board", council = "council", story = "story" }
+local PAGES <const> = { board = "board", council = "council", story = "story", rank = "ranking" }
 
 local page, shown, asked = false, false, false
 local mine, blocked = {}, {}
@@ -87,7 +87,10 @@ local function nameThings(list)
 end
 
 --@ Entries of the history with a thing where others have a player
-local THINGS <const> = { [GangDeeds.id("ticket_trade")] = true, [GangDeeds.id("bought")] = true, [GangDeeds.id("welfare_take")] = true }
+local THINGS <const> = {}
+for _, name in ipairs({ "ticket_trade", "bought", "welfare_take", "reward", "reward_take" }) do
+    THINGS[GangDeeds.id(name)] = true
+end
 
 local function nameDeeds(rows)
     for _, row in ipairs(rows) do
@@ -121,8 +124,41 @@ local FINISH <const> = {
     history = function(value)
         nameDeeds(value.rows)
     end,
+    prizes = function(value)
+        for _, entry in ipairs(value.prizes) do
+            nameThings(entry.goods)
+        end
+    end,
+    rewards = function(value)
+        for _, row in ipairs(value.rows) do
+            nameThings({ row.thing })
+        end
+    end,
 }
-FINISH.choices, FINISH.log, FINISH.taken = FINISH.cars, FINISH.history, FINISH.history
+FINISH.choices, FINISH.log, FINISH.taken, FINISH.won = FINISH.cars, FINISH.history, FINISH.history, FINISH.rewards
+
+--@ The server knows every item, but which vehicles there are only the game does
+local function noSuchCar(goods)
+    for _, good in ipairs(type(goods) == "table" and goods or {}) do
+        if type(good) == "table" and good.kind == GangGoods.VEHICLE and not IsModelInCdimage(joaat(tostring(good.name))) then
+            return true
+        end
+    end
+    return false
+end
+
+---@param given any What the council wants to give: a list of prizes, or { goods }
+local function wrongCar(what, given)
+    if what ~= "o_prizes" and what ~= "o_reward" or type(given) ~= "table" then
+        return false
+    end
+    for _, entry in ipairs(what == "o_reward" and { given } or given) do
+        if type(entry) == "table" and noSuchCar(entry.goods) then
+            return true
+        end
+    end
+    return false
+end
 
 local function close()
     asked = false
@@ -186,7 +222,7 @@ local function show(name, data, viewOnly)
     end)
 end
 
----@param name string|nil "mine", "board", "story" or "council"
+---@param name string|nil "mine", "board", "rank", "story" or "council"
 ---@param viewOnly boolean|nil Without buttons
 ---@return boolean asked
 local function open(name, viewOnly)
@@ -271,6 +307,9 @@ RegisterNUICallback("ask", function(data, cb)
         if type(args[i]) == "number" then
             args[i] = math.tointeger(args[i]) or args[i]
         end
+    end
+    if wrongCar(data.what, args[2]) then
+        return cb({ why = "unknown_thing" })
     end
     --@ The inventory takes the mouse, so this window has to be shut before the vault opens
     if data.what == "vault_open" then
@@ -399,6 +438,18 @@ end)
 RegisterNetEvent("raven_gangsystem:welfare", function(gangId)
     if shown then
         send("welfare", { id = gangId })
+    end
+end)
+
+RegisterNetEvent("raven_gangsystem:rank", function(board)
+    if shown then
+        send("rank", { board = board })
+    end
+end)
+
+RegisterNetEvent("raven_gangsystem:away", function(parts)
+    if shown then
+        send("away", { parts = parts or {} })
     end
 end)
 
