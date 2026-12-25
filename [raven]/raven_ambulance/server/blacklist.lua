@@ -5,7 +5,9 @@ MedicBlacklist = {}
 local Blacklist, Medics = MedicBlacklist, MedicMedics
 
 local on <const>, edit <const> = Medics.book.features.blacklist, Medics.book.settings.edit
-local RETRY <const>, REASON <const> = 5000, 60
+local RETRY <const> = 5000
+--@ Letters of a reason, the field in Blacklist.svelte takes the same
+Blacklist.REASON = 60
 
 --@ { [identifier] = { patient, name, reason, by, byName, at } }
 local marked = {}
@@ -52,8 +54,7 @@ function Blacklist.add(player, patient, name, reason)
     if reason == "" then
         return false, "no_reason"
     end
-    local cut = utf8.len(reason) and utf8.offset(reason, REASON + 1)
-    local entry = { patient = patient, name = name, reason = cut and reason:sub(1, cut - 1) or reason, by = player and player.identifier or "", byName = player and player.name() or "", at = os.time() }
+    local entry = { patient = patient, name = name, reason = MedicBook.cut(reason, Blacklist.REASON), by = player and player.identifier or "", byName = player and player.name() or "", at = os.time() }
     if not utf8.len(reason) or not pcall(Config.DatabaseMark, entry) then
         return false, "not_now"
     end
@@ -70,6 +71,8 @@ function Blacklist.remove(player, patient)
         return false, "not_now"
     elseif player and not Blacklist.may(player) then
         return false, "no_right"
+    elseif player and player.identifier == patient then
+        return false, "not_self"
     end
     if not pcall(Config.DatabaseUnmark, patient) then
         return false, "not_now"

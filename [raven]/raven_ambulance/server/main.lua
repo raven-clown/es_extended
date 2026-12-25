@@ -93,7 +93,7 @@ if features.dispatch or features.history or features.stats or features.blacklist
         end
         answer(playerId, page ~= nil, why)
         TriggerClientEvent("raven_ambulance:paged", playerId, math.tointeger(token) or 0, page or false)
-    end)
+    end, false, Blacklist.REASON * 4)
 end
 
 Config.FrameworkEvent("raven_ambulance:risen", function(playerId)

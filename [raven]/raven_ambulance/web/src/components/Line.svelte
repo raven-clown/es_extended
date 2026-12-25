@@ -12,8 +12,9 @@
   const time = $derived(big(view, gone));
   const right = $derived(side(view, near, line));
   const title = $derived(
-    right.kind === "near" ? (right.name ? fill(L.coming, { name: short(right.name, 16) }) : L.nearest_medic) : right.kind === "place" ? L.line_place : right.kind === "again" ? L.medic_gone : L.on_duty,
+    right.name ? fill(L.coming, { name: short(right.name, 16) }) : { near: L.nearest_medic, place: L.line_place, again: L.medic_gone }[right.kind] ?? L.on_duty,
   );
+  const said = $derived({ again: L.looking_again, coming: L.far_away }[right.kind]);
   const written = $derived(right.kind === "near" ? distance(right.value, L) : parts(L.people, num(right.value)));
   const unit = $derived(`${right.kind === "near" && right.value >= 1000 ? "far" : right.kind}${right.name ?? ""}`);
 </script>
@@ -29,7 +30,7 @@
       {#key unit}
         <div in:dissolve={{ delay: 120 }} out:dissolve={{ duration: 120 }}>
           <small>{title}</small>
-          {#if right.kind === "again"}<b class="name">{L.looking_again}</b>
+          {#if said}<b class="name">{said}</b>
           {:else}<span class="num"><i>{written[0]}</i><SubtleNumber value={right.value} format={() => written[1]} /><i>{written[2]}</i></span>{/if}
         </div>
       {/key}

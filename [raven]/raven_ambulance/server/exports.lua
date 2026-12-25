@@ -43,7 +43,7 @@ exports("revive", function(playerId, options)
         return false, "in_event"
     end
     return Down.raise(id(playerId), how, {
-        by = id(options.by), place = at, armour = options.armour ~= nil and percent(options.armour) or nil, price = type(options.place) == "string" and options.place:sub(1, 60) or nil, counts = false,
+        by = id(options.by), place = at, armour = options.armour ~= nil and percent(options.armour) or nil, price = type(options.place) == "string" and MedicBook.cut(options.place, 60) or nil, counts = false,
         health = percent(options.health, how == "item" and settings.treatments.revive.health or 100),
     })
 end)
@@ -112,7 +112,8 @@ exports("addCase", function(case)
         return false, "coords is no place"
     end
     return Dispatch.add({
-        name = tostring(case.name or ""):sub(1, 60), coords = { x = x, y = y, z = z }, seconds = tonumber(case.seconds), note = tostring(case.note or case.name or ""):sub(1, 60),
+        name = MedicBook.cut(tostring(case.name or ""), 60), coords = { x = x, y = y, z = z }, seconds = tonumber(case.seconds),
+        note = MedicBook.cut(tostring(case.note or case.name or ""), 60),
         bucket = tonumber(case.bucket),
     })
 end)
@@ -131,6 +132,26 @@ exports("getHistory", function(filter)
     local rows = Config.DatabaseHistory(Records.filter(filter))
     for i, row in ipairs(rows) do
         rows[i] = Cases.public(row)
+    end
+    return rows
+end)
+
+--@ How many cases count for each medic between two moments. Two spans next to each other never have a case twice. Waits for the database
+---@param from integer os.time, this moment counts
+---@param to integer os.time, this one does not
+---@param medic string|nil an identifier, nil for everybody
+---@return table[]|nil { medic, name, cases, treated } nil when it is not sure, ask again
+---@return string|nil why
+exports("countCases", function(from, to, medic)
+    from, to = math.tointeger(tonumber(from)), math.tointeger(tonumber(to))
+    if not from or not to then
+        return nil, "from and to have to be moments"
+    elseif not Cases.ready() or not Cases.written(to) then
+        return nil, "database"
+    end
+    local ok, rows = pcall(Config.DatabaseCount, from, to, type(medic) == "string" and medic or nil)
+    if not ok then
+        return nil, "database"
     end
     return rows
 end)

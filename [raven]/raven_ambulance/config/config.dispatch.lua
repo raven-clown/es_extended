@@ -42,7 +42,7 @@ Config.Dispatch = {
     picture = false,
 }
 
---@ Parts of the map with their own price for a revive, Features.zones. The first one that fits counts, one without areas is everywhere else.
+--@ Parts of the map with their own price for a revive, also of a group, Features.zones. The first one that fits counts, one without areas is everywhere else.
 --@ areas are rectangles { west, south, east, north }. Only change an id when nothing old should be found under it
 Config.Zones = {
     { id = "hard", label = "Hard to reach", price = 3500, areas = { { -2900, 3400, -650, 5300 }, { 50, 5050, 1350, 5950 } } },
@@ -53,7 +53,7 @@ Config.Zones = {
 
 --@ Looking up old cases, Features.history
 Config.History = {
-    page = 40,          --@ cases loaded at once
+    page = 40,          --@ cases loaded at once, 20 to 100
 }
 
 --@ What medics did, Features.stats

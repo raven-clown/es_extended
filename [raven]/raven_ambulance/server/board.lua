@@ -35,30 +35,27 @@ local function look()
         end
         local row = Wire.case.pack({
             n = job.n, name = job.patients[1].name, x = math.floor(job.x), y = math.floor(job.y), zone = job.zone, till = Dispatch.till(job), called = job.called, calls = job.calls,
-            count = #job.patients, want = job.want, medics = crew, asked = job.offer and job.offer.id or nil, number = job.phone, marked = Dispatch.marked(job) or nil, note = job.note,
+            count = #job.patients, want = job.want, medics = crew, asked = job.offer and job.offer.id or nil, number = job.patients[1].phone, marked = Dispatch.marked(job) or nil, note = job.note,
         })
         now.cases[job.n] = { row = row, key = keyOf(row) }
     end
-    for medicId in pairs(Medics.all()) do
-        local player = Config.FrameworkPlayer(medicId)
-        if player then
-            local state, since, job, place = Dispatch.state(medicId)
-            local row = Wire.medic.pack({
-                id = medicId, name = player.name(), state = Wire.STATE[state], since = since, case = job and job.n or nil, place = place, zone = Dispatch.zoneOf(medicId),
-                till = state == "asked" and os.time() + math.max(0, (job.offer.till - GetGameTimer()) // 1000) or nil,
-            })
-            local key = keyOf(row)
-            local before = known and known.medics[medicId]
-            --@ The clock of a question can be one second off from look to look
-            if before and state == "asked" and before.row[3] == row[3] and before.row[5] == row[5] then
-                row[8] = before.row[8]
-                key = keyOf(row)
-            end
-            now.medics[medicId] = { row = row, key = key }
-            local at = Down.coords(medicId)
-            if at then
-                now.moves[medicId] = { math.floor(at.x), math.floor(at.y), math.floor(GetEntityHeading(GetPlayerPed(medicId))) }
-            end
+    for medicId, who in pairs(Medics.all()) do
+        local state, since, job, place = Dispatch.state(medicId)
+        local row = Wire.medic.pack({
+            id = medicId, name = who.name, state = Wire.STATE[state], since = since, case = job and job.n or nil, place = place, zone = Dispatch.zoneOf(medicId),
+            till = state == "asked" and os.time() + math.max(0, (job.offer.till - GetGameTimer()) // 1000) or nil,
+        })
+        local key = keyOf(row)
+        local before = known and known.medics[medicId]
+        --@ The clock of a question can be one second off from look to look
+        if before and state == "asked" and before.row[3] == row[3] and before.row[5] == row[5] then
+            row[8] = before.row[8]
+            key = keyOf(row)
+        end
+        now.medics[medicId] = { row = row, key = key }
+        local at = Down.coords(medicId)
+        if at then
+            now.moves[medicId] = { math.floor(at.x), math.floor(at.y), math.floor(GetEntityHeading(GetPlayerPed(medicId))) }
         end
     end
     local cases, average = Records.today()
@@ -219,7 +216,7 @@ end
 local function blacklist(player)
     local rows = {}
     for identifier, entry in pairs(Blacklist.all()) do
-        rows[#rows + 1] = Wire.mark.pack({ who = Records.number(identifier), name = entry.name, reason = entry.reason, by = entry.byName, at = entry.at })
+        rows[#rows + 1] = Wire.mark.pack({ who = Records.number(identifier, entry.name), name = entry.name, reason = entry.reason, by = entry.byName, at = entry.at })
     end
     return { rows = rows, may = Blacklist.may(player) }
 end
@@ -234,12 +231,11 @@ local function meant(options)
     if other then
         return other.identifier, other.name()
     end
-    local identifier = Records.person(options.who)
-    return identifier, identifier and type(options.name) == "string" and options.name or identifier
+    return Records.person(options.who)
 end
 
 --@ What a page of the window shows. Waits for the database
----@param options table { mine, failed, zone, span, medic, ended, id } or { span } or { id, case, who, name, reason }
+---@param options table { mine, failed, zone, span, medic, ended, id } or { span } or { id, case, who, reason }
 ---@return table|nil answer, string|nil why
 function Board.page(playerId, code, options)
     local page, player = Wire.PAGES[math.tointeger(code) or 0], Config.FrameworkPlayer(playerId)
@@ -264,7 +260,7 @@ function Board.page(playerId, code, options)
         local ok, why = Blacklist.add(player, identifier, name, options.reason)
         return ok and blacklist(player) or nil, why
     elseif page == "unmark" then
-        local ok, why = Blacklist.remove(player, Records.person(options.who))
+        local ok, why = Blacklist.remove(player, (Records.person(options.who)))
         return ok and blacklist(player) or nil, why
     end
     return nil, "not_now"

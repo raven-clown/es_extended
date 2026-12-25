@@ -83,7 +83,8 @@ export const along = (meters, most) => Math.max(0, Math.min(1, (Number(meters) |
 // the own place in it, who is coming, or that another medic is looked for
 export function side(view, near, line) {
   if (!view.canCall) return { kind: null, value: 0 };
-  if (view.called && line?.kind === "coming") return { kind: "near", value: Number(line.b) || 0, name: line.a };
+  // A medic who is somewhere without a way to the player has no distance
+  if (view.called && line?.kind === "coming") return typeof line.b === "number" ? { kind: "near", value: line.b, name: line.a } : { kind: "coming", value: 0, name: line.a };
   if (view.called && line?.kind === "place") return { kind: "place", value: Number(line.a) || 1 };
   if (view.called && line?.kind === "again") return { kind: "again", value: 0 };
   if (view.called && typeof near === "number") return { kind: "near", value: near };

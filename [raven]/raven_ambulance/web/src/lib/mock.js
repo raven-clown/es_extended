@@ -67,7 +67,7 @@ export function play(take) {
   }
   if (has("closed")) return;
   show();
-  if (has("line")) take({ action: "line", value: { place: { kind: "place", a: 2 }, coming: { kind: "coming", a: long ? LONG : "Rosa Imani", b: 640 }, again: { kind: "again" } }[query.get("line")] });
+  if (has("line")) take({ action: "line", value: { place: { kind: "place", a: 2 }, coming: { kind: "coming", a: long ? LONG : "Rosa Imani", b: 640 }, away: { kind: "coming", a: "Rosa Imani", b: false }, again: { kind: "again" } }[query.get("line")] });
   if (has("near")) take({ action: "near", value: value("near", 640) });
   const late = value("late", 0);
   if (name !== "line") setTimeout(take, late, { action: "team", value: { alive: 4, all: 5, meters: name === "ring" ? 26 : 18 } });

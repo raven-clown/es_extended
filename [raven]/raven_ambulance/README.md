@@ -77,7 +77,9 @@ The tables are made on the first start, or run `sql/raven_ambulance.sql` yoursel
 
 ### From 1.0.0
 
-Replace the files and restart. The first start adds what the tables are missing and takes over the cases that are there. Nothing new is on: turn on `dispatch`, `zones`, `history`, `stats`, `blacklist` and `calm` in `config/config.features.lua`, and add `config/config.dispatch.lua` when you keep your own config folder.
+Replace the files and restart. The first start adds what the tables are missing and takes over the cases that are there. Nothing new is on: turn on `dispatch`, `zones`, `history`, `stats`, `blacklist` and `calm` in `config/config.features.lua`.
+
+Who keeps their own `config` folder has to add `config/config.dispatch.lua`, and to replace `config/config.database.lua`, `config/config.locale.lua` and everything in `config/functions/`. The old ones do not know the new queries and texts. Put your own changes into the new files again.
 
 ## Dispatch
 
@@ -85,6 +87,7 @@ Replace the files and restart. The first start adds what the tables are missing 
 
 - A medic enters the queue in the window, or by coming on duty with `join = true`. Who is asked for a case is decided by `pick`: whoever is free the longest, the nearest one, whoever looks after that part of the map, or nobody at all with `"manual"`
 - The medic who is asked answers with `E` or `Q`. No answer in 15 seconds counts as a no, the next one is asked and this one goes to the end of the queue
+- While somebody of the queue can be asked, the other medics only see the case in the window. When nobody can, all of them get the call
 - Everybody who is down close to each other is one case. A medic on the way asks for one more with `H`
 - A medic who does not move for three minutes, goes down, leaves or gives up loses the case, and it goes to the next one
 - Medics of a high enough grade send others to a case and turn the queue off and on
@@ -132,12 +135,20 @@ On the server. What changes something answers `true`, or `false` and why. Call `
 | `closeCase(id, player)` | Ends a case of `addCase`. With a player it counts for that medic |
 | `getHistory(filter)` | Old cases, the newest first. `filter`: `medic`, `patient`, `zone`, `from`, `to`, `how`, `failed`, `limit` |
 | `getMedicStats(medic, from, to)` | What a medic did between two days: `{ cases, arrive, finish, skips, duty, fees }`. `medic` is a player id or an identifier |
+| `countCases(from, to, medic)` | How many cases count for each medic, for a bonus or a wage: a list of `{ medic, name, cases, treated }`, the most cases first. See below |
 
 ```lua
 exports.raven_ambulance:revive(source, { how = "script", health = 100, at = vector4(298.6, -584.6, 43.2, 70.0) })
 
 local id = exports.raven_ambulance:addCase({ name = "Car crash", coords = vector3(215.0, -810.0, 30.7), seconds = 600 })
 exports.raven_ambulance:closeCase(id, medicId)
+```
+
+`countCases` takes two moments of `os.time`. `from` counts and `to` does not, so two spans next to each other never have a case twice. `medic` is an identifier, without it everybody is in the list. `cases` are those the medic was at, `treated` those of them they treated. The same medic and patient again within `Config.Cases.again` minutes do not count. It waits until every case from before `to` is written down and answers `nil, "database"` when that takes too long, ask again later then. `from` has to be inside of `Config.Cases.days`, older cases are deleted.
+
+```lua
+local week = 7 * 86400
+local rows, why = exports.raven_ambulance:countCases(start, start + week)
 ```
 
 On the client: `isDown()`, `openMenu()` and `openDispatch()`. The state bag `isDead` of a player can be read everywhere.

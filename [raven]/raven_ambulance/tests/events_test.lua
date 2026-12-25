@@ -177,6 +177,16 @@ test("the pause of asking for help stays when the screen changes", function()
     eq({ W.count("call", 2), W.told(1) }, { 1, "call_wait" })
 end)
 
+test("help on the key of the respawn calls the team", function()
+    start()
+    eq(W.out.setMode(1, battle(function(mode)
+        mode.actions = { { id = "sos", kind = "help", key = "respawn" }, { id = "go", kind = "leave" } }
+    end)), true)
+    W.kill(1)
+    W.press(1, PLUS + 1, stamp())
+    eq({ W.count("call", 2), W.count("call", 3), W.isDead(1) }, { 1, 1, true })
+end)
+
 test("leaving ends the mode and wakes them at a hospital", function()
     start()
     W.out.setMode(1, battle())

@@ -167,6 +167,8 @@ Config.Locale.ui = {
     --@ With the dispatch: what stands above the number on the right after a call
     line_place = "Your place in line",
     coming = "{name} is on the way",
+    --@ Instead of the meters while the medic is somewhere without a way to the player
+    far_away = "Still far away",
     medic_gone = "The medic did not make it",
     looking_again = "Finding another one",
 

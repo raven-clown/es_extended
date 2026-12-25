@@ -89,7 +89,7 @@ function Calls.medic(playerId)
         send(medicId, down, playerId, "medic", quiet)
     end
     Down.show(playerId)
-    Dispatch.called(playerId, down)
+    Dispatch.called(playerId, down, quiet)
     called(playerId, "medic", down)
     Config.FrameworkLog("Medic called", ("%s called a medic"):format(down.name), playerId, nil, { case = down.id })
     return true
@@ -173,6 +173,13 @@ local function members(playerId, down)
         end
     end)
 end
+
+Dispatch.onUnheard(function(playerId)
+    local down = Down.of(playerId)
+    for medicId in pairs(down and Medics.all() or {}) do
+        send(medicId, down, playerId, "medic")
+    end
+end)
 
 Down.on("down", function(playerId, down)
     members(playerId, down)

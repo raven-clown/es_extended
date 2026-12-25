@@ -53,7 +53,7 @@ local function upgrade()
     if #missing == 0 then
         return
     end
-    ask("query", ("INSERT IGNORE INTO `%s` (`case`, `medic`, `name`, `role`, `ended`) SELECT `id`, `medic`, `medic_name`, 3, `ended` FROM `%s` WHERE `medic` <> ''"):format(CREW, CASES))
+    ask("query", ("INSERT IGNORE INTO `%s` (`case`, `medic`, `name`, `role`, `ended`, `counts`) SELECT `id`, `medic`, `medic_name`, 3, `ended`, `counts` FROM `%s` WHERE `medic` <> ''"):format(CREW, CASES))
     ask("query", ([[
         INSERT IGNORE INTO `%s` (`day`, `medic`, `name`, `cases`, `fees`)
         SELECT FROM_UNIXTIME(`ended`, '%%Y%%m%%d') + 0, `medic`, MAX(`medic_name`), SUM(`counts`), SUM(`fee`) FROM `%s` WHERE `medic` <> '' GROUP BY 1, 2
@@ -120,7 +120,8 @@ function Config.DatabaseCreate()
             KEY `zone` (`zone`, `ended`)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin
     ]]):format(CASES))
-    --@ Who went to a case. role: 1 took it, 2 came to help, 3 treated without taking it. arrived 0 never got there
+    --@ Who went to a case. role: 1 took it, 2 came to help, 3 treated without taking it. arrived 0 never got there. counts: it is one of their
+    --@ cases, the same medic and patient again shortly after is not
     ask("query", ([[
         CREATE TABLE IF NOT EXISTS `%s` (
             `case` BIGINT UNSIGNED NOT NULL,
@@ -130,6 +131,7 @@ function Config.DatabaseCreate()
             `taken` INT UNSIGNED NOT NULL DEFAULT 0,
             `arrived` INT UNSIGNED NOT NULL DEFAULT 0,
             `ended` INT UNSIGNED NOT NULL,
+            `counts` TINYINT UNSIGNED NOT NULL DEFAULT 0,
             PRIMARY KEY (`case`, `medic`),
             KEY `medic` (`medic`, `ended`),
             KEY `ended` (`ended`)
@@ -226,7 +228,7 @@ end
 --@ Nothing here reads before it writes, and the days are in the order of their key, otherwise many at once lock each other out
 ---@param queries table[] of one transaction
 ---@param case table { id, how, patient, patientName, medic, medicName, since, called, ended, cause, mode, place, x, y, z, fee, step, counts, taken, arrived, zone,
---- day, crew = { { medic, name, role, taken, arrived, sums = { cases, arrivals, arrive, finish, fees } or nil }, ... } }
+--- day, crew = { { medic, name, role, taken, arrived, counts, sums = { cases, arrivals, arrive, finish, fees } or nil }, ... } }
 local function insertCase(queries, case)
     queries[#queries + 1] = { ([[
         INSERT INTO `%s` (`id`, `how`, `patient`, `patient_name`, `medic`, `medic_name`, `since`, `called`, `ended`, `cause`, `mode`, `place`, `x`, `y`, `z`, `fee`, `step`, `counts`,
@@ -241,8 +243,8 @@ local function insertCase(queries, case)
         return a.medic < b.medic
     end)
     for _, member in ipairs(crew) do
-        queries[#queries + 1] = { ("INSERT IGNORE INTO `%s` (`case`, `medic`, `name`, `role`, `taken`, `arrived`, `ended`) VALUES (?, ?, ?, ?, ?, ?, ?)"):format(CREW),
-            { case.id, member.medic, member.name, member.role, member.taken, member.arrived, case.ended } }
+        queries[#queries + 1] = { ("INSERT IGNORE INTO `%s` (`case`, `medic`, `name`, `role`, `taken`, `arrived`, `ended`, `counts`) VALUES (?, ?, ?, ?, ?, ?, ?, ?)"):format(CREW),
+            { case.id, member.medic, member.name, member.role, member.taken, member.arrived, case.ended, member.counts and 1 or 0 } }
     end
     for _, member in ipairs(crew) do
         local sums = member.sums
@@ -372,10 +374,32 @@ function Config.DatabaseSums(from, to, medic, limit)
     return rows
 end
 
---@ All of them together on one day
-function Config.DatabaseDay(day)
+--@ All of them together today. A case is one case here, no matter how many went there
+---@param day integer
+---@param from integer when the day started
+function Config.DatabaseDay(day, from)
     local rows = ask("query", ("SELECT %s FROM `%s` WHERE `day` = ?"):format(SUMS, DAYS), { day })
-    return sums(rows and rows[1] or {})
+    local row = sums(rows and rows[1] or {})
+    row.cases = int(ask("scalar", ("SELECT COUNT(*) FROM `%s` WHERE `ended` >= ? AND `counts` = 1 AND `medic` <> ''"):format(CASES), { from }))
+    return row
+end
+
+--@ The cases that count for each medic between two moments. The most cases first
+---@param from integer this moment counts
+---@param to integer this one does not
+---@param medic string|nil only one of them
+---@return table[] { medic, name, cases, treated } treated are the ones of cases where they did the treatment
+function Config.DatabaseCount(from, to, medic)
+    local values = { from, to, medic }
+    local rows = ask("query", ([[
+        SELECT r.`medic`, SUBSTRING_INDEX(GROUP_CONCAT(r.`name` ORDER BY r.`ended` DESC SEPARATOR '\n'), '\n', 1) AS `name`, COUNT(*) AS `cases`, SUM(r.`medic` = c.`medic`) AS `treated`
+        FROM `%s` r JOIN `%s` c ON c.`id` = r.`case`
+        WHERE r.`ended` >= ? AND r.`ended` < ? AND r.`counts` = 1 %s GROUP BY r.`medic` ORDER BY `cases` DESC, r.`medic`
+    ]]):format(CREW, CASES, medic and "AND r.`medic` = ?" or ""), values) or {}
+    for _, row in ipairs(rows) do
+        row.cases, row.treated = int(row.cases), int(row.treated)
+    end
+    return rows
 end
 
 --@ How long a medic was on duty on a day, and how often they did not take a case
@@ -444,12 +468,19 @@ function Config.DatabaseBill(bill, fee, paid)
     ask("update", ("UPDATE `%s` SET `fee` = ?, `paid` = ? WHERE `bill` = ? AND `bill` > 0"):format(CASES), { fee, paid, bill })
 end
 
+--@ Deletes some of what is too old
 ---@param before integer os.time
----@return integer deleted
+---@return boolean more there is still something left, ask again
 function Config.DatabaseClean(before)
-    ask("update", ("DELETE FROM `%s` WHERE `here` = 0 AND `seen` < ? LIMIT 5000"):format(DOWNS), { before })
-    ask("update", ("DELETE FROM `%s` WHERE `ended` < ? LIMIT 5000"):format(CREW), { before })
-    return int(ask("update", ("DELETE FROM `%s` WHERE `ended` < ? AND `step` = 0 LIMIT 5000"):format(CASES), { before }))
+    local most = 0
+    for _, query in ipairs({
+        ("DELETE FROM `%s` WHERE `here` = 0 AND `seen` < ? LIMIT 5000"):format(DOWNS),
+        ("DELETE FROM `%s` WHERE `ended` < ? LIMIT 5000"):format(CREW),
+        ("DELETE FROM `%s` WHERE `ended` < ? AND `step` = 0 LIMIT 5000"):format(CASES),
+    }) do
+        most = math.max(most, int(ask("update", query, { before })))
+    end
+    return most >= 5000
 end
 
 --@ What the saved row of a player says, nil without a row

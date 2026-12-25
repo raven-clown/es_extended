@@ -241,7 +241,7 @@ function Settings.read(config, place, say)
         return whole(say, where, value, 0, 0, MONEY_MOST)
     end)
     out.dispatch = dispatch(say, config.Dispatch)
-    out.page = whole(say, "Config.History.page", tableOf(say, "Config.History", config.History).page, 40, 10, 100)
+    out.page = whole(say, "Config.History.page", tableOf(say, "Config.History", config.History).page, 40, 20, 100)
     out.idle = whole(say, "Config.Stats.idle", tableOf(say, "Config.Stats", config.Stats).idle, 10, 0, 1440) * 60
     out.edit = whole(say, "Config.Blacklist.edit", tableOf(say, "Config.Blacklist", config.Blacklist).edit, 2, 0, 1000)
     local calm = tableOf(say, "Config.Calm", config.Calm)

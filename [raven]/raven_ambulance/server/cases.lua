@@ -97,6 +97,49 @@ function Cases.away(down)
     end)
 end
 
+--@ { ["medic patient"] = os.time } of the last time it counted, and when the old ones were thrown away
+local helped, swept = {}, 0
+
+--@ Whether helping this patient counts for the medic. The same two shortly after are written down, but not counted
+---@param medic string identifier
+---@param patient string identifier
+---@return boolean
+function Cases.fresh(medic, patient)
+    local key, now = medic .. " " .. patient, os.time()
+    if helped[key] and now - helped[key] < settings.again then
+        return false
+    end
+    if now - swept >= 60 then
+        swept = now
+        for other, at in pairs(helped) do
+            if now - at >= settings.again then
+                helped[other] = nil
+            end
+        end
+    end
+    helped[key] = now
+    return true
+end
+
+--@ { [case] = ended } cases that are over and not in the table yet
+local pending = {}
+
+--@ Whether every case that ended before a moment is in the table. Waits a little for those that are on their way
+---@return boolean
+function Cases.written(before)
+    for _ = 1, 100 do
+        local open = false
+        for _, ended in pairs(pending) do
+            open = open or ended < before
+        end
+        if not open then
+            return true
+        end
+        Wait(100)
+    end
+    return false
+end
+
 local members, listeners = function() end, {}
 
 ---@param run fun(case: table): table[]|nil who is on the way to a case that ends now, see MedicCrew.fill
@@ -129,7 +172,11 @@ function Cases.close(identifier, down, case)
     if case then
         local zone = zones and MedicZones.at(settings.zones, case.x, case.y)
         case.zone = zone and settings.zones[zone].id or ""
-        MedicCrew.fill(case, members(case))
+        local treated = case.how == MedicWire.END.medic or case.how == MedicWire.END.group
+        MedicCrew.fill(case, members(case), treated and function(medic)
+            return Cases.fresh(medic, case.patient)
+        end or nil)
+        pending[case.id] = case.ended
         for _, run in ipairs(listeners) do
             run(case)
         end
@@ -141,6 +188,7 @@ function Cases.close(identifier, down, case)
             Config.DatabaseCase(case, again)
         end
     end, case and function()
+        pending[case.id] = nil
         Fees.add(case)
         local public = Cases.public(case)
         TriggerEvent("raven_ambulance:closed", public)
@@ -182,9 +230,13 @@ function Cases.start(run)
     CreateThread(run)
     local days = tonumber((Config.Cases or {}).days)
     while days and days > 0 do
-        local ok, err = pcall(Config.DatabaseClean, os.time() - math.floor(days * 86400))
+        local ok, more = nil, nil
+        repeat
+            ok, more = pcall(Config.DatabaseClean, os.time() - math.floor(days * 86400))
+            Wait(1000)
+        until not ok or not more
         if not ok then
-            Console.warning("cases", "old cases could not be deleted: %s", tostring(err))
+            Console.warning("cases", "old cases could not be deleted: %s", tostring(more))
         end
         Wait(CLEAN_EVERY * 1000)
     end

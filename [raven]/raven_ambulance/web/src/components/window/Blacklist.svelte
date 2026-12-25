@@ -42,7 +42,7 @@
   async function add(e) {
     e.preventDefault();
     if (!ready) return;
-    const options = target ? { case: target.case, who: target.who, name: target.name, reason } : { id: Number(id), reason };
+    const options = target ? { case: target.case, who: target.who, reason } : { id: Number(id), reason };
     if (!(await run("mark", options))) return;
     desk.target = null;
     id = "";
@@ -83,7 +83,7 @@
     {:else}
       <input class="field" inputmode="numeric" maxlength="6" placeholder={L.player_id} bind:value={id} oninput={() => (id = id.replace(/\D/g, ""))} />
     {/if}
-    <textarea class="field" maxlength="120" placeholder={L.col_reason} bind:value={reason}></textarea>
+    <textarea class="field" maxlength="60" placeholder={L.col_reason} bind:value={reason}></textarea>
     <button type="submit" class="act go" disabled={!ready}>{L.add}</button>
     <p>{L.blacklist_hint}</p>
   </form>

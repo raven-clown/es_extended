@@ -16,10 +16,11 @@ local stood = {}
 local today = { day = 0, cases = 0, arrivals = 0, arrive = 0 }
 
 --@ Numbers for people in old cases, a page never gets an identifier
-local numbers, people = {}, {}
+local numbers, people, names = {}, {}, {}
 
+---@param name string what they were called there
 ---@return integer|nil
-function Records.number(identifier)
+function Records.number(identifier, name)
     if not identifier or identifier == "" then
         return nil
     end
@@ -27,12 +28,14 @@ function Records.number(identifier)
         people[#people + 1] = identifier
         numbers[identifier] = #people
     end
+    names[numbers[identifier]] = name or names[numbers[identifier]]
     return numbers[identifier]
 end
 
----@return string|nil identifier
+---@return string|nil identifier, string|nil name
 function Records.person(number)
-    return people[math.tointeger(number) or 0]
+    number = math.tointeger(number) or 0
+    return people[number], names[number]
 end
 
 --@ What the medics did today, together
@@ -122,7 +125,7 @@ function Records.history(playerId, ask)
         out[i] = MedicWire.old.pack({
             id = row.id, at = row.ended, name = row.patientName, medic = first and first.name or nil, helpers = #helpers > 0 and helpers or nil, zone = place or row.zone ~= "" and row.zone or nil,
             how = row.how, arrive = timed and row.arrived > 0 and math.max(0, row.arrived - row.taken) or nil, finish = timed and math.max(0, row.ended - row.taken) or nil,
-            fee = row.fee, paid = row.paid, open = row.step > 0 or nil, who = Records.number(row.patient),
+            fee = row.fee, paid = row.paid, open = row.step > 0 or nil, who = Records.number(row.patient, row.patientName),
         })
     end
     return out, more
@@ -135,7 +138,7 @@ function Records.stats(ask)
     for i, row in ipairs(rows) do
         local mine = days[row.medic]
         rows[i] = MedicWire.sum.pack({
-            who = Records.number(row.medic), name = row.name, cases = row.cases, arrive = row.arrivals > 0 and row.arrive // row.arrivals or nil,
+            who = Records.number(row.medic, row.name), name = row.name, cases = row.cases, arrive = row.arrivals > 0 and row.arrive // row.arrivals or nil,
             finish = row.arrivals > 0 and row.finish // row.arrivals or nil, skips = row.skips + (mine and mine.loaded and mine.skips - mine.saved[2] or 0),
             duty = row.duty + (mine and mine.loaded and mine.duty - mine.saved[1] or 0), fees = row.fees,
         })
@@ -183,19 +186,19 @@ end
 
 --@ The numbers of a medic for today
 local function mine(medicId)
-    local player = Config.FrameworkPlayer(medicId)
-    if not player then
+    local who = Medics.all()[medicId]
+    if not who then
         return nil
     end
-    local day, entry = Crew.day(os.time()), days[player.identifier]
+    local day, entry = Crew.day(os.time()), days[who.identifier]
     if not entry or entry.day ~= day then
         local old = entry
-        entry = { day = day, name = player.name(), duty = 0, skips = 0, saved = { 0, 0 } }
-        days[player.identifier] = entry
-        load(player.identifier, entry)
+        entry = { day = day, name = who.name, duty = 0, skips = 0, saved = { 0, 0 } }
+        days[who.identifier] = entry
+        load(who.identifier, entry)
         if old then
             CreateThread(function()
-                write(player.identifier, old)
+                write(who.identifier, old)
             end)
         end
     end
@@ -258,7 +261,7 @@ end)
 function Records.start()
     if features.dispatch then
         local day = Crew.day(os.time())
-        local ok, row = pcall(Config.DatabaseDay, day)
+        local ok, row = pcall(Config.DatabaseDay, day, Records.since(1))
         Records.today()
         if ok and today.day == day then
             today.cases, today.arrivals, today.arrive = today.cases + row.cases, today.arrivals + row.arrivals, today.arrive + row.arrive

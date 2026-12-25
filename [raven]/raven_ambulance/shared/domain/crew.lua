@@ -17,7 +17,8 @@ end
 --@ the case, the fee is written for whoever treated
 ---@param case table see insertCase in config.database.lua
 ---@param members table[]|nil { medic, name, taken, arrived } the first one took the case
-function Crew.fill(case, members)
+---@param fresh nil|fun(medic: string): boolean whether it counts for somebody who was there and did not treat. nil takes what the case says
+function Crew.fill(case, members, fresh)
     local crew, treated = {}, nil
     for i, member in ipairs(members or {}) do
         crew[i] = { medic = member.medic, name = member.name, role = i == 1 and Crew.TOOK or Crew.HELPED, taken = member.taken, arrived = member.arrived or 0 }
@@ -38,9 +39,14 @@ function Crew.fill(case, members)
             case.arrived = case.arrived == 0 and member.arrived or math.min(case.arrived, member.arrived)
             local timed = member.taken > 0
             if medic then
+                local counts = case.counts and true or false
+                if fresh and member ~= treated then
+                    counts = fresh(member.medic)
+                end
+                member.counts = counts
                 member.sums = {
-                    cases = case.counts and 1 or 0, arrivals = case.counts and timed and 1 or 0,
-                    arrive = case.counts and timed and math.max(0, member.arrived - member.taken) or 0, finish = case.counts and timed and math.max(0, case.ended - member.taken) or 0,
+                    cases = counts and 1 or 0, arrivals = counts and timed and 1 or 0,
+                    arrive = counts and timed and math.max(0, member.arrived - member.taken) or 0, finish = counts and timed and math.max(0, case.ended - member.taken) or 0,
                     fees = member == treated and case.fee or 0,
                 }
             end

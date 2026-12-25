@@ -11,8 +11,9 @@ local on <const>, rule <const> = features.dispatch, settings.dispatch
 local LOOK_MS <const>, WALK_MS <const>, STEP <const> = 500, 2000, 5
 
 --@ { [number] = job }, { [case] = job }, { [medicId] = work } and { [medicId] = job } who is being asked
---@ job = { n, patients = { { case, playerId, name, identifier, till } }, x, y, z, bucket, zone, called, calls, crew = { work, ... }, want, asked = { [medicId] = os.time },
---@ offer = { id, till }, phone, note, again }
+--@ job = { n, patients = { { case, playerId, name, identifier, till, phone, quiet } }, x, y, z, bucket, zone, called, calls, crew = { work, ... }, want,
+--@ asked = { [medicId] = os.time }, offer = { id, till }, note, again, wanted }
+--@ quiet and wanted (the name of who asks for one more) are told to all medics as soon as nobody of the queue can be asked
 --@ work = { id, medic, name, taken, arrived, at, moved, before } before is their entry in the queue, nil when they were not in it
 local jobs, byCase, works, offers = {}, {}, {}, {}
 local queue <const> = MedicQueue.new()
@@ -62,6 +63,17 @@ local function gapTo(job, playerId)
     return #(at - vector3(job.x, job.y, job.z))
 end
 
+--@ Meters to the closest patient of a job, they can lie apart from each other
+---@return number|nil
+local function nearest(job, medicId)
+    local best, at = gapTo(job, medicId), Down.coords(medicId)
+    for i = 2, best and #job.patients or 0 do
+        local lies = job.patients[i].playerId and Down.coords(job.patients[i].playerId)
+        best = lies and math.min(best, #(at - lies)) or best
+    end
+    return best
+end
+
 --@ The cases in the order they called
 ---@param open boolean|nil only those without a medic
 ---@return table[]
@@ -73,6 +85,9 @@ local function sorted(open)
         end
     end
     table.sort(list, function(a, b)
+        if a.called ~= b.called then
+            return a.called < b.called
+        end
         return a.n < b.n
     end)
     return list
@@ -171,13 +186,14 @@ local function tellPatients()
     for _, job in pairs(jobs) do
         local first, best = job.crew[1], nil
         for _, work in ipairs(job.crew) do
-            local meters = gapTo(job, work.id)
+            local meters = nearest(job, work.id)
             best = meters and (not best or meters < best) and meters or best
         end
         for _, patient in ipairs(first and job.patients or {}) do
             if patient.playerId then
-                local meters = math.floor((best or 0) / STEP) * STEP
-                local key = ("%s %d"):format(first.name, meters)
+                --@ false while the medic is somewhere without a way to the patient
+                local meters = best and math.floor(best / STEP) * STEP or false
+                local key = ("%s %s"):format(first.name, meters)
                 if lines[patient.playerId] ~= key then
                     lines[patient.playerId] = key
                     TriggerClientEvent("raven_ambulance:line", patient.playerId, Wire.LINE.coming, first.name, meters)
@@ -187,16 +203,13 @@ local function tellPatients()
     end
 end
 
----@param told boolean|nil false when the medic knows it already
-local function stopOffer(job, told)
+local function stopOffer(job)
     local offer = job.offer
     if not offer then
         return
     end
     job.offer, offers[offer.id] = nil, nil
-    if told ~= false then
-        TriggerClientEvent("raven_ambulance:offer", offer.id, false)
-    end
+    TriggerClientEvent("raven_ambulance:offer", offer.id, false)
 end
 
 local function free(medicId)
@@ -231,9 +244,34 @@ local function skipped(medicId, job)
     Records.skip(medicId)
 end
 
+local loud = function() end
+
+---@param run fun(playerId: integer) for a call that only the queue heard of, and nobody of the queue can be asked
+function Dispatch.onUnheard(run)
+    loud = run
+end
+
+local function unheard(job)
+    if job.wanted then
+        for other in pairs(Medics.all()) do
+            if not works[other] then
+                Config.FrameworkNotify(other, "more_wanted", "info", job.wanted)
+            end
+        end
+        job.wanted = nil
+    end
+    for _, patient in ipairs(#job.crew == 0 and job.patients or {}) do
+        if patient.quiet then
+            patient.quiet = false
+            loud(patient.playerId)
+        end
+    end
+end
+
 --@ Looks at every job that needs a medic, the one that waits the longest first
 local function look()
-    local list, spare = sorted(), 0
+    --@ { [bucket] = how many of the queue can be asked there }
+    local list, spare = sorted(), {}
     for _, job in ipairs(list) do
         local offer = job.offer
         if offer and GetGameTimer() >= offer.till then
@@ -242,14 +280,20 @@ local function look()
             Config.FrameworkNotify(offer.id, "turn_over", "info")
         end
     end
-    for _, entry in ipairs(auto and on.queue and queue.all() or {}) do
-        spare = spare + (free(entry.id) and 1 or 0)
+    for _, entry in ipairs(#list > 0 and auto and on.queue and queue.all() or {}) do
+        if free(entry.id) then
+            local bucket = GetPlayerRoutingBucket(entry.id)
+            spare[bucket] = (spare[bucket] or 0) + 1
+        end
     end
     for _, job in ipairs(list) do
-        if spare == 0 then
-            break
-        elseif not job.offer and #job.crew < job.want and ask(job) then
-            spare = spare - 1
+        if not job.offer and #job.crew < job.want then
+            local left = spare[job.bucket] or 0
+            if left > 0 and ask(job) then
+                spare[job.bucket] = left - 1
+            else
+                unheard(job)
+            end
         end
     end
     tellCorners()
@@ -270,7 +314,7 @@ local function soon()
     end)
 end
 
---@ Whether somebody of the queue gets asked for a new case, then the others do not need a message
+--@ Whether the queue hears of a new case first. The others only get a message when nobody of it can be asked, see unheard()
 ---@return boolean
 function Dispatch.asks()
     return on ~= false and on.queue and auto and queue.size() > 0
@@ -301,7 +345,10 @@ function Dispatch.release(medicId, why)
     if #job.crew == 0 then
         job.lost = job.lost or {}
         job.lost[#job.lost + 1] = work
-        job.want = 1
+        job.want, job.wanted = 1, nil
+        for _, patient in ipairs(job.patients) do
+            patient.quiet = patient.playerId ~= nil and Dispatch.asks()
+        end
     end
     if work.before and why ~= "left" and Medics.is(medicId) then
         queue.enter(medicId, os.time())
@@ -322,7 +369,7 @@ local function assign(player, job)
     local medicId, now = player.source, os.time()
     for _, other in pairs(jobs) do
         if other.offer and other.offer.id == medicId then
-            stopOffer(other, other == job)
+            stopOffer(other)
         end
     end
     local before, at = queue.leave(medicId), Down.coords(medicId)
@@ -330,7 +377,8 @@ local function assign(player, job)
     works[medicId], outside[medicId] = work, nil
     job.crew[#job.crew + 1] = work
     job.again = false
-    if job.offer and #job.crew >= job.want then
+    if #job.crew >= job.want then
+        job.wanted = nil
         stopOffer(job)
     end
     tellCrew(job)
@@ -352,6 +400,8 @@ local function possible(medicId, job)
         return false, "case_gone"
     elseif works[medicId] then
         return false, "have_case"
+    elseif GetPlayerRoutingBucket(medicId) ~= job.bucket then
+        return false, "too_far"
     end
     for _, patient in ipairs(job.patients) do
         if patient.playerId == medicId then
@@ -417,14 +467,7 @@ function Dispatch.more(medicId)
     elseif job.want >= rule.most then
         return false, "more_full"
     end
-    job.want = job.want + 1
-    if not Dispatch.asks() then
-        for other in pairs(Medics.all()) do
-            if not works[other] then
-                Config.FrameworkNotify(other, "more_wanted", "info", work.name)
-            end
-        end
-    end
+    job.want, job.wanted = job.want + 1, work.name
     tellCrew(job)
     soon()
     return true
@@ -513,9 +556,15 @@ local function number()
 end
 
 --@ Another patient for a job close by, or a new job
----@param patient table { case, playerId, name, identifier, till }
+---@param patient table { case, playerId, name, identifier, till, quiet }
 ---@param at table { x, y, z }
-local function add(patient, at, bucket, note)
+---@param called integer os.time
+local function add(patient, at, bucket, called, note)
+    if patient.identifier and Config.Phone.here() then
+        CreateThread(function()
+            patient.phone = Config.Phone.number(patient.identifier)
+        end)
+    end
     if rule.near > 0 and patient.playerId then
         local here, first = vector3(at.x, at.y, at.z), nil
         for _, job in pairs(jobs) do
@@ -525,34 +574,35 @@ local function add(patient, at, bucket, note)
         end
         if first then
             first.patients[#first.patients + 1] = patient
-            byCase[patient.case] = first
+            byCase[patient.case], first.called = first, math.min(first.called, called)
             tellCrew(first)
             return first
         end
     end
     local job = {
-        n = number(), patients = { patient }, x = at.x + 0.0, y = at.y + 0.0, z = at.z + 0.0, bucket = bucket, called = os.time(), calls = 1, crew = {}, want = 1, asked = {}, note = note,
+        n = number(), patients = { patient }, x = at.x + 0.0, y = at.y + 0.0, z = at.z + 0.0, bucket = bucket, called = called, calls = 1, crew = {}, want = 1, asked = {}, note = note,
         again = false, zone = features.zones and Zones.at(settings.zones, at.x, at.y) or nil,
     }
     jobs[job.n], byCase[patient.case] = job, job
-    if patient.identifier and Config.Phone.here() then
-        CreateThread(function()
-            job.phone = Config.Phone.number(patient.identifier)
-        end)
-    end
     return job
 end
 
 --@ Somebody who is down called, maybe not for the first time
-function Dispatch.called(playerId, down)
+---@param quiet boolean|nil the medics only saw it on the map
+function Dispatch.called(playerId, down, quiet)
     if not on then
         return
     end
     local job = byCase[down.id]
     if job then
         job.calls = job.calls + 1
+        for _, patient in ipairs(job.patients) do
+            if patient.case == down.id then
+                patient.quiet = quiet
+            end
+        end
     else
-        add({ case = down.id, playerId = playerId, name = down.name, identifier = down.identifier }, Down.coords(playerId) or down, GetPlayerRoutingBucket(playerId))
+        add({ case = down.id, playerId = playerId, name = down.name, identifier = down.identifier, quiet = quiet }, Down.coords(playerId) or down, GetPlayerRoutingBucket(playerId), down.called)
     end
     soon()
 end
@@ -562,7 +612,7 @@ end
 ---@return integer id
 function Dispatch.add(case)
     local id = Cases.number()
-    add({ case = id, name = case.name, till = case.seconds and os.time() + case.seconds or nil }, case.coords, case.bucket or 0, case.note)
+    add({ case = id, name = case.name, till = case.seconds and os.time() + case.seconds or nil }, case.coords, case.bucket or 0, os.time(), case.note)
     soon()
     return id
 end
@@ -725,16 +775,18 @@ local function walk()
         list[#list + 1] = work
     end
     for _, work in ipairs(list) do
-        local at, meters = Down.coords(work.id), gapTo(work.job, work.id)
+        --@ A script that hears of an arrival can end the case of the next one in the list
+        local mine = works[work.id] == work
+        local at, meters = Down.coords(work.id), mine and nearest(work.job, work.id)
         if meters and meters <= rule.arrive then
             work.moved, work.at = now, at
             if work.arrived == 0 then
                 work.arrived = now
                 TriggerEvent("raven_ambulance:arrived", work.id, work.job.patients[1].case)
             end
-        elseif at and (not work.at or #(at - work.at) > rule.still) then
+        elseif meters and (not work.at or #(at - work.at) > rule.still) then
             work.moved, work.at = now, at
-        elseif now - work.moved >= rule.stall and works[work.id] == work then
+        elseif mine and now - work.moved >= rule.stall then
             Dispatch.release(work.id, "stalled")
         end
     end
@@ -760,26 +812,28 @@ function Dispatch.helloPatient(playerId)
     lines[playerId] = nil
 end
 
+--@ One mistake must not end the watching for good
+local function every(ms, run)
+    CreateThread(function()
+        local said
+        while true do
+            Wait(ms)
+            if next(jobs) then
+                local ok, err = pcall(run)
+                if not ok and err ~= said then
+                    said = err
+                    Console.error("dispatch", "the cases could not be looked at: %s", tostring(err))
+                end
+            end
+        end
+    end)
+end
+
 function Dispatch.start()
-    if not on then
-        return
+    if on then
+        every(LOOK_MS, look)
+        every(WALK_MS, walk)
     end
-    CreateThread(function()
-        while true do
-            Wait(LOOK_MS)
-            if next(jobs) then
-                look()
-            end
-        end
-    end)
-    CreateThread(function()
-        while true do
-            Wait(WALK_MS)
-            if next(jobs) then
-                walk()
-            end
-        end
-    end)
 end
 
 return Dispatch

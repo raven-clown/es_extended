@@ -554,11 +554,11 @@ end)
 
 test("history: all, mine, failed, zones, pages, and no identifier", function()
     start(function(config)
-        config.History.page = 10
+        config.History.page = 20
     end)
     W.players[1].identifier, W.players[1].name = "char1:anna", "anna"
     go(11, 1)
-    for _ = 1, 12 do
+    for _ = 1, 20 do
         W.kill(1)
         W.treat(11, "revive", 1, 0)
         W.seconds(5)
@@ -568,10 +568,10 @@ test("history: all, mine, failed, zones, pages, and no identifier", function()
     W.press(2, "giveup")
     W.seconds(5)
     local all = page(11, "history", {})
-    eq({ #all.rows, all.more }, { 10, true })
-    local last = MedicWire.old.unpack(all.rows[10])
+    eq({ #all.rows, all.more }, { 20, true })
+    local last = MedicWire.old.unpack(all.rows[20])
     local rest = page(11, "history", { ended = last.at, id = last.id })
-    eq({ #rest.rows, rest.more }, { 3, false })
+    eq({ #rest.rows, rest.more }, { 1, false })
     local seen = {}
     for _, list in ipairs({ all.rows, rest.rows }) do
         for _, row in ipairs(list) do
@@ -581,13 +581,13 @@ test("history: all, mine, failed, zones, pages, and no identifier", function()
             end
         end
     end
-    eq(W.size(seen), 13)
-    eq({ #page(12, "history", { mine = true }).rows, #page(11, "history", { mine = true }).rows }, { 0, 10 })
+    eq(W.size(seen), 21)
+    eq({ #page(12, "history", { mine = true }).rows, #page(11, "history", { mine = true }).rows }, { 0, 20 })
     eq({ #page(11, "history", { failed = true }).rows, #page(11, "history", { zone = 1 }).rows, #page(11, "history", { zone = 2, failed = true }).rows }, { 1, 0, 1 })
     local one = MedicWire.old.unpack(page(11, "history", { mine = true, span = 1 }).rows[1])
     eq({ one.medic, one.fee, one.zone, type(one.who) }, { "doc", 1500, 2, "number" })
-    eq(#page(12, "history", { medic = MedicWire.sum.unpack(page(12, "stats", {}).rows[1]).who }).rows, 10)
-    eq(#W.call(W.out.getHistory, { patient = "char1:anna", limit = 500 }), 12)
+    eq(#page(12, "history", { medic = MedicWire.sum.unpack(page(12, "stats", {}).rows[1]).who }).rows, 20)
+    eq(#W.call(W.out.getHistory, { patient = "char1:anna", limit = 500 }), 20)
     fine()
 end)
 
@@ -637,7 +637,9 @@ test("the blacklist: only leaders, with a reason, by id, case or old case", func
     call(1)
     eq(card("offer", 11).marked, true)
     call(2)
-    eq(#page(13, "mark", { case = 2, reason = ("ก"):rep(200) }).rows, 2)
+    eq(#page(13, "mark", { case = 2, reason = ("ก"):rep(60) }).rows, 2)
+    eq({ utf8.len(W.marked.ben.reason), #W.flags }, { 60, 0 })
+    eq(W.call(MedicBlacklist.add, nil, "ben", "ben", ("ก"):rep(200)), true)
     eq(utf8.len(W.marked.ben.reason), 60)
     W.crash()
     W.enter(13, "dan", 300.0)
@@ -645,6 +647,275 @@ test("the blacklist: only leaders, with a reason, by id, case or old case", func
     eq({ #list.rows, list.may }, { 2, true })
     eq(#page(13, "unmark", { who = MedicWire.mark.unpack(list.rows[1]).who }).rows, 1)
     eq(W.size(W.marked), 1)
+end)
+
+test("a name on the blacklist comes from the server, and nobody takes themself off", function()
+    start()
+    W.players[1].name = "Anna Page"
+    go(11, 1)
+    W.kill(1)
+    W.treat(11, "revive", 1, 0)
+    W.seconds(5)
+    local row = MedicWire.old.unpack(page(12, "history").rows[1])
+    page(13, "mark", { who = row.who, reason = "x", name = "Somebody else" })
+    eq(W.marked.anna.name, "Anna Page")
+    W.call(MedicBlacklist.add, nil, "dan", "Dan", "x")
+    for _, entry in ipairs(page(13, "blacklist").rows) do
+        page(13, "unmark", { who = MedicWire.mark.unpack(entry).who })
+    end
+    eq({ W.told(13), W.marked.anna == nil, W.marked.dan ~= nil }, { "not_self", true, true })
+end)
+
+test("a script that ends the case when the medics arrive does not stop the watching", function()
+    start()
+    AddEventHandler("raven_ambulance:arrived", function(medicId, id)
+        W.out.closeCase(id, medicId)
+    end)
+    W.call(W.out.addCase, { name = "Fire", coords = { x = 0, y = 0, z = 0 } })
+    op(11, "take", 1)
+    op(11, "more")
+    op(12, "take", 1)
+    go(11, 1)
+    go(12, 1)
+    W.seconds(3)
+    eq({ #cases(), W.console, W.errors }, { 0, {}, {} })
+    call(1)
+    op(13, "send", 2, 13)
+    W.seconds(185)
+    eq(W.told(13), "case_stalled")
+end)
+
+test("a mistake while looking is said once and does not stop the watching", function()
+    start()
+    call(1)
+    local old = Config.FrameworkNotify
+    Config.FrameworkNotify = function()
+        error("broken", 0)
+    end
+    W.seconds(40)
+    Config.FrameworkNotify = old
+    eq(#W.console, 1)
+    W.seconds(40)
+    check(asked(), "nobody is asked any more")
+end)
+
+test("the question goes away when the medic takes or gets another case", function()
+    start(nil, nil, 1)
+    call(1)
+    call(2)
+    eq(card("offer", 11).name, "anna")
+    op(11, "take", 2)
+    eq({ card("job", 11).name, card("offer", 11) }, { "ben" })
+    fine()
+end)
+
+test("a call nobody of the queue can be asked for is loud for everybody, once", function()
+    start(function(config)
+        config.Dispatch.join = false
+    end)
+    op(11, "enter")
+    W.kill(11)
+    call(1)
+    W.seconds(5)
+    eq({ card("offer", 11), W.last("call", 12)[7] }, {})
+    local said = W.count("call", 12)
+    W.seconds(20)
+    eq(W.count("call", 12), said)
+    start(nil, nil, 1)
+    call(1)
+    eq(W.last("call", 11)[7], true)
+    op(11, "pass")
+    W.seconds(2)
+    eq(W.last("call", 11)[7], nil)
+    fine()
+end)
+
+test("one more medic is asked for in a message when nobody of the queue can be asked", function()
+    start(function(config)
+        config.Dispatch.join = false
+    end)
+    op(12, "enter")
+    call(1)
+    op(12, "take", 1)
+    op(12, "more")
+    W.seconds(2)
+    eq({ W.told(11), W.told(13) }, { "more_wanted", "more_wanted" })
+    fine()
+end)
+
+test("in another world nobody is asked, takes a case or keeps it, and the patient sees no meters", function()
+    start()
+    W.players[1].bucket = 7
+    call(1)
+    W.seconds(3)
+    eq({ asked(), W.last("call", 12)[7] }, {})
+    op(11, "take", 1)
+    eq({ cases()[1].medics, W.told(11) }, { {}, "too_far" })
+    start()
+    call(1)
+    op(11, "take", 1)
+    W.players[11].bucket = 9
+    W.seconds(3)
+    eq(W.last("line", 1), { MedicWire.LINE.coming, "doc", false, n = 3 })
+    for i = 1, 10 do
+        go(11, 3000 + i * 20)
+        W.seconds(20)
+    end
+    eq({ cases()[1].medics, W.told(11) }, { {}, "case_stalled" })
+    fine()
+end)
+
+test("at the second patient of a job a medic has arrived too", function()
+    start(function(config)
+        config.Wait.few = 2000
+    end)
+    go(2, 40)
+    call(1)
+    call(2)
+    op(11, "take", 1)
+    go(11, 41)
+    W.seconds(200)
+    eq({ #cases(), cases()[1].medics }, { 1, { 11 } })
+    fine()
+end)
+
+test("a helper gets the same patient again soon only once too", function()
+    start()
+    go(11, 1)
+    go(12, 2)
+    for _, medic in ipairs({ 11, 12 }) do
+        call(1)
+        local n = MedicDispatch.sorted()[1].n
+        op(13, "send", n, 11)
+        op(13, "send", n, 12)
+        W.seconds(3)
+        W.treat(medic, "revive", 1, 0)
+        W.seconds(20)
+    end
+    eq({ day("doc").cases, day("dora").cases, W.size(W.cases) }, { 1, 1, 2 })
+    fine()
+end)
+
+test("a group is paid by zone", function()
+    start()
+    W.players[1].coords, W.players[11].coords = vector3(200.0, 5500.0, 0.0), vector3(200.0, 5500.0, 0.0)
+    W.kill(1)
+    W.treat(11, "group")
+    eq({ W.case().fee, W.case().zone }, { 3500, "hard" })
+    fine()
+end)
+
+test("the number on the card is the one of who is shown", function()
+    exports.raven_phone = {
+        getNumber = function(_, who)
+            return "nr-" .. who
+        end,
+        formatNumber = function(_, number)
+            return number
+        end,
+    }
+    start()
+    W.state.raven_phone = "started"
+    go(2, 5)
+    call(1)
+    call(2)
+    W.seconds(1)
+    W.call(W.out.revive, 1)
+    W.seconds(2)
+    local patient = MedicDispatch.sorted()[1].patients[1]
+    eq({ patient.name, patient.phone }, { "ben", "nr-ben" })
+    W.state.raven_phone, exports.raven_phone = nil, nil
+end)
+
+test("after a restart the cases of today and the place in line are the same", function()
+    start(function(config)
+        config.Dispatch.pick = "manual"
+    end)
+    go(11, 1)
+    go(12, 2)
+    call(1)
+    op(13, "send", 1, 11)
+    op(13, "send", 1, 12)
+    W.seconds(3)
+    W.treat(11, "revive", 1, 0)
+    call(2)
+    W.seconds(50)
+    call(3)
+    W.seconds(50)
+    local before, called = MedicRecords.today(), { cases()[1].called, cases()[2].called }
+    eq(before, 1)
+    W.restart(2)
+    W.seconds(2)
+    eq({ (MedicRecords.today()), cases()[1].called, cases()[2].called, MedicDispatch.sorted()[1].patients[1].name }, { before, called[1], called[2], "ben" })
+    fine()
+end)
+
+test("countCases: who was there, who treated, from and to, and it waits for the table", function()
+    start()
+    call(1)
+    op(11, "take", 1)
+    op(11, "more")
+    op(12, "take", 1)
+    go(11, 1)
+    go(12, 2)
+    W.seconds(5)
+    local from = os.time()
+    W.treat(12, "revive", 1, 0)
+    local ended = W.case().ended
+    eq(W.call(W.out.countCases, from, ended + 1), { { medic = "doc", name = "doc", cases = 1, treated = 0 }, { medic = "dora", name = "dora", cases = 1, treated = 1 } })
+    eq(W.call(W.out.countCases, from, ended + 1, "dora"), { { medic = "dora", name = "dora", cases = 1, treated = 1 } })
+    eq({ #W.call(W.out.countCases, ended, ended + 1), #W.call(W.out.countCases, from, ended), #W.call(W.out.countCases, ended + 1, ended + 9) }, { 2, 0, 0 })
+    eq({ W.call(W.out.countCases, "x", 5) }, { nil, "from and to have to be moments" })
+    W.seconds(20)
+    W.kill(1)
+    W.treat(12, "revive", 1, 0)
+    eq(W.call(W.out.countCases, from, os.time() + 1, "dora")[1].cases, 1)
+    W.kill(2)
+    go(12, 1000)
+    W.dead = true
+    W.treat(12, "revive", 2, 0)
+    local rows, why
+    CreateThread(function()
+        rows, why = W.out.countCases(from, os.time() + 1, "dora")
+    end)
+    W.seconds(5)
+    eq({ rows, why }, {})
+    W.dead = nil
+    W.seconds(20)
+    eq({ rows and rows[1].cases, why }, { 2 })
+end)
+
+test("countCases says so when a case can not be written", function()
+    start()
+    go(11, 1)
+    W.kill(1)
+    W.dead = true
+    W.treat(11, "revive", 1, 0)
+    local done, rows, why
+    CreateThread(function()
+        rows, why = W.out.countCases(0, os.time() + 1)
+        done = true
+    end)
+    W.seconds(40)
+    eq({ done, rows, why }, { true, nil, "database" })
+end)
+
+test("old rows are deleted until none are left", function()
+    W.piles, W.cleaned = 4, 0
+    start()
+    W.piles = 4
+    W.seconds(20)
+    check((W.cleaned or 0) >= 4, "stopped after " .. tostring(W.cleaned))
+end)
+
+test("names of scripts are cut between letters, and calm without the dispatch is said", function()
+    start()
+    W.call(W.out.addCase, { name = ("ก"):rep(80), coords = { x = 0, y = 0, z = 0 } })
+    eq(utf8.len(cases()[1].patients[1].name), 60)
+    start(function(config)
+        config.Features.dispatch = false
+    end)
+    check(table.concat(W.console, "\n"):find("calm", 1, true), "nothing was said")
 end)
 
 test("who gives up again and again while a medic comes can not call for a while", function()

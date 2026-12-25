@@ -55,7 +55,8 @@ CREATE TABLE IF NOT EXISTS `raven_ambulance_cases` (
     KEY `zone` (`zone`, `ended`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
 
--- Who went to a case. role: 1 took it, 2 came to help, 3 treated without taking it. arrived 0 never got there
+-- Who went to a case. role: 1 took it, 2 came to help, 3 treated without taking it. arrived 0 never got there. counts: it is one of their
+-- cases, the same medic and patient again shortly after is not
 CREATE TABLE IF NOT EXISTS `raven_ambulance_crew` (
     `case` BIGINT UNSIGNED NOT NULL,
     `medic` VARCHAR(64) NOT NULL,
@@ -64,6 +65,7 @@ CREATE TABLE IF NOT EXISTS `raven_ambulance_crew` (
     `taken` INT UNSIGNED NOT NULL DEFAULT 0,
     `arrived` INT UNSIGNED NOT NULL DEFAULT 0,
     `ended` INT UNSIGNED NOT NULL,
+    `counts` TINYINT UNSIGNED NOT NULL DEFAULT 0,
     PRIMARY KEY (`case`, `medic`),
     KEY `medic` (`medic`, `ended`),
     KEY `ended` (`ended`)

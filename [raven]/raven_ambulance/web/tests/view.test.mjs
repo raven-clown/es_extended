@@ -108,6 +108,7 @@ test("the right side has the medics on duty, and how far one is after a call", (
 test("with the dispatch the right side says where the call stands, only after one", () => {
   const called = down({ called: true });
   assert.deepEqual(side(called, 640, { kind: "coming", a: "Rosa Imani", b: 320 }), { kind: "near", value: 320, name: "Rosa Imani" });
+  assert.deepEqual(side(called, 640, { kind: "coming", a: "Rosa Imani", b: false }), { kind: "coming", value: 0, name: "Rosa Imani" });
   assert.deepEqual(side(called, 640, { kind: "place", a: 2, b: 5 }), { kind: "place", value: 2 });
   assert.deepEqual(side(called, 640, { kind: "again" }), { kind: "again", value: 0 });
   assert.deepEqual(side(called, 640, null), { kind: "near", value: 640 });

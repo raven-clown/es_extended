@@ -508,10 +508,32 @@ local function framework()
     end
     function Config.FrameworkExemptCamera()
     end
-    function Config.FrameworkEvent(name, run, down)
+    function Config.FrameworkEvent(name, run, down, longest)
+        --@ The same limits as in config.framework.server.lua
+        local function small(value, depth)
+            if type(value) == "string" then
+                return #value <= (longest or 64)
+            elseif type(value) ~= "table" then
+                return true
+            end
+            local entries = 0
+            for key, entry in pairs(value) do
+                entries = entries + 1
+                if entries > 8 or depth == 0 or not small(key, 0) or not small(entry, depth - 1) then
+                    return false
+                end
+            end
+            return true
+        end
         W.events[name] = function(id, ...)
             if not down and W.players[id].health <= 0 then
                 return
+            end
+            for i = 1, select("#", ...) do
+                if i > 4 or not small((select(i, ...)), 1) then
+                    W.flags[#W.flags + 1] = { id = id, detail = "payload size" }
+                    return
+                end
             end
             run(id, ...)
         end
@@ -614,7 +636,7 @@ local function database()
             row.paid, row.bill, row.crew = 0, 0, nil
             W.cases[case.id], W.crew[case.id] = row, {}
             for i, member in ipairs(case.crew or {}) do
-                W.crew[case.id][i] = { medic = member.medic, name = member.name, role = member.role, taken = member.taken, arrived = member.arrived }
+                W.crew[case.id][i] = { medic = member.medic, name = member.name, role = member.role, taken = member.taken, arrived = member.arrived, counts = member.counts }
                 if member.sums then
                     local sums = W.sumOf(case.day, member.medic, member.name)
                     for name, value in pairs(member.sums) do
@@ -670,7 +692,7 @@ local function database()
             return table.move(rows, 1, math.min(#rows, limit or 500), 1, {})
         end)
     end
-    function Config.DatabaseDay(day)
+    function Config.DatabaseDay(day, from)
         return step(function()
             local out = { cases = 0, arrivals = 0, arrive = 0, finish = 0, fees = 0, skips = 0, duty = 0 }
             for key, entry in pairs(W.days) do
@@ -678,7 +700,32 @@ local function database()
                     out[name] = out[name] + entry[name]
                 end
             end
+            out.cases = 0
+            for _, case in pairs(W.cases) do
+                out.cases = out.cases + (case.ended >= from and case.counts and (case.medic or "") ~= "" and 1 or 0)
+            end
             return out
+        end)
+    end
+    function Config.DatabaseCount(from, to, medic)
+        return step(function()
+            local by, rows = {}, {}
+            for id, case in pairs(W.cases) do
+                for _, member in ipairs(case.ended >= from and case.ended < to and W.crew[id] or {}) do
+                    if member.counts and (not medic or medic == member.medic) then
+                        local row = by[member.medic]
+                        if not row then
+                            row = { medic = member.medic, name = member.name, cases = 0, treated = 0 }
+                            by[member.medic], rows[#rows + 1] = row, row
+                        end
+                        row.cases, row.treated = row.cases + 1, row.treated + (case.medic == member.medic and 1 or 0)
+                    end
+                end
+            end
+            table.sort(rows, function(a, b)
+                return a.cases > b.cases or a.cases == b.cases and a.medic < b.medic
+            end)
+            return rows
         end)
     end
     function Config.DatabaseDuty(day, medic)
@@ -761,7 +808,8 @@ local function database()
         end
     end
     function Config.DatabaseClean()
-        return 0
+        W.cleaned = (W.cleaned or 0) + 1
+        return W.cleaned < (W.piles or 0)
     end
     function Config.DatabaseMarks(identifier)
         return step(function()

@@ -13,8 +13,8 @@ local EXEMPT_MS <const> = 6000
 
 --@ { [medicId] = work } and { [patientId] = medicId }
 local works, patients = {}, {}
---@ { [medicId] = os.time } until bodies can be gathered again, and { ["medic patient"] = os.time } of the last revive
-local gathered, helped = {}, {}
+--@ { [medicId] = os.time } until bodies can be gathered again
+local gathered = {}
 
 --@ What each thing needs: from raise = the patient is down, true or false, nil for both
 local NEEDS <const> = { revive = true, group = true, heal = false }
@@ -119,21 +119,11 @@ local function use(player, rule)
     return true
 end
 
---@ The same patient treated by the same medic shortly after is written down, but not counted for the medic
-local function counts(player, patient)
-    local key, now = player.identifier .. " " .. patient.identifier, os.time()
-    if helped[key] and now - helped[key] < settings.again then
-        return false
-    end
-    if next(helped) and now % 60 == 0 then
-        for other, at in pairs(helped) do
-            if now - at >= settings.again then
-                helped[other] = nil
-            end
-        end
-    end
-    helped[key] = now
-    return true
+--@ What bringing somebody back costs where they lie
+local function zonePrice(targetId)
+    local at = targetId and Down.coords(targetId)
+    local zone = at and MedicZones.at(settings.zones, at.x, at.y)
+    return zone and settings.zones[zone]
 end
 
 ---@return boolean ok, string|nil why
@@ -141,6 +131,9 @@ local function bringBack(player, targetId, rule, how, price)
     local down = Down.of(targetId)
     if not down then
         return false, "not_down"
+    end
+    if how == "group" and features.zones then
+        price = zonePrice(targetId) or price
     end
     local options = { by = player.source, health = rule.health, fee = price.price, price = price.label, least = rule.status, counts = false }
     options.check = function()
@@ -155,7 +148,7 @@ local function bringBack(player, targetId, rule, how, price)
         if not taken then
             return false, missing
         end
-        options.counts = counts(player, down)
+        options.counts = Cases.fresh(player.identifier, down.identifier)
         return true
     end
     local ok, why = Down.raise(targetId, how, options)
@@ -179,7 +172,7 @@ local function care(player, targetId, rule)
     end
     Cases.close(patient.identifier, nil, {
         id = Cases.number(), how = Wire.END[rule.name], patient = patient.identifier, patientName = patient.name(), medic = player.identifier, medicName = player.name(), since = now, ended = now,
-        x = at.x, y = at.y, z = at.z, fee = rule.price, step = Fees.first(rule.price), counts = counts(player, patient),
+        x = at.x, y = at.y, z = at.z, fee = rule.price, step = Fees.first(rule.price), counts = Cases.fresh(player.identifier, patient.identifier),
     })
     TriggerEvent("raven_ambulance:treated", player.source, targetId, rule.name)
     RavenHooks.run("Treated", player.source, targetId, rule.name)
@@ -247,9 +240,7 @@ local function treat(player, name, targetId, extra)
     if name == "revive" then
         price = settings.prices[math.tointeger(extra) or 0]
         if features.zones and extra == 0 then
-            local at = targetId and Down.coords(targetId)
-            local zone = at and MedicZones.at(settings.zones, at.x, at.y)
-            price = zone and settings.zones[zone] or settings.prices[1]
+            price = zonePrice(targetId) or settings.prices[1]
         elseif not price or features.zones and not price.always then
             Config.FrameworkFlag(medicId, "sent a price that does not exist")
             return false, "not_now"
