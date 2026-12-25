@@ -140,8 +140,18 @@ local function step(id, inside)
     if ok == nil then
         return nil, why
     end
+    local doubt = why == "no_right" and account and Members.doubt(person, account, "transfer")
+    if doubt == "unsure" then
+        return nil, "not_ready"
+    end
     local rule = book.features.schedule or {}
     local turned = { state = Office.ON, due = Office.next(row.first, row.every, os.time()), times = row.times, misses = 0 }
+    if doubt then
+        --@ This date goes by, the gang can still come back
+        turned.misses = row.misses
+        Config.DatabaseTurnSchedule(id, row.due, turned)
+        return nil, why
+    end
     if ok then
         turned.times = row.times > 0 and row.times - 1 or 0
         turned.state = row.times == 1 and Office.OVER or Office.ON

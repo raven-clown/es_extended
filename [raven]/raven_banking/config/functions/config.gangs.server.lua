@@ -6,15 +6,20 @@ Config.Hooks = Config.Hooks or {}
 
 local RESOURCE <const> = "raven_gangsystem"
 
-local function ask(name, ...)
+---@return boolean answered, any value
+local function reach(name, ...)
     if GetResourceState(RESOURCE) ~= "started" then
-        return nil
+        return false
     end
     local args = table.pack(...)
-    local ok, value = pcall(function()
+    return pcall(function()
         return exports[RESOURCE][name](exports[RESOURCE], table.unpack(args, 1, args.n))
     end)
-    if ok then
+end
+
+local function ask(...)
+    local answered, value = reach(...)
+    if answered then
         return value
     end
 end
@@ -42,31 +47,45 @@ Config.Hooks.GangsOf = function(identifier)
     return out
 end
 
---@ What a gang is called and who leads it, nil when there is no such gang (any more)
----@return table|nil gang { name, leader = identifier, type }
+--@ What a gang is called and who leads it. false says that there is no such gang (any more), and after a while its money goes to the
+--@ last leader. When it can not be said right now it has to be nil, then everything waits
+---@return table|false|nil gang { name, leader = identifier, type }
 Config.Hooks.Gang = function(id)
-    local gang = ask("getInfo", id)
-    return gang and { name = gang.name, leader = gang.leader, type = gang.type } or nil
+    local answered, gang = reach("getInfo", id)
+    if not answered then
+        return nil
+    end
+    return gang and { name = gang.name, leader = gang.leader, type = gang.type } or false
 end
 
 --@ What a member may do with the account of their gang. It is asked for every request
----@return table|nil may { see, put, out, manage, bill, rank = 1 is the leader, type }, nil for somebody who is not in it
+---@return table|false|nil may { see, put, out, manage, bill, rank = 1 is the leader, type }, false for somebody who is not in it and
+---@   nil when it can not be said right now
 Config.Hooks.GangMay = function(identifier, id)
-    local gang = ask("getGang", identifier)
-    if gang and gang.id ~= id then
-        local info = ask("getInfo", id)
-        gang = info and ask("getGang", identifier, info.type)
+    local answered, gang = reach("getGang", identifier)
+    if answered and gang and gang.id ~= id then
+        local info
+        answered, info = reach("getInfo", id)
+        gang = nil
+        if answered and info then
+            answered, gang = reach("getGang", identifier, info.type)
+        end
     end
-    if not gang or gang.id ~= id then
+    if not answered then
         return nil
     end
-    local function has(right)
-        return ask("hasRightIn", identifier, id, right) == true
+    if not gang or gang.id ~= id then
+        return false
     end
-    return {
-        see = has("bank_see"), put = has("bank_in"), out = has("bank_out"), manage = has("bank_manage"), bill = has("bank_bill"),
-        rank = gang.rank, type = gang.type,
-    }
+    local may = { rank = gang.rank, type = gang.type }
+    for name, right in pairs({ see = "bank_see", put = "bank_in", out = "bank_out", manage = "bank_manage", bill = "bank_bill" }) do
+        local known, has = reach("hasRightIn", identifier, id, right)
+        if not known then
+            return nil
+        end
+        may[name] = has == true
+    end
+    return may
 end
 
 --@ The ids of the members who are on the server

@@ -126,7 +126,7 @@ These nine are `false` until you want them. `true` takes the defaults, a table c
 | --- | --- |
 | `card` | An ATM opens only for a player who carries a card. It is an item of your server, `bank_card` by default, so add it and sell it in a shop first. The bank hands none out |
 | `pin` | An ATM asks for the PIN of an account before it shows anything. The PIN is set at a branch. After 3 wrong tries every ATM is closed for that account for 15 minutes, a new PIN at a branch opens it again. Keep `digits` the same at every place, after a change everybody sets a new PIN. The database only has a hash of it |
-| `approve` | A large withdrawal or transfer from the account of a job waits for a second person. The money stays in the account until they confirm it at a branch. Nobody confirms their own or more than they could take out themselves, and after 24 hours it is over. An account it holds for can not be closed with that much in it |
+| `approve` | A large withdrawal or transfer from the account of a job waits for a second person. The money stays in the account until they confirm it at a branch. Nobody confirms their own or more than they could take out themselves, and after 24 hours it is over. An account it holds for can not be closed with that much in it, and a bill of that size can not be paid from it. Accounts of gangs have limits for each rank instead |
 | `payAll` | Whoever manages the account of a job pays everybody of that job at once: who is on duty, who is on the server, or all of them. After a crash it goes on where it stopped, and nobody is paid twice. It counts as a transfer for every limit, but costs no fee. Who left the job in the meantime gets nothing |
 | `schedule` | A transfer that repeats every day, week or month. The first one goes out right away. Dates that went by while the server was off are paid once, and after 3 dates in a row without a payment it stops |
 | `admin` | The window of staff, for whoever has the ace. See below |
@@ -224,9 +224,11 @@ gangs = {
 
 `limits` is what one member takes out, and bills count too. 1 is the leader, and a rank that is not in the list has the limits of the closest one above it. `types` limits the accounts to some types of gangs.
 
-While a gang that was disbanded can still come back, nobody gets at the money. When it is gone for good, what is left goes to whoever led it last and the account closes. `rest = "job:police"` or the number of an account sends it there, `false` leaves it where it is. A frozen account waits until it is free again. `days` is for a gang that disappeared while the bank was stopped, keep it longer than the days a gang can be brought back.
+While a gang that was disbanded can still come back, nobody gets at the money. When it is gone for good, what is left goes to whoever led it last and the account closes. `rest = "job:police"` or the number of an account sends it there, `false` leaves it where it is. A frozen account waits until it is free again. `days` is for a gang that disappeared while the bank was stopped, keep it longer than the days a gang can be brought back. The console says when that time starts. A gang whose type you took out of raven_gangsystem looks the same, so put the type back within these days or set `rest = false` before.
 
-Another gang script goes into `config/functions/config.gangs.server.lua`, nothing else has to change for it.
+Transfers that repeat rest while the gang is disbanded and go on when it is back. While raven_gangsystem is stopped or still loading they wait, and nothing happens to the money of a gang.
+
+Another gang script goes into `config/functions/config.gangs.server.lua`, nothing else has to change for it. Mind the difference between `false`, there is no such gang, and `nil`, it can not be said right now.
 
 ### Freezing an account
 
@@ -359,7 +361,7 @@ local ok, id, extra = exports.raven_banking:payBill(playerId, account, 1200, { r
 
 It takes the money out of an account of `getAccounts` with `bill = true` for a player who is here, and leaves the rest to your script: whose bill it is, whether it is still open, and who gets the money. There is no fee and nothing to confirm. What one member may take out of an account at once and a day counts.
 
-`ref` can not be left out. The same call with the same `ref` takes nothing a second time and answers like the first one, so ask again after `database` or a restart. After `true` comes the number of the payment, and a third `true` when the bank is still working on it. After `false` comes why, a key of `config.locale.lua` as everywhere. Two answers are worth a text of your own: `no_right`, they may not pay bills from it, and `ask_owner`, the money does not go out and they may not see the balance.
+`ref` can not be left out. The same call with the same `ref` takes nothing a second time and answers like the first one, so ask again after `database` or a restart. After `true` comes the number of the payment, and a third `true` when the bank is still working on it. After `false` comes why, a key of `config.locale.lua` as everywhere. Three answers are worth a text of your own: `no_right`, they may not pay bills from it, `ask_owner`, the money does not go out and they may not see the balance, and `approval_transfer`, with `approve` on this much needs a second person and a bill can not wait for one. A `ref` belongs to the player who paid with it, for everybody else it is `ref_used`.
 
 ### When money moves
 

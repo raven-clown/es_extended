@@ -39,6 +39,10 @@ local function payable(playerId, member, number, amount, sums)
     if why then
         return nil, why, extra
     end
+    --@ A bill can not wait for a second person
+    if BankApprovals.needs({ rules = { features = book.features } }, member, account, amount, BankOffice.ASK.transfer) then
+        return nil, "approval_transfer"
+    end
     return account
 end
 
@@ -93,7 +97,7 @@ Remote.export("payBill", function(caller, playerId, account, amount, options)
         end
         local channel = book.channel(options.channel)
         local info = {
-            kind = M.KIND.bill, fee = 0, uid = member.person.uid, channel = channel and channel.index, note = Wire.text(options.note, Config.NoteMost), ref = ref,
+            kind = M.KIND.bill, fee = 0, uid = member.person.uid, channel = channel and channel.index, note = Wire.text(options.note, Config.NoteMost), ref = ref, own = true,
         }
         --@ Somebody may have been faster, or taken their rights away
         function info.check()

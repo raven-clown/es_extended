@@ -40,6 +40,33 @@ local function mayOf(identifier, owner)
     return id and RavenHooks.ask("GangsReady", false) and RavenHooks.ask("GangMay", nil, identifier, id) or nil
 end
 
+--@ Whether somebody only has no right in the account of a gang because of how things are with the gang right now
+---@param right string
+---@return string|nil doubt "unsure" while it can not be asked, "resting" while it is disbanded, nil when they really may not
+function Members.doubt(person, account, right)
+    local id, kind = Rights.gangOf(account.owner), book.kind(account.kind)
+    if not id or not kind or not kind.gangs or not book.features.gang then
+        return nil
+    end
+    if not RavenHooks.ask("GangsReady", false) then
+        return "unsure"
+    end
+    local may = RavenHooks.ask("GangMay", nil, person.identifier, id)
+    if may == nil then
+        return "unsure"
+    end
+    if may then
+        --@ It answered a moment too late
+        local access = Rights.gang(kind.gangs, may)
+        return access and Rights.has(access.rights, right) and "unsure" or nil
+    end
+    local gang = RavenHooks.ask("Gang", nil, id)
+    if gang == nil then
+        return "unsure"
+    end
+    return not gang and "resting" or nil
+end
+
 ---@param mays table<string, table>|nil What was asked for a moment ago, by owner
 local function judge(row, who, features, mays)
     local kind = row and book.kind(row.kind)

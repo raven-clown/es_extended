@@ -520,6 +520,103 @@ test("bill: the power goes at any moment, it is paid once", function()
     end
 end)
 
+test("bill: two people pay the same one at the same moment, one of them did", function()
+    start()
+    local number, answers = filled(), {}
+    for i, playerId in ipairs({ SARA, OMAR }) do
+        CreateThread(function()
+            answers[i] = table.pack(W.out.payBill(playerId, number, 1000, { ref = "x" }))
+        end)
+    end
+    W.run(5000)
+    local first = answers[1][1] and 1 or 2
+    eq({ answers[first][1], answers[3 - first][1], answers[3 - first][2] }, { true, false, "ref_used" })
+    eq(balance(number), 49000)
+    clean(ALL + 49000)
+end)
+
+test("bill: what needs a second person can not go out as a bill, in small parts neither", function()
+    start(function(config)
+        config.Features.approve = { from = 1000 }
+        config.Accounts.agency.jobs.police.limits = nil
+    end)
+    W.hire(OMAR, "police", 4, true)
+    W.run(2000)
+    assert(out("add", "job:police", 50000))
+    local number = out("getAccount", "job:police").number
+    local before = balance(number)
+    eq({ out("payBill", OMAR, number, 1000, { ref = "a" }) }, { false, "approval_transfer" })
+    assert(out("payBill", OMAR, number, 600, { ref = "b" }))
+    eq({ out("payBill", OMAR, number, 600, { ref = "c" }) }, { false, "approval_transfer" })
+    eq({ out("payBill", OMAR, number, 600, { ref = "b" }) }, { true, (select(2, out("payBill", OMAR, number, 600, { ref = "b" }))) })
+    eq(before - balance(number), 600)
+    assert(out("payBill", OMAR, "main:omar", 5000, { ref = "d" }), "the own account asks nobody")
+end)
+
+--@ Transfers that repeat
+
+local function repeating(config)
+    config.Features.schedule = true
+end
+
+local function daily()
+    local ok, id = out("addSchedule", OMAR, filled(), out("getAccount", "main:kim").number, 100, { every = "daily", channel = "phone" })
+    assert(ok, tostring(id))
+    return id
+end
+
+test("schedule: waits while the gangs are not known, and goes out once they are", function()
+    start(repeating)
+    local id = daily()
+    eq(bank(KIM), 100100)
+    W.saveAll()
+    W.epoch = W.epoch + DAY
+    script.ready = false
+    again(repeating)
+    W.run(600000)
+    eq({ W.schedules[id].state, W.schedules[id].misses, bank(KIM) }, { BankOffice.ON, 0, 100100 })
+    script.ready = true
+    W.run(120000)
+    eq({ W.schedules[id].state, bank(KIM) }, { BankOffice.ON, 100200 })
+
+    for _, name in ipairs({ "getGang", "getInfo", "hasRightIn" }) do
+        local saved, had = script[name], bank(KIM)
+        script[name] = function()
+            error("broken")
+        end
+        W.run(DAY * 1000 + 120000)
+        eq(W.schedules[id].state, BankOffice.ON, name)
+        script[name] = saved
+        W.run(120000)
+        eq(bank(KIM), had + 100, name)
+    end
+end)
+
+test("schedule: rests while the gang is disbanded, and is there again when it is", function()
+    start(repeating)
+    local id = daily()
+    disband(7)
+    W.run(3 * DAY * 1000 + 120000)
+    eq({ W.schedules[id].state, W.schedules[id].misses, bank(KIM) }, { BankOffice.ON, 0, 100100 })
+    gangs[7].gone = nil
+    tell("restored", 7)
+    W.run(DAY * 1000 + 120000)
+    eq({ W.schedules[id].state, bank(KIM) }, { BankOffice.ON, 100200 })
+    --@ Somebody who may not do it any more is something else
+    gangs[7].members.omar.bank_out = nil
+    W.run(DAY * 1000 + 120000)
+    eq({ W.schedules[id].state, bank(KIM) }, { BankOffice.STOPPED, 100200 })
+end)
+
+test("schedule: ends with the account when the gang is gone for good", function()
+    start(repeating)
+    local id = daily()
+    disband(7)
+    remove(7)
+    W.run(2 * DAY * 1000)
+    eq({ W.schedules[id].state, theirs().state, bank(KIM) }, { BankOffice.STOPPED, M.CLOSED, 100100 })
+end)
+
 test("hook: open bills hold back what leaves the main account, not bills and not other accounts", function()
     start(function()
         W.running.raven_billing = true
@@ -651,8 +748,62 @@ test("gone: a database that is away is asked again", function()
     W.errors = {}
     eq(bank(SARA), 100000)
     W.run(3 * 600000)
-    W.run(32 * DAY * 1000)
     eq({ bank(SARA), theirs().state }, { 150000, M.CLOSED })
+    clean(ALL + 50000)
+end)
+
+test("gone: money that could not leave is tried again after ten minutes, not the next day", function()
+    start()
+    filled()
+    disband(7)
+    local send = Config.DatabaseSend
+    Config.DatabaseSend = function()
+        return false
+    end
+    remove(7)
+    Config.DatabaseSend = send
+    eq({ bank(SARA), theirs().state }, { 100000, M.OPEN })
+    W.run(11 * 60000)
+    eq({ bank(SARA), theirs().state }, { 150000, M.CLOSED })
+    clean(ALL + 50000)
+end)
+
+test("gone: a gang nobody can be asked about is not gone, however long that takes", function()
+    for _, broken in ipairs({ "getInfo", "stopped" }) do
+        start()
+        local number, saved = filled(), script.getInfo
+        if broken == "stopped" then
+            W.running.raven_gangsystem = nil
+        else
+            script.getInfo = function()
+                error("broken")
+            end
+        end
+        W.run(40 * DAY * 1000)
+        eq({ theirs().state, theirs().balance, theirs().asked, bank(SARA) }, { M.OPEN, 50000, 0, 100000 }, broken)
+        script.getInfo, W.running.raven_gangsystem = saved, true
+        eq(balance(number), 50000)
+        W.errors = {}
+        --@ Once it answers again, one that is really gone is seen
+        gangs[7] = nil
+        W.run(32 * DAY * 1000)
+        eq({ theirs().state, bank(SARA) }, { M.CLOSED, 150000 }, broken)
+        clean(ALL + 50000)
+    end
+end)
+
+test("gone: what is left to write down after the payout does not hold it up", function()
+    start()
+    filled()
+    disband(7)
+    local id, forget = theirs().id, Config.DatabaseForget
+    Config.DatabaseForget = function()
+        error("the database is away", 0)
+    end
+    remove(7)
+    Config.DatabaseForget = forget
+    eq({ bank(SARA), theirs().state, W.deeds[#W.deeds].account, W.deeds[#W.deeds].kind }, { 150000, M.CLOSED, id, M.DEED.gone })
+    W.errors = {}
     clean(ALL + 50000)
 end)
 

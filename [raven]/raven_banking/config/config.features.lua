@@ -63,7 +63,7 @@
 --@            from       this much or more
 --@            split      true counts what the same person took out today, so several small ones are one large one
 --@            hours      how long it waits, 720 at most
---@            shared     true: also for accounts players share, as long as somebody else there could say yes
+--@            shared     true: also for accounts players share, as long as somebody else there could say yes. Gangs have limits instead
 --@            bosses     true: only who manages the members can say yes. false: everybody who could take that much out alone
 --@            open       how many one person can have waiting for one account
 --@ payAll     whoever manages an account of a job can pay everybody of that job at once, in a branch

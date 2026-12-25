@@ -17,7 +17,10 @@ local FOREVER <const> = 1
 local AGAIN <const> = 600000
 
 local waiting, late = {}, false
+--@ Gangs that will never come back and where that is not written down yet
+local removed = {}
 
+---@return table|false|nil gang false when there is none, nil when nobody can say
 local function ask(id)
     return RavenHooks.ask("Gang", nil, id)
 end
@@ -34,7 +37,9 @@ local function alone(id, run, other)
     end
     return Locks.run({ "share:" .. account.id, "account:" .. account.id, other and "account:" .. other or nil }, function()
         local now = accountOf(id)
-        return now and now.id == account.id and run(now) or nil
+        if now and now.id == account.id then
+            return run(now)
+        end
     end)
 end
 
@@ -89,8 +94,12 @@ function Gangs.settle(id, over)
     end
     local to = account.balance > 0 and Accounts.heir(account.asker) or nil
     return alone(id, function(now)
-        if ask(id) or not RavenHooks.ask("GangsReady", false) or now.asked == 0 or now.asked > over then
+        local gang = ask(id)
+        if gang or now.asked == 0 or now.asked > over then
             return true
+        end
+        if gang == nil or not RavenHooks.ask("GangsReady", false) then
+            return false
         end
         if Members.frozen(now, book.features) then
             tell(now, "%d are left, but it is frozen", now.balance)
@@ -112,11 +121,23 @@ function Gangs.settle(id, over)
             done, why = Config.DatabaseClose(now.id), "account_busy"
         end
         if not done then
-            tell(now, "the %d that are left could not leave yet: %s", rest, tostring(why))
-            return false
+            --@ Only the answer may have been lost
+            local read, still = pcall(accountOf, id)
+            if not read or still then
+                tell(now, "the %d that are left could not leave yet: %s", rest, tostring(why))
+                return false
+            end
         end
-        Config.DatabaseForget(now.id)
-        Members.log(now, "gone", nil, now.asker > 0 and now.asker or nil, nil, tostring(rest))
+        --@ It is closed, so nobody looks at it again and nothing that goes wrong from here on may stop the rest
+        for _, write in ipairs({
+            function() Config.DatabaseForget(now.id) end,
+            function() Members.log(now, "gone", nil, now.asker > 0 and now.asker or nil, nil, tostring(rest)) end,
+        }) do
+            local written, problem = pcall(write)
+            if not written then
+                Console.error("gangs", "the account %s of %s is closed, but not everything about it could be written down: %s", tostring(now.number), now.owner, tostring(problem))
+            end
+        end
         Config.FrameworkLog("Gang account closed", ("%s: %d to %s"):format(now.owner, rest, to and to.owner or "-"), nil, {
             { name = "Account", value = BankNumber.show(now.number, Config.NumberFormat) },
             { name = "Amount", value = Config.Currency .. rest },
@@ -131,27 +152,48 @@ function Gangs.settle(id, over)
     end, to and to.kind ~= "main" and to.id or nil) ~= false
 end
 
+--@ A gang that will never come back
+---@return boolean done
+local function forget(id)
+    gone(id, FOREVER)
+    removed[id] = nil
+    return Gangs.settle(id, FOREVER)
+end
+
 --@ Every account once: names and leaders that changed, gangs that disappeared, and money that could not leave
 ---@return boolean done
 function Gangs.sweep()
     if not RavenHooks.ask("GangsReady", false) then
         return true
     end
-    local after, done, over = 0, true, os.time() - book.gangs.gangs.days * DAY
+    local days = book.gangs.gangs.days
+    local after, done, over, silent = 0, true, os.time() - days * DAY, 0
     while after do
         local rows = Config.DatabaseOfKind(book.gangs.name, after, PART)
         for _, row in ipairs(rows) do
             Accounts.tidy(row)
             local id = Rights.gangOf(row.owner)
-            if id and ask(id) then
+            local gang = id and ask(id)
+            if gang then
+                removed[id] = nil
                 Gangs.follow(id)
+            elseif id and removed[id] then
+                done = forget(id) and done
+            elseif id and gang == nil then
+                silent = silent + 1
             elseif id and row.asked == 0 then
                 gone(id, os.time())
+                if book.gangs.gangs.rest ~= false then
+                    tell(row, "there is no such gang any more. If it is not back in %d days the account closes and what is left goes out", days)
+                end
             elseif id and row.asked <= over then
                 done = Gangs.settle(id, over) and done
             end
         end
         after = #rows == PART and math.tointeger(rows[#rows].id) or nil
+    end
+    if silent > 0 then
+        Console.warning("gangs", "%d gangs with an account could not be asked for, nothing happens to their money until that works again", silent)
     end
     return done
 end
@@ -209,10 +251,8 @@ function on.disbanded(id, leader)
 end
 
 function on.removed(id)
-    Desk.aside(sure, function()
-        gone(id, FOREVER)
-        return Gangs.settle(id, FOREVER)
-    end)
+    removed[id] = true
+    Desk.aside(sure, forget, id)
 end
 
 function on.ready()
