@@ -309,4 +309,4 @@ Sent to [raven_logs](../raven_logs/README.md) in the category `crafting`, or to 
 | `Limits reset` | Limits were started over by a command or a script |
 | `Taken back` | A player left a job and gave something back |
 
-The console shows mistakes in the config, things that could not go back to a player or vault, and starts from far away from a table. Switch them in the [console settings of the core](../../[core]/raven_core/docs/console.md).
+The console shows mistakes in the config, things that could not go back to a player or vault, and starts from far away from a table when nobody else was told. Those starts go to the [anti-cheat of the core](../../[core]/raven_core/docs/anticheat.md) as `crafting`: a log until its `Actions` say otherwise. Switch the lines in the [console settings of the core](../../[core]/raven_core/docs/console.md).
