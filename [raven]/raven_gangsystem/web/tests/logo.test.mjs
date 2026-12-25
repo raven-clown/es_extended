@@ -60,6 +60,22 @@ test("a wrong file is refused before it is drawn", async () => {
   assert.deepEqual(await readLogo({ size: 25 * 1048576 }, RULES), { why: "logo_big" });
 });
 
+test("a file that fits is sent as it is when drawing it again makes it too large", async (t) => {
+  const canvas = (size) => ({
+    getContext: () => ({ drawImage() {}, getImageData: () => ({ data: new Uint8ClampedArray(8) }) }),
+    toBlob(done) { done(new Blob([new Uint8Array(this.width > 128 ? size : 100)])); },
+  });
+  t.after(() => { delete globalThis.document; delete globalThis.createImageBitmap; });
+  const read = (width, drawn) => {
+    globalThis.document = { createElement: () => canvas(drawn) };
+    globalThis.createImageBitmap = async () => ({ width, height: 512 });
+    return readLogo(new File([head(width, 512), new Uint8Array(1000)], "a.png"), RULES);
+  };
+  assert.equal((await read(512, 5000)).big.size, 5000);
+  assert.equal((await read(512, 600 * 1024)).big.size, 1024);
+  assert.deepEqual(await read(700, 600 * 1024), { why: "logo_big" });
+});
+
 test("sending gives the name of the logo or the reason of the server", async (t) => {
   const files = { big: new Blob(["big"]), small: new Blob(["small"]) };
   const answers = [

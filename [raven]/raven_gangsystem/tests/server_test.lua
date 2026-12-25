@@ -512,6 +512,7 @@ local function bank()
         getBalance = function(_, name) return account.money[name] end,
         remove = function(_, name, amount, options)
             account.asked = (account.asked or 0) + 1
+            while account.stuck do Wait(0) end
             if account.jam then return false, account.jam end
             if account.refs[options.ref] then return true, account.refs[options.ref] end
             if (account.money[name] or 0) < amount then return false, "no_money" end
@@ -3952,6 +3953,143 @@ test("a_no_of_the_council_or_a_change_of_mind_costs_nothing", function()
     eq({ act(9, "o_logo", id, true, first) }, { nil, "logo_other" })
     eq({ act(1, "logo_back", id), stored(), world.account.money[account] }, { true, 0, 30000 })
     eq({ act(1, "logo_back", id) }, { nil, "same" })
+end)
+
+test("somebody_who_left_the_gang_does_not_pay_for_its_logo", function()
+    boot(PEOPLE(), logos({ "logoUpload", "logoFee", "logoAsk" }, function(config) config.Logo.from = "bank" end))
+    local id = found(1)
+    join(id, 1, 2)
+    world.players[1].bank, world.players[2].bank = 30000, 30000
+    local logo = upload(1, id)
+    eq({ act(1, "edit", id, { logo = logo }) }, { true })
+    eq({ world.exported.setLeader(id, 2) }, { true })
+    eq({ world.exported.removeMember(id, 1, "") }, { true })
+    eq({ act(9, "o_logo", id, true, logo) }, { nil, "logo_payer" })
+    eq({ world.players[1].bank, gangOf(id).logo }, { 30000 })
+    eq({ act(9, "o_logo", id, false, logo) }, { true })
+end)
+
+test("a_logo_the_council_put_on_does_not_wait_again_later", function()
+    boot(PEOPLE(), logos({ "logoFee", "logoAsk" }, function(config) config.Logos = { "wolf.png", "bear.png" } config.EditHours = 0 end))
+    local id = found(1)
+    world.account.money["gang:" .. id] = 60000
+    eq({ act(1, "edit", id, { logo = "wolf.png" }) }, { true })
+    eq({ act(9, "o_edit", id, { logo = "wolf.png" }) }, { true })
+    eq({ act(1, "edit", id, { logo = "" }) }, { true })
+    eq({ GangLogos.wanted(gangOf(id)), world.db.logos[id].wanted, act(9, "o_logo", id, true, "wolf.png") }, { nil, nil, nil, "logo_other" })
+    act(1, "edit", id, { logo = "wolf.png" })
+    eq({ act(9, "o_edit", id, { logo = "bear.png" }), GangLogos.wanted(gangOf(id)) }, { true, "wolf.png" })
+end)
+
+test("an_old_database_file_starts_while_logos_are_off", function()
+    local lost = function(config) config.DatabaseLoadLogos = nil config.DatabaseLooseLogos = nil end
+    boot(PEOPLE(), lost)
+    eq({ GangState.ready, world.said }, { true, {} })
+end)
+
+test("a_file_a_gang_still_has_here_is_never_removed", function()
+    boot(PEOPLE(), logos({ "logoUpload", "logoFee" }, function(config) config.EditHours = 0 end))
+    local id = found(1)
+    world.account.money["gang:" .. id] = 90000
+    local first = upload(1, id)
+    eq({ act(1, "edit", id, { logo = first }) }, { true })
+    local second = upload(1, id)
+    local save, times = Config.DatabaseSetGang, 0
+    Config.DatabaseSetGang = function(...) times = times + 1 if times == 2 then return false end return save(...) end
+    world.account.jam = "no_money"
+    eq({ act(1, "edit", id, { logo = second }) }, { nil, "no_money_gang" })
+    Config.DatabaseSetGang = save
+    eq({ gangOf(id).logo, world.db.gangs[id].logo }, { first, second })
+    later()
+    eq({ world.db.stored["uploads" .. first .. ".png"] ~= nil, (request("GET", "/logo" .. first .. ".png")) }, { true, 200 })
+end)
+
+test("a_logo_that_went_while_a_hook_waited_is_not_put_on", function()
+    boot(PEOPLE(), logos({ "logoUpload" }, function(config) config.EditHours = 0 end))
+    local id = found(1)
+    local first = upload(1, id)
+    act(1, "edit", id, { logo = first })
+    later()
+    local second = upload(1, id)
+    local open = false
+    Config.Hooks.WillName = function() while not open do Wait(0) end return true end
+    local got
+    CreateThread(function() got = { Gangs.edit({ script = true, name = "x", may = function() end }, gangOf(id), { logo = first, name = "Other Hawks" }) } end)
+    eq({ act(1, "edit", id, { logo = second }) }, { true })
+    later()
+    open = true
+    run(5)
+    eq({ got[2], gangOf(id).logo, gangOf(id).name }, { "logo_again", second, "The Hawks" })
+    Config.Hooks.WillName = nil
+end)
+
+test("a_bank_without_an_answer_is_asked_again_and_never_takes_twice", function()
+    boot(PEOPLE(), logos({ "logoFee" }, function(config) config.Logos = { "wolf.png" } end))
+    local id = found(1)
+    local account = "gang:" .. id
+    world.account.money[account] = 30000
+    world.account.jam = "database"
+    act(1, "edit", id, { logo = "wolf.png" })
+    run(4)
+    eq({ gangOf(id).logo, world.account.money[account], world.said }, { "wolf.png", 30000, {} })
+    world.account.jam = nil
+    run(4)
+    eq({ world.account.money[account], world.said }, { 5000, {} })
+    local asked = world.account.asked
+    run(20)
+    eq({ world.account.money[account], world.account.asked }, { 5000, asked })
+end)
+
+test("a_bank_that_never_answers_does_not_hold_up_the_others", function()
+    boot(PEOPLE(), logos({ "logoFee" }, function(config) config.Logos = { "wolf.png" } end))
+    local id = found(1)
+    world.account.money["gang:" .. id] = 30000
+    world.account.stuck = true
+    act(1, "edit", id, { logo = "wolf.png" })
+    eq(gangOf(id).logo, nil)
+    world.ms = world.ms + 5001
+    run(3)
+    eq(gangOf(id).logo, "wolf.png")
+    eq(type(world.exported.create({ type = "gang", tier = "A", name = "Second", tag = "SEC" }, 2)), "number")
+    for _ = 1, 8 do world.ms = world.ms + 5001 run(3) end
+    eq(#world.said, 1)
+end)
+
+test("a_gang_founded_with_a_logo_waits_for_the_next_one", function()
+    boot(PEOPLE(), logos({ "logoWait" }, function(config) config.Logos = { "wolf.png", "bear.png" } config.EditHours = 0 config.Features.create = true config.Create.price = 0 end))
+    local id = act(1, "create", { type = "gang", name = "Mine", tag = "MIN", logo = "wolf.png" })
+    eq({ gangOf(id).logo, act(1, "edit", id, { logo = "bear.png" }) }, { "wolf.png", nil, "logo_wait" })
+    eq({ act(9, "o_edit", id, { logo = "bear.png" }) }, { true })
+end)
+
+test("a_logo_does_not_wait_when_what_came_with_it_was_not_saved", function()
+    boot(PEOPLE(), logos({ "logoAsk" }, function(config) config.Logos = { "wolf.png", "bear.png" } config.EditHours = 0 end))
+    local id = found(1)
+    act(1, "edit", id, { logo = "wolf.png" })
+    local save = Config.DatabaseSetGang
+    Config.DatabaseSetGang = function() return false end
+    eq({ act(1, "edit", id, { logo = "bear.png", name = "Other Hawks" }) }, { nil, "failed" })
+    Config.DatabaseSetGang = save
+    eq({ GangLogos.wanted(gangOf(id)), world.db.logos[id].wanted, look(1, "own", id).own.gang.asks.by }, { "wolf.png", "wolf.png", "Ann" })
+    eq({ act(1, "edit", id, { logo = "bear.png", name = "Other Hawks" }), GangLogos.wanted(gangOf(id)), gangOf(id).name }, { true, "bear.png", "Other Hawks" })
+end)
+
+test("many_readers_wait_for_a_slow_store_and_unknown_names_never_reach_it", function()
+    boot(PEOPLE(), logos({ "logoUpload" }))
+    local id = found(1)
+    local logo = upload(1, id)
+    act(1, "edit", id, { logo = logo })
+    local open, asked = false, 0
+    Config.LogoRead = function() asked = asked + 1 while not open do Wait(0) end return "data" end
+    local answers = {}
+    for i = 1, 40 do
+        world.http({ method = "GET", path = "/logo" .. logo .. ".png", headers = {} }, { writeHead = function(status) answers[i] = status end, send = function() end })
+    end
+    eq({ asked, next(answers) }, { 32 })
+    eq({ (request("GET", "/logo/aaaaaaaaaaaa.png")), asked }, { 404, 32 })
+    open = true
+    run(5)
+    for i = 1, 40 do eq({ i, answers[i] }, { i, 200 }) end
 end)
 
 test("each_switch_of_the_logos_takes_away_only_its_own", function()

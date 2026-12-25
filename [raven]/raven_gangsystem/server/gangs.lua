@@ -99,7 +99,7 @@ local function readFields(given, gang, who)
         elseif who ~= "council" and not gang.id and (State.on("logoFee", gang) or State.on("logoAsk", gang)) then
             return nil, "logo_later"
         elseif GangLogo.name(given.logo) then
-            if not State.on("logoUpload", gang) or not gang.id or given.logo ~= gang.logo and given.logo ~= Logos.wanted(gang) and not Logos.uploaded(given.logo, gang) then
+            if not State.on("logoUpload", gang) or not gang.id or not Logos.own(given.logo, gang) then
                 return nil, "logo_again"
             end
             out.logo = given.logo
@@ -212,6 +212,9 @@ function Gangs.create(actor, given, leader, pay)
         --@ Somebody can leave the server while the database answers
         member.source = (State.personOf(leader.identifier) or {}).source
         book:addMember(member)
+        if gang.logo and not actor.council and not actor.script then
+            Logos.changed(gang)
+        end
         State.write("created", gang, actor, { target = leader.name, after = gang.tier, title = "Gang created", log = "created" })
         Views.head(gang)
         brief(member)
@@ -625,6 +628,10 @@ function Gangs.edit(actor, gang, given)
         if no then
             return no
         end
+        --@ The hook can wait, and the file can be gone by then
+        if GangLogo.name(fields.logo) and not Logos.own(fields.logo, gang) then
+            return "logo_again"
+        end
         local new = not high and fields.logo and fields.logo ~= gang.logo
         asks = new and State.on("logoAsk", gang)
         buys = new and not asks
@@ -649,16 +656,18 @@ function Gangs.edit(actor, gang, given)
     end, (fields.name or fields.tag) and function()
         return RavenHooks.allow("WillName", State.actor(actor), fields.name or gang.name, fields.tag or gang.tag, State.info(gang))
     end or nil, function()
-        if asks then
-            if not Logos.want(gang, fields.logo, actor) then
-                return nil, "failed"
-            end
+        local waited, before = Logos.of[gang.id], gang.logo
+        if asks and not Logos.want(gang, fields.logo, actor) then
+            return nil, "failed"
+        end
+        local function asked()
             Logos.sweep()
             State.write("logo_ask", gang, actor, { title = "Logo waits for the council" })
-            if #list == 0 then
-                Views.head(gang)
-                return true
-            end
+        end
+        if #list == 0 then
+            asked()
+            Views.head(gang)
+            return true
         end
         local save = {}
         for i, entry in ipairs(list) do
@@ -669,7 +678,13 @@ function Gangs.edit(actor, gang, given)
         end
         local done, reason = store(gang, save, buys and actor or nil)
         if not done then
+            if asks then
+                Logos.put(gang, waited)
+            end
             return nil, reason
+        end
+        if asks then
+            asked()
         end
         if buys then
             Logos.changed(gang)
@@ -690,6 +705,9 @@ function Gangs.edit(actor, gang, given)
         book:rename(gang, fields.name or gang.name, fields.tag or gang.tag)
         if hours then
             gang.edited = os.time()
+        end
+        if changed.logo then
+            Logos.settle(gang, before)
         end
         shown(gang)
         if changed.logo then
@@ -718,8 +736,10 @@ end
 ---@param logo string The one the council looked at, another one could have come in between
 function Gangs.logo(actor, gang, yes, logo)
     local entry
+    --@ Somebody who left the gang does not pay for it any more
     local function payer()
-        return { source = (State.personOf(entry.by) or {}).source, identifier = entry.by }
+        local person = book:memberIn(entry.by, gang.id) and State.personOf(entry.by) or {}
+        return { source = person.source, identifier = entry.by }
     end
     return change(function()
         local no = alive(gang) or may(actor)

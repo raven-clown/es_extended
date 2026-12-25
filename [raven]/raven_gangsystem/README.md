@@ -339,9 +339,9 @@ The form opens the file window of the computer. Not every game client may show i
 
 | Switch | What it does |
 | --- | --- |
-| `logoFee` | A new logo costs `price`, from the account of the gang in raven_banking or from money of the member who changes it, `from` says which. A logo that is not saved costs nothing |
+| `logoFee` | A new logo costs `price`, from the account of the gang in raven_banking or from money of the member who changes it, `from` says which. A logo that is not saved costs nothing. When the bank can not say whether it took the money the gang keeps the logo and the bank is asked again for about 20 minutes, after that there is a line in the console |
 | `logoWait` | `days` between two new logos |
-| `logoAsk` | Others see a new logo after the council said yes, with the right `logo`. It is paid with the yes, by the account of the gang or by whoever asked, who has to be online then |
+| `logoAsk` | Others see a new logo after the council said yes, with the right `logo`. It is paid with the yes, by the account of the gang or by whoever asked, who has to be online and in the gang then |
 
 They count for all three ways, and never for the council itself. Taking a logo off is free.
 

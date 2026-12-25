@@ -10,8 +10,8 @@ local RESOURCE <const> = GetCurrentResourceName()
 local TICKET_MS <const>, KEEP_MS <const>, HOUR_MS <const> = 30000, 600000, 3600000
 --@ A file stays a little longer than it can be used, so one that was saved in the last moment does not go
 local SPARE_MS <const> = 60000
---@ Files asked for at the same time, only a store lets them wait
-local READS <const> = 32
+--@ Files read at the same time, only a store takes long. The others wait their turn for some seconds
+local READS <const>, READ_MS <const> = 32, 10000
 local LOOSE <const> = 500
 --@ The address of the server is there some seconds after it started
 local START_MS <const> = 120000
@@ -157,6 +157,51 @@ function Logos.asked(gang)
     return Logos.wanted(gang) and Logos.of[gang.id] or nil
 end
 
+--@ Whether a file is the logo of a gang, waits for the council or was uploaded a moment ago
+local function used(name)
+    if fresh[name] then
+        return true
+    end
+    local logo = "/" .. name
+    for _, list in ipairs({ State.book.gangs, State.gone }) do
+        for _, gang in pairs(list) do
+            if gang.logo == logo then
+                return true
+            end
+        end
+    end
+    for _, entry in pairs(Logos.of) do
+        if entry.wanted == logo then
+            return true
+        end
+    end
+    return false
+end
+
+--@ Whether a gang may put this picture on: the one it has, the one that waits, or one it just uploaded
+function Logos.own(logo, gang)
+    return logo == gang.logo or logo == Logos.wanted(gang) or Logos.uploaded(logo, gang)
+end
+
+--@ What waits as it was before
+---@param entry table|nil
+function Logos.put(gang, entry)
+    Logos.of[gang.id] = entry
+    local ok, done = pcall(Config.DatabaseSetLogo, gang.id, entry or {})
+    if not ok or not done then
+        Console.error("logos", "the logo %s asked the council for could not be taken back", gang.name)
+    end
+end
+
+--@ The council or a script gave the gang a logo. The same one does not wait any more, nor one it had and lost
+---@param before string|nil The logo until now
+function Logos.settle(gang, before)
+    local entry = Logos.of[gang.id]
+    if entry and entry.wanted and (entry.wanted == gang.logo or entry.wanted == before) then
+        Logos.put(gang, { changed = entry.changed })
+    end
+end
+
 --@ Puts a logo before the council, in the place of the one that waited. nil takes it back
 ---@return boolean done
 function Logos.want(gang, logo, actor)
@@ -251,8 +296,11 @@ local function pass()
     local names = State.inTurn(Config.DatabaseLooseLogos, LOOSE) or {}
     for _, name in ipairs(names) do
         local entry = fresh[name]
-        if not entry or entry.ends + SPARE_MS <= GetGameTimer() then
+        if entry and entry.ends + SPARE_MS <= GetGameTimer() then
             fresh[name] = nil
+        end
+        --@ A gang can still have it here when the database could not be put back
+        if not used(name) then
             local big, small = Logo.files(name)
             if Config.LogoRemove(big) and Config.LogoRemove(small) then
                 Config.DatabaseDropLogoFile(name)
@@ -281,6 +329,9 @@ function Logos.sweep()
 end
 
 function Logos.load()
+    if not State.on("logo") then
+        return
+    end
     for _, row in ipairs(Config.DatabaseLoadLogos()) do
         Logos.of[row.gang] = { changed = row.changed, wanted = row.wanted, asked = row.asked, by = row.asked_by, name = row.asked_name }
     end
@@ -310,10 +361,16 @@ end
 
 local function serve(res, file)
     --@ Players have the address of the store, only somebody else asks here
-    if not file or Config.LogosOutside and L.public then
+    --@ A name nobody has never gets as far as the store
+    if not file or Config.LogosOutside and L.public or not used(file:sub(1, 12)) then
         return reply(res, 404)
-    elseif reading >= READS then
-        return reply(res, 503)
+    end
+    local ends = GetGameTimer() + READ_MS
+    while reading >= READS do
+        if GetGameTimer() > ends then
+            return reply(res, 503)
+        end
+        Wait(50)
     end
     reading = reading + 1
     local ok, data = pcall(Config.LogoRead, file)

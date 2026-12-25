@@ -55,7 +55,9 @@ export async function readLogo(file, rules) {
     source = await createImageBitmap(file);
     const { canvas, g, at } = draw(source, rules.side);
     if (clearShare(g.getImageData(at.x, at.y, at.width, at.height).data) < CLEAR) return { why: "logo_solid" };
-    const big = await encode(canvas);
+    let big = await encode(canvas);
+    // Drawn again a file can get larger than the player made it. One that fits as it is goes as it is
+    if (big && big.size > rules.size * 1024 && source.width === source.height && source.width <= rules.side && file.size <= rules.size * 1024) big = file;
     if (!big || big.size > rules.size * 1024) return { why: "logo_big" };
     for (const side of [rules.small, Math.round(rules.small * 0.7), Math.round(rules.small * 0.5)]) {
       const small = await encode(draw(source, side).canvas);
