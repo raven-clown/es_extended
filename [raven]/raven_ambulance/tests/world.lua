@@ -11,6 +11,10 @@ W.epoch = realTime({ year = 2026, month = 12, day = 25, hour = 12 })
 os.time = function(t)
     return t and realTime(t) or W.epoch + nowMs // 1000
 end
+local realDate = os.date
+os.date = function(format, t)
+    return realDate(format, t or os.time())
+end
 
 function GetGameTimer()
     return nowMs
