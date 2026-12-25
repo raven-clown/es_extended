@@ -123,15 +123,25 @@ test("kick_and_ban_are_not_held_back_by_the_log_cooldown", function()
     }, "the second log line is held back")
 end)
 
-test("reports_of_raven_resources_stay_in_the_log_until_they_are_named", function()
-    boot({ Action = "kick" })
-    for _, reason in ipairs({ "crafting", "gameshop", "minigames", "optimize", "stealjobs", "guardDevtools" }) do
-        Core.Flag(7, reason, "x")
+test("a_report_is_a_log_until_its_reason_is_named", function()
+    boot({ Action = "ban" })
+    states.raven_admin = "started"
+    for _ = 1, 50 do
+        now = now + 60000
+        eq(Core.Report(7, "crafting", "x"), true)
     end
-    eq({ #dropped, #printed }, { 0, 6 })
+    eq({ #printed, #dropped, #banned }, { 50, 0, 0 }, "many of them do not add up to a ban")
+    Core.Report(7, "crafting", "x")
+    eq(#printed, 50, "the cooldown holds them back")
     boot({ Action = "log", Actions = { crafting = "kick" } })
-    Core.Flag(7, "crafting", "x")
+    Core.Report("7", "crafting", "x")
     eq(#dropped, 1)
+end)
+
+test("a_report_that_does_not_fit_is_not_taken", function()
+    boot({})
+    GetPlayerName = function() return nil end
+    eq({ Core.Report(7, "crafting"), Core.Report("x", "crafting"), Core.Report(7, ""), Core.Report(7, 5) }, { false, false, false, false })
 end)
 
 test("false_ignores_a_check_unless_the_flag_has_its_own_action", function()
@@ -139,6 +149,7 @@ test("false_ignores_a_check_unless_the_flag_has_its_own_action", function()
     local seen = 0
     AddEventHandler("esx:playerFlagged", function() seen = seen + 1 end)
     Core.Flag(7, "crafting", "x")
+    eq(Core.Report(7, "crafting", "x"), true)
     eq({ seen, #printed, #dropped }, { 0, 0, 0 })
     Core.Flag(7, "crafting", "x", "kick")
     eq({ seen, #dropped }, { 1, 1 })

@@ -110,12 +110,15 @@ local ESX = {
 
 exports = setmetatable({
     raven_core = {
-        flag = function(_, id, reason, detail)
-            if world.noFlag then
-                error("off")
+        flag = function() world.banned = true end,
+        report = function(_, id, reason, detail)
+            --@ An older core has only flag
+            if world.oldCore then
+                error("No such export report in resource raven_core")
             end
             world.flags = world.flags or {}
             table.insert(world.flags, { id, reason, detail })
+            return true
         end,
         getSharedObject = function() return ESX end,
         meetsRequirement = function() return false end,
@@ -316,12 +319,15 @@ test("coords_from_far_away_are_refused_and_printed", function()
     world.core = true
     steal(1, 1, vector3(100.0, 10.0, 30.0))
     eq({ #world.console, world.flags }, { 1, { { 1, "stealjobs", "wanted to do bins from 90 metres away" } } })
+    world.oldCore = true
+    steal(1, 1, vector3(100.0, 10.0, 30.0))
+    eq({ #world.console, world.banned }, { 2 })
     steal(1, 1, vector3(510.0, 0.0, 0.0))
     steal(1, 1, vector3(0 / 0, 0.0, 0.0))
     steal(1, 1, 1)
     steal(1, 1, "x")
-    eq(told(), { "too_far", "too_far", "no_place", "no_place", "no_place", "no_place" })
-    eq(#sent("refused", 1), 6)
+    eq(told(), { "too_far", "too_far", "too_far", "no_place", "no_place", "no_place", "no_place" })
+    eq(#sent("refused", 1), 7)
 end)
 
 test("nonsense_from_a_client_starts_nothing", function()

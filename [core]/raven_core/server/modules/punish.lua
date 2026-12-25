@@ -2,13 +2,12 @@ local settings = Config.AntiCheat or {}
 local banResource <const> = settings.BanResource or "raven_admin"
 local kickMessage <const> = settings.KickMessage or "Disconnected by the server protection system"
 
---@ New since 3.11.0. They only write to the log until Actions names them, also in a config from before
-local LOG_ONLY <const> = {
-    crafting = true, gameshop = true, minigames = true, optimize = true, stealjobs = true, guardDevtools = true,
-}
+local BAN_MS <const> = 30000
+--@ [playerId] = { at, name, ped } handed over for a ban. The ban resource writes it first and may leave staff alone
+local handed = {}
 
-local function clean(playerId, name)
-    local count = Core.Leftovers and Core.Leftovers.clear(playerId) or 0
+local function clean(playerId, name, ped)
+    local count = Core.Leftovers and Core.Leftovers.clear(playerId, ped) or 0
 
     if count > 0 then
         Console.cheat("action", "%d entities that %s (id %s) created were deleted", count, name, playerId)
@@ -19,6 +18,19 @@ local function kick(playerId)
     clean(playerId, GetPlayerName(playerId))
     DropPlayer(tostring(playerId), kickMessage)
 end
+
+AddEventHandler("playerDropped", function()
+    local playerId <const> = tonumber(source)
+    local ban <const> = playerId and handed[playerId]
+
+    if ban then
+        handed[playerId] = nil
+
+        if GetGameTimer() - ban.at < BAN_MS then
+            clean(playerId, ban.name, ban.ped)
+        end
+    end
+end)
 
 ---Hands the player to the ban resource (raven_admin by default). Without it the player is kicked and the console says why
 ---@param playerId number
@@ -36,7 +48,7 @@ function Core.Ban(playerId, reason, detail)
 
         if ok and accepted then
             Console.cheat("action", "%s (id %s) was handed to %s for a ban, %s", name, playerId, banResource, reason)
-            clean(playerId, name)
+            handed[tonumber(playerId)] = Core.Leftovers and { at = GetGameTimer(), name = name, ped = GetPlayerPed(playerId) } or nil
             return true
         end
 
@@ -59,7 +71,7 @@ AddEventHandler("esx:playerFlagged", function(playerId, reason, detail, override
         return
     end
 
-    local action = override or (settings.Actions and settings.Actions[reason]) or (LOG_ONLY[reason] and "log") or settings.Action
+    local action = override or (settings.Actions and settings.Actions[reason]) or settings.Action
 
     if action == "kick" then
         Console.cheat("action", "%s (id %s) was kicked for %s", GetPlayerName(playerId), playerId, reason)

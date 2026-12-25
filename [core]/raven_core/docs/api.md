@@ -22,6 +22,7 @@ Server side, called as `exports.raven_core:name(...)`. The compat resource does 
 | `setAntiCheatExempt` | `playerId, ms, check?` | See [Anti-cheat](anticheat.md) |
 | `authorizeEntity` | `playerId, model, count?, ms?` | See [Anti-cheat](anticheat.md) |
 | `flag` | `playerId, reason, detail?` | Raise an anti-cheat flag through the same cooldown, log and `Actions` as the core checks |
+| `report` | `playerId, reason, detail?` | The same for things an honest player can run into, through lag for example: it stays a log until `Actions` names the reason, whatever `Action` says. Returns `true` when the core took it. New in 3.11.0 |
 | `addHoneypot` | `eventName` | Arm one more fake net event. Returns `false` when the name is taken or anti-cheat is off |
 | `secureEvent` | `name, options?, handler?` | Registers a net event of the calling resource with server checks, see [Secured net events](#secured-net-events). Returns `true`, or `false` and a reason |
 | `removeSecureEvent` | `name` | Removes one of the calling resource's secured events. Returns `false` for an event it does not own |

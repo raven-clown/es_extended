@@ -5,7 +5,7 @@ All notable changes to raven_gameshop. Versions follow [semantic versioning](htt
 ## [1.1.0] - 2026-12-25
 
 ### Added
-- A machine used from far away and a slip that belongs to another player reach the anti-cheat of raven_core and the live feed of raven_admin as `gameshop`. It is only logged until `Actions` of the core says otherwise. In a config you already changed, copy `Config.FrameworkFlag` from the new `config.framework.server.lua`, without it the console has a line as before
+- A machine used from far away and a slip that belongs to another player reach the anti-cheat of raven_core 3.11.0 or newer and the live feed of raven_admin as `gameshop`. It is only logged until `Actions` of the core says otherwise. In a config you already changed, copy `Config.FrameworkFlag` from the new `config.framework.server.lua`, without it the console has a line as before
 
 ## [1.0.0] - 2026-12-23
 

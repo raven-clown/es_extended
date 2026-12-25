@@ -18,7 +18,7 @@ Config.AntiCheat = {
     --@ From raven_guard: guardDecoy guardModifier guardAnim guardWeapon guardBones guardResource guardSilent guardMissing guardDevtools,
     --@ client reports that stay 'log' even when Action is 'kick'
     --@ From raven resources with the same name: crafting gameshop minigames optimize stealjobs (used from far away, a win that was not possible,
-    --@ a slip of somebody else, props that are not allowed). They stay 'log' as well until you set them here
+    --@ a slip of somebody else, props that are not allowed). These and every other reason sent with the report export stay 'log' until you set them here
     --@ false ignores a check: no log, no console line, no action
     --@ Every check punishes the player who sent the event, never the player something was attached to, so victims are not punished
     --@ Do not set 'kick' or 'ban' for speed, fly or skin, they rely on estimates (standing on someone else's boat or train, or two colluding witnesses). Read the logs first

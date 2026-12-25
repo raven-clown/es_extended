@@ -498,3 +498,25 @@ exports("flag", function(playerId, reason, detail)
 
     Core.Flag(playerId, reason:sub(1, 32), detail and tostring(detail):sub(1, 500) or nil)
 end)
+
+---A flag that Config.AntiCheat.Action never touches. It is a log until Actions names the reason
+---@return boolean taken false when nothing was written, for a player who is not here or values that do not fit
+function Core.Report(playerId, reason, detail)
+    playerId = tonumber(playerId)
+
+    if not playerId or type(reason) ~= "string" or reason == "" or not GetPlayerName(playerId) then
+        return false
+    end
+
+    reason = reason:sub(1, 32)
+
+    local action = actions[reason]
+
+    if action ~= false then
+        Core.Flag(playerId, reason, detail and tostring(detail):sub(1, 500) or nil, action or "log")
+    end
+
+    return true
+end
+
+exports("report", Core.Report)

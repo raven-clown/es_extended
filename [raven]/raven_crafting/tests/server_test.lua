@@ -140,12 +140,15 @@ local ESX = {
 
 exports = setmetatable({
     raven_core = {
-        flag = function(_, id, reason, detail)
-            if world.noFlag then
-                error("off")
+        flag = function() world.banned = true end,
+        report = function(_, id, reason, detail)
+            --@ An older core has only flag
+            if world.oldCore then
+                error("No such export report in resource raven_core")
             end
             world.flags = world.flags or {}
             table.insert(world.flags, { id, reason, detail })
+            return true
         end,
         getSharedObject = function() return ESX end,
         meetsRequirement = function(_, id, require) return world.vip[id] == require.vip end,
@@ -442,9 +445,9 @@ test("a_start_from_far_away_goes_to_the_anticheat_when_it_runs", function()
     world.started.raven_core = true
     start(1, 1)
     eq({ world.flags, world.console }, { { { 1, "crafting", "asked for the table bench from 200 metres away" } }, {} })
-    world.noFlag = true
+    world.oldCore = true
     start(1, 1)
-    eq({ #world.flags, #world.console }, { 1, 1 })
+    eq({ #world.flags, #world.console, world.banned }, { 1, 1 })
     Config.FrameworkFlag = nil
     start(1, 1)
     eq(#world.console, 2)

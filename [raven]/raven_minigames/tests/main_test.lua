@@ -39,7 +39,7 @@ local function boot(side, change)
     PlaySoundFrontend = function(_, name) world.sounds[#world.sounds + 1] = name end
     promise = { new = function() return { resolve = function(self, value) self.value = value end } end }
     Citizen = { Await = function(p) while p.value == nil do coroutine.yield() end return p.value end, CreateThreadNow = function(fn) fn() end }
-    exports = setmetatable({ raven_core = { flag = function(_, ...) world.flag = { ... } end } }, { __call = function(_, name, fn) world.exported[name] = fn end })
+    exports = setmetatable({ raven_core = { flag = function() world.banned = true end, report = not world.oldCore and function(_, ...) world.flag = { ... } return true end or nil } }, { __call = function(_, name, fn) world.exported[name] = fn end })
     Console.warning = function(part, text, ...) world.told[#world.told + 1] = part .. ": " .. text:format(...) end
     Console.cheat = Console.warning
     Config = nil
@@ -245,6 +245,11 @@ test("a_win_that_can_not_be_goes_to_the_anticheat_when_it_runs", function()
     eq(world.told, {})
     eq(world.flag, { 4, "minigames", "won balance in 2000 ms, it takes at least 6200 ms and counts as lost" })
     eq({ world.logged[1], world.logged[4] }, { 4, true })
+    exports.raven_core.report = nil
+    run(function() return world.exported.start(4, "balance") end)
+    pass(2000)
+    fire("raven_minigames:over", 4, world.sent[#world.sent][3], 1, 0, 0)
+    eq({ #world.told, world.logged[4], world.banned }, { 1, false }, "a core from before 3.11.0")
 end)
 
 test("an_answer_that_can_not_be_is_lost", function()

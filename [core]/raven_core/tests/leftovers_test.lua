@@ -77,7 +77,23 @@ test("a_ban_deletes_too_and_a_log_does_not", function()
     Core.Flag(7, "teleport")
     eq(world.entities, { [1] = 3 })
     Core.Flag(7, "explosion")
-    eq({ world.entities, world.bans }, { {}, { 7 } })
+    eq({ world.entities, world.bans }, { { [1] = 3 }, { 7 } }, "the ban is still being written")
+    spawn(2, 2, 7)
+    world.seats, world.peds[7] = { [2] = { [-1] = 107 } }, nil
+    source = 7
+    TriggerEvent("playerDropped")
+    eq(world.entities, {})
+end)
+
+test("staff_the_ban_resource_leaves_alone_keeps_everything", function()
+    boot({ CleanUp = true }, { explosion = "ban" })
+    world.admin = "started"
+    spawn(1, 3, 7)
+    Core.Flag(7, "explosion")
+    GetGameTimer = function() return 1000 + 30000 end
+    source = 7
+    TriggerEvent("playerDropped")
+    eq(world.entities, { [1] = 3 })
 end)
 
 test("a_vehicle_with_somebody_else_in_it_stays", function()

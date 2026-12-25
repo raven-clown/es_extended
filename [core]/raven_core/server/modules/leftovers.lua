@@ -33,9 +33,7 @@ end)
 
 AddEventHandler("entityRemoved", Core.Leftovers.forget)
 
-local function carriesOthers(vehicle, playerId)
-    local own <const> = GetPlayerPed(playerId)
-
+local function carriesOthers(vehicle, own)
     for seat = -1, LAST_SEAT do
         local ped = GetPedInVehicleSeat(vehicle, seat)
 
@@ -49,9 +47,11 @@ end
 
 ---Deletes what the player created, except vehicles somebody else sits in
 ---@param playerId number
+---@param ped? number their ped, for when they are gone already
 ---@return integer deleted
-function Core.Leftovers.clear(playerId)
+function Core.Leftovers.clear(playerId, ped)
     playerId = tonumber(playerId)
+    ped = ped or GetPlayerPed(playerId)
 
     local list = {}
 
@@ -68,7 +68,7 @@ function Core.Leftovers.clear(playerId)
 
         if not DoesEntityExist(entity) then
             owned[entity] = nil
-        elseif GetEntityType(entity) ~= VEHICLE or not carriesOthers(entity, playerId) then
+        elseif GetEntityType(entity) ~= VEHICLE or not carriesOthers(entity, ped) then
             owned[entity] = nil
             DeleteEntity(entity)
             deleted = deleted + 1

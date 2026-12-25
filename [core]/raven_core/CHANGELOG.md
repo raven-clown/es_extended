@@ -7,7 +7,8 @@ All notable changes to this core. Versions follow [semantic versioning](https://
 ### Added
 - `Entities.CleanUp` in `config/server/anticheat.lua` deletes what a player's client scripts created when a check kicks or bans them. Off by default. See [the manual](docs/anticheat.md#cleaning-up-after-a-cheater)
 - `false` in `Actions` ignores a check
-- Checks `crafting`, `gameshop`, `minigames`, `optimize` and `stealjobs`, raised by the resources with these names, and `guardDevtools`. They only write to the log until `Actions` names them, also in a config from before
+- Export `report`: a flag that stays a log until `Actions` names its reason, whatever `Action` says
+- Checks `crafting`, `gameshop`, `minigames`, `optimize` and `stealjobs`, reported by the resources with these names
 
 ## [3.10.0] - 2026-12-25
 

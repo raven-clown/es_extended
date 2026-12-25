@@ -178,12 +178,15 @@ local ESX = {
 
 exports = setmetatable({
     raven_core = {
-        flag = function(_, id, reason, detail)
-            if world.noFlag then
-                error("off")
+        flag = function() world.banned = true end,
+        report = function(_, id, reason, detail)
+            --@ An older core has only flag
+            if world.oldCore then
+                error("No such export report in resource raven_core")
             end
             world.flags = world.flags or {}
             table.insert(world.flags, { id, reason, detail })
+            return true
         end,
         getSharedObject = function() return ESX end,
         meetsRequirement = function(_, id, require) return world.vip[id] == require.vip end,
@@ -563,6 +566,9 @@ test("a_machine_is_used_where_it_stands", function()
     world.started.raven_core = true
     fire(1, "open", 1, {})
     eq({ #world.console, world.flags[1][2], world.flags[1][3]:sub(1, 27) }, { 1, "gameshop", "used the machine gacha from" })
+    world.oldCore = true
+    fire(1, "open", 1, {})
+    eq({ #world.console, world.banned }, { 2 })
     for _, row in ipairs({ { 9, 1, 1 }, { 1, 9, 1 }, { 1, 1, 9 }, { "1", 1, 1 }, {} }) do
         fire(1, "look", row[1], row[2], row[3])
     end
