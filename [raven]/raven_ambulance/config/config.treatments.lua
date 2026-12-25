@@ -8,12 +8,13 @@ Config.Menu = {
     align = "top-right",
 }
 
---@ What a revive costs, chosen by the medic. label is what everybody reads
+--@ What a revive costs, chosen by the medic. label is what everybody reads.
+--@ With Features.zones the price comes from Config.Zones, and only those with always = true can still be chosen instead
 Config.Prices = {
     { label = "In the city", price = 1500 },
     { label = "Outside the city", price = 2000 },
     { label = "Up north", price = 2500 },
-    { label = "Shady work", price = 2000 },
+    { label = "Shady work", price = 2000, always = true },
     { label = "Hard to reach", price = 3500 },
 }
 

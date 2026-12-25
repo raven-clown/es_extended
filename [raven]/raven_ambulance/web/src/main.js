@@ -1,5 +1,6 @@
 import "./styles/fonts.css";
 import "./styles/raven.css";
+import "./styles/window.css";
 import { mount } from "svelte";
 import App from "./App.svelte";
 

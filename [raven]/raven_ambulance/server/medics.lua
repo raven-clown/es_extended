@@ -10,6 +10,7 @@ Medics.book = MedicBook.new(Config, function(what, text)
 end)
 
 local settings <const> = Medics.book.settings
+--@ { [playerId] = { identifier, name } }, kept so that what looks at all of them again and again does not ask the framework
 local here, count = {}, 0
 local listeners = {}
 
@@ -19,22 +20,24 @@ local function changed(playerId, on)
     end
 end
 
-local function set(playerId, on)
-    if (here[playerId] ~= nil) == on then
-        return
+---@param who table|nil { identifier, name }, nil when they are no medic on duty
+local function set(playerId, who)
+    local before = here[playerId]
+    here[playerId] = who
+    if (before ~= nil) ~= (who ~= nil) then
+        count = count + (who and 1 or -1)
+        changed(playerId, who ~= nil)
     end
-    here[playerId] = on or nil
-    count = count + (on and 1 or -1)
-    changed(playerId, on)
 end
 
 function Medics.look(playerId)
     local player = Config.FrameworkPlayer(playerId)
-    set(playerId, player ~= nil and MedicSettings.isMedic(settings, player.job, player.grade, player.duty))
+    local on = player ~= nil and MedicSettings.isMedic(settings, player.job, player.grade, player.duty)
+    set(playerId, on and { identifier = player.identifier, name = player.name() } or nil)
 end
 
 function Medics.leave(playerId)
-    set(playerId, false)
+    set(playerId, nil)
 end
 
 ---@return integer
@@ -44,10 +47,10 @@ end
 
 ---@return boolean
 function Medics.is(playerId)
-    return here[playerId] == true
+    return playerId ~= nil and here[playerId] ~= nil
 end
 
----@return table<integer, boolean>
+---@return table<integer, table> { [playerId] = { identifier, name } }
 function Medics.all()
     return here
 end

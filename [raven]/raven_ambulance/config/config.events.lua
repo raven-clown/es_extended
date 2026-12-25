@@ -29,5 +29,9 @@ Config.EventRoute = {
 --@   raven_ambulance:called      (playerId, who, down)             who is "medic", "gang" or "team"
 --@   raven_ambulance:chose       (playerId, mode, action, kind)    the names a script gave with setMode, after it happened
 --@   raven_ambulance:treated     (medicId, playerId, what)         "heal" or "saline"
+--@   raven_ambulance:taken       (medicId, case)                   a medic is on the way, case is what getCases answers for one
+--@   raven_ambulance:arrived     (medicId, id)                     they are there
+--@   raven_ambulance:released    (medicId, id, why)                they do not go there any more: "stalled", "down", "left" or "gave_up"
+--@   raven_ambulance:closed      (case)                            written down, case is what getHistory answers for one
 --@ On the client:
 --@   raven_ambulance:state       (true or false)                   the own player went down or got up

@@ -32,3 +32,18 @@ export function slide(node, { from, to }) {
   const x = from.left - to.left;
   return { duration: reduced() ? 0 : 250, easing: glideOut, css: (t, u) => `transform:translateX(${(x * u).toFixed(2)}px)` };
 }
+
+// Runs `then` when what is new on the page was painted, which is once frames come quickly again. Returns what stops it
+export function painted(then) {
+  let count = 0;
+  let before = 0;
+  let frame = requestAnimationFrame(function look(now) {
+    count += 1;
+    if ((count > 3 && now - before < 34) || count > 12) then();
+    else {
+      before = now;
+      frame = requestAnimationFrame(look);
+    }
+  });
+  return () => cancelAnimationFrame(frame);
+}

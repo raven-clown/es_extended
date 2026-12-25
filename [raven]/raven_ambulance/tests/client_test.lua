@@ -124,6 +124,13 @@ function HasCollisionLoadedAroundEntity() return true end
 function DoScreenFadeOut() world.dark = true end
 function DoScreenFadeIn() world.dark = false end
 function FreezeEntityPosition(_, on) world.frozen = on end
+function GetStreetNameAtCoord(x) return x > 5000 and 0 or 5 end
+function GetStreetNameFromHashKey() return "Alta Street" end
+function GetNameOfZone() return "OCEANA" end
+function GetLabelText(name) return "At " .. name end
+function SetNewWaypoint(x, y) world.waypoints[#world.waypoints + 1] = { x, y } end
+function SetNuiFocus(on) world.focus = on end
+function PlaySoundFrontend() world.beeps = (world.beeps or 0) + 1 end
 for _, name in ipairs({
     "SetCamFov", "RenderScriptCams", "PointCamAtCoord", "StartExpensiveSynchronousShapeTestLosProbe", "SetTimecycleModifier", "SetTimecycleModifierStrength", "HideHudAndRadarThisFrame",
     "ClearPedTasksImmediately", "RequestCollisionAtCoord", "ClearPedBloodDamage", "ResetPedVisibleDamage", "TaskTurnPedToFaceEntity",
@@ -135,7 +142,7 @@ end
 local function boot(change)
     now, threads = 100000, {}
     world = {
-        handlers = {}, heard = {}, sent = {}, page = {}, nui = {}, commands = {}, mapped = {}, started = {}, allowed = {}, players = { 0 }, blips = {}, notes = {}, menus = {}, out = {}, items = {}, points = {},
+        handlers = {}, heard = {}, sent = {}, page = {}, nui = {}, commands = {}, mapped = {}, started = {}, allowed = {}, players = { 0 }, blips = {}, notes = {}, menus = {}, out = {}, items = {}, points = {}, waypoints = {},
         peds = { { at = vector3(0, 0, 10), health = 200, dead = false } }, ground = 0.0,
     }
     exports = setmetatable({}, { __call = function(_, name, fn) world.out[name] = fn end })
@@ -143,13 +150,13 @@ local function boot(change)
     for _, file in ipairs({ "shared/domain/notice", "shared/domain/row", "shared/domain/things", "adapters/hooks" }) do
         load_module("raven_lib/" .. file .. ".lua")
     end
-    for _, file in ipairs({ "general", "locale", "events", "features", "death", "treatments", "calls" }) do
+    for _, file in ipairs({ "general", "locale", "events", "features", "death", "treatments", "calls", "dispatch" }) do
         load_module("raven_ambulance/config/config." .. file .. ".lua")
     end
     if change then
         change(Config)
     end
-    for _, file in ipairs({ "features", "settings", "wait", "mode", "wire", "book" }) do
+    for _, file in ipairs({ "features", "zones", "queue", "settings", "wait", "mode", "wire", "book" }) do
         load_module("raven_ambulance/shared/domain/" .. file .. ".lua")
     end
     RavenPoints = { add = function(p) world.points[#world.points + 1] = p end, input = function(_, _, _, fn) world.press = fn end }
@@ -178,7 +185,7 @@ local function boot(change)
     end
     Config.FrameworkMenuOpen = function(name) return world.menus[name] ~= nil end
     Config.FrameworkMenuClose = function(name) world.menus[name] = nil end
-    for _, file in ipairs({ "camera", "screen", "keys", "down", "medic", "main" }) do
+    for _, file in ipairs({ "camera", "screen", "keys", "down", "dispatch", "medic", "main" }) do
         load_module("raven_ambulance/client/" .. file .. ".lua")
     end
     hear("onClientResourceStart", "raven_ambulance")
@@ -544,6 +551,239 @@ test("a medic whose gang is called as well keeps the call of the medics", functi
     hear("raven_ambulance:call", 7, MedicWire.CALL.gang, "Ivy", 1.0, 2.0, 3.0)
     hear("raven_ambulance:callEnd", 7)
     eq({ world.blips[1], world.blips[3] }, { false, false })
+end)
+
+local function center(config)
+    for _, name in ipairs({ "dispatch", "zones", "history", "stats", "blacklist" }) do
+        config.Features[name] = true
+    end
+end
+
+local function case(n, more)
+    local row = { n = n, name = "Ivy", x = 30.0, y = 40.0, z = 10.0, left = 600, count = 1, want = 1, medics = 0, seconds = 15 }
+    for name, value in pairs(more or {}) do
+        row[name] = value
+    end
+    return row
+end
+
+local function board(more)
+    local out = {
+        full = true, now = 500, cases = MedicWire.case.packAll({ { n = 4, name = "Ivy", x = 30, y = 40, called = 400, calls = 1, count = 1, want = 1, medics = {} } }),
+        medics = MedicWire.medic.packAll({ { id = 10, name = "Rosa", state = MedicWire.STATE.queue, since = 300, place = 1 } }), moves = { 10, 0, 0, 90 }, info = { true, 3, 200 }, me = { 10, true, true },
+    }
+    for name, value in pairs(more or {}) do
+        out[name] = value
+    end
+    return out
+end
+
+local function ops(name)
+    local count = 0
+    for _, entry in ipairs(world.sent) do
+        if entry[1] == "raven_ambulance:dispatch" and entry[2] == MedicWire.OP[name] then
+            count = count + 1
+        end
+    end
+    return count
+end
+
+local function click(name, data)
+    local answer
+    world.nui[name](data or {}, function(value) answer = value end)
+    step()
+    return answer
+end
+
+test("with everything of the dispatch off there is no window, no key and no entry in the menu", function()
+    boot()
+    duty()
+    eq({ world.commands.dispatch, world.commands["+raven_ambulance_take"], world.nui.op, world.config.window }, {})
+    eq(world.out.openDispatch(), false)
+    world.out.openMenu()
+    eq(world.menus.medic_main.data.elements[1].value, "card")
+    eq(ops("open"), 0)
+end)
+
+test("the window opens with the first board, only for a medic on duty who stands", function()
+    boot(center)
+    eq(world.out.openDispatch(), false)
+    hear("raven_ambulance:board", board())
+    eq({ told("board"), world.focus }, {})
+    duty()
+    eq({ world.out.openDispatch(), ops("open"), told("board") }, { true, 1, nil })
+    hear("raven_ambulance:board", board())
+    local got = told("board")
+    eq({ world.focus, got.cases[1].name, got.cases[1].street, got.medics[1].state }, { true, "Ivy", "Alta Street", "queue" })
+    hear("raven_ambulance:board", { now = 501, moves = { 10, 5, 5, 90 } })
+    eq(told("board").moves[2], 5)
+    eq({ world.out.openDispatch(), told("board"), world.focus, ops("close") }, { false, false, false, 1 })
+    local count = #world.page
+    hear("raven_ambulance:board", { now = 502 })
+    eq(#world.page, count)
+end)
+
+test("the window closes when the medic goes off duty, falls, or the server says so", function()
+    boot(center)
+    for i, stop in ipairs({
+        function() hear("esx:setJob", { name = "ambulance", grade = 1, onDuty = false }) end,
+        function()
+            go()
+            hear("raven_ambulance:state", true)
+        end,
+        function() hear("raven_ambulance:board", false) end,
+        function() click("close") end,
+    }) do
+        if i == 3 then
+            boot(center)
+        end
+        duty()
+        world.out.openDispatch()
+        hear("raven_ambulance:board", board())
+        eq(world.focus, true, "number " .. i)
+        stop()
+        eq({ world.focus, told("board") }, { false, false }, "number " .. i)
+    end
+    eq(ops("close"), 1)
+end)
+
+test("the page can only ask for what the window has, and gets an answer in any case", function()
+    boot(center)
+    duty()
+    eq(click("page", { name = "history" }), { failed = true })
+    click("op", { name = "take", a = 4 })
+    eq(ops("take"), 0)
+    world.out.openDispatch()
+    hear("raven_ambulance:board", board())
+    click("op", { name = "take", a = 4 })
+    click("op", { name = "fly" })
+    eq({ ops("take"), last("dispatch")[3] }, { 1, 4 })
+    eq(click("page", { name = "money" }), { failed = true })
+    local rows
+    world.nui.page({ name = "history", options = { mine = true } }, function(value) rows = value end)
+    local sent = last("page")
+    eq({ sent[3], sent[4] }, { MedicWire.PAGE.history, { mine = true } })
+    hear("raven_ambulance:paged", sent[2] + 1, { rows = {} })
+    eq(rows, nil)
+    hear("raven_ambulance:paged", sent[2], { rows = MedicWire.old.packAll({ { id = 3, at = 100, name = "Ivy", how = MedicWire.END.giveup } }), more = true })
+    eq({ rows.rows[1].how, rows.rows[1].name, rows.more }, { "giveup", "Ivy", true })
+    local late, times = nil, 0
+    world.nui.page({ name = "stats" }, function(value) late, times = value, times + 1 end)
+    pass(8100)
+    eq(late, { failed = true })
+    hear("raven_ambulance:paged", last("page")[2], { rows = {} })
+    eq(times, 1)
+end)
+
+test("a medic who is asked takes or passes with a key, without a question the keys do nothing", function()
+    boot(center)
+    duty()
+    key("take")
+    key("pass")
+    key("more")
+    eq(last("dispatch"), nil)
+    hear("raven_ambulance:offer", MedicWire.job.pack(case(4)))
+    pass(50)
+    eq({ told("offer").street, told("offer").zone, told("offer").meters, told("far"), world.beeps }, { "Alta Street", 2, 50, 50, 1 })
+    key("take")
+    eq({ last("dispatch")[2], last("dispatch")[3] }, { MedicWire.OP.take, 4 })
+    key("pass")
+    eq(ops("pass"), 1)
+    world.paused = true
+    key("take")
+    pass(600)
+    eq({ ops("take"), told("cardsHidden") }, { 1, true })
+    world.paused = false
+    hear("raven_ambulance:offer", false)
+    key("take")
+    eq({ ops("take"), told("offer") }, { 1, false })
+    pass(600)
+    eq(told("cardsHidden"), false)
+end)
+
+test("the way to a case is set once, the distance follows, and nothing runs without a card", function()
+    boot(center)
+    duty()
+    hear("raven_ambulance:job", MedicWire.job.pack(case(4)))
+    hear("raven_ambulance:job", MedicWire.job.pack(case(4, { medics = 2 })))
+    eq({ world.waypoints, told("job").medics }, { { { 30.0, 40.0 } }, 2 })
+    world.peds[1].at = vector3(30, 0, 10)
+    pass(600)
+    eq(told("far"), 40)
+    key("more")
+    eq(ops("more"), 1)
+    hear("raven_ambulance:job", MedicWire.job.pack(case(9, { x = 6000.0 })))
+    eq({ #world.waypoints, told("job").street }, { 2, "At OCEANA" })
+    hear("raven_ambulance:job", false)
+    pass(1000)
+    eq(#threads, 0)
+end)
+
+test("the place in the queue is on the screen until the medic goes off duty", function()
+    boot(center)
+    duty()
+    hear("raven_ambulance:queue", 2, 5, 1)
+    eq(told("queue"), { 2, 5, 1 })
+    hear("esx:setJob", { name = "police", grade = 1, onDuty = true })
+    eq(told("cards"), false)
+    pass(1000)
+    eq(#threads, 0)
+end)
+
+test("the cards do not need the screen of the dead, what belongs to that stays away", function()
+    boot(function(config)
+        center(config)
+        config.Features.screen = false
+    end)
+    duty()
+    hear("raven_ambulance:queue", 1, 1, 0)
+    hear("raven_ambulance:line", MedicWire.LINE.place, 2, 5)
+    eq({ told("queue"), told("line") }, { { 1, 1, 0 }, nil })
+end)
+
+test("somebody who called hears where the call stands", function()
+    boot(center)
+    go({ called = true })
+    hear("raven_ambulance:line", MedicWire.LINE.coming, "Rosa", 640)
+    eq(told("line"), { kind = "coming", a = "Rosa", b = 640 })
+end)
+
+test("the page gets the zones and the keys once", function()
+    boot(center)
+    local window = world.config.window
+    eq({ window.zones[2], window.zones[4].areas, window.history, window.side, window.top, window.picture }, {
+        { label = "In the city", price = 1500, areas = { { -2300, -3700, 1500, 480 } } }, false, true, "left", 34, false,
+    })
+    eq(world.config.keys, { take = "K", pass = "K", more = "K" })
+    boot(function(config)
+        config.Features.history = true
+    end)
+    eq({ world.config.window.dispatch, world.config.window.history, world.config.window.zones, world.commands["+raven_ambulance_take"] }, { false, true, {}, nil })
+end)
+
+test("with zones the medic has the price of the zone, and the ones that always go", function()
+    boot(center)
+    duty()
+    world.players = { 0, 1 }
+    world.peds[2] = { at = vector3(1, 0, 10), health = 0, dead = true }
+    world.out.openMenu()
+    eq(world.menus.medic_main.data.elements[1], { label = "Dispatch", value = "dispatch" })
+    world.menus.medic_main.pick("revive")
+    local list = world.menus.medic_price.data.elements
+    eq(list[1], { label = "In the city", right = "$1,500", rightStyle = "strong", value = 0 })
+    for i = 2, #list do
+        eq(Config.Prices[list[i].value].always, true)
+    end
+    world.menus.medic_price.pick(0)
+    eq(last("do"), { "raven_ambulance:do", MedicWire.DOES.revive, 11, 0, n = 4 })
+end)
+
+test("the menu opens the window", function()
+    boot(center)
+    duty()
+    world.out.openMenu()
+    world.menus.medic_main.pick("dispatch")
+    eq({ world.menus, ops("open") }, { {}, 1 })
 end)
 
 test("stopping the resource leaves nothing behind", function()

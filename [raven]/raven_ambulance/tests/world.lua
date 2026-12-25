@@ -132,6 +132,7 @@ end
 
 function W.fresh()
     W.users, W.downs, W.cases, W.bills, W.bank, W.refs = {}, {}, {}, {}, {}, {}
+    W.crew, W.days, W.marked = {}, {}, {}
     W.steps, W.crashAt, W.failAt, W.failHow, W.down, W.dead = 0, nil, nil, nil, nil, nil
     W.errors, W.players, W.leaving, W.gangs, W.gone = {}, {}, {}, {}, {}
     W.state = { raven_billing = "started", raven_banking = "started", raven_gangsystem = "started" }
@@ -433,7 +434,7 @@ end })
 local function reader(live)
     local self = { source = live.source, identifier = live.identifier, job = live.job, grade = live.grade, duty = live.duty }
     function self.name()
-        return live.identifier
+        return live.name or live.identifier
     end
     function self.count(item)
         return live.items[item] or 0
@@ -507,10 +508,32 @@ local function framework()
     end
     function Config.FrameworkExemptCamera()
     end
-    function Config.FrameworkEvent(name, run, down)
+    function Config.FrameworkEvent(name, run, down, longest)
+        --@ The same limits as in config.framework.server.lua
+        local function small(value, depth)
+            if type(value) == "string" then
+                return #value <= (longest or 64)
+            elseif type(value) ~= "table" then
+                return true
+            end
+            local entries = 0
+            for key, entry in pairs(value) do
+                entries = entries + 1
+                if entries > 8 or depth == 0 or not small(key, 0) or not small(entry, depth - 1) then
+                    return false
+                end
+            end
+            return true
+        end
         W.events[name] = function(id, ...)
             if not down and W.players[id].health <= 0 then
                 return
+            end
+            for i = 1, select("#", ...) do
+                if i > 4 or not small((select(i, ...)), 1) then
+                    W.flags[#W.flags + 1] = { id = id, detail = "payload size" }
+                    return
+                end
             end
             run(id, ...)
         end
@@ -532,6 +555,14 @@ local function framework()
 end
 
 --@ The tables. These do what the queries of config.database.lua do
+
+--@ The row of a medic on a day
+function W.sumOf(day, medic, name)
+    local key = day .. " " .. medic
+    W.days[key] = W.days[key] or { cases = 0, arrivals = 0, arrive = 0, finish = 0, fees = 0, skips = 0, duty = 0 }
+    W.days[key].name = name
+    return W.days[key]
+end
 
 local function database()
     function Config.DatabaseReady(start)
@@ -592,31 +623,155 @@ local function database()
             end
         end)
     end
-    local function insert(case)
-        if not W.cases[case.id] then
+    local function insert(case, again)
+        if W.cases[case.id] and not again then
+            error("duplicate entry", 0)
+        elseif not W.cases[case.id] then
             local row = {}
             for key, value in pairs(case) do
                 if type(value) ~= "function" then
                     row[key] = value
                 end
             end
-            row.paid, row.bill = 0, 0
-            W.cases[case.id] = row
+            row.paid, row.bill, row.crew = 0, 0, nil
+            W.cases[case.id], W.crew[case.id] = row, {}
+            for i, member in ipairs(case.crew or {}) do
+                W.crew[case.id][i] = { medic = member.medic, name = member.name, role = member.role, taken = member.taken, arrived = member.arrived, counts = member.counts }
+                if member.sums then
+                    local sums = W.sumOf(case.day, member.medic, member.name)
+                    for name, value in pairs(member.sums) do
+                        sums[name] = sums[name] + value
+                    end
+                end
+            end
         end
     end
-    function Config.DatabaseUp(identifier, id, case)
+    function Config.DatabaseHistory(filter)
+        return step(function()
+            local rows = {}
+            for id, case in pairs(W.cases) do
+                local crew, went, how = copy(W.crew[id] or {}), filter.medic == nil, filter.hows == nil
+                for _, member in ipairs(crew) do
+                    went = went or member.medic == filter.medic
+                end
+                for _, value in ipairs(filter.hows or {}) do
+                    how = how or value == case.how
+                end
+                local before = not filter.ended or not filter.id or case.ended < filter.ended or case.ended == filter.ended and id < filter.id
+                if went and how and before and ((case.called or 0) > 0 or (case.medic or "") ~= "") and (not filter.patient or case.patient == filter.patient)
+                    and (not filter.zone or case.zone == filter.zone) and (not filter.from or case.ended >= filter.from) and (not filter.to or case.ended <= filter.to) then
+                    local row = copy(case)
+                    row.crew, row.medic, row.medicName, row.called = crew, row.medic or "", row.medicName or "", row.called or 0
+                    rows[#rows + 1] = row
+                end
+            end
+            table.sort(rows, function(a, b)
+                return a.ended > b.ended or a.ended == b.ended and a.id > b.id
+            end)
+            return table.move(rows, 1, math.min(#rows, filter.limit), 1, {})
+        end)
+    end
+    function Config.DatabaseSums(from, to, medic, limit)
+        return step(function()
+            local by, rows = {}, {}
+            for key, day in pairs(W.days) do
+                local at, who = key:match("^(%d+) (.*)$")
+                if tonumber(at) >= from and tonumber(at) <= to and (not medic or medic == who) then
+                    if not by[who] then
+                        by[who] = { medic = who, name = day.name, cases = 0, arrivals = 0, arrive = 0, finish = 0, fees = 0, skips = 0, duty = 0 }
+                        rows[#rows + 1] = by[who]
+                    end
+                    for name, value in pairs(day) do
+                        by[who][name] = name ~= "name" and by[who][name] + value or day.name
+                    end
+                end
+            end
+            table.sort(rows, function(a, b)
+                return a.cases > b.cases or a.cases == b.cases and a.medic < b.medic
+            end)
+            return table.move(rows, 1, math.min(#rows, limit or 500), 1, {})
+        end)
+    end
+    function Config.DatabaseDay(day, from)
+        return step(function()
+            local out = { cases = 0, arrivals = 0, arrive = 0, finish = 0, fees = 0, skips = 0, duty = 0 }
+            for key, entry in pairs(W.days) do
+                for name in pairs(key:find("^" .. day .. " ") and out or {}) do
+                    out[name] = out[name] + entry[name]
+                end
+            end
+            out.cases = 0
+            for _, case in pairs(W.cases) do
+                out.cases = out.cases + (case.ended >= from and case.counts and (case.medic or "") ~= "" and 1 or 0)
+            end
+            return out
+        end)
+    end
+    function Config.DatabaseCount(from, to, medic)
+        return step(function()
+            local by, rows = {}, {}
+            for id, case in pairs(W.cases) do
+                for _, member in ipairs(case.ended >= from and case.ended < to and W.crew[id] or {}) do
+                    if member.counts and (not medic or medic == member.medic) then
+                        local row = by[member.medic]
+                        if not row then
+                            row = { medic = member.medic, name = member.name, cases = 0, treated = 0 }
+                            by[member.medic], rows[#rows + 1] = row, row
+                        end
+                        row.cases, row.treated = row.cases + 1, row.treated + (case.medic == member.medic and 1 or 0)
+                    end
+                end
+            end
+            table.sort(rows, function(a, b)
+                return a.cases > b.cases or a.cases == b.cases and a.medic < b.medic
+            end)
+            return rows
+        end)
+    end
+    function Config.DatabaseDuty(day, medic)
+        local row = step(function()
+            return copy(W.days[day .. " " .. medic]) or { duty = 0, skips = 0 }
+        end)
+        return row.duty, row.skips
+    end
+    function Config.DatabaseDutySave(day, medic, name, duty, skips)
         step(function()
+            local row = W.sumOf(day, medic, name)
+            row.duty, row.skips = math.max(row.duty, duty), math.max(row.skips, skips)
+        end)
+    end
+    function Config.DatabaseMarked()
+        return step(function()
+            local rows = {}
+            for _, entry in pairs(W.marked) do
+                rows[#rows + 1] = copy(entry)
+            end
+            return rows
+        end)
+    end
+    function Config.DatabaseMark(entry)
+        step(function()
+            W.marked[entry.patient] = copy(entry)
+        end)
+    end
+    function Config.DatabaseUnmark(patient)
+        step(function()
+            W.marked[patient] = nil
+        end)
+    end
+    function Config.DatabaseUp(identifier, id, case, again)
+        step(function()
+            if case then
+                insert(case, again)
+            end
             if W.downs[identifier] and W.downs[identifier].id == id then
                 W.downs[identifier] = nil
             end
-            if case then
-                insert(case)
-            end
         end)
     end
-    function Config.DatabaseCase(case)
+    function Config.DatabaseCase(case, again)
         step(function()
-            insert(case)
+            insert(case, again)
         end)
     end
     function Config.DatabaseFee(id, from, to, paid, bill)
@@ -653,7 +808,8 @@ local function database()
         end
     end
     function Config.DatabaseClean()
-        return 0
+        W.cleaned = (W.cleaned or 0) + 1
+        return W.cleaned < (W.piles or 0)
     end
     function Config.DatabaseMarks(identifier)
         return step(function()
@@ -665,7 +821,7 @@ end
 --@ Starting and ending
 
 local SHARED = { "raven_lib/shared/domain/notice.lua", "raven_lib/shared/domain/row.lua", "raven_lib/shared/domain/things.lua", "raven_lib/adapters/hooks.lua" }
-for _, name in ipairs({ "general", "locale", "events", "features", "death", "treatments", "calls" }) do
+for _, name in ipairs({ "general", "locale", "events", "features", "death", "treatments", "calls", "dispatch" }) do
     SHARED[#SHARED + 1] = ("raven_ambulance/config/config.%s.lua"):format(name)
 end
 
@@ -684,7 +840,7 @@ function W.boot(change)
     if W.change then
         W.change(Config)
     end
-    for _, name in ipairs({ "features", "settings", "wait", "mode", "wire", "book" }) do
+    for _, name in ipairs({ "features", "zones", "queue", "settings", "wait", "mode", "wire", "book", "crew" }) do
         load_module(("raven_ambulance/shared/domain/%s.lua"):format(name))
     end
     for _, file in ipairs({ "shared/domain/marks.lua", "adapters/locks.lua", "adapters/wallet.lua" }) do
@@ -697,7 +853,7 @@ function W.boot(change)
     if W.hooks then
         W.hooks(Config.Hooks)
     end
-    for _, name in ipairs({ "medics", "fees", "cases", "modes", "down", "calls", "treat", "desk", "exports", "main" }) do
+    for _, name in ipairs({ "medics", "fees", "cases", "modes", "down", "blacklist", "records", "dispatch", "calls", "treat", "desk", "board", "exports", "main" }) do
         load_module(("raven_ambulance/server/%s.lua"):format(name))
     end
     W.run(200)

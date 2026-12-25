@@ -20,6 +20,19 @@ Config.Hooks.WillTreat = function(medicId, playerId, what)
     return true
 end
 
+--@ Before a medic takes a case of the dispatch
+Config.Hooks.WillTake = function(medicId, case)
+    return true
+end
+
+--@ A medic is on the way. case is what getCases answers for one
+Config.Hooks.Taken = function(medicId, case)
+end
+
+--@ A case is over and written down. case has everything getHistory answers for one, for a bonus of your own
+Config.Hooks.CaseClosed = function(case)
+end
+
 --@ Somebody went down. down is what the export getDown answers
 Config.Hooks.Downed = function(playerId, down)
 end

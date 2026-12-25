@@ -35,10 +35,10 @@ Config.Settle = {
     days = 7,           --@ days until a fee nobody could collect is given up
 }
 
---@ Every case is written down, also for the pages and the pay of later versions
+--@ Every case is written down, for the pages of the window and for other scripts
 Config.Cases = {
     days = 90,          --@ days a case stays in the table. false keeps all of them
-    --@ Minutes in which the same medic bringing back the same patient again is not counted for the medic
+    --@ Minutes in which the same medic treating the same patient again is not counted for the medic
     again = 10,
 }
 
@@ -69,5 +69,6 @@ Config.Logs = {
     ["Gave up"] = "yellow",
     ["Fee"] = "blue",
     ["Bodies gathered"] = "yellow",
+    ["Blacklist"] = "yellow",
     ["Refused"] = "red",
 }

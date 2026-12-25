@@ -153,10 +153,11 @@ end
 
 --@ An event of the client that is checked before run(playerId, ...) gets it: not too often, not too big, with a character
 ---@param down boolean|nil true: also from players who are down
-function Config.FrameworkEvent(name, run, down)
+---@param longest integer|nil bytes of a text in it, 64 without. A Thai letter has 3
+function Config.FrameworkEvent(name, run, down, longest)
     local ok, why = exports.raven_core:secureEvent(name, {
         rate = Config.RateLimit,
-        payload = { args = 4, string = 64, depth = 1, entries = 8 },
+        payload = { args = 4, string = longest or 64, depth = 1, entries = 8 },
         alive = not down,
         notFrozen = not down,
     }, function(playerId, ...)
