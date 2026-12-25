@@ -72,6 +72,11 @@ Config.Hooks.CanOpenMenu = function()
     return true
 end
 
+--@ A medic is asked for a case. name is who needs help
+Config.Hooks.OnAsked = function(name)
+    PlaySoundFrontend(-1, "CONFIRM_BEEP", "HUD_MINI_GAME_SOUNDSET", true)
+end
+
 --@ The player went down, got up again. Example: closing a radio, stopping a sound
 Config.Hooks.OnDown = function()
 end

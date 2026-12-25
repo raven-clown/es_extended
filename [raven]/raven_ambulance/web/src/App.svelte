@@ -4,6 +4,9 @@
   import Line from "./components/Line.svelte";
   import Ring from "./components/Ring.svelte";
   import Battle from "./components/Battle.svelte";
+  import Duty from "./components/Duty.svelte";
+  import Window from "./components/window/Window.svelte";
+  import { desk, take as board } from "./lib/desk.svelte.js";
   import { buttons } from "./lib/view.js";
   import { dissolve, rise } from "./lib/motion.js";
   import { fetchNui, inGame, onNuiMessage } from "./lib/nui.js";
@@ -19,6 +22,14 @@
   let watched = $state(false);
   let hold = $state.raw({ key: null, ms: 0 });
   let hidden = $state(false);
+  let line = $state.raw(null);
+  let offer = $state.raw(null);
+  let job = $state.raw(null);
+  let queue = $state.raw(null);
+  let far = $state(null);
+  let paused = $state(false);
+  // Built with the first opening and there from then on
+  let built = $state(false);
   let at = 0;
   let gone = $state(0);
 
@@ -28,6 +39,7 @@
     if (action === "show") {
       if (!view) {
         near = false;
+        line = null;
         team = null;
         watched = false;
         hidden = false;
@@ -38,6 +50,16 @@
       view = next;
     } else if (action === "hide") view = null;
     else if (action === "near") near = value;
+    else if (action === "line") line = value;
+    else if (action === "board") {
+      built ||= Boolean(value);
+      board(value, config?.window);
+    } else if (action === "offer") offer = value ? { ...value, at: performance.now() } : null;
+    else if (action === "job") job = value ? { ...value, at: performance.now() } : null;
+    else if (action === "queue") queue = value || null;
+    else if (action === "cards") offer = job = queue = null;
+    else if (action === "far") far = value === false ? null : value;
+    else if (action === "cardsHidden") paused = value;
     else if (action === "team") team = value;
     else if (action === "watch") watched = value;
     else if (action === "hold") hold = value;
@@ -79,12 +101,17 @@
     {#key view.style}
       <div class="dock" style:--w={width} in:rise={{ delay: 60 }} out:dissolve={{ duration: 120 }}>
         <div class="pane">
-          <Look {view} {gone} {config} {near} {team} {watched} {hidden} />
+          <Look {view} {gone} {config} {near} {line} {team} {watched} {hidden} />
           <Buttons {list} keys={view.keys} {hold} />
         </div>
       </div>
     {/key}
   </main>
+{/if}
+
+{#if config?.window}
+  <Duty {config} {offer} {job} {queue} meters={far} shown={!paused && !desk.open && !view} />
+  {#if built}<Window {config} />{/if}
 {/if}
 
 <style>

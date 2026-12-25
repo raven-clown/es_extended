@@ -1,17 +1,21 @@
 <script>
   import Heart from "./Heart.svelte";
   import SubtleNumber from "./SubtleNumber.svelte";
-  import { clock, distance, num, parts } from "../lib/format.js";
+  import { clock, distance, fill, num, parts } from "../lib/format.js";
+  import { short } from "../lib/labels.js";
   import { along, big, side } from "../lib/view.js";
   import { dissolve } from "../lib/motion.js";
 
-  let { view, gone, config, near, hidden } = $props();
+  let { view, gone, config, near, line, hidden } = $props();
 
   const L = $derived(config.locale);
   const time = $derived(big(view, gone));
-  const right = $derived(side(view, near));
+  const right = $derived(side(view, near, line));
+  const title = $derived(
+    right.kind === "near" ? (right.name ? fill(L.coming, { name: short(right.name, 16) }) : L.nearest_medic) : right.kind === "place" ? L.line_place : right.kind === "again" ? L.medic_gone : L.on_duty,
+  );
   const written = $derived(right.kind === "near" ? distance(right.value, L) : parts(L.people, num(right.value)));
-  const unit = $derived(right.kind === "near" && right.value >= 1000 ? "far" : right.kind);
+  const unit = $derived(`${right.kind === "near" && right.value >= 1000 ? "far" : right.kind}${right.name ?? ""}`);
 </script>
 
 <div class="row live">
@@ -24,8 +28,9 @@
     {#if right.kind}
       {#key unit}
         <div in:dissolve={{ delay: 120 }} out:dissolve={{ duration: 120 }}>
-          <small>{right.kind === "near" ? L.nearest_medic : L.on_duty}</small>
-          <span class="num"><i>{written[0]}</i><SubtleNumber value={right.value} format={() => written[1]} /><i>{written[2]}</i></span>
+          <small>{title}</small>
+          {#if right.kind === "again"}<b class="name">{L.looking_again}</b>
+          {:else}<span class="num"><i>{written[0]}</i><SubtleNumber value={right.value} format={() => written[1]} /><i>{written[2]}</i></span>{/if}
         </div>
       {/key}
     {/if}
@@ -41,10 +46,12 @@
     flex: none;
     display: grid;
     min-width: calc(124 * var(--u));
+    max-width: calc(270 * var(--u));
   }
 
   .end > div {
     grid-area: 1 / 1;
+    min-width: 0;
   }
 
   .num i {

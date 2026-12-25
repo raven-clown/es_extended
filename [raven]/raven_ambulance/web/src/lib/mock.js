@@ -1,4 +1,6 @@
 import source from "@locale?raw";
+import * as desk from "./desk.mock.js";
+import { desk as state, useMock } from "./desk.svelte.js";
 
 // Only for `npm run dev`. ?screen=line|ring|battle, and called, near=<meters>, nomedic, nogang, wait, noexpire, nolives, ready, many, long, long time as left=<seconds>, back=<seconds> to the respawn, late=<ms> until the team arrives
 
@@ -12,7 +14,7 @@ const query = new URLSearchParams(location.search);
 const has = (name) => query.has(name);
 const value = (name, usual) => Number(query.get(name) ?? usual);
 
-export const config = { locale, currency: "$", scale: value("scale", 1), line: 1500, giveup: 3000 };
+export const config = { locale, currency: "$", scale: value("scale", 1), line: 1500, giveup: 3000, window: desk.setup(query, pick, has("nozones")), keys: { take: "E", pass: "Q", more: "H" } };
 
 const keys = { call: "G", gang: "Y", move: "X", leave: "T", respawn: "E", vote: "F", back: "A", next: "D" };
 const action = (kind, key, more) => ({ kind, key, wait: 0, hold: 0, on: true, fee: 0, ...more });
@@ -56,8 +58,16 @@ export function play(take) {
   const name = query.get("screen") ?? "line";
   const show = (more) => take({ action: "show", view: { ...views[name](), ...more } });
   window.mock = { take, show };
+  if (name === "desk") {
+    if (has("tab")) state.tab = query.get("tab");
+    const board = desk.desk(query, pick, take, LONG);
+    useMock(board);
+    window.mock.board = board;
+    return;
+  }
   if (has("closed")) return;
   show();
+  if (has("line")) take({ action: "line", value: { place: { kind: "place", a: 2 }, coming: { kind: "coming", a: long ? LONG : "Rosa Imani", b: 640 }, again: { kind: "again" } }[query.get("line")] });
   if (has("near")) take({ action: "near", value: value("near", 640) });
   const late = value("late", 0);
   if (name !== "line") setTimeout(take, late, { action: "team", value: { alive: 4, all: 5, meters: name === "ring" ? 26 : 18 } });

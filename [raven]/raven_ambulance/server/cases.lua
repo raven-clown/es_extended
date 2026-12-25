@@ -5,6 +5,7 @@ MedicCases = {}
 
 local Cases, Fees = MedicCases, MedicFees
 
+local settings <const>, zones <const> = MedicMedics.book.settings, MedicMedics.book.features.zones
 local RETRY <const> = 5000
 local CLEAN_EVERY <const> = 43200
 
@@ -27,7 +28,7 @@ local function work(identifier)
     local queue = queues[identifier]
     while queue[1] do
         local job = queue[1]
-        local ok, err = pcall(job.write)
+        local ok, err = pcall(job.write, job.told)
         if ok then
             table.remove(queue, 1)
             if job.after then
@@ -45,7 +46,7 @@ local function work(identifier)
 end
 
 ---@param what string for the console
----@param write fun() throws when it did not work. Running it twice has to be the same as once
+---@param write fun(again: boolean|nil) throws when it did not work. Running it twice has to be the same as once
 ---@param after fun()|nil
 local function push(identifier, what, write, after)
     local job = { what = what, write = write, after = after }
@@ -96,18 +97,54 @@ function Cases.away(down)
     end)
 end
 
+local members, listeners = function() end, {}
+
+---@param run fun(case: table): table[]|nil who is on the way to a case that ends now, see MedicCrew.fill
+function Cases.crew(run)
+    members = run
+end
+
+---@param run fun(case: table) for every case that is over
+function Cases.on(run)
+    listeners[#listeners + 1] = run
+end
+
+--@ What other scripts get of a case
+function Cases.public(case)
+    local crew = {}
+    for i, member in ipairs(case.crew or {}) do
+        crew[i] = { identifier = member.medic, name = member.name, role = member.role, taken = member.taken, arrived = member.arrived }
+    end
+    return {
+        id = case.id, how = MedicWire.ENDS[case.how], patient = case.patient, patientName = case.patientName, medic = case.medic ~= "" and case.medic or nil,
+        medicName = case.medic ~= "" and case.medicName or nil, crew = crew, since = case.since, called = case.called, taken = case.taken, arrived = case.arrived, ended = case.ended,
+        zone = case.zone ~= "" and case.zone or nil, place = case.place, fee = case.fee, paid = case.paid or 0, bill = (case.bill or 0) > 0 and case.bill or nil, counts = case.counts and true or false,
+    }
+end
+
 --@ A case is over
 ---@param down table|nil who was down, nil for a treatment of somebody who was not
 ---@param case table|nil see insertCase in config.database.lua, nil when it is not kept
 function Cases.close(identifier, down, case)
-    push(identifier, "the case", function()
+    if case then
+        local zone = zones and MedicZones.at(settings.zones, case.x, case.y)
+        case.zone = zone and settings.zones[zone].id or ""
+        MedicCrew.fill(case, members(case))
+        for _, run in ipairs(listeners) do
+            run(case)
+        end
+    end
+    push(identifier, "the case", function(again)
         if down then
-            Config.DatabaseUp(identifier, down.id, case)
+            Config.DatabaseUp(identifier, down.id, case, again)
         elseif case then
-            Config.DatabaseCase(case)
+            Config.DatabaseCase(case, again)
         end
     end, case and function()
         Fees.add(case)
+        local public = Cases.public(case)
+        TriggerEvent("raven_ambulance:closed", public)
+        RavenHooks.run("CaseClosed", public)
     end)
 end
 

@@ -24,7 +24,7 @@ local seen = {}
 local loading = {}
 --@ { [playerId] = { data, again } } a death they reported is being looked at
 local hints = {}
-local listeners = { down = {}, up = {} }
+local listeners = { down = {}, ending = {}, up = {} }
 
 local function tell(kind, ...)
     for _, run in ipairs(listeners[kind]) do
@@ -32,7 +32,9 @@ local function tell(kind, ...)
     end
 end
 
----@param kind string "down" run(playerId, down) or "up" run(playerId, down), also for somebody who left
+--@ "down" run(playerId, down), "ending" run(playerId, down, how) right before they are up, and "up" run(playerId, down, identifier of the
+--@ medic or nil), also for somebody who left
+---@param kind string
 function Down.on(kind, run)
     listeners[kind][#listeners[kind] + 1] = run
 end
@@ -284,6 +286,7 @@ function Down.raise(playerId, how, options)
             fee = fee, step = Fees.first(fee), counts = medic ~= nil and options.counts ~= false,
         }
     end
+    tell("ending", playerId, down, how)
     if case or down.saved then
         Cases.close(down.identifier, down.saved and down or nil, case)
     end
@@ -295,7 +298,7 @@ function Down.raise(playerId, how, options)
             end
         end)
     end
-    tell("up", playerId, down)
+    tell("up", playerId, down, medic and medic.identifier or nil)
     if how == "expired" then
         TriggerEvent("raven_ambulance:expired", playerId, about)
         RavenHooks.run("Expired", playerId, about)

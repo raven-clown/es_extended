@@ -43,10 +43,55 @@ CREATE TABLE IF NOT EXISTS `raven_ambulance_cases` (
     `step` TINYINT UNSIGNED NOT NULL DEFAULT 0,
     `bill` INT UNSIGNED NOT NULL DEFAULT 0,
     `counts` TINYINT UNSIGNED NOT NULL DEFAULT 1,
+    `taken` INT UNSIGNED NOT NULL DEFAULT 0,
+    `arrived` INT UNSIGNED NOT NULL DEFAULT 0,
+    `zone` VARCHAR(40) NOT NULL DEFAULT '',
     PRIMARY KEY (`id`),
     KEY `step` (`step`),
     KEY `ended` (`ended`),
     KEY `bill` (`bill`),
     KEY `patient` (`patient`, `ended`),
-    KEY `medic` (`medic`, `ended`)
+    KEY `medic` (`medic`, `ended`),
+    KEY `zone` (`zone`, `ended`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
+
+-- Who went to a case. role: 1 took it, 2 came to help, 3 treated without taking it. arrived 0 never got there
+CREATE TABLE IF NOT EXISTS `raven_ambulance_crew` (
+    `case` BIGINT UNSIGNED NOT NULL,
+    `medic` VARCHAR(64) NOT NULL,
+    `name` VARCHAR(100) NOT NULL DEFAULT '',
+    `role` TINYINT UNSIGNED NOT NULL,
+    `taken` INT UNSIGNED NOT NULL DEFAULT 0,
+    `arrived` INT UNSIGNED NOT NULL DEFAULT 0,
+    `ended` INT UNSIGNED NOT NULL,
+    PRIMARY KEY (`case`, `medic`),
+    KEY `medic` (`medic`, `ended`),
+    KEY `ended` (`ended`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
+
+-- What each medic did on each day, kept when the cases are deleted. day is a number like 20261225
+CREATE TABLE IF NOT EXISTS `raven_ambulance_days` (
+    `day` INT UNSIGNED NOT NULL,
+    `medic` VARCHAR(64) NOT NULL,
+    `name` VARCHAR(100) NOT NULL DEFAULT '',
+    `cases` INT UNSIGNED NOT NULL DEFAULT 0,
+    `arrivals` INT UNSIGNED NOT NULL DEFAULT 0,
+    `arrive` INT UNSIGNED NOT NULL DEFAULT 0,
+    `finish` INT UNSIGNED NOT NULL DEFAULT 0,
+    `fees` BIGINT UNSIGNED NOT NULL DEFAULT 0,
+    `skips` INT UNSIGNED NOT NULL DEFAULT 0,
+    `duty` INT UNSIGNED NOT NULL DEFAULT 0,
+    PRIMARY KEY (`day`, `medic`),
+    KEY `medic` (`medic`, `day`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
+
+-- Patients the medics are warned of
+CREATE TABLE IF NOT EXISTS `raven_ambulance_blacklist` (
+    `patient` VARCHAR(64) NOT NULL,
+    `name` VARCHAR(100) NOT NULL DEFAULT '',
+    `reason` VARCHAR(100) NOT NULL DEFAULT '',
+    `by` VARCHAR(64) NOT NULL DEFAULT '',
+    `by_name` VARCHAR(100) NOT NULL DEFAULT '',
+    `at` INT UNSIGNED NOT NULL,
+    PRIMARY KEY (`patient`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;

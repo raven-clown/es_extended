@@ -3,7 +3,7 @@ MedicCalls = {}
 --@ Calling for help: the medics on duty, the own gang, the team of an event. Who gets a call sees the place on the map. The call of the
 --@ medics stays there until the player is up, also for a medic who comes on duty later
 
-local Calls, Down, Medics, Modes, Cases = MedicCalls, MedicDown, MedicMedics, MedicModes, MedicCases
+local Calls, Down, Medics, Modes, Cases, Dispatch = MedicCalls, MedicDown, MedicMedics, MedicModes, MedicCases, MedicDispatch
 local Wire = MedicWire
 
 local features <const>, settings <const> = Medics.book.features, Medics.book.settings
@@ -27,11 +27,46 @@ local function called(playerId, who, down)
     TriggerEvent("raven_ambulance:called", playerId, who, Down.public(playerId, down))
 end
 
----@return boolean ok, string|nil why
+--@ { [identifier] = { times = { os.time, ... }, paused } } who gave up while a medic was on the way
+local played = {}
+
+--@ Whether somebody can not call for a while, and for how many minutes
+---@return integer|nil minutes
+local function paused(identifier)
+    local entry = played[identifier]
+    local left = entry and entry.paused and entry.paused - os.time() or 0
+    return left > 0 and math.ceil(left / 60) or nil
+end
+
+if features.calm then
+    Down.on("ending", function(_, down, how)
+        if how ~= "giveup" or not Dispatch.coming(down.id) then
+            return
+        end
+        local rule, now = settings.calm, os.time()
+        for identifier, entry in pairs(played) do
+            if (entry.paused or 0) <= now and now - entry.times[#entry.times] > rule.within then
+                played[identifier] = nil
+            end
+        end
+        local times = {}
+        for _, at in ipairs(played[down.identifier] and played[down.identifier].times or {}) do
+            if now - at <= rule.within then
+                times[#times + 1] = at
+            end
+        end
+        times[#times + 1] = now
+        played[down.identifier] = { times = times, paused = #times >= rule.count and now + rule.pause or nil }
+    end)
+end
+
+---@return boolean ok, string|nil why, any value
 function Calls.medic(playerId)
     local down, entry = Down.of(playerId), Modes.of(playerId)
     if not down then
         return false, "not_down"
+    elseif paused(down.identifier) then
+        return false, "call_paused", paused(down.identifier)
     elseif not features.call or entry and not entry.mode.call then
         return false, "not_now"
     elseif Medics.count() == 0 then
@@ -49,10 +84,12 @@ function Calls.medic(playerId)
     if down.saved then
         Cases.change(down)
     end
+    local quiet = Dispatch.asks()
     for medicId in pairs(Medics.all()) do
-        send(medicId, down, playerId, "medic")
+        send(medicId, down, playerId, "medic", quiet)
     end
     Down.show(playerId)
+    Dispatch.called(playerId, down)
     called(playerId, "medic", down)
     Config.FrameworkLog("Medic called", ("%s called a medic"):format(down.name), playerId, nil, { case = down.id })
     return true
@@ -145,6 +182,7 @@ Down.on("down", function(playerId, down)
         for medicId in pairs(Medics.all()) do
             send(medicId, down, playerId, "medic", true)
         end
+        Dispatch.called(playerId, down)
     end
 end)
 
@@ -227,7 +265,8 @@ local function lookTeam(playerId, down, mode)
 end
 
 function Calls.start()
-    local medic <const> = features.screen and features.screen.medic and features.call
+    --@ With the dispatch they are told who is coming instead
+    local medic <const> = features.screen and features.screen.medic and features.call and not features.dispatch
     if not medic and not features.events then
         return
     end

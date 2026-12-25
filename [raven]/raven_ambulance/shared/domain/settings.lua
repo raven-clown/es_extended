@@ -70,6 +70,42 @@ local function call(say, name, raw)
     }
 end
 
+local function dispatch(say, raw)
+    raw = tableOf(say, "Config.Dispatch", raw)
+    local function at(name, usual, least, most)
+        return whole(say, "Config.Dispatch." .. name, raw[name], usual, least, most)
+    end
+    local out = {
+        pick = "turn", answer = at("answer", 15, 3, 300), again = at("again", 30, 0, 3600), join = raw.join == true, list = raw.list ~= false,
+        stall = at("stall", 180, 10, 86400), still = at("still", 10, 1, 1000), arrive = at("arrive", 15, 1, 500), near = at("near", 50, 0, 1000), most = at("most", 4, 1, 20),
+        lead = at("lead", 2, 0, 1000), every = at("every", 2, 1, 60),
+    }
+    for _, how in ipairs(MedicQueue.HOWS) do
+        if raw.pick == how then
+            out.pick = how
+        end
+    end
+    if raw.pick ~= nil and raw.pick ~= out.pick then
+        say("Config.Dispatch.pick is \"turn\", \"nearest\", \"zone\" or \"manual\", \"turn\" is used")
+    end
+    local cards = tableOf(say, "Config.Dispatch.place", raw.place)
+    out.side, out.top = cards.side == "right" and "right" or "left", number(say, "Config.Dispatch.place.top", cards.top, 34, 0, 90)
+    local picture = raw.picture
+    if picture ~= nil and picture ~= false then
+        local edges = {}
+        for _, name in ipairs({ "west", "east", "north", "south" }) do
+            edges[name] = type(picture) == "table" and tonumber(picture[name]) or nil
+        end
+        if type(picture) == "table" and type(picture.url) == "string" and edges.west and edges.east and edges.north and edges.south and edges.west < edges.east and edges.south < edges.north then
+            edges.url = picture.url
+            out.picture = edges
+        else
+            say("Config.Dispatch.picture needs a url, west, east, north and south, the drawn map is used")
+        end
+    end
+    return out
+end
+
 ---@param config table Config
 ---@param place fun(value: any): table|nil MedicMode.place
 ---@param say fun(text: string, ...: any)
@@ -142,7 +178,7 @@ function Settings.read(config, place, say)
     out.prices = {}
     for i, entry in ipairs(tableOf(say, "Config.Prices", config.Prices)) do
         entry = type(entry) == "table" and entry or {}
-        out.prices[i] = { label = type(entry.label) == "string" and entry.label or ("%d"):format(i), price = whole(say, ("the price %d"):format(i), entry.price, 0, 0, MONEY_MOST) }
+        out.prices[i] = { label = type(entry.label) == "string" and entry.label or ("%d"):format(i), price = whole(say, ("the price %d"):format(i), entry.price, 0, 0, MONEY_MOST), always = entry.always == true }
     end
     if #out.prices == 0 then
         out.prices[1] = { label = "", price = 0 }
@@ -199,6 +235,20 @@ function Settings.read(config, place, say)
         agency = type(money.agency) == "string" and money.agency or "ambulance",
         account = type(money.account) == "string" and money.account ~= "" and money.account or nil,
         minutes = money.minutes ~= nil and whole(say, "Config.Money.minutes", money.minutes, 30, 0, 43200) or nil,
+    }
+
+    out.zones = MedicZones.read(config.Zones, say, function(where, value)
+        return whole(say, where, value, 0, 0, MONEY_MOST)
+    end)
+    out.dispatch = dispatch(say, config.Dispatch)
+    out.page = whole(say, "Config.History.page", tableOf(say, "Config.History", config.History).page, 40, 10, 100)
+    out.idle = whole(say, "Config.Stats.idle", tableOf(say, "Config.Stats", config.Stats).idle, 10, 0, 1440) * 60
+    out.edit = whole(say, "Config.Blacklist.edit", tableOf(say, "Config.Blacklist", config.Blacklist).edit, 2, 0, 1000)
+    local calm = tableOf(say, "Config.Calm", config.Calm)
+    out.calm = {
+        count = whole(say, "Config.Calm.count", calm.count, 3, 1, 100),
+        within = whole(say, "Config.Calm.within", calm.within, 60, 1, 10080) * 60,
+        pause = whole(say, "Config.Calm.pause", calm.pause, 30, 1, 10080) * 60,
     }
 
     out.slack = number(say, "Config.DistanceSlack", config.DistanceSlack, 1.5, 0, 20)

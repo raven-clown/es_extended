@@ -23,6 +23,17 @@
 --@ gather      bodies around the medic are laid down in front of them
 --@
 --@ desk        places where players treat themself while no medic is on duty
+--@
+--@ The window of the medics, config.dispatch.lua. It is there as soon as one of dispatch, history, stats or blacklist is on
+--@ dispatch    the cases on a map, and taking them
+--@             queue      medics wait in a queue and are asked one after the other
+--@             corner     a small card with the own place in the queue
+--@             more       asking for another medic
+--@ zones       a price for each part of the map, a medic does not choose it any more
+--@ history     looking up old cases
+--@ stats       what each medic did
+--@ blacklist   patients the medics are warned of
+--@ calm        somebody who plays with calls can not call for a while
 
 Config.Features = {
     screen = { camera = true, grade = true, medic = true },
@@ -43,4 +54,11 @@ Config.Features = {
     gather = true,
 
     desk = false,
+
+    dispatch = false,
+    zones = false,
+    history = false,
+    stats = false,
+    blacklist = false,
+    calm = false,
 }

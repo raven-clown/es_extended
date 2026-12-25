@@ -1,5 +1,5 @@
 load_module("raven_lib/shared/domain/row.lua")
-for _, name in ipairs({ "features", "settings", "wait", "mode", "wire", "book" }) do
+for _, name in ipairs({ "features", "zones", "queue", "settings", "wait", "mode", "wire", "book" }) do
     load_module(("raven_ambulance/shared/domain/%s.lua"):format(name))
 end
 
@@ -123,7 +123,7 @@ end)
 
 local function settings(change)
     Config = {}
-    for _, name in ipairs({ "general", "features", "death", "treatments", "calls" }) do
+    for _, name in ipairs({ "general", "features", "death", "treatments", "calls", "dispatch" }) do
         load_module(("raven_ambulance/config/config.%s.lua"):format(name))
     end
     if change then
@@ -155,6 +155,22 @@ test("mistakes in the config are said and replaced", function()
     end)
     eq({ out.wait.few, out.giveup.fee, out.death.accept, #out.hospitals, out.treatments.heal.health, out.calls.medic.cooldown, #out.prices }, { 180, 3000, false, 2, 100, 180, 1 })
     eq(#said, 5)
+end)
+
+test("the cards and the picture of the map come from the config, a broken one is said", function()
+    local out, said = settings(function(config)
+        config.Dispatch.place = { side = "right", top = 12 }
+        config.Dispatch.picture = { url = "https://example.com/map.webp", west = -10, east = 10, north = 20, south = -20 }
+    end)
+    eq({ out.dispatch.side, out.dispatch.top, out.dispatch.picture.url, out.dispatch.picture.north }, { "right", 12, "https://example.com/map.webp", 20 })
+    eq(said, {})
+    out, said = settings(function(config)
+        config.Dispatch.place = { side = "middle", top = 300 }
+        config.Dispatch.picture = { url = "https://example.com/map.webp", west = 10, east = -10, north = 20, south = -20 }
+        config.Dispatch.pick = "random"
+    end)
+    eq({ out.dispatch.side, out.dispatch.top, out.dispatch.picture, out.dispatch.pick }, { "left", 34, nil, "turn" })
+    eq(#said, 3)
 end)
 
 test("a medic needs the job, the grade and to be on duty", function()

@@ -1,5 +1,6 @@
 --@ Every database call of raven_ambulance goes through this file. Change a query here to use other tables or columns
 local DOWNS <const>, CASES <const> = "raven_ambulance_downs", "raven_ambulance_cases"
+local CREW <const>, DAYS <const>, MARKED <const> = "raven_ambulance_crew", "raven_ambulance_days", "raven_ambulance_blacklist"
 
 --@ Where the framework keeps its characters, the marks of raven_ambulance are in their metadata
 local USERS <const> = { table = "users", identifier = "identifier", metadata = "metadata" }
@@ -38,6 +39,28 @@ end
 
 function Config.DatabaseReady(start)
     MySQL.ready(start)
+end
+
+--@ The columns 1.0.0 did not have, and its cases in the tables that are new. The columns come last: as long as one is missing all of it runs
+--@ again, and running it twice changes nothing
+local function upgrade()
+    local missing = {}
+    for _, column in ipairs({ { "taken", "INT UNSIGNED NOT NULL DEFAULT 0" }, { "arrived", "INT UNSIGNED NOT NULL DEFAULT 0" }, { "zone", "VARCHAR(40) NOT NULL DEFAULT '', ADD KEY `zone` (`zone`, `ended`)" } }) do
+        if not ask("scalar", "SELECT 1 FROM `information_schema`.`COLUMNS` WHERE `TABLE_SCHEMA` = DATABASE() AND `TABLE_NAME` = ? AND `COLUMN_NAME` = ?", { CASES, column[1] }) then
+            missing[#missing + 1] = column
+        end
+    end
+    if #missing == 0 then
+        return
+    end
+    ask("query", ("INSERT IGNORE INTO `%s` (`case`, `medic`, `name`, `role`, `ended`) SELECT `id`, `medic`, `medic_name`, 3, `ended` FROM `%s` WHERE `medic` <> ''"):format(CREW, CASES))
+    ask("query", ([[
+        INSERT IGNORE INTO `%s` (`day`, `medic`, `name`, `cases`, `fees`)
+        SELECT FROM_UNIXTIME(`ended`, '%%Y%%m%%d') + 0, `medic`, MAX(`medic_name`), SUM(`counts`), SUM(`fee`) FROM `%s` WHERE `medic` <> '' GROUP BY 1, 2
+    ]]):format(DAYS, CASES))
+    for _, column in ipairs(missing) do
+        ask("query", ("ALTER TABLE `%s` ADD COLUMN `%s` %s"):format(CASES, column[1], column[2]))
+    end
 end
 
 --@ Runs once when the resource starts. sql/raven_ambulance.sql has the same statements
@@ -85,14 +108,62 @@ function Config.DatabaseCreate()
             `step` TINYINT UNSIGNED NOT NULL DEFAULT 0,
             `bill` INT UNSIGNED NOT NULL DEFAULT 0,
             `counts` TINYINT UNSIGNED NOT NULL DEFAULT 1,
+            `taken` INT UNSIGNED NOT NULL DEFAULT 0,
+            `arrived` INT UNSIGNED NOT NULL DEFAULT 0,
+            `zone` VARCHAR(40) NOT NULL DEFAULT '',
             PRIMARY KEY (`id`),
             KEY `step` (`step`),
             KEY `ended` (`ended`),
             KEY `bill` (`bill`),
             KEY `patient` (`patient`, `ended`),
-            KEY `medic` (`medic`, `ended`)
+            KEY `medic` (`medic`, `ended`),
+            KEY `zone` (`zone`, `ended`)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin
     ]]):format(CASES))
+    --@ Who went to a case. role: 1 took it, 2 came to help, 3 treated without taking it. arrived 0 never got there
+    ask("query", ([[
+        CREATE TABLE IF NOT EXISTS `%s` (
+            `case` BIGINT UNSIGNED NOT NULL,
+            `medic` VARCHAR(64) NOT NULL,
+            `name` VARCHAR(100) NOT NULL DEFAULT '',
+            `role` TINYINT UNSIGNED NOT NULL,
+            `taken` INT UNSIGNED NOT NULL DEFAULT 0,
+            `arrived` INT UNSIGNED NOT NULL DEFAULT 0,
+            `ended` INT UNSIGNED NOT NULL,
+            PRIMARY KEY (`case`, `medic`),
+            KEY `medic` (`medic`, `ended`),
+            KEY `ended` (`ended`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin
+    ]]):format(CREW))
+    --@ What each medic did on each day, kept when the cases are deleted. day is a number like 20261225
+    ask("query", ([[
+        CREATE TABLE IF NOT EXISTS `%s` (
+            `day` INT UNSIGNED NOT NULL,
+            `medic` VARCHAR(64) NOT NULL,
+            `name` VARCHAR(100) NOT NULL DEFAULT '',
+            `cases` INT UNSIGNED NOT NULL DEFAULT 0,
+            `arrivals` INT UNSIGNED NOT NULL DEFAULT 0,
+            `arrive` INT UNSIGNED NOT NULL DEFAULT 0,
+            `finish` INT UNSIGNED NOT NULL DEFAULT 0,
+            `fees` BIGINT UNSIGNED NOT NULL DEFAULT 0,
+            `skips` INT UNSIGNED NOT NULL DEFAULT 0,
+            `duty` INT UNSIGNED NOT NULL DEFAULT 0,
+            PRIMARY KEY (`day`, `medic`),
+            KEY `medic` (`medic`, `day`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin
+    ]]):format(DAYS))
+    ask("query", ([[
+        CREATE TABLE IF NOT EXISTS `%s` (
+            `patient` VARCHAR(64) NOT NULL,
+            `name` VARCHAR(100) NOT NULL DEFAULT '',
+            `reason` VARCHAR(100) NOT NULL DEFAULT '',
+            `by` VARCHAR(64) NOT NULL DEFAULT '',
+            `by_name` VARCHAR(100) NOT NULL DEFAULT '',
+            `at` INT UNSIGNED NOT NULL,
+            PRIMARY KEY (`patient`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin
+    ]]):format(MARKED))
+    upgrade()
 end
 
 --@ The highest number there is, so new ones never meet an old one
@@ -151,25 +222,52 @@ function Config.DatabaseDownsAway()
     ask("update", ("UPDATE `%s` SET `here` = 0 WHERE `here` = 1"):format(DOWNS))
 end
 
----@param case table { id, how, patient, patientName, medic, medicName, since, called, ended, cause, mode, place, x, y, z, fee, step, counts }
-local function insertCase(case)
-    return ([[
-        INSERT INTO `%s` (`id`, `how`, `patient`, `patient_name`, `medic`, `medic_name`, `since`, `called`, `ended`, `cause`, `mode`, `place`, `x`, `y`, `z`, `fee`, `step`, `counts`)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-        ON DUPLICATE KEY UPDATE `id` = `id`
+--@ Everything of a case. The case comes first: when it is there already nothing of the transaction counts, so writing it twice counts it once.
+--@ Nothing here reads before it writes, and the days are in the order of their key, otherwise many at once lock each other out
+---@param queries table[] of one transaction
+---@param case table { id, how, patient, patientName, medic, medicName, since, called, ended, cause, mode, place, x, y, z, fee, step, counts, taken, arrived, zone,
+--- day, crew = { { medic, name, role, taken, arrived, sums = { cases, arrivals, arrive, finish, fees } or nil }, ... } }
+local function insertCase(queries, case)
+    queries[#queries + 1] = { ([[
+        INSERT INTO `%s` (`id`, `how`, `patient`, `patient_name`, `medic`, `medic_name`, `since`, `called`, `ended`, `cause`, `mode`, `place`, `x`, `y`, `z`, `fee`, `step`, `counts`,
+            `taken`, `arrived`, `zone`)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     ]]):format(CASES), {
         case.id, case.how, case.patient, case.patientName, case.medic or "", case.medicName or "", case.since, case.called or 0, case.ended, case.cause or 0, case.mode or "", case.place or "",
-        case.x, case.y, case.z, case.fee or 0, case.step or 0, case.counts and 1 or 0,
-    }
+        case.x, case.y, case.z, case.fee or 0, case.step or 0, case.counts and 1 or 0, case.taken or 0, case.arrived or 0, case.zone or "",
+    } }
+    local crew = { table.unpack(case.crew or {}) }
+    table.sort(crew, function(a, b)
+        return a.medic < b.medic
+    end)
+    for _, member in ipairs(crew) do
+        queries[#queries + 1] = { ("INSERT IGNORE INTO `%s` (`case`, `medic`, `name`, `role`, `taken`, `arrived`, `ended`) VALUES (?, ?, ?, ?, ?, ?, ?)"):format(CREW),
+            { case.id, member.medic, member.name, member.role, member.taken, member.arrived, case.ended } }
+    end
+    for _, member in ipairs(crew) do
+        local sums = member.sums
+        if sums then
+            queries[#queries + 1] = { ([[
+                INSERT INTO `%s` (`day`, `medic`, `name`, `cases`, `arrivals`, `arrive`, `finish`, `fees`) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                ON DUPLICATE KEY UPDATE `name` = VALUES(`name`), `cases` = `cases` + VALUES(`cases`), `arrivals` = `arrivals` + VALUES(`arrivals`), `arrive` = `arrive` + VALUES(`arrive`),
+                    `finish` = `finish` + VALUES(`finish`), `fees` = `fees` + VALUES(`fees`)
+            ]]):format(DAYS), { case.day, member.medic, member.name, sums.cases, sums.arrivals, sums.arrive, sums.finish, sums.fees } }
+        end
+    end
+end
+
+---@return boolean
+local function hasCase(id)
+    return ask("scalar", ("SELECT 1 FROM `%s` WHERE `id` = ?"):format(CASES), { id }) ~= nil
 end
 
 --@ Somebody is up again: their case is written and they are not down any more, both or neither
 ---@param case table|nil nil when it is not kept
-function Config.DatabaseUp(identifier, id, case)
+---@param again boolean|nil it was tried before, and maybe only the answer got lost
+function Config.DatabaseUp(identifier, id, case, again)
     local queries = { { ("DELETE FROM `%s` WHERE `identifier` = ? AND `id` = ?"):format(DOWNS), { identifier, id } } }
-    if case then
-        local query, values = insertCase(case)
-        queries[2] = { query, values }
+    if case and not (again and hasCase(case.id)) then
+        insertCase(queries, case)
     end
     if ask("transaction", queries) ~= true then
         error("the case could not be written", 0)
@@ -177,9 +275,141 @@ function Config.DatabaseUp(identifier, id, case)
 end
 
 --@ A treatment of somebody who was not down
-function Config.DatabaseCase(case)
-    local query, values = insertCase(case)
-    ask("query", query, values)
+---@param again boolean|nil it was tried before, and maybe only the answer got lost
+function Config.DatabaseCase(case, again)
+    if again and hasCase(case.id) then
+        return
+    end
+    local queries = {}
+    insertCase(queries, case)
+    if ask("transaction", queries) ~= true then
+        error("the case could not be written", 0)
+    end
+end
+
+--@ Old cases, the newest first
+---@param filter table { medic, patient, zone, from, to, hows = integer[], ended, id, limit } ended and id are the last case that was seen
+---@return table[]
+function Config.DatabaseHistory(filter)
+    local from, where, values = ("`%s` c"):format(CASES), { "(c.`called` > 0 OR c.`medic` <> '')" }, {}
+    local function only(text, ...)
+        where[#where + 1] = text
+        for _, value in ipairs({ ... }) do
+            values[#values + 1] = value
+        end
+    end
+    if filter.medic then
+        from = ("`%s` r JOIN `%s` c ON c.`id` = r.`case`"):format(CREW, CASES)
+        only("r.`medic` = ?", filter.medic)
+    end
+    if filter.patient then
+        only("c.`patient` = ?", filter.patient)
+    end
+    if filter.zone then
+        only("c.`zone` = ?", filter.zone)
+    end
+    if filter.from then
+        only("c.`ended` >= ?", filter.from)
+    end
+    if filter.to then
+        only("c.`ended` <= ?", filter.to)
+    end
+    if filter.hows then
+        only(("c.`how` IN (%s)"):format(("?,"):rep(#filter.hows):sub(1, -2)), table.unpack(filter.hows))
+    end
+    if filter.ended and filter.id then
+        --@ Not as two ranges with OR: MariaDB 12.1 finds nothing when it reads those backwards
+        only("c.`ended` <= ? AND (c.`ended` < ? OR c.`id` < ?)", filter.ended, filter.ended, filter.id)
+    end
+    values[#values + 1] = filter.limit
+    local rows = ask("query", ([[
+        SELECT c.`id`, c.`how`, c.`patient`, c.`patient_name` AS `patientName`, c.`medic`, c.`medic_name` AS `medicName`, c.`since`, c.`called`, c.`taken`, c.`arrived`, c.`ended`,
+            c.`place`, c.`zone`, c.`fee`, c.`paid`, c.`step`, c.`bill`, c.`counts`, c.`mode`
+        FROM %s WHERE %s ORDER BY c.`ended` DESC, c.`id` DESC LIMIT ?
+    ]]):format(from, table.concat(where, " AND ")), values) or {}
+    local ids, known = {}, {}
+    for i, row in ipairs(rows) do
+        for _, field in ipairs({ "id", "how", "since", "called", "taken", "arrived", "ended", "fee", "paid", "step", "bill", "counts" }) do
+            row[field] = int(row[field])
+        end
+        row.crew, row.counts = {}, row.counts == 1
+        ids[i], known[row.id] = row.id, row
+    end
+    if #ids > 0 then
+        local crew = ask("query", ("SELECT `case`, `medic`, `name`, `role`, `taken`, `arrived` FROM `%s` WHERE `case` IN (%s) ORDER BY `role`, `taken`"):format(CREW, ("?,"):rep(#ids):sub(1, -2)), ids)
+        for _, member in ipairs(crew or {}) do
+            local row = known[int(member.case)]
+            row.crew[#row.crew + 1] = { medic = member.medic, name = member.name, role = int(member.role), taken = int(member.taken), arrived = int(member.arrived) }
+        end
+    end
+    return rows
+end
+
+local SUMS <const> = "SUM(`cases`) AS `cases`, SUM(`arrivals`) AS `arrivals`, SUM(`arrive`) AS `arrive`, SUM(`finish`) AS `finish`, SUM(`fees`) AS `fees`, SUM(`skips`) AS `skips`, SUM(`duty`) AS `duty`"
+
+local function sums(row)
+    for _, field in ipairs({ "cases", "arrivals", "arrive", "finish", "fees", "skips", "duty" }) do
+        row[field] = int(row[field])
+    end
+    return row
+end
+
+--@ What medics did between two days, both included. The most cases first
+---@param medic string|nil only one of them
+---@return table[] { medic, name, cases, arrivals, arrive, finish, fees, skips, duty }
+function Config.DatabaseSums(from, to, medic, limit)
+    local values = { from, to, limit or 500 }
+    if medic then
+        table.insert(values, 3, medic)
+    end
+    local rows = ask("query", ([[
+        SELECT `medic`, SUBSTRING_INDEX(GROUP_CONCAT(`name` ORDER BY `day` DESC SEPARATOR '\n'), '\n', 1) AS `name`, %s
+        FROM `%s` WHERE `day` BETWEEN ? AND ? %s GROUP BY `medic` ORDER BY `cases` DESC, `medic` LIMIT ?
+    ]]):format(SUMS, DAYS, medic and "AND `medic` = ?" or ""), values) or {}
+    for _, row in ipairs(rows) do
+        sums(row)
+    end
+    return rows
+end
+
+--@ All of them together on one day
+function Config.DatabaseDay(day)
+    local rows = ask("query", ("SELECT %s FROM `%s` WHERE `day` = ?"):format(SUMS, DAYS), { day })
+    return sums(rows and rows[1] or {})
+end
+
+--@ How long a medic was on duty on a day, and how often they did not take a case
+---@return integer duty, integer skips
+function Config.DatabaseDuty(day, medic)
+    local rows = ask("query", ("SELECT `duty`, `skips` FROM `%s` WHERE `day` = ? AND `medic` = ?"):format(DAYS), { day, medic })
+    local row = rows and rows[1]
+    return row and int(row.duty) or 0, row and int(row.skips) or 0
+end
+
+--@ Both numbers of the day so far, not what came on top, so writing them twice is the same as once
+function Config.DatabaseDutySave(day, medic, name, duty, skips)
+    ask("query", ([[
+        INSERT INTO `%s` (`day`, `medic`, `name`, `duty`, `skips`) VALUES (?, ?, ?, ?, ?)
+        ON DUPLICATE KEY UPDATE `name` = VALUES(`name`), `duty` = GREATEST(`duty`, VALUES(`duty`)), `skips` = GREATEST(`skips`, VALUES(`skips`))
+    ]]):format(DAYS), { day, medic, name, duty, skips })
+end
+
+---@return table[] { patient, name, reason, by, byName, at }
+function Config.DatabaseMarked()
+    local rows = ask("query", ("SELECT `patient`, `name`, `reason`, `by`, `by_name` AS `byName`, `at` FROM `%s`"):format(MARKED)) or {}
+    for _, row in ipairs(rows) do
+        row.at = int(row.at)
+    end
+    return rows
+end
+
+function Config.DatabaseMark(entry)
+    ask("query", ("REPLACE INTO `%s` (`patient`, `name`, `reason`, `by`, `by_name`, `at`) VALUES (?, ?, ?, ?, ?, ?)"):format(MARKED),
+        { entry.patient, entry.name, entry.reason, entry.by, entry.byName, entry.at })
+end
+
+function Config.DatabaseUnmark(patient)
+    ask("query", ("DELETE FROM `%s` WHERE `patient` = ?"):format(MARKED), { patient })
 end
 
 --@ The way of a fee, see server/fees.lua
@@ -218,6 +448,7 @@ end
 ---@return integer deleted
 function Config.DatabaseClean(before)
     ask("update", ("DELETE FROM `%s` WHERE `here` = 0 AND `seen` < ? LIMIT 5000"):format(DOWNS), { before })
+    ask("update", ("DELETE FROM `%s` WHERE `ended` < ? LIMIT 5000"):format(CREW), { before })
     return int(ask("update", ("DELETE FROM `%s` WHERE `ended` < ? AND `step` = 0 LIMIT 5000"):format(CASES), { before }))
 end
 

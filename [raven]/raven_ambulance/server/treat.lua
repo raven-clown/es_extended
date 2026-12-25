@@ -119,7 +119,7 @@ local function use(player, rule)
     return true
 end
 
---@ A revive of the same patient by the same medic shortly after is written down, but not counted for the medic
+--@ The same patient treated by the same medic shortly after is written down, but not counted for the medic
 local function counts(player, patient)
     local key, now = player.identifier .. " " .. patient.identifier, os.time()
     if helped[key] and now - helped[key] < settings.again then
@@ -179,7 +179,7 @@ local function care(player, targetId, rule)
     end
     Cases.close(patient.identifier, nil, {
         id = Cases.number(), how = Wire.END[rule.name], patient = patient.identifier, patientName = patient.name(), medic = player.identifier, medicName = player.name(), since = now, ended = now,
-        x = at.x, y = at.y, z = at.z, fee = rule.price, step = Fees.first(rule.price), counts = true,
+        x = at.x, y = at.y, z = at.z, fee = rule.price, step = Fees.first(rule.price), counts = counts(player, patient),
     })
     TriggerEvent("raven_ambulance:treated", player.source, targetId, rule.name)
     RavenHooks.run("Treated", player.source, targetId, rule.name)
@@ -246,7 +246,11 @@ local function treat(player, name, targetId, extra)
     local price, targets = nil, { targetId }
     if name == "revive" then
         price = settings.prices[math.tointeger(extra) or 0]
-        if not price then
+        if features.zones and extra == 0 then
+            local at = targetId and Down.coords(targetId)
+            local zone = at and MedicZones.at(settings.zones, at.x, at.y)
+            price = zone and settings.zones[zone] or settings.prices[1]
+        elseif not price or features.zones and not price.always then
             Config.FrameworkFlag(medicId, "sent a price that does not exist")
             return false, "not_now"
         end

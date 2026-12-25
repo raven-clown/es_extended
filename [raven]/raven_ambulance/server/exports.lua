@@ -1,6 +1,6 @@
 --@ What other scripts on the server can use, see README
 
-local Down, Medics, Modes, Calls = MedicDown, MedicMedics, MedicModes, MedicCalls
+local Down, Medics, Modes, Calls, Cases, Records, Dispatch = MedicDown, MedicMedics, MedicModes, MedicCalls, MedicCases, MedicRecords, MedicDispatch
 
 local settings <const>, features <const> = Medics.book.settings, Medics.book.features
 --@ How a script may bring somebody back, everything else is a script
@@ -78,6 +78,70 @@ exports("call", function(playerId, who)
         return Calls.gang(id(playerId))
     end
     return Calls.medic(id(playerId))
+end)
+
+--@ Cases that wait or have a medic, Features.dispatch
+---@return table[] { id, patients = { { id, playerId, identifier, name } }, medics, coords, called, zone, want, note }
+exports("getCases", function()
+    local out = {}
+    for i, job in ipairs(Dispatch.sorted()) do
+        out[i] = Dispatch.public(job)
+    end
+    return out
+end)
+
+--@ Gives a case to a medic, as if they had taken it out of the list
+---@return boolean ok, string|nil why
+exports("acceptCase", function(playerId, caseId)
+    local job = Dispatch.of(math.tointeger(tonumber(caseId)))
+    return Dispatch.take(id(playerId), job and job.n)
+end)
+
+--@ A case without a player who is down
+---@param case table { name, coords, seconds, note, bucket }
+---@return integer|false id, string|nil why
+exports("addCase", function(case)
+    local at = type(case) == "table" and case.coords
+    local x, y, z = nil, nil, nil
+    if at then
+        x, y, z = tonumber(at.x), tonumber(at.y), tonumber(at.z)
+    end
+    if not features.dispatch then
+        return false, "the feature dispatch is off"
+    elseif not x or not y or not z then
+        return false, "coords is no place"
+    end
+    return Dispatch.add({
+        name = tostring(case.name or ""):sub(1, 60), coords = { x = x, y = y, z = z }, seconds = tonumber(case.seconds), note = tostring(case.note or case.name or ""):sub(1, 60),
+        bucket = tonumber(case.bucket),
+    })
+end)
+
+--@ Ends a case of addCase
+---@param playerId integer|nil the medic who did it, the case counts for them
+---@return boolean closed
+exports("closeCase", function(caseId, playerId)
+    return Dispatch.close(math.tointeger(tonumber(caseId)), id(playerId))
+end)
+
+--@ Old cases, the newest first. Waits for the database, so call it in a thread
+---@param filter table|nil { medic, patient, zone, from, to, how, failed, limit } identifiers and moments of os.time
+---@return table[]
+exports("getHistory", function(filter)
+    local rows = Config.DatabaseHistory(Records.filter(filter))
+    for i, row in ipairs(rows) do
+        rows[i] = Cases.public(row)
+    end
+    return rows
+end)
+
+--@ What a medic did between two moments, whole days. Waits for the database
+---@param medic integer|string a player id or an identifier
+---@return table|nil { cases, arrive, finish, skips, duty, fees } arrive and finish are averages, duty is seconds
+exports("getMedicStats", function(medic, from, to)
+    local player = type(medic) == "number" and Config.FrameworkPlayer(medic) or nil
+    local identifier = player and player.identifier or type(medic) == "string" and medic or nil
+    return identifier and Records.of(identifier, from, to) or nil
 end)
 
 ---@param mode table see README

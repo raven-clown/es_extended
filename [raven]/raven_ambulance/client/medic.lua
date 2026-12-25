@@ -83,10 +83,19 @@ local function onNearest(name, meters, down, extra)
     ask(name, id, extra)
 end
 
+--@ With a price for each zone there is only that one, and the prices that can always be chosen. 0 is the price of the zone, the server
+--@ looks where the patient is
 local function prices()
     local rows = {}
+    if features.zones then
+        local at = GetEntityCoords(PlayerPedId())
+        local zone = settings.zones[MedicZones.at(settings.zones, at.x, at.y) or 0] or settings.prices[1]
+        rows[1] = { label = zone.label, right = money(zone.price), rightStyle = "strong", value = 0 }
+    end
     for i, entry in ipairs(settings.prices) do
-        rows[i] = { label = entry.label, right = money(entry.price), rightStyle = "strong", value = i }
+        if not features.zones or entry.always then
+            rows[#rows + 1] = { label = entry.label, right = money(entry.price), rightStyle = "strong", value = i }
+        end
     end
     open("price", L.menu_price, rows, function(value)
         closeAll()
@@ -115,6 +124,10 @@ local function stock(rule)
 end
 
 local RUN <const> = {
+    dispatch = function()
+        closeAll()
+        MedicWindow.open()
+    end,
     card = function()
         onNearest("card", settings.reach.card, nil)
     end,
@@ -150,6 +163,9 @@ local function rows()
     local out = {}
     local function add(name, right)
         out[#out + 1] = { label = L["menu_" .. name], right = right, value = name }
+    end
+    if MedicWindow.on() then
+        add("dispatch")
     end
     if features.card then
         add("card")
@@ -308,9 +324,10 @@ function Menu.job(job)
     if not medic then
         closeAll()
     end
+    MedicWindow.job(medic)
 end
 
-local any = false
+local any = MedicWindow.on()
 for _, name in ipairs({ "card", "revive", "group", "heal", "saline", "bill", "carry", "gather" }) do
     any = any or features[name] ~= false
 end

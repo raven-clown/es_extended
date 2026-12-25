@@ -10,10 +10,11 @@ local OPTIONS <const> = {
     call = {}, gang = {}, move = {}, giveup = {}, expire = {}, events = {},
     card = {}, revive = {}, group = {}, heal = {}, saline = {}, bill = {}, carry = {}, gather = {},
     desk = {},
+    dispatch = { "queue", "corner", "more" }, zones = {}, history = {}, stats = {}, blacklist = {}, calm = {},
 }
 
 --@ Off until somebody turns them on
-local OFF <const> = { desk = true }
+local OFF <const> = { desk = true, dispatch = true, zones = true, history = true, stats = true, blacklist = true, calm = true }
 
 local function has(list, value)
     for _, entry in ipairs(list) do

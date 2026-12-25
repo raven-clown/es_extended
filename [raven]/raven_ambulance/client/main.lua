@@ -59,3 +59,9 @@ end)
 exports("openMenu", function()
     return Menu.open()
 end)
+
+--@ Opens the window of the medics, or closes it when it is open
+---@return boolean opened
+exports("openDispatch", function()
+    return MedicWindow.open()
+end)

@@ -105,9 +105,21 @@ test("the right side has the medics on duty, and how far one is after a call", (
   assert.deepEqual([along(0, 1500), along(750, 1500), along(9000, 1500)], [0, 0.5, 1]);
 });
 
+test("with the dispatch the right side says where the call stands, only after one", () => {
+  const called = down({ called: true });
+  assert.deepEqual(side(called, 640, { kind: "coming", a: "Rosa Imani", b: 320 }), { kind: "near", value: 320, name: "Rosa Imani" });
+  assert.deepEqual(side(called, 640, { kind: "place", a: 2, b: 5 }), { kind: "place", value: 2 });
+  assert.deepEqual(side(called, 640, { kind: "again" }), { kind: "again", value: 0 });
+  assert.deepEqual(side(called, 640, null), { kind: "near", value: 640 });
+  assert.deepEqual(side(down(), 640, { kind: "place", a: 2 }), { kind: "duty", value: 3 });
+});
+
 test("the page asks for the texts of the config, and for all of them", () => {
   const src = new URL("../src/", import.meta.url);
   const asked = new Set(["respawn", "help", "leave", "custom", "until_up", "until_back", "waiting", "ready"]);
+  for (const name of ["dispatch", "history", "stats", "blacklist"]) asked.add(`tab_${name}`);
+  for (const name of ["take", "pass", "more", "release"]) asked.add(`do_${name}`);
+  for (const name of ["expired", "giveup", "respawn", "leave", "admin", "item", "script", "desk", "accepted"]) asked.add(`end_${name}`);
   for (const file of readdirSync(src, { recursive: true }).map((name) => name.replaceAll("\\", "/"))) {
     if (!/\.(js|svelte)$/.test(file) || file.endsWith("mock.js")) continue;
     for (const [, key] of readFileSync(new URL(file, src), "utf8").matchAll(/\b(?:L|locale)\.(\w+)/g)) asked.add(key);

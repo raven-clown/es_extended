@@ -79,9 +79,13 @@ export function lives(mode, locale) {
 // Where the medic stands on the line, 0 is next to the player and 1 the far end
 export const along = (meters, most) => Math.max(0, Math.min(1, (Number(meters) || 0) / Math.max(1, most)));
 
-// The right side: how far the next medic is once they were called, before that how many are on duty
-export function side(view, near) {
+// The right side: how far the next medic is once they were called, before that how many are on duty. With the dispatch there is a line:
+// the own place in it, who is coming, or that another medic is looked for
+export function side(view, near, line) {
   if (!view.canCall) return { kind: null, value: 0 };
+  if (view.called && line?.kind === "coming") return { kind: "near", value: Number(line.b) || 0, name: line.a };
+  if (view.called && line?.kind === "place") return { kind: "place", value: Number(line.a) || 1 };
+  if (view.called && line?.kind === "again") return { kind: "again", value: 0 };
   if (view.called && typeof near === "number") return { kind: "near", value: near };
   return { kind: "duty", value: Number(view.medics) || 0 };
 }

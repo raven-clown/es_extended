@@ -103,6 +103,25 @@ function Config.Gang.members(playerId, types)
     return found and out or nil
 end
 
+Config.Phone = {}
+
+---@return boolean
+function Config.Phone.here()
+    return GetResourceState("raven_phone") == "started"
+end
+
+--@ The number of somebody who called, for the window of the medics. nil shows none
+---@param identifier string
+---@return string|nil
+function Config.Phone.number(identifier)
+    local answered, number = Config.Call("raven_phone", "getNumber", identifier)
+    if not answered or not number then
+        return nil
+    end
+    local told, text = Config.Call("raven_phone", "formatNumber", number)
+    return tostring(told and text or number)
+end
+
 Config.Carry = {}
 
 ---@return boolean
