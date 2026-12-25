@@ -1,5 +1,6 @@
 local State, Views, Office, Clock, Cards, Stories = GangState, GangViews, GangOffice, GangClock, GangCards, GangStories
 local Cars, Vaults, Together = GangCars, GangVaults, GangTogethers
+local Stores, Shops, Welfares = GangStores, GangShops, GangWelfares
 local Rules, Council, Story = GangRules, GangCouncil, GangStory
 local book = State.book
 local notice = RavenNotice.new(Config.Locale)
@@ -358,6 +359,35 @@ function LOOK.stored(person, gangId, key, before)
     return Vaults.history(gang, key, math.type(before) == "integer" and before or nil)
 end
 
+--@ The shop and the welfare are for members, whatever their rights are
+function LOOK.shop(person, gangId)
+    local gang, member = mine(person, gangId)
+    if not gang or not State.on("tickets", gang) then
+        return nil, gang and "cannot" or "no_gang"
+    end
+    return Shops.page(gang, member)
+end
+
+function LOOK.welfare(person, gangId)
+    person.watch = person.watch or {}
+    person.watch.welfare = nil
+    local gang, member = mine(person, gangId)
+    if not gang or not State.on("welfare", gang) then
+        return nil, gang and "cannot" or "no_gang"
+    end
+    person.watch.welfare = gang.id
+    return Welfares.page(gang, member)
+end
+
+--@ Who took what out of the welfare store
+function LOOK.taken(person, gangId, before)
+    local gang = mine(person, gangId)
+    if not gang or not State.on("welfare", gang) or not State.on("history", gang) then
+        return nil, gang and "cannot" or "no_gang"
+    end
+    return Office.page(gang.id, "welfare", math.type(before) == "integer" and before or nil, false)
+end
+
 LOOK.waits = listed("see", Office.waits)
 LOOK.gone = listed("see", Office.gone)
 LOOK.log = listed("log", function(before)
@@ -565,6 +595,38 @@ function ACT.vault_open(person, gangId, key)
         return nil, why
     end
     return Vaults.open(gang, me, key)
+end
+
+function ACT.ticket_trade(person, gangId, n, times)
+    local gang, _, actor = asMember(person, gangId, "ticket_trade", "tickets")
+    if not gang then
+        return nil, "no_gang"
+    end
+    return Shops.trade(actor, gang, n, times)
+end
+
+function ACT.shop_buy(person, gangId, n, times, to)
+    local gang, _, actor = asMember(person, gangId, "shop_buy", "shop")
+    if not gang then
+        return nil, "no_gang"
+    end
+    return Shops.buy(actor, gang, n, times, to or nil)
+end
+
+function ACT.welfare_sign(person, gangId)
+    local gang, me, actor = asMember(person, gangId, nil, "welfare")
+    if not gang then
+        return nil, "no_gang"
+    end
+    return Welfares.sign(actor, gang, me)
+end
+
+function ACT.welfare_take(person, gangId, kind, name, count)
+    local gang, me, actor = asMember(person, gangId, "welfare_take", "welfare")
+    if not gang then
+        return nil, "no_gang"
+    end
+    return Welfares.take(actor, gang, me, kind, name, count)
 end
 
 function ACT.radio(person, gangId)
@@ -859,6 +921,8 @@ Config.DatabaseReady(function()
         Cars.load()
         Cars.start()
         Vaults.load()
+        Stores.load()
+        Welfares.load()
         State.ready = true
     end)
     if not ok then

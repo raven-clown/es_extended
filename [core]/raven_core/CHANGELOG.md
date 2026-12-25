@@ -2,6 +2,20 @@
 
 All notable changes to this core. Versions follow [semantic versioning](https://semver.org).
 
+## [3.12.0] - 2026-12-25
+
+### Added
+- `Weapons.OnHit` checks the weapon on every hit, reason `weaponHit`. See [the manual](docs/anticheat.md#weapons-on-every-hit)
+- `Entities.BlockedSets` and `config/server/modelsets.lua`: ready lists of huge vehicles, scenery and stunt track pieces nobody can create, reason `entityModel`. See [the manual](docs/anticheat.md#model-lists)
+- `Entities.Ambient` for servers without random peds and traffic, reason `entityAmbient`. See [the manual](docs/anticheat.md#random-peds-and-traffic)
+- `Events.EngineBlock`: events of the game the server throws away. Needs two lines in `server.cfg`. See [the manual](docs/anticheat.md#events-of-the-game-no-script-sees)
+
+All four are off, and the three reasons stay a log until `Actions` names them
+
+### Changed
+- `report` answers `true` during the cooldown too, so the resource that asked does not print a line of its own each time. What came meanwhile is written as one line at the end of the cooldown, or when the player leaves
+- A `kick` or `ban` that `Actions` names for a reported reason happens once per player, also when many reports come at the same moment
+
 ## [3.11.0] - 2026-12-25
 
 ### Added

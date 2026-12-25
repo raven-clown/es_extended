@@ -29,9 +29,13 @@ if not byBucket[0] then
     byBucket[0] = list.main
 end
 
+--@ [bucket] = true where the config asks for random peds and traffic
+Core.PopulatedBuckets = {}
+
 local function configure(bucket, dimension)
     if dimension.population ~= nil then
         SetRoutingBucketPopulationEnabled(bucket, dimension.population == true)
+        Core.PopulatedBuckets[bucket] = dimension.population == true or nil
     end
 
     if dimension.lockdown then

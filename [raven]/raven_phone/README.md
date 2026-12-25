@@ -146,7 +146,7 @@ Opening the app puts the phone away. The player looks through the camera with th
 - The picture is taken with the full height of the screen, also in a small frame, and saved in the size of `Config.Pictures`
 - Only the game is on a picture, nothing that other resources draw as a page. What a resource draws into the game itself, like markers, is on it. Hide that in the hooks `CameraOn` and `CameraOff` of `config/functions/config.functions.client.lua`, or ask the export `isCameraOpen`
 - The camera does not start while somebody swims, falls or while another resource shows a camera of its own, and it stops when they swim or fall
-- A call, an alarm or an offer of somebody nearby brings the phone back. The camera goes on when that is over
+- A call, an alarm or an offer of somebody nearby brings the phone back with its home screen. The camera goes on when that is over, unless the player did something else on the phone or put it away
 - Pictures of the camera count towards the 60 pictures and the 20 an hour like every other one
 - A filter changes the picture itself. An edited picture is a new one, the old one stays
 - Deleting takes a picture away from everybody: profile, contacts, messages, posts. It waits in the trash for the `trashDays` of `config.pictures.lua` and only the owner sees it there. Its address stops working at once, but whoever looked at it before can have it in the memory of their game for up to a day. When it comes back, messages and posts show it again

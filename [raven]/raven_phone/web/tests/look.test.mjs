@@ -82,3 +82,12 @@ test("the frame on the whole picture shows what will be saved", () => {
       }
     }
 });
+
+test("the camera comes back after a call unless the player went on without it", () => {
+  assert.equal(L.comeBack({ seen: true, wanted: true, busy: false }), "wait");
+  assert.equal(L.comeBack({ seen: true, wanted: false, busy: false }), "open");
+  for (const wanted of [true, false]) {
+    assert.equal(L.comeBack({ seen: true, wanted, busy: true }), "no");
+    assert.equal(L.comeBack({ seen: false, wanted, busy: false }), "no");
+  }
+});

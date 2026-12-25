@@ -7,6 +7,7 @@ local State, Views, Council, Deeds = GangState, GangViews, GangCouncil, GangDeed
 local book = State.book
 local SHOW <const> = 100
 local STAFF_MS <const> = 30000
+local REPORT_SECONDS <const> = 60
 
 local jobs, problems = Council.read(Config.Council.jobs)
 for _, text in ipairs(problems) do
@@ -84,8 +85,14 @@ end
 
 --@ The window has no button for this, unless they lost the job a moment ago
 function Office.report(person, what)
-    if State.on("council") and os.time() - (person.council or 0) > 300 then
-        Console.cheat("council", "%s (id %d, %s) asked the council for %s without being in it", person.name, person.source, person.identifier, what)
+    local now = os.time()
+    if not State.on("council") or now - (person.council or 0) <= 300 or now - (person.reported or 0) < REPORT_SECONDS then
+        return
+    end
+    person.reported = now
+    local detail = ("asked the council for %s without being in it"):format(what)
+    if not Config.FrameworkFlag or not Config.FrameworkFlag(person.source, detail) then
+        Console.cheat("council", "%s (id %d, %s) %s", person.name, person.source, person.identifier, detail)
     end
 end
 

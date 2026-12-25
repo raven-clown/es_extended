@@ -9,7 +9,8 @@
   import { itemPictures } from "../lib/logic.js";
 
   // The picture of an item. A sign for its kind while there is none. kind: 1 items, 2 money, 3 weapons
-  let { item, kind } = $props();
+  // bare: without the box behind it. --art sets the size
+  let { item, kind, bare = false } = $props();
 
   const pictures = $derived(itemPictures(app.config, item));
   let missing = $state(0);
@@ -32,7 +33,7 @@
   }
 </script>
 
-<span class="item-art">
+<span class="item-art" class:bare>
   <span class="sign" class:gone={shown}><Icon name={kind === 2 ? "coins" : kind === 3 ? "gun" : "box"} /></span>
   {#if pictures[missing]}
     {#key pictures[missing]}
@@ -45,11 +46,26 @@
   .item-art {
     position: relative;
     display: block;
-    width: 4rem;
-    height: 4rem;
+    width: var(--art, 4rem);
+    height: var(--art, 4rem);
     border-radius: 0.6rem;
     background: linear-gradient(180deg, rgba(255, 255, 255, 0.09), rgba(255, 255, 255, 0.035));
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07);
+  }
+
+  .bare {
+    background: none;
+    box-shadow: none;
+  }
+
+  .bare .sign {
+    color: rgba(255, 255, 255, 0.62);
+  }
+
+  .bare .sign :global(.icon) {
+    width: 68%;
+    height: 68%;
+    stroke-width: 1.1;
   }
 
   .sign,

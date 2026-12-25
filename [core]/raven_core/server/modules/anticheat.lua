@@ -700,6 +700,7 @@ end
 
 if entities.Enabled ~= false then
     local blockedModels = bothForms(entities.BlockedModels)
+    local setModels <const> = Core.BlockedSetModels
     local MISSION <const> = 7
 
     local kinds <const> = { [1] = entities.Peds or {}, [2] = entities.Vehicles or {}, [3] = entities.Objects or {} }
@@ -797,17 +798,40 @@ if entities.Enabled ~= false then
         end
 
         local rules = kinds[kind]
+        local set = setModels and setModels[model]
+        local ambient = not scripted and Core.Ambient ~= nil and Core.Ambient.watches(kind)
 
-        if not scripted or not owner or owner <= 0 or not rules or (kind == 1 and IsPedAPlayer(entity)) then
+        if not (scripted or set or ambient) or not owner or owner <= 0 or not rules or (kind == 1 and IsPedAPlayer(entity)) then
             return
         end
 
-        if take(serverPermits, model & 0xFFFFFFFF) then
+        --@ These permits are for everybody, traffic of the same model must not use them up
+        if scripted and take(serverPermits, model & 0xFFFFFFFF) then
             uncounted[entity] = true
             return
         end
 
         if take(authorized[owner], model & 0xFFFFFFFF) then
+            return
+        end
+
+        if set then
+            CancelEvent()
+
+            if scripted then
+                Core.Report(owner, "entityModel", ("%s %s of the set %s"):format(kindNames[kind], tostring(model), set))
+            end
+
+            return
+        end
+
+        if ambient then
+            if Core.Ambient.refuses(owner, kind, model, GetPlayerRoutingBucket(owner)) then
+                CancelEvent()
+            elseif Core.Leftovers then
+                Core.Leftovers.expect(entity, owner)
+            end
+
             return
         end
 

@@ -7,6 +7,7 @@
   import Contract from "./Contract.svelte";
   import EndStory from "./EndStory.svelte";
   import Form from "./Form.svelte";
+  import Goods from "./Goods.svelte";
   import Notice from "./Notice.svelte";
   import Past from "./Past.svelte";
   import People from "./People.svelte";
@@ -31,6 +32,9 @@
     car_unlock: CarUnlock,
     car_back: CarConfirm,
     car_lock: CarConfirm,
+    shop_buy: Goods,
+    ticket_trade: Goods,
+    welfare_take: Goods,
     kick: Confirm,
     lead: Confirm,
     leave: Confirm,

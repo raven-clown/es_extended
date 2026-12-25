@@ -32,6 +32,11 @@ class Store {
   // Counts up when something was moved in a vault of the gang that is looked at
   vaultTurn = $state(0);
   vaultTimer = 0;
+  // Counts up when somebody signed for the welfare or took something out of it
+  welfareTurn = $state(0);
+  welfareTimer = 0;
+  // Counts up after something was bought or handed in
+  shopTurn = $state(0);
   admin = $state(false);
   banner = $state.raw(null);
   dialog = $state.raw(null);
@@ -213,6 +218,16 @@ class Store {
       this.vaultTimer = 0;
       this.vaultTurn++;
     }, 800);
+  }
+
+  // The first signature shows at once, a whole gang that signs is read as rarely as its vehicles
+  welfareChanged() {
+    if (this.welfareTimer) return;
+    this.welfareTimer = setTimeout(() => {
+      this.welfareTimer = 0;
+      this.welfareAt = Date.now();
+      this.welfareTurn++;
+    }, Math.max(0, (this.welfareAt || 0) + 800 - Date.now()));
   }
 
   // Also while the window is shut

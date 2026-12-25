@@ -86,3 +86,6 @@ export function whole(width, height, frame, angle) {
 
 // Mirrored, the left side of the frame is the right side of the picture
 export const mirrored = (frame, angle, mirror) => (mirror ? { frame: { ...frame, x: 1 - frame.x - frame.w }, angle: -angle } : { frame, angle });
+
+// What a camera does that went away for a call: "open" comes back, "wait" is for later, "no" is never
+export const comeBack = ({ seen, wanted, busy }) => (!seen || busy ? "no" : wanted ? "wait" : "open");

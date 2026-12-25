@@ -23,6 +23,10 @@ return function(self, weaponName)
     end
 
     if weaponLabel then
+        if Core.WeaponLost then
+            Core.WeaponLost(self.source, weaponName)
+        end
+
         Core.MarkPlayerDirty(self.source)
         Core.Ledger(self, "weapon", weaponName, -1, 0, nil)
         self.triggerEvent("esx:removeInventoryItem", weaponLabel, false, true)

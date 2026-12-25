@@ -446,6 +446,10 @@ function Core.MeetsRequirement(xPlayer, require)
 end
 
 local flagged = {}
+--@ [playerId][reason] = { count, details, action } of reports that came during the cooldown
+local held = {}
+--@ [playerId][reason] = true once a report kicked or banned, a burst of them must not do it again before the player is gone
+local punished = {}
 local flagCooldown <const> = Config.AntiCheat and Config.AntiCheat.FlagCooldown or 10000
 local actions <const> = Config.AntiCheat and Config.AntiCheat.Actions or {}
 
@@ -487,7 +491,6 @@ end
 
 AddEventHandler("playerDropped", function()
     buckets[source] = nil
-    flagged[source] = nil
     forget(ESX.Players[source])
 end)
 
@@ -501,8 +504,97 @@ exports("flag", function(playerId, reason, detail)
     Core.Flag(playerId, reason:sub(1, 32), detail and tostring(detail):sub(1, 500) or nil)
 end)
 
+local HELD_DETAILS <const> = 5
+
+--@ Never in the middle of a letter, Thai ones take three bytes
+local function cut(text, size)
+    if #text <= size then
+        return text
+    end
+
+    while size > 0 and text:byte(size + 1) & 0xC0 == 0x80 do
+        size = size - 1
+    end
+
+    return text:sub(1, size)
+end
+
+--@ The first ones and the newest stay, so nothing pushes them all out
+local function addDetail(entry, detail)
+    local list <const> = entry.details
+
+    if not detail then
+        return
+    end
+
+    for i = 1, #list do
+        if list[i] == detail then
+            return
+        end
+    end
+
+    list[math.min(#list + 1, HELD_DETAILS)] = detail
+end
+
+local function writeHeld(playerId, reason, entry)
+    local detail = entry.details[1]
+
+    if entry.count > 1 then
+        for i = 1, #entry.details do
+            entry.details[i] = cut(entry.details[i], 90)
+        end
+
+        detail = ("%s (%d reports since the last line)"):format(detail and table.concat(entry.details, "; ") or "no detail", entry.count)
+    end
+
+    Core.Flag(playerId, reason, detail, entry.action)
+end
+
+--@ One line at the end of the cooldown for all that came meanwhile, so a different detail is not lost and nobody can fill the log
+local function hold(playerId, reason, detail, action)
+    local player = held[playerId]
+
+    if not player then
+        player = {}
+        held[playerId] = player
+    end
+
+    local entry = player[reason]
+
+    if entry then
+        entry.count = entry.count + 1
+        addDetail(entry, detail)
+        return
+    end
+
+    entry = { count = 1, details = { detail }, action = action }
+    player[reason] = entry
+
+    SetTimeout(math.max(0, flagged[playerId][reason] - GetGameTimer()) + 1, function()
+        if held[playerId] == player then
+            player[reason] = nil
+            writeHeld(playerId, reason, entry)
+        end
+    end)
+end
+
+AddEventHandler("playerDropped", function()
+    local playerId <const> = source
+    local player <const> = held[playerId]
+
+    held[playerId], flagged[playerId], punished[playerId] = nil, nil, nil
+
+    if player then
+        for reason, entry in pairs(player) do
+            writeHeld(playerId, reason, entry)
+        end
+
+        flagged[playerId] = nil
+    end
+end)
+
 ---A flag that Config.AntiCheat.Action never touches. It is a log until Actions names the reason
----@return boolean taken false when it was not written: held back by the cooldown, a player who is not here or values that do not fit
+---@return boolean taken false when nobody will hear of it: a player who is not here or values that do not fit
 function Core.Report(playerId, reason, detail)
     playerId = tonumber(playerId)
 
@@ -514,7 +606,30 @@ function Core.Report(playerId, reason, detail)
 
     local action = actions[reason]
 
-    return action == false or Core.Flag(playerId, reason, detail and tostring(detail):sub(1, 500) or nil, action or "log")
+    if action == false then
+        return true
+    end
+
+    action = action or "log"
+    detail = detail and cut(tostring(detail), 500) or nil
+
+    if action ~= "log" then
+        local done = punished[playerId]
+
+        if done and done[reason] then
+            action = "log"
+        else
+            done = done or {}
+            done[reason] = true
+            punished[playerId] = done
+        end
+    end
+
+    if not Core.Flag(playerId, reason, detail, action) then
+        hold(playerId, reason, detail, action)
+    end
+
+    return true
 end
 
 exports("report", Core.Report)

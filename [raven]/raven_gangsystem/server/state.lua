@@ -302,12 +302,13 @@ function State.tell(name, ...)
     TriggerEvent("raven_gangsystem:" .. name, ...)
 end
 
----@param entry table { target, before, after, title, log, reason, second } second is the other gang of the same deed
+---@param entry table { target, thing, note, before, after, title, log, reason, second } second is the other gang of the same deed. thing
+--- from GangGoods.pack or a note stand where the name of a player is otherwise
 function State.write(what, gang, actor, entry)
     entry = entry or {}
     Config.DatabaseWrite({
         gang = gang.id, at = os.time(), what = GangDeeds.id(what), council = not actor.council and 0 or entry.second and 2 or 1, actor = actor.identifier, actorName = actor.name,
-        target = entry.target, before = entry.before, after = entry.after,
+        target = entry.target or entry.thing or entry.note, before = entry.before, after = entry.after,
     })
     if entry.second then
         return
@@ -315,6 +316,12 @@ function State.write(what, gang, actor, entry)
     local fields = { { name = "Gang", value = ("%s (%s, %d)"):format(gang.name, gang.tag, gang.id) } }
     if entry.target then
         fields[#fields + 1] = { name = "Player", value = entry.target }
+    end
+    local thing = entry.thing and GangGoods.unpack(entry.thing)
+    if thing then
+        fields[#fields + 1] = { name = "What", value = thing.plate and ("%s, %s"):format(thing.name, thing.plate) or ("%d %s"):format(thing.count or 1, thing.name) }
+    elseif entry.note then
+        fields[#fields + 1] = { name = "Note", value = entry.note }
     end
     if entry.before or entry.after then
         fields[#fields + 1] = { name = "Change", value = ("%s > %s"):format(entry.before or "", entry.after or "") }

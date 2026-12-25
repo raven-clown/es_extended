@@ -13,11 +13,12 @@ Config.AntiCheat = {
     --@ projectile projectileSpam damage entity entitySpam entityLimit entityUnauthorized pedClone vehicle portal
     --@ fastMelee meleeReach clearTasksPlayer honeypot farmEarly farmFar farmUnstarted
     --@ secureEvent is not listed here, each secured event picks its own action (SecureEvents below)
+    --@ weaponHit, entityModel and entityAmbient (Weapons.OnHit, Entities.BlockedSets and Entities.Ambient) stay 'log' until you set them here
     --@ From raven_logs: logsStopped (the client stopped the log script), captureStopped (the client stopped the screen capture script),
     --@ captureBlocked (screen capture tests time out while the connection is fine)
     --@ From raven_guard: guardDecoy guardModifier guardAnim guardWeapon guardBones guardResource guardSilent guardMissing guardDevtools,
     --@ client reports that stay 'log' even when Action is 'kick'
-    --@ From raven resources with the same name: crafting gameshop minigames optimize stealjobs (used from far away, a win that was not possible,
+    --@ From raven resources with the same name: crafting gameshop minigames optimize stealjobs billing gangsystem phone (used from far away, a win that was not possible,
     --@ a slip of somebody else, props that are not allowed). These and every other reason sent with the report export stay 'log' until you set them here
     --@ false keeps a check quiet: no log, no console line, no action. What it blocks stays blocked
     --@ Every check punishes the player who sent the event, never the player something was attached to, so victims are not punished
@@ -35,6 +36,9 @@ Config.AntiCheat = {
         guardSilent = 'log',
         guardMissing = 'log',
         guardDevtools = 'log',
+        weaponHit = 'log',
+        entityModel = 'log',
+        entityAmbient = 'log',
         crafting = 'log',
         gameshop = 'log',
         minigames = 'log',
@@ -114,10 +118,30 @@ Config.AntiCheat = {
         Whitelist = {
             -- [`WEAPON_PETROLCAN`] = true,
         },
+        --@ Checks the weapon of every hit. Reason weaponHit
+        --@ Peds, vehicle weapons, collisions and bombs that go off later do not count. true = on with the values below
+        OnHit = {
+            Enabled = false,
+            Hits = 3, --@ Hits with weapons that are not in the loadout before a flag
+            Window = 30000, --@ within this many ms
+            Grace = 5000, --@ A weapon the server just took away does not count for this many ms
+            Block = false, --@ Also cancel these hits once Hits is reached
+        },
     },
 
     --@ Game network events cheaters use against other players
     Events = {
+        --@ Events of the game the server throws away before anybody gets them, no script sees them either. NAME = true
+        --@ Turn on one at a time and play on it for a while, a script of yours may need it. A wrong name is told in the console
+        --@ Needs in server.cfg: add_ace resource.raven_core command.block_net_game_event allow
+        --@ and the same line with command.unblock_net_game_event, or a name you take out works again only after the server restarted
+        EngineBlock = {
+            -- GIVE_PICKUP_REWARDS_EVENT = true, --@ Rewards of a pickup given to another player
+            -- ALTER_WANTED_LEVEL_EVENT = true, --@ Wanted level of another player
+            -- KICK_VOTES_EVENT = true, --@ Votes to kick of the original online mode
+            -- REPORT_MYSELF_EVENT = true, --@ Reports of the original online mode
+            -- REPORT_CASH_SPAWN_EVENT = true, --@ The same, about money on the ground
+        },
         BlockGiveWeapon = true, --@ giveWeaponEvent / removeWeaponEvent / removeAllWeaponsEvent
         BlockClearTasks = true, --@ clearPedTasksEvent with immediately (pulling people out of vehicles)
         --@ Soft clearPedTasksEvent aimed at another player's ped (cancelling what they do), reason clearTasksPlayer
@@ -287,6 +311,24 @@ Config.AntiCheat = {
         --@ Models that may never be created
         BlockedModels = {
             -- [`cargoplane`] = true,
+        },
+        --@ Ready lists of models, they are in config/server/modelsets.lua. Nobody can create them, whoever tries is reported as entityModel
+        --@ What authorizeEntity or allowServerEntity allowed goes through
+        BlockedSets = {
+            hugeVehicles = false, --@ Planes, airships and the submarine, also those the game makes itself
+            hugeScenery = false, --@ Ships, dock cranes, big wheels and windmills
+            trackPieces = false, --@ Ramps, loops, tubes, building blocks and giant balls of the stunt races, jumps of the arena
+        },
+        --@ Limits random peds and vehicles on servers that have none. Reason entityAmbient
+        --@ Only for servers without random peds and traffic (onesync_population false, or Config.Multipliers all 0). With them it stays off and the console says so
+        Ambient = {
+            Enabled = false,
+            Peds = true,
+            Vehicles = true,
+            Burst = 5, --@ This many of one player are fine, a few can come from the game or a script
+            Refill = 10000, --@ One more every this many ms
+            Block = false, --@ Also refuse those over the quota
+            TurnedOff = false, --@ true when a script of yours turns random peds and traffic off, the core can not see that
         },
         --@ Delete what a player created when a check kicks or bans them: peds, vehicles and objects their client scripts made
         --@ Stays in the world: what ESX.OneSync created, what authorizeEntity allowed, and vehicles another player sits in
