@@ -15,7 +15,7 @@
   import Vaults from "../components/Vaults.svelte";
   import Welfare from "../components/Welfare.svelte";
   import { app } from "../lib/store.svelte.js";
-  import { fill, has, memberActions, tabsOf, toneOf, typeOf } from "../lib/logic.js";
+  import { canEdit, fill, has, memberActions, tabsOf, toneOf, typeOf } from "../lib/logic.js";
 
   let { shown = true } = $props();
 
@@ -31,7 +31,7 @@
 
   const invite = $derived(view && app.config.invite && app.on("invite", gang) && may("invite"));
   const write = $derived(view && app.on("notice", gang) && may("notice"));
-  const edit = $derived(view && may("edit"));
+  const edit = $derived(view && may("edit") && canEdit(app.config, gang));
   const leave = $derived(view && !app.viewOnly && !leads && app.on("leave", gang));
   const disband = $derived(view && !app.viewOnly && leads && app.on("disband", gang));
 
@@ -57,7 +57,7 @@
       <div class="soft">{fill(t.type_tier, { type: typeOf(app.config, gang.type).label, tier: gang.tier })}</div>
       <div class="soft">{fill(t.online_of, { on: view.members.filter((m) => m.on).length, count: gang.count, most: gang.most + gang.spares })}</div>
       <Marks {gang} />
-      {#if gang.asks}<div class="marks"><span class="mark accent">{t.logo_waits}</span></div>{/if}
+      {#if gang.asks}<div class="marks"><span class="mark accent">{t.ask_mark}</span></div>{/if}
       <Rate {gang} />
       {#if gang.radio && app.on("radio", gang)}{#key gang.id}<Tune {gang} />{/key}{/if}
       {#if gang.notice && write}

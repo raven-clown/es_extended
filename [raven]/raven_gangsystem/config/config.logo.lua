@@ -1,6 +1,7 @@
 Config = Config or {}
 
---@ Logos gangs upload themselves, with logo and logoUpload = true in Config.Features. The form shows these numbers to the player
+--@ Logos gangs upload themselves, with logo and logoUpload = true in Config.Features. The form shows these numbers to the player.
+--@ Who may change a logo, what it costs and how long the next one waits is in config.fields.lua
 Config.Logo = {
     --@ Pixels a logo has on each side. A larger one is made smaller, one that is not square gets a transparent edge
     side = 512,
@@ -9,14 +10,7 @@ Config.Logo = {
     --@ KB of the file
     size = 512,
 
-    --@ What a new logo costs, with logoFee = true. The council does not pay. from is "gang" for the account of the gang in
-    --@ raven_banking, or money, bank or black_money of the member who changes it
-    price = 25000,
-    from = "gang",
-    --@ Days between two new logos of a gang, with logoWait = true
-    days = 7,
-
-    --@ Uploads of one player within an hour
+    --@ Uploads of one player within an hour, and how often one asks the council within an hour for anything with ask = true
     hourly = 10,
 
     --@ The folder in this resource, see config/functions/config.logos.server.lua to keep the files somewhere else

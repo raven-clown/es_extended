@@ -41,9 +41,13 @@ local NUMBERS <const> = {
     { "Logo.side", 64, 1024, 512, true },
     { "Logo.least", 1, 1024, 512, true },
     { "Logo.size", 16, 4096, 512, true },
+    { "Logo.hourly", 1, 1000, 10, true },
+}
+
+--@ Settings of before, see config.fields.lua. They are checked only where they are still there
+local OLD <const> = {
     { "Logo.price", 0, 1000000000000, 25000, true },
     { "Logo.days", 0, 3650, 7 },
-    { "Logo.hourly", 1, 1000, 10, true },
 }
 
 --@ { path, what it can be, value for a wrong one }
@@ -51,6 +55,9 @@ local CHOICES <const> = {
     { "Story.banner.who", { gangs = true, all = true }, "gangs" },
     { "Garage.gone", { leader = true, delete = true }, "leader" },
     { "Ranking.reset", { month = true, never = true }, "month" },
+}
+
+local OLD_CHOICES <const> = {
     { "Logo.from", { gang = true, money = true, bank = true, black_money = true }, "gang" },
 }
 
@@ -74,7 +81,15 @@ end
 ---@return string[] problems
 function Limits.fix(config)
     local problems = {}
-    for _, entry in ipairs(NUMBERS) do
+    local function with(list, old)
+        local out = table.move(list, 1, #list, 1, {})
+        for _, entry in ipairs(old) do
+            local at, key = find(config, entry[1])
+            out[#out + 1] = at[key] ~= nil and entry or nil
+        end
+        return out
+    end
+    for _, entry in ipairs(with(NUMBERS, OLD)) do
         local path, least, most, instead, whole = table.unpack(entry, 1, 5)
         local at, key = find(config, path)
         local value = at[key]
@@ -84,7 +99,7 @@ function Limits.fix(config)
             at[key] = instead
         end
     end
-    for _, entry in ipairs(CHOICES) do
+    for _, entry in ipairs(with(CHOICES, OLD_CHOICES)) do
         local at, key = find(config, entry[1])
         if not entry[2][at[key]] then
             local names = {}

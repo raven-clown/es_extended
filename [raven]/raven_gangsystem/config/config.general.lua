@@ -100,18 +100,14 @@ Config.Features = {
     --@ Members sign together and get things for the gang. See config.welfare.lua
     welfare = false,
 
+    --@ Any colour, picked or written as a code such as #3f78c8. Without it only those of Config.Colors
+    colorOwn = true,
+
     --@ Logos from html/logos, and from a link. Without them every gang has a badge of its tag, a shape and a colour
     logo = false,
     logoLink = false,
-    --@ Gangs upload a PNG of their own. See config.logo.lua, and Config.LogoBy for who may do it
+    --@ Gangs upload a PNG of their own. See config.logo.lua. Who may do it, and what it costs, is in config.fields.lua
     logoUpload = false,
-    --@ These three count for every new logo, wherever it is from. They do not count for the council.
-    --@ A new logo costs money
-    logoFee = false,
-    --@ Days between two new logos
-    logoWait = false,
-    --@ The council looks at a new logo before others see it. It needs the right logo in config.council.lua
-    logoAsk = false,
 
     --@ Items for members, and a job. See config/types
     cards = false,
@@ -149,18 +145,17 @@ Config.Tag = { least = 2, most = 4 }
 Config.NoticeLength = 200
 Config.ReasonLength = 80
 
---@ Hours before the leader can change name, tag, colour or badge again. The council does not wait. With logoWait = true a logo has
---@ days of its own
+--@ Hours before members can change the name, tag, colour, badge or logo again, as far as config.fields.lua lets them. The council does
+--@ not wait. A field with days of its own there does not count for these hours
 Config.EditHours = 24
 
---@ Colours a gang can choose, and the shapes of its badge: shield, hex, diamond, disc, flag, cut
+--@ Ready made colours, the first one is for a gang that did not choose. With colorOwn a gang takes any other as well. The shapes of
+--@ its badge are shield, hex, diamond, disc, flag and cut
 Config.Colors = { "#ce702e", "#d8a52c", "#5ca854", "#2c968c", "#3f78c8", "#7a62ce", "#c25594", "#8a92a0", "#c4443c", "#4a4f5c" }
 Config.Shapes = { "shield", "hex", "diamond", "disc", "flag", "cut" }
 
 --@ Files in web/public/logos, or html/logos of the built window, with their ending
 Config.Logos = {}
---@ Who may set a logo: "council" alone, or "leader" for the members with the right to change name and badge as well
-Config.LogoBy = "council"
 --@ Hosts a logo may come from, for example "i.imgur.com". Every player who looks at the gang loads the picture from there, so the
 --@ host sees their address. Empty allows none
 Config.LogoHosts = {}

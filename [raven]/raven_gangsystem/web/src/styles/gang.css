@@ -501,6 +501,11 @@ h3 {
   stroke-width: 3;
 }
 
+.badge.bright text {
+  fill: #10131b;
+  stroke: rgba(255, 255, 255, 0.35);
+}
+
 .mark {
   display: inline-flex;
   align-items: center;

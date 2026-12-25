@@ -212,6 +212,64 @@ test("only what changed is sent, and only the council sends its own fields", () 
   assert.deepEqual(L.changesOf({ ...before, most: 30 }, { ...before, tier: "F", marks: [] }, true), { tier: "F", most: false, marks: [] });
 });
 
+test("a form that is open follows the gang", () => {
+  const now = { name: "New", tag: "AA", color: "1", shape: "hex" };
+  const can = { name: { price: 5 }, tag: {}, logo: {}, color: {} };
+  const typed = { name: "Mine", tag: "BB", shape: "round", logo: "", tier: "F" };
+  assert.deepEqual(L.openOf(typed, now, can, () => false), { name: "Mine", tag: "BB", tier: "F" });
+  assert.deepEqual(L.openOf(typed, now, can, (name) => name === "name"), { tag: "BB", tier: "F" });
+  assert.deepEqual(L.openOf({ ...typed, name: "New" }, now, can, () => false), { tag: "BB", tier: "F" });
+});
+
+// The form with fields of its own, and the council with a right for each
+function form(fields, off = []) {
+  const rights = [...COUNCIL, "edit_name", "edit_tag", "edit_color", "edit_shape", "edit_logo"];
+  const config = make(off, { logos: ["wolf.png"], shapes: ["hex", "disc"], council: { rights, public: true } });
+  config.features.logo = !off.includes("logo");
+  for (const tier of config.types[0].tiers) tier.fields = { name: { by: "council" }, tag: { by: "council" }, color: { by: "council" }, shape: { by: "gang" }, logo: { by: "gang" }, ...fields };
+  return config;
+}
+const rightsOf = (config, ...names) => names.reduce((sum, name) => sum + 2 ** config.council.rights.indexOf(name), 0);
+
+test("the form has only the fields somebody can change", () => {
+  const paid = { by: "gang", price: 500, from: "gang", days: 3, ask: true };
+  assert.deepEqual(L.fieldsOf(form(), gang), { shape: {}, logo: {} });
+  assert.deepEqual(L.fieldsOf(form({ name: paid }), gang).name, { price: 500, from: "gang", days: 3, ask: true });
+  assert.deepEqual(Object.keys(L.fieldsOf(form({}, ["logo"]), gang)), ["shape"]);
+  assert.equal(L.canEdit(form({ shape: { by: "council" } }, ["logo"]), gang), false);
+  assert.equal(L.canEdit(form(), gang), true);
+});
+
+test("the council has every field with edit, or the single ones of its rights, and none of them costs anything", () => {
+  const config = form({ name: { by: "gang", price: 500, days: 3, ask: true }, color: { by: "nobody" } });
+  assert.deepEqual(L.fieldsOf(config, gang, { council: rightsOf(config, "edit") }), { name: {}, tag: {}, shape: {}, logo: {} });
+  assert.deepEqual(L.fieldsOf(config, gang, { council: rightsOf(config, "edit_color", "edit_logo") }), { logo: {} });
+  assert.equal(L.canEdit(config, gang, rightsOf(config, "see", "kick")), false);
+  const locked = form(Object.fromEntries(L.FIELDS.map((name) => [name, { by: "nobody" }])));
+  assert.deepEqual([L.canEdit(locked, gang, rightsOf(locked, "edit")), L.canEdit(locked, gang, rightsOf(locked, "edit_name")), L.canEdit(locked, gang)], [true, false, false]);
+});
+
+test("a gang is founded with its name and tag and what is free at once", () => {
+  const config = form({ name: { by: "nobody" }, shape: { by: "gang", price: 5 }, color: { by: "gang", days: 3 } });
+  assert.deepEqual(Object.keys(L.fieldsOf(config, gang, { founding: true })), ["name", "tag", "color", "logo"]);
+});
+
+test("the button has the whole price and says when all of it waits", () => {
+  const fields = { name: { price: 500, ask: true }, shape: { price: 7 }, logo: { price: 20, ask: true } };
+  assert.deepEqual(L.costOf(fields, { name: "A", shape: "hex" }), { price: 507, ask: false });
+  assert.deepEqual(L.costOf(fields, { name: "A", logo: "x" }), { price: 520, ask: true });
+  assert.deepEqual(L.costOf(fields, { logo: "" }), { price: 0, ask: false });
+  assert.deepEqual(L.costOf(fields, {}), { price: 0, ask: false });
+});
+
+test("the history says what was asked for", () => {
+  const t = { deed_field_ask: "Sent: {what}", deed_field_yes: "Allowed for {who}: {what}", field_name: "Name", field_color: "Colour" };
+  const config = make([], { deeds: ["field_ask", "field_yes"] });
+  const say = (row) => L.deedText(config, row, t, L.datesOf("en-GB"));
+  assert.equal(say({ what: 1, before: "name", after: "Night Hawks" }), "Sent: Name, Night Hawks");
+  assert.equal(say({ what: 2, who: "Ann", before: "color" }), "Allowed for Ann: Colour");
+});
+
 test("the leader keeps every right in the draft of the ranks", () => {
   const own = { ...gang, ranks: { leader: { label: "Boss", rights: [] }, deputy: { label: "Second", rights: ["kick"] } } };
   const draft = L.rankDraft(make(), own);
@@ -226,6 +284,21 @@ test("letters on the accent can be read", () => {
   assert.equal(L.onAccent("#e6e9f0"), "#10131b");
   assert.equal(L.toneOf("ce702e"), "206, 112, 46");
   assert.equal(L.toneOf("nonsense"), "138, 146, 160");
+});
+
+test("any colour can be behind white letters, the ready made ones stay as they are", () => {
+  for (const color of ["ce702e", "d8a52c", "5ca854", "2c968c", "3f78c8", "7a62ce", "c25594", "8a92a0", "c4443c", "4a4f5c"]) assert.equal(L.toneOf(color), L.rgbOf(color));
+  assert.equal(L.rgbOf("#FFFFFF"), "255, 255, 255");
+  const sum = (color) => L.toneOf(color).split(", ").reduce((all, v) => all + Number(v), 0);
+  assert.ok(sum("ffffff") < 600 && sum("ffff00") < 510 && sum("000000") > 120 && sum("0a0014") > 60);
+});
+
+test("a colour comes back from its code, its parts and the picker", () => {
+  assert.deepEqual(["#3F78C8", " 3f78c8 ", "38c", "#12345", "1234567", "red", ""].map(L.codeOf), ["3f78c8", "3f78c8", "3388cc", null, null, null, null]);
+  for (const color of ["000000", "ffffff", "ff0000", "00ff00", "0000ff", "3f78c8", "ce702e", "808080", "010203", "fefdfc", "c25594"]) assert.equal(L.hexFrom(L.hsvOf(color)), color);
+  assert.deepEqual(L.hsvOf("0000ff"), { h: 240, s: 1, v: 1 });
+  assert.equal(L.withPart("3f78c8", 0, "255"), "ff78c8");
+  assert.deepEqual([L.withPart("3f78c8", 1, 999), L.withPart("3f78c8", 2, ""), L.withPart("3f78c8", 2, "x"), L.partOf("3f78c8", 1)], ["3fffc8", "3f7800", "3f7800", 120]);
 });
 
 test("texts are filled in once and stay text", () => {
