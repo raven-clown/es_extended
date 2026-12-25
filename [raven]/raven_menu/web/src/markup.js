@@ -1,8 +1,11 @@
 // Texts of scripts carry <span style="color:...">, <b> and <br>. They are read here into plain pieces and never reach the page as HTML
 
-const TAG = /<(\/?)([a-z][a-z0-9]*)\b((?:"[^"]*"|'[^']*'|[^'">])*)>/gi;
+// A tag ends where the next one starts. Without that every "<" would be read to the end of the text
+const TAG = /<(\/?)([a-z][a-z0-9]*)\b((?:"[^"]*"|'[^']*'|[^'"<>])*)>/gi;
+// Nobody writes more tags inside of each other, the ones deeper down do not count
+const DEEP = 32;
 // What stands inside of these was never meant to be read
-const SILENT = /<(script|style|iframe|svg|template|noscript)\b[^>]*>[\s\S]*?(?:<\/\1\s*>|$)|<!--[\s\S]*?(?:-->|$)/gi;
+const SILENT = /<(script|style|iframe|svg|template|noscript)\b[^<>]*>[\s\S]*?(?:<\/\1\s*>|$)|<!--[\s\S]*?(?:-->|$)/gi;
 const COLOR = /^(#[0-9a-f]{3,8}|[a-z]{3,30}|(?:rgb|hsl)a?\([\d\s.,%/]{1,60}\))$/i;
 const ENTITIES = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: "\u00a0" };
 
@@ -41,8 +44,9 @@ export function read(source, colors = true) {
     const name = tag[2].toLowerCase();
     if (name === "br") out.push(colors ? { line: true } : { text: " " });
     else if (name !== "span" && name !== "b" && name !== "strong") continue;
-    else if (!tag[1]) open.push({ name, bold: name !== "span", color: name === "span" ? colorOf(tag[3]) : null });
-    else {
+    else if (!tag[1]) {
+      if (open.length < DEEP) open.push({ name, bold: name !== "span", color: name === "span" ? colorOf(tag[3]) : null });
+    } else {
       const last = open.map((one) => one.name).lastIndexOf(name);
       if (last >= 0) open.splice(last, 1);
     }

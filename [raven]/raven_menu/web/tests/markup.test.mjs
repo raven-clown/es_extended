@@ -52,12 +52,37 @@ test("without colours only plain text is left", () => {
   assert.deepEqual(read('<b>a</b><br><span style="color:red">b</span>', false), [{ text: "a" }, { text: " " }, { text: "b" }]);
 });
 
-test("a long text full of signs is read quickly", () => {
-  const start = performance.now();
-  read("<a ".repeat(20000));
-  read(`<b ${"'".repeat(20001)}`);
-  read("<!--".repeat(20000));
-  assert.ok(performance.now() - start < 1500, `${performance.now() - start} ms`);
+// Twice the text may take twice as long, on a slow computer too. The quickest of a few runs leaves out what else was going on
+const quickest = (work, text) => {
+  let least = Infinity;
+  for (let i = 0; i < 5; i++) {
+    const start = performance.now();
+    work(text);
+    least = Math.min(least, performance.now() - start);
+  }
+  return least;
+};
+const grows = (work, make) => {
+  const [once, twice] = [quickest(work, make(10000)), quickest(work, make(20000))];
+  assert.ok(twice < once * 3 + 5, `${make(2)}: ${once.toFixed(1)} ms, twice as much ${twice.toFixed(1)} ms`);
+};
+
+for (const part of ["<a ", '<a "', "<a \"'", "<a '\"' ", "<script ", "<!--", "<script></script ", "<b>x", "<span>x", "</b>", "&", "<a style="]) {
+  test(`a long text of ${part} takes no longer than its length`, () => grows(read, (many) => part.repeat(many)));
+}
+
+test("a long text of one tag, or of tags in each other, takes no longer than its length", () => {
+  grows(read, (many) => `<b ${"'".repeat(many + 1)}`);
+  grows(read, (many) => `<b style='${'style="'.repeat(many)}'>x`);
+  grows(read, (many) => `<b style="${"; ".repeat(many)}">x`);
+  grows(read, (many) => "<b>".repeat(many) + "<span>".repeat(many) + "</b>".repeat(many));
+});
+
+test("a sign without an end keeps what comes after it", () => {
+  assert.deepEqual(read("<a <b>x</b>"), [{ text: "<a " }, { text: "x", bold: true }]);
+  assert.deepEqual(read("<b x=1<2>c</b>"), [{ text: "<b x=1<2>c" }]);
+  assert.equal(plain("<script <b>x</b>"), "<script x");
+  assert.equal(plain('<span title="a<b>c">x</span>'), "x");
 });
 
 test("a cell has words and buttons", () => {
@@ -74,10 +99,6 @@ test("only the columns a script names have buttons", () => {
   assert.deepEqual(cell("John {{Money|delete}} Doe", false), [{ text: "John {{Money|delete}} Doe" }]);
 });
 
-test("a cell full of brackets is read quickly", () => {
-  const start = performance.now();
-  cell("{{|".repeat(40000));
-  cell("{{a|b".repeat(40000));
-  cell("{{a|b}}".repeat(40000));
-  assert.ok(performance.now() - start < 500, `${performance.now() - start} ms`);
+test("a cell full of brackets takes no longer than its length", () => {
+  for (const part of ["{{", "{{|", "{{a|b", "{{a|b}}"]) grows(cell, (many) => part.repeat(many));
 });
