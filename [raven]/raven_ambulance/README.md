@@ -37,15 +37,21 @@ These are used when they run:
 
 | Resource | For what |
 | --- | --- |
-| A menu for `ESX.UI.Menu.Open("default", ...)`, for example raven_menu | The menu of medics. Without one it does not open |
+| [raven_menu](../raven_menu/README.md), or another menu for `ESX.UI.Menu.Open("default", ...)` | The menu of medics. Without one it does not open |
 | [raven_billing](../raven_billing/README.md) 1.2.0 | Fees as bills. Without it cash is taken, as much as the player has |
 | [raven_banking](../raven_banking/README.md) | The account that gets the cash when raven_billing is missing |
 | [raven_gangsystem](../raven_gangsystem/README.md) | Calling the gang. Without it the button is gone |
 | raven_hold | Carrying. Without it the entry is gone |
 | [raven_notify](../raven_notify/README.md) | Messages, the bar while treating and the text at a place |
-| [raven_logs](../raven_logs/README.md) 1.14.0 | Logs. Without it they go to the Discord logs of the core |
+| [raven_logs](../raven_logs/README.md) | Logs, see below. Without it they go to the Discord logs of the core |
 
 [raven_useitems](../raven_useitems/README.md) 2.5.0 and [raven_admin](../raven_admin/README.md) 1.11.0 bring players back through raven_ambulance by themselves.
+
+raven_logs puts lines of a category it does not know under `default`. For a category of their own add this to `Config.Categories` in its `config/config.general.lua`:
+
+```lua
+ambulance = { webhook = "raven_logs_ambulance", color = "red", discord = false, keep = 90 },
+```
 
 ## Install
 

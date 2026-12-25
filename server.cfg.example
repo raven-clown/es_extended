@@ -155,7 +155,6 @@ set raven_logs_radio ""                                                  # raven
 set raven_logs_banking ""                                                # raven_banking, SQL only unless discord = true in raven_logs
 set raven_logs_billing ""                                                # raven_billing, SQL only unless discord = true in raven_logs
 set raven_logs_market ""                                                 # raven_market, SQL only unless discord = true in raven_logs
-set raven_logs_ambulance ""                                              # raven_ambulance, SQL only unless discord = true in raven_logs
 ## Key for the log page at http://<server>:30120/raven_logs/ (24 characters or more, empty keeps it closed).
 set raven_logs_token ""
 ## Public address of the log page, so Discord can show screenshots and link videos.
