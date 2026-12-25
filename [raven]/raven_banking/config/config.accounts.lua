@@ -36,6 +36,16 @@ Config.Colors = {
 --@           duty    true: money only leaves while they are on duty
 --@           change  false: rights and limits of the grades stay as they are here. Otherwise whoever has the right people changes them
 --@           give    a set, the most that can be given to grades and members in the game. The right people only comes from here
+--@ gangs     the account belongs to a gang, one for each. It is only there with Config.Features.gang. The bank makes it when a member
+--@           first looks at their accounts, and what a rank may do is chosen in the gang:
+--@           limits  how much one member takes out, bills count too: { [1] = {}, [3] = { once = 50000, day = 200000 } }. 1 is the leader,
+--@                   2 the rank below. A rank that is not in here has the limits of the closest one above it, {} is no limit
+--@           types   only these types of gangs, for example { "gang", "family" }. false is every type
+--@           rest    who gets what is left when a gang is gone for good: "leader" is the last leader, "job:police" or the number of an
+--@                   account as a text goes there. false leaves it in the account. While a gang can still be brought back the
+--@                   money waits for it
+--@           days    a gang that disappeared while the bank was stopped counts as gone after this long. Keep it longer than
+--@                   Config.KeepDisbanded of raven_gangsystem
 --@ main is the account every player has. Its money is the bank account of the framework
 
 Config.Accounts = {
@@ -104,5 +114,12 @@ Config.Accounts = {
                 grades = { [0] = "deposit", [3] = "spend", [4] = "manager" },
             },
         },
+    },
+    gang = {
+        enable = true,
+        label = "Gang account",
+        prefix = "300",
+        color = "violet",
+        gangs = { limits = {}, types = false, rest = "leader", days = 30 },
     },
 }

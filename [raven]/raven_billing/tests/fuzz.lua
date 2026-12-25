@@ -46,6 +46,12 @@ local function fuzz(seed, rounds, failRate)
                 CreateThread(function()
                     W.out.create(id, { amount = some(math.random(1, 1500)), agency = agency, minutes = math.random(0, 2), accept = math.random(6) == 1 or nil })
                 end)
+            elseif dice <= 30 then
+                local ref = math.random(4) == 1 and "again" .. math.random(20) or nil
+                CreateThread(function()
+                    local ok = W.out.payFor(id, some(math.random(2) == 1 and fresh(3 - id) or number), some(math.random(1, 700)), ({ "money", "bank", "1101" })[math.random(3)], ref)
+                    H.did.others = H.did.others + (ok and 1 or 0)
+                end)
             elseif dice <= 45 then
                 ask(id, "pay", some(number), some(math.random(1, 900)), ({ 1, 2, "1101", nil })[math.random(4)])
             elseif dice <= 52 then
@@ -108,11 +114,12 @@ local function fuzz(seed, rounds, failRate)
 end
 
 function H.fuzz(from, to, failRate)
-    H.did = { lowered = 0, plans = 0 }
+    H.did = { lowered = 0, plans = 0, others = 0 }
     for seed = from, to do
         fuzz(seed, 1000, failRate)
     end
-    assert(H.did.lowered > 10 and H.did.plans > 10, ("%d lowered, %d plans"):format(H.did.lowered, H.did.plans))
+    local seeds = to - from + 1
+    assert(H.did.lowered > seeds and H.did.plans > seeds and H.did.others > seeds * 4, ("%d lowered, %d plans, %d for others"):format(H.did.lowered, H.did.plans, H.did.others))
 end
 
 --@ The power goes out in the middle of everything
@@ -133,7 +140,7 @@ function H.crashes(from, to)
         for _ = 1, 60 do
             for id = 1, 2 do
                 if not W.down then
-                    local dice, number = math.random(7), math.random(1, W.nextBill)
+                    local dice, number = math.random(9), math.random(1, W.nextBill)
                     if dice == 1 then
                         CreateThread(function()
                             W.out.create(id, { amount = math.random(1, 600), agency = "police", minutes = 0 })
@@ -150,6 +157,10 @@ function H.crashes(from, to)
                         end)
                     elseif dice == 5 then
                         ask(id, "plan", 0, math.random(2, 5))
+                    elseif dice <= 7 then
+                        CreateThread(function()
+                            W.out.payFor(id, number, math.random(1, 300), dice == 6 and "money" or "bank")
+                        end)
                     else
                         ask(id, "pay", number, math.random(1, 500))
                     end

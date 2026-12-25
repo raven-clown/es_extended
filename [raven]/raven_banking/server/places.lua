@@ -7,6 +7,7 @@ local book <const> = BankAccounts.book
 
 local SLACK <const> = tonumber(Config.DistanceSlack) or 1.5
 local FAR <const> = tonumber(Config.CheatDistance) or 15.0
+local FAR_MS <const> = 60000
 local STATE <const> = "raven_banking"
 --@ Two ATMs next to each other are one place
 local SAME <const> = 3.0
@@ -21,6 +22,8 @@ local PLACING <const> = Config.Placing or {}
 local asked = {}
 --@ Staff who are placing one: { [playerId] = { place, till = os.time() } }
 local placing = {}
+--@ When somebody was last reported for using a place from far away: { [playerId] = GetGameTimer() }
+local strayed = {}
 --@ { index of the place, id, x, y, z, heading, number of its model }, the last two only for one that brings its prop
 local found = {}
 
@@ -115,8 +118,13 @@ function Places.barred(playerId, player, spot)
     local ped = GetPlayerPed(playerId)
     local gap = ped ~= 0 and #(GetEntityCoords(ped) - spot.coords) or nil
     if not gap or gap > spot.radius + SLACK then
-        if gap and gap > FAR then
-            Console.cheat("places", "%s (id %s) used %s from %d metres away", player.name(), playerId, place.name, math.floor(gap))
+        local now = GetGameTimer()
+        if gap and gap > FAR and (not strayed[playerId] or now - strayed[playerId] >= FAR_MS) then
+            strayed[playerId] = now
+            local detail, report = ("used %s from %d metres away"):format(place.name, math.floor(gap)), Config.FrameworkReport
+            if not (report and report(playerId, "bankingFar", detail)) then
+                Console.cheat("places", "%s (id %s) %s", player.name(), playerId, detail)
+            end
         end
         return "too_far"
     end
@@ -245,7 +253,7 @@ local function placeOf(name)
 end
 
 function Places.forget(playerId)
-    asked[playerId], placing[playerId] = nil, nil
+    asked[playerId], placing[playerId], strayed[playerId] = nil, nil, nil
 end
 
 if Config.ScanCommand then

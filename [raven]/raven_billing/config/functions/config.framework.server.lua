@@ -113,11 +113,12 @@ end
 
 --@ An event of the client that is checked before run(playerId, ...) gets it: not too often, not too big, with a character, alive
 ---@param entries integer|nil How many entries a table that is sent may have
-function Config.FrameworkEvent(name, run, entries)
+---@param always boolean|nil also while they are dead
+function Config.FrameworkEvent(name, run, entries, always)
     local ok, why = exports.raven_core:secureEvent(name, {
         rate = Config.RateLimit,
         payload = { args = 8, string = 1024, depth = 3, entries = entries or 32 },
-        alive = not Config.UseWhileDead,
+        alive = not always and not Config.UseWhileDead,
     }, function(playerId, ...)
         local args = table.pack(...)
         CreateThread(function()
@@ -127,6 +128,23 @@ function Config.FrameworkEvent(name, run, entries)
     if not ok then
         Console.error("events", "the event %s could not be registered: %s", name, tostring(why))
     end
+end
+
+--@ The core asks this export of ours before a player hands over or drops money: (playerId, account, amount, target) -> blocked, text.
+--@ raven_core before 3.11.0 can not ask, then only "given" of Features.guard is left
+---@param export string
+function Config.FrameworkGuard(export)
+    local function register()
+        pcall(function()
+            exports.raven_core:setMoneyGuard(export)
+        end)
+    end
+    register()
+    AddEventHandler("onResourceStart", function(name)
+        if name == "raven_core" then
+            register()
+        end
+    end)
 end
 
 --@ An event nobody ever sends, except somebody who tries out names

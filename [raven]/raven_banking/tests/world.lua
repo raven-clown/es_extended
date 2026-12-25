@@ -769,9 +769,22 @@ function W.database()
         end)
     end
     function Config.DatabaseOwnerOf(id)
+        local row = step(function()
+            return copy(find(W.accounts, "id", id))
+        end)
+        if row then
+            return row.owner, row.asker
+        end
+    end
+    function Config.DatabaseOfKind(kind, after, most)
         return step(function()
-            local row = find(W.accounts, "id", id)
-            return row and row.owner
+            local out = {}
+            for _, row in ipairs(W.accounts) do
+                if row.kind == kind and row.id > after and row.state == M.OPEN and #out < most then
+                    out[#out + 1] = forStaff(row)
+                end
+            end
+            return out
         end)
     end
     function Config.DatabaseRows(ids)
@@ -990,12 +1003,15 @@ function W.database()
         end
         return row
     end
-    function Config.DatabaseReach(who)
+    function Config.DatabaseReach(who, gangs)
         return step(function()
-            local out = {}
+            local out, theirs = {}, {}
+            for _, owner in ipairs(gangs) do
+                theirs[owner] = true
+            end
             for _, row in ipairs(W.accounts) do
                 local member = memberRow(row.id, who.uid)
-                if row.state == M.OPEN and (row.owner == who.identifier or row.owner == who.jobOwner or member and member.state == BankRights.MEMBER) then
+                if row.state == M.OPEN and (row.owner == who.identifier or row.owner == who.jobOwner or theirs[row.owner] or member and member.state == BankRights.MEMBER) then
                     out[#out + 1] = reached(row, who)
                 end
             end
@@ -1786,7 +1802,7 @@ local FILES <const> = {
     "shared/domain/number", "shared/domain/limits", "shared/domain/move", "shared/domain/office", "shared/domain/wire", "shared/domain/envelope", "shared/domain/features", "shared/domain/rights",
     "shared/domain/book", "shared/domain/search",
 }
-local SERVER <const> = { "locks", "people", "accounts", "history", "members", "changes", "main_account", "moves", "places", "main", "remote", "envelopes", "pin", "confirm", "goals", "favorites", "privacy", "slips", "approvals", "payroll", "schedules", "salaries", "sharing", "closing", "freeze", "admin", "exports", "clean" }
+local SERVER <const> = { "locks", "people", "accounts", "history", "members", "changes", "main_account", "moves", "places", "main", "remote", "bills", "gangs", "envelopes", "pin", "confirm", "goals", "favorites", "privacy", "slips", "approvals", "payroll", "schedules", "salaries", "sharing", "closing", "freeze", "admin", "exports", "clean" }
 
 function W.boot(change)
     handlers, threads = {}, {}
@@ -1827,6 +1843,7 @@ function W.boot(change)
     W.framework()
     W.database()
     load_module("raven_banking/config/functions/config.functions.server.lua")
+    load_module("raven_banking/config/functions/config.gangs.server.lua")
     if W.hooks then
         W.hooks(Config.Hooks)
     end

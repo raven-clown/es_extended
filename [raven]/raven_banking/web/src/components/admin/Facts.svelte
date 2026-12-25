@@ -19,9 +19,9 @@
     return `${day.getDate()} ${bank.months[day.getMonth()] ?? day.getMonth() + 1} ${day.getFullYear()}`;
   });
   const facts = $derived([
-    !account.job && { name: t("admin_player"), value: account.id ? fill(t("admin_id"), account.id) : t("admin_away"), here: Boolean(account.id) },
+    !account.job && !account.gang && { name: t("admin_player"), value: account.id ? fill(t("admin_id"), account.id) : t("admin_away"), here: Boolean(account.id) },
     { name: t("admin_opened"), value: date },
-    { name: t(account.job ? "grades" : "members"), value: account.job ? record.people.grades.length : inside },
+    !account.gang && { name: t(account.job ? "grades" : "members"), value: account.job ? record.people.grades.length : inside },
     bank.features.pin && { name: t("pin"), value: t(account.coded ? "admin_has_pin" : "admin_no_pin") },
     { name: t(account.job ? "admin_job" : "admin_owner"), value: account.job ?? account.owner, copy: "owner", long: true },
   ].filter(Boolean));
@@ -36,7 +36,7 @@
 
 <div class="facts">
   <div class="who">
-    {#if account.job}<span class="ic"><Icon name="badge" size={28} /></span>{:else}<Face name={account.person ?? account.owner} size={58} />{/if}
+    {#if account.job || account.gang}<span class="ic"><Icon name={account.gang ? "people" : "badge"} size={28} /></span>{:else}<Face name={account.person ?? account.owner} size={58} />{/if}
     <div class="names">
       <h3>{account.person ?? account.owner}</h3>
       <p>

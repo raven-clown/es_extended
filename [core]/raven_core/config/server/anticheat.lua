@@ -12,6 +12,7 @@ Config.AntiCheat = {
     --@ weaponEvent clearTasks explosion explosiveMelee particle particleAttach particleSpam fire fireAttach fireSpam
     --@ projectile projectileSpam damage entity entitySpam entityLimit entityUnauthorized pedClone vehicle portal
     --@ fastMelee meleeReach clearTasksPlayer honeypot farmEarly farmFar farmUnstarted
+    --@ score takes only false here, its action is Score.Action
     --@ secureEvent is not listed here, each secured event picks its own action (SecureEvents below)
     --@ weaponHit, entityModel and entityAmbient (Weapons.OnHit, Entities.BlockedSets and Entities.Ambient) stay 'log' until you set them here
     --@ From raven_logs: logsStopped (the client stopped the log script), captureStopped (the client stopped the screen capture script),
@@ -20,6 +21,7 @@ Config.AntiCheat = {
     --@ client reports that stay 'log' even when Action is 'kick'
     --@ From raven resources with the same name: crafting gameshop minigames optimize stealjobs billing gangsystem phone (used from far away, a win that was not possible,
     --@ a slip of somebody else, props that are not allowed). These and every other reason sent with the report export stay 'log' until you set them here
+    --@ vehicleSpeed, godmodeHit and cameraFar (Movement.Vehicles, GodMode.OnHit and Camera) are guesses and can only be 'log' or false
     --@ false keeps a check quiet: no log, no console line, no action. What it blocks stays blocked
     --@ Every check punishes the player who sent the event, never the player something was attached to, so victims are not punished
     --@ Do not set 'kick' or 'ban' for speed, fly or skin, they rely on estimates (standing on someone else's boat or train, or two colluding witnesses). Read the logs first
@@ -56,6 +58,51 @@ Config.AntiCheat = {
     --@ Do not log the same check for the same player again within this many ms. Default | 10000 @number
     FlagCooldown = 10000,
 
+    --@ Adds the flags of a player up, for many small ones that mean little alone. Reason score, exports.raven_core:getAntiCheatScore(playerId)
+    --@ Every flag that is written gives points, they fade to nothing within Minutes. Leaving and coming back does not empty it
+    Score = {
+        Enabled = false,
+        --@ At Limit points: 'log' | 'kick'. Never a ban, a score is a guess. Watch it on 'log' for a while first
+        Action = 'log',
+        Limit = 100,
+        Reasons = 3, --@ and at least this many different reasons, 2 or more. A group below is one reason
+        Repeat = 2, --@ The same reason again counts at most this many times its points
+        Minutes = 30,
+        Default = 20, --@ Points of a reason that is not in the list
+        --@ Points for each reason, 0 = does not count
+        Points = {
+            --@ Guesses that lag or somebody else can cause
+            teleport = 10, speed = 10, fly = 10, fastMelee = 10, meleeReach = 10, farmEarly = 10, farmFar = 10,
+            skin = 10, skinReport = 10, weaponskin = 10, weaponskinReport = 10, entityAmbient = 10, captureBlocked = 10,
+            --@ Hardly ever happens to an honest player
+            honeypot = 50, weaponEvent = 40, weaponHit = 30, entityModel = 30,
+        },
+        --@ Reasons with one cause count as one reason and give at most Max points together, always less than Limit
+        --@ These three are built in, taking a reason out here changes nothing. A name of your own makes a new group and can take reasons out of them
+        Groups = {
+            --@ Told by the client of the player or by other players
+            client = {
+                Max = 40,
+                Reasons = {
+                    'guardDecoy', 'guardModifier', 'guardAnim', 'guardWeapon', 'guardBones', 'guardResource', 'guardSilent', 'guardMissing', 'guardDevtools',
+                    'logsStopped', 'captureStopped', 'captureBlocked', 'skin', 'skinReport', 'weaponskin', 'weaponskin_self', 'weaponskinReport', 'ammo',
+                },
+            },
+            --@ A bad connection can cause all of them
+            connection = { Max = 40, Reasons = { 'speed', 'fly', 'fastMelee', 'meleeReach', 'farmEarly', 'farmFar' } },
+            --@ A script that hides and protects a player without setAntiCheatExempt causes all of them
+            hidden = { Max = 40, Reasons = { 'noclip', 'godmode', 'invisible' } },
+        },
+    },
+
+    --@ What the server saw of a player before a flag: position, health, armour, weapon, vehicle and dimension of the last scan rounds
+    --@ Goes with every flag to raven_logs as data, without raven_logs the newest ones are in the Discord log. Punishes nobody
+    --@ exports.raven_core:getAntiCheatTrail(playerId) reads it at any time
+    Trail = {
+        Enabled = false,
+        Rounds = 10, --@ Rounds kept for each player, 1 to 30. One round is Scan.Interval
+    },
+
     --@ Scan round over every player on the server
     Scan = {
         Interval = 3000, --@ Time for one full round over all players, ms
@@ -85,6 +132,31 @@ Config.AntiCheat = {
         --@ they are treated as victims, nobody is flagged, one combined log is written and the event 'esx:massTeleport' fires (0 = off)
         MassCount = 5,
         MassRadius = 40.0,
+        --@ Drivers who are faster than their vehicle can be. Reason vehicleSpeed, a guess: always a log, whatever Actions says, and no points for Score
+        --@ Exempt with 'movement'
+        Vehicles = {
+            Enabled = false,
+            Strikes = 3, --@ Consecutive rounds over the limit before a flag, 2 or more
+            MaxFallSpeed = 10.0, --@ Not counted while falling faster than this, m/s
+            --@ Highest speed for each type, m/s (95 is 342 km/h). false = not checked. Raise it when your cars are tuned beyond that
+            --@ Bicycles are bikes too, give them a speed in Models if you want them checked
+            Max = { automobile = 95.0, bike = 85.0, boat = 60.0, heli = 95.0, plane = 130.0, submarine = 40.0 },
+            --@ Models with a speed of their own, false = not checked
+            Models = {
+                -- voltic2 = 130.0,
+                -- vigilante = false,
+            },
+        },
+    },
+
+    --@ Players whose camera stays far from their character. Reason cameraFar, a guess: always a log, whatever Actions says, and no points for Score
+    --@ A script that shows a place far away (a drone, a security camera, an intro) tells the server before
+    --@   exports.raven_core:setAntiCheatExempt(playerId, 60000, 'camera')  and with 0 when it is over
+    --@ The cameras of the raven resources stay at the character and need nothing
+    Camera = {
+        Enabled = false,
+        MaxDistance = 200.0, --@ Meters between camera and character
+        Strikes = 5, --@ Consecutive rounds before a flag, 2 or more
     },
 
     --@ Abnormal abilities that the game syncs to the server
@@ -105,7 +177,25 @@ Config.AntiCheat = {
     --@ Invisible: ped kept hidden
     Invisible = { Enabled = true, Strikes = 5 },
     --@ God mode: player kept invincible
-    GodMode = { Enabled = true, Strikes = 5 },
+    GodMode = {
+        Enabled = true,
+        Strikes = 5,
+        --@ Players whose health and armour never change under fire. Reason godmodeHit, a guess: always a log, whatever Actions says, and no points for Score
+        --@ Not for servers where players can not hurt each other. Exempt with 'godmode', also where a script of yours cancels hits
+        OnHit = {
+            Enabled = false,
+            Hits = 3, --@ Hits of one player that changed nothing, 2 or more. At most one each second counts
+            Shooters = 2, --@ So many different players need that many hits each, 2 or more, so nobody can get another player reported alone
+            Span = 5000, --@ and over at least this many ms
+            Pause = 15000, --@ Starts over after this many ms without a hit
+            --@ Places where nobody takes damage
+            Zones = {
+                -- { coords = vector3(-265.0, -963.6, 31.2), radius = 60.0 },
+            },
+            --@ Weapons that do no or hardly any damage
+            Ignore = { 'WEAPON_STUNGUN', 'WEAPON_STUNGUN_MP', 'WEAPON_SNOWBALL', 'WEAPON_BALL', 'WEAPON_FIREEXTINGUISHER', 'WEAPON_PETROLCAN' },
+        },
+    },
     --@ Armour and health above the set values
     Vitals = { Enabled = true, MaxArmour = 100, MaxHealth = 200 },
 

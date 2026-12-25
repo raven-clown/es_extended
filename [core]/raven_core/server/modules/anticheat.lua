@@ -4,7 +4,7 @@ local rebase = {}
 
 ---@param playerId number
 ---@param duration? number ms, -1 keeps the exemption until cleared, 0 clears it (default 5000)
----@param check? string 'movement' | 'invisible' | 'godmode' | 'vitals' | 'weapon' | 'abilities' | 'pedmodel' | 'melee', nil exempts every check
+---@param check? string 'movement' | 'invisible' | 'godmode' | 'vitals' | 'weapon' | 'abilities' | 'pedmodel' | 'melee' | 'camera', nil exempts every check
 function Core.SetAntiCheatExempt(playerId, duration, check)
     playerId = tonumber(playerId)
 
@@ -90,6 +90,7 @@ local vitals = settings.Vitals or {}
 local weapons = settings.Weapons or {}
 local events = settings.Events or {}
 local entities = settings.Entities or {}
+local guesses = Core.Guesses or {}
 
 local weaponWhitelist = bothForms(weapons.Whitelist)
 weaponWhitelist[`WEAPON_UNARMED`] = true
@@ -252,7 +253,7 @@ local function scan(playerId, xPlayer, now)
 
     if ped == 0 then
         if states[playerId] then
-            states[playerId].t = 0
+            states[playerId].t, states[playerId].camera = 0, 0
         end
 
         return
@@ -260,14 +261,18 @@ local function scan(playerId, xPlayer, now)
 
     local state = getState(playerId, now)
 
+    if Core.Trail then
+        Core.Trail.note(playerId, ped, now)
+    end
+
     if isExempt(playerId, "all", now) then
-        state.t = 0
+        state.t, state.vehicleSpeed, state.camera = 0, 0, 0
         return
     end
 
     if not xPlayer.spawned then
         if now - state.loadedAt < spawnTimeout then
-            state.t = 0
+            state.t, state.vehicleSpeed, state.camera = 0, 0, 0
             return
         end
 
@@ -282,6 +287,7 @@ local function scan(playerId, xPlayer, now)
             state.pendingSpawn = true
         end
 
+        state.vehicleSpeed, state.camera = 0, 0
         return
     end
 
@@ -299,7 +305,7 @@ local function scan(playerId, xPlayer, now)
         end
 
         if state.admin then
-            state.t = 0
+            state.t, state.camera = 0, 0
             return
         end
     end
@@ -309,6 +315,7 @@ local function scan(playerId, xPlayer, now)
         local bucket = GetPlayerRoutingBucket(playerId)
 
         local exemptNow = isExempt(playerId, "movement", now)
+        local tooFast
 
         if state.t > 0 and state.bucket == bucket and not exemptNow and not rebase[playerId] then
             local elapsed = (now - state.t) / 1000
@@ -338,7 +345,16 @@ local function scan(playerId, xPlayer, now)
                         and not isCarried(ped, coords), movement.Strikes or 3) then
                     Core.Flag(playerId, "speed", ("%.1f m/s on foot"):format(speed))
                 end
+
+                if guesses.vehicle then
+                    tooFast = guesses.vehicle(playerId, ped, speed, (coords.z - state.z) / elapsed)
+                end
             end
+        end
+
+        --@ Also in a round that measured nothing, the rounds have to follow each other
+        if guesses.vehicle and strike(state, "vehicleSpeed", tooFast ~= nil, guesses.vehicleStrikes) then
+            Core.Report(playerId, "vehicleSpeed", tooFast)
         end
 
         if not exemptNow then
@@ -346,6 +362,15 @@ local function scan(playerId, xPlayer, now)
         end
 
         state.x, state.y, state.z, state.t, state.bucket = coords.x, coords.y, coords.z, now, bucket
+    end
+
+    --@ Who is moved by a script often looks from somewhere else for a moment
+    if guesses.camera then
+        local detail = not isExempt(playerId, "camera", now) and not isExempt(playerId, "movement", now) and guesses.camera(playerId, ped) or nil
+
+        if strike(state, "camera", detail ~= nil, guesses.cameraStrikes) then
+            Core.Report(playerId, "cameraFar", detail)
+        end
     end
 
     if invisible.Enabled ~= false and not isExempt(playerId, "invisible", now)
@@ -688,6 +713,7 @@ if damage.Enabled ~= false then
         local isMelee = ((data.weaponType or 0) & 0xFFFFFFFF) == unarmed
 
         if (maxDamage > 0 and amount > maxDamage) or (isMelee and maxMelee > 0 and amount > maxMelee) then
+            data.canceled = true
             CancelEvent()
             Core.Flag(tonumber(sender), "damage", ("%s damage with weapon %s"):format(tostring(amount), tostring(data.weaponType)))
         end

@@ -1,11 +1,11 @@
 <script>
   import Icon from "./Icon.svelte";
 
-  let { title, hint = "" } = $props();
+  let { title, hint = "", icon = "check" } = $props();
 </script>
 
 <div class="none">
-  <span><Icon name="check" size={26} /></span>
+  <span class:plain={icon !== "check"}><Icon name={icon} size={26} /></span>
   <b>{title}</b>
   <p>{hint}</p>
 </div>
@@ -31,6 +31,11 @@
     background: rgba(62, 207, 142, 0.13);
     box-shadow: inset 0 0 0 calc(1 * var(--u)) rgba(62, 207, 142, 0.35);
     color: var(--ok);
+  }
+  .plain {
+    background: rgba(255, 255, 255, 0.06);
+    box-shadow: inset 0 0 0 calc(1 * var(--u)) var(--line);
+    color: var(--text-2);
   }
   b {
     font-family: var(--font-head);

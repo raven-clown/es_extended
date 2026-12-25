@@ -32,6 +32,13 @@ AddEventHandler("playerDropped", function()
     end
 end)
 
+---@return boolean busy the ban resource has the player and still writes the ban, a kick now would cut it short
+function Core.IsBeingBanned(playerId)
+    local ban <const> = handed[tonumber(playerId)]
+
+    return ban ~= nil and GetGameTimer() - ban.at < BAN_MS
+end
+
 ---Hands the player to the ban resource (raven_admin by default). Without it the player is kicked and the console says why
 ---@param playerId number
 ---@param reason string
@@ -43,7 +50,7 @@ function Core.Ban(playerId, reason, detail)
 
     if GetResourceState(banResource) == "started" then
         --@ Before the call, it may drop the player at once
-        handed[tonumber(playerId)] = Core.Leftovers and { at = GetGameTimer(), name = name, ped = GetPlayerPed(playerId) } or nil
+        handed[tonumber(playerId)] = { at = GetGameTimer(), name = name, ped = Core.Leftovers and GetPlayerPed(playerId) or nil }
 
         local ok, accepted, refused = pcall(function()
             return exports[banResource]:autoBan(playerId, reason, detail)
@@ -65,9 +72,15 @@ end
 
 AddEventHandler("esx:playerFlagged", function(playerId, reason, detail, override)
     if ESX.DiscordLogFields then
-        ESX.DiscordLogFields("AntiCheat", ("Flag: %s"):format(reason), "red", {
-            { name = "Detail", value = detail or "-" },
-        }, playerId)
+        local fields = { { name = "Detail", value = detail or "-" } }
+        local rows <const> = Core.Trail and Core.Trail.get(playerId)
+
+        --@ raven_logs keeps the rows as data, a plain Discord log only has its fields
+        if rows and #rows > 0 and GetResourceState("raven_logs") ~= "started" then
+            fields[2] = { name = "Before", value = Core.Trail.text(rows) }
+        end
+
+        ESX.DiscordLogFields("AntiCheat", ("Flag: %s"):format(reason), "red", fields, playerId, rows and { data = { trail = rows } } or nil)
     end
 
     if settings.Enabled == false then
@@ -77,6 +90,10 @@ AddEventHandler("esx:playerFlagged", function(playerId, reason, detail, override
     local action = override or (settings.Actions and settings.Actions[reason]) or settings.Action
 
     if action == "kick" then
+        if Core.IsBeingBanned(playerId) then
+            return
+        end
+
         Console.cheat("action", "%s (id %s) was kicked for %s", GetPlayerName(playerId), playerId, reason)
         kick(playerId)
     elseif action == "ban" then

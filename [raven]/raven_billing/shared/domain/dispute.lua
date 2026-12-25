@@ -28,8 +28,21 @@ function Dispute.left(bill, now, rules)
     return left > 0 and left or nil
 end
 
+--@ Whether some of the money of a bill is theirs
+---@param parts table[]|nil { { uid }, ... }
+---@param uid integer|nil
+---@return boolean
+function Dispute.paidBy(parts, uid)
+    for _, part in ipairs(uid and parts or {}) do
+        if part.uid == uid then
+            return true
+        end
+    end
+    return false
+end
+
 --@ Whether somebody can not decide about it
----@param about table { uid, issuer, agency, passed }
+---@param about table { uid, issuer, agency, passed, parts = { { uid }, ... } what was paid on it }
 ---@param judge table { uid = nil for the console and scripts, agency, grade, staff = any agency and any time }
 ---@param from integer|false the lowest grade that decides
 ---@return string|nil why
@@ -43,7 +56,7 @@ function Dispute.barred(about, judge, from)
     end
     if judge.uid and about.issuer == judge.uid then
         return "judge_own"
-    elseif judge.uid and about.uid == judge.uid then
+    elseif judge.uid and (about.uid == judge.uid or Dispute.paidBy(about.parts, judge.uid)) then
         return "not_yourself"
     elseif about.passed and not judge.staff then
         return "dispute_passed"
@@ -52,16 +65,16 @@ function Dispute.barred(about, judge, from)
 end
 
 --@ Where the money comes from when a bill costs less than what was paid on it: what still waits here first, then the agency
----@param parts table[] { payment, amount, out = true when the agency has it }
+---@param parts table[] { payment, uid, amount, out = true when the agency has it }
 ---@param sum integer
----@return table[]|nil cuts { payment, amount, all }, integer claw what the agency has to give back
+---@return table[]|nil cuts { payment, uid, amount, all }, integer claw what the agency has to give back
 function Dispute.cuts(parts, sum)
     local cuts, claw = {}, 0
     for _, out in ipairs({ false, true }) do
         for _, part in ipairs(parts) do
             local amount = (part.out == true) == out and math.min(sum, part.amount) or 0
             if amount > 0 then
-                cuts[#cuts + 1] = { payment = part.payment, amount = amount, all = amount == part.amount }
+                cuts[#cuts + 1] = { payment = part.payment, uid = part.uid, amount = amount, all = amount == part.amount }
                 sum, claw = sum - amount, claw + (out and amount or 0)
             end
         end

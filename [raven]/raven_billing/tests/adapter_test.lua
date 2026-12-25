@@ -182,6 +182,25 @@ test("messages are numbers, flags name this resource", function()
     eq(printed, {}, "the core holds repeats back on purpose")
 end)
 
+test("the core is asked to ask, again when it starts anew, and an old one is left alone", function()
+    boot()
+    local asked, handlers = {}, {}
+    AddEventHandler = function(name, run) handlers[name] = run end
+    exports.raven_core.setMoneyGuard = function(_, export)
+        asked[#asked + 1] = export
+        return true
+    end
+    Config.FrameworkGuard("keepsDebt")
+    eq(asked, { "keepsDebt" })
+    handlers.onResourceStart("raven_garage")
+    eq(#asked, 1)
+    handlers.onResourceStart("raven_core")
+    eq(asked, { "keepsDebt", "keepsDebt" })
+    exports.raven_core.setMoneyGuard = nil
+    Config.FrameworkGuard("keepsDebt")
+    eq(#asked, 2)
+end)
+
 test("a core without report gets a line in the console, not one for every event", function()
     boot()
     local printed, now = {}, 100000

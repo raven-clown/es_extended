@@ -2,6 +2,26 @@
 
 All notable changes to this core. Versions follow [semantic versioning](https://semver.org).
 
+## [3.14.0] - 2026-12-25
+
+### Added
+- `Movement.Vehicles` compares the speed of a driver with what the type of vehicle can do, reason `vehicleSpeed`
+- `GodMode.OnHit` reports players whose health and armour never change while several players hit them, reason `godmodeHit`
+- `Camera` reports a camera that stays far from the character, reason `cameraFar`. Scripts exempt a player with the new check name `camera`
+
+All three are off, and all three are guesses: they are always a log, `Actions` can only silence them, and they give no points. See [the manual](docs/anticheat.md#guesses)
+
+## [3.13.0] - 2026-12-25
+
+### Added
+- `Score` in `config/server/anticheat.lua` adds the flags of a player up, reason `score`, a log or a kick but never a ban. Export `getAntiCheatScore`. See [the manual](docs/anticheat.md#many-small-flags)
+- `Trail` sends what the server saw of a player in the last scan rounds along with every flag. Export `getAntiCheatTrail`. See [the manual](docs/anticheat.md#what-happened-before-a-flag)
+
+Both are off
+
+### Fixed
+- A kick for another reason is left out while the ban resource still writes the ban of the same player, so it does not cut the ban short
+
 ## [3.12.0] - 2026-12-25
 
 ### Added
