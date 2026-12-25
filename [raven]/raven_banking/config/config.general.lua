@@ -88,7 +88,7 @@ Config.AdminCommand = "bankadmin"
 
 --@ Meters from the ATM or the counter the server still accepts, for lag
 Config.DistanceSlack = 1.5
---@ Further away than this many meters it is written to the console as a cheat
+--@ Further away than this many meters the anti-cheat of raven_core hears about it as "bankingFar". It logs it, see its Actions for more
 Config.CheatDistance = 15.0
 
 --@ Requests of one player: burst at once, then one every refill ms

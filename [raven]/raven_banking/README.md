@@ -42,7 +42,7 @@ One setting belongs to the database, not to this resource. With `innodb_flush_lo
 
 ## Requirements
 
-- raven_core 3.8.0 or newer, 3.9.0 for salaries from the account of a job
+- raven_core 3.8.0 or newer, 3.9.0 for salaries from the account of a job, 3.11.0 so that its anti-cheat hears about use from far away, as `bankingFar`
 - [raven_lib](../../[core]/raven_lib/README.md) 1.11.0 or newer
 - oxmysql
 - Optional: [raven_notify](../raven_notify/README.md) for the text at an ATM, [raven_logs](../raven_logs/README.md) for searching in the logs, [raven_gangsystem](../raven_gangsystem/README.md) for the accounts of gangs, raven_billing for bills

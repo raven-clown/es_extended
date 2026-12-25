@@ -12,6 +12,7 @@ All notable changes to raven_banking. Versions follow [semantic versioning](http
 - `"gang:12"` as an account in every export
 
 ### Changed
+- Use of a place from far away is reported to the anti-cheat of raven_core 3.11.0 as `bankingFar`. It only logs it, unless its `Actions` say something else. With an older core the line in the console stays
 - The switch `gang` is off until you turn it on, so an update changes nothing
 - The hook `WillMove` also gets the action `"bill"`, and asks raven_billing while it runs whether somebody with open bills may send money out of their main account or their savings to others. Transfers that repeat out of savings to somebody else wait for the player while raven_billing runs, with the new hook `WaitsForOwner`. If you keep your old `config.functions.server.lua`, copy both over
 - An old `config.accounts.lua` has no kind for gangs. Copy `gang` over before you turn the switch on

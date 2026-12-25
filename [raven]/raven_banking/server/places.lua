@@ -116,7 +116,10 @@ function Places.barred(playerId, player, spot)
     local gap = ped ~= 0 and #(GetEntityCoords(ped) - spot.coords) or nil
     if not gap or gap > spot.radius + SLACK then
         if gap and gap > FAR then
-            Console.cheat("places", "%s (id %s) used %s from %d metres away", player.name(), playerId, place.name, math.floor(gap))
+            local detail, report = ("used %s from %d metres away"):format(place.name, math.floor(gap)), Config.FrameworkReport
+            if not (report and report(playerId, "bankingFar", detail)) then
+                Console.cheat("places", "%s (id %s) %s", player.name(), playerId, detail)
+            end
         end
         return "too_far"
     end
