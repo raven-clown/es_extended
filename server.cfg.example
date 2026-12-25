@@ -331,6 +331,10 @@ ensure raven_gangsystem
 ## Needs oxmysql and raven_lib. The gang popups need raven_gangsystem, vehicles in the gang shop raven_garage.
 ensure raven_market
 
+## Being down, the death screen and the medics. Optional. Replaces esx_ambulancejob, stop that one first. Needs oxmysql and raven_lib, and the
+## items of sql/items.sql. Fees go out through raven_billing, calling the gang needs raven_gangsystem.
+ensure raven_ambulance
+
 ## Old rows deleted from the database on a schedule, and props in the hand or on the back without objects of the network.
 ## Nothing is deleted until its config says so.
 ensure raven_optimize

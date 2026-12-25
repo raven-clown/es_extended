@@ -1,0 +1,141 @@
+--@ The other resources raven_ambulance talks to: bills, the bank, gangs and carrying. Change this file to use another one. Whatever is not
+--@ running is left out: its button or its entry in the menu is gone
+
+local WAIT_MS <const> = 10000
+
+--@ A resource that stops never answers what it was asked before that
+---@param resource string
+---@param name string of the export
+---@return boolean answered
+---@return any ... What it answered. Without an answer the mistake, nil when it is not running or took too long
+function Config.Call(resource, name, ...)
+    if GetResourceState(resource) ~= "started" then
+        return false
+    end
+    local args, waiting, over = table.pack(...), promise.new(), false
+    local function finish(answer)
+        if not over then
+            over = true
+            waiting:resolve(answer)
+        end
+    end
+    Citizen.CreateThreadNow(function()
+        finish(table.pack(pcall(function()
+            return exports[resource][name](exports[resource], table.unpack(args, 1, args.n))
+        end)))
+    end)
+    if not over then
+        SetTimeout(WAIT_MS, function()
+            finish({ n = 1, false })
+        end)
+    end
+    local answer = Citizen.Await(waiting)
+    return table.unpack(answer, 1, answer.n)
+end
+
+local function installed(resource)
+    local state = GetResourceState(resource)
+    return state ~= "missing" and state ~= "unknown"
+end
+
+Config.Bills = {}
+
+--@ Whether fees go out as bills. A resource that is there but not running right now counts, its bills wait
+---@return boolean
+function Config.Bills.here()
+    return installed("raven_billing")
+end
+
+--@ Writes a bill. The same ref again has to write nothing and answer like the first time, that is how a bill is never written twice
+---@param identifier string who has to pay, also when they are not here
+---@param ref string
+---@return integer|false|nil bill its number, false when there will never be one, nil when nobody knows, then it is asked again
+---@return string|nil why
+function Config.Bills.write(identifier, amount, reason, ref, agency, minutes)
+    local answered, ok, value = Config.Call("raven_billing", "create", identifier, { amount = amount, reason = reason, agency = agency, minutes = minutes, ref = ref })
+    if not answered then
+        return nil, ok
+    end
+    if ok then
+        return math.tointeger(tonumber(value)) or 0
+    end
+    if value == "database" or value == "not_ready" or value == "offline" or value == nil then
+        return nil, value
+    end
+    return false, value
+end
+
+Config.Bank = {}
+
+--@ Puts money into an account. The same ref again has to do nothing and answer like the first time
+---@return boolean|nil ok false when it will never work, nil when nobody knows, then it is asked again
+function Config.Bank.add(account, amount, ref, note)
+    if not installed("raven_banking") then
+        return false
+    end
+    local answered, ok, why = Config.Call("raven_banking", "add", account, amount, { ref = ref, note = note })
+    if not answered or not ok and (why == "database" or why == "not_ready" or why == nil) then
+        return nil
+    end
+    return ok and true or false
+end
+
+Config.Gang = {}
+
+--@ The members of the player's gangs who are here, without the player
+---@param types string[]
+---@return integer[]|nil members player ids, nil without a gang
+function Config.Gang.members(playerId, types)
+    local out, seen, found = {}, { [playerId] = true }, false
+    for _, kind in ipairs(types) do
+        local answered, gang = Config.Call("raven_gangsystem", "getGang", playerId, kind)
+        if answered and type(gang) == "table" and gang.id then
+            found = true
+            local told, list = Config.Call("raven_gangsystem", "getOnline", gang.id)
+            for _, id in ipairs(told and type(list) == "table" and list or {}) do
+                if not seen[id] then
+                    seen[id] = true
+                    out[#out + 1] = id
+                end
+            end
+        end
+    end
+    return found and out or nil
+end
+
+Config.Carry = {}
+
+---@return boolean
+function Config.Carry.here()
+    return GetResourceState("raven_hold") == "started"
+end
+
+---@return boolean done, string|nil why
+function Config.Carry.pick(medicId, targetId, pose)
+    local answered, ok, why = Config.Call("raven_hold", "carry", medicId, targetId, pose)
+    return answered == true and ok ~= false and ok ~= nil, why
+end
+
+---@return boolean done
+function Config.Carry.drop(medicId)
+    local answered, ok = Config.Call("raven_hold", "release", medicId)
+    return answered == true and ok ~= false and ok ~= nil
+end
+
+--@ True while somebody carries the player, then their body is not moved
+---@return boolean carried, integer|nil by
+function Config.Carry.carried(playerId)
+    if not Config.Carry.here() then
+        return false
+    end
+    local answered, is, by = Config.Call("raven_hold", "isCarried", playerId)
+    return answered == true and is ~= nil and is ~= false, by
+end
+
+--@ Whoever carries the player lets go, before they are taken somewhere else
+function Config.Carry.free(playerId)
+    local carried, by = Config.Carry.carried(playerId)
+    if carried and by then
+        Config.Carry.drop(by)
+    end
+end

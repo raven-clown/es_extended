@@ -30,7 +30,7 @@ Pressing X, dying or the server saying no cancels a use, and the item is kept. I
 
 1. Replace the old `raven_useitems` folder with this one.
 2. Set the `council` area in `Config.Areas` to your council zone.
-3. Check the hooks in `config/functions` against your ambulance, jail, skin and oxygen resources. `Config.Hooks.IsDead` counts a player as down at `Config.DeadHealth` (0) or below, as esx_ambulancejob leaves them; a script that keeps downed players alive at low health needs its own check there, or body bags and revives find nobody.
+3. Check the hooks in `config/functions` against your ambulance, jail, skin and oxygen resources. With [raven_ambulance](../raven_ambulance/README.md) nothing has to be changed. `Config.Hooks.IsDead` counts a player as down at `Config.DeadHealth` (0) or below, as esx_ambulancejob leaves them; a script that keeps downed players alive at low health needs its own check there, or body bags and revives find nobody.
 4. Keep it in `server.cfg` after the inventory:
 
    ```
