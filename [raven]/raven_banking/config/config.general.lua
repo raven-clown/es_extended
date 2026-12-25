@@ -88,11 +88,8 @@ Config.AdminCommand = "bankadmin"
 
 --@ Meters from the ATM or the counter the server still accepts, for lag
 Config.DistanceSlack = 1.5
---@ Further away than this many meters counts as cheating, see CheatTimes
+--@ Further away than this many meters it is written to the console as a cheat
 Config.CheatDistance = 15.0
---@ How many times within ten minutes before the anti-cheat of the core is told. The bank refuses every one of them. Keep it above 1:
---@ whoever staff teleports away while the bank is open is far away once as well
-Config.CheatTimes = 3
 
 --@ Requests of one player: burst at once, then one every refill ms
 Config.RateLimit = {

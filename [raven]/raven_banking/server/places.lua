@@ -7,10 +7,6 @@ local book <const> = BankAccounts.book
 
 local SLACK <const> = tonumber(Config.DistanceSlack) or 1.5
 local FAR <const> = tonumber(Config.CheatDistance) or 15.0
-local TIMES <const> = math.max(1, tonumber(Config.CheatTimes) or 3)
-local FAR_SECONDS <const> = 600
---@ What a window still had on its way is the same time
-local FAR_ONCE <const> = 5
 local STATE <const> = "raven_banking"
 --@ Two ATMs next to each other are one place
 local SAME <const> = 3.0
@@ -25,8 +21,6 @@ local PLACING <const> = Config.Placing or {}
 local asked = {}
 --@ Staff who are placing one: { [playerId] = { place, till = os.time() } }
 local placing = {}
---@ Who used a place from far away: { [playerId] = { times, since = os.time(), last = os.time() } }
-local strays = {}
 --@ { index of the place, id, x, y, z, heading, number of its model }, the last two only for one that brings its prop
 local found = {}
 
@@ -105,21 +99,6 @@ function Places.sign(playerId, name)
     return best, at
 end
 
-local function strayed(playerId, place, gap)
-    local now, stray = os.time(), strays[playerId]
-    if not stray or now - stray.since > FAR_SECONDS then
-        stray = { times = 0, since = now, last = 0 }
-        strays[playerId] = stray
-    end
-    if now - stray.last < FAR_ONCE then
-        return
-    end
-    stray.times, stray.last = stray.times + 1, now
-    if stray.times >= TIMES then
-        Config.FrameworkFlag(playerId, ("used %s from %d metres away"):format(place.name, math.floor(gap)))
-    end
-end
-
 --@ Why the bank can not be used here and now
 ---@return string|nil why, any
 function Places.barred(playerId, player, spot)
@@ -137,7 +116,7 @@ function Places.barred(playerId, player, spot)
     local gap = ped ~= 0 and #(GetEntityCoords(ped) - spot.coords) or nil
     if not gap or gap > spot.radius + SLACK then
         if gap and gap > FAR then
-            strayed(playerId, place, gap)
+            Console.cheat("places", "%s (id %s) used %s from %d metres away", player.name(), playerId, place.name, math.floor(gap))
         end
         return "too_far"
     end
@@ -266,7 +245,7 @@ local function placeOf(name)
 end
 
 function Places.forget(playerId)
-    asked[playerId], placing[playerId], strays[playerId] = nil, nil, nil
+    asked[playerId], placing[playerId] = nil, nil
 end
 
 if Config.ScanCommand then

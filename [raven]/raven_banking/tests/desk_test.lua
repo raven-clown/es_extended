@@ -102,58 +102,6 @@ test("walking away closes the bank before money moves", function()
     eq(W.said[#W.said].key, "too_far")
 end)
 
-local function away(metres)
-    W.players[1].coords = vector3(metres, 0.0, 0.0)
-    open(1)
-    W.players[1].coords = vector3(0.0, 0.0, 0.0)
-end
-
-test("the anti-cheat hears about who uses the bank from far away again and again", function()
-    start()
-    for _ = 1, 3 do
-        away(60.0)
-        W.run(6000)
-    end
-    eq(#W.flags, 1)
-    eq(W.flags[1].id, 1)
-    assert(W.flags[1].detail:find("60 metres", 1, true), W.flags[1].detail)
-    away(60.0)
-    eq(#W.flags, 2)
-end)
-
-test("who was teleported away with the bank open is no cheater", function()
-    start()
-    open(1)
-    W.players[1].coords = vector3(900.0, 0.0, 0.0)
-    for _ = 1, 5 do
-        W.events["raven_banking:use"](1, 2, 1)
-        W.run(200)
-    end
-    eq(#W.flags, 0, "all of it in one moment is one time")
-    for _ = 1, 4 do
-        W.run(400000)
-        away(900.0)
-    end
-    eq(#W.flags, 0, "now and then is not again and again")
-end)
-
-test("a few metres too far is never told to the anti-cheat", function()
-    start()
-    for _ = 1, 6 do
-        away(10.0)
-        W.run(6000)
-    end
-    eq(#W.flags, 0)
-end)
-
-test("CheatTimes = 1 tells the anti-cheat the first time", function()
-    start(function(config)
-        config.CheatTimes = 1
-    end)
-    away(60.0)
-    eq(#W.flags, 1)
-end)
-
 test("nothing works without an open window", function()
     start()
     local own, theirs = numberOf(1, 1), numberOf(2, 1)
