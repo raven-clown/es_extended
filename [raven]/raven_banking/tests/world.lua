@@ -134,6 +134,7 @@ function W.fresh()
     W.members, W.grades, W.deeds = {}, {}, {}
     W.envelopes, W.parts = {}, {}
     W.approvals, W.payrolls, W.wages, W.schedules = {}, {}, {}, {}
+    W.favorites, W.slips = {}, {}
     W.nextId = 1
     W.steps, W.crashAt, W.failAt, W.failHow = 0, nil, nil, nil
     W.errors = {}
@@ -295,8 +296,8 @@ end
 function GetInvokingResource()
     return W.exporting == W.turn and W.invoking or nil
 end
-function GetResourceState()
-    return "missing"
+function GetResourceState(name)
+    return W.running[name] and "started" or "missing"
 end
 function Player(id)
     return { state = { isDead = W.players[id] and W.players[id].dead } }
@@ -416,6 +417,23 @@ function W.framework()
         end
         return false
     end
+    function Config.FrameworkCount(id, item)
+        return W.players[id].items[item] or 0
+    end
+    function Config.FrameworkGiveItem(id, item)
+        if W.full then
+            return false
+        end
+        W.players[id].items[item] = (W.players[id].items[item] or 0) + 1
+        return true
+    end
+    function Config.FrameworkUsable(item, run)
+        if W.noItem then
+            return false
+        end
+        W.usable[item] = run
+        return true
+    end
     function Config.FrameworkEvent(name, run)
         W.events[name] = function(playerId, ...)
             local args = table.pack(...)
@@ -503,6 +521,149 @@ function W.database()
         return step(function()
             return copy(W.people[uid])
         end)
+    end
+    function Config.DatabasePrivacy(uid, asks, envelope)
+        step(function()
+            W.people[uid].ask, W.people[uid].envelope = asks, envelope
+        end)
+    end
+    function Config.DatabaseKnown(who, other)
+        return step(function()
+            for _, row in ipairs(W.history) do
+                local a, o = find(W.accounts, "id", row.account), row.other and find(W.accounts, "id", row.other)
+                if o and a.owner == who.identifier and o.owner == other.identifier and row.uid == who.uid and row.kind == M.KIND.transfer and row.amount < 0 then
+                    return true
+                end
+            end
+            for _, row in ipairs(W.favorites) do
+                if row.uid == who.uid and find(W.accounts, "id", row.account).owner == other.identifier then
+                    return true
+                end
+            end
+            local function inside(account, one)
+                if account.owner == one.identifier then
+                    return true
+                end
+                for _, row in ipairs(W.members) do
+                    if row.account == account.id and row.uid == one.uid and row.state == BankRights.MEMBER then
+                        return true
+                    end
+                end
+                return false
+            end
+            for _, account in ipairs(W.accounts) do
+                if account.state == M.OPEN and inside(account, who) and inside(account, other) then
+                    return true
+                end
+            end
+            return false
+        end)
+    end
+    function Config.DatabaseFavorites(uid)
+        return step(function()
+            local out = {}
+            for _, row in ipairs(W.favorites) do
+                local account = find(W.accounts, "id", row.account)
+                if row.uid == uid and account.state == M.OPEN then
+                    out[#out + 1] = {
+                        number = account.number, owner = account.owner, title = account.name, person = person(account.owner) and person(account.owner).name, name = row.name, nameless = row.nameless,
+                    }
+                end
+            end
+            return out
+        end)
+    end
+    local function pinned(uid, account)
+        for i, row in ipairs(W.favorites) do
+            if row.uid == uid and row.account == account then
+                return row, i
+            end
+        end
+    end
+    function Config.DatabaseSetFavorite(uid, account, name, nameless, at)
+        step(function()
+            local row = pinned(uid, account)
+            if row then
+                row.name, row.nameless = name, row.nameless and nameless
+            else
+                W.favorites[#W.favorites + 1] = { uid = uid, account = account, name = name, nameless = nameless, at = at }
+            end
+        end)
+    end
+    function Config.DatabaseDropFavorite(uid, account)
+        step(function()
+            local _, place = pinned(uid, account)
+            table.remove(W.favorites, place)
+        end)
+    end
+    local function slipsOf(uid)
+        local out = {}
+        for _, row in ipairs(W.slips) do
+            if row.uid == uid and row.made > 0 then
+                out[#out + 1] = row
+            end
+        end
+        table.sort(out, function(a, b)
+            return a.at > b.at or a.at == b.at and a.id > b.id
+        end)
+        return out
+    end
+    local function dropSlip(id)
+        for i, row in ipairs(W.slips) do
+            if row.id == id then
+                table.remove(W.slips, i)
+                return
+            end
+        end
+    end
+    function Config.DatabaseAddSlip(uid, row, at)
+        return step(function()
+            W.lastSlip = (W.lastSlip or 0) + 1
+            W.slips[#W.slips + 1] = { id = W.lastSlip, uid = uid, row = row, made = 0, at = at }
+            return W.lastSlip
+        end)
+    end
+    function Config.DatabaseHandSlip(id, at)
+        step(function()
+            find(W.slips, "id", id).made = at
+        end)
+    end
+    function Config.DatabaseDropSlip(id)
+        step(function()
+            dropSlip(id)
+        end)
+    end
+    function Config.DatabaseSlips(uid, since, most)
+        return step(function()
+            local out = {}
+            for _, row in ipairs(slipsOf(uid)) do
+                if row.made > since and #out < most then
+                    out[#out + 1] = row.row
+                end
+            end
+            return out
+        end)
+    end
+    function Config.DatabaseGiveSlips(from, to, count, at)
+        step(function()
+            for i, row in ipairs(slipsOf(from)) do
+                if i <= count then
+                    row.uid, row.at = to, at
+                end
+            end
+        end)
+    end
+    function Config.DatabaseTrimSlips(uid, most)
+        step(function()
+            for i, row in ipairs(slipsOf(uid)) do
+                if i > most then
+                    dropSlip(row.id)
+                end
+            end
+        end)
+    end
+    function Config.DatabaseCleanSlips()
+        return 0
     end
     function Config.DatabaseMarks(identifier)
         return step(function()
@@ -792,6 +953,11 @@ function W.database()
             row.name, row.color, row.notice = name, color, notice
         end)
     end
+    function Config.DatabaseGoal(id, goal)
+        step(function()
+            find(W.accounts, "id", id).goal = goal
+        end)
+    end
     function Config.DatabaseFreeze(id, at, reason)
         step(function()
             local row = find(W.accounts, "id", id)
@@ -928,7 +1094,7 @@ function W.database()
             local function other(row)
                 return row.account ~= account
             end
-            W.members, W.grades = without(W.members, other), without(W.grades, other)
+            W.members, W.grades, W.favorites = without(W.members, other), without(W.grades, other), without(W.favorites, other)
         end)
     end
     function Config.DatabaseHandOver(id, from, to)
@@ -1620,13 +1786,14 @@ local FILES <const> = {
     "shared/domain/number", "shared/domain/limits", "shared/domain/move", "shared/domain/office", "shared/domain/wire", "shared/domain/envelope", "shared/domain/features", "shared/domain/rights",
     "shared/domain/book", "shared/domain/search",
 }
-local SERVER <const> = { "locks", "people", "accounts", "history", "members", "changes", "main_account", "moves", "places", "main", "remote", "envelopes", "pin", "approvals", "payroll", "schedules", "salaries", "sharing", "closing", "freeze", "admin", "exports", "clean" }
+local SERVER <const> = { "locks", "people", "accounts", "history", "members", "changes", "main_account", "moves", "places", "main", "remote", "envelopes", "pin", "confirm", "goals", "favorites", "privacy", "slips", "approvals", "payroll", "schedules", "salaries", "sharing", "closing", "freeze", "admin", "exports", "clean" }
 
 function W.boot(change)
     handlers, threads = {}, {}
     W.down, W.players, W.leaving = false, {}, {}
     W.events, W.sent, W.said, W.flags, W.logs, W.commands, W.decoys, W.out, W.aces = {}, {}, {}, {}, {}, {}, {}, {}, {}
-    W.heard, W.cancels = {}, nil
+    W.heard, W.cancels, W.usable, W.noItem, W.full = {}, nil, {}, nil, nil
+    W.running = { raven_phone = true }
     W.crashAt, W.failAt, W.failHow, W.failRate, W.refuse, W.noSave, W.steps = nil, nil, nil, nil, nil, nil, 0
     GlobalState = {}
     exports = setmetatable({}, { __call = function(_, name, fn)

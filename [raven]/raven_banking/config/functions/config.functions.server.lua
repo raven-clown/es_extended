@@ -32,6 +32,12 @@ Config.Hooks.WillInvite = function(playerId, account, identifier, rights)
     return true
 end
 
+--@ Before a receipt is printed as an item. Example: it costs a sheet of paper
+--@   return exports.my_shop:takePaper(playerId), "refused"
+Config.Hooks.WillPrint = function(playerId, account)
+    return true
+end
+
 --@ What an action costs, on top of the amount. fee is what the config says. Example: VIPs pay nothing
 --@   return exports.raven_core:getGroup(playerId) == "vip" and 0 or fee
 Config.Hooks.Fee = function(playerId, action, account, amount, fee)

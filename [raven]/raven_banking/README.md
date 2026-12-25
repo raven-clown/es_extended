@@ -21,7 +21,11 @@ The bank of a server on raven_core: a main account for every player, savings acc
 - A receipt for every row of the history
 - Envelopes with money for several people, in even or random parts. What nobody took comes back
 - Staff place ATMs in the game with `/bankplace`, no file to edit
-- If you want them: a card to use an ATM, a PIN for an account, a second person who confirms large amounts of a job, paying everybody of a job at once, transfers that repeat, and a window for staff to find any account, look into it and freeze it
+- A large transfer only leaves after the button was held, or after the PIN was typed
+- Players pin who they pay often, with a nickname only they see
+- A savings goal for an account, with a bar on its card
+- Players choose who may ask them for money and who may send them an envelope
+- If you want them: receipts as items, a card to use an ATM, a PIN for an account, a second person who confirms large amounts of a job, paying everybody of a job at once, transfers that repeat, and a window for staff to find any account, look into it and freeze it
 - Every one of these can be turned off, for the whole server, for a kind of place or for a single one
 - Exports for other scripts, hooks for your own rules, and logs with every account number
 
@@ -90,17 +94,33 @@ What is wrong in the config is left out and named in the console at the start. A
 
 ### Turning things off
 
-`config.features.lua` has a switch for typing a number, players close by, the last recipients, server ids, shared accounts, job accounts, freezing, notices, receipts, signs and envelopes. What is off has no button, and the server refuses it. A channel or a place can turn off more for itself:
+`config.features.lua` has a switch for typing a number, players close by, the last recipients, server ids, shared accounts, job accounts, freezing, notices, receipts, signs, envelopes, asking before a large transfer, pinned people, savings goals and who may write to whom. What is off has no button, and the server refuses it. A channel or a place can turn off more for itself:
 
 ```lua
 { name = "atm", channel = "atm", features = { playerId = false } },
 ```
 
-Turning off shared or job accounts deletes nothing. The accounts and their members are back when it is on again.
+Turning off shared or job accounts deletes nothing. The accounts and their members are back when it is on again. The same goes for pinned people and goals.
+
+### Before a large transfer
+
+With `confirm` a transfer, an envelope or a transfer that repeats from $50,000 on only leaves after the button was held for a moment. The server checks how long, not the window. Between the accounts of one player it does not ask, unless you set `own = true`.
+
+```lua
+confirm = { from = 100000, with = "pin" },
+```
+
+With `"pin"` the player types the PIN of the account. That needs the switch `pin` below, and an account without a PIN is held instead. Wrong ones count like at an ATM. It is off for the channel `phone` until your phone can ask, see [For a phone](#for-a-phone).
+
+### Pinned people, goals and who may write
+
+- `favorites`: the pin next to a name keeps that person at the top of the list. `most` is how many one player can have
+- `goal`: whoever may change the settings of an account sets an amount, and the card shows how far it is. Every kind has it but the main account, `kinds = { "personal" }` limits it. It holds no money back
+- `privacy`: in the settings of the main account a player picks everybody, the people they know, or nobody, once for being asked for money and once for envelopes. They know somebody they paid before, pinned, or share an account with. The bank itself asks nobody for money, so the choice only shows while `needs` runs, which is raven_phone. For another phone write its name there
 
 ### Things that start turned off
 
-These seven are `false` until you want them. `true` takes the defaults, a table changes them, and every option is explained in `config.features.lua`.
+These eight are `false` until you want them. `true` takes the defaults, a table changes them, and every option is explained in `config.features.lua`.
 
 | Switch | What it does |
 | --- | --- |
@@ -111,6 +131,7 @@ These seven are `false` until you want them. `true` takes the defaults, a table 
 | `schedule` | A transfer that repeats every day, week or month. The first one goes out right away. Dates that went by while the server was off are paid once, and after 3 dates in a row without a payment it stops |
 | `admin` | The window of staff, for whoever has the ace. See below |
 | `salary` | The salaries of a job with an account come out of that account. See below |
+| `slipItem` | A button on every receipt at an ATM or a branch prints it as an item, `bank_slip` by default. Add it to your items first. Using it opens the receipts a player carries, the newest first. Handing the item to somebody hands over the newest receipt. After 14 days nothing can be read any more, and `most` is how many the bank remembers for one player |
 
 ```lua
 card = true,
@@ -282,7 +303,7 @@ These act for a player, with their rights and limits. `channel` is `"phone"` whe
 | Export | What it does |
 | --- | --- |
 | `getInfo(channel)` | Currency, format of a number, longest note, limits, and what is on |
-| `getAccounts(player, { channel })` | Shared and job accounts too, with `role`, `rights`, `once`, `day` and `frozen`. Without the right to see it there is no balance |
+| `getAccounts(player, { channel })` | Shared and job accounts too, with `role`, `rights`, `once`, `day`, `frozen` and `goal`. Without the right to see it there is no balance |
 | `getRecent(player, channel)` | Who got their last transfers: `{ number, person }` |
 | `lookup(player, to, options)` | Whose account it is, before the money leaves: `{ number, person, own, fee }`. `options` is `{ from, amount, channel }`, or with `sign` like in `pay` that sign |
 | `pay(player, from, to, amount, options)` | Sends money. `options` is `{ note, ref, channel, sign }`. `sign` is the `place` of `getSign`, or `true` for the closest one. Answers `true`, the number of the payment, whether it is pending, the fee, and the row in the history |
@@ -296,6 +317,13 @@ These act for a player, with their rights and limits. `channel` is `"phone"` whe
 | `addSchedule(player, from, to, amount, options)` | Pays now and again on every date. `options` is `{ every, times, note, channel }`, and `every` is `"daily"`, `"weekly"` or `"monthly"` |
 | `stopSchedule(player, id, channel)` | Ends one |
 | `getSchedules(player, account, channel)` | The ones of an account |
+| `getFavorites(player, channel)` | Who they pinned: `{ number, person, name }`, `name` is the nickname |
+| `setFavorite(player, number, name, channel)` | Pins somebody or changes the nickname, `false` as the name takes them off |
+| `setGoal(player, account, amount, channel)` | What they save for in an account, `0` for nothing |
+| `getPrivacy(player)`, `setPrivacy(player, { ask, envelope })` | Who may write to them, each `"all"`, `"known"` or `"none"` |
+| `accepts(player, to, what)` | Whether `to` wants a request (`"ask"`) or an envelope (`"envelope"`) from a player. `to` is a player id or an identifier. Ask it before you show either, `false, "not_wanted"` is a no |
+
+When your phone can ask before a large transfer, set `features = { confirm = true }` in the channel `phone`. `getInfo` says in `features.confirm` from which amount on. `pay`, `makeEnvelope` and `addSchedule` then answer `false, "confirm"` and what to do: `{ with = "hold", seconds }` or `{ with = "pin", digits }`. Nothing moved. Call it again with `confirm = true` after the player held your button that long, or with `confirm = "1234"`. `confirm = false` in the first call makes sure that it only asks, also for a small amount.
 
 With `approve` on, `pay` can answer `false, "approval_asked"`: nothing went wrong, the payment waits for a second person. An envelope can not wait, so `makeEnvelope` answers `approval_transfer` for such an amount.
 
@@ -317,7 +345,7 @@ It has `{ id, at, account, owner, identifier, kind, amount, fee, after, note, nu
 
 ## Hooks
 
-`config/functions/config.functions.server.lua` has the rules that hold: `WillOpen`, `WillMove`, `WillCreate`, `WillClose` and `WillInvite` can say no with a reason, `Fee` changes what it costs, `CanBeSeen` hides somebody from the list of players close by. `Opened`, `Closed`, `Moved`, `Created`, `Joined` and `ClosedAccount` run afterwards.
+`config/functions/config.functions.server.lua` has the rules that hold: `WillOpen`, `WillMove`, `WillCreate`, `WillClose`, `WillInvite` and `WillPrint` can say no with a reason, `Fee` changes what it costs, `CanBeSeen` hides somebody from the list of players close by. `Opened`, `Closed`, `Moved`, `Created`, `Joined` and `ClosedAccount` run afterwards.
 
 `config/functions/config.functions.client.lua` has the notification, the text at an ATM, and `Opened` and `Closed` for an animation.
 

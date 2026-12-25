@@ -49,6 +49,10 @@ function Clean.old()
             return Config.DatabaseCleanLog(M.from(os.time() - math.floor(days * 86400)), batch)
         end)
     end
+    local slips = BankAccounts.book.features.slipItem
+    each(function()
+        return slips and Config.DatabaseCleanSlips(os.time() - slips.days * 86400, 500) or 0
+    end)
     Config.DatabaseCleanMembers(BankMembers.oldest(), os.time() - ENDED_DAYS * 86400)
     Config.DatabaseDropPending(nil, os.time() - 3600)
     return rows, moves

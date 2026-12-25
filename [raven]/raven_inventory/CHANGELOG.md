@@ -2,6 +2,11 @@
 
 All notable changes to raven_inventory. Versions follow [semantic versioning](https://semver.org).
 
+## [1.16.0] - 2026-12-25
+
+### Added
+- Putting cash on somebody while searching them asks the money guards of raven_core 3.10.0, and the player reads why it was refused. Taking cash works as before, and so does an older core. In a config you already changed, copy `Config.Hooks.WillSearchMove` from the new `config.functions.server.lua`
+
 ## [1.15.1] - 2026-12-23
 
 ### Changed

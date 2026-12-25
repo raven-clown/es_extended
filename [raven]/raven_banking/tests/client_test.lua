@@ -283,6 +283,82 @@ local function show(accounts, invites, place)
     return world.page[#world.page]
 end
 
+local SURE <const> = { from = 50000, with = "hold", seconds = 1.2, own = false }
+
+test("a goal and who may write come with the account, and go back as numbers", function()
+    boot()
+    local page = show({ BankWire.accounts.pack({ number = MAIN, kind = 1, color = 1, balance = 5, name = "", ask = "all", envelope = "none" }), BankWire.accounts.pack({ number = OWN, kind = 2, color = 3, balance = 5, name = "", goal = 900 }) })
+    eq({ page.accounts[1].ask, page.accounts[1].envelope, page.accounts[1].goal == nil, page.accounts[2].goal, page.accounts[2].ask == nil }, { "all", "none", true, 900, true })
+    world.nui.settings({ number = MAIN, color = 1, goal = 700, ask = "known", envelope = "all" })
+    eq({ last()[3], last()[8], last()[9], last()[10] }, { BankWire.DOES.settings, 700, 2, 1 })
+    world.nui.settings({ number = MAIN, color = 1, ask = "somebody" })
+    eq({ last()[8] == nil, last()[9] == nil, last()[10] == nil }, { true, true, true })
+end)
+
+test("a large transfer tells the page what to do first, and carries the answer back", function()
+    boot()
+    open()
+    local box = world.nui.transfer({ number = MAIN, amount = 60000, to = OWN, confirm = false })
+    eq({ last()[3], last()[8] }, { BankWire.DOES.transfer, false })
+    world.handlers["raven_banking:answer"](last()[2], false, RavenNotice.new(Config.Locale).pack("confirm", "error"))
+    eq({ box.value.ok, box.value.ask }, { false, "hold" })
+    for _, given in ipairs({ true, "1234" }) do
+        world.nui.transfer({ number = MAIN, amount = 60000, to = OWN, confirm = given })
+        eq(last()[8], given)
+        world.nui.schedule({ number = MAIN, amount = 60000, to = OWN, every = 1, confirm = given })
+        eq({ last()[8], last()[9] == nil, last()[10] }, { 1, true, given })
+    end
+    box = world.nui.transfer({ number = MAIN, amount = 60000, to = OWN })
+    world.handlers["raven_banking:answer"](last()[2], false, RavenNotice.new(Config.Locale).pack("confirm_pin", "error"))
+    eq(box.value.ask, "pin")
+end)
+
+test("pinned people have the nickname the player gave them", function()
+    boot()
+    open()
+    local box = world.nui.people({})
+    world.handlers["raven_banking:answer"](last()[2], true, {}, {}, { BankWire.people.pack({ number = OWN, person = "Omar B.", name = "Boss" }), BankWire.people.pack({ number = MAIN, person = "May K." }) })
+    local pinned = box.value.pinned
+    eq({ #pinned, pinned[1].name, pinned[1].nick, pinned[1].text, pinned[2].nick == nil }, { 2, "Omar B.", "Boss", "110-0-33211-3", true })
+    world.nui.favorite({ to = OWN, name = "Boss" })
+    eq({ last()[3], last()[4], last()[5] }, { BankWire.DOES.favorite, OWN, "Boss" })
+    world.nui.favorite({ to = OWN, name = "" })
+    eq(last()[5], "")
+    world.nui.favorite({ to = OWN, name = false })
+    eq(last()[5], false)
+end)
+
+local function receipts(count)
+    local rows = {}
+    for i = 1, count do
+        rows[i] = BankWire.slips.pack({ id = 170000000000000 + i, number = MAIN, person = "Sara B.", kind = BankMove.KIND.transfer, amount = -500, fee = 5, place = 2, x = 1, y = 1, to = "Omar B.", other = OWN, note = "rent" })
+    end
+    return rows
+end
+
+test("receipts open on their own, and nothing of the bank answers behind them", function()
+    boot()
+    world.handlers["raven_banking:slips"](receipts(2))
+    local page = world.page[1]
+    eq({ page.screen, #page.slips, world.focus }, { "slip", 2, true })
+    local slip = page.slips[1]
+    eq({ slip.account.name, slip.account.text, slip.row.amount, slip.row.fee, slip.row.person, slip.row.other, slip.row.where, slip.row.note }, { "Sara B.", "100-0-48203-3", -500, 5, "Omar B.", "110-0-33211-3", "The bank", "rent" })
+    local count = #world.sent
+    eq(world.nui.withdraw({ number = MAIN, amount = 1 }).value.ok, false)
+    eq(#world.sent, count)
+    world.handlers["raven_banking:accounts"](pack(), 5)
+    eq(#world.page, 1)
+    world.nui.close({})
+    eq(world.focus, false)
+end)
+
+test("receipts wait for nothing and never replace the window of the bank", function()
+    boot()
+    open()
+    world.handlers["raven_banking:slips"](receipts(1))
+    eq({ #world.page, world.page[1].screen }, { 1, "atm" })
+end)
+
 test("an account of somebody else has their name and only what the member may do", function()
     boot()
     local R = BankRights
@@ -299,7 +375,7 @@ test("an account of somebody else has their name and only what the member may do
     eq({ police.name, police.job, police.frozen, police.why }, { "Police", true, "Tax", Config.Locale.off_duty })
     local invite = page.invites[1]
     eq({ #page.invites, invite.name, invite.person, invite.rights == nil }, { 1, "Couple account", "Sara B.", true }, "an account of two has no rights to read")
-    eq(page.features, { number = true, playerId = true, notice = true, slip = true, pin = false, payAll = false, schedule = false })
+    eq(page.features, { number = true, playerId = true, notice = true, slip = true, pin = false, payAll = false, schedule = false, confirm = SURE, favorites = true, print = false })
     eq({ #page.rights.list, page.rights.out, page.rights.people, #page.rights.sets }, { #R.LIST, R.OUT, R.BIT.people, #Config.RightSets })
 end)
 
@@ -308,9 +384,11 @@ test("a feature that is off is off in the window", function()
         config.Features.playerId = false
         config.Features.share = false
         config.Features.number = false
+        config.Features.confirm = false
+        config.Features.favorites = false
     end)
     local page = show(pack())
-    eq(page.features, { number = false, playerId = false, notice = true, slip = true, pin = false, payAll = false, schedule = false })
+    eq(page.features, { number = false, playerId = false, notice = true, slip = true, pin = false, payAll = false, schedule = false, confirm = false, favorites = false, print = false })
     for _, kind in ipairs(page.kinds) do
         eq(kind.people, nil, "nothing with members can be opened")
     end

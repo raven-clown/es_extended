@@ -13,4 +13,5 @@ Config.EventRoute = {
     moneySet = "esx:setAccountMoney",
     serverSetJob = "esx:setJob",
     serverSetDuty = "esx:setDuty",
+    itemGiven = "esx:onGiveInventoryItem",
 }

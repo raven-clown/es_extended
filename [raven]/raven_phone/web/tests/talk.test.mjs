@@ -61,3 +61,20 @@ test("pictures keep their shape and pinned chats stay on top", () => {
   assert.deepEqual(T.frame(1920, 1080), { width: 250, height: 141 });
   assert.deepEqual(T.pinnedFirst([{ flags: 0, last: 9 }, { flags: 2, last: 1 }, { flags: 1, last: 10 }]).map((r) => r.last), [1, 10, 9]);
 });
+
+test("an envelope keeps its secrets and ends by itself", () => {
+  const one = T.readEnvelope([77, "open", 2, 5, false, false, false, 100, "Good luck", "sun", true]);
+  assert.deepEqual(one, { message: 77, state: "open", left: 2, shares: 5, amount: null, own: false, mine: null, till: 100, wish: "Good luck", design: "sun", random: true });
+  assert.equal(T.readEnvelope([77, "empty", 0, 1, 90, true, 0, 100, false, false, false]).mine, 0);
+  assert.equal(T.stateOf(one, 99999), "open");
+  assert.equal(T.stateOf(one, 100000), "over");
+  assert.equal(T.stateOf({ ...one, state: "empty" }, 100000), "empty");
+});
+
+test("money cards are read", () => {
+  assert.deepEqual(T.readBody(T.ENVELOPE, "8123456789"), { id: 8123456789 });
+  assert.deepEqual(T.readBody(T.ACCOUNT, "1004827153"), { number: "1004827153" });
+  assert.deepEqual(T.readBody(T.BILL, "8123456789 350 4 noodles for two"), { id: 8123456789, amount: 350, count: 4, note: "noodles for two" });
+  assert.deepEqual(T.readBody(T.BILL, "8123456789 350 1 "), { id: 8123456789, amount: 350, count: 1, note: "" });
+  assert.deepEqual(T.readBody(T.PAID, "481973 3 1200 fuel"), { ref: "481973", uid: 3, amount: 1200, note: "fuel" });
+});

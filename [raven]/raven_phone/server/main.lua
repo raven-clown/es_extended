@@ -1,5 +1,7 @@
 local People, Pictures, ServerApps, Use = PhonePeople, PhonePictures, PhoneServerApps, PhoneUse
-local Chats, Calls, Outbox, Chat, Plans, Around = PhoneChats, PhoneCalls, PhoneOutbox, PhoneChat, PhonePlans, PhoneAround
+local Chats, Calls, Outbox, Chat, Plans, Around, Bank = PhoneChats, PhoneCalls, PhoneOutbox, PhoneChat, PhonePlans, PhoneAround, PhoneBank
+local Bills, Envelopes, Share, Feed, Stories = PhoneBills, PhoneEnvelopes, PhoneShare, PhoneFeed, PhoneStories
+local Music, Shops, Billing = PhoneMusic, PhoneShops, PhoneBilling
 local Text, Number, Settings, Picture = PhoneText, PhoneNumber, PhoneSettings, PhonePicture
 local LIMITS <const> = Config.Limits
 
@@ -45,6 +47,13 @@ local function boot(person)
     local ok, saved = pcall(json.decode, row.settings or "")
     person.name, person.about, person.picture, person.named = row.name, row.about, row.picture, tonumber(row.named) or 0
     person.codeSize = Config.Features.passcode and tonumber(row.code_size) or 0
+    local settings = Settings.clean(ok and saved or nil, Config)
+    person.near = settings.near
+    local bank = Bank.enabled() and Config.BankReady()
+    local sign, wraps, format
+    if bank then
+        sign, wraps, format = Config.BankSign()
+    end
     return {
         uid = person.uid,
         number = person.number,
@@ -53,11 +62,19 @@ local function boot(person)
         picture = row.picture,
         named = person.named > 0 and person.named or nil,
         code = person.codeSize > 0 and person.codeSize or nil,
-        settings = Settings.clean(ok and saved or nil, Config),
+        settings = settings,
         apps = ServerApps.list(),
+        bank = bank,
+        sign = sign,
+        format = format,
+        wraps = Config.Features.envelopes and wraps or nil,
+        shops = Shops.enabled() or nil,
+        dues = Billing.shown(),
         now = os.time(),
     }
 end
+
+Share.boot = boot
 
 --@ The same for the phone in the hand and for its light alone
 ---@return string|nil why, integer|nil model
@@ -145,11 +162,13 @@ function SELF.settings(person, text)
     if not ok or type(raw) ~= "table" then
         return false, "failed"
     end
-    local saved = json.encode(Settings.clean(raw, Config))
+    local clean = Settings.clean(raw, Config)
+    local saved = json.encode(clean)
     if #saved > Settings.MOST then
         return false, "settings_big"
     end
     Config.DatabaseSettings(person.uid, saved)
+    person.near = clean.near
     return true
 end
 
@@ -320,6 +339,11 @@ SELF.wipe = inTurn(function(person, value)
         return false, "failed"
     end
     Config.DatabaseWipePlans(person.uid)
+    Config.DatabaseWipePosts(person.uid)
+    Feed.wiped(person)
+    Stories.wiped(person)
+    Config.DatabaseWipeMusic(person.uid)
+    Shops.wiped(person)
     Chats.wiped(person)
     Pictures.wiped(rows)
     person.codeSize = 0
@@ -373,7 +397,7 @@ local function answering(table_)
             if not person then
                 return TriggerClientEvent("raven_phone:answer", playerId, id, false, code(why or "failed"))
             end
-            local ok, value, reason = pcall(function()
+            local ok, value, reason, extra = pcall(function()
                 --@ The name and the passcode have to be known here before anything asks for them
                 if person.named == nil and not boot(person) then
                     return false, "failed"
@@ -382,9 +406,9 @@ local function answering(table_)
             end)
             if not ok then
                 Console.error("phone", "%s of %s failed: %s", what, person.identifier, tostring(value))
-                value, reason = false, "failed"
+                value, reason, extra = false, "failed", nil
             end
-            TriggerClientEvent("raven_phone:answer", playerId, id, value, code(reason))
+            TriggerClientEvent("raven_phone:answer", playerId, id, value, code(reason), extra)
         end)
     end
 end
@@ -411,11 +435,80 @@ Config.FrameworkEvent("raven_phone:app", Config.Rates.app, { args = 6, string = 
 Config.FrameworkEvent("raven_phone:chat", Config.Rates.chat, { args = 8, string = 2400 }, Config.WhileDead, answering(Chats.ASK))
 Plans.ASK.save = inTurn(Plans.ASK.save)
 Config.FrameworkEvent("raven_phone:plan", Config.Rates.plan, { args = 10, string = 8200 }, Config.WhileDead, answering(Plans.ASK))
+if Bank.enabled() then
+    for _, what in ipairs({ "pay", "again", "judge" }) do
+        Bank.ASK[what] = Bank.ASK[what] and inTurn(Bank.ASK[what])
+    end
+    Config.FrameworkEvent("raven_phone:bank", Config.Rates.bank, { args = 9, string = 1000 }, Config.WhileDead, answering(Bank.ASK))
+    for _, what in ipairs({ "make", "pay", "send" }) do
+        Bills.ASK[what] = Bills.ASK[what] and inTurn(Bills.ASK[what])
+    end
+    Config.FrameworkEvent("raven_phone:bill", Config.Rates.bill, { args = 9, string = 1000 }, Config.WhileDead, answering(Bills.ASK))
+    if Config.Features.envelopes then
+        for _, what in ipairs({ "make", "open" }) do
+            Envelopes.ASK[what] = Envelopes.ASK[what] and inTurn(Envelopes.ASK[what])
+        end
+        Config.FrameworkEvent("raven_phone:envelope", Config.Rates.envelope, { args = 10, string = 1000 }, Config.WhileDead, answering(Envelopes.ASK))
+    end
+    if Config.Features.shops then
+        for _, what in ipairs({ "put", "change", "move", "drop" }) do
+            Shops.ASK[what] = inTurn(Shops.ASK[what])
+        end
+        Config.FrameworkEvent("raven_phone:shop", Config.Rates.shop, { args = 9, string = 400 }, Config.WhileDead, answering(Shops.ASK))
+    end
+    Config.BankWatch(Bank.changed)
+    AddEventHandler("onResourceStart", function(name)
+        if name == Config.BankResource then
+            TriggerClientEvent("raven_phone:push", -1, "banks", true)
+        end
+    end)
+end
+if Billing.enabled() then
+    for _, what in ipairs({ "pay", "answer", "send", "cover" }) do
+        Billing.ASK[what] = Billing.ASK[what] and inTurn(Billing.ASK[what])
+    end
+    Config.FrameworkEvent("raven_phone:billing", Config.Rates.billing, { args = 7, string = 400 }, Config.WhileDead, answering(Billing.ASK))
+    Config.BillingWatch(Billing.changed)
+    AddEventHandler("onResourceStart", function(name)
+        if name == Config.BillingResource then
+            --@ It is still starting while this event runs
+            CreateThread(function()
+                for _ = 1, 100 do
+                    if Config.BillingReady() then
+                        break
+                    end
+                    Wait(100)
+                end
+                TriggerClientEvent("raven_phone:push", -1, "dues", Billing.shown() or false)
+            end)
+        end
+    end)
+end
+if Config.Features.near or Config.Features.codes then
+    Config.FrameworkEvent("raven_phone:share", Config.Rates.share, { args = 6, string = 200 }, Config.WhileDead, answering(Share.ASK))
+end
+if Feed.enabled() then
+    Feed.ASK.post = inTurn(Feed.ASK.post)
+    for _, what in ipairs({ "follow", "private", "allow", "setClose" }) do
+        Feed.ASK[what] = Feed.ASK[what] and inTurn(Feed.ASK[what])
+    end
+    Config.FrameworkEvent("raven_phone:feed", Config.Rates.feed, { args = 6, string = Config.Feed.length * 4 + 100 }, Config.WhileDead, answering(Feed.ASK))
+    if Config.Features.stories then
+        Stories.ASK.post = inTurn(Stories.ASK.post)
+        Config.FrameworkEvent("raven_phone:story", Config.Rates.story, { args = 10, string = Config.Stories.length * 4 + 100 }, Config.WhileDead, answering(Stories.ASK))
+    end
+end
+if Music.app() or Feed.enabled() and Config.Features.stories and Config.Features.storySongs then
+    for _, what in ipairs({ "make", "add" }) do
+        Music.ASK[what] = Music.ASK[what] and inTurn(Music.ASK[what])
+    end
+    Config.FrameworkEvent("raven_phone:music", Config.Rates.music, { args = 5, string = 320 }, Config.WhileDead, answering(Music.ASK))
+end
 if Config.Calls.enable then
     Config.FrameworkEvent("raven_phone:call", Config.Rates.call, { args = 5, string = 32 }, Config.WhileDead, answering(Calls.ASK))
 end
 
-if Config.Around.enable or Config.Calls.speaker.enable then
+if Config.Around.enable or Config.Calls.speaker.enable or Config.Features.musicSpeaker then
     Config.FrameworkEvent("raven_phone:around", Config.Rates.around, { args = 5, string = 400 }, true, Around.say)
 end
 
@@ -462,6 +555,9 @@ local function gone(playerId)
     if not person then
         return
     end
+    Bank.gone(person)
+    Share.gone(person)
+    Feed.gone(person)
     if person.uid then
         Calls.drop(person.uid)
         Chats.left(person)
@@ -483,6 +579,13 @@ Config.DatabaseReady(function()
         Config.DatabaseCreate()
         Config.DatabaseCreateTalk()
         Config.DatabaseCreatePlans()
+        Config.DatabaseCreateBills()
+        Config.DatabaseCreateFeed()
+        Config.DatabaseCreateStories()
+        Config.DatabaseCreateMusic()
+        Config.DatabaseCreateShops()
+        Config.DatabaseCreateBilling()
+        Shops.start()
     end)
     if not ok then
         return Console.error("database", "the tables of raven_phone could not be made: %s", tostring(err))
@@ -498,6 +601,12 @@ Config.DatabaseReady(function()
 end)
 
 AddEventHandler("onResourceStop", function(name)
+    if name == Config.BankResource and Bank.enabled() then
+        TriggerClientEvent("raven_phone:push", -1, "banks", false)
+    end
+    if name == Config.BillingResource and Billing.enabled() then
+        TriggerClientEvent("raven_phone:push", -1, "dues", false)
+    end
     if name ~= GetCurrentResourceName() then
         return
     end
@@ -538,6 +647,54 @@ local function clean()
         end
         Wait(250)
     end
+    while Config.Bills.keep > 0 do
+        local ok, gone = pcall(Config.DatabaseCleanBills, Chat.idOf(os.time() - Config.Bills.keep * 86400), 1000)
+        if not ok then
+            return Console.error("database", "old bills could not be deleted: %s", tostring(gone))
+        end
+        if (tonumber(gone) or 0) < 1000 then
+            break
+        end
+        Wait(250)
+    end
+    while Config.Billing.keep > 0 do
+        local ok, gone = pcall(Config.DatabaseCleanPayers, os.time() - Config.Billing.keep * 86400, 1000)
+        if not ok then
+            return Console.error("database", "old payments of bills could not be deleted: %s", tostring(gone))
+        end
+        if (tonumber(gone) or 0) < 1000 then
+            break
+        end
+        Wait(250)
+    end
+    if Config.Feed.keep > 0 then
+        local before = Chat.idOf(os.time() - Config.Feed.keep * 86400)
+        local ok, gone
+        repeat
+            ok, gone = pcall(Config.DatabaseCleanPosts, before, 200)
+            Wait(250)
+        until not ok or (tonumber(gone) or 0) < 200
+        if ok then
+            ok, gone = pcall(Config.DatabaseCleanMarks, before)
+        end
+        if not ok then
+            return Console.error("database", "old posts could not be deleted: %s", tostring(gone))
+        end
+    end
+    local ok, gone
+    repeat
+        ok, gone = pcall(Config.DatabaseCleanStories, Chat.idOf(os.time() - Config.Stories.hours * 3600), 200)
+        Wait(250)
+    until not ok or (tonumber(gone) or 0) < 200
+    if ok then
+        ok, gone = pcall(Music.renew)
+    end
+    if ok then
+        ok, gone = pcall(Config.DatabaseCleanSongs, os.time() - Config.Music.keep * 86400)
+    end
+    if not ok then
+        return Console.error("database", "old stories and songs could not be deleted: %s", tostring(gone))
+    end
 end
 
 CreateThread(function()
@@ -546,12 +703,21 @@ CreateThread(function()
         Wait(60000)
         Chats.tidy()
         Calls.tidy()
+        Bank.tidy()
+        Envelopes.tidy()
+        Bills.tidy()
+        Billing.tidy()
+        Share.tidy()
+        Feed.tidy()
+        Stories.tidy()
+        Music.tidy(GetGameTimer())
+        Shops.tidy()
         local now = os.date("*t")
         local at = ("%02d:%02d"):format(now.hour, now.min)
         --@ The first time also catches a server that starts after it
         if People.ready and done ~= now.yday and at >= Config.CleanAt then
             done = now.yday
-            clean()
+            CreateThread(clean)
         end
     end
 end)
@@ -741,6 +907,73 @@ end)
 exports("removePicture", function(name, by)
     return People.ready and Pictures.remove(nil, name, by or GetInvokingResource() or "script")
 end)
+
+--@ For the staff: a post of the world chat with everything below it, or a story. The number is in the log of a report
+local function removePost(id, by)
+    return Feed.remove(id, by) or Stories.remove(id, by)
+end
+exports("removePost", function(id, by)
+    return People.ready and removePost(id, by or GetInvokingResource() or "script")
+end)
+
+--@ Pins a shop for a player, with every rule of the phone: value = { coords, name, account, price, hours }, price = nil when it is typed
+---@return integer|false id, string|nil why
+exports("addShop", function(playerId, value)
+    local person = Shops.enabled() and People.get(tonumber(playerId))
+    local at = type(value) == "table" and value.coords
+    if not person or not at then
+        return false, "failed"
+    end
+    if person.named == nil and not boot(person) then
+        return false, "failed"
+    end
+    local row, why = Shops.ASK.put(person, at.x, at.y, at.z, value.name, tostring(value.account), value.price or false, value.hours)
+    return row and row[1] or false, why
+end)
+
+--@ Sends an open bill of a player to somebody who can pay it for them, to the number of a chat or a phone number as text
+---@return integer|false chat, string|nil why
+exports("sendBill", function(playerId, bill, chat)
+    local person = Billing.enabled() and Billing.ASK.send and People.get(tonumber(playerId))
+    if not person then
+        return false, "failed"
+    end
+    local value, why = Billing.ASK.send(person, chat, bill)
+    return value and value[1] or false, why
+end)
+
+--@ Shops there are right now, of one player or all: { { id, uid, account, name, price, coords, till }, ... }
+exports("getShops", function(playerId)
+    return Shops.list(playerId ~= nil and (tonumber(playerId) or 0) or nil)
+end)
+
+exports("removeShop", function(id, by)
+    return Shops.enabled() and Shops.remove(id, by or GetInvokingResource() or "script")
+end)
+
+--@ Without a number the one the member of the staff stands at
+RegisterCommand("phoneshop", function(source, args)
+    local id = args[2] or source > 0 and Shops.at(source) or nil
+    if args[1] ~= "remove" or not id and source <= 0 then
+        return Console.reply("phoneshop remove <number of the shop>")
+    end
+    local done = Shops.enabled() and Shops.remove(id, source > 0 and Config.FrameworkIdentifier(source) or "console")
+    if source > 0 then
+        return Config.FrameworkNotify(source, done and "shop_removed" or "shop_gone", done and "success" or "error")
+    end
+    Console.reply(done and "the shop is gone" or "there is no such shop")
+end, true)
+
+RegisterCommand("phonepost", function(source, args)
+    if args[1] ~= "remove" or not tonumber(args[2]) then
+        return Console.reply("phonepost remove <number of the post>")
+    end
+    local done = removePost(args[2], source > 0 and Config.FrameworkIdentifier(source) or "console")
+    if source > 0 then
+        return Config.FrameworkNotify(source, done and "post_removed" or "post_gone", done and "success" or "error")
+    end
+    Console.reply(done and "the post is gone" or "there is no such post")
+end, true)
 
 RegisterCommand("phonepicture", function(source, args)
     if args[1] ~= "remove" or not Picture.isName(args[2]) then

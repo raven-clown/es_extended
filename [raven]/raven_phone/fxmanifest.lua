@@ -3,9 +3,9 @@ game "gta5"
 lua54 "yes"
 
 name "raven_phone"
-description "A phone: lock and home screen, calls, messages, contacts, pictures from outside the game, clock, calendar, notes, weather, calculator and an app store other resources add their apps to"
+description "A phone: lock and home screen, calls, messages, contacts, pictures from outside the game, clock, calendar, notes, weather, calculator, a world chat with stories, music, a bank app for raven_banking, bills of raven_billing and an app store other resources add their apps to"
 author "raven-clown"
-version "1.1.0"
+version "1.6.0"
 
 dependencies {
     "raven_core",
@@ -24,6 +24,13 @@ shared_scripts {
     "config/config.messages.lua",
     "config/config.calls.lua",
     "config/config.plans.lua",
+    "config/config.bank.lua",
+    "config/config.share.lua",
+    "config/config.shops.lua",
+    "config/config.billing.lua",
+    "config/config.feed.lua",
+    "config/config.stories.lua",
+    "config/config.music.lua",
     "config/config.sounds.lua",
     "config/config.motion.lua",
     "config/config.weather.lua",
@@ -36,6 +43,10 @@ shared_scripts {
     "shared/domain/chat.lua",
     "shared/domain/call.lua",
     "shared/domain/plan.lua",
+    "shared/domain/money.lua",
+    "shared/domain/post.lua",
+    "shared/domain/shop.lua",
+    "shared/domain/due.lua",
 }
 
 client_scripts {
@@ -44,6 +55,7 @@ client_scripts {
     "config/functions/config.voice.client.lua",
     "client/hand.lua",
     "client/around.lua",
+    "client/shops.lua",
     "client/apps.lua",
     "client/main.lua",
 }
@@ -54,20 +66,43 @@ server_scripts {
     "config/config.database.lua",
     "config/config.database.talk.lua",
     "config/config.database.plans.lua",
+    "config/config.database.bills.lua",
+    "config/config.database.feed.lua",
+    "config/config.database.stories.lua",
+    "config/config.database.shops.lua",
+    "config/config.database.billing.lua",
+    "config/config.database.music.lua",
     "config/functions/config.framework.server.lua",
     "config/functions/config.functions.server.lua",
     "config/functions/config.storage.server.lua",
     "config/functions/config.voice.server.lua",
+    "config/functions/config.bank.server.lua",
+    "config/functions/config.billing.server.lua",
+    "config/functions/config.music.server.lua",
     "shared/domain/picture.lua",
+    "shared/domain/song.lua",
     "shared/domain/secret.lua",
     "shared/domain/quota.lua",
     "server/use.lua",
     "server/people.lua",
     "server/outbox.lua",
+    "server/music.lua",
+    "server/playlists.lua",
     "server/chats.lua",
     "server/calls.lua",
     "server/around.lua",
     "server/plans.lua",
+    "server/bank.lua",
+    "server/orders.lua",
+    "server/bills.lua",
+    "server/cards.lua",
+    "server/envelopes.lua",
+    "server/billing.lua",
+    "server/share.lua",
+    "server/shops.lua",
+    "server/circle.lua",
+    "server/feed.lua",
+    "server/stories.lua",
     "server/pictures.lua",
     "server/apps.lua",
     "server/main.lua",

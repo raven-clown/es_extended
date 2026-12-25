@@ -16,6 +16,14 @@ exports.raven_phone:notify(playerId, { app = "contacts", title = "Garage", text 
 - Calls with a second call on hold, merging into one call, a hidden number, and numbers of services that ring at everybody on duty
 - Speaker in a call, so people next to the phone hear the others
 - People nearby hear a phone ring, quieter with every step away. A silent phone vibrates and is heard by nobody else
+- The accounts of the bank with their history, and money for a phone number, a contact or an account. Every payment has a slip
+- A contact or the number of an account for somebody nearby, offered to one of them or as a code the others scan. An account can carry the amount that is asked for
+- Transfers that repeat every day, week or month, and yes or no to payments that wait for a second person
+- The sign of a shop, scanned and paid where the player stands
+- Shops of players: a player pins the code of an account to a place for up to a day. Others see small dots while they scan, come closer and pay
+- Envelopes with money in a chat, split evenly or at random, first come first served
+- Bills of agencies and jobs: what is open and why, paid at once or in part from the accounts that are allowed, and sent to a chat so somebody else can pay
+- Money in a chat: send it, ask for it, split a sum in a group and see who paid, or share the number of an account. The slip is written by the server after the bank said yes
 - Two clocks on every screen: the time where the player lives and the time in the city
 - Pictures by link, with Ctrl and V, or from a file. The server loads a link once, checks it and keeps its own copy
 - The picture and the name of a profile are what everybody sees who has the number
@@ -25,7 +33,10 @@ exports.raven_phone:notify(playerId, { app = "contacts", title = "Garage", text 
 - Everything is in `config`: items, numbers, limits, sites, sounds, movements, texts. What is turned off there is nowhere on the phone, and the server refuses it
 - Nothing runs on the server while nobody uses a phone, and nothing is drawn while it is put away
 
-The camera, the world feed and the bank are not part of this version.
+- Stories with a picture, words and a song that are gone after a day, private accounts, and close friends
+- Music with playlists, on while the phone is put away, and a loudspeaker for the people nearby
+
+The camera is not part of this version.
 
 ## The apps
 
@@ -34,9 +45,13 @@ The camera, the world feed and the bank are not part of this version.
 | Phone | Calls that came and went, a keypad, and the services of the city |
 | Messages | Chats and groups with the picture and name everybody chose. Search, pin, mute for a while, block, report |
 | Contacts | Names, numbers, notes, pictures and favourites, and the own profile. Shows the name and picture the other person chose |
+| World chat | What everybody in the city writes, with up to four pictures. Answers, likes, reposts, following people, a page for each person, stories, private accounts, close friends, hiding somebody, reporting. No account to make, posts have the name and picture of the profile |
+| Music | Songs with cover, title and artist, found by name or by a link of YouTube. Playlists, shuffle, repeat, what plays next, and the speaker. It is on the lock screen, in the control centre and at the top of the phone too |
 | Photos | The pictures of the player. Add one, look at it, use it as wallpaper or profile picture |
 | Clock | Alarms, timers and a stopwatch with laps |
 | Calendar | A month, what is on each day, appointments that come again, reminders, notes from the notes app |
+| Bank | The accounts of the player and what came and went, sending money, slips, a notification when somebody pays. It is only there while a bank runs |
+| Bills | What is open, what is over, paying and saying yes or no to an invoice. A page of the bank app, and an app only where there is no bank |
 | Weather | How warm it is, the next hours and days, and whether the power is out |
 | Notes | Saved while typing, can be pinned |
 | Calculator | Knows multiplication before addition, percent, and what was calculated before. Works with the keyboard |
@@ -50,6 +65,12 @@ The camera, the world feed and the bank are not part of this version.
 - oxmysql
 
 [raven_weather](../raven_weather/README.md) and [raven_logs](../raven_logs/README.md) are used when they run. They are not needed. Without raven_weather, or with its real weather switched off in its config, the weather app shows the weather of the game and no forecast. Another weather script goes into the hooks `Weather` and `Forecast`. Calls need pma-voice, without it a call connects but nobody hears anything.
+
+The bank app is for raven_banking 1.2.0 or newer with its exports `getInfo`, `getAccounts`, `getHistory`, `getRecent`, `lookup` and `pay`, and its event `raven_banking:changed`. The phone cancels that event when it shows the money itself, so the player reads it once. Without a bank the app is nowhere on the phone. The bank moves the money and decides who may send how much and what it costs, the phone only asks. Another bank goes into `config/functions/config.bank.server.lua`, nothing else has to change. The cards with money in a chat need it too, and are not in the menu without it.
+
+Envelopes and signs need the exports `makeEnvelope`, `openEnvelope`, `getEnvelope` and `getSign` of raven_banking 1.2.0. Repeating transfers and approvals need raven_banking 1.3.0 with `addSchedule`, `getSchedules`, `stopSchedule`, `getApprovals` and `answerApproval`. The phone has a switch for each in `config/config.features.lua`, and what the bank has switched off is not on the phone either. Repeating transfers and approvals are off in raven_banking until its owner turns them on. The bank keeps the money of an envelope and gives back what nobody took, the phone decides who is in the chat and may open it.
+
+Bills need raven_billing with its exports `getBills`, `pay` and `accept` and its events `raven_billing:created`, `paid`, `cancelled` and `overdue`. The phone cancels an event when it tells the player itself. `getInfo`, `getSources`, `getBill` and `payFor` are used when they are there: without them everything is paid from the main account, and no bill can be sent to a chat. Another billing resource goes into `config/functions/config.billing.server.lua`.
 
 ## Install
 
@@ -71,6 +92,15 @@ ensure raven_phone
 | Copy | The game turns it into WebP: 2048 pixels on the longest side, quality 92, at most 2 MB, and a small one for lists. The quality only goes down when a file would be larger than that |
 | Name | From then on the picture is a name of twelve letters and digits, like `k3f0x9a2m7qd`. That is all that is saved and sent, however long the link was |
 
+- Where a picture is chosen the phone says which size fits:
+
+| For | Width × height in pixels |
+| --- | --- |
+| Story, wallpaper | 1080 × 2340 |
+| Post | 1080 × 1080, or upright 1080 × 1320 |
+| Profile, contact, group | 1080 × 1080 |
+
+- Other sizes work too. A story fills the screen with a picture more than one and a half times as high as it is wide, others are shown whole with a blurred edge. Of a GIF the first picture is kept
 - A link that runs out later changes nothing, the copy is on the server
 - The site a picture came from never sees who looks at it
 - Where a photo was taken is not kept
@@ -93,6 +123,61 @@ A service is a number that rings at everybody with a job. Add one in `config.cal
 
 Voice is in `config/functions/config.voice.server.lua` and `config.voice.client.lua`. Change them for another voice resource. A player who puts themselves into the channel of a call they are not part of is taken out and written to the log, see `Config.VoiceWatch`.
 
+## World chat
+
+- A post has the name and the picture of the profile, never the phone number. When somebody changes them their old posts change too
+- One post every 10 seconds and 20 an hour, 90 answers an hour, and not the same text over and over. All of it is in `config.feed.lua`
+- A repost brings a post to the top for everybody, at most every 30 minutes
+- Who hides or blocks somebody does not see their posts and hears nothing of their answers and likes
+- The writer hears of answers and reposts at once, and of likes together. Readers see how many posts are new, and load them when they want to
+- Following somebody puts their posts in a list of its own, and they hear of it once. A page shows posts, followers, who they follow and all likes, and the lists open from there. Hiding ends following, blocking ends it for both
+- Players in a group of `Config.Feed.staff` can delete every post on their phone. `phonepost remove <number>` does it from the console, the number is in the log of the report
+- A report goes to the hook `PostReported` and to the log. `Config.Hooks.WillPost` can refuse a post, for example for words nobody may use
+- Posts nobody brought up for 30 days are deleted at the time of `Config.CleanAt`
+- `feedPictures`, `feedReplies`, `feedLikes`, `feedReposts`, `feedFollow` and `feedReport` in `config.features.lua` turn parts off, `enable = false` at `feed` in `config.apps.lua` turns all of it off
+
+### Who sees what
+
+| For | Who sees the post or story |
+| --- | --- |
+| Everybody | The whole city. With a private account it is for followers |
+| Followers | Who follows the writer |
+| Close friends | Who the writer put on the list, out of the followers. Nobody is told when they are put on it, a star is on what was written for them |
+
+- Whoever wants to follow a private account asks for it, and the owner lets them or not. Until then they see the name, the picture and the numbers, no posts and no stories
+- Turning the account back lets everybody in who asked
+- The server checks it for every post, answer, like and story. Something for followers or close friends can not be reposted
+- `feedPrivate`, `feedAudience` and `feedClose` turn these off
+
+### Stories
+
+- A picture or a colour with words, a song, or all of it. The words can be dragged up and down
+- Tap right for the next one, left for the one before, hold to stop, pull down to close
+- The writer sees who looked at it and who gave it a heart
+- They are gone after `Config.Stories.hours`. Lengths and limits are in `config.stories.lua`, `stories`, `storyHearts`, `storySeen` and `storySongs` turn parts off
+- `Config.Hooks.WillStory` can refuse one. Reports go to `PostReported` with `story = true`, and `phonepost remove <number>` deletes stories too
+
+The newest posts are asked for once for everybody who opens the app at the same moment, and new ones are told only to phones that show the list, together every five seconds.
+
+## Music
+
+A link of YouTube works at once. Searching by name needs a key of your own for the YouTube Data API v3, in `server.cfg`:
+
+```
+set raven_phone_youtube "the key"
+```
+
+Use `set`, not `setr`, so no player can read it. Google gives 100 searches a day to a project, several keys of one project share them, and more can be asked for there. Every song that was found is kept in the database for the whole city, so most searches need no call at all. Without a key players find songs others brought in, and paste links for new ones.
+
+- Songs are played by the player of YouTube inside the page. Nothing is downloaded and nothing goes through the server of the game
+- The game of every player loads songs and covers from YouTube itself, so YouTube sees their address like on any website
+- Only the player hears the music. With the speaker on people within `Config.Music.speaker.range` hear it too, quieter with every step away. `musicSpeaker = false` takes the speaker away
+- It is quiet during a call and while a story with a song is on the screen
+- `playlists`, `musicAway`, `musicSearch` and `storySongs` turn parts off, `enable = false` at `music` in `config.apps.lua` takes the app away
+- Some clips can not be played outside of YouTube. They are skipped, and the player reads why
+
+The rules of YouTube want its player to be seen, at least 200 by 200 pixels large, and no music without the picture. The phone shows the cover instead of the video and goes on while it is put away, which is not what these rules say. Decide for your server whether you want that. Turn off the app and `storySongs` if you do not, or set `player`, `cover` and `large` in `config.music.lua` to a source of your own that speaks the same language.
+
 ## Sounds around a phone
 
 | What | Where |
@@ -101,6 +186,7 @@ Voice is in `config/functions/config.voice.server.lua` and `config.voice.client.
 | What they hear: calls, alarms, messages | `Config.Around.calls`, `alarms`, `notices`. Only calls are on |
 | How far and how loud | `Config.Around.range`, `volume` |
 | Speaker in a call | `Config.Calls.speaker` |
+| Music on the speaker | `musicSpeaker` in `config.features.lua`, `Config.Music.speaker` |
 | Vibrating, and the trembling of the phone on the screen | `Config.Vibrate` |
 
 The ringtone gets quieter with the distance, is gone at the edge of the range, and stops when the call is answered, turned down or over. Players can turn it off for their own phone in Settings. The server checks who is near and what is ringing, a player can not make a noise without a call.
@@ -110,6 +196,24 @@ The ringtone gets quieter with the distance, is gone at the edge of the range, a
 - One made in a chat is a message there, everybody in the chat is reminded. Who made it changes it, in a group the admins too
 - Reminders come for players who are in the game. Muted chats and do not disturb count for them as well
 - One that comes again keeps its hour in the time zone it was made in. The 31st is the last day of a shorter month
+
+## Shops of players
+
+Off until `shops` in `config/config.features.lua` is `true`. In the bank app, under the number of an account, a player gives the shop a name, chooses the account the money goes to, a fixed price or an amount the customer types, and how long it stays. The phone goes away, a dot follows what the player looks at, and a click pins it there. The same page moves it, changes it or takes it away.
+
+Nobody sees anything of it in the city until they scan. Then the shops within 25 metres are small dots, and the ones within 3 metres are on the phone. Before paying, the customer sees the real name of the owner of the account next to the name of the shop.
+
+One shop for each character and 24 hours at most is how it comes. `config/config.shops.lua` changes that for everybody, a job or a group, and has the distances, places where nobody can pin, and the look of the dots. A shop takes money until its time is up, also while its owner is away or not in the game, and it is still there after a restart. The server checks the place, the account, the price and the time with every payment. Where the sign of a real shop can be paid, no shop of a player can be pinned or paid.
+
+`phoneshop remove` takes away the shop a member of the staff stands at. Who pinned, changed and removed what is in the log. `WillPinShop` in `config/functions/config.functions.server.lua` can refuse one, `ShopPinned`, `ShopGone` and `ShopPaid` tell what happened. `ShopPaid` gets the number of the payment, a script that hands something out for it writes that down. A shop whose account the bank does not know any more ends by itself. Shops need a bank that takes transfers to the number of an account. The client export `openApp("bank", "shops")` opens the page.
+
+## Bills
+
+The page shows what the player has to pay, the most urgent part in red, and below it what is over. A bill opens as a paper with every reason and its amount. From there it is paid, all of it or a part, from cash, the main account or another account. Which of them a phone may use is `Config.Billing.from` in `config/config.billing.lua`, and raven_billing decides whether this player may take money from it. When raven_billing leaves players no choice there, the phone shows none and the money is taken in the order of raven_billing. An invoice that asks first can be taken or refused. A bill the bank still works on stays in the list without a button to pay.
+
+`billingChat` in `config/config.features.lua` is off until it is turned on. Then a bill can be sent to one person or a group, and anybody in that chat can pay it or a part of it. When somebody pays with their phone, the card changes for everybody in the chat and shows their names. A bill that is paid somewhere else shows on the card the next time the chat is opened. An answer that got lost can be asked for again for ten minutes without paying twice. raven_billing remembers whose money it was and gives it back to them when the bill is cancelled.
+
+Nothing of it is on the phone while raven_billing does not run. It comes back by itself when that starts.
 
 ## Add an app
 
@@ -183,6 +287,11 @@ From a client script `addApp` is the same without `playerId` in the functions.
 | `addApp(app)`, `removeApp(id)` | |
 | `refreshApp(playerId, id, page)` | Loads a page again when the player looks at it |
 | `removePicture(name, by)` | Takes a picture away from everybody |
+| `removePost(id, by)` | Deletes a post of the world chat and what is below it, or a story |
+| `addShop(playerId, { coords, name, account, price, hours })` | Pins a shop for a player with every rule of the phone. Without `price` the customer types it. Gives the id, or `false` and why |
+| `getShops(playerId)` | The shops there are now, of one player or of all: `id`, `uid`, `account`, `name`, `price`, `coords`, `till` |
+| `removeShop(id, by)` | Takes a shop away |
+| `sendBill(playerId, bill, chat)` | Sends a bill of a player to a chat, by the number of the chat or the phone number of somebody, with every rule of the phone |
 
 ### Client
 
@@ -199,6 +308,8 @@ From a client script `addApp` is the same without `playerId` in the functions.
 
 | Command | Who |
 | --- | --- |
+| `phoneshop remove [number]` | Console and `command.phoneshop`. Without a number the shop the player stands at |
+| `phonepost remove <number>` | Console and `command.phonepost` |
 | `phonepicture remove <name>` | Console and `command.phonepicture` |
 | `phonenumber <player id> <number>` | Console and `command.phonenumber` |
 
@@ -214,12 +325,19 @@ From a client script `addApp` is the same without `playerId` in the functions.
 | `config/config.messages.lua` | Lengths, groups, colours of chats, limits, how long messages are kept |
 | `config/config.calls.lua` | Ringing, people in a call, speaker, services, how long calls are kept |
 | `config/config.plans.lua` | How many appointments, reminders to choose from, how long old ones are kept |
+| `config/config.bank.lua` | Rows that load at once, which money shows a notification, wrong numbers |
+| `config/config.share.lua` | How near somebody has to be, how long an offer and a code last, how many somebody can hand out, requests for money in chats, wishes and looks of envelopes |
+| `config/config.billing.lua` | Bills: what they can be paid from, which chats they can go to, notifications |
+| `config/config.shops.lua` | Shops of players: how many, how long, distances, places where nobody can pin, dots, keys |
+| `config/config.feed.lua` | Length and pictures of a post, how often somebody can write, like and report, who can delete, how long posts are kept |
+| `config/config.stories.lua` | How long stories stay, how many, their length and colours |
+| `config/config.music.lua` | Searches a day, playlists, how far the speaker is heard, where songs and covers come from |
 | `config/config.pictures.lua` | Ways to add a picture, sites, sizes, limits |
 | `config/config.sounds.lua` | Ring tones and notification sounds, written as notes, vibrating, what people nearby hear, alarms, do not disturb |
 | `config/config.weather.lua` | What each weather looks like and how warm it is |
 | `config/config.locale.lua` | All texts |
-| `config/config.database.lua`, `config/config.database.talk.lua`, `config/config.database.plans.lua` | Tables and queries |
-| `config/functions` | Framework, voice, hooks and where pictures are stored |
+| `config/config.database.lua`, `config/config.database.talk.lua`, `config/config.database.plans.lua`, `config/config.database.bills.lua`, `config/config.database.feed.lua`, `config/config.database.stories.lua`, `config/config.database.music.lua`, `config/config.database.shops.lua`, `config/config.database.billing.lua` | Tables and queries |
+| `config/functions` | Framework, voice, bank, bills, hooks and where pictures are stored |
 
 The style of the page can be changed in `html/custom.css`, without building.
 
@@ -234,11 +352,11 @@ npm run dev
 npm run build
 ```
 
-`npm run dev` is a phone in the browser with made up data. `?theme=light`, `?weather=RAIN`, `?minute=720`, `?finish=steel`, `?addons`, `?code=1234`, `?noreal` (no forecast), `?silent`, `?still`, `?off=quiet,groups` (features turned off) and `?empty` change what it shows.
+`npm run dev` is a phone in the browser with made up data. `?theme=light`, `?weather=RAIN`, `?minute=720`, `?finish=steel`, `?addons`, `?code=1234`, `?noreal` (no forecast), `?silent`, `?still`, `?off=quiet,groups` (features turned off), `?nokey` (no search for music), `?real` (plays real songs), `?second` (payments wait for a second person) `?around` (two shops next to the player), `?own=1` (a shop is pinned already), `?nobills` (no raven_billing), `?oldbills` (a raven_billing without the newer exports), `?paid` and `?many` (no open bills, or a lot of them), `?duewaits` (a bank that is still working on the payment) and `?empty` change what it shows.
 
 ## Tests
 
 ```
-node tools/unit/run.js "[raven]/raven_phone/tests/domain_test.lua" "[raven]/raven_phone/tests/server_test.lua" "[raven]/raven_phone/tests/around_test.lua"
+node tools/unit/run.js "[raven]/raven_phone/tests/domain_test.lua" "[raven]/raven_phone/tests/server_test.lua" "[raven]/raven_phone/tests/around_test.lua" "[raven]/raven_phone/tests/song_test.lua" "[raven]/raven_phone/tests/shops_test.lua" "[raven]/raven_phone/tests/billing_test.lua"
 node --test "[[]raven]/raven_phone/web/tests/*.test.mjs"
 ```

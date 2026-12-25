@@ -237,6 +237,12 @@ export function press(parts, key) {
   return list;
 }
 
+// Hours and minutes that are left, at least one minute. The clock of the page ticks once a second, so the last seconds of a minute do not count
+export function restOf(ms) {
+  const minutes = Math.max(1, Math.ceil((ms - 2000) / 60000));
+  return [Math.floor(minutes / 60), minutes % 60];
+}
+
 export function groupDigits(text) {
   const [whole, rest] = String(text).split(".");
   if (/e/.test(text)) return String(text);

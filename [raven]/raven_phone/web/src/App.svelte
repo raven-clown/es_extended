@@ -5,10 +5,21 @@
   import { applyMotion, can, dropUnsaved, goHome, isDark, lockPhone, notify, phone, putAway, t, visit } from "./lib/phone.svelte.js";
   import { calls, front, onCalls, RINGING, tone } from "./lib/calls.svelte.js";
   import { forgetChats, onLive, onPlanned } from "./lib/chats.svelte.js";
+  import { bank, forgetBank, onBank, onBanks } from "./lib/bank.svelte.js";
+  import { forgetBills, onBill } from "./lib/bills.svelte.js";
+  import { forgetEnvelopes, onEnvelope } from "./lib/envelopes.svelte.js";
+  import { forgetDues, onDue, onDueCard, onDues } from "./lib/dues.svelte.js";
+  import { forgetShare, onShare } from "./lib/share.svelte.js";
+  import { aim, forgetShops } from "./lib/shops.svelte.js";
+  import { forgetFeed, onFeed } from "./lib/feed.svelte.js";
+  import { forgetMusic, hearMusic, holdMusic, music, musicVolume, stopMusic } from "./lib/music.svelte.js";
+  import { forgetStories } from "./lib/stories.svelte.js";
+  import { setPlayer } from "./lib/tube.js";
   import { forgetPlans, onPlan, plansChanged } from "./lib/plans.svelte.js";
   import { forgetPeople } from "./lib/people.svelte.js";
   import { moves } from "./lib/motion.js";
   import { hearNear, onShake } from "./lib/sound.js";
+  import Aim from "./components/share/Aim.svelte";
   import Screen from "./shell/Screen.svelte";
 
   let height = $state(window.innerHeight);
@@ -25,6 +36,7 @@
     phone.peek = false;
     phone.banner = null;
     calls.big = true;
+    if (aim.waits) return;
     if (away && Date.now() - away < phone.cfg.lockAfter * 1000) return;
     goHome();
     lockPhone();
@@ -49,6 +61,15 @@
     forgetPeople();
     forgetChats();
     forgetPlans();
+    forgetBank();
+    forgetBills();
+    forgetEnvelopes();
+    forgetDues();
+    forgetShare();
+    forgetShops();
+    forgetFeed();
+    forgetStories();
+    forgetMusic();
   }
   onPlanned(plansChanged);
 
@@ -64,6 +85,19 @@
     if (phone.settings) [phone.settings.silent, phone.settings.vibrate, phone.settings.around].length && untrack(() => calls.now.length && tone());
   });
 
+  $effect(() => {
+    const talks = calls.now.length > 0;
+    untrack(() => holdMusic("call", talks));
+  });
+  $effect(() => {
+    const away = phone.ready && !phone.shown && !can("musicAway");
+    untrack(() => holdMusic("away", away));
+  });
+  $effect(() => {
+    const { volume } = phone.device;
+    untrack(() => musicVolume(volume));
+  });
+
   const on = {
     open: (m) => onOpen(m.light),
     close: onClose,
@@ -71,6 +105,12 @@
       const { settings, uid, number, name, about, picture, named, code } = data;
       phone.settings = { ...settings, mute: Array.isArray(settings.mute) ? {} : settings.mute };
       phone.me = { uid, number, name, about: about || "", picture: picture || null, named: named || null, code: code || null };
+      phone.bank = data.bank === true;
+      phone.wraps = data.wraps === true;
+      phone.shops = data.shops === true;
+      phone.dues = data.dues || null;
+      if (data.sign || data.dues?.sign) bank.sign = data.sign || data.dues.sign;
+      if (data.format) bank.format = data.format;
       phone.booted = true;
       phone.opened = [];
       phone.app = null;
@@ -106,10 +146,23 @@
     badge: (m) => (phone.badges = { ...phone.badges, [m.id]: m.count }),
     notice: (m) => notify(m.notice),
     calls: onCalls,
-    live: (m) => (m.what === "plan" ? onPlan(m.args, m.has) : onLive(m)),
+    live(m) {
+      const run = { plan: onPlan, bank: onBank, bill: onBill, envelope: onEnvelope, due: onDue, duecard: onDueCard, share: onShare, feed: onFeed }[m.what];
+      if (run) run(m.args, m.has);
+      else onLive(m);
+    },
+    banks(m) {
+      onBanks(m.on === true);
+      forgetEnvelopes();
+    },
+    dues: (m) => onDues(m.on || null),
     goto: goTo,
+    aim: (m) => Object.assign(aim, { on: m.on === true, ok: m.ok === true }),
     refresh: (m) => (phone.refresh = { ...m, seq: Math.random() }),
     near: (m) => hearNear(phone.cfg.tones, m),
+    music: hearMusic,
+    // The phone is not in the bag any more
+    gone: () => music.song && stopMusic(),
     toApp: (m) => window.dispatchEvent(new CustomEvent("phone:to-app", { detail: m })),
   };
 
@@ -124,6 +177,7 @@
       const { locale, device, config } = await send("ready");
       phone.L = locale;
       phone.cfg = config;
+      setPlayer(config.music.player);
       applyMotion();
       const { size, side, volume, brightness } = config.defaults;
       phone.device = { size, side, volume, brightness };
@@ -153,6 +207,7 @@
 
 <svelte:window bind:innerHeight={height} onkeydown={key} onfocusin={(e) => isText(e.target) && typing(true)} onfocusout={(e) => isText(e.target) && typing(false)} />
 
+{#if phone.ready}<Aim size={Math.max(0.8, height / 1080)} />{/if}
 {#if phone.ready && finish}
   <div class="stand {phone.device.side}" class:off={!phone.shown} style:--k={scale}>
     <div class="shaker" bind:this={shaker}>

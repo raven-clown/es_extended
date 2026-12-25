@@ -315,6 +315,17 @@ test("money can not be hidden, but what is not needed for the bills is free", fu
     eq((W.call(W.out.isBlocked, 99, "vault", 5)), false)
 end)
 
+test("savings go to somebody else only while cash and the main account cover the bills", function()
+    start()
+    eq((W.call(W.out.isBlocked, 1, "savings", 4000)), false)
+    bill(4000, { minutes = 60 })
+    eq((W.call(W.out.isBlocked, 1, "savings", 4000)), false, "1000 in cash and 3000 in the bank are enough")
+    bill(1, { minutes = 60 })
+    local blocked, text = W.call(W.out.isBlocked, 1, "savings", 1)
+    eq(blocked, true)
+    assert(text:find("$4001", 1, true), text)
+end)
+
 test("nothing is moved away while nobody knows what a player owes", function()
     start()
     bill(1500, { minutes = 60 })
@@ -691,14 +702,23 @@ test("many debtors: collecting stays within what is allowed at once, and everybo
         W.enter(i, "p" .. i)
     end
     W.run(3000)
+    local collect, now, most = BillDebtors.collect, 0, 0
+    BillDebtors.collect = function(...)
+        now = now + 1
+        most = math.max(most, now)
+        collect(...)
+        now = now - 1
+    end
     for i = 3, 80 do
         CreateThread(function()
             W.out.create(i, { amount = 1000, minutes = 0 })
         end)
     end
-    W.run(60 * 1000)
+    --@ 78 players, 4 at once. One round a second would need 20 of them
+    W.run(8 * 1000)
+    local done = 0
     for i = 3, 80 do
-        eq(W.players[i].cash, 4000)
+        done = done + (W.players[i].cash == 4000 and 1 or 0)
     end
-    eq(W.unfinished(), 0)
+    eq({ done, most, W.unfinished() }, { 78, 4, 0 })
 end)

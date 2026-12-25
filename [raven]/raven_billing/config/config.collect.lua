@@ -10,7 +10,7 @@ Config.Collect = {
     income = 10,
     --@ Seconds between two looks at everybody who owes something and is here
     sweep = 300,
-    --@ How many players are done at the same time, the others wait a second
+    --@ How many players are done at the same time, the next one starts when one is done
     atOnce = 8,
     --@ Kinds of accounts of raven_banking that count as "accounts", see its config.accounts.lua. Only ones the player owns. A family
     --@ account holds money of others too, so it is not in the list
