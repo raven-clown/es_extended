@@ -70,6 +70,23 @@ test("menu settings: mistakes are named and do no harm", function()
     end
 end)
 
+test("menu settings: a name that is written wrong is told, in every table", function()
+    local _, said = read({
+        Scal = 1, ForcePosition = "true", Width = { defualt = 1 }, Rows = { lists = 1 }, Letters = { bigg = 1 }, Keys = { entr = "RETURN" },
+        Sounds = { mvoe = false, turn = 5, back = { name = "BACK" }, enter = "click", refuse = false }, Hooks = {}, FrameworkMenu = function() end,
+    })
+    table.sort(said)
+    eq(said, {
+        "Config does not know Scal", "Config.ForcePosition has to be true or false, false is used", "Config.Keys does not know entr", "Config.Letters does not know bigg",
+        "Config.Rows does not know lists", "Config.Sounds does not know mvoe",
+        "Config.Sounds.back has to be { name = \"...\", set = \"...\" }, the name of a sound of raven_notify, or false",
+        "Config.Sounds.turn has to be { name = \"...\", set = \"...\" }, the name of a sound of raven_notify, or false",
+        "Config.Width does not know defualt",
+    })
+    eq(#select(2, read({ Sounds = 5 })), 1)
+    eq(select(2, read({ Sounds = false })), {})
+end)
+
 test("menu settings: a menu gets its place from its own line, the script, then the config", function()
     local settings = read({ Position = "right", Menus = { shop = { align = "bottom", rows = 5 }, ["shop/pay"] = { rows = 7, title = "Mine" } } })
     local look = Settings.look(settings, "default", "shop", "pay", { align = "top-left", title = "Pay" })

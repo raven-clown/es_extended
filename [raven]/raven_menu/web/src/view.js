@@ -12,6 +12,13 @@ export function span(tops, shown, count, extra = 1) {
   return [Math.max(0, Math.min(...tops) - extra), Math.min(count, Math.max(...tops) + shown + extra)];
 }
 
+// The first rows of a moment ago whose rows may still be seen, the last one is where the list goes now
+export function recent(tops, next, now, ms) {
+  const last = tops[tops.length - 1];
+  const all = last && last.top !== next ? [...tops.slice(0, -1), { top: last.top, left: now }, { top: next }] : tops;
+  return all.filter((one) => one.left === undefined || now - one.left < ms);
+}
+
 // How many rows fit between the margins
 export const fits = (wanted, height, rest, row) => Math.max(1, Math.min(wanted, Math.floor((height - rest) / row)));
 

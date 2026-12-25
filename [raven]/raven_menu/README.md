@@ -44,18 +44,36 @@ end, function(data, menu)
 end)
 ```
 
-Two fields of a row are new, everything else is as before:
+Three fields are new, everything else is as before:
 
 | Field | What it does |
 | --- | --- |
-| `right` | A text at the right end of the row |
-| `rightStyle` | `"strong"` makes it bold, for a price |
+| `right` of a row | A text at the right end of the row |
+| `rightStyle` of a row | `"strong"` makes it bold, for a price |
+| `buttons` of a table | The columns that may have buttons, `{ 3 }` for the third one. Without it every column may |
 
 A slider without `max` can only go down, as in the old menus.
 
 `menu.refresh()`, `menu.setElement()` and the others only send the rows that are different to the page. A script that closes a menu and opens it again gets the same window, without a flash. When a script stops, its menus close.
 
-Texts may have a colour, bold parts and new lines: `<span style="color:green">`, `<b>` and `<br>`. Every other tag is dropped, a name of a player can not put anything on the page.
+Texts may have a colour, bold parts and new lines: `<span style="color:green">`, `<b>` and `<br>`. Every other tag is dropped and nothing is ever used as HTML.
+
+A button in a table is part of the text of its cell, `{{Fire|fire}}`. Name the columns with `buttons` when others show something players write themselves, such as their name, then it stays text there:
+
+```lua
+ESX.UI.Menu.Open("list", GetCurrentResourceName(), "staff", {
+    title = "Staff",
+    head = { "Name", "Grade", "" },
+    buttons = { 3 },
+    rows = {
+        { data = { id = 7 }, cols = { "Somchai", "Chief", "{{Fire|fire}}" } },
+    },
+}, function(data, menu)
+    print(data.data.id, data.value)
+end, function(data, menu)
+    menu.close()
+end)
+```
 
 ## Config
 
@@ -83,7 +101,7 @@ All on the client.
 
 ## Hooks
 
-In `config/functions/config.functions.client.lua`: `WillOpen` can change or refuse a menu, `Opened` and `Closed` tell afterwards, `PlaySound` can play another sound. For another framework change `config.framework.client.lua`.
+In `config/functions/config.functions.client.lua`: `WillOpen` can change or refuse a menu and runs again when its script refreshes it, `Opened` and `Closed` tell afterwards, `PlaySound` can play another sound. For another framework change `config.framework.client.lua`.
 
 ## Load
 

@@ -1,5 +1,5 @@
 import { el, hint, pixels, units } from "./dom.js";
-import { cell, plain, write } from "./markup.js";
+import { cell, mayPress, plain, write } from "./markup.js";
 import { fits, shares, span } from "./view.js";
 
 const ROW = 54;
@@ -11,11 +11,11 @@ const SAMPLE = 200;
 
 const pen = document.createElement("canvas").getContext("2d");
 
-function wish(texts) {
+function wish(texts, buttons) {
   let most = 0;
   for (const text of texts) {
     let width = 36;
-    for (const part of cell(text)) {
+    for (const part of cell(text, buttons)) {
       pen.font = part.button === undefined ? '400 16px "Noto Sans Thai"' : '600 14.5px "Bai Jamjuree"';
       width += pen.measureText(plain(part.button ?? part.text)).width + (part.button === undefined ? 6 : 36);
     }
@@ -40,11 +40,12 @@ export function createTable(message, setup, send, room) {
 
   let rows = [];
   let shown = 1;
+  let scrolled = 0;
   const nodes = new Map();
 
-  const fillCell = (node, text) => {
+  const fillCell = (node, text, buttons) => {
     node.textContent = "";
-    for (const part of cell(text)) {
+    for (const part of cell(text, buttons)) {
       if (part.button === undefined) {
         write(el("span", "", node), part.text, setup.on.colors);
         continue;
@@ -59,9 +60,11 @@ export function createTable(message, setup, send, room) {
     while (node.childElementCount > cells.length) node.lastElementChild.remove();
     cells.forEach((text, i) => {
       const one = node.children[i] ?? el("div", "td", node);
-      if (one.source === text) return;
+      const buttons = node !== names && mayPress(message.buttons, i);
+      if (one.source === text && one.buttons === buttons) return;
       one.source = text;
-      fillCell(one, text);
+      one.buttons = buttons;
+      fillCell(one, text, buttons);
     });
   };
 
@@ -93,7 +96,7 @@ export function createTable(message, setup, send, room) {
     paint(names, Array.from({ length: many }, (_, i) => next[i] ?? ""));
     if (root.many === many) return;
     root.many = many;
-    const wishes = Array.from({ length: many }, (_, i) => wish([next[i], ...rows.slice(0, SAMPLE).map((row) => row[i])]));
+    const wishes = Array.from({ length: many }, (_, i) => wish([next[i], ...rows.slice(0, SAMPLE).map((row) => row[i])], mayPress(message.buttons, i)));
     root.style.setProperty("--columns", shares(wishes).map((share) => `minmax(0, ${share}fr)`).join(" "));
   };
 
@@ -102,7 +105,12 @@ export function createTable(message, setup, send, room) {
     head.hidden = !text;
   };
 
-  box.addEventListener("scroll", draw, { passive: true });
+  const scroll = () => {
+    if (!box.isConnected) return;
+    scrolled = box.scrollTop;
+    draw();
+  };
+  box.addEventListener("scroll", scroll, { passive: true });
 
   const view = {
     root,
@@ -116,11 +124,12 @@ export function createTable(message, setup, send, room) {
     },
     again(next) {
       message = next;
-      view.refresh({ title: next.title, count: next.rows.length, rows: next.rows.map((row, i) => [i + 1, row]), head: next.head, turn: next.turn });
+      view.refresh({ ...next, count: next.rows.length, rows: next.rows.map((row, i) => [i + 1, row]) });
     },
     refresh(change) {
       if (change.title !== undefined) setTitle(change.title);
       message.turn = change.turn;
+      message.buttons = change.buttons;
       rows = rows.slice(0, change.count);
       for (const [i, row] of change.rows) rows[i - 1] = row;
       columns(change.head);
@@ -131,8 +140,11 @@ export function createTable(message, setup, send, room) {
       }
       draw();
     },
-    // Heights are only known once it is on the page
-    shown: draw,
+    // Heights are only known once it is on the page, and a table that was taken out of it starts at the top
+    shown() {
+      box.scrollTop = scrolled;
+      draw();
+    },
     focus() {
       box.focus({ preventScroll: true });
     },

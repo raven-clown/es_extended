@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cell, plain, read } from "../src/markup.js";
+import { cell, mayPress, plain, read } from "../src/markup.js";
 
 test("colours, bold and new lines of old scripts are read", () => {
   assert.deepEqual(read('Bread <span style="color:green;">$5</span>'), [{ text: "Bread " }, { text: "$5", color: "green" }]);
@@ -66,4 +66,17 @@ test("a cell has words and buttons", () => {
   assert.deepEqual(cell("plain"), [{ text: "plain" }]);
   assert.deepEqual(cell(""), []);
   assert.deepEqual(cell("{{no value}}"), [{ text: "{{no value}}" }]);
+});
+
+test("only the columns a script names have buttons", () => {
+  assert.deepEqual([mayPress(undefined, 0), mayPress([2], 0), mayPress([2], 1), mayPress([], 0)], [true, false, true, false]);
+  assert.deepEqual(cell("John {{Money|delete}} Doe", false), [{ text: "John {{Money|delete}} Doe" }]);
+});
+
+test("a cell full of brackets is read quickly", () => {
+  const start = performance.now();
+  cell("{{|".repeat(40000));
+  cell("{{a|b".repeat(40000));
+  cell("{{a|b}}".repeat(40000));
+  assert.ok(performance.now() - start < 500, `${performance.now() - start} ms`);
 });

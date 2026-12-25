@@ -53,21 +53,27 @@ export function read(source, colors = true) {
 
 export const plain = (source) => read(source, false).map((piece) => piece.text).join("");
 
-const BUTTON = /\{\{(.*?)\|(.*?)\}\}/g;
-
-// A cell of a table: [{ text } | { button, value }]
-export function cell(source) {
+// A cell of a table: [{ text } | { button, value }]. A button is written {{label|value}}
+export function cell(source, buttons = true) {
   const text = String(source ?? "");
   const out = [];
+  const say = (part) => part.trim() && out.push({ text: part.trim() });
   let at = 0;
-  for (const found of text.matchAll(BUTTON)) {
-    if (text.slice(at, found.index).trim()) out.push({ text: text.slice(at, found.index).trim() });
-    out.push({ button: found[1], value: found[2] });
-    at = found.index + found[0].length;
+  while (buttons) {
+    const from = text.indexOf("{{", at);
+    const bar = from < 0 ? -1 : text.indexOf("|", from + 2);
+    const end = bar < 0 ? -1 : text.indexOf("}}", bar + 1);
+    if (end < 0) break;
+    say(text.slice(at, from));
+    out.push({ button: text.slice(from + 2, bar), value: text.slice(bar + 1, end) });
+    at = end + 2;
   }
-  if (text.slice(at).trim()) out.push({ text: text.slice(at).trim() });
+  say(text.slice(at));
   return out;
 }
+
+// A script can name the columns with buttons, counted from 1. Without that all of them may have some
+export const mayPress = (columns, i) => !Array.isArray(columns) || columns.includes(i + 1);
 
 // The plain names were chosen for a white page, on dark glass they are hard to read
 const TUNED = { red: "#ff5d5d", green: "#3ecf8e", blue: "#5cc9ff", orange: "#f5a545", yellow: "#f5d045", purple: "#b48cff", black: "#8d94a6" };

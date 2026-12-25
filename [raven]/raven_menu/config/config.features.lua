@@ -10,7 +10,7 @@
 --@ colors     colours, bold and new lines in the texts of scripts, written as <span style="color:...">, <b> and <br>.
 --@            Off shows plain text. Every other tag is dropped either way
 --@ counter    "4 of 38" next to the title
---@ hints      the line under a menu that names the keys
+--@ hints      the line that names the keys, under a table, under a menu with values to change and in a big field
 --@ numbers    a number typed into a dialog is rounded and has to be more than 0
 --@            round       12.6 becomes 13
 --@            positive    refuses 0 and less

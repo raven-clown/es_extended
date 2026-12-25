@@ -67,6 +67,8 @@ export function createDialog(message, setup, send) {
       title.hidden = !next.title;
       fillIn(next.value);
     },
+    // One line and many lines are not the same field
+    fits: (next) => Boolean(next.big) === Boolean(message.big),
     again(next) {
       given = false;
       field.value = "";
@@ -83,7 +85,7 @@ export function createDialog(message, setup, send) {
       field.focus({ preventScroll: true });
     },
     key(event) {
-      if (event.repeat && (!fresh || event.key === "Enter")) return event.preventDefault();
+      if (event.repeat && (!fresh || event.key === "Enter" || event.key === "Escape")) return event.preventDefault();
       if (!event.repeat) fresh = true;
       if (event.key === "Escape") {
         event.preventDefault();

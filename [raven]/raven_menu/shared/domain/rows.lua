@@ -82,6 +82,7 @@ function Rows:take(data)
 end
 
 ---@param data table { elements }
+---@return table rows, table writes
 function Rows.new(data, wrap)
     local self = setmetatable({ wrap = wrap ~= false }, Rows)
     self.at = self:take(data) or #self.elements > 0 and 1 or 0
@@ -89,8 +90,7 @@ function Rows.new(data, wrap)
     for i = 1, #self.elements do
         self.sent[i] = wire(self.elements[i])
     end
-    self:mark()
-    return self
+    return self, self:mark()
 end
 
 --@ Only the chosen row is selected. Answers what changed for the framework: { { index, key, value }, ... }
@@ -169,6 +169,7 @@ end
 
 --@ The script changed its rows. The chosen one stays where it is, unless the script marked another one
 ---@return table|nil change { count, at, rows = { { index, row }, ... } }, nil when nothing is different
+---@return table writes
 function Rows:refresh(data)
     local before, beforeAt = self.sent, self.at
     local chosen = self:take(data)
@@ -183,11 +184,11 @@ function Rows:refresh(data)
             rows[#rows + 1] = { i, row }
         end
     end
-    self:mark()
+    local writes = self:mark()
     if #rows == 0 and count == #before and self.at == beforeAt then
-        return nil
+        return nil, writes
     end
-    return { count = count, at = self.at, rows = rows }
+    return { count = count, at = self.at, rows = rows }, writes
 end
 
 return Rows

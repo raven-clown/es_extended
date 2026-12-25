@@ -1,6 +1,6 @@
 import { chevron, el, fill, hint, pixels, units } from "./dom.js";
 import { write } from "./markup.js";
-import { fits, follow, span } from "./view.js";
+import { fits, follow, recent, span } from "./view.js";
 
 const ROW = 48;
 const HEAD = 62;
@@ -31,9 +31,10 @@ export function createRows(message, setup, room) {
   let at = -1;
   let top = 0;
   let shown = 1;
-  let tops = [0];
+  let tops = [{ top: 0 }];
   let timer = 0;
   const nodes = new Map();
+  const gone = GONE_MS * Math.max(1, setup.motion);
 
   const setValue = (node, row, by) => {
     const { slot, bar } = node.parts;
@@ -93,7 +94,7 @@ export function createRows(message, setup, room) {
   };
 
   const cut = () => {
-    const [from, to] = span(tops, shown, rows.length);
+    const [from, to] = span(tops.map((one) => one.top), shown, rows.length);
     for (const [i, node] of nodes) {
       if (i < from || i >= to) {
         node.remove();
@@ -106,9 +107,9 @@ export function createRows(message, setup, room) {
   const settle = () => {
     clearTimeout(timer);
     timer = setTimeout(() => {
-      tops = [top];
+      tops = [{ top }];
       cut();
-    }, GONE_MS);
+    }, gone);
   };
 
   const quiet = (work) => {
@@ -120,8 +121,8 @@ export function createRows(message, setup, room) {
 
   const draw = () => {
     const next = follow(top, at, shown, rows.length);
+    tops = recent(tops, next, performance.now(), gone);
     if (next !== top) {
-      tops.push(next);
       top = next;
       settle();
     }
@@ -135,9 +136,15 @@ export function createRows(message, setup, room) {
   };
 
   const jump = () => {
-    tops = [follow(top, at, shown, rows.length)];
-    top = tops[0];
+    top = follow(top, at, shown, rows.length);
+    tops = [{ top }];
     quiet(draw);
+  };
+
+  // Gliding past thousands of rows would mean building all of them
+  const leap = () => {
+    jump();
+    if (!setup.still()) list.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 250 * setup.motion, easing: "cubic-bezier(0.22, 1, 0.36, 1)" });
   };
 
   const measure = () => {
@@ -183,7 +190,7 @@ export function createRows(message, setup, room) {
         const node = nodes.get(i - 1);
         if (node) paint(node, rows[i - 1], (rows[i - 1].fill ?? 0) < (node.row.fill ?? 0) ? -1 : 1);
       }
-      tops = [top, follow(top, at, shown, rows.length)];
+      if (Math.abs(follow(top, at, shown, rows.length) - top) > shown) return leap();
       if (before !== shown) settle();
       draw();
     },
@@ -192,9 +199,8 @@ export function createRows(message, setup, room) {
       const to = change.at - 1;
       const around = Math.abs(to - at) > 1 && rows.length > shown;
       at = to;
-      if (!around) return draw();
-      jump();
-      if (!setup.still()) list.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 250 * setup.motion, easing: "cubic-bezier(0.22, 1, 0.36, 1)" });
+      if (around) leap();
+      else draw();
     },
     turn(change) {
       root.classList.toggle("held", change.quick === true);

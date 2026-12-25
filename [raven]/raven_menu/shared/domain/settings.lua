@@ -42,6 +42,17 @@ local FEATURES <const> = {
     },
 }
 
+local function set(...)
+    local out = {}
+    for _, name in ipairs({ ... }) do
+        out[name] = true
+    end
+    return out
+end
+
+local KNOWN <const> = set("Features", "Position", "ForcePosition", "Scale", "Motion", "Margin", "Width", "Rows", "Letters", "Keys", "Menus", "Sounds", "Locale", "Hooks")
+local SOUNDS <const> = set("move", "turn", "enter", "back", "refuse")
+
 ---@param value any
 ---@return string|nil
 function Settings.place(value)
@@ -94,6 +105,24 @@ local function readFeatures(raw, say)
     return out
 end
 
+local function unknown(where, given, known, say)
+    for name in pairs(given) do
+        if not known[name] then
+            say("%s does not know %s", where, tostring(name))
+        end
+    end
+end
+
+local function checkSounds(sounds, say)
+    unknown("Config.Sounds", sounds, SOUNDS, say)
+    for name, sound in pairs(sounds) do
+        local whole = type(sound) == "table" and type(sound.name) == "string" and type(sound.set) == "string"
+        if SOUNDS[name] and sound ~= false and type(sound) ~= "string" and not whole then
+            say("Config.Sounds.%s has to be { name = \"...\", set = \"...\" }, the name of a sound of raven_notify, or false", name)
+        end
+    end
+end
+
 ---@param raw table|nil The Config
 ---@param say? fun(text: string, ...: any)
 ---@return table
@@ -121,6 +150,12 @@ function Settings.read(raw, say)
         return value or {}
     end
 
+    for name, value in pairs(raw) do
+        if not KNOWN[name] and type(value) ~= "function" then
+            say("Config does not know %s", tostring(name))
+        end
+    end
+
     local out = { features = readFeatures(raw.Features, say) }
 
     out.position = Settings.place(raw.Position)
@@ -129,6 +164,9 @@ function Settings.read(raw, say)
             say("Config.Position does not know %s, top-left is used", tostring(raw.Position))
         end
         out.position = "top-left"
+    end
+    if raw.ForcePosition ~= nil and not yes(raw.ForcePosition) then
+        say("Config.ForcePosition has to be true or false, false is used")
     end
     out.force = raw.ForcePosition == true
     out.scale = number(raw.Scale, "Config.Scale", 1.0, 0.5, 2.0)
@@ -169,7 +207,15 @@ function Settings.read(raw, say)
         big = number(letters.big, "Config.Letters.big", 10000, 1, 100000, true),
     }
 
+    unknown("Config.Width", width, out.width, say)
+    unknown("Config.Rows", rows, out.rows, say)
+    unknown("Config.Letters", letters, out.letters, say)
+    if raw.Sounds ~= false then
+        checkSounds(section("Sounds"), say)
+    end
+
     local keys = section("Keys")
+    unknown("Config.Keys", keys, set(table.unpack(Settings.KEYS)), say)
     out.keys = {}
     for i = 1, #Settings.KEYS do
         local name = Settings.KEYS[i]

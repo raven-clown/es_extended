@@ -537,6 +537,85 @@ test("menu client: a hook changes a menu, refuses it, and hears when it is gone"
     eq({ told, #world.sounds }, { { "opened yes", "move", "closed yes" }, 0 })
 end)
 
+test("menu client: a script that refreshes a menu after it closed does not bring it back", function()
+    boot()
+    local menu = open("dialog", "a", { title = "A" })
+    menu.close()
+    pass(20)
+    world.page = {}
+    menu.refresh()
+    pass(20)
+    eq({ #world.page, world.focus, world.exported.isOpen() }, { 0, false, false })
+end)
+
+test("menu client: a menu that is opened again comes to the front, a refresh leaves it where it is", function()
+    boot()
+    local main = open("default", "main", { title = "Main", elements = rows(3) })
+    open("default", "sub", { elements = rows(3) })
+    main.setTitle("New")
+    main.refresh()
+    eq({ got("refresh").title, world.exported.getOpen().name }, { "New", "sub" })
+    local first = got("refresh").id
+    local again = open("default", "main", { title = "Again", elements = rows(4) })
+    eq({ got("open").title, got("close").id, world.exported.getOpen().name }, { "Again", first, "main" })
+    again.close()
+    eq(world.exported.getOpen().name, "sub")
+end)
+
+test("menu client: what a hook changed stays after a refresh, and the framework marks the right row", function()
+    boot(function(config)
+        config.Hooks.WillOpen = function(_, data)
+            data.title = "Mine"
+            table.insert(data.elements, 1, { label = "added" })
+        end
+    end)
+    local given
+    local menu = open("default", "a", { title = "A", elements = rows(3) }, { submit = function(data) given = data.current.label end })
+    key("down")
+    key("down")
+    menu.setElement(3, "label", "new")
+    world.page = {}
+    menu.refresh()
+    local change = got("refresh")
+    eq({ change.title, change.count, change.at, #change.rows, change.rows[1][1] }, { nil, 4, 3, 1, 4 })
+    local marked = {}
+    for i, element in ipairs(world.core.ESX.UI.Menu.GetOpened("default", "shop", "a").data.elements) do marked[i] = element.selected or false end
+    eq(marked, { false, true, false })
+    key("enter")
+    eq(given, "row 2")
+end)
+
+test("menu client: Enter does nothing before the page shows the menu", function()
+    boot(nil, true)
+    local pressed = 0
+    open("default", "a", { elements = rows(2) }, { submit = function() pressed = pressed + 1 end })
+    key("enter")
+    eq({ pressed, world.exported.press("down") }, { 0, false })
+    nui("ready")
+    key("enter")
+    eq(pressed, 1)
+end)
+
+test("menu client: a table with odd rows opens, and names the columns that may hold buttons", function()
+    boot()
+    open("list", "c", { head = { "Name" }, rows = { { cols = { "Ann" } }, false, { cols = 5 } }, buttons = { 2 } }, { submit = function() error("nothing to press") end })
+    eq({ got("open").rows, got("open").buttons }, { { { "Ann" }, {}, {} }, { 2 } })
+    nui("button", { id = got("open").id, row = 2, value = "x", turn = 1 })
+end)
+
+test("menu client: two marked rows end as one, also for the framework", function()
+    boot()
+    local data = rows(6)
+    data[3].selected, data[5].selected = true, true
+    local menu = open("default", "a", { elements = data })
+    key("down")
+    key("down")
+    eq(got("move").at, 1)
+    menu.setElement(6, "label", "new")
+    menu.refresh()
+    eq(got("refresh").at, 1)
+end)
+
 test("menu client: a menu the framework forgot goes away, one press counts once", function()
     boot()
     local count = 0

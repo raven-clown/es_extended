@@ -78,7 +78,7 @@ export function createApp(root, send) {
     open(message) {
       const slot = slotOf(message);
       const last = frames.get(slot)?.current;
-      const same = last && last.name === message.key && !menus.some((menu) => menu.view === last);
+      const same = last && last.name === message.key && last.fits?.(message) !== false && !menus.some((menu) => menu.view === last);
       const view = same ? last : make(message);
       if (same) view.again(message);
       view.id = message.id;

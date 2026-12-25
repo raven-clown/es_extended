@@ -74,20 +74,20 @@ export function createFrame(parent, menu, setup) {
     },
     hide(now) {
       if (gone || waiting || closing) return;
-      waiting = setTimeout(
-        () => {
-          waiting = 0;
-          panel.classList.add("off", "closing");
-          closing = setTimeout(() => {
-            closing = 0;
-            gone = true;
-            current = null;
-            place.classList.remove("on");
-            views.replaceChildren();
-          }, long(160));
-        },
-        now ? 0 : WAIT_MS,
-      );
+      const leave = () => {
+        waiting = 0;
+        panel.classList.add("off", "closing");
+        closing = setTimeout(() => {
+          closing = 0;
+          gone = true;
+          current = null;
+          place.classList.remove("on");
+          views.replaceChildren();
+        }, long(160));
+      };
+      // At once and in the same picture, or a covered menu would flash with every refresh
+      if (now) return leave();
+      waiting = setTimeout(leave, WAIT_MS);
     },
     size,
   };

@@ -49,9 +49,15 @@ end
 local function tableRows(data)
     local out = {}
     for i = 1, type(data.rows) == "table" and #data.rows or 0 do
-        out[i] = cells(data.rows[i].cols)
+        local row = data.rows[i]
+        out[i] = cells(type(row) == "table" and row.cols or nil)
     end
     return out
+end
+
+--@ The columns a script allows buttons in, nil when it did not say so and all of them may have some
+local function buttonsOf(data)
+    return type(data.buttons) == "table" and data.buttons or nil
 end
 
 --@ Everything the page needs to draw a menu from nothing
@@ -66,7 +72,7 @@ local function show(menu)
         message.big = menu.data.type == "big"
         message.value = menu.data.value ~= nil and text(menu.data.value) or nil
     else
-        message.head, message.rows, message.turn = cells(menu.data.head), menu.cells, menu.turn
+        message.head, message.rows, message.turn, message.buttons = cells(menu.data.head), menu.cells, menu.turn, buttonsOf(menu.data)
     end
     MenuPage.send(message)
 end
@@ -76,9 +82,61 @@ local function read(menu, data)
     menu.look = RavenMenuSettings.look(settings, menu.type, menu.namespace, menu.name, data)
 end
 
+--@ Asking the framework copies the whole menu, so a value that is turned uses the one from before with the rows of now
+local function handle(menu, quick)
+    if not quick or not menu.handle then
+        menu.handle = Config.FrameworkMenu(menu.type, menu.namespace, menu.name)
+    end
+    if quick and menu.handle and type(menu.handle.data) == "table" then
+        menu.handle.data.elements = menu.rows.elements
+    end
+    return menu.handle
+end
+
+--@ A hook may have added or moved rows, the framework only knows the ones of the script
+local function write(menu, writes)
+    local target = #writes > 0 and handle(menu, true)
+    if target then
+        for i = 1, #writes do
+            local place = menu.places[menu.rows.elements[writes[i][1]]]
+            if place then
+                pcall(target.setElement, place, writes[i][2], writes[i][3])
+            end
+        end
+    end
+end
+
+--@ Marks of the script that did not count. Left alone they would move the choice at the next refresh
+local function unmark(menu, writes)
+    local off = {}
+    for i = 1, #writes do
+        if writes[i][3] == false then
+            off[#off + 1] = writes[i]
+        end
+    end
+    write(menu, off)
+end
+
+--@ The hook sees what the script handed over, every time it does
+---@return table|nil places Which row of the script each one is, nil when the hook refuses the menu
+local function hooked(menu, data)
+    local places = {}
+    if menu.type == "default" and type(data.elements) == "table" then
+        for i = 1, #data.elements do
+            if type(data.elements[i]) ~= "table" then
+                data.elements[i] = { label = data.elements[i] }
+            end
+            places[data.elements[i]] = i
+        end
+    end
+    return RavenHooks.allow("WillOpen", about(menu), data) and places or nil
+end
+
 local function open(menu)
     if menu.type == "default" then
-        menu.rows = RavenRows.new(menu.data, settings.features.wrap ~= false)
+        local writes
+        menu.rows, writes = RavenRows.new(menu.data, settings.features.wrap ~= false)
+        unmark(menu, writes)
     elseif menu.type == "list" then
         menu.cells, menu.turn = tableRows(menu.data), 1
     end
@@ -110,7 +168,8 @@ local function refresh(menu, data)
         message.title, changed = text(menu.look.title), true
     end
     if menu.type == "default" then
-        local change = menu.rows:refresh(data)
+        local change, writes = menu.rows:refresh(data)
+        unmark(menu, writes)
         if change then
             message.count, message.at, message.rows, changed = change.count, change.at, change.rows, true
         end
@@ -129,6 +188,7 @@ local function refresh(menu, data)
         --@ A click that was on its way belongs to the old rows
         menu.turn = menu.turn + 1
         message.count, message.rows, message.turn, message.head, changed = #menu.cells, rows, menu.turn, cells(data.head), true
+        message.buttons = buttonsOf(data)
     end
     if changed then
         MenuPage.send(message)
@@ -143,23 +203,55 @@ local function drop(menu)
     end
 end
 
+--@ Opening a menu twice and refreshing it look the same from here, but only the first writes it down once more.
+--@ In front it makes no difference, so the framework is only asked about a menu that lies below another one
+local function openedAgain(menu)
+    if stack:top() == menu then
+        return false
+    end
+    local count = 0
+    for _, one in pairs(Config.FrameworkMenus() or {}) do
+        if one.type == menu.type and one.namespace == menu.namespace and one.name == menu.name then
+            count = count + 1
+        end
+    end
+    local known = menu.count or 1
+    menu.count = count
+    return count > known
+end
+
 local function opener(kind)
     return function(namespace, name, data)
         data = type(data) == "table" and data or {}
         local menu = stack:find(kind, namespace, name)
-        if menu then
-            return refresh(menu, data)
+        local count
+        if menu and openedAgain(menu) then
+            count = menu.count
+            drop(menu)
+            menu = nil
         end
-        menu = { type = kind, namespace = namespace, name = name }
-        if not RavenHooks.allow("WillOpen", about(menu), data) then
-            --@ The framework still writes it down as open when this returns
+        local mine = menu or { type = kind, namespace = namespace, name = name, count = count }
+        if not menu then
+            --@ A script that waited for something may refresh a menu that is closed by now
+            mine.handle = Config.FrameworkMenu(kind, namespace, name)
+            if not mine.handle then
+                return
+            end
+        end
+        local places = hooked(mine, data)
+        if not places then
+            --@ A moment later, so the script has its menu in hand before it is closed
             SetTimeout(0, function()
                 Config.FrameworkClose(kind, namespace, name)
             end)
             return
         end
-        read(menu, data)
-        open(menu)
+        mine.places = places
+        if menu then
+            return refresh(menu, data)
+        end
+        read(mine, data)
+        open(mine)
     end
 end
 
@@ -170,17 +262,6 @@ local function closer(kind)
             drop(menu)
         end
     end
-end
-
---@ Asking the framework copies the whole menu, so a value that is turned uses the one from before with the rows of now
-local function handle(menu, quick)
-    if not quick or not menu.handle then
-        menu.handle = Config.FrameworkMenu(menu.type, menu.namespace, menu.name)
-    end
-    if quick and menu.handle and type(menu.handle.data) == "table" then
-        menu.handle.data.elements = menu.rows.elements
-    end
-    return menu.handle
 end
 
 local function answer(menu, what, data, quick)
@@ -196,15 +277,6 @@ end
 
 local function rowData(menu)
     return { current = menu.rows:current(), elements = menu.rows.elements }
-end
-
-local function write(menu, writes)
-    local target = handle(menu, true)
-    if target then
-        for i = 1, #writes do
-            pcall(target.setElement, writes[i][1], writes[i][2], writes[i][3])
-        end
-    end
 end
 
 local function moved(menu, writes, message, sound, held)
@@ -253,10 +325,10 @@ local PRESS <const> = {
     end,
 }
 
---@ The menu that listens to the keys of the game, nil while there is none or a field or a table is in front
+--@ The menu that listens to the keys of the game, nil while there is none, nobody sees it yet, or a field or a table is in front
 function Menus.listening()
     local top = stack:top()
-    return top and top.type == "default" and top or nil
+    return top and top.type == "default" and MenuPage.isReady() and top or nil
 end
 
 ---@param name string "up", "down", "left", "right", "enter" or "back"
@@ -324,8 +396,8 @@ RegisterNUICallback("button", function(data, cb)
     if not menu or data.turn ~= menu.turn then
         return
     end
-    local row = menu.data.rows[data.row]
-    if row then
+    local row = type(menu.data.rows) == "table" and menu.data.rows[data.row]
+    if type(row) == "table" then
         MenuPage.play(settings, "enter")
         answer(menu, "submit", { data = row.data, value = RavenAnswers.pressed(data.value) })
     end
