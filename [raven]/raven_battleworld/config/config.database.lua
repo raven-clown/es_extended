@@ -89,6 +89,13 @@ local function each(names, pattern)
     return table.concat(out, ", ")
 end
 
+--@ Seconds between the clock of the game server and UTC. Days are counted by it, whatever the database thinks what time it is
+local function offset(now)
+    local utc = os.date("!*t", now)
+    utc.isdst = os.date("*t", now).isdst
+    return now - os.time(utc)
+end
+
 --@ Sums for the month and for ever out of the days, once. Tables before 1.2.0 have only days
 local function months()
     if ask("scalar", ("SELECT 1 FROM `%s` WHERE `day` = 0 LIMIT 1"):format(DAYS)) or not ask("scalar", ("SELECT 1 FROM `%s` LIMIT 1"):format(DAYS)) then
@@ -117,11 +124,11 @@ local function months()
             queries[#queries + 1] = {
                 query = ([[
                     INSERT INTO `%s` (`gang`, `day`, `mode`, `arena`, `name`, `matches`, `wins`, `losses`, `points`)
-                    SELECT `%s`, DATE_FORMAT(FROM_UNIXTIME(`started`), ?), `mode`, `arena`, MAX(`name_%s`), COUNT(*), SUM(`winner` = %d), SUM(`winner` = %d), SUM(`points_%s`)
+                    SELECT `%s`, DATE_FORMAT(DATE_ADD('1970-01-01', INTERVAL CAST(`started` AS SIGNED) + ? SECOND), ?), `mode`, `arena`, MAX(`name_%s`), COUNT(*), SUM(`winner` = %d), SUM(`winner` = %d), SUM(`points_%s`)
                     FROM `%s` WHERE `state` = 2 AND `%s` > 0 GROUP BY 1, 2, 3, 4
                     ON DUPLICATE KEY UPDATE `matches` = `matches` + VALUES(`matches`), `wins` = `wins` + VALUES(`wins`), `losses` = `losses` + VALUES(`losses`), `points` = `points` + VALUES(`points`)
                 ]]):format(GANGS, side, side, mine, other, side, MATCHES, side),
-                values = { key },
+                values = { offset(os.time()), key },
             }
         end
     end
@@ -375,6 +382,7 @@ function Config.DatabaseCreate()
             `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
             `match` INT UNSIGNED NOT NULL,
             `code` CHAR(5) NOT NULL,
+            `turn` SMALLINT UNSIGNED NOT NULL,
             `step` TINYINT UNSIGNED NOT NULL DEFAULT 1,
             `identifier` VARCHAR(64) NOT NULL DEFAULT '',
             `name` VARCHAR(100) NOT NULL DEFAULT '',
@@ -388,8 +396,9 @@ function Config.DatabaseCreate()
             `story_a` INT NOT NULL DEFAULT 0,
             `story_b` INT NOT NULL DEFAULT 0,
             `at` INT UNSIGNED NOT NULL,
+            `over` TEXT NULL,
             PRIMARY KEY (`id`),
-            KEY `match` (`match`, `id`),
+            UNIQUE KEY `match` (`match`, `turn`),
             KEY `step` (`step`)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin
     ]]):format(FIXES))
@@ -522,7 +531,7 @@ end
 ---@return table[] { id, code, mode, a, b, pointsA, pointsB, story, storyA, storyB, nameA, nameB }
 function Config.DatabaseOwed()
     local out = {}
-    for i, row in ipairs(ask("query", ("SELECT * FROM `%s` WHERE `step` = 1 ORDER BY `id` LIMIT 100"):format(MATCHES)) or {}) do
+    for i, row in ipairs(ask("query", ("SELECT * FROM `%s` WHERE `step` = 1 ORDER BY `id` LIMIT 1000"):format(MATCHES)) or {}) do
         out[i] = {
             id = int(row.id), code = row.code, mode = int(row.mode), a = int(row.a), b = int(row.b), pointsA = int(row.points_a), pointsB = int(row.points_b), ranked = int(row.ranked) == 1,
             story = int(row.story), storyA = int(row.story_a), storyB = int(row.story_b), nameA = row.name_a, nameB = row.name_b,
@@ -678,10 +687,12 @@ function Config.DatabaseLogs(kind, most)
     return out
 end
 
---@ Matches older than that go, a few at a time. What people did in all of them stays in their days
+--@ Matches older than that go, a few at a time. What people did in all of them stays in their days. One with a correction that is not paid
+--@ yet waits
 ---@return boolean more
 function Config.DatabaseClean(before)
-    local rows = ask("query", ("SELECT `id`, `code` FROM `%s` WHERE `state` <> 1 AND `step` = 0 AND `ended` < ? ORDER BY `id` LIMIT 50"):format(MATCHES), { before }) or {}
+    local settled = ("NOT EXISTS (SELECT 1 FROM `%s` f WHERE f.`match` = `%s`.`id` AND f.`step` = 1)"):format(FIXES, MATCHES)
+    local rows = ask("query", ("SELECT `id`, `code` FROM `%s` WHERE `state` <> 1 AND `step` = 0 AND `ended` < ? AND %s ORDER BY `id` LIMIT 50"):format(MATCHES, settled), { before }) or {}
     if #rows == 0 then
         return false
     end
@@ -689,12 +700,16 @@ function Config.DatabaseClean(before)
     for i, row in ipairs(rows) do
         ids[i], codes[i] = int(row.id), row.code
     end
+    --@ The match first: somebody could correct one of them right now, then it stays with everything it has
+    local queries = { { query = ("DELETE FROM `%s` WHERE `id` IN (%s) AND %s"):format(MATCHES, places(ids), settled), values = ids } }
     for _, name in ipairs({ PEOPLE, KILLS, ARMS, FIXES }) do
-        ask("update", ("DELETE FROM `%s` WHERE `match` IN (%s)"):format(name, places(ids)), ids)
+        queries[#queries + 1] = { query = ("DELETE FROM `%s` WHERE `match` IN (%s) AND NOT EXISTS (SELECT 1 FROM `%s` m WHERE m.`id` = `%s`.`match`)"):format(name, places(ids), MATCHES, name), values = ids }
     end
     for _, name in ipairs({ LOG, REPORTS }) do
-        ask("update", ("DELETE FROM `%s` WHERE `code` IN (%s)"):format(name, places(codes)), codes)
+        queries[#queries + 1] = { query = ("DELETE FROM `%s` WHERE `code` IN (%s) AND NOT EXISTS (SELECT 1 FROM `%s` m WHERE m.`code` = `%s`.`code`)"):format(name, places(codes), MATCHES, name), values = codes }
     end
-    ask("update", ("DELETE FROM `%s` WHERE `id` IN (%s)"):format(MATCHES, places(ids)), ids)
+    if ask("transaction", queries) ~= true then
+        error("the old matches could not be deleted", 0)
+    end
     return #rows == 50
 end

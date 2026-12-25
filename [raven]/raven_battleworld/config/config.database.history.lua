@@ -129,24 +129,28 @@ function Config.DatabaseMatch(code)
 end
 
 --@ Another result for a match that is over: the match, its people, and every sum it is part of. All of it or nothing. The points are
---@ still owed afterwards, see Config.DatabaseFixes
+--@ still owed afterwards, see Config.DatabaseFixes. A match has each number of a correction once, so one that was already written under
+--@ this number fails here and changes nothing
 ---@param match table from Config.DatabaseMatch, with days = numbers its sums are kept under
 ---@param change table from BattleBoards.amend
 ---@param by table { identifier, name }
 function Config.DatabaseAmend(match, change, by, reason, now)
+    local turn = #match.fixes + 1
+    --@ Nothing is counted for a match that was deleted a moment ago
+    local there = ("EXISTS (SELECT 1 FROM `%s` WHERE `match` = %d AND `turn` = %d)"):format(T.fixes, match.id, turn)
     local queries = {
         {
-            query = ("UPDATE `%s` SET `score_a` = ?, `score_b` = ?, `winner` = ?, `points_a` = ?, `points_b` = ?, `story_a` = ?, `story_b` = ? WHERE `id` = ?"):format(T.matches),
-            values = { change.scoreA, change.scoreB, change.winner, change.pointsA, change.pointsB, change.storyA, change.storyB, match.id },
+            query = ([[
+                INSERT INTO `%s` (`match`, `code`, `turn`, `step`, `identifier`, `name`, `reason`, `before_a`, `before_b`, `score_a`, `score_b`, `points_a`, `points_b`, `story_a`, `story_b`, `at`)
+                SELECT `id`, `code`, ?, 1, ?, ?, ?, `score_a`, `score_b`, ?, ?, ?, ?, ?, ?, ? FROM `%s` WHERE `id` = ? AND `score_a` = ? AND `score_b` = ?
+            ]]):format(T.fixes, T.matches),
+            values = {
+                turn, by.identifier, by.name, reason, change.scoreA, change.scoreB, change.moreA, change.moreB, change.storyMoreA, change.storyMoreB, now, match.id, match.scoreA, match.scoreB,
+            },
         },
         {
-            query = ([[
-                INSERT INTO `%s` (`match`, `code`, `step`, `identifier`, `name`, `reason`, `before_a`, `before_b`, `score_a`, `score_b`, `points_a`, `points_b`, `story_a`, `story_b`, `at`)
-                VALUES (?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-            ]]):format(T.fixes),
-            values = {
-                match.id, match.code, by.identifier, by.name, reason, match.scoreA, match.scoreB, change.scoreA, change.scoreB, change.moreA, change.moreB, change.storyMoreA, change.storyMoreB, now,
-            },
+            query = ("UPDATE `%s` SET `score_a` = ?, `score_b` = ?, `winner` = ?, `points_a` = ?, `points_b` = ?, `story_a` = ?, `story_b` = ? WHERE `id` = ? AND %s"):format(T.matches, there),
+            values = { change.scoreA, change.scoreB, change.winner, change.pointsA, change.pointsB, change.storyA, change.storyB, match.id },
         },
     }
     for side = 1, 2 do
@@ -159,13 +163,13 @@ function Config.DatabaseAmend(match, change, by, reason, now)
         end
         if #list > 0 then
             if more ~= 0 then
-                queries[#queries + 1] = { query = ("UPDATE `%s` SET `points` = `points` + ? WHERE `match` = ? AND `side` = ?"):format(T.people), values = { more, match.id, side } }
+                queries[#queries + 1] = { query = ("UPDATE `%s` SET `points` = `points` + ? WHERE `match` = ? AND `side` = ? AND %s"):format(T.people, there), values = { more, match.id, side } }
             end
             queries[#queries + 1] = {
                 query = ([[
                     UPDATE `%s` SET `points` = `points` + ?, `wins` = GREATEST(0, CAST(`wins` AS SIGNED) + ?), `losses` = GREATEST(0, CAST(`losses` AS SIGNED) + ?)
-                    WHERE `identifier` IN (%s) AND `day` IN (%s) AND `mode` = ? AND `arena` = ?
-                ]]):format(T.days, places(list), places(match.days)),
+                    WHERE `identifier` IN (%s) AND `day` IN (%s) AND `mode` = ? AND `arena` = ? AND %s
+                ]]):format(T.days, places(list), places(match.days), there),
                 values = append(append(append({ more, wins, losses }, list), match.days), { match.mode, match.arena }),
             }
         end
@@ -173,18 +177,20 @@ function Config.DatabaseAmend(match, change, by, reason, now)
             queries[#queries + 1] = {
                 query = ([[
                     UPDATE `%s` SET `points` = `points` + ?, `wins` = GREATEST(0, CAST(`wins` AS SIGNED) + ?), `losses` = GREATEST(0, CAST(`losses` AS SIGNED) + ?)
-                    WHERE `gang` = ? AND `day` IN (%s) AND `mode` = ? AND `arena` = ?
-                ]]):format(T.gangs, places(match.days)),
+                    WHERE `gang` = ? AND `day` IN (%s) AND `mode` = ? AND `arena` = ? AND %s
+                ]]):format(T.gangs, places(match.days), there),
                 values = append(append({ more, wins, losses, gang }, match.days), { match.mode, match.arena }),
             }
         end
     end
     if ask("transaction", queries) ~= true then
         error("the result could not be corrected", 0)
+    elseif not ask("scalar", ("SELECT 1 FROM `%s` WHERE `match` = ? AND `turn` = ?"):format(T.fixes), { match.id, turn }) then
+        error("the match changed in the meantime", 0)
     end
 end
 
---@ Corrected results whose points nobody got or lost yet
+--@ Corrected results whose points nobody got or lost yet, 100 at a time
 ---@return table[] { id, match, code, mode, a, b, moreA, moreB, story, storyMoreA, storyMoreB }
 function Config.DatabaseFixes()
     local out = {}
@@ -201,8 +207,23 @@ function Config.DatabaseFixes()
     return out
 end
 
-function Config.DatabaseFixed(id)
-    ask("update", ("UPDATE `%s` SET `step` = 0 WHERE `id` = ?"):format(T.fixes), { id })
+--@ A correction is paid
+---@param over table<string, integer> what somebody still has too much of this match, because it could not be taken from them
+function Config.DatabaseFixed(id, over)
+    ask("update", ("UPDATE `%s` SET `step` = 0, `over` = ? WHERE `id` = ?"):format(T.fixes), { next(over) and json.encode(over) or "", id })
+end
+
+---@return table<string, integer> what the last paid correction of a match left
+function Config.DatabaseOver(match)
+    local raw = text(ask("scalar", ("SELECT `over` FROM `%s` WHERE `match` = ? AND `step` = 0 ORDER BY `turn` DESC LIMIT 1"):format(T.fixes), { match }))
+    if raw == "" then
+        return {}
+    end
+    local out = json.decode(raw)
+    for who, amount in pairs(out) do
+        out[who] = int(amount)
+    end
+    return out
 end
 
 ---@return string[] identifiers of one side of a match
@@ -379,21 +400,24 @@ function Config.DatabaseSum(identifier, scope)
     return out
 end
 
---@ How many people have more points than that, and how many are in the ranking at all
+--@ How many people of the ranking have how many points. One question for the places of everybody
 ---@param extra string|nil the number of other scripts that is added to the points
----@return integer above, integer all
-function Config.DatabasePlace(points, scope, least, extra)
+---@return table[] { points, people }
+function Config.DatabasePlaces(scope, least, extra)
     local where, values = within(scope)
-    table.insert(values, 1, points)
     values[#values + 1] = least
     values[#values + 1] = extra or ""
     append(values, scope.days)
-    local row = ask("single", ([[
-        SELECT SUM(d.`points` + COALESCE(s.`amount`, 0) > ?) AS `above`, COUNT(*) AS `all`
+    local out = {}
+    local rows = ask("query", ([[
+        SELECT d.`points` + COALESCE(s.`amount`, 0) AS `points`, COUNT(*) AS `people`
         FROM (SELECT `identifier`, SUM(`points`) AS `points` FROM `%s` WHERE %s GROUP BY `identifier` HAVING SUM(`matches`) >= ?) d
-        LEFT JOIN (SELECT `identifier`, SUM(`amount`) AS `amount` FROM `%s` WHERE `stat` = ? AND `day` IN (%s) GROUP BY `identifier`) s ON s.`identifier` = d.`identifier`
+        LEFT JOIN (SELECT `identifier`, SUM(`amount`) AS `amount` FROM `%s` WHERE `stat` = ? AND `day` IN (%s) GROUP BY `identifier`) s ON s.`identifier` = d.`identifier` GROUP BY 1
     ]]):format(T.days, where, T.sums, places(scope.days)), values)
-    return int(row and row.above), int(row and row.all)
+    for i, row in ipairs(rows or {}) do
+        out[i] = { int(row.points), int(row.people) }
+    end
+    return out
 end
 
 --@ The last matches of somebody, newest first

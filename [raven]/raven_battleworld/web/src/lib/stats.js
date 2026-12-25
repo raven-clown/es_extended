@@ -93,5 +93,8 @@ export function deedText(play, L) {
   return play.deeds.length > 1 ? fill(L.play_in, what, seconds) : what;
 }
 
+// The match on the card: the one before stays until the next one is there, and goes when that one can not be read
+export const shownOf = (data, asked, failed) => (failed && data?.match.code !== asked ? null : data);
+
 // What the council may turn a result into
 export const possible = (a, b, need) => a >= 0 && b >= 0 && a <= need && b <= need && !(a === need && b === need);

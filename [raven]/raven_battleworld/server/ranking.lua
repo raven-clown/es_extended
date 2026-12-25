@@ -88,7 +88,7 @@ function Ranking.sum(identifier, period)
     return Lookup.keep(("numbers of %s %s"):format(identifier or "everybody", key), function()
         local sum = Config.DatabaseSum(identifier, scope)
         sum.kda, sum.rate = Boards.kda(sum.kills, sum.assists, sum.deaths), math.floor(sum.wins / math.max(1, sum.matches) * 100 + 0.5)
-        sum.more = identifier and Config.DatabaseExtras(identifier, scope.days) or {}
+        sum.more = identifier and features.extra and Config.DatabaseExtras(identifier, scope.days) or {}
         return sum
     end)
 end
@@ -125,13 +125,15 @@ local function person(identifier)
     local found, foes = Lookup.keep("rivals of " .. identifier, function()
         return Config.DatabaseFoes(identifier)
     end)
-    local placed, place = Lookup.keep("place of " .. identifier, function()
-        local own = sum.points + (memory.ranking.extra and sum.more.points or 0)
-        local above, count = Config.DatabasePlace(own, { days = { 0 } }, memory.ranking.least, memory.ranking.extra and "points" or nil)
-        return { above + 1, count }
+    local placed, places = Lookup.keep("places", function()
+        return Config.DatabasePlaces({ days = { 0 } }, memory.ranking.least, memory.ranking.extra and "points" or nil)
     end)
     if not found or not placed then
         return nil
+    end
+    local place, own = { 1, 0 }, sum.points + (memory.ranking.extra and sum.more.points or 0)
+    for _, entry in ipairs(places) do
+        place[1], place[2] = place[1] + (entry[1] > own and entry[2] or 0), place[2] + entry[2]
     end
     local results, points, ids = {}, {}, {}
     for i, match in ipairs(line) do

@@ -186,8 +186,8 @@ export function person(who = { number: 0 }) {
   ask("person", number === book.me ? 0 : number);
 }
 
-export function amend(a, b, reason) {
-  fetchNui("amend", { code: book.code, a, b, reason });
+export function amend(code, a, b, reason) {
+  fetchNui("amend", { code, a, b, reason });
 }
 
 export function amended({ code, ok }) {

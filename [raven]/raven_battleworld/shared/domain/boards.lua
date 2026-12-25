@@ -64,7 +64,7 @@ end
 --@ What somebody searches for: a code or the beginning of one, and a part of the name of a gang
 ---@return string|nil code, string|nil name nil when there is nothing to look for
 function Boards.search(text)
-    if type(text) ~= "string" or #text > 60 or not utf8.len(text) then
+    if type(text) ~= "string" or (utf8.len(text) or 100) > 40 then
         return nil, nil
     end
     local name = text:gsub("%c", ""):match("^%s*(.-)%s*$")

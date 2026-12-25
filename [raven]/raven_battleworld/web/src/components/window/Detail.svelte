@@ -9,13 +9,12 @@
   import { dissolve } from "../../lib/motion.js";
   import { more } from "../../lib/scroll.js";
   import { pair } from "../../lib/shade.js";
-  import { possible, when, wonBy } from "../../lib/stats.js";
+  import { possible, shownOf, when, wonBy } from "../../lib/stats.js";
   import { clock, fill } from "../../lib/text.js";
 
   let { L, onperson } = $props();
 
-  // The match on the card, the one before stays until the next one is there
-  const data = $derived(book.match);
+  const data = $derived(shownOf(book.match, book.code, book.failed.match));
   const match = $derived(data?.match);
   const tones = $derived(match ? pair(match.a.color, match.b.color, app.config.colors) : []);
   const total = $derived((data?.rounds ?? []).reduce((all, round) => all + round[2], 0));
@@ -52,7 +51,7 @@
 
   function send() {
     if (!can) return;
-    amend(a, b, reason.trim());
+    amend(match.code, a, b, reason.trim());
     open(false);
   }
 

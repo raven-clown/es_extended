@@ -189,7 +189,7 @@ local function amend(match, a, b, reason, by)
     match.days = Boards.written(Book.day(match.started))
     ok = Records.try(("the result of %s could not be corrected"):format(match.code), Config.DatabaseAmend, match, change, by, reason, os.time())
     --@ Also when the answer got lost: whatever is written down is paid
-    Points.mend()
+    Points.mend(not ok)
     Lookup.forget()
     for _, person in ipairs(match.people) do
         Records.forget(person.identifier)

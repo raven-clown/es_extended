@@ -198,6 +198,22 @@ test("the history is searched by code and by name, and goes on where it stopped"
     calm()
 end)
 
+test("a long name in Thai can be searched", function()
+    fresh(quick)
+    gangs()
+    local name = ("กขคง"):rep(10)
+    W.gang(1, name)
+    local code = played(1)
+    W.run(1000)
+    open(101)
+    eq(utf8.len(name), 40)
+    local data = find(101, "history", 1, name)
+    eq(data and past(data)[1].code, code)
+    eq(W.flags, {})
+    eq({ BattleBoards.search(("ก"):rep(41)) }, {})
+    calm()
+end)
+
 test("one match has its rounds, its people with their weapons, and who made it", function()
     fresh(quick)
     gangs()
@@ -311,6 +327,87 @@ test("a corrected result is paid once, also through a crash and a lost answer", 
     calm()
 end)
 
+test("a correction whose answer comes late counts once, and is paid without anybody asking again", function()
+    fresh(quick)
+    gangs()
+    local code = played(1)
+    W.run(1000)
+    local real, held = Config.DatabaseAmend, {}
+    --@ Still on its way when nobody waits for it any more
+    Config.DatabaseAmend = function(...)
+        held[#held + 1] = table.pack(...)
+        error("the database did not answer", 0)
+    end
+    eq({ W.call(W.out.amendMatch, code, 0, 2, "x") }, { false, "not_now" })
+    W.run(35000)
+    eq({ W.call(W.out.amendMatch, code, 0, 2, "x") }, { false, "not_now" })
+    Config.DatabaseAmend = real
+    for _, one in ipairs(held) do
+        W.call(function()
+            real(table.unpack(one, 1, one.n))
+        end)
+    end
+    W.run(60000)
+    eq({ #W.fixes, W.fixes[1].step, W.points[1], W.points[2] }, { 1, 0, 0, 3 })
+    W.errors = {}
+end)
+
+test("more corrections than one question answers are all paid", function()
+    fresh(quick)
+    gangs()
+    local code = played(1)
+    W.run(1000)
+    for i = 1, 130 do
+        W.fixes[i] = { id = i, match = 1, turn = i, code = code, step = 1, moreA = 0, moreB = 1, storyMoreA = 0, storyMoreB = 0 }
+    end
+    BattlePoints.mend()
+    W.run(120000)
+    eq({ W.points[2], W.fixes[130].step }, { 130, 0 })
+    calm()
+end)
+
+test("what could not be taken from somebody is not given to them twice", function()
+    fresh(quick)
+    gangs()
+    local code = played(1)
+    W.run(1000)
+    --@ A new month began, nearly nothing of it is on the board
+    W.points[1] = 1
+    eq(W.call(W.out.amendMatch, code, 0, 2, "x"), true)
+    W.run(1000)
+    eq({ W.points[1], W.points[2] }, { 0, 3 })
+    eq(W.call(W.out.amendMatch, code, 2, 0, "x"), true)
+    W.run(1000)
+    eq({ W.points[1], W.points[2] }, { 1, 0 })
+    eq(W.call(W.out.amendMatch, code, 0, 2, "x"), true)
+    W.run(1000)
+    eq(W.call(W.out.amendMatch, code, 2, 0, "x"), true)
+    W.run(1000)
+    eq({ W.points[1], W.points[2] }, { 1, 0 })
+    calm()
+end)
+
+test("a corrected story never goes over what it needs, and a refusal is said", function()
+    fresh(quick)
+    gangs()
+    W.stories[1] = { id = 7, name = "Old debt", state = "running", a = { id = 1 }, b = { id = 2 }, scoreA = 4, scoreB = 5, need = 5 }
+    local code = played(1, { story = true })
+    W.run(1000)
+    W.stories[1].state = "ended"
+    eq(W.call(W.out.amendMatch, code, 1, 2, "x"), true)
+    W.run(1000)
+    eq({ W.scores[1], W.scores[2], W.fixes[1].step }, { 3, 5, 0 })
+    W.stories[1].need, W.stories[1].scoreA, W.stories[1].scoreB = 5, 5, 5
+    Config.Gang.rescore = function()
+        return true, "bad_score"
+    end
+    W.console = {}
+    eq(W.call(W.out.amendMatch, code, 2, 1, "x"), true)
+    W.run(1000)
+    eq(#W.console, 1)
+    calm()
+end)
+
 test("people without a gang get and lose the points of a corrected result too", function()
     fresh(quick)
     gangs()
@@ -388,6 +485,20 @@ test("the page of a person has everything about them", function()
     eq(BattleWire.arm.unpack(data.arms[1]).kills, 8)
     eq(find(2, "person", 0).name, "char2")
     eq(find(2, "person", 4444), false)
+    calm()
+end)
+
+test("the place of everybody comes out of one question", function()
+    fresh(quick)
+    gangs()
+    played(1)
+    W.run(1000)
+    W.placed = 0
+    for _, id in ipairs({ 1, 2, 101, 102 }) do
+        open(id)
+        eq(find(id, "person", 0).place, { id < 100 and 1 or 3, 4 })
+    end
+    eq(W.placed, 1)
     calm()
 end)
 
@@ -661,6 +772,49 @@ test("without the feature nobody's way is written down", function()
     gangs()
     played(1)
     eq({ W.count("play"), W.last("final", 1)[1].play }, { 0 })
+    calm()
+end)
+
+test("somebody who was down before the moment lies where they fell until they are helped up", function()
+    fresh()
+    local play = BattlePlay.new({ within = 8000, lead = 2500, tail = 1500, people = 10, near = 25 })
+    play.start(1)
+    for now = 0, 14000, 200 do
+        if now == 12000 then
+            play.deed(now, 1, 2, 2)
+        end
+        play.frame(now, function(out)
+            out[1], out[2], out[3], out[4], out[5] = 1, 20.0, 0.0, 30.9, 10.0
+            out[6], out[7], out[8], out[9], out[10] = 2, 40.0, 0.0, 30.2, now < 12000 and 90.0 + BattlePlay.DOWN or 90.0
+            return 10
+        end)
+        play.step(now)
+    end
+    local best, middle = play.best(), { x = 20, y = 0, z = 30 }
+    local way = BattlePlay.pack(best.ways[2], middle)
+    local x, _, _, h, speed, down = BattlePlay.at(best.steps, way, middle, 0)
+    eq({ best.places, x, h, speed, down }, { { 1, 2 }, 40.0, 90.0, 0.0, true })
+    _, _, _, h, _, down = BattlePlay.at(best.steps, way, middle, best.length)
+    eq({ h, down }, { 90.0, false })
+end)
+
+test("people who are down are written down too", function()
+    fresh(quick)
+    gangs()
+    local room = W.fight(3, { mode = 1, a = 1, b = 2, gangs = { 1, 2 } })
+    W.kill(1, 101)
+    W.run(1000)
+    W.kill(1, 102)
+    W.run(1000)
+    W.kill(1, 103)
+    W.run(300)
+    local best, seen = room.play.best(), false
+    for i, place in ipairs(best.places) do
+        for k = 4, #best.ways[i], 4 do
+            seen = seen or place ~= best.who and best.ways[i][k] and best.ways[i][k] >= BattlePlay.DOWN
+        end
+    end
+    eq(seen, true)
     calm()
 end)
 

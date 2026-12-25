@@ -121,7 +121,7 @@ Config.FrameworkEvent("raven_battleworld:do", function(playerId, code, a, b, c)
 end)
 
 if Book.features.history or Book.features.ranking or Book.features.stats then
-    Config.FrameworkEvent("raven_battleworld:find", Pages.find, { args = 5, entries = 6 })
+    Config.FrameworkEvent("raven_battleworld:find", Pages.find, { args = 5, entries = 6, string = 160 })
 end
 
 if Book.features.results then

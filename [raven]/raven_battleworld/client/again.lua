@@ -12,7 +12,10 @@ local SWING <const>, AFTER <const>, HELP <const> = 350, 450, 2000
 --@ Meters a second from which somebody walks and runs
 local WALK <const>, RUN <const> = 0.5, 3.6
 
-local cam, actors = nil, {}
+--@ ms around a deed in which it says better who lies on the ground than the steps, which are a little apart
+local CLOSE <const> = 400
+
+local cam, actors, loaded, focus = nil, {}, {}, false
 
 RegisterNetEvent("raven_battleworld:play", function(play)
     local match = settings and Here.match()
@@ -26,9 +29,16 @@ function Again.stop()
     if cam then
         RenderScriptCams(false, false, 0, true, false)
         DestroyCam(cam, false)
-        ClearFocus()
         cam = nil
     end
+    if focus then
+        ClearFocus()
+        focus = false
+    end
+    for _, dict in ipairs(loaded) do
+        RemoveAnimDict(dict)
+    end
+    loaded = {}
     for _, actor in ipairs(actors) do
         DeleteEntity(actor.ped)
     end
@@ -39,22 +49,19 @@ local function clips()
     local raw, out = type(Config.Play) == "table" and Config.Play.anims or nil, {}
     for _, name in ipairs({ "idle", "walk", "run", "swing", "aim", "help", "down" }) do
         local clip = type(raw) == "table" and raw[name] or nil
-        out[name] = Copies.load(clip) and clip or nil
+        if Copies.load(clip) then
+            out[name], loaded[#loaded + 1] = clip, clip.dict
+        end
     end
     return out
 end
 
---@ Whether somebody lies on the ground at a time. Whoever is helped up first was down before
-local function isDown(play, place, ms)
-    local down, first = false, true
+--@ Whether somebody lies on the ground at a time
+---@param down boolean what the steps say
+local function isDown(play, place, ms, down)
     for _, deed in ipairs(play.deeds) do
-        if deed[3] == place then
-            if first then
-                first, down = false, deed[2] == Play.KIND.revive
-            end
-            if ms >= deed[1] then
-                down = deed[2] == Play.KIND.kill
-            end
+        if deed[3] == place and math.abs(ms - deed[1]) < CLOSE then
+            down = (ms >= deed[1]) == (deed[2] == Play.KIND.kill)
         end
     end
     return down
@@ -87,8 +94,12 @@ local function weaponAt(play, ms)
 end
 
 local function move(play, actor, clip, ms)
-    local x, y, z, h, speed = Play.at(play.steps, actor.way, play, ms)
-    local down = isDown(play, actor.place, ms)
+    local x, y, z, h, speed, lies = Play.at(play.steps, actor.way, play, ms)
+    if actor.hidden and x then
+        actor.hidden = false
+        SetEntityVisible(actor.ped, true, false)
+    end
+    local down = isDown(play, actor.place, ms, lies or not x and actor.does == "down")
     if x and not (down and actor.does == "down") then
         actor.x, actor.y, actor.z, actor.h = x, y, z, h
         SetEntityCoordsNoOffset(actor.ped, x, y, z, false, false, false)
@@ -174,19 +185,20 @@ function Again.begin(alive)
     if not play or not alive() then
         return
     end
+    focus = true
     SetFocusPosAndVel(play.x + 0.0, play.y + 0.0, play.z + 0.0, 0.0, 0.0, 0.0)
     if not play.again then
         if stand(play, match) then
             Screen.send("playing")
         else
-            ClearFocus()
+            Again.stop()
             Screen.send("skip")
         end
         return
     end
     local clip = clips()
     if not alive() then
-        ClearFocus()
+        Again.stop()
         return
     end
     local hero = nil
@@ -195,14 +207,15 @@ function Again.begin(alive)
         local ped = Copies.of(match, entry[1], x or play.x, y or play.y, z or play.z, h or 0.0)
         if ped then
             SetEntityCollision(ped, false, false)
-            actors[#actors + 1] = { ped = ped, place = entry[1], way = entry[2], x = x or play.x, y = y or play.y, z = z or play.z, h = h or 0.0 }
+            --@ Not there yet
+            SetEntityVisible(ped, x ~= nil, false)
+            actors[#actors + 1] = { ped = ped, place = entry[1], way = entry[2], hidden = not x, x = x or play.x, y = y or play.y, z = z or play.z, h = h or 0.0 }
             hero = entry[1] == play.who and actors[#actors] or hero
         end
     end
     --@ They left the server in the meantime
     if not hero then
         Again.stop()
-        ClearFocus()
         Screen.send("skip")
         return
     end
@@ -217,9 +230,6 @@ function Again.begin(alive)
         end
         follow(state, hero, now)
         Wait(0)
-    end
-    for _, one in pairs(clip) do
-        RemoveAnimDict(one.dict)
     end
 end
 

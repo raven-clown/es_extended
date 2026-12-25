@@ -146,7 +146,15 @@ return function(W, step)
 
     function Config.DatabaseAmend(match, change, by, reason, now)
         step(function()
-            local row = W.matches[match.id]
+            local row, turn = W.matches[match.id], #match.fixes + 1
+            for _, fix in ipairs(W.fixes) do
+                if fix.match == match.id and fix.turn == turn then
+                    error("Duplicate entry", 0)
+                end
+            end
+            if not row or row.scoreA ~= match.scoreA or row.scoreB ~= match.scoreB then
+                error("the match changed", 0)
+            end
             for _, name in ipairs({ "scoreA", "scoreB", "winner", "pointsA", "pointsB", "storyA", "storyB" }) do
                 row[name] = change[name]
             end
@@ -154,7 +162,7 @@ return function(W, step)
                 person.points = person.points + (person.side == 1 and change.moreA or change.moreB)
             end
             W.fixes[#W.fixes + 1] = {
-                id = #W.fixes + 1, match = match.id, code = match.code, step = 1, identifier = by.identifier, name = by.name, reason = reason, beforeA = match.scoreA, beforeB = match.scoreB,
+                id = #W.fixes + 1, match = match.id, turn = turn, code = match.code, step = 1, identifier = by.identifier, name = by.name, reason = reason, beforeA = match.scoreA, beforeB = match.scoreB,
                 a = change.scoreA, b = change.scoreB, moreA = change.moreA, moreB = change.moreB, storyMoreA = change.storyMoreA, storyMoreB = change.storyMoreB, at = now,
             }
         end)
@@ -164,7 +172,7 @@ return function(W, step)
         return step(function()
             local out = {}
             for _, fix in ipairs(W.fixes) do
-                if fix.step == 1 then
+                if fix.step == 1 and #out < 100 then
                     local row, one = W.matches[fix.match], copy(fix)
                     one.a, one.b, one.mode, one.story = row.a, row.b, row.mode, row.story
                     out[#out + 1] = one
@@ -174,9 +182,21 @@ return function(W, step)
         end)
     end
 
-    function Config.DatabaseFixed(id)
+    function Config.DatabaseFixed(id, over)
         step(function()
-            W.fixes[id].step = 0
+            W.fixes[id].step, W.fixes[id].over = 0, copy(over or {})
+        end)
+    end
+
+    function Config.DatabaseOver(id)
+        return step(function()
+            local out = {}
+            for _, fix in ipairs(W.fixes) do
+                if fix.match == id and fix.step == 0 then
+                    out = copy(fix.over)
+                end
+            end
+            return out
         end)
     end
 
@@ -326,17 +346,21 @@ return function(W, step)
         end)
     end
 
-    function Config.DatabasePlace(points, scope, least, more)
-        local answer = step(function()
-            local above, count = 0, 0
+    function Config.DatabasePlaces(scope, least, more)
+        W.placed = (W.placed or 0) + 1
+        return step(function()
+            local count, out = {}, {}
             for who, sum in pairs(sums(scope)) do
                 if sum.matches >= least then
-                    count, above = count + 1, above + (sum.points + extra(more or "", scope.days, who) > points and 1 or 0)
+                    local points = sum.points + extra(more or "", scope.days, who)
+                    count[points] = (count[points] or 0) + 1
                 end
             end
-            return { above, count }
+            for points, people in pairs(count) do
+                out[#out + 1] = { points, people }
+            end
+            return out
         end)
-        return answer[1], answer[2]
     end
 
     function Config.DatabaseLine(identifier, most)

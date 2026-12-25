@@ -598,13 +598,33 @@ function Gangs:addPoints(gang, amount, group, _, ref)
         W.points[gang] = (W.points[gang] or 0) + amount
     end)
 end
-function Gangs:removePoints(gang, amount, group, reason, ref)
-    return Gangs:addPoints(gang, -amount, group, reason, ref)
+--@ Never more than there are, and the answer says how many
+local function take(who, amount, ref)
+    if W.refuse then
+        return false, "failed"
+    elseif W.refs[ref] then
+        return true, "counted"
+    end
+    local by = math.min(W.points[who] or 0, amount)
+    if by == 0 then
+        return false, "no_points"
+    end
+    W.refs[ref], W.points[who] = true, W.points[who] - by
+    return -by
 end
-function Gangs:removeCitizenPoints(who, amount, group, reason, ref)
-    return Gangs:addCitizenPoints(who, -amount, group, reason, ref)
+function Gangs:removePoints(gang, amount, _, _, ref)
+    return take(gang, amount, "gang" .. gang .. ref)
+end
+function Gangs:removeCitizenPoints(who, amount, _, _, ref)
+    return take(who, amount, who .. ref)
 end
 function Gangs:setScores(story, given, ref)
+    local need = (Gangs:getStory(story) or {}).need
+    for _, score in pairs(given) do
+        if need and score > need then
+            return false, "bad_score"
+        end
+    end
     return once("story" .. story .. ref, function()
         for gang, score in pairs(given) do
             W.scores[gang] = score

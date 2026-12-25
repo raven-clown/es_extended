@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { steps } from "../src/lib/match.js";
-import { along, axis, corner, day, deedText, kdaOf, mean, part, per, possible, reach, track, when, wonBy } from "../src/lib/stats.js";
+import { along, axis, corner, day, deedText, kdaOf, mean, part, per, possible, reach, shownOf, track, when, wonBy } from "../src/lib/stats.js";
 
 const L = {
   today: "Today", yesterday: "Yesterday", months: "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec",
@@ -17,6 +17,14 @@ test("numbers of somebody who never died or never played are numbers", () => {
   assert.equal(part(0, 0), 0);
   assert.equal(mean([]), 0);
   assert.equal(mean([1, 2, 6]), 3);
+});
+
+test("the match on the card is never another one than the one that was asked for and failed", () => {
+  const data = { match: { code: "AAAAA" } };
+  assert.equal(shownOf(data, "BBBBB", false), data);
+  assert.equal(shownOf(data, "BBBBB", true), null);
+  assert.equal(shownOf(data, "AAAAA", true), data);
+  assert.equal(shownOf(null, "BBBBB", true), null);
 });
 
 test("a day is today, yesterday or a date, with the year only when it is another one", () => {

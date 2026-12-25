@@ -12,9 +12,9 @@ local present = nil
 local function fill(out)
     local n = 0
     for _, person in ipairs(present) do
-        local at = person.alive and Config.FrameworkPlace(person.id)
+        local at = Config.FrameworkPlace(person.id)
         if at then
-            out[n + 1], out[n + 2], out[n + 3], out[n + 4], out[n + 5] = person.place, at.x, at.y, at.z, at.h
+            out[n + 1], out[n + 2], out[n + 3], out[n + 4], out[n + 5] = person.place, at.x, at.y, at.z, at.h % 360 + (person.alive and 0 or Play.DOWN)
             n = n + 5
         end
     end

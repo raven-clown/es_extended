@@ -229,6 +229,7 @@ CREATE TABLE IF NOT EXISTS `raven_battleworld_fixes` (
     `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
     `match` INT UNSIGNED NOT NULL,
     `code` CHAR(5) NOT NULL,
+    `turn` SMALLINT UNSIGNED NOT NULL,
     `step` TINYINT UNSIGNED NOT NULL DEFAULT 1,
     `identifier` VARCHAR(64) NOT NULL DEFAULT '',
     `name` VARCHAR(100) NOT NULL DEFAULT '',
@@ -242,7 +243,8 @@ CREATE TABLE IF NOT EXISTS `raven_battleworld_fixes` (
     `story_a` INT NOT NULL DEFAULT 0,
     `story_b` INT NOT NULL DEFAULT 0,
     `at` INT UNSIGNED NOT NULL,
+    `over` TEXT NULL,
     PRIMARY KEY (`id`),
-    KEY `match` (`match`, `id`),
+    UNIQUE KEY `match` (`match`, `turn`),
     KEY `step` (`step`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;

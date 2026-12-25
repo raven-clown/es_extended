@@ -22,7 +22,7 @@ function Play.new(settings)
     end
 
     ---@param now integer
-    ---@param fill fun(out: table): integer puts place, x, y, z and heading of everybody into a flat list, answers how many numbers
+    ---@param fill fun(out: table): integer puts place, x, y, z and heading of everybody into a flat list, answers how many numbers. Whoever is down has Play.DOWN on top of the heading
     function self.frame(now, fill)
         while count > 0 and now - oldest().at > length do
             count = count - 1
@@ -207,6 +207,8 @@ function Play.new(settings)
 end
 
 Play.KIND = { kill = 1, revive = 2 }
+--@ On top of the heading of somebody who lies on the ground
+Play.DOWN = 1000
 
 --@ Way of one person as whole numbers from a middle point: centimeters, and degrees
 ---@param way any[] x, y, z, h of each step, false where they were not there
@@ -217,7 +219,7 @@ function Play.pack(way, middle)
     for i = 1, #way, 4 do
         if way[i] then
             out[i], out[i + 1] = math.floor((way[i] - middle.x) * 100 + 0.5), math.floor((way[i + 1] - middle.y) * 100 + 0.5)
-            out[i + 2], out[i + 3] = math.floor((way[i + 2] - middle.z) * 100 + 0.5), math.floor(way[i + 3] + 0.5) % 360
+            out[i + 2], out[i + 3] = math.floor((way[i + 2] - middle.z) * 100 + 0.5), math.floor(way[i + 3] % Play.DOWN + 0.5) % 360 + (way[i + 3] >= Play.DOWN and Play.DOWN or 0)
         else
             out[i], out[i + 1], out[i + 2], out[i + 3] = false, false, false, false
         end
@@ -228,7 +230,7 @@ end
 --@ Where somebody was at a time, between the two steps next to it
 ---@param steps integer[]
 ---@param way any[] from Play.pack
----@return number|nil x, number y, number z, number h, number speed meters a second
+---@return number|nil x, number y, number z, number h, number speed meters a second, boolean down
 function Play.at(steps, way, middle, ms)
     local i = 1
     while i < #steps - 1 and steps[i + 1] <= ms do
@@ -247,9 +249,10 @@ function Play.at(steps, way, middle, ms)
     local function mix(k)
         return way[a + k] + (way[b + k] - way[a + k]) * part
     end
-    local turn = (way[b + 4] - way[a + 4] + 540) % 360 - 180
+    local from = way[a + 4] % Play.DOWN
+    local turn = (way[b + 4] % Play.DOWN - from + 540) % 360 - 180
     local far = math.sqrt((way[b + 1] - way[a + 1]) ^ 2 + (way[b + 2] - way[a + 2]) ^ 2) / 100
-    return middle.x + mix(1) / 100, middle.y + mix(2) / 100, middle.z + mix(3) / 100, (way[a + 4] + turn * part) % 360, long > 0 and far / long * 1000 or 0
+    return middle.x + mix(1) / 100, middle.y + mix(2) / 100, middle.z + mix(3) / 100, (from + turn * part) % 360, long > 0 and far / long * 1000 or 0, way[(part < 0.5 and a or b) + 4] >= Play.DOWN
 end
 
 return Play
