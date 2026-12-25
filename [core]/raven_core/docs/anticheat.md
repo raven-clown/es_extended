@@ -33,6 +33,34 @@ When `BanResource` is not started, or refuses or fails, the player is kicked wit
 
 Roll bans out like kicks: only for checks you have watched in the logs, never for `speed`, `fly`, `skin`, `fastMelee`, `meleeReach`, `farmEarly` or `farmFar`.
 
+## Many small flags
+
+`Score` adds the flags of a player up. It is for somebody who is flagged for many small things, none of which is enough alone. Off by default:
+
+```lua
+Score = { Enabled = true, Action = 'log', Limit = 100, Reasons = 3, Repeat = 2, Minutes = 30 },
+```
+
+- Every flag that is written gives points, `Points` sets them for each reason and `Default` for the rest. They fade to nothing within `Minutes`
+- The same reason again counts at most `Repeat` times, and `Reasons` different ones are needed. One check that is wrong about a player never fills the score
+- Reasons with one cause are in one of the `Groups`. A group counts as one reason and gives at most its `Max`: `client` for what the player's own game or other players tell, `connection` for what lag causes, `hidden` for what a script causes that hides and protects a player
+- A flag that already kicks or bans gives no points
+- Points belong to the license, so they stay when the player leaves and comes back. They are gone after a restart of the core
+
+The lists in `Points` and `Groups` are built in, the config changes them or adds to them.
+
+At `Limit` the player is reported as `score` with the points of every reason, and the score starts again from zero. `Action` is `'log'` or `'kick'`, there is no ban by score. In `Actions` only `score = false` counts, it keeps the score quiet. `exports.raven_core:getAntiCheatScore(playerId)` returns the points and a table with the points of each reason.
+
+## What happened before a flag
+
+`Trail = { Enabled = true, Rounds = 10 }` keeps what the scan saw of each player in the last rounds: position, health, armour, weapon, vehicle model and dimension. It goes with every flag, so staff can tell a cheat from a mistake. It punishes nobody and is off by default.
+
+With raven_logs the rows are in the data of the log entry as `trail`, oldest first, the last one is the moment of the flag. Without it the newest five are in the Discord log. `exports.raven_core:getAntiCheatTrail(playerId)` returns the same rows at any time:
+
+```lua
+{ ago = 3.0, x = 215.3, y = -810.1, z = 30.7, health = 200, armour = 0, weapon = "WEAPON_PISTOL", vehicle = nil, bucket = nil }
+```
+
 ## Turning a check off
 
 `false` in `Actions` keeps a check quiet: no log, no console line and no action. What the check blocks stays blocked, for example an explosion over the limit. Secured events have their own switch, `'ignore'` in `SecureEvents.Actions` or in the options of the event.
@@ -50,18 +78,20 @@ Actions = {
 | Movement | `teleport`, `speed`, `fly` | Positions compared between scan rounds. Needs `Strikes` rounds in a row |
 | Abilities | `superjump`, `noclip`, `damageModifier` | Read from synced ped state |
 | Vitals | `godmode`, `invisible`, `armour`, `health` | `MaxArmour`, `MaxHealth` |
-| Weapons | `weapon`, `ammo` | Weapon in hand must be in the server loadout. `Whitelist` for weapons other resources hand out |
+| Weapons | `weapon`, `weaponHit`, `ammo` | Weapon in hand must be in the server loadout. `Whitelist` for weapons other resources hand out. `weaponHit` is off by default, see [Weapons on every hit](#weapons-on-every-hit) |
 | Network events | `weaponEvent`, `clearTasks`, `explosion`, `explosiveMelee`, `particle*`, `fire*`, `projectile*`, `damage` | Blocked before other players receive them |
 | Melee | `fastMelee`, `meleeReach` | Log only by default, see [Melee](#melee) |
 | Other players | `clearTasksPlayer` | Soft task clears aimed at another player's ped. Log only by default |
 | Honeypot | `honeypot` | Fake net events only a cheat menu sends, see [Honeypot](#honeypot) |
 | Secured events | `secureEvent` | Raised by events other resources registered with `secureEvent`, each picks its own action, see [Secured net events](api.md#secured-net-events) |
 | Farming | `farmEarly`, `farmFar`, `farmUnstarted` | Raised by the [farm timing](#farm-timing) API |
-| Entities | `entity`, `entitySpam`, `entityLimit`, `entityUnauthorized`, `pedClone`, `vehicle` | Per type modes `allow`, `authorize`, `block` |
+| Entities | `entity`, `entitySpam`, `entityLimit`, `entityUnauthorized`, `pedClone`, `vehicle`, `entityModel`, `entityAmbient` | Per type modes `allow`, `authorize`, `block`. The last two are off by default, see [Model lists](#model-lists) and [Random peds and traffic](#random-peds-and-traffic) |
 | Appearance | `pedmodel`, `skin`, `skinSubmit`, `skinReport`, `weaponskin`, `weaponskin_self`, `weaponskinReport` | See [Skin and outfits](skin-and-outfits.md) and [Weapon skins](weapon-skins.md) |
 | State bags | `statebag` | Client writes to the skin and weapon skin signature state bags are reverted |
 | Dimensions | `portal` | Portal use is checked against position and access |
-| Raven resources | `crafting`, `gameshop`, `minigames`, `optimize`, `stealjobs` | Raised by the resource with that name through the [`report`](api.md) export. They stay on `log` until `Actions` names them, whatever `Action` says |
+| Raven resources | `crafting`, `gameshop`, `minigames`, `optimize`, `stealjobs`, `billing`, `gangsystem`, `phone` | Raised by the resource with that name through the [`report`](api.md) export. They stay on `log` until `Actions` names them, whatever `Action` says |
+| Guesses | `vehicleSpeed`, `godmodeHit`, `cameraFar` | Always a log. Off by default, see [Guesses](#guesses) |
+| All together | `score` | Points of the other flags added up. Off by default, see [Many small flags](#many-small-flags) |
 
 The scan visits every player once per `Scan.Interval` (3 seconds), `Scan.Slice` players per frame, so the cost per frame stays flat as the player count grows.
 
@@ -90,7 +120,7 @@ Respawns: after the server saw a player dead for at least `RespawnMinDead` ms (d
 
 When `MassCount` or more players are teleported to one spot at the same time (a cheater pulling people), they are treated as victims. Nobody is flagged, one combined log is written and `esx:massTeleport` fires with the coordinates and the player list.
 
-`setAntiCheatExempt(playerId, ms, check)` takes one of `'movement'`, `'invisible'`, `'godmode'`, `'vitals'`, `'weapon'`, `'abilities'`, `'pedmodel'`, `'melee'` (fastMelee and meleeReach, for duel or event scripts), or nothing for every check. `ms = -1` keeps the exemption until cleared, `ms = 0` clears it, the default is 5000.
+`setAntiCheatExempt(playerId, ms, check)` takes one of `'movement'`, `'invisible'`, `'godmode'`, `'vitals'`, `'weapon'`, `'abilities'`, `'pedmodel'`, `'melee'` (fastMelee and meleeReach, for duel or event scripts), `'camera'` (cameraFar), or nothing for every check. `ms = -1` keeps the exemption until cleared, `ms = 0` clears it, the default is 5000.
 
 ## Entities your own scripts spawn
 
@@ -103,18 +133,75 @@ exports.raven_core:authorizeEntity(playerId, `prop_box`, 3, 30000) -- three with
 
 `Lockdown = 'relaxed'` goes further and stops clients from creating any script entity in the listed routing buckets. Turn it on only after every garage and shop spawns vehicles on the server with `ESX.OneSync.SpawnVehicle`.
 
+### Model lists
+
+`Entities.BlockedModels` is your own list of models nobody may create. `Entities.BlockedSets` turns ready lists on, each with its own switch. All are off by default:
+
+| List | What is in it |
+| --- | --- |
+| `hugeVehicles` | Planes, airships and the submarine, 35 meters and longer. The game makes some of these itself, they stay away too |
+| `hugeScenery` | Ships, dock cranes, big wheels and windmills |
+| `trackPieces` | Ramps, loops, tubes, road pieces, building blocks and giant balls of the stunt races, jumps of the arena |
+
+The lists are in `config/server/modelsets.lua`. Change them, or add one of your own and turn it on by its name. A player who tries is reported as `entityModel`, which stays a log until `Actions` names it. Unlike `BlockedModels`, a list lets through what `authorizeEntity` or `allowServerEntity` allowed, so a race script can keep its track.
+
+### Random peds and traffic
+
+`Entities.Ambient` limits random peds and vehicles on servers that have none. It is off by default and only works without random peds and traffic. The core sees that by `onesync_population false` in server.cfg, or by the values of `Config.Multipliers` all being 0. When a script of yours turns them off, set `Ambient.TurnedOff = true`. In every other case the check stays off and the console says so.
+
+A few can still come from the game or from a script that lets go of an entity at once, so `Burst` and `Refill` give each player a quota. What `authorizeEntity` allowed does not count. Over it the player is reported as `entityAmbient`, a log until `Actions` names it. `Block = true` also refuses them. The first 30 seconds after a character is loaded do not count, and neither do dimensions with `population = true`.
+
 ### Cleaning up after a cheater
 
 `Entities.CleanUp = true` deletes the peds, vehicles and objects a player's client scripts created when a check kicks or bans that player. It is off by default. A flag that is only logged deletes nothing, and neither does a kick or ban by staff.
 
 These stay: entities made with `ESX.OneSync` or `CreateVehicleServerSetter`, entities allowed with `authorizeEntity`, and vehicles another player sits in.
 
-Two things look the same as an entity of the player and go too:
+With `Entities.Ambient` on, the random peds and vehicles of that player go as well. Two things look the same as an entity of the player and go too:
 
 - What a server script creates with `CreateObject`, `CreatePed` or `CreateVehicle`, because the game of a player close by creates it. Allow it right before: `exports.raven_core:allowServerEntity(model)`
 - Props of the map the player knocked loose
 
 Leave it off when one of your scripts creates vehicles that players own on their client without `authorizeEntity`.
+
+## Weapons on every hit
+
+`Weapons.OnHit` checks the weapon of every hit. It is off by default:
+
+```lua
+OnHit = { Enabled = true, Hits = 3, Window = 30000, Grace = 5000, Block = false },
+```
+
+`Hits` hits within `Window` ms with weapons the server loadout does not have report the player as `weaponHit`, a log until `Actions` names it. `Block = true` also cancels the hits from then on. These never count:
+
+- Hits by peds, which come from the game of a player close by
+- Vehicle weapons, collisions and fire
+- A weapon the server took away less than `Grace` ms ago, and every weapon for that long after a character is loaded
+- Bombs and mines that go off after the player has none left
+- Weapons in `Whitelist`, admins, and players exempted with `'weapon'`
+
+It does nothing with `Config.CustomInventory`, the core does not know who owns which weapon then.
+
+## Guesses
+
+Three checks only tell staff where to look. They are off by default, always a log whatever `Action` and `Actions` say, and give no points for `Score`. `Actions` can silence them with `false`.
+
+| Check | Switch | What it compares |
+| --- | --- | --- |
+| `vehicleSpeed` | `Movement.Vehicles` | Speed of the driver between scan rounds with `Max` for the type of vehicle, or with `Models` for one model |
+| `godmodeHit` | `GodMode.OnHit` | Health and armour of a player under fire. `Shooters` different players with `Hits` hits each over `Span` ms, and nothing changed |
+| `cameraFar` | `Camera` | Distance between the camera and the character, `Strikes` rounds in a row over `MaxDistance` |
+
+Before you turn them on:
+
+- Tuned cars and custom planes can be faster than the shipped speeds. Raise `Max` or give the model a speed of its own in `Models`
+- `godmodeHit` is not for servers where players can not hurt each other. Put safe zones in `Zones`, and exempt players with `'godmode'` while a script protects them or cancels the hits on them
+- A script that shows a place far away (a drone, a security camera, an intro) has to say so on the server:
+
+```lua
+exports.raven_core:setAntiCheatExempt(playerId, 60000, 'camera') -- before it starts
+exports.raven_core:setAntiCheatExempt(playerId, 0, 'camera')     -- when it is over
+```
 
 ## Melee
 
@@ -134,6 +221,27 @@ A cheat menu clears another player's tasks to freeze them, pull them out of a ve
 `Events.Explosions.Burst` and `Refill` cap every explosion a player causes. `TypeLimits` adds a quota per explosion type on top, so weapons that only fire a few times a minute in normal play get a tight cap of their own while cars, pumps and barrels keep the shared one. The default set covers grenades, the grenade launcher, sticky and pipe bombs, rockets, tank shells, the explosive bullet type, plane rockets, the railgun and fireworks. An explosion over its type's quota is cancelled and flagged as `explosion` with `too many of this type`.
 
 Leave `TypeLimits` out to use the default set, set it to `false` to turn it off, or list your own `[type] = { Burst, Refill }`. A listed table replaces the default set, so copy the entries you want to keep. Servers with custom weapons that fire faster than these need a higher `Burst` or a shorter `Refill` for their type. The type number is in the detail of every explosion flag.
+
+## Events of the game no script sees
+
+Some events between players never reach a script. The server itself can throw them away. `Events.EngineBlock` lists the ones you do not want, it is empty by default:
+
+```lua
+EngineBlock = {
+    GIVE_PICKUP_REWARDS_EVENT = true,
+},
+```
+
+raven_core needs the right to do that in `server.cfg`:
+
+```cfg
+add_ace resource.raven_core command.block_net_game_event allow
+add_ace resource.raven_core command.unblock_net_game_event allow
+```
+
+The second line is for names you take out again. Without it they work again only after the server restarted.
+
+Turn on one name at a time and play on it for a while, a script of yours may need it. The console tells you about a name the game does not have. Names the game can not work without are refused, and a name the core checks on its own gets a warning, because that check sees nothing any more. Nobody is reported for a blocked event, it just does not happen.
 
 ## Honeypot
 
