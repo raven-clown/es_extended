@@ -279,15 +279,30 @@ test("a_bag_filled_while_the_tickets_are_saved_ends_the_trade", function()
     eq({ tickets, p.inv.fish, p.inv.bread }, { 0, 1, nil })
 end)
 
-test("somebody_who_left_meanwhile_gets_no_reward_and_the_gang_no_tickets", function()
+test("the_gang_keeps_the_tickets_of_somebody_who_left_and_the_rest_is_reported", function()
     local p = player({ fish = 1 }, { money = 0 })
     local tickets, left = 0, false
     p.addTickets = function(n) tickets, left = tickets + n, true return n end
     p.removeTickets = function(n) tickets = tickets - n return n end
     p.gone = function() return left end
-    local ok, why, _, broken = Trade.run(p, SELL, { BREAD, TICKETS }, ITEMS)
-    eq({ ok, why, tickets, p.inv.bread }, { false, "failed", 0 })
-    eq(broken, { { t = "item", name = "fish", count = 1, sign = 1 } })
+    eq({ Trade.run(p, SELL, { BREAD, TICKETS }, ITEMS) }, { true, nil, nil, { { t = "item", name = "bread", count = 1, sign = 1 } } })
+    eq({ tickets, p.inv.fish, p.inv.bread }, { 3, 0 })
+end)
+
+test("a_wrong_answer_for_the_tickets_moves_nothing_more_and_is_reported", function()
+    for _, answer in ipairs({ true, "3", -1, 1.5, 4, 0 / 0 }) do
+        local p = player({ fish = 1 }, { money = 0 })
+        local asked = false
+        p.addTickets = function() return answer end
+        p.removeTickets = function(n) asked = true return n end
+        local ok, why, _, broken = Trade.run(p, SELL, { TICKETS }, ITEMS)
+        eq({ ok, why, p.inv.fish, asked }, { false, "unclear", 0, false }, tostring(answer))
+        eq(broken, { { t = "tickets", name = "tickets", count = 3, sign = -1 }, { t = "item", name = "fish", count = 1, sign = 1 } })
+    end
+    local p = player({ fish = 1 }, { money = 0 })
+    p.addTickets = function() error("boom") end
+    eq({ Trade.run(p, SELL, { TICKETS }, ITEMS) }, { false, "failed", "tickets", {} })
+    eq(p.inv.fish, 1)
 end)
 
 test("the_inputs_stay_away_while_tickets_can_not_be_taken_back", function()

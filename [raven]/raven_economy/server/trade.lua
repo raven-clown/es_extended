@@ -96,7 +96,11 @@ end
 
 local function apply(player, e, sign, reason, force)
     if e.t == "tickets" then
-        return (sign > 0 and player.addTickets or player.removeTickets)(e.count)
+        local moved, why = (sign > 0 and player.addTickets or player.removeTickets)(e.count)
+        if type(moved) ~= "number" or not math.tointeger(moved) or moved < 0 or moved > e.count then
+            return nil, "unclear"
+        end
+        return moved, why
     end
     local before = current(player, e)
     local why
@@ -118,8 +122,8 @@ local function left(player)
     return player.gone ~= nil and player.gone()
 end
 
---@ Rewards are taken back before anything given returns. When tickets can not be taken back, what was given for them stays away
---@ and is reported
+--@ Rewards are taken back before anything given returns. When tickets can not be taken back, or nobody knows how many were added,
+--@ what was given for them stays away and is reported
 local function undo(player, done, reason)
     local broken, kept = {}, false
     local function back(step)
@@ -135,22 +139,26 @@ local function undo(player, done, reason)
         end
     end
     for i = #done, 1, -1 do
-        if done[i].moved > 0 then
-            back(done[i])
+        local step = done[i]
+        if step.unclear then
+            kept = true
+            broken[#broken + 1] = { t = step.e.t, name = step.e.name, count = step.e.count, sign = -step.sign }
+        elseif step.moved > 0 then
+            back(step)
         end
     end
     return broken
 end
 
-local REASONS <const> = { limit = "full", tickets_full = "tickets_full" }
+local REASONS <const> = { limit = "full", tickets_full = "tickets_full", unclear = "unclear" }
 
 --@ Takes give and hands out get as one unit. On any failure everything already moved is put back, past the item limit if needed.
 --@ Every step is checked by reading the count or balance before and after, not by return values.
 --@ A give the core refuses for the item limit fails as "full".
 --@ Tickets are the only step that waits, so they come before the other rewards: nobody has a reward in the hand that can still
 --@ be undone. player.addTickets and player.removeTickets answer how many moved, player.gone is true once nothing can be put into
---@ the hands of the player any more.
---@ Returns true, or false, a reason, the name it failed on and the steps that could not be put back
+--@ the hands of the player any more. The gang keeps its tickets when the player left meanwhile.
+--@ Returns true or false, a reason, the name it failed on and what the player still has to get or give back
 function EconomyTrade.run(player, give, get, items, reason)
     local why, name = EconomyTrade.check(player, give, get, items)
     if why then
@@ -180,14 +188,18 @@ function EconomyTrade.run(player, give, get, items, reason)
     for i = 1, #steps do
         local step = steps[i]
         local ok, moved, refused = pcall(apply, player, step.e, step.sign, reason)
-        step.moved = ok and moved or 0
+        step.moved, step.unclear = ok and moved or 0, ok and refused == "unclear"
         done[#done + 1] = step
         if not ok or not same(step.moved, step.e.count) then
             return fail(ok and REASONS[refused] or "failed", step.e.name)
         end
         if step.e.t == "tickets" and #rest > 0 then
             if left(player) then
-                return fail("failed")
+                local missing = {}
+                for n = 1, #rest do
+                    missing[n] = { t = rest[n].t, name = rest[n].name, count = rest[n].count, sign = 1 }
+                end
+                return true, nil, nil, missing
             end
             why, name = EconomyTrade.check(player, {}, rest, items)
             if why then

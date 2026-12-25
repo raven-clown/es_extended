@@ -68,6 +68,7 @@ end
 function AddStateBagChangeHandler() end
 function RegisterCommand() end
 function SetTimeout() end
+function GetCurrentResourceName() return "raven_economy" end
 function GetPlayerPed() return 1 end
 function GetPlayerName() return "Somebody" end
 function Player() return { state = {} } end
@@ -451,6 +452,63 @@ test("a_gang_system_without_the_export_goes_on_quietly", function()
     end)
     eq(#lines, 0)
     eq(trade(1, "water").res.ok, true)
+end)
+
+test("a_relog_while_the_tickets_are_saved_does_not_bring_the_old_player_back", function()
+    fresh()
+    saves = false
+    local old = person(1)
+    trade(1, "scrap")
+    tell("esx:playerDropped", 1)
+    bags[1] = { scrap = 5, water = 0, money = 0 }
+    ask("raven_economy:open", 1)
+    quiet(function() turn(3) end)
+    eq({ old.getInventoryItem("scrap").count, bags[1].scrap }, { 150, 5 })
+    eq(lines[1]:find("item scrap 50", 1, true) ~= nil, true)
+end)
+
+test("no_hook_runs_for_another_character_on_the_same_id", function()
+    fresh()
+    local ran = 0
+    Config.Hooks.OnTrade = function() ran = ran + 1 end
+    trade(1, "scrap")
+    tell("esx:playerDropped", 1)
+    turn(3)
+    eq({ gangs[1].tickets, ran }, { 13, 0 })
+    trade(1, "scrap")
+    turn(3)
+    eq(ran, 1)
+end)
+
+test("a_trade_that_waits_is_told_when_one_of_both_stops", function()
+    for _, name in ipairs({ "raven_gangsystem", "raven_economy" }) do
+        fresh()
+        local logged = {}
+        Config.FrameworkLog = function(_, title, _, text) logged[#logged + 1] = title .. " " .. text end
+        trade(1, "scrap")
+        quiet(function() tell("onResourceStop", name) end)
+        eq({ #lines, #logged }, { 1, 1 }, name)
+        for _, text in ipairs({ lines[1], logged[1] }) do
+            eq({ text:find("Player 1", 1, true) ~= nil, text:find("3", 1, true) ~= nil }, { true, true }, text)
+        end
+    end
+end)
+
+test("somebody_without_a_gang_sees_the_offers_as_soon_as_the_gangs_were_read", function()
+    booted(false)
+    local all = gangs
+    gangs = {}
+    eq(#places(4), 1)
+    gangs, parts.ready = all, true
+    eq(#places(4), 3)
+    tell("raven_gangsystem:ready")
+    eq(#places(4), 3)
+end)
+
+test("the_tickets_of_the_gang_are_only_sent_with_an_offer_for_them", function()
+    booted(true, { { id = "x", give = SCRAP.give, get = SCRAP.get, hideLocked = true }, WATER })
+    eq(ask("raven_economy:open", 1).res.view.g ~= nil, true)
+    eq(ask("raven_economy:open", 3).res.view.g, nil)
 end)
 
 test("what_can_not_go_back_to_somebody_who_left_is_told", function()

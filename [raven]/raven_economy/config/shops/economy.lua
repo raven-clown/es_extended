@@ -28,7 +28,7 @@
 --@                                     get can also hold { tickets = 3 }: tickets for the gang of the player, see Config.GangTickets
 --@ account     account for this sell or buy, overrides the shop account
 --@ id          key for limits in SQL. Set it on every offer with limit or stock, the default changes when the offer changes
---@ label       name in the UI. Default is the first item it gives (sell) or gets
+--@ label       name in the UI. Default is the first item it gives (sell, or only tickets back) or gets
 --@ description small text on the card
 --@ max         most times one trade runs the offer. Default | Config.MaxTimes
 --@ limit       times per player per reset ("each person their own")

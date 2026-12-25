@@ -66,7 +66,7 @@ test("fish_prices_match_the_old_resource", function()
 end)
 
 test("every_ui_string_used_by_refusals_exists", function()
-    for _, key in ipairs({ "failed", "slow", "busy", "far", "closed", "missing", "full", "done", "limit", "sold_out", "stock", "unavailable", "job", "grade", "rank", "item", "level", "dead", "inventory_locked" }) do
+    for _, key in ipairs({ "failed", "slow", "busy", "far", "closed", "missing", "full", "done", "limit", "sold_out", "stock", "unavailable", "job", "grade", "rank", "item", "level", "dead", "inventory_locked", "no_gang", "gang_right", "tickets_full" }) do
         eq(type(Config.Locale[key]), "string", key)
     end
 end)

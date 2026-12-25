@@ -46,6 +46,9 @@ local function ticketsUsed()
     if now < usedTill then
         return used
     end
+    if not ask("isReady") then
+        return false
+    end
     local asked = {}
     used, usedTill = false, now + KEEP
     for _, gang in ipairs(ask("getGangs") or {}) do
@@ -93,8 +96,8 @@ end)
 
 --@ An export never answers once its resource stops, and whoever waits for it has things of a player in the hand
 local function inTime(name, ...)
-    local answer = { promise = promise.new() }
     local args = table.pack(...)
+    local answer = { promise = promise.new(), text = ("%s, gang %s, %s tickets, %s, %s"):format(name, ...) }
     waiting[answer] = true
     Citizen.CreateThreadNow(function()
         local value, why = ask(name, table.unpack(args, 1, args.n))
@@ -115,7 +118,8 @@ AddEventHandler("onResourceStop", function(name)
     local list = waiting
     waiting = {}
     for answer in pairs(list) do
-        Console.warning("gangs", "%s stopped while it changed the tickets of a gang, look there whether they were saved", RESOURCE)
+        Console.warning("gangs", "%s stopped while it changed the tickets of a gang, look there whether they were saved: %s", RESOURCE, answer.text)
+        Config.FrameworkLog("default", "Economy tickets not sure", "red", answer.text)
         answer.promise:resolve({ false, "failed" })
     end
 end)
@@ -134,7 +138,8 @@ end
 
 ---@param playerName string For the history of the gang
 ---@param reason string For the history of the gang
----@return integer added, string|nil why "tickets_full" when the gang can not have all of them. Fewer than count undoes the trade
+---@return integer added How many of count were added, not what the gang has now. Fewer than count undoes the trade
+---@return string|nil why "tickets_full" when the gang can not have all of them
 Config.Hooks.GiveTickets = function(gangId, count, playerName, reason)
     local before = ask("getTickets", gangId)
     if not before then
