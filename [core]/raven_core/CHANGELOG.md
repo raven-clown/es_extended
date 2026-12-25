@@ -2,6 +2,17 @@
 
 All notable changes to this core. Versions follow [semantic versioning](https://semver.org).
 
+## [3.13.0] - 2026-12-25
+
+### Added
+- `Score` in `config/server/anticheat.lua` adds the flags of a player up, reason `score`, a log or a kick but never a ban. Export `getAntiCheatScore`. See [the manual](docs/anticheat.md#many-small-flags)
+- `Trail` sends what the server saw of a player in the last scan rounds along with every flag. Export `getAntiCheatTrail`. See [the manual](docs/anticheat.md#what-happened-before-a-flag)
+
+Both are off
+
+### Fixed
+- A kick for another reason is left out while the ban resource still writes the ban of the same player, so it does not cut the ban short
+
 ## [3.12.0] - 2026-12-25
 
 ### Added

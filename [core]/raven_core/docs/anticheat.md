@@ -33,6 +33,34 @@ When `BanResource` is not started, or refuses or fails, the player is kicked wit
 
 Roll bans out like kicks: only for checks you have watched in the logs, never for `speed`, `fly`, `skin`, `fastMelee`, `meleeReach`, `farmEarly` or `farmFar`.
 
+## Many small flags
+
+`Score` adds the flags of a player up. It is for somebody who is flagged for many small things, none of which is enough alone. Off by default:
+
+```lua
+Score = { Enabled = true, Action = 'log', Limit = 100, Reasons = 3, Repeat = 2, Minutes = 30 },
+```
+
+- Every flag that is written gives points, `Points` sets them for each reason and `Default` for the rest. They fade to nothing within `Minutes`
+- The same reason again counts at most `Repeat` times, and `Reasons` different ones are needed. One check that is wrong about a player never fills the score
+- Reasons with one cause are in one of the `Groups`. A group counts as one reason and gives at most its `Max`: `client` for what the player's own game or other players tell, `connection` for what lag causes, `hidden` for what a script causes that hides and protects a player
+- A flag that already kicks or bans gives no points
+- Points belong to the license, so they stay when the player leaves and comes back. They are gone after a restart of the core
+
+The lists in `Points` and `Groups` are built in, the config changes them or adds to them.
+
+At `Limit` the player is reported as `score` with the points of every reason, and the score starts again from zero. `Action` is `'log'` or `'kick'`, there is no ban by score. In `Actions` only `score = false` counts, it keeps the score quiet. `exports.raven_core:getAntiCheatScore(playerId)` returns the points and a table with the points of each reason.
+
+## What happened before a flag
+
+`Trail = { Enabled = true, Rounds = 10 }` keeps what the scan saw of each player in the last rounds: position, health, armour, weapon, vehicle model and dimension. It goes with every flag, so staff can tell a cheat from a mistake. It punishes nobody and is off by default.
+
+With raven_logs the rows are in the data of the log entry as `trail`, oldest first, the last one is the moment of the flag. Without it the newest five are in the Discord log. `exports.raven_core:getAntiCheatTrail(playerId)` returns the same rows at any time:
+
+```lua
+{ ago = 3.0, x = 215.3, y = -810.1, z = 30.7, health = 200, armour = 0, weapon = "WEAPON_PISTOL", vehicle = nil, bucket = nil }
+```
+
 ## Turning a check off
 
 `false` in `Actions` keeps a check quiet: no log, no console line and no action. What the check blocks stays blocked, for example an explosion over the limit. Secured events have their own switch, `'ignore'` in `SecureEvents.Actions` or in the options of the event.
@@ -62,6 +90,7 @@ Actions = {
 | State bags | `statebag` | Client writes to the skin and weapon skin signature state bags are reverted |
 | Dimensions | `portal` | Portal use is checked against position and access |
 | Raven resources | `crafting`, `gameshop`, `minigames`, `optimize`, `stealjobs`, `billing`, `gangsystem`, `phone` | Raised by the resource with that name through the [`report`](api.md) export. They stay on `log` until `Actions` names them, whatever `Action` says |
+| All together | `score` | Points of the other flags added up. Off by default, see [Many small flags](#many-small-flags) |
 
 The scan visits every player once per `Scan.Interval` (3 seconds), `Scan.Slice` players per frame, so the cost per frame stays flat as the player count grows.
 

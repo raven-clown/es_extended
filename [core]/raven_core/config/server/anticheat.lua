@@ -12,6 +12,7 @@ Config.AntiCheat = {
     --@ weaponEvent clearTasks explosion explosiveMelee particle particleAttach particleSpam fire fireAttach fireSpam
     --@ projectile projectileSpam damage entity entitySpam entityLimit entityUnauthorized pedClone vehicle portal
     --@ fastMelee meleeReach clearTasksPlayer honeypot farmEarly farmFar farmUnstarted
+    --@ score takes only false here, its action is Score.Action
     --@ secureEvent is not listed here, each secured event picks its own action (SecureEvents below)
     --@ weaponHit, entityModel and entityAmbient (Weapons.OnHit, Entities.BlockedSets and Entities.Ambient) stay 'log' until you set them here
     --@ From raven_logs: logsStopped (the client stopped the log script), captureStopped (the client stopped the screen capture script),
@@ -55,6 +56,51 @@ Config.AntiCheat = {
     ExemptAdmins = true,
     --@ Do not log the same check for the same player again within this many ms. Default | 10000 @number
     FlagCooldown = 10000,
+
+    --@ Adds the flags of a player up, for many small ones that mean little alone. Reason score, exports.raven_core:getAntiCheatScore(playerId)
+    --@ Every flag that is written gives points, they fade to nothing within Minutes. Leaving and coming back does not empty it
+    Score = {
+        Enabled = false,
+        --@ At Limit points: 'log' | 'kick'. Never a ban, a score is a guess. Watch it on 'log' for a while first
+        Action = 'log',
+        Limit = 100,
+        Reasons = 3, --@ and at least this many different reasons, 2 or more. A group below is one reason
+        Repeat = 2, --@ The same reason again counts at most this many times its points
+        Minutes = 30,
+        Default = 20, --@ Points of a reason that is not in the list
+        --@ Points for each reason, 0 = does not count
+        Points = {
+            --@ Guesses that lag or somebody else can cause
+            teleport = 10, speed = 10, fly = 10, fastMelee = 10, meleeReach = 10, farmEarly = 10, farmFar = 10,
+            skin = 10, skinReport = 10, weaponskin = 10, weaponskinReport = 10, entityAmbient = 10, captureBlocked = 10,
+            --@ Hardly ever happens to an honest player
+            honeypot = 50, weaponEvent = 40, weaponHit = 30, entityModel = 30,
+        },
+        --@ Reasons with one cause count as one reason and give at most Max points together, always less than Limit
+        --@ These three are built in, taking a reason out here changes nothing. A name of your own makes a new group and can take reasons out of them
+        Groups = {
+            --@ Told by the client of the player or by other players
+            client = {
+                Max = 40,
+                Reasons = {
+                    'guardDecoy', 'guardModifier', 'guardAnim', 'guardWeapon', 'guardBones', 'guardResource', 'guardSilent', 'guardMissing', 'guardDevtools',
+                    'logsStopped', 'captureStopped', 'captureBlocked', 'skin', 'skinReport', 'weaponskin', 'weaponskin_self', 'weaponskinReport', 'ammo',
+                },
+            },
+            --@ A bad connection can cause all of them
+            connection = { Max = 40, Reasons = { 'speed', 'fly', 'fastMelee', 'meleeReach', 'farmEarly', 'farmFar' } },
+            --@ A script that hides and protects a player without setAntiCheatExempt causes all of them
+            hidden = { Max = 40, Reasons = { 'noclip', 'godmode', 'invisible' } },
+        },
+    },
+
+    --@ What the server saw of a player before a flag: position, health, armour, weapon, vehicle and dimension of the last scan rounds
+    --@ Goes with every flag to raven_logs as data, without raven_logs the newest ones are in the Discord log. Punishes nobody
+    --@ exports.raven_core:getAntiCheatTrail(playerId) reads it at any time
+    Trail = {
+        Enabled = false,
+        Rounds = 10, --@ Rounds kept for each player, 1 to 30. One round is Scan.Interval
+    },
 
     --@ Scan round over every player on the server
     Scan = {

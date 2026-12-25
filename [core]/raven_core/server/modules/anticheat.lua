@@ -260,6 +260,10 @@ local function scan(playerId, xPlayer, now)
 
     local state = getState(playerId, now)
 
+    if Core.Trail then
+        Core.Trail.note(playerId, ped, now)
+    end
+
     if isExempt(playerId, "all", now) then
         state.t = 0
         return
