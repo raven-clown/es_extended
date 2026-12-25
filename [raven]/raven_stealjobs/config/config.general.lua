@@ -64,7 +64,7 @@ Config.SameProp = 0.7
 --@ Extra metres the server allows on top of the radius before it stops the theft
 Config.DistanceSlack = 1.5
 
---@ A start from further away than this many metres past the radius is printed in the console as a cheat
+--@ A start from further away than this many metres past the radius is reported to the anti-cheat of the core
 Config.CheatDistance = 15.0
 
 --@ How often the server looks whether the player is still there, alive and allowed to (ms)

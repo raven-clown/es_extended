@@ -105,6 +105,8 @@ A script that creates its own object with `CreateObject` and attaches it is not 
 
 ## Your own rules
 
+`config/functions/config.framework.server.lua` tells the anti-cheat of raven_core about props that are not allowed, as `optimize`. It is a log until `Actions` there say otherwise.
+
 `config/functions/config.functions.server.lua`:
 
 | Function | When it runs |

@@ -447,15 +447,17 @@ end
 
 local flagged = {}
 local flagCooldown <const> = Config.AntiCheat and Config.AntiCheat.FlagCooldown or 10000
+local actions <const> = Config.AntiCheat and Config.AntiCheat.Actions or {}
 
 ---@param playerId number
 ---@param reason string
 ---@param detail? string
 ---@param action? 'log' | 'kick' | 'ban' overrides Config.AntiCheat.Actions for this flag, kick and ban skip the log cooldown
 ---@param key? string log cooldown key, the reason when left out
+---@return boolean written false when the cooldown held it back or nobody is there
 function Core.Flag(playerId, reason, detail, action, key)
-    if not playerId or not GetPlayerName(playerId) then
-        return
+    if not playerId or not GetPlayerName(playerId) or not action and actions[reason] == false then
+        return false
     end
 
     local now = GetGameTimer()
@@ -469,7 +471,7 @@ function Core.Flag(playerId, reason, detail, action, key)
     key = key or reason
 
     if (player[key] or 0) > now and action ~= "kick" and action ~= "ban" then
-        return
+        return false
     end
 
     player[key] = now + flagCooldown
@@ -480,6 +482,7 @@ function Core.Flag(playerId, reason, detail, action, key)
         Console.cheat("guard", "%s (id %s) was caught, %s", GetPlayerName(playerId), playerId, reason)
     end
     TriggerEvent("esx:playerFlagged", playerId, reason, detail, action)
+    return true
 end
 
 AddEventHandler("playerDropped", function()
@@ -497,3 +500,21 @@ exports("flag", function(playerId, reason, detail)
 
     Core.Flag(playerId, reason:sub(1, 32), detail and tostring(detail):sub(1, 500) or nil)
 end)
+
+---A flag that Config.AntiCheat.Action never touches. It is a log until Actions names the reason
+---@return boolean taken false when it was not written: held back by the cooldown, a player who is not here or values that do not fit
+function Core.Report(playerId, reason, detail)
+    playerId = tonumber(playerId)
+
+    if not playerId or type(reason) ~= "string" or reason == "" or not GetPlayerName(playerId) then
+        return false
+    end
+
+    reason = reason:sub(1, 32)
+
+    local action = actions[reason]
+
+    return action == false or Core.Flag(playerId, reason, detail and tostring(detail):sub(1, 500) or nil, action or "log")
+end
+
+exports("report", Core.Report)
