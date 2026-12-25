@@ -75,6 +75,26 @@ function Rules.kick(agency, actor, target, script)
     return over(agency, actor, target, "kick")
 end
 
+--@ A bonus or a deduction in the pay of somebody. sum is what they got by hand in this run already
+---@param most integer
+---@return boolean ok, string|nil why
+function Rules.extra(agency, actor, target, amount, sum, most, script)
+    if not script then
+        local ok, why = over(agency, actor, target, "pay")
+        if not ok then
+            return false, why
+        end
+    elseif not target or target.job ~= agency.name then
+        return false, "not_here"
+    end
+    if not amount or amount == 0 then
+        return false, "no_amount"
+    elseif math.abs(amount) > most or math.abs(sum + amount) > most then
+        return false, "too_much"
+    end
+    return true
+end
+
 --@ Asking somebody, and again when they say yes. count is how many members there are, nil when it was not counted yet
 ---@param grade integer the one they start with
 ---@param isAgency boolean the job of the target is an agency

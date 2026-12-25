@@ -1,7 +1,7 @@
 import { EMPTY, changed, listed, may, opened } from "./board.js";
 import { fetchNui, inGame } from "./nui.js";
 
-const TABS = ["overview", "members", "history"];
+const TABS = ["overview", "members", "pay", "history"];
 
 // open counts up with every opening, so a page knows that what it shows is old
 export const win = $state({ open: false, turn: 0, tab: "overview", now: 0, picked: null });
@@ -26,7 +26,7 @@ export const useMock = (answer) => (mock = answer);
 
 const tick = () => (win.now = Math.floor(Date.now() / 1000 + ahead));
 
-export const tabs = (config) => TABS.filter((name) => name !== "history" || (config.history && may(board, "log")));
+export const tabs = (config) => TABS.filter((name) => (name !== "history" || (config.history && may(board, "log"))) && (name !== "pay" || (config.pay && board.setup?.pay)));
 
 export function open({ board: page, page: tab }, config) {
   ahead = page.now - Date.now() / 1000;

@@ -9,7 +9,8 @@
 
   let { config, shown } = $props();
 
-  const FILTERS = ["all", "people", "duty"];
+  // The place of each is its number on the server
+  const FILTERS = ["all", "people", "duty", "pay"];
   const MOVE = 60;
 
   const L = $derived(config.locale);
@@ -22,6 +23,8 @@
   let list;
   let turn = 0;
   let loading = false;
+
+  const filters = $derived(FILTERS.filter((name) => name !== "pay" || (config.pay && board.setup?.pay)));
 
   const what = () => ({ filter: FILTERS.indexOf(filter) + 1 });
 
@@ -63,12 +66,12 @@
 </script>
 
 <div class="table" style="--cols:calc(200 * var(--u)) calc(270 * var(--u)) 1fr">
-  <div class="tools"><Segmented items={FILTERS.map((name) => ({ name, label: L[`show_${name}`] }))} value={filter} onchange={(name) => (filter = name)} /></div>
+  <div class="tools"><Segmented items={filters.map((name) => ({ name, label: L[`show_${name}`] }))} value={filter} onchange={(name) => (filter = name)} /></div>
   <div class="names"><span>{L.col_time}</span><span>{L.col_who}</span><span>{L.col_what}</span></div>
   <div class="lines" bind:this={list} onscroll={older} use:more>
     {#if state}
       {#each rows as line (line.id)}
-        {@const text = happened(line, (grade) => rankName(board, grade), L)}
+        {@const text = happened(line, (grade) => rankName(board, grade), L, config.currency)}
         <div class="line" in:dissolve animate:glide={{ on: rows.length <= MOVE }}>
           <span class="time">{when(line.at, win.now, L)}</span><b>{text.who}</b><span>{text.what}{#if text.reason}<em>{text.reason}</em>{/if}</span>
         </div>

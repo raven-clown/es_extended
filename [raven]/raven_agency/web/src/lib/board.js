@@ -1,8 +1,10 @@
 // What the window knows, and everything it works out from it. The server sends each member once and then only what changed, so the time of
 // whoever is on duty goes on here
 
-const BITS = { see: 1, hours: 2, invite: 4, rank: 8, kick: 16, money: 32, log: 64 };
+const BITS = { see: 1, hours: 2, invite: 4, rank: 8, kick: 16, money: 32, log: 64, pay: 128 };
 const LATEST = 5;
+// The filter of the history a kind belongs to, all others are about people
+const PARTS = { on: "duty", off: "duty", extra: "pay", rules: "pay", paid: "pay" };
 
 export const EMPTY = { setup: null, me: null, phone: false, days: [], sums: null, all: false, count: null, money: null, latest: null, rows: new Map(), listed: false, week: 0, stale: false };
 
@@ -71,8 +73,7 @@ export function listed(old, page) {
 // New lines come the oldest first, the history has the newest first
 export function ahead(rows, lines, filter = "all") {
   const known = new Set(rows.map((row) => row.id));
-  const duty = (line) => line.kind === "on" || line.kind === "off";
-  const fresh = list(lines).filter((line) => !known.has(line.id) && (filter === "all" || (filter === "duty") === duty(line)));
+  const fresh = list(lines).filter((line) => !known.has(line.id) && (filter === "all" || filter === (PARTS[line.kind] ?? "people")));
   return fresh.length ? [...fresh.reverse(), ...rows] : rows;
 }
 

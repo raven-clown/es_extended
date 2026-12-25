@@ -12,6 +12,8 @@ Config.EventRoute = {
     playerDropped = "esx:playerDropped",
     serverSetJob = "esx:setJob",
     serverSetDuty = "esx:setDuty",
+    --@ The pay of the framework itself, only to say that members get both
+    serverPaycheck = "esx:onPaycheck",
     jobsChanged = { "esx:jobsRefreshed", "esx:jobRefreshed" },
 }
 
@@ -23,3 +25,4 @@ Config.EventRoute = {
 --@   raven_agency:shiftStarted   (agency, identifier, who)     shift = its number, since
 --@   raven_agency:shiftEnded     (agency, identifier, who)     shift, since, till, seconds = what counts of it, why = "off", "gone",
 --@                                                             "left" or "idle"
+--@   raven_agency:paid           (agency, identifier, who)     amount, run = its number. The money is in the bank, also of somebody who is away

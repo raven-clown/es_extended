@@ -142,13 +142,18 @@ function W.fresh()
     W.crashAt, W.failAt, W.failHow, W.down, W.dead, W.steps = nil, nil, nil, nil, nil, 0
     W.errors, W.players, W.loading, W.holds, W.late = {}, {}, {}, {}, nil
     W.loadMs, W.saveMs = 40, 40
-    W.state = { raven_banking = "started", raven_phone = "started" }
+    W.state = { raven_banking = "started", raven_phone = "started", raven_ambulance = "started" }
     W.jobs = { unemployed = { [0] = "Unemployed" }, police = {}, ambulance = {}, council = {}, taxi = { [0] = "Driver" } }
     for i, label in ipairs(GRADES) do
         W.jobs.police[i - 1], W.jobs.ambulance[i - 1], W.jobs.council[i - 1] = label, label, label
     end
     W.duty = { police = true, ambulance = true }
     W.hooks, W.change, W.slow = nil, nil, nil
+    W.pay, W.runs, W.extras, W.counted = {}, {}, {}, {}
+    --@ The bank and what the members did survive everything as well
+    W.bank, W.work, W.workDown, W.bankDown = { ["job:police"] = 1284500, ["job:ambulance"] = 100000 }, {}, nil, nil
+    W.strangers = {}
+    W.refs = {}
     threads, nowMs = {}, 0
 end
 
@@ -337,9 +342,58 @@ function Banking:can(id, account, right)
     W.asked[#W.asked + 1] = { id, account, right }
     return not W.noAccount
 end
-function Banking:getBalance()
+function Banking:getAccount(account)
+    if W.bankDown then
+        return false, "not_ready"
+    end
+    return W.bank[account] and { balance = W.bank[account] } or nil
+end
+function Banking:getBalance(account)
     Wait(5)
-    return 1284500
+    if W.bankDown then
+        return false, "not_ready"
+    end
+    return W.bank[account]
+end
+--@ All of it is written or nothing, and the same reference counts once
+function Banking:transfer(from, to, amount, options)
+    if W.bankDown then
+        return false, "not_ready"
+    end
+    local ok, done, why = pcall(step, function()
+        local before = W.refs[options.ref]
+        if before then
+            return { before.to == to and before.amount == amount, "ref_used" }
+        elseif not W.users[to:sub(6)] or W.strangers[to:sub(6)] then
+            return { false, "bad_number" }
+        elseif W.bank[from] < amount then
+            return { false, "no_money" }
+        end
+        W.refs[options.ref] = { to = to, amount = amount }
+        W.bank[from], W.bank[to] = W.bank[from] - amount, (W.bank[to] or 0) + amount
+        return { true, 1 }
+    end)
+    if not ok then
+        return false, "database"
+    end
+    return table.unpack(done)
+end
+
+local Ambulance = {}
+function Ambulance:getWork(since, to)
+    if W.workDown then
+        return nil, "database"
+    end
+    return step(function()
+        local out = {}
+        for _, entry in ipairs(W.work) do
+            local at = entry.changed or entry.at
+            if at >= since and at < to or entry.at >= since and entry.at < to then
+                out[#out + 1] = copy(entry)
+            end
+        end
+        return out
+    end)
 end
 function Banking:open(id)
     W.opened = id
@@ -353,7 +407,7 @@ function Phone:formatNumber(number)
     return number:sub(1, 3) .. " " .. number:sub(4)
 end
 
-exports = setmetatable({ raven_banking = Banking, raven_phone = Phone }, { __call = function(_, name, fn)
+exports = setmetatable({ raven_banking = Banking, raven_phone = Phone, raven_ambulance = Ambulance }, { __call = function(_, name, fn)
     W.out[name] = fn
 end })
 
@@ -538,7 +592,7 @@ local function database()
     end
     function Config.DatabaseShiftOpen(line)
         step(function()
-            W.shifts[line.id] = W.shifts[line.id] or { id = line.id, shift = line.shift, agency = line.agency, identifier = line.identifier, started = line.from, ended = line.from, open = true }
+            W.shifts[line.id] = W.shifts[line.id] or { id = line.id, shift = line.shift, agency = line.agency, identifier = line.identifier, grade = line.grade, started = line.from, ended = line.from, open = true }
         end)
     end
     function Config.DatabaseShiftEnd(id, till)
@@ -573,6 +627,149 @@ local function database()
             end
             return out
         end)
+    end
+    function Config.DatabaseWorked(agency, from, to, skip)
+        return step(function()
+            local without, sums, out = {}, {}, {}
+            for _, id in ipairs(skip) do
+                without[id] = true
+            end
+            for id, row in pairs(W.shifts) do
+                if not without[id] and row.agency == agency and row.ended > from and row.started < to then
+                    local key = row.identifier .. row.grade
+                    if not sums[key] then
+                        sums[key] = { member = row.identifier, grade = row.grade, seconds = 0 }
+                        out[#out + 1] = sums[key]
+                    end
+                    sums[key].seconds = sums[key].seconds + math.min(row.ended, to) - math.max(row.started, from)
+                end
+            end
+            return out
+        end)
+    end
+    function Config.DatabasePayBegin(names, now)
+        return table.unpack(step(function()
+            local paid, run, extra = {}, 0, 0
+            for _, name in ipairs(names) do
+                paid[name] = true
+            end
+            for name, row in pairs(W.pay) do
+                row.off = row.off or not paid[name]
+            end
+            for name in pairs(paid) do
+                W.pay[name] = W.pay[name] or { since = now, rules = "" }
+                if W.pay[name].off then
+                    W.pay[name].since, W.pay[name].off = math.max(W.pay[name].since, now), nil
+                end
+                paid[name] = copy(W.pay[name])
+            end
+            for _, row in ipairs(W.runs) do
+                run = math.max(run, row.id)
+            end
+            for id in pairs(W.extras) do
+                extra = math.max(extra, id)
+            end
+            return { paid, run, extra }
+        end))
+    end
+    function Config.DatabasePayRules(agency, coming)
+        step(function()
+            W.pay[agency].coming = coming
+        end)
+    end
+    function Config.DatabasePayWork(agency, ids)
+        return step(function()
+            local out = {}
+            for _, id in ipairs(ids) do
+                out[id] = copy(W.counted[agency .. id])
+            end
+            return out
+        end)
+    end
+    function Config.DatabasePayExtras(agency, run, identifier)
+        return step(function()
+            local out = {}
+            for _, row in pairs(W.extras) do
+                if row.agency == agency and row.run == run and (not identifier or row.member == identifier) then
+                    out[#out + 1] = copy(row)
+                end
+            end
+            table.sort(out, function(a, b)
+                return a.id > b.id
+            end)
+            return out
+        end)
+    end
+    function Config.DatabasePayExtra(line)
+        step(function()
+            if not W.extras[line.id] then
+                W.extras[line.id] = copy(line)
+                W.extras[line.id].run = 0
+            end
+        end)
+    end
+    function Config.DatabasePayRun(agency)
+        return step(function()
+            local last = nil
+            for _, run in ipairs(W.runs) do
+                last = run.agency == agency and (not last or run.started > last.started) and run or last
+            end
+            return copy(last)
+        end)
+    end
+    local function saveRun(run)
+        for _, row in ipairs(W.runs) do
+            if row.id == run.id or row.agency == run.agency and row.started == run.started then
+                return false
+            end
+        end
+        W.runs[#W.runs + 1] = copy(run)
+        for _, work in ipairs(run.work) do
+            W.counted[run.agency .. work.id] = { paid = work.paid, shared = work.shared, taker = work.taker }
+        end
+        for _, id in ipairs(run.extras) do
+            W.extras[id].run = run.id
+        end
+        local state = W.pay[run.agency]
+        state.since, state.rules, state.coming = run.ended, state.coming or state.rules, nil
+        return true
+    end
+    function Config.DatabasePaySave(run)
+        run = copy(run)
+        if W.late then
+            local late = W.late
+            W.late = nil
+            SetTimeout(late, function()
+                saveRun(run)
+            end)
+            Wait(20000)
+            return false
+        end
+        local ok, done = pcall(step, function()
+            return saveRun(run)
+        end)
+        return ok and done
+    end
+    function Config.DatabasePayLine(id, line, state, before)
+        step(function()
+            for _, run in ipairs(W.runs) do
+                for _, entry in ipairs(run.id == id and run.lines or {}) do
+                    if entry.line == line and entry.state == before then
+                        entry.state = state
+                    end
+                end
+            end
+        end)
+    end
+    function Config.DatabasePayOver(id, at)
+        step(function()
+            for _, run in ipairs(W.runs) do
+                run.over = run.id == id and run.over == 0 and at or run.over
+            end
+        end)
+    end
+    function Config.DatabasePayClean()
+        return false
     end
     function Config.DatabaseSeen(agency)
         return step(function()
@@ -673,8 +870,8 @@ end
 --@ Starting and ending
 
 local SHARED <const> = { "raven_lib/shared/domain/notice.lua", "raven_lib/shared/domain/row.lua", "raven_lib/adapters/hooks.lua" }
-local SERVER <const> = { "writer", "people", "history", "shifts", "idle", "gear", "roster", "jobs", "duty", "invites", "board", "exports", "main" }
-for _, name in ipairs({ "general", "locale", "events", "features", "agencies", "duty", "members" }) do
+local SERVER <const> = { "writer", "people", "history", "shifts", "idle", "gear", "roster", "jobs", "duty", "invites", "payroll", "board", "paydesk", "exports", "main" }
+for _, name in ipairs({ "general", "locale", "events", "features", "agencies", "duty", "members", "pay" }) do
     SHARED[#SHARED + 1] = ("raven_agency/config/config.%s.lua"):format(name)
 end
 
@@ -695,7 +892,7 @@ function W.boot(change)
     if W.change then
         W.change(Config)
     end
-    for _, name in ipairs({ "features", "settings", "book", "wire", "rules", "span" }) do
+    for _, name in ipairs({ "features", "settings", "book", "wire", "pay", "rules", "span" }) do
         load_module(("raven_agency/shared/domain/%s.lua"):format(name))
     end
     load_module("raven_lib/adapters/locks.lua")

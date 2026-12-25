@@ -48,4 +48,7 @@ Config.Logs = {
     ["Kicked"] = "red",
     ["Left"] = "yellow",
     ["Duty"] = false,
+    ["Pay"] = "green",
+    ["Bonus"] = "yellow",
+    ["Rules"] = "blue",
 }

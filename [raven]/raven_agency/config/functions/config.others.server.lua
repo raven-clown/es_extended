@@ -1,4 +1,4 @@
---@ The other resources raven_agency talks to: the bank and the phone. Change this file to use another one. Whatever is not running is left
+--@ The other resources raven_agency talks to: the bank, the phone, and whoever knows what the members did. Change this file to use another one. Whatever is not running is left
 --@ out: its card or its column is gone
 
 local WAIT_MS <const> = 10000
@@ -52,6 +52,69 @@ end
 function Config.Bank.open(playerId)
     local answered, ok = Config.Call("raven_banking", "open", playerId)
     return answered == true and ok ~= false and ok ~= nil
+end
+
+--@ The next three are for the pay
+
+--@ Whether there is money to pay with at all
+---@param account string|nil
+---@return boolean|nil nil when nobody can say it right now, for example while the bank starts
+function Config.Bank.has(account)
+    if not account or GetResourceState("raven_banking") == "missing" then
+        return false
+    end
+    local answered, found = Config.Call("raven_banking", "getAccount", account)
+    if not answered or found == false then
+        return nil
+    end
+    return found ~= nil
+end
+
+--@ What is in an account, no matter who asks
+---@return integer|nil nil when it is not known
+function Config.Bank.money(account)
+    local answered, money = Config.Call("raven_banking", "getBalance", account)
+    return answered and math.tointeger(tonumber(money)) or nil
+end
+
+--@ Pays a member out of the account, also while they are away. ref is always the same for the same line: the bank pays it once, no matter how
+--@ often it is asked, but it only remembers it for 30 days
+---@return string "paid", "short" when the account does not have it, "gone" when there is nobody to pay, or "wait": ask again with the same ref
+---@return string|nil why
+function Config.Bank.pay(account, identifier, amount, ref, note)
+    local answered, ok, why = Config.Call("raven_banking", "transfer", account, "main:" .. identifier, amount, { ref = ref, note = note })
+    if not answered then
+        return "wait", ok and tostring(ok) or nil
+    elseif ok == true then
+        return "paid"
+    elseif why == "no_money" then
+        return "short"
+    elseif why == "bad_number" and Config.Bank.has(account) then
+        return "gone"
+    end
+    return "wait", tostring(why)
+end
+
+local warned = {}
+
+--@ What the members did in a time, see README for what comes back
+---@param work table { resource, export } from config.agencies.lua
+---@return table[]|nil nil when nobody knows right now, then nothing is paid until it is known
+function Config.Work(work, from, to)
+    if GetResourceState(work.resource) == "missing" then
+        return {}
+    end
+    local answered, list = Config.Call(work.resource, work.export, from, to)
+    if answered and type(list) == "table" then
+        return list
+    elseif not answered and tostring(list):find("No such export", 1, true) then
+        if not warned[work.resource] then
+            warned[work.resource] = true
+            Console.warning("pay", "%s has no export %s, only the time on duty is paid. Is it an older version?", work.resource, work.export)
+        end
+        return {}
+    end
+    return nil
 end
 
 Config.Phone = {}
