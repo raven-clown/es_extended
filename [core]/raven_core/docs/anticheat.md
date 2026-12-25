@@ -43,10 +43,13 @@ Score = { Enabled = true, Action = 'log', Limit = 100, Reasons = 3, Repeat = 2, 
 
 - Every flag that is written gives points, `Points` sets them for each reason and `Default` for the rest. They fade to nothing within `Minutes`
 - The same reason again counts at most `Repeat` times, and `Reasons` different ones are needed. One check that is wrong about a player never fills the score
-- Reasons in `Client` come from the player's own game or from other players. Together they give at most `ClientMax` points, so they never reach `Limit` alone
+- Reasons with one cause are in one of the `Groups`. A group counts as one reason and gives at most its `Max`: `client` for what the player's own game or other players tell, `connection` for what lag causes, `hidden` for what a script causes that hides and protects a player
+- A flag that already kicks or bans gives no points
 - Points belong to the license, so they stay when the player leaves and comes back. They are gone after a restart of the core
 
-At `Limit` the player is reported as `score` with the points of every reason, and the score starts again from zero. `Action` is `'log'` or `'kick'`, there is no ban by score. `exports.raven_core:getAntiCheatScore(playerId)` returns the points and a table with the points of each reason.
+The lists in `Points` and `Groups` are built in, the config changes them or adds to them.
+
+At `Limit` the player is reported as `score` with the points of every reason, and the score starts again from zero. `Action` is `'log'` or `'kick'`, there is no ban by score. In `Actions` only `score = false` counts, it keeps the score quiet. `exports.raven_core:getAntiCheatScore(playerId)` returns the points and a table with the points of each reason.
 
 ## What happened before a flag
 

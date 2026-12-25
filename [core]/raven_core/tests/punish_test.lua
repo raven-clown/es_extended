@@ -91,6 +91,24 @@ test("ban_falls_back_to_kick_when_raven_admin_refuses_or_fails", function()
     eq(#dropped, 2)
 end)
 
+test("nothing_kicks_while_a_ban_is_written", function()
+    boot({ Actions = { honeypot = "ban", other = "kick" }, Score = { Enabled = true, Action = "kick" } })
+    states.raven_admin = "started"
+    Core.IsPlayerAdmin = function() return false end
+    GetPlayerIdentifierByType = function() return "license:a" end
+    CreateThread = function() end
+    load_module("raven_core/server/modules/score.lua")
+    for _, reason in ipairs({ "a", "b", "c", "d" }) do Core.Flag(7, reason) end
+    eq(#dropped, 0)
+    Core.Flag(7, "honeypot")
+    Core.Flag(7, "e")
+    Core.Flag(7, "other")
+    eq({ #banned, #dropped }, { 1, 0 })
+    now = now + 31000
+    Core.Flag(7, "other")
+    eq(#dropped, 1)
+end)
+
 test("another_ban_resource_can_be_set", function()
     boot({ Action = "ban", BanResource = "mybans" })
     states.raven_admin = "started"

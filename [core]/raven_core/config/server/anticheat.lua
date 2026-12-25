@@ -12,6 +12,7 @@ Config.AntiCheat = {
     --@ weaponEvent clearTasks explosion explosiveMelee particle particleAttach particleSpam fire fireAttach fireSpam
     --@ projectile projectileSpam damage entity entitySpam entityLimit entityUnauthorized pedClone vehicle portal
     --@ fastMelee meleeReach clearTasksPlayer honeypot farmEarly farmFar farmUnstarted
+    --@ score takes only false here, its action is Score.Action
     --@ secureEvent is not listed here, each secured event picks its own action (SecureEvents below)
     --@ weaponHit, entityModel and entityAmbient (Weapons.OnHit, Entities.BlockedSets and Entities.Ambient) stay 'log' until you set them here
     --@ From raven_logs: logsStopped (the client stopped the log script), captureStopped (the client stopped the screen capture script),
@@ -63,7 +64,7 @@ Config.AntiCheat = {
         --@ At Limit points: 'log' | 'kick'. Never a ban, a score is a guess. Watch it on 'log' for a while first
         Action = 'log',
         Limit = 100,
-        Reasons = 3, --@ and at least this many different reasons, 2 or more
+        Reasons = 3, --@ and at least this many different reasons, 2 or more. A group below is one reason
         Repeat = 2, --@ The same reason again counts at most this many times its points
         Minutes = 30,
         Default = 20, --@ Points of a reason that is not in the list
@@ -73,15 +74,23 @@ Config.AntiCheat = {
             speed = 10, fly = 10, fastMelee = 10, meleeReach = 10, farmEarly = 10, farmFar = 10,
             skin = 10, skinReport = 10, weaponskin = 10, weaponskinReport = 10, entityAmbient = 10, captureBlocked = 10,
             --@ Hardly ever happens to an honest player
-            honeypot = 50, weaponEvent = 40, weaponHit = 30, entityModel = 30, noclip = 30, godmode = 30,
+            honeypot = 50, weaponEvent = 40, weaponHit = 30, entityModel = 30,
         },
-        --@ Reasons that come from the client of the player or from other players. Together they give at most ClientMax points, so they never reach Limit alone
-        ClientMax = 40,
-        Client = {
-            guardDecoy = true, guardModifier = true, guardAnim = true, guardWeapon = true, guardBones = true, guardResource = true,
-            guardSilent = true, guardMissing = true, guardDevtools = true,
-            logsStopped = true, captureStopped = true, captureBlocked = true,
-            skin = true, weaponskin = true,
+        --@ Reasons with one cause count as one reason and give at most Max points together, always less than Limit
+        --@ What is listed here is added to the groups, a name of your own makes a new group
+        Groups = {
+            --@ Told by the client of the player or by other players
+            client = {
+                Max = 40,
+                Reasons = {
+                    'guardDecoy', 'guardModifier', 'guardAnim', 'guardWeapon', 'guardBones', 'guardResource', 'guardSilent', 'guardMissing', 'guardDevtools',
+                    'logsStopped', 'captureStopped', 'captureBlocked', 'skin', 'skinReport', 'weaponskin', 'weaponskin_self', 'weaponskinReport', 'ammo',
+                },
+            },
+            --@ A bad connection can cause all of them
+            connection = { Max = 40, Reasons = { 'speed', 'fly', 'fastMelee', 'meleeReach', 'farmEarly', 'farmFar' } },
+            --@ A script that hides and protects a player without setAntiCheatExempt causes all of them
+            hidden = { Max = 40, Reasons = { 'noclip', 'godmode', 'invisible' } },
         },
     },
 
