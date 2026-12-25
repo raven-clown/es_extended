@@ -115,7 +115,7 @@ test("use from far away is told to the anti-cheat, and to the console when that 
     local function away(metres)
         W.players[1].coords = vector3(metres, 0.0, 0.0)
         open(1)
-        W.run(5000)
+        W.run(60000)
     end
     away(10.0)
     eq({ #told, #lines }, { 0, 0 }, "a few metres are lag")
@@ -131,6 +131,27 @@ test("use from far away is told to the anti-cheat, and to the console when that 
     eq({ #lines, #W.flags }, { 2, 0 }, "a config folder from before")
     Console.cheat = cheat
     eq(last("raven_banking:show"), nil)
+end)
+
+test("who asks again and again from far away is one report and one line in a minute", function()
+    start()
+    local told, lines, cheat = 0, 0, Console.cheat
+    Console.cheat = function() lines = lines + 1 end
+    Config.FrameworkReport = function()
+        told = told + 1
+        return false
+    end
+    W.players[1].coords, W.players[2].coords = vector3(60.0, 0.0, 0.0), vector3(60.0, 0.0, 0.0)
+    for _ = 1, 100 do
+        open(1)
+    end
+    eq({ told, lines }, { 1, 1 })
+    open(2)
+    eq({ told, lines }, { 2, 2 }, "somebody else is not hidden by it")
+    W.run(60000)
+    open(1)
+    eq({ told, lines }, { 3, 3 })
+    Console.cheat = cheat
 end)
 
 test("nothing works without an open window", function()
