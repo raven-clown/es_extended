@@ -65,6 +65,25 @@ function MarketBook.new(config, warn)
         self.list[#self.list + 1] = self.places[i]
     end
 
+    --@ The pages of the gang window the places stand in for. The rewards only when somebody without a gang gets to theirs as well
+    ---@return string[] parts "shop", "welfare", "rewards"
+    function self.parts()
+        local has, out = {}, {}
+        for _, place in ipairs(self.list) do
+            if place.popup == "gangshop" then
+                has.shop = true
+            elseif place.popup == "welfare" then
+                has.welfare = true
+            elseif Places.alone(place) and not place.jobs and not place.duty then
+                has.rewards = true
+            end
+        end
+        for _, part in ipairs({ "shop", "welfare", "rewards" }) do
+            out[#out + 1] = has[part] and part or nil
+        end
+        return out
+    end
+
     --@ Whether something here needs raven_gangsystem
     function self.gangs()
         if features.gangshop or features.welfare or features.rewards then

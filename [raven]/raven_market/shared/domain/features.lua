@@ -10,7 +10,7 @@ end, "has to be true or false" }
 
 --@ What a feature has when the config says only true
 local OPTIONS <const> = {
-    shop = { search = FLAG, amount = FLAG, cash = FLAG, bank = FLAG },
+    shop = { search = FLAG, cart = FLAG, amount = FLAG, cash = FLAG, bank = FLAG },
     gangshop = { amount = FLAG, items = FLAG, money = FLAG, weapons = FLAG, vehicles = FLAG },
     welfare = { sign = FLAG, names = FLAG, take = FLAG },
     rewards = {},

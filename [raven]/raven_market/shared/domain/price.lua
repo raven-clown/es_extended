@@ -17,13 +17,12 @@ function Price.tax(sum, percent)
     return math.ceil(sum * percent / 100 - 0.000001)
 end
 
----@param good table
----@param times integer
+--@ The tax is on the whole sum, so a cart is not rounded up once for every line
+---@param sum integer
 ---@param way integer Price.CASH or Price.BANK
 ---@param percent number
 ---@return integer total, integer tax
-function Price.total(good, times, way, percent)
-    local sum = good.price * times
+function Price.total(sum, way, percent)
     local tax = way == Price.BANK and Price.tax(sum, percent) or 0
     return sum + tax, tax
 end

@@ -2,7 +2,7 @@ MarketDesk = {}
 
 --@ The popups. The server looks at distance, right, price and room again with every request, the client only shows what it was told
 
-local Desk, Places, Goods, Shop, Orders, Stock, Wire = MarketDesk, MarketPlaces, MarketGoods, MarketShop, MarketOrders, MarketStock, MarketWire
+local Desk, Places, Goods, Cart, Shop, Orders, Stock, Wire = MarketDesk, MarketPlaces, MarketGoods, MarketCart, MarketShop, MarketOrders, MarketStock, MarketWire
 
 local book <const> = Stock.book
 local features <const> = book.features
@@ -61,14 +61,18 @@ local function enter(playerId, place, far)
         return nil, why == "not_your_gang" and #gangs == 0 and "no_gang" or why
     elseif popup == "shop" then
         return player
-    elseif #gangs == 0 then
+    end
+    local alone, out = Places.alone(place), {}
+    if #gangs == 0 and not alone then
         return nil, "no_gang"
     end
-    local out = {}
     for _, gang in ipairs(gangs) do
         if Places.takes(place, gang) and (popup == "gangshop" or (gang.on or {})[popup]) then
             out[#out + 1] = gang
         end
+    end
+    if alone then
+        out[#out + 1] = { id = Wire.ALONE, name = player.name(), may = { rewards = true } }
     end
     if #out == 0 then
         return nil, popup .. "_off"
@@ -122,8 +126,13 @@ local function welfareOf(playerId, gang)
     return out
 end
 
+--@ The gang system knows no number for somebody without a gang
+local function idOf(gang)
+    return gang.id ~= Wire.ALONE and gang.id or nil
+end
+
 local function rewardsOf(playerId, gang)
-    local rows = Config.GangRewards(playerId, gang.id)
+    local rows = Config.GangRewards(playerId, idOf(gang))
     if not rows then
         return nil
     end
@@ -172,11 +181,19 @@ function Desk.open(playerId, place, far)
         reply(playerId, "window", place.index, { session.cash, session.bank, Stock.missing(place.shop) })
         return true
     end
-    session.gang = gangs[1].id
-    local page = pageOf(playerId, place, gangs[1])
+    local first, page = gangs[1], pageOf(playerId, place, gangs[1])
     if not page then
         return false, "gangs_off"
     end
+    --@ Rewards open where something waits
+    for i = 2, place.popup == "rewards" and #page == 0 and #gangs or 0 do
+        local other = pageOf(playerId, place, gangs[i])
+        if other and #other > 0 then
+            first, page = gangs[i], other
+            break
+        end
+    end
+    session.gang = first.id
     sessions[playerId] = session
     reply(playerId, "window", place.index, { gangRows(gangs, place.popup), session.gang, page, place.shop and Stock.missing(place.shop) or nil })
     return true
@@ -234,8 +251,16 @@ local function refresh(playerId)
     end)
 end
 
---@ Something of a gang changed
-function Desk.gang(gangId)
+--@ Something of a gang changed, or without one something of a player
+---@param gangId integer|nil
+---@param who integer|nil
+function Desk.gang(gangId, who)
+    if not gangId then
+        if who and sessions[who] and sessions[who].gang == Wire.ALONE then
+            refresh(who)
+        end
+        return
+    end
     for playerId, session in pairs(sessions) do
         if session.gang and session.gang == gangId then
             refresh(playerId)
@@ -283,9 +308,28 @@ end
 
 --@ Buying, also for scripts
 
+---@param raw integer[] n, times, n, times, see MarketCart
+---@return boolean done, string|nil why, any extra
+function Desk.cart(playerId, place, raw, way, far)
+    local lines = place.popup == "shop" and Cart.read(raw, place.shop)
+    if not lines then
+        return false, "no_goods"
+    elseif #lines > 1 and not features.shop.cart then
+        return false, "not_here"
+    end
+    local player, why = enter(playerId, place, far)
+    if not player then
+        return false, why
+    end
+    return Shop.buy(playerId, place, lines, way)
+end
+
 ---@param how table { way, gang, to }
 ---@return boolean done, string|nil why, any extra
 function Desk.buy(playerId, place, n, times, how, far)
+    if place.popup == "shop" then
+        return Desk.cart(playerId, place, { n, times }, how.way, far)
+    end
     local good = place.shop and place.shop.byN[n]
     if not good then
         return false, "no_goods"
@@ -293,9 +337,6 @@ function Desk.buy(playerId, place, n, times, how, far)
     local player, gangs = enter(playerId, place, far)
     if not player then
         return false, gangs
-    end
-    if place.popup == "shop" then
-        return Shop.buy(playerId, place, good, times, how.way)
     end
     local gang = gangOf(gangs, how.gang) or how.gang == nil and gangs[1]
     if not gang then
@@ -308,12 +349,12 @@ end
 
 local does = {}
 
-function does.buy(playerId, session, n, times, way)
-    if session.place.popup ~= "shop" or math.type(n) ~= "integer" or not session.place.shop.byN[n] then
-        odd(playerId, "goods", n)
+function does.buy(playerId, session, raw, way)
+    if session.place.popup ~= "shop" or not Cart.read(raw, session.place.shop) then
+        odd(playerId, "goods", type(raw) == "table" and raw[1] or raw)
         return false, "no_goods"
     end
-    return Desk.buy(playerId, session.place, n, times, { way = way }, session.far)
+    return Desk.cart(playerId, session.place, raw, way, session.far)
 end
 
 function does.gangbuy(playerId, session, n, times, to)
@@ -412,19 +453,21 @@ function does.reward(playerId, session, id)
     elseif Config.FrameworkLocked(playerId) then
         return false, "locked"
     end
-    local allowed, why = RavenHooks.allow("WillReward", playerId, gang.id, id)
+    local gangId = idOf(gang)
+    local allowed, why = RavenHooks.allow("WillReward", playerId, gangId or false, id)
     if not allowed then
         return false, why or "refused"
     end
     local done
-    done, why = Config.GangReward(playerId, gang.id, id)
+    done, why = Config.GangReward(playerId, gangId, id)
     refresh(playerId)
     if not done then
-        return false, (why == "no_space" or why == "have_weapon") and "reward_waits" or why
+        return false, (why == "no_space" or why == "have_weapon" or why == "not_handed") and "reward_waits" or why
     end
-    Config.FrameworkLog("Reward taken", ("%s took reward %d"):format(player.name(), id), playerId, { { name = "Gang", value = tostring(gang.name or gang.id) } }, { gang = gang.id, reward = id })
-    TriggerEvent("raven_market:rewarded", playerId, gang.id, id)
-    RavenHooks.run("Rewarded", playerId, gang.id, id)
+    Config.FrameworkLog("Reward taken", ("%s took reward %d"):format(player.name(), id), playerId, gangId and { { name = "Gang", value = tostring(gang.name or gangId) } } or nil,
+        { gang = gangId, reward = id })
+    TriggerEvent("raven_market:rewarded", playerId, gangId or false, id)
+    RavenHooks.run("Rewarded", playerId, gangId or false, id)
     return true
 end
 

@@ -15,21 +15,30 @@ local function moved(player, thing, run)
     return player.count(thing) - before
 end
 
----@param thing table { kind, name, ammo }
----@return boolean done
-function Hands.give(player, thing, count, reason)
-    local got = moved(player, thing, function()
-        player.hand(thing, count, reason)
-    end)
-    if got == count then
-        return true
+local function undo(player, thing, count, reason)
+    if count > 0 and moved(player, thing, function()
+        player.unhand(thing, count, reason)
+    end) ~= -count then
+        Console.error("goods", "%d %s could not be taken back from %s", count, thing.name, player.identifier)
     end
-    if got > 0 and moved(player, thing, function()
-        player.unhand(thing, got, reason)
-    end) ~= -got then
-        Console.error("goods", "%d %s could not be taken back from %s", got, thing.name, player.identifier)
+end
+
+---@param things table[] { { kind, name, count, ammo }, ... }
+---@return boolean done false when not all of them arrived, then none did
+function Hands.give(player, things, reason)
+    for i, thing in ipairs(things) do
+        local got = moved(player, thing, function()
+            player.hand(thing, thing.count, reason)
+        end)
+        if got ~= thing.count then
+            undo(player, thing, got, reason)
+            for back = i - 1, 1, -1 do
+                undo(player, things[back], things[back].count, reason)
+            end
+            return false
+        end
     end
-    return false
+    return true
 end
 
 ---@param account string

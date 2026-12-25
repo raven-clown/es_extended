@@ -27,6 +27,7 @@ shared_scripts {
     "shared/domain/features.lua",
     "shared/domain/price.lua",
     "shared/domain/goods.lua",
+    "shared/domain/cart.lua",
     "shared/domain/places.lua",
     "shared/domain/wire.lua",
     "shared/domain/book.lua",

@@ -24,7 +24,8 @@ end
 
 local function whatOf(order)
     return {
-        popup = "gangshop", shop = order.shop, kind = Goods.KINDS[order.kind], name = order.name, count = order.count, price = order.price, gang = order.gang,
+        popup = "gangshop", shop = order.shop, price = order.price, gang = order.gang,
+        goods = { { kind = Goods.KINDS[order.kind], name = order.name, count = order.count, price = order.price } },
         to = order.kind == Goods.VEHICLE and (order.forgang and "gang" or "buyer") or nil, plate = order.plate,
     }
 end
@@ -74,9 +75,10 @@ end
 ---@return string|nil why
 local function deliver(order, playerId, good)
     if order.kind == Goods.VEHICLE then
-        local opts, done, why = { type = good.type, garage = good.garage, plate = order.plate }, nil, nil
+        local opts, done, why, plate = { type = good.type, garage = good.garage, plate = order.plate }, nil, nil, nil
         if order.forgang then
-            done, why = Config.GangVehicle(playerId, order.gang, order.name, opts)
+            done, why, plate = Config.GangVehicle(playerId, order.gang, order.name, opts)
+            order.plate, order.forgang = plate or order.plate, not (done and why == "buyer")
         else
             --@ A no can be a lost answer, the plate knows
             done = Config.GarageNew(order.identifier, order.plate, order.name, opts) or nil
@@ -91,13 +93,13 @@ local function deliver(order, playerId, good)
     if not player then
         return false, "offline"
     end
-    local why = player.fits(order, order.count)
+    local why = player.fits({ order })
     if why then
         return false, why
     end
     local marks = player.marks()
     player.mark(Marks.with(marks, Marks.given(order.id)))
-    if not Hands.give(player, order, order.count, ("Gang shop %s"):format(order.shop)) then
+    if not Hands.give(player, { order }, ("Gang shop %s"):format(order.shop)) then
         player.mark(marks)
         return false, "not_handed"
     end
@@ -153,7 +155,7 @@ local function buy(playerId, identifier, gang, place, good, times, to)
             return false, "no_garage"
         end
     else
-        why = player.fits(good, count)
+        why = player.fits({ order })
         if why then
             return false, why
         end
@@ -178,7 +180,7 @@ local function buy(playerId, identifier, gang, place, good, times, to)
         { name = "Shop", value = place.shop.label },
         { name = "Tickets", value = tostring(price) },
         { name = "Gang", value = tostring(gang.name or gang.id) },
-    }, { shop = place.shop.name, place = place.name, thing = good.name, kind = what.kind, count = count, tickets = price, gang = gang.id, to = what.to, plate = order.plate, order = order.id })
+    }, { shop = place.shop.name, place = place.name, thing = good.name, kind = Goods.KINDS[good.kind], count = count, tickets = price, gang = gang.id, to = what.to, plate = order.plate, order = order.id })
     TriggerEvent("raven_market:bought", playerId, what)
     RavenHooks.run("Bought", playerId, what)
     return true

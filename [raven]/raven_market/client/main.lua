@@ -62,7 +62,7 @@ end
 
 --@ Whether a place is there for this player
 local function sees(place)
-    if place.popup ~= "shop" and (not who.gangs or #who.gangs == 0) then
+    if place.popup ~= "shop" and (not who.gangs or #who.gangs == 0 and not Places.alone(place)) then
         return false
     end
     return Places.refuses(place, who) == nil
@@ -149,6 +149,14 @@ RegisterNetEvent(Config.EventRoute.playerLogout, function()
     who = {}
     Window.close()
 end)
+
+for _, name in ipairs({ "itemAdded", "itemRemoved" }) do
+    AddEventHandler(Config.EventRoute[name], Window.bag)
+end
+
+for _, name in ipairs({ "weaponAdded", "weaponRemoved", "setMaxWeight" }) do
+    RegisterNetEvent(Config.EventRoute[name], Window.bag)
+end
 
 if book.gangs() then
     AddEventHandler(Config.EventRoute.gang, function()

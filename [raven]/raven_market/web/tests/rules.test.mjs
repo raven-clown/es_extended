@@ -1,16 +1,66 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { affordable, bill, filled, ladder, missing, most, nextLevel, onShelf, stroke, thingCount, toneOf, track } from "../src/lib/rules.js";
+import { affordable, bill, fewer, filled, fits, ladder, missing, most, nextLevel, onShelf, pace, room, stroke, thingCount, toneOf, track, worth } from "../src/lib/rules.js";
 import { day, digits, fill, month, num } from "../src/lib/format.js";
 
 const names = (list) => list.map((good) => good.name);
 const at = (year, month_, date) => new Date(year, month_ - 1, date, 12).getTime() / 1000;
 
 test("only the bank costs a tax, and it is rounded up to whole money", () => {
-  assert.deepEqual(bill({ price: 15 }, 3, "cash", 5), { sum: 45, tax: 0, total: 45 });
-  assert.deepEqual(bill({ price: 15 }, 3, "bank", 5), { sum: 45, tax: 3, total: 48 });
-  assert.deepEqual(bill({ price: 100 }, 1, "bank", 7), { sum: 100, tax: 7, total: 107 });
-  assert.deepEqual(bill({ price: 100 }, 1, "bank", 0), { sum: 100, tax: 0, total: 100 });
+  assert.deepEqual(bill(45, "cash", 5), { sum: 45, tax: 0, total: 45 });
+  assert.deepEqual(bill(45, "bank", 5), { sum: 45, tax: 3, total: 48 });
+  assert.deepEqual(bill(100, "bank", 7), { sum: 100, tax: 7, total: 107 });
+  assert.deepEqual(bill(100, "bank", 0), { sum: 100, tax: 0, total: 100 });
+  assert.equal(bill(worth([{ good: { price: 15 }, times: 3 }, { good: { price: 101 }, times: 2 }]), "bank", 5).total, 247 + 13);
+});
+
+const bread = { n: 1, kind: "item", name: "bread", count: 1, price: 10, max: 100, weight: 0.1, limit: 40 };
+const crate = { n: 2, kind: "item", name: "bread", count: 10, price: 90, max: 100, weight: 0.1, limit: 40 };
+const brick = { n: 3, kind: "item", name: "brick", count: 1, price: 5, max: 100, weight: 3 };
+const bat = { n: 4, kind: "weapon", name: "WEAPON_BAT", count: 1, price: 400, max: 1 };
+const bag = (weight, max, have = []) => ({ weight, max, have: new Map(have) });
+
+test("the room of a good counts the rest of the cart and what is in the bag", () => {
+  assert.equal(room(brick, [], bag(0, 30), true), 10);
+  assert.equal(room(brick, [], bag(0.5, 30), true), 9);
+  assert.equal(room(brick, [{ good: brick, times: 4 }], bag(0, 30), true), 10);
+  assert.equal(room(brick, [{ good: bread, times: 1 }], bag(0, 30), true), 9);
+  assert.equal(room(brick, [], bag(0, null), true), 100);
+  assert.equal(room(brick, [], bag(40, 30), true), 0);
+  assert.equal(room(brick, [], bag(0, 30), false), 1);
+  assert.equal(room(bread, [], bag(0, 0.3), true), 2);
+});
+
+test("two goods of the same item share its limit", () => {
+  assert.equal(room(bread, [], bag(0, null, [[1, 12]]), true), 28);
+  assert.equal(room(bread, [{ good: crate, times: 3 }], bag(0, null, [[1, 5], [2, 5]]), true), 5);
+  assert.equal(room(crate, [{ good: bread, times: 5 }], bag(0, null, [[1, 5], [2, 5]]), true), 3);
+  assert.equal(room(bread, [], bag(0, null, [[1, 50]]), true), 0);
+});
+
+test("a weapon is there once", () => {
+  assert.equal(room(bat, [], bag(0, 1), true), 1);
+  assert.equal(room(bat, [], bag(0, 1, [[4, 1]]), true), 0);
+  assert.equal(room(bat, [{ good: { ...bat, n: 5 }, times: 1 }], bag(0, 1), true), 0);
+});
+
+test("a cart that fitted does not when the bag fills up", () => {
+  const cart = [{ good: bread, times: 5 }, { good: brick, times: 2 }];
+  assert.equal(fits(cart, bag(20, 30), true), true);
+  assert.equal(fits(cart, bag(25, 30), true), false);
+  assert.equal(fits([], bag(50, 30), true), true);
+});
+
+test("holding a button gets faster and never takes the last one away", () => {
+  assert.equal(pace(0).wait, 380);
+  assert.equal(pace(1).wait > pace(8).wait, true);
+  assert.equal(pace(500).wait, 45);
+  assert.deepEqual([pace(0).step, pace(14).step, pace(30).step], [1, 5, 10]);
+  assert.equal(fewer(7, 5, true, 0), 2);
+  assert.equal(fewer(3, 5, true, 0), 1);
+  assert.equal(fewer(1, 1, true, 0), 1);
+  assert.equal(fewer(1, 1, false, 0), 0);
+  assert.equal(fewer(1, 1, false, 1), 1);
 });
 
 test("a balance with decimals never pays more than its whole money", () => {
@@ -19,11 +69,12 @@ test("a balance with decimals never pays more than its whole money", () => {
   assert.equal(missing(undefined, 48), 48);
 });
 
-test("the most that can be bought counts the tax and is at least one", () => {
-  assert.equal(affordable({ price: 10 }, 100, 52, "cash", 5), 5);
-  assert.equal(affordable({ price: 10 }, 100, 52, "bank", 5), 4);
-  assert.equal(affordable({ price: 10 }, 3, 5000, "cash", 5), 3);
-  assert.equal(affordable({ price: 10 }, 100, 0, "cash", 5), 1);
+test("the most that can be paid counts the tax and the rest of the cart", () => {
+  assert.equal(affordable(bread, [], 100, 52, "cash", 5), 5);
+  assert.equal(affordable(bread, [], 100, 52, "bank", 5), 4);
+  assert.equal(affordable(bread, [], 3, 5000, "cash", 5), 3);
+  assert.equal(affordable(bread, [], 100, 0, "cash", 5), 0);
+  assert.equal(affordable(bread, [{ good: bread, times: 90 }, { good: brick, times: 4 }], 100, 52, "cash", 5), 3);
   assert.equal(most({ max: 20 }, true), 20);
   assert.equal(most({ max: 20 }, false), 1);
 });

@@ -3,7 +3,7 @@
   import Gangs from "./Gangs.svelte";
   import Icon from "./Icon.svelte";
   import Thing from "./Thing.svelte";
-  import { dissolve, fold } from "../lib/motion.js";
+  import { dissolve, fold, pass } from "../lib/motion.js";
   import { more } from "../lib/scroll.js";
   import { thingCount } from "../lib/rules.js";
   import { day, month, num } from "../lib/format.js";
@@ -13,6 +13,8 @@
 
   const gang = $derived(gangNow());
   const tone = $derived(toneNow());
+  // 0 is the player, with what they won without a gang
+  const alone = $derived(gang.id === 0);
   const rows = $derived(ui.page ?? []);
 
   let trouble = $state({ id: null, text: "", waits: false });
@@ -31,42 +33,44 @@
   }
 </script>
 
-<section style="--tone:{tone}">
+<section>
   <header>
     <Gangs size={56} line={ui.title} />
     <Close {close} />
   </header>
 
-  <div class="stack fade" use:more>
-    {#each rows as row (row.id)}
-      <article out:fold>
-        <div class="body">
-          <span class="picture" class:car={row.thing.kind === "vehicle"}><Thing thing={row.thing} /></span>
-          <div class="words">
-            <h2>{title(row.thing)}</h2>
-            {#if row.why}<p class="why">{row.why}</p>{/if}
-            {#if trouble.id === row.id}
-              <p class="trouble" class:waits={trouble.waits} in:dissolve={{ duration: 250 }}>{trouble.text}</p>
-            {:else}
-              {#if where(row)}<p class="cut">{where(row)}</p>{/if}
-              {#if row.thing.kind === "vehicle"}
-                <p>{t("reward_gang_car")}</p>
-              {:else if row.till}
-                <p>{say("reward_till", day(row.till, ui.months))}</p>
+  {#key gang.id}
+    <div class="stack fade" style="--tone:{tone}" use:more in:pass={{ way: 1 }} out:dissolve={{ duration: 100 }}>
+      {#each rows as row (row.id)}
+        <article out:fold>
+          <div class="body">
+            <span class="picture" class:car={row.thing.kind === "vehicle"}><Thing thing={row.thing} /></span>
+            <div class="words">
+              <h2>{title(row.thing)}</h2>
+              {#if row.why}<p class="why">{row.why}</p>{/if}
+              {#if trouble.id === row.id}
+                <p class="trouble" class:waits={trouble.waits} in:dissolve={{ duration: 250 }}>{trouble.text}</p>
+              {:else}
+                {#if where(row)}<p class="cut">{where(row)}</p>{/if}
+                {#if row.thing.kind === "vehicle"}
+                  <p>{t(alone ? "to_buyer_hint" : "reward_gang_car")}</p>
+                {:else if row.till}
+                  <p>{say("reward_till", day(row.till, ui.months))}</p>
+                {/if}
               {/if}
-            {/if}
+            </div>
           </div>
+          <button type="button" class:asked={asked === row.id} disabled={!gang.may} onclick={() => take(row)}>{t("reward_take")}</button>
+        </article>
+      {:else}
+        <div class="none">
+          <Icon name="ticket" size={34} />
+          <b>{t("rewards_none")}</b>
+          <p>{t(alone ? "rewards_hint_own" : "rewards_hint")}</p>
         </div>
-        <button type="button" class:asked={asked === row.id} disabled={!gang.may} onclick={() => take(row)}>{t("reward_take")}</button>
-      </article>
-    {:else}
-      <div class="none">
-        <Icon name="ticket" size={34} />
-        <b>{t("rewards_none")}</b>
-        <p>{t("rewards_hint")}</p>
-      </div>
-    {/each}
-  </div>
+      {/each}
+    </div>
+  {/key}
   {#if rows.length && !gang.may}<p class="right">{t("reward_right")}</p>{/if}
 </section>
 
@@ -89,6 +93,7 @@
     padding: 0 calc(6 * var(--u)) calc(16 * var(--u));
   }
   .stack {
+    grid-area: 2 / 1;
     overflow-y: auto;
   }
 
@@ -200,6 +205,7 @@
     color: var(--text);
   }
   .right {
+    grid-row: 3;
     padding-top: calc(8 * var(--u));
     font-size: calc(14.5 * var(--u));
     text-align: center;

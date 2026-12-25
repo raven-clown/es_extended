@@ -73,6 +73,23 @@ exports("buy", function(player, place, n, times, options)
     return done, why
 end)
 
+--@ Several goods of a shop for money at once, all of them or nothing
+---@param place string
+---@param goods table[] { { n = 1, times = 2 }, ... }, every n once
+---@param pay string|nil "cash" or "bank", cash when left out
+---@return boolean bought, string|nil why
+exports("buyCart", function(player, place, goods, pay)
+    local found, lines = book.byName[place], {}
+    if not found or found.popup ~= "shop" then
+        return false, "not_here"
+    end
+    for i, line in ipairs(type(goods) == "table" and goods or {}) do
+        lines[i] = { n = type(line) == "table" and line.n or false, times = type(line) == "table" and line.times or 1 }
+    end
+    local done, why = Desk.cart(tonumber(player), found, MarketCart.pack(lines), WAYS[pay or "cash"], true)
+    return done, why
+end)
+
 --@ Whether a player could use a place now, without the distance
 ---@return boolean may, string|nil why
 exports("mayUse", function(player, place)

@@ -1,8 +1,11 @@
 // What the server decides anyway, so the page can say it before somebody clicks
 
-// The same rounding as shared/domain/price.lua
-export function bill(good, times, way, tax) {
-  const sum = (good?.price ?? 0) * times;
+// A cart here is a list of { good, times }
+
+export const worth = (cart) => cart.reduce((sum, line) => sum + line.good.price * line.times, 0);
+
+// The same rounding as shared/domain/price.lua, one tax on the whole sum
+export function bill(sum, way, tax) {
   const extra = way === "bank" && tax > 0 ? Math.ceil((sum * tax) / 100 - 0.000001) : 0;
   return { sum, tax: extra, total: sum + extra };
 }
@@ -11,17 +14,55 @@ export const missing = (have, total) => Math.max(0, total - Math.floor(Number(ha
 
 export const most = (good, amount) => (amount ? Math.max(1, good?.max ?? 1) : 1);
 
-// The most that can be paid, at least one so the page can say what is missing
-export function affordable(good, limit, have, way, tax) {
-  let low = 1;
+const others = (cart, good) => cart.filter((line) => line.good.n !== good.n);
+const heavy = (line) => (line.good.weight ?? 0) * line.good.count * line.times;
+
+// What the bag weighs with the cart in it, added up in the order of the server
+export const loaded = (cart, bag) => cart.reduce((sum, line) => sum + heavy(line), bag.weight);
+
+// How often a good can be in the cart next to the rest of it: the amount of the shop, the limit of the item and the weight of the bag
+export function room(good, cart, bag, amount) {
+  const rest = others(cart, good);
+  const same = rest.filter((line) => line.good.kind === good.kind && line.good.name === good.name);
+  const have = bag.have.get(good.n) ?? 0;
+  if (good.kind === "weapon") return have > 0 || same.length ? 0 : 1;
+  let top = most(good, amount);
+  if (good.limit != null) {
+    const taken = same.reduce((sum, line) => sum + line.good.count * line.times, have);
+    top = Math.min(top, Math.floor((good.limit - taken) / good.count));
+  }
+  const each = (good.weight ?? 0) * good.count;
+  if (bag.max != null && each > 0) {
+    // The server adds up the same decimals, so the last step is tried and not calculated
+    top = Math.min(top, Math.floor((bag.max - loaded(rest, bag)) / each) + 1);
+    while (top > 0 && loaded([...rest, { good, times: top }], bag) > bag.max) top -= 1;
+  }
+  return Math.max(0, top);
+}
+
+// The most of a good that can be paid next to the rest of the cart
+export function affordable(good, cart, limit, have, way, tax) {
+  const sum = worth(others(cart, good));
+  let low = 0;
   let high = limit;
   while (low < high) {
     const middle = Math.ceil((low + high) / 2);
-    if (bill(good, middle, way, tax).total <= Math.floor(Number(have) || 0)) low = middle;
+    if (bill(sum + good.price * middle, way, tax).total <= Math.floor(Number(have) || 0)) low = middle;
     else high = middle - 1;
   }
   return low;
 }
+
+// Whether every line still fits. The bag can fill up while the cart is there
+export const fits = (cart, bag, amount) => cart.every((line) => line.times <= room(line.good, cart, bag, amount));
+
+// Holding a button: how long until the next step, and how far it goes
+export function pace(steps) {
+  return { wait: steps === 0 ? 380 : Math.max(45, Math.round(150 * 0.86 ** (steps - 1))), step: steps < 14 ? 1 : steps < 30 ? 5 : 10 };
+}
+
+// One less, or many less while the button is held. Holding stops at one, only a new press takes the last one away
+export const fewer = (value, step, held, least) => (value - step >= 1 ? value - step : held || value > 1 ? 1 : least);
 
 export function onShelf(goods, category, query) {
   const words = String(query ?? "").trim().toLowerCase();

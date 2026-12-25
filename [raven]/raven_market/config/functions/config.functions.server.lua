@@ -8,10 +8,13 @@ Config.Hooks.WillOpen = function(playerId, place, popup)
     return true
 end
 
---@ Before a player buys, nothing was taken yet. what = { popup, place, shop, kind = "item", "account", "weapon" or "vehicle", name, count,
---@ price }, with tax and account in a shop for money, with gang and to = "gang" or "buyer" in one for tickets
+--@ Before a player buys, nothing was taken yet. A cart is asked for once, a no refuses all of it. what = { popup, place, shop, price,
+--@ goods = { { kind = "item", "account", "weapon" or "vehicle", name, count, price }, ... } }, with tax and account in a shop for money, with
+--@ gang and to = "gang" or "buyer" in one for tickets
 --@ Example: no weapons without a licence
---@   if what.kind == "weapon" and not exports.my_licences:has(playerId, "weapon") then return false, "You need a licence" end
+--@   for _, good in ipairs(what.goods) do
+--@       if good.kind == "weapon" and not exports.my_licences:has(playerId, "weapon") then return false, "You need a licence" end
+--@   end
 Config.Hooks.WillBuy = function(playerId, what)
     return true
 end
@@ -26,7 +29,7 @@ Config.Hooks.WillTake = function(playerId, gangId, thing)
     return true
 end
 
---@ Before a player takes a reward of the gang, id is its number
+--@ Before a player takes a reward, id is its number. gangId is false for what they won without a gang
 Config.Hooks.WillReward = function(playerId, gangId, id)
     return true
 end

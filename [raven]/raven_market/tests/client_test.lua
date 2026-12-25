@@ -51,7 +51,7 @@ local function boot(change, gangs)
     if change then
         change(Config)
     end
-    for _, file in ipairs({ "features", "price", "goods", "places", "wire", "book" }) do
+    for _, file in ipairs({ "features", "price", "goods", "cart", "places", "wire", "book" }) do
         load_module("raven_market/shared/domain/" .. file .. ".lua")
     end
     RavenPoints = {
@@ -64,6 +64,9 @@ local function boot(change, gangs)
     Config.FrameworkLoaded = function() return true end
     Config.FrameworkJob = function(job) return job or { name = "none", grade = 0 } end
     Config.FrameworkItemLabel = function(name) return "The " .. name end
+    Config.FrameworkItemWeight = function(name) return name == "bread" and 2 or 1, name == "bread" and 40 or nil end
+    world.bag = { weight = 7, max = 30, have = { bread = 3, phone = 1 } }
+    Config.FrameworkBag = function() return world.bag end
     Config.GangsHere = function() return world.gangs end
     world.gangs = gangs
     load_module("raven_market/client/window.lua")
@@ -97,6 +100,7 @@ local function openGang(index, page)
     world.handlers["raven_market:window"](index, { { MarketWire.gangs.pack({ id = 7, name = "Vagos", tickets = 40, level = 1, may = true }) }, 7, page })
 end
 
+local ONE <const> = { { n = 1, times = 1 } }
 local MINE <const> = { { id = 7, type = "gang", tag = "LSV" } }
 
 test("places show only for who may use them", function()
@@ -104,8 +108,11 @@ test("places show only for who may use them", function()
     eq(seen(), { general = true })
     boot(nil, MINE)
     eq(seen(), { general = true, gang_shop = true, gang_welfare = true, gang_rewards = true })
+    boot(nil, {})
+    eq(seen(), { general = true, gang_rewards = true })
     boot(nil, { { id = 7, type = "mc", tag = "LSV" } })
-    eq(seen(), { general = true })
+    eq(seen(), { general = true, gang_rewards = true })
+    boot()
     world.handlers["esx:setJob"]({ name = "police", grade = 1, onDuty = false })
     eq(seen(), { general = true })
     world.handlers["esx:setJob"]({ name = "police", grade = 1, onDuty = true })
@@ -126,7 +133,8 @@ test("the page gets words for the numbers", function()
     eq(world.sent[1], { "raven_market:open", 1, n = 2 })
     local page = world.page[1]
     eq({ page.screen, page.title, page.cash, page.bank, page.tax, page.pay }, { "shop", "General store", 900, 5000, 5, { cash = true, bank = true } })
-    eq(page.goods[1], { n = 1, kind = "item", name = "bread", label = "The bread", count = 1, price = 15, max = 100, category = "food" })
+    eq(page.goods[1], { n = 1, kind = "item", name = "bread", label = "The bread", count = 1, price = 15, max = 100, category = "food", weight = 2, limit = 40 })
+    eq({ page.bag.weight, page.bag.max, page.bag.have[1], page.lines }, { 7, 30, { 1, 3 }, 20 })
     eq(page.goods[2].n, 3)
     eq(#page.goods, 6)
     eq(world.focus, true)
@@ -144,24 +152,48 @@ end)
 test("a click goes to the server, and its answer back to the page", function()
     boot()
     openShop()
-    local box = world.nui.buy({ n = 1, times = 3, way = "bank" })
+    local box = world.nui.buy({ lines = { { n = 1, times = 3.0 }, { n = 3, times = 2 } }, way = "bank" })
     local sent = world.sent[#world.sent]
-    eq(sent, { "raven_market:do", sent[2], MarketWire.DOES.buy, 1, 3, 2, n = 6 })
+    eq(sent, { "raven_market:do", sent[2], MarketWire.DOES.buy, { 1, 3, 3, 2 }, 2, n = 5 })
     world.handlers["raven_market:answer"](sent[2], true)
     eq(box, { count = 1, value = { ok = true } })
-    eq({ world.bought.name, world.bought.count }, { "bread", 3 })
+    eq({ #world.bought.goods, world.bought.goods[1] }, { 2, { kind = "item", name = "bread", count = 3 } })
     world.bought = nil
-    box = world.nui.buy({ n = 1, times = 3, way = "cash" })
+    box = world.nui.buy({ lines = ONE, way = "cash" })
     local notice = RavenNotice.new(Config.Locale)
     world.handlers["raven_market:answer"](world.sent[#world.sent][2], false, notice.pack("no_cash", "error", 12500))
     eq(box.value, { ok = false, text = "You are $12,500 short in cash" })
     eq(world.bought, nil)
 end)
 
+test("a cart with something wrong in it never leaves the client", function()
+    boot()
+    openShop()
+    local before = #world.sent
+    for _, lines in ipairs({ {}, { { n = 99, times = 1 } }, { { n = 1 } }, { "x" }, { { n = 1, times = 1.5 } } }) do
+        eq(world.nui.buy({ lines = lines }).value, { ok = false })
+    end
+    eq(world.nui.buy({}).value, { ok = false })
+    eq(#world.sent, before)
+end)
+
+test("the page hears once about a bag that changed several times", function()
+    boot()
+    openShop()
+    local before = #world.page
+    world.bag = { weight = 9, max = 30, have = { bread = 4 } }
+    for _ = 1, 3 do
+        world.handlers["esx:addInventoryItem"]("bread", 4)
+    end
+    eq(#world.late, 1)
+    world.late[1]()
+    eq({ #world.page, world.page[#world.page].bag }, { before + 1, { weight = 9, max = 30, have = { { 1, 4 } } } })
+end)
+
 test("without an answer the page hears it once", function()
     boot()
     openShop()
-    local box = world.nui.buy({ n = 1, times = 1, way = "cash" })
+    local box = world.nui.buy({ lines = ONE, way = "cash" })
     world.late[#world.late]()
     eq(box, { count = 1, value = { ok = false, text = Config.Locale.database } })
     world.handlers["raven_market:answer"](world.sent[#world.sent][2], true)
@@ -194,7 +226,7 @@ end)
 test("closing answers everybody who waits", function()
     boot()
     openShop()
-    local box = world.nui.buy({ n = 1, times = 1, way = "cash" })
+    local box = world.nui.buy({ lines = ONE, way = "cash" })
     world.nui.close({ idle = true })
     eq(box.value, { ok = false })
     eq(world.notes[1][3], "idle_closed")

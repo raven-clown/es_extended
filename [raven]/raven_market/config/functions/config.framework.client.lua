@@ -31,6 +31,34 @@ function Config.FrameworkItemLabel(name)
     return name
 end
 
+---@param name string An item
+---@return number weight, integer|nil limit nil without a limit
+function Config.FrameworkItemWeight(name)
+    local ok, _, weight, limit = pcall(exports.raven_core.GetItemInfo, exports.raven_core, name)
+    limit = ok and math.tointeger(tonumber(limit)) or -1
+    return ok and tonumber(weight) or 0, limit >= 0 and limit or nil
+end
+
+--@ A bag without a limit counts to the end of the numbers
+local BIG_WEIGHT <const> = 2 ^ 31
+
+--@ What the player carries, so the popup can show what still fits
+---@return table bag { weight, max = nil without a limit, have = { [name of an item or a weapon] = count } }
+function Config.FrameworkBag()
+    local data = ESX.GetPlayerData()
+    local max = tonumber(data.maxWeight)
+    local out = { weight = 0, max = max and max < BIG_WEIGHT and max or nil, have = {} }
+    for _, item in pairs(data.inventory or {}) do
+        local count = tonumber(item.count) or 0
+        out.weight = out.weight + count * (tonumber(item.weight) or 0)
+        out.have[item.name] = count
+    end
+    for _, weapon in pairs(data.loadout or {}) do
+        out.have[weapon.name] = 1
+    end
+    return out
+end
+
 --@ The gangs of the player, so a place of a gang is only on their map: { { id, type, tag }, ... }
 ---@param types string[] The types the places ask for
 ---@return table[]|nil gangs nil when raven_gangsystem is not there, then these places are hidden

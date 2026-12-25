@@ -2,6 +2,7 @@
 
 --@ shop        shops for money
 --@             search     a field to search the goods
+--@             cart       buying several different things at once. All of them or nothing, and one tax on the whole sum
 --@             amount     buying more than one at once
 --@             cash       paying with cash
 --@             bank       paying from the bank, with the tax of Config.Pay
@@ -14,10 +15,10 @@
 --@             sign       signing for it
 --@             names      who signed
 --@             take       taking things out of the store
---@ rewards     what a gang has won, to take
+--@ rewards     what a gang, or a player without one, has won, to take
 
 Config.Features = {
-    shop = { search = true, amount = true, cash = true, bank = true },
+    shop = { search = true, cart = true, amount = true, cash = true, bank = true },
     gangshop = { amount = true, items = true, money = true, weapons = true, vehicles = true },
     welfare = { sign = true, names = true, take = true },
     rewards = true,

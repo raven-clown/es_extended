@@ -1,14 +1,16 @@
 <script>
+  import { tick } from "svelte";
+  import Add from "./Add.svelte";
+  import Cart from "./Cart.svelte";
   import Close from "./Close.svelte";
   import Icon from "./Icon.svelte";
   import Tabs from "./Tabs.svelte";
   import Thing from "./Thing.svelte";
-  import Till from "./Till.svelte";
   import { dissolve } from "../lib/motion.js";
   import { more } from "../lib/scroll.js";
-  import { filled, onShelf } from "../lib/rules.js";
+  import { filled, most, onShelf, room } from "../lib/rules.js";
   import { num } from "../lib/format.js";
-  import { money, t, ui } from "../lib/ui.svelte.js";
+  import { money, say, t, ui } from "../lib/ui.svelte.js";
 
   const WIDE = 6;
 
@@ -16,14 +18,17 @@
 
   let category = $state(null);
   let query = $state("");
-  let picked = $state((ui.goods.find((good) => !good.shut) ?? ui.goods[0])?.n ?? null);
   let shelf = $state();
+  let lines = $state([]);
+  let note = $state("");
+  let view = $state();
 
+  const amount = $derived(ui.rules.amount !== false);
   const kinds = $derived(filled(ui.categories, ui.goods));
   const tabs = $derived(kinds.length > 1 ? [{ name: null, label: t("all"), icon: "all" }, ...kinds] : []);
   const shown = $derived(onShelf(ui.goods, category, query));
-  const at = $derived(shown.findIndex((good) => good.n === picked));
-  const good = $derived(ui.goods.find((one) => one.n === picked) ?? null);
+  const cart = $derived(lines.map((line) => ({ good: ui.goods.find((good) => good.n === line.n), times: line.times })).filter((line) => line.good));
+  const inCart = $derived(new Map(lines.map((line) => [line.n, line.times])));
 
   function look(name) {
     category = name;
@@ -33,6 +38,37 @@
   function search(e) {
     query = e.target.value;
     if (shelf) shelf.scrollTop = 0;
+  }
+
+  function change(good, times) {
+    if (ui.busy) return;
+    note = "";
+    const line = lines.find((one) => one.n === good.n);
+    if (times < 1) lines = lines.filter((one) => one.n !== good.n);
+    else if (line) line.times = times;
+    else if (ui.rules.cart === false) lines = [{ n: good.n, times }];
+    else if (lines.length >= ui.lines) note = say("cart_full", ui.lines);
+    else lines.push({ n: good.n, times });
+  }
+
+  // Why a card has no amount to choose
+  function shutBy(good, top) {
+    if (good.shut) return t("closed_job");
+    if (good.kind === "weapon" && ui.bag.have.has(good.n)) return t("have_it");
+    return top < 1 && !inCart.has(good.n) ? t("no_room") : "";
+  }
+
+  async function fromCard(good, times) {
+    change(good, times);
+    await tick();
+    view?.show(good.n);
+  }
+
+  function press(good, top) {
+    const times = inCart.get(good.n) ?? 0;
+    if (shutBy(good, top)) return;
+    if (times < top) fromCard(good, times + 1);
+    else note = top < most(good, amount) ? t("no_more_room") : say("at_most", num(top));
   }
 
   export function back() {
@@ -56,18 +92,28 @@
     <Close {close} />
   </header>
 
-  <div class="well goods" class:alone={!good}>
-    <div class="scroll fade" bind:this={shelf} use:more style="--wide:{WIDE}">
+  <div class="well goods" class:alone={!ui.goods.length}>
+    <div class="scroll fade" bind:this={shelf} use:more>
       <div class="room" style="--rows:{Math.ceil(shown.length / WIDE)}">
         {#each shown as one, i (one.n)}
-          <button type="button" class="card" class:shut={one.shut} aria-pressed={picked === one.n} style="--c:{i % WIDE};--r:{Math.floor(i / WIDE)}" onclick={() => (picked = one.n)} in:dissolve={{ duration: 250 }} out:dissolve={{ duration: 150 }}>
-            <span class="top">{#if one.shut}<Icon name="lock" size={15} />{/if}{#if one.count > 1}<i>x{num(one.count)}</i>{/if}</span>
-            <span class="picture"><Thing thing={one} /></span>
-            <span class="cut name">{one.label ?? one.name}</span>
-            <span class="price">{money(one.price)}</span>
-          </button>
+          {@const top = room(one, cart, ui.bag, amount)}
+          {@const no = shutBy(one, top)}
+          <div class="card" class:shut={no} class:in={inCart.has(one.n)} style="--c:{i % WIDE};--r:{Math.floor(i / WIDE)}" in:dissolve={{ duration: 250 }} out:dissolve={{ duration: 150 }}>
+            <button type="button" class="face" disabled={!!no} onclick={() => press(one, top)}>
+              <span class="top">{#if one.shut}<Icon name="lock" size={15} />{/if}{#if one.count > 1}<i>x{num(one.count)}</i>{/if}</span>
+              <span class="picture"><Thing thing={one} /></span>
+              <span class="cut name" title={one.label}>{one.label ?? one.name}</span>
+              <span class="price">{money(one.price)}</span>
+            </button>
+            <div class="foot">
+              {#if no}
+                <span class="no cut" in:dissolve={{ duration: 250 }}>{no}</span>
+              {:else}
+                <Add value={inCart.get(one.n) ?? 0} max={top} onchange={(times) => fromCard(one, times)} name={one.label ?? one.name} />
+              {/if}
+            </div>
+          </div>
         {/each}
-        <span class="ring" class:off={at < 0} style="--c:{Math.max(0, at) % WIDE};--r:{Math.floor(Math.max(0, at) / WIDE)}"></span>
       </div>
     </div>
     {#if !shown.length}
@@ -75,16 +121,17 @@
     {/if}
   </div>
 
-  {#if good}<Till {good} />{/if}
+  {#if ui.goods.length}<Cart bind:this={view} {cart} {change} {note} clear={() => (lines = [])} />{/if}
 </section>
 
 <style>
   .shop {
     --card-w: calc(122 * var(--u));
-    --card-h: calc(142 * var(--u));
+    --card-h: calc(172 * var(--u));
+    --wide: calc(108 * var(--u));
     --gap: calc(8 * var(--u));
     display: grid;
-    grid-template: calc(42 * var(--u)) calc(4 * var(--card-h) + 3 * var(--gap) + 28 * var(--u)) / calc(6 * var(--card-w) + 5 * var(--gap) + 28 * var(--u)) calc(300 * var(--u));
+    grid-template: calc(42 * var(--u)) calc(3.6 * var(--card-h) + 3 * var(--gap) + 14 * var(--u)) / calc(6 * var(--card-w) + 5 * var(--gap) + 28 * var(--u)) calc(340 * var(--u));
     gap: calc(14 * var(--u)) calc(12 * var(--u));
   }
   header {
@@ -150,7 +197,8 @@
 
   .goods {
     position: relative;
-    padding: calc(14 * var(--u));
+    padding: calc(14 * var(--u)) calc(14 * var(--u)) 0;
+    overflow: hidden;
   }
   .alone {
     grid-column: 1 / -1;
@@ -158,46 +206,72 @@
   .scroll {
     height: 100%;
     overflow-y: auto;
-    border-radius: calc(10 * var(--u));
+    border-radius: calc(10 * var(--u)) calc(10 * var(--u)) 0 0;
   }
   .room {
     position: relative;
-    height: calc(var(--rows) * (var(--card-h) + var(--gap)) - var(--gap));
+    height: calc(var(--rows) * (var(--card-h) + var(--gap)) - var(--gap) + 14 * var(--u));
   }
-  .card,
-  .ring {
+  .card {
     position: absolute;
     top: 0;
     left: 0;
     width: var(--card-w);
     height: var(--card-h);
     border-radius: calc(10 * var(--u));
+    background: rgba(255, 255, 255, 0.035);
     transform: translate(calc(var(--c) * (100% + var(--gap))), calc(var(--r) * (100% + var(--gap))));
     transition:
       transform var(--dur) var(--ease),
-      opacity var(--dur) var(--ease),
       background-color var(--dur-fast) var(--ease);
   }
-  .ring {
-    pointer-events: none;
-    background: rgba(var(--accent-rgb), 0.1);
+  .card:hover:not(.shut) {
+    background-color: rgba(255, 255, 255, 0.06);
+  }
+  .card::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    background: rgba(var(--accent-rgb), 0.09);
     box-shadow: inset 0 0 0 calc(1.5 * var(--u)) var(--accent-line);
-  }
-  .off {
     opacity: 0;
+    pointer-events: none;
+    transition: opacity var(--dur) var(--ease);
   }
-  .card {
+  .in::before {
+    opacity: 1;
+  }
+  .face {
     display: grid;
     grid-template-rows: calc(16 * var(--u)) minmax(0, 1fr) auto auto;
     justify-items: center;
-    padding: calc(8 * var(--u)) calc(9 * var(--u));
+    width: 100%;
+    height: calc(100% - 37 * var(--u));
+    padding: calc(8 * var(--u)) calc(9 * var(--u)) calc(5 * var(--u));
     border: 0;
-    background: rgba(255, 255, 255, 0.035);
+    border-radius: inherit;
+    background: none;
     color: var(--text);
     cursor: pointer;
   }
-  .card:hover {
-    background-color: rgba(255, 255, 255, 0.07);
+  .face:disabled {
+    cursor: default;
+  }
+  .foot {
+    position: absolute;
+    left: calc(7 * var(--u));
+    right: calc(7 * var(--u));
+    bottom: calc(7 * var(--u));
+    height: calc(30 * var(--u));
+  }
+  .no {
+    display: block;
+    font-size: calc(13 * var(--u));
+    line-height: calc(30 * var(--u));
+    text-align: center;
+    color: var(--muted);
   }
   .top {
     display: flex;
@@ -216,8 +290,9 @@
   }
   .picture {
     align-self: center;
-    width: calc(60 * var(--u));
-    height: calc(60 * var(--u));
+    width: calc(58 * var(--u));
+    height: calc(58 * var(--u));
+    transition: opacity var(--dur) var(--ease);
   }
   .name {
     max-width: 100%;
@@ -226,8 +301,8 @@
     color: var(--text-2);
     transition: color var(--dur-fast) var(--ease);
   }
-  .card:hover .name,
-  .card[aria-pressed="true"] .name {
+  .face:hover:not(:disabled) .name,
+  .in .name {
     color: var(--text);
   }
   .price {
@@ -236,6 +311,7 @@
     font-weight: 600;
     line-height: 1.45;
     color: var(--money);
+    transition: opacity var(--dur) var(--ease);
   }
   .shut .picture,
   .shut .price {

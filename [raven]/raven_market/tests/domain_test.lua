@@ -1,7 +1,7 @@
 for _, file in ipairs({ "row", "things" }) do
     load_module(("raven_lib/shared/domain/%s.lua"):format(file))
 end
-for _, file in ipairs({ "features", "price", "goods", "places", "wire", "book", "order" }) do
+for _, file in ipairs({ "features", "price", "goods", "cart", "places", "wire", "book", "order" }) do
     load_module(("raven_market/shared/domain/%s.lua"):format(file))
 end
 
@@ -19,7 +19,7 @@ local BASE <const> = { pay = { cash = true, bank = true }, tax = 5, amount = tru
 test("features: nothing said means everything, false means off", function()
     local say, said = listener()
     local out = Features.read(nil, say)
-    eq(out.shop, { search = true, amount = true, cash = true, bank = true })
+    eq(out.shop, { search = true, cart = true, amount = true, cash = true, bank = true })
     eq(Features.read({ rewards = false }, say).rewards, false)
     eq(Features.read({ shop = { bank = false } }, say).shop.bank, false)
     eq(said, {})
@@ -37,12 +37,32 @@ test("features: a mistake is told and turns off", function()
 end)
 
 test("price: tax is rounded up and never on cash", function()
-    eq({ Price.total({ price = 100 }, 1, Price.BANK, 5) }, { 105, 5 })
-    eq({ Price.total({ price = 101 }, 1, Price.BANK, 5) }, { 107, 6 })
-    eq({ Price.total({ price = 101 }, 1, Price.CASH, 5) }, { 101, 0 })
-    eq({ Price.total({ price = 1 }, 3, Price.BANK, 0) }, { 3, 0 })
-    eq({ Price.total({ price = 1000 }, 1, Price.BANK, 7.1) }, { 1071, 71 })
-    eq(math.type((Price.total({ price = 33 }, 7, Price.BANK, 2.5))), "integer")
+    eq({ Price.total(100, Price.BANK, 5) }, { 105, 5 })
+    eq({ Price.total(101, Price.BANK, 5) }, { 107, 6 })
+    eq({ Price.total(101, Price.CASH, 5) }, { 101, 0 })
+    eq({ Price.total(3, Price.BANK, 0) }, { 3, 0 })
+    eq({ Price.total(1000, Price.BANK, 7.1) }, { 1071, 71 })
+    eq(math.type((Price.total(231, Price.BANK, 2.5))), "integer")
+end)
+
+test("cart: only goods of the shop, each once, and not without end", function()
+    local goods = {}
+    for i = 1, MarketCart.MOST + 1 do
+        goods[i] = { item = "thing" .. i, price = 1 }
+    end
+    local shop = Goods.shop("a", { goods = goods }, BASE, listener())
+    local lines = MarketCart.read(MarketCart.pack({ { n = 2, times = 3 }, { n = 1, times = 1 } }), shop)
+    eq({ lines[1].good.name, lines[1].times, lines[2].good.name, #lines }, { "thing2", 3, "thing1", 2 })
+    local long = {}
+    for i = 1, MarketCart.MOST + 1 do
+        long[i] = { n = i, times = 1 }
+    end
+    for _, raw in ipairs({ "x", {}, { 1 }, { 1, 2, 3 }, { 1, 1, 1, 1 }, { 99, 1 }, { 1.5, 1 }, { "1", 1 }, { {}, 1 }, MarketCart.pack(long) }) do
+        eq(MarketCart.read(raw, shop), nil)
+    end
+    eq(MarketCart.read(nil, shop), nil)
+    long[#long] = nil
+    eq(#MarketCart.read(MarketCart.pack(long), shop), MarketCart.MOST)
 end)
 
 test("price: what is missing counts whole money", function()

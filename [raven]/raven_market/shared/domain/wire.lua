@@ -14,6 +14,9 @@ end
 --@ A gang of the player. level is what its tier reaches in the shop, may that the player can use this popup
 Wire.gangs = RavenRow.new({ "id", "name", "tag", "color", "shape", "logo", "tier", "level", "tickets", "may" })
 
+--@ The number of the player among their gangs, for the rewards they won without one
+Wire.ALONE = 0
+
 --@ A thing of the welfare store
 Wire.store = RavenRow.new({ "kind", "name", "count" })
 

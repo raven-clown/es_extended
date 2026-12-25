@@ -299,6 +299,24 @@ test("tickets that come back later are told", function()
     eq(W.heard[#W.heard].name, "raven_market:returned")
 end)
 
+test("a number the gang system knows from an older purchase hands nothing out and gives nothing back", function()
+    start()
+    W.click(1, "gangbuy", ITEM, 1)
+    local first = next(W.orders)
+    --@ The table of raven_market was emptied, the clock went back
+    W.orders = {}
+    W.epoch = W.epoch - 1000000
+    W.refs["market:" .. RavenMarks.stamp(0, os.time())] = { gang = 7, price = 5 }
+    W.restart()
+    W.open(1, "back")
+    local before = W.gangs[7].tickets
+    eq({ W.click(1, "gangbuy", ITEM, 1) }, { false, "refused", "error" })
+    W.run(120000)
+    eq({ W.gangs[7].tickets, W.players[1].items.bandage, openRows() }, { before, 10, 0 })
+    eq(first ~= next(W.orders), true)
+    W.epoch = W.epoch + 1000000
+end)
+
 test("purchases that are over are deleted after a while, open ones never", function()
     start()
     W.click(1, "gangbuy", ITEM, 1)

@@ -44,14 +44,32 @@ local function read(xPlayer)
         return held and tonumber(held.count) or 0
     end
 
-    ---@return string|nil why A key of config.locale.lua when it does not fit
-    function self.fits(thing, count)
-        if thing.kind == ITEM then
-            return not xPlayer.canCarryItem(thing.name, count) and "no_space" or nil
-        elseif thing.kind == WEAPON then
-            return xPlayer.hasWeapon(thing.name) and "have_weapon" or nil
+    --@ Whether all of them fit together: weight, the limit of each item, and a weapon only once
+    ---@param things table[] { { kind, name, count }, ... }
+    ---@return string|nil why A key of config.locale.lua when they do not
+    function self.fits(things)
+        local weight, most, counts = xPlayer.getWeight(), xPlayer.getMaxWeight(), {}
+        for _, thing in ipairs(things) do
+            local key = thing.kind .. thing.name
+            counts[key] = (counts[key] or 0) + thing.count
+            if thing.kind == ITEM then
+                local item = xPlayer.getInventoryItem(thing.name)
+                if not item then
+                    return "failed"
+                end
+                local limit = tonumber(item.limit) or -1
+                weight = weight + (tonumber(item.weight) or 0) * thing.count
+                if weight > most or limit >= 0 and (tonumber(item.count) or 0) + counts[key] > limit then
+                    return "no_space"
+                end
+            elseif thing.kind == WEAPON then
+                if counts[key] > 1 or xPlayer.hasWeapon(thing.name) then
+                    return "have_weapon"
+                end
+            elseif not self.money(thing.name) then
+                return "failed"
+            end
         end
-        return not self.money(thing.name) and "failed" or nil
     end
 
     ---@param thing table { kind, name, ammo }
@@ -182,7 +200,8 @@ end
 function Config.FrameworkEvent(name, run)
     local ok, why = exports.raven_core:secureEvent(name, {
         rate = Config.RateLimit,
-        payload = { args = 8, string = 64, depth = 2, entries = 8 },
+        --@ A full cart is a list of two numbers for each of its goods
+        payload = { args = 8, string = 64, depth = 2, entries = MarketCart.MOST * 2 },
         alive = not Config.UseWhileDead,
     }, function(playerId, ...)
         local args = table.pack(...)

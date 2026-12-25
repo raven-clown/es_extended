@@ -30,6 +30,12 @@
 
 {#if logo}
   <img src={logo} alt="" style="--size:{size}" referrerpolicy="no-referrer" onerror={() => (broken = gang.logo)} />
+{:else if gang.id === 0}
+  <svg viewBox="0 0 120 120" style="--size:{size}" aria-hidden="true">
+    <circle cx="60" cy="60" r="54" fill="#242b3b" stroke="rgba(255,255,255,.2)" stroke-width="2.5" />
+    <circle cx="60" cy="49" r="16" fill="#cfd6e4" />
+    <path d="M29 90c4-16 16-23 31-23s27 7 31 23a45 45 0 0 1-62 0z" fill="#cfd6e4" />
+  </svg>
 {:else}
   <svg viewBox="0 0 120 120" style="--size:{size}" aria-hidden="true">
     <defs>

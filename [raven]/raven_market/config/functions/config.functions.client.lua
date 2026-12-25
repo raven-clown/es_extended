@@ -46,7 +46,7 @@ end
 Config.Hooks.Closed = function(place, popup)
 end
 
---@ The player bought something. what = { popup, place, kind, name, count }
+--@ The player bought something. what = { popup, place, goods = { { kind, name, count }, ... } }
 --@ Example: a sound
 Config.Hooks.Bought = function(what)
 end

@@ -16,7 +16,7 @@ end
 for _, file in ipairs({ "shops", "gangs" }) do
     load_module(("raven_market/config/goods/%s.lua"):format(file))
 end
-for _, file in ipairs({ "features", "price", "goods", "places", "wire", "book" }) do
+for _, file in ipairs({ "features", "price", "goods", "cart", "places", "wire", "book" }) do
     load_module(("raven_market/shared/domain/%s.lua"):format(file))
 end
 

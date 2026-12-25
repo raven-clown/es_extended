@@ -1,6 +1,7 @@
 import source from "@locale?raw";
 
-// Only for `npm run dev`. ?screen=shop|gangshop|welfare|rewards, and many, empty, poor, long, right=0, two, off=cash,search,...
+// Only for `npm run dev`. ?screen=shop|gangshop|welfare|rewards, and many, empty, poor, long, right=0, two, off=cash,search,..., full, free, alone,
+// fills=<ms until the bag is full>
 
 function readLua(text) {
   let i = text.indexOf("{");
@@ -78,7 +79,7 @@ export function start(receive, mock, asked) {
   const off = (asked.get("off") ?? "").split(",");
   const slow = Number(asked.get("wait")) || 120;
   const screen = asked.get("screen") ?? "shop";
-  const rules = Object.fromEntries(["search", "amount", "cash", "bank", "sign", "names", "take"].map((key) => [key, !off.includes(key)]));
+  const rules = Object.fromEntries(["search", "amount", "cart", "cash", "bank", "sign", "names", "take"].map((key) => [key, !off.includes(key)]));
   const common = {
     action: "open", screen, title: { shop: pick("General store", "ร้านของชำ"), gangshop: pick("Back room", "ห้องหลังร้าน") }[screen] ?? locale.ui[screen], locale: locale.ui, months: locale.months, currency: "$", rules,
     look: { scale: Number(asked.get("scale")) || 1, side: asked.get("side") ?? (screen === "rewards" ? "right" : "center") }, images: asked.get("img") ?? "", cars: {}, logos: "", idle: null,
@@ -100,11 +101,15 @@ export function start(receive, mock, asked) {
   ];
   if (has("long")) goods[0].label = LONG;
   for (let i = 0; i < many; i += 1) goods.push(thing("item", ["bread", "water", "radio", "rope"][i % 4], 1, { label: `${pick("Thing", "ของชิ้นที่")} ${i + 1}`, price: 99999 * (i + 1), category: ["food", "drink", "tech", "tools"][i % 4] }));
-  goods = has("empty") ? [] : goods.map((good, i) => ({ max: 100, ...good, n: i + 1 }));
+  const weights = { bread: 0.5, burger: 0.4, water: 0.5, cola: 0.4, phone: 0.2, radio: 0.5, bandage: 0.1, repairkit: 2.5, lockpick: 0.1, bag: 1, rope: 1 };
+  goods = has("empty") ? [] : goods.map((good, i) => ({ max: 100, weight: weights[good.name], limit: good.name === "cola" ? 6 : undefined, ...good, n: i + 1 }));
+  const bag = { weight: has("full") ? 29.8 : 11.2, max: has("free") ? undefined : 30, have: [[1, 2], [4, 1], [9, 1]] };
 
   const gangs = [{ id: 7, name: has("long") ? LONG : pick("Harbour Hawks", "เหยี่ยวท่าเรือ"), tag: "HWK", color: asked.get("color") ?? "ce702e", shape: "shield", tier: 2, level: 2, tickets: has("poor") ? 3 : 340, may: asked.get("right") !== "0" }];
   if (has("two")) gangs.push({ id: 8, name: pick("Vespucci family", "ครอบครัวเวสปุชชี"), tag: "VF", color: "3f78c8", shape: "hex", tier: 1, level: 1, tickets: 42, may: true });
-  let gang = 7;
+  if (screen === "rewards") gangs.push({ id: 0, name: pick("Gavin Porter", "กวิน พรหมมา"), may: true });
+  if (has("alone")) gangs.splice(0, gangs.length - 1);
+  let gang = gangs[0].id;
 
   const gangGoods = (has("empty") ? [] : [
     thing("item", "bandage", 10, { price: 5 }),
@@ -139,9 +144,13 @@ export function start(receive, mock, asked) {
       welfare.signs = welfare.names.length;
       return { ...welfare, levels: welfare.levels.map((level) => ({ ...level, open: !level.low && welfare.signs >= level.signs })), names: [...welfare.names], store: welfare.store.map((row) => ({ ...row })) };
     },
-    rewards: () => [...rewards],
+    rewards: () => (gang === 0 ? [...own] : [...rewards]),
     gangshop: () => null,
   };
+  let own = has("empty") ? [] : [
+    { id: 90, thing: thing("vehicle", "baller2", 1, { class: 2 }), month: "2026-11", board: pick("Citizens", "พลเมือง"), place: 1, why: null, at: now - DAY, till: now + 9 * DAY },
+    { id: 91, thing: thing("item", "bag", 1), month: "2026-11", board: pick("Citizens", "พลเมือง"), place: 3, why: null, at: now - DAY, till: now + 9 * DAY },
+  ];
   let rewards = has("empty") ? [] : [
     { id: 1, thing: thing("vehicle", "sultan", 1, { class: 1 }), month: "2026-11", board: pick("Territory", "คุมพื้นที่"), place: 1, why: pick("Held the harbour for the whole month", "คุมท่าเรือได้ทั้งเดือน"), at: now - DAY, till: now + 9 * DAY },
     { id: 2, thing: thing("account", "money", 250000), month: "2026-11", board: pick("Kills", "แต้มยิง"), place: 2, why: null, at: now - DAY, till: now + 9 * DAY },
@@ -159,11 +168,21 @@ export function start(receive, mock, asked) {
     if (has("fail")) return { ok: false, text: asked.get("fail") === "waits" ? locale.reward_waits : locale[asked.get("fail")] ?? locale.no_space, waits: asked.get("fail") === "waits" };
     const own = gangs.find((one) => one.id === gang);
     if (name === "buy") {
-      const good = goods.find((one) => one.n === body.n);
-      const sum = good.price * body.times;
+      let sum = 0;
+      for (const line of body.lines) {
+        const good = goods.find((one) => one.n === line.n);
+        const had = bag.have.find((row) => row[0] === line.n);
+        sum += good.price * line.times;
+        bag.weight += (good.weight ?? 0) * good.count * line.times;
+        if (had) had[1] += good.count * line.times;
+        else bag.have.push([line.n, good.count * line.times]);
+      }
       if (body.way === "bank") world.bank -= sum + Math.ceil(sum * 0.05);
       else world.cash -= sum;
-      later(() => receive({ action: "money", ...world }));
+      later(() => {
+        receive({ action: "money", ...world });
+        receive({ action: "bag", bag });
+      });
     } else if (name === "gangbuy") {
       own.tickets -= gangGoods.find((one) => one.n === body.n).price * body.times;
       later(update);
@@ -177,6 +196,7 @@ export function start(receive, mock, asked) {
       if (row.count <= 0) welfare.store = welfare.store.filter((one) => one !== row);
       later(update);
     } else if (name === "reward") {
+      own = own.filter((row) => row.id !== body.id);
       rewards = rewards.filter((row) => row.id !== body.id);
       later(update);
     } else if (name === "gang") {
@@ -188,6 +208,7 @@ export function start(receive, mock, asked) {
 
   if (screen === "shop") {
     const kinds = [["food", pick("Food", "อาหาร")], ["drink", pick("Drinks", "เครื่องดื่ม")], ["tools", pick("Tools", "เครื่องมือ")], ["tech", pick("Electronics", "อิเล็กทรอนิกส์")]];
-    receive({ ...common, ...world, pay: { cash: rules.cash, bank: rules.bank }, tax: 5, goods, categories: has("plain") ? [] : kinds.map(([name, label]) => ({ name, label, icon: name })) });
+    if (has("fills")) setTimeout(() => receive({ action: "bag", bag: { ...bag, weight: 29 } }), Number(asked.get("fills")));
+    receive({ ...common, ...world, bag, lines: 20, pay: { cash: rules.cash, bank: rules.bank }, tax: 5, goods, categories: has("plain") ? [] : kinds.map(([name, label]) => ({ name, label, icon: name })) });
   } else receive({ ...common, gangs, gang, page: page[screen](), goods: screen === "gangshop" ? gangGoods : undefined });
 }

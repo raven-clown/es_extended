@@ -21,6 +21,8 @@ Config.Interact = {
 --@ duty      true: only on duty
 --@ gangs     { "LSV", 12 } only these gangs, by their tag or number
 --@ types     { "gang", "family" } only gangs of these types. With gangs and types one of them is enough
+--@ Players can win something without a gang. They need a place with popup = "rewards" that everybody may use. Without one the window of
+--@ raven_gangsystem keeps its page for rewards
 --@
 --@ Only for popup = "shop"
 --@ pay       { "cash" }, { "bank" } or both
@@ -66,7 +68,7 @@ Config.Places = {
         marker = MARKER,
     },
 
-    --@ These three need raven_gangsystem. For everybody without a gang they are not there
+    --@ These three need raven_gangsystem, and its window leaves out what has a place here. Without a gang only the rewards are there
     {
         name = "gang_shop",
         popup = "gangshop",
@@ -88,9 +90,8 @@ Config.Places = {
     {
         name = "gang_rewards",
         popup = "rewards",
-        label = "Gang rewards",
+        label = "Rewards",
         points = vector3(716.95, -959.62, 30.4),
-        types = { "gang", "family" },
         blip = false,
         marker = MARKER,
     },

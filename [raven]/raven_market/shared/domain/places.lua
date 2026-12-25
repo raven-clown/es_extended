@@ -116,6 +116,12 @@ function Places.takes(place, gang)
     return place.gangs ~= nil and (place.gangs[gang.id] or gang.tag ~= nil and place.gangs[gang.tag]) == true or place.types ~= nil and place.types[gang.type] == true
 end
 
+--@ Rewards without a gang are only for places that do not ask for one
+---@return boolean
+function Places.alone(place)
+    return place.popup == "rewards" and not place.gangs and not place.types
+end
+
 --@ Whether somebody may use a place
 ---@param who table { job, grade, duty, gangs }. gangs is only read when the place asks for one
 ---@return string|nil why A key of config.locale.lua

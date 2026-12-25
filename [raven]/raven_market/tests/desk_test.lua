@@ -24,9 +24,102 @@ local function said()
     return W.said[#W.said] and W.said[#W.said].key
 end
 
+local function buy(n, times, way)
+    return W.click(1, "buy", { n, times }, way)
+end
+
+local function has()
+    local items = {}
+    for name, count in pairs(anna().items) do
+        items[name] = count > 0 and count or nil
+    end
+    return { anna().money.money, anna().money.bank, items, (next(anna().weapons)) }
+end
+
+test("a cart is paid once, with one tax on the whole sum", function()
+    local heard
+    shop(nil, function(hooks)
+        hooks.Bought = function(_, what)
+            heard = what
+        end
+    end)
+    eq({ W.click(1, "buy", { 1, 1, 2, 1, 3, 1 }, BANK) }, { true })
+    eq(has(), { 1000, 1000 - 516 - 26, { bread = 1, bandage = 5 }, "WEAPON_BAT" })
+    eq(W.logs, { "Bought" })
+    eq({ heard.price, heard.tax, #heard.goods, heard.goods[2] }, { 542, 26, 3, { kind = "item", name = "bandage", count = 5, price = 101 } })
+end)
+
+test("a cart that can not be handed over whole leaves nothing behind", function()
+    for _, name in ipairs({ "bread", "bandage", "WEAPON_BAT", "phone" }) do
+        for _, how in ipairs({ "hand", "half", "break" }) do
+            shop()
+            local before = has()
+            W.refuse, W.refuseName = how, name
+            eq({ W.click(1, "buy", { 1, 2, 2, 2, 3, 1, 5, 1 }, CASH) }, { false, "not_handed", "error" }, name .. " " .. how)
+            eq(has(), before, name .. " " .. how)
+            eq(W.logs, {})
+        end
+    end
+end)
+
+test("one bad line refuses the whole cart", function()
+    local function refused(want, cart, prepare, extra)
+        shop()
+        if prepare then
+            prepare()
+        end
+        local before = has()
+        local ok, why, _, more = W.click(1, "buy", cart, CASH)
+        eq({ ok, why, more }, { false, want, extra })
+        eq(has(), before)
+    end
+    refused("no_cash", { 1, 50, 2, 3 }, nil, 53)
+    refused("not_for_job", { 1, 1, 4, 1 })
+    refused("bad_amount", { 1, 1, 5, 2 })
+    refused("bad_amount", { 1, 1, 2, -1 })
+    refused("bad_amount", { 1, 1, 2, 1.5 })
+    refused("bad_amount", { 1, 1, 2, "1" })
+    refused("no_space", { 1, 6, 2, 1 }, function()
+        W.room = 10
+    end)
+    refused("have_weapon", { 1, 1, 3, 1 }, function()
+        anna().weapons.WEAPON_BAT = {}
+    end)
+end)
+
+test("a cart the page can not make is reported", function()
+    shop()
+    for i, cart in ipairs({ { 1, 1, 1, 1 }, { 1 }, { 99, 1 }, {}, 1 }) do
+        eq({ W.click(1, "buy", cart, CASH) }, { false, "no_goods", "error" })
+        eq(#W.flags, i)
+    end
+end)
+
+test("without the switch a cart holds one thing", function()
+    shop(function(config)
+        config.Features.shop = { cart = false }
+    end)
+    eq({ W.click(1, "buy", { 1, 1, 2, 1 }, CASH) }, { false, "not_here", "error" })
+    eq({ buy(1, 3, CASH) }, { true })
+    eq({ W.call(W.out.buyCart, 1, "store", { { n = 1 }, { n = 2 } }) }, { false, "not_here" })
+end)
+
+test("a server that dies around a cart keeps all of it or nothing", function()
+    shop()
+    W.click(1, "buy", { 1, 2, 3, 1 }, CASH)
+    W.crash()
+    eq({ W.users.anna.money.money, W.users.anna.items, W.users.anna.weapons }, { 1000, {}, {} })
+    W.enter(1, "anna")
+    W.open(1, "store")
+    W.click(1, "buy", { 1, 2, 3, 1 }, CASH)
+    W.quit(1)
+    W.crash()
+    eq({ W.users.anna.money.money, W.users.anna.items.bread, (next(W.users.anna.weapons)) }, { 570, 2, "WEAPON_BAT" })
+end)
+
 test("cash pays without tax", function()
     shop()
-    eq({ W.click(1, "buy", 1, 4, CASH) }, { true })
+    eq({ buy(1, 4, CASH) }, { true })
     eq(anna().items.bread, 4)
     eq(anna().money.money, 940)
     eq(anna().money.bank, 1000)
@@ -35,7 +128,7 @@ end)
 
 test("the bank costs the tax, rounded up to whole money", function()
     shop()
-    eq({ W.click(1, "buy", 2, 1, BANK) }, { true })
+    eq({ buy(2, 1, BANK) }, { true })
     eq(anna().items.bandage, 5)
     eq(anna().money.bank, 1000 - 101 - 6)
     eq(anna().money.money, 1000)
@@ -44,15 +137,15 @@ end)
 test("an account with cents still pays", function()
     shop()
     anna().money.bank = 107.4
-    eq({ W.click(1, "buy", 2, 1, BANK) }, { true })
+    eq({ buy(2, 1, BANK) }, { true })
     eq(math.floor(anna().money.bank * 10 + 0.5), 4)
 end)
 
 test("a weapon comes once", function()
     shop()
-    eq({ W.click(1, "buy", 3, 1, CASH) }, { true })
+    eq({ buy(3, 1, CASH) }, { true })
     eq(anna().weapons.WEAPON_BAT, { ammo = 0 })
-    eq({ W.click(1, "buy", 3, 1, CASH) }, { false, "have_weapon", "error" })
+    eq({ buy(3, 1, CASH) }, { false, "have_weapon", "error" })
     eq(anna().money.money, 600)
 end)
 
@@ -63,7 +156,7 @@ test("every refusal of the shop says why and takes nothing", function()
             prepare()
         end
         local before = { anna().money.money, anna().money.bank }
-        local answer = { W.click(1, "buy", n, times, way) }
+        local answer = { buy(n, times, way) }
         eq({ answer[1], answer[2], answer[4] }, { false, want, extra })
         eq({ anna().money.money, anna().money.bank }, before)
         eq(anna().items, {})
@@ -95,7 +188,7 @@ test("every refusal of the shop says why and takes nothing", function()
     for _, how in ipairs({ "hand", "half", "break" }) do
         shop()
         W.refuse = how
-        eq({ W.click(1, "buy", 1, 2, CASH) }, { false, "not_handed", "error" })
+        eq({ buy(1, 2, CASH) }, { false, "not_handed", "error" })
         eq(anna().money.money, 1000)
         eq(anna().items.bread or 0, 0)
     end
@@ -104,7 +197,7 @@ end)
 test("a player who is leaving buys nothing", function()
     shop()
     W.leaving.anna = anna()
-    eq({ W.click(1, "buy", 1, 1, CASH) }, { false, "offline", "error" })
+    eq({ buy(1, 1, CASH) }, { false, "offline", "error" })
     eq(anna().money.money, 1000)
 end)
 
@@ -118,12 +211,12 @@ test("job, duty, pay and tax of a place", function()
     eq(said(), "off_duty")
     anna().duty = true
     W.open(1, "police")
-    eq({ W.click(1, "buy", 1, 1, CASH) }, { false, "no_pay", "error" })
-    eq({ W.click(1, "buy", 1, 2, BANK) }, { true })
+    eq({ buy(1, 1, CASH) }, { false, "no_pay", "error" })
+    eq({ buy(1, 2, BANK) }, { true })
     eq(anna().money.bank, 970)
-    eq({ W.click(1, "buy", 4, 1, BANK) }, { false, "not_for_job", "error" })
+    eq({ buy(4, 1, BANK) }, { false, "not_for_job", "error" })
     anna().grade = 2
-    eq({ W.click(1, "buy", 4, 1, BANK) }, { true })
+    eq({ buy(4, 1, BANK) }, { true })
 end)
 
 test("losing the job closes the popup, and the server refuses on its own", function()
@@ -131,7 +224,7 @@ test("losing the job closes the popup, and the server refuses on its own", funct
     anna().job = "police"
     W.open(1, "police")
     anna().job = "none"
-    eq({ W.click(1, "buy", 1, 1, BANK) }, { false, "not_your_job", "error" })
+    eq({ buy(1, 1, BANK) }, { false, "not_your_job", "error" })
     W.fire("esx:setJob", 1)
     eq(W.last("shut", 1) ~= nil, true)
     eq(W.out.isOpen(1), false)
@@ -174,7 +267,7 @@ end)
 
 test("the page hears about money that changes, once", function()
     shop()
-    W.click(1, "buy", 1, 1, CASH)
+    buy(1, 1, CASH)
     W.run(200)
     eq(W.last("money", 1).args, { 985, 1000, n = 2 })
     local before = #W.sent
@@ -192,7 +285,7 @@ test("goods the server does not have are left out and refused", function()
     W.enter(1, "anna")
     W.open(1, "store")
     eq(W.last("window", 1).args[2][3], { 1 })
-    eq({ W.click(1, "buy", 1, 1, CASH) }, { false, "no_goods", "error" })
+    eq({ buy(1, 1, CASH) }, { false, "no_goods", "error" })
     eq(#W.console, 1)
     W.unknown = nil
 end)
@@ -201,7 +294,7 @@ test("hooks can refuse with a reason and hear about it afterwards", function()
     local heard
     shop(nil, function(hooks)
         hooks.WillBuy = function(playerId, what)
-            if what.name == "bread" then
+            if what.goods[1].name == "bread" then
                 return false, "Not today"
             end
         end
@@ -209,10 +302,12 @@ test("hooks can refuse with a reason and hear about it afterwards", function()
             heard = what
         end
     end)
-    eq({ W.click(1, "buy", 1, 1, CASH) }, { false, "Not today", "error" })
+    eq({ buy(1, 1, CASH) }, { false, "Not today", "error" })
     eq({ heard, anna().money.money }, { nil, 1000 })
-    eq({ W.click(1, "buy", 2, 2, BANK) }, { true })
-    eq(heard, { popup = "shop", place = "store", shop = "store", kind = "item", name = "bandage", count = 10, price = 213, tax = 11, account = "bank" })
+    eq({ buy(2, 2, BANK) }, { true })
+    eq(heard, {
+        popup = "shop", place = "store", shop = "store", goods = { { kind = "item", name = "bandage", count = 10, price = 202 } }, price = 213, tax = 11, account = "bank",
+    })
 end)
 
 test("what is off is refused", function()
@@ -222,8 +317,8 @@ test("what is off is refused", function()
         config.Features.rewards = false
     end)
     W.open(1, "store")
-    eq({ W.click(1, "buy", 1, 1, BANK) }, { false, "no_pay", "error" })
-    eq({ W.click(1, "buy", 1, 2, CASH) }, { false, "bad_amount", "error" })
+    eq({ buy(1, 1, BANK) }, { false, "no_pay", "error" })
+    eq({ buy(1, 2, CASH) }, { false, "bad_amount", "error" })
     W.open(1, "sign")
     eq({ W.click(1, "sign") }, { false, "not_here", "error" })
     eq({ W.click(1, "take", 1, "bread", 1) }, { false, "not_here", "error" })
@@ -296,6 +391,77 @@ test("a reward that does not fit waits", function()
     eq({ W.click(1, "reward", 4) }, { false, "reward_gone", "error" })
 end)
 
+local function prize(id, name)
+    return { id = id, thing = { kind = 1, name = name, count = 1 }, month = "2026-11", board = "Citizens", place = 1, at = 1, till = 9 }
+end
+
+test("somebody without a gang gets to what they won", function()
+    local heard
+    start(nil, function(hooks)
+        hooks.Rewarded = function(_, gangId, id)
+            heard = { gangId, id }
+        end
+    end)
+    W.gangs[7].members.anna = nil
+    W.own[1] = { prize(3, "medal") }
+    W.open(1, "prizes")
+    local data = W.last("window", 1).args[2]
+    local who = MarketWire.gangs.unpack(data[1][1])
+    eq({ #data[1], who.id, who.may, data[2], #data[3] }, { 1, 0, true, 0, 1 })
+    eq({ W.click(1, "reward", 3) }, { true })
+    W.run(300)
+    eq({ anna().items.medal, heard }, { 1, { false, 3 } })
+    eq(W.last("gangs", 1).args[3], {})
+    W.own[1] = { prize(5, "cup") }
+    W.fire("raven_gangsystem:market", false, "rewards", 1)
+    W.run(300)
+    eq(#W.last("gangs", 1).args[3], 1)
+end)
+
+test("rewards open where something waits, and a member finds their own next to the gang", function()
+    start()
+    W.own[1] = { prize(3, "medal") }
+    W.open(1, "prizes")
+    eq({ #W.last("window", 1).args[2][1], W.last("window", 1).args[2][2] }, { 2, 0 })
+    W.rewards = { prize(4, "cup") }
+    W.open(1, "prizes")
+    eq(W.last("window", 1).args[2][2], 7)
+    eq({ W.click(1, "reward", 3) }, { false, "reward_gone", "error" })
+    eq({ W.click(1, "gang", 0) }, { true })
+    eq({ W.click(1, "reward", 3) }, { true })
+end)
+
+test("a place of rewards for gangs is closed to everybody else, and leaves the rewards in the window of the gangs", function()
+    start(function(config)
+        config.Places[5].types = { "gang" }
+    end)
+    eq(W.parts, { "shop", "welfare" })
+    W.open(1, "prizes")
+    eq(#W.last("window", 1).args[2][1], 1)
+    W.call(W.out.close, 1)
+    W.gangs[7].members.anna = nil
+    W.open(1, "prizes")
+    eq(said(), "no_gang")
+    eq({ W.call(W.out.open, 1, "back") }, { false, "no_gang" })
+end)
+
+test("the window of the gangs leaves its pages to the places here, also when it starts later", function()
+    start()
+    eq(W.parts, { "shop", "welfare", "rewards" })
+    W.fire("raven_gangsystem:ready")
+    eq(#W.parts, 6)
+    W.unready = true
+    W.restart()
+    eq(W.parts, {})
+    W.fire("raven_gangsystem:ready")
+    eq(#W.parts, 3)
+    start(function(config)
+        config.Features.gangshop = false
+        table.remove(config.Places, 4)
+    end)
+    eq(W.parts, { "rewards" })
+end)
+
 test("somebody with two gangs changes between them, never into one that is not theirs", function()
     start()
     W.gang(8, 20, { "anna" })
@@ -323,13 +489,17 @@ test("exports open from anywhere and buy like a player", function()
     anna().coords = vector3(500.0, 0.0, 0.0)
     eq({ W.call(W.out.open, 1, "store") }, { true })
     eq(W.out.isOpen(1), "store")
-    eq({ W.click(1, "buy", 1, 1, CASH) }, { true })
+    eq({ buy(1, 1, CASH) }, { true })
     eq(W.out.close(1), true)
     eq({ W.call(W.out.open, 1, "police") }, { false, "not_your_job" })
     eq({ W.call(W.out.open, 1, "nope") }, { false, "not_here" })
     eq({ W.call(W.out.buy, 1, "store", 1, 2, { pay = "bank" }) }, { true })
     eq(anna().items.bread, 3)
     eq({ W.call(W.out.buy, 1, "store", 1, 90) }, { false, "no_cash" })
+    eq({ W.call(W.out.buyCart, 1, "store", { { n = 1, times = 2 }, { n = 5 } }, "cash") }, { true })
+    eq({ anna().items.bread, anna().items.phone }, { 5, 1 })
+    eq({ W.call(W.out.buyCart, 1, "store", { { n = 1 }, "x" }) }, { false, "no_goods" })
+    eq({ W.call(W.out.buyCart, 1, "back", { { n = 1 } }) }, { false, "not_here" })
     eq({ W.call(W.out.buy, 1, "back", 1, 1, { gang = 9 }) }, { false, "not_your_gang" })
     eq({ W.call(W.out.buy, 1, "back", 5, 1, { to = "buyer" }) }, { true })
     eq({ W.call(W.out.mayUse, 1, "back") }, { true })

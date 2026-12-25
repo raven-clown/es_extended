@@ -27,6 +27,34 @@ local function ask(name, ...)
     return true, table.unpack(out, 2, out.n)
 end
 
+--@ Why not, as a key of config.locale.lua. A reason this file does not know is a plain no
+local function reason(why, otherwise)
+    if why == nil then
+        return otherwise or "failed"
+    end
+    return type(Config.Locale[why]) == "string" and why or "refused"
+end
+
+--@ The window of raven_gangsystem hides what a popup here does, until raven_market stops. Return without doing anything to keep both ways.
+--@ A version that can not do it keeps its own pages, that does no harm
+---@param part string "shop", "welfare" or "rewards"
+function Config.GangTakeOver(part)
+    pcall(function()
+        exports[RESOURCE]:takeOver(part)
+    end)
+end
+
+--@ Calls run() when the gang system is there, and every time it starts again
+function Config.GangReady(run)
+    AddEventHandler(Config.EventRoute.gangsReady, run)
+    local ok, ready = pcall(function()
+        return GetResourceState(RESOURCE) == "started" and exports[RESOURCE]:isReady()
+    end)
+    if ok and ready then
+        run()
+    end
+end
+
 --@ The gangs of a player: { { id, type, name, tag, color, shape, logo, tier, shop, tickets, on = { shop, welfare, rewards },
 --@ may = { shop, welfare, rewards } }, ... }. shop is the level its tier reaches
 ---@return table[]|nil gangs nil when nobody can say it now
@@ -43,19 +71,22 @@ function Config.GangPay(playerId, gangId, price, thing, ref)
     local ok, paid, why = ask("payTickets", playerId, gangId, price, thing, ref)
     if not ok or not paid and (why == nil or why == "failed") then
         return nil
+    elseif why == "counted" then
+        --@ An older purchase had this ref, so nothing was taken for this one
+        return false, "refused"
+    elseif not paid then
+        return false, reason(why)
     end
-    return paid and true or false, why
+    return true
 end
 
 --@ Gives the tickets of a ref back, once
----@return boolean|nil back true when they are back, false when this ref never took any, nil when nobody knows
+---@return boolean|nil back true when they are back, false when there is nothing to give back or no gang any more, nil when nobody knows
 function Config.GangReturn(ref)
     local ok, back, why = ask("returnTickets", ref)
-    if not ok then
-        return nil
-    elseif back then
+    if ok and back then
         return true
-    elseif why == "no_ref" then
+    elseif ok and (why == "no_ref" or why == "bad_ref" or why == "no_gang") then
         return false
     end
     return nil
@@ -64,13 +95,16 @@ end
 --@ A new vehicle for the gang
 ---@param opts table { type, garage, plate }
 ---@return boolean|nil done nil when nobody knows, then the garage is asked for the plate
----@return string|nil why
+---@return string|nil why "buyer" with done when the gang could not have it and the buyer got it
+---@return string|nil plate
 function Config.GangVehicle(playerId, gangId, model, opts)
     local ok, plate, why = ask("giveGangVehicle", playerId, gangId, model, opts)
-    if not ok or not plate and (why == nil or why == "failed") then
+    if not ok or not plate and (why == nil or why == "failed" or why == "not_handed") then
         return nil
+    elseif not plate then
+        return false, reason(why)
     end
-    return plate and true or false, why, type(plate) == "string" and plate or nil
+    return true, why, type(plate) == "string" and plate or nil
 end
 
 ---@return table|nil welfare { levels, signs, till, days, why, names, store, mine, how }
@@ -82,16 +116,17 @@ end
 ---@return boolean done, string|nil why
 function Config.GangSign(playerId, gangId)
     local ok, done, why = ask("signWelfare", playerId, gangId)
-    return ok and done and true or false, why or "failed"
+    return ok and done and true or false, reason(why)
 end
 
 --@ raven_gangsystem hands it over itself, all of it or nothing
 ---@return boolean done, string|nil why
 function Config.GangTake(playerId, gangId, kind, name, count)
     local ok, done, why = ask("takeWelfare", playerId, gangId, kind, name, count)
-    return ok and done and true or false, why or "failed"
+    return ok and done and true or false, reason(why)
 end
 
+---@param gangId integer|nil nil for what the player won without a gang
 ---@return table[]|nil rows { { id, thing, month, board, place, why, at, till }, ... }
 function Config.GangRewards(playerId, gangId)
     local ok, list = ask("getRewards", playerId, gangId)
@@ -99,15 +134,17 @@ function Config.GangRewards(playerId, gangId)
 end
 
 --@ raven_gangsystem hands it over itself. What does not fit stays
+---@param gangId integer|nil nil for what the player won without a gang
 ---@return boolean done, string|nil why
 function Config.GangReward(playerId, gangId, id)
     local ok, done, why = ask("takeReward", playerId, gangId, id)
-    return ok and done and true or false, why or "failed"
+    return ok and done and true or false, reason(why)
 end
 
---@ Calls run(gangId, what) when something changed. what is "tickets", "welfare" or "rewards"
+--@ Calls run(gangId, playerId) when something changed: the tickets, the welfare or the rewards of a gang, or without a gang the rewards of
+--@ one player
 function Config.GangWatch(run)
-    AddEventHandler(Config.EventRoute.market, function(gangId, what)
-        run(tonumber(gangId), what)
+    AddEventHandler(Config.EventRoute.market, function(gangId, _, playerId)
+        run(tonumber(gangId), tonumber(playerId))
     end)
 end

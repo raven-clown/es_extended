@@ -2,7 +2,7 @@ MarketWindow = {}
 
 --@ The page. It gets words and labels from here and sends back what the player wants
 
-local Window, Wire, Goods, Price = MarketWindow, MarketWire, MarketGoods, MarketPrice
+local Window, Wire, Goods, Cart, Price = MarketWindow, MarketWire, MarketGoods, MarketCart, MarketPrice
 local L <const> = Config.Locale
 --@ $%s in a text is an amount of money, with the sign of the config
 for key, text in pairs(L) do
@@ -83,6 +83,18 @@ local function shown(kind, name, count, label, ammo)
     return out
 end
 
+--@ What the player carries of the goods, by their number
+local function bagOf(shop)
+    local bag, have = Config.FrameworkBag(), {}
+    for _, good in ipairs(shop.goods) do
+        local count = bag.have[good.name] or 0
+        if count > 0 then
+            have[#have + 1] = { good.n, count }
+        end
+    end
+    return { weight = bag.weight, max = bag.max, have = have }
+end
+
 local function goodsOf(shop, gone)
     local missing, out, job = {}, {}, Window.job()
     for _, n in ipairs(gone or {}) do
@@ -92,6 +104,9 @@ local function goodsOf(shop, gone)
         if not missing[good.n] then
             local entry = shown(good.kind, good.name, good.count, good.label, good.ammo)
             entry.n, entry.price, entry.max, entry.category, entry.level, entry.to = good.n, good.price, good.max, good.category, good.level, good.to
+            if good.kind == Goods.ITEM then
+                entry.weight, entry.limit = Config.FrameworkItemWeight(good.name)
+            end
             entry.shut = good.jobs and not RavenThings.jobOk(good.jobs, job and job.name, job and job.grade) or nil
             out[#out + 1] = entry
         end
@@ -159,6 +174,7 @@ function Window.show(place, data)
         message.cash, message.bank = data[1], data[2]
         message.pay, message.tax = place.pay, place.tax
         message.goods, message.categories = goodsOf(place.shop, data[3]), place.shop.categories
+        message.bag, message.lines = bagOf(place.shop), Cart.MOST
     else
         message.gangs, message.gang, message.page = Wire.gangs.unpackAll(data[1]), data[2], pageOf(popup, data[3])
         message.goods = place.shop and goodsOf(place.shop, data[4]) or nil
@@ -195,6 +211,22 @@ function Window.balances(cash, bank)
     if open and open.place.popup == "shop" then
         send("money", { cash = cash, bank = bank })
     end
+end
+
+local looking = false
+
+--@ The bag changed. A whole cart arrives as many changes and goes to the page once
+function Window.bag()
+    if looking or not open or open.place.popup ~= "shop" then
+        return
+    end
+    looking = true
+    SetTimeout(50, function()
+        looking = false
+        if open and open.place.popup == "shop" then
+            send("bag", { bag = bagOf(open.place.shop) })
+        end
+    end)
 end
 
 function Window.gangs(rows, gang, page)
@@ -244,23 +276,42 @@ local function on(name, popup, run)
     end)
 end
 
-local function bought(cb, place, good, times)
+---@param lines table[] { { n, times }, ... }
+local function bought(cb, place, lines)
     return function(result)
-        if result.ok and good then
-            RavenHooks.run("Bought", { popup = place.popup, place = place.name, kind = Goods.KINDS[good.kind], name = good.name, count = good.count * (times or 1) })
+        if result.ok then
+            local goods = {}
+            for i, line in ipairs(lines) do
+                local good = place.shop.byN[line.n]
+                goods[i] = { kind = Goods.KINDS[good.kind], name = good.name, count = good.count * line.times }
+            end
+            RavenHooks.run("Bought", { popup = place.popup, place = place.name, goods = goods })
         end
         cb(result)
     end
 end
 
 on("buy", "shop", function(data, cb, place)
-    local n, times = whole(data.n), whole(data.times)
-    ask(bought(cb, place, place.shop.byN[n], times), "buy", n, times, data.way == "bank" and Price.BANK or Price.CASH)
+    local lines = {}
+    for i, line in ipairs(type(data.lines) == "table" and data.lines or {}) do
+        line = type(line) == "table" and line or {}
+        lines[i] = { n = whole(line.n), times = whole(line.times) }
+        if not lines[i].times or not place.shop.byN[lines[i].n or 0] then
+            return cb({ ok = false })
+        end
+    end
+    if #lines == 0 then
+        return cb({ ok = false })
+    end
+    ask(bought(cb, place, lines), "buy", Cart.pack(lines), data.way == "bank" and Price.BANK or Price.CASH)
 end)
 
 on("gangbuy", "gangshop", function(data, cb, place)
     local n, times = whole(data.n), whole(data.times)
-    ask(bought(cb, place, place.shop.byN[n], times), "gangbuy", n, times, data.to == "gang" and Goods.GANG or data.to == "buyer" and Goods.BUYER or nil)
+    if not times or not place.shop.byN[n or 0] then
+        return cb({ ok = false })
+    end
+    ask(bought(cb, place, { { n = n, times = times } }), "gangbuy", n, times, data.to == "gang" and Goods.GANG or data.to == "buyer" and Goods.BUYER or nil)
 end)
 
 on("sign", "welfare", function(_, cb)

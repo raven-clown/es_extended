@@ -4,7 +4,7 @@
   import Shop from "./components/Shop.svelte";
   import Showroom from "./components/Showroom.svelte";
   import Vouchers from "./components/Vouchers.svelte";
-  import { load, mock, setGangs, setMoney, ui } from "./lib/ui.svelte.js";
+  import { load, mock, setBag, setGangs, setMoney, ui } from "./lib/ui.svelte.js";
   import { fetchNui, inGame, onNuiMessage } from "./lib/nui.js";
 
   const SCREENS = { shop: Shop, gangshop: Showroom, welfare: Petition, rewards: Vouchers };
@@ -55,6 +55,7 @@
     else if (msg.action === "close") close(false);
     else if (!ui.shown) return;
     else if (msg.action === "money") setMoney(msg);
+    else if (msg.action === "bag") setBag(msg.bag);
     else if (msg.action === "gangs") setGangs(msg);
   }
 

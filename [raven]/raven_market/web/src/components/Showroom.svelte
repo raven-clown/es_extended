@@ -8,7 +8,7 @@
   import Thing from "./Thing.svelte";
   import { pass } from "../lib/motion.js";
   import { sideways } from "../lib/scroll.js";
-  import { bill, ladder, missing, most } from "../lib/rules.js";
+  import { ladder, missing, most } from "../lib/rules.js";
   import { num } from "../lib/format.js";
   import { amountText, gangNow, say, send, t, tickets, toneNow, ui } from "../lib/ui.svelte.js";
 
@@ -32,7 +32,7 @@
 
   const good = $derived(row.find((one) => one.n === picked) ?? null);
   const limit = $derived(most(good, ui.rules.amount !== false));
-  const price = $derived(bill(good, times).total);
+  const price = $derived((good?.price ?? 0) * times);
   const short = $derived(missing(gang.tickets, price));
   const low = $derived((good?.level ?? 0) > (gang.level ?? 0));
   const stop = $derived(!good ? t("nothing_here") : !gang.may ? t("no_right") : low ? say("level_need", good.level) : short ? say("few", num(short)) : good.to === "both" && !to ? t("to") : "");
@@ -130,7 +130,7 @@
           {#if good.to === "both"}<Choice items={owners} value={to} onchange={(name) => (to = name)} label={t("to")} />{/if}
           <p>{owner ? t(`to_${owner}_hint`) : ""}</p>
         {:else if limit > 1}
-          <Stepper bind:value={times} max={limit} reach={Math.max(1, Math.floor((gang.tickets ?? 0) / good.price))} />
+          <Stepper value={times} onchange={(next) => (times = next)} max={limit} reach={Math.max(1, Math.floor((gang.tickets ?? 0) / good.price))} />
         {:else}
           <p>{t("once")}</p>
         {/if}

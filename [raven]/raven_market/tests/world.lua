@@ -130,10 +130,10 @@ end
 
 function W.fresh()
     W.users, W.orders = {}, {}
-    W.gangs, W.refs, W.cars, W.rewards = {}, {}, {}, {}
+    W.gangs, W.refs, W.cars, W.rewards, W.own, W.unready = {}, {}, {}, {}, {}, nil
     W.steps, W.crashAt, W.failAt, W.failHow, W.down = 0, nil, nil, nil, nil
     W.errors, W.players, W.leaving, W.state = {}, {}, {}, { raven_gangsystem = "started", raven_garage = "started" }
-    W.limit, W.refuse, W.locked, W.during, W.plates = nil, nil, nil, nil, 0
+    W.limit, W.room, W.refuse, W.refuseName, W.locked, W.during, W.plates = nil, nil, nil, nil, nil, nil, 0
     threads = {}
 end
 
@@ -312,8 +312,9 @@ function Gangs:payTickets(playerId, gangId, price, thing, ref)
     local ok, done, why = pcall(step, function()
         local gang = gangOf(playerId, gangId)
         assert(type(thing) == "table" and thing.kind and thing.name and thing.count, "payTickets needs the thing")
-        if W.refs[ref] then
-            return { not W.refs[ref].back, W.refs[ref].back and "returned" or nil }
+        local was = W.refs[ref]
+        if was then
+            return { was.gang == gangId and not was.back, was.gang ~= gangId and "bad_ref" or was.back and "returned" or "counted" }
         elseif not gang or not gang.members[W.players[playerId].identifier].shop then
             return { false, "no_right" }
         elseif gang.tickets < price then
@@ -333,12 +334,13 @@ end
 function Gangs:returnTickets(ref)
     local ok, done = pcall(step, function()
         local entry = W.refs[ref]
-        if not entry then
-            return { false, "no_ref" }
-        elseif not entry.back then
-            entry.back = true
-            W.gangs[entry.gang].tickets = W.gangs[entry.gang].tickets + entry.price
+        if not entry or entry.back then
+            return { entry ~= nil, entry and "counted" or "no_ref" }
+        elseif not W.gangs[entry.gang] then
+            return { false, "no_gang" }
         end
+        entry.back = true
+        W.gangs[entry.gang].tickets = W.gangs[entry.gang].tickets + entry.price
         return { true }
     end)
     if not ok then
@@ -390,23 +392,45 @@ function Gangs:takeWelfare(playerId, gangId, kind, name, count)
     return false, "store_few"
 end
 
-function Gangs:getRewards()
-    return { rows = copy(W.rewards) }
+--@ own are the ones of players without a gang
+local function rewardsOf(playerId, gangId)
+    if gangId then
+        return gangOf(playerId, gangId) and W.rewards or nil
+    end
+    return W.own[playerId] or {}
+end
+
+function Gangs:getRewards(playerId, gangId)
+    local rows = rewardsOf(playerId, gangId)
+    if not rows then
+        return false, "no_gang"
+    end
+    return { rows = copy(rows) }
 end
 
 function Gangs:takeReward(playerId, gangId, id)
-    for i, row in ipairs(W.rewards) do
+    local rows = rewardsOf(playerId, gangId) or {}
+    for i, row in ipairs(rows) do
         if row.id == id then
             if W.limit then
                 return false, "no_space"
             end
-            table.remove(W.rewards, i)
+            table.remove(rows, i)
             W.players[playerId].items[row.thing.name] = row.thing.count
-            told(gangId, "rewards")
+            W.fire("raven_gangsystem:market", gangId or false, "rewards", not gangId and playerId or nil)
             return true
         end
     end
     return false, "reward_gone"
+end
+
+function Gangs:isReady()
+    return W.unready ~= true
+end
+
+function Gangs:takeOver(part)
+    W.parts[#W.parts + 1] = part
+    return true
 end
 
 --@ A garage
@@ -462,30 +486,45 @@ local function reader(live)
         end
         return thing.kind == 3 and (live.weapons[thing.name] and 1 or 0) or live.items[thing.name] or 0
     end
-    function self.fits(thing, count)
-        if thing.kind == 1 then
-            return W.limit and self.count(thing) + count > W.limit and "no_space" or nil
+    --@ W.limit is how many of one item fit, W.room how many things all together
+    function self.fits(things)
+        local all, counts = 0, {}
+        for _, thing in ipairs(things) do
+            counts[thing.name] = (counts[thing.name] or 0) + thing.count
+            if thing.kind == 1 then
+                all = all + thing.count
+                if W.limit and self.count(thing) + counts[thing.name] > W.limit or W.room and all > W.room then
+                    return "no_space"
+                end
+            elseif thing.kind == 3 and (live.weapons[thing.name] or counts[thing.name] > 1) then
+                return "have_weapon"
+            end
         end
-        return thing.kind == 3 and live.weapons[thing.name] and "have_weapon" or nil
     end
+    --@ W.refuseName: only for this thing
     function self.hand(thing, count)
-        if W.refuse == "hand" then
+        local how = (W.refuseName == nil or W.refuseName == thing.name) and W.refuse
+        if how == "hand" then
             return
-        elseif W.refuse == "half" then
+        elseif how == "half" then
             count = count // 2
-        elseif W.refuse == "break" then
+        elseif how == "break" then
             error("the framework is broken")
         end
         if thing.kind == 1 then
             live.items[thing.name] = (live.items[thing.name] or 0) + count
         elseif thing.kind == 2 then
             change(thing.name, count)
-        else
+        elseif count > 0 then
             live.weapons[thing.name] = { ammo = thing.ammo }
         end
     end
     function self.unhand(thing, count)
-        live.items[thing.name] = live.items[thing.name] - count
+        if thing.kind == 3 then
+            live.weapons[thing.name] = nil
+        else
+            live.items[thing.name] = live.items[thing.name] - count
+        end
     end
     function self.marks()
         return RavenMarks.read(live.marks)
@@ -631,7 +670,7 @@ local SHARED = {
     "raven_lib/shared/domain/notice.lua", "raven_lib/shared/domain/row.lua", "raven_lib/shared/domain/things.lua", "raven_lib/adapters/hooks.lua",
     "raven_market/config/config.general.lua", "raven_market/config/config.locale.lua", "raven_market/config/config.events.lua", "raven_market/config/config.features.lua",
 }
-local DOMAIN = { "features", "price", "goods", "places", "wire", "book" }
+local DOMAIN = { "features", "price", "goods", "cart", "places", "wire", "book" }
 local SERVER = {
     "raven_lib/shared/domain/marks.lua", "raven_lib/adapters/locks.lua", "raven_lib/adapters/wallet.lua", "raven_market/config/functions/config.gangs.server.lua",
     "raven_market/config/functions/config.garage.server.lua", "raven_market/config/functions/config.functions.server.lua", "raven_market/shared/domain/order.lua",
@@ -680,7 +719,7 @@ function W.boot(change)
     end, warning = function(_, text, ...)
         W.console[#W.console + 1] = text:format(...)
     end, loaded = function() end }
-    W.console = {}
+    W.console, W.parts = {}, {}
     for _, file in ipairs(SHARED) do
         load_module(file)
     end

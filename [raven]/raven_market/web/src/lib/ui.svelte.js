@@ -25,6 +25,8 @@ export const ui = $state({
   bank: 0,
   pay: {},
   tax: 0,
+  bag: { weight: 0, max: null, have: new Map() },
+  lines: 20,
 
   gangs: [],
   gang: null,
@@ -78,7 +80,9 @@ export function load(msg) {
     bank: msg.bank ?? 0,
     pay: msg.pay ?? {},
     tax: Number(msg.tax) || 0,
+    lines: Number(msg.lines) || 20,
   });
+  setBag(msg.bag);
   setGangs(msg);
   const scale = Number(look.scale) || 1;
   document.documentElement.style.setProperty("--ui-scale", String(Math.min(1.5, Math.max(0.6, scale))));
@@ -87,6 +91,10 @@ export function load(msg) {
 export function setMoney(msg) {
   ui.cash = msg.cash ?? 0;
   ui.bank = msg.bank ?? 0;
+}
+
+export function setBag(bag) {
+  ui.bag = { weight: Number(bag?.weight) || 0, max: bag?.max ?? null, have: new Map(list(bag?.have)) };
 }
 
 export function setGangs(msg) {

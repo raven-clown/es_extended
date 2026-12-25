@@ -144,7 +144,7 @@
       {:else if !gang.may}
         <p class="right">{t("take_right")}</p>
       {:else}
-        <Stepper bind:value={times} max={out?.count ?? 1} />
+        <Stepper value={times} onchange={(next) => (times = next)} max={out?.count ?? 1} />
         <button type="button" class="act go" class:done={taken} disabled={!out} onclick={take}>{#if taken}<Icon name="check" />{t("taken")}{:else}{t("take_out")}{/if}</button>
         <p class="trouble" role="status">{storeTrouble}</p>
       {/if}

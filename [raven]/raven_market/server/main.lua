@@ -30,6 +30,11 @@ end)
 
 if book.gangs() then
     Config.GangWatch(Desk.gang)
+    Config.GangReady(function()
+        for _, part in ipairs(book.parts()) do
+            Config.GangTakeOver(part)
+        end
+    end)
 end
 
 Config.FrameworkOnItems(Stock.look)
