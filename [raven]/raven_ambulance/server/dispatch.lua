@@ -9,7 +9,7 @@ local Wire, Zones = MedicWire, MedicZones
 local features <const>, settings <const> = Medics.book.features, Medics.book.settings
 local on <const>, rule <const> = features.dispatch, settings.dispatch
 local LOOK_MS <const>, WALK_MS <const>, STEP <const> = 500, 2000, 5
---@ Cases every medic is told of in one look, the others follow in the next ones
+--@ People every medic is told of within LOOK_MS, the others follow in the next looks
 local SHOUTS <const> = 10
 
 --@ { [number] = job }, { [case] = job }, { [medicId] = work } and { [medicId] = job } who is being asked
@@ -253,10 +253,12 @@ function Dispatch.onUnheard(run)
     loud = run
 end
 
----@return boolean told
+--@ How many messages to every medic are left, and when they were filled up again
+local shouts, filled = 0, -LOOK_MS
+
 local function unheard(job)
-    local told = job.wanted ~= nil
-    if job.wanted then
+    if job.wanted and shouts > 0 then
+        shouts = shouts - 1
         for other in pairs(Medics.all()) do
             if not works[other] then
                 Config.FrameworkNotify(other, "more_wanted", "info", job.wanted)
@@ -265,21 +267,23 @@ local function unheard(job)
         job.wanted = nil
     end
     for _, patient in ipairs(#job.crew == 0 and job.patients or {}) do
-        if patient.quiet then
-            patient.quiet, told = false, true
+        if patient.quiet and shouts > 0 then
+            patient.quiet, shouts = false, shouts - 1
             loud(patient.playerId)
         end
     end
-    return told
 end
 
 --@ Looks at every job that needs a medic, the one that waits the longest first
 local function look()
     --@ { [bucket] = how many of the queue can be asked there }
-    local list, spare, shouts = sorted(), {}, SHOUTS
+    local list, spare, now = sorted(), {}, GetGameTimer()
+    if now - filled >= LOOK_MS then
+        shouts, filled = SHOUTS, now
+    end
     for _, job in ipairs(list) do
         local offer = job.offer
-        if offer and GetGameTimer() >= offer.till then
+        if offer and now >= offer.till then
             stopOffer(job)
             skipped(offer.id, job)
             Config.FrameworkNotify(offer.id, "turn_over", "info")
@@ -296,8 +300,8 @@ local function look()
             local left = spare[job.bucket] or 0
             if left > 0 and ask(job) then
                 spare[job.bucket] = left - 1
-            elseif shouts > 0 and unheard(job) then
-                shouts = shouts - 1
+            else
+                unheard(job)
             end
         end
     end

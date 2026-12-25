@@ -731,32 +731,43 @@ test("a call nobody of the queue can be asked for is loud for everybody, once", 
 end)
 
 test("many calls nobody can be asked for go out a few at a time, and all of them do", function()
-    start(function(config)
-        config.Dispatch.near = 0
-    end, nil, 1)
-    for i = 1, 40 do
-        W.character("many" .. i)
-        W.enter(100 + i, "many" .. i, 100.0 + i)
-        W.kill(100 + i)
-    end
-    local function loud()
-        local n = 0
-        for _, message in ipairs(W.sent) do
-            n = n + (message.name == "raven_ambulance:call" and message.to == 11 and not message.args[7] and 1 or 0)
+    --@ Each on their own, and all in one place as one job where nobody in the queue is left to ask
+    for _, near in ipairs({ 0, 50 }) do
+        start(function(config)
+            config.Dispatch.near = near
+        end, nil, 1)
+        for i = 1, 40 do
+            W.character("many" .. i)
+            W.enter(100 + i, "many" .. i, 100.0 + i)
+            W.kill(100 + i)
         end
-        return n
-    end
-    local before, most = 0, 0
-    for i = 1, 40 do
-        W.events["raven_ambulance:ask"](100 + i, MedicWire.ASK.call)
-    end
-    for _ = 1, 100 do
+        local function loud()
+            local n = 0
+            for _, message in ipairs(W.sent) do
+                n = n + (message.name == "raven_ambulance:call" and message.to == 11 and not message.args[7] and 1 or 0)
+            end
+            return n
+        end
+        local before, most = 0, 0
+        for i = 1, 40 do
+            W.events["raven_ambulance:ask"](100 + i, MedicWire.ASK.call)
+        end
         W.run(100)
-        local now = loud()
-        most, before = math.max(most, now - before), now
+        op(11, "pass")
+        for step = 1, 100 do
+            --@ More looks than the usual ones
+            if step % 2 == 0 then
+                op(11, "zone", 1)
+                op(11, "leave")
+                op(11, "enter")
+            else
+                W.run(300)
+            end
+            local now = loud()
+            most, before = math.max(most, now - before), now
+        end
+        eq({ near, most <= 10, before, W.errors }, { near, true, 40, {} })
     end
-    eq({ most <= 10, before }, { true, 39 })
-    fine()
 end)
 
 test("one more medic is asked for in a message when nobody of the queue can be asked", function()
