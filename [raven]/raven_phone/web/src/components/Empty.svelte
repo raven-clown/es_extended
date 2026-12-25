@@ -28,4 +28,7 @@
     margin-bottom: 14px;
     color: var(--tx2);
   }
+  .empty > :global(.btn:not(.main)) {
+    color: var(--tx);
+  }
 </style>

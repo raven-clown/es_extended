@@ -11,6 +11,7 @@
     contacts: () => import("../apps/Contacts.svelte"),
     feed: () => import("../apps/Feed.svelte"),
     photos: () => import("../apps/Photos.svelte"),
+    camera: () => import("../apps/Camera.svelte"),
     music: () => import("../apps/Music.svelte"),
     clock: () => import("../apps/Clock.svelte"),
     bank: () => import("../apps/Bank.svelte"),

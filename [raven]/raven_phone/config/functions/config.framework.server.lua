@@ -80,6 +80,19 @@ local function plain(text)
     return (tostring(text):gsub("[\r\n]+", " "):gsub("([\\%*_~`|>#%[%]%(%)<:])", "\\%1"))
 end
 
+--@ Tells the anti-cheat of the core that somebody listened in on a call. It is only logged there.
+--@ Return false when nobody was told, the console then has a line about it
+function Config.FrameworkFlag(playerId, detail)
+    if GetResourceState("raven_core") ~= "started" then
+        return false
+    end
+    --@ Not flag: a call that just ended can look the same through lag, and flag could ban for it
+    local ok, taken = pcall(function()
+        return exports.raven_core:report(playerId, "phone", detail)
+    end)
+    return ok and taken == true
+end
+
 --@ raven_logs when it runs, the Discord logs of the core otherwise
 ---@param actor number|string|nil A player id or an identifier
 ---@param fields table|nil { { name, value }, ... }

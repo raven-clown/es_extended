@@ -4,6 +4,8 @@ PhoneHand = {}
 
 local Hand = PhoneHand
 local Hold <const> = Config.Hold
+--@ What the arm does instead while the camera is open: { dict, name }
+local other = nil
 
 --@ { [server id] = number }, and what is drawn here: { [server id] = { object, ped, value } }
 local holders, shown = {}, {}
@@ -87,7 +89,8 @@ local function look()
     for id, value in pairs(now) do
         local player = GetPlayerFromServerId(id)
         local ped = player ~= -1 and GetPlayerPed(player) or 0
-        local near = ped ~= 0 and #(GetEntityCoords(ped) - me) <= Hold.distance and IsEntityVisible(ped)
+        --@ The camera hides the own body, that is no reason to put the phone away
+        local near = ped ~= 0 and #(GetEntityCoords(ped) - me) <= Hold.distance and (ped == PlayerPedId() or IsEntityVisible(ped))
         local entry = shown[id]
         if not near then
             remove(id)
@@ -150,8 +153,11 @@ if Hold.enable then
 end
 
 local playing = nil
+--@ What the arm really does: { dict, name }. The next one may still be loading
+local moving = nil
 
-local function play(dict, name, flag, time)
+---@param wanted fun(): boolean Asked again once the animation is there, the phone may be away by then
+local function play(wanted, dict, name, flag, time)
     RequestAnimDict(dict)
     local stop = GetGameTimer() + 2000
     while not HasAnimDictLoaded(dict) do
@@ -159,6 +165,10 @@ local function play(dict, name, flag, time)
             return false
         end
         Wait(10)
+    end
+    if not wanted() then
+        RemoveAnimDict(dict)
+        return false
     end
     TaskPlayAnim(PlayerPedId(), dict, name, 4.0, 4.0, time or -1, flag, 0.0, false, false, false)
     RemoveAnimDict(dict)
@@ -171,30 +181,57 @@ function Hand.raise(ear)
     if not Hold.enable then
         return
     end
+    local ped = PlayerPedId()
+    local set = other or IsPedInAnyVehicle(ped, false) and Hold.car or Hold.foot
+    local name = other and other.name or ear and Hold.call or set.idle
+    if playing and playing.set == set and playing.name == name and IsEntityPlayingAnim(ped, set.dict, name, 3) then
+        return
+    end
+    --@ Known at once, or a phone that is put away in the same moment would come up again
+    local mine = { set = set, name = name }
+    playing = mine
     CreateThread(function()
-        local ped = PlayerPedId()
-        local set = IsPedInAnyVehicle(ped, false) and Hold.car or Hold.foot
-        local name = ear and Hold.call or set.idle
-        if playing and playing.set == set and playing.name == name and IsEntityPlayingAnim(ped, set.dict, name, 3) then
-            return
+        if play(function()
+            return playing == mine
+        end, set.dict, name, 49) then
+            moving = { dict = set.dict, name = name }
         end
-        playing = { set = set, name = name }
-        play(set.dict, name, 49)
     end)
 end
 
+--@ The own phone is not seen for one frame, others still see it
+function Hand.hide()
+    local mine = shown[GetPlayerServerId(PlayerId())]
+    if mine and DoesEntityExist(mine.object) then
+        SetEntityLocallyInvisible(mine.object)
+    end
+end
+
+--@ Holds the phone in another way until it is called with nothing
+---@param arm table|nil { dict, name }
+function Hand.other(arm)
+    other = arm
+    if playing then
+        Hand.raise()
+    end
+end
+
 function Hand.lower()
-    local was = playing
-    playing = nil
+    local was, last = playing, moving
+    playing, other, moving = nil, nil, nil
     if not was then
         return
     end
     local set = was.set
     CreateThread(function()
         local ped = PlayerPedId()
-        StopAnimTask(ped, set.dict, was.name, 3.0)
+        if last then
+            StopAnimTask(ped, last.dict, last.name, 3.0)
+        end
         if set == Hold.foot and not IsPedInAnyVehicle(ped, false) and not IsEntityDead(ped) then
-            play(set.dict, set.leave, 48, 700)
+            play(function()
+                return playing == nil
+            end, set.dict, set.leave, 48, 700)
         end
     end)
 end

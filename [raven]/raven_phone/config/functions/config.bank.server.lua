@@ -36,8 +36,11 @@ function Config.BankLook(playerId)
         return nil, why
     end
     local accounts, recent = {}, {}
-    for i, a in ipairs(bank:getAccounts(playerId, { channel = CHANNEL }) or {}) do
-        accounts[i] = { number = a.number, name = a.name, label = a.label, color = a.color, balance = a.balance }
+    for _, a in ipairs(bank:getAccounts(playerId, { channel = CHANNEL }) or {}) do
+        --@ One without any right is only there to pay bills from
+        if not a.rights or next(a.rights) then
+            accounts[#accounts + 1] = { number = a.number, name = a.name, label = a.label, color = a.color, balance = a.balance }
+        end
     end
     for i, r in ipairs(bank:getRecent(playerId) or {}) do
         recent[i] = { number = r.number, person = r.person }

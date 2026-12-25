@@ -17,10 +17,10 @@
   import { tellStory } from "../../lib/stories.svelte.js";
   import { reaches } from "../feed/audience.js";
 
-  let { onback, onfriends } = $props();
+  let { onback, onfriends, picture = null } = $props();
   const { length } = phone.cfg.stories;
   const papers = Math.min(phone.cfg.stories.papers, PAPERS.length);
-  let story = $state({ picture: null, text: "", paper: 1, place: 42, song: null });
+  let story = $state({ picture, text: "", paper: 1, place: 42, song: null });
   let audience = $state(FOR_ALL);
   let layer = $state(null);
   // The song whose part is chosen right now
@@ -29,13 +29,13 @@
   let box = $state();
   const ready = $derived(!busy && (story.picture || story.text.trim() || story.song));
 
-  let writing = $state(true);
+  let writing = $state(!picture);
   async function write() {
     writing = true;
     await tick();
     box?.focus();
   }
-  onMount(write);
+  onMount(() => !picture && write());
 
   function picked(name) {
     if (!name) return (story.picture = null);

@@ -36,6 +36,7 @@ export function setMotion(cfg, off) {
   for (const name of Object.keys(times)) root.style.setProperty(`--d-${name}`, `${Math.round(times[name] * share)}ms`);
 }
 
+export const eased = (x) => ease(x);
 const move = (name, css) => ({ duration: ms(name), easing: ease, css });
 
 export const page = () => move("page", (t, u) => `opacity:${Math.min(1, t * 1.6)};transform:translateX(${u * 30}px)`);

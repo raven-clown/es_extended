@@ -9,6 +9,8 @@ Config.Apps = {
     { id = "contacts", keep = true, category = "people" },
     { id = "feed", preinstalled = true, category = "city" },
     { id = "photos", keep = true, category = "people" },
+    --@ Only with camera = true in config.features.lua
+    { id = "camera", keep = true, category = "people" },
     { id = "music", preinstalled = true, category = "fun" },
     { id = "clock", keep = true, category = "tools" },
     { id = "calendar", preinstalled = true, category = "tools" },
