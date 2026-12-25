@@ -1,12 +1,10 @@
---@ The account of a gang, for what a new logo costs. Out of the box it is the one of raven_banking. For another bank change these two
---@ functions, or set from in config.logo.lua to an account of the player
+--@ The account of a gang, for what a change of its name, badge or logo costs. Out of the box it is the one of raven_banking. For
+--@ another bank change these two functions, or set from in config.fields.lua to an account of the player
 
 local RESOURCE <const> = "raven_banking"
 local TRIES <const> = 3
 --@ Other changes of gangs wait behind this, so an answer that never comes may not hold them up
 local ANSWER_MS <const> = 5000
---@ When a bank that could not say whether the money left is asked again, in seconds
-local LATER <const> = { 10, 30, 60, 300, 900 }
 
 ---@return boolean|nil ok nil when there was no answer in time
 local function ask(name, ...)
@@ -34,9 +32,10 @@ function Config.BankBalance(gangId)
     return ok and tonumber(balance) or nil
 end
 
---@ The same ref never takes twice
+--@ The same ref never takes twice, also after a restart. It is asked again with it when nobody knows whether the money left
 ---@param ref string
----@return boolean paid, string|nil why "no_money" or "no_bank"
+---@return boolean paid, string|nil why "no_money" or "no_bank" with false. "later" with true: the gang keeps its change for now, and
+--- this is called again until the answer is certain
 function Config.BankTake(gangId, amount, note, ref)
     --@ Once the bank was asked and did not know, only a yes or an empty account says for sure what happened
     local unsure = false
@@ -69,18 +68,5 @@ function Config.BankTake(gangId, amount, note, ref)
         end
         Wait(500)
     end
-    --@ The gang has its logo now and pays as soon as the bank answers
-    CreateThread(function()
-        for _, seconds in ipairs(LATER) do
-            Wait(seconds * 1000)
-            local paid = take()
-            if paid then
-                return
-            elseif paid == false then
-                break
-            end
-        end
-        Console.warning("logos", "the gang %d has a new logo and did not pay %d for it, the bank gave no answer in time (%s)", gangId, amount, ref)
-    end)
-    return true
+    return true, "later"
 end

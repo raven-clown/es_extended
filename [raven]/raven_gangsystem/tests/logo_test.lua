@@ -108,12 +108,6 @@ test("a_logo_becomes_an_address_an_img_can_use", function()
     eq({ GangLogo.base({ url = "javascript:x", public = "https://pics.example.com/" }, "http://a/r") }, { "https://pics.example.com", "http://a/r" })
 end)
 
-test("the_wait_is_counted_from_the_last_logo", function()
-    start()
-    eq({ GangLogo.waits(1000, 7, 1000), GangLogo.waits(1000, 7, 1000 + 7 * 86400), GangLogo.waits(nil, 7, 1000), GangLogo.waits(1000, 0, 1000) }, { 1000 + 7 * 86400 })
-    eq(GangLogo.waits(1000, 0.5, 1000), 1000 + 43200)
-end)
-
 test("the_signature_is_the_one_every_store_works_out", function()
     start()
     local got = GangSign.headers({ method = "PUT", host = "store.example.com:9000", path = "/some/phone/k3f0x9a2m7qd_s.webp", region = "eu-west-1", key = "KEYID", secret = FULL.raven_gangsystem_store_secret, now = 1798160523 })

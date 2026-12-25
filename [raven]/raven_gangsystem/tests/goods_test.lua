@@ -1,6 +1,7 @@
 load_module("raven_gangsystem/shared/domain/goods.lua")
 load_module("raven_gangsystem/shared/domain/welfare.lua")
 load_module("raven_gangsystem/shared/domain/ranking.lua")
+load_module("raven_gangsystem/shared/domain/fields.lua")
 load_module("raven_gangsystem/shared/domain/kinds.lua")
 load_module("raven_gangsystem/shared/domain/deeds.lua")
 

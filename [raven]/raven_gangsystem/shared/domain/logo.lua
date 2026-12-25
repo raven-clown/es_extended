@@ -154,11 +154,4 @@ function Logo.base(config, own)
     return link(config.public) or here and here .. "/logo", here
 end
 
---@ Until when a gang can not change its logo again
----@return integer|nil till
-function Logo.waits(changed, days, now)
-    local till = changed and changed + math.floor(days * 86400)
-    return till and till > now and till or nil
-end
-
 return Logo

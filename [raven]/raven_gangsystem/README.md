@@ -114,10 +114,10 @@ gang = { webhook = "raven_logs_gang", color = "orange", keep = 180 },
 | `tickets` | Tickets and the shop. What a gang has stays until it is on again. Off at the start |
 | `shop` | The shop, which needs `tickets`. Without it the tab only has the tickets. Off at the start |
 | `welfare` | Signing, the store and its tab. What is in the store stays until it is on again. Off at the start |
+| `colorOwn` | Any colour for a gang, from a picker or as a code such as `#3f78c8`. Without it only those of `Config.Colors` |
 | `logo` | Logos, with everything below. Every gang has its badge then, and its logo again when it is on. Off at the start |
 | `logoUpload` | A PNG of the gang. Off at the start |
 | `logoLink` | A link to a picture on a site in `Config.LogoHosts`. Off at the start |
-| `logoFee`, `logoWait`, `logoAsk` | What a new logo costs, the days between two and the yes of the council. Off at the start |
 | `cards`, `job` | Off at the start |
 
 A type turns off more for itself, and so does a tier:
@@ -164,7 +164,7 @@ The names of a type, a tier and a rank are saved in the database. Change the `la
 | `reserve` | Make members with a lower rank reserves, and back |
 | `seen` | See when members were here |
 | `notice` | Write the notice |
-| `edit` | Change name, tag, badge and colour |
+| `edit` | Change what `config/config.fields.lua` leaves to the gang, out of the box the badge and the logo |
 | `history` | Read the history |
 | `car_take` | Take out vehicles of the gang |
 | `car_put` | Put own vehicles into the gang |
@@ -321,6 +321,49 @@ Every gang has a channel from `Config.Radio.first` to `last`, in the order they 
 
 `names` puts the tag above the head with raven_playersname. Everybody who sees the name then sees which gang they are in, so it is off at the start.
 
+## Who changes what
+
+`config/config.fields.lua` has a line for the name, the tag, the colour, the badge (`shape`) and the logo of a gang:
+
+```lua
+Config.Fields = {
+    name = { by = "gang", price = 50000, from = "gang", days = 14, ask = true },
+    tag = "council",
+    color = "nobody",
+    shape = "gang",
+}
+```
+
+| | |
+| --- | --- |
+| `by` | `"council"` for the council alone, `"gang"` for the members with the right `edit` as well, `"nobody"` for neither. A line that is only this word is enough. Other scripts change every field |
+| `price` | What a change costs |
+| `from` | Who pays: `"gang"` for the account of the gang in raven_banking, or `"money"`, `"bank"` or `"black_money"` of the member |
+| `days` | Days between two changes. Without it the hours of `Config.EditHours` count |
+| `ask` | The council looks at it first, and others see it after the yes |
+
+Out of the box the name, the tag and the colour are for the council, the badge and the logo for the gang, and nothing costs anything. A type in `config/types` and a tier in it can have `fields` of their own, where only what is different has to stand:
+
+```lua
+AddType("crew", {
+    label = "Crew",
+    fields = { name = "gang" },
+    tiers = {
+        { name = "Big", members = 20, fields = { name = { price = 100000 } } },
+        { name = "Small", members = 6 },
+    },
+})
+```
+
+- The council never pays, never waits and never asks.
+- The form has only the fields somebody may change. The server looks at every field again and refuses the whole save when one of them is not allowed.
+- Several fields with a price in one save are one payment for each account. What could not be saved or paid stays as it was. When the bank can not say whether it took the money, the gang keeps the change and the bank is asked again for about 20 minutes and after the next start.
+- With `ask` it is paid with the yes, by the account of the gang or by whoever asked, who has to be online and in the gang then. How often somebody can ask in an hour is `hourly` in `config/config.logo.lua`.
+- Whoever founds a gang chooses its first name and tag in any case, and the rest where members may change it for free and at once.
+- A line with a mistake is named in the console, and members do not change that field until it is right.
+
+A config from before 1.9.0 with `Config.LogoBy`, `logoFee`, `logoWait` or `logoAsk` works on for the logo until it has a line here.
+
 ## Logos
 
 A gang without a logo has a badge of its tag, a shape and a colour. A logo stands alone, without a badge around it, in the window, on the bar and in what other resources get. There are three ways to one, each with its own switch, and all of them need `logo`:
@@ -331,19 +374,11 @@ A gang without a logo has a badge of its tag, a shape and a colour. A logo stand
 | A link | `logoLink` and the site in `Config.LogoHosts` |
 | An upload | `logoUpload`, numbers in `config/config.logo.lua` |
 
-`Config.LogoBy` says who may set one, `"council"` out of the box. With `"leader"` the members with the right for name and badge may as well.
+Who may set one, and what it costs, is `logo` in [`config/config.fields.lua`](#who-changes-what).
 
 An upload is a PNG with a transparent background, square, 512 x 512 and 512 KB at most. The form says so and shows the logo in every size it has in the game before it is saved. A larger picture is made smaller and one that is not square gets a transparent edge. One that is too small is refused. The server looks at the file again and gives it a name of its own.
 
 The form opens the file window of the computer. Not every game client may show it, so keep one of the other two ways on until you have seen it work on yours.
-
-| Switch | What it does |
-| --- | --- |
-| `logoFee` | A new logo costs `price`, from the account of the gang in raven_banking or from money of the member who changes it, `from` says which. A logo that is not saved costs nothing. When the bank can not say whether it took the money the gang keeps the logo and the bank is asked again for about 20 minutes, after that there is a line in the console |
-| `logoWait` | `days` between two new logos |
-| `logoAsk` | Others see a new logo after the council said yes, with the right `logo`. It is paid with the yes, by the account of the gang or by whoever asked, who has to be online and in the gang then |
-
-They count for all three ways, and never for the council itself. Taking a logo off is free.
 
 Files are in `uploads` in this resource. Keep that folder when you update. For many players a store that speaks the S3 protocol is better, `config/functions/config.logos.server.lua` says how to write it into `server.cfg`, and the three functions there can be your own. Files no gang uses are deleted.
 
@@ -356,7 +391,9 @@ Players upload to this server and read from it at the address they joined with. 
 | Right | What it allows |
 | --- | --- |
 | `see` | The page itself, every gang and its members |
-| `create`, `edit` | Found gangs, change name, tier, room, badge and marks |
+| `create` | Found gangs |
+| `edit` | Everything in the form of a gang: name, tag, colour, badge, logo, tier, room and marks |
+| `edit_name`, `edit_tag`, `edit_color`, `edit_shape`, `edit_logo` | Only this one field, for a grade without `edit` |
 | `add`, `kick`, `rank` | Take members in and out, change ranks and leaders |
 | `wait` | End the days somebody has to wait |
 | `protect` | Protect a gang until a date |
@@ -366,7 +403,8 @@ Players upload to this server and read from it at the address they joined with. 
 | `points` | Give and take points of the ranking |
 | `reset` | Set points of the ranking back to zero |
 | `prize` | Set prizes and give rewards, only with a table in `Config.Prizes.council` |
-| `logo` | Say yes or no to new logos, with `logoAsk` |
+| `ask` | Say yes or no to what gangs want to change, for fields with `ask = true` |
+| `logo` | The same for logos alone |
 | `log` | Read what the council did |
 
 A member of the council can not change the gang they are in, found one for themselves, take themselves in, end their own wait, touch a story their gang is in, disband the gang on the other side of it, change the points of their gang, or reset the board and set the prizes of its type. `ownGang` allows it, and admins may. `at` limits the page to a place, `duty` to people on duty.
@@ -395,7 +433,7 @@ A member of the council can not change the gang they are in, found one for thems
 | `removeMember(gangId, player, reason, days, by)` | |
 | `setRank(gangId, player, rank, by)` | `rank` is a number, 2 is the one below the leader, or its name |
 | `setLeader(gangId, player, by)`, `setReserve(gangId, player, on, by)` | |
-| `edit(gangId, fields, by)`, `setTier(gangId, tier, by)` | |
+| `edit(gangId, fields, by)`, `setTier(gangId, tier, by)` | `fields` is `{ name, tag, color, shape, logo, tier, most, marks }` with what changes. It is free, and also changes what is for `"nobody"` |
 | `protect(gangId, till, by)` | `till` is a unix time, `nil` ends it |
 | `disband(gangId, by)`, `restore(gangId, by)` | |
 | `getStory(storyId)`, `getStories(gangId)` | One story, or all that are not over. `gangId` is optional |
@@ -508,6 +546,7 @@ Nothing runs on the client while the window is closed, unless `Config.Places` ha
 | File | What is in it |
 | --- | --- |
 | `config/config.general.lua` | The switches, key, places, colours, names, badges, marks, founding, how long things are kept, logs |
+| `config/config.fields.lua` | Who changes name, tag, colour, badge and logo, what it costs, days and the yes of the council |
 | `config/config.members.lua` | Invitations, days to wait, who hears about what |
 | `config/config.council.lua` | Who is in the council and what they can do |
 | `config/config.story.lua` | What a contract starts with, locks, the bar, the win rate |
@@ -517,7 +556,7 @@ Nothing runs on the client while the window is closed, unless `Config.Places` ha
 | `config/config.shop.lua` | Tickets, what they are given for, what the shop sells |
 | `config/config.welfare.lua` | The round and the levels of the welfare |
 | `config/config.together.lua` | The map, the radio channels and the tag |
-| `config/config.logo.lua` | Uploaded logos: size, price, days, where they are |
+| `config/config.logo.lua` | Uploaded logos: size, how many in an hour, where they are |
 | `config/config.types.lua` | Rights, and what a type has when its file does not say it |
 | `config/types/*.lua` | One type each |
 | `config/config.locale.lua` | All texts |
@@ -536,7 +575,7 @@ npm run dev
 npm run build
 ```
 
-`npm run dev` is the window in the browser with made up data. `?page=board`, `?page=rank`, `?page=story`, `?page=council`, `?as=member`, `?as=alone`, `?wait`, `?invite`, `?banner=1`, `?view`, `?council=0`, `?admin`, `?types=1`, `?away=shop,trade`, `?logo=upload,fee,wait,ask,link`, `?theme=%23e5484d` and `?off=history,reserve` (features turned off) change what it shows.
+`npm run dev` is the window in the browser with made up data. `?page=board`, `?page=rank`, `?page=story`, `?page=council`, `?as=member`, `?as=alone`, `?wait`, `?invite`, `?banner=1`, `?view`, `?council=0`, `?council=see,edit_color`, `?admin`, `?types=1`, `?away=shop,trade`, `?logo=upload,link`, `?fields=name:gang:50000:bank:14:ask,shape:nobody`, `?asks=name,logo`, `?still=name`, `?theme=%23e5484d` and `?off=history,reserve` (features turned off) change what it shows.
 
 ## Tests
 

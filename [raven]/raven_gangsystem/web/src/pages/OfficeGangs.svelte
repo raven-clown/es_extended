@@ -1,10 +1,10 @@
 <script>
   import { onMount } from "svelte";
+  import Asks from "../components/Asks.svelte";
   import Badge from "../components/Badge.svelte";
   import Cars from "../components/Cars.svelte";
   import Deeds from "../components/Deeds.svelte";
   import Icon from "../components/Icon.svelte";
-  import LogoAsks from "../components/LogoAsks.svelte";
   import Marks from "../components/Marks.svelte";
   import Members from "../components/Members.svelte";
   import Rate from "../components/Rate.svelte";
@@ -13,7 +13,7 @@
   import Tabs from "../components/Tabs.svelte";
   import Vaults from "../components/Vaults.svelte";
   import { app } from "../lib/store.svelte.js";
-  import { fill, hasCars, hasVault,matches, office, officeActions, toneOf, typeOf } from "../lib/logic.js";
+  import { canEdit, fill, hasCars, hasVault, matches, office, officeActions, toneOf, typeOf } from "../lib/logic.js";
   import { rise } from "../lib/motion.js";
 
   let { shown = true } = $props();
@@ -25,6 +25,11 @@
   let gone = $state.raw([]);
 
   const may = (right) => !app.viewOnly && office(app.config, app.council, right);
+  // The field that waits, or how many do
+  const asked = (g) => {
+    const names = Object.keys(g.asks);
+    return names.length === 1 ? t[`field_${names[0]}`] : fill(t.ask_count, { count: names.length });
+  };
   const all = $derived(app.board ? [...app.board.rows.values()].sort((a, b) => !!b.asks - !!a.asks || a.name.localeCompare(b.name)) : []);
   const found = $derived(all.filter((g) => matches(query, g.name, g.tag)));
   const lost = $derived(gone.filter((g) => matches(query, g.name, g.tag)));
@@ -68,7 +73,7 @@
         <button type="button" class="gang" class:chosen={g.id === gang?.id} onclick={() => pick(g.id)}>
           <Badge gang={g} size={46} />
           <span class="cut"><strong class="cut">{g.name}</strong><small class="cut">{fill(t.type_tier, { type: typeOf(app.config, g.type).label, tier: g.tier })}</small></span>
-          {#if g.asks}<span class="mark accent">{t.field_logo}</span>{:else}<span class="muted">{g.count}</span>{/if}
+          {#if g.asks}<span class="mark accent">{asked(g)}</span>{:else}<span class="muted">{g.count}</span>{/if}
         </button>
       {:else}
         <p class="empty">{app.board ? t.board_empty : t.loading}</p>
@@ -104,12 +109,12 @@
           <Rate {gang} slim />
           <div class="right">
             {#if may("add")}<button type="button" class="btn slim" onclick={() => app.ask({ kind: "add", gang })}><Icon name="plus" />{t.add}</button>{/if}
-            {#if may("edit")}<button type="button" class="btn slim" onclick={() => app.ask({ kind: "edit", gang, office: true })}><Icon name="pen" />{t.change}</button>{/if}
+            {#if !app.viewOnly && canEdit(app.config, gang, app.council)}<button type="button" class="btn slim" onclick={() => app.ask({ kind: "edit", gang, office: true })}><Icon name="pen" />{t.change}</button>{/if}
             {#if may("protect") && app.on("protect", gang)}<button type="button" class="btn slim" onclick={() => app.ask({ kind: "protect", gang })}><Icon name="guard" />{t.protect}</button>{/if}
             {#if may("disband")}<button type="button" class="btn slim bad" onclick={() => app.ask({ kind: "disband", gang, prefix: "o_" })}>{t.disband}</button>{/if}
           </div>
         </div>
-        {#if gang.asks}<LogoAsks {gang} may={may("logo")} />{/if}
+        {#if gang.asks}<Asks {gang} may={(field) => may("ask") || (field === "logo" && may("logo"))} />{/if}
         {#if tabs.length > 1 || gang.notice}
           <div class="bar">
             <Tabs items={tabs.map((id) => ({ id, label: t[`tab_${id}`] }))} value={at} onchange={(id) => (tab = id)} />

@@ -71,13 +71,18 @@ function Office.rights(playerId)
 end
 
 --@ Why this council member may not do this, or nil
+---@param right string|string[] One of a list is enough
 ---@param gang table|nil The gang it is about
 function Office.barred(playerId, right, gang)
     local rights, why, admin = Office.rights(playerId)
     if not rights then
         return why
     end
-    if not rights[right] then
+    local has = false
+    for _, name in ipairs(type(right) == "table" and right or { right }) do
+        has = has or rights[name] == true
+    end
+    if not has then
         return "no_right"
     end
     if gang and not admin and not Config.Council.ownGang and right ~= "see" then

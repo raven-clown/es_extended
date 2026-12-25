@@ -4,10 +4,46 @@ GangCouncil = {}
 
 local Council = GangCouncil
 
-Council.RIGHTS = { "see", "create", "edit", "disband", "restore", "add", "kick", "rank", "wait", "protect", "log", "story", "score", "points", "reset", "prize", "logo" }
+Council.RIGHTS = { "see", "create", "edit", "disband", "restore", "add", "kick", "rank", "wait", "protect", "log", "story", "score", "points", "reset", "prize", "logo",
+    "ask", "edit_name", "edit_tag", "edit_color", "edit_shape", "edit_logo" }
 
 --@ The switch a right belongs to
-Council.FEATURE = { wait = "wait", protect = "protect", story = "story", score = "story", points = "ranking", reset = "ranking", prize = "prizes", logo = "logoAsk" }
+local FEATURE <const> = { wait = "wait", protect = "protect", story = "story", score = "story", points = "ranking", reset = "ranking", prize = "prizes", edit_logo = "logo" }
+
+--@ The rights that do nothing on this server
+---@param kinds table From GangKinds.build
+---@return string[] names
+function Council.off(kinds)
+    local out = {}
+    for _, name in ipairs(Council.RIGHTS) do
+        local on = not FEATURE[name] or kinds.features[FEATURE[name]]
+        if name == "ask" then
+            on = next(kinds.asks) ~= nil
+        elseif name == "logo" then
+            on = kinds.asks.logo
+        end
+        if not on then
+            out[#out + 1] = name
+        end
+    end
+    return out
+end
+
+---@param key any A field as a window sends it
+---@return string|nil right That is enough to change it. nil needs the right edit
+function Council.field(key)
+    local name = type(key) == "string" and "edit_" .. key or nil
+    return GangFields.known(key) and name or nil
+end
+
+--@ One of these is needed to change anything
+function Council.fields()
+    local out = { "edit" }
+    for _, field in ipairs(GangFields.LIST) do
+        out[#out + 1] = Council.field(field)
+    end
+    return out
+end
 
 local known = {}
 for i, name in ipairs(Council.RIGHTS) do

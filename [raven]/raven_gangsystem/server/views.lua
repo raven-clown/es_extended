@@ -35,11 +35,21 @@ local function record(gang)
     return (out.won + out.lost + out.draw > 0 or out.last ~= "") and { won = out.won, lost = out.lost, draw = out.draw, last = out.last } or nil
 end
 
---@ The logo that waits for the council. Only the gang and the council see it
+--@ What waits for the council: { [field] = { to, by, at } }. Only the gang and the council see it
 local function asks(gang)
-    local entry = GangLogos.asked(gang)
-    local logo = entry and Views.logo(gang, entry.wanted)
-    return logo and { logo = logo, by = entry.name, at = entry.asked } or nil
+    local out
+    for _, field in ipairs(GangFields.LIST) do
+        local entry = GangWishes.asked(gang, field)
+        local value = entry and entry.wanted
+        if value and field == "logo" then
+            value = Views.logo(gang, value)
+        end
+        if value then
+            out = out or {}
+            out[field] = { to = value, by = entry.name, at = entry.asked }
+        end
+    end
+    return out
 end
 
 --@ One line of the board. Everybody may see this, but asks goes to the council alone
@@ -128,7 +138,7 @@ end
 local function head(gang, council)
     local out = Views.line(gang, council)
     out.main, out.spare = gang.main, gang.spare
-    out.asks, out.logoTill = asks(gang), not council and GangLogos.till(gang) or nil
+    out.asks, out.tills = asks(gang), not council and GangWishes.tills(gang) or nil
     out.notice = State.on("notice", gang) and gang.notice or nil
     out.ranks = State.on("ranks", gang) and ranks(gang) or nil
     --@ How many vehicles fit. Without it the page has no tab for them

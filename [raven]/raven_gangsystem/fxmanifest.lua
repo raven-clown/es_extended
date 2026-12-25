@@ -5,7 +5,7 @@ lua54 "yes"
 name "raven_gangsystem"
 description "Gangs, families and other groups next to the job: tiers, ranks with rights, invitations, a board, vehicles, vaults, a shop for tickets, a ranking with prizes, a council that looks after them, and a history of who came and left"
 author "raven-clown"
-version "1.8.0"
+version "1.9.0"
 
 dependencies {
     "raven_core",
@@ -17,6 +17,7 @@ shared_scripts {
     "@raven_lib/shared/domain/notice.lua",
     "@raven_lib/adapters/hooks.lua",
     "config/config.general.lua",
+    "config/config.fields.lua",
     "config/config.logo.lua",
     "config/config.members.lua",
     "config/config.council.lua",
@@ -36,6 +37,7 @@ shared_scripts {
     "shared/domain/goods.lua",
     "shared/domain/welfare.lua",
     "shared/domain/ranking.lua",
+    "shared/domain/fields.lua",
     "shared/domain/kinds.lua",
     "shared/domain/deeds.lua",
     "shared/domain/council.lua",
@@ -71,6 +73,7 @@ server_scripts {
     "shared/domain/vault.lua",
     "shared/domain/together.lua",
     "server/state.lua",
+    "server/wishes.lua",
     "server/logos.lua",
     "server/views.lua",
     "server/cards.lua",

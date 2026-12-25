@@ -1,6 +1,7 @@
 // The page in a browser without the game: made-up gangs and a small stand-in for the server.
 // ?page=board  ?off=history,reserve  ?as=alone|member|leader  ?view  ?invite  ?banner=1  ?theme=#e5484d
-// ?logo=upload,fee,wait,ask,link  &asks: one waits for the council  &still: too early for the next one
+// ?logo=upload,link  ?fields=name:gang:50000:bank:14:ask,shape:nobody: who, price, account, days, ask, the last ones can be left out
+// ?asks=name,logo: they wait for the council  ?still=name: too early for the next change  ?council=see,edit_color: its rights
 import locale from "virtual:mock-locale";
 import { setMock } from "./nui.js";
 
@@ -40,11 +41,11 @@ const RIGHTS = [
 ];
 const WHOLE = { carRules: "cars", carLock: "cars", bankBills: "bank", shop: "tickets" };
 const ALL = RIGHTS.map((r) => r[0]);
-const COUNCIL = ["see", "create", "edit", "disband", "restore", "add", "kick", "rank", "wait", "protect", "log", "story", "score", "points", "reset", "prize", "logo"];
-const DEEDS = "created disbanded restored joined added left kicked rank leader reserve main rights notice name tag look tier most marks protected unprotected wait_cleared story_new story_edit story_start story_pause story_resume story_end story_cancel score car_lent car_given car_back car_gone car_lock car_unlock car_rules ticket_trade ticket_in ticket_out bought welfare_open welfare_take points points_reset reward reward_take month_won ticket_back logo_ask logo_yes logo_no".split(" ");
+const COUNCIL = ["see", "create", "edit", "disband", "restore", "add", "kick", "rank", "wait", "protect", "log", "story", "score", "points", "reset", "prize", "logo", "ask", "edit_name", "edit_tag", "edit_color", "edit_shape", "edit_logo"];
+const DEEDS = "created disbanded restored joined added left kicked rank leader reserve main rights notice name tag look tier most marks protected unprotected wait_cleared story_new story_edit story_start story_pause story_resume story_end story_cancel score car_lent car_given car_back car_gone car_lock car_unlock car_rules ticket_trade ticket_in ticket_out bought welfare_open welfare_take points points_reset reward reward_take month_won ticket_back logo_ask logo_yes logo_no field_ask field_yes field_no".split(" ");
 const RIDES = "lent given back out in pound drop gone lock unlock rules".split(" ");
 
-const names = "window board council create disband invite kick leave promote ranks reserve wait notice history profile seen protect marks story winrate banner stake cars carLend carGive carRules carLock carHistory vault vaultHistory vaultLimit vaultAnywhere radio bank bankBills tickets shop welfare ranking rankLog rankPeople prizes logo logoLink logoUpload logoFee logoWait logoAsk cards job".split(" ");
+const names = "window board council create disband invite kick leave promote ranks reserve wait notice history profile seen protect marks story winrate banner stake cars carLend carGive carRules carLock carHistory vault vaultHistory vaultLimit vaultAnywhere radio bank bankBills tickets shop welfare ranking rankLog rankPeople prizes colorOwn logo logoLink logoUpload cards job".split(" ");
 const logoParts = query.has("logo") ? ["", ...query.get("logo").split(",")] : [];
 const features = Object.fromEntries(names.map((name) => [name, name.startsWith("logo") ? logoParts.includes(name.slice(4).toLowerCase()) : !["cards", "job"].includes(name) && !off.includes(name)]));
 if (!features.story) features.winrate = features.banner = features.stake = false;
@@ -55,7 +56,13 @@ if (!features.tickets) features.shop = false;
 if (!features.ranking) features.rankLog = features.rankPeople = features.prizes = false;
 const on = (name) => features[name];
 
-const tiers = (list) => list.map(([name, members, reserve]) => ({ name, members, reserve: on("reserve") ? reserve : 0, off: [] }));
+const listed = (name) => (query.get(name) || "").split(",").filter(Boolean);
+const fields = { name: { by: "council" }, tag: { by: "council" }, color: { by: "council" }, shape: { by: "gang" }, logo: { by: "gang" } };
+for (const line of listed("fields")) {
+  const [name, by, price, from, days, ask] = line.split(":");
+  fields[name] = { by, price: Number(price) || undefined, from: Number(price) ? from : undefined, days: Number(days) || undefined, ask: ask === "ask" || undefined };
+}
+const tiers = (list) => list.map(([name, members, reserve]) => ({ name, members, reserve: on("reserve") ? reserve : 0, off: [], fields }));
 const letters = tiers([["S", 20, 4], ["A", 20, 4], ["B", 20, 2], ["C", 15, 0], ["F", 10, 0]]);
 const ranks = [
   { name: "leader", label: "Leader", rights: ALL },
@@ -78,8 +85,7 @@ const config = {
   colors: ["ce702e", "d8a52c", "5ca854", "2c968c", "3f78c8", "7a62ce", "c25594", "8a92a0", "c4443c", "4a4f5c"],
   shapes: ["shield", "hex", "diamond", "disc", "flag", "cut"],
   logos: [],
-  logoBy: on("logo") ? "leader" : "council",
-  logo: on("logo") ? { base: "", up: "mock:", side: 512, least: 512, size: 512, small: 160, smallSize: 96, price: 25000, from: "gang", days: 7 } : undefined,
+  logo: on("logo") ? { base: "", up: "mock:", side: 512, least: 512, size: 512, small: 160, smallSize: 96 } : undefined,
   marks: on("marks") ? [{ name: "blacklist", label: "Blacklist", color: "red" }] : [],
   rights: RIGHTS.map(([name, group, feature], bit) => ({ name, bit, group, feature, whole: WHOLE[feature] })).filter((r) => !r.feature || on(r.feature)),
   types: [
@@ -95,7 +101,7 @@ const config = {
   wait: on("wait") ? { kick: 7, leave: 14, disband: 0 } : null,
   leaderPast: on("profile"),
   story: on("story") ? { fights: 9, need: 5, days: 4, text: 120, stake: on("stake") ? 1000000000 : undefined, seconds: 5, least: 1, rateDays: 0 } : undefined,
-  council: { rights: COUNCIL, off: on("story") ? [] : ["story", "score"], public: query.get("public") !== "0", ownGang: false },
+  council: { rights: COUNCIL, off: [...(on("story") ? [] : ["story", "score"]), ...(on("logo") ? [] : ["edit_logo"]), ...(fields.logo.ask ? [] : ["logo"]), ...(Object.values(fields).some((f) => f.ask) ? [] : ["ask"])], public: query.get("public") !== "0", ownGang: false },
   deeds: DEEDS,
   groups: ["people", "ranks", "gang", ...(on("story") ? ["stories"] : []), ...(on("cars") ? ["cars"] : []), ...(on("tickets") || on("welfare") ? ["goods"] : []), ...(on("ranking") ? ["points"] : [])],
   ranking: on("ranking") ? {
@@ -144,9 +150,11 @@ const LOGOS = {
 };
 if (on("logo")) {
   for (const id of query.has("bare") ? [3, 5] : [1, 3, 5]) board.get(id).logo = LOGOS[id];
-  if (query.has("asks")) board.get(1).asks = { logo: LOGOS[5], by: "Gavin Porter", at: NOW - 5 * 3600 };
-  if (query.has("still")) board.get(1).logoTill = NOW + 5 * DAY;
 }
+const wished = (to) => ({ to, by: "Gavin Porter", at: NOW - 5 * 3600 });
+const WISHES = { name: "Night Hawks", tag: "NHK", color: "3f78c8", shape: "hex", logo: LOGOS[5] };
+if (listed("asks").length > 0) board.get(1).asks = Object.fromEntries(listed("asks").map((name) => [name, wished(WISHES[name])]));
+if (listed("still").length > 0) board.get(1).tills = Object.fromEntries(listed("still").map((name) => [name, NOW + 5 * DAY]));
 
 const LAST = { 1: "wwlwdww", 2: "wwwwlw", 3: "wlwwlwc", 4: "llwd", 5: "lw", 6: "llll", 13: "wwl" };
 const count = (text, letter) => text.split(letter).length - 1;
@@ -405,7 +413,7 @@ function mine() {
   return { n: m.n, rank: m.rank, mask: maskOf((m.rank > 1 && own[rank.name]?.rights) || rank.rights) };
 }
 
-const councilMask = on("council") && query.get("council") !== "0" ? 2 ** COUNCIL.length - 1 : 0;
+const councilMask = on("council") && query.get("council") !== "0" ? COUNCIL.reduce((sum, name, i) => sum + (query.has("council") && !listed("council").includes(name) ? 0 : 2 ** i), 0) : 0;
 const wait = on("wait") && as === "alone" && query.has("wait") ? { till: NOW + 4 * DAY, why: 2 } : undefined;
 const first = () => ({
   own: mine() ? { gang: head(1), me: mine(), members } : undefined,
@@ -544,6 +552,10 @@ const edit = (n, change) => {
 };
 
 let sentBig = 0;
+const without = (asks, field) => {
+  const rest = Object.fromEntries(Object.entries(asks || {}).filter(([name]) => name !== field));
+  return Object.keys(rest).length > 0 ? rest : undefined;
+};
 const ACT = {
   reward_take(gang, id) {
     wonRows = wonRows.filter((row) => row.id !== id);
@@ -640,12 +652,19 @@ const ACT = {
     return true;
   },
   logo_ticket: (id, big) => ((sentBig = big), "ticket"),
-  logo_back: (id) => ACT.o_edit(id, { asks: undefined }),
-  o_logo: (id, yes, logo) => ACT.o_edit(id, { asks: undefined, ...(yes ? { logo } : {}) }),
-  edit(id, { logo, ...given }) {
-    if (!logo) return ACT.o_edit(id, logo === undefined ? given : { ...given, logo });
-    if (on("logoAsk")) return ACT.o_edit(id, { ...given, asks: { logo, by: "Gavin Porter", at: NOW } });
-    return ACT.o_edit(id, { ...given, logo, logoTill: on("logoWait") ? NOW + 7 * DAY : undefined });
+  ask_back: (id, field) => ACT.o_edit(id, { asks: without(board.get(id).asks, field) }),
+  o_answer: (id, field, yes, value) => ACT.o_edit(id, { asks: without(board.get(id).asks, field), ...(yes ? { [field]: value } : {}) }),
+  edit(id, given) {
+    const { asks, tills } = board.get(id);
+    const out = { asks: { ...asks }, tills: { ...tills } };
+    for (const [name, value] of Object.entries(given)) {
+      const rule = fields[name];
+      if (value && rule.ask) out.asks[name] = { ...wished(value), at: NOW };
+      else out[name] = value;
+      if (value && !rule.ask && rule.days) out.tills[name] = NOW + rule.days * DAY;
+    }
+    if (Object.keys(out.asks).length === 0) out.asks = undefined;
+    return ACT.o_edit(id, out);
   },
   o_edit(id, given) {
     const line = { ...board.get(id), ...given };

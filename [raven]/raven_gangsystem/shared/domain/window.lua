@@ -45,7 +45,7 @@ function Window.build(config, kinds, runs, own)
     for i, kind in ipairs(kinds.list) do
         local tiers, ranks = {}, {}
         for n, tier in ipairs(kind.tiers) do
-            tiers[n] = { name = tier.name, members = tier.members, reserve = on.reserve and tier.reserve or 0, color = hex(tier.color), off = off(tier.features) }
+            tiers[n] = { name = tier.name, members = tier.members, reserve = on.reserve and tier.reserve or 0, color = hex(tier.color), off = off(tier.features), fields = tier.fields }
         end
         local function names(set)
             local out = {}
@@ -142,18 +142,9 @@ function Window.build(config, kinds, runs, own)
     if on.logo then
         local rules = config.Logo
         local base, here = GangLogo.base(rules, own)
-        logo = {
-            base = base, days = on.logoWait and rules.days or nil, price = on.logoFee and rules.price or nil, from = on.logoFee and rules.from or nil,
-        }
+        logo = { base = base }
         if on.logoUpload then
             logo.up, logo.side, logo.least, logo.size, logo.small, logo.smallSize = here, rules.side, rules.least, rules.size, GangLogo.SMALL, GangLogo.SMALL_KB
-        end
-    end
-
-    local councilOff = {}
-    for right, feature in pairs(GangCouncil.FEATURE) do
-        if not on[feature] then
-            councilOff[#councilOff + 1] = right
         end
     end
 
@@ -171,11 +162,11 @@ function Window.build(config, kinds, runs, own)
         features = features, theme = (Window.theme(config.Theme)), scale = tonumber(config.Scale) or 1.0, sounds = config.Sounds == true,
         columns = { joined = config.Columns.joined == true, seen = config.Columns.seen == true and on.seen, sex = config.Columns.sex == true },
         name = config.Name, tag = config.Tag, notice = config.NoticeLength, reason = config.ReasonLength, editHours = config.EditHours,
-        colors = colors, shapes = config.Shapes, logos = on.logo and config.Logos or {}, logoBy = config.LogoBy, logo = logo,
+        colors = colors, shapes = config.Shapes, logos = on.logo and config.Logos or {}, logo = logo,
         marks = marks, rights = rights, types = types, create = create, perType = config.OnePerType == true, keep = config.KeepDisbanded,
         invite = on.invite and { id = config.Invite.id == true, distance = config.Invite.distance } or nil,
         wait = on.wait and config.Wait or nil, leaderPast = on.profile and config.LeaderSeesPast == true,
-        council = { rights = GangCouncil.RIGHTS, off = councilOff, public = config.Council.public == true, ownGang = config.Council.ownGang == true },
+        council = { rights = GangCouncil.RIGHTS, off = GangCouncil.off(kinds), public = config.Council.public == true, ownGang = config.Council.ownGang == true },
         deeds = deeds, groups = groups, story = story, cars = cars, vault = vault, ranking = ranking, goods = goods, whys = GangDeeds.WHY,
     }
 end

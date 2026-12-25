@@ -1,6 +1,6 @@
 local State, Views, Office, Clock, Cards, Stories = GangState, GangViews, GangOffice, GangClock, GangCards, GangStories
 local Cars, Vaults, Together = GangCars, GangVaults, GangTogethers
-local Stores, Shops, Welfares, Logos = GangStores, GangShops, GangWelfares, GangLogos
+local Stores, Shops, Welfares, Logos, Wishes = GangStores, GangShops, GangWelfares, GangLogos, GangWishes
 local Ranking, Rankings, Rewards, Market = GangRanking, GangRankings, GangRewards, GangMarket
 local Rules, Council, Story, Goods = GangRules, GangCouncil, GangStory, GangGoods
 local book = State.book
@@ -598,12 +598,12 @@ function ACT.logo_ticket(person, gangId, big, small)
     return Logos.ticket(actor, gang, big, small)
 end
 
-function ACT.logo_back(person, gangId)
-    local gang, _, actor = asMember(person, gangId, "edit", "logoAsk")
+function ACT.ask_back(person, gangId, field)
+    local gang, _, actor = asMember(person, gangId, "edit")
     if not gang then
         return nil, "no_gang"
     end
-    return Gangs.logoBack(actor, gang)
+    return Gangs.askBack(actor, gang, field)
 end
 
 function ACT.ranks(person, gangId, given)
@@ -778,11 +778,36 @@ local function onTheirs(right, run)
     end)
 end
 
-ACT.o_edit = onGang("edit", Gangs.edit)
-ACT.o_logo_ticket = onGang("edit", Logos.ticket)
-ACT.o_logo = onGang("logo", function(actor, gang, yes, logo)
-    return Gangs.logo(actor, gang, yes == true, logo)
-end)
+--@ A grade can have single fields. Every one that is sent needs its right, and edit is the right for all of them and the rest
+function ACT.o_edit(person, gangId, given)
+    local gang, actor = asCouncil(person, gangId, Council.fields())
+    if not gang then
+        return nil, actor.may() or "no_gang"
+    end
+    local may = actor.may
+    function actor.may()
+        local why = may()
+        for key in pairs(type(given) == "table" and given or {}) do
+            why = why or Office.barred(person.source, { "edit", Council.field(key) }, gang)
+        end
+        return why
+    end
+    local why = actor.may()
+    if why then
+        return nil, why
+    end
+    return Gangs.edit(actor, gang, given)
+end
+ACT.o_logo_ticket = onGang({ "edit", "edit_logo" }, Logos.ticket)
+
+---@param value string What the council saw, for the answer to be about that
+function ACT.o_answer(person, gangId, field, yes, value)
+    local gang, actor = asCouncil(person, gangId, field == "logo" and { "ask", "logo" } or "ask")
+    if not gang then
+        return nil, actor.may() or "no_gang"
+    end
+    return Gangs.answer(actor, gang, field, yes == true, value)
+end
 ACT.o_notice = onGang("edit", function(actor, gang)
     return Gangs.notice(actor, gang, "")
 end)
@@ -1107,7 +1132,7 @@ Config.DatabaseReady(function()
         Config.DatabaseCreate()
         Config.DatabaseSlots(Config.OnePerType == true)
         State.load()
-        Logos.load()
+        Wishes.load()
         Stories.load()
         Cars.load()
         Cars.start()
