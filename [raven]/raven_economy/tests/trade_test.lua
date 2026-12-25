@@ -244,3 +244,99 @@ test("only_true_locks", function()
     inventory("started", function() return 1 end)
     eq(Trade.inventoryLocked(4), false)
 end)
+
+local TICKETS <const> = { t = "tickets", name = "tickets", count = 3 }
+
+local BREAD <const> = { t = "item", name = "bread", count = 1 }
+
+test("nothing_is_handed_out_before_the_tickets_are_there", function()
+    local p = player({ fish = 1 }, { money = 0 })
+    local seen
+    p.addTickets = function(n)
+        seen = { n, p.inv.fish, p.inv.bread }
+        return n
+    end
+    eq(Trade.run(p, SELL, { BREAD, TICKETS }, ITEMS), true)
+    eq({ seen, p.inv.bread }, { { 3, 0 }, 1 })
+    p.inv.fish = 1
+    p.addTickets = function() return 0, "tickets_full" end
+    eq({ Trade.run(p, SELL, { BREAD, TICKETS }, ITEMS) }, { false, "tickets_full", "tickets", {} })
+    eq(p.inv, { fish = 1, bread = 1 })
+end)
+
+test("a_bag_filled_while_the_tickets_are_saved_ends_the_trade", function()
+    local p = player({ fish = 1 }, { money = 0 }, { max = 10 })
+    local tickets = 0
+    p.addTickets = function(n)
+        tickets, p.inv.crab = tickets + n, 5
+        return n
+    end
+    p.removeTickets = function(n)
+        tickets = tickets - n
+        return n
+    end
+    eq({ Trade.run(p, SELL, { BREAD, TICKETS }, ITEMS) }, { false, "full", nil, {} })
+    eq({ tickets, p.inv.fish, p.inv.bread }, { 0, 1, nil })
+end)
+
+test("the_gang_keeps_the_tickets_of_somebody_who_left_and_the_rest_is_reported", function()
+    local p = player({ fish = 1 }, { money = 0 })
+    local tickets, left = 0, false
+    p.addTickets = function(n) tickets, left = tickets + n, true return n end
+    p.removeTickets = function(n) tickets = tickets - n return n end
+    p.gone = function() return left end
+    eq({ Trade.run(p, SELL, { BREAD, TICKETS }, ITEMS) }, { true, nil, nil, { { t = "item", name = "bread", count = 1, sign = 1 } } })
+    eq({ tickets, p.inv.fish, p.inv.bread }, { 3, 0 })
+end)
+
+test("a_wrong_answer_for_the_tickets_moves_nothing_more_and_is_reported", function()
+    for _, answer in ipairs({ true, "3", -1, 1.5, 4, 0 / 0 }) do
+        local p = player({ fish = 1 }, { money = 0 })
+        local asked = false
+        p.addTickets = function() return answer end
+        p.removeTickets = function(n) asked = true return n end
+        local ok, why, _, broken = Trade.run(p, SELL, { TICKETS }, ITEMS)
+        eq({ ok, why, p.inv.fish, asked }, { false, "unclear", 0, false }, tostring(answer))
+        eq(broken, { { t = "tickets", name = "tickets", count = 3, sign = -1 }, { t = "item", name = "fish", count = 1, sign = 1 } })
+    end
+    local p = player({ fish = 1 }, { money = 0 })
+    p.addTickets = function() error("boom") end
+    eq({ Trade.run(p, SELL, { TICKETS }, ITEMS) }, { false, "failed", "tickets", {} })
+    eq(p.inv.fish, 1)
+end)
+
+test("the_inputs_stay_away_while_tickets_can_not_be_taken_back", function()
+    local p = player({ fish = 1 }, { money = 0 })
+    p.addTickets = function() return 2, "tickets_full" end
+    p.removeTickets = function() return 0 end
+    local ok, why, _, broken = Trade.run(p, SELL, { TICKETS }, ITEMS)
+    eq({ ok, why, p.inv.fish }, { false, "tickets_full", 0 })
+    eq(broken, { { t = "tickets", name = "tickets", count = 2, sign = -1 }, { t = "item", name = "fish", count = 1, sign = 1 } })
+end)
+
+test("tickets_that_do_not_fit_all_are_taken_back_with_the_rest", function()
+    local p = player({ fish = 1 }, { money = 0 })
+    local back
+    p.addTickets = function() return 2, "tickets_full" end
+    p.removeTickets = function(n)
+        back = { n, p.inv.fish }
+        return n
+    end
+    eq({ Trade.run(p, SELL, { TICKETS }, ITEMS) }, { false, "tickets_full", "tickets", {} })
+    eq({ back, p.inv.fish }, { { 2, 0 }, 1 }, "the tickets are taken before the items go back")
+end)
+
+test("no_gang_to_give_them_to_changes_nothing", function()
+    local p = player({ fish = 1 }, { money = 0 })
+    eq({ Trade.run(p, SELL, { TICKETS }, ITEMS) }, { false, "failed", "tickets" })
+    eq(p.calls, 0)
+end)
+
+test("nothing_is_put_into_the_hands_of_somebody_who_left", function()
+    local p = player({ fish = 1 }, { money = 0 })
+    p.addTickets = function() return 0 end
+    p.gone = function() return true end
+    local ok, why, _, broken = Trade.run(p, SELL, { TICKETS }, ITEMS)
+    eq({ ok, why, p.inv.fish }, { false, "failed", 0 })
+    eq(broken, { { t = "item", name = "fish", count = 1, sign = 1 } })
+end)

@@ -25,9 +25,10 @@
 --@ sell = "item", price = 25           sell one item for price in the shop account (count = 5 sells packs of 5)
 --@ buy = "item", price = 10            buy one item for price in the shop account
 --@ give = { ... }, get = { ... }       anything else: lists of { item = "name", count = 3 } or { account = "money", count = 100 }
+--@                                     get can also hold { tickets = 3 }: tickets for the gang of the player, see Config.GangTickets
 --@ account     account for this sell or buy, overrides the shop account
 --@ id          key for limits in SQL. Set it on every offer with limit or stock, the default changes when the offer changes
---@ label       name in the UI. Default is the first item it gives (sell) or gets
+--@ label       name in the UI. Default is the first item it gives (sell, or only tickets back) or gets
 --@ description small text on the card
 --@ max         most times one trade runs the offer. Default | Config.MaxTimes
 --@ limit       times per player per reset ("each person their own")

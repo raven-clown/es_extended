@@ -43,3 +43,35 @@ test("an_offer_that_pays_an_account_shows_its_label", function()
     eq(EconomyView.label({ trade = "buy", get = { { t = "account", name = "money" } } }, label, ACCOUNTS), "Cash")
     eq(EconomyView.label({ label = "Bundle" }, label, ACCOUNTS), "Bundle")
 end)
+
+local SCRAP <const> = {
+    id = "yard", label = "Yard", tickets = true,
+    offers = { { id = "t", kind = "trade", trade = "trade", max = 5, give = { { t = "item", name = "scrap", count = 50 } }, get = { { t = "tickets", name = "tickets", count = 3 } } } },
+}
+
+test("the_tickets_of_the_gang_travel_with_its_name", function()
+    local packed = EconomyView.pack(1, false, { { place = 1 } }, { scrap = 60 }, {}, { id = 7, name = "Hawks", tickets = 120, may = true })
+    eq(packed.g, { 120, "Hawks" })
+    local view = EconomyView.read(SCRAP, packed, label, ACCOUNTS, text, "Gang tickets")
+    eq(view.gang, { tickets = 120, name = "Hawks" })
+    eq(view.shop.tickets, true)
+    eq(view.offers[1].label, "SCRAP")
+    eq(view.offers[1].get, { { t = "tickets", name = "tickets", count = 3 } })
+    eq(EconomyView.pack(1, false, {}, {}, {}, false).g, nil)
+    eq(EconomyView.read(SCRAP, EconomyView.pack(1, false, {}, {}, {}), label, ACCOUNTS, text).gang, nil)
+end)
+
+test("a_shop_only_counts_as_one_with_tickets_while_such_an_offer_is_shown", function()
+    local offers = { SCRAP.offers[1], SHOP.offers[1] }
+    local yard = { id = "yard", label = "Yard", tickets = true, offers = offers }
+    local function read(rows)
+        return EconomyView.read(yard, EconomyView.pack(1, false, rows, {}, {}), label, ACCOUNTS, text).shop.tickets
+    end
+    eq({ read({ { place = 1 }, { place = 2 } }), read({ { place = 2 } }) }, { true, nil })
+end)
+
+test("a_ticket_offer_is_named_after_the_item_in_it", function()
+    local tickets = { t = "tickets", name = "tickets", count = 3 }
+    eq(EconomyView.label({ trade = "trade", give = { { t = "item", name = "scrap" } }, get = { tickets, { t = "item", name = "water" } } }, label, ACCOUNTS, "Gang tickets"), "WATER")
+    eq(EconomyView.label({ trade = "trade", give = { { t = "account", name = "money" } }, get = { tickets } }, label, ACCOUNTS, "Gang tickets"), "Gang tickets")
+end)

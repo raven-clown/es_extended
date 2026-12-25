@@ -27,6 +27,9 @@ Config.Locale = {
     any = "You cannot use this",
     dead = "You cannot do this now",
     inventory_locked = "You cannot trade with your hands up or while being searched",
+    no_gang = "You are not in a gang",
+    gang_right = "Your rank cannot earn tickets",
+    tickets_full = "The gang cannot have that many tickets",
 
     ui = {
         all = "All",
@@ -54,6 +57,10 @@ Config.Locale = {
         sold_out = "Sold out",
         done = "Done",
         resets = "Resets in %s",
+        time_d = "%sd",
+        time_h = "%sh",
+        time_m = "%sm",
+        time_s = "%ss",
         locked = "Locked",
         pick = "Choose an offer",
         total = "Total",
@@ -71,5 +78,6 @@ Config.Locale = {
         kind_mission = "Mission",
         traded = "Done",
         working = "Working",
+        tickets = "Gang tickets",
     },
 }

@@ -2,6 +2,24 @@
 
 All notable changes to raven_economy. Versions follow [semantic versioning](https://semver.org).
 
+## [1.7.0] - 2026-12-25
+
+### Added
+- An exchange can give tickets to the gang of the player: `get = { { tickets = 3 } }`, alone or next to items and accounts. It needs raven_gangsystem 1.6.0 with tickets on there, and the player needs the right `ticket_trade`. Without the gang system these offers are hidden and refused
+- A shop with such an offer opens as one large ticket: on the left what is handed in, on the right what the gang gets and how many tickets it has, below it a row of small tickets to pick an offer. Somebody who cannot earn tickets sees why. Shops without such an offer look as before
+- `Config.GangTickets` turns these offers on or off, and `config/functions/config.gangs.server.lua` is the place for another gang script
+- While a shop has such an offer, raven_gangsystem 1.7.0 or newer hides its own page for handing in things
+- A commented example in `config/shops/examples.lua`
+
+To use it with a config you already changed, copy `Config.GangTickets`, the new file `config/functions/config.gangs.server.lua` and the new texts in `config.locale.lua` (`no_gang`, `gang_right`, `tickets_full`, `ui.tickets`, `ui.time_d`, `ui.time_h`, `ui.time_m`, `ui.time_s`). Without `Config.GangTickets` offers with tickets stay off.
+
+### Fixed
+- The units of a countdown come from `config.locale.lua`, and an item without a picture shows the first consonant of a Thai name
+- A long name in an offer no longer pushes the detail pane past its edge
+- Closing the window, changing the offer and changing texts move at their set speed in the game, before they were almost instant
+- The answer of a trade that arrives while another shop is open no longer changes that shop on the page
+- "Done" on the button stays its full time after two trades in a row
+
 ## [1.6.2] - 2026-12-23
 
 ### Changed

@@ -1,4 +1,5 @@
 import { flip } from "svelte/animate";
+import { msOf } from "./format.js";
 
 export const EASE = "cubic-bezier(0.22, 1, 0.36, 1)";
 
@@ -30,7 +31,7 @@ export const reduced = () => typeof matchMedia === "function" && matchMedia("(pr
 
 export function cssMs(name, fallback) {
   if (typeof document === "undefined") return fallback;
-  const v = parseFloat(getComputedStyle(document.documentElement).getPropertyValue(name));
+  const v = msOf(getComputedStyle(document.documentElement).getPropertyValue(name));
   return Number.isFinite(v) ? v : fallback;
 }
 
@@ -93,6 +94,23 @@ export function pageIn(node, { from = 1 } = {}) {
     duration: reduced() ? 0 : cssMs("--page-slide-dur", 250),
     easing: smooth,
     css: (t, u) => `opacity:${t};transform:translateX(${from * dist * u}px);filter:blur(${blur * u}px)`,
+  };
+}
+
+export function sideways(node) {
+  const onwheel = (e) => {
+    if (node.scrollWidth <= node.clientWidth) return;
+    e.preventDefault();
+    node.scrollLeft += e.deltaY || e.deltaX;
+  };
+  node.addEventListener("wheel", onwheel, { passive: false });
+  return { destroy: () => node.removeEventListener("wheel", onwheel) };
+}
+
+export function tearOff() {
+  return {
+    duration: reduced() ? 0 : 400,
+    css: (t) => `opacity:${1 - t * t};transform:translateX(${smooth(t) * 34}px) rotate(${smooth(t) * 4}deg)`,
   };
 }
 

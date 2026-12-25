@@ -6,84 +6,19 @@
   import PaneHead from "./PaneHead.svelte";
 
   const KIND_ICONS = { sell: "sell", buy: "cart", trade: "swap", mission: "mission" };
-  import { ui, t, serverNow } from "../lib/state.svelte.js";
-  import { primary, held, maxTimes, stateOf, entryLabel, toneOf } from "../lib/offers.js";
-  import { fill, num, short, money, moneyFull, span } from "../lib/format.js";
+  import { ui, t } from "../lib/state.svelte.js";
+  import { makeDeal } from "../lib/deal.svelte.js";
+  import { primary, held, entryLabel, toneOf } from "../lib/offers.js";
+  import { num, short, countOf, fullOf } from "../lib/format.js";
   import { pageIn, fadeBlur } from "../lib/motion.js";
   import Fill from "./Fill.svelte";
   import TextSwap from "./TextSwap.svelte";
 
   let { offer, ontrade } = $props();
 
-  let times = $state(1);
-  let working = $state(null);
-  let flash = $state(false);
-  let error = $state("");
-  let clock = $state(serverNow());
-  let lastId = null;
-
+  const deal = makeDeal(() => offer, (id, times) => ontrade(id, times));
   const view = $derived(ui.view);
-  const max = $derived(offer ? maxTimes(offer, view) : 0);
-  const state = $derived(offer ? stateOf(offer, view) : "ok");
   const main = $derived(offer ? primary(offer) : null);
-  const busy = $derived(working !== null && working === offer?.id);
-  const canTrade = $derived(!!offer && state === "ok" && max >= 1 && working === null);
-  const faceKey = $derived.by(() => {
-    if (!offer) return "text|";
-    if (busy) return "busy";
-    if (flash) return "flash";
-    if (state === "locked") return "lock|" + (offer.locked ?? t("locked"));
-    if (state === "done") return "text|" + t("done");
-    if (state === "sold_out") return "text|" + t("sold_out");
-    if (state === "missing" || max < 1) return "text|" + t("not_ready");
-    return offer.max > 1 ? "count|" + t("confirm_" + offer.kind) : "text|" + t("confirm_" + offer.kind);
-  });
-  const countdown = $derived(offer?.reset ? fill(t("resets"), span(offer.reset - clock)) : "");
-  const leftKey = $derived(offer?.period === "weekly" ? "left_week" : offer?.period === "never" ? "left" : "left_today");
-
-  const fmt = (e) => (n) => (e.t === "item" ? num(n) : money(n));
-
-  $effect(() => {
-    const id = offer?.id ?? null;
-    if (id !== lastId) {
-      lastId = id;
-      times = 1;
-      error = "";
-      flash = false;
-    }
-  });
-
-  $effect(() => {
-    if (times > Math.max(1, max)) times = Math.max(1, max);
-  });
-
-  $effect(() => {
-    if (!ui.shown || !offer?.reset) return;
-    clock = serverNow();
-    const id = setInterval(() => (clock = serverNow()), 1000);
-    return () => clearInterval(id);
-  });
-
-  async function confirm() {
-    if (!canTrade) return;
-    const id = offer.id;
-    working = id;
-    error = "";
-    let res;
-    try {
-      res = await ontrade(id, times);
-    } catch {
-      res = { ok: false };
-    }
-    working = null;
-    if (offer?.id !== id) return;
-    if (res?.ok) {
-      flash = true;
-      setTimeout(() => (flash = false), 1200);
-    } else {
-      error = res?.message ?? "";
-    }
-  }
 </script>
 
 <div class="detail">
@@ -95,7 +30,7 @@
   {:else}
     <div class="body" transition:fadeBlur>
       <PaneHead icon={KIND_ICONS[offer.kind] ?? "tag"} title={t("kind_" + offer.kind)}>
-        {#if countdown}<span class="reset" transition:fadeBlur><Icon name="clock" size={12} /><span>{countdown}</span></span>{/if}
+        {#if deal.countdown}<span class="reset" transition:fadeBlur><Icon name="clock" size={12} /><span>{deal.countdown}</span></span>{/if}
       </PaneHead>
       <div class="offer-swap">
         {#key offer.id}
@@ -112,15 +47,15 @@
               <section>
                 <h3>{t("you_give")}</h3>
                 {#each offer.give as e (e.t + e.name)}
-                  {@const need = e.count * times}
+                  {@const need = e.count * deal.times}
                   {@const have = held(view, e)}
                   <div class="row" class:short={have < need}>
                     <span class="well"><Art {e} /></span>
                     <span class="text">
                       <span class="rl">{entryLabel(e, view, ui.accounts)}</span>
-                      <span class="rh" title={e.t === "item" ? undefined : moneyFull(have)}><Fill tpl={t("have")} value={have} format={fmt(e)} /></span>
+                      <span class="rh" title={fullOf(e, have)}><Fill tpl={t("have")} value={have} format={countOf(e)} /></span>
                     </span>
-                    <span class="need" title={e.t === "item" ? undefined : moneyFull(need)}><SubtleNumber value={need} format={fmt(e)} /></span>
+                    <span class="need" title={fullOf(e, need)}><SubtleNumber value={need} format={countOf(e)} /></span>
                   </div>
                 {/each}
               </section>
@@ -131,7 +66,7 @@
                   <div class="row get tone-{toneOf(e)}">
                     <span class="well"><Art {e} /></span>
                     <span class="text"><span class="rl">{entryLabel(e, view, ui.accounts)}</span></span>
-                    <span class="need" title={e.t === "item" ? undefined : moneyFull(e.count * times)}>+<SubtleNumber value={e.count * times} format={fmt(e)} /></span>
+                    <span class="need" title={fullOf(e, e.count * deal.times)}>+<SubtleNumber value={e.count * deal.times} format={countOf(e)} /></span>
                   </div>
                 {/each}
               </section>
@@ -139,7 +74,7 @@
 
             {#if offer.left != null || offer.stock != null}
               <div class="meta">
-                {#if offer.left != null}<span class="chip warn"><Icon name="user" size={11} /><Fill tpl={t(leftKey)} value={offer.left} format={num} /></span>{/if}
+                {#if offer.left != null}<span class="chip warn"><Icon name="user" size={11} /><Fill tpl={t(deal.leftKey)} value={offer.left} format={num} /></span>{/if}
                 {#if offer.stock != null}
                   <span class="chip" class:red={offer.stock === 0} class:warn={offer.stock > 0}>
                     <Icon name="stack" size={11} />
@@ -155,12 +90,12 @@
       </div>
 
       <div class="action">
-        <div class="step-slot" class:off={state === "locked" || offer.max <= 1} inert={state === "locked" || offer.max <= 1}>
-          <Stepper bind:value={times} min={1} max={Math.max(1, max)} disabled={max < 1 || busy} maxLabel={t("max")} />
+        <div class="step-slot" class:off={deal.state === "locked" || offer.max <= 1} inert={deal.state === "locked" || offer.max <= 1}>
+          <Stepper bind:value={deal.times} min={1} max={Math.max(1, deal.max)} disabled={deal.max < 1 || deal.busy} maxLabel={t("max")} />
         </div>
-        <button type="button" class="confirm" disabled={!canTrade && !flash} onclick={confirm}>
+        <button type="button" class="confirm" disabled={!deal.can && !deal.flash} onclick={deal.confirm}>
           <span class="face">
-            <TextSwap value={faceKey}>
+            <TextSwap value={deal.face}>
               {#snippet children(k)}
                 {#if k === "busy"}
                   <span class="t-shimmer" data-text={t("working")}>{t("working")}</span>
@@ -169,7 +104,7 @@
                 {:else if k.startsWith("lock|")}
                   <Icon name="lock" size={14} /><span class="ell">{k.slice(5)}</span>
                 {:else if k.startsWith("count|")}
-                  <span class="ell">{k.slice(6)} x<SubtleNumber value={times} format={num} /></span>
+                  <span class="ell">{k.slice(6)} x<SubtleNumber value={deal.times} format={num} /></span>
                 {:else}
                   <span class="ell">{k.slice(5)}</span>
                 {/if}
@@ -178,7 +113,7 @@
           </span>
         </button>
         <div class="error">
-          <TextSwap value={error}>
+          <TextSwap value={deal.error}>
             {#snippet children(msg)}{msg}{/snippet}
           </TextSwap>
         </div>
@@ -196,6 +131,7 @@
   }
   .detail > * {
     grid-area: 1 / 1;
+    min-width: 0;
   }
   .empty {
     display: flex;
@@ -235,6 +171,7 @@
   }
   .content {
     grid-area: 1 / 1;
+    min-width: 0;
     min-height: 0;
     display: flex;
     flex-direction: column;

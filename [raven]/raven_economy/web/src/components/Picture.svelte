@@ -1,11 +1,11 @@
 <script>
   import Icon from "./Icon.svelte";
+  import { initial } from "../lib/format.js";
 
   let { src = null, srcs = null, label = "", glyph = null, fit = "contain" } = $props();
 
   const list = $derived((srcs && srcs.length ? srcs : src ? [src] : []).filter(Boolean));
   const sig = $derived(list.join("|"));
-  const initial = $derived((Array.from(String(label || "").trim())[0] || "?").toUpperCase());
 
   let index = $state(0);
   let loaded = $state(false);
@@ -46,7 +46,7 @@
     {/key}
   {:else}
     <div class="ph">
-      {#if glyph}<Icon name={glyph} />{:else}<span>{initial}</span>{/if}
+      {#if glyph}<Icon name={glyph} />{:else}<span>{initial(label)}</span>{/if}
     </div>
   {/if}
 </div>

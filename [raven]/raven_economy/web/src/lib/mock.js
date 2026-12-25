@@ -24,6 +24,10 @@ export const mockLocale = {
   sold_out: "Sold out",
   done: "Done",
   resets: "Resets in %s",
+  time_d: "%sd",
+  time_h: "%sh",
+  time_m: "%sm",
+  time_s: "%ss",
   locked: "Locked",
   pick: "Choose an offer",
   total: "Total",
@@ -41,6 +45,7 @@ export const mockLocale = {
   kind_mission: "Mission",
   traded: "Done",
   working: "Working",
+  tickets: "Gang tickets",
 };
 
 export const mockSetup = {
@@ -133,7 +138,36 @@ const fence = {
   ],
 };
 
-export const mockViews = { seafood, corner, harbor, fence };
+// ?gang=none, member (without the right) or long (a long name and many tickets)
+const as = new URLSearchParams(globalThis.location?.search).get("gang");
+const whyNot = { none: "You are not in a gang", member: "Your rank cannot earn tickets" }[as];
+const tickets = (count) => ({ t: "tickets", name: "tickets", count });
+const yard = {
+  shop: { id: "yard", label: "Scrapyard", description: "Metal for cash, or for your gang", icon: "swap", tickets: true },
+  now,
+  gang: as === "none" ? undefined : as === "long" ? { name: "The Old Town Harbour Brotherhood", tickets: 998750 } : { name: "Harbour Hawks", tickets: 120 },
+  have: { scrap: 340, copper: 12, battery: 9, steel_parts: 1 },
+  labels: { scrap: "Scrap metal", copper: "Copper wire", battery: "Car battery", steel_parts: "Steel parts" },
+  accounts: { money: 12500 },
+  offers: [
+    { id: "scrap_tickets", kind: "trade", trade: "trade", label: "Scrap metal", give: [item("scrap", 50)], get: [tickets(3)], max: 20, left: 20, reset: tomorrow, period: "daily", locked: whyNot },
+    { id: "copper_tickets", kind: "trade", trade: "trade", label: "Copper wire", give: [item("copper", 25)], get: [tickets(5)], max: 100, locked: whyNot },
+    { id: "battery_tickets", kind: "trade", trade: "trade", label: "Batteries and wire", give: [item("battery", 4), item("copper", 5), acc("money", 200)], get: [acc("money", 1500), tickets(12), item("steel_parts")], max: 100, locked: whyNot },
+    sell("scrap", 8, { label: "Scrap metal" }),
+    sell("battery", 60, { label: "Car battery" }),
+  ],
+};
+// ?more has enough offers to scroll and search, and one that takes five things
+if (new URLSearchParams(globalThis.location?.search).has("more")) {
+  yard.offers.push(
+    { id: "full_load", kind: "trade", trade: "trade", label: "Full load", description: "One of everything the yard takes", give: [item("scrap", 20), item("copper", 2), item("battery"), item("steel_parts"), acc("money", 2500)], get: [tickets(40)], max: 5, left: 5, stock: 214, reset: tomorrow, period: "daily", locked: whyNot },
+    { id: "buy_steel", kind: "buy", trade: "buy", label: "Steel parts", give: [acc("money", 450)], get: [item("steel_parts")], max: 10 },
+    { id: "buy_copper", kind: "buy", trade: "buy", label: "Copper wire", give: [acc("money", 90)], get: [item("copper", 5)], max: 10, stock: 0 },
+    sell("copper", 12, { label: "Copper wire" })
+  );
+}
+
+export const mockViews = { seafood, corner, harbor, fence, yard };
 
 export const mockGuide = {
   shops: [
@@ -172,6 +206,10 @@ export function mockTrade(view, offerId, times) {
     pool[e.name] -= e.count * times;
   }
   for (const e of offer.get) {
+    if (e.t === "tickets") {
+      next.gang.tickets += e.count * times;
+      continue;
+    }
     const pool = e.t === "item" ? next.have : next.accounts;
     pool[e.name] = (pool[e.name] ?? 0) + e.count * times;
   }

@@ -7,6 +7,7 @@ export const ui = $state({
   mode: "shop",
   loading: false,
   shop: null,
+  tickets: false,
   view: null,
   guide: null,
   locale: { ...mockLocale },
@@ -21,6 +22,8 @@ export function t(key) {
 
 export function setView(view) {
   if (!view) return;
+  // Only the first view of an open shop picks the page, a refresh never swaps it under the player
+  if (ui.loading) ui.tickets = !!view.shop?.tickets;
   ui.skew = view.now ? view.now * 1000 - Date.now() : 0;
   ui.view = view;
   ui.shop = view.shop ?? ui.shop;

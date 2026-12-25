@@ -1,8 +1,10 @@
 function vector3(x, y, z) return { x = x, y = y, z = z } end
 load_module("raven_lib/shared/domain/notice.lua")
 load_module("raven_lib/shared/domain/row.lua")
+load_module("raven_lib/adapters/hooks.lua")
 load_module("raven_economy/shared/catalog.lua")
 load_module("raven_economy/shared/domain/view.lua")
+load_module("raven_economy/shared/domain/tickets.lua")
 load_module("raven_economy/server/period.lua")
 load_module("raven_economy/server/usage.lua")
 EconomyTrade = {}

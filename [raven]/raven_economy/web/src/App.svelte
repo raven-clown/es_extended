@@ -6,11 +6,12 @@
   import Segmented from "./components/Segmented.svelte";
   import OfferCard from "./components/OfferCard.svelte";
   import Detail from "./components/Detail.svelte";
+  import Voucher from "./components/Voucher.svelte";
   import Guide from "./components/Guide.svelte";
   import PaneHead from "./components/PaneHead.svelte";
   import { ui, t, setView, serverNow } from "./lib/state.svelte.js";
   import { fetchNui, onNuiMessage, inGame } from "./lib/nui.js";
-  import { kindsIn, matches, stateOf, accountIcon, toneOf } from "./lib/offers.js";
+  import { kindsIn, matches, ticketsFirst, opensOn, accountIcon, toneOf } from "./lib/offers.js";
   import { fill, span, sc, money, moneyFull } from "./lib/format.js";
   import { shuffle, tileIn, tileOut, fadeBlur, remember, cssMs } from "./lib/motion.js";
   import { mockSetup, mockViews, mockGuide, mockTrade } from "./lib/mock.js";
@@ -27,16 +28,17 @@
   let closeTimer = 0;
   let resetting = $state(false);
 
-  const offers = $derived(ui.view?.offers ?? []);
+  const voucher = $derived(ui.mode === "shop" && ui.tickets);
+  const offers = $derived(voucher ? ticketsFirst(ui.view?.offers ?? []) : ui.view?.offers ?? []);
   const kinds = $derived(kindsIn(offers));
   const tabs = $derived([
     { name: "all", label: t("all"), icon: TAB_ICONS.all, count: offers.length },
     ...kinds.map((k) => ({ name: k, label: t(k), icon: TAB_ICONS[k], count: offers.filter((o) => o.kind === k).length })),
   ]);
-  const visible = $derived(offers.filter((o) => (tab === "all" || o.kind === tab) && matches(o, query.shop, ui.view)));
+  const visible = $derived(offers.filter((o) => (tab === "all" || o.kind === tab) && matches(o, query.shop, ui.view, t("tickets"))));
   const selected = $derived(offers.find((o) => o.id === selectedId) ?? null);
   const balances = $derived(Object.entries(ui.view?.accounts ?? {}));
-  const rotates = $derived(ui.shop?.rotates ? fill(t("resets"), span(ui.shop.rotates - clock)) : "");
+  const rotates = $derived(ui.shop?.rotates ? fill(t("resets"), span(ui.shop.rotates - clock, t)) : "");
   const guide = $derived(ui.mode === "guide");
   const title = $derived(sc(ui.shop?.label ?? ""));
   const subtitle = $derived(ui.shop?.description ?? "");
@@ -49,9 +51,8 @@
 
   $effect(() => {
     if (ui.loading) return;
-    if (selected && visible.includes(selected)) return;
-    const first = visible.find((o) => stateOf(o, ui.view) === "ok") ?? visible[0];
-    selectedId = first ? first.id : null;
+    if (selected && (voucher || visible.includes(selected))) return;
+    selectedId = opensOn(visible, ui.view, voucher)?.id ?? null;
   });
 
   $effect.pre(() => {
@@ -119,6 +120,7 @@
     if (replay) resetting = true;
     ui.mode = "shop";
     ui.shop = shop;
+    ui.tickets = !!shop.tickets;
     ui.view = null;
     ui.loading = true;
     tab = "all";
@@ -139,6 +141,7 @@
   }
 
   async function trade(offerId, times) {
+    const shopId = ui.shop?.id;
     let res;
     if (inGame) {
       res = await fetchNui("trade", { offer: offerId, times });
@@ -146,6 +149,8 @@
       await new Promise((r) => setTimeout(r, 450));
       res = mockTrade(ui.view, offerId, times);
     }
+    // The player can be in another shop by now
+    if (ui.shop?.id !== shopId || ui.loading) return null;
     if (res?.view) setView(res.view);
     return res;
   }
@@ -195,6 +200,27 @@
 
 {#if ui.shown}
   <div class="scrim t-scrim" class:is-open={ui.visible} class:is-closing={ui.closing}></div>
+{/if}
+
+{#if ui.shown && voucher}
+  <div class="stage">
+    <Voucher
+      offer={selected}
+      {offers}
+      {visible}
+      {title}
+      {subtitle}
+      {rotates}
+      {resetting}
+      bind:query={query.shop}
+      bind:frame
+      bind:roll={grid}
+      onpick={(id) => (selectedId = id)}
+      onclose={() => close()}
+      ontrade={trade}
+    />
+  </div>
+{:else if ui.shown}
   <div class="stage">
     <div class="frame t-modal" class:is-open={ui.visible} class:is-closing={ui.closing} bind:this={frame}>
       <div class="toolbar">
@@ -309,7 +335,7 @@
 
 {#if !inGame}
   <div class="devbar">
-    {#each ["seafood", "corner", "harbor", "fence", "guide"] as name (name)}
+    {#each ["seafood", "corner", "harbor", "fence", "yard", "guide"] as name (name)}
       <button type="button" onclick={() => mock(name)}>{name}</button>
     {/each}
     <button type="button" onclick={() => (ui.shown && !ui.closing ? close(false) : mock("seafood"))}>toggle</button>

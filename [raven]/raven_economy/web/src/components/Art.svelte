@@ -1,11 +1,11 @@
 <script>
   import Picture from "./Picture.svelte";
-  import { ui } from "../lib/state.svelte.js";
-  import { entryLabel, accountIcon, toneOf } from "../lib/offers.js";
+  import { ui, t } from "../lib/state.svelte.js";
+  import { entryLabel, iconOf, toneOf } from "../lib/offers.js";
 
   let { e } = $props();
 
-  const label = $derived(entryLabel(e, ui.view, ui.accounts));
+  const label = $derived(entryLabel(e, ui.view, ui.accounts, t("tickets")));
   const srcs = $derived.by(() => {
     if (e.t !== "item" || !ui.images) return [];
     const list = [`${ui.images}/${e.name}.png`];
@@ -15,7 +15,7 @@
 </script>
 
 <span class="art tone-{toneOf(e)}">
-  <Picture {srcs} {label} glyph={e.t === "item" ? null : accountIcon(e.name, ui.accounts)} />
+  <Picture {srcs} {label} glyph={iconOf(e, ui.accounts)} />
 </span>
 
 <style>

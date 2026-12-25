@@ -207,3 +207,55 @@ test("to_count_takes_whole_numbers_in_range", function()
     eq(Catalog.toCount(2000000000), nil)
     eq(math.type(Catalog.toCount(4.0)), "integer")
 end)
+
+local ON <const> = { tickets = true }
+
+test("an_exchange_can_give_tickets_next_to_items_and_accounts", function()
+    local c, problems = Catalog.build({ shop({ {
+        give = { { item = "scrap", count = 50 } },
+        get = { { tickets = 3 }, { item = "water" }, { account = "money", count = 10 }, { tickets = 2 } },
+    }, { sell = "fish", price = 1 } }) }, ON)
+    eq(problems, {})
+    local o = c.list[1].offers[1]
+    eq({ o.kind, o.trade, o.tickets, o.id }, { "trade", "trade", 5, "trade:scrap:>:tickets:water:money" })
+    eq({ #o.get, o.get[1] }, { 3, { t = "tickets", name = "tickets", count = 5 } })
+    eq(c.list[1].offers[2].tickets, nil)
+    eq(c.tickets, 1)
+    eq({ c.list[1].tickets, Catalog.build({ shop({ { sell = "fish", price = 1 } }) }, ON).list[1].tickets }, { true, nil })
+end)
+
+test("wrong_tickets_are_told_and_give_nothing", function()
+    local give = { { item = "scrap" } }
+    local c, problems = Catalog.build({ shop({
+        { give = give, get = { { tickets = 0 } } },
+        { give = give, get = { { tickets = -3 } } },
+        { give = give, get = { { tickets = 1.5 } } },
+        { give = give, get = { { tickets = true } } },
+        { give = give, get = { { tickets = 3, count = 2 } } },
+        { give = give, get = { { tickets = 3, item = "water" } } },
+        { give = { { tickets = 3 } }, get = give },
+        { give = give, get = { { item = "water" } }, tickets = 3 },
+        { sell = "scrap", price = 5, tickets = 3 },
+    }) }, ON)
+    eq(#c.list[1].offers, 0)
+    eq(#problems, 9)
+    for _, line in ipairs(problems) do
+        eq(line:find("tickets", 1, true) ~= nil, true, line)
+    end
+end)
+
+test("ticket_offers_are_left_out_when_they_are_off", function()
+    local offers = { { id = "t", give = { { item = "scrap" } }, get = { { tickets = 3 } } }, { sell = "fish", price = 1 } }
+    for _, defaults in ipairs({ { tickets = false }, {} }) do
+        local c, problems = Catalog.build({ shop(offers) }, defaults)
+        eq(problems, {})
+        eq({ #c.list[1].offers, c.list[1].byId.t, c.tickets, c.list[1].tickets }, { 1, nil, 1, nil })
+    end
+end)
+
+test("tickets_are_no_account_and_not_in_the_price_guide", function()
+    local c = Catalog.build({ shop({ { give = { { item = "scrap" } }, get = { { tickets = 3 } } } }) }, ON)
+    local items, accounts = Catalog.names(c.list[1].offers)
+    eq({ items, accounts }, { { scrap = true }, {} })
+    eq({ Catalog.guide(c.list[1].offers) }, { {}, 0 })
+end)

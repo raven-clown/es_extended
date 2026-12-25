@@ -1,5 +1,5 @@
 local L = Config.Locale
-local catalog = EconomyCatalog.build(Config.Shops, { max = Config.MaxTimes })
+local catalog = EconomyCatalog.build(Config.Shops, { max = Config.MaxTimes, tickets = EconomyTickets.on(Config.GangTickets) })
 
 local job = nil
 local open = nil
@@ -47,7 +47,7 @@ local function readAnswer(shop, res)
             res.message = ("%s: %s"):format(res.message, acc and acc.label or label(res.name))
         end
     end
-    res.view = res.view and EconomyView.read(shop, res.view, label, Config.Accounts, reasonText) or nil
+    res.view = res.view and EconomyView.read(shop, res.view, label, Config.Accounts, reasonText, L.ui.tickets) or nil
     return res
 end
 
@@ -122,7 +122,7 @@ local function openShop(p)
     local session = { shop = shop, point = p.point, mode = "shop" }
     open = session
     SendNUIMessage(setup())
-    SendNUIMessage({ action = "open", shop = { id = shop.id, label = shop.label, description = shop.description, icon = shop.icon } })
+    SendNUIMessage({ action = "open", shop = { id = shop.id, label = shop.label, description = shop.description, icon = shop.icon, tickets = shop.tickets } })
     SetNuiFocus(true, true)
     RavenHooks.run("Opened", shop.id)
     SetTimeout(10000, function()
@@ -150,6 +150,8 @@ local function openShop(p)
             close()
             return notify(res.message, "error", res.code)
         end
+        --@ Offers with tickets can be hidden today, so the next time this shop opens the right page is there from the start
+        shop.tickets = res.view.shop.tickets
         SendNUIMessage({ action = "view", view = res.view })
     end, shop.id, p.point)
 end

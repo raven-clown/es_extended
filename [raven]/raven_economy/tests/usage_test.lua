@@ -75,3 +75,36 @@ test("rows_from_sql_keep_their_period", function()
     eq(Usage.used(rows, "a/b", "d3"), 4)
     eq(Usage.used(rows, "a/b", "d4"), 0)
 end)
+
+test("what_is_held_counts_until_it_is_let_go", function()
+    local rows = {}
+    local s = Usage.status(daily, "a/b", rows, {}, 100, 0)
+    Usage.hold(rows, "a/b", s.period, 2)
+    eq(Usage.status(daily, "a/b", rows, {}, 100, 0).left, 3)
+    eq(Usage.current(rows, "a/b", s.period), 0, "only what is done is saved")
+    Usage.letGo(rows, "a/b", s.period, 2)
+    eq(Usage.status(daily, "a/b", rows, {}, 100, 0).left, 5)
+    Usage.hold(rows, "a/b", s.period, 2)
+    Usage.letGo(rows, "a/b", s.period, 2, true)
+    eq(Usage.current(rows, "a/b", s.period), 2)
+    eq(Usage.status(daily, "a/b", rows, {}, 100, 0).left, 3)
+end)
+
+test("a_trade_of_yesterday_does_not_touch_the_count_of_today", function()
+    local rows = {}
+    local old = Usage.status(daily, "a/b", rows, {}, 100, 0).period
+    Usage.hold(rows, "a/b", old, 2)
+    local today = Usage.status(daily, "a/b", rows, {}, DAY + 5, 0).period
+    Usage.add(rows, "a/b", today, 1)
+    Usage.letGo(rows, "a/b", old, 2, true)
+    eq(rows["a/b"], { p = today, n = 1 })
+end)
+
+test("a_count_that_was_cleared_meanwhile_starts_with_the_trade", function()
+    local rows = {}
+    local period = Usage.status(daily, "a/b", rows, {}, 100, 0).period
+    Usage.hold(rows, "a/b", period, 2)
+    rows["a/b"] = nil
+    Usage.letGo(rows, "a/b", period, 2, true)
+    eq(Usage.current(rows, "a/b", period), 2)
+end)

@@ -31,6 +31,14 @@ Config.Guide = {
 --@ Most times one offer can run in a single trade when the offer sets no max. Default | 100 @number
 Config.MaxTimes = 100
 
+--@ Offers that give tickets to the gang of the player, get = { { tickets = 3 } }. Only members with the right ticket_trade can use
+--@ them. They need raven_gangsystem 1.6.0 or newer with tickets on there, without it these offers are hidden and refused.
+--@ Another gang script goes into config/functions/config.gangs.server.lua
+--@ enabled = false leaves them out of every shop
+Config.GangTickets = {
+    enabled = true,
+}
+
 --@ When daily and weekly limits, stock and rotations reset. Weekly resets on Monday
 --@ at          "HH:MM". Offers can set their own resetAt
 --@ utcOffset   hours ahead of UTC, for example 7 for Thailand. nil uses the server clock

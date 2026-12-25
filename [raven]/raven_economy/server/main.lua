@@ -1,4 +1,4 @@
-local Catalog, Period, Usage, Trade, View = EconomyCatalog, EconomyPeriod, EconomyUsage, EconomyTrade, EconomyView
+local Catalog, Period, Usage, Trade, View, Tickets = EconomyCatalog, EconomyPeriod, EconomyUsage, EconomyTrade, EconomyView, EconomyTickets
 local L = Config.Locale
 
 local SLACK <const> = tonumber(Config.Slack) or 2.0
@@ -6,7 +6,11 @@ local BURST <const> = Config.RateLimit and tonumber(Config.RateLimit.burst) or 4
 local REFILL <const> = Config.RateLimit and tonumber(Config.RateLimit.refill) or 600
 local REFRESH_GAP <const> = 1000
 
-local catalog, problems = Catalog.build(Config.Shops, { max = Config.MaxTimes, resetAt = Catalog.parseAt(Config.Reset and Config.Reset.at) or 0 })
+local ticketsOn, ticketProblem = Tickets.on(Config.GangTickets)
+local catalog, problems = Catalog.build(Config.Shops, { max = Config.MaxTimes, resetAt = Catalog.parseAt(Config.Reset and Config.Reset.at) or 0, tickets = ticketsOn })
+if ticketProblem and catalog.tickets > 0 then
+    problems[#problems + 1] = ticketProblem
+end
 local offset = (Config.Reset and tonumber(Config.Reset.utcOffset)) and math.floor(Config.Reset.utcOffset * 3600) or nil
 
 local global = {}
@@ -60,6 +64,7 @@ local function tellMissing(shop, missing, skipped)
 end
 
 local function checkItems()
+    local tickets = false
     for _, shop in ipairs(catalog.list) do
         local keep, byId = {}, {}
         local missing, seen = {}, {}
@@ -82,8 +87,10 @@ local function checkItems()
             end
         end
         shop.offers, shop.byId = keep, byId
+        tickets = tickets or Tickets.any(keep)
         tellMissing(shop, missing, #shop.all - #keep)
     end
+    RavenHooks.run("TicketTrade", tickets)
 end
 
 local function loadItems(timeout)
@@ -136,12 +143,25 @@ local function release(identifier)
     players[identifier] = nil
 end
 
+--@ The counts of somebody who leaves stay until their last trade and every write is done
+local function keep(owner)
+    writing[owner] = (writing[owner] or 0) + 1
+end
+
+local function letGo(owner)
+    writing[owner] = writing[owner] - 1
+    if writing[owner] <= 0 then
+        writing[owner] = nil
+        release(owner)
+    end
+end
+
 local function save(rows, scope, owner, period)
     local used = Usage.current(rows, scope, period)
     if not used then
         return
     end
-    writing[owner] = (writing[owner] or 0) + 1
+    keep(owner)
     CreateThread(function()
         local ok, err = pcall(Config.DatabaseSaveUsage, scope, owner, period, used)
         if not ok then
@@ -158,11 +178,7 @@ local function save(rows, scope, owner, period)
             Console.each("error", "limits", "it is lost that %s used %s %d times: %s", owner, scope, used, tostring(err))
             Config.FrameworkLog("default", "Economy usage not saved", "red", ("%s %s used %d"):format(scope, owner, used))
         end
-        writing[owner] = writing[owner] - 1
-        if writing[owner] <= 0 then
-            writing[owner] = nil
-            release(owner)
-        end
+        letGo(owner)
     end)
 end
 
@@ -208,6 +224,14 @@ local function locked(src, offer)
     return nil
 end
 
+--@ Only asked for offers that give tickets
+local function ticketGang(src, offers)
+    if not Tickets.any(offers) then
+        return nil
+    end
+    return RavenHooks.ask("TicketGang", nil, src)
+end
+
 local function itemLabel(name)
     local def = items[name]
     return def and def.label or name
@@ -233,10 +257,12 @@ local function buildView(src, player, shop, rows)
     for name in pairs(accounts) do
         money[name] = player.money(name) or 0
     end
+    local gang, forGang = ticketGang(src, active), false
     for _, offer in ipairs(active) do
-        local why = locked(src, offer)
-        if not (why and offer.hideLocked) then
+        local why = locked(src, offer) or Tickets.why(offer, gang)
+        if Tickets.shown(offer, gang) and not (why and offer.hideLocked) then
             local s = Usage.status(offer, Usage.scope(shop.id, offer.id), rows, global, now, tz)
+            forGang = forGang or offer.tickets ~= nil
             offers[#offers + 1] = {
                 place = offer.place,
                 left = s.left,
@@ -246,10 +272,11 @@ local function buildView(src, player, shop, rows)
             }
         end
     end
-    return View.pack(now, rotates, offers, have, money)
+    return View.pack(now, rotates, offers, have, money, forGang and gang or nil)
 end
 
-local function log(src, player, shop, offer, times, give, get)
+---@param actor integer|string The id of the player, or the identifier of somebody who left
+local function log(actor, player, shop, offer, times, give, get, gang)
     local function line(list)
         local parts = {}
         for i = 1, #list do
@@ -258,6 +285,9 @@ local function log(src, player, shop, offer, times, give, get)
         return table.concat(parts, ", ")
     end
     local message = ("%s / %s x%d\ngave: %s\ngot: %s"):format(shop.id, offer.id, times, line(give), line(get))
+    if gang then
+        message = ("%s\ngang: %s (%s)"):format(message, gang.name, gang.id)
+    end
     local category = Config.LogCategory
     if type(category) == "string" and category ~= "" and GetResourceState("raven_logs") == "started" then
         pcall(function()
@@ -266,12 +296,12 @@ local function log(src, player, shop, offer, times, give, get)
                 event = "economy:" .. offer.trade,
                 title = ("%s: %s"):format(shop.label, View.label(offer, itemLabel, Config.Accounts)),
                 message = message,
-                actor = src,
-                data = { shop = shop.id, offer = offer.id, times = times, give = give, get = get },
+                actor = actor,
+                data = { shop = shop.id, offer = offer.id, times = times, give = give, get = get, gang = gang and gang.id or nil },
             })
         end)
     elseif Config.DiscordLog then
-        Config.FrameworkLog(Config.DiscordLog, "Economy trade", "default", ("%s (%s)\n%s"):format(player.name(), player.identifier, message), src)
+        Config.FrameworkLog(Config.DiscordLog, "Economy trade", "default", ("%s (%s)\n%s"):format(player.name(), player.identifier, message), actor)
     end
 end
 
@@ -358,6 +388,38 @@ Config.FrameworkAnswer("raven_economy:refresh", function(src, cb, shopId, pointI
     openView(src, cb, shopId, pointIndex)
 end)
 
+--@ Trades that wait for the gang system
+local pending = {}
+
+--@ Lets Trade.run reach the tickets of a gang. The answer takes a moment, so the item history is told again where the next moves
+--@ come from. Somebody who left meanwhile stays gone for this trade, also when they are back before it ends
+local function giveTo(gang, src, player, shop, ledger, what)
+    local open = { src = src, left = false, text = ("%s (%s) at %s, %s, gang %s"):format(player.name(), player.identifier, shop.id, what, gang.id) }
+    pending[open] = true
+    local function ask(name)
+        return function(count)
+            local moved, why = Config.Hooks[name](gang.id, count, player.name(), shop.label)
+            Config.FrameworkLedger(ledger)
+            return moved, why
+        end
+    end
+    player.addTickets, player.removeTickets = ask("GiveTickets"), ask("TakeTickets")
+    player.gone = function()
+        return open.left or not stillHere(src, player)
+    end
+    return open
+end
+
+AddEventHandler("onResourceStop", function(name)
+    if name ~= GetCurrentResourceName() then
+        return
+    end
+    for open in pairs(pending) do
+        Console.warning("trade", "stopped in the middle of a trade, look whether the gang got its tickets: %s", open.text)
+        Config.FrameworkLog("default", "Economy trade not finished", "red", open.text)
+    end
+end)
+
 local function trade(src, cb, shopId, pointIndex, offerId, times)
     local shop, player, why = playerShop(src, shopId, pointIndex)
     if not shop then
@@ -404,6 +466,11 @@ local function trade(src, cb, shopId, pointIndex, offerId, times)
     if not stillHere(src, player) then
         return refuse(cb, "failed")
     end
+    local gang = ticketGang(src, { offer })
+    local gangWhy = Tickets.why(offer, gang)
+    if gangWhy then
+        return deny(gangWhy)
+    end
 
     local scope = Usage.scope(shop.id, offer.id)
     local status = Usage.status(offer, scope, rows, global, now, tz)
@@ -420,13 +487,54 @@ local function trade(src, cb, shopId, pointIndex, offerId, times)
         return deny("failed")
     end
 
-    Config.FrameworkLedger({ place = "economy:" .. shop.id, reason = offer.id })
-    local ok, reason, name, broken = Trade.run(player, give, get, items, ("Economy %s/%s"):format(shop.id, offer.id))
-    Config.FrameworkLedger({})
+    local ledger = { place = "economy:" .. shop.id, reason = offer.id }
+    local open = gang and giveTo(gang, src, player, shop, ledger, ("%s: %s for %s"):format(offer.id, json.encode(give), json.encode(get)))
 
+    local counts = {}
+    if offer.limit then
+        counts[1] = { rows = rows, owner = player.identifier }
+    end
+    if offer.stock then
+        counts[#counts + 1] = { rows = global, owner = "*" }
+    end
+    keep(player.identifier)
+    for _, count in ipairs(counts) do
+        Usage.hold(count.rows, scope, status.period, times)
+    end
+    Config.FrameworkLedger(ledger)
+    local ran, ok, reason, name, broken = pcall(Trade.run, player, give, get, items, ("Economy %s/%s"):format(shop.id, offer.id))
+    Config.FrameworkLedger({})
+    for _, count in ipairs(counts) do
+        Usage.letGo(count.rows, scope, status.period, times, ran and ok)
+        if ran and ok then
+            save(count.rows, scope, count.owner, status.period)
+        end
+    end
+    letGo(player.identifier)
+    local gone = open and player.gone()
+    if open then
+        pending[open] = nil
+    end
+    if not ran then
+        error(ok, 0)
+    end
+
+    if reason == "unclear" then
+        Console.error("gangs", "Config.Hooks.GiveTickets has to answer how many tickets were added, a whole number up to the count it was given")
+    end
     if broken and #broken > 0 then
-        Console.error("trade", "%s (%s) did not get everything back at %s, offer %s: %s", player.name(), player.identifier, shop.id, offer.id, json.encode(broken))
-        Config.FrameworkLog("default", "Economy refund incomplete", "red", ("%s %s/%s %s"):format(player.identifier, shop.id, offer.id, json.encode(broken)), player.identifier)
+        if ok then
+            Console.error("trade", "%s (%s) left before getting everything at %s, offer %s: %s", player.name(), player.identifier, shop.id, offer.id, json.encode(broken))
+        else
+            Console.error("trade", "%s (%s) did not get everything back at %s, offer %s: %s", player.name(), player.identifier, shop.id, offer.id, json.encode(broken))
+        end
+        Config.FrameworkLog("default", ok and "Economy reward missing" or "Economy refund incomplete", "red", ("%s %s/%s %s"):format(player.identifier, shop.id, offer.id, json.encode(broken)), player.identifier)
+    end
+    if gone then
+        if ok then
+            pcall(log, player.identifier, player, shop, offer, times, give, get, gang)
+        end
+        return refuse(cb, "failed")
     end
     if not ok then
         local res = { ok = false, reason = reasonCode(L[reason] and reason or "failed"), name = reason == "missing" and name or nil }
@@ -434,16 +542,7 @@ local function trade(src, cb, shopId, pointIndex, offerId, times)
         return cb(res)
     end
 
-    if offer.limit then
-        Usage.add(rows, scope, status.period, times)
-        save(rows, scope, player.identifier, status.period)
-    end
-    if offer.stock then
-        Usage.add(global, scope, status.period, times)
-        save(global, scope, "*", status.period)
-    end
-
-    pcall(log, src, player, shop, offer, times, give, get)
+    pcall(log, src, player, shop, offer, times, give, get, gang)
     RavenHooks.run("OnTrade", src, shop, offer, times)
     local viewOk, view = pcall(buildView, src, player, shop, rows)
     cb({ ok = true, view = viewOk and view or nil })
@@ -475,6 +574,9 @@ end)
 local function forget(src)
     local identifier = owners[src]
     owners[src] = nil
+    for open in pairs(pending) do
+        open.left = open.left or open.src == src
+    end
     if identifier then
         release(identifier)
     end
