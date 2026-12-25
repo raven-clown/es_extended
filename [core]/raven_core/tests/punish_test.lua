@@ -131,11 +131,77 @@ test("a_report_is_a_log_until_its_reason_is_named", function()
         eq(Core.Report(7, "crafting", "x"), true)
     end
     eq({ #printed, #dropped, #banned }, { 50, 0, 0 }, "many of them do not add up to a ban")
-    eq(Core.Report(7, "crafting", "y"), false, "held back, the caller keeps its own line")
+    eq(Core.Report(7, "crafting", "y"), true)
     eq(#printed, 50)
     boot({ Action = "log", Actions = { crafting = "kick" } })
     Core.Report("7", "crafting", "x")
     eq(#dropped, 1)
+end)
+
+test("a_burst_of_reports_kicks_once", function()
+    boot({ Actions = { crafting = "kick" } })
+    for _ = 1, 50 do eq(Core.Report(7, "crafting", "x"), true) end
+    eq({ #dropped, #printed }, { 1, 2 })
+    now = now + 20000
+    Core.Report(7, "crafting", "still here")
+    eq({ #dropped, #printed }, { 1, 3 }, "who stays is still written down")
+    source = 7
+    TriggerEvent("playerDropped")
+    Core.Report(7, "crafting", "x")
+    eq(#dropped, 2, "the next player with this id")
+end)
+
+test("a_long_detail_is_not_cut_inside_a_letter", function()
+    boot({})
+    local timers = {}
+    SetTimeout = function(_, fn) timers[#timers + 1] = fn end
+    Core.Report(7, "crafting", "a")
+    Core.Report(7, "crafting", "x" .. ("ก"):rep(40))
+    Core.Report(7, "crafting", "b")
+    now = now + 10001
+    timers[1]()
+    eq(printed[2]:match("crafting: (.+)$"), "x" .. ("ก"):rep(29) .. "; b (2 reports since the last line)")
+end)
+
+test("reports_during_the_cooldown_become_one_line_at_its_end", function()
+    boot({})
+    local timers = {}
+    SetTimeout = function(ms, fn) timers[#timers + 1] = { ms, fn } end
+    eq(Core.Report(7, "crafting", "a"), true)
+    now = now + 4000
+    for i = 1, 20 do eq(Core.Report(7, "crafting", "b" .. i), true) end
+    eq({ #printed, #timers, timers[1][1] }, { 1, 1, 6001 })
+    now = now + 6001
+    timers[1][2]()
+    eq(#printed, 2)
+    eq(printed[2]:match("crafting: (.+)$"), "b1; b2; b3; b4; b20 (20 reports since the last line)")
+    Core.Report(7, "crafting", "c")
+    now = now + 10001
+    timers[2][2]()
+    eq(printed[3]:match("crafting: (.+)$"), "c", "a single one reads like any other")
+    now = now + 10001
+    Core.Report(7, "crafting", "d")
+    eq({ #printed, #timers }, { 4, 2 }, "nothing waits, nothing is held")
+end)
+
+test("held_reports_are_written_when_the_player_leaves", function()
+    boot({})
+    local timers = {}
+    SetTimeout = function(_, fn) timers[#timers + 1] = fn end
+    Core.Report(7, "crafting", "a")
+    Core.Report(7, "crafting", "b")
+    Core.Report(7, "crafting", "b")
+    Core.Report(7, "optimize")
+    Core.Report(7, "optimize")
+    source = 7
+    TriggerEvent("playerDropped")
+    eq(#printed, 4)
+    now = now + 20000
+    timers[1]()
+    timers[2]()
+    eq(#printed, 4, "once")
+    table.sort(printed)
+    eq(printed[2]:match("crafting: (.+)$"), "b (2 reports since the last line)")
 end)
 
 test("a_report_that_does_not_fit_is_not_taken", function()

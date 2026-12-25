@@ -50,18 +50,18 @@ Actions = {
 | Movement | `teleport`, `speed`, `fly` | Positions compared between scan rounds. Needs `Strikes` rounds in a row |
 | Abilities | `superjump`, `noclip`, `damageModifier` | Read from synced ped state |
 | Vitals | `godmode`, `invisible`, `armour`, `health` | `MaxArmour`, `MaxHealth` |
-| Weapons | `weapon`, `ammo` | Weapon in hand must be in the server loadout. `Whitelist` for weapons other resources hand out |
+| Weapons | `weapon`, `weaponHit`, `ammo` | Weapon in hand must be in the server loadout. `Whitelist` for weapons other resources hand out. `weaponHit` is off by default, see [Weapons on every hit](#weapons-on-every-hit) |
 | Network events | `weaponEvent`, `clearTasks`, `explosion`, `explosiveMelee`, `particle*`, `fire*`, `projectile*`, `damage` | Blocked before other players receive them |
 | Melee | `fastMelee`, `meleeReach` | Log only by default, see [Melee](#melee) |
 | Other players | `clearTasksPlayer` | Soft task clears aimed at another player's ped. Log only by default |
 | Honeypot | `honeypot` | Fake net events only a cheat menu sends, see [Honeypot](#honeypot) |
 | Secured events | `secureEvent` | Raised by events other resources registered with `secureEvent`, each picks its own action, see [Secured net events](api.md#secured-net-events) |
 | Farming | `farmEarly`, `farmFar`, `farmUnstarted` | Raised by the [farm timing](#farm-timing) API |
-| Entities | `entity`, `entitySpam`, `entityLimit`, `entityUnauthorized`, `pedClone`, `vehicle` | Per type modes `allow`, `authorize`, `block` |
+| Entities | `entity`, `entitySpam`, `entityLimit`, `entityUnauthorized`, `pedClone`, `vehicle`, `entityModel`, `entityAmbient` | Per type modes `allow`, `authorize`, `block`. The last two are off by default, see [Model lists](#model-lists) and [Random peds and traffic](#random-peds-and-traffic) |
 | Appearance | `pedmodel`, `skin`, `skinSubmit`, `skinReport`, `weaponskin`, `weaponskin_self`, `weaponskinReport` | See [Skin and outfits](skin-and-outfits.md) and [Weapon skins](weapon-skins.md) |
 | State bags | `statebag` | Client writes to the skin and weapon skin signature state bags are reverted |
 | Dimensions | `portal` | Portal use is checked against position and access |
-| Raven resources | `crafting`, `gameshop`, `minigames`, `optimize`, `stealjobs` | Raised by the resource with that name through the [`report`](api.md) export. They stay on `log` until `Actions` names them, whatever `Action` says |
+| Raven resources | `crafting`, `gameshop`, `minigames`, `optimize`, `stealjobs`, `billing`, `gangsystem`, `phone` | Raised by the resource with that name through the [`report`](api.md) export. They stay on `log` until `Actions` names them, whatever `Action` says |
 
 The scan visits every player once per `Scan.Interval` (3 seconds), `Scan.Slice` players per frame, so the cost per frame stays flat as the player count grows.
 
@@ -103,18 +103,54 @@ exports.raven_core:authorizeEntity(playerId, `prop_box`, 3, 30000) -- three with
 
 `Lockdown = 'relaxed'` goes further and stops clients from creating any script entity in the listed routing buckets. Turn it on only after every garage and shop spawns vehicles on the server with `ESX.OneSync.SpawnVehicle`.
 
+### Model lists
+
+`Entities.BlockedModels` is your own list of models nobody may create. `Entities.BlockedSets` turns ready lists on, each with its own switch. All are off by default:
+
+| List | What is in it |
+| --- | --- |
+| `hugeVehicles` | Planes, airships and the submarine, 35 meters and longer. The game makes some of these itself, they stay away too |
+| `hugeScenery` | Ships, dock cranes, big wheels and windmills |
+| `trackPieces` | Ramps, loops, tubes, road pieces, building blocks and giant balls of the stunt races, jumps of the arena |
+
+The lists are in `config/server/modelsets.lua`. Change them, or add one of your own and turn it on by its name. A player who tries is reported as `entityModel`, which stays a log until `Actions` names it. Unlike `BlockedModels`, a list lets through what `authorizeEntity` or `allowServerEntity` allowed, so a race script can keep its track.
+
+### Random peds and traffic
+
+`Entities.Ambient` limits random peds and vehicles on servers that have none. It is off by default and only works without random peds and traffic. The core sees that by `onesync_population false` in server.cfg, or by the values of `Config.Multipliers` all being 0. When a script of yours turns them off, set `Ambient.TurnedOff = true`. In every other case the check stays off and the console says so.
+
+A few can still come from the game or from a script that lets go of an entity at once, so `Burst` and `Refill` give each player a quota. What `authorizeEntity` allowed does not count. Over it the player is reported as `entityAmbient`, a log until `Actions` names it. `Block = true` also refuses them. The first 30 seconds after a character is loaded do not count, and neither do dimensions with `population = true`.
+
 ### Cleaning up after a cheater
 
 `Entities.CleanUp = true` deletes the peds, vehicles and objects a player's client scripts created when a check kicks or bans that player. It is off by default. A flag that is only logged deletes nothing, and neither does a kick or ban by staff.
 
 These stay: entities made with `ESX.OneSync` or `CreateVehicleServerSetter`, entities allowed with `authorizeEntity`, and vehicles another player sits in.
 
-Two things look the same as an entity of the player and go too:
+With `Entities.Ambient` on, the random peds and vehicles of that player go as well. Two things look the same as an entity of the player and go too:
 
 - What a server script creates with `CreateObject`, `CreatePed` or `CreateVehicle`, because the game of a player close by creates it. Allow it right before: `exports.raven_core:allowServerEntity(model)`
 - Props of the map the player knocked loose
 
 Leave it off when one of your scripts creates vehicles that players own on their client without `authorizeEntity`.
+
+## Weapons on every hit
+
+`Weapons.OnHit` checks the weapon of every hit. It is off by default:
+
+```lua
+OnHit = { Enabled = true, Hits = 3, Window = 30000, Grace = 5000, Block = false },
+```
+
+`Hits` hits within `Window` ms with weapons the server loadout does not have report the player as `weaponHit`, a log until `Actions` names it. `Block = true` also cancels the hits from then on. These never count:
+
+- Hits by peds, which come from the game of a player close by
+- Vehicle weapons, collisions and fire
+- A weapon the server took away less than `Grace` ms ago, and every weapon for that long after a character is loaded
+- Bombs and mines that go off after the player has none left
+- Weapons in `Whitelist`, admins, and players exempted with `'weapon'`
+
+It does nothing with `Config.CustomInventory`, the core does not know who owns which weapon then.
 
 ## Melee
 
@@ -134,6 +170,27 @@ A cheat menu clears another player's tasks to freeze them, pull them out of a ve
 `Events.Explosions.Burst` and `Refill` cap every explosion a player causes. `TypeLimits` adds a quota per explosion type on top, so weapons that only fire a few times a minute in normal play get a tight cap of their own while cars, pumps and barrels keep the shared one. The default set covers grenades, the grenade launcher, sticky and pipe bombs, rockets, tank shells, the explosive bullet type, plane rockets, the railgun and fireworks. An explosion over its type's quota is cancelled and flagged as `explosion` with `too many of this type`.
 
 Leave `TypeLimits` out to use the default set, set it to `false` to turn it off, or list your own `[type] = { Burst, Refill }`. A listed table replaces the default set, so copy the entries you want to keep. Servers with custom weapons that fire faster than these need a higher `Burst` or a shorter `Refill` for their type. The type number is in the detail of every explosion flag.
+
+## Events of the game no script sees
+
+Some events between players never reach a script. The server itself can throw them away. `Events.EngineBlock` lists the ones you do not want, it is empty by default:
+
+```lua
+EngineBlock = {
+    GIVE_PICKUP_REWARDS_EVENT = true,
+},
+```
+
+raven_core needs the right to do that in `server.cfg`:
+
+```cfg
+add_ace resource.raven_core command.block_net_game_event allow
+add_ace resource.raven_core command.unblock_net_game_event allow
+```
+
+The second line is for names you take out again. Without it they work again only after the server restarted.
+
+Turn on one name at a time and play on it for a while, a script of yours may need it. The console tells you about a name the game does not have. Names the game can not work without are refused, and a name the core checks on its own gets a warning, because that check sees nothing any more. Nobody is reported for a blocked event, it just does not happen.
 
 ## Honeypot
 

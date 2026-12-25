@@ -3,7 +3,7 @@ fx_version 'cerulean'
 game 'gta5'
 description 'raven_core, a framework core based on ESX Legacy'
 lua54 'yes'
-version '3.11.0'
+version '3.12.0'
 
 shared_scripts {
     'locale.lua',
@@ -68,7 +68,11 @@ server_scripts {
     'server/modules/paycheck.lua',
     'server/modules/leftovers.lua',
     'server/modules/punish.lua',
+    'server/modules/ambient.lua',
+    'server/modules/modelsets.lua',
     'server/modules/anticheat.lua',
+    'server/modules/weaponhits.lua',
+    'server/modules/engineblock.lua',
     'server/modules/explosions.lua',
     'server/modules/combat.lua',
     'server/modules/honeypot.lua',
