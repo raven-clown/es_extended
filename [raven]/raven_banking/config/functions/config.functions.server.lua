@@ -12,9 +12,28 @@ Config.Hooks.WillOpen = function(playerId, place)
     return true
 end
 
---@ Before money moves. action is "deposit", "withdraw", "transfer" or "envelope", target is the account a transfer goes to
+--@ Before money moves. action is "deposit", "withdraw", "transfer", "envelope" or "bill", target is the account a transfer goes to.
+--@ The default asks raven_billing, while it runs, whether somebody with open bills may send money out of their main account or their
+--@ savings to others
 Config.Hooks.WillMove = function(playerId, action, account, amount, target)
+    local sends = action == "envelope" or action == "transfer" and not (target and target.owner == account.owner)
+    local act = account.kind == "main" and "bank" or account.kind == "personal" and "savings"
+    if sends and act and GetResourceState("raven_billing") == "started" then
+        local ok, blocked, why = pcall(function()
+            return exports.raven_billing:isBlocked(playerId, act, amount)
+        end)
+        if ok and blocked then
+            return false, why
+        end
+    end
     return true
+end
+
+--@ A transfer that repeats out of the main account only goes out while its player is here. Return true when one out of another account
+--@ has to wait for the player as well. By default that is savings that go to somebody else while raven_billing runs, because
+--@ WillMove can only ask about open bills of somebody who is here
+Config.Hooks.WaitsForOwner = function(account, target)
+    return account.kind == "personal" and target.owner ~= account.owner and GetResourceState("raven_billing") == "started"
 end
 
 --@ Before a new account of the kind is opened

@@ -88,7 +88,7 @@ local function tell(row)
     local holder = People.find(row.holder)
     local players = Members.watchers({ id = row.account_id, kind = row.account_kind, owner = row.holder })
     TriggerEvent(EVENT, {
-        id = row.id, at = row.id and M.at(row.id) or os.time(), account = row.account, owner = row.holder, identifier = not Rights.jobOf(row.holder) and row.holder or nil,
+        id = row.id, at = row.id and M.at(row.id) or os.time(), account = row.account, owner = row.holder, identifier = not Rights.isGroup(row.holder) and row.holder or nil,
         kind = M.KINDS[row.kind], amount = row.amount, fee = row.fee or 0, after = row.after, note = row.note ~= "" and row.note or nil,
         number = Changes.number(row), person = Changes.person(row, row.holder), players = players,
         own = holder ~= nil and holder.uid == row.uid and row.kind ~= M.KIND.refund,

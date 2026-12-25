@@ -213,6 +213,20 @@ function Config.FrameworkFlag(playerId, detail)
     exports.raven_core:flag(playerId, "banking", detail)
 end
 
+--@ Something that looks like cheating but can happen to anybody, like using the bank right after staff teleported them away. The
+--@ anti-cheat of the core only logs it, unless its Actions say something else for the reason
+---@return boolean told When false the bank writes it to the console
+function Config.FrameworkReport(playerId, reason, detail)
+    if GetResourceState("raven_core") ~= "started" then
+        return false
+    end
+    --@ raven_core before 3.11.0 has no report. flag would follow Action there and could ban
+    local ok, taken = pcall(function()
+        return exports.raven_core:report(playerId, reason, detail)
+    end)
+    return ok and taken == true
+end
+
 local notice = RavenNotice.new(Config.Locale)
 
 --@ A text of config.locale.lua as the number that is sent instead of it

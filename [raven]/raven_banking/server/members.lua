@@ -34,20 +34,85 @@ function Members.lately(person, player)
     return job and Members.who(person, { job = job.job, grade = job.grade, duty = true }) or nil
 end
 
-local function judge(row, who, features)
+--@ What a gang lets one of its members do, nil for everybody else and while the gangs are not known yet
+local function mayOf(identifier, owner)
+    local id = Rights.gangOf(owner)
+    return id and RavenHooks.ask("GangsReady", false) and RavenHooks.ask("GangMay", nil, identifier, id) or nil
+end
+
+--@ Whether somebody only has no right in the account of a gang because of how things are with the gang right now
+---@param right string
+---@param features table Of the channel it is about
+---@return string|nil doubt "unsure" while it can not be asked, "resting" while it is disbanded, nil when they really may not
+function Members.doubt(person, account, right, features)
+    local id, kind = Rights.gangOf(account.owner), book.kind(account.kind)
+    if not id or not kind or not kind.gangs or not features.gang then
+        return nil
+    end
+    if not RavenHooks.ask("GangsReady", false) then
+        return "unsure"
+    end
+    local may = RavenHooks.ask("GangMay", nil, person.identifier, id)
+    if may == nil then
+        return "unsure"
+    end
+    if may then
+        --@ It answered a moment too late
+        local access = Rights.gang(kind.gangs, may)
+        return access and Rights.has(access.rights, right) and "unsure" or nil
+    end
+    local gang = RavenHooks.ask("Gang", nil, id)
+    if gang == nil then
+        return "unsure"
+    end
+    return not gang and "resting" or nil
+end
+
+---@param mays table<string, table>|nil What was asked for a moment ago, by owner
+local function judge(row, who, features, mays)
     local kind = row and book.kind(row.kind)
     if not kind then
         return nil
+    end
+    if kind.gangs and features.gang then
+        row.gang = mays and mays[row.owner] or mayOf(who.identifier, row.owner)
     end
     Accounts.tidy(row).access = Rights.access(kind, row, who, features, os.time())
     return row.access and row or nil
 end
 
+--@ The accounts of gangs a player gets at, the owners of them and what they may do
+local function gangsOf(who, features)
+    local owners, mays, kind = {}, {}, features.gang and book.gangs
+    for _, id in ipairs(kind and RavenHooks.ask("GangsReady", false) and RavenHooks.ask("GangsOf", {}, who.identifier) or {}) do
+        local owner = Rights.gangOwner(id)
+        local may = mayOf(who.identifier, owner)
+        if may and Rights.gang(kind.gangs, may) then
+            owners[#owners + 1], mays[owner] = owner, may
+        end
+    end
+    return owners, mays
+end
+
+--@ The first member who looks makes the account of their gang
+local function reachOf(who, gangs)
+    local rows, there = Config.DatabaseReach(who, gangs), {}
+    for _, row in ipairs(rows) do
+        there[row.owner] = true
+    end
+    local made = false
+    for _, owner in ipairs(gangs) do
+        made = not there[owner] and Accounts.ofGang(Rights.gangOf(owner)) ~= nil or made
+    end
+    return made and Config.DatabaseReach(who, gangs) or rows
+end
+
 --@ Every account the player can use with their access, the main one first and their own before the ones of others
 function Members.reach(who, features)
     local main, own, others = {}, {}, {}
-    for _, row in ipairs(Config.DatabaseReach(who)) do
-        if judge(row, who, features) then
+    local gangs, mays = gangsOf(who, features)
+    for _, row in ipairs(reachOf(who, gangs)) do
+        if judge(row, who, features, mays) then
             local list = row.kind == "main" and main or row.access.role == "owner" and own or others
             list[#list + 1] = row
         end
@@ -67,15 +132,18 @@ function Members.frozen(account, features)
     return features.freeze and (account.frozen or 0) > 0
 end
 
---@ Whose account it is, for others to read: the name of a person, or the label of a job
+--@ Whose account it is, for others to read: the name of a person or a gang, or the label of a job
 function Members.whose(kind, owner, person, name, full)
     local job = Rights.jobOf(owner)
-    if not job then
+    if not job and not Rights.gangOf(owner) then
         return Members.named(person, full)
     end
-    kind = kind and book.kind(kind) or book.kindOfJob(job)
-    local entry = kind and kind.jobs and kind.jobs[job]
-    local label = entry and entry.label or job
+    local label = person and person ~= "" and person or owner
+    if job then
+        kind = kind and book.kind(kind) or book.kindOfJob(job)
+        local entry = kind and kind.jobs and kind.jobs[job]
+        label = entry and entry.label or job
+    end
     return name and name ~= "" and ("%s, %s"):format(label, name) or label
 end
 
@@ -129,6 +197,9 @@ function Members.bosses(account)
         end
         return out
     end
+    if kind.gangs then
+        return Members.watchers(account, "settings")
+    end
     local owner = Config.FrameworkPlayerOf(account.owner)
     out[1] = owner and owner.source or nil
     for _, row in ipairs(kind.share and Config.DatabaseMembers(account.id) or {}) do
@@ -160,7 +231,7 @@ function Members.watchers(account, right)
         end
         seen[player.source] = true
         local person = People.find(player.identifier)
-        local row = { owner = account.owner, member = person and byUid[person.uid], grade = changed[player.grade or 0] }
+        local row = { owner = account.owner, member = person and byUid[person.uid], grade = changed[player.grade or 0], gang = kind.gangs and mayOf(player.identifier, account.owner) }
         local access = person and Rights.access(kind, row, Members.who(person, player), features, os.time())
         if access and Rights.has(access.rights, right or "see") then
             out[#out + 1] = player.source
@@ -171,6 +242,10 @@ function Members.watchers(account, right)
             changed[row.grade] = row
         end
         for _, playerId in ipairs(Config.FrameworkAtJob(job)) do
+            look(Config.FrameworkPlayer(playerId))
+        end
+    elseif kind.gangs then
+        for _, playerId in ipairs(features.gang and RavenHooks.ask("GangOnline", {}, Rights.gangOf(account.owner)) or {}) do
             look(Config.FrameworkPlayer(playerId))
         end
     else

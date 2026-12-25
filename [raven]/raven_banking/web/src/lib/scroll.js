@@ -12,12 +12,14 @@ export function more(node) {
   const children = new MutationObserver(watch);
   children.observe(node, { childList: true });
   node.addEventListener("scroll", look, { passive: true });
+  node.addEventListener("transitionend", look);
   watch();
   return {
     destroy() {
       sizes.disconnect();
       children.disconnect();
       node.removeEventListener("scroll", look);
+      node.removeEventListener("transitionend", look);
     },
   };
 }

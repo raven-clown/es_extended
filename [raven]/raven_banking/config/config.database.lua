@@ -514,16 +514,21 @@ local function reachOf(row)
     return row
 end
 
---@ Every open account a player has something to do with: their own, the ones of their job, and the ones they are a member of
+--@ Every open account a player has something to do with: their own, the ones of their job and their gangs, and the ones they are a member of
 ---@param who table { identifier, uid, jobOwner = owner of the accounts of their job or "", grade }
-function Config.DatabaseReach(who)
+---@param gangs string[] Owners of the accounts of their gangs
+function Config.DatabaseReach(who, gangs)
+    local marks, values = { "?", "?" }, { who.identifier, who.jobOwner }
+    for i, owner in ipairs(gangs) do
+        marks[i + 2], values[i + 2] = "?", owner
+    end
+    table.move({ who.uid, who.uid, who.grade, who.jobOwner, M.OPEN }, 1, 5, #values + 1, values)
     local rows = ask("query", ([[
         SELECT %s FROM (
-            SELECT `id` FROM `%s` WHERE `owner` = ?
-            UNION SELECT `id` FROM `%s` WHERE `owner` = ?
+            SELECT `id` FROM `%s` WHERE `owner` IN (%s)
             UNION SELECT `account` FROM `%s` WHERE `uid` = ? AND `state` = %d
         ) i JOIN `%s` a ON a.`id` = i.`id` %s WHERE a.`state` = ? ORDER BY a.`id`
-    ]]):format(REACH, ACCOUNTS, ACCOUNTS, MEMBERS, R.MEMBER, ACCOUNTS, JOINS), { who.identifier, who.jobOwner, who.uid, who.uid, who.grade, who.jobOwner, M.OPEN }) or {}
+    ]]):format(REACH, ACCOUNTS, table.concat(marks, ", "), MEMBERS, R.MEMBER, ACCOUNTS, JOINS), values) or {}
     for i = 1, #rows do
         reachOf(rows[i])
     end
@@ -553,9 +558,18 @@ function Config.DatabaseAccountOf(id)
 end
 
 --@ Whose account it is, closed ones too
----@return string|nil
+---@return string|nil owner, integer|nil asker See DatabaseAsk
 function Config.DatabaseOwnerOf(id)
-    return ask("scalar", ("SELECT `owner` FROM `%s` WHERE `id` = ?"):format(ACCOUNTS), { id })
+    local row = ask("single", ("SELECT `owner`, `asker` FROM `%s` WHERE `id` = ?"):format(ACCOUNTS), { id })
+    if row then
+        return row.owner, whole(row.asker)
+    end
+end
+
+--@ The open accounts of a kind with the name of their owner, a part at a time
+function Config.DatabaseOfKind(kind, after, most)
+    return ask("query", ("SELECT %s FROM `%s` a LEFT JOIN `%s` p ON p.`identifier` = a.`owner` WHERE a.`id` > ? AND a.`kind` = ? AND a.`state` = ? ORDER BY a.`id` LIMIT ?")
+        :format(VIEW, ACCOUNTS, PEOPLE), { after, kind, M.OPEN, most }) or {}
 end
 
 function Config.DatabaseMain(owner)
@@ -653,7 +667,8 @@ function Config.DatabaseFreeze(id, at, reason)
     ask("update", ("UPDATE `%s` SET `frozen` = ?, `reason` = ? WHERE `id` = ?"):format(ACCOUNTS), { at, reason or "", id })
 end
 
---@ Who wants to close an account of two, and since when. 0 and 0 take it back
+--@ Who wants to close an account of two, and since when. 0 and 0 take it back. In the account of a gang it is who led it last, and since
+--@ when the gang is gone
 function Config.DatabaseAsk(id, uid, at)
     ask("update", ("UPDATE `%s` SET `asker` = ?, `asked` = ? WHERE `id` = ?"):format(ACCOUNTS), { uid, at, id })
 end

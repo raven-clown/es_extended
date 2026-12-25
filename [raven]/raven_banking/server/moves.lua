@@ -305,13 +305,14 @@ local function swap(from, to, amount, info)
 end
 
 --@ The same reference again does nothing and answers like the first time
+---@param own boolean|nil It only counts for the one who made it
 ---@return table|boolean|nil move false when it stood for something else, nil when there was nothing
-local function again(ref, move)
+local function again(ref, move, own)
     local before = Config.DatabaseMoveOf(ref)
     if not before then
         return nil
     end
-    local same = before.amount == move.amount and before.source == move.source and before.target == move.target and before.kind == move.kind
+    local same = before.amount == move.amount and before.source == move.source and before.target == move.target and before.kind == move.kind and (not own or before.uid == move.uid)
     return same and before or false
 end
 
@@ -343,7 +344,7 @@ end
 ---@param from table|nil
 ---@param to table|nil
 ---@param amount integer
----@param info table { kind, fee, uid = who did it, channel, place, x, y, note, ref, whole = true closes the account it comes from,
+---@param info table { kind, fee, uid = who did it, channel, place, x, y, note, ref, own = true when the ref is nobody else's, whole = true closes the account it comes from,
 --@   held = true when whoever calls has the locks of the accounts already,
 --@   check = asked once nobody else can touch the accounts any more, what it answers stops the move and comes back }
 ---@return boolean ok, string|integer why A key of config.locale.lua, or the number of the move
@@ -384,7 +385,7 @@ function Moves.run(from, to, amount, info)
             payee = to and to.person and to.person.uid, payee_cash = to ~= nil and to.cash == true,
         }
         if info.ref then
-            local ok, before = pcall(again, info.ref, move)
+            local ok, before = pcall(again, info.ref, move, info.own)
             if not ok then
                 return false, "database"
             elseif before and before.state == M.BEGUN then
