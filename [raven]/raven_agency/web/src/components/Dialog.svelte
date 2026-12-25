@@ -1,0 +1,136 @@
+<script>
+  import { ask, read } from "../lib/agency.svelte.js";
+  import { fill } from "../lib/format.js";
+
+  // sure = { kind = "kick" or "quit", row }, null closes it
+  let { config, sure, onclose } = $props();
+
+  const L = $derived(config.locale);
+  // Keeps its words while it closes
+  let shown = $state.raw(null);
+  let phase = $state("");
+  let reason = $state("");
+  let busy = $state(false);
+  let field = $state();
+  let timer = 0;
+  let frame = 0;
+
+  $effect(() => {
+    clearTimeout(timer);
+    cancelAnimationFrame(frame);
+    if (sure) {
+      shown = sure;
+      reason = "";
+      busy = false;
+      frame = requestAnimationFrame(() => {
+        frame = requestAnimationFrame(() => {
+          phase = "is-open";
+          field?.focus({ preventScroll: true });
+        });
+      });
+    } else {
+      phase = phase ? "is-closing" : "";
+      timer = setTimeout(() => {
+        phase = "";
+        shown = null;
+      }, 150);
+    }
+    return () => {
+      clearTimeout(timer);
+      cancelAnimationFrame(frame);
+    };
+  });
+
+  const kick = $derived(shown?.kind === "kick");
+  const enough = $derived(!kick || [...reason.trim()].length >= config.least);
+
+  async function go(e) {
+    e.preventDefault();
+    if (busy || !enough || !sure) return;
+    busy = true;
+    const about = sure;
+    const done = await (kick ? ask("kick", { n: shown.row.n, reason: reason.trim() }) : ask("quit"));
+    // It was closed meanwhile, and maybe opened again for somebody else
+    if (sure !== about) return;
+    busy = false;
+    if (done) onclose();
+  }
+
+  function key(e) {
+    if (e.key !== "Escape" || !sure) return;
+    e.stopImmediatePropagation();
+    onclose();
+  }
+
+  $effect(() => {
+    window.addEventListener("keydown", key, true);
+    return () => window.removeEventListener("keydown", key, true);
+  });
+</script>
+
+{#if shown}
+  <div class="layer">
+    <button type="button" class="scrim" class:on={phase === "is-open"} tabindex="-1" aria-label={L.back} onclick={onclose}></button>
+    <form class="t-modal {phase}" role="dialog" onsubmit={go}>
+      <b>{kick ? fill(L.kick_title, { name: shown.row.name }) : fill(L.quit_title, { agency: read.board.setup?.label ?? "" })}</b>
+      <p>{kick ? L.kick_text : L.quit_text}</p>
+      {#if kick}<input class="field" type="text" maxlength={config.most} placeholder={L.reason} bind:value={reason} bind:this={field} />{/if}
+      <div>
+        <button type="button" class="act" onclick={onclose}><span>{L.back}</span></button>
+        <button type="submit" class="act bad" disabled={busy || !enough}><span>{kick ? L.kick : L.quit}</span></button>
+      </div>
+    </form>
+  </div>
+{/if}
+
+<style>
+  .layer {
+    position: absolute;
+    z-index: 10;
+    inset: 0;
+    display: grid;
+    place-items: center;
+  }
+  .scrim {
+    position: absolute;
+    inset: 0;
+    border: 0;
+    background: rgba(5, 7, 12, 0.6);
+    opacity: 0;
+    transition: opacity 150ms var(--ease);
+  }
+  .scrim.on {
+    opacity: 1;
+    transition-duration: 250ms;
+  }
+  .scrim:focus-visible {
+    box-shadow: none;
+  }
+  form {
+    position: relative;
+    width: calc(480 * var(--u));
+    padding: calc(24 * var(--u));
+    border-radius: calc(12 * var(--u));
+    background: var(--surface-2);
+    box-shadow: inset 0 0 0 1px var(--frame-ring), var(--shadow-panel);
+  }
+  b {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font: 600 calc(21 * var(--u)) / 1.5 var(--font-head);
+  }
+  p {
+    margin: calc(4 * var(--u)) 0 calc(18 * var(--u));
+    font-size: calc(16 * var(--u));
+    line-height: 1.6;
+    color: var(--text-2);
+  }
+  form div {
+    display: flex;
+    justify-content: flex-end;
+    gap: calc(10 * var(--u));
+    margin-top: calc(18 * var(--u));
+  }
+</style>
