@@ -168,6 +168,9 @@ local function robEnded(target)
 end
 
 local function robCheck(robber, targetId, ongoing)
+    if RobBans.has(targetId) then
+        return false, "rob_refused"
+    end
     local ped, tped = GetPlayerPed(robber), GetPlayerPed(targetId)
     if ped == 0 or tped == 0 then
         return false, "no_player_near"
@@ -654,6 +657,7 @@ AddEventHandler("playerDropped", function()
 
     raised[playerId] = nil
     robbedAt[playerId] = nil
+    RobBans.leave(playerId)
 
     for id in pairs(buckets) do
         if id:find("^" .. playerId .. ":") then
@@ -664,7 +668,7 @@ end)
 
 AddEventHandler("onResourceStop", function(name)
     if name ~= GetCurrentResourceName() then
-        return
+        return RobBans.stopped(name)
     end
     for playerId in pairs(raised) do
         if GetPlayerPed(playerId) ~= 0 then
@@ -777,4 +781,24 @@ end)
 
 exports("isSearched", function(targetId)
     return searchedBy[tonumber(targetId)] ~= nil
+end)
+
+--@ Nobody robs this player until the same resource says false. A robbery that runs is over
+---@param playerId integer
+---@param on boolean
+exports("forbidRob", function(playerId, on)
+    local by = GetInvokingResource() or GetCurrentResourceName()
+    playerId = tonumber(playerId)
+    if not playerId or GetPlayerPed(playerId) == 0 then
+        return false
+    end
+    if RobBans.set(by, playerId, on) then
+        local robber = searchedBy[playerId]
+        if pending[robber] then
+            dropPending(robber, "rob_stopped")
+        elseif robber and sessions[robber] and sessions[robber].mode == "rob" then
+            endSession(robber, "rob_over")
+        end
+    end
+    return true
 end)
