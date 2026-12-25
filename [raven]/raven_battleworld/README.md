@@ -94,7 +94,7 @@ What can be put right:
 
 | | |
 | --- | --- |
-| For one person | Getting up and full health, the base, weapons lost since the match began, bringing somebody back who dropped out, a substitute, taking them out |
+| For one person | Getting up and full health, the base, weapons that got lost, until that player opens a locker, bringing somebody back who dropped out, a substitute, taking them out |
 | For the match | A pause, time, the score, the round again without its kills, weapon limits from the next round on, cancelling |
 
 A weapon counts as lost when it goes missing during a round, whatever is put away or given to somebody in a break does not.

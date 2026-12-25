@@ -560,8 +560,8 @@ function Match.locker(room, person, which)
     end
     local vaults = type(Config.Locker) == "table" and type(Config.Locker.vaults) == "table" and Config.Locker.vaults or {}
     person.vault = true
-    --@ What they have again can lie in there afterwards
-    person.lost = person.lost and BattleFight.lost(person)
+    --@ What they lost can lie in there, so the council gives nothing back from here on
+    person.lost = nil
     Config.Vault.open(person.id, which == 1 and (vaults.personal or "personal") or (vaults.gang or "gang"))
     return true
 end
@@ -680,8 +680,8 @@ local function step(room, now)
         room.lookedAt = now
         Live.stats(room)
         for _, person in ipairs(room.people) do
-            --@ What comes out of a locker can go in again
-            if person.vault and person.lost then
+            --@ What came back from anywhere is not lost any more, also when it is gone again
+            if person.here and person.lost then
                 person.lost = BattleFight.lost(person)
             end
         end

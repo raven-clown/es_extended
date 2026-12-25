@@ -411,6 +411,29 @@ test("a lost weapon that is taken out of the locker and put in again is not lost
     calm()
 end)
 
+test("a lost weapon a friend gave back and got again is not lost", function()
+    local code, person, knife = lostOne()
+    table.insert(W.players[1].arms, knife)
+    W.run(900)
+    table.remove(W.players[1].arms, 1)
+    W.fix(900, code, "arm", person.place)
+    eq({ #W.players[1].arms, W.said(900) }, { 0, "nothing_lost" })
+    calm()
+end)
+
+test("whoever opened a locker takes what they need from there", function()
+    local code, person, knife = lostOne()
+    local base = BattleBook.settings.arenas[1].bases[1]
+    W.players[1].coords = vector3(base.x, base.y, base.z)
+    W.act(1, "locker", 1)
+    --@ Out and in again between two looks
+    table.insert(W.players[1].arms, knife)
+    table.remove(W.players[1].arms, 1)
+    W.fix(900, code, "arm", person.place)
+    eq({ #W.players[1].arms, W.said(900) }, { 0, "nothing_lost" })
+    calm()
+end)
+
 test("whoever left the match and came back has lost nothing in it", function()
     local code, person = lostOne()
     W.act(1, "leave")
