@@ -9,6 +9,8 @@ Ranking.EVER = 0
 --@ The board of the citizens, where the others have the type of the gangs. No type can be called this
 Ranking.PEOPLE = "*"
 Ranking.PLACES, Ranking.THINGS = 100, 10
+--@ Things all places of a board can win together, when it is set in the game
+Ranking.TOGETHER = 60
 --@ The longest reason, in letters
 Ranking.REASON = 120
 --@ The most places of a month that is over

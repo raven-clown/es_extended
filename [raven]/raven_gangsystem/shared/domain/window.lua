@@ -122,7 +122,7 @@ function Window.build(config, kinds, runs)
     local ranking
     if on.ranking then
         local rules = GangRanking.read(config.Ranking, function() end)
-        ranking = { groups = rules.groups, monthly = rules.reset == "month", most = rules.most, places = GangRanking.PLACES, things = GangRanking.THINGS, reason = GangRanking.REASON }
+        ranking = { groups = rules.groups, monthly = rules.reset == "month", most = rules.most, places = GangRanking.PLACES, things = GangRanking.THINGS, together = GangRanking.TOGETHER, reason = GangRanking.REASON }
     end
 
     --@ What is in the shop and the welfare comes from the server, here is only where the pictures are

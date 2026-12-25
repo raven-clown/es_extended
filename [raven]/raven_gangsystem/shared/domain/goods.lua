@@ -12,6 +12,9 @@ local TO <const> = { gang = true, buyer = true, both = true }
 --@ The types raven_garage comes with. A server can have more
 local TYPES <const> = { car = true, boat = true, aircraft = true, heli = true }
 local MOST <const> = 1000000000
+--@ Only a hint, the vehicle is used
+Goods.OWN_TYPE = "%s: \"%s\" is not car, boat, aircraft or heli. Only a garage of that type shows it"
+local LABEL <const> = 80
 --@ How often the same thing goes in one go
 Goods.TIMES = 100
 
@@ -52,7 +55,11 @@ local function thing(given, cars, say, spot)
     if not ammo then
         say("%s: ammo has to be a whole number, it comes without any until it is", spot)
     end
-    return { kind = kind, name = name, count = count, label = type(given.label) == "string" and given.label or nil, ammo = kind == Goods.WEAPON and (ammo or 0) or nil }
+    local label = type(given.label) == "string" and given.label or nil
+    if label and (utf8.len(label) or LABEL + 1) > LABEL then
+        label = say("%s: label can have %d letters, the name of the server is shown until it is shorter", spot, LABEL)
+    end
+    return { kind = kind, name = name, count = count, label = label, ammo = kind == Goods.WEAPON and (ammo or 0) or nil }
 end
 
 local function each(list, say, where, read)
@@ -100,7 +107,7 @@ local function park(out, given, garage, say, spot)
         return say("%s: garage has to name a garage for the type \"%s\", nobody could take it out", spot, out.type)
     end
     if not TYPES[out.type] then
-        say("%s: \"%s\" is not car, boat, aircraft or heli. Only a garage of that type shows it", spot, out.type)
+        say(Goods.OWN_TYPE, spot, out.type)
     end
     return out
 end

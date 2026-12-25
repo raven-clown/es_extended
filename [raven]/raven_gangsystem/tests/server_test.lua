@@ -97,7 +97,8 @@ local function database(db)
     end
     function D.DatabaseRemoveGang(which) db.gangs[which].removed = true return true end
     function D.DatabaseClearWait(identifier) for _, p in ipairs(db.past) do if p.identifier == identifier then p.wait = 0 end end return true end
-    function D.DatabaseWrite(e) db.history[#db.history + 1] = copy(e) end
+    local function fits(text, most) assert(not text or utf8.len(text) <= most, "Data too long") end
+    function D.DatabaseWrite(e) fits(e.target, 80) db.history[#db.history + 1] = copy(e) end
     function D.DatabaseHistory(gang, whats, before, limit)
         local want, out = {}, {}
         for _, w in ipairs(whats) do want[w] = true end
@@ -288,12 +289,13 @@ local function database(db)
     function D.DatabaseAddRewards(list)
         pause()
         if world.broken then return false end
+        for _, r in ipairs(list) do fits(r.label, 80) end
         for _, r in ipairs(list) do r = copy(r) r.id, r.month, r.by_name, r.by = #db.rewards + 1, r.month or 0, r.by, nil db.rewards[r.id] = r end
         return true
     end
     function D.DatabaseCloseMonth(month, now, places, rewards)
         pause()
-        if world.broken or db.months[month] then return false end
+        if world.broken or db.jammed or db.months[month] then return false end
         db.months[month] = now
         for _, p in ipairs(places) do db.ranks[rankKey(month, p[1], p[2], "")].place = p[3] end
         return D.DatabaseAddRewards(rewards)
@@ -401,10 +403,11 @@ local function garage()
     end
     function G.newPlate() world.garage.made = (world.garage.made or 0) + 1 return "NEW " .. world.garage.made end
     function G.addVehicle(_, owner, plate, model, kind, place)
-        if world.garage.jam then return false end
+        if world.garage.jam or cars[plate] then return false end
         cars[plate] = { owner = owner, name = model, type = kind, place = place }
         return true
     end
+    function G.getVehicle(_, plate) return copy(cars[plate]) end
     function G.removeVehicle(_, plate) local car = cars[plate] cars[plate] = nil tell("gone", plate, car, car.group, {}) return true end
     function G.out(plate, identifier)
         local car = cars[plate]
@@ -3214,6 +3217,214 @@ test("a_ranking_that_is_off_is_nowhere", function()
     eq(#look(C, "rank_log", "gang").rows, 1)
     eq({ E("addCitizenPoints", 3, 1, "zone") }, { false, "cannot" })
     eq({ look(1, "ranking", "*") }, { nil, "cannot" })
+end)
+
+--@ Runs fn right after the database did what this name says, before the answer is there
+local function after(name, fn)
+    local real = Config[name]
+    Config[name] = function(...)
+        local out = table.pack(real(...))
+        Config[name] = real
+        fn()
+        return table.unpack(out, 1, out.n)
+    end
+end
+
+--@ The next call of this name does not get an answer
+local function lost(name, times)
+    local real, left = Config[name], times or 1
+    Config[name] = function(...)
+        if left == 0 then return real(...) end
+        left = left - 1
+        error("no database")
+    end
+end
+
+local function gift(id, more)
+    local out = { id = id, reason = "Best show", goods = { { kind = 1, name = "bread", count = 6 } } }
+    for key, value in pairs(more or {}) do out[key] = value end
+    return out
+end
+
+test("a_gang_that_is_disbanded_while_points_are_saved_harms_nobody", function()
+    local a = ladder()
+    E("addCitizenPoints", 3, 1, "event")
+    GangRankings.citizen("char3").id = a
+    world.told = {}
+    after("DatabaseRank", function() eq({ E("disband", a) }, { true }) end)
+    eq({ E("addPoints", a, 5, "zone") }, { 5 })
+    local told = {}
+    for _, entry in ipairs(world.told) do told[entry[1]] = (told[entry[1]] or 0) + 1 end
+    eq({ told.points, told.citizenPoints }, { 1, nil })
+    local b = E("getGang", 2).id
+    after("DatabaseAddRewards", function() E("disband", b) end)
+    eq({ act(ROOT, "o_reward", "gang", gift(b)) }, { true })
+end)
+
+test("rewards_stay_while_others_are_read_and_when_that_fails", function()
+    local a, b = ladder()
+    eq({ act(ROOT, "o_reward", "gang", gift(b)) }, { true })
+    local seen
+    local real = Config.DatabaseLoadRewards
+    Config.DatabaseLoadRewards = function(...) seen = #look(2, "won").rows return real(...) end
+    eq({ act(ROOT, "o_reward", "gang", gift(a)) }, { true })
+    Config.DatabaseLoadRewards = real
+    eq({ seen, #look(2, "won").rows, #look(1, "won").rows }, { 1, 1, 1 })
+    lost("DatabaseLoadRewards")
+    eq({ act(ROOT, "o_reward", "gang", gift(a)) }, { true })
+    eq({ #world.db.rewards, #look(2, "won").rows, #look(1, "won").rows }, { 3, 1, 2 })
+end)
+
+test("a_reward_taken_while_others_are_read_does_not_come_back", function()
+    local _, b = ladder()
+    act(ROOT, "o_reward", "gang", gift(b))
+    local id = look(2, "won").rows[1].id
+    after("DatabaseLoadRewards", function() eq({ act(2, "reward_take", b, id) }, { {} }) end)
+    act(ROOT, "o_reward", "gang", gift(b))
+    eq({ #look(2, "won").rows, look(2, "won").rows[1].id ~= id }, { 1, true })
+end)
+
+test("a_reward_that_could_not_be_handed_over_or_put_back_is_not_lost", function()
+    local _, b = ladder()
+    act(ROOT, "o_reward", "gang", gift(b))
+    local id = look(2, "won").rows[1].id
+    world.players[2].jam = 0
+    lost("DatabaseLeaveReward")
+    eq({ act(2, "reward_take", b, id) }, { nil, "not_handed" })
+    world.players[2].jam = nil
+    eq({ act(2, "reward_take", b, id) }, { {} })
+    eq({ act(2, "reward_take", b, id) }, { nil, "reward_gone" })
+    eq(world.players[2].items.bread, 6)
+end)
+
+test("a_month_that_can_not_close_is_closed_later_and_holds_up_nobody", function()
+    local a, b = ladder()
+    E("addPoints", b, 20, "event")
+    lost("DatabaseCloseMonth")
+    nextMonth()
+    eq({ E("addPoints", a, 3, "event") }, { 3 })
+    lost("DatabaseCloseMonth")
+    eq({ act(ROOT, "o_prizes", "gang", false) }, { nil, "failed" })
+    eq({ #world.db.rewards, #look(2, "won").rows }, { 0, 0 })
+    world.told = {}
+    GangRankings.look()
+    GangRankings.look()
+    eq({ #world.db.rewards, #look(2, "won").rows }, { 2, 2 })
+    local months = 0
+    for _, entry in ipairs(world.told) do months = months + (entry[1] == "month" and 1 or 0) end
+    eq(months, 1)
+    eq({ act(ROOT, "o_prizes", "gang", false) }, { true })
+end)
+
+test("a_month_is_told_once_also_when_reading_fails_after_it_was_closed", function()
+    for _, name in ipairs({ "DatabaseMonths", "DatabaseLoadRewards" }) do
+        local _, b = ladder()
+        E("addPoints", b, 20, "event")
+        world.told = {}
+        lost(name)
+        nextMonth()
+        GangRankings.look()
+        GangRankings.look()
+        local months = 0
+        for _, entry in ipairs(world.told) do months = months + (entry[1] == "month" and 1 or 0) end
+        eq({ name, months, #look(2, "won").rows }, { name, 1, 2 })
+    end
+end)
+
+test("the_gangs_start_without_a_month_that_can_not_close", function()
+    local _, b = ladder()
+    for _, group in ipairs({ "", "event" }) do
+        world.db.ranks[("202612|gang|%d|%s"):format(b, group)] = { month = 202612, type = "gang", holder = b, group = group, points = 20, at = NOW - 86400 * 20 }
+    end
+    world.db.jammed = true
+    ladder(nil, world.db)
+    eq({ GangState.ready, E("addPoints", b, 2, "event") }, { true, 2 })
+    world.db.jammed = nil
+    GangRankings.look()
+    eq(#look(2, "won").rows, 2)
+end)
+
+test("a_clock_that_goes_back_changes_no_month_that_is_over", function()
+    local a = ladder()
+    E("addPoints", a, 10, "zone")
+    nextMonth()
+    E("addPoints", a, 7, "zone")
+    world.clock = NOW
+    E("addPoints", a, 1, "zone")
+    GangRankings.look()
+    world.clock = NOW + 30 * 86400
+    world.ms = world.ms + 60000
+    eq({ E("getPoints", a) }, { 8, 1 })
+    eq((board(1, "gang", JANUARY)), "1 The Hawks 10")
+end)
+
+test("long_texts_fit_and_stop_nothing", function()
+    local a, b = ladder(function(config) config.Prizes.places[1].goods[1].label = ("\u{e01}"):rep(81) end)
+    eq(#GangState.problems, 1)
+    local reason = ("\u{e01}"):rep(120)
+    eq({ act(ROOT, "o_points", "gang", { id = b, points = 5, group = "event", reason = reason }) }, { 5 })
+    eq({ look(1, "rank_log", "gang").rows[1].reason, look(2, "history", b, "points").rows[1].thing ~= nil }, { reason, look(2, "history", b, "points").rows[1].thing ~= nil })
+    eq(utf8.len(world.db.history[#world.db.history].target), 80)
+    eq({ act(ROOT, "o_reset", "gang", { id = b, reason = reason }) }, { true })
+    E("addPoints", a, 5, "event")
+    nextMonth()
+    eq(#look(1, "won").rows, 2)
+end)
+
+test("a_name_that_changed_is_new_in_the_months_before_too", function()
+    local a = ladder()
+    E("addPoints", a, 10, "zone")
+    nextMonth()
+    eq((board(1, "gang", JANUARY)), "1 The Hawks 10")
+    eq({ E("edit", a, { name = "The Owls" }) }, { true })
+    eq((board(1, "gang", JANUARY)), "1 The Owls 10")
+end)
+
+test("everybody_who_looks_at_a_board_shares_one_answer", function()
+    local a = ladder()
+    E("addPoints", a, 1, "zone")
+    local asked, real = 0, Config.DatabaseRankLog
+    Config.DatabaseRankLog = function(...) asked = asked + 1 return real(...) end
+    for _ = 1, 3 do eq(#look(3, "rank_log", "gang").rows, 1) end
+    eq({ asked, look(3, "rank_log", "gang").rows[1].by }, { 1, nil })
+    eq({ #look(C, "rank_log", "gang").rows, asked }, { 1, 2 })
+    E("addPoints", a, 1, "zone")
+    eq({ #look(3, "rank_log", "gang").rows, asked }, { 2, 3 })
+    look(3, "rank_log", "gang", 2)
+    look(3, "rank_log", "gang", 2)
+    eq(asked, 5)
+    Config.DatabaseRankLog = function() error("no database") end
+    E("addPoints", a, 1, "zone")
+    eq({ look(3, "rank_log", "gang") }, { nil, "failed" })
+    Config.DatabaseRankLog = real
+    eq(#look(3, "rank_log", "gang").rows, 3)
+end)
+
+test("tickets_come_back_only_where_the_balance_is_known", function()
+    local id = store()
+    eq({ E("payTickets", 1, id, 30, { kind = 1, name = "bread" }, "m-1") }, { true })
+    store(function(config)
+        config.Features.tickets, config.Features.shop, config.Features.welfare, config.Tickets.start = false, false, false, 0
+    end, world.db)
+    eq({ E("returnTickets", "m-1") }, { false, "failed" })
+    store(nil, world.db)
+    eq({ has(id), E("returnTickets", "m-1") }, { 70, true })
+    eq(has(id), 100)
+end)
+
+test("a_plate_that_is_there_says_so_and_own_types_are_fine", function()
+    local id = store()
+    eq({ E("giveGangVehicle", 1, id, "sultan", { plate = "MKT 1" }) }, { "MKT 1" })
+    eq({ E("giveGangVehicle", 1, id, "sultan", { plate = "MKT 1" }) }, { false, "plate_taken" })
+    eq(world.garage.cars["MKT 1"].group, "gang:" .. id)
+    eq({ E("giveGangVehicle", 1, id, "trflat", { type = "trailer", garage = "yard" }) }, { "NEW 1" })
+    eq({ E("giveGangVehicle", 1, id, "trflat", { type = "trailer" }) }, { false, "no_goods" })
+end)
+
+test("a_type_of_the_server_can_be_a_prize", function()
+    ladder()
+    local prize = { { from = 1, to = 1, goods = { { kind = 4, name = "trflat", count = 1, type = "trailer", garage = "yard" } } } }
+    eq({ act(ROOT, "o_prizes", "gang", prize) }, { true })
 end)
 
 test("every_query_gets_as_many_values_as_it_asks_for", function()

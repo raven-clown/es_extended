@@ -308,13 +308,16 @@ function State.tell(name, ...)
     TriggerEvent("raven_gangsystem:" .. name, ...)
 end
 
+--@ Letters the history keeps of a note. The log of the points has all of it
+local NOTE <const> = 80
+
 ---@param entry table { target, thing, note, before, after, title, log, reason, second } second is the other gang of the same deed. thing
 --- from GangGoods.pack or a note stand where the name of a player is otherwise
 function State.write(what, gang, actor, entry)
     entry = entry or {}
     Config.DatabaseWrite({
         gang = gang.id, at = os.time(), what = GangDeeds.id(what), council = not actor.council and 0 or entry.second and 2 or 1, actor = actor.identifier, actorName = actor.name,
-        target = entry.target or entry.thing or entry.note, before = entry.before, after = entry.after,
+        target = entry.target or entry.thing or GangText.cut(entry.note, NOTE), before = entry.before, after = entry.after,
     })
     if entry.second then
         return

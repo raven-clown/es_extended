@@ -10,6 +10,7 @@ local TICKETS <const>, LEVEL <const> = 0, 9
 local known = {}
 --@ { [thing of the config] = true }, the server does not have it
 local unknown, told = {}, {}
+local loaded = false
 
 local function problem(text, ...)
     State.problems[#State.problems + 1] = text:format(...)
@@ -21,6 +22,11 @@ Stores.trades = Goods.trades(Config.Tickets.trade, problem, "Config.Tickets.trad
 function Stores.count(gang, kind, name)
     local lines = known[gang.id] and known[gang.id][kind]
     return lines and lines[name] or 0
+end
+
+---@return boolean loaded false when nothing on this server uses them, so what a gang has is not known
+function Stores.loaded()
+    return loaded
 end
 
 function Stores.tickets(gang)
@@ -177,6 +183,7 @@ function Stores.load()
     for _, row in ipairs(kept and Config.DatabaseLoadStore() or {}) do
         apply(row.gang, { { tonumber(row.kind), row.name, tonumber(row.count) } })
     end
+    loaded = kept
     check()
     for _, event in ipairs(Config.EventRoute.itemsChanged or {}) do
         AddEventHandler(event, check)

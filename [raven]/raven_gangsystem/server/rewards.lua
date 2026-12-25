@@ -9,7 +9,7 @@ local book, kinds = State.book, State.kinds
 local PEOPLE <const> = Ranking.PEOPLE
 local DAY <const> = 86400
 --@ Things one list of prizes can have together
-local THINGS <const> = 60
+local THINGS <const> = Ranking.TOGETHER
 
 local function problem(text, ...)
     State.problems[#State.problems + 1] = text:format(...)
@@ -25,6 +25,10 @@ Rewards.limits = limits
 local set = {}
 --@ { [reward id] = reward }, what nobody took yet
 local waiting = {}
+--@ Rewards somebody took or takes now, so reading does not bring them back. Marked ones are taken in the database and still wait
+local gone, marked = {}, {}
+--@ The last reading failed
+local late = false
 
 function Rewards.on(type)
     if type == PEOPLE then
@@ -69,12 +73,24 @@ local function read(row)
     }
 end
 
---@ What waits, from the database
+--@ Adds what waits in the database to what is known. Rewards are taken while it answers, so nothing is ever dropped here
+---@return boolean read false when it has to be done again, which happens when somebody looks
 function Rewards.read()
-    waiting = {}
-    for _, row in ipairs(State.on("prizes") and Config.DatabaseLoadRewards(os.time()) or {}) do
-        waiting[row.id] = read(row)
+    if not State.on("prizes") then
+        return true
     end
+    local ok, rows = pcall(Config.DatabaseLoadRewards, os.time())
+    late = not ok
+    if not ok then
+        Console.error("ranking", "the rewards could not be read: %s", tostring(rows))
+        return false
+    end
+    for _, row in ipairs(rows) do
+        if not waiting[row.id] and not gone[row.id] then
+            waiting[row.id] = read(row)
+        end
+    end
+    return true
 end
 
 function Rewards.load()
@@ -120,7 +136,12 @@ function Rewards.page(type, before, full)
         return nil, "cannot"
     end
     local size, now = Config.Ranking.page, os.time()
-    local rows, out = Config.DatabaseRewards(type, before, size + 1), {}
+    if not before then
+        return Views.first(type, full and "rewards_full" or "rewards", function()
+            return Rewards.page(type, 0, full)
+        end)
+    end
+    local rows, out = Config.DatabaseRewards(type, before > 0 and before or nil, size + 1), {}
     for i = 1, math.min(size, #rows) do
         local row = rows[i]
         local line = read(row)
@@ -135,6 +156,9 @@ end
 
 ---@return table[] rows { id, thing, month, place, why, at, till }, what waits for this holder
 function Rewards.waiting(type, holder)
+    if late then
+        Rewards.read()
+    end
     local out, now = {}, os.time()
     for id, reward in pairs(waiting) do
         if reward.till > 0 and reward.till <= now then
@@ -186,8 +210,8 @@ function Rewards.set(actor, type, given)
     local list
     if given ~= false then
         local bad, all = false, {}
-        list = Ranking.prizes(Ranking.unwrap(given), function()
-            bad = true
+        list = Ranking.prizes(Ranking.unwrap(given), function(text)
+            bad = bad or text ~= Goods.OWN_TYPE
         end, "prizes", garage)
         for _, entry in ipairs(list) do
             if not actor.admin and not Ranking.within(entry.goods, limits or {}) then
@@ -209,7 +233,9 @@ function Rewards.set(actor, type, given)
             return nil, why
         end
         --@ A month that is over still ends with the prizes it had
-        Rankings.roll()
+        if not Rankings.roll(true) then
+            return nil, "failed"
+        end
         if not Config.DatabaseSetPrizes(Rankings.entry(actor, type, 0, Ranking.PRIZES), list and json.encode(list) or nil) then
             return nil, "failed"
         end
@@ -246,8 +272,8 @@ function Rewards.give(actor, type, find, given, reason)
     for i, good in ipairs(given) do
         words[i] = Goods.wrap(good)
     end
-    local goods = Goods.prizes(words, function()
-        bad = true
+    local goods = Goods.prizes(words, function(text)
+        bad = bad or text ~= Goods.OWN_TYPE
     end, "reward", garage)
     if bad or #goods == 0 or #goods > Ranking.THINGS then
         return nil, "bad_prizes"
@@ -266,7 +292,8 @@ function Rewards.give(actor, type, find, given, reason)
         if not id or not Rankings.live(type, id) then
             return nil, no or type == PEOPLE and "in_gang" or "no_gang"
         end
-        local now = os.time()
+        --@ It can be disbanded while this is saved
+        local gang, now = type ~= PEOPLE and book.gangs[id], os.time()
         if not actor.admin then
             local day = os.date("*t", now)
             local had = {}
@@ -285,7 +312,6 @@ function Rewards.give(actor, type, find, given, reason)
             return nil, "failed"
         end
         Rewards.read()
-        local gang = type ~= PEOPLE and book.gangs[id]
         for _, good in ipairs(goods) do
             if gang then
                 State.write("reward", gang, actor, { thing = Goods.pack(good.kind, good.name, good.kind == Goods.VEHICLE and "" or good.count), title = "Reward given", log = "prizes", reason = reason })
@@ -335,11 +361,11 @@ function Rewards.take(actor, gang, id)
         return not cars and "no_garage" or cars >= Cars.room(gang) and "cars_full" or nil
     end, nil, function()
         local good = reward.thing
-        if not Config.DatabaseTakeReward(id, os.time(), actor.identifier, actor.name) then
-            waiting[id] = nil
+        if not marked[id] and not Config.DatabaseTakeReward(id, os.time(), actor.identifier, actor.name) then
+            waiting[id], gone[id] = nil, true
             return nil, "reward_gone"
         end
-        waiting[id] = nil
+        waiting[id], gone[id] = nil, true
         --@ They can leave while it is saved. A vehicle still finds its garage
         local left = good.kind ~= Goods.VEHICLE and elsewhere(actor)
         local ok, done = true, nil
@@ -355,13 +381,15 @@ function Rewards.take(actor, gang, id)
             Console.error("ranking", "%s could not be handed to %s: %s", good.name, actor.name, tostring(done))
         end
         if not ok or not done then
-            waiting[id] = reward
+            waiting[id], gone[id] = reward, nil
             local back, saved = pcall(Config.DatabaseLeaveReward, id)
-            if not back or not saved then
+            marked[id] = (not back or not saved) or nil
+            if marked[id] then
                 Console.error("ranking", "the reward %d of %s waits again, but that could not be saved", id, actor.name)
             end
             return nil, left or "not_handed"
         end
+        marked[id] = nil
         if gang then
             State.write("reward_take", gang, actor, { thing = Goods.pack(good.kind, good.name, done.plate or good.count), title = "Reward taken", log = "prizes" })
         else

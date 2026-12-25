@@ -617,12 +617,15 @@ export function pickList(list, kind, query, tag) {
     .sort((a, b) => compare(goodName(a), goodName(b)) || compare(a.name, b.name));
 }
 
-// Picks a thing, or lets go of one that was picked
+// Picks a thing, or lets go of one that was picked. Of two of the same the last one goes
 export function pickGood(rows, good, most) {
-  const rest = rows.filter((row) => goodKey(row) !== goodKey(good));
-  if (rest.length < rows.length) return rest;
+  const at = rows.map(goodKey).lastIndexOf(goodKey(good));
+  if (at >= 0) return rows.filter((row, i) => i !== at);
   return rows.length < most ? [...rows, goodDraft(good)] : rows;
 }
+
+// How many things this place can have, when all places of the board share a limit
+export const roomFor = (rows, row, { things, together }) => Math.min(things, together - rows.reduce((sum, one) => sum + (one === row ? 0 : one.goods.length), 0));
 
 // What the places win, ready for the server. null when a place is missing, there twice or wins nothing
 export function prizesOf(rows, places) {

@@ -67,6 +67,11 @@ function Config.GarageDelete(plate)
     return ask("removeVehicle", plate) == true
 end
 
+---@return boolean there A vehicle has this plate already
+function Config.GarageHas(plate)
+    return ask("getVehicle", plate) ~= nil
+end
+
 --@ A new vehicle that is in a garage and belongs to this player
 ---@param opts table { type, garage, reason, plate }, without a plate the garage makes one up
 ---@return string|nil plate

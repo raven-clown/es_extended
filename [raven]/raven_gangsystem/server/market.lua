@@ -173,7 +173,7 @@ end)
 exports("returnTickets", function(ref)
     if type(ref) ~= "string" or ref == "" or #ref > LONGEST_REF then
         return false, "bad_ref"
-    elseif not State.ready then
+    elseif not State.ready or not Stores.loaded() then
         return false, "failed"
     end
     return answer(State.inTurn(function()
@@ -204,11 +204,8 @@ end)
 ---@return string|false plate
 exports("giveGangVehicle", function(playerId, gangId, model, opts)
     opts = type(opts) == "table" and opts or {}
-    local bad = false
-    local good = Goods.prizes({ { vehicle = model, type = opts.type, garage = opts.garage } }, function()
-        bad = true
-    end, "vehicle", Config.Shop.garage)[1]
-    if bad or not good or good.name:find("[^%w_%-]") then
+    local good = Goods.prizes({ { vehicle = model, type = opts.type, garage = opts.garage } }, function() end, "vehicle", Config.Shop.garage)[1]
+    if not good or good.name:find("[^%w_%-]") then
         return false, "no_goods"
     end
     if opts.plate ~= nil and (type(opts.plate) ~= "string" or #opts.plate > 8 or not opts.plate:match("^[%u%d][%u%d ]*$") or opts.plate:sub(-1) == " ") then
@@ -225,7 +222,7 @@ exports("giveGangVehicle", function(playerId, gangId, model, opts)
             return why
         end
         local cars = Cars.on(gang) and Config.GarageCount(gang.id)
-        return not cars and "no_garage" or cars >= Cars.room(gang) and "cars_full" or nil
+        return not cars and "no_garage" or good.plate and Config.GarageHas(good.plate) and "plate_taken" or cars >= Cars.room(gang) and "cars_full" or nil
     end, nil, function()
         local done = Shops.deliver(actor, gang, good, "gang", "gang shop")
         if not done then

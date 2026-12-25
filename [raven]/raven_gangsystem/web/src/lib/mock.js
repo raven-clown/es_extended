@@ -97,7 +97,7 @@ const config = {
   groups: ["people", "ranks", "gang", ...(on("story") ? ["stories"] : []), ...(on("cars") ? ["cars"] : []), ...(on("tickets") || on("welfare") ? ["goods"] : []), ...(on("ranking") ? ["points"] : [])],
   ranking: on("ranking") ? {
     groups: [{ name: "zone", label: "Zones" }, { name: "story", label: "Stories" }, { name: "event", label: "Events" }].slice(0, Number(query.get("groups")) || 3).concat(query.has("many") ? ["Races", "Deliveries", "Robberies", "Street art", "Fishing", "Night market"].map((label, i) => ({ name: `g${i}`, label })) : []),
-    monthly: query.get("reset") !== "never", most: 100000, places: 100, things: 10, reason: 120,
+    monthly: query.get("reset") !== "never", most: 100000, places: 100, things: 10, together: 60, reason: 120,
   } : undefined,
   goods: on("tickets") || on("welfare") || on("prizes") ? { items: "", itemExt: ".png", cars: "", carExt: ".png", times: 100 } : undefined,
   cars: on("cars") ? { images: "", ext: ".png", list: RIDES } : undefined,

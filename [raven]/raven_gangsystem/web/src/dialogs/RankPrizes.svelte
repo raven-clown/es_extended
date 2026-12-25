@@ -4,7 +4,7 @@
   import Icon from "../components/Icon.svelte";
   import Picker from "../components/Picker.svelte";
   import { app } from "../lib/store.svelte.js";
-  import { digitsOf, fill, goodDraft, limitText, pickGood, placeText, prizesOf } from "../lib/logic.js";
+  import { digitsOf, fill, goodDraft, limitText, pickGood, placeText, prizesOf, roomFor } from "../lib/logic.js";
   import { fade } from "../lib/motion.js";
 
   // What the places of a board win, set in the game: a place on the left, the things for it on the right
@@ -72,7 +72,7 @@
     {/each}
     {#if data}<button type="button" class="btn slim" onclick={add}><Icon name="plus" />{t.rank_prizes_add}</button>{/if}
   </div>
-  <Picker {title} rows={now?.goods || []} limits={data?.limits} off={!now} onpick={(good) => (now.goods = pickGood(now.goods, good, app.config.ranking.things))} />
+  <Picker {title} rows={now?.goods || []} limits={data?.limits} off={!now} onpick={(good) => (now.goods = pickGood(now.goods, good, roomFor(rows, now, app.config.ranking)))} />
 </div>
 <div class="ends">
   <button type="button" class="btn" onclick={() => app.back()}>{t.cancel}</button>

@@ -23,6 +23,8 @@ local ranks = { [EVER] = {} }
 local people, byId = {}, {}
 --@ The month that runs, when it is over, and the closed ones, the newest first
 local current, till, months = nil, 0, {}
+--@ Months that are closed and not told yet: { month, winners }. behind: something of the last end of a month is still to do
+local ended, behind = {}, false
 --@ { [span:type:group] = { rows, at, old } }, and the months that are over by month and type
 local boards, closed = {}, {}
 
@@ -152,7 +154,8 @@ local function pastOf(type, month, group)
     local rows = {}
     for id, entry in pairs(closed[key]) do
         if entry.points[group] then
-            rows[#rows + 1] = { id = id, points = entry.points[group], at = entry.at[group], face = entry.face, was = entry.place }
+            local here = type == PEOPLE and byId[id] or type ~= PEOPLE and book.gangs[id]
+            rows[#rows + 1] = { id = id, points = entry.points[group], at = entry.at[group], face = not here and entry.face or nil, was = entry.place }
         end
     end
     if group ~= "" then
@@ -237,8 +240,13 @@ function Rankings.log(type, before, full)
     if not Rankings.on(type) then
         return nil, "cannot"
     end
+    if not before then
+        return Views.first(type, full and "log_full" or "log", function()
+            return Rankings.log(type, 0, full)
+        end)
+    end
     local size = Config.Ranking.page
-    local rows, out = Config.DatabaseRankLog(type, before, size + 1), {}
+    local rows, out = Config.DatabaseRankLog(type, before > 0 and before or nil, size + 1), {}
     for i = 1, math.min(size, #rows) do
         local row = rows[i]
         out[i] = {
@@ -330,32 +338,46 @@ local function announce(month, winners)
     State.tell("month", month, winners)
 end
 
---@ The next month starts. Only in turn
-local function roll()
-    local now = os.time()
-    local month, ends = Ranking.month(now)
-    if month == current then
-        return
+local function finish()
+    for _, old in ipairs(Config.DatabaseOpenMonths(current)) do
+        ended[#ended + 1] = { old, close(old, os.time()) }
     end
-    local told = {}
-    for _, old in ipairs(Config.DatabaseOpenMonths(month)) do
-        told[#told + 1] = { old, close(old, now) }
+    months = Config.DatabaseMonths(MONTHS)
+    if #ended > 0 and not GangRewards.read() then
+        return false
     end
-    if current then
-        ranks[current] = nil
-    end
-    ranks[month] = {}
-    current, till, months, boards = month, ends, Config.DatabaseMonths(MONTHS), {}
-    if #told > 0 then
-        GangRewards.read()
-    end
-    for _, entry in ipairs(told) do
+    while ended[1] do
+        local entry = table.remove(ended, 1)
         announce(entry[1], entry[2])
     end
     for _, kind in ipairs(kinds.list) do
         Views.rank(kind.name)
     end
     Views.rank(PEOPLE)
+    return true
+end
+
+--@ The next month starts, also when the ones before can not be closed now: that is tried again. Never back, when the clock was wrong.
+--@ Only in turn
+---@param again boolean|nil Tries what is still to do of the last end of a month
+---@return boolean done false when something is still to do
+local function roll(again)
+    local month, ends = Ranking.month(os.time())
+    if not current or month > current then
+        if current then
+            ranks[current] = nil
+        end
+        ranks[month] = {}
+        current, till, boards, behind, again = month, ends, {}, true, true
+    end
+    if behind and again then
+        local ok, done = pcall(finish)
+        if not ok then
+            Console.error("ranking", "the end of the month is not done yet, it is tried again: %s", tostring(done))
+        end
+        behind = not ok or not done
+    end
+    return not behind
 end
 Rankings.roll = roll
 
@@ -374,10 +396,10 @@ end
 
 ---@return integer at When the clock has to look again
 function Rankings.look()
-    if Ranking.month(os.time()) ~= current then
-        Rankings.inTurn(roll)
+    if behind or Ranking.month(os.time()) > current then
+        Rankings.inTurn(roll, true)
     end
-    return till > os.time() and till or os.time() + 60
+    return not behind and till > os.time() and till or os.time() + 60
 end
 
 ---@param find fun(): integer|nil, string|nil The holder, or why not. Asked in turn
@@ -410,6 +432,8 @@ function Rankings.add(actor, type, find, change, group, reason, ref)
         if ref and Config.DatabaseRanked(type, id, ref) then
             return true, "counted"
         end
+        --@ It can be disbanded while this is saved
+        local gang = type ~= PEOPLE and book.gangs[id]
         local entry = Rankings.entry(actor, type, id, Ranking.POINTS, { group = group, reason = reason, ref = ref })
         local board = Ranking.span(rules, entry.at)
         entry.points = Ranking.by(have(board, type, id, group), change)
@@ -432,7 +456,6 @@ function Rankings.add(actor, type, find, change, group, reason, ref)
             put(line[1], type, id, line[2], line[3], entry.at)
         end
         changed(type)
-        local gang = type ~= PEOPLE and book.gangs[id]
         if gang and not actor.script then
             State.write("points", gang, actor, { note = reason, after = ("%+d"):format(entry.points), title = "Points changed", log = "points" })
         elseif not actor.script then
@@ -467,6 +490,7 @@ function Rankings.reset(actor, type, id, group, ever, reason)
         end
         roll()
         local span, list = ever and EVER or current, {}
+        local gang = id > 0 and type ~= PEOPLE and book.gangs[id]
         for holder in pairs(ranks[span][type] or {}) do
             if (id == 0 or holder == id) and have(span, type, holder, group or "") > 0 then
                 list[#list + 1] = holder
@@ -490,7 +514,6 @@ function Rankings.reset(actor, type, id, group, ever, reason)
             end
         end
         changed(type)
-        local gang = id > 0 and type ~= PEOPLE and book.gangs[id]
         if gang then
             State.write("points_reset", gang, actor, { note = reason, before = tostring(-entry.points), title = "Points reset", log = "points" })
         else

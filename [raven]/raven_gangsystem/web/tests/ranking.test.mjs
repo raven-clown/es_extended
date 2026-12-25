@@ -150,6 +150,18 @@ test("picking again lets go, and nothing goes over the most", () => {
   assert.deepEqual(L.pickGood(two, STOCK[0], 2).map((row) => row.name), ["money"]);
 });
 
+test("of two of the same only one goes", () => {
+  const car = { kind: 4, name: "sultan" };
+  const two = [L.goodDraft({ ...car, count: 1 }), L.goodDraft({ kind: 1, name: "bread" }), L.goodDraft({ ...car, count: 1 })];
+  assert.deepEqual(L.pickGood(two, car, 10).map((row) => row.name), ["sultan", "bread"]);
+});
+
+test("all places share what fits together", () => {
+  const rows = [9, 10, 3].map((n) => ({ goods: Array(n).fill({}) }));
+  assert.equal(L.roomFor(rows, rows[2], { things: 10, together: 60 }), 10);
+  assert.equal(L.roomFor(rows, rows[2], { things: 10, together: 22 }), 3);
+});
+
 test("numbers are kept without what stands between them", () => {
   assert.equal(L.digitsOf("100,000"), "100000");
   assert.equal(L.digitsOf("007"), "7");
