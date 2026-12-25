@@ -1,0 +1,556 @@
+--@ The client in memory: a clock, players around the own one, what the page and the server get
+
+local C
+local threads, now = {}, 0
+
+local V = {}
+V.__index = V
+V.__sub = function(a, b)
+    return setmetatable({ x = a.x - b.x, y = a.y - b.y, z = 0.0 }, V)
+end
+V.__len = function(v)
+    return math.sqrt(v.x * v.x + v.y * v.y)
+end
+local function at(x, y)
+    return setmetatable({ x = x + 0.0, y = (y or 0) + 0.0, z = 0.0 }, V)
+end
+
+local function resume(co)
+    local ok, wake = coroutine.resume(co)
+    if not ok then
+        error(wake, 0)
+    end
+    if coroutine.status(co) ~= "dead" then
+        threads[#threads + 1] = { co = co, wake = wake }
+    end
+end
+
+local function run(ms)
+    local stop = now + ms
+    while true do
+        local nextAt
+        for _, thread in ipairs(threads) do
+            nextAt = nextAt and math.min(nextAt, thread.wake) or thread.wake
+        end
+        if not nextAt or nextAt > stop then
+            now = stop
+            return
+        end
+        now = math.max(now, nextAt)
+        local due, rest = {}, {}
+        for _, thread in ipairs(threads) do
+            table.insert(thread.wake <= now and due or rest, thread)
+        end
+        threads = rest
+        for _, thread in ipairs(due) do
+            resume(thread.co)
+        end
+    end
+end
+
+local function nothing() end
+
+local exported = {}
+
+local function boot(change)
+    threads, now, exported = {}, 100000, {}
+    C = {
+        events = {}, nui = {}, commands = {}, keys = {}, sent = {}, page = {}, told = {}, blocked = {}, bars = {}, played = 0, disabled = 0,
+        started = { raven_inventory = true, raven_phone = true, raven_hold = true }, players = {}, vehicles = {}, kvp = {}, pressed = {},
+    }
+    GetCurrentResourceName = function() return "raven_police" end
+    GetGameTimer = function() return now end
+    CreateThread = function(fn) resume(coroutine.create(fn)) end
+    Wait = function(ms) coroutine.yield(now + math.max(ms, 1)) end
+    SetTimeout = function(ms, fn)
+        threads[#threads + 1] = { co = coroutine.create(fn), wake = now + ms }
+    end
+    AddEventHandler = function(name, fn)
+        C.events[name] = C.events[name] or {}
+        table.insert(C.events[name], fn)
+    end
+    RegisterNetEvent = function(name, fn)
+        if fn then
+            AddEventHandler(name, fn)
+        end
+    end
+    TriggerEvent = function(name, ...)
+        for _, fn in ipairs(C.events[name] or {}) do
+            local args = table.pack(...)
+            CreateThread(function() fn(table.unpack(args, 1, args.n)) end)
+        end
+    end
+    TriggerServerEvent = function(name, ...)
+        C.sent[#C.sent + 1] = { name:gsub("raven_police:", ""), ... }
+    end
+    RegisterNUICallback = function(name, fn) C.nui[name] = fn end
+    SendNUIMessage = function(message) C.page[#C.page + 1] = message end
+    SetNuiFocus = function(on) C.focus = on end
+    RegisterCommand = function(name, fn) C.commands[name] = fn end
+    RegisterKeyMapping = function(name, _, _, key) C.keys[name] = key end
+    GetControlInstructionalButton = function() return "t_" end
+    joaat = function() return 7 end
+    vector3 = at
+    IsPauseMenuActive = function() return C.paused end
+    PlayerId = function() return 0 end
+    PlayerPedId = function() return 1000 end
+    GetActivePlayers = function()
+        local out = { 0 }
+        for index in pairs(C.players) do
+            out[#out + 1] = index
+        end
+        return out
+    end
+    GetPlayerPed = function(player) return 1000 + player end
+    GetPlayerServerId = function(player) return player + 10 end
+    GetPlayerFromServerId = function(id) return C.players[id - 10] and id - 10 or -1 end
+    GetEntityCoords = function(entity)
+        local one = C.players[entity - 1000] or C.vehicles[entity]
+        return one and at(one.x) or at(0)
+    end
+    IsPedInAnyVehicle = function(ped) return (C.players[ped - 1000] or {}).car ~= nil end
+    GetVehiclePedIsIn = function(ped) return (C.players[ped - 1000] or {}).car or 0 end
+    Player = function(id) return { state = { cuffed = (C.players[id - 10] or {}).cuffed } } end
+    GetGamePool = function()
+        local out = {}
+        for entity in pairs(C.vehicles) do
+            out[#out + 1] = entity
+        end
+        return out
+    end
+    NetworkGetEntityIsNetworked = function() return true end
+    NetworkGetNetworkIdFromEntity = function(entity) return entity * 10 end
+    GetStreetNameAtCoord = function() return 5 end
+    GetStreetNameFromHashKey = function() return "Alta Street" end
+    GetResourceKvpString = function(name) return C.kvp[name] end
+    SetResourceKvp = function(name, value) C.kvp[name] = value end
+    SetNewWaypoint = function(x, y) C.waypoint = { x, y } end
+    PlaySoundFrontend = nothing
+    DisableControlAction = function() C.disabled = C.disabled + 1 end
+    IsDisabledControlJustPressed = function(_, control)
+        local hit = C.pressed[control]
+        C.pressed[control] = nil
+        return hit
+    end
+    DisablePlayerFiring, SetEnableHandcuffs, SetCurrentPedWeapon, RequestAnimDict, RemoveAnimDict = nothing, nothing, nothing, nothing, nothing
+    TaskTurnPedToFaceEntity, SetEntityHeading, GetEntityHeading, StopAnimTask = nothing, nothing, nothing, nothing
+    GetSelectedPedWeapon = function() return 7 end
+    IsEntityDead, IsPedRagdoll, IsEntityPlayingAnim = nothing, nothing, function() return C.played > 0 end
+    HasAnimDictLoaded = function() return true end
+    TaskPlayAnim = function() C.played = C.played + 1 end
+    GetResourceState = function(name) return C.started[name] and "started" or "missing" end
+    exports = setmetatable({}, {
+        __call = function(_, name, fn) exported[name] = fn end,
+        __index = function(_, resource)
+            return {
+                block = function(_, on) C.blocked[resource] = on end,
+                isCarrying = function() return C.carrying == true end,
+                isCarried = function() return false end,
+                progress = function(_, options)
+                    C.bars[#C.bars + 1] = options
+                    local ends = now + options.duration
+                    while now < ends and not C.cancelled do
+                        Wait(50)
+                    end
+                    return not C.cancelled
+                end,
+                cancelProgress = function() C.cancelled = true end,
+            }
+        end,
+    })
+    RavenAct = { start = function() return { stop = nothing } end }
+    Config = nil
+    for _, path in ipairs({
+        "raven_lib/shared/domain/notice.lua", "raven_lib/shared/domain/row.lua", "raven_lib/adapters/hooks.lua", "raven_police/config/config.general.lua",
+        "raven_police/config/config.locale.lua", "raven_police/config/config.events.lua", "raven_police/config/config.features.lua", "raven_police/config/config.jobs.lua",
+        "raven_police/config/config.cuffs.lua", "raven_police/config/config.actions.lua", "raven_police/config/config.board.lua",
+    }) do
+        load_module(path)
+    end
+    if change then
+        change()
+    end
+    for _, path in ipairs({ "features", "rights", "wire", "settings", "book" }) do
+        load_module(("raven_police/shared/domain/%s.lua"):format(path))
+    end
+    Config.FrameworkLoaded = function() return true end
+    Config.FrameworkJob = function(job) return job or { name = "police", grade = 2, onDuty = true } end
+    Config.FrameworkWeaponLabel = function(hash) return "weapon " .. hash end
+    Config.FrameworkMenu = function(_, data, submit)
+        C.menu, C.submit = data, submit
+        return true
+    end
+    Config.FrameworkMenuOpen = function() return C.menu ~= nil end
+    Config.FrameworkMenuClose = function() C.menu = nil end
+    load_module("raven_police/config/functions/config.functions.client.lua")
+    Config.Hooks.Notify = function(_, _, code) C.told[#C.told + 1] = code end
+    C.started.raven_notify = true
+    for _, path in ipairs({ "me", "keys", "screen", "people", "cuffs", "alerts", "window", "card", "actions", "menu", "main" }) do
+        load_module(("raven_police/client/%s.lua"):format(path))
+    end
+    TriggerEvent("onClientResourceStart", "raven_police")
+    C.nui.ready({}, function(config) C.config = config end)
+    C.sent = {}
+end
+
+local function fire(name, ...)
+    TriggerEvent("raven_police:" .. name, ...)
+end
+
+local function job(name, grade, onDuty)
+    TriggerEvent(Config.EventRoute.setJob, { name = name, grade = grade, onDuty = onDuty })
+end
+
+--@ How often the server was told, and the last one
+local function sent(name)
+    local count, last = 0, nil
+    for _, message in ipairs(C.sent) do
+        if message[1] == name then
+            count, last = count + 1, message
+        end
+    end
+    return count, last
+end
+
+local function ops()
+    local out = {}
+    for _, message in ipairs(C.sent) do
+        if message[1] == "op" then
+            out[#out + 1] = PoliceWire.OPS[message[2]]
+        end
+    end
+    return table.concat(out, " ")
+end
+
+local function shown(action)
+    local count, last = 0, nil
+    for _, message in ipairs(C.page) do
+        if message.action == action then
+            count, last = count + 1, message.value
+        end
+    end
+    return last, count
+end
+
+local function ids(list)
+    local out = {}
+    for i, action in ipairs(list) do
+        out[i] = action.id
+    end
+    return table.concat(out, " ")
+end
+
+local function alert(id, n, more)
+    local case = { id = id, n = n, kind = 2, x = 300, y = 0, z = 0 }
+    for key, value in pairs(more or {}) do
+        case[key] = value
+    end
+    return PoliceWire.alert.pack(case)
+end
+
+local function full()
+    return { full = true, now = 1, me = { 10, true, true }, moves = {}, officers = {}, latest = {}, cases = { PoliceWire.case.pack({ id = 1, n = 1, kind = 2, x = 1, y = 2, at = 1, till = 9, count = 1, weapon = 55, crew = {} }) } }
+end
+
+test("getActions has what the job may do, in the order of the menu, and nothing off duty", function()
+    boot()
+    eq(ids(exported.getActions()), "card cuff escort vehicle search owner impound board")
+    job("council", 0, true)
+    eq(ids(exported.getActions()), "card escort search")
+    job("police", 2, false)
+    eq({ #exported.getActions(), exported.act("card") }, { 0, false })
+    job("taxi", 9, true)
+    eq({ #exported.getActions(), exported.act("card"), exported.act("nothing") }, { 0, false, false })
+end)
+
+test("what is off or needs a resource that is not running is not in the list", function()
+    boot(function()
+        Config.Features.owner = false
+        Config.Features.board = false
+    end)
+    C.started.raven_hold, C.started.raven_inventory = nil, nil
+    eq(ids(exported.getActions()), "card cuff vehicle impound")
+    eq({ exported.act("owner"), exported.openBoard(), C.commands.cases == nil }, { false, false, true })
+end)
+
+test("the closest one is meant, and nobody when they are too far", function()
+    boot()
+    C.players = { [1] = { x = 1.4 }, [2] = { x = 1.0 }, [3] = { x = 40.0 } }
+    eq(exported.act("cuff"), true)
+    eq({ sent("do") }, { 1, { "do", PoliceWire.DOES.cuff, 12 } })
+    C.players[2].cuffed = true
+    exported.act("cuff")
+    eq({ select(2, sent("do"))[2], select(2, sent("do"))[3] }, { PoliceWire.DOES.uncuff, 12 })
+    C.players = { [3] = { x = 40.0 } }
+    exported.act("cuff")
+    eq({ (sent("do")), C.told }, { 2, { "nobody" } })
+end)
+
+test("the vehicle entry puts in who walks in handcuffs, and takes out who sits in it", function()
+    boot()
+    C.vehicles = { [500] = { x = 2.0 } }
+    C.players = { [1] = { x = 1.0, cuffed = true } }
+    exported.act("vehicle")
+    eq({ sent("do") }, { 1, { "do", PoliceWire.DOES.enter, 11, 5000 } })
+    C.players[1].car = 500
+    exported.act("vehicle")
+    eq({ select(2, sent("do"))[2], select(2, sent("do"))[3] }, { PoliceWire.DOES.exit, 11 })
+    C.players = { [1] = { x = 1.0 } }
+    exported.act("vehicle")
+    C.vehicles = {}
+    exported.act("vehicle")
+    eq({ (sent("do")), C.told }, { 2, { "nobody_cuffed", "no_vehicle" } })
+end)
+
+test("the menu shows the key, how many cases wait, and closes with the same key", function()
+    boot()
+    eq({ C.keys.police, C.keys.cuff, C.keys.cases }, { C.keys.police, "J", "F5" })
+    fire("open", { alert(1, 1), alert(2, 2, { taken = "Kim" }) })
+    eq(exported.openMenu(), true)
+    local right = {}
+    for _, row in ipairs(C.menu.elements) do
+        right[row.value] = row.right
+    end
+    eq({ right.cuff, right.board, right.card }, { "J", Config.Locale.menu_waiting:format(1), nil })
+    eq({ exported.openMenu(), C.menu == nil }, { false, true })
+    exported.openMenu()
+    C.submit("board")
+    eq({ ops(), C.menu == nil }, { "open", true })
+end)
+
+test("the council has a menu of its own, ours stays closed", function()
+    boot()
+    job("council", 3, true)
+    eq({ exported.openMenu(), C.menu == nil }, { false, true })
+end)
+
+test("the window opens with the answer of the server and closes on both sides", function()
+    boot()
+    exported.openBoard()
+    eq(C.focus, nil)
+    fire("board", full())
+    local board = shown("board")
+    eq({ C.focus, board.cases[1].street, board.cases[1].weapon }, { true, "Alta Street", "weapon 55" })
+    exported.openBoard()
+    eq({ C.focus, shown("board"), ops() }, { false, false, "open close" })
+end)
+
+test("closed before the answer came: nothing opens and the server knows", function()
+    boot()
+    exported.openBoard()
+    exported.openBoard()
+    fire("board", full())
+    eq({ C.focus, shown("board"), ops() }, { nil, nil, "open close close" })
+end)
+
+test("without an answer the key works again after a moment", function()
+    boot()
+    exported.openBoard()
+    run(3500)
+    eq(exported.openBoard(), true)
+    fire("board", full())
+    eq({ C.focus, ops() }, { true, "open open" })
+end)
+
+test("handcuffs, a fall and another job close the window", function()
+    for _, how in ipairs({ function() fire("cuffs", true) end, function() TriggerEvent("raven_ambulance:state", true) end, function() job("taxi", 0, true) end }) do
+        boot()
+        exported.openBoard()
+        fire("board", full())
+        how()
+        eq({ C.focus, ops() }, { false, "open close" })
+    end
+end)
+
+test("a page that never comes is an error after a while, and a late one is ignored", function()
+    boot()
+    exported.openBoard()
+    fire("board", full())
+    local answers = {}
+    local function done(answer) answers[#answers + 1] = answer end
+    C.nui.page({ name = "history", options = { span = 1 } }, done)
+    eq({ sent("page") }, { 1, { "page", 1, 1, { span = 1 } } })
+    run(13000)
+    fire("paged", 1, { rows = {}, more = false })
+    eq(answers, { { failed = true } })
+    C.nui.page({ name = "history" }, done)
+    fire("paged", 2, { rows = { PoliceWire.old.pack({ id = 4, at = 1, kind = 1, x = 0, y = 0, result = 1 }) }, more = true })
+    eq({ answers[2].rows[1].street, answers[2].more }, { "Alta Street", true })
+    C.nui.page({ name = "secrets" }, done)
+    eq({ answers[3], (sent("page")) }, { { failed = true }, 2 })
+end)
+
+test("a new case shows a card with the distance, and the loop ends with the last card", function()
+    boot()
+    fire("alert", alert(5, 1))
+    local card = shown("alert")
+    eq({ card.meters, card.street, card.ms }, { 300, "Alta Street", 20000 })
+    run(3000)
+    eq(select(2, shown("alertFar")) > 1, true)
+    run(20000)
+    eq({ shown("alertOver"), #threads }, { 5, 0 })
+end)
+
+test("a kind that is turned off shows no card, but still counts as waiting", function()
+    boot()
+    C.nui.mute({ kind = 2, on = true }, nothing)
+    fire("alert", alert(5, 1))
+    eq({ select(2, shown("alert")), PoliceAlerts.waiting(), PoliceAlerts.muted(), C.kvp.raven_police_muted }, { 0, 1, { 2 }, "rob" })
+    C.nui.mute({ kind = 2, on = false }, nothing)
+    C.nui.mute({ kind = "x", on = true }, nothing)
+    fire("alert", alert(6, 2))
+    eq({ select(2, shown("alert")), #PoliceAlerts.muted() }, { 1, 0 })
+end)
+
+test("whoever does not go to cases gets no cards", function()
+    boot(function()
+        Config.Jobs.police[0] = { "board" }
+    end)
+    job("police", 0, true)
+    fire("alert", alert(5, 1))
+    eq(select(2, shown("alert")), 0)
+end)
+
+test("the held key and a number take a case, and the bag stays closed until it is let go", function()
+    boot()
+    local key = C.commands["+raven_police_hold"]
+    key()
+    eq({ shown("holding"), C.blocked.raven_inventory }, { nil, nil })
+    fire("alert", alert(5, 1))
+    fire("alert", alert(6, 2))
+    key()
+    eq({ shown("holding"), C.blocked.raven_inventory }, { true, true })
+    C.pressed[158] = true
+    run(20)
+    eq({ ops(), select(2, sent("op"))[3] }, { "take", 6 })
+    C.commands["-raven_police_hold"]()
+    run(20)
+    eq({ shown("holding"), C.blocked.raven_inventory }, { false, false })
+end)
+
+test("somebody else took it: the card says who and goes, and comes back when they leave", function()
+    boot()
+    fire("alert", alert(5, 1))
+    fire("taken", 5, "Kim")
+    eq({ shown("alertTaken"), PoliceAlerts.waiting() }, { { id = 5, name = "Kim" }, 0 })
+    run(6000)
+    eq(shown("alertOver"), 5)
+    fire("taken", 5, false)
+    eq({ select(2, shown("alert")), PoliceAlerts.waiting() }, { 2, 1 })
+end)
+
+test("the own case sets the way there and takes its card away", function()
+    boot()
+    fire("alert", alert(5, 1))
+    fire("mine", alert(5, 1))
+    eq({ C.waypoint, shown("alertOver"), C.told }, { { 300.0, 0.0 }, 5, { "case_yours" } })
+end)
+
+test("off duty all cards go", function()
+    boot()
+    fire("alert", alert(5, 1))
+    job("police", 2, false)
+    eq({ shown("alertOver"), PoliceAlerts.waiting() }, { 5, 0 })
+    run(2000)
+    eq(#threads, 0)
+end)
+
+test("handcuffs close the other resources, stop the controls, and open again only what was closed", function()
+    boot()
+    fire("cuffs", true)
+    run(100)
+    eq({ exported.isCuffed(), C.blocked.raven_inventory, C.blocked.raven_phone, C.blocked.raven_keys, C.disabled > 0, C.played }, { true, true, true, nil, true, 1 })
+    eq({ exported.act("card"), exported.openMenu(), exported.openBoard() }, { false, false, false })
+    C.started.raven_keys = true
+    TriggerEvent("onClientResourceStart", "raven_keys")
+    eq(C.blocked.raven_keys, true)
+    fire("cuffs", false)
+    run(1000)
+    eq({ exported.isCuffed(), C.blocked.raven_inventory, C.blocked.raven_keys, C.blocked.raven_banking, #threads }, { false, false, false, nil, 0 })
+end)
+
+test("choosing another character takes the handcuffs off the screen", function()
+    boot()
+    fire("cuffs", true)
+    run(600)
+    TriggerEvent(Config.EventRoute.playerLogout)
+    run(1000)
+    eq({ exported.isCuffed(), C.blocked.raven_inventory, #threads }, { false, false, 0 })
+    fire("cuffs", true)
+    run(100)
+    eq({ exported.isCuffed(), C.blocked.raven_inventory }, { true, true })
+end)
+
+test("the bag opens again after the held key when handcuffs do not close it", function()
+    boot(function()
+        Config.Cuffs.block = { "raven_phone" }
+    end)
+    fire("alert", alert(5, 1))
+    fire("cuffs", true)
+    C.commands["+raven_police_hold"]()
+    run(100)
+    C.commands["-raven_police_hold"]()
+    run(100)
+    eq({ C.blocked.raven_inventory, C.blocked.raven_phone }, { false, true })
+end)
+
+test("whoever leaves a case does not get its card again", function()
+    boot()
+    fire("alert", alert(5, 1))
+    fire("mine", alert(5, 1))
+    fire("taken", 5, "me")
+    fire("taken", 5, false)
+    fire("mine", false)
+    eq({ select(2, shown("alert")), PoliceAlerts.waiting() }, { 1, 1 })
+end)
+
+test("a hook for the bar that fails ends it, and the menu works again", function()
+    boot()
+    C.players = { [1] = { x = 1.0 } }
+    Config.Hooks.Progress = function()
+        error("there is no such export")
+    end
+    fire("work", PoliceWire.DOES.cuff, 3000, 11)
+    run(1000)
+    eq({ (sent("stop")), exported.act("card") }, { 1, true })
+end)
+
+test("the bar of an officer: stopped by them tells the server, ended by the server does not", function()
+    boot()
+    C.players = { [1] = { x = 1.0 } }
+    fire("work", PoliceWire.DOES.cuff, 3000, 11)
+    run(1000)
+    eq({ C.bars[1].label, C.bars[1].duration, exported.act("card") }, { Config.Locale.work_cuff, 2600, false })
+    C.cancelled = true
+    run(100)
+    eq({ (sent("stop")), C.told }, { 1, { "cancelled" } })
+    C.cancelled = nil
+    fire("work", PoliceWire.DOES.impound, 10000)
+    run(1000)
+    fire("work", false)
+    run(200)
+    eq({ (sent("stop")), #C.told, exported.act("card") }, { 1, 1, true })
+end)
+
+test("the card of somebody goes when they walk away, after its time, and with the menu key", function()
+    boot()
+    C.players = { [1] = { x = 1.0 } }
+    local row = PoliceWire.card.pack({ who = 11, name = "Ivy Marsh", groups = { "HBR", "Harbour", "#2f6fd0" } })
+    fire("card", row)
+    eq({ shown("card").name, shown("card").groups, shown("card").who }, { "Ivy Marsh", { { tag = "HBR", name = "Harbour", color = "#2f6fd0" } }, nil })
+    C.players[1].x = 60.0
+    run(500)
+    eq(shown("card"), false)
+    C.players[1].x = 1.0
+    fire("card", row)
+    eq({ exported.openMenu(), C.menu == nil, (shown("card")) }, { false, true, false })
+    fire("card", row)
+    run(60000)
+    eq({ shown("card"), #threads }, { false, 0 })
+end)
+
+test("nothing runs for somebody who only walks around", function()
+    boot()
+    run(5000)
+    eq(#threads, 0)
+end)

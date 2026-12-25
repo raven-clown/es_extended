@@ -1,0 +1,134 @@
+--@ Starts everything, and listens to the framework and to the players
+
+local Officers, Cuffs, Actions, Cases, Board = PoliceOfficers, PoliceCuffs, PoliceActions, PoliceCases, PoliceBoard
+local features <const>, settings <const> = Officers.book.features, Officers.book.settings
+local RETRY <const> = 5000
+
+local function answer(playerId, ok, why)
+    if not ok and why and Config.FrameworkPlayer(playerId) then
+        Config.FrameworkNotify(playerId, why, "error")
+    end
+end
+
+local function join(playerId)
+    playerId = tonumber(playerId)
+    local player = playerId and Config.FrameworkPlayer(playerId)
+    if player then
+        Officers.look(playerId)
+        Cuffs.join(playerId, player)
+    end
+end
+
+AddEventHandler(Config.EventRoute.serverPlayerLoaded, function(playerId)
+    join(playerId)
+end)
+
+for _, name in ipairs({ Config.EventRoute.serverSetJob, Config.EventRoute.serverSetDuty }) do
+    AddEventHandler(name, function(playerId)
+        Officers.look(tonumber(playerId))
+    end)
+end
+
+--@ They are still in memory when the framework says that they leave
+AddEventHandler(Config.EventRoute.playerDropped, function(playerId)
+    playerId = tonumber(playerId)
+    Actions.leave(playerId)
+    Cuffs.leave(playerId)
+    Officers.leave(playerId)
+    Board.close(playerId)
+end)
+
+AddEventHandler(Config.EventRoute.revived, function(playerId, how)
+    Cuffs.revived(tonumber(playerId), how)
+end)
+
+--@ The client is ready. Nothing in it is believed, it only gets what it should see
+Config.FrameworkEvent("raven_police:hello", function(playerId)
+    Cuffs.hello(playerId)
+    Cases.hello(playerId)
+end, true)
+
+--@ code is a number of PoliceWire.DO, target a player id, netId a vehicle
+Config.FrameworkEvent("raven_police:do", function(playerId, code, target, netId)
+    answer(playerId, Actions.run(playerId, code, target, netId))
+end)
+
+Config.FrameworkEvent("raven_police:stop", function(playerId)
+    Actions.stop(playerId)
+end, true)
+
+if features.board then
+    Config.FrameworkEvent("raven_police:op", function(playerId, code, id, result)
+        answer(playerId, Board.run(playerId, code, id, result))
+    end, true)
+
+    --@ token comes back with the answer, false when there is none
+    Config.FrameworkEvent("raven_police:page", function(playerId, token, code, options)
+        local ok, page, why = pcall(Board.page, playerId, code, options)
+        if not ok then
+            Console.warning("board", "a page could not be read: %s", tostring(page))
+            page, why = nil, "no_data"
+        end
+        answer(playerId, page ~= nil, why)
+        TriggerClientEvent("raven_police:paged", playerId, math.tointeger(token) or 0, page or false)
+    end)
+
+    AddEventHandler(Config.EventRoute.serviceCalled, function(playerId, service, call)
+        playerId = tonumber(playerId)
+        local player, ped = Config.FrameworkPlayer(playerId), PolicePeople.ped(playerId)
+        if not player or not ped then
+            return
+        end
+        for _, kind in ipairs(settings.kinds) do
+            if kind.service and kind.service == service then
+                local hidden = type(call) == "table" and call.hidden == true
+                local at, bucket = GetEntityCoords(ped), GetPlayerRoutingBucket(playerId)
+                local phone = not hidden and Config.Phone.number(player.identifier) or nil
+                Cases.add(kind.id, at, { by = playerId, name = hidden and "" or nil, phone = phone, bucket = bucket })
+                return
+            end
+        end
+    end)
+end
+
+AddEventHandler("onResourceStop", function(name)
+    if name == GetCurrentResourceName() then
+        Cuffs.stop()
+    end
+end)
+
+for _, playerId in ipairs(GetPlayers()) do
+    Officers.look(tonumber(playerId))
+end
+
+Config.DatabaseReady(function()
+    while true do
+        local ok, why = pcall(function()
+            Config.DatabaseCreate()
+            local rows, here = Config.DatabaseCuffs(), {}
+            Cases.start()
+            for _, playerId in ipairs(GetPlayers()) do
+                local player = Config.FrameworkPlayer(tonumber(playerId))
+                if player then
+                    here[player.identifier] = true
+                end
+            end
+            Cuffs.start(rows, here)
+        end)
+        if ok then
+            break
+        end
+        Console.error("database", "the tables could not be read, it is tried again: %s", tostring(why))
+        Wait(RETRY)
+    end
+    for _, playerId in ipairs(GetPlayers()) do
+        join(playerId)
+    end
+    TriggerEvent("raven_police:ready")
+end)
+
+local jobs = 0
+for _ in pairs(settings.jobs) do
+    jobs = jobs + 1
+end
+Console.loaded(jobs, "jobs")
