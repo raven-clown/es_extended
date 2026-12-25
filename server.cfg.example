@@ -190,6 +190,10 @@ add_ace resource.raven_core command.add_ace allow
 add_ace resource.raven_core command.add_principal allow
 add_ace resource.raven_core command.remove_principal allow
 
+## Only for Events.EngineBlock in config/server/anticheat.lua of raven_core.
+# add_ace resource.raven_core command.block_net_game_event allow
+# add_ace resource.raven_core command.unblock_net_game_event allow
+
 ## Give yourself the group on first start (find your identifier with the `players` console command),
 ## then manage groups in game with /setgroup.
 # add_principal identifier.license:CHANGE_ME group.superadmin

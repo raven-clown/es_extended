@@ -1,0 +1,132 @@
+local settings <const> = Config.AntiCheat or {}
+local weapons <const> = settings.Weapons or {}
+local onHit = weapons.OnHit
+
+if onHit == true then
+    onHit = { Enabled = true }
+end
+
+if settings.Enabled == false or weapons.Enabled == false or type(onHit) ~= "table" or onHit.Enabled ~= true then
+    return
+end
+
+if Config.CustomInventory then
+    Console.warning("anticheat", "Weapons.OnHit stays off, with Config.CustomInventory the core does not know who owns which weapon")
+    return
+end
+
+--@ The victim is a player. The event does not name the shooter then
+local ON_PLAYER <const> = 3
+local HITS <const> = math.max(1, tonumber(onHit.Hits) or 3)
+local WINDOW <const> = tonumber(onHit.Window) or 30000
+local GRACE <const> = tonumber(onHit.Grace) or 5000
+local BLOCK <const> = onHit.Block == true
+
+local function unsigned(value)
+    value = type(value) == "number" and math.tointeger(value)
+
+    return value and value & 0xFFFFFFFF or nil
+end
+
+local allowed = { [GetHashKey("WEAPON_UNARMED") & 0xFFFFFFFF] = true }
+
+for hash, value in pairs(weapons.Whitelist or {}) do
+    hash = value and unsigned(hash)
+
+    if hash then
+        allowed[hash] = true
+    end
+end
+
+--@ [playerId] = { since, count } and [playerId][weapon name] = time
+local hits, lost = {}, {}
+
+---The server took this weapon away, a shot that was already on its way is not a cheat
+---@param playerId number
+---@param weaponName string
+function Core.WeaponLost(playerId, weaponName)
+    local entry = lost[playerId]
+
+    if not entry then
+        entry = {}
+        lost[playerId] = entry
+    end
+
+    entry[weaponName] = GetGameTimer()
+end
+
+--@ Peds the game of this player runs hit with the same event, so the weapon has to be in their own hand or the event has to name them
+local function isShooter(playerId, data, hash, weapon)
+    local ped = GetPlayerPed(playerId)
+
+    if ped == 0 then
+        return false
+    end
+
+    if data.damageType ~= ON_PLAYER and (data.parentGlobalId or 0) ~= 0 then
+        return weapon ~= nil and NetworkGetEntityFromNetworkId(data.parentGlobalId) == ped
+    end
+
+    return unsigned(GetSelectedPedWeapon(ped)) == hash and (weapon ~= nil or GetVehiclePedIsIn(ped, false) == 0)
+end
+
+local function count(playerId, now)
+    local entry = hits[playerId]
+
+    if not entry or now - entry.since > WINDOW then
+        entry = { since = now, count = 0 }
+        hits[playerId] = entry
+    end
+
+    entry.count = entry.count + 1
+
+    return entry.count
+end
+
+AddEventHandler("weaponDamageEvent", function(sender, data)
+    sender = tonumber(sender)
+
+    local xPlayer = sender and ESX.Players[sender]
+
+    if not xPlayer or xPlayer.dropping or type(data) ~= "table" then
+        return
+    end
+
+    local hash = unsigned(data.weaponType)
+
+    if not hash or allowed[hash] then
+        return
+    end
+
+    local weapon = ESX.GetWeaponFromHash(hash)
+
+    if weapon and xPlayer.hasWeapon(weapon.name) then
+        return
+    end
+
+    local now = GetGameTimer()
+    local lostAt = weapon and lost[sender] and lost[sender][weapon.name]
+
+    if lostAt and now - lostAt < GRACE or not isShooter(sender, data, hash, weapon)
+        or (settings.ExemptAdmins ~= false and Core.IsPlayerAdmin(sender))
+        or (Core.IsAntiCheatExempt and Core.IsAntiCheatExempt(sender, "weapon", now)) then
+        return
+    end
+
+    local total = count(sender, now)
+
+    if total < HITS then
+        return
+    end
+
+    if BLOCK then
+        CancelEvent()
+    end
+
+    Core.Report(sender, "weaponHit", ("%s, %d hits without owning it"):format(weapon and weapon.name or hash, total))
+end)
+
+AddEventHandler("playerDropped", function()
+    hits[source] = nil
+    lost[source] = nil
+end)
