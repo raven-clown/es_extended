@@ -311,6 +311,15 @@ local function openOf(owner, id)
     return bill and Bill.isOpen(bill) and Split.owed(bill) > 0 and bill or nil, debtor
 end
 
+--@ What a player owes themselves when less than that would stay with them, see Config.Features.guard
+---@return integer|nil
+local function missing(playerId, places, sum)
+    local debt = features.guard and features.guard.others and Debtors.debt(Debtors.of(playerId)) or 0
+    local player = debt > 0 and Config.FrameworkPlayer(playerId)
+    local have = player and player.money(book.names.money) + player.money(book.names.bank) or 0
+    return not Split.mayLeave(have, places.number and 0 or sum, debt) and debt or nil
+end
+
 --@ A player pays a bill of somebody else, who may not even be here. When it is cancelled later the money goes back to who paid it
 ---@param id integer
 ---@param amount integer|nil Only a part, nil pays what is left
@@ -351,6 +360,10 @@ function Collect.payFor(playerId, id, amount, from, ref)
         local ok, reason = RavenHooks.allow("WillPay", playerId, Debtors.shown(now, owner), sum)
         if not ok then
             return false, reason or "refused"
+        end
+        local debt = missing(playerId, places, sum)
+        if debt then
+            return false, "owes_first", debt
         end
         local result, problem = Payments.take(payer, { now }, sum, places, { how = Bill.SELF, exact = true, note = Config.Locale.pay_note, owner = owner, bill = id, ref = ref })
         if not result then

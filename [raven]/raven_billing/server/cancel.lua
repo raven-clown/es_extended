@@ -67,9 +67,14 @@ local function written(id, same)
     return ok and bill ~= nil and same(bill)
 end
 
+--@ Whoever is bound to be fair gets nothing back by what they decide
+local function theirs(who, spread)
+    return who ~= nil and who.fair == true and who.person ~= nil and Dispute.paidBy(spread.parts, who.person.uid)
+end
+
 ---@param id integer
 ---@param reason string|nil
----@param who table|nil { playerId, person, name } nobody for a script
+---@param who table|nil { playerId, person, name, fair = true when they can not have paid on it } nobody for a script
 ---@return boolean ok, string|integer why or what the player gets back
 function Cancel.run(id, reason, who)
     local bill = Config.DatabaseBill(id)
@@ -88,6 +93,8 @@ function Cancel.run(id, reason, who)
             return false, "bill_over"
         elseif not spread then
             return false, "busy"
+        elseif theirs(who, spread) then
+            return false, "not_yourself"
         end
         local allowed, why = RavenHooks.allow("WillCancel", who and who.playerId, Debtors.shown(bill, person), text)
         if not allowed then
@@ -144,6 +151,8 @@ function Cancel.lower(id, to, reason, who)
             return false, "judge_amount"
         elseif not spread then
             return false, "busy"
+        elseif theirs(who, spread) then
+            return false, "not_yourself"
         end
         local back = math.max(0, bill.paid - to)
         local cuts, claw = Dispute.cuts(spread.parts, back)

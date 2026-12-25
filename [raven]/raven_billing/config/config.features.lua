@@ -25,6 +25,7 @@
 --@            trunk      in the trunk of a vehicle
 --@            bank       away from the bank to somebody else, when the bank asks for it
 --@            given      whoever gives cash to somebody while they owe something loses the time they had left. It is logged too
+--@            others     into the bills of somebody else, their own come first
 --@ dispute    a player can say once that a bill is wrong. A leader of the agency decides, never the one who wrote it: the bill stays,
 --@            costs less or is gone, and what was paid too much goes back. The money is still taken meanwhile, the agency gets it after
 --@            hours      how long after the player saw the bill
@@ -67,7 +68,7 @@ Config.Features = {
     accounts = { self = true, auto = true },
     pay = { part = true, all = true, choose = true, others = true },
     hold = { hours = 48 },
-    guard = { vault = true, trunk = true, bank = true, given = true },
+    guard = { vault = true, trunk = true, bank = true, given = true, others = true },
 
     dispute = { hours = 48, staff = 72, kinds = { "fine", "invoice" } },
     plan = { least = 50000, most = 5, hours = 24 },
