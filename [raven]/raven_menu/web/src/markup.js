@@ -1,8 +1,9 @@
 // Texts of scripts carry <span style="color:...">, <b> and <br>. They are read here into plain pieces and never reach the page as HTML
 
-const TAG = /<(\/?)([a-z][a-z0-9]*)\b((?:"[^"]*"|'[^']*'|[^'">])*)>/gi;
-// What stands inside of these was never meant to be read
-const SILENT = /<(script|style|iframe|svg|template|noscript)\b[^>]*>[\s\S]*?(?:<\/\1\s*>|$)|<!--[\s\S]*?(?:-->|$)/gi;
+// A tag ends where the next one starts. Without that every "<" would be read to the end of the text
+const TAG = /<(\/?)([a-z][a-z0-9]*)\b((?:"[^"]*"|'[^']*'|[^'"<>])*)>/gi;
+// What stands inside of these was never meant to be read. One without an end takes the rest of the text with it
+const SILENT = /<(script|style|iframe|svg|template|noscript)\b[^>]*(?:>[\s\S]*?(?:<\/\1\s*>|$)|$)|<!--[\s\S]*?(?:-->|$)/gi;
 const COLOR = /^(#[0-9a-f]{3,8}|[a-z]{3,30}|(?:rgb|hsl)a?\([\d\s.,%/]{1,60}\))$/i;
 const ENTITIES = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: "\u00a0" };
 
@@ -25,14 +26,16 @@ function colorOf(attributes) {
 export function read(source, colors = true) {
   const text = String(source ?? "").replace(SILENT, "");
   const out = [];
-  const open = [];
+  // The colour inside of every open span, and how many of the bold ones are open
+  const spans = [];
+  const bold = { b: 0, strong: 0 };
+  const color = () => spans[spans.length - 1] ?? null;
   let at = 0;
   const say = (part) => {
     if (!part) return;
     const piece = { text: decode(part) };
-    const color = colors && [...open].reverse().find((one) => one.color)?.color;
-    if (color) piece.color = color;
-    if (colors && open.some((one) => one.bold)) piece.bold = true;
+    if (colors && color()) piece.color = color();
+    if (colors && bold.b + bold.strong > 0) piece.bold = true;
     out.push(piece);
   };
   for (const tag of text.matchAll(TAG)) {
@@ -40,12 +43,8 @@ export function read(source, colors = true) {
     at = tag.index + tag[0].length;
     const name = tag[2].toLowerCase();
     if (name === "br") out.push(colors ? { line: true } : { text: " " });
-    else if (name !== "span" && name !== "b" && name !== "strong") continue;
-    else if (!tag[1]) open.push({ name, bold: name !== "span", color: name === "span" ? colorOf(tag[3]) : null });
-    else {
-      const last = open.map((one) => one.name).lastIndexOf(name);
-      if (last >= 0) open.splice(last, 1);
-    }
+    else if (name === "span") tag[1] ? spans.pop() : spans.push(colorOf(tag[3]) ?? color());
+    else if (name === "b" || name === "strong") bold[name] = Math.max(0, bold[name] + (tag[1] ? -1 : 1));
   }
   say(text.slice(at));
   return out;
