@@ -64,7 +64,7 @@ const duesHere = () => !!phone.dues && can("billing");
 export const duesApp = () => (bankHere() ? "bank" : "bills");
 const everyApp = $derived.by(() => {
   if (!phone.cfg) return [];
-  const own = phone.cfg.apps.filter((app) => app.enable !== false && (app.id !== "calls" || phone.cfg.calls.enable) && (app.id !== "bank" || phone.bank) && (app.id !== "bills" || (duesHere() && !bankHere()))).map((app) => ({ ...app, builtin: true, label: t(`app_${app.id}`), about: t(`about_${app.id}`) }));
+  const own = phone.cfg.apps.filter((app) => app.enable !== false && (app.id !== "calls" || phone.cfg.calls.enable) && (app.id !== "camera" || (phone.cfg.features.camera === true && phone.cfg.pictures.enable)) && (app.id !== "bank" || phone.bank) && (app.id !== "bills" || (duesHere() && !bankHere()))).map((app) => ({ ...app, builtin: true, label: t(`app_${app.id}`), about: t(`about_${app.id}`) }));
   return [...own, ...(phone.cfg.store ? phone.addons : [])].filter((app) => jobOk(app.jobs, phone.job));
 });
 const installed = $derived(phone.settings ? everyApp.filter((app) => isInstalled(app, phone.settings)) : []);
