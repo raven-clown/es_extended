@@ -179,8 +179,23 @@ test("messages are numbers, flags name this resource", function()
     eq({ flags, printed }, { { { 7, "billing", "pay: x" } }, {} })
     answer = false
     Config.FrameworkFlag(7, "pay: y")
-    eq(printed, { "bills: Sara (id 7) pay: y" })
+    eq(printed, {}, "the core holds repeats back on purpose")
+end)
+
+test("a core without report gets a line in the console, not one for every event", function()
+    boot()
+    local printed, now = {}, 100000
+    GetPlayerName = function() return "Sara" end
+    GetGameTimer = function() return now end
+    Console = { cheat = function(part, text, ...) printed[#printed + 1] = part .. ": " .. text:format(...) end }
     exports.raven_core.report = nil
+    for _ = 1, 50 do
+        Config.FrameworkFlag(7, "pay: x")
+    end
+    eq(printed, { "bills: Sara (id 7) pay: x" })
+    Config.FrameworkFlag(8, "pay: y")
+    eq(#printed, 2, "everybody counts for themselves")
+    now = now + 10000
     Config.FrameworkFlag(7, "pay: z")
-    eq(printed[2], "bills: Sara (id 7) pay: z")
+    eq(printed[3], "bills: Sara (id 7) pay: z")
 end)
