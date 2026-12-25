@@ -2,6 +2,14 @@
 
 All notable changes to raven_logs. Versions follow [semantic versioning](https://semver.org).
 
+## [1.15.0] - 2026-12-25
+
+In a config you already changed:
+- Copy the lines `ambulance` and `hold` of `Config.Categories` from `config/config.general.lua` when you use raven_ambulance or raven_hold
+
+### Added
+- Categories `ambulance` for raven_ambulance and `hold` for raven_hold
+
 ## [1.14.0] - 2026-12-25
 
 In a config you already changed:

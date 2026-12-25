@@ -138,6 +138,35 @@ test("player_target_must_be_another_dead_player_nearby", function()
     eq(world.sent[1], { "revive", 2 })
 end)
 
+test("a_revive_that_did_not_work_is_a_failed_use", function()
+    reset()
+    local answers = {}
+    local before = Config.Hooks.Revive
+    Config.Hooks.Revive = function(id)
+        if answers[id] == "error" then
+            error("boom")
+        end
+        return answers[id]
+    end
+    local one = { target = "dead_player", distance = 3.0, effect = { type = "revive" } }
+    for _, answer in ipairs({ { nil, true }, { true, true }, { false, false }, { "error", false } }) do
+        answers[2] = answer[1]
+        local _, ctx = Effects.check(player(1), 1, "x", one, 2)
+        eq(Effects.apply(ctx), answer[2])
+    end
+    world.peds[3] = 103
+    world.coords[103] = { x = 1, y = 0, z = 0 }
+    world.dead[3] = true
+    local all = { effect = { type = "revive_near", radius = 10.0 } }
+    answers = { [2] = false, [3] = true }
+    local _, ctx = Effects.check(player(1), 1, "x", all, { 2, 3 })
+    eq({ Effects.apply(ctx), ctx.revive }, { true, { 3 } })
+    answers = { [2] = false, [3] = false }
+    _, ctx = Effects.check(player(1), 1, "x", all, { 2, 3 })
+    eq(Effects.apply(ctx), false)
+    Config.Hooks.Revive = before
+end)
+
 test("moving_away_during_a_blocking_use_is_refused", function()
     reset()
     local def = { block = { move = true }, effect = { type = "heal" } }

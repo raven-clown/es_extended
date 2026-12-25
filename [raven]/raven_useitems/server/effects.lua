@@ -132,6 +132,12 @@ kinds.repair = {
     end,
 }
 
+--@ A hook that answers nothing did its work, only false says that nobody got up
+local function revive(playerId, by)
+    local ok, answer = pcall(Hooks.Revive, playerId, by)
+    return ok and answer ~= false
+end
+
 kinds.revive = {
     check = function(ctx)
         if not ctx.target then
@@ -139,7 +145,7 @@ kinds.revive = {
         end
     end,
     apply = function(ctx)
-        return pcall(Hooks.Revive, ctx.target, ctx.src)
+        return revive(ctx.target, ctx.src)
     end,
 }
 
@@ -151,10 +157,14 @@ kinds.revive_near = {
         end
     end,
     apply = function(ctx)
+        local up = {}
         for i = 1, #ctx.revive do
-            pcall(Hooks.Revive, ctx.revive[i], ctx.src)
+            if revive(ctx.revive[i], ctx.src) then
+                up[#up + 1] = ctx.revive[i]
+            end
         end
-        return true
+        ctx.revive = up
+        return #up > 0
     end,
 }
 

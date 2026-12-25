@@ -5,7 +5,7 @@ lua54 "yes"
 name "raven_useitems"
 description "Usable items: the client animates at once, the server checks the item, job, distance and time and applies the effect"
 author "raven-clown"
-version "2.4.0"
+version "2.5.0"
 
 dependencies {
     "raven_core",

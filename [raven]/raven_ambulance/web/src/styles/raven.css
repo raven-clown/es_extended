@@ -1,0 +1,167 @@
+:root {
+  --ui-scale: 1;
+  --u: calc(1vh / 10.8 * var(--ui-scale));
+
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --dur: 250ms;
+
+  --text: #eceef3;
+  --text-2: #b4b9c6;
+  --muted: #858b9c;
+  --accent-rgb: 10, 175, 251;
+  --accent: rgb(var(--accent-rgb));
+  --accent-soft: rgba(var(--accent-rgb), 0.14);
+  --accent-line: rgba(var(--accent-rgb), 0.42);
+  --red-rgb: 255, 93, 93;
+  --red-soft: rgba(var(--red-rgb), 0.2);
+  --red-line: rgba(var(--red-rgb), 0.42);
+  --ok-rgb: 62, 207, 142;
+  --ok: rgb(var(--ok-rgb));
+
+  --frame: rgba(14, 17, 27, 0.5);
+  --frame-ring: rgba(255, 255, 255, 0.13);
+  --glass-panel: rgba(10, 12, 18, 0.72);
+  --sunken: #0e1118;
+  --line: rgba(255, 255, 255, 0.06);
+  --line-strong: rgba(255, 255, 255, 0.11);
+
+  --font-head: "Bai Jamjuree", "Noto Sans Thai", sans-serif;
+  --font-body: "Noto Sans Thai", "Bai Jamjuree", sans-serif;
+
+  --subtle-dur: 455ms;
+  --subtle-distance: 0.14em;
+  --subtle-blur: 0.042em;
+  --subtle-ease: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  background: transparent;
+}
+
+body {
+  font-family: var(--font-body);
+  color: var(--text);
+  user-select: none;
+  -webkit-font-smoothing: antialiased;
+  font-variant-numeric: tabular-nums;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: calc(22 * var(--u));
+  height: calc(92 * var(--u));
+  padding: 0 calc(22 * var(--u));
+}
+
+.row small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: 400 calc(14 * var(--u)) / 1.4 var(--font-body);
+  color: var(--text-2);
+}
+
+.row .grow {
+  flex: 1;
+  min-width: 0;
+}
+
+.row .end {
+  text-align: right;
+}
+
+.row .num {
+  --subtle-distance: 0.08em;
+  --subtle-dur: 250ms;
+  display: block;
+  font: 600 calc(38 * var(--u)) / 1.05 var(--font-head);
+  white-space: pre;
+}
+
+.row .num.mid {
+  font-size: calc(26 * var(--u));
+  line-height: 1.2;
+}
+
+.row .num i {
+  font-style: normal;
+  color: var(--text-2);
+}
+
+.row .name {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: 600 calc(21 * var(--u)) / 1.4 var(--font-head);
+}
+
+.row .cut {
+  flex: none;
+  width: 1px;
+  height: calc(46 * var(--u));
+  background: var(--line-strong);
+}
+
+kbd {
+  flex: none;
+  display: grid;
+  place-items: center;
+  min-width: calc(24 * var(--u));
+  height: calc(24 * var(--u));
+  padding: 0 calc(6 * var(--u));
+  border-radius: calc(5 * var(--u));
+  background: var(--sunken);
+  box-shadow: 0 0 0 1px var(--line-strong), 0 calc(2 * var(--u)) 0 rgba(255, 255, 255, 0.07);
+  font: 600 calc(13 * var(--u)) / 1 var(--font-head);
+  color: var(--text);
+  transition: color var(--dur) var(--ease);
+}
+
+.t-subtle-number {
+  display: inline-flex;
+  white-space: pre;
+  align-items: baseline;
+  font-variant-numeric: tabular-nums;
+}
+.t-even { display: inline-block; min-width: 0.56em; text-align: center; }
+.t-subtle-slot { position: relative; display: inline-block; }
+.t-subtle-new { display: inline-block; }
+.t-subtle-old { position: absolute; inset: 0; text-align: center; pointer-events: none; }
+.t-subtle-number.is-animating .t-subtle-new { animation: t-subtle-in var(--subtle-dur) var(--subtle-ease) both; }
+.t-subtle-number.is-animating .t-subtle-old { animation: t-subtle-out var(--subtle-dur) var(--subtle-ease) both; }
+@keyframes t-subtle-in {
+  from {
+    transform: translateY(calc(var(--subtle-distance) * var(--subtle-dir, 1)));
+    opacity: 0;
+  }
+}
+@keyframes t-subtle-out {
+  to {
+    transform: translateY(calc(var(--subtle-distance) * var(--subtle-dir, 1) * -1));
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+  .t-subtle-old { display: none; }
+}

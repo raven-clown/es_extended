@@ -1,0 +1,37 @@
+# Changelog
+
+All notable changes to raven_ambulance. Versions follow [semantic versioning](https://semver.org).
+
+## [1.1.0] - 2026-12-25
+
+Everything new is off until it is turned on in `config/config.features.lua`.
+
+### Added
+- `dispatch`: a window for medics with every call and every colleague on a map, and a queue that asks one medic after the other. Whoever is free the longest is asked, the nearest, whoever looks after the zone, or nobody
+- Cards on the screen of a medic: a case to take or to pass on, the way to it, and the own place in the queue
+- Whoever called sees their place in the line, which medic is coming and how far they still are
+- A case that asks for one more medic, people who are down next to each other as one case, and leaders who send a medic
+- A medic who does not move, goes down or leaves loses the case to the next one
+- `zones`: a price for each part of the map. A price with `always = true` can still be chosen instead
+- `history`, `stats` and `blacklist`: pages with old cases, what each medic did in a day, a week, a month or altogether, and patients to be careful with
+- `calm`: somebody who gives up again and again while a medic is on the way can not call for a while
+- `countCases`, an export with the cases that count for each medic between two moments, for scripts that pay a bonus or a wage
+- Exports `getCases`, `acceptCase`, `addCase`, `closeCase`, `getHistory` and `getMedicStats`, `openDispatch` on the client, the events `taken`, `arrived`, `released` and `closed`, and the hooks `WillTake`, `Taken`, `CaseClosed` and `OnAsked`
+
+### Changed
+- A case has the times a medic took it and arrived, its zone, and everybody who helped. The tables of 1.0.0 are brought up to date on the first start
+- Health and a saline drip for the same patient within `Config.Cases.again` minutes are written down, but not counted for the medic again
+- `config/config.database.lua`, `config/config.locale.lua` and `config/functions/` have to be replaced too, see README
+
+## [1.0.0] - 2026-12-25
+
+### Added
+- Being down is decided by the server from the health it reads itself. It sets `isDead` of the player and keeps the time, also over leaving, joining again and a restart
+- A small panel at the bottom of the screen with a heartbeat line, the time until getting up, how many medics are on duty, how far the next one is, and buttons for calling a medic, calling the own gang, moving a stuck body and giving up
+- Two more panels for events, a ring and one for team fights. Another script brings its own buttons, places, lives and waiting times with `setMode`
+- The time depends on how many medics are on duty, and gets shorter when they go off duty
+- A menu for medics: identity card, bringing back one or everybody around, health, a saline drip, writing a bill, carrying, and laying bodies down in front
+- Fees go out as bills of raven_billing for the account of the ambulance, or are taken in cash without it. A fee is written down first and never charged twice
+- Every case is written down: who, where, how long, who helped, and what became of the fee
+- Places where players treat themself while no medic is there, off at first
+- Exports, events and hooks on both sides, and logs in the category `ambulance`

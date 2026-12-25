@@ -10,8 +10,11 @@ Config.Hooks.IsDead = function(playerId)
     return ped ~= 0 and GetEntityHealth(ped) <= (Config.DeadHealth or 0)
 end
 
---@ Revive one player. by is who used the item
+--@ Revive one player. by is who used the item. Return false when it did not work, then the item comes back
 Config.Hooks.Revive = function(playerId, by)
+    if GetResourceState("raven_ambulance") == "started" then
+        return exports.raven_ambulance:revive(playerId, { by = by, how = "item" }) == true
+    end
     TriggerClientEvent(Config.EventRoute.revive, playerId)
 end
 
