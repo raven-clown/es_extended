@@ -55,10 +55,13 @@ Config.History = {
 --@   /cancelbill <number of the bill> <reason>      also for the grade cancel of an agency, for bills of that agency
 --@   /judgebill                                     disputes that wait for staff
 --@   /judgebill <number of the bill> <keep, cancel or the new amount> <reason>
+--@   /billadmin                                     the window of staff, see staff in config.features.lua. With false only the export
+--@                                                  openStaff opens it, for whoever has the ace command.billadmin
 Config.Admin = {
     create = "adminbill",
     cancel = "cancelbill",
     judge = "judgebill",
+    window = "billadmin",
 }
 
 --@ Where the windows and the slip are. side is "left", "center" or "right", scale 0.8 to 1.3 makes everything smaller or larger
@@ -67,6 +70,7 @@ Config.Look = {
     bills = "center",
     pad = "center",
     office = "center",
+    admin = "center",
     slip = "right",         --@ the corner of the slip after money was taken: "left" or "right"
     slipTop = false,        --@ true puts it at the top
     slipSeconds = 9,        --@ how long it stays
@@ -109,6 +113,7 @@ Config.Logs = {
     ["Bill paid for somebody"] = "green",
     ["Money taken"] = "yellow",
     ["Bill cancelled"] = "red",
+    ["Bill changed"] = "yellow",
     ["Money given away"] = "red",
     ["Paid to agency"] = "green",
     ["Bill disputed"] = "yellow",

@@ -1,0 +1,203 @@
+load_module("raven_billing/tests/hands.lua")
+
+--@ The window of staff. Omar has the right, Sara owes and has none
+
+local start, bill, check = H.start, H.bill, H.check
+
+local number = 0
+local function staff(playerId, what, ...)
+    number = number + 1
+    W.events["raven_billing:staff"](playerId, number, BillWire.STAFFS[what], ...)
+    W.run(3000)
+    return { H.answerOf(number) }
+end
+
+local function open(change)
+    start(change)
+    W.aces[2] = "command.billadmin"
+    W.commands.billadmin(2)
+    W.run(500)
+end
+
+local function sent(name, playerId)
+    local count = 0
+    for _, row in ipairs(W.sent) do
+        count = count + (row.name == "raven_billing:" .. name and row.to == playerId and 1 or 0)
+    end
+    return count
+end
+
+local function people(answer)
+    return BillWire.found.unpackAll(answer[2])
+end
+
+test("only the ace opens it, and it is asked again with every request", function()
+    start()
+    W.commands.billadmin(1)
+    W.run(500)
+    eq({ sent("admin", 1), #W.flags }, { 0, 0 })
+    staff(1, "find", "omar")
+    eq(#W.flags, 1, "nobody without the right has this window")
+    W.aces[2] = "command.billadmin"
+    W.commands.billadmin(2)
+    W.run(500)
+    eq(sent("admin", 2), 1)
+    local id = bill(300, { minutes = 60 })
+    W.aces[2] = nil
+    eq(staff(2, "cancel", id, "Wrong"), {})
+    eq({ W.bills[id].state, sent("shut", 2), #W.flags }, { BillBill.OPEN, 1, 1 })
+    staff(2, "cancel", id, "Wrong")
+    eq({ W.bills[id].state, #W.flags }, { BillBill.OPEN, 1 }, "a late request is no cheating")
+end)
+
+test("found by player id, number of a bill, name and identifier", function()
+    open()
+    W.character("lena", 0, 0)
+    local id = bill(300, { minutes = 60 })
+    bill(200, { minutes = 60 })
+    local row = people(staff(2, "find", "1"))[1]
+    eq({ row.identifier, row.id, row.count, row.owed }, { "sara", 1, 2, 500 })
+    row = people(staff(2, "find", "#" .. id))[1]
+    eq({ row.identifier, row.bill }, { "sara", id })
+    eq(people(staff(2, "find", "lena"))[1].identifier, "lena", "somebody without a bill who is away")
+    eq(W.people[3], nil, "looking writes nobody down")
+    eq({ staff(2, "find", "s")[2], staff(2, "find", "%%")[2], staff(2, "find", "")[2] }, { {}, {}, {} })
+end)
+
+test("a bill for somebody who is away, with a name on it", function()
+    open()
+    W.character("lena", 0, 0)
+    local answer = staff(2, "write", "lena", 700, "Damage", 1)
+    eq(answer[1], true)
+    local made = W.bills[answer[2]]
+    eq({ W.people[made.uid].identifier, made.amount, made.agency, W.people[made.issuer].identifier }, { "lena", 700, BillDebtors.book.agencies[1].name, "omar" })
+    eq(answer[3][1], "lena")
+    eq(#answer[4], 1, "the fresh list comes with the answer")
+    eq(staff(2, "write", "lena", 700, "", 1)[1], false)
+    eq(staff(2, "write", "nobody", 700, "Damage")[1], false)
+    eq(staff(2, "write", "lena", -5, "Damage")[1], false)
+    eq(staff(2, "write", "lena", 700, "Damage", 99)[1], false)
+end)
+
+test("another amount: more, less, and less than what was paid", function()
+    open()
+    local id, before = bill(300, { minutes = 60 }), W.total()
+    local answer = staff(2, "edit", id, 500, "Forgot something")
+    eq({ answer[1], W.bills[id].amount, W.bills[id].state }, { true, 500, BillBill.OPEN })
+    eq({ BillDebtors.of(1).bills[id].amount, W.people[W.bills[id].judge].identifier, W.bills[id].why }, { 500, "omar", "Forgot something" })
+    W.call(W.out.pay, 1, id, 400, "money")
+    answer = staff(2, "edit", id, 100, "Too much")
+    eq({ answer[1], answer[2], W.bills[id].amount, W.bills[id].paid, W.bills[id].state }, { true, 300, 100, 100, BillBill.PAID })
+    eq(W.bills[id].fight or 0, 0, "nobody disputed it")
+    eq(staff(2, "edit", id, 200, "More again")[1], false, "a paid bill does not get dearer")
+    eq(staff(2, "edit", id, 100, "Same")[1], false)
+    eq(staff(2, "edit", id, 50, " ")[1], false)
+    W.run(60000)
+    check(before, "changed")
+end)
+
+test("cancelled: everything goes back", function()
+    open()
+    local id, before = bill(300, { minutes = 60 }), W.total()
+    W.call(W.out.pay, 1, id, 120, "money")
+    local answer = staff(2, "cancel", id, "Wrong person")
+    eq({ answer[1], answer[2], W.bills[id].state }, { true, 120, BillBill.CANCELLED })
+    eq(staff(2, "cancel", id, "Again")[1], false)
+    W.run(60000)
+    check(before, "cancelled")
+    eq({ W.players[1].cash, W.players[1].bank }, { 880, 3120 })
+end)
+
+test("debts cleared: what was paid stays paid", function()
+    open()
+    local first, second, before = bill(300, { minutes = 60 }), bill(200, { minutes = 60 }), W.total()
+    W.call(W.out.pay, 1, first, 120, "money")
+    local answer = staff(2, "clear", "sara", "New start")
+    eq({ answer[1], answer[2] }, { true, 380 })
+    eq({ W.bills[first].state, W.bills[first].amount, W.bills[second].state }, { BillBill.PAID, 120, BillBill.CANCELLED })
+    eq({ BillDebtors.of(1) == nil, W.players[1].cash }, { true, 880 }, "nobody who owes something any more")
+    eq(staff(2, "clear", "sara", "Again")[1], false)
+    W.run(60000)
+    check(before, "cleared")
+end)
+
+test("what is off is refused, the same number twice does nothing", function()
+    open(function(config)
+        config.Features.staff = { write = false, edit = false, cancel = true, clear = false, writers = false }
+    end)
+    local id = bill(300, { minutes = 60 })
+    eq({ staff(2, "write", "sara", 5, "No")[1], staff(2, "edit", id, 5, "No")[1], staff(2, "clear", "sara", "No")[1] }, { false, false, false })
+    eq({ W.bills[id].amount, W.bills[id].state }, { 300, BillBill.OPEN })
+    number = number - 1
+    eq(staff(2, "cancel", id, "Late")[1], false, "the answer is the one from before")
+    eq(W.bills[id].state, BillBill.OPEN)
+    start(function(config)
+        config.Features.staff = false
+    end)
+    eq({ W.commands.billadmin, W.events["raven_billing:staff"] }, {})
+end)
+
+test("less for a bill somebody disputes decides it, more does not", function()
+    open()
+    local id = bill(300, { minutes = 60, kind = "fine", agency = "police" })
+    H.open(1)
+    H.ask(1, "dispute", id, "Not me")
+    W.run(2000)
+    eq(W.disputes[id].state, BillDispute.OPEN)
+    eq(staff(2, "edit", id, 400, "More")[1], true)
+    eq({ W.bills[id].amount, W.disputes[id].state }, { 400, BillDispute.OPEN })
+    eq(staff(2, "edit", id, 100, "Less")[1], true)
+    eq({ W.bills[id].amount, W.disputes[id].state, BillDebtors.of(1).bills[id].fight }, { 100, BillDispute.LOWERED, BillDispute.LOWERED })
+end)
+
+test("older bills only of whoever they look at", function()
+    open()
+    local id = bill(300, { minutes = 60 })
+    W.call(W.out.pay, 1, id)
+    eq(staff(2, "older", 0)[1], false)
+    local answer = staff(2, "look", "sara")
+    eq({ answer[1], #answer[3], #answer[4] }, { true, 0, 1 })
+    eq(#staff(2, "older", 0)[2], 1)
+end)
+
+test("the exports", function()
+    start()
+    local id = bill(300, { minutes = 60 })
+    eq({ W.call(W.out.change, id, 400, "More") }, { true, 0 })
+    eq({ W.call(W.out.change, id, 0, "No") }, { false, "bad_amount" })
+    eq(W.call(W.out.find, "sara")[1].owed, 400)
+    eq({ W.call(W.out.openStaff, 1) }, { false, "no_access" })
+    eq({ W.call(W.out.clear, 1, "Gift") }, { true, 400 })
+    eq({ W.call(W.out.clear, 1, "Gift") }, { false, "nothing_owed" })
+end)
+
+test("a crash at every step of a change", function()
+    for _, case in ipairs({ { "raise", 500 }, { "lower", 100 }, { "clear" } }) do
+        local at = 0
+        while true do
+            at = at + 1
+            assert(at < 200, "it never ends")
+            start()
+            local id = bill(300, { minutes = 600 })
+            W.call(W.out.pay, 1, id, 200, "money")
+            local before, over = W.total(), false
+            W.steps, W.crashAt = 0, at
+            CreateThread(function()
+                if case[2] then
+                    W.out.change(id, case[2], "Test")
+                else
+                    W.out.clear("sara", "Test")
+                end
+                over = true
+            end)
+            W.run(5000)
+            W.crashAt = nil
+            if over and not W.down then
+                break
+            end
+            H.recover()
+            check(before, ("%s, crash at %d"):format(case[1], at))
+        end
+        assert(at > 2, case[1] .. " has steps")
+    end
+end)

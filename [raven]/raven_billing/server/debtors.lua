@@ -408,8 +408,8 @@ function Debtors.remove(debtor, bill)
     show(debtor.playerId)
 end
 
---@ A bill costs less now, see BillCancel.lower
-function Debtors.lowered(person, now)
+--@ A bill costs more or less now, see server/cancel.lua
+function Debtors.priced(person, now)
     touched(person.identifier)
     local debtor = byUid[person.uid]
     local bill = debtor and debtor.bills[now.id]

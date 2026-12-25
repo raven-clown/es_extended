@@ -19,6 +19,8 @@ Config.Locale = {
     refunded = "$%s of bill No. %s went back into your bank account",
     paid_for_you = "%s paid $%s of your bill No. %s",
     bill_cancelled = "Bill No. %s was cancelled",
+    bill_changed = "Bill No. %s is $%s now",
+    debts_cleared = "You do not have to pay your open bills any more, that is $%s",
     given_due = "You gave money away while you owe some. Your bills are due now",
     owes_first = "You owe $%s. That much has to stay with you until your bills are paid",
 
@@ -82,6 +84,10 @@ Config.Locale = {
     admin_usage = "Type the ID of a player or their identifier, the amount and the reason: /%s 12 5000 Damage",
     admin_done = "Bill No. %s was written",
     admin_reason = "Administration",
+    say_why = "Say why, it is kept with the bill",
+    same_amount = "That is what it costs already",
+    nothing_owed = "They do not owe anything",
+    only_game = "Use this in the game",
 
     busy = "One moment, the last one is still running",
     refused = "This is not possible right now",

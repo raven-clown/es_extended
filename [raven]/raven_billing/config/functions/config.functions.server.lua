@@ -22,6 +22,11 @@ Config.Hooks.WillCancel = function(playerId, bill, reason)
     return true
 end
 
+--@ Before staff or a script gives a bill another amount. playerId is nil when a script does it
+Config.Hooks.WillChange = function(playerId, bill, amount, reason)
+    return true
+end
+
 --@ Before a player disputes a bill, text is what they wrote
 Config.Hooks.WillDispute = function(playerId, bill, text)
     return true
@@ -57,6 +62,10 @@ Config.Hooks.Paid = function(bill, amount, byItself, payer)
 end
 
 Config.Hooks.Cancelled = function(bill, reason, refund)
+end
+
+--@ was is what it cost before, refund what goes back to the player
+Config.Hooks.Changed = function(bill, was, reason, refund)
 end
 
 Config.Hooks.Disputed = function(bill, text)

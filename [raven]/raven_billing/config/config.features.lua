@@ -57,6 +57,13 @@
 --@ points     places on the map that open a window, see config.places.lua
 --@ items      items that open a window, see Config.Items
 --@ channels   what players can do through a phone or another script, see config.channels.lua
+--@ staff      a window for staff with the bills of anybody, also of people who are away, see Config.Admin.window. Every change needs a
+--@            reason and is kept with the name of whoever made it
+--@            write      new bills, only with admin above
+--@            edit       another amount. What was paid too much goes back
+--@            cancel     cancelling a bill, everything that was paid goes back
+--@            clear      nothing of what somebody owes has to be paid any more, what was paid stays paid
+--@            writers    who writes how many bills in all agencies, and how many of them were wrong
 
 Config.Features = {
     fine = true,
@@ -85,4 +92,5 @@ Config.Features = {
     points = true,
     items = true,
     channels = true,
+    staff = { write = true, edit = true, cancel = true, clear = true, writers = true },
 }

@@ -46,6 +46,39 @@ open("cancel", function(caller, bill, reason)
     return Cancel.run(id, reason, { name = caller })
 end)
 
+--@ Another amount for a bill. Less also when it is paid already, more only while it is open
+---@param amount integer
+---@return boolean ok, integer|string what goes back to the player, or why
+open("change", function(caller, bill, amount, reason)
+    local id = Remote.idOf(bill)
+    if not id then
+        return false, "bill_gone"
+    end
+    amount = BillBill.amount(amount, math.tointeger(Config.AmountMost) or 100000000)
+    if not amount then
+        return false, "bad_amount"
+    end
+    return Cancel.price(id, amount, reason, { name = caller })
+end)
+
+--@ Nothing of what somebody owes has to be paid any more, what was paid stays paid. 100 bills at once at most
+---@return boolean ok, integer|string how much that is, or why
+open("clear", function(caller, player, reason)
+    return BillAdmin.clear(identifierOf(player), reason, { name = caller })
+end)
+
+--@ People by a name, a player id, an identifier or the number of a bill
+---@return table[] { { player = identifier, name, source = when they are here, count, owed, bill }, ... }
+open("find", function(_, text)
+    return BillAdmin.find(type(text) == "number" and tostring(text) or text)
+end)
+
+--@ The window of staff, only for whoever has the ace of its command
+---@return boolean ok, string|nil why
+open("openStaff", function(_, player)
+    return BillAdmin.open(tonumber(player))
+end)
+
 ---@param bill integer|nil nil pays all of them
 ---@param amount integer|nil nil pays what is left
 ---@param from string|nil "money", "bank" or the number of an account. nil takes the order of the config

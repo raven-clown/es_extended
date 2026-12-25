@@ -1091,15 +1091,19 @@ function W.database()
             return { held, left }
         end))
     end
-    function Config.DatabaseWriters(agency, since, most)
+    function Config.DatabaseWriters(agencies, since, most)
         return step(function()
-            local byUid, out = {}, {}
+            local wanted, byUid, out = {}, {}, {}
+            for _, name in ipairs(agencies) do
+                wanted[name] = true
+            end
             for id, bill in pairs(W.bills) do
                 local who = W.people[bill.issuer]
-                if who and bill.agency == agency and bill.created >= since then
-                    local row = byUid[who.uid] or { id = who.uid, name = who.name, count = 0, sum = 0, cancelled = 0, lowered = 0 }
-                    if not byUid[who.uid] then
-                        byUid[who.uid], out[#out + 1] = row, row
+                if who and wanted[bill.agency] and bill.created >= since then
+                    local key = who.uid .. "/" .. bill.agency
+                    local row = byUid[key] or { id = who.uid, name = who.name, agency = bill.agency, count = 0, sum = 0, cancelled = 0, lowered = 0 }
+                    if not byUid[key] then
+                        byUid[key], out[#out + 1] = row, row
                     end
                     row.count, row.sum = row.count + 1, row.sum + bill.amount
                     row.cancelled = row.cancelled + (bill.state == B.CANCELLED and 1 or 0)
@@ -1107,9 +1111,58 @@ function W.database()
                 end
             end
             table.sort(out, function(a, b)
-                return a.count > b.count or a.count == b.count and a.id < b.id
+                if a.count ~= b.count then
+                    return a.count > b.count
+                end
+                return a.id < b.id or a.id == b.id and a.agency < b.agency
             end)
             return table.move(out, 1, math.min(#out, most), 1, {})
+        end)
+    end
+    function Config.DatabaseFind(text, exact, most)
+        return step(function()
+            local first, out = {}, {}
+            for _, identifier in ipairs(exact) do
+                first[identifier] = true
+            end
+            for uid, who in pairs(W.people) do
+                if first[who.identifier] or text and who.name:lower():find(text:lower(), 1, true) then
+                    local row = { uid = uid, identifier = who.identifier, name = who.name, count = 0, owed = 0 }
+                    for _, bill in pairs(W.bills) do
+                        if bill.uid == uid and bill.state == B.OPEN then
+                            row.count, row.owed = row.count + 1, row.owed + bill.amount - bill.paid
+                        end
+                    end
+                    out[#out + 1] = row
+                end
+            end
+            table.sort(out, function(a, b)
+                local one, two = first[a.identifier] or false, first[b.identifier] or false
+                if one ~= two then
+                    return one
+                end
+                return a.name < b.name or a.name == b.name and a.uid < b.uid
+            end)
+            return table.move(out, 1, math.min(#out, most), 1, {})
+        end)
+    end
+    function Config.DatabaseNames(uids)
+        return step(function()
+            local out = {}
+            for _, uid in ipairs(uids) do
+                out[uid] = W.people[uid] and W.people[uid].name
+            end
+            return out
+        end)
+    end
+    function Config.DatabaseRaise(bill, to, why)
+        return step(function()
+            local known = W.bills[bill.id]
+            if known.state ~= B.OPEN or known.amount ~= bill.amount then
+                return false
+            end
+            known.amount, known.judge, known.why = to, why.judge, why.text
+            return true
         end)
     end
     function Config.DatabaseCleanBills()
@@ -1235,9 +1288,9 @@ end
 
 --@ Starts the resource on what the tables have
 
-local FILES <const> = { "bill", "split", "grace", "issue", "dispute", "plan", "penalty", "features", "wire", "book", "channels" }
+local FILES <const> = { "bill", "split", "grace", "issue", "dispute", "plan", "penalty", "features", "wire", "book", "channels", "search" }
 local SERVER <const> = {
-    "people", "bank", "payments", "debtors", "collect", "payout", "cancel", "issue", "dispute", "days", "office", "desk", "commands", "remote", "exports", "clean", "main",
+    "people", "bank", "payments", "debtors", "collect", "payout", "cancel", "issue", "dispute", "days", "office", "desk", "admin", "commands", "remote", "exports", "clean", "main",
 }
 
 function W.boot(change)

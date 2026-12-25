@@ -23,5 +23,6 @@ Config.EventRoute = {
 --@                                                         tell the player yourself
 --@   raven_billing:overdue     (bill)                        its time is over
 --@   raven_billing:cancelled   (bill, reason, refund)
+--@   raven_billing:changed     (bill, was, reason, refund)   staff or a script gave it another amount, was is what it cost before
 --@   raven_billing:disputed    (bill, text)
 --@   raven_billing:judged      (bill, verdict, text, refund) verdict is "keep", "lower" or "cancel"

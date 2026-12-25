@@ -88,6 +88,13 @@ local OPTIONS <const> = {
     points = {},
     items = {},
     channels = {},
+    staff = {
+        write = { true, yes, FLAG },
+        edit = { true, yes, FLAG },
+        cancel = { true, yes, FLAG },
+        clear = { true, yes, FLAG },
+        writers = { true, yes, FLAG },
+    },
 }
 
 ---@param raw table|nil

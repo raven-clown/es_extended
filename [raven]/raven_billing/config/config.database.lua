@@ -832,18 +832,70 @@ function Config.DatabaseWaiting(agency)
     return held, open
 end
 
---@ Who wrote bills for the agency since then: { { name, count, sum, cancelled, lowered }, ... }
-function Config.DatabaseWriters(agency, since, most)
+--@ Who wrote bills for these agencies since then, once for each of them: { { name, agency, count, sum, cancelled, lowered }, ... }
+---@param agencies string[] "" are bills without one
+function Config.DatabaseWriters(agencies, since, most)
     local rows = ask("query", ([[
-        SELECT o.`name`, COUNT(*) AS `count`, SUM(b.`amount`) AS `sum`, SUM(b.`state` = ?) AS `cancelled`, SUM(COALESCE(d.`state`, 0) = ?) AS `lowered` FROM `%s` b
-        JOIN `%s` o ON o.`uid` = b.`issuer` LEFT JOIN `%s` d ON d.`bill` = b.`id` WHERE b.`agency` = ? AND b.`created` >= ? GROUP BY o.`uid`, o.`name` ORDER BY `count` DESC, o.`uid` LIMIT ?
-    ]]):format(BILLS, PEOPLE, DISPUTES), { B.CANCELLED, D.LOWERED, agency, since, most }) or {}
+        SELECT o.`name`, b.`agency`, COUNT(*) AS `count`, SUM(b.`amount`) AS `sum`, SUM(b.`state` = ?) AS `cancelled`, SUM(COALESCE(d.`state`, 0) = ?) AS `lowered` FROM `%s` b
+        JOIN `%s` o ON o.`uid` = b.`issuer` LEFT JOIN `%s` d ON d.`bill` = b.`id` WHERE b.`agency` IN (%s) AND b.`created` >= ?
+        GROUP BY o.`uid`, o.`name`, b.`agency` ORDER BY `count` DESC, o.`uid`, b.`agency` LIMIT ?
+    ]]):format(BILLS, PEOPLE, DISPUTES, marksFor(agencies)), join(B.CANCELLED, D.LOWERED, agencies, since, most)) or {}
     for _, row in ipairs(rows) do
         for _, name in ipairs({ "count", "sum", "cancelled", "lowered" }) do
             row[name] = whole(row[name]) or 0
         end
     end
     return rows
+end
+
+--@ What staff sees
+
+--@ People by a part of their name, and these characters: { { uid, identifier, name, count, owed }, ... }, the exact ones first.
+--@ count and owed are what they did not pay yet
+---@param text string|nil a part of the name
+---@param exact string[] identifiers
+function Config.DatabaseFind(text, exact, most)
+    local where, values, order = {}, {}, "0"
+    if #exact > 0 then
+        where[1], order = ("`identifier` IN (%s)"):format(marksFor(exact)), ("`identifier` IN (%s)"):format(marksFor(exact))
+        values = join(exact)
+    end
+    if text then
+        where[#where + 1] = "`name` COLLATE utf8mb4_general_ci LIKE ? ESCAPE '!'"
+        values[#values + 1] = "%" .. text:gsub("[!%%_]", "!%0") .. "%"
+    end
+    if #where == 0 then
+        return {}
+    end
+    --@ The people first, so the bills are only read of the ones that are shown
+    local rows = ask("query", ([[
+        SELECT o.`uid`, o.`identifier`, o.`name`, COUNT(b.`id`) AS `count`, COALESCE(SUM(b.`amount` - b.`paid`), 0) AS `owed` FROM (
+            SELECT `uid`, `identifier`, `name`, %s AS `exact` FROM `%s` WHERE %s ORDER BY `exact` DESC, `name`, `uid` LIMIT ?
+        ) o LEFT JOIN `%s` b ON b.`uid` = o.`uid` AND b.`state` = ? GROUP BY o.`uid`, o.`identifier`, o.`name`, o.`exact` ORDER BY o.`exact` DESC, o.`name`, o.`uid`
+    ]]):format(order, PEOPLE, table.concat(where, " OR "), BILLS), join(exact, values, most, B.OPEN)) or {}
+    for _, row in ipairs(rows) do
+        row.uid, row.count, row.owed = whole(row.uid), whole(row.count) or 0, whole(row.owed) or 0
+    end
+    return rows
+end
+
+--@ The names of several people: { [uid] = name }
+---@param uids integer[]
+function Config.DatabaseNames(uids)
+    local out = {}
+    for _, row in ipairs(#uids > 0 and ask("query", ("SELECT `uid`, `name` FROM `%s` WHERE `uid` IN (%s)"):format(PEOPLE, marksFor(uids)), uids) or {}) do
+        out[whole(row.uid)] = row.name
+    end
+    return out
+end
+
+--@ An open bill costs more from now on, only when it still costs what the caller read
+---@param bill table { id, amount }
+---@param why table { judge, text }
+---@return boolean ok
+function Config.DatabaseRaise(bill, to, why)
+    return (ask("update", ("UPDATE `%s` SET `amount` = ?, `judge` = ?, `why` = ? WHERE `id` = ? AND `state` = ? AND `amount` = ?"):format(BILLS),
+        { to, why.judge, why.text, bill.id, B.OPEN, bill.amount }) or 0) > 0
 end
 
 --@ Old rows
