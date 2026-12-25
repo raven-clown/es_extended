@@ -395,7 +395,9 @@ function Billing:getBill(number)
         return false, "not_ready"
     end
     local bill = W.bills[number]
-    return bill and { id = number, agency = bill.agency, amount = bill.amount, paid = bill.paid, state = bill.state } or nil
+    local shown = bill and { id = number, agency = bill.agency, amount = bill.amount, paid = bill.paid, state = bill.state } or nil
+    Wait(W.slow or 0)
+    return shown
 end
 
 --@ Something happens to a bill in raven_billing. quiet means raven_ambulance does not hear of it
@@ -678,7 +680,7 @@ local function database()
                     row[key] = value
                 end
             end
-            row.paid, row.bill, row.crew, row.changed = 0, 0, nil, case.ended
+            row.paid, row.bill, row.crew, row.changed = 0, 0, nil, case.changed or case.ended
             W.cases[case.id], W.crew[case.id] = row, {}
             for i, member in ipairs(case.crew or {}) do
                 W.crew[case.id][i] = { medic = member.medic, name = member.name, role = member.role, taken = member.taken, arrived = member.arrived, counts = member.counts }
@@ -777,17 +779,22 @@ local function database()
         return step(function()
             local rows = {}
             for id, case in pairs(W.cases) do
-                for i, member in ipairs(case.changed >= since and case.changed < to and W.crew[id] or {}) do
+                for _, member in ipairs(case.changed >= since and case.changed < to and W.crew[id] or {}) do
                     if member.medic ~= case.patient and (member.arrived > 0 or member.medic == case.medic) then
                         rows[#rows + 1] = {
                             id = id, about = case.patient, at = case.ended, paid = case.step == 0 and case.paid or 0, member = member.medic, name = member.name, counts = member.counts and true or false,
-                            taken = member.taken, arrived = member.arrived, place = i,
+                            taken = member.taken, arrived = member.arrived, role = member.role,
                         }
                     end
                 end
             end
             table.sort(rows, function(a, b)
-                return a.id < b.id or a.id == b.id and a.place < b.place
+                for _, field in ipairs({ "id", "role", "taken", "member" }) do
+                    if a[field] ~= b[field] then
+                        return a[field] < b[field]
+                    end
+                end
+                return false
             end)
             return rows
         end)
@@ -851,6 +858,13 @@ local function database()
     function Config.DatabaseFeeOf(id)
         return step(function()
             return copy(W.cases[id])
+        end)
+    end
+    function Config.DatabaseTouch(id, now)
+        step(function()
+            if W.cases[id] then
+                W.cases[id].changed = math.max(W.cases[id].changed, now)
+            end
         end)
     end
     function Config.DatabaseFeesOpen()

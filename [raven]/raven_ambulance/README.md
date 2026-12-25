@@ -79,7 +79,7 @@ The tables are made on the first start, or run `sql/raven_ambulance.sql` yoursel
 
 Replace the files and restart. The first start adds the column `changed` to the cases.
 
-Who keeps their own `config` folder has to replace `config/config.database.lua` and `config/functions/config.others.server.lua`, and to put their own changes into the new files again.
+Who keeps their own `config` folder has to replace `config/config.database.lua` and `config/functions/config.others.server.lua`, and to put their own changes into the new files again. `billJudged` is new in `config/config.events.lua`.
 
 ### From 1.0.0
 
@@ -176,7 +176,8 @@ local rows, why = exports.raven_ambulance:countCases(start, start + week)
 - Ask from the `to` of the last answer on, then nothing is missed. After `nil, "database"` it is not sure what is in the table: pay nothing and ask again later with the same `since`
 - `counts` is false for the same medic and patient again within `Config.Cases.again` minutes. `seconds` is the time from taking the case to arriving, nil when nobody measured it
 - Who never arrived and who treated themself is not in the crew. A case without a crew is not in the list
-- What was paid while raven_ambulance or the database was away is caught up afterwards. Those cases come in the answer for the time in which that happened
+- What was paid while raven_ambulance or the database was away is caught up afterwards. Those cases come in the answer for the time in which that happened. After a start every bill that is not paid yet is compared with raven_billing, and the paid ones of the last `Config.Settle.days` days. An older one that was cancelled while raven_ambulance was not running stays as it was
+- A case is deleted after `Config.Cases.days` days. Whatever is paid for it later is not in any answer
 
 On the client: `isDown()`, `openMenu()` and `openDispatch()`. The state bag `isDead` of a player can be read everywhere.
 

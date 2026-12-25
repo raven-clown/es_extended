@@ -6,11 +6,13 @@ All notable changes to raven_ambulance. Versions follow [semantic versioning](ht
 
 ### Added
 - `getWork`, an export with every case, who worked on it and what was paid for it so far, for scripts that pay wages. A case comes again when its payment changes
-- `Config.Bills.of` in `config/functions/config.others.server.lua`, which asks for one bill
+- `Config.Bills.of` and `Config.Bills.sums` in `config/functions/config.others.server.lua`, which ask for one bill and read it
 
 ### Fixed
 - What was paid of a bill stayed wrong in the case when the database was away for longer than about 20 seconds. It is now tried until it works, also after a restart
 - A bill that was paid, changed or cancelled while raven_ambulance was not running, or paid before the case knew its number, is caught up
+- A dispute that made a bill cheaper did not change the case
+- A payment that raven_billing told after the bill was cancelled put the old sum back into the case
 
 ### Changed
 - The table of the cases has the new column `changed`. It is added on the first start

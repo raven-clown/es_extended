@@ -65,7 +65,17 @@ function Config.Bills.write(identifier, amount, reason, ref, agency, minutes)
     return false, value
 end
 
---@ What a bill costs now and what was paid of it, both 0 when it was cancelled or declined
+--@ What a bill costs and what was paid of it, both 0 when it was cancelled or declined
+---@param bill table as raven_billing shows it, in its events and in getBill
+---@return { fee: integer, paid: integer }
+function Config.Bills.sums(bill)
+    if bill.state == "cancelled" or bill.state == "declined" then
+        return { fee = 0, paid = 0 }
+    end
+    return { fee = math.max(0, math.floor(tonumber(bill.amount) or 0)), paid = math.max(0, math.floor(tonumber(bill.paid) or 0)) }
+end
+
+--@ The same for the number of a bill, as it is now
 ---@param bill integer
 ---@return { fee: integer, paid: integer }|false|nil bill false when there is no such bill any more, nil when nobody knows, then it is asked again
 function Config.Bills.of(bill)
@@ -74,10 +84,8 @@ function Config.Bills.of(bill)
         return nil
     elseif type(found) ~= "table" then
         return false
-    elseif found.state == "cancelled" or found.state == "declined" then
-        return { fee = 0, paid = 0 }
     end
-    return { fee = math.max(0, math.floor(tonumber(found.amount) or 0)), paid = math.max(0, math.floor(tonumber(found.paid) or 0)) }
+    return Config.Bills.sums(found)
 end
 
 Config.Bank = {}

@@ -255,7 +255,7 @@ local function insertCase(queries, case)
         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     ]]):format(CASES), {
         case.id, case.how, case.patient, case.patientName, case.medic or "", case.medicName or "", case.since, case.called or 0, case.ended, case.cause or 0, case.mode or "", case.place or "",
-        case.x, case.y, case.z, case.fee or 0, case.step or 0, case.counts and 1 or 0, case.taken or 0, case.arrived or 0, case.zone or "", case.ended,
+        case.x, case.y, case.z, case.fee or 0, case.step or 0, case.counts and 1 or 0, case.taken or 0, case.arrived or 0, case.zone or "", case.changed or case.ended,
     } }
     local crew = { table.unpack(case.crew or {}) }
     table.sort(crew, function(a, b)
@@ -503,6 +503,12 @@ function Config.DatabaseFeesOpen()
         row.patientName, row.patient_name = row.patient_name, nil
     end
     return rows
+end
+
+--@ The case comes again for whoever asks what changed
+---@param now integer os.time
+function Config.DatabaseTouch(id, now)
+    ask("update", ("UPDATE `%s` SET `changed` = GREATEST(`changed`, ?) WHERE `id` = ?"):format(CASES), { now, id })
 end
 
 --@ raven_billing says what a bill costs now and what was paid of it

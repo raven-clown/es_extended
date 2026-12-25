@@ -42,10 +42,24 @@ local function close(row)
     end
 end
 
+--@ The latest moment somebody asked up to
+local heard = 0
+
+--@ The time for everything that is written down. Never older than what was answered already, also when the clock of the machine is put back
+---@return integer
+function Fees.moment()
+    return math.max(os.time(), heard)
+end
+
+---@param to integer os.time
+function Fees.heard(to)
+    heard = math.max(heard, to)
+end
+
 --@ An answer that got lost leaves the row in doubt: before anything else happens it is read again
 local function step(row, to, paid, bill)
     paid, bill = paid or row.paid or 0, bill or row.bill or 0
-    row.doubt = os.time()
+    row.doubt = Fees.moment()
     if not Config.DatabaseFee(row.id, row.step, to, paid, bill, row.doubt) then
         return false
     end
@@ -89,7 +103,7 @@ local function write()
         end
         for _, number in ipairs(numbers) do
             local sums = told[number]
-            flight = os.time()
+            flight = Fees.moment()
             local ok, err = pcall(Config.DatabaseBill, number, sums.fee, sums.paid, flight)
             flight = nil
             if ok then
@@ -103,9 +117,6 @@ local function write()
                     broken = true
                     Console.warning("fees", "what was paid of bill %d could not be written down, it is tried again: %s", number, tostring(err))
                 end
-                for other in pairs(told) do
-                    keep(other)
-                end
                 Wait(RETRY)
             end
         end
@@ -115,9 +126,7 @@ end
 
 local function tell(number, fee, paid)
     told[number] = { fee = fee, paid = paid }
-    if broken then
-        keep(number)
-    end
+    keep(number)
     if not writing then
         writing = true
         CreateThread(write)
@@ -138,7 +147,7 @@ local function look(number, was)
         unknown[number] = was
     elseif bill and (bill.fee ~= was.fee or bill.paid ~= was.paid) then
         tell(number, bill.fee, bill.paid)
-    else
+    elseif not told[number] then
         forget(number)
     end
 end
@@ -164,6 +173,10 @@ local function catchUp()
     EndFindKvp(handle)
     local after, since, more = 0, os.time() - GIVE_UP, true
     while true do
+        --@ It may be added while the server runs
+        while not Config.Bills.here() do
+            Wait(EVERY * 1000)
+        end
         local list = {}
         for number, was in pairs(unknown) do
             list[#list + 1] = { bill = number, was = was }
@@ -295,6 +308,8 @@ end
 
 ---@return boolean open false when nothing is left to do
 local function again(row)
+    --@ The lost write may have happened long after its own time. Whoever asked in between gets the case once more
+    Config.DatabaseTouch(row.id, Fees.moment())
     local now = Config.DatabaseFeeOf(row.id)
     if not now or now.step == Fees.DONE then
         close(row)
@@ -389,19 +404,16 @@ function Fees.join(identifier)
 end
 
 --@ What a bill costs and what was paid of it, for the history. It moves no money
----@param bill table { id, amount, paid }
----@param stands boolean false when it was cancelled
-function Fees.billed(bill, stands)
+---@param bill table as raven_billing shows it
+---@param gone boolean|nil it was cancelled, whatever the bill says
+function Fees.billed(bill, gone)
     local number = math.tointeger(tonumber(bill.id))
     if not number then
         return
     end
-    local fee, paid = 0, 0
-    if stands then
-        fee, paid = math.max(0, math.floor(tonumber(bill.amount) or 0)), math.max(0, math.floor(tonumber(bill.paid) or 0))
-    end
+    local sums = gone and { fee = 0, paid = 0 } or Config.Bills.sums(bill)
     asked[number], unknown[number] = nil, nil
-    tell(number, fee, paid)
+    tell(number, sums.fee, sums.paid)
 end
 
 --@ After a start: everything that was under way
@@ -415,9 +427,7 @@ function Fees.start()
             Wait(EVERY * 1000)
         end
     end)
-    if Config.Bills.here() then
-        CreateThread(catchUp)
-    end
+    CreateThread(catchUp)
 end
 
 return Fees

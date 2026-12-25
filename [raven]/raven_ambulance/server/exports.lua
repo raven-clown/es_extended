@@ -168,7 +168,9 @@ exports("getWork", function(since, to)
         return nil, "since and to have to be moments"
     elseif to > os.time() then
         return nil, "to is not over yet"
-    elseif not Cases.ready() or not Cases.written(to) or not Fees.written(to) then
+    end
+    Fees.heard(to)
+    if not Cases.ready() or not Cases.written(to) or not Fees.written(to) then
         return nil, "database"
     end
     local ok, rows = pcall(Config.DatabaseWork, since, to)

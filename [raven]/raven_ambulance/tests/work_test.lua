@@ -5,7 +5,7 @@ local NO_BILLS <const> = { raven_billing = "missing" }
 
 local function start(state)
     W.fresh()
-    W.written, W.billsAway = nil, nil
+    W.written, W.billsAway, W.slow = nil, nil, nil
     W.character("anna", { cash = 5000 })
     W.character("doc", { job = "ambulance", items = { i_medkit = 9 } })
     W.character("dora", { job = "ambulance", items = { i_medkit = 9 } })
@@ -51,9 +51,9 @@ test("getWork: the crew in its order, how long they took, and nobody who was not
     start()
     local ended = os.time() - DAY
     old(5, { ended = ended, medic = "dora", crew = {
-        { medic = "doc", name = "Doc", role = 1, taken = ended - 200, arrived = ended - 105, counts = false },
-        { medic = "dan", name = "Dan", role = 2, taken = ended - 100, arrived = 0 },
         { medic = "dora", name = "Dora", role = 3, taken = 0, arrived = ended, counts = true },
+        { medic = "dan", name = "Dan", role = 2, taken = ended - 100, arrived = 0 },
+        { medic = "doc", name = "Doc", role = 1, taken = ended - 200, arrived = ended - 105, counts = false },
         { medic = "anna", name = "Anna", role = 3, taken = 0, arrived = ended, counts = true },
     } })
     --@ Written by 1.0.0, which did not know when somebody arrived
@@ -227,6 +227,186 @@ test("a bill that is paid before its number is in the case", function()
     treat()
     W.seconds(20)
     eq({ W.case().paid, W.case().fee, W.case().step }, { 1500, 1500, 0 })
+end)
+
+--@ Asks span after span like a script that pays wages, answers what it heard of each case
+local function listen(every)
+    local known, since = {}, 0
+    CreateThread(function()
+        while true do
+            local to = os.time()
+            local rows = W.out.getWork(since, to)
+            for _, row in ipairs(rows or {}) do
+                known[row.id] = row.paid
+            end
+            since = rows and to or since
+            Wait(every)
+        end
+    end)
+    return known
+end
+
+test("a payment that was written long after everybody stopped waiting for it is still heard of", function()
+    for every = 1000, 20000, 1000 do
+        start(NO_BILLS)
+        W.kill(1)
+        --@ Reading works and writing hangs until the lock is gone, the writes go on afterwards in their order
+        local free, line = os.time() + 100, 0
+        local function hanging(name)
+            local real = Config[name]
+            Config[name] = function(id, from, to, ...)
+                if os.time() >= free or name == "DatabaseFee" and to ~= MedicFees.DONE then
+                    return real(id, from, to, ...)
+                end
+                line = line + 1
+                local place, rest = line, table.pack(...)
+                CreateThread(function()
+                    while os.time() < free do
+                        Wait(100)
+                    end
+                    Wait(place * 10)
+                    real(id, from, to, table.unpack(rest, 1, rest.n))
+                end)
+                Wait(20000)
+                error("no answer", 0)
+            end
+        end
+        hanging("DatabaseFee")
+        hanging("DatabaseTouch")
+        local known = listen(every)
+        W.treat(11, "revive", 1, 1, 12)
+        W.seconds(400)
+        eq({ W.case().paid, known[W.case().id] }, { 1500, 1500 }, "asked every " .. every)
+    end
+end)
+
+test("getWork waits for a payment that is being written, and a newer one wins", function()
+    start()
+    treat()
+    W.seconds(5)
+    local real = Config.DatabaseBill
+    Config.DatabaseBill = function(...)
+        Wait(3000)
+        real(...)
+    end
+    W.bill(1, 500)
+    W.seconds(1)
+    W.bill(1, 1500)
+    local rows
+    CreateThread(function()
+        rows = W.out.getWork(0, os.time())
+    end)
+    W.seconds(1)
+    eq(rows, nil)
+    W.seconds(10)
+    eq({ rows[1].paid > 0, W.case().paid }, { true, 1500 })
+end)
+
+test("an event is newer than the answer that raven_billing is still giving", function()
+    start()
+    treat()
+    W.seconds(5)
+    W.bill(1, 500, "open", true)
+    W.slow = 3000
+    W.restart(1)
+    W.seconds(2)
+    W.bill(1, 1500, "paid")
+    W.seconds(100)
+    eq(W.case().paid, 1500)
+end)
+
+test("a cancelled bill stays at nothing when a payment is told late", function()
+    start()
+    treat()
+    W.seconds(5)
+    W.bill(1, 1500, "paid")
+    W.seconds(5)
+    W.bill(1, 1500, "cancelled")
+    W.seconds(5)
+    W.fire("raven_billing:paid", { id = 1, agency = "ambulance", amount = 1500, paid = 1500, state = "cancelled" }, 1500)
+    W.seconds(5)
+    eq({ W.case().fee, W.case().paid }, { 0, 0 })
+end)
+
+test("a dispute that makes a bill cheaper", function()
+    start()
+    treat()
+    W.seconds(5)
+    W.bill(1, 1500, "paid")
+    W.seconds(5)
+    W.fire("raven_billing:judged", { id = 1, agency = "ambulance", amount = 500, paid = 500, state = "paid" }, "lower", "", 1000)
+    W.seconds(5)
+    eq({ W.case().fee, W.case().paid }, { 500, 500 })
+    W.fire("raven_billing:judged", { id = 1, agency = "ambulance", amount = 500, paid = 500, state = "cancelled" }, "cancel", "", 500)
+    W.seconds(5)
+    eq({ W.case().fee, W.case().paid }, { 0, 0 })
+end)
+
+test("a crash while the first try is still waiting for the database", function()
+    start()
+    old(5, { ended = os.time() - 40 * DAY, fee = 700, paid = 700, bill = 1 })
+    W.bills = { { agency = "ambulance", amount = 700, paid = 700, state = "paid" } }
+    Config.DatabaseBill = function()
+        Wait(20000)
+        error("no answer", 0)
+    end
+    W.bill(1, 700, "cancelled")
+    W.seconds(5)
+    W.crash()
+    W.seconds(30)
+    eq({ W.cases[5].paid, W.kvp }, { 0, {} })
+end)
+
+test("a bill that is paid at once, whatever answer of the database gets lost", function()
+    local function paid(at, how)
+        start()
+        W.written = function(number)
+            W.bill(number, 1500, "paid")
+        end
+        W.kill(1)
+        W.run(500)
+        local from = W.steps
+        W.failAt, W.failHow = at and from + at, how
+        W.treat(11, "revive", 1, 1, 12)
+        return W.steps - from
+    end
+    for at = 1, paid() do
+        for _, how in ipairs({ "before", "after" }) do
+            paid(at, how)
+            W.seconds(200)
+            eq({ W.case().paid, W.case().step }, { 1500, 0 }, how .. " " .. at)
+        end
+    end
+end)
+
+test("the clock is put back after somebody asked", function()
+    start()
+    treat()
+    W.seconds(5)
+    local since = os.time()
+    eq(#work(0, since), 1)
+    W.epoch = W.epoch - 30
+    W.bill(1, 900)
+    W.kill(1)
+    W.treat(11, "revive", 1, 1, 8)
+    W.seconds(60)
+    local rows = work(since)
+    W.epoch = W.epoch + 30
+    eq({ #rows, rows[1].paid }, { 2, 900 })
+end)
+
+test("raven_billing that is added later is asked too", function()
+    start(NO_BILLS)
+    W.state.raven_billing = "started"
+    W.billsAway = true
+    W.written = function(number)
+        W.bill(number, 1500, "paid", true)
+    end
+    treat()
+    W.seconds(10)
+    W.billsAway = nil
+    W.seconds(100)
+    eq(W.case().paid, 1500)
 end)
 
 test("many bills after a start are asked for one after the other", function()
