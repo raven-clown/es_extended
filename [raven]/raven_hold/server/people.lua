@@ -22,6 +22,8 @@ Setup.limits = HoldCheck.numbers(Config.Limits, {
 }, say("Config.Limits"))
 --@ ms the anti-cheat still leaves the movement alone after a look. It ends by itself, also when this resource stops
 Setup.exempt = Setup.limits.check + 2000
+--@ The same for who is teleported to their carrier, whose game can have a lot to load
+Setup.brought = math.max(Setup.exempt, 5000)
 Setup.book = HoldBook.new()
 Setup.forbidden = HoldForbid.new()
 --@ Only the clients use these two, the mistakes are told here

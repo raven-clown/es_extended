@@ -615,14 +615,162 @@ end)
 
 test("the game of who was brought along has a moment to put them together again", function()
     carrying(BODY)
-    world.players[1].at = vector3(3000.0, 0.0, 0.0)
-    pass(1000)
-    world.players[1].at = vector3(3012.0, 0.0, 0.0)
-    pass(1500)
-    carries(1, 2)
+    world.players[2].hangs = true
+    world.players[1].at = vector3(90.0, 0.0, 0.0)
     world.players[2].attached = 101
+    pass(1000)
+    world.players[2].attached = nil
+    pass(3500)
+    carries(1, 2)
+    world.players[2].at = vector3(90.0, 0.0, 0.0)
     pass(5000)
     carries(1, 2)
+    carrying(BODY)
+    world.players[1].at = vector3(3000.0, 0.0, 0.0)
+    pass(1000)
+    for i = 1, 3 do
+        world.players[1].at = vector3(3000.0 + i * 8.0, 0.0, 0.0)
+        pass(900)
+    end
+    carries(1, 2)
+end)
+
+--@ A portal: the dimension at once, the new place when the game of the carrier has told it
+local function portal(bucket, x)
+    world.players[1].bucket = bucket
+    world.handlers["esx:dimensionChanged"](1, bucket)
+    SetTimeout(400, function()
+        if world.players[1] then
+            world.players[1].at = vector3(x, 0.0, 0.0)
+        end
+    end)
+end
+
+test("a portal takes both to the same place in the same dimension", function()
+    for _, pose in ipairs({ BODY, ARMS }) do
+        carrying(pose)
+        portal(7, 1500.0)
+        pass(2500)
+        eq({ world.players[2].bucket, world.players[2].at.x }, { 7, 1500.0 })
+        pass(10000)
+        carries(1, 2)
+        portal(0, 5.0)
+        pass(10000)
+        carries(1, 2)
+        eq({ world.players[2].bucket, world.players[2].at.x }, { 0, 5.0 })
+        eq(world.flags, {})
+    end
+end)
+
+test("who is put down right behind a portal is not left alone at the old place", function()
+    for _, wait in ipairs({ 260, 300, 600, 900, 1500 }) do
+        carrying(BODY)
+        portal(7, 1500.0)
+        pass(wait)
+        send(1, "release")
+        pass(10000)
+        carries(1, nil)
+        eq({ world.players[2].bucket, world.players[2].at.x }, { 7, 1500.0 }, wait)
+        eq(world.flags, {})
+    end
+end)
+
+test("who can not follow their carrier through a portal goes back", function()
+    local function ends(change, hangs)
+        carrying(BODY)
+        world.players[2].hangs = hangs
+        portal(7, 1500.0)
+        pass(300)
+        change()
+        pass(12000)
+        eq(world.api.isCarried(2), false)
+        eq(world.flags, {})
+        return { world.players[2].bucket, world.players[2].at.x }
+    end
+    eq(ends(function() drop(1) end), { 0, 2.0 }, "left")
+    eq(ends(function() end, true), { 0, 2.0 }, "apart")
+    eq(ends(function() world.caller = "raven_match" world.api.forbid(1, true) end), { 0, 2.0 }, "forbidden")
+    eq(ends(function() world.api.release(1) end), { 0, 2.0 }, "script")
+    eq(ends(function() world.api.release(2) world.players[2].at = vector3(800.0, 0.0, 0.0) end), { 7, 800.0 }, "a script has them")
+    eq(ends(function() world.api.release(2) world.players[2].bucket = 9 end), { 9, 2.0 }, "a script has them")
+end)
+
+test("the old place the server has of who is attached does not leave them alone there", function()
+    carrying(BODY)
+    world.players[2].attached = 101
+    world.players[1].at = vector3(200.0, 0.0, 0.0)
+    pass(6000)
+    portal(7, 1500.0)
+    pass(300)
+    send(1, "release")
+    world.players[2].attached = nil
+    pass(500)
+    world.players[2].at = vector3(200.0, 0.0, 0.0)
+    pass(5000)
+    eq({ world.players[2].bucket, world.players[2].at.x }, { 7, 1500.0 })
+    eq(world.flags, {})
+end)
+
+test("the way back is forgotten once both are there", function()
+    carrying(BODY)
+    world.players[1].bucket = 7
+    pass(4000)
+    drop(1)
+    pass(5000)
+    eq(world.players[2].bucket, 7)
+end)
+
+test("dimensions one after the other are followed", function()
+    carrying(BODY)
+    world.players[1].bucket = 7
+    pass(1000)
+    world.players[1].bucket = 8
+    pass(1000)
+    world.players[1].bucket = 9
+    pass(1000)
+    carries(1, 2)
+    eq(world.players[2].bucket, 9)
+end)
+
+test("a carrier who hops about does not keep somebody who is not there", function()
+    for _, way in ipairs({ "place", "dimension" }) do
+        carrying(BODY)
+        world.players[2].hangs = true
+        world.players[2].at = vector3(5000.0, 0.0, 0.0)
+        for i = 1, 20 do
+            if way == "place" then
+                world.players[1].at = vector3(i % 2 * 35.0, 0.0, 0.0)
+            else
+                world.players[1].bucket = i % 2
+                world.handlers["esx:dimensionChanged"](1, i % 2)
+            end
+            pass(1000)
+        end
+        carries(1, nil)
+        eq(world.exempt[2] < world.time, true)
+    end
+end)
+
+test("who was brought along has the exemption for long enough, and it ends", function()
+    carrying(BODY)
+    world.players[2].hangs = true
+    world.players[1].at = vector3(3000.0, 0.0, 0.0)
+    pass(1000)
+    local left = world.exempt[2] - world.time
+    eq(left > 4000 and left <= 5000, true)
+    local ends = world.exempt[2]
+    pass(3000)
+    eq(world.exempt[2], ends)
+end)
+
+test("an old teleport of the carrier brings nobody back who was moved later", function()
+    carrying(BODY)
+    world.players[1].at, world.players[2].at = vector3(3000.0, 0.0, 0.0), vector3(3000.0, 0.0, 0.0)
+    pass(2000)
+    world.players[2].at = vector3(5000.0, 0.0, 0.0)
+    pass(4000)
+    carries(1, nil)
+    eq(world.fetched, {})
 end)
 
 test("who can not be brought along is put down, once and without a report", function()

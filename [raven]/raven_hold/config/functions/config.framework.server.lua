@@ -47,10 +47,11 @@ function Config.FrameworkExempt(playerId, ms)
 end
 
 --@ Moves a player into the dimension of who carries them. The core refuses where they may not go by themself or where it is full
+---@param force boolean|nil Back to where they were, nothing refuses that
 ---@return boolean moved
-function Config.FrameworkDimension(playerId, bucket)
+function Config.FrameworkDimension(playerId, bucket, force)
     local ok, moved = pcall(function()
-        return exports.raven_core:setDimension(playerId, bucket, { vehicles = "leave" })
+        return exports.raven_core:setDimension(playerId, bucket, { vehicles = "leave", force = force == true })
     end)
     --@ The dimensions of the core are turned off
     if not ok and tostring(moved):find("No such export", 1, true) then

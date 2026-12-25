@@ -44,6 +44,9 @@ local function compare(id, entry, side, now, last)
     for _, place in pairs(entry.before) do
         gap = math.min(gap, #(at - place))
     end
+    if entry.moved then
+        gap = math.min(gap, #(at - entry.moved))
+    end
     if tooFar(gap, now - entry.since) then
         Config.FrameworkFlag(id, ("was suddenly %.0f m away after player %s carried them"):format(gap, entry.hold.carrier))
         return true
@@ -66,7 +69,7 @@ function After.follow(hold, reason, at)
     if limits.report <= 0 or MOVED[reason] then
         return
     end
-    local id, till = hold.target, GetGameTimer() + Setup.exempt + ROUND
+    local id, till = hold.target, GetGameTimer() + (hold.settles and Setup.brought or Setup.exempt) + ROUND
     local ped = People.ped(id)
     local entry = { hold = hold, before = { hold.at, at, hold.past, hold.sent }, since = hold.seen }
     --@ When they were too far apart the server knew their place
@@ -84,6 +87,13 @@ function After.follow(hold, reason, at)
         SetTimeout(STEP, step)
     end
     SetTimeout(STEP, step)
+end
+
+--@ This resource puts them somewhere
+function After.moved(id, at)
+    if followed[id] then
+        followed[id].moved = at
+    end
 end
 
 --@ They are picked up again, so this is the last time to look

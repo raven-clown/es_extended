@@ -122,15 +122,18 @@ function Pose.carried(pose, carrierId)
             end
             return
         end
-        if held then
-            held.waits = nil
-        end
         local place = pose.seat and truthy(IsPedInAnyVehicle(carrier, false)) and pose.seat or pose.carried
         local down = truthy(IsEntityDead(ped))
         --@ A body that got up can be in a hospital by now, and the server ends this in a moment
         local dead = RavenHooks.blocks("IsDead", GetPlayerServerId(PlayerId()), ped)
         local up = not dead and (body or not pose.alive)
         body = body or dead
+        if held and held.waits then
+            held.waits = nil
+            if up then
+                SetEntityCollision(ped, true, true)
+            end
+        end
         if not up and (place ~= at or not truthy(IsEntityAttachedToEntity(ped, carrier))) then
             at = place
             if not held or held.ped ~= ped then

@@ -25,6 +25,7 @@ local function land(hold, reason)
     local at = carrier and GetEntityCoords(carrier) or hold.at
     People.land(hold.target, reason == "apart" and hold.at or at, hold.dead and not ELSEWHERE[reason])
     HoldAfter.follow(hold, reason, at)
+    HoldFollow.over(hold, reason)
 end
 
 --@ reason is one of: put_down, freed, carrier_dead, woke_up, died, apart, cuffed, vehicle, zone, forbidden, taken, left, script
@@ -55,9 +56,9 @@ local function examine(hold, now)
         return Desk.finish(hold, "left")
     end
     local at = GetEntityCoords(me.ped)
-    HoldFollow.watch(hold, me, at, now)
-    local reason, far = Rules.over(hold, me, other, GetEntityAttachedTo(other.ped) == me.ped, #(at - GetEntityCoords(other.ped)), limits.gap,
-        now, People.inZone(hold.carrier, at))
+    local gap = #(at - GetEntityCoords(other.ped))
+    HoldFollow.watch(hold, me, other, at, gap, now)
+    local reason, far = Rules.over(hold, me, other, GetEntityAttachedTo(other.ped) == me.ped, gap, limits.gap, now, People.inZone(hold.carrier, at))
     if reason == "apart" and HoldFollow.dimension(hold, me, other, now) or far and HoldFollow.fetch(hold, at, now) then
         return
     elseif reason then

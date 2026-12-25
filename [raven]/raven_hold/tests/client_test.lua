@@ -271,17 +271,24 @@ test("who waits for their carrier in another place does not fall, and hangs on t
     world.peds[1] = carrier
     step()
     eq({ world.frozen, world.attached[2] }, { false, 101 })
+    world.collision = nil
     world.peds[1], world.attached = nil, nil
     step()
+    eq({ world.frozen, world.collision }, { true, false }, "every time")
     state(0)
     eq({ world.frozen, world.collision }, { false, true })
     load()
     world.peds[0].dead = true
     state(2, 2, BODY)
     step()
+    carrier = world.peds[1]
     world.peds[1], world.attached = nil, nil
     step()
     eq({ world.frozen, world.collision }, { true, false }, "a body is in nobody's way meanwhile")
+    world.peds[0].dead = nil
+    world.peds[1] = carrier
+    step()
+    eq({ world.frozen, world.collision, world.attached }, { false, true, nil }, "who got up meanwhile stands on the ground")
 end)
 
 test("a body is frozen on the carrier, released when it wakes up, and plays nothing", function()

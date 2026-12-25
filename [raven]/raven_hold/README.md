@@ -46,7 +46,7 @@ Players change the keys in the settings of the game. `raven_playersname` has `F9
 - A body can be taken from who carries it, with a pause of 5 seconds in between. Not while the carrier sits in a vehicle
 - Carrying ends by itself when the carrier dies, goes in cuffs or leaves, when the body wakes up or a living player dies, when the two are too far apart, in a place of `config.zones.lua`, when another resource forbids it, and in a vehicle for every pose but the body
 - Who is carried can get off by themself while they are alive
-- When the carrier is teleported or gets into another dimension, who is carried comes along. They are put down where they are when they may not enter that dimension by themself, or when it is full. It does not work the other way round: a script that moves only who is carried ends it
+- When the carrier is teleported or gets into another dimension, who is carried comes along. They are put down where they are when they may not enter that dimension by themself, or when it is full. The core knows that only for the dimensions of its own config, a script with buckets of its own calls `forbid` or `release` for whoever may bring nobody. It does not work the other way round: a script that moves only who is carried ends it
 
 The server reads distance, death, vehicle, dimension, job and duty on its own, once before the question and again with the answer. While somebody is carried it tells the anti-cheat of the core to leave the movement of that player alone. That is said again every second while the two are together, and runs out a few seconds after it is over.
 
