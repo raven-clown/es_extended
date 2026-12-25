@@ -848,6 +848,9 @@ end
 --@ Finished payments no bill has a part of any more
 ---@return integer deleted
 function Config.DatabaseCleanPayments(before, most)
-    return ask("update", ("DELETE FROM `%s` WHERE `id` < ? AND `state` IN (?, ?) AND NOT EXISTS (SELECT 1 FROM `%s` p WHERE p.`payment` = `%s`.`id` OR p.`released` = `%s`.`id`) LIMIT ?")
-        :format(PAYMENTS, PARTS, PAYMENTS, PAYMENTS), { before, M.DONE, M.CANCELLED, most }) or 0
+    --@ Two questions, because one with OR reads every part for every payment
+    return ask("update", ([[
+        DELETE FROM `%s` WHERE `id` < ? AND `state` IN (?, ?) AND NOT EXISTS (SELECT 1 FROM `%s` p WHERE p.`payment` = `%s`.`id`)
+        AND NOT EXISTS (SELECT 1 FROM `%s` p WHERE p.`released` = `%s`.`id`) LIMIT ?
+    ]]):format(PAYMENTS, PARTS, PAYMENTS, PARTS, PAYMENTS), { before, M.DONE, M.CANCELLED, most }) or 0
 end
