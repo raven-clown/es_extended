@@ -1109,7 +1109,17 @@ local function database()
         table.sort(out, function(a, b) return a.name < b.name end)
         return { table.unpack(out, 1, math.min(most, #out)) }
     end
-    function D.DropLeftover(name) left[name] = nil return 1 end
+    function D.DropLeftover(name, used)
+        local needed = media[name] ~= nil
+        for _, m in pairs(trash) do
+            needed = needed or m.hidden == name and m.name ~= name
+        end
+        if used and not needed then
+            return 0
+        end
+        left[name] = nil
+        return 1
+    end
     function D.FileUse(name)
         Wait(2)
         if media[name] then
@@ -1792,7 +1802,7 @@ test("a_link_becomes_a_picture_of_the_server_and_the_link_is_gone", function()
     eq({ world.files["pictures/" .. row.name .. ".webp"], world.files["pictures/" .. row.name .. "_s.webp"] }, { big, small })
     eq(request("POST", "/up/" .. ticket, big .. small).status, 404)
     got = request("GET", "/p/" .. row.name .. ".webp")
-    eq({ got.status, got.body, got.headers["Cache-Control"] }, { 200, big, "public, max-age=31536000, immutable" })
+    eq({ got.status, got.body, got.headers["Cache-Control"] }, { 200, big, "public, max-age=86400" })
     eq(type(ask(1, "self", "profile", "Fern", "", row.name)), "number")
 
     eq({ ask(1, "picture", "drop", "k3f0x9a2m7qd") }, { false, "picture_gone" })
@@ -2029,6 +2039,35 @@ test("a_store_that_is_away_is_not_asked_all_the_time_and_holds_nobody_up", funct
     pass(200000)
     eq(asked <= 8, true)
     eq(world.time - before > 200000, true)
+end)
+
+test("a_picture_deleted_while_its_file_is_looked_at_does_not_keep_its_old_name", function()
+    for _, way in ipairs({ "trash", "remove" }) do
+        start()
+        fire(1, "open", true, 1, false, true)
+        local a = shot(1)
+        pass(1000)
+        world.db.left[a.name] = true
+        local use, once = Config.DatabaseFileUse, true
+        Config.DatabaseFileUse = function(name)
+            local got = use(name)
+            if once and name == a.name then
+                once = false
+                CreateThread(function()
+                    if way == "trash" then
+                        PhonePictures.trash(1, a.name)
+                    else
+                        PhonePictures.remove(nil, a.name)
+                    end
+                end)
+                Wait(200)
+            end
+            return got
+        end
+        PhonePictures.sweep()
+        pass(5000)
+        eq({ way, once, world.files["pictures/" .. a.name .. ".webp"], next(world.db.left), files() }, { way, false, nil, nil, way == "trash" and 2 or 0 })
+    end
 end)
 
 test("what_was_on_its_way_when_a_phone_was_erased_does_not_come_back", function()

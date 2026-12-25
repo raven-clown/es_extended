@@ -213,9 +213,9 @@ local function alone(uid, run, ...)
     return table.unpack(out, 2, out.n)
 end
 
+--@ A store that does not answer is not asked for the second one
 local function removeFiles(name)
-    local big = Config.StorageRemove(name .. ".webp")
-    return Config.StorageRemove(name .. "_s.webp") and big
+    return Config.StorageRemove(name .. ".webp") and Config.StorageRemove(name .. "_s.webp")
 end
 
 --@ The same files under another name. The old ones stay
@@ -269,7 +269,8 @@ local function settle(name)
     if use == nil and not removeFiles(name) then
         return false
     end
-    return type(use) ~= "table" and Config.DatabaseDropLeftover(name) ~= nil
+    --@ A picture deleted at this moment keeps its row, whoever deleted it looks again
+    return type(use) ~= "table" and Config.DatabaseDropLeftover(name, use == true) ~= nil
 end
 
 local AT_ONCE <const>, GIVE_UP <const>, RETRY_MS <const> = 4, 4, 300000
@@ -563,7 +564,7 @@ local function handle(req, res)
             if not data then
                 return reply(res, 404)
             end
-            return reply(res, 200, data, TYPES[Picture.read(data) or "webp"], "public, max-age=31536000, immutable")
+            return reply(res, 200, data, TYPES[Picture.read(data) or "webp"], "public, max-age=86400")
         end
         local name = path:match("^/in/(%x+)$")
         local entry = name and held[name]

@@ -73,7 +73,13 @@ function Config.DatabaseLeftovers(after, most)
     return MySQL.query.await(("SELECT `name` FROM `%s` WHERE `name` > ? ORDER BY `name` LIMIT ?"):format(LEFT), { after, most }) or {}
 end
 
-function Config.DatabaseDropLeftover(name)
+--@ The file is done. used: it stays because a picture needs it, and that is looked at again in the same moment
+---@param used boolean|nil
+function Config.DatabaseDropLeftover(name, used)
+    if used then
+        return MySQL.update.await(("DELETE FROM `%s` WHERE `name` = ? AND (EXISTS (SELECT 1 FROM `%s` m WHERE m.`name` = ?) OR EXISTS (SELECT 1 FROM `%s` t WHERE t.`hidden` = ? AND t.`name` <> t.`hidden`))")
+            :format(LEFT, MEDIA, TRASH), { name, name, name })
+    end
     return MySQL.update.await(("DELETE FROM `%s` WHERE `name` = ?"):format(LEFT), { name })
 end
 
