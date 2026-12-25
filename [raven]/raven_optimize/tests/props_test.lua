@@ -131,6 +131,9 @@ test("a list with something else in it changes nothing and is told once", functi
     exports.raven_core.report, world.now = nil, 190000
     from(5, "x")
     eq({ #world.lines, world.banned }, { 2 }, "a core from before 3.11.0")
+    Config.FrameworkFlag, world.now = nil, 290000
+    from(5, "x")
+    eq(#world.lines, 3, "a config from before")
     from(6, { 1 })
     eq(world.state[6], nil)
 end)

@@ -42,16 +42,19 @@ function Core.Ban(playerId, reason, detail)
     local name <const> = GetPlayerName(playerId)
 
     if GetResourceState(banResource) == "started" then
+        --@ Before the call, it may drop the player at once
+        handed[tonumber(playerId)] = Core.Leftovers and { at = GetGameTimer(), name = name, ped = GetPlayerPed(playerId) } or nil
+
         local ok, accepted, refused = pcall(function()
             return exports[banResource]:autoBan(playerId, reason, detail)
         end)
 
         if ok and accepted then
             Console.cheat("action", "%s (id %s) was handed to %s for a ban, %s", name, playerId, banResource, reason)
-            handed[tonumber(playerId)] = Core.Leftovers and { at = GetGameTimer(), name = name, ped = GetPlayerPed(playerId) } or nil
             return true
         end
 
+        handed[tonumber(playerId)] = nil
         why = ok and ("refused (%s)"):format(tostring(refused or "no reason")) or ("failed (%s)"):format(tostring(accepted))
     end
 

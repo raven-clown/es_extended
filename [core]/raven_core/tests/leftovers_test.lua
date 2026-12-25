@@ -85,6 +85,37 @@ test("a_ban_deletes_too_and_a_log_does_not", function()
     eq(world.entities, {})
 end)
 
+test("a_ban_resource_that_drops_at_once_is_cleaned_up_after", function()
+    boot({ CleanUp = true }, { explosion = "ban" })
+    world.admin = "started"
+    exports.raven_admin.autoBan = function(_, id)
+        source = id
+        TriggerEvent("playerDropped")
+        return true
+    end
+    spawn(1, 3, 7)
+    Core.Flag(7, "explosion")
+    eq(world.entities, {})
+    exports.raven_admin.autoBan = function() return false, "off" end
+    spawn(2, 3, 8)
+    Core.Flag(8, "explosion")
+    eq({ world.entities, #dropped }, { {}, 1 })
+end)
+
+test("what_is_on_its_way_goes_when_it_arrives", function()
+    boot({ CleanUp = true })
+    spawn(1, 3, 7)
+    Core.Leftovers.expect(2, 7)
+    Core.Leftovers.expect(3, 8)
+    eq(Core.Leftovers.clear(7), 2)
+    world.entities = { [2] = 3, [3] = 3 }
+    TriggerEvent("entityCreated", 2)
+    TriggerEvent("entityCreated", 3)
+    eq(world.entities, { [3] = 3 })
+    spawn(2, 3, 8)
+    eq(world.entities, { [2] = 3, [3] = 3 })
+end)
+
 test("staff_the_ban_resource_leaves_alone_keeps_everything", function()
     boot({ CleanUp = true }, { explosion = "ban" })
     world.admin = "started"

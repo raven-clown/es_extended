@@ -250,6 +250,12 @@ test("a_win_that_can_not_be_goes_to_the_anticheat_when_it_runs", function()
     pass(2000)
     fire("raven_minigames:over", 4, world.sent[#world.sent][3], 1, 0, 0)
     eq({ #world.told, world.logged[4], world.banned }, { 1, false }, "a core from before 3.11.0")
+    Config.FrameworkFlag = nil
+    local last = run(function() return world.exported.start(4, "balance") end)
+    pass(2000)
+    fire("raven_minigames:over", 4, world.sent[#world.sent][3], 1, 0, 0)
+    pass(10)
+    eq({ #world.told, last.done, last.won }, { 2, true, false }, "a config from before")
 end)
 
 test("an_answer_that_can_not_be_is_lost", function()

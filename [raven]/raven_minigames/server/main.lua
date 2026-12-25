@@ -87,8 +87,9 @@ exports("isPlaying", function(player)
     return playing[math.tointeger(tonumber(player)) or 0] ~= nil
 end)
 
+--@ A config from before has no FrameworkFlag
 local function suspect(playerId, text)
-    if Config.FrameworkFlag(playerId, text) then
+    if Config.FrameworkFlag and Config.FrameworkFlag(playerId, text) then
         return true
     end
     Console.cheat("games", "%s (id %s) %s", GetPlayerName(playerId), playerId, text)

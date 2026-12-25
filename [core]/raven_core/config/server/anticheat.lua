@@ -19,7 +19,7 @@ Config.AntiCheat = {
     --@ client reports that stay 'log' even when Action is 'kick'
     --@ From raven resources with the same name: crafting gameshop minigames optimize stealjobs (used from far away, a win that was not possible,
     --@ a slip of somebody else, props that are not allowed). These and every other reason sent with the report export stay 'log' until you set them here
-    --@ false ignores a check: no log, no console line, no action
+    --@ false keeps a check quiet: no log, no console line, no action. What it blocks stays blocked
     --@ Every check punishes the player who sent the event, never the player something was attached to, so victims are not punished
     --@ Do not set 'kick' or 'ban' for speed, fly or skin, they rely on estimates (standing on someone else's boat or train, or two colluding witnesses). Read the logs first
     --@ The same goes for fastMelee, meleeReach, farmEarly and farmFar, which follow Action when it is 'kick' or 'ban'
@@ -289,7 +289,9 @@ Config.AntiCheat = {
             -- [`cargoplane`] = true,
         },
         --@ Delete what a player created when a check kicks or bans them: peds, vehicles and objects their client scripts made
-        --@ Stays in the world: what the server created or allowed with authorizeEntity, and vehicles another player sits in
+        --@ Stays in the world: what ESX.OneSync created, what authorizeEntity allowed, and vehicles another player sits in
+        --@ Goes too: map props they knocked loose, and what a server script creates with CreateObject, CreatePed or CreateVehicle
+        --@ without exports.raven_core:allowServerEntity(model) right before
         --@ Leave it off when a script creates vehicles players own on their client without authorizeEntity. Default | false @boolean
         CleanUp = false,
         --@ How many script entities one player may create in a burst

@@ -52,6 +52,12 @@ exports("authorizeEntity", function(...)
     return Core.AuthorizeEntity(...)
 end)
 
+exports("allowServerEntity", function(...)
+    if Core.AllowServerEntity then
+        Core.AllowServerEntity(...)
+    end
+end)
+
 AddEventHandler("playerDropped", function()
     exempt[source] = nil
     rebase[source] = nil
