@@ -6,8 +6,10 @@ local Chat = PhoneChat
 local Text = PhoneText or load_module("raven_phone/shared/domain/text.lua")
 local Number = PhoneNumber or load_module("raven_phone/shared/domain/number.lua")
 
---@ GONE is a message its writer took back, EVENT is what happened in a chat, DATE an appointment made there
+--@ GONE is a message its writer took back, EVENT is what happened in a chat, DATE an appointment made there.
+--@ ACCOUNT, BILL, PAID, ENVELOPE and DUE are about money, only server/bills.lua, server/envelopes.lua and server/billing.lua write them
 Chat.GONE, Chat.TEXT, Chat.PICTURE, Chat.PLACE, Chat.CARD, Chat.EVENT, Chat.DATE = 0, 1, 2, 3, 4, 5, 6
+Chat.ACCOUNT, Chat.BILL, Chat.PAID, Chat.ENVELOPE, Chat.DUE = 7, 8, 9, 10, 11
 --@ Two people, a group, or a script that only writes
 Chat.PAIR, Chat.GROUP, Chat.SERVICE = 1, 2, 3
 Chat.MUTED, Chat.PINNED = 1, 2

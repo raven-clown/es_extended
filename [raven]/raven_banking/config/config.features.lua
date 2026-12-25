@@ -26,7 +26,23 @@
 --@            own        true lets the sender open one of their own parts
 --@            dates      { from = "12-24", to = "01-05" } only in this season, false is the whole year
 
---@ The next seven are off until you turn them on, and with them off a player can do everything as before. true takes the defaults
+--@ confirm    a large transfer or envelope only leaves after the button was held, or after the PIN of the account was typed
+--@            from       this much or more
+--@            with       "hold" or "pin". An account without a PIN is always held, also while pin below is off
+--@            seconds    how long the button is held, 0.5 to 5
+--@            own        true asks between two accounts of the same player too
+--@            For the phone it is off in config.channels.lua. Turn it on there when your phone knows it
+--@ favorites  players pin who they pay often, with a name of their own that nobody else sees
+--@            most       how many one player can pin, 100 at most
+--@ goal       an amount to save for with a bar on the card, set by whoever may change the settings of the account
+--@            kinds      only these of config.accounts.lua, for example { "personal" }. false is every kind but the main account
+--@ privacy    players choose who may ask them for money and who may send them an envelope, in the settings of their main account.
+--@            A phone or a script of yours has to ask the export accepts for that
+--@            ask, envelope   what counts for whoever did not choose: "all", "known" or "none". Known is somebody they paid before,
+--@                            pinned, or share an account with
+--@            needs      the settings only show while this resource runs, false always shows them
+
+--@ The next eight are off until you turn them on, and with them off a player can do everything as before. true takes the defaults
 
 --@ admin      the window of staff, see Config.AdminCommand in config.general.lua. Players never see it. Whoever has the ace sees every
 --@            balance, and a group with the ace "command" for everything has it too. It is for the whole server, a channel or a place
@@ -68,6 +84,12 @@
 --@                       "part"  the player gets what is there. Nothing from a frozen account or while the bank is stopped
 --@                       "none"  the player gets nothing for that time. Also while the bank is stopped
 --@            jobs       only these, for example { "police" }. false is every job with an account
+--@ slipItem   prints a receipt as an item at an ATM or in a branch. Using the item shows it again, and it can be given to others.
+--@            The item has to be in your items first. The bank remembers which receipt it is, so only the last ones a player got from the
+--@            bank or from somebody else can be read. It is for the whole server, a channel can only turn off printing
+--@            item       name of the item
+--@            most       how many one player can carry and read, 50 at most
+--@            days       until a receipt can not be read any more
 
 Config.Features = {
     number = true,
@@ -81,6 +103,10 @@ Config.Features = {
     slip = true,
     signs = { reach = 10.0, tell = 25.0 },
     envelope = { most = 100000, shares = 20, day = 10, hours = 24, random = true, own = false, dates = false },
+    confirm = { from = 50000, with = "hold", seconds = 1.2, own = false },
+    favorites = { most = 20 },
+    goal = { kinds = false },
+    privacy = { ask = "all", envelope = "all", needs = "raven_phone" },
 
     admin = false,      --@ { freeze = true, looks = true, most = 25 }
     card = false,       --@ { items = { "bank_card" } }
@@ -89,4 +115,5 @@ Config.Features = {
     payAll = false,     --@ { most = 50000, people = 100, who = "all", self = true }
     schedule = false,   --@ { daily = true, weekly = true, monthly = true, perPlayer = 5, least = 1, misses = 3 }
     salary = false,     --@ { short = "core", jobs = false }
+    slipItem = false,   --@ { item = "bank_slip", most = 10, days = 14 }
 }

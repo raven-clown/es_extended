@@ -3,7 +3,7 @@
   import { pictureUrl } from "../lib/phone.svelte.js";
   let { name = "", picture = null, size = 48, icon = "user" } = $props();
   let broken = $state(null);
-  const letter = $derived([...name.trim()].find((c) => /[\p{L}\p{N}]/u.test(c)) || "");
+  const letter = $derived([...name.trim()].find((c) => /[\p{L}\p{N}]/u.test(c) && !/[เแโใไ]/.test(c)) || "");
   const hue = $derived([...name].reduce((sum, c) => (sum * 31 + c.codePointAt(0)) % 360, 210));
 </script>
 

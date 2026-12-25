@@ -1,12 +1,12 @@
 <script>
   import Icon from "./Icon.svelte";
   import { t } from "../lib/phone.svelte.js";
-  let { value = $bindable("") } = $props();
+  let { value = $bindable(""), most = 60, hint = t("search") } = $props();
 </script>
 
 <label class="find">
   <Icon name="search" size={19} width={2} />
-  <input bind:value maxlength="60" placeholder={t("search")} />
+  <input bind:value maxlength={most} placeholder={hint} />
   {#if value}<button onclick={() => (value = "")} aria-label={t("cancel")}><Icon name="x" size={17} width={2.2} /></button>{/if}
 </label>
 

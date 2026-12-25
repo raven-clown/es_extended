@@ -47,6 +47,8 @@ Config.Channels = {
         label = "Phone",
         history = true,
         transfer = { most = 100000, day = 500000 },
+        --@ A phone that does not know confirm would only say no to a large transfer
+        features = { confirm = false },
     },
     sign = {
         screen = "sign",

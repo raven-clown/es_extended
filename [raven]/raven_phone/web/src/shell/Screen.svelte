@@ -1,8 +1,10 @@
 <script>
   import { drag } from "../lib/drag.js";
   import { drop, fade, lift } from "../lib/motion.js";
-  import { goHome, isDark, phone, wallUrl } from "../lib/phone.svelte.js";
+  import { goHome, isDark, phone, t, wallUrl } from "../lib/phone.svelte.js";
   import { onScreen, onTop } from "../lib/calls.svelte.js";
+  import { answer, share } from "../lib/share.svelte.js";
+  import Got from "../components/share/Got.svelte";
   import Banner from "./Banner.svelte";
   import Call from "./Call.svelte";
   import Code from "./Code.svelte";
@@ -15,7 +17,7 @@
   import Window from "./Window.svelte";
 
   const inApp = $derived(!phone.locked && phone.app && !phone.panel && !phone.ring && !onScreen());
-  const ink = $derived(inApp && !isDark() && !["weather", "photos"].includes(phone.app) ? "#14171f" : "#fff");
+  const ink = $derived(inApp && !isDark() && !["weather", "photos"].includes(phone.app) && !phone.over[phone.app] ? "#14171f" : "#fff");
 
   function bar(by, { moved }) {
     if (moved && by.y > -20) return;
@@ -36,6 +38,7 @@
 {#if phone.locked}
   <div class="layer" out:lift={{}}><Lock /></div>
 {/if}
+{#if share.offer && !phone.locked && !phone.ring}<div class="layer top" out:fade={{}}><Got card={share.offer.card} title={t(`share_gives_${share.offer.card.what}`, share.offer.name)} no={t("share_no_thanks")} onno={() => answer(false)} onyes={() => answer(true)} onclose={() => answer(false)} /></div>{/if}
 {#if phone.code}<div class="layer top" transition:fade={{}}><Code /></div>{/if}
 {#if phone.panel === "control"}<div class="layer top" transition:fade={{}}><Control /></div>{/if}
 {#if phone.panel === "notices"}<div class="layer top" transition:fade={{}}><Notices /></div>{/if}

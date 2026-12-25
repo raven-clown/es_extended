@@ -79,17 +79,23 @@ local function tell(rule, account, kind, member, amount)
     end
 end
 
+--@ What became of a transfer a second person was asked about. Its reference stands for nothing else, whatever the rules say by now
+---@return string|nil why "ref_used" when it was another one, nil when nobody was asked
+function Approvals.became(ref, member, account, amount, other)
+    local before = ref and Config.DatabaseApprovalOf(ref)
+    if not before then
+        return nil
+    end
+    if before.kind ~= Office.ASK.transfer or before.uid ~= member.person.uid or before.account ~= account.id or before.amount ~= amount or before.target ~= other.number then
+        return "ref_used"
+    end
+    return before.state == Office.NO and "approval_refused" or before.state == Office.WAITING and before.till <= os.time() and "approval_over" or "approval_asked"
+end
+
 ---@param ask table { kind, amount, target, about, note, ref }
 ---@return false ok, string why, any
 function Approvals.ask(playerId, session, member, account, ask)
     local rule, uid, now = Desk.rulesOf(session).features.approve, member.person.uid, os.time()
-    local before = ask.ref and Config.DatabaseApprovalOf(ask.ref)
-    if before then
-        if before.uid ~= uid or before.account ~= account.id or before.amount ~= ask.amount or before.target ~= (ask.target or 0) then
-            return false, "ref_used"
-        end
-        return false, before.state == Office.NO and "approval_refused" or before.state == Office.WAITING and before.till <= now and "approval_over" or "approval_asked"
-    end
     if Config.DatabaseCountApprovals(account.id, uid, now) >= rule.open then
         return false, "approval_most"
     end
@@ -184,7 +190,7 @@ local function moved(row)
         return false
     end
     local before = Moves.of(refOf(row))
-    return before ~= nil and Moves.took(before)
+    return before ~= nil and before.uid == row.uid and before.source == row.account and before.amount == row.amount and Moves.took(before)
 end
 
 local function finish(row, account, uid, yes)

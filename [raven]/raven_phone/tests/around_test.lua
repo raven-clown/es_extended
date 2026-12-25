@@ -8,6 +8,7 @@ end
 POINT.__sub = function(a, b) return point(a.x - b.x, a.y - b.y) end
 POINT.__len = function(a) return math.sqrt(a.x * a.x + a.y * a.y) end
 
+function GetGameTimer() return world.time end
 function PlayerId() return 0 end
 function PlayerPedId() return 0 end
 function GetPlayerPed(player) return player end
@@ -60,7 +61,7 @@ end
 local function start()
     world = { time = 0, at = {}, net = {}, sent = {}, threads = {}, page = {}, voice = {}, reach = {} }
     Config = nil
-    for _, name in ipairs({ "sounds", "calls" }) do
+    for _, name in ipairs({ "sounds", "calls", "music" }) do
         Config = Config or {}
         load_module("raven_phone/config/config." .. name .. ".lua")
     end
@@ -186,4 +187,37 @@ test("the_own_voice_reaches_who_stands_at_a_speaker_and_nobody_after", function(
     eq(world.reach[#world.reach], { {}, { [8] = true } })
     pass(3000)
     eq(#world.threads, 0)
+end)
+
+test("music_goes_on_where_it_is_and_changes_without_a_break", function()
+    start()
+    world.at = { [1] = point(5.0) }
+    PhoneAround.start("music", 16.0, 24, "aaaaaaaaaaa", 60, 10)
+    pass(2100)
+    world.at[2] = point(6.0)
+    pass(1000)
+    eq({ world.sent[1], world.sent[2][2], math.floor(world.sent[2][5]) }, { { "music", "101", "aaaaaaaaaaa", 60, 10.0 }, "101,102", 12 })
+    PhoneAround.start("music", 16.0, 24, "bbbbbbbbbbb", 60, 0)
+    eq({ #world.sent, world.sent[3][2], world.sent[3][3] }, { 3, "101,102", "bbbbbbbbbbb" })
+    PhoneAround.stop("music")
+    eq(world.sent[4], { "music", "" })
+end)
+
+test("music_nearby_is_told_to_the_page_with_its_place_and_ends", function()
+    start()
+    world.at = { [1] = point(4.0), [2] = point(5.0), [3] = point(6.0) }
+    for id = 1, 3 do
+        world.net.near(100 + id, "music", { "aaaaaaaaaaa", 60, 30.0 })
+    end
+    pass(400)
+    eq({ level("101music") > 0, level("102music") > 0, level("103music") }, { true, true, nil })
+    local first = world.page[1]
+    eq({ first.song, first.volume, first.at }, { "aaaaaaaaaaa", 60, 30.0 })
+    pass(5000)
+    world.net.near(101, "music", { "bbbbbbbbbbb", 60, 0.0 })
+    pass(400)
+    eq(world.page[#world.page].song, "bbbbbbbbbbb")
+    world.net.near(101, "music", false)
+    pass(400)
+    eq({ level("101music"), level("103music") > 0 }, { 0, true })
 end)

@@ -51,6 +51,10 @@
     <path d="M4.500 11V9.500a3 3 0 0 1 3-3h11M15.500 3.500l3 3-3 3M19.500 13v1.500a3 3 0 0 1-3 3h-11M8.500 20.500l-3-3 3-3" />
   {:else if name === "search"}
     <circle cx="10.500" cy="10.500" r="6" /><path d="m15 15 5 5" />
+  {:else if name === "pin" || name === "pinned"}
+    <path fill={name === "pinned" ? "currentColor" : "none"} d="M9 4h6l-.700 5.800 3.200 3.200v1.500h-11V13l3.200-3.200z" /><path d="M12 14.500V20" />
+  {:else if name === "print"}
+    <path d="M7.500 9V4h9v5M7.500 17H5.500a1.500 1.500 0 0 1-1.500-1.500v-5A1.500 1.500 0 0 1 5.500 9h13a1.500 1.500 0 0 1 1.500 1.500v5a1.500 1.500 0 0 1-1.500 1.500h-2" /><path d="M7.500 14h9v6h-9z" />
   {:else if name === "copy"}
     <rect x="8.500" y="8.500" width="11" height="11" rx="2" /><path d="M15.500 5.500a1 1 0 0 0-1-1h-9a1 1 0 0 0-1 1v9a1 1 0 0 0 1 1" />
   {/if}

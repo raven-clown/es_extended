@@ -11,6 +11,7 @@
   import { drag } from "../lib/drag.js";
   import { pop } from "../lib/motion.js";
   import { ask } from "../lib/nui.js";
+  import { sizeText } from "../lib/sizes.js";
   import { change, complain, phone, pictureUrl, say, t } from "../lib/phone.svelte.js";
   import { added, loadPhotos, photos, removePhoto } from "../lib/photos.svelte.js";
 
@@ -80,7 +81,7 @@
     <img class="full" src={pictureUrl(one.name)} alt="" style:transform="translateX({shift}px)" />
     <div class="top">
       <button class="rnd gd press" onclick={() => (at = null)} aria-label={t("back")}><Icon name="back" size={26} width={2} /></button>
-      <span class="gd">{when}</span>
+      <span class="gd">{when}<small>{sizeText(one.width, one.height)}</small></span>
       <button class="rnd gd press" onclick={() => (asking = true)} aria-label={t("delete")}><Icon name="trash" size={23} /></button>
     </div>
     <button class="gd use press" onclick={() => (using = true)}>{t("photo_use")}</button>
@@ -161,6 +162,14 @@
     border-radius: 19px;
     font-size: 14.5px;
     font-weight: 500;
+    line-height: 1.4;
+    text-align: center;
+  }
+  .top small {
+    display: block;
+    font-size: 12.5px;
+    font-weight: 400;
+    opacity: 0.8;
   }
   .use {
     position: absolute;

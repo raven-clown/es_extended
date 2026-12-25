@@ -95,6 +95,7 @@ local function leave(playerId, tell, ...)
         return
     end
     sessions[playerId] = nil
+    BankConfirm.forget(playerId)
     RavenHooks.run("Closed", playerId, placeOf(session))
     if tell then
         TriggerClientEvent("raven_banking:close", playerId)
@@ -172,13 +173,14 @@ local function packed(session, member, list)
         local owner, sees = access.role == "owner", Rights.has(access.rights, "see") and lock ~= "ask" and lock ~= "none"
         local asker = closing == "theirs" and People.of(account.asker)
         session.has[account.id], session.known[account.number] = true, true
+        local ask, envelope = BankPrivacy.shown(session, member, account)
         out[i] = Wire.accounts.pack({
             number = account.number, kind = book.kind(account.kind).index, color = account.color, balance = sees and account.balance or nil, name = account.name,
             role = not owner and access.role or nil, rights = not owner and access.rights or nil, once = access.once, day = access.day,
             till = (access.till or 0) > 0 and access.till or nil, person = not owner and Members.whose(account.kind, account.owner, account.person) or asker and named(asker.name) or nil,
             frozen = Members.frozen(account, features) and account.reason or nil, closing = closing,
             notice = account.notice > 0 and Rights.has(access.rights, "settings") and account.notice or nil, why = access.why,
-            lock = lock,
+            lock = lock, goal = sees and BankGoals.of(features, account) or nil, ask = ask, envelope = envelope,
         })
     end
     return out
@@ -572,7 +574,7 @@ function reads.people(playerId, session, member, player)
             end
         end
     end
-    return true, nearby(playerId, session), recent
+    return true, nearby(playerId, session), recent, BankFavorites.packed(session, member)
 end
 
 --@ A request that fails on its way is answered too, or the window would wait forever
@@ -783,7 +785,9 @@ does.withdraw = cashMove("withdraw", "Withdrawal")
 
 ---@param target any What was typed, a sign knows it itself
 ---@param ref string|nil The same one again does nothing. It never comes from a window
-local function transfer(playerId, session, member, player, number, value, target, note, ref)
+---@param given any How the player confirmed it, see server/confirm.lua
+local function transfer(playerId, session, member, player, number, value, target, note, ref, given)
+    local came = GetGameTimer()
     local account, barred = mine(session, member, player, number, "transfer")
     if not account then
         return false, barred
@@ -821,6 +825,15 @@ local function transfer(playerId, session, member, player, number, value, target
     if not ok then
         return false, reason
     end
+    --@ It was confirmed when a second person was asked. The answer is only what became of that
+    local became = not session.approved and BankApprovals.became(ref, member, account, amount, other)
+    if became then
+        return false, became
+    end
+    local sure, unsure, how = BankConfirm.passes(playerId, session, member, player, { action = "transfer", account = account, other = other, amount = amount }, given, came)
+    if not sure then
+        return false, unsure, how
+    end
     local text = Wire.text(note, Config.NoteMost)
     local waits, wait, extra = BankDesk.second(playerId, session, member, account, "transfer", amount, other, text, ref)
     if waits then
@@ -848,8 +861,8 @@ local function transfer(playerId, session, member, player, number, value, target
     return true, id, pending, amount, fee
 end
 
-function does.transfer(playerId, session, member, player, number, value, target, note)
-    return transfer(playerId, session, member, player, number, value, target, note)
+function does.transfer(playerId, session, member, player, number, value, target, note, given)
+    return transfer(playerId, session, member, player, number, value, target, note, nil, given)
 end
 
 ---@param kindIndex integer
@@ -911,7 +924,10 @@ function does.open(playerId, session, member, player, kindIndex, color, name)
 end
 
 ---@param notice integer|nil Taking out this much or more tells whoever looks after a shared account, 0 is never
-function does.settings(playerId, session, member, player, number, color, name, notice)
+---@param goal integer|nil What they save for, 0 is nothing
+---@param ask integer|nil Who may ask the owner of a main account for money, a place in Wire.WHO
+---@param envelope integer|nil Who may send them envelopes
+function does.settings(playerId, session, member, player, number, color, name, notice, goal, ask, envelope)
     if not rulesOf(session).settings then
         return false, "not_here"
     end
@@ -930,6 +946,21 @@ function does.settings(playerId, session, member, player, number, color, name, n
     if math.type(color) ~= "integer" or not book.colors[color] then
         odd(playerId, "color", color)
         return false, "refused"
+    end
+    if goal ~= nil then
+        local fits, wrongly = BankGoals.fits(playerId, session, account, goal)
+        if not fits then
+            return false, wrongly
+        end
+    end
+    if ask ~= nil or envelope ~= nil then
+        local fits, wrongly = BankPrivacy.choose(playerId, session, member, account, ask, envelope)
+        if not fits then
+            return false, wrongly
+        end
+    end
+    if goal ~= nil and goal ~= account.goal then
+        BankGoals.save(account, goal)
     end
     account.color, account.name, account.notice = color, Wire.text(name, Config.NameMost) or "", notice
     Config.DatabaseSettings(account.id, account.name, color, notice)
@@ -950,9 +981,13 @@ local function keep(session, request, result)
     end
 end
 
---@ Waiting for a second person is news and not a mistake
-local function toneOf(why)
-    return why == "approval_asked" and "info" or "error"
+--@ What a player reads about a no. Waiting for a second person, or for the player to confirm it, is no mistake
+---@return string key, string kind, any
+local function saying(why, extra)
+    if why == "confirm" then
+        return extra.with == "pin" and "confirm_pin" or "confirm", "info"
+    end
+    return why, why == "approval_asked" and "info" or "error", extra
 end
 
 Config.FrameworkEvent("raven_banking:move", function(playerId, request, what, ...)
@@ -985,13 +1020,13 @@ Config.FrameworkEvent("raven_banking:move", function(playerId, request, what, ..
     if result[1] then
         reply = table.pack(true, table.unpack(result, 2, result.n))
     else
-        reply = table.pack(false, Config.FrameworkMessage(result[2], toneOf(result[2]), result[3]))
+        reply = table.pack(false, Config.FrameworkMessage(saying(result[2], result[3])))
     end
     keep(session, request, reply)
     if sessions[playerId] ~= session then
         --@ The window is gone, the player still wants to know
         if not result[1] then
-            Config.FrameworkNotify(playerId, result[2], toneOf(result[2]), result[3])
+            Config.FrameworkNotify(playerId, saying(result[2], result[3]))
         end
         --@ Another one may be open already
         aside(refresh, playerId)
@@ -1036,6 +1071,14 @@ function BankDesk.frozen(account, at, reason)
     end
 end
 
+function BankDesk.goal(id, goal)
+    for _, member in pairs(members) do
+        if member.main.id == id then
+            member.main.goal = goal
+        end
+    end
+end
+
 --@ An account got a PIN, another one, or none any more. Every ATM asks for it again
 function BankDesk.coded(id, coded)
     for _, member in pairs(members) do
@@ -1066,7 +1109,7 @@ BankDesk.odd, BankDesk.log, BankDesk.touched, BankDesk.today = odd, log, touched
 --@ And server/remote.lua and server/envelopes.lua
 BankDesk.transfer, BankDesk.listOf, BankDesk.heldBack, BankDesk.lastLook = transfer, listOf, heldBack, lastLook
 BankDesk.price, BankDesk.endOf, BankDesk.quietly, BankDesk.join = price, endOf, quietly, tryJoin
-BankDesk.aside, BankDesk.amountOf = aside, amountOf
+BankDesk.aside, BankDesk.amountOf, BankDesk.NAMELESS = aside, amountOf, NAMELESS
 --@ And server/admin.lua
 BankDesk.away = leave
 

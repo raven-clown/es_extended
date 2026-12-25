@@ -27,6 +27,7 @@ return {
     ["bound_give"] = "%s is bound to you and cannot be given away",
     ["bound_drop"] = "%s is bound to you and cannot be dropped",
     ["inventory_locked"] = "You cannot use, give or drop anything right now",
+    ["money_guarded"] = "You cannot give or drop this money right now",
 
     ["weaponskin_noweapon"] = "Hold a weapon that has skins first",
     ["weaponskin_none"] = "You own no skins for %s",

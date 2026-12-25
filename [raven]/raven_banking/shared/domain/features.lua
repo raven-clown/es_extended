@@ -19,6 +19,24 @@ local function yes(value)
     return type(value) == "boolean"
 end
 
+local function names(value)
+    if value == false then
+        return true
+    elseif type(value) ~= "table" then
+        return false
+    end
+    for _, name in pairs(value) do
+        if type(name) ~= "string" then
+            return false
+        end
+    end
+    return true
+end
+
+local function who(value)
+    return value == "all" or value == "known" or value == "none"
+end
+
 --@ What a feature has when the config says only true
 local OPTIONS <const> = {
     card = {
@@ -66,19 +84,38 @@ local OPTIONS <const> = {
         short = { "core", function(value)
             return value == "core" or value == "part" or value == "none"
         end, "has to be \"core\", \"part\" or \"none\"" },
-        jobs = { false, function(value)
-            if value == false then
-                return true
-            elseif type(value) ~= "table" then
-                return false
-            end
-            for _, name in pairs(value) do
-                if type(name) ~= "string" then
-                    return false
-                end
-            end
-            return true
-        end, "has to be false or a list of jobs, for example { \"police\" }" },
+        jobs = { false, names, "has to be false or a list of jobs, for example { \"police\" }" },
+    },
+    confirm = {
+        from = { 50000, count(1, 1000000000000), "has to be a whole number from 1" },
+        with = { "hold", function(value)
+            return value == "hold" or value == "pin"
+        end, "has to be \"hold\" or \"pin\"" },
+        seconds = { 1.2, function(value)
+            value = tonumber(value)
+            return value ~= nil and value >= 0.5 and value <= 5
+        end, "has to be a number from 0.5 to 5" },
+        own = { false, yes, "has to be true or false" },
+    },
+    favorites = {
+        most = { 20, count(1, 100), "has to be a whole number from 1 to 100" },
+    },
+    goal = {
+        kinds = { false, names, "has to be false or a list of kinds, for example { \"personal\" }" },
+    },
+    privacy = {
+        ask = { "all", who, "has to be \"all\", \"known\" or \"none\"" },
+        envelope = { "all", who, "has to be \"all\", \"known\" or \"none\"" },
+        needs = { "raven_phone", function(value)
+            return value == false or type(value) == "string" and value ~= ""
+        end, "has to be the name of a resource or false" },
+    },
+    slipItem = {
+        item = { "bank_slip", function(value)
+            return type(value) == "string" and value ~= ""
+        end, "has to be the name of an item" },
+        most = { 10, count(1, 50), "has to be a whole number from 1 to 50" },
+        days = { 14, count(1, 365), "has to be a whole number from 1 to 365" },
     },
     number = {},
     nearby = {},
@@ -122,7 +159,10 @@ local OPTIONS <const> = {
     },
 }
 --@ These change how a bank is used or who sees it, so a config without them has them off
-local OFF <const> = { admin = true, card = true, pin = true, approve = true, payAll = true, schedule = true, salary = true }
+local OFF <const> = {
+    admin = true, card = true, pin = true, approve = true, payAll = true, schedule = true, salary = true,
+    confirm = true, favorites = true, goal = true, privacy = true, slipItem = true,
+}
 Features.NAMES = {}
 for name in pairs(OPTIONS) do
     Features.NAMES[#Features.NAMES + 1] = name

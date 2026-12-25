@@ -11,7 +11,7 @@
   import { digits } from "../lib/rules.js";
 
   // onpick gets { number, name, picture }, a list of them with many, or what one of the rows of extra is
-  let { title, many = 0, yes = "", without = [], extra = [], extraTitle = "", free = true, onpick, onclose, top = null } = $props();
+  let { title, many = 0, yes = "", without = [], extra = [], extraTitle = "", contacts = true, free = contacts, onpick, onclose, top = null } = $props();
   let find = $state("");
   let taken = $state([]);
   onMount(loadPeople);
@@ -19,7 +19,7 @@
   const list = $derived.by(() => {
     const text = find.trim().toLowerCase();
     const num = digits(text);
-    return (people.list || [])
+    return (contacts ? people.list || [] : [])
       .filter((c) => c.number !== phone.me.number && !without.includes(c.number) && (!text || c.name.toLowerCase().includes(text) || (num && c.number.includes(num))))
       .sort((a, b) => a.name.localeCompare(b.name, t("date_locale")));
   });
@@ -58,7 +58,7 @@
   {:else if list.length}
     {#if more.length}<p class="lead">{t("app_contacts")}</p>{/if}
     <div class="group">{#each list as c (c.number)}<Row label={c.name} text={number(c.number)} check={has(c.number)} onclick={() => pick(c)}>{#snippet lead()}<Avatar name={c.name} picture={faceOf(c.number)} size={42} />{/snippet}</Row>{/each}</div>
-  {:else if !typed && !more.length}<p class="hint">{t(find ? "nothing_found" : "pick_none")}</p>{/if}
+  {:else if !typed && !more.length}<p class="hint">{t(find || !contacts ? "nothing_found" : "pick_none")}</p>{/if}
 </Page>
 
 <style>

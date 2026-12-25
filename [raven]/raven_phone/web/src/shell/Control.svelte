@@ -5,6 +5,8 @@
   import { appById, can, change, changeDevice, installedApps, isDark, lockPhone, phone, quiet, realMinute, setLight, t, vibrates, visit } from "../lib/phone.svelte.js";
   import { clockOf, clockText, quietByHand } from "../lib/rules.js";
   import { buzz } from "../lib/sound.js";
+  import Small from "../components/music/Small.svelte";
+  import { music } from "../lib/music.svelte.js";
   import { nowDegrees, nowType } from "../lib/wx.svelte.js";
 
   const s = $derived(phone.settings);
@@ -63,6 +65,7 @@
   <div class="apps" class:high={!can("quiet")}>
     {#each quick as id (id)}<button class="rnd gd press" onclick={() => visit(id)} aria-label={appById(id).label}><Icon name={ICONS[id]} size={33} /></button>{/each}
   </div>
+  {#if music.song}<div class="tune" class:lower={phone.city.blackout}><Small glass="gd" /></div>{/if}
   {#if phone.city.blackout}<p class="gd dark"><Icon name="bolt" size={22} />{t("lights_out")}</p>{/if}
 </div>
 
@@ -204,6 +207,18 @@
   }
   .apps :global(svg) {
     width: 28px;
+  }
+  .tune {
+    position: absolute;
+    left: 22px;
+    right: 22px;
+    top: 484px;
+  }
+  .tune.lower {
+    top: 562px;
+  }
+  .tune :global(.small) {
+    border-radius: 36px;
   }
   .dark {
     position: absolute;

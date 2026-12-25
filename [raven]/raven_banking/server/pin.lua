@@ -94,17 +94,12 @@ local function minutes(till)
     return math.max(1, math.ceil((till - os.time()) / 60))
 end
 
---@ At an ATM: the right PIN opens the account until they walk away
-function Desk.does.unlock(playerId, session, member, player, number, value)
+--@ Whether it is the PIN of the account. Wrong ones count, wherever they are typed
+---@return boolean ok, string|nil why, any
+function Pin.check(playerId, session, member, player, account, value)
     local rule = Desk.rulesOf(session).features.pin
-    if not rule or session.channel.screen ~= "atm" then
-        return false, "not_here"
-    end
-    local account, why = Desk.mine(session, member, player, number, nil, true)
-    if not account then
-        return false, why
-    end
-    local code = read(playerId, rule, value)
+    --@ What a script sends is its own mistake, and nothing the player did
+    local code = (not session.script or type(value) == "string" and #value == rule.digits and value:match("^%d+$")) and read(playerId, rule, value)
     if not code then
         return false, "refused"
     end
@@ -120,8 +115,7 @@ function Desk.does.unlock(playerId, session, member, player, number, value)
             if row.tries > 0 then
                 Config.DatabaseSaveTries(account.id, 0, 0)
             end
-            session.unlocked[account.id] = true
-            return true, account.number, nil, 0, 0
+            return true
         end
         local tries = row.tries + 1
         if tries < rule.tries then
@@ -135,6 +129,23 @@ function Desk.does.unlock(playerId, session, member, player, number, value)
             Number.show(account.number, Config.NumberFormat), rule.minutes)
         return false, "pin_locked", minutes(till)
     end)
+end
+
+--@ At an ATM: the right PIN opens the account until they walk away
+function Desk.does.unlock(playerId, session, member, player, number, value)
+    if not Desk.rulesOf(session).features.pin or session.channel.screen ~= "atm" then
+        return false, "not_here"
+    end
+    local account, why = Desk.mine(session, member, player, number, nil, true)
+    if not account then
+        return false, why
+    end
+    local ok, wrong, extra = Pin.check(playerId, session, member, player, account, value)
+    if not ok then
+        return false, wrong, extra
+    end
+    session.unlocked[account.id] = true
+    return true, account.number, nil, 0, 0
 end
 
 --@ At a branch: a new PIN, or none. It also opens an account that was closed by wrong ones
