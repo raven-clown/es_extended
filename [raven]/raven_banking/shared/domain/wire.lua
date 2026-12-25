@@ -28,7 +28,7 @@ end
 --@ goal is what they save for. ask and envelope are on the main account: who may ask its owner for money and send them envelopes
 Wire.accounts = RavenRow.new({ "number", "kind", "color", "balance", "name", "role", "rights", "once", "day", "till", "person", "frozen", "closing", "notice", "why", "lock", "goal", "ask", "envelope" }, {
     lock = { "has", "ask", "none" }, ask = Wire.WHO, envelope = Wire.WHO,
-    role = { "partner", "member", "job" },
+    role = { "partner", "member", "job", "gang" },
     closing = { "mine", "theirs", "ready" },
     why = { "off_duty" },
 })

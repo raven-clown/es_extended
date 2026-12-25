@@ -20,6 +20,8 @@ Rights.MEMBER, Rights.INVITED = 1, 2
 
 --@ The owner of an account that belongs to a job: "job:police"
 local JOB <const> = "job:"
+--@ And one that belongs to a gang: "gang:12"
+local GANG <const> = "gang:"
 
 local HARD <const> = 1000000000000
 local DAYS_MOST <const> = 365
@@ -58,6 +60,28 @@ end
 ---@return string|nil job
 function Rights.jobOf(owner)
     return owner:sub(1, #JOB) == JOB and owner:sub(#JOB + 1) or nil
+end
+
+function Rights.gangOwner(id)
+    return GANG .. id
+end
+
+---@return integer|nil id
+function Rights.gangOf(owner)
+    return owner:sub(1, #GANG) == GANG and math.tointeger(tonumber(owner:sub(#GANG + 1))) or nil
+end
+
+--@ Whether it belongs to a job or a gang and not to a person
+function Rights.isGroup(owner)
+    return Rights.jobOf(owner) ~= nil or Rights.gangOf(owner) ~= nil
+end
+
+--@ Whether bills can be paid from it. In a gang that is a right of its own, everywhere else whoever may transfer may do that too
+function Rights.pays(access)
+    if access.role == "gang" then
+        return access.bill == true
+    end
+    return Rights.has(access.rights, "transfer")
 end
 
 --@ Config.RightSets as a list of { name, label, rights = number }
@@ -101,6 +125,24 @@ local function at(list, grade)
     return nil
 end
 
+--@ { [3] = { once, day } } as steps
+local function limitsOf(raw, what, say)
+    return steps(raw, function(grade, value)
+        local out = {}
+        for _, field in ipairs({ "once", "day" }) do
+            local given = type(value) == "table" and value[field]
+            if given then
+                out[field] = Things.whole(given, 0, HARD)
+                if not out[field] then
+                    say("%s %d: %s has to be a whole number, nothing can be taken out until that is right", what, grade, field)
+                    out[field] = 0
+                end
+            end
+        end
+        return out
+    end)
+end
+
 local FIELDS <const> = { label = true, most = true, grades = true, limits = true, duty = true, change = true, give = true }
 
 --@ The entry of one job in the jobs of a kind. What can not be read gives no rights, never more than was meant
@@ -124,20 +166,7 @@ function Rights.job(name, raw, sets, say)
     local grades = steps(raw.grades, function(grade, value)
         return setOf(("grade %d"):format(grade), value)
     end)
-    local limits = steps(raw.limits, function(grade, value)
-        local out = {}
-        for _, field in ipairs({ "once", "day" }) do
-            local given = type(value) == "table" and value[field]
-            if given then
-                out[field] = Things.whole(given, 0, HARD)
-                if not out[field] then
-                    say("jobs.%s: limits of grade %d: %s has to be a whole number, nothing can be taken out until that is right", name, grade, field)
-                    out[field] = 0
-                end
-            end
-        end
-        return out
-    end)
+    local limits = limitsOf(raw.limits, ("jobs.%s: limits of grade"):format(name), say)
     local give = Rights.ALL
     if raw.give ~= nil then
         give = setOf("give", raw.give)
@@ -161,6 +190,72 @@ function Rights.job(name, raw, sets, say)
     return entry
 end
 
+local GANGS <const> = { limits = true, types = true, rest = true, days = true }
+local AWAY_DAYS <const> = 30
+
+--@ The gangs of a kind. What a member may do is up to the gang, only limits and what happens to the money of a gang that is gone are here
+function Rights.gangs(raw, say)
+    raw = type(raw) == "table" and raw or {}
+    for field in pairs(raw) do
+        if not GANGS[field] then
+            say("gangs does not know %s", tostring(field))
+        end
+    end
+    local out = { days = Things.whole(raw.days or AWAY_DAYS, 1, 365), rest = raw.rest }
+    if not out.days then
+        say("gangs.days has to be a whole number from 1 to 365, %d is used", AWAY_DAYS)
+        out.days = AWAY_DAYS
+    end
+    if out.rest == nil then
+        out.rest = "leader"
+    elseif out.rest ~= false and type(out.rest) ~= "string" then
+        say("gangs.rest has to be \"leader\", an account as a text or false, the money stays where it is")
+        out.rest = false
+    end
+    if raw.types then
+        out.types = {}
+        for _, name in ipairs(Things.listOf(raw.types)) do
+            out.types[name] = true
+        end
+    end
+    local limits = limitsOf(raw.limits, "gangs.limits: rank", say)
+
+    --@ 1 is the leader, 2 the rank below. A rank without limits of its own has the ones of the closest rank above it
+    function out.at(rank)
+        return at(limits, rank) or {}
+    end
+
+    return out
+end
+
+--@ What the gang lets one of its members do, as an access of the bank
+---@param gangs table Of the kind
+---@param may table { see, put, out, manage, bill, rank, type }
+---@return table|nil access
+function Rights.gang(gangs, may)
+    if gangs.types and not gangs.types[may.type] then
+        return nil
+    end
+    local bit, rights = Rights.BIT, 0
+    if may.see then
+        rights = rights | bit.see | bit.history
+    end
+    if may.put then
+        rights = rights | bit.deposit
+    end
+    if may.out then
+        rights = rights | bit.withdraw | bit.transfer
+    end
+    if may.manage then
+        rights = rights | bit.settings
+    end
+    if rights == 0 and not may.bill then
+        return nil
+    end
+    local limit = gangs.at(may.rank or math.maxinteger)
+    return { role = "gang", rights = rights, bill = may.bill == true or nil, once = limit.once, day = limit.day }
+end
+
 local function limit(value)
     return value and value > 0 and value or nil
 end
@@ -171,13 +266,17 @@ local function live(member, now)
 end
 
 ---@param kind table of the book
----@param account table { owner, member = { rights, once, day, till, bound, state } | nil, grade = { rights, once, day } | nil }
+---@param account table { owner, member = { rights, once, day, till, bound, state } | nil, grade = { rights, once, day } | nil,
+---@   gang = what the gang lets them do | nil }
 ---@param who table { identifier, job, grade, duty }
 ---@param features table
----@return table|nil access { role, rights, once, day, till, why }. role is "owner", "partner", "member" or "job"
+---@return table|nil access { role, rights, once, day, till, why, bill }. role is "owner", "partner", "member", "job" or "gang"
 function Rights.access(kind, account, who, features, now)
     if account.owner == who.identifier then
         return { role = "owner", rights = Rights.ALL }
+    end
+    if kind.gangs then
+        return features.gang and account.gang and Rights.gang(kind.gangs, account.gang) or nil
     end
     local member, out = features.share and kind.share and live(account.member, now) and account.member or nil, nil
     if kind.jobs then

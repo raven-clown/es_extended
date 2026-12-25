@@ -234,7 +234,7 @@ test("features: true, false and options, and what is off stays off below", funct
     local said, say = complaints()
     local all = F.read(Config.Features, say)
     eq(said, {})
-    eq(#F.NAMES, 23)
+    eq({ #F.NAMES, all.gang, F.read({}, say).gang, F.read({ gang = true }, say).gang }, { 24, false, false, {} })
     eq({ all.salary, F.read({ salary = true }, say).salary }, { false, { short = "core", jobs = false } })
     eq(F.read({ salary = { short = "part", jobs = { "police" } } }, say).salary, { short = "part", jobs = { "police" } })
     eq(said, {})
@@ -335,6 +335,42 @@ test("rights: a set with a mistake is left out, and a grade without one gets not
     eq({ job.at(1).rights, job.at(2).rights, job.at(4).rights, job.at(9).rights }, { 0, R.BIT.see, R.BIT.see, 0 })
     eq(job.at(3).once, 0, "a limit nobody can read takes nothing out")
     eq(R.has(job.give, "people"), false)
+end)
+
+test("rights: what a gang allows, and what is wrong in the config takes nothing out", function()
+    local R = BankRights
+    local said, say = complaints()
+    local plain = R.gangs({}, say)
+    eq({ plain.days, plain.rest, plain.types, plain.at(5) }, { 30, "leader", nil, {} })
+    eq({ R.gangOf("gang:12"), R.gangOf("gang:x"), R.gangOf("job:police"), R.isGroup("job:police"), R.isGroup("char1:abc") }, { 12, nil, nil, true, false })
+    eq(R.gang(plain, { rank = 2, type = "gang" }), nil)
+    eq(R.gang(plain, { bill = true, rank = 2, type = "gang" }), { role = "gang", rights = 0, bill = true })
+    eq(R.gang(plain, { see = true, out = true, rank = 1 }).rights, R.of({ "see", "history", "withdraw", "transfer" }))
+    eq(said, {})
+    local own = R.gangs({ limits = { [1] = {}, [3] = { once = 5 }, [4] = { day = "x" } }, types = { "gang" }, rest = 5, days = 0, share = true }, say)
+    eq({ own.at(1).once, own.at(2).once, own.at(3).once, own.at(4).once, own.at(9).day }, { nil, nil, 5, nil, 0 })
+    eq({ own.days, own.rest, #said }, { 30, false, 4 })
+    eq(R.gang(own, { see = true, rank = 1, type = "family" }), nil)
+end)
+
+test("a kind for gangs: only one, and what belongs to other kinds is not used", function()
+    local said, config = {}, {}
+    local function say(what, text)
+        said[#said + 1] = what .. " " .. text
+    end
+    for name, value in pairs(Config) do
+        config[name] = value
+    end
+    config.Features = { gang = true }
+    config.Accounts = { main = Config.Accounts.main, a = { enable = true, label = "A", prefix = "300", gangs = {}, share = {} }, b = { enable = true, label = "B", prefix = "301", gangs = {} } }
+    local book = Book.new(config, say)
+    eq({ book.gangs ~= nil, book.gangs.share, #book.kinds }, { true, nil, 2 })
+    local all = table.concat(said, "\n")
+    assert(all:find("belongs to the gang", 1, true) and all:find("has them already", 1, true), all)
+    config.Accounts.a, config.Accounts.b, said = nil, nil, {}
+    eq(Book.new(config, say).gangs, nil)
+    all = table.concat(said, "\n")
+    assert(all:find("gang needs a kind", 1, true), all)
 end)
 
 test("rights: who gives what to whom", function()

@@ -15,14 +15,14 @@ Move.BEGUN, Move.OWED, Move.DONE, Move.CANCELLED = 1, 2, 3, 4
 Move.TURNING = 9
 
 --@ What a move is. The numbers are saved, only add new ones at the end
-Move.KINDS = { "deposit", "withdraw", "transfer", "open", "script", "close", "fee", "envelope", "refund", "wage" }
+Move.KINDS = { "deposit", "withdraw", "transfer", "open", "script", "close", "fee", "envelope", "refund", "wage", "bill" }
 Move.KIND = {}
 for i, name in ipairs(Move.KINDS) do
     Move.KIND[name] = i
 end
 
 --@ What happens to an account besides money. The numbers are saved, only add new ones at the end
-Move.DEEDS = { "invited", "joined", "declined", "added", "changed", "removed", "left", "owner", "grade", "settings", "frozen", "thawed", "asked", "kept", "opened", "code", "locked", "approved", "denied", "payall", "schedule", "unschedule", "waits" }
+Move.DEEDS = { "invited", "joined", "declined", "added", "changed", "removed", "left", "owner", "grade", "settings", "frozen", "thawed", "asked", "kept", "opened", "code", "locked", "approved", "denied", "payall", "schedule", "unschedule", "waits", "gone" }
 Move.DEED = {}
 for i, name in ipairs(Move.DEEDS) do
     Move.DEED[name] = i

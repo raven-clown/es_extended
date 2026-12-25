@@ -26,7 +26,7 @@ end
 for _, name in ipairs({ "screen", "label", "quick", "deposit", "withdraw", "transfer", "history", "open", "close", "settings", "members", "features" }) do
     CHANNEL[name] = true
 end
-for _, name in ipairs({ "enable", "label", "prefix", "color", "create", "share", "close", "jobs" }) do
+for _, name in ipairs({ "enable", "label", "prefix", "color", "create", "share", "close", "jobs", "gangs" }) do
     KIND[name] = true
 end
 
@@ -178,6 +178,16 @@ function BankBook.new(config, warn)
                     kind.jobs[job] = type(job) == "string" and #job <= 50 and Rights.job(job, entry, bySet, say) or nil
                 end
             end
+            if raw.gangs then
+                if self.gangs then
+                    return say("has gangs, but %s has them already", self.gangs.name)
+                end
+                if raw.create or raw.share or raw.close or raw.jobs then
+                    say("an account of a gang belongs to the gang, create, share, close and jobs are not used")
+                end
+                kind.create, kind.share, kind.close, kind.jobs = nil, nil, {}, nil
+                kind.gangs, self.gangs = Rights.gangs(raw.gangs, say), kind
+            end
         else
             kind.close = {}
         end
@@ -191,6 +201,9 @@ function BankBook.new(config, warn)
         if name ~= "main" then
             readKind(name)
         end
+    end
+    if self.features.gang and not self.gangs then
+        sayer("Config.Features")("gang needs a kind with gangs in Config.Accounts")
     end
     local function goals(features, say)
         for _, name in pairs(features.goal and features.goal.kinds or {}) do

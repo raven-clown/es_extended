@@ -16,7 +16,8 @@
   let at = $state(null);
 
   const all = $derived(daysOf(book, account?.balance ?? 0));
-  const ranges = $derived([7, all.length].filter((n, i, list) => n <= all.length && list.indexOf(n) === i));
+  const count = $derived(book?.ready ? all.length : (Object.values(bank.history).find((other) => other.count)?.count ?? 0));
+  const ranges = $derived([7, count].filter((n, i, list) => n <= count && list.indexOf(n) === i));
   const shown = $derived(ranges.includes(range) ? range : (ranges.at(-1) ?? 0));
   const days = $derived(all.slice(-shown));
   const into = $derived(days.reduce((sum, day) => sum + day.into, 0));
@@ -52,7 +53,7 @@
     <h2>{t("overview")}</h2>
     {#if ranges.length > 1}<Segmented small items={ranges.map((n) => ({ name: n, label: fill(t("days"), n) }))} value={shown} onchange={(n) => ((range = n), (at = null))} />{/if}
   </div>
-  <div class="stats">
+  <div class="stats" class:waits={!book?.ready}>
     <div class="stat into"><span class="ic"><Icon name="deposit" /></span><div><em>{t("moved_in")}</em><b><SubtleNumber value={into} format={brief} /></b></div></div>
     <div class="stat"><span class="ic"><Icon name="withdraw" /></span><div><em>{t("moved_out")}</em><b><SubtleNumber value={out} format={brief} /></b></div></div>
   </div>
@@ -137,6 +138,11 @@
     font-size: calc(17 * var(--u));
     font-weight: 600;
     line-height: 1.35;
+    transition: opacity var(--dur-fast) var(--ease);
+  }
+  .waits b {
+    opacity: 0;
+    transition: none;
   }
   .graph {
     position: relative;
