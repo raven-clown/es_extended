@@ -1,5 +1,6 @@
 load_module("raven_gangsystem/shared/domain/goods.lua")
 load_module("raven_gangsystem/shared/domain/welfare.lua")
+load_module("raven_gangsystem/shared/domain/ranking.lua")
 load_module("raven_gangsystem/shared/domain/kinds.lua")
 load_module("raven_gangsystem/shared/domain/deeds.lua")
 
@@ -172,6 +173,19 @@ test("a week starts on monday, a month on the first", function()
     eq({ Welfare.round("once", thursday) }, { 1, 0 })
 end)
 
+test("a vehicle that is picked goes to the garage of its type", function()
+    eq({ Goods.typeOf(6), Goods.typeOf(14), Goods.typeOf(15), Goods.typeOf(16) }, { "car", "boat", "heli", "aircraft" })
+    eq({ Goods.typeOf(21) or false, Goods.typeOf(nil) or false }, { false, false })
+    eq({ Goods.garageFor("main", "car"), Goods.garageFor("main", "boat") or false, Goods.garageFor(nil, "car") or false }, { "main", false, false })
+    local said, say = told()
+    local by = { car = "main", boat = "harbour" }
+    local list = Goods.prizes({ { vehicle = "sultan" }, { vehicle = "dinghy", type = "boat" }, { vehicle = "buzzard2", type = "heli" }, { vehicle = "blista", garage = "south" } }, say, "prizes", by)
+    local out = {}
+    for i, good in ipairs(list) do out[i] = { good.name, good.garage } end
+    eq(out, { { "sultan", "main" }, { "dinghy", "harbour" }, { "blista", "south" } })
+    eq(#said, 1)
+end)
+
 test("nobody signs twice in a round, also not in a gang of another type", function()
     local now = 1000
     eq(Welfare.signed(nil, nil, 5, now), false)
@@ -198,6 +212,6 @@ test("the history of the shop is there only with its switches", function()
         return out
     end
     eq(names({}), {})
-    eq(names({ tickets = true }), { "ticket_trade", "ticket_in", "ticket_out" })
-    eq(names({ tickets = true, shop = true, welfare = true }), { "ticket_trade", "ticket_in", "ticket_out", "bought", "welfare_open", "welfare_take" })
+    eq(names({ tickets = true }), { "ticket_trade", "ticket_in", "ticket_out", "ticket_back" })
+    eq(names({ tickets = true, shop = true, welfare = true }), { "ticket_trade", "ticket_in", "ticket_out", "bought", "welfare_open", "welfare_take", "ticket_back" })
 end)

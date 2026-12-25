@@ -16,7 +16,9 @@ if exports.raven_gangsystem:hasRight(playerId, "kick") then ... end
 - Days to wait before joining a gang again, different for leaving, being taken out and a gang that was disbanded
 - A filter for members who were away for 7, 14 or 30 days
 - A board with every gang by type and tier, with search
-- A council with four pages: gangs, who has to wait, who is in the council with what each grade can do, and a log nobody can delete in the game
+- A ranking with a board for each type and one for citizens in no gang, by month and all time. Points come from other scripts or from the council, and everybody reads who got how many and why
+- Prizes for the best of a month: items, money, weapons and vehicles, set in the config or in the game, seen by everybody beforehand
+- A council with its own pages: gangs, who has to wait, the ranking, who is in the council with what each grade can do, and a log nobody can delete in the game
 - Stories: fights two gangs agree on, with a contract, points and an end of their own. The council draws them up, everybody can look at them
 - A win rate with the last results on the page of the gang, the board and the page of the council
 - A bar on top of the screen for a start, new points and an end
@@ -91,6 +93,10 @@ gang = { webhook = "raven_logs_gang", color = "orange", keep = 180 },
 | `winrate` | The win rate, the last results and sorting the board by it |
 | `banner` | The bar on top of the screen |
 | `stake` | The stake in the contract |
+| `ranking` | The ranking, with its page, exports and everything below. Points that were given stay until it is on again |
+| `rankLog` | The log of the points for everybody. The council still reads it |
+| `rankPeople` | The board of the citizens |
+| `prizes` | What the best of a month win. Off at the start |
 | `cars` | Vehicles of the gang, with everything below. Lent ones go back to their owners |
 | `carLend`, `carGive` | One way of putting a vehicle in. With both off none go in, and those that are there stay |
 | `carRules` | Setting who may take which vehicle. Everybody with the right takes every one |
@@ -173,6 +179,7 @@ The names of a type, a tier and a rank are saved in the database. Change the `la
 | `ticket_trade` | Hand in items for tickets |
 | `shop_buy` | Buy with the tickets of the gang |
 | `welfare_take` | Take things out of the welfare store. Signing needs no right |
+| `reward_take` | Take what the gang won in the ranking |
 
 The rights for vehicles are there while raven_garage runs, the ones for the vaults while raven_vault runs, the ones for the account while raven_banking runs. The account itself belongs to raven_banking, which asks for the rights. `bank_bill` needs raven_billing next to it. Until there are versions of both that know gangs, these rights can be set and do nothing. Giving the lead away, the page with the ranks and disbanding belong to the leader. Add a right for your own script to `Config.Rights`, it shows up on the page with the ranks while the resource runs. With a list like `{ "my_shop", "my_bank" }` all of them have to run:
 
@@ -204,6 +211,34 @@ exports.raven_gangsystem:addScore(storyId, { [gangId] = 1 }, "round:" .. roundId
 ```
 
 The last argument is a number or text of your own. The same one again for the same story does not count twice, so it is safe to send it again after an error.
+
+## Ranking
+
+Every type has a board of its own, and citizens in no gang have one too, person by person. The names in `Config.Ranking.groups` say what points are for, such as zones, stories and events, and the page shows each of them or all together. A script gives points like this:
+
+```lua
+exports.raven_gangsystem:addPoints(gangId, 10, "zone", "Zone held", "zone-512")
+exports.raven_gangsystem:addCitizenPoints(playerId, 5, "event", "Race won")
+```
+
+The last argument is a number or text of your own. The same one again for the same gang does not count twice.
+
+- `reset = "month"` starts the board at zero on the first of every month, `"never"` counts on. The points of each month and all of them together are kept either way, and older months can be looked at with the place everybody had
+- The log says who got or lost how many points, what for, why and when. For points by hand it says council or admin. The name is only there for the council and admins
+- The council gives and takes points and resets a board, a kind of points or one gang, always with a reason. A reset stands in the log, nothing of the log goes away
+- Points can not go below zero
+- Who joins a gang is off the board of the citizens. Their points wait until they are in no gang again
+
+### Prizes
+
+`Config.Prizes.places` is what the places win, `prizes` in the file of a type replaces it, and `people` is for the citizens. Admins change it in the game on the page of the council, where items, money, weapons and vehicles are picked by picture and name. Pictures come from the folders `images` in `config/config.vault.lua` and `config/config.garage.lua`. Only vehicles of a type with a garage in `Config.Prizes.garage` can be picked. Everybody sees the prizes beforehand.
+
+- The points of the month decide, also with `reset = "never"`. When the month is over, the places and what they win are fixed. When the server was off at that moment, it happens at the next start
+- A member with `reward_take` takes it on the page Ranking, once. A vehicle goes to the garage of the gang, the rest to who takes it. What does not fit stays
+- `days` is how long it waits, 0 is for ever
+- Something apart from the places is given on the page of the council too, with a reason
+- Only admins set prizes and give rewards. With a table in `Config.Prizes.council` council members with the right `prize` do too, up to the numbers in it
+- Everybody reads who won what, for which place, and who took it when
 
 ## Vehicles
 
@@ -296,9 +331,12 @@ Every gang has a channel from `Config.Radio.first` to `last`, in the order they 
 | `disband`, `restore` | Disband a gang and bring it back |
 | `story` | Draw up a contract, change it, start, pause, end and cancel a story |
 | `score` | Set the points of a story |
+| `points` | Give and take points of the ranking |
+| `reset` | Set points of the ranking back to zero |
+| `prize` | Set prizes and give rewards, only with a table in `Config.Prizes.council` |
 | `log` | Read what the council did |
 
-A member of the council can not change the gang they are in, found one for themselves, take themselves in, end their own wait, touch a story their gang is in or disband the gang on the other side of it. `ownGang` allows it, and admins may. `at` limits the page to a place, `duty` to people on duty.
+A member of the council can not change the gang they are in, found one for themselves, take themselves in, end their own wait, touch a story their gang is in, disband the gang on the other side of it, change the points of their gang, or reset the board and set the prizes of its type. `ownGang` allows it, and admins may. `at` limits the page to a place, `duty` to people on duty.
 
 ## Exports
 
@@ -339,6 +377,10 @@ A member of the council can not change the gang they are in, found one for thems
 | `getTickets(gangId)` | The tickets of a gang, `nil` while `tickets` is off for it |
 | `addTickets(gangId, amount, reason, by)` | Gives what the gang has then. What is over `Config.Tickets.most` is left out. `reason` stands in the history |
 | `removeTickets(gangId, amount, reason, by)` | Takes all of them or none |
+| `addPoints(gangId, amount, group, reason, ref, by)`, `removePoints(...)` | Points of the ranking. Answers how many counted, below 0 when they were taken, or `true, "counted"` for a `ref` that was there before. `reason`, `ref` and `by` can be left out |
+| `addCitizenPoints(player, amount, group, reason, ref, by)`, `removeCitizenPoints(...)` | The same for somebody in no gang. In a gang it is `false, "in_gang"` |
+| `getPoints(gangId, group, ever)`, `getCitizenPoints(player, group, ever)` | Points and place on the board as it is now, with `ever` all time. Without `group` all together |
+| `getRanking(type, group, month)` | The first 100 of a board, `"*"` is the one of the citizens. `month` is like 202612, 0 is all time |
 | `getVaultGangs(identifier)`, `vaultRights(gangId, identifier, vault)`, `vaultLevel(gangId, vault)`, `vaultLeft(gangId, identifier, vault, kind, name)`, `tookFromVault(gangId, identifier, vault, kind, name, amount)` | What raven_vault asks and tells |
 
 `by` is a name for the history and can be left out.
@@ -347,13 +389,30 @@ A gang is a table with `id`, `type`, `tier`, `name`, `tag`, `color`, `shape`, `l
 
 A story is a table with `id`, `name`, `state` (`waiting`, `running`, `paused`, `ended` or `cancelled`), `a` and `b` with `id`, `type`, `name` and `tag`, `scoreA`, `scoreB`, `winner` (the number of the gang), `fights`, `need`, `count`, `place`, `stake`, `from`, `till`, `ended` and `by`.
 
+### For a shop of its own
+
+raven_market and raven_economy show the shop, the items for tickets, the welfare or the rewards at places on the map. The window of the gangs then leaves that part out, until they stop. Without them everything is in the window. Another resource does the same with these, and each of them looks at the player and their rights again:
+
+| Export | What it does |
+| --- | --- |
+| `takeOver(part)`, `giveBack(part)` | `part` is `shop`, `trade`, `welfare` or `rewards`. It ends by itself when the resource that asked stops |
+| `marketGangs(playerId)` | The gangs of a player with their tickets, `on` for what is on and `may` for what the player may do |
+| `payTickets(playerId, gangId, price, thing, ref)` | Takes the tickets, `thing` is `{ kind, name, count }` for the history. The same `ref` again takes nothing and answers `true, "counted"`, or `false, "returned"` when they were given back |
+| `returnTickets(ref)` | Gives them back once, asking again answers `true, "counted"`. `false, "no_ref"` when nothing was paid, `false, "no_gang"` when the gang is gone for good, `false, "failed"` when the database did not answer or tickets are off, ask again later |
+| `giveGangVehicle(playerId, gangId, model, { type, garage, plate })` | A new vehicle for the gang, answers the plate. With `plate` it gets that one, up to 8 capital letters and numbers. `false, "plate_taken"` when a vehicle has it already |
+| `getWelfare(playerId, gangId)`, `signWelfare(playerId, gangId)`, `takeWelfare(playerId, gangId, kind, name, count)` | |
+| `getRewards(playerId, gangId)`, `takeReward(playerId, gangId, id)` | What waits, and handing it over. Without a `gangId` it is what the player won as a citizen |
+
+`kind` is 1 for an item, 2 for an account, 3 for a weapon and 4 for a vehicle.
+
 ### Client
 
 | Export | What it does |
 | --- | --- |
-| `open(page)`, `close()`, `isOpen()` | `page` is `mine`, `board`, `story` or `council` |
+| `open(page)`, `close()`, `isOpen()` | `page` is `mine`, `board`, `rank`, `story` or `council` |
 | `block(on)` | Keeps the window shut, for a cutscene. Every resource lifts only its own |
 | `getGang(type)` | The own gang, or `nil`. For showing something, rules belong on the server |
+| `getGangs()` | All of them, for somebody in one of each type |
 
 ### Events on the server
 
@@ -371,6 +430,12 @@ A story is a table with `id`, `name`, `state` (`waiting`, `running`, `paused`, `
 | `raven_gangsystem:tickets` | gang, how many it has now, how many came or went. Not for what was bought, that has the next one |
 | `raven_gangsystem:bought` | gang, `{ kind, name, count, price, to, plate }`, identifier |
 | `raven_gangsystem:welfare` | gang, the level it reached |
+| `raven_gangsystem:points` | gang, how many came or went, what for, reason |
+| `raven_gangsystem:citizenPoints` | identifier, how many came or went, what for, reason |
+| `raven_gangsystem:pointsReset` | type or `"*"`, the number of the gang or `nil` for the whole board, what for or `nil`, whether it was all time |
+| `raven_gangsystem:month` | the month that is over like 202612, the winners as `{ type, id, place }` |
+| `raven_gangsystem:reward` | gang or `nil` for a citizen, `{ kind, name, count }`, identifier of who took it |
+| `raven_gangsystem:market` | the number of the gang, `tickets`, `welfare` or `rewards`: something changed there. For a citizen `false`, `rewards` and the player id |
 
 On the client `raven_gangsystem:gang` comes with the own gang, or `nil`, whenever it changes.
 
@@ -412,6 +477,7 @@ Nothing runs on the client while the window is closed, unless `Config.Places` ha
 | `config/config.members.lua` | Invitations, days to wait, who hears about what |
 | `config/config.council.lua` | Who is in the council and what they can do |
 | `config/config.story.lua` | What a contract starts with, locks, the bar, the win rate |
+| `config/config.ranking.lua` | What points are for, the reset, what the places win |
 | `config/config.garage.lua` | Vehicles: how many fit, what happens to them after a gang, pictures |
 | `config/config.vault.lua` | Vaults: lines of the history, the limit for a day, where the window opens none |
 | `config/config.shop.lua` | Tickets, what they are given for, what the shop sells |
@@ -435,11 +501,11 @@ npm run dev
 npm run build
 ```
 
-`npm run dev` is the window in the browser with made up data. `?page=board`, `?page=story`, `?page=council`, `?as=member`, `?as=alone`, `?wait`, `?invite`, `?banner=1`, `?view`, `?council=0`, `?admin`, `?types=1`, `?theme=%23e5484d` and `?off=history,reserve` (features turned off) change what it shows.
+`npm run dev` is the window in the browser with made up data. `?page=board`, `?page=rank`, `?page=story`, `?page=council`, `?as=member`, `?as=alone`, `?wait`, `?invite`, `?banner=1`, `?view`, `?council=0`, `?admin`, `?types=1`, `?away=shop,trade`, `?theme=%23e5484d` and `?off=history,reserve` (features turned off) change what it shows.
 
 ## Tests
 
 ```
-node tools/unit/run.js "[raven]/raven_gangsystem/tests/domain_test.lua" "[raven]/raven_gangsystem/tests/goods_test.lua" "[raven]/raven_gangsystem/tests/server_test.lua" "[raven]/raven_gangsystem/tests/story_test.lua"
+node tools/unit/run.js "[raven]/raven_gangsystem/tests/domain_test.lua" "[raven]/raven_gangsystem/tests/goods_test.lua" "[raven]/raven_gangsystem/tests/ranking_test.lua" "[raven]/raven_gangsystem/tests/server_test.lua" "[raven]/raven_gangsystem/tests/story_test.lua"
 node --test "[[]raven]/raven_gangsystem/web/tests/*.test.mjs"
 ```

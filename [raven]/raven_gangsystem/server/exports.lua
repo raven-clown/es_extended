@@ -400,6 +400,95 @@ exports("addTickets", tickets(1))
 --@ All of them or none
 exports("removeTickets", tickets(-1))
 
+--@ Points of a script: sign, a gang or a citizen, and the same number of yours only once
+local function points(sign, target)
+    return function(who, amount, group, reason, ref, name)
+        amount = math.tointeger(tonumber(amount))
+        if type(ref) == "number" then
+            ref = tostring(ref)
+        end
+        if not State.ready or not amount or amount < 1 then
+            return false, State.ready and "bad_points" or "failed"
+        end
+        if ref ~= nil and (type(ref) ~= "string" or ref == "" or #ref > 80) then
+            return false, "bad_ref"
+        end
+        local board, find = target(who)
+        if not board then
+            return false, find
+        end
+        return answer(GangRankings.add(script(name), board, find, sign * amount, group, reason, ref))
+    end
+end
+
+local function onBoard(gangId)
+    local gang = gangOf(gangId)
+    if not gang then
+        return nil, "no_gang"
+    end
+    return gang.type, function()
+        return gang.id
+    end
+end
+
+local function citizen(player)
+    local identifier, person = State.find(player)
+    if not identifier then
+        return nil, "offline"
+    end
+    return GangRanking.PEOPLE, function()
+        if #book:of(identifier) > 0 then
+            return nil, "in_gang"
+        end
+        local name = person and person.name or not GangRankings.citizen(identifier) and Config.DatabaseName(identifier) or nil
+        if not name and not GangRankings.citizen(identifier) then
+            return nil, "offline"
+        end
+        local someone = GangRankings.settle(identifier, name)
+        return someone and someone.id, not someone and "failed" or nil
+    end
+end
+
+--@ exports.raven_gangsystem:addPoints(gangId, 10, "zone", "Zone held", "zone-512")
+---@param group string A name of Config.Ranking.groups
+---@param reason string|nil Everybody can read it
+---@param ref string|integer|nil A number of your own, the same one again for this gang does not count and answers true
+---@return integer|true|false points How many counted
+exports("addPoints", points(1, onBoard))
+
+--@ Never more than there are, the answer is below 0
+exports("removePoints", points(-1, onBoard))
+
+--@ The same for somebody who is in no gang, by server id or identifier. In a gang it answers false, "in_gang"
+exports("addCitizenPoints", points(1, citizen))
+exports("removeCitizenPoints", points(-1, citizen))
+
+---@param group string|nil Nothing is all of them together
+---@param ever boolean|nil All months together instead of what the board shows
+---@return integer points, integer|nil place
+exports("getPoints", function(gangId, group, ever)
+    local gang = gangOf(gangId)
+    if not gang then
+        return 0
+    end
+    return GangRankings.points(gang.type, gang.id, group, ever and GangRanking.EVER or nil)
+end)
+
+exports("getCitizenPoints", function(player, group, ever)
+    local someone = GangRankings.citizen(State.find(player) or "")
+    return GangRankings.points(GangRanking.PEOPLE, someone and someone.id, group, ever and GangRanking.EVER or nil)
+end)
+
+--@ The board as the window shows it, 100 lines at the most
+---@param kind string A type, or "*" for the citizens
+---@param group string|nil
+---@param month integer|nil 202612, 0 for all months together
+---@return table[] rows { id, name, tag, points, place, ... }, id is the gang
+exports("getRanking", function(kind, group, month)
+    local page = State.ready and GangRankings.page("", kind, month, group)
+    return page and page.rows or {}
+end)
+
 --@ Everything a script needs to show a gang the way this window does
 exports("getTypes", function()
     local out = {}

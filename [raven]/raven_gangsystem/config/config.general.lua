@@ -49,6 +49,15 @@ Config.Features = {
     --@ What the gangs play for, written into the contract
     stake = true,
 
+    --@ Points and a board for every type, by month and all together. See config.ranking.lua
+    ranking = true,
+    --@ Everybody reads which gang got or lost how many points, when and why
+    rankLog = true,
+    --@ A board of its own for citizens, one by one. Whoever is in a gang is not on it
+    rankPeople = true,
+    --@ What the best gangs of a month win. It hands out things, so look at Config.Prizes before you turn it on
+    prizes = false,
+
     --@ Vehicles of the gang, with raven_garage. See config.garage.lua
     cars = true,
     --@ Members lend a vehicle: it stays theirs and comes back whenever they want, or when they leave
@@ -103,7 +112,7 @@ Config.Features = {
 --@ Opens the window. Players change the key in the FiveM key bindings. command = false registers none
 Config.Open = { command = "gang", key = "K" }
 
---@ Places that open the window as well. page is "mine", "board", "story" or "council". ped, object, marker, title and blip are optional
+--@ Places that open the window as well. page is "mine", "board", "rank", "story" or "council". ped, object, marker, title and blip are optional
 Config.Places = {
     -- { coords = vector3(-544.5, -204.8, 38.2), radius = 2.0, page = "board", marker = { distance = 10.0 } },
 }
@@ -193,4 +202,6 @@ Config.Logs = {
     tickets = true,
     shop = true,
     welfare = true,
+    points = true,
+    prizes = true,
 }

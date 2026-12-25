@@ -37,6 +37,13 @@ class Store {
   welfareTimer = 0;
   // Counts up after something was bought or handed in
   shopTurn = $state(0);
+  // Counts up when the points, prizes or rewards of a board changed
+  rankTurn = $state(0);
+  // What can be picked as a prize: { kind, name, label }. Read again once every time the window opens
+  goods = $state.raw(null);
+  goodsRead = false;
+  // Parts another resource has a window for
+  away = $state.raw({});
   admin = $state(false);
   banner = $state.raw(null);
   dialog = $state.raw(null);
@@ -85,6 +92,7 @@ class Store {
     this.create = data.create === true;
     this.council = data.council || 0;
     this.admin = data.admin === true;
+    this.away = data.away || {};
     this.clock = seconds();
     if (data.now) this.offset = data.now - this.clock;
   }
@@ -94,7 +102,7 @@ class Store {
     this.viewOnly = message.viewOnly === true;
     this.page = this.pages.includes(message.page) ? message.page : this.pages[0];
     this.dialog = this.toast = this.office = this.stories = this.story = null;
-    this.busy = false;
+    this.busy = this.goodsRead = false;
     this.desk = "gangs";
     this.shown = true;
     clearInterval(this.timer);
@@ -149,6 +157,17 @@ class Store {
   async reload(gang) {
     const data = await this.look("own", gang ?? this.own?.gang.id ?? null);
     if (data) this.take(data);
+  }
+
+  async readGoods() {
+    if (this.goodsRead) return;
+    this.goodsRead = true;
+    const { list } = await send("goods");
+    if (Array.isArray(list)) this.goods = list;
+    else {
+      this.goodsRead = false;
+      if (this.shown) this.fail("failed");
+    }
   }
 
   async readBoard() {
@@ -228,6 +247,11 @@ class Store {
       this.welfareAt = Date.now();
       this.welfareTurn++;
     }, Math.max(0, (this.welfareAt || 0) + 800 - Date.now()));
+  }
+
+  // The server sends this only now and then, and only for the board that is looked at
+  rankChanged() {
+    this.rankTurn++;
   }
 
   // Also while the window is shut

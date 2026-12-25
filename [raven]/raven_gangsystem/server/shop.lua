@@ -48,7 +48,7 @@ end
 ---@return table page { rows, trades }
 function Shops.page(gang, member)
     local kind, level, out = State.kind(gang), levelOf(gang), { rows = {}, trades = {} }
-    for n, good in ipairs(Shops.on(gang) and kind.shop or {}) do
+    for n, good in ipairs(Shops.on(gang) and not GangMarket.away("shop") and kind.shop or {}) do
         local to = good.kind == Goods.VEHICLE and places(gang, good) or nil
         if not Stores.missing(good) and (good.kind ~= Goods.VEHICLE or to) then
             out.rows[#out.rows + 1] = {
@@ -57,7 +57,7 @@ function Shops.page(gang, member)
             }
         end
     end
-    if State.can(gang, member, "ticket_trade") and member.source then
+    if State.can(gang, member, "ticket_trade") and member.source and not GangMarket.away("trade") then
         local names = {}
         for i, trade in ipairs(Stores.trades) do
             names[i] = trade.name
@@ -74,8 +74,8 @@ end
 
 --@ A new vehicle for the buyer, who gives it to the gang at once
 ---@return table|nil done { plate, to }
-local function deliver(actor, gang, good, to)
-    local plate = Config.GarageNew(actor.identifier, good.name, { type = good.type, garage = good.garage, reason = "gang shop" })
+function Shops.deliver(actor, gang, good, to, reason)
+    local plate = Config.GarageNew(actor.identifier, good.name, { type = good.type, garage = good.garage, reason = reason, plate = good.plate })
     if not plate then
         return nil
     end
@@ -84,14 +84,14 @@ local function deliver(actor, gang, good, to)
             return nil
         end
         to = "buyer"
-        Console.warning("shop", "%s bought %s for %s, but it stayed with them", actor.name, plate, gang.name)
+        Console.warning("shop", "%s got %s for %s, but it stayed with them", actor.name, plate, gang.name)
     end
     return { plate = plate, to = to }
 end
 
 local function hand(actor, gang, good, count, to)
     if good.kind == Goods.VEHICLE then
-        return deliver(actor, gang, good, to)
+        return Shops.deliver(actor, gang, good, to, "gang shop")
     end
     return Config.FrameworkHand(actor.source, good, count, "Gang shop") and {} or nil
 end

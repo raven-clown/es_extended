@@ -9,6 +9,12 @@ function Text.length(value)
     return type(value) == "string" and utf8.len(value) or nil
 end
 
+---@return string|nil text With at most this many letters
+function Text.cut(value, most)
+    local stop = type(value) == "string" and utf8.len(value) and utf8.offset(value, most + 1)
+    return stop and value:sub(1, stop - 1) or value
+end
+
 --@ Letters nobody sees. With them a name could look like another one, or like none at all
 local HIDDEN <const> = {
     { 0xAD, 0xAD }, { 0x34F, 0x34F }, { 0x61C, 0x61C }, { 0x115F, 0x1160 }, { 0x17B4, 0x17B5 }, { 0x180B, 0x180F }, { 0x200B, 0x200B }, { 0x200E, 0x200F },

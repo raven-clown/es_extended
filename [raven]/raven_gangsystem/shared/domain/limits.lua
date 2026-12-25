@@ -34,12 +34,17 @@ local NUMBERS <const> = {
     { "Radio.last", 1, 9999, 949, true },
     { "Tickets.start", 0, 1000000000, 0, true },
     { "Tickets.most", 1, 1000000000, 1000000, true },
+    { "Ranking.most", 1, 1000000, 100000, true },
+    { "Ranking.page", 1, 100, 20, true },
+    { "Ranking.days", 0, 3650, 365, true },
+    { "Prizes.days", 0, 3650, 30, true },
 }
 
 --@ { path, what it can be, value for a wrong one }
 local CHOICES <const> = {
     { "Story.banner.who", { gangs = true, all = true }, "gangs" },
     { "Garage.gone", { leader = true, delete = true }, "leader" },
+    { "Ranking.reset", { month = true, never = true }, "month" },
 }
 
 --@ Only true or false, false for a wrong one

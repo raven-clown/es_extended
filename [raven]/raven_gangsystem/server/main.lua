@@ -1,7 +1,8 @@
 local State, Views, Office, Clock, Cards, Stories = GangState, GangViews, GangOffice, GangClock, GangCards, GangStories
 local Cars, Vaults, Together = GangCars, GangVaults, GangTogethers
 local Stores, Shops, Welfares = GangStores, GangShops, GangWelfares
-local Rules, Council, Story = GangRules, GangCouncil, GangStory
+local Ranking, Rankings, Rewards, Market = GangRanking, GangRankings, GangRewards, GangMarket
+local Rules, Council, Story, Goods = GangRules, GangCouncil, GangStory, GangGoods
 local book = State.book
 local notice = RavenNotice.new(Config.Locale)
 local AGAIN_MS <const> = 60000
@@ -93,11 +94,12 @@ local function first(person, gangId)
     return {
         own = gang and Views.own(gang, member) or nil, gangs = #ids > 1 and ids or nil, wait = waitOf(person), create = canCreate(person),
         council = Council.mask(Office.rights(person.source)), now = os.time(), admin = State.on("carLock") and Config.FrameworkIsAdmin(person.source) or nil,
+        away = Market.parts(),
     }
 end
 
 local LOOK <const> = {}
-local PAGES <const> = { board = true, council = true, story = true }
+local PAGES <const> = { board = true, council = true, story = true, rank = true }
 
 function LOOK.open(person, page, gangId)
     if not Config.WhileDead and RavenHooks.blocks("IsDead", person.source) then
@@ -372,7 +374,7 @@ function LOOK.welfare(person, gangId)
     person.watch = person.watch or {}
     person.watch.welfare = nil
     local gang, member = mine(person, gangId)
-    if not gang or not State.on("welfare", gang) then
+    if not gang or not State.on("welfare", gang) or Market.away("welfare") then
         return nil, gang and "cannot" or "no_gang"
     end
     person.watch.welfare = gang.id
@@ -386,6 +388,69 @@ function LOOK.taken(person, gangId, before)
         return nil, gang and "cannot" or "no_gang"
     end
     return Office.page(gang.id, "welfare", math.type(before) == "integer" and before or nil, false)
+end
+
+local function boardName(type)
+    return (type == Ranking.PEOPLE or State.kinds.of[type or ""]) and type or nil
+end
+
+local function reads(person)
+    return not Office.barred(person.source, "see")
+end
+
+---@param span integer|nil 0 for all months together, nothing for the one the board starts with
+function LOOK.ranking(person, type, span, group)
+    person.watch = person.watch or {}
+    person.watch.rank = boardName(type)
+    if not person.watch.rank then
+        return nil, "cannot"
+    end
+    return Rankings.page(person.identifier, type, math.type(span) == "integer" and span or nil, group or nil)
+end
+
+function LOOK.rank_log(person, type, before)
+    if not boardName(type) or not State.on("rankLog") and not reads(person) then
+        return nil, "cannot"
+    end
+    return Rankings.log(type, math.type(before) == "integer" and before or nil, reads(person))
+end
+
+--@ What the places win, for everybody. Who can set them also gets the garage of a vehicle and how much is allowed
+function LOOK.prizes(person, type)
+    if not boardName(type) then
+        return nil, "cannot"
+    end
+    local _, _, admin = Office.rights(person.source)
+    return Rewards.prizes(type, not Office.barred(person.source, "prize") and { admin = admin } or nil)
+end
+
+function LOOK.rewards(person, type, before)
+    if not boardName(type) then
+        return nil, "cannot"
+    end
+    return Rewards.page(type, math.type(before) == "integer" and before or nil, reads(person))
+end
+
+--@ What waits for the gangs of this player, and for themselves
+function LOOK.won(person)
+    if not State.on("prizes") or Market.away("rewards") then
+        return nil, "cannot"
+    end
+    local out = { rows = {} }
+    local function add(rows, gang, may)
+        for _, row in ipairs(rows) do
+            row.gang, row.tag, row.may = gang and gang.id or nil, gang and gang.tag or nil, may
+            out.rows[#out.rows + 1] = row
+        end
+    end
+    for _, member in ipairs(book:of(person.identifier)) do
+        local gang = book.gangs[member.gang]
+        if State.on("prizes", gang) then
+            add(Rewards.waiting(gang.type, gang.id), gang, State.can(gang, member, "reward_take"))
+        end
+    end
+    add(Rewards.waiting(Rewards.holder(person.identifier)), nil, true)
+    return out
 end
 
 LOOK.waits = listed("see", Office.waits)
@@ -599,34 +664,49 @@ end
 
 function ACT.ticket_trade(person, gangId, n, times)
     local gang, _, actor = asMember(person, gangId, "ticket_trade", "tickets")
-    if not gang then
-        return nil, "no_gang"
+    if not gang or Market.away("trade") then
+        return nil, gang and "taken_over" or "no_gang"
     end
     return Shops.trade(actor, gang, n, times)
 end
 
 function ACT.shop_buy(person, gangId, n, times, to)
     local gang, _, actor = asMember(person, gangId, "shop_buy", "shop")
-    if not gang then
-        return nil, "no_gang"
+    if not gang or Market.away("shop") then
+        return nil, gang and "taken_over" or "no_gang"
     end
     return Shops.buy(actor, gang, n, times, to or nil)
 end
 
 function ACT.welfare_sign(person, gangId)
     local gang, me, actor = asMember(person, gangId, nil, "welfare")
-    if not gang then
-        return nil, "no_gang"
+    if not gang or Market.away("welfare") then
+        return nil, gang and "taken_over" or "no_gang"
     end
     return Welfares.sign(actor, gang, me)
 end
 
 function ACT.welfare_take(person, gangId, kind, name, count)
     local gang, me, actor = asMember(person, gangId, "welfare_take", "welfare")
+    if not gang or Market.away("welfare") then
+        return nil, gang and "taken_over" or "no_gang"
+    end
+    return Welfares.take(actor, gang, me, kind, name, count)
+end
+
+---@param gangId integer|false false for what the player won as a citizen
+function ACT.reward_take(person, gangId, id)
+    if Market.away("rewards") then
+        return nil, "taken_over"
+    end
+    if not gangId then
+        return Rewards.take({ source = person.source, identifier = person.identifier, name = person.name }, nil, id or 0)
+    end
+    local gang, _, actor = asMember(person, gangId, "reward_take", "prizes")
     if not gang then
         return nil, "no_gang"
     end
-    return Welfares.take(actor, gang, me, kind, name, count)
+    return Rewards.take(actor, gang, id or 0)
 end
 
 function ACT.radio(person, gangId)
@@ -757,6 +837,93 @@ function ACT.o_wait(person, key)
     return Gangs.clearWait(notForSelf(person, actor, identifier), identifier)
 end
 
+--@ The council and one board. What touches all of it is not for somebody who stands on it themselves
+---@param holder integer|nil Only this gang or citizen
+local function asKeeper(person, right, type, holder)
+    local actor = { source = person.source, identifier = person.identifier, name = person.name, council = true }
+    local _, _, admin = Office.rights(person.source)
+    actor.admin = admin
+    function actor.may()
+        local why = Office.barred(person.source, right, holder and type ~= Ranking.PEOPLE and book.gangs[holder] or nil)
+        if why or actor.admin or Config.Council.ownGang then
+            return why
+        end
+        local own = Rankings.mine(person.identifier, type)
+        return own and (not holder or holder == own) and "own_gang" or nil
+    end
+    return actor
+end
+
+--@ Who it is for: a line of the board, or for a citizen also the id of a player who is here
+---@return fun(): integer|nil, string|nil
+local function finder(type, given)
+    return function()
+        if type ~= Ranking.PEOPLE or not given.player then
+            return math.type(given.id) == "integer" and given.id or nil
+        end
+        local other = State.person(given.player)
+        if not other then
+            return nil, "offline"
+        end
+        if #book:of(other.identifier) > 0 then
+            return nil, "in_gang"
+        end
+        local someone = Rankings.settle(other.identifier, other.name)
+        return someone and someone.id, not someone and "failed" or nil
+    end
+end
+
+--@ A player id can be the council member, who is on no board before the first points
+local function forOne(person, right, type, given)
+    local actor = asKeeper(person, right, type, math.type(given.id) == "integer" and given.id or 0)
+    if type == Ranking.PEOPLE and given.player == person.source then
+        return notForSelf(person, actor, person.identifier)
+    end
+    return actor
+end
+
+---@param given table { id or player, points, group, reason }
+function ACT.o_points(person, board, given)
+    if not boardName(board) or type(given) ~= "table" then
+        return nil, "failed"
+    end
+    return Rankings.add(forOne(person, "points", board, given), board, finder(board, given), given.points, given.group, given.reason)
+end
+
+---@param given table { id, group, ever, reason } Without id it is the whole board
+function ACT.o_reset(person, board, given)
+    if not boardName(board) or type(given) ~= "table" or given.id ~= nil and not Goods.whole(given.id, 1) then
+        return nil, "failed"
+    end
+    return Rankings.reset(asKeeper(person, "reset", board, given.id), board, given.id or 0, given.group or nil, given.ever == true, given.reason)
+end
+
+---@param given table[]|false false goes back to the config
+function ACT.o_prizes(person, board, given)
+    if not boardName(board) or given ~= false and type(given) ~= "table" then
+        return nil, "failed"
+    end
+    local actor = asKeeper(person, "prize", board)
+    local why = actor.may()
+    if why then
+        return nil, why
+    end
+    return Rewards.set(actor, board, given)
+end
+
+---@param given table { id or player, goods, reason }
+function ACT.o_reward(person, board, given)
+    if not boardName(board) or type(given) ~= "table" or type(given.goods) ~= "table" then
+        return nil, "failed"
+    end
+    local actor = forOne(person, "prize", board, given)
+    local why = actor.may()
+    if why then
+        return nil, why
+    end
+    return Rewards.give(actor, board, finder(board, given), given.goods, given.reason)
+end
+
 --@ The council of a story, which is in neither of the two gangs
 local function asJudge(person, right, a, b)
     local actor = { source = person.source, identifier = person.identifier, name = person.name, council = true }
@@ -830,7 +997,7 @@ local function serve(name, list, payload)
             Office.report(person, what)
         end
         --@ The first board of a big server is some 50 kB, which goes out in pieces beside everything else
-        if value and (what == "board" or what == "stories") and #value.rows > 60 then
+        if value and (what == "board" or what == "stories" or what == "ranking") and #value.rows > 60 then
             return TriggerLatentClientEvent("raven_gangsystem:answer", playerId, BOARD_BPS, id, value)
         end
         TriggerClientEvent("raven_gangsystem:answer", playerId, id, value or false, not value and (notice.id(why) or why) or nil)
@@ -845,7 +1012,8 @@ for _, kind in ipairs(State.kinds.list) do
 end
 serve("act", ACT, {
     args = 6, string = math.max(1024, Config.NoticeLength * 4 + 64), depth = 4,
-    entries = math.max(120, (widest + 1) * (#State.kinds.rights + 3) + 10),
+    --@ A list of prizes is the other long one
+    entries = math.max(State.on("prizes") and 600 or 120, (widest + 1) * (#State.kinds.rights + 3) + 10),
 })
 
 RegisterNetEvent("raven_gangsystem:close", function()
@@ -870,6 +1038,7 @@ local function arrive(playerId)
         Views.member(book.gangs[member.gang], member)
     end
     Views.mine(person)
+    Rankings.arrive(person)
     Cards.settle(person.identifier)
 end
 
@@ -921,8 +1090,11 @@ Config.DatabaseReady(function()
         Cars.load()
         Cars.start()
         Vaults.load()
+        Rewards.load()
         Stores.load()
         Welfares.load()
+        Rankings.load()
+        Rewards.read()
         State.ready = true
     end)
     if not ok then

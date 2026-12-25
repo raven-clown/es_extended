@@ -10,6 +10,7 @@ local TICKETS <const>, LEVEL <const> = 0, 9
 local known = {}
 --@ { [thing of the config] = true }, the server does not have it
 local unknown, told = {}, {}
+local loaded = false
 
 local function problem(text, ...)
     State.problems[#State.problems + 1] = text:format(...)
@@ -21,6 +22,11 @@ Stores.trades = Goods.trades(Config.Tickets.trade, problem, "Config.Tickets.trad
 function Stores.count(gang, kind, name)
     local lines = known[gang.id] and known[gang.id][kind]
     return lines and lines[name] or 0
+end
+
+---@return boolean loaded false when nothing on this server uses them, so what a gang has is not known
+function Stores.loaded()
+    return loaded
 end
 
 function Stores.tickets(gang)
@@ -78,27 +84,44 @@ local function apply(gangId, lines)
 end
 
 --@ Never throws, who calls has things in the hand that have to go back
-local function write(gang, lines, claim)
-    local ok, done = pcall(Config.DatabaseStore, gang.id, lines, claim)
+local function write(gang, lines, claim, paid)
+    local ok, done = pcall(Config.DatabaseStore, gang.id, lines, claim, paid)
     if not ok then
         Console.error("goods", "%s", tostring(done))
     end
     return ok and done == true
 end
 
+--@ For a resource that shows them in a window of its own
+local function tell(gang, lines, claim)
+    local tickets, welfare = false, claim ~= nil
+    for _, line in ipairs(lines) do
+        tickets, welfare = tickets or line[1] == TICKETS, welfare or line[1] ~= TICKETS
+    end
+    if tickets then
+        State.tell("market", gang.id, "tickets")
+    end
+    if welfare then
+        State.tell("market", gang.id, "welfare")
+    end
+end
+
 ---@param claim table|nil As in Config.DatabaseStore
+---@param paid table|nil The same
 ---@return boolean saved Without it nothing changed
-function Stores.save(gang, lines, claim)
-    if not write(gang, lines, claim) then
+function Stores.save(gang, lines, claim, paid)
+    if not write(gang, lines, claim, paid) then
         return false
     end
     apply(gang.id, lines)
+    tell(gang, lines, claim)
     return true
 end
 
 --@ What could not be handed out goes back, also when the database does not answer now: the next change writes the whole number
 function Stores.back(gang, line)
     apply(gang.id, { line })
+    tell(gang, { line })
     if not write(gang, { line }) then
         Console.error("goods", "%s (%s) got something back that could not be saved: %s %s", gang.name, gang.tag, line[2] ~= "" and line[2] or "tickets", tostring(line[3] or 0))
     end
@@ -131,6 +154,12 @@ local function check()
         for _, level in ipairs(State.on("welfare") and kind.welfare and kind.welfare.levels or {}) do
             add(level.goods)
         end
+        for _, entry in ipairs(GangRewards.on(kind.name) and GangRewards.of(kind.name) or {}) do
+            add(entry.goods)
+        end
+    end
+    for _, entry in ipairs(GangRewards.on(GangRanking.PEOPLE) and GangRewards.of(GangRanking.PEOPLE) or {}) do
+        add(entry.goods)
     end
     unknown = Config.FrameworkUnknown(things)
     local names = {}
@@ -142,17 +171,19 @@ local function check()
     end
     if #names > 0 then
         table.sort(names)
-        Console.warning("config", "the shop and the welfare leave out what the server does not know: %s", table.concat(names, ", "))
+        Console.warning("config", "the shop, the welfare and the prizes leave out what the server does not know: %s", table.concat(names, ", "))
     end
 end
 
 function Stores.load()
-    if not State.on("tickets") and not State.on("welfare") then
+    local kept = State.on("tickets") or State.on("welfare")
+    if not kept and not State.on("prizes") then
         return
     end
-    for _, row in ipairs(Config.DatabaseLoadStore()) do
+    for _, row in ipairs(kept and Config.DatabaseLoadStore() or {}) do
         apply(row.gang, { { tonumber(row.kind), row.name, tonumber(row.count) } })
     end
+    loaded = kept
     check()
     for _, event in ipairs(Config.EventRoute.itemsChanged or {}) do
         AddEventHandler(event, check)

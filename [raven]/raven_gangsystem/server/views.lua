@@ -5,7 +5,7 @@ GangViews = {}
 local Views = GangViews
 local State, Kinds, Rules, Story = GangState, GangKinds, GangRules, GangStory
 local book, kinds = State.book, State.kinds
-local FLUSH_MS <const> = 200
+local FLUSH_MS <const>, RANKS_MS <const> = 200, 4000
 
 local function known(marks, council)
     local out = {}
@@ -370,6 +370,68 @@ end
 function Views.welfare(gangId)
     welfares[gangId] = true
     soon()
+end
+
+--@ { [type] = true }, points or prizes of a board changed. It is told less often than the rest, scripts can give points all the time
+local ranks, ranksWait = {}, false
+
+local function flushRanks()
+    local now = ranks
+    ranks, ranksWait = {}, false
+    for playerId, person in pairs(State.here) do
+        if person.watch and now[person.watch.rank] then
+            TriggerClientEvent("raven_gangsystem:rank", playerId, person.watch.rank)
+        end
+    end
+end
+
+--@ { [type] = { [key] = { at, value, busy } } }, the first pages of the logs. Everybody who looks at a board gets the same one
+local firsts = {}
+local FIRST_MS <const> = 30000
+
+---@param make fun(): table|nil Asks the database
+function Views.first(type, key, make)
+    local pages = firsts[type] or {}
+    firsts[type] = pages
+    local page = pages[key]
+    if page and page.busy then
+        while page.busy do
+            Wait(5)
+        end
+        return page.value, not page.value and "failed" or nil
+    end
+    if page and page.value and GetGameTimer() - page.at < FIRST_MS then
+        return page.value
+    end
+    --@ A change while the database answers starts a new list, and this page is not in it
+    page = { busy = true }
+    pages[key] = page
+    local ok, value, why = pcall(make)
+    page.at, page.value, page.busy = GetGameTimer(), ok and value or nil, nil
+    if not ok then
+        Console.error("ranking", "a page could not be read: %s", tostring(value))
+        return nil, "failed"
+    end
+    return value, why
+end
+
+function Views.rank(type)
+    firsts[type] = nil
+    ranks[type] = true
+    if not ranksWait then
+        ranksWait = true
+        SetTimeout(RANKS_MS, flushRanks)
+    end
+end
+
+--@ Another resource does a part of the window from now on, or stopped to
+function Views.away()
+    local parts = GangMarket.parts()
+    for playerId, person in pairs(State.here) do
+        if person.watch then
+            TriggerClientEvent("raven_gangsystem:away", playerId, parts)
+        end
+    end
 end
 
 --@ For the page of the gang alone, the board has nothing new

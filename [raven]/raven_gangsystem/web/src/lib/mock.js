@@ -35,27 +35,29 @@ const RIGHTS = [
   ["ticket_trade", "goods", "tickets"],
   ["shop_buy", "goods", "shop"],
   ["welfare_take", "goods", "welfare"],
+  ["reward_take", "goods", "prizes"],
 ];
 const WHOLE = { carRules: "cars", carLock: "cars", bankBills: "bank", shop: "tickets" };
 const ALL = RIGHTS.map((r) => r[0]);
-const COUNCIL = ["see", "create", "edit", "disband", "restore", "add", "kick", "rank", "wait", "protect", "log", "story", "score"];
-const DEEDS = "created disbanded restored joined added left kicked rank leader reserve main rights notice name tag look tier most marks protected unprotected wait_cleared story_new story_edit story_start story_pause story_resume story_end story_cancel score car_lent car_given car_back car_gone car_lock car_unlock car_rules ticket_trade ticket_in ticket_out bought welfare_open welfare_take".split(" ");
+const COUNCIL = ["see", "create", "edit", "disband", "restore", "add", "kick", "rank", "wait", "protect", "log", "story", "score", "points", "reset", "prize"];
+const DEEDS = "created disbanded restored joined added left kicked rank leader reserve main rights notice name tag look tier most marks protected unprotected wait_cleared story_new story_edit story_start story_pause story_resume story_end story_cancel score car_lent car_given car_back car_gone car_lock car_unlock car_rules ticket_trade ticket_in ticket_out bought welfare_open welfare_take points points_reset reward reward_take month_won ticket_back".split(" ");
 const RIDES = "lent given back out in pound drop gone lock unlock rules".split(" ");
 
-const names = "window board council create disband invite kick leave promote ranks reserve wait notice history profile seen protect marks story winrate banner stake cars carLend carGive carRules carLock carHistory vault vaultHistory vaultLimit vaultAnywhere radio bank bankBills tickets shop welfare logo logoLink cards job".split(" ");
+const names = "window board council create disband invite kick leave promote ranks reserve wait notice history profile seen protect marks story winrate banner stake cars carLend carGive carRules carLock carHistory vault vaultHistory vaultLimit vaultAnywhere radio bank bankBills tickets shop welfare ranking rankLog rankPeople prizes logo logoLink cards job".split(" ");
 const features = Object.fromEntries(names.map((name) => [name, !["logo", "logoLink", "cards", "job"].includes(name) && !off.includes(name)]));
 if (!features.story) features.winrate = features.banner = features.stake = false;
 if (!features.cars) features.carLend = features.carGive = features.carRules = features.carLock = features.carHistory = false;
 if (!features.vault) features.vaultHistory = features.vaultLimit = features.vaultAnywhere = false;
 if (!features.bank) features.bankBills = false;
 if (!features.tickets) features.shop = false;
+if (!features.ranking) features.rankLog = features.rankPeople = features.prizes = false;
 const on = (name) => features[name];
 
 const tiers = (list) => list.map(([name, members, reserve]) => ({ name, members, reserve: on("reserve") ? reserve : 0, off: [] }));
 const letters = tiers([["S", 20, 4], ["A", 20, 4], ["B", 20, 2], ["C", 15, 0], ["F", 10, 0]]);
 const ranks = [
   { name: "leader", label: "Leader", rights: ALL },
-  { name: "deputy", label: "Deputy", rights: ["invite", "kick", "rank", "reserve", "seen", "notice", "history", "car_take", "car_put", "car_rules", "vault_open", "vault_put", "vault_take", "vault_craft", "bank_see", "bank_in", "bank_out", "bank_bill", "ticket_trade", "shop_buy", "welfare_take"] },
+  { name: "deputy", label: "Deputy", rights: ["invite", "kick", "rank", "reserve", "seen", "notice", "history", "car_take", "car_put", "car_rules", "vault_open", "vault_put", "vault_take", "vault_craft", "bank_see", "bank_in", "bank_out", "bank_bill", "ticket_trade", "shop_buy", "welfare_take", "reward_take"] },
   { name: "member", label: "Member", rights: ["invite", "seen", "history", "car_take", "car_put", "vault_open", "vault_put", "bank_see", "bank_in", "ticket_trade"] },
 ];
 const kind = (name, label, more = {}) => ({ name, label, tiers: letters, ranks, reserve: ["seen"], off: [], ...more });
@@ -92,8 +94,12 @@ const config = {
   story: on("story") ? { fights: 9, need: 5, days: 4, text: 120, stake: on("stake") ? 1000000000 : undefined, seconds: 5, least: 1, rateDays: 0 } : undefined,
   council: { rights: COUNCIL, off: on("story") ? [] : ["story", "score"], public: query.get("public") !== "0", ownGang: false },
   deeds: DEEDS,
-  groups: ["people", "ranks", "gang", ...(on("story") ? ["stories"] : []), ...(on("cars") ? ["cars"] : []), ...(on("tickets") || on("welfare") ? ["goods"] : [])],
-  goods: on("tickets") || on("welfare") ? { items: "", itemExt: ".png", cars: "", carExt: ".png", times: 100 } : undefined,
+  groups: ["people", "ranks", "gang", ...(on("story") ? ["stories"] : []), ...(on("cars") ? ["cars"] : []), ...(on("tickets") || on("welfare") ? ["goods"] : []), ...(on("ranking") ? ["points"] : [])],
+  ranking: on("ranking") ? {
+    groups: [{ name: "zone", label: "Zones" }, { name: "story", label: "Stories" }, { name: "event", label: "Events" }].slice(0, Number(query.get("groups")) || 3).concat(query.has("many") ? ["Races", "Deliveries", "Robberies", "Street art", "Fishing", "Night market"].map((label, i) => ({ name: `g${i}`, label })) : []),
+    monthly: query.get("reset") !== "never", most: 100000, places: 100, things: 10, together: 60, reason: 120,
+  } : undefined,
+  goods: on("tickets") || on("welfare") || on("prizes") ? { items: "", itemExt: ".png", cars: "", carExt: ".png", times: 100 } : undefined,
   cars: on("cars") ? { images: "", ext: ".png", list: RIDES } : undefined,
   vault: on("vault") ? { images: "", ext: ".png" } : undefined,
   whys: ["left", "kicked", "disbanded", "removed"],
@@ -279,6 +285,83 @@ const levels = [
   { signs: 15, low: true, tier: "S", goods: [{ kind: 4, name: "burrito", label: "Burrito", count: 1 }, { kind: 2, name: "money", label: "Cash", count: 500000 }].filter((g) => g.kind < 4) },
 ];
 
+// Ranking. Points by month, board and group, older months are made from this one
+const today = new Date(NOW * 1000);
+const monthOf = (back) => {
+  const at = new Date(today.getFullYear(), today.getMonth() - back, 1);
+  return at.getFullYear() * 100 + at.getMonth() + 1;
+};
+const THIS = monthOf(0);
+const oldMonths = empty ? [] : [1, 2, 3, 4].map(monthOf);
+const people = ["Ivy Marlowe", "Dean Falk", "Sana Ode", "Chad Merry", much ? "Bartholomew Featherstonehaugh of the Harbour" : "Lalit Gold", "Rina Vale", "Otto Brand"].map((name, i) => ({ id: 200 + i, name }));
+const pointsOf = {};
+const scoreOf = (type, id) => ((pointsOf[type] ||= {})[id] ||= Object.fromEntries(config.ranking.groups.map((g) => [g.name, 0])));
+if (on("ranking") && !empty) {
+  [...board.values()].forEach((g, i) => config.ranking.groups.forEach((group, n) => (scoreOf(g.type, g.id)[group.name] = i === 9 ? 0 : ((g.id * 37 + n * 53 + 11) % 19) * 25 * (much ? 900 : 1))));
+  people.forEach((p, i) => config.ranking.groups.forEach((group, n) => (scoreOf("*", p.id)[group.name] = ((i * 7 + n * 5 + 3) % 11) * 5)));
+}
+const holderOf = (type, id) => {
+  if (type === "*") return people.find((p) => p.id === id);
+  const { name, tag, color, shape } = board.get(id);
+  return { id, name, tag, color, shape };
+};
+function standing(type, span, group) {
+  const back = span ? oldMonths.indexOf(span) + 1 : 0;
+  const rows = Object.entries(pointsOf[type] || {}).map(([id, groups]) => {
+    const now = group ? groups[group] || 0 : Object.values(groups).reduce((a, b) => a + b, 0);
+    return { ...holderOf(type, Number(id)), points: span === 0 ? now * 4 + Number(id) : back ? Math.round((now * ((Number(id) * back) % 7)) / 5) : now };
+  });
+  return rows.filter((row) => row.points > 0).sort((a, b) => b.points - a.points || a.id - b.id).map((row, i) => ({ ...row, place: i + 1 }));
+}
+const ownBoard = (type) => (type === "*" ? (mine() ? null : 202) : type === "gang" && mine() ? 1 : null);
+let rankLog = [];
+let logId = 100;
+const logged = (type, id, hours, group, points, reason, who = 0, by) => ({ id: ++logId, board: type, at: NOW - hours * HOUR, what: 1, month: THIS, group, points, who, reason, by, holder: id ? holderOf(type, id) : undefined });
+if (on("ranking") && !empty) {
+  rankLog = [
+    logged("gang", 2, 1, "zone", 25, "Terminal held for ten minutes"),
+    logged("gang", 1, 3, "event", 50, "First place in the harbour race"),
+    logged("gang", 4, 6, "story", -40, "Late for the story against the Harbour Hawks, nobody came for half an hour", 1, "Aruni Page"),
+    { ...logged("gang", null, 20, null, 0, "New rules from today", 2, "Navin Sax"), what: 3 },
+    { ...logged("gang", 6, 26, "zone", -75, "Wrong points of a broken zone", 1, "Navin Sax"), what: 2 },
+    logged("gang", 3, 30, "story", 100, "Story won: Davis nights"),
+    logged("gang", 5, 52, "zone", 25, null),
+    logged("*", 200, 2, "event", 15, "Race won"),
+    logged("*", 202, 9, "event", 5, "Took part in the race"),
+  ];
+}
+const prizeOf = (kindOf, name, label, count = 1, more = {}) => ({ kind: kindOf, name, label, count, ...more });
+const catalog = [
+  ...["Bandage", "Body armour", "Bread", "Burger", "Cocktail", "Coffee", "Diamond ring", "Fishing rod", "Gold bar", "Handcuffs", "Lockpick", "Medikit", "Parachute", "Phone", "Radio", "Repair kit", "Rope", "Scratch card", "Tuning chip", "Water"].map((label) => prizeOf(1, label === "Body armour" ? "armour" : label.toLowerCase().replace(/ /g, "_"), label)),
+  ...Array.from({ length: query.has("many") ? 2000 : 0 }, (_, i) => prizeOf(1, `item_${i}`, `Collector card ${i + 1}`)),
+  prizeOf(2, "money", "Cash"), prizeOf(2, "bank", "Bank"), prizeOf(2, "black_money", "Dirty money"),
+  ...[["BAT", "Baseball Bat"], ["KNIFE", "Knife"], ["PISTOL", "Pistol"], ["COMBATPISTOL", "Combat Pistol"], ["PUMPSHOTGUN", "Pump Shotgun"], ["CARBINERIFLE", "Carbine Rifle"]].map(([name, label]) => prizeOf(3, `WEAPON_${name}`, label, 1, { melee: name === "BAT" || name === "KNIFE" || undefined })),
+  ...[["sultan", "Sultan", 1], ["sultanrs", "Sultan RS", 6], ["baller", "Baller", 2], ["bati", "Bati 801", 8], ["burrito", "Burrito", 12], ["burrito2", "Burrito", 12], ["comet2", "Comet", 6], ["dominator", "Dominator", 4], ["zentorno", "Zentorno", 7], ["mule", "Mule", 20], ["sanchez", "Sanchez", 8], ["felon", "Felon", 3]].map(([name, label, group]) => prizeOf(4, name, label, 1, { class: group, type: "car", code: name })),
+].map(({ count, ...good }) => good);
+let prizesSet = {};
+const prizesConfig = (type) => empty ? [] : type === "*"
+  ? [{ from: 1, to: 1, goods: [prizeOf(2, "money", "Cash", 25000)] }, { from: 2, to: 3, goods: [prizeOf(2, "money", "Cash", 10000)] }]
+  : [
+    { from: 1, to: 1, goods: [prizeOf(4, "sultanrs", "Sultan RS", 1, { class: 6, type: "automobile", garage: "main" }), prizeOf(2, "money", "Cash", 100000)] },
+    { from: 2, to: 2, goods: [prizeOf(2, "money", "Cash", 50000), prizeOf(3, "WEAPON_BAT", "Baseball Bat")] },
+    { from: 3, to: 5, goods: [prizeOf(1, "armour", much ? long : "Body armour", 5)] },
+  ];
+let wonRows = !on("prizes") || empty ? [] : [
+  { id: 61, thing: prizeOf(4, "sultanrs", "Sultan RS", 1, { class: 6, type: "automobile" }), month: oldMonths[0], board: "gang", place: 1, at: NOW - 6 * DAY, till: NOW + 24 * DAY, gang: 1, tag: "HWK" },
+  { id: 60, thing: prizeOf(1, "armour", "Body armour", 5), board: "gang", why: "Best show of the summer", at: NOW - 9 * DAY, gang: 1, tag: "HWK" },
+];
+let rewardRows = !on("prizes") || empty ? [] : [
+  { id: 61, board: "gang", at: NOW - 6 * DAY, month: oldMonths[0], place: 1, thing: wonRows[0].thing, who: 0, holder: holderOf("gang", 1) },
+  { id: 60, board: "gang", at: NOW - 9 * DAY, reason: "Best show of the summer", thing: wonRows[1].thing, who: 2, by: "Navin Sax", holder: holderOf("gang", 1) },
+  { id: 59, board: "gang", at: NOW - 6 * DAY, month: oldMonths[0], place: 2, thing: prizeOf(2, "money", "Cash", 50000), who: 0, taken: NOW - 5 * DAY, taker: "Sam Marsh", holder: holderOf("gang", 2) },
+  { id: 40, board: "gang", at: NOW - 40 * DAY, month: oldMonths[1], place: 3, thing: prizeOf(1, "armour", "Body armour", 5), who: 0, over: true, holder: holderOf("gang", 5) },
+];
+function pointed(type, id, change, group, reason, what = 1) {
+  rankLog = [{ ...logged(type, id, 0, group, change, reason, 1, "Navin Sax"), what }, ...rankLog];
+  post("rank", { board: type });
+  return true;
+}
+
 let notice = on("notice") ? { text: "Eight o'clock at the harbour tonight. Bring two vans.", by: "May Sutherland", at: NOW - 7200 } : undefined;
 let own = {};
 const me = { leader: 1, member: 4 }[as];
@@ -314,6 +397,7 @@ const first = () => ({
   create: on("create") && !mine() ? true : undefined,
   council: councilMask,
   admin: query.has("admin") || undefined,
+  away: query.has("away") ? Object.fromEntries(query.get("away").split(",").map((part) => [part, true])) : undefined,
   wait,
   now: NOW,
 });
@@ -353,7 +437,8 @@ deeds.splice(2, 0,
   deed(46, 5, "ticket_in", null, "The harbour run", null, "50"),
   deed(45, 5, "ticket_out", null, null, null, "10"),
 );
-const GROUP = { goods: "ticket_trade ticket_in ticket_out bought welfare_open welfare_take", cars: "car_lent car_given car_back car_gone car_lock car_unlock car_rules", stories: "story_new story_edit story_start story_pause story_resume story_end story_cancel score", people: "joined added left kicked wait_cleared", ranks: "rank leader reserve main rights", gang: "created disbanded restored notice name tag look tier most marks protected unprotected" };
+if (on("ranking")) deeds.splice(1, 0, deed(63, 1, "points", undefined, "Late for the story", null, "-40", true), goodsDeed(62, 2, "reward_take", "Gavin Porter", prizeOf(4, "sultanrs", "Sultan RS", 1, { plate: "HWK 318" })), deed(61, 3, "month_won", null, null, String(monthOf(1)), "1"));
+const GROUP = { points: "points points_reset reward reward_take month_won", goods: "ticket_trade ticket_in ticket_out bought welfare_open welfare_take", cars: "car_lent car_given car_back car_gone car_lock car_unlock car_rules", stories: "story_new story_edit story_start story_pause story_resume story_end story_cancel score", people: "joined added left kicked wait_cleared", ranks: "rank leader reserve main rights", gang: "created disbanded restored notice name tag look tier most marks protected unprotected" };
 
 const past = [
   { type: "gang", name: "Harbour Hawks", tag: "HWK", color: "ce702e", shape: "shield", joined: NOW - 51 * DAY, left: NOW - DAY, why: 2, reason: "Sold our van" },
@@ -369,6 +454,15 @@ let gone = [{ id: 90, type: "gang", name: "Paper Tigers", tag: "PT", color: "d8a
 const other = (id) => Array.from({ length: board.get(id).count }, (_, i) => person(id * 100 + i, `${["Alex", "Sam", "Robin", "Kim", "Lee", "Chris", "Toni"][(id + i) % 7]} ${["Stone", "Marsh", "Vega", "Holt", "Pike"][(id * 3 + i) % 5]}`, i === 0 ? 1 : i < 3 ? 2 : 3, 40 - i, null, i % 4));
 
 const LOOK = {
+  ranking(type, span, group) {
+    const at = span === false || span === null ? (config.ranking.monthly ? THIS : 0) : span;
+    const rows = standing(type, at, group);
+    return { type, span: at, month: THIS, till: Math.floor(new Date(today.getFullYear(), today.getMonth() + 1, 1).getTime() / 1000), months: oldMonths, rows, own: rows.find((row) => row.id === ownBoard(type)), count: rows.length };
+  },
+  rank_log: (type) => ({ rows: rankLog.filter((row) => row.board === type), more: false }),
+  prizes: (type) => ({ type, prizes: prizesSet[type] || prizesConfig(type), set: !!prizesSet[type] || undefined, limits: query.has("admin") ? undefined : { account: 100000, item: 50, weapon: 1, vehicle: 0 } }),
+  rewards: (type) => ({ rows: rewardRows.filter((row) => row.board === type), more: false }),
+  won: () => ({ rows: mine() ? wonRows.map((row) => ({ ...row, may: has(1, "reward_take") })) : [] }),
   own: () => first(),
   board: () => ({ epoch: 1, rev, whole: true, rows: [...board.values()], gone: [] }),
   history: (id, group) => ({ rows: deeds.filter((d) => !group || GROUP[group].split(" ").includes(DEEDS[d.what - 1])), more: false }),
@@ -435,6 +529,29 @@ const edit = (n, change) => {
 };
 
 const ACT = {
+  reward_take(gang, id) {
+    wonRows = wonRows.filter((row) => row.id !== id);
+    rewardRows = rewardRows.map((row) => (row.id === id ? { ...row, taken: NOW, taker: "Gavin Porter" } : row));
+    return {};
+  },
+  o_points(type, { id = 206, points, group, reason }) {
+    const have = scoreOf(type, id);
+    have[group] = Math.max(0, have[group] + points);
+    return pointed(type, id, points, group, reason);
+  },
+  o_reset(type, { id, group, reason }) {
+    for (const [key, have] of Object.entries(pointsOf[type] || {})) {
+      if (id && Number(key) !== id) continue;
+      for (const name of Object.keys(have)) if (!group || group === name) have[name] = 0;
+    }
+    return pointed(type, id, 0, group, reason, 2);
+  },
+  o_prizes(type, list) {
+    const named = list && list.map((entry) => ({ ...entry, goods: entry.goods.map((good) => ({ ...catalog.find((one) => one.kind === good.kind && one.name === good.name), ...good })) }));
+    prizesSet = { ...prizesSet, [type]: named || undefined };
+    return pointed(type, null, 0, null, null, 3);
+  },
+  o_reward: () => true,
   invite: () => true,
   radio: () => true,
   vault_open: () => (post("close"), true),
@@ -572,6 +689,7 @@ export function start() {
   setMock((name, given) => {
     const body = JSON.parse(JSON.stringify(given));
     if (name === "ready") return { locale, config };
+    if (name === "goods") return { list: catalog };
     if (name !== "ask") return {};
     const list = body.event === "look" ? LOOK : ACT;
     const run = list[body.what] || list[String(body.what).replace(/^o_/, "")];

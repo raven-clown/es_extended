@@ -1306,6 +1306,10 @@ button.box.rate {
   width: 94rem;
 }
 
+.dialog.wide {
+  width: 124rem;
+}
+
 .dialog h2 {
   flex: none;
   font-size: 2.4rem;
