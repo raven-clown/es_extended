@@ -135,6 +135,7 @@ AddEventHandler("weaponDamageEvent", function(sender, data)
     end
 
     if BLOCK then
+        data.canceled = true
         CancelEvent()
     end
 

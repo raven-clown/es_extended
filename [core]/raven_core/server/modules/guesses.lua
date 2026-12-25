@@ -55,18 +55,20 @@ if vehicles then
 
     Core.Guesses.vehicleStrikes = math.max(2, tonumber(vehicles.Strikes) or 3)
 
+    ---@param playerId number
     ---@param ped number
     ---@param speed number m/s over the ground since the last round
     ---@param climb number m/s, below 0 on the way down
     ---@return string? detail when the driver is faster than this vehicle can be
-    function Core.Guesses.vehicle(ped, speed, climb)
+    function Core.Guesses.vehicle(playerId, ped, speed, climb)
         if speed <= lowest or climb < -MAX_FALL then
             return nil
         end
 
         local vehicle <const> = GetVehiclePedIsIn(ped, false)
 
-        if vehicle == 0 or GetPedInVehicleSeat(vehicle, -1) ~= ped or GetEntityAttachedTo(vehicle) ~= 0 then
+        --@ The game of its owner moves it, that is not always the driver
+        if vehicle == 0 or GetPedInVehicleSeat(vehicle, -1) ~= ped or GetEntityAttachedTo(vehicle) ~= 0 or NetworkGetEntityOwner(vehicle) ~= playerId then
             return nil
         end
 

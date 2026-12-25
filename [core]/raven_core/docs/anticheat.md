@@ -188,14 +188,14 @@ Three checks only tell staff where to look. They are off by default, always a lo
 
 | Check | Switch | What it compares |
 | --- | --- | --- |
-| `vehicleSpeed` | `Movement.Vehicles` | Speed of the driver between scan rounds with `Max` for the type of vehicle, or with `Models` for one model. Passengers, towed vehicles and falling ones are left out |
-| `godmodeHit` | `GodMode.OnHit` | Health and armour of a player under fire. `Hits` hits from `Shooters` different players over `Span` ms without any change |
+| `vehicleSpeed` | `Movement.Vehicles` | Speed of the driver between scan rounds with `Max` for the type of vehicle, or with `Models` for one model |
+| `godmodeHit` | `GodMode.OnHit` | Health and armour of a player under fire. `Shooters` different players with `Hits` hits each over `Span` ms, and nothing changed |
 | `cameraFar` | `Camera` | Distance between the camera and the character, `Strikes` rounds in a row over `MaxDistance` |
 
 Before you turn them on:
 
 - Tuned cars and custom planes can be faster than the shipped speeds. Raise `Max` or give the model a speed of its own in `Models`
-- `godmodeHit` is not for servers where players can not hurt each other. Put safe zones in `Zones`, and exempt players a script protects with `'godmode'`
+- `godmodeHit` is not for servers where players can not hurt each other. Put safe zones in `Zones`, and exempt players with `'godmode'` while a script protects them or cancels the hits on them
 - A script that shows a place far away (a drone, a security camera, an intro) has to say so on the server:
 
 ```lua

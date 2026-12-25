@@ -133,12 +133,13 @@ Config.AntiCheat = {
         MassCount = 5,
         MassRadius = 40.0,
         --@ Drivers who are faster than their vehicle can be. Reason vehicleSpeed, a guess: always a log, whatever Actions says, and no points for Score
-        --@ A car driven inside a flying plane is as fast as the plane. Exempt with 'movement'
+        --@ Exempt with 'movement'
         Vehicles = {
             Enabled = false,
             Strikes = 3, --@ Consecutive rounds over the limit before a flag, 2 or more
             MaxFallSpeed = 10.0, --@ Not counted while falling faster than this, m/s
             --@ Highest speed for each type, m/s (95 is 342 km/h). false = not checked. Raise it when your cars are tuned beyond that
+            --@ Bicycles are bikes too, give them a speed in Models if you want them checked
             Max = { automobile = 95.0, bike = 85.0, boat = 60.0, heli = 95.0, plane = 130.0, submarine = 40.0 },
             --@ Models with a speed of their own, false = not checked
             Models = {
@@ -180,12 +181,12 @@ Config.AntiCheat = {
         Enabled = true,
         Strikes = 5,
         --@ Players whose health and armour never change under fire. Reason godmodeHit, a guess: always a log, whatever Actions says, and no points for Score
-        --@ Not for servers where players can not hurt each other. Exempt with 'godmode'
+        --@ Not for servers where players can not hurt each other. Exempt with 'godmode', also where a script of yours cancels hits
         OnHit = {
             Enabled = false,
-            Hits = 10, --@ Hits without any change before a flag, 3 or more
-            Shooters = 2, --@ from this many different players, 2 or more, so nobody can get another player reported alone
-            Span = 5000, --@ and over at least this many ms, a bad connection needs time
+            Hits = 3, --@ Hits of one player that changed nothing, 2 or more. At most one each second counts
+            Shooters = 2, --@ So many different players need that many hits each, 2 or more, so nobody can get another player reported alone
+            Span = 5000, --@ and over at least this many ms
             Pause = 15000, --@ Starts over after this many ms without a hit
             --@ Places where nobody takes damage
             Zones = {

@@ -12,10 +12,14 @@ end
 
 --@ The victim is a player
 local ON_PLAYER <const> = 3
-local HITS <const> = math.max(3, tonumber(onHit.Hits) or 10)
+local HITS <const> = math.max(2, tonumber(onHit.Hits) or 3)
 local SHOOTERS <const> = math.max(2, tonumber(onHit.Shooters) or 2)
 local SPAN <const> = math.max(1000, tonumber(onHit.Span) or 5000)
-local PAUSE <const> = math.max(1000, tonumber(onHit.Pause) or 15000)
+local PAUSE <const> = math.max(2000, tonumber(onHit.Pause) or 15000)
+--@ The event comes before the damage, so only a later hit shows what this one did
+local SETTLE <const> = 1000
+--@ A game that sends nothing takes no damage either
+local SILENT <const> = 1000
 local DEAD <const> = (settings.Movement or {}).DeadHealth or 0
 local zones <const> = onHit.Zones or {}
 
@@ -25,10 +29,16 @@ for _, name in ipairs(onHit.Ignore or { "WEAPON_STUNGUN", "WEAPON_STUNGUN_MP", "
     ignored[joaat(name) & 0xFFFFFFFF] = true
 end
 
---@ [playerId] = { vitals, hits, since, last, shooters, count } while health and armour stay the same under fire
+--@ [playerId] = { vitals, since, last, at, event, count } while health and armour stay the same. The last three are by shooter
 local victims = {}
 
-local function inZone(coords)
+local function inZone(ped)
+    if #zones == 0 then
+        return false
+    end
+
+    local coords <const> = GetEntityCoords(ped)
+
     for i = 1, #zones do
         if #(coords - zones[i].coords) <= (zones[i].radius or 50.0) then
             return true
@@ -38,36 +48,71 @@ local function inZone(coords)
     return false
 end
 
-local function start(playerId, vitals, now)
+local function protected(playerId, xPlayer, ped, now)
+    return xPlayer.dropping or GetPlayerInvincible(playerId)
+        or Core.IsAntiCheatExempt(playerId, "godmode", now)
+        or GetPlayerLastMsg(playerId) > SILENT
+        or inZone(ped)
+end
+
+local function begin(playerId, vitals, now)
     local entry = victims[playerId]
 
-    if not entry then
-        entry = {}
+    if entry then
+        for shooter in pairs(entry.at) do
+            entry.at[shooter], entry.event[shooter], entry.count[shooter] = nil, nil, nil
+        end
+    else
+        entry = { at = {}, event = {}, count = {} }
         victims[playerId] = entry
     end
 
-    entry.vitals, entry.hits, entry.since, entry.last, entry.shooters, entry.count = vitals, 0, now, now, {}, 0
+    entry.vitals, entry.since, entry.last = vitals, now, now
 
     return entry
 end
 
-local function skipped(playerId, xPlayer, ped, now)
-    return xPlayer.dropping or GetPlayerInvincible(playerId)
-        or (settings.ExemptAdmins ~= false and Core.IsPlayerAdmin(playerId))
-        or Core.IsAntiCheatExempt(playerId, "godmode", now)
-        or inZone(GetEntityCoords(ped))
+--@ Counts the hit before this one, once it had the time to do something and nobody canceled it
+local function count(entry, shooter, data, now)
+    local at <const> = entry.at[shooter]
+
+    if at and now - at < SETTLE then
+        return
+    end
+
+    if at and not entry.event[shooter].canceled then
+        entry.count[shooter] = (entry.count[shooter] or 0) + 1
+    end
+
+    entry.at[shooter], entry.event[shooter] = now, data
+end
+
+local function enough(entry)
+    local shooters, hits = 0, 0
+
+    for _, own in pairs(entry.count) do
+        if own >= HITS then
+            shooters, hits = shooters + 1, hits + own
+        end
+    end
+
+    return shooters >= SHOOTERS, shooters, hits
 end
 
 AddEventHandler("weaponDamageEvent", function(sender, data)
     sender = tonumber(sender)
 
-    if not sender or type(data) ~= "table" or data.damageType ~= ON_PLAYER or WasEventCanceled()
-        or (data.overrideDefaultDamage and data.weaponDamage == 0)
-        or type(data.weaponType) ~= "number" or ignored[math.tointeger(data.weaponType) and math.tointeger(data.weaponType) & 0xFFFFFFFF] then
+    if not sender or type(data) ~= "table" or data.damageType ~= ON_PLAYER or (data.overrideDefaultDamage and data.weaponDamage == 0) then
         return
     end
 
-    local ped <const> = data.hitGlobalId and data.hitGlobalId ~= 0 and NetworkGetEntityFromNetworkId(data.hitGlobalId) or 0
+    local weapon <const> = type(data.weaponType) == "number" and math.tointeger(data.weaponType)
+
+    if not weapon or ignored[weapon & 0xFFFFFFFF] then
+        return
+    end
+
+    local ped <const> = Core.HitEntity(data)
 
     if ped == 0 or not DoesEntityExist(ped) or not IsPedAPlayer(ped) then
         return
@@ -75,38 +120,45 @@ AddEventHandler("weaponDamageEvent", function(sender, data)
 
     local playerId <const> = NetworkGetEntityOwner(ped)
     local xPlayer <const> = playerId ~= sender and ESX.Players[playerId]
-    local health <const> = GetEntityHealth(ped)
 
-    if not xPlayer or health <= DEAD then
+    if not xPlayer then
         return
     end
 
     local now <const> = GetGameTimer()
-    local vitals <const> = health * 1000 + GetPedArmour(ped)
-    local entry = victims[playerId]
+    local health <const> = GetEntityHealth(ped)
 
-    if not entry or entry.vitals ~= vitals or now - entry.last > PAUSE then
-        entry = start(playerId, vitals, now)
-    end
-
-    entry.hits, entry.last = entry.hits + 1, now
-
-    if not entry.shooters[sender] then
-        entry.shooters[sender] = true
-        entry.count = entry.count + 1
-    end
-
-    if entry.hits < HITS or entry.count < SHOOTERS or now - entry.since < SPAN then
+    if health <= DEAD or protected(playerId, xPlayer, ped, now) then
+        victims[playerId] = nil
         return
     end
 
-    local hits <const>, count <const>, since <const> = entry.hits, entry.count, entry.since
+    local armour <const> = GetPedArmour(ped)
+    local vitals <const> = health * 1000 + armour
+    local entry = victims[playerId]
+
+    if not entry or entry.vitals ~= vitals or now - entry.last > PAUSE then
+        entry = begin(playerId, vitals, now)
+    end
+
+    entry.last = now
+    count(entry, sender, data, now)
+
+    if now - entry.since < SPAN then
+        return
+    end
+
+    local done <const>, shooters <const>, hits <const> = enough(entry)
+
+    if not done then
+        return
+    end
 
     victims[playerId] = nil
 
-    if not skipped(playerId, xPlayer, ped, now) then
-        Core.Report(playerId, "godmodeHit", ("%d hits of %d players in %.0f s, health %d and armour %d never changed"):format(hits, count,
-            (now - since) / 1000, health, GetPedArmour(ped)))
+    if settings.ExemptAdmins == false or not Core.IsPlayerAdmin(playerId) then
+        Core.Report(playerId, "godmodeHit", ("%d hits of %d players in %.0f s, health %d and armour %d never changed"):format(hits, shooters,
+            (now - entry.since) / 1000, health, armour))
     end
 end)
 

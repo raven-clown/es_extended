@@ -34,6 +34,7 @@ local function boot(anticheat, realReport)
     GetEntityAttachedTo = function(entity) return entity == CAR and world.towed or 0 end
     GetEntityModel = function() return hash(world.model) end
     GetVehicleType = function() return world.kind end
+    NetworkGetEntityOwner = function() return world.owner or 7 end
     GetPlayerFocusPos = function() world.focusReads = world.focusReads + 1 return world.focus end
     IsEntityVisible = function() return true end
     GetPlayerInvincible = function() return false end
@@ -101,7 +102,7 @@ test("one_round_or_a_normal_speed_is_nothing", function()
 end)
 
 test("who_does_not_drive_or_falls_is_left_out", function()
-    for _, change in ipairs({ { driver = 71 }, { towed = 900 }, { vehicle = 0 } }) do
+    for _, change in ipairs({ { driver = 71 }, { towed = 900 }, { vehicle = 0 }, { owner = 9 } }) do
         boot(vehicles(true))
         for k, v in pairs(change) do world[k] = v end
         rounds(8, 110)
@@ -143,6 +144,20 @@ test("an_exempt_player_and_an_admin_drive_as_they_like", function()
     admins[7] = true
     rounds(8, 110)
     eq(#reports, 0)
+end)
+
+test("rounds_that_measured_nothing_break_the_row", function()
+    for _, check in ipairs({ "movement", "all" }) do
+        boot({ Movement = { Vehicles = true }, Camera = { Enabled = true, Strikes = 3 } })
+        world.away = 900
+        rounds(3, 110)
+        Core.SetAntiCheatExempt(7, -1, check ~= "all" and check or nil)
+        rounds(3, 110)
+        Core.SetAntiCheatExempt(7, 0, check ~= "all" and check or nil)
+        reports = {}
+        rounds(2, 110)
+        eq(#reports, 0, check)
+    end
 end)
 
 test("a_camera_that_stays_far_away_is_reported", function()
