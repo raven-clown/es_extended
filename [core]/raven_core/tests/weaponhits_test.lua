@@ -106,15 +106,16 @@ test("hits_of_peds_are_not_the_players", function()
     hit(5)
     eq(#reports, 0, "not in the hand of the player")
     hand[7] = PISTOL
+    hand[5] = PISTOL
     hit(5, { damageType = 2, parentGlobalId = 555 })
-    eq(#reports, 0, "the event names another ped")
+    eq(#reports, 0, "the event names another ped with that weapon")
     hand[7] = nil
     hit(3, { damageType = 2, parentGlobalId = 700 })
     eq(#reports, 1, "the event names the player")
 end)
 
 test("a_name_that_does_not_hold_up_excuses_nobody", function()
-    for _, id in ipairs({ 556, 800, 12345 }) do
+    for _, id in ipairs({ 555, 556, 800, 12345 }) do
         boot(true)
         hit(3, { damageType = 2, parentGlobalId = id })
         eq({ id, #reports }, { id, 1 })

@@ -55,10 +55,10 @@ function Core.WeaponLost(playerId, weaponName)
     entry[weaponName] = GetGameTimer()
 end
 
---@ Something other than a player that the game of this player runs
-local function isTheirs(entity, playerId)
-    return entity ~= 0 and DoesEntityExist(entity) and not (GetEntityType(entity) == 1 and IsPedAPlayer(entity))
-        and NetworkGetEntityOwner(entity) == playerId
+--@ A ped the game of this player runs, with this weapon in its hand
+local function isTheirPed(entity, playerId, hash)
+    return entity ~= 0 and DoesEntityExist(entity) and GetEntityType(entity) == 1 and not IsPedAPlayer(entity)
+        and NetworkGetEntityOwner(entity) == playerId and unsigned(GetSelectedPedWeapon(entity)) == hash
 end
 
 --@ Peds the game of this player runs hit with the same event, so the weapon has to be in their own hand or the event has to name them.
@@ -75,7 +75,7 @@ local function isShooter(playerId, data, hash, weapon)
 
         if source == ped and weapon then
             return true
-        elseif isTheirs(source, playerId) then
+        elseif isTheirPed(source, playerId, hash) then
             return false
         end
     end
