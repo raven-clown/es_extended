@@ -2,6 +2,11 @@
 
 All notable changes to raven_gameshop. Versions follow [semantic versioning](https://semver.org).
 
+## [1.1.1] - 2026-12-26
+
+### Changed
+- The shop has no key of its own any more, F6 is the menu of raven_police. `/gameshop` opens it, and `key` in `config/config.store.lua` gives it a key. Players who joined before keep F6 until they change it in the game settings
+
 ## [1.1.0] - 2026-12-25
 
 ### Added

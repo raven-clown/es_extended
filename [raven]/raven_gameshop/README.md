@@ -57,7 +57,7 @@ The sets in `config/sets` and the machines in `config/config.machines.lua` are e
 
 ## The shop
 
-`/gameshop` or F6 opens it, or a machine with `store = true`. `anywhere = false` in `config/config.store.lua` leaves only the machines. The same file has the sections, what is big on the first page and which points stand on the left. A set of another script joins with `store = "boxes"`.
+`/gameshop` opens it, or a machine with `store = true`. It has no key at first: set `key`, or players choose one in the game settings. `anywhere = false` in `config/config.store.lua` leaves only the machines. The same file has the sections, what is big on the first page and which points stand on the left. A set of another script joins with `store = "boxes"`.
 
 A set with `token = true` needs no item. What a player has of it is kept like points, and `{ box = "surprise_box", count = 3 }` gives some of them in a prize, a price or a package. For a script it is the name `box_surprise_box` in `addPoints`.
 

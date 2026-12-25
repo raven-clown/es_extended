@@ -9,7 +9,7 @@ Config.Store = {
     --@ The command and the key that open it from anywhere. key = nil has no key, players can set one in the game settings.
     --@ anywhere = false opens it only at a machine with store = true, see config.machines.lua
     command = "gameshop",
-    key = "F6",
+    key = nil,
     anywhere = true,
 
     --@ Who gets in, like in a set: jobs = { police = 0 }, require = { groups = { vip = true } }

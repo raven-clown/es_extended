@@ -5,7 +5,7 @@ lua54 "yes"
 name "raven_gameshop"
 description "The shop of a server: boxes and machines in sixteen looks, a store front with packages and promotions, top ups by QR code, slip or gift link, points, changing offers and a history of all of it"
 author "raven-clown"
-version "1.1.0"
+version "1.1.1"
 
 dependencies {
     "raven_core",

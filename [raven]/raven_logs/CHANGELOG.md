@@ -2,6 +2,14 @@
 
 All notable changes to raven_logs. Versions follow [semantic versioning](https://semver.org).
 
+## [1.18.0] - 2026-12-26
+
+In a config you already changed:
+- Copy the line `police` of `Config.Categories` from `config/config.general.lua` when you use raven_police
+
+### Added
+- Category `police` for raven_police
+
 ## [1.16.0] - 2026-12-26
 
 In a config you already changed:
