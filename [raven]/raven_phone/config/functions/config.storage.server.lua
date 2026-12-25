@@ -24,13 +24,15 @@ if STORE == "" then
         return saved == true or saved == 1
     end
 
-    ---@return string|nil data
+    ---@return string|nil data, boolean missing true: it is certain that there is no such file
     function Config.StorageRead(file)
-        return LoadResourceFile(RESOURCE, folder .. "/" .. file)
+        local data = LoadResourceFile(RESOURCE, folder .. "/" .. file)
+        return data, data == nil
     end
 
+    ---@return boolean gone
     function Config.StorageRemove(file)
-        os.remove(("%s/%s/%s"):format(GetResourcePath(RESOURCE), folder, file))
+        return os.remove(("%s/%s/%s"):format(GetResourcePath(RESOURCE), folder, file)) == true or LoadResourceFile(RESOURCE, folder .. "/" .. file) == nil
     end
     return
 end
@@ -57,7 +59,8 @@ local function ask(method, file, data)
     local headers = PhoneSign.headers({ method = method, host = host, path = where, region = region, key = key, secret = secret, now = os.time() })
     if data then
         headers["Content-Type"] = "image/webp"
-        headers["Cache-Control"] = "public, max-age=31536000, immutable"
+        --@ A day: something in front of the store must not show a deleted picture for longer
+        headers["Cache-Control"] = "public, max-age=86400"
     end
     local answer = promise.new()
     local open = true
@@ -85,15 +88,18 @@ function Config.StorageSave(file, data)
     return true
 end
 
----@return string|nil data
+---@return string|nil data, boolean missing true: it is certain that there is no such file. A store that does not answer is not certain
 function Config.StorageRead(file)
     local status, body = ask("GET", file)
-    return status == 200 and body or nil
+    return status == 200 and body or nil, status == 404
 end
 
+---@return boolean gone Asked again later when it is not
 function Config.StorageRemove(file)
     local status = ask("DELETE", file)
     if status ~= 404 and (status < 200 or status > 299) then
         Console.error("pictures", "the store did not delete %s: %d", file, status)
+        return false
     end
+    return true
 end

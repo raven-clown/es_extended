@@ -5,7 +5,7 @@ import { duesOf } from "./mockdues.js";
 import { handOf } from "./mockhand.js";
 import { feedOf } from "./mockfeed.js";
 import { coverOf, musicOf } from "./mockmusic.js";
-import { gameOf, shelfOf } from "./mockphotos.js";
+import { gameOf, seeGame, shelfOf } from "./mockphotos.js";
 import { talk } from "./mocktalk.js";
 import { setTube } from "./tube.js";
 
@@ -85,7 +85,7 @@ export function start(setMock, push) {
     music: { clips: [10, 15, 30], player: "https://www.youtube.com/embed/%s", cover: "mock://covers/%s", large: "mock://covers/%s", name: 30, volume: 0.7 },
     limits: { contacts: 200, contactName: 40, contactNote: 200, notes: 100, noteTitle: 80, noteBody: 2000, profileName: 30, profileAbout: 120, alarms: 20, timers: 5 },
     notices: { duration: 5000, keep: 30, peek: true, title: 60, text: 200 }, number: "08#-###-####", nameHours: 24, lockAfter: 60, model: "R18 Pro Max", key: "F1",
-    camera: { fps: 30, front: true, zoom: [0.5, 1, 2, 5, 10], timers: [0, 3, 10], shapes: ["upright", "wide", "square"], grid: true, light: true, flash: true, poses: ["peace", "coast", "chest", "point", "chin", "neck"], looks: [["vivid", 1.03, 1.12, 1.35, 0, 0], ["golden", 1.04, 1.02, 1.1, 0.45, 0.05], ["cold", 1, 1.08, 0.9, -0.4, 0], ["film", 1.05, 0.9, 0.82, 0.15, 0.35], ["night", 0.86, 1.25, 0.75, -0.25, 0], ["mono", 1.02, 1.12, 0, 0, 0], ["chalk", 1.1, 0.85, 0, 0.1, 0.3]].map(([name, light, contrast, colour, warm, fade]) => ({ name, light, contrast, colour, warm, fade })) },
+    camera: { fps: 40, front: true, timers: [0, 3, 10], shapes: ["1:1", "4:3", "3:4", "16:9", "9:16", "full"], shape: q.get("shape") || "4:3", grid: true, blur: true, flash: true, keys: { take: "ENTER", leave: "ESCAPE", higher: "UP", lower: "DOWN", shape: "G", blur: "F", timer: "V", flash: "H", left: "Q", right: "E", grid: "Z", look: "R", front: "C", pose: "Y" }, poses: ["peace", "coast", "chest", "point", "chin", "neck"], looks: [["vivid", 1.03, 1.12, 1.35, 0, 0], ["golden", 1.04, 1.02, 1.1, 0.45, 0.05], ["cold", 1, 1.08, 0.9, -0.4, 0], ["film", 1.05, 0.9, 0.82, 0.15, 0.35], ["night", 0.86, 1.25, 0.75, -0.25, 0], ["mono", 1.02, 1.12, 0, 0, 0], ["chalk", 1.1, 0.85, 0, 0.1, 0.3]].map(([name, light, contrast, colour, warm, fade]) => ({ name, light, contrast, colour, warm, fade })) },
     pictures: { albums: 20, albumName: 40, days: 7, enable: true, ways: { link: !q.has("noways"), paste: !q.has("noways"), file: !q.has("noways") }, hosts: ["imgur.com", "discordapp.com", "discordapp.net", "ibb.co", "unsplash.com"], side: 2048, size: 2048, linkSize: 8192, quality: 92, smallSide: 512, smallSize: 96, most: 60, api: "", files: "mock://files" },
     messages: { length: 500, page: 30, pins: 10, mute: [60, 480, 10080], unsend: 600, people: 30, groupName: 30, nick: 20, themes: [["sea", "#19b5b0", "#0a7f8c"], ["leaf", "#3fb56f", "#1c8450"], ["gold", "#d9992b", "#a86a0c"], ["sunset", "#f5814e", "#cf4a35"], ["rose", "#ea5f8f", "#bf2f66"], ["grape", "#9a74f2", "#6a3fd0"], ["night", "#66738c", "#3d485e"]].map(([name, ...colors]) => ({ name, colors })) },
     plans: { most: 200, room: 50, title: 60, note: 2000, remind: [-1, 0, 5, 15, 30, 60, 1440], keep: 180 },
@@ -166,7 +166,7 @@ export function start(setMock, push) {
     picture: {
       list: () => pictures,
       link: (url) => (/^https:\/\//.test(url) ? paint("#3b2a5c", "#ffb08a", 0.4) : [false, "link_https"]),
-      ticket: () => async (big) => {
+      ticket: () => q.has("nospace") ? [false, "picture_most"] : async (big) => {
         const url = URL.createObjectURL(big);
         const name = keep(url);
         const { width, height } = await createImageBitmap(big);
@@ -183,10 +183,11 @@ export function start(setMock, push) {
     if (name === "close") return push({ action: "close" }), {};
     if (name === "loud") (window.phoneLoud ||= []).push(body);
     if (name === "aim") return shops.aim();
-    if (name === "camera") return { on: body.on && !q.has("nocamera") };
+    if (name.startsWith("camera")) (window.phoneCamera ||= []).push([name, body]);
+    if (name === "camera") return seeGame(body.on && !q.has("nocamera")), { on: body.on && !q.has("nocamera") };
+    if (name === "cameraTake") return (window.phoneFill = body.fill || 1), { on: body.fill > 0 };
+    if (name === "cameraBlur") return { on: body.on };
     if (name === "cameraFront") return (window.phoneFront = body.on), { on: body.on };
-    if (name === "cameraTurn") (window.phoneTurn ||= []).push(body);
-    if (name === "cameraZoom") window.phoneZoom = body.zoom;
     if (name === "canRing") return { yes: true };
     if (name === "spot") return { x: 214.3, y: -809.2 };
     if (name === "placeName") return { name: thai ? "ทะเลทรายแกรนด์เซโนรา" : "Grand Senora Desert" };

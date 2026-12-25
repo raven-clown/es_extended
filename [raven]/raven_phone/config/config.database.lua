@@ -207,6 +207,7 @@ end
 --@ Takes the picture off everything that shows it and then away
 function Config.DatabaseDropPicture(owner, name)
     return MySQL.transaction.await({
+        { query = ("INSERT IGNORE INTO `raven_phone_leftovers` (`name`) SELECT `name` FROM `%s` WHERE `owner` = ? AND `name` = ?"):format(MEDIA), values = { owner, name } },
         { query = ("DELETE FROM `raven_phone_album_media` WHERE `media` = (SELECT `id` FROM `%s` WHERE `owner` = ? AND `name` = ?)"):format(MEDIA), values = { owner, name } },
         { query = ("UPDATE `%s` SET `picture` = NULL WHERE `uid` = ? AND `picture` = ?"):format(USERS), values = { owner, name } },
         { query = ("UPDATE `%s` SET `picture` = NULL WHERE `owner` = ? AND `picture` = ?"):format(CONTACTS), values = { owner, name } },
@@ -214,14 +215,14 @@ function Config.DatabaseDropPicture(owner, name)
     })
 end
 
---@ Empties the phone of one character. The number stays. Returns the names of the pictures, their files go after this
+--@ Empties the phone of one character. The number stays. The files of the pictures go after this
+---@return boolean done
 function Config.DatabaseWipe(uid)
-    local rows = Config.DatabasePictures(uid)
-    local done = MySQL.transaction.await({
+    return MySQL.transaction.await({
+        { query = ("INSERT IGNORE INTO `raven_phone_leftovers` (`name`) SELECT `name` FROM `%s` WHERE `owner` = ?"):format(MEDIA), values = { uid } },
         { query = ("DELETE FROM `%s` WHERE `owner` = ?"):format(CONTACTS), values = { uid } },
         { query = ("DELETE FROM `%s` WHERE `owner` = ?"):format(NOTES), values = { uid } },
         { query = ("DELETE FROM `%s` WHERE `owner` = ?"):format(MEDIA), values = { uid } },
         { query = ("UPDATE `%s` SET `about` = NULL, `picture` = NULL, `code_size` = 0, `code_hash` = NULL, `settings` = NULL WHERE `uid` = ?"):format(USERS), values = { uid } },
     })
-    return done and rows or nil
 end

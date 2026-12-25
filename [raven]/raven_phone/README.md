@@ -126,17 +126,29 @@ Players reach the files through the port of the server. Behind a proxy set `url`
 
 The camera is off after an update. `camera = true` in `config/config.features.lua` turns it on, and everything about it is in `config/config.camera.lua`.
 
-| What | How |
+Opening the app puts the phone away. The player looks through the camera with the whole screen, aims with the mouse and uses the keyboard. A frame in the middle shows what is on the picture. The phone comes back when they leave.
+
+| Key | What it does |
 | --- | --- |
-| Look around | Drag the picture. In a selfie the camera moves around the face |
-| Zoom | The steps below the picture, or the wheel of the mouse |
-| Take a picture | The round button, `Enter` or the space bar. The same button stops the timer |
-| Selfie | The button at the bottom right. Poses are only there then |
+| Mouse | Looks around. In a selfie the camera moves around the face |
+| Wheel | Zoom from 0.5 to 10 |
+| `Enter` or the left button | Takes a picture. Again stops the timer |
+| `Up`, `Down` | Camera higher and lower, held |
+| `Q`, `E` | Tilts the camera, held |
+| `G` | Shape: 1:1, 4:3, 3:4, 16:9, 9:16 or the whole screen |
+| `F` | Soft background, sharp is what the middle of the frame shows |
+| `H`, `V`, `R`, `Z` | Flash, timer, filter, lines for the thirds |
+| `C`, `Y` | Selfie, and the pose of a selfie |
+| `Escape` | Back to the phone |
+
+- Every key is in `keys` of `config.camera.lua`. `false` takes the button away together with what it does
+- Walking and talking work while the camera is open, everything else of the game is off. Keys that other resources register themselves still work, so choose others when two do something at once
+- The picture is taken with the full height of the screen, also in a small frame, and saved in the size of `Config.Pictures`
 
 - Only the game is on a picture, nothing that other resources draw as a page. What a resource draws into the game itself, like markers, is on it. Hide that in the hooks `CameraOn` and `CameraOff` of `config/functions/config.functions.client.lua`, or ask the export `isCameraOpen`
 - The camera does not start while somebody swims, falls or while another resource shows a camera of its own, and it stops when they swim or fall
 - Pictures of the camera count towards the 60 pictures and the 20 an hour like every other one
-- Looks and light change the picture itself. An edited picture is a new one, the old one stays
+- A filter changes the picture itself. An edited picture is a new one, the old one stays
 - Deleting takes a picture away from everybody: profile, contacts, messages, posts. It waits in the trash for the `trashDays` of `config.pictures.lua` and only the owner sees it there. When it comes back, messages and posts show it again
 - Pictures in the trash do not count towards the 60. `phonepicture remove` deletes at once
 

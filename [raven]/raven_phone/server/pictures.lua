@@ -17,8 +17,10 @@ local tickets = {}
 local loading = 0
 --@ Players whose link or upload is on its way
 local busy = {}
---@ Characters whose picture is being saved
-local saving = {}
+--@ Characters whose pictures are changing, and files that are being moved. One after the other for each of them
+local saving, locked = {}, {}
+--@ How often a phone was erased. A ticket from before is worth nothing
+local erased = {}
 --@ When a character loaded links and added pictures within the last hour. Taking a picture away does not give the try back
 local recent = { link = {}, add = {} }
 
@@ -189,12 +191,153 @@ function Pictures.ticket(person, bytes, small, own)
         end
     end
     local name = key()
-    tickets[name] = { person = person, bytes = bytes, small = small, ends = GetGameTimer() + TICKET_MS }
+    tickets[name] = { person = person, bytes = bytes, small = small, ends = GetGameTimer() + TICKET_MS, erased = erased[person.uid] }
     return name
+end
+
+local function take(set, what)
+    while set[what] do
+        Wait(20)
+    end
+    set[what] = true
+end
+
+--@ Nothing else changes the pictures of the character meanwhile
+local function alone(uid, run, ...)
+    take(saving, uid)
+    local out = table.pack(pcall(run, ...))
+    saving[uid] = nil
+    if not out[1] then
+        error(out[2], 0)
+    end
+    return table.unpack(out, 2, out.n)
+end
+
+local function removeFiles(name)
+    local big = Config.StorageRemove(name .. ".webp")
+    return Config.StorageRemove(name .. "_s.webp") and big
+end
+
+--@ The same files under another name. The old ones stay
+---@return boolean copied, boolean|nil missing true: it is certain that there is nothing to copy
+local function copy(from, to)
+    for _, ending in ipairs({ ".webp", "_s.webp" }) do
+        local data, missing = Config.StorageRead(from .. ending)
+        if not data and (not missing or ending == ".webp") then
+            return false, missing
+        end
+        if data and not Config.StorageSave(to .. ending, data) then
+            return false
+        end
+    end
+    return true
+end
+
+local sweeping, again, planned = false, false, false
+
+--@ A picture in the trash gets a name nobody knows
+---@return boolean done
+local function hide(row, name)
+    local hidden = PhoneSecret.short(key())
+    locked[hidden] = true
+    local ok, done = pcall(function()
+        Config.DatabaseLeave({ hidden })
+        local copied, missing = copy(name, hidden)
+        if missing then
+            --@ Without its file there is nothing to bring back
+            return Config.DatabaseDropTrash({ row.id })
+        end
+        --@ When it came back meanwhile nothing changes, and the copy is what is left over
+        return copied and Config.DatabaseHidePicture(row.id, name, hidden) ~= nil
+    end)
+    locked[hidden] = nil
+    --@ The new name was skipped while it was locked. After a failure the next try is later, not now
+    again = again or ok and done == true
+    return ok and done == true
+end
+
+--@ Looks at one file that may be left over. What the database says about it now decides, not why it was written down
+---@return boolean done
+local function settle(name)
+    local use = Config.DatabaseFileUse(name)
+    if type(use) == "table" then
+        if not hide(use, name) then
+            return false
+        end
+        use = Config.DatabaseFileUse(name)
+    end
+    if use == nil and not removeFiles(name) then
+        return false
+    end
+    return type(use) ~= "table" and Config.DatabaseDropLeftover(name) ~= nil
+end
+
+local AT_ONCE <const>, GIVE_UP <const>, RETRY_MS <const> = 4, 4, 300000
+
+---@return boolean done false when something has to be tried again
+local function pass()
+    local failed, after = 0, ""
+    while failed < GIVE_UP do
+        local rows = Config.DatabaseLeftovers(after, 50)
+        if #rows == 0 then
+            break
+        end
+        after = rows[#rows].name
+        local place, running = 0, AT_ONCE
+        for _ = 1, AT_ONCE do
+            CreateThread(function()
+                while place < #rows and failed < GIVE_UP do
+                    place = place + 1
+                    local name = rows[place].name
+                    --@ Whoever works with it looks again afterwards
+                    if not locked[name] then
+                        locked[name] = true
+                        local ok, done = pcall(settle, name)
+                        locked[name] = nil
+                        if not ok or not done then
+                            failed = failed + 1
+                        end
+                    end
+                end
+                running = running - 1
+            end)
+        end
+        while running > 0 do
+            Wait(20)
+        end
+    end
+    return failed == 0
+end
+
+--@ Files nobody needs go, and those of deleted pictures get their new name. Nobody waits for that
+function Pictures.sweep()
+    again = true
+    if sweeping then
+        return
+    end
+    sweeping = true
+    CreateThread(function()
+        local ok, done
+        repeat
+            again = false
+            ok, done = pcall(pass)
+        until not again or not ok or not done
+        sweeping = false
+        if (not ok or not done) and not planned then
+            planned = true
+            SetTimeout(RETRY_MS, function()
+                planned = false
+                Pictures.sweep()
+            end)
+        end
+    end)
 end
 
 ---@return table|nil picture { id, name, width, height, created }, string|nil why
 local function accept(ticket, body)
+    if ticket.erased ~= erased[ticket.person.uid] then
+        return nil, "picture_off"
+    end
     if #body ~= ticket.bytes + ticket.small then
         return nil, "picture_bad"
     end
@@ -210,17 +353,21 @@ local function accept(ticket, body)
     end
     count("add", ticket.person.uid)
     local name = PhoneSecret.short(key())
-    --@ The ending is always the same, the browser looks at the file
-    if not Config.StorageSave(name .. ".webp", big) or not Config.StorageSave(name .. "_s.webp", small) then
-        Config.StorageRemove(name .. ".webp")
-        Console.error("pictures", "a picture could not be saved, is the folder %s there?", tostring(P.folder))
-        return nil, "failed"
-    end
     local row = { name = name, bytes = #body, width = width, height = height, created = os.time() }
-    local ok, id = pcall(Config.DatabaseAddPicture, ticket.person.uid, row)
+    locked[name] = true
+    local ok, id = pcall(function()
+        --@ Written down first, so files without a picture go when it stops in between
+        Config.DatabaseLeave({ name })
+        --@ The ending is always the same, the browser looks at the file
+        if not Config.StorageSave(name .. ".webp", big) or not Config.StorageSave(name .. "_s.webp", small) then
+            Console.error("pictures", "a picture could not be saved, is the folder %s there?", tostring(P.folder))
+            return nil
+        end
+        return Config.DatabaseAddPicture(ticket.person.uid, row)
+    end)
+    locked[name] = nil
+    Pictures.sweep()
     if not ok or not id then
-        Config.StorageRemove(name .. ".webp")
-        Config.StorageRemove(name .. "_s.webp")
         return nil, "failed"
     end
     row.id = id
@@ -229,26 +376,8 @@ local function accept(ticket, body)
     return row
 end
 
-function Pictures.dropFiles(name)
-    Config.StorageRemove(name .. ".webp")
-    Config.StorageRemove(name .. "_s.webp")
-end
-
---@ The same files under another name. The old ones stay
----@return boolean copied
-local function copy(from, to)
-    for _, ending in ipairs({ ".webp", "_s.webp" }) do
-        local data = Config.StorageRead(from .. ending)
-        if not data or not Config.StorageSave(to .. ending, data) then
-            Pictures.dropFiles(to)
-            return false
-        end
-    end
-    return true
-end
-
 --@ Deleted for good
----@param rows table[] { { id, hidden }, ... }
+---@param rows table[] { { id }, ... }
 ---@return boolean done
 function Pictures.forget(rows)
     local ids = {}
@@ -258,66 +387,101 @@ function Pictures.forget(rows)
     if not Config.DatabaseDropTrash(ids) then
         return false
     end
-    for _, row in ipairs(rows) do
-        Pictures.dropFiles(row.hidden)
-    end
+    Pictures.sweep()
     return true
 end
 
---@ Into the trash. The files get a new name first, then the rows change, then the old files go: whatever stops in between, a picture
---@ is in one of both places and never lost
+--@ Into the trash. The files follow by themselves
 ---@return boolean done
 function Pictures.trash(uid, name)
     if not Picture.isName(name) or not Config.DatabasePicture(uid, name) then
         return false
     end
-    local full = Config.DatabaseTrash(uid)
-    if #full >= P.most then
-        Pictures.forget({ full[#full] })
-    end
-    local hidden = PhoneSecret.short(key())
-    if not copy(name, hidden) then
-        --@ Without its file there is nothing to bring back
-        return Config.StorageRead(name .. ".webp") == nil and Pictures.remove(uid, name)
-    end
-    pcall(Config.DatabaseTrashPicture, uid, name, hidden, os.time())
-    --@ Asked instead of trusting the answer: the staff may have removed it, or the answer got lost. When nobody knows both copies stay
+    pcall(Config.DatabaseTrashPicture, uid, name, os.time())
+    --@ Asked instead of trusting the answer: the staff may have removed it, or the answer got lost
     local sure, row = pcall(Config.DatabaseTrashOf, name)
-    if not sure then
+    if not sure or not row then
         return false
     end
-    Pictures.dropFiles(row and name or hidden)
-    return row ~= nil
+    local full = Config.DatabaseTrash(uid)
+    for i = P.most + 1, #full do
+        Pictures.forget({ full[i] })
+    end
+    Pictures.sweep()
+    return true
+end
+
+--@ The names of the files are only of use once they stay the same
+function Pictures.trashOf(uid)
+    local rows
+    for _ = 1, 20 do
+        rows = Config.DatabaseTrash(uid)
+        local moves = false
+        for _, row in ipairs(rows) do
+            moves = moves or row.hidden == row.name
+        end
+        if not moves or not sweeping then
+            break
+        end
+        Wait(100)
+    end
+    return rows
+end
+
+local function trashed(uid, id)
+    for _, row in ipairs(Config.DatabaseTrash(uid)) do
+        if tonumber(row.id) == id then
+            return row
+        end
+    end
+end
+
+---@return table|nil row, string|nil why
+local function bring(uid, id, name)
+    --@ Its file may have got a new name since
+    local row = trashed(uid, id)
+    if not row then
+        return nil, "picture_gone"
+    end
+    if Config.DatabaseCountPictures(uid, 0) >= P.most then
+        return nil, "picture_most"
+    end
+    if row.hidden ~= name then
+        Config.DatabaseLeave({ name })
+        local copied, missing = copy(row.hidden, name)
+        if missing then
+            Pictures.forget({ row })
+            return nil, "picture_gone"
+        end
+        if not copied then
+            return nil, "failed"
+        end
+    end
+    pcall(Config.DatabaseUntrashPicture, uid, row.id)
+    if not Config.DatabasePicture(uid, name) then
+        return nil, "failed"
+    end
+    return row
 end
 
 --@ Out of the trash, with the name it had, so chats and posts show it again
 ---@return table|nil row, string|nil why
 function Pictures.untrash(person, id)
-    local row
-    for _, one in ipairs(Config.DatabaseTrash(person.uid)) do
-        if tonumber(one.id) == id then
-            row = one
-        end
-    end
+    local uid = person.uid
+    local row = trashed(uid, id)
     if not row then
         return nil, "picture_gone"
     end
-    if Config.DatabaseCountPictures(person.uid, 0) >= P.most then
-        return nil, "picture_most"
-    end
-    if not copy(row.hidden, row.name) then
-        return nil, "failed"
-    end
-    pcall(Config.DatabaseUntrashPicture, person.uid, row.id)
-    local sure, there = pcall(Config.DatabasePicture, person.uid, row.name)
-    if not sure then
-        return nil, "failed"
-    end
-    Pictures.dropFiles(there and row.hidden or row.name)
-    if not there then
-        return nil, "failed"
-    end
-    return row
+    return alone(uid, function()
+        take(locked, row.name)
+        local ok, got, why = pcall(bring, uid, id, row.name)
+        locked[row.name] = nil
+        Pictures.sweep()
+        if not ok then
+            return nil, "failed"
+        end
+        return got, why
+    end)
 end
 
 ---@param uid integer|nil nil for the staff, who may remove everybody's
@@ -326,30 +490,47 @@ function Pictures.remove(uid, name, by)
     if not Picture.isName(name) then
         return false
     end
-    local owner = Config.DatabaseOwnsPicture(uid, name)
-    if owner then
-        if not Config.DatabaseDropPicture(owner, name) then
-            return false
+    local owner
+    --@ Looked for twice, the owner can put it into the trash or bring it back between two questions
+    for _ = 1, 2 do
+        local has = Config.DatabaseOwnsPicture(uid, name)
+        if has and Config.DatabaseDropPicture(has, name) then
+            owner = has
         end
-        Pictures.dropFiles(name)
-    else
         --@ What the staff removes does not come back out of the trash
         local row = not uid and Config.DatabaseTrashOf(name)
-        if not row or not Pictures.forget({ row }) then
-            return false
+        if row and Config.DatabaseDropTrash({ row.id }) then
+            owner = row.owner
         end
-        owner = row.owner
+        if owner then
+            break
+        end
     end
+    if not owner then
+        return false
+    end
+    Pictures.sweep()
     if by then
         Config.FrameworkLog("Picture removed", name, by, nil, { picture = name, owner = owner })
     end
     return true
 end
 
-function Pictures.wiped(rows)
-    for _, row in ipairs(rows) do
-        Pictures.dropFiles(row.name)
-    end
+--@ Empties the phone in the database, with every picture and the trash. An upload that is still on its way is refused
+---@return boolean done
+function Pictures.wipe(person)
+    local uid = person.uid
+    return alone(uid, function()
+        erased[uid] = (erased[uid] or 0) + 1
+        for name, entry in pairs(held) do
+            if entry.uid == uid then
+                drop(name)
+            end
+        end
+        local done = Config.DatabaseWipe(uid) and Config.DatabaseWipeAlbums(uid)
+        Pictures.sweep()
+        return done and true or false
+    end)
 end
 
 local CORS <const> = {
@@ -414,13 +595,7 @@ local function handle(req, res)
     end
     req.setDataHandler(function(body)
         CreateThread(function()
-            local uid = ticket.person.uid
-            if saving[uid] then
-                return reply(res, 400, json.encode({ why = "picture_busy" }))
-            end
-            saving[uid] = true
-            local ok, row, why = pcall(accept, ticket, body)
-            saving[uid] = nil
+            local ok, row, why = pcall(alone, ticket.person.uid, accept, ticket, body)
             if not ok then
                 Console.error("pictures", "an upload failed: %s", tostring(row))
                 row, why = nil, "failed"

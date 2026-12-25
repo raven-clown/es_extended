@@ -316,7 +316,13 @@ CREATE TABLE IF NOT EXISTS `raven_phone_trash` (
     PRIMARY KEY (`id`),
     KEY `owner` (`owner`, `gone`),
     KEY `name` (`name`),
+    KEY `hidden` (`hidden`),
     KEY `gone` (`gone`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
+
+CREATE TABLE IF NOT EXISTS `raven_phone_leftovers` (
+    `name` CHAR(12) CHARACTER SET ascii NOT NULL,
+    PRIMARY KEY (`name`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
 
 INSERT IGNORE INTO `items` (`name`, `label`, `weight`) VALUES

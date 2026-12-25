@@ -1,4 +1,17 @@
+import { tick } from "svelte";
 import { drag } from "./drag.js";
+import { moves } from "./motion.js";
+
+// Brings the chosen one of a row to the middle, so it is never cut off at the edge. The value only says when to look again
+export function centred(node) {
+  async function look() {
+    await tick();
+    const one = node.querySelector(":scope > .on");
+    if (one) node.scrollTo({ left: one.offsetLeft - (node.clientWidth - one.offsetWidth) / 2, behavior: moves() ? "smooth" : "auto" });
+  }
+  look();
+  return { update: look };
+}
 
 // A row that goes sideways follows the wheel and the pointer
 export function sideways(node) {

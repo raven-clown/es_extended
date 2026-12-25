@@ -143,9 +143,12 @@ local function mind()
 end
 
 local function focus()
-    SetNuiFocus(shown, shown)
-    SetNuiFocusKeepInput(shown and Config.Walk and not typing)
+    --@ The camera is aimed with the mouse, so there is no cursor and the game hears it
+    local camera = Camera.isOn()
+    SetNuiFocus(shown, shown and not camera)
+    SetNuiFocusKeepInput(shown and (camera or Config.Walk and not typing))
 end
+Camera.focus = focus
 
 local function show()
     if shown then
@@ -337,7 +340,9 @@ end)
 
 RegisterNUICallback("camera", function(data, cb)
     if data.on == true and shown and Config.Features.camera then
-        return cb({ on = Camera.start(data.front == true) })
+        return CreateThread(function()
+            cb({ on = Camera.start(data.front == true) })
+        end)
     end
     Camera.stop()
     cb({ on = false })
@@ -501,7 +506,7 @@ RegisterNUICallback("ready", function(_, cb)
             share = { wait = Config.Share.wait, minutes = Config.Share.minutes }, bills = { note = Config.Bills.note }, shops = { name = Config.Shops.name }, envelopes = Config.Envelopes, feed = { length = Config.Feed.length, pictures = Config.Feed.pictures },
             stories = { length = S.length, seconds = S.seconds, papers = S.papers, hours = S.hours }, music = { clips = T.clips, player = T.player, cover = T.cover, large = T.large, name = T.name, volume = T.speaker.volume },
             camera = {
-                fps = C.fps, front = C.front, zoom = C.zoom, timers = C.timers, shapes = C.shapes, grid = C.grid, light = C.light, flash = C.flash.enable, looks = C.looks, poses = poses,
+                keys = PhoneView.keys(C.keys), fps = C.fps, front = C.front, timers = C.timers, shapes = C.shapes, shape = C.shape, grid = C.grid, blur = C.blur.enable, flash = C.flash.enable, looks = C.looks, poses = poses,
             },
             pictures = {
                 albumName = P.albumName, albums = P.albums, days = P.trashDays, enable = P.enable, ways = P.ways, hosts = P.hosts, side = P.side, size = P.size, linkSize = P.linkSize, quality = P.quality, smallSide = P.smallSide, smallSize = P.smallSize,

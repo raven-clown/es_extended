@@ -89,7 +89,8 @@ local function look()
     for id, value in pairs(now) do
         local player = GetPlayerFromServerId(id)
         local ped = player ~= -1 and GetPlayerPed(player) or 0
-        local near = ped ~= 0 and #(GetEntityCoords(ped) - me) <= Hold.distance and IsEntityVisible(ped)
+        --@ The camera hides the own body, that is no reason to put the phone away
+        local near = ped ~= 0 and #(GetEntityCoords(ped) - me) <= Hold.distance and (ped == PlayerPedId() or IsEntityVisible(ped))
         local entry = shown[id]
         if not near then
             remove(id)
@@ -153,7 +154,8 @@ end
 
 local playing = nil
 
-local function play(dict, name, flag, time)
+---@param wanted fun(): boolean Asked again once the animation is there, the phone may be away by then
+local function play(wanted, dict, name, flag, time)
     RequestAnimDict(dict)
     local stop = GetGameTimer() + 2000
     while not HasAnimDictLoaded(dict) do
@@ -161,6 +163,10 @@ local function play(dict, name, flag, time)
             return false
         end
         Wait(10)
+    end
+    if not wanted() then
+        RemoveAnimDict(dict)
+        return false
     end
     TaskPlayAnim(PlayerPedId(), dict, name, 4.0, 4.0, time or -1, flag, 0.0, false, false, false)
     RemoveAnimDict(dict)
@@ -180,9 +186,20 @@ function Hand.raise(ear)
         if playing and playing.set == set and playing.name == name and IsEntityPlayingAnim(ped, set.dict, name, 3) then
             return
         end
-        playing = { set = set, name = name }
-        play(set.dict, name, 49)
+        local mine = { set = set, name = name }
+        playing = mine
+        play(function()
+            return playing == mine
+        end, set.dict, name, 49)
     end)
+end
+
+--@ The own phone is not seen for one frame, others still see it
+function Hand.hide()
+    local mine = shown[GetPlayerServerId(PlayerId())]
+    if mine and DoesEntityExist(mine.object) then
+        SetEntityLocallyInvisible(mine.object)
+    end
 end
 
 --@ Holds the phone in another way until it is called with nothing
@@ -205,7 +222,9 @@ function Hand.lower()
         local ped = PlayerPedId()
         StopAnimTask(ped, set.dict, was.name, 3.0)
         if set == Hold.foot and not IsPedInAnyVehicle(ped, false) and not IsEntityDead(ped) then
-            play(set.dict, set.leave, 48, 700)
+            play(function()
+                return playing == nil
+            end, set.dict, set.leave, 48, 700)
         end
     end)
 end

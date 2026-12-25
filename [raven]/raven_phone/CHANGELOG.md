@@ -5,7 +5,7 @@ All notable changes to raven_phone. Versions follow [semantic versioning](https:
 ## [1.7.0] - 2026-12-25
 
 ### Added
-- A camera app: the game inside the phone, with the back camera and selfies, zoom from 0.5 to 10, upright, wide and square pictures, a timer, a flash, lines for the thirds, looks, and lighter or darker before the picture is taken. The last picture is one click away, and the camera is on the lock screen too
+- A camera app: the phone goes away and the player takes pictures with the whole screen, aimed with the mouse and used with the keyboard. Selfies, zoom from 0.5 to 10, six shapes, higher and lower, tilt, a soft background, a timer, a flash, filters and lines for the thirds. Every key can be changed or taken away. The camera is on the lock screen too
 - Poses for selfies that everybody around sees
 - Photos: favourites, albums, choosing several pictures at once, how much space they take, and swiping from one to the next
 - Editing a picture: cutting, turning, straightening, mirroring, light, contrast, colour, warmth and looks. It is saved as a new picture
@@ -14,7 +14,7 @@ All notable changes to raven_phone. Versions follow [semantic versioning](https:
 - Pictures can be kept in a store that speaks the S3 protocol, set up in `server.cfg`
 - `config/config.camera.lua`, and the switches `camera`, off until it is turned on, `albums`, `edit` and `trash`
 - Client export `isCameraOpen` and the hooks `CameraOn` and `CameraOff`, to hide what is drawn over the game
-- Tables `raven_phone_albums`, `raven_phone_album_media` and `raven_phone_trash`, they are made when the resource starts
+- Tables `raven_phone_albums`, `raven_phone_album_media`, `raven_phone_trash` and `raven_phone_leftovers`, they are made when the resource starts
 
 ### Changed
 - Deleting a picture puts it into the trash. `trash = false` in `config.features.lua` deletes it at once, as before

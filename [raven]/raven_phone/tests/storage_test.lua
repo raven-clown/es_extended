@@ -62,12 +62,17 @@ test("pictures_go_to_the_store_and_come_back", function()
     answer = { 200, "data" }
     eq(Config.StorageRead("k3f0x9a2m7qd.webp"), "data")
     answer = { 204 }
-    Config.StorageRemove("k3f0x9a2m7qd.webp")
+    eq(Config.StorageRemove("k3f0x9a2m7qd.webp"), true)
     eq({ asked[3].method, #said }, { "DELETE", 0 })
     answer = { 404 }
-    eq(Config.StorageRead("k3f0x9a2m7qd.webp"), nil)
-    Config.StorageRemove("k3f0x9a2m7qd.webp")
+    eq({ select("#", Config.StorageRead("k3f0x9a2m7qd.webp")), select(2, Config.StorageRead("k3f0x9a2m7qd.webp")) }, { 2, true })
+    eq(Config.StorageRemove("k3f0x9a2m7qd.webp"), true)
     eq(#said, 0)
+    --@ A store that is away does not say that the picture is gone
+    for _, status in ipairs({ 0, 403, 500 }) do
+        answer = { status }
+        eq({ status, select(2, Config.StorageRead("a.webp")), Config.StorageRemove("a.webp") }, { status, false, false })
+    end
 end)
 
 test("a_store_that_fails_or_does_not_answer_saves_nothing_and_never_tells_its_key", function()
@@ -75,7 +80,7 @@ test("a_store_that_fails_or_does_not_answer_saves_nothing_and_never_tells_its_ke
     answer = { 403, "" }
     eq(Config.StorageSave("a.webp", "data"), false)
     answer = nil
-    eq({ Config.StorageSave("a.webp", "data"), Config.StorageRead("a.webp") }, { false })
+    eq({ Config.StorageSave("a.webp", "data"), (Config.StorageRead("a.webp")) }, { false })
     eq(#said, 2)
     for _, line in ipairs(said) do
         eq({ line:find("KEYID", 1, true), line:find("wJalr", 1, true) }, {})

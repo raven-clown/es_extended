@@ -57,12 +57,9 @@ test("a tilted picture has no empty corner", () => {
   assert.deepEqual(L.sample(1600, 900, { x: 0.25, y: 0, w: 0.5, h: 1 }, 0), { x: 800, y: 450, w: 800, h: 900, angle: 0 });
 });
 
-test("the zoom is written short and goes in even steps", () => {
-  assert.deepEqual([0.5, 1, 1.44, 2, 10].map(L.zoomText), [".5", "1", "1.4", "2", "10"]);
-  assert.equal(L.nearest(1.3, [0.5, 1, 2, 5, 10]), 1);
-  assert.equal(L.nearest(1.5, [0.5, 1, 2, 5, 10]), 2);
-  assert.equal(L.wheel(9.9, -5000, [0.5, 1, 10]), 10);
-  assert.equal(L.wheel(1, 5000, [0.5, 1, 10]), 0.5);
+test("the zoom is written short and a shape is read from its text", () => {
+  assert.deepEqual([0.5, 1, 1.44, 2, 10].map(L.zoomText), ["0.5", "1", "1.4", "2", "10"]);
+  assert.deepEqual(["16:9", "1:1", "full", "0:3", "wide", "4:3:2"].map((text) => L.ratio(text, 2)), [16 / 9, 1, 2, null, null, null]);
 });
 
 // Where a point of the drawn picture comes from, the way the shader works it out. u and v go from 0 to 1 from the left top

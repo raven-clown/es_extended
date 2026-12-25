@@ -16,6 +16,13 @@ export const isPlain = (look) => Object.keys(PLAIN).every((k) => Math.abs(look[k
 // Width by height
 export const SHAPES = { upright: 3 / 4, wide: 16 / 9, square: 1, screen: 1080 / 2340 };
 
+// "16:9" as a number. null is no shape, "full" is the one of the screen
+export function ratio(text, screen) {
+  if (text === "full") return screen;
+  const [, w, h] = /^(\d{1,3}):(\d{1,3})$/.exec(text) || [];
+  return w > 0 && h > 0 ? w / h : null;
+}
+
 // The largest part of that shape out of the middle
 export function middle(width, height, ratio) {
   const w = Math.min(width, height * ratio);
@@ -65,10 +72,7 @@ export function sample(width, height, frame, angle) {
   };
 }
 
-// The step the zoom goes on to, and how it is written
-export const zoomText = (zoom) => (zoom < 1 ? zoom.toFixed(1).replace(/^0/, "") : zoom.toFixed(1).replace(/\.0$/, ""));
-export const nearest = (zoom, steps) => steps.reduce((best, step) => (Math.abs(Math.log(step / zoom)) < Math.abs(Math.log(best / zoom)) ? step : best), steps[0]);
-export const wheel = (zoom, by, steps) => between(zoom * Math.exp(-by / 900), steps[0], steps.at(-1));
+export const zoomText = (zoom) => zoom.toFixed(1).replace(/\.0$/, "");
 
 // The whole picture around that frame, so that what the frame shows is exactly the sample
 export function whole(width, height, frame, angle) {

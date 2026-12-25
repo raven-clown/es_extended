@@ -20,6 +20,8 @@
   import { forgetPhotos } from "./lib/photos.svelte.js";
   import { moves } from "./lib/motion.js";
   import { hearNear, onShake } from "./lib/sound.js";
+  import { lens } from "./lib/lens.svelte.js";
+  import Lens from "./components/camera/Lens.svelte";
   import Aim from "./components/share/Aim.svelte";
   import Screen from "./shell/Screen.svelte";
 
@@ -28,7 +30,9 @@
   const HEIGHT = 986;
   const scale = $derived((Math.min(1, height / 1080) * Math.max(1, height / 1080) * 0.86 * 1080 * (phone.device.size / 100)) / HEIGHT);
   const finish = $derived(phone.cfg?.finishes.find((f) => f.name === phone.settings?.finish) || phone.cfg?.finishes[0]);
-  const place = $derived(phone.shown ? 0 : phone.peek ? HEIGHT - 232 : HEIGHT + 90);
+  // The camera has the whole screen, the phone waits below it
+  const up = $derived(phone.shown && !lens.on);
+  const place = $derived(up ? 0 : phone.peek ? HEIGHT - 232 : HEIGHT + 90);
 
   function onOpen(light) {
     phone.now = Date.now();
@@ -199,7 +203,7 @@
   const typing = (value) => send("typing", { on: value });
 
   function key(e) {
-    if (!phone.shown) return;
+    if (!phone.shown || lens.on) return;
     const text = isText(document.activeElement);
     if (e.key === "Escape") {
       if (text) document.activeElement.blur();
@@ -211,10 +215,11 @@
 <svelte:window bind:innerHeight={height} onkeydown={key} onfocusin={(e) => isText(e.target) && typing(true)} onfocusout={(e) => isText(e.target) && typing(false)} />
 
 {#if phone.ready}<Aim size={Math.max(0.8, height / 1080)} />{/if}
+{#if phone.ready && lens.on}<Lens />{/if}
 {#if phone.ready && finish}
-  <div class="stand {phone.device.side}" class:off={!phone.shown} style:--k={scale}>
+  <div class="stand {phone.device.side}" class:off={!up} style:--k={scale}>
     <div class="shaker" bind:this={shaker}>
-    <div class="dev" class:away={!phone.shown && !phone.peek} style:transform="translateY({place}px)" style:--edge={finish.edge} style:--light={finish.light} style:--dark={finish.dark}>
+    <div class="dev" class:away={!up && !phone.peek} style:transform="translateY({place}px)" style:--edge={finish.edge} style:--light={finish.light} style:--dark={finish.dark}>
       <i class="b b1"></i><i class="b b2"></i><i class="b b3"></i><i class="b b4"></i>
       <div class="bez">
         {#if phone.settings || phone.shown || phone.peek}

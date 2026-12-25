@@ -1085,10 +1085,50 @@ local function database()
         return m and (not uid or m.owner == uid) and m.owner or nil
     end
     function D.PictureSize(uid, name) return D.OwnsPicture(uid, name) and { width = media[name].width, height = media[name].height } or nil end
-    function D.DropPicture(_, name) media[name] = nil return true end
-    local albums, inside, trash = {}, {}, {}
-    world.db.albums, world.db.inside, world.db.trash = albums, inside, trash
+    local albums, inside, trash, left = {}, {}, {}, {}
+    world.db.albums, world.db.inside, world.db.trash, world.db.left = albums, inside, trash, left
+    function D.DropPicture(_, name)
+        left[name] = media[name] and true or left[name]
+        media[name] = nil
+        return true
+    end
     function D.CreateAlbums() end
+    function D.Leave(names)
+        for _, name in ipairs(names) do
+            left[name] = true
+        end
+        return #names
+    end
+    function D.Leftovers(after, most)
+        local out = {}
+        for name in pairs(left) do
+            if name > after then
+                out[#out + 1] = { name = name }
+            end
+        end
+        table.sort(out, function(a, b) return a.name < b.name end)
+        return { table.unpack(out, 1, math.min(most, #out)) }
+    end
+    function D.DropLeftover(name) left[name] = nil return 1 end
+    function D.FileUse(name)
+        Wait(2)
+        if media[name] then
+            return true
+        end
+        for _, m in pairs(trash) do
+            if m.hidden == name then
+                return m.name ~= name or { id = m.id, name = name }
+            end
+        end
+    end
+    function D.HidePicture(id, name, hidden)
+        local m = trash[id]
+        if not m or m.hidden ~= name then
+            return false
+        end
+        m.hidden = hidden
+        return true
+    end
     function D.Albums(uid)
         local out = {}
         for id, a in pairs(albums) do
@@ -1159,18 +1199,18 @@ local function database()
         table.sort(out, function(a, b) return a.gone > b.gone or a.gone == b.gone and a.id > b.id end)
         return out
     end
-    function D.TrashPicture(uid, name, hidden, now)
+    function D.TrashPicture(uid, name, now)
         local m = D.Picture(uid, name)
         if m then
-            media[name] = nil
-            trash[m.id] = { id = m.id, owner = uid, name = name, hidden = hidden, bytes = m.bytes, width = m.width, height = m.height, created = m.created, gone = now }
+            media[name], left[name] = nil, true
+            trash[m.id] = { id = m.id, owner = uid, name = name, hidden = name, bytes = m.bytes, width = m.width, height = m.height, created = m.created, gone = now }
         end
         return true
     end
     function D.UntrashPicture(uid, id)
         local m = trash[id]
         if m and m.owner == uid then
-            trash[id] = nil
+            trash[id], left[m.hidden] = nil, true
             media[m.name] = { id = id, owner = uid, name = m.name, bytes = m.bytes, width = m.width, height = m.height, created = m.created }
         end
         return true
@@ -1193,6 +1233,9 @@ local function database()
     end
     function D.DropTrash(ids)
         for _, id in ipairs(ids) do
+            if trash[id] then
+                left[trash[id].hidden] = true
+            end
             trash[id] = nil
             unfill(function(r) return r.media == id end)
         end
@@ -1201,22 +1244,22 @@ local function database()
     function D.WipeAlbums(uid)
         local rows = D.Trash(uid)
         for _, m in ipairs(rows) do
-            trash[m.id] = nil
+            trash[m.id], left[m.hidden] = nil, true
         end
         unfill(function(r) return r.owner == uid end)
         for _, a in pairs(albums) do
             a.owner = a.owner == uid and 0 or a.owner
         end
-        return rows
+        return true
     end
     function D.Wipe(uid)
         local rows = D.Pictures(uid)
         for _, m in ipairs(rows) do
-            media[m.name] = nil
+            media[m.name], left[m.name] = nil, true
         end
         contacts[uid], notes[uid] = nil, nil
         users[uid].settings, users[uid].picture, users[uid].code, users[uid].code_size = nil, nil, nil, 0
-        return rows
+        return true
     end
     talk(D, by)
     for name, fn in pairs(D) do
@@ -1754,6 +1797,7 @@ test("a_link_becomes_a_picture_of_the_server_and_the_link_is_gone", function()
 
     eq({ ask(1, "picture", "drop", "k3f0x9a2m7qd") }, { false, "picture_gone" })
     eq(world.api.removePicture(row.name), true)
+    pass(1000)
     eq(next(world.files), nil)
 end)
 
@@ -1859,14 +1903,14 @@ test("the_trash_empties_by_hand_by_time_and_when_it_is_full", function()
     eq(ask(1, "picture", "list")[1][2], e_.name)
 end)
 
---@ Whatever stops in between, one good copy of both files is where the row says
+--@ Whatever stops in between, one good copy of both files is where the row says, and the next start clears up the rest
 test("a_picture_is_never_lost_on_its_way_into_the_trash_or_out", function()
     local function whole()
         local row = next(world.db.media) or select(2, next(world.db.trash)).hidden
         return world.files["pictures/" .. row .. ".webp"] ~= nil and world.files["pictures/" .. row .. "_s.webp"] ~= nil
     end
     for _, way in ipairs({ "drop", "back" }) do
-        for step = 1, 12 do
+        for step = 1, 20 do
             start()
             fire(1, "open", true, 1, false, true)
             local a = shot(1)
@@ -1890,10 +1934,22 @@ test("a_picture_is_never_lost_on_its_way_into_the_trash_or_out", function()
                     return fn(...)
                 end
             end
-            Config.StorageSave, Config.StorageRemove = counted(Config.StorageSave, step % 2 == 0), counted(Config.StorageRemove, step % 2 == 0)
-            Config.DatabaseTrashPicture, Config.DatabaseUntrashPicture = counted(Config.DatabaseTrashPicture, step % 2 == 0), counted(Config.DatabaseUntrashPicture, step % 2 == 0)
+            local real = {}
+            for _, name in ipairs({ "StorageSave", "StorageRemove", "DatabaseTrashPicture", "DatabaseUntrashPicture", "DatabaseLeave", "DatabaseHidePicture", "DatabaseDropLeftover" }) do
+                real[name] = Config[name]
+                Config[name] = counted(Config[name], step % 2 == 0)
+            end
             ask(1, "picture", way, way == "drop" and a.name or a.id)
             eq({ way, step, whole() }, { way, step, true })
+            for name, fn in pairs(real) do
+                Config[name] = fn
+            end
+            load_module("raven_phone/server/pictures.lua")
+            PhonePictures.sweep()
+            pass(2000)
+            eq({ way, step, whole(), files(), next(world.db.left) }, { way, step, true, 2 })
+            local open = next(world.db.media)
+            eq(world.files["pictures/" .. a.name .. ".webp"] ~= nil, open ~= nil)
         end
     end
 end)
@@ -1902,11 +1958,7 @@ test("the_store_or_the_database_failing_leaves_the_picture_where_it_was", functi
     start()
     fire(1, "open", true, 1, false, true)
     local a = shot(1)
-    local save = Config.StorageSave
-    Config.StorageSave = function() return false end
-    eq({ ask(1, "picture", "drop", a.name) }, { false, "picture_gone" })
-    eq({ #ask(1, "picture", "list"), files() }, { 1, 2 })
-    Config.StorageSave = save
+    local save, read, remove = Config.StorageSave, Config.StorageRead, Config.StorageRemove
     local move = Config.DatabaseTrashPicture
     Config.DatabaseTrashPicture = function() error("no database") end
     eq({ ask(1, "picture", "drop", a.name) }, { false, "picture_gone" })
@@ -1918,7 +1970,116 @@ test("the_store_or_the_database_failing_leaves_the_picture_where_it_was", functi
     eq({ ask(1, "picture", "back", a.id) }, { false, "failed" })
     eq({ #ask(1, "picture", "trash"), files() }, { 1, 2 })
     Config.DatabaseUntrashPicture = back
+    Config.StorageSave = function() return false end
+    eq({ ask(1, "picture", "back", a.id) }, { false, "failed" })
+    Config.StorageSave = save
     eq(ask(1, "picture", "back", a.id)[2], a.name)
+    pass(1000)
+    eq(files(), 2)
+
+    --@ The store is away: the picture is in the trash and nothing of it is lost
+    Config.StorageRead = function() return nil, false end
+    eq(ask(1, "picture", "drop", a.name), true)
+    eq({ #ask(1, "picture", "trash"), files() }, { 1, 2 })
+    Config.StorageRead = read
+    pass(300000)
+    eq({ #ask(1, "picture", "trash"), files(), world.files["pictures/" .. a.name .. ".webp"] }, { 1, 2 })
+    eq(ask(1, "picture", "back", a.id)[2], a.name)
+
+    --@ And one that was not deleted is asked again until the old name is gone
+    Config.StorageRemove = function() return false end
+    ask(1, "picture", "drop", a.name)
+    eq(world.files["pictures/" .. a.name .. ".webp"] ~= nil, true)
+    Config.StorageRemove = remove
+    pass(300000)
+    eq({ files(), world.files["pictures/" .. a.name .. ".webp"], next(world.db.left) }, { 2 })
+    Config.StorageRemove = function() return false end
+    world.api.removePicture(a.name)
+    Config.StorageRemove = remove
+    pass(300000)
+    eq({ files(), next(world.db.left) }, { 0 })
+end)
+
+test("a_store_that_is_away_is_not_asked_all_the_time_and_holds_nobody_up", function()
+    start()
+    fire(1, "open", true, 1, false, true)
+    for i = 1, 12 do
+        world.db.media["aaaaaaaaaa" .. (10 + i)] = { id = 50 + i, owner = 1, name = "aaaaaaaaaa" .. (10 + i), bytes = 10, width = 1, height = 1, created = 1 }
+    end
+    local asked = 0
+    local function away()
+        asked = asked + 1
+        Wait(15000)
+        return nil, false
+    end
+    Config.StorageRead, Config.StorageSave, Config.StorageRemove = away, away, away
+    world.sent = {}
+    local before = world.time
+    local names = {}
+    for name in pairs(world.db.media) do
+        names[#names + 1] = name
+    end
+    pass(1000)
+    world.net.picture[2](1, 5, "drops", table.concat(names, ","))
+    pass(500)
+    eq(last("answer", 1)[4], 12)
+    world.net.self[2](1, 6, "unlock", "1234")
+    pass(100)
+    eq(last("answer", 1)[3], 6)
+    pass(200000)
+    eq(asked <= 8, true)
+    eq(world.time - before > 200000, true)
+end)
+
+test("what_was_on_its_way_when_a_phone_was_erased_does_not_come_back", function()
+    start()
+    fire(1, "open", true, 1, false, true)
+    local big, small = lossy(900, 1200, 900), lossy(192, 256, 60)
+    local ticket = ask(1, "picture", "ticket", #big, #small)
+    local a = shot(1)
+    ticket = ask(1, "picture", "ticket", #big, #small)
+    eq(type(ask(1, "self", "wipe", false)), "table")
+    eq(request("POST", "/up/" .. ticket, big .. small).status, 400)
+    eq({ files(), next(world.db.media), next(world.db.left) }, { 0 })
+
+    ticket = ask(1, "picture", "ticket", #big, #small)
+    local save = Config.StorageSave
+    Config.StorageSave = function(...) Wait(500) return save(...) end
+    world.http({ method = "POST", path = "/up/" .. ticket, headers = { ["Content-Length"] = tostring(#big + #small) }, setDataHandler = function(fn) fn(big .. small) end },
+        { writeHead = function() end, send = function() end })
+    ask(1, "self", "wipe", false)
+    pass(5000)
+    eq({ files(), next(world.db.media), next(world.db.left), a.id > 0 }, { 0, nil, nil, true })
+end)
+
+test("two_ways_to_get_a_picture_do_not_pass_the_limit_together", function()
+    start(function() Config.Pictures.most = 1 end)
+    fire(1, "open", true, 1, false, true)
+    local a = shot(1)
+    ask(1, "picture", "drop", a.name)
+    local big, small = lossy(900, 1200, 900), lossy(192, 256, 60)
+    local ticket = ask(1, "picture", "ticket", #big, #small)
+    local save = Config.StorageSave
+    Config.StorageSave = function(...) Wait(50) return save(...) end
+    world.http({ method = "POST", path = "/up/" .. ticket, headers = { ["Content-Length"] = tostring(#big + #small) }, setDataHandler = function(fn) fn(big .. small) end },
+        { writeHead = function() end, send = function() end })
+    world.net.picture[2](1, 9, "back", a.id)
+    pass(5000)
+    eq(#ask(1, "picture", "list"), 1)
+end)
+
+test("the_night_ends_when_the_database_is_away", function()
+    start()
+    fire(1, "open", true, 1, false, true)
+    for i = 1, 60 do
+        world.db.trash[100 + i] = { id = 100 + i, owner = 1, name = "x" .. i, hidden = "y" .. i, gone = 5, created = 5, width = 1, height = 1, bytes = 1 }
+    end
+    local tries = 0
+    Config.DatabaseDropTrash = function() tries = tries + 1 return false end
+    --@ The night of the server itself can come in between
+    CreateThread(PhoneAlbums.clean)
+    pass(60000)
+    eq(tries <= 2, true)
 end)
 
 test("what_the_staff_removes_stays_gone_and_a_wiped_phone_keeps_nothing", function()

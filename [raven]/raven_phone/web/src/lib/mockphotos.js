@@ -47,26 +47,27 @@ export function gameOf() {
   Object.assign(c, { width: 1920, height: 1080 });
   const g = c.getContext("2d");
   const paint = () => {
-    const turn = (window.phoneTurn || []).reduce((sum, v) => sum + v.x, 0) * 900;
-    const zoom = window.phoneZoom || 1;
+    const turn = window.phoneTurn || 0;
+    const zoom = (window.phoneZoom || 1) * (window.phoneFill || 1);
     const now = performance.now() / 1000;
     const sky = g.createLinearGradient(0, 0, 0, 760);
-    sky.addColorStop(0, "#26406f");
-    sky.addColorStop(0.6, "#c77a5e");
-    sky.addColorStop(1, "#ffcf8f");
+    const noon = location.search.includes("noon");
+    sky.addColorStop(0, noon ? "#bfe2ff" : "#26406f");
+    sky.addColorStop(0.6, noon ? "#eaf6ff" : "#c77a5e");
+    sky.addColorStop(1, noon ? "#ffffff" : "#ffcf8f");
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.fillStyle = sky;
     g.fillRect(0, 0, 1920, 1080);
-    g.setTransform(zoom, 0, 0, zoom, 960 * (1 - zoom), 620 * (1 - zoom));
+    g.setTransform(zoom, 0, 0, zoom, 960 * (1 - zoom), 540 * (1 - zoom));
     for (let i = -14; i < 28; i++) {
       const high = 180 + ((i * 97 + 1400) % 260);
       const x = i * 150 + turn;
-      g.fillStyle = `hsl(${222 + (i % 5) * 4}, 26%, ${17 + ((i + 20) % 4) * 3}%)`;
+      g.fillStyle = `hsl(${222 + (i % 5) * 4}, 26%, ${(noon ? 78 : 17) + ((i + 20) % 4) * 3}%)`;
       g.fillRect(x, 720 - high, 132, high);
       g.fillStyle = "rgba(255, 214, 140, .75)";
       for (let y = 0; y < high - 30; y += 34) for (let k = 0; k < 4; k++) if ((i * 7 + y + k * 13) % 3 === 0) g.fillRect(x + 14 + k * 28, 734 - high + y, 14, 18);
     }
-    g.fillStyle = "#23242b";
+    g.fillStyle = noon ? "#d9dade" : "#23242b";
     g.fillRect(-4000, 720, 9000, 900);
     g.fillStyle = "#d9b45a";
     for (let i = -20; i < 40; i++) g.fillRect(i * 170 + turn * 1.4, 880, 90, 9);
@@ -89,4 +90,12 @@ export function gameOf() {
   // The page reads the canvas as if it was the picture of the game
   let runs;
   Object.defineProperty(window, "phoneGame", { get: () => ((runs ||= setInterval(paint, 33)), paint(), c) });
+}
+
+// The game behind the page while the camera is open
+export function seeGame(on) {
+  const c = window.phoneGame;
+  c.style.cssText = "position:fixed;inset:0;width:100%;height:100%;object-fit:cover;z-index:-1";
+  if (on) document.body.prepend(c);
+  else c.remove();
 }

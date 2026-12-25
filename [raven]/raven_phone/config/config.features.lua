@@ -16,7 +16,8 @@ Config.Features = {
     --@ A second call while one waits, and both made into one
     twoCalls = true,
 
-    --@ The camera shows the game inside the phone and saves pictures of it. More of it is in config.camera.lua, and it needs Config.Pictures
+    --@ The phone goes away and the player takes pictures with the whole screen. More of it is in config.camera.lua, and it needs
+    --@ Config.Pictures
     camera = false,
     --@ In the photos app: albums with favourites, cutting, turning and colouring a picture, and the trash. Without the trash a
     --@ deleted picture is gone at once

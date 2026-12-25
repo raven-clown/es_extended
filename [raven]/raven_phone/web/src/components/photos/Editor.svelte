@@ -9,6 +9,7 @@
   import { blend, isPlain, middle, mirrored, PLAIN, pull, sample, SHAPES, turned, whole } from "../../lib/look.js";
   import { fade, pop } from "../../lib/motion.js";
   import { savePicture } from "../../lib/picture.js";
+  import { centred } from "../../lib/sideways.js";
   import { complain, phone, pictureUrl, say, t } from "../../lib/phone.svelte.js";
 
   let { picture, onclose, ondone } = $props();
@@ -174,7 +175,7 @@
     <div class="part tunes" class:on={tab === "light"} inert={tab !== "light"}>
       {#each TUNES as [name, min, max] (name)}<label><span>{t(`tune_${name}`)}</span><Slider value={tune[name]} {min} {max} label={t(`tune_${name}`)} onchange={(v) => (tune[name] = v)} /><em>{tune[name] - (min === 50 || max === 200 ? 100 : 0)}</em></label>{/each}
     </div>
-    <div class="part looks" class:on={tab === "looks"} inert={tab !== "looks"}>
+    <div class="part looks" class:on={tab === "looks"} inert={tab !== "looks"} use:centred={look}>
       {#each LOOKS as one, i (one.name)}<button class="press" class:on={look === i} onclick={() => (look = i)} aria-pressed={look === i}><canvas width="112" height="112" bind:this={tiny[i]}></canvas><span class="cut">{t(`look_${one.name}`)}</span></button>{/each}
     </div>
   </div>

@@ -35,7 +35,7 @@ export async function loadShelf() {
 // Two pictures can arrive in another order than they were taken in
 export const added = (row) => {
   if (photos.list) photos.list = [picture([row.id, row.name, row.width, row.height, row.created]), ...photos.list.filter((p) => p.id !== row.id)].sort((a, b) => b.id - a.id);
-  if (photos.shelf) loadShelf();
+  if (photos.shelf) photos.shelf.bytes += row.bytes || 0;
 };
 
 const STARS = 0;
@@ -77,15 +77,27 @@ async function leaving(ids, asked) {
 }
 export async function removePhotos(names) {
   const ids = photos.list.filter((p) => names.includes(p.name)).map((p) => p.id);
-  if ((await leaving(ids, names.length > 1 ? request("picture", "drops", names.join(",")) : request("picture", "drop", names[0]))) === null) return false;
-  photos.list = photos.list.filter((p) => !names.includes(p.name));
+  const got = await leaving(ids, names.length > 1 ? request("picture", "drops", names.join(",")) : request("picture", "drop", names[0]));
+  if (got === null) return false;
   photos.trash = null;
+  if (names.length > 1 && got < names.length) {
+    // Some stayed, only the server knows which
+    const { value } = await ask("picture", "list");
+    if (Array.isArray(value)) photos.list = value.map(picture);
+    names = names.filter((name) => !photos.list.some((p) => p.name === name));
+  } else photos.list = photos.list.filter((p) => !names.includes(p.name));
   const s = phone.settings;
   const first = phone.cfg.wallpapers[0];
   const gone = (value) => names.some((name) => value === `p:${name}`);
   if (gone(s.lock) || gone(s.home)) change({ lock: gone(s.lock) ? first : s.lock, home: gone(s.home) ? first : s.home });
   if (names.includes(phone.me.picture)) phone.me.picture = null;
-  loadShelf();
+  if (!can("trash") || !photos.shelf) loadShelf();
+  else {
+    const stays = (id) => photos.list.some((p) => p.id === id);
+    photos.shelf.stars = photos.shelf.stars.filter(stays);
+    for (const album of photos.shelf.albums) album.ids = album.ids.filter(stays);
+    photos.shelf.trash = Math.min(photos.shelf.trash + names.length, phone.cfg.pictures.most);
+  }
   return true;
 }
 

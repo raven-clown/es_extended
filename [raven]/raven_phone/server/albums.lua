@@ -147,7 +147,7 @@ end
 ---@return table[] rows { id, name of the file, width, height, created, seconds it stays }
 function ASK.trash(person)
     local out, now = {}, os.time()
-    for i, row in ipairs(Config.DatabaseTrash(person.uid)) do
+    for i, row in ipairs(Pictures.trashOf(person.uid)) do
         out[i] = { int(row.id), row.hidden, int(row.width), int(row.height), int(row.created), math.max(0, int(row.gone) + P.trashDays * 86400 - now) }
     end
     return out
@@ -173,13 +173,10 @@ function ASK.forget(person, id)
     if #rows == 0 then
         return false, "picture_gone"
     end
-    return Pictures.forget(rows)
-end
-
-function Albums.wiped(person)
-    for _, row in ipairs(Config.DatabaseWipeAlbums(person.uid)) do
-        Pictures.dropFiles(row.hidden)
+    if not Pictures.forget(rows) then
+        return false, "failed"
     end
+    return true
 end
 
 --@ At night, a few at a time
@@ -187,11 +184,12 @@ function Albums.clean()
     local rows
     repeat
         rows = Config.DatabaseOldTrash(os.time() - P.trashDays * 86400, 50)
-        if #rows > 0 then
-            Pictures.forget(rows)
-            Wait(250)
+        if #rows > 0 and not Pictures.forget(rows) then
+            break
         end
+        Wait(250)
     until #rows < 50
+    Pictures.sweep()
 end
 
 if not F.albums then
