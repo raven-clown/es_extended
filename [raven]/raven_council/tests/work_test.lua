@@ -194,6 +194,24 @@ test("a client that does not go is written down again and again, and the anti-ch
     eq(#W.exempt - before, Config.Watch.strikes)
 end)
 
+test("coming back for a moment does not start the count again, a minute of staying does", function()
+    start()
+    W.seconds(70)
+    local function leave(times)
+        for _ = 1, times do
+            W.move(4, 0, 0)
+            W.seconds(14)
+        end
+    end
+    local before = #W.exempt
+    leave(8)
+    eq({ #W.flags, #W.exempt - before }, { 1, Config.Watch.strikes })
+    W.seconds(70)
+    before = #W.exempt
+    leave(5)
+    eq({ #W.flags, #W.exempt - before }, { 1, 5 })
+end)
+
 test("the anti-cheat looks away no longer than somebody has to arrive", function()
     start()
     W.move(4, 0, 0)

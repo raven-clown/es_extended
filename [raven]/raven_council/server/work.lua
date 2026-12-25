@@ -14,13 +14,16 @@ local STEP <const> = 500
 local FAR <const> = 25.0
 --@ Early by so many ms is lag
 local LAG <const> = 750
+--@ ms inside until the times they were outside are forgotten
+local STAY <const> = 60000
 
---@ { [playerId] = { service, place, spot, before, since, free, calm, outside, working } } all moments are GetGameTimer
+--@ { [playerId] = { service, place, spot, before, since, free, calm, outside, inside, working } } all moments are GetGameTimer
 --@   spot      { x, y, z, index } where they have to go, before the one that was theirs until now
 --@   since     when they got it
 --@   free      nobody can be there and begin before this
 --@   calm      they are on their way to the place, so nothing is asked of them
---@   outside   how often they were brought back in a row
+--@   outside   how often they were outside without staying in between
+--@   inside    since when they stay
 local here, count = {}, 0
 local watching = false
 local handler = nil
@@ -94,9 +97,9 @@ local function check(playerId, mine, now)
             return
         end
         stop(playerId, mine)
-        mine.outside = mine.outside + 1
+        mine.outside, mine.inside = mine.outside + 1, nil
         if mine.outside % look.strikes == 0 then
-            Config.FrameworkFlag(playerId, ("was brought back to community service %d times in a row and is still outside"):format(mine.outside - 1))
+            Config.FrameworkFlag(playerId, ("was outside of community service %d times without staying in between"):format(mine.outside))
         end
         if mine.outside > 1 or mine.arrived then
             Config.FrameworkNotify(playerId, "brought_back", "error")
@@ -104,7 +107,10 @@ local function check(playerId, mine, now)
         bring(playerId, mine)
         return
     end
-    mine.outside, mine.arrived = 0, true
+    mine.inside = mine.inside or now
+    if not mine.arrived or now - mine.inside >= STAY then
+        mine.arrived, mine.outside = true, 0
+    end
     if features.peace and features.peace.car and GetVehiclePedIsIn(ped, false) ~= 0 then
         stop(playerId, mine, "stopped")
         ClearPedTasksImmediately(ped)

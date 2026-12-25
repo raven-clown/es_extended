@@ -46,8 +46,8 @@ Config.Watch = {
     join = 20,
     --@ Seconds somebody has to arrive before they are looked at again
     settle = 8,
-    --@ Brought back so many times in a row and still outside is written down by the anti-cheat of the core, and again after as many more.
-    --@ From then on it does not look away any more while they are brought back
+    --@ Outside so many times without staying for a minute in between is written down by the anti-cheat of the core, and again after as many
+    --@ more. From then on it does not look away any more while they are brought back
     strikes = 6,
 }
 
