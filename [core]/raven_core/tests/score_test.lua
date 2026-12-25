@@ -97,6 +97,13 @@ test("some_flags_do_not_count", function()
     eq({ #flags, (exported.getAntiCheatScore(8)), (exported.getAntiCheatScore("x")) }, { 0, 0, 0 })
 end)
 
+test("a_guess_gives_no_points", function()
+    boot({ Enabled = true, Limit = 20, Points = { cameraFar = 50 } })
+    Core.GuessReasons = { cameraFar = true }
+    flag("cameraFar", "cameraFar", "a")
+    eq({ exported.getAntiCheatScore(7) }, { 20, { a = 20 } })
+end)
+
 test("a_ban_and_other_mistakes_are_told", function()
     boot({ Enabled = true, Limit = 60, Action = "ban", Points = { a = "many" } })
     eq(#warnings, 2)

@@ -4,7 +4,7 @@ local rebase = {}
 
 ---@param playerId number
 ---@param duration? number ms, -1 keeps the exemption until cleared, 0 clears it (default 5000)
----@param check? string 'movement' | 'invisible' | 'godmode' | 'vitals' | 'weapon' | 'abilities' | 'pedmodel' | 'melee', nil exempts every check
+---@param check? string 'movement' | 'invisible' | 'godmode' | 'vitals' | 'weapon' | 'abilities' | 'pedmodel' | 'melee' | 'camera', nil exempts every check
 function Core.SetAntiCheatExempt(playerId, duration, check)
     playerId = tonumber(playerId)
 
@@ -90,6 +90,7 @@ local vitals = settings.Vitals or {}
 local weapons = settings.Weapons or {}
 local events = settings.Events or {}
 local entities = settings.Entities or {}
+local guesses = Core.Guesses or {}
 
 local weaponWhitelist = bothForms(weapons.Whitelist)
 weaponWhitelist[`WEAPON_UNARMED`] = true
@@ -342,6 +343,14 @@ local function scan(playerId, xPlayer, now)
                         and not isCarried(ped, coords), movement.Strikes or 3) then
                     Core.Flag(playerId, "speed", ("%.1f m/s on foot"):format(speed))
                 end
+
+                if guesses.vehicle then
+                    local detail = guesses.vehicle(ped, speed, (coords.z - state.z) / elapsed)
+
+                    if strike(state, "vehicleSpeed", detail ~= nil, guesses.vehicleStrikes) then
+                        Core.Report(playerId, "vehicleSpeed", detail)
+                    end
+                end
             end
         end
 
@@ -350,6 +359,15 @@ local function scan(playerId, xPlayer, now)
         end
 
         state.x, state.y, state.z, state.t, state.bucket = coords.x, coords.y, coords.z, now, bucket
+    end
+
+    --@ Who is moved by a script often looks from somewhere else for a moment
+    if guesses.camera then
+        local detail = not isExempt(playerId, "camera", now) and not isExempt(playerId, "movement", now) and guesses.camera(playerId, ped) or nil
+
+        if strike(state, "camera", detail ~= nil, guesses.cameraStrikes) then
+            Core.Report(playerId, "cameraFar", detail)
+        end
     end
 
     if invisible.Enabled ~= false and not isExempt(playerId, "invisible", now)

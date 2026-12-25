@@ -87,6 +87,7 @@ Actions = {
 | State bags | `statebag` | Client writes to the skin and weapon skin signature state bags are reverted |
 | Dimensions | `portal` | Portal use is checked against position and access |
 | Raven resources | `crafting`, `gameshop`, `minigames`, `optimize`, `stealjobs`, `billing`, `gangsystem`, `phone` | Raised by the resource with that name through the [`report`](api.md) export. They stay on `log` until `Actions` names them, whatever `Action` says |
+| Guesses | `vehicleSpeed`, `godmodeHit`, `cameraFar` | Always a log. Off by default, see [Guesses](#guesses) |
 | All together | `score` | Points of the other flags added up. Off by default, see [Many small flags](#many-small-flags) |
 
 The scan visits every player once per `Scan.Interval` (3 seconds), `Scan.Slice` players per frame, so the cost per frame stays flat as the player count grows.
@@ -116,7 +117,7 @@ Respawns: after the server saw a player dead for at least `RespawnMinDead` ms (d
 
 When `MassCount` or more players are teleported to one spot at the same time (a cheater pulling people), they are treated as victims. Nobody is flagged, one combined log is written and `esx:massTeleport` fires with the coordinates and the player list.
 
-`setAntiCheatExempt(playerId, ms, check)` takes one of `'movement'`, `'invisible'`, `'godmode'`, `'vitals'`, `'weapon'`, `'abilities'`, `'pedmodel'`, `'melee'` (fastMelee and meleeReach, for duel or event scripts), or nothing for every check. `ms = -1` keeps the exemption until cleared, `ms = 0` clears it, the default is 5000.
+`setAntiCheatExempt(playerId, ms, check)` takes one of `'movement'`, `'invisible'`, `'godmode'`, `'vitals'`, `'weapon'`, `'abilities'`, `'pedmodel'`, `'melee'` (fastMelee and meleeReach, for duel or event scripts), `'camera'` (cameraFar), or nothing for every check. `ms = -1` keeps the exemption until cleared, `ms = 0` clears it, the default is 5000.
 
 ## Entities your own scripts spawn
 
@@ -177,6 +178,27 @@ OnHit = { Enabled = true, Hits = 3, Window = 30000, Grace = 5000, Block = false 
 - Weapons in `Whitelist`, admins, and players exempted with `'weapon'`
 
 It does nothing with `Config.CustomInventory`, the core does not know who owns which weapon then.
+
+## Guesses
+
+Three checks only tell staff where to look. They are off by default, always a log whatever `Action` and `Actions` say, and give no points for `Score`. `Actions` can silence them with `false`.
+
+| Check | Switch | What it compares |
+| --- | --- | --- |
+| `vehicleSpeed` | `Movement.Vehicles` | Speed of the driver between scan rounds with `Max` for the type of vehicle, or with `Models` for one model. Passengers, towed vehicles and falling ones are left out |
+| `godmodeHit` | `GodMode.OnHit` | Health and armour of a player under fire. `Hits` hits from `Shooters` different players over `Span` ms without any change |
+| `cameraFar` | `Camera` | Distance between the camera and the character, `Strikes` rounds in a row over `MaxDistance` |
+
+Before you turn them on:
+
+- Tuned cars and custom planes can be faster than the shipped speeds. Raise `Max` or give the model a speed of its own in `Models`
+- `godmodeHit` is not for servers where players can not hurt each other. Put safe zones in `Zones`, and exempt players a script protects with `'godmode'`
+- A script that shows a place far away (a drone, a security camera, an intro) has to say so on the server:
+
+```lua
+exports.raven_core:setAntiCheatExempt(playerId, 60000, 'camera') -- before it starts
+exports.raven_core:setAntiCheatExempt(playerId, 0, 'camera')     -- when it is over
+```
 
 ## Melee
 

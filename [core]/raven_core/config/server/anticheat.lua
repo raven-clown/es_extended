@@ -20,6 +20,7 @@ Config.AntiCheat = {
     --@ client reports that stay 'log' even when Action is 'kick'
     --@ From raven resources with the same name: crafting gameshop minigames optimize stealjobs billing gangsystem phone (used from far away, a win that was not possible,
     --@ a slip of somebody else, props that are not allowed). These and every other reason sent with the report export stay 'log' until you set them here
+    --@ vehicleSpeed, godmodeHit and cameraFar (Movement.Vehicles, GodMode.OnHit and Camera) are guesses and can only be 'log' or false
     --@ false keeps a check quiet: no log, no console line, no action. What it blocks stays blocked
     --@ Every check punishes the player who sent the event, never the player something was attached to, so victims are not punished
     --@ Do not set 'kick' or 'ban' for speed, fly or skin, they rely on estimates (standing on someone else's boat or train, or two colluding witnesses). Read the logs first
@@ -122,6 +123,30 @@ Config.AntiCheat = {
         --@ they are treated as victims, nobody is flagged, one combined log is written and the event 'esx:massTeleport' fires (0 = off)
         MassCount = 5,
         MassRadius = 40.0,
+        --@ Drivers who are faster than their vehicle can be. Reason vehicleSpeed, a guess: always a log, whatever Actions says, and no points for Score
+        --@ A car driven inside a flying plane is as fast as the plane. Exempt with 'movement'
+        Vehicles = {
+            Enabled = false,
+            Strikes = 3, --@ Consecutive rounds over the limit before a flag, 2 or more
+            MaxFallSpeed = 10.0, --@ Not counted while falling faster than this, m/s
+            --@ Highest speed for each type, m/s (95 is 342 km/h). false = not checked. Raise it when your cars are tuned beyond that
+            Max = { automobile = 95.0, bike = 85.0, boat = 60.0, heli = 95.0, plane = 130.0, submarine = 40.0 },
+            --@ Models with a speed of their own, false = not checked
+            Models = {
+                -- voltic2 = 130.0,
+                -- vigilante = false,
+            },
+        },
+    },
+
+    --@ Players whose camera stays far from their character. Reason cameraFar, a guess: always a log, whatever Actions says, and no points for Score
+    --@ A script that shows a place far away (a drone, a security camera, an intro) tells the server before
+    --@   exports.raven_core:setAntiCheatExempt(playerId, 60000, 'camera')  and with 0 when it is over
+    --@ The cameras of the raven resources stay at the character and need nothing
+    Camera = {
+        Enabled = false,
+        MaxDistance = 200.0, --@ Meters between camera and character
+        Strikes = 5, --@ Consecutive rounds before a flag, 2 or more
     },
 
     --@ Abnormal abilities that the game syncs to the server
@@ -142,7 +167,25 @@ Config.AntiCheat = {
     --@ Invisible: ped kept hidden
     Invisible = { Enabled = true, Strikes = 5 },
     --@ God mode: player kept invincible
-    GodMode = { Enabled = true, Strikes = 5 },
+    GodMode = {
+        Enabled = true,
+        Strikes = 5,
+        --@ Players whose health and armour never change under fire. Reason godmodeHit, a guess: always a log, whatever Actions says, and no points for Score
+        --@ Not for servers where players can not hurt each other. Exempt with 'godmode'
+        OnHit = {
+            Enabled = false,
+            Hits = 10, --@ Hits without any change before a flag, 3 or more
+            Shooters = 2, --@ from this many different players, 2 or more, so nobody can get another player reported alone
+            Span = 5000, --@ and over at least this many ms, a bad connection needs time
+            Pause = 15000, --@ Starts over after this many ms without a hit
+            --@ Places where nobody takes damage
+            Zones = {
+                -- { coords = vector3(-265.0, -963.6, 31.2), radius = 60.0 },
+            },
+            --@ Weapons that do no or hardly any damage
+            Ignore = { 'WEAPON_STUNGUN', 'WEAPON_STUNGUN_MP', 'WEAPON_SNOWBALL', 'WEAPON_BALL', 'WEAPON_FIREEXTINGUISHER', 'WEAPON_PETROLCAN' },
+        },
+    },
     --@ Armour and health above the set values
     Vitals = { Enabled = true, MaxArmour = 100, MaxHealth = 200 },
 
