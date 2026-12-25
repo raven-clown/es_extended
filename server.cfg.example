@@ -235,7 +235,7 @@ ensure raven_logs
 
 ## ESX Legacy UI resources the core calls: notifications, help text, progress bars, context menus
 ## and menus. ESX.ShowNotification and the context menu functions raise an error when their resource
-## is missing, and the built-in character select opens esx_menu_default and esx_menu_dialog menus.
+## is missing, and the built-in character select opens menus of the kinds default and dialog.
 ## Take them from the [core] folder of ESX Legacy. esx_progressbar, esx_menu_default and esx_menu_dialog
 ## load esx_lib, so it comes first.
 ensure esx_lib
@@ -243,13 +243,17 @@ ensure esx_lib
 # ensure esx_textui
 # ensure esx_progressbar
 ensure esx_context
-ensure esx_menu_default
-ensure esx_menu_dialog
-ensure esx_menu_list
+# ensure esx_menu_default      # raven_menu below replaces these three
+# ensure esx_menu_dialog
+# ensure esx_menu_list
 
 ## Shared libraries the raven resources below load (storage, points, rob rules), in [core] of this repository.
 ## Start it before all of them.
 ensure raven_lib
+
+## The menus scripts and the built-in character select open with ESX.UI.Menu.Open: rows, a field to type in and a table.
+## Take it out only when you keep the three esx_menu_* resources above.
+ensure raven_menu
 
 ## Messages, announcements, countdowns, key prompts, progress bars and sounds for the core and every script that uses
 ## them through the core (replaces esx_notify, esx_textui and esx_progressbar). Optional: without it messages show in the

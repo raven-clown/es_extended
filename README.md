@@ -17,6 +17,7 @@ The optional raven resources live in [`[raven]`](%5Braven%5D). Put that folder n
 | [Credits](%5Bcore%5D/raven_core/CREDITS.md) | Where every part came from, authors and licenses |
 | [raven_lib](%5Bcore%5D/raven_lib/README.md) | Shared libraries: storage, points, short messages, hooks, store view and rob rules, with swappable database and ledger adapters |
 | [raven_notify](%5Braven%5D/raven_notify/README.md) | Messages, items in and out, announcements, countdowns, key prompts, progress bars and sounds in six designs, all through exports on the client and the server |
+| [raven_menu](%5Braven%5D/raven_menu/README.md) | The menus scripts open with `ESX.UI.Menu.Open`: rows, a field to type in and a table with buttons, in place of esx_menu_default, esx_menu_dialog and esx_menu_list |
 | [raven_playersname](%5Braven%5D/raven_playersname/README.md) | Names over heads with id, job, ping, health and armor, with rules by group and job for who sees which part of whom |
 | [raven_crafting](%5Braven%5D/raven_crafting/README.md) | Crafting tables with several ways to make a thing, chances, boosters, protection, guarantees and ingredients from vaults |
 | [raven_stealjobs](%5Braven%5D/raven_stealjobs/README.md) | Stealing from props of the map, points and placed props, with cooldowns for the server, a place or a player, keys to hold and police |
