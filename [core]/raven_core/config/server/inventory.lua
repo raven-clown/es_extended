@@ -7,3 +7,9 @@
 Config.ItemGuards = {
     { resource = 'raven_inventory', export = 'isLocked' },
 }
+
+--@ Resources asked before a player gives or drops money, with who, which account, how much and for whom
+--@ Each entry calls exports[resource][export](playerId, account, amount, target), target is nil when the money is dropped
+--@ Returning true refuses it, a second value is the text the player sees. A guard that is stopped or errors never blocks
+--@ A resource can ask for it itself with the export setMoneyGuard, then it is not needed here. false asks nobody. Default | {} @table | boolean
+Config.MoneyGuards = {}

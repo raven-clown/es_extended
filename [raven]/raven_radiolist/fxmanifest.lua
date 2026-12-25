@@ -5,7 +5,7 @@ lua54 "yes"
 name "raven_radiolist"
 description "The radio: join a channel, see who is on it and who talks. For pma-voice"
 author "raven-clown"
-version "1.0.0"
+version "1.1.0"
 
 dependencies {
     "raven_core",

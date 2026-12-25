@@ -156,6 +156,15 @@ local function small(change)
     end), said
 end
 
+test("a kind that does not exist is reported wherever the goal has it", function()
+    local _, said = small(function(config)
+        config.Features = { goal = true }
+        config.Channels.desk.features = { goal = { kinds = { "personel" } } }
+    end)
+    eq(#said, 1)
+    assert(said[1]:find("goal.kinds has personel", 1, true), said[1])
+end)
+
 test("a place changes single fields of its channel", function()
     local book, said = small(function(config)
         config.Places[1].withdraw = { most = 50 }
@@ -225,7 +234,7 @@ test("features: true, false and options, and what is off stays off below", funct
     local said, say = complaints()
     local all = F.read(Config.Features, say)
     eq(said, {})
-    eq(#F.NAMES, 18)
+    eq(#F.NAMES, 23)
     eq({ all.salary, F.read({ salary = true }, say).salary }, { false, { short = "core", jobs = false } })
     eq(F.read({ salary = { short = "part", jobs = { "police" } } }, say).salary, { short = "part", jobs = { "police" } })
     eq(said, {})
@@ -248,6 +257,13 @@ test("features: the ones that change how a bank is used are off until somebody t
     local said, say = complaints()
     local bare = F.read({}, say)
     eq({ bare.card, bare.pin, bare.approve, bare.payAll, bare.schedule, bare.share }, { false, false, false, false, false, {} })
+    eq({ bare.confirm, bare.favorites, bare.goal, bare.privacy, bare.slipItem }, { false, false, false, false, false }, "a config from before 1.6.0 stays as it was")
+    eq(F.read({ confirm = true, favorites = true, goal = true, privacy = true, slipItem = true }, say).confirm, { from = 50000, with = "hold", seconds = 1.2, own = false })
+    eq(said, {})
+    local bad, tell = complaints()
+    local wrong = F.read({ confirm = { from = 0, with = "voice", seconds = 9 }, favorites = { most = 0 }, goal = { kinds = "savings" }, privacy = { ask = "me" }, slipItem = { item = "", days = 0 } }, tell)
+    eq({ wrong.confirm.with, wrong.favorites.most, wrong.goal.kinds, wrong.privacy.ask, wrong.slipItem.item }, { "hold", 20, false, "all", "bank_slip" })
+    eq(#bad, 8)
     local on = F.read({ card = { items = "gold_card" }, pin = true, approve = { from = 100 }, payAll = { who = "duty" }, schedule = { daily = false } }, say)
     eq(on.card, { items = "gold_card" })
     eq(on.pin, { digits = 4, tries = 3, minutes = 15, must = false })

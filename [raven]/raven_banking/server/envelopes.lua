@@ -181,11 +181,13 @@ end
 
 --@ The money leaves the account at once and waits at the bank
 ---@param from integer|string The number of an account they may send from
----@param options table { shares, random, wish, design = a word of yours that comes back with getEnvelope, channel, ref }
+---@param options table { shares, random, wish, design = a word of yours that comes back with getEnvelope, channel, ref, confirm like pay,
+---@   to = the identifier of the only one it is for, then they have to want envelopes of this player }
 ---@return boolean ok, integer|string id, boolean|nil pending Nobody can open it before the bank is sure about the money
 ---@return integer|nil fee After false what belongs to why
 open("makeEnvelope", function(caller, playerId, from, amount, options)
     playerId, options = tonumber(playerId), type(options) == "table" and options or {}
+    local came = GetGameTimer()
     local ref, fine = Remote.refOf(caller, options.ref)
     if not fine then
         return false, "ref_used"
@@ -213,6 +215,14 @@ open("makeEnvelope", function(caller, playerId, from, amount, options)
         if not why then
             why, extra = barred(rule, member, value, whole(options.shares), before ~= nil)
         end
+        if not why and options.to ~= nil then
+            local reader = type(options.to) == "string" and People.find(options.to)
+            local fits, no = true, "bad_player"
+            if reader then
+                fits, no = BankPrivacy.accepts(member.person, reader, "envelope")
+            end
+            why = not (reader and fits) and no or nil
+        end
         if why then
             return false, why, extra
         end
@@ -232,6 +242,13 @@ open("makeEnvelope", function(caller, playerId, from, amount, options)
         local ok, no = Desk.allowed("WillMove", playerId, "envelope", Desk.shown(account), value, nil)
         if not ok then
             return false, no
+        end
+        --@ One that is written down already was confirmed then
+        if not before then
+            ok, no, extra = BankConfirm.passes(playerId, session, member, player, { action = "envelope", account = account, amount = value }, options.confirm, came)
+        end
+        if not ok then
+            return false, no, extra
         end
         local id = before and before.id or History.stamp()
         local envelope = {

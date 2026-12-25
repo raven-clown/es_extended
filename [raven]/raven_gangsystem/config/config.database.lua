@@ -8,10 +8,11 @@ local STORIES <const> = "raven_gangsystem_stories"
 local POINTS <const> = "raven_gangsystem_points"
 local CARS <const> = "raven_gangsystem_cars"
 local RIDES <const> = "raven_gangsystem_rides"
+local TOOK <const> = "raven_gangsystem_took"
 local USERS <const> = "users"
 
 local function sql(text)
-    return (text:gsub("%$(%w+)", { gangs = GANGS, members = MEMBERS, past = PAST, history = HISTORY, cards = CARDS, stories = STORIES, points = POINTS, cars = CARS, rides = RIDES, users = USERS }))
+    return (text:gsub("%$(%w+)", { took = TOOK, gangs = GANGS, members = MEMBERS, past = PAST, history = HISTORY, cards = CARDS, stories = STORIES, points = POINTS, cars = CARS, rides = RIDES, users = USERS }))
 end
 
 function Config.DatabaseReady(run)
@@ -181,6 +182,18 @@ function Config.DatabaseCreate()
             PRIMARY KEY (`id`),
             KEY `car` (`gang`, `plate`, `id`),
             KEY `at` (`at`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin
+    ]]))
+    --@ What a member took out of the vaults of the gang on one day, only with vaultLimit = true. day looks like 20261225
+    MySQL.query.await(sql([[
+        CREATE TABLE IF NOT EXISTS `$took` (
+            `gang` INT UNSIGNED NOT NULL,
+            `identifier` VARCHAR(64) NOT NULL,
+            `day` INT UNSIGNED NOT NULL,
+            `items` BIGINT UNSIGNED NOT NULL DEFAULT 0,
+            `weapons` BIGINT UNSIGNED NOT NULL DEFAULT 0,
+            `accounts` BIGINT UNSIGNED NOT NULL DEFAULT 0,
+            PRIMARY KEY (`day`, `gang`, `identifier`)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin
     ]]))
 end
@@ -430,6 +443,28 @@ end
 ---@return integer rows
 function Config.DatabaseCleanRides(before, limit)
     return MySQL.update.await(sql("DELETE FROM `$rides` WHERE `at` < ? LIMIT ?"), { before, limit }) or 0
+end
+
+function Config.DatabaseLoadTook(day)
+    return MySQL.query.await(sql("SELECT `gang`, `identifier`, `items`, `weapons`, `accounts` FROM `$took` WHERE `day` = ?"), { day }) or {}
+end
+
+--@ The whole of the day until now. Two at once can arrive in the wrong order, the higher one stays
+---@param entry table { items, weapons, accounts }
+function Config.DatabaseTook(gang, identifier, day, entry)
+    MySQL.query(sql([[INSERT INTO `$took` (`gang`, `identifier`, `day`, `items`, `weapons`, `accounts`) VALUES (?, ?, ?, ?, ?, ?) ON DUPLICATE KEY UPDATE
+        `items` = GREATEST(`items`, VALUES(`items`)), `weapons` = GREATEST(`weapons`, VALUES(`weapons`)), `accounts` = GREATEST(`accounts`, VALUES(`accounts`))]]), {
+        gang, identifier, day, entry.items, entry.weapons, entry.accounts,
+    })
+end
+
+function Config.DatabaseDropTook(gang)
+    MySQL.query(sql("DELETE FROM `$took` WHERE `gang` = ?"), { gang })
+end
+
+--@ Every day before this one
+function Config.DatabaseCleanTook(day)
+    MySQL.query(sql("DELETE FROM `$took` WHERE `day` < ?"), { day })
 end
 
 ---@return table<string, integer>

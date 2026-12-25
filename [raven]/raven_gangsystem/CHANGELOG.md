@@ -2,6 +2,24 @@
 
 All notable changes to raven_gangsystem. Versions follow [semantic versioning](https://semver.org).
 
+## [1.5.0] - 2026-12-25
+
+### Added
+- Vaults of the gang with raven_vault 2.13.0: several for each gang, with the rights `vault_open`, `vault_put`, `vault_take` and `vault_craft`, a size by tier and a rank it takes to open one
+- The tab Vaults: how full they are, and who put in or took out what. The council sees it too
+- A limit for what a member takes out in a day, by rank. Off at the start
+- A button that opens a vault from the window, with places where it does not. Off at the start
+- Members see each other on the map with raven_squad 1.1.0
+- A radio channel for every gang with raven_radiolist 1.1.0, on the page of the gang
+- The tag of the gang above the head with raven_playersname. Off at the start
+- The switches `vault`, `vaultHistory`, `vaultLimit`, `vaultAnywhere`, `map`, `radio` and `names`, for everybody, a type or a tier
+- Exports `getRadio`, `getVaultGangs`, `vaultRights`, `vaultLevel`, `vaultLeft` and `tookFromVault`
+
+### Changed
+- The leader can not disband while something is in a vault of the gang
+
+It makes one new table when it starts. With a config of an older version copy `config.vault.lua`, `config.together.lua`, the two files for them in `config/functions` and the new `config.framework.client.lua` and `config.database.lua`, then the switches, the rights, `vault` of the tiers, `vaults`, the ranks in `Config.Defaults` and `config/types` and the texts. Ranks a leader changed in the game have the new rights off.
+
 ## [1.4.0] - 2026-12-24
 
 ### Added

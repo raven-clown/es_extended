@@ -120,6 +120,8 @@ local function head(gang, council)
     out.ranks = State.on("ranks", gang) and ranks(gang) or nil
     --@ How many vehicles fit. Without it the page has no tab for them
     out.cars = GangCars.on(gang) and GangCars.room(gang) or nil
+    out.vault = GangVaults.on(gang) or nil
+    out.radio = not council and GangTogethers.channel(gang) or nil
     out.own = council and gang.most or nil
     out.tierSet = council and gang.tier or nil
     return out
@@ -163,6 +165,8 @@ function Views.mine(person)
         out[i] = Views.brief(member)
     end
     TriggerClientEvent("raven_gangsystem:mine", person.source, out)
+    --@ Whatever changes the gangs of a player ends up here
+    GangTogethers.settle(person)
 end
 
 --@ The board: every change gets the next number. Who comes back with the number they had only gets what is newer
@@ -206,8 +210,8 @@ end
 local dirty, waiting = {}, false
 --@ { [story id] = { story, banner } }
 local stories = {}
---@ { [gang id] = true }, something happened to a vehicle
-local cars = {}
+--@ { [gang id] = true }, something happened to a vehicle or in a vault
+local cars, vaults = {}, {}
 
 local function shows(id)
     return book.gangs[id] ~= nil and State.on("banner", book.gangs[id])
@@ -261,8 +265,8 @@ end
 local function flush()
     waiting = false
     flushStories()
-    local now, moved = dirty, cars
-    dirty, cars = {}, {}
+    local now, moved, stored = dirty, cars, vaults
+    dirty, cars, vaults = {}, {}, {}
     local cache = {}
     local function patch(id, change, seen, council)
         local key = ("%d%s%s"):format(id, seen, council)
@@ -270,7 +274,7 @@ local function flush()
             return cache[key]
         end
         local gang = book.gangs[id]
-        local out = { id = id, gone = change.gone, head = change.head and gang and head(gang, council) or nil, over = gang == nil or nil }
+        local out = { id = id, gone = change.gone, head = (change.head or change.own) and gang and head(gang, council) or nil, over = gang == nil or nil }
         if gang then
             out.rows = {}
             for memberId in pairs(change.rows) do
@@ -294,6 +298,9 @@ local function flush()
             --@ Only a word that there is something new, the page asks for it with the rights it has then
             if watch.cars and moved[watch.cars] then
                 TriggerClientEvent("raven_gangsystem:cars", playerId, watch.cars)
+            end
+            if watch.vault and stored[watch.vault] then
+                TriggerClientEvent("raven_gangsystem:vault", playerId, watch.vault)
             end
             for id, change in pairs(now) do
                 local gang = book.gangs[id]
@@ -348,6 +355,16 @@ end
 function Views.cars(gangId)
     cars[gangId] = true
     soon()
+end
+
+function Views.vault(gangId)
+    vaults[gangId] = true
+    soon()
+end
+
+--@ For the page of the gang alone, the board has nothing new
+function Views.touch(gang)
+    mark(gang).own = true
 end
 
 --@ Something everybody can see changed: name, badge, tier, how many members

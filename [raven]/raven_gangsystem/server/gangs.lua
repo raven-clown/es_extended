@@ -4,7 +4,7 @@ Gangs = {}
 --@ actor = { source, identifier, name, council, script, may }. may() says why somebody may not do this, it is asked again when it is
 --@ their turn, because rights can change while they wait
 
-local State, Views, Cards, Stories, Cars = GangState, GangViews, GangCards, GangStories, GangCars
+local State, Views, Cards, Stories, Cars, Vaults = GangState, GangViews, GangCards, GangStories, GangCars, GangVaults
 local Kinds, Rules, Text, Deeds = GangKinds, GangRules, GangText, GangDeeds
 local book, kinds, change = State.book, State.kinds, State.change
 
@@ -669,7 +669,7 @@ function Gangs.disband(actor, gang)
         if no or actor.council or actor.script then
             return no
         end
-        return State.ledger:busy(gang.id) > 0 and "story_open" or Cars.outside(gang)
+        return State.ledger:busy(gang.id) > 0 and "story_open" or Cars.outside(gang) or Vaults.holds(gang)
     end, function()
         return RavenHooks.allow("WillDisband", State.info(gang), State.actor(actor))
     end, function()
@@ -789,10 +789,12 @@ function Gangs.remove(id)
     if not leaving then
         return nil, "no_gang"
     end
-    local ok, done = pcall(Cars.clear, leaving)
+    local ok, done = pcall(function()
+        return Vaults.answers(leaving) and Cars.clear(leaving) and Vaults.clear(leaving)
+    end)
     if not ok or not done then
         if not ok then
-            Console.error("cars", "%s", tostring(done))
+            Console.error("gangs", "%s", tostring(done))
         end
         leaving.closing = nil
         return nil, "failed"
@@ -808,6 +810,8 @@ function Gangs.remove(id)
         end
         State.gone[id] = nil
         Cars.drop(gang)
+        Vaults.drop(gang)
+        GangTogethers.drop(id)
         State.faces[id] = { id = id, type = gang.type, name = gang.name, tag = gang.tag, color = gang.color, shape = gang.shape, logo = gang.logo, tier = gang.tier }
         book:free(gang)
         local info = State.info(gang)

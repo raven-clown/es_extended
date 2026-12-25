@@ -56,6 +56,8 @@ local function boot(change)
     }) do
         load_module(path)
     end
+    --@ The numbers below are places in the list of these squads
+    Config.Squads.gang = nil
     if change then change(Config) end
     load_module("raven_squad/client/blips.lua")
     load_module("raven_squad/client/main.lua")

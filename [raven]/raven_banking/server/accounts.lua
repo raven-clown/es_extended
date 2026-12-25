@@ -30,7 +30,7 @@ function Accounts.tidy(row)
     end
     row.id, row.number, row.color = math.tointeger(row.id), math.tointeger(row.number), math.tointeger(row.color) or 1
     row.balance, row.state, row.uid = math.tointeger(row.balance), math.tointeger(row.state), row.uid and math.tointeger(row.uid)
-    for _, name in ipairs({ "frozen", "notice", "asker", "asked" }) do
+    for _, name in ipairs({ "frozen", "notice", "asker", "asked", "goal" }) do
         row[name] = row[name] and math.tointeger(row[name]) or 0
     end
     --@ Only whether there is a PIN. The database answers with a number or true
@@ -47,7 +47,7 @@ function Accounts.add(owner, kind, name, color, state)
     for try = 1, TRIES do
         local number = Number.make(entry.prefix, math.random(0, room - 1))
         if not Config.DatabaseNumber(number) then
-            local account = { number = number, kind = kind, owner = owner, name = name or "", color = color or entry.color, balance = 0, state = state or M.OPEN, frozen = 0, reason = "", notice = 0, asker = 0, asked = 0 }
+            local account = { number = number, kind = kind, owner = owner, name = name or "", color = color or entry.color, balance = 0, state = state or M.OPEN, frozen = 0, reason = "", notice = 0, asker = 0, asked = 0, goal = 0 }
             local ok, id = pcall(Config.DatabaseAddAccount, account)
             if not ok or not id then
                 --@ It may be there although the answer got lost. Only a number somebody else took is worth another try

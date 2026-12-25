@@ -21,4 +21,12 @@ Config.Features = {
     route = true,
     wires = true,
     targets = true,
+    pins = true,
+    tension = true,
+    dial = true,
+    drill = true,
+    terminal = true,
+    breach = true,
+    signal = true,
+    print = true,
 }

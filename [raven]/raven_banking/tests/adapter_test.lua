@@ -1,6 +1,6 @@
 --@ config.framework.server.lua on the real player of raven_core, over copies like the ones an export makes
 
-local fired, sent, events, core, saves
+local fired, sent, events, core, saves, shared
 
 local function copy(value)
     if type(value) ~= "table" then
@@ -60,7 +60,7 @@ local function boot(accounts)
     end
     exports = { raven_core = {
         getSharedObject = function()
-            return {
+            shared = {
                 GetPlayerFromId = function(id, fields) return players[id] and filtered(players[id], fields) end,
                 GetPlayerIdFromIdentifier = function(identifier)
                     for id, xPlayer in pairs(players) do
@@ -70,6 +70,7 @@ local function boot(accounts)
                     end
                 end,
             }
+            return shared
         end,
         secureEvent = function(_, name, options, run)
             core[name] = { options = options, run = run }
@@ -161,6 +162,36 @@ test("salaries: what the core answers, and a core that does not know them", func
     exports.raven_core.finishPaycheck = function(_, ...) got = { ... } end
     Config.FrameworkPaid(7, 3, 500)
     eq(got, { 7, 3, 500 })
+end)
+
+test("items: how many, one more when it fits, and what happens when it is used", function()
+    boot()
+    local held, room, given, uses = 2, true, {}, {}
+    shared.GetPlayerFromId = function(id)
+        return id == 7 and {
+            getInventoryItem = function(name) return name == "bank_slip" and { count = held } or nil end,
+            canCarryItem = function() return room end,
+            addInventoryItem = function(name, count, reason)
+                given[#given + 1] = { name, count, reason }
+                return true
+            end,
+        } or nil
+    end
+    shared.GetItems = function() return { bank_slip = { label = "Receipt" } } end
+    shared.RegisterUsableItem = function(name, run) uses[name] = run end
+    eq({ Config.FrameworkCount(7, "bank_slip"), Config.FrameworkCount(7, "nothing"), Config.FrameworkCount(8, "bank_slip") }, { 2, 0, 0 })
+    held = 3.0
+    eq(math.type(Config.FrameworkCount(7, "bank_slip")), "integer")
+    eq(Config.FrameworkGiveItem(7, "bank_slip", "x"), true)
+    eq(given, { { "bank_slip", 1, "x" } })
+    room = false
+    eq({ Config.FrameworkGiveItem(7, "bank_slip", "x"), Config.FrameworkGiveItem(8, "bank_slip", "x") }, { false, false })
+    eq(#given, 1, "nothing is given when it does not fit")
+    local run = function() end
+    eq({ Config.FrameworkUsable("bank_slip", run), Config.FrameworkUsable("nothing", run) }, { true, false })
+    eq(uses, { bank_slip = run })
+    shared.GetItems = function() end
+    eq(Config.FrameworkUsable("bank_slip", run), false, "a framework that is still loading its items")
 end)
 
 test("events run with the player and what was sent, holes too", function()

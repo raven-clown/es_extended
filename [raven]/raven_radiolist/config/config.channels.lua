@@ -16,7 +16,8 @@ Config.Channels = {
         { 3, label = "Medics", jobs = { "ambulance" } },
         { 4, label = "Emergency", jobs = { "police", "ambulance" } },
         { 5, label = "Mechanics", jobs = { "mechanic" } },
-        -- { 900, to = 949, private = true },
+        --@ One for every gang of raven_gangsystem
+        { 900, to = 949, private = true },
         -- { 999, label = "Staff", groups = { "admin" }, names = false },
     },
 }

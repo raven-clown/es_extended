@@ -2,6 +2,17 @@
 
 All notable changes to raven_vault. Versions follow [semantic versioning](https://semver.org).
 
+## [2.13.0] - 2026-12-25
+
+A config from before works. For the vaults of gangs copy `config/functions/config.groups.server.lua` and the entries `gang` and `gang_boss` of the new `config.vaults.lua`.
+
+### Added
+- Vaults of a group, `group = true` in `config.vaults.lua`: one for each gang of raven_gangsystem 1.5.0, or of your own script. The group says who opens it, what each member may do, how big it is and how much one of them may take out in a day
+- `config/functions/config.groups.server.lua` with the hooks `GroupsOf`, `GroupRights`, `GroupLevel`, `LeftInGroup` and `TookFromGroup`
+- Exports `groupKinds`, `groupVaults` and `dropGroup`, and the event `raven_vault:group` when something was moved in one
+- The vaults `gang` and `gang_boss`, in the list of the bank
+- `getHistory` gives the number of lines of a full page as a second value
+
 ## [2.12.0] - 2026-12-23
 
 A config from before works. In one you already changed, copy `Config.FrameworkDead` from the new `config.framework.server.lua`, without it only the game of the player checks that they are alive.
