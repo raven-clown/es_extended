@@ -2,6 +2,11 @@
 
 All notable changes to raven_optimize. Versions follow [semantic versioning](https://semver.org).
 
+## [1.1.0] - 2026-12-25
+
+### Added
+- Props that are not allowed reach the anti-cheat of raven_core 3.11.0 or newer and the live feed of raven_admin as `optimize`. It is only logged until `Actions` of the core says otherwise. `config/functions/config.framework.server.lua` is the place to use another anti-cheat
+
 ## [1.0.0] - 2026-12-24
 
 ### Added

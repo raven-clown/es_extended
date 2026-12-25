@@ -16,7 +16,7 @@ local world
 function GetGameTimer() return world.time end
 function GetConvar(_, default) return default end
 function GetCurrentResourceName() return "raven_stealjobs" end
-function GetResourceState(name) return name == "raven_minigames" and "started" or "missing" end
+function GetResourceState(name) return (name == "raven_minigames" or name == "raven_core" and world.core) and "started" or "missing" end
 function RegisterCommand(name, fn, restricted) world.commands[name] = restricted and fn end
 GlobalState = { set = function(_, name, value) world.state[name] = value end }
 function CreateThread(fn) world.threads[#world.threads + 1] = coroutine.create(fn) end
@@ -110,6 +110,16 @@ local ESX = {
 
 exports = setmetatable({
     raven_core = {
+        flag = function() world.banned = true end,
+        report = function(_, id, reason, detail)
+            --@ An older core has only flag
+            if world.oldCore then
+                error("No such export report in resource raven_core")
+            end
+            world.flags = world.flags or {}
+            table.insert(world.flags, { id, reason, detail })
+            return true
+        end,
         getSharedObject = function() return ESX end,
         meetsRequirement = function() return false end,
         isReady = function() return true end,
@@ -306,12 +316,18 @@ test("coords_from_far_away_are_refused_and_printed", function()
     load({ { name = "bins", points = false, models = { "prop_bin_01a" }, cooldown = { player = 1 }, blocks = { coords = vector3(500.0, 0.0, 0.0), radius = 50.0 } } })
     steal(1, 1, vector3(100.0, 10.0, 30.0))
     eq({ told(), #world.console }, { { "too_far" }, 1 })
+    world.core = true
+    steal(1, 1, vector3(100.0, 10.0, 30.0))
+    eq({ #world.console, world.flags }, { 1, { { 1, "stealjobs", "wanted to do bins from 90 metres away" } } })
+    world.oldCore = true
+    steal(1, 1, vector3(100.0, 10.0, 30.0))
+    eq({ #world.console, world.banned }, { 2 })
     steal(1, 1, vector3(510.0, 0.0, 0.0))
     steal(1, 1, vector3(0 / 0, 0.0, 0.0))
     steal(1, 1, 1)
     steal(1, 1, "x")
-    eq(told(), { "too_far", "no_place", "no_place", "no_place", "no_place" })
-    eq(#sent("refused", 1), 5)
+    eq(told(), { "too_far", "too_far", "too_far", "no_place", "no_place", "no_place", "no_place" })
+    eq(#sent("refused", 1), 7)
 end)
 
 test("nonsense_from_a_client_starts_nothing", function()
