@@ -2,6 +2,30 @@
 
 All notable changes to raven_billing. Versions follow [semantic versioning](https://semver.org).
 
+## [1.2.0] - 2026-12-25
+
+### Added
+- `/billadmin`, a window for staff: finds anybody by name, id, identifier or the number of a bill, also people who are away, and writes, changes, cancels and clears their bills. Every change needs a reason and keeps the name of who made it
+- Who writes how many bills in all agencies, and how many of them were cancelled or lowered
+- One player can pay the bill of another with the export `payFor`. When it is cancelled or gets cheaper the money goes back to who paid it
+- `request` and `config.channels.lua`: a phone does what you allow there and nothing else
+- `pay` and `payFor` take a reference. The same one again takes nothing and answers like the first time
+- With raven_core 3.11.0 a player who owes something can not hand over or drop the cash that is needed for it, `guard.hand`
+- Nobody pays bills of others with money that is needed for their own, `guard.others`
+- Exports `change`, `clear`, `find` and `openStaff`, the event `raven_billing:changed` and the hooks `WillChange` and `Changed`
+- `raven_billing:paid` names who paid the bill of somebody else
+
+### Changed
+- Whoever has to pay a disputed bill or paid something on it can not cancel it with `/cancelbill` either
+- The tables of bills and payments get new columns on the first start
+- With a config of 1.1.0 the window of staff and the channels stay off. `guard.hand` and `guard.others` are on until you turn them off
+- `config.database.lua` and `config.framework.server.lua` of 1.1.0 do not fit any more, take the new ones
+
+### Fixed
+- A bill keeps the name and the reason of the last change when cancelling it fails because the agency does not have the money
+- A long reason or note from a script is cut and not left out, also in alphabets like Thai
+- After a payment that could not be written down nothing is taken until the bills of the player were read again
+
 ## [1.1.0] - 2026-12-25
 
 ### Added

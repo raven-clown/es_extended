@@ -30,7 +30,7 @@ local function names(value)
 end
 
 --@ What starts turned off when a config of an older version does not name it
-local OFF <const> = { dispute = true, plan = true, office = true, debtors = true, garage = true, shops = true, arrive = true, late = true }
+local OFF <const> = { dispute = true, plan = true, office = true, debtors = true, garage = true, shops = true, arrive = true, late = true, channels = true, staff = true }
 
 --@ What a feature has when the config says only true
 local OPTIONS <const> = {
@@ -71,6 +71,7 @@ local OPTIONS <const> = {
         part = { true, yes, "has to be true or false" },
         all = { true, yes, "has to be true or false" },
         choose = { true, yes, "has to be true or false" },
+        others = { true, yes, "has to be true or false" },
     },
     hold = {
         hours = { 48, count(1, 720), "has to be a whole number from 1 to 720" },
@@ -79,12 +80,22 @@ local OPTIONS <const> = {
         vault = { true, yes, "has to be true or false" },
         trunk = { true, yes, "has to be true or false" },
         bank = { true, yes, "has to be true or false" },
+        hand = { true, yes, "has to be true or false" },
         given = { true, yes, "has to be true or false" },
+        others = { true, yes, "has to be true or false" },
     },
     summary = {},
     history = {},
     points = {},
     items = {},
+    channels = {},
+    staff = {
+        write = { true, yes, FLAG },
+        edit = { true, yes, FLAG },
+        cancel = { true, yes, FLAG },
+        clear = { true, yes, FLAG },
+        writers = { true, yes, FLAG },
+    },
 }
 
 ---@param raw table|nil

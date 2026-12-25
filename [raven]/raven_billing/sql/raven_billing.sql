@@ -35,6 +35,8 @@ CREATE TABLE IF NOT EXISTS `raven_billing_bills` (
     `fee` BIGINT UNSIGNED NOT NULL DEFAULT 0,
     `plan` TINYINT UNSIGNED NOT NULL DEFAULT 0,
     `turn` BIGINT UNSIGNED NOT NULL DEFAULT 0,
+    `was_judge` INT UNSIGNED NOT NULL DEFAULT 0,
+    `was_why` VARCHAR(255) NOT NULL DEFAULT '',
     PRIMARY KEY (`id`),
     UNIQUE KEY `ref` (`ref`),
     KEY `uid` (`uid`, `state`),
@@ -55,7 +57,9 @@ CREATE TABLE IF NOT EXISTS `raven_billing_payments` (
     `money` BIGINT UNSIGNED NOT NULL DEFAULT 0,
     `bank` BIGINT UNSIGNED NOT NULL DEFAULT 0,
     `account` VARCHAR(64) NOT NULL DEFAULT '',
+    `ref` VARCHAR(128) NULL,
     PRIMARY KEY (`id`),
+    UNIQUE KEY `ref` (`ref`),
     KEY `state` (`state`, `id`),
     KEY `uid` (`uid`, `state`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;

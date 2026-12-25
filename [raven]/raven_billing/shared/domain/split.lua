@@ -73,6 +73,32 @@ function Split.take(places, sum, keep)
     return taken, total
 end
 
+--@ Who gets how much back. What no payment stands for belongs to whoever has the bill
+---@param from table[] { uid, amount }
+---@param owner integer
+---@param sum integer
+---@return table[]|nil back { uid, sum }, nil when the payments are more than that
+function Split.back(from, owner, sum)
+    local out, byUid = {}, {}
+    local function add(uid, amount)
+        if amount > 0 and not byUid[uid] then
+            byUid[uid] = { uid = uid, sum = 0 }
+            out[#out + 1] = byUid[uid]
+        end
+        if amount > 0 then
+            byUid[uid].sum, sum = byUid[uid].sum + amount, sum - amount
+        end
+    end
+    for _, entry in ipairs(from) do
+        add(entry.uid, entry.amount)
+    end
+    if sum < 0 then
+        return nil
+    end
+    add(owner, sum)
+    return out
+end
+
 --@ Whether money may leave a player who owes something: what stays has to cover the bills
 ---@param have integer cash and bank together
 function Split.mayLeave(have, amount, debt)

@@ -12,13 +12,18 @@ Config.Hooks.WillIssue = function(playerId, targetId, data)
     return true
 end
 
---@ Before a player pays with the window or a command. The money that is taken by itself does not ask
+--@ Before a player pays, their own bill or the one of somebody else, see player in it. The money that is taken by itself does not ask
 Config.Hooks.WillPay = function(playerId, bill, amount)
     return true
 end
 
 --@ Before a bill is cancelled. playerId is nil when a script or the console does it
 Config.Hooks.WillCancel = function(playerId, bill, reason)
+    return true
+end
+
+--@ Before staff or a script gives a bill another amount. playerId is nil when a script does it
+Config.Hooks.WillChange = function(playerId, bill, amount, reason)
     return true
 end
 
@@ -52,11 +57,15 @@ end
 Config.Hooks.Issued = function(playerId, bill)
 end
 
---@ byItself is true when the money was taken because the time was over
-Config.Hooks.Paid = function(bill, amount, byItself)
+--@ byItself is true when the money was taken because the time was over. payer is an identifier when somebody else paid
+Config.Hooks.Paid = function(bill, amount, byItself, payer)
 end
 
 Config.Hooks.Cancelled = function(bill, reason, refund)
+end
+
+--@ was is what it cost before, refund what goes back to the player
+Config.Hooks.Changed = function(bill, was, reason, refund)
 end
 
 Config.Hooks.Disputed = function(bill, text)
