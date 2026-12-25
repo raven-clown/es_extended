@@ -670,10 +670,17 @@ test("the_core_hears_of_somebody_outside_the_council_and_the_console_when_it_doe
     eq({ world.reports, #world.cheats }, { { { 2, "gangsystem", "asked the council for o_wait without being in it" } }, 0 })
     world.held = true
     act(2, "o_wait", "x")
-    eq({ #world.reports, #world.cheats }, { 1, 1 })
-    Config.FrameworkFlag = nil
+    eq({ #world.reports, #world.cheats }, { 1, 0 })
+    world.clock = world.clock + 60
     act(2, "o_wait", "x")
-    eq({ #world.reports, #world.cheats }, { 1, 2 })
+    act(2, "o_wait", "x")
+    eq({ #world.reports, #world.cheats }, { 1, 1 })
+    act(3, "o_wait", "x")
+    eq(#world.cheats, 2)
+    Config.FrameworkFlag = nil
+    world.clock = world.clock + 60
+    act(2, "o_wait", "x")
+    eq({ #world.reports, #world.cheats }, { 1, 3 })
 end)
 
 test("the_lead_moves_and_there_is_always_one", function()
