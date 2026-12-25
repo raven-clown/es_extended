@@ -16,7 +16,7 @@ ensure raven_hold
 | --- | --- |
 | A resource with the menu `default` of ESX, such as `raven_menu` | The list of poses. Without it `/carry` takes the name of a pose |
 | `raven_notify` | The question with its two keys on the screen. Without it the question is a message, the keys work the same |
-| `raven_ambulance` | Who is down comes from its state `isDead`. Without it the health the server sees decides |
+| `raven_ambulance` | Who is down comes from its export `isDown` and its state `isDead`, another one goes into `Config.DeadState`. Without it the health the server sees decides |
 | `raven_logs` | Who carried whom. A category it does not know goes to its default one, so add `hold = { webhook = "raven_logs_hold", color = "blue", discord = false, keep = 30 }` to `Config.Categories` there to keep these lines out of Discord |
 
 Take out any other script for carrying players.
@@ -119,7 +119,7 @@ end
 
 An event or a match calls `forbid` for its players when it begins and takes it back at the end. After a restart of `raven_hold` it has to say it again.
 
-A script that moves a player who is carried calls `release` first, otherwise the anti-cheat can hear of somebody who is suddenly far away. One that plays an animation on players who are down leaves it out while `isCarried()` is `true` on their client.
+A script that moves a player who is carried calls `release` first. Who was carried and is suddenly far away right after it is written down by the anti-cheat of the core as `hold`, unless a script ended it. `Config.Limits.report = 0` turns these reports off. One that plays an animation on players who are down leaves it out while `isCarried()` is `true` on their client.
 
 ## Hooks
 

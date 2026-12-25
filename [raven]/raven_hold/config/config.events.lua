@@ -9,5 +9,6 @@ Config.EventRoute = {
 }
 
 --@ The state of a player that is true while they are down. It counts only while the resource that sets it on the server runs,
---@ without it the health the server sees decides
-Config.DeadState = { name = "isDead", resource = "raven_ambulance" }
+--@ without it the health the server sees decides. export is a server export of that resource, (playerId) as true or false, that is asked
+--@ before the state, false when it has none
+Config.DeadState = { name = "isDead", resource = "raven_ambulance", export = "isDown" }

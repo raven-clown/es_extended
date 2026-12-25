@@ -20,11 +20,18 @@ end
 Config.Hooks.Released = function(playerId, targetId, what)
 end
 
---@ True when the player is down. The state counts only while the resource that sets it on the server runs, which also puts back what a
---@ client changes. Without it the health the server sees decides
+--@ True when the player is down. While the resource of Config.DeadState runs its export knows, or the state when it has no such export.
+--@ Without it the health the server sees decides
 Config.Hooks.IsDead = function(playerId)
-    if GetResourceState(Config.DeadState.resource) == "started" then
-        return Player(playerId).state[Config.DeadState.name] == true
+    local from = Config.DeadState
+    if GetResourceState(from.resource) == "started" then
+        local ok, down = pcall(function()
+            return from.export and exports[from.resource][from.export](nil, playerId)
+        end)
+        if ok and type(down) == "boolean" and from.export then
+            return down
+        end
+        return Player(playerId).state[from.name] == true
     end
     local ped = GetPlayerPed(playerId)
     return ped ~= 0 and GetEntityHealth(ped) <= 0

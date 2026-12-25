@@ -6,24 +6,13 @@ local Desk, People, Rules, Setup = HoldDesk, HoldPeople, HoldRules, HoldSetup
 local book <const>, features <const>, limits <const>, forbidden <const> = Setup.book, Setup.features, Setup.limits, Setup.forbidden
 
 local NONE <const>, CARRIES <const>, CARRIED <const> = 0, 1, 2
---@ How long the anti-cheat still leaves the movement alone after a look. It ends by itself, also when this resource stops
-local EXEMPT <const> = 2000
---@ Until then nobody else looks at who was put down: one round of the anti-cheat after it looks again
-local ROUND <const> = 3000
-local STEP <const> = 1000
---@ Metres a second. Faster than this nobody gets away from where they were put down
-local JUMP <const> = 100.0
---@ The ends after which that is looked at. A script that moves somebody calls release first, which is none of them
-local PLAIN <const> = { put_down = true, freed = true, apart = true }
---@ After these a body can be anywhere
-local MOVED <const> = { script = true, forbidden = true, left = true }
+--@ After these a body can be anywhere, or the server knew where it was
+local ELSEWHERE <const> = { script = true, forbidden = true, left = true, apart = true }
 
 local watching = false
---@ The carrying after which a player is followed
-local followed = {}
 
 local function exempt(hold)
-    Config.FrameworkExempt(hold.target, limits.check + EXEMPT)
+    Config.FrameworkExempt(hold.target, Setup.exempt)
 end
 
 ---@param who integer|nil The other player
@@ -31,54 +20,11 @@ local function tell(playerId, role, who, pose)
     TriggerClientEvent("raven_hold:state", playerId, role, who, pose and pose.index)
 end
 
---@ The last look that found the two together
-local function together(hold, at, now)
-    hold.at, hold.seen = at, now
-end
-
---@ Who was put down is followed for as long as the anti-cheat may still leave them alone. Their own game says where they are, so each
---@ place is compared with the one before: first with where the two were seen together and where the carrier is at the end
----@param at vector3 The carrier at the end
-local function follow(hold, at)
-    local id, bucket = hold.target, GetPlayerRoutingBucket(hold.carrier)
-    local before, since, till = { hold.at, at }, hold.seen, GetGameTimer() + limits.check + EXEMPT + ROUND
-    followed[id] = hold
-    local function step()
-        if followed[id] ~= hold then
-            return
-        end
-        local side, now = not book.of(id) and People.look(id), GetGameTimer()
-        if not side or side.dead ~= hold.dead or side.bucket ~= bucket then
-            followed[id] = nil
-            return
-        end
-        if GetEntityAttachedTo(side.ped) == 0 then
-            local place, gap = GetEntityCoords(side.ped), math.huge
-            for i = 1, #before do
-                gap = math.min(gap, #(place - before[i]))
-            end
-            if gap > JUMP * (now - since) / 1000 then
-                followed[id] = nil
-                return Config.FrameworkFlag(id, ("was suddenly %.0f m away after player %s carried them"):format(gap, hold.carrier))
-            end
-            before, since = { place }, now
-        end
-        if now >= till then
-            followed[id] = nil
-            return
-        end
-        SetTimeout(STEP, step)
-    end
-    SetTimeout(STEP, step)
-end
-
 local function land(hold, reason)
     local carrier = People.ped(hold.carrier)
     local at = carrier and GetEntityCoords(carrier) or hold.at
-    People.land(hold.target, reason == "apart" and hold.at or at, hold.dead and not MOVED[reason])
-    if carrier and limits.report > 0 and PLAIN[reason] then
-        follow(hold, at)
-    end
+    People.land(hold.target, reason == "apart" and hold.at or at, hold.dead and not ELSEWHERE[reason])
+    HoldAfter.follow(hold, reason, at)
 end
 
 --@ reason is one of: put_down, freed, carrier_dead, woke_up, died, apart, cuffed, vehicle, zone, forbidden, taken, left, script
@@ -116,7 +62,7 @@ local function examine(hold, now)
     end
     hold.dead = other.dead
     if not far then
-        together(hold, at, now)
+        HoldAfter.together(hold, at, me.bucket, now)
         exempt(hold)
     end
     HoldRot.look(hold, now)
@@ -211,6 +157,9 @@ local function begin(playerId, targetId, pose, what, forced)
     end
     local ped = People.ped(playerId)
     local why = isForbidden(playerId, targetId) and "forbidden" or not ped and "gone" or nil
+    if not why then
+        HoldAfter.again(targetId)
+    end
     local hold = not why and book.begin(playerId, targetId, pose, what.dead, GetGameTimer())
     if not hold then
         --@ The hook of the one that ended was faster
@@ -220,7 +169,7 @@ local function begin(playerId, targetId, pose, what, forced)
         return why or "taken"
     end
     hold.forced = forced
-    together(hold, GetEntityCoords(ped), hold.since)
+    HoldAfter.together(hold, GetEntityCoords(ped), GetPlayerRoutingBucket(playerId), hold.since)
     HoldQuestions.drop(playerId)
     HoldQuestions.drop(targetId)
     exempt(hold)
@@ -312,6 +261,6 @@ function Desk.leave(playerId)
     HoldQuestions.drop(playerId)
     book.forget(playerId)
     People.forget(playerId)
-    followed[playerId] = nil
+    HoldAfter.forget(playerId)
     HoldRot.forget(playerId)
 end

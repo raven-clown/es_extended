@@ -20,6 +20,8 @@ Setup.limits = HoldCheck.numbers(Config.Limits, {
     check = { 1000, 200, 10000 },
     report = { 40.0, 0, 100000 },
 }, say("Config.Limits"))
+--@ ms the anti-cheat still leaves the movement alone after a look. It ends by itself, also when this resource stops
+Setup.exempt = Setup.limits.check + 2000
 Setup.book = HoldBook.new()
 Setup.forbidden = HoldForbid.new()
 --@ Only the clients use these two, the mistakes are told here
