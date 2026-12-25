@@ -57,6 +57,7 @@
       <div class="soft">{fill(t.type_tier, { type: typeOf(app.config, gang.type).label, tier: gang.tier })}</div>
       <div class="soft">{fill(t.online_of, { on: view.members.filter((m) => m.on).length, count: gang.count, most: gang.most + gang.spares })}</div>
       <Marks {gang} />
+      {#if gang.asks}<div class="marks"><span class="mark accent">{t.logo_waits}</span></div>{/if}
       <Rate {gang} />
       {#if gang.radio && app.on("radio", gang)}{#key gang.id}<Tune {gang} />{/key}{/if}
       {#if gang.notice && write}

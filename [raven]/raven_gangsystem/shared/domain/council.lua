@@ -4,10 +4,10 @@ GangCouncil = {}
 
 local Council = GangCouncil
 
-Council.RIGHTS = { "see", "create", "edit", "disband", "restore", "add", "kick", "rank", "wait", "protect", "log", "story", "score", "points", "reset", "prize" }
+Council.RIGHTS = { "see", "create", "edit", "disband", "restore", "add", "kick", "rank", "wait", "protect", "log", "story", "score", "points", "reset", "prize", "logo" }
 
 --@ The switch a right belongs to
-Council.FEATURE = { wait = "wait", protect = "protect", story = "story", score = "story", points = "ranking", reset = "ranking", prize = "prizes" }
+Council.FEATURE = { wait = "wait", protect = "protect", story = "story", score = "story", points = "ranking", reset = "ranking", prize = "prizes", logo = "logoAsk" }
 
 local known = {}
 for i, name in ipairs(Council.RIGHTS) do

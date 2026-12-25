@@ -293,7 +293,8 @@ function State.info(gang)
     end
     table.sort(marks)
     return {
-        id = gang.id, type = gang.type, name = gang.name, tag = gang.tag, tier = gang.tier, color = gang.color, shape = gang.shape, logo = gang.logo,
+        id = gang.id, type = gang.type, name = gang.name, tag = gang.tag, tier = gang.tier, color = gang.color, shape = gang.shape,
+        logo = GangLogos.address(GangViews.logo(gang)),
         members = gang.main or 0, reserves = gang.spare or 0, leader = gang.leader and gang.leader.identifier or nil, created = gang.created,
         protected = State.on("protect", gang) and gang.protect and gang.protect > os.time() and gang.protect or nil, marks = marks,
     }

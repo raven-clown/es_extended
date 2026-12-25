@@ -95,7 +95,30 @@ local function database(db)
         end
         return rows
     end
-    function D.DatabaseRemoveGang(which) db.gangs[which].removed = true return true end
+    function D.DatabaseRemoveGang(which)
+        local gang = db.gangs[which]
+        gang.removed, gang.logo = true, gang.logo and gang.logo:sub(1, 1) ~= "/" and gang.logo or nil
+        db.logos[which] = nil
+        return true
+    end
+    db.logos, db.files, db.stored = db.logos or {}, db.files or {}, db.stored or {}
+    function D.DatabaseLoadLogos() local out = {} for _, row in pairs(db.logos) do out[#out + 1] = copy(row) end return out end
+    function D.DatabaseSetLogo(gang, entry)
+        pause()
+        if world.logoJam then return false end
+        db.logos[gang] = { gang = gang, changed = entry.changed, wanted = entry.wanted, asked = entry.asked, asked_by = entry.by, asked_name = entry.name }
+        return true
+    end
+    function D.DatabaseAddLogoFile(name, gang, now) pause() db.files[name] = { gang = gang, at = now } return true end
+    function D.DatabaseLooseLogos(limit)
+        local out = {}
+        for name, file in pairs(db.files) do
+            local gang, row = db.gangs[file.gang], db.logos[file.gang]
+            if (not gang or gang.logo ~= "/" .. name) and (not row or row.wanted ~= "/" .. name) and #out < limit then out[#out + 1] = name end
+        end
+        return out
+    end
+    function D.DatabaseDropLogoFile(name) db.files[name] = nil end
     function D.DatabaseClearWait(identifier) for _, p in ipairs(db.past) do if p.identifier == identifier then p.wait = 0 end end return true end
     local function fits(text, most) assert(not text or utf8.len(text) <= most, "Data too long") end
     function D.DatabaseWrite(e) fits(e.target, 80) db.history[#db.history + 1] = copy(e) end
@@ -483,6 +506,24 @@ local function tags()
     return { set = function(_, player, options) world.tags[player] = options.tag and options.tag .. (options.color or "") or nil return true end }
 end
 
+local function bank()
+    local account = world.account
+    return {
+        getBalance = function(_, name) return account.money[name] end,
+        remove = function(_, name, amount, options)
+            account.asked = (account.asked or 0) + 1
+            while account.stuck do Wait(0) end
+            if account.jam then return false, account.jam end
+            if account.refs[options.ref] then return true, account.refs[options.ref] end
+            if (account.money[name] or 0) < amount then return false, "no_money" end
+            account.money[name] = account.money[name] - amount
+            account.refs[options.ref] = amount
+            account.note = options.note
+            return true, 1
+        end,
+    }
+end
+
 local function mapOf(id)
     local squad, out = world.squad.list["gang:" .. id], {}
     for player in pairs(squad and squad.members or {}) do out[#out + 1] = player end
@@ -507,11 +548,18 @@ local function boot(players, change, db)
     Citizen, Config = nil, nil
     GetCurrentResourceName = function() return "raven_gangsystem" end
     GetInvokingResource = function() return "other" end
-    GetConvar = function(_, fallback) return fallback end
+    world.convars = { web_baseUrl = "gangs-abc123.users.cfx.re" }
+    GetConvar = function(name, fallback) return world.convars[name] or fallback end
+    world.account = { state = "started", money = {}, refs = {} }
+    SetHttpHandler = function(fn) world.http = fn end
+    GetResourcePath = function() return "/res" end
+    SaveResourceFile = function(_, path, data) if world.full then return false end world.db.stored[path] = data return 1 end
+    LoadResourceFile = function(_, path) return world.db.stored[path] end
+    os.remove = function(path) path = path:gsub("^/res/", "") local was = world.db.stored[path] world.db.stored[path] = nil return was ~= nil or nil end
     world.garage = { state = "started", ready = true, cars = db and db.cars_there or {} }
     world.vault = { state = db and db.vault_state or "started", kinds = { gang = { label = "Gang vault", icon = "users", levels = 4 }, gang_boss = { label = "Leaders' vault", levels = 4 } }, used = {}, lines = {} }
     world.squad, world.radio, world.tags = { state = "started", list = {} }, { state = "started", may = {}, on = {} }, {}
-    local states = { raven_garage = world.garage, raven_vault = world.vault, raven_squad = world.squad, raven_radiolist = world.radio }
+    local states = { raven_garage = world.garage, raven_vault = world.vault, raven_squad = world.squad, raven_radiolist = world.radio, raven_banking = world.account }
     GetResourceState = function(name) return states[name] and states[name].state or (name == "raven_logs" or name == "raven_playersname") and "started" or "missing" end
     AddEventHandler = function(name, fn)
         world.events[name] = world.events[name] or {}
@@ -576,7 +624,7 @@ local function boot(players, change, db)
     exports = setmetatable({}, {
         __call = function(_, name, fn) world.exported[name] = fn end,
         __index = function(_, name)
-            local others = { raven_garage = garage, raven_vault = vaults, raven_squad = squads, raven_radiolist = radios, raven_playersname = tags }
+            local others = { raven_garage = garage, raven_vault = vaults, raven_squad = squads, raven_radiolist = radios, raven_playersname = tags, raven_banking = bank }
             if others[name] then return others[name]() end
             if name == "raven_logs" then return { log = function(_, entry) world.logs[#world.logs + 1] = entry end } end
             return {
@@ -604,20 +652,21 @@ local function boot(players, change, db)
         end,
     })
     for _, path in ipairs({
-        "raven_lib/shared/domain/notice.lua", "raven_lib/adapters/hooks.lua", "raven_gangsystem/config/config.general.lua", "raven_gangsystem/config/config.members.lua",
+        "raven_lib/shared/domain/notice.lua", "raven_lib/adapters/hooks.lua", "raven_gangsystem/config/config.general.lua", "raven_gangsystem/config/config.logo.lua", "raven_gangsystem/config/config.members.lua",
         "raven_gangsystem/config/config.council.lua", "raven_gangsystem/config/config.story.lua", "raven_gangsystem/config/config.garage.lua", "raven_gangsystem/config/config.vault.lua", "raven_gangsystem/config/config.together.lua",
         "raven_gangsystem/config/config.shop.lua", "raven_gangsystem/config/config.welfare.lua", "raven_gangsystem/config/config.ranking.lua", "raven_gangsystem/config/config.types.lua", "raven_gangsystem/config/types/family.lua", "raven_gangsystem/config/types/gang.lua",
         "raven_gangsystem/config/types/lady.lua", "raven_gangsystem/config/types/mc.lua", "raven_gangsystem/config/config.locale.lua", "raven_gangsystem/config/config.events.lua",
         "raven_gangsystem/shared/domain/limits.lua", "raven_gangsystem/shared/domain/text.lua", "raven_gangsystem/shared/domain/goods.lua", "raven_gangsystem/shared/domain/welfare.lua", "raven_gangsystem/shared/domain/ranking.lua", "raven_gangsystem/shared/domain/kinds.lua", "raven_gangsystem/shared/domain/deeds.lua", "raven_gangsystem/shared/domain/council.lua", "raven_gangsystem/shared/domain/story.lua", "raven_gangsystem/shared/domain/cars.lua",
-        "raven_gangsystem/shared/domain/window.lua", "raven_gangsystem/config/functions/config.framework.server.lua", "raven_gangsystem/config/functions/config.functions.server.lua", "raven_gangsystem/config/functions/config.garage.server.lua",
+        "raven_gangsystem/shared/domain/logo.lua", "raven_gangsystem/shared/domain/window.lua", "raven_gangsystem/config/functions/config.framework.server.lua", "raven_gangsystem/config/functions/config.functions.server.lua", "raven_gangsystem/config/functions/config.garage.server.lua",
         "raven_gangsystem/config/functions/config.vault.server.lua", "raven_gangsystem/config/functions/config.together.server.lua",
+        "raven_gangsystem/config/functions/config.bank.server.lua", "raven_gangsystem/shared/domain/sign.lua", "raven_gangsystem/config/functions/config.logos.server.lua",
         "raven_gangsystem/shared/domain/book.lua", "raven_gangsystem/shared/domain/rules.lua", "raven_gangsystem/shared/domain/vault.lua", "raven_gangsystem/shared/domain/together.lua",
     }) do
         load_module(path)
     end
     for name, fn in pairs(database(world.db)) do Config[name] = fn end
     if change then change(Config) end
-    for _, name in ipairs({ "state", "views", "cards", "stories", "cars", "vault", "together", "goods", "shop", "welfare", "ranking", "rewards", "market", "gangs", "council", "clock", "main", "exports" }) do
+    for _, name in ipairs({ "state", "logos", "views", "cards", "stories", "cars", "vault", "together", "goods", "shop", "welfare", "ranking", "rewards", "market", "gangs", "council", "clock", "main", "exports" }) do
         load_module("raven_gangsystem/server/" .. name .. ".lua")
     end
     world.sent = {}
@@ -898,6 +947,15 @@ test("wrong_numbers_and_places_give_nobody_more", function()
     eq({ GangLimits.places(nil), GangLimits.places({}) }, { nil, nil })
     eq(#GangLimits.places({ { coords = { x = 1.0 } }, { radius = 3.0 } }), 1)
     eq(#GangLimits.places("everywhere"), 0)
+end)
+
+test("wrong_numbers_for_logos_never_make_them_free_or_larger", function()
+    boot(PEOPLE(), function(config)
+        config.Logo = { side = 256, least = 400, size = 99999, price = -5, from = "bnak", days = "week", hourly = 0 }
+    end)
+    local L = Config.Logo
+    eq({ L.side, L.least, L.size, L.price, L.from, L.days, L.hourly }, { 256, 256, 512, 25000, "gang", 7, 10 })
+    eq(#GangState.problems >= 6, true)
 end)
 
 test("items_never_go_to_another_character_of_the_player", function()
@@ -3625,6 +3683,446 @@ test("a_type_of_the_server_can_be_a_prize", function()
     eq({ act(ROOT, "o_prizes", "gang", prize) }, { true })
 end)
 
+--@ A PNG with the right parts. Whether they unpack is for the page, the server reads only what they say
+local function png(side, more)
+    local function part(name, data) return string.pack(">I4", #data) .. name .. data .. "\0\0\0\0" end
+    return "\x89PNG\r\n\x1a\n" .. part("IHDR", string.pack(">I4I4BBBBB", side, side, 8, 6, 0, 0, 0)) .. part("IDAT", "\x78\x9c" .. (more or "x"):rep(40)) .. part("IEND", "")
+end
+
+local BIG <const>, SMALL <const> = png(512), png(160)
+
+local function logos(list, change)
+    return function(config)
+        config.LogoBy = "leader"
+        config.Features.logo = true
+        for _, name in ipairs(list) do config.Features[name] = true end
+        if change then change(config) end
+    end
+end
+
+---@return integer status, string|nil logo, string|nil why, table answer
+local function request(method, path, body, headers)
+    local answer = {}
+    world.http({
+        method = method, path = path, headers = headers or { ["Content-Length"] = body and tostring(#body) or nil },
+        setDataHandler = function(fn) answer.read = true fn(body) end,
+    }, { writeHead = function(status, head) answer.status, answer.head = status, head end, send = function(text) answer.body = text end })
+    local value = answer.body and answer.body:find("^json") and json.decode(answer.body) or {}
+    return answer.status, value.logo, value.why, answer
+end
+
+local function upload(player, gang, big, small, office)
+    big, small = big or BIG, small or SMALL
+    local key, why = act(player, office and "o_logo_ticket" or "logo_ticket", gang, #big, #small)
+    if not key then return nil, why end
+    local _, logo, no = request("POST", "/up/" .. key, big .. small)
+    return logo, no
+end
+
+local function stored()
+    local out = 0
+    for _ in pairs(world.db.stored) do out = out + 1 end
+    return out
+end
+
+local function gangOf(id) return GangState.book.gangs[id] end
+
+--@ Old files go in the line of the gangs behind the change that made them old, so that has to be over before the next one
+local once = act
+local function act(...)
+    local value, why = once(...)
+    run(3)
+    return value, why
+end
+
+local function later()
+    world.ms = world.ms + 700000
+    GangLogos.sweep()
+    run(3)
+end
+
+test("a_logo_is_uploaded_saved_and_read_by_everybody", function()
+    boot(PEOPLE(), logos({ "logoUpload" }))
+    local id = found(1)
+    local logo = upload(1, id)
+    eq({ GangLogo.name(logo) ~= nil, stored(), gangOf(id).logo }, { true, 2 })
+    eq({ act(1, "edit", id, { logo = logo }) }, { true })
+    eq({ gangOf(id).logo, world.db.gangs[id].logo }, { logo, logo })
+    local address = "https://gangs-abc123.users.cfx.re/raven_gangsystem/logo" .. logo .. ".png"
+    eq({ world.exported.getGang(1).logo, world.exported.getInfo(id).logo }, { address, address })
+    local status, _, _, answer = request("GET", "/logo" .. logo .. ".png")
+    eq({ status, answer.body == BIG, answer.head["Content-Type"] }, { 200, true, "image/png" })
+    eq({ select(4, request("GET", "/logo" .. logo .. "_s.png")).body == SMALL }, { true })
+    for _, path in ipairs({ "/logo/aaaaaaaaaaaa.png", "/logo/../config/config.general.lua", "/", "/up/abc" }) do eq({ path, (request("GET", path)) }, { path, 404 }) end
+    boot(PEOPLE(), logos({ "logoUpload" }), world.db)
+    eq(gangOf(id).logo, logo)
+end)
+
+test("a_fake_or_wrong_file_is_refused_by_the_server", function()
+    boot(PEOPLE(), logos({ "logoUpload" }))
+    local id = found(1)
+    for _, case in ipairs({
+        { ("a"):rep(200), SMALL, "logo_type" }, { "\xff\xd8\xff\xe0" .. ("x"):rep(200), SMALL, "logo_type" }, { png(256), SMALL, "logo_small" },
+        { png(1024), SMALL, "logo_shape" }, { BIG, ("a"):rep(200), "logo_type" }, { BIG, png(512), "logo_shape" },
+    }) do
+        eq({ case[3], upload(1, id, case[1], case[2]) }, { case[3], nil, case[3] })
+    end
+    eq({ stored(), next(world.db.files) }, { 0 })
+end)
+
+test("a_file_that_is_too_large_is_never_read", function()
+    boot(PEOPLE(), logos({ "logoUpload" }))
+    local id = found(1)
+    eq({ act(1, "logo_ticket", id, 512 * 1024 + 1, 100) }, { nil, "logo_big" })
+    eq({ act(1, "logo_ticket", id, 1000, 97 * 1024) }, { nil, "logo_big" })
+    for _, bad in ipairs({ -5, 0, 1.5, "100", true }) do eq({ act(1, "logo_ticket", id, bad, 100) }, { nil, "logo_big" }) end
+    for _, case in ipairs({ { ["Content-Length"] = "99999999" }, { ["content-length"] = "1" }, {}, { ["Transfer-Encoding"] = "chunked", ["Content-Length"] = tostring(#BIG + #SMALL) } }) do
+        local key = act(1, "logo_ticket", id, #BIG, #SMALL)
+        local status, _, _, answer = request("POST", "/up/" .. key, BIG .. SMALL, case)
+        eq({ status == 413 or status == 411, answer.read, (request("POST", "/up/" .. key, BIG .. SMALL)) }, { true, nil, 404 })
+    end
+    local key = act(1, "logo_ticket", id, #BIG, #SMALL)
+    local status, logo, why = request("POST", "/up/" .. key, BIG, { ["Content-Length"] = tostring(#BIG + #SMALL) })
+    eq({ status, why, logo }, { 400, "logo_type" })
+end)
+
+test("a_ticket_works_once_for_a_short_time_and_for_one_gang", function()
+    boot(PEOPLE(), logos({ "logoUpload" }))
+    local id = found(1)
+    local other = world.exported.create({ type = "gang", tier = "A", name = "Second", tag = "SEC" }, 2)
+    local key = act(1, "logo_ticket", id, #BIG, #SMALL)
+    world.ms = world.ms + 30001
+    eq((request("POST", "/up/" .. key, BIG .. SMALL)), 404)
+    local first = act(1, "logo_ticket", id, #BIG, #SMALL)
+    local second = act(1, "logo_ticket", id, #BIG, #SMALL)
+    eq({ (request("POST", "/up/" .. first, BIG .. SMALL)), (request("POST", "/up/" .. second, BIG .. SMALL)), (request("POST", "/up/" .. second, BIG .. SMALL)) }, { 404, 200, 404 })
+    local logo = upload(1, id)
+    eq({ act(2, "edit", other, { logo = logo }) }, { nil, "logo_again" })
+    eq({ act(2, "logo_ticket", id, #BIG, #SMALL) }, { nil, "no_gang" })
+    join(id, 1, 3)
+    eq(act(3, "logo_ticket", id, #BIG, #SMALL), nil)
+    eq({ act(1, "edit", id, { logo = "/aaaaaaaaaaaa" }) }, { nil, "logo_again" })
+    world.ms = world.ms + 600001
+    eq({ act(1, "edit", id, { logo = logo }) }, { nil, "logo_again" })
+end)
+
+test("uploads_have_a_limit_for_each_player", function()
+    boot(PEOPLE(), logos({ "logoUpload" }, function(config) config.Logo.hourly = 3 end))
+    local id = found(1)
+    for _ = 1, 2 do eq(upload(1, id) ~= nil, true) end
+    eq({ upload(1, id, ("a"):rep(200)) }, { nil, "logo_type" })
+    eq({ upload(1, id) }, { nil, "logo_hourly" })
+    world.ms = world.ms + 3600001
+    eq(upload(1, id) ~= nil, true)
+end)
+
+test("files_nobody_uses_go_and_the_one_in_use_stays", function()
+    boot(PEOPLE(), logos({ "logoUpload" }, function(config) config.EditHours = 0 end))
+    local id = found(1)
+    local first = upload(1, id)
+    act(1, "edit", id, { logo = first })
+    local second = upload(1, id)
+    act(1, "edit", id, { logo = second })
+    upload(1, id)
+    eq(stored(), 6)
+    later()
+    eq({ stored(), gangOf(id).logo, world.db.stored["uploads" .. second .. ".png"] ~= nil }, { 2, second, true })
+    eq({ act(1, "edit", id, { logo = "" }) }, { true })
+    eq({ stored(), next(world.db.files), world.exported.getInfo(id).logo }, { 0 })
+end)
+
+test("a_gang_that_can_come_back_keeps_its_logo_until_it_is_gone_for_good", function()
+    boot(PEOPLE(), logos({ "logoUpload" }))
+    local id = found(1)
+    act(1, "edit", id, { logo = upload(1, id) })
+    eq({ world.exported.disband(id) }, { true })
+    later()
+    eq(stored(), 2)
+    eq(Gangs.remove(id), true)
+    later()
+    eq({ stored(), world.db.gangs[id].logo }, { 0 })
+end)
+
+test("a_disk_that_is_full_saves_no_logo_and_costs_nothing", function()
+    boot(PEOPLE(), logos({ "logoUpload", "logoFee" }))
+    local id = found(1)
+    world.account.money["gang:" .. id] = 50000
+    world.full = true
+    eq({ upload(1, id) }, { nil, "failed" })
+    eq({ world.account.money["gang:" .. id], next(world.db.files), #world.said }, { 50000, nil, 1 })
+end)
+
+test("a_new_logo_is_paid_from_the_account_of_the_gang", function()
+    boot(PEOPLE(), logos({ "logoUpload", "logoFee" }, function(config) config.EditHours = 0 end))
+    local id = found(1)
+    eq({ upload(1, id) }, { nil, "no_bank" })
+    world.account.money["gang:" .. id] = 24999
+    eq({ upload(1, id) }, { nil, "no_money_gang" })
+    world.account.money["gang:" .. id] = 60000
+    local logo = upload(1, id)
+    eq(world.account.money["gang:" .. id], 60000)
+    eq({ act(1, "edit", id, { logo = logo }), world.account.money["gang:" .. id], world.account.note }, { true, 35000, "New logo" })
+    eq({ act(1, "edit", id, { logo = logo }) }, { nil, "same" })
+    eq({ act(1, "edit", id, { name = "Other Hawks" }), act(1, "edit", id, { logo = "" }) }, { true, true })
+    eq(world.account.money["gang:" .. id], 35000)
+end)
+
+test("a_logo_that_could_not_be_saved_or_paid_is_as_before", function()
+    boot(PEOPLE(), logos({ "logoUpload", "logoFee", "logoWait" }))
+    local id = found(1)
+    local account = "gang:" .. id
+    world.account.money[account] = 60000
+    local logo = upload(1, id)
+    local save = Config.DatabaseSetGang
+    Config.DatabaseSetGang = function() return false end
+    eq({ act(1, "edit", id, { logo = logo }) }, { nil, "failed" })
+    eq({ world.account.money[account], gangOf(id).logo }, { 60000 })
+    Config.DatabaseSetGang = save
+    world.account.jam = "no_money"
+    eq({ act(1, "edit", id, { logo = logo, name = "New Hawks" }) }, { nil, "no_money_gang" })
+    eq({ gangOf(id).logo, gangOf(id).name, world.db.gangs[id].logo, world.db.gangs[id].name, GangLogos.till(gangOf(id)) }, { nil, "The Hawks", nil, "The Hawks" })
+    world.account.jam, world.account.state = nil, "stopped"
+    eq({ act(1, "edit", id, { logo = logo }) }, { nil, "no_bank" })
+    world.account.state = "started"
+    eq({ act(1, "edit", id, { logo = logo }), world.account.money[account] }, { true, 35000 })
+end)
+
+test("a_member_pays_with_their_own_money_when_the_config_says_so", function()
+    boot(PEOPLE(), logos({ "logoUpload", "logoFee" }, function(config) config.Logo.from = "bank" end))
+    local id = found(1)
+    eq({ upload(1, id) }, { nil, "no_money" })
+    world.players[1].bank = 30000
+    eq({ act(1, "edit", id, { logo = upload(1, id) }), world.players[1].bank, world.account.asked }, { true, 5000 })
+end)
+
+test("the_next_logo_waits_and_the_council_does_not", function()
+    boot(PEOPLE(), logos({ "logoUpload", "logoWait" }, function(config) config.EditHours = 0 end))
+    local id = found(1)
+    eq({ act(1, "edit", id, { logo = upload(1, id) }) }, { true })
+    eq({ upload(1, id) }, { nil, "logo_wait" })
+    eq({ act(1, "edit", id, { name = "Late Hawks" }) }, { true })
+    eq(look(1, "own", id).own.gang.logoTill, NOW + 7 * 86400)
+    boot(PEOPLE(), logos({ "logoUpload", "logoWait" }, function(config) config.EditHours = 0 end), world.db)
+    eq({ upload(1, id) }, { nil, "logo_wait" })
+    local logo = upload(9, id, nil, nil, true)
+    eq({ act(9, "o_edit", id, { logo = logo }), gangOf(id).logo }, { true, logo })
+    world.clock = NOW + 7 * 86400
+    eq(upload(1, id) ~= nil, true)
+    os.time = real_time
+end)
+
+test("a_logo_waits_for_the_council_and_is_paid_with_the_yes", function()
+    boot(PEOPLE(), logos({ "logoUpload", "logoFee", "logoWait", "logoAsk" }))
+    local id = found(1)
+    local account = "gang:" .. id
+    world.account.money[account] = 30000
+    local logo = upload(1, id)
+    eq({ act(1, "edit", id, { logo = logo }) }, { true })
+    eq({ gangOf(id).logo, world.account.money[account], world.db.logos[id].wanted }, { nil, 30000, logo })
+    eq({ world.exported.getInfo(id).logo, look(1, "own", id).own.gang.asks.logo, look(9, "office", id).gang.asks.by }, { nil, logo, "Ann" })
+    for _, row in ipairs(look(2, "board").rows) do eq(row.asks, nil) end
+    eq({ act(1, "edit", id, { logo = logo }) }, { nil, "same" })
+    eq({ act(9, "o_logo", id, true, "/aaaaaaaaaaaa") }, { nil, "logo_other" })
+    eq({ act(1, "o_logo", id, true, logo) }, { nil, "no_council" })
+    world.account.money[account] = 10
+    eq({ act(9, "o_logo", id, true, logo) }, { nil, "no_money_gang" })
+    world.account.money[account] = 30000
+    boot(PEOPLE(), logos({ "logoUpload", "logoFee", "logoWait", "logoAsk" }), world.db)
+    world.account.money[account] = 30000
+    eq({ act(9, "o_logo", id, true, logo) }, { true })
+    eq({ gangOf(id).logo, world.account.money[account], world.db.logos[id].wanted, stored() }, { logo, 5000, nil, 2 })
+    eq({ act(9, "o_logo", id, true, logo) }, { nil, "logo_other" })
+    eq({ upload(1, id) }, { nil, "logo_wait" })
+    os.time = real_time
+end)
+
+test("a_no_of_the_council_or_a_change_of_mind_costs_nothing", function()
+    boot(PEOPLE(), logos({ "logoUpload", "logoFee", "logoAsk" }))
+    local id = found(1)
+    local account = "gang:" .. id
+    world.account.money[account] = 30000
+    act(1, "edit", id, { logo = upload(1, id) })
+    eq({ act(9, "o_logo", id, false, GangLogos.wanted(gangOf(id))) }, { true })
+    later()
+    eq({ gangOf(id).logo, world.account.money[account], stored(), GangLogos.wanted(gangOf(id)) }, { nil, 30000, 0 })
+    act(1, "edit", id, { logo = upload(1, id) })
+    local first = GangLogos.wanted(gangOf(id))
+    act(1, "edit", id, { logo = upload(1, id) })
+    later()
+    eq({ GangLogos.wanted(gangOf(id)) ~= first, stored() }, { true, 2 })
+    eq({ act(9, "o_logo", id, true, first) }, { nil, "logo_other" })
+    eq({ act(1, "logo_back", id), stored(), world.account.money[account] }, { true, 0, 30000 })
+    eq({ act(1, "logo_back", id) }, { nil, "same" })
+end)
+
+test("somebody_who_left_the_gang_does_not_pay_for_its_logo", function()
+    boot(PEOPLE(), logos({ "logoUpload", "logoFee", "logoAsk" }, function(config) config.Logo.from = "bank" end))
+    local id = found(1)
+    join(id, 1, 2)
+    world.players[1].bank, world.players[2].bank = 30000, 30000
+    local logo = upload(1, id)
+    eq({ act(1, "edit", id, { logo = logo }) }, { true })
+    eq({ world.exported.setLeader(id, 2) }, { true })
+    eq({ world.exported.removeMember(id, 1, "") }, { true })
+    eq({ act(9, "o_logo", id, true, logo) }, { nil, "logo_payer" })
+    eq({ world.players[1].bank, gangOf(id).logo }, { 30000 })
+    eq({ act(9, "o_logo", id, false, logo) }, { true })
+end)
+
+test("a_logo_the_council_put_on_does_not_wait_again_later", function()
+    boot(PEOPLE(), logos({ "logoFee", "logoAsk" }, function(config) config.Logos = { "wolf.png", "bear.png" } config.EditHours = 0 end))
+    local id = found(1)
+    world.account.money["gang:" .. id] = 60000
+    eq({ act(1, "edit", id, { logo = "wolf.png" }) }, { true })
+    eq({ act(9, "o_edit", id, { logo = "wolf.png" }) }, { true })
+    eq({ act(1, "edit", id, { logo = "" }) }, { true })
+    eq({ GangLogos.wanted(gangOf(id)), world.db.logos[id].wanted, act(9, "o_logo", id, true, "wolf.png") }, { nil, nil, nil, "logo_other" })
+    act(1, "edit", id, { logo = "wolf.png" })
+    eq({ act(9, "o_edit", id, { logo = "bear.png" }), GangLogos.wanted(gangOf(id)) }, { true, "wolf.png" })
+end)
+
+test("an_old_database_file_starts_while_logos_are_off", function()
+    local lost = function(config) config.DatabaseLoadLogos = nil config.DatabaseLooseLogos = nil end
+    boot(PEOPLE(), lost)
+    eq({ GangState.ready, world.said }, { true, {} })
+end)
+
+test("a_file_a_gang_still_has_here_is_never_removed", function()
+    boot(PEOPLE(), logos({ "logoUpload", "logoFee" }, function(config) config.EditHours = 0 end))
+    local id = found(1)
+    world.account.money["gang:" .. id] = 90000
+    local first = upload(1, id)
+    eq({ act(1, "edit", id, { logo = first }) }, { true })
+    local second = upload(1, id)
+    local save, times = Config.DatabaseSetGang, 0
+    Config.DatabaseSetGang = function(...) times = times + 1 if times == 2 then return false end return save(...) end
+    world.account.jam = "no_money"
+    eq({ act(1, "edit", id, { logo = second }) }, { nil, "no_money_gang" })
+    Config.DatabaseSetGang = save
+    eq({ gangOf(id).logo, world.db.gangs[id].logo }, { first, second })
+    later()
+    eq({ world.db.stored["uploads" .. first .. ".png"] ~= nil, (request("GET", "/logo" .. first .. ".png")) }, { true, 200 })
+end)
+
+test("a_logo_that_went_while_a_hook_waited_is_not_put_on", function()
+    boot(PEOPLE(), logos({ "logoUpload" }, function(config) config.EditHours = 0 end))
+    local id = found(1)
+    local first = upload(1, id)
+    act(1, "edit", id, { logo = first })
+    later()
+    local second = upload(1, id)
+    local open = false
+    Config.Hooks.WillName = function() while not open do Wait(0) end return true end
+    local got
+    CreateThread(function() got = { Gangs.edit({ script = true, name = "x", may = function() end }, gangOf(id), { logo = first, name = "Other Hawks" }) } end)
+    eq({ act(1, "edit", id, { logo = second }) }, { true })
+    later()
+    open = true
+    run(5)
+    eq({ got[2], gangOf(id).logo, gangOf(id).name }, { "logo_again", second, "The Hawks" })
+    Config.Hooks.WillName = nil
+end)
+
+test("a_bank_without_an_answer_is_asked_again_and_never_takes_twice", function()
+    boot(PEOPLE(), logos({ "logoFee" }, function(config) config.Logos = { "wolf.png" } end))
+    local id = found(1)
+    local account = "gang:" .. id
+    world.account.money[account] = 30000
+    world.account.jam = "database"
+    act(1, "edit", id, { logo = "wolf.png" })
+    run(4)
+    eq({ gangOf(id).logo, world.account.money[account], world.said }, { "wolf.png", 30000, {} })
+    world.account.jam = nil
+    run(4)
+    eq({ world.account.money[account], world.said }, { 5000, {} })
+    local asked = world.account.asked
+    run(20)
+    eq({ world.account.money[account], world.account.asked }, { 5000, asked })
+end)
+
+test("a_bank_that_never_answers_does_not_hold_up_the_others", function()
+    boot(PEOPLE(), logos({ "logoFee" }, function(config) config.Logos = { "wolf.png" } end))
+    local id = found(1)
+    world.account.money["gang:" .. id] = 30000
+    world.account.stuck = true
+    act(1, "edit", id, { logo = "wolf.png" })
+    eq(gangOf(id).logo, nil)
+    world.ms = world.ms + 5001
+    run(3)
+    eq(gangOf(id).logo, "wolf.png")
+    eq(type(world.exported.create({ type = "gang", tier = "A", name = "Second", tag = "SEC" }, 2)), "number")
+    for _ = 1, 8 do world.ms = world.ms + 5001 run(3) end
+    eq(#world.said, 1)
+end)
+
+test("a_gang_founded_with_a_logo_waits_for_the_next_one", function()
+    boot(PEOPLE(), logos({ "logoWait" }, function(config) config.Logos = { "wolf.png", "bear.png" } config.EditHours = 0 config.Features.create = true config.Create.price = 0 end))
+    local id = act(1, "create", { type = "gang", name = "Mine", tag = "MIN", logo = "wolf.png" })
+    eq({ gangOf(id).logo, act(1, "edit", id, { logo = "bear.png" }) }, { "wolf.png", nil, "logo_wait" })
+    eq({ act(9, "o_edit", id, { logo = "bear.png" }) }, { true })
+end)
+
+test("a_logo_does_not_wait_when_what_came_with_it_was_not_saved", function()
+    boot(PEOPLE(), logos({ "logoAsk" }, function(config) config.Logos = { "wolf.png", "bear.png" } config.EditHours = 0 end))
+    local id = found(1)
+    act(1, "edit", id, { logo = "wolf.png" })
+    local save = Config.DatabaseSetGang
+    Config.DatabaseSetGang = function() return false end
+    eq({ act(1, "edit", id, { logo = "bear.png", name = "Other Hawks" }) }, { nil, "failed" })
+    Config.DatabaseSetGang = save
+    eq({ GangLogos.wanted(gangOf(id)), world.db.logos[id].wanted, look(1, "own", id).own.gang.asks.by }, { "wolf.png", "wolf.png", "Ann" })
+    eq({ act(1, "edit", id, { logo = "bear.png", name = "Other Hawks" }), GangLogos.wanted(gangOf(id)), gangOf(id).name }, { true, "bear.png", "Other Hawks" })
+end)
+
+test("many_readers_wait_for_a_slow_store_and_unknown_names_never_reach_it", function()
+    boot(PEOPLE(), logos({ "logoUpload" }))
+    local id = found(1)
+    local logo = upload(1, id)
+    act(1, "edit", id, { logo = logo })
+    local open, asked = false, 0
+    Config.LogoRead = function() asked = asked + 1 while not open do Wait(0) end return "data" end
+    local answers = {}
+    for i = 1, 40 do
+        world.http({ method = "GET", path = "/logo" .. logo .. ".png", headers = {} }, { writeHead = function(status) answers[i] = status end, send = function() end })
+    end
+    eq({ asked, next(answers) }, { 32 })
+    eq({ (request("GET", "/logo/aaaaaaaaaaaa.png")), asked }, { 404, 32 })
+    open = true
+    run(5)
+    for i = 1, 40 do eq({ i, answers[i] }, { i, 200 }) end
+end)
+
+test("each_switch_of_the_logos_takes_away_only_its_own", function()
+    boot(PEOPLE(), logos({}))
+    local id = found(1)
+    eq({ world.http, act(1, "logo_ticket", id, #BIG, #SMALL) }, { nil, nil, "cannot" })
+    eq({ act(9, "o_logo_ticket", id, #BIG, #SMALL) }, { nil, "cannot" })
+    eq({ act(1, "logo_back", id) }, { nil, "no_right" })
+    eq(act(9, "o_logo", id, true, "/aaaaaaaaaaaa"), nil)
+    boot(PEOPLE(), logos({ "logoUpload" }))
+    id = found(1)
+    local logo = upload(1, id)
+    act(1, "edit", id, { logo = logo })
+    eq(GangLogos.till(gangOf(id)), nil)
+    boot(PEOPLE(), logos({}), world.db)
+    eq({ look(1, "own", id).own.gang.logo, world.exported.getInfo(id).logo, stored() }, { nil, nil, 2 })
+    boot(PEOPLE(), nil, world.db)
+    eq({ world.said, world.exported.getInfo(id).logo }, { {} })
+end)
+
+test("the_logo_of_others_only_follows_a_known_address", function()
+    boot(PEOPLE(), logos({ "logoUpload" }))
+    local id = found(1)
+    local logo = upload(1, id)
+    act(1, "edit", id, { logo = logo })
+    world.convars.web_baseUrl = ""
+    eq({ world.exported.getInfo(id).logo, #world.said }, { nil, 0 })
+    world.ms = world.ms + 200000
+    eq({ world.exported.getInfo(id).logo, world.exported.getInfo(id).logo, #world.said }, { nil, nil, 1 })
+    Config.Logo.url = "https://gangs.example.com/raven_gangsystem"
+    eq(world.exported.getInfo(id).logo, "https://gangs.example.com/raven_gangsystem/logo" .. logo .. ".png")
+end)
+
 test("every_query_gets_as_many_values_as_it_asks_for", function()
     local wrong, asked = {}, 0
     local function check(query, values)
@@ -3727,6 +4225,13 @@ test("every_query_gets_as_many_values_as_it_asks_for", function()
     Config.DatabaseRide({ gang = 1, plate = "A", at = 1, what = 1 })
     Config.DatabaseRides(1, "A", nil, 20)
     Config.DatabaseCleanRides(1, 10)
+    Config.DatabaseLoadLogos()
+    Config.DatabaseSetLogo(1, { changed = 1 })
+    Config.DatabaseSetLogo(1, { wanted = "/k3f0x9a2m7qd", asked = 1, by = "a", name = "Ann" })
+    Config.DatabaseAddLogoFile("k3f0x9a2m7qd", 1, 1)
+    Config.DatabaseLooseLogos(500)
+    Config.DatabaseDropLogoFile("k3f0x9a2m7qd")
+    Config.DatabaseRemoveGang(1)
     Config.DatabaseCards("a")
     Config.DatabaseSetCard("a", "b", 1)
     Config.DatabaseSetCard("a", "b", 0)

@@ -30,7 +30,8 @@ end
 
 ---@param kinds table From GangKinds.build
 ---@param runs fun(resource: string): boolean
-function Window.build(config, kinds, runs)
+---@param own string|nil The address of this resource for this player
+function Window.build(config, kinds, runs, own)
     local on = kinds.features
     local rights = {}
     for i = 1, #kinds.rights do
@@ -137,6 +138,18 @@ function Window.build(config, kinds, runs)
         }
     end
 
+    local logo
+    if on.logo then
+        local rules = config.Logo
+        local base, here = GangLogo.base(rules, own)
+        logo = {
+            base = base, days = on.logoWait and rules.days or nil, price = on.logoFee and rules.price or nil, from = on.logoFee and rules.from or nil,
+        }
+        if on.logoUpload then
+            logo.up, logo.side, logo.least, logo.size, logo.small, logo.smallSize = here, rules.side, rules.least, rules.size, GangLogo.SMALL, GangLogo.SMALL_KB
+        end
+    end
+
     local councilOff = {}
     for right, feature in pairs(GangCouncil.FEATURE) do
         if not on[feature] then
@@ -158,7 +171,7 @@ function Window.build(config, kinds, runs)
         features = features, theme = (Window.theme(config.Theme)), scale = tonumber(config.Scale) or 1.0, sounds = config.Sounds == true,
         columns = { joined = config.Columns.joined == true, seen = config.Columns.seen == true and on.seen, sex = config.Columns.sex == true },
         name = config.Name, tag = config.Tag, notice = config.NoticeLength, reason = config.ReasonLength, editHours = config.EditHours,
-        colors = colors, shapes = config.Shapes, logos = on.logo and config.Logos or {}, logoBy = config.LogoBy,
+        colors = colors, shapes = config.Shapes, logos = on.logo and config.Logos or {}, logoBy = config.LogoBy, logo = logo,
         marks = marks, rights = rights, types = types, create = create, perType = config.OnePerType == true, keep = config.KeepDisbanded,
         invite = on.invite and { id = config.Invite.id == true, distance = config.Invite.distance } or nil,
         wait = on.wait and config.Wait or nil, leaderPast = on.profile and config.LeaderSeesPast == true,

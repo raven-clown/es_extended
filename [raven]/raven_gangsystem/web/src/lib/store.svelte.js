@@ -1,4 +1,5 @@
 import { ask, send } from "./nui.js";
+import { sendLogo } from "./logo.js";
 import { applyBoard, applyChange, boardChange, datesOf, has, on, onAccent, pagesOf, storyMap, toneOf } from "./logic.js";
 
 const seconds = () => Math.floor(Date.now() / 1000);
@@ -50,6 +51,7 @@ class Store {
   invite = $state.raw(null);
   toast = $state.raw(null);
   busy = $state(false);
+  lastWhy = null;
   clock = $state(seconds());
   offset = $state(0);
   timer = 0;
@@ -149,9 +151,21 @@ class Store {
     this.sound();
     const { value, why } = await ask("act", what, ...args);
     this.busy = false;
+    this.lastWhy = why;
     if (!why) return value;
     this.fail(why);
     return null;
+  }
+
+  // The server gives a ticket for exactly these two files. Returns the logo as it is saved
+  async sendLogo(gang, picture, office) {
+    const ticket = await this.act(office ? "o_logo_ticket" : "logo_ticket", gang, picture.big.size, picture.small.size);
+    if (!ticket) return null;
+    this.busy = true;
+    const { logo, why } = await sendLogo(this.config.logo.up, ticket, picture);
+    this.busy = false;
+    if (why) this.fail(why);
+    return logo || null;
   }
 
   async reload(gang) {
@@ -254,8 +268,9 @@ class Store {
     this.rankTurn++;
   }
 
-  // Also while the window is shut
+  // Also while the window is shut. Without a story another resource took the banner away
   showBanner({ story, what }) {
+    if (!story) return void (this.banner = null);
     const banner = (this.banner = { story, what });
     setTimeout(() => {
       if (this.banner === banner) this.banner = null;

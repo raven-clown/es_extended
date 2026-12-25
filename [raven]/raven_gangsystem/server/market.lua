@@ -107,8 +107,10 @@ exports("marketGangs", function(playerId)
     local out = {}
     for i, me in ipairs(person and book:of(person.identifier) or {}) do
         local gang = book.gangs[me.gang]
+        local logo = Views.logo(gang)
         out[i] = {
-            id = gang.id, type = gang.type, name = gang.name, tag = gang.tag, color = gang.color, shape = gang.shape, logo = Views.logo(gang), tier = gang.tier,
+            id = gang.id, type = gang.type, name = gang.name, tag = gang.tag, color = gang.color, shape = gang.shape, tier = gang.tier,
+            logo = GangLogo.name(logo) and GangLogos.address(logo) or not GangLogo.name(logo) and logo or nil,
             shop = Kinds.tier(State.kind(gang), gang.tier).shop, tickets = State.on("tickets", gang) and Stores.tickets(gang) or nil,
             on = { shop = Shops.on(gang), welfare = Welfares.on(gang), rewards = State.on("prizes", gang) },
             may = { shop = State.can(gang, me, "shop_buy"), welfare = State.can(gang, me, "welfare_take"), rewards = State.can(gang, me, "reward_take") },

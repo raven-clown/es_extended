@@ -2,6 +2,22 @@
 
 All notable changes to raven_gangsystem. Versions follow [semantic versioning](https://semver.org).
 
+## [1.8.0] - 2026-12-25
+
+### Added
+- A gang uploads its own logo in the form for name and badge: a PNG with a transparent background, square, 512 x 512 and 512 KB at most. The numbers are in `config/config.logo.lua`. The form says what is needed and shows the logo in the sizes it has in the game before it is saved. A picture that is not square gets a transparent edge, one that is too small is refused
+- A fee for a new logo, from the account of the gang or from the member who changes it, days between two new logos, and a yes of the council. A logo that is not saved costs nothing
+- The files are in a folder of the resource or in a store that speaks the S3 protocol, `config/functions/config.logos.server.lua` can be your own
+- The right `logo` of the council
+- The switches `logoUpload`, `logoFee`, `logoWait` and `logoAsk`, all off at the start
+- The client export `hideBanner`, for a resource that keeps the bar on top of the screen off for a while
+
+### Changed
+- A logo stands alone, without a badge around it
+- `logo` in `getGang`, `getInfo` and the events is an address an `<img>` can use as it is, and `nil` for a gang without a logo. Before it was the name of a file or a link
+
+It makes two new tables when it starts. With a config of an older version copy `config.logo.lua`, `config.database.lua` and `config/functions`, then the switches, the right `logo` in `config.council.lua` and the texts. Keep the folder `uploads` when you update from here on.
+
 ## [1.7.0] - 2026-12-25
 
 ### Added
