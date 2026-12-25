@@ -2,6 +2,11 @@
 
 All notable changes to raven_admin. Versions follow [semantic versioning](https://semver.org).
 
+## [1.11.0] - 2026-12-25
+
+### Added
+- Staff revives go through [raven_ambulance](../raven_ambulance/README.md) while it runs, so its screen closes and the case is written down. In a config you already changed, copy `Config.Hooks.Revive` from the new `config.functions.server.lua`
+
 ## [1.10.0] - 2026-12-23
 
 ### Added

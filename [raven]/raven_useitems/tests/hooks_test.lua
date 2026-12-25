@@ -12,6 +12,24 @@ exports = setmetatable({}, { __index = function(_, name) return resources[name] 
 
 load_module("raven_useitems/config/functions/config.functions.server.lua")
 
+test("a_revive_goes_to_raven_ambulance_when_it_runs", function()
+    local sent, asked, started, worked = {}, {}, false, true
+    Config.EventRoute = { revive = "other:revive" }
+    GetResourceState = function(name) return started and name == "raven_ambulance" and "started" or "missing" end
+    TriggerClientEvent = function(...) sent[#sent + 1] = { ... } end
+    resources.raven_ambulance = { revive = function(_, playerId, options)
+        asked[#asked + 1] = { playerId, options }
+        return worked, "busy"
+    end }
+    eq(Config.Hooks.Revive(7, 1), nil)
+    eq({ sent, #asked }, { { { "other:revive", 7 } }, 0 })
+    started = true
+    eq(Config.Hooks.Revive(7, 1), true)
+    eq({ #sent, asked[1] }, { 1, { 7, { by = 1, how = "item" } } })
+    worked = false
+    eq(Config.Hooks.Revive(7, 1), false)
+end)
+
 test("guarded_player_is_refused", function()
     answer = function(playerId) return playerId == 4 end
     eq(Config.Hooks.ItemGuarded(4), true)

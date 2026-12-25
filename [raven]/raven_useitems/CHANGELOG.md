@@ -2,6 +2,14 @@
 
 All notable changes to raven_useitems. Versions follow [semantic versioning](https://semver.org).
 
+## [2.5.0] - 2026-12-25
+
+### Added
+- Items that revive go through [raven_ambulance](../raven_ambulance/README.md) while it runs. Other ambulance scripts are called as before. In a config you already changed, copy `Config.Hooks.Revive` from the new `config.functions.server.lua`
+
+### Changed
+- `Config.Hooks.Revive` can return `false` when nobody got up. The use fails and the item comes back, for `revive_near` when it helped nobody
+
 ## [2.4.0] - 2026-12-23
 
 ### Changed

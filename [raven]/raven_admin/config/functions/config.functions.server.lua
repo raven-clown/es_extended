@@ -17,6 +17,10 @@ end
 
 --@ How a revive is done. Return true when you handled it, otherwise the player is revived on the spot by the game
 Config.Hooks.Revive = function(playerId)
+    if GetResourceState("raven_ambulance") == "started" then
+        --@ Somebody who stands is healed on the spot by the game, somebody it does not let up stays down
+        return exports.raven_ambulance:revive(playerId, { how = "admin", health = 100 }) == true or exports.raven_ambulance:isDown(playerId) == true
+    end
     if GetResourceState("esx_ambulancejob") == "started" then
         TriggerClientEvent("esx_ambulancejob:revive", playerId)
         return true
