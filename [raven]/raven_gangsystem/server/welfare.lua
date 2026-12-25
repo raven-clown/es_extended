@@ -20,6 +20,10 @@ local function alive(gang)
     return book.gangs[gang.id] ~= gang and "no_gang" or nil
 end
 
+local function elsewhere(actor)
+    return (State.person(actor.source) or {}).identifier ~= actor.identifier and "offline" or nil
+end
+
 local function remember(claim)
     signed[claim.identifier] = signed[claim.identifier] or {}
     table.insert(signed[claim.identifier], claim)
@@ -140,19 +144,24 @@ function Welfares.take(actor, gang, member, kind, name, count)
     end
     local thing = { kind = kind, name = name, ammo = Welfare.ammo(State.kind(gang).welfare, name) }
     return State.change(function()
-        return alive(gang) or may(actor) or (State.person(actor.source) or {}).identifier ~= member.identifier and "offline"
+        return alive(gang) or may(actor) or elsewhere(actor)
             or Stores.count(gang, kind, name) < count and "store_few" or Config.FrameworkHolds(actor.source, thing, count)
     end, nil, function()
         if not Stores.save(gang, { Stores.goodsLine(gang, kind, name, -count) }) then
             return nil, "failed"
         end
-        local ok, done = pcall(Config.FrameworkHand, actor.source, thing, count, "Gang welfare")
+        --@ They can leave while it is saved
+        local left = elsewhere(actor)
+        local ok, done = true, nil
+        if not left then
+            ok, done = pcall(Config.FrameworkHand, actor.source, thing, count, "Gang welfare")
+        end
         if not ok then
             Console.error("welfare", "%s could not be handed to %s: %s", name, actor.name, tostring(done))
         end
         if not ok or not done then
             Stores.back(gang, Stores.goodsLine(gang, kind, name, count))
-            return nil, "not_handed"
+            return nil, left or "not_handed"
         end
         State.write("welfare_take", gang, actor, { thing = Goods.pack(kind, name, count), title = "Gang welfare", log = "welfare" })
         Views.welfare(gang.id)

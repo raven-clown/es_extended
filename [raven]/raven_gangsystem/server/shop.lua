@@ -75,7 +75,7 @@ end
 --@ A new vehicle for the buyer, who gives it to the gang at once
 ---@return table|nil done { plate, to }
 local function deliver(actor, gang, good, to)
-    local plate = Config.GarageNew(actor.identifier, good.name, { type = good.type, garage = Config.Shop.garage, reason = "gang shop" })
+    local plate = Config.GarageNew(actor.identifier, good.name, { type = good.type, garage = good.garage, reason = "gang shop" })
     if not plate then
         return nil
     end
@@ -135,13 +135,18 @@ function Shops.buy(actor, gang, n, times, to)
         if not Stores.save(gang, { Stores.ticketLine(gang, -price) }) then
             return nil, "failed"
         end
-        local ok, done = pcall(hand, actor, gang, good, count, where)
+        --@ They can leave while it is saved. A vehicle still finds its owner
+        local left = good.kind ~= Goods.VEHICLE and elsewhere(actor)
+        local ok, done = true, nil
+        if not left then
+            ok, done = pcall(hand, actor, gang, good, count, where)
+        end
         if not ok then
             Console.error("shop", "%s could not be handed to %s: %s", good.name, actor.name, tostring(done))
         end
         if not ok or not done then
             Stores.back(gang, Stores.ticketLine(gang, price))
-            return nil, "not_handed"
+            return nil, left or "not_handed"
         end
         State.write("bought", gang, actor, {
             thing = Goods.pack(good.kind, good.name, done.plate or count), before = done.to, after = tostring(price), title = "Gang shop", log = "shop",
@@ -171,7 +176,7 @@ function Shops.trade(actor, gang, n, times)
     end, nil, function()
         local taken = Config.FrameworkTake(actor.source, trade.name, count, "Gang tickets")
         if taken < count or not Stores.save(gang, { Stores.ticketLine(gang, tickets) }) then
-            if taken > 0 and Config.FrameworkGive(actor.source, trade.name, taken, "Gang tickets") < taken then
+            if taken > 0 and (elsewhere(actor) and 0 or Config.FrameworkGive(actor.source, trade.name, taken, "Gang tickets")) < taken then
                 Console.error("shop", "%s did not get %d %s back", actor.name, taken, trade.name)
             end
             return nil, taken < count and "few_items" or "failed"

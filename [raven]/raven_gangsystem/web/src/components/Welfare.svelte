@@ -82,7 +82,7 @@
           </div>
           <div class="head"><strong>{fill(t.welfare_level, { level: i + 1 })}</strong><span class="state cut">{levelState(level, data.signs, t)}</span></div>
           <div class="gifts">
-            {#each level.goods as good (good.kind + good.name)}
+            {#each level.goods as good, n (n)}
               <span class="gift cut"><ItemArt item={good.name} kind={good.kind} /><span class="cut">{thingText(good, tag)}</span></span>
             {/each}
           </div>
@@ -112,7 +112,7 @@
           {#key at}
             <div class="leaf scroll" in:fade out:fade>
               {#if at === "who"}
-                {#each names as entry (entry.name + entry.at)}
+                {#each names as entry, i (names.length - i)}
                   <div class="line" in:fade><span class="cut">{entry.name}</span><span class="muted">{app.dates.stamp(entry.at)}</span></div>
                 {:else}
                   <p class="empty">{t.welfare_who_none}</p>

@@ -13,7 +13,7 @@ local NEEDS <const> = {
     bankBills = "bank", shop = "tickets",
 }
 --@ Not a word about the others, they are parts that go off with the whole
-local TELL <const> = { logoLink = true, winrate = true }
+local TELL <const> = { logoLink = true, winrate = true, shop = true }
 
 local function whole(value, least)
     return math.type(value) == "integer" and value >= least and value or nil
@@ -247,7 +247,8 @@ function Kinds.build(config)
     local base = config.Defaults or {}
     local kinds = { list = {}, of = {}, features = features, rights = rights }
     --@ Read once, so a mistake in what every type shares is told once
-    local goods = GangGoods.shop(type(config.Shop) == "table" and config.Shop.goods or nil, say, "Config.Shop.goods")
+    local shop = type(config.Shop) == "table" and config.Shop or {}
+    local goods = GangGoods.shop(shop.goods, say, "Config.Shop.goods", shop.garage)
     local welfare = config.Welfare ~= nil and GangWelfare.read(config.Welfare, nil, say, "Config.Welfare") or nil
     for _, entry in ipairs(config.Types or {}) do
         local name, def = entry.name, entry.def
@@ -287,7 +288,7 @@ function Kinds.build(config)
             kind.vaults, kind.vaultOf = vaults(take("vaults"), kind.rankOf, say, where .. ", vaults")
             kind.shop, kind.welfare = goods, welfare
             if take("shop") ~= nil then
-                kind.shop = GangGoods.shop(take("shop"), say, where .. ", shop")
+                kind.shop = GangGoods.shop(take("shop"), say, where .. ", shop", shop.garage)
             end
             if take("welfare") ~= nil then
                 kind.welfare = GangWelfare.read(take("welfare"), config.Welfare, say, where .. ", welfare")

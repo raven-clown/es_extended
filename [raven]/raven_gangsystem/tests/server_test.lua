@@ -419,6 +419,7 @@ local function boot(players, change, db)
         GetPlayerFromId = function(id)
             local p = world.players[id]
             return p and {
+                dropping = p.dropping,
                 get = function(key) return p[key] end,
                 getAccount = function() return { money = p.bank } end,
                 removeAccountMoney = function(_, amount) p.bank = p.bank - amount end,
@@ -2637,6 +2638,82 @@ test("the_page_hears_about_tickets_and_signatures", function()
     world.exported.addTickets(id, 7)
     timers()
     eq({ sent("welfare", 1), sent("welfare", 4), sent("changed", 1)[1][1].head.tickets }, { { { id } }, {}, 107 })
+end)
+
+local function gone(player)
+    world.players[player].dropping = true
+    for _, fn in ipairs(world.events["esx:playerDropped"]) do fn(player) end
+end
+
+test("who_leaves_while_it_is_saved_gets_nothing_and_nothing_is_used_up", function()
+    local id = store()
+    for player = 1, 3 do act(player, "welfare_sign", id) end
+    world.slow = true
+    act(2, "shop_buy", id, 2, 1)
+    gone(2)
+    run()
+    act(1, "welfare_take", id, 2, "bank", 200)
+    gone(1)
+    run()
+    world.slow = nil
+    eq({ has(id), GangStores.count({ id = id }, 2, "bank") }, { 100, 200 })
+    eq({ world.players[1].bank, world.players[2].bank }, { PEOPLE()[1].bank, PEOPLE()[2].bank })
+end)
+
+test("another_character_does_not_get_what_the_one_before_bought", function()
+    local id = store()
+    world.slow = true
+    act(2, "shop_buy", id, 2, 1)
+    gone(2)
+    world.players[2].char, world.players[2].dropping = 77, nil
+    for _, fn in ipairs(world.events["esx:playerLoaded"]) do fn(2) end
+    run()
+    world.slow = nil
+    eq({ has(id), world.players[2].bank }, { 100, PEOPLE()[2].bank })
+end)
+
+test("a_vehicle_still_comes_when_the_buyer_left", function()
+    local id = store()
+    world.slow = true
+    act(2, "shop_buy", id, 4, 1, "buyer")
+    gone(2)
+    run()
+    world.slow = nil
+    eq({ has(id), world.garage.cars["NEW 1"].owner }, { 70, "char2" })
+end)
+
+test("nothing_goes_to_a_player_the_core_already_saves", function()
+    store()
+    world.players[2].dropping = true
+    local item, money, bat = { kind = 1, name = "bread" }, { kind = 2, name = "bank" }, { kind = 3, name = "WEAPON_BAT" }
+    for _, thing in ipairs({ item, money, bat }) do
+        eq({ Config.FrameworkHolds(2, thing, 1), Config.FrameworkHand(2, thing, 1, "x") }, { "offline", false })
+    end
+    world.players[2].items.bread = 5
+    eq({ Config.FrameworkGive(2, "bread", 1), Config.FrameworkTake(2, "bread", 1) }, { 0, 0 })
+end)
+
+test("a_trade_that_fails_while_the_player_leaves_is_in_the_console", function()
+    local id = store()
+    world.players[3].items.token = 2
+    world.slow, world.broken = true, true
+    act(3, "ticket_trade", id, 1, 1)
+    gone(3)
+    run()
+    eq(world.said[#world.said], "ERROR Cat did not get 2 token back")
+end)
+
+test("levels_of_a_single_time_do_not_open_again_after_weekly_rounds", function()
+    local function how(round) return function(config) config.Welfare.round = round end end
+    local id = store(how("once"))
+    act(1, "welfare_sign", id)
+    act(2, "welfare_sign", id)
+    store(how("week"), world.db)
+    act(1, "welfare_sign", id)
+    eq(inStore(id).bank, 300)
+    store(how("once"), world.db)
+    eq({ act(3, "welfare_sign", id) }, { 3 })
+    eq(inStore(id).bank, 300)
 end)
 
 test("a_hook_can_stop_a_purchase_and_a_signature", function()

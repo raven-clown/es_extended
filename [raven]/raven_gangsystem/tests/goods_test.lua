@@ -28,12 +28,26 @@ test("a shop reads what it sells", function()
         { account = "money", count = 1000, price = 3, level = 1 },
         { weapon = "weapon_bat", price = 4 },
         { vehicle = "Sultan", price = 5, to = "both" },
-    }, say, "shop")
+        { vehicle = "dinghy", price = 5, type = "boat", garage = "harbour" },
+    }, say, "shop", "main")
     eq(said, {})
+    eq({ list[5].type, list[5].garage }, { "boat", "harbour" })
     eq(list[1], { kind = 1, name = "bread", count = 5, label = "Lunch", price = 2, level = 0 })
     eq(list[2], { kind = 2, name = "money", count = 1000, price = 3, level = 1 })
     eq(list[3], { kind = 3, name = "WEAPON_BAT", count = 1, ammo = 0, price = 4, level = 0 })
-    eq(list[4], { kind = 4, name = "sultan", count = 1, price = 5, level = 0, type = "car", to = "both" })
+    eq(list[4], { kind = 4, name = "sultan", count = 1, price = 5, level = 0, type = "car", to = "both", garage = "main" })
+end)
+
+test("a vehicle without a garage it can stand in is told and not sold", function()
+    local said, say = told()
+    eq(Goods.shop({ { vehicle = "sultan", price = 5 }, { vehicle = "sultan", price = 5, garage = "" } }, say, "shop"), {})
+    eq(Goods.shop({ { vehicle = "dinghy", price = 5, type = "boat" }, { vehicle = "sultan", price = 5, garage = 4 } }, say, "shop", "main"), {})
+    eq(#said, 4)
+end)
+
+test("a shop without tickets says why it is off", function()
+    local kinds, problems = build(function(config) config.Features.shop = true end)
+    eq({ kinds.features.shop, #problems }, { false, 1 })
 end)
 
 test("a wrong entry of the shop is told and not sold", function()
@@ -51,7 +65,7 @@ end)
 
 test("a vehicle with a wrong place goes to the gang, a weapon with wrong ammo has none", function()
     local said, say = told()
-    local list = Goods.shop({ { vehicle = "sultan", price = 5, to = "me" }, { weapon = "WEAPON_PISTOL", price = 5, ammo = -1 } }, say, "shop")
+    local list = Goods.shop({ { vehicle = "sultan", price = 5, to = "me" }, { weapon = "WEAPON_PISTOL", price = 5, ammo = -1 } }, say, "shop", "main")
     eq({ list[1].to, list[2].ammo, #said }, { "gang", 0, 2 })
 end)
 

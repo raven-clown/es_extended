@@ -20,8 +20,9 @@ Config.Shop = {
     --@   item = "bread"            with count, how many of it are sold together
     --@   account = "money"         with count, money, bank or black_money
     --@   weapon = "WEAPON_BAT"     with ammo
-    --@   vehicle = "sultan"        with type ("car", "boat", "aircraft") and to: "gang" puts it into the garage of the gang, "buyer"
-    --@                             gives it to who buys it, "both" lets them choose. It needs raven_garage
+    --@   vehicle = "sultan"        with to: "gang" puts it into the garage of the gang, "buyer" gives it to who buys it, "both" lets them
+    --@                             choose. It needs raven_garage. Anything but a car also needs its type ("boat", "aircraft", "heli") and
+    --@                             the garage it stands in: type = "boat", garage = "harbour"
     --@ price is in tickets. level is the `shop` a tier needs to buy it, without it every tier can. label replaces the name of the game
     goods = {
         -- { item = "bandage", count = 10, price = 5 },
@@ -33,6 +34,7 @@ Config.Shop = {
         { vehicle = "baller2", price = 400, level = 3, to = "both" },
     },
 
-    --@ The garage of raven_garage a new vehicle stands in
+    --@ The garage new cars stand in, a name of config/garages in raven_garage. It can not be checked here, and a car in a garage that
+    --@ does not exist has to be moved before it can be taken out
     garage = "main",
 }

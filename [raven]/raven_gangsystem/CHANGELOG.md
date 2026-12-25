@@ -17,7 +17,7 @@ All notable changes to raven_gangsystem. Versions follow [semantic versioning](h
 - The leader can not disband while something is in the welfare store of the gang
 - Requests to the council from somebody who is not in it go to the anti-cheat of raven_core 3.11.0 as `gangsystem`, only as a log. The console has the line with an older core
 
-It makes two new tables when it starts. With a config of an older version copy `config.shop.lua`, `config.welfare.lua`, `config.database.lua`, `config.events.lua` and the new functions in `config/functions`, then the switches, the rights, `shop` and `welfare` of the tiers, the ranks in `Config.Defaults` and `config/types` and the texts. Ranks a leader changed in the game have the new rights off.
+It makes two new tables when it starts. With a config of an older version copy `config.shop.lua`, `config.welfare.lua`, `config.database.lua`, `config.events.lua` and the new functions in `config/functions`, then the switches, the rights, `welfare` of `Config.Tell` in `config.members.lua`, `shop` and `welfare` of the tiers, the ranks in `Config.Defaults` and `config/types` and the texts. Ranks a leader changed in the game have the new rights off.
 
 ## [1.5.0] - 2026-12-25
 

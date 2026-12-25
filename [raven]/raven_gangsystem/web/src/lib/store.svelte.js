@@ -220,12 +220,14 @@ class Store {
     }, 800);
   }
 
+  // The first signature shows at once, a whole gang that signs is read as rarely as its vehicles
   welfareChanged() {
     if (this.welfareTimer) return;
     this.welfareTimer = setTimeout(() => {
       this.welfareTimer = 0;
+      this.welfareAt = Date.now();
       this.welfareTurn++;
-    }, 300);
+    }, Math.max(0, (this.welfareAt || 0) + 800 - Date.now()));
   }
 
   // Also while the window is shut

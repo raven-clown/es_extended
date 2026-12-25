@@ -273,7 +273,7 @@ const signed = [["Pim Chandler", 50], ["Theo Barnes", 31], ["May Sutherland", 26
 const signs = empty ? [] : much ? Array.from({ length: 5 }, (_, i) => signed.map((s) => ({ ...s, at: s.at - i * 60 }))).flat() : signed;
 let mineSigned = false;
 const levels = [
-  { signs: 3, goods: [{ kind: 2, name: "money", label: "Cash", count: 40000 }, { kind: 1, name: "bandage", label: "Bandage", count: 20 }] },
+  { signs: 3, goods: [{ kind: 2, name: "money", label: "Cash", count: 40000 }, { kind: 1, name: "bandage", label: "Bandage", count: 20 }, ...(much ? [{ kind: 1, name: "bandage", label: "Bandage", count: 5 }] : [])] },
   { signs: 6, goods: [{ kind: 1, name: "armour", label: "Body armour", count: 10 }, { kind: 3, name: "WEAPON_BAT", label: "Baseball Bat", count: 4 }] },
   { signs: 10, goods: [{ kind: 3, name: "WEAPON_PISTOL", label: "Pistol", count: 3 }, { kind: 2, name: "money", label: "Cash", count: 150000 }, { kind: 1, name: "radio", label: "Radio", count: 6 }] },
   { signs: 15, low: true, tier: "S", goods: [{ kind: 4, name: "burrito", label: "Burrito", count: 1 }, { kind: 2, name: "money", label: "Cash", count: 500000 }].filter((g) => g.kind < 4) },

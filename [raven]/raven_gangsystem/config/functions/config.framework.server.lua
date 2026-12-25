@@ -87,9 +87,15 @@ function Config.FrameworkRefund(playerId, account, amount, reason)
     end
 end
 
+--@ Not somebody who is leaving, the core has saved what they carry already
+local function carrier(playerId)
+    local xPlayer = ESX.GetPlayerFromId(playerId)
+    return xPlayer and not xPlayer.dropping and xPlayer or nil
+end
+
 ---@return integer added
 function Config.FrameworkGive(playerId, item, count, reason)
-    local xPlayer = ESX.GetPlayerFromId(playerId)
+    local xPlayer = carrier(playerId)
     local before = xPlayer and exports.raven_core:getItemCount(playerId, item)
     if not before then
         return 0
@@ -100,7 +106,7 @@ end
 
 ---@return integer taken As many as there were, count at most
 function Config.FrameworkTake(playerId, item, count, reason)
-    local xPlayer = ESX.GetPlayerFromId(playerId)
+    local xPlayer = carrier(playerId)
     local held = xPlayer and exports.raven_core:getItemCount(playerId, item) or 0
     local taken = math.min(held, count)
     if taken > 0 then
@@ -140,7 +146,7 @@ end
 ---@param thing table { kind, name, ammo }
 ---@return string|nil why Not now
 function Config.FrameworkHolds(playerId, thing, count)
-    local xPlayer = ESX.GetPlayerFromId(playerId)
+    local xPlayer = carrier(playerId)
     if not xPlayer then
         return "offline"
     end
@@ -155,7 +161,7 @@ end
 ---@param thing table { kind, name, ammo }
 ---@return boolean done
 function Config.FrameworkHand(playerId, thing, count, reason)
-    local xPlayer = ESX.GetPlayerFromId(playerId)
+    local xPlayer = carrier(playerId)
     if not xPlayer then
         return false
     elseif thing.kind == 1 then

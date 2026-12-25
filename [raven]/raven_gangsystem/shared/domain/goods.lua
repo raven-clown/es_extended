@@ -67,8 +67,9 @@ end
 
 --@ What a shop sells
 ---@param say fun(text: string, ...): nil
----@return table[] goods { kind, name, count, label, ammo, price, level, type, to }
-function Goods.shop(list, say, where)
+---@param garage string|nil Where cars stand that name no garage of their own
+---@return table[] goods { kind, name, count, label, ammo, price, level, type, to, garage }
+function Goods.shop(list, say, where, garage)
     return each(list, say, where, function(given, spot)
         local out = thing(given, true, say, spot)
         if not out then
@@ -90,6 +91,13 @@ function Goods.shop(list, say, where)
             if not TO[out.to] then
                 say("%s: to has to be \"gang\", \"buyer\" or \"both\", \"gang\" is used", spot)
                 out.to = "gang"
+            end
+            out.garage = given.garage
+            if out.garage == nil and out.type == "car" then
+                out.garage = garage
+            end
+            if type(out.garage) ~= "string" or out.garage == "" then
+                return say("%s: garage has to name a garage for the type \"%s\", nobody could take it out", spot, out.type)
             end
         end
         return out

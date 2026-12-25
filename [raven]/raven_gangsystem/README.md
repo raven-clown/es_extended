@@ -106,7 +106,7 @@ gang = { webhook = "raven_logs_gang", color = "orange", keep = 180 },
 | `bank` | The rights for the account of the gang, with the one below |
 | `bankBills` | The right to pay bills from it |
 | `tickets` | Tickets and the shop. What a gang has stays until it is on again. Off at the start |
-| `shop` | The shop. Without it the tab only has the tickets. Off at the start |
+| `shop` | The shop, which needs `tickets`. Without it the tab only has the tickets. Off at the start |
 | `welfare` | Signing, the store and its tab. What is in the store stays until it is on again. Off at the start |
 | `logo`, `logoLink`, `cards`, `job` | Off from the start |
 
@@ -259,6 +259,7 @@ exports.raven_gangsystem:addTickets(gangId, 5, "Zone held")
 
 - `level` is the `shop` a tier needs. Gangs below it see the entry with the tier it takes
 - `to` of a vehicle is `gang`, `buyer` or `both`. One for the gang stands in its garage, counts for `cars` of the tier and can be locked like any other
+- New cars stand in `Config.Shop.garage`, a name of `config/garages` in raven_garage. A boat, aircraft or heli needs its `type` and a `garage` of its own
 - Items, money and weapons go to the member who buys. When they do not fit or can not be handed over, the tickets stay
 - An item, account or weapon the server does not have is named in the console and not sold
 

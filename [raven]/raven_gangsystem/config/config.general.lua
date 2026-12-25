@@ -86,7 +86,7 @@ Config.Features = {
     --@ These three hand out things, so look at the prices and amounts before you turn them on.
     --@ Tickets of the gang, from items members hand in and from other scripts. See config.shop.lua
     tickets = false,
-    --@ A shop that takes tickets for items, money, weapons and vehicles
+    --@ A shop that takes tickets for items, money, weapons and vehicles. It needs tickets = true
     shop = false,
     --@ Members sign together and get things for the gang. See config.welfare.lua
     welfare = false,

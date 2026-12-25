@@ -57,11 +57,11 @@ function Stores.goodsLine(gang, kind, name, change)
     return { kind, name, count > 0 and count or false }
 end
 
---@ The level of this round takes the place of the ones before it
+--@ The level of this round takes the place of the ones before it. The one of a single time stays, as its signatures do
 function Stores.levelLines(gang, round, level)
-    local out = { { LEVEL, tostring(round), level } }
+    local out, once = { { LEVEL, tostring(round), level } }, tostring((GangWelfare.round("once")))
     for name in pairs(known[gang.id] and known[gang.id][LEVEL] or {}) do
-        if name ~= tostring(round) then
+        if name ~= tostring(round) and name ~= once then
             out[#out + 1] = { LEVEL, name, false }
         end
     end
