@@ -2,6 +2,14 @@
 
 All notable changes to raven_menu. Versions follow [semantic versioning](https://semver.org).
 
+## [1.0.1] - 2026-12-25
+
+### Fixed
+- Long texts with many unfinished tags, or with many tags inside of each other, are read as quickly as any other text of their length
+
+### Changed
+- A tag that never ends stays as text and the next one counts: `<a <b>x</b>` shows `<a ` and a bold x. Only an unfinished script, style, iframe, svg, template or noscript takes the rest of the text with it
+
 ## [1.0.0] - 2026-12-25
 
 ### Added
