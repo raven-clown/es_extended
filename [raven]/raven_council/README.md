@@ -53,7 +53,7 @@ raven_banking, raven_billing and raven_logs know the council from the versions 1
 
 1. Put `raven_council` into your resources and `ensure raven_council` after raven_core and raven_menu.
 2. Its tables are made at the first start. `sql/raven_council.sql` has them for a server that may not make tables itself.
-3. Make the job `council` with its grades, or name another one in `config/config.council.lua`. For duty it needs a line in `Config.Duty.Jobs` in `config/server/duty.lua` of raven_core. A job without one is always on duty.
+3. Make the job `council` with its grades before raven_banking starts, it gives an account only to jobs that are there. Or name another job in `config/config.council.lua`. For duty it needs a line in `Config.Duty.Jobs` in `config/server/duty.lua` of raven_core. A job without one is always on duty.
 4. Walk over your beach once and look whether the spots in `config/config.places.lua` fit your map.
 
 ## Config

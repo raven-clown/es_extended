@@ -58,10 +58,12 @@ local function nextSpot(mine)
     mine.since = GetGameTimer()
 end
 
---@ Takes them to the place. The anti-cheat is told before it
+--@ Takes them to the place. The anti-cheat is told before it, but not for ever when they never arrive
 local function bring(playerId, mine)
     local at = mine.place.arrive
-    Config.FrameworkExempt(playerId, look.settle + 4000)
+    if mine.outside <= look.strikes then
+        Config.FrameworkExempt(playerId, look.settle)
+    end
     Config.FrameworkWorld(playerId)
     mine.calm, mine.free = GetGameTimer() + look.settle, 0
     TriggerClientEvent("raven_council:bring", playerId, at.x, at.y, at.z, at.w)
@@ -93,7 +95,7 @@ local function check(playerId, mine, now)
         end
         stop(playerId, mine)
         mine.outside = mine.outside + 1
-        if mine.outside == look.strikes then
+        if mine.outside % look.strikes == 0 then
             Config.FrameworkFlag(playerId, ("was brought back to community service %d times in a row and is still outside"):format(mine.outside - 1))
         end
         if mine.outside > 1 or mine.arrived then

@@ -456,8 +456,21 @@ test("every job in the config has one account, also after a restart", function()
     for _, row in ipairs(W.accounts) do
         count = count + (row.kind == "agency" and 1 or 0)
     end
-    eq(count, 3)
+    eq(count, 4)
     eq({ W.call(W.out.close, number) }, { true, number })
+end)
+
+test("a script pays somebody from the account of the council, once for each reference", function()
+    start()
+    local before = W.call(W.out.getBalance, "main:omar")
+    eq(W.call(W.out.getBalance, "job:council"), 0)
+    eq({ W.call(W.out.transfer, "job:council", "main:omar", 4000, { ref = "pay:1", note = "Wage" }) }, { false, "no_money" })
+    assert(W.call(W.out.add, "job:council", 10000))
+    for _ = 1, 2 do
+        assert(W.call(W.out.transfer, "job:council", "main:omar", 4000, { ref = "pay:1", note = "Wage" }))
+    end
+    eq({ W.call(W.out.getBalance, "job:council"), W.call(W.out.getBalance, "main:omar") - before }, { 6000, 4000 })
+    clean()
 end)
 
 test("the grade says what somebody may do, and the job comes and goes at once", function()

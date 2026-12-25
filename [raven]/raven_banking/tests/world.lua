@@ -383,7 +383,7 @@ function W.framework()
         end)
     end
     function Config.FrameworkGrades(job)
-        if job == "police" or job == "ambulance" or job == "mechanic" then
+        if job == "police" or job == "ambulance" or job == "council" or job == "mechanic" then
             local out = {}
             for grade = 0, 4 do
                 out[#out + 1] = { grade = grade, label = "Grade " .. grade }

@@ -183,13 +183,24 @@ test("another dimension is leaving too", function()
     eq(W.sentTo("bring", 4), 2)
 end)
 
-test("a client that does not go is written down once", function()
+test("a client that does not go is written down again and again, and the anti-cheat looks at it as before", function()
     start()
     W.players[4].stubborn = true
     W.move(4, 0, 0)
-    W.seconds(120)
-    eq(#W.flags, 1)
-    eq(W.sentTo("bring", 4) > 6, true)
+    local before = #W.exempt
+    W.seconds(180)
+    eq(#W.flags, 3)
+    eq(W.sentTo("bring", 4) > 12, true)
+    eq(#W.exempt - before, Config.Watch.strikes)
+end)
+
+test("the anti-cheat looks away no longer than somebody has to arrive", function()
+    start()
+    W.move(4, 0, 0)
+    W.seconds(3)
+    for _, exempt in ipairs(W.exempt) do
+        eq(exempt.ms, Config.Watch.settle * 1000)
+    end
 end)
 
 test("nobody is brought back while they are down, in jail, or away for a reason of a hook", function()
