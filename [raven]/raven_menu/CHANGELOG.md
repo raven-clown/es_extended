@@ -1,0 +1,15 @@
+# Changelog
+
+All notable changes to raven_menu. Versions follow [semantic versioning](https://semver.org).
+
+## [1.0.0] - 2026-12-25
+
+### Added
+- The three menus of `ESX.UI.Menu.Open` in one resource: rows, a field to type in, a table with buttons. Scripts work without a change, and it stands in for esx_menu_default, esx_menu_dialog and esx_menu_list
+- Keys that every player can change, held keys keep going and get faster
+- `right` and `rightStyle` for a text or a price at the end of a row
+- `buttons` for the columns of a table that may have buttons, so a text that players write stays text
+- Refreshing a menu only sends the rows that are different, and only the rows on the screen are built
+- Place, width, title and rows for the menus of one script from the config
+- Hooks `WillOpen`, `Opened`, `Closed` and `PlaySound`, exports `isOpen`, `getOpen` and `press`
+- Own colours in `html/custom.css`
