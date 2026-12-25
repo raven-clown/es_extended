@@ -2,6 +2,18 @@
 
 All notable changes to raven_hold. Versions follow [semantic versioning](https://semver.org).
 
+## [1.1.0] - 2026-12-26
+
+A config folder from before works as it is, only raven_police can not walk anybody along then. To have it, copy the pose `escort` from `config.poses.lua`, the text `not_cuffed` from `config.locale.lua` and the hook `IsCuffed` from `config/functions/config.functions.server.lua`.
+
+### Added
+- The pose `escort` walks somebody in handcuffs along. raven_police uses it, players do not see it in their list
+- `cuffed = true` for a pose: only for somebody in handcuffs, over as soon as they come off, and only the export of the server begins it
+- `carried.walk` for a pose: another animation while the carrier moves
+
+### Changed
+- The hook `IsCuffed` asks raven_police when it runs
+
 ## [1.0.0] - 2026-12-25
 
 ### Added

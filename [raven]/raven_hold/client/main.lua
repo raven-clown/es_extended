@@ -83,7 +83,9 @@ end
 local function openMenu()
     local elements = {}
     for _, pose in ipairs(poses.list) do
-        elements[#elements + 1] = { label = pose.label or texts["pose_" .. pose.key] or pose.key, value = pose.index }
+        if not pose.cuffed then
+            elements[#elements + 1] = { label = pose.label or texts["pose_" .. pose.key] or pose.key, value = pose.index }
+        end
     end
     if #elements == 0 then
         return say("off", "error")
@@ -140,7 +142,7 @@ end
 command(keys.menu, texts.key_menu, function(args)
     if args and args[1] then
         local pose = poses.byKey[args[1]:lower()]
-        if not pose then
+        if not pose or pose.cuffed then
             return say("no_pose", "error")
         end
         take(pose)
@@ -257,7 +259,7 @@ exports("carry", function(targetId, pose)
         return false, "gone"
     end
     local found = HoldPoses.find(poses, pose, RavenHooks.blocks("IsDead", targetId, GetPlayerPed(player)))
-    if not found then
+    if not found or found.cuffed then
         return false, "no_pose"
     end
     return carry(targetId, found)

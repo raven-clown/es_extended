@@ -8,7 +8,8 @@ local Poses, Check = HoldPoses, HoldCheck
 local WHO <const> = { dead = true, alive = true, any = true }
 local FAR <const> = 20.0
 local FIELDS <const> = {
-    key = true, label = true, who = true, distance = true, hands = true, blocked = true, vehicle = true, enabled = true, carrier = true, carried = true,
+    key = true, label = true, who = true, distance = true, hands = true, blocked = true, vehicle = true, cuffed = true, enabled = true, carrier = true,
+    carried = true,
 }
 
 local function clip(raw)
@@ -54,7 +55,18 @@ local function read(raw, n, features, say)
     if raw.carrier ~= nil and not clip(raw.carrier) then
         say("%s: carrier needs dict and clip, there is no animation", name)
     end
-    local dead, alive = raw.who ~= "alive" and features.bodies ~= false, raw.who ~= "dead" and features.living ~= false
+    if raw.carried.walk ~= nil then
+        carried.walk = clip(raw.carried.walk)
+        if not carried.walk then
+            say("%s: walk needs dict and clip, there is no animation for it", name)
+        end
+    end
+    local cuffed = raw.cuffed == true
+    if cuffed and raw.who ~= "alive" then
+        say("%s: cuffed is only for the living", name)
+        return nil
+    end
+    local dead, alive = raw.who ~= "alive" and features.bodies ~= false, raw.who ~= "dead" and (cuffed or features.living ~= false)
     if raw.enabled == false or not dead and not alive then
         return nil
     end
@@ -76,6 +88,7 @@ local function read(raw, n, features, say)
         label = type(raw.label) == "string" and raw.label or nil,
         dead = dead,
         alive = alive,
+        cuffed = cuffed,
         distance = raw.distance + 0.0,
         hands = raw.hands == true,
         blocked = blocked,
@@ -130,7 +143,7 @@ function Poses.find(poses, wanted, dead)
         return poses.byKey[wanted] or poses.byIndex[wanted]
     end
     for _, pose in ipairs(poses.list) do
-        if Poses.fits(pose, dead) then
+        if not pose.cuffed and Poses.fits(pose, dead) then
             return pose
         end
     end

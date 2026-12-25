@@ -32,6 +32,7 @@ Config.Locale = {
     in_vehicle = "Get out of the vehicle first",
     target_vehicle = "They are in a vehicle",
     cuffed = "You can not carry anybody in cuffs",
+    not_cuffed = "They are not in handcuffs",
     busy = "You have your hands full",
     target_busy = "They are carrying somebody",
     taken = "Somebody already carries them",

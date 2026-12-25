@@ -49,6 +49,7 @@ function IsPedInAnyVehicle(ped) return of(ped).vehicle and 1 or false end
 function GetVehiclePedIsIn(ped) return of(ped).vehicle or 0 end
 function GetVehiclePedIsTryingToEnter() return world.entering or 0 end
 function IsPedRagdoll() return false end
+function GetEntitySpeed(ped) return of(ped).speed or 0.0 end
 function Player(id) return { state = world.peds[id - 1].state or {} } end
 function HasAnimDictLoaded(dict) return world.dicts[dict] or false end
 function DoesAnimDictExist() return true end
@@ -130,7 +131,7 @@ local function use(name, ...)
     world.commands[name](0, { ... })
 end
 
-local BODY, ARMS, PIGGYBACK = 1, 2, 3
+local BODY, ARMS, PIGGYBACK, ESCORT = 1, 2, 3, 5
 
 test("the key opens the list, and a pose asks for the nearest player it is for", function()
     load()
@@ -154,6 +155,37 @@ test("the quick command takes the nearest body, the name of a pose works without
     eq(world.notes[1], { "There is no menu. Type /carry and the name of a pose", "error" })
     use("carry", "nope")
     eq(world.notes[2][1], Config.Locale.no_pose)
+end)
+
+test("a pose for handcuffs is in no list, no command and no export of the client", function()
+    load()
+    use("carry")
+    for _, element in ipairs(world.menu.data.elements) do
+        assert(element.value ~= ESCORT)
+    end
+    use("carry", "escort")
+    eq(world.notes[1][1], Config.Locale.no_pose)
+    eq({ world.api.carry(2, "escort") }, { false, "no_pose" })
+    eq(world.sent, {})
+end)
+
+test("who is walked along walks when the officer does and stands when they stand", function()
+    load()
+    state(2, 2, ESCORT)
+    step()
+    eq({ world.attached[2], world.clip }, { 101, "idle" })
+    world.peds[1].speed = 1.4
+    step()
+    eq(world.clip, "walk")
+    local plays = world.plays
+    step(3)
+    eq(world.plays, plays)
+    world.peds[1].speed = 0.0
+    step()
+    eq(world.clip, "idle")
+    state(0)
+    step(2)
+    eq({ world.attached, #world.threads }, { nil, 0 })
 end)
 
 test("nobody near, in a vehicle, dead, paused, or too fast: nothing is sent", function()
