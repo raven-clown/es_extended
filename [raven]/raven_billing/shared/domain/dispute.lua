@@ -1,0 +1,75 @@
+BillDispute = {}
+
+--@ A player who thinks a bill is wrong can say so once. Somebody else than the writer decides
+
+local Dispute, Bill = BillDispute, BillBill
+
+--@ The numbers are saved, only add new ones at the end
+--@ OPEN       nobody decided yet
+--@ KEPT       the bill was right
+--@ LOWERED    it costs less now
+--@ CANCELLED  it is gone, also when it was cancelled without a look at the dispute
+Dispute.OPEN, Dispute.KEPT, Dispute.LOWERED, Dispute.CANCELLED = 1, 2, 3, 4
+Dispute.STATES = { "open", "kept", "lowered", "cancelled" }
+
+--@ What a judge can say. The place in the list is what is sent
+Dispute.VERDICTS = { "keep", "lower", "cancel" }
+
+--@ Seconds a player still has, nil when this bill can not be disputed at all
+---@param rules table|false { hours, kinds = { [index] = true } }
+---@return integer|nil
+function Dispute.left(bill, now, rules)
+    if not rules or not rules.kinds[bill.kind] or (bill.fight or 0) > 0 or bill.state ~= Bill.OPEN and bill.state ~= Bill.PAID then
+        return nil
+    end
+    --@ Who has not seen it yet has all the time
+    local since = bill.seen and bill.seen > 0 and bill.seen or now
+    local left = since + rules.hours * 3600 - now
+    return left > 0 and left or nil
+end
+
+--@ Whether somebody can not decide about it
+---@param about table { uid, issuer, agency, passed }
+---@param judge table { uid = nil for the console and scripts, agency, grade, staff = any agency and any time }
+---@param from integer|false the lowest grade that decides
+---@return string|nil why
+function Dispute.barred(about, judge, from)
+    if not judge.staff then
+        if about.agency ~= judge.agency then
+            return "not_your_agency"
+        elseif type(from) ~= "number" or judge.grade < from then
+            return "no_access"
+        end
+    end
+    if judge.uid and about.issuer == judge.uid then
+        return "judge_own"
+    elseif judge.uid and about.uid == judge.uid then
+        return "not_yourself"
+    elseif about.passed and not judge.staff then
+        return "dispute_passed"
+    end
+    return nil
+end
+
+--@ Where the money comes from when a bill costs less than what was paid on it: what still waits here first, then the agency
+---@param parts table[] { payment, amount, out = true when the agency has it }
+---@param sum integer
+---@return table[]|nil cuts { payment, amount, all }, integer claw what the agency has to give back
+function Dispute.cuts(parts, sum)
+    local cuts, claw = {}, 0
+    for _, out in ipairs({ false, true }) do
+        for _, part in ipairs(parts) do
+            local amount = (part.out == true) == out and math.min(sum, part.amount) or 0
+            if amount > 0 then
+                cuts[#cuts + 1] = { payment = part.payment, amount = amount, all = amount == part.amount }
+                sum, claw = sum - amount, claw + (out and amount or 0)
+            end
+        end
+    end
+    if sum > 0 then
+        return nil, claw
+    end
+    return cuts, claw
+end
+
+return Dispute

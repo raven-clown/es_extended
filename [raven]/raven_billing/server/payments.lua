@@ -4,7 +4,7 @@ BillPayments = {}
 --@ tell what happened to it: the player carries its number in the row with their money, and the bank knows its reference.
 --@ The rules are in shared/domain/marks.lua of raven_lib, the queries in config.database.lua
 
-local Payments, M, Bill, Split, People, Bank = BillPayments, RavenMarks, BillBill, BillSplit, BillPeople, BillBank
+local Payments, M, Bill, Split, Dispute, People, Bank = BillPayments, RavenMarks, BillBill, BillSplit, BillDispute, BillPeople, BillBank
 
 local PATIENCE <const> = math.max(60, tonumber(Config.Settle.giveUp) or 900)
 local EVERY <const> = math.max(10, tonumber(Config.Settle.every) or 60)
@@ -29,11 +29,15 @@ local untold = {}
 local fresh = {}
 --@ Payments that wait for the bank for long, and the console knows
 local said = {}
+--@ Money that comes back from an agency: { [id] = the bill before }, false while whoever asked for it still waits and tells it
+local turning = {}
 
 --@ Set by server/debtors.lua. Runs when a payment that was left behind is over, so the bills of the player have to be read again
 Payments.changed = nil
 --@ Set by server/collect.lua: told(person, payment), a payment that was finished later
 Payments.told = nil
+--@ Set by server/cancel.lua: turned(bill, person, worked), the bill as it was before an agency gave money back later, or could not
+Payments.turned = nil
 
 local wallet = RavenWallet.new({
     player = function(identifier)
@@ -338,7 +342,30 @@ steps[Bill.CLAW] = function(payment)
     if not answer then
         return Config.DatabaseUnclaw(payment.id, payment.bill), false
     end
-    return Config.DatabaseRefund(payment.bill, Bill.TURNING, { id = stamp() }, payment.id, nil, os.time()), true
+    local spread, bill = Payments.spread(payment.bill), Config.DatabaseBill(payment.bill)
+    if not spread or not bill then
+        return false
+    end
+    if bill.turn > 0 then
+        return Payments.lower(bill, bill.turn, spread, nil, payment.id), true
+    end
+    return Payments.refund(bill, spread, nil, payment.id), true
+end
+
+--@ In the background, and again when the database does not answer
+local function say(id, run, ...)
+    local args = table.pack(...)
+    CreateThread(function()
+        local ok, problem
+        for _ = 1, LOOKS do
+            ok, problem = pcall(run, table.unpack(args, 1, args.n))
+            if ok then
+                return
+            end
+            Wait(EVERY * 1000)
+        end
+        Console.error("payments", "nobody could be told about payment %d: %s", id, tostring(problem))
+    end)
 end
 
 --@ Scripts and hooks hear about a payment that reached the bills late, once
@@ -347,20 +374,18 @@ local function tell(person, payment)
         return
     end
     untold[payment.id] = nil
-    if payment.state == M.CANCELLED or not Payments.told then
-        return
+    if payment.state ~= M.CANCELLED and Payments.told then
+        say(payment.id, Payments.told, person, payment)
     end
-    CreateThread(function()
-        local ok, problem
-        for _ = 1, LOOKS do
-            ok, problem = pcall(Payments.told, person, payment)
-            if ok then
-                return
-            end
-            Wait(EVERY * 1000)
-        end
-        Console.error("payments", "nobody could be told about payment %d: %s", payment.id, tostring(problem))
-    end)
+end
+
+--@ The same for money that came back from an agency
+local function tellTurned(id, person, worked)
+    local bill = turning[id]
+    turning[id] = nil
+    if bill and Payments.turned then
+        say(id, Payments.turned, bill, person, worked)
+    end
 end
 
 --@ Looks at a payment that is not finished and does the next step
@@ -373,7 +398,7 @@ local function step(id)
     if not payment then
         later[id] = later[id] and later[id] < LOOKS and later[id] + 1 or nil
         if not later[id] then
-            untold[id], fresh[id] = nil, nil
+            untold[id], fresh[id], turning[id] = nil, nil, nil
         end
         return
     end
@@ -386,12 +411,16 @@ local function step(id)
     if payment.kind == Bill.CLAW then
         local bill = Config.DatabaseBill(payment.bill)
         uid = bill and bill.uid or 0
+        if payment.state == M.BEGUN and turning[id] == nil then
+            turning[id] = bill
+        end
     end
     local person = uid > 0 and People.of(uid) or nil
     if payment.state ~= M.BEGUN and payment.state ~= M.OWED then
         --@ Somebody else finished it, or nobody could read that it is finished
         if person and payment.kind == Bill.CLAW then
             Payments.due(person)
+            tellTurned(id, person, payment.state == M.DONE)
         elseif person then
             wallet.unmark(person.identifier, id)
             wallet.unmark(person.identifier, M.given(id))
@@ -408,8 +437,11 @@ local function step(id)
     elseif taking then
         payment.state = worked and M.DONE or M.CANCELLED
         tell(person, payment)
-    elseif worked and person then
-        Payments.due(person)
+    elseif person then
+        if worked then
+            Payments.due(person)
+        end
+        tellTurned(id, person, worked == true)
     end
     return over, person, worked
 end
@@ -485,20 +517,59 @@ function Payments.payout(agency, account, before)
     return over and worked and payment.money or nil
 end
 
---@ Gets money back from an agency for a bill. When it worked the bill is over and the player is owed what they paid
----@return boolean|nil ok nil when nobody knows yet
-function Payments.claw(bill, money, account, why)
-    local id = stamp()
+--@ Where the money of a bill is. Read this before the bill: a payment that is finished in between is on both then
+---@return table|nil spread { parts = { { payment, amount, out = the agency has it }, ... }, held = what waits here, out, account },
+---@   nil while some of it is on its way
+function Payments.spread(id)
+    local spread = { parts = {}, held = 0, out = 0, account = nil }
+    for i, part in ipairs(Config.DatabaseParts(id)) do
+        if part.state == M.BEGUN or part.payout == M.BEGUN then
+            return nil
+        end
+        local out = part.payout == M.DONE
+        spread.parts[i] = { payment = part.payment, amount = part.amount, out = out }
+        if out then
+            spread.out, spread.account = spread.out + part.amount, part.account
+        elseif part.released == Bill.HELD then
+            spread.held = spread.held + part.amount
+        end
+    end
+    return spread
+end
+
+--@ The bill costs less, and what was paid too much is owed to the player, see Payments.owed
+---@param spread table of Payments.spread
+---@param why table|nil { judge, text }, nil when it is written already
+---@param claw integer|nil the payment that got the money back from the agency
+---@return boolean ok
+function Payments.lower(bill, to, spread, why, claw)
+    local sum = math.max(0, bill.paid - to)
+    local cuts = Dispute.cuts(spread.parts, sum)
+    return cuts ~= nil and Config.DatabaseLower(bill, to, { id = stamp(), sum = sum }, cuts, spread.held, claw, why, os.time())
+end
+
+--@ Gets money back from an agency for a bill. When it worked the bill is over, or costs less when why.to says so, and the player is
+--@ owed the difference
+---@param why table { judge, text, to }
+---@return boolean|nil ok nil when nobody knows yet, then Payments.turned comes
+function Payments.claw(bill, money, spread, why)
+    local id, before = stamp(), { judge = why.judge, why = why.text, turn = why.to or 0 }
+    for key, value in pairs(bill) do
+        if before[key] == nil then
+            before[key] = value
+        end
+    end
     running[id] = true
-    local written = Config.DatabaseClaw({ id = id, bill = bill.id, money = money, account = account }, bill.state, why)
+    local written = Config.DatabaseClaw({ id = id, money = money, account = spread.account }, bill, spread.held, why)
     running[id] = nil
     if not written then
-        later[id] = 0
+        later[id], turning[id] = 0, before
         return nil
     end
-    fresh[id] = true
+    fresh[id], turning[id] = true, false
     local over, worked = Payments.settle(id, true)
     if not over then
+        turning[id] = before
         return nil
     end
     return worked == true
@@ -506,8 +577,8 @@ end
 
 --@ The bill is over and what was paid on it is owed to the player, see Payments.owed
 ---@return boolean ok
-function Payments.refund(bill, why)
-    return Config.DatabaseRefund(bill.id, bill.state, { id = stamp() }, nil, why, os.time())
+function Payments.refund(bill, spread, why, claw)
+    return Config.DatabaseRefund(bill, { id = stamp(), sum = bill.paid }, spread.held, claw, why, os.time())
 end
 
 function Payments.left(person)

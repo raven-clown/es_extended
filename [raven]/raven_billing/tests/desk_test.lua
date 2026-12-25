@@ -580,7 +580,10 @@ end)
 
 test("a phone gets what it needs for a screen of its own", function()
     start()
-    eq(W.call(W.out.getInfo), { currency = "$", history = true, others = false, pay = { part = true, all = true, choose = true } })
+    eq(W.call(W.out.getInfo), {
+        currency = "$", history = true, others = false, pay = { part = true, all = true, choose = true }, dispute = { hours = 48, letters = 200 },
+        plan = { least = 50000, most = 5, hours = 24 },
+    })
     local function ids(list)
         local out = {}
         for i, source in ipairs(list) do

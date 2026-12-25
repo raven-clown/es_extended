@@ -1,9 +1,10 @@
 <script>
   import { tick as paint } from "svelte";
   import Bills from "./components/Bills.svelte";
+  import Office from "./components/Office.svelte";
   import Pad from "./components/Pad.svelte";
   import Taken from "./components/Taken.svelte";
-  import { load, mock, readOver, setBills, ui, words } from "./lib/ui.svelte.js";
+  import { load, mock, readOver, setBills, setCases, ui, words } from "./lib/ui.svelte.js";
   import { fetchNui, inGame, onNuiMessage } from "./lib/nui.js";
   import { addSlip } from "./lib/rules.js";
 
@@ -55,7 +56,8 @@
       const gone = ui.bills.some((bill) => !msg.bills?.some?.((other) => other.id === bill.id));
       setBills(msg);
       if (gone) readOver();
-    } else if (msg.action === "people") ui.people = Array.isArray(msg.people) ? msg.people : [];
+    } else if (msg.action === "disputes") setCases(msg);
+    else if (msg.action === "people") ui.people = Array.isArray(msg.people) ? msg.people : [];
     else if (msg.action === "apart") ui.apart = msg.apart ?? {};
     else if (msg.action === "slip") {
       if (!ui.shown) words(msg);
@@ -84,7 +86,7 @@
   {#key session}
     <div class="stage t-scrim" data-side={ui.look.side} class:is-open={ui.visible} class:is-closing={ui.closing}>
       <div class="t-modal" class:is-open={ui.visible} class:is-closing={ui.closing} bind:this={frame}>
-        {#if ui.screen === "pad"}<Pad {close} bind:this={screen} />{:else}<Bills {close} bind:this={screen} />{/if}
+        {#if ui.screen === "pad"}<Pad {close} bind:this={screen} />{:else if ui.screen === "office"}<Office {close} bind:this={screen} />{:else}<Bills {close} bind:this={screen} />{/if}
       </div>
     </div>
   {/key}

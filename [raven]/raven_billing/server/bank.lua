@@ -45,13 +45,16 @@ function Bank.has(account)
     return ok and there == true
 end
 
----@return table[] { number, name, balance }
+---@return table[] accounts { number, name, balance }, boolean known false when the bank could not say it
 function Bank.accounts(playerId, kinds)
     local ok, list = ask(Config.Bank.accounts, playerId, kinds)
     if not ok then
         Console.error("payments", "the accounts of %d could not be read: %s", playerId, tostring(list))
     end
-    return ok and type(list) == "table" and list or {}
+    if ok and type(list) == "table" then
+        return list, true
+    end
+    return {}, false
 end
 
 return Bank

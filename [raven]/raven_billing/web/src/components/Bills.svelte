@@ -1,19 +1,23 @@
 <script>
+  import Argue from "./Argue.svelte";
   import Bill from "./Bill.svelte";
   import Head from "./Head.svelte";
   import Icon from "./Icon.svelte";
   import Pay from "./Pay.svelte";
+  import Split from "./Split.svelte";
   import SubtleNumber from "./SubtleNumber.svelte";
-  import { money, readOver, send, t, ui } from "../lib/ui.svelte.js";
-  import { fill, when } from "../lib/format.js";
+  import { argueLeft, disputed, money, planLeft, readOver, send, t, ui } from "../lib/ui.svelte.js";
+  import { countdown, fill, when } from "../lib/format.js";
   import { dissolve, fold, glide } from "../lib/motion.js";
-  import { arranged, debt, payable, titleOf } from "../lib/rules.js";
+  import { arranged, debt, payable, splits, titleOf } from "../lib/rules.js";
   import { more } from "../lib/scroll.js";
 
   let { close } = $props();
 
   let paying = $state(null);
-  let dialog = $state();
+  let splitting = $state(null);
+  let arguing = $state(null);
+  let dialogs = $state({});
   let said = $state(null);
   let hush = 0;
 
@@ -26,19 +30,24 @@
   const open = $derived(rows.filter(payable));
   const sum = $derived(debt(ui.bills));
   const line = $derived(open.length === 0 ? t("nothing_open") : open.length === 1 ? t("open_one") : fill(t("open_count"), open.length));
+  const splittable = $derived(!ui.plan && splits(open, ui.rules.split, "").length > 0);
   const today = $derived(Math.floor(Date.now() / 1000) + 0 * ui.read);
 
   let list = $state();
   let before = null;
+  const planned = $derived(!!ui.plan);
   $effect.pre(() => {
     void rows;
     void ui.over;
+    void planned;
     before = list ? glide.places(list) : null;
   });
   $effect(() => {
     void rows;
     void ui.over;
-    if (before) glide(list, before);
+    void planned;
+    // A line that unfolds inside a bill has its first height only after this moment
+    if (before) queueMicrotask(() => list && glide(list, before));
   });
 
   function tell(text, bad = false) {
@@ -51,18 +60,27 @@
     tell(fill(t("done"), money(answer.amount)));
   }
 
+  function parted(result, next) {
+    tell(fill(t("split_done"), money(result.amount), money(next)));
+  }
+
+  function argued(bill) {
+    disputed(bill.id);
+    tell(t("dispute_sent"));
+  }
+
   async function answer(bill, yes) {
     const result = await send(yes ? "accept" : "decline", { id: bill.id });
     if (result.ok) tell(t(yes ? "accepted" : "declined"));
     else if (result.text) tell(result.text, true);
   }
 
-  const stateOf = (bill) => (bill.state === "paid" ? t(bill.auto ? "state_auto" : "state_paid") : t(`state_${bill.state}`));
+  const stateOf = (bill) => (bill.fight === "open" ? t("fight_open") : bill.state === "paid" ? t(bill.auto ? "state_auto" : "state_paid") : t(`state_${bill.state}`));
 
   export function back() {
-    if (!paying) return false;
-    dialog?.shut();
-    return true;
+    const top = (paying && dialogs.pay) || (splitting && dialogs.split) || (arguing && dialogs.argue);
+    top?.shut();
+    return !!top;
   }
 </script>
 
@@ -80,6 +98,9 @@
       </span>
       <strong><SubtleNumber value={sum} format={money} /></strong>
     </div>
+    {#if ui.rules.split}
+      <button type="button" class="act split" class:away={!splittable} disabled={!splittable || ui.busy} onclick={() => (splitting = {})}>{t("split")}</button>
+    {/if}
     {#if ui.rules.all}
       <button type="button" class="act go" class:away={sum === 0} disabled={sum === 0 || ui.busy} onclick={() => (paying = { all: true })}>{t("pay_all")}</button>
     {/if}
@@ -87,16 +108,29 @@
 
   <section class="pane">
     <div class="list fade" bind:this={list} use:more>
+      {#if ui.plan}
+        <div in:dissolve out:fold>
+          <div class="plan">
+            <Icon name="parts" size={18} />
+            <span class="cut">{fill(t("split_next"), money(ui.plan.amount), countdown(planLeft(), t("long_left")))}</span>
+            <em>{fill(t("split_left"), ui.plan.left)}</em>
+          </div>
+        </div>
+      {/if}
       {#each rows as bill (bill.id)}
-        <div in:dissolve out:fold><Bill {bill} pay={() => (paying = { id: bill.id })} {answer} /></div>
+        <div in:dissolve out:fold><Bill {bill} pay={() => (paying = { id: bill.id })} argue={() => (arguing = { bill })} {answer} /></div>
       {/each}
       {#if ui.over.length}
         <h2 class:first={!rows.length}>{t("over")}</h2>
         {#each ui.over as bill (bill.id)}
-          <div class="old" in:dissolve class:void={bill.state !== "paid"}>
-            <span class="cut">{titleOf(bill)}</span>
-            <em class="cut">{when(bill.closed ?? bill.at, today, ui.months, { today: t("today"), yesterday: t("yesterday") })}, {stateOf(bill)}</em>
-            <b>{money(bill.amount)}</b>
+          <div in:dissolve class:void={bill.state !== "paid"}>
+            <div class="old">
+              <span class="cut">{titleOf(bill)}</span>
+              <em class="cut">{when(bill.closed ?? bill.at, today, ui.months, { today: t("today"), yesterday: t("yesterday") })}, {stateOf(bill)}</em>
+              {#if argueLeft(bill) > 0}<button type="button" out:dissolve={{ duration: 90 }} disabled={ui.busy} onclick={() => (arguing = { bill })}>{t("dispute")}</button>{/if}
+              <b>{money(bill.amount)}</b>
+            </div>
+            {#if bill.verdict}<p class="verdict cut">{t(`fight_${bill.fight}`)}: {bill.verdict}</p>{/if}
           </div>
         {/each}
         {#if ui.more}<button type="button" class="act older" onclick={() => readOver(true)}>{t("more")}</button>{/if}
@@ -110,7 +144,9 @@
     </div>
   </section>
 
-  {#if paying}<Pay bind:this={dialog} what={paying} bills={open} {done} close={() => (paying = null)} />{/if}
+  {#if paying}<Pay bind:this={dialogs.pay} what={paying} bills={open} {done} close={() => (paying = null)} />{/if}
+  {#if splitting}<Split bind:this={dialogs.split} what={splitting} bills={open} done={parted} close={() => (splitting = null)} />{/if}
+  {#if arguing}<Argue bind:this={dialogs.argue} what={arguing} done={argued} close={() => (arguing = null)} />{/if}
 </div>
 
 <style>
@@ -197,6 +233,16 @@
   .hero .act:disabled {
     background-color: rgba(255, 255, 255, 0.6);
   }
+  .hero .split,
+  .hero .split:disabled {
+    margin-right: calc(-6 * var(--u));
+    padding: 0 calc(18 * var(--u));
+    background-color: rgba(255, 255, 255, 0.14);
+    color: #fff;
+  }
+  .hero .split:hover:not(:disabled) {
+    background-color: rgba(255, 255, 255, 0.22);
+  }
   .hero .act.away {
     opacity: 0;
     pointer-events: none;
@@ -244,8 +290,57 @@
     font-weight: 600;
     color: var(--text-2);
   }
-  .old.void span,
-  .old.void b {
+  .old button {
+    align-self: center;
+    height: calc(28 * var(--u));
+    padding: 0 calc(10 * var(--u));
+    border: 0;
+    border-radius: calc(7 * var(--u));
+    background: rgba(255, 255, 255, 0.07);
+    color: var(--text-2);
+    font-family: var(--font-head);
+    font-size: calc(12.5 * var(--u));
+    font-weight: 600;
+    line-height: 1;
+    cursor: pointer;
+    transition:
+      background-color var(--dur-fast) var(--ease),
+      color var(--dur-fast) var(--ease);
+  }
+  .old button:hover {
+    background-color: rgba(255, 255, 255, 0.13);
+    color: var(--text);
+  }
+  .verdict {
+    margin: calc(-7 * var(--u)) 0 calc(8 * var(--u));
+    font-size: calc(12.5 * var(--u));
+    line-height: 1.6;
+    color: var(--muted);
+  }
+  .plan {
+    display: flex;
+    align-items: center;
+    gap: calc(10 * var(--u));
+    height: calc(50 * var(--u));
+    border-bottom: calc(1 * var(--u)) solid var(--line);
+    font-size: calc(14 * var(--u));
+    font-weight: 600;
+  }
+  .plan > :global(svg) {
+    color: var(--accent);
+  }
+  .plan span {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+  .plan em {
+    font-style: normal;
+    font-size: calc(12.5 * var(--u));
+    font-weight: 400;
+    color: var(--muted);
+  }
+  .void .old span,
+  .void .old b {
     color: var(--muted);
     text-decoration: line-through;
     text-decoration-color: rgba(255, 255, 255, 0.28);

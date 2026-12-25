@@ -109,6 +109,8 @@ local function hitEntity(data)
     return NetworkGetEntityFromNetworkId(netId)
 end
 
+Core.HitEntity = hitEntity
+
 if melee.Enabled ~= false and (rate.Enabled ~= false or reach.Enabled ~= false) then
     local weapons = {}
 
@@ -197,6 +199,7 @@ if melee.Enabled ~= false and (rate.Enabled ~= false or reach.Enabled ~= false) 
         end
 
         if cancel then
+            data.canceled = true
             CancelEvent()
         end
     end)

@@ -87,6 +87,12 @@ function Config.FrameworkSave(playerId)
     Citizen.Await(done)
 end
 
+--@ Everybody who is here and has the job, on duty or not
+---@return integer[] player ids
+function Config.FrameworkAtJob(job)
+    return ESX.GetExtendedPlayers("job", job, true)
+end
+
 --@ True when the player carries one of the items
 ---@param items string[]
 function Config.FrameworkHas(playerId, items)

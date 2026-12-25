@@ -8,7 +8,7 @@ Config.Interact = {
 
 --@ name      letters, numbers and _
 --@ enable    false takes it away
---@ window    "bills" what the player owes, or "pad" writing a bill
+--@ window    "bills" what the player owes, "pad" writing a bill, or "office" for the leaders of an agency
 --@ label     the name of the blip
 --@ points    vector3(x, y, z), vector4 with a heading for its prop or ped, or a list of them
 --@ radius    meters around a point, 1.5 when left out

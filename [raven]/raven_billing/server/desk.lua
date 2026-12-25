@@ -2,7 +2,8 @@ BillDesk = {}
 
 --@ The windows. The server decides again with every request, the client only shows what it was told
 
-local Desk, Debtors, Collect, Write, Bill, Split, People, Wire = BillDesk, BillDebtors, BillCollect, BillWrite, BillBill, BillSplit, BillPeople, BillWire
+local Desk, Debtors, Collect, Write, Court, Days, Office = BillDesk, BillDebtors, BillCollect, BillWrite, BillCourt, BillDays, BillOffice
+local Bill, Split, Dispute, People, Wire = BillBill, BillSplit, BillDispute, BillPeople, BillWire
 
 local book <const> = Debtors.book
 local features <const> = book.features
@@ -41,7 +42,15 @@ local function row(bill)
         id = bill.id, kind = bill.kind, agency = agency and agency.index or bill.agency ~= "" and bill.agency or nil, amount = bill.amount, paid = bill.paid, state = bill.state, left = left,
         issuer = bill.issuer_name, x = bill.x ~= 0 and bill.x or nil, y = bill.y ~= 0 and bill.y or nil, created = bill.created, lines = lines, note = bill.note ~= "" and bill.note or nil,
         closed = bill.closed ~= 0 and bill.closed or nil, how = bill.how ~= 0 and bill.how or nil, held = (bill.held or 0) > 0 and bill.held or nil,
+        argue = Dispute.left(bill, now, features.dispute), fight = (bill.fight or 0) > 0 and bill.fight or nil, verdict = bill.verdict ~= "" and bill.verdict or nil,
+        plan = bill.plan and Bill.isOpen(bill) or nil, fee = (bill.fee or 0) > 0 and bill.fee or nil,
     }
+end
+
+--@ The instalments as they are sent: { left, seconds until the next one, how much it is }
+local function planRow(debtor)
+    local plan = Debtors.plan(debtor)
+    return plan and { plan.left, math.max(0, plan.next - os.time()), plan.amount } or false
 end
 
 local function openRows(debtor)
@@ -97,7 +106,7 @@ local function refresh(playerId)
         local session, player = sessions[playerId], Config.FrameworkPlayer(playerId)
         if session and player and session.window == Wire.WINDOWS.bills then
             local cash, bank = moneyOf(player)
-            reply(playerId, "bills", openRows(Debtors.of(playerId)), cash, bank)
+            reply(playerId, "bills", openRows(Debtors.of(playerId)), cash, bank, planRow(Debtors.of(playerId)))
         end
     end)
 end
@@ -127,7 +136,37 @@ function opens.bills(_, player)
     if features.accounts and features.accounts.self and features.pay and features.pay.choose and Debtors.count(Debtors.of(player.source)) > 0 then
         accounts = Wire.accounts.packAll(Collect.accounts(player.source))
     end
-    return true, { openRows(Debtors.of(player.source)), cash, bank, rows, more, accounts }
+    return true, { openRows(Debtors.of(player.source)), cash, bank, rows, more, accounts, planRow(Debtors.of(player.source)) }
+end
+
+function opens.office(playerId)
+    return Office.open(playerId)
+end
+
+--@ The disputes of an agency changed: everybody who has the window open sees it
+Court.changed = function(name)
+    CreateThread(function()
+        local readers = {}
+        for playerId, session in pairs(sessions) do
+            if session.window == Wire.WINDOWS.office then
+                local who = Office.reader(playerId)
+                if who and who.agency.name == name then
+                    readers[playerId] = who
+                end
+            end
+        end
+        if next(readers) == nil then
+            return
+        end
+        local agency = book.agency(name)
+        local ok, list = pcall(Office.disputes, agency)
+        for playerId, who in pairs(ok and list and readers or {}) do
+            local uid = People.here(who.player).uid
+            if sessions[playerId] then
+                reply(playerId, "disputes", Office.packDisputes(list, agency, uid))
+            end
+        end
+    end)
 end
 
 function opens.pad(playerId)
@@ -284,7 +323,49 @@ function does.issue(playerId, kind, targetId, lines, note)
     return ok, why, extra
 end
 
+function does.dispute(playerId, id, text)
+    id = idOf(playerId, id)
+    local player = Config.FrameworkPlayer(playerId)
+    if not id or not player or not features.dispute then
+        return false, "refused"
+    end
+    local person = personOf(player)
+    if not person then
+        odd(playerId, "dispute", id)
+        return false, "bill_gone"
+    end
+    local ok, why, extra, cheat = Court.open(person, playerId, id, text)
+    if cheat then
+        odd(playerId, "dispute", id)
+    end
+    return ok, why, extra
+end
+
+---@param id integer 0 is everything
+function does.plan(playerId, id, count, from)
+    if math.type(id) ~= "integer" or id < 0 or not features.pay or not sourceOk(playerId, from) then
+        return false, "refused"
+    end
+    return Collect.plan(playerId, id > 0 and id or nil, count, from)
+end
+
+function does.judge(playerId, id, verdict, amount, text)
+    id = idOf(playerId, id)
+    if not id or math.type(verdict) ~= "integer" then
+        return false, "refused"
+    end
+    return Office.judge(playerId, id, verdict, amount, text)
+end
+
 local reads = {}
+
+function reads.debtors(playerId, from)
+    local who = Office.reader(playerId)
+    if not who or math.type(from) ~= "integer" or from < 0 or from > 5000 then
+        return {}, false
+    end
+    return Office.debtors(who.agency, from)
+end
 
 function reads.history(playerId, before)
     local player = Config.FrameworkPlayer(playerId)
@@ -303,7 +384,12 @@ function reads.near(playerId, ids)
 end
 
 --@ Which window a request belongs to
-local WINDOW_OF <const> = { pay = "bills", payAll = "bills", accept = "bills", decline = "bills", issue = "pad", history = "bills", near = "pad" }
+local WINDOW_OF <const> = {
+    pay = "bills", payAll = "bills", accept = "bills", decline = "bills", dispute = "bills", plan = "bills", history = "bills",
+    issue = "pad", near = "pad", judge = "office", debtors = "office",
+}
+--@ Not a mistake of the player: something is still on its way
+local WAITS <const> = { pay_waits = true, cancel_waits = true }
 
 local function guarded(name, run, ...)
     local result = table.pack(pcall(run, ...))
@@ -339,7 +425,7 @@ Config.FrameworkEvent("raven_billing:do", function(playerId, request, what, ...)
     end
     keep(session, request, true)
     local ok, answer, extra = guarded(name, does[name], playerId, ...)
-    local result = ok and table.pack(true, answer) or table.pack(false, Config.FrameworkMessage(answer or "refused", answer == "pay_waits" and "info" or "error", extra))
+    local result = ok and table.pack(true, answer) or table.pack(false, Config.FrameworkMessage(answer or "refused", WAITS[answer] and "info" or "error", extra))
     if session.answers[request] then
         session.answers[request] = result
     end
@@ -368,10 +454,10 @@ for _, name in ipairs({ "raven_billing:create", "raven_billing:setPaid" }) do
     Config.FrameworkDecoy(name)
 end
 
---@ Another job: the pad of the old one closes
+--@ Another job: what belongs to the old one closes
 function Desk.job(playerId)
     local session = sessions[playerId]
-    if session and session.window == Wire.WINDOWS.pad and not Write.writer(playerId) then
+    if session and (session.window == Wire.WINDOWS.pad and not Write.writer(playerId) or session.window == Wire.WINDOWS.office) then
         sessions[playerId] = nil
         reply(playerId, "shut")
     end
@@ -381,9 +467,29 @@ function Desk.leave(playerId)
     sessions[playerId], soon[playerId] = nil, nil
 end
 
---@ Whether money may leave a player, see Config.Features.guard
+--@ A text for another script, with the sign of the money
+local function textOf(key, ...)
+    local text = Config.Locale[key]:gsub("%$", function()
+        return Config.Currency
+    end)
+    return text:format(...)
+end
+
+--@ Whether money may leave a player, see Config.Features.guard. Or whether they get no vehicle or can not trade, see garage and shops
+---@param amount integer|string|nil the money, or the name of the shop
 ---@return boolean blocked, string|nil text
 function Desk.blocks(playerId, act, amount)
+    if act == "garage" or act == "shops" then
+        local player = features[act] and playerId and Config.FrameworkPlayer(playerId)
+        local blocked, owed, days
+        if player then
+            blocked, owed, days = Days.blocks(player, act, amount)
+        end
+        if not blocked then
+            return false
+        end
+        return true, owed and textOf("blocked_" .. act, owed, days) or Config.Locale.not_ready
+    end
     --@ Savings are not in what a player has below, so taking some of them away leaves that as it is
     local guard, saved = features.guard, act == "savings"
     if not guard or guard[saved and "bank" or act] ~= true or act == "given" then
@@ -405,10 +511,7 @@ function Desk.blocks(playerId, act, amount)
     if Split.mayLeave(cash + bank, saved and 0 or math.max(0, math.floor(tonumber(amount) or 0)), debt) then
         return false
     end
-    local text = Config.Locale.owes_first:gsub("%$", function()
-        return Config.Currency
-    end)
-    return true, text:format(debt)
+    return true, textOf("owes_first", debt)
 end
 
 return Desk

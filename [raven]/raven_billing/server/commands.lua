@@ -1,7 +1,8 @@
---@ /adminbill and /cancelbill, see Config.Admin. The console can use both
+--@ /adminbill, /cancelbill and /judgebill, see Config.Admin. The console can use them too
 
-local Debtors, Cancel, Write, Issue, People = BillDebtors, BillCancel, BillWrite, BillIssue, BillPeople
+local Debtors, Cancel, Court, Write, Issue, People = BillDebtors, BillCancel, BillCourt, BillWrite, BillIssue, BillPeople
 local book <const> = Debtors.book
+local LIST_MOST <const> = 10
 
 local function register(name, run)
     if type(name) ~= "string" or name == "" then
@@ -96,5 +97,33 @@ if type(Config.Admin) == "table" then
         end
         Console.staff("bills", "%s cancelled bill %d, %s%d go back to the player", who.name, id, Config.Currency, answer)
         say("cancel_done", "success", id)
+    end)
+
+    --@ Also with the feature turned off, for disputes that are still there
+    register(Config.Admin.judge, function(say, me, args, staff)
+        if not staff then
+            return say("no_access", "error")
+        end
+        if not args[1] then
+            local list = Config.DatabaseDisputes(nil, LIST_MOST)
+            for _, bill in ipairs(list) do
+                say("judge_list", "info", bill.id, bill.amount, bill.name, bill.text)
+            end
+            return #list == 0 and say("judge_none", "info")
+        end
+        local id, word = math.tointeger(tonumber((args[1]:gsub("^#", "")))), args[2]
+        local amount = math.tointeger(tonumber(word))
+        local verdict = amount and "lower" or (word == "keep" or word == "cancel") and word
+        if not id or id < 1 or id > 4294967295 or not verdict then
+            return say("judge_usage", "error", Config.Admin.judge)
+        end
+        local who = me()
+        who.staff = true
+        local ok, answer = Court.judge(id, verdict, amount, table.concat(args, " ", 3), who)
+        if not ok then
+            return say(answer, answer == "cancel_waits" and "info" or "error")
+        end
+        Console.staff("bills", "%s decided about bill %d: %s, %s%d go back to the player", who.name, id, verdict == "lower" and verdict .. " to " .. amount or verdict, Config.Currency, answer)
+        say("judge_done", "success", id)
     end)
 end

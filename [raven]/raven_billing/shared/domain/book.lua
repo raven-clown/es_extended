@@ -7,7 +7,7 @@ local whole = Things.whole
 
 local AGENCY <const>, TEMPLATE <const>, KIND <const>, POINT <const> = {}, {}, {}, {}
 for list, names in pairs({
-    [AGENCY] = { "enable", "label", "kinds", "duty", "distance", "grades", "templates", "custom", "account", "cancel", "high", "minutes", "accept", "limits", "color" },
+    [AGENCY] = { "enable", "label", "kinds", "duty", "distance", "grades", "templates", "custom", "account", "cancel", "judge", "office", "high", "minutes", "accept", "limits", "color" },
     [TEMPLATE] = { "code", "label", "min", "max", "amount" },
     [KIND] = { "minutes", "accept", "answer" },
     [POINT] = { "name", "enable", "window", "label", "points", "radius", "marker", "blip", "title", "text", "ped", "object", "jobs" },
@@ -54,6 +54,27 @@ function BillBook.new(config, warn)
     end
 
     self.features = Features.read(config.Features, sayer("Config.Features"))
+    local dispute, hold = self.features.dispute, self.features.hold
+    if dispute then
+        local kinds = {}
+        for _, name in ipairs(dispute.kinds) do
+            if Bill.KIND[name] then
+                kinds[Bill.KIND[name]] = true
+            else
+                sayer("Config.Features")("dispute.kinds does not know %s", tostring(name))
+            end
+        end
+        self.features.dispute = { hours = dispute.hours, staff = dispute.staff, kinds = kinds }
+        --@ The money has to be here as long as somebody can still get it back
+        if hold and hold.hours < dispute.hours then
+            sayer("Config.Features")("hold.hours is shorter than dispute.hours, %d is used", dispute.hours)
+            hold.hours = dispute.hours
+        end
+    end
+    if self.features.plan and not self.features.collect then
+        sayer("Config.Features")("plan needs collect, nobody would take the instalments. It is turned off")
+        self.features.plan = false
+    end
 
     --@ A whole number in its range, or what is used instead
     local function number(value, least, most, instead, say, what)
@@ -161,6 +182,13 @@ function BillBook.new(config, warn)
                 minutes = raw.minutes ~= nil and number(raw.minutes, 0, 43200, nil, say, "minutes") or nil, accept = raw.accept,
                 limits = readLimits(raw.limits, self.limits, say),
             }
+            for _, right in ipairs({ "judge", "office" }) do
+                if raw[right] == nil then
+                    agency[right] = agency.cancel
+                else
+                    agency[right] = whole(raw[right], 0, 1000) or false
+                end
+            end
             if raw.account == nil then
                 say("has no account, what it collects is gone. Write account = false when that is wanted")
             end
@@ -210,8 +238,8 @@ function BillBook.new(config, warn)
         local say = sayer("Config.Points " .. i)
         if type(raw) == "table" and raw.enable ~= false then
             known(raw, POINT, say)
-            if raw.window ~= "bills" and raw.window ~= "pad" then
-                say("window has to be \"bills\" or \"pad\", it is left out")
+            if raw.window ~= "bills" and raw.window ~= "pad" and raw.window ~= "office" then
+                say("window has to be \"bills\", \"pad\" or \"office\", it is left out")
             else
                 local list = {}
                 local one = raw.points

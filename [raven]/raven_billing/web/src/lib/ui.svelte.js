@@ -1,6 +1,6 @@
 import { fetchNui, inGame } from "./nui.js";
-import { num } from "./format.js";
-import { merge } from "./rules.js";
+import { fill, num } from "./format.js";
+import { merge, sources } from "./rules.js";
 
 export const ui = $state({
   shown: false,
@@ -24,6 +24,8 @@ export const ui = $state({
   accounts: [],
   order: [],
   rules: {},
+  plan: null,
+  letters: 200,
 
   page: null,
   people: [],
@@ -48,7 +50,7 @@ export async function send(name, body) {
   return answer ?? { ok: false };
 }
 
-const bill = (raw) => ({ ...raw, lines: list(raw.lines) });
+const bill = (raw) => ({ ...raw, lines: list(raw.lines), until: raw.argue ? performance.now() + raw.argue * 1000 : 0 });
 
 export function words(msg) {
   ui.locale = msg.locale ?? ui.locale;
@@ -71,6 +73,14 @@ export function load(msg) {
     ui.apart = {};
     return;
   }
+  ui.letters = Number(msg.letters) || 200;
+  if (msg.screen === "office") {
+    ui.page = {
+      ...msg, disputes: msg.disputes ? cases(msg.disputes) : null, debtors: msg.debtors ? list(msg.debtors) : null, income: msg.income ? list(msg.income) : null,
+      writers: msg.writers ? list(msg.writers) : null, more: msg.more === true, judge: msg.judge === true,
+    };
+    return;
+  }
   setBills(msg);
   ui.over = list(msg.over).map(bill);
   ui.more = msg.more === true;
@@ -83,11 +93,45 @@ export function setBills(msg) {
   ui.bills = list(msg.bills).map(bill);
   ui.cash = msg.cash ?? 0;
   ui.bank = msg.bank ?? 0;
+  ui.plan = msg.plan || null;
   ui.read = performance.now();
   ui.now = ui.read;
 }
 
-export const leftOf = (row) => Math.max(0, (row.left ?? 0) - (ui.now - ui.read) / 1000);
+const cases = (rows) => list(rows).map((row) => ({ ...row, lines: list(row.lines) }));
+
+export function setCases(msg) {
+  if (ui.screen === "office" && ui.page) ui.page.disputes = cases(msg.disputes);
+}
+
+const since = (seconds) => Math.max(0, (seconds ?? 0) - (ui.now - ui.read) / 1000);
+
+export const leftOf = (row) => since(row.left);
+export const argueLeft = (row) => Math.max(0, (row.until - ui.now) / 1000);
+export const planLeft = () => since(ui.plan?.seconds);
+
+export function places() {
+  const list = sources(ui, { cash: t("cash"), bank: t("bank"), any: (first, second) => fill(t("any"), first, second) });
+  return list.map((place) => ({ ...place, key: place.from ?? "any" }));
+}
+
+export function disputed(id) {
+  ui.over = ui.over.map((row) => (row.id === id ? { ...row, until: 0, fight: "open" } : row));
+}
+
+let paging = false;
+
+export async function moreDebtors() {
+  if (paging || !ui.page?.more) return;
+  paging = true;
+  const page = ui.page;
+  const answer = await call("debtors", { from: page.debtors.length });
+  paging = false;
+  if (!answer?.ok || ui.page !== page) return;
+  const known = new Set(page.debtors.map((row) => row.uid));
+  page.debtors = [...page.debtors, ...list(answer.rows).filter((row) => !known.has(row.uid))];
+  page.more = answer.more === true;
+}
 
 let reading = false;
 

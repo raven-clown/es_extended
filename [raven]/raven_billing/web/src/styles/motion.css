@@ -176,6 +176,7 @@
     filter    var(--page-slide-dur) var(--page-slide-ease);
   will-change: opacity, transform, filter;
 }
+.t-page-slide .t-page.is-on,
 .t-page-slide[data-page="1"] .t-page[data-page-id="1"],
 .t-page-slide[data-page="2"] .t-page[data-page-id="2"] {
   opacity: 1;

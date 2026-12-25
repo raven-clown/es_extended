@@ -53,7 +53,14 @@ local function write(person, bill, writer)
     bill.state = bill.asks and Bill.ASKED or Bill.OPEN
     bill.left, bill.paid, bill.held, bill.closed, bill.how, bill.x, bill.y = bill.seconds, 0, 0, 0, 0, small(bill.x), small(bill.y)
     bill.note, bill.issuer_name = bill.note or "", writer and writer.person and writer.person.name or nil
-    local ok, id = pcall(Config.DatabaseAddBill, bill)
+    bill.fee, bill.plan, bill.fight = 0, false, 0
+    local ok, id = pcall(function()
+        --@ Days and instalments of bills that are over count for nothing any more
+        if not Debtors.ofPerson(person.uid) then
+            Config.DatabaseFresh(person.uid)
+        end
+        return Config.DatabaseAddBill(bill)
+    end)
     if not ok or not id then
         --@ It may be there although nobody heard about it
         Payments.changed(person)

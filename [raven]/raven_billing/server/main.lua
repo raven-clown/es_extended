@@ -1,6 +1,6 @@
 --@ Starts everything, and listens to the framework
 
-local Debtors, Payments, Payout, Desk, Clean, People, Split = BillDebtors, BillPayments, BillPayout, BillDesk, BillClean, BillPeople, BillSplit
+local Debtors, Payments, Payout, Court, Desk, Clean, People, Split = BillDebtors, BillPayments, BillPayout, BillCourt, BillDesk, BillClean, BillPeople, BillSplit
 local Wire <const> = BillWire
 local book <const> = Debtors.book
 local features <const> = book.features
@@ -96,5 +96,6 @@ Config.DatabaseReady(function()
     Debtors.start()
     Payments.run()
     Payout.start()
+    Court.start()
     Clean.start()
 end)
