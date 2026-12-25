@@ -30,6 +30,7 @@
 
   const list = $derived(prizesOf(rows, app.config.ranking.places));
   const now = $derived(rows.find((row) => row.id === active) || null);
+  const room = $derived(roomFor(rows, now, app.config.ranking));
   const title = $derived(now ? fill(t.rank_pick_for, { place: placeText({ from: now.from || "?", to: now.to || now.from || "?" }, t) }) : t.rank_pick_place);
 
   function add() {
@@ -72,7 +73,7 @@
     {/each}
     {#if data}<button type="button" class="btn slim" onclick={add}><Icon name="plus" />{t.rank_prizes_add}</button>{/if}
   </div>
-  <Picker {title} rows={now?.goods || []} limits={data?.limits} off={!now} onpick={(good) => (now.goods = pickGood(now.goods, good, roomFor(rows, now, app.config.ranking)))} />
+  <Picker {title} rows={now?.goods || []} limits={data?.limits} {room} off={!now} onpick={(good) => (now.goods = pickGood(now.goods, good, room))} />
 </div>
 <div class="ends">
   <button type="button" class="btn" onclick={() => app.back()}>{t.cancel}</button>

@@ -318,11 +318,11 @@ local function database(db)
         for _, r in ipairs(db.rewards) do if r.type == type and r.holder == holder and r.month == 0 and r.who == 1 and r.at >= since then out[#out + 1] = { kind = r.kind, count = tostring(r.count) } end end
         return out
     end
-    function D.DatabaseTakeReward(which, now, identifier, name)
+    function D.DatabaseTakeReward(which, now, identifier, name, again)
         pause()
         if world.broken then return false end
         local r = db.rewards[which]
-        if r.taken then return false end
+        if r.taken and not again then return false end
         r.taken, r.taken_by, r.taken_name = now, identifier, name
         return true
     end
@@ -3272,7 +3272,9 @@ test("rewards_stay_while_others_are_read_and_when_that_fails", function()
     eq({ seen, #look(2, "won").rows, #look(1, "won").rows }, { 1, 1, 1 })
     lost("DatabaseLoadRewards")
     eq({ act(ROOT, "o_reward", "gang", gift(a)) }, { true })
-    eq({ #world.db.rewards, #look(2, "won").rows, #look(1, "won").rows }, { 3, 1, 2 })
+    eq({ #world.db.rewards, #look(2, "won").rows, #look(1, "won").rows }, { 3, 1, 1 })
+    world.ms = world.ms + 6000
+    eq({ #look(2, "won").rows, #look(1, "won").rows }, { 1, 2 })
 end)
 
 test("a_reward_taken_while_others_are_read_does_not_come_back", function()
@@ -3295,6 +3297,115 @@ test("a_reward_that_could_not_be_handed_over_or_put_back_is_not_lost", function(
     eq({ act(2, "reward_take", b, id) }, { {} })
     eq({ act(2, "reward_take", b, id) }, { nil, "reward_gone" })
     eq(world.players[2].items.bread, 6)
+end)
+
+--@ The next call is saved, but its answer never comes
+local function unheard(name)
+    local real = Config[name]
+    Config[name] = function(...)
+        Config[name] = real
+        real(...)
+        error("connection lost")
+    end
+end
+
+local function told(name)
+    local count = 0
+    for _, entry in ipairs(world.told) do count = count + (entry[1] == name and 1 or 0) end
+    return count
+end
+
+test("a_reward_whose_way_back_was_not_answered_goes_out_once", function()
+    local _, b = ladder()
+    E("addMember", b, 3)
+    E("setRank", b, 3, 2)
+    act(ROOT, "o_reward", "gang", gift(b))
+    local id = look(2, "won").rows[1].id
+    world.players[2].jam = 0
+    unheard("DatabaseLeaveReward")
+    eq({ act(2, "reward_take", b, id) }, { nil, "not_handed" })
+    world.players[2].jam = nil
+    lost("DatabaseTakeReward")
+    eq({ act(3, "reward_take", b, id) }, { nil, "failed" })
+    eq({ act(3, "reward_take", b, id) }, { {} })
+    eq({ world.players[3].items.bread, world.db.rewards[id].taken_name }, { 6, "Cat" })
+    ladder(nil, world.db)
+    eq(#look(2, "won").rows, 0)
+end)
+
+test("a_reward_that_was_marked_without_an_answer_is_not_lost", function()
+    local _, b = ladder()
+    act(ROOT, "o_reward", "gang", gift(b))
+    local id = look(2, "won").rows[1].id
+    unheard("DatabaseTakeReward")
+    eq({ act(2, "reward_take", b, id) }, { nil, "failed" })
+    eq({ act(2, "reward_take", b, id) }, { {} })
+    eq({ world.players[2].items.bread, act(2, "reward_take", b, id) }, { 6, nil, "reward_gone" })
+end)
+
+test("a_reward_that_waits_is_free_in_the_database_as_soon_as_it_answers", function()
+    local _, b = ladder()
+    act(ROOT, "o_reward", "gang", gift(b))
+    local id = look(2, "won").rows[1].id
+    world.players[2].jam = 0
+    lost("DatabaseLeaveReward", 2)
+    eq({ act(2, "reward_take", b, id) }, { nil, "not_handed" })
+    eq(GangRewards.look() ~= nil, true)
+    eq({ GangRewards.look(), world.db.rewards[id].taken }, { nil, nil })
+    ladder(nil, world.db)
+    eq(#look(2, "won").rows, 1)
+end)
+
+test("a_gang_that_is_disbanded_before_points_are_saved_harms_nobody", function()
+    local a = ladder()
+    E("addCitizenPoints", 3, 1, "event")
+    GangRankings.citizen("char3").id = a
+    world.told = {}
+    after("DatabaseRanked", function() eq({ E("disband", a) }, { true }) end)
+    eq({ E("addPoints", a, 5, "zone", "x", "kill:1") }, { false, "no_gang" })
+    eq({ told("points"), told("citizenPoints"), #world.db.ranklog }, { 0, 0, 1 })
+end)
+
+test("a_month_that_was_closed_without_an_answer_is_told", function()
+    local _, b = ladder()
+    E("addPoints", b, 20, "event")
+    world.told = {}
+    unheard("DatabaseCloseMonth")
+    nextMonth()
+    GangRankings.look()
+    eq({ told("month"), #look(2, "won").rows, (board(1, "gang", JANUARY)) }, { 1, 2, "1 Exiles 20" })
+end)
+
+test("a_month_that_never_closes_holds_up_no_other", function()
+    for _, stuck in ipairs({ 202611, 202612 }) do
+        local _, b = ladder()
+        for _, month in ipairs({ 202611, 202612 }) do
+            for _, group in ipairs({ "", "event" }) do
+                world.db.ranks[("%d|gang|%d|%s"):format(month, b, group)] = { month = month, type = "gang", holder = b, group = group, points = 20, at = NOW - 86400 * 40 }
+            end
+        end
+        local real = Config.DatabaseCloseMonth
+        Config.DatabaseCloseMonth = function(month, ...) return month ~= stuck and real(month, ...) end
+        world.told = {}
+        nextMonth()
+        GangRankings.look()
+        eq({ told("month"), #look(2, "won").rows, board(1, "gang", 202611 + 202612 - stuck) ~= nil }, { 1, 2, true })
+        Config.DatabaseCloseMonth = real
+        GangRankings.look()
+        eq({ told("month"), #look(2, "won").rows }, { 2, 4 })
+    end
+end)
+
+test("a_database_that_is_down_is_not_asked_by_every_look", function()
+    local a = ladder()
+    local asked = 0
+    Config.DatabaseLoadRewards = function() asked = asked + 1 error("no database") end
+    act(ROOT, "o_reward", "gang", gift(a))
+    for _ = 1, 5 do look(1, "won") end
+    eq(asked, 1)
+    world.ms = world.ms + 6000
+    for _ = 1, 5 do look(1, "won") end
+    eq(asked, 2)
 end)
 
 test("a_month_that_can_not_close_is_closed_later_and_holds_up_nobody", function()

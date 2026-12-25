@@ -9,8 +9,9 @@
   import { VEHICLE, goodKey, goodName, kindsOf, pickList } from "../lib/logic.js";
   import { fade } from "../lib/motion.js";
 
-  // Everything there is on this server, with its picture and name. rows are the picked ones, off while nothing can be picked
-  let { title, rows, limits, off = false, onpick } = $props();
+  // Everything there is on this server, with its picture and name. rows are the picked ones, room how many there can be, off while nothing can be
+  // picked
+  let { title, rows, limits, room, off = false, onpick } = $props();
 
   const STEP = 48;
   const t = $derived(app.t);
@@ -22,7 +23,7 @@
   let most = $state(STEP);
   const list = $derived(pickList(all, kind, query, t.date_locale));
   const picked = $derived(new Set(rows.map(goodKey)));
-  const full = $derived(off || rows.length >= app.config.ranking.things);
+  const full = $derived(off || rows.length >= room);
 
   onMount(() => app.readGoods());
 

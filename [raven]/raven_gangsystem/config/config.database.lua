@@ -952,9 +952,10 @@ function Config.DatabaseGiven(type, holder, since)
     return MySQL.query.await(sql("SELECT `kind`, SUM(`count`) AS `count` FROM `$rewards` WHERE `type` = ? AND `holder` = ? AND `month` = 0 AND `who` = 1 AND `at` >= ? GROUP BY `kind`"), { type, holder, since }) or {}
 end
 
+---@param again boolean|nil It may stand there as taken already, although nobody got it
 ---@return boolean taken false when somebody else was first
-function Config.DatabaseTakeReward(id, now, identifier, name)
-    return MySQL.update.await(sql("UPDATE `$rewards` SET `taken` = ?, `taken_by` = ?, `taken_name` = ? WHERE `id` = ? AND `taken` IS NULL"), { now, identifier, name, id }) == 1
+function Config.DatabaseTakeReward(id, now, identifier, name, again)
+    return MySQL.update.await(sql("UPDATE `$rewards` SET `taken` = ?, `taken_by` = ?, `taken_name` = ? WHERE `id` = ? AND (? = 1 OR `taken` IS NULL)"), { now, identifier, name, id, again and 1 or 0 }) == 1
 end
 
 --@ It could not be handed over and waits again

@@ -25,10 +25,12 @@ Rewards.limits = limits
 local set = {}
 --@ { [reward id] = reward }, what nobody took yet
 local waiting = {}
---@ Rewards somebody took or takes now, so reading does not bring them back. Marked ones are taken in the database and still wait
+--@ Rewards somebody took or takes now, so reading does not bring them back. Marked ones wait, but
+--@ may stand in the database as taken
 local gone, marked = {}, {}
---@ The last reading failed
-local late = false
+--@ The last reading failed, and when it was. While the database is down not every look asks it again
+local late, asked = false, 0
+local AGAIN_MS <const> = 5000
 
 function Rewards.on(type)
     if type == PEOPLE then
@@ -79,6 +81,7 @@ function Rewards.read()
     if not State.on("prizes") then
         return true
     end
+    asked = GetGameTimer()
     local ok, rows = pcall(Config.DatabaseLoadRewards, os.time())
     late = not ok
     if not ok then
@@ -156,7 +159,7 @@ end
 
 ---@return table[] rows { id, thing, month, place, why, at, till }, what waits for this holder
 function Rewards.waiting(type, holder)
-    if late then
+    if late and GetGameTimer() - asked > AGAIN_MS then
         Rewards.read()
     end
     local out, now = {}, os.time()
@@ -337,6 +340,31 @@ local function deliver(actor, gang, good)
     return plate and { plate = plate } or nil
 end
 
+--@ It was not handed over, so it is free again
+---@return boolean saved
+local function leave(id)
+    local ok, saved = pcall(Config.DatabaseLeaveReward, id)
+    marked[id] = not (ok and saved) or nil
+    return not marked[id]
+end
+
+---@return integer|nil at When the clock has to look again
+function Rewards.look()
+    if not next(marked) then
+        return nil
+    end
+    State.inTurn(function()
+        local ids = {}
+        for id in pairs(marked) do
+            ids[#ids + 1] = id
+        end
+        for _, id in ipairs(ids) do
+            leave(id)
+        end
+    end)
+    return next(marked) and os.time() + 60 or nil
+end
+
 ---@param gang table|nil Nothing for a citizen, who takes what is theirs
 ---@return table|nil done { plate }
 function Rewards.take(actor, gang, id)
@@ -361,7 +389,15 @@ function Rewards.take(actor, gang, id)
         return not cars and "no_garage" or cars >= Cars.room(gang) and "cars_full" or nil
     end, nil, function()
         local good = reward.thing
-        if not marked[id] and not Config.DatabaseTakeReward(id, os.time(), actor.identifier, actor.name) then
+        local heardBack, saved = pcall(Config.DatabaseTakeReward, id, os.time(), actor.identifier, actor.name, marked[id])
+        marked[id] = marked[id] or not heardBack or nil
+        if not heardBack then
+            Console.error("ranking", "the reward %d could not be marked as taken: %s", id, tostring(saved))
+        end
+        if not saved or not heardBack then
+            if marked[id] then
+                return nil, "failed"
+            end
             waiting[id], gone[id] = nil, true
             return nil, "reward_gone"
         end
@@ -382,9 +418,7 @@ function Rewards.take(actor, gang, id)
         end
         if not ok or not done then
             waiting[id], gone[id] = reward, nil
-            local back, saved = pcall(Config.DatabaseLeaveReward, id)
-            marked[id] = (not back or not saved) or nil
-            if marked[id] then
+            if not leave(id) then
                 Console.error("ranking", "the reward %d of %s waits again, but that could not be saved", id, actor.name)
             end
             return nil, left or "not_handed"

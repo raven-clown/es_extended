@@ -53,7 +53,7 @@
       {#if rows.length === 0}<p class="muted">{t.rank_pick_none}</p>{/if}
     </div>
   </div>
-  <Picker title={t.rank_pick_reward} {rows} {limits} onpick={(good) => (rows = pickGood(rows, good, app.config.ranking.things))} />
+  <Picker title={t.rank_pick_reward} {rows} {limits} room={app.config.ranking.things} onpick={(good) => (rows = pickGood(rows, good, app.config.ranking.things))} />
 </div>
 <div class="ends">
   <button type="button" class="btn" onclick={() => app.back()}>{t.cancel}</button>

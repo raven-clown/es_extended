@@ -23,7 +23,7 @@ local ranks = { [EVER] = {} }
 local people, byId = {}, {}
 --@ The month that runs, when it is over, and the closed ones, the newest first
 local current, till, months = nil, 0, {}
---@ Months that are closed and not told yet: { month, winners }. behind: something of the last end of a month is still to do
+--@ Months that are not told yet: { [month] = { winners, done } }. behind: something of the last end of a month is still to do
 local ended, behind = {}, false
 --@ { [span:type:group] = { rows, at, old } }, and the months that are over by month and type
 local boards, closed = {}, {}
@@ -307,11 +307,13 @@ local function close(month, now)
             end
         end
     end
+    --@ Kept before it is saved. When the answer gets lost, the list of the months says that it was closed
+    ended[month] = { winners = winners }
     if not Config.DatabaseCloseMonth(month, now, places, rewards) then
-        error(("the month %d could not be closed"):format(month))
+        error("it was not saved")
     end
+    ended[month].done = true
     Console.info("ranking", "the month %d is over: %d places, %d prizes", month, #places, #rewards)
-    return winners
 end
 
 local function announce(month, winners)
@@ -338,23 +340,41 @@ local function announce(month, winners)
     State.tell("month", month, winners)
 end
 
+--@ One month that can not be closed holds up no other
+---@return boolean done
 local function finish()
+    local done = true
     for _, old in ipairs(Config.DatabaseOpenMonths(current)) do
-        ended[#ended + 1] = { old, close(old, os.time()) }
+        local ok, err = pcall(close, old, os.time())
+        if not ok then
+            done = false
+            Console.error("ranking", "the month %d could not be closed, it is tried again: %s", old, tostring(err))
+        end
     end
     months = Config.DatabaseMonths(MONTHS)
-    if #ended > 0 and not GangRewards.read() then
+    for _, month in ipairs(months) do
+        if ended[month] then
+            ended[month].done = true
+        end
+    end
+    if not GangRewards.read() then
         return false
     end
-    while ended[1] do
-        local entry = table.remove(ended, 1)
-        announce(entry[1], entry[2])
+    local tell = {}
+    for month, entry in pairs(ended) do
+        tell[#tell + 1] = entry.done and month or nil
+    end
+    table.sort(tell)
+    for _, month in ipairs(tell) do
+        local winners = ended[month].winners
+        ended[month] = nil
+        announce(month, winners)
     end
     for _, kind in ipairs(kinds.list) do
         Views.rank(kind.name)
     end
     Views.rank(PEOPLE)
-    return true
+    return done
 end
 
 --@ The next month starts, also when the ones before can not be closed now: that is tried again. Never back, when the clock was wrong.
@@ -432,8 +452,12 @@ function Rankings.add(actor, type, find, change, group, reason, ref)
         if ref and Config.DatabaseRanked(type, id, ref) then
             return true, "counted"
         end
-        --@ It can be disbanded while this is saved
-        local gang = type ~= PEOPLE and book.gangs[id]
+        --@ It can be disbanded while the database answers, before this and while the points are saved
+        local holder = live(type, id)
+        if not holder then
+            return nil, type == PEOPLE and "in_gang" or "no_gang"
+        end
+        local gang = type ~= PEOPLE and holder
         local entry = Rankings.entry(actor, type, id, Ranking.POINTS, { group = group, reason = reason, ref = ref })
         local board = Ranking.span(rules, entry.at)
         entry.points = Ranking.by(have(board, type, id, group), change)
@@ -459,12 +483,12 @@ function Rankings.add(actor, type, find, change, group, reason, ref)
         if gang and not actor.script then
             State.write("points", gang, actor, { note = reason, after = ("%+d"):format(entry.points), title = "Points changed", log = "points" })
         elseif not actor.script then
-            Config.FrameworkLog("points", "Points changed", ("%s: %+d for %s, %s"):format(actor.name, entry.points, byId[id].name, reason), actor.identifier)
+            Config.FrameworkLog("points", "Points changed", ("%s: %+d for %s, %s"):format(actor.name, entry.points, holder.name, reason), actor.identifier)
         end
         if gang then
             State.tell("points", State.info(gang), entry.points, group, reason)
         else
-            State.tell("citizenPoints", byId[id].identifier, entry.points, group, reason)
+            State.tell("citizenPoints", holder.identifier, entry.points, group, reason)
         end
         return entry.points
     end)
@@ -488,9 +512,9 @@ function Rankings.reset(actor, type, id, group, ever, reason)
         if no then
             return nil, no
         end
+        local gang = id > 0 and type ~= PEOPLE and book.gangs[id]
         roll()
         local span, list = ever and EVER or current, {}
-        local gang = id > 0 and type ~= PEOPLE and book.gangs[id]
         for holder in pairs(ranks[span][type] or {}) do
             if (id == 0 or holder == id) and have(span, type, holder, group or "") > 0 then
                 list[#list + 1] = holder

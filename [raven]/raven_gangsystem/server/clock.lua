@@ -60,6 +60,10 @@ local function look()
     if State.on("ranking") then
         wait(GangRankings.look())
     end
+    local reward = State.on("prizes") and GangRewards.look()
+    if reward then
+        wait(reward)
+    end
     return next
 end
 
