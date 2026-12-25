@@ -10,6 +10,14 @@ In a config you already changed:
 ### Added
 - Category `battleworld` for raven_battleworld
 
+## [1.16.0] - 2026-12-26
+
+In a config you already changed:
+- Copy the line `agency` of `Config.Categories` from `config/config.general.lua` when you use raven_agency
+
+### Added
+- Category `agency` for raven_agency
+
 ## [1.15.0] - 2026-12-25
 
 In a config you already changed:
