@@ -67,8 +67,19 @@ Config.Hooks.OnClosed = function(playerId, plate, owner, via)
 end
 
 --@ Runs before every move. Return false to stop it, and a text or a key of config.locale.lua to say why. Keep it quick.
---@ act is "put" or "take", kind is "items", "accounts" or "weapon"
+--@ act is "put" or "take", kind is "items", "accounts" or "weapon".
+--@ The default asks raven_billing when it runs: cash that is needed for open bills stays with the player.
+--@ Config.Features.guard there turns it off
 Config.Hooks.WillMove = function(playerId, plate, act, kind, name, amount, owner)
+    if act ~= "put" or kind ~= "accounts" or name ~= "money" or GetResourceState("raven_billing") ~= "started" then
+        return true
+    end
+    local ok, blocked, text = pcall(function()
+        return exports.raven_billing:isBlocked(playerId, "trunk", amount)
+    end)
+    if ok and blocked then
+        return false, text
+    end
     return true
 end
 

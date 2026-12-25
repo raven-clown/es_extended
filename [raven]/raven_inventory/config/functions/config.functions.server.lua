@@ -19,8 +19,17 @@ Config.Hooks.OnSearchEnded = function(searcherId, targetId, mode)
 end
 
 --@ Runs before every search move. Return false to stop it, and a text or a key of config.locale.lua to say why.
---@ Keep it quick
+--@ Keep it quick. The default asks the money guards of raven_core 3.10.0 before cash is put on somebody, taking it is never asked
 Config.Hooks.WillSearchMove = function(searcherId, targetId, act, kind, name, amount)
+    if act ~= "put" or kind ~= "accounts" or name ~= "money" then
+        return true
+    end
+    local ok, blocked, text = pcall(function()
+        return exports.raven_core:isMoneyGuarded(searcherId, name, amount, targetId)
+    end)
+    if ok and blocked then
+        return false, text
+    end
     return true
 end
 
