@@ -6,7 +6,7 @@
   import { dissolve, fold, pass } from "../lib/motion.js";
   import { more } from "../lib/scroll.js";
   import { thingCount } from "../lib/rules.js";
-  import { day, month, num } from "../lib/format.js";
+  import { board, day, month, num } from "../lib/format.js";
   import { gangNow, money, say, send, t, toneNow, ui } from "../lib/ui.svelte.js";
 
   let { close } = $props();
@@ -21,7 +21,7 @@
   let asked = $state(null);
 
   const title = (thing) => [thingCount(thing, money, num), thing.label ?? thing.name].filter(Boolean).join(" ");
-  const where = (row) => [row.board, row.place ? say("reward_place", row.place) : "", month(row.month, ui.months)].filter(Boolean).join(", ");
+  const where = (row) => [board(row.board, t("reward_citizens")), row.place ? say("reward_place", row.place) : "", month(row.month, ui.months)].filter(Boolean).join(", ");
 
   async function take(row) {
     if (ui.busy) return;

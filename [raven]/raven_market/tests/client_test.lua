@@ -200,6 +200,45 @@ test("without an answer the page hears it once", function()
     eq(box.count, 1)
 end)
 
+test("fast clicks never go over the limit of the server", function()
+    boot()
+    openShop()
+    --@ The way the core counts: burst at once, then one every refill ms
+    local now, tokens, seen = 0, Config.RateLimit.burst, 0
+    local later = {}
+    GetGameTimer = function() return now end
+    local real = SetTimeout
+    SetTimeout = function(ms, fn) later[#later + 1] = { at = now + ms, fn = fn } end
+    local before = #world.sent
+    for step = 1, 400 do
+        now = step * 50
+        for i = #later, 1, -1 do
+            if later[i].at <= now then
+                table.remove(later, i).fn()
+            end
+        end
+        tokens = math.min(Config.RateLimit.burst, tokens + 50 / Config.RateLimit.refill)
+        for _ = before + seen + 1, #world.sent do
+            tokens, seen = tokens - 1, seen + 1
+            eq(tokens >= 0, true, "request " .. seen)
+        end
+        if step <= 30 then
+            world.nui.buy({ lines = ONE, way = "cash" })
+        end
+    end
+    eq(seen, 30)
+    GetGameTimer, SetTimeout = function() return 0 end, real
+end)
+
+test("an answer for something the player does not look at any more is still told", function()
+    boot(nil, MINE)
+    openGang(3, nil)
+    world.nui.tell({ text = "Not now" })
+    world.nui.tell({ text = "It is yours", ok = true })
+    world.nui.tell({ text = 5 })
+    eq(world.notes, { { "Not now", "error" }, { "It is yours", "success" } })
+end)
+
 test("a request of another popup never leaves the client", function()
     boot(nil, MINE)
     openShop()

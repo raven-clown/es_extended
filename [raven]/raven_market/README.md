@@ -23,7 +23,7 @@ Players selling things and exchanging them stays in [raven_economy](../raven_eco
 
 - In a shop for money the goods and the money are in the same row of the player. They change together and are saved together, for the whole cart
 - A purchase with tickets is written down before a ticket is taken, and every step has a number. After a crash or when the player leaves in the middle it is finished or the gang gets its tickets back, once
-- What can not be finished at once is looked at again by itself, also after a restart
+- What can not be finished at once is looked at again by itself, also after a restart. A gang system or a garage that stops in the middle of a purchase holds nobody up
 - The server checks the distance, the job, the gang, the right, the price and the room with every click. The popup only sends which things and how many
 
 ## Requirements
@@ -111,7 +111,9 @@ A price with `count` is for all of them together. The tax is rounded up to whole
 
 ### The popups of the gangs
 
-`popup = "gangshop"`, `"welfare"` or `"rewards"`. `gangs` and `types` say which gangs may use a place, without them every gang may. Who may spend tickets, take things out of the store or take a reward is a right of a rank in raven_gangsystem. Welfare also has to be on there.
+`popup = "gangshop"`, `"welfare"` or `"rewards"`. `gangs` and `types` say which gangs may use a place, without them every gang may. Who may spend tickets, take things out of the store or take a reward is a right of a rank in raven_gangsystem.
+
+What a popup shows also has to be on there, in `Config.Features` of raven_gangsystem: `tickets` and `shop` for the gang shop, `welfare` for the welfare, `prizes` for the rewards. All four are off at first. A popup of something that is off says so and does not open.
 
 What has a place here is left out of the window of raven_gangsystem, so nobody finds it twice. It comes back by itself when raven_market stops. This counts for every type of gang, so give each type that uses tickets or welfare a place. To keep the pages in both, empty `Config.GangTakeOver` in `config/functions/config.gangs.server.lua`.
 

@@ -13,7 +13,8 @@ Config.Locale = {
     not_your_gang = "Your gang can not use this",
     no_gang = "You are in no gang",
     gangs_off = "The gangs are not ready yet. Try again in a moment",
-    welfare_off = "Your gang has no welfare",
+    gangshop_off = "Your gang has no shop",
+    welfare_off ="Your gang has no welfare",
     rewards_off = "Your gang has no rewards",
     dead = "Not while you are down",
 
@@ -153,6 +154,7 @@ Config.Locale = {
         reward_take = "Take",
         reward_till = "Until %s",
         reward_place = "place %s",
+        reward_citizens = "Citizens",
         reward_gang_car = "Goes to the garage of the gang",
         reward_right = "Your rank can not take rewards",
     },

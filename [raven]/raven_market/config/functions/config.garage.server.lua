@@ -4,18 +4,14 @@ local RESOURCE <const> = Config.Garage and Config.Garage.resource or "raven_gara
 
 ---@return boolean answered, any ...
 local function ask(name, ...)
-    if GetResourceState(RESOURCE) ~= "started" then
-        return false
-    end
-    local args = table.pack(...)
-    local out = table.pack(pcall(function()
-        return exports[RESOURCE][name](exports[RESOURCE], table.unpack(args, 1, args.n))
-    end))
+    local out = table.pack(Config.Call(RESOURCE, name, ...))
     if not out[1] then
-        Console.error("garage", "%s of %s failed: %s", name, RESOURCE, tostring(out[2]))
+        if out[2] then
+            Console.error("garage", "%s of %s failed: %s", name, RESOURCE, tostring(out[2]))
+        end
         return false
     end
-    return true, table.unpack(out, 2, out.n)
+    return table.unpack(out, 1, out.n)
 end
 
 function Config.GarageOn()
@@ -46,7 +42,7 @@ end
 
 --@ A new vehicle that is in a garage and belongs to this player
 ---@param opts table { type, garage }
----@return boolean|nil done nil when nobody knows
+---@return boolean|nil done nil when nobody knows, it can still be on its way
 function Config.GarageNew(identifier, plate, model, opts)
     local ok, done = ask("addVehicle", identifier, plate, model, opts.type, opts.garage, { reason = "Gang shop", modelName = model })
     if not ok then

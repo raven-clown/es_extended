@@ -230,6 +230,75 @@ test("losing the job closes the popup, and the server refuses on its own", funct
     eq(W.out.isOpen(1), false)
 end)
 
+test("the gang shop stays closed while the gang system has none", function()
+    start()
+    W.gangs[7].on.shop = false
+    W.open(1, "back")
+    eq({ said(), W.last("window", 1) }, { "gangshop_off" })
+end)
+
+test("a hook that takes its time: what counts is who the player is afterwards", function()
+    local function slow(hooks)
+        hooks.WillBuy = function()
+            Wait(2000)
+        end
+    end
+    start(nil, slow)
+    anna().job = "police"
+    W.open(1, "police")
+    SetTimeout(1000, function()
+        anna().duty = false
+    end)
+    eq({ buy(1, 1, BANK) }, { false, "off_duty", "error" })
+    shop(nil, slow)
+    SetTimeout(1000, function()
+        anna().coords = vector3(90.0, 0.0, 0.0)
+    end)
+    eq({ buy(1, 1, CASH) }, { false, "too_far", "error" })
+    start(nil, slow)
+    W.open(1, "back")
+    SetTimeout(1000, function()
+        W.gangs[7].level = 0
+    end)
+    eq({ W.click(1, "gangbuy", 3, 1) }, { false, "low_level", "error" })
+    eq(W.gangs[7].tickets, 500)
+end)
+
+test("a popup closes for the server when the player goes down", function()
+    shop()
+    anna().down = true
+    W.events["raven_market:close"](1)
+    W.run(50)
+    eq(MarketDesk.at(1), nil)
+end)
+
+test("nobody who left keeps a popup open", function()
+    start(nil, function(hooks)
+        hooks.WillOpen = function()
+            Wait(1000)
+        end
+    end)
+    for _, name in ipairs({ "store", "back" }) do
+        W.open(1, name)
+        W.quit(1)
+        W.run(3000)
+        eq(MarketDesk.at(1), nil)
+        W.enter(1, "anna")
+    end
+end)
+
+test("what a reward was for: the name of the board, and nothing for citizens but their sign", function()
+    start()
+    W.rewards = { { id = 4, thing = { kind = 1, name = "medal", count = 1 }, month = 202611, board = "gang", place = 1, at = 1 } }
+    W.open(1, "prizes")
+    local row = MarketWire.rewards.unpack(W.last("window", 1).args[2][3][1])
+    eq({ row.month, row.board }, { 202611, "Street gang" })
+    W.gangs[7].members.anna = nil
+    W.own[1] = { { id = 5, thing = { kind = 1, name = "cup", count = 1 }, month = 202611, board = "*", place = 2, at = 1 } }
+    W.open(1, "prizes")
+    eq(MarketWire.rewards.unpack(W.last("window", 1).args[2][3][1]).board, "*")
+end)
+
 test("nothing works without an open popup or in the wrong one", function()
     start()
     W.events["raven_market:do"](1, 1, 1, 1, 1, CASH)
@@ -379,7 +448,7 @@ end)
 
 test("a reward that does not fit waits", function()
     start()
-    W.rewards = { { id = 4, thing = { kind = 1, name = "medal", count = 1 }, month = "2026-11", board = "Kills", place = 1, why = "Most kills", at = 1, till = 9 } }
+    W.rewards = { { id = 4, thing = { kind = 1, name = "medal", count = 1 }, month = 202611, board = "gang", place = 1, why = "Most kills", at = 1, till = 9 } }
     W.open(1, "prizes")
     eq(MarketWire.rewards.unpack(W.last("window", 1).args[2][3][1]).name, "medal")
     W.limit = 0
@@ -392,7 +461,7 @@ test("a reward that does not fit waits", function()
 end)
 
 local function prize(id, name)
-    return { id = id, thing = { kind = 1, name = name, count = 1 }, month = "2026-11", board = "Citizens", place = 1, at = 1, till = 9 }
+    return { id = id, thing = { kind = 1, name = name, count = 1 }, month = 202611, board = "*", place = 1, at = 1, till = 9 }
 end
 
 test("somebody without a gang gets to what they won", function()

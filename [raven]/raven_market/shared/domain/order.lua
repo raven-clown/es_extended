@@ -7,7 +7,31 @@ MarketOrder = {}
 local Order = MarketOrder
 
 --@ Seconds in which nobody looks at a new purchase, the gang system can still be working on it
-Order.QUIET = 30
+Order.QUIET = 60
+
+--@ Next to the states of RavenMarks: the buyer can not have it, only the tickets still have to go back
+Order.REFUSED = 5
+
+local SETTLE <const> = { { "every", 10, 3600, 60 }, { "giveUp", 60, 86400, 900 }, { "days", 1, 3650, 30 } }
+
+--@ Config.Settle with everything in it
+---@param say fun(text: string, ...)
+---@return table settle { every, giveUp, days }
+function Order.settle(raw, say)
+    local out = {}
+    raw = type(raw) == "table" and raw or {}
+    for _, rule in ipairs(SETTLE) do
+        local name, least, most, instead = table.unpack(rule)
+        out[name] = RavenThings.whole(raw[name], least, most)
+        if not out[name] then
+            out[name] = instead
+            if raw[name] ~= nil then
+                say("%s has to be a whole number from %d to %d, %d is used", name, least, most, instead)
+            end
+        end
+    end
+    return out
+end
 
 function Order.ref(id)
     return ("market:%d"):format(id)

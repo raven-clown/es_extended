@@ -426,6 +426,10 @@ function Gangs:takeReward(playerId, gangId, id)
     return false, "reward_gone"
 end
 
+function Gangs:getTypes()
+    return { { name = "gang", label = "Street gang" }, { name = "family", label = "Family" } }
+end
+
 function Gangs:isReady()
     return W.unready ~= true
 end
@@ -581,8 +585,11 @@ local function framework()
         end
         return out
     end
-    function Config.FrameworkEvent(name, run)
+    function Config.FrameworkEvent(name, run, down)
         W.events[name] = function(playerId, ...)
+            if W.players[playerId].down and not down then
+                return
+            end
             local args = table.pack(...)
             CreateThread(function()
                 run(playerId, table.unpack(args, 1, args.n))
@@ -608,6 +615,8 @@ local function framework()
 end
 
 --@ The table. The functions do what the queries of config.database.lua do
+
+local OPEN = { [1] = true, [5] = true }
 
 local function database()
     function Config.DatabaseReady(start)
@@ -637,19 +646,27 @@ local function database()
     function Config.DatabaseFinish(id, state)
         return step(function()
             local row = W.orders[id]
-            if not row or row.state ~= 1 then
+            if not row or not OPEN[row.state] then
                 return false
             end
             row.state = state
             return true
         end)
     end
+    function Config.DatabaseRefused(id)
+        step(function()
+            if W.orders[id].state == 1 then
+                W.orders[id].state = 5
+            end
+        end)
+    end
     function Config.DatabaseOpen()
         return step(function()
             local out = {}
             for _, row in pairs(W.orders) do
-                if row.state == 1 then
+                if OPEN[row.state] then
                     out[#out + 1] = copy(row)
+                    out[#out].refused = row.state == 5
                 end
             end
             return out
@@ -657,7 +674,7 @@ local function database()
     end
     function Config.DatabaseClean(before)
         for id, row in pairs(W.orders) do
-            if row.state ~= 1 and id < before then
+            if not OPEN[row.state] and id < before then
                 W.orders[id] = nil
             end
         end
@@ -677,7 +694,7 @@ local SHARED = {
 }
 local DOMAIN = { "features", "price", "goods", "cart", "places", "wire", "book" }
 local SERVER = {
-    "raven_lib/shared/domain/marks.lua", "raven_lib/adapters/locks.lua", "raven_lib/adapters/wallet.lua", "raven_market/config/functions/config.gangs.server.lua",
+    "raven_lib/shared/domain/marks.lua", "raven_lib/adapters/locks.lua", "raven_lib/adapters/wallet.lua", "raven_market/config/functions/config.calls.server.lua", "raven_market/config/functions/config.gangs.server.lua",
     "raven_market/config/functions/config.garage.server.lua", "raven_market/config/functions/config.functions.server.lua", "raven_market/shared/domain/order.lua",
 }
 

@@ -33,7 +33,14 @@ function MarketBook.new(config, warn)
     local features = self.features
 
     local pay = type(config.Pay) == "table" and config.Pay or {}
-    self.money = { cash = type(pay.cash) == "string" and pay.cash or "money", bank = type(pay.bank) == "string" and pay.bank or "bank" }
+    self.money = { cash = "money", bank = "bank" }
+    for _, way in ipairs({ "cash", "bank" }) do
+        if type(pay[way]) == "string" then
+            self.money[way] = pay[way]
+        elseif pay[way] ~= nil then
+            sayer("Config.Pay")("%s has to name an account, \"%s\" is used", way, self.money[way])
+        end
+    end
     local base = { pay = { cash = features.shop and features.shop.cash or false, bank = features.shop and features.shop.bank or false }, amount = features.shop and features.shop.amount }
     base.tax = Goods.tax(pay.tax, 0, sayer("Config.Pay"))
     if not base.tax then

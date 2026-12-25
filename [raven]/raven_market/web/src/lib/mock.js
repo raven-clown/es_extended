@@ -148,16 +148,16 @@ export function start(receive, mock, asked) {
     gangshop: () => null,
   };
   let own = has("empty") ? [] : [
-    { id: 90, thing: thing("vehicle", "baller2", 1, { class: 2 }), month: "2026-11", board: pick("Citizens", "พลเมือง"), place: 1, why: null, at: now - DAY, till: now + 9 * DAY },
-    { id: 91, thing: thing("item", "bag", 1), month: "2026-11", board: pick("Citizens", "พลเมือง"), place: 3, why: null, at: now - DAY, till: now + 9 * DAY },
+    { id: 90, thing: thing("vehicle", "baller2", 1, { class: 2 }), month: 202611, board: "*", place: 1, why: null, at: now - DAY, till: now + 9 * DAY },
+    { id: 91, thing: thing("item", "bag", 1), month: 202611, board: "*", place: 3, why: null, at: now - DAY, till: now + 9 * DAY },
   ];
   let rewards = has("empty") ? [] : [
-    { id: 1, thing: thing("vehicle", "sultan", 1, { class: 1 }), month: "2026-11", board: pick("Territory", "คุมพื้นที่"), place: 1, why: pick("Held the harbour for the whole month", "คุมท่าเรือได้ทั้งเดือน"), at: now - DAY, till: now + 9 * DAY },
-    { id: 2, thing: thing("account", "money", 250000), month: "2026-11", board: pick("Kills", "แต้มยิง"), place: 2, why: null, at: now - DAY, till: now + 9 * DAY },
-    { id: 3, thing: thing("weapon", "WEAPON_KNIFE", 3), month: "2026-11", board: pick("Kills", "แต้มยิง"), place: 2, why: null, at: now - DAY, till: now + 2 * DAY },
+    { id: 1, thing: thing("vehicle", "sultan", 1, { class: 1 }), month: 202611, board: pick("Gang", "แก๊ง"), place: 1, why: pick("Held the harbour for the whole month", "คุมท่าเรือได้ทั้งเดือน"), at: now - DAY, till: now + 9 * DAY },
+    { id: 2, thing: thing("account", "money", 250000), month: 202611, board: pick("Gang", "แก๊ง"), place: 1, why: null, at: now - DAY, till: now + 9 * DAY },
+    { id: 3, thing: thing("weapon", "WEAPON_KNIFE", 3), month: 202610, board: pick("Gang", "แก๊ง"), place: 2, why: null, at: now - DAY, till: now + 2 * DAY },
     { id: 4, thing: thing("item", "bandage", 40), month: null, board: null, place: null, why: pick("From the council, for the winter party", "จากสภา สำหรับงานปีใหม่"), at: now - 3 * DAY, till: null },
-    ...(has("long") ? [{ id: 5, thing: thing("item", "rope", 9999, { label: `${LONG} ${LONG}` }), month: "2026-11", board: LONG, place: 12, why: `${LONG} ${LONG} ${LONG}`, till: now }] : []),
-    ...Array.from({ length: many }, (_, i) => ({ id: 20 + i, thing: thing("item", "bread", i + 1), month: "2026-10", board: pick("Races", "แข่งรถ"), place: i + 1, till: now + i * DAY })),
+    ...(has("long") ? [{ id: 5, thing: thing("item", "rope", 9999, { label: `${LONG} ${LONG}` }), month: 202611, board: LONG, place: 12, why: `${LONG} ${LONG} ${LONG}`, till: now }] : []),
+    ...Array.from({ length: many }, (_, i) => ({ id: 20 + i, thing: thing("item", "bread", i + 1), month: 202610, board: pick("Gang", "แก๊ง"), place: i + 1, till: now + i * DAY })),
   ];
 
   const update = () => receive({ action: "gangs", gangs: gangs.map((one) => ({ ...one })), gang, page: page[screen]() });

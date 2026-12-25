@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { affordable, bill, fewer, filled, fits, ladder, missing, most, nextLevel, onShelf, pace, room, stroke, thingCount, toneOf, track, worth } from "../src/lib/rules.js";
-import { day, digits, fill, month, num } from "../src/lib/format.js";
+import { board, day, digits, fill, month, num } from "../src/lib/format.js";
 
 const names = (list) => list.map((good) => good.name);
 const at = (year, month_, date) => new Date(year, month_ - 1, date, 12).getTime() / 1000;
@@ -140,6 +140,10 @@ test("texts, numbers and dates", () => {
   assert.equal(day(at(2026, 2, 3), months, at(2026, 1, 1)), "3 February");
   assert.equal(day(at(2027, 1, 3), months, at(2026, 1, 1)), "3 January 2027");
   assert.equal(day(0, months), "");
-  assert.equal(month("2026-02", months), "February 2026");
-  assert.equal(month("winter", months), "winter");
+  assert.equal(month(202602, months), "February 2026");
+  assert.equal(month(202613, months), "");
+  assert.equal(month(undefined, months), "");
+  assert.equal(board("*", "Citizens"), "Citizens");
+  assert.equal(board("Street gang", "Citizens"), "Street gang");
+  assert.equal(board(null, "Citizens"), "");
 });

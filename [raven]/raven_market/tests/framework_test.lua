@@ -47,6 +47,18 @@ test("the limit of an item counts over all lines and what is there", function()
     eq(player.fits({ item("nothing", 1) }), "failed")
 end)
 
+test("a popup can be closed by somebody who is down", function()
+    boot({})
+    local asked = {}
+    exports.raven_core.secureEvent = function(_, name, opts)
+        asked[name] = { opts.alive, opts.notFrozen }
+        return true
+    end
+    Config.FrameworkEvent("raven_market:do", function() end)
+    Config.FrameworkEvent("raven_market:close", function() end, true)
+    eq(asked, { ["raven_market:do"] = { true, true }, ["raven_market:close"] = { false, false } })
+end)
+
 test("a weapon is there once, an account has to exist", function()
     local player = boot({})
     eq(player.fits({ { kind = 3, name = "WEAPON_BAT", count = 1 } }), "have_weapon")

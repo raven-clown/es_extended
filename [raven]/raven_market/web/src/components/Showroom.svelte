@@ -10,6 +10,7 @@
   import { sideways } from "../lib/scroll.js";
   import { ladder, missing, most } from "../lib/rules.js";
   import { num } from "../lib/format.js";
+  import { fetchNui } from "../lib/nui.js";
   import { amountText, gangNow, say, send, t, tickets, toneNow, ui } from "../lib/ui.svelte.js";
 
   let { close } = $props();
@@ -81,8 +82,13 @@
   async function buy() {
     if (stop || ui.busy) return;
     const n = picked;
+    const name = good.label ?? good.name;
     const answer = await send("gangbuy", { n, times, to: owner ?? undefined });
-    if (n !== picked) return;
+    if (n !== picked) {
+      const text = answer.ok ? t("got_it") : answer.text;
+      if (text) fetchNui("tell", { text: `${name}: ${text}`, ok: answer.ok });
+      return;
+    }
     if (!answer.ok) {
       trouble = answer.text ?? "";
       return;

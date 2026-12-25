@@ -248,12 +248,34 @@ function Window.answer(request, ok, ...)
     cb({ ok = false, text = line, waits = kind == "info" or nil })
 end
 
+--@ Requests over Config.RateLimit are dropped by the server without an answer, so the ones that come too fast go out a little later
+local rate <const> = type(Config.RateLimit) == "table" and Config.RateLimit or {}
+local BURST <const> = math.max(1, (tonumber(rate.burst) or 5) - 1)
+local REFILL <const> = math.max(1, tonumber(rate.refill) or 1000) * 1.1
+local paid = 0
+
+---@return integer ms until the next one may go
+local function turn()
+    local now = GetGameTimer()
+    paid = math.max(paid, now) + REFILL
+    return math.ceil(math.max(0, paid - now - BURST * REFILL))
+end
+
 local function ask(cb, what, ...)
     last = last + 1
-    local request = last
+    local request, args, wait = last, table.pack(...), turn()
     waiting[request] = cb
-    TriggerServerEvent("raven_market:do", request, Wire.DOES[what], ...)
-    SetTimeout(ANSWER_MS, function()
+    local function go()
+        if waiting[request] then
+            TriggerServerEvent("raven_market:do", request, Wire.DOES[what], table.unpack(args, 1, args.n))
+        end
+    end
+    if wait > 0 then
+        SetTimeout(wait, go)
+    else
+        go()
+    end
+    SetTimeout(ANSWER_MS + wait, function()
         if waiting[request] then
             waiting[request] = nil
             cb({ ok = false, text = L.database })
@@ -328,6 +350,14 @@ end)
 
 on("gang", nil, function(data, cb)
     ask(cb, "gang", whole(data.id))
+end)
+
+--@ An answer for something the player does not look at any more
+on("tell", nil, function(data, cb)
+    if type(data.text) == "string" then
+        Config.Hooks.Notify(data.text, data.ok and "success" or "error")
+    end
+    cb({ ok = true })
 end)
 
 RegisterNUICallback("close", function(data, cb)

@@ -10,21 +10,15 @@ local told = false
 --@ What it answers, or nothing when it is not there or failed
 ---@return boolean answered, any ...
 local function ask(name, ...)
-    if GetResourceState(RESOURCE) ~= "started" then
-        return false
-    end
-    local args = table.pack(...)
-    local out = table.pack(pcall(function()
-        return exports[RESOURCE][name](exports[RESOURCE], table.unpack(args, 1, args.n))
-    end))
+    local out = table.pack(Config.Call(RESOURCE, name, ...))
     if not out[1] then
-        if name ~= NEEDED or not told then
+        if out[2] and (name ~= NEEDED or not told) then
             told = told or name == NEEDED
             Console.error("gangs", "%s of %s failed, version 1.7.0 is needed: %s", name, RESOURCE, tostring(out[2]))
         end
         return false
     end
-    return true, table.unpack(out, 2, out.n)
+    return table.unpack(out, 1, out.n)
 end
 
 --@ Why not, as a key of config.locale.lua. A reason this file does not know is a plain no
@@ -95,12 +89,15 @@ end
 --@ A new vehicle for the gang
 ---@param opts table { type, garage, plate }
 ---@return boolean|nil done nil when nobody knows, then the garage is asked for the plate
----@return string|nil why "buyer" with done when the gang could not have it and the buyer got it
+---@return string|nil why "buyer" with done when the gang could not have it and the buyer got it. Without one next to nil it can still
+---be on its way
 ---@return string|nil plate
 function Config.GangVehicle(playerId, gangId, model, opts)
     local ok, plate, why = ask("giveGangVehicle", playerId, gangId, model, opts)
-    if not ok or not plate and (why == nil or why == "failed" or why == "not_handed") then
+    if not ok or not plate and (why == nil or why == "failed") then
         return nil
+    elseif why == "not_handed" then
+        return nil, why
     elseif not plate then
         return false, reason(why)
     end
@@ -126,8 +123,20 @@ function Config.GangTake(playerId, gangId, kind, name, count)
     return ok and done and true or false, reason(why)
 end
 
+--@ The names of the types of gangs. A board has the type of its gangs
+---@return table<string, string> labels
+function Config.GangTypes()
+    local ok, list = ask("getTypes")
+    local out = {}
+    for _, kind in ipairs(ok and type(list) == "table" and list or {}) do
+        out[kind.name] = kind.label
+    end
+    return out
+end
+
 ---@param gangId integer|nil nil for what the player won without a gang
----@return table[]|nil rows { { id, thing, month, board, place, why, at, till }, ... }
+---@return table[]|nil rows { { id, thing, month, board, place, why, at, till }, ... }. month is 202611, board a type of gangs or "*" for
+---the citizens
 function Config.GangRewards(playerId, gangId)
     local ok, list = ask("getRewards", playerId, gangId)
     return ok and type(list) == "table" and type(list.rows) == "table" and list.rows or nil

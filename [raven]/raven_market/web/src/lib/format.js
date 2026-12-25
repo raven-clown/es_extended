@@ -21,8 +21,11 @@ export function day(at, months = [], now = Date.now() / 1000) {
   return `${then.getDate()} ${months[then.getMonth()] ?? then.getMonth() + 1}${year}`;
 }
 
-// "2026-11" as "November 2026". Anything else stays as it is
-export function month(text, months = []) {
-  const parts = /^(\d{4})-(\d{1,2})$/.exec(String(text ?? ""));
-  return parts && months[parts[2] - 1] ? `${months[parts[2] - 1]} ${parts[1]}` : String(text ?? "");
+// 202611 as "November 2026"
+export function month(value, months = []) {
+  const name = months[(Number(value) % 100) - 1];
+  return name ? `${name} ${Math.floor(value / 100)}` : "";
 }
+
+// The board of everybody without a gang has no name of its own
+export const board = (name, citizens) => (name === "*" ? citizens : (name ?? ""));

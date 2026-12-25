@@ -10,8 +10,9 @@ local REASON_MOST <const> = 120
 ---@param place table of the book
 ---@param lines table[] { { good, times }, ... } of MarketCart
 ---@param way integer Price.CASH or Price.BANK
+---@param again fun(): string|nil Why the player can not use this place any more
 ---@return boolean done, string|nil why, any extra
-function Shop.buy(playerId, place, lines, way)
+function Shop.buy(playerId, place, lines, way, again)
     local account = way == Price.CASH and place.pay.cash and accounts.cash or way == Price.BANK and place.pay.bank and accounts.bank or nil
     if not account then
         return false, "no_pay"
@@ -35,9 +36,15 @@ function Shop.buy(playerId, place, lines, way)
     end
     local total, tax = Price.total(sum, way, place.tax)
     local what = { popup = "shop", place = place.name, shop = place.shop.name, goods = goods, price = total, tax = tax, account = account }
+    local asked = GetGameTimer()
     local allowed, why = RavenHooks.allow("WillBuy", playerId, what)
     if not allowed then
         return false, why or "refused"
+    end
+    --@ The hook took its time
+    why = GetGameTimer() ~= asked and again() or nil
+    if why then
+        return false, why
     elseif Config.FrameworkLocked(playerId) then
         return false, "locked"
     end

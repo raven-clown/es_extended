@@ -67,7 +67,7 @@ local function enter(playerId, place, far)
         return nil, "no_gang"
     end
     for _, gang in ipairs(gangs) do
-        if Places.takes(place, gang) and (popup == "gangshop" or (gang.on or {})[popup]) then
+        if Places.takes(place, gang) and (gang.on or {})[popup == "gangshop" and "shop" or popup] then
             out[#out + 1] = gang
         end
     end
@@ -136,11 +136,11 @@ local function rewardsOf(playerId, gang)
     if not rows then
         return nil
     end
-    local out = {}
+    local out, boards = {}, #rows > 0 and Config.GangTypes() or {}
     for i, row in ipairs(rows) do
         local thing = row.thing or {}
         out[i] = Wire.rewards.pack({
-            id = row.id, kind = thing.kind, name = thing.name, count = thing.count, ammo = thing.ammo, label = thing.label, month = row.month, board = row.board, place = row.place,
+            id = row.id, kind = thing.kind, name = thing.name, count = thing.count, ammo = thing.ammo, label = thing.label, month = row.month, board = boards[row.board] or row.board, place = row.place,
             why = row.why, at = row.at, till = row.till,
         })
     end
@@ -176,6 +176,11 @@ function Desk.open(playerId, place, far)
     end
     local session = { place = place, far = far == true, answers = {}, order = {} }
     if place.popup == "shop" then
+        --@ The hook can have waited, and nobody closes a popup of somebody who left
+        player = Config.FrameworkPlayer(playerId)
+        if not player then
+            return false, "offline"
+        end
         session.cash, session.bank = balances(player)
         sessions[playerId] = session
         reply(playerId, "window", place.index, { session.cash, session.bank, Stock.missing(place.shop) })
@@ -192,6 +197,9 @@ function Desk.open(playerId, place, far)
             first, page = gangs[i], other
             break
         end
+    end
+    if not Config.FrameworkPlayer(playerId) then
+        return false, "offline"
     end
     session.gang = first.id
     sessions[playerId] = session
@@ -321,7 +329,10 @@ function Desk.cart(playerId, place, raw, way, far)
     if not player then
         return false, why
     end
-    return Shop.buy(playerId, place, lines, way)
+    return Shop.buy(playerId, place, lines, way, function()
+        local here, no = enter(playerId, place, far)
+        return not here and no or nil
+    end)
 end
 
 ---@param how table { way, gang, to }
@@ -342,7 +353,14 @@ function Desk.buy(playerId, place, n, times, how, far)
     if not gang then
         return false, "not_your_gang"
     end
-    return Orders.buy(playerId, player, gang, place, good, times, how.to)
+    return Orders.buy(playerId, player, gang, place, good, times, how.to, function()
+        local here, now = enter(playerId, place, far)
+        if not here then
+            return nil, now
+        end
+        local same = gangOf(now, gang.id)
+        return same, not same and "not_your_gang" or nil
+    end)
 end
 
 --@ Requests
@@ -511,7 +529,7 @@ end)
 
 Config.FrameworkEvent("raven_market:close", function(playerId)
     sessions[playerId] = nil
-end)
+end, true)
 
 Config.FrameworkEvent("raven_market:do", function(playerId, request, what, ...)
     local name = math.type(what) == "integer" and Wire.DO[what]

@@ -197,12 +197,14 @@ function Config.FrameworkUnknown(things)
 end
 
 --@ An event of the client that is checked before run(playerId, ...) gets it: not too often, not too big, with a character, alive
-function Config.FrameworkEvent(name, run)
+---@param down boolean|nil true: also from players who are down
+function Config.FrameworkEvent(name, run, down)
     local ok, why = exports.raven_core:secureEvent(name, {
         rate = Config.RateLimit,
         --@ A full cart is a list of two numbers for each of its goods
         payload = { args = 8, string = 64, depth = 2, entries = MarketCart.MOST * 2 },
-        alive = not Config.UseWhileDead,
+        alive = not Config.UseWhileDead and not down,
+        notFrozen = not down,
     }, function(playerId, ...)
         local args = table.pack(...)
         CreateThread(function()

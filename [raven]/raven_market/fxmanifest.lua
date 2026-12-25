@@ -51,6 +51,7 @@ server_scripts {
     "@raven_lib/adapters/wallet.lua",
     "config/config.database.lua",
     "config/functions/config.framework.server.lua",
+    "config/functions/config.calls.server.lua",
     "config/functions/config.gangs.server.lua",
     "config/functions/config.garage.server.lua",
     "config/functions/config.functions.server.lua",

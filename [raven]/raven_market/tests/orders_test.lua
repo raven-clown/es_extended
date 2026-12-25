@@ -38,7 +38,7 @@ end
 local function openRows()
     local count = 0
     for _, row in pairs(W.orders) do
-        count = count + (row.state == 1 and 1 or 0)
+        count = count + ((row.state == 1 or row.state == 5) and 1 or 0)
     end
     return count
 end
@@ -299,6 +299,124 @@ test("somebody else gets the plate in the meantime: no vehicle, and the tickets 
     end
 end)
 
+test("somebody else got the plate and the tickets can not go back at first: they do later, also after a restart", function()
+    for _, n in ipairs({ GANGCAR, OWNCAR }) do
+        for at = 3, 12 do
+            for _, again in ipairs({ false, true }) do
+                start()
+                W.steps = 0
+                W.during = { 1, function()
+                    W.cars[("MKT %03d"):format(W.plates)] = { owner = "bob", model = "blista" }
+                end }
+                W.failAt = at
+                eq((W.click(1, "gangbuy", n, 1, to(n))), false)
+                W.failAt = nil
+                if again then
+                    W.restart()
+                end
+                W.run(300000)
+                eq({ spent(), has(n), openRows() }, { 0, 0, 0 }, ("good %d, step %d, %s"):format(n, at, again and "restart" or "no restart"))
+            end
+        end
+    end
+end)
+
+--@ The resource stops while it is asked and never answers. done: what it was asked for happened before that
+local function silent(resource, name, done)
+    local api = exports[resource]
+    local real = api[name]
+    api[name] = function(self, ...)
+        api[name] = real
+        if done then
+            real(self, ...)
+        end
+        W.state[resource] = "stopped"
+        SetTimeout(3000, function()
+            W.state[resource] = "started"
+        end)
+        Citizen.Await(promise.new())
+    end
+    return function()
+        api[name] = real
+    end
+end
+
+test("a resource that stops in the middle of a purchase holds nobody up", function()
+    for _, case in ipairs({
+        { ITEM, "raven_gangsystem", "payTickets" }, { GANGCAR, "raven_gangsystem", "payTickets" }, { GANGCAR, "raven_gangsystem", "giveGangVehicle" },
+        { OWNCAR, "raven_garage", "addVehicle" }, { OWNCAR, "raven_garage", "newPlate" },
+    }) do
+        for _, done in ipairs({ false, true }) do
+            local n = case[1]
+            start()
+            local undo = silent(case[2], case[3], done)
+            local ok, why = W.click(1, "gangbuy", n, 1, to(n))
+            undo()
+            --@ Only the garage can say yes afterwards, it has the plate
+            eq(ok or why, done and has(n) == 1 or case[3] == "newPlate" and "no_garage" or "order_waits", case[3] .. ": the player hears something")
+            --@ Another purchase of somebody else that has to be looked at later
+            W.character("bob", 100, 100)
+            W.gangs[7].members.bob = { shop = true }
+            W.enter(2, "bob")
+            W.open(2, "back")
+            W.failAt = W.steps + 3
+            W.click(2, "gangbuy", ITEM, 1)
+            W.failAt = nil
+            W.run(300000)
+            eq(MarketOrders.count(), 0, case[3] .. ": nobody waits for it")
+            W.quit(2)
+            eq(spent() - (W.users.bob.items.bandage or 0) / 10 * PRICE[ITEM], (W.quit(1) or has(n)) * PRICE[n], case[3] .. ": tickets and goods fit together")
+            eq(openRows(), 0)
+        end
+    end
+end)
+
+test("tickets are not given back while the gang system may still be taking them", function()
+    start()
+    local G = exports.raven_gangsystem
+    local real = G.payTickets
+    G.payTickets = function(self, ...)
+        G.payTickets = real
+        Wait(45000)
+        return real(self, ...)
+    end
+    eq({ W.click(1, "gangbuy", ITEM, 1) }, { false, "order_waits", "info" })
+    G.payTickets = real
+    W.run(300000)
+    W.quit(1)
+    whole(ITEM, "late")
+end)
+
+test("a hook that never answers holds up nobody else", function()
+    W.hooks = function(hooks)
+        local asked = 0
+        hooks.WillBuy = function(playerId)
+            asked = asked + (playerId == 1 and 1 or 0)
+            if playerId == 1 and asked == 2 then
+                Citizen.Await(promise.new())
+            end
+        end
+    end
+    W.fresh()
+    W.character("anna", 100, 100)
+    W.character("bob", 100, 100)
+    W.gang(7, 500, { "anna", "bob" }, 3)
+    W.boot()
+    W.enter(1, "anna")
+    W.enter(2, "bob")
+    W.open(1, "back")
+    W.open(2, "back")
+    for _, playerId in ipairs({ 1, 2 }) do
+        W.failAt = W.steps + 3
+        eq({ W.click(playerId, "gangbuy", ITEM, 1) }, { false, "order_waits", "info" })
+    end
+    W.failAt = nil
+    W.events["raven_market:do"](1, 90020, MarketWire.DOES.gangbuy, ITEM, 1)
+    W.run(300000)
+    eq(MarketOrders.count(), 1)
+    W.hooks = nil
+end)
+
 test("tickets that come back later are told", function()
     start()
     W.crashAt = W.steps + 4
@@ -319,7 +437,9 @@ test("a number the gang system knows from an older purchase hands nothing out an
     --@ The table of raven_market was emptied, the clock went back
     W.orders = {}
     W.epoch = W.epoch - 1000000
-    W.refs["market:" .. RavenMarks.stamp(0, os.time())] = { gang = 7, price = 5 }
+    for second = 0, 2 do
+        W.refs["market:" .. RavenMarks.stamp(0, os.time() + second)] = { gang = 7, price = 5 }
+    end
     W.restart()
     W.open(1, "back")
     local before = W.gangs[7].tickets

@@ -12,13 +12,19 @@ for _, name in ipairs({
     FIELDS[name] = true
 end
 
-local function listOfPoints(one)
+local SPOTS <const> = { table = true, vector3 = true, vector4 = true }
+
+local function listOfPoints(one, say)
     if one ~= nil and (type(one) ~= "table" or one.x) then
         one = { one }
     end
     local out = {}
-    for _, coords in ipairs(one or {}) do
-        out[#out + 1] = coords
+    for i, coords in ipairs(one or {}) do
+        if SPOTS[type(coords)] and type(coords.x) == "number" and type(coords.y) == "number" and type(coords.z) == "number" then
+            out[#out + 1] = coords
+        else
+            say("point %d has to look like vector3(25.7, -1346.5, 29.5), it is left out", i)
+        end
     end
     return out
 end
@@ -74,14 +80,17 @@ function Places.read(raw, index, features, shops, key, say)
     if sells and not shop then
         return say("there are no goods %s for %s, it is left out", tostring(raw.goods), raw.popup)
     end
-    local points = listOfPoints(raw.points)
+    local points = listOfPoints(raw.points, say)
     if #points == 0 then
         return say("needs points, it is left out")
+    end
+    if raw.duty ~= nil and type(raw.duty) ~= "boolean" then
+        say("duty has to be true or false, only people on duty can use it until it is")
     end
     local out = {
         index = index, name = type(raw.name) == "string" and raw.name or ("%s_%d"):format(raw.popup, index), popup = raw.popup, shop = shop,
         label = type(raw.label) == "string" and raw.label or shop and shop.label or nil, points = points, key = type(raw.key) == "string" and raw.key ~= "" and raw.key:upper() or key,
-        text = raw.text, marker = raw.marker, blip = raw.blip, title = raw.title, ped = raw.ped, object = raw.object, duty = raw.duty == true or nil,
+        text = raw.text, marker = raw.marker, blip = raw.blip, title = raw.title, ped = raw.ped, object = raw.object, duty = raw.duty ~= nil and raw.duty ~= false or nil,
         jobs = Goods.jobs(raw.jobs, say), radius = RADIUS,
         gangs = only(raw.gangs, isGang, say, "gangs has to be a list of numbers or tags of gangs"),
         types = only(raw.types, isType, say, "types has to be a list of types of gangs"),

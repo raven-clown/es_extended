@@ -199,6 +199,48 @@ test("places: wrong gangs or types let nobody in", function()
     eq(Places.refuses(book.places[1], { gangs = { { id = 1, type = "gang", tag = "A" } } }), "not_your_gang")
 end)
 
+test("places: a mistake in duty never lets more people in, and it is said", function()
+    for _, value in ipairs({ "police", 1, {} }) do
+        local book, said = bookOf(function(config)
+            config.Places[1].duty = value
+        end)
+        eq({ book.places[1].duty, #said }, { true, 1 })
+    end
+    local book, said = bookOf(function(config)
+        config.Places[1].duty = false
+    end)
+    eq({ Places.refuses(book.places[1], {}), #said }, { nil, 0 })
+end)
+
+test("places: points that are no coordinates are left out and said", function()
+    local good = { x = 1.0, y = 2.0, z = 3.0 }
+    for _, case in ipairs({
+        { { 25.7, -1346.5, 29.5 }, 0 }, { { good, 5, { x = 1.0, y = 2.0 }, "here" }, 1 }, { { x = 1.0 }, 0 }, { 7, 0 }, { { good, good }, 2, 0 },
+    }) do
+        local book, said = bookOf(function(config)
+            config.Places[1].points = case[1]
+        end)
+        eq(book.places[1] and #book.places[1].points or 0, case[2])
+        eq(#said > 0, case[3] ~= 0)
+    end
+end)
+
+test("wrong values in Config.Pay and Config.Settle are said", function()
+    local _, said = bookOf(function(config)
+        config.Pay = { cash = 5, bank = {}, tax = 5 }
+    end)
+    eq(#said, 2)
+    said = {}
+    local function say(text, ...)
+        said[#said + 1] = text:format(...)
+    end
+    eq(Order.settle({ every = 60, giveUp = 900, days = 30 }, say), { every = 60, giveUp = 900, days = 30 })
+    eq(Order.settle(nil, say), { every = 60, giveUp = 900, days = 30 })
+    eq(said, {})
+    eq(Order.settle({ every = "60 seconds", giveUp = 30, days = 7 }, say), { every = 60, giveUp = 900, days = 7 })
+    eq(said, { "every has to be a whole number from 10 to 3600, 60 is used", "giveUp has to be a whole number from 60 to 86400, 900 is used" })
+end)
+
 test("places: who may use one", function()
     local place = { gangs = { [12] = true, LSV = true }, types = { family = true } }
     local function may(gang)
@@ -216,7 +258,7 @@ test("order: what happens to one nobody works on", function()
     eq(Order.next(true, false, 0, 900), "close")
     eq(Order.next(nil, true, 5000, 900), "wait")
     eq(Order.next(false, true, 29, 900), "wait")
-    eq(Order.next(false, true, 30, 900), "back")
+    eq(Order.next(false, true, 60, 900), "back")
     eq(Order.next(false, false, 899, 900), "wait")
     eq(Order.next(false, false, 900, 900), "back")
 end)

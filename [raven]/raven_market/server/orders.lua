@@ -5,10 +5,10 @@ MarketOrders = {}
 
 local Orders, Order, Goods, Hands, Stock, Marks = MarketOrders, MarketOrder, MarketGoods, MarketHands, MarketStock, RavenMarks
 
-local settle <const> = Config.Settle or {}
-local EVERY <const> = RavenThings.whole(settle.every, 10, 3600) or 60
-local PATIENCE <const> = RavenThings.whole(settle.giveUp, 60, 86400) or 900
-local KEEP <const> = RavenThings.whole(settle.days, 1, 3650) or 30
+local settle <const> = Order.settle(Config.Settle, function(text, ...)
+    Console.warning("config", "Config.Settle: " .. text, ...)
+end)
+local EVERY <const>, PATIENCE <const>, KEEP <const> = settle.every, settle.giveUp, settle.days
 local CLEAN_EVERY <const> = 43200
 
 local locks <const> = RavenLocks.new()
@@ -80,11 +80,21 @@ local function deliver(order, playerId, good)
             done, why, plate = Config.GangVehicle(playerId, order.gang, order.name, opts)
             order.plate, order.forgang = plate or order.plate, not (done and why == "buyer")
         else
-            --@ A no can be a lost answer, the plate knows. Right now it still has to be theirs, somebody else may have got the plate first
-            done = Config.GarageNew(order.identifier, order.plate, order.name, opts) or Config.GarageHas(order.plate, order.identifier)
+            done = Config.GarageNew(order.identifier, order.plate, order.name, opts)
+            if done == false then
+                --@ A no can be a lost answer, the plate knows. It has to be theirs, somebody else may have got the plate first
+                order.owner = order.identifier
+                done = Config.GarageHas(order.plate, order.owner)
+            elseif done == nil then
+                done = Config.GarageHas(order.plate) or nil
+            end
+            return done, "no_garage"
         end
         if done == nil then
             done = Config.GarageHas(order.plate)
+            if not why then
+                done = done or nil
+            end
         end
         return done, why or "no_garage"
     end
@@ -125,6 +135,14 @@ local function proceed(order, playerId, good)
     if handed == nil then
         return false, "order_waits"
     elseif not handed then
+        if order.kind == Goods.VEHICLE then
+            --@ The plate can be on a vehicle of somebody else by now, so from here on nobody asks for it again
+            order.refused = true
+            local ok, err = pcall(Config.DatabaseRefused, order.id)
+            if not ok then
+                Console.error("orders", "purchase %d could not be marked as refused: %s", order.id, tostring(err))
+            end
+        end
         return false, giveBack(order) and why or "order_waits"
     end
     --@ In the bag it counts once it is saved. If it is not, the player has it already and the next look closes it
@@ -134,9 +152,22 @@ local function proceed(order, playerId, good)
     return true
 end
 
+---@return string|nil why
+local function refuses(gang, good, times)
+    if not (gang.may or {}).shop then
+        return "no_right"
+    elseif (tonumber(gang.shop) or 0) < good.level then
+        return "low_level"
+    elseif (tonumber(gang.tickets) or 0) < good.price * times then
+        return "few_tickets"
+    end
+end
+
 ---@param gang table of Config.GangsOf
 ---@param to integer|nil Goods.GANG or Goods.BUYER for a vehicle
-local function buy(playerId, identifier, gang, place, good, times, to)
+---@param again fun(): table|nil, string|nil The gang as it is now, or why not
+---@param asked integer When the player asked
+local function buy(playerId, identifier, gang, place, good, times, to, again, asked)
     local count, price = good.count * times, good.price * times
     local order = {
         identifier = identifier, gang = gang.id, shop = place.shop.name, price = price, kind = good.kind, name = good.name, count = count, ammo = good.ammo,
@@ -145,6 +176,14 @@ local function buy(playerId, identifier, gang, place, good, times, to)
     local allowed, why = RavenHooks.allow("WillBuy", playerId, whatOf(order))
     if not allowed then
         return false, why or "refused"
+    end
+    --@ The hook or a purchase before this one took its time
+    if GetGameTimer() ~= asked then
+        gang, why = again()
+        why = why or refuses(gang, good, times)
+        if why then
+            return false, why
+        end
     end
     local player = Config.FrameworkPlayer(playerId)
     if not player or player.identifier ~= identifier then
@@ -166,7 +205,7 @@ local function buy(playerId, identifier, gang, place, good, times, to)
     open[order.id] = order
     local ok, done
     ok, done, why = pcall(proceed, order, playerId, good)
-    order.working = nil
+    order.working, order.since = nil, os.time()
     if not ok then
         Console.error("orders", "purchase %d stopped, it is looked at again: %s", order.id, tostring(done))
         return false, "order_waits"
@@ -186,8 +225,10 @@ local function buy(playerId, identifier, gang, place, good, times, to)
     return true
 end
 
+---@param again fun(): table|nil, string|nil The gang as it is now, or why not
 ---@return boolean done, string|nil why
-function Orders.buy(playerId, player, gang, place, good, times, chosen)
+function Orders.buy(playerId, player, gang, place, good, times, chosen, again)
+    local asked = GetGameTimer()
     if not ready then
         return false, "gangs_off"
     elseif not Stock.has(good) then
@@ -196,12 +237,10 @@ function Orders.buy(playerId, player, gang, place, good, times, chosen)
     times = Goods.times(good, times)
     if not times then
         return false, "bad_amount"
-    elseif not (gang.may or {}).shop then
-        return false, "no_right"
-    elseif (tonumber(gang.shop) or 0) < good.level then
-        return false, "low_level"
-    elseif (tonumber(gang.tickets) or 0) < good.price * times then
-        return false, "few_tickets"
+    end
+    local why = refuses(gang, good, times)
+    if why then
+        return false, why
     end
     local to
     if good.kind == Goods.VEHICLE then
@@ -215,15 +254,17 @@ function Orders.buy(playerId, player, gang, place, good, times, chosen)
     elseif Config.FrameworkLocked(playerId) then
         return false, "locked"
     end
-    return locks.run({ keyOf(player.identifier) }, buy, playerId, player.identifier, gang, place, good, times, to)
+    return locks.run({ keyOf(player.identifier) }, buy, playerId, player.identifier, gang, place, good, times, to, again, asked)
 end
 
 --@ Whether the buyer or the garage has it. nil when nobody can say now
 local function look(order)
     if order.handed then
         return true, true
+    elseif order.refused then
+        return false, true
     elseif order.kind == Goods.VEHICLE then
-        return Config.GarageHas(order.plate), true
+        return Config.GarageHas(order.plate, order.owner), true
     end
     local mark, player = Marks.given(order.id), Config.FrameworkPlayerOf(order.identifier)
     if player then
@@ -254,7 +295,7 @@ local function check(order)
     end
 end
 
---@ Looks at everything that is not over
+--@ Looks at everything that is not over. Whoever buys something right now is left for the next time, so nobody waits for them
 function Orders.run()
     local list = {}
     for _, order in pairs(open) do
@@ -264,9 +305,12 @@ function Orders.run()
         return a.id < b.id
     end)
     for _, order in ipairs(list) do
-        local ok, err = pcall(locks.run, { keyOf(order.identifier) }, check, order)
-        if not ok then
-            Console.error("orders", "purchase %d: %s", order.id, tostring(err))
+        local key = keyOf(order.identifier)
+        if not locks.busy(key) then
+            local ok, err = pcall(locks.run, { key }, check, order)
+            if not ok then
+                Console.error("orders", "purchase %d: %s", order.id, tostring(err))
+            end
         end
     end
 end

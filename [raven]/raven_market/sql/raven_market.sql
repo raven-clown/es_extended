@@ -1,5 +1,6 @@
 -- raven_market creates this table by itself when it starts. This file is only for who wants to do it by hand
--- Purchases with tickets, written down before a ticket is taken. state: 1 begun, 3 done, 4 cancelled
+-- Purchases with tickets, written down before a ticket is taken. state: 1 begun, 3 done, 4 cancelled,
+-- 5 refused, the tickets still have to go back
 
 CREATE TABLE IF NOT EXISTS `raven_market_orders` (
     `id` BIGINT UNSIGNED NOT NULL,

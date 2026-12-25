@@ -81,26 +81,32 @@ end
 ---@param state integer Marks.DONE or Marks.CANCELLED
 ---@return boolean changed false when it was over already
 function Config.DatabaseFinish(id, state)
-    return ask("update", ("UPDATE `%s` SET `state` = ? WHERE `id` = ? AND `state` = ?"):format(ORDERS), { state, id, M.BEGUN }) == 1
+    return ask("update", ("UPDATE `%s` SET `state` = ? WHERE `id` = ? AND `state` IN (?, ?)"):format(ORDERS), { state, id, M.BEGUN, MarketOrder.REFUSED }) == 1
+end
+
+--@ The buyer can not have it. Only the tickets still have to go back
+function Config.DatabaseRefused(id)
+    ask("update", ("UPDATE `%s` SET `state` = ? WHERE `id` = ? AND `state` = ?"):format(ORDERS), { MarketOrder.REFUSED, id, M.BEGUN })
 end
 
 --@ Purchases that are not over yet
----@return table[]
+---@return table[] With refused = true where only the tickets still have to go back
 function Config.DatabaseOpen()
-    local rows = ask("query", ("SELECT * FROM `%s` WHERE `state` = ? ORDER BY `id`"):format(ORDERS), { M.BEGUN }) or {}
+    local rows = ask("query", ("SELECT * FROM `%s` WHERE `state` IN (?, ?) ORDER BY `id`"):format(ORDERS), { M.BEGUN, MarketOrder.REFUSED }) or {}
     for _, row in ipairs(rows) do
         for _, field in ipairs({ "id", "gang", "price", "kind", "count", "ammo" }) do
             row[field] = math.tointeger(tonumber(row[field]))
         end
         row.forgang = tonumber(row.forgang) == 1 or row.forgang == true
         row.plate = row.plate ~= "" and row.plate or nil
+        row.refused = tonumber(row.state) == MarketOrder.REFUSED
     end
     return rows
 end
 
 ---@param before integer Numbers below this one
 function Config.DatabaseClean(before)
-    ask("update", ("DELETE FROM `%s` WHERE `state` <> ? AND `id` < ? LIMIT 5000"):format(ORDERS), { M.BEGUN, before })
+    ask("update", ("DELETE FROM `%s` WHERE `state` NOT IN (?, ?) AND `id` < ? LIMIT 5000"):format(ORDERS), { M.BEGUN, MarketOrder.REFUSED, before })
 end
 
 --@ What the saved row of a player says, nil without a row
