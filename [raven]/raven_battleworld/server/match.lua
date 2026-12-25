@@ -547,7 +547,8 @@ function Match.locker(room, person, which)
         return false, "too_far"
     end
     local vaults = type(Config.Locker) == "table" and type(Config.Locker.vaults) == "table" and Config.Locker.vaults or {}
-    person.vault = true
+    --@ From here on something that is missing may lie in there
+    person.vault, person.arms = true, nil
     Config.Vault.open(person.id, which == 1 and (vaults.personal or "personal") or (vaults.gang or "gang"))
     return true
 end
@@ -565,6 +566,8 @@ function Match.pause(room, on, by)
     if on and not room.flow.pause(now) or not on and not room.flow.resume(now) then
         return false, "not_now"
     end
+    --@ A pause both heads agreed on ends by itself, any other one does not
+    room.truce = nil
     if on then
         BattleFight.calm(room)
     end

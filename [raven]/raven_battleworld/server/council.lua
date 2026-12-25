@@ -294,6 +294,9 @@ local FIX <const> = {
         return true
     end },
     cancel = { reason = true, quiet = true, run = function(room, _, _, reason, by)
+        if not features.council then
+            return false, "not_now"
+        end
         return Match.cancel(room, by, reason)
     end },
 }

@@ -384,7 +384,7 @@ end
 ---@return boolean ok, string|nil why
 function Chat.agree(room, person, what)
     local flow, now = room.flow, GetGameTimer()
-    if not features.agree or what ~= 1 and what ~= 2 or flow.winner or what == 1 and flow.paused then
+    if not features.agree or what ~= 1 and what ~= 2 or flow.winner or flow.paused and (what == 1 or not room.truce) then
         return false, "not_now"
     elseif Chat.head(room, person.side) ~= person then
         return false, "not_head"

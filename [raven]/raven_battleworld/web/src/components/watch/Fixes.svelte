@@ -70,13 +70,13 @@
       <button type="button" class="act" disabled={!person || person.gone || person.out} onclick={() => send("spawn")}>{L.fix_spawn}</button>
       <button type="button" class="act" disabled={!person || person.gone} onclick={() => send("arm")}>{L.fix_arm}</button>
       <button type="button" class="act" disabled={!person} onclick={() => (person.gone ? send("swap") : open("swap"))}>{L.fix_swap}</button>
-      <button type="button" class="act" onclick={() => ask(match.paused ? "resume" : "pause", match.code)}>{match.paused ? L.fix_resume : L.fix_pause}</button>
+      {#if app.config.features.council}<button type="button" class="act" onclick={() => ask(match.paused ? "resume" : "pause", match.code)}>{match.paused ? L.fix_resume : L.fix_pause}</button>{/if}
       <button type="button" class="act" onclick={() => open("time")}>{L.fix_time}</button>
       <button type="button" class="act" onclick={() => open("score")}>{L.fix_score}</button>
       <button type="button" class="act" disabled={match.phase === PHASE.base || match.phase === PHASE.final} onclick={() => open("replay")}>{L.fix_replay}</button>
       {#if app.config.features.lock}<button type="button" class="act both" onclick={() => open("limits")}>{L.fix_limits}</button>{/if}
     </div>
-    <footer><span>{fill(L.fix_code, match.code)}</span><button type="button" onclick={() => open("cancel")}>{L.cancel_match}</button></footer>
+    <footer><span>{fill(L.fix_code, match.code)}</span>{#if app.config.features.council}<button type="button" onclick={() => open("cancel")}>{L.cancel_match}</button>{/if}</footer>
   </div>
 
   <div class="page more" class:on={page} inert={!page}>
