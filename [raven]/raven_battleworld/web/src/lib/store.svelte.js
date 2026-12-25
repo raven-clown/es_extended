@@ -8,11 +8,13 @@ const { PHASE } = rules;
 
 // config is what the client sent once. The rest is only there while the player is in a match
 export const app = $state({ config: null, look: "theme" });
-export const here = $state({ match: null, table: false, feed: [], ring: null, prompts: [], lying: null, saving: null, hand: null, ask: null, line: null, step: -1, closed: false, chat: talk.quiet(), watch: null });
+export const here = $state({ match: null, table: false, feed: [], ring: null, prompts: [], lying: null, saving: null, hand: null, ask: null, line: null, playing: 0, step: -1, closed: false, chat: talk.quiet(), watch: null });
 export const time = $state({ now: 0 });
 
 const FAST = 100;
 const HAND = 4500;
+// How long the best moment can take to begin before it is left out
+const PATIENCE = 2600;
 let ticker = 0;
 let lines = 0;
 let written = 0;
@@ -41,7 +43,7 @@ function clocks() {
 
 function leave() {
   for (const name of Object.keys(waits)) if (name !== "ask") clearTimeout(waits[name]);
-  Object.assign(here, { match: null, table: false, feed: [], ring: null, prompts: [], lying: null, saving: null, hand: null, line: null, step: -1, closed: false, chat: talk.quiet(), watch: null });
+  Object.assign(here, { match: null, table: false, feed: [], ring: null, prompts: [], lying: null, saving: null, hand: null, line: null, playing: 0, step: -1, closed: false, chat: talk.quiet(), watch: null });
 }
 
 export const shades = (match) => {
@@ -66,7 +68,9 @@ export function screen() {
 function show(step) {
   const next = flow()[step];
   here.step = step;
-  if (next?.[1] > 0) later("step", next[1] * 1000, () => show(step + 1));
+  here.playing = 0;
+  if (next?.[0] === "play") later("step", PATIENCE, () => show(step + 1));
+  else if (next?.[1] > 0) later("step", next[1] * 1000, () => show(step + 1));
   else clearTimeout(waits.step);
 }
 
@@ -150,6 +154,12 @@ const TAKE = {
     show(0);
   },
   line: (value) => (here.line = value),
+  play: (value) => here.match && (here.match.play = value),
+  playing(_, now) {
+    if (screen() !== "play" || !here.match.play || here.playing) return;
+    here.playing = now;
+    later("step", here.match.final.play * 1000, () => show(here.step + 1));
+  },
   skip,
   chat(on) {
     if (!here.match || here.watch) return;

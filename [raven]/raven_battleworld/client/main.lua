@@ -129,9 +129,10 @@ exports("getCouncil", function()
     return match and match.code or nil
 end)
 
+---@param view string|nil "rooms", "ranking", "history" or "person" for the own page
 ---@return boolean asked the server has the last word
-exports("open", function()
-    return Window.open()
+exports("open", function(view)
+    return Window.open(view)
 end)
 
 exports("close", function()

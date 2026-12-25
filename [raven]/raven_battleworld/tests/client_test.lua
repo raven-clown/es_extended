@@ -108,7 +108,13 @@ function HasCollisionLoadedAroundEntity() return true end
 function DoScreenFadeOut() world.dark = true end
 function DoScreenFadeIn() world.dark = false end
 function GetSelectedPedWeapon() return world.hand end
-function SetCurrentPedWeapon(_, hash) world.hand = hash end
+function SetCurrentPedWeapon(ped, hash)
+    if ped == 1 then
+        world.hand = hash
+    else
+        world.peds[ped].hand = hash
+    end
+end
 function GetGameplayCamRot() return { x = 0, y = 0, z = 0 } end
 function DisableControlAction(_, control) world.off[control] = true end
 function DisableAllControlActions() world.off.all = true end
@@ -135,7 +141,11 @@ function ClonePed()
 end
 function DeleteEntity(ped) world.peds[ped] = nil end
 function HasAnimDictLoaded() return true end
-function TaskPlayAnim(ped) world.playing[ped] = true end
+function TaskPlayAnim(ped, _, clip) world.playing[ped], world.clip[ped] = true, clip end
+function StartExpensiveSynchronousShapeTestLosProbe() return 1 end
+function GetShapeTestResult() return 2, world.wall and 1 or 0, vector3(0, 0, 0) end
+function SetFocusPosAndVel(x) world.focused = x end
+function ClearFocus() world.focused = nil end
 function StopAnimTask(ped) world.playing[ped] = nil end
 function RegisterPedheadshotTransparent(ped)
     world.shots[ped] = true
@@ -148,7 +158,7 @@ function GetPedheadshotTxdString(handle) return "shot" .. handle end
 function DrawMarker(kind, x, y, _, _, _, _, _, _, _, wide) world.drawn = { kind = kind, x = x, y = y, wide = wide, at = now } end
 for _, name in ipairs({
     "RequestCollisionAtCoord", "ClearPedTasksImmediately", "SetEntityHeading", "SetGameplayCamRelativeHeading", "ClearPedBloodDamage", "ResetPedVisibleDamage", "RequestAnimDict", "RemoveAnimDict",
-    "RenderScriptCams", "SetCamCoord", "PointCamAtCoord", "SetCamFov", "SetEntityInvincible", "SetBlockingOfNonTemporaryEvents", "HideHudAndRadarThisFrame", "SetEntityLocallyInvisible", "NetworkSetEntityInvisibleToNetwork",
+    "RenderScriptCams", "SetCamCoord", "PointCamAtCoord", "SetCamFov", "SetEntityInvincible", "SetBlockingOfNonTemporaryEvents", "HideHudAndRadarThisFrame", "SetEntityLocallyInvisible", "GiveWeaponToPed", "NetworkSetEntityInvisibleToNetwork",
 }) do
     _G[name] = function() end
 end
@@ -156,7 +166,7 @@ end
 local function boot(change)
     now, threads = 100000, {}
     world = {
-        handlers = {}, sent = {}, page = {}, nui = {}, commands = {}, mapped = {}, started = {}, kvp = {}, out = {}, notes = {}, points = {}, off = {}, sounds = {}, playing = {}, shots = {}, banner = {}, clones = 0, held = {},
+        handlers = {}, sent = {}, page = {}, nui = {}, commands = {}, mapped = {}, started = {}, kvp = {}, out = {}, notes = {}, points = {}, off = {}, sounds = {}, playing = {}, shots = {}, banner = {}, clones = 0, held = {}, clip = {},
         peds = { { at = vector3(0, 0, 10), health = 200, armour = 0 } }, hand = joaat("WEAPON_UNARMED"), bags = 0, spawns = 0,
     }
     exports = setmetatable({}, { __call = function(_, name, fn) world.out[name] = fn end })
@@ -164,13 +174,13 @@ local function boot(change)
     for _, file in ipairs({ "shared/domain/notice", "shared/domain/row", "adapters/hooks" }) do
         load_module("raven_lib/" .. file .. ".lua")
     end
-    for _, file in ipairs({ "general", "locale", "events", "features", "room", "match", "weapons", "arenas", "screen", "council" }) do
+    for _, file in ipairs({ "general", "locale", "events", "features", "room", "match", "weapons", "arenas", "screen", "council", "history" }) do
         load_module("raven_battleworld/config/config." .. file .. ".lua")
     end
     if change then
         change(Config)
     end
-    for _, file in ipairs({ "read", "features", "arena", "weapons", "settings", "rules", "wire" }) do
+    for _, file in ipairs({ "read", "features", "arena", "weapons", "boards", "play", "settings", "rules", "wire" }) do
         load_module("raven_battleworld/shared/domain/" .. file .. ".lua")
     end
     RavenPoints = {
@@ -197,7 +207,7 @@ local function boot(change)
     Config.Gang.hideBanner = function(on) world.banner[#world.banner + 1] = on end
     Config.Bag.rowKey = function(on) world.row = on end
     Config.Bag.close = function() world.bags = world.bags + 1 end
-    for _, file in ipairs({ "screen", "keys", "window", "state", "body", "zone", "hand", "faces", "scene", "council", "chat", "main" }) do
+    for _, file in ipairs({ "screen", "keys", "window", "state", "body", "zone", "hand", "faces", "copies", "again", "scene", "pages", "council", "chat", "main" }) do
         load_module("raven_battleworld/client/" .. file .. ".lua")
     end
     world.nui.ready({}, function(value) world.config = value end)
@@ -639,6 +649,131 @@ test("the line of the winners is built and taken away again", function()
     world.off, world.jump = {}, false
     pass(200)
     eq(world.off.all, nil)
+end)
+
+--@ Player 1 walks two metres a second for four seconds and brings 2 down after two of them, 5 is not on the server any more
+local function moment(more)
+    local steps, own, other = {}, {}, {}
+    for i = 0, 20 do
+        steps[i + 1] = i * 200
+        table.move({ i * 40, 0, 0, 90 }, 1, 4, #own + 1, own)
+        table.move(i <= 10 and { 500, 0, 0, 270 } or { false, false, false, false }, 1, 4, #other + 1, other)
+    end
+    local play = { who = 1, round = 2, span = 0, length = 4000, x = 100, y = 50, z = 10, steps = steps, people = { { 1, own }, { 2, other }, { 5, other } }, deeds = { { 2000, 1, 2, 2 } }, again = true }
+    for key, value in pairs(more or {}) do
+        play[key] = value
+    end
+    return play
+end
+
+test("the best moment is played again with copies, and nothing of it stays", function()
+    boot()
+    world.peds[2] = { at = vector3(0, 0, 0), health = 200 }
+    enter()
+    to("final", 60000)
+    hear("raven_battleworld:play", moment())
+    eq({ told("play").who, told("play").steps, told("play").deeds[1][3] }, { 1, nil, 2 })
+    world.nui.stage({ name = "play" }, function() end)
+    pass(1000)
+    eq({ count("playing"), world.clones, world.focused, world.cam }, { 1, 2, 100.0, true })
+    local hero, victim = 1001, 1002
+    eq({ world.clip[hero], world.clip[victim] }, { "walk", "idle" })
+    eq(world.peds[hero].at.x > 100 and world.peds[hero].at.x < 103, true)
+    eq(world.peds[hero].hand, joaat(Config.Weapons[2].name or Config.Weapons[2]))
+    pass(1100)
+    eq({ world.clip[hero], world.clip[victim] }, { Config.Play.anims.swing.clip, "dead_a" })
+    pass(5000)
+    eq(math.floor(world.peds[hero].at.x + 0.5), 108)
+    world.jump = true
+    pass(50)
+    eq(count("skip") > 0, true)
+    world.nui.stage({ name = "summary" }, function() end)
+    pass(100)
+    eq({ world.cam, world.focused, world.peds[hero], world.peds[victim] }, { false, nil, nil, nil })
+end)
+
+test("the best moment is left out when its way never comes or nobody of it is there", function()
+    boot()
+    enter()
+    to("final", 60000)
+    world.nui.stage({ name = "play" }, function() end)
+    pass(3000)
+    eq({ count("playing"), world.cam, world.focused }, { 0, nil, nil })
+    hear("raven_battleworld:play", moment({ who = 3, people = { { 3, moment().people[1][2] } } }))
+    world.nui.stage({ name = false }, function() end)
+    world.nui.stage({ name = "play" }, function() end)
+    pass(500)
+    eq({ count("playing"), count("skip"), world.focused }, { 0, 1, nil })
+    hear("raven_battleworld:play", moment({ who = 3, again = false, steps = nil, people = { { 3 } } }))
+    world.nui.stage({ name = false }, function() end)
+    world.nui.stage({ name = "play" }, function() end)
+    pass(500)
+    eq({ count("playing"), count("skip"), world.focused }, { 0, 2, nil })
+end)
+
+test("without playing it again the player stands there in a pose", function()
+    boot(function(config) config.Play.again = false end)
+    enter()
+    to("final", 60000)
+    hear("raven_battleworld:play", moment({ again = false, x = 100.4, steps = false, people = { { 1 } } }))
+    world.wall = true
+    world.nui.stage({ name = "play" }, function() end)
+    pass(500)
+    eq({ count("playing"), world.clones, world.peds[1001].at.x, world.clip[1001] }, { 1, 1, 100.4, Config.Victory.anims[1].clip })
+    hear("raven_battleworld:left", 5.0, 6.0, 7.0, 90.0, 100, 0)
+    pass(200)
+    eq({ world.cam, world.focused, world.peds[1001] }, { false, nil, nil })
+end)
+
+test("a restart during the best moment gives everything back", function()
+    boot()
+    enter()
+    to("final", 60000)
+    hear("raven_battleworld:play", moment())
+    world.nui.stage({ name = "play" }, function() end)
+    pass(500)
+    eq({ world.cam, world.focused }, { true, 100.0 })
+    hear("onResourceStop", "raven_battleworld")
+    eq({ world.cam, world.focused, world.peds[1001] }, { false, nil, nil })
+end)
+
+test("history, rankings and people come to the page with their names", function()
+    boot()
+    local side = BattleWire.side.pack({ id = 7, name = "North", tag = "N" })
+    world.nui.find({ kind = "gangs", number = 1, args = { { 2, 0, 0, 1 } } }, function() end)
+    eq(sent("find"), 0)
+    eq(world.out.open("nowhere"), false)
+    eq(world.out.open("history"), true)
+    hear("raven_battleworld:window", { rooms = {}, gangs = {}, me = 4 })
+    eq({ told("window").view, told("window").me }, { "history", 4 })
+    world.nui.find({ kind = "gangs", number = 1, args = { { 2, 0, 0, 1 } } }, function() end)
+    world.nui.find({ kind = "secrets", number = 2, args = {} }, function() end)
+    world.nui.find("x", function() end)
+    eq({ sent("find"), world.sent[#world.sent][2] }, { 1, BattleWire.FIND.gangs })
+    hear("raven_battleworld:found", BattleWire.FIND.gangs, 1, { rows = { BattleWire.gang.pack({ gang = 7, matches = 3, wins = 2, losses = 1, points = 9 }) }, gangs = { side } })
+    eq({ told("found").kind, told("found").data.rows[1].points, told("found").data.gangs["7"].name }, { "gangs", 9, "North" })
+    hear("raven_battleworld:found", BattleWire.FIND.history, 2, { rows = { BattleWire.past.pack({ code = "K7QF2", a = side, b = side, scoreA = 3, scoreB = 1 }) } })
+    eq({ told("found").data.rows[1].a.name, told("found").data.rows[1].scoreA }, { "North", 3 })
+    hear("raven_battleworld:found", BattleWire.FIND.weapon, 3, { weapon = "WEAPON_OLD", rows = {}, gangs = {} })
+    eq(told("found").data.names, { WEAPON_OLD = "The WEAPON_OLD" })
+    hear("raven_battleworld:found", BattleWire.FIND.person, 4, {
+        gang = side, line = { BattleWire.point.pack({ code = "K7QF2", other = side, arms = { { "WEAPON_GONE", 2 } } }) }, arms = { BattleWire.arm.pack({ weapon = 1, kills = 5 }) }, foes = { weapon = false },
+    })
+    local data = told("found").data
+    eq({ data.gang.name, data.line[1].other.name, data.arms[1].kills, data.names.WEAPON_GONE }, { "North", "North", 5, "The WEAPON_GONE" })
+    hear("raven_battleworld:found", BattleWire.FIND.match, 5, { match = BattleWire.past.pack({ code = "K7QF2", a = side, b = side }), people = { BattleWire.played.pack({ number = 4, name = "P" }) } })
+    eq({ told("found").data.match.code, told("found").data.people[1].name }, { "K7QF2", "P" })
+    hear("raven_battleworld:found", BattleWire.FIND.players, 6, false)
+    eq(told("found").data, false)
+    world.nui.amend({ code = "K7QF2", a = 2, b = 1, reason = "why" }, function() end)
+    hear("raven_battleworld:amended", "K7QF2", true)
+    eq({ sent("amend"), told("amended").ok }, { 1, true })
+    local before = count("found")
+    world.nui.shut({}, function() end)
+    hear("raven_battleworld:found", BattleWire.FIND.players, 7, { rows = {}, gangs = {} })
+    eq(count("found"), before)
+    boot(function(config) config.Features.history, config.Features.results, config.Features.ranking, config.Features.stats, config.Features.play = false, false, false, false, false end)
+    eq({ world.nui.find, world.nui.amend, world.out.open("ranking"), world.out.open("person") }, { nil, nil, false, false })
 end)
 
 test("a round counts down, starts and ends with its sounds, or without any", function()

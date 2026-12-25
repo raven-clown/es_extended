@@ -2,13 +2,17 @@
 local MATCHES <const>, PEOPLE <const>, KILLS <const>, ARMS <const> = "raven_battleworld_matches", "raven_battleworld_people", "raven_battleworld_kills", "raven_battleworld_arms"
 local DAYS <const>, WEAPONS <const> = "raven_battleworld_days", "raven_battleworld_weapons"
 local INSIDE <const>, SETS <const>, LOG <const> = "raven_battleworld_inside", "raven_battleworld_sets", "raven_battleworld_log"
-local REPORTS <const> = "raven_battleworld_reports"
+local REPORTS <const>, GANGS <const>, EXTRA <const> = "raven_battleworld_reports", "raven_battleworld_gangs", "raven_battleworld_extra"
+local SUMS <const>, FIXES <const> = "raven_battleworld_sums", "raven_battleworld_fixes"
 
 --@ How long an answer is waited for, in ms. Without a connection there would never be one
 local PATIENCE <const> = 20000
+--@ The same for making the sums out of old days, which are many on a server that ran for long
+local UPGRADE <const> = 15 * 60000
 
 ---@param method string of oxmysql
-local function ask(method, query, values)
+---@param patience integer|nil
+local function ask(method, query, values, patience)
     local waiting, over = promise.new(), false
     local function finish(ok, result)
         if not over then
@@ -20,7 +24,7 @@ local function ask(method, query, values)
         finish(pcall(MySQL[method].await, query, values))
     end)
     if not over then
-        SetTimeout(PATIENCE, function()
+        SetTimeout(patience or PATIENCE, function()
             finish(false, "the database did not answer")
         end)
     end
@@ -52,16 +56,77 @@ local function places(list)
     return ("?, "):rep(#list - 1) .. "?"
 end
 
+--@ For config.database.history.lua
+Config.DatabaseTools = {
+    ask = ask, int = int, many = many, places = places,
+    tables = {
+        matches = MATCHES, people = PEOPLE, kills = KILLS, arms = ARMS, days = DAYS, weapons = WEAPONS, gangs = GANGS, extra = EXTRA, sums = SUMS, fixes = FIXES,
+    },
+}
+
 function Config.DatabaseReady(start)
     MySQL.ready(start)
 end
 
 --@ What tables of an older version do not have yet
 local function upgrade()
-    for _, column in ipairs({ { LOG, "whom", "VARCHAR(100) NOT NULL DEFAULT ''" } }) do
+    for _, column in ipairs({ { LOG, "whom", "VARCHAR(100) NOT NULL DEFAULT ''" }, { MATCHES, "worth", "VARCHAR(24) NOT NULL DEFAULT ''" } }) do
         if not ask("scalar", "SELECT 1 FROM `information_schema`.`COLUMNS` WHERE `TABLE_SCHEMA` = DATABASE() AND `TABLE_NAME` = ? AND `COLUMN_NAME` = ?", { column[1], column[2] }) then
             ask("query", ("ALTER TABLE `%s` ADD COLUMN `%s` %s"):format(column[1], column[2], column[3]))
         end
+    end
+end
+
+local PERSON <const> = { "matches", "wins", "losses", "mvps", "rounds", "kills", "deaths", "assists", "revives", "revived", "damage", "first", "clutch", "heads", "points" }
+local WEAPON <const> = { "matches", "rounds", "kills", "deaths", "damage", "heads" }
+
+--@ "`kills`, `deaths`" with every name put into a pattern
+local function each(names, pattern)
+    local out = {}
+    for i, name in ipairs(names) do
+        out[i] = pattern:gsub("@", "`" .. name .. "`")
+    end
+    return table.concat(out, ", ")
+end
+
+--@ Sums for the month and for ever out of the days, once. Tables before 1.2.0 have only days
+local function months()
+    if ask("scalar", ("SELECT 1 FROM `%s` WHERE `day` = 0 LIMIT 1"):format(DAYS)) or not ask("scalar", ("SELECT 1 FROM `%s` LIMIT 1"):format(DAYS)) then
+        return
+    end
+    local queries = {}
+    for _, key in ipairs({ "`day` DIV 100 * 100", "0" }) do
+        queries[#queries + 1] = {
+            query = ([[
+                INSERT INTO `%s` (`identifier`, `day`, `mode`, `arena`, `name`, `best`, %s)
+                SELECT `identifier`, %s, `mode`, `arena`, MAX(`name`), MAX(`best`), %s FROM `%s` WHERE MOD(`day`, 100) > 0 GROUP BY 1, 2, 3, 4
+            ]]):format(DAYS, each(PERSON, "@"), key, each(PERSON, "SUM(@)"), DAYS),
+            values = {},
+        }
+        queries[#queries + 1] = {
+            query = ([[
+                INSERT INTO `%s` (`identifier`, `day`, `weapon`, `mode`, `arena`, %s)
+                SELECT `identifier`, %s, `weapon`, `mode`, `arena`, %s FROM `%s` WHERE MOD(`day`, 100) > 0 GROUP BY 1, 2, 3, 4, 5
+            ]]):format(WEAPONS, each(WEAPON, "@"), key, each(WEAPON, "SUM(@)"), WEAPONS),
+            values = {},
+        }
+    end
+    for _, side in ipairs({ "a", "b" }) do
+        local mine, other = side == "a" and 1 or 2, side == "a" and 2 or 1
+        for _, key in ipairs({ "%Y%m%d", "%Y%m00", "0" }) do
+            queries[#queries + 1] = {
+                query = ([[
+                    INSERT INTO `%s` (`gang`, `day`, `mode`, `arena`, `name`, `matches`, `wins`, `losses`, `points`)
+                    SELECT `%s`, DATE_FORMAT(FROM_UNIXTIME(`started`), ?), `mode`, `arena`, MAX(`name_%s`), COUNT(*), SUM(`winner` = %d), SUM(`winner` = %d), SUM(`points_%s`)
+                    FROM `%s` WHERE `state` = 2 AND `%s` > 0 GROUP BY 1, 2, 3, 4
+                    ON DUPLICATE KEY UPDATE `matches` = `matches` + VALUES(`matches`), `wins` = `wins` + VALUES(`wins`), `losses` = `losses` + VALUES(`losses`), `points` = `points` + VALUES(`points`)
+                ]]):format(GANGS, side, side, mine, other, side, MATCHES, side),
+                values = { key },
+            }
+        end
+    end
+    if ask("transaction", queries, nil, UPGRADE) ~= true then
+        error("the sums of the months could not be made", 0)
     end
 end
 
@@ -97,6 +162,7 @@ function Config.DatabaseCreate()
             `creator_name` VARCHAR(100) NOT NULL DEFAULT '',
             `started` INT UNSIGNED NOT NULL,
             `ended` INT UNSIGNED NOT NULL DEFAULT 0,
+            `worth` VARCHAR(24) NOT NULL DEFAULT '',
             PRIMARY KEY (`id`),
             UNIQUE KEY `code` (`code`),
             KEY `state` (`state`, `ended`, `id`),
@@ -264,7 +330,71 @@ function Config.DatabaseCreate()
             KEY `state` (`state`, `id`)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin
     ]]):format(REPORTS))
+    ask("query", ([[
+        CREATE TABLE IF NOT EXISTS `%s` (
+            `gang` INT UNSIGNED NOT NULL,
+            `day` INT UNSIGNED NOT NULL,
+            `mode` TINYINT UNSIGNED NOT NULL,
+            `arena` VARCHAR(40) NOT NULL,
+            `name` VARCHAR(60) NOT NULL DEFAULT '',
+            `matches` INT UNSIGNED NOT NULL DEFAULT 0,
+            `wins` INT UNSIGNED NOT NULL DEFAULT 0,
+            `losses` INT UNSIGNED NOT NULL DEFAULT 0,
+            `points` INT NOT NULL DEFAULT 0,
+            PRIMARY KEY (`gang`, `day`, `mode`, `arena`),
+            KEY `day` (`day`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin
+    ]]):format(GANGS))
+    ask("query", ([[
+        CREATE TABLE IF NOT EXISTS `%s` (
+            `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+            `stat` VARCHAR(40) NOT NULL,
+            `identifier` VARCHAR(64) NOT NULL,
+            `amount` INT NOT NULL,
+            `reason` VARCHAR(100) NOT NULL DEFAULT '',
+            `ref` VARCHAR(80) NULL,
+            `by` VARCHAR(60) NOT NULL DEFAULT '',
+            `at` INT UNSIGNED NOT NULL,
+            PRIMARY KEY (`id`),
+            UNIQUE KEY `ref` (`stat`, `identifier`, `ref`),
+            KEY `person` (`identifier`, `id`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin
+    ]]):format(EXTRA))
+    ask("query", ([[
+        CREATE TABLE IF NOT EXISTS `%s` (
+            `stat` VARCHAR(40) NOT NULL,
+            `day` INT UNSIGNED NOT NULL,
+            `identifier` VARCHAR(64) NOT NULL,
+            `amount` BIGINT NOT NULL DEFAULT 0,
+            PRIMARY KEY (`stat`, `day`, `identifier`),
+            KEY `person` (`identifier`, `day`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin
+    ]]):format(SUMS))
+    ask("query", ([[
+        CREATE TABLE IF NOT EXISTS `%s` (
+            `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+            `match` INT UNSIGNED NOT NULL,
+            `code` CHAR(5) NOT NULL,
+            `step` TINYINT UNSIGNED NOT NULL DEFAULT 1,
+            `identifier` VARCHAR(64) NOT NULL DEFAULT '',
+            `name` VARCHAR(100) NOT NULL DEFAULT '',
+            `reason` VARCHAR(100) NOT NULL DEFAULT '',
+            `before_a` TINYINT UNSIGNED NOT NULL,
+            `before_b` TINYINT UNSIGNED NOT NULL,
+            `score_a` TINYINT UNSIGNED NOT NULL,
+            `score_b` TINYINT UNSIGNED NOT NULL,
+            `points_a` INT NOT NULL DEFAULT 0,
+            `points_b` INT NOT NULL DEFAULT 0,
+            `story_a` INT NOT NULL DEFAULT 0,
+            `story_b` INT NOT NULL DEFAULT 0,
+            `at` INT UNSIGNED NOT NULL,
+            PRIMARY KEY (`id`),
+            KEY `match` (`match`, `id`),
+            KEY `step` (`step`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin
+    ]]):format(FIXES))
     upgrade()
+    months()
 end
 
 --@ state: 1 it runs, 2 over, 3 cancelled, 4 the server stopped in the middle of it. step 1: points still have to be given
@@ -301,7 +431,7 @@ function Config.DatabaseState(id)
 end
 
 --@ Writes a match that is over: all of it or nothing
----@param match table { id, day, mode, arena, ended, scoreA, scoreB, winner, walkover, rounds, pointsA, pointsB, ranked, story, storyA, storyB, step }
+---@param match table { id, days = numbers the sums are kept under, mode, arena, a, b, nameA, nameB, ended, scoreA, scoreB, winner, walkover, rounds, pointsA, pointsB, ranked, story, storyA, storyB, worth, step }
 ---@param people table[] { identifier, name, side, rounds, kills, deaths, assists, revives, revived, damage, first, clutch, best, heads, mvp, award, points, won, lost }
 ---@param arms table[] { identifier, weapon, rounds, kills, deaths, damage, heads }
 ---@param kills table[] { round, at, killer, victim, weapon, head, far }
@@ -310,11 +440,11 @@ function Config.DatabaseFinish(match, people, arms, kills)
         {
             query = ([[
                 UPDATE `%s` SET `state` = 2, `step` = ?, `ended` = ?, `score_a` = ?, `score_b` = ?, `winner` = ?, `walkover` = ?, `rounds` = ?, `points_a` = ?, `points_b` = ?,
-                `ranked` = ?, `story` = ?, `story_a` = ?, `story_b` = ? WHERE `id` = ?
+                `ranked` = ?, `story` = ?, `story_a` = ?, `story_b` = ?, `worth` = ? WHERE `id` = ?
             ]]):format(MATCHES),
             values = {
                 match.step, match.ended, match.scoreA, match.scoreB, match.winner, match.walkover and 1 or 0, match.rounds, match.pointsA, match.pointsB, match.ranked and 1 or 0,
-                match.story, match.storyA, match.storyB, match.id,
+                match.story, match.storyA, match.storyB, match.worth, match.id,
             },
         },
     }
@@ -324,36 +454,60 @@ function Config.DatabaseFinish(match, people, arms, kills)
             queries[#queries + 1] = { query = query:format(marks), values = values }
         end
     end
-    local rows, days = {}, {}
+    local rows = {}
     for i, p in ipairs(people) do
         rows[i] = {
             match.id, p.identifier, p.name, p.side, match.ended, p.rounds, p.kills, p.deaths, p.assists, p.revives, p.revived, p.damage, p.first, p.clutch, p.best, p.heads,
             p.mvp and 1 or 0, p.award or "", p.points,
         }
-        days[i] = {
-            p.identifier, match.day, match.mode, match.arena, p.name, 1, p.won and 1 or 0, p.lost and 1 or 0, p.mvp and 1 or 0, p.rounds, p.kills, p.deaths, p.assists, p.revives,
-            p.revived, p.damage, p.first, p.clutch, p.best, p.heads, p.points,
-        }
     end
     add(("INSERT INTO `%s` (`match`, `identifier`, `name`, `side`, `ended`, `rounds`, `kills`, `deaths`, `assists`, `revives`, `revived`, `damage`, `first`, `clutch`, `best`, `heads`, `mvp`, `award`, `points`) VALUES %%s"):format(PEOPLE), rows, 19)
-    add(([[
+    local days = {}
+    for _, day in ipairs(match.days) do
+        for i, p in ipairs(people) do
+            days[i] = {
+                p.identifier, day, match.mode, match.arena, p.name, 1, p.won and 1 or 0, p.lost and 1 or 0, p.mvp and 1 or 0, p.rounds, p.kills, p.deaths, p.assists, p.revives,
+                p.revived, p.damage, p.first, p.clutch, p.best, p.heads, p.points,
+            }
+        end
+        add(([[
         INSERT INTO `%s` (`identifier`, `day`, `mode`, `arena`, `name`, `matches`, `wins`, `losses`, `mvps`, `rounds`, `kills`, `deaths`, `assists`, `revives`, `revived`, `damage`, `first`, `clutch`, `best`, `heads`, `points`)
         VALUES %%s ON DUPLICATE KEY UPDATE `name` = VALUES(`name`), `matches` = `matches` + VALUES(`matches`), `wins` = `wins` + VALUES(`wins`), `losses` = `losses` + VALUES(`losses`),
         `mvps` = `mvps` + VALUES(`mvps`), `rounds` = `rounds` + VALUES(`rounds`), `kills` = `kills` + VALUES(`kills`), `deaths` = `deaths` + VALUES(`deaths`),
         `assists` = `assists` + VALUES(`assists`), `revives` = `revives` + VALUES(`revives`), `revived` = `revived` + VALUES(`revived`), `damage` = `damage` + VALUES(`damage`),
         `first` = `first` + VALUES(`first`), `clutch` = `clutch` + VALUES(`clutch`), `best` = GREATEST(`best`, VALUES(`best`)), `heads` = `heads` + VALUES(`heads`), `points` = `points` + VALUES(`points`)
     ]]):format(DAYS), days, 21)
-    local each, sums = {}, {}
-    for i, w in ipairs(arms) do
-        each[i] = { match.id, w.identifier, w.weapon, w.rounds, w.kills, w.deaths, w.damage, w.heads }
-        sums[i] = { w.identifier, match.day, w.weapon, match.mode, match.arena, 1, w.rounds, w.kills, w.deaths, w.damage, w.heads }
     end
-    add(("INSERT INTO `%s` (`match`, `identifier`, `weapon`, `rounds`, `kills`, `deaths`, `damage`, `heads`) VALUES %%s"):format(ARMS), each, 8)
-    add(([[
+    local used = {}
+    for i, w in ipairs(arms) do
+        used[i] = { match.id, w.identifier, w.weapon, w.rounds, w.kills, w.deaths, w.damage, w.heads }
+    end
+    add(("INSERT INTO `%s` (`match`, `identifier`, `weapon`, `rounds`, `kills`, `deaths`, `damage`, `heads`) VALUES %%s"):format(ARMS), used, 8)
+    local sums = {}
+    for _, day in ipairs(match.days) do
+        for i, w in ipairs(arms) do
+            sums[i] = { w.identifier, day, w.weapon, match.mode, match.arena, 1, w.rounds, w.kills, w.deaths, w.damage, w.heads }
+        end
+        add(([[
         INSERT INTO `%s` (`identifier`, `day`, `weapon`, `mode`, `arena`, `matches`, `rounds`, `kills`, `deaths`, `damage`, `heads`) VALUES %%s
         ON DUPLICATE KEY UPDATE `matches` = `matches` + VALUES(`matches`), `rounds` = `rounds` + VALUES(`rounds`), `kills` = `kills` + VALUES(`kills`),
         `deaths` = `deaths` + VALUES(`deaths`), `damage` = `damage` + VALUES(`damage`), `heads` = `heads` + VALUES(`heads`)
     ]]):format(WEAPONS), sums, 11)
+    end
+    local gangs = {}
+    for side, id in ipairs({ match.a, match.b }) do
+        for _, day in ipairs(id > 0 and match.days or {}) do
+            gangs[#gangs + 1] = {
+                id, day, match.mode, match.arena, side == 1 and match.nameA or match.nameB, 1, match.winner == side and 1 or 0, match.winner == 3 - side and 1 or 0,
+                side == 1 and match.pointsA or match.pointsB,
+            }
+        end
+    end
+    add(([[
+        INSERT INTO `%s` (`gang`, `day`, `mode`, `arena`, `name`, `matches`, `wins`, `losses`, `points`) VALUES %%s
+        ON DUPLICATE KEY UPDATE `name` = VALUES(`name`), `matches` = `matches` + VALUES(`matches`), `wins` = `wins` + VALUES(`wins`), `losses` = `losses` + VALUES(`losses`),
+        `points` = `points` + VALUES(`points`)
+    ]]):format(GANGS), gangs, 9)
     local lines = {}
     for i, k in ipairs(kills) do
         lines[i] = { match.id, i, k.round, k.at, k.killer or "", k.victim, k.weapon or "", k.head and 1 or 0, k.far }
@@ -425,7 +579,7 @@ function Config.DatabaseRates(identifiers)
     if #identifiers == 0 then
         return out
     end
-    local rows = ask("query", ("SELECT `identifier`, SUM(`matches`) AS `matches`, SUM(`wins`) AS `wins` FROM `%s` WHERE `identifier` IN (%s) GROUP BY `identifier`"):format(DAYS, places(identifiers)), identifiers)
+    local rows = ask("query", ("SELECT `identifier`, SUM(`matches`) AS `matches`, SUM(`wins`) AS `wins` FROM `%s` WHERE `identifier` IN (%s) AND `day` = 0 GROUP BY `identifier`"):format(DAYS, places(identifiers)), identifiers)
     for _, row in ipairs(rows or {}) do
         local matches = tonumber(row.matches) or 0
         if matches > 0 then
@@ -535,7 +689,7 @@ function Config.DatabaseClean(before)
     for i, row in ipairs(rows) do
         ids[i], codes[i] = int(row.id), row.code
     end
-    for _, name in ipairs({ PEOPLE, KILLS, ARMS }) do
+    for _, name in ipairs({ PEOPLE, KILLS, ARMS, FIXES }) do
         ask("update", ("DELETE FROM `%s` WHERE `match` IN (%s)"):format(name, places(ids)), ids)
     end
     for _, name in ipairs({ LOG, REPORTS }) do

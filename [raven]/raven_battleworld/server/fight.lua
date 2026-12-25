@@ -3,7 +3,7 @@ BattleFight = {}
 --@ What happens during a round. Damage is the health and armour the server sees going away, given to whoever hit that player before.
 --@ A client only says what it holds and whom it wants to get up, and both are looked at again
 
-local Fight, Book, State, Live, Records = BattleFight, BattleBook, BattleState, BattleLive, BattleRecords
+local Fight, Book, State, Live, Records, Replay = BattleFight, BattleBook, BattleState, BattleLive, BattleRecords, BattleReplay
 local Arena, Wire = BattleArena, BattleWire
 
 local features <const>, settings <const> = Book.features, Book.settings
@@ -63,6 +63,7 @@ function Fight.fall(room, person, now, ringed)
     end
     Live.kill(room, kill, ringed and not kill.killer)
     local killer = kill.killer and room.byWho[kill.killer]
+    Replay.kill(room, killer, person, kill.weapon, now)
     TriggerEvent("raven_battleworld:died", room.code, {
         round = kill.round, killer = killer and killer.id or nil, victim = person.id, weapon = kill.weapon and Book.weaponName(kill.weapon) or nil, head = kill.head, distance = kill.far,
     })
@@ -282,6 +283,7 @@ function Fight.prepare(room, now)
         end
     end
     room.tally.start(room.flow.round, whos)
+    Replay.start(room)
     for _, person in ipairs(State.present(room)) do
         person.version = person.version + 1
         BattleMatch.mode(room, person)
@@ -364,6 +366,7 @@ local function saves(room, now)
             --@ Until their game answers the server still sees nothing left
             target.rising = now
             room.tally.revive(target.who, by.who)
+            Replay.revive(room, by, target, now)
             Config.Medic.revive(target.id, settings.revive.health, nil, by.id)
             Live.up(room, target, by)
             TriggerClientEvent("raven_battleworld:saving", by.id, 0, 0)
@@ -393,6 +396,7 @@ function Fight.step(room, now)
         end
     end
     saves(room, now)
+    Replay.step(room, now)
 end
 
 --@ Between two rounds only the screen needs it

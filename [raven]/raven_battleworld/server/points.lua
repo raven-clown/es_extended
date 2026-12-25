@@ -103,7 +103,61 @@ function Points.of(match)
     return out
 end
 
+--@ What a corrected result gives or takes
+---@param fix table from Config.DatabaseFixes
+---@return boolean done
+local function settle(fix)
+    local ref, group = ("battle:%s:fix:%d"):format(fix.code, fix.id), settings.points.group
+    local reason = ("Battleworld %s, corrected"):format(fix.code)
+    for gang, amount in pairs({ [fix.a] = fix.moreA, [fix.b] = fix.moreB }) do
+        if gang > 0 and amount ~= 0 and Config.Gang.points(gang, amount, group, reason, ref) == nil then
+            return false
+        end
+    end
+    if fix.mode == BattleRules.MODE.citizens and fix.moreB ~= 0 then
+        for _, identifier in ipairs(Config.DatabaseSide(fix.match, 2)) do
+            if Config.Gang.citizenPoints(identifier, fix.moreB, group, reason, ref) == nil then
+                return false
+            end
+        end
+    end
+    if fix.story > 0 and (fix.storyMoreA ~= 0 or fix.storyMoreB ~= 0) then
+        if Config.Gang.rescore(fix.story, { [fix.a] = fix.storyMoreA, [fix.b] = fix.storyMoreB }, ref, "Battleworld") == nil then
+            return false
+        end
+    end
+    Config.DatabaseFixed(fix.id)
+    return true
+end
+
+local mending, again = false, false
+
+--@ Looks what corrected results still owe, and pays it. Nothing of it is kept in memory
+function Points.mend()
+    again = true
+    if mending then
+        return
+    end
+    mending = true
+    CreateThread(function()
+        while again do
+            again = false
+            local ok, list = Records.try("corrected results could not be read", Config.DatabaseFixes)
+            for _, fix in ipairs(ok and list or {}) do
+                local fine, done = Records.try("a corrected result could not be paid", settle, fix)
+                again = again or not fine or not done
+            end
+            again = again or not ok
+            if again then
+                Wait(AGAIN)
+            end
+        end
+        mending = false
+    end)
+end
+
 function Points.start()
+    Points.mend()
     local ok, list = Records.try("owed points could not be read", Config.DatabaseOwed)
     for _, match in ipairs(ok and list or {}) do
         owed[#owed + 1] = match

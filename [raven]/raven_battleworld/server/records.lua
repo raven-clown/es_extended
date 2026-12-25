@@ -10,6 +10,8 @@ local AGAIN <const>, TRIES <const> = 5000, 60
 local SHOWN <const> = 30
 --@ Letters of a text in the log
 local LONG <const> = 100
+--@ Letters of a reason, so the line in the log has room for what was done
+local REASON <const> = 80
 
 --@ Lines that still have to be written, and the last ones about weapons
 local waiting, writing, shown = {}, false, {}
@@ -54,6 +56,23 @@ end
 local function cut(text)
     text = tostring(text or "")
     local stop = utf8.len(text) and utf8.offset(text, LONG + 1)
+    return stop and text:sub(1, stop - 1) or text
+end
+
+Records.cut = cut
+
+--@ What somebody wrote as a reason
+---@param raw any
+---@return string|nil
+function Records.reason(raw)
+    if type(raw) ~= "string" or not utf8.len(raw) then
+        return nil
+    end
+    local text = raw:gsub("%c", " "):match("^%s*(.-)%s*$")
+    if text == "" then
+        return nil
+    end
+    local stop = utf8.offset(text, REASON + 1)
     return stop and text:sub(1, stop - 1) or text
 end
 

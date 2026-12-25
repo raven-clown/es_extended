@@ -3,7 +3,7 @@ BattleMatch = {}
 --@ A match from the first base to the way home. server/fight.lua has what happens during a round
 
 local Match, Book, Records, Points, State, Bodies, Live, Buffs = BattleMatch, BattleBook, BattleRecords, BattlePoints, BattleState, BattleBodies, BattleLive, BattleBuffs
-local Flow, Rules, Wire, Arena, Sides = BattleFlow, BattleRules, BattleWire, BattleArena, BattleSides
+local Flow, Rules, Wire, Arena, Sides, Replay = BattleFlow, BattleRules, BattleWire, BattleArena, BattleSides, BattleReplay
 
 local features <const>, settings <const> = Book.features, Book.settings
 local PHASE <const> = Flow.PHASE
@@ -15,6 +15,8 @@ local LATE <const> = 4000
 local MOVING <const> = 4000
 --@ ms until the gangs are asked again when they did not answer
 local ASK <const> = 5000
+--@ Seconds of the best moment besides the moment itself, and all of it when it is only a pose
+local AROUND <const>, POSE <const> = 1.6, 6
 
 --@ Matches that run, and the worlds they have
 local running, worlds, looping = {}, {}, false
@@ -250,15 +252,24 @@ local function conclude(room)
     for i, round in ipairs(flow.rounds) do
         rounds[i] = { round.winner, round.how, round.seconds }
     end
-    finale.seconds = (flow.walkover and 0 or settings.finale.winner + settings.finale.victory)
+    finale.play = not flow.walkover and Replay.best(room) or nil
+    if finale.play then
+        finale.play.seconds = finale.play.again and finale.play.length / 1000 + AROUND or POSE
+    end
+    finale.seconds = flow.walkover and 0 or settings.finale.winner + settings.finale.victory + (finale.play and finale.play.seconds or 0)
     room.finale = finale
 
     local owes = worth.ranked and worth.a + worth.b > 0 or worth.storyA + worth.storyB > 0
     local match = {
-        id = room.id, code = room.code, day = Book.day(room.started), mode = terms.mode, arena = Book.arena(terms.arena), ended = now, scoreA = flow.score[1], scoreB = flow.score[2],
+        id = room.id, code = room.code, days = BattleBoards.written(Book.day(room.started)), mode = terms.mode, a = terms.a or 0, b = terms.b or 0, nameA = room.sides[1].name,
+        nameB = room.sides[2].name, worth = ("%d,%d,%d"):format(terms.win or 0, terms.draw or 0, terms.lose or 0), arena = Book.arena(terms.arena), ended = now, scoreA = flow.score[1], scoreB = flow.score[2],
         winner = flow.winner, walkover = flow.walkover, rounds = json.encode(rounds), pointsA = worth.a, pointsB = worth.b, ranked = worth.ranked, story = worth.story, storyA = worth.storyA,
         storyB = worth.storyB, step = owes and 1 or 0,
     }
+    if finale.play then
+        Live.play(room, finale.play)
+    end
+    BattleNews.tell(room, finale.mvp and room.byWho[finale.mvp].name or nil)
     Records.finish(match, rows, arms, kills, function()
         for _, who in ipairs(people) do
             Records.forget(who)
@@ -296,6 +307,7 @@ function Match.finish(room, side, how, now)
             size = size + (person.side == side and person.played == flow.round and 1 or 0)
         end
         room.tally.finish(side, whos, size, how == Flow.HOW.out)
+        Replay.finish(room, side, how == Flow.HOW.out, standing, size, now)
     end
     Match.entered(room, now)
     tell("roundOver", room, flow.round, side)
@@ -491,6 +503,7 @@ function Match.replay(room)
     end
     BattleFight.calm(room)
     room.tally.takeBack(number)
+    Replay.takeBack(room, number)
     room.given, room.wish = nil, nil
     for _, person in ipairs(room.people) do
         person.version = person.version + 1
@@ -757,6 +770,7 @@ function Match.begin(room)
         return Rules.allowed(terms, settings.weapons, code)
     end)
     room.saves, room.viewers = {}, {}
+    Replay.begin(room)
     running[room.code] = room
     for _, person in ipairs(room.people) do
         person.waiting = person.id ~= nil

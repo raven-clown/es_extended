@@ -1,6 +1,7 @@
 --@ What other scripts on the server can use, see README
 
 local State, Rooms, Match, Buffs, Council, Chat = BattleState, BattleRooms, BattleMatch, BattleBuffs, BattleCouncil, BattleChat
+local Book, Ranking, Extra = BattleBook, BattleRanking, BattleExtra
 
 local function id(playerId)
     return math.tointeger(tonumber(playerId))
@@ -149,6 +150,193 @@ end)
 ---@return table[] { id, code, name, side, round, text, by }
 exports("getReports", function(code)
     return Chat.open(code and (BattleCode.read(code) or "") or nil)
+end)
+
+--@ Numbers of a player and rankings, see README. period is "day", "month", "season" or "ever", nothing is for ever.
+--@ They wait for the database, and are up to Config.Ranking.keep seconds old
+
+local function script()
+    return GetInvokingResource() or GetCurrentResourceName()
+end
+
+local function someone(player, period)
+    local identifier = Book.ready and Extra.who(player) or nil
+    return identifier, identifier and Ranking.period(period) or nil
+end
+
+---@param player number|string server id or identifier
+---@return table|nil { matches, wins, losses, rate, kills, deaths, assists, kda, revives, revived, damage, rounds, first, clutch, mvps, best, heads, points, extra = { points, [registered name] } }
+exports("getStats", function(player, period)
+    local identifier, span = someone(player, period)
+    if not span then
+        return nil
+    end
+    local ok, sum = Ranking.sum(identifier, span)
+    if not ok then
+        return nil
+    end
+    local out = {}
+    for _, name in ipairs({ "matches", "wins", "losses", "rate", "kills", "deaths", "assists", "kda", "revives", "revived", "damage", "rounds", "first", "clutch", "mvps", "best", "heads", "points" }) do
+        out[name] = sum[name]
+    end
+    out.extra = {}
+    for name, amount in pairs(sum.more) do
+        out.extra[name] = amount
+    end
+    return out
+end)
+
+---@return table|nil per round { kills, damage, assists, revives, survived, first }, survived and first are 0 to 1
+exports("getAverages", function(player, period)
+    local identifier, span = someone(player, period)
+    if not span then
+        return nil
+    end
+    local ok, sum = Ranking.sum(identifier, span)
+    if not ok then
+        return nil
+    end
+    local out = {}
+    for i, value in ipairs(BattleBoards.averages(sum)) do
+        out[BattleBoards.AVERAGES[i]] = value
+    end
+    return out
+end)
+
+---@param weapon string|nil all of them without
+---@return table|nil { weapon, kills, rounds, deaths, damage, heads, matches, share }, or a list of them. share is their part of all kills, 0 to 1
+exports("getWeapon", function(player, weapon, period)
+    local identifier, span = someone(player, period)
+    if not span then
+        return nil
+    end
+    local ok, rows = Ranking.arms(identifier, span)
+    if not ok then
+        return nil
+    end
+    local all, out = 0, {}
+    for _, row in ipairs(rows) do
+        all = all + row.kills
+    end
+    for i, row in ipairs(rows) do
+        out[i] = {
+            weapon = row.weapon, kills = row.kills, rounds = row.rounds, deaths = row.deaths, damage = row.damage, heads = row.heads, matches = row.matches, share = row.kills / math.max(1, all),
+        }
+        if weapon and row.weapon == weapon then
+            return out[i]
+        end
+    end
+    if weapon then
+        return { weapon = weapon, kills = 0, rounds = 0, deaths = 0, damage = 0, heads = 0, matches = 0, share = 0 }
+    end
+    return out
+end)
+
+---@param limit integer|nil 10 without
+---@return table[]|nil { identifier, name, kills, rounds, deaths, all }
+exports("getWeaponRanking", function(weapon, period, limit)
+    local span = Book.ready and type(weapon) == "string" and Ranking.period(period)
+    if not span then
+        return nil
+    end
+    local ok, rows = Ranking.weapon(weapon, { period = span })
+    local out = {}
+    for i = 1, ok and math.min(#rows, Ranking.count(limit)) or 0 do
+        local row = rows[i]
+        out[i] = { identifier = row.identifier, name = row.name, kills = row.kills, rounds = row.rounds, deaths = row.deaths, all = row.all }
+    end
+    return ok and out or nil
+end)
+
+---@param kind string "gangs", or for players "points", "kda", "kills", "rate", "revives", "mvps" or a registered number
+---@return table[]|nil { gang or identifier, name, matches, wins, losses, points, ... }
+exports("getRanking", function(kind, period, limit)
+    local span = Book.ready and Ranking.period(period)
+    if not span or kind ~= "gangs" and not BattleBoards.SORT[kind] and not Extra.known(kind) then
+        return nil
+    end
+    local ok, rows
+    if kind == "gangs" then
+        ok, rows = Ranking.gangs({ period = span })
+    else
+        ok, rows = Ranking.players({ period = span, sort = kind })
+    end
+    local out = {}
+    for i = 1, ok and math.min(#rows, Ranking.count(limit)) or 0 do
+        out[i] = {}
+        for key, value in pairs(rows[i]) do
+            out[i][key] = value
+        end
+    end
+    return ok and out or nil
+end)
+
+---@return table|nil a match that is over, with its rounds and people
+exports("getMatch", function(code)
+    return Book.ready and BattleArchive.get(code) or nil
+end)
+
+---@return table[]|nil { code, mode, arena, side, scoreA, scoreB, winner, ended, kills, deaths, assists, revives, damage, mvp }, newest first
+exports("getMatches", function(player, limit)
+    local identifier = Book.ready and Extra.who(player)
+    if not identifier then
+        return nil
+    end
+    local ok, rows = Ranking.line(identifier, math.max(1, math.min(50, id(limit) or 10)))
+    local out = {}
+    for i, row in ipairs(ok and rows or {}) do
+        out[i] = {
+            code = row.code, mode = BattleRules.MODES[row.mode], arena = row.arena, side = row.side, scoreA = row.scoreA, scoreB = row.scoreB, winner = row.winner, ended = row.ended, kills = row.kills,
+            deaths = row.deaths, assists = row.assists, revives = row.revives, damage = row.damage, mvp = row.mvp,
+        }
+    end
+    return ok and out or nil
+end)
+
+--@ Puts the result of a match right that is over
+---@return boolean ok, string|nil why
+exports("amendMatch", function(code, scoreA, scoreB, reason)
+    return BattleArchive.amend(code, scoreA, scoreB, reason, { identifier = "", name = script() })
+end)
+
+--@ Points of your script. The same ref again counts once and answers true, "counted". Always give one: without it nobody knows whether a
+--@ call that failed was written
+---@param player number|string server id or identifier
+---@param ref string|integer|nil
+---@return boolean ok, string|nil why
+exports("addPoints", function(player, amount, reason, ref)
+    amount = id(amount)
+    if not amount or amount < 1 then
+        return false, "bad_amount"
+    end
+    return Extra.add(nil, player, amount, reason, ref, script())
+end)
+
+exports("removePoints", function(player, amount, reason, ref)
+    amount = id(amount)
+    if not amount or amount < 1 then
+        return false, "bad_amount"
+    end
+    return Extra.add(nil, player, -amount, reason, ref, script())
+end)
+
+--@ Rank points of a gang, they go to raven_gangsystem
+exports("addGangPoints", function(gangId, amount, reason, ref)
+    return Extra.gang(gangId, amount, reason, ref, script())
+end)
+
+--@ A number of your own. It is on the page of a player, and players can be sorted by it. Call it each time your script starts
+---@param name string letters, digits and _
+---@param label string
+---@return boolean ok, string|nil why
+exports("registerStat", function(name, label)
+    return Extra.register(name, label, script())
+end)
+
+---@param amount integer below 0 takes away
+---@return boolean ok, string|nil why
+exports("addStat", function(player, name, amount, ref)
+    return Extra.add(type(name) == "string" and name or "", player, amount, nil, ref, script())
 end)
 
 ---@param name string from Config.Buffs

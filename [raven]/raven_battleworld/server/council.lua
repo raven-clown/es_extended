@@ -10,7 +10,6 @@ local features <const>, settings <const> = Book.features, Book.settings
 --@ What the anti-cheat would say about somebody who flies around unseen
 local EXEMPT <const> = { "movement", "invisible", "godmode", "camera", "abilities" }
 --@ Letters of a reason
-local REASON <const> = 80
 --@ ms between two looks whether they still may
 local LOOK <const> = 5000
 
@@ -305,20 +304,6 @@ local FIX <const> = {
     end },
 }
 
----@param raw any
----@return string|nil
-local function reasonOf(raw)
-    if type(raw) ~= "string" or not utf8.len(raw) then
-        return nil
-    end
-    local text = raw:gsub("%c", " "):match("^%s*(.-)%s*$")
-    if text == "" then
-        return nil
-    end
-    local stop = utf8.offset(text, REASON + 1)
-    return stop and text:sub(1, stop - 1) or text
-end
-
 --@ Puts something right, whoever asks for it may
 ---@param name string of FIX
 ---@param target integer|nil place of a person
@@ -331,7 +316,7 @@ function Council.correct(room, name, target, value, reason, by)
     elseif not room.flow then
         return false, "no_room"
     end
-    reason = reasonOf(reason)
+    reason = Records.reason(reason)
     local person = fix.person and room.people[math.tointeger(tonumber(target)) or 0] or nil
     if fix.person and not person then
         return false, "not_now"

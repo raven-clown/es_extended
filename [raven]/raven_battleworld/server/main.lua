@@ -2,7 +2,7 @@
 
 local Book, State, Rooms, Match, Fight, Live, Buffs, Bodies = BattleBook, BattleState, BattleRooms, BattleMatch, BattleFight, BattleLive, BattleBuffs, BattleBodies
 local Window, Sides, Points, Records, Wire = BattleWindow, BattleSides, BattlePoints, BattleRecords, BattleWire
-local Council, Chat = BattleCouncil, BattleChat
+local Council, Chat, Pages = BattleCouncil, BattleChat, BattlePages
 
 local function answer(playerId, ok, why)
     if not ok and why and Config.FrameworkPlayer(playerId) then
@@ -119,6 +119,21 @@ Config.FrameworkEvent("raven_battleworld:do", function(playerId, code, a, b, c)
     end
     answer(playerId, run(playerId, a, b, c))
 end)
+
+if Book.features.history or Book.features.ranking or Book.features.stats then
+    Config.FrameworkEvent("raven_battleworld:find", Pages.find, { args = 5, entries = 6 })
+end
+
+if Book.features.results then
+    Config.FrameworkEvent("raven_battleworld:amend", function(playerId, code, a, b, reason)
+        local by = actor(playerId)
+        if by then
+            local ok, why = BattleArchive.amend(code, a, b, reason, by)
+            TriggerClientEvent("raven_battleworld:amended", playerId, code, ok)
+            answer(playerId, ok, why)
+        end
+    end, { string = 400 })
+end
 
 Config.FrameworkEvent("raven_battleworld:open", function(playerId)
     answer(playerId, Window.open(playerId))
@@ -248,6 +263,7 @@ local function leave(playerId)
         return
     end
     Window.close(playerId)
+    Pages.leave(playerId)
     Council.exit(playerId, true)
     Chat.leave(playerId)
     if State.of(playerId) then
@@ -266,6 +282,8 @@ AddEventHandler("onResourceStop", function(name)
     if name == GetCurrentResourceName() then
         Council.stop()
         Match.stop()
+    else
+        BattleExtra.gone(name)
     end
 end)
 

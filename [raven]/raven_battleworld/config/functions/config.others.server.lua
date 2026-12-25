@@ -113,17 +113,42 @@ function Config.Gang.online(gangId)
     return answered and type(list) == "table" and list or {}
 end
 
---@ Rank points. The same ref again counts once
----@return boolean|nil done nil when nobody knows, then it is tried again
-function Config.Gang.points(gangId, amount, group, reason, ref)
-    if not installed(GANGS) then
-        return true
+---@return string[] identifiers of all members
+function Config.Gang.members(gangId)
+    local answered, list = call(GANGS, "getMembers", gangId)
+    local out = {}
+    for i, member in ipairs(answered and type(list) == "table" and list or {}) do
+        out[i] = member.identifier
     end
-    local answered, given, why = call(GANGS, "addPoints", gangId, amount, group, reason, ref)
+    return out
+end
+
+--@ The gang of somebody, also when they are not here
+---@param identifier string
+---@return integer|nil
+function Config.Gang.holds(identifier)
+    local _, list = kinds()
+    for _, kind in ipairs(list) do
+        local answered, gang = call(GANGS, "getGang", identifier, kind)
+        if answered and type(gang) == "table" and gang.id then
+            return math.tointeger(tonumber(gang.id))
+        end
+    end
+    return nil
+end
+
+--@ Rank points, below 0 takes them away. The same ref again counts once
+---@return boolean|nil done nil when nobody knows, then it is tried again
+---@return string|nil why nothing was counted
+function Config.Gang.points(gangId, amount, group, reason, ref, by)
+    if not installed(GANGS) then
+        return true, "no_gang"
+    end
+    local answered, given, why = call(GANGS, amount < 0 and "removePoints" or "addPoints", gangId, math.abs(amount), group, reason, ref, by)
     if not answered or not given and (why == "failed" or why == nil) then
         return nil
     end
-    return true
+    return true, not given and why or nil
 end
 
 --@ The same for somebody without a gang
@@ -132,7 +157,7 @@ function Config.Gang.citizenPoints(identifier, amount, group, reason, ref)
     if not installed(GANGS) then
         return true
     end
-    local answered, given, why = call(GANGS, "addCitizenPoints", identifier, amount, group, reason, ref)
+    local answered, given, why = call(GANGS, amount < 0 and "removeCitizenPoints" or "addCitizenPoints", identifier, math.abs(amount), group, reason, ref)
     if not answered or not given and (why == "failed" or why == nil) then
         return nil
     end
@@ -160,6 +185,30 @@ function Config.Gang.score(storyId, given, ref, name)
     end
     local answered, given2, why = call(GANGS, "addScore", storyId, given, ref, name)
     if not answered or not given2 and (why == "failed" or why == nil) then
+        return nil
+    end
+    return true
+end
+
+--@ Points of a story put right, also when it is over. The same ref again counts once
+---@param more table<integer, integer> { [gang id] = points more or less }
+function Config.Gang.rescore(storyId, more, ref, name)
+    if not installed(GANGS) then
+        return true
+    end
+    local answered, story = call(GANGS, "getStory", storyId)
+    if not answered then
+        return nil
+    elseif type(story) ~= "table" then
+        return true
+    end
+    local scores = {}
+    for gang, now in pairs({ [story.a.id] = story.scoreA, [story.b.id] = story.scoreB }) do
+        scores[gang] = math.max(0, now + (more[gang] or 0))
+    end
+    local given, why
+    answered, given, why = call(GANGS, "setScores", storyId, scores, ref, name)
+    if not answered or not given and (why == "failed" or why == nil) then
         return nil
     end
     return true

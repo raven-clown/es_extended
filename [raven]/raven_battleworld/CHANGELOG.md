@@ -2,6 +2,22 @@
 
 All notable changes to raven_battleworld. Versions follow [semantic versioning](https://semver.org).
 
+## [1.2.0] - 2026-12-26
+
+### Added
+- The history of every match: all of them, those of the own gang or the own ones, with a search for a code or a gang. One match shows its rounds, everybody with their weapons, and what was put right
+- Rankings of gangs, players and weapons for a day, a month, a season or for ever, for each kind of match and each arena, and who kills most with one weapon
+- A page for each player with averages next to those of everybody, the last matches as a line, each weapon, and whom they meet most
+- The council puts the result of a match right that is over, with a reason. Points, the story and all sums move by the difference
+- The best moment of a match, played again before the summary
+- One line about the result for both gangs or for everybody
+- The exports `getStats`, `getAverages`, `getWeapon`, `getWeaponRanking`, `getRanking`, `getMatch`, `getMatches`, `amendMatch`, `addPoints`, `removePoints`, `addGangPoints`, `registerStat` and `addStat`, the event `amended` and two hooks
+- `config/config.history.lua`, and seven features: `play`, `announce`, `history`, `results`, `ranking`, `stats` and `extra`
+
+### Changed
+- `exports.raven_battleworld:open` takes the page it starts with
+- What players did is also kept as a sum for the month and for ever. The first start makes these sums out of the days that are there, with four new tables and one new column
+
 ## [1.1.0] - 2026-12-26
 
 ### Added
