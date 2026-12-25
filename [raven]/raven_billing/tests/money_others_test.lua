@@ -152,14 +152,13 @@ test("the same reference after a crash pays once", function()
         pay(id, 100, "money", "same")
         W.run(10 * 1000)
         local down = W.down
+        W.crashAt = nil
         if down then
             recover()
         end
-        local ok, answer = W.call(W.out.payFor, 2, id, 100, "money", "same")
+        eq({ W.call(W.out.payFor, 2, id, 100, "money", "same") }, { true, 100 })
         W.run(10 * 1000)
-        assert(ok or answer == "ref_used" or answer == "pay_waits", tostring(answer))
-        eq(W.bills[id].paid, ok and 100 or W.bills[id].paid)
-        assert(W.bills[id].paid <= 100, "never twice")
+        eq(W.bills[id].paid, 100)
         check(before, "step " .. step)
     until not down
 end)

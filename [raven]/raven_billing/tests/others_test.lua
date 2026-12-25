@@ -77,6 +77,29 @@ test("whoever owes money pays their own bills first", function()
     eq(payFor(2, owing(false), 300, "money"), { true, 300 })
 end)
 
+test("two payments at once do not get around that", function()
+    for gap = 0, 12 do
+        start(function(config)
+            config.Features.guard = { others = true }
+        end)
+        W.character("mali", 1000, 0)
+        W.enter(3, "mali")
+        W.run(3000)
+        bill(800, { who = 2, minutes = 60 })
+        local one, two = bill(150, { minutes = 60 }), bill(150, { who = 3, minutes = 60 })
+        local before = W.total()
+        for _, id in ipairs({ one, two }) do
+            CreateThread(function()
+                W.out.payFor(2, id, nil, "money")
+            end)
+            W.run(gap)
+        end
+        W.run(10 * 1000)
+        eq({ W.bills[one].paid + W.bills[two].paid, purse(2) }, { 150, { 350, 500 } }, "gap " .. gap)
+        eq(W.total(), before)
+    end
+end)
+
 test("everybody gets back what they paid", function()
     start(function(config)
         config.Features.hold = { hours = 1 }

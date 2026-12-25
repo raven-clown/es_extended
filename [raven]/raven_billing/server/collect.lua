@@ -343,7 +343,8 @@ function Collect.payFor(playerId, id, amount, from, ref)
     elseif People.locks.busy("uid:" .. owner.uid) then
         return false, "busy"
     end
-    return People.alone(owner.uid, function()
+    --@ The payer too, so two payments at once can not both count the same money
+    return People.locks.run({ "uid:" .. owner.uid, "uid:" .. payer.uid }, function()
         local done, answer = Payments.before(ref, payer.uid, id)
         if done ~= nil then
             return done, answer
