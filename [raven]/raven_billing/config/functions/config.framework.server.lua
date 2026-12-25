@@ -130,6 +130,23 @@ function Config.FrameworkEvent(name, run, entries, always)
     end
 end
 
+--@ The core asks this export of ours before a player hands over or drops money: (playerId, account, amount, target) -> blocked, text.
+--@ raven_core before 3.11.0 can not ask, then only "given" of Features.guard is left
+---@param export string
+function Config.FrameworkGuard(export)
+    local function register()
+        pcall(function()
+            exports.raven_core:setMoneyGuard(export)
+        end)
+    end
+    register()
+    AddEventHandler("onResourceStart", function(name)
+        if name == "raven_core" then
+            register()
+        end
+    end)
+end
+
 --@ An event nobody ever sends, except somebody who tries out names
 function Config.FrameworkDecoy(name)
     RegisterNetEvent(name, function()

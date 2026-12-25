@@ -413,6 +413,9 @@ function W.framework()
             end)
         end
     end
+    function Config.FrameworkGuard(export)
+        W.guard = export
+    end
     function Config.FrameworkDecoy(name)
         W.decoys[name] = true
     end
@@ -1296,6 +1299,7 @@ local SERVER <const> = {
 function W.boot(change)
     handlers, threads = {}, {}
     W.down, W.players, W.leaving = false, {}, {}
+    W.guard = nil
     W.events, W.sent, W.said, W.flags, W.logs, W.commands, W.decoys, W.out, W.aces, W.usable = {}, {}, {}, {}, {}, {}, {}, {}, {}, {}
     W.heard = {}
     W.crashAt, W.failAt, W.failHow, W.failRate, W.refuse, W.noSave, W.steps = nil, nil, nil, nil, nil, nil, 0

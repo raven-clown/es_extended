@@ -80,6 +80,7 @@ local OPTIONS <const> = {
         vault = { true, yes, "has to be true or false" },
         trunk = { true, yes, "has to be true or false" },
         bank = { true, yes, "has to be true or false" },
+        hand = { true, yes, "has to be true or false" },
         given = { true, yes, "has to be true or false" },
         others = { true, yes, "has to be true or false" },
     },

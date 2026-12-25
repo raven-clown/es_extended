@@ -204,7 +204,16 @@ open("request", function(caller, player, channel, action, data)
     return Remote.request(caller, player, channel, action, data)
 end)
 
---@ Whether a player who owes something may move money away: "vault", "trunk", "bank", or "savings" for money of a savings account that
+--@ What the core asks before a player hands over or drops money, see hand in Features.guard and Config.FrameworkGuard
+---@return boolean blocked, string|nil text
+exports("keepsDebt", function(player, account, amount)
+    if account ~= Debtors.book.names.money and account ~= Debtors.book.names.bank then
+        return false
+    end
+    return Desk.blocks(tonumber(player), "hand", amount)
+end)
+
+--@ Whether a player who owes something may move money away: "vault", "trunk", "bank", "hand", or "savings" for money of a savings account that
 --@ goes to somebody else. Or whether they get no vehicle and can not trade after days without paying: "garage" or "shops". The second
 --@ value is a text that says why not
 ---@param amount integer|string|nil the money, or the id of the shop
