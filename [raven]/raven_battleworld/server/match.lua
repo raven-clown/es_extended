@@ -679,6 +679,12 @@ local function step(room, now)
     if now - (room.lookedAt or 0) >= 500 then
         room.lookedAt = now
         Live.stats(room)
+        for _, person in ipairs(room.people) do
+            --@ What comes out of a locker can go in again
+            if person.vault and person.lost then
+                person.lost = BattleFight.lost(person)
+            end
+        end
     end
     if #State.present(room) == 0 then
         if room.decided then
