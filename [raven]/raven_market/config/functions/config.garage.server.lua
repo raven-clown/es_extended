@@ -29,9 +29,10 @@ function Config.GaragePlate()
     return ok and type(plate) == "string" and plate ~= "" and plate or nil
 end
 
---@ Whether there is a vehicle with this plate, whoever it belongs to
+--@ Whether there is a vehicle with this plate, whoever it belongs to, or with an owner whether it is theirs
+---@param owner string|nil
 ---@return boolean|nil there nil when nobody can say it now
-function Config.GarageHas(plate)
+function Config.GarageHas(plate, owner)
     local state = GetResourceState(RESOURCE)
     if state == "missing" or state == "unknown" then
         return false
@@ -40,7 +41,7 @@ function Config.GarageHas(plate)
     if not ok then
         return nil
     end
-    return vehicle ~= nil and vehicle ~= false
+    return type(vehicle) == "table" and (owner == nil or vehicle.owner == owner)
 end
 
 --@ A new vehicle that is in a garage and belongs to this player

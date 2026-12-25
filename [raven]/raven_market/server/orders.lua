@@ -80,8 +80,8 @@ local function deliver(order, playerId, good)
             done, why, plate = Config.GangVehicle(playerId, order.gang, order.name, opts)
             order.plate, order.forgang = plate or order.plate, not (done and why == "buyer")
         else
-            --@ A no can be a lost answer, the plate knows
-            done = Config.GarageNew(order.identifier, order.plate, order.name, opts) or nil
+            --@ A no can be a lost answer, the plate knows. Right now it still has to be theirs, somebody else may have got the plate first
+            done = Config.GarageNew(order.identifier, order.plate, order.name, opts) or Config.GarageHas(order.plate, order.identifier)
         end
         if done == nil then
             done = Config.GarageHas(order.plate)

@@ -286,6 +286,19 @@ test("a bag that is full after the tickets were taken gives them back", function
     eq(openRows(), 0)
 end)
 
+test("somebody else gets the plate in the meantime: no vehicle, and the tickets are back", function()
+    for _, n in ipairs({ GANGCAR, OWNCAR }) do
+        start()
+        W.steps = 0
+        W.during = { 1, function()
+            W.cars[("MKT %03d"):format(W.plates)] = { owner = "bob", model = "blista" }
+        end }
+        eq((W.click(1, "gangbuy", n, 1, to(n))), false)
+        W.run(120000)
+        eq({ spent(), has(n), openRows() }, { 0, 0, 0 })
+    end
+end)
+
 test("tickets that come back later are told", function()
     start()
     W.crashAt = W.steps + 4

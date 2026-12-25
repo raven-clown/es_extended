@@ -352,6 +352,8 @@ end
 function Gangs:giveGangVehicle(playerId, gangId, model, opts)
     if not gangOf(playerId, gangId) then
         return false, "offline"
+    elseif W.cars[opts.plate] then
+        return false, "plate_taken"
     elseif W.full then
         return false, "cars_full"
     end
@@ -443,10 +445,13 @@ function Garage:newPlate()
 end
 
 function Garage:getVehicle(plate)
-    return W.cars[plate] and { plate = plate } or nil
+    return W.cars[plate] and { plate = plate, owner = W.cars[plate].owner } or nil
 end
 
 function Garage:addVehicle(identifier, plate, model, vtype, garage)
+    if W.cars[plate] then
+        return false
+    end
     local ok = pcall(step, function()
         W.cars[plate] = { owner = identifier, model = model, garage = garage, type = vtype }
     end)
