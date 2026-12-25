@@ -27,7 +27,7 @@ if action ~= "log" and action ~= "kick" then
 end
 
 local points <const> = {
-    speed = 10, fly = 10, fastMelee = 10, meleeReach = 10, farmEarly = 10, farmFar = 10, entityAmbient = 10,
+    teleport = 10, speed = 10, fly = 10, fastMelee = 10, meleeReach = 10, farmEarly = 10, farmFar = 10, entityAmbient = 10,
     skin = 10, skinReport = 10, weaponskin = 10, weaponskinReport = 10, captureBlocked = 10,
     honeypot = 50, weaponEvent = 40, weaponHit = 30, entityModel = 30,
 }
@@ -60,11 +60,39 @@ group("client", nil, {
 group("connection", nil, { "speed", "fly", "fastMelee", "meleeReach", "farmEarly", "farmFar" })
 group("hidden", nil, { "noclip", "godmode", "invisible" })
 
-for name, own in pairs(score.Groups or {}) do
-    if type(own) == "table" and (own.Reasons == nil or type(own.Reasons) == "table") then
-        group(name, own.Max, own.Reasons or {})
-    else
-        Console.warning("anticheat", "Score.Groups.%s has to be a table with Max and Reasons", tostring(name))
+do
+    --@ The built in ones first, so an own group can take a reason out of them
+    local names <const>, builtIn <const>, takenBy <const> = {}, { client = true, connection = true, hidden = true }, {}
+
+    for name in pairs(score.Groups or {}) do
+        names[#names + 1] = name
+    end
+
+    table.sort(names, function(a, b)
+        if builtIn[a] ~= builtIn[b] then
+            return builtIn[a] == true
+        end
+
+        return tostring(a) < tostring(b)
+    end)
+
+    for i = 1, #names do
+        local name <const> = names[i]
+        local own <const> = score.Groups[name]
+
+        if type(own) == "table" and (own.Reasons == nil or type(own.Reasons) == "table") then
+            group(name, own.Max, own.Reasons or {})
+
+            for _, reason in ipairs(not builtIn[name] and own.Reasons or {}) do
+                if takenBy[reason] then
+                    Console.warning("anticheat", "Score.Groups has %s in %s and in %s, the last one counts", tostring(reason), takenBy[reason], tostring(name))
+                end
+
+                takenBy[reason] = tostring(name)
+            end
+        else
+            Console.warning("anticheat", "Score.Groups.%s has to be a table with Max and Reasons", tostring(name))
+        end
     end
 end
 
@@ -95,7 +123,9 @@ local function total(person, now)
     end
 
     for name, value in pairs(groups) do
-        sum, reasons = sum + math.min(value, groupMax[name]), reasons + 1
+        if groupMax[name] > 0 then
+            sum, reasons = sum + math.min(value, groupMax[name]), reasons + 1
+        end
     end
 
     return sum, reasons
