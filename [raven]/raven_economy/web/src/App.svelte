@@ -6,12 +6,13 @@
   import Segmented from "./components/Segmented.svelte";
   import OfferCard from "./components/OfferCard.svelte";
   import Detail from "./components/Detail.svelte";
+  import Voucher from "./components/Voucher.svelte";
   import Guide from "./components/Guide.svelte";
   import PaneHead from "./components/PaneHead.svelte";
   import { ui, t, setView, serverNow } from "./lib/state.svelte.js";
   import { fetchNui, onNuiMessage, inGame } from "./lib/nui.js";
-  import { kindsIn, matches, stateOf, accountIcon, toneOf } from "./lib/offers.js";
-  import { fill, span, sc, num, short, money, moneyFull } from "./lib/format.js";
+  import { kindsIn, matches, ticketsFirst, opensOn, accountIcon, toneOf } from "./lib/offers.js";
+  import { fill, span, sc, money, moneyFull } from "./lib/format.js";
   import { shuffle, tileIn, tileOut, fadeBlur, remember, cssMs } from "./lib/motion.js";
   import { mockSetup, mockViews, mockGuide, mockTrade } from "./lib/mock.js";
 
@@ -27,7 +28,8 @@
   let closeTimer = 0;
   let resetting = $state(false);
 
-  const offers = $derived(ui.view?.offers ?? []);
+  const voucher = $derived(ui.mode === "shop" && !!ui.shop?.tickets);
+  const offers = $derived(voucher ? ticketsFirst(ui.view?.offers ?? []) : ui.view?.offers ?? []);
   const kinds = $derived(kindsIn(offers));
   const tabs = $derived([
     { name: "all", label: t("all"), icon: TAB_ICONS.all, count: offers.length },
@@ -49,9 +51,8 @@
 
   $effect(() => {
     if (ui.loading) return;
-    if (selected && visible.includes(selected)) return;
-    const first = visible.find((o) => stateOf(o, ui.view) === "ok") ?? visible[0];
-    selectedId = first ? first.id : null;
+    if (selected && (voucher || visible.includes(selected))) return;
+    selectedId = opensOn(visible, ui.view, voucher)?.id ?? null;
   });
 
   $effect.pre(() => {
@@ -195,6 +196,27 @@
 
 {#if ui.shown}
   <div class="scrim t-scrim" class:is-open={ui.visible} class:is-closing={ui.closing}></div>
+{/if}
+
+{#if ui.shown && voucher}
+  <div class="stage">
+    <Voucher
+      offer={selected}
+      {offers}
+      {visible}
+      {title}
+      {subtitle}
+      {rotates}
+      {resetting}
+      bind:query={query.shop}
+      bind:frame
+      bind:roll={grid}
+      onpick={(id) => (selectedId = id)}
+      onclose={() => close()}
+      ontrade={trade}
+    />
+  </div>
+{:else if ui.shown}
   <div class="stage">
     <div class="frame t-modal" class:is-open={ui.visible} class:is-closing={ui.closing} bind:this={frame}>
       <div class="toolbar">
@@ -243,12 +265,6 @@
                         <SubtleNumber {value} format={money} />
                       </span>
                     {/each}
-                    {#if ui.view?.gang}
-                      <span class="money tone-text" title="{t('tickets')}, {ui.view.gang.name}: {num(ui.view.gang.tickets)}" transition:fadeBlur>
-                        <Icon name="ticket" size={15} />
-                        <SubtleNumber value={ui.view.gang.tickets} format={short} />
-                      </span>
-                    {/if}
                   </div>
                 </div>
               </PaneHead>

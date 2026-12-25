@@ -45,7 +45,7 @@ test("an_offer_that_pays_an_account_shows_its_label", function()
 end)
 
 local SCRAP <const> = {
-    id = "yard", label = "Yard",
+    id = "yard", label = "Yard", tickets = true,
     offers = { { id = "t", kind = "trade", trade = "trade", max = 5, give = { { t = "item", name = "scrap", count = 50 } }, get = { { t = "tickets", name = "tickets", count = 3 } } } },
 }
 
@@ -54,6 +54,7 @@ test("the_tickets_of_the_gang_travel_with_its_name", function()
     eq(packed.g, { 120, "Hawks" })
     local view = EconomyView.read(SCRAP, packed, label, ACCOUNTS, text, "Gang tickets")
     eq(view.gang, { tickets = 120, name = "Hawks" })
+    eq(view.shop.tickets, true)
     eq(view.offers[1].label, "SCRAP")
     eq(view.offers[1].get, { { t = "tickets", name = "tickets", count = 3 } })
     eq(EconomyView.pack(1, false, {}, {}, {}, false).g, nil)

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { afford, entryLabel, held, iconOf, matches, primary, rewards, stateOf, toneOf } from "../src/lib/offers.js";
+import { afford, entryLabel, faceOf, held, iconOf, matches, opensOn, primary, rewards, stateOf, ticketsFirst, toneOf } from "../src/lib/offers.js";
 import { countOf, fullOf } from "../src/lib/format.js";
 
 const scrap = { t: "item", name: "scrap", count: 50 };
@@ -31,11 +31,30 @@ test("tickets have a sign, a name and the plain colour", () => {
   assert.equal(toneOf(tickets), "text");
 });
 
-test("the card shows what is handed in, and the tickets also next to other rewards", () => {
+test("the small ticket shows what is handed in, and tickets come before other rewards", () => {
   assert.equal(primary(offer), scrap);
-  assert.deepEqual(rewards(offer), { first: tickets, tickets: null, more: 0 });
-  assert.deepEqual(rewards({ get: [cash, water, tickets] }), { first: cash, tickets, more: 1 });
-  assert.deepEqual(rewards({ get: [cash, water] }), { first: cash, tickets: null, more: 1 });
+  assert.deepEqual(faceOf({ trade: "trade", give: [cash, scrap], get: [water, tickets] }), { pic: scrap, main: tickets, more: [water] });
+  assert.deepEqual(faceOf({ trade: "buy", give: [cash], get: [water] }), { pic: water, main: cash, more: [] });
+  assert.deepEqual(rewards(offer), { main: tickets, more: [] });
+  assert.deepEqual(rewards({ get: [cash, water, tickets] }), { main: tickets, more: [cash, water] });
+  assert.deepEqual(rewards({ get: [cash, water] }), { main: cash, more: [water] });
+});
+
+test("offers with tickets come first and the rest keeps its order", () => {
+  const sell = { id: "s", get: [cash] };
+  const mixed = { id: "m", get: [cash, tickets] };
+  const buy = { id: "b", get: [water] };
+  assert.deepEqual(ticketsFirst([sell, offer, buy, mixed]).map((o) => o.id), ["a", "m", "s", "b"]);
+});
+
+test("the page opens on a ticket offer that works, or on the first one with its reason", () => {
+  const locked = { ...offer, id: "l", locked: "Your rank cannot earn tickets" };
+  const sell = { id: "s", give: [{ ...scrap, count: 1 }], get: [cash] };
+  assert.equal(opensOn([locked, offer, sell], view, true).id, "a");
+  assert.equal(opensOn([locked, sell], view, true).id, "l");
+  assert.equal(opensOn([sell], view, true).id, "s");
+  assert.equal(opensOn([locked, sell], view, false).id, "s");
+  assert.equal(opensOn([], view, true), null);
 });
 
 test("a ticket offer is ready by what the player holds, and locked without the right", () => {

@@ -61,7 +61,7 @@ end
 function EconomyView.read(shop, packed, itemLabel, accountInfo, reasonText, ticketLabel)
     local view = {
         gang = packed.g and { tickets = packed.g[1], name = packed.g[2] } or nil,
-        shop = { id = shop.id, label = shop.label, description = shop.description, icon = shop.icon, rotates = packed.r },
+        shop = { id = shop.id, label = shop.label, description = shop.description, icon = shop.icon, rotates = packed.r, tickets = shop.tickets },
         now = packed.n,
         offers = {},
         have = {},

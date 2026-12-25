@@ -76,6 +76,5 @@ Config.Locale = {
         working = "Working",
         tickets = "Gang tickets",
         --@ Stands after the name of the gang
-        gang_has = "has %s",
     },
 }

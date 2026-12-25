@@ -122,7 +122,7 @@ local function openShop(p)
     local session = { shop = shop, point = p.point, mode = "shop" }
     open = session
     SendNUIMessage(setup())
-    SendNUIMessage({ action = "open", shop = { id = shop.id, label = shop.label, description = shop.description, icon = shop.icon } })
+    SendNUIMessage({ action = "open", shop = { id = shop.id, label = shop.label, description = shop.description, icon = shop.icon, tickets = shop.tickets } })
     SetNuiFocus(true, true)
     RavenHooks.run("Opened", shop.id)
     SetTimeout(10000, function()

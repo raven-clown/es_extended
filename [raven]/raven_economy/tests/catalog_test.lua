@@ -221,6 +221,7 @@ test("an_exchange_can_give_tickets_next_to_items_and_accounts", function()
     eq({ #o.get, o.get[1] }, { 3, { t = "tickets", name = "tickets", count = 5 } })
     eq(c.list[1].offers[2].tickets, nil)
     eq(c.tickets, 1)
+    eq({ c.list[1].tickets, Catalog.build({ shop({ { sell = "fish", price = 1 } }) }, ON).list[1].tickets }, { true, nil })
 end)
 
 test("wrong_tickets_are_told_and_give_nothing", function()
@@ -248,7 +249,7 @@ test("ticket_offers_are_left_out_when_they_are_off", function()
     for _, defaults in ipairs({ { tickets = false }, {} }) do
         local c, problems = Catalog.build({ shop(offers) }, defaults)
         eq(problems, {})
-        eq({ #c.list[1].offers, c.list[1].byId.t, c.tickets }, { 1, nil, 1 })
+        eq({ #c.list[1].offers, c.list[1].byId.t, c.tickets, c.list[1].tickets }, { 1, nil, 1, nil })
     end
 end)
 

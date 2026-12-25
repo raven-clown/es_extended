@@ -45,7 +45,7 @@ npm run build     # writes ../html
 npm run dev       # browser preview with mock shops (buttons at the top left)
 ```
 
-In the browser preview `?shop=corner` (or `harbor`, `fence`, `yard`, `guide`) opens that mock first. `yard` has offers with gang tickets, and `&gang=member`, `&gang=none` or `&gang=long` shows it without the right, without a gang and with a long name.
+In the browser preview `?shop=corner` (or `harbor`, `fence`, `yard`, `guide`) opens that mock first. `yard` has offers with gang tickets, and `&gang=member`, `&gang=none` or `&gang=long` shows it without the right, without a gang and with a long name. `&more` adds offers until the row scrolls and the search is there.
 
 The rules of the page have tests: `node --test tests/*.test.mjs` in `web/`.
 
@@ -137,7 +137,7 @@ An exchange can give tickets to the gang of the player. `{ tickets = 3 }` goes i
 ```
 
 - Only a member with the right `ticket_trade` in raven_gangsystem can use it. The server checks that when the trade happens. Everybody else sees the offer locked with the reason, or not at all with `hideLocked = true`
-- The page shows how many tickets the gang has, next to the balances and in the offer
+- A shop with such an offer opens as one large ticket. The left side has what the player hands in, the right side what the gang gets and how many tickets it has, and the small tickets below pick the offer, those with gang tickets first. Other offers of the shop are in the same row. After a trade the right side tears off
 - The trade is still one unit. When the gang cannot take every ticket, because tickets were turned off, the gang is gone or it would have more than the most it can have, the player gets everything back
 - With raven_gangsystem 1.7.0 or newer the page for handing in things in the gang window is hidden while a shop has such an offer, so players have one place for it. It is there again when this resource stops
 - Without raven_gangsystem, or with tickets off there, these offers are hidden and refused, and the rest of the shop works as before. `Config.GangTickets.enabled = false` leaves them out of every shop

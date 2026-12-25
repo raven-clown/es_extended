@@ -96,6 +96,23 @@ export function pageIn(node, { from = 1 } = {}) {
   };
 }
 
+export function sideways(node) {
+  const onwheel = (e) => {
+    if (node.scrollWidth <= node.clientWidth) return;
+    e.preventDefault();
+    node.scrollLeft += e.deltaY || e.deltaX;
+  };
+  node.addEventListener("wheel", onwheel, { passive: false });
+  return { destroy: () => node.removeEventListener("wheel", onwheel) };
+}
+
+export function tearOff() {
+  return {
+    duration: reduced() ? 0 : 400,
+    css: (t) => `opacity:${1 - t * t};transform:translateX(${smooth(t) * 34}px) rotate(${smooth(t) * 4}deg)`,
+  };
+}
+
 export function fadeBlur() {
   return {
     duration: reduced() ? 0 : 150,

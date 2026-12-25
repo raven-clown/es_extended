@@ -39,9 +39,26 @@ export function entryLabel(e, view, accounts, tickets) {
 }
 
 export function rewards(offer) {
-  const [first, ...others] = offer.get;
-  const tickets = others.find((e) => e.t === "tickets") ?? null;
-  return { first, tickets, more: others.length - (tickets ? 1 : 0) };
+  const main = offer.get.find((e) => e.t === "tickets") ?? offer.get[0];
+  return { main, more: offer.get.filter((e) => e !== main) };
+}
+
+// The small ticket: what goes in and what comes out, or the thing and its price when it is bought
+export function faceOf(offer) {
+  if (offer.trade === "buy") return { pic: primary(offer), main: offer.give[0], more: offer.give.slice(1) };
+  return { pic: offer.give.find((e) => e.t === "item") ?? offer.give[0], ...rewards(offer) };
+}
+
+const givesTickets = (offer) => offer.get.some((e) => e.t === "tickets");
+
+export function ticketsFirst(offers) {
+  return [...offers.filter(givesTickets), ...offers.filter((o) => !givesTickets(o))];
+}
+
+export function opensOn(offers, view, tickets) {
+  const own = tickets ? offers.filter(givesTickets) : [];
+  const list = own.length ? own : offers;
+  return list.find((o) => stateOf(o, view) === "ok") ?? list[0] ?? null;
 }
 
 export function accountIcon(name, accounts) {

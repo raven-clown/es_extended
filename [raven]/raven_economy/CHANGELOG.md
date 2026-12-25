@@ -6,12 +6,12 @@ All notable changes to raven_economy. Versions follow [semantic versioning](http
 
 ### Added
 - An exchange can give tickets to the gang of the player: `get = { { tickets = 3 } }`, alone or next to items and accounts. It needs raven_gangsystem 1.6.0 with tickets on there, and the player needs the right `ticket_trade`. Without the gang system these offers are hidden and refused
-- The page shows the tickets with their own sign and how many the gang has. Somebody who cannot earn tickets sees why
+- A shop with such an offer opens as one large ticket: on the left what is handed in, on the right what the gang gets and how many tickets it has, below it a row of small tickets to pick an offer. Somebody who cannot earn tickets sees why. Shops without such an offer look as before
 - `Config.GangTickets` turns these offers on or off, and `config/functions/config.gangs.server.lua` is the place for another gang script
 - While a shop has such an offer, raven_gangsystem 1.7.0 or newer hides its own page for handing in things
 - A commented example in `config/shops/examples.lua`
 
-To use it with a config you already changed, copy `Config.GangTickets`, the new file `config/functions/config.gangs.server.lua` and the new texts in `config.locale.lua` (`no_gang`, `gang_right`, `tickets_full`, `ui.tickets`, `ui.gang_has`). Without `Config.GangTickets` offers with tickets stay off.
+To use it with a config you already changed, copy `Config.GangTickets`, the new file `config/functions/config.gangs.server.lua` and the new texts in `config.locale.lua` (`no_gang`, `gang_right`, `tickets_full`, `ui.tickets`). Without `Config.GangTickets` offers with tickets stay off.
 
 ### Fixed
 - A long name in an offer no longer pushes the detail pane past its edge

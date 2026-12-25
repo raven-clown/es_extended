@@ -308,6 +308,7 @@ function EconomyCatalog.build(list, defaults)
                     else
                         shop.offers[#shop.offers + 1] = o
                         shop.byId[o.id] = o
+                        shop.tickets = shop.tickets or o.tickets ~= nil or nil
                     end
                 end
             end
