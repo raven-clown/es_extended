@@ -90,14 +90,14 @@ local function written(id, same)
     return ok and bill ~= nil and same(bill)
 end
 
---@ Whoever is bound to be fair gets nothing back by what they decide, and nobody ends a dispute over a bill they pay
+--@ Whoever is bound to be fair gets nothing back by what they decide, and nobody ends a dispute over a bill they wrote or pay
+---@return string|nil why
 local function theirs(who, bill, spread)
-    if not who or not who.person then
-        return false
+    local uid = who and who.person and who.person.uid
+    if bill.fight == Dispute.OPEN then
+        return Dispute.unknown(who) or Dispute.own({ uid = bill.uid, issuer = bill.issuer, parts = spread.parts }, uid)
     end
-    local uid = who.person.uid
-    local paid = Dispute.paidBy(spread.parts, uid)
-    return who.fair == true and paid or bill.fight == Dispute.OPEN and (paid or bill.uid == uid)
+    return uid and who.fair and Dispute.paidBy(spread.parts, uid) and "not_yourself" or nil
 end
 
 ---@param id integer
@@ -122,8 +122,10 @@ function Cancel.run(id, reason, who, unpaid)
             return false, "bill_over"
         elseif not spread or unpaid and bill.paid > 0 then
             return false, "busy"
-        elseif theirs(who, bill, spread) then
-            return false, "not_yourself"
+        end
+        local own = theirs(who, bill, spread)
+        if own then
+            return false, own
         end
         local allowed, why = RavenHooks.allow("WillCancel", who and who.playerId, Debtors.shown(bill, person), text)
         if not allowed then
@@ -182,8 +184,10 @@ function Cancel.lower(id, to, reason, who)
             return false, "judge_amount"
         elseif not spread then
             return false, "busy"
-        elseif theirs(who, bill, spread) then
-            return false, "not_yourself"
+        end
+        local own = theirs(who, bill, spread)
+        if own then
+            return false, own
         end
         local back = math.max(0, bill.paid - to)
         local cuts, claw = Dispute.cuts(spread.parts, back)
@@ -232,8 +236,11 @@ local function raise(id, to, reason, who)
             return false, "bill_over"
         elseif to <= bill.amount then
             return false, "busy"
-        elseif bill.fight == Dispute.OPEN and who.person and who.person.uid == bill.uid then
-            return false, "not_yourself"
+        end
+        --@ Whoever only paid something on it gains nothing by more
+        local own = bill.fight == Dispute.OPEN and Dispute.own({ uid = bill.uid, issuer = bill.issuer }, who.person and who.person.uid)
+        if own then
+            return false, own
         end
         was = bill.amount
         local asked, done = pcall(Config.DatabaseRaise, bill, to, { judge = who.person and who.person.uid or 0, text = Bill.text(reason, TEXT_MOST) or "" })

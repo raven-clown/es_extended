@@ -794,3 +794,33 @@ test("nobody is forgotten who gets in line while others are being served", funct
         end
     end
 end)
+
+test("whoever wrote a disputed bill does not cancel it with the command, as an agency or as staff", function()
+    start()
+    W.character("lena", 0, 0)
+    W.enter(3, "lena")
+    W.run(3000)
+    W.hire(2, "police", 3)
+    W.aces[3] = "command.cancelbill"
+    open(1)
+    local id = bill(500, { agency = "police", kind = "fine", minutes = 60 })
+    local function by(playerId)
+        W.said = {}
+        W.commands.cancelbill(playerId, { tostring(id) })
+        W.run(1000)
+        return playerId == 0 and "" or said(playerId)[1]
+    end
+    local function wrote(playerId)
+        W.bills[id].issuer = W.call(BillPeople.here, Config.FrameworkPlayer(playerId)).uid
+    end
+    ask(1, "dispute", id, "No")
+    W.run(1000)
+    eq(W.disputes[id].state, BillDispute.OPEN)
+    wrote(2)
+    eq(by(2), "judge_own")
+    wrote(3)
+    eq(by(3), "judge_own")
+    eq({ W.bills[id].state, W.disputes[id].state, #W.flags }, { BillBill.OPEN, BillDispute.OPEN, 0 })
+    by(0)
+    eq({ W.bills[id].state, W.disputes[id].state }, { BillBill.CANCELLED, BillDispute.CANCELLED }, "the console")
+end)

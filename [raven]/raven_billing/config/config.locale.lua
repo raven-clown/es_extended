@@ -20,7 +20,7 @@ Config.Locale = {
     paid_for_you = "%s paid $%s of your bill No. %s",
     bill_cancelled = "Bill No. %s was cancelled",
     bill_changed = "Bill No. %s is $%s now",
-    debts_cleared = "You do not have to pay your open bills any more, that is $%s",
+    debts_cleared = "You do not have to pay $%s of your open bills any more",
     given_due = "You gave money away while you owe some. Your bills are due now",
     owes_first = "You owe $%s. That much has to stay with you until your bills are paid",
 
@@ -32,7 +32,7 @@ Config.Locale = {
     dispute_over = "Nothing is disputed here, or somebody decided already",
     dispute_passed = "Nobody decided in time, so staff does it",
     dispute_text = "Say in a few words what is wrong",
-    judge_own = "You wrote this bill. Somebody else has to decide",
+    judge_own = "You wrote this bill and it is disputed. Somebody else has to decide",
     judge_amount = "The new amount has to be less than now",
     judge_done = "You decided about bill No. %s",
     judge_usage = "Type the number of the bill, keep, cancel or the new amount, and the reason: /%s 4182 500 Wrong speed",

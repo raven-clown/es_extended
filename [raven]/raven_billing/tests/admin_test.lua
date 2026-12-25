@@ -279,3 +279,84 @@ test("a hook can refuse to clear a bill that is paid in part", function()
     eq(staff(2, "clear", "sara", "Gift")[1], false)
     eq({ asked, W.bills[id].amount }, { { 2, id, 120, "Gift" }, 300 })
 end)
+
+--@ A bill of Sara that somebody here wrote, and she says it is wrong
+local function disputed(writer, amount)
+    local id = bill(amount or 300, { minutes = 60, kind = "fine", agency = "police" })
+    if writer then
+        W.bills[id].issuer = W.call(BillPeople.here, Config.FrameworkPlayer(writer)).uid
+    end
+    H.open(1)
+    H.ask(1, "dispute", id, "Not me")
+    W.run(2000)
+    eq(W.disputes[id].state, BillDispute.OPEN)
+    return id
+end
+
+test("whoever wrote a bill changes nothing about it while its dispute is open", function()
+    open()
+    local id, part = disputed(2), disputed(2, 500)
+    W.call(W.out.pay, 1, part, 120, "money")
+    local no = { false, "judge_own", "error" }
+    eq(staff(2, "cancel", id, "Mine"), no)
+    eq(staff(2, "edit", id, 100, "Mine"), no)
+    eq(staff(2, "edit", id, 900, "Mine"), no)
+    eq(staff(2, "clear", "sara", "Mine"), no, "one without a payment and one that is paid in part")
+    for number, amount in pairs({ [id] = 300, [part] = 500 }) do
+        eq({ W.bills[number].state, W.bills[number].amount, W.disputes[number].state }, { BillBill.OPEN, amount, BillDispute.OPEN })
+    end
+    eq(W.bills[part].paid, 120)
+
+    local other = bill(200, { minutes = 60 })
+    local answer = staff(2, "clear", "sara", "Mine")
+    eq({ answer[1], answer[2], #answer[4] }, { true, 200, 2 }, "the others are cleared, these stay in the list")
+    eq({ W.bills[other].state, W.bills[id].state, W.bills[part].amount }, { BillBill.CANCELLED, BillBill.OPEN, 500 })
+end)
+
+test("a paid bill stays as it is too, while whoever wrote it waits for the decision", function()
+    open()
+    local id = disputed(2)
+    W.call(W.out.pay, 1, id, nil, "money")
+    eq({ staff(2, "cancel", id, "Mine")[1], staff(2, "edit", id, 100, "Mine")[1] }, { false, false })
+    eq({ W.bills[id].state, W.bills[id].amount, W.disputes[id].state }, { BillBill.PAID, 300, BillDispute.OPEN })
+end)
+
+test("writers change their bills without a dispute, and after it", function()
+    open()
+    local function mine()
+        local id = bill(300, { minutes = 60, agency = "police" })
+        W.bills[id].issuer = W.call(BillPeople.here, Config.FrameworkPlayer(2)).uid
+        return id
+    end
+    local id = mine()
+    eq({ staff(2, "edit", id, 400, "More")[1], staff(2, "edit", id, 100, "Less")[1], staff(2, "cancel", id, "Gone")[1] }, { true, true, true })
+    id = mine()
+    eq({ staff(2, "clear", "sara", "Gift")[1], W.bills[id].state }, { true, BillBill.CANCELLED })
+    id = disputed(2)
+    eq({ W.call(W.out.judge, id, "keep") }, { true, 0 })
+    eq({ W.disputes[id].state, staff(2, "cancel", id, "Gone")[1], W.bills[id].state }, { BillDispute.KEPT, true, BillBill.CANCELLED })
+end)
+
+test("a disputed bill of a script is nobody's own, and scripts change the ones of everybody", function()
+    open()
+    local first, second, third = disputed(), disputed(), disputed()
+    eq({ W.bills[first].issuer, staff(2, "edit", first, 400, "More")[1], staff(2, "edit", first, 100, "Less")[1] }, { 0, true, true })
+    eq({ staff(2, "cancel", second, "Gone")[1], staff(2, "clear", "sara", "Gift")[1], W.bills[third].state }, { true, true, BillBill.CANCELLED })
+    first, second = disputed(2), disputed(2)
+    eq({ (W.call(W.out.change, first, 400, "More")), (W.call(W.out.change, first, 100, "Less")), (W.call(W.out.cancel, second, "Gone")) }, { true, true, true })
+end)
+
+test("whoever paid for somebody else can not end the dispute, but ask for more, and without one they are free", function()
+    open()
+    local id, free = bill(300, { minutes = 60, kind = "fine", agency = "police" }), bill(200, { minutes = 60 })
+    for _, number in ipairs({ id, free }) do
+        eq({ W.call(W.out.payFor, 2, number, 50, "money") }, { true, 50 })
+    end
+    H.open(1)
+    H.ask(1, "dispute", id, "Not me")
+    W.run(2000)
+    local no = { false, "not_yourself", "error" }
+    eq({ staff(2, "cancel", id, "Back"), staff(2, "edit", id, 100, "Back") }, { no, no })
+    eq({ staff(2, "edit", id, 400, "More")[1], W.disputes[id].state }, { true, BillDispute.OPEN })
+    eq({ staff(2, "cancel", free, "Back")[1], W.bills[free].state }, { true, BillBill.CANCELLED })
+end)
