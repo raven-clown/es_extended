@@ -177,3 +177,16 @@ function Config.FrameworkLog(title, message, actor, refs)
     end
     pcall(ESX.DiscordLog, category, title, type(how) == "string" and how or "default", message, actor)
 end
+
+--@ Tells the anti-cheat of the core that somebody asked for a table from far away. What happens then is set there in Actions as "crafting".
+--@ Return false when nobody was told, the console then has a line about it
+function Config.FrameworkFlag(playerId, detail)
+    if GetResourceState("raven_core") ~= "started" then
+        return false
+    end
+    --@ raven_core before 3.11.0 has no report. flag would follow Action there and could ban
+    local ok, taken = pcall(function()
+        return exports.raven_core:report(playerId, "crafting", detail)
+    end)
+    return ok and taken == true
+end
