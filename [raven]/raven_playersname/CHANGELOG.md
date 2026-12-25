@@ -2,6 +2,11 @@
 
 All notable changes to raven_playersname. Versions follow [semantic versioning](https://semver.org).
 
+## [1.2.1] - 2026-12-25
+
+### Changed
+- The key that turns the names on and off is `L` instead of `F9`, which now belongs to the poses of raven_hold. The game remembers keys, so players who joined before keep `F9` until they change it in the settings of the game under key bindings, FiveM
+
 ## [1.2.0] - 2026-12-23
 
 ### Added
