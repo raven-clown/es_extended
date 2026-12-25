@@ -69,6 +69,12 @@ function Pay.due(since, now, rule)
     return due
 end
 
+--@ Since when the most by hand counts: the last time to pay, no matter whether somebody paid in between. Without one it is seven days
+---@return integer
+function Pay.window(now, rule)
+    return rule.every and Pay.due(now - 63 * 86400, now, rule) or now - 7 * 86400
+end
+
 --@ The rules. What a leader changed is one text, "share 50,s2 1700", in the table and on its way to the window
 
 ---@return table<string, integer>
@@ -153,6 +159,8 @@ function Pay.change(text, base, before, limits)
     for part in (text .. ","):gmatch("([^,]*),") do
         local key, number = part:match("^(%a+%d*) (%d+)$")
         local value, grade = math.tointeger(tonumber(number)), math.tointeger(tonumber(key and key:match("^s(%d+)$")))
+        --@ "s01" is the same rule as "s1"
+        key = grade and "s" .. grade or key
         local usual = grade and base.salary[grade] or fields[key] and base[key]
         if not value or not usual or value > limits[grade and "salary" or key] then
             return nil

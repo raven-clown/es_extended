@@ -152,7 +152,7 @@ function W.fresh()
     W.pay, W.runs, W.extras, W.counted = {}, {}, {}, {}
     --@ The bank and what the members did survive everything as well
     W.bank, W.work, W.workDown, W.bankDown = { ["job:police"] = 1284500, ["job:ambulance"] = 100000 }, {}, nil, nil
-    W.strangers = {}
+    W.strangers, W.workError = {}, nil
     W.refs = {}
     threads, nowMs = {}, 0
 end
@@ -381,6 +381,9 @@ end
 
 local Ambulance = {}
 function Ambulance:getWork(since, to)
+    if W.workError then
+        error(W.workError, 0)
+    end
     if W.workDown then
         return nil, "database"
     end
@@ -700,6 +703,17 @@ local function database()
             return out
         end)
     end
+    function Config.DatabasePayGiven(agency, identifier, from, less)
+        return step(function()
+            local sum = 0
+            for _, row in pairs(W.extras) do
+                if row.agency == agency and row.member == identifier and (row.at >= from or row.run == 0) and (row.amount < 0) == less then
+                    sum = sum + math.abs(row.amount)
+                end
+            end
+            return sum
+        end)
+    end
     function Config.DatabasePayExtra(line)
         step(function()
             if not W.extras[line.id] then
@@ -725,7 +739,7 @@ local function database()
         end
         W.runs[#W.runs + 1] = copy(run)
         for _, work in ipairs(run.work) do
-            W.counted[run.agency .. work.id] = { paid = work.paid, shared = work.shared, taker = work.taker }
+            W.counted[run.agency .. work.id] = { paid = work.paid, shared = work.shared, taker = work.taker, at = work.at }
         end
         for _, id in ipairs(run.extras) do
             W.extras[id].run = run.id
@@ -768,7 +782,12 @@ local function database()
             end
         end)
     end
-    function Config.DatabasePayClean()
+    function Config.DatabasePayClean(_, work)
+        for key, row in pairs(W.counted) do
+            if row.at < work then
+                W.counted[key] = nil
+            end
+        end
         return false
     end
     function Config.DatabaseSeen(agency)

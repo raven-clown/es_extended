@@ -454,3 +454,95 @@ test("somebody the bank never saw gets it with the next run", function()
     W.seconds(7 * 86400)
     eq(got("kit"), KIT)
 end)
+
+test("the most by hand counts over the time of a run, no matter how often it is paid in between", function()
+    start(function(config)
+        config.Pay.most.extra = 1000
+    end)
+    W.bank[ACCOUNT] = 100000
+    local function extra(amount)
+        return W.ask(2, "extra", { n = AgencyPeople.number("kit"), amount = amount, reason = "Well done" }, 1000) and "ok" or W.told(2)
+    end
+    eq({ extra(math.mininteger), extra(math.mininteger + 1), extra(math.maxinteger), extra(-1e300), extra(0 / 0) }, { "too_much", "too_much", "too_much", "no_amount", "no_amount" })
+    eq({ extra(1000), W.ask(2, "paynow", {}, 1000) ~= false }, { "ok", true })
+    W.seconds(5)
+    eq({ got("kit"), extra(1) }, { 1000, "too_much" })
+    --@ Taking it off again gives no room for another one
+    eq({ extra(-1000), extra(-1), extra(1000) }, { "ok", "too_much", "too_much" })
+    sunday()
+    eq({ extra(1000), extra(1) }, { "ok", "too_much" })
+end)
+
+test("a mistake inside whoever knows the work is not a missing export", function()
+    start()
+    week()
+    W.workError = "@raven_ambulance/server/work.lua:9: No such export getBill in resource raven_billing"
+    sunday()
+    eq({ #W.runs, got("kit") }, { 0, 0 })
+    W.workError = "No such export getWork in resource raven_ambulance"
+    W.seconds(60)
+    --@ An older version of it: only the hour
+    eq({ #W.runs, got("kit") }, { 1, 1080 })
+end)
+
+test("an account the bank does not have is said once", function()
+    start()
+    W.bank[ACCOUNT] = nil
+    week()
+    sunday()
+    eq({ W.runs[1].lines[1].state, #W.console }, { AgencyPay.SHOWN, 1 })
+    W.seconds(7 * 86400)
+    eq(#W.console, 1)
+end)
+
+test("the bank is gone for good in the middle of a run: one line nobody is sure of, the others wait for the next run", function()
+    for _, gone in ipairs({ "resource", "account" }) do
+        start()
+        duty(3, true)
+        week()
+        duty(3, false)
+        W.seconds(os.time({ year = 2026, month = 12, day = 27, hour = 23, min = 58, sec = 50 }) - os.time())
+        local real, asked = Config.Bank.pay, 0
+        Config.Bank.pay = function(...)
+            asked = asked + 1
+            if asked == 2 then
+                if gone == "resource" then
+                    W.state.raven_banking = "missing"
+                else
+                    W.bank[ACCOUNT] = nil
+                end
+            end
+            return real(...)
+        end
+        W.seconds(100)
+        local function states()
+            local out = {}
+            for i, line in ipairs(W.runs[1].lines) do
+                out[i] = line.state
+            end
+            return out
+        end
+        eq(states(), { AgencyPay.PAID, AgencyPay.OPEN, AgencyPay.OPEN }, gone)
+        W.seconds(86400)
+        eq({ states(), W.runs[1].over > 0 }, { { AgencyPay.PAID, AgencyPay.LOST, AgencyPay.SHORT }, true }, gone)
+        local third = W.runs[1].lines[3]
+        W.state.raven_banking, W.bank[ACCOUNT] = "started", 100000
+        W.seconds(7 * 86400)
+        eq(got(third.member), third.pay, gone)
+    end
+end)
+
+test("a bill that is older than what is kept does not count again", function()
+    start(function(config)
+        config.Pay.keep = 60
+    end)
+    local entry = case(1, { paid = 2000 })
+    W.seconds(1)
+    sunday()
+    --@ A Saturday, so that the last run was six days ago
+    W.seconds(os.time({ year = 2027, month = 2, day = 27, hour = 12 }) - os.time())
+    entry.paid, entry.changed = 1000, os.time()
+    W.seconds(20)
+    local row = page(2).rows["Kit Arden"]
+    eq(row ~= nil and row.share > 0, false)
+end)

@@ -15,6 +15,9 @@
   let reason = $state("");
   let busy = $state(false);
 
+  let turn = 0;
+
+  const who = $derived(row?.n ?? null);
   const of = $derived(row ? `${row.n} ${last}` : "");
   const extras = $derived(known.of === of ? known.rows : []);
 
@@ -22,13 +25,14 @@
     void [version, row?.extra, win.turn];
     const now = of;
     if (!row || (!row.extra && known.of !== now)) return;
+    const mine = (turn += 1);
     ask("slip", { n: row.n, last }).then((answer) => {
-      if (answer && now === of) known = { of: now, rows: list(answer.rows) };
+      if (answer && now === of && mine === turn) known = { of: now, rows: list(answer.rows) };
     });
   });
 
   $effect(() => {
-    void [row?.n, win.turn];
+    void [who, win.turn];
     amount = reason = "";
   });
 

@@ -33,6 +33,7 @@
   let list = $state();
   let turns = { now: 0, last: 0 };
   let timer = 0;
+  let agency = "";
 
   const last = $derived(view === "last");
   const page = $derived(pages[view]);
@@ -69,6 +70,13 @@
   $effect(() => {
     void win.turn;
     const which = run;
+    untrack(() => {
+      if (agency === board.setup?.label) return;
+      agency = board.setup?.label;
+      turns = { now: turns.now + 1, last: turns.last + 1 };
+      pages = {};
+      failed = {};
+    });
     if (untrack(() => pages[which])) view = which;
     if (shown) untrack(() => load(which));
     return () => clearTimeout(timer);

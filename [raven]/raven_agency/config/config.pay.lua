@@ -27,7 +27,8 @@ Config.Pay = {
     fund = 10,
     from = { share = true, bonus = true, salary = true },
 
-    --@ The most a leader can set in the game. extra is what one member can get or lose by hand in one run
+    --@ The most a leader can set in the game. extra is what one member can get by hand, and what they can
+    --@ lose, between two times to pay. Paying in between does not start it again. With every = false it is within seven days
     most = { share = 100, perCase = 2000, bonus = 2000, salary = 5000, fund = 100, extra = 50000 },
 
     --@ Days everything is kept, 60 at least. A bill that changes later than that does not count any more

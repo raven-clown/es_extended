@@ -59,6 +59,7 @@ end
 --@ Whether there is money to pay with at all
 ---@param account string|nil
 ---@return boolean|nil nil when nobody can say it right now, for example while the bank starts
+---@return boolean|nil unknown the bank is there and has no such account
 function Config.Bank.has(account)
     if not account or GetResourceState("raven_banking") == "missing" then
         return false
@@ -67,7 +68,7 @@ function Config.Bank.has(account)
     if not answered or found == false then
         return nil
     end
-    return found ~= nil
+    return found ~= nil, found == nil
 end
 
 --@ What is in an account, no matter who asks
@@ -79,7 +80,8 @@ end
 
 --@ Pays a member out of the account, also while they are away. ref is always the same for the same line: the bank pays it once, no matter how
 --@ often it is asked, but it only remembers it for 30 days
----@return string "paid", "short" when the account does not have it, "gone" when there is nobody to pay, or "wait": ask again with the same ref
+---@return string "paid", "short" when the account does not have it, "gone" when there is nobody to pay, "used" when the bank has paid something else
+---   with this ref, or "wait": ask again with the same ref
 ---@return string|nil why
 function Config.Bank.pay(account, identifier, amount, ref, note)
     local answered, ok, why = Config.Call("raven_banking", "transfer", account, "main:" .. identifier, amount, { ref = ref, note = note })
@@ -89,6 +91,8 @@ function Config.Bank.pay(account, identifier, amount, ref, note)
         return "paid"
     elseif why == "no_money" then
         return "short"
+    elseif why == "ref_used" then
+        return "used"
     elseif why == "bad_number" and Config.Bank.has(account) then
         return "gone"
     end
@@ -107,7 +111,8 @@ function Config.Work(work, from, to)
     local answered, list = Config.Call(work.resource, work.export, from, to)
     if answered and type(list) == "table" then
         return list
-    elseif not answered and tostring(list):find("No such export", 1, true) then
+    --@ Only this one, it can be the export of another resource that is missing inside of it
+    elseif not answered and tostring(list):find(("No such export %s in resource %s"):format(work.export, work.resource), 1, true) then
         if not warned[work.resource] then
             warned[work.resource] = true
             Console.warning("pay", "%s has no export %s, only the time on duty is paid. Is it an older version?", work.resource, work.export)

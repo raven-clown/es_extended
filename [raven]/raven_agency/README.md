@@ -53,7 +53,7 @@ agency = { webhook = "raven_logs_agency", color = "blue", discord = false, keep 
 ## Install
 
 1. Put `raven_agency` into your resources and `ensure raven_agency` after raven_core, raven_banking and raven_phone.
-2. Its tables are made at the first start, and the ones of an older version get what is new. `sql/raven_agency.sql` has them for a server that may not make tables itself.
+2. Its tables are made at the first start, and the ones of 1.0.0 get the new column. `sql/raven_agency.sql` has them for a server that may not make tables itself.
 3. Name your agencies in `config/config.agencies.lua`. The name of each is the name of its job. A job that does not exist is left out and named in the console.
 4. Give each of these jobs a line in `Config.Duty.Jobs` in `config/server/duty.lua` of raven_core. A job without one is always on duty: it has no points here, and its hours are the whole time its members are in the game.
 
@@ -121,7 +121,9 @@ What a member gets in a run:
 - Nobody has to be in the game to be paid. Whoever was thrown out still gets what they earned
 - A server that was off at the time pays at its next start, once
 - While the bank, the database or the resource with the work does not answer, nothing is paid, and it is tried again until it works. It is the pay up to the moment it was due, no matter how late
-- Without raven_banking, or for an agency with `account = false`, the sums stay on the page of the last run and a leader pays by hand
+- When the bank or the account is taken away for good in the middle of a run, it is given up after a day. The rest comes with the next run, and the console names the one line nobody can be sure of
+- Without raven_banking, for an agency with `account = false`, and for a job that has no account there (the console says so), the sums stay on the page of the last run and a leader pays by hand
+- What one member can get by hand, and what can be taken off, has a limit between two times to pay. Paying in between does not start it again
 - A leader can only give something to whoever is in the list of this run. The export `addPay` can for every member
 
 ### Work

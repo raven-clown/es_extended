@@ -14,6 +14,8 @@ local OVERLAP <const> = 600
 local FRESH <const> = 10000
 --@ The bank forgets a reference after 30 days
 local FORGOTTEN <const> = 29 * 86400
+--@ A bank or an account that is not there for so long does not come back
+local ABANDONED <const> = 86400
 --@ The history has a number of 32 bit for the sum
 local INT <const> = 2147483647
 --@ More than that can not be the bill of one piece of work
@@ -164,12 +166,12 @@ local function collect(name, till)
     if not lines then
         return nil, "the database does not answer"
     end
-    local bank = Config.Bank.has(agency.account)
+    local bank, unknown = Config.Bank.has(agency.account)
     local money = bank and Config.Bank.money(agency.account) or nil
     local need = Pay.fit(lines, money)
     return {
         agency = name, started = since, ended = till, rules = state.rules, account = bank and agency.account or "", income = income, cases = cases, need = need,
-        lines = lines, work = work, extras = extras, bank = bank, money = money,
+        lines = lines, work = work, extras = extras, bank = bank, unknown = unknown, money = money,
     }
 end
 
@@ -209,6 +211,28 @@ local function tellRun(run)
     }, { agency = run.agency, run = run.id, amount = sum, members = count, by = run.by ~= "" and run.by or nil })
 end
 
+local function mark(run, line, state)
+    Config.DatabasePayLine(run.id, line.line, state, Pay.OPEN)
+    line.state = state
+end
+
+--@ The bank can not be asked any more. Lines are paid one after the other, so only the first that is open may have been paid already. The
+--@ others wait for the next run. From the last one up, so that after a crash the first is still the same
+local function giveUp(name, run)
+    for i = #run.lines, 1, -1 do
+        local line, first = run.lines[i], true
+        if line.state == Pay.OPEN then
+            for before = 1, i - 1 do
+                first = first and run.lines[before].state ~= Pay.OPEN
+            end
+            if first then
+                Console.error("pay", "%s: nobody knows whether %s (%s) got %d, look into the bank. It is not paid again on its own", name, line.name, line.member, line.pay)
+            end
+            mark(run, line, first and Pay.LOST or Pay.SHORT)
+        end
+    end
+end
+
 --@ The money of a run that is written down. Every line that is open is asked for, with the same reference as before
 ---@return boolean over
 local function settle(name)
@@ -216,28 +240,29 @@ local function settle(name)
     if not run or run.over > 0 then
         return true
     end
+    local age = os.time() - run.made
+    if age > FORGOTTEN then
+        giveUp(name, run)
+    end
     for _, line in ipairs(run.lines) do
         if line.state == Pay.OPEN then
-            local how, why = nil, nil
-            if os.time() - run.made > FORGOTTEN then
-                how = "gone"
-                Console.error("pay", "%s: %d for %s (%s) was never sure and is too old now, look into the bank whether they got it", name, line.pay, line.name, line.member)
-            else
-                how, why = Config.Bank.pay(run.account, line.member, line.pay, ("pay:%s:%d:%d"):format(name, run.started, line.line), Config.Locale.pay_note)
-                if how == "gone" then
-                    --@ Whoever was not in the game since the bank is there is only paid later
-                    local read, row = pcall(Config.DatabaseMember, line.member)
-                    how = (not read or row) and "short" or "gone"
-                    Console.warning("pay", "%s: %s (%s) can not be paid %s, the bank does not know them", name, line.name, line.member, how == "short" and "before the next run" or "any more")
-                end
-            end
+            local how, why = Config.Bank.pay(run.account, line.member, line.pay, ("pay:%s:%d:%d"):format(name, run.started, line.line), Config.Locale.pay_note)
             if how == "wait" then
+                if age > ABANDONED and Config.Bank.has(run.account) == false then
+                    giveUp(name, run)
+                    break
+                end
                 trouble("pay " .. name, "%s: the bank does not pay right now, it is tried again: %s", name, why or "no answer")
                 return false
+            elseif how == "gone" then
+                --@ Whoever was not in the game since the bank is there is only paid later
+                local read, row = pcall(Config.DatabaseMember, line.member)
+                how = (not read or row) and "short" or "gone"
+                Console.warning("pay", "%s: %s (%s) can not be paid %s, the bank does not know them", name, line.name, line.member, how == "short" and "before the next run" or "any more")
+            elseif how == "used" then
+                Console.error("pay", "%s: the bank paid something else for the line of %s (%s), %d, look into it. It is not paid again", name, line.name, line.member, line.pay)
             end
-            local state = how == "paid" and Pay.PAID or how == "short" and Pay.SHORT or Pay.LOST
-            Config.DatabasePayLine(run.id, line.line, state, Pay.OPEN)
-            line.state = state
+            mark(run, line, how == "paid" and Pay.PAID or how == "short" and Pay.SHORT or Pay.LOST)
             if how == "paid" then
                 tellLine(run, line)
             end
@@ -289,6 +314,11 @@ local function make(name, till, by, sure)
         run = there
     end
     said["run " .. name] = nil
+    if run.unknown then
+        trouble("account " .. name, "%s: raven_banking has no account %s, so its pay is only shown and nobody gets it. Give the job one there, or set account = false", name, settings.agencies[name].account)
+    elseif run.bank then
+        said["account " .. name] = nil
+    end
     run.work, run.extras = nil, nil
     adopt(name, run)
     return true
@@ -431,7 +461,8 @@ function Payroll.extra(by, name, identifier, amount, reason)
         if not Writer.settled(SETTLE) then
             return false, "not_now"
         end
-        local read, rows = pcall(Config.DatabasePayExtras, name, 0, identifier)
+        amount = amount or 0
+        local read, already = pcall(Config.DatabasePayGiven, name, identifier, Pay.window(os.time(), agency.pay), amount < 0)
         local found, row = true, nil
         if not People.find(identifier) then
             found, row = pcall(Config.DatabaseMember, identifier)
@@ -439,14 +470,10 @@ function Payroll.extra(by, name, identifier, amount, reason)
         if not read or not found then
             return false, "not_now"
         end
-        local sum = 0
-        for _, extra in ipairs(rows) do
-            sum = sum + extra.amount
-        end
         --@ Nothing waits from here on
         local person, who = People.find(identifier), actor(by)
         local target = person and { identifier = identifier, job = person.agency, grade = person.grade, name = person.name } or row
-        local ok, why = Rules.extra(agency, who, target, amount, sum, agency.pay.limits.extra, by == nil)
+        local ok, why = Rules.extra(agency, who, target, amount, already, agency.pay.limits.extra, by == nil)
         if not ok then
             return false, why
         end
@@ -546,11 +573,13 @@ function Payroll.loop()
 end
 
 function Payroll.clean()
-    local keep = 0
-    for name in pairs(states) do
-        keep = math.max(keep, settings.agencies[name].pay.keep)
+    local keep, now = 0, os.time()
+    local since = now
+    for name, state in pairs(states) do
+        keep, since = math.max(keep, settings.agencies[name].pay.keep), math.min(since, state.since)
     end
-    while next(states) and Config.DatabasePayClean(os.time() - keep * 86400) do
+    --@ Work counts from as long before a run as it is kept, so it is only forgotten when no run asks for it any more
+    while next(states) and Config.DatabasePayClean(now - keep * 86400, since - keep * 86400) do
         Wait(500)
     end
 end

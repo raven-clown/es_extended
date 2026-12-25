@@ -13,14 +13,16 @@
   let editing = $state(false);
   // { [key] = what stands in its field }
   let typed = $state({});
+  let before = $state.raw({});
   let busy = $state(false);
 
-  const text = $derived(change(all, typed));
+  const text = $derived(change(all, typed, before));
   const wrong = $derived(editing ? all.find((rule) => change([rule], typed) === null) : null);
   const note = $derived(wrong ? fill(L.most_is, { n: say(wrong, wrong.most, L) }) : editing ? L.edit_note : waits ? L.next_note : "");
 
   function edit() {
-    typed = Object.fromEntries(all.map((rule) => [rule.key, String(rule.next)]));
+    before = Object.fromEntries(all.map((rule) => [rule.key, String(rule.next)]));
+    typed = { ...before };
     editing = true;
   }
 

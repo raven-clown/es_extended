@@ -1,4 +1,6 @@
 -- raven_agency creates these tables by itself when it starts. This file is only for who wants to do it by hand
+-- With the tables of 1.0.0 run this line as well:
+-- ALTER TABLE `raven_agency_shifts` ADD COLUMN `grade` SMALLINT UNSIGNED NOT NULL DEFAULT 0;
 
 -- Time on duty. A shift is one line, or several when the time stopped in between, with the same number in shift. What counts is always the
 -- time from started to ended, both in seconds since 1970. open lines are still running
@@ -101,7 +103,9 @@ CREATE TABLE IF NOT EXISTS `raven_agency_extras` (
     `by_name` VARCHAR(100) NOT NULL DEFAULT '',
     `at` BIGINT NOT NULL,
     PRIMARY KEY (`id`),
-    KEY `agency` (`agency`, `run`, `identifier`)
+    KEY `agency` (`agency`, `run`, `identifier`),
+    KEY `member` (`agency`, `identifier`, `at`),
+    KEY `run` (`run`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
 
 -- What was counted already of each piece of work

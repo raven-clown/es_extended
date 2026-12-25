@@ -30,14 +30,15 @@ export function rules(page, work, rank, L) {
 
 export const shown = (rule, value, L) => (rule.percent ? fill(L.percent, { n: value }) : num(value));
 
-// "share 50,s2 1700" out of what was typed. null when something can not be, "" when nothing is another one
-export function change(all, typed) {
+// "share 50,s2 1700" out of what was typed. null when something can not be, "" when nothing is another one. before is what stood there when
+// typing began, so a rule somebody else changed meanwhile is not set back
+export function change(all, typed, before = {}) {
   const parts = [];
   for (const rule of all) {
     const text = typed[rule.key];
     if (text === undefined) continue;
     if (!/^\d{1,9}$/.test(text) || Number(text) > rule.most) return null;
-    if (Number(text) !== rule.next) parts.push(`${rule.key} ${Number(text)}`);
+    if (Number(text) !== Number(before[rule.key] ?? rule.next)) parts.push(`${rule.key} ${Number(text)}`);
   }
   return parts.join(",");
 }

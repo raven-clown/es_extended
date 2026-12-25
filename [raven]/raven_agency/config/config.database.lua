@@ -161,7 +161,9 @@ function Config.DatabaseCreate()
             `by_name` VARCHAR(100) NOT NULL DEFAULT '',
             `at` BIGINT NOT NULL,
             PRIMARY KEY (`id`),
-            KEY `agency` (`agency`, `run`, `identifier`)
+            KEY `agency` (`agency`, `run`, `identifier`),
+            KEY `member` (`agency`, `identifier`, `at`),
+            KEY `run` (`run`)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin
     ]]):format(EXTRAS))
     --@ paid is what was paid for it when it was counted, shared what of it was given to those who did it
@@ -419,6 +421,13 @@ function Config.DatabasePayExtras(agency, run, identifier)
     return rows
 end
 
+--@ How much one member got by hand since a moment, or how much was taken when less is true. What no run has counted yet is always in it
+---@return integer sum never below 0
+function Config.DatabasePayGiven(agency, identifier, from, less)
+    return math.abs(int(ask("scalar", ("SELECT COALESCE(SUM(`amount`), 0) FROM `%s` WHERE `agency` = ? AND `identifier` = ? AND (`at` >= ? OR `run` = 0) AND `amount` %s 0"):format(EXTRAS, less and "<" or ">"),
+        { agency, identifier, from })))
+end
+
 --@ Running it twice changes nothing
 ---@param line table { id, agency, member, name, amount, reason, by, byName, at }
 function Config.DatabasePayExtra(line)
@@ -502,8 +511,10 @@ function Config.DatabasePayOver(run, at)
 end
 
 --@ Takes a pile of what is too old away. The last run of an agency always stays, the next one goes on from it
+---@param before integer runs that were over before this moment
+---@param work integer work that was finished before this one
 ---@return boolean more
-function Config.DatabasePayClean(before)
+function Config.DatabasePayClean(before, work)
     local most <const> = 1000
     local ids = {}
     for _, row in ipairs(ask("query", ([[
@@ -518,5 +529,5 @@ function Config.DatabasePayClean(before)
         ask("update", ("DELETE FROM `%s` WHERE `run` IN (%s)"):format(EXTRAS, marks), ids)
         ask("update", ("DELETE FROM `%s` WHERE `id` IN (%s)"):format(RUNS, marks), ids)
     end
-    return int(ask("update", ("DELETE FROM `%s` WHERE `at` < ? LIMIT %d"):format(WORK, most), { before - 172800 })) >= most or #ids >= 50
+    return int(ask("update", ("DELETE FROM `%s` WHERE `at` < ? LIMIT %d"):format(WORK, most), { work })) >= most or #ids >= 50
 end

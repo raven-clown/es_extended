@@ -180,6 +180,8 @@ test("only the rules that are other ones are sent, and none that is too high", (
   const typed = { share: "50", perCase: "0250", bonus: "150", fund: "10", s2: "1700", s0: "1000" };
   assert.equal(change(all, typed), "perCase 250,s2 1700");
   assert.equal(change(all, { share: "50" }), "");
+  // Somebody else changed the share since this was opened
+  assert.equal(change(all, { share: "60", fund: "12" }, { share: "60", fund: "10" }), "fund 12");
   for (const bad of ["", "101", "-1", "1.5", "x"]) assert.equal(change(all, { ...typed, share: bad }), null);
   assert.deepEqual(rules(paid, false, rank, P).map((rule) => rule.key), ["fund", "s2", "s0"]);
   assert.deepEqual(rules({ ...paid, within: 0 }, true, rank, P).some((rule) => rule.key === "bonus"), false);

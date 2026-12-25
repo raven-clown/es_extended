@@ -182,3 +182,9 @@ end)
 test("large numbers are easy to read", function()
     eq({ AgencyBook.number(0), AgencyBook.number(999), AgencyBook.number(1000), AgencyBook.number(-1234567) }, { "0", "999", "1,000", "-1,234,567" })
 end)
+
+test("a rule has one name, no matter how it is written", function()
+    local base = Pay.with({ share = 60, perCase = 200, bonus = 150, fund = 10, salary = { [0] = 1000 } }, { { grade = 0 }, { grade = 1 } })
+    local limits = { share = 100, perCase = 2000, bonus = 2000, salary = 5000, fund = 100 }
+    eq(Pay.change("s01 4000,s001 3000", base, "s1 2000", limits), "s1 3000")
+end)
