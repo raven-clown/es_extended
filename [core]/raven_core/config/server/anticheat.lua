@@ -15,8 +15,11 @@ Config.AntiCheat = {
     --@ secureEvent is not listed here, each secured event picks its own action (SecureEvents below)
     --@ From raven_logs: logsStopped (the client stopped the log script), captureStopped (the client stopped the screen capture script),
     --@ captureBlocked (screen capture tests time out while the connection is fine)
-    --@ From raven_guard: guardDecoy guardModifier guardAnim guardWeapon guardBones guardResource guardSilent guardMissing,
+    --@ From raven_guard: guardDecoy guardModifier guardAnim guardWeapon guardBones guardResource guardSilent guardMissing guardDevtools,
     --@ client reports that stay 'log' even when Action is 'kick'
+    --@ From raven resources with the same name: crafting gameshop minigames optimize stealjobs (used from far away, a win that was not possible,
+    --@ a slip of somebody else, props that are not allowed). These and every other reason sent with the report export stay 'log' until you set them here
+    --@ false keeps a check quiet: no log, no console line, no action. What it blocks stays blocked
     --@ Every check punishes the player who sent the event, never the player something was attached to, so victims are not punished
     --@ Do not set 'kick' or 'ban' for speed, fly or skin, they rely on estimates (standing on someone else's boat or train, or two colluding witnesses). Read the logs first
     --@ The same goes for fastMelee, meleeReach, farmEarly and farmFar, which follow Action when it is 'kick' or 'ban'
@@ -31,6 +34,12 @@ Config.AntiCheat = {
         guardResource = 'log',
         guardSilent = 'log',
         guardMissing = 'log',
+        guardDevtools = 'log',
+        crafting = 'log',
+        gameshop = 'log',
+        minigames = 'log',
+        optimize = 'log',
+        stealjobs = 'log',
         -- teleport = 'kick',
         -- weaponEvent = 'kick',
     },
@@ -279,6 +288,12 @@ Config.AntiCheat = {
         BlockedModels = {
             -- [`cargoplane`] = true,
         },
+        --@ Delete what a player created when a check kicks or bans them: peds, vehicles and objects their client scripts made
+        --@ Stays in the world: what ESX.OneSync created, what authorizeEntity allowed, and vehicles another player sits in
+        --@ Goes too: map props they knocked loose, and what a server script creates with CreateObject, CreatePed or CreateVehicle
+        --@ without exports.raven_core:allowServerEntity(model) right before
+        --@ Leave it off when a script creates vehicles players own on their client without authorizeEntity. Default | false @boolean
+        CleanUp = false,
         --@ How many script entities one player may create in a burst
         Burst = 20,
         Refill = 1000,

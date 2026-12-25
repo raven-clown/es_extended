@@ -178,6 +178,16 @@ local ESX = {
 
 exports = setmetatable({
     raven_core = {
+        flag = function() world.banned = true end,
+        report = function(_, id, reason, detail)
+            --@ An older core has only flag
+            if world.oldCore then
+                error("No such export report in resource raven_core")
+            end
+            world.flags = world.flags or {}
+            table.insert(world.flags, { id, reason, detail })
+            return true
+        end,
         getSharedObject = function() return ESX end,
         meetsRequirement = function(_, id, require) return world.vip[id] == require.vip end,
         isReady = function() return true end,
@@ -553,6 +563,12 @@ test("a_machine_is_used_where_it_stands", function()
     world.coords[1] = vector3(200.0, 10.0, 30.0)
     fire(1, "open", 1, {})
     eq({ me.money.money, told()[1], world.console[1]:sub(1, 45) }, { 90, "You are too far away", "cheat open Player1 [1] used the machine gacha" })
+    world.started.raven_core = true
+    fire(1, "open", 1, {})
+    eq({ #world.console, world.flags[1][2], world.flags[1][3]:sub(1, 27) }, { 1, "gameshop", "used the machine gacha from" })
+    world.oldCore = true
+    fire(1, "open", 1, {})
+    eq({ #world.console, world.banned }, { 2 })
     for _, row in ipairs({ { 9, 1, 1 }, { 1, 9, 1 }, { 1, 1, 9 }, { "1", 1, 1 }, {} }) do
         fire(1, "look", row[1], row[2], row[3])
     end
@@ -1141,6 +1157,10 @@ test("a_package_is_paid_with_a_slip_and_given_once", function()
     fire(2, "proof", 1, CODE)
     eq({ world.orders[2].status, world.orders[3].status, points(), points(2), told(2)[1] }, { 1, 1, 150, 0, "This slip was used already" })
     eq(world.console[#world.console]:find("cheat topup Player2", 1, true), 1)
+    world.started.raven_core = true
+    local lines = #world.console
+    fire(2, "proof", 1, CODE)
+    eq({ #world.console, world.flags }, { lines, { { 2, "gameshop", "sent the slip slip:T1, it was used by char:one" } } })
     --@ The first time is over
     world.slip = slip({ ref = "T2" })
     fire(1, "proof", 1, CODE)

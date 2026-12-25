@@ -91,7 +91,10 @@ local function barredAt(playerId, player, machine, point)
     local gap, radius = gapTo(playerId, machine, point)
     if not gap or gap > radius + SLACK then
         if gap and gap > radius + FAR then
-            Console.cheat("open", "%s [%d] used the machine %s from %.0f metres away", player.name(), playerId, machine.name, gap)
+            local text = ("used the machine %s from %.0f metres away"):format(machine.name, gap)
+            if not Config.FrameworkFlag or not Config.FrameworkFlag(playerId, text) then
+                Console.cheat("open", "%s [%d] %s", player.name(), playerId, text)
+            end
         end
         return "too_far"
     end

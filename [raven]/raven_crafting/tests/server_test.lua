@@ -140,6 +140,16 @@ local ESX = {
 
 exports = setmetatable({
     raven_core = {
+        flag = function() world.banned = true end,
+        report = function(_, id, reason, detail)
+            --@ An older core has only flag
+            if world.oldCore then
+                error("No such export report in resource raven_core")
+            end
+            world.flags = world.flags or {}
+            table.insert(world.flags, { id, reason, detail })
+            return true
+        end,
         getSharedObject = function() return ESX end,
         meetsRequirement = function(_, id, require) return world.vip[id] == require.vip end,
         isReady = function() return not world.booting end,
@@ -427,6 +437,20 @@ test("a_start_from_far_away_is_a_cheat_in_the_console", function()
         "cheat tables Player1 (id 1) asked for the table bench from 200 metres away",
         "cheat tables Player1 (id 1) asked for the table bench from 200 metres away",
     })
+end)
+
+test("a_start_from_far_away_goes_to_the_anticheat_when_it_runs", function()
+    load({ SWORD })
+    world.coords[1] = vector3(210.0, 10.0, 30.0)
+    world.started.raven_core = true
+    start(1, 1)
+    eq({ world.flags, world.console }, { { { 1, "crafting", "asked for the table bench from 200 metres away" } }, {} })
+    world.oldCore = true
+    start(1, 1)
+    eq({ #world.flags, #world.console, world.banned }, { 1, 1 })
+    Config.FrameworkFlag = nil
+    start(1, 1)
+    eq(#world.console, 2)
 end)
 
 test("a_failure_takes_the_ingredients_and_the_guarantee_counts_it", function()
