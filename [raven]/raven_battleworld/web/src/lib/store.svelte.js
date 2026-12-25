@@ -178,7 +178,7 @@ const TAKE = {
     if (!here.match || here.watch || !value.what) return;
     const L = app.config.locale;
     written += 1;
-    talk.note(here.chat, fill(L[`wish_${value.what}`], here.match.sides[value.side - 1].name, length(app.config.reports.pause, L)), written);
+    talk.note(here.chat, fill(L[`wish_${value.what}`], here.match.sides[value.side - 1].name, length(app.config.reports.pause, L)), written, Boolean(app.config.features.reports));
     shown();
   },
   limits: (value) => here.match && (here.match.limits = value),

@@ -19,7 +19,10 @@ local function exempt(id)
     local out = {}
     for _, one in ipairs(W.exempt) do
         if one.id == id then
-            out[one.what] = one.ms == -1 or nil
+            --@ A shorter one does not take a longer one away
+            if one.ms <= 0 then
+                out[one.what] = one.ms == -1 or nil
+            end
         end
     end
     return out
@@ -145,6 +148,32 @@ test("whoever loses the job while they watch is taken out", function()
     eq(room.viewers[900], nil)
     eq(W.players[900].bucket, 0)
     eq(exempt(900), {})
+    calm()
+end)
+
+test("another character of the same player is watched by the anti-cheat again", function()
+    fresh()
+    local _, code = W.fight(1)
+    W.act(900, "watch", code)
+    W.run(500)
+    W.players[900].dropping = true
+    W.fire("esx:playerDropped", 900)
+    W.run(50)
+    W.enter(900, "somebody")
+    W.seconds(3)
+    eq(exempt(900), {})
+    calm()
+end)
+
+test("the window does not open on top of council mode", function()
+    fresh()
+    local _, code = W.fight(1)
+    W.act(900, "watch", code)
+    W.run(500)
+    local before = W.count("window", 900)
+    W.client(900, "open")
+    W.run(100)
+    eq(W.count("window", 900), before)
     calm()
 end)
 
@@ -314,6 +343,66 @@ test("what went into a locker or out of the match was not lost", function()
     calm()
 end)
 
+test("a weapon lost in one round comes back in the next, one given away in a break does not", function()
+    fresh()
+    local code = W.room(1, { need = 3 })
+    W.enter(1, "char1", { arms = { { name = "WEAPON_KNIFE", ammo = 0, components = {} }, { name = "WEAPON_BAT", ammo = 0, components = {} } } })
+    W.enter(101, "char101")
+    W.act(1, "join", code, 1)
+    W.act(101, "join", code, 2)
+    W.till(code, PHASE.fight)
+    local place = BattleState.rooms[code].byWho.char1.place
+    table.remove(W.players[1].arms, 1)
+    W.kill(1, 101)
+    W.till(code, PHASE.base)
+    W.run(300)
+    table.remove(W.players[1].arms, 1)
+    W.till(code, PHASE.fight)
+    W.fix(900, code, "arm", place)
+    eq(#W.players[1].arms, 1)
+    eq(W.players[1].arms[1].name, "WEAPON_KNIFE")
+    W.fix(900, code, "arm", place)
+    eq(#W.players[1].arms, 1)
+    calm()
+end)
+
+test("somebody who is down gets up during a pause as well", function()
+    fresh()
+    local room, code = W.fight(2)
+    W.kill(1, 101)
+    W.act(900, "pause", code)
+    W.fix(900, code, "raise", room.byWho.char101.place)
+    eq(room.byWho.char101.alive, true)
+    calm()
+end)
+
+test("a substitute takes somebody out, so it needs a reason too, and they hear about it", function()
+    fresh()
+    local room, code = W.fight(2)
+    local person = room.byWho.char101
+    W.fix(900, code, "swap", person.place)
+    eq(W.said(900), "no_reason")
+    eq(person.id, 101)
+    W.fix(900, code, "swap", person.place, nil, "went away")
+    eq(person.id, nil)
+    eq(W.said(101), "was_removed")
+    --@ Nobody is taken out here
+    local other = room.byWho.char102
+    W.quit(102)
+    W.sent = {}
+    W.fix(900, code, "swap", other.place)
+    eq(W.said(900) ~= "no_reason", true)
+    --@ Somebody who only waits for the next break hears it as well
+    W.enter(103)
+    W.act(103, "join", code, 2)
+    local waits = room.byWho.char103
+    eq({ waits.id, waits.here }, { 103, false })
+    W.fix(900, code, "remove", waits.place, nil, "no place")
+    eq(waits.id, nil)
+    eq(W.said(103), "was_removed")
+    calm()
+end)
+
 test("whoever is taken out needs a reason, goes home and stays out", function()
     fresh()
     local room, code = W.fight(2)
@@ -352,7 +441,7 @@ test("somebody else comes in place of a person, also without substitutes and wit
     W.enter(103, "char103", { gang = 2 })
     W.act(102, "join", code, 2, "abc")
     eq(W.said(102), "running")
-    W.fix(900, code, "swap", room.byWho.char101.place)
+    W.fix(900, code, "swap", room.byWho.char101.place, nil, "away")
     W.run(200)
     eq(W.count("ask", 102), 1)
     eq(W.count("ask", 101), 0)
@@ -399,6 +488,43 @@ test("the score changes with a reason and never ends the match", function()
     eq(room.flow.winner, 1)
     W.fix(900, code, "score", nil, "0:0", "late")
     eq(W.said(900), "too_late")
+    calm()
+end)
+
+test("a score of the council stays when the round it was about is played again", function()
+    fresh()
+    local room, code = W.fight(1, { need = 3 })
+    W.kill(1, 101)
+    W.till(code, PHASE.fight)
+    W.kill(1, 101)
+    eq(room.flow.score, { 2, 0 })
+    W.client(900, "open")
+    W.run(200)
+    local before = W.count("rooms", 900)
+    W.fix(900, code, "score", nil, "1:0", "that round was wrong")
+    W.run(200)
+    eq(W.count("rooms", 900) > before, true)
+    W.fix(900, code, "replay", nil, nil, "that round was wrong")
+    eq(room.flow.score, { 1, 0 })
+    --@ One that was played afterwards counts and goes as usual
+    W.till(code, PHASE.fight)
+    W.kill(1, 101)
+    eq(room.flow.score, { 2, 0 })
+    W.fix(900, code, "replay", nil, nil, "again")
+    eq(room.flow.score, { 1, 0 })
+    calm()
+end)
+
+test("a round says itself how long it took, also with more time", function()
+    fresh()
+    local room, code = W.fight(1, { time = 60 })
+    W.fix(900, code, "time", nil, 60)
+    W.seconds(20)
+    W.kill(1, 101)
+    local row = W.last("phase", 1)[1]
+    eq(row[1], PHASE.result)
+    eq(row[13], room.flow.rounds[1].seconds)
+    eq(row[13] >= 20 and row[13] < 30, true)
     calm()
 end)
 
@@ -527,6 +653,42 @@ test("whoever has a report leaves the server, and somebody else is asked", funct
     W.act(901, "claim", id)
     W.run(500)
     eq(BattleChat.open(code)[1].by, "council2")
+    calm()
+end)
+
+test("whoever leaves council mode or loses the right does not keep a report", function()
+    fresh()
+    local _, code = W.fight(1)
+    W.enter(901, "second", { job = "council" })
+    say(1, BattleWire.TO.council, "help")
+    W.run(200)
+    local id = W.out.getReports(code)[1].id
+    W.act(900, "claim", id)
+    W.run(500)
+    eq(W.last("taken", 1)[1], "council")
+    W.sent = {}
+    W.act(900, "unwatch")
+    W.run(500)
+    eq(W.out.getReports(code)[1].by, nil)
+    eq(W.last("report", 901)[2], true)
+    eq(W.last("taken", 1)[1], false)
+    --@ The other one takes it and is thrown out of the job
+    W.act(901, "claim", id)
+    W.run(500)
+    eq(W.out.getReports(code)[1].by, "second")
+    W.players[901].job = "none"
+    W.sent = {}
+    W.seconds(1)
+    say(901, -id, "I am still the council")
+    eq(W.count("said", 1), 0)
+    W.seconds(6)
+    say(1, BattleWire.TO.council, "a secret")
+    W.run(300)
+    eq(W.count("answer", 901), 0)
+    eq(W.out.getReports(code)[1].by, nil)
+    eq(W.count("report", 900) > 0, true)
+    W.act(901, "done", id)
+    eq(#W.out.getReports(code), 1)
     calm()
 end)
 
@@ -664,6 +826,26 @@ test("without the switch for it the council does not cancel, not with a reason e
     calm()
 end)
 
+test("a head who asks again and again is heard once", function()
+    fresh()
+    W.fight(2)
+    W.sent = {}
+    for _ = 1, 10 do
+        W.act(1, "agree", 1)
+    end
+    eq(W.count("wish", 101), 1)
+    calm()
+end)
+
+test("reports need council mode", function()
+    fresh(function(config)
+        config.Features.watch = false
+    end)
+    eq(BattleBook.features.reports, false)
+    eq(#W.console, 1)
+    calm()
+end)
+
 test("the leader of the gang is the head, and both want the round again", function()
     fresh()
     W.gang(1, "North")
@@ -706,6 +888,15 @@ test("scripts do the same as the council", function()
     eq(W.call(W.out.correct, code, "remove", 101, nil, "bye"), true)
     eq(room.byWho.char101.id, nil)
     eq(W.call(W.out.correct, code, "nonsense"), false)
+    --@ Every other limit stays as it is
+    local before = W.copy(room.terms.limits)
+    eq(W.call(W.out.correct, code, "limits", nil, { WEAPON_BAT = 7 }), true)
+    local changed = 0
+    for i, limit in ipairs(room.nextLimits) do
+        changed = changed + (limit ~= before[i] and 1 or 0)
+        eq(limit == before[i] or limit == 7, true)
+    end
+    eq(changed > 0, true)
     eq(W.call(W.out.correct, "ZZZZZ", "score", nil, "1:0", "x"), false)
     say(1, BattleWire.TO.council, "help")
     eq(W.out.getReports(code)[1].text, "help")

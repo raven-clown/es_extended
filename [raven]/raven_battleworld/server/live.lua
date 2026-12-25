@@ -25,7 +25,7 @@ local function phaseOf(room, now)
     local last = flow.rounds[#flow.rounds]
     return {
         flow.phase, flow.left(now), flow.round, flow.score[1], flow.score[2], flow.paused and (flow.resumes and 2 or 1) or 0, flow.deciding(),
-        last and last.winner or 0, last and last.how or 0, flow.winner or -1, flow.walkover, flow.resumes and flow.resumes - now or 0,
+        last and last.winner or 0, last and last.how or 0, flow.winner or -1, flow.walkover, flow.resumes and flow.resumes - now or 0, last and last.seconds or 0,
     }
 end
 
@@ -113,7 +113,7 @@ function Live.vitals(room)
             State.tell(room, 3 - side, "raven_battleworld:live", other[side])
         end
     end
-    if next(room.viewers) and #own[1] + #own[2] > 0 then
+    if room.viewers and next(room.viewers) and #own[1] + #own[2] > 0 then
         local all = table.move(own[1], 1, #own[1], 1, {})
         State.show(room, "raven_battleworld:live", table.move(own[2], 1, #own[2], #all + 1, all))
     end

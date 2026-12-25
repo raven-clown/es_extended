@@ -94,11 +94,12 @@ function Reports.new(settings)
     end
 
     --@ Whoever had it left. Somebody else has to look
+    ---@param code string|nil only of this match
     ---@return table[] reports that are free again
-    function self.leave(who, now)
+    function self.leave(who, now, code)
         local out = {}
         for _, report in ipairs(list) do
-            if report.by and report.by.who == who then
+            if report.by and report.by.who == who and (not code or report.code == code) then
                 report.by, report.reminded, report.made = nil, false, now
                 out[#out + 1] = report
             end

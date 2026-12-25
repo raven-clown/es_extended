@@ -28,9 +28,9 @@
 --@ watch       council mode: the council flies through a match unseen
 --@ correct     the council puts a running match right: health, places, weapons, people, time, score, the round again
 --@ chat        a chat of the own side
---@ reports     players write to the council from the match
---@ unstuck     whoever is stuck goes back to the base once in a match
---@ agree       the heads of both sides agree on a pause or on playing the round again
+--@ reports     players write to the council from the match. Needs watch
+--@ unstuck     whoever is stuck goes back to the base once in a match. The button is in the chat, so chat or reports has to be on
+--@ agree       the heads of both sides agree on a pause or on playing the round again. In the same place
 --@
 --@ Screen while a match runs
 --@ bar         the score bar

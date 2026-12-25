@@ -81,7 +81,7 @@ A side that is empty when a round starts has lost the match. Nobody gets points 
 
 ## When something goes wrong
 
-`U` opens the chat. One tab is for the own side, the other one for the council. A report has the match, the round and the place with it. Everybody of the council who is free gets a card, the first one with `Y` has it and is there at once. A report nobody took is shown again after a minute. The council can turn reports off in the window.
+`U` opens the chat. One tab is for the own side, the other one for the council. A report has the match, the round and the place with it. Everybody of the council who is free gets a card, the first one with `Y` has it and is there at once. A report nobody took is shown again after a minute, and one whose taker leaves council mode is free again. The council can turn reports off in the window.
 
 Players can help themselves too, with the buttons over the line they write in:
 
@@ -97,7 +97,9 @@ What can be put right:
 | For one person | Getting up and full health, the base, weapons lost since the match began, bringing somebody back who dropped out, a substitute, taking them out |
 | For the match | A pause, time, the score, the round again without its kills, weapon limits from the next round on, cancelling |
 
-The score, a round again, taking somebody out and cancelling need a reason. Both sides read what was done, and the match keeps it with the name.
+A weapon counts as lost when it goes missing during a round, whatever is put away or given to somebody in a break does not.
+
+The score, a round again, a substitute, taking somebody out and cancelling need a reason. Both sides read what was done, and the match keeps it with the name.
 
 ## Config
 
@@ -144,7 +146,7 @@ On the server. What changes something answers `false` and why when it did not wo
 | `leaveRoom(player)` | |
 | `cancelRoom(code)` | It does not count. A match that is decided can not be cancelled |
 | `pauseMatch(code, on)` | |
-| `correct(code, name, who, value, reason)` | What the council can do. For a person `"raise"`, `"spawn"`, `"arm"`, `"bring"`, `"swap"` and `"remove"`, with a player id or an identifier. For the match `"time"` with seconds, `"score"` with `"2:1"`, `"limits"` with `{ WEAPON_BAT = 3 }`, `"replay"` and `"cancel"`. `remove`, `score`, `replay` and `cancel` need a reason |
+| `correct(code, name, who, value, reason)` | What the council can do. For a person `"raise"`, `"spawn"`, `"arm"`, `"bring"`, `"swap"` and `"remove"`, with a player id or an identifier. For the match `"time"` with seconds, `"score"` with `"2:1"`, `"limits"` with `{ WEAPON_BAT = 3 }`, `"replay"` and `"cancel"`. `remove`, `score`, `replay` and `cancel` need a reason, and `swap` when the person is still there |
 | `enterCouncil(player, code)`, `leaveCouncil(player)` | They need the same rights as in the window |
 | `getCouncil(player)` | The code of the match they look after, or `nil` |
 | `getReports(code)` | Open reports `{ id, code, name, side, round, text, by }`, of every match without a code |

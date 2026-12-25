@@ -91,7 +91,7 @@ function Council.enter(playerId, code)
         return false, "not_now"
     end
     --@ Writing their place down took a moment
-    if State.rooms[code] ~= room or State.of(playerId) then
+    if State.rooms[code] ~= room or not room.viewers or State.of(playerId) then
         Bodies.free(viewer)
         return false, "no_room"
     end
@@ -101,8 +101,6 @@ function Council.enter(playerId, code)
     Buffs.whole(room, viewer)
     local arena = settings.arenas[room.terms.arena]
     Config.FrameworkMove(playerId, room.world, { x = arena.x, y = arena.y, z = arena.z + settings.watch.height, h = 0.0 })
-    --@ The move ends with a shorter exemption of the same kind
-    Config.FrameworkExempt(playerId, -1, "movement")
     BattleChat.whole(playerId)
     Records.log({ code = room.code, round = room.flow.round, kind = Wire.LOG.enter, identifier = viewer.who, name = viewer.name })
     Config.FrameworkLog("Council mode", ("%s came into %s"):format(viewer.name, room.code), playerId, nil, { code = room.code })
@@ -123,11 +121,16 @@ function Council.exit(playerId, lost)
     watching[playerId], room.viewers[playerId] = nil, nil
     Live.leave(playerId)
     if lost then
+        --@ They can still be on the server with another character
+        for _, check in ipairs(EXEMPT) do
+            Config.FrameworkExempt(playerId, 0, check)
+        end
         Bodies.lose(playerId)
     else
         TriggerClientEvent("raven_battleworld:unwatch", playerId)
         exempt(playerId, false)
         Bodies.free(viewer)
+        BattleChat.release(viewer.who, room.code)
     end
     Records.log({ code = room.code, round = room.flow.round, kind = Wire.LOG.exit, identifier = viewer.who, name = viewer.name })
     Config.FrameworkLog("Council mode", ("%s left %s"):format(viewer.name, room.code), viewer.who, nil, { code = room.code })
@@ -160,7 +163,7 @@ local function told(room, key, ...)
     for _, person in ipairs(State.present(room)) do
         Config.FrameworkNotify(person.id, key, "info", ...)
     end
-    for playerId in pairs(room.viewers) do
+    for playerId in pairs(room.viewers or {}) do
         Config.FrameworkNotify(playerId, key, "info", ...)
     end
 end
@@ -173,11 +176,17 @@ local function names(list)
     return table.concat(out, ", ")
 end
 
+local function takeOut(room, person)
+    person.banned = true
+    Config.FrameworkNotify(person.id, "was_removed", "error")
+    Match.leave(room, person, true)
+end
+
 --@ What can be put right. person: it is about one of them, reason: it has to say why. run answers ok, why it did not work, what the log
 --@ says about it, and a number
 local FIX <const> = {
     raise = { person = true, run = function(room, person)
-        if not person.here or not room.flow.fighting() and not person.alive then
+        if not person.here or room.flow.phase ~= BattleFlow.PHASE.fight and not person.alive then
             return false, "not_now"
         end
         if not person.alive then
@@ -205,20 +214,12 @@ local FIX <const> = {
         if not person.here then
             return false, "not_now"
         end
-        local has, lost = {}, {}
-        for _, weapon in ipairs(Config.FrameworkArms(person.id)) do
-            has[weapon.name] = true
-        end
-        for _, weapon in ipairs(person.arms or {}) do
-            if not has[weapon.name] then
-                lost[#lost + 1] = weapon
-            end
-        end
+        local lost = BattleFight.lost(person)
         if #lost == 0 then
             return false, "nothing_lost"
         end
         --@ Once for each time they were written down
-        person.arms = nil
+        person.arms, person.lost = nil, nil
         for _, weapon in ipairs(lost) do
             Config.FrameworkArmsGive(person.id, weapon)
         end
@@ -230,17 +231,18 @@ local FIX <const> = {
         elseif not person.id then
             return false, "not_now"
         end
-        person.banned = true
-        Match.leave(room, person, true)
+        takeOut(room, person)
         return true
     end },
-    swap = { person = true, run = function(room, person)
+    --@ Somebody who is gone already is not taken out
+    swap = { person = true, reason = function(person)
+        return person.id ~= nil
+    end, run = function(room, person)
         if room.decided then
             return false, "too_late"
         end
         if person.id then
-            person.banned = true
-            Match.leave(room, person, true)
+            takeOut(room, person)
         end
         BattleRooms.invite(room, person.side)
         return true
@@ -268,6 +270,7 @@ local FIX <const> = {
             return false, "not_now"
         end
         Live.phase(room, now)
+        Match.modes(room)
         added = math.floor(added / 1000 + 0.5)
         return true, nil, ("%+d"):format(added), added
     end },
@@ -280,6 +283,7 @@ local FIX <const> = {
             return false, "bad_score"
         end
         Live.phase(room, GetGameTimer())
+        Match.touch(room)
         return true, nil, ("%d : %d"):format(a, b)
     end },
     replay = { reason = true, run = Match.replay },
@@ -328,12 +332,16 @@ function Council.correct(room, name, target, value, reason, by)
         return false, "no_room"
     end
     reason = reasonOf(reason)
-    if fix.reason and not reason then
-        return false, "no_reason"
-    end
     local person = fix.person and room.people[math.tointeger(tonumber(target)) or 0] or nil
     if fix.person and not person then
         return false, "not_now"
+    end
+    local asks = fix.reason
+    if type(asks) == "function" then
+        asks = asks(person)
+    end
+    if asks and not reason then
+        return false, "no_reason"
     end
     local round, playerId = room.flow.round, person and person.id or nil
     local ok, why, what, count = Match.alone(room, function()

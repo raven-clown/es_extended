@@ -42,7 +42,7 @@ local function council()
         reading = promise.new()
         local out = {}
         pcall(function()
-            for i, playerId in ipairs(Config.FrameworkPlayers()) do
+            for i, playerId in ipairs(Config.FrameworkPlayers(true)) do
                 if i % 100 == 0 then
                     Wait(0)
                 end
@@ -135,6 +135,52 @@ local function store(report, state)
     end)
 end
 
+--@ Nobody looks at these any more, somebody else is asked
+local function again(list)
+    for _, report in ipairs(list) do
+        store(report, 1)
+        local room = State.rooms[report.code]
+        local target = room and room.byWho[report.who]
+        if target and target.here then
+            TriggerClientEvent("raven_battleworld:taken", target.id, false)
+        end
+    end
+    if #list > 0 then
+        watch()
+        CreateThread(function()
+            for _, report in ipairs(list) do
+                spread(report, true)
+            end
+        end)
+    end
+end
+
+--@ Somebody does not look after a match any more
+---@param who string identifier
+---@param code string|nil only of this match
+function Chat.release(who, code)
+    again(reports.leave(who, GetGameTimer(), code))
+end
+
+--@ The player who has a report. Whoever may not decide about the match any more loses it
+---@return integer|nil
+local function holder(report, room)
+    if not report.by then
+        return nil
+    end
+    local playerId = Config.FrameworkByIdentifier(report.by.who)
+    local may, why = false, nil
+    if playerId and not State.of(playerId) then
+        may, why = Sides.decides(playerId, room)
+    end
+    if may then
+        return playerId
+    elseif why ~= "not_now" and report.by then
+        Chat.release(report.by.who, report.code)
+    end
+    return nil
+end
+
 ---@param to integer one of Wire.TO
 ---@return boolean ok, string|nil why
 function Chat.say(playerId, to, raw)
@@ -164,13 +210,11 @@ function Chat.say(playerId, to, raw)
         RavenHooks.run("Reported", playerId, State.brief(room), text)
         watch()
     end
-    if report.by then
-        --@ Whoever took it reads it at once
-        local by = Config.FrameworkByIdentifier(report.by.who)
-        if by then
-            TriggerClientEvent("raven_battleworld:answer", by, report.id, 0, person.name, text)
-        end
-    else
+    --@ Whoever took it reads it at once
+    local by = holder(report, room)
+    if by then
+        TriggerClientEvent("raven_battleworld:answer", by, report.id, 0, person.name, text)
+    elseif not report.by then
         local reached = spread(report, new)
         if person.id == playerId then
             TriggerClientEvent("raven_battleworld:asked", playerId, reached)
@@ -247,13 +291,18 @@ function Chat.answer(playerId, id, raw)
     if now - (mine[TO.side] or -math.huge) < rules.team * 1000 then
         return false, "too_fast"
     end
+    local report = reports.get(id)
+    local room = report and State.rooms[report.code]
+    if not report or not room then
+        return false, "no_report"
+    elseif report.by and report.by.who == me.who and holder(report, room) ~= playerId then
+        return false, "no_right"
+    end
     local ok, why = reports.reply(id, me, text)
     if not ok then
         return false, why
     end
     mine[TO.side], last[playerId] = now, mine
-    local report = reports.get(id)
-    local room = State.rooms[report.code]
     local target = room and room.byWho[report.who]
     if target and target.here then
         TriggerClientEvent("raven_battleworld:said", target.id, TO.council, 0, text, me.name)
@@ -270,9 +319,12 @@ function Chat.done(playerId, id)
     if not report or not me or not report.by or report.by.who ~= me.who then
         return false, "no_report"
     end
+    local room = State.rooms[report.code]
+    if room and holder(report, room) ~= playerId then
+        return false, "no_right"
+    end
     reports.close(id)
     store(report, 2)
-    local room = State.rooms[report.code]
     local target = room and room.byWho[report.who]
     if target and target.here then
         TriggerClientEvent("raven_battleworld:taken", target.id, false)
@@ -390,7 +442,9 @@ function Chat.agree(room, person, what)
         return false, "not_head"
     end
     local wish = room.wish
-    if not wish or now - wish.at > AGREE or wish.what ~= what or wish.side == person.side then
+    if wish and now - wish.at <= AGREE and wish.what == what and wish.side == person.side then
+        return true
+    elseif not wish or now - wish.at > AGREE or wish.what ~= what then
         room.wish = { what = what, side = person.side, at = now }
         State.tell(room, nil, "raven_battleworld:wish", what, person.side, AGREE)
         return true
@@ -428,14 +482,7 @@ function Chat.leave(playerId)
     if not identifier then
         return
     end
-    local list = reports.leave(identifier, GetGameTimer())
-    if #list > 0 then
-        CreateThread(function()
-            for _, report in ipairs(list) do
-                spread(report, true)
-            end
-        end)
-    end
+    Chat.release(identifier)
 end
 
 return Chat

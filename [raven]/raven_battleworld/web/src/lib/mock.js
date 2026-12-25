@@ -84,7 +84,7 @@ const PHASES = { base: PHASE.base, round: PHASE.intro, fight: PHASE.fight, field
 function phase(name, more) {
   const last = { win: side, lose: 3 - side, draw: 0 }[name];
   const seconds = value("left", { base: 48, round: 4, fight: 137, field: 48, final: 52 }[name] ?? 3);
-  return { phase: PHASES[name] ?? PHASE.final, left: seconds * 1000, round: name === "base" && !has("later") ? 1 : 3, a: 1 + (last === 1), b: 1 + (last === 2), paused: has("resume") ? 2 : has("paused") ? 1 : 0, resume: 2600, deciding: has("last"), last, how: value("how", last === 0 ? HOW.draw : HOW.out), winner: null, walkover: false, ...more };
+  return { phase: PHASES[name] ?? PHASE.final, left: seconds * 1000, round: name === "base" && !has("later") ? 1 : 3, a: 1 + (last === 1), b: 1 + (last === 2), paused: has("resume") ? 2 : has("paused") ? 1 : 0, resume: 2600, took: 102, deciding: has("last"), last, how: value("how", last === 0 ? HOW.draw : HOW.out), winner: null, walkover: false, ...more };
 }
 
 function finalOf() {

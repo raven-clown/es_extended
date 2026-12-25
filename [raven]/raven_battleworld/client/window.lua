@@ -66,6 +66,11 @@ end
 
 RegisterNetEvent("raven_battleworld:window", function(data)
     asked = false
+    --@ A match or council mode began while it was on its way, and has the screen now
+    if BattleHere.seen() then
+        TriggerServerEvent("raven_battleworld:shut")
+        return
+    end
     data.rooms = roomsOf(data.rooms)
     open = true
     SetNuiFocus(true, true)

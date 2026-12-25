@@ -67,6 +67,10 @@ function Features.read(raw, say)
             out[name] = entry
         end
     end
+    if out.reports and not out.watch then
+        say("Config.Features.reports needs watch, reports are turned off")
+        out.reports = false
+    end
     return out
 end
 

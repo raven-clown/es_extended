@@ -18,10 +18,11 @@ export function said(chat, match, row, to, id) {
   if (!chat.open) chat.tab = council ? "council" : "side";
 }
 
-// Something the page says by itself
-export function note(chat, text, id) {
-  chat.council = keep(chat.council, { id, note: true, text });
-  if (!chat.open) chat.tab = "council";
+// Something the page says by itself. Without reports there is only the tab of the own side
+export function note(chat, text, id, reports = true) {
+  const tab = reports ? "council" : "side";
+  chat[tab] = keep(chat[tab], { id, note: true, text });
+  if (!chat.open) chat.tab = tab;
 }
 
 export const isHead = (chat, match) => match.place > 0 && chat.heads.includes(match.place);

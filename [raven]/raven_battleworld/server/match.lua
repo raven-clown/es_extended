@@ -81,6 +81,13 @@ local function modes(room)
     end
 end
 
+Match.modes = modes
+
+--@ The list of rooms shows it
+function Match.touch(room)
+    changed(room)
+end
+
 --@ Everybody whose body is not in their base yet is brought there
 local function home(room)
     local arena, index = settings.arenas[room.terms.arena], { 0, 0 }
@@ -312,6 +319,9 @@ function Match.entered(room, now)
     for _, person in ipairs(room.people) do
         person.ready, person.based = false, false
     end
+    if phase == PHASE.base or phase == PHASE.result then
+        BattleFight.count(room)
+    end
     if phase == PHASE.base then
         raise(room, true)
         arrive(room, now)
@@ -373,8 +383,10 @@ function Match.close(room)
         return
     end
     running[room.code], worlds[room.world] = nil, nil
-    BattleCouncil.close(room)
     BattleChat.close(room.code)
+    BattleCouncil.close(room)
+    --@ Nobody comes in any more
+    room.viewers = nil
     for _, person in ipairs(room.people) do
         local playerId, here = person.id, person.here
         if playerId then
@@ -547,8 +559,7 @@ function Match.locker(room, person, which)
         return false, "too_far"
     end
     local vaults = type(Config.Locker) == "table" and type(Config.Locker.vaults) == "table" and Config.Locker.vaults or {}
-    --@ From here on something that is missing may lie in there
-    person.vault, person.arms = true, nil
+    person.vault = true
     Config.Vault.open(person.id, which == 1 and (vaults.personal or "personal") or (vaults.gang or "gang"))
     return true
 end

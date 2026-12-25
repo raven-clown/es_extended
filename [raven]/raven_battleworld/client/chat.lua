@@ -89,7 +89,7 @@ RegisterNetEvent("raven_battleworld:report", function(raw, ask)
     Screen.send("report", report)
     if ask and report.code and not Here.seen() then
         Window.offer({ report = report.id, code = report.code }, { report = report.id, code = report.code, name = report.name, text = report.text, round = report.round })
-    elseif not ask or not report.code then
+    elseif not report.code or report.by then
         Window.settled(report.id)
     end
 end)

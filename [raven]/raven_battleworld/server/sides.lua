@@ -143,7 +143,7 @@ end
 --@ The same for people without a gang. Looks at everybody who is here, a few at a time
 ---@param run fun(playerId: integer)
 function Sides.citizens(run)
-    for i, playerId in ipairs(Config.FrameworkPlayers()) do
+    for i, playerId in ipairs(Config.FrameworkPlayers(true)) do
         if i % 50 == 0 then
             Wait(50)
         end

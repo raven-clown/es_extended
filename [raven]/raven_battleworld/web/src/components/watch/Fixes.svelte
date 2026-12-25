@@ -99,7 +99,7 @@
       {:else if last === "score"}
         {#each match.sides as side, i (i)}<div class="score"><span>{side.name}</span><Stepper width={54} text={String(score[i])} label={side.name} less={score[i] > 0} more={score[i] < match.need - 1} onless={() => (score[i] -= 1)} onmore={() => (score[i] += 1)} /></div>{/each}
       {:else if last === "swap"}
-        <button type="button" class="act wide" onclick={() => (send("swap", undefined, undefined, place), (page = ""))}>{L.swap_other}</button>
+        <button type="button" class="act wide" disabled={!ready} onclick={() => (send("swap", undefined, reason.trim(), place), (page = ""))}>{L.swap_other}</button>
         <p>{L.swap_out}</p>
       {:else if last === "replay"}
         <p>{L.replay_hint}</p>

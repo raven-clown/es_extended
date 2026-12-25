@@ -77,7 +77,7 @@ local function readPhase(row)
     end
     return {
         phase = row[1], left = row[2], round = row[3], a = row[4], b = row[5], paused = row[6], deciding = row[7] == true, last = row[8], how = row[9], winner = row[10], walkover = row[11] == true,
-        resume = row[12],
+        resume = row[12], took = row[13],
     }
 end
 

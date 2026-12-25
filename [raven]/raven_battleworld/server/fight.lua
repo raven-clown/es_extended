@@ -229,6 +229,38 @@ function Fight.hit(attacker, victim, hash, head)
     return true
 end
 
+--@ Weapons somebody had when a round started and does not have any more
+---@return table[]
+function Fight.lost(person)
+    local has, out = {}, {}
+    if not next(person.lost or {}) and not person.arms then
+        return out
+    end
+    for _, weapon in ipairs(Config.FrameworkArms(person.id)) do
+        has[weapon.name] = true
+    end
+    for _, list in ipairs({ person.arms or {}, person.lost or {} }) do
+        for _, weapon in ipairs(list) do
+            if not has[weapon.name] then
+                has[weapon.name] = true
+                out[#out + 1] = weapon
+            end
+        end
+    end
+    return out
+end
+
+--@ The round is over. In a break weapons go into lockers and to friends, that is not lost
+function Fight.count(room)
+    if features.correct then
+        for _, person in ipairs(State.present(room)) do
+            if person.arms then
+                person.lost, person.arms = Fight.lost(person), nil
+            end
+        end
+    end
+end
+
 --@ Everybody is ready to start a round
 function Fight.prepare(room, now)
     local whos = {}
@@ -242,7 +274,7 @@ function Fight.prepare(room, now)
         BattleMatch.shut(person)
         if features.correct then
             --@ With the locker shut nothing leaves the bag but by losing it
-            person.arms = Config.FrameworkArms(person.id)
+            person.lost, person.arms = Fight.lost(person), Config.FrameworkArms(person.id)
         end
         if settings.round.health then
             Config.FrameworkExempt(person.id, 5000, "vitals")

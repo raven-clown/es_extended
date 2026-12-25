@@ -7,7 +7,7 @@ const EMPTY = { kills: 0, deaths: 0, assists: 0, revives: 0, damage: 0, arms: []
 
 export function setPhase(match, row, now) {
   const before = match.phase;
-  if (before === PHASE.fight && row.phase === PHASE.result) match.took = Math.max(0, match.time - left(match, now));
+  if (row.phase === PHASE.result) match.took = row.took ?? 0;
   Object.assign(match, { phase: row.phase, round: row.round, a: row.a, b: row.b, deciding: row.deciding, last: row.last, how: row.how, winner: row.winner, walkover: row.walkover });
   match.paused = row.paused !== 0;
   match.rest = row.left;

@@ -28,6 +28,12 @@ test("somebody who left before their line came does not break it, and only the l
   assert.deepEqual([chat.council.at(-1).note, chat.tab], [true, "council"]);
 });
 
+test("without reports the page speaks in the only tab there is", () => {
+  const chat = quiet();
+  note(chat, "They want a pause", 1, false);
+  assert.deepEqual([chat.side.length, chat.council.length, chat.tab], [1, 0, "side"]);
+});
+
 test("a new line to the council asks again who reads it, unless somebody has it", () => {
   const chat = quiet();
   chat.reached = 3;

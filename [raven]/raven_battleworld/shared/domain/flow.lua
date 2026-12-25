@@ -15,7 +15,7 @@ Flow.HOW = { out = 1, time = 2, health = 3, draw = 4, left = 5, gave = 6, counci
 function Flow.new(terms, settings)
     local self = {
         phase = PHASE.base, round = 0, need = terms.need, score = { 0, 0 }, rounds = {}, draws = 0,
-        since = 0, till = 0, given = 0, paused = false, winner = nil, walkover = false,
+        since = 0, till = 0, given = 0, paused = false, winner = nil, walkover = false, rated = 0,
     }
     local last <const> = {
         [PHASE.base] = terms.base * 1000, [PHASE.intro] = settings.round.intro * 1000, [PHASE.fight] = terms.time * 1000,
@@ -184,6 +184,8 @@ function Flow.new(terms, settings)
             return false
         end
         self.score[1], self.score[2] = a, b
+        --@ Rounds up to here are in it, playing one of them again does not change it
+        self.rated = #self.rounds
         return true
     end
 
@@ -198,9 +200,10 @@ function Flow.new(terms, settings)
             local round = table.remove(self.rounds)
             if round and round.winner == 0 then
                 self.draws = self.draws - 1
-            elseif round then
+            elseif round and #self.rounds >= self.rated then
                 self.score[round.winner] = math.max(0, self.score[round.winner] - 1)
             end
+            self.rated = math.min(self.rated, #self.rounds)
         end
         local number = self.round
         self.round, self.paused, self.resumes = number - 1, false, nil

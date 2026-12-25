@@ -135,9 +135,9 @@ exports("correct", function(code, name, who, value, reason)
         end
     end
     if name == "limits" and type(value) == "table" then
-        local limits = {}
+        local limits, now = {}, room.nextLimits or room.terms.limits
         for i, weapon in ipairs(BattleBook.settings.weapons.list) do
-            limits[i] = value[weapon.name]
+            limits[i] = value[weapon.name] or now[i]
         end
         value = limits
     end

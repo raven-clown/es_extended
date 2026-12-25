@@ -828,6 +828,28 @@ test("a report comes as a card with a key, until somebody took it", function()
     eq(asked("claim"), 1)
 end)
 
+test("a second line of the same report leaves its card where it is", function()
+    boot()
+    local report = { id = 4, code = "K7QF2", place = 2, side = 2, name = "P2", round = 1, text = "Help", age = 0 }
+    hear("raven_battleworld:report", BattleWire.report.pack(report), true)
+    hear("raven_battleworld:report", BattleWire.report.pack(report), false)
+    eq(told("ask").report, 4)
+    report.by = "Rosa"
+    hear("raven_battleworld:report", BattleWire.report.pack(report), false)
+    eq(told("ask"), false)
+end)
+
+test("a window that comes too late does not take the mouse of council mode", function()
+    boot()
+    eq(world.out.open(), true)
+    watch()
+    pass(100)
+    hear("raven_battleworld:window", { rooms = {}, gangs = {}, council = true })
+    eq({ told("window"), sent("shut") }, { nil, 1 })
+    nui("shut")
+    eq({ world.focus, world.shared }, { true, true })
+end)
+
 test("features that are off leave no key and no way to the server", function()
     boot(function(config)
         for _, name in ipairs({ "watch", "correct", "chat", "reports", "unstuck", "agree" }) do

@@ -23,7 +23,7 @@
     return chat.reached > 0 ? fill(L.report_sent, chat.reached) : L.report_nobody;
   });
   const head = $derived(features.agree && isHead(chat, match));
-  const helps = $derived(tab === "council" && (features.unstuck || head));
+  const helps = $derived((tab === "council" || !features.reports) && (features.unstuck || head));
 
   let text = $state("");
   let input = $state();

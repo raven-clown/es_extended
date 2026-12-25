@@ -28,10 +28,14 @@ function Config.FrameworkByIdentifier(identifier)
     return xPlayer and not xPlayer.dropping and xPlayer.source or nil
 end
 
+---@param slowly boolean|nil a few at a time, for a thread that has time
 ---@return integer[] server ids of everybody with a character
-function Config.FrameworkPlayers()
+function Config.FrameworkPlayers(slowly)
     local out = {}
-    for _, id in ipairs(GetPlayers()) do
+    for i, id in ipairs(GetPlayers()) do
+        if slowly and i % 100 == 0 then
+            Wait(0)
+        end
         id = tonumber(id)
         if Config.FrameworkPlayer(id) then
             out[#out + 1] = id
