@@ -46,6 +46,20 @@ function Config.FrameworkExempt(playerId, ms)
     end)
 end
 
+--@ Moves a player into the dimension of who carries them. The core refuses where they may not go by themself or where it is full
+---@return boolean moved
+function Config.FrameworkDimension(playerId, bucket)
+    local ok, moved = pcall(function()
+        return exports.raven_core:setDimension(playerId, bucket, { vehicles = "leave" })
+    end)
+    --@ The dimensions of the core are turned off
+    if not ok and tostring(moved):find("No such export", 1, true) then
+        SetPlayerRoutingBucket(playerId, bucket)
+        return true
+    end
+    return ok and moved == true
+end
+
 --@ Something the game never asks for by itself. The anti-cheat of the core writes it down, and does more once Actions there names "hold"
 function Config.FrameworkFlag(playerId, detail)
     local ok, taken = pcall(function()

@@ -58,14 +58,15 @@ function Rules.takeover(options, hold, carrier, guarded, now)
     end
 end
 
---@ Whether it is over. hold.away is the time they were too far apart, it goes down from the second look on that is close enough
+--@ Whether it is over. hold.away is the time they were too far apart, it goes down from the second look on that is close enough.
+--@ hold.settles is when both were teleported, their games have to put them together again
 ---@param together boolean The game has the one attached to the other
 ---@param gap number Metres between them
 ---@param now number
 ---@return string|nil reason
 ---@return boolean|nil far This look found them too far apart
 function Rules.over(hold, me, other, together, gap, most, now, zone)
-    local age, passed = now - hold.since, math.min(now - hold.looked, ONE)
+    local age, passed = now - (hold.settles or hold.since), math.min(now - hold.looked, ONE)
     hold.looked = now
     if me.dead then
         return "carrier_dead"
@@ -74,14 +75,14 @@ function Rules.over(hold, me, other, together, gap, most, now, zone)
         return "woke_up"
     elseif other.dead and not Poses.fits(hold.pose, true) then
         return "died"
-    elseif me.bucket ~= other.bucket then
-        return "apart"
     elseif me.cuffed then
         return "cuffed"
     elseif me.vehicle and not (hold.pose.vehicle and other.dead) then
         return "vehicle"
     elseif zone then
         return "zone"
+    elseif me.bucket ~= other.bucket then
+        return "apart"
     end
     if age <= SETTLE then
         most = most + RUN * age / 1000

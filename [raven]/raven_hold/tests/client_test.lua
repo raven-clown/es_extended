@@ -260,6 +260,30 @@ test("the carrier can come later, and a new ped is attached again", function()
     eq(world.attached[1], 200)
 end)
 
+test("who waits for their carrier in another place does not fall, and hangs on them again", function()
+    load()
+    state(2, 2, ARMS)
+    step()
+    local carrier = world.peds[1]
+    world.peds[1], world.attached = nil, nil
+    step()
+    eq({ world.frozen, world.collision }, { true, false })
+    world.peds[1] = carrier
+    step()
+    eq({ world.frozen, world.attached[2] }, { false, 101 })
+    world.peds[1], world.attached = nil, nil
+    step()
+    state(0)
+    eq({ world.frozen, world.collision }, { false, true })
+    load()
+    world.peds[0].dead = true
+    state(2, 2, BODY)
+    step()
+    world.peds[1], world.attached = nil, nil
+    step()
+    eq({ world.frozen, world.collision }, { true, false }, "a body is in nobody's way meanwhile")
+end)
+
 test("a body is frozen on the carrier, released when it wakes up, and plays nothing", function()
     load()
     world.peds[0].dead = true

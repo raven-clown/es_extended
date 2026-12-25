@@ -44,8 +44,9 @@ Players change the keys in the settings of the game. `raven_playersname` has `F9
 - A living player is asked and has 6 seconds. No answer is a no, and the same player can not ask again right away
 - `Config.Jobs` (police, ambulance and council) carry the living without a question while they are on duty
 - A body can be taken from who carries it, with a pause of 5 seconds in between. Not while the carrier sits in a vehicle
-- Carrying ends by itself when the carrier dies, goes in cuffs or leaves, when the body wakes up or a living player dies, when the two are too far apart or in different dimensions, in a place of `config.zones.lua`, when another resource forbids it, and in a vehicle for every pose but the body
+- Carrying ends by itself when the carrier dies, goes in cuffs or leaves, when the body wakes up or a living player dies, when the two are too far apart, in a place of `config.zones.lua`, when another resource forbids it, and in a vehicle for every pose but the body
 - Who is carried can get off by themself while they are alive
+- When the carrier is teleported or gets into another dimension, who is carried comes along. They are put down where they are when they may not enter that dimension by themself, or when it is full. It does not work the other way round: a script that moves only who is carried ends it
 
 The server reads distance, death, vehicle, dimension, job and duty on its own, once before the question and again with the answer. While somebody is carried it tells the anti-cheat of the core to leave the movement of that player alone. That is said again every second while the two are together, and runs out a few seconds after it is over.
 
@@ -62,6 +63,7 @@ The server reads distance, death, vehicle, dimension, job and duty on its own, o
 | `free` | on | `forced = true`: also who was not asked can get off |
 | `takeover` | on | `pause = 5` seconds, `jobs = true`: also from `Config.Jobs` |
 | `vehicle` | on | Getting into a vehicle with a body |
+| `follow` | on | Coming along when the carrier is teleported or changes the dimension. Off puts them down |
 | `zones` | on | The places of `config.zones.lua` |
 | `rot` | off | An old body costs its carrier health: `after = 600` seconds since the death, `every = 2` seconds, `loss = 5`, `least = 110`, `shake = true`. `Config.Jobs` are left alone |
 
@@ -117,7 +119,7 @@ if done and why ~= "asked" then
 end
 ```
 
-An event or a match calls `forbid` for its players when it begins and takes it back at the end. After a restart of `raven_hold` it has to say it again.
+An event or a match calls `forbid` for its players before it moves them anywhere, otherwise who they carry comes along, and takes it back at the end. A script that wants to teleport only the carrier calls `release` before it. After a restart of `raven_hold` it has to say it again.
 
 A script that moves a player who is carried calls `release` first. Who was carried and is suddenly far away right after it is written down by the anti-cheat of the core as `hold`, unless a script ended it. `Config.Limits.report = 0` turns these reports off. One that plays an animation on players who are down leaves it out while `isCarried()` is `true` on their client.
 

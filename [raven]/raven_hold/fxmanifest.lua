@@ -43,6 +43,7 @@ server_scripts {
     "shared/domain/forbid.lua",
     "server/people.lua",
     "server/after.lua",
+    "server/follow.lua",
     "server/rot.lua",
     "server/holds.lua",
     "server/questions.lua",

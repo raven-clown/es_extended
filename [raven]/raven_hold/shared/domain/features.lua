@@ -26,6 +26,7 @@ local OPTIONS <const> = {
     free = { forced = flag(true) },
     takeover = { pause = number(5, 0, 3600), jobs = flag(true) },
     vehicle = {},
+    follow = {},
     zones = {},
     rot = { after = number(600, 0, 86400), every = number(2, 1, 60), loss = number(5, 1, 100), least = number(110, 0, 200), shake = flag(true) },
 }

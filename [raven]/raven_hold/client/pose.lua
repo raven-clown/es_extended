@@ -24,7 +24,7 @@ local UNARMED <const> = joaat("WEAPON_UNARMED")
 
 --@ A new number ends the loop of the one before
 local turn = 0
---@ What has to be undone: { ped, frozen }
+--@ What has to be undone: { ped, frozen, waits = the carrier is not there }
 local held = nil
 
 local function truthy(value)
@@ -114,7 +114,16 @@ function Pose.carried(pose, carrierId)
         local player = GetPlayerFromServerId(carrierId)
         local carrier = player ~= -1 and GetPlayerPed(player) or 0
         if carrier == 0 or not truthy(DoesEntityExist(carrier)) then
+            --@ Both were teleported, and the map or the carrier is not there yet
+            if held and held.ped == ped and not held.waits then
+                held.waits, held.frozen = true, true
+                FreezeEntityPosition(ped, true)
+                SetEntityCollision(ped, false, false)
+            end
             return
+        end
+        if held then
+            held.waits = nil
         end
         local place = pose.seat and truthy(IsPedInAnyVehicle(carrier, false)) and pose.seat or pose.carried
         local down = truthy(IsEntityDead(ped))

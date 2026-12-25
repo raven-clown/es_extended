@@ -4,6 +4,7 @@ Config.EventRoute = {
     notify = "esx:showNotification",
     --@ server, each hands over the player id first
     playerLogout = "esx:playerLogout",
+    dimensionChanged = "esx:dimensionChanged",
     --@ from the client of a player who died. Only says when somebody died, for features.rot, not that they are dead
     playerDeath = "esx:onPlayerDeath",
 }

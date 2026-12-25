@@ -68,7 +68,7 @@ function After.follow(hold, reason, at)
     end
     local id, till = hold.target, GetGameTimer() + Setup.exempt + ROUND
     local ped = People.ped(id)
-    local entry = { hold = hold, before = { hold.at, at, hold.past }, since = hold.seen }
+    local entry = { hold = hold, before = { hold.at, at, hold.past, hold.sent }, since = hold.seen }
     --@ When they were too far apart the server knew their place
     entry.own = reason ~= "apart" and ped and GetEntityCoords(ped) or nil
     followed[id] = entry

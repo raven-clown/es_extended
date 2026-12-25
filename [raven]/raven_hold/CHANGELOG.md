@@ -10,6 +10,7 @@ All notable changes to raven_hold. Versions follow [semantic versioning](https:/
 - A living player is asked and accepts or refuses with a key. Jobs of the config on duty need no answer
 - Bodies can be taken over from who carries them, with a pause in between
 - A body stays with its carrier in a vehicle, every other pose ends there
+- Who is carried comes along when their carrier is teleported or gets into another dimension
 - It ends by itself when one of them dies, wakes up or leaves, when they are too far apart, in cuffs and in places of the config
 - An old body can cost its carrier health, off by default
 - The server reads distance, death, job, duty, vehicle and dimension by itself, before the question and again with the answer

@@ -39,6 +39,14 @@ function GetEntityHealth(ped) return world.players[ped - 100].health end
 function GetVehiclePedIsIn(ped) return world.players[ped - 100].vehicle or 0 end
 function GetEntityAttachedTo(ped) return world.players[ped - 100].attached or 0 end
 function GetPlayerRoutingBucket(id) return world.players[id].bucket or 0 end
+function SetPlayerRoutingBucket(id, bucket) world.players[id].bucket = bucket end
+--@ The game of the player moves them, so one that hangs does nothing
+function SetEntityCoords(ped, x, y, z)
+    world.fetched[#world.fetched + 1] = ped - 100
+    if not world.players[ped - 100].hangs then
+        world.players[ped - 100].at = vector3(x, y, z)
+    end
+end
 function Player(id) return { state = world.players[id].state } end
 
 exports = setmetatable({
@@ -62,6 +70,15 @@ exports = setmetatable({
             world.exempt[id] = math.max(world.exempt[id] or 0, world.time + ms)
             world.checks[check or "all"] = true
         end,
+        setDimension = function(_, id, bucket, options)
+            assert(not world.nodims, "No such export setDimension")
+            if world.closed == bucket and not options.force then
+                return false, "access"
+            end
+            world.players[id].bucket = bucket
+            world.handlers["esx:dimensionChanged"](id, bucket)
+            return true
+        end,
         report = function(_, id, reason, detail)
             world.flags[#world.flags + 1] = { id, reason, detail }
             return true
@@ -72,7 +89,7 @@ exports = setmetatable({
 local function load(tweak)
     world = {
         time = 100000, running = { raven_core = true }, threads = {}, timeouts = {}, handlers = {}, bags = {}, sent = {}, logs = {}, events = {}, exempt = {}, checks = {},
-        flags = {}, api = {}, players = {}, warnings = {},
+        flags = {}, api = {}, players = {}, warnings = {}, fetched = {},
     }
     for id = 1, 6 do
         world.players[id] = { at = vector3(id * 1.0, 0.0, 0.0), health = 200, state = {}, job = { name = "unemployed", grade = 0 } }
@@ -470,7 +487,7 @@ end)
 local ENDS = {
     carrier_dead = function() die(1) end,
     woke_up = function() world.players[2].health = 150 end,
-    apart = function() world.players[1].at = vector3(90.0, 0.0, 0.0) end,
+    apart = function() world.players[2].at = vector3(90.0, 0.0, 0.0) end,
     cuffed = function() Config.Hooks.IsCuffed = function(id) return id == 1 end end,
     zone = function() end,
 }
@@ -497,8 +514,158 @@ test("it ends by itself when the carrier dies, the body wakes up, they are apart
     end
 end)
 
+local function alone(config) config.Features.follow = false end
+
+--@ 1 carries 2 for a while, a body or somebody who said yes
+local function carrying(pose, tweak)
+    load(tweak)
+    if pose == BODY then
+        die(2)
+    end
+    send(1, "carry", 2, pose)
+    if pose ~= BODY then
+        send(2, "answer", last("question", 2)[1], true)
+    end
+    pass(5000)
+    carries(1, 2)
+end
+
+test("who is carried goes along into another dimension", function()
+    for _, pose in ipairs({ BODY, ARMS }) do
+        for _, way in ipairs({ "core", "native", "nodims" }) do
+            carrying(pose)
+            world.nodims = way == "nodims"
+            world.players[1].bucket = 7
+            if way == "core" then
+                world.handlers["esx:dimensionChanged"](1, 7)
+            end
+            pass(way == "core" and 400 or 1000)
+            eq(world.players[2].bucket, 7, way)
+            pass(10000)
+            carries(1, 2)
+            eq(world.flags, {})
+        end
+    end
+end)
+
+test("who may not enter that dimension stays, and so does everybody without the switch", function()
+    carrying(BODY)
+    world.closed = 7
+    world.players[1].bucket = 7
+    pass(1000)
+    carries(1, nil)
+    eq(world.players[2].bucket, nil)
+    carrying(BODY, alone)
+    world.players[1].bucket = 7
+    pass(1000)
+    carries(1, nil)
+    eq(world.players[2].bucket, nil)
+end)
+
+test("a player who was moved away from their carrier is not brought back", function()
+    carrying(BODY)
+    world.players[2].bucket = 7
+    pass(1000)
+    carries(1, nil)
+    eq(world.players[2].bucket, 7)
+    carrying(BODY)
+    world.players[2].at = vector3(3000.0, 0.0, 0.0)
+    pass(4000)
+    carries(1, nil)
+    eq(world.fetched, {})
+end)
+
+test("nobody is taken into another dimension when it is over anyway", function()
+    for _, change in ipairs({
+        function() die(1) end,
+        function() world.players[2].health = 200 end,
+        function() Config.Hooks.IsCuffed = function(id) return id == 1 end end,
+        function() world.caller = "raven_match" world.api.forbid(1, true) end,
+        function() world.api.release(1) end,
+    }) do
+        carrying(BODY)
+        world.players[1].bucket = 7
+        world.handlers["esx:dimensionChanged"](1, 7)
+        change()
+        pass(2000)
+        carries(1, nil)
+        eq(world.players[2].bucket, nil)
+    end
+end)
+
+test("who is carried goes along when their carrier is suddenly somewhere else", function()
+    for _, pose in ipairs({ BODY, ARMS }) do
+        for _, far in ipairs({ 90.0, 3000.0 }) do
+            for _, slow in ipairs({ 0, 2500 }) do
+                carrying(pose)
+                world.players[2].attached = slow > 0 and 101 or nil
+                world.players[1].at = vector3(far, 0.0, 0.0)
+                pass(slow)
+                world.players[2].attached = nil
+                pass(1500)
+                eq(world.players[2].at.x, far)
+                eq(world.fetched, { 2 }, "once")
+                pass(10000)
+                carries(1, 2)
+                eq(world.flags, {})
+            end
+        end
+    end
+end)
+
+test("the game of who was brought along has a moment to put them together again", function()
+    carrying(BODY)
+    world.players[1].at = vector3(3000.0, 0.0, 0.0)
+    pass(1000)
+    world.players[1].at = vector3(3012.0, 0.0, 0.0)
+    pass(1500)
+    carries(1, 2)
+    world.players[2].attached = 101
+    pass(5000)
+    carries(1, 2)
+end)
+
+test("who can not be brought along is put down, once and without a report", function()
+    carrying(BODY)
+    world.players[2].hangs = true
+    world.players[1].at = vector3(3000.0, 0.0, 0.0)
+    pass(10000)
+    carries(1, nil)
+    eq(world.fetched, { 2 })
+    pass(10000)
+    eq(world.flags, {})
+    carrying(BODY)
+    world.players[2].hangs = true
+    world.players[1].at = vector3(3000.0, 0.0, 0.0)
+    pass(1000)
+    world.players[1].at = vector3(6000.0, 0.0, 0.0)
+    pass(500)
+    send(1, "release")
+    world.players[2].at = vector3(3000.0, 0.0, 0.0)
+    pass(10000)
+    eq(world.flags, {}, "the place they were brought to counts")
+end)
+
+test("a carrier who only runs or drives off brings nobody along", function()
+    carrying(BODY)
+    for i = 1, 6 do
+        world.players[1].at = vector3(i * 9.0, 0.0, 0.0)
+        pass(1000)
+    end
+    carries(1, nil)
+    eq(world.fetched, {})
+    carrying(BODY)
+    world.players[1].vehicle = 9
+    for i = 1, 6 do
+        world.players[1].at = vector3(i * 80.0, 0.0, 0.0)
+        pass(1000)
+    end
+    carries(1, nil)
+    eq(world.fetched, {})
+end)
+
 test("one look too far apart is lag, and who is attached is never too far", function()
-    load()
+    load(alone)
     die(2)
     send(1, "carry", 2, BODY)
     pass(6000)
@@ -673,7 +840,7 @@ end)
 
 test("who stays behind while their carrier is suddenly somewhere else is not reported", function()
     for _, after in ipairs({ 0, 5000 }) do
-        load()
+        load(alone)
         die(2)
         send(1, "carry", 2, BODY)
         pass(5000)
@@ -699,7 +866,7 @@ end)
 
 test("who comes off their carrier a moment after a script moved them is not reported", function()
     for _, put in ipairs({ true, false }) do
-        load()
+        load(alone)
         die(2)
         send(1, "carry", 2, BODY)
         world.players[2].attached = 101

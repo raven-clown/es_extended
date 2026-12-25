@@ -51,6 +51,18 @@ AddEventHandler(Config.EventRoute.playerLogout, function(playerId)
     Desk.leave(tonumber(playerId))
 end)
 
+--@ A little later, so a script that also calls forbid or release has done so. Without the event the next look finds it
+if Setup.features.follow then
+    AddEventHandler(Config.EventRoute.dimensionChanged, function(playerId)
+        playerId = tonumber(playerId)
+        if playerId and book.carries(playerId) then
+            SetTimeout(250, function()
+                Desk.examine(playerId)
+            end)
+        end
+    end)
+end
+
 --@ Somebody went down or woke up. The state is read a little later, so a change the server does not accept is put back by then
 AddStateBagChangeHandler(Config.DeadState.name, nil, function(bagName)
     local playerId = GetPlayerFromStateBagName(bagName)

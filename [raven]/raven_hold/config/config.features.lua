@@ -13,6 +13,7 @@
 --@             pause      seconds before it can be taken again
 --@             jobs       false: from Config.Jobs nobody takes a body
 --@ vehicle     who carries a body can get into a vehicle with it. Poses with vehicle = true in config.poses.lua
+--@ follow      who is carried goes along when their carrier is teleported or gets into another dimension. Without it they are put down
 --@ zones       the places of config.zones.lua
 --@ rot         an old body costs its carrier health. Config.Jobs are left alone
 --@             after      seconds since the death
@@ -30,6 +31,7 @@ Config.Features = {
     free = { forced = true },
     takeover = { pause = 5, jobs = true },
     vehicle = true,
+    follow = true,
     zones = true,
     rot = false,
     -- rot = { after = 600, every = 2, loss = 5, least = 110, shake = true },

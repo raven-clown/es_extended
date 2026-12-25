@@ -55,9 +55,12 @@ local function examine(hold, now)
         return Desk.finish(hold, "left")
     end
     local at = GetEntityCoords(me.ped)
+    HoldFollow.watch(hold, me, at, now)
     local reason, far = Rules.over(hold, me, other, GetEntityAttachedTo(other.ped) == me.ped, #(at - GetEntityCoords(other.ped)), limits.gap,
         now, People.inZone(hold.carrier, at))
-    if reason then
+    if reason == "apart" and HoldFollow.dimension(hold, me, other, now) or far and HoldFollow.fetch(hold, at, now) then
+        return
+    elseif reason then
         return Desk.finish(hold, reason)
     end
     hold.dead = other.dead
